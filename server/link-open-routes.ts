@@ -6,11 +6,12 @@
 // script, an extension, a peer (and anything relayed through /peer/<id>/) and the Overseer are refused.
 
 import type { Context, Hono } from "hono";
+import { isLoopbackHost } from "../shared/loopback-host";
 import { isDirectLocal } from "./compression";
 import { openInBrowser, outsideUrl } from "./link-launcher";
 import { pageFrameRefusal, yourClickBody, yourClickRefusal } from "./page-only";
 
-/** A loopback Origin: http(s) to 127.0.0.0/8, localhost or [::1]. */
+/** A loopback Origin: http(s) to a host the page calls loopback too (shared/loopback-host.ts). */
 export function loopbackOrigin(origin: string | undefined): boolean {
   if (!origin) return false;
   let u: URL;
@@ -20,8 +21,7 @@ export function loopbackOrigin(origin: string | undefined): boolean {
     return false;
   }
   if (u.protocol !== "http:" && u.protocol !== "https:") return false;
-  const h = u.hostname;
-  return h === "localhost" || h === "[::1]" || /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(h);
+  return isLoopbackHost(u.hostname);
 }
 
 /** The 403 for anything but the user's own click in their page on this computer, or null. */

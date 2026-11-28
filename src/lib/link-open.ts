@@ -8,10 +8,8 @@
 // covers every outside link Sova draws; in-app links (`#/` routes, session links, card refs) and
 // Sova's own pages on its origin are not outside links.
 
+import { isLoopbackHost } from "../../shared/loopback-host";
 import { announce, toast } from "./ui-state";
-
-/** A page hostname on this computer. */
-export const isLoopbackHost = (h: string): boolean => h === "localhost" || h === "[::1]" || h === "::1" || /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(h);
 
 /** Sova's app window on this computer: a loopback page that isn't a browser tab. No way to ask (`matches` null): a tab. */
 export const isAppWindowOf = (hostname: string, matches: ((query: string) => boolean) | null): boolean =>

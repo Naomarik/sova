@@ -21,6 +21,7 @@ writeFileSync(join(process.env.SOVA_SHARE_DIST, "index.html"), "<!doctype html><
 const fx = writeLookbookChat(join(root, "agent"));
 
 const { registerSessionShareRoutes } = await import("./session-shares-routes");
+const { pageHeaders } = await import("./testing/page");
 const { stopSessionShareLive } = await import("./share/session-live");
 const { createShare, getShare, sharesFile, validateSharesFile } = await import("./session-shares");
 const { designCutOf } = await import("./session-share-design-cuts");
@@ -29,8 +30,9 @@ registerSessionShareRoutes(app);
 after(() => stopSessionShareLive());
 
 const iso = (s: number) => new Date(Date.UTC(2026, 8, 30, 0, 0, s)).toISOString();
+/** The operator's own page (the install's cookie): what makes or widens a link takes the person's click (§app.access/your-click). */
 const op = async <T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<{ status: number; body: T }> => {
-  const r = await app.request(path, { method: init.method ?? "GET", ...(init.body !== undefined ? { body: JSON.stringify(init.body), headers: { "Content-Type": "application/json" } } : {}) });
+  const r = await app.request(path, { method: init.method ?? "GET", headers: { ...pageHeaders(), ...(init.body !== undefined ? { "Content-Type": "application/json" } : {}) }, ...(init.body !== undefined ? { body: JSON.stringify(init.body) } : {}) });
   return { status: r.status, body: (await r.json()) as T };
 };
 /** A's versions a view shows, e.g. [1, 2]. */

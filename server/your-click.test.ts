@@ -415,6 +415,69 @@ describe("the relay header proves nothing on the main listener", () => {
   });
 });
 
+describe("making or widening a public link", () => {
+  const SHARE = "Only the user shares a session by public link. Ask them to do it from the Sharing tab in that chat's Session detail. Nothing was shared.";
+  const PREVIEW = "Only the user makes or extends a preview link. Ask them to do it on the project page's Previews card. Nothing was changed.";
+  const SHARE_PEER = "This computer couldn't confirm your click with the one the chat is on. Try again, or share it on that computer's page. Nothing was shared.";
+  const shareDoors: [string, unknown][] = [
+    ["/api/session-shares", { sessionId: "s", title: "T", mode: "live", expiresInDays: 30, recipients: [], anyone: true }],
+    ["/api/session-shares/sh1/update", {}],
+    ["/api/session-shares/sh1/recipients", { anyone: true }],
+    ["/api/session-shares/sh1/recipients/r1/relink", {}],
+    ["/api/session-shares/sh1/extend", { days: 30 }],
+  ];
+  const previewDoors: [string, unknown][] = [
+    ["/api/previews", { projectId: "p", port: 8732 }],
+    ["/api/previews/pv1/extend", { days: 7 }],
+  ];
+  /** Turning a link or a share off: open to whoever the gate let in. */
+  const offDoors = ["/api/session-shares/sh1/recipients/r1/revoke", "/api/session-shares/sh1/stop", "/api/previews/pv1/off"];
+  const others = () => [...notTheUser(), ["the Overseer", { [OVERSEER_SENDER_HEADER]: senderSecret() }, undefined] as ReturnType<typeof notTheUser>[number], ["an extension's key", { [TOKEN]: "ext-key" }, undefined] as ReturnType<typeof notTheUser>[number]];
+  const links = async () => [await (await call("GET", "/api/session-shares", undefined, pageHeaders())).text(), await (await call("GET", "/api/previews", undefined, pageHeaders())).text()];
+
+  test("each route that makes or widens one is refused to every caller but the page, says where to click, and makes nothing", async () => {
+    setExtensionKeyCheck({ isKey: (v: string) => v === "ext-key", idOf: (v: string) => (v === "ext-key" ? "notes" : null), socket() {} } as never);
+    const before = await links();
+    try {
+      for (const [doors, words] of [[shareDoors, SHARE], [previewDoors, PREVIEW]] as const)
+        for (const [url, b] of doors) for (const [who, headers, env] of others()) await refuses(() => call("POST", url, b, headers, env), new RegExp(`^${words.replace(/[.?'()]/g, "\\$&")}$`), `${url}: ${who}`);
+    } finally {
+      setExtensionKeyCheck(extensionKeys);
+    }
+    assert.deepEqual(await links(), before, "no share, link or preview was made");
+  });
+
+  test("another computer's page: a share needs a proven click; a preview is this machine's page alone", async () => {
+    for (const [url, b] of shareDoors) {
+      for (const [who, headers, env] of peers()) await refuses(() => call("POST", url, b, headers, env), /./, `${url}: ${who}`, SHARE_PEER);
+      try {
+        setClickAskForTest(async () => Response.json({ ok: true }));
+        const proven = await call("POST", url, b, { "X-Sova-Click-Proof": "p", "X-Forwarded-Host": "h" }, { meshPeer: { id: "other" } });
+        assert.notEqual(proven.status, 403, `${url}, a proven click: ${await proven.clone().text()}`);
+      } finally {
+        setClickAskForTest(null);
+      }
+    }
+    for (const [url, b] of previewDoors) for (const [who, headers, env] of peers()) assert.equal((await call("POST", url, b, headers, env)).status, 404, `${url}: ${who}`);
+    // The page's click mints a proof as it leaves for the peer for each share door, and for none that turns one off.
+    const seen = (path: string) => ({ env: undefined, req: { method: "POST", raw: new Request(`http://x${path}`, { method: "POST", headers: pageHeaders(), body: "{}" }), header: (n: string) => pageHeaders()[n] } }) as never;
+    for (const [url] of shareDoors) assert.ok(await clickProofFor(seen(url), "b", url), url);
+    for (const url of offDoors) assert.equal(await clickProofFor(seen(url), "b", url), undefined, url);
+  });
+
+  test("the page passes each door (the route's own checks answer), and turning one off stays open to a chat", async () => {
+    for (const [url, b] of [...shareDoors, ...previewDoors]) {
+      const r = await call("POST", url, b, pageHeaders());
+      assert.notEqual(r.status, 403, `${url}: ${await r.clone().text()}`);
+      assert.equal(((await r.json()) as { yourClick?: true }).yourClick, undefined, url);
+    }
+    for (const url of offDoors) {
+      const r = await call("POST", url, {}, { "x-sova-caller": "a-chat-key" });
+      assert.notEqual(r.status, 403, `${url}: ${await r.clone().text()}`);
+    }
+  });
+});
+
 describe("a click on this page that approves on another computer", () => {
   const relayed = (headers: Record<string, string>, body = "{\"pin\":\"a\"}", path = "/peer/b/api/schedules/approve") => new Request(`http://x${path}`, { method: "POST", headers, body });
   /** The proxy's own view of a request (Hono's Context, as clickProofFor reads it). */

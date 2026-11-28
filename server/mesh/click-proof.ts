@@ -28,6 +28,11 @@ const PROVEN_DOORS = [
   // (§chat.context-approval/who).
   /^\/api\/sessions\/loadout$/,
   /^\/api\/sessions\/approval$/,
+  // Sharing a chat that another computer holds, or widening its links: a new share, Update to Now, a new recipient,
+  // a new link for one, a later end (§app.session-share/link). Turning one off takes no proof: it stays open to all.
+  /^\/api\/session-shares$/,
+  /^\/api\/session-shares\/[^/]+\/(?:update|recipients|extend)$/,
+  /^\/api\/session-shares\/[^/]+\/recipients\/[^/]+\/relink$/,
 ];
 /**
  * The approval list's doors (server/approvals-routes.ts): approving context files and skills, turning a disallowed

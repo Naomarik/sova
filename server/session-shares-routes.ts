@@ -46,12 +46,15 @@ import { closeLinks, pushShareView, startSessionShareLive } from "./share/sessio
 import { designParams, sourceOf } from "./share/session-routes";
 import { closeShare } from "./session-share-presence";
 import { readSessionVisits, visitSummary } from "./visits";
+import { notPageNorProven } from "./mesh/click-proof";
+import { notPage, yourClickBody } from "./page-only";
 
 /**
  * The operator's session share routes (§app.session-share/link; shapes in shared/session-share.ts).
  * Ordinary operator API: served on the main listener and, through the pane's host scope, to a
  * verified peer (a session is shared by the host that holds its file, §mesh.remote-sessions). The
- * share listener never has them: its app is server/share/routes.ts alone.
+ * share listener never has them: its app is server/share/routes.ts alone. What makes or widens a link (a share, Update
+ * to Now, a recipient, a new link, a later end) takes the person's own click (yourClick below); the rest doesn't.
  */
 
 const small = bodyLimit({ maxSize: 16 * 1024, onError: (c) => c.json({ error: "Too large", code: "too-large" }, 413) });
@@ -144,6 +147,18 @@ function failed(c: Context, err: unknown): Response {
     return c.json({ error: "The session shares file can't be read. Fix or remove it, then try again.", code: "store-unavailable" }, 503);
   }
   throw err;
+}
+
+/**
+ * Making or widening a public link is the person's own click (§app.access/your-click): their page here, or theirs on
+ * another computer, its click proven as it passed that computer's proxy. A chat, a script, the Overseer and an
+ * extension are refused, never told after; turning a link or a share off stays open to them. Asked before anything
+ * else, so a refused caller learns nothing of the share.
+ */
+async function yourClick(c: Context): Promise<Response | null> {
+  const raw = await c.req.text().catch(() => "");
+  if (!(await notPageNorProven(c, raw))) return null;
+  return c.json(yourClickBody("shareLink", notPage(c) ?? "script"), 403, NO_STORE);
 }
 
 async function jsonBody(c: Context): Promise<Record<string, unknown>> {
@@ -321,6 +336,8 @@ export function registerSessionShareRoutes(app: Hono): void {
   });
 
   app.post("/api/session-shares", small, async (c) => {
+    const refused = await yourClick(c);
+    if (refused) return refused;
     try {
       const body = await jsonBody(c);
       const sessionId = typeof body.sessionId === "string" ? body.sessionId : "";
@@ -431,6 +448,8 @@ export function registerSessionShareRoutes(app: Hono): void {
   });
 
   app.post("/api/session-shares/:id/update", small, async (c) => {
+    const refused = await yourClick(c);
+    if (refused) return refused;
     try {
       const id = c.req.param("id");
       const hit = getShare(id);
@@ -455,6 +474,8 @@ export function registerSessionShareRoutes(app: Hono): void {
   });
 
   app.post("/api/session-shares/:id/recipients", small, async (c) => {
+    const refused = await yourClick(c);
+    if (refused) return refused;
     try {
       const id = c.req.param("id");
       const body = await jsonBody(c);
@@ -468,6 +489,8 @@ export function registerSessionShareRoutes(app: Hono): void {
   });
 
   app.post("/api/session-shares/:id/recipients/:rid/relink", async (c) => {
+    const refused = await yourClick(c);
+    if (refused) return refused;
     try {
       const id = c.req.param("id");
       const rid = c.req.param("rid");
@@ -507,6 +530,8 @@ export function registerSessionShareRoutes(app: Hono): void {
   });
 
   app.post("/api/session-shares/:id/extend", small, async (c) => {
+    const refused = await yourClick(c);
+    if (refused) return refused;
     try {
       const id = c.req.param("id");
       const body = await jsonBody(c);

@@ -39,6 +39,7 @@ append("user", "How do I share a session?", true);
 append("assistant", "Use the Share sheet.");
 
 const { registerSessionShareRoutes } = await import("./session-shares-routes");
+const { pageHeaders } = await import("./testing/page");
 const { createShareApp } = await import("./share/routes");
 const store = await import("./session-shares");
 const { sharesFile } = store;
@@ -53,8 +54,9 @@ after(() => {
   rmSync(root, { recursive: true, force: true });
 });
 
+/** The operator's own page (the install's cookie): what makes or widens a link takes the person's click (§app.access/your-click). */
 const op = async (path: string, init: { method?: string; body?: unknown } = {}) => {
-  const r = await app.request(path, { method: init.method ?? "GET", ...(init.body !== undefined ? { body: JSON.stringify(init.body), headers: { "Content-Type": "application/json" } } : {}) });
+  const r = await app.request(path, { method: init.method ?? "GET", headers: { ...pageHeaders(), ...(init.body !== undefined ? { "Content-Type": "application/json" } : {}) }, ...(init.body !== undefined ? { body: JSON.stringify(init.body) } : {}) });
   return { status: r.status, body: (await r.json()) as never };
 };
 const tokenOf = (link: string) => link.split("/s/")[1]!;
@@ -212,7 +214,7 @@ const storedBounds = (id: string) => {
 test("B1 Update to now on a live share refuses an end, valid or malformed, and changes nothing; with none it still answers", async () => {
   const { share, preview } = await mint("live");
   const update = (body?: unknown) =>
-    app.request(`/api/session-shares/${share.id}/update`, { method: "POST", ...(body !== undefined ? { body: JSON.stringify(body), headers: { "Content-Type": "application/json" } } : {}) });
+    app.request(`/api/session-shares/${share.id}/update`, { method: "POST", headers: { ...pageHeaders(), ...(body !== undefined ? { "Content-Type": "application/json" } : {}) }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
   for (const body of [{ cut: preview.cut }, { cut: "bad cut!" }, { cut: null }]) {
     const r = await update(body);
     assert.deepEqual([r.status, ((await r.json()) as { code: string }).code], [400, "live-end"], JSON.stringify(body));

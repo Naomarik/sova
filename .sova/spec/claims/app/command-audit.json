@@ -43,9 +43,15 @@
       "server/mesh/proxy.ts",
       "server/caller-keys.test.ts",
       "server/chat-host-caller-key.test.ts",
-      "server/mesh/proxy-caller.test.ts"
+      "server/mesh/proxy-caller.test.ts",
+      "server/chat-runtime/supervisor.test.ts"
     ],
-    "evidence": "verified"
+    "evidence": "verified",
+    "agreed": {
+      "by": "user",
+      "at": "2026-11-28T11:10Z",
+      "source": "pi-session:01a221a6-c28c-709c-a46f-bd8ca5b3a098#6cc6fbe4"
+    }
   },
   "§app.command-audit/list": {
     "kind": "behavior",

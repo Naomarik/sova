@@ -10,6 +10,7 @@ import { extendPreview, PreviewRefused, PreviewUnavailable, viewOf } from "./pre
 import { makePreview, previewViews, resolvePreview, sovaPorts, turnOffPreview } from "./project-previews";
 import { checkPreviewTunnels } from "./share/preview-link";
 import { previewAddress } from "./share/preview-address";
+import { yourClickRefusal } from "./page-only";
 
 /**
  * Preview links, the operator's side (§mesh.public/preview, shared/preview-links.ts): list, mint,
@@ -19,6 +20,9 @@ import { previewAddress } from "./share/preview-address";
  * carries each one's kept link: these operator routes are the only place it goes; the project
  * overseer names a preview by its id (§app.project-overseer/previews). The two lists also carry an
  * active sibling's person's kept link as `sentLink`, for the Sent to line alone; nothing else does.
+ * A mint and a later end take the person's own click in this page (§app.access/your-click): a chat, a script, the
+ * Overseer and an extension are refused here (theirs are the share verb and the Overseer's own previews, which never
+ * come through these routes); turning one off stays open to them.
  */
 
 const notFound = (c: Context) => c.json({ error: "Not found" }, 404);
@@ -87,6 +91,8 @@ export function mountPreviewLinks(app: Hono): void {
 
   app.post("/api/previews", small, async (c) => {
     if (!local(c)) return notFound(c);
+    const refusedClick = yourClickRefusal(c, "previewLink");
+    if (refusedClick) return refusedClick;
     const body = (await c.req.json().catch(() => null)) as Record<string, unknown> | null;
     if (!body || typeof body !== "object") return c.json({ error: "Expected a JSON object body", code: "bad-project" } satisfies PreviewError, 400);
     return mint(c, body);
@@ -104,6 +110,8 @@ export function mountPreviewLinks(app: Hono): void {
 
   app.post("/api/previews/:id/extend", small, async (c) => {
     if (!local(c)) return notFound(c);
+    const refusedClick = yourClickRefusal(c, "previewLink");
+    if (refusedClick) return refusedClick;
     const body = (await c.req.json().catch(() => null)) as { days?: unknown } | null;
     try {
       const r = extendPreview(c.req.param("id"), body?.days);

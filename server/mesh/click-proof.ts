@@ -28,18 +28,30 @@ const PROVEN_DOORS = [
   // (§chat.context-approval/who).
   /^\/api\/sessions\/loadout$/,
   /^\/api\/sessions\/approval$/,
+  // Sharing a chat that another computer holds, or widening its links: a new share, Update to Now, a new recipient,
+  // a new link for one, a later end (§app.session-share/link); a change to its mode, slice or title is PATCH_DOORS'.
+  // Turning one off takes no proof: it stays open to all.
+  /^\/api\/session-shares$/,
+  /^\/api\/session-shares\/[^/]+\/(?:update|recipients|extend)$/,
+  /^\/api\/session-shares\/[^/]+\/recipients\/[^/]+\/relink$/,
 ];
 /**
  * The approval list's doors (server/approvals-routes.ts): approving context files and skills, turning a disallowed
  * one back on, and letting them load without asking again. Saves are a PUT, so these are the doors a PUT's proof is
- * minted for; every other door takes a POST alone.
+ * minted for; every other door but a share's PATCH (below) takes a POST alone.
  */
 const PUT_DOORS = [/^\/api\/projects\/[^/]+\/skills$/, /^\/api\/projects\/[^/]+\/context-files$/, /^\/api\/folder-approvals$/, /^\/api\/settings\/context-approval$/];
+/**
+ * A share's PATCH (server/session-shares-routes.ts): Follow live, a later end, a wider start, new designs or a title,
+ * pushed to links already sent (§app.session-share/link). Its proof is minted for a PATCH alone.
+ */
+const PATCH_DOORS = [/^\/api\/session-shares\/[^/]+$/];
 /** A merge verb's door: proven only for the verbs only the user's page takes (Land, answers, Remove, …), never a read. */
 const MERGE_VERB_DOOR = /^\/api\/(?:project-services|projects\/[^/]+\/services)\/(merge\.[a-z.-]+)$/;
 
 async function provenDoor(method: string, path: string): Promise<boolean> {
   if (method === "PUT") return PUT_DOORS.some((d) => d.test(path));
+  if (method === "PATCH") return PATCH_DOORS.some((d) => d.test(path));
   if (method !== "POST") return false;
   if (PROVEN_DOORS.some((d) => d.test(path))) return true;
   const verb = MERGE_VERB_DOOR.exec(path)?.[1];

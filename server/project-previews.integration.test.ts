@@ -39,6 +39,9 @@ const links = await import("./preview-links");
 const { stopStaticServe, staticServes } = await import("./preview-serve");
 const { createPreviewProxy } = await import("./share/preview-proxy");
 const { PREVIEW_IN_GATHERING, previewLinkFree } = await import("./project-overseer-tools");
+const { pageHeaders } = await import("./testing/page");
+/** The operator's own page: a mint takes the person's click (§app.access/your-click). */
+const asPage = { "content-type": "application/json", ...pageHeaders() };
 
 after(async () => {
   for (const s of staticServes()) await stopStaticServe(s.id);
@@ -245,7 +248,7 @@ describe("what it may show (§mesh.public/preview-serve)", () => {
   test("a port preview's port is refused when Sova serves a folder on it", async () => {
     const out = await run("sova_preview", folderStart, true);
     const port = links.listPreviews({}).find((v) => v.id === (out.details.preview as { id: string }).id)!.port;
-    const r = await app.request("/api/previews", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ projectId: project.id, port }) });
+    const r = await app.request("/api/previews", { method: "POST", headers: asPage, body: JSON.stringify({ projectId: project.id, port }) });
     assert.equal(r.status, 400);
     assert.equal(((await r.json()) as { code: string }).code, "forbidden-port");
     await previews.turnOffPreview((out.details.preview as { id: string }).id);
@@ -254,7 +257,7 @@ describe("what it may show (§mesh.public/preview-serve)", () => {
 
 describe("the kept link is a secret (§mesh.public/preview, §app.project-overseer/previews)", () => {
   test("kept 0600 beside preview-links.json, whose keys never change; only its hash there", async () => {
-    const r = await app.request("/api/previews", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ projectId: project.id, sessionId: "c-shop", folder: "dist", purpose: "For Ana" }) });
+    const r = await app.request("/api/previews", { method: "POST", headers: asPage, body: JSON.stringify({ projectId: project.id, sessionId: "c-shop", folder: "dist", purpose: "For Ana" }) });
     assert.equal(r.status, 200, await r.clone().text());
     const made = (await r.json()) as PreviewMinted;
     const label = labelOf(made.url);
@@ -345,7 +348,7 @@ describe("an older preview is matched by its worktree when read, never written (
   test("no recorded session: the listener's cwd names it; nothing is written", async () => {
     owner = { pid: 7, cwd: join(root, "outside") };
     // An operator's port preview made with nothing to match (as an older one reads: no session).
-    const r = await app.request("/api/previews", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ projectId: project.id, port: 8732 }) });
+    const r = await app.request("/api/previews", { method: "POST", headers: asPage, body: JSON.stringify({ projectId: project.id, port: 8732 }) });
     assert.equal(r.status, 200, await r.clone().text());
     const id = ((await r.json()) as PreviewMinted).preview.id;
     assert.equal(kept.keptPreview(id)?.sessionId, undefined);
@@ -410,7 +413,7 @@ describe("outreach sends a folder preview by its id (§app.outreach/links, §mes
   test("the resolver finds it, the person's sibling serves the folder, never another program on its port, and goes off with it", async () => {
     const { RESOLVERS } = await import("./outreach/links");
     const person = orgs.readRoster(org.id)[0]!;
-    const r = await app.request("/api/previews", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ projectId: project.id, sessionId: "c-shop", folder: "dist", purpose: "For Ana" }) });
+    const r = await app.request("/api/previews", { method: "POST", headers: asPage, body: JSON.stringify({ projectId: project.id, sessionId: "c-shop", folder: "dist", purpose: "For Ana" }) });
     assert.equal(r.status, 200, await r.clone().text());
     const made = (await r.json()) as PreviewMinted;
     const ref = { kind: "preview" as const, preview: made.preview.id };
@@ -479,7 +482,7 @@ describe("a person's own link is kept for the operator's Sent to line alone (§m
   const sendOne = async (key: string) => {
     const { RESOLVERS } = await import("./outreach/links");
     const person = orgs.readRoster(org.id)[0]!;
-    const r = await app.request("/api/previews", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ projectId: project.id, sessionId: "c-shop", folder: "dist", purpose: "For Ana" }) });
+    const r = await app.request("/api/previews", { method: "POST", headers: asPage, body: JSON.stringify({ projectId: project.id, sessionId: "c-shop", folder: "dist", purpose: "For Ana" }) });
     assert.equal(r.status, 200, await r.clone().text());
     const made = (await r.json()) as PreviewMinted;
     assert.equal(made.preview.sentLink, undefined, "the mint's answer never carries a person's link");

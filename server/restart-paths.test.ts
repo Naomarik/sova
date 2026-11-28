@@ -31,6 +31,19 @@ test("the walk reads runtime imports only: type-only ones are left out, a src/ f
   assert.deepEqual(runtimeSpecifiers(text, false).sort(), ["./b", "./d", "./e", "./g"]);
 });
 
+test("comments are stripped in one pass: a /* in a // comment hides nothing, a // in a block comment or a string invents nothing", () => {
+  assert.deepEqual(runtimeSpecifiers('// the /api/insights/* payloads\nimport { a } from "./a";\n/* end */ import { b } from "./b";'), ["./a", "./b"], "a /* inside a // comment");
+  assert.deepEqual(runtimeSpecifiers('import { a } from "./a//b";\nimport "./c/*d";\nimport { e } from "./e"; // */'), ["./a//b", "./e", "./c/*d"], "// and /* inside specifier strings");
+  assert.deepEqual(runtimeSpecifiers('/* see https://x.y // not a line comment\n */ import { a } from "./a";'), ["./a"], "a // inside a block comment");
+  assert.deepEqual(runtimeSpecifiers('/* import { z } from "./z"; */\nconst s = "/*";\nimport { a } from "./a";\nconst t = `${"`"} /* ${1}`;\nimport { b } from "./b";'), ["./a", "./b"], "a /* in strings and templates");
+  assert.deepEqual(runtimeSpecifiers('const r = /\\/\\*[\\s\\S]*?\\*\\//g; const q = /[\'"]/;\nimport { a } from "./a";\nconst x = 4 / 2; // */\nimport { b } from "./b";'), ["./a", "./b"], "regex literals and division");
+});
+
+test("the walk follows a src/ file whose // comment holds a /*: insights.ts's own imports are in", () => {
+  const walked = serverImportedSrc(REPO);
+  for (const f of ["src/lib/insights.ts", "src/lib/claude-login-groups.ts", "src/lib/workers.ts", "src/lib/ollama-usage.ts"]) assert.ok(walked.includes(f), f);
+});
+
 test("needsRestart: server code, shared, pi-config, migrations, the server's src/ imports, the packages and the toolchain", () => {
   for (const f of ["server/index.ts", "shared/protocol.ts", "pi-config/extensions/mode/align.ts", "migrations/system-playbooks-old-paths/index.mjs", "migrations/manifest.json", "src/lib/message.ts", "src/lib/tool-diff-stats.ts", "src/lib/summary-diff.ts", "src/lib/mesh-resync.ts", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "mise.toml"])
     assert.equal(needsRestart(f), true, f);

@@ -41,6 +41,7 @@ append("user", "How do I share a session?", true);
 append("assistant", "Use the Share sheet.");
 
 const { registerSessionShareRoutes } = await import("./session-shares-routes");
+const { pageHeaders } = await import("./testing/page");
 const { createShareServer } = await import("./share/listener");
 const store = await import("./session-shares");
 const { sharesFile } = store;
@@ -59,8 +60,9 @@ after(() => {
   rmSync(root, { recursive: true, force: true });
 });
 
+/** The operator's own page (the install's cookie): what makes or widens a link takes the person's click (§app.access/your-click). */
 const op = async (path: string, init: { method?: string; body?: unknown } = {}) => {
-  const r = await app.request(path, { method: init.method ?? "GET", ...(init.body !== undefined ? { body: JSON.stringify(init.body), headers: { "Content-Type": "application/json" } } : {}) });
+  const r = await app.request(path, { method: init.method ?? "GET", headers: { ...pageHeaders(), ...(init.body !== undefined ? { "Content-Type": "application/json" } : {}) }, ...(init.body !== undefined ? { body: JSON.stringify(init.body) } : {}) });
   return { status: r.status, body: (await r.json()) as never };
 };
 const tokenOf = (link: string) => link.split("/s/")[1]!;

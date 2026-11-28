@@ -174,7 +174,8 @@ starts a chat again.
   variables (`SOVA_CHAT_SOCK`, `_PATH`, `_ID`, `_UNIT`, `_BUILD`, `_STATE_ROOT`, `_LIVE_ROOT`,
   `_COPIES_ROOT`, `SOVA_CALLER_KEY`, `SOVA_SPEC_CORE`, and `SOVA_URL`) are never passed on from the server's environment, and a server deletes them from
   its own at start, so a server started from a chat's tools never acts as that chat or its server. All of it is passed in a file only
-  the user can read, never on a command line. A variable that file can't carry (a name that is no
+  the user can read, never on a command line, removed once the chat has ended for good
+  (§app.command-audit/keys). A variable that file can't carry (a name that is no
   variable name, or a value on more than one line) is left out, and the server logs its name once.
 - **No periodic collection.** A chat's process runs without Bun's periodic garbage collection timer
   (`BUN_GC_TIMER_DISABLE=1` in its environment), so an idle chat spends less CPU; its memory still

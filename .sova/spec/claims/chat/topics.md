@@ -99,7 +99,7 @@ with its `pairing`). Knowing the name is not
   pairing's two chats, their topics and jobs, and its notes each way, so a pairing and its count
   outlive a restart. The store survives restarts. Sandboxed sessions can't read it: `<agent
   dir>/sova/topics` is on the sandbox's built-in hidden list, beside `auth.json` and
-  `sova/api-token`.
+  `sova/auth-token`.
 - **Never expired.** A note is kept until it is delivered or its topic closes. A topic holding 200
   undelivered notes refuses new pushes rather than dropping old ones; the merge queue's topic
   refuses none. A merge queue request is never taken back once pushed, even when out of date; it is

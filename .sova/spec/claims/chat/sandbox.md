@@ -210,7 +210,12 @@ so. It is not a choice in the UI. Under `workspace-write`:
   `~/Library/Application Support/glab-cli`), the agent dir's `claude-accounts/`, where every added
   Claude login keeps its own credentials, §app.claude-logins/registry), and credential files cannot be opened at all
   (`~/.netrc`, `~/.git-credentials`, pi's `auth.json`, Claude Code's credentials). The list is
-  the policy's `hidden`.
+  the policy's `hidden`. Whatever the policy file says, both backends also hide, in the runtime's
+  agent dir and in `~/.pi/agent`: pi's `auth.json` and `mcp-auth.json`, Sova's install token
+  `sova/auth-token` (§app.access/token), MCP's secrets `sova/secrets/mcp`, the Claude logins'
+  `claude-accounts/`, the topic store `sova/topics` (§chat.topics/store) and the Cloudflare
+  tunnels' folder `sova/tunnels`. So a sandboxed chat can't read the install token, and can't
+  sign in to Sova with it.
 - **Hidden service sockets.** Nothing served by a process outside the sandbox is reachable:
   `/run` (and so `/run/user/<uid>`: the user's D-Bus and systemd, gpg-agent, Wayland) is empty, the
   Docker socket is gone, and abstract Unix sockets and every host TCP port, Sova's API included,

@@ -52,6 +52,15 @@ gateway only routes by hash (§mesh/public). Wire shapes: `shared/session-share.
   A recipient can be added later, relinked (a new token; the old one stops at once, and its open
   pages close before any wait on the gateway for the new one) or turned off. Stop sharing turns
   every link of the share off.
+- **Only the person's click opens one.** Creating a share, adding a person or Anyone with the link,
+  relinking a recipient, pushing a newer snapshot to it (`/update`), Extend, and any edit of the share
+  (`PATCH`: its title, Follow live on or off, Save Slice, its start) pass only on the
+  person's own click in Sova's page (§app.access/your-click); a chat, a script, an extension or the
+  Overseer gets the 403 that tells it to send the person there, and nothing changes, before any
+  check of the share. A chat another linked computer holds is shared from this page with a proof of
+  the click carried across the link, as a schedule is approved (§app.access/other-roads); a proof
+  that fails or is missing gets its own 403 saying to try again. Turning a recipient off and Stop
+  sharing stay open to them, and need no proof.
 - **Dead links.** A revoked, relinked, stopped or expired link, or one whose session file is gone,
   whose cut entry is no longer in it, or whose start is no longer on its branch
   (§app.session-share/slice), answers 410 `{error, code: "gone"}` (`why: "expired"` only

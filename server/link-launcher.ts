@@ -4,9 +4,11 @@
 // does, so its exit says nothing); `xdg-open <url>` only when no entry is found. Either runs in a
 // systemd scope of its own when the server runs as a user unit, so a browser it had to start isn't
 // stopped with Sova at its next restart.
-// macOS: the default https handler when it is a Chromium-family browser, as a new instance of its
-// bundle (`open -n -a <bundle> --args <url>`), which hands the URL to that browser's running window
-// rather than to Sova's own window of the same browser; any other default, `open <url>`. The URL is
+// macOS: the default https handler when it is a Chromium-family browser, as a new instance of that
+// app by its name (`open -n -a "Google Chrome" --args <url>`, no --user-data-dir), which lands as a
+// tab in the user's own Chrome while Sova's app runs as a second instance of it (tested on a Mac);
+// never AppleScript or the bundle id, which reached Sova's instance, and never `open -a` without -n.
+// Any other default, `open <url>`. The URL is
 // one argv element, never a shell's word. A non-zero exit, a spawn error or no display is a failure,
 // never a claimed success.
 
@@ -172,11 +174,10 @@ export function linuxPlan(url: string, env: NodeJS.ProcessEnv, has: (cmd: string
   return { cmd: argv[0]!, args: argv.slice(1), via };
 }
 
-/** The macOS launch: the default https handler's bundle as a new instance when it is Chromium-family, else `open`. */
-export function macPlan(url: string, handler: string | null, appDirs: string[], exists: (p: string) => boolean): LaunchPlan {
+/** The macOS launch: a Chromium-family default as a new instance of that app, by its name; else `open`. */
+export function macPlan(url: string, handler: string | null): LaunchPlan {
   const name = handler ? MAC_CHROMIUM[handler] : undefined;
-  const app = name ? appDirs.map((d) => join(d, `${name}.app`)).find(exists) : undefined;
-  if (app) return { cmd: "open", args: ["-n", "-a", app, "--args", url], via: `open -n -a ${name}` };
+  if (name) return { cmd: "open", args: ["-n", "-a", name, "--args", url], via: `open -n -a ${name}` };
   return { cmd: "open", args: [url], via: "open" };
 }
 
@@ -240,7 +241,7 @@ export async function openInBrowser(url: string, platform: NodeJS.Platform = pro
     const has = (c: string) => onPath(c, env);
     plan = linuxPlan(url, env, has, await readLinuxHandler(env, has));
   }
-  else if (platform === "darwin") plan = macPlan(url, await readMacHandler(), ["/Applications", join(homedir(), "Applications")], existsSync);
+  else if (platform === "darwin") plan = macPlan(url, await readMacHandler());
   else plan = { error: `Opening links in your browser isn't supported on ${platform}.` };
   const host = new URL(url).host;
   if ("error" in plan) {

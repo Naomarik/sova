@@ -1,5 +1,6 @@
-// Where an outside link opens. In Sova's app window on this computer (a loopback page shown as an
-// app: `display-mode: standalone`, or the installed app's window-controls-overlay), a click on one
+// Where an outside link opens. In Sova's app window on this computer (a loopback page that isn't a
+// browser tab: any display mode but `browser`, so a bare `--app` window's standalone and an installed
+// app's window-controls-overlay or minimal-ui alike), a click on one
 // (plain, middle, Ctrl/Cmd or Shift, or Enter) hands it to the server, which opens it in the user's
 // normal browser (POST /api/links/open). If that fails it opens in Sova's window, as before, with a
 // toast that says so: a click never does nothing. Anywhere else (a phone, another computer, an
@@ -12,12 +13,12 @@ import { announce, toast } from "./ui-state";
 /** A page hostname on this computer. */
 export const isLoopbackHost = (h: string): boolean => h === "localhost" || h === "[::1]" || h === "::1" || /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(h);
 
-/** Sova's app window on this computer: a loopback page shown as an app, not a browser tab. */
-export const isAppWindowOf = (hostname: string, matches: (query: string) => boolean): boolean =>
-  isLoopbackHost(hostname) && (matches("(display-mode: standalone)") || matches("(display-mode: window-controls-overlay)"));
+/** Sova's app window on this computer: a loopback page that isn't a browser tab. No way to ask (`matches` null): a tab. */
+export const isAppWindowOf = (hostname: string, matches: ((query: string) => boolean) | null): boolean =>
+  isLoopbackHost(hostname) && !!matches && !matches("(display-mode: browser)");
 
 export const isAppWindow = (): boolean =>
-  typeof window !== "undefined" && isAppWindowOf(location.hostname, (q) => window.matchMedia?.(q).matches === true);
+  typeof window !== "undefined" && isAppWindowOf(location.hostname, typeof window.matchMedia === "function" ? (q) => window.matchMedia(q).matches : null);
 
 /** The little of an anchor the rule reads. */
 export interface AnchorLike {

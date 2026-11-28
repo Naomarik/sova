@@ -305,7 +305,9 @@
   },
   "§chat.sandbox/what-on-enforces": {
     "kind": "behavior",
-    "requires": [],
+    "requires": [
+      "§app.access/token"
+    ],
     "authority": "accepted",
     "evidence": "verified",
     "code": [
@@ -329,12 +331,13 @@
       "pi-config/sandbox-policy/linux/policy.json",
       "pi-config/sandbox-policy/darwin/policy.json",
       "pi-config/sandbox-policy/linux/CLAUDE.md",
-      "pi-config/sandbox-policy/darwin/CLAUDE.md"
+      "pi-config/sandbox-policy/darwin/CLAUDE.md",
+      "pi-config/extensions/sandbox/tests/unit/hidden-defaults.unit.test.ts"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-11-11T14:15Z",
-      "source": "pi-session:01a1ca84-b3de-7601-9d6d-7e61cbb746c9#a4b61b34"
+      "at": "2026-11-28T11:10Z",
+      "source": "pi-session:01a221a6-c28c-709c-a46f-bd8ca5b3a098#6cc6fbe4"
     }
   },
   "§chat.sandbox/workers": {

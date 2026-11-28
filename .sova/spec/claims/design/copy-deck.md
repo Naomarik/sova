@@ -500,6 +500,9 @@ the person clicks.
 | Turning on public links | Only the user turns on public links. Ask them to press Turn On in Settings → Public links. Nothing was turned on. |
 | Downloading cloudflared | Only the user downloads programs. Ask them to press Download in Settings → Public links. Nothing was downloaded. |
 | The Cloudflare Account token | Only the user saves or removes the Cloudflare token. Ask them to do it in Settings → Public links. Nothing was changed. |
+| Sharing a session by public link: create, add a recipient, relink, update, extend, edit | Only the user shares a session by public link. Ask them to do it from the Sharing tab in that chat's Session detail. Nothing was shared. |
+| Sharing a session through a mesh peer, its proof failed or missing | This computer couldn't confirm your click with the one the chat is on. Try again, or share it on that computer's page. Nothing was shared. |
+| Making or extending a preview link | Only the user makes or extends a preview link. Ask them to do it on the project page's Previews card. Nothing was changed. |
 | Starting a setup chat for public links | Only the user starts a setup chat. Ask them to press Set Up With a Chat in Settings → Public links. Nothing was started. |
 | Choosing where links open (a chat, the Overseer, an extension) | Only the user changes where links open. Ask them to pick it in Settings → Public links. Nothing was changed. |
 | A design run's Start | Only your own click on the Lookbook's brief in Sova's page starts the designs. |

@@ -24,7 +24,9 @@
       "§app.baton/links",
       "§app.baton/share-listener",
       "§mesh.public/registry",
-      "§app.tours/sharing"
+      "§app.tours/sharing",
+      "§app.access/your-click",
+      "§app.access/other-roads"
     ],
     "code": [
       "server/session-shares.ts",
@@ -49,8 +51,17 @@
       "server/link-tokens.test.ts",
       "server/tours/shares.ts",
       "server/tours/shares.test.ts",
-      "server/session-share-view.ts"
-    ]
+      "server/session-share-view.ts",
+      "server/mesh/click-proof.ts",
+      "server/page-only.ts",
+      "server/your-click.test.ts",
+      "server/session-share-design-pin.test.ts"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-11-28T11:10Z",
+      "source": "pi-session:01a221a6-c28c-709c-a46f-bd8ca5b3a098#6cc6fbe4"
+    }
   },
   "§app.session-share/lookbook": {
     "kind": "behavior",

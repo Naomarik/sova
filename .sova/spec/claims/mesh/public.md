@@ -632,7 +632,13 @@ mesh off. Copy is §design.copy-deck/public-links.
   tunnel carries it, `too-many-tunnels`, `quick-turn-on`, `quick-setup` or `tunnel-down`
   (§mesh.public/preview-tunnels); on any other route with no preview address, `no-address` (none set here or on the gateway) or `gateway-old` (the via gateway
   doesn't list kind `p`: "{gateway} needs updating before it can carry preview links."). The
-  answer carries the link, and the link is kept.
+  answer carries the link, and the link is kept. This Mint and Extend below pass only on the
+  person's own click in Sova's page (§app.access/your-click): a chat, a script, an extension or the
+  Overseer gets the 403 that tells it to send the person to the Previews card, and no link is made
+  or moved; another computer, even with the person's click on its page, gets 404, as every preview
+  route answers off the main listener. Turn Off stays open to them. The agents' own roads make and extend their previews by
+  their own tools, unchanged: the project verbs' `share` (§app.project-services/share) and the
+  Project Overseer's previews (§app.project-overseer/previews).
 - The app is always dialed at `127.0.0.1:<port>`, then `[::1]:<port>` when nothing listens there,
   and never at any other address.
 - **Turn Off** (`POST /api/previews/<id>/off`; the operator's **Delete**, §mesh.public/preview-card) revokes it, for good, and every sibling of it: from then on its origin answers 410,

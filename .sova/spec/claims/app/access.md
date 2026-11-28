@@ -260,10 +260,10 @@ Every caller keeps working with no new step for the person:
 
 ## §app.access/your-click — What only your own click passes
 
-Twenty-three approvals are listed here. Twenty-two pass only on what Sova takes for the person's own click
-in its page on this machine; the twenty-third, choosing where links open, is a narrower door that a
+Twenty-five approvals are listed here. Twenty-four pass only on what Sova takes for the person's own click
+in its page on this machine; the twenty-fifth, choosing where links open, is a narrower door that a
 script holding the operator token passes too (**Where links open**, below). Both hold but for what
-the Overseer keeps and a schedule on another computer (§app.access/other-roads). Each one lets
+the Overseer keeps, a schedule and a session share on another computer (§app.access/other-roads). Each one lets
 something act later without asking, so the ordinary roads of a chat, a script (but at that narrower
 door) or another computer are refused. This stops a chat following its instructions,
 not a program on this computer posing as your browser (§app.access/click-limits). This holds in
@@ -284,6 +284,8 @@ every chat.
 | How much CPU agents may use | `PUT /api/settings/agent-cpu` | **Limit agents' CPU** and its cores in Settings → General (§app.load-priority/ceiling) |
 | Moving your chats to another folder | `POST /api/chats-folder/move`, `POST /api/chats-folder/move/cancel` | **Move Chats**, **Resume Move** and **Cancel Move** under the Chats folder in Settings → General (§app.chat-homes/chats-folder) |
 | Opening public links to the internet | `POST /api/public-links/turn-on`, `POST /api/public-links/cloudflared/download`, `PUT` and `DELETE /api/public-links/account-token` | **Turn On** and **Download** in Settings → Public links or a share screen's prompt, and the Account token's save and remove there (§mesh.tunnel/turn-on, §mesh.tunnel/cloudflared, §mesh.tunnel/account) |
+| Sharing a session by public link | `POST /api/session-shares` (create), `POST /api/session-shares/:id/recipients` (add a person or Anyone with the link), `/recipients/:rid/relink`, `/update` (push a newer snapshot to it), `/extend`, and editing a share (`PATCH /api/session-shares/:id`: its title, Follow live on or off, Save Slice, its start) | **Create Links** on the share page, and the Share sheet's add, relink, update, Extend and edits, opened from the Sharing tab in that chat's Session detail or the Shares page (§app.session-share/link, §app.session-share/sheet) |
+| Making or extending a preview link | `POST /api/previews` and `POST /api/previews/:id/extend` | **New Preview** and Extend on the project page's Previews card (§mesh.public/preview, §mesh.public/preview-card) |
 | Starting a setup chat for public links | `POST /api/public-links/setup-chat` | **Set Up With a Chat** in an option's setup help in Settings → Public links (§mesh.tunnel/setup-chat) |
 | Choosing where links open (a narrower door) | `PUT /api/public-links`, `DELETE /api/public-links/candidate`, and `POST /api/public-links/verify` while a new address waits for its Verify | The **Where links open** list and its fields in Settings → Public links, and **Verify Address** and **Cancel** on its Waiting for verification banner (§mesh.public/setting, §mesh.public/where-links-open) |
 | Adding or changing an extension | `POST /api/extensions/inspect`, `/install`, `/:id/approve`, `/:id/folder`, `/:id/on`, `/:id/off`, `/:id/program`, `DELETE /api/extensions/:id` | Settings → Extensions |
@@ -298,7 +300,7 @@ every chat.
 - **Who is refused.** A request with the Overseer's sender mark, a chat's key, the token in a header
   (a script, a chat's terminal, a tool), an extension's key, a mesh peer, or a request with no mark
   at all, such as a transcript card's or an offer's button: 403, and nothing changes, but for what
-  the Overseer keeps and a schedule on another computer (§app.access/other-roads). The page has to
+  the Overseer keeps, a schedule and a session share on another computer (§app.access/other-roads). The page has to
   show itself, by the install's cookie on the main listener, so a new caller is refused until it is
   shown to be the page. This is the test a project mode's hooks already pass
   (§chat.mode-menu/project-mode-hooks). A mesh peer is known only by the peer listener. The relay
@@ -323,7 +325,10 @@ every chat.
   (§app.mcp/reads), so a misled chat can't quietly turn one off. The agents' CPU ceiling is another:
   tightening it stays at the page too, so a misled chat can't slow every agent. **Stop Trusting** a
   network only narrows, so it stays open to whoever can reach that local-only route
-  (§app.access/networks).
+  (§app.access/networks). Turning a public link off stays open to chats too: revoking a
+  session share's recipient, Stop sharing, and a preview's Turn Off. The agents' own preview
+  roads are not these doors and are unchanged: the project verbs' `share` (§app.project-services/share)
+  and the Project Overseer's previews (§app.project-overseer/previews).
 - **What still passes.** **Apply and Approve** on a Settings change card is your click
   (§app.project-overseer/settings). A rewind or regenerate in the page past a raise still lowers the
   sandbox (§chat.sandbox/toggle). A fork opens at its fork point's sandbox state, so from an Off
@@ -371,12 +376,16 @@ roads, and the written exceptions.
   project mode on still counts as the approval of that mode's tools and commands, never its hooks
   (§app.overseer/tools), with no limit to versions already approved, and in a turn you started it can
   still turn a Project Overseer power On (§app.overseer/org-project-overseers).
-- **Another computer.** A schedule on another of your computers can be approved from this page, and an
+- **Another computer.** A schedule on another of your computers can be approved from this page, a chat
+  that computer holds can be shared from it (a new share, a person or Anyone added, a relink, Update,
+  Extend and an edit of the share, §app.session-share/link), and an
   Apply of that computer's own Sova pressed here, with proof of your click carried across the link between the computers. This computer mints the proof
   only for its own page's click, one time, for that computer and that exact request. It lasts 60 seconds,
   kept in memory, and the first check spends it: the other computer asks over the peer link
   (`POST /api/peer/click-proof`, need `hello`). Any caller on another computer whose proof fails or is
-  missing gets the door's own refusal, a schedule's saying to try again: a fresh click gets a fresh proof.
+  missing gets the door's own refusal, a schedule's and a share's saying to try again: a fresh click gets a
+  fresh proof. Turning a share's link off needs no proof. A preview link is this computer's own page's alone:
+  another computer's request to make or extend one answers 404.
   Anything else that belongs to another of your computers is approved on that computer's own page: a
   click here reaches it as a mesh peer, and is refused like one. The refusal says so.
 
@@ -392,7 +401,8 @@ can't tell from the person's own click or word.
   reach them can restart or stop Sova without any door. `down`, `reset` and `teardown` of a self
   checkout that isn't adopted also stay open to a token script with `--confirm`.
 - **The merge queue's acts.** A program that deliberately sends the token as the page's cookie,
-  which a chat with its sandbox off can do by reading the token file, passes as the person's page
+  which a chat with its sandbox off can do by reading the token file (a chat with its sandbox on
+  can't read it, §chat.sandbox/what-on-enforces), passes as the person's page
   for Land, answers, Remove from Queue and the other landing acts: the page's cookie is the
   install's token. Leaving out its caller key no longer passes. Only the sandbox closes that.
 - **A chat's release refusal** stops a chat using its normal caller key, not one that leaves it out:
@@ -405,8 +415,9 @@ can't tell from the person's own click or word.
   sandbox closes that.
 - **A click through a linked computer.** A card's click relayed by a linked computer still passes,
   so a page on another computer keeps working, and it can't be told from a script going through that
-  computer. This applies only to computers you've linked. The proof above covers a schedule's single
-  request only.
+  computer. This applies only to computers you've linked. The proof above covers only the single
+  request it was minted for: a schedule's approval or one of the session share acts listed there
+  (§app.access/other-roads).
 - **An installed extension's page.** An extension's page passes as your click, by the same origin
   and cookie: its script can reach every door above without you, so installing one is a trust
   decision. The badge on what it sends guards against accidents and stops none of this

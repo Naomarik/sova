@@ -15,8 +15,15 @@ lets a call in.
 - Sova keeps only a hash of each key, under `<state root>/caller-keys/`, readable by the user
   only. The key itself is never written there, logged, recorded or sent in an event. The chat
   process's environment does carry it, so it is also in the file only the user can read that
-  passes that environment (§app.chat-processes/supervision), which stays after the process starts;
-  once the process ends that copy names nobody.
+  passes that environment (§app.chat-processes/supervision), which stays while the process runs.
+  That file (`<state root>/chats/env/<unit>.env`, written at each start of the chat's systemd unit)
+  is deleted once that unit's process has ended for good: stopped, ended on its own, found gone or
+  unrecorded at a server start, a start that failed, or a reload's replacement stopped unused or
+  replaced; never while the unit is starting, running, or a reload's replacement not yet taken up.
+  At each server start, at the end of its take-back, the server also deletes every such file of this
+  state root's units that no record names, no chat it runs holds, and that systemd says is stopped.
+  Any whose end it can't tell is kept: the user manager doesn't answer, or the status fails or says
+  the unit is still up. A copy left anyway names nobody once the process ends.
 - A key names its chat only while that chat's process runs. Once the process ends (closed,
   archived, stopped when idle, crashed, replaced by a reload), its key names nobody.
 - When the server restarts, the chats it takes back keep their keys. Once the whole take-back has

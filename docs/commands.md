@@ -13,7 +13,7 @@ up here. `server/commands-inventory.test.ts` holds all of it, exact both ways. T
 
 | What | Count |
 | --- | ---: |
-| Routes registered | 714 |
+| Routes registered | 715 |
 | Routes a catalogue entry points at | 250 |
 | Catalogue entries | 324 |
 | Class: Peer protocol | 54 |
@@ -28,7 +28,7 @@ up here. `server/commands-inventory.test.ts` holds all of it, exact both ways. T
 | Class: A card view's own calls | 4 |
 | Class: Middleware and fallbacks | 2 |
 | Class: Left as is, by choice | 288 |
-| Class: Page plumbing | 22 |
+| Class: Page plumbing | 23 |
 | Class: Steps of starting a chat | 2 |
 | Class: Live capability links | 1 |
 | Class: Approvals and grants | 21 |
@@ -876,9 +876,9 @@ Areas the user chose not to make scriptable (`OPTED_OUT` in `server/commands-inv
 | `POST /api/voice/transcribe` | admin |
 | `POST /api/voice/warm` | admin |
 
-### Page plumbing (22)
+### Page plumbing (23)
 
-Requests a view, the composer or a link card makes to draw itself (attachments and uploads, a tool row's contents, a link's thread and seen mark, the remote folder picker's listing, the explanations feed, the empty list's folder name, a project's icon picture). Exactly these routes (`PAGE_PLUMBING`).
+Requests a view, the composer or a link card makes to draw itself (attachments and uploads, a tool row's contents, a link's thread and seen mark, the remote folder picker's listing, the explanations feed, the empty list's folder name, a project's icon picture, an outside link clicked in Sova's app window handed to your browser). Exactly these routes (`PAGE_PLUMBING`).
 
 | Route | Mesh need |
 | --- | --- |
@@ -896,6 +896,7 @@ Requests a view, the composer or a link card makes to draw itself (attachments a
 | `GET /api/extensions/installed` | full |
 | `POST /api/links/:id/seen` | sessions |
 | `GET /api/links/:id/thread` | sessions |
+| `POST /api/links/open` | sessions |
 | `GET /api/projects/:pid/icon` | sessions |
 | `GET /api/projects/:pid/mcp` | sessions |
 | `GET /api/sessions/dir` | sessions |

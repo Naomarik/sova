@@ -214,6 +214,7 @@ import { extensionKeys } from "./extension-keys";
 import { actsAsExtension, answerWithoutDrafts, EXTENSION_DRAFT_REFUSAL, EXTENSION_FIRST_PROMPT, extensionDoorRefusal, extensionFrameRefusal, isDraftRead, mayActAsExtension } from "./extension-doors";
 import { extensionSenderOf } from "./extension-sender";
 import { registerUpdatesRoutes } from "./updates/routes";
+import { registerLinkOpenRoutes } from "./link-open-routes";
 
 /** The built frontend; SOVA_DIST: another build (a test's scratch one), as SOVA_SHARE_DIST is for the share page. */
 const DIST_DIR = process.env.SOVA_DIST || resolve(dirname(fileURLToPath(import.meta.url)), "..", "dist");
@@ -363,6 +364,8 @@ export function buildApp(deps: AppDeps) {
   app.get("/api/sessions/dir", (c) => c.json({ sessionsDir: SESSIONS_DIR, home: homedir() } satisfies SessionsDirInfo));
   // Updates: what runs, the daily check, and the operator's upgrade.
   registerUpdatesRoutes(app);
+  // An outside link the user clicks in Sova's app window here, handed to their normal browser.
+  registerLinkOpenRoutes(app);
 
   // The body is the list as it always was; with the session feed running, read in turn with its
   // re-diffs and named by the version it is at, so a tab can apply the feed's `rows` frames from it.

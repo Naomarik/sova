@@ -65,6 +65,8 @@ export const PAGE_PLUMBING: readonly RouteKey[] = [
   "GET /api/sessions/dir", "GET /api/projects/:pid/mcp", "GET /api/projects/:pid/icon",
   // Time Spent's page report (§app.subagents-pane/time-spent-record): the page's own clock, never an action.
   "POST /api/time-spent/report",
+  // An outside link the user clicked in Sova's app window, handed to their browser: only that click passes, never a script.
+  "POST /api/links/open",
 ];
 /** Steps of starting a chat, on its empty screen before the first message (`session.create` takes a profile itself). */
 export const CHAT_START: readonly RouteKey[] = ["POST /api/sessions/loadout", "POST /api/sessions/profile"];
@@ -162,7 +164,7 @@ export const ROUTE_CLASSES: readonly RouteClass[] = [
   {
     id: "page-plumbing",
     label: "Page plumbing",
-    why: "Requests a view, the composer or a link card makes to draw itself (attachments and uploads, a tool row's contents, a link's thread and seen mark, the remote folder picker's listing, the explanations feed, the empty list's folder name, a project's icon picture). Exactly these routes (`PAGE_PLUMBING`).",
+    why: "Requests a view, the composer or a link card makes to draw itself (attachments and uploads, a tool row's contents, a link's thread and seen mark, the remote folder picker's listing, the explanations feed, the empty list's folder name, a project's icon picture, an outside link clicked in Sova's app window handed to your browser). Exactly these routes (`PAGE_PLUMBING`).",
     matches: exactly(PAGE_PLUMBING),
   },
   {

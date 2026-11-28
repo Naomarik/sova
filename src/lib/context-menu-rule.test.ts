@@ -10,7 +10,10 @@ import { test } from "node:test";
 
 /** Every place with a right-click or hold menu: the file that makes and draws it (its items), the
     pure model of its items, and the files that give elements a door to it. */
-const PLACES = [{ menu: "components/SessionContextMenu.tsx", model: "lib/session-context-menu.ts", doors: ["components/Sidebar.tsx"] }];
+const PLACES = [
+  { menu: "components/SessionContextMenu.tsx", model: "lib/session-context-menu.ts", doors: ["components/Sidebar.tsx"] },
+  { menu: "components/LinkContextMenu.tsx", model: "lib/link-menu.ts", doors: ["components/Markdown.tsx"] },
+];
 
 const SHARED = "components/ContextMenu.tsx";
 const RULES = "lib/context-menu.ts";

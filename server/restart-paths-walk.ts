@@ -33,11 +33,114 @@ function sources(dir: string, out: string[] = []): string[] {
   return out;
 }
 
+/** Keywords after which a `/` starts a regex literal rather than a division. */
+const REGEX_AFTER_WORD = new Set(["return", "typeof", "instanceof", "in", "of", "new", "delete", "void", "throw", "case", "do", "else", "yield", "await"]);
+
+/** The text with every comment blanked out, in one pass that knows string, template and regex literals, so a `/*` in a
+ *  `//` comment, a `//` in a block comment or either inside a string or regex never hides or invents code. Strings are
+ *  kept as they are (the specifiers live in them); a comment becomes a space (a newline for a line comment). */
+export function stripComments(text: string): string {
+  let out = "";
+  let i = 0;
+  const n = text.length;
+  // Each open template's `${` brace depth: a `}` at depth 0 goes back into the template.
+  const templates: number[] = [];
+  // The last significant character outside comments, and the word it ends, to tell a regex from a division.
+  let prev = "";
+  let prevWord = "";
+  const regexAllowed = () => {
+    if (prev === "") return true;
+    if (/[\w$]/.test(prev)) return REGEX_AFTER_WORD.has(prevWord);
+    return !/[)\]}]/.test(prev) || prev === "}";
+  };
+  const template = (): void => {
+    // At a template's text (after its opening ` or a closing `}`): copy up to its end or the next `${`.
+    while (i < n) {
+      const c = text[i]!;
+      if (c === "\\") {
+        out += text.slice(i, i + 2);
+        i += 2;
+      } else if (c === "`") {
+        out += c;
+        i++;
+        templates.pop();
+        prev = "`";
+        return;
+      } else if (c === "$" && text[i + 1] === "{") {
+        out += "${";
+        i += 2;
+        prev = "{";
+        return;
+      } else {
+        out += c;
+        i++;
+      }
+    }
+  };
+  while (i < n) {
+    const c = text[i]!;
+    const d = text[i + 1];
+    if (c === "/" && d === "/") {
+      const end = text.indexOf("\n", i);
+      i = end < 0 ? n : end;
+      out += " ";
+    } else if (c === "/" && d === "*") {
+      const end = text.indexOf("*/", i + 2);
+      const body = text.slice(i, end < 0 ? n : end + 2);
+      out += body.includes("\n") ? "\n" : " ";
+      i += body.length;
+    } else if (c === '"' || c === "'") {
+      let j = i + 1;
+      while (j < n && text[j] !== c && text[j] !== "\n") j += text[j] === "\\" ? 2 : 1;
+      out += text.slice(i, j + 1);
+      i = j + 1;
+      prev = c;
+    } else if (c === "`") {
+      out += c;
+      i++;
+      templates.push(0);
+      template();
+    } else if (c === "/" && regexAllowed()) {
+      let j = i + 1;
+      let cls = false;
+      while (j < n && text[j] !== "\n") {
+        const r = text[j]!;
+        if (r === "\\") j++;
+        else if (r === "[") cls = true;
+        else if (r === "]") cls = false;
+        else if (r === "/" && !cls) break;
+        j++;
+      }
+      out += text.slice(i, j + 1);
+      i = j + 1;
+      prev = "/";
+      prevWord = "";
+    } else {
+      if (templates.length && (c === "{" || c === "}")) {
+        if (c === "{") templates[templates.length - 1]!++;
+        else if (templates[templates.length - 1] === 0) {
+          out += c;
+          i++;
+          template();
+          continue;
+        } else templates[templates.length - 1]!--;
+      }
+      out += c;
+      i++;
+      if (!/\s/.test(c)) {
+        prevWord = /[\w$]/.test(c) ? (/[\w$]/.test(prev) ? prevWord + c : c) : "";
+        prev = c;
+      }
+    }
+  }
+  return out;
+}
+
 /** The relative specifiers a file loads at runtime: static imports and re-exports that aren't type-only, bare
  *  side-effect imports and (with `dynamic`) import() of a string literal. */
 export function runtimeSpecifiers(text: string, dynamic = true): string[] {
   const out: string[] = [];
-  const code = text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+  const code = stripComments(text);
   for (const m of code.matchAll(/\b(import|export)\s+(type\s+)?([^;'"`]*?)\s*from\s*["']([^"']+)["']/g)) {
     if (m[2]) continue;
     out.push(m[4]!);

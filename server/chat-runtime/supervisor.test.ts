@@ -2,12 +2,12 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { after, beforeEach, test } from "node:test";
-import { envFileText, SystemdDriver, systemdRunArgv, type Exec } from "../project-services/drivers";
+import { envFileText, SystemdDriver, systemdRunArgv, type Exec, type UnitSpec } from "../project-services/drivers";
 import { FakeDriver } from "./fake-driver";
 import { execFileSync } from "node:child_process";
-import { CHAT_PROCESS_ENV, chatDriver, chatEnv, chatProcessAlive, chatSocketPath, ChatSupervisor, chooseChatHost, exitOfLog, sweepOldChildren, nextEpoch, scrubChatProcessEnv, supervisorConfig, type ChatDeath, type SupervisorDeps } from "./supervisor";
+import { CHAT_PROCESS_ENV, chatDriver, chatEnvFile, chatEnv, chatProcessAlive, chatSocketPath, ChatSupervisor, chooseChatHost, exitOfLog, sweepOldChildren, nextEpoch, scrubChatProcessEnv, supervisorConfig, type ChatDeath, type SupervisorDeps } from "./supervisor";
 import { GC_TIMER_OFF } from "./gc-timer";
 import { gitCleanupConfigPath } from "../git-no-background";
 
@@ -436,6 +436,108 @@ function mkdirP(p: string) {
   mkdirSync(p, { recursive: true });
   return p;
 }
+
+/** A FakeDriver that writes each unit's env file before it starts the unit, as SystemdDriver does (a failed
+    start leaves it behind). */
+class EnvFileDriver extends FakeDriver {
+  constructor(readonly envOf: (unit: string) => string) {
+    super();
+  }
+  override async start(spec: UnitSpec) {
+    mkdirP(dirname(this.envOf(spec.unit)));
+    writeFileSync(this.envOf(spec.unit), envFileText(spec.env), { mode: 0o600 });
+    await super.start(spec);
+  }
+}
+
+test("a chat unit's env file goes once its process ended for good, however it ended; a live chat's, a replacement's and a restarted chat's stay", async () => {
+  const envOf = (unit: string) => join(dir, "env", `${unit}.env`);
+  const has = (unit: string) => existsSync(envOf(unit));
+  const d = new EnvFileDriver(envOf);
+  const { sup } = make(d, {
+    envFile: envOf,
+    drain: async (id) => (d.die(sup.record(id)!.unit, ["Deactivated successfully."]), { ok: true }),
+  });
+  const live = await sup.start({ ...chat, chatId: "live" });
+  const ends: Record<string, (id: string, unit: string) => Promise<unknown>> = {
+    "an operator stop": (id) => sup.stop(id),
+    "a clean exit of its own": async (id, unit) => (sup.noteConnected(id), d.die(unit, ["Deactivated successfully."]), sup.check(id)),
+    "a death": async (id, unit) => (sup.noteConnected(id), d.die(unit, []), sup.check(id)),
+    "an end before its first hello": async (id, unit) => (d.die(unit, []), sup.check(id)),
+    "lost: no answer": (id) => (sup.noteConnected(id), sup.lost(id, "no hello in time")),
+    "an idle close": async (id) => (sup.noteIdle(id, true, clock), (clock += 31 * 60_000), sup.tick()),
+  };
+  for (const [how, end] of Object.entries(ends)) {
+    const id = how.replace(/\W+/g, "-");
+    const rec = await sup.start({ ...chat, chatId: id });
+    await sup.tick();
+    assert.ok(has(rec.unit), `${how}: kept while it runs`);
+    await end(id, rec.unit);
+    assert.equal(sup.record(id), undefined, `${how}: it ended`);
+    assert.equal(has(rec.unit), false, `${how}: its env file is gone`);
+    assert.ok(has(live.unit), `${how}: another chat's stays`);
+  }
+  // A start that failed: no unit came of it, nor any file.
+  d.failNextStart = "systemd-run failed: boom";
+  await assert.rejects(sup.start({ ...chat, chatId: "failed" }), /boom/);
+  assert.equal(has(sup.unitOf("failed")), false);
+  // A chat started again after its death reuses the unit's name, and its new process keeps the file.
+  const again = await sup.start({ ...chat, chatId: "a-death" });
+  await sup.tick();
+  assert.ok(has(again.unit));
+  // A reload: the replacement's file stays beside the chat's; one stopped unused goes; at the repoint the replaced unit's goes.
+  const unused = await sup.startReplacement("live");
+  assert.ok(has(unused.unit) && has(live.unit));
+  await sup.stopUnit(unused.unit);
+  assert.equal(has(unused.unit), false);
+  const rep = await sup.startReplacement("live");
+  sup.expectExit("live", "reload");
+  d.die(live.unit, []);
+  sup.repoint("live", rep);
+  await sup.tick();
+  assert.deepEqual([has(live.unit), has(rep.unit)], [false, true]);
+  // stop-chats: every recorded chat's file goes.
+  await sup.stopAll();
+  assert.deepEqual(readdirSync(join(dir, "env")), []);
+});
+
+test("at a server start the env files of units no longer running are swept; a live, recorded, foreign or undecidable unit's are kept", async () => {
+  const envOf = (unit: string) => join(dir, "env", `${unit}.env`);
+  const plant = (...units: string[]) => units.forEach((u) => writeFileSync(join(mkdirP(join(dir, "env")), `${u}.env`), "A='1'\n"));
+  const left = () => readdirSync(join(dir, "env")).map((n) => n.slice(0, -4)).sort();
+  const d = new EnvFileDriver(envOf);
+  const first = make(d, { envFile: envOf });
+  const alive = await first.sup.start(chat);
+  const dead = await first.sup.start({ ...chat, chatId: "c2" });
+  first.sup.detach();
+  // While no server runs: one chat dies; an earlier life's ended unit, a reload's cut-off replacement still up,
+  // and another state root's unit left their files.
+  d.die(dead.unit, ["Main process exited, code=exited, status=3/NOTIMPLEMENTED"]);
+  await d.start({ unit: "sova-chat-test01-c1-r4", argv: [], cwd: "/", env: {} });
+  plant("sova-chat-test01-ended", "sova-chat-test01-unsure", "sova-chat-other9-x");
+  const unsure = d.status.bind(d);
+  d.status = async (unit) => (unit === "sova-chat-test01-unsure" ? Promise.reject(new Error("bus timeout")) : unsure(unit));
+  await make(d, { envFile: envOf }).sup.adopt();
+  assert.deepEqual(left(), [alive.unit, "sova-chat-other9-x", "sova-chat-test01-unsure"].sort(), "the adopted chat's, another state root's, and one whose status can't be read stay");
+
+  // The user manager not answering: nothing is decided, nothing goes.
+  plant("sova-chat-test01-ended");
+  const down = new EnvFileDriver(envOf);
+  down.available = async () => ({ ok: false, detail: "no systemd user manager reachable" });
+  await make(down, { envFile: envOf }).sup.adopt();
+  assert.ok(left().includes("sova-chat-test01-ended"));
+  // Chats run as detached sessions: a systemd unit's end can't be told from here.
+  const detached = new EnvFileDriver(envOf);
+  Object.defineProperty(detached, "id", { value: "detached" });
+  await make(detached, { envFile: envOf }).sup.adopt();
+  assert.ok(left().includes("sova-chat-test01-ended"));
+  // A unit still deactivating (its main process there) keeps its file.
+  const busy = new EnvFileDriver(envOf);
+  busy.table.set("sova-chat-test01-ended", { spec: { unit: "sova-chat-test01-ended", argv: [], cwd: "/", env: {} }, status: { state: "failed", pid: 77 }, logs: [] });
+  busy.units = async () => [];
+  await make(busy, { envFile: envOf }).sup.adopt();
+  assert.ok(left().includes("sova-chat-test01-ended"), "its main process is still there");
+});
 
 test("a chat idle for 30 minutes is asked to drain; a refusal restarts the clock; an accepted drain is waited for", async () => {
   const d = new FakeDriver();
@@ -1067,6 +1169,7 @@ test("chat units: the chats' slice, a 30 s stop, no Restart=, and the env in a 0
   const envFile = run.find((a) => a.startsWith("--property=EnvironmentFile="))!.split("=").slice(2).join("=");
   assert.equal(statSync(envFile).mode & 0o777, 0o600);
   assert.equal(readFileSync(envFile, "utf8"), `A='x y'\nSECRET_API_KEY="s3cr'et"\n`);
+  assert.equal(envFile, chatEnvFile("sova-chat-abc123-c1"), "the file the supervisor removes when the unit ends");
   assert.ok(chatDriver({ slice: "sovatest.slice", driver: "systemd" }, exec) && systemdRunArgv({ unit: "u", argv: ["x"], cwd: "/", env: {} }, undefined, { slice: "sovatest.slice" }).includes("--slice=sovatest.slice"));
   // Project services keep their units as they were.
   const svc = systemdRunArgv({ unit: "u", argv: ["x"], cwd: "/", env: { A: "1" } });

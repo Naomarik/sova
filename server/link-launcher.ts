@@ -24,6 +24,8 @@ export type LaunchResult = { ok: true } | { ok: false; error: string };
 
 /** How long a launch is watched for its exit: past this, a program still running has started a browser. */
 export const LAUNCH_WATCH_MS = 2_000;
+/** The default-browser lookup's cap: lookup + launch watch stay well inside the page's 3.5 s wait (src/lib/link-open.ts), so a slow answer never opens the link twice. */
+export const HANDLER_LOOKUP_MS = 800;
 
 /** The Chromium-family browsers macOS's default https handler may name, by bundle id (scripts/install.sh's pick_browser). */
 const MAC_CHROMIUM: Record<string, string> = {
@@ -132,7 +134,7 @@ const desktopDirs = (env: NodeJS.ProcessEnv): string[] => [
 /** The https handler's desktop entry text (`xdg-mime query default x-scheme-handler/https`), or null. */
 async function readLinuxHandler(env: NodeJS.ProcessEnv, has: (cmd: string) => boolean): Promise<string | null> {
   if (!has("xdg-mime")) return null;
-  const r = await run("xdg-mime", ["query", "default", "x-scheme-handler/https"], 5_000, true);
+  const r = await run("xdg-mime", ["query", "default", "x-scheme-handler/https"], HANDLER_LOOKUP_MS, true);
   const id = r.code === 0 ? r.out.trim().split("\n")[0]!.trim() : "";
   if (!/^[\w.+-]+\.desktop$/.test(id)) return null;
   for (const d of desktopDirs(env)) {
@@ -184,7 +186,7 @@ export function macPlan(url: string, handler: string | null): LaunchPlan {
 /** Runs `defaults` for the https handler; null when it can't be read. */
 async function readMacHandler(): Promise<string | null> {
   const plist = join(homedir(), "Library/Preferences/com.apple.LaunchServices/com.apple.launchservices.secure");
-  const r = await run("defaults", ["read", plist, "LSHandlers"], 5_000, true);
+  const r = await run("defaults", ["read", plist, "LSHandlers"], HANDLER_LOOKUP_MS, true);
   return r.code === 0 ? macHttpsHandler(r.out) : null;
 }
 

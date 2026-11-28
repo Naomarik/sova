@@ -99,12 +99,19 @@ const DOORS = {
   trustNetwork: "Only the user trusts a network. Ask them to press Trust on the Access page. Nothing was trusted.",
   meshProposal: "Only the user links a computer or gives it more access. Ask them to answer the dialog Sova shows in its page. Nothing changed.",
   linkTrust: "Only the user lets an extension link computers without asking. Ask them to turn it on in Settings → Extensions. Nothing changed.",
+  shareLink: "Only the user shares a session by public link. Ask them to do it from the Sharing tab in that chat's Session detail. Nothing was shared.",
+  previewLink: "Only the user makes or extends a preview link. Ask them to do it on the project page's Previews card. Nothing was changed.",
 } as const;
 export type YourClickDoor = keyof typeof DOORS | { projectTool: string } | { cardsOf: string };
 
 const THROUGH_A_PEER = "Only the user approves this, on the page of the computer it belongs to. Open Sova on that computer. Nothing changed.";
 
 const SCHEDULE_THROUGH_A_PEER = "This computer couldn't confirm your click with the one the schedule is on. Try Approve again, or approve it on that computer's page. Nothing was approved.";
+
+const SHARE_THROUGH_A_PEER = "This computer couldn't confirm your click with the one the chat is on. Try again, or share it on that computer's page. Nothing was shared.";
+
+/** The doors a click on another computer's page can pass (a proven click, server/mesh/click-proof.ts), with their own words for a failed proof. */
+const PEER_PROVEN: Partial<Record<keyof typeof DOORS, string>> = { schedule: SCHEDULE_THROUGH_A_PEER, shareLink: SHARE_THROUGH_A_PEER };
 
 const doorWords = (door: YourClickDoor): string =>
   typeof door === "object" && "cardsOf" in door
@@ -113,8 +120,9 @@ const doorWords = (door: YourClickDoor): string =>
 
 /** A refusal's words and body, for whoever isn't the page. */
 export function yourClickBody(door: YourClickDoor, who: NotPage): { error: string; yourClick: true; peer?: true } {
-  // A schedule is the one door a click on another computer's page can pass, so it never says that page can't.
-  return who === "local" ? { error: door === "schedule" ? SCHEDULE_THROUGH_A_PEER : THROUGH_A_PEER, yourClick: true, peer: true } : { error: doorWords(door), yourClick: true };
+  // A door a click on another computer's page can pass never says that page can't.
+  const peerWords = typeof door === "string" ? PEER_PROVEN[door] : undefined;
+  return who === "local" ? { error: peerWords ?? THROUGH_A_PEER, yourClick: true, peer: true } : { error: doorWords(door), yourClick: true };
 }
 
 /** The 403 of a door, or null when this is the page. `overseerKeeps`: what the Overseer can do stays its own.

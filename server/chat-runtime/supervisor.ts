@@ -17,7 +17,8 @@ import { gitCleanupConfigPath } from "../git-no-background";
  * reply in flight) outlives a server restart. It reuses the project-services Driver: the same
  * `systemd-run` argv, with the chats' slice, a 30 s stop grace, no `Restart=` (the supervisor alone
  * decides, so a crash is reported once and never looped while the server is down) and the env in a
- * 0600 file. Each chat is recorded under `<state root>/chats/registry/<chat>.json`; at a server start
+ * 0600 file, removed once the unit's process ended for good (and, at a server start, every one whose
+ * unit is no longer running). Each chat is recorded under `<state root>/chats/registry/<chat>.json`; at a server start
  * the running units are adopted and the records whose unit is gone are reported as deaths, once. It
  * also asks a chat idle for 30 min to close, and keeps the number of idle Claude CLI children across
  * all chat processes bounded, as the in-process bridge does for its own.
@@ -45,6 +46,8 @@ const REPO_ROOT = resolve(import.meta.dirname, "..", "..");
 export const chatsRoot = () => join(stateRoot(), "chats");
 export const registryDir = () => join(chatsRoot(), "registry");
 export const envDir = () => join(chatsRoot(), "env");
+/** The 0600 env file a chat unit starts from (SystemdDriver writes it at each start of the unit). */
+export const chatEnvFile = (unit: string) => join(envDir(), `${unit}.env`);
 export const deathsFile = () => join(chatsRoot(), "deaths.jsonl");
 export const epochFile = () => join(chatsRoot(), "epoch");
 const idPart = (id: string, max: number) => id.replace(/[^A-Za-z0-9_-]/g, "").slice(0, max);
@@ -100,7 +103,7 @@ export async function chooseChatHost(deps: { env?: NodeJS.ProcessEnv; platform?:
     systemd; or detached sessions recorded under `chats/procs` and `chats/logs`. */
 export function chatDriver(config: Pick<SupervisorConfig, "slice" | "driver"> = supervisorConfig(), exec: Exec = realExec): Driver {
   if (config.driver === "detached") return new DetachedDriver(CHAT_STOP_SEC * 1000, { restart: false, procsDir: () => join(chatsRoot(), "procs"), logsDir: () => join(chatsRoot(), "logs") });
-  return new SystemdDriver(exec, { slice: config.slice, timeoutStopSec: CHAT_STOP_SEC, restart: false, envFile: (unit) => join(envDir(), `${unit}.env`) });
+  return new SystemdDriver(exec, { slice: config.slice, timeoutStopSec: CHAT_STOP_SEC, restart: false, envFile: chatEnvFile });
 }
 
 /** Once, at a server's start: workers an older server ran as its own detached children (records under
@@ -380,6 +383,8 @@ export interface SupervisorDeps {
   /** Count `pid` among this server's own chat processes until the returned call (live.ts addOwnPid). */
   ownPid?(pid: number): () => void;
   registryDir?: () => string;
+  /** Where unit `unit`'s env file is (default chatEnvFile): removed once the unit's process ended for good. */
+  envFile?: (unit: string) => string;
   deathsFile?: () => string;
   socketPath?: (chatId: string, suffix?: string) => string;
   unitPrefix?: string;
@@ -467,7 +472,12 @@ export class ChatSupervisor {
   /** When the driver last said each chat's unit was up (check), by chat id: the watch's slow reconcile. */
   private statusAt = new Map<string, number>();
   private skippedEnv = new Set<string>();
+  /** Units being started now (spawn until tracked), and reload replacements started and not yet stopped or
+      repointed: their env files are never removed. */
+  private spawning = new Set<string>();
+  private reps = new Set<string>();
   private readonly regDir: () => string;
+  private readonly envFileOf: (unit: string) => string;
   private readonly deaths: () => string;
   private readonly sockOf: (chatId: string, suffix?: string) => string;
   private readonly prefix: string;
@@ -478,6 +488,7 @@ export class ChatSupervisor {
   private readonly log: (line: string) => void;
   constructor(private readonly deps: SupervisorDeps) {
     this.regDir = deps.registryDir ?? registryDir;
+    this.envFileOf = deps.envFile ?? chatEnvFile;
     this.deaths = deps.deathsFile ?? deathsFile;
     this.sockOf = deps.socketPath ?? ((id, suffix) => chatSocketPath(id, { suffix }));
     this.prefix = deps.unitPrefix ?? chatUnitPrefix();
@@ -616,7 +627,15 @@ export class ChatSupervisor {
         this.log(`env ${k} is not passed to chat processes (${/[\n\r]/.test(v) ? "a value on more than one line" : "not a variable name"})`);
       }
     const rec: ChatRecord = { ...chat, unit, pid: null, sock, epoch: this.deps.epoch, ...(build ? { build } : {}), startedAt: new Date(this.now()).toISOString() };
-    await this.deps.driver.start({ unit, argv, cwd: workdir ?? this.deps.workdir ?? REPO_ROOT, env, ...(nice ? { nice } : {}) });
+    this.spawning.add(unit);
+    try {
+      await this.deps.driver.start({ unit, argv, cwd: workdir ?? this.deps.workdir ?? REPO_ROOT, env, ...(nice ? { nice } : {}) });
+    } catch (err) {
+      // No unit came of it: the env file the start may have written goes too.
+      this.spawning.delete(unit);
+      this.dropEnv(unit);
+      throw err;
+    }
     const until = this.now() + (this.deps.startWaitMs ?? 10_000);
     let st = await this.deps.driver.status(unit);
     while (st.pid === null && st.state === "activating" && this.now() < until) {
@@ -659,6 +678,7 @@ export class ChatSupervisor {
     try {
       rec = await this.spawn(chat, unit, sock);
     } catch (err) {
+      this.spawning.delete(unit);
       // The record before this start (a death to deliver, say) stays as it was.
       if (prior) this.write(prior);
       else rmSync(this.file(chat.chatId), { force: true });
@@ -666,6 +686,7 @@ export class ChatSupervisor {
     }
     this.write(rec);
     this.track(rec, false);
+    this.spawning.delete(unit);
     if (rec.pid === null) await this.check(chat.chatId);
     return rec;
   }
@@ -692,15 +713,76 @@ export class ChatSupervisor {
     const unit = t?.rec.unit ?? this.unitOf(chatId);
     this.expectExit(chatId, cause);
     await this.deps.driver.stop(unit);
-    this.forget(chatId);
+    this.forget(chatId, unit);
     this.log(`${chatId}: stopped (${cause})`);
   }
 
-  private forget(chatId: string) {
-    this.chats.get(chatId)?.releasePid();
+  /** Chat `chatId`'s process ended for good (or never ran): untracked, its record and its unit's env file
+      removed. `unit`: the unit when the chat isn't tracked. */
+  private forget(chatId: string, unit?: string) {
+    const t = this.chats.get(chatId);
+    t?.releasePid();
     this.chats.delete(chatId);
     this.statusAt.delete(chatId);
     rmSync(this.file(chatId), { force: true });
+    const ended = t?.rec.unit ?? unit;
+    if (ended) this.dropEnv(ended);
+  }
+
+  /** Whether `unit` may still run, or start, a process of ours: tracked, starting, or a replacement not yet
+      stopped or repointed. Its env file is kept. */
+  private unitHeld(unit: string): boolean {
+    if (this.spawning.has(unit) || this.reps.has(unit) || this.replacementClaims.has(unit)) return true;
+    for (const t of this.chats.values()) if (t.rec.unit === unit) return true;
+    return false;
+  }
+
+  /** Remove `unit`'s env file (it holds the chat's caller key) once its process ended for good. A unit
+      still held keeps it: a restart of the same chat reuses the name, and its start writes the file again
+      anyway. Never throws. */
+  private dropEnv(unit: string): void {
+    if (this.unitHeld(unit)) return;
+    try {
+      rmSync(this.envFileOf(unit), { force: true });
+    } catch (err) {
+      this.log(`${unit}: its env file could not be removed: ${(err as Error).message}`);
+    }
+  }
+
+  /**
+   * Once a take-back is whole (adopt): remove the env files of this state root's chat units whose process
+   * no longer runs. Kept: a unit tracked, starting or a replacement, one a record still names, and any whose
+   * end can't be told (not the systemd driver, which alone writes them; the user manager not answering;
+   * a status that fails, or says the unit is up or still has its main process). The units removed.
+   */
+  private async sweepEnv(): Promise<string[]> {
+    if (this.deps.driver.id !== "systemd") return [];
+    let names: string[];
+    try {
+      names = readdirSync(dirname(this.envFileOf(`${this.prefix}x`)));
+    } catch {
+      return [];
+    }
+    const candidates = names.filter((n) => n.endsWith(".env") && n.startsWith(this.prefix)).map((n) => n.slice(0, -4));
+    if (!candidates.length) return [];
+    const reachable = await this.deps.driver.available().catch(() => ({ ok: false }));
+    if (!reachable.ok) return [];
+    const named = new Set(this.records().map((r) => r.unit));
+    const removed: string[] = [];
+    for (const unit of candidates) {
+      if (named.has(unit) || this.unitHeld(unit)) continue;
+      const st = await this.deps.driver.status(unit).catch(() => null);
+      if (!st || !isGone(st)) continue;
+      // A start of it began while the status was read.
+      if (this.unitHeld(unit)) continue;
+      try {
+        rmSync(this.envFileOf(unit), { force: true });
+        removed.push(unit);
+      } catch (err) {
+        this.log(`${unit}: its env file could not be removed: ${(err as Error).message}`);
+      }
+    }
+    return removed;
   }
 
   /** How `rec`'s unit ended, read now: null when it ended cleanly (exit 0: an operator stop, no death). */
@@ -770,6 +852,7 @@ export class ChatSupervisor {
       await this.deps.onDeath?.(death);
     } finally {
       rmSync(this.file(rec.chatId), { force: true });
+      this.dropEnv(rec.unit);
     }
   }
 
@@ -879,6 +962,7 @@ export class ChatSupervisor {
       const death = rec.exiting ? null : await this.deathOf(rec, st);
       if (!death) {
         rmSync(this.file(rec.chatId), { force: true });
+        this.dropEnv(rec.unit);
         continue;
       }
       died.push(death);
@@ -901,6 +985,14 @@ export class ChatSupervisor {
       const st = await this.deps.driver.status(unit).catch(() => null);
       if (st && (isUp(st) || st.pid !== null)) this.log(`${unit}: no chat records it; stopping it`);
       await this.deps.driver.stop(unit).catch(() => {});
+      this.dropEnv(unit);
+    }
+    // Env files no running chat needs: one per unit that ever ran, an earlier server's included.
+    try {
+      const swept = await this.sweepEnv();
+      if (swept.length) this.log(`removed the env files of ${swept.length} chat units no longer running`);
+    } catch (err) {
+      this.log(`env files: the sweep failed (${(err as Error).message})`);
     }
     return { adopted, died };
   }
@@ -914,9 +1006,12 @@ export class ChatSupervisor {
     for (const rec of recs) {
       if (this.chats.has(rec.chatId)) this.expectExit(rec.chatId, cause);
       await this.deps.driver.stop(rec.unit).catch(() => {});
-      this.forget(rec.chatId);
+      this.forget(rec.chatId, rec.unit);
     }
-    for (const unit of await this.deps.driver.units(this.prefix).catch(() => [] as string[])) await this.deps.driver.stop(unit).catch(() => {});
+    for (const unit of await this.deps.driver.units(this.prefix).catch(() => [] as string[])) {
+      await this.deps.driver.stop(unit).catch(() => {});
+      this.dropEnv(unit);
+    }
     for (const [id, c] of this.claims) {
       c.release();
       this.claims.delete(id);
@@ -1051,7 +1146,15 @@ export class ChatSupervisor {
     const t = this.chats.get(chatId);
     if (!t) throw new Error(`chat ${chatId} has no process`);
     const suffix = `-r${this.deps.epoch.toString(36)}-${++this.replacements}`;
-    const rep = await this.spawn({ chatId, sessionPath: t.rec.sessionPath, cwd: t.rec.cwd }, this.unitOf(chatId, suffix), this.sockOf(chatId, suffix));
+    const unit = this.unitOf(chatId, suffix);
+    let rep: ChatRecord;
+    try {
+      rep = await this.spawn({ chatId, sessionPath: t.rec.sessionPath, cwd: t.rec.cwd }, unit, this.sockOf(chatId, suffix));
+    } finally {
+      this.spawning.delete(unit);
+    }
+    // Its env file stays until it is stopped unused or the chat runs in it (repoint).
+    this.reps.add(unit);
     // Its own from its start: it opens the chat (and writes its live record) before the repoint.
     if (rep.pid) this.replacementClaims.set(rep.unit, { pid: rep.pid, release: this.own(rep.pid) });
     return rep;
@@ -1065,6 +1168,8 @@ export class ChatSupervisor {
     await this.deps.driver.stop(unit).catch(() => {});
     this.replacementClaims.get(unit)?.release();
     this.replacementClaims.delete(unit);
+    this.reps.delete(unit);
+    this.dropEnv(unit);
   }
   /** Wait for chat `chatId`'s current process to exit (30 s), then stop what is left of it. */
   async awaitExit(chatId: string): Promise<void> {
@@ -1083,11 +1188,15 @@ export class ChatSupervisor {
   }
   /** Chat `chatId` now runs in `rep` (its old process gone): the record and the own pid follow. */
   repoint(chatId: string, rep: ChatRecord): void {
+    const before = this.chats.get(chatId)?.rec.unit;
     this.write(rep);
     const c = this.replacementClaims.get(rep.unit);
     this.replacementClaims.delete(rep.unit);
     if (c && c.pid !== rep.pid) c.release();
     this.track(rep, true, c && c.pid === rep.pid ? c.release : null);
+    this.reps.delete(rep.unit);
+    // The process it replaces is gone (awaitExit): its unit's env file goes.
+    if (before && before !== rep.unit) this.dropEnv(before);
   }
 
   private timer: NodeJS.Timeout | null = null;

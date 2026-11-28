@@ -9,6 +9,7 @@ import { createServer, request, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join, resolve } from "node:path";
 import { after, before, test } from "node:test";
+import { authCookieName } from "../auth";
 import { startHermeticServer, type HermeticServer } from "../testing/hermetic-server";
 
 const FAKE = resolve(import.meta.dirname, "..", "testing", "fake-cloudflared.mjs");
@@ -42,8 +43,10 @@ after(async () => {
 });
 
 const headers = () => ({ "content-type": "application/json", "x-sova-token": s.token });
+/** The operator's own page, on the main listener: the install's cookie alone. A mint takes the person's click (§app.access/your-click). */
+const pageHeaders = () => ({ "content-type": "application/json", cookie: `${authCookieName(s.agentDir)}=${s.token}` });
 async function mint(port: number): Promise<{ status: number; body: Record<string, any> }> {
-  const r = await fetch(`${s.base}/api/previews`, { method: "POST", headers: headers(), body: JSON.stringify({ projectId, port }) });
+  const r = await fetch(`${s.base}/api/previews`, { method: "POST", headers: pageHeaders(), body: JSON.stringify({ projectId, port }) });
   return { status: r.status, body: (await r.json()) as Record<string, any> };
 }
 async function previews(): Promise<Record<string, any>[]> {

@@ -419,16 +419,20 @@ describe("making or widening a public link", () => {
   const SHARE = "Only the user shares a session by public link. Ask them to do it from the Sharing tab in that chat's Session detail. Nothing was shared.";
   const PREVIEW = "Only the user makes or extends a preview link. Ask them to do it on the project page's Previews card. Nothing was changed.";
   const SHARE_PEER = "This computer couldn't confirm your click with the one the chat is on. Try again, or share it on that computer's page. Nothing was shared.";
-  const shareDoors: [string, unknown][] = [
-    ["/api/session-shares", { sessionId: "s", title: "T", mode: "live", expiresInDays: 30, recipients: [], anyone: true }],
-    ["/api/session-shares/sh1/update", {}],
-    ["/api/session-shares/sh1/recipients", { anyone: true }],
-    ["/api/session-shares/sh1/recipients/r1/relink", {}],
-    ["/api/session-shares/sh1/extend", { days: 30 }],
+  // A share's PATCH is one door whatever it changes: Follow live, a later end, a wider start or a title alone.
+  const shareDoors: [string, string, unknown][] = [
+    ["POST", "/api/session-shares", { sessionId: "s", title: "T", mode: "live", expiresInDays: 30, recipients: [], anyone: true }],
+    ["POST", "/api/session-shares/sh1/update", {}],
+    ["POST", "/api/session-shares/sh1/recipients", { anyone: true }],
+    ["POST", "/api/session-shares/sh1/recipients/r1/relink", {}],
+    ["POST", "/api/session-shares/sh1/extend", { days: 30 }],
+    ["PATCH", "/api/session-shares/sh1", { mode: "live" }],
+    ["PATCH", "/api/session-shares/sh1", { cut: "e-leaf" }],
+    ["PATCH", "/api/session-shares/sh1", { title: "Renamed" }],
   ];
-  const previewDoors: [string, unknown][] = [
-    ["/api/previews", { projectId: "p", port: 8732 }],
-    ["/api/previews/pv1/extend", { days: 7 }],
+  const previewDoors: [string, string, unknown][] = [
+    ["POST", "/api/previews", { projectId: "p", port: 8732 }],
+    ["POST", "/api/previews/pv1/extend", { days: 7 }],
   ];
   /** Turning a link or a share off: open to whoever the gate let in. */
   const offDoors = ["/api/session-shares/sh1/recipients/r1/revoke", "/api/session-shares/sh1/stop", "/api/previews/pv1/off"];
@@ -440,7 +444,7 @@ describe("making or widening a public link", () => {
     const before = await links();
     try {
       for (const [doors, words] of [[shareDoors, SHARE], [previewDoors, PREVIEW]] as const)
-        for (const [url, b] of doors) for (const [who, headers, env] of others()) await refuses(() => call("POST", url, b, headers, env), new RegExp(`^${words.replace(/[.?'()]/g, "\\$&")}$`), `${url}: ${who}`);
+        for (const [method, url, b] of doors) for (const [who, headers, env] of others()) await refuses(() => call(method, url, b, headers, env), new RegExp(`^${words.replace(/[.?'()]/g, "\\$&")}$`), `${method} ${url} ${JSON.stringify(b)}: ${who}`);
     } finally {
       setExtensionKeyCheck(extensionKeys);
     }
@@ -448,27 +452,29 @@ describe("making or widening a public link", () => {
   });
 
   test("another computer's page: a share needs a proven click; a preview is this machine's page alone", async () => {
-    for (const [url, b] of shareDoors) {
-      for (const [who, headers, env] of peers()) await refuses(() => call("POST", url, b, headers, env), /./, `${url}: ${who}`, SHARE_PEER);
+    for (const [method, url, b] of shareDoors) {
+      for (const [who, headers, env] of peers()) await refuses(() => call(method, url, b, headers, env), /./, `${method} ${url}: ${who}`, SHARE_PEER);
       try {
         setClickAskForTest(async () => Response.json({ ok: true }));
-        const proven = await call("POST", url, b, { "X-Sova-Click-Proof": "p", "X-Forwarded-Host": "h" }, { meshPeer: { id: "other" } });
-        assert.notEqual(proven.status, 403, `${url}, a proven click: ${await proven.clone().text()}`);
+        const proven = await call(method, url, b, { "X-Sova-Click-Proof": "p", "X-Forwarded-Host": "h" }, { meshPeer: { id: "other" } });
+        assert.notEqual(proven.status, 403, `${method} ${url}, a proven click: ${await proven.clone().text()}`);
       } finally {
         setClickAskForTest(null);
       }
     }
-    for (const [url, b] of previewDoors) for (const [who, headers, env] of peers()) assert.equal((await call("POST", url, b, headers, env)).status, 404, `${url}: ${who}`);
+    for (const [method, url, b] of previewDoors) for (const [who, headers, env] of peers()) assert.equal((await call(method, url, b, headers, env)).status, 404, `${url}: ${who}`);
     // The page's click mints a proof as it leaves for the peer for each share door, and for none that turns one off.
-    const seen = (path: string) => ({ env: undefined, req: { method: "POST", raw: new Request(`http://x${path}`, { method: "POST", headers: pageHeaders(), body: "{}" }), header: (n: string) => pageHeaders()[n] } }) as never;
-    for (const [url] of shareDoors) assert.ok(await clickProofFor(seen(url), "b", url), url);
+    const seen = (path: string, method = "POST") => ({ env: undefined, req: { method, raw: new Request(`http://x${path}`, { method, headers: pageHeaders(), body: "{}" }), header: (n: string) => pageHeaders()[n] } }) as never;
+    for (const [method, url] of shareDoors) assert.ok(await clickProofFor(seen(url, method), "b", url), `${method} ${url}`);
     for (const url of offDoors) assert.equal(await clickProofFor(seen(url), "b", url), undefined, url);
+    // The PATCH door's proof is minted for a PATCH alone: the same path read, or deleted, takes none.
+    for (const method of ["GET", "DELETE", "PUT"]) assert.equal(await clickProofFor(seen("/api/session-shares/sh1", method), "b", "/api/session-shares/sh1"), undefined, method);
   });
 
   test("the page passes each door (the route's own checks answer), and turning one off stays open to a chat", async () => {
-    for (const [url, b] of [...shareDoors, ...previewDoors]) {
-      const r = await call("POST", url, b, pageHeaders());
-      assert.notEqual(r.status, 403, `${url}: ${await r.clone().text()}`);
+    for (const [method, url, b] of [...shareDoors, ...previewDoors]) {
+      const r = await call(method, url, b, pageHeaders());
+      assert.notEqual(r.status, 403, `${method} ${url}: ${await r.clone().text()}`);
       assert.equal(((await r.json()) as { yourClick?: true }).yourClick, undefined, url);
     }
     for (const url of offDoors) {

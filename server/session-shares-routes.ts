@@ -54,7 +54,7 @@ import { notPage, yourClickBody } from "./page-only";
  * Ordinary operator API: served on the main listener and, through the pane's host scope, to a
  * verified peer (a session is shared by the host that holds its file, §mesh.remote-sessions). The
  * share listener never has them: its app is server/share/routes.ts alone. What makes or widens a link (a share, Update
- * to Now, a recipient, a new link, a later end) takes the person's own click (yourClick below); the rest doesn't.
+ * to Now, a change to a share's mode, slice or title, a recipient, a new link, a later end) takes the person's own click (yourClick below); the rest doesn't.
  */
 
 const small = bodyLimit({ maxSize: 16 * 1024, onError: (c) => c.json({ error: "Too large", code: "too-large" }, 413) });
@@ -404,7 +404,11 @@ export function registerSessionShareRoutes(app: Hono): void {
     }
   });
 
+  // Follow live, a later end, a wider start and new designs all push newer content to links already sent; a title
+  // alone comes from the same page, so the whole door takes the click.
   app.patch("/api/session-shares/:id", small, async (c) => {
+    const refused = await yourClick(c);
+    if (refused) return refused;
     try {
       const id = c.req.param("id");
       const body = await jsonBody(c);

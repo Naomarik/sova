@@ -5,6 +5,7 @@
 // modalHead the intro and the paused line).
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { queueLinksOf } from "./branch-place";
 import { controlWords, modalHead, queueRow, rowButtons, rowsSummary, type MergeProjectInfo, type QueueRowInput } from "./merge-queue";
 
 const SHA = "b".repeat(40);
@@ -37,6 +38,18 @@ test("an unserved repo's finished branch: Ready to merge, no line, no buttons, n
     assert.deepEqual(d, { chip: "Ready to merge", line: undefined, buttons: [] }, w.branch);
     assert.doesNotMatch(d.chip, QUEUE_WORDS);
   }
+});
+
+test("a stale mergeServed on a project whose queue is off: off wins, no Land, no queue link, no queue intro", () => {
+  const stale = { ...served, mergeProject: project({ off: true }) };
+  assert.deepEqual(drawn(stale), { chip: "Ready to merge", line: undefined, buttons: [] });
+  const link = (w: QueueRowInput) => ({ mergeServed: w.mergeServed, mergeProject: w.mergeProject as { id: string; off?: true } });
+  assert.deepEqual(queueLinksOf([link(stale)]), []);
+  assert.deepEqual(modalHead([stale]), { intro: null, paused: [] });
+  // Switched back on (no off): Land, the link and the intro come back.
+  assert.deepEqual(drawn(served).buttons, ["Land"]);
+  assert.equal(queueLinksOf([link(served)]).length, 1);
+  assert.ok(modalHead([served]).intro);
 });
 
 test("uncommitted work in an unserved repo: commit it in the chat, no mention of Land", () => {

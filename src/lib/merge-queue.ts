@@ -142,6 +142,10 @@ export function notesOf(notes: readonly MergeNote[] | undefined): { label: strin
     list carries only what the row's words need, shared/protocol.ts SessionBranchQueue). */
 export type RowQueueFacts = Pick<WorktreeQueueInfo, "state" | "commit"> & Partial<Omit<WorktreeQueueInfo, "state" | "commit">>;
 
+/** The queue serves the row's repo: the server's mergeServed, unless its project says its queue is switched off (a
+    stale answer never draws Land on an off project). */
+export const rowServed = (w: Pick<QueueRowInput, "mergeServed"> & { mergeProject?: { off?: true } }): boolean => !!w.mergeServed && !w.mergeProject?.off;
+
 export type QueueRowInput = Pick<SessionWorktreeInfo, "status" | "exists" | "readiness" | "branch"> &
   // mergeServed: the repo is one the merge queue serves (listed, merge setup done, switched on): only then does a row
   // offer Land.
@@ -476,7 +480,7 @@ function queueRowOf(w: QueueRowInput): QueueRow {
           tone: "success",
           detail: e.landed ? `as ${short(e.landed.sha)}${e.landed.pushed === "not-pushed" ? " · not pushed" : ""}` : undefined,
           // No reading of the branch here: real commits past the landing are all that's known, so they keep Land.
-          ...(!r && base.newer ? { action: w.mergeServed ? ("land" as const) : ("none" as const) } : { newer: undefined, action: "none" as const }),
+          ...(!r && base.newer ? { action: rowServed(w) ? ("land" as const) : ("none" as const) } : { newer: undefined, action: "none" as const }),
         };
       case "request-review":
       case "requested":
@@ -494,7 +498,7 @@ function queueRowOf(w: QueueRowInput): QueueRow {
           ...(chip.live ? { live: true } : {}),
           reason: requestReason(e.state, e.request, w.mergeProject?.target ?? "the target", e.reason) ?? undefined,
           // Land Again on a closed request only where the queue still serves the repo (as every other Land).
-          action: e.state === "closed" && w.mergeServed ? "land" : "none",
+          action: e.state === "closed" && rowServed(w) ? "land" : "none",
         };
       }
       default:
@@ -515,7 +519,7 @@ function queueRowOf(w: QueueRowInput): QueueRow {
     case "removed":
       return { ...quiet, key: "removed", label: "Removed", tone: "neutral", action: "none" };
     case "uncommitted":
-      return { ...quiet, key: "uncommitted", label: "Uncommitted", tone: "neutral", detail: `${r!.dirtyCount} ${r!.dirtyCount === 1 ? "file" : "files"} not committed`, reason: w.mergeServed ? "Commit it in its chat, then Land." : "Commit it in its chat.", action: "none" };
+      return { ...quiet, key: "uncommitted", label: "Uncommitted", tone: "neutral", detail: `${r!.dirtyCount} ${r!.dirtyCount === 1 ? "file" : "files"} not committed`, reason: rowServed(w) ? "Commit it in its chat, then Land." : "Commit it in its chat.", action: "none" };
     case "no-commits":
       return { ...quiet, key: "no-commits", label: "No commits yet", tone: "neutral", action: "none" };
     case "stale":
@@ -530,7 +534,7 @@ function queueRowOf(w: QueueRowInput): QueueRow {
   // A repo the queue doesn't serve (off the Projects list, no merge setup, or its queue switched off) merges plainly
   // from its chat when the user asks: no Land, no Set Up Queue, never the queue's words, and no line telling the user
   // what to type. A finished branch reads Ready to merge.
-  if (!w.mergeServed) {
+  if (!rowServed(w)) {
     if (tree !== "ready" && tree !== "ready-to-merge" && tree !== "waiting-ok" && tree !== "landing-specs") return { ...quiet, ...truth, action: "none" };
     return {
       ...quiet,
@@ -610,7 +614,7 @@ export function rowButtons(row: Pick<QueueRow, "action" | "remove"> & Partial<Pi
 /** The Worktrees modal's head: the queue's intro and one paused line per paused project, only where some row's repo is
     one the queue serves; elsewhere branches merge plainly from their chats and the queue isn't mentioned. */
 export function modalHead(rows: Pick<QueueRowInput, "mergeServed" | "mergeProject" | "place">[]): { intro: string | null; paused: string[] } {
-  const served = rows.filter((w) => w.mergeServed);
+  const served = rows.filter(rowServed);
   if (!served.length) return { intro: null, paused: [] };
   const seen = new Set<string>();
   const paused: string[] = [];

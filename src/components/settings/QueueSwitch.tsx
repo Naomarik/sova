@@ -1,4 +1,4 @@
-import { createSignal, For, onMount, Show } from "solid-js";
+import { createSignal, For, Show } from "solid-js";
 import { switchMergeQueue } from "../../lib/api";
 import { requestListRefresh } from "../../lib/list-refresh";
 import { noteMergeChanged } from "../../lib/merge-queue-client";
@@ -47,8 +47,6 @@ export type QueueSwitchState = ReturnType<typeof createQueueSwitch>;
 /** The turn-off confirm: what's in line and what stays, the branches named, then Cancel and Turn Off Queue (outlined:
     it is the destructive one; focus starts on Cancel). */
 export function TurnOffConfirm(props: { sw: QueueSwitchState }) {
-  let cancel: HTMLButtonElement | undefined;
-  onMount(() => cancel?.focus());
   return (
     <Show when={props.sw.asking()}>
       {(n) => {
@@ -73,7 +71,7 @@ export function TurnOffConfirm(props: { sw: QueueSwitchState }) {
               </ul>
             </Show>
             <div class="button-row">
-              <button type="button" class="button button-sm button-ghost" ref={(el) => (cancel = el)} onClick={() => props.sw.cancel()}>
+              <button type="button" class="button button-sm button-ghost" ref={(el) => queueMicrotask(() => el.isConnected && el.focus())} onClick={() => props.sw.cancel()}>
                 Cancel
               </button>
               <button type="button" class="button button-sm button-destructive" disabled={props.sw.busy()} onClick={() => void props.sw.flip(false, true)}>

@@ -259,7 +259,7 @@ function ReleasesBody(props: { projectId: string; name: string; archived: boolea
         <SetupChatState projectId={props.projectId} poll={props.setup} proposalOnly />
       </Show>
       <Show when={!v().initialized}>
-        <NotSetUp projectId={props.projectId} archived={props.archived} target={v().target} setup={props.setup} />
+        <NotSetUp projectId={props.projectId} archived={props.archived} target={v().target} setup={props.setup} queueOff={!!v().queueOff} />
       </Show>
       <Show when={shown()}>{(r) => <InProgress projectId={props.projectId} view={v()} record={r()} targets={props.targets} />}</Show>
       <Show when={v().initialized && !shown() && !v().problem}>
@@ -340,8 +340,13 @@ function NoteEditor(props: { project: string; saved: { text: string; at: string 
 
 /** Releases aren't set up: what a release does and what setting it up changes, with Set Up with a Chat (the project's
     Setup chat, which proposes releases with the merge queue and deploys), then that chat's state and its proposal. */
-function NotSetUp(props: { projectId: string; archived: boolean; target: string; setup: SetupPoll }) {
-  return <SetupNotSetUp projectId={props.projectId} surface="releases" target={props.target} archived={props.archived} poll={props.setup} />;
+function NotSetUp(props: { projectId: string; archived: boolean; target: string; setup: SetupPoll; queueOff?: boolean }) {
+  // The merge queue is off: a release needs it on first, so the Setup chat isn't offered here (al_1 q6).
+  return (
+    <Show when={!props.queueOff} fallback={<Banner tone="info" title="Releases aren't set up for this project" body={OFF_RELEASE_LINE} action={<QueueSettingsButton projectId={props.projectId} />} />}>
+      <SetupNotSetUp projectId={props.projectId} surface="releases" target={props.target} archived={props.archived} poll={props.setup} />
+    </Show>
+  );
 }
 
 /** The release in progress (or one published whose after-publish steps still run): its steps, gates and actions. */

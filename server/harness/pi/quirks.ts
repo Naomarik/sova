@@ -53,6 +53,8 @@ const SESSION = "server/harness/pi/session.ts";
 const OPS = "server/harness/pi/history-ops.ts";
 const COMMANDS = "server/harness/pi/commands.ts";
 const OPEN = "server/harness/pi/open.ts";
+const INFLIGHT = "pi-config/extensions/llm-inflight/runtime.ts";
+const INFLIGHT_EXT = "pi-config/extensions/llm-inflight/index.ts";
 
 export const PI_QUIRKS: readonly PiQuirk[] = [
   {
@@ -707,6 +709,35 @@ export const PI_QUIRKS: readonly PiQuirk[] = [
     ],
     canary: 'P50 relocated-session-file: a file whose header cwd and id were rewritten outside pi, renamed to the new id, opens with SessionManager.open under the new id and cwd, its branch intact',
     retireWhen: "pi offers a way to reopen a session in another folder (and under another id) without editing its file",
+  },
+  {
+    id: "P51",
+    name: "registry-runtime-field",
+    kind: "private-read",
+    relies:
+      "An extension's ctx.modelRegistry is pi's ModelRegistry, built over the session's own ModelRuntime (AgentSession._buildRuntime) and holding it in a field TypeScript marks private, `runtime`. The llm-inflight extension reads that field (runtimeOf) to reach the runtime every call of its process goes through and instrument it (P52); without it nothing is counted and the process is marked degraded.",
+    pi: ["ModelRegistry.runtime", "ExtensionContext.modelRegistry", "AgentSession._buildRuntime"],
+    where: [
+      { file: INFLIGHT, symbol: "runtimeOf" },
+      { file: INFLIGHT_EXT, symbol: "instrument" },
+    ],
+    canary: "P51 registry-runtime-field: an extension's ctx.modelRegistry is a ModelRegistry over the session's own runtime, held in its private runtime field",
+    retireWhen: "pi gives an extension its session's ModelRuntime, or a hook that observes every model call",
+  },
+  {
+    id: "P52",
+    name: "runtime-instance-wrap",
+    kind: "monkey-patch",
+    relies:
+      "instrumentModelRuntime replaces a live ModelRuntime's stream and streamSimple (and classify, generateImages, streamDeferred, cancelDeferred where present) with own properties that call the original unchanged and count the call in flight. It relies on the instance's methods being replaceable, on the session's stream function (createAgentSession) looking up modelRuntime.streamSimple at each request, and on complete, completeSimple and fetchDeferred calling this.stream* and ModelRegistry forwarding to the runtime, so each call counts exactly once.",
+    pi: ["ModelRuntime.stream", "ModelRuntime.streamSimple", "ModelRuntime.complete", "ModelRuntime.completeSimple", "ModelRuntime.classify", "ModelRuntime.generateImages", "ModelRuntime.streamDeferred", "ModelRuntime.cancelDeferred", "createAgentSession", "ModelRegistry.complete"],
+    where: [
+      { file: INFLIGHT, symbol: "instrumentModelRuntime" },
+      { file: OPEN, symbol: "getModelRuntime" },
+      { file: INFLIGHT_EXT, symbol: "instrument" },
+    ],
+    canary: "P52 runtime-instance-wrap: own-property wrappers over a live ModelRuntime's stream methods count every call once: a session's turn, completeSimple, and ctx.modelRegistry.complete",
+    retireWhen: "pi offers a call observer on ModelRuntime (a start and an end per request)",
   },
   {
     id: "T1",

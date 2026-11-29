@@ -1,0 +1,82 @@
+{
+ "topic": {
+  "type": "string",
+  "minLength": 1,
+  "description": "Short label, e.g. \"Counter store\"."
+ },
+ "ask": {
+  "type": "string",
+  "minLength": 1,
+  "description": "The question to the user, one sentence."
+ },
+ "context": {
+  "type": "string",
+  "minLength": 1,
+  "description": "What the user needs to know to answer it (optional)."
+ },
+ "options": {
+  "type": "array",
+  "items": {
+   "type": "object",
+   "required": [
+    "label",
+    "tradeoff"
+   ],
+   "properties": {
+    "label": {
+     "type": "string",
+     "minLength": 1,
+     "description": "The choice, short."
+    },
+    "tradeoff": {
+     "type": "string",
+     "minLength": 1,
+     "description": "What happens if the user picks this, in one plain line: what they will see, what it costs and what it buys (e.g. \"Old rows are deleted for good; the export runs twice as fast\")."
+    }
+   },
+   "additionalProperties": false
+  },
+  "description": "The real choices, each with a one-line consequence of picking it (optional)."
+ },
+ "recommendation": {
+  "type": "object",
+  "required": [
+   "choice",
+   "why"
+  ],
+  "properties": {
+   "choice": {
+    "type": "string",
+    "minLength": 1,
+    "description": "The answer you recommend (one of the options' labels when there are options)."
+   },
+   "why": {
+    "type": "string",
+    "minLength": 1,
+    "description": "Why, in a sentence."
+   }
+  },
+  "additionalProperties": false,
+  "description": "Your recommended answer. Required: the user can accept it as is."
+ },
+ "basedOn": {
+  "type": "array",
+  "items": {
+   "type": "string",
+   "minLength": 1,
+   "description": "A finding id, e.g. \"f2\".",
+   "pattern": "^f[1-9][0-9]*$"
+  },
+  "description": "The findings this question rests on, by id (in a create, f1 is the first finding listed). Each must exist in the alignment by the end of the call."
+ },
+ "shapes": {
+  "type": "array",
+  "items": {
+   "type": "string",
+   "minLength": 1,
+   "description": "An approach step id, e.g. \"a3\".",
+   "pattern": "^a[1-9][0-9]*$"
+  },
+  "description": "The approach steps the answer to this question shapes, by id (in a create, a1 is the first step listed). Each must exist in the alignment by the end of the call."
+ }
+}

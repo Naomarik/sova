@@ -324,14 +324,14 @@
     "chats-folder.cancel",
     "session.labels.set",
     "session.labels.get",
-    "session.senders.get"
+    "session.senders.get",
+    "project.merge-queue.switch.set"
   ],
   "retired": [
     "settings.agents.get",
     "session.tags.backfill",
     "session.tags.backfill.status",
     "session.tags.backfill.cancel",
-    "session.worktree.cleanup",
-    "project.merge-queue.switch.set"
+    "session.worktree.cleanup"
   ]
 }

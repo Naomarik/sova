@@ -124,7 +124,10 @@ function parseMarker(raw: unknown): StoreParse<Marker> {
   return { ok: true, value: { homes: r.homes, movedFrom } };
 }
 
-type MarkerRead = { state: "missing" } | { state: "ok"; marker: Marker } | { state: "damaged"; why: string };
+/** How the marker can't be used: not JSON or the wrong shape, a newer Sova's, or unreadable now. */
+export type PointerState = "damaged" | "newer" | "unreadable";
+
+type MarkerRead = { state: "missing" } | { state: "ok"; marker: Marker } | { state: "damaged"; kind: PointerState; why: string };
 
 const missingLogged = new Set<string>();
 const damagedLogged = new Set<string>();
@@ -142,7 +145,7 @@ function readMarker(state: string): MarkerRead {
       damagedLogged.add(line);
       console.warn(`[chat-homes] ${file} can't be used (${r.why}): left as it is; chats with a home are not listed and new chats are made the older way until it is fixed or removed and Sova restarted`);
     }
-    return { state: "damaged", why: r.why };
+    return { state: "damaged", kind: r.state, why: r.why };
   }
   const homes = r.value.homes;
   if (!existsSync(homes) && !missingLogged.has(homes)) {
@@ -170,29 +173,37 @@ function unusableRoot(state: string): string {
 }
 
 /** Memo of the resolved root, keyed on what decides it (the override and the state root), so tests can move both. */
-let rootMemo: { key: string; root: string; fromMarker: boolean; problem: string | null } | null = null;
+/** The marker, when it can't be used: its file, how, and the sentence a refusal says. */
+interface PointerProblem {
+  file: string;
+  state: PointerState;
+  sentence: string;
+}
 
-function resolveRoot(): { root: string; fromMarker: boolean; overridden: boolean; problem: string | null } {
+let rootMemo: { key: string; root: string; fromMarker: boolean; pointer: PointerProblem | null } | null = null;
+
+function resolveRoot(): { root: string; fromMarker: boolean; overridden: boolean; problem: string | null; pointer: PointerProblem | null } {
   const fromServer = process.env[CHAT_HOMES_ROOT_ENV];
   const override = fromServer && isAbsolute(fromServer) ? fromServer : process.env[HOMES_ENV];
   const overridden = !!override && isAbsolute(override);
   const state = canonicalStateRoot();
   const key = `${override ?? ""}\0${state}`;
-  if (rootMemo?.key === key) return { root: rootMemo.root, fromMarker: rootMemo.fromMarker, overridden, problem: rootMemo.problem };
+  if (rootMemo?.key === key) return { root: rootMemo.root, fromMarker: rootMemo.fromMarker, overridden, problem: rootMemo.pointer?.sentence ?? null, pointer: rootMemo.pointer };
   let root: string;
   let fromMarker = false;
-  let problem: string | null = null;
+  let pointer: PointerProblem | null = null;
   if (overridden) root = canonicalDeep(override);
   else {
     const m = readMarker(state);
     fromMarker = m.state !== "missing";
     if (m.state === "damaged") {
-      problem = `Sova can't read ${join(state, MARKER_FILE)}, which says where your chats are (${m.why}). Fix or remove that file, then restart Sova.`;
+      const file = join(state, MARKER_FILE);
+      pointer = { file, state: m.kind, sentence: `Sova can't read ${file}, which says where your chats are (${m.why}). Fix or remove that file, then restart Sova.` };
       root = unusableRoot(state);
     } else root = canonicalDeep(m.state === "ok" ? m.marker.homes : defaultHomesRoot(state));
   }
-  rootMemo = { key, root, fromMarker, problem };
-  return { root, fromMarker, overridden, problem };
+  rootMemo = { key, root, fromMarker, pointer };
+  return { root, fromMarker, overridden, problem: pointer?.sentence ?? null, pointer };
 }
 
 /**
@@ -448,13 +459,23 @@ export interface HomesRootInfo {
   exists: boolean;
   /** Why the marker can't be used, when it can't (homesPointerProblem): `root` then holds nothing. */
   problem?: string;
+  /** The marker's file and how it can't be used, when it can't: what a screen names instead of `root`. */
+  pointer?: { file: string; state: PointerState };
 }
 
 export function homesRootInfo(): HomesRootInfo {
-  const { root, fromMarker, overridden, problem } = resolveRoot();
+  const { root, fromMarker, overridden, problem, pointer } = resolveRoot();
   const fromServer = process.env[CHAT_HOMES_ROOT_ENV];
   const env = overridden ? (fromServer && isAbsolute(fromServer) ? CHAT_HOMES_ROOT_ENV : HOMES_ENV) : undefined;
-  return { root, source: overridden ? "env" : fromMarker ? "marker" : "default", ...(env ? { env } : {}), marker: markerFile(), exists: existsSync(root), ...(problem ? { problem } : {}) };
+  return {
+    root,
+    source: overridden ? "env" : fromMarker ? "marker" : "default",
+    ...(env ? { env } : {}),
+    marker: markerFile(),
+    exists: existsSync(root),
+    ...(problem ? { problem } : {}),
+    ...(pointer ? { pointer: { file: pointer.file, state: pointer.state } } : {}),
+  };
 }
 
 /** The state root's marker file. */

@@ -49,3 +49,23 @@ export const folderMissing = (i: ChatsFolderInfo | null): boolean => !!i && !i.e
 export const MISSING_TITLE = "Your chats folder is missing.";
 export const missingBody = (path: string): string =>
   `${path} isn't there, so the chats kept in it aren't listed. Reconnect the disk or put the folder back; until then, new chats are kept the way they were before chat homes.`;
+
+/** Whether the file that remembers the folder (`chat-homes.json`) can't be used, so the folder isn't known. */
+export const folderUnknown = (i: ChatsFolderInfo | null): boolean => !!i?.pointer;
+
+export const UNKNOWN_TITLE = "Sova can't tell where your chats folder is.";
+const POINTER_STATE: Record<NonNullable<ChatsFolderInfo["pointer"]>["state"], string> = {
+  damaged: "is damaged",
+  newer: "was saved by a newer version of Sova",
+  unreadable: "can't be read",
+};
+/** `file` is the pointer's own path (shown as `~/…`), never a folder. */
+export const unknownBody = (file: string, state: NonNullable<ChatsFolderInfo["pointer"]>["state"]): string =>
+  `${file}, the file that remembers it, ${POINTER_STATE[state]}. Chats with their own folder are hidden until ${state === "newer" ? "you update Sova" : "it's fixed and Sova restarts"}. New chats are kept the way they were before chat homes.`;
+
+/** The warning the Settings row and the top of the chat list show, or null: the folder unknown, else missing. */
+export function folderWarning(i: ChatsFolderInfo | null, shown: (p: string) => string): { title: string; body: string } | null {
+  if (!i) return null;
+  if (i.pointer) return { title: UNKNOWN_TITLE, body: unknownBody(shown(i.pointer.file), i.pointer.state) };
+  return folderMissing(i) ? { title: MISSING_TITLE, body: missingBody(shown(i.path)) } : null;
+}

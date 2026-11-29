@@ -2,7 +2,7 @@ import { createSignal, onCleanup, onMount, Show } from "solid-js";
 import { Portal } from "solid-js/web";
 import type { ChatsFolderPreview } from "../../shared/chats-folder";
 import { cancelChatsFolderMove, moveChatsFolder, previewChatsFolder } from "../lib/api";
-import { chatsFolderInfo, folderMissing, liveSyncWarning, MISSING_TITLE, missingBody, moveFraction, moveProgressLine, moveRunning, previewLine, refreshChatsFolder } from "../lib/chats-folder";
+import { chatsFolderInfo, folderUnknown, folderWarning, liveSyncWarning, moveFraction, moveProgressLine, moveRunning, previewLine, refreshChatsFolder } from "../lib/chats-folder";
 import { relativeTime, tildePath } from "../lib/format";
 import { home } from "../lib/ui-state";
 import { FolderPicker } from "./FolderPicker";
@@ -48,7 +48,11 @@ export function ChatsFolderRow() {
             Chats folder
           </span>
           <Show when={info()} fallback={<span class="text-muted">Reading…</span>}>
-            {(i) => <code class="chats-folder-path">{shown(i().path)}</code>}
+            {(i) => (
+              <Show when={!folderUnknown(i())} fallback={<span class="text-muted">Not known</span>}>
+                <code class="chats-folder-path">{shown(i().path)}</code>
+              </Show>
+            )}
           </Show>
         </div>
         <Show when={info() && !info()!.locked}>
@@ -66,9 +70,7 @@ export function ChatsFolderRow() {
           </p>
         )}
       </Show>
-      <Show when={folderMissing(info())}>
-        <Banner tone="warn" title={MISSING_TITLE} body={missingBody(shown(info()!.path))} />
-      </Show>
+      <Show when={folderWarning(info(), shown)}>{(w) => <Banner tone="warn" title={w().title} body={w().body} />}</Show>
       <Show when={moveRunning(move()) && !open()}>
         <p class="field-hint" role="status">
           Moving your chats to <code>{shown(move()!.to)}</code>. {moveProgressLine(move()!)}
@@ -307,14 +309,16 @@ function ChatsFolderDialog(props: { start: string; onClose: () => void }) {
   );
 }
 
-/** The chat list's warning when the chats folder is missing (instead of a list that looks empty). */
+/** The chat list's warning when the chats folder is missing or not known (instead of a list that looks empty). */
 export function ChatsFolderMissing() {
   usePolling();
   return (
-    <Show when={folderMissing(chatsFolderInfo())}>
-      <div class="transcript-banner">
-        <Banner tone="warn" title={MISSING_TITLE} body={missingBody(tildePath(chatsFolderInfo()!.path, home()))} />
-      </div>
+    <Show when={folderWarning(chatsFolderInfo(), (p) => tildePath(p, home()))}>
+      {(w) => (
+        <div class="transcript-banner">
+          <Banner tone="warn" title={w().title} body={w().body} />
+        </div>
+      )}
     </Show>
   );
 }

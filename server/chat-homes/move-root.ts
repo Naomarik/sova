@@ -398,7 +398,18 @@ export function chatsFolderInfo(): ChatsFolderInfo {
   const move = currentMove();
   const locked = lockedWhy() ?? (running && ACTIVE.has(running.move.phase) ? "Your chats are moving now." : null);
   const prev = previousHomesRoots();
-  return { path: info.root, source: info.source, ...(info.env ? { env: info.env } : {}), exists: info.exists, ...(locked ? { locked } : {}), ...(move ? { move } : {}), ...(prev.length ? { movedFrom: prev } : {}) };
+  // The marker unusable: the folder isn't known, so the file is named, never the stand-in root (it holds nothing).
+  const path = info.pointer ? info.pointer.file : info.root;
+  return {
+    path,
+    source: info.source,
+    ...(info.env ? { env: info.env } : {}),
+    exists: info.pointer ? false : info.exists,
+    ...(locked ? { locked } : {}),
+    ...(move ? { move } : {}),
+    ...(prev.length ? { movedFrom: prev } : {}),
+    ...(info.pointer ? { pointer: info.pointer } : {}),
+  };
 }
 
 export async function previewMove(picked: string, deps: Pick<MoveDeps, "working" | "jobAlive" | "writableRoots"> | null): Promise<ChatsFolderPreview> {

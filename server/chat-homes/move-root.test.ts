@@ -207,6 +207,12 @@ describe("a move", () => {
       assert.equal(r.status, 409);
       assert.match(r.error, /chat-homes\.json/);
       assert.match(chatsFolderInfo().locked ?? "", /chat-homes\.json/, "Change… isn't offered");
+      // What the screen is sent names the pointer's file and how, never the stand-in root.
+      const info = chatsFolderInfo();
+      assert.deepEqual(info.pointer, { file: join(state, MARKER_FILE), state: "damaged" });
+      assert.equal(info.path, join(state, MARKER_FILE));
+      assert.equal(info.exists, false);
+      assert.ok(!JSON.stringify(info).includes(homesRoot()), `no stand-in path: ${JSON.stringify(info)}`);
       assert.deepEqual(d.calls, []);
       assert.equal(existsSync(to), false);
       assert.equal(readFileSync(join(state, MARKER_FILE), "utf8"), bytes);

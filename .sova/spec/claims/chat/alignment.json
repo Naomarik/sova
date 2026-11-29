@@ -108,6 +108,22 @@
       "source": "pi-session:01a16fc3-76aa-7539-b91a-753e2e7fee8b#00a2d68b"
     }
   },
+  "§chat.alignment/links": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "src/components/AlignDocCard.tsx",
+      "src/lib/align-links.ts",
+      "src/lib/align-links.test.ts",
+      "src/lib/align-card.test.ts",
+      "src/design/align-viewer.css"
+    ],
+    "requires": [
+      "§chat.alignment/card",
+      "§chat.alignment/document"
+    ]
+  },
   "§chat.alignment/model": {
     "kind": "behavior",
     "authority": "accepted",

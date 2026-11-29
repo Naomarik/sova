@@ -7,6 +7,8 @@ export interface InLine {
   waiting: number;
   checking: number;
   branches: string[];
+  /** Branches (among `branches`) whose pull or merge request is open on the host: it stays open, untouched. */
+  openRequests?: string[];
 }
 
 /** The route's answer once the switch moved (or already stood). */
@@ -41,7 +43,7 @@ export function inLineWords(n: Pick<InLine, "waiting" | "checking">): string {
 }
 
 /** The turn-off confirm: what goes away, then what stays (the design system's confirmation pattern). */
-export function turnOffWords(n: InLine): { title: string; line: string; branches: string[]; confirm: string } {
+export function turnOffWords(n: InLine): { title: string; line: string; branches: string[]; requests: string | null; confirm: string } {
   const count = n.waiting + n.checking;
   const them = count === 1 ? "it" : "them";
   const stop = n.checking ? `stops the check running now and takes ${them} out of line` : `takes ${them} out of line`;
@@ -49,8 +51,18 @@ export function turnOffWords(n: InLine): { title: string; line: string; branches
     title: "Turn off the merge queue?",
     line: `${inLineWords(n)}. Turning it off ${stop}. Their branches, commits and spec drafts stay, and turning it back on doesn't put ${them} back in line.`,
     branches: n.branches,
+    requests: requestsWords(n.openRequests ?? []),
     confirm: "Turn Off Queue",
   };
+}
+
+/** "feat/x's pull request stays open on the host.", "feat/x's and feat/y's requests stay open on the host.", or null. */
+function requestsWords(open: readonly string[]): string | null {
+  if (!open.length) return null;
+  if (open.length === 1) return `${open[0]}'s request stays open on the host.`;
+  const names = open.map((b) => `${b}'s`);
+  const list = names.length === 2 ? names.join(" and ") : `${names.slice(0, -1).join(", ")}, and ${names[names.length - 1]}`;
+  return `${list} requests stay open on the host.`;
 }
 
 /** What a press said once it went through. */
@@ -70,7 +82,11 @@ export function switchRefusal(err: unknown): SwitchRefusal {
   if (e && typeof e === "object") {
     const il = e.inLine as Partial<InLine> | undefined;
     if (e.code === "needs-confirm" && il && typeof il === "object")
-      return { kind: "confirm", inLine: { waiting: Number(il.waiting) || 0, checking: Number(il.checking) || 0, branches: Array.isArray(il.branches) ? il.branches.filter((b): b is string => typeof b === "string") : [] } };
+    {
+      const strings = (x: unknown): string[] => (Array.isArray(x) ? x.filter((b): b is string => typeof b === "string") : []);
+      const open = strings(il.openRequests);
+      return { kind: "confirm", inLine: { waiting: Number(il.waiting) || 0, checking: Number(il.checking) || 0, branches: strings(il.branches), ...(open.length ? { openRequests: open } : {}) } };
+    }
     if (typeof e.message === "string") return { kind: "refused", message: e.message };
   }
   if (typeof e === "string") return { kind: "refused", message: e };

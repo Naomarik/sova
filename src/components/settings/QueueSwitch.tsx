@@ -65,6 +65,7 @@ export function TurnOffConfirm(props: { sw: QueueSwitchState }) {
           >
             <p class="text-body">{w().title}</p>
             <p class="text-caption">{w().line}</p>
+            <Show when={w().requests}>{(r) => <p class="text-caption">{r()}</p>}</Show>
             <Show when={w().branches.length}>
               <ul class="mqs-confirm-list">
                 <For each={w().branches}>{(b) => <li class="text-mono">{b}</li>}</For>

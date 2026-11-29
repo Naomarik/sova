@@ -17,6 +17,11 @@ test("the turn-off confirm says what goes, then what stays, and names each branc
   assert.match(w.line, /branches, commits and spec drafts stay/);
   assert.match(w.line, /doesn't put them back in line\.$/);
   assert.deepEqual(w.branches, ["feat/a", "feat/b", "feat/c"]);
+  assert.equal(w.requests, null);
+  // A request open on the host stays open, untouched: the confirm says so, by branch.
+  assert.equal(turnOffWords({ waiting: 1, checking: 0, branches: ["feat/x"], openRequests: ["feat/x"] }).requests, "feat/x's request stays open on the host.");
+  assert.equal(turnOffWords({ waiting: 2, checking: 0, branches: ["feat/x", "feat/y"], openRequests: ["feat/x", "feat/y"] }).requests, "feat/x's and feat/y's requests stay open on the host.");
+  assert.equal(turnOffWords({ waiting: 3, checking: 0, branches: ["a", "b", "c"], openRequests: ["a", "b", "c"] }).requests, "a's, b's, and c's requests stay open on the host.");
   assert.equal(w.confirm, "Turn Off Queue");
   // Nothing checking: no check to stop; one branch reads as "it".
   const one = turnOffWords({ waiting: 1, checking: 0, branches: ["feat/a"] });
@@ -40,6 +45,8 @@ test("a press's answer: on, off, off with branches taken out, nothing changed", 
 test("a refusal: needs-confirm carries what's in line; anything else is its sentence", () => {
   const confirm = switchRefusal({ body: { error: { code: "needs-confirm", message: "x", inLine: { waiting: 2, checking: 1, branches: ["a", 3, "b"] } } } });
   assert.deepEqual(confirm, { kind: "confirm", inLine: { waiting: 2, checking: 1, branches: ["a", "b"] } });
+  const withRequests = switchRefusal({ body: { error: { code: "needs-confirm", inLine: { waiting: 2, checking: 0, branches: ["a", "b"], openRequests: ["b", 7] } } } });
+  assert.deepEqual(withRequests, { kind: "confirm", inLine: { waiting: 2, checking: 0, branches: ["a", "b"], openRequests: ["b"] } });
   assert.deepEqual(switchRefusal({ body: { error: { code: "busy", message: "A release is open: finish or cancel it first." } } }), { kind: "refused", message: "A release is open: finish or cancel it first." });
   assert.deepEqual(switchRefusal({ body: { error: "Only your own click turns it off." } }), { kind: "refused", message: "Only your own click turns it off." });
   assert.deepEqual(switchRefusal(new Error("The Sova server isn't reachable.")), { kind: "refused", message: "The Sova server isn't reachable." });

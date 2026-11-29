@@ -1,0 +1,265 @@
+// Run: pnpm test server/transcript-rows-incremental.test.ts. What the file-backed rows cache promises
+// (server/transcript-rows.ts): a read after an append — or after a half-written line, a truncation, a
+// rewrite, a fork, a rewind, or an entry that changes how earlier rows read — gives byte for byte what a
+// build from nothing gives, on both wires, in the light view, in `older`/`olderSummary`, in the history
+// chunks, and at either size (a build that keeps its rows, and one that pages them from the file). And a
+// chat's hello and tail cut, reused across attaches, are the cut a plain build's are.
+//
+// Fixtures only: a throwaway folder under the OS temp dir, no agent dir, no ~/.pi.
+import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync, rmSync, truncateSync, utimesSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, describe, test } from "node:test";
+import type { TranscriptItem } from "../shared/protocol";
+import { MCP_LIST } from "./harness/state-kinds";
+import { parsePiBranch } from "./harness/pi/reader";
+import { rowFor } from "./wire-rows";
+
+const dir = mkdtempSync(join(tmpdir(), "sova-rows-inc-"));
+after(() => rmSync(dir, { recursive: true, force: true }));
+
+const {
+  allRows,
+  clearRowsCache,
+  lightRow,
+  pageAboveForTests,
+  rowsOf,
+  rowsOfBranch,
+  transcriptLight,
+  transcriptRows,
+} = await import("./transcript-rows");
+const { rowsOf: historyRows } = await import("./transcript");
+const { cutTail, pullFields } = await import("./tail-hello");
+
+const T = "2026-09-28T00:00:00.000Z";
+const ISO = (n: number): string => new Date(Date.UTC(2026, 8, 28, 0, n)).toISOString();
+const context = async () => null;
+const v1 = (it: TranscriptItem): TranscriptItem => rowFor(it, 1);
+
+type Line = Record<string, unknown>;
+
+/** A chat of six turns: a model change, an align document, an /explain run's two entries, a tool call with
+    its result, a command with the markers naming it, then the user's message and the reply. */
+function session(name: string): { path: string; lines: Line[] } {
+  const path = join(dir, `${name}.jsonl`);
+  const lines: Line[] = [{ type: "session", version: 3, id: `id-${name}`, timestamp: T, cwd: dir }];
+  let parent: string | null = null;
+  let n = 0;
+  const push = (e: Line) => {
+    lines.push({ ...e, parentId: parent, timestamp: ISO(n) });
+    parent = e.id as string;
+    n++;
+  };
+  push({ type: "model_change", id: "m0", provider: "anthropic", modelId: "claude-sonnet-4-5" });
+  for (let i = 0; i < 6; i++) {
+    push({ type: "message", id: `u${i}`, message: { role: "user", content: [{ type: "text", text: `ask ${i} ${"q".repeat(300)}` }], timestamp: 0 } });
+    if (i === 2) {
+      push({ type: "custom", id: "align2", customType: "sova-align-doc", data: { version: 1, doc: { id: "d1", title: "Look", markdown: "# Look\nwords", questions: [{ id: "q", text: "Which?", status: "open" }] } } });
+      push({ type: "custom", id: "ex1", customType: "sova-explain-doc", data: { id: "X1", topic: "why", summary: "running", createdAt: T } });
+    }
+    if (i === 3) {
+      push({ type: "message", id: "c3", message: { role: "assistant", content: [{ type: "toolCall", id: "t3", name: "mcp__docs__search", arguments: { query: "ls" } }], stopReason: "toolUse", timestamp: 0 } });
+      push({ type: "message", id: "r3", message: { role: "toolResult", toolCallId: "t3", toolName: "mcp__docs__search", content: [{ type: "text", text: "out ".repeat(100) }], isError: false, timestamp: 0 } });
+      push({ type: "custom", id: "shell3", customType: "sova-shell-entry", data: { command: "echo hi", output: "hi\n", exitCode: 0 } });
+      push({ type: "custom", id: "run3", customType: "sova-shell-run", data: { targetId: "shell3", durationMs: 42 } });
+      push({ type: "custom", id: "closed3", customType: "sova-shell-closed", data: { targetId: "shell3", why: "limit" } });
+    }
+    if (i === 4) push({ type: "custom", id: "ex2", customType: "sova-explain-doc", data: { id: "X1", topic: "why", summary: "done", createdAt: T } });
+    push({ type: "message", id: `a${i}`, message: { role: "assistant", content: [{ type: "text", text: `answer ${i} ${"a".repeat(300)}` }], provider: "anthropic", model: "claude-sonnet-4-5-20250929", stopReason: "stop", usage: { input: 1000 + i, output: 20, cacheRead: 500, cacheWrite: 0 }, timestamp: 0 } });
+  }
+  write(path, lines);
+  return { path, lines };
+}
+
+const text = (lines: readonly Line[]): string => lines.map((l) => JSON.stringify(l)).join("\n") + "\n";
+const write = (path: string, lines: readonly Line[]): void => writeFileSync(path, text(lines));
+const leafOf = (lines: readonly Line[]): string => lines[lines.length - 1]!.id as string;
+
+/** An entry pi would write next, parented on `parent`. */
+const entry = (id: string, parent: string | null, body = `more ${id}`): Line => ({
+  type: "message",
+  id,
+  parentId: parent,
+  timestamp: ISO(90),
+  message: { role: "user", content: [{ type: "text", text: body }], timestamp: 0 },
+});
+
+/** Every answer the cache serves for one file, as text: both wires' tail answers, a chunk, a range, an
+    explain run, the light view on each wire, and each row's wire-1 JSON and length. */
+async function answers(path: string): Promise<string> {
+  const rows = await rowsOf(path);
+  const all = await allRows(path);
+  const tail = await transcriptRows(path, { tail: true }, context);
+  const chunk = await transcriptRows(path, { chars: 1 }, context);
+  const before = await transcriptRows(path, { before: all[Math.floor(all.length / 2)]?.id ?? "none" }, context);
+  const from = await transcriptRows(path, { from: all[0]?.id ?? "none" }, context);
+  const explain = await transcriptRows(path, { explain: "X1" }, context);
+  const wire2 = await transcriptRows(path, { tail: true }, context, 2);
+  const light = await transcriptLight(path, context);
+  const light2 = await transcriptLight(path, context, 2);
+  return JSON.stringify({ rows: all, json: rows.json, sizes: rows.sizes, tail, chunk, before, from, explain, wire2, light, light2 });
+}
+
+/** A build from nothing: no cache, keeping every row. */
+async function fresh(path: string): Promise<string> {
+  clearRowsCache();
+  pageAboveForTests(0);
+  return answers(path);
+}
+
+/** The same answers from the cache the previous read left (grown, or built again by itself), keeping rows. */
+async function kept(path: string): Promise<string> {
+  pageAboveForTests(0);
+  return answers(path);
+}
+
+/** …and built from the file a window at a time (paging), from nothing and then grown. */
+async function paged(path: string): Promise<string> {
+  pageAboveForTests(1);
+  return answers(path);
+}
+
+/**
+ * The cached read after `change` equals a build from nothing, in either size, on every answer — and the read
+ * after it either grew those rows (the same `json` array, appended to) or built them again, as `rebuilt` says.
+ */
+async function sameAfter(name: string, change: (path: string, lines: Line[]) => void, rebuilt = true): Promise<void> {
+  const { path, lines } = session(name);
+  await fresh(path);
+  const before = (await rowsOf(path)).json;
+  change(path, lines);
+  const now = await rowsOf(path);
+  assert.equal(now.json === before, !rebuilt, `${name}: ${rebuilt ? "built every row again" : "grew the rows it kept"}`);
+  assert.equal(await kept(path), await fresh(path), `${name}: the kept rows differ from a build from nothing`);
+  assert.equal(await paged(path), await fresh(path), `${name}: the rows paged from the file differ from a build from nothing`);
+  // …and grown from what the paged read holds, with the same answers again.
+  write(path, [...lines, entry(`after-${name}`, leafOf(lines))]);
+  assert.equal(await paged(path), await fresh(path), `${name}: paged, then appended, differs from a build from nothing`);
+}
+
+describe("a kept read equals a build from nothing", () => {
+  test("after an appended turn", async () => {
+    await sameAfter("append", (path, lines) => {
+      lines.push(entry("x1", leafOf(lines), "one more"));
+      lines.push({ type: "message", id: "x2", parentId: "x1", timestamp: ISO(91), message: { role: "assistant", content: [{ type: "text", text: "reply" }], provider: "anthropic", model: "claude-sonnet-4-5-20250929", stopReason: "stop", usage: { input: 9, output: 2, cacheRead: 1, cacheWrite: 0 }, timestamp: 0 } });
+      write(path, lines);
+    }, false);
+  });
+
+  test("after a half-written last line, then its ending", async () => {
+    const { path, lines } = session("torn");
+    await fresh(path);
+    const before = (await rowsOf(path)).json;
+    // A turn being written: no newline yet, so no line parses, and the bytes before it still do.
+    writeFileSync(path, `${text(lines)}{"type":"message","id":"torn","parentId":"a5","timestamp":"${ISO(92)}","message":{"role":"user","content":[{"type":"text","text":"half`);
+    assert.equal((await rowsOf(path)).json, before, "a half-written line adds no row");
+    assert.equal(await kept(path), await fresh(path), "a half-written last line");
+    // Finished: that line is an entry like any other.
+    write(path, [...lines, entry("torn", "a5", "now whole")]);
+    assert.equal(await kept(path), await fresh(path), "and once the line ends");
+    assert.equal(await paged(path), await fresh(path));
+  });
+
+  test("after a truncation", async () => {
+    await sameAfter("truncate", (path) => {
+      const lines = readFileSync(path, "utf8").split("\n");
+      truncateSync(path, lines.slice(0, 6).join("\n").length + 1);
+    });
+  });
+
+  test("after a rewrite of the same size (the fold's checksums catch it)", async () => {
+    await sameAfter("rewrite", (path) => {
+      const before = readFileSync(path, "utf8");
+      const other = before.replace(/"answer 4 /g, '"ANSWER 4 ');
+      assert.equal(other.length, before.length, "the same bytes, other words");
+      writeFileSync(path, other);
+      const later = new Date(Date.now() + 5000);
+      utimesSync(path, later, later);
+    });
+  });
+
+  test("after a fork (an entry parented before the leaf)", async () => {
+    await sameAfter("fork", (path, lines) => {
+      lines.push(entry("fork1", "u4", "a different way"));
+      write(path, lines);
+    });
+  });
+
+  test("after a rewind", async () => {
+    await sameAfter("rewind", (path, lines) => {
+      lines.push({ type: "custom", id: "rw1", parentId: "u5", timestamp: ISO(94), customType: "sova-rewind", data: { targetId: "u4", fromLeafId: "a5" } });
+      write(path, lines);
+    });
+  });
+
+  test("after an MCP server list arrives mid-chat (earlier tool rows read differently)", async () => {
+    const { path, lines } = session("mcp");
+    await fresh(path);
+    const before = JSON.parse(await answers(path)) as { rows: TranscriptItem[] };
+    assert.equal(before.rows.some((r) => r.mcp !== undefined), false, "no list yet: no row knows an MCP");
+    lines.push({
+      type: "custom",
+      id: "mcplist",
+      parentId: leafOf(lines),
+      timestamp: ISO(95),
+      customType: MCP_LIST.type,
+      data: { v: 1, servers: [{ id: "m1", name: "docs", version: "1", owner: { kind: "computer" }, kind: "command", record: { tools: [{ name: "search" }] } }] },
+    });
+    write(path, lines);
+    pageAboveForTests(0);
+    const after = JSON.parse(await answers(path)) as { rows: TranscriptItem[] };
+    const call = after.rows.find((r) => r.kind === "tool-call")!;
+    assert.deepEqual(call.mcp, { server: "docs", tool: "search" }, "the appended list renames the earlier tool row");
+    assert.equal(await kept(path), await fresh(path), "and every row still reads as a build from nothing gives");
+    assert.equal(await paged(path), await fresh(path));
+  });
+});
+
+describe("the answers are an independent build's", () => {
+  test("rows, sizes and the light rows equal parsePiBranch + rowsOf", async () => {
+    const { path } = session("independent");
+    pageAboveForTests(0);
+    const rows = await rowsOf(path);
+    const all = await allRows(path);
+    const { branch } = parsePiBranch(readFileSync(path, "utf8"));
+    const want = historyRows(branch);
+    const wantJson = want.map((it) => JSON.stringify(rowFor(it, 1)));
+    assert.equal(JSON.stringify(all), JSON.stringify(want), "every row");
+    assert.deepEqual(rows.json, wantJson, "every row's wire-1 JSON");
+    assert.deepEqual(rows.sizes, wantJson.map((s) => s.length), "and its length");
+    const lightWant = `{"items":[${want.map((it) => JSON.stringify(lightRow(rowFor(it, 1)))).join(",")}],"context":null}`;
+    assert.equal(await transcriptLight(path, context), lightWant, "the light view");
+    const lightWant2 = `{"items":[${want.map((it) => JSON.stringify(rowFor(lightRow(it), 2))).join(",")}],"context":null}`;
+    assert.equal(await transcriptLight(path, context, 2), lightWant2, "the light view on wire 2");
+  });
+});
+
+describe("a chat's hello and cut, reused", () => {
+  test("an unchanged branch gives the same cut; after an append, the grown branch does", () => {
+    const { path } = session("hello");
+    const { branch } = parsePiBranch(readFileSync(path, "utf8"));
+    const first = rowsOfBranch(branch);
+    // A tail client: the cut hello and its history, with the encodings the cache kept.
+    const tail = cutTail(first.items, { history: true, json: first.json, sizes: first.sizes, v1 });
+    // A pull client: no history pushed, the rows before it summed up.
+    const pull = cutTail(first.items, { history: false, json: first.json, sizes: first.sizes, v1 });
+    const plainTail = cutTail(historyRows(branch), { history: true, v1 });
+    const plainPull = cutTail(historyRows(branch), { history: false, v1 });
+    assert.equal(JSON.stringify(tail), JSON.stringify(plainTail), "tail client: the same hello, history and older");
+    assert.equal(JSON.stringify(pull), JSON.stringify(plainPull), "pull client: the same hello and older");
+    assert.equal(JSON.stringify(pullFields(tail.items, tail.older, true)), JSON.stringify(pullFields(plainTail.items, plainTail.older, true)), "the same olderSummary");
+    assert.equal(tail.history.map((p) => p.raw).join(""), plainTail.history.map((p) => p.raw).join(""), "the same history bytes, newest first");
+    // An attach again with the branch unmoved: the same rows, not a second build.
+    const again = rowsOfBranch(branch);
+    assert.equal(again.items, first.items, "an unchanged branch is not built again");
+    assert.equal(JSON.stringify(cutTail(again.items, { history: true, json: again.json, sizes: again.sizes, v1 })), JSON.stringify(tail), "and its cut is the same");
+    // The branch grows: what a build from nothing over the grown branch gives.
+    const last = branch[branch.length - 1]!;
+    const grownEntry = parsePiBranch(text([{ ...entry("h1", last.id), timestamp: ISO(96) }])).branch[0]!;
+    const grown = [...branch, grownEntry];
+    const after = rowsOfBranch(grown);
+    assert.notEqual(after.items, first.items, "a branch that moved is built again");
+    assert.equal(JSON.stringify(cutTail(after.items, { history: true, json: after.json, sizes: after.sizes, v1 })), JSON.stringify(cutTail(historyRows(grown), { history: true, v1 })), "the grown branch's cut");
+  });
+});

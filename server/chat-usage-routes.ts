@@ -8,7 +8,7 @@ import type { ChatUsageAsk } from "../shared/usage/wire";
 import { wakeOwnerOf, workerMembersOf } from "./chat-host";
 import { pathOfId } from "./session-prompt";
 import { waitingMs } from "./time-spent-figures";
-import { rowsOf } from "./transcript-rows";
+import { rowsOf, timedBranch } from "./transcript-rows";
 import { askUsage } from "./usage-helper/client";
 
 const CHAT_ID = /^[\w-]{1,100}$/;
@@ -30,7 +30,7 @@ async function answer(c: Context): Promise<Response> {
   if (!path) return c.json({ error: "No chat with that id." }, 404);
   let waiting = 0;
   try {
-    waiting = waitingMs((await rowsOf(path)).branch) / 1000;
+    waiting = waitingMs(timedBranch(await rowsOf(path))) / 1000;
   } catch {
     // a file that can't be read now: no waiting figure, the rest still answers
   }

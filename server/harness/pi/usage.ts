@@ -55,29 +55,42 @@ export function contextForBranch(branch: Record<string, any>[]): BranchContext |
 
 // ---- Over HEntries ---------------------------------------------------------------------------------
 
+/** The least contextOfBranch reads of an entry: an HEntry, or the projection a cache keeps of a branch
+    entry it no longer holds (server/transcript-rows.ts). */
+export interface ContextEntry {
+  kind: HEntry["kind"];
+  contextTokens?: number;
+  provider?: string;
+  model?: string;
+  what?: string;
+  modelId?: string;
+  of?: string;
+  inMessage?: boolean;
+}
+
 /** Whether an entry makes the context size before it stale: a compaction, or a compaction's summary. */
-export function resetsContext(h: HEntry): boolean {
-  return h.kind === "compaction" || (h.kind === "summary" && h.of === "compaction" && h.inMessage);
+export function resetsContext(h: ContextEntry): boolean {
+  return h.kind === "compaction" || (h.kind === "summary" && h.of === "compaction" && h.inMessage === true);
 }
 
 /** What one entry says about the context's size: an assistant reply's tokens, "compacted" for a reset,
     else null (piContextOf's rule). */
-export function contextStep(h: HEntry): number | "compacted" | null {
+export function contextStep(h: ContextEntry): number | "compacted" | null {
   if (resetsContext(h)) return "compacted";
   return h.kind === "assistant" ? (h.contextTokens ?? null) : null;
 }
 
 /** contextForBranch's rule over HEntries: the same answer, byte for byte (`provider/modelId` of a model
     setting is formatted as written, `undefined` included). */
-export function contextOfBranch(branch: readonly HEntry[]): BranchContext | null {
-  const modelOf = (h: HEntry | undefined) => (h?.kind === "setting" && h.what === "model" ? `${h.provider}/${h.modelId}` : null);
+export function contextOfBranch(branch: readonly ContextEntry[]): BranchContext | null {
+  const modelOf = (h: ContextEntry | undefined) => (h?.kind === "setting" && h.what === "model" ? `${h.provider}/${h.modelId}` : null);
   for (let i = branch.length - 1; i >= 0; i--) {
     const h = branch[i]!;
     if (resetsContext(h)) return null;
     if (h.kind !== "assistant" || h.contextTokens === undefined) continue;
     let model = h.provider && h.model ? `${h.provider}/${h.model}` : null;
     if (!model) {
-      const isChange = (x: HEntry) => x.kind === "setting" && x.what === "model";
+      const isChange = (x: ContextEntry) => x.kind === "setting" && x.what === "model";
       model = modelOf(branch.slice(0, i).reverse().find(isChange) ?? branch.find(isChange));
     }
     return { tokens: h.contextTokens, model };

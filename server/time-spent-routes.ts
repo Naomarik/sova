@@ -28,7 +28,7 @@ import { redactForOutside } from "./decide-runtime";
 import { readDecisionSettings } from "./decide-settings";
 import { attributeMessages, showsMessages } from "./time-spent-messages";
 import { timeSpentStore } from "./time-spent";
-import { rowsOf } from "./transcript-rows";
+import { alignRows, rowsOf, timedBranch } from "./transcript-rows";
 
 const ROWS = new Set<string>(TIME_SPENT_ROWS);
 /** The longest age a page could mean: anything past it isn't a time the clock could place. */
@@ -86,7 +86,7 @@ async function transcriptFacts(path: string, now: number): Promise<Facts> {
   if (had && (had.stamp === stamp || (st.size > BIG_FILE_BYTES && now - had.readAt < BIG_FILE_REREAD_MS))) return had;
   // The whole active branch, read from the file: never what a page has loaded, and never a write.
   const rows = await rowsOf(path);
-  const facts: Facts = { stamp, readAt: now, spans: agentSpans(rows.branch), aligns: alignFacts(rows.items), own: await sessionOwnMessages(path) };
+  const facts: Facts = { stamp, readAt: now, spans: agentSpans(timedBranch(rows)), aligns: alignFacts(alignRows(rows)), own: await sessionOwnMessages(path) };
   factsMemo.delete(path);
   factsMemo.set(path, facts);
   if (factsMemo.size > FACTS_KEPT) factsMemo.delete(factsMemo.keys().next().value!);

@@ -41,7 +41,8 @@ import { resumeWorker, type ResumeOutcome } from "./worker-resume";
 import { applySandbox, onSandboxAppend, sandboxInfo, sandboxMessage, type SandboxHost } from "./sandbox-state";
 import type { SandboxState } from "../pi-config/extensions/sandbox/state.ts";
 import { chatClaudeLogin, claudeLoginAfterHello, claudeLoginMessage, isClaudeLoginEntry, LoginPick, loginName } from "./claude-login-state";
-import { rowsOf, rowsOfEntry } from "./transcript";
+import { rowsOfEntry } from "./transcript";
+import { encodedRows, rowsOfBranch } from "./transcript-rows";
 import { isShellMessage, onWire, onWire1, rowFor, withRows, type ReplyLookup } from "./wire-rows";
 import { perfRecordOf, ReplyTimer, type ReplyOutcome } from "./reply-timing";
 import { appendPerfRecord, replyTimingOf, type PerfKind } from "./perf-record";
@@ -631,7 +632,10 @@ export interface CutHello {
 
 /** `history`: false when only `?tail=rest` clients get it, who are never pushed any. */
 export function cutHello(hello: Extract<ChatServerMessage, { type: "hello" }>, history = true): CutHello {
-  const cut = cutTail(hello.items, { history, v1: (it) => rowFor(it, 1) });
+  // A chat's hello rows come with their wire-1 JSON (rowsOfBranch): the cut reuses it instead of encoding
+  // every row again.
+  const enc = encodedRows(hello.items);
+  const cut = cutTail(hello.items, { history, v1: (it) => rowFor(it, 1), ...(enc ? { json: enc.json, sizes: enc.sizes } : {}) });
   return { hello: cut.older > 0 ? { ...hello, items: cut.items, older: cut.older } : hello, history: cut.history, all: hello.items };
 }
 
@@ -3455,7 +3459,9 @@ class ChatSession {
     const shell = this.shell.snapshot();
     return {
       type: "hello",
-      items: rowsOf(branch),
+      // Reused while the branch hasn't moved (an attach, a reconnect, a rewind back to where it was): the
+      // build and its encoding cost the first hello, the cut every one after (server/transcript-rows.ts).
+      items: rowsOfBranch(branch).items,
       isStreaming: harness.isRunning(),
       isCompacting: this.isCompacting(),
       model: harness.model()?.ref ?? null,

@@ -391,6 +391,34 @@ function branchOfLines(all: Entry[], opts: { ids?: boolean; states?: ReadonlySet
   return out;
 }
 
+/** What the bytes [at, at + length) of a session file hold: each line's entry (a header, blank or malformed
+    line gives none) with the byte offset its line starts at. A window a paged read builds rows from
+    (server/transcript-rows.ts), parsed exactly as a whole read parses it. */
+export async function entriesAt(path: string, at: number, length: number): Promise<{ offset: number; h: HEntry }[]> {
+  const out: { offset: number; h: HEntry }[] = [];
+  if (length <= 0) return out;
+  const fh = await open(path, "r");
+  try {
+    const buf = Buffer.alloc(length);
+    let got = 0;
+    while (got < length) {
+      const { bytesRead } = await fh.read(buf, got, length - got, at + got);
+      if (bytesRead <= 0) break;
+      got += bytesRead;
+    }
+    for (let start = 0; start < got; ) {
+      let nl = buf.indexOf(10, start);
+      if (nl === -1 || nl > got) nl = got;
+      const h = lineEntry(buf.subarray(start, nl));
+      if (h) out.push({ offset: at + start, h });
+      start = nl + 1;
+    }
+  } finally {
+    await fh.close();
+  }
+  return out;
+}
+
 /** A session file as parsePi reads it, its lines parsed in slices (parseJsonlYielding). */
 export async function readPi(path: string): Promise<PiFile> {
   return piFileOfLines(await parseJsonlYielding(await readFile(path, "utf8")));
@@ -598,11 +626,33 @@ export function lineHeader(line: string | Buffer): HHeader | null {
 
 const CHUNK = 64 * 1024;
 
+/** Where a line sits in the file: its first byte, and how many bytes it has without its newline. */
+export interface LineSpan {
+  offset: number;
+  length: number;
+}
+
+export interface AppendLinesOpts {
+  /** Let the event loop run between reads once this long has gone by (parseJsonlYielding's slice, 8 ms by
+      default elsewhere): a whole-file read in slices never holds every other request up for its parse. */
+  sliceMs?: number;
+}
+
+const yieldTurn = () => new Promise<void>((r) => setImmediate(r));
+
 /** Reads [from, size) of a file (a path, or a handle the caller keeps open) and hands each complete,
     non-blank line to `onLine`; returns where the last complete line ends (a torn last line is left for the
     next read, which starts at its first byte). `onBytes` sees every byte up to that point in order, blank
-    lines included, in pieces valid only during the call. */
-export async function appendLines(file: string | FileHandle, from: number, size: number, onLine: (line: string) => void, onBytes?: (bytes: Buffer) => void): Promise<number> {
+    lines included, in pieces valid only during the call. `sliceMs`: hand the event loop a turn between
+    reads once that long has gone by (the result is the same, only spread over several turns). */
+export async function appendLines(
+  file: string | FileHandle,
+  from: number,
+  size: number,
+  onLine: (line: string, span: LineSpan) => void,
+  onBytes?: (bytes: Buffer) => void,
+  opts: AppendLinesOpts = {},
+): Promise<number> {
   const fh = typeof file === "string" ? await open(file, "r") : file;
   try {
     const buf = Buffer.alloc(CHUNK);
@@ -610,26 +660,36 @@ export async function appendLines(file: string | FileHandle, from: number, size:
     // A line not yet ended, in pieces: joined once its newline comes, so a line many chunks long is copied
     // once, not once per chunk.
     let carry: Buffer[] = [];
+    let carried = 0;
     let consumed = from;
+    let since = performance.now();
     while (pos < size) {
       const { bytesRead } = await fh.read(buf, 0, Math.min(buf.length, size - pos), pos);
       if (bytesRead <= 0) break;
+      // `data[0]`'s place in the file: what this read gives back, less what was carried in.
+      const base = pos - carried;
       pos += bytesRead;
       const chunk = buf.subarray(0, bytesRead);
       if (chunk.indexOf(10) === -1) {
         carry.push(Buffer.from(chunk));
-        continue;
+        carried += bytesRead;
+      } else {
+        const data = carry.length > 0 ? Buffer.concat([...carry, chunk]) : chunk;
+        let start = 0;
+        for (let nl = data.indexOf(10, start); nl !== -1; nl = data.indexOf(10, start)) {
+          const line = data.toString("utf8", start, nl);
+          if (line.trim() !== "") onLine(line, { offset: base + start, length: nl - start });
+          start = nl + 1;
+        }
+        consumed += start;
+        if (start > 0) onBytes?.(data.subarray(0, start));
+        carry = start < data.length ? [Buffer.from(data.subarray(start))] : [];
+        carried = data.length - start;
       }
-      const data = carry.length > 0 ? Buffer.concat([...carry, chunk]) : chunk;
-      let start = 0;
-      for (let nl = data.indexOf(10, start); nl !== -1; nl = data.indexOf(10, start)) {
-        const line = data.toString("utf8", start, nl);
-        if (line.trim() !== "") onLine(line);
-        start = nl + 1;
+      if (opts.sliceMs !== undefined && performance.now() - since >= opts.sliceMs) {
+        await yieldTurn();
+        since = performance.now();
       }
-      consumed += start;
-      if (start > 0) onBytes?.(data.subarray(0, start));
-      carry = start < data.length ? [Buffer.from(data.subarray(start))] : [];
     }
     return consumed;
   } finally {
@@ -741,13 +801,15 @@ export class PiFileFold<K> {
   private head = { length: 0, sum: "" };
   private tail = { length: 0, sum: "" };
 
-  constructor(private readonly digest: (h: HEntry) => K | null) {}
+  constructor(private readonly digest: (h: HEntry, span: LineSpan) => K | null) {}
 
-  async read(path: string): Promise<PiFoldView<K>> {
+  /** Reads the file against what was folded: only the bytes appended since the last read, unless the file
+      shrank or was replaced (`sliceMs`: let the event loop run between reads, as appendLines does). */
+  async read(path: string, opts: AppendLinesOpts = {}): Promise<PiFoldView<K>> {
     try {
       const fh = await open(path, "r");
       try {
-        return await this.readOn(fh);
+        return await this.readOn(fh, opts);
       } finally {
         await fh.close();
       }
@@ -784,7 +846,7 @@ export class PiFileFold<K> {
     return checksum(recent) === this.tail.sum ? recent : null;
   }
 
-  private async readOn(fh: FileHandle): Promise<PiFoldView<K>> {
+  private async readOn(fh: FileHandle, opts: AppendLinesOpts): Promise<PiFoldView<K>> {
     const { dev, ino, size, mtimeMs } = await fh.stat();
     const st = { dev, ino, size, mtimeMs };
     let recent = this.offset > 0 ? await this.keptTail(fh, st) : null;
@@ -800,10 +862,10 @@ export class PiFileFold<K> {
       fh,
       from,
       size,
-      (line) => {
+      (line, span) => {
         for (const raw of parseLines(line)) {
           if (raw.type === "session") this.header ??= headerOf(raw);
-          else this.add(raw, line.length);
+          else this.add(raw, span);
         }
       },
       (bytes) => {
@@ -814,28 +876,33 @@ export class PiFileFold<K> {
         // A copy: `bytes` is the reader's buffer, and both windows must be the bytes the lines came from.
         last = bytes.length >= CHECK_BYTES ? Buffer.from(bytes.subarray(bytes.length - CHECK_BYTES)) : Buffer.concat([last, bytes]).subarray(-CHECK_BYTES);
       },
+      opts,
     );
     if (this.offset > from) this.tail = { length: last.length, sum: checksum(last) };
-    return this.viewOf(st, this.offset < size ? parseLines((await this.slice(fh, this.offset, size - this.offset)).toString("utf8")) : []);
+    const rest = this.offset < size ? await this.slice(fh, this.offset, size - this.offset) : Buffer.alloc(0);
+    return this.viewOf(st, parseLines(rest.toString("utf8")), { offset: this.offset, length: rest.length });
   }
 
-  private itemOf(raw: Entry): FoldItem<K> {
+  private itemOf(raw: Entry, span: LineSpan): FoldItem<K> {
     const h = toHEntry(raw)!;
-    return { id: h.id, parentId: h.parentId, kept: this.digest(h) };
+    // Counted as parsePiBranch counts it: a fold that meets an entry Sova doesn't know says so once.
+    if (raw.type === "message" ? !(isObj(raw.message) && KNOWN_ROLES.has(raw.message.role)) : !KNOWN_TYPES.has(raw.type))
+      noteUnknown(unknownTypeOf(raw), typeof raw.id === "string" ? raw.id : null);
+    return { id: h.id, parentId: h.parentId, kept: this.digest(h, span) };
   }
 
-  private add(raw: Entry, bytes: number): void {
-    const item = this.itemOf(raw);
+  private add(raw: Entry, span: LineSpan): void {
+    const item = this.itemOf(raw, span);
     this.items.push(item);
-    this.weight += 120 + (item.kept === null ? 0 : bytes);
+    this.weight += 120 + (item.kept === null ? 0 : span.length);
   }
 
-  private viewOf(stat: PiFoldView<K>["stat"], torn: Entry[]): PiFoldView<K> {
+  private viewOf(stat: PiFoldView<K>["stat"], torn: Entry[], tornSpan: LineSpan): PiFoldView<K> {
     let header = this.header;
     let items = this.items;
     for (const raw of torn) {
       if (raw.type === "session") header ??= headerOf(raw);
-      else items = [...items, this.itemOf(raw)];
+      else items = [...items, this.itemOf(raw, tornSpan)];
     }
     const onBranch = activeBranch(items) as FoldItem<K>[];
     const keptOf = (list: FoldItem<K>[]): K[] => {

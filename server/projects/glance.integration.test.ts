@@ -140,6 +140,16 @@ test("several reads within 10 s share one answer; a fresh one follows the kept v
   assert.equal(fresh.glances.find((x) => x.projectId === ids.served)!.queue?.ready, 2);
 });
 
+test("a flip of a project's merge queue switch drops the shared answer: the next read is a new one", async () => {
+  const { resetGlanceForTest } = await import("./glance");
+  resetGlanceForTest();
+  const first = (await call("/api/projects/glance")).json as ProjectGlanceList;
+  await new Promise((r) => setTimeout(r, 5));
+  assert.equal(((await call("/api/projects/glance")).json as ProjectGlanceList).at, first.at, "shared before the flip");
+  await (await import("../merge-queue/wire")).queueSwitched(served.root);
+  assert.notEqual(((await call("/api/projects/glance")).json as ProjectGlanceList).at, first.at, "built afresh after it");
+});
+
 test("control: the watch sees a git run (sync and async) and a queue's view read, so its empty lists above mean something", async () => {
   const wire = await import("../merge-queue/wire");
   const { realGit } = await import("../merge-queue/guard");

@@ -41,7 +41,7 @@ describe("merge.setup is the operator's alone (any dryRun)", () => {
         const rule = new ServedRule({ listed: () => [{ root: k.repo.root, id: "prj_t" }], definitionAt: (r, ref) => definitionAt(r, ref), checksOf, ttlMs: 0 });
         const call = merger({
           queues: k.queues,
-          served: { isListed: (r) => rule.isListed(r), served: async () => served, bareView: (r) => rule.bareView(r) },
+          served: { isOff: () => false, isListed: (r) => rule.isListed(r), served: async () => served, bareView: (r) => rule.bareView(r) },
           rootOf: async () => k.repo.root,
           isThreadChat: (_r, sid) => sid === "s-thread",
         });
@@ -100,7 +100,7 @@ function realKit(git?: Git) {
   const k = makeKit({ repo, deps: { definitionAt: (r, ref) => definitionAt(r, ref), checksOf, ...(git ? { git } : {}) } });
   const call = merger({
     queues: k.queues,
-    served: { isListed: () => true, served: async () => true, bareView: async () => { throw new Error("served"); } },
+    served: { isOff: () => false, isListed: () => true, served: async () => true, bareView: async () => { throw new Error("served"); } },
     rootOf: async () => repo.root,
     isThreadChat: (_r, sid) => sid === "s-thread",
   });

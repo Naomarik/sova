@@ -125,7 +125,7 @@ describe("the merge verbs answer only for repos the queue serves", () => {
       const rule = new ServedRule({ listed: () => (listed ? [{ root: k.repo.root, id: "prj_side" }] : []), definitionAt: (r, ref) => definitionAt(r, ref), checksOf, ttlMs: 0 });
       const call = merger({
         queues: k.queues,
-        served: { isListed: (r) => rule.isListed(r), served: async (r) => setUp || (await rule.served(r)), bareView: (r) => rule.bareView(r) },
+        served: { isOff: () => false, isListed: (r) => rule.isListed(r), served: async (r) => setUp || (await rule.served(r)), bareView: (r) => rule.bareView(r) },
         rootOf: async () => k.repo.root,
       });
       const base = join(k.repo.state, "merge-queue");

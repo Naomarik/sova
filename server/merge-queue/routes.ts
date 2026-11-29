@@ -44,7 +44,7 @@ export interface MergerDeps {
   rootOf: (path: string) => Promise<string | null>;
   /** The served rule (served.ts): a root not on the Projects list gets no verb at all; one listed but not set up
    *  only merge.status (its bare view, served: false, made without a queue) and merge.setup (Initialize). */
-  served: { isListed(root: string): boolean; isOff?(root: string): boolean; served(root: string): Promise<boolean>; bareView(root: string): Promise<MergeQueueView> };
+  served: { isListed(root: string): boolean; isOff(root: string): boolean; served(root: string): Promise<boolean>; bareView(root: string): Promise<MergeQueueView> };
   /** A not-yet-served project's settings, made without a queue (settings.ts bareSettings): the bare view carries them. */
   bareSettings?: (root: string) => Promise<import("../../shared/merge-queue-settings").MergeQueueSettings | null>;
   /** The recorded merge thread of `root` is `sessionId`. */
@@ -290,7 +290,7 @@ type Gated = ProjectQueue | { bare: string };
  *  the setup and dry-run verbs too. */
 async function gated(deps: MergerDeps, verb: MergeVerb, root: string): Promise<Gated> {
   if (!deps.served.isListed(root)) throw new MergeFailure("unsupported", NOT_SERVED);
-  if (deps.served.isOff?.(root)) {
+  if (deps.served.isOff(root)) {
     if (verb === "merge.status") return { bare: root };
     throw new MergeFailure("unsupported", QUEUE_OFF);
   }

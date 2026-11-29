@@ -13,8 +13,8 @@ up here. `server/commands-inventory.test.ts` holds all of it, exact both ways. T
 
 | What | Count |
 | --- | ---: |
-| Routes registered | 714 |
-| Routes a catalogue entry points at | 250 |
+| Routes registered | 715 |
+| Routes a catalogue entry points at | 251 |
 | Catalogue entries | 325 |
 | Class: Peer protocol | 54 |
 | Class: Auth | 8 |
@@ -1021,6 +1021,7 @@ Approving a schedule or a draft spec, the Overseer's permits and their revoke: a
 | `DELETE /api/merge-queue/projects/:project/settings/pending` | admin | `project.merge-queue.settings.cancel` |
 | `GET /api/merge-queue/projects/:project/setup-history` | sessions | `project.merge-queue.setup-history` |
 | `GET /api/merge-queue/projects/:project/setup-map` | sessions | `project.merge-queue.setup-map` |
+| `POST /api/merge-queue/projects/:project/switch` | admin | `project.merge-queue.switch.set` |
 | `POST /api/merge-queue/projects/:project/update-local-main` | admin | `project.merge-queue.update-local-main` |
 | `GET /api/merge-queue/run-logs` | sessions | `project.merge-queue.run-logs` |
 | `POST /api/merge-queue/run-logs/clean` | admin | `project.merge-queue.run-logs.clean` |

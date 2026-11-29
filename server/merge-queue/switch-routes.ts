@@ -11,7 +11,7 @@ import { queueSwitch as sw } from "./switch";
  *     → 409 needs-confirm {error: {code, message, inLine: {waiting, checking, branches}}}: turning off with branches
  *       in line; sent again with confirm: true, they are all removed from the queue (nothing of theirs deleted)
  *     → 409 busy: a release is open, or a settings save waits for the queue
- *     → 400 forbidden: not the user's own page (§app.access/your-click); 404 not-found; 400 invalid-request
+ *     → 403 forbidden: not the user's own page (§app.access/your-click); 404 not-found; 400 invalid-request
  *
  * `:project` is the registered project's id (not archived). Turning it back on re-queues nothing.
  */
@@ -50,7 +50,7 @@ class SwitchFailure extends Error {
   }
 }
 
-const STATUS = { "invalid-request": 400, "not-found": 404, busy: 409, "needs-confirm": 409, forbidden: 400 } as const;
+const STATUS = { "invalid-request": 400, "not-found": 404, busy: 409, "needs-confirm": 409, forbidden: 403 } as const;
 
 /** "2 in line, 1 checking": the confirm's count (also the needs-confirm message's head). */
 export function inLineWords(n: Pick<InLine, "waiting" | "checking">): string {

@@ -267,7 +267,9 @@ export function startServedWriter(
     running = (async () => {
       try {
         const roots = await rule.servedRoots();
-        opts.onRoots?.(roots, writeServedFile(file, roots));
+        // Written whether or not anyone listens (an optional call would skip its arguments).
+        const written = writeServedFile(file, roots);
+        opts.onRoots?.(roots, written);
       } catch (err) {
         (opts.log ?? console.warn)(`[merge-queue] served roots: ${err instanceof Error ? err.message : err}`);
       }

@@ -436,9 +436,17 @@ export function mergeBareSettings(root: string): Promise<import("../../shared/me
   return bareSettingsOf ? bareSettingsOf(root) : Promise.resolve(null);
 }
 
+/** The server's served rule once the queue is started (its isOff is synchronous). */
+let ruleNow: ServedRule | null = null;
+
+/** Cards of a project whose queue is switched off say so (MergeCard.off): no View Merge Queue, no Land Again. */
+export function offMarked(list: import("../../shared/merge-queue").MergeCard[], isOff: (root: string) => boolean = (r) => !!ruleNow?.isOff(r)): import("../../shared/merge-queue").MergeCard[] {
+  return list.map((c) => (isOff(c.root) ? { ...c, off: true as const } : c));
+}
+
 /** A chat's merge queue cards (server/merge-queue/cards.ts); [] while the queue isn't started. */
 export function mergeCardsOf(session: string): import("../../shared/merge-queue").MergeCard[] {
-  return cards?.cardsOf(session) ?? [];
+  return offMarked(cards?.cardsOf(session) ?? []);
 }
 
 /** A chat's review cards (§chat.merge-queue/review-card); [] while the queue isn't started. */
@@ -791,6 +799,7 @@ export async function startMergeQueue(
     plainTarget: (root) => toolTarget(root),
   });
   setServedRule(served);
+  ruleNow = served;
   // Where a listed root's branches merge while the queue doesn't serve it, with that branch's head: the queue's target
   // rule while it isn't set up, the worktree tool's while it is switched off (t19). No queue is made (al_1 q5).
   const plainTargetOf = async (root: string): Promise<{ target: string; head: string | null }> => {
@@ -900,7 +909,7 @@ export async function startMergeQueue(
     placeOf: (root, target) => ({ label: placeLabel(root, served.everyProject()), root, target }),
     dropRequests: (entry) => void import("../topics").then((t) => t.dropMergeRequests(entry)),
     delivered: (request, delivery) => void stampDelivery(request, delivery),
-    publish: (session, list, reviews) => publishFeed({ type: "merge_cards", session, cards: list, ...(reviews ? { reviews } : {}) }),
+    publish: (session, list, reviews) => publishFeed({ type: "merge_cards", session, cards: offMarked(list), ...(reviews ? { reviews } : {}) }),
     // A review card stands where its request goes: a worker's in the chat that runs it (wake.ts sendQueueWake).
     homeOf: async (session) => {
       const { getSessionSummary, workerParentOf } = await import("../sessions-index");
@@ -1437,6 +1446,7 @@ export async function stopMergeQueue(): Promise<void> {
   servedWriter?.stop();
   servedWriter = null;
   setServedRule(null);
+  ruleNow = null;
   servedNow = new Set();
   servedRootsNow = [];
   cards = null;

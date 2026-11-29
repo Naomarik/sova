@@ -233,3 +233,12 @@ describe("POST /api/merge-queue/projects/:project/switch", () => {
     assert.deepEqual(failing.calls, ["set:false", "set:true", "switched"]);
   });
 });
+
+describe("a chat's merge cards of an off project", () => {
+  test("say off as they are read, and only theirs", async () => {
+    const { offMarked } = await import("./wire");
+    const card = (root: string) => ({ id: "mq_1", entry: "mq_1", session: "s", project: "p", root, branch: "b", target: "master", commit: "c", approvedBy: "land-button", state: "landed", notes: [] }) as never;
+    const out = offMarked([card("/off"), card("/on")], (r) => r === "/off");
+    assert.deepEqual(out.map((c) => c.off), [true, undefined]);
+  });
+});

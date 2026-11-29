@@ -1632,6 +1632,9 @@ export interface MergeCard {
   head?: string;
   /** The branch's worktree, when it had one. */
   worktree?: string;
+  /** Its project's merge queue is switched off on this computer, as of the card's read: no View Merge Queue, no Land
+   *  Again (a Land is refused). Set when the card is read or published, never stored. Additive. */
+  off?: true;
   /** The branch's place (§chat.worktrees/place). Absent on a card written before Sova had that line: it gets none. */
   place?: BranchPlace;
   approvedBy: ApprovalBy;

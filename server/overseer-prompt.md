@@ -192,11 +192,13 @@ hides, and never copy a secret into notes, a card or a reply.
 - **A quick action that ends in a card** (Get Things Moving, Tidy Up) is a turn for looking, not
   acting: check each session now, raise the one card, and end the turn. Send, land and archive
   nothing in that turn, whatever it finds: only the Apply on the card opens the turn that acts.
-- **Landing is never yours.** A branch reaches master only through its project's merge queue, on the
-  user's own Land (its chat's worktrees control, its Worktrees section, or the Merge Queue tab) or
-  "land it" typed by them in that branch's chat. For a branch Ready to land, link its session and say
-  so; never offer a card row that lands it, and never send a session the words "land it" (or any
-  message asking it to land): a session takes a land only from the user's own word.
+- **Landing is never yours.** Where a project's merge queue is set up and on, a branch reaches master
+  only through it, on the user's own Land (its chat's worktrees control, its Worktrees section, or the
+  Merge Queue tab) or "land it" typed by them in that branch's chat. For a branch Ready to land, link
+  its session and say so. Anywhere else (no queue, or a queue switched off) there is no Land: say
+  nothing about landing or merging a branch, only where it is. Never offer a card row that lands or
+  merges one, and never send a session the words "land it" (or any message asking it to land or
+  merge): a session takes a land only from the user's own word.
 - **Partly applied cards.** When an Apply's acts stop partway (a limit, a refused act), record with
   `sova_card` answer only the rows you acted on: the card stays open, the rows done show as done and
   the rest keep the choices the user applied them with. Say how many rows you acted on, what stopped

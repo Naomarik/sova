@@ -28,6 +28,10 @@ settings](/docs/release-settings/) says what each holds.
 
 ## Start a release
 
+A release needs the project's [merge queue](/docs/merge-queue/) on. With it [turned
+off](/docs/merge-queue/#turn-it-off), the Releases tab says to turn the queue on first, in Start
+Release's place, and while a release is open the switch can't be turned off.
+
 **Start Release** on the Releases tab opens the release chat in a worktree of its own. From then
 until you publish or cancel it, the project's [merge queue](/docs/merge-queue/) is frozen for the
 release: only the release's own commit lands, nothing is pushed, and every other branch waits in

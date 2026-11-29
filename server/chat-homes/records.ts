@@ -1,5 +1,6 @@
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { existsSync, readdirSync, statSync } from "node:fs";
+import { join } from "node:path";
+import { readStore, type StoreParse, writeJsonStore } from "../state-file";
 import { chatHome, hasHome, homesRoot, listHomeIds, noteHomeArrived, onHomesRootSwitch, sweepHomeNegatives } from "./root";
 import { appendChange, onChanges, pollChanges, startTail, type ChangeLine } from "./changes";
 import { CHAT_HOME_ENV, setChatHomesRoot } from "../../pi-config/extensions/sandbox/shared-folder.ts";
@@ -122,15 +123,27 @@ function bumpHome(s: State, homeId: string): void {
 
 const isObj = (v: unknown): v is Json => !!v && typeof v === "object" && !Array.isArray(v);
 
-function readDoc(homeId: string, doc: HomeDoc): Json {
-  try {
-    const v: unknown = JSON.parse(readFileSync(homeDocFile(homeId, doc), "utf8"));
-    if (isObj(v)) return v;
-  } catch {
-    // missing or corrupt: empty
-  }
-  return { version: 1, id: homeId };
+/** A home record's shape: a JSON object; a `version` above 1 is a newer Sova's. */
+function parseDoc(raw: unknown): StoreParse<Json> {
+  if (!isObj(raw)) return { ok: false, why: "it isn't a JSON object" };
+  if (typeof raw.version === "number" && raw.version > 1) return { ok: false, why: `a newer Sova saved it (version ${raw.version})`, newer: true };
+  return { ok: true, value: raw };
 }
+
+/**
+ * A home record as it is on disk. Missing: empty. Damaged (not JSON, not an object): moved aside to
+ * `<file>.damaged-<ts>` and logged (state-file.ts), then empty, so a write never lands over it. A newer Sova's, or
+ * unreadable now: empty here, and `blocked` says why a write to it is refused.
+ */
+function readDocAs(homeId: string, doc: HomeDoc): { doc: Json; blocked: string | null } {
+  const r = readStore(homeDocFile(homeId, doc), parseDoc, { label: `chat ${homeId}'s ${doc}.json` });
+  if (r.state === "ok") return { doc: r.value, blocked: null };
+  const empty: Json = { version: 1, id: homeId };
+  if (r.state === "missing" || (r.state === "damaged" && r.aside)) return { doc: empty, blocked: null };
+  return { doc: empty, blocked: r.why };
+}
+
+const readDoc = (homeId: string, doc: HomeDoc): Json => readDocAs(homeId, doc).doc;
 
 /** A file's identity as a stat shows it ("" when missing): a write (tmp + rename) changes its inode. */
 function stampOf(file: string): string {
@@ -556,7 +569,8 @@ function ownerOfKey(s: State, key: string, inLegacy: boolean): string | null {
 /**
  * Write one home's entries of `doc`/`field` as this process now has them (`next`: an object's entries, or a set's ids).
  * Only the keys that differ from what this process last read or wrote are changed, on a fresh read of the file: an
- * entry another process wrote meanwhile stays.
+ * entry another process wrote meanwhile stays. A failed write (the file a newer Sova's or unreadable, the disk refusing)
+ * is logged and throws a sentence, and what this process holds of the home stays as it was.
  */
 function writeHomeField(s: State, homeId: string, doc: HomeDoc, field: string, next: Record<string, unknown> | string[]): void {
   // A home removed by its chat's Delete is never made again by a late write.
@@ -570,7 +584,12 @@ function writeHomeField(s: State, homeId: string, doc: HomeDoc, field: string, n
   for (const k of base.keys()) if (!now.has(k)) del.push(k);
   if (!set.length && !del.length) return;
   const file = homeDocFile(homeId, doc);
-  const disk = readDoc(homeId, doc);
+  const fail = (why: string, cause?: unknown): Error => {
+    console.warn(`[chat-homes] ${doc}.json write failed for ${homeId}: ${why}`);
+    return new Error(`Couldn't save chat ${homeId}'s ${doc}.json: ${why}`, cause === undefined ? undefined : { cause });
+  };
+  const { doc: disk, blocked } = readDocAs(homeId, doc);
+  if (blocked) throw fail(blocked);
   const cur = disk[field];
   let value: unknown;
   if (Array.isArray(next)) {
@@ -588,31 +607,41 @@ function writeHomeField(s: State, homeId: string, doc: HomeDoc, field: string, n
   if (value === undefined) delete out[field];
   else out[field] = value;
   try {
-    mkdirSync(dirname(file), { recursive: true });
-    const tmp = `${file}.${process.pid}.tmp`;
-    writeFileSync(tmp, JSON.stringify(out), { mode: 0o644 });
-    renameSync(tmp, file);
-    // The folder's stamp is left as it was: the next sweep sees it moved and stats this home's files, where our own
-    // file's stamp matches and another writer's, landed in between, does not.
-    remember(h, doc, out, stampOf(file));
-    appendChange(s.root, homeId, doc);
+    writeJsonStore(file, out, { mode: 0o644 });
   } catch (err) {
-    console.warn(`[chat-homes] ${doc}.json write failed for ${homeId}:`, err instanceof Error ? err.message : String(err));
+    // What this process holds stays as it was: the next write compares against it and tries the same keys again.
+    throw fail(err instanceof Error ? err.message : String(err), err);
   }
+  // The folder's stamp is left as it was: the next sweep sees it moved and stats this home's files, where our own
+  // file's stamp matches and another writer's, landed in between, does not.
+  remember(h, doc, out, stampOf(file));
+  appendChange(s.root, homeId, doc);
 }
 
 /** Write each home whose entries of `doc`/`field` differ from what it holds; `byHome` is every home that has entries
     now (a home missing from it has none left of what this process knew). */
 function writeHomes(s: State, doc: HomeDoc, field: string, byHome: Map<string, Record<string, unknown> | string[]>, empty: Record<string, unknown> | string[]): void {
   const tag = `${doc}|${field}`;
-  for (const [homeId, h] of s.homes) if (!byHome.has(homeId) && h.base.get(tag)?.size) writeHomeField(s, homeId, doc, field, empty);
-  for (const [homeId, v] of byHome) writeHomeField(s, homeId, doc, field, v);
+  const failed: Error[] = [];
+  const one = (homeId: string, v: Record<string, unknown> | string[]) => {
+    try {
+      writeHomeField(s, homeId, doc, field, v);
+    } catch (err) {
+      failed.push(err instanceof Error ? err : new Error(String(err)));
+    }
+  };
+  // Every home is tried, then one error says what didn't save: a home that did keeps its write.
+  for (const [homeId, h] of [...s.homes]) if (!byHome.has(homeId) && h.base.get(tag)?.size) one(homeId, empty);
+  for (const [homeId, v] of byHome) one(homeId, v);
+  if (failed.length === 1) throw failed[0]!;
+  if (failed.length) throw new AggregateError(failed, `Couldn't save ${doc}.json for ${failed.length} chats: ${failed[0]!.message}`);
 }
 
 /**
  * Take the homed keys out of a store's map before it writes its file: each home whose entries changed
  * is written here. Returns the server-wide part and whether it differs from what was loaded (false
- * only when the change was a homed key's alone, so the store can skip rewriting its file).
+ * only when the change was a homed key's alone, so the store can skip rewriting its file). Throws when a home's write
+ * failed (writeHomeField): the store keeps what it held and writes nothing of its own.
  */
 export function splitOut<V>(
   next: Record<string, V>,
@@ -647,7 +676,7 @@ export function splitOut<V>(
   return { legacy, legacyChanged: one === null };
 }
 
-/** splitOut for a set store; `only` as for splitOut. */
+/** splitOut for a set store; `only` and the throw as for splitOut. */
 export function splitOutSet(next: Set<string>, doc: HomeDoc, field: string, only?: string): { legacy: Set<string>; legacyChanged: boolean } {
   const s = loaded();
   const orig = setOrigins.get(next);

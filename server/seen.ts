@@ -1,6 +1,6 @@
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { stateRoot } from "./state-root";
+import { readStore, writeJsonStore, type StoreParse } from "./state-file";
 import { sessionsChanged } from "./list-generation";
 import { homesGeneration, splitOut, withHome } from "./chat-homes/records";
 
@@ -14,7 +14,8 @@ import { homesGeneration, splitOut, withHome } from "./chat-homes/records";
  * and the Overseer's tool description says so.
  *
  * Same store rules as web-sessions.ts: re-read and merge before writing, atomic tmp+rename, so two
- * servers never drop each other's stamps (the newer stamp wins per id).
+ * servers never drop each other's stamps (the newer stamp wins per id). Read and written through
+ * server/state-file.ts: a damaged file is kept aside, never saved over.
  */
 const seenFile = () => join(stateRoot(), "seen.json");
 
@@ -24,16 +25,21 @@ function load(file: string): Record<string, number> {
   return withHome(loadFile(file), "seen", "seen.json");
 }
 
-function loadFile(file: string): Record<string, number> {
-  try {
-    const v = JSON.parse(readFileSync(file, "utf8"));
-    if (typeof v !== "object" || v === null || Array.isArray(v)) return {};
-    const out: Record<string, number> = {};
-    for (const [k, t] of Object.entries(v)) if (typeof t === "number" && Number.isFinite(t)) out[k] = t;
-    return out;
-  } catch {
-    return {};
+/** `{[id]: ms}`; a stamp that isn't a finite number is skipped (and counted). */
+export function parseSeen(v: unknown): StoreParse<Record<string, number>> {
+  if (typeof v !== "object" || v === null || Array.isArray(v)) return { ok: false, why: "not an object of stamps" };
+  const out: Record<string, number> = {};
+  let dropped = 0;
+  for (const [k, t] of Object.entries(v)) {
+    if (typeof t === "number" && Number.isFinite(t)) out[k] = t;
+    else dropped++;
   }
+  return { ok: true, value: out, dropped };
+}
+
+function loadFile(file: string): Record<string, number> {
+  const r = readStore(file, parseSeen, { label: "seen marks" });
+  return r.state === "ok" ? r.value : {};
 }
 
 let cache: { file: string; at: number; gen: number; map: Record<string, number> } | null = null;
@@ -56,13 +62,9 @@ export function markSeen(id: string, at = Date.now(), file = seenFile()): void {
     const next = load(file);
     if ((next[id] ?? 0) >= at) return;
     next[id] = at;
+    // The home's write, then the server-wide file's; the memo only after both: a throw keeps the old stamp.
     const { legacy, legacyChanged } = splitOut(next, "seen", "seen.json", { only: id });
-    if (legacyChanged) {
-      mkdirSync(dirname(file), { recursive: true });
-      const tmp = `${file}.${process.pid}.tmp`;
-      writeFileSync(tmp, JSON.stringify(legacy));
-      renameSync(tmp, file);
-    }
+    if (legacyChanged) writeJsonStore(file, legacy);
     sessionsChanged();
     cache = { file, at: Date.now(), gen: homesGeneration(), map: next };
   } catch (err) {

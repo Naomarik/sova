@@ -6,7 +6,7 @@ import { acquireChatHandle } from "./chat-handle";
 import { inlineChoice } from "./session-profile";
 import { applyProfile } from "./session-profile-routes";
 import { promptSession } from "./session-prompt";
-import { writeAutoTitle } from "./session-titles";
+import { titleNewChat } from "./session-titles";
 
 /**
  * An automation's own session (§chat.schedules/automation-file): its permissions as the profile
@@ -85,7 +85,7 @@ export async function createAutomationSession(request: AppRequest, root: string,
   if (!applied.ok) return { ok: false, error: `Created the session, but its permissions were not set: ${applied.error}` };
   const configured = await configureAutomationSession(made.path, a);
   if (!configured.ok) console.warn(`[schedules] ${a.id}: settings not applied to its new session: ${configured.error}`);
-  writeAutoTitle(made.id, title);
+  titleNewChat(made.id, title);
   const sent = await promptSession(made.path, text);
   if (!sent.ok) return { ok: false, error: `Created the session, but its first message was refused: ${sent.error}` };
   return { ok: true, id: made.id, path: made.path };

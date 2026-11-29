@@ -38,6 +38,8 @@
 #
 # extensions/mode is never linked: it holds the mode texts, rules and settings
 # files Sova reads from its own copy, and no pi extension (pi has no modes).
+# Nor is extensions/state-file: a module of atomic file writes that extensions
+# import as a sibling, no extension itself.
 # Every run but --check removes a link to it an older version made; --check
 # reports one. The same goes for a link to an extension this version removed
 # (extension-toggle, the old /extensions command).
@@ -45,7 +47,7 @@ set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd -P)
 agent=${PI_AGENT_DIR:-${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}}
 # Folders under extensions/ that are not linked into the agent dir (see above).
-not_linked=" mode "
+not_linked=" mode state-file "
 # Extensions an older version linked that this version removed.
 removed=" extension-toggle "
 unlinked() { case "$not_linked" in *" $1 "*) return 0 ;; esac; return 1; }

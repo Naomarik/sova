@@ -296,10 +296,12 @@ export function targetOf(picked: string): string {
   return join(p, SUBFOLDER);
 }
 
-/** Why the folder can't be changed here at all (a variable sets it), or null. */
+/** Why the folder can't be changed here at all (a variable sets it, or the marker naming it can't be read), or null. */
 function lockedWhy(): string | null {
   const info = homesRootInfo();
-  return info.source === "env" ? `${info.env} sets your chats folder, so it can't be changed here. Change the variable and restart Sova instead.` : null;
+  if (info.source === "env") return `${info.env} sets your chats folder, so it can't be changed here. Change the variable and restart Sova instead.`;
+  // The marker can't be read: a move would write it over, and the folder the chats are in isn't known.
+  return info.problem ?? null;
 }
 
 /**

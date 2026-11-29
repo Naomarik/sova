@@ -66,6 +66,7 @@ function publish(listed: number[], total = 57): void {
   // As the writer does it (SCHEMA.md): a dotfile temp renamed over the record.
   const tmp = join(liveDir, `.p${process.pid}-bbbbbbbb.json.tmp`);
   writeFileSync(tmp, JSON.stringify({
+    v: 1,
     heartbeat: Date.now(),
     session: { sessionFile: owner, pid: process.pid, mode: "rpc", status: "idle" },
     presence: { status: "idle", workers: listed.map((n) => ({ id: id(n), name: `reviewer-${n}`, status: n === 57 ? "running" : "killed", backend: "pi" })),

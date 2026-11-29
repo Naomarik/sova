@@ -20,7 +20,7 @@ import { isLinkMessage } from "../shared/link-message";
 import { isTopicBatch } from "../shared/topic-message";
 import { parseWakeNudge } from "../shared/wake";
 import { RECENT_WRITE_MS } from "./write-guard";
-import { isArchived, setArchived } from "./archived-sessions";
+import { forgetArchived, isArchived, setArchived } from "./archived-sessions";
 import { mapLimit } from "./map-limit";
 import { dropGroupAssignments, readAssignments } from "./session-groups";
 import { draftCounts, draftPreview, dropDrafts, readDrafts } from "./drafts";
@@ -43,7 +43,7 @@ import { dropSessionTags, tagsFor, tagsReader } from "./session-tags";
 import { askTreesOf, branchesOverlay, pruneReadiness, readinessDue, readinessOverlay, releaseOldReadinessScans } from "./merge-readiness";
 import { connectGeneration, heardGeneration, listGeneration, rowChangedSince, rowChangeSeq, storesGeneration } from "./list-generation";
 import { projectOf, projectOverseerOfPath, readPoState } from "./project-overseer-store";
-import { memoSovaChatNames, readSovaChatNames, setSovaChatName, type SovaChatName } from "./sova-chat-names";
+import { memoSovaChatNames, nameSovaChat, readSovaChatNames, type SovaChatName } from "./sova-chat-names";
 import { rebuildSovaName } from "./sova-chat-origin";
 import { SOVA_NAMED_FALLBACK, sovaNamedKind, type FixedNameKind, type SovaNamedKind } from "../shared/fixed-names";
 import { projectOverseerUnread } from "./project-overseer-unread";
@@ -184,7 +184,7 @@ function rebuiltName(kind: SovaNamedKind, f: FixedFacts, now = Date.now()): stri
     return null;
   }
   unrebuilt.delete(f.id);
-  setSovaChatName(f.id, kind, name);
+  nameSovaChat(f.id, kind, name); // a listing never fails over it: logged, and read again next time
   return name;
 }
 
@@ -2235,7 +2235,7 @@ export async function archiveSession(path: string, archived: boolean): Promise<A
         await unlink(s.path);
         await cleanDeletedTours(s.id);
         dropEntry(s.path);
-        setArchived(s.id, false);
+        forgetArchived(s.id);
         removeWebSession(s.id);
         dropDrafts([s.id]);
         dropSessionTitles([s.id]);
@@ -2432,7 +2432,7 @@ export async function cleanupSessions(req: CleanupRequest, opts: { queueChats?: 
       try {
         deleteCompressed(packed.id);
         await cleanDeletedTours(packed.id);
-        setArchived(packed.id, false);
+        forgetArchived(packed.id);
         removeWebSession(packed.id);
         dropDrafts([packed.id]);
         dropSessionTitles([packed.id]);
@@ -2553,7 +2553,7 @@ export async function cleanupSessions(req: CleanupRequest, opts: { queueChats?: 
       await unlink(path);
       await cleanDeletedTours(id);
       dropEntry(path);
-      setArchived(id, false);
+      forgetArchived(id);
       removeWebSession(id);
       dropDrafts([id]);
       dropSessionTitles([id]);

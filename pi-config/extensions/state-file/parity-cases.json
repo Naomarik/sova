@@ -1,0 +1,173 @@
+{
+	"about": "The write behaviour both copies of the state-file writer must share: Sova's server/state-file.ts and pi-config/extensions/state-file/state-file.ts. parity.ts runs each case; both copies' tests run every case. Modes are decimal (384 = 0o600). target is relative to a fresh folder; existing is the target's content before the call (\"<dir>\" = a folder at the path).",
+	"cases": [
+		{
+			"name": "the temp is <file>.<pid>.<8 hex>.tmp beside the target, and is gone after",
+			"call": "writeStoreAtomic",
+			"target": "state.json",
+			"data": "hello",
+			"expect": { "content": "hello", "temps": 1, "leftovers": [] }
+		},
+		{
+			"name": "two writes to one file use two different temp names",
+			"call": "writeStoreAtomic",
+			"target": "state.json",
+			"data": "again",
+			"repeat": 2,
+			"expect": { "content": "again", "temps": 2, "distinctTemps": true, "leftovers": [] }
+		},
+		{
+			"name": "an existing file is replaced whole",
+			"call": "writeStoreAtomic",
+			"target": "state.json",
+			"existing": "the old content, longer than the new",
+			"data": "new",
+			"expect": { "content": "new", "temps": 1, "leftovers": [] }
+		},
+		{
+			"name": "missing parent folders are made",
+			"call": "writeStoreAtomic",
+			"target": "a/b/state.json",
+			"data": "deep",
+			"expect": { "content": "deep", "temps": 1, "leftovers": [] }
+		},
+		{
+			"name": "bytes are written as given",
+			"call": "writeStoreAtomic",
+			"target": "blob.bin",
+			"dataBase64": "AAEC/f7/",
+			"expect": { "contentBase64": "AAEC/f7/", "temps": 1, "leftovers": [] }
+		},
+		{
+			"name": "the mode asked for is the file's mode",
+			"call": "writeStoreAtomic",
+			"target": "secret.json",
+			"data": "{}",
+			"opts": { "mode": 384 },
+			"expect": { "content": "{}", "mode": 384, "leftovers": [] }
+		},
+		{
+			"name": "a replaced file takes the mode asked for, not the old one's",
+			"call": "writeStoreAtomic",
+			"target": "secret.json",
+			"existing": "old",
+			"existingMode": 420,
+			"data": "{}",
+			"opts": { "mode": 384 },
+			"expect": { "content": "{}", "mode": 384, "leftovers": [] }
+		},
+		{
+			"name": "with no mode, the file gets 0666 less the umask",
+			"call": "writeStoreAtomic",
+			"target": "plain.json",
+			"data": "{}",
+			"expect": { "content": "{}", "mode": "umask", "leftovers": [] }
+		},
+		{
+			"name": "no fsync unless durable",
+			"call": "writeStoreAtomic",
+			"target": "state.json",
+			"data": "fast",
+			"expect": { "content": "fast", "fsyncs": 0, "leftovers": [] }
+		},
+		{
+			"name": "durable: false is the default (no fsync)",
+			"call": "writeStoreAtomic",
+			"target": "state.json",
+			"data": "fast",
+			"opts": { "durable": false },
+			"expect": { "content": "fast", "fsyncs": 0, "leftovers": [] }
+		},
+		{
+			"name": "durable fsyncs the file and its folder",
+			"call": "writeStoreAtomic",
+			"target": "state.json",
+			"data": "safe",
+			"opts": { "durable": true },
+			"expect": { "content": "safe", "fsyncs": 2, "leftovers": [] }
+		},
+		{
+			"name": "a failed write throws, removes the temp and leaves the old file",
+			"call": "writeStoreAtomic",
+			"target": "state.json",
+			"existing": "old",
+			"data": "new",
+			"inject": { "op": "writeSync", "code": "EIO" },
+			"expect": { "throws": "EIO", "content": "old", "leftovers": [] }
+		},
+		{
+			"name": "a failed rename throws, removes the temp and leaves the old file",
+			"call": "writeStoreAtomic",
+			"target": "state.json",
+			"existing": "old",
+			"data": "new",
+			"inject": { "op": "renameSync", "code": "EXDEV" },
+			"expect": { "throws": "EXDEV", "content": "old", "temps": 1, "leftovers": [] }
+		},
+		{
+			"name": "a failed fsync (durable) throws, removes the temp and leaves the old file",
+			"call": "writeStoreAtomic",
+			"target": "state.json",
+			"existing": "old",
+			"data": "new",
+			"opts": { "durable": true },
+			"inject": { "op": "fsyncSync", "code": "EIO" },
+			"expect": { "throws": "EIO", "content": "old", "leftovers": [] }
+		},
+		{
+			"name": "a failed write with no old file throws and leaves nothing",
+			"call": "writeStoreAtomic",
+			"target": "state.json",
+			"data": "new",
+			"inject": { "op": "writeSync", "code": "ENOSPC" },
+			"expect": { "throws": "ENOSPC", "absent": true, "leftovers": [] }
+		},
+		{
+			"name": "a folder at the path: the write throws and the folder stays",
+			"call": "writeStoreAtomic",
+			"target": "state.json",
+			"existing": "<dir>",
+			"data": "new",
+			"expect": { "throws": true, "isDirectory": true, "leftovers": [] }
+		},
+		{
+			"name": "writeJsonStore is compact by default, with no final newline",
+			"call": "writeJsonStore",
+			"target": "state.json",
+			"value": { "a": 1, "b": [1, 2], "c": "x" },
+			"expect": { "content": "{\"a\":1,\"b\":[1,2],\"c\":\"x\"}", "temps": 1, "leftovers": [] }
+		},
+		{
+			"name": "writeJsonStore pretty is 2-space indented with a final newline",
+			"call": "writeJsonStore",
+			"target": "state.json",
+			"value": { "a": 1, "b": [1] },
+			"opts": { "pretty": true },
+			"expect": { "content": "{\n  \"a\": 1,\n  \"b\": [\n    1\n  ]\n}\n", "temps": 1, "leftovers": [] }
+		},
+		{
+			"name": "writeJsonStore passes mode and durable on",
+			"call": "writeJsonStore",
+			"target": "state.json",
+			"value": [],
+			"opts": { "mode": 384, "durable": true },
+			"expect": { "content": "[]", "mode": 384, "fsyncs": 2, "leftovers": [] }
+		},
+		{
+			"name": "writeJsonStore of a value with no JSON form throws and writes nothing",
+			"call": "writeJsonStore",
+			"target": "state.json",
+			"existing": "old",
+			"expect": { "throws": true, "content": "old", "temps": 0, "leftovers": [] }
+		},
+		{
+			"name": "writeJsonStore failure keeps the old file and leaves no temp",
+			"call": "writeJsonStore",
+			"target": "state.json",
+			"existing": "old",
+			"value": { "a": 1 },
+			"inject": { "op": "renameSync", "code": "EACCES" },
+			"expect": { "throws": "EACCES", "content": "old", "leftovers": [] }
+		}
+	]
+}

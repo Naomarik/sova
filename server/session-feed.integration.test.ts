@@ -48,7 +48,7 @@ test("a live record's status alone reaches a connected feed as list_changed with
   const writeLive = (presence: Record<string, unknown>) => {
     // As writers do: tmp + rename, a new inode per write.
     const tmp = join(liveDir, `.${tui.pid}.tmp`);
-    writeFileSync(tmp, JSON.stringify({ heartbeat: Date.now(), session: { pid: tui.pid, sessionFile, mode: "tui", status: "idle" }, presence }));
+    writeFileSync(tmp, JSON.stringify({ v: 1, heartbeat: Date.now(), session: { pid: tui.pid, sessionFile, mode: "tui", status: "idle" }, presence }));
     renameSync(tmp, live);
   };
   writeLive({ status: "idle", activity: { state: "idle", since: 1 } });

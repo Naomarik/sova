@@ -97,7 +97,7 @@ test("paths: a live session is skipped as live, not deleted (archived before a T
   const a = session(ID_A, "live in a TUI");
   setArchived(ID_A, true);
   const rec = join(liveDir, "p-test.json");
-  writeFileSync(rec, JSON.stringify({ session: { pid: otherPid, sessionFile: a, mode: "tui" }, presence: { status: "idle" } }));
+  writeFileSync(rec, JSON.stringify({ v: 1, session: { pid: otherPid, sessionFile: a, mode: "tui" }, presence: { status: "idle" } }));
   try {
     const r = await cleanupSessions({ mode: "paths", paths: [a], dryRun: false });
     assert.equal(r.deletedCount, 0);
@@ -377,7 +377,7 @@ test("workerOf: every worker row of a listing and a single summary name its pare
   const heading = (id: string) => JSON.stringify({ type: "custom_message", customType: "subagent-complete", display: true, content: `### ag_01 (from the heading) — done\nSession: ${id}\nModel: m\nreport` });
   appendFileSync(fileParent, `${heading(ID_DONE)}\n${heading(ID_RUN)}\n`);
   const record = join(liveDir, "p-worker-parents.json");
-  writeFileSync(record, JSON.stringify({ session: { pid: otherPid, sessionFile: liveParent }, presence: { workers: [{ id: "ag_02", name: "from the record", sessionFile: running }] } }));
+  writeFileSync(record, JSON.stringify({ v: 1, session: { pid: otherPid, sessionFile: liveParent }, presence: { workers: [{ id: "ag_02", name: "from the record", sessionFile: running }] } }));
   after(() => rmSync(record, { force: true }));
   sessionsChanged();
 

@@ -177,3 +177,125 @@ test("a home that arrives from outside is seen by every store at once, memos inc
   assert.equal(memoSessionTitles()[MOVED], "Moved here");
   assert.equal(readSeen()[MOVED], 42);
 });
+
+// ---- a home record that can't be used, and a write that fails (server/state-file.ts) ----------------------------
+
+const { setStateFileIoForTest, resetStateFileForTest } = await import("../state-file");
+const { splitOut, withHome } = await import("./records");
+const { readdirSync } = await import("node:fs");
+const chatDirOf = (id: string) => join(process.env.SOVA_CHAT_HOMES!, id, "chat");
+const asides = (id: string, name: string) => readdirSync(chatDirOf(id)).filter((n) => n.startsWith(`${name}.json.damaged-`));
+/** The disk refusing the rename into place for one home's file (a full disk, a read-only folder). */
+const failRenameInto = (...files: string[]) =>
+  setStateFileIoForTest({
+    renameSync: (from, to) => {
+      if (files.includes(to)) throw Object.assign(new Error("no space left on device"), { code: "ENOSPC" });
+      renameSync(from, to);
+    },
+  });
+
+test("a damaged home record is kept aside, byte for byte, before a write: never written over", () => {
+  const DAM = "019a0000-0000-7000-8000-0000000000d1";
+  ensureChatHome(DAM);
+  setSessionTitle(DAM, "First");
+  const meta = join(chatDirOf(DAM), "meta.json");
+  for (const [why, bytes] of <[string, string][]>[
+    ["cut short", `{"version":1,"id":"${DAM}","session-titles.json#titles":{"${DAM}":{"title":"Fir`],
+    ["not an object", "[1,2,3]"],
+  ]) {
+    for (const n of asides(DAM, "meta")) rmSync(join(chatDirOf(DAM), n));
+    writeFileSync(meta, bytes);
+    resetHomeRecordsForTest(); // a server start: the homes are read again
+    setSessionTitle(DAM, `Second ${why}`);
+    const kept = asides(DAM, "meta");
+    assert.equal(kept.length, 1, `${why}: one copy kept aside`);
+    assert.equal(readFileSync(join(chatDirOf(DAM), kept[0]!), "utf8"), bytes, `${why}: its bytes as they were`);
+    assert.equal(json(meta)["session-titles.json#titles"][DAM].title, `Second ${why}`, `${why}: the write starts fresh beside it`);
+  }
+});
+
+test("a newer Sova's home record is left as it is: a write to it is refused, the setter throws", () => {
+  const NEW = "019a0000-0000-7000-8000-0000000000d2";
+  ensureChatHome(NEW);
+  mkdirSync(chatDirOf(NEW), { recursive: true });
+  const meta = join(chatDirOf(NEW), "meta.json");
+  const bytes = JSON.stringify({ version: 2, id: NEW, "session-titles.json#titles": { [NEW]: { title: "From the future", by: "user", at: 1 } } });
+  writeFileSync(meta, bytes);
+  resetHomeRecordsForTest();
+  try {
+    assert.throws(() => setSessionTitle(NEW, "Over it"), /Couldn't save chat .*meta\.json: .*newer/);
+    assert.equal(readFileSync(meta, "utf8"), bytes);
+    assert.deepEqual(asides(NEW, "meta"), []);
+    assert.equal(readSessionTitles()[NEW], undefined, "the memo never holds the title that didn't save");
+  } finally {
+    rmSync(meta, { force: true });
+    resetStateFileForTest();
+    resetHomeRecordsForTest();
+  }
+});
+
+test("a home write that fails throws a sentence; the memo keeps the old value, and the next write tries again", () => {
+  const FAIL = "019a0000-0000-7000-8000-0000000000d3";
+  ensureChatHome(FAIL);
+  setSessionTitle(FAIL, "Kept");
+  const meta = join(chatDirOf(FAIL), "meta.json");
+  const before = readFileSync(meta, "utf8");
+  failRenameInto(meta);
+  try {
+    assert.throws(() => setSessionTitle(FAIL, "Lost"), /^Error: Couldn't save chat .* meta\.json: .*no space left on device/);
+  } finally {
+    setStateFileIoForTest(null);
+  }
+  assert.equal(readFileSync(meta, "utf8"), before, "the file as it was");
+  assert.deepEqual(readdirSync(chatDirOf(FAIL)).filter((n) => n.endsWith(".tmp")), [], "no temp left behind");
+  assert.equal(memoSessionTitles()[FAIL], "Kept");
+  assert.equal(readSessionTitles()[FAIL], "Kept");
+  setSessionTitle(FAIL, "Lost");
+  assert.equal(json(meta)["session-titles.json#titles"][FAIL].title, "Lost", "the same change saves once the disk takes it");
+});
+
+test("a write across homes tries every home, keeps what saved, then throws once for what didn't", () => {
+  const A = "019a0000-0000-7000-8000-0000000000e1";
+  const B = "019a0000-0000-7000-8000-0000000000e2";
+  const C = "019a0000-0000-7000-8000-0000000000e3";
+  for (const id of [A, B, C]) ensureChatHome(id);
+  const FIELD = "records-test.json#x";
+  const sig = (id: string) => join(chatDirOf(id), "signals.json");
+  const next = withHome<number>({}, "signals", FIELD);
+  next[A] = 1;
+  next[B] = 2;
+  next[C] = 3;
+  failRenameInto(sig(B));
+  try {
+    assert.throws(() => splitOut(next, "signals", FIELD), (err: Error) => !(err instanceof AggregateError) && /Couldn't save chat .*e2's signals\.json/.test(err.message));
+  } finally {
+    setStateFileIoForTest(null);
+  }
+  assert.equal(json(sig(A))[FIELD][A], 1, "the home before it saved");
+  assert.equal(json(sig(C))[FIELD][C], 3, "the home after it saved too");
+  assert.equal(existsSync(sig(B)), false);
+  next[A] = 10;
+  next[C] = 30;
+  failRenameInto(sig(A), sig(C));
+  try {
+    assert.throws(() => splitOut(next, "signals", FIELD), (err: Error) => err instanceof AggregateError && err.errors.length === 2 && /for 2 chats/.test(err.message));
+  } finally {
+    setStateFileIoForTest(null);
+  }
+  assert.equal(json(sig(B))[FIELD][B], 2, "the one that failed before saves now");
+});
+
+test("a signals write that fails is logged: the store's memo keeps what it held", () => {
+  const S = "019a0000-0000-7000-8000-0000000000e4";
+  ensureChatHome(S);
+  const sig = join(chatDirOf(S), "signals.json");
+  failRenameInto(sig);
+  try {
+    const out = updateSignals((d) => void (d.sessions[S] = { turnId: "t1", replyAt: 1, at: 1, provider: "p", model: "m", answers: {}, schema: 3 } as never));
+    assert.equal(out.sessions[S], undefined, "what is saved, not the change that wasn't");
+  } finally {
+    setStateFileIoForTest(null);
+  }
+  assert.equal(readSignals().sessions[S], undefined);
+  assert.equal(existsSync(sig), false);
+});

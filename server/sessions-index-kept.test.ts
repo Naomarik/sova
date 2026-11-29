@@ -117,12 +117,12 @@ test("watched: each change is heard and shows in the next listing; with nothing 
       { name: "rename", make: () => void setSessionTitle(a.id, "Its own name"), shows: (rows) => byId(rows, a.id)?.title === "Its own name" },
       {
         name: "a TUI opening a chat (live mark)",
-        make: () => writeFileSync(live, JSON.stringify({ session: { pid: otherPid, sessionFile: b.path, mode: "tui" }, presence: { status: "idle" } })),
+        make: () => writeFileSync(live, JSON.stringify({ v: 1, session: { pid: otherPid, sessionFile: b.path, mode: "tui" }, presence: { status: "idle" } })),
         shows: (rows) => byId(rows, b.id)?.live?.pid === otherPid,
       },
       {
         name: "its turn starting",
-        make: () => writeFileSync(live, JSON.stringify({ session: { pid: otherPid, sessionFile: b.path, mode: "tui" }, presence: { status: "busy", activity: { state: "working", since: 1 } } })),
+        make: () => writeFileSync(live, JSON.stringify({ v: 1, session: { pid: otherPid, sessionFile: b.path, mode: "tui" }, presence: { status: "busy", activity: { state: "working", since: 1 } } })),
         shows: (rows) => byId(rows, b.id)?.activity?.state === "working",
       },
       { name: "the TUI closing", make: () => rmSync(live), shows: (rows) => byId(rows, b.id)?.live === null },

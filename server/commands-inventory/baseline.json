@@ -415,6 +415,7 @@
     "POST /api/merge-queue/projects/:project/fix": {"need":"admin","is":"command","ids":["project.merge-queue.fix","project.merge-queue.fix.new-chat"]},
     "POST /api/merge-queue/projects/:project/flaky/fix": {"need":"admin","is":"command","ids":["project.merge-queue.flaky.fix"]},
     "POST /api/merge-queue/projects/:project/settings": {"need":"admin","is":"command","ids":["project.merge-queue.settings.save"]},
+    "POST /api/merge-queue/projects/:project/switch": {"need":"admin","is":"command","ids":["project.merge-queue.switch.set"]},
     "POST /api/merge-queue/projects/:project/update-local-main": {"need":"admin","is":"command","ids":["project.merge-queue.update-local-main"]},
     "POST /api/merge-queue/run-logs/clean": {"need":"admin","is":"command","ids":["project.merge-queue.run-logs.clean"]},
     "POST /api/mesh/home": {"need":"full","is":"opted-out"},

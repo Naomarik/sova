@@ -182,6 +182,7 @@ export type CommandId =
   | "project.merge-queue.models.set"
   | "project.merge-queue.settings.save"
   | "project.merge-queue.settings.cancel"
+  | "project.merge-queue.switch.set"
   | "project.folder.list"
   | "project.folder.read"
   | "project.merge-queue.update-local-main"
@@ -4271,6 +4272,15 @@ export interface CommandParams {
     /** The project's id */
     "project": string;
   };
+  /** Switch a project's merge queue on or off, on this computer; turning it off with branches in line needs confirm and removes them from the queue. (changes something; needs the card's owner trusted) */
+  "project.merge-queue.switch.set": {
+    /** The project's id */
+    "project": string;
+    /** On (true) or off (false) */
+    "on": boolean;
+    /** Removing the branches in line is confirmed */
+    "confirm"?: boolean;
+  };
   /** The files of one folder of a project at a commit, or of one of Sova's own folders; read only, never run. (only looks; needs the card's owner trusted) */
   "project.folder.list": {
     /** The folder: {kind: "project", project, ref, dir} or {kind: "builtin", id} */
@@ -5347,6 +5357,7 @@ export const COMMAND_EFFECTS: Record<CommandId, "looks" | "changes"> = {
   "project.merge-queue.models.set": "changes",
   "project.merge-queue.settings.save": "changes",
   "project.merge-queue.settings.cancel": "changes",
+  "project.merge-queue.switch.set": "changes",
   "project.folder.list": "looks",
   "project.folder.read": "looks",
   "project.merge-queue.update-local-main": "changes",

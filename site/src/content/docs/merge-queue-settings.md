@@ -10,6 +10,11 @@ Queue**. **Queue Settings** on a project's Merge Queue tab opens it already on t
 any other way, it shows the first project, and the picker in its head switches to another. The
 project's own Settings tab has a **Merge queue** row too, which opens the same place.
 
+The head also holds the project's on/off switch for its queue, tagged **This computer**. With it
+off, every value here is shown read-only under "The merge queue is off for this project. Its chats
+merge branches into {target} themselves when you ask." [Turn it off](/docs/merge-queue/#turn-it-off)
+says what turning it off does.
+
 <!-- screen: settings-merge-queue | Settings → Merge Queue for one project: the Landing, Checks, Before the checks, Review and Merge thread groups, each row tagged Project file, This computer or Set by Sova. -->
 
 ## Where each value lives

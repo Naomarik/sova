@@ -68,6 +68,8 @@ export interface SetupContextFacts {
   root: string;
   target: string;
   served: boolean;
+  /** The project's merge queue is switched off on this computer (served.ts isOff). */
+  off?: boolean;
   /** The target's `.sova/project.json`, raw; null when it has none; a string when it isn't JSON. */
   definition: Record<string, unknown> | string | null;
   /** The release playbook's step ids on the target, when it has a release setup. */
@@ -118,8 +120,9 @@ export function setupContext(f: SetupContextFacts): string {
 
 async function contextFacts(projectId: string, extra: Pick<SetupContextFacts, "carryOn" | "why" | "from">): Promise<SetupContextFacts> {
   const p = readProject(projectId);
-  const { servedByQueue } = await import("../merge-queue/served");
+  const { servedByQueue, servedRule } = await import("../merge-queue/served");
   const served = await servedByQueue(p.root).catch(() => false);
+  const off = await servedRule().then((r) => r.isOff(p.root)).catch(() => false);
   const target = (await targetOf(p.root)) ?? "main";
   const shown = await realGit(["show", `${target}:${CONTRACT_FILE}`], p.root);
   let definition: SetupContextFacts["definition"] = null;
@@ -132,7 +135,7 @@ async function contextFacts(projectId: string, extra: Pick<SetupContextFacts, "c
   }
   const { releaseSetupAt } = await import("./release-proposal");
   const rs = definition && typeof definition === "object" && definition.release ? await releaseSetupAt(p.root, target).catch(() => null) : null;
-  return { name: p.name || p.id, root: p.root, target, served, definition, releaseSteps: rs?.steps.map((s) => s.id) ?? [], history: setupRecordOf(projectId).history, ...extra };
+  return { name: p.name || p.id, root: p.root, target, served, ...(off ? { off } : {}), definition, releaseSteps: rs?.steps.map((s) => s.id) ?? [], history: setupRecordOf(projectId).history, ...extra };
 }
 
 /** The project's target branch: the merge queue's rule (the definition's merge.target, else the checkout's branch). */
@@ -177,7 +180,7 @@ export interface SetupBranchRead {
 }
 
 /** The proposal from the branch's read and the queue's trials. Pure. */
-export function proposalOf(b: SetupBranchRead, served: boolean, trials: readonly MergeTrial[], readRun: (id: string) => MergeRun | null, untried: string | null, files: SetupProposal["files"] = []): SetupProposal {
+export function proposalOf(b: SetupBranchRead, served: boolean, trials: readonly MergeTrial[], readRun: (id: string) => MergeRun | null, untried: string | null, files: SetupProposal["files"] = [], off = false): SetupProposal {
   const r = b.review;
   const t = trials.find((x) => x.commit === b.commit);
   const trial = t ? trialView(t, readRun(t.run)) : null;
@@ -188,6 +191,7 @@ export function proposalOf(b: SetupBranchRead, served: boolean, trials: readonly
     target: b.target,
     commit: b.commit,
     served,
+    ...(off ? { off: true as const } : {}),
     ...(b.hash ? { hash: b.hash } : {}),
     ...(problem ? { problem } : {}),
     services: r?.services ?? [],
@@ -305,7 +309,7 @@ export async function readSetup(projectId: string): Promise<SetupStatus> {
       const untried = await wire.setupUntriedAt(p.root, open.read.commit);
       const { changedFilesOf } = await import("../merge-queue/setup-branch");
       const files = (await changedFilesOf(realGit, p.root, facts.target, open.read.commit).catch(() => null)) ?? [];
-      proposal = proposalOf(open.read, facts.served, q?.trials ?? [], q?.readRun ?? (() => null), untried, files);
+      proposal = proposalOf(open.read, facts.served, q?.trials ?? [], q?.readRun ?? (() => null), untried, files, !!facts.off);
     }
     const state: SetupChatView["state"] = now?.working ? "working" : now?.questions ? "waiting" : proposal ? "proposed" : "idle";
     chat = {

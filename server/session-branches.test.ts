@@ -237,6 +237,53 @@ test("a row read builds its queue's view once, then answers from what the queue 
   }
 });
 
+test("a flip of the queue's switch shows at the next row read with no Git change: off drops mergeServed and says off; back on reads a fresh view", async () => {
+  wire.resetQueueViewsForTest();
+  let off = false;
+  const { asked, deps } = listDeps({ isOff: () => off });
+  wire.setQueueListForTest(deps);
+  try {
+    assert.equal((await wire.branchQueueFields("/repo/.wt/a", "feat/a")).fields.mergeServed, true);
+    off = true;
+    const offRow = await wire.branchQueueFields("/repo/.wt/a", "feat/a");
+    assert.equal(offRow.fields.mergeServed, undefined, "no Land, no Ready to land");
+    assert.equal(offRow.fields.mergeProject?.off, true, "never read as not set up");
+    assert.equal(offRow.fields.queue, undefined);
+    assert.equal(offRow.root, undefined, "no queue view joins it");
+    assert.equal(asked.view, 1, "no view read for an off queue");
+    off = false;
+    await wire.queueSwitched("/repo");
+    assert.equal((await wire.branchQueueFields("/repo/.wt/a", "feat/a")).fields.mergeServed, true);
+    assert.equal(asked.view, 2, "the view kept from before the flip doesn't stand");
+  } finally {
+    wire.setQueueListForTest(null);
+    wire.resetQueueViewsForTest();
+  }
+});
+
+test("a view read that started before a flip and answers after it is never kept (t16): the row's next read asks again", async () => {
+  wire.resetQueueViewsForTest();
+  let answer: (v: MergeQueueView) => void = () => {};
+  const { asked, deps } = listDeps({
+    view: async () => {
+      asked.view++;
+      return new Promise<MergeQueueView>((go) => (answer = go));
+    },
+  });
+  wire.setQueueListForTest(deps);
+  try {
+    const read = wire.branchQueueFields("/repo/.wt/a", "feat/a");
+    await viewsSettled(() => asked.view === 1);
+    await wire.queueSwitched("/repo");
+    answer({ ...view("2026-12-01T00:00:00.000Z", { waiting: [entry("feat/a", "queued", { position: 1 })] }), target: "master", checks: "declared" } as unknown as MergeQueueView);
+    await read;
+    assert.equal(wire.branchQueueNow("/repo", "feat/a"), null, "the pre-flip view isn't kept");
+  } finally {
+    wire.setQueueListForTest(null);
+    wire.resetQueueViewsForTest();
+  }
+});
+
 test("a root's setup never stands past a move of its refs; a repo nothing pins asks each time", async () => {
   wire.resetQueueViewsForTest();
   const { asked, state, deps } = listDeps();

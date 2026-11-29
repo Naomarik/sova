@@ -15,7 +15,6 @@ import { COMMANDS } from "../shared/commands-catalog";
 import { extCommandsOf } from "../shared/commands-ext";
 import { fromStreamFrame, parseCursor } from "../shared/commands-watch";
 import { ROUTE_CLASSES, inventoryRoutes } from "./commands-inventory/scan";
-// @ts-expect-error: a plain .mjs script, no declarations
 import { allEntries, isServedList } from "../scripts/sova.mjs";
 
 const agentDir = mkdtempSync(join(tmpdir(), "sova-commands-routes-"));

@@ -390,26 +390,37 @@ test("with no Bun anywhere every chat open is refused, and no process starts", a
 test("a link that ends at once each time it is dialed again is dialed about once a second, never in a spin", async () => {
   let flapping = false;
   let last: { close(end?: unknown): void } | null = null;
+  /** When each dial's link came up, and who waits for the next. */
+  const dialedAt: number[] = [];
+  let onDial: (() => void) | null = null;
   const t = setup({
     wrap: (c) =>
       (async (sock: string, opts: never) => {
         const r = await (c as (s: string, o: never) => Promise<{ link: { close(end?: unknown): void } }>)(sock, opts);
         last = r.link;
+        dialedAt.push(Date.now());
         if (flapping) setTimeout(() => r.link.close({ reason: "closed" }), 5);
+        onDial?.();
         return r;
       }) as never,
   });
+  /** Wait (on the dials themselves) until `n` dials have come up in all. */
+  const dialed = async (n: number) => {
+    while (dialedAt.length < n) await new Promise<void>((r) => (onDial = r));
+  };
   const s = session();
   const h = await t.router.acquire(s.path, false);
   assert.equal(h?.where, "process");
-  const before = t.connects();
+  const before = dialedAt.length;
   flapping = true;
   last!.close({ reason: "closed" });
-  await new Promise((r) => setTimeout(r, 2_500));
+  // Three redials of a link that ends at once each time, then one that holds.
+  await dialed(before + 3);
   flapping = false;
-  const dials = t.connects() - before;
-  assert.ok(dials >= 2 && dials <= 4, `dialed ${dials} times in 2.5 s`);
-  await new Promise((r) => setTimeout(r, 1_200));
+  await dialed(before + 4);
+  const gaps = dialedAt.slice(before + 1).map((at, i) => at - dialedAt[before + i]!);
+  assert.ok(gaps.every((g) => g >= 900 && g < 3_000), `about once a second, never in a spin: ${gaps.join(", ")} ms apart`);
+  await new Promise((r) => setImmediate(r));
   assert.equal(t.router.get(s.path), h, "the chat is still this server's");
   t.router.detach();
 });

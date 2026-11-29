@@ -1085,8 +1085,12 @@ export interface MergeQueueView {
   /** The project declares a review kit. */
   review: boolean;
   /** The merge queue serves this project: it is on the Projects list and its merge setup is done (checks declared,
-      or a definition that doesn't parse). false: its chats merge plainly; the tab offers to initialize the setup. */
+      or a definition that doesn't parse) and its queue is switched on. false: its chats merge plainly; the tab offers
+      to initialize the setup, unless `off`. */
   served: boolean;
+  /** The project's merge queue is switched off on this computer (whatever its setup; `served` is false): the tab shows
+      the off line with Turn On, never Set Up; nothing waits in it, and only its Landed history shows. Additive. */
+  off?: true;
   /** The run checking now. */
   current?: MergeRun;
   /** Entries in state `checking`: the one whose run is `current`, or one tested and held (a paused landing). */
@@ -1145,7 +1149,7 @@ export interface MergeQueueView {
 
 /** A project's queue as the landing bar starts from it (GET /api/merge-queue/landing-summary): the view's fields the bar
  *  reads, `recent` and `waitingOnHost` cut to the newest few. A whole MergeQueueView (the `merge_queue` feed frame) is one too. */
-export type LandingQueueCut = Pick<MergeQueueView, "project" | "root" | "target" | "state" | "paused" | "invalid" | "served" | "current" | "checking" | "waiting" | "needsYou" | "recent" | "waitingOnHost" | "release" | "reviewing" | "heads" | "trialNow" | "trialsWaiting" | "at">;
+export type LandingQueueCut = Pick<MergeQueueView, "project" | "root" | "target" | "state" | "paused" | "invalid" | "served" | "off" | "current" | "checking" | "waiting" | "needsYou" | "recent" | "waitingOnHost" | "release" | "reviewing" | "heads" | "trialNow" | "trialsWaiting" | "at">;
 
 /** A dry run waiting for the merge copy (Run Dry Run pressed while it was busy). Stop Dry Run cancels it. */
 export interface MergeTrialWaiting {
@@ -1378,6 +1382,8 @@ export interface WorktreeMergeProject {
   paused?: string;
   /** How the queue lands its branches, where it serves the repo (the settings' effective method). */
   how?: LandHow;
+  /** Its merge queue is switched off on this computer: no Set Up, no Land (mergeServed is absent). Additive. */
+  off?: true;
 }
 
 // ---- the verbs (POST /api/project-services/merge.<x>; shared/project-contract.ts MERGE_VERBS) ---

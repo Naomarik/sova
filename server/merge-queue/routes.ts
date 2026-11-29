@@ -6,12 +6,13 @@ import type { Caller } from "../project-services/engine";
 import type { RunMerge, WakeThread } from "./contract";
 import { MergeFailure, type MergeQueues, type ProjectQueue } from "./queue";
 import { registerLiveMergeSettingsRoutes } from "./settings-routes";
+import { registerLiveMergeSwitchRoutes } from "./switch-routes";
 import { registerLiveMergeLandingRoutes } from "./routes-landing";
 import { registerLiveMergeKnownRoutes } from "./routes-known";
 import { registerLiveRunLogsRoutes } from "./run-logs-routes";
 import { registerLiveSetupMapRoutes } from "./setup-map";
 import { registerLiveMergeEventsRoutes } from "./routes-events";
-import { NOT_SERVED } from "./served";
+import { NOT_SERVED, QUEUE_OFF } from "./served";
 import type { MergeNamesReport } from "../../shared/merge-queue";
 import type { Proc } from "./copy";
 import { liveOf, type RestartDeps, restartQueueOf as restartQueue, restartSelf } from "./restart";
@@ -43,7 +44,7 @@ export interface MergerDeps {
   rootOf: (path: string) => Promise<string | null>;
   /** The served rule (served.ts): a root not on the Projects list gets no verb at all; one listed but not set up
    *  only merge.status (its bare view, served: false, made without a queue) and merge.setup (Initialize). */
-  served: { isListed(root: string): boolean; served(root: string): Promise<boolean>; bareView(root: string): Promise<MergeQueueView> };
+  served: { isListed(root: string): boolean; isOff?(root: string): boolean; served(root: string): Promise<boolean>; bareView(root: string): Promise<MergeQueueView> };
   /** A not-yet-served project's settings, made without a queue (settings.ts bareSettings): the bare view carries them. */
   bareSettings?: (root: string) => Promise<import("../../shared/merge-queue-settings").MergeQueueSettings | null>;
   /** The recorded merge thread of `root` is `sessionId`. */
@@ -207,7 +208,7 @@ export function merger(deps: MergerDeps): (verb: string, body: unknown, caller: 
         authorize(deps, verb, caller, root, req);
         const bare = await deps.served.bareView(root);
         const settings = (await deps.bareSettings?.(root)) ?? null;
-        return result(verb, root, true, false, { view: settings ? { ...bare, settings } : bare }, undefined, now());
+        return result(verb, root, true, false, { view: settings ? { ...bare, settings: bare.off ? { ...settings, off: true } : settings } : bare }, undefined, now());
       }
       const q = got;
       root = q.root;
@@ -284,9 +285,15 @@ const SETUP_VERBS: readonly MergeVerb[] = ["merge.status", "merge.setup", "merge
 type Gated = ProjectQueue | { bare: string };
 
 /** The queue of `root`, when the served rule lets `verb` reach it; never creates a queue for a root it refuses. A
- *  listed project with no setup: merge.status is answered bare (no queue) unless a setup press already loaded one. */
+ *  listed project with no setup: merge.status is answered bare (no queue) unless a setup press already loaded one. A
+ *  project whose queue is switched off: merge.status only, answered bare (its off view), every other verb refused,
+ *  the setup and dry-run verbs too. */
 async function gated(deps: MergerDeps, verb: MergeVerb, root: string): Promise<Gated> {
   if (!deps.served.isListed(root)) throw new MergeFailure("unsupported", NOT_SERVED);
+  if (deps.served.isOff?.(root)) {
+    if (verb === "merge.status") return { bare: root };
+    throw new MergeFailure("unsupported", QUEUE_OFF);
+  }
   if (await deps.served.served(root)) return deps.queues.get(root);
   if (!SETUP_VERBS.includes(verb)) throw new MergeFailure("unsupported", NOT_SERVED);
   if (verb === "merge.status") return (await deps.queues.peek(root)) ?? { bare: root };
@@ -744,6 +751,7 @@ export const noThread: WakeThread = () => false;
 export function registerMergeCardRoutes(app: import("hono").Hono): void {
   // The queue's settings: read, the review and thread models, saves (settings-routes.ts).
   registerLiveMergeSettingsRoutes(app);
+  registerLiveMergeSwitchRoutes(app);
   // How a branch lands (al_3): Update Local Main, a request's Publish, How it lands (routes-landing.ts).
   registerLiveMergeLandingRoutes(app);
   // The merge thread's Run Logs chip: the run folders' size and Clean Logs (run-logs-routes.ts).

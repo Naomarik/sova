@@ -190,6 +190,8 @@ describe("the chat's landing lines (per turn, per repo)", () => {
     assert.equal(await notes.noteFor("both"), servedLine("/r/side", "main"), "the side repo was set up");
     assert.match(servedLine("/r/x", "master"), /only through Sova's merge queue/);
     assert.doesNotMatch(unservedLine("/r/x"), /merge queue's|Land\b/);
+    assert.match(unservedLine("/r/x"), /Never ask the user to land or merge/);
+    assert.match(unservedLine("/r/x"), /the branch and its commits/);
   });
 });
 

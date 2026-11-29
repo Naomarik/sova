@@ -331,6 +331,7 @@
     "session.tags.backfill",
     "session.tags.backfill.status",
     "session.tags.backfill.cancel",
-    "session.worktree.cleanup"
+    "session.worktree.cleanup",
+    "project.merge-queue.switch.set"
   ]
 }

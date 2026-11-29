@@ -4,7 +4,7 @@ import type { SessionWorktreeInfo } from "../../shared/protocol";
 import { landConfirmWords, modalHead, queueRow, rowButtons, rowsSummary, shownCommit, unclearLine, type MergeProjectInfo, type QueueRow, type WorktreeQueueInfo } from "../lib/merge-queue";
 import { answerEntry, cancelEntry, land, refusal, type LandOptions } from "../lib/merge-queue-client";
 import { answerDone, landDone } from "../lib/merge-answers";
-import { mergeRunHref, projectSessionHref, projectTabHref } from "../lib/projects-route";
+import { mergeRunHref, projectSessionHref } from "../lib/projects-route";
 import { announce, home, toast } from "../lib/ui-state";
 import { removeWorktree } from "../lib/api";
 import { tildePath } from "../lib/format";
@@ -233,7 +233,7 @@ export function UnclearChecks(props: { projectId?: string; unclear?: MergeUnclea
  * draw the same rows from the same state, so they always agree): Land on a ready one, which asks first (its ▾
  * holds Land Without Review and Land Without Its Specs…), Cancel on a queued one, a decision's answers (Accept,
  * Land Anyway, Try Again, Answer in Chat) where one waits for you, Remove from Queue on every stage of an
- * approval that stands, Set Up Queue where the project has none. Nothing sends it back or lands it again: the user's
+ * approval that stands; nothing where the queue doesn't serve the repo. Nothing sends it back or lands it again: the user's
  * Land stands while its chat fixes it.
  */
 export function WorktreeQueueRow(props: {
@@ -259,7 +259,7 @@ export function WorktreeQueueRow(props: {
   /** Only spec drafts left: Land lands just them. */
   const onlyDrafts = () => (row().key === "drafts-to-land" ? (w().readiness?.draftsLeft ?? 1) : undefined);
   const projectId = () => projectIdOf(w());
-  const buttons = () => rowButtons(row(), projectId());
+  const buttons = () => rowButtons(row());
   const entry = () => w().queue;
   /** The menu's Land Without Review: only where the project has a review kit. */
   const review = () => w().mergeProject?.review ?? w().queue?.reviewKit ?? false;
@@ -379,7 +379,8 @@ export function WorktreeQueueRow(props: {
           </Show>
           {props.chips}
         </div>
-        <Show when={w().mergeServed}>
+        {/* A registered project's branch carries its summary whether its queue is on, off or never set up. */}
+        <Show when={w().mergeServed || w().mergeSummary}>
           <BranchSummaryView summary={w().mergeSummary} projectId={projectId()} branch={w().branch} onRetried={props.onChanged} />
         </Show>
         <Show when={row().newer}>{(n) => <p class="list-meta wt-queue-reason">{n()}</p>}</Show>
@@ -506,11 +507,6 @@ export function WorktreeQueueRow(props: {
         </Show>
         <Show when={buttons().includes("Land") && !row().decision && !fixing()}>
           <LandSplit branch={w().branch} review={review()} busy={busy()} onAsk={() => confirm.open("land")} onLand={doLand} onWithoutSpecs={() => confirm.open("specs")} draftsOnly={!!onlyDrafts()} onDiscard={discard.target() ? openDiscard : undefined} discardWhy={discard.refused()} discardLine={discardMenuLine(discard.preview())} onMenuOpen={() => void discard.check()} />
-        </Show>
-        <Show when={buttons().includes("Set Up Queue")}>
-          <a class="button button-sm" href={projectTabHref(projectId()!, "merge-queue")} title="This project's merge queue isn't set up yet.">
-            Set Up Queue
-          </a>
         </Show>
         <Show when={buttons().includes("Accept")}>
           <button type="button" class="button button-sm button-primary" aria-label={`Accept the resolution for ${w().branch}`} disabled={busy()} onClick={() => void run("Accept", () => answerEntry(e(), "accept"), `Accepted the resolution for ${w().branch}.`)}>

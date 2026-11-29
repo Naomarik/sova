@@ -1904,6 +1904,10 @@ export const putMergeModels = (projectId: string, models: { review?: ModelChoice
 /** Saves the project-file settings onto the target as one commit, after the user confirmed; waits behind a run. */
 export const saveMergeSettings = (projectId: string, changes: import("../../shared/merge-queue-settings").MergeSettingsChange) =>
   request<import("../../shared/merge-queue-settings").MergeSettingsSaveResult>(`/api/merge-queue/projects/${encodeURIComponent(projectId)}/settings`, jsonInit("POST", { changes, confirm: true }));
+/** Turns the project's merge queue on or off on this computer. Turning it off with branches in line is refused with
+    409 needs-confirm and what's in line (lib/queue-switch.ts switchRefusal) until it is sent again with `confirm`. */
+export const switchMergeQueue = (projectId: string, on: boolean, confirm = false) =>
+  request<import("./queue-switch").SwitchResult>(`/api/merge-queue/projects/${encodeURIComponent(projectId)}/switch`, jsonInit("POST", { on, ...(confirm ? { confirm: true } : {}) }));
 /** Cancels a save waiting for the current branch. */
 export const cancelMergeSettings = (projectId: string) => request<unknown>(`/api/merge-queue/projects/${encodeURIComponent(projectId)}/settings/pending`, { method: "DELETE" });
 

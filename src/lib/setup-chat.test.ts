@@ -129,6 +129,13 @@ test("the dry-run line names the commit it ran on, never 'trial'", () => {
   assert.equal(trialStale(proposal({ trial: trial("passed", { commit: OLD }) })), true);
 });
 
+test("a project whose queue is switched off: no dry run, nothing lands from the card, and the row says so", () => {
+  for (const t of [null, trial("passed"), trial("failed")]) {
+    assert.deepEqual(landState(proposal({ served: false, off: true, trial: t })), { action: "merge", can: false, why: "Turn the merge queue on to land its setup." });
+  }
+  assert.deepEqual(setupRowChip(proposal({ served: false, off: true }), false), { word: "Queue off", tone: undefined });
+});
+
 test("Land runs the dry run first on a served project; Merge Branch waits for a passing one; else Run Dry Run says why", () => {
   assert.deepEqual(landState(proposal()), { action: "land", can: true });
   assert.deepEqual(landState(proposal({ served: false })), { action: "merge", can: true });

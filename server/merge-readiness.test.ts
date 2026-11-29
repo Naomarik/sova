@@ -1437,6 +1437,49 @@ test("a held head, then a reading at a new commit: Landing specs keeps it held a
   }
 });
 
+test("where the queue doesn't serve the repo, a branch finished at a commit reads no landing yet tells the summaries hook once per reading at that commit; unfinished, nothing (al_1 q5)", async () => {
+  const { fileLandingStore } = await import("./ready-to-land");
+  const landing = fileLandingStore(() => join(agentDir, "rtl-finished-unserved.json"));
+  const lines = chain([worktrees([tracked()], "2026-10-25T10:00:00.000Z"), assistant([{ type: "text", text: "Done." }], "stop", "2026-10-25T10:05:00.000Z")]);
+  const path = sessionFile(lines);
+  const fs = await import("node:fs");
+  const facts = { ...(await r.readReadinessScan(path, fs.statSync(path).size, null)).facts!, lastCheck: { at: 1, ok: true } };
+  const WT = "/wt/agents-row-dropdown";
+  const C = "3".repeat(40);
+  const status: WorktreeStatus & { head?: string } = { path: WT, source: "session", exists: true, branch: "feat/agents-row-dropdown", base: "master", merged: "no", ahead: 1, behind: 0, dirty: false, head: C };
+  let finished: "yes" | "no" = "no";
+  const ready: string[] = [];
+  const done: { branch: string; commit: string }[] = [];
+  r.configureReadiness({
+    insights: { treeStatus: async () => status },
+    git: fakeGit({}),
+    asksUser: () => undefined,
+    now: () => 0,
+    processStart: 0,
+    landing,
+    drafts: () => undefined,
+    finished: () => finished,
+    nudge: undefined,
+    served: async () => false,
+    readyToLand: (t) => void ready.push(t.commit),
+    finishedAt: (t) => void done.push({ branch: t.branch, commit: t.commit }),
+  });
+  try {
+    const before = await r.computeReadiness(summary(path), facts);
+    assert.equal(before?.trees[0]?.landing, undefined);
+    assert.deepEqual(done, [], "not finished: nothing told");
+    finished = "yes";
+    const after = await r.computeReadiness(summary(path), facts);
+    assert.equal(after?.trees[0]?.landing, undefined, "no landing offer where the queue doesn't serve it");
+    assert.equal(landing.held(SID, WT), undefined, "nothing held");
+    assert.deepEqual(ready, [], "the queue's hook is never told");
+    assert.deepEqual(done, [{ branch: "feat/agents-row-dropdown", commit: C }]);
+  } finally {
+    r.configureReadiness({ readyToLand: undefined, finishedAt: undefined });
+    servedReset();
+  }
+});
+
 test("a finished branch that can't be queued to land: Sova names what blocks it once per commit, never naming a card, and only where the project's merge queue is set up", async () => {
   const { fileLandingStore, landingBlockers, blockedNoteText } = await import("./ready-to-land");
   const live = { running: false, openQuestions: 0 };

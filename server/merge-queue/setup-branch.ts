@@ -18,6 +18,8 @@ export { changedSections, changedServices, DEFAULT_RELEASE_PLAYBOOK, isSetupChan
 export const SETUP_UNREADABLE = "Sova can't tell whether this branch changes the project's setup: try again in a moment.";
 /** The gate's answer when it can't read the dry run records: never a quiet pass. */
 export const TRIAL_UNREADABLE = "Sova can't confirm a passing dry run of this branch now: try again in a moment.";
+/** A setup branch of a project whose merge queue is switched off: no dry run runs there, so it can't merge (al_1 t12). */
+export const QUEUE_OFF_SETUP = "Turn the merge queue on to change this project's setup (Settings → Merge Queue): a setup branch merges only after a passing dry run.";
 
 /**
  * A trial's release checks: each one new or changed against the target's release section, or named for the trial,

@@ -159,9 +159,9 @@
       "server/merge-queue/queue.test.ts"
     ],
     "agreed": {
-      "by": "user",
-      "at": "2026-11-16T21:48Z",
-      "source": "pi-session:a7186a10-5049-46ef-a82e-98966bf92a24#e8259d6a"
+      "by": "naomarik",
+      "at": "2026-11-29T00:28Z",
+      "source": "pi-session:c87ee21a-51ee-41ce-afd9-0fea2fb2ad3d#7cbfcb5b"
     }
   },
   "§app.project-overseer/confirm-brief": {
@@ -639,11 +639,11 @@
       "server/merge-queue-ui.integration.test.ts"
     ],
     "agreed": {
-      "by": "user",
-      "at": "2026-11-16T19:06Z",
-      "source": "pi-session:a7186a10-5049-46ef-a82e-98966bf92a24#a73053a7"
+      "by": "naomarik",
+      "at": "2026-11-29T00:28Z",
+      "source": "pi-session:c87ee21a-51ee-41ce-afd9-0fea2fb2ad3d#7cbfcb5b"
     },
-    "evidence": "verified"
+    "evidence": "reviewed"
   },
   "§app.project-overseer/reviews": {
     "kind": "behavior",
@@ -742,9 +742,9 @@
       "src/components/BranchPopover.tsx"
     ],
     "agreed": {
-      "by": "user",
-      "at": "2026-11-16T19:06Z",
-      "source": "pi-session:a7186a10-5049-46ef-a82e-98966bf92a24#a73053a7"
+      "by": "naomarik",
+      "at": "2026-11-29T00:54Z",
+      "source": "pi-session:c87ee21a-51ee-41ce-afd9-0fea2fb2ad3d#7cbfcb5b"
     },
     "evidence": "verified"
   },

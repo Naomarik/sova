@@ -122,7 +122,7 @@ describe("who may ask, relay, start fresh and clear", () => {
       const bys: unknown[] = [];
       const call = merger({
         queues: k.queues,
-        served: { isListed: () => true, served: async () => true, bareView: async () => ({}) as never },
+        served: { isOff: () => false, isListed: () => true, served: async () => true, bareView: async () => ({}) as never },
         rootOf: async (p) => (p.startsWith(k.repo.scratch) ? k.repo.root : null),
         isThreadChat: (_root, sid) => sid === "thread-1",
         threadAsk: async (_root, q) => {

@@ -47,8 +47,9 @@ export const queueInfoOf = (e: MergeEntry): WorktreeQueueInfo => ({
 export interface ProjectQueue {
   view: Accessor<MergeQueueView | undefined>;
   root: Accessor<string | undefined>;
-  /** Its queue is set up: Land replaces Merge Branch. False until known. */
-  setUp: Accessor<boolean>;
+  /** The merge queue serves it (set up and switched on): Land replaces Merge Branch. False until known, and false
+      while its queue is switched off (its chats merge plainly then) or not set up. */
+  served: Accessor<boolean>;
   /** A branch's queue state, or undefined when it has no entry. */
   info(branch: string | null | undefined): WorktreeQueueInfo | undefined;
 }
@@ -63,9 +64,9 @@ export function createProjectQueue(projectId: Accessor<string | null | undefined
   return {
     view: latest,
     root: () => root.latest,
-    // A definition that doesn't parse still counts: every merge goes through the queue then (it takes a branch
-    // that fixes the file and refuses the rest), so the button says Land, never Merge Branch.
-    setUp: () => !!latest() && (!!latest()!.invalid || latest()!.checks !== "unset"),
+    // The view's own answer (§app.merge-queue/served): a definition that doesn't parse still counts as served (every
+    // merge goes through the queue then), a queue switched off never does.
+    served: () => !!latest()?.served && !latest()!.off,
     info: (branch) => {
       const v = latest();
       const e = v && entryForBranch(v, branch);

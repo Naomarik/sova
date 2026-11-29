@@ -823,3 +823,75 @@ test("align's arguments: ops written as JSON text read as the list they mean; an
 	assert.deepEqual(readAlignArgs({ ops: ["not json"] }), { ops: ["not json"] });
 	for (const other of [null, "x", [1], {}]) assert.deepEqual(readAlignArgs(other), other);
 });
+
+test("links: a question names the findings it rests on (basedOn) and the steps it shapes (shapes), checked once the call's ops ran", () => {
+	// create: f1/a1 are the create's own first finding and step.
+	const linked = { ...CREATE, questions: [{ ...Q("Tool output"), basedOn: ["f2", "f1"], shapes: ["a2"] }, Q("Format")] };
+	const { docs } = run([{ ops: [linked] }]);
+	const q1 = docs[0]!.questions[0]!;
+	assert.deepEqual([q1.basedOn, q1.shapes], [["f2", "f1"], ["a2"]], "kept in the order given");
+	assert.equal("basedOn" in docs[0]!.questions[1]! || "shapes" in docs[0]!.questions[1]!, false, "a question with no links has no fields");
+	assert.equal("basedOn" in run([{ ops: [{ ...CREATE, questions: [{ ...Q("x"), basedOn: [], shapes: [] }] }] }]).docs[0]!.questions[0]!, false, "[] in a create is none");
+	// add: a question may link to a finding a later op of the same call adds.
+	const added = run([{ ops: [{ op: "add", questions: [{ ...Q("Later"), basedOn: ["f3"] }] }, { op: "add", findings: ["A third."] }] }], docs).docs[0]!;
+	assert.deepEqual(added.questions.at(-1)!.basedOn, ["f3"]);
+	// edit_question replaces the list; [] removes it.
+	const edited = run([{ ops: [{ op: "edit_question", q: "q1", basedOn: ["f1"] }, { op: "edit_question", q: "q2", shapes: ["a1", "a2"] }] }], docs).docs[0]!;
+	assert.deepEqual([edited.questions[0]!.basedOn, edited.questions[0]!.shapes, edited.questions[1]!.shapes], [["f1"], ["a2"], ["a1", "a2"]]);
+	const cleared = run([{ ops: [{ op: "edit_question", q: "q1", basedOn: [], shapes: [] }] }], docs).docs[0]!.questions[0]!;
+	assert.equal("basedOn" in cleared || "shapes" in cleared, false);
+	// get lists them per question.
+	assert.match(toMarkdown(docs[0]!), /Recommended: \*\*yes\*\* — because Tool output\n\nBased on: f2, f1 · Shapes: a2\n/);
+	assert.doesNotMatch(toMarkdown(edited).split("**q2")[0]!, /Shapes: a1/);
+});
+
+test("links: an unknown id, the wrong kind or an id named twice refuses the whole call", () => {
+	const { docs } = run([{ ops: [CREATE] }]);
+	throwsAlign(() => applyAlignCall([], { ops: [{ ...CREATE, questions: [{ ...Q("x"), basedOn: ["f9"] }] }] }, env), /q1\.basedOn names f9, which al_1 has no finding for \(its findings: f1, f2\)/);
+	throwsAlign(() => applyAlignCall(docs, { ops: [{ op: "edit_question", q: "q2", shapes: ["a7"] }] }, env), /q2\.shapes names a7, which al_1 has no approach step for \(its steps: a1, a2\)/);
+	throwsAlign(() => applyAlignCall(docs, { ops: [{ op: "edit_question", q: "q2", basedOn: ["a1"] }] }, env), /basedOn\[0\] must be a finding id like "f2", not "a1"/);
+	throwsAlign(() => applyAlignCall(docs, { ops: [{ op: "edit_question", q: "q2", shapes: ["q1"] }] }, env), /shapes\[0\] must be an approach step id like "a3", not "q1"/);
+	throwsAlign(() => applyAlignCall(docs, { ops: [{ op: "add", questions: [{ ...Q("x"), basedOn: ["f1", "f1"] }] }] }, env), /basedOn: f1 is named twice/);
+	// A link to an item removed earlier in the same call is as unknown as any other.
+	throwsAlign(() => applyAlignCall(docs, { ops: [{ op: "remove", ids: ["f1"] }, { op: "edit_question", q: "q1", basedOn: ["f1"] }] }, env), /has no finding for \(its findings: f2\)/);
+	// import: the file's questions take the links, checked the same way.
+	files["/plans/links.json"] = JSON.stringify({ title: "T", summary: "S.", findings: ["one"], approach: ["step"], questions: [{ ...Q("x"), basedOn: ["f1"], shapes: ["a1"] }] });
+	const imported = applyAlignCall([], { ops: [{ op: "import", path: "/plans/links.json" }] }, env).details.doc!;
+	assert.deepEqual([imported.questions[0]!.basedOn, imported.questions[0]!.shapes], [["f1"], ["a1"]]);
+	files["/plans/bad-links.json"] = JSON.stringify({ title: "T", summary: "S.", questions: [{ ...Q("x"), shapes: ["a1"] }] });
+	throwsAlign(() => applyAlignCall([], { ops: [{ op: "import", path: "/plans/bad-links.json" }] }, env), /q1\.shapes names a1, which al_1 has no approach step for \(its steps: none\)/);
+	assert.match(ALIGN_FILE_SCHEMA, /"basedOn"\?: \[string \(the findings it rests on: "f1" is the first finding above\)\], "shapes"\?: \[string/);
+});
+
+test("links: removing a finding or step drops it from every question's links, and the answer says which", () => {
+	const linked = { ...CREATE, questions: [{ ...Q("A"), basedOn: ["f1", "f2"], shapes: ["a1"] }, { ...Q("B"), basedOn: ["f2"] }, Q("C")] };
+	const { docs } = run([{ ops: [linked] }]);
+	const { docs: after, last } = run([{ ops: [{ op: "remove", ids: ["f2", "a1"] }] }], docs);
+	const [a, b, c] = after[0]!.questions;
+	assert.deepEqual(a!.basedOn, ["f1"]);
+	assert.equal("shapes" in a!, false, "the last link gone removes the list");
+	assert.equal("basedOn" in b!, false);
+	assert.equal("basedOn" in c!, false);
+	assert.match(last.text, /Removed from the questions' links too: q1 \(f2, a1\); q2 \(f2\)\./);
+	assert.equal(last.details.line, "−f2 −a1");
+	assert.doesNotMatch(run([{ ops: [{ op: "remove", ids: ["x1"] }] }], docs).last.text, /links/, "nothing said when no link was touched");
+});
+
+test("links: stored snapshots without them load unchanged; stray stored ids are read as none, never cost the snapshot", () => {
+	// An entry written before the fields existed.
+	const { last } = run([{ ops: [CREATE] }]);
+	const old = JSON.parse(JSON.stringify(last.details)) as AlignDetails;
+	assert.deepEqual(normalizeAlignDetails(old), last.details);
+	for (const q of normalizeAlignDetails(old)!.doc!.questions) assert.equal("basedOn" in q || "shapes" in q, false);
+	// A stored link to an item the document doesn't have, of the wrong kind, twice, or not a list.
+	const q0 = old.doc!.questions[0]!;
+	const stray = { ...old, doc: { ...old.doc!, questions: [{ ...q0, basedOn: ["f1", "f9", "a1", "f1", 3], shapes: "a1" }, ...old.doc!.questions.slice(1)] } };
+	const read = normalizeAlignDetails(stray)!.doc!.questions[0]!;
+	assert.deepEqual(read.basedOn, ["f1"]);
+	assert.equal("shapes" in read, false);
+	const allStray = { ...old, doc: { ...old.doc!, questions: [{ ...q0, basedOn: ["f9"] }, ...old.doc!.questions.slice(1)] } };
+	assert.equal("basedOn" in normalizeAlignDetails(allStray)!.doc!.questions[0]!, false);
+	// The fold of the older session's recording still reads as before.
+	const lines = readFileSync(new URL("./tests/align-old-ops.jsonl", import.meta.url), "utf8").trim().split("\n").map((l) => JSON.parse(l));
+	for (const doc of foldAlignments(lines).docs) for (const q of doc.questions) assert.equal("basedOn" in q || "shapes" in q, false);
+});

@@ -7,7 +7,7 @@ import { createPoll, type Poll } from "../lib/poll";
 import { createProjectQueue, type ProjectQueue } from "../lib/project-queue";
 import { mergeRunHref, pipelineHref, projectSessionHref } from "../lib/projects-route";
 import { requestListRefresh } from "../lib/list-refresh";
-import { changedFiles, changesHead, chatLine, durationWords, landState, notSetUpWords, setupButtonLabel, standsInQueue, trialChip, trialLine, trialStale, type SetupChatView, type SetupProposal, type SetupStatus, type SetupSurface } from "../lib/setup-chat";
+import { changedFiles, changesHead, chatLine, durationWords, landState, OFF_SETUP_LAND_LINE, notSetUpWords, setupButtonLabel, standsInQueue, trialChip, trialLine, trialStale, type SetupChatView, type SetupProposal, type SetupStatus, type SetupSurface } from "../lib/setup-chat";
 import { announce, toast } from "../lib/ui-state";
 import { DeployRecipeSteps } from "./ProjectDeployPanel";
 import { ReleaseSetupSteps } from "./ReleasesTab";
@@ -244,7 +244,11 @@ export function SetupProposalCard(props: { projectId: string; chat: SetupChatVie
           <span class="text-mono text-muted">{p().commit.slice(0, 7)}</span>
         </div>
       </div>
-      <p class="orgs-line">The setup chat proposes this on its branch. Read it, then land it: nothing changes on {p().target} until you do.</p>
+      <p class="orgs-line">
+        {p().off
+          ? `The setup chat proposes this on its branch. ${OFF_SETUP_LAND_LINE}`
+          : `The setup chat proposes this on its branch. Read it, then ${p().served ? "land it" : "merge it"}: nothing changes on ${p().target} until you do.`}
+      </p>
       <Show when={p().problem}>{(m) => <p class="orgs-line project-software-failed">The setup on its branch doesn't read: {m()}</p>}</Show>
       <Section title="Services">
         <Show when={p().services.length} fallback={<p class="project-card-note">None declared: the checks run with nothing started beside them.</p>}>
@@ -501,7 +505,7 @@ export function SetupLandButton(props: { projectId: string; proposal: SetupPropo
         }
       >
         {(q) => {
-          const qr = () => queueRow({ status: "active", exists: true, readiness: undefined, branch: p().branch, queue: q(), mergeServed: true });
+          const qr = () => queueRow({ status: "active", exists: true, readiness: undefined, branch: p().branch, queue: q(), ...(p().served ? { mergeServed: true as const } : {}) });
           return (
             <span class="cluster playbook-review-queue">
               <QueueChip row={qr()} />
@@ -544,7 +548,7 @@ export function SetupProposalBanner(props: { projectId: string; poll: SetupPoll 
             tone="warn"
             icon="branch"
             title={`Project setup proposes the project's setup on ${x().proposal.branch}.`}
-            body={landState(x().proposal).action === "trial" || landState(x().proposal).action === "wait" || !(x().proposal.trial?.commit === x().proposal.commit && x().proposal.trial?.state === "passed") ? `Read it before it reaches ${x().proposal.target}.` : x().proposal.served ? `Read it, then land it: it's checked on ${x().proposal.target} first.` : `Read it, then merge it into ${x().proposal.target}.`}
+            body={x().proposal.off ? OFF_SETUP_LAND_LINE : landState(x().proposal).action === "trial" || landState(x().proposal).action === "wait" || !(x().proposal.trial?.commit === x().proposal.commit && x().proposal.trial?.state === "passed") ? `Read it before it reaches ${x().proposal.target}.` : x().proposal.served ? `Read it, then land it: it's checked on ${x().proposal.target} first.` : `Read it, then merge it into ${x().proposal.target}.`}
             action={
               <span class="playbook-banner-actions">
                 <Show when={x().chat.path}>

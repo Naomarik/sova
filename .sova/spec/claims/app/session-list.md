@@ -570,7 +570,9 @@ label a person reads says "sessions pane".
   - **A tree nothing can stamp** (its folder has no `.git` left, or its refs are in a reftable):
     its "already merged" answer stands up to five minutes, and with no `.git` left its project too.
   - **Anything else no stamp sees**: the "already merged" answer, the merge setup and the queue's
-    view stand 30 minutes at most.
+    view stand 30 minutes at most. Switching a project's merge queue off or on is not one of them: it
+    clears what the list kept for that project, so the row's next read, at once, follows it
+    (§app.merge-queue/switch).
   - **An archived row** with nothing running keeps its last read (§app/idle-git-cache) while its
     queue entry still follows the queue. One whose queue view failed has no queue to follow, so it
     stays without its queue entry until its chat opens, its file or row changes, or a queue starts

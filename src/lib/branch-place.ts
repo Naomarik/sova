@@ -85,13 +85,15 @@ export function placeFold(row: BranchPlaceRow, home: string | null): PlaceFold {
 }
 
 /** The row fields a project's queue link and name read. */
-export type QueueLinkRow = Pick<BranchPlaceRow, "place"> & { mergeProject?: { id: string; root?: string }; queue?: { project?: string } };
+export type QueueLinkRow = Pick<BranchPlaceRow, "place"> & { mergeServed?: true; mergeProject?: { id: string; root?: string; off?: true }; queue?: { project?: string } };
 
-/** "View Merge Queue" per project the rows are in: one reads as ever, several are each named. Only a row of a project
-    on the Projects list has one. */
+/** "View Merge Queue" per project the rows are in: one reads as ever, several are each named. Only a row whose repo
+    the merge queue serves (listed, set up and switched on: mergeServed) has one. */
 export function queueLinksOf(rows: QueueLinkRow[]): { href: string; label: string }[] {
   const byId = new Map<string, string | undefined>();
   for (const w of rows) {
+    // Served, and not switched off (a stale mergeServed never links an off project's queue).
+    if (!w.mergeServed || w.mergeProject?.off) continue;
     const id = w.mergeProject?.id ?? w.queue?.project;
     // An older server sends no place: the project's folder name still reads as a name, an id never does.
     if (id && !byId.has(id)) byId.set(id, placeOf(w) ?? w.mergeProject?.root?.split("/").filter(Boolean).pop());

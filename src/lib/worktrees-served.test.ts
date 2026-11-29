@@ -1,9 +1,11 @@
-// The Worktrees modal and the session pane in a repo the merge queue serves and in one it doesn't (al_1 a5):
-// each row as the server sends it (SessionWorktreeInfo: mergeServed only when served, mergeProject for any listed
-// project), through the words, buttons and modal head the components draw (WorktreesModal.tsx: rowButtons drives
-// every button, modalHead the intro and the paused line).
+// The Worktrees modal and the session pane in a repo the merge queue serves and in one it doesn't: off the Projects
+// list, listed with no merge setup, or set up with its queue switched off. Each row as the server sends it
+// (SessionWorktreeInfo: mergeServed only when served, mergeProject for any listed project, `off` when switched off),
+// through the words, buttons and modal head the components draw (WorktreesModal.tsx: rowButtons drives every button,
+// modalHead the intro and the paused line).
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { queueLinksOf } from "./branch-place";
 import { controlWords, modalHead, queueRow, rowButtons, rowsSummary, type MergeProjectInfo, type QueueRowInput } from "./merge-queue";
 
 const SHA = "b".repeat(40);
@@ -15,35 +17,39 @@ const row = (x: Partial<QueueRowInput>): QueueRowInput => ({ status: "active", e
 const served = row({ branch: "feat/served", mergeServed: true, mergeProject: project(), readiness: { ...finished, landing: { state: "ready", commit: SHA } } });
 const unlisted = row({ branch: "feat/plain" });
 const listedUnset = row({ branch: "feat/listed", mergeProject: project({ checks: "unset", target: "main" }) });
+const listedOff = row({ branch: "feat/off", mergeProject: project({ off: true }), readiness: { ...finished, landing: { state: "ready", commit: SHA } } });
 const unlistedDirty = row({ branch: "feat/dirty", readiness: { ...finished, state: "in-progress", dirtyCount: 2 } });
-const PLAIN = "Say “land it” in the chat to merge it.";
-const PLAIN_MAIN = "Say “land it” in the chat to merge it into main.";
-const QUEUE_WORDS = /Ready to land|Landing specs|\bLand\b|queue/;
+const QUEUE_WORDS = /Ready to land|Landing specs|\bLand\b|queue|land it/;
 
 /** What a row draws: its chip, its line and its buttons (projectIdOf: mergeProject, else the entry's). */
 const drawn = (w: QueueRowInput) => {
   const r = queueRow(w);
-  return { chip: r.label, line: r.reason, buttons: rowButtons(r, w.mergeProject?.id ?? w.queue?.project) };
+  return { chip: r.label, line: r.reason, buttons: rowButtons(r) };
 };
 
 test("a served project's finished branch: Ready, with Land", () => {
   assert.deepEqual(drawn(served), { chip: "Ready", line: undefined, buttons: ["Land"] });
 });
 
-test("an unlisted repo's finished branch: Ready to merge, the plain-merge line, no Land, no queue words", () => {
-  const d = drawn(unlisted);
-  assert.deepEqual(d, { chip: "Ready to merge", line: PLAIN, buttons: [] });
-  assert.doesNotMatch(`${d.chip} ${d.line}`.replace(PLAIN, ""), QUEUE_WORDS);
+test("an unserved repo's finished branch: Ready to merge, no line, no buttons, no queue words", () => {
+  // Unlisted, listed with no merge setup, set up and switched off: the same row, nothing to press, nothing to type.
+  for (const w of [unlisted, listedUnset, listedOff, { ...unlisted, place: { target: "trunk" } }]) {
+    const d = drawn(w);
+    assert.deepEqual(d, { chip: "Ready to merge", line: undefined, buttons: [] }, w.branch);
+    assert.doesNotMatch(d.chip, QUEUE_WORDS);
+  }
 });
 
-test("a listed project with no merge setup: Ready to merge, the plain-merge line, and Set Up Queue (never Land)", () => {
-  assert.deepEqual(drawn(listedUnset), { chip: "Ready to merge", line: PLAIN_MAIN, buttons: ["Set Up Queue"] });
-});
-
-test("the plain-merge line says the repository's real target, and none it can't know", () => {
-  assert.equal(drawn({ ...unlisted, place: { target: "trunk" } }).line, "Say “land it” in the chat to merge it into trunk.");
-  assert.equal(drawn({ ...listedUnset, place: { target: "trunk" } }).line, "Say “land it” in the chat to merge it into trunk.");
-  assert.equal(drawn(unlisted).line, PLAIN);
+test("a stale mergeServed on a project whose queue is off: off wins, no Land, no queue link, no queue intro", () => {
+  const stale = { ...served, mergeProject: project({ off: true }) };
+  assert.deepEqual(drawn(stale), { chip: "Ready to merge", line: undefined, buttons: [] });
+  const link = (w: QueueRowInput) => ({ mergeServed: w.mergeServed, mergeProject: w.mergeProject as { id: string; off?: true } });
+  assert.deepEqual(queueLinksOf([link(stale)]), []);
+  assert.deepEqual(modalHead([stale]), { intro: null, paused: [] });
+  // Switched back on (no off): Land, the link and the intro come back.
+  assert.deepEqual(drawn(served).buttons, ["Land"]);
+  assert.equal(queueLinksOf([link(served)]).length, 1);
+  assert.ok(modalHead([served]).intro);
 });
 
 test("uncommitted work in an unserved repo: commit it in the chat, no mention of Land", () => {
@@ -56,7 +62,7 @@ test("Land keys on mergeServed alone: a listed project with checks but no mergeS
 });
 
 test("the modal's head: the queue's intro and paused line only where some row is served", () => {
-  assert.deepEqual(modalHead([unlisted, listedUnset, unlistedDirty]), { intro: null, paused: [] });
+  assert.deepEqual(modalHead([unlisted, listedUnset, listedOff, unlistedDirty]), { intro: null, paused: [] });
   const named = (id: string, label: string, paused?: string) => ({ ...served, place: { label }, mergeProject: project({ id, ...(paused ? { paused } : {}) }) });
   const both = modalHead([unlisted, named("prj_1", "AmalMoney", "you paused it")]);
   // One line in the dialog's foot (fold layout): what Land does and what lands, no target named.
@@ -74,14 +80,14 @@ test("the modal draws exactly these: every row button and the head come from row
   const src = await readFile(new URL("../components/WorktreesModal.tsx", import.meta.url), "utf8");
   // No button decides on its own: a check on row().action or row().tryAgain would bypass rowButtons.
   assert.doesNotMatch(src, /row\(\)\.(action|tryAgain|answerInChat|remove)\b/);
-  for (const b of ["Land", "Set Up Queue", "Accept", "Land Anyway", "Try Again", "Answer in Chat", "Remove from Queue"]) assert.ok(src.includes(`buttons().includes("${b}")`), b);
+  for (const b of ["Land", "Accept", "Land Anyway", "Try Again", "Answer in Chat", "Remove from Queue"]) assert.ok(src.includes(`buttons().includes("${b}")`), b);
   // The retired buttons are drawn nowhere in the modal (al_3).
-  for (const gone of ["Send Back", "Land This Commit Again", "Land Newest Commit"]) assert.ok(!src.includes(gone), gone);
+  for (const gone of ["Send Back", "Land This Commit Again", "Land Newest Commit", "Set Up Queue"]) assert.ok(!src.includes(gone), gone);
   assert.ok(src.includes("modalHead(props.rows)") && !/Land queues a branch/.test(src), "the intro's words live in modalHead only");
 });
 
 test("the control and the summary count a Ready-to-merge row as ready", () => {
-  const rows = [unlisted, listedUnset, unlistedDirty].map((w) => queueRow(w));
-  assert.equal(rowsSummary(rows), "2 ready · 1 uncommitted");
-  assert.deepEqual(controlWords(rows), { text: "2 ready", n: 2, dot: "ok" });
+  const rows = [unlisted, listedUnset, listedOff, unlistedDirty].map((w) => queueRow(w));
+  assert.equal(rowsSummary(rows), "3 ready · 1 uncommitted");
+  assert.deepEqual(controlWords(rows), { text: "3 ready", n: 3, dot: "ok" });
 });

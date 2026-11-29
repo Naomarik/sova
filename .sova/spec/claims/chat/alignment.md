@@ -34,8 +34,10 @@ change (`style`: `default` for Technical, `simplified` or `pm`); a document from
 was recorded has none, and reads as no style. In a session started with Visuals on
 (§chat.alignment/visuals), a question can carry a **visual** `{kind, source}` — a `vis` drawing's
 kind and its source, the same text a `vis` fence would hold — and the document one of its own; at
-most 3 per alignment. A document without technical notes, a style or visuals reads exactly as before:
-each field is absent until something sets it.
+most 3 per alignment. A question can also **link** to the items it rests on: `basedOn`, the
+findings (`fN`) it is based on, and `shapes`, the approach steps (`aN`) its answer shapes, each id
+naming an item of the same document, none twice. A document without technical notes, a style,
+visuals or links reads exactly as before: each field is absent until something sets it.
 
 **Options are lettered** a, b, c… in their order, wherever they are listed, so the user can answer
 a question by its number and an option's letter ("3a": q3's option a). A recommendation **names an
@@ -66,7 +68,8 @@ also `review` and `close_blocker`, and their refusals of implementing and done,
 §chat.alignment-review/op):
 
 - **create** `{title, summary, findings?, approach?, rejected?, technical?, questions?}` — a new
-  document, `al_N`. Every question needs a topic, an ask and a recommendation. In a session started
+  document, `al_N`. Every question needs a topic, an ask and a recommendation, and may carry its
+  links `basedOn?` and `shapes?` (§chat.alignment/document). In a session started
   with Visuals on, create also takes the document's `visual?` and each question a `visual?`
   (`{kind, source}`, §chat.alignment/visuals); without it neither field is in the schema or
   accepted.
@@ -84,12 +87,19 @@ also `review` and `close_blocker`, and their refusals of implementing and done,
   create or import comes first in its call, once.
 - **add** `{findings?, approach?, rejected?, technical?, questions?}` (at least one); **edit**
   `{id, text}` replaces a finding's, step's or technical note's whole text; **edit_question** `{q,
-  topic?, ask?, context?, options?, recommendation?}` (at least one; `context: ""` and `options: []`
-  remove them; with Visuals on also `visual`, `null` removing it); **edit_rejected** `{id, option?,
+  topic?, ask?, context?, options?, recommendation?, basedOn?, shapes?}` (at least one; `context: ""`,
+  `options: []`, `basedOn: []` and `shapes: []` remove them, and a list given replaces the old one;
+  with Visuals on also `visual`, `null` removing it); **edit_rejected** `{id, option?,
   why?}`; **edit_doc** `{title?, summary?}` (with Visuals on also `visual`, `null` removing it);
   **remove** `{ids}` (findings, steps, rejected alternatives and technical notes; a question is
   dropped instead, so its id keeps its meaning). A fourth visual, counting the questions' and the
   document's, is refused.
+- **Links are checked once the call's ops have run**, so a create, or an add, may link a question to
+  the findings and steps it adds in the same call (in a create or an import's file, `f1` is the first
+  finding listed and `a1` the first step). A link of the wrong kind, or one naming no finding or step
+  of the document, refuses the call with the question, the id and the ids it has. Removing a finding
+  or a step drops it from every question's links, and the answer says which questions lost which
+  ids.
 - **decide** `{q, decision}` records the user's own answer; **accept** `{qs: [ids]}` takes the
   recommendation as the decision for exactly those questions, recorded as accepted, and
   **accept_all** `{}` for every open one — never over a decided question (the user's answer is not
@@ -112,7 +122,8 @@ also `review` and `close_blocker`, and their refusals of implementing and done,
 - **get** — the document (or, with none named, every open one) as markdown, read-only: each
   option a paragraph of its own, `a. **{label}** — {trade-off}`, and the recommendation
   `Recommended: b — **{label}** — {why}` when it names an option, else
-  `Recommended: **{choice}** — {why}`. Technical notes follow the approach under
+  `Recommended: **{choice}** — {why}`; a question's links follow as `Based on: f1, f3` and
+  `Shapes: a2`. Technical notes follow the approach under
   "Technical notes", and a visual is its source in a `vis {kind}` code block, under its question
   or after the summary.
 
@@ -199,6 +210,9 @@ any more, and they count toward no badge, row or digest.
   planning worker carries the root cause that worker found, so the planning worker starts from it
   rather than investigating again from nothing. The tool's
   own description and guidelines carry the core of it too, since they sit in pi's tools section.
+  The block's record step asks for each question's links when it has any, the findings it rests on and
+  the approach steps its answer shapes (§chat.alignment/document), and the file schema the bridge and `import`'s
+  `path` field quote carries them, with `f1` the file's first finding and `a1` its first step.
 - **Writing style and Visuals.** The Project manager and Simplified styles add their paragraph to
   the align block (§chat.alignment/style), and Visuals on adds the visuals paragraph after it
   (§chat.alignment/visuals); with Technical and Visuals off the block is exactly as before. With
@@ -521,8 +535,57 @@ card, which "Hide tool calls" folds like any other.
   §chat.composer/disabled-states), while a turn runs ("Wait for the turn to end."), and while the
   composer holds a draft — typed text, an attachment or picks ("Send or clear your draft first.").
   After it sends, that alignment's picks clear and focus moves to the composer.
+- **Links.** A question's links to its findings and approach steps, and each step's "waits on qN",
+  draw as small pills that open a popover (§chat.alignment/links).
 - While a run streams, the call's card appears as soon as its result arrives, from the result's
   own snapshot; the settled transcript renders the same card.
+
+## §chat.alignment/links — A question's links on the card
+
+A question that names the findings it is based on and the approach steps its answer shapes
+(§chat.alignment/document) shows those links on the card (§chat.alignment/card), and each step an
+open question shapes says so. Everything else the card shows stays as it is; a question with no
+links, or whose links all name items the document no longer holds, draws nothing new.
+
+```html
+<!-- under the question's ask and context, before its visual and options -->
+<div class="align-q-links" role="group" aria-label="q3 links">
+  <span class="align-q-links-group"><span class="align-q-links-label">based on</span>
+    <span class="align-link-anchor"><button type="button" class="align-link" aria-label="Finding f1"
+        aria-haspopup="dialog" aria-expanded="false" aria-controls="align-link-{n}">f1</button>
+      <div class="popover align-link-pop" id="align-link-{n}" popover="manual" role="dialog">
+        <p class="align-link-pop-label">Finding f1</p><p class="align-link-pop-text">…its full text…</p></div></span> …</span>
+  <span class="align-q-links-sep" aria-hidden="true">·</span>
+  <span class="align-q-links-group"><span class="align-q-links-label">shapes</span> …a4…</span>
+</div>
+<!-- an approach step an open question shapes: a warn chip at the end of its text -->
+<li><span class="text-mono align-item-id">a4</span><span class="align-approach-text">…step…
+  <span class="align-waits"><span class="align-link-anchor"><button type="button" class="align-link align-link-warn"
+      aria-label="Waits on q3: Pace limit" aria-haspopup="dialog" aria-expanded="false">waits on q3</button>
+    <div class="popover align-link-pop" popover="manual" role="dialog">… the ask …
+      <div class="align-link-pop-foot"><button type="button" class="button button-sm">Go To q3</button></div></div></span></span></span></li>
+```
+
+- **The chip row.** Under the question's ask and its context paragraph, one row: "based on" and
+  its findings' ids, a "·", then "shapes" and its steps' ids, each a small mono pill; a part with
+  no ids is left out, and the row only shows when the question has a link. Ids show in the order
+  the question names them, each once; an id the document doesn't hold has no chip. A decided or
+  dropped question keeps its row inside its fold.
+- **Waits on.** Each approach step that an open question shapes ends its text with a warn
+  "waits on qN" pill, one per such question in the questions' order. A decided or dropped
+  question adds none, so a step's pill goes away once its question is settled.
+- **The popover.** A pill is a button; clicking it opens a small popover anchored to it, never a
+  scroll or a modal: its label ("Finding f1", "Approach step a4", "Waits on q3: {topic}") and the
+  item's full text — for a waits-on pill the question's ask, and a **Go To qN** button. While a
+  step pill's popover is open, that step's row in the Approach list is lit. One popover is open
+  per card at a time; clicking the pill again, pressing outside, Escape or moving focus out of it
+  closes it, and Escape (or the pill) gives focus back to the pill. Opening moves focus into the
+  popover. It sits under the pill, or above it when only that side has room, always inside the
+  window, so at phone width it never runs off the screen.
+- **Go To qN** closes the popover, scrolls the question into view, focuses it and lights it
+  briefly.
+- The pills draw the same everywhere the card body draws: the full card, an earlier revision
+  opened in place, and a dropped or done document's fold.
 
 ## §chat.alignment/chip — The alignments in the composer's badge
 

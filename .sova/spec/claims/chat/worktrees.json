@@ -165,7 +165,8 @@
       "server/landing-removal-guard.test.ts",
       "server/merge-queue/card-note.ts",
       "server/merge-queue/served-rule.test.ts",
-      "server/merge-queue/served.test.ts"
+      "server/merge-queue/served.test.ts",
+      "server/merge-queue/served.ts"
     ],
     "requires": [
       "§chat.worktrees/tool",
@@ -173,8 +174,8 @@
     ],
     "agreed": {
       "by": "naomarik",
-      "at": "2026-11-09T00:22Z",
-      "source": "pi-session:01a1b2f4-86c6-73d4-9fe9-b847b27035f9#e2a66e41"
+      "at": "2026-11-29T00:28Z",
+      "source": "pi-session:c87ee21a-51ee-41ce-afd9-0fea2fb2ad3d#7cbfcb5b"
     }
   },
   "§chat.worktrees/landing-note": {
@@ -192,9 +193,9 @@
       "server/merge-queue/served-rule.test.ts"
     ],
     "agreed": {
-      "by": "user",
-      "at": "2026-11-03T11:27Z",
-      "source": "pi-session:01a1a0ef-d11c-75b6-8a92-b5f9fc2f951f#11ba6150"
+      "by": "naomarik",
+      "at": "2026-11-29T00:28Z",
+      "source": "pi-session:c87ee21a-51ee-41ce-afd9-0fea2fb2ad3d#7cbfcb5b"
     }
   },
   "§chat.worktrees/landing-specs": {
@@ -375,7 +376,7 @@
       "§chat.worktrees/newest-commit"
     ],
     "authority": "accepted",
-    "evidence": "reviewed",
+    "evidence": "verified",
     "code": [
       "server/insights.ts",
       "server/worktrees-state.ts",
@@ -408,14 +409,14 @@
     ],
     "agreed": {
       "by": "naomarik",
-      "at": "2026-11-19T07:07Z",
-      "source": "pi-session:682ac9e0-ebd2-4ad7-8dad-6ccfdc7d16ce#5344d2b5"
+      "at": "2026-11-29T00:28Z",
+      "source": "pi-session:c87ee21a-51ee-41ce-afd9-0fea2fb2ad3d#7cbfcb5b"
     }
   },
   "§chat.worktrees/pane-queue": {
     "kind": "behavior",
     "authority": "accepted",
-    "evidence": "reviewed",
+    "evidence": "verified",
     "requires": [
       "§chat.worktrees/pane",
       "§chat.composer/worktrees-control",
@@ -441,14 +442,14 @@
     ],
     "agreed": {
       "by": "naomarik",
-      "at": "2026-11-19T07:07Z",
-      "source": "pi-session:682ac9e0-ebd2-4ad7-8dad-6ccfdc7d16ce#5344d2b5"
+      "at": "2026-11-29T00:28Z",
+      "source": "pi-session:c87ee21a-51ee-41ce-afd9-0fea2fb2ad3d#7cbfcb5b"
     }
   },
   "§chat.worktrees/place": {
     "kind": "behavior",
     "authority": "accepted",
-    "evidence": "reviewed",
+    "evidence": "verified",
     "requires": [
       "§chat/worktrees",
       "§chat.worktrees/entry",
@@ -475,12 +476,13 @@
       "shared/tell-apart.ts",
       "server/merge-queue/view.ts",
       "server/merge-queue/wire.integration.test.ts",
-      "src/lib/worktrees-served.test.ts"
+      "src/lib/worktrees-served.test.ts",
+      "src/lib/merge-queue.ts"
     ],
     "agreed": {
-      "by": "the user (al_2 go)",
-      "at": "2026-11-09T10:27Z",
-      "source": "pi-session:01a1bdb7-6cb9-7045-be9f-f2f059380b8e#b9a60247"
+      "by": "naomarik",
+      "at": "2026-11-29T00:29Z",
+      "source": "pi-session:c87ee21a-51ee-41ce-afd9-0fea2fb2ad3d#7cbfcb5b"
     }
   },
   "§chat.worktrees/readiness": {
@@ -532,7 +534,7 @@
   "§chat.worktrees/ready-to-land": {
     "kind": "behavior",
     "authority": "accepted",
-    "evidence": "reviewed",
+    "evidence": "verified",
     "code": [
       "server/merge-readiness.ts",
       "server/ready-to-land.ts",
@@ -567,8 +569,8 @@
     ],
     "agreed": {
       "by": "naomarik",
-      "at": "2026-11-19T07:53Z",
-      "source": "pi-session:682ac9e0-ebd2-4ad7-8dad-6ccfdc7d16ce#f5c08e13"
+      "at": "2026-11-29T00:28Z",
+      "source": "pi-session:c87ee21a-51ee-41ce-afd9-0fea2fb2ad3d#7cbfcb5b"
     }
   },
   "§chat.worktrees/retirement": {
@@ -641,7 +643,7 @@
       "§app.project-setup/land-gate"
     ],
     "authority": "accepted",
-    "evidence": "reviewed",
+    "evidence": "verified",
     "code": [
       "pi-config/extensions/worktrees/index.ts",
       "pi-config/extensions/worktrees/git.ts",
@@ -655,12 +657,13 @@
       "pi-config/extensions/worktrees/README.md",
       "pi-config/extensions/worktrees/served.ts",
       "pi-config/extensions/worktrees/served.test.ts",
-      "pi-config/extensions/worktrees/setup-rule.ts"
+      "pi-config/extensions/worktrees/setup-rule.ts",
+      "server/merge-queue/served.ts"
     ],
     "agreed": {
       "by": "naomarik",
-      "at": "2026-11-19T07:07Z",
-      "source": "pi-session:682ac9e0-ebd2-4ad7-8dad-6ccfdc7d16ce#5344d2b5"
+      "at": "2026-11-29T00:28Z",
+      "source": "pi-session:c87ee21a-51ee-41ce-afd9-0fea2fb2ad3d#7cbfcb5b"
     }
   },
   "§chat.worktrees/workers": {

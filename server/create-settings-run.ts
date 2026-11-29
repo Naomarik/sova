@@ -31,7 +31,10 @@ function meshWords(m: MeshCardState): string[] {
 }
 
 /** What a Create chat reads in a project in Git with no merge queue. */
-export const NO_QUEUE = "This project has no merge queue, so it has no Land. Tell the person now, in this reply, and offer Initialize on the project page's Merge Queue tab.";
+export const NO_QUEUE = "This project has no merge queue, so it has no Land. Tell the person now, in this reply, and offer Set Up with a Chat on the project page's Merge Queue tab.";
+
+/** What a Create chat reads in a project in Git whose merge queue the person switched off on this computer. */
+export const QUEUE_OFF_NOTE = "This project's merge queue is off, so it has no Land. Tell the person now, in this reply: a branch is theirs to merge, and you merge one only on their own word in this chat. Turning the queue back on is theirs, in Settings → Merge Queue; don't offer it.";
 
 /** The chat a Create card is prepared from. */
 export interface CreateChat {
@@ -57,7 +60,11 @@ export async function runCreateSettingsTool(chat: CreateChat, q: Record<string, 
       const got = (await runSettingsTool(chat.projectId, { op: "get" }, false)).content[0]!.text;
       parts.push("", got);
       // Said where the chat learns it: the block alone left Initialize unoffered (§chat.create-mode/where-offered).
-      if (got.includes("is in Git") && (await queueCardPort()?.noQueue?.(chat.projectId).catch(() => false))) parts.push("", NO_QUEUE);
+      if (got.includes("is in Git")) {
+        const port = queueCardPort();
+        if (await port?.queueOff?.(chat.projectId).catch(() => false)) parts.push("", QUEUE_OFF_NOTE);
+        else if (await port?.noQueue?.(chat.projectId).catch(() => false)) parts.push("", NO_QUEUE);
+      }
     }
     else parts.push("", chat.noProject ?? "");
     return { content: text(parts.join("\n")), details: { project: chat.projectId, cards: waiting.map((c) => c.id) } };

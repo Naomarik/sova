@@ -197,7 +197,7 @@ describe("POST /api/merge-queue/projects/:project/switch", () => {
     assert.deepEqual((await post({ on: false })).body, { on: false, changed: false });
     calls.length = 0;
     assert.deepEqual((await post({ on: true })).body, { on: true, changed: true });
-    assert.deepEqual(calls, ["set:true", "switched"]);
+    assert.deepEqual(calls, ["turnOff", "set:true", "switched"], "what a cut-short turn-off left is removed while still off");
   });
 
   test("branches in line, or only one checking, need the confirm, which names them; confirmed, they are removed", async () => {

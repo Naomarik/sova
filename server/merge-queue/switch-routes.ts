@@ -95,6 +95,9 @@ export function registerMergeSwitchRoutes(app: Hono<any>, deps: SwitchRouteDeps)
           const inLine = await deps.inLine(root);
           if (inLine.waiting + inLine.checking > 0 && !confirm) throw new SwitchFailure("needs-confirm", `${inLineWords(inLine)}: ${NEEDS_CONFIRM_TAIL}`, { inLine });
         }
+        // Back on: whatever a cut-short turn-off left held is removed first, while the switch still reads off, so turning
+        // the queue back on never re-queues anything.
+        if (on) await deps.turnOff(root);
         deps.set(root, on);
         let removed: number | undefined;
         if (!on) {

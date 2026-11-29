@@ -174,6 +174,22 @@ function stoppedWhy(out: { verdict: string; cause?: string; why?: string }, targ
 }
 /** The reason every entry the queue held reads once its project's queue is switched off. */
 export const SWITCHED_OFF = "merge queue switched off";
+
+/** What the switch's confirm lists (the route's `error.inLine`): `waiting`, every branch the queue holds but the one
+ *  checking (in line, back with its chat, waiting for the user); `openRequests`, those whose request is open on the
+ *  host (it stays open there). A release's entries are never counted. */
+export interface InLine {
+  waiting: number;
+  checking: number;
+  branches: string[];
+  openRequests: string[];
+}
+export function inLineOfEntries(entries: readonly Pick<MergeEntry, "state" | "release" | "branch" | "request">[]): InLine {
+  const live = entries.filter((e) => !isFinal(e) && !e.release);
+  const checking = live.filter((e) => e.state === "checking").length;
+  const uniq = (xs: string[]) => [...new Set(xs)];
+  return { waiting: live.length - checking, checking, branches: uniq(live.map((e) => e.branch)), openRequests: uniq(live.filter((e) => !!e.request?.url).map((e) => e.branch)) };
+}
 const REMOVABLE: readonly string[] = ["needs-user", "drafts-changed", "behaviour-differs", "unattributed", "review-flagged", "conflict"];
 /** The states a chat's answer is taken in: back with it, its drafts changed, or in line (a fix then waits for the run). */
 const ANSWERABLE: readonly string[] = ["with-chat", "queued", "checking"];
@@ -1886,11 +1902,9 @@ export class ProjectQueue {
     });
   }
 
-  /** The branches the queue still holds (every entry not final, a release's left out), for the switch's confirm. */
-  inLine(): { waiting: number; checking: number; branches: string[] } {
-    const live = this.q.entries.filter((e) => !isFinal(e) && !e.release);
-    const checking = live.filter((e) => e.state === "checking").length;
-    return { waiting: live.length - checking, checking, branches: [...new Set(live.map((e) => e.branch))] };
+  /** The branches the queue still holds, for the switch's confirm (inLineOfEntries). */
+  inLine(): InLine {
+    return inLineOfEntries(this.q.entries);
   }
 
   /** A settings save waits for this queue's next quiet point (§app.merge-queue/settings-save). */
@@ -1907,8 +1921,26 @@ export class ProjectQueue {
   switchOff(): Promise<MergeEntry[]> {
     return this.serial(async () => {
       const out: Entry[] = [];
+      // A dry run (or a setup run) stops too, and one waiting for the copy won't start: none runs for an off project.
+      if (this.trying) {
+        this.trying.stop = { by: "operator", at: this.iso() };
+        this.trying.ac.abort();
+      }
+      const waiting = this.q.trialsWaiting ?? [];
+      if (waiting.length) {
+        this.q.trialsWaiting = [];
+        for (const w of waiting) {
+          this.deps.trialMoved?.({ branch: w.branch, by: structuredClone(w.by) }, this.root);
+          this.tellWaitingEnded(w, "the user switched the merge queue off");
+        }
+      }
       for (const e of this.q.entries) {
         if (isFinal(e) || e.release) continue;
+        // An entry waiting to publish its request publishes nothing now; a request already open stays open on the host.
+        if (this.q.awaitingPublish && e.id in this.q.awaitingPublish) {
+          const { [e.id]: _gone, ...rest } = this.q.awaitingPublish;
+          this.q.awaitingPublish = rest;
+        }
         if (this.current?.entry === e.id) {
           this.current.voidWhy = "cancelled";
           this.current.ac.abort();
@@ -1926,7 +1958,10 @@ export class ProjectQueue {
         e.updatedAt = this.iso();
         out.push(e);
       }
-      if (!out.length) return [];
+      if (!out.length) {
+        if (waiting.length) this.save();
+        return [];
+      }
       this.save();
       for (const e of out) this.deps.notify?.("switched-off", e, { root: this.root });
       return out.map((e) => this.withPosition(e));
@@ -6205,6 +6240,12 @@ export class MergeQueues {
   /** `root` has queue records on disk (loaded or not). */
   recorded(root: string): boolean {
     return existsSync(join(this.deps.base, projectKey(root), "queue.json"));
+  }
+
+  /** The entries `root`'s records hold on disk, read without loading its queue (empty: none). */
+  recordedEntries(root: string): MergeEntry[] {
+    if (!this.recorded(root)) return [];
+    return new QueueStore(this.deps.base, root).read({ project: root, target: "" }).entries;
   }
 
   /** The queue of `root` when it is already loaded (never loads one). */

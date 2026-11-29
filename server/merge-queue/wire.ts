@@ -237,6 +237,9 @@ interface KeptView {
 const latestViews = new Map<string, KeptView>();
 /** The views being read for the list, one per queue. */
 const viewing = new Map<string, Promise<KeptView | undefined>>();
+/** Each root's switch flips so far (queueSwitched): a view read before a flip is never kept after it. */
+const switchFlips = new Map<string, number>();
+const flipsOf = (key: string): number => switchFlips.get(key) ?? 0;
 
 /** What a queue's view rests on, as of now. */
 function lookAt(d: QueueListDeps, key: string, refs: readonly string[], worktrees: readonly string[], drafts: readonly string[] = []): NonNullable<KeptView["seen"]> {
@@ -250,9 +253,12 @@ function lookAt(d: QueueListDeps, key: string, refs: readonly string[], worktree
 function readView(d: QueueListDeps, key: string, seen: NonNullable<KeptView["seen"]>): Promise<KeptView | undefined> {
   const flight = viewing.get(key);
   if (flight) return flight;
+  const flips = flipsOf(key);
   const p = d
     .view(key)
     .then((v) => {
+      // The switch flipped while this read: its answer is the old one's (t16), and the next read asks again.
+      if (flipsOf(key) !== flips) return latestViews.get(key);
       if (v) noteQueueView(v);
       else if (latestViews.delete(key)) void import("../merge-readiness").then((m) => m.rereadBranches(key));
       const kept = latestViews.get(key);
@@ -471,12 +477,15 @@ export async function queueManages(root: string, target: string): Promise<boolea
  */
 export async function queueSwitched(root: string): Promise<void> {
   const key = servedKey(root);
+  switchFlips.set(key, flipsOf(key) + 1);
   (await servedRule()).forget(key);
   rootSetups.delete(key);
   latestViews.delete(key);
   toolTargetsSeen.delete(key);
   toolTargets.delete(root);
   toolTargets.delete(key);
+  // The Overview's project cards (glance.ts) keep one answer for seconds: the next read builds a new one.
+  (await import("../projects/glance")).forgetGlance();
   await refreshServed();
   const readiness = await import("../merge-readiness");
   readiness.rereadRepo(key);
@@ -1273,6 +1282,7 @@ export async function startMergeQueue(
     // Off the Projects list (or archived): a plain repo, no queue fields at all.
     const id = served.projectIdOf(p.root);
     if (!id) return {};
+    const flips = flipsOf(servedKey(p.root));
     if (served.isOff(p.root)) {
       // Listed, its queue switched off: no Land, no Set Up, no queue made; the target the worktree tool merges into.
       const s = await served.setupOf(p.root);
@@ -1285,7 +1295,8 @@ export async function startMergeQueue(
       return { ...(await plainFacts(p.root, s.target, path, branch)), mergeProject: { id, root: p.root, target: s.target, checks: s.checks, review: false, ...(s.invalid ? { invalid: s.invalid } : {}) } };
     }
     const v = await (await q.get(p.root)).cachedView();
-    noteQueueView(v);
+    // Kept only when the switch didn't flip meanwhile (t16): a pre-flip view never outlives queueSwitched's clearing.
+    if (flipsOf(servedKey(p.root)) === flips) noteQueueView(v);
     const info = worktreeQueueInfo(v, branch);
     // Open Reviewer Chat on the branch's own Worktrees row: its run's newest reviewer, running or done.
     const reviewer = info ? reviewerOfRun(p.root, info.run) : undefined;

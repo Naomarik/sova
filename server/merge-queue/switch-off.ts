@@ -1,4 +1,4 @@
-import type { MergeQueues, ProjectQueue } from "./queue";
+import { type InLine, inLineOfEntries, type MergeQueues, type ProjectQueue } from "./queue";
 import { servedKey } from "./served";
 
 /**
@@ -51,10 +51,14 @@ export async function switchBlocked(root: string): Promise<string | null> {
   return null;
 }
 
-/** What the confirm lists: the branches the queue holds (`waiting`: every one not checking), zeros when none. */
-export async function inLineOf(root: string): Promise<{ waiting: number; checking: number; branches: string[] }> {
-  const l = await loadedOf((await depsNow()).queues(), root);
-  return l ? l.q.inLine() : { waiting: 0, checking: 0, branches: [] };
+/** What the confirm lists: the branches the queue holds (`waiting`: every one not checking; `openRequests`: those
+ *  whose request is open on the host), from the loaded queue, else from its records on disk (no queue is loaded to
+ *  answer: what turnOff would remove is what the confirm names). Zeros when none. */
+export async function inLineOf(root: string): Promise<InLine> {
+  const qs = (await depsNow()).queues();
+  const l = await loadedOf(qs, root);
+  if (l) return l.q.inLine();
+  return inLineOfEntries(qs ? qs.recordedEntries(root) : []);
 }
 
 /**

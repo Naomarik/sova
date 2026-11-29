@@ -140,6 +140,11 @@ export function definitionAtRoot(root: string): { adoptedUnit: string | null; ad
 export const GLANCE_REUSE_MS = 10_000;
 let cached: { at: number; answer: Promise<ProjectGlanceList> } | null = null;
 
+/** Forget the shared answer: what it read changed at once (a project's merge queue switched on or off). */
+export function forgetGlance(): void {
+  cached = null;
+}
+
 /** Tests only: forget the shared answer. */
 export function resetGlanceForTest(): void {
   cached = null;

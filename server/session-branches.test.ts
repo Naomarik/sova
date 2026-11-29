@@ -261,6 +261,29 @@ test("a flip of the queue's switch shows at the next row read with no Git change
   }
 });
 
+test("a view read that started before a flip and answers after it is never kept (t16): the row's next read asks again", async () => {
+  wire.resetQueueViewsForTest();
+  let answer: (v: MergeQueueView) => void = () => {};
+  const { asked, deps } = listDeps({
+    view: async () => {
+      asked.view++;
+      return new Promise<MergeQueueView>((go) => (answer = go));
+    },
+  });
+  wire.setQueueListForTest(deps);
+  try {
+    const read = wire.branchQueueFields("/repo/.wt/a", "feat/a");
+    await viewsSettled(() => asked.view === 1);
+    await wire.queueSwitched("/repo");
+    answer({ ...view("2026-12-01T00:00:00.000Z", { waiting: [entry("feat/a", "queued", { position: 1 })] }), target: "master", checks: "declared" } as unknown as MergeQueueView);
+    await read;
+    assert.equal(wire.branchQueueNow("/repo", "feat/a"), null, "the pre-flip view isn't kept");
+  } finally {
+    wire.setQueueListForTest(null);
+    wire.resetQueueViewsForTest();
+  }
+});
+
 test("a root's setup never stands past a move of its refs; a repo nothing pins asks each time", async () => {
   wire.resetQueueViewsForTest();
   const { asked, state, deps } = listDeps();

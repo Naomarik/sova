@@ -83,7 +83,7 @@ export function noticeText(kind: MergeNoticeKind, e: MergeEntry, extra: { run?: 
     case "removed":
       return `The user removed ${e.branch} from the merge queue at ${short(e.commit)}; nothing of the branch was deleted.`;
     case "switched-off":
-      return `The user switched this project's merge queue off, so ${e.branch} left its line at ${short(e.commit)}; nothing of the branch was deleted. Branches here no longer land through the queue.`;
+      return `The user switched this project's merge queue off, so ${e.branch} left its line at ${short(e.commit)}; nothing of the branch was deleted.${e.request?.url ? ` Its request stays open on the host (${e.request.url}); nothing there was closed.` : ""} Branches here no longer land through the queue.`;
   }
 }
 

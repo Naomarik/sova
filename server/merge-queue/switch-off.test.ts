@@ -34,7 +34,7 @@ describe("turning a project's merge queue off (al_1 q2)", () => {
       const ea = await q.add({ branch: "feat/a", by: "land-button", session: "s1" });
       const eb = await q.add({ branch: "feat/b", by: "land-button", session: "s2" });
       await until(() => k.run.inputs.length === 2, "a's run");
-      assert.deepEqual(await inLineOf(k.repo.root), { waiting: 1, checking: 1, branches: ["feat/a", "feat/b"] });
+      assert.deepEqual(await inLineOf(k.repo.root), { waiting: 1, checking: 1, branches: ["feat/a", "feat/b"], openRequests: [] });
       k.notices.length = 0;
 
       assert.deepEqual(await turnOff(k.repo.root), { removed: 2 });
@@ -79,6 +79,8 @@ describe("turning a project's merge queue off (al_1 q2)", () => {
       // The server stops with the switch already off and the entry still in line.
       await k.queues.unload(k.repo.root);
       on = false;
+      assert.deepEqual(await inLineOf(k.repo.root), { waiting: 1, checking: 0, branches: ["feat/a"], openRequests: [] }, "the confirm names what is on disk");
+      assert.equal(k.queues.peek(k.repo.root), null, "counting loads no queue");
       const runs = k.run.inputs.length;
       const loaded = await k.q();
       await loaded.resume();
@@ -100,9 +102,61 @@ describe("turning a project's merge queue off (al_1 q2)", () => {
   test("with nothing loaded there is nothing in line and nothing to remove (no queue is loaded to answer)", async () => {
     const { k, done } = kitWith();
     try {
-      assert.deepEqual(await inLineOf(k.repo.root), { waiting: 0, checking: 0, branches: [] });
+      assert.deepEqual(await inLineOf(k.repo.root), { waiting: 0, checking: 0, branches: [], openRequests: [] });
       assert.deepEqual(await turnOff(k.repo.root), { removed: 0 });
       assert.equal(k.queues.peek(k.repo.root), null);
+    } finally {
+      await done();
+    }
+  });
+
+  test("a dry run running and one waiting for the copy: both stop, the waiting one's chat is told, and none is recorded as passed", async () => {
+    const woke: { sessions: string[]; text: string }[] = [];
+    const k = makeKit({ deps: { trialEnded: (_t, _r, _root, tell) => void woke.push(tell) } });
+    setSwitchOffDepsForTest({ queues: () => k.queues, openRelease: () => null });
+    try {
+      const def = (cmd: string) => `${JSON.stringify({ version: 1, merge: { checks: [{ id: "unit", label: "Unit", run: ["sh", "-c", cmd] }] } }, null, 2)}\n`;
+      k.repo.branch("setup/x1", { ".sova/project.json": def("true") });
+      k.repo.branch("setup/x2", { ".sova/project.json": def("true && true") });
+      k.run.set(untilAborted);
+      const q = await k.q();
+      await q.trial({ branch: "setup/x1", by: { kind: "operator" } });
+      await q.trial({ branch: "setup/x2", by: { kind: "chat", session: "s-two" } });
+      const running = q.tryingNow();
+      assert.ok(running, "a dry run runs");
+      await turnOff(k.repo.root);
+      await running;
+      assert.deepEqual(woke.map((x) => x.sessions), [["s-two"]]);
+      assert.match(woke[0]!.text, /won't start: the user switched the merge queue off/);
+      const back = await k.q();
+      assert.equal((back as unknown as { q: QueueFile }).q.trialsWaiting?.length ?? 0, 0, "nothing waits");
+      assert.ok(!back.trials().some((t) => t.verdict === "passed"), "no dry run passed");
+      assert.equal(k.run.inputs.length, 1, "the waiting one never ran");
+    } finally {
+      setSwitchOffDepsForTest(null);
+      await k.done();
+    }
+  });
+
+  test("a branch whose request is open on the host: the confirm names it, it leaves the line, and its chat's line says the request stays open", async () => {
+    const { noticeText } = await import("./notices");
+    const { k, done } = kitWith();
+    try {
+      const q = await k.q();
+      await q.pause("held");
+      k.repo.branch("feat/pr", { "p.txt": "p\n" });
+      const { entry } = await q.add({ branch: "feat/pr", by: "land-button", session: "s1" });
+      const e = q.entry(entry.id)!;
+      e.state = "requested";
+      e.request = { how: "github-pr", branch: "feat/pr", base: "master", number: 7, url: "https://forge.example/o/r/pull/7" };
+      q.save();
+      assert.deepEqual((await inLineOf(k.repo.root)).openRequests, ["feat/pr"]);
+      assert.deepEqual(await turnOff(k.repo.root), { removed: 1 });
+      const gone = await k.entry(entry.id);
+      assert.equal(gone.state, "cancelled");
+      assert.equal(gone.request?.url, "https://forge.example/o/r/pull/7", "its request is kept as it was");
+      assert.match(noticeText("switched-off", gone), /Its request stays open on the host \(https:\/\/forge\.example\/o\/r\/pull\/7\); nothing there was closed\./);
+      assert.doesNotMatch(noticeText("switched-off", { ...gone, request: undefined }), /request/);
     } finally {
       await done();
     }

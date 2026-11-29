@@ -808,7 +808,8 @@ answering the one result shape with its own `merge` key (§app.project-services/
   starts first, or no automated tests; a test run tries them, called **Test run of the checks** on
   screen, and a save commits them), the
   operator's only, from the routes and the CLI: no chat may call it, with or without a test run
-  (§app.merge-queue/setup).
+  (§app.merge-queue/setup). It, `merge.try` and Stop Dry Run are refused while the project's queue is
+  switched off (§app.project-services/merge-callers).
 - **Dry runs**: `merge.try` (a branch, by default the caller's own, or a commit, and the release
   check ids to run though unchanged): a dry run of that commit's new or changed merge checks and
   release-only checks in the merge copy, merging and saving nothing; and a verb that stops a running
@@ -908,7 +909,10 @@ caller's folder). For a repository not on the Projects list every verb is refuse
 nothing is recorded or loaded. For a listed project whose merge setup isn't done only `merge.status`
 (its view says it isn't served, §app.merge-queue/view), `merge.setup` (the operator's,
 §app.merge-queue/setup) and `merge.try` (§app.project-setup/trial) are taken; every other verb gets
-that same refusal.
+that same refusal. For a listed project whose queue is switched off, set up or not (§app.merge-queue/switch) only
+`merge.status` is taken (its view says the queue is off); `merge.setup`, `merge.try` and the stop
+verb are refused with "The merge queue is off for this project: turn it on in Settings → Merge Queue first.", and every other
+verb gets the not-served refusal above.
 
 ## §app.project-services/self-host — When the project is Sova itself
 

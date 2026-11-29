@@ -120,7 +120,8 @@ Create is offered in any of the person's own chats, in any project and in any fo
 | Where the chat is | Topics about this computer | Topics about the project |
 |---|---|---|
 | A project with a merge queue | Work | Work, by card and Land |
-| A project with no merge queue | Work | The chat or a worker works on a branch in a worktree, and the chat merges on the person's word; Create says what is missing and offers Set Up with a Chat |
+| A project with no merge queue | Work | The chat or a worker works on a branch in a worktree, and the chat merges on the person's word; Create says what is missing and offers Set Up with a Chat when it says which kind of folder this is, never on a finished branch, which it only names with its commits |
+| A project whose merge queue is off | Work | As with no merge queue, and Create offers nothing to set up or turn on: it tells the person, in the reply where it reads the folder's kind, that the project has no Land, that a branch is theirs to merge on their own word, and that turning the queue back on is theirs, in Settings → Merge Queue |
 | A folder that isn't a project | Work | Create says what is missing and offers Add as Project |
 | A folder that isn't in Git | Work | Create says project changes are made by hand |
 
@@ -207,7 +208,8 @@ included.
   card applied while a branch is checking waits as Save does, saying so on the card, with **Cancel
   Save** in place of Apply and Dismiss. A held Save that then fails says so, with its reason, and keeps
   Cancel Save. A held card settles when the Save is made: Applied, or Dismissed if it is cancelled, on
-  the card or the Settings tab. A queue card refuses what goes by Land, and a project with no queue.
+  the card or the Settings tab. A queue card refuses what goes by Land, a project with no queue, and one whose queue is switched off
+  (§app.merge-queue/switch), whose settings save nothing while it is off.
   A merge queue change in the settings history has no Undo: it is changed back in Settings → Merge Queue.
   Settings the
   queue keeps on this computer apply when the card does. Check commands, the install step, the target
@@ -260,11 +262,12 @@ A change to a project reaches it by a card when it is one settings file, and by 
   touches the main branch itself.
 - **What changes how the project runs goes by Land** when the project has checks, even as one file: a
   card lands with no checks, and Land runs them.
-- **With no queue** the chat merges the same branch on that word, or on the person's plain agreement to
-  its own offer to merge, and with no Git the change is made
-  by hand (§chat.create-mode/where-offered).
-- **The person's word:** their own newest message in that chat, so in a folder with no queue a plain yes
-  to the chat's offer counts. Text from another agent, an Overseer, a
+- **With no queue** (none set up, or the project's queue switched off, §app.merge-queue/served) the
+  chat ends finished work by naming the branch and where its commits are, offers neither Land nor a
+  merge nor a queue setup, and never tells the person what to type or press. It merges the branch
+  plainly when the person asks for it in their own words ("land it" or "merge it" included), and with
+  no Git the change is made by hand (§chat.create-mode/where-offered).
+- **The person's word:** their own newest message in that chat. Text from another agent, an Overseer, a
   baton or a tool isn't that word, and without it the chat doesn't merge. In a folder with no queue this
   is an instruction, not a limit: a chat can't tell another chat's message from the person's, and a
   program holding the token may pass as their word for `worktree land` (§app.access/your-click).

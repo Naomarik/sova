@@ -136,7 +136,7 @@
   "§app.project-setup/proposal": {
     "kind": "behavior",
     "authority": "accepted",
-    "evidence": "unreviewed",
+    "evidence": "verified",
     "requires": [
       "§app.merge-queue/approve",
       "§chat.changes/viewer",
@@ -145,9 +145,9 @@
       "§app.project-runtime/review"
     ],
     "agreed": {
-      "by": "user",
-      "at": "2026-11-22T15:50Z",
-      "source": "pi-session:3c7c31a0-41b4-469e-8e92-be7b5d04e0df#f285ca2b"
+      "by": "naomarik",
+      "at": "2026-11-29T00:55Z",
+      "source": "pi-session:c87ee21a-51ee-41ce-afd9-0fea2fb2ad3d#7cbfcb5b"
     },
     "code": [
       "system-playbooks/project-setup/PLAYBOOK.md",
@@ -175,7 +175,9 @@
       "pi-config/extensions/worktrees/index.ts",
       "server/merge-queue/ingest.ts",
       "src/components/pipeline/SetupOverviewLink.tsx",
-      "src/components/pipeline/PipelineProposal.tsx"
+      "src/components/pipeline/PipelineProposal.tsx",
+      "src/components/PlaybookReview.tsx",
+      "server/merge-queue/card-port.ts"
     ]
   },
   "§app.project-setup/sova": {

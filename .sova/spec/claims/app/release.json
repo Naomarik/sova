@@ -89,12 +89,14 @@
       "src/components/settings/MergeQueueSettings.tsx",
       "src/components/settings/MergeQueueLandHow.tsx",
       "server/merge-queue/run.integration.test.ts",
-      "server/test-cache-guard.test.ts"
+      "server/test-cache-guard.test.ts",
+      "server/merge-queue/switch-off.ts",
+      "server/merge-queue/switch-routes.ts"
     ],
     "agreed": {
-      "by": "operator",
-      "at": "2026-11-20T08:13Z",
-      "source": "pi-session:01a1f626-6a7d-7310-ab0c-516a02f2bec5#b76fd41e"
+      "by": "naomarik",
+      "at": "2026-11-29T00:28Z",
+      "source": "pi-session:c87ee21a-51ee-41ce-afd9-0fea2fb2ad3d#7cbfcb5b"
     }
   },
   "§app.release/deploy": {
@@ -384,9 +386,9 @@
       "server/project-services/release-options.integration.test.ts"
     ],
     "agreed": {
-      "by": "operator",
-      "at": "2026-11-20T08:13Z",
-      "source": "pi-session:01a1f626-6a7d-7310-ab0c-516a02f2bec5#b76fd41e"
+      "by": "naomarik",
+      "at": "2026-11-29T00:28Z",
+      "source": "pi-session:c87ee21a-51ee-41ce-afd9-0fea2fb2ad3d#7cbfcb5b"
     }
   },
   "§app.release/steps": {
@@ -444,12 +446,13 @@
       "src/lib/release-options.test.ts",
       "scripts/e2e-release/ui-flows.ts",
       "server/form-inventory-baseline.test.json",
-      "src/components/pipeline/PipelineReleases.tsx"
+      "src/components/pipeline/PipelineReleases.tsx",
+      "shared/release.ts"
     ],
     "agreed": {
-      "by": "user",
-      "at": "2026-11-22T15:50Z",
-      "source": "pi-session:3c7c31a0-41b4-469e-8e92-be7b5d04e0df#f285ca2b"
+      "by": "naomarik",
+      "at": "2026-11-29T00:28Z",
+      "source": "pi-session:c87ee21a-51ee-41ce-afd9-0fea2fb2ad3d#7cbfcb5b"
     }
   },
   "§app.release/verbs": {

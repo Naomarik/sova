@@ -1984,7 +1984,8 @@ defaults in `server/overseer-store.ts`, and Reset to Defaults puts back exactly 
   choices. Sessions that wait only on their own questions are listed under the card with the
   Overseer's recommendations, not on it. Go never lands a branch: landing is the user's Land or
   typed "land it" (§app.merge-queue/approve), and the Overseer never sends a session the words
-  "land it".
+  "land it". Where a project's queue isn't set up or is switched off (§app.merge-queue/served) there
+  is no Land: the Overseer says only where such a branch is, nothing about landing or merging it.
 - **Tidy Up** (id `tidy`), described as "Finished and stale sessions sorted onto one card to
   archive or keep. Nothing is archived until you apply." Its prompt asks the Overseer to check every
   session started in Sova that isn't archived (its last reply, branch and merge state, uncommitted

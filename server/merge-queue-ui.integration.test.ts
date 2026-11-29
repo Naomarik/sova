@@ -363,6 +363,11 @@ async function open(width: number, hash: string, o: { rows?: SessionWorktreeInfo
       calls.push({ verb: "branch-summary.retry", body: JSON.parse(route.request().postData() ?? "{}") });
       return route.fulfill(json({ ok: true, state: "writing" }));
     }
+    if (p === `/api/merge-queue/projects/${PID}/switch`) {
+      const body = JSON.parse(route.request().postData() ?? "{}") as { on?: boolean };
+      calls.push({ verb: "switch", body });
+      return route.fulfill(json({ on: !!body.on, changed: true }));
+    }
     if (p === "/api/merge-queue/cards") return route.fulfill(json({ cards: url.searchParams.get("session") === SESSION.id ? (o.cards ?? []) : [] }));
     if (p === "/api/insights/session") return route.fulfill(json({ outline: null, compactions: [], teams: [], workers: [], worktrees: moved ? moved(o.rows ?? ALL_ROWS) : (o.rows ?? ALL_ROWS) }));
     if (p === "/api/projects") return route.fulfill(json({ projects: [PROJECT] }));
@@ -751,19 +756,23 @@ for (const width of [1280, 390]) {
       await o.ctx.close();
     });
 
-    test("a paused queue says so in the modal, and a project not set up offers Set Up Queue", async () => {
+    test("a paused queue says so in the modal; a project not set up, or whose queue is off, offers nothing to land or set up", async () => {
       const paused = { ...mergeProject, paused: "the project folder has uncommitted edits" };
       const unset = { ...mergeProject, checks: "unset" as const };
-      const o = await open(width, `#/s/${encodeURIComponent(PATH)}`, { rows: [wt("feat/composer-drafts", { mergeProject: paused }), wt("feat/other", { mergeProject: unset })] });
+      const off = { ...mergeProject, off: true as const };
+      const o = await open(width, `#/s/${encodeURIComponent(PATH)}`, { rows: [wt("feat/composer-drafts", { mergeProject: paused }), wt("feat/other", { mergeProject: unset }), wt("feat/off", { mergeProject: off, mergeServed: undefined })] });
       await o.page.getByRole("button", { name: /^Worktrees: / }).click({ timeout: 20_000 });
       const modal = o.page.getByRole("dialog", { name: "Worktrees" });
       await modal.waitFor();
       assert.match(await words(modal), /The queue is paused: the project folder has uncommitted edits\./);
-      assert.equal(await modal.getByRole("link", { name: "Set Up Queue" }).getAttribute("href"), `#/projects/${PID}/merge-queue`);
-      await rowActionsSized(modal, "Set Up Queue");
-      assert.equal(await modal.getByRole("button", { name: "Land feat/other", exact: true }).count(), 0);
-      // Listed, not set up: it merges plainly (al_1 a5).
-      assert.match(await words(modal.locator('[data-branch="feat/other"]')), /Ready to merge.*Say “land it” in the chat to merge it into master[.]/);
+      assert.equal(await modal.getByRole("link", { name: "Set Up Queue" }).count(), 0);
+      // Listed and not set up, or set up and switched off: Ready to merge, no line telling the user what to type, no Land.
+      for (const b of ["feat/other", "feat/off"]) {
+        assert.equal(await modal.getByRole("button", { name: `Land ${b}`, exact: true }).count(), 0, b);
+        const t = await words(modal.locator(`[data-branch="${b}"]`));
+        assert.match(t, /Ready to merge/, b);
+        assert.doesNotMatch(t, /land it|Ready to land|Set Up Queue/i, b);
+      }
       await noRestartOrLive(o.page, ".wt-queue-modal");
       await o.ctx.close();
     });
@@ -800,7 +809,8 @@ for (const width of [1280, 390]) {
       assert.equal(await words(line("feat/other")), "Tools · merges into main");
       assert.equal(await words(line("feat/done")), "sova · merged into feat/parent");
       assert.match(await words(modal), /sova's queue is paused: you paused it\./);
-      assert.match(await words(modal.locator('[data-branch="feat/plain"]')), /merge it into trunk\./);
+      assert.match(await words(modal.locator('[data-branch="feat/plain"]')), /Ready to merge/);
+      assert.doesNotMatch(await words(modal.locator('[data-branch="feat/plain"]')), /land it/i);
       assert.deepEqual(await modal.locator(".wt-queue-foot-link").allTextContents(), ["View sova's Merge Queue", "View Tools's Merge Queue"]);
       assert.equal(await modal.locator(".wt-queue-foot-link").nth(1).getAttribute("href"), "#/projects/prj_tools/merge-queue");
       await shot(page, `${width}-place-modal-folded`);
@@ -877,15 +887,14 @@ for (const width of [1280, 390]) {
       await o.ctx.close();
     });
 
-    test("a repo off the Projects list (no mergeProject, no mergeServed): no Land, no Ready to land, no Set Up Queue; it reads Ready to merge", async () => {
+    test("a repo off the Projects list (no mergeProject, no mergeServed): no Land, no Ready to land, no Set Up Queue, no line to type; it reads Ready to merge", async () => {
       const o = await open(width, `#/s/${encodeURIComponent(PATH)}`, { rows: [wt("feat/build", { mergeProject: undefined, place: { label: "~/code/build", root: "/w/code/build", target: "main" } })] });
       await o.page.getByRole("button", { name: /^Worktrees: / }).click({ timeout: 20_000 });
       const modal = o.page.getByRole("dialog", { name: "Worktrees" });
       await modal.waitFor();
       const t = await words(modal);
       assert.match(t, /Ready to merge/);
-      assert.match(t, /Say “land it” in the chat to merge it into main[.]/);
-      assert.doesNotMatch(t, /Ready to land|Landing specs|Set Up Queue|Land queues|merge queue/i);
+      assert.doesNotMatch(t, /land it|Ready to land|Landing specs|Set Up Queue|Land queues|merge queue/i);
       assert.equal(await modal.getByRole("button", { name: /^Land / }).count(), 0);
       await o.ctx.close();
     });
@@ -1268,8 +1277,33 @@ for (const width of [1280, 390]) {
       await o.ctx.close();
     });
 
+    test("switched off: the tab says so with Turn On and keeps its Landed history, never Set Up; the project rows keep Merge Branch", async () => {
+      const off = viewOf({ served: false, off: true, state: "idle", current: undefined, checking: [], waiting: [], needsYou: [], needsFix: [] });
+      const o = await open(width, `#/projects/${PID}/merge-queue`, { view: off });
+      const tab = o.page.locator(".mq-tab");
+      await tab.getByText("The merge queue is off for this project.").waitFor({ timeout: 20_000 });
+      const t = await words(tab);
+      assert.match(t, /Its chats merge branches into master themselves when you ask\./);
+      assert.match(t, /feat\/composer-hints/, "the Landed history stays");
+      assert.doesNotMatch(t, /Set Up with a Chat|Not set up|Pause Queue|Change Setup/);
+      await tab.getByRole("button", { name: "Turn on the merge queue" }).click();
+      await until("Turn On sent", () => o.calls.some((c) => c.verb === "switch" && c.body.on === true));
+      await shot(o.page, `${width}-queue-off`);
+      await o.ctx.close();
+      // The project's coding rows: no Land while it's off, Merge Branch in the ⋯ menu.
+      const p = await open(width, `#/projects/${PID}`, { view: off, sessions: [SESSION, codingReady(false), CODING_B] });
+      const cart = p.page.locator(".psess-row", { hasText: "Fix the cart" });
+      await cart.waitFor({ timeout: 20_000 });
+      await until("the queue read", () => p.calls.some((c) => c.verb === "merge.status"));
+      assert.equal(await cart.getByRole("button", { name: /^Land / }).count(), 0);
+      assert.doesNotMatch(await words(cart), /Ready to land/);
+      await cart.getByRole("button", { name: "More for Fix the cart" }).click();
+      assert.equal(await p.page.getByRole("menuitem", { name: "Merge Branch: sova/fix-cart into master" }).count(), 1);
+      await p.ctx.close();
+    });
+
     test("not set up: the coding rows and the playbook run keep Merge Branch", async () => {
-      const o = await open(width, `#/projects/${PID}`, { view: viewOf({ checks: "unset", state: "idle", current: undefined, checking: [], waiting: [], needsYou: [], needsFix: [], recent: [] }), sessions: [SESSION, codingReady(false), CODING_B] });
+      const o = await open(width, `#/projects/${PID}`, { view: viewOf({ checks: "unset", served: false, state: "idle", current: undefined, checking: [], waiting: [], needsYou: [], needsFix: [], recent: [] }), sessions: [SESSION, codingReady(false), CODING_B] });
       const { page } = o;
       const run = page.getByRole("button", { name: "Merge Branch" }).first();
       await run.waitFor({ timeout: 20_000 });

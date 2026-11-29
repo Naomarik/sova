@@ -203,3 +203,37 @@ test("DOM: a visual sits under the summary (the document's) or under the questio
   assert.ok(second > html.indexOf('class="align-q-context"') && second < html.indexOf('class="align-q-options"'), "the question's after its context, before its options");
   assert.ok(!draw(AlignDocCard, { doc: doc() }).includes("align-visual"), "none without one");
 });
+
+test("DOM: a question's links — a chip row after its ask and context, before its options; waits-on chips only on steps an open question shapes", () => {
+  const base = doc();
+  const q = base.questions[0]!;
+  const AT = "2026-02-01T00:00:00.000Z";
+  const linked = doc({
+    findings: [
+      { id: "f1", text: "Idle runs cost more than they return." },
+      { id: "f2", text: "Most runs finish in a minute." },
+    ],
+    questions: [
+      { ...q, context: "Runs cost money.", basedOn: ["f1", "f9"], shapes: ["a2"] },
+      { id: "q4", topic: "Settled", ask: "Which?", recommendation: { choice: "B", why: "w" }, decision: { text: "B", by: "user", at: AT }, basedOn: ["f2"], shapes: ["a1"] },
+    ],
+  });
+  const html = draw(AlignDocCard, { doc: linked });
+  const row = html.indexOf('class="align-q-links"');
+  assert.ok(row > html.indexOf('class="align-q-context"') && row < html.indexOf('class="align-q-options"'), "after the context, before the options");
+  const open = between(html, 'class="align-q-links"', 'class="align-q-options"');
+  assert.match(open, /based on<\/span>[\s\S]*aria-label="Finding f1"[^>]*>f1<\/button>/);
+  assert.ok(!open.includes("f9"), "an id the document lacks draws no chip");
+  assert.match(open, /shapes<\/span>[\s\S]*aria-label="Approach step a2"[^>]*>a2<\/button>/);
+  assert.match(open, /role="dialog"[\s\S]*Finding f1[\s\S]*Idle runs cost more than they return\./, "the popover holds the label and the full text");
+  // The settled question keeps its row, inside its fold.
+  const fold = html.slice(html.indexOf('<details class="align-q-fold"'));
+  assert.match(fold, /class="align-q-body"[\s\S]*class="align-q-links"[\s\S]*aria-label="Finding f2"/);
+  // Only the open question's step waits: a2 has the chip, a1 (shaped by the decided q4) has none.
+  const steps = between(html, "align-approach-list", "</ul>");
+  assert.equal(steps.match(/class="align-link align-link-warn"/g)?.length, 1);
+  assert.match(steps, /a2<\/span><span class="align-approach-text">[\s\S]*waits on q3<\/button>/);
+  assert.match(steps, /Go To q3/);
+  // No links, nothing new: the plain card draws no row and no chip.
+  assert.ok(!draw(AlignDocCard, { doc: base }).includes("align-link"));
+});

@@ -6,6 +6,9 @@ import type { NeedsTone } from "./needs-you-row";
 
 export type { SetupChatView, SetupProposal, SetupProposalFile, SetupStatus, SetupTrial, SetupTrialCheck };
 
+/** A setup proposal's line on a project whose merge queue is switched off. */
+export const OFF_SETUP_LAND_LINE = "Turn the merge queue on to land its setup.";
+
 /** The surfaces that offer the Setup chat. */
 export type SetupSurface = "merge-queue" | "releases" | "deploy" | "settings";
 
@@ -97,6 +100,8 @@ export const trialStale = (p: Pick<SetupProposal, "trial" | "commit">): boolean 
  */
 export function landState(p: SetupProposal): { action: "land" | "merge" | "trial" | "wait"; can: boolean; why?: string; again?: true } {
   const merge = p.served ? "land" : "merge";
+  // Its queue is switched off: no dry run runs and nothing merges through the setup card until it is on again.
+  if (p.off) return { action: "merge", can: false, why: OFF_SETUP_LAND_LINE };
   const sha = p.commit.slice(0, 7);
   if (p.problem) return { action: merge, can: false, why: `The setup on its branch doesn't read: ${p.problem.replace(/[.]\s*$/, "")}.` };
   const t = p.trial && p.trial.commit === p.commit ? p.trial : null;
@@ -118,6 +123,7 @@ export const standsInQueue = <T extends { state: string }>(e: T | undefined): T 
 export function setupRowChip(p: SetupProposal | null | undefined, queued: boolean): { word: string; tone: NeedsTone } {
   if (!p) return { word: "Proposed", tone: undefined };
   if (queued) return { word: "Queued", tone: undefined };
+  if (p.off) return { word: "Queue off", tone: undefined };
   const st = landState(p);
   if (st.action === "wait") return { word: "Running", tone: "accent" };
   if (st.action === "trial") return !trialStale(p) && p.trial?.state === "failed" ? { word: "Failed", tone: "error" } : { word: "Your turn", tone: "warn" };

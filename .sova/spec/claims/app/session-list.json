@@ -234,7 +234,7 @@
       "§chat.worktrees/place"
     ],
     "authority": "accepted",
-    "evidence": "reviewed",
+    "evidence": "verified",
     "code": [
       "src/components/Sidebar.tsx",
       "shared/protocol.ts",
@@ -270,9 +270,9 @@
       "src/lib/branch-place.ts"
     ],
     "agreed": {
-      "by": "user",
-      "at": "2026-11-16T20:30Z",
-      "source": "pi-session:01a16fb8-66ef-7539-b91a-750e70105d42#d1428b4d"
+      "by": "naomarik",
+      "at": "2026-11-29T00:28Z",
+      "source": "pi-session:c87ee21a-51ee-41ce-afd9-0fea2fb2ad3d#7cbfcb5b"
     }
   },
   "§app.session-list/drop-overlay": {

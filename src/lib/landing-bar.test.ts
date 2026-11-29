@@ -320,6 +320,13 @@ test("definition-invalid: its own words, Queue only, no Resume", () => {
   assert.deepEqual(b.top.actions.map((a) => a.label), ["Queue"]);
 });
 
+test("a queue switched off on this computer has no bar, whatever its last view said", () => {
+  const q = queue({ state: "paused", invalid: "$.merge: unknown key", paused: { kind: "definition-invalid", why: "x", at: iso(0) } });
+  assert.ok(bar([proj({ queue: q })]));
+  assert.equal(bar([proj({ queue: { ...q, off: true, served: false } })]), null);
+  assert.equal(bar([proj({ queue: { ...q, off: true } })]), null, "off alone is enough");
+});
+
 test("just landed: ~1 minute, pushed or not, the thread's note word for word; gone after", () => {
   const landed = (pushed: "pushed" | "not-pushed", msAgo: number, why?: string) =>
     queue({ recent: [{ entry: entry({ id: "me_5", branch: "feat/x", state: "landed", landed: { sha: TIP, from: SHA, at: iso(msAgo), pushed, ...(why ? { pushWhy: why } : {}) }, notes: [{ kind: "thread", text: "changes server code; restart Sova to pick it up", at: iso(0) }] }), run: { id: "mr_5", verdict: "passed", startedAt: iso(0) } }] });

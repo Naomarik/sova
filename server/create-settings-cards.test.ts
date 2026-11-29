@@ -28,7 +28,7 @@ const { registerProjectIn } = await import("./projects/spaces");
 const { readPoSettings, projectOverseerPaths } = await import("./project-overseer-store");
 const { OVERSEER_SENDER_HEADER, senderSecret } = await import("./overseer-sender");
 const { disposeAllChats } = await import("./chat-manager");
-const { NO_QUEUE, runCreateSettingsTool } = await import("./create-settings-run");
+const { NO_QUEUE, QUEUE_OFF_NOTE, runCreateSettingsTool } = await import("./create-settings-run");
 const { createSettingsTool } = await import("./create-settings-tool");
 const sova = await import("./sova-settings");
 const { SOVA_SETTING_IDS, SOVA_SETTINGS } = await import("../shared/sova-settings-reference");
@@ -122,6 +122,21 @@ describe("a project's card", async () => {
     assert.ok(!(await said()).includes(NO_QUEUE), "no queue service to ask");
     setQueueCardPort(port(true));
     assert.ok(!(await runCreateSettingsTool(chat(null), { op: "get" })).content[0]!.text.includes(NO_QUEUE), "a folder that isn't a project");
+    setQueueCardPort(was);
+  });
+
+  test("get tells a Create chat when its project's queue is off, never as a queue to set up", async () => {
+    const port = (off: boolean | Error) => ({ settings: async () => null, noQueue: async () => false, queueOff: async () => { if (off instanceof Error) throw off; return off; }, save: async () => ({ state: "waiting" }), models: async () => {}, modelDenial: async () => null }) as never;
+    const said = async () => (await runCreateSettingsTool(chat(pid), { op: "get" })).content[0]!.text;
+    const was = queueCardPort();
+    setQueueCardPort(port(true));
+    const off = await said();
+    assert.ok(off.includes(QUEUE_OFF_NOTE));
+    assert.ok(!off.includes(NO_QUEUE) && !/Set Up/.test(QUEUE_OFF_NOTE), "an off queue is never offered as one to set up");
+    setQueueCardPort(port(false));
+    assert.ok(!(await said()).includes(QUEUE_OFF_NOTE), "a queue that's on");
+    setQueueCardPort(port(new Error("down")));
+    assert.ok(!(await said()).includes(QUEUE_OFF_NOTE), "a failing read says nothing");
     setQueueCardPort(was);
   });
 

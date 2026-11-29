@@ -1063,7 +1063,7 @@ judgement.
   no commits beyond `target`. After it the row says "Merged into <target>" with the time, and the
   merge is a reason for the overseer to look (§app.project-overseer/watch-loop), so it learns the
   branch reached `target` without being told.
-- **Land, once the project's merge queue is set up** (§app/merge-queue). Merge Branch then leaves
+- **Land, once the project's merge queue is set up and on** (§app.merge-queue/served). Merge Branch then leaves
   the ⋯ menu, and **Land** sits on the row while exactly one of its branches reads Ready to land,
   asked first (§app.project-overseer/sessions-list): it approves the branch at the head the row
   showed in the project's merge queue (§app.merge-queue/approve) instead of merging it in the
@@ -1074,7 +1074,9 @@ judgement.
   gone), read Land as for any branch once ready again. Remove from Queue isn't in this menu. The queue's refusals are shown under the row as Merge
   Branch's are. A project whose queue isn't set up keeps Merge Branch as above, and its Merge Queue
   tab shows the note "No merge queue settings are set up for this project" with Set Up with a Chat
-  (§app.merge-queue/setup). A project whose definition doesn't parse
+  (§app.merge-queue/setup). A project whose queue is switched off (§app.merge-queue/switch) keeps
+  Merge Branch in a branch's ⋯ menu the same way, with no Land, and switching it back on brings Land
+  back on the next read. A project whose definition doesn't parse
   counts as set up: its rows show Land, so a branch that fixes the file can get in.
 - **Merged is read from git.** Whether a row's branch is merged is decided from git on every branch
   read of the page, by the worktrees extension's own probe (§chat.worktrees/tool): merged when the
@@ -1136,6 +1138,8 @@ that holds:
   page's needs-you amber (warn), a subtle tint, never a filled band;
 - **Working** ("{n} sessions"): its turn runs or its workers do;
 - **Ready to land**: one of its branches is ready to land, in line, checking or stuck in the queue;
+  in a project the queue doesn't serve (not set up, or switched off) this group is **Ready to merge**
+  and its branch reads "Ready to merge", never "Ready to land", with no Land;
   its count says how many are each, each session counted once by its best ("1 ready · 1 stuck");
   within it, ready first, then checking, in line by place, stuck;
 - **Landed** ("{n} sessions"): it has branches and every one landed; closed when the page opens,
@@ -1203,7 +1207,8 @@ kept in reach. Copy: §design.copy-deck/project-sessions.
 
 ## §app.project-overseer/ready-branch-popover — A ready branch's summary from the Sessions tab
 
-On the Sessions tab (§app.project-overseer/sessions-list), a branch that reads Ready to land, whose
+On the Sessions tab (§app.project-overseer/sessions-list), a branch that reads Ready to land (so only
+in a project whose merge queue is set up and on, §app.merge-queue/served), whose
 chat tracks it (its `worktrees` entry, §chat.worktrees/entry) and whose folder is there, has its
 name as a button, with a chevron after it; a ready branch the chat doesn't track keeps its green dot and words, its name plain
 text. A click or tap opens a popover under the name (above it when only that side has room); at

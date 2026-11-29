@@ -330,7 +330,7 @@ describe("merge.respond: who may answer", () => {
       k.run.set(() => ({ verdict: "failed", blame: "branch", why: "unit tests failed" }));
       const call = merger({
         queues: k.queues,
-        served: { isListed: () => true, served: async () => true, bareView: async () => { throw new Error("every root here is served"); } },
+        served: { isOff: () => false, isListed: () => true, served: async () => true, bareView: async () => { throw new Error("every root here is served"); } },
         rootOf: async (p) => (p.startsWith(k.repo.scratch) ? k.repo.root : null),
         isThreadChat: (root, sid) => root === k.repo.root && sid === "thread-1",
         isReviewerChat: (sid) => sid === "reviewer-1",

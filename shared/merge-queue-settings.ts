@@ -75,6 +75,9 @@ export interface MergeFixedValues {
 export interface MergeQueueSettings {
   /** The target's commit the project-file values come from. */
   at: string;
+  /** The project's merge queue is switched off on this computer: the settings show read-only and no save is taken
+   *  (MergeQueueView.off). Additive. */
+  off?: true;
   /** The main checkout's .sova/project.json isn't the target's (an edit not committed yet). */
   projectFileDiffers: boolean;
   /** Why saves are refused now ("Commit or discard the edit in the project folder first"). */

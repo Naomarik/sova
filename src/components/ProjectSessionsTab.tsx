@@ -14,7 +14,7 @@ import { showSummaries } from "../lib/summary-line";
 import { summaryLineOf, summaryTitleOf } from "../lib/summary-row";
 import {
   ageWords,
-  GROUP_NAME,
+  groupName,
   groupCount,
   groupSessions,
   isFinished,
@@ -105,7 +105,7 @@ export function SessionsTab(props: {
         return {
           position: q.position,
           landedAt: q.landed?.at,
-          row: queueRow({ status: "active", exists: true, readiness: undefined, branch, queue: q, ...(queue.setUp() ? { mergeServed: true as const } : {}) }),
+          row: queueRow({ status: "active", exists: true, readiness: undefined, branch, queue: q, ...(queue.served() ? { mergeServed: true as const } : {}) }),
         };
       });
       const lastActive = Date.parse(s?.lastActiveAt ?? row.createdAt) || 0;
@@ -407,11 +407,11 @@ export function SessionsTab(props: {
               </button>
             )}
           </Show>
-          <Show when={gestures().remove !== false || (!queue.setUp() && gestures().merge !== false)}>
+          <Show when={gestures().remove !== false || (!queue.served() && gestures().merge !== false)}>
             <ActionMenu label={`More for ${title()}`} title="More" icon="more">
               {(menu) => (
                 <>
-                  <Show when={!queue.setUp() && gestures().merge !== false}>
+                  <Show when={!queue.served() && gestures().merge !== false}>
                     <menu.Item
                       label="Merge Branch"
                       aria={`Merge Branch: ${row().branch} into ${row().target}`}
@@ -605,9 +605,9 @@ export function SessionsTab(props: {
           const counts = () => groupCount(g.key, g.items.map((v) => v.facts.stages));
           if (g.key !== "landed")
             return (
-              <section class="psess-group" data-group={g.key} aria-label={GROUP_NAME[g.key]}>
+              <section class="psess-group" data-group={g.key} aria-label={groupName(g.key, queue.served())}>
                 <div class="psess-gside">
-                  <h3 class="psess-gname">{GROUP_NAME[g.key]}</h3>
+                  <h3 class="psess-gname">{groupName(g.key, queue.served())}</h3>
                   <span class="psess-gcount">{counts()}</span>
                 </div>
                 <RowList items={g.items} />

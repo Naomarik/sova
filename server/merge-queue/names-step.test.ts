@@ -215,7 +215,7 @@ describe("who may answer", () => {
       const thread = "thread-1";
       const call = merger({
         queues: k.queues,
-        served: { isListed: () => true, served: async () => true, bareView: async () => { throw new Error("served"); } },
+        served: { isOff: () => false, isListed: () => true, served: async () => true, bareView: async () => { throw new Error("served"); } },
         rootOf: async (p) => (p.startsWith(k.repo.scratch) ? k.repo.root : null),
         isThreadChat: (root, sid) => root === k.repo.root && sid === thread,
         names: async (_q, action) => ({ action, summary: "ok" }),

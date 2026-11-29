@@ -83,17 +83,20 @@ test("a remote target's path is never written from our home", () => {
   assert.equal(f.copy, "/home/u/wt");
 });
 
-test("the links: one project reads as ever, several are each named, once each; a repo off the list has none", () => {
-  const a = { mergeProject: { id: "prj_a" }, place: { label: "AmalMoney" } };
-  const b = { queue: { project: "prj_b" }, place: { label: "Tools" } };
+test("the links: one project reads as ever, several are each named, once each; a repo the queue doesn't serve has none", () => {
+  const a = { mergeServed: true as const, mergeProject: { id: "prj_a" }, place: { label: "AmalMoney" } };
+  const b = { mergeServed: true as const, queue: { project: "prj_b" }, place: { label: "Tools" } };
   const off = { place: { label: "~/code/x" } };
-  assert.deepEqual(queueLinksOf([off]), []);
+  // A listed project with no merge setup, or with its queue switched off (a landed entry kept): no link either.
+  const unset = { mergeProject: { id: "prj_c" }, place: { label: "C" } };
+  const switchedOff = { mergeProject: { id: "prj_d", off: true as const }, queue: { project: "prj_d" }, place: { label: "D" } };
+  assert.deepEqual(queueLinksOf([off, unset, switchedOff]), []);
   assert.deepEqual(queueLinksOf([off, a, a]).map((l) => l.label), ["View Merge Queue"]);
   assert.deepEqual(queueLinksOf([a, off, b, a]).map((l) => l.label), ["View AmalMoney's Merge Queue", "View Tools's Merge Queue"]);
   assert.match(queueLinksOf([a, b])[1]!.href, /prj_b/);
   // A new page on an older server (no place): a folder's name, or no name, but never the raw id.
-  const oldA = { mergeProject: { id: "prj_a", root: "/w/amal" } };
-  const oldB = { queue: { project: "prj_b" } };
+  const oldA = { mergeServed: true as const, mergeProject: { id: "prj_a", root: "/w/amal" } };
+  const oldB = { mergeServed: true as const, queue: { project: "prj_b" } };
   assert.deepEqual(queueLinksOf([oldA, oldB]).map((l) => l.label), ["View amal's Merge Queue", "View Merge Queue"]);
 });
 

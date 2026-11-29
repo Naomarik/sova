@@ -52,6 +52,7 @@ import { type Git, isAncestor, realGit as queueGit, revParse } from "../merge-qu
 import type { ProjectQueue, ReleaseQueueEvent } from "../merge-queue/queue";
 import type { LandingReleaseCut } from "../../shared/merge-queue";
 import { MergeFailure } from "../merge-queue/queue";
+import { resolveTarget } from "../merge-queue/served";
 import { changelogSection } from "../updates/check";
 import { callerTag, type Caller } from "./engine";
 
@@ -83,6 +84,8 @@ export const FROM_CHAT = "a chat's script never acts as the operator on a releas
 export const REPORTS_FROM_THREAD = "reports come from the release chat's own tool, never the operator's route";
 export const SESSION_NEVER = "a coding session never starts or asks for a release: tell the operator in your report";
 export const NOT_INITIALIZED = "releases aren't set up for this project: Set Up with a Chat on its Releases tab (the release section of .sova/project.json and its playbook's release.json)";
+/** release.start of a project whose merge queue is switched off (al_1 q6): a release lands through the queue. */
+export const QUEUE_OFF = "Turn the merge queue on to release: Settings → Merge Queue.";
 export const ASK_INSTEAD = "ask for it instead: release.request {why} raises it for the operator";
 
 /** What a cancelled release's chat is told after its turn was stopped. */
@@ -115,6 +118,9 @@ export interface ReleaserDeps {
   dir: string;
   /** The project's queue (loaded). */
   queue(root: string): Promise<ProjectQueue>;
+  /** The project's merge queue is switched on on this computer (server/merge-queue/switch.ts); absent: on. A release
+   *  needs it on (al_1 q6); while it is off nothing here loads its queue. */
+  queueOn?: (root: string) => boolean;
   /** The project root holding a path, when it is a project. */
   rootOf(path: string): Promise<string | null>;
   /** The definition at a ref (the queue target's tip). */
@@ -383,11 +389,35 @@ export class Releaser {
     return p;
   }
 
+  /** The project's merge queue is switched off here (no release starts; its queue isn't loaded for a read). */
+  private queueOff(root: string): boolean {
+    try {
+      return !!this.deps.queueOn && !this.deps.queueOn(root);
+    } catch {
+      return false;
+    }
+  }
+
+  /** The queue's target and its head; with the queue off, read from Git as the queue reads it, no queue loaded. */
+  private async targetOf(root: string): Promise<{ target: string; head: string | null }> {
+    if (!this.queueOff(root)) {
+      const q = await this.deps.queue(root);
+      return { target: q.target, head: await q.targetHead() };
+    }
+    const target = await resolveTarget(this.git, root, this.deps.definitionAt);
+    return { target, head: await revParse(this.git, root, `refs/heads/${target}`) };
+  }
+
   // ---- the verbs --------------------------------------------------------------------------------
 
   /** Why a pushing project's Publish would be held now (the queue's own push rule: no private names file yet), or null. */
   async refreshPushBlock(root: string): Promise<string | null> {
     let why: string | null = null;
+    // A project whose queue is off publishes nothing (no release starts there): nothing to hold, no queue loaded.
+    if (this.queueOff(root)) {
+      this.pushBlocks.set(root, null);
+      return null;
+    }
     try {
       const q = await this.deps.queue(root);
       const d = await q.declared();
@@ -524,8 +554,8 @@ export class Releaser {
 
   /** The release section and manifest, read from the queue target's tip (as merge is). */
   async settingsAt(root: string): Promise<{ target: string; head: string | null; def: ProjectDef | null; settings: ReleaseDecl | null; manifest: ReleaseManifest | null; problem?: string }> {
-    const q = await this.deps.queue(root);
-    const head = await q.targetHead();
+    const q = await this.targetOf(root);
+    const head = q.head;
     if (!head) return { target: q.target, head: null, def: null, settings: null, manifest: null, problem: `${q.target} has no commit` };
     const at = await this.deps.definitionAt(root, head);
     if (!at.def) {
@@ -547,6 +577,7 @@ export class Releaser {
   // ---- start ----------------------------------------------------------------------------------------
 
   private async start(root: string, req: Req, caller: Caller): Promise<{ changed: boolean; report: ReleaseReport }> {
+    if (this.queueOff(root)) throw new ReleaseFailure("release-refused", QUEUE_OFF);
     const s = await this.settingsAt(root);
     if (!s.settings) throw new ReleaseFailure("release-refused", s.problem ?? NOT_INITIALIZED);
     if (!s.manifest) throw new ReleaseFailure("release-refused", s.problem ?? "the release playbook's manifest is missing");
@@ -1264,7 +1295,7 @@ export class Releaser {
 
   async view(root: string): Promise<ReleaseView> {
     const s = await this.settingsAt(root);
-    const q = await this.deps.queue(root);
+    const off = this.queueOff(root);
     const open = this.openRecord(root);
     const last = this.lastRecord(root);
     const history = s.settings ? await this.history(root, s.settings) : [];
@@ -1283,11 +1314,12 @@ export class Releaser {
       history,
       latest,
       landingsSince: count && count.code === 0 ? Number(count.stdout.trim()) || 0 : null,
-      target: q.target,
+      target: s.target,
       remote: pushes,
       gates: open ? this.gatesOf(open) : null,
       quiet: open ? this.quietOf(open) : null,
       note: this.savedNote(root),
+      ...(off ? { queueOff: true as const } : {}),
       manifest: s.manifest,
       landingChecks: Array.isArray(s.def?.merge?.checks) ? s.def.merge.checks.filter((c) => !c.optional).map((c) => ({ id: c.id, label: c.label, ...(s.manifest?.checks?.[c.id]?.minutes !== undefined ? { minutes: s.manifest.checks[c.id]!.minutes! } : {}) })) : [],
       next: s.settings?.scheme === "semver" ? nextVersions(latest ? (history.find((h) => h.tag === latest)?.version ?? null) : null) : null,
@@ -1303,8 +1335,9 @@ export class Releaser {
     const open = this.openRecord(root);
     const last = this.lastRecord(root);
     if (!open && !last) return null;
-    const q = await this.deps.queue(root);
-    const d = await q.declared();
+    const q = await this.targetOf(root);
+    // With the queue off, the definition is read from Git at the target's head (no queue is loaded for it).
+    const d = this.queueOff(root) ? (q.head ? await this.deps.definitionAt(root, q.head) : { def: null }) : await (await this.deps.queue(root)).declared();
     const pushes = d.def?.merge?.push !== false && (await this.git(["remote"], root)).stdout.split("\n").includes("origin");
     const slim = (r: ReleaseRecord | null): ReleaseRecord | null => (r ? { ...r, steps: r.steps.map(({ detail: _d, ...s }) => s) } : null);
     return {

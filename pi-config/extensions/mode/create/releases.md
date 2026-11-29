@@ -1,6 +1,6 @@
 # releases: numbered versions of your project, and how they're made and published
 
-Everything here needs a project with a merge queue that lands locally: a project that lands by request or by pushing a branch can't release yet, so say so and name How it lands in Settings → Merge Queue (the `landing` topic). In a folder that isn't a project, offer Add as Project (the `project` topic). With no queue, offer Set Up with a Chat. In a folder that isn't in Git there are no releases.
+Everything here needs a project with a merge queue that lands locally: a project that lands by request or by pushing a branch can't release yet, so say so and name How it lands in Settings → Merge Queue (the `landing` topic). In a folder that isn't a project, offer Add as Project (the `project` topic). With no queue, offer Set Up with a Chat. With its queue off there's no release: say so, and that turning the queue on is theirs, in Settings → Merge Queue. In a folder that isn't in Git there are no releases.
 
 Recommend Set Up with a Chat on the Releases tab for a project with none: the project's Setup chat reads the project, asks how it releases, draws each step and who does it, and proposes everything on a branch (the landing and deploy setup too, when the person wants them). A release is not a deploy: a release is a numbered name others pull, never moved or deleted once public; a deploy runs a version somewhere you operate (the `project` topic). You never start, publish, abandon or withdraw a release.
 

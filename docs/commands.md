@@ -13,9 +13,9 @@ up here. `server/commands-inventory.test.ts` holds all of it, exact both ways. T
 
 | What | Count |
 | --- | ---: |
-| Routes registered | 714 |
-| Routes a catalogue entry points at | 250 |
-| Catalogue entries | 324 |
+| Routes registered | 715 |
+| Routes a catalogue entry points at | 251 |
+| Catalogue entries | 325 |
 | Class: Peer protocol | 54 |
 | Class: Auth | 8 |
 | Class: Share pages | 0 |
@@ -220,6 +220,7 @@ up here. `server/commands-inventory.test.ts` holds all of it, exact both ways. T
 | `project.merge-queue.models.set` | Change Review Model | changes | `PUT /api/merge-queue/projects/:project/models` | admin |
 | `project.merge-queue.settings.save` | Save Queue Setting | changes | `POST /api/merge-queue/projects/:project/settings` | admin |
 | `project.merge-queue.settings.cancel` | Cancel Waiting Save | changes | `DELETE /api/merge-queue/projects/:project/settings/pending` | admin |
+| `project.merge-queue.switch.set` | Turn Merge Queue On or Off | changes | `POST /api/merge-queue/projects/:project/switch` | admin |
 | `project.folder.list` | Open Folder | looks | `GET /api/folders/list` | sessions |
 | `project.folder.read` | Read Folder File | looks | `GET /api/folders/read` | sessions |
 | `project.merge-queue.update-local-main` | Update Local Main | changes | `POST /api/merge-queue/projects/:project/update-local-main` | admin |
@@ -1020,6 +1021,7 @@ Approving a schedule or a draft spec, the Overseer's permits and their revoke: a
 | `DELETE /api/merge-queue/projects/:project/settings/pending` | admin | `project.merge-queue.settings.cancel` |
 | `GET /api/merge-queue/projects/:project/setup-history` | sessions | `project.merge-queue.setup-history` |
 | `GET /api/merge-queue/projects/:project/setup-map` | sessions | `project.merge-queue.setup-map` |
+| `POST /api/merge-queue/projects/:project/switch` | admin | `project.merge-queue.switch.set` |
 | `POST /api/merge-queue/projects/:project/update-local-main` | admin | `project.merge-queue.update-local-main` |
 | `GET /api/merge-queue/run-logs` | sessions | `project.merge-queue.run-logs` |
 | `POST /api/merge-queue/run-logs/clean` | admin | `project.merge-queue.run-logs.clean` |

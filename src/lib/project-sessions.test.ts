@@ -7,6 +7,7 @@ import {
   type BranchState,
   GROUP_ORDER,
   groupCount,
+  groupName,
   groupSessions,
   OLD_DAYS,
   recordedBranchState,
@@ -150,6 +151,18 @@ test("a branch reads from its chat's own worktree row where the chat tracks it; 
   assert.deepEqual(sessionBranches({ branch: null }, undefined, none), []);
 });
 
+test("a finished branch where the queue doesn't serve (not set up, switched off): Ready to merge, no Land", () => {
+  const none = () => undefined;
+  const tracks = (mergeProject: Record<string, unknown>) => ({
+    branches: [{ path: "/w/x", branch: "feat/x", status: "active" as const, exists: true, mergeProject }],
+    readiness: { badge: "ready", since: 0, trees: [{ path: "/w/x", branch: "feat/x", state: "ready", landing: { state: "ready", commit: "abc" } }] },
+  });
+  for (const p of [{ target: "master", checks: "unset" }, { target: "master", checks: "declared", off: true }]) {
+    const [b] = sessionBranches({ branch: null }, tracks(p) as never, none);
+    assert.deepEqual([b!.stage, b!.word, b!.land], ["ready", "Ready to merge", undefined], JSON.stringify(p));
+  }
+});
+
 test("a branch's name opens its summary only when Ready to land and tracked; an open summary keeps its button whatever the branch becomes", () => {
   const STAGES: BranchStage[] = ["ready", "in-line", "checking", "stuck", "landed", "done", "other"];
   for (const stage of STAGES)
@@ -218,4 +231,10 @@ test("a session with a branch and none still live is finished: Landed, whether i
   // No branch at all is not finished.
   assert.equal(sessionGroup(idle([]), NOW), "idle");
   assert.equal(sessionGroup(idle([], NOW - 30 * DAY), NOW), "old");
+});
+
+test("the Ready group's heading: Ready to land where the queue serves the project, Ready to merge elsewhere", () => {
+  assert.equal(groupName("ready", true), "Ready to land");
+  assert.equal(groupName("ready", false), "Ready to merge");
+  assert.equal(groupName("working", false), "Working");
 });

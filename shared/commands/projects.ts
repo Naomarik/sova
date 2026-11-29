@@ -133,6 +133,21 @@ const MERGE_SETTINGS: CommandEntry[] = [
     meshNeed: "admin",
   },
   {
+    id: "project.merge-queue.switch.set",
+    label: "Turn Merge Queue On or Off",
+    summary: "Switch a project's merge queue on or off, on this computer; turning it off with branches in line needs confirm and removes them from the queue.",
+    effect: "changes",
+    params: {
+      project: mqProject,
+      on: { type: "boolean", description: "On (true) or off (false)", in: "body", required: true },
+      confirm: { type: "boolean", description: "Removing the branches in line is confirmed", in: "body" },
+    },
+    route: { method: "POST", path: "/api/merge-queue/projects/:project/switch" },
+    sessionKey: null,
+    sessionFile: "never",
+    meshNeed: "admin",
+  },
+  {
     id: "project.folder.list",
     label: "Open Folder",
     summary: "The files of one folder of a project at a commit, or of one of Sova's own folders; read only, never run.",

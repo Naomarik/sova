@@ -2,7 +2,7 @@
 > Part of the Sova design spec · [overview](../design/overview.md)
 
 Each project the merge queue **serves** (§app.merge-queue/served: on Sova's Projects list, with its
-merge setup done) has one **merge queue**, owned by Sova and worked mechanically. It is the only way
+merge setup done and its queue switched on) has one **merge queue**, owned by Sova and worked mechanically. It is the only way
 a branch reaches that project's target branch (`master`; `main` where the project's definition or
 repository says so). Every other repository has no queue at all: its chats merge into its main
 branch plainly, with git (§chat.worktrees/tool). The one exception is the queue's own settings
@@ -54,31 +54,46 @@ Sova's own merge thread restarts Sova after landings that change its server code
 left to check, and holds new starts while the thread asks it to (§app.merge-queue/empty).
 
 Batching ("test up to N branches together") is a per-project setting fixed at 1 and not shown.
-There is no trial phase and no switch: a served project's queue is how its branches land.
+There is no trial phase. A set-up project's queue is how its branches land while it is on; its one
+switch, kept on this computer, turns it off (§app.merge-queue/switch), and then its chats merge
+plainly, as in any repository the queue doesn't serve.
 
 ## §app.merge-queue/served — Which projects the queue serves
 
-One rule decides whether a repository goes through the merge queue. It is **served** when both hold:
+One rule decides whether a repository goes through the merge queue. It is **served** when all three
+hold:
 - its main checkout is the folder of a project on Sova's Projects list that isn't archived; a
   repository that is only a git folder, or that carries its own `.sova/project.json`, is not
   enough;
-- and its merge setup is done: the `.sova/project.json` at the target's head declares checks (a
+- its merge setup is done: the `.sova/project.json` at the target's head declares checks (a
   `merge` section's checks or `"none"`, or a test command, §app.merge-queue/checks), or it is there
-  but doesn't parse, which is a broken setup said as such, never bypassed (§app.merge-queue/setup).
+  but doesn't parse, which is a broken setup said as such, never bypassed (§app.merge-queue/setup);
+- and its queue is switched on (§app.merge-queue/switch). Every project's queue starts on.
 
-A listed project without a merge setup, and every repository not on the list, is **not served**: it
-merges plainly, and nothing refuses it. Its chats merge a branch into its main branch with git when
+So a repository is in one of four cases, and the rule tells them apart: **not a registered
+project** (not on the list, or archived), **registered and switched off** (whatever its setup),
+**registered and on but not set up**, and **served**. Only a served one has Land, Ready to land, Landing specs, a queue card or any prompt
+to land. A switched-off queue never reads as not set up: it offers no Set Up Queue or Set Up with a
+Chat, its setup and dry-run verbs (`merge.setup`, `merge.try` and Stop Dry Run) are refused with
+"The merge queue is off for this project: turn it on in Settings → Merge Queue first.", and its Merge Queue tab shows that
+it is off, with **Turn On** (§app.merge-queue/view).
+
+Every repository that isn't served (one of the first three cases) merges plainly, and nothing
+refuses it. Its chats merge a branch into its main branch with git when
 the user asks or agrees, with no prompt beyond the sandbox's usual confirm, and the user's typed
 "land it" or "merge it" makes the chat merge the branch into the main branch itself, spec drafts
 made official in the same step (§chat.worktrees/tool). For it Sova makes no queue record, go-ahead,
 queue card, merge thread, merge copy or `[merge-queue]` message, offers no Land, and reads no
-Ready to land or Landing specs (§chat.worktrees/ready-to-land).
+Ready to land or Landing specs (§chat.worktrees/ready-to-land). A registered project's branches
+still get their summary bullets and their facts line, whether its queue is on, off or never set up
+(§app.merge-queue/branch-summary); a repository that isn't a registered project gets neither.
 
 **One answer, read at the moment of a merge.** Sova's server works the rule out and keeps the
 answer in `<state root>/merge-served.json`: each served repository's main checkout and its target.
 It writes the file at every start, before it takes any typed go-ahead, and again whenever the
 answer changes (a project added to the list, removed or archived, a setup saved, a target whose
-definition changed). A chat reads it afresh at each merge or "land it", never once at its start,
+definition changed, a queue switched off or on): a switched-off project's repository leaves the
+file at once, so the next merge in it is a plain one. A chat reads it afresh at each merge or "land it", never once at its start,
 so a project listed or set up while the chat is open takes effect at its next merge. Every chat Sova
 starts is told its server's state root. A chat Sova doesn't run treats every repository as not served. A
 chat Sova runs with no state root reads as served, and one that finds the file missing or
@@ -93,8 +108,78 @@ sentence, "not a project the merge queue serves: merge it into main from the cha
 verb's error `unsupported`), and leaves no record behind: asking never creates a queue for it.
 
 **Leftover records.** A queue record on disk for a repository that isn't served (one made before
-this rule, or a project since removed from the list) is never loaded at start-up: Sova neither runs it nor feeds
-it go-aheads, and leaves the file as it is.
+this rule, a project since removed from the list, or one whose queue is switched off) is never
+loaded at start-up: Sova neither runs it nor feeds it go-aheads, and leaves the file as it is. A
+queue switched off while Sova runs is unloaded the same way (§app.merge-queue/switch).
+
+## §app.merge-queue/switch — Turning a project's merge queue off and on
+
+Each registered project's merge queue has one switch, **Merge queue** on or off, kept on this computer
+beside the queue's other settings kept here (never in `.sova/project.json`), so flipping it makes no
+commit, changes nothing in the repository and applies at once. Every project's queue starts on. The
+switch is in the head of Settings → Merge Queue for that project, tagged **This computer**
+(§app.merge-queue/settings), and a switched-off project's Merge Queue tab has **Turn On**
+(§app.merge-queue/view). Like Pause, it passes only on the user's own click in Sova's page
+(§app.access/your-click): a chat, a script, a card's command, an Overseer or the merge thread is
+refused with where to click ("A chat can't turn the merge queue on or off: turn it yourself in
+Settings → Merge Queue."; the Overseer's: "Only you turn a project's merge queue on or off: the
+Overseer can't."), and nothing changes. It is a catalogue command, `project.merge-queue.switch.set`
+("Turn Merge Queue On or Off", §app/commands), over `POST /api/merge-queue/projects/<project>/switch`.
+Turning it on deletes what it kept, so an absent record reads on.
+
+**Turning it off.** With nothing in line it flips at once. With branches in line (waiting, checking,
+with their chat, or waiting for the user's decision), it asks first, "Turn off the merge queue?", counting them (from the queue's records when it isn't
+loaded) and naming each, and those with a request open on the host ("{branch}'s request stays open
+on the host."; "a's and b's requests stay open on the host."; "a's, b's, and c's requests stay open
+on the host."): "2 in line, 1 checking.
+Turning it off stops the check running now and takes them out of line. Their branches, commits and
+spec drafts stay, and turning it back on doesn't put them back in line." ("…takes them out of line."
+with none checking; "it" for one branch), with **Cancel**, which takes focus (Escape too), and **Turn
+Off Queue**. A chat or script calling the route gets the server's own words instead: "2 in line, 1
+checking: turning the merge queue off removes them from the queue and stops the check that runs;
+their branches, commits and drafts stay. Confirm it (confirm: true)." Only once confirmed it:
+- stops the running check, resetting the merge copy and leaving the target where it was, and stops
+  a running dry run; a dry run still waiting for the merge copy never starts, and its chat hears "The
+  dry run of {branch} at {sha} that waited for the merge copy won't start: the user switched the merge
+  queue off. Nothing ran and nothing failed.";
+- ends every approval, as Remove from Queue does (§app.merge-queue/after-approval), with the reason
+  "merge queue switched off" and the activity line "Removed from the queue at {sha}: the merge queue
+  was switched off.": its chat's card gets a final Removed revision, requests not yet delivered to a
+  chat are dropped, and nothing is deleted (branches, folders, commits, drafts and run logs all stay);
+- keeps the queue's Landed history;
+- tells each chat whose branch was in line, as a hidden line at its next turn that starts no turn:
+  "The user switched this project's merge queue off, so {branch} left its line at {sha}; nothing of
+  the branch was deleted. Branches here no longer land through the queue." (with a request open on
+  the host, after "deleted.": "Its request stays open on the host ({url}); nothing there was
+  closed.");
+- leaves every request already open on the host (§app.merge-queue/requests) open and untouched;
+- and unloads the queue: no run starts, and no merge thread wake or typed go-ahead reaches it, while
+  it is off.
+
+A flip says what it did: "Turned the merge queue on.", "Turned the merge queue off." or "Turned the
+merge queue off and took {n} branches out of line." A refusal shows under the switch in the
+server's words.
+
+The switch is refused, nothing changed, while a release of the project is open (§app.release/checks):
+"A release is open for this project: finish or cancel it before turning the merge queue off.", and
+while a settings save waits (§app.merge-queue/settings-save): "A settings save is waiting to land:
+wait for it, or cancel it, before turning the merge queue off." If the turn-off itself fails, the
+queue stays on: "The merge queue couldn't be turned off ({why}); it is still on."
+
+**While it is off** the project isn't served (§app.merge-queue/served): its chats merge branches
+into its target themselves when the user asks, no screen offers Land or reads Ready to land, and its
+settings show read only (§app.merge-queue/settings). It never reads as not set up: nothing offers to
+set it up, and its branches keep their summaries and facts (§app.merge-queue/branch-summary).
+
+**Turning it on** brings Land and the queue's notes back; it never queues anything again (an entry
+a crash left in line is removed the same way first): a branch
+the switch took out lands only by a new Land or a newly typed "land it". Each chat hears its
+repository's landing note at its next turn (§chat.worktrees/landing-note).
+
+**Everywhere at once.** A flip reaches every screen with no reload: the session list, the session
+pane, the Worktrees window and its composer control, the project page and the landing bar follow it
+on the click, and no kept reading (of the setup, the queue's view or the served answer) stands in
+its way. The next merge or "land it" in any chat reads the new answer (§app.merge-queue/served).
 
 ## §app.merge-queue/approve — Approving a branch
 
@@ -210,7 +295,8 @@ lands, the user removes it, or it waits for the user's decision; Remove from Que
 ## §app.merge-queue/after-approval — After approval: one Land stands, and taking it back
 
 **After approval: one Land stands.** The user's one Land stands until the branch lands, the user
-removes it, or it waits for the user's decision (§app.merge-queue/standing-approval). It covers the
+removes it, the user switches the project's queue off (which ends every approval, deleting nothing,
+§app.merge-queue/switch), or it waits for the user's decision (§app.merge-queue/standing-approval). It covers the
 fix commits and draft fixes the branch's chat makes while working the queue's requests, once the
 merge thread confirms each changes only what was asked; nothing else.
 - **A new commit that isn't a checked fix** (work the user asked for meanwhile, or anything the
@@ -254,8 +340,8 @@ Sova's page (§app.access/your-click).
 ## §app.merge-queue/standing-approval — One Land covers the checked fixes
 
 The user's Land (or typed "land it") is a **standing approval**: it stands until the branch lands,
-the user removes it (Remove from Queue), or it waits for the user's decision
-(§chat.merge-queue/decision), and while it stands the user never presses Land again for it.
+the user removes it (Remove from Queue, or switching the project's queue off,
+§app.merge-queue/switch), or it waits for the user's decision (§chat.merge-queue/decision), and while it stands the user never presses Land again for it.
 
 **What it covers: checked fixes only.** A **fix** is what the branch's chat changes while working a
 request the queue sent it (§chat.merge-queue/requests): commits it makes for that request, spec
@@ -1514,6 +1600,16 @@ fast-forwarded, never forced, and refused while it has uncommitted changes
 (§app.project-runtime/merge); from then on the queue serves the project, and its branches land
 through it. A project with no `.sova/project.json` yet gets one on that branch.
 
+**A switched-off queue is not "not set up" either.** A project whose queue is switched off, set up or not
+(§app.merge-queue/switch) offers no Set Up with a Chat or Set Up Queue anywhere; `merge.setup`,
+`merge.try` and Stop Dry Run are refused for it with "The merge queue is off for this project: turn it on in Settings → Merge Queue first.", and in Settings → Merge Queue Change Setup's place reads "Turn the queue on to change its setup."; the
+Merge Queue tab and the Releases tab show no Change Setup while it is off. Its setup branches'
+rows read no dry run state (no Needs a dry run, no Run Dry Run) while it is off, and a setup branch's
+Merge Branch (on its Setup card or the project page) is disabled, its proposal card saying "Turn
+the merge queue on to land its setup." and its Needs you row reading **Queue off**, and the server
+refuses it: "Turn the merge queue on to change
+this project's setup (Settings → Merge Queue): a setup branch merges only after a passing dry run."
+
 `merge.setup` stays as the operator's own verb (§app.project-services/merge-verbs): no chat may call
 it, with or without a test run. Its run of the checks before a save is called **Test run of the
 checks** on screen, never a dry run, which is only a setup branch's (§app.project-setup/trial).
@@ -1548,8 +1644,14 @@ up, branches land here only through the queue.", with
 §app.project-setup/start). While a setup branch is proposed or the Setup chat is working, the tab
 shows the proposal, its newest dry run and the chat's state in that banner's place
 (§app.project-setup/proposal). **Held** and **Retired** (below) show under it as well, as two plain
-sections, since retirement covers every listed project. For a project it serves, it
-shows, top to bottom:
+sections, since retirement covers every listed project. While a project's queue is switched
+off (§app.merge-queue/switch), set up or not, the tab shows its head, "Merge queue" with an **Off** chip, and one
+banner in the view's place, titled "The merge queue is off for this project." with "Its chats merge
+branches into {target} themselves when you ask.", and **Turn On**; under it a **Landed** section
+keeps the queue's history (its health summary, its search and the landed rows; with none, "Nothing
+has landed through the queue yet."). It offers no Set Up with a Chat, no Land and no Ready to land
+list. For a
+project it serves, it shows, top to bottom:
 
 - **The strip**: the target at its commit at the card's left, and "Pushed to origin", the commit
   `origin` has for it (§app.merge-queue/push), with **Pushed**, **Not pushed** or **No remote**,
@@ -1562,7 +1664,7 @@ shows, top to bottom:
   held: private names not set up yet."), or, when the target is ahead of `origin` with no why given,
   "Not pushed yet: goes out with the next landing." When a check is red on the target alone, a line
   says so: "Red on {target} alone: {check}". Nothing about live state, and no Restart control.
-- **The queue's head**: its state (Idle, Running, Paused, Not set up, Definition invalid; **Frozen
+- **The queue's head**: its state (Idle, Running, Paused, Not set up, Off, Definition invalid; **Frozen
   for a
   release** while a release holds it and it isn't paused), **Queue Settings**, **Change Setup**
   (§app.project-setup/start), **Queue Overview**, which opens the queue's own screen
@@ -1928,7 +2030,7 @@ to fit its panel counts as at its bottom, and keeps following as it grows past i
 stops following; scrolling back to the end resumes it.
 
 Every action here is a catalogue command: Land, Remove from Queue,
-Pause, Resume, Accept, Land Anyway, Try Again, Start Fresh, Clear, Clear All, Run Dry Run, Run Dry
+Pause, Resume, Turn On (§app.merge-queue/switch), Accept, Land Anyway, Try Again, Start Fresh, Clear, Clear All, Run Dry Run, Run Dry
 Run Again and Stop Dry Run over the merge verbs (§app.project-services/merge-verbs), Fix and Fix in
 New Chat (§app.merge-queue/fix), Update Local Main, Publish and a
 branch summary's Try Again over the queue's own routes, which the merge thread can't call, and
@@ -2310,7 +2412,9 @@ first view at the bare address). It opens from **Queue Overview** in the Merge Q
 and Activity**; while the project has a Setup chat
 (§app.project-setup/chat), its head has **Back to Setup Chat**. Everything on it is read from the setup in force, the queue, the runs'
 plans and events (§app.merge-queue/plan, §app.merge-queue/activity) and the history; it changes
-nothing by itself.
+nothing by itself. While the project's queue is switched off (§app.merge-queue/switch) the screen
+leads with the Merge Queue tab's off banner and **Turn On**, offers no Clean Run, and its queue reads
+"Nothing in the queue: it is off for this project."
 
 **Its head.** The project and its target; a **Merge queue** / **Releases** scope switch; one line of
 where things stand ("{n} branches in the queue · {n} landing now · {n} waiting for you · {n} landed
@@ -2356,10 +2460,16 @@ release in progress), the release **Proposal** while the Setup chat changes the 
 
 ## §app.merge-queue/branch-summary — What a branch does, in a few bullets
 
-**Each branch row of a project the merge queue serves (§app.merge-queue/served) says what the branch
-does in up to 5 short bullets, written in the background for every branch on the Merge Queue tab's Ready
-to land list (§app.merge-queue/view) once its chat is idle, and for every branch approved at a
-commit.** A repository the queue doesn't serve gets no bullets.
+**Each branch row of a registered project (on the Projects list and not archived,
+§app.merge-queue/served) says what the branch does in up to 5 short bullets, whether the project's
+queue is on, switched off or never set up: written in the background once its chat is idle, for every branch on
+the Merge Queue tab's Ready to land list (§app.merge-queue/view) of a served project, for every
+branch whose work is finished at its head in a project with no queue, and for every branch approved
+at a commit.** Its rows keep
+their facts line too ("3 commits · +40 −2 · 2d ago") with no queue, counted against where its
+branches merge (the queue's target when it isn't set up, the worktree tool's target while it is off).
+The background sweep of the Ready to land list runs only for served projects. A repository that isn't a
+registered project gets no bullets.
 
 - **What they say.** Plain words, most important first: what the branch adds, changes or fixes. They
   never name files or commit ids. A small branch may get 1 or 2.
@@ -2367,7 +2477,8 @@ commit.** A repository the queue doesn't serve gets no bullets.
   (§app.settings-dialog/summaries): its Primary, then its Fallback when the Primary can't run or
   gives nothing usable; never the Session titles model. Settings → Models' switch applies as it does
   to the summary line: a model turned off there is skipped.
-- **When.** Every branch on the Ready to land list gets bullets for its commit once
+- **When.** Every branch on the Ready to land list (with no queue: every branch whose chat says its
+  work is finished at that commit, §chat.worktrees/ready-to-land) gets bullets for its commit once
   the chat that owns it (§app.merge-queue/owner) is idle; a branch with no known chat, or whose chat
   is archived, counts as idle. Not at every commit: while its chat works, the row keeps the bullets
   it has. A sweep in the background does it, whether or not anyone is looking: about 30 seconds
@@ -2415,8 +2526,8 @@ commit.** A repository the queue doesn't serve gets no bullets.
 
 ## §app.merge-queue/landing-bar — The landing bar in the sidebar foot
 
-While a merge queue or an open release on **this computer** has something to show, the sidebar foot
-carries one **landing bar**, directly above its other rows (above the host filter row while the mesh
+While a served merge queue (§app.merge-queue/served: switched on) or an open release on **this
+computer** has something to show, the sidebar foot carries one **landing bar**, directly above its other rows (above the host filter row while the mesh
 is on, else above Usage, §app.insights/sidebar-foot). With nothing to show it is not drawn at all, and
 the foot is as before. It covers this computer's projects only, never a peer's.
 
@@ -2490,7 +2601,8 @@ busy projects add no count to the row: the hover card says "{n} more project bus
 projects busy"), and the detail lists every busy project, one line each.
 
 **Right at page open.** The bar is right the moment the page opens and after every reconnect: the page
-reads one small summary of every served project's queue and open release from the server (catalogue
+reads one small summary of every served project's queue and open release from the server (a
+project whose queue is switched off is left out of it, and the bar drops it on the switch's click) (catalogue
 entry `project.merge-queue.landing-summary`, `GET /api/merge-queue/landing-summary`, effect `looks`),
 then follows the session feed's merge-queue and release frames for every project
 (§app.merge-queue/view, §app.release/tab).
@@ -2730,6 +2842,12 @@ time, picked in its head from the projects that aren't archived (opened any othe
 the heading stays on one line beside the picker at every width, the picker giving way. A row's tag
 (**Project file**, **This computer**, **Set by Sova**) is a small tag at its own width: at the row's
 end, or under its value once a narrow screen stacks the row, never stretched across it.
+First in the project's area, the tab has the project's **Merge queue** switch, On or Off, tagged
+**This computer** (§app.merge-queue/switch). While it is off, the groups show read only under one line, "The
+merge queue is off for this project. Its chats merge branches into {target} themselves when you
+ask.", nothing on them can be changed or saved (no switches, no How it lands choice, no model
+Change), and in Change Setup's place the head says "Turn the
+queue on to change its setup."
 A project the queue doesn't serve yet (its merge setup isn't done) shows, in place of the groups, the
 Merge Queue tab's own words, "No merge queue settings are set up for this project", "Until they
 are, its chats merge branches into {target} themselves when you ask.", what the queue does and what
@@ -2816,7 +2934,10 @@ these: they are the operator's, here.
 
 Only a project the queue serves saves anything here: on one it doesn't serve yet, a save, a model
 pick or cancelling a waiting save is refused with "not a project the merge queue serves: merge it
-into main from the chat" (its setup comes first, §app.merge-queue/setup).
+into main from the chat" (its setup comes first, §app.merge-queue/setup). A project whose queue is
+switched off saves nothing either: its settings are read only until it is turned on
+(§app.merge-queue/switch), and a save waiting when it would be turned off keeps the switch from
+turning off until that save is made or cancelled.
 
 A setting kept on this computer (the models, How it lands when kept there) saves as it is picked,
 with no commit, and applies from the next review, the next fresh merge thread or the next approval

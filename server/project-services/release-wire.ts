@@ -3,6 +3,7 @@ import type { AttentionItem } from "../../shared/protocol";
 import type { ReleaseRecord, ReleaseView } from "../../shared/release";
 import type { ProjectDef } from "../../shared/project-contract";
 import type { MergeQueues, ReleaseQueueEvent } from "../merge-queue/queue";
+import { queueSwitch } from "../merge-queue/switch";
 import { type ReleaseAttention, Releaser } from "./release";
 import { RELEASE_THREAD_PROFILE } from "../../shared/fixed-names";
 
@@ -56,6 +57,8 @@ export async function startReleaser(d: ReleaseWireDeps): Promise<Releaser> {
   const r = new Releaser({
     dir: join(d.stateRoot, "project-services", "release"),
     queue: (root) => d.queues().get(root),
+    // A release needs the project's merge queue on (al_1 q6): the switch kept on this computer.
+    queueOn: (root) => queueSwitch(join(d.stateRoot, "merge-queue")).isOn(root),
     rootOf: d.rootOf,
     definitionAt: d.definitionAt,
     projectIdOf: d.projectIdOf,

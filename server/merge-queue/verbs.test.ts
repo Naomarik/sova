@@ -68,7 +68,7 @@ describe("the verbs and who may call them", () => {
     const delivered: ReviewAnswer[] = [];
     const call = merger({
       queues: k.queues,
-      served: { isListed: () => true, served: async () => true, bareView: async () => { throw new Error("every root here is served"); } },
+      served: { isOff: () => false, isListed: () => true, served: async () => true, bareView: async () => { throw new Error("every root here is served"); } },
       rootOf: async (p) => (p.startsWith(k.repo.scratch) ? k.repo.root : null),
       isThreadChat: (root, sid) => root === k.repo.root && sid === thread,
       reviewerOf: (run) => (run === "mr_0rev" ? reviewer : null),

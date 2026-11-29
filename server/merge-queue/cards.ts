@@ -347,7 +347,7 @@ export class MergeCards {
   }
 
   /** An outcome: a new revision at the chat's end, then its hidden line or its wake. Once per (entry, kind, run). */
-  async outcome(kind: MergeCardOutcome | "explained", e: MergeEntry, extra: { run?: MergeRun; root?: string; request?: MergeChatRequest } = {}): Promise<void> {
+  async outcome(kind: MergeCardOutcome | "explained" | "switched-off", e: MergeEntry, extra: { run?: MergeRun; root?: string; request?: MergeChatRequest } = {}): Promise<void> {
     if (!e.session) return;
     const session = e.session;
     // Its review card first: the request's folded row comes below it (§chat.merge-queue/review-card).
@@ -390,8 +390,9 @@ export class MergeCards {
         const fixes = await this.fixesOf(root, e).catch(() => undefined);
         setOpt(card, "fixesLanded", fixes?.length ? fixes : undefined);
       }
-      // Remove from Queue: the card's last revision; a later Land of the branch moves the same card on.
-      if (kind === "removed") {
+      // Remove from Queue (or the project's queue switched off): the card's last revision; a later Land of the branch
+      // moves the same card on.
+      if (kind === "removed" || kind === "switched-off") {
         card.removed = true;
         try {
           this.deps.dropRequests?.(e.id);
@@ -399,11 +400,13 @@ export class MergeCards {
           this.deps.log?.(`[merge-queue] ${e.id}'s requests not dropped: ${err instanceof Error ? err.message : err}`);
         }
       }
-      card.revisions.push(this.revision(card, kind, after, run || undefined));
+      card.revisions.push(this.revision(card, kind === "switched-off" ? "removed" : kind, after, run || undefined));
       rec.done[key] = this.iso();
       let wake: string | null = null;
-      if (LINE_KINDS.includes(kind)) rec.lines.push({ key, at: this.iso(), text: lineText(kind as "landed" | "drafts-changed", e, card) });
-      if (WAKE_KINDS.includes(kind)) {
+      if (LINE_KINDS.includes(kind as MergeCardOutcome)) rec.lines.push({ key, at: this.iso(), text: lineText(kind as "landed" | "drafts-changed", e, card) });
+      // The queue switched off: the chat's model hears it once, at its next turn; no turn starts.
+      if (kind === "switched-off") rec.lines.push({ key, at: this.iso(), text: noticeText("switched-off", e) });
+      if (WAKE_KINDS.includes(kind as MergeCardOutcome)) {
         // The queue's request (§chat.merge-queue/requests): its own words when it recorded one, else today's notice.
         wake = extra.request ? requestText(extra.request) : wakeText(kind === "sent-back" ? "sent-back" : "needs-fix", e, extra.run);
         // Pending in the same write as done[key]: a stop before the chat takes it leaves it to become the hidden line.

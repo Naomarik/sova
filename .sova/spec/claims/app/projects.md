@@ -286,8 +286,9 @@ listening ports, both below); it lands nothing and changes nothing.
   that project, the one it already keeps for the Merge Queue tab and the landing bar
   (§app.merge-queue/view, §app.merge-queue/landing-bar): its `Ready to land` list, its
   waiting and checking entries, its Checking now check and estimates, and whether a release holds
-  it. A project the queue doesn't serve (not listed, or its merge setup not done, as the queue
-  last named its served projects) reads `unserved`: nothing is read for it and no queue is made. A
+  it. A project the queue doesn't serve (not listed, its merge setup not done, or its queue switched
+  off, as the queue last named its served projects; a flip of the switch is read at once, never
+  after the shared answer's 10 s) reads `unserved`: nothing is read for it and no queue is made. A
   served project whose queue has kept no view yet (after Sova starts) reads `reading`, and the
   read starts that queue's view once, in the background, deduped with any read already running;
   once kept, the view is kept up to date as every other kept view is, with no Merge Queue tab

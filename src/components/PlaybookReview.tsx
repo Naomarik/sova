@@ -188,7 +188,7 @@ function PlainMergeRunButton(props: {
       {(l) => (
         <span class="playbook-review-act">
           <Show
-            when={queue.setUp()}
+            when={queue.served()}
             fallback={
               <button type="button" class={`button button-sm button-primary${props.class ? ` ${props.class}` : ""}`} aria-disabled={busy() ? "true" : undefined} onClick={() => void go()}>
                 {l()}
@@ -240,7 +240,7 @@ export function PlaybookReviewBanner(props: { projectId: string; runtime: Projec
         const queue = createProjectQueue(() => props.projectId);
         const words = () => {
           const w = reviewBanner(run());
-          return queue.setUp() && run().hash ? { ...w, body: `Read it, then land it: it's checked on ${run().target} first.` } : w;
+          return queue.served() && run().hash ? { ...w, body: `Read it, then land it: it's checked on ${run().target} first.` } : w;
         };
         return (
           <div class="project-archive-confirm">

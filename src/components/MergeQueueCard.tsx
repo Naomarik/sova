@@ -430,9 +430,12 @@ function Body(props: { data: QueueCard; readOnly?: boolean }) {
             )}
           </For>
         </Show>
-        <a class="button button-sm button-ghost" href={projectTabHref(d().project, "merge-queue")}>
-          View Merge Queue
-        </a>
+        {/* Its project's queue switched off: no way into the queue from the chat. */}
+        <Show when={!d().off}>
+          <a class="button button-sm button-ghost" href={projectTabHref(d().project, "merge-queue")}>
+            View Merge Queue
+          </a>
+        </Show>
       </div>
       <Show when={reviewing() && session && d().landed}>
         <ChangesDialog scope={{ kind: "merge", sessionPath: session!.path, repoPath: d().root, sha: d().landed!.sha }} cwd={session!.cwd} onClose={() => setReviewing(false)} />

@@ -106,7 +106,7 @@
   "§app.projects/home-glance": {
     "kind": "behavior",
     "authority": "accepted",
-    "evidence": "reviewed",
+    "evidence": "verified",
     "code": [
       "server/projects/glance.ts",
       "server/projects/glance.test.ts",
@@ -141,9 +141,9 @@
       "§app.project-services/adopt"
     ],
     "agreed": {
-      "by": "user",
-      "at": "2026-11-10T10:52Z",
-      "source": "pi-session:01a1c4f0-984c-7287-92e3-568db48c8f91#e123a0b1"
+      "by": "naomarik",
+      "at": "2026-11-29T00:55Z",
+      "source": "pi-session:c87ee21a-51ee-41ce-afd9-0fea2fb2ad3d#7cbfcb5b"
     }
   },
   "§app.projects/home-memory-bar": {

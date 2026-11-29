@@ -12,7 +12,8 @@ import "./MergeQueueLandHow.css";
  * project file's. Picking a different way asks where to keep it (this computer, or the project file through the
  * settings save) before anything changes; Land never offers a one-off choice (q4).
  */
-export function MergeQueueLandHow(props: { project: string; target: string; settings: { how?: LandHowSetting } | undefined; editBlocked?: string; onSaved(): void }) {
+/** `readOnly`: the project's queue is switched off: the way it lands shows, nothing changes it. */
+export function MergeQueueLandHow(props: { project: string; target: string; settings: { how?: LandHowSetting } | undefined; editBlocked?: string; readOnly?: boolean; onSaved(): void }) {
   const s = (): LandHowSetting => props.settings?.how ?? { effective: "local", from: "default" };
   const [picked, setPicked] = createSignal<LandHow | null>(null);
   const [where, setWhere] = createSignal<"computer" | "project">("computer");
@@ -78,7 +79,7 @@ export function MergeQueueLandHow(props: { project: string; target: string; sett
         <span class="mqs-value mq-landhow-effect" data-testid="landhow-in-effect">
           {inEffectWords(s())}
         </span>
-        <Show when={s().from === "computer"} fallback={<span class="mqs-tag">{s().from === "project" ? "Project file" : "Set by Sova"}</span>}>
+        <Show when={s().from === "computer" && !props.readOnly} fallback={<span class="mqs-tag">{s().from === "project" ? "Project file" : "Set by Sova"}</span>}>
           <button type="button" class="button button-sm button-ghost" disabled={busy()} aria-busy={busy() ? "true" : undefined} onClick={() => void clear()}>
             Clear Override
           </button>
@@ -90,7 +91,7 @@ export function MergeQueueLandHow(props: { project: string; target: string; sett
         class="mq-landhow-choices"
         value={chosen()}
         options={LAND_HOWS.map((how) => ({ value: how, label: HOW_LABEL[how], hint: HOW_HINT[how] }))}
-        disabled={busy()}
+        disabled={busy() || !!props.readOnly}
         onChange={(how) => {
           setPicked(how === s().effective ? null : (how as LandHow));
           setError(null);

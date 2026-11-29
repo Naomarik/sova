@@ -5313,7 +5313,7 @@ export interface SessionBranchRow {
   /** Its repo is one the merge queue serves (SessionWorktreeInfo.mergeServed). */
   mergeServed?: true;
   /** Its project's merge setup as the ready row words it (SessionWorktreeInfo.mergeProject, cut). */
-  mergeProject?: Pick<import("./merge-queue").WorktreeMergeProject, "target" | "checks" | "invalid">;
+  mergeProject?: Pick<import("./merge-queue").WorktreeMergeProject, "target" | "checks" | "invalid" | "off">;
   /** The shared answer (WorktreeReadiness.left), for a row no readiness of this chat's covers too. */
   left?: "nothing" | "drafts";
   draftsLeft?: number;

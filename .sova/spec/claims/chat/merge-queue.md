@@ -363,6 +363,8 @@ that line stays as it was: none is added to it. While queued it says "starts in 
   rewritten one), the card lists them ("Fixes that landed with your Land:", each commit's short id
   and subject), and says when drafts were re-pinned (§app.merge-queue/standing-approval). Land Again
   stays, for work after the landing.
+- **While the project's queue is switched off** (§app.merge-queue/switch), a card offers no View
+  Merge Queue and no Land Again, a landed one included; switching the queue on brings them back.
 
 What it shows on the host, while the queue works it with the chat, and at a decision, and which
 actions it offers, is §chat.merge-queue/card-states.

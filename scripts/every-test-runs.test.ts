@@ -3,8 +3,10 @@
 // each pi-config extension's entry scripts (`<ext>/test.mjs`, `<ext>/tests/*.mjs` that no other code file
 // names: a helper is named by what loads it). What runs them:
 //   - Sova's runner (scripts/run-tests.mjs): the files its GLOBS match;
-//   - a wrapper it runs: a file those globs match that names the test's repo-root path (quoted segments
-//     joined by commas count: join(REPO, "scripts", "install.test.sh"));
+//   - a wrapper it runs: a file those globs match whose code holds the test's repo-root path as a whole
+//     string literal (a FILES entry, runNodeTests(["x.test.mjs"]); quoted segments joined by commas count:
+//     join(REPO, "scripts", "install.test.sh")). Comments, a test's own name and a longer string around
+//     the path never count;
 //   - a pi-config extension suite: its line in pi-config/README.md's Tests block, and what its runner
 //     scripts load (string literals naming an existing file; a runner filtering `.test.ts` names loads every
 //     `*.test.ts` in the extension folder and in each subfolder it names);
@@ -49,6 +51,16 @@ export function runnerGlobs(text: string): string[] {
 
 /** A file's text with quoted path segments joined (`"a", "b.mjs"` reads as `a/b.mjs`). */
 const joined = (text: string) => text.replace(/["'`]\s*,\s*["'`]/g, "/");
+/** Code, not comments: a comment that mentions a path doesn't run or load it. A comment starts at a line's start or
+ *  after a space or punctuation, never inside a path (`"playbooks/*\/tests"` or `"http://x"` hold no comment). */
+const uncommented = (t: string) => t.replace(/(^|[\s;,(){}[\]])\/\*[\s\S]*?\*\//gm, "$1").replace(/(^|\s)\/\/.*$/gm, "$1");
+/** The path-shaped string literals of a file's code, raw and with quoted segments joined: a whole literal of path
+ *  characters between two of the same quote (so a stray quote elsewhere can't shift the pairing), never a test's or
+ *  suite's name. */
+export function codeLiterals(text: string): Set<string> {
+  const code = uncommented(text).replace(/\b(?:test|it|describe|suite)(?:\.\w+)?\(\s*(["'`])[^"'`\n]*\1/g, "");
+  return new Set([code, joined(code)].flatMap((t) => [...t.matchAll(/(["'`])([\w./@+-]+)\1/g)].map((m) => m[2] ?? "")));
+}
 
 /** What a pi-config extension suite reaches: the files its Tests-block commands name, and what they load. */
 export function suiteReach(root: string, readme: string): Set<string> {
@@ -102,8 +114,6 @@ export function extensionEntries(files: string[], text: (f: string) => string): 
   const named = new Set<string>();
   const nameRe = (c: string) => new RegExp(`(?:^|[^\\w.-])${c.slice(c.lastIndexOf("/") + 1).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`);
   const res = new Map(candidates.map((c) => [c, nameRe(c)]));
-  // Code, not comments: a comment that mentions a script doesn't load it.
-  const uncommented = (t: string) => t.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|\s)\/\/.*$/gm, "$1");
   for (const f of code) {
     const t = uncommented(text(f));
     for (const c of candidates) if (c !== f && res.get(c)!.test(t)) named.add(c);
@@ -115,7 +125,7 @@ describe("every test runs somewhere", () => {
   const files = repoFiles();
   const globs = runnerGlobs(read("scripts/run-tests.mjs"));
   const byRunner = files.filter((f) => globs.some((g) => globRe(g).test(f)));
-  const wrapperText = byRunner.map((f) => joined(read(f))).join("\n");
+  const wrapperPaths = new Set(byRunner.flatMap((f) => [...codeLiterals(read(f))]));
   const suites = suiteReach(ROOT, read("pi-config/README.md"));
   const tests = [...new Set([...files.filter(isTestFile), ...extensionEntries(files, read)])].sort();
   const list: Entry[] = JSON.parse(read("scripts/run-by-hand-tests.json")).files;
@@ -124,7 +134,7 @@ describe("every test runs somewhere", () => {
     globs.some((g) => globRe(g).test(f)) ? "Sova's runner"
     : suites.has(f) ? "an extension suite"
     : OTHER_RUNNERS.some((o) => globRe(o.files).test(f)) ? "a merge check"
-    : wrapperText.includes(f) ? "a wrapper"
+    : wrapperPaths.has(f) ? "a wrapper"
     : null;
 
   test("the inputs are real: the runner's globs, the extension suites, the test files", () => {
@@ -140,6 +150,16 @@ describe("every test runs somewhere", () => {
     assert.equal(runner("pi-config/extensions/sandbox/tests/naive.mjs"), "an extension suite", "sandbox's run.mjs names its suites");
     assert.equal(runner("pi-config/extensions/llm-inflight/tests/pi-e2e.mjs"), "an extension suite", "llm-inflight's runner imports it");
     assert.equal(runner("scripts/install.test.sh"), "a wrapper");
+  });
+
+  test("a wrapper names its file in code: a comment, a test's name or a longer string never counts", () => {
+    const f = "services/whatsapp/test/zz-example.test.mjs"; // no such file: this guard's own literals run nothing
+    assert.ok(codeLiterals(`const FILES = [\n  "${f}",\n];`).has(f), "a FILES entry");
+    assert.ok(codeLiterals(`runNodeTests(["${f}"]);`).has(f), "a runNodeTests argument");
+    assert.ok(codeLiterals('spawnSync("bash", [join(REPO, "scripts", "install.test.sh")]);').has("scripts/install.test.sh"), "joined segments");
+    assert.ok(codeLiterals(`const g = "playbooks/*/tests/*.test.mjs";\nconst FILES = ["${f}"];\n/** a comment */`).has(f), "a glob's /* opens no comment");
+    for (const text of [`// ${f}`, `/* ${f} */`, `/**\n * runs ${f}\n */`, `const x = 1; // ${f}`, `test("${f}", () => {});`, `describe('${f}', () => {});`, `const why = "${f} needs baileys";`])
+      assert.ok(!codeLiterals(text).has(f), `not from: ${text}`);
   });
 
   test("each test file has a runner, or is on the run-by-hand list", () => {

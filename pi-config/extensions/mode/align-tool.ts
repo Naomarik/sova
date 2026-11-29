@@ -69,7 +69,7 @@ A call applies its ops in order to ONE alignment, atomically: if any op is inval
 The user's answers: decide each question they answered, in their words; accept only the questions they told you to take your recommendation on (accept_all only when they said it for every open one); leave every other question open. Never set status implementing while a question is open.
 
 Example: start one.
-{"ops": [{"op": "create", "title": "Nightly export", "summary": "Export orders to the warehouse each night.", "findings": ["Orders table has 40M rows"], "approach": ["Add an export job", "Upload to S3"], "questions": [{"topic": "Format", "ask": "CSV or Parquet?", "options": [{"label": "CSV", "tradeoff": "readable, large"}, {"label": "Parquet", "tradeoff": "compact, needs tooling"}], "recommendation": {"choice": "Parquet", "why": "the warehouse reads it natively"}}]}]}
+{"ops": [{"op": "create", "title": "Nightly export", "summary": "Export orders to the warehouse each night.", "findings": ["Orders table has 40M rows"], "approach": ["Add an export job", "Upload to S3"], "questions": [{"topic": "Format", "ask": "CSV or Parquet?", "options": [{"label": "CSV", "tradeoff": "readable, large"}, {"label": "Parquet", "tradeoff": "compact, needs tooling"}], "recommendation": {"choice": "Parquet", "why": "the warehouse reads it natively"}, "basedOn": ["f1"], "shapes": ["a1"]}]}]}
 
 Example: the user replied "q2: weekly is fine; take your rec on q4", and asked to upload to GCS instead. q1 and q3 stay open.
 {"doc": "al_3", "ops": [{"op": "decide", "q": "q2", "decision": "Weekly"}, {"op": "accept", "qs": ["q4"]}, {"op": "edit", "id": "a2", "text": "Upload to GCS"}]}`;
@@ -89,6 +89,14 @@ const S = (description?: string, extra: Record<string, unknown> = {}) => Type.St
 const Strict = { additionalProperties: false } as const;
 
 const QID = S('A question id, e.g. "q3".', { pattern: "^q[1-9][0-9]*$" });
+const BasedOn = (edit: boolean) =>
+	Type.Array(S('A finding id, e.g. "f2".', { pattern: "^f[1-9][0-9]*$" }), {
+		description: `The findings this question rests on, by id (in a create, f1 is the first finding listed). Each must exist in the alignment by the end of the call.${edit ? " Replaces the list; [] removes it." : ""}`,
+	});
+const Shapes = (edit: boolean) =>
+	Type.Array(S('An approach step id, e.g. "a3".', { pattern: "^a[1-9][0-9]*$" }), {
+		description: `The approach steps the answer to this question shapes, by id (in a create, a1 is the first step listed). Each must exist in the alignment by the end of the call.${edit ? " Replaces the list; [] removes it." : ""}`,
+	});
 const Option = Type.Object(
 	{ label: S("The choice, short."), tradeoff: S('What happens if the user picks this, in one plain line: what they will see, what it costs and what it buys (e.g. "Old rows are deleted for good; the export runs twice as fast").') },
 	Strict,
@@ -112,6 +120,8 @@ const questionSchema = (visual: boolean) =>
 			context: Type.Optional(S("What the user needs to know to answer it (optional).")),
 			options: Type.Optional(Type.Array(Option, { description: "The real choices, each with a one-line consequence of picking it (optional)." })),
 			recommendation: Recommendation,
+			basedOn: Type.Optional(BasedOn(false)),
+			shapes: Type.Optional(Shapes(false)),
 			...(visual ? { visual: Type.Optional(Visual) } : {}),
 		},
 		Strict,
@@ -160,6 +170,8 @@ const opSchemas = (visual: boolean): Record<AlignOpName, { description: string; 
 			context: Type.String({ description: 'New context; "" removes it.' }),
 			options: Type.Array(Option, { description: "Replaces all options; [] removes them." }),
 			recommendation: Recommendation,
+			basedOn: BasedOn(true),
+			shapes: Shapes(true),
 		},
 	},
 	edit_rejected: {
@@ -168,7 +180,7 @@ const opSchemas = (visual: boolean): Record<AlignOpName, { description: string; 
 	},
 	edit_doc: { description: "Change the alignment's title and/or summary.", fields: { title: S(), summary: S() } },
 	remove: {
-		description: "Delete findings, approach steps, rejected alternatives or technical notes. Questions are dropped instead (drop_question).",
+		description: "Delete findings, approach steps, rejected alternatives or technical notes; a removed finding or step leaves every question's links too. Questions are dropped instead (drop_question).",
 		fields: { ids: Type.Array(S(undefined, { pattern: "^[faxt][1-9][0-9]*$" }), { description: 'e.g. ["f2", "a4"].', minItems: 1 }) },
 	},
 	decide: {

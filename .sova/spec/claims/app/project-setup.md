@@ -336,7 +336,12 @@ commit ("The branch has a newer commit than the one shown: look again."); Land o
 passing dry run runs one first, and Merge Branch refuses it (§app.project-setup/land-gate). On a project the queue serves, the approval
 lands through the queue, which checks the branch with the target's current checks
 (§app.merge-queue/checks), and its new checks take effect once it lands; on one it doesn't serve, it
-merges the branch into the target, and from then on the queue serves the project. Sova never moves
+merges the branch into the target, and from then on the queue serves the project. On a project
+whose queue is switched off (§app.merge-queue/switch) neither is offered: the proposal's button is
+disabled, its card reading "The setup chat proposes this on its branch. Turn the merge queue on to
+land its setup.", its Needs you row reads **Queue off**,
+and Merge Branch is refused with "Turn the merge queue on to change this project's setup (Settings →
+Merge Queue): a setup branch merges only after a passing dry run." Sova never moves
 the target itself for it. Only the operator can do it, from their own page on this computer: it is
 refused to every chat, both Overseers and any script ("Only the user merges the Setup chat's
 proposal. Ask them to press Merge Branch or Land on its card. Nothing was merged."). The user's own

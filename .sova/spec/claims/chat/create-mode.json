@@ -47,12 +47,14 @@
     "evidence": "verified",
     "code": [
       "pi-config/extensions/mode/create/project.md",
-      "pi-config/extensions/mode/create/landing.md"
+      "pi-config/extensions/mode/create/landing.md",
+      "pi-config/extensions/mode/create/overview.md",
+      "pi-config/extensions/mode/create/guide.test.ts"
     ],
     "agreed": {
-      "by": "user",
-      "at": "2026-11-04T06:59Z",
-      "source": "pi-session:5b3349ca-a4e6-4bb7-8a78-16e639eb61df#40d50679"
+      "by": "naomarik",
+      "at": "2026-11-29T00:28Z",
+      "source": "pi-session:c87ee21a-51ee-41ce-afd9-0fea2fb2ad3d#7cbfcb5b"
     }
   },
   "§chat.create-mode/computer-files": {
@@ -263,7 +265,7 @@
       "§mesh.peers/grants"
     ],
     "authority": "accepted",
-    "evidence": "reviewed",
+    "evidence": "verified",
     "code": [
       "server/project-settings-tool.ts",
       "server/project-settings.ts",
@@ -300,8 +302,8 @@
     ],
     "agreed": {
       "by": "naomarik",
-      "at": "2026-11-19T07:07Z",
-      "source": "pi-session:682ac9e0-ebd2-4ad7-8dad-6ccfdc7d16ce#5344d2b5"
+      "at": "2026-11-29T00:40Z",
+      "source": "pi-session:c87ee21a-51ee-41ce-afd9-0fea2fb2ad3d#7cbfcb5b"
     }
   },
   "§chat.create-mode/sova-extensions": {
@@ -338,12 +340,17 @@
       "pi-config/extensions/mode/create/shared.md",
       "pi-config/extensions/mode/create/project.md",
       "pi-config/extensions/mode/create/landing.md",
-      "pi-config/extensions/mode/create/releases.md"
+      "pi-config/extensions/mode/create/releases.md",
+      "pi-config/extensions/mode/create/guide.test.ts",
+      "server/create-settings-run.ts",
+      "server/create-settings-cards.test.ts",
+      "server/modes/golden/cases/c06-create.json",
+      "server/modes/golden/cases/c13-create-align-spec.json"
     ],
     "agreed": {
-      "by": "user",
-      "at": "2026-11-04T06:58Z",
-      "source": "pi-session:5b3349ca-a4e6-4bb7-8a78-16e639eb61df#40d50679"
+      "by": "naomarik",
+      "at": "2026-11-29T00:28Z",
+      "source": "pi-session:c87ee21a-51ee-41ce-afd9-0fea2fb2ad3d#7cbfcb5b"
     }
   },
   "§chat/create-mode": {

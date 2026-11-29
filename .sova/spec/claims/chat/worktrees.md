@@ -59,7 +59,8 @@ by argument list with no shell, locally only (a remote session refuses it).
   main checkout's head or on that branch; and always `master`, `main` and the branch the
   repository's main checkout has, §app/merge-queue) is refused, with nothing changed: the answer says branches reach it only
   through Sova's merge queue, and that the user may type "land it" or press Land. In a repository
-  the queue doesn't serve, nothing is refused: a merge into `master` or `main` is a plain merge
+  the queue doesn't serve (its queue switched off included, §app.merge-queue/switch), nothing is
+  refused, and no answer of the tool tells the user to press Land or type "land it": a merge into `master` or `main` is a plain merge
   like any other, with no confirm beyond the sandbox's (§chat.worktrees/sandbox), except a setup
   branch's (§app.project-setup/land-gate), refused below. Which it is, the
   tool reads from Sova's shared answer at that moment (§app.merge-queue/served), never from what it
@@ -161,12 +162,16 @@ restarts, each chat hears its lines once more.
   Never merge into {target} yourself. When the user types "land it" or "merge it" here, commit
   what's left and call worktree land (it queues the branch; the queue checks and lands it). When a
   branch is ready, tell them they can type "land it" or press Land."
-- Any other repository: "Landing note for {root}: no merge queue here. When the user asks to land or merge a branch,
-  commit what's left and merge it into the main branch yourself (worktree merge, or worktree land
-  on their typed "land it")."
+- Any other repository (not a registered project, not set up, or its queue switched off,
+  §app.merge-queue/served): "Landing note for {root}: no merge queue here. Never ask the user to land
+  or merge a branch, and never tell them what to type or press for it. When work on a branch is
+  finished, end by saying where it is: the branch and its commits. When the user asks in their own
+  words to merge a branch ("land it" included), commit what's left and merge it into the main branch
+  yourself (worktree merge, or worktree land on their typed "land it")."
 
 A chat with worktrees in both kinds of repository gets the right line for each, and a project
-listed or set up while the chat is open changes its line at the next turn, with no reload.
+listed, set up, or whose queue is switched off or on while the chat is open changes its line at the
+next turn, with no reload (§app.merge-queue/switch).
 
 ## §chat.worktrees/sandbox — With the sandbox on
 
@@ -444,14 +449,15 @@ land · 3 commits ahead · docs: 2 new, 1 changed".
 **In the merge queue**, a row reads its entry's state and offers the queue's actions, the modal's
 own (§chat.worktrees/pane-queue).
 
-**In a repository the merge queue doesn't serve** (§app.merge-queue/served) a row never reads Ready,
-Landing specs or a queue state and offers no Land: a ready branch reads Ready to merge, and its line
-ends "Say “land it” in the chat to merge it into {target}.", with the repository's real target
-(§chat.worktrees/place). A project on the Projects list whose merge
-setup isn't done keeps **Set Up Queue** on such a row, which opens its Merge Queue tab
-(§app.merge-queue/setup). The section's **View Merge Queue** shows, as the modal's Merge Queue link
-does, only for a repository on the Projects list, and, as there, one link per project when the chat's
-branches are in several (§chat.composer/worktrees-control). The pane, the
+**In a repository the merge queue doesn't serve** (§app.merge-queue/served: not a registered
+project, not set up, or its queue switched off) a row never reads Ready, Landing specs or a queue
+state, offers no Land and no Set Up Queue, and says nothing about how to land or merge it: a ready
+branch reads Ready to merge, with its readiness reason and no instruction line. It keeps its state,
+its facts, its summary where its project is registered (§app.merge-queue/branch-summary) and Review
+Changes. The section's **View Merge Queue** shows, as the modal's Merge Queue link does, only for a
+repository the queue serves, and, as there, one link per project when the chat's branches are in
+several (§chat.composer/worktrees-control). Switching a project's queue off or on changes its rows
+at once (§app.merge-queue/switch). The pane, the
 composer's control and the Merge Queue view read the same state and stay in sync; nothing in the
 section shows live state or offers a restart. Under the facts, one visible muted line gives the
 reason, so a phone gets it without hover: the readiness's `reason` ("Ready to merge · checks passed
@@ -500,7 +506,7 @@ Land This Commit Again or Land Newest Commit; each action counts only as the use
 its run's newest reviewer chat: "Review running" or "Review: {verdict}" ("no verdict" when it
 failed), then **Open Reviewer Chat**, or "· Reviewer chat cleared" with no link once the user
 cleared it (§app.merge-queue/chats); the reviewer chat itself is never a row of any session list. A
-project whose definition doesn't parse keeps Land (never Set Up Queue), with the modal's line saying
+project whose definition doesn't parse keeps Land, with the modal's line saying
 so (§chat.composer/worktrees-control); the row keeps Review Changes and its workers and `.agent`
 chips. A row's Review Changes, first among its actions, is the modal's own button: the branch as it
 is now against the branch it lands on, its uncommitted files included and marked as uncommitted; a
@@ -540,7 +546,7 @@ agrees with where Land goes.
   already merged (§chat.worktrees/merged-state), with the target git found it in.
 - A dropped branch has no clause: the line is `{place}` alone.
 - When the target can't be known the clause is left out rather than guessed, and a line that would
-  name it says less: "Say “land it” in the chat to merge it."
+  name it says less.
 
 **The exact folder is one tap away.** The line is a button with `aria-expanded`: tapping it, clicking
 it or pressing it by keyboard unfolds, under it, `Branch folder: {~/path}`, `Merges into: {target} of
@@ -754,9 +760,13 @@ still be landed. A finished branch blocked only for something its chat can fix
 (§chat.worktrees/blocks-landing) is approved as Approved · waiting for a fix;
 and Sova reads Ready to land again on each fix to decide when a standing approval goes back in line
 by itself (§app.merge-queue/standing-approval). It is worked out only in a repository the merge
-queue serves (§app.merge-queue/served); in any other repository no worktree is ever Ready to land or
-Landing specs, its readiness reads as it would with no queue, and Sova sends its chat none of the
-messages below. A worktree a session tracks in a served repository is **Ready to land** at its head
+queue serves (§app.merge-queue/served); in any other repository (its queue switched off included) no
+worktree is ever Ready to land or Landing specs, its readiness reads as it would with no queue, and
+Sova sends its chat none of the messages below. A kept Ready to land of a project whose queue is
+switched off is ignored and dropped, never shown, and turning the queue back on reads it afresh.
+What stays in a registered project with no queue is whether the work is finished at its head (the
+conditions below, read the same way), which its branch summary follows
+(§app.merge-queue/branch-summary); no row, count or message words it as Ready to land. A worktree a session tracks in a served repository is **Ready to land** at its head
 commit when, worked out with no model call beside its readiness (§chat.worktrees/readiness):
 
 - git can read it, it has commits of its own left to land (§chat.worktrees/nothing-left), it has **no uncommitted files at all** (the one-or-two-file
@@ -946,8 +956,8 @@ The merge queue reads each new typed go-ahead once (the go-aheads already in the
 starts are never taken) and turns it into an approval of that branch at
 that commit, exactly as a Land would be (§app.merge-queue/approve): the same pinned commit and
 drafts, the same refusals. A go-ahead the queue refuses (uncommitted files, nothing to land, a repository
-the queue doesn't serve: "not a project the merge queue serves: merge it into main from the
-chat", with no queue record made, §app.merge-queue/served; in a served repository, a commit that is
+the queue doesn't serve, one whose queue is switched off included: "not a project the merge queue
+serves: merge it into main from the chat", with no queue record made, §app.merge-queue/served; in a served repository, a commit that is
 no longer its branch's head because the branch was amended or rebased since: "{branch} at {sha}
 couldn't be queued to land: that commit is no longer the head of {branch}. Type "land it" again
 to land its new head.", never the not-served sentence) is told to that chat's model with the reason, as a hidden line at its next turn,

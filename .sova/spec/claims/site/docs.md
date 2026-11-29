@@ -230,14 +230,15 @@ one worked example of a mode with a tool, a command and a hook.
 ## §site.docs/worktrees-and-changes — Worktrees and changes (`/docs/worktrees-and-changes/`)
 
 How a session keeps track of the git worktrees it works in (where workers may start, merging and
-cleaning up, and the project modes a chat in a worktree reads), and how you read what changed as
+cleaning up, Land only where the project's queue is set up and on, and the project modes a chat in a worktree reads), and how you read what changed as
 numbered steps.
 
 ## §site.docs/needs-you — Needs you (`/docs/needs-you/`)
 
 The sidebar list of sessions waiting on you, the Overseer's attention digest, and the same news as
 phone notifications, with their settings. A worktree ready to land is a quiet mark, not a row: it lands
-once you press Land or type "land it" in its chat, through the project's merge queue.
+once you press Land or type "land it" in its chat, through the project's merge queue, where that
+queue is set up and on.
 
 ## §site.docs/overseer — The Overseer (`/docs/overseer/`)
 
@@ -336,7 +337,8 @@ shows ("A newer Sova is available.", mesh or not), and that only the operator ca
 The major mode for configuring and extending Sova, in the Modes group's Major subgroup: that it does
 everything Delegate does and shares its settings, strict included; that it never changes Sova's own
 code and starts from what you need; the table of contents; where it is offered and what a chat that
-can do less says; cards, Land and your OK, and which one a change takes; what Apply means and what
+can do less says; cards, Land and your OK, and which one a change takes (Land only where the project's queue is set
+up and on; with none, or with it off, the chat names a finished branch and merges it when you ask); what Apply means and what
 only you can do; choosing it per chat, and why no default holds it; new tools; when a change appears,
 and what spreads to your other computers; and the limit of the check that keeps its entries complete.
 
@@ -427,7 +429,11 @@ and the `?theme=default` reset.
 
 ## §site.docs/merge-queue — Merge queue (`/docs/merge-queue/`)
 
-Which projects have a merge queue and that it is the only way a branch reaches their main branch;
+Which projects have a merge queue and that, while it is on, it is the only way a branch reaches
+their main branch; that Land, Ready to land and every prompt to land show only where the queue is set
+up and on, and everywhere else a branch keeps its state, facts, summary and Review Changes; turning a
+project's queue off and on (Turn it off: kept on this computer, a confirm when branches are in line,
+which are all removed with nothing deleted, never queued again on Turn On);
 the two ways to land a branch (Land, with its menu, and "land it" typed in the branch's own chat,
 your own words only) and what Land refuses; one branch at a time in approval order; the merge in a
 copy, the checks, the optional review and landing exactly the tested commit, or a pull or merge
@@ -467,7 +473,8 @@ check's time limit, reruns and when it runs, reuse) and that the rest changes in
 (a computer value at once; a project-file change gathered, confirmed and saved as one commit on the
 main branch, unchecked, pushed with the next landing; waiting for a running branch or an open
 release, with Cancel Save; blocked by an uncommitted edit; never dropped silently; a request or
-pushed branch on a project that lands on its host); Initialize on a project not served yet.
+pushed branch on a project that lands on its host); Initialize on a project not served yet; the
+head's on/off switch, tagged This computer, and the settings shown read only while it is off.
 Two screenshots of the tab: its top (Landing, how it lands) and its Checks rows.
 
 ## §site.docs/release-settings — Release settings (`/docs/release-settings/`)
@@ -484,7 +491,8 @@ screenshot: no screen shows these settings.
 
 ## §site.docs/releases — Releases (`/docs/releases/`)
 
-What a release is and isn't (not a deploy); the release playbook doing the work in a release chat and
+What a release is and isn't (not a deploy); that a release needs the project's merge queue on, and
+the switch can't be turned off while one is open; the release playbook doing the work in a release chat and
 Sova holding what can't be undone; Set Up Releases; Start Release and the frozen merge queue; the
 steps and their states, Continue on a held step, Retry Step, the quiet warning; the release checks
 and that nothing overrides a failed one; Publish, all or nothing, Publish failed and Retry Publish;

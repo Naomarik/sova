@@ -89,7 +89,7 @@ test("a sandboxed thread can't write the main checkout but can clone into its tm
     const thread = "thread-1";
     const call = merger({
       queues: k.queues,
-      served: { isListed: () => true, served: async () => true, bareView: async () => { throw new Error("served"); } },
+      served: { isOff: () => false, isListed: () => true, served: async () => true, bareView: async () => { throw new Error("served"); } },
       rootOf: async () => root,
       isThreadChat: (r, sid) => r === root && sid === thread,
       restart: deps,

@@ -20,7 +20,7 @@ const done = (e: MergeEntry) => settled(e) && e.state !== "with-chat";
 const callOf = (h: QueueHarness) =>
   merger({
     queues: h.queues,
-    served: { isListed: () => true, served: async () => true, bareView: async () => { throw new Error("served"); } },
+    served: { isOff: () => false, isListed: () => true, served: async () => true, bareView: async () => { throw new Error("served"); } },
     rootOf: async () => h.fx.project,
   });
 const chat = (h: QueueHarness, id: string): Caller => ({ kind: "session", id, root: h.fx.project, own: [] });

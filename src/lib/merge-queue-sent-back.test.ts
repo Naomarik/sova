@@ -25,8 +25,8 @@ test("sent back, at its sent-back commit: Needs a fix, no Land button and no Lan
     assert.equal(r.key, "needs-fix", JSON.stringify(readiness));
     assert.equal(r.label, "Needs a fix");
     assert.notEqual(r.action, "land", "no Land on a sent-back row");
-    assert.deepEqual(rowButtons(r, "prj_1").filter((b) => b === "Land" || b === "Land Anyway"), [], "no Land button (and so no Land menu)");
-    assert.deepEqual(rowButtons(r, "prj_1"), ["Remove from Queue"], "never left without a button, never a re-land");
+    assert.deepEqual(rowButtons(r).filter((b) => b === "Land" || b === "Land Anyway"), [], "no Land button (and so no Land menu)");
+    assert.deepEqual(rowButtons(r), ["Remove from Queue"], "never left without a button, never a re-land");
   }
 });
 
@@ -34,7 +34,7 @@ test("sent back for its drafts, fixed at the same commit (the queue says redraft
   const r = queueRow(wt({ queue: sentBack({ redrafted: true }), readiness: finishedAt(SENT) }));
   assert.equal(r.key, "ready");
   assert.equal(r.action, "land");
-  assert.deepEqual(rowButtons(r, "prj_1"), ["Land"]);
+  assert.deepEqual(rowButtons(r), ["Land"]);
   assert.equal(r.detail, SENT.slice(0, 7), "Land pins the same commit");
   // A check's send-back at the same commit never reads redrafted (the server says it only for drafts): still no Land.
   assert.equal(queueRow(wt({ queue: sentBack(), readiness: finishedAt(SENT) })).key, "needs-fix");
@@ -54,7 +54,7 @@ test("sent back, a newer commit not finished yet (uncommitted files, or still in
   ]) {
     const r = queueRow(wt({ queue: sentBack(), readiness }));
     assert.notEqual(r.action, "land", JSON.stringify(readiness));
-    assert.ok(!rowButtons(r, "prj_1").includes("Land"));
+    assert.ok(!rowButtons(r).includes("Land"));
   }
 });
 
@@ -63,7 +63,7 @@ test("the same branch after a new commit, finished (clean, no conflicts, chat id
   assert.equal(r.key, "ready");
   assert.equal(r.label, "Ready");
   assert.equal(r.action, "land");
-  assert.deepEqual(rowButtons(r, "prj_1"), ["Land"]);
+  assert.deepEqual(rowButtons(r), ["Land"]);
 });
 
 test("the Overseer's coding-worktree menu (no readiness): Land is off on a sent-back branch, with the standing line, until its drafts are fixed", () => {
@@ -81,11 +81,11 @@ test("the Overseer's coding-worktree menu (no readiness): Land is off on a sent-
 test("no row offers a re-land or a Send Back, however far the branch moved or was rewritten (al_3)", () => {
   for (const x of [{}, { newerCommits: 2 }, { newerRewritten: true as const }, { newerCommits: 1, newerBlocked: "conflicts with master: 2 files" }]) {
     const r = queueRow(wt({ queue: sentBack(x) }));
-    assert.deepEqual(rowButtons(r, "prj_1"), ["Remove from Queue"], JSON.stringify(x));
+    assert.deepEqual(rowButtons(r), ["Remove from Queue"], JSON.stringify(x));
     assert.equal(r.newer, undefined, "no 'newer commits included': nothing re-lands");
   }
   for (const state of ["behaviour-differs", "review-flagged", "unattributed", "drafts-changed", "needs-fix", "with-chat", "needs-user", "queued", "checking", "conflict"] as const) {
-    const b = rowButtons(queueRow(wt({ queue: sentBack({ state }) })), "prj_1") as string[];
+    const b = rowButtons(queueRow(wt({ queue: sentBack({ state }) }))) as string[];
     for (const gone of ["Send Back", "Land This Commit Again", "Land Newest Commit"]) assert.ok(!b.includes(gone), `${state}: ${gone}`);
   }
 });

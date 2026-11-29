@@ -265,6 +265,33 @@ describe("a branch's card in its own chat", () => {
     }
   });
 
+  test("the project's queue switched off: each branch's card ends Removed, its chat hears one hidden line saying the queue is off, and no turn starts", async () => {
+    const t = cardKit();
+    try {
+      const q = await t.k.q();
+      await q.pause("hold");
+      t.k.repo.branch("feat/a", { "a.txt": "a\n" });
+      const { entry } = await q.add({ branch: "feat/a", by: "land-button", session: "s1" });
+      await t.settle();
+      const out = await q.switchOff();
+      assert.deepEqual(out.map((e) => [e.id, e.state]), [[entry.id, "cancelled"]]);
+      await until(async () => (await t.settle(), t.cards.cardsOf("s1")[0]!.revisions.length === 2), "removed revision");
+      const card = t.cards.cardsOf("s1")[0]!;
+      assert.deepEqual(card.revisions.map((r) => r.kind), ["approved", "removed"]);
+      assert.equal(card.removed, true);
+      assert.equal(t.wakes.length, 0, "no turn starts");
+      const note = outcomeNote(t.cards, "s1") ?? "";
+      assert.equal(note.split("\n").length, 1, "one line");
+      assert.match(note, /switched this project's merge queue off, so feat\/a left its line/);
+      assert.doesNotMatch(note, /land it|press Land/i, "it never tells the user what to type or press");
+      // Told once: the same outcome again adds nothing.
+      await t.cards.outcome("switched-off", (await q.entry(entry.id))!, { root: t.k.repo.root });
+      assert.equal(t.cards.cardsOf("s1")[0]!.revisions.length, 2);
+    } finally {
+      await t.k.done();
+    }
+  });
+
   test("a branch pushed for its request: its chat is told it went to the project's remote, never a remote named origin it may not have", () => {
     const e = { branch: "feat/x", target: "master", commit: "a".repeat(40), notes: [], request: { publishedHead: "b".repeat(40) } } as never as MergeEntry;
     assert.equal(noticeText("pushed", e), "feat/x passed Sova's checks and was pushed to the project's remote at bbbbbbb; open its request on the host.");

@@ -8,7 +8,9 @@ import { createPoll, type Poll } from "../../lib/poll";
 import { mergeQueueTabHref, pipelineHref, PIPELINE_VIEWS, projectSessionHref, projectTabHref, type PipelineAt, type PipelineView } from "../../lib/projects-route";
 import type { ChatOf } from "../MergeQueueTab";
 import type { SetupPoll } from "../SetupChat";
-import { Icon } from "../ui";
+import { Banner, Icon } from "../ui";
+import { offParts } from "../../lib/queue-switch";
+import { TurnOnButton } from "../settings/QueueSwitch";
 import { createWide } from "./PipelineParts";
 import { SetupFlow } from "./PipelineSetup";
 import { RunsView } from "./PipelineRuns";
@@ -169,6 +171,10 @@ export function PipelineScreen(props: { projectId: string; root: string; name: s
           </a>
         </div>
       </header>
+      {/* Switched off on this computer: the screen still explains the setup, under the off line and Turn On. */}
+      <Show when={scope() === "queue" && v()?.off}>
+        <Banner tone="info" title={offParts(target()).title} body={offParts(target()).body} action={<TurnOnButton projectId={props.projectId} primary onChanged={() => queue.refetch()} />} />
+      </Show>
 
       <Show when={prop().state !== "none"}>
         <div class="pl-band" classList={{ "is-drafting": prop().state === "drafting" }} role="status">

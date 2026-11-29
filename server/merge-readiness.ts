@@ -632,6 +632,10 @@ export interface ReadinessDeps {
   /** A served tree read Ready to land at a commit (each reading; the listener dedupes): the merge queue writes its
       branch summary (server/merge-queue/branch-summaries.ts). Absent: nothing is told. */
   readyToLand?: (t: { path: string; branch: string; commit: string }) => void;
+  /** A tree the merge queue doesn't serve (its queue off or not set up, or no project at all) read finished at a
+      commit, as Ready to land would read it there (each reading; the listener dedupes and asks whether the repo is a
+      listed project): its branch summary is written all the same (al_1 q5). Absent: nothing is told. */
+  finishedAt?: (t: { path: string; branch: string; commit: string }) => void;
   /** A served tree read with its chat idle (each reading; the listener dedupes): the merge queue's summaries sweep
       looks at its project again (server/merge-queue/summary-sweep.ts). Absent: nothing is told. */
   treeIdle?: (t: { path: string; branch: string }) => void;
@@ -746,8 +750,17 @@ export const SERVED_TTL_MS = 2000;
 
 /** The merge queue's served rule, asked once per repository however many of its trees a readiness pass reads, and
     never twice at once: the rule walks the Projects list on every call. A rejection isn't kept. */
+/** Every servedReader's kept answers, so a flip of a queue's switch (forgetServedReads) drops them at once. */
+const servedKept = new Set<Map<string, unknown>>();
+
+/** Forget every kept served answer (a merge queue was switched on or off: wire.ts queueSwitched). */
+export function forgetServedReads(): void {
+  for (const m of servedKept) m.clear();
+}
+
 export function servedReader(rootOf: (dir: string) => Promise<string | null>, servedAt: (root: string) => Promise<boolean>, now: () => number = Date.now): (dir: string) => Promise<boolean> {
   const kept = new Map<string, { at: number; value: Promise<boolean> }>();
+  servedKept.add(kept);
   return async (dir) => {
     const root = await rootOf(dir);
     if (!root) return false;
@@ -972,6 +985,10 @@ async function computeReadinessNow(s: SessionSummary, facts: FileFacts, publishC
         if (landing) deps.landing.hold(s.id, t.path, { branch: tf.branch, commit: landing.commit, at: deps.now() });
         else if (held && (tf.merged || (tf.readable && tf.head !== held.commit))) deps.landing.drop(s.id, t.path);
       }
+    } else if (writes && landingOn && tf.branch && deps.finishedAt) {
+      // No queue offer here, but a finished branch is still summarised (al_1 q5): finished as Ready to land reads it.
+      const done = landingOf(tf, rLand.state, finished, false);
+      if (done?.state === "ready") deps.finishedAt({ path: t.path, branch: tf.branch, commit: done.commit });
     }
     trees.push({
       path: t.path,
@@ -1477,6 +1494,22 @@ async function nudgeSpecs(s: SessionSummary, value: SessionReadiness): Promise<v
       if (typeof id === "string") deps.landing.asked(s.id, b.path, b.commit, id, "blocked");
     })().catch((err) => console.warn(`[readiness] landing note to ${s.path}: ${(err as Error).message}`));
   }
+}
+
+/**
+ * A repo's merge queue was switched on or off (al_1 a6): every chat with a worktree of `root` reads its readiness
+ * again now, so Ready to land, Land and the landing prompts follow the switch at once, never at the next slow read.
+ * How many were asked.
+ */
+export function rereadRepo(root: string): number {
+  forgetServedReads();
+  let n = 0;
+  for (const [path, c] of cache) {
+    if (!c.facts?.trees.some((t) => t.path === root || linkedCheckoutOf(t.path) === root)) continue;
+    requeue(path);
+    n++;
+  }
+  return n;
 }
 
 /** Read a session's readiness again soon (Sova's try of its drafts has answered). */

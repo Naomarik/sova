@@ -182,10 +182,10 @@ export function reviewPointer(c: Partial<Pick<MergeCard, "reviewFound" | "state"
  *  the scan's private names: Allow, Send Back, Ask the Merge Thread) only on a decision; Land Again only on a Landed
  *  card for work after landing. */
 export type CardAction = DecisionAction | "cancel" | "land-again";
-export function cardActions(c: Pick<MergeCard, "state" | "newerCommits"> & Partial<Pick<MergeCard, "settled" | "conflict" | "waitingRuling">> & CardAutomation): CardAction[] {
+export function cardActions(c: Pick<MergeCard, "state" | "newerCommits"> & Partial<Pick<MergeCard, "settled" | "conflict" | "waitingRuling" | "off">> & CardAutomation): CardAction[] {
   // The server counts only real commits past the landing: a catch-up merge is none. Settled: its head is gone or a
-  // later entry carries it.
-  if (c.state === "landed") return c.newerCommits && !c.settled ? ["land-again"] : [];
+  // later entry carries it. Its project's queue switched off: nothing lands through it, so no Land Again.
+  if (c.state === "landed") return c.newerCommits && !c.settled && !c.off ? ["land-again"] : [];
   if (c.state === "cancelled" || isRequestState(c.state)) return [];
   const d = openDecision(c);
   if (d) return decisionActions(d);

@@ -70,7 +70,7 @@ test("after retirement: Landed · cleaned up, with no Land; one with no commits 
   for (const w of [wt({ exists: false, gone: "merged", queue: landed, mergeServed: true }), wt({ exists: false, gone: "merged", mergeServed: true }), wt({ exists: false, readiness: { ...ready, state: "merged", merged: true, reason: "Landed · cleaned up" }, mergeServed: true })]) {
     const r = queueRow(w);
     assert.deepEqual([r.key, r.label, r.action, r.newer], ["cleaned-up", "Landed · cleaned up", "none", undefined]);
-    assert.deepEqual(rowButtons(r, "prj_1"), []);
+    assert.deepEqual(rowButtons(r), []);
   }
   const empty = queueRow(wt({ exists: false, gone: "empty", readiness: { ...ready, state: "removed", reason: "Removed · no commits" } }));
   assert.deepEqual([empty.key, empty.label], ["removed", "Removed"]);
@@ -123,7 +123,7 @@ test("every row state a branch can read, and whether it offers Land", () => {
   for (const [name, x, key, land] of cases) {
     const r = queueRow(wt({ mergeServed: true, ...x }));
     assert.equal(r.key, key, name);
-    assert.equal(rowButtons(r, "prj_1").includes("Land"), land, name);
+    assert.equal(rowButtons(r).includes("Land"), land, name);
   }
 });
 
@@ -158,24 +158,19 @@ test("uncommitted files: Uncommitted, no Land, says how many", () => {
   assert.match(r.detail!, /3 files not committed/);
 });
 
-test("a listed project with no merge setup: Ready to merge, merged from the chat, and it keeps Set Up Queue", () => {
-  const r = queueRow(wt({ readiness: ready, mergeProject: { id: "prj_1", root: "/r", target: "main", checks: "unset", review: false } }));
-  assert.equal(r.label, "Ready to merge");
-  assert.equal(r.reason, "Say \u201cland it\u201d in the chat to merge it into main.");
-  assert.equal(r.action, "setup");
-});
-
-test("a repo the queue doesn't serve: Ready to merge, the plain-merge line, never Land nor the queue's words", () => {
-  // Off the Projects list: no mergeProject, no mergeServed. A listed project with checks but no mergeServed
-  // (the server's answer wins) reads the same: Land keys on mergeServed alone.
-  for (const x of [{}, { mergeProject: { id: "prj_1", root: "/r", target: "main", checks: "declared" as const, review: false } }]) {
+test("a repo the queue doesn't serve: Ready to merge, no line, never Land, Set Up Queue nor the queue's words", () => {
+  // Off the Projects list (no mergeProject), listed with no merge setup, listed and set up with its queue switched
+  // off, or a listed project with checks but no mergeServed (the server's answer wins): Land keys on mergeServed alone.
+  const listed = { id: "prj_1", root: "/r", target: "main", review: false };
+  for (const x of [{}, { mergeProject: { ...listed, checks: "unset" as const } }, { mergeProject: { ...listed, checks: "declared" as const, off: true as const } }, { mergeProject: { ...listed, checks: "declared" as const } }]) {
     const r = queueRow(wt({ readiness: { ...ready, landing: { state: "ready", commit: SHA } }, place: { target: "main" }, ...x }));
     assert.equal(r.key, "ready");
     assert.equal(r.label, "Ready to merge");
     assert.equal(r.tone, "success");
-    assert.equal(r.reason, "Say \u201cland it\u201d in the chat to merge it into main.");
+    assert.equal(r.reason, undefined);
     assert.equal(r.action, "none");
-    assert.doesNotMatch(`${r.label} ${r.reason}`, /Ready to land|Landing specs|queue|Land\b/);
+    assert.deepEqual(rowButtons(r), []);
+    assert.doesNotMatch(`${r.label} ${r.detail ?? ""}`, /Ready to land|Landing specs|queue|Land\b|land it/);
   }
   // The other states read as before.
   const dirty = queueRow(wt({ readiness: { ...ready, dirtyCount: 1 } }));
@@ -191,7 +186,7 @@ test("queued: its place, its estimates, Remove from Queue; a newer commit is sai
   const r = queueRow(wt({ queue: q({ state: "queued", position: 2, eta: { startsInMs: 4 * 60_000, takesMs: 9 * 60_000 }, newerCommits: 1 }) }));
   assert.equal(r.label, "Queued · 2nd");
   assert.equal(r.detail, "starts in ~4 min · takes ~9 min");
-  assert.deepEqual(rowButtons(r, "prj_1"), ["Remove from Queue"]);
+  assert.deepEqual(rowButtons(r), ["Remove from Queue"]);
   assert.equal(r.newer, "1 newer commit not included");
 });
 
@@ -208,21 +203,21 @@ test("behaviour differs: both sides in words, Accept (a proposal), Answer in Cha
   );
   assert.equal(r.label, "Behaviour differs");
   assert.equal(r.action, "accept");
-  assert.deepEqual(rowButtons(r, "prj_1"), ["Accept", "Answer in Chat", "Remove from Queue"]);
+  assert.deepEqual(rowButtons(r), ["Accept", "Answer in Chat", "Remove from Queue"]);
   assert.equal(r.reason, "Target: Master retries twice.\nBranch: The branch never retries.\nProposed: Keep master's retry.");
 });
 
 test("review flagged: the review's words; it goes back to the chat by itself, so only Remove from Queue", () => {
   const r = queueRow(wt({ queue: q({ state: "review-flagged", review: { verdict: "blocking", text: "Leaves a TODO hack in land.ts.", commit: SHA, at: "" } }) }));
   assert.equal(r.action, "none");
-  assert.deepEqual(rowButtons(r, "prj_1"), ["Remove from Queue"]);
+  assert.deepEqual(rowButtons(r), ["Remove from Queue"]);
   assert.equal(r.reason, "Leaves a TODO hack in land.ts.");
 });
 
 test("drafts changed asks for a new Land; needs a fix offers only Remove from Queue, never Land or a re-land (al_3)", () => {
   const nf = queueRow(wt({ queue: q({ state: "needs-fix", reason: "unit failed: a.test.ts", run: "mr_1" }) }));
   assert.equal(nf.action, "none");
-  assert.deepEqual(rowButtons(nf, "prj_1"), ["Remove from Queue"]);
+  assert.deepEqual(rowButtons(nf), ["Remove from Queue"]);
   const d = queueRow(wt({ queue: q({ state: "drafts-changed" }) }));
   assert.equal(d.label, "Drafts changed");
   assert.equal(d.action, "land");
@@ -356,7 +351,7 @@ test("can't tell whose failure: its words, the queue's why, Land Anyway, Try Aga
   const r = queueRow(wt({ queue: q({ state: "unattributed", reason: "build failed with this branch and on master alone" }) }));
   assert.equal(r.label, "Can't tell whose failure");
   assert.equal(r.action, "land-anyway");
-  assert.deepEqual(rowButtons(r, "prj_1"), ["Land Anyway", "Try Again", "Remove from Queue"]);
+  assert.deepEqual(rowButtons(r), ["Land Anyway", "Try Again", "Remove from Queue"]);
   assert.equal(r.reason, "Build failed with this branch and on master alone.");
   assert.deepEqual(controlWords([{ key: "unattributed" }, { key: "ready" }]), { text: "1 needs you", n: 1, dot: "warn" });
   assert.equal(rowsSummary([{ key: "unattributed" }]), "1 can't tell whose failure");
@@ -369,7 +364,7 @@ test("waiting for the merge thread's ruling: never Ready and never Land, whateve
   assert.equal(r.label, "Waiting for the merge thread");
   assert.equal(r.tone, "info");
   assert.equal(r.reason, "Can't tell whose failure: the merge thread is judging it; it asks you if it can't tell.");
-  assert.deepEqual(rowButtons(r, "prj_1"), ["Remove from Queue"]);
+  assert.deepEqual(rowButtons(r), ["Remove from Queue"]);
   assert.deepEqual(controlWords([{ key: "waiting-ruling" }, { key: "ready" }]), { text: "1 waiting for the merge thread", n: 1, dot: null });
   // Once the thread raises it to you, it is Can't tell whose failure again, and needs you.
   assert.equal(queueRow(wt({ queue: q({ state: "unattributed" }) })).key, "unattributed");
@@ -437,7 +432,7 @@ test("a needs-fix row at its sent-back commit has no Land anywhere: no Land butt
     assert.equal(r.key, "needs-fix");
     assert.equal(r.label, "Needs a fix");
     assert.equal(r.action, "none");
-    assert.deepEqual(rowButtons(r, "prj_1"), ["Remove from Queue"], "no Land split (and so no ▾ menu), no re-land: the user's Land stands");
+    assert.deepEqual(rowButtons(r), ["Remove from Queue"], "no Land split (and so no ▾ menu), no re-land: the user's Land stands");
   }
   assert.equal(queueRow(sentBack()).reason, SENT_BACK_LINE);
   assert.equal(queueRow(sentBack({ queue: q({ state: "needs-fix", reason: "unit failed: a.test.ts" }) })).reason, "unit failed: a.test.ts", "the queue's reason, as today");
@@ -448,7 +443,7 @@ test("the same branch after a new commit, finished, reads Ready with Land", () =
   assert.equal(r.key, "ready");
   assert.equal(r.label, "Ready");
   assert.equal(r.action, "land");
-  assert.deepEqual(rowButtons(r, "prj_1"), ["Land"]);
+  assert.deepEqual(rowButtons(r), ["Land"]);
   assert.equal(r.detail, NEW.slice(0, 7), "Land pins the new commit");
 });
 
@@ -570,10 +565,10 @@ test("a Ready row's chip is its chat's readiness reading, in the Worktrees rows'
 
 test("Remove Worktree only where the server offers it, with no rule of the row's own", () => {
   const nothing = { ...ready, state: "merged" as const, merged: true as const, left: "nothing" as const };
-  assert.deepEqual(rowButtons(queueRow(wt({ readiness: { ...nothing, removable: true }, mergeServed: true })), "prj_1"), ["Remove Worktree"]);
-  assert.deepEqual(rowButtons(queueRow(wt({ removable: true, left: "nothing" })), undefined), ["Remove Worktree"]);
+  assert.deepEqual(rowButtons(queueRow(wt({ readiness: { ...nothing, removable: true }, mergeServed: true }))), ["Remove Worktree"]);
+  assert.deepEqual(rowButtons(queueRow(wt({ removable: true, left: "nothing" }))), ["Remove Worktree"]);
   // Nothing left and finished, with no field: the real install and test servers never show it.
-  for (const w of [wt({ readiness: nothing, mergeServed: true }), wt({ readiness: { ...ready, landing: { state: "ready", commit: SHA } }, mergeServed: true }), wt({ exists: false, gone: "merged" })]) assert.equal(rowButtons(queueRow(w), "prj_1").includes("Remove Worktree"), false);
+  for (const w of [wt({ readiness: nothing, mergeServed: true }), wt({ readiness: { ...ready, landing: { state: "ready", commit: SHA } }, mergeServed: true }), wt({ exists: false, gone: "merged" })]) assert.equal(rowButtons(queueRow(w)).includes("Remove Worktree"), false);
 });
 
 test("a row says when Remove Worktree keeps the branch, only as the server says", () => {

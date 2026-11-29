@@ -63,7 +63,7 @@ test("a Worktrees row with its chat: the card's words, the standing line, and on
   assert.equal(r.detail, "try 2 of 3 · Unit tests failed");
   assert.equal(r.answer, "Can't: needs a network");
   assert.equal(r.reason, STANDING_LINE);
-  assert.deepEqual(rowButtons(r, "prj_1"), ["Remove from Queue"]);
+  assert.deepEqual(rowButtons(r), ["Remove from Queue"]);
 });
 
 test("a Worktrees row a decision holds: its kind, its question, its answers, Answer in Chat, Remove from Queue; no text box anywhere", () => {
@@ -71,13 +71,13 @@ test("a Worktrees row a decision holds: its kind, its question, its answers, Ans
   assert.equal(r.key, "needs-you");
   assert.equal(r.label, "Needs you");
   assert.equal(r.reason, "Should the Save button stay at the top?");
-  assert.deepEqual(rowButtons(r, "prj_1"), ["Answer in Chat", "Remove from Queue"]);
+  assert.deepEqual(rowButtons(r), ["Answer in Chat", "Remove from Queue"]);
   const out = queueRow(wt({ state: "needs-fix", decision: decision({ kind: "out-of-tries", question: "Tried 3 times: Unit tests failed each time", choices: [], heldNote: undefined, actions: ["land"] }) }));
   assert.equal(out.label, "Out of tries");
-  assert.deepEqual(rowButtons(out, "prj_1"), ["Land", "Remove from Queue"]);
+  assert.deepEqual(rowButtons(out), ["Land", "Remove from Queue"]);
   const master = queueRow(wt({ state: "needs-user", decision: decision({ kind: "unattributed", choices: [], heldNote: undefined, actions: ["land-anyway", "try-again"] }) }));
   assert.equal(master.key, "unattributed");
-  assert.deepEqual(rowButtons(master, "prj_1"), ["Land Anyway", "Try Again", "Remove from Queue"]);
+  assert.deepEqual(rowButtons(master), ["Land Anyway", "Try Again", "Remove from Queue"]);
   const cant = queueRow(wt({ state: "needs-user", decision: decision({ cantSettle: true }) }));
   assert.equal(cant.reason, "Should the Save button stay at the top? · can't be settled without you");
 });

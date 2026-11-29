@@ -10,7 +10,7 @@ import { projectKey } from "../merge-queue/store";
 import { readOverride, writeOverride } from "../merge-queue/strategy";
 import { DEF, makeKit, makeRepo, sh, tryGit, until, untilAborted, type Kit } from "../merge-queue/testing/queue-kit";
 import type { Caller } from "./engine";
-import { ABANDON_TAIL, authorizeRelease, FROM_CHAT, RELEASE_NOTE_LABEL, REPORTS_FROM_THREAD, ReleaseFailure, Releaser, SESSION_NEVER } from "./release";
+import { ABANDON_TAIL, authorizeRelease, FROM_CHAT, QUEUE_OFF, RELEASE_NOTE_LABEL, REPORTS_FROM_THREAD, ReleaseFailure, Releaser, SESSION_NEVER } from "./release";
 
 const RELEASE: ReleaseDecl = {
   playbook: ".sova/playbooks/release",
@@ -31,7 +31,7 @@ const landedState = (k: Kit, id: string) =>
   }, `${id} landed`);
 
 /** A project with a release section and its playbook's manifest on master (pushed), plus v0.1.0 and stable. */
-function releaseKit(o: { settings?: Partial<ReleaseDecl>; manifest?: unknown; origin?: boolean; push?: boolean; land?: string } = {}) {
+function releaseKit(o: { settings?: Partial<ReleaseDecl>; manifest?: unknown; origin?: boolean; push?: boolean; land?: string; queueOn?: (root: string) => boolean } = {}) {
   const repo = makeRepo({ prefix: "release-unit-" });
   if (o.origin === false) sh(repo.root, "remote", "remove", "origin");
   mkdirSync(join(repo.root, ".sova", "playbooks", "release"), { recursive: true });
@@ -54,6 +54,7 @@ function releaseKit(o: { settings?: Partial<ReleaseDecl>; manifest?: unknown; or
   const r = new Releaser({
     dir: join(repo.state, "release"),
     queue: () => k.q(),
+    ...(o.queueOn ? { queueOn: o.queueOn } : {}),
     rootOf: async (p) => (p.startsWith(repo.root) ? repo.root : null),
     definitionAt: async () => ({ def, error: null }),
     thread: {
@@ -154,6 +155,34 @@ describe("who may call which release verb (t17, q3, q12)", () => {
     });
   }
   test("the operator's confirmed publish passes", () => authorizeRelease("release.publish", { kind: "operator" }, root, { confirm: true }, false));
+});
+
+describe("a release needs the project's merge queue on (al_1 q6)", () => {
+  test("off: Start is refused with the way to turn it on, nothing is recorded or started, the view says so, and reading it loads no queue; on again: Start goes", async () => {
+    let on = false;
+    const t = releaseKit({ queueOn: () => on });
+    try {
+      const s = await t.call("release.start", {});
+      assert.equal(s.ok, false);
+      assert.equal(s.error?.code, "release-refused");
+      assert.equal(s.error?.message, QUEUE_OFF);
+      assert.equal(t.r.records(t.repo.root).length, 0, "nothing recorded");
+      assert.equal(t.starts.length, 0, "no release chat");
+      const v = await t.call("release.status", {});
+      assert.equal(v.ok, true, JSON.stringify(v.error));
+      assert.equal(v.release?.view?.queueOff, true);
+      assert.equal(v.release?.view?.target, "master", "the target read from Git");
+      assert.equal(v.release?.view?.initialized, true);
+      assert.equal(t.k.queues.peek(t.repo.root), null, "no queue loaded for an off project");
+      on = true;
+      const again = await t.call("release.status", {});
+      assert.equal(again.release?.view?.queueOff, undefined);
+      const go = await t.call("release.start", {});
+      assert.equal(go.ok, true, JSON.stringify(go.error));
+    } finally {
+      await t.done();
+    }
+  });
 });
 
 describe("a release's gating checks run after the merge set", () => {

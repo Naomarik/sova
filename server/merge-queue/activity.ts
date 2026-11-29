@@ -29,6 +29,8 @@ export function noticeEvent(kind: MergeNoticeKind, e: MergeEntry, extra: { run?:
       return { kind: "landed", by: "queue", ...ref(e), ...(run ? { run, step: "land" } : {}), sha: e.landed?.sha ?? "", from: e.landed?.from ?? "", why: e.landed?.via === "host" ? `The host merged it into ${e.target} as ${short(e.landed?.sha)}.` : `Landed on ${e.target} as ${short(e.landed?.sha)}.` };
     case "removed":
       return { kind: "cancelled", by: "user", ...ref(e), why: `Removed from the queue at ${short(e.commit)}.` };
+    case "switched-off":
+      return { kind: "cancelled", by: "user", ...ref(e), why: `Removed from the queue at ${short(e.commit)}: the merge queue was switched off.` };
     case "nothing-to-land":
       return { kind: "cancelled", by: "queue", ...ref(e), ...(run ? { run } : {}), why: firstLine(e.reason) || `Nothing to land: everything on ${e.branch} is already on ${e.target}.` };
     case "decision":

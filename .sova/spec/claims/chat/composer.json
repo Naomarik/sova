@@ -397,7 +397,7 @@
   "§chat.composer/worktrees-control": {
     "kind": "behavior",
     "authority": "accepted",
-    "evidence": "reviewed",
+    "evidence": "verified",
     "requires": [
       "§chat/worktrees",
       "§chat.worktrees/pane",
@@ -419,9 +419,9 @@
       "§app.merge-queue/fix"
     ],
     "agreed": {
-      "by": "user",
-      "at": "2026-11-27T12:11Z",
-      "source": "pi-session:e62b714b-a751-4ccc-9b22-fdfb4f88ac34#4522f02a"
+      "by": "naomarik",
+      "at": "2026-11-29T00:28Z",
+      "source": "pi-session:c87ee21a-51ee-41ce-afd9-0fea2fb2ad3d#7cbfcb5b"
     },
     "code": [
       "src/components/WorktreesControl.tsx",
@@ -456,7 +456,9 @@
       "src/lib/branch-place.ts",
       "src/components/BranchPlaceLine.tsx",
       "server/landed-branch-agreement.integration.test.ts",
-      "src/lib/merge-answers.ts"
+      "src/lib/merge-answers.ts",
+      "src/lib/branch-place.test.ts",
+      "src/lib/merge-standing.test.ts"
     ]
   },
   "§chat/composer": {

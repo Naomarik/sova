@@ -125,7 +125,7 @@ describe("the merge verbs answer only for repos the queue serves", () => {
       const rule = new ServedRule({ listed: () => (listed ? [{ root: k.repo.root, id: "prj_side" }] : []), definitionAt: (r, ref) => definitionAt(r, ref), checksOf, ttlMs: 0 });
       const call = merger({
         queues: k.queues,
-        served: { isListed: (r) => rule.isListed(r), served: async (r) => setUp || (await rule.served(r)), bareView: (r) => rule.bareView(r) },
+        served: { isOff: () => false, isListed: (r) => rule.isListed(r), served: async (r) => setUp || (await rule.served(r)), bareView: (r) => rule.bareView(r) },
         rootOf: async () => k.repo.root,
       });
       const base = join(k.repo.state, "merge-queue");
@@ -190,6 +190,8 @@ describe("the chat's landing lines (per turn, per repo)", () => {
     assert.equal(await notes.noteFor("both"), servedLine("/r/side", "main"), "the side repo was set up");
     assert.match(servedLine("/r/x", "master"), /only through Sova's merge queue/);
     assert.doesNotMatch(unservedLine("/r/x"), /merge queue's|Land\b/);
+    assert.match(unservedLine("/r/x"), /Never ask the user to land or merge/);
+    assert.match(unservedLine("/r/x"), /the branch and its commits/);
   });
 });
 

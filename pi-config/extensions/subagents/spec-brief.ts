@@ -54,10 +54,11 @@ function sentenceEnd(text: string, from: number): number {
 	let code = false, quote = false;
 	for (let i = from; i < text.length; i++) {
 		const c = text[i];
-		if (c === "\n" && text[i + 1] !== undefined && /[\n-]/.test(text[i + 1])) return i; // a paragraph or bullet ends it
+		const next = text[i + 1] ?? "";
+		if (c === "\n" && /[\n-]/.test(next)) return i; // a paragraph or bullet ends it
 		if (c === "`") code = !code;
 		else if (c === "\"" && !code) quote = !quote;
-		else if (c === "." && !code && !quote && (i + 1 === text.length || /\s/.test(text[i + 1]))) return i + 1;
+		else if (c === "." && !code && !quote && (i + 1 === text.length || /\s/.test(next))) return i + 1;
 	}
 	return text.length;
 }

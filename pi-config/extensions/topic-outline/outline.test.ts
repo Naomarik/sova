@@ -8,6 +8,13 @@ import { NowLine, OutlineStore, applyUpdates, earliestUserRequest, extractDelta,
 import { claimOf, claimsCompatible } from "./claims.ts";
 import { HEADLESS_FLAG, shouldRunOutline } from "./policy.ts";
 
+/** xs[i], failing the test when it is missing. */
+function at<T>(xs: readonly T[], i: number): T {
+  const v = xs.at(i);
+  if (v === undefined) assert.fail(`no item ${i} (length ${xs.length})`);
+  return v;
+}
+
 const input = (over: Partial<SummarizeInput> = {}): SummarizeInput => ({
   existingOutline: "none",
   newLines: ["[m1] USER: fix auth"],
@@ -81,9 +88,9 @@ test("buildPrompt's worked example obeys its own rules and parses", () => {
   assert.ok(line > 0, "the example response is in the prompt");
   const lines = prompt.split("\n");
   let json = "";
-  for (let i = line; i < lines.length; i++) {
-    json += lines[i];
-    if (lines[i].endsWith("]}")) break;
+  for (const l of lines.slice(line)) {
+    json += l;
+    if (l.endsWith("]}")) break;
   }
   const example = JSON.parse(json) as { now: string; overall: string; topicUpdates: { kind: string; heading: string; from: string; to: string; summary: string[] }[] };
   assert.ok(example.now.length <= 60);
@@ -96,14 +103,14 @@ test("buildPrompt's worked example obeys its own rules and parses", () => {
     for (const bullet of update.summary) assert.ok(bullet.length <= 70, bullet);
   }
   // Its refs are the example transcript's own new messages, and never a lookback ref.
-  const exampleRefs = new Set(lines.filter(l => /^\[m\d+\]/.test(l)).map(l => /^\[(m\d+)\]/.exec(l)![1]));
+  const exampleRefs = new Set(lines.flatMap(l => /^\[(m\d+)\]/.exec(l)?.[1] ?? []));
   assert.ok(lines.some(l => l.startsWith("[p1] ")), "the example shows a lookback");
   // No fact is said twice, and the ranges split the new messages without overlap.
   const bullets = example.topicUpdates.flatMap(update => update.summary);
   assert.equal(new Set(bullets).size, bullets.length);
   const claims = example.topicUpdates.map(update => claimOf(update.from, update.to)!);
   assert.ok(claims.every(Boolean) && claims.length >= 2);
-  for (let i = 0; i < claims.length; i++) for (let j = i + 1; j < claims.length; j++) assert.ok(claimsCompatible(claims[i], claims[j]));
+  for (const [i, a] of claims.entries()) for (const b of claims.slice(i + 1)) assert.ok(claimsCompatible(a, b));
   // The parser takes it as written, and applyUpdates accepts every claim.
   const parsed = parseSummarizerJson(json, exampleRefs);
   assert.equal(parsed.topicUpdates.length, example.topicUpdates.length);
@@ -132,7 +139,7 @@ test("clampText ends an over-long text on a word boundary with an ellipsis", () 
 test("parseSummarizerJson clamps a bullet at 120 characters", () => {
   const bullet = "word ".repeat(60).trim();
   const raw = JSON.stringify({ now: "n", overall: "o", topicUpdates: [{ kind: "new", heading: "H", anchor: "m1", summary: [bullet] }] });
-  const line = parseSummarizerJson(raw, new Set(["m1"])).topicUpdates[0].summary[0];
+  const line = at(at(parseSummarizerJson(raw, new Set(["m1"])).topicUpdates, 0).summary, 0);
   assert.ok(line.length <= 120);
   assert.ok(line.endsWith("word…"));
 });
@@ -154,13 +161,13 @@ test("earliestUserRequest reads the branch, not the delta's first follow-up", ()
   // A follow-up-only view (compaction ate the opening) still yields the earliest text it has.
   assert.equal(earliestUserRequest(entries.slice(2)), "also fix the placeholder");
   assert.equal(earliestUserRequest([]), "");
-  assert.equal(earliestUserRequest([entries[2]]), "");
+  assert.equal(earliestUserRequest([at(entries, 2)]), "");
 });
 
 test("parseSummarizerJson accepts clean JSON and fenced/messy JSON", () => {
   const clean = parseSummarizerJson(valid, new Set(["m1"]));
   assert.equal(clean.now, "Editing auth.ts");
-  assert.equal(clean.topicUpdates[0].heading, "Auth flow fix");
+  assert.equal(at(clean.topicUpdates, 0).heading, "Auth flow fix");
   const messy = parseSummarizerJson("```json\n" + valid + "\n``` trailing words", new Set(["m1"]));
   assert.equal(messy.overall, "Fixing the auth flow");
 });
@@ -175,7 +182,7 @@ test("parseSummarizerJson drops updates with unknown anchors but keeps the envel
   });
   const result = parseSummarizerJson(raw, new Set(["m1"]));
   assert.equal(result.topicUpdates.length, 1);
-  assert.equal(result.topicUpdates[0].heading, "Good anchor");
+  assert.equal(at(result.topicUpdates, 0).heading, "Good anchor");
 });
 
 test("parseSummarizerJson rejects garbage envelopes", () => {
@@ -246,7 +253,7 @@ test("extractDelta slices by basis and anchors only user/final-assistant message
   ];
   const delta = extractDelta(entries, "e1");
   assert.equal(lastMessageEntryId(entries), "e4");
-  assert.equal(delta[0].entryId, "e2");
+  assert.equal(at(delta, 0).entryId, "e2");
   assert.equal(delta.at(-1)?.entryId, "e4");
   // Only the final assistant message is anchorable.
   assert.ok(delta.at(-1)?.anchor);
@@ -255,8 +262,8 @@ test("extractDelta slices by basis and anchors only user/final-assistant message
   assert.match(delta.map(line => line.line).join("\n"), /read · auth\.ts/);
   // Full extraction from scratch includes the user anchor.
   const all = extractDelta(entries, "nope");
-  assert.equal(all[0].entryId, "e1");
-  assert.ok(all[0].anchor);
+  assert.equal(at(all, 0).entryId, "e1");
+  assert.ok(at(all, 0).anchor);
   // bash commands are suppressed even though they are tool calls.
   const withBash = extractDelta([
     { id: "b1", type: "message", message: { role: "assistant", content: [{ type: "toolCall", name: "bash", arguments: { command: "export TOKEN=secret && ls" } }] } },
@@ -275,29 +282,29 @@ test("OutlineStore applies new+updates, assigns ids, snapshots and restores", ()
     now: "Investigating", overall: "Auth fix",
     topicUpdates: [{ kind: "new", heading: "Auth flow", anchor: "m1", summary: ["Explored tokens"] }],
   }, anchors, "e1", limits));
-  assert.equal(store.topics[0].id, "t1");
+  assert.equal(at(store.topics, 0).id, "t1");
   assert.equal(store.state, "fresh");
   assert.ok(store.apply({
     now: "Verifying", overall: "Auth fix",
     topicUpdates: [{ kind: "update", topicId: "t1", heading: "Auth flow", anchor: "m5", summary: ["Verified"] }],
   }, anchors, "e5", limits));
   // An update replaces the topic's summary and moves its anchor forward.
-  assert.deepEqual(store.topics[0].summary, ["Verified"]);
-  assert.equal(store.topics[0].anchor.entryId, "e5");
+  assert.deepEqual(at(store.topics, 0).summary, ["Verified"]);
+  assert.equal(at(store.topics, 0).anchor.entryId, "e5");
   // The update's heading replaces the stored one, so a heading can follow its topic.
   assert.ok(store.apply({
     now: "Done", overall: "Auth fix",
     topicUpdates: [{ kind: "update", topicId: "t1", heading: "Token refresh", anchor: "m5", summary: ["Verified", "Refresh fixed"] }],
   }, anchors, "e5", limits));
   assert.equal(store.topics.length, 1);
-  assert.equal(store.topics[0].heading, "Token refresh");
+  assert.equal(at(store.topics, 0).heading, "Token refresh");
   // The update is the complete summary: nothing from the stored one survives unless resent.
-  assert.deepEqual(store.topics[0].summary, ["Verified", "Refresh fixed"]);
+  assert.deepEqual(at(store.topics, 0).summary, ["Verified", "Refresh fixed"]);
   assert.ok(store.apply({
     now: "Done", overall: "Auth fix",
     topicUpdates: [{ kind: "update", topicId: "t1", heading: "Token refresh", anchor: "m5", summary: ["Refresh fixed"] }],
   }, anchors, "e5", limits));
-  assert.deepEqual(store.topics[0].summary, ["Refresh fixed"]);
+  assert.deepEqual(at(store.topics, 0).summary, ["Refresh fixed"]);
   // Snapshot round-trip through restore().
   const data = store.snapshot();
   const entry = { id: "snap", type: "custom", customType: "topic-outline", data };
@@ -317,7 +324,7 @@ test("manual #-topics are appended instantly and capped", () => {
   const store = new OutlineStore();
   const topic = store.addManualTopic("My heading", { entryId: "e9", role: "user", fingerprint: "my heading" });
   assert.equal(topic.manual, true);
-  assert.equal(store.topics[0].heading, "My heading");
+  assert.equal(at(store.topics, 0).heading, "My heading");
   assert.equal(store.state, "stale");
   // A model update takes the bullets but keeps the heading you typed.
   const anchors = new Map([["m2", { entryId: "e10", role: "assistant" as const, fingerprint: "ok" }]]);
@@ -325,8 +332,8 @@ test("manual #-topics are appended instantly and capped", () => {
     now: "n", overall: "o",
     topicUpdates: [{ kind: "update", topicId: topic.id, heading: "Renamed", anchor: "m2", summary: ["Done"] }],
   }, anchors, "e10", { maxTopics: 40, maxBullets: 2 });
-  assert.equal(store.topics[0].heading, "My heading");
-  assert.deepEqual(store.topics[0].summary, ["Done"]);
+  assert.equal(at(store.topics, 0).heading, "My heading");
+  assert.deepEqual(at(store.topics, 0).summary, ["Done"]);
 });
 
 test("lastHeading prefers the latest manual # heading, else the latest topic", () => {
@@ -336,7 +343,7 @@ test("lastHeading prefers the latest manual # heading, else the latest topic", (
   assert.equal(store.lastHeading, "");
   store.apply({ now: "", overall: "", topicUpdates: [{ kind: "new", heading: "Model topic", anchor: "m1", summary: [] }] }, anchors, "e1", limits);
   assert.equal(store.lastHeading, "Model topic");
-  store.topics = [...store.topics, { ...store.topics[0], id: "t9", heading: "Newer topic", at: store.topics[0].at + 1 }];
+  store.topics = [...store.topics, { ...at(store.topics, 0), id: "t9", heading: "Newer topic", at: at(store.topics, 0).at + 1 }];
   assert.equal(store.lastHeading, "Newer topic");
   store.addManualTopic("Auth fix", { entryId: "e2", role: "user", fingerprint: "auth fix" });
   assert.equal(store.lastHeading, "Auth fix");
@@ -414,9 +421,9 @@ test("summary broadcast includes per-topic detail: newest first, capped, control
     summary: [`bullet a${i + 1}`, `bullet b${i + 1}`, `bullet c${i + 1}`, `bullet d${i + 1}`],
   }));
   // Oldest topic was updated most recently: it must lead.
-  store.topics[0] = { ...store.topics[0], at: 5000 };
+  store.topics[0] = { ...at(store.topics, 0), at: 5000 };
   store.topics[7] = {
-    ...store.topics[7],
+    ...at(store.topics, 7),
     heading: `Bad\x1b[31m\x00head\u0085ing ${"h".repeat(100)}`,
     summary: ["line\none\ttab\x07bell", "y".repeat(300), "\x00\x01", "dropped"],
   };
@@ -425,7 +432,7 @@ test("summary broadcast includes per-topic detail: newest first, capped, control
   assert.ok(detail);
   assert.equal(detail.length, 6);
   assert.deepEqual(detail.map(d => d.heading.slice(0, 7)), ["Topic 1", "Bad hea", "Topic 7", "Topic 6", "Topic 5", "Topic 4"]);
-  assert.deepEqual(detail[0].bullets, ["bullet a1", "bullet b1", "bullet c1"]);
+  assert.deepEqual(at(detail, 0).bullets, ["bullet a1", "bullet b1", "bullet c1"]);
   for (const item of detail) {
     assert.ok(item.heading.length <= 60);
     assert.ok(item.bullets.length <= 3);
@@ -434,12 +441,12 @@ test("summary broadcast includes per-topic detail: newest first, capped, control
       assert.doesNotMatch(text, /[\u0000-\u001f\u007f-\u009f]/);
     }
   }
-  const bad = detail[1];
+  const bad = at(detail, 1);
   assert.ok(bad.heading.startsWith("Bad head ing hhh"), bad.heading);
   assert.ok(bad.heading.endsWith("…"));
   assert.equal(bad.heading.length, 60);
-  assert.equal(bad.bullets[0], "line one tab bell");
-  assert.equal(bad.bullets[1], `${"y".repeat(119)}…`);
+  assert.equal(at(bad.bullets, 0), "line one tab bell");
+  assert.equal(at(bad.bullets, 1), `${"y".repeat(119)}…`);
   assert.equal(bad.bullets.length, 2, "control-only bullet dropped, 4th bullet never considered");
 
   const nowOnly = store.broadcast("s", "now-only");
@@ -536,7 +543,7 @@ test("fingerprints survive markdown rendering, wrapping, links, and emoji", () =
   assert.equal(fingerprintOf(message), "fixauthflowseethedocsnow");
   // Rendered: heading marker gone, styled, OSC 8 link (ST-terminated), wrapped over rows.
   const rendered = ["\x1b[1mFix Auth\x1b[22m", " flow", "See \x1b]8;;https://x.y/z\x1b\\the docs\x1b]8;;\x1b\\ 🚀 now"];
-  assert.equal(stripAnsi(rendered[2]), "See the docs 🚀 now");
+  assert.equal(stripAnsi(at(rendered, 2)), "See the docs 🚀 now");
   assert.ok(fingerprintKey(rendered.map(stripAnsi).join("")).includes(fingerprintOf(message)));
   assert.equal(fingerprintKey("Ünïcode 日本語 ＡＢＣ"), "ünïcode日本語abc");
   // Older raw-text fingerprints still identify the message.
@@ -641,11 +648,11 @@ test("claims: the old single-anchor output still works, as a one-message range",
   assert.deepEqual(parsed.topicUpdates.map(update => [update.from, update.to]), [["m2", "m2"], ["m2", "m2"], ["m3", "m3"]]);
   const out = applyUpdates([], parsed.topicUpdates, claimAnchors(3), LIMITS);
   assert.deepEqual(out.map(topic => topic.heading), ["Old form", "Only from"]);
-  assert.equal(out[0].anchor.entryId, "e2");
-  assert.deepEqual([out[0].range?.from.entryId, out[0].range?.to.entryId], ["e2", "e2"]);
+  assert.equal(at(out, 0).anchor.entryId, "e2");
+  assert.deepEqual([at(out, 0).range?.from.entryId, at(out, 0).range?.to.entryId], ["e2", "e2"]);
   // A result built by hand in the old shape (anchor only, no parser) applies too.
   const direct = applyUpdates([], [{ kind: "new", heading: "Hand-built", anchor: "m1", summary: ["x"] }], claimAnchors(3), LIMITS);
-  assert.equal(direct[0].range?.to.entryId, "e1");
+  assert.equal(at(direct, 0).range?.to.entryId, "e1");
 });
 
 test("claims: a topic jumps to the start of its range and takes its time from the range's end", () => {
@@ -654,14 +661,14 @@ test("claims: a topic jumps to the start of its range and takes its time from th
     { kind: "update", topicId: "t1", heading: "Rerun", from: "m1", to: "m3", summary: ["a"] },
     upd("Restart", "m4", "m6"),
   ], claimAnchors(6), LIMITS);
-  assert.equal(out[0].anchor.entryId, "e1", "Jump lands on the first message of the topic's own section");
-  assert.equal(out[0].range?.to.entryId, "e3");
+  assert.equal(at(out, 0).anchor.entryId, "e1", "Jump lands on the first message of the topic's own section");
+  assert.equal(at(out, 0).range?.to.entryId, "e3");
   // One run, two topics, two different times: each is its own section's end.
-  assert.equal(topicTime(out[0]), 3_000);
-  assert.equal(topicTime(out[1]), 6_000);
-  assert.ok(out[0].at > 6_000 && out[1].at > 6_000, "at stays the summarizer's clock, not the section's");
+  assert.equal(topicTime(at(out, 0)), 3_000);
+  assert.equal(topicTime(at(out, 1)), 6_000);
+  assert.ok(at(out, 0).at > 6_000 && at(out, 1).at > 6_000, "at stays the summarizer's clock, not the section's");
   // A topic without a range (older snapshot) falls back to `at`.
-  assert.equal(topicTime(topics[0]), 5);
+  assert.equal(topicTime(at(topics, 0)), 5);
 });
 
 test("claims: range ends move inward to messages a row can mark; a range with none is dropped", () => {
@@ -719,9 +726,9 @@ test("a snapshot with ranges round-trips; one from before ranges still loads; a 
     ],
   } }]);
   assert.equal(old.topics.length, 2);
-  assert.equal(old.topics[0].range, undefined);
-  assert.equal("range" in old.topics[1], false);
-  assert.equal(topicTime(old.topics[1]), 20);
+  assert.equal(at(old.topics, 0).range, undefined);
+  assert.equal("range" in at(old.topics, 1), false);
+  assert.equal(topicTime(at(old.topics, 1)), 20);
 });
 
 test("a manual # topic claims its own message as its range", () => {

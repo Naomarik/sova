@@ -458,7 +458,7 @@ test("the real channel loop, locally: reads ride it with zero spawns; errors kee
 
 test("the status has no mount keys: the connection fields only", async () => {
 	const { remote, done } = await setup();
-	const s = remote.status() as Record<string, unknown>;
+	const s: object = remote.status();
 	assert.ok(!("mounted" in s));
 	assert.ok(!("mountPoint" in s));
 	// no channel dep in setup(): channelState is absent too; everything else is the connection's own

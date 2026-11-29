@@ -79,7 +79,7 @@ function stripCR(line: string): string {
 }
 
 function isClosing(line: string, char: string, len: number, foldable: boolean): boolean {
-	const s = foldable ? /^ {0,3}(.*)$/.exec(line)![1] : line.replace(CONTAINER_PREFIX_RE, "");
+	const s = foldable ? line.replace(/^ {0,3}/, "") : line.replace(CONTAINER_PREFIX_RE, "");
 	const t = s.trimEnd();
 	if (t.length < len || t[0] !== char) return false;
 	for (let i = 1; i < t.length; i++) if (t[i] !== char) return false;
@@ -95,18 +95,20 @@ function isClosing(line: string, char: string, len: number, foldable: boolean): 
 export function scanFences(lines: string[], streaming: boolean): Fence[] {
 	const fences: Fence[] = [];
 	for (let i = 0; i < lines.length; i++) {
-		const line = stripCR(lines[i]);
+		const line = stripCR(lines[i] ?? "");
 		let marker: string;
 		let info: string;
 		let foldable: boolean;
 		const open = OPEN_RE.exec(line);
 		if (open) {
-			[, , marker, info] = open;
+			marker = open[2] ?? "";
+			info = open[3] ?? "";
 			foldable = open[1] === "";
 		} else {
 			const nested = CONTAINER_OPEN_RE.exec(line);
 			if (!nested) continue;
-			[, marker, info] = nested;
+			marker = nested[1] ?? "";
+			info = nested[2] ?? "";
 			foldable = false;
 		}
 		const char = marker[0] as "`" | "~";
@@ -115,15 +117,16 @@ export function scanFences(lines: string[], streaming: boolean): Fence[] {
 		let end = -1;
 		let j = i + 1;
 		for (; j < lines.length; j++) {
-			if (isClosing(stripCR(lines[j]), char, len, foldable)) {
+			if (isClosing(stripCR(lines[j] ?? ""), char, len, foldable)) {
 				end = j;
 				break;
 			}
 		}
 		const body = lines.slice(i + 1, end === -1 ? lines.length : end).map(stripCR);
 		let partialClose = false;
-		if (end === -1 && streaming && body.length > 0) {
-			const last = body[body.length - 1].trim();
+		const lastLine = body.at(-1);
+		if (end === -1 && streaming && lastLine !== undefined) {
+			const last = lastLine.trim();
 			if (last.length > 0 && last.length < len && last === char.repeat(last.length)) {
 				body.pop();
 				partialClose = true;
@@ -360,7 +363,7 @@ export interface FoldOptions {
 function hashLines(lines: string[], from: number, to: number): string {
 	let h = 0x811c9dc5;
 	for (let l = from; l < to; l++) {
-		const s = lines[l];
+		const s = lines[l] ?? "";
 		for (let i = 0; i < s.length; i++) {
 			h ^= s.charCodeAt(i);
 			h = Math.imul(h, 0x01000193);
@@ -421,9 +424,9 @@ export function foldMarkdown(markdown: string, opts: FoldOptions): string {
 	let lastBand = -1;
 	for (const f of fences) {
 		if (!f.foldable || f.body.length <= threshold) continue;
-		for (let i = cursor; i < f.start; i++) {
-			out.push(lines[i]);
-			if (lines[i].trim() !== "") lastBand = -1;
+		for (const line of lines.slice(cursor, f.start)) {
+			out.push(line);
+			if (line.trim() !== "") lastBand = -1;
 		}
 		const live = opts.streaming && f.end === -1;
 		const stop = f.end === -1 ? lines.length : f.end + 1;
@@ -446,16 +449,18 @@ export function foldMarkdown(markdown: string, opts: FoldOptions): string {
 			out[lastBand] += `\\\n${rep[0]}`;
 		} else {
 			// Blank lines keep the band out of a neighbouring paragraph, list or quote.
-			if (out.length > 0 && out[out.length - 1].trim() !== "") out.push("");
+			const prev = out.at(-1);
+			if (prev !== undefined && prev.trim() !== "") out.push("");
 			out.push(...rep);
 			lastBand = opts.expanded ? -1 : out.length - 1;
 		}
 		cursor = stop;
-		if (!text && cursor < lines.length && lines[cursor].trim() !== "") {
+		const next = lines[cursor];
+		if (!text && next !== undefined && next.trim() !== "") {
 			out.push("");
 			lastBand = -1;
 		}
 	}
-	for (let i = cursor; i < lines.length; i++) out.push(lines[i]);
+	out.push(...lines.slice(cursor));
 	return out.join("\n");
 }

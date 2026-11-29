@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { DeliveryLanes, WAKE_FOOTER, WakeScheduler, gatedIds, steerUntilTaken, wakeText, type LaneResult, type WakeHost, type WakeState } from "./delivery.ts";
 
 import type { InboxItem } from "./inbox.ts";
+import { at as nth } from "./tests/at.ts";
 
 const deferred = <T>() => {
 	let resolve!: (v: T) => void;
@@ -131,13 +132,13 @@ test("idle: normal items are gathered (~3 s) into one list; an urgent item wakes
 	assert.deepEqual(f.timers.filter((t) => !t.cleared).map((t) => t.ms), [3000], "one debounce, not one per item");
 	await f.fire(3000);
 	assert.equal(f.sent.length, 1);
-	assert.match(f.sent[0], /^\[Team inbox: 2 new — .*\]\n- i_\w+ message from lead — first\n- i_\w+ message from lead — second\n/);
+	assert.match(nth(f.sent, 0), /^\[Team inbox: 2 new — .*\]\n- i_\w+ message from lead — first\n- i_\w+ message from lead — second\n/);
 	assert.deepEqual(f.items.map((i) => [i.status, i.listedAt]), [["new", 1], ["new", 1]], "two items: subjects only, nothing counts as opened");
 	f.items.push(item({ urgent: true, subject: "now", body: "now" }));
 	s.notify("ag_02");
 	await tick();
 	assert.equal(f.sent.length, 2, "urgent: no gathering");
-	assert.match(f.sent[1], /^\[Team inbox: 3 new \(1 urgent\) — .*\]\n! i_\w+ message from lead — now\n- i_\w+ message from lead \(unopened\) — first\n/, "items listed before and still unopened come again, marked");
+	assert.match(nth(f.sent, 1), /^\[Team inbox: 3 new \(1 urgent\) — .*\]\n! i_\w+ message from lead — now\n- i_\w+ message from lead \(unopened\) — first\n/, "items listed before and still unopened come again, marked");
 });
 
 test("busy on the pi backend: urgent at its next step, normal at the turn's end; elsewhere urgent waits for the end too", async () => {
@@ -152,7 +153,7 @@ test("busy on the pi backend: urgent at its next step, normal at the turn's end;
 	s.notify("ag_02");
 	await tick();
 	assert.equal(f.sent.length, 1, "urgent: at its next step (a mid-turn steer)");
-	assert.match(f.sent[0], /^\[Team inbox: 1 new \(1 urgent\) — [^\n]*\]\n! i_\w+ message from lead — urgent one\n\(Handle each item/, "only the urgent item mid-turn; the normal one waits for the turn's end");
+	assert.match(nth(f.sent, 0), /^\[Team inbox: 1 new \(1 urgent\) — [^\n]*\]\n! i_\w+ message from lead — urgent one\n\(Handle each item/, "only the urgent item mid-turn; the normal one waits for the turn's end");
 	await tick();
 	assert.equal(f.sent.length, 1, "the waiting normal item is not sent mid-turn after the urgent wake either");
 	// Another normal item while busy: listed when the turn ends, at once (no gathering).
@@ -164,7 +165,7 @@ test("busy on the pi backend: urgent at its next step, normal at the turn's end;
 	s.settled("ag_02");
 	await tick();
 	assert.equal(f.sent.length, 2);
-	assert.match(f.sent[1], /^\[Team inbox: 2 new — .*\]\n- i_\w+ message from lead — later\n- i_\w+ message from lead — third\n/, "the turn's end lists every normal item that waited");
+	assert.match(nth(f.sent, 1), /^\[Team inbox: 2 new — .*\]\n- i_\w+ message from lead — later\n- i_\w+ message from lead — third\n/, "the turn's end lists every normal item that waited");
 	// No next-step delivery on this backend: urgent waits for the turn's end too.
 	const g = fakeHost({ state: "busy", nextStep: false });
 	const s2 = new WakeScheduler(g.wake);
@@ -196,7 +197,7 @@ test("one wake in flight per member; items arriving meanwhile join the next list
 	await tick();
 	await tick();
 	assert.equal(f.sent.length, 2);
-	assert.match(f.sent[1], /^\[Team inbox: 1 new \(1 urgent\)[^\n]*\n! i_\w+ message from lead — b/, "only what is still new");
+	assert.match(nth(f.sent, 1), /^\[Team inbox: 1 new \(1 urgent\)[^\n]*\n! i_\w+ message from lead — b/, "only what is still new");
 });
 
 test("a failed wake keeps its items and is retried with backoff while live; the first failure is recorded once", async () => {
@@ -208,7 +209,7 @@ test("a failed wake keeps its items and is retried with backoff while live; the 
 	await tick();
 	assert.equal(f.sent.length, 1);
 	assert.deepEqual(f.retries, ["1:The worker's process did not start"]);
-	assert.equal(f.items[0].listedAt, undefined, "still stored, not listed");
+	assert.equal(nth(f.items, 0).listedAt, undefined, "still stored, not listed");
 	const delays: number[] = [];
 	for (let i = 0; i < 5; i++) {
 		const t = f.timers.filter((x) => !x.cleared).at(-1)!;
@@ -221,7 +222,7 @@ test("a failed wake keeps its items and is retried with backoff while live; the 
 	assert.equal(f.retries.length, 1, "recorded at the first failure only");
 	f.answerWith(async () => ({ ok: true }));
 	await f.fire();
-	assert.equal(f.items[0].listedAt, 1, "taken at last");
+	assert.equal(nth(f.items, 0).listedAt, 1, "taken at last");
 	assert.equal(s.pending("ag_02").attempt, 0);
 	// A member that ended is not retried.
 	const g = fakeHost();
@@ -251,8 +252,8 @@ test("the list: at most 20 lines, urgent first, subjects only whatever the lengt
 	];
 	const { text, listed, full, unopened } = wakeText(items);
 	const lines = text.split("\n");
-	assert.match(lines[0], /^\[Team inbox: 23 new \(1 urgent\) — team_inbox open <ids> to read, done <ids> to mark addressed\]$/);
-	assert.match(lines[1], /^! i_\w+ message from lead — U$/);
+	assert.match(nth(lines, 0), /^\[Team inbox: 23 new \(1 urgent\) — team_inbox open <ids> to read, done <ids> to mark addressed\]$/);
+	assert.match(nth(lines, 1), /^! i_\w+ message from lead — U$/);
 	assert.equal(listed.length, 20);
 	assert.ok(text.includes("… and 3 more"));
 	assert.deepEqual(full, [], "a member must open an item to see it: no body, however short");
@@ -278,7 +279,7 @@ test("the list: exactly one item is shown in full and counts as opened, however 
 
 test("the list: the Still open block names opened items, questions first, at most 5 lines inside the 20-line cap", () => {
 	const fresh = Array.from({ length: 20 }, (_, i) => item({ subject: `n${i}` }));
-	const opened = [item({ status: "read", subject: "m1" }), item({ status: "read", kind: "question", subject: "q1" })];
+	const opened: [InboxItem, InboxItem] = [item({ status: "read", subject: "m1" }), item({ status: "read", kind: "question", subject: "q1" })];
 	const r = wakeText(fresh, { stillOpen: [opened[1], opened[0]] });
 	const lines = r.text.split("\n");
 	assert.equal(r.listed.length, 18, "two Still open lines take two of the 20 places");
@@ -304,13 +305,13 @@ test("gate: only a wake that starts an idle member's turn carries the gate line,
 	f.items.push(item({ subject: "a" }), item({ subject: "b" }));
 	s.notify("ag_02");
 	await f.fire(3000);
-	assert.match(f.sent[0], /\[Open your inbox first: team_inbox open i_\w+ i_\w+ /);
-	assert.ok(f.sent[0].includes(`- ${opened.id} message from lead — opened, not closed`), "the Still open block names it");
+	assert.match(nth(f.sent, 0), /\[Open your inbox first: team_inbox open i_\w+ i_\w+ /);
+	assert.ok(nth(f.sent, 0).includes(`- ${opened.id} message from lead — opened, not closed`), "the Still open block names it");
 	// Mid-turn (urgent to a busy member): never gated.
 	f.host.state = "busy";
 	f.items.push(item({ urgent: true, subject: "u1" }), item({ urgent: true, subject: "u2" }));
 	s.notify("ag_02");
 	await tick();
 	assert.equal(f.sent.length, 2);
-	assert.doesNotMatch(f.sent[1], /Open your inbox first/);
+	assert.doesNotMatch(nth(f.sent, 1), /Open your inbox first/);
 });

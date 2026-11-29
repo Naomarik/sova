@@ -35,7 +35,7 @@ async function rig(keys: boolean, fn: (r: { host: FakeWorkerHost; chat: string; 
 	try {
 		const host = new FakeWorkerHost({ sessionDir: dir });
 		const ref = await host.start(workerStartOf({ id: "ag_01", groupId: "g", name: "n", task: "t", cwd: "/w" }, PARENT, "k", () => dir));
-		host.state(ref.chatId, { status: "idle", keys, lastSettled: { key: "k#1", entryId: "A", outcome: "success" } });
+		host.state(ref.chatId, { status: "idle", ...(keys ? { keys: true as const } : {}), lastSettled: { key: "k#1", entryId: "A", outcome: "success" } });
 		const file = ref.sessionFile!;
 		write(file, BEFORE.slice(0, 1));
 		const attach = async () => {

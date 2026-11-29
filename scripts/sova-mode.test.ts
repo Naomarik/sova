@@ -4,7 +4,6 @@
 // by that id. In-process; the real server and process run in server/mode-commands.integration.test.ts.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-// @ts-expect-error: a plain .mjs script, no declarations
 import { entryFor, MODE_COMMAND_RE, parseRunArgs } from "./sova.mjs";
 import { buildRequest } from "../shared/commands-catalog";
 import { commandName } from "../server/command-audit";
@@ -13,6 +12,7 @@ const env = { SOVA_EXTENSIONS_FILE: "/nonexistent/extensions.json" };
 
 test("mode.<id>.<name> is chat.mode-command with that mode and name, needing --session", () => {
   const entry = entryFor("mode.release.release_check", env);
+  assert.ok(entry);
   assert.equal(entry.id, "mode.release.release_check");
   assert.equal(entry.meshNeed, "full");
   assert.equal(entry.effect, "changes");
@@ -25,7 +25,7 @@ test("mode.<id>.<name> is chat.mode-command with that mode and name, needing --s
 });
 
 test("anything else is not a mode command: core ids stay theirs, bad shapes are none", () => {
-  assert.equal(entryFor("chat.stop", env).id, "chat.stop");
+  assert.equal(entryFor("chat.stop", env)?.id, "chat.stop");
   for (const id of ["mode.Release.check", "mode.release.Check", "mode.release", "mode.release.check.more", "mode..check", "mode.release.check__x", `mode.${"a".repeat(31)}.x`])
     assert.equal(entryFor(id, env), undefined, id);
   assert.equal(MODE_COMMAND_RE.test("mode.release-check.status"), true);

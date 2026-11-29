@@ -22,9 +22,26 @@ export function resolveImport(root, fromFile, spec) {
   return hit ? path.relative(root, hit) : null;
 }
 
-/** Of `files` (root-relative test files), those a change to `changed` may break: their import closure holds a changed file, or they share a changed file's folder. */
+// Files an import can reach; any other changed file is a data file (a fixture, a JSON table, a template, a shell script).
+const CODE_EXT = new Set([".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"]);
+
+/** The names a test's text may name a changed data file by: its root-relative path, and its basename when that has an extension. */
+export function dataFileNames(changed) {
+  return changed
+    .filter((f) => !CODE_EXT.has(path.extname(f)))
+    .flatMap((f) => (path.extname(f) ? [f, path.basename(f)] : [f]));
+}
+
+/**
+ * Of `files` (root-relative test files), those a change to `changed` may break: their import closure holds a changed
+ * file, they share a changed file's folder, or their own text names a changed data file (dataFileNames), since a
+ * test reads such a file by path, never by import.
+ */
 export function affected(root, files, changed) {
   const changedSet = new Set(changed);
+  const dataNames = [...new Set(dataFileNames(changed))];
+  const textOf = (f) => { try { return fs.readFileSync(path.join(root, f), "utf8"); } catch { return ""; } };
+  const namesData = (f) => dataNames.length > 0 && dataNames.some((n) => textOf(f).includes(n));
   const changedDirs = new Set(changed.map((f) => path.dirname(f)));
   const imports = new Map();
   const importsOf = (f) => {
@@ -45,5 +62,5 @@ export function affected(root, files, changed) {
     }
     return false;
   };
-  return files.filter((f) => changedDirs.has(path.dirname(f)) || reaches(f));
+  return files.filter((f) => changedDirs.has(path.dirname(f)) || reaches(f) || namesData(f));
 }

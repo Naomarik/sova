@@ -999,7 +999,8 @@ test("composePrompt takes a ModeActive, so the per-session state drives the turn
 	assert.ok(block !== undefined);
 	assert.ok(block.indexOf("# Mode: delegate") < block.indexOf(DELEGATE_ALIGN_BRIDGE), "delegate block, then the align bridge");
 	assert.match(block, /# Minor mode: align/);
-	assert.equal(composePrompt({ version: 1, mode: "normal", strict: true, minorModes: [] } satisfies ModeActive, ALL_OK), undefined);
+	const normal: ModeActive = { version: 1, mode: "normal", strict: true, minorModes: [] };
+	assert.equal(composePrompt(normal, ALL_OK), undefined);
 });
 
 // ── Workers (§chat.mode-menu/workers) ────────────────────────────────────────
@@ -1128,9 +1129,9 @@ test("buildModeNote: whole guide on first turning on, a pointer after, a line fo
 	const off = buildModeNote(["vis", "spec"], ["align"], { head: ["spec"], guides: ["vis"] })!;
 	const parts = off.text.split("\n\nMode change: ");
 	assert.equal(parts.length, 3, "one part per switched mode");
-	assert.match(parts[0], /^Mode change: the user turned the spec minor mode off\. Its instructions \(the "# Minor mode: spec" block in your system prompt\) no longer apply/);
-	assert.match(parts[1], /^the user turned the vis minor mode off\. .*given earlier in this conversation/);
-	assert.ok(parts[2].startsWith("the user turned the align minor mode on") && parts[2].endsWith(buildMinorPrompt("align")), "offs first, then ons");
+	assert.match(parts[0] ?? "", /^Mode change: the user turned the spec minor mode off\. Its instructions \(the "# Minor mode: spec" block in your system prompt\) no longer apply/);
+	assert.match(parts[1] ?? "", /^the user turned the vis minor mode off\. .*given earlier in this conversation/);
+	assert.ok(parts[2]?.startsWith("the user turned the align minor mode on") && parts[2].endsWith(buildMinorPrompt("align")), "offs first, then ons");
 	const writer = routeWriter({ version: 1, writer: { primary: { backend: "claude-code", model: "claude-opus-5-5", effort: "medium" }, fallback: null } }, {}, () => null)!;
 	assert.ok(buildModeNote([], ["spec"], none, writer)!.text.endsWith(`${buildMinorPrompt("spec")}\n\n${buildSpecWriterPrompt(writer)}`), "spec carries its writer paragraph, as in the prompt");
 });

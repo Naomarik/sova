@@ -269,7 +269,7 @@ test("a born member never loses its tools, whatever the hook says", async () => 
 test("declaresLinkTools replays the system messages as pi restores tools", () => {
 	assert.equal(declaresLinkTools([]), false);
 	assert.equal(declaresLinkTools([declaring("read"), { role: "user" } as any, declaring("link_inbox")]), true);
-	assert.equal(declaresLinkTools([declaring("link_inbox"), { role: "system", toolsRemoved: [{ name: "link_inbox" }] }]), false);
+	assert.equal(declaresLinkTools([declaring("link_inbox"), { role: "system", toolsRemoved: [{ name: "link_inbox" }] } as Sys]), false);
 });
 
 test("the sova-link-token flag is sent back to the host on every call", async () => {

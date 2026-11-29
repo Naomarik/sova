@@ -111,7 +111,7 @@ export default function sessions(pi: ExtensionAPI, deps: SessionsDeps = {}) {
     const index = Math.floor(at / BUCKET_MS);
     realign(index);
     const slot = BUCKETS - 1 - (bucketAt - index);
-    if (slot >= 0) buckets[slot]++;
+    if (slot >= 0) buckets[slot] = (buckets[slot] ?? 0) + 1;
   }
 
   async function discover() {

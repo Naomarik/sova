@@ -636,8 +636,7 @@ export class AgentsModal {
 			if (showEmpty) rows.push(pad("", width), pad(th.fg("dim", "  no runs yet"), width));
 			return rows;
 		}
-		for (let i = 0; i < items.length; i++) {
-			const group = items[i];
+		for (const [i, group] of items.entries()) {
 			const selected = i === selectedOffset;
 			const live = group.agents.filter((a) => !a.isFinished()).length;
 			const failed = group.agents.filter((a) => failedOutcome(a)).length;
@@ -665,8 +664,7 @@ export class AgentsModal {
 			if (showEmpty) rows.push(pad("", width), pad(th.fg("dim", "  no subagents"), width));
 			return rows;
 		}
-		for (let i = 0; i < items.length; i++) {
-			const agent = items[i];
+		for (const [i, agent] of items.entries()) {
 			const selected = i === selectedOffset;
 			const unread = agent.unreadCount > 0 && !selected ? th.fg("accent", ` ●${agent.unreadCount}`) : "";
 			const marker = selected && !focused ? "›" : " ";

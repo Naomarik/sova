@@ -8,7 +8,6 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
-// @ts-expect-error: a plain .mjs script, no declarations
 import { allEntries, CliError, coerce, EXIT, exitForAnswer, listLines, main, mergeJson, parseRunArgs, serverBase } from "./sova.mjs";
 import { COMMANDS, findCommand } from "../shared/commands-catalog";
 
@@ -52,7 +51,7 @@ test("exit classes: a project result by its own code, else by HTTP status", () =
 test("arguments: typed per param, unknown ones invalid, booleans may stand alone", () => {
   const up = findCommand("project.verb.up")!;
   const a = parseRunArgs(up, ["--slot", "2", "--restart", "--services", "web, db", "--project", "rel/dir", "--url", "http://127.0.0.1:1"]);
-  assert.deepEqual({ ...a.values, project: a.values.project.endsWith("/rel/dir") }, { slot: 2, restart: true, services: ["web", "db"], project: true });
+  assert.deepEqual({ ...a.values, project: String(a.values.project).endsWith("/rel/dir") }, { slot: 2, restart: true, services: ["web", "db"], project: true });
   assert.equal(a.url, "http://127.0.0.1:1");
   refusedWith(() => parseRunArgs(up, ["--slot", "x"]), EXIT.invalid, /whole number/);
   refusedWith(() => parseRunArgs(up, ["--nope", "1"]), EXIT.invalid, /no param --nope/);
@@ -61,8 +60,8 @@ test("arguments: typed per param, unknown ones invalid, booleans may stand alone
   refusedWith(() => parseRunArgs(findCommand("session.title.set")!, ["--title"]), EXIT.invalid, /needs a value/);
   const tags = findCommand("session.tags.set")!;
   assert.deepEqual(parseRunArgs(tags, ["--tags", "null", "--session", "s1"]), { values: { tags: null }, session: "s1", json: undefined, url: undefined });
-  refusedWith(() => coerce("thinking", findCommand("session.configure")!.params.thinking, "huge"), EXIT.invalid, /one of/);
-  assert.equal(coerce("restart", up.params.restart, "false"), false);
+  refusedWith(() => coerce("thinking", findCommand("session.configure")!.params.thinking!, "huge"), EXIT.invalid, /one of/);
+  assert.equal(coerce("restart", up.params.restart!, "false"), false);
 });
 
 test("--json merges under the flags; a session given there is taken too", () => {
@@ -75,10 +74,10 @@ test("--json merges under the flags; a session given there is taken too", () => 
 test("list and describe: core entries, then the manifest's own; describe prints the entry as JSON", async () => {
   const entries = allEntries(env);
   assert.equal(entries.length, COMMANDS.length + 1);
-  assert.equal(entries.at(-1).id, "ext.notes.snap");
+  assert.equal(entries.at(-1)?.id, "ext.notes.snap");
   const lines = listLines(entries);
-  assert.match(lines[0], /^session\.list\s+looks\s+List Sessions$/);
-  assert.match(lines.at(-1), /^ext\.notes\.snap\s+changes\s+Take Snapshot$/);
+  assert.match(lines[0] ?? "", /^session\.list\s+looks\s+List Sessions$/);
+  assert.match(lines.at(-1) ?? "", /^ext\.notes\.snap\s+changes\s+Take Snapshot$/);
   const written: string[] = [];
   const write = process.stdout.write;
   process.stdout.write = ((s: string) => (written.push(s), true)) as typeof process.stdout.write;

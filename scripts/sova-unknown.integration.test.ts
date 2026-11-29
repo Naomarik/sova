@@ -9,7 +9,6 @@ import assert from "node:assert/strict";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { after, test } from "node:test";
-// @ts-expect-error: a plain .mjs script, no declarations
 import { CliError, EXIT, main, UNKNOWN_LINE } from "./sova.mjs";
 
 const env = { SOVA_TOKEN: "test-token" } as Record<string, string>;

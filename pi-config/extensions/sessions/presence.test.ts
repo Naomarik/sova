@@ -7,6 +7,13 @@ import { join } from "node:path";
 import { createPresenceChannel, type IntercomExtensionEvent } from "./presence.ts";
 import type { SessionMeta } from "./schema.ts";
 
+/** xs[i], failing the test when it is missing. */
+function at<T>(xs: readonly T[], i: number): T {
+  const v = xs.at(i);
+  if (v === undefined) assert.fail(`no item ${i} (length ${xs.length})`);
+  return v;
+}
+
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 const dir = () => mkdtempSync(join(tmpdir(), "pi-sessions-bus-"));
 const info = (name: string) => () => ({ name, cwd: `/tmp/${name}`, model: "test-model", pid: process.pid, startedAt: 1, lastActivity: 1, status: "Idle" });
@@ -133,7 +140,7 @@ test("mtime gating: changed payloads are delivered; heartbeat-only rewrites neve
     const me = createPresenceChannel({ dir: d, pollMs: 20, info: info("me"), onEvent: e => events.push(e) });
     await sleep(100);
     assert.equal(messages(events, "gated").length, 1, "unchanged file: presence delivered once, not every poll");
-    assert.equal(messages(events, "gated")[0].legacy, false);
+    assert.equal(at(messages(events, "gated"), 0).legacy, false);
 
     events.length = 0;
     write("Idle", Date.now() + 1); // heartbeat-only rewrite

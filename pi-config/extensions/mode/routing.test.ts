@@ -138,11 +138,13 @@ test("backendsOf lists every backend the routing names, fallbacks included", () 
 });
 
 test("fromBackendModels keeps ids and reported efforts, nothing invented", () => {
+	// A backend's models as listed, with fields fromBackendModels doesn't keep.
+	const listed = [
+		{ id: "claude-opus-5-5", name: "Opus", efforts: ["low", "high"], resolvedModel: "claude-opus-5" },
+		{ id: "claude-haiku-4-5", name: "Haiku" },
+	];
 	assert.deepEqual(
-		fromBackendModels([
-			{ id: "claude-opus-5-5", name: "Opus", efforts: ["low", "high"], resolvedModel: "claude-opus-5" },
-			{ id: "claude-haiku-4-5", name: "Haiku" },
-		]),
+		fromBackendModels(listed),
 		{ models: [{ id: "claude-opus-5-5", efforts: ["low", "high"] }, { id: "claude-haiku-4-5" }] },
 	);
 });

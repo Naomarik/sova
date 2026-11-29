@@ -34,10 +34,10 @@ test("macOS: a root under /tmp, and what's made below it, is this process's own 
   try { control = mkdtempSync("/tmp/sova-root-check-"); } catch { return t.skip("/tmp is closed here"); }
   const root = makeTestRoot("/tmp");
   try {
-    assert.notEqual(statSync(control).gid, process.getgid(), "control: a folder made under /tmp takes /tmp's group, so this test can tell");
-    assert.equal(statSync(root).gid, process.getgid());
+    assert.notEqual(statSync(control).gid, process.getgid?.(), "control: a folder made under /tmp takes /tmp's group, so this test can tell");
+    assert.equal(statSync(root).gid, process.getgid?.());
     mkdirSync(join(root, "a", "b"), { recursive: true });
-    assert.equal(statSync(join(root, "a", "b")).gid, process.getgid(), "what's below inherits it");
+    assert.equal(statSync(join(root, "a", "b")).gid, process.getgid?.(), "what's below inherits it");
     assert.equal(statSync(root).mode & 0o777, 0o700, "still private");
   } finally {
     rmSync(control, { recursive: true, force: true });

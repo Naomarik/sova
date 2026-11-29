@@ -23,6 +23,12 @@ import {
 } from "./fold.ts";
 
 const metrics = { visibleWidth, truncateToWidth };
+/** xs[i], failing the test when it is missing. */
+function at<T>(xs: readonly T[], i: number): T {
+	const v = xs[i];
+	if (v === undefined) assert.fail(`no item ${i} (length ${xs.length})`);
+	return v;
+}
 const code = (n: number, prefix = "x") => Array.from({ length: n }, (_, i) => `${prefix}${i} = ${i}`);
 const fence = (lang: string, body: string[], open = "```", close = open) => [open + lang, ...body, close].join("\n");
 const opts = (p: Partial<FoldOptions> = {}): FoldOptions => ({
@@ -52,17 +58,23 @@ test("scanFences: backtick and tilde fences with lang", () => {
 	const lines = ["prose", "```python", "a", "b", "```", "", "~~~ js extra", "c", "~~~"];
 	const f = scanFences(lines, false);
 	assert.equal(f.length, 2);
-	assert.deepEqual([f[0].start, f[0].end, f[0].char, f[0].len, f[0].lang, f[0].body], [1, 4, "`", 3, "python", ["a", "b"]]);
-	assert.deepEqual([f[1].char, f[1].lang, f[1].body, f[1].foldable], ["~", "js", ["c"], true]);
+	const [a, b] = [at(f, 0), at(f, 1)];
+	assert.deepEqual([a.start, a.end, a.char, a.len, a.lang, a.body], [1, 4, "`", 3, "python", ["a", "b"]]);
+	assert.deepEqual([b.char, b.lang, b.body, b.foldable], ["~", "js", ["c"], true]);
 });
 
 test("scanFences: closing fence must be same char and at least as long", () => {
 	const lines = ["````md", "```", "~~~~", "`````", "after"];
-	const [f] = scanFences(lines, false);
+	const f = at(scanFences(lines, false), 0);
 	assert.equal(f.end, 3, "``` (shorter) and ~~~~ (other char) do not close ````");
 	assert.deepEqual(f.body, ["```", "~~~~"]);
-	assert.equal(scanFences(["```", "a", "``` x"], false)[0].end, -1, "closing fence takes no info string");
+	assert.equal(at(scanFences(["```", "a", "``` x"], false), 0).end, -1, "closing fence takes no info string");
 	assert.equal(scanFences(["``` a`b", "x"], false).length, 0, "backtick info with backticks is not a fence");
+});
+
+test("scanFences: a line separator (U+2028) in a body line neither throws nor closes the fence", () => {
+	const f = at(scanFences(["```js", "a\u2028b", "```"], false), 0);
+	assert.deepEqual([f.end, f.body], [2, ["a\u2028b"]]);
 });
 
 test("scanFences: indentation, lists and quotes are tracked but not foldable", () => {
@@ -80,20 +92,20 @@ test("scanFences: indentation, lists and quotes are tracked but not foldable", (
 });
 
 test("scanFences: unclosed fence runs to the end; CRLF stripped", () => {
-	const [f] = scanFences(["```py\r", "a\r", "b\r"], false);
+	const f = at(scanFences(["```py\r", "a\r", "b\r"], false), 0);
 	assert.deepEqual([f.end, f.lang, f.body], [-1, "py", ["a", "b"]]);
-	const [g] = scanFences(["```py\r", "a\r", "```\r", "tail"], false);
+	const g = at(scanFences(["```py\r", "a\r", "```\r", "tail"], false), 0);
 	assert.equal(g.end, 2);
 });
 
 test("scanFences: streaming trailing 1-2 fence chars are a half-typed close", () => {
 	for (const partial of ["`", "``"]) {
-		const [f] = scanFences(["```py", "a", partial], true);
+		const f = at(scanFences(["```py", "a", partial], true), 0);
 		assert.deepEqual([f.end, f.body, f.partialClose], [-1, ["a"], true]);
 	}
-	const [four] = scanFences(["````", "a", "```"], true);
+	const four = at(scanFences(["````", "a", "```"], true), 0);
 	assert.deepEqual([four.end, four.body, four.partialClose], [-1, ["a"], true], "``` is partial for a ```` opener");
-	const [done] = scanFences(["```py", "a", "`"], false);
+	const done = at(scanFences(["```py", "a", "`"], false), 0);
 	assert.deepEqual([done.body, done.partialClose], [["a", "`"], false], "finalized: a lone backtick is code");
 });
 
@@ -194,8 +206,8 @@ test("foldMarkdown: long block → one band paragraph separated from prose", () 
 	const out = foldMarkdown(md, opts()).split("\n");
 	assert.equal(out.length, 5);
 	assert.deepEqual([out[0], out[1], out[3], out[4]], ["Here's a loader:", "", "", "Call it once."]);
-	assert.match(unspan(out[2]), /^▕ python ▕ def load_config\(path: str\) -> Config: +▕ 30 lines ▕ alt\+o ▕$/);
-	assert.equal(visibleWidth(unspan(out[2])), 78);
+	assert.match(unspan(at(out, 2)), /^▕ python ▕ def load_config\(path: str\) -> Config: +▕ 30 lines ▕ alt\+o ▕$/);
+	assert.equal(visibleWidth(unspan(at(out, 2))), 78);
 });
 
 test("foldMarkdown: tilde and long-backtick fences fold; inner shorter fences stay in the body", () => {
@@ -211,15 +223,15 @@ test("foldMarkdown: consecutive folded blocks stack as one paragraph (hard break
 	const out = foldMarkdown(md, opts());
 	const rows = out.split("\\\n").map(unspan);
 	assert.equal(rows.length, 2);
-	assert.match(rows[0], /def a\(\):.*21 lines/);
-	assert.match(rows[1], /def test_b\(tmp_path\):.*18 lines/);
+	assert.match(at(rows, 0), /def a\(\):.*21 lines/);
+	assert.match(at(rows, 1), /def test_b\(tmp_path\):.*18 lines/);
 });
 
 test("foldMarkdown: expanded keeps band as title bar above the verbatim native fence", () => {
 	const block = fence("python", code(30));
 	const out = foldMarkdown(`Intro\n\n${block}\n\nOutro`, opts({ expanded: true }));
 	const lines = out.split("\n");
-	assert.match(unspan(lines[2]), /^▕ python ▕ expanded +▕ 30 lines ▕ fold ▕$/);
+	assert.match(unspan(at(lines, 2)), /^▕ python ▕ expanded +▕ 30 lines ▕ fold ▕$/);
 	assert.equal(lines.slice(3, 35).join("\n"), block);
 	assert.deepEqual(lines.slice(35), ["", "Outro"]);
 });
@@ -228,10 +240,10 @@ test("foldMarkdown: streaming open fence shows ● writing band + protected 2-li
 	const body = [...code(12), "  if *a* and _b_: # <div> | x |", "    return `raw`"];
 	const md = `Writing:\n\n\`\`\`python\n${body.join("\n")}\n\`\``;
 	const out = foldMarkdown(md, opts({ streaming: true }));
-	const para = out.split("\n\n")[1];
+	const para = at(out.split("\n\n"), 1);
 	const rows = para.split("\\\n");
 	assert.equal(rows.length, 3);
-	assert.match(unspan(rows[0]), /^▕ python ▕ ● writing +▕ 14 lines… ▕$/);
+	assert.match(unspan(at(rows, 0)), /^▕ python ▕ ● writing +▕ 14 lines… ▕$/);
 	assert.equal(rows[1], "`​    if *a* and _b_: # <div> | x |​`", "one codespan per tail line, leading spaces kept");
 	assert.equal(rows[2], "``​      return `raw`​``");
 	// Closed while still streaming → finalized fold; short open fences stay native.
@@ -240,7 +252,7 @@ test("foldMarkdown: streaming open fence shows ● writing band + protected 2-li
 	assert.equal(foldMarkdown(shortOpen, opts({ streaming: true })), shortOpen);
 	// Expanded while streaming: band + native (unclosed) fence, no tail.
 	const exp = foldMarkdown(md, opts({ streaming: true, expanded: true })).split("\n");
-	assert.match(unspan(exp[2]), /● writing/);
+	assert.match(unspan(at(exp, 2)), /● writing/);
 	assert.equal(exp[3], "```python");
 });
 
@@ -248,8 +260,8 @@ test("foldMarkdown: streaming tail rows fit the width and are coloured", () => {
 	const md = `\`\`\`js\n${[...code(12), `const s = "${"y".repeat(200)}";`].join("\n")}`;
 	const rows = foldMarkdown(md, opts({ streaming: true, width: 40, style: colorStyle })).split("\\\n");
 	for (const r of rows) assert.ok(visibleWidth(unspan(r)) <= 40);
-	assert.ok(rows[2].includes("…"));
-	assert.equal(visibleWidth(unspan(rows[0])), 40);
+	assert.ok(at(rows, 2).includes("…"));
+	assert.equal(visibleWidth(unspan(at(rows, 0))), 40);
 });
 
 test("foldMarkdown: CRLF input folds", () => {
@@ -281,14 +293,14 @@ test("foldMarkdown: text target replaces fences in place with bare rows", () => 
 	const lines = foldMarkdown(md, opts({ target: "text", keyLabel: "o" })).split("\n");
 	assert.equal(lines.length, 4, "no blank separators, no paragraph stacking");
 	assert.equal(lines[0], "Intro");
-	assert.match(lines[1], /^▕ python ▕ def a\(\): +▕ 21 lines ▕ o ▕$/);
-	assert.match(lines[2], /^▕ js ▕ .* ▕ 15 lines ▕ o ▕$/);
+	assert.match(at(lines, 1), /^▕ python ▕ def a\(\): +▕ 21 lines ▕ o ▕$/);
+	assert.match(at(lines, 2), /^▕ js ▕ .* ▕ 15 lines ▕ o ▕$/);
 	assert.equal(lines[3], "Outro");
-	assert.equal(visibleWidth(lines[1]), 78);
+	assert.equal(visibleWidth(at(lines, 1)), 78);
 	const live = foldMarkdown(`\`\`\`py\n${code(14).join("\n")}`, opts({ target: "text", streaming: true })).split("\n");
 	assert.deepEqual(live.slice(1), ["  x12 = 12", "  x13 = 13"], "tail rows are plain lines");
 	const exp = foldMarkdown(fence("py", code(20)), opts({ target: "text", expanded: true })).split("\n");
-	assert.match(exp[0], /▕ expanded +▕ 20 lines ▕ fold ▕$/);
+	assert.match(at(exp, 0), /▕ expanded +▕ 20 lines ▕ fold ▕$/);
 	assert.equal(exp.slice(1).join("\n"), fence("py", code(20)));
 });
 

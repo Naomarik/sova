@@ -842,6 +842,7 @@ export class TeamStore {
 		const index = this.history.findIndex((t) => t.id === teamId);
 		if (index === -1) return this.session.some((t) => t.id === teamId);
 		const [team] = this.history.splice(index, 1);
+		if (!team) return false;
 		team.origin = "session";
 		this.session.push(team);
 		return true;
@@ -865,8 +866,9 @@ export class TeamStore {
 		if (exact) return exact;
 		if (TEAM_ID.test(ref.trim())) throw new Error(`No such team: ${ref}.`);
 		const named = this.all().filter((t) => labelKey(t.name) === labelKey(ref));
-		if (named.length !== 1) throw new Error(`${named.length ? "Ambiguous" : "No such"} team: ${ref}; use its team ID.`);
-		return named[0];
+		const [only] = named;
+		if (named.length !== 1 || !only) throw new Error(`${named.length ? "Ambiguous" : "No such"} team: ${ref}; use its team ID.`);
+		return only;
 	}
 
 	private checkMembers(members: readonly TeamMemberInput[], taken: Set<string>, defaults: TeamDefaults | undefined): { role: string; ownedPaths: string[]; orchestrator: boolean; duty?: MemberDuty; successorOf?: string; successorOfId?: string; task: string; input: TeamMemberInput }[] {
@@ -1126,7 +1128,7 @@ export class TeamStore {
 				? "A live coordinator hands over itself with its own team_succeed step (tell it with agent_steer if it should), so two coordinators are never live at once."
 				: "The coordinator succeeds a live monitor with its team_succeed step."} The main chat can start a replacement only once no ${found.duty} is live.`);
 		const newest = [...sameDuty].sort((a, b) => b.addedAt - a.addedAt || idOrder(b.workerId) - idOrder(a.workerId))[0];
-		if (newest !== found) throw new Error(`${found.role} (${found.workerId}) is not ${team.id}'s newest ${found.duty}; replace ${newest.role} (${newest.workerId}) instead.`);
+		if (newest && newest !== found) throw new Error(`${found.role} (${found.workerId}) is not ${team.id}'s newest ${found.duty}; replace ${newest.role} (${newest.workerId}) instead.`);
 		return { team: { id: team.id, name: team.name }, target: copyMember(found) };
 	}
 

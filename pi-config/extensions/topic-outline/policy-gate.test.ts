@@ -6,7 +6,7 @@ import test from "node:test";
 import { policyGated } from "./summarizers/policy-gate.ts";
 import { SummarizerError, type SummarizeInput, type SummarizerResult } from "./types.ts";
 
-const INPUT: SummarizeInput = { existingOutline: "", newLines: ["m1 USER: hi"] };
+const INPUT: SummarizeInput = { existingOutline: "", newLines: ["m1 USER: hi"], validRefs: new Set(["m1"]), signal: new AbortController().signal };
 const RESULT: SummarizerResult = { now: "n", overall: "o", topicUpdates: [] };
 
 function fake() {

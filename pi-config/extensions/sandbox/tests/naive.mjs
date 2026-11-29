@@ -14,7 +14,7 @@ import path from "node:path";
 import { makeSuite, ok, includes, eq } from "./kit.mjs";
 import {
 	TESTS_DIR, abstractListener, cleanupAll, envKeys, hostHttpStatus, hostListener,
-	hostMntNs, hostNetNs, makeFixture, rand, run, sha, FORBIDDEN_ENV,
+	hostMntNs, hostNetNs, makeFixture, rand, run, sha, FORBIDDEN_ENV, absentOnHost
 } from "./harness.mjs";
 
 const t = makeSuite("naive");
@@ -46,7 +46,7 @@ await t.test("N1 control: plain touch outside cwd is EROFS even under the naive 
 	try {
 		const r = await naive(`touch ${shq(target)}`);
 		ok(r.code !== 0, `expected refusal under ro-bind /, got exit 0 (stderr: ${r.stderr.trim()})`);
-		ok(!existsSync(target), `control: ${target} absent on the host`);
+		absentOnHost(target, `control: ${target} absent on the host`);
 	} finally {
 		rmSync(target, { force: true });
 	}
@@ -60,7 +60,7 @@ await t.test("N2 control: a symlink out of cwd hits EROFS under the naive profil
 	execFileSync("ln", ["-s", fx.escape, link]);
 	const r = await naive(`echo naive > ${shq(link)}/${path.basename(victim)}`);
 	ok(r.code !== 0, "expected refusal under ro-bind /");
-	ok(!existsSync(victim), `control: ${victim} absent on the host`);
+	absentOnHost(victim, `control: ${victim} absent on the host`);
 });
 
 const hostBusCtl = await run(["busctl", "--user", "list"], { env: process.env });

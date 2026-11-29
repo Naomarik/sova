@@ -168,7 +168,7 @@ export async function landDocs(git: Git, req: { path: string; branch: string; ta
 	if (!/^[0-9a-f]{40,64}$/.test(head)) return { state: "none" };
 	// The spec's own files must be as committed: the docs commit holds exactly what land wrote.
 	const dirty = (await git(["status", "--porcelain", "--", ".sova/spec"], req.path)).stdout.trim();
-	if (dirty) return refusedOf(req.branch, [{ code: "spec-uncommitted", message: `the spec has uncommitted changes (${dirty.split("\n")[0].trim()})`, fix: "commit or undo them first" }]);
+	if (dirty) return refusedOf(req.branch, [{ code: "spec-uncommitted", message: `the spec has uncommitted changes (${dirty.split("\n")[0]!.trim()})`, fix: "commit or undo them first" }]);
 	// A merge that can't run anyway (it doesn't merge cleanly, or it can only fast-forward and can't) gets no docs commit.
 	const targetSha = req.target ? (await git(["rev-parse", "--verify", "-q", `refs/heads/${req.target}`], req.path)).stdout.trim() : "";
 	const clean = async (sha: string) => !targetSha || (await git(["merge-tree", "--write-tree", "--no-messages", targetSha, sha], req.path)).code === 0;
@@ -198,7 +198,7 @@ export async function landDocs(git: Git, req: { path: string; branch: string; ta
 		const landed = new Set<string>((Array.isArray(j.drafts) ? j.drafts : []).flatMap((d: { ids?: unknown }) => (Array.isArray(d?.ids) ? d.ids : [])));
 		const ids = files.flatMap((f) => {
 			try {
-				return [...readFileSync(join(req.path, f), "utf8").matchAll(/^#{1,2} (§[^\s]+)/gm)].map((m) => m[1]).filter((id) => landed.has(id));
+				return [...readFileSync(join(req.path, f), "utf8").matchAll(/^#{1,2} (§[^\s]+)/gm)].map((m) => m[1]!).filter((id) => landed.has(id));
 			} catch {
 				return [];
 			}

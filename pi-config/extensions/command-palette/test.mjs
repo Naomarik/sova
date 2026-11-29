@@ -1,3 +1,4 @@
+import '../claude-code/tests/hermetic-env.mjs'; // first: a throwaway home, never the real ~/.pi/agent
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { stripVTControlCharacters } from 'node:util';

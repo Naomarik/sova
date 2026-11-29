@@ -20,7 +20,7 @@ export function successorRole(role: string, taken: Iterable<string>, maxChars = 
 	// A candidate whose note folder (roleSlug) is a live member's is taken too.
 	const usedSlugs = new Set(list.map((r) => roleSlug(r).toLowerCase()));
 	const match = /^(.*\S)-(\d+)$/.exec(role.trim());
-	const base = match ? match[1] : role.trim();
+	const base = match?.[1] ?? role.trim();
 	let n = match ? Number(match[2]) + 1 : 2;
 	for (;;) {
 		const suffix = `-${n}`;

@@ -27,7 +27,7 @@ interface ResolvedStyle {
 function fgToBg(ansi: string): string | undefined {
 	const m = /^\x1b\[(.*)m$/.exec(ansi);
 	if (!m) return undefined;
-	const p = m[1];
+	const p = m[1] ?? "";
 	if (p.startsWith("38;")) return `\x1b[48;${p.slice(3)}m`;
 	if (/^3[0-7]$/.test(p)) return `\x1b[4${p[1]}m`;
 	if (/^9[0-7]$/.test(p)) return `\x1b[10${p[1]}m`;

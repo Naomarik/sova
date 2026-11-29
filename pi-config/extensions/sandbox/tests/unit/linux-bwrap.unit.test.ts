@@ -61,7 +61,9 @@ test("probe passes on this host with full enforcement", { skip }, async (t) => {
 test("a write outside the writable roots does not reach the host; inside does", { skip }, async (t) => {
 	const ws = scratch(t, "sbx-ws-");
 	const tmp = scratch(t, "sbx-tmp-");
-	const outside = scratch(t, "sbx-out-");
+	// Not under /tmp, which the sandbox replaces: there the folder would be missing inside, and the write fail for that.
+	const outside = realpathSync(mkdtempSync(join(homedir(), "sbx-out-")));
+	t.after(() => rmSync(outside, { recursive: true, force: true }));
 	const name = `sbx-${rand()}`;
 	const home = join(homedir(), `.${name}`);
 	t.after(() => rmSync(home, { force: true }));

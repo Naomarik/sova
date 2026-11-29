@@ -7,6 +7,7 @@ import { after, describe, test } from "node:test";
 import { expect } from "../server/merge-queue/testing/expect";
 import { chmodSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import { scratchRoot } from "../server/test-scratch";
 import { git, runnerProjects } from "./runner-copy.test.helper";
 
@@ -212,6 +213,7 @@ describe("runs that never reuse or save (a16, a17) and fresh runs (--fresh, SOVA
     // Only the fresh runs' records now: a plain run still reuses them.
     const common = git(p.root, "rev-parse", "--path-format=absolute", "--git-common-dir").trim();
     const first = p.batches().sort()[0];
+    if (!first) throw new Error("no batch was recorded");
     rmSync(join(common, first));
     const r4 = p.run();
     expect(r4.ran, show(r4)).toEqual([]);
@@ -252,21 +254,25 @@ describe("an edit made while tests run keeps nothing it could have reached", () 
     p.commit();
     // Ordered by the recorded times: b-long first, a-quick right after at width 1, so a-quick ends before the edit.
     p.put(".cache/test-durations.json", JSON.stringify({ v: 1, files: { "server/b-long.test.ts": { ms: 9000, at: "" }, "server/a-quick.test.ts": { ms: 10, at: "" } } }));
-    const runner = Bun.spawn(["node", join(p.root, "scripts/run-tests.mjs")], {
+    /** The runner under test, started as Bun starts it (these tests run on Bun, as the runner does). */
+    const bun = (globalThis as unknown as {
+      Bun: { spawn(cmd: string[], o: { cwd: string; env: Record<string, string | undefined>; stdout: "pipe"; stderr: "pipe" }): { exited: Promise<number>; stdout: ReadableStream<Uint8Array>; stderr: ReadableStream<Uint8Array> } };
+    }).Bun;
+    const runner = bun.spawn(["node", join(p.root, "scripts/run-tests.mjs")], {
       cwd: p.root,
       env: { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !["SOVA_TEST_HOME", "SOVA_TEST_RUNNER_PID", "SOVA_TEST_FILE", "SOVA_TEST_GUARD_DIR", "SOVA_RUNTIME"].includes(k))), SOVA_BUN: process.execPath, TEST_BUN_JOBS: "2" },
       stdout: "pipe",
       stderr: "pipe",
     });
     return (async () => {
-      for (let i = 0; i < 300 && !(existsSync(started) && readFileSync(p.marks, "utf8").includes("a-quick")); i++) await Bun.sleep(100);
+      for (let i = 0; i < 300 && !(existsSync(started) && readFileSync(p.marks, "utf8").includes("a-quick")); i++) await sleep(100);
       // a-quick has ended (it logs at load, ends within ms); a run vouches for a file once a sample of the tree after its
       // end matches the start, and the runner samples every 5 s: wait past the next sample before editing.
-      await Bun.sleep(6500);
+      await sleep(6500);
       p.put("src/x.ts", "export const x = 2;\n"); // the edit, while b-long runs
-      await Bun.sleep(11_000); // two of the runner's 5 s samples see it
+      await sleep(11_000); // two of the runner's 5 s samples see it
       p.put("src/x.ts", "export const x = 1;\n"); // and back, so the run ends on the tree it started on
-      await Bun.sleep(1000);
+      await sleep(1000);
       writeFileSync(go, "1");
       const code = await runner.exited;
       const out = (await new Response(runner.stdout).text()) + (await new Response(runner.stderr).text());

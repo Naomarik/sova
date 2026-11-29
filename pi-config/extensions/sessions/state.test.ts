@@ -4,6 +4,13 @@ import { clean, parsePresence, parseOutline, SessionStore, FRESH_MS, STALE_MS } 
 import type { Presence } from "./state.ts";
 import type { FocusTarget, SessionMeta } from "./schema.ts";
 
+/** xs[i], failing the test when it is missing. */
+function at<T>(xs: readonly T[], i: number): T {
+  const v = xs.at(i);
+  if (v === undefined) assert.fail(`no item ${i} (length ${xs.length})`);
+  return v;
+}
+
 const T = 1_000_000;
 const target = (pid: number): FocusTarget => ({ version: 1, instance: "hypr-instance", bootId: "boot-id",
   origin: { pid, start: "123", tty: "34816" }, ghostty: { pid: 50, start: "100", tty: "0" },
@@ -20,7 +27,7 @@ function store(...peers: SessionMeta[]) {
 
 test("roster metadata is not a claim that a peer can be focused", () => {
   const s = store(peer);
-  const [v] = s.views(T);
+  const v = at(s.views(T), 0);
   assert.equal(v.canFocus, false);
   assert.match(v.focusReason ?? "", /no rich presence/);
   assert.match(v.statusLabel, /basic/);
@@ -29,12 +36,12 @@ test("roster metadata is not a claim that a peer can be focused", () => {
 
 test("valid FocusTarget fixture is focusable only while fresh", () => {
   const s = store(peer); s.receive("peer", presence(), T);
-  assert.equal(s.views(T + 1)[0].canFocus, true);
+  assert.equal(at(s.views(T + 1), 0).canFocus, true);
   assert.deepEqual(s.target("peer", T + 1), target(200));
   assert.equal(s.target("peer", T + 1 + FRESH_MS), undefined);
-  assert.equal(s.views(T + 1 + FRESH_MS)[0].statusLabel, "Unknown · stale");
+  assert.equal(at(s.views(T + 1 + FRESH_MS), 0).statusLabel, "Unknown · stale");
   s.receive("peer", presence({ target: undefined, focusable: false, focusReason: "hidden tab" }), T);
-  const v = s.views(T + 1)[0];
+  const v = at(s.views(T + 1), 0);
   assert.equal(v.canFocus, false); assert.equal(v.focusReason, "hidden tab");
 });
 
@@ -42,8 +49,8 @@ test("stale, disconnected, removed and replaced endpoints cannot be focused", ()
   const s = store(peer); s.receive("peer", presence(), T);
   assert.ok(s.target("peer", T + 1));
   s.disconnect(); assert.equal(s.target("peer", T + 1), undefined);
-  assert.equal(s.views(T)[0].statusLabel, "Disconnected");
-  assert.equal(s.views(T)[0].group, "unreachable");
+  assert.equal(at(s.views(T), 0).statusLabel, "Disconnected");
+  assert.equal(at(s.views(T), 0).group, "unreachable");
   s.connected = true; assert.equal(s.target("peer", T + 1), undefined);
   s.receive("peer", presence(), T); s.upsert({ ...peer, endpointEpoch: "two" });
   assert.equal(s.target("peer", T + 1), undefined);
@@ -54,10 +61,10 @@ test("stale, disconnected, removed and replaced endpoints cannot be focused", ()
 test("a record whose heartbeat is >15s old yields a stale row even if just received", () => {
   const s = store(peer);
   s.receive("peer", presence(), T, T - STALE_MS - 1);
-  const [v] = s.views(T);
+  const v = at(s.views(T), 0);
   assert.equal(v.stale, true); assert.equal(v.group, "unreachable"); assert.equal(v.canFocus, false);
   s.receive("peer", presence(), T, T - 1000);
-  assert.equal(s.views(T)[0].stale, false);
+  assert.equal(at(s.views(T), 0).stale, false);
 });
 
 test("grouping covers all four groups; parent idle and running workers stay independent", () => {
@@ -68,14 +75,19 @@ test("grouping covers all four groups; parent idle and running workers stay inde
   s.receive("kids", presence({ status: "Idle", workers: [{ id: "a", name: "Reviewer", status: "running" }] }), T);
   s.receive("calm", presence(), T);
   s.receive("gone", presence(), T - FRESH_MS - 1);
-  const byId = Object.fromEntries(s.views(T).map(v => [v.id, v]));
-  assert.equal(byId.ask.group, "needs-input");
-  assert.equal(byId.err.group, "needs-input"); assert.equal(byId.err.attention, "error");
-  assert.equal(byId.busy.group, "working");
-  assert.equal(byId.kids.group, "working"); assert.equal(byId.kids.state, "idle"); assert.equal(byId.kids.statusLabel, "Idle");
-  assert.equal(byId.kids.workerCounts.working, 1); assert.equal(byId.kids.workers[0].status, "running");
-  assert.equal(byId.calm.group, "idle");
-  assert.equal(byId.gone.group, "unreachable");
+  const views = s.views(T);
+  const byId = (id: string) => {
+    const v = views.find(view => view.id === id);
+    if (!v) assert.fail(`no view ${id}`);
+    return v;
+  };
+  assert.equal(byId("ask").group, "needs-input");
+  assert.equal(byId("err").group, "needs-input"); assert.equal(byId("err").attention, "error");
+  assert.equal(byId("busy").group, "working");
+  assert.equal(byId("kids").group, "working"); assert.equal(byId("kids").state, "idle"); assert.equal(byId("kids").statusLabel, "Idle");
+  assert.equal(byId("kids").workerCounts.working, 1); assert.equal(at(byId("kids").workers, 0).status, "running");
+  assert.equal(byId("calm").group, "idle");
+  assert.equal(byId("gone").group, "unreachable");
   assert.deepEqual(s.views(T).map(v => v.group),
     ["needs-input", "needs-input", "working", "working", "idle", "unreachable"]);
 });
@@ -131,24 +143,24 @@ test("recents: dedupe, newest first, capped at 8, nextRecent skips absent and ex
 test("legacy (no schemaVersion) records map through deriveState", () => {
   const s = store();
   s.upsert(meta("old", 201, { status: "Running: bash" }), { legacy: true });
-  let [v] = s.views(T);
+  let v = at(s.views(T), 0);
   assert.equal(v.legacy, true); assert.equal(v.state, "working"); assert.equal(v.group, "working");
   assert.equal(v.statusLabel, "working · basic");
   s.receive("old", presence({ status: "Needs input", target: undefined }), T);
-  [v] = s.views(T);
+  v = at(s.views(T), 0);
   assert.equal(v.state, "needs-input"); assert.equal(v.statusLabel, "Needs input"); assert.equal(v.attention, "needs-input");
   assert.equal(v.activity, undefined); assert.equal(v.since, 10);
   s.receive("old", presence({ status: "Idle" }), T);
-  assert.equal(s.views(T)[0].group, "idle");
+  assert.equal(at(s.views(T), 0).group, "idle");
   s.upsert(meta("old", 201), { legacy: false });
-  assert.equal(s.views(T)[0].legacy, false);
+  assert.equal(at(s.views(T), 0).legacy, false);
 });
 
 test("v2 views copy activity, tools, preview timing and session meta", () => {
   const s = store(meta("v2", 201, { host: "box", sessionId: "uuid", sessionFile: "/x.jsonl" }));
   s.receive("v2", presence({ status: "Running: edit", previewAt: 42, activity: activity("working", 30,
     { tools: ["edit"], toolDetail: "edit · auth.ts", lastAssistantAt: 70 }) }), T);
-  const [v] = s.views(T);
+  const v = at(s.views(T), 0);
   assert.deepEqual(v.tools, ["edit"]); assert.equal(v.toolDetail, "edit · auth.ts");
   assert.equal(v.since, 30); assert.equal(v.lastActivity, 70); assert.equal(v.previewAt, 42);
   assert.equal(v.host, "box"); assert.equal(v.sessionId, "uuid"); assert.equal(v.sessionFile, "/x.jsonl");
@@ -172,7 +184,7 @@ test("outline enrichment passes through; malformed drops only the outline", () =
   assert.equal(parseOutline(undefined), undefined);
   const s = store(peer);
   s.receive("peer", { ...presence(), outline: { now: "Summarizing" } }, T);
-  assert.equal(s.views(T)[0].outline?.now, "Summarizing");
+  assert.equal(at(s.views(T), 0).outline?.now, "Summarizing");
   s.receive("peer", presence(), T);
-  assert.equal(s.views(T)[0].outline, undefined);
+  assert.equal(at(s.views(T), 0).outline, undefined);
 });

@@ -6,7 +6,7 @@ const count = (n: number | undefined) => n === undefined ? "Unknown" : n.toLocal
 export function ollamaDetail(o: OllamaData, now: number): string[] {
  const rows: string[] = [];
  const a = parseReading(o.activity, parseActivity), c = parseReading(o.credits, parseCredits);
- const freshness = (name: string, r: typeof a | typeof c, expired = false) => `${name}: ${readingStale(r, now) || expired ? "Previous reading" : "as of"}${r?.fetchedAt !== undefined ? ` ${new Date(r.fetchedAt).toISOString()}` : " · time unknown"}${r?.error ? ` · ${r.error}` : ""}`;
+ const freshness = (name: string, r: typeof a | typeof c, expired = false) => `${name}: ${readingStale<unknown>(r, now) || expired ? "Previous reading" : "as of"}${r?.fetchedAt !== undefined ? ` ${new Date(r.fetchedAt).toISOString()}` : " · time unknown"}${r?.error ? ` · ${r.error}` : ""}`;
  if (c) {
   const i = c.data?.included, p = i?.period;
   rows.push(freshness("Credits", c, !!p && (now < Date.parse(p.from) || now >= Date.parse(p.until))));

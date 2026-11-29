@@ -1,0 +1,9 @@
+{
+  // The type check of pi-config and scripts, with the same options as tsconfig.json (server, src,
+  // shared). `pnpm run typecheck` and `pnpm run build` run both. src/sw-register.ts comes along for its
+  // vite/client reference: scripts reach src files that use import.meta.glob. One option differs: lib
+  // ES2023, since pi-config and scripts run only on Node and Bun (both have it), never in a browser.
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "lib": ["ES2023", "DOM", "DOM.Iterable"] },
+  "include": ["pi-config/**/*.ts", "scripts/**/*.ts", "src/sw-register.ts"]
+}

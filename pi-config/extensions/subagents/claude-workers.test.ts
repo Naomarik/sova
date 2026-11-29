@@ -4,18 +4,18 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import {
-	CONTINUATION_OUTPUT_CHARS, claudeOnPi, continuationMessage, continuationOptions, continuationTools, seedContinuationSession,
+	type ClaudeWorkerSpec, CONTINUATION_OUTPUT_CHARS, claudeOnPi, continuationMessage, continuationOptions, continuationTools, seedContinuationSession,
 } from "./claude-workers.ts";
 
 test("claudeOnPi: a claude-code spec as the pi worker it runs as; any other spec as it is", () => {
 	const pi = { prompt: "p", model: "zai/glm-5.3" };
 	assert.equal(claudeOnPi(pi), pi);
-	const out = claudeOnPi({ backend: "claude-code", prompt: "p", tools: ["Read", "Glob", "bash"], effort: "max" });
+	const out = claudeOnPi<ClaudeWorkerSpec & { prompt: string }>({ backend: "claude-code", prompt: "p", tools: ["Read", "Glob", "bash"], effort: "max" });
 	assert.equal((out as { backend?: string }).backend, undefined, "recorded as pi");
 	assert.match(out.model!, /^claude-code-cli\/claude-sonnet-/, "Sonnet when none is given");
 	assert.deepEqual([out.effort, out.tools], ["max", ["read", "find", "bash"]]);
-	assert.equal(claudeOnPi({ backend: "claude-code", prompt: "p" }).effort, "medium");
-	assert.deepEqual(claudeOnPi({ backend: "claude-code", prompt: "p", backendOptions: { permissionMode: "plan" } }).tools, ["read", "grep", "find", "ls"]);
+	assert.equal(claudeOnPi<ClaudeWorkerSpec & { prompt: string }>({ backend: "claude-code", prompt: "p" }).effort, "medium");
+	assert.deepEqual(claudeOnPi<ClaudeWorkerSpec & { prompt: string }>({ backend: "claude-code", prompt: "p", backendOptions: { permissionMode: "plan" } }).tools, ["read", "grep", "find", "ls"]);
 	assert.throws(() => claudeOnPi({ backend: "claude-code", prompt: "p", effort: "minimal" }), /low, medium, high, xhigh, or max/);
 	assert.throws(() => claudeOnPi({ backend: "claude-code", prompt: "p", tools: ["WebFetch"] }), /"WebFetch" has no equivalent/);
 	assert.throws(() => claudeOnPi({ backend: "claude-code", prompt: "p", backendOptions: { permissionMode: "manual" } }), /no per-call approval/);

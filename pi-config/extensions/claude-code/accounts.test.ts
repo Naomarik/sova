@@ -666,8 +666,8 @@ test("project login: the context parses strictly, from its variable only, and or
 	assert.deepEqual(orderWithContext(order, { saved: [A] }), [B, C, A, "default"], "a saved login comes after the others, before default");
 	assert.deepEqual(orderWithContext(order, { prefer: { login: "default", source: "project", name: "P" }, saved: [B] }), ["default", A, C, B], "default preferred comes first");
 	assert.deepEqual(orderWithContext(order, { prefer: { login: "l-0000dead", source: "project", name: "P" } }), order, "a preferred login not here changes nothing");
-	assert.equal(preferenceText({ id: B, label: "b@x", env: {} }, { login: A, source: "project", name: "Acme" }, "a@x", "is limited until 15:00"), "Claude: using b@x (project Acme's login a@x is limited until 15:00)");
-	assert.equal(preferenceText({ id: B, label: "b@x", env: {} }, { login: A, source: "org", name: "Fold" }, "a@x", "needs sign-in"), "Claude: using b@x (organization Fold's login a@x needs sign-in)");
+	assert.equal(preferenceText({ id: B, label: "b@x", env: {} }, { source: "project", name: "Acme" }, "a@x", "is limited until 15:00"), "Claude: using b@x (project Acme's login a@x is limited until 15:00)");
+	assert.equal(preferenceText({ id: B, label: "b@x", env: {} }, { source: "org", name: "Fold" }, "a@x", "needs sign-in"), "Claude: using b@x (organization Fold's login a@x needs sign-in)");
 });
 
 test("project login: a new chat starts on it, the chat's own login still wins, and a limited one moves on in order", (t) => {

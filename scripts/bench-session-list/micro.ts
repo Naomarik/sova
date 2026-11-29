@@ -76,7 +76,7 @@ const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const reuse = (idx.LIST_REUSE_MS ?? 1000) + 100;
 const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)]!;
 
-const results: Record<string, any[]> = { cold: [], "warm-0": [], "warm-4": [], "tracked-0": [], "tracked-4": [] };
+const results: Record<"cold" | "warm-0" | "warm-4" | "tracked-0" | "tracked-4", any[]> = { cold: [], "warm-0": [], "warm-4": [], "tracked-0": [], "tracked-4": [] };
 results.cold.push(await measure(() => idx.listSessions()));
 for (let i = 0; i < REPS; i++) {
   await pause(reuse);

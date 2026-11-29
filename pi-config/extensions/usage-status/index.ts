@@ -324,7 +324,7 @@ function renderUsageScreen(
 		...content.map((l) => `${b("│")} ${truncateToWidth(l, inner, "…", true)} ${b("│")}`),
 		b(`╰${"─".repeat(width - 2)}╯`),
 	];
-	return lines.length <= maxLines ? lines : [...lines.slice(0, Math.max(0, maxLines - 1)), lines[lines.length - 1]];
+	return lines.length <= maxLines ? lines : [...lines.slice(0, Math.max(0, maxLines - 1)), lines[lines.length - 1]!];
 }
 
 // ---------------------------------------------------------------------------
@@ -371,11 +371,11 @@ function readGitBranch(cwd: string): string | null {
 			if (fsSync.statSync(dotGit).isFile()) {
 				const m = /^gitdir:\s*(.+)$/m.exec(fsSync.readFileSync(dotGit, "utf8"));
 				if (!m) return null;
-				gitDir = path.resolve(dir, m[1].trim());
+				gitDir = path.resolve(dir, m[1]!.trim());
 			}
 			const head = fsSync.readFileSync(path.join(gitDir, "HEAD"), "utf8").trim();
 			const ref = /^ref:\s*refs\/heads\/(.+)$/.exec(head);
-			return ref ? ref[1] : "detached";
+			return ref ? ref[1]! : "detached";
 		} catch (err: any) {
 			if (err?.code !== "ENOENT") return null;
 		}

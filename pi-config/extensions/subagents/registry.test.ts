@@ -8,6 +8,7 @@ import { registerSubagents } from "./index.ts";
 import { WORKER_MANIFEST_ENTRY_TYPE, WorkerRegistryRecorder } from "./registry.ts";
 import { MANIFEST_TASK_CHARS, readWorkerManifests, type WorkerManifestRecord } from "./worker-transcript.ts";
 import { profileOff } from "./tests/profile-off.ts";
+import { at } from "./tests/at.ts";
 
 const worker = (over: Record<string, unknown> = {}): any => ({
 	id: "ag_01", groupId: "run_01", name: "w", backend: "claude-code", task: "do it", cwd: "/tmp", wake: true,
@@ -26,8 +27,8 @@ test("recorder: publication, identity on arrival only, task starts and settles, 
 	recorder.track(w, { teamId: "team_01", role: "reviewer" }, { backend: "claude-code", systemPrompt: "be terse", tools: ["Read"] });
 	recorder.track(w); // idempotent
 	assert.equal(appended.length, 1);
-	assert.equal(appended[0].customType, WORKER_MANIFEST_ENTRY_TYPE);
-	const first = appended[0].data;
+	assert.equal(at(appended, 0).customType, WORKER_MANIFEST_ENTRY_TYPE);
+	const first = at(appended, 0).data;
 	assert.equal(first.v, 1); assert.equal(first.kind, "worker-manifest");
 	assert.equal(first.ref, undefined);
 	assert.equal(first.status, "running");
@@ -41,26 +42,26 @@ test("recorder: publication, identity on arrival only, task starts and settles, 
 	w.sessionId = "3f2504e0-4f89-41d3-9a0c-0305e82c3301";
 	recorder.observe(w); recorder.observe(w);
 	assert.equal(appended.length, 2);
-	assert.deepEqual(Object.keys(appended[1].data).sort(), ["at", "backend", "kind", "ref", "v", "workerId"]);
-	assert.deepEqual(appended[1].data.ref, { v: 1, backend: "claude-code", kind: "claude-session-id", locator: w.sessionId, cwd: "/tmp" });
+	assert.deepEqual(Object.keys(at(appended, 1).data).sort(), ["at", "backend", "kind", "ref", "v", "workerId"]);
+	assert.deepEqual(at(appended, 1).data.ref, { v: 1, backend: "claude-code", kind: "claude-session-id", locator: w.sessionId, cwd: "/tmp" });
 	// A settle: status waiting, outcome, time and a usage snapshot (the lifetime numbers).
 	Object.assign(w, { status: "waiting", taskOutcome: "success", usage: { input: 10, output: 5, cacheRead: 2, cacheWrite: 1, cost: 0.5, turns: 1 } });
 	recorder.settled(w);
-	const settle = appended[2].data;
+	const settle = at(appended, 2).data;
 	assert.equal(settle.status, "waiting"); assert.equal(settle.taskOutcome, "success"); assert.equal(typeof settle.settledAt, "number");
 	assert.deepEqual({ ...settle.usageSnapshot, asOf: 0 }, { input: 10, output: 5, cacheRead: 2, cacheWrite: 1, cost: 0.5, turns: 1, byModel: [], source: "snapshot", asOf: 0 });
 	// A steer starts a new task: one "running" record, then nothing while it runs.
 	w.status = "running";
 	recorder.observe(w); recorder.observe(w);
 	assert.equal(appended.length, 4);
-	assert.equal(appended[3].data.status, "running");
+	assert.equal(at(appended, 3).data.status, "running");
 	// End: final status record exactly once, and nothing after it.
 	Object.assign(w, { status: "done", endedAt: 42 });
 	recorder.finish(w); recorder.finish(w);
 	w.sessionId = "other";
 	recorder.observe(w); recorder.settled(w);
 	assert.equal(appended.length, 5);
-	assert.equal(appended[4].data.status, "done"); assert.equal(appended[4].data.endedAt, 42); assert.equal(appended[4].data.taskOutcome, "success");
+	assert.equal(at(appended, 4).data.status, "done"); assert.equal(at(appended, 4).data.endedAt, 42); assert.equal(at(appended, 4).data.taskOutcome, "success");
 	// Read back through the one canonical fold: newest value per field; the spec survives.
 	const read = readWorkerManifests(asEntries(appended)).manifests.get("ag_01")!;
 	assert.equal(read.ref?.locator, "3f2504e0-4f89-41d3-9a0c-0305e82c3301");

@@ -7,6 +7,13 @@ import { join } from "node:path";
 import { diffLive, feedState, hashRecord, makeHello, pidAlive, readLiveDir, STALE_MS } from "./feed.ts";
 import type { LiveRecord } from "./schema.ts";
 
+/** xs[i], failing the test when it is missing. */
+function at<T>(xs: readonly T[], i: number): T {
+  const v = xs.at(i);
+  if (v === undefined) assert.fail(`no item ${i} (length ${xs.length})`);
+  return v;
+}
+
 const NOW = 1789804800000;
 const v2 = (): LiveRecord => JSON.parse(readFileSync(new URL("./public/examples/v2.json", import.meta.url), "utf8"));
 const v1 = (): LiveRecord => JSON.parse(readFileSync(new URL("./public/examples/v1.json", import.meta.url), "utf8"));
@@ -39,7 +46,7 @@ test("readLiveDir: freshness, derived fields, and skipping of junk", () => {
 
     const sessions = readLiveDir(dir, NOW);
     assert.deepEqual(sessions.map(s => s.id), ["p1-aaaaaaaa", "p2-bbbbbbbb", "p3-cccccccc"]);
-    const [a, b, c] = sessions;
+    const [a, b, c] = [at(sessions, 0), at(sessions, 1), at(sessions, 2)];
     assert.equal(a.fresh, true); assert.equal(a.legacy, false); assert.equal(a.state, "working");
     assert.equal(a.attention, "none"); assert.equal(a.workersWorking, 1); assert.equal(a.age, 0);
     assert.equal(b.fresh, false, "heartbeat older than 15s"); assert.equal(b.legacy, true);
@@ -93,11 +100,12 @@ test("diffLive: joins, heartbeat-only rewrites, payload changes, and leaves", ()
     next = readLiveDir(dir, NOW + 6000);
     events = diffLive(state, next, NOW + 6000);
     assert.equal(events.length, 1);
-    assert.equal(events[0].type, "upsert");
-    if (events[0].type === "upsert") {
-      assert.deepEqual(events[0].changed, ["presence.activity", "presence.workers", "session.name"]);
-      assert.equal(events[0].session.state, "idle");
-      assert.equal(events[0].at, NOW + 6000);
+    const upsert = at(events, 0);
+    assert.equal(upsert.type, "upsert");
+    if (upsert.type === "upsert") {
+      assert.deepEqual(upsert.changed, ["presence.activity", "presence.workers", "session.name"]);
+      assert.equal(upsert.session.state, "idle");
+      assert.equal(upsert.at, NOW + 6000);
     }
     state = feedState(next);
 
@@ -128,7 +136,8 @@ test("diffLive: stale crossing, revival, and never-fresh records", () => {
     next = readLiveDir(dir, later + 2000);
     const events = diffLive(state, next, later + 2000);
     assert.equal(events.length, 1, "vanished never-fresh record emits no remove");
-    assert.equal(events[0].type === "upsert" && events[0].changed.join(), "fresh");
+    const only = at(events, 0);
+    assert.equal(only.type === "upsert" && only.changed.join(), "fresh");
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
@@ -142,7 +151,7 @@ test("diffLive: dead pid ⇒ remove \"dead\"", t => {
       legacy: false, state: "working", attention: "none", workersWorking: 1 }]));
     put(dir, record("p9-99999999", v2(), NOW + 1000, pid));
     const next = readLiveDir(dir, NOW + 1000);
-    assert.equal(next[0].fresh, false);
+    assert.equal(at(next, 0).fresh, false);
     assert.deepEqual(diffLive(state, next, NOW + 1000), [{ type: "remove", at: NOW + 1000, id: "p9-99999999", reason: "dead" }]);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });

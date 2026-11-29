@@ -89,7 +89,7 @@ test("q2/a6: turned off with a branch in line, it leaves the line and the queue 
 
   const { inLineOf, switchBlocked, turnOff } = await import("./switch-off");
   assert.equal(await switchBlocked(setUp.root), null);
-  assert.deepEqual(await inLineOf(setUp.root), { waiting: 1, checking: 0, branches: ["feat/a"] });
+  assert.deepEqual(await inLineOf(setUp.root), { waiting: 1, checking: 0, branches: ["feat/a"], openRequests: [] });
   const { queueSwitch } = await import("./switch");
   queueSwitch(base).set(setUp.root, false);
   assert.deepEqual(await turnOff(setUp.root), { removed: 1 });

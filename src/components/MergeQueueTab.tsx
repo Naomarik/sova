@@ -15,6 +15,8 @@ import { LocalBehind, RequestRow, type RequestEntry } from "./MergeQueueRequests
 import { HOST_NAME, introWords, isRequestState } from "../lib/merge-queue-requests";
 import { QueueSettingsButton, QueueSummaryLine } from "./settings/MergeQueueSummary";
 import { notSetUp } from "../lib/merge-queue";
+import { offParts } from "../lib/queue-switch";
+import { TurnOnButton } from "./settings/QueueSwitch";
 import { createSetupPoll, SetupChatButton, SetupChatState, SetupNotSetUp, type SetupPoll } from "./SetupChat";
 import { Banner, Icon } from "./ui";
 import { createLandConfirm, LandConfirms, LandSplit, QueueChip, UnclearChecks } from "./WorktreesModal";
@@ -75,9 +77,12 @@ export function MergeQueueTab(props: { projectId: string; root: string; name: st
             when={!props.run}
             fallback={<MergeRunView projectId={props.projectId} view={v()} runId={props.run!} chatOf={props.chatOf} from={props.queueTab} />}
           >
-            {/* An invalid definition reads "unset" too: its error is said, never the not-set-up words. */}
-            <Show when={!notSetUp(v())} fallback={<NotSetUp projectId={props.projectId} view={v()} setup={setup} chatOf={props.chatOf} onChanged={() => poll.refetch()} />}>
-              <QueueBody projectId={props.projectId} view={v()} tab={props.queueTab} refreshed={props.refreshed} toStrip={fromRun} chatOf={props.chatOf} treesOf={props.treesOf} setup={setup} onChanged={() => poll.refetch()} />
+            {/* Switched off: the off line with Turn On and its Landed history, never the not-set-up words. An invalid
+                definition reads "unset" too: its error is said, never the not-set-up words. */}
+            <Show when={!v().off} fallback={<QueueOff projectId={props.projectId} view={v()} chatOf={props.chatOf} onChanged={() => poll.refetch()} />}>
+              <Show when={!notSetUp(v())} fallback={<NotSetUp projectId={props.projectId} view={v()} setup={setup} chatOf={props.chatOf} onChanged={() => poll.refetch()} />}>
+                <QueueBody projectId={props.projectId} view={v()} tab={props.queueTab} refreshed={props.refreshed} toStrip={fromRun} chatOf={props.chatOf} treesOf={props.treesOf} setup={setup} onChanged={() => poll.refetch()} />
+              </Show>
             </Show>
           </Show>
         )}
@@ -104,6 +109,41 @@ function NotSetUp(props: { projectId: string; view: MergeQueueView; setup: Setup
       </div>
       <SetupNotSetUp projectId={props.projectId} surface="merge-queue" target={props.view.target} poll={props.setup} />
       <RetirementLists projectId={props.projectId} root={props.view.root} view={props.view.retirement} chatOf={props.chatOf} onChanged={props.onChanged} />
+    </div>
+  );
+}
+
+/**
+ * A project whose merge queue is switched off on this computer: its chats merge plainly when you ask. The tab says so
+ * with Turn On (the user's own click), and keeps what landed through the queue before.
+ */
+function QueueOff(props: { projectId: string; view: MergeQueueView; chatOf?: ChatOf; onChanged(): void }) {
+  const v = () => props.view;
+  return (
+    <div class="stack mq-body mq-off">
+      <div class="cluster">
+        <h2 class="orgs-h2" id="mq-title">
+          Merge queue
+        </h2>
+        <QueueChip row={{ label: "Off", tone: "neutral" }} />
+      </div>
+      <Banner tone="info" title={offParts(v().target).title} body={offParts(v().target).body} action={<TurnOnButton projectId={props.projectId} primary onChanged={props.onChanged} />} />
+      <section class="stack-2" aria-labelledby="mq-off-landed">
+        <h3 class="text-eyebrow" id="mq-off-landed">
+          Landed
+        </h3>
+        <LandedHistory
+          projectId={props.projectId}
+          newestIds={v().recent.map((l) => l.entry.id)}
+          newest={
+            <Show when={v().recent.length > 0} fallback={<p class="text-caption text-muted">Nothing has landed through the queue yet.</p>}>
+              <ul class="list mq-list">
+                <For each={v().recent}>{(l) => <LandedRow projectId={props.projectId} view={v()} landed={l} chatOf={props.chatOf} />}</For>
+              </ul>
+            </Show>
+          }
+        />
+      </section>
     </div>
   );
 }

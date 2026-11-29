@@ -501,7 +501,7 @@ export function SetupLandButton(props: { projectId: string; proposal: SetupPropo
         }
       >
         {(q) => {
-          const qr = () => queueRow({ status: "active", exists: true, readiness: undefined, branch: p().branch, queue: q(), mergeServed: true });
+          const qr = () => queueRow({ status: "active", exists: true, readiness: undefined, branch: p().branch, queue: q(), ...(p().served ? { mergeServed: true as const } : {}) });
           return (
             <span class="cluster playbook-review-queue">
               <QueueChip row={qr()} />

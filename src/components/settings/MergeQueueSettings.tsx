@@ -6,6 +6,8 @@ import { folderGroup } from "../../lib/folder-sources";
 import { fileCount } from "../../lib/folder-viewer";
 import { tildePath } from "../../lib/format";
 import { notSetUp, short } from "../../lib/merge-queue";
+import { OFF_SETUP_LINE, offLine } from "../../lib/queue-switch";
+import { QueueSwitchRow } from "./QueueSwitch";
 import { mergeChanged, readQueue } from "../../lib/merge-queue-client";
 import { showsPushToOrigin } from "../../lib/merge-queue-requests";
 import {
@@ -134,7 +136,8 @@ export function MergeQueueSettingsSection(props: { project: string | null }) {
   );
 }
 
-/** One project's settings, read through its queue view. Keyed by root, so a picker change reads afresh. */
+/** One project's settings, read through its queue view, under its switch (kept on this computer). Keyed by root, so a
+    picker change reads afresh. Switched off: the off line, then its settings read-only; never the not-set-up words. */
 function ProjectQueueSettings(props: { projectId: string; root: string }) {
   const root = createMemo(() => props.root);
   const [view, { refetch }] = createResource(root, (r) => readQueue(r));
@@ -142,6 +145,17 @@ function ProjectQueueSettings(props: { projectId: string; root: string }) {
   return (
     <Show when={view()} fallback={<p class="text-caption text-muted">{view.error ? `Couldn't read this project's merge queue. ${String(view.error)}` : "Reading the merge queue."}</p>}>
       {(v) => (
+        <>
+        <QueueSwitchRow projectId={props.projectId} on={!v().off} onChanged={() => void refetch()} />
+        <Show
+          when={!v().off}
+          fallback={
+            <div class="mqs-body mqs-off">
+              <p class="mqs-note mqs-off-line">{offLine(v().target)}</p>
+              <Show when={v().settings}>{(s) => <SettingsBody projectId={props.projectId} settings={s()} hasOrigin={v().heads.hasOrigin ?? !!v().heads.pushed} running={false} off onChanged={() => void refetch()} />}</Show>
+            </div>
+          }
+        >
         <Show when={!notSetUp(v())} fallback={<NotServed projectId={props.projectId} target={v().target} settings={v().settings} />}>
         <Show
           when={v().settings}
@@ -157,6 +171,8 @@ function ProjectQueueSettings(props: { projectId: string; root: string }) {
           {(s) => <SettingsBody projectId={props.projectId} settings={s()} hasOrigin={v().heads.hasOrigin ?? !!v().heads.pushed} running={!!v().current} onChanged={() => void refetch()} />}
         </Show>
         </Show>
+        </Show>
+        </>
       )}
     </Show>
   );
@@ -211,7 +227,9 @@ function Group(props: { title: string; caption?: string | null; children: JSX.El
 
 const asPick = (m: ModelChoice | null | undefined): ModelPick | null => (m ? ({ model: m.model, ...(m.thinking ? { thinking: m.thinking } : {}) } as ModelPick) : null);
 
-function SettingsBody(props: { projectId: string; settings: MergeQueueSettings; hasOrigin: boolean; running: boolean; onChanged(): void }) {
+/** `off`: the project's queue is switched off: every value shows, nothing edits or saves, and Change Setup's place
+    says to turn the queue on first. */
+function SettingsBody(props: { projectId: string; settings: MergeQueueSettings; hasOrigin: boolean; running: boolean; off?: boolean; onChanged(): void }) {
   const s = () => props.settings;
   const blocked = () => s().editBlocked ?? null;
   const pending = () => s().pendingSave ?? null;
@@ -250,7 +268,7 @@ function SettingsBody(props: { projectId: string; settings: MergeQueueSettings; 
   const [showAll, setShowAll] = createSignal(false);
   const [folder, setFolder] = createSignal<"review" | "thread" | null>(null);
   /** The controls a project-file edit uses: off while the file has an uncommitted edit, a save waits, or one is in flight. */
-  const locked = () => !!blocked() || !!pending() || busy();
+  const locked = () => !!props.off || !!blocked() || !!pending() || busy();
   const target = () => s().landing.target;
   const pushesAfter = () => draft().push && props.hasOrigin;
   /** The project lands by request or by pushing a branch: a save goes out the same way, not onto the target. */
@@ -317,7 +335,9 @@ function SettingsBody(props: { projectId: string; settings: MergeQueueSettings; 
         <p class="text-caption text-muted mqs-from">
           From {target()} at <span class="text-mono">{short(s().at)}</span>
         </p>
-        <SetupChatButton projectId={props.projectId} setUp from="settings" onOpen={closeSettings} />
+        <Show when={!props.off} fallback={<span class="text-caption text-muted">{OFF_SETUP_LINE}</span>}>
+          <SetupChatButton projectId={props.projectId} setUp from="settings" onOpen={closeSettings} />
+        </Show>
       </div>
       <Show when={s().projectFileDiffers}>
         <p class="mqs-note" role="note">
@@ -339,7 +359,7 @@ function SettingsBody(props: { projectId: string; settings: MergeQueueSettings; 
       </Show>
 
       <Group title="Landing">
-        <MergeQueueLandHow project={props.projectId} target={target()} settings={s()} editBlocked={s().editBlocked} onSaved={props.onChanged} />
+        <MergeQueueLandHow project={props.projectId} target={target()} settings={s()} editBlocked={s().editBlocked} readOnly={props.off} onSaved={props.onChanged} />
         <Row label="Lands into" end={<Tag source="project" />}>
           <span class="text-mono">{target()}</span>
         </Row>
@@ -469,14 +489,14 @@ function SettingsBody(props: { projectId: string; settings: MergeQueueSettings; 
             onClose={() => setFolder(null)}
           />
         </Show>
-        <ModelRow projectId={props.projectId} which="review" settings={s()} onChanged={props.onChanged} />
+        <ModelRow projectId={props.projectId} which="review" settings={s()} readOnly={props.off} onChanged={props.onChanged} />
         <Row label="Time limit" end={<Tag source="sova" />}>
           {s().fixed.reviewTimeoutMin} min, tried {s().fixed.reviewTries === 2 ? "twice" : `${s().fixed.reviewTries} times`}, then the queue pauses
         </Row>
       </Group>
 
       <Group title="Merge thread">
-        <ModelRow projectId={props.projectId} which="thread" settings={s()} onChanged={props.onChanged} />
+        <ModelRow projectId={props.projectId} which="thread" settings={s()} readOnly={props.off} onChanged={props.onChanged} />
         <Row
           label="Instructions"
           end={
@@ -619,7 +639,7 @@ function threadSources(list: readonly FolderRef[]): string {
 }
 
 /** A model row: what it starts on, Change (the shared picker), and Use New-Chat Model to clear a pick. Saved on pick, on this computer. */
-function ModelRow(props: { projectId: string; which: "review" | "thread"; settings: MergeQueueSettings; onChanged(): void }) {
+function ModelRow(props: { projectId: string; which: "review" | "thread"; settings: MergeQueueSettings; readOnly?: boolean; onChanged(): void }) {
   const m = () => (props.which === "review" ? props.settings.review.model : props.settings.thread.model);
   const words = () => modelWords(m());
   const [busy, setBusy] = createSignal(false);
@@ -646,11 +666,12 @@ function ModelRow(props: { projectId: string; which: "review" | "thread"; settin
       id={`mqs-${props.which}-model`}
       end={
         <span class="button-row mqs-model-actions">
-          <Show when={m().picked}>
+          <Show when={m().picked && !props.readOnly}>
             <button type="button" class="button button-sm button-ghost" disabled={busy()} onClick={() => void put(null)}>
               Use New-Chat Model
             </button>
           </Show>
+          <Show when={!props.readOnly}>
           <ModelPickButton
             id={`mqs-${props.which}-pick`}
             label="Change"
@@ -659,6 +680,7 @@ function ModelRow(props: { projectId: string; which: "review" | "thread"; settin
             busy={busy()}
             onPick={(p) => void put({ model: p.model, thinking: p.thinking ?? null })}
           />
+          </Show>
           <Tag source="computer" />
         </span>
       }

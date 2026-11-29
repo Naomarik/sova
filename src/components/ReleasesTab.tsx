@@ -38,6 +38,8 @@ import { announce, toast } from "../lib/ui-state";
 import { ActionMenu } from "./ActionMenu";
 import { CancelHeldButton } from "./HeldAct";
 import { ReleaseOptionsPanel } from "./ReleaseOptions";
+import { OFF_RELEASE_LINE } from "../lib/queue-switch";
+import { QueueSettingsButton } from "./settings/MergeQueueSummary";
 import { createSetupPoll, SetupChatButton, SetupChatState, SetupNotSetUp, type SetupPoll } from "./SetupChat";
 import { Banner, Chip, Icon } from "./ui";
 
@@ -122,7 +124,9 @@ function ReleasesBody(props: { projectId: string; name: string; archived: boolea
   const v = () => props.view;
   const head = useAct();
   const shown = () => shownRecord(v());
-  const canStart = () => v().initialized && !v().problem && !v().open && !props.archived;
+  // A release needs the merge queue on (al_1 q6): while it's off, the head says so in Start's place.
+  const queueOff = () => !!v().queueOff && !v().open;
+  const canStart = () => v().initialized && !v().problem && !v().open && !props.archived && !queueOff();
   // The Release Note: offered wherever a release could start later (it is for the next start, open release or not).
   const canNote = () => v().initialized && !v().problem && !props.archived;
   const [editing, setEditing] = createSignal(false);
@@ -176,8 +180,12 @@ function ReleasesBody(props: { projectId: string; name: string; archived: boolea
               Release Note
             </button>
           </Show>
-          <Show when={v().initialized && !props.archived}>
+          <Show when={v().initialized && !props.archived && !queueOff()}>
             <SetupChatButton projectId={props.projectId} setUp from="releases" poll={props.setup} />
+          </Show>
+          <Show when={v().initialized && !v().problem && !props.archived && queueOff()}>
+            <span class="text-caption text-muted rel-queue-off">{OFF_RELEASE_LINE}</span>
+            <QueueSettingsButton projectId={props.projectId} />
           </Show>
           {/* While the options panel is open its own Start is the one primary; the head's split steps aside. */}
           <Show when={canStart() && !withOptions()}>
@@ -258,7 +266,9 @@ function ReleasesBody(props: { projectId: string; name: string; archived: boolea
         <p class="mq-empty text-caption">
           {props.archived
             ? `${props.name} is archived: no release starts.`
-            : `No release open. Start Release opens a chat that follows ${props.name}'s release playbook; ${v().target} waits on it until you publish or cancel it.`}
+            : queueOff()
+              ? `No release open. ${props.name}'s merge queue is off, so no release starts until you turn it on in Queue Settings.`
+              : `No release open. Start Release opens a chat that follows ${props.name}'s release playbook; ${v().target} waits on it until you publish or cancel it.`}
         </p>
       </Show>
       <History projectId={props.projectId} view={v()} archived={props.archived} targets={props.targets} />

@@ -40,7 +40,7 @@ export type Tone = "success" | "warn" | "error" | "info" | "accent" | "neutral";
 
 /** A row's one action. Land carries a ▾ with Land Without Review (only where the project has a
     review kit) and Land Without Its Specs…. */
-export type RowAction = "land" | "setup" | "accept" | "land-anyway" | "none";
+export type RowAction = "land" | "accept" | "land-anyway" | "none";
 
 export type RowKey =
   | "uncommitted"
@@ -143,17 +143,14 @@ export function notesOf(notes: readonly MergeNote[] | undefined): { label: strin
 export type RowQueueFacts = Pick<WorktreeQueueInfo, "state" | "commit"> & Partial<Omit<WorktreeQueueInfo, "state" | "commit">>;
 
 export type QueueRowInput = Pick<SessionWorktreeInfo, "status" | "exists" | "readiness" | "branch"> &
-  // mergeServed: the repo is one the merge queue serves (listed, merge setup done): only then does a row offer Land.
+  // mergeServed: the repo is one the merge queue serves (listed, merge setup done, switched on): only then does a row
+  // offer Land.
   Partial<Pick<SessionWorktreeInfo, "merge" | "mergedInto" | "gone" | "mergeStats" | "mergeServed">> &
   Partial<Pick<WorktreeReadiness, "left" | "draftsLeft" | "removable" | "removeKeepsBranch">> & {
     queue?: RowQueueFacts;
     mergeProject?: Pick<MergeProjectInfo, "target" | "checks"> & Partial<MergeProjectInfo>;
     place?: Partial<BranchPlace>;
   };
-
-/** A finished branch's line where the queue doesn't serve the repo: the chat merges it plainly, into the repository's
-    real target; with none known it names none. */
-export const plainMergeLine = (target: string | undefined): string => `Say “land it” in the chat to merge it${target ? ` into ${target}` : ""}.`;
 
 /** "3 commits · +40 −2": the branch's side against the target's head. */
 export const sizeWords = (s: { ahead: number; added: number; removed: number } | undefined): string | undefined =>
@@ -530,19 +527,18 @@ function queueRowOf(w: QueueRowInput): QueueRow {
   // A row that isn't ready says its true state. It keeps Land where the queue serves the repo: the work is real, and
   // the queue is what checks it.
   const truth = trueState(tree, r, w.mergeProject?.target, w.draftsLeft ?? r?.draftsLeft);
-  // A repo the queue doesn't serve merges plainly from its chat: no Land, never the queue's words. A listed
-  // project with no merge setup keeps Set Up Queue; a repo off the Projects list offers nothing.
+  // A repo the queue doesn't serve (off the Projects list, no merge setup, or its queue switched off) merges plainly
+  // from its chat when the user asks: no Land, no Set Up Queue, never the queue's words, and no line telling the user
+  // what to type. A finished branch reads Ready to merge.
   if (!w.mergeServed) {
     if (tree !== "ready" && tree !== "ready-to-merge" && tree !== "waiting-ok" && tree !== "landing-specs") return { ...quiet, ...truth, action: "none" };
-    const unset = w.mergeProject?.checks === "unset" && !w.mergeProject.invalid;
     return {
       ...quiet,
       key: "ready",
       label: "Ready to merge",
       tone: "success",
       detail: r?.landing?.commit ? short(r.landing.commit) : undefined,
-      reason: plainMergeLine(w.place?.target ?? w.mergeProject?.target),
-      action: unset ? "setup" : "none",
+      action: "none",
     };
   }
   // The project's .sova/project.json doesn't parse: Land stays (a branch that fixes it is taken, the queue refuses
@@ -550,6 +546,7 @@ function queueRowOf(w: QueueRowInput): QueueRow {
   const invalid = w.mergeProject?.invalid;
   if (invalid)
     return { ...quiet, ...truth, reason: invalidWords(invalid), action: "land" };
+  // Served means set up: a project whose checks read unset is never served (an older server's answer reads the same).
   const unset = w.mergeProject?.checks === "unset";
   // A dry run of its head running now counts as checking (§chat.composer/worktrees-control); Land stays (it waits).
   const dry = r?.dryRun;
@@ -562,12 +559,7 @@ function queueRowOf(w: QueueRowInput): QueueRow {
     const theirs = dry.failure?.whose === "master" || dry.failure?.whose === "unclear";
     return { ...quiet, ...truth, key: theirs ? "needs-you" : "needs-fix", label: dry.failure?.whose === "unclear" ? "Can't tell whose failure" : "Dry run failed", tone: theirs ? "warn" : "error", detail: short(dry.commit), action: "land" };
   }
-  return {
-    ...quiet,
-    ...truth,
-    reason: unset ? "This project's merge queue isn't set up yet." : truth.reason,
-    action: unset ? "setup" : "land",
-  };
+  return { ...quiet, ...truth, action: unset ? "none" : "land" };
 }
 
 /** A row with only drafts left: "Code landed · 2 spec drafts not landed". */
@@ -601,15 +593,13 @@ function trueState(key: RowKey, r: QueueRowInput["readiness"], target: string | 
   }
 }
 
-/** A row's buttons, as the Worktrees modal and the session pane draw them, in order. Set Up Queue needs the
-    project to link to. No row has Send Back or a re-land: the user's Land stands while its chat fixes it (al_3). */
-export type RowButton = "Land" | "Set Up Queue" | "Accept" | "Land Anyway" | "Try Again" | "Answer in Chat" | "Remove from Queue" | "Remove Worktree";
-export function rowButtons(row: Pick<QueueRow, "action" | "remove"> & Partial<Pick<QueueRow, "tryAgain" | "answerInChat" | "removable">>, projectId: string | undefined): RowButton[] {
+/** A row's buttons, as the Worktrees modal and the session pane draw them, in order. No row offers to set up a queue,
+    and none has Send Back or a re-land: the user's Land stands while its chat fixes it (al_3). */
+export type RowButton = "Land" | "Accept" | "Land Anyway" | "Try Again" | "Answer in Chat" | "Remove from Queue" | "Remove Worktree";
+export function rowButtons(row: Pick<QueueRow, "action" | "remove"> & Partial<Pick<QueueRow, "tryAgain" | "answerInChat" | "removable">>): RowButton[] {
   const one: Partial<Record<RowAction, RowButton>> = { land: "Land", accept: "Accept", "land-anyway": "Land Anyway" };
   const out: RowButton[] = [];
-  if (row.action === "setup") {
-    if (projectId) out.push("Set Up Queue");
-  } else if (one[row.action]) out.push(one[row.action]!);
+  if (one[row.action]) out.push(one[row.action]!);
   if (row.tryAgain) out.push("Try Again");
   if (row.answerInChat) out.push("Answer in Chat");
   if (row.remove) out.push("Remove from Queue");

@@ -585,6 +585,10 @@ export interface AlignQuestionInfo {
   decision?: { text: string; by: "user" | "accepted-recommendation"; at: string };
   dropped?: { why: string; at: string };
   visual?: AlignVisualInfo;
+  /** The findings (fN) the question rests on (§chat.alignment/document); absent: none linked. Each names one of the document's findings. */
+  basedOn?: string[];
+  /** The approach steps (aN) its answer shapes; absent: none linked. Each names one of the document's steps. */
+  shapes?: string[];
 }
 
 export type AlignChangeInfo =

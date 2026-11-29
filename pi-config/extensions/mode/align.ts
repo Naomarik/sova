@@ -67,6 +67,10 @@ export interface AlignQuestion {
 	dropped?: { why: string; at: string };
 	/** A drawing on the card (§chat.alignment/visuals), only in a session started with Visuals on. */
 	visual?: AlignVisual;
+	/** The findings (fN) this question rests on; absent: none linked. Each names a finding of the same alignment. */
+	basedOn?: string[];
+	/** The approach steps (aN) its answer shapes; absent: none linked. Each names a step of the same alignment. */
+	shapes?: string[];
 }
 
 /** A `vis` drawing: its kind and its source, exactly what a `vis` fence would hold. */
@@ -363,12 +367,29 @@ export interface AlignQuestionInput {
 	options?: AlignOption[];
 	recommendation: AlignRecommendation;
 	visual?: AlignVisual;
+	basedOn?: string[];
+	shapes?: string[];
+}
+
+/**
+ * A question's link list as an op gives it: ids of one kind (`f` for basedOn, `a` for shapes), none twice.
+ * Whether each names an item of the document is checked once the call's ops have run (checkLinks).
+ */
+function linkList(value: unknown, where: string, kind: "f" | "a"): string[] {
+	const ids = list(value, where, (v, at) => {
+		const id = text(v, at);
+		need(itemKind(id) === kind, `${at} must be ${kind === "f" ? 'a finding id like "f2"' : 'an approach step id like "a3"'}, not "${id}"`);
+		return id;
+	});
+	const dup = ids.find((id, i) => ids.indexOf(id) !== i);
+	need(dup === undefined, `${where}: ${dup} is named twice`);
+	return ids;
 }
 
 export function questionInput(value: unknown, where: string, visuals = false): AlignQuestionInput {
-	need(isRecord(value), `${where} must be an object {topic, ask, context?, options?, recommendation${visuals ? ", visual?" : ""}}`);
+	need(isRecord(value), `${where} must be an object {topic, ask, context?, options?, recommendation, basedOn?, shapes?${visuals ? ", visual?" : ""}}`);
 	const v = value as Record<string, unknown>;
-	onlyKeys(v, ["topic", "ask", "context", "options", "recommendation", ...(visuals ? ["visual"] : [])], where);
+	onlyKeys(v, ["topic", "ask", "context", "options", "recommendation", "basedOn", "shapes", ...(visuals ? ["visual"] : [])], where);
 	const q: AlignQuestionInput = {
 		topic: text(v.topic, `${where}.topic`),
 		ask: text(v.ask, `${where}.ask`),
@@ -380,6 +401,14 @@ export function questionInput(value: unknown, where: string, visuals = false): A
 		if (options.length > 0) q.options = options;
 	}
 	if (v.visual !== undefined) q.visual = visualInput(v.visual, `${where}.visual`);
+	if (v.basedOn !== undefined) {
+		const ids = linkList(v.basedOn, `${where}.basedOn`, "f");
+		if (ids.length > 0) q.basedOn = ids;
+	}
+	if (v.shapes !== undefined) {
+		const ids = linkList(v.shapes, `${where}.shapes`, "a");
+		if (ids.length > 0) q.shapes = ids;
+	}
 	return q;
 }
 
@@ -456,7 +485,7 @@ export function parseDocInput(value: unknown, where: string, visuals = false): A
  */
 export function alignFileSchema(visuals = false): string {
 	const visual = visuals ? `, "visual"?: {"kind": string, "source": string}` : "";
-	return `{"title": string, "summary": string (one line), "findings"?: [string], "approach"?: [string; say which steps can run at the same time], "rejected"?: [{"option": string, "why": string}], "technical"?: [string (a technical note)], "questions"?: [{"topic": string, "ask": string, "context"?: string, "options"?: [{"label": string, "tradeoff": string}], "recommendation": {"choice": string, "why": string}${visual}}]${visual}}`;
+	return `{"title": string, "summary": string (one line), "findings"?: [string], "approach"?: [string; say which steps can run at the same time], "rejected"?: [{"option": string, "why": string}], "technical"?: [string (a technical note)], "questions"?: [{"topic": string, "ask": string, "context"?: string, "options"?: [{"label": string, "tradeoff": string}], "recommendation": {"choice": string, "why": string}, "basedOn"?: [string (the findings it rests on: "f1" is the first finding above)], "shapes"?: [string (the approach steps its answer shapes: "a1" is the first step)]${visual}}]${visual}}`;
 }
 export const ALIGN_FILE_SCHEMA = alignFileSchema();
 
@@ -514,7 +543,7 @@ export const ALIGN_OP_FIELDS: Record<AlignOpName, { required: readonly string[];
 	import: { required: ["path"], optional: [] },
 	add: { required: [], optional: ["findings", "approach", "rejected", "technical", "questions"], atLeast: 1 },
 	edit: { required: ["id", "text"], optional: [] },
-	edit_question: { required: ["q"], optional: ["topic", "ask", "context", "options", "recommendation"], atLeast: 1 },
+	edit_question: { required: ["q"], optional: ["topic", "ask", "context", "options", "recommendation", "basedOn", "shapes"], atLeast: 1 },
 	edit_rejected: { required: ["id"], optional: ["option", "why"], atLeast: 1 },
 	edit_doc: { required: [], optional: ["title", "summary"], atLeast: 1 },
 	remove: { required: ["ids"], optional: [] },
@@ -564,7 +593,7 @@ function opShapeHint(o: Record<string, unknown>): string | undefined {
 		case "edit": {
 			const id = typeof o.id === "string" ? o.id : undefined;
 			if (id === undefined && (o.title !== undefined || o.summary !== undefined)) return 'the title and summary are changed with {op: "edit_doc", title?, summary?}';
-			if (id !== undefined && itemKind(id) === "q") return `a question is changed with {op: "edit_question", q: "${id}", topic?, ask?, context?, options?, recommendation?}`;
+			if (id !== undefined && itemKind(id) === "q") return `a question is changed with {op: "edit_question", q: "${id}", topic?, ask?, context?, options?, recommendation?, basedOn?, shapes?}`;
 			if (id !== undefined && itemKind(id) === "x") return `a rejected alternative is changed with {op: "edit_rejected", id: "${id}", option?, why?}`;
 			return undefined;
 		}
@@ -902,6 +931,8 @@ export function applyAlignCall(docs: readonly AlignDocument[], input: unknown, e
 					need(kept.length < items.length, `${where}: ${d.id} has no ${id}`);
 					(d as unknown as Record<string, { id: string }[]>)[key] = kept;
 				}
+				const unlinked = unlinkRemoved(d, ids);
+				if (unlinked !== undefined) extra.push(unlinked);
 				changes.push({ kind: "removed", ids });
 				break;
 			}
@@ -999,6 +1030,7 @@ export function applyAlignCall(docs: readonly AlignDocument[], input: unknown, e
 
 	const changed = changes.length > 0;
 	if (doc && changed) {
+		checkLinks(doc);
 		const n = visualCount(doc);
 		need(n <= ALIGN_VISUALS_MAX, `${doc.id} would carry ${n} visuals: at most ${ALIGN_VISUALS_MAX} per alignment (its questions' and its own); remove one with edit_question or edit_doc {visual: null}`);
 		// The style in effect at the document's latest change (§chat.alignment/document); "default" is Technical.
@@ -1132,7 +1164,49 @@ function editQuestion(d: AlignDocument, o: Record<string, unknown>, where: strin
 		if (o.visual === null) delete q.visual;
 		else q.visual = visualInput(o.visual, `${where}: visual`);
 	}
+	// A list replaces the old one; [] removes it.
+	for (const [key, kind] of [["basedOn", "f"], ["shapes", "a"]] as const) {
+		if (o[key] === undefined) continue;
+		const ids = linkList(o[key], `${where}: ${key}`, kind);
+		if (ids.length === 0) delete q[key];
+		else q[key] = ids;
+	}
 	return q.id;
+}
+
+/**
+ * Every question's links name a finding or step the document has: checked once the call's ops have run,
+ * so a create or an add may link to items the same call adds. The first dangling link refuses the call.
+ */
+function checkLinks(doc: AlignDocument): void {
+	const findings = new Set(doc.findings.map((f) => f.id));
+	const steps = new Set(doc.approach.map((a) => a.id));
+	for (const q of doc.questions) {
+		for (const id of q.basedOn ?? [])
+			need(findings.has(id), `${q.id}.basedOn names ${id}, which ${doc.id} has no finding for (its findings: ${[...findings].join(", ") || "none"})`);
+		for (const id of q.shapes ?? [])
+			need(steps.has(id), `${q.id}.shapes names ${id}, which ${doc.id} has no approach step for (its steps: ${[...steps].join(", ") || "none"})`);
+	}
+}
+
+/** A removal drops the removed findings and steps from every question's links; the line says which, or undefined for none. */
+function unlinkRemoved(doc: AlignDocument, removed: readonly string[]): string | undefined {
+	const gone = new Set(removed);
+	const lost: string[] = [];
+	for (const q of doc.questions) {
+		const dropped: string[] = [];
+		for (const key of ["basedOn", "shapes"] as const) {
+			const ids = q[key];
+			if (!ids) continue;
+			const kept = ids.filter((id) => !gone.has(id));
+			if (kept.length === ids.length) continue;
+			dropped.push(...ids.filter((id) => gone.has(id)));
+			if (kept.length === 0) delete q[key];
+			else q[key] = kept;
+		}
+		if (dropped.length > 0) lost.push(`${q.id} (${dropped.join(", ")})`);
+	}
+	return lost.length === 0 ? undefined : `Removed from the questions' links too: ${lost.join("; ")}.`;
 }
 
 /** The documents with `doc` replaced (or added), moved to the end: the fold's touch order. */
@@ -1226,7 +1300,19 @@ function normQuestion(v: unknown): AlignQuestion | undefined {
 		if (!visual) return undefined;
 		q.visual = visual;
 	}
+	// Links are only pointers: a malformed list reads as none rather than failing the question.
+	const basedOn = normLinks(v.basedOn, "f");
+	if (basedOn) q.basedOn = basedOn;
+	const shapes = normLinks(v.shapes, "a");
+	if (shapes) q.shapes = shapes;
 	return q;
+}
+
+/** A stored link list: its distinct ids of the kind, in order; undefined for none or anything that isn't a list. */
+function normLinks(v: unknown, kind: "f" | "a"): string[] | undefined {
+	if (!Array.isArray(v)) return undefined;
+	const ids = [...new Set(v.filter((id): id is string => typeof id === "string" && itemKind(id) === kind))];
+	return ids.length > 0 ? ids : undefined;
 }
 
 function normVisual(v: unknown): AlignVisual | undefined {
@@ -1345,6 +1431,16 @@ export function normalizeAlignDocument(v: unknown): AlignDocument | undefined {
 			const numbers = items.map((item) => (itemKind(item.id) === kind ? Number(item.id.slice(1)) : Number.NaN));
 			if (numbers.some((k) => !Number.isInteger(k) || k < 1 || k > (doc.next[kind] ?? 0))) return undefined;
 			if (new Set(numbers).size !== numbers.length) return undefined;
+		}
+		// A question's links read as the ids the document still has: a stray one never costs the snapshot.
+		const have = new Set([...findings, ...approach].map((item) => item.id));
+		for (const q of questions) {
+			for (const key of ["basedOn", "shapes"] as const) {
+				if (!q[key]) continue;
+				const kept = q[key]!.filter((id) => have.has(id));
+				if (kept.length === 0) delete q[key];
+				else q[key] = kept;
+			}
 		}
 		return doc;
 	} catch {
@@ -1590,6 +1686,8 @@ export function toMarkdown(doc: AlignDocument): string {
 			if (q.options) for (const [i, o] of q.options.entries()) out.push("", `${optionLetter(i)}. **${o.label}** — ${o.tradeoff}`);
 			const rec = recommendedOption(q);
 			out.push("", `Recommended: ${rec === undefined ? `**${q.recommendation.choice}**` : `${optionLetter(rec)} — **${q.options![rec]!.label}**`} — ${q.recommendation.why}`);
+			const links = [q.basedOn?.length ? `Based on: ${q.basedOn.join(", ")}` : "", q.shapes?.length ? `Shapes: ${q.shapes.join(", ")}` : ""].filter(Boolean);
+			if (links.length > 0) out.push("", links.join(" · "));
 			if (q.decision) out.push("", `Decided: ${q.decision.text} (${q.decision.by === "user" ? "user" : "accepted recommendation"})`);
 			if (q.dropped) out.push("", `Dropped: ${q.dropped.why}`);
 		}

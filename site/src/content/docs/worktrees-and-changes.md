@@ -42,7 +42,7 @@ A worktree the session created or attached also gets a readiness chip, worked ou
 
 | Chip | Means |
 |---|---|
-| Ready | Truly ready to land: at least 1 commit ahead, and nothing below holds it back. Where the project's queue isn't set up and on it reads Ready to merge, with no Land. A branch with real work that isn't ready says its own state and keeps Land. |
+| Ready | Truly ready to land: at least 1 commit ahead, and nothing below holds it back. Where the project's queue isn't set up and on it reads Ready to merge, with no Land. A branch with real work that isn't ready says its own state, and keeps Land where the queue is set up and on. |
 | Waiting for your OK | Ready, and the session's last reply asks you something, like whether to merge. |
 | In progress | A turn or a worker is running, it has 3 or more uncommitted files, it has no commits yet, it conflicts with its base (not in a project the merge queue serves: there Land queues it and the merge thread settles the conflict), a commit on it is marked unfinished (`WIP`, `TEMP`, `fixup!` and the like), or the last test, typecheck, or build failed. |
 | Blocked | The session waits on your answers to open questions. |

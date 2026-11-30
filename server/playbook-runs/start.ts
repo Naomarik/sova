@@ -18,7 +18,7 @@ import { projectOf } from "../project-root";
 import { inlineChoice } from "../session-profile";
 import { applyProfile } from "../session-profile-routes";
 import { promptSession } from "../session-prompt";
-import { writeAutoTitle } from "../session-titles";
+import { titleNewChat } from "../session-titles";
 import { getSessionSummary } from "../sessions-index";
 import { projectOverseerOfPath } from "../project-overseer-store";
 import { answersKey, saveAnswers } from "./answers";
@@ -73,7 +73,7 @@ export const realHost: StartHost = {
     const r = await applyProfile(path, inlineChoice(snapshot), "start");
     return r.ok ? { ok: true } : { ok: false, error: r.error };
   },
-  title: (id, title) => void writeAutoTitle(id, title),
+  title: (id, title) => titleNewChat(id, title),
   preflight: async (path) => {
     const s = await getSessionSummary(path);
     if (!s) return "This chat's file is gone.";

@@ -15,7 +15,7 @@ import { findProfile, profileRefusedWhy } from "./profile-sources";
 import { projectRootOf } from "./project-root";
 import { DEFAULT_TICK_MS, ScheduleKeeper, scheduleKeeper, scheduleRunsFile, schedulesFile, setScheduleKeeper, type LoginNow } from "./schedules";
 import { readSeen } from "./seen";
-import { writeAutoTitle } from "./session-titles";
+import { titleNewChat } from "./session-titles";
 import { listSessions } from "./sessions-index";
 import { sessionFeed } from "./session-feed";
 import { readinessCovers, readinessIdle, readinessReading } from "./merge-readiness";
@@ -137,7 +137,7 @@ export function startScheduleKeeper(request: AppRequest): ScheduleKeeper {
       const res = await request("/api/sessions", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ cwd: root, profile, prompt: text }) });
       const json = (await res.json().catch(() => null)) as { id?: string; path?: string; error?: string } | null;
       if (res.status !== 201 || !json?.id || !json.path) return { ok: false, error: json?.error ?? `HTTP ${res.status}` };
-      writeAutoTitle(json.id, title);
+      titleNewChat(json.id, title);
       return { ok: true, id: json.id, path: json.path };
     },
     seenAt: (id) => readSeen()[id] ?? 0,

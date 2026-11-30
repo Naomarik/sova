@@ -202,6 +202,7 @@ describe("a rewind through a real chat runtime", () => {
     writeFileSync(
       join(agentDir, "sessions", "live", `p${process.pid}-rw1.json`),
       JSON.stringify({
+        v: 1,
         heartbeat: Date.now(),
         session: { sessionFile: path, pid: process.pid, mode: "rpc", status: "idle" },
         presence: { status: "idle", workerCounts: { total: 1, working: 1, waiting: 0, done: 0, error: 0, killed: 0 } },

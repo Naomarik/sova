@@ -94,7 +94,7 @@ async function plainChat(app: Hono<any>, cwd: string, text: string, title: strin
   const res = await app.request("/api/sessions", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ cwd }) });
   const json = (await res.json().catch(() => null)) as { id?: string; path?: string; error?: string } | null;
   if (res.status !== 201 || !json?.id || !json.path) throw new RuntimeRefusal(`${who} didn't start: ${json?.error ?? `HTTP ${res.status}`}`, 409);
-  (await import("../session-titles")).writeAutoTitle(json.id, title);
+  (await import("../session-titles")).titleNewChat(json.id, title);
   const chat = await (await import("../chat-handle")).acquireChatHandle(json.path);
   await chat.switchMode({ mode: mode.mode, minorModes: [...mode.minorModes] } as Parameters<typeof chat.switchMode>[0]);
   if (model) {

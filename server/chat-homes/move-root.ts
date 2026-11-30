@@ -296,10 +296,12 @@ export function targetOf(picked: string): string {
   return join(p, SUBFOLDER);
 }
 
-/** Why the folder can't be changed here at all (a variable sets it), or null. */
+/** Why the folder can't be changed here at all (a variable sets it, or the marker naming it can't be read), or null. */
 function lockedWhy(): string | null {
   const info = homesRootInfo();
-  return info.source === "env" ? `${info.env} sets your chats folder, so it can't be changed here. Change the variable and restart Sova instead.` : null;
+  if (info.source === "env") return `${info.env} sets your chats folder, so it can't be changed here. Change the variable and restart Sova instead.`;
+  // The marker can't be read: a move would write it over, and the folder the chats are in isn't known.
+  return info.problem ?? null;
 }
 
 /**
@@ -396,7 +398,18 @@ export function chatsFolderInfo(): ChatsFolderInfo {
   const move = currentMove();
   const locked = lockedWhy() ?? (running && ACTIVE.has(running.move.phase) ? "Your chats are moving now." : null);
   const prev = previousHomesRoots();
-  return { path: info.root, source: info.source, ...(info.env ? { env: info.env } : {}), exists: info.exists, ...(locked ? { locked } : {}), ...(move ? { move } : {}), ...(prev.length ? { movedFrom: prev } : {}) };
+  // The marker unusable: the folder isn't known, so the file is named, never the stand-in root (it holds nothing).
+  const path = info.pointer ? info.pointer.file : info.root;
+  return {
+    path,
+    source: info.source,
+    ...(info.env ? { env: info.env } : {}),
+    exists: info.pointer ? false : info.exists,
+    ...(locked ? { locked } : {}),
+    ...(move ? { move } : {}),
+    ...(prev.length ? { movedFrom: prev } : {}),
+    ...(info.pointer ? { pointer: info.pointer } : {}),
+  };
 }
 
 export async function previewMove(picked: string, deps: Pick<MoveDeps, "working" | "jobAlive" | "writableRoots"> | null): Promise<ChatsFolderPreview> {

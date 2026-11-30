@@ -78,9 +78,17 @@ function loadFile(file: string): OutcomesFile {
   return out;
 }
 
+/** Nothing is held in memory: every read is of the files. A home's write that failed is logged (a background record),
+    and the server-wide file is left as it was. */
 function write(file: string, data: OutcomesFile, only?: string): void {
-  const { legacy, legacyChanged } = splitOut(data.sessions, "signals", FIELD, { only });
-  if (legacyChanged) writeFile(file, { version: 1, sessions: legacy });
+  let split: { legacy: OutcomesFile["sessions"]; legacyChanged: boolean };
+  try {
+    split = splitOut(data.sessions, "signals", FIELD, { only });
+  } catch (err) {
+    console.warn("[turn-outcomes] write failed:", err instanceof Error ? err.message : String(err));
+    return;
+  }
+  if (split.legacyChanged) writeFile(file, { version: 1, sessions: split.legacy });
 }
 
 function writeFile(file: string, data: OutcomesFile): void {

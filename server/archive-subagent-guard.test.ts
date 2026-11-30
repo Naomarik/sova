@@ -53,7 +53,7 @@ function session(id: string): string {
 function live(name: string, pid: number, sessionFile: string, working: number, heartbeat = Date.now()): void {
   writeFileSync(
     join(liveDir, `.${name}.tmp`),
-    JSON.stringify({ heartbeat, session: { pid, sessionFile, mode: "rpc" }, presence: { status: "Idle", workerCounts: { working, total: working + 1 } } }),
+    JSON.stringify({ v: 1, heartbeat, session: { pid, sessionFile, mode: "rpc" }, presence: { status: "Idle", workerCounts: { working, total: working + 1 } } }),
   );
   renameSync(join(liveDir, `.${name}.tmp`), join(liveDir, name));
 }

@@ -187,9 +187,11 @@ printf 'start-server stub ran: SOVA_BUN=%s args=%s PORT=%s\n' "${SOVA_BUN:-}" "$
 STUB
 printf '// placeholder: the stub bun answers for it\n' > "$seed/scripts/mac-app.ts"
 chmod 755 "$seed/scripts/fetch-bun.sh" "$seed/scripts/start-server.sh"
-# pi-config: two extensions (a directory and a single file), a non-extension file, the mode folder
-# (Sova's mode texts, never linked), and the personal config the installer must not install.
+# pi-config: two extensions (a directory and a single file), a non-extension file, the mode and state-file folders
+# (Sova's mode texts and a helper module, never linked), and the personal config the installer must not install.
 mkdir -p "$seed/pi-config/extensions/alpha" "$seed/pi-config/extensions/gamma" "$seed/pi-config/extensions/mode"
+mkdir -p "$seed/pi-config/extensions/state-file"
+printf 'export const y = 1;\n' > "$seed/pi-config/extensions/state-file/state-file.ts"
 printf 'export const x = 1;\n' > "$seed/pi-config/extensions/mode/state.ts"
 printf 'export default function () {}\n' > "$seed/pi-config/extensions/alpha/index.ts"
 printf 'export default function () {}\n' > "$seed/pi-config/extensions/gamma/index.ts"
@@ -425,6 +427,7 @@ check "$(yes_if [ "$(readlink "$ext/beta.ts")" = "$src/beta.ts" ])" "extensions:
 check "$(yes_if [ -f "$ext/gamma/index.ts" ])" "extensions: the links resolve"
 check "$(yes_if [ ! -e "$ext/NOTES.md" ])" "extensions: a file that is not an extension is not linked"
 check "$(yes_if [ ! -e "$ext/mode" ] && [ ! -L "$ext/mode" ])" "extensions: the mode folder is not linked"
+check "$(yes_if [ ! -e "$ext/state-file" ] && [ ! -L "$ext/state-file" ])" "extensions: the state-file folder (a helper module) is not linked"
 check "$(yes_if pi_untouched)" "extensions: pi's settings.json untouched, no other file written"
 for f in models.json keybindings.json vision-delegate.json; do
 	check "$(yes_if [ ! -e "$home/.pi/agent/$f" ])" "extensions: no personal $f"

@@ -11,7 +11,8 @@ const agentDir = join(tmp, "agent");
 process.env.PI_CODING_AGENT_DIR = agentDir; // before the modules below compute their paths
 after(() => rmSync(tmp, { recursive: true, force: true }));
 
-const { addRegistryEntry, markImporting, mintProjectId, prepareRegistration, projectDirOf, readRegistry, registryEntry, removeRegistryEntry, RegistryError } = await import("./registry");
+const { addRegistryEntry, markImporting, mintProjectId, prepareRegistration, projectDirOf, projectsDir, readRegistry, registryEntry, removeRegistryEntry, RegistryError } = await import("./registry");
+const { StoreBlockedError } = await import("../state-file");
 const { cloneRepo, folderOfRepo, repoUrlOf } = await import("./clone");
 const { clearProjectCache } = await import("../project-root");
 
@@ -67,6 +68,73 @@ test("unknown shapes and duplicate ids in projects.json are skipped", () => {
   writeFileSync(join(agentDir, "sova", "projects.json"), JSON.stringify({ version: 1, projects: [{ id: "nope", dir: "/x" }, { id: "prj_bbbbbbbb", dir: "/b", registeredAt: "t" }, { id: "prj_bbbbbbbb", dir: "/c" }] }));
   assert.deepEqual(readRegistry(), [{ id: "prj_bbbbbbbb", dir: "/b", registeredAt: "t" }]);
   writeFileSync(join(agentDir, "sova", "projects.json"), JSON.stringify({ version: 1, projects: [] }));
+});
+
+const indexFile = join(agentDir, "sova", "projects.json");
+const asides = () => readdirSync(join(agentDir, "sova")).filter((n) => n.startsWith("projects.json.damaged-"));
+/** A project folder as its engine leaves it once `project/<pid>` started: its snapshot, portable or host-local. */
+function startedFolder(id: string, where: "portable" | "host-local" = "portable"): void {
+  const dir = where === "portable" ? join(projectDirOf(id), "statecharts", "project") : join(agentDir, "sova", "statecharts", id, "project");
+  mkdirSync(projectDirOf(id), { recursive: true });
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, `${encodeURIComponent(`project/${id}`)}.edn`), "{}");
+}
+function clearProjects(): void {
+  rmSync(projectsDir(), { recursive: true, force: true });
+  rmSync(join(agentDir, "sova", "statecharts"), { recursive: true, force: true });
+  for (const a of asides()) rmSync(join(agentDir, "sova", a));
+  writeFileSync(indexFile, JSON.stringify({ version: 1, projects: [] }));
+}
+
+test("a damaged projects.json is kept aside byte for byte and the list rebuilt from the folders whose engine started a project", () => {
+  clearProjects();
+  startedFolder("prj_aaaa2222");
+  startedFolder("prj_bbbb3333", "host-local");
+  // A failed registration's folder: the engine opened (folders, a log) but no project started. It stays out.
+  mkdirSync(join(projectDirOf("prj_cccc4444"), "statecharts", "log"), { recursive: true });
+  writeFileSync(join(projectDirOf("prj_cccc4444"), "statecharts", "log", "x.jsonl"), "{}\n");
+  mkdirSync(join(projectsDir(), ".imported", "prj_dddd5555-x"), { recursive: true }); // an import's set-aside dir
+  const bytes = '{"version": 1, "projects": [{"id": "prj_aaaa2222", "dir';
+  writeFileSync(indexFile, bytes);
+  const added = addRegistryEntry();
+  const [aside, ...more] = asides();
+  assert.ok(aside, "the damaged list is kept aside");
+  assert.deepEqual(more, []);
+  assert.equal(readFileSync(join(agentDir, "sova", aside), "utf8"), bytes);
+  assert.deepEqual(
+    readRegistry().map((e) => e.id),
+    ["prj_aaaa2222", "prj_bbbb3333", added.id],
+  );
+  // Rebuilt entries lose when they were registered; their folder is where it always was.
+  assert.deepEqual(registryEntry("prj_aaaa2222"), { id: "prj_aaaa2222", dir: projectDirOf("prj_aaaa2222"), registeredAt: "" });
+  assert.equal(JSON.parse(readFileSync(indexFile, "utf8")).projects.length, 3, "the rebuild is saved with the add");
+  clearProjects();
+});
+
+test("a damaged projects.json is rebuilt (and saved) on a plain read too", () => {
+  clearProjects();
+  startedFolder("prj_eeee6666");
+  writeFileSync(indexFile, JSON.stringify({ version: 1, projects: {} }));
+  assert.deepEqual(readRegistry().map((e) => e.id), ["prj_eeee6666"]);
+  assert.equal(asides().length, 1);
+  assert.deepEqual(JSON.parse(readFileSync(indexFile, "utf8")), { version: 1, projects: [{ id: "prj_eeee6666", dir: projectDirOf("prj_eeee6666"), registeredAt: "" }] });
+  clearProjects();
+});
+
+test("a newer Sova's projects.json is left as it is: none here, and an add is refused with no folder left behind", () => {
+  clearProjects();
+  startedFolder("prj_ffff7777");
+  const bytes = JSON.stringify({ version: 2, projects: [{ id: "prj_ffff7777", dir: projectDirOf("prj_ffff7777"), registeredAt: "t" }] });
+  writeFileSync(indexFile, bytes);
+  assert.deepEqual(readRegistry(), []);
+  const before = readdirSync(projectsDir()).sort();
+  assert.throws(() => addRegistryEntry(), StoreBlockedError);
+  assert.equal(readFileSync(indexFile, "utf8"), bytes);
+  assert.deepEqual(readdirSync(projectsDir()).sort(), before, "no stray project folder");
+  assert.deepEqual(asides(), []);
+  clearProjects();
+  assert.deepEqual(readRegistry(), [], "a readable list again: writes go ahead");
+  removeRegistryEntry(addRegistryEntry().id, { removeEmptyDir: true });
 });
 
 test("registration normalizes to the checkout root and says so", async () => {

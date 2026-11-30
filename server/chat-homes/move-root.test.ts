@@ -10,6 +10,7 @@ import { after, beforeEach, describe, test } from "node:test";
 import { CHAT_HOMES_ROOT_ENV, HOMES_ENV, homesRoot, homesRootInfo, MARKER_FILE, onHomesRootSwitch, rebaseHomePath, resetHomesMemoForTests } from "./root";
 import { beginHomesWork, writableRootOf, cancelMove, chatsFolderInfo, currentMove, JOURNAL_FILE, repositoryOf, syncIo, liveSyncOf, MOVE_STATE_FILE, moveHold, moveSettled, type MoveDeps, previewMove, recoverMove, resetMoveForTests, startMove, SUBFOLDER, targetOf } from "./move-root";
 import { sessionPathShape } from "../paths";
+import { resetStateFileForTest } from "../state-file";
 import { acquireChatHandle, setChatRouter, type ChatHandle } from "../chat-handle";
 import { createTransport, newTid, resetActiveIndex } from "../transport/store";
 import { compressChat } from "../archive-compress/compress";
@@ -190,6 +191,34 @@ describe("a move", () => {
     assert.match(e.error, /SOVA_CHAT_HOMES sets your chats folder/);
     assert.match(chatsFolderInfo().locked ?? "", /SOVA_CHAT_HOMES/);
     assert.equal(chatsFolderInfo().source, "env");
+  });
+
+  test("refused while the marker can't be read: the preview and the move say why, nothing stops, the marker stays as it was", async () => {
+    const bytes = `{"v":1,"homes":"${from}`; // cut short mid-write by another program
+    writeFileSync(join(state, MARKER_FILE), bytes);
+    resetHomesMemoForTests();
+    resetStateFileForTest();
+    try {
+      const p = await previewMove(to, deps());
+      assert.match(p.refusal ?? "", /can't read .*chat-homes\.json/);
+      const d = deps();
+      const r = await startMove(to, d);
+      assert.ok(!r.ok);
+      assert.equal(r.status, 409);
+      assert.match(r.error, /chat-homes\.json/);
+      assert.match(chatsFolderInfo().locked ?? "", /chat-homes\.json/, "Change… isn't offered");
+      // What the screen is sent names the pointer's file and how, never the stand-in root.
+      const info = chatsFolderInfo();
+      assert.deepEqual(info.pointer, { file: join(state, MARKER_FILE), state: "damaged" });
+      assert.equal(info.path, join(state, MARKER_FILE));
+      assert.equal(info.exists, false);
+      assert.ok(!JSON.stringify(info).includes(homesRoot()), `no stand-in path: ${JSON.stringify(info)}`);
+      assert.deepEqual(d.calls, []);
+      assert.equal(existsSync(to), false);
+      assert.equal(readFileSync(join(state, MARKER_FILE), "utf8"), bytes);
+    } finally {
+      resetStateFileForTest();
+    }
   });
 
   test("a live-sync folder is named, and still allowed", async () => {

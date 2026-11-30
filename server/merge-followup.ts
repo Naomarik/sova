@@ -90,13 +90,22 @@ function readStore(file = followUpsFile()): Store {
   }
   return cached.store;
 }
+/** Write `store` (the held one, changed in place). Throws when a home's or the file's write failed: what is held is
+    dropped then, so the next read is of what was saved, never of the change that wasn't. */
 function writeStore(store: Store, file = followUpsFile()): void {
-  const { legacy, legacyChanged } = splitOut(store.cards, "signals", FIELD);
-  if (legacyChanged) {
-    mkdirSync(dirname(file), { recursive: true });
-    const tmp = `${file}.tmp-${process.pid}`;
-    writeFileSync(tmp, `${JSON.stringify({ ...store, cards: legacy }, null, 2)}\n`);
-    renameSync(tmp, file);
+  let legacy: Record<string, FollowUpRecord>;
+  try {
+    const split = splitOut(store.cards, "signals", FIELD);
+    legacy = split.legacy;
+    if (split.legacyChanged) {
+      mkdirSync(dirname(file), { recursive: true });
+      const tmp = `${file}.tmp-${process.pid}`;
+      writeFileSync(tmp, `${JSON.stringify({ ...store, cards: legacy }, null, 2)}\n`);
+      renameSync(tmp, file);
+    }
+  } catch (err) {
+    cached = null;
+    throw err;
   }
   // The next write's splitOut compares against what was loaded: keep a fresh merge.
   cached = { file, gen: homesGeneration(), store: { ...store, cards: withHome(legacy, "signals", FIELD) } };
@@ -259,7 +268,13 @@ export class MergeFollowUps {
       delete store.cards[k];
       changed = true;
     }
-    if (changed) writeStore(store, this.file);
+    if (!changed) return;
+    try {
+      writeStore(store, this.file);
+    } catch (err) {
+      // A list build prunes: a write that failed is tried again at the next one.
+      console.warn(`[merge-followup] prune didn't save: ${err instanceof Error ? err.message : String(err)}`);
+    }
   }
 }
 

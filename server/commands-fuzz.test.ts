@@ -250,7 +250,7 @@ const workDir = () => { const d = join(root, "work"); mkdirSync(d, { recursive: 
 /** A session file a terminal holds open (this test's parent process stands in for the TUI). */
 function liveSession(): [string, string] {
   const s = session();
-  writeFileSync(join(agentDir, "sessions", "live", `p-${s[1]}.json`), JSON.stringify({ session: { pid: process.ppid, sessionFile: s[0], mode: "tui" }, presence: { status: "idle" } }));
+  writeFileSync(join(agentDir, "sessions", "live", `p-${s[1]}.json`), JSON.stringify({ v: 1, session: { pid: process.ppid, sessionFile: s[0], mode: "tui" }, presence: { status: "idle" } }));
   return s;
 }
 const sessionArg = (c: CommandEntry, which: [string, string]) => (c.sessionKey === "id" ? which[1] : which[0]);

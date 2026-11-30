@@ -1,7 +1,7 @@
-// Run: npx tsx --test server/live.test.ts
+// Run: pnpm test server/live.test.ts
 // A throwaway PI_CODING_AGENT_DIR; ~/.pi is never read or written.
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -13,8 +13,21 @@ const liveDir = join(agentDir, "sessions", "live");
 mkdirSync(liveDir, { recursive: true });
 
 const { addOwnPid, isOwnPid, readLiveRecords, readLive, readOwnLiveRecords } = await import("./live");
+const { LIVE_SCHEMA_VERSION, parseLiveDetails, parseLiveOwner } = await import("./live-record");
 
-const record = (sessionFile: string, status: string, pid = process.ppid) => JSON.stringify({ session: { pid, sessionFile, status: "active" }, presence: { status }, heartbeat: Date.now() });
+// The sessions extension's public examples, read as data (Sova imports nothing from pi-config).
+const examplesDir = join(import.meta.dirname, "..", "pi-config", "extensions", "sessions", "public", "examples");
+const example = (name: string): any => JSON.parse(readFileSync(join(examplesDir, name), "utf8"));
+/** Every file in the live folder with its bytes and stamp: what a reader must leave as it was. */
+const folderState = () =>
+  readdirSync(liveDir)
+    .sort()
+    .map((n) => {
+      const st = statSync(join(liveDir, n), { bigint: true });
+      return `${n}:${st.ino}:${st.mtimeNs}:${st.ctimeNs}:${readFileSync(join(liveDir, n), "utf8")}`;
+    });
+
+const record = (sessionFile: string, status: string, pid = process.ppid) => JSON.stringify({ v: 1, session: { pid, sessionFile, status: "active" }, presence: { status }, heartbeat: Date.now() });
 
 test("a record is parsed again whenever it changes, by rename or in place, and leaves with its file", () => {
   const a = join(agentDir, "sessions", "a.jsonl");
@@ -59,6 +72,63 @@ test("own records are those of every process hosting this server's chats, not on
   remove();
   assert.equal(readLive().get(c)?.status, "idle", "gone from the set, it is a writer again");
   rmSync(join(liveDir, "p5-c.json"));
+});
+
+test("every public example parses: its owner and its details", () => {
+  const names = readdirSync(examplesDir).filter((n) => n.endsWith(".json"));
+  assert.deepEqual(names.sort(), ["legacy.json", "v1.json", "v2.json"], "the examples this test knows; a new one is read here too");
+  for (const name of names) {
+    const raw = example(name);
+    assert.deepEqual(parseLiveOwner(raw), { pid: raw.session.pid, sessionFile: raw.session.sessionFile ?? null }, name);
+    const details = parseLiveDetails(raw);
+    assert.ok(details.ok, `${name}: ${details.ok ? "" : details.why}`);
+    assert.equal(details.value.heartbeat, raw.heartbeat, name);
+  }
+  assert.equal(example("v2.json").schemaVersion, LIVE_SCHEMA_VERSION, "the newest example is the newest version this reader supports");
+});
+
+test("the owner is read leniently, the details strictly", () => {
+  const v2 = example("v2.json");
+  for (const pid of [0, -1, 1.5, "48213", null]) assert.equal(parseLiveOwner({ ...v2, session: { ...v2.session, pid } }), null, `pid ${JSON.stringify(pid)} names no owner`);
+  assert.equal(parseLiveOwner({ session: { pid: 7, sessionFile: "" } })?.sessionFile, null, "an empty transcript path names none");
+  assert.deepEqual(parseLiveOwner({ v: 9, session: { pid: 7 } }), { pid: 7, sessionFile: null }, "an owner with nothing else is still an owner");
+  const why = (raw: unknown) => {
+    const d = parseLiveDetails(raw);
+    return d.ok ? null : d;
+  };
+  assert.equal(why({ ...v2, schemaVersion: LIVE_SCHEMA_VERSION + 1 })?.newer, true, "a newer schemaVersion is refused as newer");
+  for (const bad of [{ ...v2, v: 2 }, { ...v2, schemaVersion: "2" }, { ...v2, schemaVersion: 0 }, { ...v2, v: undefined }, { ...v2, session: [] }, [v2], null])
+    assert.ok(why(bad) && !why(bad)?.newer, `refused, not as newer: ${JSON.stringify(bad)?.slice(0, 60)}`);
+  const d = parseLiveDetails({ ...v2, presence: "busy" });
+  assert.ok(d.ok && !("presence" in d.value), "a malformed presence is dropped by itself");
+});
+
+test("a record a newer writer saved still marks its transcript live, with no details; the folder is left as it was", () => {
+  const h = join(agentDir, "sessions", "h.jsonl");
+  const v2 = example("v2.json");
+  const at = (schemaVersion: number) => JSON.stringify({ ...v2, schemaVersion, heartbeat: Date.now(), session: { ...v2.session, pid: process.ppid, sessionFile: h } });
+  writeFileSync(join(liveDir, "p10-h.json"), at(LIVE_SCHEMA_VERSION));
+  assert.deepEqual(readLive().get(h), { pid: process.ppid, status: "Running: edit", mode: "tui", workers: { working: 1, total: 3 }, outline: v2.presence.outline, activity: { state: "working", since: v2.presence.activity.since, lastAssistantAt: v2.presence.activity.lastAssistantAt } }, "the supported version is read in full");
+  writeFileSync(join(liveDir, "p10-h.json"), at(LIVE_SCHEMA_VERSION + 1));
+  const before = folderState();
+  assert.deepEqual(readLive().get(h), { pid: process.ppid, status: "unknown", mode: null }, "still a TUI's, nothing else trusted");
+  const [raw] = readLiveRecords().filter((r) => r.sessionFile === h);
+  assert.deepEqual(raw?.rec, { session: { pid: process.ppid, sessionFile: h } }, "consumers see only the owner");
+  assert.deepEqual(folderState(), before, "nothing in the folder moved, changed or went");
+  rmSync(join(liveDir, "p10-h.json"));
+});
+
+test("a record with no readable owner is skipped and left in place; it is read again once it changes", () => {
+  const i = join(agentDir, "sessions", "i.jsonl");
+  const bad = ["\u0000\u0001garbage", "[]", JSON.stringify({ v: 1, session: { pid: "x", sessionFile: i } })];
+  for (const [n, bytes] of bad.entries()) writeFileSync(join(liveDir, `p11-${n}.json`), bytes);
+  const before = folderState();
+  assert.equal(readLiveRecords({ includeOwn: true }).length, 0);
+  assert.equal(readLive().size, 0);
+  assert.deepEqual(folderState(), before, "nothing in the folder moved, changed or went");
+  writeFileSync(join(liveDir, "p11-2.json"), record(i, "idle"));
+  assert.equal(readLive().get(i)?.status, "idle", "once rewritten with an owner, it is read");
+  for (const n of bad.keys()) rmSync(join(liveDir, `p11-${n}.json`));
 });
 
 const settle = () => new Promise((r) => setTimeout(r, 80)); // past the folder's settle window

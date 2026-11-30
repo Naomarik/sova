@@ -6,8 +6,9 @@
 // At a death the server marks it `resume` until its resume is sent or refused, so a server that stops
 // before then leaves it to the next (crash-resume across a restart).
 // `<state root>/chats/inflight/<session id>.json`: `{v: 1, path, since, auto?, resume?}`.
-import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
+import { writeStoreAtomic } from "../state-file";
 import { chatStateRoot } from "../state-root";
 
 export interface InflightMarker {
@@ -46,8 +47,7 @@ export function takeInflight(sessionId: string, dir = inflightDir()): InflightMa
 function writeMarker(sessionId: string, marker: InflightMarker, dir: string): void {
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   const file = fileOf(sessionId, dir);
-  writeFileSync(`${file}.tmp`, JSON.stringify(marker));
-  renameSync(`${file}.tmp`, file);
+  writeStoreAtomic(file, JSON.stringify(marker));
 }
 
 /** At a death whose run is to be resumed: the marker stays, saying so, until the resume is sent or refused. */

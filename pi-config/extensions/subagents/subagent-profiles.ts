@@ -32,6 +32,7 @@ import {
 	type WorkerChoice,
 } from "../mode/delegate.ts";
 import { claudeName, latestClaude } from "../claude-code/catalog.ts";
+import { writeJsonStore } from "../state-file/state-file.ts";
 import { parseAlignOverride, type AlignOverride } from "../mode/align-settings.ts";
 import { loadSpec, parseSpec, SPEC_FILE_NAME, SPEC_WRITER_LABEL, specDefaults, type SpecSettings, type SpecWriter } from "../mode/spec.ts";
 import {
@@ -315,16 +316,8 @@ export function readProfilesDefault(agentDir: string): DefaultState {
  * Validate, then write atomically (temp file + rename). Refuses a value that does not parse;
  * returns the normalized value it wrote.
  */
-function writeJsonAtomic<P>(file: string, parsed: P, dir: string): P {
-	fs.mkdirSync(dir, { recursive: true });
-	const tmp = `${file}.${process.pid}.${Date.now().toString(36)}.tmp`;
-	try {
-		fs.writeFileSync(tmp, `${JSON.stringify(parsed, null, 2)}\n`, { encoding: "utf8", mode: 0o644 });
-		fs.renameSync(tmp, file);
-	} catch (error) {
-		try { fs.rmSync(tmp, { force: true }); } catch { /* Best effort. */ }
-		throw error;
-	}
+function writeJsonAtomic<P>(file: string, parsed: P): P {
+	writeJsonStore(file, parsed, { mode: 0o644, pretty: true });
 	return parsed;
 }
 
@@ -367,14 +360,14 @@ export const SEEDED_MTIME_MS = 0;
 export function writeSubagentProfiles(agentDir: string, value: unknown): SubagentProfilesFile {
 	const parsed = parseSubagentProfiles(clone(value));
 	if (!parsed.ok) throw new Error(`Refusing to write ${SUBAGENT_PROFILES_FILE_NAME}: ${parsed.errors.join("; ")}`);
-	return writeJsonAtomic(subagentProfilesPath(agentDir), parsed.value, agentDir);
+	return writeJsonAtomic(subagentProfilesPath(agentDir), parsed.value);
 }
 
 /** Validate, then write the device default atomically. Refuses a value that does not parse. */
 export function writeProfilesDefault(agentDir: string, value: unknown): SubagentProfilesDefault {
 	const parsed = parseProfilesDefault(clone(value));
 	if (!parsed.ok) throw new Error(`Refusing to write ${SUBAGENT_PROFILE_DEFAULT_FILE_NAME}: ${parsed.errors.join("; ")}`);
-	return writeJsonAtomic(subagentProfileDefaultPath(agentDir), parsed.value, agentDir);
+	return writeJsonAtomic(subagentProfileDefaultPath(agentDir), parsed.value);
 }
 
 // ── The reviewer's default (adversarial review) ──────────────────────────────

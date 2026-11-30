@@ -24,6 +24,19 @@ today. A home outlives its chat's archiving. Only your own Delete removes it.
   and the top of the chat list each warn that it is missing (§design.copy-deck/chats-folder), the
   list's empty state hidden meanwhile; the list is never quietly short of those chats. Until that folder is back, new chats are made as before homes, so a new chat
   never starts a second, empty homes folder in its place.
+- **A damaged marker is never rewritten.** When the marker can't be used (not a JSON object naming
+  an absolute folder, saved by a newer Sova, or unreadable now), it is left in place, never moved
+  aside or written over, and the server logs it once (§app.server-runtime/state-files). Sova never
+  falls back to the default folder meanwhile, since after a Chats folder move that may hold stale
+  copies of every home, and never reads or makes anything at whatever is at the marker's path:
+  chats with a home are not listed, no home is made (new chats are made as before homes), and a
+  Chats folder move and a Transport to this computer are refused (409), and the move's preview
+  answers the same refusal, with the reason, "Sova can't read {marker}, which says where your chats are ({why}). Fix or remove that
+  file, then restart Sova." A mended marker is read at the next start. Meanwhile Settings' Chats
+  folder row reads "Not known" for the folder and has no `Change…`, and it and the top of the chat
+  list (its empty state hidden) warn **Sova can't tell where your chats folder is.**, naming the
+  marker file and how it can't be used, never a folder (§design.copy-deck/chats-folder). The spec tools and the chat-homes scripts say the marker can't be used
+  rather than reading the default folder.
 - **An override for test copies.** An absolute `SOVA_CHAT_HOMES` in the server's environment
   replaces `~/.local/state/sova/chats/<key>`, and the chats and workers the server starts inherit
   it. With it set, the Chats folder can't be changed in Settings (§app.chat-homes/chats-folder). A hermetic copy of Sova (`dev:hermetic`) and every test harness set it to a folder of their
@@ -56,6 +69,16 @@ today. A home outlives its chat's archiving. Only your own Delete removes it.
 - **Records as the stores keep them.** Each file under `chat/` holds, for the chat and for each of its
   helpers, exactly the entries Sova's server-wide stores hold for an older chat, so a home can be put
   back into those stores entry by entry.
+- **A damaged record is kept aside, and a failed save is said.** A record under a home's `chat/`
+  that Sova can't read is handled as every state file is (§app.server-runtime/state-files): a
+  damaged one (not a JSON object) is kept aside beside it, never written back as an empty record, and
+  the chat reads as having none of what it held; one saved by a newer Sova (a `version` above 1), or
+  unreadable now, is left as it is, reads as empty meanwhile and refuses saves. Each is saved whole,
+  as are `home.json` and `index.json`. A change that can't be
+  saved in the home (a title, an archive mark, a group, a tag, an alias, an origin mark) is an error
+  with a sentence, and Sova keeps and shows the value it had, never the one it couldn't save; a
+  change to several chats at once saves every one it can, then answers the error. A seen stamp that
+  can't be saved is only logged (§app.overseer/seen).
 - **The unsent draft is not in a home.** A chat's unsent draft stays in Sova's own drafts store, for
   a chat with a home too. It is never carried with the chat, and nothing that reads homes sees it.
 - **The chat's records live here, not in Sova's server-wide stores.** For an older chat, these
@@ -77,7 +100,9 @@ today. A home outlives its chat's archiving. Only your own Delete removes it.
   build or a playbook starts, and a chat the Overseer or a command creates. The exceptions keep
   their own folders: organization sessions (batons and project-overseer conversations keep their
   workspace's `sessions/` folder, §app.projects/folder-sessions), and the Overseer's own
-  conversation. A new chat whose file can't be written leaves no home behind.
+  conversation. A new chat whose file can't be written leaves no home behind. Its conversation
+  file appears whole or not at all: a crash while it is made leaves no part of one
+  (§app.harness/state), and a file already at its name is refused, as before.
 - **Its helpers' conversations go into the same home.** Every worker, team member, coordinator,
   monitor and successor that a chat with a home starts, at any depth, writes its conversation into
   that home's `sessions/`. The server's record of each worker goes to the home's `workers/`, each
@@ -183,7 +208,9 @@ not part of it. Its words are in §design.copy-deck/chats-folder.
   extras and its temporary folder, the Transport agent's tool folders; your home folder itself and
   the folders above it don't count; when Sova can't read which those are, it refuses), a folder
   that already holds files, one Sova can't write, a disk without room for the
-  chats, and a chats folder that is missing.
+  chats, a chats folder that is missing, and a marker naming it that Sova can't read
+  (§app.chat-homes/location), for which the row reads "Not known", has no `Change…` and warns that
+  Sova can't tell where the folder is.
 - **Only your own click.** The move and its Cancel run only from Sova's own page, by your click
   (§app.access/your-click): a token, a chat, an extension or a paired device is refused.
 - **Everything stops first.** Once it starts, until it ends, no chat is made or opened, and no

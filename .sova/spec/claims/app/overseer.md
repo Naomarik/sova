@@ -1357,7 +1357,9 @@ time. Both kinds of approval come only from the user's click on a card option th
 - **Aliases.** `sova_set_session {alias}` gives a session a short name the user chose ("overseer
   fixes"): at most 40 characters, one line, unique on this host (case-insensitive); an empty alias
   clears it. It is stored in Sova's own `<stateRoot>/session-aliases.json`, never in the session
-  file. Every tool that takes a session also takes its alias, matched case-insensitively and
+  file. A damaged file is kept aside (§app.server-runtime/state-files) and no session has an alias
+  until one is set again; one saved by a newer Sova, or unreadable now, is left as it is, no alias
+  reads meanwhile, and setting one fails with the reason. Every tool that takes a session also takes its alias, matched case-insensitively and
   exactly, and `sova_list_sessions` shows it. One of Sova's own chats takes no alias: setting one
   is refused with a plain sentence, and one set before never shows as its name. Setting one is an act (§app.overseer/tools).
 
@@ -1728,6 +1730,10 @@ feed's last list while nothing has changed since it was built, and builds a list
   "the user had it in front of them". This is imperfect for background tabs. A script's in-chat
   action (§app/chat-actions) is no pane: it stamps nothing, so a reply it stops or a rewind it makes
   leaves the session's dot as it was.
+- **A damaged `seen.json`**, or a home's damaged `chat/seen.json`, is kept aside
+  (§app.server-runtime/state-files): every session it covered reads as never stamped until it is
+  seen again, as it does while one can't be read now. A stamp that can't be saved is logged and changes nothing else: the pane opens as
+  usual.
 - **The last finished reply** is read from the end of the session file (at most its last 256 KB),
   in file order, not along the active branch: after a rewind it can be a reply the head no longer
   shows. A reply that leaves the turn open — pi's `stopReason` `toolUse`, `pending` or `deferred` —

@@ -314,13 +314,19 @@
       "server/harness/pi/state-golden.test.ts",
       "server/harness/pi/golden/state/README.md",
       "server/harness/pi/testing/canonical-jsonl.ts",
-      "server/harness/pi/testing/scripted-model.ts"
+      "server/harness/pi/testing/scripted-model.ts",
+      "server/state-file.ts"
     ],
     "requires": [
       "§app.harness/reader",
       "§app.harness/boundary"
     ],
-    "core": true
+    "core": true,
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-11-29T01:51Z",
+      "source": "pi-session:bbe9f0e6-3a09-4812-859f-3934e669df3d#b1d07c6a"
+    }
   },
   "§app.harness/tools": {
     "kind": "behavior",

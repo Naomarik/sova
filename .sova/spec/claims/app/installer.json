@@ -107,9 +107,9 @@
       "scripts/hermetic-agent-dir.mjs"
     ],
     "agreed": {
-      "by": "user",
-      "at": "2026-11-13T20:59Z",
-      "source": "pi-session:01a1d023-6988-7481-af78-b02082042586#d45e62e8"
+      "by": "naomarik",
+      "at": "2026-11-29T03:12Z",
+      "source": "pi-session:bbe9f0e6-3a09-4812-859f-3934e669df3d#b1d07c6a"
     }
   },
   "§app.installer/portable": {

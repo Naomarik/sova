@@ -523,6 +523,11 @@ Enforced in the tool, never by the prompt; each has a default and is editable pe
   profiles you or your agent wrote.
 - **Approvals** are `<state root>/profile-trust.json`
   `{version: 1, approved: {<identity>: {grant: [...], overseerMayStart, at}}}`, outside every repo.
+  A damaged approvals file is kept aside, never saved over (§app.server-runtime/state-files):
+  every project profile needs approval again, and the old approvals stay in the kept copy. One saved
+  by a newer Sova, or unreadable now, is left as it is, nothing reads as approved meanwhile, and
+  approving is refused (409) with the reason. An approval entry Sova can't read is skipped, and
+  written back as it was with the next approval.
   Approving records the powers the file has at that moment. `POST /api/profiles/approve {cwd, id,
   grant, overseerMayStart}` is refused when those aren't the powers the file has now (it changed
   since you looked), so what you approve is what you saw, and from anything but your own page

@@ -13,6 +13,10 @@ Creating a fork of a Claude Code chat only seeds, in memory, the fork's first tu
 source's live CLI session (§chat.session-fork/claude-resume).
 The new chat can run the existing playbooks independently.
 
+The fork's session file appears whole or not at all, as every new session file seeded by Sova does
+(§app.harness/state): a crash while it is made leaves no part of one, and a file already at its name
+is refused.
+
 The fork has its own session id and a parent-session reference. It inherits the selected branch's
 applicable model, thinking level, mode, sandbox and tracked worktree state. Worktrees remain
 shared filesystem locations, not duplicated checkouts. It is not registered as the source's

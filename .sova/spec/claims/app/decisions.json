@@ -329,7 +329,8 @@
     "code": [
       "server/session-tags.ts",
       "server/sessions-index.ts",
-      "server/session-tags.test.ts"
+      "server/session-tags.test.ts",
+      "server/state-stores.test.ts"
     ],
     "requires": [
       "§app.decisions/interface",
@@ -337,8 +338,8 @@
     ],
     "agreed": {
       "by": "naomarik",
-      "at": "2026-10-23T14:32Z",
-      "source": "pi-session:b12fa70a-e8d8-40c1-89f1-d1099cc1d8de#730a540e"
+      "at": "2026-11-29T01:52Z",
+      "source": "pi-session:bbe9f0e6-3a09-4812-859f-3934e669df3d#b1d07c6a"
     }
   },
   "§app.decisions/team-stall": {

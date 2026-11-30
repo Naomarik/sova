@@ -330,7 +330,10 @@ commits, and the turn card's stored kind says what counts as this ask. Every oth
 - **Manual tags**, per session (`POST /api/sessions/tags`): trimmed, lowercased, a leading `#`
   dropped, deduplicated, letters, digits and `-`, at most 32 characters each and 8 per session;
   an empty list or `null` clears them. They are stored in `<stateRoot>/session-tags.json`, keyed
-  by session id, always shown, and matched by search (§app.session-list/search).
+  by session id, always shown, and matched by search (§app.session-list/search). A damaged file is
+  kept aside (§app.server-runtime/state-files) and every session reads as untagged; one saved by a
+  newer Sova, or unreadable now, is left as it is, every session reads as untagged meanwhile, and
+  setting tags is refused with the reason (500), the tags kept as they were.
 - The row shows no tag word; its line 3 carries the readiness badge instead
   (§app.session-list/anatomy).
 

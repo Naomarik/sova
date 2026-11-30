@@ -810,9 +810,10 @@
   "§design.copy-deck/your-click": {
     "kind": "note",
     "authority": "accepted",
-    "evidence": "verified",
+    "evidence": "reviewed",
     "about": [
-      "§app.access/your-click"
+      "§app.access/your-click",
+      "§app.outside-links/hand-off"
     ],
     "code": [
       "server/design/routes.ts",
@@ -823,7 +824,8 @@
       "server/project-services/self-host.ts",
       "server/session-shares-routes.ts",
       "server/preview-links-routes.ts",
-      "server/your-click.test.ts"
+      "server/your-click.test.ts",
+      "server/link-open-routes.ts"
     ]
   },
   "§design/copy-deck": {

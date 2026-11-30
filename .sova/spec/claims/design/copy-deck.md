@@ -521,6 +521,8 @@ the person clicks.
 | The same, from an extension's page | An extension's page can't change extensions. Open Settings → Extensions in Sova itself. Nothing was changed. |
 | A playbook run's Start | Only the user starts a playbook run. Ask them to press Start on its card in Sova's page. Nothing was started. |
 | A playbook's defaults | Only the user saves a playbook's defaults. Ask them to press Save as My Defaults on its card in Sova's page. Nothing was saved. |
+| Opening a link in your browser (a chat, a script, an extension, the Overseer, or not from this computer's own page) | Only the user's own click on a link in Sova's page opens it in their browser. Nothing was opened. |
+| The same, from an extension's page or a frame | A link opens in your browser only from Sova's own page. Nothing was opened. |
 | Through a mesh peer, any of the others | Only the user approves this, on the page of the computer it belongs to. Open Sova on that computer. Nothing changed. |
 
 ## §design.copy-deck/create-mode — Create (§chat/create-mode)

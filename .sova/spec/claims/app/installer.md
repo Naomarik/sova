@@ -181,6 +181,9 @@ as it is.
   Support/sova-browser` on macOS — so it never shares the person's browsing profile, and the
   window opens as its own app even while that browser is already running. On Linux a new profile
   is seeded to use the system title bar (`custom_chrome_frame` off) and to skip the first-run page.
+  Outside links leave that profile: a click on one in Sova's window opens it in the person's own
+  browser, signed in as they are (§app.outside-links/opening); only a link's Open in Sova's
+  Profile opens one here.
 - **No such browser.** With none of them installed, `sova app` opens the same unlocked URL as a
   tab in the default browser (`open` on macOS, `xdg-open`), and the installer's closing message
   says an app window needs Chrome, Chromium, Brave, Edge or Vivaldi — only when none is found.

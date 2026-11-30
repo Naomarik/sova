@@ -40,7 +40,8 @@ dependency needs approval under AGENTS.md):
     (§app.overseer/links). Any other `#…` href that isn't a `#/` route renders as its text, unlinked.
   - Every other link gets `target="_blank" rel="noreferrer"` and a trailing
     `<span class="visually-hidden"> (opens in a new tab)</span>`. The CSS adds the `external`
-    glyph after it.
+    glyph after it. It is an outside link: where its click opens it is §app.outside-links/opening,
+    and a right-click or hold on it opens its menu (§app.outside-links/menu).
 - **Headings** stay `h1`–`h6` in the DOM, but `.md` restyles them to bubble scale. `h1` and
   `h2` get `--fs-heading-s` at 600, and `h3`–`h6` get `--fs-body` at 600. They're never page
   size, because a message is not a page.

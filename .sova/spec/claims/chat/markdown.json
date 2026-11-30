@@ -594,6 +594,11 @@
       "§app/markdown-viewer",
       "§chat/transcript",
       "§chat.images/lightbox"
-    ]
+    ],
+    "agreed": {
+      "by": "Omar (user)",
+      "at": "2026-11-28T10:45Z",
+      "source": "pi-session:da51b198-e85e-4589-9f17-dc13998d2baf#7d8292ae"
+    }
   }
 }

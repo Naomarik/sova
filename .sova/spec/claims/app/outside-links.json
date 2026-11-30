@@ -1,0 +1,88 @@
+{
+  "§app.outside-links/hand-off": {
+    "kind": "behavior",
+    "requires": [
+      "§app/outside-links",
+      "§app.access/your-click",
+      "§app.access/click-limits"
+    ],
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "agreed": {
+      "by": "Omar (user)",
+      "at": "2026-11-28T10:45Z",
+      "source": "pi-session:da51b198-e85e-4589-9f17-dc13998d2baf#7d8292ae"
+    },
+    "code": [
+      "server/link-open-routes.ts",
+      "server/link-launcher.ts",
+      "server/page-only.ts",
+      "server/app.ts",
+      "shared/loopback-host.ts"
+    ]
+  },
+  "§app.outside-links/menu": {
+    "kind": "behavior",
+    "requires": [
+      "§app/outside-links",
+      "§app.outside-links/opening",
+      "§design/context-menus",
+      "§design/menu-rows",
+      "§chat/markdown"
+    ],
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "agreed": {
+      "by": "Omar (user)",
+      "at": "2026-11-28T10:45Z",
+      "source": "pi-session:da51b198-e85e-4589-9f17-dc13998d2baf#7d8292ae"
+    },
+    "code": [
+      "src/components/LinkContextMenu.tsx",
+      "src/lib/link-menu.ts",
+      "src/components/Markdown.tsx",
+      "src/components/ContextMenu.tsx",
+      "src/app.css"
+    ]
+  },
+  "§app.outside-links/opening": {
+    "kind": "behavior",
+    "requires": [
+      "§app/outside-links",
+      "§app.outside-links/hand-off",
+      "§app.installer/app-entry",
+      "§app.installer/mac-app",
+      "§chat/markdown"
+    ],
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "agreed": {
+      "by": "Omar (user)",
+      "at": "2026-11-28T10:45Z",
+      "source": "pi-session:da51b198-e85e-4589-9f17-dc13998d2baf#7d8292ae"
+    },
+    "code": [
+      "src/lib/link-open.ts",
+      "src/main.tsx",
+      "shared/loopback-host.ts"
+    ]
+  },
+  "§app/outside-links": {
+    "kind": "surface",
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "notOwned": [
+      "§chat/markdown",
+      "§app.overseer/links",
+      "§app.installer/app-entry"
+    ],
+    "agreed": {
+      "by": "Omar (user)",
+      "at": "2026-11-28T10:45Z",
+      "source": "pi-session:da51b198-e85e-4589-9f17-dc13998d2baf#7d8292ae"
+    },
+    "code": [
+      "src/lib/link-open.ts"
+    ]
+  }
+}

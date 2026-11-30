@@ -200,14 +200,16 @@
       "server/chat-workers.ts",
       "server/chat-actions.ts",
       "pi-config/extensions/wake-nudge.ts",
-      "src/lib/first-connect-send.browser.test.ts"
+      "src/lib/first-connect-send.browser.test.ts",
+      "src/lib/page-back.ts",
+      "src/lib/page-back.test.ts"
     ],
     "agreed": {
-      "by": "user",
-      "at": "2026-11-07T11:46Z",
-      "source": "pi-session:507564a9-be11-44f3-986c-2fbc90e6725b#24834804"
+      "by": "naomarik",
+      "at": "2026-11-29T10:11Z",
+      "source": "pi-session:bbe9f0e6-3a09-4812-859f-3934e669df3d#b1f69c8e"
     },
-    "evidence": "reviewed"
+    "evidence": "verified"
   },
   "§chat.transcript/jump-landing": {
     "kind": "behavior",
@@ -270,18 +272,21 @@
   "§chat.transcript/live-watch": {
     "kind": "behavior",
     "authority": "accepted",
-    "evidence": "verified",
+    "evidence": "reviewed",
     "code": [
       "src/components/WatchView.tsx",
       "server/watch.ts",
       "src/lib/older-rows-view.ts",
       "server/transcript-rows.ts",
       "src/components/Thread.tsx",
-      "scripts/e2e/transcript-follow.mjs"
+      "scripts/e2e/transcript-follow.mjs",
+      "src/lib/socket.ts",
+      "src/lib/page-back.ts"
     ],
     "agreed": {
       "by": "naomarik",
-      "at": "2026-10-18T20:32Z"
+      "at": "2026-11-29T10:11Z",
+      "source": "pi-session:bbe9f0e6-3a09-4812-859f-3934e669df3d#b1f69c8e"
     }
   },
   "§chat.transcript/message-actions": {

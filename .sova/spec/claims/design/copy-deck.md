@@ -197,7 +197,7 @@ words, in the composer, the session pane, the chat's queue cards and the project
 |---|---|---|
 | Connecting (first time), or the chat starting | chat: a note floating over the transcript's end (`clock`); no composer reason, since Send works meanwhile (§chat.transcript/instant-open, §chat.transcript/send-while-starting) | Connecting to chat… |
 | Lost, retrying (a chat's start that failed for now too) | chat: the same floating note (`clock`), and the composer reason for assistive technology only · watch: `.banner-warn` | chat: "Reconnecting. Your draft is kept." · watch: **Stopped watching. The connection dropped.** What's shown is up to `{HH:MM}`. Reconnecting… |
-| Gave up (retries exhausted) | `.banner-error` at the top of the transcript; composer reason "Not connected." | **Lost the connection to the Sova server.** Nothing in the session changed. Check `pnpm run dev:server` is running, then retry. · button: `Reconnect` |
+| Gave up (its tries, about 18 s, ran out; coming back to the page, hidden or unfocused before, tries again at once with fresh tries, so a reader who comes back sees it only once those run out too, §chat.transcript/instant-open) | `.banner-error` at the top of the transcript; composer reason "Not connected." | **Lost the connection to the Sova server.** Nothing in the session changed. Check `pnpm run dev:server` is running, then retry. · button: `Reconnect` |
 | Reconnected | nothing. The banner or reason simply disappears; no toast | — |
 
 ## §design.copy-deck/composer — Composer

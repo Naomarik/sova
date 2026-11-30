@@ -179,7 +179,11 @@ The pi adapter (`server/harness/pi/state.ts`) is the one place that writes it: o
 append of the caller's data as given, never copied, normalized, checked or flushed, so a file holds
 the same bytes, written at the same moment, as the write it replaces. A write from inside a running
 tool still goes through pi's extension API, so the session still announces it; a new session file
-seeded with state is still written whole, header first. No Sova code outside the adapter appends a
+seeded with state is still written whole, header first, and appears whole or not at all: it is
+written to a hidden temporary file in the same folder (never named `*.jsonl`) and linked into place
+under its name, so a crash while it is made leaves no part of one, and a file already at that name
+is refused, its bytes unchanged, as before. Where the disk refuses a link, it is created in place
+as before. The bytes are the same either way. No Sova code outside the adapter appends a
 custom entry, and Sova never writes a type the registry doesn't list.
 
 ## §app.harness/session — A hosted chat drives its agent through the driving session

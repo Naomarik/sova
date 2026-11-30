@@ -1,6 +1,6 @@
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { open } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
+import { readStore as readStateFile, writeJsonStore, type StoreParse } from "./state-file";
 import type { SessionTags } from "../shared/protocol";
 import type { HEntry } from "../shared/harness";
 import { isLinkMessage } from "../shared/link-message";
@@ -107,23 +107,32 @@ function load(file: string): Store {
   return { ...store, sessions };
 }
 
-function loadFile(file: string): Store {
+const TAGS_VERSION = 1;
+
+/** `{version: 1, liveSince?, sessions}`: a higher version is a newer Sova's (writes refused), another shape damaged;
+    a record with nothing usable is skipped and counted. */
+export function parseTagStore(v: unknown): StoreParse<Store> {
+  if (!isObj(v)) return { ok: false, why: "not an object" };
+  if (typeof v.version === "number" && v.version > TAGS_VERSION) return { ok: false, newer: true, why: `version ${v.version}; this Sova reads ${TAGS_VERSION}` };
+  if (v.version !== undefined && v.version !== TAGS_VERSION) return { ok: false, why: "its version is not one this Sova wrote" };
+  if (v.sessions !== undefined && !isObj(v.sessions)) return { ok: false, why: "sessions is not an object" };
   // No prototype: an id is a plain key, and "__proto__" must stay one.
   const sessions: Record<string, TagRecord> = Object.create(null);
   const store: Store = { sessions };
-  try {
-    const v: unknown = JSON.parse(readFileSync(file, "utf8"));
-    if (!isObj(v)) return store;
-    if (fin(v.liveSince)) store.liveSince = v.liveSince;
-    if (!isObj(v.sessions)) return store;
-    for (const [id, r] of Object.entries(v.sessions)) {
-      const rec = cleanRecord(r);
-      if (rec) sessions[id] = rec;
-    }
-  } catch {
-    // missing or corrupt: start empty
+  if (fin(v.liveSince)) store.liveSince = v.liveSince;
+  let dropped = 0;
+  for (const [id, r] of Object.entries(v.sessions ?? {})) {
+    const rec = cleanRecord(r);
+    if (rec) sessions[id] = rec;
+    else dropped++;
   }
-  return store;
+  return { ok: true, value: store, dropped };
+}
+
+/** Missing: empty. Damaged: kept aside (server/state-file.ts), empty. Newer or unreadable: empty here, and writes refused. */
+function loadFile(file: string): Store {
+  const r = readStateFile(file, parseTagStore, { label: "session tags" });
+  return r.state === "ok" ? r.value : { sessions: Object.create(null) };
 }
 
 let cache: { file: string; at: number; gen: number; store: Store } | null = null;
@@ -138,17 +147,13 @@ function readStore(file = tagsFile()): Store {
   return store;
 }
 
-/** Re-read, change, write atomically (tmp + rename): another server's ids survive. */
+/** Re-read, change, write atomically (server/state-file.ts): another server's ids survive. The home's write, then
+    the file's; the cache only after both, so a throw (the route's 500) keeps what was there. */
 function update(fn: (s: Store) => boolean, file = tagsFile(), only?: string): Store {
   const next = load(file);
   if (fn(next)) {
     const { legacy, legacyChanged } = splitOut(next.sessions, "meta", FIELD, { only });
-    if (legacyChanged) {
-      mkdirSync(dirname(file), { recursive: true });
-      const tmp = `${file}.${process.pid}.tmp`;
-      writeFileSync(tmp, JSON.stringify({ version: 1, ...(next.liveSince !== undefined ? { liveSince: next.liveSince } : {}), sessions: legacy }));
-      renameSync(tmp, file);
-    }
+    if (legacyChanged) writeJsonStore(file, { version: TAGS_VERSION, ...(next.liveSince !== undefined ? { liveSince: next.liveSince } : {}), sessions: legacy });
     sessionsChanged();
   }
   cache = { file, at: Date.now(), gen: homesGeneration(), store: next };
@@ -252,17 +257,23 @@ export function setUserTags(id: string, user: string[] | null, path?: string): S
   return after;
 }
 
-/** Drop the records of deleted sessions (cleanup's ids), like dropSessionTitles. */
+/** Drop the records of deleted sessions (cleanup's ids), like dropSessionTitles: a save that fails is logged, never
+    failing the delete. */
 export function dropSessionTags(ids: string[]): void {
   const gone: TagsChange[] = [];
-  update((s) => {
-    for (const id of ids) {
-      if (!(id in s.sessions)) continue;
-      delete s.sessions[id];
-      gone.push({ id, tags: undefined });
-    }
-    return gone.length > 0;
-  });
+  try {
+    update((s) => {
+      for (const id of ids) {
+        if (!(id in s.sessions)) continue;
+        delete s.sessions[id];
+        gone.push({ id, tags: undefined });
+      }
+      return gone.length > 0;
+    });
+  } catch (err) {
+    console.warn(`[session-tags] the tags of deleted chats were not dropped: ${err instanceof Error ? err.message : String(err)}`);
+    return;
+  }
   emit(gone);
 }
 

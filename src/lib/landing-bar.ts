@@ -692,7 +692,8 @@ function publishedBar(p: LandingProjectInput, rv: LandingReleaseCut, r: ReleaseR
 
 /** One project's bar, or null when nothing there wants showing. */
 export function projectBar(p: LandingProjectInput, now: number, seen: ReadonlyMap<string, number>, out: { shown: string[]; retire: string[] }): LandingProjectBar | null {
-  const q = p.queue && p.queue.served !== false ? p.queue : null;
+  // A queue that doesn't serve its project (not set up, or switched off on this computer) has no bar of its own.
+  const q = p.queue && p.queue.served !== false && !p.queue.off ? p.queue : null;
   const rv = p.release;
   const open = rv?.open ?? null;
   // A release takes its project's bar (q4); its own needs-you takes over everything (q9).

@@ -56,10 +56,16 @@ default. The agent dir is `$PI_CODING_AGENT_DIR` when set (a leading `~` expande
   modes use, not a pi extension (§chat.mode-menu/terminal), so it is never linked. A `mode` link
   left by an earlier install, into this install or into another copy of Sova, is removed on every
   run and named ("removed <link> (mode is no pi extension in this version)", the other copy's
-  saying it links to another Sova copy); anything else there is left as it is.
+  saying it links to another Sova copy); anything else there is left as it is. The same holds for
+  `state-file` (`pi-config/extensions/state-file/`, the atomic-save module the extensions import as
+  a sibling, §app.server-runtime/state-files): never linked, and a link of ours to it is removed and
+  named ("removed <link> (state-file is no pi extension in this version)").
   `pi-config/install.sh` links no `mode` either: its full run and `--links` remove a `mode` link
   into its own folder, and `--check` changes nothing and fails on one ("stale link, mode is not an
-  extension: <link>"). A hermetic test server's agent dir links only what pi would load, so it has
+  extension: <link>"). It links no `state-file` either: its link into its own folder is removed
+  the same way ("removed <link> (state-file is not an extension)") and
+  `--check` fails on one ("stale link, state-file is not an extension: <link>"). A hermetic test
+  server's agent dir links only what pi would load, so it has
   no `mode` link, and one left from before is removed as stale.
 - **No `/extensions`.** Sova ships no extension-toggle extension (the old `/extensions` command):
   switching pi's extensions on and off is pi's own `pi config`. A link of ours to it, whose target

@@ -19,6 +19,7 @@ import { randomBytes } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { writeJsonStore } from "../state-file/state-file.ts";
 import { isUsageExhausted } from "./usage-out.ts";
 
 export const PROVIDER_LIMITS_FILE_NAME = "provider-limits.json";
@@ -106,20 +107,9 @@ export function readProviderLimits(agentDir: string): ProviderLimitsState {
 	return parsed.ok ? { state: "ok", file, value: parsed.value } : { state: "malformed", file, errors: parsed.errors };
 }
 
+/** Atomic (temp + rename, ../state-file), mode 0644; compact unless `pretty`. */
 function writeJsonAtomic(file: string, value: unknown, pretty = false): void {
-	fs.mkdirSync(path.dirname(file), { recursive: true });
-	const tmp = `${file}.${process.pid}.${randomBytes(3).toString("hex")}.tmp`;
-	try {
-		fs.writeFileSync(tmp, pretty ? `${JSON.stringify(value, null, 2)}\n` : JSON.stringify(value), { encoding: "utf8", mode: 0o644 });
-		fs.renameSync(tmp, file);
-	} catch (error) {
-		try {
-			fs.rmSync(tmp, { force: true });
-		} catch {
-			/* best effort */
-		}
-		throw error;
-	}
+	writeJsonStore(file, value, { mode: 0o644, pretty });
 }
 
 /** Validate, then write atomically. Refuses a value that does not parse; returns what it wrote. */

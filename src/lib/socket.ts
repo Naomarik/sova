@@ -1,5 +1,6 @@
 import { createSignal, onCleanup, type Accessor } from "solid-js";
-import { checkAccess } from "./auth";
+import { checkAccess, isUnlocked } from "./auth";
+import { onPageBack, type PageBack } from "./page-back";
 import { isLegacy, upgradeLegacyRows } from "./legacy-rows";
 
 export type SocketStatus = "connecting" | "open" | "reconnecting" | "failed" | "closed";
@@ -14,6 +15,12 @@ const BACKOFF_MS = [1000, 2000, 5000, 5000, 5000];
  * Transient closes (4500 "internal", a dropped link, a restarted server) are not in here.
  */
 const PERMANENT_CLOSE = new Set([4422]);
+
+/** Hidden at least this long, a socket that looks open is reconnected when the reader comes back:
+    a phone or a sleeping laptop can lose a connection without either end seeing a close. */
+export const AWAY_RECONNECT_MS = 5 * 60_000;
+/** The least time between two dials one socket makes for the reader coming back to the page. */
+export const PAGE_BACK_GAP_MS = 1_000;
 
 export const isPermanentClose = (code: number): boolean => PERMANENT_CLOSE.has(code);
 
@@ -68,9 +75,29 @@ export function createReconnectingSocket<M>(url: string | (() => string), handle
   let timer: ReturnType<typeof setTimeout> | undefined;
   let stopped = false;
   let everOpened = false;
+  /** The dial chain's generation: every fresh start (retry, reconnect, coming back to the page,
+      close) bumps it, so a scheduled retry or an access check answered for an older chain does
+      nothing. One chain, so never more than one socket open or connecting. */
+  let chain = 0;
+  /** When the reader coming back to the page last made this socket dial (Date ms). */
+  let lastBack = -Infinity;
+  const restart = () => {
+    chain++;
+    clearTimeout(timer);
+    timer = undefined;
+  };
+  const retryIn = (ms: number, of: number) => {
+    timer = setTimeout(() => {
+      if (of === chain) connect();
+    }, ms);
+  };
 
   const connect = () => {
     if (stopped) return;
+    // Never a second socket beside one still open or connecting.
+    const old = ws;
+    ws = null;
+    if (old) old.close(1000, "client reconnect");
     const sock = new WebSocket(typeof url === "string" ? url : url());
     ws = sock;
     let opened = false;
@@ -103,11 +130,12 @@ export function createReconnectingSocket<M>(url: string | (() => string), handle
         setStatus("closed");
         return;
       }
+      const of = chain;
       // Permanent: stay down. The server sent its `error` message before closing, so the view
       // has already shown the reason once — reconnecting would only repeat it.
       if (isPermanentClose(ev.code)) {
         stopped = true;
-        clearTimeout(timer);
+        restart();
         setStatus("closed");
         return;
       }
@@ -119,26 +147,27 @@ export function createReconnectingSocket<M>(url: string | (() => string), handle
       setAttempt(next);
       setStatus("reconnecting");
       if (!mayBeRefused(ev.code, opened)) {
-        timer = setTimeout(connect, BACKOFF_MS[next - 1]);
+        retryIn(BACKOFF_MS[next - 1]!, of);
         return;
       }
       // Ask the gate before retrying: a refused token stays down (the shell shows the unlock
       // screen), so a missing cookie is one probe, never a reconnect storm.
       void checkAccess().then((allowed) => {
-        if (stopped || ws) return;
+        // A newer chain (the reader came back meanwhile, a retry) has its own tries and its own check.
+        if (stopped || ws || of !== chain) return;
         if (!allowed) {
           stopped = true;
           setStatus("closed");
           return;
         }
-        timer = setTimeout(connect, BACKOFF_MS[next - 1]);
+        retryIn(BACKOFF_MS[next - 1]!, of);
       });
     };
   };
 
   const close = () => {
     stopped = true;
-    clearTimeout(timer);
+    restart();
     const sock = ws;
     ws = null;
     if (sock && (sock.readyState === WebSocket.OPEN || sock.readyState === WebSocket.CONNECTING)) {
@@ -163,6 +192,28 @@ export function createReconnectingSocket<M>(url: string | (() => string), handle
   } else connect();
   onCleanup(close);
 
+  // The reader came back to the page (lib/page-back): a socket that dropped by accident, backing
+  // off or given up, tries again at once with fresh tries; after 5 minutes or more hidden, one that
+  // looks open is reconnected too. Never one closed on purpose (asleep, archived, a permanent close,
+  // a refused token, released), never on a locked page, never beside a dial already in flight.
+  const pageBack = (back: PageBack) => {
+    if (stopped || !isUnlocked()) return;
+    const was = status();
+    const stale = was === "open" && ws !== null && back.awayMs >= AWAY_RECONNECT_MS;
+    const down = (was === "reconnecting" || was === "failed") && ws === null;
+    if (!stale && !down) return;
+    const t = Date.now();
+    if (t - lastBack < PAGE_BACK_GAP_MS) return;
+    lastBack = t;
+    restart();
+    setAttempt(0);
+    // Backing off stays "reconnecting", so its banner doesn't blink; from failed or open it reads as a retry's.
+    if (was !== "reconnecting") setStatus("connecting");
+    connect();
+  };
+  const stopBack = onPageBack(pageBack);
+  onCleanup(stopBack);
+
   return {
     status,
     attempt,
@@ -176,7 +227,7 @@ export function createReconnectingSocket<M>(url: string | (() => string), handle
       // down on its own, but the user asking for it by hand is always allowed.
       if (status() !== "failed" && status() !== "closed") return;
       stopped = false;
-      clearTimeout(timer);
+      restart();
       setAttempt(0);
       setStatus("connecting");
       connect();
@@ -184,7 +235,7 @@ export function createReconnectingSocket<M>(url: string | (() => string), handle
     reconnect() {
       if (stopped && status() !== "failed") return;
       stopped = false;
-      clearTimeout(timer);
+      restart();
       const old = ws;
       ws = null; // detach first so its onclose doesn't schedule a retry
       old?.close(1000, "client reconnect");
@@ -197,7 +248,8 @@ export function createReconnectingSocket<M>(url: string | (() => string), handle
       const sock = ws;
       ws = null;
       stopped = true;
-      clearTimeout(timer);
+      restart();
+      stopBack();
       setStatus("closed");
       if (!sock || (sock.readyState !== WebSocket.OPEN && sock.readyState !== WebSocket.CONNECTING)) return null;
       sock.onopen = sock.onmessage = sock.onclose = null;

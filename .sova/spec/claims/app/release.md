@@ -222,6 +222,10 @@ or by pushing a branch (§app.merge-queue/strategies) can't release yet, since a
 commit on the target and pushes it itself: Start is refused (`unsupported`, nothing frozen, no record)
 with "this project lands by request, and a release lands its commit on {target} and pushes it itself:
 set how it lands to local (Settings → Merge Queue) to release here" (or "by pushing a branch").
+A project whose merge queue is switched off (§app.merge-queue/switch) can't release either: Start is
+refused (`release-refused`), nothing frozen and no record, with "Turn the merge queue on to release:
+Settings → Merge Queue.", and reading its Releases view loads no queue. The other way round,
+the switch can't be turned off while a release is open (§app.release/checks).
 
 **Release with Options.** The operator's start may carry choices (§app.release/callers): `kind`
 (`patch`, `minor` or `major`), `skipSteps` (manifest steps marked `skippable`, §app.release/manifest)
@@ -336,7 +340,7 @@ While a release is open, the project's merge queue is **frozen** for it (§app.m
     freeze, never kept with the save;
   - Update Local Main (§app.merge-queue/requests) and `merge.setup` (§app.merge-queue/setup) are refused,
     and so is setting or clearing a how-it-lands choice kept on this computer
-    (§app.merge-queue/strategies).
+    (§app.merge-queue/strategies), and so is switching the queue off (§app.merge-queue/switch).
 
 The **release entry** is added by Sova, approved `by: release`, without review, first in line. It
 must
@@ -485,7 +489,13 @@ proposed release setup and the release setup's history, opened by **Release Over
 tab's head (§app.merge-queue/explainer). Top to bottom:
 
 - **Head**: "Releases" (a **Not set up** chip while not set up) and **Start Release**, while releases
-  are set up and read, no release is open and the project isn't archived, and **Change Setup** once
+  are set up and read, no release is open, the project isn't archived and its merge queue is on; while
+  the queue is switched off (§app.merge-queue/switch), Start Release's place says "Turn the merge queue
+  on to release." with **Queue Settings**, no Release with Options or Change Setup shows, the empty
+  line reads "No release open. {project}'s merge queue is off, so no release starts until you turn it
+  on in Queue Settings.", and a project whose releases aren't set up shows "Releases aren't set up for
+  this project" with "Turn the merge queue on to release." and Queue Settings (never Set Up with a
+  Chat); and **Change Setup** once
   releases are set up, which opens the project's Setup chat (§app.project-setup/start). Beside it, **Release Note**,
   while releases are set up and read and the project isn't archived, a release open or not (the note
   is for the next Start), opens a small editor for the project's saved note (§app.release/record): a

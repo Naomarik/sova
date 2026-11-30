@@ -41,6 +41,9 @@ export interface SetupProposal {
   commit: string;
   /** The project's merge queue serves it: Land; else Merge Branch. */
   served: boolean;
+  /** The project's merge queue is switched off on this computer (`served` false): no dry run runs, so its setup lands
+   *  only once the queue is on again. Additive. */
+  off?: true;
   /** What Merge Branch sends (POST /api/projects/:pid/runtime/merge {hash, commit}); absent: nothing valid to merge. */
   hash?: string;
   problem?: string;

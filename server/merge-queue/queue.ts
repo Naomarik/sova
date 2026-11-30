@@ -80,7 +80,7 @@ import type { MergeHistoryPage, MergeQueueHealth } from "../../shared/merge-queu
 import { deliverReview } from "./review-step";
 import { applyReviewEvent, openReview, reportText, reviewerFixText, reviewNoteText, reviewRecord, type ReviewEvent } from "./review-record";
 import { invalidOf, resolveTarget, setUpOf } from "./served";
-import { isFinal, newId, type QueueFile, QueueStore } from "./store";
+import { isFinal, newId, projectKey, type QueueFile, QueueStore } from "./store";
 import { hasOrigin, publishGit, revertCommit, withdrawGit } from "./release-git";
 import type { MergeCheckDecl } from "../../shared/project-contract";
 import { settledFacts, sweepSettled } from "./settled";
@@ -172,6 +172,24 @@ function stoppedWhy(out: { verdict: string; cause?: string; why?: string }, targ
   if (out.cause === "drafts") return "its spec drafts didn't fit";
   return `a check failed${out.why ? `: ${out.why.split("\n")[0]!.slice(0, 160)}` : ""}`;
 }
+/** The reason every entry the queue held reads once its project's queue is switched off. */
+export const SWITCHED_OFF = "merge queue switched off";
+
+/** What the switch's confirm lists (the route's `error.inLine`): `waiting`, every branch the queue holds but the one
+ *  checking (in line, back with its chat, waiting for the user); `openRequests`, those whose request is open on the
+ *  host (it stays open there). A release's entries are never counted. */
+export interface InLine {
+  waiting: number;
+  checking: number;
+  branches: string[];
+  openRequests: string[];
+}
+export function inLineOfEntries(entries: readonly Pick<MergeEntry, "state" | "release" | "branch" | "request">[]): InLine {
+  const live = entries.filter((e) => !isFinal(e) && !e.release);
+  const checking = live.filter((e) => e.state === "checking").length;
+  const uniq = (xs: string[]) => [...new Set(xs)];
+  return { waiting: live.length - checking, checking, branches: uniq(live.map((e) => e.branch)), openRequests: uniq(live.filter((e) => !!e.request?.url).map((e) => e.branch)) };
+}
 const REMOVABLE: readonly string[] = ["needs-user", "drafts-changed", "behaviour-differs", "unattributed", "review-flagged", "conflict"];
 /** The states a chat's answer is taken in: back with it, its drafts changed, or in line (a fix then waits for the run). */
 const ANSWERABLE: readonly string[] = ["with-chat", "queued", "checking"];
@@ -213,6 +231,8 @@ export interface QueueDeps {
   projectIdOf?: (root: string) => string | null;
   /** The project is on Sova's Projects list (with its setup done, the queue serves it: served.ts). Default: yes. */
   listed?: (root: string) => boolean;
+  /** The project's queue is switched on on this computer (switch.ts). Default: on. */
+  switchedOn?: (root: string) => boolean;
   /** A queue's view changed. */
   publish?: (view: MergeQueueView) => void;
   /** Why the branch's newest commit `tip` isn't Ready to land, from its chat's readiness reading (read only, never a
@@ -894,8 +914,9 @@ export class ProjectQueue {
       this.lastPoll = this.now();
       void this.pollHost().catch((err) => this.log(`host poll failed: ${err instanceof Error ? err.message : err}`));
     }
-    // Served by the queue (team mq-served-only, served.ts): on Sova's Projects list with its setup done.
-    const served = (this.deps.listed?.(this.root) ?? true) && setUpOf(d.checks, d.invalid);
+    // Served by the queue (team mq-served-only, served.ts): on Sova's Projects list, switched on, its setup done.
+    const off = this.switchedOff();
+    const served = !off && (this.deps.listed?.(this.root) ?? true) && setUpOf(d.checks, d.invalid);
     const hold = this.q.release ? (({ checks: _c, ...h }) => h)(this.q.release) : undefined;
     // An entry the hold keeps waiting has no start time: it starts once the release is published or cancelled.
     if (hold) for (const w of v.waiting) if (w.release !== hold.id) delete w.eta;
@@ -904,7 +925,7 @@ export class ProjectQueue {
     // What retirement did here, as it last wrote it: no git (§chat.worktrees/retirement).
     // Switched off (../cleanup-switch.ts): the ledger only, never the saved list.
     const retirement = viewWhileOff(retirementViewOf(this.root, pendingWhileOff()));
-    return { ...v, served, ...(hold ? { release: structuredClone(hold) } : {}), ...(d.invalid ? { invalid: d.invalid } : {}), ...(readyRows.length ? { ready: readyRows } : {}), ...(thread ? { thread } : {}), ...chats, ...(tryRun ? { tryRun: structuredClone(tryRun) } : {}), ...(this.q.trials?.length ? { trials: structuredClone(this.q.trials) } : {}), ...this.trialFields(), ...(settings ? { settings } : {}), ...(retirement ? { retirement } : {}), ...this.knownFields(), ...this.eventFields(), ...(await this.publishFields(v, thread, d.def)) };
+    return { ...v, served, ...(off ? { off: true as const } : {}), ...(hold ? { release: structuredClone(hold) } : {}), ...(d.invalid ? { invalid: d.invalid } : {}), ...(readyRows.length ? { ready: readyRows } : {}), ...(thread ? { thread } : {}), ...chats, ...(tryRun ? { tryRun: structuredClone(tryRun) } : {}), ...(this.q.trials?.length ? { trials: structuredClone(this.q.trials) } : {}), ...this.trialFields(), ...(settings ? { settings } : {}), ...(retirement ? { retirement } : {}), ...this.knownFields(), ...this.eventFields(), ...(await this.publishFields(v, thread, d.def)) };
   }
 
   /** §chat.merge-queue/thread-health and §app.merge-queue/names-step on the view: what waits on the merge thread and
@@ -926,6 +947,15 @@ export class ProjectQueue {
     return out;
   }
 
+  /** The project's queue is switched off on this computer (switch.ts): its view says `off`, never served. */
+  switchedOff(): boolean {
+    try {
+      return this.deps.switchedOn ? !this.deps.switchedOn(this.root) : false;
+    } catch {
+      return false;
+    }
+  }
+
   /**
    * The landing bar's starting picture (GET /api/merge-queue/landing-summary): the queue's own records and its current
    * run, with none of view()'s Git reads past the target's head (no Ready list, no newer-commit counts, no settled,
@@ -939,7 +969,8 @@ export class ProjectQueue {
     const keep = new Set(landed.slice(0, recentMax).map((e) => e.id));
     const q = { ...this.q, entries: this.q.entries.filter((e) => e.state !== "landed" || keep.has(e.id)) };
     const v = buildView({ q, root: this.root, current: this.current?.run ?? null, checks: d.checks, review: d.review, head, takesMs: takes, now: this.now(), readRun: (id) => this.store.readRun(id), holdMs: this.trialLeftMs(), trying: !!this.trying?.trial });
-    const served = (this.deps.listed?.(this.root) ?? true) && setUpOf(d.checks, d.invalid);
+    const off = this.switchedOff();
+    const served = !off && (this.deps.listed?.(this.root) ?? true) && setUpOf(d.checks, d.invalid);
     const hold = this.q.release ? (({ checks: _c, ...h }) => h)(this.q.release) : undefined;
     if (hold) for (const w of v.waiting) if (w.release !== hold.id) delete w.eta;
     const { reviewing } = this.deps.chatsOf?.(this.root) ?? {};
@@ -964,6 +995,7 @@ export class ProjectQueue {
       ...(v.paused ? { paused: v.paused } : {}),
       ...(d.invalid ? { invalid: d.invalid } : {}),
       served,
+      ...(off ? { off: true as const } : {}),
       ...(v.current ? { current: v.current } : {}),
       checking: v.checking,
       waiting: v.waiting,
@@ -1867,6 +1899,72 @@ export class ProjectQueue {
       this.releaseEvent(e, "cancelled");
       this.kickSoon();
       return e;
+    });
+  }
+
+  /** The branches the queue still holds, for the switch's confirm (inLineOfEntries). */
+  inLine(): InLine {
+    return inLineOfEntries(this.q.entries);
+  }
+
+  /** A settings save waits for this queue's next quiet point (§app.merge-queue/settings-save). */
+  saveWaits(): boolean {
+    return !!this.q.pendingSave && !this.q.pendingSave.failed;
+  }
+
+  /**
+   * The merge queue switched off for this project (§app.merge-queue/switch): the running check stops and every
+   * entry the queue still holds leaves it, its approval ended, with the reason SWITCHED_OFF. Nothing of a branch is
+   * deleted (its folder, commits, drafts and run logs stay) and landed history stays. Each branch's chat hears it
+   * once (the `switched-off` notice). A release's entries are never here: the switch is refused while one is open.
+   */
+  switchOff(): Promise<MergeEntry[]> {
+    return this.serial(async () => {
+      const out: Entry[] = [];
+      // A dry run (or a setup run) stops too, and one waiting for the copy won't start: none runs for an off project.
+      if (this.trying) {
+        this.trying.stop = { by: "operator", at: this.iso() };
+        this.trying.ac.abort();
+      }
+      const waiting = this.q.trialsWaiting ?? [];
+      if (waiting.length) {
+        this.q.trialsWaiting = [];
+        for (const w of waiting) {
+          this.deps.trialMoved?.({ branch: w.branch, by: structuredClone(w.by) }, this.root);
+          this.tellWaitingEnded(w, "the user switched the merge queue off");
+        }
+      }
+      for (const e of this.q.entries) {
+        if (isFinal(e) || e.release) continue;
+        // An entry waiting to publish its request publishes nothing now; a request already open stays open on the host.
+        if (this.q.awaitingPublish && e.id in this.q.awaitingPublish) {
+          const { [e.id]: _gone, ...rest } = this.q.awaitingPublish;
+          this.q.awaitingPublish = rest;
+        }
+        if (this.current?.entry === e.id) {
+          this.current.voidWhy = "cancelled";
+          this.current.ac.abort();
+        }
+        this.q.clean = dropAsk(this.q.clean, e.id);
+        this.clearConflictTimer(e.id);
+        this.clearRulingTimer(e.id);
+        this.answerDecision(e, "remove");
+        delete e.standing;
+        delete e.fix;
+        delete e.pausedFrom;
+        e.state = "cancelled";
+        e.reason = SWITCHED_OFF;
+        this.reviewEvent(e, { kind: "removed" });
+        e.updatedAt = this.iso();
+        out.push(e);
+      }
+      if (!out.length) {
+        if (waiting.length) this.save();
+        return [];
+      }
+      this.save();
+      for (const e of out) this.deps.notify?.("switched-off", e, { root: this.root });
+      return out.map((e) => this.withPosition(e));
     });
   }
 
@@ -4248,7 +4346,8 @@ export class ProjectQueue {
   }
 
   private async startNextRun(): Promise<void> {
-    if (this.stopped || this.current || this.trying || this.landing) return;
+    // A queue switched off starts nothing (an entry a crash left in line waits for the turn-off flow to remove it).
+    if (this.stopped || this.current || this.trying || this.landing || this.switchedOff()) return;
     // A settings card held for the branch just checked, then a settings save, go before the next branch starts on the target.
     await this.quietCards();
     if (this.q.pendingSave) await this.applyPendingSave();
@@ -6138,6 +6237,17 @@ export class MergeQueues {
     return p;
   }
 
+  /** `root` has queue records on disk (loaded or not). */
+  recorded(root: string): boolean {
+    return existsSync(join(this.deps.base, projectKey(root), "queue.json"));
+  }
+
+  /** The entries `root`'s records hold on disk, read without loading its queue (empty: none). */
+  recordedEntries(root: string): MergeEntry[] {
+    if (!this.recorded(root)) return [];
+    return new QueueStore(this.deps.base, root).read({ project: root, target: "" }).entries;
+  }
+
   /** The queue of `root` when it is already loaded (never loads one). */
   peek(root: string): Promise<ProjectQueue> | null {
     return this.queues.get(root) ?? null;
@@ -6145,6 +6255,22 @@ export class MergeQueues {
 
   loaded(): Promise<ProjectQueue[]> {
     return Promise.all([...this.queues.values()]);
+  }
+
+  /** Unload the queue of `root` (its project's queue switched off): what runs stops, its records stay on disk, and
+   *  the next get() loads it afresh. False: it wasn't loaded. */
+  async unload(root: string): Promise<boolean> {
+    const p = this.queues.get(root);
+    if (!p) return false;
+    const q = await p.catch(() => null);
+    if (q) {
+      // The run its switch-off aborted finishes first (it settles as cancelled), then the rest stops; only then may a
+      // get() load the records afresh.
+      await q.idle();
+      await q.stop();
+    }
+    if (this.queues.get(root) === p) this.queues.delete(root);
+    return true;
   }
 
   /** Find the queue holding an entry or a run, among the loaded ones. */

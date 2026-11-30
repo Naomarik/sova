@@ -32,6 +32,7 @@ import { randomBytes } from "node:crypto";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import { writeJsonStore } from "../state-file/state-file.ts";
 import { keychainItemMtime, type KeychainOptions } from "./keychain.ts";
 import { FIXED_CLAUDE_ENV } from "./fixed-settings.ts";
 import { claudeExecutable } from "./claude-executable.ts";
@@ -341,16 +342,9 @@ export function readAccounts(agentDir: string): ClaudeAccountsRead {
 		: { state: "ok", file, value: parsed.value };
 }
 
+/** Atomic (temp + rename, ../state-file), 2-space JSON with a final newline. */
 function writeJsonAtomic(file: string, value: unknown, mode: number): void {
-	fs.mkdirSync(path.dirname(file), { recursive: true });
-	const tmp = `${file}.${process.pid}.${randomBytes(3).toString("hex")}.tmp`;
-	try {
-		fs.writeFileSync(tmp, `${JSON.stringify(value, null, 2)}\n`, { encoding: "utf8", mode });
-		fs.renameSync(tmp, file);
-	} catch (error) {
-		try { fs.rmSync(tmp, { force: true }); } catch { /* best effort */ }
-		throw error;
-	}
+	writeJsonStore(file, value, { mode, pretty: true });
 }
 
 /** Validates, then writes atomically (0600). Throws on an invalid value; never writes over a malformed file. */

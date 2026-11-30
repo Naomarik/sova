@@ -8,7 +8,9 @@ server on that runtime; when Bun is wanted but missing or the server fails to st
 an error, never a quiet start on Node (§app.server-runtime/fallback). The server says which
 runtime it is on in `GET /api/health` (§app.server-runtime/health). There is no picker in Settings
 and no setting file: the operator sets the environment or the launcher's option, and the change
-takes effect at the server's next start.
+takes effect at the server's next start. Whatever the runtime, the server's own state files survive
+damage and crashes: a damaged one is kept aside and never saved over, and every save is whole
+(§app.server-runtime/state-files).
 
 ## §app.server-runtime/choice — Choosing Node
 
@@ -427,3 +429,53 @@ release,review,request,project-setup}` while its `.sova/playbook-config/` folder
 (§chat.playbooks/playbook-config), and `system-playbooks-old-paths`, which reads the old folder
 `<Sova repo>/playbooks/<id>/` a chat's first message names as `system-playbooks/<id>/` for the six
 that moved (§chat.playbooks/system-playbooks).
+
+## §app.server-runtime/state-files — A damaged state file is kept aside, never saved over
+
+Sova keeps its own lists in small JSON files. This rule covers the projects list (`projects.json`,
+§app.projects/registration), the seen stamps (`seen.json`, §app.overseer/seen), the web-started
+chats (`web-sessions.json`), session titles (`session-titles.json`,
+§app.session-list/session-titles), archive marks (`archived-sessions.json`,
+§app.session-list/regions-top-and-archive), groups (`session-groups.json`,
+§app.session-list/groups), tags (`session-tags.json`, §app.decisions/session-tags), aliases
+(`session-aliases.json`, §app.overseer/session-names), the names Sova gives its own chats
+(`sova-chat-names.json`, §app.session-list/fixed-names), profile approvals (`profile-trust.json`,
+§chat.profiles/trust), the Chats folder pointer (`chat-homes.json`, §app.chat-homes/location) and
+the records under each chat home's `chat/` (§app.chat-homes/layout). When Sova reads one:
+
+| The file | What Sova does |
+|---|---|
+| Missing | The store starts empty, as before. |
+| Readable | It is used. Entries Sova can't read inside an otherwise good file are skipped, and a copy of the file is kept as `<file>.damaged-<ms>` once, before the first save over it, so the skipped entries are never lost. |
+| Damaged: not JSON, or not the shape its store keeps | It is renamed beside itself to `<file>.damaged-<ms>` (`<ms>` the time in ms since the epoch, with `-<n>` added when that name is taken), its bytes unchanged, and the store starts empty. The Chats folder pointer is the one exception: it is left in place (§app.chat-homes/location). |
+| Saved by a newer Sova: a version this one doesn't know | It is left untouched and the store reads as empty meanwhile, and every save to it is refused, with that reason, until Sova is updated. The groups file is the exception: a newer Sova's is used, and its version and the fields this Sova doesn't know are saved back as found. |
+| Unreadable now: no permission, a read error, too many open files, a folder at its path | It is left untouched and the store reads as empty meanwhile, and every save to it is refused, with the reason, until a later read succeeds. |
+
+- **Never saved over.** Sova never writes an empty or rebuilt list over a damaged file. When a damaged
+  file can't be renamed aside, it stays where it is and saves to it are refused as for an unreadable
+  one. A file another process moved away meanwhile reads as missing.
+- **Said in the server log, and only there.** Each file kept aside is logged, naming its store and
+  the path of the kept copy; a file left alone (newer, unreadable, or damaged and not moved) is
+  logged once per process for each reason. Nothing says so on screen, in `GET /api/health` or in any
+  route. Sova doesn't remove a kept copy.
+- **A refused save changes nothing.** A change you make (a title, an archive mark, a group, a tag, an
+  alias, a profile approval) that can't be saved is answered with an error naming the file and why,
+  Sova keeps the value it had, and the surface shows the failure as it shows any failed save. A save
+  Sova makes on its own, for a chat that already exists or is being deleted, is logged instead and
+  never fails what it is part of: the name or title it gives a chat it just started, the mark that a
+  chat was started here, a seen stamp, a signal, a turn's outcome, the pruning of merge follow-ups,
+  and the clearing of a deleted chat's archive mark, title, tags or group.
+- **Saves are whole.** Every save of these files, of a chat home's `home.json` and `index.json`, of
+  the server's records of a chat's workers and of the markers that resume a chat cut off by a crash
+  (§app.chat-processes/crash), writes the whole file to a temporary file beside it, named for the
+  process and a random suffix, then renames it over the file in one step. A crash or a second writer
+  mid-save leaves the old file or the new one, whole, never a torn one; two writers never share a
+  temporary file, and a failed save removes its own. The rename makes a new file, so a private file
+  is written with its own mode every time. The pi-config extensions' own files (Claude Code's
+  logins and leases, the mode settings for delegation, alignment and spec, the provider-limits
+  files, subagent profiles) save the same way, through one shared module
+  (`pi-config/extensions/state-file/`, no extension, so neither installer links it,
+  §app.installer/pi-extensions),
+  whose behaviour one case list checks against the server's copy.
+- **As fast as before.** Saves are not flushed to the disk: a power cut moments after a save can lose
+  that save. A new session file is linked into place whole (§app.harness/state).

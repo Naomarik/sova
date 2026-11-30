@@ -60,7 +60,7 @@ const later = [
 function liveRecord(path: string, name: string, presence: unknown = {}): void {
   writeFileSync(
     join(liveDir, `${name}.json`),
-    JSON.stringify({ v: 2, session: { pid: 1, sessionFile: path, startedAt: Date.now() - 1000 }, presence }),
+    JSON.stringify({ v: 1, schemaVersion: 2, session: { pid: 1, sessionFile: path, startedAt: Date.now() - 1000 }, presence }),
   );
 }
 

@@ -96,7 +96,8 @@ export async function branchPlaceRead(path: string): Promise<BranchPlace | undef
 const toolTargetsSeen = new Map<string, { stamp: string; at: number; v: Promise<string | undefined> }>();
 /** branchPlaceRead's target: the queue's where it serves the repo, else the worktree tool's, asked again when the refs move. */
 async function targetByStamp(d: QueueListDeps, root: string): Promise<string | undefined> {
-  if (d.projectIdOf(root)) {
+  // A switched-off queue lands nothing: its branches merge where the worktree tool merges them (t19).
+  if (d.projectIdOf(root) && !d.isOff?.(root)) {
     const s = await setupByStamp(d, root);
     if (s.setUp) return s.target;
   }
@@ -121,6 +122,9 @@ export interface QueueListDeps {
   projectIdOf: (root: string) => string | null;
   /** The repo's merge setup read now, past ServedRule's own brief cache. */
   setupOf: (root: string) => Promise<SetupOf>;
+  /** The listed root's queue is switched off on this computer (ServedRule.isOff): read uncached, before any stamp, so
+   *  a flip shows on the next read with no Git change. Absent: never off. */
+  isOff?: (root: string) => boolean;
   /** The root's HEAD, packed-refs and these refs as stat stamps (worktrees.ts gitRefsStamp); null: nothing pins them. */
   stamp: (root: string, refs: readonly string[]) => string | null;
   /** The queue's view read now, null when the queue doesn't serve the root any more. */
@@ -140,7 +144,7 @@ export const VIEW_BACKSTOP_MS = 30 * 60_000;
 const VIEW_UNPINNED_MS = 20_000;
 
 type BranchProject = NonNullable<SessionBranchRow["mergeProject"]>;
-const projectCut = (p: Pick<WorktreeMergeProject, "target" | "checks" | "invalid">): BranchProject => ({ target: p.target, checks: p.checks, ...(p.invalid ? { invalid: p.invalid } : {}) });
+const projectCut = (p: Pick<WorktreeMergeProject, "target" | "checks" | "invalid" | "off">): BranchProject => ({ target: p.target, checks: p.checks, ...(p.invalid ? { invalid: p.invalid } : {}), ...(p.off ? { off: true as const } : {}) });
 
 /** Each tree's project while its `.git` stays put: a worktree doesn't change repo, and sessions share a tree. A folder
  *  with no `.git` left has nothing to stat: its answer stands TREE_UNPINNED_MS. */
@@ -190,6 +194,12 @@ export async function branchQueueFields(path: string, branch: string): Promise<{
     if (p.state !== "ok" || !p.git) return { fields: {} };
     // Off the Projects list (or archived): a plain repo, no queue fields at all.
     if (!d.projectIdOf(p.root)) return { fields: {} };
+    // Listed, its queue switched off: no Land, no Set Up; the target the worktree tool merges into (t19).
+    if (d.isOff?.(p.root)) {
+      const setup = await setupByStamp(d, p.root);
+      const target = (await targetByStamp(d, p.root)) ?? setup.target;
+      return { fields: { mergeProject: projectCut({ ...setup, target, off: true }) } };
+    }
     const setup = await setupByStamp(d, p.root);
     // Listed, setup not done: Set Up, never Land; no queue is made for it.
     if (!setup.setUp) return { fields: { mergeProject: projectCut(setup) } };
@@ -227,6 +237,9 @@ interface KeptView {
 const latestViews = new Map<string, KeptView>();
 /** The views being read for the list, one per queue. */
 const viewing = new Map<string, Promise<KeptView | undefined>>();
+/** Each root's switch flips so far (queueSwitched): a view read before a flip is never kept after it. */
+const switchFlips = new Map<string, number>();
+const flipsOf = (key: string): number => switchFlips.get(key) ?? 0;
 
 /** What a queue's view rests on, as of now. */
 function lookAt(d: QueueListDeps, key: string, refs: readonly string[], worktrees: readonly string[], drafts: readonly string[] = []): NonNullable<KeptView["seen"]> {
@@ -240,9 +253,12 @@ function lookAt(d: QueueListDeps, key: string, refs: readonly string[], worktree
 function readView(d: QueueListDeps, key: string, seen: NonNullable<KeptView["seen"]>): Promise<KeptView | undefined> {
   const flight = viewing.get(key);
   if (flight) return flight;
+  const flips = flipsOf(key);
   const p = d
     .view(key)
     .then((v) => {
+      // The switch flipped while this read: its answer is the old one's (t16), and the next read asks again.
+      if (flipsOf(key) !== flips) return latestViews.get(key);
       if (v) noteQueueView(v);
       else if (latestViews.delete(key)) void import("../merge-readiness").then((m) => m.rereadBranches(key));
       const kept = latestViews.get(key);
@@ -390,7 +406,9 @@ import { TRIAL_UNREADABLE } from "./setup-branch";
  */
 export async function setupUntriedAt(root: string, head: string): Promise<string | null> {
   if (!head || !root) return TRIAL_UNREADABLE;
-  const q = queues ? ((await queues.peek(root)) ?? (await queues.get(root).catch(() => null))) : null;
+  // A switched-off queue runs no dry run: no queue is made for it, and a setup branch waits (turn the queue on).
+  const off = (await servedRule()).isOff(root);
+  const q = queues && !off ? ((await queues.peek(root)) ?? (await queues.get(root).catch(() => null))) : null;
   if (q) {
     const target = await q.targetHead();
     return target ? q.setupUntried(target, head) : TRIAL_UNREADABLE;
@@ -401,7 +419,9 @@ export async function setupUntriedAt(root: string, head: string): Promise<string
   const { definitionAt } = await import("../project-services/deploy-recipe");
   const target = await resolveTarget(realGit, root, (r, ref) => definitionAt(r, ref)).catch(() => null);
   const change = target ? await setupChangeOf(realGit, root, target, head) : null;
-  return change && !isSetupChange(change) ? null : TRIAL_UNREADABLE;
+  if (change && !isSetupChange(change)) return null;
+  // Switched off: no dry run can run, so the setup waits for the queue to be on again (t12).
+  return change && off ? (await import("./setup-branch")).QUEUE_OFF_SETUP : TRIAL_UNREADABLE;
 }
 
 /** A project's trials and target as its queue keeps them (the Setup chat's tab reads them); null: no queue here. */
@@ -416,9 +436,17 @@ export function mergeBareSettings(root: string): Promise<import("../../shared/me
   return bareSettingsOf ? bareSettingsOf(root) : Promise.resolve(null);
 }
 
+/** The server's served rule once the queue is started (its isOff is synchronous). */
+let ruleNow: ServedRule | null = null;
+
+/** Cards of a project whose queue is switched off say so (MergeCard.off): no View Merge Queue, no Land Again. */
+export function offMarked(list: import("../../shared/merge-queue").MergeCard[], isOff: (root: string) => boolean = (r) => !!ruleNow?.isOff(r)): import("../../shared/merge-queue").MergeCard[] {
+  return list.map((c) => (isOff(c.root) ? { ...c, off: true as const } : c));
+}
+
 /** A chat's merge queue cards (server/merge-queue/cards.ts); [] while the queue isn't started. */
 export function mergeCardsOf(session: string): import("../../shared/merge-queue").MergeCard[] {
-  return cards?.cardsOf(session) ?? [];
+  return offMarked(cards?.cardsOf(session) ?? []);
 }
 
 /** A chat's review cards (§chat.merge-queue/review-card); [] while the queue isn't started. */
@@ -446,6 +474,32 @@ export function mergeQueues(): MergeQueues | null {
 export async function queueManages(root: string, target: string): Promise<boolean> {
   if (!queues) return false;
   return (await (await servedRule()).servedTarget(root)) === target;
+}
+
+/**
+ * A project's merge queue was switched on or off (switch.ts; the switch route calls this after the flip, and after the
+ * turn-off flow): nothing anyone kept of it stands. The served rule's setup reads, the session list's setup, view and
+ * target reads (they key on git stamps, which a flip doesn't move), the worktree tool's target, and readiness's
+ * served answers are dropped; the chats' file (merge-served.json) is rewritten, so the worktree tool merges plainly at
+ * once; every chat with a tree of the repo reads its readiness again, and the session list re-lists (al_1 a6, t16).
+ */
+export async function queueSwitched(root: string): Promise<void> {
+  const key = servedKey(root);
+  switchFlips.set(key, flipsOf(key) + 1);
+  (await servedRule()).forget(key);
+  rootSetups.delete(key);
+  latestViews.delete(key);
+  toolTargetsSeen.delete(key);
+  toolTargets.delete(root);
+  toolTargets.delete(key);
+  // The Overview's project cards (glance.ts) keep one answer for seconds: the next read builds a new one.
+  (await import("../projects/glance")).forgetGlance();
+  await refreshServed();
+  const readiness = await import("../merge-readiness");
+  readiness.rereadRepo(key);
+  void readiness.rereadBranches(key).catch(() => {});
+  void rereadUnrooted();
+  sessionsChanged();
 }
 
 /** The served rule's answer changed (a setup ran, a project was added): re-read it and rewrite the chats' file. */
@@ -633,7 +687,8 @@ export async function queueSubjectOf(id: string, sel: { entry?: string; branch?:
       // Not served (no setup): no queue is made for it (a4); it has no entries, and a branch is diffed against the
       // target the queue would have.
       if (!sel.branch) return null;
-      const target = (await rule.setupOf(root)).target;
+      // Switched off: diffed against where the worktree tool merges it (t19).
+      const target = (rule.isOff(root) ? await toolTarget(root) : undefined) ?? (await rule.setupOf(root)).target;
       const w = (await worktreesOf(realGit, root)).find((x) => x.branch === sel.branch && canonical(x.path) !== canonical(root));
       return w ? { kind: "ready", root, target, branch: sel.branch, worktree: w.path } : null;
     }
@@ -674,8 +729,14 @@ export async function landingTargetOf(dir: string): Promise<string | null> {
     known = listProjects().some((x) => x.root === p.root);
   } catch {}
   if (!known) return null;
-  // The queue's target rule, read from Git: asking never makes a queue for a project it doesn't serve (a4).
-  return (await (await servedRule()).setupOf(p.root)).target;
+  // The queue's target rule, read from Git: asking never makes a queue for a project it doesn't serve (a4). Switched
+  // off: where the worktree tool merges (t19).
+  const rule = await servedRule();
+  if (rule.isOff(p.root)) {
+    const t = await toolTarget(p.root);
+    if (t) return t;
+  }
+  return (await rule.setupOf(p.root)).target;
 }
 
 /** Tell the typed go-ahead door to look now (the worktree tool just wrote one). */
@@ -726,8 +787,26 @@ export async function startMergeQueue(
     import("../docs-preview"),
   ]);
   const releaseWire = await import("../project-services/release-wire");
-  const served = new ServedRule({ listed: opts.listed ?? (() => listProjects()), definitionAt: (root, ref) => definitionAt(root, ref), checksOf: checks.checksOf });
+  const [{ queueSwitch }, { QueueStore }] = await Promise.all([import("./switch"), import("./store")]);
+  const switches = queueSwitch(base);
+  const served = new ServedRule({
+    listed: opts.listed ?? (() => listProjects()),
+    definitionAt: (root, ref) => definitionAt(root, ref),
+    checksOf: checks.checksOf,
+    switchedOn: (root) => switches.isOn(root),
+    // The off view's Landed history: the records as they lie, no queue made (and only when there are some).
+    recordsOf: (root, defaults) => (existsSync(join(base, projectKey(root), "queue.json")) ? new QueueStore(base, root).read(defaults) : null),
+    plainTarget: (root) => toolTarget(root),
+  });
   setServedRule(served);
+  ruleNow = served;
+  // Where a listed root's branches merge while the queue doesn't serve it, with that branch's head: the queue's target
+  // rule while it isn't set up, the worktree tool's while it is switched off (t19). No queue is made (al_1 q5).
+  const plainTargetOf = async (root: string): Promise<{ target: string; head: string | null }> => {
+    const s = await served.setupOf(root);
+    const target = (served.isOff(root) ? await toolTarget(root) : undefined) ?? s.target;
+    return { target, head: target === s.target ? s.head || null : await revParse(realGit, root, `refs/heads/${target}`) };
+  };
   const writer = startServedWriter(served, join(stateRoot(), SERVED_FILE_NAME), {
     onRoots: (roots) => {
       const was = servedNow;
@@ -830,7 +909,7 @@ export async function startMergeQueue(
     placeOf: (root, target) => ({ label: placeLabel(root, served.everyProject()), root, target }),
     dropRequests: (entry) => void import("../topics").then((t) => t.dropMergeRequests(entry)),
     delivered: (request, delivery) => void stampDelivery(request, delivery),
-    publish: (session, list, reviews) => publishFeed({ type: "merge_cards", session, cards: list, ...(reviews ? { reviews } : {}) }),
+    publish: (session, list, reviews) => publishFeed({ type: "merge_cards", session, cards: offMarked(list), ...(reviews ? { reviews } : {}) }),
     // A review card stands where its request goes: a worker's in the chat that runs it (wake.ts sendQueueWake).
     homeOf: async (session) => {
       const { getSessionSummary, workerParentOf } = await import("../sessions-index");
@@ -874,18 +953,30 @@ export async function startMergeQueue(
     // Beside the queue's own records (store.ts): `<state>/merge-queue/<project key>/branch-summaries.json`.
     fileOf: (root) => join(base, projectKey(root), "branch-summaries.json"),
     facts: async (root, branch, commit): Promise<import("./branch-summaries").BranchFacts | null> => {
-      const pq = await queues!.get(root);
-      const head = (await pq.declared()).head;
-      return head ? readBranchFacts(realGit, root, { branch, commit, target: pq.target, targetHead: head }) : null;
+      // A served root's against its queue's target; any other listed one's against where its branches merge, read
+      // from Git (al_1 q5: no queue is made for it).
+      if (servedNow.has(servedKey(root))) {
+        const pq = await queues!.get(root);
+        const head = (await pq.declared()).head;
+        return head ? readBranchFacts(realGit, root, { branch, commit, target: pq.target, targetHead: head }) : null;
+      }
+      const t = await plainTargetOf(root);
+      return t.head ? readBranchFacts(realGit, root, { branch, commit, target: t.target, targetHead: t.head }) : null;
     },
     writer: branchBulletWriter,
     projectOf: (root) => projectIdOf(root) ?? root,
-    changed: (root) => void queues?.peek(root)?.then((pq) => pq.republish()).catch(() => {}),
+    // A served root's rows are its queue's view; any other's are the session rows, re-read (rowsOf below).
+    changed: (root) => {
+      const pq = queues?.peek(root);
+      if (pq) void pq.then((x) => x.republish()).catch(() => {});
+      else sessionsChanged();
+    },
     log: (line) => console.warn(line),
   });
   summaries = bs;
+  // Every listed project's branches get their bullets, whether its queue is on, off or not set up (al_1 q5).
   const summaryFor = (root: string, branch: string, commit: string, front = false) => {
-    if (!servedNow.has(servedKey(root))) return;
+    if (!servedNow.has(servedKey(root)) && !served.isListed(root)) return;
     bs.ensure(root, branch, commit, { front });
   };
   // A chat is idle read as the worktree readiness reads it (server/merge-readiness.ts runningNow: busy, working, or a
@@ -903,6 +994,7 @@ export async function startMergeQueue(
     definitionAt: (root, ref) => definitionAt(root, ref),
     projectIdOf,
     listed: (root) => served.isListed(root),
+    switchedOn: (root) => switches.isOn(root),
     publish: (view: MergeQueueView) => {
       noteQueueView(view);
       publishFeed({ type: "merge_queue", project: view.project, view });
@@ -1088,10 +1180,11 @@ export async function startMergeQueue(
   // A served tree that reads Ready to land at a commit (merge-readiness.ts): its branch summary is written.
   const { configureReadiness } = await import("../merge-readiness");
   configureReadiness({
-    // A setup branch is Ready to land only once a trial of its exact head passed (setup-branch.ts).
+    // A setup branch is Ready to land only once a trial of its exact head passed (setup-branch.ts). These three never
+    // reach a queue switched off: no queue is made for it, and nothing is ready to land there (t18).
     setupUntried: async (dir, head) => {
       const p = await projectOf(dir);
-      if (p.state !== "ok" || !p.git || !served.isListed(p.root)) return null;
+      if (p.state !== "ok" || !p.git || !served.isListed(p.root) || served.isOff(p.root)) return null;
       const queue = (await q.peek(p.root)) ?? (await q.get(p.root));
       const target = await queue.targetHead();
       return target ? queue.setupUntried(target, head) : null;
@@ -1104,20 +1197,25 @@ export async function startMergeQueue(
     // Newer evidence than a failing check run: a passing dry run or merge queue run of a later commit of the branch.
     passedAfter: async (dir, branch, commit, kind) => {
       const p = await projectOf(dir);
-      if (p.state !== "ok" || !p.git || !served.isListed(p.root)) return false;
+      if (p.state !== "ok" || !p.git || !served.isListed(p.root) || served.isOff(p.root)) return false;
       const queue = (await q.peek(p.root)) ?? (await q.get(p.root));
       return queue.passedAfter(branch, commit, kind);
     },
     // A setup branch's dry run state at its head, with Fix on a failure (§chat.worktrees/newest-commit).
     dryRunAt: async (dir, branch, head, session) => {
       const p = await projectOf(dir);
-      if (p.state !== "ok" || !p.git || !served.isListed(p.root)) return null;
+      if (p.state !== "ok" || !p.git || !served.isListed(p.root) || served.isOff(p.root)) return null;
       const queue = (await q.peek(p.root)) ?? (await q.get(p.root));
       const dr = await queue.dryRunOf(branch, head);
       if (dr?.failure) dr.fixOffer = await (await import("./fix-live")).liveFixOffer({ root: p.root, branch, worktree: dir, ...(session ? { session } : {}), shared: dr.failure.whose !== "branch" }).catch(() => undefined);
       return dr;
     },
     readyToLand: (t) =>
+      void projectOf(t.path)
+        .then((p) => (p.state === "ok" && p.git ? summaryFor(p.root, t.branch, t.commit) : undefined))
+        .catch(() => {}),
+    // Finished where the queue doesn't serve the repo: a listed project's branch gets its bullets too (al_1 q5).
+    finishedAt: (t) =>
       void projectOf(t.path)
         .then((p) => (p.state === "ok" && p.git ? summaryFor(p.root, t.branch, t.commit) : undefined))
         .catch(() => {}),
@@ -1177,19 +1275,37 @@ export async function startMergeQueue(
     if (verb === "merge.setup" && r.ok && r.changed) void writer.refresh();
     return r;
   };
+  // A listed root the queue doesn't serve (off, or not set up): its branch's facts against where it merges, its
+  // summary at its head and its chat, all the same as a served row's; never mergeServed (al_1 q5).
+  const plainFacts = async (root: string, target: string, path: string, branch: string): Promise<Pick<RowFields, "mergeStats" | "mergeSummary" | "mergeOwner">> => {
+    const head = await revParse(realGit, root, `refs/heads/${target}`);
+    const stats = head ? await statsOf(root, head, branch) : null;
+    const summary = stats ? bs.summaryOf(root, branch, stats.head) : undefined;
+    const owner = await worktreeOwnerOf(path).catch(() => null);
+    const ownerRow = owner ? await ownerRowOf(owner) : undefined;
+    return { ...(summary ? { mergeSummary: summary } : {}), ...(ownerRow ? { mergeOwner: ownerRow } : {}), ...(stats ? { mergeStats: stats } : {}) };
+  };
   rowsOf = async (path, branch) => {
     const p = await projectOf(path);
     if (p.state !== "ok" || !p.git) return {};
     // Off the Projects list (or archived): a plain repo, no queue fields at all.
     const id = served.projectIdOf(p.root);
     if (!id) return {};
+    const flips = flipsOf(servedKey(p.root));
+    if (served.isOff(p.root)) {
+      // Listed, its queue switched off: no Land, no Set Up, no queue made; the target the worktree tool merges into.
+      const s = await served.setupOf(p.root);
+      const target = (await toolTarget(p.root)) ?? s.target;
+      return { ...(await plainFacts(p.root, target, path, branch)), mergeProject: { id, root: p.root, target, checks: s.checks, review: false, ...(s.invalid ? { invalid: s.invalid } : {}), off: true } };
+    }
     if (!(await served.served(p.root))) {
       // Listed, setup not done: Set Up, never Land; no queue is made for it.
       const s = await served.setupOf(p.root);
-      return { mergeProject: { id, root: p.root, target: s.target, checks: s.checks, review: false, ...(s.invalid ? { invalid: s.invalid } : {}) } };
+      return { ...(await plainFacts(p.root, s.target, path, branch)), mergeProject: { id, root: p.root, target: s.target, checks: s.checks, review: false, ...(s.invalid ? { invalid: s.invalid } : {}) } };
     }
     const v = await (await q.get(p.root)).cachedView();
-    noteQueueView(v);
+    // Kept only when the switch didn't flip meanwhile (t16): a pre-flip view never outlives queueSwitched's clearing.
+    if (flipsOf(servedKey(p.root)) === flips) noteQueueView(v);
     const info = worktreeQueueInfo(v, branch);
     // Open Reviewer Chat on the branch's own Worktrees row: its run's newest reviewer, running or done.
     const reviewer = info ? reviewerOfRun(p.root, info.run) : undefined;
@@ -1213,6 +1329,7 @@ export async function startMergeQueue(
       }
     },
     projectIdOf: (root) => served.projectIdOf(root),
+    isOff: (root) => served.isOff(root),
     setupOf: (root) => {
       served.forget(root);
       return served.setupOf(root);
@@ -1329,6 +1446,7 @@ export async function stopMergeQueue(): Promise<void> {
   servedWriter?.stop();
   servedWriter = null;
   setServedRule(null);
+  ruleNow = null;
   servedNow = new Set();
   servedRootsNow = [];
   cards = null;

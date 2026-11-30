@@ -159,7 +159,8 @@ export function readSignals(file = signalsFile()): SignalsFile {
   return data;
 }
 
-/** Re-read, apply `fn`, write atomically. Returns the written data (unchanged on a write failure). */
+/** Re-read, apply `fn`, write atomically. Returns the written data; on a write failure (a home's or the file's), logged,
+    what is saved now, read again: the memo keeps what it held. */
 export function updateSignals(fn: (data: SignalsFile) => void, file = signalsFile()): SignalsFile {
   const data = load(file);
   fn(data);
@@ -181,6 +182,7 @@ export function updateSignals(fn: (data: SignalsFile) => void, file = signalsFil
     cache = { file, at: Date.now(), gen: homesGeneration(), data };
   } catch (err) {
     console.warn("[signals] write failed:", err instanceof Error ? err.message : String(err));
+    return load(file);
   }
   return data;
 }

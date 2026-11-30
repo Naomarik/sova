@@ -40,6 +40,7 @@ function liveRecord(name: string, sessionFile: string, pid: number, mode: string
   writeFileSync(
     join(liveDir, `${name}.json`),
     JSON.stringify({
+      v: 1,
       heartbeat,
       session: { sessionFile, pid, mode, status: "idle" },
       presence: { status: "idle", workerCounts: { total, working, waiting: 0, done: total - working, error: 0, killed: 0 } },

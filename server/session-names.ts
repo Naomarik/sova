@@ -1,6 +1,6 @@
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { stateRoot } from "./state-root";
+import { readStore, writeStoreAtomic, type StoreParse } from "./state-file";
 import { splitOut, withHome } from "./chat-homes/records";
 import type { SessionSummary } from "../shared/protocol";
 
@@ -46,23 +46,34 @@ export function cleanAlias(raw: unknown): string | null {
 /** A chat with a home keeps its alias in `<home>/chat/meta.json` (server/chat-homes/records.ts). */
 const FIELD = "session-aliases.json#aliases";
 
-/** id → alias. Missing or corrupt: none. Read fresh each call (a small file; the tools are rare). */
+/** id → alias. Missing, damaged (kept aside), newer or unreadable: none. Read fresh each call (a small file; the tools are rare). */
 export function readAliases(path = file()): Record<string, string> {
   return withHome(readAliasFile(path), "meta", FIELD);
 }
 
-function readAliasFile(path: string): Record<string, string> {
-  try {
-    const raw = JSON.parse(readFileSync(path, "utf8")) as { aliases?: Record<string, unknown> };
-    const out: Record<string, string> = {};
-    for (const [id, a] of Object.entries(raw?.aliases ?? {})) {
-      const clean = cleanAlias(a);
-      if (clean) out[id] = clean;
-    }
-    return out;
-  } catch {
-    return {};
+const ALIASES_VERSION = 1;
+
+/** `{version: 1, aliases}`: a higher version is a newer Sova's (writes refused), another shape damaged; a bad alias is skipped and counted. */
+export function parseAliases(v: unknown): StoreParse<Record<string, string>> {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return { ok: false, why: "not an object" };
+  const r = v as Record<string, unknown>;
+  if (typeof r.version === "number" && r.version > ALIASES_VERSION) return { ok: false, newer: true, why: `version ${r.version}; this Sova reads ${ALIASES_VERSION}` };
+  if (r.version !== undefined && r.version !== ALIASES_VERSION) return { ok: false, why: "its version is not one this Sova wrote" };
+  const aliases = r.aliases ?? {};
+  if (!aliases || typeof aliases !== "object" || Array.isArray(aliases)) return { ok: false, why: "aliases is not an object" };
+  const out: Record<string, string> = {};
+  let dropped = 0;
+  for (const [id, a] of Object.entries(aliases as Record<string, unknown>)) {
+    const clean = cleanAlias(a);
+    if (clean) out[id] = clean;
+    else dropped++;
   }
+  return { ok: true, value: out, dropped };
+}
+
+function readAliasFile(path: string): Record<string, string> {
+  const r = readStore(path, parseAliases, { label: "session aliases" });
+  return r.state === "ok" ? r.value : {};
 }
 
 /** The session id an alias names (case-insensitive, exact), or null. */
@@ -88,11 +99,9 @@ export function setAlias(id: string, raw: string, path = file()): string | null 
     if (holder && holder !== id) return `The alias "${clean}" already names session ${holder}; pick another, or clear that one first.`;
     aliases[id] = clean;
   }
+  // A failed save throws (the home's write, or the file refused by server/state-file.ts): nothing was set.
   const { legacy, legacyChanged } = splitOut(aliases, "meta", FIELD, { only: id });
   if (!legacyChanged) return null;
-  mkdirSync(dirname(path), { recursive: true });
-  const tmp = `${path}.${process.pid}.tmp`;
-  writeFileSync(tmp, `${JSON.stringify({ version: 1, aliases: legacy })}\n`);
-  renameSync(tmp, path);
+  writeStoreAtomic(path, `${JSON.stringify({ version: ALIASES_VERSION, aliases: legacy })}\n`);
   return null;
 }

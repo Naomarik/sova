@@ -930,9 +930,9 @@ project), with its why, and that Land still takes the approval. Then comes one r
     or whose dry run stopped or couldn't run; **Stop Dry Run** on one whose dry run runs or waits; **Fix** in
     Land's place, with **Fix in New Chat** first in its ▾ menu, on a row held up by a failure (a
     failed dry run, Out of tries; §app.merge-queue/fix);
-  - **Set Up Queue** on a Ready to merge row of a project on the Projects list whose merge setup
-    isn't done, which opens its Merge Queue tab (§app.merge-queue/setup). A project whose definition doesn't parse keeps Land (never
-    Set Up Queue), and the row reads "This project's .sova/project.json doesn't parse: {path:
+  - no row offers Set Up Queue: a project not set up, or whose queue is switched off, is set up or
+    turned on from its Merge Queue tab or Settings → Merge Queue (§app.merge-queue/setup,
+    §app.merge-queue/switch). A project whose definition doesn't parse keeps Land, and the row reads "This project's .sova/project.json doesn't parse: {path:
     message}. Fix it on the target, or land a branch that fixes it; nothing else lands until it
     parses.";
   
@@ -976,12 +976,15 @@ then reads as the branch itself does (Ready with Land when it is ready to land, 
 Land, Remove from Queue and every answer on a row count only as the user's own click
 (§app.access/your-click).
 
-**In a repository the merge queue doesn't serve** (§app.merge-queue/served) no row reads Ready,
-Landing specs or a queue state, and none offers Land: a ready branch reads **Ready to merge**, with
-"Say “land it” in the chat to merge it into {target}.", with the repository's real target
-(§chat.worktrees/place). Such a row counts as ready all the same:
+**In a repository the merge queue doesn't serve** (§app.merge-queue/served: not a registered
+project, not set up, or its queue switched off) no row reads Ready, Landing specs or a queue state,
+and none offers Land or says how to land or merge it: a ready branch reads **Ready to merge**, with
+its readiness reason and no instruction line (an uncommitted one reads "Commit it in its chat.").
+Such a row counts as ready all the same:
 the control reads "1 ready" with its success dot, and the summary says so. One that isn't ready says
-its true state, also with no Land.
+its true state, also with no Land. Every row keeps its state word, its facts line, its summary
+bullets where its project is registered (§app.merge-queue/branch-summary) and Review Changes.
+Switching a project's queue off or on changes its rows here at once (§app.merge-queue/switch).
 
 **Land asks once** (§chat.composer/land-confirm): a row's Land queues nothing until its confirmation's
 Land {n} Commits.
@@ -995,7 +998,7 @@ sit on their own line under the bullets, right-aligned. Land's confirmation is r
 the row in both.
 
 Every row action (Land and its ▾, Fix and its ▾, Run Dry Run, Stop Dry Run, Accept, Land Anyway,
-Try Again, Answer in Chat, Remove from Queue, See Why, Set Up Queue, Review Changes) and both buttons of Land's confirmation
+Try Again, Answer in Chat, Remove from Queue, See Why, Review Changes) and both buttons of Land's confirmation
 are one size on every screen, a phone and a touch screen included: a small button's height (36px),
 only as wide as its label.
 
@@ -1009,8 +1012,9 @@ left, one line, "Land queues a branch; it lands as the commit that was tested.",
 row's repository is one the merge queue serves, and, on the right, **View Merge Queue**, which
 opens the project's Merge Queue view (§app.merge-queue/view). It is one link per project: when the
 chat's rows are in one project it reads as here, and with several each is named for its project,
-"View {project}'s Merge Queue". A link shows only for a row's repository that is a project on the
-Projects list, set up or not; a repository that isn't on the list gets none. With neither, the modal has no footer.
+"View {project}'s Merge Queue". A link shows only for a row's repository the merge queue serves; a
+project not set up or whose queue is off, and a repository that isn't on the list, gets none. With
+neither, the modal has no footer.
 
 The actions are the merge verbs (§app.project-services/merge-verbs). Land sends the commit the row
 showed, so a branch that moved meanwhile lands what the user saw (§app.merge-queue/approve). After one, the row is read again

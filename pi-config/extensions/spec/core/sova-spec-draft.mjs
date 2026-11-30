@@ -638,22 +638,32 @@ function canonicalDeep(p) {
 // Where Sova keeps its chats' homes (`<root>/<chat id>/sessions/*.jsonl`), resolved as Sova does, for a project that
 // isn't Sova too: $SOVA_CHAT_HOMES_ROOT (what Sova hands each chat process), else $SOVA_CHAT_HOMES, when absolute;
 // else the folder the state root's `chat-homes.json` names (the state root: $SOVA_CHAT_STATE_ROOT, else
-// <agent dir>/sova); else ~/.local/state/sova/chats/<12 hex of sha256(canonical state root)>.
+// <agent dir>/sova); else ~/.local/state/sova/chats/<12 hex of sha256(canonical state root)>. A marker that is there
+// but can't be used (not JSON, the wrong shape, a newer Sova's, unreadable) is reported, `{ problem }`, never read as
+// none: the default folder may hold a stale copy of the chats after a Chats folder move.
 function chatHomesRoot() {
-  for (const k of ["SOVA_CHAT_HOMES_ROOT", "SOVA_CHAT_HOMES"]) { const v = process.env[k]; if (v && isAbsolute(v)) return v; }
+  for (const k of ["SOVA_CHAT_HOMES_ROOT", "SOVA_CHAT_HOMES"]) { const v = process.env[k]; if (v && isAbsolute(v)) return { root: v }; }
   const state = canonicalDeep(process.env.SOVA_CHAT_STATE_ROOT || join(piAgentDir(), "sova"));
-  try { const m = JSON.parse(readFileSync(join(state, "chat-homes.json"), "utf8")); if (typeof m?.homes === "string" && isAbsolute(m.homes)) return m.homes; } catch { /* no marker */ }
-  return join(homedir(), ".local", "state", "sova", "chats", createHash("sha256").update(state).digest("hex").slice(0, 12));
+  const marker = join(state, "chat-homes.json");
+  let text = null;
+  try { text = readFileSync(marker, "utf8"); } catch (e) { if (e?.code !== "ENOENT") return { problem: `Sova's ${marker} can't be read (${e?.code ?? e})` }; }
+  if (text !== null) {
+    let m;
+    try { m = JSON.parse(text); } catch { m = undefined; }
+    if (m && typeof m === "object" && !Array.isArray(m) && (m.v === undefined || m.v === 1) && typeof m.homes === "string" && isAbsolute(m.homes)) return { root: m.homes };
+    return { problem: `Sova's ${marker}, which says where its chats are, can't be used (${typeof m?.v === "number" && m.v > 1 ? "a newer Sova saved it" : "damaged"})` };
+  }
+  return { root: join(homedir(), ".local", "state", "sova", "chats", createHash("sha256").update(state).digest("hex").slice(0, 12)) };
 }
 function resolvePiSource(sessionId, entryId) {
-  const dir = piSessionsDir(), homes = chatHomesRoot();
+  const dir = piSessionsDir(), at = chatHomesRoot(), homes = at.root ?? null;
   const jsonl = (d) => { try { return readdirSync(d, { withFileTypes: true }).filter((e) => e.isFile() && e.name.endsWith(".jsonl")).map((e) => join(d, e.name)); } catch { return []; } };
   // The chat's own home first (its id names it), then every other home's (a helper's file is in its top chat's home),
   // then pi's agent dir, walked to depth 8.
-  const own = /^[A-Za-z0-9](?:[A-Za-z0-9_-]*[A-Za-z0-9])?$/.test(sessionId) ? join(homes, sessionId) : null;
+  const own = homes && /^[A-Za-z0-9](?:[A-Za-z0-9_-]*[A-Za-z0-9])?$/.test(sessionId) ? join(homes, sessionId) : null;
   const files = own ? jsonl(join(own, "sessions")) : [];
   let homeNames = [];
-  try { homeNames = readdirSync(homes, { withFileTypes: true }).filter((e) => e.isDirectory() && join(homes, e.name) !== own).map((e) => e.name); } catch { /* no homes */ }
+  if (homes) try { homeNames = readdirSync(homes, { withFileTypes: true }).filter((e) => e.isDirectory() && join(homes, e.name) !== own).map((e) => e.name); } catch { /* no homes */ }
   for (const n of homeNames) files.push(...jsonl(join(homes, n, "sessions")));
   const walk = (d, depth) => {
     let list;
@@ -674,9 +684,9 @@ function resolvePiSource(sessionId, entryId) {
     } catch { return undefined; } finally { if (fd !== undefined) closeSync(fd); }
   };
   const file = files.find((f) => f.endsWith(`_${sessionId}.jsonl`)) ?? files.find((f) => headerId(f) === sessionId);
-  const where = `${join(homes, "<chat id>", "sessions")} or ${dir}`;
+  const where = homes ? `${join(homes, "<chat id>", "sessions")} or ${dir}` : dir;
   const need = `it needs pi-session:<session id>#<entry id> of a user message in a session under ${where}`;
-  if (!file) return `pi-session:${sessionId}#${entryId} does not resolve: no session ${sessionId} under ${where}; ${need}`;
+  if (!file) return `pi-session:${sessionId}#${entryId} does not resolve: no session ${sessionId} under ${where}${at.problem ? ` (${at.problem}, so Sova chats' homes were not searched)` : ""}; ${need}`;
   let text;
   try { text = readFileSync(file, "utf8"); } catch { return `pi-session:${sessionId}#${entryId} does not resolve: its session file can't be read; ${need}`; }
   for (const line of text.split("\n")) {

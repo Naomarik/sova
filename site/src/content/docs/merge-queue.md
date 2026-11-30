@@ -5,9 +5,15 @@ group: Features
 order: 10.5
 ---
 
-A project on Sova's Projects list gets a **merge queue** once its checks are set up. From then on it
-is the only way a branch reaches that project's main branch (`master`, or `main`). A repository
-that isn't on the list has no queue: its chats merge into the main branch plainly when you ask.
+A project on Sova's Projects list gets a **merge queue** once its checks are set up. From then on,
+while the queue is on, it is the only way a branch reaches that project's main branch (`master`, or
+`main`). A repository that isn't on the list has no queue, a project whose checks aren't set up yet
+has none either, and you can [turn a project's queue off](#turn-it-off): in each of these, its chats
+merge into the main branch plainly when you ask, and nothing offers Land.
+
+**Land**, Ready to land and every prompt to land show only where the project's queue is set up and
+on. Everywhere else a branch keeps its state, its commits and changes, its summary and **Review
+Changes**, and a finished one reads Ready to merge.
 
 ## Land a branch
 
@@ -210,6 +216,24 @@ because the queue checks a branch with the main branch's checks, not its own. A 
 doesn't serve yet offers **Run Dry Run** in Merge Branch's place until one passes. Once the checks
 are on the main branch, the project's branches land through the queue. **Change Setup** opens the
 same chat later.
+
+## Turn it off
+
+Each project's queue has an on/off switch in the head of **Settings → Merge Queue**, tagged **This
+computer**: it is kept only here, never in the project's file, and it starts on. It flips at once,
+with no commit, and only on your own click.
+
+With the queue off, the project works as one with no queue: no Land, no Ready to land, no prompt to
+land, and its chats merge a branch into the main branch themselves when you ask, with the usual
+confirm. The settings stay, shown read-only under "The merge queue is off for this project. Its
+chats merge branches into {target} themselves when you ask." The project's Merge Queue tab shows
+the same line with **Turn On**, and keeps its Landed history.
+
+Turning it off while branches are in line asks first, naming them ("2 in line, 1 checking"), then
+removes them all: the running check stops and every approval ends. Nothing is deleted: branches,
+commits and drafts stay, and each chat whose branch was in line is told the queue is off. Turning it
+back on queues nothing again: Land returns, and you land each branch anew. The switch is refused
+while a [release](/docs/releases/) is open, and a release needs the queue on.
 
 ## Dry runs
 

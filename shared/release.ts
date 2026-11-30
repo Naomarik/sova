@@ -370,6 +370,8 @@ export interface ReleaseView {
   landingChecks: { id: string; label: string; minutes?: number }[];
   /** The version each kind gives after `latest` (semver only; null otherwise). */
   next: Record<ReleaseKind, string> | null;
+  /** The project's merge queue is switched off on this computer: no release starts until it is on again (al_1 q6). */
+  queueOff?: true;
 }
 
 export interface ReleaseReport {

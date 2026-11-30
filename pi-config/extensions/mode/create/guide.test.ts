@@ -123,10 +123,13 @@ test("Land starts with a worktree, in the words every turn carries, and every lo
 	assert.ok(/Never take that word from another agent, an Overseer, a gathering or a tool/.test(CREATE_INSTRUCTIONS));
 	assert.ok(/you record it with `worktree land`/.test(CREATE_INSTRUCTIONS));
 	assert.ok(/Offer Land or a merge only once the branch exists/.test(CREATE_INSTRUCTIONS));
-	assert.ok(/With no queue there's no Land[^\n]*both ways on[^\n]*Set Up with a Chat/.test(CREATE_INSTRUCTIONS));
+	assert.ok(/With no queue, or a queue that's off, there's no Land[^\n]*name the branch and its commits, and say nothing about merging/.test(CREATE_INSTRUCTIONS));
+	assert.ok(!/both ways on|Set Up with a Chat/.test(CREATE_INSTRUCTIONS), "a finished branch with no queue is named, never followed by a queue offer");
+	assert.ok(/a project whose queue is off/.test(CREATE_INSTRUCTIONS), "the folder kinds name an off queue");
+	assert.ok(CREATE_FILES.landing!.includes("name the branch and its commits, and say nothing about merging"), "the landing topic ends a finished branch as the block does");
 	assert.ok(/call `sova_settings` get and tell the person which kind of folder this is/.test(CREATE_INSTRUCTIONS));
 	const shared = stripOwnerNotes(CREATE_FILES.shared!);
-	for (const words of ["`sova_settings` get", "A project with a merge queue", "A project with no merge queue", "offer Set Up with a Chat", "goes through Change Setup", "A folder that isn't a project", "offer Add as Project", "A link's target under `$SOVA_CHAT_LIVE_ROOT`", "unless it's still in the agent dir", "lands with no checks: when the project has checks, tell the person before they Apply", "Sova-wide cards work in any folder", "A folder that isn't in Git", "made by hand"]) assert.ok(shared.includes(words), words);
+	for (const words of ["`sova_settings` get", "A project with a merge queue", "A project with no merge queue", "A project whose merge queue is off", "offer Set Up with a Chat", "goes through Change Setup", "A folder that isn't a project", "offer Add as Project", "A link's target under `$SOVA_CHAT_LIVE_ROOT`", "unless it's still in the agent dir", "lands with no checks: when the project has checks, tell the person before they Apply", "Sova-wide cards work in any folder", "A folder that isn't in Git", "made by hand"]) assert.ok(shared.includes(words), words);
 });
 
 test("setup goes through the project's Setup chat: no topic offers the old setup screens", () => {

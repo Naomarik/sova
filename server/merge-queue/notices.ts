@@ -12,7 +12,7 @@ import { type MergeEntry, type MergeRun, newerWords, type PauseInfo } from "../.
 /** `approved`: Land or a typed "land it" put the branch in line (its chat's card appears). */
 /** `request`: a request of the branch's chat other than a fix (extra.request: blocked, the thread's other approach or
  *  its diagnosis), whose text is the request's own. `decision`: a decision waits for the user (entry.decision): its card moves down. */
-export type MergeNoticeKind = "approved" | "landed" | "needs-fix" | "sent-back" | "drafts-changed" | "explained" | "requested" | "pushed" | "closed" | "removed" | "request" | "decision" | "nothing-to-land";
+export type MergeNoticeKind = "approved" | "landed" | "needs-fix" | "sent-back" | "drafts-changed" | "explained" | "requested" | "pushed" | "closed" | "removed" | "switched-off" | "request" | "decision" | "nothing-to-land";
 
 const short = (sha: string | undefined) => (sha ?? "").slice(0, 7);
 
@@ -82,6 +82,8 @@ export function noticeText(kind: MergeNoticeKind, e: MergeEntry, extra: { run?: 
       return `${e.branch} waits for the user's decision: ${e.decision?.question ?? e.reason ?? "see its card"}`;
     case "removed":
       return `The user removed ${e.branch} from the merge queue at ${short(e.commit)}; nothing of the branch was deleted.`;
+    case "switched-off":
+      return `The user switched this project's merge queue off, so ${e.branch} left its line at ${short(e.commit)}; nothing of the branch was deleted.${e.request?.url ? ` Its request stays open on the host (${e.request.url}); nothing there was closed.` : ""} Branches here no longer land through the queue.`;
   }
 }
 

@@ -111,7 +111,11 @@ found so far (pi 1.5.2).
 - **CRITICAL: no file locking.** If a session is open in a TUI, the webapp must NEVER write to it (no
   prompt/steer). Detect via `~/.pi/agent/sessions/live/*.json` (schema:
   `pi-config/extensions/sessions/public/SCHEMA.md`). Live sessions are read-only via `/ws/watch` (tail
-  the JSONL with fs.watch + parse appended lines).
+  the JSONL with fs.watch + parse appended lines). Each record is read by `server/live-record.ts`: its
+  owner (`session.pid`, `session.sessionFile`) leniently, its details strictly (`v` 1, `schemaVersion`
+  absent or one it knows). A record a newer writer saved, or with malformed details, still marks its
+  transcript live (fail closed) with no details; one with no usable owner is skipped until it changes.
+  Nothing in the live folder is ever moved, rewritten or deleted.
 - Sessions: `~/.pi/agent/sessions/--<cwd with /→->--/<iso-ts>_<uuidv7>.jsonl`. Line 1 header:
   `{"type":"session","version":3,id,timestamp,cwd}`. Entries have `id`/`parentId` (tree). Types:
   `message`, `custom`, `model_change`, `thinking_level_change`, `usage` (0.86.0+), `compaction`,
@@ -171,7 +175,12 @@ found so far (pi 1.5.2).
 - `SessionManager.create(cwd)` defers writing the file until the first user or assistant message
   (`_persist()`/`_hasConversation()`, `<pi>/dist/core/session-manager.js:792-800`, since 0.99.0; through
   0.87.1 it waited for the first assistant reply; quirk P11). `POST /api/sessions` writes the header
-  line itself so the new session exists on disk immediately.
+  line itself so the new session exists on disk immediately. Every session file Sova makes itself
+  (`createSessionFile`, `server/harness/pi/state.ts`; a fork, `server/harness/pi/fork.ts`) is linked into
+  place whole by `createFileExclusive` (`server/state-file.ts`): written to a dot-named temp beside it,
+  then hard-linked to its name, so an existing file still fails with EEXIST and a crash mid-write
+  leaves no torn `*.jsonl`. Never `writeFileSync` with `wx` on the final name, never a rename (it would
+  replace a file). The bytes are pi's as before, so this is no quirk.
 - Opening a chat runtime must not write: the SDK appends model_change/thinking_level_change at
   construction (empty sessions, or no thinking entry on the branch; `<pi>/dist/core/sdk.js:292-303`, the
   same since 0.85.1; pi 1.5.1 also appends at a run's start after a rewind across a change, #11451, quirk P1). `openPiSession` (`server/harness/pi/open.ts`, quirk P1) defers those two appends

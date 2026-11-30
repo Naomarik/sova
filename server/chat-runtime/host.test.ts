@@ -690,7 +690,7 @@ test("code: Reload now while quiet, then a reply before its drain: refused, the 
   const live = join(agentDir, "sessions", "live", `test-${t.id}.json`);
   const busy = (on: boolean) =>
     on
-      ? writeFileSync(live, JSON.stringify({ session: { pid: process.pid, sessionFile: t.path, sessionId: t.id }, heartbeat: Date.now() + 60_000, presence: { workerCounts: { total: 1, working: 1 }, workers: [{ id: "ag_01", name: "w", status: "running", backend: "native-cli" }] } }))
+      ? writeFileSync(live, JSON.stringify({ v: 1, session: { pid: process.pid, sessionFile: t.path, sessionId: t.id }, heartbeat: Date.now() + 60_000, presence: { workerCounts: { total: 1, working: 1 }, workers: [{ id: "ag_01", name: "w", status: "running", backend: "native-cli" }] } }))
       : rmSync(live, { force: true });
   const tick = () => (t.host as unknown as { tick(): void }).tick();
   t.ctl.server.send({ t: "client.attach", clientId: "k1", client: { clientId: "k1" } });
@@ -763,7 +763,7 @@ test("code: a reload asked for but not yet begun when the server restarts is ask
   // Reload now pressed during a reply (a working worker of another backend holds it), asked once the reply ends.
   const t = await setup({ build: "a", serverBuild: "b" });
   const live = join(agentDir, "sessions", "live", `test-${t.id}.json`);
-  writeFileSync(live, JSON.stringify({ session: { pid: process.pid, sessionFile: t.path, sessionId: t.id }, heartbeat: Date.now() + 60_000, presence: { workerCounts: { total: 1, working: 1 }, workers: [{ id: "ag_01", name: "w", status: "running", backend: "native-cli" }] } }));
+  writeFileSync(live, JSON.stringify({ v: 1, session: { pid: process.pid, sessionFile: t.path, sessionId: t.id }, heartbeat: Date.now() + 60_000, presence: { workerCounts: { total: 1, working: 1 }, workers: [{ id: "ag_01", name: "w", status: "running", backend: "native-cli" }] } }));
   const tick = () => (t.host as unknown as { tick(): void }).tick();
   const reloads = collect(t.ctl.server, "reload.request");
   t.ctl.server.send({ t: "client.attach", clientId: "k1", client: { clientId: "k1" } });
@@ -846,6 +846,7 @@ test("code: workers in processes of their own never hold a reload (they're reatt
       join(agentDir, "sessions", "live", `test-${t.id}.json`),
       JSON.stringify({
         session: { pid: process.pid, sessionFile: t.path, sessionId: t.id },
+        v: 1,
         heartbeat: Date.now() + 60_000,
         presence: { workerCounts: { total: 1, working: 1 }, workers: [{ id: "ag_01", name: "w", status: "running", backend }] },
       }),

@@ -108,6 +108,7 @@ test("decodeWorkers names each worker's provider: the ref's, the catalog's, or c
 test("getSessionInsight returns this session's own live workers", async () => {
   const own = session("own-workers");
   writeFileSync(join(liveDir, `p${process.pid}-aaaaaaaa.json`), JSON.stringify({
+    v: 1,
     heartbeat: Date.now(),
     session: { sessionFile: own, pid: process.pid, mode: "rpc", status: "idle" },
     presence: { status: "idle", workers: [
@@ -152,6 +153,7 @@ test("no spend is counted here: a spent branch and a record with worker usage ca
     JSON.stringify({ type: "message", id: "m5", parentId: "m4", message: { role: "assistant", provider: "anthropic", model: "claude-opus-5", usage: null, content: [] } }), // no usage: skipped
   ].join("\n") + "\n");
   writeFileSync(join(liveDir, `p${process.pid}-bbbbbbbb.json`), JSON.stringify({
+    v: 1,
     heartbeat: Date.now(),
     session: { sessionFile: own, pid: process.pid, mode: "rpc", status: "idle" },
     presence: {

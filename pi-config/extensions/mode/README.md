@@ -261,7 +261,9 @@ Visuals on a question, and the document once, can carry a `visual`
 (`{kind, source}`, a `vis` drawing; at most 3 per alignment). A
 question has a topic, the ask, optional context and options (a label and its
 `tradeoff`: one plain line on what happens if the user picks it), a recommendation (choice and why) and, once answered, a decision
-(its text, `user` or `accepted-recommendation`, and when). Ids are never
+(its text, `user` or `accepted-recommendation`, and when). A question may also
+link to the findings it rests on (`basedOn`: `fN` ids) and the approach steps its
+answer shapes (`shapes`: `aN` ids); absent means none, as on every older document. Ids are never
 reused, so "q3" means one question for the document's life.
 
 One call applies a batch of ops to one document, atomically (one bad op fails
@@ -273,9 +275,11 @@ and refused in a remote session, whose files live on the target: create inline
 there; the file takes `technical`, and with Visuals the document's and each
 question's `visual`; with Visuals, a create or import that leaves the new
 alignment without a visual adds one line to its answer saying so), `add`, `edit` (a finding's,
-step's or technical note's `text`), `edit_question` (with Visuals, `visual`,
+step's or technical note's `text`), `edit_question` (`basedOn` and `shapes`
+replace the lists, `[]` removing one; with Visuals, `visual`,
 `null` removing it), `edit_rejected`, `edit_doc` (title, summary; with Visuals,
-`visual`), `remove`, `decide`, `accept`
+`visual`), `remove` (a removed finding or step leaves every question's links, and
+the answer names the questions that lost one), `decide`, `accept`
 (`qs`: the recommendation becomes the decision; never over a question already
 decided, which must be reopened first), `accept_all`, `reopen`,
 `drop_question` and `drop_alignment` (each with a `reason`), `status`
@@ -283,7 +287,10 @@ decided, which must be reopened first), `accept_all`, `reopen`,
 work request needs no alignment), `change_request` (the change-request mark:
 touches no document, takes an optional `note`, alone or before the call's other
 ops; answered "Marked as a change request."; only the settle nudge reads it, under Careful) and
-`get`. A field or op borrowed from
+`get`. A question's links are checked once the call's ops have run (so a create may
+link to its own findings and steps: `f1` is the first listed): an id that names no
+finding or step of the document refuses the call. A stored snapshot reads a stray
+link as none rather than refusing the document. A field or op borrowed from
 elsewhere gets a did-you-mean (`newText` → `text`, `why` → `reason`, op
 `delete` → `remove`, `create` with `fromFile` → `import`, a bare op without
 `{ops: [...]}`). The result is a compact echo of what is still open. Sessions

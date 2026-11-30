@@ -278,7 +278,7 @@ export async function runScenario(doc, { keep = false, afterBoot, log = () => {}
         const dir = join(server.agentDir, "sessions", "live");
         mkdirSync(dir, { recursive: true });
         const file = join(dir, `scenario-terminal-${terminals.length}.json`);
-        writeFileSync(file, JSON.stringify({ version: 2, session: { pid: process.pid, sessionFile: step.terminal }, heartbeat: Date.now() }));
+        writeFileSync(file, JSON.stringify({ v: 1, schemaVersion: 2, session: { pid: process.pid, sessionFile: step.terminal }, heartbeat: Date.now() }));
         terminals.push(file);
       } else if (step.write !== undefined) {
         const file = agentPath(server.agentDir, step.write);

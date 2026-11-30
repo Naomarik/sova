@@ -52,7 +52,7 @@ const file = (profiles: SubagentProfile[]): SubagentProfilesFile => ({ version: 
 test("subagent-profiles.ts imports only node built-ins and builtins-only siblings, so Sova's server can import it", () => {
 	const source = fs.readFileSync(fileURLToPath(new URL("./subagent-profiles.ts", import.meta.url)), "utf8");
 	const specifiers = [...source.matchAll(/^import\s[^;]*?from\s+"([^"]+)"/gm)].map((m) => m[1]);
-	assert.deepEqual([...new Set(specifiers.filter((s) => !s!.startsWith("node:")))].sort(), ["../claude-code/catalog.ts", "../mode/align-settings.ts", "../mode/delegate.ts", "../mode/spec.ts", "./builtin-profiles.ts", "./team-defaults.ts"]);
+	assert.deepEqual([...new Set(specifiers.filter((s) => !s!.startsWith("node:")))].sort(), ["../claude-code/catalog.ts", "../mode/align-settings.ts", "../mode/delegate.ts", "../mode/spec.ts", "../state-file/state-file.ts", "./builtin-profiles.ts", "./team-defaults.ts"]);
 });
 
 test("parse: a valid file round-trips; every error is collected, not the first", () => {

@@ -231,8 +231,11 @@ function QueueStrip(props: { projectId: string; view: MergeQueueView }) {
           <ToneChip tone="warn">Paused</ToneChip>
         </Show>
         <span class="pl-spacer" />
+        {/* Switched off: nothing runs, so nothing to start clean. */}
+        <Show when={!v().off}>
         <Show when={v().clean?.next} fallback={<button type="button" class="button button-sm" disabled={busy()} onClick={() => void clean()} title="The next run starts from an empty merge copy: nothing installed or built is reused.">Clean Run</button>}>
           <span class="text-caption pl-muted">Next run starts clean</span>
+        </Show>
         </Show>
       </div>
       <Show when={v().paused}>
@@ -248,7 +251,7 @@ function QueueStrip(props: { projectId: string; view: MergeQueueView }) {
         fallback={
           <div class="empty">
             <p class="empty-title">{v().recent.length ? `${v().recent.length} recent landings` : "Nothing landed yet"}</p>
-            <p class="empty-body">Nothing in the queue right now. A branch joins here when you press Land.</p>
+            <p class="empty-body">{v().off ? "Nothing in the queue: it is off for this project." : "Nothing in the queue right now. A branch joins here when you press Land."}</p>
           </div>
         }
       >
@@ -520,7 +523,7 @@ function RunDetail(props: { projectId: string; view: MergeQueueView; row: RunRow
               Open Logs
             </a>
           </Show>
-          <Show when={failed() && entry() && entry()!.state !== "landed"}>
+          <Show when={failed() && entry() && entry()!.state !== "landed" && entry()!.state !== "cancelled"}>
             <button type="button" class="button button-sm" disabled={cleaning()} onClick={() => void cleanThis()} title="Put it back in line and run it from an empty merge copy.">
               Clean Run
             </button>

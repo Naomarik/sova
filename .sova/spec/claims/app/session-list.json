@@ -234,7 +234,7 @@
       "§chat.worktrees/place"
     ],
     "authority": "accepted",
-    "evidence": "reviewed",
+    "evidence": "verified",
     "code": [
       "src/components/Sidebar.tsx",
       "shared/protocol.ts",
@@ -270,9 +270,9 @@
       "src/lib/branch-place.ts"
     ],
     "agreed": {
-      "by": "user",
-      "at": "2026-11-16T20:30Z",
-      "source": "pi-session:01a16fb8-66ef-7539-b91a-750e70105d42#d1428b4d"
+      "by": "naomarik",
+      "at": "2026-11-29T00:28Z",
+      "source": "pi-session:c87ee21a-51ee-41ce-afd9-0fea2fb2ad3d#7cbfcb5b"
     }
   },
   "§app.session-list/drop-overlay": {
@@ -364,12 +364,13 @@
       "src/lib/summary-diff.ts",
       "src/lib/summary-diff.test.ts",
       "src/lib/overseer.ts",
-      "src/lib/overseer.test.ts"
+      "src/lib/overseer.test.ts",
+      "server/state-stores.test.ts"
     ],
     "agreed": {
-      "by": "user",
-      "at": "2026-11-18T22:28Z",
-      "source": "pi-session:ef5674c8-a3ed-4137-8353-bc5db57a35a1#44aed81b"
+      "by": "naomarik",
+      "at": "2026-11-29T01:52Z",
+      "source": "pi-session:bbe9f0e6-3a09-4812-859f-3934e669df3d#b1d07c6a"
     }
   },
   "§app.session-list/group-picker": {
@@ -416,12 +417,13 @@
       "src/app.css",
       "server/session-feed.integration.test.ts",
       "server/sidebar-guide-lines.integration.test.ts",
-      "src/App.tsx"
+      "src/App.tsx",
+      "server/state-stores.test.ts"
     ],
     "agreed": {
-      "by": "omar",
-      "at": "2026-10-27T08:48Z",
-      "source": "pi-session:01a1735d-d92b-70d4-a656-e4521f0fd84f#d9c4dc3f"
+      "by": "naomarik",
+      "at": "2026-11-29T01:52Z",
+      "source": "pi-session:bbe9f0e6-3a09-4812-859f-3934e669df3d#b1d07c6a"
     }
   },
   "§app.session-list/guide-lines": {
@@ -735,12 +737,13 @@
       "src/lib/section-reveal.browser.test.ts",
       "src/components/Composer.tsx",
       "server/archived-sessions.ts",
-      "server/archived-sessions.test.ts"
+      "server/archived-sessions.test.ts",
+      "server/state-stores.test.ts"
     ],
     "agreed": {
-      "by": "user",
-      "at": "2026-11-17T18:25Z",
-      "source": "pi-session:db324931-6073-4928-bbcb-6efe7088a6cc#cd3727c2"
+      "by": "naomarik",
+      "at": "2026-11-29T01:51Z",
+      "source": "pi-session:bbe9f0e6-3a09-4812-859f-3934e669df3d#b1d07c6a"
     }
   },
   "§app.session-list/row-menu": {
@@ -801,12 +804,13 @@
       "server/session-titles.test.ts",
       "server/app.ts",
       "server/sessions-index.ts",
-      "server/fixed-names.test.ts"
+      "server/fixed-names.test.ts",
+      "server/state-stores.test.ts"
     ],
     "agreed": {
-      "by": "user",
-      "at": "2026-11-24T11:20Z",
-      "source": "pi-session:bba371e6-c04d-4cbe-88ff-2e14aab0de49#1a08fb1a"
+      "by": "naomarik",
+      "at": "2026-11-29T01:51Z",
+      "source": "pi-session:bbe9f0e6-3a09-4812-859f-3934e669df3d#b1d07c6a"
     }
   },
   "§app.session-list/spine": {

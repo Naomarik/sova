@@ -907,7 +907,8 @@ That reading is for the sessions a chat's Lookbook names, and changes nothing th
 | File gone, first load | View head, then `.empty.subagents-empty`: **Couldn't find this worker's transcript.** `{path}` is gone (an older native claude-code worker reads `Claude session {id}`). Nothing else changed. |
 | File gone after loading | Keep what's shown. `.banner-warn` in the banner slot: **This transcript's file is gone.** What's shown is up to `{HH:MM}`. |
 | Connection lost, retrying | Keep what's shown. `.banner-warn`: **Stopped watching. The connection dropped.** What's shown is up to `{HH:MM}`. Reconnecting… (§design.copy-deck/live-watch). Pulses stop |
-| Gave up | `.banner-error`: **Lost the connection to the Sova server.** Nothing in the session changed. Check `pnpm run dev:server` is running, then retry. · `Reconnect` |
+| Gave up (its tries ran out; coming back to the page tries again at once with fresh tries, so a reader who comes back sees it only once those run out too, §chat.transcript/instant-open) | `.banner-error`: **Lost the connection to the Sova server.** Nothing in the session changed. Check `pnpm run dev:server` is running, then retry. · `Reconnect` |
+| Back after 5+ minutes hidden, connection looking fine | The same as a drop: the view reconnects at once and its snapshot replaces what's shown; hidden for less, nothing happens (§chat.transcript/instant-open) |
 | Other load error | `.banner-error`: **Couldn't load this transcript.** The file at `{path}` wasn't changed. {server message} · `Retry` |
 
 A settled worker's transcript stays readable: Done, Failed and Stopped workers keep their rows

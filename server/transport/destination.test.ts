@@ -3,7 +3,7 @@
 // runs once at a time and Cancel can't run over it or take back what is in place.
 import "../testing/scratch-agent-dir";
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, readFileSync, renameSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, relative } from "node:path";
 import { test } from "node:test";
@@ -176,4 +176,28 @@ test("an arrival whose package was replaced while it pulled, then failed, stays 
   assert.equal(pulled.length, 2, "the new package was pulled too, by itself");
   assert.equal(pulled[1], "b".repeat(64));
   assert.match(readTransport(tid)?.needsYou?.reason ?? "", /won't serve/, "only the new package's own failure is said");
+});
+
+test("no chat arrives while the marker naming the chats folder can't be read: the offer is refused, nothing is made", async () => {
+  const { MARKER_FILE, resetHomesMemoForTests } = await import("../chat-homes/root");
+  const { resetStateFileForTest } = await import("../state-file");
+  const homes = process.env.SOVA_CHAT_HOMES;
+  const marker = join(stateRoot(), MARKER_FILE);
+  delete process.env.SOVA_CHAT_HOMES;
+  mkdirSync(stateRoot(), { recursive: true });
+  writeFileSync(marker, '{"v":1,"homes":"/some');
+  resetHomesMemoForTests();
+  try {
+    const tid = nextTid();
+    const res = await takeOffer({ id: "desk", label: "Desk" }, offer(tid, {}), "proof");
+    assert.equal(res.status, 409, JSON.stringify(res.body));
+    assert.match(JSON.stringify(res.body), /chat-homes\.json/);
+    assert.equal(readTransport(tid), null);
+    assert.equal(readFileSync(marker, "utf8"), '{"v":1,"homes":"/some');
+  } finally {
+    rmSync(marker, { force: true });
+    process.env.SOVA_CHAT_HOMES = homes;
+    resetHomesMemoForTests();
+    resetStateFileForTest();
+  }
 });

@@ -86,8 +86,9 @@ on where the chat is.
 
 | Where the chat is | Topics about this computer | Topics about the project |
 |---|---|---|
-| A project with a merge queue | Work | Work, by card and Land |
-| A project with no merge queue | Work | The chat or a worker works on a branch in a worktree, and the chat merges it on your word. Create says what's missing and offers **Set Up with a Chat** |
+| A project with a merge queue that's on | Work | Work, by card and Land |
+| A project with no merge queue yet | Work | The chat or a worker works on a branch in a worktree, names the branch when it's done, and the chat merges it when you ask. Create says there's no queue and offers **Set Up with a Chat** when it says where the chat is |
+| A project whose merge queue is off | Work | As with no queue: the chat names the branch and merges it when you ask. Create says the queue is off and offers no Land |
 | A folder that isn't a project | Work | Create says what's missing and offers **Add as Project** |
 | A folder that isn't in Git | Work | Create says project changes are made by hand |
 
@@ -133,8 +134,9 @@ carry (a mode's helper files, card types, drawing kinds, automation files, skill
 change to how the project runs goes by Land too when the project has checks, even as one file, because
 a card lands with no checks and Land runs them. The chat or a worker makes the change on a branch in a worktree,
 and the branch lands when you press Land, like any other, or when you type "land it" or "merge it" in the
-chat that owns it. With no merge queue the chat merges the same branch on that word, or on your plain
-agreement to its own offer to merge, and with no Git the change is made by hand.
+chat that owns it. Where the project's queue isn't set up or is off, there's no Land: the chat names the
+branch when it's done and merges it when you ask in your own words ("land it" included), and with no Git
+the change is made by hand.
 
 **Your OK** covers files on your computer that aren't settings: themes, personal skills, add-ons,
 rules and personas. Create shows the path and the whole change, then waits. Its instructions take only
@@ -145,7 +147,7 @@ Then the chat writes the file, or a worker outside any worktree does.
 ## What only you do
 
 - **Apply** is your own click, on Sova's page. No message to a chat stands for it.
-- **Land** is yours, as for every branch.
+- **Land** is yours, as for every branch, and shows only where the project's queue is set up and on.
 - **Approvals** that let something act later without asking pass only on your own click, as in every
   chat. See [what no script can do](/docs/extending/scripting/#what-no-script-can-do).
 - **Sign-ins and keys** never pass through Create. No card, file or message of Create's carries one.

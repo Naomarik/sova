@@ -9,9 +9,13 @@ import { buildView } from "./view";
 
 /**
  * Which repos the merge queue serves (al_1): a repo whose main checkout is the root of a project on Sova's
- * Projects list (not archived) AND whose merge setup is done (the target head's .sova/project.json declares
- * checks, or is there and doesn't parse). Every way into the queue asks this one rule; every other repo merges
- * plainly. It reads Git and the definition only: answering never creates a queue or its records.
+ * Projects list (not archived), whose queue is switched on on this computer (switch.ts), AND whose merge setup is
+ * done (the target head's .sova/project.json declares checks, or is there and doesn't parse). Every way into the
+ * queue asks this one rule; every other repo merges plainly. It reads Git, the definition and the switch only:
+ * answering never creates a queue or its records.
+ *
+ * A repo stands in one of four ways (standing()): not a listed project, listed with its queue not set up, listed
+ * with its queue switched off (whatever its setup: an off queue never reads "not set up"), or served.
  *
  * The answer reaches chats through `<state root>/merge-served.json` (pi-config/extensions/worktrees/served.ts reads
  * it), written here only, atomically, whenever its content changes.
@@ -21,6 +25,12 @@ export { SERVED_FILE_NAME, type ServedData, servedKey };
 
 /** What an unserved repo's go-ahead or queue request is answered, exactly. */
 export const NOT_SERVED = "not a project the merge queue serves: merge it into main from the chat";
+
+/** What a request to the queue of a project whose queue is switched off is answered (every verb but its status). */
+export const QUEUE_OFF = "The merge queue is off for this project: turn it on in Settings → Merge Queue first.";
+
+/** How a repo stands with the merge queue: not a listed project, listed and not set up, switched off, or served. */
+export type QueueStanding = "unlisted" | "unset" | "off" | "on";
 
 type DefinitionAt = (root: string, ref: string) => Promise<{ def: ProjectDef | null; error: string | null }>;
 
@@ -56,6 +66,14 @@ export interface ServedDeps {
   /** How long one root's setup answer is kept (default 2 s). */
   ttlMs?: number;
   now?: () => number;
+  /** The queue of a listed root is switched on on this computer (switch.ts QueueSwitch.isOn). Default: on. */
+  switchedOn?: (root: string) => boolean;
+  /** The queue's own records of a root, read without making a queue (store.ts QueueStore.read): the off view's
+   *  Landed history. Absent: none shown. */
+  recordsOf?: (root: string, defaults: { project: string; target: string }) => import("./store").QueueFile | null;
+  /** The branch the worktree tool merges `root`'s branches into when no queue serves it (wire.ts toolTarget): the off
+   *  view names it, so the off line and the chat's plain merge name the same branch. Absent: the queue's target. */
+  plainTarget?: (root: string) => Promise<string | undefined>;
 }
 
 export interface SetupOf {
@@ -109,6 +127,28 @@ export class ServedRule {
     return this.listedRoots().includes(servedKey(root));
   }
 
+  /** `root` is a listed project whose queue is switched off on this computer (its setup whatever it is). */
+  isOff(root: string): boolean {
+    if (!root || !this.isListed(root)) return false;
+    try {
+      return this.deps.switchedOn ? !this.deps.switchedOn(servedKey(root)) : false;
+    } catch {
+      return false;
+    }
+  }
+
+  /** How `root` stands: "unlisted", "unset" (listed, not set up), "off" (listed, switched off) or "on" (served). A
+   *  setup that can't be read reads "unset", as servedTarget then refuses. */
+  async standing(root: string): Promise<QueueStanding> {
+    if (!root || !this.isListed(root)) return "unlisted";
+    if (this.isOff(root)) return "off";
+    try {
+      return (await this.setupOf(root)).setUp ? "on" : "unset";
+    } catch {
+      return "unset";
+    }
+  }
+
   /** The repo's merge setup, read from Git (cached briefly; never creates a queue). */
   setupOf(root: string): Promise<SetupOf> {
     const key = servedKey(root);
@@ -131,7 +171,7 @@ export class ServedRule {
 
   /** The target the queue lands `root` into when it serves `root`; null: not served. */
   async servedTarget(root: string): Promise<string | null> {
-    if (!root || !this.isListed(root)) return null;
+    if (!root || !this.isListed(root) || this.isOff(root)) return null;
     try {
       const s = await this.setupOf(root);
       return s.setUp ? s.target : null;
@@ -154,14 +194,27 @@ export class ServedRule {
     return out;
   }
 
-  /** The Merge Queue tab's view of a listed project the queue doesn't serve yet: no entries, `served: false`, its
-   *  declared checks. Built from Git alone: answering it makes no queue and writes no record (a4). */
+  /** The Merge Queue tab's view of a listed project the queue doesn't serve: no entries in line, `served: false`, its
+   *  declared checks. A switched-off project's says `off` and keeps its Landed history from the records. Built from
+   *  Git and the records alone: answering it makes no queue and writes no record (a4). */
   async bareView(root: string, now: number = this.now()): Promise<MergeQueueView> {
     const key = servedKey(root);
     const s = await this.setupOf(key);
-    const q = { v: 1 as const, project: this.projectIdOf(key) ?? key, root: key, target: s.target, entries: [], landed: [], heads: {}, machineTries: {}, seq: 0 };
+    const off = this.isOff(key);
+    const project = this.projectIdOf(key) ?? key;
+    const target = (off ? await this.deps.plainTarget?.(key).catch(() => undefined) : undefined) ?? s.target;
+    const empty = { v: 1 as const, project, root: key, target, entries: [], landed: [], heads: {}, machineTries: {}, seq: 0 };
+    const kept = off ? (() => {
+          try {
+            return this.deps.recordsOf?.(key, { project, target }) ?? null;
+          } catch {
+            return null;
+          }
+        })() : null;
+    // Off: only what landed shows (nothing waits in an off queue); its runs aren't read.
+    const q = kept ? { ...empty, entries: kept.entries.filter((e) => e.state === "landed") } : empty;
     const v = buildView({ q, root: key, current: null, checks: s.checks, review: false, head: s.head, takesMs: null, now, readRun: () => null, served: false });
-    return { ...v, ...(s.invalid ? { invalid: s.invalid } : {}) };
+    return { ...v, ...(s.invalid ? { invalid: s.invalid } : {}), ...(off ? { off: true as const } : {}) };
   }
 
   /** Forget cached setups (a setup ran, or the list changed). */
@@ -214,7 +267,9 @@ export function startServedWriter(
     running = (async () => {
       try {
         const roots = await rule.servedRoots();
-        opts.onRoots?.(roots, writeServedFile(file, roots));
+        // Written whether or not anyone listens (an optional call would skip its arguments).
+        const written = writeServedFile(file, roots);
+        opts.onRoots?.(roots, written);
       } catch (err) {
         (opts.log ?? console.warn)(`[merge-queue] served roots: ${err instanceof Error ? err.message : err}`);
       }
@@ -252,11 +307,12 @@ export function setServedRule(r: ServedRule | null): void {
 async function defaultRule(): Promise<ServedRule> {
   if (current) return current;
   const [{ listProjects }, { definitionAt }, { checksOf }] = await Promise.all([import("../projects/spaces"), import("../project-services/deploy-recipe"), import("./checks")]);
-  current ??= new ServedRule({ listed: () => listProjects(), definitionAt: (root, ref) => definitionAt(root, ref), checksOf });
+  const { queueSwitch } = await import("./switch");
+  current ??= new ServedRule({ listed: () => listProjects(), definitionAt: (root, ref) => definitionAt(root, ref), checksOf, switchedOn: (root) => queueSwitch().isOn(root) });
   return current;
 }
 
-/** The rule: `root` (a main checkout) is on the Projects list and its merge setup is done. */
+/** The rule: `root` (a main checkout) is on the Projects list, its queue is switched on and its merge setup is done. */
 export async function servedByQueue(root: string): Promise<boolean> {
   return (await defaultRule()).served(root);
 }
@@ -277,7 +333,7 @@ export const servedLine = (root: string, target: string): string =>
 
 /** Any other repo's landing line. */
 export const unservedLine = (root: string): string =>
-  `Landing note for ${root}: no merge queue here. When the user asks to land or merge a branch, commit what's left and merge it into the main branch yourself (worktree merge, or worktree land on their typed "land it").`;
+  `Landing note for ${root}: no merge queue here. Never ask the user to land or merge a branch, and never tell them what to type or press for it. When work on a branch is finished, end by saying where it is: the branch and its commits. When the user asks in their own words to merge a branch ("land it" included), commit what's left and merge it into the main branch yourself (worktree merge, or worktree land on their typed "land it").`;
 
 export interface LandingNoteDeps {
   /** The main-checkout roots of the git repos a chat works in (its cwd's, its tracked worktrees'); null: a chat

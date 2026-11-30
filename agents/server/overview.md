@@ -158,6 +158,38 @@ nothing heavy) and writes `<state root>/stalls/stalls.jsonl`, 1 MiB then rotated
 - The watcher follows imports, and `stall-recorder-worker.ts` is loaded by URL: the dev watcher
   doesn't restart on an edit to it alone.
 
+### State files (`server/state-file.ts`)
+
+The server's saved state files (lists, marks, registries, records under the state root) are read and
+written through `server/state-file.ts` (node built-ins only). New code uses it; never a hand-rolled
+temp + rename, and never a fixed temp name such as `${file}.tmp` (two writers collide on it, and a
+crash's leftover blocks the next write).
+
+- **Read with `readStore(file, parse, {label})`.** `parse` gets the parsed JSON and judges its shape:
+  `{ok:true, value, dropped?}`, `{ok:false, why}` (damaged) or `{ok:false, why, newer:true}` (a version
+  this code doesn't know). The outcomes: missing → start empty; ok → use it; damaged (not JSON, or the
+  wrong shape) → the file is renamed aside to `<file>.damaged-<ms>`, logged once, and the store starts
+  fresh; newer, or unreadable now (EACCES, EIO, a folder at the path) → left untouched, and writes to it
+  throw `StoreBlockedError` until a later read succeeds. A file with entries skipped (`dropped`) is
+  copied aside once, before the first write over it. `quarantine:false` leaves a damaged file in place
+  and refuses writes (the Chats folder pointer). The refusals are per process (`storeBlocked(file)`).
+- **Never write an empty store over a file the read refused**: assign the store's memory only after its
+  write returns, and let a `StoreBlockedError` reach the route (its error answer, with the error's sentence), not a silent
+  default.
+- **Write with `writeStoreAtomic` / `writeJsonStore`**: a temp `<file>.<pid>.<8 hex>.tmp` beside the
+  target, then a rename. No fsync (`durable: true` exists; nothing passes it). The rename puts a new file
+  in place, so the old mode isn't kept: a private file passes `mode: 0o600` on every write.
+- **Create a file that must not exist yet with `createFileExclusive`** (new session files): a dot-named
+  temp in the same folder, hard-linked into place, EEXIST when the target exists; a crash leaves no torn
+  target. Where links are refused it falls back to an exclusive create.
+- A file kept aside is reported in the server log only (`[state] <label>: …`): no screen, route or
+  health field shows it.
+- `pi-config/extensions/state-file/state-file.ts` is the write half's copy for extensions (pi-config
+  imports nothing from Sova). `pi-config/extensions/state-file/parity-cases.json` is the behaviour both
+  copies must share, run by `parity.ts` from both copies' tests; change the two together.
+- Tests inject a file-system failure with `setStateFileIoForTest` and forget the per-process memory with
+  `resetStateFileForTest`.
+
 ### Mesh areas (§mesh/compatibility)
 
 - `shared/wire-areas.ts` and `.json` hold one version number per area. Hosts match on an area only when
@@ -184,6 +216,7 @@ nothing heavy) and writes `<state root>/stalls/stalls.jsonl`, 1 MiB then rotated
 | a Bun workaround (`server/runtime-quirks.ts`) | its row in docs/bun-quirks.md (version, issue, canary, repro) |
 | `bun` in `mise.toml` | `scripts/bun-release.txt` checksum lines; `mise trust <worktree>` |
 | `scripts/dev-server.mjs` watch set | this guide's watcher paragraph and the extensions guide's "not watched" list |
+| `server/state-file.ts`'s write half (temp naming, mode, durable, failure cleanup) | `pi-config/extensions/state-file/state-file.ts` the same way, and a case in its `parity-cases.json` |
 | `shared/protocol.ts` | coordinate with the frontend first; `shared/wire-v1.ts` if v1 frames are affected |
 | a type an area covers (`AREA_ROOTS` in `server/testing/wire-shape.ts`) | declare it in `shared/wire-areas.json` as compatible or breaking; a breaking one replaces `src/lib/wire-samples/` |
 | anything in `server/**` or `shared/**` | say the live server needs a restart (AGENTS.md); the merge thread does it after the landing |

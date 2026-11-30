@@ -250,7 +250,7 @@ const workDir = () => { const d = join(root, "work"); mkdirSync(d, { recursive: 
 /** A session file a terminal holds open (this test's parent process stands in for the TUI). */
 function liveSession(): [string, string] {
   const s = session();
-  writeFileSync(join(agentDir, "sessions", "live", `p-${s[1]}.json`), JSON.stringify({ session: { pid: process.ppid, sessionFile: s[0], mode: "tui" }, presence: { status: "idle" } }));
+  writeFileSync(join(agentDir, "sessions", "live", `p-${s[1]}.json`), JSON.stringify({ v: 1, session: { pid: process.ppid, sessionFile: s[0], mode: "tui" }, presence: { status: "idle" } }));
   return s;
 }
 const sessionArg = (c: CommandEntry, which: [string, string]) => (c.sessionKey === "id" ? which[1] : which[0]);
@@ -332,6 +332,7 @@ const VALIDATE_ONLY: Record<string, string> = {
   "project.merge-queue.settings.cancel": "a valid call needs the server's merge queue started on a git project, which the unit tier's app doesn't start",
   "project.merge-queue.update-local-main": "a valid call needs the server's merge queue started on a git project with an origin, which the unit tier's app doesn't start",
   "project.merge-queue.discard-branch": "a valid call is the page's own click, which the fuzz's in-process caller never is; the act is driven in server/worktree-remove-discard*.test.ts",
+  "project.merge-queue.switch.set": "a valid call is the page's own click, which the fuzz's in-process caller never is; the act is driven in server/merge-queue/queue-switch.test.ts",
   "project.merge-queue.request.publish": "a valid call needs a queue entry checked and waiting for its request's text, which the unit tier's app doesn't start",
   "project.merge-queue.dry-run.start": "a valid call needs the server's merge queue started on a git project with a setup branch, which the unit tier's app doesn't start; driven in server/merge-queue/setup-trial.test.ts",
   "project.merge-queue.dry-run.stop": "a valid call needs a dry run running or waiting in a started queue, which the unit tier's app doesn't start; driven in server/merge-queue/setup-trial.test.ts",

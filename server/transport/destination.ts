@@ -14,7 +14,7 @@ import { Pulls, TransferError } from "../mesh/links-transfer";
 import { tarMembers } from "../mesh/tar-list";
 import { stateRoot, agentRoot } from "../state-root";
 import { markOwned } from "../write-guard";
-import { chatHome, HOME_FILE, homesRoot } from "../chat-homes/root";
+import { chatHome, HOME_FILE, homesPointerProblem, homesRoot } from "../chat-homes/root";
 import { registerArrivedHome } from "../chat-homes/place";
 import { homeArrived } from "../chat-homes/records";
 import { GROUP_ASSIGN_FIELD } from "../session-groups";
@@ -165,6 +165,9 @@ export async function takeOffer(from: { id: string; label: string }, raw: string
   if (why) return ok({ error: why }, 400);
   const placeWhy = placesRefusal(resolve(b.folder), b.trees, b.repoRel);
   if (placeWhy) return ok({ error: placeWhy }, 400);
+  // A chat arrives as a new home: none is made while the marker naming the homes folder can't be read.
+  const pointer = homesPointerProblem();
+  if (pointer) return ok({ error: pointer }, 409);
   if (b.mode === "move" && existsSync(chatHome(b.chat.id))) return ok({ error: "This device still holds a copy of this chat (its Moved row). Delete that here first." }, 409);
   createTransport({
     tid: b.tid,

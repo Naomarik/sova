@@ -339,6 +339,23 @@ test("a pi-session source resolves in a Sova chat's home: under SOVA_CHAT_HOMES_
   assert.deepEqual(codes(agreeEnv(root3, { SOVA_CHAT_HOMES_ROOT: "homes" }, "--source", "pi-session:h1#u1")), ["agree-source-unresolved"], "a relative root");
 });
 
+// A marker that can't be used is said, never read as none: the default folder may be a stale copy after a Chats folder move.
+test("a damaged chat-homes.json is reported, and the default homes folder is not searched in its place", () => {
+  for (const bytes of ['{"v":1,"homes":"/somewhere', JSON.stringify({ v: 2, homes: "/somewhere" })]) {
+    const root = project();
+    decided(root, "talk");
+    const fallback = join(root, "home", ".local", "state", "sova", "chats", createHash("sha256").update(join(realpathSync(root), "home", ".pi", "agent", "sova")).digest("hex").slice(0, 12));
+    piSession(join(fallback, "h1"), "2026-10-19T00-00-00-000Z_h1.jsonl", "h1", [["u1", "message", "user"]], "sessions");
+    write(root, "home/.pi/agent/sova/chat-homes.json", bytes);
+    const a = agreeEnv(root, {}, "--source", "pi-session:h1#u1");
+    assert.deepEqual(codes(a), ["agree-source-unresolved"], `not found in the default folder: ${JSON.stringify(a)}`);
+    assert.match(JSON.stringify(a), /chat-homes\.json/, "the refusal names the pointer");
+    assert.match(JSON.stringify(a), /homes were not searched/);
+    // pi's own sessions still resolve beside it
+    assert.equal(agreeEnv(root, {}, "--source", "pi-session:s1#e7").exit, 0);
+  }
+});
+
 test("a worker (SPEC_AGREE_GIVEN set by the spawn path) given no reference refuses any --source; given one, it stamps that", () => {
   const root = project();
   decided(root, "talk");

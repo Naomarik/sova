@@ -49,6 +49,7 @@ test("each state's actions: none of them writes into the chat, and none is a Sen
     assert.deepEqual(cardActions(card({ state: "needs-fix", settled })), [], `settled ${settled}: nothing the queue would refuse`);
   assert.deepEqual(cardActions(card({ state: "landed" })), []);
   assert.deepEqual(cardActions(card({ state: "landed", newerCommits: 1 })), ["land-again"], "Land Again stays for work after landing");
+  assert.deepEqual(cardActions(card({ state: "landed", newerCommits: 1, off: true })), [], "its queue switched off: no Land Again");
   // The retired words are on no card in any state.
   const all = (["queued", "checking", "conflict", "behaviour-differs", "review-flagged", "unattributed", "drafts-changed", "needs-fix", "with-chat", "needs-user", "landed", "cancelled"] as const).flatMap((state) => cardActions(card({ state, newerCommits: 2 })).map(cardActionLabel));
   for (const gone of ["Send Back", "Send Back to Chat", "Land This Commit Again", "Land Newest Commit"]) assert.ok(!all.includes(gone), gone);

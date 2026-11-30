@@ -3,7 +3,7 @@ import type { EffectiveModel, MergeQueueSettings, MergeSettingsChange, MergeSett
 import { parseChange, SettingsEditError } from "./settings-edit";
 import { effectiveModel, liveModelCheck, type ModelCheck, parseChoice, writeModels } from "./models";
 import { pageOnlyRefusal } from "../page-only";
-import { NOT_SERVED } from "./served";
+import { NOT_SERVED, QUEUE_OFF } from "./served";
 import { setQueueCardPort } from "./card-port";
 
 /**
@@ -29,10 +29,13 @@ export interface SettingsQueue {
   heldByRelease?(): string | undefined;
 }
 
+/** A listed project the queue doesn't serve: not set up, or (`off`) switched off on this computer. */
+export type Unserved = { unserved: string; off?: true };
+
 export interface SettingsRouteDeps {
-  /** The project's queue when the queue serves it; `{unserved: root}` for a listed project it doesn't serve yet (no
-   *  queue is made for it); null: no such project. */
-  queueOf(projectId: string): Promise<SettingsQueue | { unserved: string } | null>;
+  /** The project's queue when the queue serves it; `{unserved: root}` for a listed project it doesn't serve (no queue
+   *  is made for it; `off`: its queue is switched off on this computer); null: no such project. */
+  queueOf(projectId: string): Promise<SettingsQueue | Unserved | null>;
   /** A not-yet-served project's settings, made without a queue (settings.ts bareSettings); null: nothing to read. */
   bareSettings(root: string): Promise<MergeQueueSettings | null>;
   modelCheck: ModelCheck;
@@ -67,7 +70,7 @@ export function registerMergeSettingsRoutes(app: Hono<any>, deps: SettingsRouteD
   // A write needs a queue the project is served by: before Initialize there is none, and none is made.
   const queue = async (c: Context): Promise<SettingsQueue> => {
     const q = await found(c);
-    if ("unserved" in q) throw Object.assign(new Error(NOT_SERVED), { code: "unsupported" });
+    if ("unserved" in q) throw Object.assign(new Error(q.off ? QUEUE_OFF : NOT_SERVED), { code: "unsupported" });
     return q;
   };
   const guard = (c: Context) => {
@@ -89,7 +92,7 @@ export function registerMergeSettingsRoutes(app: Hono<any>, deps: SettingsRouteD
       if (!("unserved" in q)) return q.settings();
       const s = await deps.bareSettings(q.unserved);
       if (!s) throw Object.assign(new Error("the project's target has no commit yet"), { code: "not-found" });
-      return s;
+      return q.off ? { ...s, off: true as const } : s;
     }),
   );
 
@@ -147,15 +150,19 @@ export function registerMergeSettingsRoutes(app: Hono<any>, deps: SettingsRouteD
   );
 }
 
-/** A listed root's queue for these routes: loaded only when the queue serves it (the served rule); else unserved. */
-export async function settingsQueueOf(root: string | null, d: { served: (root: string) => Promise<boolean>; queues: { get(root: string): Promise<SettingsQueue> } }): Promise<SettingsQueue | { unserved: string } | null> {
+/** A listed root's queue for these routes: loaded only when the queue serves it (the served rule); else unserved, and
+ *  `off` when its queue is switched off. */
+export async function settingsQueueOf(root: string | null, d: { served: (root: string) => Promise<boolean>; isOff?: (root: string) => boolean; queues: { get(root: string): Promise<SettingsQueue> } }): Promise<SettingsQueue | Unserved | null> {
   if (!root) return null;
+  if (d.isOff?.(root)) return { unserved: root, off: true };
   return (await d.served(root)) ? d.queues.get(root) : { unserved: root };
 }
 
-/** Known to have no queue, never a guess: no queues running, or a setup that can't be read, says false. */
+/** Known to have no queue, never a guess: no queues running, or a setup that can't be read, says false. A queue
+ *  switched off is no missing queue: false (nothing offers to set it up). */
 export async function noQueueOf(q: unknown, setUp: (root: string) => Promise<boolean>): Promise<boolean> {
   if (!q || typeof q !== "object" || !("unserved" in q)) return false;
+  if ((q as Unserved).off) return false;
   return setUp((q as { unserved: string }).unserved).then((done) => !done, () => false);
 }
 
@@ -169,7 +176,8 @@ export function registerLiveMergeSettingsRoutes(app: Hono<any>): void {
     try {
       root = listProjects().find((p) => p.id === id && !p.archived)?.root ?? null;
     } catch {}
-    return settingsQueueOf(root, { served: async (r) => (await servedRule()).served(r), queues: qs });
+    const rule = await servedRule();
+    return settingsQueueOf(root, { served: (r) => rule.served(r), isOff: (r) => rule.isOff(r), queues: qs });
   };
   const modelCheck = liveModelCheck();
   registerMergeSettingsRoutes(app, {
@@ -191,6 +199,10 @@ export function registerLiveMergeSettingsRoutes(app: Hono<any>): void {
   setQueueCardPort({
     settings: async (id) => (await (await served(id))?.settings()) ?? null,
     noQueue: async (id) => noQueueOf(await queueOf(id), async (root) => (await (await import("./served")).servedRule()).setupOf(root).then((s) => s.setUp)),
+    queueOff: async (id) => {
+      const q = await queueOf(id).catch(() => null);
+      return !!q && "unserved" in q && !!q.off;
+    },
     save: async (id, changes) => (await servedOrThrow(id)).saveSettings(changes),
     async models(id, patch) {
       const q = await servedOrThrow(id);

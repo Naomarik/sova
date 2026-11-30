@@ -101,6 +101,7 @@ const DOORS = {
   linkTrust: "Only the user lets an extension link computers without asking. Ask them to turn it on in Settings → Extensions. Nothing changed.",
   shareLink: "Only the user shares a session by public link. Ask them to do it from the Sharing tab in that chat's Session detail. Nothing was shared.",
   previewLink: "Only the user makes or extends a preview link. Ask them to do it on the project page's Previews card. Nothing was changed.",
+  openLink: "Only the user's own click on a link in Sova's page opens it in their browser. Nothing was opened.",
 } as const;
 export type YourClickDoor = keyof typeof DOORS | { projectTool: string } | { cardsOf: string };
 

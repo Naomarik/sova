@@ -204,36 +204,52 @@ test("DOM: a visual sits under the summary (the document's) or under the questio
   assert.ok(!draw(AlignDocCard, { doc: doc() }).includes("align-visual"), "none without one");
 });
 
-test("DOM: a question's links — a chip row after its ask and context, before its options; waits-on chips only on steps an open question shapes", () => {
+test("DOM: a question's links — one closed line after its ask and context, before its options, opening to a read-only panel; one muted waits-on pill per step an open question shapes", () => {
   const base = doc();
   const q = base.questions[0]!;
   const AT = "2026-02-01T00:00:00.000Z";
   const linked = doc({
     findings: [
       { id: "f1", text: "Idle runs cost more than they return." },
-      { id: "f2", text: "Most runs finish in a minute." },
+      { id: "f2", text: "Most runs finish in a `minute`." },
+    ],
+    approach: [
+      { id: "a1", text: "Measure a week of runs first." },
+      { id: "a2", text: "Then cap the rate per **project**, not per session." },
+      { id: "a3", text: "Report the cap." },
     ],
     questions: [
-      { ...q, context: "Runs cost money.", basedOn: ["f1", "f9"], shapes: ["a2"] },
+      { ...q, context: "Runs cost money.", basedOn: ["f1", "f9", "f2"], shapes: ["a2"] },
       { id: "q4", topic: "Settled", ask: "Which?", recommendation: { choice: "B", why: "w" }, decision: { text: "B", by: "user", at: AT }, basedOn: ["f2"], shapes: ["a1"] },
+      { id: "q5", topic: "Window", ask: "Over what window?", recommendation: { choice: "1 h", why: "w" }, shapes: ["a2", "a3"] },
     ],
   });
   const html = draw(AlignDocCard, { doc: linked });
-  const row = html.indexOf('class="align-q-links"');
-  assert.ok(row > html.indexOf('class="align-q-context"') && row < html.indexOf('class="align-q-options"'), "after the context, before the options");
-  const open = between(html, 'class="align-q-links"', 'class="align-q-options"');
-  assert.match(open, /based on<\/span>[\s\S]*aria-label="Finding f1"[^>]*>f1<\/button>/);
-  assert.ok(!open.includes("f9"), "an id the document lacks draws no chip");
-  assert.match(open, /shapes<\/span>[\s\S]*aria-label="Approach step a2"[^>]*>a2<\/button>/);
-  assert.match(open, /role="dialog"[\s\S]*Finding f1[\s\S]*Idle runs cost more than they return\./, "the popover holds the label and the full text");
-  // The settled question keeps its row, inside its fold.
+  const line = html.indexOf('class="disclosure align-q-links"');
+  assert.ok(line > html.indexOf('class="align-q-context"') && line < html.indexOf('class="align-q-options"'), "after the context, before the options");
+  const open = between(html, 'class="disclosure align-q-links"', 'class="align-q-options"');
+  assert.match(open, /^class="disclosure align-q-links">/, "closed on render: no open attribute");
+  assert.match(between(open, "<summary", "</summary>"), /icon-twist[\s\S]*Based on 2 findings · shapes 1 step/, "the twist and the line, counting only ids the document holds");
+  const panel = open.slice(open.indexOf("align-q-links-panel"));
+  assert.match(panel, /Based on<\/p>[\s\S]*align-item-id">f1<\/span><span class="align-q-links-text">Idle runs cost more than they return\.<\/span>[\s\S]*align-item-id">f2<\/span><span class="align-q-links-text">Most runs finish in a <code>minute<\/code>\.<\/span>[\s\S]*Shapes<\/p>[\s\S]*align-item-id">a2<\/span><span class="align-q-links-text">Then cap the rate per <strong>project<\/strong>, not per session\.<\/span>/, "each group's items in order, with their full text");
+  assert.ok(!open.includes("f9"), "an id the document lacks is left out");
+  assert.ok(!/<button|popover|tabindex/.test(panel), "nothing in the panel is pressable");
+  // The settled question keeps its line, inside its fold.
   const fold = html.slice(html.indexOf('<details class="align-q-fold"'));
-  assert.match(fold, /class="align-q-body"[\s\S]*class="align-q-links"[\s\S]*aria-label="Finding f2"/);
-  // Only the open question's step waits: a2 has the chip, a1 (shaped by the decided q4) has none.
+  assert.match(fold, /class="align-q-body"[\s\S]*class="disclosure align-q-links"[\s\S]*Based on 1 finding · shapes 1 step/);
+  assert.equal(html.match(/class="disclosure align-q-links"/g)?.length, 3, "one line per linked question");
+  assert.match(html, /Shapes 2 steps/, "a question with only steps names only them");
+  // Each waiting step has one quiet pill naming its open questions in order; a1 (only the decided q4) has none.
   const steps = between(html, "align-approach-list", "</ul>");
-  assert.equal(steps.match(/class="align-link align-link-warn"/g)?.length, 1);
-  assert.match(steps, /a2<\/span><span class="align-approach-text">[\s\S]*waits on q3<\/button>/);
-  assert.match(steps, /Go To q3/);
-  // No links, nothing new: the plain card draws no row and no chip.
-  assert.ok(!draw(AlignDocCard, { doc: base }).includes("align-link"));
+  assert.equal(steps.match(/class="align-link"/g)?.length, 2, "one pill per waiting step");
+  assert.ok(!/align-link-warn|data-lit/.test(html), "no warn tone, no lit step");
+  const a1 = between(steps, ">a1<", ">a2<");
+  assert.ok(!a1.includes("align-link"), "a step shaped only by a decided question waits on nothing");
+  const a2 = between(steps, ">a2<", ">a3<");
+  assert.match(a2, /aria-label="Waits on q3, q5"[^>]*>waits on q3, q5<\/button>/);
+  assert.match(a2, /Waits on q3: Pace limit[\s\S]*How often may it start a run on its own\?[\s\S]*Go To q3[\s\S]*Waits on q5: Window[\s\S]*Over what window\?[\s\S]*Go To q5/, "the popover lists each question with its own Go To");
+  assert.match(steps.slice(steps.indexOf(">a3<")), /aria-label="Waits on q5"[^>]*>waits on q5<\/button>/);
+  // No links, nothing new: the plain card draws no line and no pill.
+  const plain = draw(AlignDocCard, { doc: base });
+  assert.ok(!plain.includes("align-link") && !plain.includes("align-q-links"));
 });

@@ -24,8 +24,9 @@ import { adoptTunnels, configureTunnels, ensureTunnel, onTunnelChanged, recorded
  * - **Tell pages.** Every tunnel change, a setting save and a cloudflared download publish the page
  *   event (`public_links_changed`), so a page re-reads GET /api/public-links.
  *
- * The listener binds for a tunnel only through tunnel-core's shareTarget (bindForTunnel), and lets
- * go once no tunnel is left.
+ * The listener binds for a tunnel only through tunnel-core's shareTarget (bindForTunnel, which picks the
+ * port by tunnel: Free and previews where it is bound, Account and its candidate exactly sharePort), and
+ * lets go once no tunnel is left.
  */
 
 const SHARE = { kind: "share" } as const;
@@ -147,7 +148,7 @@ export async function startTunnelWiring(opts: TunnelWiringOptions = {}): Promise
   publish = opts.publish ?? (() => {});
   now = opts.now ?? (() => Date.now());
   configureTunnels({
-    shareTarget: (recorded) => bindForTunnel(recorded, readPublicLinks(env)),
+    shareTarget: (recorded, key) => bindForTunnel(recorded, readPublicLinks(env), key),
     shareWanted: () => shareWanted(),
     shareMode: () => (route() === "account" ? "account" : "quick"),
     // An Account candidate's tunnel runs only for its Verify (public-links-routes.ts), never by itself.

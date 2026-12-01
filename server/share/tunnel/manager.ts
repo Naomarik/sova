@@ -85,10 +85,10 @@ export interface TunnelDeps {
   chooseDriver(): Promise<DriverId>;
   driver(id: DriverId, mode: TunnelMode): Driver;
   resolveCloudflared(): Promise<CloudflaredFound>;
-  /** Binds the share listener and answers its loopback port; `recorded` must be bound exactly. Idempotent.
-      The only target of every tunnel, share and preview alike (the edge picks a preview by Host): a tunnel
-      never points at an app's own port or at Sova's app. */
-  shareTarget(recorded: number | null): Promise<number>;
+  /** Binds the share listener for the tunnel `key` and answers its loopback port (`recorded`: the port its
+      last run pointed at). Idempotent. The only target of every tunnel, share, preview and candidate alike
+      (the edge picks a preview by Host): a tunnel never points at an app's own port or at Sova's app. */
+  shareTarget(recorded: number | null, key: TunnelKey): Promise<number>;
   /** Free tunnels may run: SOVA_QUICK_TUNNEL isn't off and Turn On was clicked (§mesh.tunnel/turn-on). */
   quickAllowed(): boolean;
   /** The share tunnel is still wanted (a live link, or route account): decides restarts on its own. */
@@ -260,7 +260,7 @@ export class TunnelManager {
     const old = e.rec;
     let targetPort: number;
     try {
-      targetPort = await deps.shareTarget(old?.targetPort ?? e.lastTarget);
+      targetPort = await deps.shareTarget(old?.targetPort ?? e.lastTarget, e.key);
     } catch (err) {
       return this.failStart(e, `The share listener couldn't be opened: ${(err as Error).message}`);
     }

@@ -2,11 +2,20 @@
   "§app/extension-dialogs": {
     "kind": "surface",
     "authority": "accepted",
-    "evidence": "unreviewed",
+    "evidence": "reviewed",
     "notOwned": [
       "§app.harness/session-open",
       "§app.overseer/dialog-answers",
       "§app/extensions"
-    ]
+    ],
+    "code": [
+      "src/components/ChatView.tsx",
+      "src/lib/frame-size.ts"
+    ],
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-12-01T20:37Z",
+      "source": "pi-session:bbe9f0e6-3a09-4812-859f-3934e669df3d#d69ca7a9"
+    }
   }
 }

@@ -10,7 +10,9 @@ Use the same `.modal` shell, titled with the request's title.
 | `input` | A `.field` with a label | `Submit` primary and `Cancel` ghost |
 
 `Esc` or Cancel sends `ui_response` with `value: null`. Dialogs never stack: a new request while
-one is open queues behind it.
+one is open queues behind it. An answer over the message limit (§chat.composer/message-limit, a
+pasted text) isn't sent: the dialog stays open with it, and "That answer is too big to send (over
+16 MB). The dialog is still open." shows as a toast and is read out.
 
 ---
 

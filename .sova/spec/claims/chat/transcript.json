@@ -488,7 +488,8 @@
     "requires": [
       "§chat.transcript/instant-open",
       "§app.chat-processes/idle-stop",
-      "§chat.transcript/a-queued-message"
+      "§chat.transcript/a-queued-message",
+      "§chat.composer/message-limit"
     ],
     "authority": "accepted",
     "code": [
@@ -522,13 +523,16 @@
       "server/first-connect-send.integration.test.ts",
       "server/chat-host.ts",
       "server/first-message-recheck.test.ts",
-      "server/session-setup.ts"
+      "server/session-setup.ts",
+      "shared/chat-frame.ts",
+      "server/ws.test.ts",
+      "src/lib/frame-size.ts"
     ],
-    "evidence": "verified",
+    "evidence": "reviewed",
     "agreed": {
       "by": "naomarik",
-      "at": "2026-11-17T12:59Z",
-      "source": "pi-session:a6acd616-a231-459f-bd68-f5bb4a996942#b4f08727"
+      "at": "2026-12-01T19:54Z",
+      "source": "pi-session:bbe9f0e6-3a09-4812-859f-3934e669df3d#d69ca7a9"
     }
   },
   "§chat.transcript/setup-card": {

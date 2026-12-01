@@ -118,7 +118,7 @@
   "§app.server-runtime/quirks": {
     "kind": "behavior",
     "authority": "accepted",
-    "evidence": "verified",
+    "evidence": "reviewed",
     "code": [
       "server/runtime-quirks.ts",
       "server/runtime-quirks.test.ts",
@@ -138,7 +138,12 @@
       "§app.server-runtime/choice",
       "§chat.transcript/runaway-stream",
       "§app.resource-monitor/lightness-budget"
-    ]
+    ],
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-12-01T20:37Z",
+      "source": "pi-session:bbe9f0e6-3a09-4812-859f-3934e669df3d#d69ca7a9"
+    }
   },
   "§app.server-runtime/slow-groups": {
     "kind": "behavior",

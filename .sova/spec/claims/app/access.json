@@ -170,7 +170,7 @@
   "§app.access/other-roads": {
     "kind": "behavior",
     "authority": "accepted",
-    "evidence": "verified",
+    "evidence": "reviewed",
     "requires": [
       "§app.access/your-click",
       "§app.overseer/tools",
@@ -179,7 +179,9 @@
       "§app.updates/restart",
       "§app.commands/catalogue",
       "§chat.merge-queue/sova-restart",
-      "§app.session-share/link"
+      "§app.session-share/link",
+      "§chat.composer/message-limit",
+      "§mesh/lan"
     ],
     "code": [
       "server/chat-manager.ts",
@@ -202,12 +204,20 @@
       "server/your-click.test.ts",
       "server/your-click-sandbox.test.ts",
       "server/page-only.ts",
-      "server/session-shares-routes.ts"
+      "server/session-shares-routes.ts",
+      "server/app.ts",
+      "shared/chat-frame.ts",
+      "shared/chat-frame.test.ts",
+      "server/ws.test.ts",
+      "server/chat-body-limit.ts",
+      "server/chat-body-limit.test.ts",
+      "server/ws-message-limit.integration.test.ts",
+      "server/chat-actions.ts"
     ],
     "agreed": {
-      "by": "user",
-      "at": "2026-11-28T11:25Z",
-      "source": "pi-session:01a221a6-c28c-709c-a46f-bd8ca5b3a098#6cc6fbe4"
+      "by": "naomarik",
+      "at": "2026-12-01T19:54Z",
+      "source": "pi-session:bbe9f0e6-3a09-4812-859f-3934e669df3d#d69ca7a9"
     }
   },
   "§app.access/token": {

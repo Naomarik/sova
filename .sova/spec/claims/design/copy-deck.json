@@ -44,7 +44,7 @@
   "§design.copy-deck/composer": {
     "kind": "note",
     "authority": "accepted",
-    "evidence": "verified",
+    "evidence": "reviewed",
     "code": [
       "src/components/VoiceInput.tsx",
       "src/lib/voice/format.ts",
@@ -56,7 +56,9 @@
       "src/lib/error-feed.ts",
       "src/lib/shell-mode.ts",
       "src/lib/shell-runs.ts",
-      "src/components/ShellCard.tsx"
+      "src/components/ShellCard.tsx",
+      "src/lib/frame-size.ts",
+      "shared/chat-frame.ts"
     ],
     "about": [
       "§chat/composer"

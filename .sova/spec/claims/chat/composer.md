@@ -6,8 +6,8 @@ Steer and Stop beside the textarea and the model indicator and mode switch in th
 In Focus (§chat.transcript/focus-view) it is hidden but kept, draft and all.
 
 Owns: its markup, the textarea's keys and placeholder, a character typed outside a text field
-(§chat.composer/type-anywhere), sending, steering and stopping, drafts, the
-disabled reasons, the waiting badge and its dialog, the `plus` button (it opens the Commands palette, §app/command-palette), the
+(§chat.composer/type-anywhere), sending, steering and stopping, drafts, how big a message may be
+(§chat.composer/message-limit), the disabled reasons, the waiting badge and its dialog, the `plus` button (it opens the Commands palette, §app/command-palette), the
 flyout that holds the model, login and sandbox panels, the sandbox shield, the worktrees control and its modal
 (§chat.composer/worktrees-control), the @ menu's folder read,
 and what the foot shows from a switch's first frame. Not here: the mode menu (§chat/mode-menu), the
@@ -391,7 +391,8 @@ the skill's copy ladder. It is a slim strip just above the message box (`.compos
 the id `aria-describedby` points at), inside the composer and as wide as it, never in the foot's row
 beside the model name, at every width (checked at 390 px and 1440 px); with no reason there is no
 strip. Every reason the composer shows goes there, the rows below and its other notes alike
-(compacting, an upload, a shell-mode refusal, which wraps); one that is for assistive technology
+(compacting, an upload, a shell-mode refusal, which wraps, a message too big to send,
+§chat.composer/message-limit); one that is for assistive technology
 only stays visually hidden. While the chat is reconnecting, the reason there is
 for assistive technology only (visually hidden): what the eye reads is the note floating over the
 transcript's end (§chat.transcript/instant-open), so nothing is added to the composer. A chat
@@ -444,6 +445,45 @@ Use `aria-disabled="true"` rather than `disabled` on buttons whose reason matter
 focusable, so the reason (tied to them with `aria-describedby="composer-reason"`) gets read. The
 click handler checks the state and does nothing. The textarea takes a real `disabled` only in the
 read-only live case.
+
+## §chat.composer/message-limit — A message too big to send
+
+One message may carry at most 16 MiB (16,777,216 bytes): the message as it goes to the chat, its
+text and every attached image together, measured as the UTF-8 bytes of the whole frame. The limit
+is one number, the same on every road into a chat (§app.access/other-roads) and for what the server
+holds while a chat starts (§chat.transcript/send-while-starting). It matches the runtime's own
+ceiling: Sova's server runtime (Bun) drops a socket message over 16 MiB on its own listeners, so no
+road into a chat promises more than every road can carry.
+
+- **The composer stops it.** Send or Steer on a message over the limit sends nothing: no
+  `Sending…` row, nothing held for the chat, nothing kept for a later page. The text and its
+  attachments stay in the composer as they were, and "That message is too big to send (over 16 MB).
+  It's still in the composer." shows in the strip above the message box
+  (§chat.composer/disabled-states) and is read out. Send stays usable: a smaller message sends, and
+  the next Send clears the sentence. A `/compact` whose instructions are over the limit is stopped
+  the same way. A Run in shell mode over it sends nothing, keeps the command in the box and shows
+  the same sentence as its refusal (§chat.shell-mode/box). An answer to an extension's dialog over
+  it sends nothing, the dialog stays open with it, and "That answer is too big to send (over 16 MB).
+  The dialog is still open." is shown as a toast and read out. Whatever else the chat's socket would
+  carry over the limit, it doesn't send.
+- **The page never sends one over the limit.** The composer measures exactly what the chat's socket
+  writes (the JSON frame, in UTF-8) against the same constant the server holds, so on every runtime
+  no message from this page reaches a server over the limit. Bun, the runtime Sova runs on, is
+  covered by that alone: its listeners drop a message over 16 MiB with close 1006 before Sova sees
+  it, and the page reads 1006 as any dropped connection (§chat.transcript/instant-open), with no
+  hand-back of its own.
+- **Where the server says it was too big, the message comes back.** A server that closes the
+  chat's socket with 1009 for a message over the limit (a Node server, or the dial-out stream server
+  that carries a chat on a linked computer) has every message that connection carried and the chat
+  hasn't acknowledged leave the thread instead of staying as `Sending…`, its text back in the
+  composer, and the same sentence shown. One the chat has acknowledged never comes back, so nothing
+  goes twice. This holds after the connection's `hello` too. Nothing sends it again on its own. The
+  chat reconnects once on the usual backoff, and a close for size never starts a run of reconnects.
+  The starting chat's hold that is full (§chat.transcript/send-while-starting) answers with a
+  refusal instead of a close, and that one comes back on every runtime, Bun included.
+- **A refusal naming one message gives back that message alone.** When the server refuses one
+  message by its id (a starting chat's hold that is full, §chat.transcript/send-while-starting), only
+  that message comes back to the composer; the others that connection sent go on.
 
 ## §chat.composer/composer-flyout — Composer flyout
 

@@ -363,6 +363,27 @@ roads, and the written exceptions.
   that way at all (§app.extensions/not-you). The page's socket and a linked computer's are unchanged, and
   so is the Overseer's own message into a project overseer. A running chat
   picks this up at its next reload.
+- **How big a message may be, by every road.** One message into a chat may carry at most 16 MiB
+  (§chat.composer/message-limit), whoever sends it. A `/ws/chat` socket, the page's, a script's
+  or a chat's, and one reached from a linked computer that dialled in (§mesh/lan), takes a message
+  of exactly that size; the first message over it ends the socket, and nothing it carried from
+  then on reaches the chat. The close is 1009, except on a Bun listener (this computer's own, or its
+  peer listener), where Bun's own 16 MiB ceiling drops it first with 1006.
+  `POST /api/chat/frames`, `POST /api/chat/action`, `POST /api/sessions` (a first message),
+  `POST /api/sessions/prompt` and `POST /api/session-groups/:id/prompt` answer a body over the limit
+  plus 64 KiB of room for the request around the message with 413 "That message is too big to send
+  (over 16 MB)." and send nothing. The cap is per request: a `POST /api/chat/frames` batch whose
+  frames together pass it is refused whole, none of them run (a page's hand-over as it closes is
+  at most about 60 KB, §chat.transcript/send-while-starting). `PUT /api/sessions/draft` takes a
+  draft of any size, so a kept draft always saves. A read-only view's socket (`/ws/watch`: a
+  watched transcript, the session feed, the LLM feed), on this computer or reached through a
+  linked one, takes only tiny messages from its client: 4 KiB is read, and one over it closes the
+  socket with 1009. A message over a socket's cap is logged once and never stops the server. A chat
+  message that isn't JSON is answered "That message wasn't valid JSON, so it did nothing.", and JSON
+  that isn't an object with a string `type` (`null`, an array, a number) "That message wasn't a chat
+  frame (a JSON object with a type), so it did nothing." (`code: "internal"`); either changes
+  nothing: the session list isn't rebuilt for it and the chat never sees it. A message of a kind
+  Sova doesn't know still passes to the chat as before.
 - **Restarting and updating Sova.** This holds for every chat, and only for this server's own checkout:
   another project's adopted unit is unchanged. One written exception: Sova's own merge thread restarts
   Sova after landings that change its server code, by its project playbook's instruction

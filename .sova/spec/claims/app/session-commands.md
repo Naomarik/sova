@@ -49,6 +49,25 @@ control sends to the route named, so every answer and refusal is the route's own
   dirty folder changed, as the changes viewer lists them. Its session is given as `--session-path`
   (sent under the query key `session`), not as a session param.
 
+A body that isn't a JSON object (empty, broken JSON, `null`, an array, a number, a string) gets the
+route's own refusal, never a 500: starting a session (`POST /api/sessions`), archiving and
+unarchiving one (`POST /api/sessions/archive`), setting a draft, and creating, renaming, assigning
+and sending to a group answer 400 with the sentence they give any unreadable body ("Expected JSON
+body { name }" and the like). A route whose body only adds options reads such a body as none:
+Update Sova's apply (`POST /api/updates/apply`) as not confirmed, cancelling a project's held item
+(`POST /api/projects/:pid/held/:holdId/cancel`) as a cancel with no reason, and installing voice
+(`POST /api/voice/install`) as the GPU install, not a repair. `project.verb.revoke` with a link
+named after a built-in object key (`__proto__`) answers that the link isn't found, as any unknown
+link does.
+
+Two tests hold this. One sends a `null` body and no body to every `POST`, `PUT`, `PATCH` and
+`DELETE` route the server serves (more than 300) and holds that none answers 5xx; the few it leaves
+out each start real work outside the test (a sign-in, a download, the voice installer and its GPU
+probe) and name why. The other, the catalogue's fuzz run, sends bad input to every entry and holds
+that a refusal is a 4xx with a sentence and nothing answers 5xx except the rows of its list of
+known 5xx answers (`server/commands-fuzz/known-500.json`), a list that only shrinks: a fixed row
+leaves it in the same change. The list is empty, so any 5xx a catalogue entry gives fails it.
+
 Each entry's mesh need is what the peer listener's classifier gives its route. A file's patch
 (`/api/diff/patch`) is not an entry, and `session.diff.summary` has no `paths` filter: that is a
 repeated query key, which an entry cannot express.

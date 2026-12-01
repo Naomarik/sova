@@ -82,7 +82,10 @@ fixes the bug.
 - **WebSocket size caps hold on both runtimes.** Every WebSocket the server accepts or dials is built
   through the capped factories. The first message over a socket's `maxPayload` (ws's 100 MiB when
   none is named) closes it with 1009, or ends a share hop as lost, and no listener sees that
-  message or any after it.
+  message or any after it. Bun's own listeners also drop any message over 16 MiB, whatever the cap,
+  with 1006 and no close frame (a quirk with its canary); the pure-JS stream server and the client
+  have no such ceiling. So a chat message's cap (§chat.composer/message-limit) is 16 MiB, and that
+  size passes on every road into a chat.
 - **A WebSocket's handshake timeout holds on both.** A dialed socket whose peer never answers the
   upgrade errors ("Opening handshake has timed out") and closes once, after its `handshakeTimeout`.
 - **A stopped stream stops as soon on both.** Provider response bodies are read at most 64 KiB at a

@@ -14,12 +14,21 @@
       "server/commands-fuzz/known-500.json",
       "server/commands-inventory/baseline.json",
       "docs/commands.md",
-      "src/card-toolkit/commands.gen.ts"
+      "src/card-toolkit/commands.gen.ts",
+      "server/json-body.ts",
+      "server/json-body.test.ts",
+      "server/app.ts",
+      "server/updates/routes.ts",
+      "server/preview-kept.ts",
+      "server/preview-kept.test.ts",
+      "server/updates/routes.test.ts",
+      "server/projects/routes.ts",
+      "server/voice/service.ts"
     ],
     "agreed": {
-      "by": "user",
-      "at": "2026-11-24T11:20Z",
-      "source": "pi-session:bba371e6-c04d-4cbe-88ff-2e14aab0de49#1a08fb1a"
+      "by": "naomarik",
+      "at": "2026-12-01T20:37Z",
+      "source": "pi-session:bbe9f0e6-3a09-4812-859f-3934e669df3d#d69ca7a9"
     }
   },
   "§app/session-commands": {

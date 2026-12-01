@@ -60,7 +60,9 @@ to shell mode, and so does a `!` typed outside a text field that lands in the em
   changed meanwhile. A command Sova refuses (the kill guard, a sandbox that can't be prepared)
   stays in the box with the reason in the composer's reason strip above the message box
   (§chat.composer/disabled-states), what it quotes in backticks drawn as code; it
-  never ran, isn't saved and never reaches the model. A Run while the chat is still connecting
+  never ran, isn't saved and never reaches the model. A Run whose command is over the message
+  limit (§chat.composer/message-limit) sends nothing and stays in the box with "That message is too
+  big to send (over 16 MB). It's still in the composer." in that strip. A Run while the chat is still connecting
   sends nothing, then or later, and the box says "Not connected yet. Run it again once the chat
   connects." until it has. With no open connection nothing is sent and the box says "Not
   connected. Run it again once the chat reconnects."; in a chat closed for being quiet, that Run

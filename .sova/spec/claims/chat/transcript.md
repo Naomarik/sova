@@ -1278,6 +1278,19 @@ waits through a drop (§chat.composer/disabled-states).
   peer) stays in the browser for the next page load of Sova, which delivers it within a day; a
   message kept longer goes back to its chat's draft instead. A page never takes what another
   open page still holds for its own connection, so nothing asked once runs twice.
+- **What the server holds has the message limit.** What one connection sends while its chat
+  starts is held up to the limit of one message, 16 MiB in all (§chat.composer/message-limit). A
+  message that would take what is held past it is not held and never reaches the chat. A prompt or
+  steer is refused by its id and comes back to the composer alone, its row leaving the thread, with
+  "That message is too big to send while this chat starts (over 16 MB waiting). It's back in the
+  composer." in the composer's strip, read out at once, not as a failed start. A command from shell
+  mode is refused back to its box the same way. Anything else (a model or mode change, a rewind)
+  isn't done and is answered "This chat is still starting with over 16 MB waiting, so that wasn't
+  done. Try again once it's open.": a model or thinking change says it where its own failure
+  shows, anything else as a toast, read out; nothing comes back for it. When the
+  connection has already gone (a closed tab, `POST /api/chat/frames`), a refused message goes back as
+  that chat's draft. What was held before it still goes, in order, and a Stop that takes back a
+  waiting message gives its room back.
 - **The server runs it after the tab has gone.** What a connection sent while its chat was
   opening still reaches the chat, in order, when that connection closes before the chat is ready.
   A model or thinking change, mode or sandbox switch sent before the message is applied before

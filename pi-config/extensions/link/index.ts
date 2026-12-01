@@ -36,7 +36,7 @@
  * section is kept rather than dropped, for the same reason.
  */
 import type { ExtensionAPI, ExtensionContext, ToolDefinition } from "@earendil-works/pi-coding-agent";
-import { Type } from "typebox";
+import { type TSchema, Type } from "typebox";
 import {
 	LinkClient,
 	LinkHostError,
@@ -107,6 +107,10 @@ export default function link(pi: ExtensionAPI, deps: { fetch?: typeof fetch } = 
 
 	/** The seven tools, registered only at session_start and only in a session that gets them. */
 	const defs: ToolDefinition<any, any>[] = [];
+	/** Adds one, its execute's params typed by its own parameters schema. */
+	const define = <T extends TSchema>(def: ToolDefinition<T, unknown>) => {
+		defs.push(def);
+	};
 	/** Why this session has the tools, or null while it has none. */
 	let has: "member" | "joined" | "legacy" | null = null;
 
@@ -120,7 +124,7 @@ export default function link(pi: ExtensionAPI, deps: { fetch?: typeof fetch } = 
 		throw e;
 	};
 
-	defs.push({
+	define({
 		name: "link_members",
 		label: "Link members",
 		description:
@@ -139,7 +143,7 @@ export default function link(pi: ExtensionAPI, deps: { fetch?: typeof fetch } = 
 		},
 	});
 
-	defs.push({
+	define({
 		name: "link_send",
 		label: "Link send",
 		description:
@@ -173,7 +177,7 @@ export default function link(pi: ExtensionAPI, deps: { fetch?: typeof fetch } = 
 		},
 	});
 
-	defs.push({
+	define({
 		name: "link_inbox",
 		label: "Link inbox",
 		description: "This session's link messages, both directions, newest last: what partners sent it and what it sent them, with each delivery's outcome.",
@@ -206,7 +210,7 @@ export default function link(pi: ExtensionAPI, deps: { fetch?: typeof fetch } = 
 		return nameFrom(lastView);
 	};
 
-	defs.push({
+	define({
 		name: "link_offer",
 		label: "Link offer",
 		description:
@@ -258,7 +262,7 @@ export default function link(pi: ExtensionAPI, deps: { fetch?: typeof fetch } = 
 		},
 	});
 
-	defs.push({
+	define({
 		name: "link_accept",
 		label: "Link accept",
 		description:
@@ -287,7 +291,7 @@ export default function link(pi: ExtensionAPI, deps: { fetch?: typeof fetch } = 
 		},
 	});
 
-	defs.push({
+	define({
 		name: "link_decline",
 		label: "Link decline",
 		description: "Decline a partner's file offer (of_…). Nothing is sent; the partner is told, with your reason if you give one.",
@@ -314,7 +318,7 @@ export default function link(pi: ExtensionAPI, deps: { fetch?: typeof fetch } = 
 		},
 	});
 
-	defs.push({
+	define({
 		name: "link_offers",
 		label: "Link offers",
 		description:

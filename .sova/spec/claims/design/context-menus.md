@@ -15,9 +15,12 @@ and which rows it holds; everything here holds for it without being said again.
   action Sova already offers somewhere else, and it does exactly what that action does, with the
   same messages. Nothing is reachable only through one of these menus, so a keyboard reaches
   every action they hold through its other doors. The one exception is a link's menu
-  (§app.outside-links/menu): Copy Link, Copy Link Text and Open in Sova's Profile are offered
-  nowhere else in Sova; a keyboard reaches what they do through the browser's own menu (the Menu
-  key, Shift+F10), which a link keeps, and Enter on a focused link does what Open Link does.
+  (§app.outside-links/menu): Copy Link, Copy Link Text, Open in Sova's Profile and the Open on
+  rows with their Copy are offered nowhere else in Sova; a keyboard reaches what the first three do
+  through the browser's own menu (the Menu key, Shift+F10), which a link keeps, and Enter on a
+  focused link does what Open Link does. Making a copy reachable on a network has no other door:
+  so the links to a copy Sova draws itself (Running Copies' Open and port links, a running branch's
+  name) take the Menu key and Shift+F10 for Sova's menu instead of the browser's (below).
 - **With a mouse.** A right-click opens the menu at the pointer once the button is released,
   never on the press, so the release that ends the click can't close it again. Its corner sits at
   the pointer; near the window's right or bottom edge it opens to the pointer's other side, and
@@ -30,7 +33,9 @@ and which rows it holds; everything here holds for it without being said again.
   long-press menu and text selection don't show over the thing.
 - **The browser's menu stays reachable.** Shift + right-click, the Menu key and Shift+F10 keep
   the browser's own menu, for copying a link and the like. On a link, so does a right-click inside
-  a text selection. No key opens Sova's menu.
+  a text selection. No key opens Sova's menu, but on the links to a copy Sova draws itself: there
+  the Menu key or Shift+F10 opens it under the link (Shift + right-click still gives the browser's).
+  Escape then gives focus back to the link.
 - **Its shape.** From 768px a menu by the pointer; under 768px a bottom sheet the window's width,
   as Sova's other menus are.
 - **One at a time.** Opening one closes any other menu that is open, another place's included. A
@@ -46,8 +51,9 @@ and which rows it holds; everything here holds for it without being said again.
   itself when what it belongs to leaves the screen.
 - **Its rows** are the system's menu rows (§design/menu-rows). Enter or Space runs the focused
   one. A row that can't run is disabled and says why on its second line.
-- **Where they are.** On the sidebar's session rows (§app.session-list/row-menu) and on outside
-  links in rendered markdown (§app.outside-links/menu).
+- **Where they are.** On the sidebar's session rows (§app.session-list/row-menu), on outside
+  links in rendered markdown, and on the links to a copy on the Running Copies tab and Running
+  branches (§app.outside-links/menu).
   Giving another place such a menu is a decision of its own, written in that place's entry and
   added to this list; `src/lib/context-menu-rule.test.ts` fails when a menu like this appears
   anywhere not on its list, or is wired with a right-click and no hold. Extensions add nothing to

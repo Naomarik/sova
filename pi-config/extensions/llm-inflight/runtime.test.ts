@@ -5,7 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { ModelRuntime, SessionManager } from "@earendil-works/pi-coding-agent";
+import { ModelRegistry, ModelRuntime, SessionManager } from "@earendil-works/pi-coding-agent";
 import { createAssistantMessageEventStream, fauxAssistantMessage, fauxProvider, type AssistantMessage, type AssistantMessageEvent } from "@earendil-works/pi-ai";
 import { writeProviderLimits } from "../provider-limits/gate.ts";
 import { gateStreamSimple } from "../provider-limits/stream.ts";
@@ -50,7 +50,7 @@ interface Step {
 function controllable(steps: Step[]) {
 	const seen: { payloads: unknown[]; calls: number } = { payloads: [], calls: 0 };
 	const streamSimple = (model: any, _ctx: any, options: any) => {
-		const step = steps[Math.min(seen.calls, steps.length - 1)];
+		const step = steps[Math.min(seen.calls, steps.length - 1)]!;
 		seen.calls++;
 		if (step.throwSync) throw new Error("provider setup failed");
 		const s = createAssistantMessageEventStream();
@@ -187,7 +187,7 @@ test("failures end the call: provider error, setup throw, unknown provider, abor
 	await until(() => active() === 0, "the stream ends on its own after the consumer left");
 });
 
-test("a synchronous throw passes through unchanged and counts nothing", () => {
+test("a synchronous throw passes through unchanged and counts nothing", async () => {
 	const err = new Error("sync");
 	const fake = { stream: () => { throw err; }, streamSimple: () => { throw err; } };
 	assert.equal(instrumentModelRuntime(fake), "instrumented");
@@ -195,7 +195,8 @@ test("a synchronous throw passes through unchanged and counts nothing", () => {
 	assert.equal(active(), 0);
 	assert.equal(instrumentModelRuntime({}), "unsupported");
 	assert.equal(instrumentModelRuntime(null), "unsupported");
-	assert.equal(runtimeOf({ runtime: fake }), fake);
+	const { rt } = await runtimeWith(() => undefined, { instrument: false });
+	assert.equal(runtimeOf(new ModelRegistry(rt)), rt, "pi's own registry: the runtime it fronts");
 	assert.equal(runtimeOf(undefined), undefined);
 });
 

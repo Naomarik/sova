@@ -22,6 +22,7 @@ import {
 } from "./team-widget.ts";
 import { TeamStore, memberState, type MemberState, type TeamMemberView, type TeamView, type WorkerObservation } from "./teams.ts";
 import { defaultTeamDefaults } from "./team-defaults.ts";
+import { at } from "./tests/at.ts";
 
 // ── fakes ─────────────────────────────────────────────────────────────────
 
@@ -43,6 +44,7 @@ function member(partial: Partial<TeamMemberView> = {}): TeamMemberView {
 		workerId: `ag_${String(workerSeq).padStart(2, "0")}`,
 		role: `role ${workerSeq}`,
 		ownedPaths: [],
+		orchestrator: false,
 		backend: "pi",
 		groupId: "run_01",
 		addedAt: workerSeq,
@@ -75,6 +77,7 @@ function team(partial: Partial<TeamView> = {}): TeamView {
 		members,
 		actions: [],
 		counts,
+		ejected: 0,
 		...partial,
 	};
 }
@@ -119,12 +122,12 @@ test("exact-width rows at 30, 60 and 120 columns with rich content", () => {
 	for (const width of [30, 60, 120]) {
 		const lines = widget.render(width);
 		assertExactRows(lines, width);
-		assert.ok(lines[0].includes("◆"), `header present at width ${width}`);
+		assert.ok(at(lines, 0).includes("◆"), `header present at width ${width}`);
 		assert.ok(lines.at(-1)!.includes("session-scoped"), `legend present at width ${width}`);
 	}
 	// Truncation keeps content inside the width and marks it with an ellipsis.
 	const narrow = widget.render(30);
-	assert.ok(narrow[0].includes("…"), "long header is ellipsis-truncated");
+	assert.ok(at(narrow, 0).includes("…"), "long header is ellipsis-truncated");
 	assert.ok(narrow.every((line) => visibleWidth(line) === 30));
 });
 
@@ -152,7 +155,7 @@ test("header shows name, exact team id and nonzero counts in team_list order", (
 	};
 	const widget = new TeamWidget(plainTheme);
 	widget.update([team({ name: "Ops", id: "team_03", counts: oneOfEach, members: [] })]);
-	const header = widget.render(200)[0];
+	const header = at(widget.render(200), 0);
 	assert.equal(
 		header.replace(/ +$/g, ""),
 		"◆ Ops (team_03) · 1 working · 1 idle · 1 failed · 1 done · 1 stopping · 1 stopped · 1 unavailable",
@@ -162,7 +165,7 @@ test("header shows name, exact team id and nonzero counts in team_list order", (
 test("team with zero members reports honestly", () => {
 	const widget = new TeamWidget(plainTheme);
 	widget.update([team({ name: "Empty", members: [] })]);
-	assert.match(widget.render(120)[0], /no members/);
+	assert.match(at(widget.render(120), 0), /no members/);
 });
 
 test("member rows carry role, exact worker id, backend, status words, model and advisory owns", () => {
@@ -227,7 +230,7 @@ test("pruned members show availability and last known status, not raw reason tex
 			],
 		}),
 	]);
-	const row = widget.render(200).map((line) => line.replace(/ +$/g, ""))[1];
+	const row = at(widget.render(200).map((line) => line.replace(/ +$/g, "")), 1);
 	assert.match(row, /○ old \[pi\] ag_\d+ · unavailable \(pruned, last done\/success\)/);
 	assert.ok(!row.includes("Removed from the manager"), "long reason text stays out of the widget");
 });
@@ -239,7 +242,7 @@ test("unavailable previous-session members keep the session-scoped note", () => 
 	widget.update([
 		team({ members: [member({ available: false, availability: "previous-session", state: "unavailable", status: undefined })] }),
 	]);
-	assert.match(widget.render(200)[1], /unavailable \(previous session\)/);
+	assert.match(at(widget.render(200), 1), /unavailable \(previous session\)/);
 });
 
 // ── history teams: session scope stays visible ──────────────────────────────
@@ -261,8 +264,8 @@ test("history teams collapse to one row and never enumerate dead workers", () =>
 	]);
 	const lines = widget.render(120).map((line) => line.replace(/ +$/g, ""));
 	assert.equal(lines.length, 3, "header + collapsed row + legend only");
-	assert.match(lines[0], /◆ Old \(team_02\) \[history\] · 3 unavailable/);
-	assert.match(lines[1], /3 members — workers stopped with their session \(history only, never live\)/);
+	assert.match(at(lines, 0), /◆ Old \(team_02\) \[history\] · 3 unavailable/);
+	assert.match(at(lines, 1), /3 members — workers stopped with their session \(history only, never live\)/);
 	assert.ok(!lines.some((line) => line.includes("ghost")), "history members are not enumerated");
 });
 
@@ -290,7 +293,7 @@ test("a fully torn-down team vanishes from the widget: no header, no member rows
 	const lines = widget.render(200).map((line) => line.replace(/ +$/g, ""));
 	for (const trace of ["claude-comms-e2e", "team_01", "coordinator", "sender", "echo", "stopped", "teardown", "⊘"])
 		assert.ok(!lines.some((line) => line.includes(trace)), `no trace of the torn-down team: ${trace}`);
-	assert.match(lines[0], /◆ Other \(team_02\) · 1 working/);
+	assert.match(at(lines, 0), /◆ Other \(team_02\) · 1 working/);
 	assert.ok(!lines.some((line) => line.includes("more team")), "a hidden team never counts as overflow");
 
 	// Alone, it renders nothing at all.
@@ -371,14 +374,14 @@ test("store views keep torn-down teams for team_list and /team; only the widget 
 	store.recordEviction("ag_02", { status: "killed", taskOutcome: "aborted", error: "killed by user" });
 	const views = store.views((id) => (id === "ag_01" ? killed : undefined));
 	assert.equal(views.length, 1, "the store still reports the torn-down team");
-	assert.deepEqual(views[0].members.map((m) => [m.state, m.availability, m.status]), [
+	assert.deepEqual(at(views, 0).members.map((m) => [m.state, m.availability, m.status]), [
 		["stopped", "retained", "killed"],
 		["unavailable", "pruned", "killed"],
 	]);
-	assert.equal(views[0].counts.stopped, 1);
-	assert.equal(views[0].counts.unavailable, 1);
+	assert.equal(at(views, 0).counts.stopped, 1);
+	assert.equal(at(views, 0).counts.unavailable, 1);
 	assert.deepEqual(visibleTeams(views), [], "the widget hides it");
-	assert.equal(views[0].members.length, 2, "filtering never mutates store views");
+	assert.equal(at(views, 0).members.length, 2, "filtering never mutates store views");
 });
 
 // ── bounds ──────────────────────────────────────────────────────────────────
@@ -472,10 +475,10 @@ test("control characters and ANSI from supplied data can never reflow rows", () 
 		assertExactRows(lines, width);
 	}
 	const wide = widget.render(200).map((line) => line.replace(/ +$/g, ""));
-	assert.ok(wide[0].includes("Evil name"), "name sanitized inline");
-	assert.ok(wide[1].includes("a b c"), "role sanitized inline");
-	assert.ok(wide[1].includes("model"), "model sanitized inline");
-	assert.ok(wide[1].includes("e vil"), "error newlines collapsed");
+	assert.ok(at(wide, 0).includes("Evil name"), "name sanitized inline");
+	assert.ok(at(wide, 1).includes("a b c"), "role sanitized inline");
+	assert.ok(at(wide, 1).includes("model"), "model sanitized inline");
+	assert.ok(at(wide, 1).includes("e vil"), "error newlines collapsed");
 });
 
 // ── purity: no timers, no mutation, detached data ───────────────────────────
@@ -540,9 +543,9 @@ test("render caches per width until update() or invalidate()", () => {
 	widget.invalidate();
 	assert.notEqual(widget.render(60), first, "invalidate recomputes");
 	// update() with the same array reference still re-renders after data changes.
-	views[0].name = "Renamed";
+	at(views, 0).name = "Renamed";
 	widget.update(views);
-	assert.ok(widget.render(60)[0].includes("Renamed"));
+	assert.ok(at(widget.render(60), 0).includes("Renamed"));
 });
 
 // ── host attachment (the setWidget component form) ─────────────────────────
@@ -565,13 +568,13 @@ test("attachTeamWidget installs lazily, updates in place and clears exactly", ()
 
 	handle.update([team({ name: "Ops" })]);
 	assert.equal(ui.calls.length, 1);
-	assert.equal(ui.calls[0].key, TEAM_WIDGET_KEY);
-	assert.equal(typeof ui.calls[0].content, "function", "component factory form");
+	assert.equal(at(ui.calls, 0).key, TEAM_WIDGET_KEY);
+	assert.equal(typeof at(ui.calls, 0).content, "function", "component factory form");
 
 	// The TUI invokes the factory lazily; it must see the latest pushed views.
 	handle.update([team({ name: "Renamed" })]);
 	assert.equal(ui.calls.length, 1, "updates flow through the live component, not reinstalls");
-	const factory = ui.calls[0].content as (tui: unknown, theme: typeof plainTheme) => TeamWidget;
+	const factory = at(ui.calls, 0).content as (tui: unknown, theme: typeof plainTheme) => TeamWidget;
 	const component = factory({}, plainTheme);
 	assert.ok(component.render(120).some((line) => line.includes("Renamed")), "lazy factory reads latest views");
 	assert.equal(handle.component(), component, "handle exposes the live component");
@@ -595,11 +598,11 @@ test("attachTeamWidget passes placement through and themes the factory component
 	const ui = new FakeUi();
 	const handle = attachTeamWidget(ui, { placement: "belowEditor", legend: false });
 	handle.update([team({ members: [member({ state: "working" })] })]);
-	assert.deepEqual(ui.calls[0].options, { placement: "belowEditor" });
-	const factory = ui.calls[0].content as (tui: unknown, theme: typeof markTheme) => TeamWidget;
+	assert.deepEqual(at(ui.calls, 0).options, { placement: "belowEditor" });
+	const factory = at(ui.calls, 0).content as (tui: unknown, theme: typeof markTheme) => TeamWidget;
 	const component = factory({}, markTheme);
 	const lines = component.render(60);
-	assert.ok(lines[0].includes("[accent]{◆}"), "header dot uses the accent color");
+	assert.ok(at(lines, 0).includes("[accent]{◆}"), "header dot uses the accent color");
 	assert.ok(lines.some((line) => line.includes("[success]{●}") && line.includes("**")), "member dot and bold role are themed");
 	assert.ok(!lines.some((line) => line.includes("advisory")), "options reach the component");
 });
@@ -622,10 +625,10 @@ test("ejected members are hidden like torn-down ones, and counts (which already 
 	store.commitEject(prepared.teamId, "ag_03", 10, "parent");
 	store.commitEject(prepared.teamId, "ag_04", 11, "parent");
 	const observe = (id: string) => (id === "ag_01" ? running : id === "ag_02" ? killed : id === "ag_04" ? done : undefined);
-	const [view] = store.views(observe);
+	const view = at(store.views(observe), 0);
 	assert.deepEqual(view.counts, { working: 1, idle: 0, failed: 0, done: 0, stopping: 0, stopped: 1, unavailable: 1 });
 	assert.equal(view.ejected, 2);
-	const [shown] = visibleTeams([view]);
+	const shown = at(visibleTeams([view]), 0);
 	assert.deepEqual(shown.members.map((m) => m.role), ["live", "pruned"], "the finished-but-ejected member is hidden too");
 	assert.deepEqual(shown.counts, { working: 1, idle: 0, failed: 0, done: 0, stopping: 0, stopped: 0, unavailable: 1 }, "the pruned sibling keeps its count");
 	const widget = new TeamWidget(plainTheme);

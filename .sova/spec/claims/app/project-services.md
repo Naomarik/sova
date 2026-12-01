@@ -16,7 +16,8 @@ How a project is isolated (ports per slot, per-slot names on shared infrastructu
 worktree, or a mix per service) is the project's choice, written into its declaration; Sova's verbs
 are the same whichever it picks, and conformance proves the isolation, not the method. The engine
 never calls a model. A running copy can be shared with a stakeholder as a preview link
-(§app.project-services/share). A project may also declare how it ships, `deploy`: targets that only the
+(§app.project-services/share), and made reachable from the person's own other devices on Tailscale
+or a trusted network (§app.project-services/reach). A project may also declare how it ships, `deploy`: targets that only the
 operator ships to, through the deploy verbs (§app.project-services/deploy), and how it releases
 numbered versions, `release` (§app/release).
 
@@ -413,7 +414,8 @@ the project is archived, so what still runs in one can be stopped with no copy l
 Idempotent: a second down answers `changed: false`. Down of an instance with an active share link
 (§app.project-services/share) needs a confirm, which the operator gives, or for an Overseer a turn
 the user started (their typed word or a click, §app.overseer/copies); `needs-confirm` otherwise,
-naming how many links. Its links stay, and show the not-running page while it is down.
+naming how many links. Its links stay, and show the not-running page while it is down. Down also
+takes the copy off every network it was made reachable on (§app.project-services/reach).
 An adopted slot 0 refuses `down` (`refused-slot0`); see §app.project-services/adopt.
 
 ## §app.project-services/apply — apply
@@ -609,6 +611,71 @@ like the others: one result shape, every caller.
   Status lists each instance's active links. A share or revoke that changed something is a `link`
   step (`share`, `revoke`, teardown's `links`); a held share is a skipped `share` step whose detail
   says it is held, with no link.
+
+## §app.project-services/reach — Making a running copy reachable on a network
+
+A running copy listens on this computer alone. The person can make it reachable from their other
+devices, one network at a time, from a this-computer link's menu (§app.outside-links/menu): **Open
+on Tailscale** or **Open on {network}**, or that row's **Copy**. Nothing is made reachable on its
+own, and the copy is never restarted for it.
+
+- **Only your own click.** Only Sova's own page asks (`POST /api/links/reach`), on the person's
+  choice of a row, from any device signed in to this Sova by the page's own sign-in, as a fetch the
+  browser marks as coming from that page; a chat (its key, tools, terminal and scripts), a script
+  holding only the token, an extension, a frame, another site, the Overseer, a mesh peer or a call
+  relayed through one, and a guided-tour recorder are refused (§app.access/your-click), and nothing
+  changes. A browser that doesn't say where a request came from (Safari before iOS 16.4) is told to
+  update. It is no catalogue command: `sova run` has no entry for it (the commands inventory classes
+  its routes as page plumbing).
+- **Only Sova's own copies.** Only a port of a running copy's service, or of a shared service Sova
+  started, is carried, never the main Sova's own port or any other: "Port {n} isn't a copy Sova
+  started, so it is never opened from other devices." A stopped one is refused with "{copy} is
+  stopped. Start it first." A copy whose data is derived from production (a `sensitive` resource,
+  as Share refuses it, §app.project-services/share) is refused: "Derived from production: this copy
+  is never opened from other devices."
+- **On Tailscale.** Sova adds the entry `tailscale serve --bg --https=<port> http://127.0.0.1:<port>`
+  makes, at this computer's `ts.net` name, through Tailscale's local API (read, then written only if
+  nothing changed it meanwhile). Any device of the tailnet may then open it: the tailnet is its only
+  door, and Sova adds no sign-in there. Sova never changes or removes a serve entry it did not make:
+  a port Tailscale already serves for anything else is refused ("Tailscale already serves something
+  else on port {n} of this computer. Sova leaves it as it is…"), and nothing changes. Refused while
+  Tailscale isn't connected or its HTTPS certificates are off for the tailnet (saying where to turn
+  them on); when Tailscale refuses the write, it says what to allow ("Run `sudo tailscale set
+  --operator=$USER` once on this computer, then try again.", or allowing Serve in the admin console).
+- **On a trusted network.** On a VPN, Wi-Fi or wired network Sova listens on because it is trusted
+  (§app.access/networks), Sova itself listens at this computer's address there, on the copy's own
+  port, and passes each request and live socket to the copy as if made on this computer (`Host` and
+  `Origin` on `localhost`, its redirects and cookies kept on that address). Something already
+  listening at that address and port (a copy that listens on every network itself) is refused and
+  left as it is. It answers only connections from a trusted range, judged on the connection's own
+  address at accept and on each request, and only a browser signed in to this Sova: one carrying the
+  main sign-in, or this listener's own. A browser's navigation without either is sent to this Sova
+  on that address, which, if the browser is signed in there by its page sign-in (never the token
+  alone), hands it a one-time pass good for a minute and sends it back; the listener then signs it in
+  for 12 hours. Signed out there, it reads "Sign in to Sova on this device first, then open the link
+  again." Any other request without a sign-in is answered 401. Sova's own cookies never reach the
+  copy.
+- **The holding page.** Choosing a row opens a new tab at once on a page of this Sova, "Making this
+  copy reachable…", which asks nothing itself: it follows the page's own request and moves on to
+  the copy's address, with the link's path, query and fragment, once it is reachable (at once when it
+  already was). When it can't, it says why in words, as above. When the copy refuses the new name (a
+  dev server that checks the `Host`, as Vite's `allowedHosts` does, answering Sova's check on
+  Tailscale's name with its refusal), it reads "Reachable, but the copy may refuse this name", what
+  to allow, and **Open it anyway**. With no request under way after 15 seconds it says "Nothing asked
+  to open this copy" (choose the row again); after 90 seconds, "This is taking too long".
+- **How long it lasts.** Once a copy is reachable on a network, a plain tap on its link from a device
+  on that network opens it there (§app.outside-links/opening). Sova records each entry it made in
+  `<state root>/link-reach.json` (mode 0600) and lets it go once the copy's service is no longer
+  wanted running: a moment after it is stopped (down, §app.project-services/down, which teardown
+  runs), and at every look, at Sova's start and every 30 seconds; a restart that keeps it wanted
+  running keeps it. A Tailscale entry is removed only while it is still exactly as Sova made it (one
+  changed meanwhile is left, and forgotten); while Tailscale doesn't answer it stays on the record and
+  is tried again. A running copy's port Tailscale already serves with exactly that entry, made by
+  hand, counts as reachable on Tailscale too (Sova reads what Tailscale serves now, at each look);
+  Sova never records it, so never removes it. A trusted network's listeners for copies close, and
+  leave the record, the moment Sova stops listening on that network (Stop Trusting, or it goes down),
+  with Sova's own listener there; a change of its ranges applies to them at once. After Sova
+  restarts it listens again for each copy still running.
 
 ## §app.project-services/reconcile — After a server start
 
@@ -1028,7 +1095,7 @@ The operator sees and drives every running copy from two places, both on this ho
   stopped") and **Can go** (§app.project-services/free-up-slots); in each, one row per copy: the
   main checkout's (slot 0) first, named
   `main`, then each branch copy by slot. A row shows the branch, `slot {n}`, each checkout service's
-  ports (a port with HTTP readiness is a link to the site at `http://<this page's host>:<port>/`, never the readiness check's path), the copy's
+  ports (a port with HTTP readiness is a link to its `/` as Open is, never the readiness check's path), the copy's
   memory (the sum of its services' memory, each process's own memory as the resource monitor
   measures it, as a project card counts a copy, §app.projects/home-glance, which leaves out Sova's
   own server; none shown until one is read, never a bare "—"), its state as a chip
@@ -1086,9 +1153,9 @@ The operator sees and drives every running copy from two places, both on this ho
   (§app.project-runtime/software-card). The tab's other parts read as before whatever it says.
 - **Open**: while a copy has an entry and the entry's own service is ready, whatever the copy's
   state (Degraded or Starting included), Open is its row's first action and carries the row's one
-  plain-button weight: a link that opens the copy's entry, `http://<this page's host>:<port><path>`,
-  in a new tab, and the verb the state calls for (Start, Stop) joins the ghost group with
-  Share and Logs. While that service is not ready, or without an entry, the row offers no Open and
+  plain-button weight: a link to the copy's entry (port and path) in a new tab, opened with its
+  menu as a copy's own link is (§app.outside-links/opening), and the verb the state calls for
+  (Start, Stop) joins the ghost group with Share and Logs. While that service is not ready, or without an entry, the row offers no Open and
   is drawn as it is without one; its port links stay as they are.
 - **Actions per copy**: a copy's verbs on the page are only these four, each only where the copy's
   state allows it: **Start** (`up`) while it is stopped, absent or degraded; **Stop** (`down`) while
@@ -1120,7 +1187,7 @@ The operator sees and drives every running copy from two places, both on this ho
 - **Running branches** on `#/projects` (`GET /api/services`): one section listing, for every project
   on this host with a copy or shared service that runs now, standalone or placed, each running copy
   (branch or `main`, slot, state as on the tab, memory; while the copy has an entry whose service is ready (`open.ready`),
-  its name is a link to that entry, in a new tab, as Open is on the tab) and each running shared service, with a
+  its name is a link to that entry, as Open is on the tab) and each running shared service, with a
   **Stop** that stops it (`down` as the operator; an adopted main has none, its "Runs as {unit}" line stands there instead; a shared service's asks first, and a refusal reads as on the
   tab). It is read every 15 seconds. The project's name links to its Running Copies tab, with "In {org}"
   while placed. A copy whose root no registered project holds is listed under its folder, without a

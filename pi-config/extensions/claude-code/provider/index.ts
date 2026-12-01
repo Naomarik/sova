@@ -55,8 +55,11 @@ function maxTokensFor(id: string): number {
 	return resolveClaude(id)?.maxOutput ?? 64_000;
 }
 
+/** A chat model's definition: the only kind this provider registers (pi's ProviderChatModelConfig). */
+export type ChatModelConfig = Exclude<ProviderModelConfig, { type: "image" | "classifier" }>;
+
 /** One model definition: a catalog entry's, or (tests) any id's. */
-export function toProviderModel(model: { id: string; name: string; efforts?: readonly string[]; resolvedModel?: string }): ProviderModelConfig {
+export function toProviderModel(model: { id: string; name: string; efforts?: readonly string[]; resolvedModel?: string }): ChatModelConfig {
 	const efforts = [...(model.efforts ?? claudeModel(model.id)?.efforts ?? [])];
 	return {
 		id: model.id,
@@ -113,7 +116,7 @@ function registration(): ProviderRegistration {
  * a worker named. Read on every call, so a model learned while the process runs is here
  * with no restart. No subprocess runs, ever.
  */
-export function providerModels(): ProviderModelConfig[] {
+export function providerModels(): ChatModelConfig[] {
 	const models = claudeRegistered().map((m) => toProviderModel(m));
 	for (const extra of registration().extras) {
 		if (!models.some((m) => m.id === extra)) models.push(toProviderModel({ id: extra, name: claudeName(extra) ?? extra }));
@@ -127,7 +130,7 @@ function noteExtraModel(extra: unknown): void {
 }
 
 /** The catalog, for pi's refreshModels: the same list online and offline. */
-export async function refreshClaudeModels(_context: { allowNetwork: boolean; signal: AbortSignal }): Promise<ProviderModelConfig[]> {
+export async function refreshClaudeModels(_context: { allowNetwork: boolean; signal: AbortSignal }): Promise<ChatModelConfig[]> {
 	return providerModels();
 }
 

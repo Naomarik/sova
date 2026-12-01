@@ -190,18 +190,18 @@ test("settings JSON is merged with the fixed settings (no attribution, auto-memo
 	const sandbox = { sandbox: { enabled: true }, permissions: { allow: ["Read"] } };
 	const args = argvFor({ permissionMode: "dontAsk", settingsJson: JSON.stringify(sandbox) }).args!;
 	assert.equal(args.filter((a) => a === "--settings").length, 1, "the CLI keeps only the last --settings");
-	assert.deepEqual(JSON.parse(args[args.indexOf("--settings") + 1]), { ...sandbox, attribution: { commit: "", pr: "" }, autoMemoryEnabled: false });
+	assert.deepEqual(JSON.parse(args[args.indexOf("--settings") + 1]!), { ...sandbox, attribution: { commit: "", pr: "" }, autoMemoryEnabled: false });
 	assert.equal(args[args.indexOf("--setting-sources") + 1], "", "the user's own settings stay excluded");
 	assert.equal(args[args.indexOf("--permission-mode") + 1], "dontAsk");
 	// Without a sandbox: attribution and auto-memory are still off.
 	const plain = argvFor().args!;
-	assert.deepEqual(JSON.parse(plain[plain.indexOf("--settings") + 1]), SOVA_FIXED_SETTINGS);
+	assert.deepEqual(JSON.parse(plain[plain.indexOf("--settings") + 1]!), SOVA_FIXED_SETTINGS);
 	assert.deepEqual(SOVA_FIXED_SETTINGS, { ...NO_ATTRIBUTION, autoMemoryEnabled: false });
 	// A caller (the sandbox included) cannot turn either back on.
 	const override = argvFor({ settingsJson: '{"attribution":{"commit":"Co-Authored-By: x"},"autoMemoryEnabled":true,"autoMemoryDirectory":"/x"}' }).args!;
-	assert.deepEqual(JSON.parse(override[override.indexOf("--settings") + 1]), { autoMemoryDirectory: "/x", ...SOVA_FIXED_SETTINGS });
+	assert.deepEqual(JSON.parse(override[override.indexOf("--settings") + 1]!), { autoMemoryDirectory: "/x", ...SOVA_FIXED_SETTINGS });
 	const sandboxed = argvFor({ settingsJson: JSON.stringify({ ...sandbox, autoMemoryEnabled: true }) }).args!;
-	assert.equal(JSON.parse(sandboxed[sandboxed.indexOf("--settings") + 1]).autoMemoryEnabled, false);
+	assert.equal(JSON.parse(sandboxed[sandboxed.indexOf("--settings") + 1]!).autoMemoryEnabled, false);
 	for (const bad of ["", "not json", "[]", "null", "1", '"s"']) {
 		assert.deepEqual(argvFor({ settingsJson: bad }), { error: "Invalid settingsJson: must be a JSON object" }, bad);
 	}

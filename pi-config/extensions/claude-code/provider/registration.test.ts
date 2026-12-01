@@ -5,7 +5,7 @@
  */
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
-import type { ExtensionAPI, ProviderConfig, ProviderModelConfig } from "@earendil-works/pi-coding-agent";
+import type { ExtensionAPI, ProviderConfig } from "@earendil-works/pi-coding-agent";
 import type { ClaudeSessionBridge } from "./types.ts";
 import {
 	CLAUDE_MODEL_FLAG,
@@ -184,10 +184,12 @@ test("the registered models are the catalog, by name and window, with no aliases
 });
 
 test("thinking levels follow the CLI's effort list", () => {
-	const sonnet = providerModels().find((model) => model.id === "claude-sonnet-5-5") as ProviderModelConfig;
+	const sonnet = providerModels().find((model) => model.id === "claude-sonnet-5-5");
+	assert.ok(sonnet);
 	assert.equal(sonnet.reasoning, true);
 	assert.deepEqual(sonnet.thinkingLevelMap, { minimal: null, low: "low", medium: "medium", high: "high", xhigh: "xhigh", max: "max" });
-	const haiku = providerModels().find((model) => model.id === "claude-haiku-4-5") as ProviderModelConfig;
+	const haiku = providerModels().find((model) => model.id === "claude-haiku-4-5");
+	assert.ok(haiku);
 	assert.equal(haiku.reasoning, false, "Haiku 4.5 takes no effort");
 	assert.equal(haiku.thinkingLevelMap, undefined);
 	const partial = toProviderModel({ id: "someday", name: "Someday", efforts: ["low", "high"] });

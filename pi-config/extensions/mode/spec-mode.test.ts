@@ -51,7 +51,7 @@ test("spec: minor.ts reads its own spec-mode.md, from any cwd, and refuses a mal
 		["no block", canonical.replace(fence, SPEC_CORE_SHELL)],
 		["two blocks", canonical.replace(fence, `${fence}\n\n${fence}`)],
 		["prefix repeated in prose", `${canonical}\n${SPEC_CORE_SHELL}\n`],
-	]) {
+	] satisfies [string, string][]) {
 		const bad = load(md);
 		assert.notEqual(bad.status, 0, `${what}: loading fails`);
 		assert.match(bad.stderr, /spec-mode\.md: /, `${what}: says why`);

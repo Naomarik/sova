@@ -5,7 +5,7 @@
 // faux provider, registered through the public ModelRuntime API: no network, no private fields.
 // C1 the session manager's append* methods (the entry union), C2 the custom entry's line, C3 the event
 // names and fields chat-manager's bind() reads, C5 image content as prompt/steer take and store it.
-// P1-P48 and T1 are the quirk canaries (QUIRKS.md, quirks.ts): each asserts that a pi behaviour a Sova
+// P1-P52 and T1 are the quirk canaries (QUIRKS.md, quirks.ts): each asserts that a pi behaviour a Sova
 // workaround or assumption rests on still holds. Their turns run on testing/scripted-model.ts (a held
 // reply makes the mid-turn windows deterministic). When one fails, triage it by its QUIRKS.md row.
 import assert from "node:assert/strict";
@@ -26,6 +26,8 @@ import { WebQueue } from "../../queue.ts";
 import { steerAllAtOnce } from "./queue-modes.ts";
 import { steerTicket } from "./steer-ticket.ts";
 import { expandedSkill } from "../../skill-sources.ts";
+import { instrumentModelRuntime, runtimeOf } from "../../../pi-config/extensions/llm-inflight/runtime.ts";
+import { snapshot as llmSnapshot, subscribe as llmSubscribe } from "../../../pi-config/extensions/llm-inflight/tracker.ts";
 
 const dir = realpathSync(mkdtempSync(join(tmpdir(), "sova-pi-contract-")));
 after(() => rmSync(dir, { recursive: true, force: true }));
@@ -34,7 +36,7 @@ const underHome: string[] = [];
 after(() => underHome.forEach((d) => rmSync(d, { recursive: true, force: true })));
 process.env.PI_CODING_AGENT_DIR = dir;
 const pi = await loadPi();
-const { createAgentSession, defineTool, DefaultResourceLoader, initTheme, ModelRuntime, SessionManager, SettingsManager } = pi.agent;
+const { createAgentSession, defineTool, DefaultResourceLoader, initTheme, ModelRegistry, ModelRuntime, SessionManager, SettingsManager } = pi.agent;
 const { createFauxCore, fauxAssistantMessage, fauxText, fauxToolCall } = pi.ai;
 const { Type } = pi.typebox;
 console.log(`[pi contract] pi ${pi.version} at ${pi.dir}`);
@@ -1593,6 +1595,79 @@ describe("pi contract", () => {
     const branch = opened.getBranch();
     assert.deepEqual(branch.map((e) => e.id), ["a1"], "the branch is the same");
     assert.equal((branch[0] as { message?: { content?: unknown } }).message?.content, `hi from ${from}`, "what was said keeps its words");
+  });
+
+  test("P51 registry-runtime-field: an extension's ctx.modelRegistry is a ModelRegistry over the session's own runtime, held in its private runtime field", async () => {
+    let seen: unknown;
+    const { session, runtime } = await quirkSession({ extensions: [(api: any) => api.on("session_start", (_e: unknown, ctx: any) => void (seen = ctx.modelRegistry))] });
+    try {
+      assert.ok(seen instanceof ModelRegistry, "ctx.modelRegistry is pi's ModelRegistry");
+      assert.equal(runtimeOf(seen), runtime, "fixed or renamed: runtimeOf (llm-inflight/runtime.ts) reads ModelRegistry's runtime field; without it llm-inflight counts nothing and marks the process degraded");
+      assert.equal(runtimeOf(new ModelRegistry(runtime)), runtime, "a registry built over a runtime holds that very runtime");
+    } finally {
+      session.dispose();
+    }
+  });
+
+  test("P52 runtime-instance-wrap: own-property wrappers over a live ModelRuntime's stream methods count every call once: a session's turn, completeSimple, and ctx.modelRegistry.complete", async () => {
+    const faux = createFauxCore({ provider: "faux", models: [{ id: "faux-1" }] });
+    const runtime = await ModelRuntime.create({ authPath: join(dir, "auth.json"), modelsPath: null, refreshOnCreate: false });
+    runtime.registerProvider("faux", {
+      name: "Faux",
+      baseUrl: "http://127.0.0.1:9",
+      apiKey: "stub",
+      api: faux.api,
+      streamSimple: faux.streamSimple,
+      models: [{ id: "faux-1", name: "Faux 1", input: ["text"], reasoning: false, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, contextWindow: 200_000, maxTokens: 4_000 }],
+    } as never);
+    const cwd = join(dir, `cwd-p52-${Math.random().toString(36).slice(2)}`);
+    mkdirSync(cwd, { recursive: true });
+    const settingsManager = SettingsManager.inMemory({ cacheWarming: "off", retry: { enabled: false } } as never);
+    // As the llm-inflight extension does (its index.ts): instrument the runtime behind ctx.modelRegistry at session_start.
+    let instrumented: string | undefined;
+    let registry: any;
+    const resourceLoader = new DefaultResourceLoader({
+      cwd,
+      agentDir: dir,
+      settingsManager,
+      extensionFactories: [
+        (api: any) =>
+          api.on("session_start", (_e: unknown, ctx: any) => {
+            registry = ctx.modelRegistry;
+            instrumented = instrumentModelRuntime(runtimeOf(ctx.modelRegistry));
+          }),
+      ] as never,
+    });
+    await resourceLoader.reload();
+    const model = runtime.getModel("faux", "faux-1");
+    const { session } = await createAgentSession({ cwd, agentDir: dir, modelRuntime: runtime, model, sessionManager: SessionManager.inMemory(cwd), settingsManager, resourceLoader, noTools: "builtin" });
+    // Each call's rise from none in flight; the calls here run one at a time.
+    let rises = 0;
+    let last = llmSnapshot().active;
+    const stop = llmSubscribe(() => {
+      const now = llmSnapshot().active;
+      if (last === 0 && now > 0) rises++;
+      last = now;
+    });
+    try {
+      await session.bindExtensions({});
+      assert.equal(instrumented, "instrumented", "fixed or changed: a live ModelRuntime's stream and streamSimple can no longer be replaced by own properties (instrumentModelRuntime, llm-inflight/runtime.ts)");
+      assert.equal(Object.prototype.hasOwnProperty.call(runtime, "streamSimple"), true, "the wrapper sits on the instance");
+      faux.setResponses([fauxAssistantMessage("one"), fauxAssistantMessage("two"), fauxAssistantMessage("three")]);
+      await session.prompt("go");
+      await session.waitForIdle();
+      assert.equal(rises, 1, "fixed or changed: the session's turn no longer calls the runtime instance's streamSimple when it runs (createAgentSession's stream function)");
+      assert.equal(llmSnapshot().active, 0, "the turn's call ended with its stream");
+      await runtime.completeSimple(model as never, { messages: [{ role: "user", content: "x", timestamp: 0 }] } as never);
+      assert.equal(rises, 2, "fixed or changed: completeSimple no longer goes through this.streamSimple (counted none, or twice)");
+      await registry.complete(model, { messages: [{ role: "user", content: "x", timestamp: 0 }] });
+      assert.equal(rises, 3, "fixed or changed: ctx.modelRegistry.complete no longer reaches the runtime's own stream once");
+      assert.equal(llmSnapshot().active, 0);
+      assert.equal(instrumentModelRuntime(runtime), "already", "a second instrumenting changes nothing");
+    } finally {
+      stop();
+      session.dispose();
+    }
   });
 
   test("P30 mcp-snapshot-transport: a transport answering initialize and tools/list connects at session_start; pi declares its tools in the first request, reads no mcp.json and sends a call to send", async () => {

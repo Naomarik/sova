@@ -25,6 +25,7 @@ import {
 	REPORT_KINDS,
 	awaitResponse,
 	decodeMemberContext,
+	isMonitorNotice,
 	memberToolNames,
 	memberToolText,
 	readInbox,
@@ -85,12 +86,12 @@ export function registerMemberTools(pi: ExtensionAPI, me: MemberContext, options
 			},
 			{ additionalProperties: false },
 		),
-		async execute(_id, params: { to: string; message: string; subject?: string; urgent?: boolean; replyTo?: string; needsReply?: boolean; notice?: "wrap-up" | "pause" | "resume" }, signal) {
+		async execute(_id, params: { to: string; message: string; subject?: string; urgent?: boolean; replyTo?: string; needsReply?: boolean; notice?: unknown }, signal) {
 			if (!params.message.trim()) throw new Error("Message must not be blank.");
 			return send({
 				type: "message", to: params.to.trim(), message: params.message,
 				...(params.subject?.trim() ? { subject: params.subject.trim() } : {}), ...(params.urgent ? { urgent: true } : {}),
-				...(params.replyTo ? { replyTo: params.replyTo } : {}), ...(params.needsReply ? { needsReply: true } : {}), ...(params.notice ? { notice: params.notice } : {}),
+				...(params.replyTo ? { replyTo: params.replyTo } : {}), ...(params.needsReply ? { needsReply: true } : {}), ...(isMonitorNotice(params.notice) ? { notice: params.notice } : {}),
 			}, signal);
 		},
 	});

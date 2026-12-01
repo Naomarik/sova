@@ -52,12 +52,15 @@ function parseStat(text: string): Proc {
   const start = text.indexOf("(");
   const fields = text.slice(end + 2).trim().split(/\s+/);
   const pid = Number(text.slice(0, start).trim());
-  if (start < 0 || end < start || fields.length < 20 || !Number.isSafeInteger(pid) || pid < 1 ||
-      !/^\d+$/.test(fields[19]) || !/^-?\d+$/.test(fields[4]) || !/^\d+$/.test(fields[1])) {
+  const [state, ppid, , , tty] = fields;
+  const startTime = fields[19];
+  if (start < 0 || end < start || fields.length < 20 || !Number.isSafeInteger(pid) || pid < 1 || state === undefined ||
+      startTime === undefined || !/^\d+$/.test(startTime) || tty === undefined || !/^-?\d+$/.test(tty) ||
+      ppid === undefined || !/^\d+$/.test(ppid)) {
     return fail("malformed /proc stat");
   }
-  return { pid, comm: text.slice(start + 1, end), state: fields[0],
-    ppid: Number(fields[1]), tty: fields[4], start: fields[19] };
+  return { pid, comm: text.slice(start + 1, end), state,
+    ppid: Number(ppid), tty, start: startTime };
 }
 async function processes(io: IO): Promise<Map<number, Proc>> {
   const result = new Map<number, Proc>();
@@ -92,8 +95,10 @@ function rows(text: string): string[][] {
 }
 function tmuxEnv(value: string): { socket: string; pid: number } {
   const match = /^(\/[^\n\r\0]+),(\d+),(\d+)$/.exec(value);
-  if (!match || !Number.isSafeInteger(Number(match[2])) || Number(match[2]) < 1) return fail("invalid TMUX socket identity");
-  return { socket: match[1], pid: Number(match[2]) };
+  const socket = match?.[1];
+  const pid = Number(match?.[2]);
+  if (socket === undefined || !Number.isSafeInteger(pid) || pid < 1) return fail("invalid TMUX socket identity");
+  return { socket, pid };
 }
 async function build(io: IO, pid: number, mux?: { socket: string; pid: number; pane: string }, title?: string): Promise<FocusTarget> {
   if (title !== undefined && (typeof title !== "string" || !title.length || title.length > 512 || /[\x00-\x1f\x7f]/.test(title))) return fail("invalid exact terminal title");
@@ -108,19 +113,22 @@ async function build(io: IO, pid: number, mux?: { socket: string; pid: number; p
     const run = (...args: string[]) => io.run("tmux", ["-S", mux.socket, ...args]);
     const panes = rows(await run("list-panes", "-a", "-F", "#{pane_id}\t#{pane_pid}\t#{pane_tty}\t#{session_id}\t#{window_id}"))
       .filter((row) => row[0] === mux.pane);
-    if (panes.length !== 1) return fail("tmux pane is missing or linked ambiguously");
-    const [, panePid, paneTty, session, window] = panes[0];
+    const pane = panes[0];
+    if (panes.length !== 1 || !pane) return fail("tmux pane is missing or linked ambiguously");
+    const [, panePid, paneTty, session, window] = pane;
     const paneProcess = all.get(Number(panePid));
     const server = all.get(mux.pid);
-    if (!server || !paneProcess || !/^\$\d+$/.test(session) || !/^@\d+$/.test(window) ||
+    if (!server || !paneProcess || session === undefined || !/^\$\d+$/.test(session) ||
+        window === undefined || !/^@\d+$/.test(window) ||
         !ancestry(all, pid).some((p) => same(p, paneProcess)) || paneProcess.tty !== origin.tty ||
         !ancestry(all, paneProcess.pid).some((p) => same(p, server)) ||
         await io.link(`/proc/${pid}/fd/0`) !== paneTty) return fail("tmux pane no longer owns the session TTY/ancestry");
     const clients = rows(await run("list-clients", "-F", "#{client_pid}\t#{client_tty}\t#{client_readonly}"));
-    if (clients.length !== 1 || clients[0][2] !== "0") return fail("tmux needs exactly one writable attached client");
-    const [clientPid, clientTty] = clients[0];
+    const only = clients[0];
+    if (clients.length !== 1 || !only || only[2] !== "0") return fail("tmux needs exactly one writable attached client");
+    const [clientPid, clientTty] = only;
     const client = all.get(Number(clientPid));
-    if (!client || client.tty === "0" || !/^\/dev\/pts\/\d+$/.test(clientTty) ||
+    if (!client || client.tty === "0" || clientTty === undefined || !/^\/dev\/pts\/\d+$/.test(clientTty) ||
         await io.link(`/proc/${client.pid}/fd/0`) !== clientTty) return fail("tmux client TTY identity is unavailable");
     terminalPid = client.pid;
     tmux = { socket: mux.socket, server: identity(server), pane: mux.pane, paneProcess: identity(paneProcess),
@@ -128,38 +136,39 @@ async function build(io: IO, pid: number, mux?: { socket: string; pid: number; p
   }
   const chain = ancestry(all, terminalPid);
   const ghostIndex = chain.findIndex((p) => p.comm === "ghostty");
-  if (ghostIndex < 1) return fail("no Ghostty ancestor (nested/detached terminals are unsupported)");
   const ghost = chain[ghostIndex];
   const terminal = chain[ghostIndex - 1];
+  if (ghostIndex < 1 || !ghost || !terminal) return fail("no Ghostty ancestor (nested/detached terminals are unsupported)");
   if (!(await io.link(`/proc/${ghost.pid}/exe`)).endsWith("/ghostty")) return fail("Ghostty executable identity changed");
   // Hyprland only exposes top-level windows, not Ghostty tabs/splits. Without
   // a caller-installed unique title, require exactly one provable PTY surface.
   // With a title, the caller asserts its uniqueness; only the visible tab can
   // match. Never use the active window or a generic pi/shell title as a fallback.
   const children = [...all.values()].filter((p) => p.ppid === ghost.pid);
-  if ((!title && (children.length !== 1 || children[0].pid !== terminal.pid)) || terminal.tty === "0" ||
+  if ((!title && (children.length !== 1 || children[0]?.pid !== terminal.pid)) || terminal.tty === "0" ||
       chain.slice(0, ghostIndex).some((p) => p.tty !== terminal.tty)) {
     return fail("Ghostty has ambiguous tabs/splits/children or a mismatched TTY");
   }
   // Count open PTY masters too: tabs whose shell exited can still retain a
   // surface without a live child. Linux exposes each master's tty-index here.
   const terminalTty = await io.link(`/proc/${terminal.pid}/fd/0`);
-  const ttyMatch = /^\/dev\/pts\/(\d+)$/.exec(terminalTty);
+  const ttyIndex = /^\/dev\/pts\/(\d+)$/.exec(terminalTty)?.[1];
   const masters = new Set<string>();
   for (const fd of await io.list(`/proc/${ghost.pid}/fdinfo`)) {
     const info = await io.read(`/proc/${ghost.pid}/fdinfo/${fd}`);
-    const match = /^tty-index:\s*(\d+)\s*$/m.exec(info);
-    if (match) masters.add(match[1]);
+    const index = /^tty-index:\s*(\d+)\s*$/m.exec(info)?.[1];
+    if (index !== undefined) masters.add(index);
   }
-  if (!ttyMatch || (!title && masters.size !== 1) || !masters.has(ttyMatch[1])) return fail("Ghostty PTY surfaces are ambiguous or cannot be verified");
+  if (ttyIndex === undefined || (!title && masters.size !== 1) || !masters.has(ttyIndex)) return fail("Ghostty PTY surfaces are ambiguous or cannot be verified");
   const clients: Client[] = JSON.parse(await io.run("hyprctl", ["-j", "clients"]));
   if (!Array.isArray(clients)) return fail("invalid Hyprland client response");
   const windows = clients.filter((c) => c.pid === ghost.pid && (title === undefined || c.title === title));
-  if (windows.length !== 1 || !windows[0].mapped || windows[0].hidden ||
-      !/^(com\.mitchellh\.ghostty|ghostty)$/i.test(windows[0].class) ||
-      !/^0x[0-9a-f]+$/i.test(windows[0].address)) return fail("Ghostty window is absent, hidden, or ambiguous");
+  const win = windows[0];
+  if (windows.length !== 1 || !win || !win.mapped || win.hidden ||
+      !/^(com\.mitchellh\.ghostty|ghostty)$/i.test(win.class) ||
+      !/^0x[0-9a-f]+$/i.test(win.address)) return fail("Ghostty window is absent, hidden, or ambiguous");
   return { version: 1, instance: io.env.HYPRLAND_INSTANCE_SIGNATURE, bootId: (await io.read("/proc/sys/kernel/random/boot_id")).trim(),
-    origin: identity(origin), ghostty: identity(ghost), terminal: identity(terminal), address: windows[0].address,
+    origin: identity(origin), ghostty: identity(ghost), terminal: identity(terminal), address: win.address,
     ...(title !== undefined ? { title } : {}), ...(tmux ? { tmux } : {}) };
 }
 export function isFocusTarget(value: unknown): value is FocusTarget {

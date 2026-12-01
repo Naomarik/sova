@@ -237,7 +237,8 @@ const TeamDefaultsSpec = Type.Object(
 const TeamMembers = Type.Union([Type.Array(TeamMemberSpec, { minItems: 1 }), Type.String()], {
 	description: "A list of member objects, one per role (no per-request limit; a team seats 24, and a chat runs at most 24 workers). A JSON string of that list is read as the list.",
 });
-type MemberList = Static<typeof TeamMemberSpec>[];
+/** The members as readTeamArgs returns them: checkTeamKeys has read each kind to its id. */
+type MemberList = (Omit<Static<typeof TeamMemberSpec>, "kind"> & { kind?: DelegateProfileId })[];
 const TEAM_MEMBER_KEYS = new Set(Object.keys(TeamMemberSpec.properties));
 const TEAM_DEFAULT_KEYS = new Set(Object.keys(TeamDefaultsSpec.properties));
 const AGENT_KEYS = new Set(Object.keys(AgentSpec.properties));
@@ -1034,7 +1035,7 @@ export function registerSubagents(
 			evictedWorkers++;
 		}
 		for (let i = groups.length - 1; i >= 0; i--) {
-			if (!groups[i].agents.length) { groups.splice(i, 1); evictedRuns++; }
+			if (!groups[i]?.agents.length) { groups.splice(i, 1); evictedRuns++; }
 		}
 	};
 	const retention = () => ({ maxFinished: MAX_FINISHED, evictedWorkers, evictedRuns });
@@ -1048,16 +1049,18 @@ export function registerSubagents(
 		const named = agents.filter((a) => a.name === id);
 		if (named.length > 1)
 			throw new Error(`Ambiguous name ${id}; use an agent ID: ${named.map((a) => a.id).join(", ")}`);
-		if (!named.length) throw new Error(`No such subagent: ${id}. ${retentionNotice()}`);
-		return named[0];
+		const [only] = named;
+		if (!only) throw new Error(`No such subagent: ${id}. ${retentionNotice()}`);
+		return only;
 	};
 	const findGroup = (id: string) => {
 		const exact = groups.find((g) => g.id === id);
 		if (exact) return exact;
 		if (/^run_\d+$/.test(id)) throw new Error(`No such run: ${id} (unavailable). ${retentionNotice()}`);
 		const named = groups.filter((g) => g.label === id);
-		if (named.length !== 1) throw new Error(`${named.length ? "Ambiguous" : "No such"} run: ${id}; use its run ID. ${retentionNotice()}`);
-		return named[0];
+		const [only] = named;
+		if (named.length !== 1 || !only) throw new Error(`${named.length ? "Ambiguous" : "No such"} run: ${id}; use its run ID. ${retentionNotice()}`);
+		return only;
 	};
 	const context = (ctx: ExtensionContext) => {
 		if (shuttingDown) throw new Error("Subagent extension is shutting down.");
@@ -1790,7 +1793,7 @@ export function registerSubagents(
 		// Reserve IDs durably before starting processes. Reload must never reuse an
 		// ID still present in the conversation for an unrelated new worker.
 		if (!resuming) pi.appendEntry("subagents-counters-v2", { agentCounter: counter + total, groupCounter });
-		const label = resuming ? resuming.groupLabel : request.groupLabel ?? `run ${groupCounter} · ${specs[0].name ?? specs[0].agentType ?? "agents"}`;
+		const label = resuming ? resuming.groupLabel : request.groupLabel ?? `run ${groupCounter} · ${specs[0]?.name ?? specs[0]?.agentType ?? "agents"}`;
 		const group: AgentGroup = { id: groupId, label, createdAt: Date.now(), agents: [] };
 		let committed = false;
 		let abandoned = false;
@@ -1904,7 +1907,7 @@ export function registerSubagents(
 				throw new Error(`${String(error)}; rollback termination ${outcomes} for ${pending.join(", ") || "no workers"} (still owned: counted toward the live cap, stopped at shutdown).`, { cause: error });
 			}
 			const failures = outcomes.flatMap((outcome, i) => outcome.status === "rejected"
-				? [`${group.agents[i].id}: ${String(outcome.reason)}`] : []);
+				? [`${group.agents[i]?.id}: ${String(outcome.reason)}`] : []);
 			if (failures.length) throw new Error(`${String(error)}; rollback cleanup failed (still owned for shutdown): ${failures.join("; ")}`, { cause: error });
 			throw error;
 		}
@@ -3219,7 +3222,7 @@ export function registerSubagents(
 		if (action === "open") {
 			const results = store.markSeen(me.workerId, ids, seenTag(me.workerId, "open"));
 			const out = results.map((r) => r.item && store.holderOf(r.id) === me.workerId
-				? [`${r.item.urgent ? "! " : ""}${r.item.id} ${r.item.kind} from ${r.item.from.role}${r.item.from.workerId !== "parent" ? ` (${r.item.from.workerId})` : ""}${r.item.replyTo ? `, re ${r.item.replyTo}` : ""}${r.item.movedFrom?.length ? `, first sent to ${r.item.movedFrom[0].role} (${r.item.movedFrom[0].workerId})` : ""} · ${new Date(r.item.sentAt).toISOString()} · ${r.item.returned ? "returned" : r.item.status}`, `Subject: ${r.item.subject}`, r.item.body].join("\n")
+				? [`${r.item.urgent ? "! " : ""}${r.item.id} ${r.item.kind} from ${r.item.from.role}${r.item.from.workerId !== "parent" ? ` (${r.item.from.workerId})` : ""}${r.item.replyTo ? `, re ${r.item.replyTo}` : ""}${r.item.movedFrom?.[0] ? `, first sent to ${r.item.movedFrom[0].role} (${r.item.movedFrom[0].workerId})` : ""} · ${new Date(r.item.sentAt).toISOString()} · ${r.item.returned ? "returned" : r.item.status}`, `Subject: ${r.item.subject}`, r.item.body].join("\n")
 				: `${r.id}: ${r.reason ?? "not in your inbox"}`);
 			return { text: `${out.join("\n\n---\n\n")}\n\n(${openLeft()})`, details: { action, open: store.openCount(me.workerId), results: results.map(({ item: _i, ...rest }) => rest) } };
 		}
@@ -3677,7 +3680,9 @@ export function registerSubagents(
 				specs: [spec], team, need: { kind: "resume", id },
 				resume: { id, groupId: manifest.groupId ?? current?.groupId ?? "run_restored", groupLabel, ...identity, ...(startedAt ? { startedAt } : {}) },
 			}, signal);
-			worker = group.agents[0];
+			const started = group.agents[0];
+			if (!started) throw new Error(`Could not resume ${id}: no worker started`);
+			worker = started;
 			if (base) usageBase.set(worker, base);
 			// The label it ran under until the runner reports its own model. A listed entry already
 			// carries it (resolved at restore, or reported by its last runner). A continuation runs on
@@ -4100,16 +4105,23 @@ export function registerSubagents(
 		"Members are session-scoped: reload, session switch or quit stops them; agent_resume brings one back idle, rejoining its team.",
 	];
 	/** Runs inside spawnBatch before publication, so a failure rolls the batch back. */
+	/** Each worker of a batch beside its member entry (index-parallel by construction). */
+	const paired = <M>(workers: readonly Worker[], members: readonly M[]): [Worker, M][] =>
+		workers.map((a, i) => {
+			const m = members[i];
+			if (m === undefined) throw new Error(`No member entry for ${a.id}.`);
+			return [a, m];
+		});
 	const memberRecords = (members: readonly { role: string; ownedPaths: string[]; orchestrator: boolean; duty?: MemberDuty; successorOfId?: string; modelOverride?: PersistedMember["modelOverride"]; kind?: PersistedMember["kind"] }[], group: AgentGroup, addedAt: number): PersistedMember[] =>
-		group.agents.map((a, i) => ({
+		paired(group.agents, members).map(([a, m]) => ({
 			workerId: a.id,
-			role: members[i].role,
-			ownedPaths: [...members[i].ownedPaths],
-			...(members[i].orchestrator ? { orchestrator: true } : {}),
-			...(members[i].duty ? { duty: members[i].duty } : {}),
-			...(members[i].successorOfId ? { successorOf: members[i].successorOfId } : {}),
-			...(members[i].modelOverride ? { modelOverride: { ...members[i].modelOverride } } : {}),
-			...(members[i].kind ? { kind: members[i].kind } : {}),
+			role: m.role,
+			ownedPaths: [...m.ownedPaths],
+			...(m.orchestrator ? { orchestrator: true } : {}),
+			...(m.duty ? { duty: m.duty } : {}),
+			...(m.successorOfId ? { successorOf: m.successorOfId } : {}),
+			...(m.modelOverride ? { modelOverride: { ...m.modelOverride } } : {}),
+			...(m.kind ? { kind: m.kind } : {}),
 			backend: a.backend ?? "pi",
 			...(a.model === undefined ? {} : { model: a.model }),
 			groupId: group.id,
@@ -4134,13 +4146,13 @@ export function registerSubagents(
 				headline,
 				...extra,
 				...unverifiedClaudeModels(group.agents),
-				...group.agents.map((a, i) =>
-					`${a.id}  ${members[i].role}${dutyMark(members[i])}  ${a.status}  backend=${a.backend ?? "pi"}  model=${a.model ?? "child default"}  effort=${a.effort ?? "default"}  owns=${members[i].ownedPaths.join(",") || "none declared"}${memberExtensions(a).length ? `  extensions=${memberExtensions(a).join(",")}` : ""}${a.wake ? "" : "  wake=false"}`,
+				...paired(group.agents, members).map(([a, m]) =>
+					`${a.id}  ${m.role}${dutyMark(m)}  ${a.status}  backend=${a.backend ?? "pi"}  model=${a.model ?? "child default"}  effort=${a.effort ?? "default"}  owns=${m.ownedPaths.join(",") || "none declared"}${memberExtensions(a).length ? `  extensions=${memberExtensions(a).join(",")}` : ""}${a.wake ? "" : "  wake=false"}`,
 				),
 				...TEAM_NOTES,
 				`Only the coordinator reaches you — its completion (once no teammate is working), team_report messages (informational) and team-question messages. Other members report to it; you can simply end this turn. ${KEEP_DUTIES_NOTE}`,
 			].join("\n"),
-			{ teamId, groupId: group.id, members: group.agents.map((a, i) => ({ workerId: a.id, role: members[i].role, backend: a.backend ?? "pi", model: a.model, ...(members[i].orchestrator ? { orchestrator: true } : {}), ...(members[i].duty ? { duty: members[i].duty } : {}) })) },
+			{ teamId, groupId: group.id, members: paired(group.agents, members).map(([a, m]) => ({ workerId: a.id, role: m.role, backend: a.backend ?? "pi", model: a.model, ...(m.orchestrator ? { orchestrator: true } : {}), ...(m.duty ? { duty: m.duty } : {}) })) },
 		);
 	};
 	/** team_add's spawn path, shared with team_succeed: validated, persisted and committed as one batch. */
@@ -4361,6 +4373,7 @@ export function registerSubagents(
 			prepared.release();
 		}
 		const successor = added.group.agents[0];
+		if (!successor) throw new Error(`No successor started for ${target.role} (${target.workerId}).`);
 		const detail = failover
 			? `successor ${role} (${successor.id}) on ${successor.backend}/${successor.model ?? "default model"}; fallback: primary ${failover.primary} ${failover.reason}`
 			: `successor ${role} (${successor.id}) on ${successor.backend}/${successor.model ?? "default model"}; retire on team_ready or after ${retireMinutes} min`;

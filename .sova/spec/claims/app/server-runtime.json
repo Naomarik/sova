@@ -230,6 +230,40 @@
       "source": "pi-session:bba371e6-c04d-4cbe-88ff-2e14aab0de49#1a08fb1a"
     }
   },
+  "§app.server-runtime/test-coverage": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "scripts/every-test-runs.test.ts",
+      "scripts/run-by-hand-tests.json",
+      "scripts/node-test-suite.test.helper.ts",
+      "scripts/pi-config-install.integration.test.ts",
+      "scripts/hermetic-agent-dir.integration.test.ts",
+      "scripts/whatsapp-sender.integration.test.ts",
+      "scripts/site-screens.integration.test.ts",
+      "scripts/merge-checks/suite-homes.test.ts",
+      "pi-config/README.md",
+      "pi-config/extensions/claude-code/tests/hermetic-env.mjs",
+      "pi-config/extensions/claude-code/tests/chat-env.mjs",
+      "pi-config/extensions/claude-code/tests/with-home.mjs",
+      "pi-config/extensions/sandbox/tests/redteam-home.mjs",
+      "agents/extensions/overview.md",
+      "agents/testing/overview.md",
+      "scripts/merge-checks/lib.mjs",
+      "scripts/merge-checks/ext-suites.mjs",
+      "scripts/test-env.mjs"
+    ],
+    "requires": [
+      "§app.server-runtime/test-tiers",
+      "§app.server-runtime/test-env"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-11-29T08:27Z",
+      "source": "pi-session:01a221a6-c28c-709c-a46f-bd8ca5b3a098#a41d69b4"
+    }
+  },
   "§app.server-runtime/test-env": {
     "kind": "behavior",
     "authority": "accepted",
@@ -334,9 +368,28 @@
       "§app.server-runtime/slow-groups"
     ],
     "agreed": {
-      "by": "omar",
-      "at": "2026-11-26T02:43Z",
-      "source": "pi-session:bba371e6-c04d-4cbe-88ff-2e14aab0de49#794f40ca"
+      "by": "user",
+      "at": "2026-11-29T08:27Z",
+      "source": "pi-session:01a221a6-c28c-709c-a46f-bd8ca5b3a098#a41d69b4"
+    }
+  },
+  "§app.server-runtime/typecheck": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "scripts/typecheck.mjs",
+      "tsconfig.tools.json",
+      "package.json",
+      "pi-config/extensions/claude-code/provider/typecheck.mjs",
+      "agents/testing/overview.md",
+      "agents/extensions/overview.md"
+    ],
+    "requires": [],
+    "agreed": {
+      "by": "user",
+      "at": "2026-11-29T08:26Z",
+      "source": "pi-session:01a221a6-c28c-709c-a46f-bd8ca5b3a098#a41d69b4"
     }
   },
   "§app.server-runtime/typecheck-reuse": {
@@ -347,15 +400,17 @@
       "scripts/checked.mjs",
       "package.json",
       "scripts/test-cache.mjs",
-      "scripts/test-cache-checked.integration.test.ts"
+      "scripts/test-cache-checked.integration.test.ts",
+      "scripts/typecheck.mjs"
     ],
     "requires": [
-      "§app.server-runtime/test-reuse"
+      "§app.server-runtime/test-reuse",
+      "§app.server-runtime/typecheck"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-11-05T04:21Z",
-      "source": "pi-session:4c2be31e-b72f-4e3c-ae0b-8e551d522e03#18bf7727"
+      "at": "2026-11-29T08:27Z",
+      "source": "pi-session:01a221a6-c28c-709c-a46f-bd8ca5b3a098#a41d69b4"
     }
   },
   "§app/server-runtime": {

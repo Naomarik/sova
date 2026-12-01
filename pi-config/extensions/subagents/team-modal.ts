@@ -560,8 +560,7 @@ export class TeamModal {
 			if (showEmpty) rows.push(pad("", width), pad(th.fg("dim", "  no teams yet"), width));
 			return rows;
 		}
-		for (let i = 0; i < items.length; i++) {
-			const team = items[i];
+		for (const [i, team] of items.entries()) {
 			const selected = i === selectedOffset;
 			const marker = selected && !focused ? "›" : " ";
 			const line1 = ` ${marker} ${this.teamDot(team)} ${th.bold(inline(team.name))}`;
@@ -607,8 +606,7 @@ export class TeamModal {
 			else if (noTeam) rows.push(pad("", width), pad(th.fg("dim", "  no team"), width));
 			return rows;
 		}
-		for (let i = 0; i < items.length; i++) {
-			const member = items[i];
+		for (const [i, member] of items.entries()) {
 			const selected = i === selectedOffset;
 			const worker = this.memberWorker(member);
 			const unread = worker && worker.unreadCount > 0 && !selected ? th.fg("accent", ` ●${worker.unreadCount}`) : "";

@@ -20,10 +20,12 @@
 // or the ones named, whatever their tier (a project's `test.run` appends its selectors, so each
 // named file is routed like any other). --changed keeps only the files a change may break: those
 // whose import closure holds a file changed since the merge base with --base (master), committed or
-// not, and those in the same folder as one, plus every file of each slow group whose triggers the
+// not, those in the same folder as one, and those whose text names a changed data file (a non-code file, by its
+// root-relative path or its basename with extension), plus every file of each slow group whose triggers the
 // change touches (scripts/test-groups.mjs: Chat processes, Tours; a group's file never by its
 // imports alone). --landing keeps every integration file in no group (the everyday set) plus each
-// group a landing runs when triggered (Chat processes), never Tours, and prints a line per group it
+// group a landing runs when triggered (Chat processes, Merge queue, Forms in a browser, Automatic cleanup, Many chats), never Tours (the
+// merge queue's tours rule adds that group through --picked-groups when tour code changes), and prints a line per group it
 // skipped and why; --groups <name,…|all> keeps only those groups' files (no name: a usage error, exit 2);
 // --picked-groups is the merge queue's form (Sova's Slow test group check appends the merge thread's selection): the
 // arguments after it that aren't flags are group names, run as --groups runs them; none (a trial picks the check with
@@ -162,6 +164,7 @@ const GLOBS = [
   "server/projects/*.test.ts",
   "server/mesh/*.test.ts",
   "server/networks/*.test.ts",
+  "server/link-reach/*.test.ts",
   "server/sync/*.test.ts",
   "server/org-host/*.test.ts",
   "server/org-history/*.test.ts",

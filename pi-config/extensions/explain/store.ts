@@ -226,9 +226,9 @@ const REMOTE = /^(?:https?:|ftp:)?\/\//i;
 export function scanExternalRefs(html: string): string[] {
 	const found = new Set<string>();
 	for (const tag of html.matchAll(/<\s*([a-zA-Z][\w:-]*)\b([^>]*)>/g)) {
-		const name = tag[1].toLowerCase();
-		for (const attribute of tag[2].matchAll(/\b([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/g)) {
-			const key = attribute[1].toLowerCase();
+		const name = tag[1]!.toLowerCase();
+		for (const attribute of tag[2]!.matchAll(/\b([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/g)) {
+			const key = attribute[1]!.toLowerCase();
 			const value = (attribute[2] ?? attribute[3] ?? attribute[4] ?? "").trim();
 			const fetches = key === "src" || key === "srcset" || key === "poster" || key === "data" || ((key === "href" || key === "xlink:href") && HREF_FETCHES.has(name));
 			if (!fetches) continue;
@@ -237,8 +237,8 @@ export function scanExternalRefs(html: string): string[] {
 			for (const url of urls) if (REMOTE.test(url)) found.add(url.slice(0, 120));
 		}
 	}
-	for (const match of html.matchAll(/url\(\s*['"]?((?:https?:)?\/\/[^)'"]+)/gi)) found.add(match[1].slice(0, 120));
-	for (const match of html.matchAll(/@import\s+['"]((?:https?:)?\/\/[^'"]+)/gi)) found.add(match[1].slice(0, 120));
+	for (const match of html.matchAll(/url\(\s*['"]?((?:https?:)?\/\/[^)'"]+)/gi)) found.add(match[1]!.slice(0, 120));
+	for (const match of html.matchAll(/@import\s+['"]((?:https?:)?\/\/[^'"]+)/gi)) found.add(match[1]!.slice(0, 120));
 	return [...found];
 }
 

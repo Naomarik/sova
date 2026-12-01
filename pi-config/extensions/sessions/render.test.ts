@@ -5,6 +5,13 @@ import { ageLabel, detailLines, frame, groupHeader, rowLines, sparkline, stateGl
 import type { SessionView } from "./state.ts";
 import type { WorkerEntry } from "./schema.ts";
 
+/** xs[i], failing the test when it is missing. */
+function at<T>(xs: readonly T[], i: number): T {
+  const v = xs.at(i);
+  if (v === undefined) assert.fail(`no item ${i} (length ${xs.length})`);
+  return v;
+}
+
 const NOW = 10_000_000;
 const echo: RenderTokens = { fg: (_, text) => text, bg: (_, text) => text };
 const ansi: RenderTokens = { fg: (_, text) => `\x1b[35m${text}\x1b[39m`, bg: (_, text) => `\x1b[44m${text}\x1b[49m` };
@@ -82,56 +89,56 @@ test("rowLines: one line below 100, two from 100, never wider than width", () =>
       }
     }
   }
-  const [line] = rowLines(rich, { now: NOW }, 60, echo);
+  const line = at(rowLines(rich, { now: NOW }, 60, echo), 0);
   assert.match(line, /^ ● builder +1m {2}claude-opus-5 +◆1\/2▸/);
-  assert.match(rowLines(rich, { now: NOW, selected: true, expanded: true }, 60, echo)[0], /^>● builder .*◆1\/2▾/);
+  assert.match(at(rowLines(rich, { now: NOW, selected: true, expanded: true }, 60, echo), 0), /^>● builder .*◆1\/2▾/);
   const two = rowLines(rich, { now: NOW }, 100, echo);
-  assert.match(two[1], /^ {3}▶ Refactoring auth · # Auth fix/);
-  assert.match(rowLines(view("plain"), { now: NOW }, 100, echo)[1], /▶ Idle$/, "status label without an outline");
+  assert.match(at(two, 1), /^ {3}▶ Refactoring auth · # Auth fix/);
+  assert.match(at(rowLines(view("plain"), { now: NOW }, 100, echo), 1), /▶ Idle$/, "status label without an outline");
   assert.equal(rowLines(rich, { now: NOW, twoLine: false }, 160, echo).length, 1);
   assert.equal(rowLines(rich, { now: NOW, twoLine: true }, 60, echo).length, 2);
 });
 
 test("rowLines: narrow rows drop model, then workers, then age before the name", () => {
-  const [narrow] = rowLines(rich, { now: NOW }, 30, echo);
+  const narrow = at(rowLines(rich, { now: NOW }, 30, echo), 0);
   assert.ok(narrow.includes("builder") && !narrow.includes("claude"));
-  const [tiny] = rowLines(rich, { now: NOW }, 14, echo);
+  const tiny = at(rowLines(rich, { now: NOW }, 14, echo), 0);
   assert.ok(tiny.includes("builder") && !tiny.includes("◆") && !tiny.includes("1m"));
 });
 
 test("rowLines: unseen dot, self suffix, stale dims everything, legacy hint", () => {
-  assert.ok(rowLines(view("a", { unseen: true }), { now: NOW }, 60, echo)[0].includes("a •"));
-  assert.ok(!rowLines(view("a"), { now: NOW }, 60, echo)[0].includes("•"));
-  assert.match(rowLines(view("a", { unseen: true }), { now: NOW }, 60, tagged)[0], /<accent> •<\/accent>/);
-  const self = rowLines(view("me", { self: true, unseen: true }), { now: NOW }, 60, tagged)[0];
+  assert.ok(at(rowLines(view("a", { unseen: true }), { now: NOW }, 60, echo), 0).includes("a •"));
+  assert.ok(!at(rowLines(view("a"), { now: NOW }, 60, echo), 0).includes("•"));
+  assert.match(at(rowLines(view("a", { unseen: true }), { now: NOW }, 60, tagged), 0), /<accent> •<\/accent>/);
+  const self = at(rowLines(view("me", { self: true, unseen: true }), { now: NOW }, 60, tagged), 0);
   assert.ok(self.includes("<muted> · you</muted>") && !self.includes("•"), "self never shows the unseen dot");
   const stale = rowLines(view("gone", { stale: true, group: "unreachable", statusLabel: "Unknown · stale" }), { now: NOW }, 120, tagged);
-  assert.ok(stale[0].includes("◌"));
+  assert.ok(at(stale, 0).includes("◌"));
   for (const line of stale) {
     const colors = [...line.matchAll(/<(\w+)>/g)].map(m => m[1]);
     assert.ok(colors.length && colors.every(c => c === "dim"), `stale row fully dim: ${line}`);
   }
   const legacy = view("old", { legacy: true, statusLabel: "idle · basic" });
-  assert.match(rowLines(legacy, { now: NOW }, 100, echo)[1], /▶ idle · basic {2}\(reload to enrich\)/);
-  assert.ok(!rowLines(legacy, { now: NOW, twoLine: true }, 30, echo)[1].includes("reload"), "hint only when it fits");
-  assert.ok(!rowLines(legacy, { now: NOW }, 100, echo)[0].includes("reload"), "line 1 appends nothing else");
+  assert.match(at(rowLines(legacy, { now: NOW }, 100, echo), 1), /▶ idle · basic {2}\(reload to enrich\)/);
+  assert.ok(!at(rowLines(legacy, { now: NOW, twoLine: true }, 30, echo), 1).includes("reload"), "hint only when it fits");
+  assert.ok(!at(rowLines(legacy, { now: NOW }, 100, echo), 0).includes("reload"), "line 1 appends nothing else");
 });
 
 test("rowLines keeps the # heading visible when the outline 'now' is long", () => {
   const long = view("a", { outline: { now: "x".repeat(300), lastHeading: "Auth fix" } });
-  const [, second] = rowLines(long, { now: NOW }, 100, echo);
+  const second = at(rowLines(long, { now: NOW }, 100, echo), 1);
   assert.ok(second.endsWith(" · # Auth fix"));
   assert.equal(visibleWidth(second), 100);
 });
 
 test("workerLine glyph map, trimming order and width", () => {
-  assert.match(workerLine(workers[1], 60, echo, { now: NOW }), /^● reviewer {2}running {2}haiku {2}3s$/);
-  assert.match(workerLine(workers[0], 60, echo, { now: NOW }), /^✓ linter {2}done {2}1m$/);
+  assert.match(workerLine(at(workers, 1), 60, echo, { now: NOW }), /^● reviewer {2}running {2}haiku {2}3s$/);
+  assert.match(workerLine(at(workers, 0), 60, echo, { now: NOW }), /^✓ linter {2}done {2}1m$/);
   assert.match(workerLine({ id: "x", name: "odd", status: "mystery" }, 60, echo), /^· odd {2}mystery$/);
-  assert.match(workerLine(workers[1], 60, echo, { indent: ">  └ ", selected: true, now: NOW }), /^>  └ ● reviewer/);
-  const narrow = workerLine(workers[1], 26, echo, { now: NOW });
+  assert.match(workerLine(at(workers, 1), 60, echo, { indent: ">  └ ", selected: true, now: NOW }), /^>  └ ● reviewer/);
+  const narrow = workerLine(at(workers, 1), 26, echo, { now: NOW });
   assert.ok(narrow.includes("reviewer") && !narrow.includes("haiku"), narrow);
-  for (const width of [0, 1, 4, 10, 26, 80]) fits([workerLine({ ...workers[1], name: "界".repeat(60) }, width, ansi, { indent: "   └ ", selected: true })], width);
+  for (const width of [0, 1, 4, 10, 26, 80]) fits([workerLine({ ...at(workers, 1), name: "界".repeat(60) }, width, ansi, { indent: "   └ ", selected: true })], width);
 });
 
 test("detailLines: sections in order, absent sections omitted", () => {
@@ -161,7 +168,7 @@ test("detailLines: attention states, preview-only reason, legacy hint, host", ()
   assert.ok(error.some(line => line.includes("<error>Errored</error>")) && error.some(line => line.includes("boom")));
   const blocked = detailLines(view("a", { canFocus: false, focusReason: "hidden tab", host: "box" }), 70, 20, echo, "detail", { now: NOW });
   assert.ok(blocked.some(line => line === "preview only · hidden tab"));
-  assert.ok(blocked[0].includes(" · box"));
+  assert.ok(at(blocked, 0).includes(" · box"));
   const legacy = detailLines(view("a", { legacy: true, statusLabel: "idle · basic" }), 70, 20, echo, "detail", { now: NOW });
   assert.ok(legacy.some(line => line.includes("reload to enrich")));
 });
@@ -173,7 +180,7 @@ test("detailLines: preview mode shows identity + reply; worker preview; budgets"
   assert.ok(!preview.some(line => /^(Summary|Workers)/.test(line)));
   assert.ok(preview.some(line => line.startsWith("Latest reply")) && preview.includes("line 0"));
   assert.match(preview.at(-1)!, /^Activity/);
-  const worker = detailLines(rich, 60, 12, echo, "preview", { worker: { ...workers[1], preview: "worker says hi" }, now: NOW });
+  const worker = detailLines(rich, 60, 12, echo, "preview", { worker: { ...at(workers, 1), preview: "worker says hi" }, now: NOW });
   assert.ok(worker.some(line => line.startsWith("Worker output · reviewer")) && worker.includes("worker says hi"));
   assert.ok(!worker.includes("reply from builder"));
   for (const height of [0, 1, 2, 3, 5, 8, 30]) {
@@ -194,11 +201,11 @@ test("frame: borders at 24/90/160, exact widths, title clip, tiny-width degradat
     assert.equal(lines.length, 5);
     for (const line of lines) assert.equal(visibleWidth(strip(line)), width);
     const plain = lines.map(strip);
-    assert.match(plain[0], /^┌─ Title ─*┐$/);
-    assert.match(plain[1], /^│ hello +│$/);
-    assert.match(plain[4], /^└─+┘$/);
+    assert.match(at(plain, 0), /^┌─ Title ─*┐$/);
+    assert.match(at(plain, 1), /^│ hello +│$/);
+    assert.match(at(plain, 4), /^└─+┘$/);
   }
-  const clipped = strip(frame([], 24, "A very long title that cannot fit", echo)[0]);
+  const clipped = strip(at(frame([], 24, "A very long title that cannot fit", echo), 0));
   assert.equal(visibleWidth(clipped), 24);
   assert.match(clipped, /^┌─ A very long title… ─┐$/);
   for (const width of [0, 1, 5, 10, 23]) {

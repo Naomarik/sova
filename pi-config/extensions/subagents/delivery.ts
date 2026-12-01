@@ -85,7 +85,7 @@ export async function steerUntilTaken(
 		if (result.ok || result.unknown || !result.reason || !TRANSIENT_STEER.test(result.reason)) return result;
 		if (opts.signal?.aborted) return { ok: false, unknown: true, reason: "steering wait cancelled; delivery unknown" };
 		if (!live()) return result;
-		await sleep(delays[Math.min(attempt, delays.length - 1)]);
+		await sleep(delays[Math.min(attempt, delays.length - 1)] ?? 0);
 		if (opts.signal?.aborted) return { ok: false, unknown: true, reason: "steering wait cancelled; delivery unknown" };
 		if (!live()) return result;
 	}
@@ -107,7 +107,7 @@ const GATE_LINE = /^\[Open your inbox first: team_inbox open ((?:i_[0-9a-z]{1,12
 export function gatedIds(text: string): string[] | undefined {
 	if (!text.startsWith(WAKE_HEADER)) return undefined;
 	const m = GATE_LINE.exec(text);
-	return m ? m[1].trim().split(/\s+/) : undefined;
+	return m?.[1]?.trim().split(/\s+/);
 }
 /** The gate's refusal of any other tool call. */
 export const gateRefusal = (ids: readonly string[]) => `Open your inbox first (team_inbox open ${ids.join(" ")})`;
@@ -305,7 +305,7 @@ export class WakeScheduler {
 			}
 			s.attempt++;
 			if (s.attempt === 1) this.host.retrying(workerId, s.attempt, result.reason ?? "delivery unknown");
-			const delay = this.retryMs[Math.min(s.attempt - 1, this.retryMs.length - 1)];
+			const delay = this.retryMs[Math.min(s.attempt - 1, this.retryMs.length - 1)] ?? 0;
 			s.retry = this.host.setTimer(() => {
 				s.retry = undefined;
 				this.evaluate(workerId, "retry");

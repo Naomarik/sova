@@ -48,7 +48,7 @@ async function bashUnder(w: ReturnType<typeof world>, parent: ParentScope, netwo
 	const bash = confinedDefinitions(w.ws, {}, { snapshot: snap }).find((d) => d.name === "bash")!;
 	return async (command: string) => {
 		const res = await bash.execute("id", { command }, undefined, undefined, { cwd: w.ws, sessionManager: { getSessionId: () => "unit", getSessionFile: () => undefined } } as never);
-		return { ok: !(res as { isError?: boolean }).isError, text: res.content.map((c: { text?: string }) => c.text ?? "").join("") };
+		return { ok: !(res as { isError?: boolean }).isError, text: res.content.map((c) => (c.type === "text" ? c.text : "")).join("") };
 	};
 }
 

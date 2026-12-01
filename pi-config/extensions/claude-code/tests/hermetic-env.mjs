@@ -10,6 +10,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { CHAT_ENV } from "./chat-env.mjs";
 
 /** What points git at a repository whatever its cwd. `scripts/run-tests.mjs` drops the same list. */
 const GIT_LOCATION_VARS = ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_NAMESPACE", "GIT_PREFIX"];
@@ -44,6 +45,12 @@ for (const name of [
 	"SOVA_DEVICE_ID", "SOVA_MESH_IDENTITY", "SOVA_CLAUDE_ACCOUNTS_DEV",
 	// Nor a repository: these point every git a test starts at one (a run from a git hook sets them).
 	...GIT_LOCATION_VARS,
+	// Nor the chat it was started from: a run by hand from a Sova chat or team member carries that chat's
+	// identity (its socket, session file, team membership, wake and job dirs), and code under test acts as
+	// that chat. Exact names, the list scripts/test-env.mjs CHAT_ENV holds (a copy: pi-config imports
+	// nothing of Sova's); never a SOVA_CHAT_ prefix, since scripts/run-tests.mjs sets SOVA_CHAT_HOMES,
+	// SOVA_CHAT_CODE and SOVA_CHAT_SLICE for its tests on purpose.
+	...CHAT_ENV,
 ]) delete process.env[name];
 // Git started from a test's temp folder never looks above the temp dir: a plain folder a test makes
 // stays plain, wherever TMPDIR is. Without this, a TMPDIR inside a checkout made every such folder that

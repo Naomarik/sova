@@ -551,6 +551,12 @@ network lets its devices connect; it never signs them in: each still pairs once 
   like a phone through `tailscale serve`, it counts as local, so it may make a code itself. With
   `HOST=0.0.0.0` Sova already answers on every network, token required; the card says so instead of
   offering per-network switches.
+- **A running copy on a trusted network.** Only on the person's own choice in a link's menu, Sova
+  also listens at its address on a trusted network on a running copy's port, and passes connections
+  to that copy (§app.project-services/reach). That listener admits only sources in the network's
+  trusted ranges and asks for this Sova's sign-in. It closes a moment after the copy stops, and at
+  once, with Sova's own listener there, on Stop Trusting or when the network goes down; a change of
+  the network's ranges applies to it at once too.
 - **Until Stop Trusting.** Trust is kept in `<state root>/trusted-networks.json` (mode 0600) and lasts
   across restarts until **Stop Trusting**. It follows the network: while its VPN is down Sova does
   not listen there and the row reads **Trusted · waiting** with why, and when it comes back Sova

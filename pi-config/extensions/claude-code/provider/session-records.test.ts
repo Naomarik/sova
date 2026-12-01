@@ -31,7 +31,7 @@ test("43 records on disk: the next launch is 43, found by stat alone", () => {
 	plant(root, "/w/sova", "pi-1", range(0, 42));
 	const records = listBridgeSessionRecords("pi-1", { cwd: "/w/sova", projectsRoot: root });
 	assert.deepEqual(records.map((r) => r.launch), range(0, 42));
-	assert.equal(records[42].sessionId, claudeSessionId("pi-1", 42));
+	assert.equal(records[42]?.sessionId, claudeSessionId("pi-1", 42));
 	assert.equal(nextFreeLaunch("pi-1", { cwd: "/w/sova", projectsRoot: root }), 43);
 	// Another pi session in the same directory is not counted.
 	assert.equal(nextFreeLaunch("pi-2", { cwd: "/w/sova", projectsRoot: root }), 0);

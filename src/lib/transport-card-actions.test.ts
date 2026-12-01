@@ -36,11 +36,15 @@ describe("the action row", () => {
 describe("Open App and the outside file", () => {
   const running = { state: "running" as const, copies: [{ entry: { port: 4100, path: "/app" } }] };
   test("Open App links to the running copy's entry page only once the card reads Ready and the copy runs", () => {
-    assert.equal(openAppHref({ ready: true, copy: running, host: "air.local" }), "http://air.local:4100/app");
-    assert.equal(openAppHref({ ready: false, copy: running, host: "air.local" }), null, "not Ready: no link");
-    for (const state of ["waiting", "starting", "failed", "none"] as const) assert.equal(openAppHref({ ready: true, copy: { state, copies: running.copies }, host: "h" }), null, state);
-    assert.equal(openAppHref({ ready: true, copy: { state: "running", copies: [{}] }, host: "h" }), null, "no entry page declared: no link");
-    assert.equal(openAppHref({ ready: true, copy: null, host: "h" }), null);
+    // The links' resolver gets the address as written on this computer and answers where it works from this device.
+    const asked: string[] = [];
+    const working = (h: string) => (asked.push(h), h.replace("http://localhost:", "https://box.example.ts.net:"));
+    assert.equal(openAppHref({ ready: true, copy: running, working }), "https://box.example.ts.net:4100/app");
+    assert.deepEqual(asked, ["http://localhost:4100/app"]);
+    assert.equal(openAppHref({ ready: false, copy: running, working }), null, "not Ready: no link");
+    for (const state of ["waiting", "starting", "failed", "none"] as const) assert.equal(openAppHref({ ready: true, copy: { state, copies: running.copies }, working }), null, state);
+    assert.equal(openAppHref({ ready: true, copy: { state: "running", copies: [{}] }, working }), null, "no entry page declared: no link");
+    assert.equal(openAppHref({ ready: true, copy: null, working }), null);
   });
 
   test("on Ready Open App is the row's primary, before Open Agent Chat; with an answer waiting it isn't", () => {

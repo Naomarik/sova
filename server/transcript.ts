@@ -937,39 +937,118 @@ export function legacyShellRow(it: TranscriptItem): TranscriptItem {
   return row;
 }
 
+/** What a row build reads of the WHOLE history before its first row, and what makes an earlier row read
+    differently when an entry is appended: a cache that appends rows may only reuse them while these stay
+    the same (server/transcript-rows.ts compares this state between reads). One function for both paths, so
+    a rule added here reaches the incremental build too. */
+export interface BuildFacts {
+  /** The newest MCP server list on the branch: it says what every tool row's MCP is called, earlier rows
+      included (§app.mcp). */
+  mcpNames?: McpNames;
+  /** The newest align document's place; the older revisions give no row (§app.mode/align). */
+  newestAlign: number;
+  /** Each /explain and handoff run's newest entry, by `${key}:${data.id}`: only it gives a row. */
+  newestRun: ReadonlyMap<string, number>;
+  /** The shells Sova stopped (§chat.shell-mode/lifecycle), by the entry their marker names. */
+  stoppedShell?: Map<string, StoppedBy>;
+  /** The shells whose run Sova measured, by the entry their marker names. */
+  shellDurations?: Map<string, number>;
+}
+
+/** BuildFacts over `history`: the branch-wide rules a row build starts from. */
+export const NO_FACTS: BuildFacts = { newestAlign: -1, newestRun: new Map<string, number>() };
+
+export function buildFacts(history: readonly HEntry[]): BuildFacts {
+  return extendFacts(NO_FACTS, history, 0);
+}
+
+/** Whether the entry at branch index `i` gives no row of its own: an older align revision, or an older run of
+    one id. */
+export function hiddenBy(h: HEntry, i: number, facts: BuildFacts): boolean {
+  if (isAlignDoc(h) && i !== facts.newestAlign) return true;
+  const k = runKey(h);
+  return k !== null && facts.newestRun.get(k) !== i;
+}
+
+/** A row build's running state: the model change an assistant row without its own inherits. Appending rows
+    to a branch carries one across reads (server/transcript-rows.ts). */
+export interface BuildState {
+  model?: string;
+}
+
+/** The rows of `history` from entry `from` on, under `facts`; `line(i)` is the position an id-less entry's
+    rows are keyed by. `state` carries the running model in (and is left holding the last one): the whole
+    build starts it empty, an append starts it at the model the rows before it ended with. */
+export function rowsWithFacts(
+  history: readonly HEntry[],
+  facts: BuildFacts,
+  line: (i: number) => number = (i) => i,
+  from = 0,
+  state: BuildState = {},
+  /** Called with each entry's rows (none for an entry the facts hide) instead of collecting them: a cache
+      that appends to a branch builds one entry at a time (server/transcript-rows.ts). */
+  onRows?: (i: number, rows: TranscriptItem[]) => void,
+): TranscriptItem[] {
+  const out: TranscriptItem[] = [];
+  // The same object every entry sees, as the one build always did: rowsOfEntry sets `model` on a model change.
+  const seen = { ...state, mcpNames: facts.mcpNames, stoppedShell: facts.stoppedShell, shellDurations: facts.shellDurations };
+  for (let i = from; i < history.length; i++) {
+    const hidden = hiddenBy(history[i]!, i, facts);
+    const rows = hidden ? [] : rowsOfEntry(history[i]!, `line${line(i)}`, seen);
+    if (onRows) onRows(i, rows);
+    else if (rows.length) out.push(...rows);
+  }
+  state.model = seen.model;
+  return out;
+}
+
+/** The `state` object rowsOfEntry reads for a build under `facts` that starts at `state`'s model. */
+export function rowState(facts: BuildFacts, state: BuildState): { model?: string; mcpNames?: McpNames; stoppedShell?: Map<string, StoppedBy>; shellDurations?: Map<string, number> } {
+  return { ...state, mcpNames: facts.mcpNames, stoppedShell: facts.stoppedShell, shellDurations: facts.shellDurations };
+}
+
+/** `prev` with `history`'s entries folded in, `history[0]` being branch entry `base`: buildFacts' rules one
+    slice of a branch at a time, so a cache that appends entries folds the new ones only. */
+export function extendFacts(prev: BuildFacts, history: readonly HEntry[], base = 0): BuildFacts {
+  let newestAlign = prev.newestAlign;
+  let mcpNames = prev.mcpNames;
+  let stoppedShell = prev.stoppedShell;
+  let shellDurations = prev.shellDurations;
+  let newestRun: Map<string, number> | null = null;
+  for (const h of history) if (h.kind === "state" && h.key === SHELL_RUN.type) {
+    const r = SHELL_RUN.parse(h.data);
+    if (r) (shellDurations = new Map(shellDurations ?? [])).set(r.targetId, r.durationMs);
+  }
+  for (const h of history) if (h.kind === "state" && h.key === SHELL_CLOSED.type) {
+    const d = SHELL_CLOSED.parse(h.data);
+    if (d) (stoppedShell = new Map(stoppedShell ?? [])).set(d.targetId, d.why ?? "closed");
+  }
+  for (const h of history) if (h.kind === "state" && h.key === MCP_LIST.type) mcpNames = mcpNamesOf(MCP_LIST.parse(h.data));
+  history.forEach((h, i) => { if (isAlignDoc(h)) newestAlign = base + i; });
+  history.forEach((h, i) => {
+    const k = runKey(h);
+    if (k === null) return;
+    (newestRun ??= new Map(prev.newestRun)).set(k, base + i);
+  });
+  return { newestAlign, newestRun: newestRun ?? prev.newestRun, ...(mcpNames ? { mcpNames } : {}), ...(stoppedShell ? { stoppedShell } : {}), ...(shellDurations ? { shellDurations } : {}) };
+}
+
+/** A string that is equal for two facts that read the same: what an append compares to know an earlier row
+    still reads as it did (server/transcript-rows.ts). */
+export function factsKey(f: BuildFacts): string {
+  const sorted = (e: Iterable<[string, unknown]>) => [...e].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  return JSON.stringify([
+    f.mcpNames ? sorted([...f.mcpNames].map(([k, v]) => [k, `${v.server}\u0000${v.tool}`] as [string, unknown])) : null,
+    f.newestAlign,
+    sorted(f.newestRun),
+    f.stoppedShell ? sorted(f.stoppedShell) : null,
+    f.shellDurations ? sorted(f.shellDurations) : null,
+  ]);
+}
+
 /** The rows of a run of history; `line(i)` is the position an id-less entry's rows are keyed by. */
 function historyRows(history: readonly HEntry[], line: (i: number) => number): TranscriptItem[] {
-  const out: TranscriptItem[] = [];
-  const state: { model?: string; mcpNames?: McpNames; stoppedShell?: Map<string, StoppedBy>; shellDurations?: Map<string, number> } = {}; // running model change, for assistant rows without their own
-  // The commands Sova stopped (§chat.shell-mode/lifecycle, /running): their markers come after them.
-  for (const h of history) {
-    if (h.kind !== "state") continue;
-    if (h.key === SHELL_RUN.type) {
-      const r = SHELL_RUN.parse(h.data);
-      if (r) (state.shellDurations ??= new Map()).set(r.targetId, r.durationMs);
-      continue;
-    }
-    if (h.key !== SHELL_CLOSED.type) continue;
-    const d = SHELL_CLOSED.parse(h.data);
-    if (d) (state.stoppedShell ??= new Map()).set(d.targetId, d.why ?? "closed");
-  }
-  // A chat's own list says what its tools' names mean, a hashed one too (the newest on this run).
-  for (const h of history) if (h.kind === "state" && h.key === MCP_LIST.type) state.mcpNames = mcpNamesOf(MCP_LIST.parse(h.data));
-  // Align-doc entries are revisions of one document: only the newest renders (none if it's cleared).
-  let newestAlign = -1;
-  history.forEach((h, i) => { if (isAlignDoc(h)) newestAlign = i; });
-  // Each /explain and /compact-handoff run appends a running entry at its start and a final one
-  // (same data.id) at settle: per id, only the newest renders, so a settled run is one row.
-  // Entries without a string id are no key (their rows drop them anyway).
-  const newestRun = new Map<string, number>();
-  history.forEach((h, i) => { const k = runKey(h); if (k !== null) newestRun.set(k, i); });
-  history.forEach((h, i) => {
-    if (isAlignDoc(h) && i !== newestAlign) return;
-    const k = runKey(h);
-    if (k !== null && newestRun.get(k) !== i) return;
-    out.push(...rowsOfEntry(h, `line${line(i)}`, state));
-  });
-  return out;
+  return rowsWithFacts(history, buildFacts(history), line);
 }
 
 /** The rows of a run of neutral history (a branch, or any slice of one), as they go over the wire. */

@@ -67,6 +67,9 @@ export const PAGE_PLUMBING: readonly RouteKey[] = [
   "POST /api/time-spent/report",
   // An outside link the user clicked in Sova's app window, handed to their browser: only that click passes, never a script.
   "POST /api/links/open",
+  // A localhost link opened from another device: the page's read of this computer's networks, the user's own click
+  // that makes a copy reachable on one (never a script), its holding page and poll, and a forwarder's sign-in hop.
+  "GET /api/links/networks", "POST /api/links/reach", "GET /api/links/reach/state", "GET /api/links/reach/wait", "GET /api/links/reach/ticket",
 ];
 /** Steps of starting a chat, on its empty screen before the first message (`session.create` takes a profile itself). */
 export const CHAT_START: readonly RouteKey[] = ["POST /api/sessions/loadout", "POST /api/sessions/profile"];

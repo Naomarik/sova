@@ -72,8 +72,10 @@ Extensions with no guide, and the contract Sova parses where there is one:
   nothing): `server/harness/pi/own-code.ts`, §app.chat-processes/code-generations. An extension switched off in the agent dir's
   settings (`pi config`) stays off, by name; the mode slot is always Sova's engine (and a pi terminal has no modes). Only the pi terminal follows the links. A worker on a
   worktree's own `.agent` and a hermetic server on a branch keep that branch's extensions.
-- **What Sova imports.** Sova's tsconfig doesn't cover `pi-config/`, except the files the server or the web
-  app imports (hence `allowImportingTsExtensions`). Each guide names them. Every such file stays
+- **What Sova imports.** Sova's `tsconfig.json` covers only the pi-config files the server or the web app
+  imports (hence `allowImportingTsExtensions`); each guide names them. `pnpm run typecheck` (and Build)
+  also checks every `pi-config/**/*.ts` and `scripts/**/*.ts` through `tsconfig.tools.json` (same options),
+  and both must have zero errors, so a type error in any extension, its tests included, fails landing. Every such file stays
   pi-runtime-free: node builtins and the named siblings only, never `@earendil-works/*`. A file the browser
   bundles (`stamp/format.ts`, `claude-code/catalog.ts`, `show-changes/details.ts`) imports nothing at all.
   Import nothing else from pi-config at runtime. An edit to any of them can break Sova's typecheck, so run
@@ -114,7 +116,8 @@ Extensions with no guide, and the contract Sova parses where there is one:
   seed-declared keys back into the seed. `--links` refreshes only the extension links.
 - Moving the worktree breaks the absolute symlinks in `~/.pi/agent`. Re-run `install.sh` after a move.
 - A new extension isn't loaded until it is linked (`install.sh --links`).
-- Its tests: `node --test install.test.mjs` from `pi-config/`.
+- Its tests: `node --test install.test.mjs` from `pi-config/`; Sova's everyday integration set runs them too
+  (`scripts/pi-config-install.integration.test.ts`), so a landing does.
 
 ## When you change something here, also update
 
@@ -125,6 +128,27 @@ Extensions with no guide, and the contract Sova parses where there is one:
 - A contract Sova parses: the extension's README, its guide here, and the Sova reader in the same branch.
 - Landing (the merge queue's checks, `.sova/project.json` `merge`) runs the typecheck, `pnpm test`, `pnpm test:int`, the build, and, for each
   extension the branch changed, that extension's line in `pi-config/README.md` "Tests" (the line starting
-  `cd extensions/<name> && `, split on ` && ` and run without a shell). So that line is a contract: one per
-  extension, plain commands only. A branch that changes `pi-config/` outside `*.md` and tests needs the live
+  `cd extensions/<name> && `, split on ` && ` and run without a shell), each suite on a fresh throwaway home
+  that `scripts/merge-checks/ext-suites.mjs` puts in its environment before it starts (`lib.mjs` `suiteHome`;
+  Bun reads HOME only at start). So that line is a contract: one per extension, plain commands only, and
+  each command sets up its own throwaway home too: `node --test --import ../claude-code/tests/hermetic-env.mjs
+  <files>`; Bun through the launcher that puts the home in its environment before it starts, `node
+  ../claude-code/tests/with-home.mjs bun test --preload ../claude-code/tests/hermetic-env.mjs <files>` (a bare
+  `bun` command fails the guard: Bun ignores an in-process HOME change); a `node <script>` whose first import
+  is `hermetic-env.mjs`. Sandbox uses its own home module instead, `tests/redteam-home.mjs` (`--import` of it on
+  its `node --test` step, first import of its red-team scripts): a home under `/var/tmp`, since bwrap replaces
+  `/tmp` and its tests judge writes to `~`, seeded with sentinels and the `~/.local/state/mise` its mise case
+  needs, keeping only the host sockets the suite proves unreachable; `tests/broken-profile.mjs` proves a broken
+  profile fails it. subagents' `smoke.mjs` and `team-smoke.mjs` import `hermetic-env.mjs` unless run with
+  `--live` (which needs the real login). No suite runs on the real home. Each home also drops the variables
+  that name the chat a suite was started from (`lib.mjs` `suiteHome` through `scripts/test-env.mjs`
+  `dropChatEnv`; `hermetic-env.mjs` and `redteam-home.mjs` through `claude-code/tests/chat-env.mjs`), since a
+  suite run from a Sova chat or team member once took on that chat's identity. `chat-env.mjs` is a copy of
+  `scripts/test-env.mjs` `CHAT_ENV` (pi-config imports nothing from Sova): change both;
+  `scripts/merge-checks/ext-suites-home.integration.test.ts` fails when they differ.
+  `scripts/merge-checks/suite-homes.test.ts` fails on a command that can start without one (named
+  exception: `claude-code/provider/typecheck.mjs`, which runs tsc and no test: the checkout's pinned
+  TypeScript, `$TSC` else the nearest `node_modules/typescript` above its real path, never `npx`; with none
+  it exits 1 saying so). Every test file of an
+  extension must be reached by its line or by what its runner loads (`scripts/every-test-runs.test.ts`). A branch that changes `pi-config/` outside `*.md` and tests needs the live
   server restarted after landing.

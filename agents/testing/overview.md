@@ -14,7 +14,13 @@ environment every runner starts in, and the hermetic dev server.
 - `scripts/test-tier-guard.mjs`: the tier guard, the runner's second preload.
 - `scripts/test-env.mjs`: the one list of settings a test sees (`testEnv`, `TEST_SWITCHES`).
 - `scripts/test-cache.mjs`: the tree fingerprint and the store of remembered passes; `scripts/checked.mjs`
-  does the same for the type check (`pnpm run typecheck`, Build's first step).
+  does the same for the type check (`pnpm run typecheck`, Build's first step: `scripts/typecheck.mjs`, tsc
+  over `tsconfig.json` and `tsconfig.tools.json`, which covers `pi-config/**/*.ts` and `scripts/**/*.ts`;
+  both clean; the tools config extends the root one, with lib ES2023 since that code runs only on Node or Bun).
+  A `.mjs` a `.ts` file imports has its types in the `.d.mts` beside it (`scripts/merge-checks/lib.d.mts`,
+  `scripts/test-changed.d.mts`, …): change one with the other, never `@ts-expect-error`. There are no Bun
+  types: a test under `scripts/` uses `node:test`, never `bun:test`, and reaches a Bun global through a
+  typed local cast, as `server/` does.
 - `scripts/test-changed.mjs`: the `--changed` selection.
 - `scripts/test-groups.mjs`: the slow groups and their triggers (`--landing`, `--changed`, `--groups`,
   `--picked-groups`).
@@ -54,6 +60,38 @@ environment every runner starts in, and the hermetic dev server.
   them; the merge queue's Playbook tests check (`scripts/merge-checks/playbook-tests.mjs`) runs those
   of each playbook a branch changes. System playbooks' tests, and every test of how Sova reads or
   shows a playbook, stay in Sova's suite.
+- **Standalone `node:test` files outside the GLOBS run in the everyday set through thin wrappers**
+  (`scripts/node-test-suite.test.helper.ts` `runNodeTests`: `node --test` on the files it names, on the
+  wrapper's throwaway home; it fails on any failing, skipped or todo test): `pi-config/install.test.mjs`
+  (`scripts/pi-config-install.integration.test.ts`), `scripts/hermetic-agent-dir.test.mjs`
+  (`scripts/hermetic-agent-dir.integration.test.ts`), the WhatsApp sender's tests that need no
+  `@whiskeysockets/baileys` (`scripts/whatsapp-sender.integration.test.ts`), and the site's screens
+  tooling, `site/scripts/screens/{add-video,story-check}.test.mjs`
+  (`scripts/site-screens.integration.test.ts`). A new standalone test file joins one, or gets a
+  wrapper of its own like these. The commands in the files' headers still work by hand.
+- **The run-by-hand list**, `scripts/run-by-hand-tests.json`: the test files (and, with `tests`, the
+  single tests of a wrapped file) that no runner starts, each with its reason and its command: the
+  mesh lab's milestone e2e (`scripts/mesh-lab/e2e/*.test.mjs`: Docker and a headscale network,
+  `scripts/mesh-lab/e2e.sh all`), the WhatsApp tests that need Baileys installed, and the extensions'
+  opt-in live tests that spend model calls (claude-code `live-provider.mjs`, explain `live.mjs`, subagents
+  `fork-cache-live.mjs`).
+- **Every test runs somewhere** (`scripts/every-test-runs.test.ts`): it lists every `*.test.*` file in the
+  repo (tracked and untracked, not ignored) and each extension's `tests/*.mjs` entry script, and fails on
+  one no runner reaches (the runner's GLOBS; a wrapper the runner runs that names its repo-root path; an
+  extension's line in `pi-config/README.md` "Tests", with what its runner scripts load; the merge
+  queue's playbook-tests and spec-replay checks) unless the run-by-hand list names it. It also fails on
+  a stale list entry (it matches no file, or only files a runner reaches in full), a partial entry's test
+  name missing from its file, and an entry
+  with no `reason` or `run`. A partial entry never covers its file. Its sibling
+  `scripts/merge-checks/suite-homes.test.ts` holds extension suites to a throwaway home
+  ([agents/extensions/overview.md](../extensions/overview.md)), and
+  `scripts/merge-checks/ext-suites-home.integration.test.ts` proves the landing check gives each suite one.
+- **Known gap: a single-file extension triggers no suite.** At landing an extension's README "Tests" line
+  runs when the branch changes a file under `pi-config/extensions/<name>/`
+  (`scripts/merge-checks/lib.mjs` `changedExtensions`); a top-level single-file extension
+  (`pi-config/extensions/wake-nudge.ts`, `working-subagent-count.ts`) is in no folder, so a change to it
+  alone runs no extension suite, though `subagents/wake-nudge.test.ts` tests `wake-nudge.ts`. Left as is
+  by choice; run `cd pi-config/extensions/subagents && node tests/run.mjs` yourself after editing one.
 
 ### Two tiers, by file name (§app.server-runtime/test-tiers)
 
@@ -66,8 +104,11 @@ environment every runner starts in, and the hermetic dev server.
   (`TEST_INT_JOBS=<n>`), with its own durations (`.cache/test-durations-integration.json`). While
   working run `pnpm test:int --changed` before asking to land: everyday files whose relative-import
   closure holds a file changed since the merge base with `--base <rev>` (default master), committed
-  or not, plus files in a changed file's folder, plus every file of each slow group whose triggers
-  the change touches. `pnpm test:all` runs both tiers. Named files run whatever their tier.
+  or not, plus files in a changed file's folder, plus files whose own text names a changed data file
+  (any file but `.ts`/`.tsx`/`.mts`/`.cts`/`.js`/`.jsx`/`.mjs`/`.cjs`: a fixture, a JSON table, a shell
+  script, by its root-relative path or its basename with extension), plus every file of each slow group
+  whose triggers the change touches. The data-file rule is `--changed` only; `--landing` keeps the
+  whole everyday set. `pnpm test:all` runs both tiers. Named files run whatever their tier.
 - **Slow groups** (`scripts/test-groups.mjs`, one list for landing and `--changed`): **Chat
   processes** (`trial`, `server/chat-runtime/trial-*.integration.test.ts`) and **Tours** (`tours`,
   the `server/tours/*.integration.test.ts` files that drive Chrome), **Merge queue** (`merge-queue`) and
@@ -84,8 +125,10 @@ environment every runner starts in, and the hermetic dev server.
   `watches`, and the module itself. Every other integration file is the everyday set. A new slow
   file, or a new area such a test drives from outside, goes in that list.
 - **At landing** the merge queue runs `pnpm test`, then `pnpm test:int -- --landing --base <master>`:
-  the everyday set, plus Chat processes when the branch triggers it; Tours never. It names what it
-  skipped. `--groups <name,…|all>` runs only those groups (bare: a usage error), `--picked-groups
+  the everyday set, plus each group a landing runs when the branch triggers it (Chat processes, Merge
+  queue, Forms in a browser, Automatic cleanup, Many chats); `--landing` never adds Tours, but the merge queue's tours rule
+  (`.sova/project.json` `merge`) runs that group through the Slow test group check when tour code
+  changes, and a release runs it. It names what it skipped. `--groups <name,…|all>` runs only those groups (bare: a usage error), `--picked-groups
   [<name,…|all> …]` is the queue's form (the Slow test group check: the thread's selection appended;
   none, as in a trial, runs the slow groups `--landing` would add for the change since the merge base
   with `$SOVA_MERGE_TARGET`, or skips, exit 0, "no slow group applies to this branch's changes"),

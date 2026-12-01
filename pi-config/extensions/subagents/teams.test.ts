@@ -26,8 +26,16 @@ import {
 	type PersistedMember,
 	type TeamMemberInput,
 	type WorkerObservation,
+	type TeamEntryData,
 } from "./teams.ts";
 import { defaultTeamDefaults, type TeamDefaultsFile } from "./team-defaults.ts";
+import { at } from "./tests/at.ts";
+
+/** A decoded create or add entry's members, failing the test for anything else. */
+function membersOf(e: TeamEntryData | undefined) {
+	assert.ok(e && e.op !== "eject", `not a create or add entry: ${JSON.stringify(e)}`);
+	return e.members;
+}
 
 /** Sova's coordinator, which every team has (index.ts adds it first; here it goes last, so the named members keep ag_01, ag_02…). */
 const COORDINATOR: TeamMemberInput = { role: "coordinator", prompt: "coordinate", duty: "coordinator", orchestrator: true };
@@ -111,18 +119,18 @@ test("Sova's coordinator's orchestrator field is carried through prepare, persis
 	});
 	assert.deepEqual(prepared.members.map((m) => [m.role, m.orchestrator, m.spec.backend]), [["lead", true, "pi"], ["dev", false, "claude-code"], ["qa", false, "pi"]]);
 	assert.doesNotMatch(prepared.members.map((m) => m.spec.prompt).join("\n"), /\(orchestrator\)|You are this team's orchestrator/, "no header marks or addresses an orchestrator");
-	assert.match(prepared.members[1].spec.prompt, /\nTeam tools: team_msg/, "a Claude member's header is a pi member's");
-	assert.doesNotMatch(prepared.members[1].spec.prompt, /no tool to reply|mcp__team__/);
+	assert.match(at(prepared.members, 1).spec.prompt, /\nTeam tools: team_msg/, "a Claude member's header is a pi member's");
+	assert.doesNotMatch(at(prepared.members, 1).spec.prompt, /no tool to reply|mcp__team__/);
 	const members = prepared.members.map((m, i) => member(i + 1, { role: m.role, backend: m.spec.backend, ...(m.orchestrator ? { orchestrator: true } : {}), ...(m.duty ? { duty: m.duty } : {}) }));
 	store.commitCreate(prepared, 1, members);
 	prepared.release();
 	// Persisted entries keep the field strictly optional/boolean (restored teams decode through it).
 	const entry = store.createEntry(prepared, 1, members);
-	assert.equal(decodeTeamEntry(entry)!.members[0].orchestrator, true);
-	assert.equal("orchestrator" in decodeTeamEntry(entry)!.members[1], false);
+	assert.equal(at(membersOf(decodeTeamEntry(entry)), 0).orchestrator, true);
+	assert.equal("orchestrator" in at(membersOf(decodeTeamEntry(entry)), 1), false);
 	assert.equal(decodeTeamEntry({ ...entry, members: [{ ...members[0], orchestrator: 1 }] }), undefined);
 	const views = store.views((id) => (id === "ag_01" ? running : undefined));
-	assert.deepEqual(views[0].members.map((m) => m.orchestrator), [true, false, false]);
+	assert.deepEqual(at(views, 0).members.map((m) => m.orchestrator), [true, false, false]);
 	// Sibling lookup: role (normalized) or exact ID within the same team; never self, never outsiders.
 	const info = store.memberInfo("ag_01")!;
 	assert.deepEqual([info.team.id, info.member.role, info.member.orchestrator, info.siblings.map((m) => m.workerId)], ["team_01", "lead", true, ["ag_02", "ag_03"]]);
@@ -136,7 +144,7 @@ test("Sova's coordinator's orchestrator field is carried through prepare, persis
 	assert.throws(() => store.resolveSibling("ag_42", "dev"), /not a member of a session team/);
 	// A newcomer's header lists the members unmarked.
 	const add = addTo(store, "Crew", [{ role: "docs", prompt: "t", backend: "pi" }]);
-	assert.match(add.members[0].spec.prompt, /- lead \(coordinator\): none declared\n- dev: none declared\n- qa: none declared/);
+	assert.match(at(add.members, 0).spec.prompt, /- lead \(coordinator\): none declared\n- dev: none declared\n- qa: none declared/);
 	add.release();
 	// Actions from members and the coordinator are recorded with their own sources and kinds.
 	const action = store.recordAction("ag_02", "message", "member", "hello")!;
@@ -225,10 +233,10 @@ test("add validation: history is read-only, roles unique across committed and pe
 	assert.equal(pending.name, "Live");
 	assert.throws(() => addTo(store, prepared.teamId, [{ role: "Tests", prompt: "t" }]), /being added concurrently/);
 	// The new member's header lists the current roster plus fellow new members.
-	assert.match(pending.members[0].spec.prompt, /Other members when you joined:\n- Lead: none declared\n- coordinator \(coordinator\): none declared\nDeclared/);
+	assert.match(at(pending.members, 0).spec.prompt, /Other members when you joined:\n- Lead: none declared\n- coordinator \(coordinator\): none declared\nDeclared/);
 	pending.release();
 	const retry = addTo(store, prepared.teamId, [{ role: "tests", prompt: "t" }, { role: "docs", prompt: "t" }]);
-	assert.match(retry.members[0].spec.prompt, /- Lead: none declared\n- coordinator \(coordinator\): none declared\n- docs: none declared\n/);
+	assert.match(at(retry.members, 0).spec.prompt, /- Lead: none declared\n- coordinator \(coordinator\): none declared\n- docs: none declared\n/);
 	retry.release();
 	const big = new TeamStore();
 	const created = commit(big, "Big", ["r0"]);
@@ -260,10 +268,10 @@ test("entries decode strictly; branch restore folds create/add and never exceeds
 	store.restoreHistory(branch);
 	const views = store.views(() => { throw new Error("history must never consult live workers"); });
 	assert.equal(views.length, 1);
-	assert.equal(views[0].name, "Alpha");
-	assert.deepEqual(views[0].members.map((m) => m.workerId), ["ag_01", "ag_02"]);
-	assert.ok(views[0].members.every((m) => !m.available && m.availability === "previous-session" && m.reason === HISTORY_REASON && m.state === "unavailable" && m.status === undefined));
-	assert.equal(views[0].counts.unavailable, 2);
+	assert.equal(at(views, 0).name, "Alpha");
+	assert.deepEqual(at(views, 0).members.map((m) => m.workerId), ["ag_01", "ag_02"]);
+	assert.ok(at(views, 0).members.every((m) => !m.available && m.availability === "previous-session" && m.reason === HISTORY_REASON && m.state === "unavailable" && m.status === undefined));
+	assert.equal(at(views, 0).counts.unavailable, 2);
 	// IDs from other branches are reserved, but those teams are not displayed.
 	store.reserveCounter([...branch, create("team_11", "Elsewhere", [])]);
 	assert.equal(store.teamCounter, 11);
@@ -271,7 +279,7 @@ test("entries decode strictly; branch restore folds create/add and never exceeds
 	const many = new TeamStore();
 	many.restoreHistory(Array.from({ length: MAX_HISTORY_TEAMS + 3 }, (_, i) => create(`team_${i + 1}`, `T${i}`, [])));
 	assert.equal(many.views(() => undefined).length, MAX_HISTORY_TEAMS);
-	assert.equal(many.views(() => undefined)[0].name, "T3", "keeps the most recent");
+	assert.equal(at(many.views(() => undefined), 0).name, "T3", "keeps the most recent");
 });
 
 test("restoring history keeps session teams and skips entries for live team IDs", () => {
@@ -290,18 +298,19 @@ test("views: retained members show live state; pruned members keep last known st
 	store.recordEviction("ag_02", { status: "done", taskOutcome: "error", error: "e".repeat(900) });
 	store.recordEviction("ag_99", { status: "done" }); // not a member: ignored
 	const views = store.views((id) => id === "ag_01" ? { ...running, model: "m" } : undefined);
-	const [a, b, c, coordinator] = views[0].members;
+	const seated = at(views, 0).members;
+	const [a, b, c, coordinator] = [at(seated, 0), at(seated, 1), at(seated, 2), at(seated, 3)];
 	assert.deepEqual([a.available, a.availability, a.state, a.status, a.model], [true, "retained", "working", "running", "m"]);
 	assert.deepEqual([b.available, b.availability, b.state, b.status, b.taskOutcome, b.reason], [false, "pruned", "unavailable", "done", "error", PRUNED_REASON]);
 	assert.equal(b.error!.length, 500);
 	assert.deepEqual([c.availability, c.status], ["pruned", undefined]);
 	assert.equal(coordinator.role, "coordinator");
-	assert.deepEqual(views[0].counts, { working: 1, idle: 0, failed: 0, done: 0, stopping: 0, stopped: 0, unavailable: 3 }, "c and the unobserved coordinator count too");
+	assert.deepEqual(at(views, 0).counts, { working: 1, idle: 0, failed: 0, done: 0, stopping: 0, stopped: 0, unavailable: 3 }, "c and the unobserved coordinator count too");
 	// Views are detached copies.
-	(views[0].members[0].ownedPaths as string[]).push("mutated");
-	views[0].actions.push({} as any);
-	assert.deepEqual(store.views(() => undefined)[0].members[0].ownedPaths, []);
-	assert.equal(store.views(() => undefined)[0].actions.length, 0);
+	(at(at(views, 0).members, 0).ownedPaths as string[]).push("mutated");
+	at(views, 0).actions.push({} as any);
+	assert.deepEqual(at(at(store.views(() => undefined), 0).members, 0).ownedPaths, []);
+	assert.equal(at(store.views(() => undefined), 0).actions.length, 0);
 });
 
 test("member state separates idle success from idle failure", () => {
@@ -330,9 +339,9 @@ test("action history is bounded, member-only, previewed and settles once", () =>
 	store.settleAction(first, "accepted-or-queued");
 	assert.deepEqual([first.state, first.reason], ["failed", "busy"]);
 	for (let i = 0; i < MAX_TEAM_ACTIONS + 5; i++) store.recordAction("ag_01", "stop", "parent");
-	const actions = store.views(() => undefined)[0].actions;
+	const actions = at(store.views(() => undefined), 0).actions;
 	assert.equal(actions.length, MAX_TEAM_ACTIONS);
-	assert.equal(actions[0].seq, 7);
+	assert.equal(at(actions, 0).seq, 7);
 	assert.ok(actions.every((a) => a.role === "a" && a.workerId === "ag_01"));
 	store.clear();
 	assert.deepEqual(store.views(() => undefined), []);
@@ -364,13 +373,13 @@ test("eject frees a seat at the cap; the cap error names ejectable members; role
 	const action = store.commitEject(teamId, "ag_10", 5000, "parent")!;
 	assert.deepEqual([action.kind, action.source, action.state, action.role], ["eject", "parent", "accepted-or-queued", "m0"]);
 	assert.equal(store.commitEject(teamId, "ag_10", 6000, "parent"), undefined, "a second commit changes nothing");
-	assert.equal(store.views(observe)[0].actions.filter((a) => a.kind === "eject").length, 1, "exactly one action row");
+	assert.equal(at(store.views(observe), 0).actions.filter((a) => a.kind === "eject").length, 1, "exactly one action row");
 	assert.equal(store.ejectedAt("ag_10"), 5000);
 
 	// The seat is free: one addition fits, two do not.
 	const added = addTo(store, "Big", [{ role: "extra", prompt: "t" }], observe);
-	assert.doesNotMatch(added.members[0].spec.prompt, /- m0:/, "an ejected member is not among Other members");
-	assert.match(added.members[0].spec.prompt, /- m1:/);
+	assert.doesNotMatch(at(added.members, 0).spec.prompt, /- m0:/, "an ejected member is not among Other members");
+	assert.match(at(added.members, 0).spec.prompt, /- m1:/);
 	added.release();
 	assert.throws(() => addTo(store, "Big", [{ role: "x1", prompt: "t" }, { role: "x2", prompt: "t" }], observe), /exceed 24 members/);
 	// Its role stays taken, in any case or spacing.
@@ -399,7 +408,7 @@ test("eject refusals: unknown team or member, already ejected, still occupied; a
 	assert.deepEqual(target, { teamId: "team_05", workerId: "ag_01", role: "role 1" });
 	const ejectOp = history.ejectEntry(target.teamId, target.workerId, 99);
 	assert.deepEqual([history.commitEject(target.teamId, target.workerId, 99, "parent")?.kind, history.ejectedAt("ag_01")], ["eject", 99]);
-	assert.deepEqual(history.views(() => undefined)[0].actions.map((a) => [a.kind, a.source, a.state]), [["eject", "parent", "accepted-or-queued"]]);
+	assert.deepEqual(at(history.views(() => undefined), 0).actions.map((a) => [a.kind, a.source, a.state]), [["eject", "parent", "accepted-or-queued"]]);
 	assert.throws(() => history.checkEject("Old", "role 1", () => undefined), /already ejected/);
 	const reloaded = new TeamStore();
 	reloaded.restoreHistory([create("team_05", "Old", [member(1), member(2)]), entry(ejectOp)]);
@@ -430,7 +439,7 @@ test("eject entries decode strictly and fold on restore: eject then add past 24 
 	store.restoreHistory(branch);
 	store.reserveCounter(branch);
 	assert.equal(store.teamCounter, 7, "eject entries reserve their team IDs too");
-	const [view] = store.views(() => undefined);
+	const view = at(store.views(() => undefined), 0);
 	assert.equal(view.members.length, 25);
 	assert.equal(view.members.at(-1)!.workerId, "ag_30", "the member added after the eject survives restore");
 	assert.deepEqual(view.members.filter((m) => m.ejectedAt !== undefined).map((m) => [m.workerId, m.ejectedAt]), [["ag_05", 40]]);
@@ -447,12 +456,12 @@ test("views carry ejectedAt and leave ejected members out of the state counts", 
 	const store = new TeamStore();
 	const { prepared } = commit(store, "T", ["a", "b", "c"]);
 	store.commitEject(prepared.teamId, "ag_02", 77, "system");
-	const [view] = store.views((id) => (id === "ag_01" ? running : ended));
+	const view = at(store.views((id) => (id === "ag_01" ? running : ended)), 0);
 	assert.deepEqual(view.members.map((m) => m.ejectedAt), [undefined, 77, undefined, undefined]);
 	assert.deepEqual(view.counts, { working: 1, idle: 0, failed: 0, done: 2, stopping: 0, stopped: 0, unavailable: 0 }, "c and the coordinator are done");
 	assert.equal(view.ejected, 1);
-	assert.equal(view.members[1].state, "done", "an ejected member keeps its observed state");
-	assert.deepEqual([view.actions[0].kind, view.actions[0].source], ["eject", "system"]);
+	assert.equal(at(view.members, 1).state, "done", "an ejected member keeps its observed state");
+	assert.deepEqual([at(view.actions, 0).kind, at(view.actions, 0).source], ["eject", "system"]);
 	// Siblings: an ejected member is out of broadcasts, and addressing it says why.
 	assert.deepEqual(store.memberInfo("ag_01")!.siblings.map((m) => m.role), ["c", "coordinator"]);
 	assert.throws(() => store.resolveSibling("ag_01", "B"), /b \(ag_02\) was ejected from team_01 at 1970-01-01T00:00:00Z; it no longer receives team messages/);
@@ -467,16 +476,17 @@ test("assignments: cut with a marker, kept per member in memory, the main thread
 	const store = new TeamStore();
 	const { members } = commit(store, "Crew", ["dev", "qa"]);
 	assert.deepEqual(store.assignments("team_01").map((a) => [a.role, a.task, a.steers]), [["dev", "task", []], ["qa", "task", []]]);
-	for (let i = 1; i <= 5; i++) store.recordOperatorSteer(members[0].workerId, `step ${i}`);
-	assert.equal(store.recordOperatorSteer(members[0].workerId, "   "), undefined, "a blank steer is not kept");
-	store.recordOperatorSteer(members[1].workerId, "x".repeat(STEER_KEEP_CHARS + 100));
-	const [dev, qa] = store.assignments("team_01");
+	for (let i = 1; i <= 5; i++) store.recordOperatorSteer(at(members, 0).workerId, `step ${i}`);
+	assert.equal(store.recordOperatorSteer(at(members, 0).workerId, "   "), undefined, "a blank steer is not kept");
+	store.recordOperatorSteer(at(members, 1).workerId, "x".repeat(STEER_KEEP_CHARS + 100));
+	const assigned = store.assignments("team_01");
+	const [dev, qa] = [at(assigned, 0), at(assigned, 1)];
 	assert.deepEqual(dev.steers, ["step 1", "step 2", "step 3", "step 4", "step 5"], "N2: every steer, not just the newest three");
-	assert.equal(qa.steers[0], `${"x".repeat(STEER_KEEP_CHARS)} […100 more chars]`);
-	assert.equal(store.taskOf(members[0].workerId), "task");
+	assert.equal(at(qa.steers, 0), `${"x".repeat(STEER_KEEP_CHARS)} […100 more chars]`);
+	assert.equal(store.taskOf(at(members, 0).workerId), "task");
 	// A successor-style add carries an explicit assignment instead of its prompt.
 	const added = addTo(store, "team_01", [{ role: "dev-2", prompt: "Continue the work of dev", assignment: "task" }]);
-	assert.equal(added.members[0].task, "task");
+	assert.equal(at(added.members, 0).task, "task");
 	added.release();
 	assert.deepEqual(store.assignments("team_99"), []);
 });
@@ -484,20 +494,20 @@ test("assignments: cut with a marker, kept per member in memory, the main thread
 test("N2: steers past the cap drop the oldest and count them; a successor inherits task and steers; its task quotes them within a budget", () => {
 	const store = new TeamStore();
 	const { members } = commit(store, "Crew", ["dev"]);
-	for (let i = 1; i <= MAX_OPERATOR_STEERS + 2; i++) store.recordOperatorSteer(members[0].workerId, `step ${i}`);
-	let [dev] = store.assignments("team_01");
+	for (let i = 1; i <= MAX_OPERATOR_STEERS + 2; i++) store.recordOperatorSteer(at(members, 0).workerId, `step ${i}`);
+	let dev = at(store.assignments("team_01"), 0);
 	assert.equal(dev.steers.length, MAX_OPERATOR_STEERS);
-	assert.deepEqual([dev.steers[0], dev.steersOmitted], ["step 3", 2]);
+	assert.deepEqual([at(dev.steers, 0), dev.steersOmitted], ["step 3", 2]);
 	// team_succeed: the successor record names its predecessor's worker ID and inherits its steers.
 	const added = addTo(store, "team_01", [{ role: "dev-2", prompt: "Continue", assignment: "task", successorOf: "dev", successorOfId: "ag_01" }]);
-	assert.equal(added.members[0].successorOfId, "ag_01");
+	assert.equal(at(added.members, 0).successorOfId, "ag_01");
 	const successor = member(3, { role: "dev-2", successorOf: "ag_01" }); // ag_02 is the coordinator
 	store.commitAdd(added, [successor]);
 	added.release();
 	assert.deepEqual(store.steersOf("ag_03"), { steers: dev.steers, omitted: 2 });
 	assert.equal(store.memberInfo("ag_03")!.member.successorOf, "ag_01", "the record carries successorOf");
 	store.recordOperatorSteer("ag_03", "one more");
-	[, dev] = store.assignments("team_01");
+	dev = at(store.assignments("team_01"), 1);
 	assert.deepEqual([dev.role, dev.task, dev.steers.at(-1)], ["dev-2", "task", "one more"]);
 	assert.equal(store.steersOf("ag_01").steers.at(-1), `step ${MAX_OPERATOR_STEERS + 2}`, "the predecessor's own list is untouched");
 	// The successor's quote: oldest first, the newest kept within the budget, the rest counted.
@@ -539,7 +549,7 @@ test("N1: a store keys its handover directory by the parent session, so two sess
 	assert.equal(a.teamId, b.teamId, "both sessions' first team is team_01");
 	assert.equal(a.coordination!.handoffDir, "/shared/teams/session-a/team_01");
 	assert.notEqual(a.coordination!.handoffDir, b.coordination!.handoffDir);
-	assert.match(a.members[1].spec.prompt, /Your handover note path: \/shared\/teams\/session-a\/team_01\/dev\/handover\.md\./);
+	assert.match(at(a.members, 1).spec.prompt, /Your handover note path: \/shared\/teams\/session-a\/team_01\/dev\/handover\.md\./);
 });
 
 test("restart: tasks, every steer and a successor's inheritance rebuild from session entries; a pause is read back from the team events", () => {
@@ -581,8 +591,8 @@ test("restart: tasks, every steer and a successor's inheritance rebuild from ses
 
 test("contract: subagents-team-v1 members keep an optional successorOf worker ID; anything else there rejects the member", () => {
 	const ok = decodeTeamEntry({ version: 1, op: "add", teamId: "team_01", members: [member(4, { role: "dev-2", successorOf: "ag_02" })] });
-	assert.equal(ok?.members[0].successorOf, "ag_02");
-	assert.equal(decodeTeamEntry({ version: 1, op: "add", teamId: "team_01", members: [member(4, { role: "dev-2" })] })?.members[0].successorOf, undefined);
+	assert.equal(at(membersOf(ok), 0).successorOf, "ag_02");
+	assert.equal(at(membersOf(decodeTeamEntry({ version: 1, op: "add", teamId: "team_01", members: [member(4, { role: "dev-2" })] })), 0).successorOf, undefined);
 	assert.equal(decodeTeamEntry({ version: 1, op: "add", teamId: "team_01", members: [{ ...member(4), successorOf: "dev" }] }), undefined);
 });
 
@@ -632,8 +642,8 @@ test("contract: a member's work kind goes from the prepared member to its record
 	const members = prepared.members.map((m, i) => member(i + 1, { role: m.role, ...(m.kind ? { kind: m.kind } : {}), ...(m.duty ? { duty: m.duty, orchestrator: true } : {}) }));
 	const data = { version: 1, op: "create", team: { id: prepared.teamId, name: "Crew", objective: "obj", createdAt: 1 }, members };
 	const decoded = decodeTeamEntry(JSON.parse(JSON.stringify(data)));
-	assert.deepEqual(decoded?.members.map((m) => m.kind), ["investigation", undefined, undefined]);
-	assert.equal("kind" in decoded!.members[1], false, "no kind is no key, as a record written before kinds");
+	assert.deepEqual(membersOf(decoded).map((m) => m.kind), ["investigation", undefined, undefined]);
+	assert.equal("kind" in at(membersOf(decoded), 1), false, "no kind is no key, as a record written before kinds");
 	const restored = new TeamStore();
 	restored.restoreHistory([entry(data)]);
 	assert.equal(restored.adoptHistoryTeam(prepared.teamId), true);

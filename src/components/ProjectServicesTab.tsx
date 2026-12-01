@@ -1,7 +1,7 @@
 import { createMemo, createSignal, For, type JSX, onMount, Show } from "solid-js";
 import type { ProjectRuntimeView } from "../../shared/project-runtime";
 import type { LinkView, VerbResult } from "../../shared/project-contract";
-import { type CopyLimitView, type CopyView, isStarting, type ServiceRowView } from "../../shared/services-view";
+import { type CopyLimitView, type CopyView, type EntryView, isStarting, type ServiceRowView } from "../../shared/services-view";
 import { ApiError, getProjectRuntime, getProjectServices, runProjectVerb, runProjectVerbsPlaybook, setCopyLimit } from "../lib/api";
 import { relativeTime } from "../lib/format";
 import { canGoCount, copyGroups, freeButton, freedLine, freeTitle, goWord, type GoReason, inUseCount, type LandedCopies, NO_LANDED } from "../lib/free-slots";
@@ -21,11 +21,10 @@ import {
   createdByWord,
   DESTRUCTIVE,
   doneLine,
-  entryHref,
   entryTitle,
   failedBlocks,
   gaveUp,
-  httpHref,
+  localHref,
   limitHint,
   limitInputProblem,
   limitLine,
@@ -53,6 +52,7 @@ import {
   VERB_RUNNING,
   verbGroups,
 } from "../lib/services-view";
+import { copyLinkAttrs, copyLinkKeyOf, linkMenu, mountLinkMenu } from "./LinkContextMenu";
 import { previewWarning } from "../lib/previews";
 import { COPY_LINK_GONE, copyLinkDeleted, DELETE_ASK, DELETE_LINK, DELETING } from "../lib/link-delete";
 import { createArm } from "../lib/two-step";
@@ -84,6 +84,10 @@ const STRIP_TONE: Record<string, "accent" | "warn" | "info" | undefined> = { Wor
  */
 function Ports(props: { service: ServiceRowView; named?: boolean }) {
   const entries = () => Object.entries(props.service.ports);
+  // A port's link has the link menu a message's link has: Open on each network (LinkContextMenu.tsx).
+  mountLinkMenu();
+  const portLink = (port: number) => copyLinkAttrs(localHref({ port, path: "/" }), `Open ${props.service.name} on port ${port}`, "the port");
+  const portDoor = linkMenu.door({ key: copyLinkKeyOf, returnTo: (k) => k.el, hold: "shared", keys: true });
   return (
     <Show when={entries().length}>
       <span class="services-svc">
@@ -94,7 +98,17 @@ function Ports(props: { service: ServiceRowView; named?: boolean }) {
           {([name, port]) => (
             <span class="text-mono services-port">
               <Show when={props.service.http?.port === port} fallback={portLabel(name, port)}>
-                <a href={httpHref(location.hostname, { port, path: "/" })} target="_blank" rel="noopener" title={`Open ${props.service.name} on port ${port}`}>
+                <a
+                  href={portLink(port).href}
+                  data-link-as-written={portLink(port)["data-link-as-written"]}
+                  aria-keyshortcuts={portLink(port)["aria-keyshortcuts"]}
+                  aria-disabled={portLink(port)["aria-disabled"]}
+                  title={portLink(port).title}
+                  onClick={(e) => portLink(port).onClick(e)}
+                  ref={(a) => portDoor.attach(a)}
+                  target="_blank"
+                  rel="noopener"
+                >
                   {portLabel(name, port)}
                 </a>
               </Show>
@@ -706,6 +720,10 @@ function CopyRow(props: { copy: CopyView; why?: string; archived: boolean; said:
   const entry = () => openEntry(c());
   const groups = () => verbGroups(props.archived ? archivedVerbs(rowVerbs(c())) : rowVerbs(c()), !!entry());
   const ported = () => c().services.filter((s) => Object.keys(s.ports).length);
+  // Open has the link menu a message's link has: Open on each network (LinkContextMenu.tsx).
+  mountLinkMenu();
+  const openLink = (e: EntryView) => copyLinkAttrs(localHref(e), entryTitle(copyName(c()), e), "Open");
+  const openDoor = linkMenu.door({ key: copyLinkKeyOf, returnTo: (k) => k.el, hold: "shared", keys: true });
   return (
     <li class="list-row services-row">
       <div class="list-main services-row-main">
@@ -757,7 +775,18 @@ function CopyRow(props: { copy: CopyView; why?: string; archived: boolean; said:
           {/* The app itself, where a person lands: the row's one plain button while its service is ready. */}
           <Show when={entry()}>
             {(e) => (
-              <a class="button button-sm" href={entryHref(location.hostname, e())} target="_blank" rel="noopener" title={entryTitle(copyName(c()), e())}>
+              <a
+                class="button button-sm"
+                href={openLink(e()).href}
+                data-link-as-written={openLink(e())["data-link-as-written"]}
+                aria-keyshortcuts={openLink(e())["aria-keyshortcuts"]}
+                aria-disabled={openLink(e())["aria-disabled"]}
+                title={openLink(e()).title}
+                onClick={(ev) => openLink(e()).onClick(ev)}
+                ref={(a) => openDoor.attach(a)}
+                target="_blank"
+                rel="noopener"
+              >
                 Open
                 <Icon name="external" small />
               </a>

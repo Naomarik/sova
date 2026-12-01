@@ -4,6 +4,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { InboxStore, MAIN_THREAD, SOVA, closedByOf, foldItemsFile, foldItemsText, isOpen, itemsFile, readMemberItems, readTeamInboxes, subjectOf } from "./inbox.ts";
+import { at } from "./tests/at.ts";
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), "pi-subagents-inbox-"));
 const dev = { role: "dev", workerId: "ag_02" };
@@ -63,10 +64,10 @@ test("statuses go new → read → addressed (or straight to addressed); instruc
 		const done = s.setStatus("ag_02", [m.id, "i_99", hist.id], "addressed", "done\nin #3");
 		assert.deepEqual(done.map((r) => [r.id, r.ok]), [[m.id, true], ["i_99", false], [hist.id, false]]);
 		assert.equal(s.get(m.id)!.note, "done in #3", "a one-line note");
-		assert.equal(s.setStatus("ag_02", [m.id], "read")[0].item!.status, "addressed", "read never undoes addressed");
+		assert.equal(at(s.setStatus("ag_02", [m.id], "read"), 0).item!.status, "addressed", "read never undoes addressed");
 		assert.equal(s.openCount("ag_02"), 0);
 		const q = s.add({ teamId: "team_01", from: lead, to: dev, kind: "question", body: "?" });
-		assert.equal(s.setStatus("ag_01", [q.id], "addressed")[0].ok, false, "only the holder marks an item");
+		assert.equal(at(s.setStatus("ag_01", [q.id], "addressed"), 0).ok, false, "only the holder marks an item");
 		const back = s.returnItem(q.id, "dev stopped");
 		assert.ok(back?.returned);
 		assert.equal(isOpen(s.get(q.id)!), false);
@@ -88,11 +89,13 @@ test("a moved item keeps its id, sender and status, leaves the old inbox, record
 		s.setStatus("ag_02", [other.id], "addressed");
 		const moved = s.moveOpen("ag_02", dev2, "handover");
 		assert.deepEqual(moved.map((i) => i.id), [q.id], "only open items move");
-		assert.deepEqual(moved[0].from, lead);
-		assert.deepEqual(moved[0].to, dev2);
-		assert.equal(moved[0].listedAt, undefined, "listed again to its new holder");
-		assert.deepEqual([moved[0].status, moved[0].readAt], ["new", undefined], "read by the old holder, new to the successor");
-		assert.deepEqual(moved[0].movedFrom?.map((m) => [m.workerId, m.why]), [["ag_02", "handover"]]);
+		const [movedQ] = moved;
+		assert.ok(movedQ);
+		assert.deepEqual(movedQ.from, lead);
+		assert.deepEqual(movedQ.to, dev2);
+		assert.equal(movedQ.listedAt, undefined, "listed again to its new holder");
+		assert.deepEqual([movedQ.status, movedQ.readAt], ["new", undefined], "read by the old holder, new to the successor");
+		assert.deepEqual(movedQ.movedFrom?.map((m) => [m.workerId, m.why]), [["ag_02", "handover"]]);
 		assert.equal(s.holderOf(q.id), "ag_05");
 		assert.deepEqual(s.list("ag_02").map((i) => i.id), [other.id], "it left the old inbox");
 		assert.deepEqual(s.unlisted("ag_05").map((i) => i.id), [q.id]);
@@ -180,7 +183,7 @@ test("closeSeen: only seen, open, non-question items with a turn record, seen in
 		assert.deepEqual(s.closeSeen("ag_02", 99), []);
 		assert.deepEqual(s.closeSeen("ag_02", "all"), []);
 		assert.ok(s.stillOpen("ag_02").some((i) => i.id === pre), "it is named in Still open instead");
-		assert.equal(s.stillOpen("ag_02")[0].id, question0, "questions first");
+		assert.equal(at(s.stillOpen("ag_02"), 0).id, question0, "questions first");
 		// Opened again now, it gets its record.
 		s.markSeen("ag_02", [pre], { task: 5 });
 		assert.deepEqual(s.closeSeen("ag_02", 5).map((i) => i.id), [pre]);

@@ -10,6 +10,7 @@ import * as os from "node:os";
 import { visibleWidth } from "@earendil-works/pi-tui";
 import { FOLD_MAX_LINES, foldTranscriptItem as foldAt, summarizeFileChange, transcriptDisplayText as displayAt } from "./codefold.ts";
 import type { TranscriptItem } from "./runner.ts";
+import { at } from "./tests/at.ts";
 
 const W = 78;
 const foldTranscriptItem = (it: TranscriptItem) => foldAt(it, W);
@@ -103,8 +104,8 @@ test("fold: assistant prose stays, only long fenced blocks collapse", () => {
 	const a = item({ kind: "assistant", text });
 	const out = transcriptDisplayText(a, false).split("\n");
 	assert.deepEqual([out[0], out[1], ...out.slice(3)], ["Here is the fix:", "", "", "And a short one:", "```", "ok()", "```", "Done."]);
-	assert.match(out[2], /^▕ ts ▕ let v = 0 +▕ 11 lines ▕ o ▕$/);
-	assert.equal(visibleWidth(out[2]), W);
+	assert.match(at(out, 2), /^▕ ts ▕ let v = 0 +▕ 11 lines ▕ o ▕$/);
+	assert.equal(visibleWidth(at(out, 2)), W);
 	assert.equal(transcriptDisplayText(a, true), text);
 	// An unclosed fence (still streaming) folds to the end of the text.
 	const streaming = item({ kind: "assistant", text: `Writing:\n\`\`\`py\n${code}` });

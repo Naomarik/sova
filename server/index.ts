@@ -64,6 +64,7 @@ import { monitorJobs, startJobKeeper, stopJobsOf, sweepJobs } from "./background
 import { onWorkerKilled } from "./chat-workers";
 import { attachWebSockets, mainListenerUpgrade, upgradeSovaSocket, upgradeSovaStreamSocket } from "./ws";
 import { startTrustedListeners, stopTrustedListeners } from "./networks/listeners";
+import { startLinkReach, stopLinkReach } from "./link-reach/carry";
 import { setTailscaleAsk } from "./networks/probe";
 import { detachChatHost, startChatHost, stopWorkersOf, wakeOwnerOf, workerChatsOf } from "./chat-host";
 import { agentCpu } from "./agent-cpu";
@@ -245,6 +246,8 @@ export const server = serve({ fetch: app.fetch, port: PORT, hostname: HOST }, (i
   // own addresses are asked for only while the mesh is on; with nothing trusted nothing is read until the page asks.
   setTailscaleAsk(() => meshApi.enabled());
   startTrustedListeners({ fetch: app.fetch, upgrade: mainListenerUpgrade, port: authListenPort, host: () => HOST });
+  // Copies' ports carried to another network for localhost links: the record brought in line now and every 30 s.
+  startLinkReach();
   startMesh({ fetch: app.fetch, upgrade: upgradeSovaSocket, streamUpgrade: upgradeSovaStreamSocket });
   // Public links: the share listener, a gateway's router, a routed host's ingress (server/share/runtime.ts).
   // Then the Cloudflare tunnels: the share tunnel's wiring, and the tunnels a previous server left
@@ -508,6 +511,7 @@ async function shutdown() {
   meshLinks.stop();
   stopMesh();
   stopTrustedListeners();
+  stopLinkReach();
   stopShareRuntime();
   await stopVoice();
   // Every visit with an open share socket is seen now, so the commit below carries it.

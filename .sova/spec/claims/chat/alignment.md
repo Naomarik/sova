@@ -153,7 +153,19 @@ The tool's answer is a compact echo of what is still open: the touched document'
 status and "k of n open", one line per open question with its recommendation (by letter and label
 when it names an option), and one line naming the other open alignments. In a session started with
 Visuals on, a create or import whose new document carries no visual adds one line after them
-(§chat.alignment/visuals); the result's details are the same either way. A call that sets a
+(§chat.alignment/visuals); the result's details are the same either way. When a call records with
+`decide` an answer other than the question's recommendation (another of its options, or the
+user's own words) on a question that still shapes steps once the call's removals have run, and the
+call edited none of those steps, the answer ends with one paragraph naming each such question and
+its steps, asking the agent to rewrite with `edit` each step an answer changes, leave one that
+still fits, and not reopen or re-ask the question. Taking the recommendation adds nothing: `accept`,
+`accept_all`, or a `decide` whose answer is exactly the recommendation's choice, the recommended
+option's label, its letter ("b", "1b", "q1 b", "(b)", "option b"), that letter and one separator
+before exactly that label ("b — Label", or "Label (b)"), or "your rec", "your recommendation" or
+"the recommendation", optionally after "take" or "go with" (case, bold, backticks, quotes and a
+closing "." or "!" aside). An answer with anything more ("b, except errors") is the user's own words.
+Nor does a question that shapes no step add anything, or one with a shaped step the same call
+edited. A call that sets a
 document implementing while the spec minor mode is on also ends with the spec's Agree step
 (§tools.spec/align-agree), followed by the spec's writing procedure when the session hasn't been told
 it yet (§tools.spec/writing-on-demand).
@@ -535,8 +547,8 @@ card, which "Hide tool calls" folds like any other.
   §chat.composer/disabled-states), while a turn runs ("Wait for the turn to end."), and while the
   composer holds a draft — typed text, an attachment or picks ("Send or clear your draft first.").
   After it sends, that alignment's picks clear and focus moves to the composer.
-- **Links.** A question's links to its findings and approach steps, and each step's "waits on qN",
-  draw as small pills that open a popover (§chat.alignment/links).
+- **Links.** A question's links: one quiet line opening to a read-only list; a waiting step:
+  one muted "waits on qN" pill with a popover (§chat.alignment/links).
 - While a run streams, the call's card appears as soon as its result arrives, from the result's
   own snapshot; the settled transcript renders the same card.
 
@@ -549,43 +561,73 @@ links, or whose links all name items the document no longer holds, draws nothing
 
 ```html
 <!-- under the question's ask and context, before its visual and options -->
-<div class="align-q-links" role="group" aria-label="q3 links">
-  <span class="align-q-links-group"><span class="align-q-links-label">based on</span>
-    <span class="align-link-anchor"><button type="button" class="align-link" aria-label="Finding f1"
-        aria-haspopup="dialog" aria-expanded="false" aria-controls="align-link-{n}">f1</button>
-      <div class="popover align-link-pop" id="align-link-{n}" popover="manual" role="dialog">
-        <p class="align-link-pop-label">Finding f1</p><p class="align-link-pop-text">…its full text…</p></div></span> …</span>
-  <span class="align-q-links-sep" aria-hidden="true">·</span>
-  <span class="align-q-links-group"><span class="align-q-links-label">shapes</span> …a4…</span>
-</div>
-<!-- an approach step an open question shapes: a warn chip at the end of its text -->
+<details class="disclosure align-q-links">
+  <summary class="disclosure-summary align-q-links-summary">
+    <svg class="icon icon-sm icon-twist" aria-hidden="true">…chevron-right…</svg>
+    <span>Based on 2 findings · shapes 3 steps</span>
+  </summary>
+  <div class="disclosure-body align-q-links-panel">
+    <p class="align-q-links-label">Based on</p>
+    <ul class="align-list align-q-links-list" aria-label="Based on">
+      <li><span class="text-mono align-item-id">f1</span><span class="align-q-links-text">…its full text…</span></li> …
+    </ul>
+    <p class="align-q-links-label">Shapes</p>
+    <ul class="align-list align-q-links-list" aria-label="Shapes">
+      <li><span class="text-mono align-item-id">a4</span><span class="align-q-links-text">…the step's text…</span></li> …
+    </ul>
+  </div>
+</details>
+<!-- an approach step open questions shape: one muted pill at the end of its text -->
 <li><span class="text-mono align-item-id">a4</span><span class="align-approach-text">…step…
-  <span class="align-waits"><span class="align-link-anchor"><button type="button" class="align-link align-link-warn"
-      aria-label="Waits on q3: Pace limit" aria-haspopup="dialog" aria-expanded="false">waits on q3</button>
-    <div class="popover align-link-pop" popover="manual" role="dialog">… the ask …
-      <div class="align-link-pop-foot"><button type="button" class="button button-sm">Go To q3</button></div></div></span></span></span></li>
+  <span class="align-waits"><span class="align-link-anchor"><button type="button" class="align-link"
+      aria-label="Waits on q1, q2" aria-haspopup="dialog" aria-expanded="false" aria-controls="align-link-{n}">waits on q1, q2</button>
+    <div class="popover align-link-pop" id="align-link-{n}" popover="manual" role="dialog" aria-label="Waits on q1, q2">
+      <button type="button" class="popover-item popover-item-detail align-link-row" aria-label="Go to q1: {topic}">
+        <span class="popover-item-icon text-mono align-link-row-id">q1</span>
+        <span class="popover-item-text"><span class="popover-item-label align-link-row-topic">{topic}</span>
+          <span class="popover-item-desc align-link-row-ask">…q1's ask…</span></span>
+      </button>
+      <button type="button" class="align-link-row" aria-label="Go to q2: {topic}">…</button>
+    </div></span></span></span></li>
 ```
 
-- **The chip row.** Under the question's ask and its context paragraph, one row: "based on" and
-  its findings' ids, a "·", then "shapes" and its steps' ids, each a small mono pill; a part with
-  no ids is left out, and the row only shows when the question has a link. Ids show in the order
-  the question names them, each once; an id the document doesn't hold has no chip. A decided or
-  dropped question keeps its row inside its fold.
-- **Waits on.** Each approach step that an open question shapes ends its text with a warn
-  "waits on qN" pill, one per such question in the questions' order. A decided or dropped
-  question adds none, so a step's pill goes away once its question is settled.
-- **The popover.** A pill is a button; clicking it opens a small popover anchored to it, never a
-  scroll or a modal: its label ("Finding f1", "Approach step a4", "Waits on q3: {topic}") and the
-  item's full text — for a waits-on pill the question's ask, and a **Go To qN** button. While a
-  step pill's popover is open, that step's row in the Approach list is lit. One popover is open
-  per card at a time; clicking the pill again, pressing outside, Escape or moving focus out of it
-  closes it, and Escape (or the pill) gives focus back to the pill. Opening moves focus into the
-  popover. It sits under the pill, or above it when only that side has room, always inside the
-  window, so at phone width it never runs off the screen.
-- **Go To qN** closes the popover, scrolls the question into view, focuses it and lights it
-  briefly.
-- The pills draw the same everywhere the card body draws: the full card, an earlier revision
-  opened in place, and a dropped or done document's fold.
+- **The links line.** Under the question's ask and its context paragraph, before its visual and
+  options, one quiet line: a disclosure with the twist, "Based on 2 findings · shapes 3 steps", in
+  caption size and muted ink, with a sunken fill on hover. It names only the parts it has ("Based
+  on 1 finding", "Shapes 2 steps"), singular or plural by count, and counts only the ids the
+  document holds; the line only shows when the question has such a link. It starts closed every
+  time the card renders and is not remembered. A decided or dropped question keeps its line inside
+  its fold.
+- **The panel.** Opened, the line shows one panel under it, set off by a thin left rule
+  (`--color-border`): a "Based on" group, then a "Shapes" group, each labelled in eyebrow style
+  and each left out when empty. Each item is on its own line: its id in a narrow mono column, its
+  full text beside it in ink-2 (inline code and bold render as elsewhere on the card), wrapped
+  lines aligned under the text as in the Approach list. Ids show in the order the question names
+  them, each once; an id the document doesn't hold is left out. Nothing in the panel is pressable:
+  no item opens a popover, and no step in the Approach list lights up.
+- **Waits on.** Each approach step that an open question shapes ends its text with **one** muted
+  pill naming every such question in the questions' order: "waits on q3", or "waits on q1, q2"
+  (named "Waits on q1, q2" for assistive tech). It is quiet, never a warning: a grey outline
+  (`--color-border`), muted grey text, no fill, mono micro size; on hover a sunken fill and full
+  ink, the usual focus ring, and while its popover is open the same sunken fill, never accent. A
+  decided or dropped question adds no name, so a step still waiting on one of them names only
+  that one, and its pill goes away once all are settled.
+- **The popover.** The step's pill is a button; clicking it opens a small, tight popover (about
+  4px of padding around its rows) anchored to it, never a scroll or a modal, with one compact row
+  per question it names, in the questions' order, and nothing else: no label, no separate button,
+  no rule between rows. A step waiting on one question gets the same card with one row. Each row
+  is itself a button, a detail menu row (§design/menu-rows): the question's id in a narrow grey mono column, its topic in bold beside it,
+  and its ask under the topic in caption size and muted ink; on hover a sunken fill. Its name for
+  assistive tech is "Go to q3: {topic}". One popover is open per card at a time; clicking the pill
+  again, pressing outside, Escape or moving focus out of it closes it, and Escape (or the pill)
+  gives focus back to the pill. Opening moves focus to the first row; Tab and Shift-Tab move
+  through the rows in order, and the Up and Down arrows move between rows, wrapping around. It sits under the pill, or above it when only that side
+  has room, always inside the window, so at phone width it never runs off the screen.
+- **A row**, pressed (click, Enter or Space), closes the popover, scrolls its question into view,
+  focuses it and lights it briefly.
+- The line, its panel and the pills draw the same everywhere the card body draws: the full card,
+  an earlier revision opened in place, inside a decided or dropped question's fold, and a dropped
+  or done document's fold; they work by keyboard and at phone width.
 
 ## §chat.alignment/chip — The alignments in the composer's badge
 

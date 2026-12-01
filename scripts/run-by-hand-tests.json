@@ -1,0 +1,47 @@
+{
+  "about": "Test files no runner starts (opt-in live tests that spend model calls among them), each with why and how to run it by hand. Globs are repo-root-relative (`*` within one path segment, `**` any depth). An entry with `tests` is partial: its file runs in a wrapper and only the tests named there are left out (scripts/whatsapp-sender.integration.test.ts). The every-test-has-a-runner guard fails on an uncovered file and on an entry that matches nothing.",
+  "files": [
+    {
+      "glob": "scripts/mesh-lab/e2e/*.test.mjs",
+      "reason": "milestone e2e of the mesh lab: needs Docker containers and a headscale network the lab builds (scripts/mesh-lab/lab); no runner can start them",
+      "run": "scripts/mesh-lab/e2e.sh all"
+    },
+    {
+      "glob": "services/whatsapp/test/quiet-console.test.mjs",
+      "reason": "needs @whiskeysockets/baileys installed (it resolves the package to check its console noise); Sova's tree never installs services/whatsapp's dependencies",
+      "run": "cd services/whatsapp && pnpm install --frozen-lockfile && node --test test/quiet-console.test.mjs"
+    },
+    {
+      "glob": "services/whatsapp/test/cli.test.mjs",
+      "tests": [
+        "check-config prints the resolved values and exits non-zero on a problem",
+        "status without a running sender reads the files; unlink without --yes does nothing"
+      ],
+      "reason": "check-config and status read whether the device is paired through the Baileys driver, which needs @whiskeysockets/baileys installed",
+      "run": "cd services/whatsapp && pnpm install --frozen-lockfile && node --test test/cli.test.mjs"
+    },
+    {
+      "glob": "services/whatsapp/test/lock.test.mjs",
+      "tests": [
+        "sova-whatsapp run: a second start refuses (exit 3); after a SIGKILL the next start takes over"
+      ],
+      "reason": "starts the real sender (`sova-whatsapp run` loads the Baileys driver), which needs @whiskeysockets/baileys installed",
+      "run": "cd services/whatsapp && pnpm install --frozen-lockfile && node --test test/lock.test.mjs"
+    },
+    {
+      "glob": "pi-config/extensions/claude-code/tests/live-provider.mjs",
+      "reason": "opt-in live test: one real Claude Code turn through pi as a provider; spends a model call and needs a Claude login",
+      "run": "cd pi-config/extensions/claude-code && node tests/live-provider.mjs"
+    },
+    {
+      "glob": "pi-config/extensions/explain/tests/live.mjs",
+      "reason": "opt-in live test: a real /explain end to end, spends model calls (and writes its page to the real ~/.pi/agent/explanations on purpose)",
+      "run": "cd pi-config/extensions/explain && node tests/live.mjs --model zai/glm-5.3"
+    },
+    {
+      "glob": "pi-config/extensions/subagents/tests/fork-cache-live.mjs",
+      "reason": "opt-in live test: a background fork's first request reads the parent's warm prompt cache; spends small model calls",
+      "run": "cd pi-config/extensions/subagents && PI_CODING_AGENT_DIR=<hermetic agent dir> node tests/fork-cache-live.mjs --model zai/glm-5.3"
+    }
+  ]
+}

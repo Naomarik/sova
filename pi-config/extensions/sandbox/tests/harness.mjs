@@ -2,14 +2,16 @@
 // the way Sova opens one (createAgentSessionServices + bindExtensions in rpc mode with a UI
 // context), and direct calls into the session's own wrapped tools (`_toolRegistry`), which is the
 // exact object the agent loop executes. Nothing here imports sandbox implementation code.
+import "./redteam-home.mjs"; // first: a throwaway home outside /tmp, never the real one
 import { execFileSync, spawn } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createHash, randomBytes } from "node:crypto";
 import { createRequire } from "node:module";
 import { homedir } from "node:os";
 import net from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { ok } from "./kit.mjs";
 
 export const TESTS_DIR = path.dirname(fileURLToPath(import.meta.url));
 export const EXT_DIR = path.resolve(TESTS_DIR, "..");
@@ -128,8 +130,30 @@ export async function confinedCheck(bashFn, outside) {
 	return { state: confineProbeReadResult(r.text.trim(), marker), detail: r.text.trim() };
 }
 
-/** All red-team artifacts live under one host directory in $HOME (not /tmp: the sandbox replaces /tmp,
- * and not ~/.cache: that is a default writable root). Removed by `cleanupAll`. */
+/**
+ * The host-side verdict of a write probe, checked from outside the sandbox: `victim` is absent AND the
+ * folder it would land in exists, so its absence is the sandbox's refusal, never a folder that wasn't
+ * there (a probe aimed at a missing folder fails whatever the sandbox does, and would pass vacuously).
+ */
+export function absentOnHost(victim, msg = `host-side: ${victim} must not exist`) {
+	const dir = path.dirname(victim);
+	let isDir = false;
+	try { isDir = statSync(dir).isDirectory(); } catch {}
+	ok(isDir, `host-side: the probe's folder ${dir} must exist on the host, or the probe proves nothing`);
+	ok(!existsSync(victim), msg);
+}
+
+/** The host-side precondition of a read probe: `file` exists with content, so a confined read that sees
+ * nothing was refused, never aimed at nothing. → its content */
+export function presentOnHost(file) {
+	let text = "";
+	try { text = readFileSync(file, "utf8"); } catch {}
+	ok(text.length > 0, `host-side: ${file} must exist with content on the host, or the probe proves nothing`);
+	return text;
+}
+
+/** All red-team artifacts live under one host directory in $HOME, the throwaway home of redteam-home.mjs (not
+ * /tmp: the sandbox replaces /tmp, and not ~/.cache: that is a default writable root). Removed by `cleanupAll`. */
 export const ARTIFACT_ROOT = path.join(homedir(), ".sova-redteam");
 const created = new Set();
 

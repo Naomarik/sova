@@ -34,6 +34,10 @@ import { readTeamDefaults } from "./team-defaults.ts";
 process.env[NO_HELPER_PROFILE_ENV] = "1";
 
 import { BACKEND_DIALOG_EVENT, BACKEND_REGISTER_EVENT, BACKEND_DISCOVER_EVENT, registerBackend, type BackendRegistration } from "./contracts.ts";
+import { at, defined } from "./tests/at.ts";
+
+/** The item id a team tool's answer names ("… item i_N"), failing the test when it names none. */
+const itemId = (text: string) => at(defined(/item (i_\w+)/.exec(text), `an item id in ${JSON.stringify(text)}`), 1);
 
 function eventBus() {
 	const listeners = new Map<string, Set<(data: unknown) => void>>();
@@ -224,94 +228,94 @@ function fakeBackend(created: any[]): BackendRegistration {
 
 test("worker snapshots answer before startup and publish bounded background state without UI", async () => {
 	const h = harness();
-	const snapshots: any[] = [];
-	const off = h.bus.on("subagents:workers-snapshot", data => snapshots.push(data));
+	const snapshots: { workers: Record<string, unknown>[] }[] = [];
+	const off = h.bus.on("subagents:workers-snapshot", data => snapshots.push(data as { workers: Record<string, unknown>[] }));
 	const request = () => h.bus.emit("subagents:workers-request", { version: 1 });
 	h.ctx.hasUI = false;
 	h.ctx.mode = "json";
 	try {
 		request();
 		const noUsage = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, workers: 0 };
-		assert.deepEqual(snapshots, [{ version: 1, workerUsage: noUsage, workers: [] }]);
+		assert.deepEqual(snapshots.slice(), [{ version: 1, workerUsage: noUsage, workers: [] }]); // a copy, so the assertion leaves the list's type unnarrowed
 		h.bus.emit("subagents:workers-request", { version: 2 });
 		assert.equal(snapshots.length, 1);
 		await h.start();
 		assert.deepEqual(snapshots.at(-1), { version: 1, workerUsage: noUsage, workers: [] });
 		await h.call("agent_spawn", { prompt: "background task", wake: false });
 		const a = h.workers[0];
-		assert.deepEqual(snapshots.at(-1).workers, [{ id: a.id, name: a.name,
+		assert.deepEqual(at(snapshots, -1).workers, [{ id: a.id, name: a.name,
 			status: "running", model: "test/model", preview: "No response yet.", backend: "pi", effort: "high", turns: 0 }]);
 		// Additive presence fields come straight from the Worker; unset/invalid values are omitted.
 		Object.assign(a, { startedAt: 1_000, lastActivity: 2_000, endedAt: Number.NaN, taskOutcome: "bogus" });
 		request();
-		assert.deepEqual(snapshots.at(-1).workers[0], { id: a.id, name: a.name, status: "running", model: "test/model",
+		assert.deepEqual(at(at(snapshots, -1).workers, 0), { id: a.id, name: a.name, status: "running", model: "test/model",
 			preview: "No response yet.", backend: "pi", effort: "high", startedAt: 1_000, lastActivity: 2_000, turns: 0 });
 		// The live process's pid rides the in-process event only (Sova's resource monitor); the
 		// sessions extension never copies it into the on-disk record (sessions/workers.test.ts).
 		// Omitted once the process is gone, and when absent or not a positive integer.
 		Object.assign(a, { pid: 4242, processAlive: true });
 		request();
-		assert.equal(snapshots.at(-1).workers[0].pid, 4242);
+		assert.equal(at(at(snapshots, -1).workers, 0).pid, 4242);
 		a.processAlive = false;
 		request();
-		assert.ok(!("pid" in snapshots.at(-1).workers[0]));
+		assert.ok(!("pid" in at(at(snapshots, -1).workers, 0)));
 		a.processAlive = true;
 		for (const pid of [0, -1, 1.5, Number.NaN, undefined]) {
 			a.pid = pid;
 			request();
-			assert.ok(!("pid" in snapshots.at(-1).workers[0]), String(pid));
+			assert.ok(!("pid" in at(at(snapshots, -1).workers, 0)), String(pid));
 		}
 		Object.assign(a, { pid: undefined, processAlive: undefined });
 		for (const [taskOutcome, outcome] of [["success", "success"], ["error", "error"], ["aborted", "aborted"], [undefined, undefined]]) {
 			a.taskOutcome = taskOutcome;
 			request();
-			assert.equal(snapshots.at(-1).workers[0].outcome, outcome);
-			assert.equal("outcome" in snapshots.at(-1).workers[0], outcome !== undefined);
+			assert.equal(at(at(snapshots, -1).workers, 0).outcome, outcome);
+			assert.equal("outcome" in at(at(snapshots, -1).workers, 0), outcome !== undefined);
 		}
 		a.endedAt = 3_000;
 		request();
-		assert.equal(snapshots.at(-1).workers[0].endedAt, 3_000);
+		assert.equal(at(at(snapshots, -1).workers, 0).endedAt, 3_000);
 		a.endedAt = undefined;
 		// The worker's own transcript path and backend session id; empty or non-string values are omitted.
 		Object.assign(a, { sessionFile: "/tmp/sessions/worker.jsonl", sessionId: "0199-worker" });
 		request();
-		assert.deepEqual(snapshots.at(-1).workers[0], { id: a.id, name: a.name, status: "running", model: "test/model",
+		assert.deepEqual(at(at(snapshots, -1).workers, 0), { id: a.id, name: a.name, status: "running", model: "test/model",
 			preview: "No response yet.", backend: "pi", sessionFile: "/tmp/sessions/worker.jsonl", sessionId: "0199-worker",
 			effort: "high", startedAt: 1_000, lastActivity: 2_000, turns: 0 });
 		Object.assign(a, { sessionFile: "", sessionId: 42 });
 		request();
-		for (const key of ["sessionFile", "sessionId"]) assert.ok(!(key in snapshots.at(-1).workers[0]), key);
+		for (const key of ["sessionFile", "sessionId"]) assert.ok(!(key in at(at(snapshots, -1).workers, 0)), key);
 		Object.assign(a, { sessionFile: undefined, sessionId: undefined });
 		// The effort it was spawned with (inherited from the parent here); empty, non-string or unknown ⇒ omitted.
 		for (const effort of ["", 7, undefined]) {
 			a.effort = effort;
 			request();
-			assert.ok(!("effort" in snapshots.at(-1).workers[0]), String(effort));
+			assert.ok(!("effort" in at(at(snapshots, -1).workers, 0)), String(effort));
 		}
 		a.effort = "high";
 		// Privacy: cwd, pid, and task text never cross the bus.
-		for (const key of ["cwd", "pid", "task", "prompt"]) assert.ok(!(key in snapshots.at(-1).workers[0]), key);
+		for (const key of ["cwd", "pid", "task", "prompt"]) assert.ok(!(key in at(at(snapshots, -1).workers, 0)), key);
 		assert.ok(!JSON.stringify(snapshots.at(-1)).includes("background task"));
 		a.output = "x".repeat(5000);
 		a.change(); // Runner callback, not a parent tool event or an open monitor.
 		await new Promise(resolve => setTimeout(resolve, 150));
-		assert.equal(snapshots.at(-1).workers[0].preview, "x".repeat(320));
+		assert.equal(at(at(snapshots, -1).workers, 0).preview, "x".repeat(320));
 		a.settle("failure ".repeat(100));
 		await new Promise(resolve => setTimeout(resolve, 150));
-		assert.equal(snapshots.at(-1).workers[0].status, "waiting");
-		assert.equal(snapshots.at(-1).workers[0].preview, a.error.slice(0, 320));
+		assert.equal(at(at(snapshots, -1).workers, 0).status, "waiting");
+		assert.equal(at(at(snapshots, -1).workers, 0).preview, a.error.slice(0, 320));
 		a.settle("startup failed", "error");
 		await new Promise(resolve => setTimeout(resolve, 150));
-		assert.equal(snapshots.at(-1).workers[0].status, "error");
-		assert.equal(snapshots.at(-1).workers[0].preview, "startup failed");
+		assert.equal(at(at(snapshots, -1).workers, 0).status, "error");
+		assert.equal(at(at(snapshots, -1).workers, 0).preview, "startup failed");
 		// Snapshots must not expose mutable manager objects.
-		snapshots.at(-1).workers[0].name = "consumer mutation";
+		at(at(snapshots, -1).workers, 0).name = "consumer mutation";
 		request();
-		assert.equal(snapshots.at(-1).workers[0].name, a.name);
+		assert.equal(at(at(snapshots, -1).workers, 0).name, a.name);
 		a.error = undefined;
 		a.exit();
 		await new Promise(resolve => setTimeout(resolve, 150));
-		assert.equal(snapshots.at(-1).workers[0].status, "done");
+		assert.equal(at(at(snapshots, -1).workers, 0).status, "done");
 		// Pending refreshes cannot republish workers after shutdown.
 		a.change();
 		const closing = h.close();
@@ -1771,11 +1775,11 @@ test("large output is truncated with a private complete snapshot", () => {
 	const match = output.match(/Full snapshot: (.+)\]/);
 	assert.ok(match);
 	try {
-		assert.equal(fs.readFileSync(match[1], "utf8"), original);
-		assert.equal(fs.statSync(match[1]).mode & 0o777, 0o600);
+		assert.equal(fs.readFileSync(at(match, 1), "utf8"), original);
+		assert.equal(fs.statSync(at(match, 1)).mode & 0o777, 0o600);
 		assert.ok(Buffer.byteLength(output) < 52000);
 	} finally {
-		fs.rmSync(path.dirname(match[1]), { recursive: true });
+		fs.rmSync(path.dirname(at(match, 1)), { recursive: true });
 	}
 });
 
@@ -1807,7 +1811,7 @@ test("agent_transcript pages a 60 KB final answer whole; each page fits the CLI'
 			assert.ok(text.length < CLI_TOOL_RESULT_CHARS, `page text is ${text.length} chars`);
 			const range = text.match(/\n\[Final answer: ([\d,]+) chars; this page is chars [\d,]+–[\d,]+; (?:next page: agent_transcript \{"id":"ag_01","offset":(\d+)\}|end of answer)\.\]\n/);
 			assert.ok(range, "a paged answer names its size, range and next offset");
-			assert.equal(Number(range[1].replace(/,/g, "")), worker.output.length);
+			assert.equal(Number(at(range, 1).replace(/,/g, "")), worker.output.length);
 			pages += text.slice(range.index! + range[0].length);
 			if (!range[2]) break;
 			assert.equal(r.details.finalAnswer.nextOffset, Number(range[2]));
@@ -1840,9 +1844,9 @@ test("full transcript leads with the snapshot path and the whole final answer de
 		const snapshot = text.slice(0, 300).match(/Full snapshot: (\S+)\]/);
 		assert.ok(snapshot, "the snapshot path is within the first 300 chars");
 		try {
-			const saved = fs.readFileSync(snapshot[1], "utf8");
+			const saved = fs.readFileSync(at(snapshot, 1), "utf8");
 			assert.ok(saved.includes("cat file99\n") && saved.endsWith(`[assistant] ${answer}`), "the snapshot keeps every retained item");
-		} finally { fs.rmSync(path.dirname(snapshot[1]), { recursive: true }); }
+		} finally { fs.rmSync(path.dirname(at(snapshot, 1)), { recursive: true }); }
 	} finally { await h.close(); }
 });
 
@@ -1859,11 +1863,11 @@ test("a cut completion message keeps its trailer last and names a file holding t
 		assert.ok(content.endsWith("\n[Use agent_transcript for more.]"));
 		const file = content.match(/^\[Final answer: ([\d,]+) chars, whole in (\S+); or page it with agent_transcript \{"id":"ag_01","offset":0\}\.\]$/m);
 		assert.ok(file, "the size/path line precedes the trailer");
-		assert.equal(Number(file[1].replace(/,/g, "")), answer.length);
+		assert.equal(Number(at(file, 1).replace(/,/g, "")), answer.length);
 		try {
-			assert.equal(fs.readFileSync(file[2], "utf8"), answer);
-			assert.equal(fs.statSync(file[2]).mode & 0o777, 0o600);
-		} finally { fs.rmSync(path.dirname(file[2]), { recursive: true }); }
+			assert.equal(fs.readFileSync(at(file, 2), "utf8"), answer);
+			assert.equal(fs.statSync(at(file, 2)).mode & 0o777, 0o600);
+		} finally { fs.rmSync(path.dirname(at(file, 2)), { recursive: true }); }
 		// A message that fits is sent as is: no file, no trailer.
 		worker.output = "short";
 		worker.settle();
@@ -2082,7 +2086,7 @@ test("team_create composes headers before backend validation, commits membership
 		assert.match(r.content[0].text, /advisory, not a lock/);
 		// The composed header reached the backend before its validation ran.
 		assert.equal(validated.length, 1);
-		assert.ok(validated[0].startsWith([
+		assert.ok(at(validated, 0).startsWith([
 			"[Team assignment from the parent Pi session]",
 			"Team: Alpha (team_01)",
 			"Objective: Ship the thing",
@@ -2093,7 +2097,7 @@ test("team_create composes headers before backend validation, commits membership
 			"- reviewer: none declared",
 			"- monitor (monitor): none declared",
 		].join("\n")));
-		assert.ok(validated[0].endsWith("[Your task]\nImplement it."));
+		assert.ok(at(validated, 0).endsWith("[Your task]\nImplement it."));
 		// The pi member never inherits Claude defaults; roles are worker names.
 		const reviewer = h.workers[1];
 		assert.equal(reviewer.name, "reviewer");
@@ -2446,9 +2450,9 @@ test("team widget installs on refresh with fresh detached views, follows member 
 		const memberId = created.details.members[1].workerId; // after Sova's coordinator
 		const member = () => h.workers.find((w: any) => w.id === memberId);
 		assert.equal(widgetCalls.length, 1);
-		assert.equal(widgetCalls[0].key, "team");
-		assert.equal(typeof widgetCalls[0].content, "function", "component form (never string rows)");
-		assert.equal(widgetCalls[0].options, undefined, "default placement above the editor");
+		assert.equal(at(widgetCalls, 0).key, "team");
+		assert.equal(typeof at(widgetCalls, 0).content, "function", "component form (never string rows)");
+		assert.equal(at(widgetCalls, 0).options, undefined, "default placement above the editor");
 		assert.equal(components.length, 1);
 		const widget = components[0];
 		const first = widget.render(100);
@@ -2644,11 +2648,11 @@ test("member messages are queued as inbox items: answered at once, listed when a
 		assert.equal(lead.steerCount, 0, "a busy member is never interrupted for a normal item");
 		// Its turn ends: one list, sent as a plain steer (a prompt to the now idle member).
 		lead.settle();
-		await waitFor(() => lead.steerCount === 1 && readMemberItems(leadDir)[0].listedAt, "the list at the end of lead's turn");
+		await waitFor(() => lead.steerCount === 1 && at(readMemberItems(leadDir), 0).listedAt, "the list at the end of lead's turn");
 		assert.equal(lead.lastSteer.mode, undefined);
 		assert.equal(lead.lastSteer.message, ["[Team inbox: 1 new — team_inbox open <ids> to read, done <ids> to mark addressed]", "- i_1 message from dev — API is ready", INBOX_FOOT].join("\n"));
 		assert.deepEqual(itemRows(leadDir), [["i_1", "message", "dev", "read"]], "shown in full counts as read");
-		assert.ok(readMemberItems(leadDir)[0].listedAt, "listed");
+		assert.ok(at(readMemberItems(leadDir), 0).listedAt, "listed");
 		assert.deepEqual(readInbox(leadDir), [], "no legacy copy for a member on inbox-aware code");
 		// lead → the Claude member (a pi worker) by ID while it is idle: items gathered for the debounce, then one list.
 		writerWorker.settle();
@@ -2745,8 +2749,8 @@ test("a member whose turn ends with items waiting: its completion reports that t
 		// Its completion is a report to Sova's coordinator (ag_01), never a message to the main chat.
 		const reports = () => readMemberItems(h.memberOf("ag_01")!.dir).filter((i) => i.kind === "report").map((i) => i.body);
 		await waitFor(() => reports().length === 1, "alpha's report to the coordinator");
-		assert.match(reports()[0], /^\[Team report from alpha \(ag_02\), team_01: finished — routed to you as coordinator\]\n### ag_02 \(alpha\) — waiting\n[\s\S]*ALPHA-FINAL\n\[Left open: i_1 message from beta \(unopened\)\]$/, "the settle as it was: waiting, with its final answer");
-		assert.doesNotMatch(reports()[0], /Still working|ASK-MARK/, "never the next run's activity");
+		assert.match(at(reports(), 0), /^\[Team report from alpha \(ag_02\), team_01: finished — routed to you as coordinator\]\n### ag_02 \(alpha\) — waiting\n[\s\S]*ALPHA-FINAL\n\[Left open: i_1 message from beta \(unopened\)\]$/, "the settle as it was: waiting, with its final answer");
+		assert.doesNotMatch(at(reports(), 0), /Still working|ASK-MARK/, "never the next run's activity");
 		assert.equal(h.messages.filter(([m]: any[]) => m.customType === "subagent-complete").length, 0);
 	} finally { await h.cleanup(); }
 });
@@ -5237,21 +5241,21 @@ test("through pi's own argument check: members and agents as JSON strings are re
 		const r = toolResults(s);
 		assert.equal(r.length, 9);
 		for (const one of r) assert.doesNotMatch(one.text, /schema is false|must be object|must be array/, "never pi's schema words");
-		assert.equal(r[0].isError, false, r[0].text);
-		assert.match(r[0].text, /^Created team_01 \(Text\) with 4 member\(s\)/, "the two named and Sova's coordinator and monitor");
-		assert.equal(r[1].isError, true);
-		assert.match(r[1].text, /^members\[0\] \(a\): count is not a member setting; a member is one role\. Add one member per role instead/);
-		assert.equal(r[2].isError, true);
-		assert.match(r[2].text, /^members\[0\] \(a\): unknown setting "colour"\. A member takes role, prompt, ownedPaths, backend, model, effort, tools, mcpServers, systemPrompt, cwd, wake, backendOptions, extensions, kind\.$/);
-		assert.equal(r[3].isError, true);
-		assert.match(r[3].text, /^Unsupported team default tools; defaults accept backend, model, effort, backendOptions\. Put tools on each member that needs it\.$/);
-		assert.equal(r[4].isError, true);
-		assert.match(r[4].text, /^members must be a list of member objects, \[\{"role": "\.\.\.", "prompt": "\.\.\."\}, \.\.\.\], even for one member\.$/);
-		assert.equal(r[5].isError, false, r[5].text);
-		assert.equal(r[6].isError, true);
-		assert.match(r[6].text, /^effort is set beside agents and differently in agents\[0\]: set it in one place/);
-		assert.equal(r[7].isError, false, r[7].text);
-		assert.equal(r[8].isError, false, r[8].text);
+		assert.equal(at(r, 0).isError, false, at(r, 0).text);
+		assert.match(at(r, 0).text, /^Created team_01 \(Text\) with 4 member\(s\)/, "the two named and Sova's coordinator and monitor");
+		assert.equal(at(r, 1).isError, true);
+		assert.match(at(r, 1).text, /^members\[0\] \(a\): count is not a member setting; a member is one role\. Add one member per role instead/);
+		assert.equal(at(r, 2).isError, true);
+		assert.match(at(r, 2).text, /^members\[0\] \(a\): unknown setting "colour"\. A member takes role, prompt, ownedPaths, backend, model, effort, tools, mcpServers, systemPrompt, cwd, wake, backendOptions, extensions, kind\.$/);
+		assert.equal(at(r, 3).isError, true);
+		assert.match(at(r, 3).text, /^Unsupported team default tools; defaults accept backend, model, effort, backendOptions\. Put tools on each member that needs it\.$/);
+		assert.equal(at(r, 4).isError, true);
+		assert.match(at(r, 4).text, /^members must be a list of member objects, \[\{"role": "\.\.\.", "prompt": "\.\.\."\}, \.\.\.\], even for one member\.$/);
+		assert.equal(at(r, 5).isError, false, at(r, 5).text);
+		assert.equal(at(r, 6).isError, true);
+		assert.match(at(r, 6).text, /^effort is set beside agents and differently in agents\[0\]: set it in one place/);
+		assert.equal(at(r, 7).isError, false, at(r, 7).text);
+		assert.equal(at(r, 8).isError, false, at(r, 8).text);
 		// Team Text (2 named + coordinator + monitor), the shared-settings pair, the JSON-string agent, the shared-prompt pair; nothing for the refusals.
 		assert.equal(s.workers.length, 9);
 		assert.deepEqual(s.workers.slice(4, 6).map((w: any) => [w.task, w.effort, w.tools]), [["x", "low", ["read"]], ["y", "low", ["read"]]]);
@@ -5524,7 +5528,7 @@ test("a question moved to a successor keeps its id and sender; the successor's r
 		await h.call("team_create", { name: "Crew", objective: "Ship", members: [{ role: "dev", prompt: "build" }, { role: "qa", prompt: "test" }] });
 		const coordinator = h.worker("ag_01");
 		const asked = await h.ask("ag_02", { type: "question", message: "Which schema?" });
-		const qid = /item (i_\w+)/.exec(asked.text)![1];
+		const qid = itemId(asked.text);
 		// The coordinator hands over to coordinator-2 (ag_05).
 		await h.ask("ag_01", { type: "succeed", to: "coordinator" });
 		h.writeNote("coordinator");
@@ -5532,7 +5536,7 @@ test("a question moved to a successor keeps its id and sender; the successor's r
 		const next = h.worker("ag_05");
 		assert.equal(next?.name, "coordinator-2");
 		const own = await h.ask("ag_03", { type: "message", to: "coordinator-2", message: "hello successor" });
-		const ownId = /item (i_\w+)/.exec(own.text)![1];
+		const ownId = itemId(own.text);
 		// Its turn ends and lists the question (a new turn); team_ready then retires it when that turn ends.
 		coordinator.settle();
 		await waitFor(() => readMemberItems(h.memberOf("ag_01")!.dir).find((i) => i.id === qid)?.listedAt, "the question listed to the old coordinator");
@@ -5542,7 +5546,7 @@ test("a question moved to a successor keeps its id and sender; the successor's r
 		const nextDir = h.memberOf("ag_05")!.dir;
 		await waitFor(() => readMemberItems(nextDir).some((i) => i.id === qid), "the open question moved to the successor");
 		const moved = readMemberItems(nextDir).find((i) => i.id === qid)!;
-		assert.deepEqual([moved.kind, moved.from.workerId, moved.to.workerId, moved.movedFrom?.[0].workerId, moved.movedFrom?.[0].why], ["question", "ag_02", "ag_05", "ag_01", "handover"]);
+		assert.deepEqual([moved.kind, moved.from.workerId, moved.to.workerId, moved.movedFrom?.[0]?.workerId, moved.movedFrom?.[0]?.why], ["question", "ag_02", "ag_05", "ag_01", "handover"]);
 		assert.ok(!readMemberItems(h.memberOf("ag_01")!.dir).some((i) => i.id === qid), "it left the old inbox");
 		const ownBefore = readMemberItems(nextDir).find((i) => i.id === ownId)!;
 		// coordinator-2 answers with replyTo: the question is addressed, and the asker's lookup follows the move.
@@ -5557,7 +5561,7 @@ test("a question moved to a successor keeps its id and sender; the successor's r
 		const fwd = await h.ask("ag_03", { type: "message", to: "coordinator", message: "status?" });
 		assert.equal(fwd.ok, true, fwd.text);
 		assert.match(fwd.text, /^Queued for coordinator-2 \(ag_05\): item (i_\w+) — coordinator \(ag_01\) was replaced: forwarded to coordinator-2 \(ag_05\)$/);
-		const fid = /item (i_\w+)/.exec(fwd.text)![1];
+		const fid = itemId(fwd.text);
 		assert.deepEqual(readMemberItems(nextDir).find((i) => i.id === fid)?.movedFrom?.map((m) => [m.workerId, m.why]), [["ag_01", "forward"]], "it records whom it was first sent to");
 		// The successor cannot reach itself through its predecessor.
 		assert.match((await h.ask("ag_05", { type: "message", to: "coordinator", message: "x" })).text, /was succeeded by you/);
@@ -5666,7 +5670,7 @@ test("inbox lifecycle: a member that ends with no successor returns its open ite
 		const itemsOf = (id: string) => readMemberItems(h.memberOf(id)!.dir);
 		// A member's item: dev → qa, then qa stops.
 		const sent = await h.ask("ag_02", { type: "message", to: "qa", message: "Please test the parser" });
-		const id = /item (i_\w+)/.exec(sent.text)![1];
+		const id = itemId(sent.text);
 		qa.exit();
 		const back = await assertItem(h, "ag_02", "notice", new RegExp(`^\\[Not addressed: 1 item\\(s\\) returned from qa \\(ag_03\\), team_01 — it ended, with no successor\\]\\n- ${id} message sent [^\\n]* — Please test the parser\\n`));
 		assert.deepEqual([back.from, back.subject], [{ role: "Sova", workerId: "parent" }, "Not addressed: 1 item(s) returned from qa (ag_03)"]);
@@ -5697,7 +5701,7 @@ test("inbox lifecycle: at retirement the old member's open items move to its suc
 		const dev = h.worker("ag_02");
 		const devDir = h.memberOf("ag_02")!.dir;
 		const sent = await h.ask("ag_03", { type: "message", to: "dev", message: "Found a bug in parse()" });
-		const id = /item (i_\w+)/.exec(sent.text)![1];
+		const id = itemId(sent.text);
 		// A second item, so the wake at dev's turn end lists both by subject (a lone item would show in full, opened).
 		const other = /item (i_\w+)/.exec((await h.ask("ag_03", { type: "message", to: "dev", message: "And the lexer" })).text)![1];
 		await h.ask("ag_01", { type: "succeed", to: "dev" });
@@ -5737,7 +5741,7 @@ test("a message to a member that ended while its successor is still to start is 
 			const sent = await h.ask("ag_03", { type: "message", to: "counter", message: "Which files are done?" });
 			assert.equal(sent.ok, true, sent.text);
 			assert.match(sent.text, /^Queued for counter \(ag_02\): item (i_\w+) — counter has ended and its successor is starting: the item moves to it$/);
-			const id = /item (i_\w+)/.exec(sent.text)![1];
+			const id = itemId(sent.text);
 			assert.deepEqual(readMemberItems(h.memberOf("ag_02")!.dir).filter((i) => i.id === id).map((i) => [i.kind, i.from.role, i.status]), [["message", "writer", "new"]]);
 			// team_steer has no inbox to wait in: refused, saying why.
 			assert.match((await h.ask("ag_01", { type: "steer", to: "counter", message: "x" })).text, /has ended and its successor is still starting/);
@@ -5752,7 +5756,7 @@ test("a message to a member that ended while its successor is still to start is 
 				assert.equal(next?.name, "counter-2");
 				await waitFor(() => readMemberItems(h.memberOf("ag_05")!.dir).some((i) => i.id === id), "the item moved to counter-2");
 				const moved = readMemberItems(h.memberOf("ag_05")!.dir).find((i) => i.id === id)!;
-				assert.deepEqual([moved.from.workerId, moved.movedFrom?.[0].workerId, moved.status], ["ag_03", "ag_02", "new"]);
+				assert.deepEqual([moved.from.workerId, moved.movedFrom?.[0]?.workerId, moved.status], ["ag_03", "ag_02", "new"]);
 			} else {
 				assert.equal(h.workers.some((w: any) => w.name === "counter-2"), false, "no successor started");
 				await waitFor(() => readMemberItems(h.memberOf("ag_02")!.dir).find((i) => i.id === id)?.returned, "the item returned");
@@ -5769,7 +5773,7 @@ test("inbox zero: a member stopped with an opened item gets no not-addressed not
 	try {
 		await h.call("team_create", { name: "Crew", objective: "Ship", members: [{ role: "dev", prompt: "build" }, { role: "qa", prompt: "test" }] });
 		const qa = h.worker("ag_03");
-		const idOf = (r: { text: string }) => /item (i_\w+)/.exec(r.text)![1];
+		const idOf = (r: { text: string }) => itemId(r.text);
 		const news = idOf(await h.ask("ag_02", { type: "message", to: "qa", message: "FYI: the schema moved" }));
 		const question = idOf(await h.ask("ag_02", { type: "message", to: "qa", message: "Which port?", needsReply: true }));
 		const unopened = idOf(await h.ask("ag_02", { type: "message", to: "qa", message: "Later: the docs" }));
@@ -5794,7 +5798,7 @@ test("inbox zero: at retirement an item the old member opened closes automatical
 		await h.call("team_create", { name: "Crew", objective: "Ship", members: [{ role: "dev", prompt: "build" }, { role: "qa", prompt: "test" }] });
 		const dev = h.worker("ag_02");
 		const devDir = h.memberOf("ag_02")!.dir;
-		const idOf = (r: { text: string }) => /item (i_\w+)/.exec(r.text)![1];
+		const idOf = (r: { text: string }) => itemId(r.text);
 		// Three items: the wake at dev's turn end lists them by subject (none opened); dev opens one in that turn.
 		const seen = idOf(await h.ask("ag_03", { type: "message", to: "dev", message: "FYI: CI is green" }));
 		const unseen = idOf(await h.ask("ag_03", { type: "message", to: "dev", message: "Found a bug in parse()" }));
@@ -5825,7 +5829,7 @@ test("inbox zero: a report names what its member left open after the safety net;
 	try {
 		await h.call("team_create", { name: "Crew", objective: "Ship", members: [{ role: "dev", prompt: "build" }, { role: "qa", prompt: "test" }] });
 		const dev = h.worker("ag_02"), qa = h.worker("ag_03");
-		const idOf = (r: { text: string }) => /item (i_\w+)/.exec(r.text)![1];
+		const idOf = (r: { text: string }) => itemId(r.text);
 		const news = idOf(await h.ask("ag_03", { type: "message", to: "dev", message: "FYI: CI is green" }));
 		const question = idOf(await h.ask("ag_03", { type: "message", to: "dev", message: "Which port?", needsReply: true }));
 		const unopened = idOf(await h.ask("ag_03", { type: "message", to: "dev", message: "Later: docs" }));
@@ -5846,7 +5850,7 @@ test("inbox zero: the roster shows each member's unanswered question and its wai
 	const h = coordinatedHarness(DEFAULTS_FILE);
 	try {
 		await h.call("team_create", { name: "Crew", objective: "Ship", members: [{ role: "dev", prompt: "build" }, { role: "qa", prompt: "test" }] });
-		const idOf = (r: { text: string }) => /item (i_\w+)/.exec(r.text)![1];
+		const idOf = (r: { text: string }) => itemId(r.text);
 		await h.ask("ag_03", { type: "message", to: "dev", message: "Which port?", needsReply: true });
 		const fyi = idOf(await h.ask("ag_03", { type: "message", to: "dev", message: "FYI" }));
 		const other = idOf(await h.ask("ag_03", { type: "message", to: "dev", message: "Another" }));
@@ -5867,7 +5871,7 @@ test("inbox zero: a seen item the member did not close closes automatically when
 		await h.call("team_create", { name: "Crew", objective: "Ship", members: [{ role: "dev", prompt: "build" }] /* after Sova's coordinator, ag_01 */ });
 		const dev = h.workers.find((w: any) => w.id === "ag_02");
 		const devDir = h.memberOf("ag_02")!.dir;
-		const idOf = (r: { text: string }) => /item (i_\w+)/.exec(r.text)![1];
+		const idOf = (r: { text: string }) => itemId(r.text);
 		const fyi = idOf(await h.ask("ag_01", { type: "message", to: "dev", message: "FYI: CI is green" }));
 		const ask = idOf(await h.ask("ag_01", { type: "message", to: "dev", message: "Ping me when the parser builds" }));
 		const q = idOf(await h.ask("ag_01", { type: "message", to: "dev", message: "Which port?", needsReply: true }));
@@ -5962,7 +5966,7 @@ test("runtime fallback: a monitor out of its monthly Ollama usage moves to its f
 		// One item about the switch, and no "failed" report for the turn.
 		const handover = itemsOf(h, "ag_01", "handover");
 		assert.equal(handover.length, 1);
-		assert.match(handover[0].body, /Monitor moved to its fallback claude-sonnet-5-5: ollama-cloud\/deepseek-v4\.1-flash hit its monthly usage limit\./);
+		assert.match(at(handover, 0).body, /Monitor moved to its fallback claude-sonnet-5-5: ollama-cloud\/deepseek-v4\.1-flash hit its monthly usage limit\./);
 		assert.equal(itemsOf(h, "ag_01", "report").length, 0, "no urgent failed report");
 		// Its stop is said nowhere else: still one item.
 		await h.tick(60);
@@ -6013,11 +6017,11 @@ test("runtime fallback: with no fallback the dead monitor is stopped and said on
 		await h.tick(60);
 		const items = itemsOf(h, "ag_01");
 		assert.equal(items.length, 1, "one item, no failed report");
-		assert.equal(items[0].kind, "notice");
-		assert.match(items[0].body, /Monitor monitor \(ag_03\) in team_01 stopped: its primary pi\/ollama-cloud\/deepseek-v4\.1-flash\/low hit its monthly usage limit \(429: .*\), and no fallback is set\./);
+		assert.equal(at(items, 0).kind, "notice");
+		assert.match(at(items, 0).body, /Monitor monitor \(ag_03\) in team_01 stopped: its primary pi\/ollama-cloud\/deepseek-v4\.1-flash\/low hit its monthly usage limit \(429: .*\), and no fallback is set\./);
 		const notices = () => h.parentMessages("team-notice").map(([m, o]: any[]) => [m.content, o.triggerTurn]);
 		assert.equal(notices().length, 1);
-		assert.equal(notices()[0][1], false, "displayed, no turn");
+		assert.equal(at(at(notices(), 0), 1), false, "displayed, no turn");
 		// Stopped: its timers are gone, so nothing wakes the coordinator again.
 		for (const t of [...h.timers]) t.fn();
 		await h.tick(60);
@@ -6028,7 +6032,7 @@ test("runtime fallback: with no fallback the dead monitor is stopped and said on
 		await h.tick(60);
 		assert.notEqual(coordinator.status, "killed");
 		assert.equal(notices().length, 2);
-		assert.match(notices()[1][0], /^Coordinator coordinator \(ag_01\) in team_01 can't run: its primary claude-code\/claude-opus-5-5\/medium hit its usage limit \(You've hit your limit · resets 3pm\), and no fallback is set\. .*team_succeed \{ team: "team_01", role: "coordinator" \}/);
+		assert.match(at(at(notices(), 1), 0), /^Coordinator coordinator \(ag_01\) in team_01 can't run: its primary claude-code\/claude-opus-5-5\/medium hit its usage limit \(You've hit your limit · resets 3pm\), and no fallback is set\. .*team_succeed \{ team: "team_01", role: "coordinator" \}/);
 		assert.equal(completions(h).length, 0, "that turn's completion is the notice");
 		failTurn(coordinator, CLAUDE_ALL_LOGINS_OUT);
 		await h.tick(60);

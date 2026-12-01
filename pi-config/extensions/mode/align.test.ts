@@ -78,8 +78,8 @@ function run(calls: unknown[], start: AlignDocument[] = []): { docs: AlignDocume
 	return { docs, last };
 }
 
-const throwsAlign = (fn: () => unknown, message: RegExp) =>
-	assert.throws(fn, (error: unknown) => error instanceof AlignError && message.test(error.message), `expected AlignError ${message}`);
+const throwsAlign = (fn: () => unknown, message: RegExp, why?: string) =>
+	assert.throws(fn, (error: unknown) => error instanceof AlignError && message.test(error.message), why ?? `expected AlignError ${message}`);
 
 test("create: a complete document with fresh ids, rev 1, derived status aligning, and a snapshot in details", () => {
 	const { last, docs } = run([{ ops: [CREATE] }]);
@@ -191,7 +191,7 @@ test("\"1 yes, 2 your rec\": decide one, accept the other, the third stays open 
 });
 
 test("ALIGN_OP_FIELDS is what applyAlignCall enforces: each op's minimal call applies, and each required field is required", () => {
-	const minimal: Record<AlignOpName, Record<string, unknown>> = {
+	const minimal: Record<(typeof ALIGN_OPS)[number], Record<string, unknown>> = {
 		create: { title: "t", summary: "s" },
 		import: { path: "/plans/plan.json" },
 		add: { findings: ["x"] },
@@ -894,4 +894,63 @@ test("links: stored snapshots without them load unchanged; stray stored ids are 
 	// The fold of the older session's recording still reads as before.
 	const lines = readFileSync(new URL("./tests/align-old-ops.jsonl", import.meta.url), "utf8").trim().split("\n").map((l) => JSON.parse(l));
 	for (const doc of foldAlignments(lines).docs) for (const q of doc.questions) assert.equal("basedOn" in q || "shapes" in q, false);
+});
+
+// An answer other than the recommendation, on a question that shapes steps the call left alone: one closing paragraph names them.
+const SHAPED = {
+	...CREATE,
+	approach: ["Add a route.", "Stream the JSONL.", "Zip it."],
+	questions: [
+		{ ...Q("Tool output", "Collapsed"), options: [{ label: "Full", tradeoff: "complete" }, { label: "Collapsed", tradeoff: "smaller" }], shapes: ["a1"] },
+		{ ...Q("Format", "plain JSONL"), shapes: ["a2", "a3"] },
+		Q("Zip", "no"),
+	],
+};
+const DECIDED_OTHER = /other than your recommendation/;
+const shapedDocs = () => run([{ ops: [SHAPED] }]).docs;
+const answer = (ops: unknown[]) => applyAlignCall(shapedDocs(), { ops }, env);
+
+test("decide reminder: the recommended option by letter, label or bold, the recommendation's words, accept and accept_all say nothing", () => {
+	for (const decision of ["1b", "b", "**b**", "q1 b", "(b)", "option b", "b — Collapsed", "b: Collapsed", "1b — Collapsed", "Collapsed", "**Collapsed**", "Collapsed.", "collapsed (b)", "your rec", "your recommendation", "the recommendation", "take your rec", "go with your recommendation"]) {
+		assert.doesNotMatch(answer([{ op: "decide", q: "q1", decision }]).text, DECIDED_OTHER, decision);
+	}
+	assert.doesNotMatch(answer([{ op: "decide", q: "q2", decision: "plain JSONL" }]).text, DECIDED_OTHER, "the choice itself, no options");
+	assert.doesNotMatch(answer([{ op: "accept", qs: ["q1", "q2"] }]).text, DECIDED_OTHER);
+	assert.doesNotMatch(answer([{ op: "accept_all" }]).text, DECIDED_OTHER);
+});
+
+test("decide reminder: another listed option, or the user's own words, names the question and the steps it shapes", () => {
+	for (const decision of ["1a", "a", "a — Full", "Full", "Collapsed, but expand failed calls", "b, except errors", "your rec but keep errors full", "b — Full"]) {
+		const out = answer([{ op: "decide", q: "q1", decision }]);
+		assert.ok(
+			out.text.endsWith(
+				"\n\nDecided other than your recommendation, and shaping steps this call did not edit: q1 (a1). Rewrite with edit each step an answer changes; leave one that still fits. Don't reopen or re-ask the question.",
+			),
+			`${decision}: ${out.text}`,
+		);
+		assert.equal(out.details.line, "q1 decided", "the change line is as before");
+	}
+	assert.match(answer([{ op: "decide", q: "q2", decision: "Parquet, zstd" }]).text, /did not edit: q2 \(a2, a3\)\./);
+	assert.match(answer([{ op: "decide", q: "q1", decision: "a different table per user" }]).text, /did not edit: q1 \(a1\)\./, "a leading English 'a' is not option a");
+	// Another option's label that the recommended one starts with is that other option.
+	const prefixed = { ...SHAPED, questions: [{ ...Q("Tool output", "Full table"), options: [{ label: "Full", tradeoff: "x" }, { label: "Full table", tradeoff: "y" }], shapes: ["a1"] }] };
+	const prefixedDocs = run([{ ops: [prefixed] }]).docs;
+	assert.match(applyAlignCall(prefixedDocs, { ops: [{ op: "decide", q: "q1", decision: "Full" }] }, env).text, /did not edit: q1 \(a1\)\./);
+	assert.doesNotMatch(applyAlignCall(prefixedDocs, { ops: [{ op: "decide", q: "q1", decision: "b — Full table" }] }, env).text, DECIDED_OTHER);
+});
+
+test("decide reminder: silent when the call edits a step the answer shapes, or the question shapes none", () => {
+	assert.doesNotMatch(answer([{ op: "decide", q: "q2", decision: "Parquet" }, { op: "edit", id: "a3", text: "Write Parquet." }]).text, DECIDED_OTHER);
+	assert.doesNotMatch(answer([{ op: "edit", id: "a1", text: "Show it all." }, { op: "decide", q: "q1", decision: "Full" }]).text, DECIDED_OTHER);
+	assert.doesNotMatch(answer([{ op: "decide", q: "q3", decision: "yes, gzip it" }]).text, DECIDED_OTHER);
+});
+
+test("decide reminder: several questions in one paragraph; a step removed in the same call is not named", () => {
+	const both = answer([{ op: "decide", q: "q1", decision: "Full" }, { op: "decide", q: "q2", decision: "Parquet" }]).text;
+	assert.equal(both.split("other than your recommendation").length, 2, "one paragraph");
+	assert.match(both, /did not edit: q1 \(a1\); q2 \(a2, a3\)\./);
+	assert.match(answer([{ op: "decide", q: "q2", decision: "Parquet" }, { op: "remove", ids: ["a3"] }]).text, /did not edit: q2 \(a2\)\./);
+	const gone = answer([{ op: "decide", q: "q1", decision: "Full" }, { op: "remove", ids: ["a1"] }]).text;
+	assert.match(gone, /Removed from the questions' links too: q1 \(a1\)\./);
+	assert.doesNotMatch(gone, DECIDED_OTHER);
 });

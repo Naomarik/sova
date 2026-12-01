@@ -338,12 +338,17 @@
   },
   "§app.project-services/down": {
     "kind": "behavior",
-    "authority": "accepted",
-    "evidence": "verified",
     "requires": [
       "§app.project-services/supervisor",
       "§app.project-services/lock"
     ],
+    "authority": "accepted",
+    "evidence": "verified",
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-01T12:46Z",
+      "source": "pi-session:88439614-02e7-48a3-8764-a80f82373a2e#16b86b1a"
+    },
     "code": [
       "server/project-services/engine.ts",
       "server/project-services/engine.test.ts",
@@ -361,13 +366,10 @@
       "server/project-services/adopt.integration.test.ts",
       "server/project-services/copy-approvals.test.ts",
       "server/project-services/archive-copies.test.ts",
-      "shared/projects.ts"
-    ],
-    "agreed": {
-      "by": "user",
-      "at": "2026-11-12T20:06Z",
-      "source": "pi-session:cd5bc367-c9ed-418c-9f81-00287ee4986a#15085bbd"
-    }
+      "shared/projects.ts",
+      "server/link-reach/stopped.ts",
+      "server/link-reach/carry.ts"
+    ]
   },
   "§app.project-services/facts": {
     "kind": "behavior",
@@ -588,6 +590,53 @@
       "shared/project-contract.ts"
     ]
   },
+  "§app.project-services/reach": {
+    "kind": "behavior",
+    "requires": [
+      "§app/project-services",
+      "§app.outside-links/menu",
+      "§app.access/your-click",
+      "§app.access/networks",
+      "§app.access/gate",
+      "§app.project-services/share",
+      "§app.project-services/down"
+    ],
+    "authority": "accepted",
+    "evidence": "verified",
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-01T12:46Z",
+      "source": "pi-session:88439614-02e7-48a3-8764-a80f82373a2e#16b86b1a"
+    },
+    "code": [
+      "server/link-reach/carry.ts",
+      "server/link-reach/forwarder.ts",
+      "server/link-reach/serve.ts",
+      "server/link-reach/ports.ts",
+      "server/link-reach/stopped.ts",
+      "server/link-reach/routes.ts",
+      "shared/link-reach.ts",
+      "server/mesh/localapi.ts",
+      "server/page-only.ts",
+      "server/app.ts",
+      "server/index.ts",
+      "server/project-services/engine.ts",
+      "server/commands-inventory/scan.ts",
+      "server/commands-inventory/baseline.json",
+      "docs/commands.md",
+      "scripts/run-tests.mjs",
+      "server/link-reach/carry.test.ts",
+      "server/link-reach/forwarder.test.ts",
+      "server/link-reach/serve.test.ts",
+      "server/link-reach/forwarder.integration.test.ts",
+      "server/link-reach/routes.integration.test.ts",
+      "src/lib/link-networks.ts",
+      "src/components/LinkContextMenu.tsx",
+      "server/networks/listeners.ts",
+      "server/networks/live.ts",
+      "server/link-reach/untrust.integration.test.ts"
+    ]
+  },
   "§app.project-services/reconcile": {
     "kind": "behavior",
     "authority": "accepted",
@@ -700,15 +749,21 @@
   },
   "§app.project-services/services-ui": {
     "kind": "behavior",
-    "authority": "accepted",
-    "evidence": "unreviewed",
     "requires": [
       "§app.project-services/status-logs",
       "§app.project-services/callers",
       "§app.organizations/project-page",
       "§app.project-services/share",
-      "§app.projects/home-glance"
+      "§app.projects/home-glance",
+      "§app.outside-links/opening"
     ],
+    "authority": "accepted",
+    "evidence": "verified",
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-01T12:46Z",
+      "source": "pi-session:88439614-02e7-48a3-8764-a80f82373a2e#16b86b1a"
+    },
     "code": [
       "shared/services-view.ts",
       "server/project-services/view-routes.ts",
@@ -730,13 +785,11 @@
       "server/app.ts",
       "server/project-services/copy-limit.ts",
       "server/project-services/drivers.ts",
-      "server/project-services/store.ts"
-    ],
-    "agreed": {
-      "by": "naomarik",
-      "at": "2026-11-22T07:13Z",
-      "source": "pi-session:15ef791e-1aa7-40d2-9d62-459711ffa1c6#9055aab1"
-    }
+      "server/project-services/store.ts",
+      "src/components/LinkContextMenu.tsx",
+      "src/lib/link-reach.ts",
+      "src/lib/link-networks.ts"
+    ]
   },
   "§app.project-services/share": {
     "kind": "behavior",
@@ -1022,8 +1075,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-11-03T20:13Z",
-      "source": "pi-session:01a1a10e-e34d-75b6-8a92-b6101087b33f#38f36ba9"
+      "at": "2026-12-01T14:16Z",
+      "source": "pi-session:88439614-02e7-48a3-8764-a80f82373a2e#16b86b1a"
     }
   }
 }

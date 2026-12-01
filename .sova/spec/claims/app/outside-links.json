@@ -28,21 +28,30 @@
       "§app.outside-links/opening",
       "§design/context-menus",
       "§design/menu-rows",
-      "§chat/markdown"
+      "§chat/markdown",
+      "§app.access/networks",
+      "§app.project-services/reach"
     ],
     "authority": "accepted",
-    "evidence": "reviewed",
+    "evidence": "verified",
     "agreed": {
-      "by": "Omar (user)",
-      "at": "2026-11-28T10:45Z",
-      "source": "pi-session:da51b198-e85e-4589-9f17-dc13998d2baf#7d8292ae"
+      "by": "user",
+      "at": "2026-12-01T12:46Z",
+      "source": "pi-session:88439614-02e7-48a3-8764-a80f82373a2e#16b86b1a"
     },
     "code": [
       "src/components/LinkContextMenu.tsx",
       "src/lib/link-menu.ts",
       "src/components/Markdown.tsx",
       "src/components/ContextMenu.tsx",
-      "src/app.css"
+      "src/app.css",
+      "src/lib/link-reach.ts",
+      "src/lib/link-networks.ts",
+      "src/lib/link-reach.test.ts",
+      "src/lib/api.ts",
+      "shared/link-reach.ts",
+      "src/components/ProjectServicesTab.tsx",
+      "src/components/ProjectsView.tsx"
     ]
   },
   "§app.outside-links/opening": {
@@ -52,19 +61,28 @@
       "§app.outside-links/hand-off",
       "§app.installer/app-entry",
       "§app.installer/mac-app",
-      "§chat/markdown"
+      "§chat/markdown",
+      "§app.access/networks",
+      "§app.project-services/reach"
     ],
     "authority": "accepted",
-    "evidence": "reviewed",
+    "evidence": "verified",
     "agreed": {
-      "by": "Omar (user)",
-      "at": "2026-11-28T10:45Z",
-      "source": "pi-session:da51b198-e85e-4589-9f17-dc13998d2baf#7d8292ae"
+      "by": "user",
+      "at": "2026-12-01T12:46Z",
+      "source": "pi-session:88439614-02e7-48a3-8764-a80f82373a2e#16b86b1a"
     },
     "code": [
       "src/lib/link-open.ts",
       "src/main.tsx",
-      "shared/loopback-host.ts"
+      "shared/loopback-host.ts",
+      "src/lib/link-reach.ts",
+      "src/lib/link-networks.ts",
+      "src/lib/link-open.test.ts",
+      "src/lib/link-reach.test.ts",
+      "src/components/LinkContextMenu.tsx",
+      "src/components/Thread.tsx",
+      "shared/link-reach.ts"
     ]
   },
   "§app/outside-links": {

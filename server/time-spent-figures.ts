@@ -2,8 +2,16 @@
 // time over the whole active branch, and each alignment document's title, reading time and decided
 // moment. Pure over what the file's reader gave, so it never depends on how much a page has loaded.
 
-import type { HEntry } from "../shared/harness";
 import type { AlignDocInfo, TranscriptItem } from "../shared/protocol";
+
+/** The least these figures read of a branch entry: an HEntry, or the projection a paged read keeps of a
+    branch it no longer holds (server/transcript-rows.ts). */
+export interface TimedEntry {
+  kind: string;
+  at?: string;
+  stop?: string;
+  inMessage?: boolean;
+}
 
 /** The main thread's turns so far: `closedMs` finished, and the turn the file leaves open. */
 export interface AgentSpans {
@@ -20,7 +28,7 @@ export interface AgentSpans {
  * error or an abort: a retry goes on, and new input closes it. The gap before new input is never the
  * agent's, so a turn that died with its process doesn't run on until the next message.
  */
-export function agentSpans(branch: readonly HEntry[]): AgentSpans {
+export function agentSpans(branch: readonly TimedEntry[]): AgentSpans {
   let closedMs = 0;
   let openAt: number | null = null;
   let lastAt: number | null = null;
@@ -108,7 +116,7 @@ export function alignFacts(items: readonly TranscriptItem[]): AlignFacts[] {
  * didn't stop to use a tool) until your next message. A message an extension or a worker's report puts in front of
  * the model first starts the agent again, so that stretch was no wait for you and is not counted.
  */
-export function waitingMs(branch: readonly HEntry[]): number {
+export function waitingMs(branch: readonly TimedEntry[]): number {
   let endAt: number | null = null;
   let ms = 0;
   for (const e of branch) {

@@ -6,6 +6,7 @@
 // A turn ends when the model stops: an edit run, a promote and a merge into master end without a
 // re-prompt, whatever the reply says, and a worker started with an old parent's SOVA_SPEC_LEDGER set
 // writes no ledger.
+import "../../claude-code/tests/hermetic-env.mjs"; // first: a throwaway home, never the real ~/.pi/agent
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";

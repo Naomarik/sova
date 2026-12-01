@@ -4,6 +4,13 @@ import { readFileSync } from "node:fs";
 import { clean, countWorkers, deriveState, fit, isFinishedWorker, isRestoredWorker, parseLiveRecord, parsePresence, presenceWorkers, RECORD_BUDGET, workerState } from "./schema.ts";
 import type { LiveRecord, SessionMeta, WorkerEntry } from "./schema.ts";
 
+/** xs[i], failing the test when it is missing. */
+function at<T>(xs: readonly T[], i: number): T {
+  const v = xs.at(i);
+  if (v === undefined) assert.fail(`no item ${i} (length ${xs.length})`);
+  return v;
+}
+
 const NOW = 1789804800000;
 const example = (name: string) => JSON.parse(readFileSync(new URL(`./public/examples/${name}.json`, import.meta.url), "utf8"));
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value));
@@ -55,16 +62,16 @@ test("invalid enum values coerce to safe defaults without dropping the record", 
   assert.equal(r.presence.outline?.state, undefined);
   assert.equal(r.presence.outline?.now, "Splitting session middleware");
   assert.equal(r.session.mode, undefined);
-  assert.equal(r.presence.workers[2].outcome, undefined);
+  assert.equal(at(r.presence.workers, 2).outcome, undefined);
   assert.equal(deriveState(r.presence, r.session), "idle");
 });
 
 test("worker sessionFile/sessionId: kept whole, invalid values dropped per field", () => {
   const v2 = example("v2");
   const r = parseLiveRecord(clone(v2), NOW)!;
-  assert.match(r.presence!.workers[0].sessionFile!, /^\/home\/dev\/\.pi\/agent\/sessions\/.+\.jsonl$/);
-  assert.equal(r.presence!.workers[1].sessionFile, undefined, "claude-code workers carry only a sessionId");
-  assert.equal(r.presence!.workers[1].sessionId, "5f0c1d2e-3a4b-4c5d-8e6f-7a8b9c0d1e2f");
+  assert.match(at(r.presence!.workers, 0).sessionFile!, /^\/home\/dev\/\.pi\/agent\/sessions\/.+\.jsonl$/);
+  assert.equal(at(r.presence!.workers, 1).sessionFile, undefined, "claude-code workers carry only a sessionId");
+  assert.equal(at(r.presence!.workers, 1).sessionId, "5f0c1d2e-3a4b-4c5d-8e6f-7a8b9c0d1e2f");
   const bad = clone(v2);
   Object.assign(bad.presence.workers[0], { sessionFile: "/" + "x".repeat(1024), sessionId: "s".repeat(65) });
   Object.assign(bad.presence.workers[1], { sessionFile: 42, sessionId: "" });
@@ -75,16 +82,16 @@ test("worker sessionFile/sessionId: kept whole, invalid values dropped per field
     assert.ok(!("sessionFile" in w) && !("sessionId" in w), w.id);
     assert.equal(w.name, v2.presence.workers[p.workers.indexOf(w)].name);
   }
-  assert.equal(p.workers[2].sessionFile, "/" + "x".repeat(1023));
-  assert.equal(p.workers[2].sessionId, "s".repeat(64));
+  assert.equal(at(p.workers, 2).sessionFile, "/" + "x".repeat(1023));
+  assert.equal(at(p.workers, 2).sessionId, "s".repeat(64));
 });
 
 test("worker effort: kept whole, invalid values dropped, absent stays absent", () => {
   const v2 = example("v2");
   const r = parseLiveRecord(clone(v2), NOW)!;
-  assert.equal(r.presence!.workers[0].effort, "high");
-  assert.equal(r.presence!.workers[1].effort, "medium");
-  assert.ok(!("effort" in r.presence!.workers[2]), "a record written before effort existed still decodes without it");
+  assert.equal(at(r.presence!.workers, 0).effort, "high");
+  assert.equal(at(r.presence!.workers, 1).effort, "medium");
+  assert.ok(!("effort" in at(r.presence!.workers, 2)), "a record written before effort existed still decodes without it");
   const bad = clone(v2);
   Object.assign(bad.presence.workers[0], { effort: "e".repeat(33) });
   Object.assign(bad.presence.workers[1], { effort: 3 });
@@ -99,8 +106,8 @@ test("worker teamId: kept whole, invalid values dropped, absent stays absent", (
   const good = clone(v2);
   Object.assign(good.presence.workers[0], { teamId: "team_01" });
   const r = parseLiveRecord(good, NOW)!;
-  assert.equal(r.presence!.workers[0].teamId, "team_01");
-  assert.ok(!("teamId" in r.presence!.workers[1]), "a record written before teamId existed still decodes without it");
+  assert.equal(at(r.presence!.workers, 0).teamId, "team_01");
+  assert.ok(!("teamId" in at(r.presence!.workers, 1)), "a record written before teamId existed still decodes without it");
   const bad = clone(v2);
   Object.assign(bad.presence.workers[0], { teamId: "t".repeat(65) });
   Object.assign(bad.presence.workers[1], { teamId: 3 });
@@ -240,9 +247,9 @@ test("worker usage: bad counts read as 0, a bad object is dropped, the total kee
     ],
     workerUsage: { input: 10_000, output: 900, cacheRead: 1, cacheWrite: 2, cost: 3.5, workers: 99 } });
   assert.ok(p);
-  assert.deepEqual(p.workers[0].usage, { input: 10, output: 2, cacheRead: 300, cacheWrite: 40, cost: 0.5 });
-  assert.deepEqual(p.workers[1].usage, { input: 0, output: 0, cacheRead: 0, cacheWrite: 9 }, "floored, clamped, no negative cost");
-  assert.equal(p.workers[2].usage, undefined, "a non-object usage never invalidates the worker");
+  assert.deepEqual(at(p.workers, 0).usage, { input: 10, output: 2, cacheRead: 300, cacheWrite: 40, cost: 0.5 });
+  assert.deepEqual(at(p.workers, 1).usage, { input: 0, output: 0, cacheRead: 0, cacheWrite: 9 }, "floored, clamped, no negative cost");
+  assert.equal(at(p.workers, 2).usage, undefined, "a non-object usage never invalidates the worker");
   assert.deepEqual(p.workerUsage, { input: 10_000, output: 900, cacheRead: 1, cacheWrite: 2, cost: 3.5, workers: 99 });
   assert.ok(p.workerUsage!.workers > p.workers.length, "the \u03a3 is a lifetime total, not the sum of the rows");
 
@@ -264,7 +271,7 @@ test("worker turns: a top-level count, dropped when not a non-negative integer, 
     ] });
   assert.ok(p);
   assert.deepEqual(p.workers.map(w => w.turns), [7, 0, undefined, undefined, undefined, undefined]);
-  assert.ok(!("turns" in p.workers[5]), "absent stays absent: unknown is never 0");
+  assert.ok(!("turns" in at(p.workers, 5)), "absent stays absent: unknown is never 0");
 
   const record = example("v2") as LiveRecord;
   const usage = { input: 1_234_567, output: 234_567, cacheRead: 9_876_543, cacheWrite: 345_678, cost: 12.345678 };
@@ -274,12 +281,12 @@ test("worker turns: a top-level count, dropped when not a non-negative integer, 
   record.presence!.preview = "";
   record.presence!.workers = [{ id: "live", name: "live", status: "running", turns: 12, usage: { ...usage } }];
   const withUsage = bytes(record);
-  delete record.presence!.workers[0].usage;
+  delete at(record.presence!.workers, 0).usage;
   const without = bytes(record);
-  record.presence!.workers[0].usage = { ...usage };
+  at(record.presence!.workers, 0).usage = { ...usage };
   const r = fit(clone(record), Math.floor((withUsage + without) / 2));
-  assert.equal(r.presence!.workers[0].usage, undefined, "usage went first");
-  assert.equal(r.presence!.workers[0].turns, 12, "turns rides outside usage and survives");
+  assert.equal(at(r.presence!.workers, 0).usage, undefined, "usage went first");
+  assert.equal(at(r.presence!.workers, 0).turns, 12, "turns rides outside usage and survives");
 });
 
 test("fit() drops settled rows' usage before any row, and live usage before any live row", () => {
@@ -388,7 +395,7 @@ function crowded(): WorkerEntry[] {
 test("presenceWorkers: live workers first, then newest, capped at 40", () => {
   const rows = presenceWorkers(crowded());
   assert.equal(rows.length, 40);
-  assert.equal(rows[0].id, "ag_57", "the running worker survives the cap");
+  assert.equal(at(rows, 0).id, "ag_57", "the running worker survives the cap");
   assert.deepEqual(rows.slice(1).map(w => w.id), Array.from({ length: 39 }, (_, i) => `ag_${String(56 - i).padStart(2, "0")}`),
     "then settled ones, newest first");
   const mixed: WorkerEntry[] = [
@@ -408,8 +415,8 @@ test("fit() keeps a crowded session's running worker, with its usage", () => {
   const rows = r.presence!.workers;
   assert.ok(Buffer.byteLength(JSON.stringify(r)) <= 16_384);
   assert.ok(rows.length > 1 && rows.length < 40, `${rows.length} rows`);
-  assert.equal(rows[0].id, "ag_57");
-  assert.deepEqual(rows[0].usage, crowded()[56].usage, "the live worker keeps its counts");
+  assert.equal(at(rows, 0).id, "ag_57");
+  assert.deepEqual(at(rows, 0).usage, at(crowded(), 56).usage, "the live worker keeps its counts");
   assert.deepEqual(rows.map(w => w.id), record.presence!.workers.slice(0, rows.length).map(w => w.id), "settled rows dropped oldest first");
   assert.equal(r.presence!.workerCounts!.total, 57, "tally kept truthful");
 });

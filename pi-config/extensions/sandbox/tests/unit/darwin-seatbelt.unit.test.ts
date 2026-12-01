@@ -364,7 +364,7 @@ test("secretEnv: read from an fd by a shell inside, never on argv or in the env;
 	const { spawn } = await import("node:child_process");
 	const out = await new Promise<string>((done) => {
 		const child = spawn(c.argv[3]!, c.argv.slice(4), { env: { PATH: "/usr/bin:/bin" }, stdio: ["ignore", "pipe", "inherit", "ignore", "ignore", "pipe"] });
-		(child.stdio[5] as NodeJS.WritableStream).end(c.fds![0]!.data);
+		((child.stdio as readonly unknown[])[5] as NodeJS.WritableStream).end(c.fds![0]!.data);
 		let o = "";
 		child.stdout!.on("data", (d) => (o += d));
 		child.on("close", () => done(o));

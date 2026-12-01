@@ -12,7 +12,7 @@
  * event) and every request not made by a registered session are background. While a session's
  * request waits, its status bar says so.
  */
-import { getAgentDir, type ExtensionAPI, type ExtensionContext } from "@earendil-works/pi-coding-agent";
+import { getAgentDir, type ExtensionAPI, type ExtensionContext, type ProviderConfig } from "@earendil-works/pi-coding-agent";
 // The compat entry: getApiProvider is not on pi-ai's root, which pi's loader aliases to compat only
 // when it translates an extension; named directly, the extension also loads as a plain module.
 import { getApiProvider, type Api, type Model } from "@earendil-works/pi-ai/compat";
@@ -47,7 +47,7 @@ function mainApi(models: Model<Api>[]): Api | undefined {
  * Wrap every limited provider this runtime knows that isn't wrapped yet. Returns the pi providers
  * it (re)registered. A provider another extension registered a stream for keeps that stream, gated.
  */
-export function applyGates(pi: Pick<ExtensionAPI, "registerProvider">, registry: Registry, agentDir: () => string): string[] {
+export function applyGates(pi: { registerProvider(name: string, config: ProviderConfig): void }, registry: Registry, agentDir: () => string): string[] {
 	const done: string[] = [];
 	const limits = limitsInEffect(agentDir());
 	let models: Model<Api>[] | null = null;

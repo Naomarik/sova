@@ -62,7 +62,7 @@ import { squashes } from "./run";
 import { countRestart, decisionAnsweredEvent, noticeEvent, pauseEvent, restartCauseOf, runEndedEvent, stepEnded, stepEvent } from "./activity";
 import { HOOK_TIMEOUT_MAX, parseDefinition, type ProjectDef, remoteOf } from "../../shared/project-contract";
 import type { ChecksOf, EstimateRun, RunInput, RunMerge, RunOutcome, ThreadEvent, WakeThread } from "./contract";
-import { countBetween, type Git, isAncestor, ownCommitsPast, realGit, revParse, statusArgs, worktreesOf } from "./guard";
+import { branchTips, countBetween, type Git, isAncestor, ownCommitsPast, realGit, revParse, statusArgs, worktreesNow, worktreesOf } from "./guard";
 import { type BranchLeft, branchLanded, branchLeft, type LandingRecords, NO_LANDINGS, registerQueueReading } from "../nothing-left";
 import type { GitRunner } from "../worktrees";
 import { canLand, checkoutOf, dirtyWhy, firstParents, landTip, pushTip } from "./land";
@@ -811,6 +811,14 @@ export class ProjectQueue {
   }
 
   private viewCache: { at: number; v: Promise<MergeQueueView> } | null = null;
+  /**
+   * Every local branch's tip, read by the view and the worktrees it lists (guard.ts branchTips): one process for all of
+   * them, and only when something asks. A read now is the answer now: nothing here is kept past the view that asked.
+   */
+  private tipsNow(): () => Promise<ReadonlyMap<string, string>> {
+    let p: Promise<ReadonlyMap<string, string>> | null = null;
+    return () => (p ??= branchTips(this.git, this.root));
+  }
   /** The view, re-read at most every `ttlMs` (the worktree rows ask often). */
   cachedView(ttlMs = 1500): Promise<MergeQueueView> {
     if (this.viewCache && this.now() - this.viewCache.at < ttlMs) return this.viewCache.v;
@@ -842,9 +850,17 @@ export class ProjectQueue {
         .slice(0, 20)
         .map((e) => e.id),
     );
+    const asked: Entry[] = [];
     for (const e of this.q.entries) {
       if (isFinal(e) && !recentLanded.has(e.id) && !recentSentBack.has(e.id)) continue;
-      const tip = await revParse(this.git, this.root, `refs/heads/${e.branch}`);
+      asked.push(e);
+    }
+    // Every branch's tip in one read, looked up per entry (one `for-each-ref` where each entry was a `rev-parse`); a
+    // branch that is gone is no tip, as `rev-parse` answered before. Read only when an entry needs one.
+    const tips = this.tipsNow();
+    const tipOf = asked.length ? await tips() : new Map<string, string>();
+    for (const e of asked) {
+      const tip = tipOf.get(e.branch) ?? null;
       const moved = !!tip && tip !== e.commit;
       const descends = moved && (await isAncestor(this.git, this.root, e.commit, tip));
       // Only real work counts past an approval (§app.merge-queue/approve): a catch-up merge is nothing new.
@@ -861,7 +877,7 @@ export class ProjectQueue {
     }
     const takes = this.deps.estimate ? this.deps.estimate(this.id, this.root) : this.estimateFromHistory();
     const redrafted = await this.redraftedFacts();
-    const ready = await this.readyList(head, redrafted);
+    const ready = await this.readyList(head, redrafted, tips);
     const thread = this.deps.threadOf?.(this.root) ?? null;
     const tryRun = this.trying?.run ?? (this.lastTry ? this.store.readRun(this.lastTry) : null);
     const origin = await this.originFacts();
@@ -1468,9 +1484,10 @@ export class ProjectQueue {
     this.readyCache = null;
   }
   /** Ready, not approved (the view's Land list), re-read at most every 15 s or when the target moves. */
-  private async readyList(head: string, redrafted: ReadonlySet<string> = new Set()): Promise<MergeReady[]> {
-    // Kept while neither the target nor any worktree's head moved (a new commit on a branch is read at once).
-    const trees = await worktreesOf(this.git, this.root);
+  private async readyList(head: string, redrafted: ReadonlySet<string> = new Set(), tips: () => Promise<ReadonlyMap<string, string>> = this.tipsNow()): Promise<MergeReady[]> {
+    // Kept while neither the target nor any worktree's head moved (a new commit on a branch is read at once). Which
+    // worktrees there are is re-read only when their records moved; their heads are the branch tips read now.
+    const trees = await worktreesNow(this.git, this.root, await tips());
     const heads = trees.map((w) => `${w.path}@${w.head ?? ""}`).join("\n");
     if (this.readyCache && this.readyCache.head === head && this.readyCache.heads === heads && this.now() - this.readyCache.at < 15_000) return this.filterReady(this.readyCache.list, redrafted);
     const out: MergeReady[] = [];

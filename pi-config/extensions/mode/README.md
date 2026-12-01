@@ -279,7 +279,10 @@ step's or technical note's `text`), `edit_question` (`basedOn` and `shapes`
 replace the lists, `[]` removing one; with Visuals, `visual`,
 `null` removing it), `edit_rejected`, `edit_doc` (title, summary; with Visuals,
 `visual`), `remove` (a removed finding or step leaves every question's links, and
-the answer names the questions that lost one), `decide`, `accept`
+the answer names the questions that lost one), `decide` (an answer other than
+the recommendation, on a question whose `shapes` steps the call edited none of,
+adds one closing paragraph naming them: rewrite a step it changes, leave one
+that fits, never re-ask), `accept`
 (`qs`: the recommendation becomes the decision; never over a question already
 decided, which must be reopened first), `accept_all`, `reopen`,
 `drop_question` and `drop_alignment` (each with a `reason`), `status`

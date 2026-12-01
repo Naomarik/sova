@@ -26,7 +26,7 @@ function fakeExec(answer: string | Error) {
 	return { calls, exec };
 }
 
-const mac = (over: Partial<KeychainOptions> = {}): KeychainOptions => ({ platform: "darwin", env: { USER: "someone" }, home: HOME, userHome: HOME, ...over });
+const mac = (over: Partial<KeychainOptions & { fresh: boolean; now: number }> = {}): KeychainOptions & { fresh?: boolean; now?: number } => ({ platform: "darwin", env: { USER: "someone" }, home: HOME, userHome: HOME, ...over });
 
 test("the service: Claude Code-credentials without CLAUDE_CONFIG_DIR, else suffixed with sha256 of that exact path", () => {
 	assert.equal(keychainService(undefined), KEYCHAIN_SERVICE);

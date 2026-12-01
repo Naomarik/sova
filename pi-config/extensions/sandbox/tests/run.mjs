@@ -1,6 +1,8 @@
 // run.mjs — the red-team runner: every suite, in dependency order, with a per-suite verdict and a
 // final artifact sweep. Usage: node tests/run.mjs [--no-naive]
+// One throwaway home (redteam-home.mjs) for every suite: each inherits it, and it goes when this runner ends.
 
+import "./redteam-home.mjs"; // first: a throwaway home outside /tmp, never the real one
 import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, rmdirSync } from "node:fs";
 import path from "node:path";

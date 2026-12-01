@@ -1044,6 +1044,8 @@ export function applyAlignCall(docs: readonly AlignDocument[], input: unknown, e
 	if (doc && creates && visuals && visualCount(doc) === 0) {
 		extra.push(`${doc.id} has no visual. Visuals are on: if a question is about a screen, or the change is a flow, draw it now with edit_question {q, visual} or edit_doc {visual}, before you reply.`);
 	}
+	const decidedOther = doc ? decidedOtherLine(doc, changes) : undefined;
+	if (decidedOther !== undefined) extra.push(decidedOther);
 	const after = doc && changed ? upsert(docs, doc) : docs;
 	const details: AlignDetails = { v: 1, changes, line: changeLine(changes) };
 	if (doc && changed) details.doc = doc;
@@ -1187,6 +1189,42 @@ function checkLinks(doc: AlignDocument): void {
 		for (const id of q.shapes ?? [])
 			need(steps.has(id), `${q.id}.shapes names ${id}, which ${doc.id} has no approach step for (its steps: ${[...steps].join(", ") || "none"})`);
 	}
+}
+
+/**
+ * Whether the user's recorded answer takes the recommendation, exactly (formatting and trailing
+ * punctuation aside): its choice, the recommended option's label or letter ("b", "2b", "q2 b", "(b)",
+ * "option b"), the letter then that label ("b — Label", "b: Label", "Label (b)"), or "your rec".
+ * Anything more is the user's own words.
+ */
+function takesRecommendation(q: AlignQuestion, said: string): boolean {
+	const t = bareLabel(said).replace(/[`"]/g, "").replace(/[.!]+$/, "").trim();
+	if (t === bareLabel(q.recommendation.choice) || /^(?:(?:take|go with) )?(?:your rec|your recommendation|the recommendation)$/.test(t)) return true;
+	const i = recommendedOption(q);
+	if (i === undefined) return false;
+	const label = bareLabel(q.options![i]!.label);
+	const l = optionLetter(i);
+	const n = q.id.slice(1);
+	const letters = [l, `${n}${l}`, `${n} ${l}`, `q${n}${l}`, `q${n} ${l}`, `(${l})`, `option ${l}`];
+	if (t === label || letters.includes(t) || t === `${label} (${l})`) return true;
+	return letters.some((f) => t.length > f.length + label.length && t.startsWith(f) && t.endsWith(label) && /^\s*[—–:).,-]\s*$/.test(t.slice(f.length, t.length - label.length)));
+}
+
+/**
+ * The closing paragraph after answers other than the recommendation: each question this call decided
+ * so whose shaped steps (what is left of them after the call's removals) the call edited none of.
+ */
+function decidedOtherLine(doc: AlignDocument, changes: readonly AlignChange[]): string | undefined {
+	const edited = new Set(changes.flatMap((c) => (c.kind === "edited" ? c.ids : [])));
+	const decided = new Set(changes.flatMap((c) => (c.kind === "decided" ? [c.q] : [])));
+	const named: string[] = [];
+	for (const q of doc.questions) {
+		if (!decided.has(q.id) || q.decision?.by !== "user" || !q.shapes?.length || q.shapes.some((id) => edited.has(id))) continue;
+		if (!takesRecommendation(q, q.decision.text)) named.push(`${q.id} (${q.shapes.join(", ")})`);
+	}
+	return named.length === 0
+		? undefined
+		: `Decided other than your recommendation, and shaping steps this call did not edit: ${named.join("; ")}. Rewrite with edit each step an answer changes; leave one that still fits. Don't reopen or re-ask the question.`;
 }
 
 /** A removal drops the removed findings and steps from every question's links; the line says which, or undefined for none. */

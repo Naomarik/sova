@@ -14,6 +14,7 @@ import assert from "node:assert/strict";
 import { visibleWidth } from "@earendil-works/pi-tui";
 import { AgentsModal } from "./modal.ts";
 import type { AgentGroup, ModalHost } from "./modal.ts";
+import { at, defined } from "./tests/at.ts";
 
 // ── key data (raw terminal bytes, as the TUI would deliver them) ────────────
 
@@ -211,7 +212,7 @@ test("runs pane keeps the selected run visible (windowing)", () => {
 		modal.handleInput(UP);
 		lines = modal.render(100);
 		assert.ok(
-			body().some((l) => l.includes(WORDS[11 - i])),
+			body().some((l) => l.includes(at(WORDS, 11 - i))),
 			`step ${i}: selected ${WORDS[11 - i]} must stay visible`,
 		);
 	}
@@ -231,7 +232,7 @@ test("agents pane keeps the selected subagent visible (windowing)", () => {
 		modal.handleInput(DOWN);
 		lines = modal.render(100);
 		assert.ok(
-			body().some((l) => l.includes(WORDS[i])),
+			body().some((l) => l.includes(at(WORDS, i))),
 			`step ${i}: selected ${WORDS[i]} must stay visible`,
 		);
 	}
@@ -484,7 +485,7 @@ test("cache: identical state returns the same lines; data changes refresh withou
 	const r2 = modal.render(100);
 	assert.equal(r2, r1, "same state must be served from cache");
 
-	(agents[0].transcript as unknown[]).push({ ts: Date.now(), kind: "assistant", text: "fresh output" });
+	(at(agents, 0).transcript as unknown[]).push({ ts: Date.now(), kind: "assistant", text: "fresh output" });
 	const r3 = modal.render(100);
 	assert.notEqual(r3, r1, "transcript growth must bust the cache");
 	assert.ok(r3.some((l) => l.includes("fresh output")));
@@ -601,7 +602,7 @@ test("wrap cache: re-renders hit, content/width changes miss", () => {
 	modal.handleInput(TAB); // frame-cache bust, same transcript → wrap cache hit
 	modal.render(100);
 	assert.deepEqual(modal.wrapStats(), { hits: 1, misses: 1 });
-	(agents[0].transcript as unknown[]).push({ ts: 2, kind: "assistant", text: "two" });
+	(at(agents, 0).transcript as unknown[]).push({ ts: 2, kind: "assistant", text: "two" });
 	const lines = modal.render(100);
 	assert.deepEqual(modal.wrapStats(), { hits: 1, misses: 2 });
 	assert.ok(lines.some((l) => l.includes("two")));
@@ -645,9 +646,10 @@ test("wrap cache: theme changes recolor labels and bodies without re-wrapping", 
 		["↳ failed", "error"], ["result body", "error"],
 		["✗ error", "error"], ["error body", "error"],
 		["system body", "dim"],
-	]) {
-		assert.ok(before.some((line) => line.includes(`\x1b[${colors[color]}m`) && line.includes(text)));
-		assert.ok(after.some((line) => line.includes(`\x1b[${colors[color] + 60}m`) && line.includes(text)));
+	] as const) {
+		const code = defined(colors[color], color);
+		assert.ok(before.some((line) => line.includes(`\x1b[${code}m`) && line.includes(text)));
+		assert.ok(after.some((line) => line.includes(`\x1b[${code + 60}m`) && line.includes(text)));
 	}
 	for (const line of after) {
 		assert.equal(visibleWidth(line), 120);
@@ -667,7 +669,7 @@ test("wrap cache: in-place trim-marker rewrites and head splices invalidate", ()
 	modal.render(100);
 	// Simulate the runner's trim: splice items out and insert/mutate a marker.
 	const marker = { ts: 99, kind: "system", text: "… 1 earlier item(s) trimmed …" };
-	(agents[0].transcript as unknown[]).splice(0, 1, marker);
+	(at(agents, 0).transcript as unknown[]).splice(0, 1, marker);
 	let lines = modal.render(100);
 	assert.ok(
 		lines.some((l) => l.includes("earlier item(s) trimmed")),
@@ -676,7 +678,7 @@ test("wrap cache: in-place trim-marker rewrites and head splices invalidate", ()
 	assert.ok(!lines.some((l) => l.includes(" T1")), "trimmed head content dropped");
 	// Marker text is updated IN PLACE with another splice: cache must still catch it.
 	marker.text = "… 2 earlier item(s) trimmed …";
-	(agents[0].transcript as unknown[]).splice(1, 1);
+	(at(agents, 0).transcript as unknown[]).splice(1, 1);
 	lines = modal.render(100);
 	assert.ok(
 		lines.some((l) => l.includes("2 earlier item(s) trimmed")),
@@ -692,7 +694,7 @@ test("wrap cache: a runner-provided transcriptRevision is preferred", () => {
 	modal.handleInput(TAB);
 	modal.render(100);
 	assert.deepEqual(modal.wrapStats(), { hits: 1, misses: 1 }, "revision key is stable across frames");
-	(agents[0].transcript as unknown[]).push({ ts: 2, kind: "assistant", text: "two" });
+	(at(agents, 0).transcript as unknown[]).push({ ts: 2, kind: "assistant", text: "two" });
 	(agents[0] as { transcriptRevision?: number }).transcriptRevision = 8;
 	const lines = modal.render(100);
 	assert.deepEqual(modal.wrapStats(), { hits: 1, misses: 2 });
@@ -724,16 +726,16 @@ test("retention: pruning older runs preserves pinned selection and steer targets
 		modal.handleInput(UP);
 		modal.handleInput(TAB);
 		groups.splice(0, 1);
-		if (renderAfterPrune) assert.ok(modal.render(120)[0].includes("original"));
+		if (renderAfterPrune) assert.ok(at(modal.render(120), 0).includes("original"));
 		modal.handleInput("r");
 		modal.handleInput("f");
 		assert.deepEqual(steers, [{ id: "original", mode: "redirect" }, { id: "original", mode: "followUp" }]);
-		assert.ok(modal.render(120)[0].includes("original"));
+		assert.ok(at(modal.render(120), 0).includes("original"));
 		// Navigation starts from the retained ID's new position.
 		modal.handleInput(TAB);
 		modal.handleInput(DOWN);
 		groups.push(makeGroup("latest", "latest", [makeAgent({ name: "latest-worker" })]));
-		assert.ok(modal.render(120)[0].includes("latest-worker"), "newest selection resumes follow mode");
+		assert.ok(at(modal.render(120), 0).includes("latest-worker"), "newest selection resumes follow mode");
 	}
 });
 
@@ -748,11 +750,11 @@ test("retention: pruning older workers preserves selection and steer targets", (
 		modal.render(120);
 		modal.handleInput(DOWN);
 		group.agents.splice(0, 1);
-		if (renderAfterPrune) assert.ok(modal.render(120)[0].includes("original"));
+		if (renderAfterPrune) assert.ok(at(modal.render(120), 0).includes("original"));
 		modal.handleInput("r");
 		modal.handleInput("f");
 		assert.deepEqual(steers, [{ id: "original", mode: "redirect" }, { id: "original", mode: "followUp" }]);
-		assert.ok(modal.render(120)[0].includes("original"));
+		assert.ok(at(modal.render(120), 0).includes("original"));
 		modal.handleInput(DOWN);
 		modal.handleInput("r");
 		assert.deepEqual(steers.at(-1), { id: "other", mode: "redirect" });
@@ -779,9 +781,9 @@ test("retention: selected eviction chooses nearest fallback and cancels kill con
 			modal.handleInput("x");
 			assert.ok(armed(modal));
 			if (scope === "group") groups.splice(selectedIndex, 1);
-			else groups[0].agents.splice(selectedIndex, 1);
+			else at(groups, 0).agents.splice(selectedIndex, 1);
 			const fallback = selectedIndex === 1 ? "worker-2" : "worker-1";
-			assert.ok(modal.render(120)[0].includes(fallback));
+			assert.ok(at(modal.render(120), 0).includes(fallback));
 			assert.ok(!armed(modal), "eviction clears confirmation before any keypress");
 			modal.handleInput("x");
 			assert.deepEqual(host.kills, []);
@@ -907,13 +909,13 @@ test("backend: selected header identifies backend, defaults legacy workers to pi
 	const agent = makeAgent({ backend: "pi" });
 	const { modal } = makeModal(TUI(24), [makeGroup("run_01", "g", [agent])]);
 	const piLines = modal.render(120);
-	assert.ok(piLines[0].includes("[pi] bot"));
+	assert.ok(at(piLines, 0).includes("[pi] bot"));
 	agent.backend = "codex";
 	const codexLines = modal.render(120);
 	assert.notEqual(codexLines, piLines);
-	assert.ok(codexLines[0].includes("[codex] bot"));
+	assert.ok(at(codexLines, 0).includes("[codex] bot"));
 	agent.backend = undefined;
-	assert.ok(modal.render(120)[0].includes("[pi] bot"));
+	assert.ok(at(modal.render(120), 0).includes("[pi] bot"));
 });
 
 test("backend: identity and steer hints preserve widths, sanitize controls, and retain paused marker", () => {
@@ -931,7 +933,7 @@ test("backend: identity and steer hints preserve widths, sanitize controls, and 
 			if (width >= 34 && key === HOME) assert.ok(lines.some((line) => line.includes("[paused]")));
 		}
 	}
-	assert.ok(modal.render(200)[0].includes("codex 界"));
+	assert.ok(at(modal.render(200), 0).includes("codex 界"));
 });
 
 // ── misc ────────────────────────────────────────────────────────────────────
@@ -1022,9 +1024,9 @@ test("code folding: long fences and tool output render as shared-engine bands; �
 	let lines = modal.render(160);
 	const bands = lines.map((l) => /▕[^│]*▕/.exec(l)?.[0]).filter((b): b is string => !!b);
 	assert.equal(bands.length, 2, lines.join("\n"));
-	assert.match(bands[0], /^▕ python ▕ def load_config\(path\): +▕ 21 lines ▕ o ▕$/);
-	assert.match(bands[1], /^▕ bash ▕ PASS src\/runner\.test\.ts — 42 tests +▕ 43 lines ▕ o ▕$/);
-	assert.equal(visibleWidth(bands[0]), visibleWidth(bands[1]), "bands fill the transcript pane");
+	assert.match(at(bands, 0), /^▕ python ▕ def load_config\(path\): +▕ 21 lines ▕ o ▕$/);
+	assert.match(at(bands, 1), /^▕ bash ▕ PASS src\/runner\.test\.ts — 42 tests +▕ 43 lines ▕ o ▕$/);
+	assert.equal(visibleWidth(at(bands, 0)), visibleWidth(at(bands, 1)), "bands fill the transcript pane");
 	assert.ok(lines.some((l) => l.includes("Here:")) && lines.some((l) => l.includes("Done.")), "prose stays");
 	assert.ok(lines.some((l) => l.includes("✎ write /r/a.ts  +20")));
 	assert.ok(!lines.some((l) => l.includes("total += 19") || l.includes("ok 40")), "bodies hidden");

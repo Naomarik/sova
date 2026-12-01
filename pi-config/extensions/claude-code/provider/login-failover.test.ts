@@ -199,7 +199,7 @@ test("an auth failure on every login ends the turn with the error, as before", {
 });
 
 test("a failure after the answer began ends the turn, and the next turn starts on the next login", { timeout: 8000 }, async (t) => {
-	const partial = [ANSWER("partial")[0], ANSWER("partial")[1], ANSWER("partial")[2]];
+	const partial = ANSWER("partial").slice(0, 3);
 	const s = setup(t, (login, n) => login === A && n === 0 ? [...partial, ...LIMIT(Math.floor(Date.now() / 1000) + 60)] : ANSWER("ok"));
 	const frames = await collect(s.bridge.runTurn(request([user("hi")])));
 	assert.equal((frames.at(-1) as any).outcome, "error");

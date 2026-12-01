@@ -23,3 +23,4 @@ export class ScenarioFailure extends Error {}
 export function runScenario(doc: Scenario, opts?: { keep?: boolean; afterBoot?: (server: HermeticServer) => unknown; log?: (line: string) => void }): Promise<ScenarioResult>;
 export function scenarioFiles(paths: string[]): string[];
 export function loadScenario(file: string): Scenario;
+export function agentPath(agentDir: string, p: unknown): string | null;

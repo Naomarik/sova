@@ -529,7 +529,9 @@ test("after a plain /compact: the newest entry on the branch comes back hidden, 
 	h.branch.push({ type: "message", id: "u1", message: { role: "user", content: "later" } });
 	h.compaction("u1", "threshold");
 	assert.equal(h.sent.length, 1);
-	const [{ message, options }] = h.sent;
+	const [sent] = h.sent;
+	assert.ok(sent);
+	const { message, options } = sent;
 	assert.equal(message.customType, NOTE_MESSAGE);
 	assert.equal(message.display, false);
 	assert.equal(options?.triggerTurn, false);

@@ -25,7 +25,7 @@ const git = (root: string, args: string[], input?: string) =>
 function globRe(glob: string): RegExp {
   let re = "";
   for (let i = 0; i < glob.length; i++) {
-    const c = glob[i];
+    const c = glob[i]!;
     if (c === "*" && glob[i + 1] === "*") {
       i++;
       if (glob[i + 1] === "/") { i++; re += "(?:.*/)?"; } else re += ".*";
@@ -50,7 +50,7 @@ function anchorsOf(text: string): Set<string> {
     if (/^\s*```/.test(line)) fence = !fence;
     const m = !fence && /^#{1,6}\s+(.*?)\s*#*\s*$/.exec(line);
     if (!m) continue;
-    const base = slug(m[1].replace(/`/g, "").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1"));
+    const base = slug(m[1]!.replace(/`/g, "").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1"));
     const n = seen.get(base) ?? 0;
     seen.set(base, n + 1);
     out.add(n ? `${base}-${n}` : base);
@@ -65,9 +65,9 @@ function frontMatter(text: string): { watches: string[]; alsoUpdate: string[] } 
   const m = /^---\n([\s\S]*?)\n---(?:\n|$)/.exec(text);
   if (!m) return null;
   const out = { watches: [] as string[], alsoUpdate: [] as string[] };
-  for (const line of m[1].split("\n")) {
+  for (const line of m[1]!.split("\n")) {
     const kv = /^(watches|alsoUpdate):\s*(.+)$/.exec(line);
-    if (kv) out[kv[1] as "watches" | "alsoUpdate"] = JSON.parse(kv[2]);
+    if (kv) out[kv[1] as "watches" | "alsoUpdate"] = JSON.parse(kv[2]!);
   }
   return out;
 }
@@ -105,7 +105,7 @@ function guideProblems(root: string): string[] {
     const body = prose(text.get(doc)!);
     const out: string[] = [];
     for (const m of body.matchAll(/\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g)) {
-      const href = m[1];
+      const href = m[1]!;
       if (/^[a-z][a-z0-9+.-]*:/i.test(href)) continue;
       const [path, anchor] = href.split("#") as [string, string | undefined];
       const target = path ? normalize(join(dirname(doc), decodeURIComponent(path))) : doc;
@@ -126,7 +126,7 @@ function guideProblems(root: string): string[] {
   while (queue.length) for (const next of edges.get(queue.shift()!) ?? []) if (!reached.has(next)) { reached.add(next); queue.push(next); }
   for (const g of guides) if (g.endsWith("/overview.md") && !reached.has(g)) problems.push(`${g}: not reachable from AGENTS.md through overview links`);
   // The table itself links every top-level area overview.
-  const tableLinks = new Set([...(text.get("AGENTS.md")!.split(/^## Areas of work$/m)[1] ?? "").split(/^## /m)[0].matchAll(/\]\((agents\/[^)#]+)\)/g)].map((m) => m[1]));
+  const tableLinks = new Set([...(text.get("AGENTS.md")!.split(/^## Areas of work$/m)[1] ?? "").split(/^## /m)[0]!.matchAll(/\]\((agents\/[^)#]+)\)/g)].map((m) => m[1]));
   for (const g of guides) if (/^agents\/[^/]+\/overview\.md$/.test(g) && !tableLinks.has(g)) problems.push(`AGENTS.md: the "Areas of work" table does not link ${g}`);
 
   // Backticked repo paths exist.
@@ -134,10 +134,10 @@ function guideProblems(root: string): string[] {
   const globMisses: { doc: string; path: string }[] = [];
   for (const doc of docs) {
     for (const m of prose(text.get(doc)!).matchAll(/`([^`\n]+)`/g)) {
-      let tok = m[1].trim();
+      let tok = m[1]!.trim();
       if (/\s/.test(tok) || /[<>…]|\.\.\./.test(tok) || tok.startsWith("~") || tok.startsWith("$")) continue;
       tok = tok.replace(/#.*$/, "").replace(/:\d+(?:-\d+)?$/, "").replace(/[.,;:]$/, "").replace(/\/$/, "");
-      const first = tok.split("/")[0];
+      const first = tok.split("/")[0]!;
       if (!tok || !top.has(first)) continue;
       if (/[*?{]/.test(tok)) {
         const re = globRe(tok);

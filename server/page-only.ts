@@ -102,6 +102,7 @@ const DOORS = {
   shareLink: "Only the user shares a session by public link. Ask them to do it from the Sharing tab in that chat's Session detail. Nothing was shared.",
   previewLink: "Only the user makes or extends a preview link. Ask them to do it on the project page's Previews card. Nothing was changed.",
   openLink: "Only the user's own click on a link in Sova's page opens it in their browser. Nothing was opened.",
+  reachLink: "Only the user's own click on a link in Sova's page opens a copy on another network. Nothing was changed.",
 } as const;
 export type YourClickDoor = keyof typeof DOORS | { projectTool: string } | { cardsOf: string };
 

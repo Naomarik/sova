@@ -237,6 +237,36 @@ test("on a trusted network: Sova's forwarder at that address and the copy's port
 
 // ---- letting go -----------------------------------------------------------------------------------------------
 
+test("carried on Tailscale is what Tailscale serves now, whoever made the entry; Sova removes only its own", async () => {
+  const tailscaleCarried = () => linkNetworksView().networks.find((n) => n.id === "tailscale")?.carried;
+  // The user had served 5174 by hand: carrying finds it there, records nothing, and it counts as carried at once
+  // (the live config isn't read again here: a read that fails keeps what the carry learned).
+  ts.config = withEntry({}, NAME, 5174);
+  assert.deepEqual(await carryPort("tailscale", 5174), { ok: true, url: `https://${NAME}:5174` });
+  assert.deepEqual(readReachRecord(), [], "not Sova's: never recorded");
+  ts.failRead = true;
+  await linkNetworks();
+  assert.deepEqual(tailscaleCarried(), [5174]);
+  ts.failRead = false;
+  // Sova's own entry counts too.
+  assert.equal((await carryPort("tailscale", 5173)).ok, true);
+  assert.deepEqual(tailscaleCarried(), [5173, 5174]);
+  // Both copies stopped: Sova's entry is removed, the hand-made one stays in Tailscale's config; neither is carried.
+  writeRegistry("stopped", "stopped");
+  await reconcileReach();
+  assert.deepEqual(ts.config, withEntry({}, NAME, 5174));
+  await linkNetworks();
+  assert.deepEqual(tailscaleCarried(), []);
+});
+
+test("read from the live config alone: an exact entry on a running copy's port counts; another target, or a port that is no running copy, doesn't", async () => {
+  ts.config = withEntry(withEntry(withEntry({}, NAME, 5174), NAME, 3000), NAME, 5180);
+  ts.config.Web[`${NAME}:5173`] = { Handlers: { "/": { Proxy: "http://127.0.0.1:9999" } } };
+  ts.config.TCP["5173"] = { HTTPS: true };
+  await linkNetworks();
+  assert.deepEqual(linkNetworksView().networks.find((n) => n.id === "tailscale")?.carried, [5174], "3000 is no copy, 5180 is stopped, 5173 points elsewhere");
+});
+
 test("a copy stopped: its carries end, Tailscale's entry and the forwarder; an identical entry Sova didn't make stays", async () => {
   // The user had served 5174 by hand before: carrying finds it there, records nothing.
   ts.config = withEntry({}, NAME, 5174);

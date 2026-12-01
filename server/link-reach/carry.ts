@@ -11,7 +11,7 @@ import { stateRoot } from "../state-root";
 import { readStore, writeJsonStore } from "../state-file";
 import { startForwarder, type Forwarder } from "./forwarder";
 import { currentCopyPorts } from "./ports";
-import { addServeEntry, removeServeEntry, serveRefusalWords, serveWriter, type ServeSelf } from "./serve";
+import { addServeEntry, entryState, removeServeEntry, serveRefusalWords, serveWriter, type ServeConfig, type ServeSelf } from "./serve";
 import { setPortsStoppedHook } from "./stopped";
 
 // A copy's port carried to another network for a localhost link opened from another device: on Tailscale as a
@@ -94,6 +94,7 @@ async function tailscaleSelf(force = false): Promise<{ self: ServeSelf | null; e
 export function resetReachForTest(): void {
   selfCache = null;
   base = null;
+  served = null;
   for (const f of forwarders.values()) f.close();
   forwarders.clear();
   attempts.clear();
@@ -123,11 +124,33 @@ let base: { at: number; all: DetectedNetwork[]; self: ServeSelf | null } | null 
 let baseRun: Promise<void> | null = null;
 const BASE_MS = 5_000;
 
+/** The ports Tailscale serves now exactly as a copy's entry (`serve --https=<port> http://127.0.0.1:<port>`) on this
+    computer's secure name, whoever made each: from the last read of the live serve config, kept in step with Sova's own
+    adds and removals between reads. Null until a read succeeds: Sova's record stands in. */
+let served: { name: string; ports: Set<number> } | null = null;
+
+/** The ports a serve config holds as a copy's exact entry on this name. */
+export function servedPorts(config: ServeConfig, name: string): Set<number> {
+  const out = new Set<number>();
+  for (const key of Object.keys(config.TCP ?? {})) {
+    const port = Number(key);
+    if (Number.isInteger(port) && port > 0 && entryState(config, name, port) === "same") out.add(port);
+  }
+  return out;
+}
+
 /** Read the system's networks and Tailscale again (one read at a time); resolves when the reading is in. */
 function refreshBase(): Promise<void> {
   baseRun ??= (async () => {
     const all = await knownNetworks();
     const self = all.some((n) => n.kind === "tailscale") ? (await tailscaleSelf()).self : null;
+    if (self?.name && self.running) {
+      try {
+        served = { name: self.name, ports: servedPorts((await serveWriter().read()).config, self.name) };
+      } catch {
+        // tailscaled not answering: the last reading stands.
+      }
+    } else served = null;
     base = { at: Date.now(), all, self };
   })()
     .catch((err) => console.warn(`[link-reach] network read failed: ${err instanceof Error ? err.message : String(err)}`))
@@ -143,7 +166,12 @@ function assembleNetworks(): LinkNetwork[] {
   const all = base?.all ?? [];
   const self = base?.self;
   if (self?.name) {
-    const carried = readReachRecord().filter((e): e is Extract<ReachEntry, { network: "tailscale" }> => e.network === "tailscale" && e.name === self.name).map((e) => e.port);
+    // Every running copy's port Tailscale serves as its entry, Sova's or one made by hand (the record only says which
+    // Sova may remove); before the live config was read, Sova's record.
+    const running = new Set(currentCopyPorts(ownPorts()).filter((p) => p.state === "running").map((p) => p.port));
+    const recorded = readReachRecord().filter((e): e is Extract<ReachEntry, { network: "tailscale" }> => e.network === "tailscale" && e.name === self.name).map((e) => e.port);
+    const live = served?.name === self.name ? [...served.ports] : recorded;
+    const carried = live.filter((p) => running.has(p));
     const short = self.name.split(".")[0]!;
     out.push({
       id: "tailscale",
@@ -270,6 +298,12 @@ async function carryTailscale(port: number): Promise<Outcome> {
   }
   if ("taken" in r) return fail("port-taken", `Tailscale already serves something else on port ${port} of this computer. Sova leaves it as it is; free the port in Tailscale (tailscale serve status) to open this copy there.`);
   if (r.added) record({ network: "tailscale", name: self.name, port, addedAt: new Date().toISOString() });
+  // Served now, Sova's entry or one found there: the page's read lists it at once.
+  if (served?.name === self.name) served.ports.add(port);
+  else {
+    const recorded = readReachRecord().filter((e) => e.network === "tailscale" && e.name === self.name).map((e) => e.port);
+    served = { name: self.name, ports: new Set([...recorded, port]) };
+  }
   const refusesName = await hostProbe(port, `${self.name}:${port}`).catch(() => false);
   return {
     ok: true,
@@ -352,7 +386,7 @@ async function release(e: ReachEntry): Promise<boolean> {
   }
   try {
     // Only an entry still exactly as Sova made it is removed; one changed by hand meanwhile is left alone.
-    await removeServeEntry(serveWriter(), e.name, e.port);
+    if (await removeServeEntry(serveWriter(), e.name, e.port)) served?.ports.delete(e.port);
     forget(e);
     return true;
   } catch (err) {

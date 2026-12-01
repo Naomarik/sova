@@ -188,7 +188,8 @@ its way. The next merge or "land it" in any chat reads the new answer (§app.mer
   pane's Worktrees rows (§chat.worktrees/pane) or on the Merge Queue view (§app.merge-queue/view);
 - or the user typing "land it" (or "merge it") in the branch's own chat, which that chat records
   with `worktree land` (§chat.worktrees/tool). That action refuses any message the user didn't type
-  themselves (§chat.worktrees/land-own-word).
+  themselves (§chat.worktrees/land-own-word), and the queue counts its record only once the chat's
+  own conversation shows it (§app.merge-queue/typed-check).
 
 Both approve the same thing. The Land button asks once, on the row itself, before it approves
 (§chat.composer/land-confirm); a typed "land it" asks nothing more. Nothing else approves: not the
@@ -291,6 +292,44 @@ host whatever the project's setting, through the same checks (§app.merge-queue/
 
 **After approval** (§app.merge-queue/after-approval): the user's one Land stands until the branch
 lands, the user removes it, or it waits for the user's decision; Remove from Queue takes it back.
+
+## §app.merge-queue/typed-check — A typed "land it" is checked against its chat
+
+The go-ahead record `worktree land` writes (§chat.worktrees/landing-answers) names a chat, a branch
+and a commit; the queue doesn't take its word for it. It counts only when all of these hold:
+- the named chat works on that branch: its folder is the worktree the branch is checked out in, or
+  inside it, or its worktrees list holds that worktree (created or attached). Any such chat counts.
+  A worker chat, a merge queue chat, a record naming no chat and a chat whose saved conversation
+  can't be found or read are refused;
+- that chat's saved conversation shows, on its active branch (never a branch the user rewound away
+  from), `worktree land`'s answer, not an error, recording that branch at that commit;
+- the user's newest message before that answer passes the same typed-word rule the action uses,
+  read the same way (§chat.worktrees/land-own-word): not sent by the Overseer, a baton, another
+  session or a chat queue, a marker saying so counting even when saved after the answer, and asking
+  to land it. A later message from the user changes nothing.
+
+A go-ahead for a repository the queue doesn't serve, or for a commit no longer its branch's head,
+gets its own refusal first (§chat.worktrees/landing-answers), and only one that passes this check
+meets the approval's own refusals (§app.merge-queue/approve).
+
+Without its specs, skip review and a pull or merge request come from that message's words, never
+from the record's own fields. Each recorded answer approves once, and Sova remembers it for good:
+the steps taken (their branch, commit and the user's message) are kept in their own list, with no
+limit, beside the queue's other records; a step is taken as it passes, whatever the queue then
+answers. A new record naming a step already taken is refused, so a go-ahead taken back with Remove
+from Queue can't come back by itself; the user types it again or presses Land. While that list
+can't be read, every typed go-ahead is refused. The answer can reach the saved conversation a
+moment after the record: the queue waits up to 30 seconds from the record's time for it (a check
+that fails waits the same way), carrying on across a restart, and then refuses once.
+
+A refused record queues nothing, shows no card and sends no notification: only the chat's model is
+told, as a hidden line at its next turn (§chat.merge-queue/chat-turns): "{branch} at {sha} couldn't
+be queued to land: Sova found no "land it" typed by the user in this chat for that commit. They can
+type it here again, or press Land." Sova's log names the chat and the reason (no session, worker,
+queue chat, not this branch's chat, sent by whom, not typed, used already, timed out, or the list of
+steps taken unreadable). With a chat's sandbox
+off, a program can still pose as the user's message or rewrite the saved conversation
+(§app.access/click-limits).
 
 ## §app.merge-queue/after-approval — After approval: one Land stands, and taking it back
 

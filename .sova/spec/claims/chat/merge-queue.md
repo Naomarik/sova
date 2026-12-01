@@ -591,7 +591,10 @@ the queue turns down for that reason, said as below.
   passes to the merge thread: nothing for the chat to relay.
 - **A typed "land it" the queue refuses** is told to the model the same way, as a hidden line, though
   `worktree land` had answered that it was queued: "{branch} at {sha} couldn't be queued to land: Nothing
-  to land: everything on this branch is already on {target}." for a branch with nothing left. In a
+  to land: everything on this branch is already on {target}." for a branch with nothing left. A
+  go-ahead its chat's conversation doesn't show typed (§app.merge-queue/typed-check): "{branch} at
+  {sha} couldn't be queued to land: Sova found no "land it" typed by the user in this chat for that
+  commit. They can type it here again, or press Land." In a
   repository the queue doesn't serve (a chat still on code from before that rule records such a
   go-ahead), the line is "{branch} at {sha} couldn't be queued to land: not a project the merge
   queue serves: merge it into main from the chat.", so the chat, once reloaded, merges it itself.

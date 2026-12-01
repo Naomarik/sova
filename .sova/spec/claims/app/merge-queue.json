@@ -71,7 +71,7 @@
   "§app.merge-queue/approve": {
     "kind": "behavior",
     "authority": "accepted",
-    "evidence": "reviewed",
+    "evidence": "verified",
     "requires": [
       "§chat.worktrees/tool",
       "§chat.worktrees/land-own-word",
@@ -81,12 +81,13 @@
       "§chat.composer/land-confirm",
       "§app.project-setup/land-gate",
       "§app.merge-queue/after-approval",
-      "§chat.worktrees/nothing-left"
+      "§chat.worktrees/nothing-left",
+      "§app.merge-queue/typed-check"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-11-19T07:06Z",
-      "source": "pi-session:682ac9e0-ebd2-4ad7-8dad-6ccfdc7d16ce#5344d2b5"
+      "by": "user",
+      "at": "2026-12-01T18:55Z",
+      "source": "pi-session:01a221a6-c28c-709c-a46f-bd8ca5b3a098#b020fe5e"
     },
     "code": [
       "server/merge-queue/queue.ts",
@@ -127,7 +128,10 @@
       "server/landed-branch-agreement.integration.test.ts",
       "server/merge-queue/cleanup-land.test.ts",
       "server/merge-readiness.ts",
-      "src/lib/merge-queue.test.ts"
+      "src/lib/merge-queue.test.ts",
+      "server/merge-queue/typed-word.ts",
+      "server/merge-queue/typed-check.ts",
+      "server/merge-queue/ingest-typed.test.ts"
     ]
   },
   "§app.merge-queue/blame": {
@@ -1979,6 +1983,38 @@
       "server/merge-queue/queue-standing.test.ts",
       "server/merge-queue/rulings.test.ts"
     ]
+  },
+  "§app.merge-queue/typed-check": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "requires": [
+      "§chat.worktrees/landing-answers",
+      "§chat.worktrees/land-own-word",
+      "§chat.merge-queue/chat-turns",
+      "§app.access/click-limits"
+    ],
+    "code": [
+      "server/merge-queue/ingest.ts",
+      "server/merge-queue/wire.ts",
+      "server/merge-queue/typed-word.ts",
+      "server/merge-queue/typed-check.ts",
+      "server/merge-queue/typed-word.test.ts",
+      "server/merge-queue/typed-word.test.helper.ts",
+      "server/merge-queue/ingest-typed.test.ts",
+      "server/merge-queue/testing/typed-stub.ts",
+      "server/merge-queue/testing/harness.ts",
+      "server/merge-queue/verbs.test.ts",
+      "server/merge-queue/served.test.ts",
+      "server/merge-queue/setup-trust.test.ts",
+      "server/worktree-queue.integration.test.ts",
+      "server/overseer-markers.test.ts"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-01T18:55Z",
+      "source": "pi-session:01a221a6-c28c-709c-a46f-bd8ca5b3a098#b020fe5e"
+    }
   },
   "§app.merge-queue/update-local-main": {
     "kind": "behavior",

@@ -147,6 +147,10 @@ is. A branch with nothing left retires by itself once nothing is using it
   the user's own words before it are read for "land it", "without its specs" and "skip review";
   a "land it" only the note contains records nothing.
 - It never looks past that message to an older one: only the newest user message counts.
+- The merge queue applies the same rule again (§app.merge-queue/typed-check): it counts the go-ahead
+  this action recorded only when the chat's saved conversation shows the action's answer for that
+  branch and commit, after a user message that passes every rule above. A go-ahead written without
+  the action, or one whose message fails a rule, is never queued.
 - The same holds in a repository the merge queue doesn't serve, where `land` merges plainly
   (§chat.worktrees/tool): a message the user didn't type merges nothing.
 
@@ -953,9 +957,17 @@ only: the Not Yet answers and docs entries an older file still lists are ignored
 drops them; older records' `by` values still read.
 
 The merge queue reads each new typed go-ahead once (the go-aheads already in the file when it first
-starts are never taken) and turns it into an approval of that branch at
+starts are never taken) and never takes the record's word for it: it counts only when the chat it
+names is working on that branch and that chat's saved conversation shows, on its active branch,
+this tool's answer recording that branch at that commit, after a user message that passes the same
+typed-word rule as the tool (§chat.worktrees/land-own-word); each recorded answer approves once
+(§app.merge-queue/typed-check). Then it turns it into an approval of that branch at
 that commit, exactly as a Land would be (§app.merge-queue/approve): the same pinned commit and
-drafts, the same refusals. A go-ahead the queue refuses (uncommitted files, nothing to land, a repository
+drafts, the same refusals. With or without specs, with or without review, and a pull or merge
+request come from the user's words in that message, never from the record. A go-ahead the queue
+refuses (one the chat's conversation doesn't show: "{branch} at {sha} couldn't be queued to land:
+Sova found no "land it" typed by the user in this chat for that commit. They can type it here
+again, or press Land."; uncommitted files, nothing to land, a repository
 the queue doesn't serve, one whose queue is switched off included: "not a project the merge queue
 serves: merge it into main from the chat", with no queue record made, §app.merge-queue/served; in a served repository, a commit that is
 no longer its branch's head because the branch was amended or rebased since: "{branch} at {sha}

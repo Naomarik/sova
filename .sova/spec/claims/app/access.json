@@ -46,12 +46,15 @@
       "server/testing/page.ts",
       "server/extension-routes.ts",
       "server/extension-doors.test.ts",
-      "server/merge-queue/routes.ts"
+      "server/merge-queue/routes.ts",
+      "server/merge-queue/ingest.ts",
+      "server/merge-queue/typed-word.ts",
+      "server/merge-queue/typed-check.ts"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-11-28T11:10Z",
-      "source": "pi-session:01a221a6-c28c-709c-a46f-bd8ca5b3a098#6cc6fbe4"
+      "at": "2026-12-01T18:55Z",
+      "source": "pi-session:01a221a6-c28c-709c-a46f-bd8ca5b3a098#b020fe5e"
     }
   },
   "§app.access/devices": {

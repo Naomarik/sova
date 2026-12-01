@@ -131,7 +131,10 @@
       "pi-config/extensions/worktrees/landing.ts",
       "pi-config/extensions/worktrees/landing.test.ts",
       "server/overseer-markers.test.ts",
-      "server/held-note-landing.test.ts"
+      "server/held-note-landing.test.ts",
+      "server/merge-queue/typed-word.ts",
+      "server/merge-queue/typed-word.test.ts",
+      "server/merge-queue/typed-word.test.helper.ts"
     ],
     "requires": [
       "§chat.worktrees/tool",
@@ -140,14 +143,14 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-11-07T16:59Z",
-      "source": "pi-session:01a1b63e-6ef3-71fd-af21-1389de50cc23#e142ea9f"
+      "at": "2026-12-01T18:55Z",
+      "source": "pi-session:01a221a6-c28c-709c-a46f-bd8ca5b3a098#b020fe5e"
     }
   },
   "§chat.worktrees/landing-answers": {
     "kind": "behavior",
     "authority": "accepted",
-    "evidence": "reviewed",
+    "evidence": "verified",
     "code": [
       "pi-config/extensions/worktrees/landing.ts",
       "pi-config/extensions/worktrees/landing.test.ts",
@@ -166,16 +169,20 @@
       "server/merge-queue/card-note.ts",
       "server/merge-queue/served-rule.test.ts",
       "server/merge-queue/served.test.ts",
-      "server/merge-queue/served.ts"
+      "server/merge-queue/served.ts",
+      "server/merge-queue/typed-word.ts",
+      "server/merge-queue/typed-check.ts",
+      "server/merge-queue/ingest-typed.test.ts",
+      "server/worktree-queue.integration.test.ts"
     ],
     "requires": [
       "§chat.worktrees/tool",
       "§app.merge-queue/approve"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-11-29T00:28Z",
-      "source": "pi-session:c87ee21a-51ee-41ce-afd9-0fea2fb2ad3d#7cbfcb5b"
+      "by": "user",
+      "at": "2026-12-01T18:55Z",
+      "source": "pi-session:01a221a6-c28c-709c-a46f-bd8ca5b3a098#b020fe5e"
     }
   },
   "§chat.worktrees/landing-note": {

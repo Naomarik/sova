@@ -428,12 +428,14 @@ can't tell from the person's own click or word.
   install's token. Leaving out its caller key no longer passes. Only the sandbox closes that.
 - **A chat's release refusal** stops a chat using its normal caller key, not one that leaves it out:
   Sova can't tell a program posing as your terminal from you.
-- **`worktree land`.** A program holding the token may pass as the person's word: a message it sends
-  reads as their own newest one, so a landing recorded from a typed word doesn't prove the person
-  typed it. The queue takes a typed "land it" from the go-ahead record the tool writes (`<state
-  root>/landing.json`, §chat.worktrees/landing-answers), so a chat with its sandbox off that writes
-  that record itself passes as typed too, the same class as sending the page's cookie; only the
-  sandbox closes that.
+- **`worktree land`.** The queue counts the go-ahead record the tool writes (`<state
+  root>/landing.json`, §chat.worktrees/landing-answers) only when the named chat's saved
+  conversation shows the tool's answer for that branch and commit after a message the user typed
+  (§app.merge-queue/typed-check), so a record a chat or program writes itself is refused. Two roads
+  still pass, for a chat with its sandbox off: a program holding the token can send a message that
+  reads as the person's own newest one, which the chat then records as typed; and a program that
+  rewrites a chat's saved conversation can fake both the message and the tool's answer. That is the
+  same class as sending the page's cookie; only the sandbox closes both.
 - **A click through a linked computer.** A card's click relayed by a linked computer still passes,
   so a page on another computer keeps working, and it can't be told from a script going through that
   computer. This applies only to computers you've linked. The proof above covers only the single

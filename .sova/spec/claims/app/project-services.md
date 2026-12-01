@@ -956,7 +956,8 @@ these actions keeps its id in the catalogue's retired list, never reused.
   `merge.live`) and `merge.try` is refused to them. A typed "land it" through `worktree land` stays the other way
   in.
 - A typed "land it" reaches `merge.add` as the user's approval through `worktree land`
-  (§chat.worktrees/tool); no session can call `merge.add` as a tool.
+  (§chat.worktrees/tool), once the queue finds it in that chat's saved conversation
+  (§app.merge-queue/typed-check); no session can call `merge.add` as a tool.
 - The project's merge thread (§chat.merge-queue/thread) calls the reads and its own verbs (note,
   extend, resolve, rule, retry, ask, hold, restart, live, test, names), for its own project only;
   every merge verb's answer stays under 24,000 characters (§chat.merge-queue/thread-sandbox).

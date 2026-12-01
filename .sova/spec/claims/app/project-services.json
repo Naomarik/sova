@@ -508,12 +508,14 @@
       "shared/commands/projects.ts",
       "src/card-toolkit/commands.gen.ts",
       "scenarios/projects.json",
-      "shared/project-contract.ts"
+      "shared/project-contract.ts",
+      "server/merge-queue/ingest.ts",
+      "server/merge-queue/typed-check.ts"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-11-29T00:28Z",
-      "source": "pi-session:c87ee21a-51ee-41ce-afd9-0fea2fb2ad3d#7cbfcb5b"
+      "by": "user",
+      "at": "2026-12-01T18:55Z",
+      "source": "pi-session:01a221a6-c28c-709c-a46f-bd8ca5b3a098#b020fe5e"
     }
   },
   "§app.project-services/merge-verbs": {

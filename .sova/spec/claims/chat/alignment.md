@@ -153,7 +153,19 @@ The tool's answer is a compact echo of what is still open: the touched document'
 status and "k of n open", one line per open question with its recommendation (by letter and label
 when it names an option), and one line naming the other open alignments. In a session started with
 Visuals on, a create or import whose new document carries no visual adds one line after them
-(§chat.alignment/visuals); the result's details are the same either way. A call that sets a
+(§chat.alignment/visuals); the result's details are the same either way. When a call records with
+`decide` an answer other than the question's recommendation (another of its options, or the
+user's own words) on a question that still shapes steps once the call's removals have run, and the
+call edited none of those steps, the answer ends with one paragraph naming each such question and
+its steps, asking the agent to rewrite with `edit` each step an answer changes, leave one that
+still fits, and not reopen or re-ask the question. Taking the recommendation adds nothing: `accept`,
+`accept_all`, or a `decide` whose answer is exactly the recommendation's choice, the recommended
+option's label, its letter ("b", "1b", "q1 b", "(b)", "option b"), that letter and one separator
+before exactly that label ("b — Label", or "Label (b)"), or "your rec", "your recommendation" or
+"the recommendation", optionally after "take" or "go with" (case, bold, backticks, quotes and a
+closing "." or "!" aside). An answer with anything more ("b, except errors") is the user's own words.
+Nor does a question that shapes no step add anything, or one with a shaped step the same call
+edited. A call that sets a
 document implementing while the spec minor mode is on also ends with the spec's Agree step
 (§tools.spec/align-agree), followed by the spec's writing procedure when the session hasn't been told
 it yet (§tools.spec/writing-on-demand).

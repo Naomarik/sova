@@ -121,7 +121,7 @@ loopback socket for the operator. `SOVA_SHARE_PUBLIC_URL` and the other routes j
 - Saving the Account route needs its address and a token. When nothing works yet it starts the
   tunnel at once and runs Verify (§mesh.public/front); the state chip shows Verified or the reason.
   From a working route it waits as a candidate (§mesh.public/where-links-open): Verify starts the
-  **candidate tunnel** from its token, beside today's tunnel and into the same share port, checks the
+  **candidate tunnel** from its token, beside today's tunnel and into exactly the share port (below), checks the
   address, and stops it again, pass or fail. On a pass the share tunnel restarts as Account on the
   verified token. The candidate tunnel runs only for the check: it is no preview tunnel and never
   counts toward the 6, systemd never restarts it, and at Sova's start a recorded one with no setup
@@ -138,7 +138,22 @@ loopback socket for the operator. `SOVA_SHARE_PUBLIC_URL` and the other routes j
 - The dashboard points at exactly the share port (`sharePort`, 4802 by default), so the Account
   tunnel forwards there and nowhere else: a port that is taken is the listener failure
   (§mesh.public/listener-failure), never another port. Free's own tunnel takes any free port when
-  that one is taken.
+  that one is taken. Once the share listener is open for live links, a Free share tunnel or a
+  preview tunnel that starts uses it on the port it is on and never moves it, so the tunnels
+  already forwarding there, and every live link through them, keep working.
+- **A candidate's Verify asks for exactly the share port** too, whatever port today's listener is
+  on. When that port is taken, the Verify fails with the in-use reason naming it ("The share
+  listener couldn't be opened: Another program is already using 127.0.0.1:{sharePort}."), which the
+  candidate keeps as its failure
+  (§mesh.public/where-links-open), and nothing else changes: the share listener stays open where it
+  is and every live link keeps opening. Sova never suggests pointing the dashboard at another port.
+  When Free's live links are on another port and the share port is free, Verify opens the share
+  port alongside, for the candidate alone, and the live Free links stay on their port. A pass makes
+  the Account tunnel the share tunnel on the share port, and the other port closes; a failure
+  closes the extra share-port listener, and everything stays as it was. While a running preview
+  tunnel still forwards to the other port, that port stays open for it and closes when the last
+  such preview stops (or when the share listener closes); a preview is never restarted for it (its
+  address would change), and one started after the switch forwards to the share port.
 - **Only the share listener behind it.** An Account tunnel's routes live in the dashboard, so after
   it connects, and at each on-demand check (§mesh.tunnel/lifetime), Sova reads cloudflared's
   `/config` once, on loopback. Every ingress service must be `http://127.0.0.1:<share port>` or

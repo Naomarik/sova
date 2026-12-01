@@ -577,7 +577,8 @@
       "server/share/tunnel/routes.test.ts",
       "shared/protocol.ts",
       "server/share/candidate.ts",
-      "server/share/tunnel/candidate.integration.test.ts"
+      "server/share/tunnel/candidate.test.ts",
+      "server/share/tunnel/share-port.integration.test.ts"
     ],
     "agreed": {
       "by": "user",
@@ -769,7 +770,8 @@
       "server/share/listener.ts",
       "server/share/tunnel/wiring.ts",
       "server/share/tunnel/routes.test.ts",
-      "server/share/tunnel/candidate.integration.test.ts",
+      "server/share/tunnel/candidate.test.ts",
+      "server/share/tunnel/share-port.integration.test.ts",
       "src/lib/public-links.test.ts"
     ]
   },

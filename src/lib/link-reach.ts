@@ -108,14 +108,22 @@ export function resolveLink(href: string, page: { hostname: string; origin: stri
   const on = at.at === "network" ? (copy && at.network.tailscaleAddress && tailscale ? tailscale : at.network) : null;
 
   let open = href;
+  /** Open Link already gives the address on the page's own network. */
+  let opensHere = false;
   if (on && copy) {
-    if (copy.state === "running" && !copy.refused && on.carried.includes(port)) open = moved(u, on.scheme, on.host, port);
-  } else if (on) open = moved(u, null, page.hostname, port);
+    opensHere = copy.state === "running" && !copy.refused && on.carried.includes(port);
+    if (opensHere) open = moved(u, on.scheme, on.host, port);
+  } else if (on) {
+    opensHere = true;
+    open = moved(u, null, page.hostname, port);
+  }
 
   const rows: NetworkRow[] = [];
   for (const n of view.networks) {
-    // Never the network the page is on, by id, name or address.
-    if (n.id === on?.id || (at.at === "network" && (n.id === at.network.id || names(n, page.hostname)))) continue;
+    // The network the page is on (by id, name or address) only while Open Link already opens there: a copy
+    // not reachable on it yet keeps its row, the one way to make it so from this device.
+    const pagesOwn = n.id === on?.id || (at.at === "network" && (n.id === at.network.id || names(n, page.hostname)));
+    if (pagesOwn && opensHere) continue;
     // A copy is reached on Tailscale by its secure name only.
     if (copy && n.tailscaleAddress) continue;
     const label = `Open on ${n.label}`;
@@ -131,6 +139,23 @@ export function resolveLink(href: string, page: { hostname: string; origin: stri
     rows.push(row);
   }
   return { kind: copy ? "copy" : "other", open, rows, port };
+}
+
+/** Why Sova's own link to a copy opens nothing from this device yet, naming the control (`Open`, the port). */
+export const notReachableHere = (what: string): string => `Not reachable from this device yet. Hold or right-click ${what} to choose a network.`;
+
+/**
+ * The address opens nothing from this device: it still names this computer (a copy not reachable
+ * where the page is, or networks not read yet) while the page is somewhere else. Sova's own Open
+ * buttons then open nothing and say so, rather than a tab that can't load.
+ */
+export function unreachableFromPage(open: string, pageHostname: string): boolean {
+  if (isThisComputerHost(pageHostname)) return false;
+  try {
+    return isThisComputerHost(new URL(open).hostname);
+  } catch {
+    return false;
+  }
 }
 
 /** The holding page a row opens at, inside the click: it waits until the copy is reachable on the row's network, then moves on. The rest of the link (path, query, hash) rides in its query. */

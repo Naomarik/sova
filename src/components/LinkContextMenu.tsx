@@ -13,9 +13,9 @@
 import { createEffect, createMemo, For, on, Show } from "solid-js";
 import { render } from "solid-js/web";
 import { linkMenuRows, linkWords, OPEN_ON_LABEL, type LinkRowId } from "../lib/link-menu";
-import { inPeerChat, reachRow, reachWaitHere, refreshLinkNetworks, routeHere } from "../lib/link-networks";
+import { inPeerChat, reachRow, reachWaitHere, refreshLinkNetworks, routeHere, workingHref } from "../lib/link-networks";
 import { isAppWindow, openInThisWindow, openOutsideLink, outsideLinkAt } from "../lib/link-open";
-import type { NetworkRow } from "../lib/link-reach";
+import { notReachableHere, unreachableFromPage, type NetworkRow } from "../lib/link-reach";
 import { announce, copyText, toast } from "../lib/ui-state";
 import { createContextMenu } from "./ContextMenu";
 import { Icon, type IconName } from "./ui";
@@ -53,6 +53,32 @@ export function copyLinkKeyOf(target: EventTarget | null | undefined): LinkKey |
   const a = target instanceof Element ? target.closest<HTMLAnchorElement>("a[data-link-as-written]") : null;
   const href = a?.dataset.linkAsWritten;
   return a && href ? { el: a, href, text: href } : null;
+}
+
+/**
+ * What an anchor Sova draws to a copy's port carries (a Running Copies Open, a port, a branch's name):
+ * the working address, the address as written for its menu (copyLinkKeyOf), and the menu keys. Where
+ * the working address still names this computer while the page is on another device, a tap opens
+ * nothing and says why (`what` names the control: "Open", "the port"), and the menu is the way on: a tap
+ * never makes a copy reachable, only a menu row does.
+ */
+export function copyLinkAttrs(asWritten: string, title: string, what: string) {
+  const why = notReachableHere(what);
+  const href = workingHref(asWritten);
+  const dead = unreachableFromPage(href, location.hostname);
+  return {
+    href,
+    "data-link-as-written": asWritten,
+    "aria-keyshortcuts": "ContextMenu Shift+F10",
+    "aria-disabled": dead ? ("true" as const) : undefined,
+    title: dead ? why : title,
+    onClick: (e: MouseEvent) => {
+      if (!unreachableFromPage(workingHref(asWritten), location.hostname)) return;
+      e.preventDefault();
+      toast(why);
+      announce(why);
+    },
+  };
 }
 
 const ICONS: Record<LinkRowId, IconName> = { open: "external", profile: "link", copy: "copy", "copy-text": "copy" };

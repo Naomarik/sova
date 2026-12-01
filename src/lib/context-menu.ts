@@ -70,10 +70,13 @@ export const holdOwns = (p: { suppressed: boolean; dragging: boolean; phase: str
  * What a place's `contextmenu` gets. `swallow`: neither menu (the echo of a hold or a drag);
  * `native`: the browser's own (Shift held, a key's menu, or a finger's or pen's long press the place
  * doesn't own); `open`: the place's menu. Only a mouse's right-click opens it: a finger or pen opens
- * it by the hold's release instead, and the keyboard keeps the browser's.
+ * it by the hold's release instead, and the keyboard keeps the browser's, except at a door that takes
+ * the menu keys (`keys`): there the key's keydown already opened the place's menu, so the
+ * `contextmenu` it makes gets neither.
  */
-export function contextMenuAction(f: { owned: boolean; kind: PointerKind; shiftKey: boolean }): "swallow" | "native" | "open" {
+export function contextMenuAction(f: { owned: boolean; kind: PointerKind; shiftKey: boolean; keys?: boolean }): "swallow" | "native" | "open" {
   if (f.owned) return "swallow";
+  if (f.kind === "keyboard" && f.keys) return "swallow";
   if (f.kind !== "mouse" || f.shiftKey) return "native";
   return "open";
 }
@@ -81,6 +84,16 @@ export function contextMenuAction(f: { owned: boolean; kind: PointerKind; shiftK
 /** The Menu key alone, or Shift+F10: the keys that make a `contextmenu`. */
 export const isContextMenuKey = (e: { key: string; altKey: boolean; ctrlKey: boolean; metaKey: boolean; shiftKey: boolean }): boolean =>
   !e.altKey && !e.ctrlKey && !e.metaKey && ((e.key === "F10" && e.shiftKey) || (e.key === "ContextMenu" && !e.shiftKey));
+
+/**
+ * At a door that takes the menu keys (an element whose menu holds what no other control offers, such
+ * as a copy's Open on each network): the Menu key or Shift+F10 on it opens the place's menu at once,
+ * under the element's start edge, rather than the browser's. A key's own repeat never does.
+ */
+export const keyOpensMenu = (keys: boolean | undefined, e: Parameters<typeof isContextMenuKey>[0] & { repeat?: boolean }): boolean => !!keys && !e.repeat && isContextMenuKey(e);
+
+/** Where a key-opened menu opens: under the element, at its start edge. */
+export const keyMenuPoint = (r: { left: number; bottom: number }): { x: number; y: number } => ({ x: Math.round(r.left), y: Math.round(r.bottom) });
 
 /** How long after a menu key's keydown the `contextmenu` it makes may arrive (Windows sends it on the key's release). */
 export const KEY_MENU_MS = 1500;

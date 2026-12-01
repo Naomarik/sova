@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { LinkNetwork, LinkNetworksView } from "../../shared/link-reach";
 import { isLoopbackHost } from "../../shared/loopback-host";
-import { COPY_STOPPED, isThisComputerHost, NOT_A_COPY, pageAt, reachWaitUrl, resolveLink } from "./link-reach";
+import { COPY_STOPPED, isThisComputerHost, NOT_A_COPY, pageAt, reachWaitUrl, resolveLink, unreachableFromPage } from "./link-reach";
 
 const net = (n: Partial<LinkNetwork> & Pick<LinkNetwork, "id" | "label" | "host">): LinkNetwork => ({
   kind: n.id === "tailscale" ? "tailscale" : "trusted",
@@ -136,7 +136,7 @@ test("Open Link and a tap: at the computer and at a public address, as written; 
 
 const rowsOf = (href: string, p: Page) => resolve(href, p).rows.map((r) => [r.network, r.href, r.reach, r.disabled ?? null]);
 
-test("the Open on rows: one per network up, never the one the page is on, no 100.x row for a copy, https only on ts.net", () => {
+test("the Open on rows: one per network up, not the page's own where Open Link already opens there, no 100.x row for a copy, https only on ts.net", () => {
   // A running copy, from the computer: every network but Tailscale's 100.x.
   assert.deepEqual(rowsOf("http://localhost:5173/a#h", HERE), [
     ["tailscale", "https://box.tail0.ts.net:5173/a#h", false, null],
@@ -148,10 +148,25 @@ test("the Open on rows: one per network up, never the one the page is on, no 100
     ["wlan0", "http://192.168.1.20:5173/a", false, null],
   ]);
   assert.deepEqual(rowsOf("http://localhost:5173/a", ON_TS_ADDR), rowsOf("http://localhost:5173/a", ON_TS), "the 100.x page is on Tailscale");
+  // A copy not reachable yet on the page's own network keeps that row: from this device it is the one way to make it so.
   assert.deepEqual(rowsOf("http://localhost:5174/a", ON_LAN), [
     ["tailscale", "https://box.tail0.ts.net:5174/a", true, null],
     ["wg0", "http://10.8.0.2:5174/a", true, null],
+    ["wlan0", "http://192.168.1.20:5174/a", true, null],
   ]);
+  for (const p of [ON_TS, ON_TS_ADDR])
+    assert.deepEqual(rowsOf("http://localhost:5174/a?q=1#h", p), [
+      ["tailscale", "https://box.tail0.ts.net:5174/a?q=1#h", true, null],
+      ["wg0", "http://10.8.0.2:5174/a?q=1#h", true, null],
+      ["wlan0", "http://192.168.1.20:5174/a?q=1#h", true, null],
+    ], `${p.hostname}: Open on Tailscale is offered while Tailscale doesn't carry it`);
+  // A phone on Tailscale with Tailscale the only network: one row, the way to carry it.
+  const tsOnly = { ...VIEW, networks: [{ ...TS, carried: [] }] };
+  const only = resolve("http://localhost:5173/app", ON_TS, tsOnly);
+  assert.equal(only.open, "http://localhost:5173/app", "until then, as written");
+  assert.deepEqual(only.rows.map((r) => [r.label, r.href, r.reach]), [["Open on Tailscale", "https://box.tail0.ts.net:5173/app", true]]);
+  // A stopped copy keeps its own network's row too, saying why.
+  assert.deepEqual(rowsOf("http://localhost:5175/", ON_LAN).map((r) => [r[0], r[3]]), [["tailscale", COPY_STOPPED], ["wg0", COPY_STOPPED], ["wlan0", COPY_STOPPED]]);
   // A public page swaps nothing but still offers every network.
   assert.deepEqual(rowsOf("http://localhost:5174/", PUBLIC).map((r) => r[0]), ["tailscale", "wg0", "wlan0"]);
   // A peer's chat offers none.
@@ -186,4 +201,21 @@ test("the holding page carries the row's network, the port, and the rest of the 
   assert.equal(u.origin + u.pathname, "https://box.tail0.ts.net/api/links/reach/wait");
   assert.equal(u.hash, "", "the hash rides in the query, not on the holding page");
   assert.deepEqual([u.searchParams.get("network"), u.searchParams.get("port"), u.searchParams.get("to")], ["wg0", "5174", "/a/b?c=1&d=2#/route?x"]);
+});
+
+test("Sova's own Open opens nothing from a device where the working address still names this computer", () => {
+  for (const p of PLACES)
+    for (const port of [5173, 5174, 5175, 3000]) {
+      const open = resolve(`http://localhost:${port}/app`, p).open;
+      // At the computer everything opens; elsewhere only what moved off this computer's names.
+      assert.equal(unreachableFromPage(open, p.hostname), p !== HERE && isThisComputerHost(new URL(open).hostname), `${p.hostname} :${port} -> ${open}`);
+    }
+  assert.equal(unreachableFromPage("http://localhost:5173/", ON_TS.hostname), true);
+  assert.equal(unreachableFromPage("https://box.tail0.ts.net:5173/", ON_TS.hostname), false);
+  assert.equal(unreachableFromPage("http://localhost:5174/", PUBLIC.hostname), true, "a public page reaches no copy as written");
+  assert.equal(unreachableFromPage("http://0.0.0.0:5174/", ON_LAN.hostname), true);
+  assert.equal(unreachableFromPage("http://localhost:5174/", "127.0.0.1"), false);
+  assert.equal(unreachableFromPage("not a url", ON_TS.hostname), false);
+  // Before the networks are read, a phone can't open a copy as written either.
+  assert.equal(unreachableFromPage(resolve("http://localhost:5173/", ON_TS, null).open, ON_TS.hostname), true);
 });

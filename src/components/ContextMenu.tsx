@@ -40,6 +40,8 @@ import {
   createMenuHold,
   createOpenOnRelease,
   createOutsidePress,
+  keyMenuPoint,
+  keyOpensMenu,
   pointMenuRoom,
   pointMenuSpot,
   pressHeld,
@@ -77,6 +79,9 @@ interface DoorOptions<K> {
   returnTo(key: K): HTMLElement | null;
   /** A right-click or hold inside the page's text selection keeps the browser's menu. */
   selectionKeepsNative?: boolean;
+  /** The Menu key and Shift+F10 on the element open this menu too, under it (lib/context-menu
+      keyOpensMenu): for an element whose menu holds what no other control on the page offers. */
+  keys?: boolean;
 }
 
 /** The element is inside (or holds part of) the page's text selection, when there is one. */
@@ -117,10 +122,17 @@ export function createContextMenu<K>() {
       gets neither, a mouse's right-click opens at the pointer once its button is up. */
   const rightClick = (opts: DoorOptions<K>, owned: () => boolean, lastPointer: () => string | null) => {
     const keyMark = createKeyMenuMark();
-    const onKeyDown = (e: KeyboardEvent) => keyMark.keydown(e);
+    const onKeyDown = (e: KeyboardEvent) => {
+      keyMark.keydown(e);
+      if (!keyOpensMenu(opts.keys, e)) return;
+      const key = opts.key(e.target);
+      if (key === null || !(e.target instanceof Element)) return;
+      e.preventDefault();
+      open({ key, at: keyMenuPoint(e.target.getBoundingClientRect()), returnTo: opts.returnTo(key) }, false);
+    };
     const onContextMenu = (e: MouseEvent) => {
       const kind = keyMark.take(e) ? "keyboard" : contextPointerKind(e as MouseEvent & { pointerType?: unknown }, lastPointer());
-      const act = contextMenuAction({ owned: owned(), kind, shiftKey: e.shiftKey });
+      const act = contextMenuAction({ owned: owned(), kind, shiftKey: e.shiftKey, keys: opts.keys });
       if (act === "native") return;
       if (act !== "open") return void e.preventDefault();
       const key = keyAt(opts, e.target);

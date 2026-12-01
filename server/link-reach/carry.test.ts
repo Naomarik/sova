@@ -17,7 +17,7 @@ const { setProbeForTest } = await import("../networks/probe");
 const { registryFile } = await import("../project-services/store");
 type Registry = import("../project-services/store").Registry;
 const { copyPorts, PRODUCTION_REFUSAL } = await import("./ports");
-const { carryPort, hereOf, linkNetworksView, readReachRecord, reachState, reconcileReach, resetReachForTest, setForwarderStartForTest, setHostProbeForTest, startLinkReach, stopLinkReach, reachFile } = await import("./carry");
+const { carryPort, hereOf, linkNetworks, linkNetworksView, readReachRecord, reachState, reconcileReach, resetReachForTest, setForwarderStartForTest, setHostProbeForTest, startLinkReach, stopLinkReach, reachFile } = await import("./carry");
 const { setServeWriterForTest, withEntry, ServeWriteError } = await import("./serve");
 const { portsStopped } = await import("./stopped");
 const { registerLinkReachRoutes } = await import("./routes");
@@ -89,14 +89,13 @@ setForwarderStartForTest(async (o) => {
 });
 
 const iface = (address: string, cidr: string) => [{ address, netmask: "", family: "IPv4", mac: "00:00:00:00:00:00", internal: false, cidr }];
-setProbeForTest({
-  system: () => ({
+const SYSTEM = (): import("../networks/detect").DetectInput => ({
     platform: "linux",
     interfaces: { tailscale0: iface("100.101.1.2", "100.101.1.2/32"), wg0: iface("10.8.0.2", "10.8.0.2/24"), wlan0: [{ ...iface("192.168.1.20", "192.168.1.20/24")[0]!, mac: "aa:bb:cc:dd:ee:ff" }] },
     facts: { tailscale0: { tun: true }, wg0: { devtype: "wireguard" }, wlan0: { wireless: true, physical: true } },
     tailscale: ["100.101.1.2"],
-  }),
-});
+  });
+setProbeForTest({ system: SYSTEM });
 const WG = { address: "10.8.0.2", port: 4800, ranges: ["10.8.0.0/24"], label: "WireGuard · wg0" };
 const WIFI = { address: "192.168.1.20", port: 4800, ranges: ["192.168.1.0/24"], label: "Wi-Fi · wlan0" };
 
@@ -135,7 +134,8 @@ test("copy ports: every port of a copy or shared service Sova started, stopped o
 test("the networks: Tailscale's secure name first with its addresses as aliases, then trusted VPNs, then Wi-Fi; each with what it carries", async () => {
   ts.config = withEntry({}, NAME, 5173);
   writeFileSync(reachFile(), JSON.stringify({ version: 1, entries: [{ network: "tailscale", name: NAME, port: 5173, addedAt: "x" }] }));
-  const v: LinkNetworksView = await linkNetworksView({ trustedAddress: null, hostname: NAME });
+  await linkNetworks();
+  const v: LinkNetworksView = linkNetworksView({ trustedAddress: null, hostname: NAME });
   assert.equal(v.sovaPort, 4800);
   assert.deepEqual(v.networks.map((n) => [n.id, n.kind, n.label, n.host, n.scheme, n.carried]), [
     ["tailscale", "tailscale", "Tailscale", NAME, "https", [5173]],
@@ -147,7 +147,23 @@ test("the networks: Tailscale's secure name first with its addresses as aliases,
   assert.deepEqual(v.copies.map((c) => c.port), [5173, 5174, 5180, 5190, 6379], "never the main Sova's 4800");
   ts.https = false;
   resetReachForTest();
-  assert.match((await linkNetworksView()).networks[0]!.refused ?? "", /HTTPS/);
+  assert.match((await linkNetworks())[0]!.refused ?? "", /HTTPS/);
+});
+
+test("the page's read never waits on the system or tailscaled: before the first reading, the trusted listeners alone, still usable", async () => {
+  let release: () => void = () => {};
+  const held = new Promise<void>((r) => (release = r));
+  setProbeForTest({ system: async () => (await held, { platform: "linux", interfaces: {} }) });
+  try {
+    const v = linkNetworksView();
+    assert.deepEqual(v.networks.map((n) => n.host).sort(), ["10.8.0.2", "192.168.1.20"]);
+    assert.ok(v.networks.every((n) => n.id === `trusted ${n.host}`));
+    assert.deepEqual(v.copies.map((c) => c.port), [5173, 5174, 5180, 5190, 6379]);
+    assert.deepEqual(await carryPort("trusted 10.8.0.2", 5173), { ok: true, url: "http://10.8.0.2:5173" }, "an id from the cold read still works");
+  } finally {
+    release();
+    setProbeForTest({ system: SYSTEM });
+  }
 });
 
 test("which network a request came in on", () => {
@@ -319,6 +335,7 @@ test("the holding page starts nothing and runs only its own script; the read nam
   assert.equal(ts.writes, 0);
   const odd = await app.request(reachWaitHref("tailscale", 5173, "//evil.example/x"), {}, { incoming: { headers: {}, socket: {} } });
   assert.ok((await odd.text()).includes('"to":"/"'), "never another origin");
+  await linkNetworks(); // a reading taken (the page's read answers from the last one)
   const view = (await (await app.request(LINK_NETWORKS_PATH, { headers: { host: `${NAME}:8443` } }, { incoming: { headers: {}, socket: {} } })).json()) as LinkNetworksView;
   assert.equal(view.here, "tailscale");
 });

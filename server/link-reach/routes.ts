@@ -100,9 +100,9 @@ a{color:LinkText}
 }
 
 export function registerLinkReachRoutes(app: Hono<any>): void {
-  app.get(LINK_NETWORKS_PATH, async (c) => {
+  app.get(LINK_NETWORKS_PATH, (c) => {
     c.header("Cache-Control", "no-store");
-    return notHere(c) ?? c.json(await linkNetworksView(placeOf(c)));
+    return notHere(c) ?? c.json(linkNetworksView(placeOf(c)));
   });
 
   app.post(REACH_PATH, async (c) => {

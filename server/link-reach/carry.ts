@@ -93,6 +93,7 @@ async function tailscaleSelf(force = false): Promise<{ self: ServeSelf | null; e
 /** Tests: forget what Tailscale said, every forwarder and every attempt. */
 export function resetReachForTest(): void {
   selfCache = null;
+  base = null;
   for (const f of forwarders.values()) f.close();
   forwarders.clear();
   attempts.clear();
@@ -117,27 +118,43 @@ async function knownNetworks(): Promise<DetectedNetwork[]> {
 const forwarders = new Map<string, Forwarder>();
 const fkey = (address: string, port: number): string => `${address}|${port}`;
 
-/** The networks up now, each with the copy ports carried there: Tailscale (its secure name) first, then each
-    trusted network Sova listens on, VPNs before Wi-Fi and wired. */
-export async function linkNetworks(): Promise<LinkNetwork[]> {
+/** What the system and Tailscale said last: the page's read answers from it at once and never waits on either. */
+let base: { at: number; all: DetectedNetwork[]; self: ServeSelf | null } | null = null;
+let baseRun: Promise<void> | null = null;
+const BASE_MS = 5_000;
+
+/** Read the system's networks and Tailscale again (one read at a time); resolves when the reading is in. */
+function refreshBase(): Promise<void> {
+  baseRun ??= (async () => {
+    const all = await knownNetworks();
+    const self = all.some((n) => n.kind === "tailscale") ? (await tailscaleSelf()).self : null;
+    base = { at: Date.now(), all, self };
+  })()
+    .catch((err) => console.warn(`[link-reach] network read failed: ${err instanceof Error ? err.message : String(err)}`))
+    .finally(() => (baseRun = null));
+  return baseRun;
+}
+
+/** The networks as last read, each with the copy ports carried there now: Tailscale (its secure name) first, then
+    each trusted network Sova listens on, VPNs before Wi-Fi and wired. Never waits: before the first reading only the
+    trusted listeners are known. */
+function assembleNetworks(): LinkNetwork[] {
   const out: LinkNetwork[] = [];
-  const all = await knownNetworks();
-  if (all.some((n) => n.kind === "tailscale")) {
-    const { self } = await tailscaleSelf();
-    if (self?.name) {
-      const carried = readReachRecord().filter((e): e is Extract<ReachEntry, { network: "tailscale" }> => e.network === "tailscale" && e.name === self.name).map((e) => e.port);
-      const short = self.name.split(".")[0]!;
-      out.push({
-        id: "tailscale",
-        kind: "tailscale",
-        label: "Tailscale",
-        host: self.name,
-        aliases: [...new Set([...self.addresses, ...all.filter((n) => n.kind === "tailscale").map((n) => n.address), ...(short && short !== self.name ? [short] : [])])],
-        scheme: "https",
-        carried: [...new Set(carried)].sort((a, b) => a - b),
-        ...(!self.running ? { refused: TAILSCALE_OFF } : !self.https ? { refused: HTTPS_OFF } : {}),
-      });
-    }
+  const all = base?.all ?? [];
+  const self = base?.self;
+  if (self?.name) {
+    const carried = readReachRecord().filter((e): e is Extract<ReachEntry, { network: "tailscale" }> => e.network === "tailscale" && e.name === self.name).map((e) => e.port);
+    const short = self.name.split(".")[0]!;
+    out.push({
+      id: "tailscale",
+      kind: "tailscale",
+      label: "Tailscale",
+      host: self.name,
+      aliases: [...new Set([...self.addresses, ...all.filter((n) => n.kind === "tailscale").map((n) => n.address), ...(short && short !== self.name ? [short] : [])])],
+      scheme: "https",
+      carried: [...new Set(carried)].sort((a, b) => a - b),
+      ...(!self.running ? { refused: TAILSCALE_OFF } : !self.https ? { refused: HTTPS_OFF } : {}),
+    });
   }
   const trusted = [...openTrusted()].map((t) => ({ t, net: all.find((n) => n.address === t.address) }));
   trusted.sort((a, b) => Number(b.net?.vpn ?? true) - Number(a.net?.vpn ?? true));
@@ -154,6 +171,18 @@ export async function linkNetworks(): Promise<LinkNetwork[]> {
     });
   }
   return out;
+}
+
+/** The networks from a fresh reading (waits for it): for the act and the holding page's poll. */
+export async function linkNetworks(): Promise<LinkNetwork[]> {
+  await refreshBase();
+  return assembleNetworks();
+}
+
+/** The networks as last read, at once; a reading older than 5 s (or none yet) is taken again in the background. */
+export function linkNetworksNow(): LinkNetwork[] {
+  if (!base || Date.now() - base.at > BASE_MS) void refreshBase();
+  return assembleNetworks();
 }
 
 /** The main Sova's own ports: never a copy's. */
@@ -174,8 +203,9 @@ export function hereOf(networks: readonly LinkNetwork[], at: RequestPlace): stri
   return networks.find((n) => n.kind === "tailscale" && (n.host === h || n.aliases.includes(h)))?.id ?? null;
 }
 
-export async function linkNetworksView(at: RequestPlace = { trustedAddress: null, hostname: null }): Promise<LinkNetworksView> {
-  const networks = await linkNetworks();
+/** The page's read: answered at once from the last reading (the page starts no wait on the system or tailscaled). */
+export function linkNetworksView(at: RequestPlace = { trustedAddress: null, hostname: null }): LinkNetworksView {
+  const networks = linkNetworksNow();
   return { sovaPort: authListenPort(), networks, copies: currentCopyPorts(ownPorts()), here: hereOf(networks, at) };
 }
 
@@ -250,8 +280,11 @@ async function carryTailscale(port: number): Promise<Outcome> {
 }
 
 async function carryTrusted(network: string, port: number): Promise<Outcome> {
-  const detected = await knownNetworks();
-  const t = openTrusted().find((x) => trustedId(x, detected) === network);
+  // The ids the page was given come from the last reading; only an interface's id with no reading yet waits for one.
+  if (!base && !network.startsWith("trusted ")) await refreshBase();
+  const detected = base?.all ?? detectedNetworks();
+  // Either form of its id: a read answered before the first reading named it by address.
+  const t = openTrusted().find((x) => trustedId(x, detected) === network || `trusted ${x.address}` === network);
   if (!t) return fail("network-down", "That network isn't up now, or Sova no longer listens on it.");
   const key = fkey(t.address, port);
   const url = `http://${hostOf(t.address)}:${port}`;

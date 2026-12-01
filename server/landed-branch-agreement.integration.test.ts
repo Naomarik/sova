@@ -30,7 +30,7 @@ import type { SessionSummary, WorktreeReadiness } from "../shared/protocol";
 import type { QueueDeps } from "./merge-queue/queue";
 
 // A finished chat's reading, so Ready to land is what a real chat would see; served, as every fixture is.
-configureReadiness({ finished: () => "yes", served: async () => true });
+configureReadiness({ served: async () => true });
 
 type B = { branch: string; checkout: string; commit: string };
 

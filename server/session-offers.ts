@@ -419,8 +419,8 @@ async function factsOf(cwd: string, root: string): Promise<Facts & { head?: stri
 }
 
 const CONDITION_WORDS: Record<OfferCondition, string> = {
-  "branch-ready": "the branch is ready to merge",
-  "waiting-for-ok": "the branch waits for the user's OK",
+  "branch-ready": "the branch is Ready to land or Done",
+  "waiting-for-ok": "the branch is Ready to land, waiting for the user's Land",
   "tree-clean": "the folder has no uncommitted changes",
   "no-open-alignment": "no alignment question is open",
   "specs-promoted": "the branch holds no spec draft left unpromoted",
@@ -435,10 +435,12 @@ type TreesOf = () => Promise<NonNullable<SessionSummary["readiness"]>["trees"]>;
 
 async function conditionHolds(c: OfferCondition, s: SessionSummary, trees: TreesOf, folder: string): Promise<boolean> {
   switch (c) {
+    // The chat's mark plus the branch's own facts (§chat.worktrees/ready-to-land): Ready to land where the merge queue
+    // serves the repo, Done elsewhere.
     case "branch-ready":
-      return (await trees()).some((t) => t.state === "ready" || t.state === "waiting-approval");
+      return (await trees()).some((t) => t.landing?.state === "ready" || !!t.done);
     case "waiting-for-ok":
-      return (await trees()).some((t) => t.state === "waiting-approval");
+      return (await trees()).some((t) => t.landing?.state === "ready");
     case "specs-promoted":
       return !(await offeredDrafts(folder))?.length;
     case "tree-clean": {

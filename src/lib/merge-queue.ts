@@ -10,6 +10,7 @@ import type { MergeEntry, MergeNote, MergeProjectInfo, MergeQueueView, MergeRun,
 import { requestChip, requestReason } from "./merge-queue-requests";
 import { DECISION_LABEL, STANDING_LINE, answeredInChat, decisionActions, openDecision, standingWords, type CardDecision, type StandingFacts } from "./merge-standing";
 import { heldDryRunLabel } from "./dry-run";
+import { markLines, type MarkLines, type MarkReading } from "./ready-mark";
 
 export type { MergeEntry, MergeProjectInfo, MergeQueueView, MergeRun, RunStep, WorktreeQueueInfo };
 export { ordinal };
@@ -46,8 +47,8 @@ export type RowKey =
   | "uncommitted"
   | "no-commits"
   | "ready"
-  | "ready-to-merge"
-  | "waiting-ok"
+  | "done"
+  | "not-marked"
   | "landing-specs"
   | "conflicting"
   | "in-progress"
@@ -110,6 +111,11 @@ export interface QueueRow {
   answer?: string;
   /** A run to See Why on. */
   run?: string;
+  /** The chat's say-so apart from the code's facts (§chat.worktrees/ready-to-land): "Chat: marked done at abc1234",
+      "Not checked: …", "Code: nothing uncommitted · 3 commits ahead · checks passed", and the muted note on the chat's
+      other work. On a branch row with work to land and a reading; never on a row its queue entry speaks for. When it
+      isn't Ready, `reason` is the one "Not ready: …" line. */
+  mark?: MarkLines;
   /** Remove Worktree beside the action: the server offers it (an install that retires nothing, nothing left). */
   removable?: true;
   /** Removing keeps the branch: the project's Delete branches when cleaning up is off, or unreadable. */
@@ -204,6 +210,28 @@ export function readyRowChip(r: Pick<MergeReady, "session" | "sessionArchived" |
   return { label: chip.label, tone: chip.tone, title: chip.title };
 }
 
+/** A Ready to land list entry's mark facts. */
+export type ReadyMarkFacts = Partial<Pick<MergeReady, "mark" | "notReady">>;
+
+/** The tab's ready list in its two parts: branches their chats marked done first, then the rest, under "Not marked
+    done". Within the marked part, Ready to land (nothing keeps it) comes before a marked branch something still holds
+    up; otherwise each part keeps the list's order. */
+export function readyParts<R extends ReadyMarkFacts>(ready: readonly R[] | undefined): { marked: R[]; unmarked: R[] } {
+  const all = ready ?? [];
+  const marked = all.filter((r) => r.mark);
+  return { marked: [...marked.filter((r) => !r.notReady), ...marked.filter((r) => r.notReady)], unmarked: all.filter((r) => !r.mark) };
+}
+
+/** A Ready to land list row's lines, as a Worktrees row says them: the entry's own mark and blocker first, then its
+    chat's reading of the tree (its checks, its other work). Only drafts left: none (the drafts are its whole line). */
+export function readyRowLines(r: Pick<MergeReady, "ahead" | "worktree" | "branch"> & Partial<Pick<MergeReady, "draftsOnly">> & ReadyMarkFacts, trees: readonly WorktreeReadiness[] | undefined): MarkLines | undefined {
+  if (r.draftsOnly) return undefined;
+  const t: MarkReading | undefined = trees?.find((x) => x.path === r.worktree) ?? trees?.find((x) => x.branch === r.branch);
+  // The entry speaks for the mark and the blocker: the list is read at its commit.
+  const { mark: _m, notReady: _n, ...facts } = t ?? ({ state: "ready" } as MarkReading);
+  return markLines({ ...facts, ...(r.mark ? { mark: r.mark } : {}), ...(r.notReady ? { notReady: r.notReady } : {}) }, r.ahead);
+}
+
 /** The readiness readings a chat recorded by id holds (a worker's, then its top chat's), among `sessions`. */
 export function chatTreesOf(id: string | undefined, sessions: readonly Pick<SessionSummary, "id" | "path" | "readiness" | "workerSession" | "workerOf">[] | undefined): WorktreeReadiness[] | undefined {
   if (!id) return undefined;
@@ -272,12 +300,12 @@ export function withItsChat(v: Pick<MergeQueueView, "needsYou" | "needsFix" | "r
 const pastSentBack = (w: RowKeyInput): boolean => w.status === "merged" || !!w.mergedInto || !w.exists || !!w.gone || w.readiness?.state === "merged";
 
 /** Rows past the queue (landed, merged, gone) carry no size: there's nothing left to land. */
-const SIZED: RowKey[] = ["ready", "ready-to-merge", "waiting-ok", "landing-specs", "conflicting", "in-progress", "blocked", "no-reading", "uncommitted", "queued", "checking", "conflict", "behaviour-differs", "review-flagged", "unattributed", "waiting-ruling", "needs-fix", "with-chat", "needs-you", "drafts-changed", "request-review"];
+const SIZED: RowKey[] = ["ready", "done", "not-marked", "landing-specs", "conflicting", "in-progress", "blocked", "no-reading", "uncommitted", "queued", "checking", "conflict", "behaviour-differs", "review-flagged", "unattributed", "waiting-ruling", "needs-fix", "with-chat", "needs-you", "drafts-changed", "request-review"];
 
 /** What a row's key reads: the fields of QueueRowInput the ladder below looks at, and nothing else. */
 export type RowKeyInput = Pick<QueueRowInput, "status" | "exists"> &
   Partial<Pick<QueueRowInput, "mergedInto" | "gone" | "left">> & {
-    readiness?: Pick<NonNullable<QueueRowInput["readiness"]>, "state" | "dirtyCount" | "noCommits" | "landing"> & Partial<Pick<NonNullable<QueueRowInput["readiness"]>, "merged" | "reason" | "conflicts" | "left">>;
+    readiness?: Pick<NonNullable<QueueRowInput["readiness"]>, "state" | "dirtyCount" | "noCommits" | "landing"> & Partial<Pick<NonNullable<QueueRowInput["readiness"]>, "merged" | "reason" | "conflicts" | "left" | "done">>;
     queue?: Pick<RowQueueFacts, "state" | "commit" | "request" | "settled" | "redrafted" | "newerCommits"> & Partial<Pick<RowQueueFacts, "waitingRuling">> & Partial<Pick<StandingFacts, "decision">>;
   };
 
@@ -356,13 +384,15 @@ export function treeKeyOf(w: RowKeyInput): RowKey {
   if (left === "nothing" && r?.state !== "stale") return "merged";
   if (!r) return "no-reading";
   if (r.landing?.state === "specs") return "landing-specs";
-  if (r.landing?.state === "ready") return "ready";
+  // Marked and its own facts hold: Ready to land where the queue serves it (landing), Done where it doesn't (done). The
+  // row's served-ness says which word it reads (queueRowOf), so a switch flip re-reads at once.
+  if (r.landing?.state === "ready" || r.done) return "ready";
   if (r.conflicts || conflictWords(r.reason)) return "conflicting";
   switch (r.state) {
+    // The branch's facts hold, but only the chat's mark makes it Ready to land.
     case "ready":
-      return "ready-to-merge";
     case "waiting-approval":
-      return "waiting-ok";
+      return "not-marked";
     case "blocked":
       return "blocked";
     case "stale":
@@ -519,7 +549,7 @@ function queueRowOf(w: QueueRowInput): QueueRow {
     case "removed":
       return { ...quiet, key: "removed", label: "Removed", tone: "neutral", action: "none" };
     case "uncommitted":
-      return { ...quiet, key: "uncommitted", label: "Uncommitted", tone: "neutral", detail: `${r!.dirtyCount} ${r!.dirtyCount === 1 ? "file" : "files"} not committed`, reason: rowServed(w) ? "Commit it in its chat, then Land." : "Commit it in its chat.", action: "none" };
+      return { ...quiet, key: "uncommitted", label: "Uncommitted", tone: "neutral", detail: `${r!.dirtyCount} ${r!.dirtyCount === 1 ? "file" : "files"} not committed`, reason: rowServed(w) ? "Commit it in its chat, then Land." : "Commit it in its chat.", mark: markLines(r!, w.mergeStats?.ahead), action: "none" };
     case "no-commits":
       return { ...quiet, key: "no-commits", label: "No commits yet", tone: "neutral", action: "none" };
     case "stale":
@@ -530,18 +560,21 @@ function queueRowOf(w: QueueRowInput): QueueRow {
   const tree = treeKeyOf(w);
   // A row that isn't ready says its true state. It keeps Land where the queue serves the repo: the work is real, and
   // the queue is what checks it.
-  const truth = trueState(tree, r, w.mergeProject?.target, w.draftsLeft ?? r?.draftsLeft);
+  const truth = { ...trueState(tree, r, w.mergeProject?.target, w.draftsLeft ?? r?.draftsLeft), ...markOf(tree, w) };
   // A repo the queue doesn't serve (off the Projects list, no merge setup, or its queue switched off) merges plainly
   // from its chat when the user asks: no Land, no Set Up Queue, never the queue's words, and no line telling the user
-  // what to type. A finished branch reads Ready to merge.
+  // what to type. The same mark that reads Ready to land where the queue serves it reads Done here, so flipping the
+  // queue's switch changes what a mark shows at once.
   if (!rowServed(w)) {
-    if (tree !== "ready" && tree !== "ready-to-merge" && tree !== "waiting-ok" && tree !== "landing-specs") return { ...quiet, ...truth, action: "none" };
+    if (tree !== "ready" && tree !== "landing-specs") return { ...quiet, ...truth, action: "none" };
+    const { notReady: _n, ...lines } = truth.mark ?? ({} as Partial<MarkLines>);
     return {
       ...quiet,
-      key: "ready",
-      label: "Ready to merge",
+      key: "done",
+      label: "Done",
       tone: "success",
       detail: r?.landing?.commit ? short(r.landing.commit) : undefined,
+      ...(truth.mark ? { mark: lines as MarkLines } : {}),
       action: "none",
     };
   }
@@ -571,23 +604,37 @@ export const draftsLeftWords = (n: number | undefined): string => `Code landed �
 /** "1 spec draft", "2 spec drafts"; "Spec drafts" with no count. */
 export const specDraftsWords = (n: number | undefined): string => (n === undefined ? "spec drafts" : `${n} spec ${n === 1 ? "draft" : "drafts"}`);
 
+/** The keys whose rows say the chat's mark apart from the code's facts. */
+const MARKED_ROWS: readonly RowKey[] = ["ready", "landing-specs", "not-marked", "conflicting", "in-progress", "blocked"];
+
+/** A branch row's mark lines, and, when it isn't Ready, its one "Not ready: …" line as its reason. None without a
+    reading. */
+function markOf(key: RowKey, w: QueueRowInput): Pick<QueueRow, "mark" | "reason"> {
+  const r = w.readiness;
+  if (!r || !MARKED_ROWS.includes(key)) return {};
+  // An older server's Ready to land carries no mark: its finished reading stands as the chat's say-so at that commit.
+  const said = !r.mark && r.landing?.state === "ready" ? { ...r, mark: { commit: r.landing.commit, at: 0 } } : r;
+  const mark = markLines(said, w.mergeStats?.ahead);
+  // Landing specs keeps its own line: why the drafts don't fit.
+  return key === "ready" || key === "landing-specs" || !mark.notReady ? { mark } : { mark, reason: mark.notReady };
+}
+
 /** The chip and line of a row with work to land, in a repo the queue serves: Ready only when truly Ready to land. */
 function trueState(key: RowKey, r: QueueRowInput["readiness"], target: string | undefined, drafts: number | undefined): Pick<QueueRow, "key" | "label" | "tone" | "detail" | "reason"> {
   const reason = r?.reason;
   const landing = r?.landing;
   switch (key) {
     case "ready":
-      return { key, label: "Ready", tone: "success", detail: landing?.commit ? short(landing.commit) : undefined };
+      return { key, label: "Ready to land", tone: "success", detail: landing?.commit ? short(landing.commit) : undefined };
     case "drafts-to-land":
       return { key, label: "Drafts to land", tone: "info", reason: draftsLeftWords(drafts) };
     case "landing-specs":
       return { key, label: "Landing specs", tone: landing?.specsWhy ? "warn" : "info", reason };
-    case "ready-to-merge":
-      return { key, label: "Ready to merge", tone: "success", reason };
-    case "waiting-ok":
-      return { key, label: "Waiting for your OK", tone: "success", reason };
+    case "not-marked":
+      // Clean and committed, but its chat hasn't said it's done: neutral, never green; Land stays.
+      return { key, label: "Not marked done", tone: "neutral" };
     case "conflicting":
-      return { key, label: conflictWords(reason) ?? `Conflicts with ${target ?? "the target"}`, tone: "warn", reason };
+      return { key, label: conflictWords(reason) ?? `Conflicts with ${target ?? "the target"}`, tone: "warn", detail: r?.conflicts ? `${r.conflicts} ${r.conflicts === 1 ? "file" : "files"}` : undefined, reason };
     case "blocked":
       return { key, label: "Blocked", tone: "warn", reason };
     case "in-progress":
@@ -664,11 +711,11 @@ export const unclearLine = (u: { label: string; why?: string }, target?: string)
   u.why?.trim() ? `${u.label}: ${u.why.trim().replace(/[.]$/, "")}` : `${u.label}: fails with this branch and on ${target ?? "the target"} alone, naming no tests`;
 
 /** The order the summary counts in. */
-const ORDER: RowKey[] = ["ready", "ready-to-merge", "waiting-ok", "landing-specs", "drafts-to-land", "conflicting", "in-progress", "blocked", "stale", "no-reading", "queued", "checking", "conflict", "behaviour-differs", "needs-you", "review-flagged", "unattributed", "waiting-ruling", "needs-fix", "with-chat", "drafts-changed", "request-review", "requested", "uncommitted", "no-commits", "landed", "pushed", "closed", "merged", "cleaned-up", "removed", "dropped"];
+const ORDER: RowKey[] = ["ready", "done", "landing-specs", "drafts-to-land", "not-marked", "conflicting", "in-progress", "blocked", "stale", "no-reading", "queued", "checking", "conflict", "behaviour-differs", "needs-you", "review-flagged", "unattributed", "waiting-ruling", "needs-fix", "with-chat", "drafts-changed", "request-review", "requested", "uncommitted", "no-commits", "landed", "pushed", "closed", "merged", "cleaned-up", "removed", "dropped"];
 const COUNT_WORD: Record<RowKey, [string, string]> = {
   ready: ["ready", "ready"],
-  "ready-to-merge": ["ready to merge", "ready to merge"],
-  "waiting-ok": ["waiting for your OK", "waiting for your OK"],
+  done: ["done", "done"],
+  "not-marked": ["not marked done", "not marked done"],
   "landing-specs": ["landing specs", "landing specs"],
   "drafts-to-land": ["drafts to land", "drafts to land"],
   conflicting: ["conflicting", "conflicting"],
@@ -712,7 +759,7 @@ export function rowsSummary(rows: Pick<QueueRow, "key">[]): string {
 
 /** Which fact the headline states, the first that holds: needs you, needs a fix, waiting for the merge thread, ready, checking, queued, else how
     many worktrees. */
-export type HeadlineKind = "you" | "fix" | "thread" | "ready" | "checking" | "queued" | "worktrees";
+export type HeadlineKind = "you" | "fix" | "thread" | "ready" | "done" | "checking" | "queued" | "worktrees";
 
 /** The headline's words per fact, the one table the composer control, the session list's row status and the words
     extensions may not take on a row (src/lib/row-place.ts) all read. */
@@ -721,13 +768,15 @@ export const HEADLINE_WORDS: Record<HeadlineKind, (n: number) => string> = {
   fix: (n) => `${n} ${n === 1 ? "needs" : "need"} a fix`,
   thread: (n) => `${n} waiting for the merge thread`,
   ready: (n) => `${n} ready`,
+  // Marked done where the queue doesn't serve the repo: the user asks its chat to merge.
+  done: (n) => `${n} done`,
   // Said as one, as the control always has.
   checking: () => "1 checking",
   queued: (n) => `${n} queued`,
   worktrees: (n) => `${n} ${n === 1 ? "worktree" : "worktrees"}`,
 };
 
-const HEADLINE_DOT: Record<HeadlineKind, "ok" | "warn" | "err" | null> = { you: "warn", fix: "err", thread: null, ready: "ok", checking: null, queued: null, worktrees: null };
+const HEADLINE_DOT: Record<HeadlineKind, "ok" | "warn" | "err" | null> = { you: "warn", fix: "err", thread: null, ready: "ok", done: "ok", checking: null, queued: null, worktrees: null };
 
 /** The rows' keys that need you (the headline's first fact). */
 export const NEEDS_YOU_KEYS: readonly RowKey[] = ["behaviour-differs", "needs-you", "unattributed", "drafts-changed", "request-review"];
@@ -740,7 +789,7 @@ export function headline(rows: Pick<QueueRow, "key">[]): { kind: HeadlineKind; t
   const kind = headlineKind(rows);
   if (!kind) return null;
   const count = (...k: readonly RowKey[]) => rows.filter((r) => k.includes(r.key)).length;
-  const n = kind === "you" ? count(...NEEDS_YOU_KEYS) : kind === "fix" ? count(...FIX_KEYS) : kind === "thread" ? count("waiting-ruling") : kind === "ready" ? count("ready") : kind === "checking" ? 1 : kind === "queued" ? count("queued") : rows.length;
+  const n = kind === "you" ? count(...NEEDS_YOU_KEYS) : kind === "fix" ? count(...FIX_KEYS) : kind === "thread" ? count("waiting-ruling") : kind === "ready" ? count("ready") : kind === "done" ? count("done") : kind === "checking" ? 1 : kind === "queued" ? count("queued") : rows.length;
   const text = HEADLINE_WORDS[kind](n);
   return { kind, text, n: Number(/^\d+/.exec(text)?.[0] ?? rows.length), dot: HEADLINE_DOT[kind] };
 }
@@ -751,6 +800,7 @@ function headlineKind(rows: Pick<QueueRow, "key">[]): HeadlineKind | null {
   if (has(...FIX_KEYS)) return "fix";
   if (has("waiting-ruling")) return "thread";
   if (has("ready")) return "ready";
+  if (has("done")) return "done";
   if (has("checking")) return "checking";
   if (has("queued")) return "queued";
   return "worktrees";

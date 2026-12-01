@@ -77,10 +77,10 @@ export function readinessChip(w: Pick<SessionWorktreeInfo, "readiness">): Worktr
   const r = w.readiness;
   if (!r || r.state === "merged") return null;
   const why = r.why ? `${r.why[0]!.toUpperCase()}${r.why.slice(1)}.` : "";
-  // Finished at its head (§chat.worktrees/ready-to-land): said in place of Ready to merge / Waiting for your OK.
+  // Marked done by its chat at its head, and its own facts hold (§chat.worktrees/ready-to-land).
   const l = r.landing;
   if (l?.state === "ready")
-    return { label: "Ready to land", tone: "success", title: `The work is finished and committed at ${l.commit.slice(0, 7)}.${l.docs ? ` Its spec drafts land with it (${docsWords(l.docs)}).` : ""} ${why}`.trim() };
+    return { label: "Ready to land", tone: "success", title: `Its chat marked it done at ${l.commit.slice(0, 7)}.${l.docs ? ` Its spec drafts land with it (${docsWords(l.docs)}).` : ""} ${why}`.trim() };
   if (l?.state === "specs")
     return {
       label: "Landing specs",
@@ -90,11 +90,10 @@ export function readinessChip(w: Pick<SessionWorktreeInfo, "readiness">): Worktr
         : `Finished, but its spec drafts don't fit yet: ${(l.docs?.problems ?? l.drafts ?? []).join("; ")}.`,
     };
   switch (r.state) {
+    // Its own facts hold, but only its chat's mark makes it Ready to land: neutral, never green.
     case "ready":
-      return { label: "Ready to merge", tone: "success", title: why || "Nothing stands in the way of a merge." };
     case "waiting-approval":
-      // Mergeable like Ready to merge, so the same tone the list row's lit count takes for both.
-      return { label: "Waiting for your OK", tone: "success", title: `Ready to merge, and the last reply asks you. ${why}`.trim() };
+      return { label: "Not marked done", tone: "neutral", title: `Its chat hasn't marked it done. ${why}`.trim() };
     case "in-progress":
       return { label: "In progress", tone: "neutral", title: why || "Work is still going on here." };
     case "blocked":

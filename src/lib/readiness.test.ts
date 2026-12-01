@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { ReadinessState, SessionReadiness } from "../../shared/protocol";
-import { afterMergeLines, branchStatusLine, readinessBadge, readinessTitle, readinessWord } from "./readiness";
+import { afterMergeLines, branchStatusLine, readinessBadge, readinessTitle, readinessWord, treeWord } from "./readiness";
 import { readinessChip, readinessReason } from "./worktrees";
 
 const r = (over: Partial<SessionReadiness>): SessionReadiness => ({ trees: [{ path: "/wt/a", branch: "feat/a", state: "merged" }], since: 1, ...over });
@@ -16,6 +16,16 @@ test("the muted badge carries only a restart and named follow-up work", () => {
 test("every ordinary state has its word", () => {
   const states: ReadinessState[] = ["merged", "stale", "in-progress", "blocked", "ready", "waiting-approval", "removed"];
   for (const state of states) assert.ok(readinessWord(state));
+});
+
+test("a tree's title word: the chat's mark first, never ready without it", () => {
+  const t = { path: "/w", branch: "b", state: "ready" as const };
+  assert.equal(treeWord(t), "not marked done");
+  assert.equal(treeWord({ ...t, state: "waiting-approval" }), "not marked done");
+  assert.equal(treeWord({ ...t, landing: { state: "ready", commit: "c" } }), "ready to land");
+  assert.equal(treeWord({ ...t, landing: { state: "specs", commit: "c" } }), "landing specs");
+  assert.equal(treeWord({ ...t, done: true }), "done");
+  assert.equal(treeWord({ ...t, state: "in-progress" }), "in progress");
 });
 
 test("titles retain every ordinary follow-up and ignore legacy spec observations", () => {
@@ -34,8 +44,8 @@ test("titles retain every ordinary follow-up and ignore legacy spec observations
 test("Session tab chips and visible reasons remain ordinary readiness", () => {
   assert.equal(readinessChip({}), null);
   assert.equal(readinessChip({ readiness: { path: "/p", branch: "b", state: "merged" } }), null);
-  assert.deepEqual(readinessChip({ readiness: { path: "/p", branch: "b", state: "ready", why: "checks passed" } }), { label: "Ready to merge", tone: "success", title: "Checks passed." });
-  assert.equal(readinessChip({ readiness: { path: "/p", branch: "b", state: "waiting-approval" } })?.label, "Waiting for your OK");
+  assert.deepEqual(readinessChip({ readiness: { path: "/p", branch: "b", state: "ready", why: "checks passed" } }), { label: "Not marked done", tone: "neutral", title: "Its chat hasn't marked it done. Checks passed." });
+  assert.equal(readinessChip({ readiness: { path: "/p", branch: "b", state: "waiting-approval" } })?.label, "Not marked done");
   assert.equal(readinessChip({ readiness: { path: "/p", branch: "b", state: "stale", why: "merged, with uncommitted changes" } })?.title, "Merged, with uncommitted changes.");
   assert.equal(readinessReason({ readiness: { path: "/p", branch: "b", state: "ready", why: "checks passed", reason: "Ready to merge · checks passed · 19 commits ahead" } }), "Ready to merge · checks passed · 19 commits ahead");
   assert.equal(readinessReason({ readiness: { path: "/p", branch: "b", state: "blocked", why: "2 open questions" } }), "Blocked · 2 open questions");

@@ -37,7 +37,8 @@ const hostDeps = () => ({ hostRepo: async () => ({ kind: "github", host: "github
 let sessions = 0;
 /** The branch's real Worktrees row: the published readiness reading of a chat that owns `checkout`, on real git and the
  *  real drafts; only the chat's own state is stood in for. */
-async function rowOf(checkout: string, branch: string, base: string, target: string) {
+/** The row its owning chat's reading gives; `marked`: the chat marked the branch done at that commit first. */
+async function rowOf(checkout: string, branch: string, base: string, target: string, marked?: string) {
   const r = await import("../merge-readiness");
   const { fileLandingStore } = await import("../ready-to-land");
   const n = ++sessions;
@@ -51,7 +52,9 @@ async function rowOf(checkout: string, branch: string, base: string, target: str
     { type: "custom", customType: "worktrees", id: "a0000001", parentId: null, timestamp: at, data: { version: 1, trees: [{ path: checkout, branch, base, baseBranch: target, status: "active", session: id, how: "created", at: 1 }] } },
   ];
   writeFileSync(path, `${lines.map((l) => JSON.stringify(l)).join("\n")}\n`);
-  r.configureReadiness({ asksUser: () => undefined, finished: () => "off", nudge: undefined, served: async () => true, processStart: 0, landing: fileLandingStore(() => join(dir, "landing.json")) });
+  const landing = fileLandingStore(() => join(dir, "landing.json"));
+  if (marked) landing.setMark(id, checkout, { branch, commit: marked, at: 1 });
+  r.configureReadiness({ asksUser: () => undefined, nudge: undefined, served: async () => true, processStart: 0, landing });
   const row: SessionSummary = { id, path, cwd: checkout, title: "t", createdAt: "", lastActiveAt: at, model: null, live: null, busy: false, origin: "web", archived: false };
   try {
     return await until("the row's reading", async () => {
@@ -244,9 +247,9 @@ describe("drafts a queue landing made official", () => {
     const without = await rowOf(c.checkout, c.branch, base, fx.target);
     assert.equal(without?.state, "merged", JSON.stringify(without));
     assert.match(without?.reason ?? "", LOST);
-    // New work after the landing: Ready to land, and the landed drafts aren't offered again as docs.
+    // New work after the landing, marked done by its chat: Ready to land, and the landed drafts aren't offered again as docs.
     const next = fx.commitIn(a.checkout, { "src/later.txt": "later\n" }, "doc: after landing");
-    const again = await rowOf(a.checkout, a.branch, base, fx.target);
+    const again = await rowOf(a.checkout, a.branch, base, fx.target, next);
     assert.equal(again?.landing?.state, "ready", JSON.stringify(again));
     assert.equal(again?.landing?.commit, next);
     assert.equal(again?.landing?.docs, undefined);

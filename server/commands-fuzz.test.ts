@@ -369,6 +369,7 @@ const VALIDATE_ONLY: Record<string, string> = {
   "org.owner.request.chat": "a valid call starts a coding session in the request's project, which starts its chat process",
   "session.offers.choose": "a valid click on a send button sends its text as the user's message, which starts the session's chat process for the turn",
   "session.worktree.remove": "only an install on its own agent directory removes anything, and a test server is never one; server/worktree-remove-row.integration.test.ts drives it",
+  "session.worktree.mark": "only a chat Sova runs marks a branch, by its own caller key, which a fuzz request never carries (refused 403 before anything is read); server/ready-to-land.mark.test.ts drives markBranch",
   "session.worktree.restore": "a valid restore needs a git repository with a retirement in its ledger, which server/worktree-retire-safety.integration.test.ts drives; a refusal changes nothing",
   "session.title.auto": "a valid call names sessions with the title model, a model call",
   "session.title.shorten": "a valid call renames long titles with the title model, a model call",

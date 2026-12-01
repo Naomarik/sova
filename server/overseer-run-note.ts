@@ -285,7 +285,7 @@ const BADGE_WORDS: Record<NonNullable<SessionReadiness["badge"]>, string> = { re
 export function branchLabels(r: SessionReadiness | undefined): string[] {
   if (!r) return [];
   const word = (t: SessionReadiness["trees"][number]) =>
-    t.landing ? (t.landing.state === "ready" ? "ready to land" : "landing specs") : r.badge && (r.branch === undefined || r.branch === t.branch) ? BADGE_WORDS[r.badge] : t.state;
+    t.landing ? (t.landing.state === "ready" ? "ready to land" : "landing specs") : t.done ? "done" : r.badge && r.badge !== "ready" && (r.branch === undefined || r.branch === t.branch) ? BADGE_WORDS[r.badge] : t.state === "ready" ? "not marked done" : t.state;
   return r.trees.map((t) => `branch ${t.branch} (${word(t)})`);
 }
 

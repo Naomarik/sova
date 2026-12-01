@@ -97,7 +97,7 @@ test("Ready to land's count names each session once, by its best stage", () => {
 
 const qrow = (key: QueueRow["key"], over: Partial<QueueRow> = {}): QueueRow => ({ key, label: `label of ${key}`, tone: "neutral", notes: [], action: "none", ...over });
 const KEYS: QueueRow["key"][] = [
-  "uncommitted", "no-commits", "ready", "ready-to-merge", "waiting-ok", "landing-specs", "conflicting", "in-progress", "blocked", "stale",
+  "uncommitted", "no-commits", "ready", "done", "not-marked", "landing-specs", "conflicting", "in-progress", "blocked", "stale",
   "no-reading", "drafts-to-land", "queued", "checking", "conflict", "behaviour-differs", "review-flagged", "unattributed", "needs-fix",
   "with-chat", "needs-you", "drafts-changed", "landed", "request-review", "requested", "pushed", "closed", "merged", "cleaned-up", "dropped", "removed",
 ];
@@ -151,7 +151,7 @@ test("a branch reads from its chat's own worktree row where the chat tracks it; 
   assert.deepEqual(sessionBranches({ branch: null }, undefined, none), []);
 });
 
-test("a finished branch where the queue doesn't serve (not set up, switched off): Ready to merge, no Land", () => {
+test("a marked branch where the queue doesn't serve (not set up, switched off): Done, no Land", () => {
   const none = () => undefined;
   const tracks = (mergeProject: Record<string, unknown>) => ({
     branches: [{ path: "/w/x", branch: "feat/x", status: "active" as const, exists: true, mergeProject }],
@@ -159,7 +159,7 @@ test("a finished branch where the queue doesn't serve (not set up, switched off)
   });
   for (const p of [{ target: "master", checks: "unset" }, { target: "master", checks: "declared", off: true }]) {
     const [b] = sessionBranches({ branch: null }, tracks(p) as never, none);
-    assert.deepEqual([b!.stage, b!.word, b!.land], ["ready", "Ready to merge", undefined], JSON.stringify(p));
+    assert.deepEqual([b!.stage, b!.word, b!.land], ["ready", "Done", undefined], JSON.stringify(p));
   }
 });
 
@@ -233,8 +233,8 @@ test("a session with a branch and none still live is finished: Landed, whether i
   assert.equal(sessionGroup(idle([], NOW - 30 * DAY), NOW), "old");
 });
 
-test("the Ready group's heading: Ready to land where the queue serves the project, Ready to merge elsewhere", () => {
+test("the Ready group's heading: Ready to land where the queue serves the project, Done elsewhere", () => {
   assert.equal(groupName("ready", true), "Ready to land");
-  assert.equal(groupName("ready", false), "Ready to merge");
+  assert.equal(groupName("ready", false), "Done");
   assert.equal(groupName("working", false), "Working");
 });

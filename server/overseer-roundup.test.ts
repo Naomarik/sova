@@ -220,11 +220,11 @@ describe("sova_outstanding (§app.overseer/roundup)", () => {
     const { text, details } = await run(host, "sova_outstanding", {});
     const section = (title: string) => new RegExp(`## ${title.replace(/[()]/g, "\\$&")} \\(\\d+\\)\\n(?:\\(.*\\)\\n)?((?:- .*\\n?)*)`).exec(text)?.[1] ?? "";
     const order = [...text.matchAll(/^## (.*) \(\d+\)$/gm)].map((m) => m[1]);
-    assert.deepEqual(order, ["At risk (removed without a merge)", "Ready to land", "Landing specs", "Ready to merge", "Built, not merged", "Uncommitted only (lost if the worktree goes)", "Errors", "Can't confirm merged", "Not checked yet"]);
-    assert.match(section("Ready to merge"), /feat\/rdy checks passed, 2 commits ahead/);
+    assert.deepEqual(order, ["At risk (removed without a merge)", "Ready to land", "Landing specs", "Not marked done", "Built, not merged", "Uncommitted only (lost if the worktree goes)", "Errors", "Can't confirm merged", "Not checked yet"]);
+    assert.match(section("Not marked done"), /feat\/rdy checks passed, 2 commits ahead/);
     assert.match(section("Ready to land"), /feat\/lnd 2 commits ahead/);
     assert.match(section("Landing specs"), /feat\/spc 1 draft/);
-    assert.doesNotMatch(section("Ready to merge"), /feat\/(lnd|spc)/);
+    assert.doesNotMatch(section("Not marked done"), /feat\/(lnd|spc)/);
     assert.match(section("Built, not merged"), /^- \[Session blt\]\(sova:\/\/s\/blt\) · 1h ago · feat\/blt working now, feat\/b2 conflicts 7 files$/m, "one row per session, its branches comma-joined");
     assert.doesNotMatch(text, /feat\/emp/, "an empty clean leftover is nothing outstanding");
     assert.match(section("Uncommitted only (lost if the worktree goes)"), /feat\/dty 20 uncommitted files, no commits/);
@@ -335,7 +335,7 @@ describe("sova_list_sessions for overviews (§app.overseer/list-overview)", () =
   test("since, has and a cursor narrow and page the listing", async () => {
     const sessions = [
       summary("q1", { align: { openDocs: 1, openQuestions: 1, questionDocs: 1 }, lastActiveAt: iso(NOW - 60_000) }),
-      summary("r1", { readiness: readiness([tree({})]), lastActiveAt: iso(NOW - 120_000) }),
+      summary("r1", { readiness: readiness([tree({ landing: { state: "ready", commit: "h" } })]), lastActiveAt: iso(NOW - 120_000) }),
       summary("x1", { readiness: readiness([tree({ state: "removed", why: "no record of a merge" } as never)]), lastActiveAt: iso(NOW - 180_000) }),
       summary("e1", { activity: { state: "error", error: "boom" }, lastActiveAt: iso(NOW - 240_000) } as never),
       summary("a1", { signals: { at: 1, turnId: "t", provider: "fake", kinds: ["asks-you"] }, lastActiveAt: iso(NOW - 5 * DAY) } as never),
@@ -752,7 +752,7 @@ describe("questions in prose and errors (§app.overseer/roundup)", () => {
     const many = Array.from({ length: 60 }, (_, i) => summary(`s${i}`, { lastActiveAt: iso(NOW - i * 60_000), readiness: readiness([tree({ branch: `feat/b${i}` }), tree({ path: `/wt/${i}`, branch: `feat/c${i}` }), tree({ path: `/wt/g${i}`, branch: `feat/g${i}`, state: "removed", why: "no record of a merge" } as never)]) }));
     const out = ru.renderRoundup({ sessions: many, digest: null, reading: (p) => ({ known: true, at: NOW, value: many.find((s) => s.path === p)!.readiness! }), covers: () => true, ledger: [], since: NOW - 14 * DAY, sinceGiven: false, now: NOW, link: (x) => `[${x.title}](sova://s/${x.id})`, where: () => "~/webapps/sova", state: () => "idle" });
     const section = (t: string) => new RegExp(`## ${t} \\(\\d+\\)\\n(?:\\(.*\\)\\n)?((?:- .*\\n?)*)`).exec(out.text)?.[1] ?? "";
-    assert.equal((section("Ready to merge").match(/^- \[/gm) ?? []).length, 60, "Ready to merge lists all 60");
+    assert.equal((section("Not marked done").match(/^- \[/gm) ?? []).length, 60, "Not marked done lists all 60");
     assert.equal((section("Can't confirm merged").match(/^- \[/gm) ?? []).length, 40);
     assert.match(section("Can't confirm merged"), /- and 20 more/);
     assert.match(out.text, /feat\/b0 checks passed, 2 commits ahead, feat\/c0 checks passed, 2 commits ahead/);

@@ -151,14 +151,15 @@ test("queueGlanceOf: the Ready list's count, what is in line, the run checking n
   const e = (id: string, branch: string, extra = {}) => ({ id, branch, state: "queued", ...extra }) as never;
   const g = queueGlanceOf(
     view({
-      ready: [{} as never, {} as never],
+      // Marked at its tip; marked but held (Landing specs); unmarked.
+      ready: [{ mark: { commit: "h", at: 1 } } as never, { mark: { commit: "h", at: 1 }, notReady: "its spec drafts don't fit" } as never, {} as never],
       waiting: [e("mq_2", "feat/b"), e("mq_3", "feat/c", { release: "rl_1" })],
       checking: [e("mq_1", "feat/a", { state: "checking", eta: { startsInMs: 0, takesMs: 240000 } })],
       current: { id: "mr_1", entry: "mq_1", branch: "feat/a", startedAt: "2026-11-05T11:58:00.000Z", steps: [{ id: "check:unit", kind: "check", label: "unit", result: "running", ms: 0, log: "x", detail: "big" }], checks: [{ id: "unit", label: "unit", source: "required" }] } as never,
       release: { id: "rl_1", version: "0.42", tag: "v0.42", state: "checking", base: "abc", since: "x" },
     }),
   )!;
-  assert.deepEqual([g.ready, g.inLine, g.waiting], [2, 3, 2]);
+  assert.deepEqual([g.ready, g.readyToLand, g.inLine, g.waiting], [3, 1, 3, 2], "only a marked row nothing holds counts as Ready to land");
   assert.deepEqual(g.frozen, { tag: "v0.42", version: "0.42", waiting: 1 });
   assert.equal(g.landing!.branch, "feat/a");
   assert.equal(g.landing!.takesMs, 240000);

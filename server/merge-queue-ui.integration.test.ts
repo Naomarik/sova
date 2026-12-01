@@ -84,7 +84,8 @@ const wt = (branch: string, x: Partial<SessionWorktreeInfo> = {}): SessionWorktr
   exists: true,
   hasAgentDir: false,
   runningWorkers: 0,
-  readiness: { path: "", branch, state: "ready", landing: { state: "ready", commit: sha("d") } },
+  // Marked done by its chat at its head (worktree done), as every Ready to land or Done reading is.
+  readiness: { path: "", branch, state: "ready", landing: { state: "ready", commit: sha("d") }, mark: { commit: sha("d"), at: 1 } },
   mergeProject,
   // The numbers and the head they were read at (the commit a Land pins).
   mergeStats: { ahead: 3, added: 40, removed: 2, head: sha("d") } as SessionWorktreeInfo["mergeStats"],
@@ -766,12 +767,13 @@ for (const width of [1280, 390]) {
       await modal.waitFor();
       assert.match(await words(modal), /The queue is paused: the project folder has uncommitted edits\./);
       assert.equal(await modal.getByRole("link", { name: "Set Up Queue" }).count(), 0);
-      // Listed and not set up, or set up and switched off: Ready to merge, no line telling the user what to type, no Land.
+      // Listed and not set up, or set up and switched off: a marked branch reads Done, no line telling the user what to
+      // type, no Land.
       for (const b of ["feat/other", "feat/off"]) {
         assert.equal(await modal.getByRole("button", { name: `Land ${b}`, exact: true }).count(), 0, b);
         const t = await words(modal.locator(`[data-branch="${b}"]`));
-        assert.match(t, /Ready to merge/, b);
-        assert.doesNotMatch(t, /land it|Ready to land|Set Up Queue/i, b);
+        assert.match(t, /Done/, b);
+        assert.doesNotMatch(t, /land it|Ready to land|Ready to merge|Set Up Queue/i, b);
       }
       await noRestartOrLive(o.page, ".wt-queue-modal");
       await o.ctx.close();
@@ -809,7 +811,7 @@ for (const width of [1280, 390]) {
       assert.equal(await words(line("feat/other")), "Tools · merges into main");
       assert.equal(await words(line("feat/done")), "sova · merged into feat/parent");
       assert.match(await words(modal), /sova's queue is paused: you paused it\./);
-      assert.match(await words(modal.locator('[data-branch="feat/plain"]')), /Ready to merge/);
+      assert.match(await words(modal.locator('[data-branch="feat/plain"]')), /Done/);
       assert.doesNotMatch(await words(modal.locator('[data-branch="feat/plain"]')), /land it/i);
       assert.deepEqual(await modal.locator(".wt-queue-foot-link").allTextContents(), ["View sova's Merge Queue", "View Tools's Merge Queue"]);
       assert.equal(await modal.locator(".wt-queue-foot-link").nth(1).getAttribute("href"), "#/projects/prj_tools/merge-queue");
@@ -887,14 +889,17 @@ for (const width of [1280, 390]) {
       await o.ctx.close();
     });
 
-    test("a repo off the Projects list (no mergeProject, no mergeServed): no Land, no Ready to land, no Set Up Queue, no line to type; it reads Ready to merge", async () => {
+    test("a repo off the Projects list (no mergeProject, no mergeServed): no Land, no Ready to land, no Set Up Queue, no line to type; a marked branch reads Done", async () => {
       const o = await open(width, `#/s/${encodeURIComponent(PATH)}`, { rows: [wt("feat/build", { mergeProject: undefined, place: { label: "~/code/build", root: "/w/code/build", target: "main" } })] });
       await o.page.getByRole("button", { name: /^Worktrees: / }).click({ timeout: 20_000 });
       const modal = o.page.getByRole("dialog", { name: "Worktrees" });
       await modal.waitFor();
       const t = await words(modal);
-      assert.match(t, /Ready to merge/);
-      assert.doesNotMatch(t, /land it|Ready to land|Landing specs|Set Up Queue|Land queues|merge queue/i);
+      assert.match(t, /Done/);
+      // The chat's say-so apart from the code's facts, as on every row of real work.
+      assert.match(t, /Chat: marked done at ddddddd/);
+      assert.match(t, /Code: nothing uncommitted · 3 commits ahead/);
+      assert.doesNotMatch(t, /land it|Ready to land|Ready to merge|Landing specs|Set Up Queue|Land queues|merge queue/i);
       assert.equal(await modal.getByRole("button", { name: /^Land / }).count(), 0);
       await o.ctx.close();
     });

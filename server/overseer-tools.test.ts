@@ -781,8 +781,8 @@ describe("sova_list_sessions rows say each worktree's branch (§app.overseer/ses
         ...base,
         readiness: {
           trees: [
-            { path: "/wt/a", branch: "feat/a", state: "ready" },
-            { path: "/wt/b", branch: "feat/b", state: "blocked" },
+            { path: "/wt/a", branch: "feat/a", state: "ready", done: true },
+            { path: "/wt/b", branch: "feat/b", state: "in-progress" },
           ],
           badge: "ready",
           branch: "feat/a",
@@ -795,7 +795,7 @@ describe("sova_list_sessions rows say each worktree's branch (§app.overseer/ses
     const list = overseerTools(host, new TurnLimits()).find((t) => t.name === "sova_list_sessions")!;
     const text = ((await list.execute("t", {}, undefined, undefined, undefined as never)).content[0] as { text: string }).text;
     const [row1, row2] = text.split("\n").filter((l) => l.startsWith("- "));
-    assert.ok(row1!.endsWith(" · branch feat/a (ready) · branch feat/b (blocked)"), row1);
+    assert.ok(row1!.endsWith(" · branch feat/a (done) · branch feat/b (in-progress)"), row1);
     assert.ok(!row2!.includes("branch"), row2);
   });
 });

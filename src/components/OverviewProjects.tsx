@@ -21,10 +21,11 @@ const PROJECTS_POLL_MS = 30_000;
 
 const errText = (err: unknown): string => String(err instanceof Error ? err.message : err).replace(/[.\s]+$/, "");
 
-/** The Ready to merge row: a link to the Merge Queue tab only while the queue serves the project (§app.projects/home-cards). */
-export function ReadyToMerge(props: { ready: ReadyRow; href: string }) {
+/** The Ready to land row: how many branches are Ready to land, a link to the Merge Queue tab only while the queue
+    serves the project (§app.projects/home-cards). */
+export function ReadyToLand(props: { ready: ReadyRow; href: string }) {
   return (
-    <RuntimeRow href={props.ready.link ? props.href : undefined} label="Ready to merge">
+    <RuntimeRow href={props.ready.link ? props.href : undefined} label="Ready to land">
       <span class="overview-project-card-val text-num" classList={{ "overview-project-card-muted": props.ready.muted }}>
         <Show when={props.ready.dot}>
           <i class="overview-project-card-dot" aria-hidden="true" />
@@ -233,7 +234,7 @@ export function OverviewProjects(props: {
                           <span>Runtime</span>
                           <span class="overview-project-card-cap-note text-num">{rt().caption}</span>
                         </p>
-                        <ReadyToMerge ready={rt().ready} href={tab("merge-queue")} />
+                        <ReadyToLand ready={rt().ready} href={tab("merge-queue")} />
                         <Show when={rt().retirement}>
                           {(words) => (
                             <a class="overview-project-card-row overview-project-card-link" href={tab("merge-queue")}>

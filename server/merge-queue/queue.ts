@@ -272,6 +272,9 @@ export interface QueueDeps {
   thread?: WakeThread;
   /** The chat that owns a branch, when the approval named none (Land on the Merge Queue tab); null: no known chat. */
   ownerOf?: (root: string, branch: string, worktree: string | undefined) => Promise<string | { session: string; archived?: boolean } | null>;
+  /** A worktree's mark and why it isn't Ready to land, as its owning chat's last readiness reading has them (never a
+   *  fresh read; merge-readiness.ts WorktreeReadiness.mark / notReady). Absent or undefined: none known. */
+  treeReading?: (worktree: string) => Promise<{ mark?: { commit: string; at: number; unchecked?: string; carried?: true }; notReady?: string; landingCommit?: string } | undefined>;
   /** The worktree's spec drafts hash (server/spec-drafts-state.ts draftsHash). */
   draftsHash?: (dir: string) => { hash: string; names: string[]; each?: Record<string, string> } | undefined;
   /** Sova's docs check of a worktree's drafts at a commit (server/docs-preview.ts previewDocs, cached by tree, commit
@@ -1489,7 +1492,7 @@ export class ProjectQueue {
     // worktrees there are is re-read only when their records moved; their heads are the branch tips read now.
     const trees = await worktreesNow(this.git, this.root, await tips());
     const heads = trees.map((w) => `${w.path}@${w.head ?? ""}`).join("\n");
-    if (this.readyCache && this.readyCache.head === head && this.readyCache.heads === heads && this.now() - this.readyCache.at < 15_000) return this.filterReady(this.readyCache.list, redrafted);
+    if (this.readyCache && this.readyCache.head === head && this.readyCache.heads === heads && this.now() - this.readyCache.at < 15_000) return this.withMarks(this.filterReady(this.readyCache.list, redrafted));
     const out: MergeReady[] = [];
     const made = await this.queueMadeNow();
     // The answers are kept per head and target, so only a move of the target reads any again: a few at a time, since
@@ -1520,7 +1523,25 @@ export class ProjectQueue {
       out.push({ branch: w.branch, worktree: w.path, commit: w.head, ahead, ...lines, ...(draftsOnly ? { draftsOnly } : {}), ...(left ? { left: { whole: left.whole, code: left.codeOnly } } : { left: { whole: "unknown", code: "unknown" } }), ...(headAt ? { headAt } : {}), ...(owner ? { session: owner.session, ...(owner.archived ? { sessionArchived: true as const } : {}) } : {}) });
     }
     this.readyCache = { at: this.now(), head, heads, list: out };
-    return this.filterReady(out, redrafted);
+    return this.withMarks(this.filterReady(out, redrafted));
+  }
+
+  /** Each Ready row with its chat's mark (at this commit) and why it isn't Ready to land, marked rows first, each group
+   *  in its own order (§app.merge-queue/view). Read from the chats' last readings, so a mark shows without a git read. */
+  private async withMarks(list: MergeReady[]): Promise<MergeReady[]> {
+    const read = this.deps.treeReading;
+    if (!read) return list;
+    const rows = await Promise.all(
+      list.map(async (r) => {
+        const t = await read(r.worktree).catch(() => undefined);
+        // A mark counts for this row only at its tip: set there, or carried to a head the reading read Ready to land at.
+        const holds = !!t?.mark && (t.mark.commit === r.commit || (!!t.mark.carried && t.landingCommit === r.commit));
+        const mark = holds && t?.mark ? { commit: t.mark.commit, at: t.mark.at, ...(t.mark.unchecked ? { unchecked: t.mark.unchecked } : {}) } : undefined;
+        const { mark: _m, notReady: _n, ...rest } = r;
+        return { ...rest, ...(mark ? { mark } : {}), ...(t?.notReady ? { notReady: t.notReady } : {}) };
+      }),
+    );
+    return [...rows.filter((r) => r.mark), ...rows.filter((r) => !r.mark)];
   }
 
   /** The shared answer for a commit of this project's (§chat.worktrees/nothing-left), from every entry and git; null: it

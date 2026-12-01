@@ -12,20 +12,21 @@ const ready = { path: "/w", branch: "feat/x", state: "ready" as const };
 
 test("Ready only when truly Ready to land; real work says its true state and keeps Land", () => {
   const finished = queueRow(wt({ readiness: { ...ready, landing: { state: "ready", commit: SHA } }, mergeServed: true }));
-  assert.deepEqual([finished.key, finished.label, finished.action], ["ready", "Ready", "land"]);
-  const cases: [Partial<WorktreeReadiness>, RowKey, string, Tone][] = [
-    [{ state: "ready" }, "ready-to-merge", "Ready to merge", "success"],
-    [{ state: "waiting-approval" }, "waiting-ok", "Waiting for your OK", "success"],
-    [{ state: "in-progress", conflicts: 17, reason: "Conflicts with master · 17 files" }, "conflicting", "Conflicts with master", "warn"],
-    [{ state: "in-progress", reason: "In progress · working now" }, "in-progress", "In progress", "neutral"],
-    [{ state: "blocked", reason: "Blocked · 2 open questions" }, "blocked", "Blocked", "warn"],
-    [{ state: "ready", landing: { state: "specs", commit: SHA } }, "landing-specs", "Landing specs", "info"],
+  assert.deepEqual([finished.key, finished.label, finished.action], ["ready", "Ready to land", "land"]);
+  const cases: [Partial<WorktreeReadiness>, RowKey, string, Tone, string][] = [
+    // Clean and committed, not marked: neutral, its one reason line names the mark.
+    [{ state: "ready" }, "not-marked", "Not marked done", "neutral", "Not ready: its chat hasn't marked it done"],
+    [{ state: "waiting-approval" }, "not-marked", "Not marked done", "neutral", "Not ready: its chat hasn't marked it done"],
+    [{ state: "in-progress", conflicts: 17, why: "conflicts with master: 17 files", reason: "Conflicts with master · 17 files" }, "conflicting", "Conflicts with master", "warn", "Not ready: its chat hasn't marked it done"],
+    [{ state: "in-progress", why: "temporary commit: wip", reason: "In progress · temporary commit: wip" }, "in-progress", "In progress", "neutral", "Not ready: temporary commit: wip"],
+    [{ state: "blocked", why: "2 open questions", reason: "Blocked · 2 open questions" }, "blocked", "Blocked", "warn", "Not ready: 2 open questions"],
+    [{ state: "ready", landing: { state: "specs", commit: SHA }, reason: "Landing specs · 1 draft" }, "landing-specs", "Landing specs", "info", "Landing specs · 1 draft"],
   ];
-  for (const [reading, key, label, tone] of cases) {
+  for (const [reading, key, label, tone, reason] of cases) {
     const r = queueRow(wt({ readiness: { ...ready, ...reading }, mergeServed: true }));
     assert.deepEqual([r.key, r.label, r.tone, r.action], [key, label, tone, "land"], label);
-    assert.equal(r.reason, reading.reason);
-    assert.notEqual(r.label, "Ready");
+    assert.equal(r.reason, reason);
+    assert.notEqual(r.label, "Ready to land");
     // Only a truly ready row counts in "{n} ready".
     assert.notEqual(controlWords([r])!.text, "1 ready");
   }
@@ -57,7 +58,7 @@ test("Landed only while nothing is left: however old, a catch-up merge changes n
   assert.equal(queueRow(wt({ readiness: { ...ready, state: "in-progress", left: "nothing" }, mergeServed: true })).key, "merged");
   // A real new commit: its own reading, Land, and the line saying what the landing left out.
   const again = queueRow(wt({ readiness: { ...ready, landing: { state: "ready", commit: "b".repeat(40) } }, queue: { ...landed, newerCommits: 1 }, mergeServed: true }));
-  assert.deepEqual([again.key, again.label, again.action, again.newer], ["ready", "Ready", "land", "1 newer commit not included"]);
+  assert.deepEqual([again.key, again.label, again.action, again.newer], ["ready", "Ready to land", "land", "1 newer commit not included"]);
   const conflict = queueRow(wt({ readiness: { ...ready, state: "in-progress", conflicts: 1, reason: "Conflicts with master · 1 file" }, queue: { ...landed, newerCommits: 2 }, mergeServed: true }));
   assert.deepEqual([conflict.key, conflict.action, conflict.newer], ["conflicting", "land", "2 newer commits not included"]);
   // An entry with no reading of the branch (the Overseer's row): it did land; real commits past it keep Land.
@@ -108,7 +109,7 @@ test("every row state a branch can read, and whether it offers Land", () => {
   const landing = (state: "ready" | "specs") => ({ state, commit: SHA });
   const cases: [string, Partial<QueueRowInput>, RowKey, boolean][] = [
     ["truly ready", { readiness: { ...ready, landing: landing("ready") } }, "ready", true],
-    ["ready to merge", { readiness: ready }, "ready-to-merge", true],
+    ["clean, not marked done", { readiness: ready }, "not-marked", true],
     ["its specs don't fit", { readiness: { ...ready, landing: landing("specs") } }, "landing-specs", true],
     ["no reading", {}, "no-reading", true],
     ["Git can't read it: an unknown answer keeps Land", { readiness: { ...ready, state: "in-progress", reason: "Git can't read this worktree" } }, "in-progress", true],
@@ -129,15 +130,18 @@ test("every row state a branch can read, and whether it offers Land", () => {
 
 test("a landed entry whose branch has real work, or an unknown answer, reads the branch and keeps Land", () => {
   const landed = q({ state: "landed", landed: { sha: SHA, at: "2026-01-01T00:00:00Z" } as WorktreeQueueInfo["landed"] });
-  const unknown = queueRow(wt({ readiness: { ...ready, state: "in-progress", reason: "Git can't read this worktree" }, queue: landed, mergeServed: true }));
+  const unknown = queueRow(wt({ readiness: { ...ready, state: "in-progress", why: "Git can't read this worktree", reason: "In progress · Git can't read this worktree" }, queue: landed, mergeServed: true }));
   assert.deepEqual([unknown.key, unknown.action], ["in-progress", "land"]);
-  assert.equal(unknown.reason, "Git can't read this worktree");
+  assert.equal(unknown.reason, "Not ready: Git can't read this worktree");
 });
 
-test("a repo the queue doesn't serve: a ready branch counts as ready and reads Ready to merge, with no Land", () => {
-  const r = queueRow(wt({ readiness: ready }));
-  assert.deepEqual([r.key, r.label, r.action], ["ready", "Ready to merge", "none"]);
-  assert.equal(controlWords([r])!.text, "1 ready");
+test("a repo the queue doesn't serve: a marked branch reads Done and counts as done; an unmarked one reads Not marked done; neither has Land", () => {
+  const r = queueRow(wt({ readiness: { ...ready, landing: { state: "ready", commit: SHA } } }));
+  assert.deepEqual([r.key, r.label, r.tone, r.action], ["done", "Done", "success", "none"]);
+  assert.equal(controlWords([r])!.text, "1 done");
+  const n = queueRow(wt({ readiness: ready }));
+  assert.deepEqual([n.key, n.label, n.tone, n.action, n.reason], ["not-marked", "Not marked done", "neutral", "none", "Not ready: its chat hasn't marked it done"]);
+  assert.equal(controlWords([n])!.text, "1 worktree");
 });
 
 test("only drafts left: the row shows the drafts, never the commits' size", () => {
@@ -158,14 +162,14 @@ test("uncommitted files: Uncommitted, no Land, says how many", () => {
   assert.match(r.detail!, /3 files not committed/);
 });
 
-test("a repo the queue doesn't serve: Ready to merge, no line, never Land, Set Up Queue nor the queue's words", () => {
+test("a repo the queue doesn't serve: a marked branch reads Done, no line, never Land, Set Up Queue nor the queue's words", () => {
   // Off the Projects list (no mergeProject), listed with no merge setup, listed and set up with its queue switched
   // off, or a listed project with checks but no mergeServed (the server's answer wins): Land keys on mergeServed alone.
   const listed = { id: "prj_1", root: "/r", target: "main", review: false };
   for (const x of [{}, { mergeProject: { ...listed, checks: "unset" as const } }, { mergeProject: { ...listed, checks: "declared" as const, off: true as const } }, { mergeProject: { ...listed, checks: "declared" as const } }]) {
     const r = queueRow(wt({ readiness: { ...ready, landing: { state: "ready", commit: SHA } }, place: { target: "main" }, ...x }));
-    assert.equal(r.key, "ready");
-    assert.equal(r.label, "Ready to merge");
+    assert.equal(r.key, "done");
+    assert.equal(r.label, "Done");
     assert.equal(r.tone, "success");
     assert.equal(r.reason, undefined);
     assert.equal(r.action, "none");
@@ -179,7 +183,7 @@ test("a repo the queue doesn't serve: Ready to merge, no line, never Land, Set U
   assert.equal(queueRow(wt({ readiness: { ...ready, dirtyCount: 1 }, mergeServed: true })).reason, "Commit it in its chat, then Land.");
   assert.equal(queueRow(wt({ readiness: { ...ready, noCommits: true } })).key, "no-commits");
   assert.equal(queueRow(wt({ status: "merged" })).key, "merged");
-  assert.deepEqual(controlWords([queueRow(wt({ readiness: ready }))]), { text: "1 ready", n: 1, dot: "ok" });
+  assert.deepEqual(controlWords([queueRow(wt({ readiness: { ...ready, landing: { state: "ready", commit: SHA } } }))]), { text: "1 done", n: 1, dot: "ok" });
 });
 
 test("queued: its place, its estimates, Remove from Queue; a newer commit is said", () => {
@@ -239,7 +243,7 @@ test("landed: the sha it landed as and the merge thread's note", () => {
 });
 
 test("a cancelled entry reads as the worktree again", () => {
-  assert.equal(queueRow(wt({ readiness: ready, queue: q({ state: "cancelled" }) })).key, "ready");
+  assert.equal(queueRow(wt({ readiness: ready, queue: q({ state: "cancelled" }) })).key, "not-marked");
 });
 
 test("notes: the operator's replaces the thread's; the others follow", () => {
@@ -441,7 +445,7 @@ test("a needs-fix row at its sent-back commit has no Land anywhere: no Land butt
 test("the same branch after a new commit, finished, reads Ready with Land", () => {
   const r = queueRow(sentBack({ readiness: { ...ready, landing: { state: "ready", commit: NEW } } }));
   assert.equal(r.key, "ready");
-  assert.equal(r.label, "Ready");
+  assert.equal(r.label, "Ready to land");
   assert.equal(r.action, "land");
   assert.deepEqual(rowButtons(r), ["Land"]);
   assert.equal(r.detail, NEW.slice(0, 7), "Land pins the new commit");
@@ -559,7 +563,7 @@ test("a Ready row's chip is its chat's readiness reading, in the Worktrees rows'
     { id: "top", path: "/s/top.jsonl", readiness: { trees: [{ path: "/w", branch: "feat/x", state: "waiting-approval" }], since: 0 } },
     { id: "wk", path: "/s/wk.jsonl", workerSession: true, workerOf: { id: "top", path: "/s/top.jsonl" } },
   ] as never;
-  assert.equal(readyRowChip({ ...r, session: "wk" }, chatTreesOf("wk", sessions)).label, "Waiting for your OK");
+  assert.equal(readyRowChip({ ...r, session: "wk" }, chatTreesOf("wk", sessions)).label, "Not marked done");
   assert.equal(chatTreesOf("nobody", sessions), undefined);
 });
 

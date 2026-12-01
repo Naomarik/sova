@@ -48,7 +48,8 @@ beforeEach(() => {
       return { id, path, cwd: project, title: `Session ${id}`, lastActiveAt: 1, ...summaries.get(path), ...summaryOver } as SessionSummary;
     },
     async readiness() {
-      return readinessState ? ({ trees: [{ path: project, branch: "feat/x", state: readinessState }], since: 0 } as unknown as SessionSummary["readiness"]) : undefined;
+      // "ready" stands for a branch its chat marked done whose facts hold (Ready to land): what branch-ready reads.
+      return readinessState ? ({ trees: [{ path: project, branch: "feat/x", state: readinessState, ...(readinessState === "ready" ? { landing: { state: "ready", commit: "h" } } : {}) }], since: 0 } as unknown as SessionSummary["readiness"]) : undefined;
     },
     async sessions() {
       return [];
@@ -256,7 +257,7 @@ describe("showing an offer", () => {
     await refused(show(id, "bad"), /not an offer in this project's/);
     await refused(show(id, "captain"), /Only another chat shows/);
     readinessState = "in-progress";
-    await refused(show(id, "ready"), /ready to merge/);
+    await refused(show(id, "ready"), /Ready to land or Done/);
     readinessState = "ready";
     assert.equal((await show(id, "ready")).state, "open");
     assert.equal((await offers.sessionOffers(id, project)).cards.length, 1, "only the one that showed was recorded");

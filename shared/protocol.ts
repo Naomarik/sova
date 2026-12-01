@@ -5368,8 +5368,20 @@ export interface WorktreeReadiness {
   /** Readable, unmerged, and no commit of its own past its base (what "no commits yet" says,
       whatever the state): the row has no Review Changes (§chat.changes/entry). Absent otherwise. */
   noCommits?: true;
-  /** Ready to land at its head commit, or Landing specs (§chat.worktrees/ready-to-land). Absent otherwise. */
+  /** Ready to land at its head commit, or Landing specs (§chat.worktrees/ready-to-land): only where the merge queue serves
+      the repo, and only for a branch its chat marked done (`mark`). Absent otherwise. */
   landing?: WorktreeLanding;
+  /** The chat's done mark (`worktree done`), while it holds for this branch: set at its head, or at an older commit with
+      only catch-up merges of the target since (`carried`). A commit of real work takes it back. Additive. */
+  mark?: { commit: string; at: number; unchecked?: string; carried?: true };
+  /** Marked, its own facts hold, and no merge queue serves the repo (or it is switched off): "Done", with no Land.
+      Additive. */
+  done?: true;
+  /** A branch with work of its own that is neither Ready to land nor Done: the one thing that keeps it, in plain
+      lowercase words ("its chat hasn't marked it done", "1 uncommitted file", "its spec drafts don't fit"). Additive. */
+  notReady?: string;
+  /** The chat's other work, for a muted note on the row: it never keeps the branch from Ready to land. Additive. */
+  chat?: { openQuestions?: number; running?: true; workers?: number };
   /** This worktree changes automatic cleanup and no rehearsal passed at its head today: Land reads Rehearsal needed, disabled (§app.merge-queue/approve). */
   rehearsal?: true;
   /** A setup branch: its dry run at its head (never an older commit's as current). `landing` stays while one is
@@ -5378,7 +5390,7 @@ export interface WorktreeReadiness {
   /** The chat's newest check run (test run, typecheck, build) as readiness read it, with the branch head it ran at
       (`commit`, when known). One at an older commit than the head never blocks the head: `why` names its commit.
       Additive. */
-  lastCheck?: { commit?: string; at: number; ok: boolean; what?: string; failed?: string };
+  lastCheck?: { commit?: string; at: number; ok: boolean; what?: string; failed?: string; /** Sova couldn't tell which worktree it ran in: it stands for every branch of the chat until a run of its kind here replaces it. Additive. */ unplaced?: true };
   /** The shared answer (§chat.worktrees/nothing-left): "nothing" left to land, or only spec "drafts" not proved landed.
       Absent: work is left, or it can't tell. */
   left?: "nothing" | "drafts";

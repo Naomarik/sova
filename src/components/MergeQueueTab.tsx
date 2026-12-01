@@ -2,7 +2,7 @@ import { createContext, createEffect, createMemo, createSignal, For, on, onClean
 import { MergeThreadCard, QueueHistory, ReviewerLinks, ReviewRunningButton } from "./MergeQueueChats";
 import type { ChatRef } from "../lib/merge-chat";
 import { relativeTime } from "../lib/format";
-import { headWhen, mins, notesOf, readyFactsWords, readyRowChip, unattributedWhy, WAITING_RULING_LINE, sentence, pausedTitle, pushedWords, queueStateChip, runProgress, short, waitingHead, type MergeEntry, type MergeQueueView, needsYouOf, withItsChat } from "../lib/merge-queue";
+import { headWhen, mins, notesOf, readyFactsWords, readyParts, readyRowChip, readyRowLines, unattributedWhy, WAITING_RULING_LINE, sentence, pausedTitle, pushedWords, queueStateChip, runProgress, short, waitingHead, type MergeEntry, type MergeQueueView, needsYouOf, withItsChat } from "../lib/merge-queue";
 import { DECISION_LABEL, openDecision, STANDING_LINE, standingWords } from "../lib/merge-standing";
 import { answerEntry, cancelEntry, landBranch, type LandOptions, mergeChanged, mergeFeed, pauseQueue, readQueue, resumeQueue } from "../lib/merge-queue-client";
 import { createPoll } from "../lib/poll";
@@ -19,7 +19,7 @@ import { offParts } from "../lib/queue-switch";
 import { TurnOnButton } from "./settings/QueueSwitch";
 import { createSetupPoll, SetupChatButton, SetupChatState, SetupNotSetUp, type SetupPoll } from "./SetupChat";
 import { Banner, Icon } from "./ui";
-import { createLandConfirm, LandConfirms, LandSplit, QueueChip, UnclearChecks } from "./WorktreesModal";
+import { createLandConfirm, LandConfirms, LandSplit, MarkLinesView, QueueChip, UnclearChecks } from "./WorktreesModal";
 import { createDiscard } from "./DiscardBranch";
 import { discardMenuLine } from "../lib/discard-branch";
 import type { LandHow, MergeReady, TargetBroken } from "../../shared/merge-queue";
@@ -545,11 +545,29 @@ function queueTabs(projectId: string, v: () => MergeQueueView, onHost: boolean, 
       get empty() {
         return `${queueFact(v())} A finished branch shows here until you land it.`;
       },
-      panel: () => (
-        <ul class="list mq-list">
-          <For each={v().ready}>{(r) => <ReadyRow projectId={projectId} root={v().root} target={v().target} how={v().settings?.how?.effective} ready={r} review={v().review} waitingId={(v().trialsWaiting ?? []).find((w) => w.branch === r.branch)?.id} chatOf={chatOf} treesOf={treesOf} onChanged={onChanged} />}</For>
-        </ul>
-      ),
+      panel: () => {
+        // Branches their chats marked done first; the rest under "Not marked done" (no heading when there are none).
+        const parts = () => readyParts(v().ready);
+        const row = (r: MergeReady) => <ReadyRow projectId={projectId} root={v().root} target={v().target} how={v().settings?.how?.effective} ready={r} review={v().review} waitingId={(v().trialsWaiting ?? []).find((w) => w.branch === r.branch)?.id} chatOf={chatOf} treesOf={treesOf} onChanged={onChanged} />;
+        const headId = `mq-not-marked-${projectId}`;
+        return (
+          <>
+            <Show when={parts().marked.length}>
+              <ul class="list mq-list">
+                <For each={parts().marked}>{row}</For>
+              </ul>
+            </Show>
+            <Show when={parts().unmarked.length}>
+              <div class="list-group-label mq-group-label" id={headId}>
+                Not marked done <span class="text-num">{parts().unmarked.length}</span>
+              </div>
+              <ul class="list mq-list" aria-labelledby={headId}>
+                <For each={parts().unmarked}>{row}</For>
+              </ul>
+            </Show>
+          </>
+        );
+      },
     },
     {
       id: "needs-you",
@@ -1291,6 +1309,8 @@ function ReadyRow(props: { projectId: string; root: string; target?: string; how
   // The chip is the branch's chat's own readiness reading (Land's offer doesn't rest on it: the row is Ready to land,
   // not approved, by git's reading of the branch).
   const chip = () => readyRowChip(r(), r().session ? props.treesOf?.(r().session!) : undefined);
+  // The chat's say-so apart from the code's facts, the one "Not ready" reason, and the quiet note on its other work.
+  const lines = () => readyRowLines(r(), r().session ? props.treesOf?.(r().session!) : undefined);
   const when = () => headWhen(r().headAt);
   // A setup branch's dry run at this head (§app.merge-queue/dry-runs): its chip, line and actions; never an older one's.
   const dry = (): BranchDryRun | undefined => (r().dryRun && r().dryRun!.commit === r().commit ? r().dryRun : undefined);
@@ -1324,6 +1344,15 @@ function ReadyRow(props: { projectId: string; root: string; target?: string; how
           </span>
         </p>
         <BranchSummaryView summary={r().summary} projectId={props.projectId} branch={r().branch} />
+        <Show when={lines()}>
+          {(m) => (
+            <>
+              <MarkLinesView mark={m()} class="list-meta" />
+              <Show when={m().notReady}>{(n) => <p class="list-meta">{n()}</p>}</Show>
+              <Show when={m().note}>{(n) => <p class="list-meta text-muted">{n()}</p>}</Show>
+            </>
+          )}
+        </Show>
         <Show when={dry()}>
           {(d) => <DryRunLines dryRun={d()} target={target()} chatTitle={(id) => props.chatOf?.(id)?.title} seeChecks={d().run ? mergeRunHref(props.projectId, d().run!) : undefined} />}
         </Show>

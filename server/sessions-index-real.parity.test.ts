@@ -97,7 +97,7 @@ if (chosen.kind === "skip") {
     gone: async () => null as never,
     treeStamp: () => null,
     inputsStamp: () => null,
-    finished: () => "off" as never,
+    
     drafts: () => undefined,
     draftsHash: () => undefined,
     docsPreview: undefined,

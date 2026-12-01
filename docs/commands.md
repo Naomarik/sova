@@ -13,9 +13,9 @@ up here. `server/commands-inventory.test.ts` holds all of it, exact both ways. T
 
 | What | Count |
 | --- | ---: |
-| Routes registered | 721 |
-| Routes a catalogue entry points at | 251 |
-| Catalogue entries | 325 |
+| Routes registered | 722 |
+| Routes a catalogue entry points at | 252 |
+| Catalogue entries | 326 |
 | Class: Peer protocol | 54 |
 | Class: Auth | 8 |
 | Class: Share pages | 0 |
@@ -99,6 +99,7 @@ up here. `server/commands-inventory.test.ts` holds all of it, exact both ways. T
 | `session.worktree.retirement` | Retired and Held Worktrees | looks | `GET /api/worktrees/retirement` | sessions |
 | `session.worktree.remove` | Remove Finished Worktree | changes | `POST /api/worktrees/remove` | sessions |
 | `session.worktree.restore` | Restore Retired Worktree | changes | `POST /api/worktrees/restore` | sessions |
+| `session.worktree.mark` | Mark Branch Done | changes | `POST /api/worktrees/mark` | sessions |
 | `session.diff.summary` | Show Changes | looks | `GET /api/diff/summary` | sessions |
 | `session.job.list` | List Background Jobs | looks | `GET /api/sessions/jobs` | sessions |
 | `session.job.stop` | Stop Background Job | changes | `POST /api/sessions/jobs/stop` | sessions |
@@ -1208,6 +1209,7 @@ Approving a schedule or a draft spec, the Overseer's permits and their revoke: a
 | `GET /api/usage/time` | sessions | `usage.time` |
 | `GET /api/usage/today` | sessions | `usage.today` |
 | `POST /api/workers/resume` | sessions | `worker.resume` |
+| `POST /api/worktrees/mark` | sessions | `session.worktree.mark` |
 | `POST /api/worktrees/remove` | sessions | `session.worktree.remove` |
 | `POST /api/worktrees/restore` | sessions | `session.worktree.restore` |
 | `GET /api/worktrees/retirement` | sessions | `session.worktree.retirement` |

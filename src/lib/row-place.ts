@@ -87,6 +87,12 @@ export const ROW_SOVA_WORDS: readonly string[] = [
   "Draft",
   "restart pending",
   ...(["merged", "stale", "in-progress", "blocked", "ready", "waiting-approval", "removed"] as const).map(readinessWord),
+  // A tree's mark words in the badge's title, and the words it used before the mark.
+  "ready to land",
+  "landing specs",
+  "done",
+  "ready to merge",
+  "waiting for your OK",
   // The host mark's state words, on the same meta line with the same dot (src/lib/mesh-details.ts).
   ...(["read-only", "display", "update", "down", "refused", "hidden"] as const).map((reading) => hostTone(reading).word!),
 ];

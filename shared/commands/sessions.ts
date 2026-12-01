@@ -767,6 +767,23 @@ export const SESSION_ENTRIES: CommandEntry[] = [
     meshNeed: "sessions",
   },
   {
+    id: "session.worktree.mark",
+    label: "Mark Branch Done",
+    summary: "A chat marks its own branch done at its head commit, or takes the mark back, as the worktree tool's done and undone do: only the chat that owns the branch, by its own key. The mark approves nothing; Land stays the user's.",
+    effect: "changes",
+    params: {
+      action: { type: "string", description: "done or undone", in: "body", enum: ["done", "undone"], required: true },
+      path: { type: "string", description: "The worktree's folder", in: "body", required: true },
+      branch: { type: "string", description: "The branch's name", in: "body", required: true },
+      commit: { type: "string", description: "The full head commit the chat read", in: "body", required: true },
+      unchecked: { type: "string", description: "done: what the chat didn't verify, one line", in: "body" },
+    },
+    route: { method: "POST", path: "/api/worktrees/mark" },
+    sessionKey: null,
+    sessionFile: "never",
+    meshNeed: "sessions",
+  },
+  {
     id: "session.diff.summary",
     label: "Show Changes",
     summary: "The files a session's worktree, commit, merge or dirty folder changed, as the changes viewer lists them.",

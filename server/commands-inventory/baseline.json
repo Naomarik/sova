@@ -655,6 +655,7 @@
     "POST /api/voice/warm": {"need":"admin","is":"opted-out"},
     "POST /api/workers/resume": {"need":"sessions","is":"command","ids":["worker.resume"]},
     "POST /api/worktrees/cleanup": {"need":"sessions","is":"page-plumbing"},
+    "POST /api/worktrees/mark": {"need":"sessions","is":"command","ids":["session.worktree.mark"]},
     "POST /api/worktrees/remove": {"need":"sessions","is":"command","ids":["session.worktree.remove"]},
     "POST /api/worktrees/restore": {"need":"sessions","is":"command","ids":["session.worktree.restore"]},
     "PUT /api/baton/settings": {"need":"sessions","is":"opted-out"},

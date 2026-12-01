@@ -351,8 +351,9 @@ test("vis_guide: tour returns the core alone, and each named part returns its ow
 	const tourLine = VIS_INSTRUCTIONS.split("\n").find((line) => line.startsWith("- tour: "))!;
 	for (const part of parts) assert.ok(tourLine.includes(`\`${part}\``), `the catalogue's tour line names ${part}`);
 	for (const word of ["signin", "sites", "sova", "sharing", "tour-other"]) assert.throws(() => visGuide(word), /No vis kind/, word);
-	// The core stays short enough for a cheap model to carry: about 3,000 tokens at ~4.44 chars per token.
-	assert.ok(core.length <= 13_500, `the core is ${core.length} chars`);
+	// The core stays short enough for a cheap model to carry: about 3,000 tokens at ~4.44 chars per token (13,600: it
+	// also holds the few facts only record_tour's declaration carried before it became a stub pointing here).
+	assert.ok(core.length <= 13_600, `the core is ${core.length} chars`);
 });
 
 test("vis_guide: the tour core opens hands-off, looks before it rehearses, and names when to read each part", () => {
@@ -377,7 +378,7 @@ test("vis_guide: the tour core opens hands-off, looks before it rehearses, and n
 		assert.match(core, new RegExp(`\`${part}\` only (when|for)`), `the core says when to read ${part}`);
 		assert.match(visGuide(part), /^Read this only when /m, `${part} says when to read it`);
 	}
-	assert.ok(core.length <= 13_500, `the core is ${core.length} chars, over its cap`);
+	assert.ok(core.length <= 13_600, `the core is ${core.length} chars, over its cap`);
 });
 
 test("spec: a registered minor mode, composed after align and never bridged", () => {

@@ -2,7 +2,7 @@
 // coordinator's card or one page, pass words on); its guide is vis's (`vis_guide {kind:"lookbook"}`). A design
 // session's: `design_stream` (the page, whole, in parts or as edits), `design_page` (its draft read back) and
 // `design_hand_in` (it is done: the page is checked here).
-import type { HEntry, ToolResult, ToolSpec } from "../../shared/harness";
+import type { HEntry, ToolCtx, ToolResult, ToolSpec } from "../../shared/harness";
 import { DESIGN_ASK_ABOVE, DESIGN_BATCH_MAX, DESIGN_TOOL, designDirectionLine, isDesignLabel, type DesignNote } from "../../shared/design";
 import { coordinatorCard, skillsChanged, tellCoordinator } from "./coordinator";
 import { createRun } from "./setup";
@@ -24,6 +24,7 @@ import { applyEdits, type Edit } from "./edits";
 import { pageSize, pickVersions, versionCount, versionHeading } from "./versions";
 import { chatTmpDir, pagePathFor, type PageReader } from "./page-paths";
 import { lookAtDesignPage, recheckViews, viewsLineFor } from "./views";
+import { Refusal, withRules, type GuideRef } from "../vis-tool-rules";
 
 export { applyEdits };
 
@@ -38,117 +39,134 @@ const say = (text: string, details: unknown = {}): ToolResult => ({ content: [{ 
 const str = (description: string, extra: Record<string, unknown> = {}) => ({ type: "string", description, ...extra });
 const list = (description: string) => ({ type: "array", items: { type: "string" }, description });
 
+/** The Lookbook's declaration: a stub naming its ops; when to open one and what each op and field takes live in
+    vis_guide (lookbook, lookbook-setup, lookbook-passing-on), and a refused call answers with that op's section. */
+export const LOOKBOOK_DESCRIPTION = 'The Lookbook: several models each design one page, side by side. op: start | edit | read | look | tell. Call vis_guide with kind "lookbook" first: when to open one and what each op takes.';
+const LOOKBOOK_OP_RULES: Record<string, GuideRef[]> = {
+  start: [{ file: "lookbook", heading: "Starting" }, { file: "lookbook-setup" }],
+  edit: [{ file: "lookbook-setup", heading: "Changing the card" }],
+  read: [{ file: "lookbook-passing-on", heading: "Reading" }],
+  look: [{ file: "lookbook-passing-on", heading: "Reading" }],
+  tell: [{ file: "lookbook-passing-on", heading: "Passing on" }],
+};
+const plainStr = { type: "string" };
+const plainList = { type: "array", items: { type: "string" } };
+/** The call's op when it is one of the tool's own, else "". */
+const opOf = (params: unknown) => { const op = (params as { op?: unknown } | undefined)?.op; return typeof op === "string" && Object.hasOwn(LOOKBOOK_OP_RULES, op) ? op : ""; };
+
 /** The main chat's Lookbook tool. Nothing they do starts a turn or writes to its context beyond their own results. */
 export function mainDesignTools(parent: () => DesignParent, cwd: () => string): ToolSpec[] {
   return [
     {
       name: "lookbook",
       label: "lookbook",
-      description: `The Lookbook: one page designed by several models side by side. op "start" puts a Lookbook Setup card in the chat (the user finishes it there, up to ${DESIGN_BATCH_MAX} designs), only when the user asked for a Lookbook. op "edit" changes the open Setup card when the user asks for a change after it is up: send only what they asked to change (it never opens a second card and never starts anything); until Start Creative Director anything on it, then until Start on the brief only designers, efforts, styles, layouts, Pair Up/Every Mix and skills (the request's words and images then go to the Creative Director with tell; a skills change Sova tells it itself, so never pass that on). After Start on the brief nothing on it changes, its skills included. It answers with what the card now holds and anything that couldn't change, and why. op "read" without label: while the newest card is still in Setup, what it holds; else the Creative Director's card (the coordinator) and each design's version count. With label, where a design's page is: its latest version, unless label names one ("A11"); several at once with commas ("A11, A16"). Each comes as a header naming the version returned, when it was made and the versions that exist, its size, its views (the screens the page names: tabs, other pages, menus, dialogs), and the path of its saved file; the page itself isn't in the reply, so read the file (with offset and limit, or grep it). op "look" returns one picture of one design: label (and version, or "A11"), view (one of its views by name; none: its first screen) and size ("desktop" or "phone"). op "tell" passes text word for word to the Creative Director. images: paths of pictures to add (a screenshot, a logo), each a PNG, JPEG, WebP or GIF up to 8 MB, from one of three places: directly in /tmp (yours, sandbox or not), Sova's attachments folder, or your own shared folder (any folder below it); a picture elsewhere is refused, so copy it into your shared folder first. On start and edit they join the run itself; on tell they go to the Creative Director. Call vis_guide with kind "lookbook" first.`,
+      description: LOOKBOOK_DESCRIPTION,
       parameters: {
         type: "object",
         properties: {
-          op: str("What to do.", { enum: ["start", "edit", "read", "look", "tell"] }),
-          run: str("edit: the run whose card to change; none: this chat's newest."),
-          brief: str("start: what to design, in the user's words. edit: the request's new words, whole (only before Start Creative Director)."),
-          models: list("start: particular models the user named, as provider/modelId. edit: designers to add."),
-          removeModels: list("edit: designers to take off, as provider/modelId or the name on the card."),
-          modelGroups: list('start: whole groups the user named, one picker section each: "claude", "gpt", "glm" (Z.ai), "deepseek", "ollama-cloud" (Ollama Cloud) or "ollama" (Ollama on this computer only). edit: groups to add.'),
-          removeModelGroups: list("edit: groups to take off."),
-          efforts: { type: "object", additionalProperties: { type: "string" }, description: 'start or edit: the thinking level the user named per designer, by model ("anthropic/claude-opus-5-5": "high"); "all" for every ticked designer. Only levels they named; none: each designs at low.' },
-          directions: list("start: style names the user named. edit: styles to tick."),
-          removeDirections: list("edit: styles to untick."),
-          layouts: list('start: layout names the user named ("a compact and a bento version"); none unless they named some. edit: layouts to tick.'),
-          removeLayouts: list("edit: layouts to untick."),
-          combine: str("edit: how styles and layouts mix: pair (Pair Up) or every (Every Mix).", { enum: ["pair", "every"] }),
-          coordinator: str("start or edit: the model id for the Creative Director (the coordinator), only when the user named one. edit: only before Start Creative Director."),
-          skills: list("start: design skills the user named for this Lookbook, each a skill's name (this project's skills are found by name) or a folder holding SKILL.md (an absolute or ~ path). None loads by itself: with none named, pass none. edit: skills to add, until Start on the brief; after Start Creative Director one not found is only named in the result."),
-          removeSkills: list("edit: skills to take off, by name, until Start on the brief."),
-          images: list("start, edit or tell: the paths of pictures to add (see the allowed places above)."),
-          removeImages: list("edit: images to take off this run, by their names (img-1); they stay in the chat's images."),
-          label: str('read: the page to locate: a design\'s label ("A") for its latest version, a label with a version number ("A11") for that version, or several separated by commas ("A11, A16"). You get each page\'s file path and size, not its text. look: one design\'s label ("A"), or with a version number ("A11").'),
-          version: { type: "integer", description: "look: the version to picture, when label doesn't name one; none: the latest." },
-          view: str("look: one of the page's views, by the name a read lists (\"Deploy\"); none: the screen it opens on."),
-          size: str("look: the width to picture it at.", { enum: ["desktop", "phone"] }),
-          text: str("tell: the words to pass on, exactly as the user said them."),
+          op: { type: "string", enum: ["start", "edit", "read", "look", "tell"] },
+          run: plainStr,
+          brief: plainStr,
+          models: plainList,
+          removeModels: plainList,
+          modelGroups: plainList,
+          removeModelGroups: plainList,
+          efforts: { type: "object", additionalProperties: { type: "string" } },
+          directions: plainList,
+          removeDirections: plainList,
+          layouts: plainList,
+          removeLayouts: plainList,
+          combine: { type: "string", enum: ["pair", "every"] },
+          coordinator: plainStr,
+          skills: plainList,
+          removeSkills: plainList,
+          images: plainList,
+          removeImages: plainList,
+          label: plainStr,
+          version: { type: "integer" },
+          view: plainStr,
+          size: { type: "string", enum: ["desktop", "phone"] },
+          text: plainStr,
         },
         required: ["op"],
       },
-      async execute(toolCallId, params: LookbookParams, _signal, _update, ctx) {
-        const p = parent();
-        const shared = sharedFolderFor(p.sessionId);
-        const places = imagePlacesLine(shared);
-        // A /tmp path is read where this chat's own tools wrote it: its sandbox's tmp when it has one.
-        const pictures = { shared, chatTmp: await chatTmpDir(p.sessionId) };
-        if (params?.op === "start") {
-          const run = await createRun(p, cwd(), { ...params, skills: skillNamesOf(params.skills) });
-          // The user's attached images join this run's own images: Setup shows them, and the Creative Director sees them first.
-          const paths = pathsOf(params.images);
-          // Never fails the call: the card is already up, and a retry would open a second one.
-          let added: { names: string[]; refused: string[] } | null = null;
-          let failed = "";
-          if (paths.length) {
-            try {
-              added = await ownImages(p, paths, pictures);
-              // On the run itself, so one the chat already had belongs to it too, and Setup has them from its first frame.
-              if (added.names.length) changeDesigns(p.sessionId, (s) => void (s.runs.find((r) => r.id === run.id)!.images = added!.names));
-            } catch (err) {
-              failed = ` The card is up, but the attached images couldn't be added (${err instanceof Error ? err.message : String(err)}): ask the user to paste them into the Creative Director's box. Don't start another card.`;
-            }
-          }
-          // Efforts the user named: through the same change every later edit makes.
-          let effortNotes: string[] = [];
-          const efforts = effortsOf(params.efforts);
-          if (efforts) {
-            try {
-              effortNotes = editNotes((await editSetup(p.sessionId, run.id, { efforts }, editDeps(p, pictures, cwd()))).text);
-            } catch (err) {
-              effortNotes = [err instanceof Error ? err.message : String(err)];
-            }
-          }
-          const picked = run.setup.models.filter((m) => m.design).length;
-          const skills = run.skills?.length ? ` Design skills: ${run.skills.map((k) => k.name).join(", ")}.` : "";
-          const missing = run.skillsMissing?.length ? ` Not found: ${run.skillsMissing.map((m) => m.asked).join(", ")}; the Creative Director asks the user about ${run.skillsMissing.length === 1 ? "it" : "them"} on the brief.` : "";
-          const imagesLine = added ? (added.names.length ? ` Images: ${added.names.join(", ")} joined the run.` : "") + (added.refused.length ? ` ${added.refused.join(" ")} ${places}` : "") : "";
-          const left = leftOutLine(run);
-          const effortLine = effortNotes.length ? ` Effort not set: ${effortNotes.join(" ")}` : "";
-          return say(`The Setup card is on screen (run ${run.id}${picked ? `, ${picked} models ticked` : ""}).${skills}${missing}${imagesLine}${effortLine}${left}${failed} The user finishes it there and starts the run; above ${DESIGN_ASK_ABOVE} designs Sova asks them first. If they ask you for a change while it is up, make it with op edit; otherwise nothing more is needed from you.`, { designCard: { runId: run.id } });
-        }
-        if (params?.op === "edit") {
-          const delta = deltaOf(params);
-          if (!Object.keys(delta).length) throw new Error("edit needs what to change: only what the user asked to change.");
-          let out;
-          try {
-            out = await editSetup(p.sessionId, typeof params.run === "string" && params.run ? params.run : undefined, delta, editDeps(p, pictures, cwd()));
-          } catch (err) {
-            if (err instanceof SetupRefused) throw new Error(err.message);
-            throw err;
-          }
-          const refusedImages = out.text.includes("wasn't added:") ? `\n\n${places}` : "";
-          // Its result names the card, so the card moves down to this call, under the chat's change.
-          return say(`${out.text}${refusedImages}`, { designCard: { runId: out.run.id } });
-        }
-        if (params?.op === "read") {
-          if (params.label) return say(await readDesignPages(p.sessionId, params.label, ctx ? { sessionId: ctx.sessionId } : undefined, p));
-          const newest = viewOf(p.sessionId).runs.at(-1);
-          if (newest?.phase === "setup") return say(setupSummary(p.sessionId, newest));
-          const card = coordinatorCard(p.sessionId);
-          const lines = viewOf(p.sessionId).designs.map((d) => `${d.label} · ${designDirectionLine(d)} · ${d.model} · ${d.status}${d.removed ? " (removed)" : ""} · ${versionCount(d)}`);
-          return say([card?.card || "The Creative Director has no card yet.", lines.length ? `Designs:\n${lines.join("\n")}` : ""].filter(Boolean).join("\n\n"));
-        }
-        if (params?.op === "look") return lookAtOne(p, params);
-        if (params?.op === "tell") {
-          const paths = pathsOf(params.images);
-          if (!params.text?.trim() && !paths.length) throw new Error("tell needs the text to pass on, or images.");
-          // By reference: the pictures go straight into the chat's set, and only their names reach anyone's memory.
-          const added = paths.length ? await ownImages(p, paths, pictures) : { line: "", names: [], refused: [] };
-          await tellCoordinator(p, [params.text?.trim(), added.line].filter(Boolean).join("\n\n"), `tell:${toolCallId}`, added.names);
-          return say(added.line ? `Passed on. ${added.line}${added.refused.length ? `\n${places}` : ""}` : "Passed on.");
-        }
-        throw new Error('op must be "start", "edit", "read", "look" or "tell".');
-      },
+      execute: withRules(lookbookExecute, (params) => (opOf(params) ? `op ${opOf(params)}` : "lookbook"), (params) => LOOKBOOK_OP_RULES[opOf(params)] ?? [{ file: "lookbook", heading: "Starting" }]),
     },
   ];
+
+  async function lookbookExecute(toolCallId: string, params: LookbookParams, _signal?: AbortSignal, _update?: unknown, ctx?: ToolCtx): Promise<ToolResult> {
+    const p = parent();
+    const shared = sharedFolderFor(p.sessionId);
+    const places = imagePlacesLine(shared);
+    // A /tmp path is read where this chat's own tools wrote it: its sandbox's tmp when it has one.
+    const pictures = { shared, chatTmp: await chatTmpDir(p.sessionId) };
+    if (params?.op === "start") {
+      const run = await createRun(p, cwd(), { ...params, skills: skillNamesOf(params.skills) });
+      // The user's attached images join this run's own images: Setup shows them, and the Creative Director sees them first.
+      const paths = pathsOf(params.images);
+      // Never fails the call: the card is already up, and a retry would open a second one.
+      let added: { names: string[]; refused: string[] } | null = null;
+      let failed = "";
+      if (paths.length) {
+        try {
+          added = await ownImages(p, paths, pictures);
+          // On the run itself, so one the chat already had belongs to it too, and Setup has them from its first frame.
+          if (added.names.length) changeDesigns(p.sessionId, (s) => void (s.runs.find((r) => r.id === run.id)!.images = added!.names));
+        } catch (err) {
+          failed = ` The card is up, but the attached images couldn't be added (${err instanceof Error ? err.message : String(err)}): ask the user to paste them into the Creative Director's box. Don't start another card.`;
+        }
+      }
+      // Efforts the user named: through the same change every later edit makes.
+      let effortNotes: string[] = [];
+      const efforts = effortsOf(params.efforts);
+      if (efforts) {
+        try {
+          effortNotes = editNotes((await editSetup(p.sessionId, run.id, { efforts }, editDeps(p, pictures, cwd()))).text);
+        } catch (err) {
+          effortNotes = [err instanceof Error ? err.message : String(err)];
+        }
+      }
+      const picked = run.setup.models.filter((m) => m.design).length;
+      const skills = run.skills?.length ? ` Design skills: ${run.skills.map((k) => k.name).join(", ")}.` : "";
+      const missing = run.skillsMissing?.length ? ` Not found: ${run.skillsMissing.map((m) => m.asked).join(", ")}; the Creative Director asks the user about ${run.skillsMissing.length === 1 ? "it" : "them"} on the brief.` : "";
+      const imagesLine = added ? (added.names.length ? ` Images: ${added.names.join(", ")} joined the run.` : "") + (added.refused.length ? ` ${added.refused.join(" ")} ${places}` : "") : "";
+      const left = leftOutLine(run);
+      const effortLine = effortNotes.length ? ` Effort not set: ${effortNotes.join(" ")}` : "";
+      return say(`The Setup card is on screen (run ${run.id}${picked ? `, ${picked} models ticked` : ""}).${skills}${missing}${imagesLine}${effortLine}${left}${failed} The user finishes it there and starts the run; above ${DESIGN_ASK_ABOVE} designs Sova asks them first. If they ask you for a change while it is up, make it with op edit; otherwise nothing more is needed from you.`, { designCard: { runId: run.id } });
+    }
+    if (params?.op === "edit") {
+      const delta = deltaOf(params);
+      if (!Object.keys(delta).length) throw new Refusal("edit needs what to change: only what the user asked to change.");
+      let out;
+      try {
+        out = await editSetup(p.sessionId, typeof params.run === "string" && params.run ? params.run : undefined, delta, editDeps(p, pictures, cwd()));
+      } catch (err) {
+        if (err instanceof SetupRefused) throw new Error(err.message);
+        throw err;
+      }
+      const refusedImages = out.text.includes("wasn't added:") ? `\n\n${places}` : "";
+      // Its result names the card, so the card moves down to this call, under the chat's change.
+      return say(`${out.text}${refusedImages}`, { designCard: { runId: out.run.id } });
+    }
+    if (params?.op === "read") {
+      if (params.label) return say(await readDesignPages(p.sessionId, params.label, ctx ? { sessionId: ctx.sessionId } : undefined, p));
+      const newest = viewOf(p.sessionId).runs.at(-1);
+      if (newest?.phase === "setup") return say(setupSummary(p.sessionId, newest));
+      const card = coordinatorCard(p.sessionId);
+      const lines = viewOf(p.sessionId).designs.map((d) => `${d.label} · ${designDirectionLine(d)} · ${d.model} · ${d.status}${d.removed ? " (removed)" : ""} · ${versionCount(d)}`);
+      return say([card?.card || "The Creative Director has no card yet.", lines.length ? `Designs:\n${lines.join("\n")}` : ""].filter(Boolean).join("\n\n"));
+    }
+    if (params?.op === "look") return lookAtOne(p, params);
+    if (params?.op === "tell") {
+      const paths = pathsOf(params.images);
+      if (!params.text?.trim() && !paths.length) throw new Refusal("tell needs the text to pass on, or images.");
+      // By reference: the pictures go straight into the chat's set, and only their names reach anyone's memory.
+      const added = paths.length ? await ownImages(p, paths, pictures) : { line: "", names: [], refused: [] };
+      await tellCoordinator(p, [params.text?.trim(), added.line].filter(Boolean).join("\n\n"), `tell:${toolCallId}`, added.names);
+      return say(added.line ? `Passed on. ${added.line}${added.refused.length ? `\n${places}` : ""}` : "Passed on.");
+    }
+    throw new Refusal('op must be "start", "edit", "read", "look" or "tell".');
+  }
 }
 
 type LookbookParams = { op?: string; run?: unknown; brief?: string; models?: string[]; removeModels?: unknown; modelGroups?: string[]; removeModelGroups?: unknown; efforts?: unknown; directions?: string[]; removeDirections?: unknown; layouts?: string[]; removeLayouts?: unknown; combine?: unknown; coordinator?: string; skills?: unknown; removeSkills?: unknown; images?: unknown; removeImages?: unknown; label?: string; version?: unknown; view?: unknown; size?: unknown; text?: string };
@@ -238,12 +256,12 @@ export async function readDesignPages(sessionId: string, asked: string, reader?:
 
 /** The main chat's look: one picture of one version of one design, on its first screen or one of its views. */
 async function lookAtOne(p: DesignParent, params: { label?: string; version?: unknown; view?: unknown; size?: unknown }): Promise<ToolResult> {
-  if (!params.label?.trim()) throw new Error('look needs label: a design ("A"), or one of its versions ("A11").');
-  if (params.size !== undefined && params.size !== "desktop" && params.size !== "phone") throw new Error('size is "desktop" or "phone".');
-  if (params.view !== undefined && typeof params.view !== "string") throw new Error("view is a view's name, as a read lists it.");
-  if (params.version !== undefined && !(Number.isInteger(params.version) && (params.version as number) > 0)) throw new Error("version is a version's number.");
+  if (!params.label?.trim()) throw new Refusal('look needs label: a design ("A"), or one of its versions ("A11").');
+  if (params.size !== undefined && params.size !== "desktop" && params.size !== "phone") throw new Refusal('size is "desktop" or "phone".');
+  if (params.view !== undefined && typeof params.view !== "string") throw new Refusal("view is a view's name, as a read lists it.");
+  if (params.version !== undefined && !(Number.isInteger(params.version) && (params.version as number) > 0)) throw new Refusal("version is a version's number.");
   const picked = pickVersions(viewOf(p.sessionId).designs, params.label, params.version as number | undefined);
-  if (picked.length > 1) throw new Error("look pictures one design at a time: name one label, such as A or A11.");
+  if (picked.length > 1) throw new Refusal("look pictures one design at a time: name one label, such as A or A11.");
   const x = picked[0]!;
   recheckViews(p, x.d.label, x.v);
   const size: TourSize = params.size === "phone" ? "phone" : "desktop";

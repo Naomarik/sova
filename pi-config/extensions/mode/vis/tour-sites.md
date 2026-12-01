@@ -25,7 +25,7 @@ The project's verified own running copy needs no extra site approval.
 
 1. Use `{kind:"site",origin:"https://example.test"}`.
 2. The user must approve each new exact origin (scheme, host and effective port), loopback included.
-3. Declare extra resource and redirect origins in `sites`.
+3. Declare extra resource and redirect origins in `sites` (a look takes the same `sites` beside its `source`).
 4. A redirect, of the page or of anything it loads, to an origin the tour neither declares nor already requested fails the attempt, naming that origin, even if approved. Add it to `sites`, or use reference text.
 5. A named site other than `localhost` must resolve only to public addresses. A name that points at a private or local address is refused.
 

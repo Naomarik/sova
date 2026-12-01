@@ -69,10 +69,97 @@
  },
  {
   "name": "record_tour",
-  "description": "@f2a84afb9f865e94",
+  "description": "@07f380afe95faf0c",
   "parameters": {
    "type": "object",
-   "properties": "@852078159a752148",
+   "properties": {
+    "op": {
+     "type": "string",
+     "enum": [
+      "look",
+      "dry-run",
+      "record",
+      "status",
+      "cancel",
+      "inspect",
+      "check"
+     ]
+    },
+    "script": {
+     "type": "object"
+    },
+    "tourId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 100
+    },
+    "source": {
+     "type": "object"
+    },
+    "sites": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "signIn": {
+     "type": "object"
+    },
+    "signInRoute": {
+     "type": "string"
+    },
+    "pages": {
+     "type": "array",
+     "maxItems": 10,
+     "items": {
+      "type": "object"
+     }
+    },
+    "credentials": {
+     "type": "object"
+    },
+    "dryRunId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 100
+    },
+    "jobId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 100
+    },
+    "capture": {
+     "type": "string",
+     "maxLength": 124
+    },
+    "verification": {
+     "type": "object",
+     "properties": {
+      "overviewReviewed": {
+       "type": "boolean"
+      },
+      "suspiciousCapturesReviewed": {
+       "type": "array",
+       "maxItems": 672,
+       "items": {
+        "type": "string",
+        "maxLength": 124
+       }
+      },
+      "notes": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 2000
+      }
+     },
+     "required": [
+      "overviewReviewed",
+      "suspiciousCapturesReviewed",
+      "notes"
+     ],
+     "additionalProperties": false
+    }
+   },
    "required": [
     "op"
    ],
@@ -81,7 +168,7 @@
  },
  {
   "name": "show_tour",
-  "description": "Present one complete checked tour edition from this chat. Record and visually check it first; never records on display. Read vis_guide with tour for the workflow.",
+  "description": "Show one of this chat's checked tour editions (tourId, editionId?), only after record_tour's check; it never records. See vis_guide with kind \"tour\".",
   "parameters": {
    "type": "object",
    "properties": {

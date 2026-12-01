@@ -1,0 +1,1 @@
+"Record a real UI tour: look(source, pages, signIn?|signInRoute?, sites?, tourId?, credentials?) → dry-run(script, tourId?, credentials?) → record(dryRunId, credentials?) → inspect(jobId, capture?) → check(jobId, verification); status/cancel(jobId). Call vis_guide with kind \"tour\" first: its rules and script format are required."

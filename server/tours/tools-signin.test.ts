@@ -28,19 +28,21 @@ function runtime(seen: Seen, reply: () => Promise<TourToolJob> = async () => ({ 
     show: async () => tourManifestFixture(),
   };
 }
+/** A refusal's own line: the tool answers it with the op's rules from vis_guide tour after a blank line. */
+const refusal = (e: Error) => { assert.match(e.message, /\n\nThe rules for op dry-run \(vis_guide tour\):\n\n## The script\n/); return e.message.split("\n\nThe rules for ")[0]!; };
 const carries = (v: unknown) => [USER, PASSWORD, CODE].some(x => (typeof v === "string" ? v : JSON.stringify(v)).includes(x));
 afterEach(() => setTourToolRuntime(undefined));
 
 test("a script's signIn names its login boxes by role or test id only, refused by name before the runtime", async () => {
   const seen: Seen = { calls: 0 }; setTourToolRuntime(runtime(seen));
   await assert.rejects(invoke({ op: "dry-run", script: script({ signIn: { ...signIn(), password: { kind: "text", text: PASSWORD } } }) }), (e: Error) => {
-    assert.equal(e.message, "signIn.password must name the box by role or testId, never by text.");
+    assert.equal(refusal(e), "signIn.password must name the box by role or testId, never by text.");
     return true;
   });
   const { submit: _submit, ...noSubmit } = signIn();
   await assert.rejects(invoke({ op: "dry-run", script: script({ signIn: noSubmit }) }), /^Error: signIn needs submit\./);
   await assert.rejects(invoke({ op: "dry-run", script: script({ signIn: { ...signIn(), value: PASSWORD } }) }), (e: Error) => {
-    assert.match(e.message, /^signIn has a field it doesn't take: value\./);
+    assert.match(refusal(e), /^signIn has a field it doesn't take: value\./);
     assert.ok(!carries(e.message));
     return true;
   });
@@ -76,7 +78,7 @@ test("malformed credentials are refused by field and origin, never by value, bef
   ];
   for (const [s, c, pattern] of refusals) {
     await assert.rejects(invoke({ op: "dry-run", script: s, credentials: c }), (e: Error) => {
-      assert.match(e.message, pattern);
+      assert.match(refusal(e), pattern);
       assert.ok(!carries(e.message), e.message);
       return true;
     });
@@ -89,7 +91,7 @@ test("a login value inside the tour itself is refused before anything is written
   const seen: Seen = { calls: 0 }; setTourToolRuntime(runtime(seen));
   const leaky = script({ summary: `Sign in as ${USER} first.` });
   await assert.rejects(invoke({ op: "dry-run", script: leaky, credentials: credentials() }), (e: Error) => {
-    assert.equal(e.message, "A sign-in detail appears in the tour itself (a username that also appears in a route counts). Keep logins only in credentials.");
+    assert.equal(refusal(e), "A sign-in detail appears in the tour itself (a username that also appears in a route counts). Keep logins only in credentials.");
     return true;
   });
   assert.equal(seen.calls, 0);

@@ -35,7 +35,7 @@ On Claude Code they are `mcp__sova__record_tour` and `mcp__sova__show_tour`.
 
 1. Read at most about 10 files of the app's source: its routes list, the area's wording, a summary of its demo data.
    Never read styles or components to guess names or screen fit.
-2. Then one `record_tour {op:"look",source,signIn,pages:[{route,actions?},…]}`: up to 10 pages, `actions` as in a script (one list, or by size).
+2. Then one `record_tour {op:"look",source,sites?,signIn,pages:[{route,actions?},…]}`, each as the script will name it: up to 10 pages, `actions` as in a script (one list, or by size).
    It is a job like a dry run: approval and the sign-in card come up here. Call `status` with its `jobId`; at `checking` the answer holds `look`.
 3. Per page and size, `look` lists `controls`: `{role,name}` (use as `{kind:"role",role,name}`), `{testId}` or `{text}`, each with `matches` and `onFirstScreen`; and `links` to other routes.
    Take every target from these lists, copied exactly, with `matches: 1`. Nothing unlisted is a target. `onFirstScreen: false` needs `reveal`.
@@ -104,7 +104,7 @@ After an `open` or `fill`, every request is refused, GETs included: a state that
 4. **Record:** `{op:"record",dryRunId:"<successful job id>"}` (`credentials` again if an hour passed). It stops at its first problem.
 5. **Inspect:** at `checking`, call `{op:"inspect",jobId}`. Look at every cell of every overview sheet.
    Then each file in the report's `suspicious` list: `{op:"inspect",jobId,capture:"<file.png>"}`. Re-record any defect. Skip other full-size pictures.
-6. **Check:** only after you looked, `{op:"check",jobId,verification:{overviewReviewed:true,suspiciousCapturesReviewed:[…],notes:"<what you checked>"}}`. This publishes the edition; recording alone doesn't.
+6. **Check:** only after you looked, `{op:"check",jobId,verification:{overviewReviewed:true,suspiciousCapturesReviewed:["<each capture you opened>"],notes:"<what you checked and resolved>"}}`. This publishes the edition; recording alone doesn't.
 7. **Show:** `show_tour {tourId,editionId}` with a short line on what the reader will learn. Never attach the script or raw report.
 
 **Waiting:** call `{op:"status",jobId}` and wait for its answer. It answers when the job finishes, fails, rests at `checking` or needs the user, or after up to 5 minutes.

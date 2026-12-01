@@ -18,6 +18,12 @@ function runtime(): TourToolRuntime {
 }
 afterEach(() => setTourToolRuntime(undefined));
 
+/** A dry run's refusal, matched on its own line: the tool adds that op's rules from vis_guide tour after it. */
+const refused = (pattern: RegExp, why?: string) => (e: Error) => {
+  assert.match(e.message, /\n\nThe rules for op dry-run \(vis_guide tour\):\n\n## The script\n/);
+  assert.match(`Error: ${e.message.split("\n\nThe rules for ")[0]}`, pattern, why);
+  return true;
+};
 test("tour tools refuse absent runtime, caller substitution and authoring secrets before execution", async () => {
   await assert.rejects(invoke({ op: "status", jobId: "job-demo" }), /not ready/);
   let called = 0; const service = runtime(); service.dryRun = async () => { called++; return { job: job(), steps: 1 }; };
@@ -166,11 +172,12 @@ test("a project source names its running copy alone, and a bad source field is n
     [{ kind: "site", origin: "https://example.test/path" }, /^Error: source\.origin must be an exact http\(s\) origin/],
     [{ kind: "copy" }, /^Error: source\.kind must be "project" or "site"/],
   ];
-  for (const [source, message] of named) await assert.rejects(invoke({ op: "dry-run", script: withSource(source) }), message, JSON.stringify(source));
+  // Each refusal's own line; the tool adds the op's rules from vis_guide tour after it.
+  for (const [source, message] of named) await assert.rejects(invoke({ op: "dry-run", script: withSource(source) }), refused(message, JSON.stringify(source)));
   const { source: _drop, ...noSource } = tourScriptFixture();
   await assert.rejects(invoke({ op: "dry-run", script: noSource }), /^Error: The script needs source/);
   // A problem outside the source is named too, by its field (§app.tours/authoring).
-  await assert.rejects(invoke({ op: "dry-run", script: { ...withSource(short), title: "" } }), /^Error: title must be 1 to 200 characters\.$/);
+  await assert.rejects(invoke({ op: "dry-run", script: { ...withSource(short), title: "" } }), refused(/^Error: title must be 1 to 200 characters\.$/));
   assert.deepEqual(reached, []);
 });
 
@@ -216,7 +223,7 @@ test("a page view missing actions is named by its place, and the same view with 
   const missing = { ...twoSteps, steps: [twoSteps.steps[0]!, { ...twoSteps.steps[1]!, views: [noActions, ref] }] };
   assert.equal(normalizeTourScriptRequest(missing), undefined);
   assert.equal(tourScriptProblem(missing), 'steps[1] "second" \u203a views[0] "overview" is a page view and needs actions.');
-  await assert.rejects(invoke({ op: "dry-run", script: missing }), /^Error: steps\[1\] "second" \u203a views\[0\] "overview" is a page view and needs actions\.$/);
+  await assert.rejects(invoke({ op: "dry-run", script: missing }), refused(/^Error: steps\[1\] "second" \u203a views\[0\] "overview" is a page view and needs actions\.$/));
   assert.equal(calls, 1, "the refused script never reached the runtime");
 });
 

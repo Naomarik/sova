@@ -3,8 +3,8 @@
 `lookbook` with `{"op":"start", …}` puts a Setup card in the chat and returns its id. Every field is optional and the user can change all of them on the card, so write down only what they said.
 
 - `brief`: what to design, in the user's words (the card's What Do You Want to Design box). A screen, an address, a project, or a new idea.
-- `modelGroups`: whole groups the user named, resolved by Sova: "ollama-cloud" for "all Ollama", "claude" for "all Claude". Use these rather than listing models.
-- `models`: particular models the user named, as ids.
+- `modelGroups`: whole groups the user named, resolved by Sova, one picker section each: "claude", "gpt", "glm" (Z.ai), "deepseek", "ollama-cloud" (Ollama Cloud: "all Ollama") or "ollama" (Ollama on this computer only). Use these rather than listing models.
+- `models`: particular models the user named, as `provider/modelId` ids.
 - `directions`: style names from `lookbook-directions`, when the user named or clearly described some.
 - `layouts`: layout names from `lookbook-directions` ("try a compact and a bento version": Compact, Bento), only when the user named or clearly described some. With none, each designer arranges its own page.
 - `coordinator`: the model id, only when the user named one to be the Creative Director (or "coordinator").
@@ -27,11 +27,11 @@ What the card does after that is not yours to manage:
 
 When the user asks for a change after the card is up, call `lookbook` with `{"op":"edit", …}` and only what they asked to change; it never opens a second card and never presses a button. The latest change wins the whole card, so a field you don't send stays as the user left it.
 
-- `models` / `removeModels`, `modelGroups` / `removeModelGroups`: designers to add or take off. Only models on the card; a provider the user hid, or one that can't run now, is refused by name.
+- `models` / `removeModels`, `modelGroups` / `removeModelGroups`: designers to add or take off (`removeModels` by `provider/modelId` or the name on the card). Only models on the card; a provider the user hid, or one that can't run now, is refused by name.
 - `efforts`: as on start.
 - `coordinator`: the Creative Director, only before Start Creative Director.
 - `directions` / `removeDirections`, `layouts` / `removeLayouts`: styles and layouts to tick or untick. `combine`: `pair` (Pair Up) or `every` (Every Mix).
-- `brief`: the request's whole new words. `images`: pictures to add; `removeImages`: names (img-1) to take off this run (they stay in the chat's images). These three only before Start Creative Director; after it they go to the Creative Director with `tell`. `skills` / `removeSkills`: until Start on the brief. After Start Creative Director Sova tells the Creative Director of the change itself (never `tell` it), and a skill not found is only named in the result, never asked about on the brief.
+- `brief`: the request's whole new words. `images`: pictures to add; `removeImages`: names (img-1) to take off this run (they stay in the chat's images). These three only before Start Creative Director; after it they go to the Creative Director with `tell`. `skills` / `removeSkills` (by name): until Start on the brief. After Start Creative Director Sova tells the Creative Director of the change itself (never `tell` it), and a skill not found is only named in the result, never asked about on the brief.
 - `run`: only when it isn't this chat's newest Lookbook.
 
 It answers with what the card now holds (designers with their efforts, the Creative Director, styles, layouts, how many designs, images by name) and each thing that couldn't change, and why. Say what you changed in your reply. Once Start on the brief is pressed, nothing on the card changes any more.

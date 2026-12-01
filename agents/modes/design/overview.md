@@ -34,6 +34,10 @@ Every tool is served by Sova's server, so a terminal has nothing to run.
   `server/chat-manager.ts`): it changes the tool list only with vis's own toggle, so a Lookbook starting
   never resets a chat's cache. align's Visuals never brings it. Workers, design sessions and the coordinator
   never get it. Its description carries no promptSnippet or guidelines, so the system prompt never moves.
+- **A stub pointing at the guide.** `lookbook`'s declaration names its ops and plain fields (no field descriptions)
+  and sends the model to `vis_guide lookbook`: every rule lives in `vis/lookbook*.md`. A refused call answers with
+  that op's guide section (`LOOKBOOK_OP_RULES`, read by heading through `server/vis-tool-rules.ts`), so renaming a
+  `##` heading there changes that table too; `server/vis-tool-rules.test.ts` keeps them in step.
 - **The trigger is the model's judgement.** No server gate: the catalogue line and `lookbook.md` say when the
   user has asked. Keep both in step.
 - **Text names the tools.** The prompts name `lookbook`, `vis_guide`, `design_stream`, `design_hand_in`,

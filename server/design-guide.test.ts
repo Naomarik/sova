@@ -65,7 +65,9 @@ test("a change the user asks for once the card is up is the chat's edit: only wh
   const params = (tool.parameters as { properties: Record<string, { enum?: string[] }> }).properties;
   assert.deepEqual(params.op!.enum, ["start", "edit", "read", "look", "tell"]);
   for (const key of ["run", "efforts", "removeModels", "removeModelGroups", "removeDirections", "removeLayouts", "combine", "removeImages", "removeSkills"]) assert.ok(params[key], key);
-  for (const text of [core, setup, tool.description]) {
+  // The tool is a stub pointing at the guide: the rules live in its core and Setup part.
+  assert.match(tool.description, /Call vis_guide with kind "lookbook" first/);
+  for (const text of [core, setup]) {
     assert.match(text, /only what (?:they|the user) asked to change/);
     assert.match(text, /\/tmp/);
     assert.match(text, /attachments folder/);
@@ -73,7 +75,7 @@ test("a change the user asks for once the card is up is the chat's edit: only wh
     assert.match(text, /8 MB/);
   }
   assert.match(core, /never open a second card/i);
-  assert.match(tool.description, /never opens a second card/);
+  assert.match(setup, /never opens a second card/);
   assert.match(setup, /only before Start Creative Director/);
   assert.match(setup, /not in one of those places, not an image, over 8 MB, no file there/);
   assert.doesNotMatch(core + setup, /Tell them to set it there|tell them to change it on the card/);

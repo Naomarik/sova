@@ -31,13 +31,15 @@ function runtime(seen: Seen, reply: () => Promise<TourToolJob> = async () => ({ 
     show: async () => tourManifestFixture(),
   };
 }
+/** A refusal's own line: the tool answers it with the op's rules from vis_guide tour after a blank line. */
+const own = (e: Error) => { assert.match(e.message, /\n\nThe rules for op dry-run \(vis_guide tour\):\n\n## The script\n/); return e.message.split("\n\nThe rules for ")[0]!; };
 const carries = (v: unknown) => [ACCOUNT, USER, PASSWORD].some(x => (typeof v === "string" ? v : JSON.stringify(v) ?? "").includes(x));
 afterEach(() => setTourToolRuntime(undefined));
 
 test("signIn.account names its box by role or test id only, refused by name before the runtime", async () => {
   const seen: Seen = { calls: 0 }; setTourToolRuntime(runtime(seen));
   await assert.rejects(invoke({ op: "dry-run", script: script({ ...withAccount(), account: { kind: "text", text: ACCOUNT } }), credentials: login() }), (e: Error) => {
-    assert.equal(e.message, "signIn.account must name the box by role or testId, never by text.");
+    assert.equal(own(e), "signIn.account must name the box by role or testId, never by text.");
     return true;
   });
   await assert.rejects(invoke({ op: "dry-run", script: script({ ...withAccount(), account: "Company code" }) }), /^Error: signIn\.account must be a target/);
@@ -61,7 +63,7 @@ test("an account goes in credentials exactly when the script declares the box: a
   ];
   for (const [signIn, credentials, expected] of refusals) {
     await assert.rejects(invoke({ op: "dry-run", script: script(signIn), credentials }), (e: Error) => {
-      if (typeof expected === "string") assert.equal(e.message, expected); else assert.match(e.message, expected);
+      if (typeof expected === "string") assert.equal(own(e), expected); else assert.match(own(e), expected);
       assert.ok(!carries(e.message), e.message);
       return true;
     });
@@ -76,11 +78,11 @@ test("an account value inside the tour itself is refused before anything runs, a
   const seen: Seen = { calls: 0 }; setTourToolRuntime(runtime(seen));
   const leaky = { ...script(withAccount()), summary: `Use the code ${ACCOUNT} first.` };
   await assert.rejects(invoke({ op: "dry-run", script: leaky, credentials: login() }), (e: Error) => {
-    assert.equal(e.message, TOUR_CREDENTIALS_IN_SCRIPT);
+    assert.equal(own(e), TOUR_CREDENTIALS_IN_SCRIPT);
     return true;
   });
   const inRoute = { ...script(withAccount()), steps: [{ ...tourScriptFixture().steps[0]!, views: tourScriptFixture().steps[0]!.views.map(v => ({ ...v, route: `/places/${encodeURIComponent(ACCOUNT)}` })) }] };
-  await assert.rejects(invoke({ op: "dry-run", script: inRoute, credentials: login() }), (e: Error) => e.message === TOUR_CREDENTIALS_IN_SCRIPT);
+  await assert.rejects(invoke({ op: "dry-run", script: inRoute, credentials: login() }), (e: Error) => own(e) === TOUR_CREDENTIALS_IN_SCRIPT);
   assert.equal(seen.calls, 0);
   // Control: the same leaky summary with no credentials isn't scanned.
   await invoke({ op: "dry-run", script: leaky });

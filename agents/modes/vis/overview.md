@@ -22,6 +22,9 @@ server parses fences with the renderer's own code.
   failure messages and the sign-in notice cite the part names, so renaming a part changes `server/tours/` too.
   Sova's served `record_tour` / `show_tour` require explicit vis mode; align Visuals alone never
   grants them. A hand-off has only scoped show, independent of drawing switches.
+  Their declarations are stubs (the ops and their fields, no field descriptions) pointing at `vis_guide tour`; a
+  refused call answers with that op's section of `tour.md` (`TOUR_OP_RULES` in `server/tours/tools.ts`, read by
+  heading through `server/vis-tool-rules.ts`), so renaming one of those `##` headings changes that table too.
   `VIS_TOOL_ENTRIES` separates these workflow files from `VIS_KIND_FILES`; `src/vis/guide.test.ts` validates
   the core's one worked script with the actual strict normalizer, without treating it as a fence example,
   and `server/tours/tools-signin.test.ts` the two `signIn` examples in `tour-signin.md`.

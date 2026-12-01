@@ -275,10 +275,12 @@ test("a restart: the record is brought in line, forwarders bound again, a networ
   assert.deepEqual(ts.config, {});
 });
 
-test("the engine's stop calls for a pass at once", async () => {
-  assert.equal((await carryPort("tailscale", 5173)).ok, true);
+test("at start a reading is taken, so the first read already has Tailscale; the engine's stop calls for a pass at once", async () => {
   startLinkReach();
   try {
+    for (let i = 0; i < 100 && !linkNetworksView().networks.some((n) => n.id === "tailscale"); i++) await new Promise((r) => setTimeout(r, 10));
+    assert.deepEqual(linkNetworksView().networks.map((n) => n.id), ["tailscale", "wg0 10.8.0.2", "wlan0 192.168.1.20"], "no read asked for it first");
+    assert.equal((await carryPort("tailscale", 5173)).ok, true);
     writeRegistry("stopped");
     portsStopped([5173]);
     for (let i = 0; i < 100 && readReachRecord().length; i++) await new Promise((r) => setTimeout(r, 20));

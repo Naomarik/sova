@@ -410,7 +410,7 @@ const pass = (): Promise<void> => (passing = passing.then(reconcileReach, reconc
 
 let soon: NodeJS.Timeout | null = null;
 
-/** At startup: a pass now, then every 30 s. A service's stop calls in at once: a pass a moment later, once the
+/** At startup: a pass and a reading of the networks now, then every 30 s. A service's stop calls in at once: a pass a moment later, once the
     engine has recorded it stopped (a restart, which keeps it wanted running, keeps its carries). */
 export function startLinkReach(): void {
   setPortsStoppedHook(() => {
@@ -422,8 +422,14 @@ export function startLinkReach(): void {
     soon.unref();
   });
   void pass();
+  // The page's read answers from the last reading: one taken now (in the background, never awaited) and kept fresh
+  // with each pass, so the first menu after a start already offers every network.
+  void refreshBase();
   if (!timer) {
-    timer = setInterval(() => void pass(), 30_000);
+    timer = setInterval(() => {
+      void pass();
+      void refreshBase();
+    }, 30_000);
     timer.unref();
   }
 }

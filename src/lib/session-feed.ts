@@ -74,8 +74,8 @@ export const sessionFeedUrl = () => `${location.protocol === "https:" ? "wss:" :
 /**
  * Opens the feed for as long as the calling owner lives (the sidebar, which lives as long as the
  * page). Every (re)connect starts from nothing: the server's first message is a full snapshot, and
- * until it lands the list is the truth. A feed that gave up retrying tries again when the window
- * regains focus — the same moment the list itself is re-read.
+ * until it lands the list is the truth. A feed whose socket dropped tries again at once when the
+ * reader comes back to the page (lib/socket, lib/page-back), as every reconnecting socket does.
  *
  * `refreshList` re-reads the session list. The feed calls it (throttled, `createNudgeThrottle`)
  * when the server says the list changed beyond the marks — a session a TUI just started, one that
@@ -156,12 +156,7 @@ export function openSessionFeed(refreshList: () => void): void {
   // Labels read or no longer read: a fresh socket with the new URL (its first frame is a snapshot,
   // and the reconnect re-reads the list). Never fires while no extension declares a list.
   onCleanup(onLabelsAsk(() => socket.reconnect()));
-  const onFocus = () => {
-    if (socket.status() === "failed") socket.retry();
-  };
-  addEventListener("focus", onFocus);
   onCleanup(() => {
-    removeEventListener("focus", onFocus);
     setOverlay(EMPTY_OVERLAY);
     setInflight(null);
     setOpen(false);

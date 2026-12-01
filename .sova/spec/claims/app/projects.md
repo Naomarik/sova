@@ -42,6 +42,15 @@ written before (a bookmark, a server's sentence, a card) keep working.
   the index entry `<stateRoot>/projects.json` (`{version:1, projects:[{id, dir, registeredAt}]}`,
   standalone projects only, written atomically), creates its dir and starts its statechart, which
   starts its watch loop.
+- **A damaged list is rebuilt, never lost.** A `projects.json` Sova can't read as a list is kept
+  aside (§app.server-runtime/state-files), and the list is rebuilt from the project folders
+  (`<stateRoot>/projects/prj_xxxxxxxx/`): only a folder whose engine data names its project comes
+  back, so a folder left by a registration that failed stays out. The rebuilt list is saved at once
+  (kept in memory when that save fails). A rebuilt entry has no registration time and no import
+  mark, so an import cut off by the damage stays unfinished. A list saved by a newer Sova, or one
+  Sova can't read now, is left as it is: no standalone project is listed meanwhile, and every change
+  to the list, a registration included, is refused with the reason. A list readable again is used
+  at its next read.
 - **Nothing registers on its own.** Starting a session in a folder registers nothing; an
   unregistered folder keeps everything root-keyed exactly as before (its playbooks list
   "This folder", its profiles and schedules, and `project_verbs` where it is offered,

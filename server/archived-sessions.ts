@@ -1,6 +1,7 @@
-import { mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { statSync } from "node:fs";
+import { join } from "node:path";
 import { stateRoot } from "./state-root";
+import { readStore, writeJsonStore, type StoreParse } from "./state-file";
 import { sessionsChanged } from "./list-generation";
 import { homesGeneration, splitOutSet, withHomeSet } from "./chat-homes/records";
 
@@ -16,13 +17,17 @@ const archivedFile = () => join(stateRoot(), "archived-sessions.json");
 const FIELD = "archived-sessions.json";
 const load = (file: string): Set<string> => withHomeSet(loadFile(file), "meta", FIELD);
 
+/** A JSON array of session ids; an entry that isn't a string is skipped (and counted). Shared with the web-started list (web-sessions.ts). */
+export function parseIdList(v: unknown): StoreParse<Set<string>> {
+  if (!Array.isArray(v)) return { ok: false, why: "not a list of ids" };
+  const ids = v.filter((x): x is string => typeof x === "string");
+  return { ok: true, value: new Set(ids), dropped: v.length - ids.length };
+}
+
+/** Missing: empty. Damaged: kept aside (server/state-file.ts), empty. Newer or unreadable: empty, and writes refused. */
 function loadFile(file: string): Set<string> {
-  try {
-    const v = JSON.parse(readFileSync(file, "utf8"));
-    return new Set(Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
-  } catch {
-    return new Set(); // missing or corrupt: start empty
-  }
+  const r = readStore(file, parseIdList, { label: "archive marks" });
+  return r.state === "ok" ? r.value : new Set();
 }
 
 /** The file's identity as a stat shows it ("" when missing): an atomic write (tmp + rename) changes its inode. */
@@ -68,18 +73,24 @@ export function isArchived(id: string): boolean {
  * web-sessions.ts: re-read the file and change only this id, so changes made by another server
  * instance survive, and the in-memory set is refreshed to match the file.
  */
+/** Clear a deleted chat's archive mark: setArchived(id, false), but a save that fails is logged, never failing the
+    rest of the delete (its file is gone already; a leftover mark is harmless and goes with a later write). */
+export function forgetArchived(id: string): void {
+  try {
+    setArchived(id, false);
+  } catch (err) {
+    console.warn(`[archived-sessions] ${id}: its archive mark was not cleared: ${err instanceof Error ? err.message : String(err)}`);
+  }
+}
+
 export function setArchived(id: string, on: boolean): void {
   const file = archivedFile();
   const next = load(file);
   if (on) next.add(id);
   else next.delete(id);
+  // The home's write, then the file's; the cache only after both: a throw (the route's 500) keeps the old marks.
   const { legacy, legacyChanged } = splitOutSet(next, "meta", FIELD, id);
-  if (legacyChanged) {
-    mkdirSync(dirname(file), { recursive: true });
-    const tmp = `${file}.${process.pid}.tmp`;
-    writeFileSync(tmp, JSON.stringify([...legacy]));
-    renameSync(tmp, file);
-  }
+  if (legacyChanged) writeJsonStore(file, [...legacy]);
   cache = { file, stamp: stamp(file), checked: Date.now(), gen: homesGeneration(), ids: next };
   sessionsChanged();
 }

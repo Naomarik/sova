@@ -327,6 +327,35 @@ test("extensions/mode is never linked: install, --links and --check each drop or
 	fs.rmSync(s.root, { recursive: true, force: true });
 });
 
+test("extensions/state-file (a module extensions import, no extension) is never linked; a link of ours to it is dropped", () => {
+	const s = sandbox();
+	const copy = path.join(s.root, "pi-config");
+	fs.cpSync(path.join(here, "sandbox-policy"), path.join(copy, "sandbox-policy"), { recursive: true });
+	fs.mkdirSync(path.join(copy, "extensions/state-file"));
+	fs.writeFileSync(path.join(copy, "extensions/state-file/state-file.ts"), "");
+	fs.mkdirSync(path.join(copy, "extensions/alpha"));
+	const ext = path.join(s.agent, "extensions");
+	const link = path.join(ext, "state-file");
+	const linked = () => fs.lstatSync(link, { throwIfNoEntry: false }) !== undefined;
+
+	let r = s.run();
+	assert.equal(r.code, 0, r.out);
+	assert.equal(fs.readlinkSync(path.join(ext, "alpha")), path.join(copy, "extensions/alpha"));
+	assert.equal(linked(), false, r.out);
+	assert.equal(s.run("--links").code, 0);
+	assert.equal(linked(), false);
+	assert.equal(s.run("--check").code, 0);
+
+	fs.symlinkSync(path.join(copy, "extensions/state-file"), link);
+	r = s.run("--check");
+	assert.equal(r.code, 1, r.out);
+	assert.match(r.out, /stale link, state-file is not an extension/);
+	r = s.run("--links");
+	assert.equal(r.code, 0, r.out);
+	assert.equal(linked(), false, r.out);
+	fs.rmSync(s.root, { recursive: true, force: true });
+});
+
 test("a removed extension's old link (extension-toggle): install and --links drop it, --check reports it", () => {
 	const s = sandbox();
 	const copy = path.join(s.root, "pi-config");

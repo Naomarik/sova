@@ -21,9 +21,9 @@
  * reads as that slot's default; an unknown `version` reads as all defaults (a newer schema is never
  * half-read).
  */
-import { mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
-import { dirname } from "node:path";
+import { readFileSync, statSync } from "node:fs";
 import { canonicalClaudeId, latestClaude } from "../claude-code/catalog.ts";
+import { writeJsonStore } from "../state-file/state-file.ts";
 
 export const DELEGATE_FILE_NAME = "mode-delegate.json";
 
@@ -233,12 +233,9 @@ export function loadDelegate(path: string): DelegateSettings {
 	}
 }
 
-/** Write JSON atomically (tmp + rename), so a reader never sees half a file. */
+/** Write JSON atomically (temp + rename, ../state-file), so a reader never sees half a file. */
 export function writeJsonAtomic(path: string, value: unknown): void {
-	mkdirSync(dirname(path), { recursive: true });
-	const temporary = `${path}.tmp-${process.pid}`;
-	writeFileSync(temporary, `${JSON.stringify(value, null, 2)}\n`);
-	renameSync(temporary, path);
+	writeJsonStore(path, value, { pretty: true });
 }
 
 /** Atomic write (tmp + rename), canonical shape. Sova's settings screen is the writer. */

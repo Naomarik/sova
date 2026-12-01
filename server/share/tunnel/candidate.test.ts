@@ -1,28 +1,23 @@
-// A new address waits for its Verify (§mesh.public/where-links-open): on Cloudflare Free with its tunnel up
-// (the fake cloudflared, detached driver), a PUT to Account saves a candidate and links keep the Free address;
-// a Verify that fails keeps everything as it is, with the reason; one that passes switches to Account. The
-// outside check is injected: never the network.
-import { dropScratchAgentDir } from "../../testing/scratch-agent-dir";
+// A new address waits for its Verify (§mesh.public/where-links-open), through the Public links routes, the tunnel
+// wiring and the tunnel manager, in process: tunnels are in-memory fakes (fake-tunnels.test.helper.ts) that connect at
+// once, the share listener is never bound (the tunnels' target port is a fixed number) and the outside check is
+// injected. On Cloudflare Free with its tunnel up, a PUT to Account saves a candidate and links keep the Free
+// address; a Verify that fails keeps everything as it is, with the reason; one that passes switches to Account. On a
+// working Account, a pasted token runs only the trial tunnel until its Verify passes, and Cancel drops it.
+import { dropScratchAgentDir, scratchAgentDir } from "../../testing/scratch-agent-dir";
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { Hono } from "hono";
 import type { PublicLinksInfo, VerifyResult } from "../../../shared/public-links";
 
-const HOST = "able-baker-charlie-delta.trycloudflare.com";
-const ACCOUNT = "https://share.example.com";
 process.env.SOVA_QUICK_TUNNEL = "on";
-process.env.SOVA_CLOUDFLARED = join(import.meta.dirname, "..", "..", "testing", "fake-cloudflared.mjs");
-process.env.SOVA_TUNNEL_DRIVER = "detached";
-process.env.SOVA_TUNNEL_VERIFY = "off";
-process.env.FAKE_CF_HOSTNAME = HOST;
-const { scratchAgentDir } = await import("../../testing/scratch-agent-dir");
-const LOG = join(scratchAgentDir, "fake-cf.log");
-process.env.FAKE_CF_LOG = LOG;
-/** The fake's starts that ran a named (Account) tunnel: argv without --url. */
-const accountStarts = () => (existsSync(LOG) ? readFileSync(LOG, "utf8").split("\n").filter((l) => l.startsWith("start ") && !l.includes("--url")).length : 0);
 for (const k of ["SOVA_SHARE_PUBLIC_URL", "SOVA_SHARE_HOST", "SOVA_SHARE_PORT"]) delete process.env[k];
+
+const ACCOUNT = "https://share.example.com";
+/** The port every tunnel forwards to here: only a number, nothing binds it. */
+const TARGET = 48_123;
 
 const store = await import("../../public-links");
 const listener = await import("../listener");
@@ -30,39 +25,53 @@ const { awaitShareLinks } = await import("../links-events");
 const batonLinks = await import("../../baton-links");
 const manager = await import("./manager");
 const wiring = await import("./wiring");
-const { writeAccountToken } = await import("./account-token");
+const { candidateTokenFile, tokenFile, writeAccountToken } = await import("./account-token");
 const { mountPublicLinks } = await import("../../public-links-routes");
 const { pageHeaders } = await import("../../testing/page");
+const { fakeTunnels, isAccount } = await import("./fake-tunnels.test.helper");
+
+const dir = join(scratchAgentDir, "sova", "tunnels");
+mkdirSync(dir, { recursive: true });
+const fake = fakeTunnels({ dir, base: manager.realTunnelDeps(), dashboard: `http://127.0.0.1:${TARGET}` });
+manager.resetTunnelsForTest(fake.deps);
 
 after(async () => {
   wiring.stopTunnelWiring();
   for (const kind of ["candidate", "share"] as const) await manager.stopTunnel({ kind }, "test over").catch(() => undefined);
-  listener.stopShareListener();
   dropScratchAgentDir();
 });
 
-/** The outside check: whatever the test says X answers now. */
+const SHARE = { kind: "share" } as const;
+const accountStarts = () => fake.starts.filter(isAccount).length;
+const isTrial = (unit: string) => unit.endsWith("-candidate");
+const token = (t: string, s: string) => Buffer.from(JSON.stringify({ a: "acct", t, s })).toString("base64");
+
+/** The outside check: whatever the test says the address answers now. While it runs, it notes the tokens
+    the trial tunnel and the live one were started on. */
 let answers = false;
 const checked: string[] = [];
+const during: { trial?: string; live?: string; liveStarts: number }[] = [];
 const verify = async (url: string): Promise<VerifyResult> => {
   checked.push(url);
+  const live = fake.starts.filter((s) => !isTrial(s.unit));
+  during.push({ trial: fake.starts.filter((s) => isTrial(s.unit)).at(-1)?.env.TUNNEL_TOKEN, live: live.at(-1)?.env.TUNNEL_TOKEN, liveStarts: live.length });
   return answers ? { ok: true, status: 404 } : { ok: false, error: "Couldn't connect" };
 };
 const app = new Hono();
 mountPublicLinks(app, { routed: async () => [], gateways: async () => [], verify });
 const call = async (method: string, url: string, body?: unknown) =>
   (await app.request(url, { method, headers: { "Content-Type": "application/json", ...pageHeaders() }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) })).json();
+const pasteToken = (t: string) => app.request("/api/public-links/account-token", { method: "PUT", headers: { "Content-Type": "application/json", ...pageHeaders() }, body: JSON.stringify({ token: t }) });
 
 test("on Free with its tunnel up, a move to Account waits for its Verify; a failed one changes nothing, a passed one switches", async () => {
-  await listener.startShareListener(process.env);
   await wiring.startTunnelWiring({ env: process.env });
+  // The tunnels' door is a number here: the share listener's ports are share-port.integration.test.ts's.
+  manager.configureTunnels({ shareTarget: async () => TARGET });
   store.recordTunnelConsent();
   await awaitShareLinks(() => batonLinks.mintLink({ orgId: "o1", sessionId: "s1", n: 1, personId: "p1" }));
-  const free = `https://${HOST}`;
+  const free = manager.tunnelStatus(SHARE).origin!;
   assert.equal(listener.shareState().publicUrl, free, "control: Free's tunnel is up and links use it");
-  // The fake's Account ingress points at the listener Free bound (what the dashboard step says).
-  process.env.FAKE_CF_INGRESS = `http://127.0.0.1:${listener.shareListenerState()!.port}`;
-  writeAccountToken(Buffer.from(JSON.stringify({ a: "acct", t: "tunnel", s: "secret-value" })).toString("base64"));
+  writeAccountToken(token("tunnel", "secret-value"));
 
   const put = (await call("PUT", "/api/public-links", { route: "account", account: { publicUrl: ACCOUNT } })) as PublicLinksInfo;
   assert.equal(put.file.route, "quick", "the route stays Free");
@@ -89,16 +98,17 @@ test("on Free with its tunnel up, a move to Account waits for its Verify; a fail
   assert.equal(now.file.route, "account");
   assert.equal(now.candidate, undefined, "no candidate left");
   assert.deepEqual([listener.shareState().publicUrl, listener.shareState().source, listener.shareState().state], [ACCOUNT, "account", "verified"]);
-  assert.equal(manager.tunnelStatus({ kind: "share" }).mode, "account", "Account's tunnel took over");
+  assert.equal(manager.tunnelStatus(SHARE).mode, "account", "Account's tunnel took over");
 });
 
-test("on a working Account, a new token waits with its setup: the live tunnel keeps its token and address until Verify passes", async () => {
-  const { tokenFile } = await import("./account-token");
+test("on a working Account, a new token waits with its setup: the trial tunnel runs on it while the live one keeps its own token and address until Verify passes", async () => {
   assert.equal(listener.shareState().source, "account", "control: the first test left a verified Account");
   const tokenA = readFileSync(tokenFile(), "utf8");
+  const liveToken = fake.starts.filter((s) => !isTrial(s.unit)).at(-1)!.env.TUNNEL_TOKEN!;
+  assert.ok(liveToken && tokenA.includes(liveToken), "control: the live tunnel runs on the saved token");
   const startsBefore = accountStarts();
-  const tokenB = Buffer.from(JSON.stringify({ a: "acct", t: "tunnel-b", s: "other-secret" })).toString("base64");
-  await app.request("/api/public-links/account-token", { method: "PUT", headers: { "Content-Type": "application/json", ...pageHeaders() }, body: JSON.stringify({ token: tokenB }) });
+  const tokenB = token("tunnel-b", "other-secret");
+  await pasteToken(tokenB);
   assert.equal(readFileSync(tokenFile(), "utf8"), tokenA, "the live token is untouched");
   assert.equal(accountStarts(), startsBefore, "nothing restarted");
 
@@ -111,21 +121,22 @@ test("on a working Account, a new token waits with its setup: the live tunnel ke
   const same = (await call("PUT", "/api/public-links", { route: "account", account: { publicUrl: ACCOUNT } })) as PublicLinksInfo;
   assert.equal(same.candidate?.publicUrl, ACCOUNT, "a candidate even at the same address");
   assert.equal(readFileSync(tokenFile(), "utf8"), tokenA, "still the old token live");
+  const liveStarts = fake.starts.filter((s) => !isTrial(s.unit)).length;
   answers = true;
   assert.equal(((await call("POST", "/api/public-links/verify")) as VerifyResult).ok, true);
+  assert.deepEqual(during.at(-1), { trial: tokenB, live: liveToken, liveStarts }, "while checked: the trial tunnel on the pasted token, the live one on its own, not restarted");
   assert.notEqual(readFileSync(tokenFile(), "utf8"), tokenA, "the verified token is the live one now");
   assert.ok(readFileSync(tokenFile(), "utf8").includes(tokenB));
+  assert.equal(fake.starts.at(-1)!.env.TUNNEL_TOKEN, tokenB, "the live tunnel restarted on it");
   assert.equal(listener.shareState().publicUrl, ACCOUNT);
   assert.equal(((await call("GET", "/api/public-links")) as PublicLinksInfo).candidate, undefined);
 });
 
 test("on a working Account, a pasted token then Cancel: the live token and tunnel are as they were", async () => {
-  const { candidateTokenFile, tokenFile } = await import("./account-token");
   assert.equal(listener.shareState().source, "account", "control: a verified Account");
   const live = readFileSync(tokenFile(), "utf8");
   const startsBefore = accountStarts();
-  const tokenC = Buffer.from(JSON.stringify({ a: "acct", t: "tunnel-c", s: "third-secret" })).toString("base64");
-  await app.request("/api/public-links/account-token", { method: "PUT", headers: { "Content-Type": "application/json", ...pageHeaders() }, body: JSON.stringify({ token: tokenC }) });
+  await pasteToken(token("tunnel-c", "third-secret"));
   assert.ok(existsSync(candidateTokenFile()), "control: the pasted token waits");
   await call("PUT", "/api/public-links", { route: "account", account: { publicUrl: ACCOUNT } });
   assert.ok(((await call("GET", "/api/public-links")) as PublicLinksInfo).candidate, "control: a candidate waits");

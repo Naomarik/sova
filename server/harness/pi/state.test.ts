@@ -1,14 +1,15 @@
-// Run: pnpm test -- server/harness/pi/state.test.ts. pi's SessionState (§app.harness/state): a write is one
+// Run: pnpm test server/harness/pi/state.test.ts. pi's SessionState (§app.harness/state): a write is one
 // call of pi's own append with the caller's object, nothing else on the path, so its bytes are the direct
 // call's; a new session file seeded with state is today's hand-written [header, ...entries]; reads are live;
 // the test-only check refuses an unregistered kind or a malformed record and is off by default.
 import assert from "node:assert/strict";
-import { copyFileSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdtempSync, readdirSync, readFileSync, realpathSync, writeFileSync, writeSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 import type { StateKind } from "../../../shared/harness";
 import { BATON_HANDOFF, LOADOUT, OVERSEER, PROFILE, RULE, SUBAGENT_PROFILE } from "../state-kinds";
+import { setStateFileIoForTest } from "../../state-file";
 import { appendToClosedFile, createSessionFile, piSessionState, stateOf, stateViewOf, toolStateWriter } from "./state";
 import { loadPi } from "./testing/load-pi.ts";
 
@@ -127,9 +128,29 @@ describe("createSessionFile", () => {
       const before = readFileSync(made.path, "utf8");
       assert.throws(() => createSessionFile({ ...opts, seed: [[OVERSEER, { v: 1 }]] }), /EEXIST/);
       assert.equal(readFileSync(made.path, "utf8"), before);
+      assert.deepEqual(readdirSync(opts.sessionsDir), [made.path.split("/").at(-1)], "the refused one left no temp beside it");
     } finally {
       globalThis.Date = RealDate;
     }
+  });
+
+  test("is linked into place whole: a write cut short leaves no session file and no temp", () => {
+    const sessionsDir = join(dir, "e");
+    // Half the bytes reach the disk, then the write fails: as a crash mid-write would leave it.
+    setStateFileIoForTest({
+      writeSync: (fd, buffer, offset, length) => {
+        writeSync(fd, buffer, offset, Math.floor(length / 2));
+        throw Object.assign(new Error("EIO: injected write failure"), { code: "EIO" });
+      },
+    });
+    try {
+      assert.throws(() => createSessionFile({ cwd: dir, sessionsDir, seed: [[OVERSEER, { v: 1 }]] }), /EIO/);
+    } finally {
+      setStateFileIoForTest(null);
+    }
+    assert.deepEqual(readdirSync(sessionsDir), [], "no torn *.jsonl, no temp");
+    const made = createSessionFile({ cwd: dir, sessionsDir, seed: [[OVERSEER, { v: 1 }]] });
+    assert.deepEqual(readdirSync(sessionsDir), [made.path.split("/").at(-1)], "made whole, it is the only file");
   });
 
   test("with no seed, the header alone", () => {

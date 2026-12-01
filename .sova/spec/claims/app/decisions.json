@@ -281,7 +281,7 @@
   "§app.decisions/push": {
     "kind": "behavior",
     "authority": "accepted",
-    "evidence": "reviewed",
+    "evidence": "verified",
     "code": [
       "server/ws.ts",
       "server/session-feed.ts",
@@ -309,7 +309,8 @@
       "server/worktrees.ts",
       "server/merge-readiness.test.ts",
       "server/session-groups.ts",
-      "server/session-feed-publish.test.ts"
+      "server/session-feed-publish.test.ts",
+      "src/lib/page-back.ts"
     ],
     "requires": [
       "§app.decisions/attention-signals",
@@ -317,9 +318,9 @@
       "§app.decisions/list-rows"
     ],
     "agreed": {
-      "by": "user",
-      "at": "2026-11-24T11:20Z",
-      "source": "pi-session:bba371e6-c04d-4cbe-88ff-2e14aab0de49#1a08fb1a"
+      "by": "naomarik",
+      "at": "2026-11-29T10:11Z",
+      "source": "pi-session:bbe9f0e6-3a09-4812-859f-3934e669df3d#b1f69c8e"
     }
   },
   "§app.decisions/session-tags": {
@@ -329,7 +330,8 @@
     "code": [
       "server/session-tags.ts",
       "server/sessions-index.ts",
-      "server/session-tags.test.ts"
+      "server/session-tags.test.ts",
+      "server/state-stores.test.ts"
     ],
     "requires": [
       "§app.decisions/interface",
@@ -337,8 +339,8 @@
     ],
     "agreed": {
       "by": "naomarik",
-      "at": "2026-10-23T14:32Z",
-      "source": "pi-session:b12fa70a-e8d8-40c1-89f1-d1099cc1d8de#730a540e"
+      "at": "2026-11-29T01:52Z",
+      "source": "pi-session:bbe9f0e6-3a09-4812-859f-3934e669df3d#b1d07c6a"
     }
   },
   "§app.decisions/team-stall": {

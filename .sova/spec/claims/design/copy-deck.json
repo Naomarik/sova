@@ -28,7 +28,7 @@
   "§design.copy-deck/chats-folder": {
     "kind": "note",
     "authority": "accepted",
-    "evidence": "unreviewed",
+    "evidence": "reviewed",
     "requires": [
       "§app.chat-homes/chats-folder"
     ],
@@ -36,7 +36,9 @@
       "src/components/ChatsFolderSetting.tsx",
       "src/lib/chats-folder.ts",
       "server/chat-homes/move-root.ts",
-      "server/page-only.ts"
+      "server/page-only.ts",
+      "src/lib/chats-folder.test.ts",
+      "shared/chats-folder.ts"
     ]
   },
   "§design.copy-deck/composer": {
@@ -808,9 +810,10 @@
   "§design.copy-deck/your-click": {
     "kind": "note",
     "authority": "accepted",
-    "evidence": "verified",
+    "evidence": "reviewed",
     "about": [
-      "§app.access/your-click"
+      "§app.access/your-click",
+      "§app.outside-links/hand-off"
     ],
     "code": [
       "server/design/routes.ts",
@@ -821,7 +824,8 @@
       "server/project-services/self-host.ts",
       "server/session-shares-routes.ts",
       "server/preview-links-routes.ts",
-      "server/your-click.test.ts"
+      "server/your-click.test.ts",
+      "server/link-open-routes.ts"
     ]
   },
   "§design/copy-deck": {

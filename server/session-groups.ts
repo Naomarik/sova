@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { stateRoot } from "./state-root";
+import { readStore, writeJsonStore, type StoreParse } from "./state-file";
 import { GROUP_LABEL_MAX, GROUP_NAME_MAX, type GroupMember, type GroupSeed, type SessionGroup } from "../shared/protocol";
 import { sessionsChanged } from "./list-generation";
 import { publishFeed } from "./session-feed";
@@ -120,23 +120,30 @@ function reconcile(groups: StoredGroup[], assignments: Record<string, string>): 
   }
 }
 
-/** The file, read leniently: a missing or corrupt store is empty, and anything malformed inside it
-    is dropped rather than failing a render. Assignments whose group is gone are dropped too. */
-function load(): Store {
-  let raw: unknown;
-  try {
-    raw = JSON.parse(readFileSync(FILE, "utf8"));
-  } catch {
-    return { groups: [], assignments: {}, extra: {}, version: STORE_VERSION }; // missing or corrupt: start empty
-  }
-  const v = isObj(raw) ? raw : {};
+/** The file as read, before the homes' assignments are laid over it. */
+type GroupFile = { groups: StoredGroup[]; assignments: Record<string, unknown>; extra: Record<string, unknown>; version: number };
+
+/**
+ * The file's shape: an object whose `groups` (when there) is a list and `assignments` (when there) an
+ * object, else it is damaged (kept aside by server/state-file.ts). A higher version is NOT refused:
+ * this store keeps a newer writer's fields and version as found (passThrough), so its writes are safe.
+ * A group that isn't usable is skipped and counted, as is an assignment that isn't a group id.
+ */
+export function parseGroupFile(raw: unknown): StoreParse<GroupFile> {
+  if (!isObj(raw)) return { ok: false, why: "not an object" };
+  const v = raw;
+  if (v.groups !== undefined && !Array.isArray(v.groups)) return { ok: false, why: "groups is not a list" };
+  if (v.assignments !== undefined && !isObj(v.assignments)) return { ok: false, why: "assignments is not an object" };
+  let dropped = 0;
   const groups: StoredGroup[] = [];
   const seen = new Set<string>();
   for (const g of Array.isArray(v.groups) ? v.groups : []) {
-    if (!isObj(g)) continue;
-    const id = typeof g.id === "string" ? g.id : null;
-    const name = cleanGroupName(g.name);
-    if (!id || !name || seen.has(id)) continue;
+    const id = isObj(g) && typeof g.id === "string" ? g.id : null;
+    const name = isObj(g) ? cleanGroupName(g.name) : null;
+    if (!isObj(g) || !id || !name || seen.has(id)) {
+      dropped++;
+      continue;
+    }
     seen.add(id);
     const members = (Array.isArray(g.members) ? g.members : []).map(readMember).filter((m): m is GroupMember => m !== null);
     const seed = readSeed(g.seed);
@@ -150,26 +157,38 @@ function load(): Store {
       members,
     });
   }
-  const assignments: Record<string, string> = {};
-  // A chat with a home keeps its assignment in `<home>/chat/meta.json`; the groups themselves stay here.
-  {
-    for (const [sessionId, groupId] of Object.entries(withHome(isObj(v.assignments) ? v.assignments : {}, "meta", ASSIGN_FIELD))) {
-      if (typeof groupId === "string" && seen.has(groupId)) assignments[sessionId] = groupId;
-    }
+  const assignments: Record<string, unknown> = {};
+  for (const [sessionId, groupId] of Object.entries(isObj(v.assignments) ? v.assignments : {})) {
+    if (typeof groupId === "string" && seen.has(groupId)) assignments[sessionId] = groupId;
+    else dropped++;
   }
-  reconcile(groups, assignments);
   // A newer writer's version number is kept as we found it: we preserve its fields, so quietly
   // stamping the file back down to ours would be a lie about what is in it.
-  return { groups, assignments, extra: passThrough(v, STORE_KEYS), version: typeof v.version === "number" ? v.version : STORE_VERSION };
+  return { ok: true, value: { groups, assignments, extra: passThrough(v, STORE_KEYS), version: typeof v.version === "number" ? v.version : STORE_VERSION }, dropped };
 }
 
-/** Atomic (tmp + rename), same as the archive and web-session lists: a crash never leaves a half file. */
+/** The file, read leniently: missing is empty, damaged is kept aside (server/state-file.ts) and empty, and
+    anything malformed inside it is dropped rather than failing a render. Unreadable: empty, and writes refused.
+    Assignments whose group is gone are dropped too. */
+function load(): Store {
+  const r = readStore(FILE, parseGroupFile, { label: "session groups" });
+  const f: GroupFile = r.state === "ok" ? r.value : { groups: [], assignments: {}, extra: {}, version: STORE_VERSION };
+  const ids = new Set(f.groups.map((g) => g.id));
+  const assignments: Record<string, string> = {};
+  // A chat with a home keeps its assignment in `<home>/chat/meta.json`; the groups themselves stay here.
+  for (const [sessionId, groupId] of Object.entries(withHome(f.assignments, "meta", ASSIGN_FIELD))) {
+    if (typeof groupId === "string" && ids.has(groupId)) assignments[sessionId] = groupId;
+  }
+  reconcile(f.groups, assignments);
+  return { groups: f.groups, assignments, extra: f.extra, version: f.version };
+}
+
+/** Atomic (server/state-file.ts), same as the archive and web-session lists: a crash never leaves a half file. The
+    homes' writes first, then the file; a throw (the route's 500) means the change wasn't saved, and nothing is
+    announced. */
 function save({ groups, assignments, extra, version }: Store): void {
   const { legacy } = splitOut(assignments, "meta", ASSIGN_FIELD);
-  mkdirSync(dirname(FILE), { recursive: true });
-  const tmp = `${FILE}.${process.pid}.tmp`;
-  writeFileSync(tmp, JSON.stringify({ ...extra, version, groups, assignments: legacy }));
-  renameSync(tmp, FILE);
+  writeJsonStore(FILE, { ...extra, version, groups, assignments: legacy });
   sessionsChanged();
   // Every open window re-reads its groups at once (§app.session-list/groups), whoever wrote: a route, the Overseer
   // through one, an archive or a cleanup dropping assignments.
@@ -369,12 +388,17 @@ export function assignSession(sessionId: string, groupId: string | null, label?:
   });
 }
 
-/** Forget the assignments of sessions whose files are gone (Archive cleanup). One write, not one each. */
+/** Forget the assignments of sessions whose files are gone (Archive cleanup). One write, not one each. A save that
+    fails is logged, never failing the cleanup: a gone chat's leftover assignment is harmless. */
 export function dropGroupAssignments(sessionIds: readonly string[]): void {
   if (sessionIds.length === 0) return;
   const gone = new Set(sessionIds);
-  edit((store) => {
-    for (const id of gone) delete store.assignments[id];
-    for (const group of store.groups) group.members = group.members.filter((m) => !gone.has(m.id));
-  });
+  try {
+    edit((store) => {
+      for (const id of gone) delete store.assignments[id];
+      for (const group of store.groups) group.members = group.members.filter((m) => !gone.has(m.id));
+    });
+  } catch (err) {
+    console.warn(`[session-groups] the assignments of deleted chats were not dropped: ${err instanceof Error ? err.message : String(err)}`);
+  }
 }

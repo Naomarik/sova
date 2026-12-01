@@ -1,6 +1,6 @@
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { stateRoot } from "./state-root";
+import { readStore, writeJsonStore, type StoreParse } from "./state-file";
 import { cleanSessionTitle } from "./session-titles";
 import { sessionsChanged } from "./list-generation";
 import { homesGeneration, splitOut, withHome } from "./chat-homes/records";
@@ -26,19 +26,31 @@ const file = (): string => join(stateRoot(), "sova-chat-names.json");
 const FIELD = "sova-chat-names.json#names";
 const load = (): Record<string, SovaChatName> => withHome(loadFile(), "meta", FIELD);
 
-function loadFile(): Record<string, SovaChatName> {
+const NAMES_VERSION = 1;
+
+/** `{version: 1, names}`: a higher version is a newer Sova's (writes refused), another shape damaged; a bad entry is skipped and counted. */
+export function parseSovaChatNames(v: unknown): StoreParse<Record<string, SovaChatName>> {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return { ok: false, why: "not an object" };
+  const f = v as Record<string, unknown>;
+  if (typeof f.version === "number" && f.version > NAMES_VERSION) return { ok: false, newer: true, why: `version ${f.version}; this Sova reads ${NAMES_VERSION}` };
+  if (f.version !== undefined && f.version !== NAMES_VERSION) return { ok: false, why: "its version is not one this Sova wrote" };
+  const names = f.names ?? {};
+  if (!names || typeof names !== "object" || Array.isArray(names)) return { ok: false, why: "names is not an object" };
   const out: Record<string, SovaChatName> = Object.create(null);
-  try {
-    const v = JSON.parse(readFileSync(file(), "utf8")) as { names?: Record<string, unknown> };
-    for (const [id, raw] of Object.entries(v?.names ?? {})) {
-      const r = raw as Partial<SovaChatName> | null;
-      const name = cleanSessionTitle(r?.name);
-      if (name && KINDS.includes(r?.kind as SovaNamedKind)) out[id] = { kind: r!.kind as SovaNamedKind, name };
-    }
-  } catch {
-    // missing or corrupt: none
+  let dropped = 0;
+  for (const [id, raw] of Object.entries(names as Record<string, unknown>)) {
+    const r = raw as Partial<SovaChatName> | null;
+    const name = cleanSessionTitle(r?.name);
+    if (name && KINDS.includes(r?.kind as SovaNamedKind)) out[id] = { kind: r!.kind as SovaNamedKind, name };
+    else dropped++;
   }
-  return out;
+  return { ok: true, value: out, dropped };
+}
+
+/** Missing: none. Damaged: kept aside (server/state-file.ts), none. Newer or unreadable: none here, and writes refused. */
+function loadFile(): Record<string, SovaChatName> {
+  const r = readStore(file(), parseSovaChatNames, { label: "Sova's chat names" });
+  return r.state === "ok" ? r.value : Object.create(null);
 }
 
 let names = load();
@@ -59,6 +71,16 @@ export function readSovaChatNames(): Readonly<Record<string, SovaChatName>> {
   return names;
 }
 
+/** setSovaChatName where a failed save must not fail the caller (a start, a listing that rebuilt an old chat's name):
+    logged, and the chat shows its title meanwhile. */
+export function nameSovaChat(id: string, kind: SovaNamedKind, raw: string): void {
+  try {
+    setSovaChatName(id, kind, raw);
+  } catch (err) {
+    console.warn(`[sova-chat-names] ${id}: its name was not saved: ${err instanceof Error ? err.message : String(err)}`);
+  }
+}
+
 /** Record the name Sova gives a chat it started (or renames, as a release does once its tag is known). Re-reads the
     file and changes only this id. False when the name isn't one a title may be. */
 export function setSovaChatName(id: string, kind: SovaNamedKind, raw: string): boolean {
@@ -72,13 +94,9 @@ export function setSovaChatName(id: string, kind: SovaNamedKind, raw: string): b
     return true;
   }
   next[id] = { kind, name };
+  // The home's write, then the file's; memory only after both: a throw means the name wasn't saved.
   const { legacy, legacyChanged } = splitOut(next, "meta", FIELD, { only: id });
-  if (legacyChanged) {
-    mkdirSync(dirname(file()), { recursive: true });
-    const tmp = `${file()}.${process.pid}.tmp`;
-    writeFileSync(tmp, JSON.stringify({ version: 1, names: legacy }));
-    renameSync(tmp, file());
-  }
+  if (legacyChanged) writeJsonStore(file(), { version: NAMES_VERSION, names: legacy });
   names = next;
   loadedFrom = file();
   sessionsChanged();

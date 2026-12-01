@@ -100,7 +100,7 @@ places is a count that disagrees in one of them.
 - **Chats · this computer** — after Context files and skills, under its own heading: **Chat homes**
   and **Compress old archived chats**, both on by default, this computer's, each saved at once
   outside every form (§app.chat-homes/switch), and the **Chats folder** row: the folder chats with
-  a home are in, a warning when it is missing, and `Change…`, which moves every home to the folder
+  a home are in, a warning when it is missing or not known, and `Change…`, which moves every home to the folder
   you pick (§app.chat-homes/chats-folder). The move is an action that runs on its own confirm, not
   part of any form: Save Changes neither stages nor writes it. Fixed by the server's environment,
   the row is read-only with the reason and has no `Change…`.

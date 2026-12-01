@@ -159,6 +159,7 @@ test("a live record wins: nothing is rebuilt from disk while a process publishes
   const path = owner();
   const file = join(liveDir, `p${process.pid}-restored.json`);
   writeFileSync(file, JSON.stringify({
+    v: 1,
     heartbeat: Date.now(),
     session: { sessionFile: path, pid: process.pid, mode: "rpc", status: "idle" },
     presence: { status: "idle", workers: [
@@ -226,6 +227,7 @@ test("live workers' fill comes off their transcripts' tails; a remote placeholde
   writeFileSync(remote, readFileSync(piWorkerFile));
   const file = join(liveDir, `p${process.pid}-context.json`);
   writeFileSync(file, JSON.stringify({
+    v: 1,
     heartbeat: Date.now(),
     session: { sessionFile: withSpawn, pid: process.pid, mode: "rpc", status: "idle" },
     presence: { status: "idle", workers: [
@@ -315,6 +317,7 @@ test("a team member is a team worker, hosted or not, under the model it actually
 
   const file = join(liveDir, `p${process.pid}-team.json`);
   writeFileSync(file, JSON.stringify({
+    v: 1,
     heartbeat: Date.now(),
     session: { sessionFile: path, pid: process.pid, mode: "rpc", status: "idle" },
     presence: { status: "idle", workers: [

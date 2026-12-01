@@ -35,29 +35,57 @@ export function canonical(p) {
 
 export const stateRootOf = (agent) => join(agent, "sova");
 
-/** The homes root: $SOVA_CHAT_HOMES (absolute), else the state root's marker, else ~/.local/state/sova/chats/<12 hex>. */
+/**
+ * The state root's marker (`chat-homes.json`): null when there is none (no home made yet, or an older install). One
+ * that can't be used (not JSON, the wrong shape, a newer Sova's, unreadable) throws with the reason, as the server
+ * refuses it (server/chat-homes/root.ts): never read as "no marker", or the default folder (after a Chats folder move,
+ * a stale copy) would be taken for the chats.
+ */
+export function readMarker(agent) {
+  const file = join(canonical(stateRootOf(agent)), "chat-homes.json");
+  let text;
+  try {
+    text = readFileSync(file, "utf8");
+  } catch (err) {
+    if (err?.code === "ENOENT") return null;
+    throw new Error(`Can't read ${file}, which says where your chats are (${err?.code ?? err?.message ?? err}). Nothing was done.`);
+  }
+  let m;
+  try {
+    m = JSON.parse(text);
+  } catch {
+    m = undefined;
+  }
+  const why =
+    !m || typeof m !== "object" || Array.isArray(m)
+      ? "it isn't a JSON object"
+      : typeof m.v === "number" && m.v > 1
+        ? `a newer Sova saved it (version ${m.v})`
+        : m.v !== undefined && m.v !== 1
+          ? `its version ${JSON.stringify(m.v)} is unknown`
+          : typeof m.homes !== "string" || !isAbsolute(m.homes)
+            ? "it names no absolute folder"
+            : null;
+  if (why) throw new Error(`Can't use ${file}, which says where your chats are: ${why}. Fix or remove it, then run this again. Nothing was done.`);
+  return { homes: m.homes, movedFrom: Array.isArray(m.movedFrom) ? m.movedFrom.filter((r) => typeof r === "string" && isAbsolute(r)) : [] };
+}
+
+/** The homes root: $SOVA_CHAT_HOMES (absolute), else the state root's marker, else ~/.local/state/sova/chats/<12 hex>.
+    Throws when the marker is there but can't be used (readMarker). */
 export function homesRoot(agent, env = process.env) {
   const own = env.SOVA_CHAT_HOMES;
   if (own && isAbsolute(own)) return resolve(own);
   const state = canonical(stateRootOf(agent));
-  try {
-    const m = JSON.parse(readFileSync(join(state, "chat-homes.json"), "utf8"));
-    if (m && typeof m.homes === "string" && isAbsolute(m.homes)) return m.homes;
-  } catch {
-    // no marker: no home made yet, or an older install
-  }
+  const m = readMarker(agent);
+  if (m) return m.homes;
   const key = createHash("sha256").update(state).digest("hex").slice(0, 12);
   return join(homedir(), ".local", "state", "sova", "chats", key);
 }
 
-/** The homes folders this install's chats were in before a Chats folder move (the marker's `movedFrom`), newest first. */
+/** The homes folders this install's chats were in before a Chats folder move (the marker's `movedFrom`), newest first.
+    Throws as homesRoot does. */
 export function previousHomesRoots(agent) {
-  try {
-    const m = JSON.parse(readFileSync(join(canonical(stateRootOf(agent)), "chat-homes.json"), "utf8"));
-    return Array.isArray(m?.movedFrom) ? m.movedFrom.filter((r) => typeof r === "string" && isAbsolute(r)) : [];
-  } catch {
-    return [];
-  }
+  return readMarker(agent)?.movedFrom ?? [];
 }
 
 /** The base of every older chat's shared folder: $SOVA_SHARED_BASE (absolute), else ~/.local/state/sova/shared. */

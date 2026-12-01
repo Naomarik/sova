@@ -401,6 +401,7 @@
     "POST /api/extensions/install": {"need":"full","is":"trust-grants"},
     "POST /api/insights/usage/refresh": {"need":"sessions","is":"command","ids":["insights.usage.refresh"]},
     "POST /api/links/:id/seen": {"need":"sessions","is":"page-plumbing"},
+    "POST /api/links/open": {"need":"sessions","is":"page-plumbing"},
     "POST /api/mcp/rows/:id/approve": {"need":"full","is":"trust-grants"},
     "POST /api/mcp/rows/:id/check": {"need":"full","is":"trust-grants"},
     "POST /api/mcp/rows/:id/sign-in": {"need":"full","is":"trust-grants"},

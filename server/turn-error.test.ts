@@ -172,7 +172,7 @@ describe("SessionSummary.turnError, end to end through the list's own read", () 
   test("running (a live record says working) hides it: pi may be mid-retry", async () => {
     const { path } = session([user("u1", null, T0), reply("a1", "u1", T0 + 1000, "error")]);
     const rec = join(liveDir, "p-turn-error.json");
-    writeFileSync(rec, JSON.stringify({ session: { pid: otherPid, sessionFile: path, mode: "tui" }, presence: { status: "working", activity: { state: "working", since: T0 } } }));
+    writeFileSync(rec, JSON.stringify({ v: 1, session: { pid: otherPid, sessionFile: path, mode: "tui" }, presence: { status: "working", activity: { state: "working", since: T0 } } }));
     try {
       assert.equal((await getSessionSummary(path))?.turnError, undefined);
     } finally {

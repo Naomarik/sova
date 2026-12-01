@@ -481,7 +481,7 @@
   "§app.subagents-pane/transcript-view": {
     "kind": "behavior",
     "authority": "accepted",
-    "evidence": "verified",
+    "evidence": "reviewed",
     "requires": [
       "§app.worker-restore/resume",
       "§app.subagents-pane/context-fill",
@@ -507,12 +507,14 @@
       "src/components/DesignOpen.tsx",
       "shared/lookbook-words.ts",
       "server/design/transcript.ts",
-      "src/components/MessageRows.tsx"
+      "src/components/MessageRows.tsx",
+      "src/lib/socket.ts",
+      "src/lib/page-back.ts"
     ],
     "agreed": {
       "by": "naomarik",
-      "at": "2026-11-10T11:43Z",
-      "source": "pi-session:0e2ea24a-22d2-4ec7-a1df-46bf85135214#c54c09bf"
+      "at": "2026-11-29T10:11Z",
+      "source": "pi-session:bbe9f0e6-3a09-4812-859f-3934e669df3d#b1f69c8e"
     }
   },
   "§app.subagents-pane/trigger": {

@@ -165,6 +165,53 @@
       "source": "pi-session:bba371e6-c04d-4cbe-88ff-2e14aab0de49#794f40ca"
     }
   },
+  "§app.server-runtime/state-files": {
+    "kind": "behavior",
+    "requires": [],
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "server/state-file.ts",
+      "server/state-file.test.ts",
+      "pi-config/extensions/state-file/state-file.ts",
+      "server/web-sessions.ts",
+      "server/chat-workers.ts",
+      "server/chat-runtime/inflight.ts",
+      "pi-config/extensions/claude-code/accounts.ts",
+      "pi-config/extensions/mode/delegate.ts",
+      "pi-config/extensions/provider-limits/gate.ts",
+      "pi-config/extensions/subagents/subagent-profiles.ts",
+      "server/state-stores.test.ts",
+      "pi-config/extensions/state-file/state-file.test.ts",
+      "pi-config/extensions/state-file/parity-cases.json",
+      "pi-config/extensions/state-file/parity.ts",
+      "server/archived-sessions.ts",
+      "server/seen.ts",
+      "server/session-titles.ts",
+      "server/session-groups.ts",
+      "server/session-tags.ts",
+      "server/session-names.ts",
+      "server/sova-chat-names.ts",
+      "server/profile-trust.ts",
+      "server/signals-store.ts",
+      "server/turn-outcomes.ts",
+      "server/merge-followup.ts",
+      "server/automation-session.ts",
+      "server/schedule-routes.ts",
+      "server/playbook-runs/start.ts",
+      "server/projects/runtime-routes.ts",
+      "server/merge-queue/thread.ts",
+      "server/transport/agent-wire.ts",
+      "server/sessions-index.ts",
+      "server/chat-runtime/inflight.test.ts",
+      "server/chat-workers.test.ts"
+    ],
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-11-29T01:51Z",
+      "source": "pi-session:bbe9f0e6-3a09-4812-859f-3934e669df3d#b1d07c6a"
+    }
+  },
   "§app.server-runtime/test-agent-fence": {
     "kind": "behavior",
     "authority": "accepted",

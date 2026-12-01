@@ -1347,12 +1347,14 @@
       "server/project-overseer-unread.ts",
       "server/project-overseer.ts",
       "server/project-overseer-unread.integration.test.ts",
-      "server/chat-actions.test.ts"
+      "server/chat-actions.test.ts",
+      "server/state-stores.test.ts"
     ],
     "requires": [],
     "agreed": {
-      "by": "omar",
-      "at": "2026-10-14T17:06Z"
+      "by": "naomarik",
+      "at": "2026-11-29T01:51Z",
+      "source": "pi-session:bbe9f0e6-3a09-4812-859f-3934e669df3d#b1d07c6a"
     }
   },
   "§app.overseer/sent-marker": {
@@ -1400,14 +1402,20 @@
       "server/push.ts",
       "shared/overseer-card.ts",
       "shared/protocol.ts",
-      "server/overseer-tools.test.ts"
+      "server/overseer-tools.test.ts",
+      "server/state-stores.test.ts"
     ],
     "requires": [
       "§app.overseer/tools",
       "§app.overseer/attention-digest",
       "§app.overseer/proactivity",
       "§app.notifications/delivery"
-    ]
+    ],
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-11-29T01:52Z",
+      "source": "pi-session:bbe9f0e6-3a09-4812-859f-3934e669df3d#b1d07c6a"
+    }
   },
   "§app.overseer/session-search": {
     "kind": "behavior",

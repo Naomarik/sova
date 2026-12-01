@@ -1,7 +1,7 @@
 // The worker registry (§app.chat-processes/workers, /worker-crash) over a fake router: no process, no
 // socket. A worker chat's "handle" is a stand-in with a mirror and a `call` that records.
 import assert from "node:assert/strict";
-import { appendFileSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, test } from "node:test";
@@ -9,6 +9,7 @@ import type { WorkerFeedFrame, WorkerStart } from "../shared/chat-runtime";
 import type { RemoteChatHandle } from "./chat-handle-remote";
 import type { ChatDeath } from "./chat-runtime/supervisor";
 import { deathText, type WorkerProcesses, type WorkerRecord, WorkerRegistry } from "./chat-workers";
+import { setStateFileIoForTest } from "./state-file";
 
 interface FakeHandle {
   mirror: Record<string, unknown> & { sessionId: string; worker: { proc: string; seq?: number; lastSettled: unknown } };
@@ -149,6 +150,28 @@ describe("WorkerRegistry", () => {
     assert.equal(handles[0]!.calls.length, 1);
     assert.deepEqual(r.list("sid").map((x) => x.chatId), [ref.chatId]);
     assert.deepEqual(r.list("other"), []);
+  });
+
+  test("each record write uses a temp of its own beside the record, none left behind", async () => {
+    const temps: string[] = [];
+    setStateFileIoForTest({
+      renameSync: (from, to) => {
+        temps.push(from);
+        renameSync(from, to);
+      },
+    });
+    try {
+      const { procs } = fakeProcs();
+      await reg(procs).start(start());
+    } finally {
+      setStateFileIoForTest(null);
+    }
+    const workers = join(dir, "workers");
+    const records = temps.filter((t) => t.startsWith(`${workers}/`));
+    assert.ok(records.length >= 2, `record writes: ${temps.join(", ")}`);
+    for (const t of records) assert.match(t.slice(workers.length + 1), new RegExp(`^[^/]+\\.json\\.${process.pid}\\.[0-9a-f]{8}\\.tmp$`));
+    assert.equal(new Set(records).size, records.length, "a temp name is never reused");
+    assert.deepEqual(readdirSync(workers).filter((f) => !f.endsWith(".json")), []);
   });
 
   test("a start the last server recorded but never finished is finished by the next one when the parent's start comes again: one task, taken once", async () => {

@@ -330,7 +330,10 @@ commits, and the turn card's stored kind says what counts as this ask. Every oth
 - **Manual tags**, per session (`POST /api/sessions/tags`): trimmed, lowercased, a leading `#`
   dropped, deduplicated, letters, digits and `-`, at most 32 characters each and 8 per session;
   an empty list or `null` clears them. They are stored in `<stateRoot>/session-tags.json`, keyed
-  by session id, always shown, and matched by search (§app.session-list/search).
+  by session id, always shown, and matched by search (§app.session-list/search). A damaged file is
+  kept aside (§app.server-runtime/state-files) and every session reads as untagged; one saved by a
+  newer Sova, or unreadable now, is left as it is, every session reads as untagged meanwhile, and
+  setting tags is refused with the reason (500), the tags kept as they were.
 - The row shows no tag word; its line 3 carries the readiness badge instead
   (§app.session-list/anatomy).
 
@@ -401,8 +404,14 @@ commits, and the turn card's stored kind says what counts as this ask. Every oth
   signals, tags and turn error replace the list's on this server's rows, matched by session path (rows from mesh peers keep their list
   fields); each change applies at once, and a cleared field is removed. While the socket is not
   open the overlay is dropped and the list poll is the truth again: the app's re-read of the list
-  every 5 s while a row is busy runs only then, since an open feed says when a row changes; after the socket stops
-  retrying, it tries again when the window regains focus.
+  every 5 s while a row is busy runs only then, since an open feed says when a row changes; when the reader comes
+  back to the page (the tab shown again, the window focused, the network back, the page restored
+  from Back; never while it is hidden), a feed whose socket dropped by accident, still backing off
+  or given up, tries again at once with a fresh set of tries, one try for several signals at once
+  and never two attempts at a time; after the page was hidden for 5 minutes or more, a feed that
+  looks open is replaced by a fresh connection on the return too (hidden for less, it is left
+  alone). Either way the reconnect brings its snapshot and the list re-read, as any reconnect does
+  (§chat.transcript/instant-open, "Coming back to the page").
 - The feed never writes and ignores anything the client sends.
 
 ## §app.decisions/list-rows — Changed rows, not the whole list

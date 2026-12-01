@@ -320,7 +320,7 @@ describe("a profile switch, all at once (§chat.profiles/switch)", () => {
     const counts = written(path);
     // A TUI holds it: a live record for another process that is alive (this one's parent).
     const live = join(agentDir, "sessions", "live", `${process.ppid}.json`);
-    writeFileSync(live, JSON.stringify({ session: { pid: process.ppid, sessionFile: path, cwd } }));
+    writeFileSync(live, JSON.stringify({ v: 1, session: { pid: process.ppid, sessionFile: path, cwd } }));
     try {
       const r = await chat.switchProfile({ id: "fast", name: "Fast", model: "openai/gpt-5.5", subagents: "gpt-subs", helpers: 1 });
       assert.ok(!r.ok && r.status === 409, JSON.stringify(r));

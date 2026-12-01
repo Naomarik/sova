@@ -2218,3 +2218,6 @@ html, body { overflow: clip; overscroll-behavior: none; }
 .time-spent-skeleton { display: flex; flex-direction: column; gap: var(--space-4); }
 .time-spent-skeleton .time-spent-rows .text-skeleton { flex: none; }
 
+
+/* An outside link's hold opens Sova's link menu (LinkContextMenu.tsx), not the phone's own link callout. */
+.md a[target="_blank"] { -webkit-touch-callout: none; }

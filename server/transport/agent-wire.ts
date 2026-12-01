@@ -298,7 +298,7 @@ export function liveAgentDeps(app: Pick<Hono, "request">, onAgent?: (tid: string
       const res = await statingOwnNumber(app)("/api/sessions", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ cwd, link: true }) });
       const json = (await res.json().catch(() => null)) as { id?: string; path?: string; error?: string } | null;
       if (res.status !== 201 || !json?.id || !json.path) throw new Error(`The Transport agent's chat didn't start: ${json?.error ?? `HTTP ${res.status}`}`);
-      (await import("../session-titles")).writeAutoTitle(json.id, title);
+      (await import("../session-titles")).titleNewChat(json.id, title);
       // Its scope before its first open: the open's flags read it (agent-scope.ts agentLaunchFlags), so no tool call
       // of it ever runs unconfined.
       markAgent(stateRoot(), json.id, tid, Date.now(), scope, json.path);

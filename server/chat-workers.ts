@@ -5,7 +5,7 @@
 // its link), and each worker's events go back to whoever watches it, from a ring kept per worker. A
 // record per worker, written before its process starts, outlives the server: the next one knows what
 // each recorded process is.
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { isNoAnswer, NO_ANSWER, type WorkerCursor, type WorkerFeedFrame, type WorkerHost, type WorkerKind, type WorkerRef, type WorkerSpec, type WorkerStart, type WorkerState } from "../shared/chat-runtime";
 import type { FrameOf } from "../shared/chat-runtime-wire";
@@ -13,6 +13,7 @@ import type { HEntry } from "../shared/harness";
 import { CRASH_RESUME_TEXT } from "./auto-resume";
 import { acquireChatHandle } from "./chat-handle";
 import { isArchived } from "./archived-sessions";
+import { writeStoreAtomic } from "./state-file";
 import type { RemoteChatHandle } from "./chat-handle-remote";
 import type { ChatDeath } from "./chat-runtime/supervisor";
 import { crashResumeOn, crashSkip } from "./chat-runtime/crash";
@@ -223,8 +224,7 @@ export class WorkerRegistry {
     mkdirSync(dir, { recursive: true, mode: 0o700 });
     const f = join(dir, `${encodeURIComponent(rec.chatId)}.json`);
     const first = dir !== this.dir() && !existsSync(f);
-    writeFileSync(`${f}.tmp`, `${JSON.stringify(rec)}\n`, { mode: 0o600 });
-    renameSync(`${f}.tmp`, f);
+    writeStoreAtomic(f, `${JSON.stringify(rec)}\n`, { mode: 0o600 });
     // A new helper of a homed chat: its record and its conversation are new in that home (the change log).
     if (first) {
       const home = homeIdOfPath(rec.path)!;

@@ -407,7 +407,9 @@ the browser (§app.installer/app-entry).
   notifications (§app/notifications), which on an iPhone or iPad need the app added to the Home
   Screen.
 - **Being installed changes nothing else.** The installed app is the same page at the same
-  address, behind the same gate (§app/access).
+  address, behind the same gate (§app/access). The one difference: installed on this computer and
+  opened at a loopback address, its window sends outside links to the person's own browser
+  (§app.outside-links/opening).
 
 ## §app.shell/window-controls-overlay — The installed window without a title bar
 

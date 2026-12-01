@@ -9,6 +9,7 @@ import { render } from "solid-js/web";
 import { createMarkdownPatcher } from "../vis/hydrate";
 import { Visual } from "../vis/Visual";
 import { CardContext } from "../lib/card-controls";
+import { linkKeyOf, linkMenu, mountLinkMenu } from "./LinkContextMenu";
 
 /** A chat's own drawing kind's figure (DrawingView.tsx), loaded the first time one draws. */
 const DrawingView = lazy(() => import("./DrawingView"));
@@ -54,6 +55,10 @@ export function Markdown(props: { text: string; streaming?: boolean; attachments
     ),
   );
   let el!: HTMLDivElement;
+  // An outside link's menu (LinkContextMenu): right-click or hold on one of this body's own links;
+  // anything else here, Shift and a right-click inside the selection keep the browser's menu.
+  mountLinkMenu();
+  const linkDoor = linkMenu.door({ key: (t) => linkKeyOf(t, el), returnTo: (k) => k.el, hold: "shared", selectionKeepsNative: true });
   let patcher: ReturnType<typeof createMarkdownPatcher<RenderedVisual>> | undefined;
   createEffect(() => {
     const r = rendered();
@@ -134,7 +139,10 @@ export function Markdown(props: { text: string; streaming?: boolean; attachments
 
   return (
     <div
-      ref={el}
+      ref={(r) => {
+        el = r;
+        linkDoor.attach(r);
+      }}
       class="message-body md"
       onClick={(e) => {
         const target = e.target as HTMLElement;

@@ -19,9 +19,9 @@
       "scripts/mac-app.ts"
     ],
     "agreed": {
-      "by": "user",
-      "at": "2026-11-05T10:13Z",
-      "source": "pi-session:01a1a892-d585-769d-9cd1-84cd37d84c7a#98a32133"
+      "by": "Omar (user)",
+      "at": "2026-11-28T10:45Z",
+      "source": "pi-session:da51b198-e85e-4589-9f17-dc13998d2baf#7d8292ae"
     }
   },
   "§app.installer/bun": {
@@ -107,9 +107,9 @@
       "scripts/hermetic-agent-dir.mjs"
     ],
     "agreed": {
-      "by": "user",
-      "at": "2026-11-13T20:59Z",
-      "source": "pi-session:01a1d023-6988-7481-af78-b02082042586#d45e62e8"
+      "by": "naomarik",
+      "at": "2026-11-29T03:12Z",
+      "source": "pi-session:bbe9f0e6-3a09-4812-859f-3934e669df3d#b1d07c6a"
     }
   },
   "§app.installer/portable": {

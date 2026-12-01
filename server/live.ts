@@ -1,5 +1,6 @@
 import { type FSWatcher, readdirSync, readFileSync, statSync, watch } from "node:fs";
 import { join } from "node:path";
+import { type LiveJson, readLiveRecord } from "./live-record";
 import { canonicalPath, LIVE_DIR } from "./paths";
 
 export interface LiveRecord {
@@ -60,11 +61,14 @@ export function workerErrorTimesOf(rec: any): number[] {
   return out;
 }
 
-/** A parsed live file whose pid is alive. `rec` is untrusted JSON: consumers parse defensively. */
+/** A parsed live file whose pid is alive. `rec` is the record as server/live-record.ts read it:
+    its top level checked, or, when its details were dropped (a newer schemaVersion, a malformed
+    record), only its owner (`{ session: { pid, sessionFile? } }`). Below the top level it is
+    untrusted JSON: consumers parse defensively. */
 export interface RawLiveRecord {
   sessionFile: string | null; // canonical; null for ephemeral sessions
   pid: number;
-  rec: any;
+  rec: LiveJson;
 }
 
 function pidAlive(pid: number): boolean {
@@ -206,11 +210,12 @@ function listLive(): RawLiveRecord[] | null {
     if (hit?.stamp !== stamp) {
       let record: RawLiveRecord | null = null;
       try {
-        const rec = JSON.parse(readFileSync(path, "utf8"));
-        const s = rec?.session;
-        if (s && typeof s.pid === "number") record = { sessionFile: typeof s.sessionFile === "string" ? canonicalPath(s.sessionFile) : null, pid: s.pid, rec };
+        // No owner (unparseable, or no usable pid): skipped until it changes. An owner with details
+        // that can't be trusted still counts: the file reads as live, with no details (fail closed).
+        const read = readLiveRecord(JSON.parse(readFileSync(path, "utf8")));
+        if (read) record = { sessionFile: read.owner.sessionFile !== null ? canonicalPath(read.owner.sessionFile) : null, pid: read.owner.pid, rec: read.rec };
       } catch {
-        // partially written or malformed presence file: skip until it changes
+        // partially written or unreadable presence file: skip until it changes
       }
       hit = { stamp, record };
       parsed.set(name, hit);

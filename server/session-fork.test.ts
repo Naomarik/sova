@@ -1,9 +1,9 @@
 // Run: npx tsx --test server/session-fork.test.ts (or npm test). Uses a throwaway
 // PI_CODING_AGENT_DIR in the OS temp dir; ~/.pi is never read or written.
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { linkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync, writeSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { after, test } from "node:test";
 
 const agentDir = realpathSync(mkdtempSync(join(tmpdir(), "sova-fork-test-")));
@@ -18,6 +18,7 @@ const { canonicalPath } = await import("./paths");
 const { FORK_CACHE_ENTRY, inheritedCacheKey } = await import("../pi-config/extensions/subagents/fork/cache.ts");
 const { normalizeEntries } = await import("./transcript");
 const { SessionManager } = await import("@earendil-works/pi-coding-agent");
+const { setStateFileIoForTest } = await import("./state-file");
 const { restoreActive: restoreWorktrees, sharedWith } = await import("../pi-config/extensions/worktrees/state.ts");
 const { restoreActive: restoreMode } = await import("../pi-config/extensions/mode/state.ts");
 const { restoreActive: restoreSandbox } = await import("../pi-config/extensions/sandbox/state.ts");
@@ -405,4 +406,54 @@ test("cache metadata creates neither model context nor a transcript notice", () 
   assert.deepEqual(manager.buildSessionProjection().messages.map((m: any) => m.role), ["user"]);
   assert.deepEqual(normalizeEntries(entries).map((row) => row.kind), ["user"]);
   assert.equal(manager.getSessionId(), "child", "cache affinity is not the conversation id");
+});
+
+test("the fork is linked into place whole: a write cut short leaves no fork, and a file that takes its name first is never replaced", () => {
+  // A folder of its own, so its listing is the source and whatever the fork left.
+  const own = join(agentDir, "sessions", "--fork-whole--");
+  mkdirSync(own, { recursive: true });
+  const path = canonicalPath(join(own, "src.jsonl"));
+  writeFileSync(path, `${CANONICAL.join("\n")}\n`);
+  const check = untouched(path);
+  const left = () => readdirSync(own).filter((name) => name !== "src.jsonl").sort();
+
+  // Half the bytes reach the disk, then the write fails: as a crash mid-write would leave it.
+  setStateFileIoForTest({
+    writeSync: (fd, buffer, offset, length) => {
+      writeSync(fd, buffer, offset, Math.floor(length / 2));
+      throw Object.assign(new Error("EIO: injected write failure"), { code: "EIO" });
+    },
+  });
+  try {
+    const r = forkSessionFile(path, "a2");
+    assert.equal(r.ok, false);
+    if (!r.ok) assert.match(r.message, /EIO/);
+  } finally {
+    setStateFileIoForTest(null);
+  }
+  assert.deepEqual(left(), [], "no torn fork, no temp left behind");
+
+  // Another writer takes the fork's name after the exists check: refused (EEXIST), its bytes kept.
+  let taken = "";
+  setStateFileIoForTest({
+    linkSync: (from, to) => {
+      taken = to;
+      writeFileSync(to, "theirs\n");
+      linkSync(from, to);
+    },
+  });
+  try {
+    const r = forkSessionFile(path, "a2");
+    assert.equal(r.ok, false);
+    if (!r.ok) assert.match(r.message, /EEXIST/);
+  } finally {
+    setStateFileIoForTest(null);
+  }
+  assert.equal(readFileSync(taken, "utf8"), "theirs\n", "the other writer's file is never replaced");
+  assert.deepEqual(left(), [basename(taken)], "only that file: the temp is gone");
+
+  const r = forkSessionFile(path, "a2");
+  assert.equal(r.ok, true, (r as { message?: string }).message);
+  assert.deepEqual(left().filter((name) => !name.endsWith(".jsonl")), [], "a fork made: nothing but transcripts in its folder");
+  check();
 });

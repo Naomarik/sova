@@ -215,11 +215,24 @@ describe("a shared Lookbook in Chrome", () => {
       assert.equal(of("rtc"), "rtc:undefined", "no WebRTC");
       assert.equal(of("origin"), "origin:null", "an opaque origin");
       // The page's own policy and seal are enforced in its frame, whatever its address: the browser
-      // reports what it refused, and a fetch it forbids rejects.
-      await f.waitForFunction(() => document.getElementById("csp")?.textContent !== "none" && document.getElementById("fetchprobe")?.textContent !== "none", null, { timeout: 10_000 });
+      // reports what it refused, and a fetch it forbids rejects. #csp grows with each report: wait until
+      // every refusal below is in (or the deadline passes, and the asserts say which is missing).
+      const directives = ["connect-src", "img-src", "frame-src", "script-src-elem", "style-src-elem"];
+      await f
+        .waitForFunction(
+          (ds) => {
+            const t = document.getElementById("csp")?.textContent;
+            if (!t || t === "none" || document.getElementById("fetchprobe")?.textContent === "none") return false;
+            const vs = JSON.parse(t) as string[];
+            return ds.every((d) => vs.some((v) => v.startsWith(`${d} `))) && vs.some((v) => /^frame-src (?!https?:)/.test(v));
+          },
+          directives,
+          { timeout: 15_000 },
+        )
+        .catch(() => {});
       assert.equal(await f.locator("#fetchprobe").textContent(), "rejected", "a fetch the policy forbids rejects");
       const refused = JSON.parse((await f.locator("#csp").textContent())!) as string[];
-      for (const directive of ["connect-src", "img-src", "frame-src", "script-src-elem", "style-src-elem"]) assert.ok(refused.some((v) => v.startsWith(`${directive} `)), `the page's policy refused a ${directive} try: ${refused.join(" | ")}`);
+      for (const directive of directives) assert.ok(refused.some((v) => v.startsWith(`${directive} `)), `the page's policy refused a ${directive} try: ${refused.join(" | ")}`);
       // Its own blob: and data: frames too (Chrome names no address for a local scheme it refuses).
       assert.ok(refused.some((v) => /^frame-src (?!https?:)/.test(v)), `its own blob:/data: frames are refused: ${refused.join(" | ")}`);
       // Nothing the page can read of where it is names the share's link (its token).
@@ -282,7 +295,10 @@ describe("a shared Lookbook in Chrome", () => {
     try {
       const tile = page.locator('article.lb-tile[aria-label="Design K"]');
       await tile.scrollIntoViewIfNeeded();
-      await tile.locator("iframe.lb-frame.lb-frame-shown").waitFor({ timeout: 20_000 });
+      // Its tile draws K's newest version, which tries to leave: the stopped note replaces the frame
+      // for good (the frame's shown state lasts only until then).
+      await tile.locator(".lb-frame-note").filter({ hasText: DESIGN_FRAME_LEFT }).waitFor({ timeout: 20_000 });
+      // A beat after the stop, for anything the tiles sent to land.
       await page.waitForTimeout(1500);
       assert.deepEqual(hits, []);
       assert.deepEqual(offHost, []);

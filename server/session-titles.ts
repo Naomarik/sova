@@ -1,6 +1,6 @@
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { stateRoot } from "./state-root";
+import { readStore, writeJsonStore, type StoreParse } from "./state-file";
 import { SESSION_TITLE_MAX, type SessionTitleBy } from "../shared/protocol";
 import { sessionsChanged } from "./list-generation";
 import { homesGeneration, splitOut, withHome } from "./chat-homes/records";
@@ -87,22 +87,36 @@ function load(): Record<string, StoredTitle> {
 
 const parsedHome = new WeakMap<object, StoredTitle | null>();
 
-function loadFile(): Record<string, StoredTitle> {
+/** The version this build writes; a file saved with a higher one is a newer Sova's, never written over. */
+export const TITLES_VERSION = 2;
+
+/**
+ * `{version, titles}`. No version (an early file) reads as ours; a higher one is a newer Sova's
+ * (left as it is, writes refused); anything else that isn't this shape is damaged (kept aside).
+ * One bad title is skipped and counted, never costing the user every other title.
+ */
+export function parseTitles(v: unknown): StoreParse<Record<string, StoredTitle>> {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return { ok: false, why: "not an object" };
+  const r = v as Record<string, unknown>;
+  if (r.version !== undefined && (typeof r.version !== "number" || !Number.isInteger(r.version) || r.version < 1)) return { ok: false, why: "its version is not a number" };
+  if (typeof r.version === "number" && r.version > TITLES_VERSION) return { ok: false, newer: true, why: `version ${r.version}; this Sova reads up to ${TITLES_VERSION}` };
+  const titles = r.titles;
+  if (!titles || typeof titles !== "object" || Array.isArray(titles)) return { ok: false, why: "no titles object" };
   // No prototype: an id is a plain key, and "__proto__" must stay one.
   const out: Record<string, StoredTitle> = Object.create(null);
-  try {
-    const v = JSON.parse(readFileSync(file(), "utf8"));
-    const titles: unknown = v?.titles;
-    if (!titles || typeof titles !== "object" || Array.isArray(titles)) return out;
-    // One bad value must not cost the user every other title.
-    for (const [id, t] of Object.entries(titles as Record<string, unknown>)) {
-      const stored = parseStored(t);
-      if (stored) out[id] = stored;
-    }
-  } catch {
-    // missing or corrupt: start empty
+  let dropped = 0;
+  for (const [id, t] of Object.entries(titles as Record<string, unknown>)) {
+    const stored = parseStored(t);
+    if (stored) out[id] = stored;
+    else dropped++;
   }
-  return out;
+  return { ok: true, value: out, dropped };
+}
+
+/** Missing: none. Damaged: kept aside (server/state-file.ts), none. Newer or unreadable: none here, and writes refused. */
+function loadFile(): Record<string, StoredTitle> {
+  const r = readStore(file(), parseTitles, { label: "session titles" });
+  return r.state === "ok" ? r.value : Object.create(null);
 }
 
 const plain = (records: Record<string, StoredTitle>): Record<string, string> => {
@@ -115,16 +129,14 @@ let records = load();
 let titles = plain(records);
 let titlesGen = homesGeneration();
 
-/** Atomic (tmp + rename), then the in-memory maps are refreshed to what was written. */
+/** The home's write, then the file's (atomic, server/state-file.ts); the in-memory maps are refreshed to what was
+    written only after both: a throw (the route's 500) leaves them, and the screen, as they were. */
 function save(next: Record<string, StoredTitle>, only?: string): void {
   const { legacy, legacyChanged } = splitOut<StoredTitle | Written>(next, "meta", FIELD, { only, toDisk: written as (v: StoredTitle | Written) => Written });
   if (legacyChanged) {
-    mkdirSync(dirname(file()), { recursive: true });
-    const tmp = `${file()}.${process.pid}.tmp`;
     const out: Record<string, Written> = {};
     for (const [id, t] of Object.entries(legacy as Record<string, StoredTitle>)) out[id] = written(t);
-    writeFileSync(tmp, JSON.stringify({ version: 2, titles: out }));
-    renameSync(tmp, file());
+    writeJsonStore(file(), { version: TITLES_VERSION, titles: out });
   }
   sessionsChanged();
   records = next;
@@ -213,6 +225,19 @@ export function writeAutoTitle(id: string, title: string, opts: { redo?: boolean
   return true;
 }
 
+/**
+ * The name a chat Sova just made is given (an automation's, a project chat's, a Transport agent's): writeAutoTitle's
+ * write, but a save that fails (the titles file refused, the chat's home not written) is logged, never failing the
+ * start: the chat exists already, and a missing name is only its first message showing.
+ */
+export function titleNewChat(id: string, title: string): void {
+  try {
+    writeAutoTitle(id, title);
+  } catch (err) {
+    console.warn(`[session-titles] ${id}: its name was not saved: ${err instanceof Error ? err.message : String(err)}`);
+  }
+}
+
 const sameEntry = (a: StoredTitle | undefined, b: StoredTitle | undefined): boolean =>
   a === b || (!!a && !!b && a.title === b.title && a.by === b.by && a.at === b.at && !!a.legacy === !!b.legacy);
 
@@ -238,7 +263,8 @@ export function replaceAutoTitle(id: string, title: string, seen: StoredTitle | 
   return true;
 }
 
-/** Drop the titles of deleted sessions; same write rules as setSessionTitle. */
+/** Drop the titles of deleted sessions; same write rules as setSessionTitle. A save that fails is logged, never
+    failing the delete: a deleted chat's leftover title is harmless and goes with a later drop. */
 export function dropSessionTitles(ids: string[]): void {
   const next = load();
   let changed = false;
@@ -248,6 +274,10 @@ export function dropSessionTitles(ids: string[]): void {
       changed = true;
     }
   }
-  if (changed) save(next);
-  else remember(next);
+  if (!changed) return remember(next);
+  try {
+    save(next);
+  } catch (err) {
+    console.warn(`[session-titles] the titles of deleted chats were not dropped: ${err instanceof Error ? err.message : String(err)}`);
+  }
 }

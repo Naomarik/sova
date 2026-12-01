@@ -820,6 +820,9 @@ other_sova_copy() { # <link target> <name>
 	[ -n "$r" ] && [ "$r" != "$dir" ] && [ -f "$r/pi-config/install.sh" ] && [ -f "$r/package.json" ] &&
 		grep -Eq '^[[:space:]]*"name"[[:space:]]*:[[:space:]]*"sova"' "$r/package.json"
 }
+# The pi-config folders that are no pi extension: mode (the texts and rules Sova's own modes read from this copy)
+# and state-file (a module of atomic file writes the extensions import), as pi-config/install.sh's not_linked says.
+not_linked=" mode state-file "
 if $extensions; then
 	ext_src=$dir/pi-config/extensions
 	ext_dst=$agent/extensions
@@ -827,15 +830,15 @@ if $extensions; then
 	for src in "$ext_src"/*; do
 		[ -e "$src" ] || continue
 		name=$(basename "$src")
-		# The mode folder holds the texts and rules Sova's own modes read from this copy, no pi extension:
-		# never linked, and a link into another Sova copy's (an extension there once) is removed.
-		if [ "$name" = mode ]; then
-			if [ -L "$ext_dst/mode" ] && other_sova_copy "$(readlink "$ext_dst/mode")" mode; then
-				rm -f "$ext_dst/mode"
-				say "removed $ext_dst/mode (links to another Sova copy; mode is no pi extension in this version)"
+		# A folder that is no pi extension (not_linked): never linked, and a link into another Sova copy's (the mode
+		# folder was an extension there once) is removed.
+		case "$not_linked" in *" $name "*)
+			if [ -L "$ext_dst/$name" ] && other_sova_copy "$(readlink "$ext_dst/$name")" "$name"; then
+				rm -f "$ext_dst/$name"
+				say "removed $ext_dst/$name (links to another Sova copy; $name is no pi extension in this version)"
 			fi
-			continue
-		fi
+			continue ;;
+		esac
 		if [ ! -d "$src" ]; then
 			case "$name" in *.ts) ;; *) continue ;; esac
 		fi
@@ -869,12 +872,12 @@ if $extensions; then
 			say "removed $ext_dst/$name (links to another Sova copy; this version has no $name extension)"
 		fi
 	done
-	# Our links to extensions this version no longer has, and to the mode folder (an extension once).
+	# Our links to extensions this version no longer has, and to a folder that is no pi extension (mode was once).
 	for dst in "$ext_dst"/* "$ext_dst"/.[!.]*; do
 		[ -L "$dst" ] || continue
 		current=$(readlink "$dst")
 		case "$current" in
-			"$ext_src"/mode) rm -f "$dst"; say "removed $dst (mode is no pi extension in this version)" ;;
+			"$ext_src"/mode | "$ext_src"/state-file) rm -f "$dst"; say "removed $dst (${current##*/} is no pi extension in this version)" ;;
 			"$ext_src"/*) [ -e "$dst" ] || { rm -f "$dst"; say "removed $dst (gone from this version)"; } ;;
 		esac
 	done

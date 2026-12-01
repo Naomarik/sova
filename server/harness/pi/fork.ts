@@ -20,10 +20,11 @@
 // registry entries and runtime wake metadata. A new non-context entry records cache affinity
 // in the fork only.
 import { randomBytes } from "node:crypto";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { SessionManager } from "@earendil-works/pi-coding-agent";
 import { canonicalPath } from "../../paths";
+import { createFileExclusive } from "../../state-file";
 import { WORKER_MANIFEST_ENTRY_TYPE } from "../../../pi-config/extensions/subagents/worker-transcript.ts";
 import { forkCacheEntry } from "../../../pi-config/extensions/subagents/fork/cache.ts";
 import { FANOUT_MEMBER } from "../state-kinds";
@@ -313,7 +314,8 @@ export function forkSessionFile(sourcePath: string, entryId: string, place?: (id
     // Read lineage from the whole source file: the selected reply can precede this fork's
     // inherited metadata, and later rewinds do not change the source's cache identity.
     const cacheEntry = forkCacheEntry(cacheEntryId, planned.prefix.at(-1)?.entry.id ?? null, doc.header.id, doc.lines.map((line) => line.entry));
-    writeFileSync(target, `${JSON.stringify(header)}\n${planned.prefix.map((l) => l.raw).join("\n")}\n${JSON.stringify(cacheEntry)}\n`, { flag: "wx" });
+    // Linked into place whole (server/state-file.ts): EEXIST as before, and a crash mid-write leaves no torn transcript.
+    createFileExclusive(target, `${JSON.stringify(header)}\n${planned.prefix.map((l) => l.raw).join("\n")}\n${JSON.stringify(cacheEntry)}\n`);
     return { ok: true, path: canonicalPath(target), sessionId: header.id, cwd: doc.header.cwd };
   } catch (err) {
     return { ok: false, reason: "internal", message: err instanceof Error ? err.message : String(err), status: 500 };

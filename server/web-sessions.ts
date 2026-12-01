@@ -1,6 +1,7 @@
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { stateRoot } from "./state-root";
+import { readStore, writeJsonStore } from "./state-file";
+import { parseIdList } from "./archived-sessions";
 import { sessionsChanged } from "./list-generation";
 import { homesGeneration, splitOutSet, withHomeSet } from "./chat-homes/records";
 
@@ -12,26 +13,20 @@ const file = (): string => join(stateRoot(), "web-sessions.json");
 const FIELD = "web-sessions.json";
 const load = (): Set<string> => withHomeSet(loadFile(), "meta", FIELD);
 
+/** The home's write, then the server-wide file's (through server/state-file.ts); the set in memory only after both:
+    a throw means nothing was saved here, and it keeps the old set. */
 function save(next: Set<string>, only: string): void {
   const { legacy, legacyChanged } = splitOutSet(next, "meta", FIELD, only);
-  if (legacyChanged) {
-    mkdirSync(dirname(file()), { recursive: true });
-    const tmp = `${file()}.${process.pid}.tmp`;
-    writeFileSync(tmp, JSON.stringify([...legacy]));
-    renameSync(tmp, file());
-  }
+  if (legacyChanged) writeJsonStore(file(), [...legacy]);
   sessionsChanged();
   ids = next;
   idsGen = homesGeneration();
 }
 
+/** Missing: empty. Damaged: kept aside, empty. Newer or unreadable: empty here, and writes refused. */
 function loadFile(): Set<string> {
-  try {
-    const v = JSON.parse(readFileSync(file(), "utf8"));
-    return new Set(Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
-  } catch {
-    return new Set(); // missing or corrupt: start empty
-  }
+  const r = readStore(file(), parseIdList, { label: "web-started chats" });
+  return r.state === "ok" ? r.value : new Set();
 }
 
 let ids = load();
@@ -50,17 +45,28 @@ export function isWebSession(id: string): boolean {
 /**
  * Record a web-spawned session id; written atomically (tmp + rename). The file is the source of
  * truth: re-read it and add only this id, so ids added by another server instance survive and
- * ids removed from the file stay removed (the in-memory set is refreshed to match).
+ * ids removed from the file stay removed (the in-memory set is refreshed to match). Every caller
+ * marks a chat that exists already, so a save that fails (the file refused, the chat's home not
+ * written) is logged and never fails the start: the chat lists as "external" until marked again.
  */
 export function addWebSession(id: string): void {
   const next = load();
   next.add(id);
-  save(next, id);
+  try {
+    save(next, id);
+  } catch (err) {
+    console.warn(`[web-sessions] ${id}: its web-started mark was not saved: ${err instanceof Error ? err.message : String(err)}`);
+  }
 }
 
-/** Drop a web-spawned id (its session file was deleted); same write rules as addWebSession. */
+/** Drop a web-spawned id (its session file was deleted); same write rules as addWebSession. A save that fails is
+    logged, never failing the delete: a deleted chat's leftover id is harmless. */
 export function removeWebSession(id: string): void {
   const next = load();
   if (!next.delete(id)) return; // absent: the in-memory set already matches the file
-  save(next, id);
+  try {
+    save(next, id);
+  } catch (err) {
+    console.warn(`[web-sessions] ${id}: its mark was not dropped: ${err instanceof Error ? err.message : String(err)}`);
+  }
 }

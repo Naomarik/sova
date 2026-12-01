@@ -77,8 +77,11 @@ with its `pairing`). Knowing the name is not
   pairing has ended.`; any other sender still gets `No open topic`. The other refusals are a blank
   text, a text over 4,000 characters, the topic's own receiver, a sixth push from one session to one
   topic within 10 minutes, a topic already holding 200 undelivered notes, and a push past a
-  pairing's ceiling: once one direction of a pairing has taken 40 notes it is paused, and each
-  further push that way gets `This pairing is paused: note limit reached.` until it is resumed.
+  pairing's ceiling: once one direction of a pairing has taken as many notes as the pairing's limit
+  in force (40 unless changed in Settings or for that pairing, §app.overseer/pairs-rules) it is
+  paused, and each further push that way gets `This pairing is paused: note limit reached.` until
+  it is resumed. A pairing with no limit is never paused; its pushes are still counted, and the
+  other refusals above apply to it as to any topic.
 - **Audit.** Every `queue_open` and `queue_push`, refused or not, adds one line to `<state
   root>/topics/audit.jsonl`: `{at, sessionId, tool, topic?, outcome, item?, error?, reason?}`,
   `reason` saying why a push got `No open topic` (`not-open`, `not-invited`, `receiver-gone`) or a
@@ -96,8 +99,10 @@ with its `pairing`). Knowing the name is not
   atomic rename. The Stop pauses of receivers are kept there too, in `paused.json` (a pause outlives
   a restart; a path whose file is gone is pruned, and closing a receiver's last topic lifts its
   pause). The Overseer's pairings (§app.overseer/pairs) are kept there too, in `pairs.json`: each
-  pairing's two chats, their topics and jobs, and its notes each way, so a pairing and its count
-  outlive a restart. The store survives restarts. Sandboxed sessions can't read it: `<agent
+  pairing's two chats, their topics and jobs, its notes each way, and its own limit when
+  `set_limit` gave it one (a number, or none for no limit; a pairing without one follows the
+  Settings value), so a pairing, its count and its limit outlive a restart. A `pairs.json` written
+  before pairings had their own limits loads unchanged, each pairing following the Settings value. The store survives restarts. Sandboxed sessions can't read it: `<agent
   dir>/sova/topics` is on the sandbox's built-in hidden list, beside `auth.json` and
   `sova/auth-token`.
 - **Never expired.** A note is kept until it is delivered or its topic closes. A topic holding 200

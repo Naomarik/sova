@@ -9,4 +9,5 @@ test("isPermanentClose: only codes no reconnect can fix", () => {
   assert.equal(isPermanentClose(4409), false, "busy: the view closes it itself, with its own copy");
   assert.equal(isPermanentClose(1006), false, "abnormal close: a dropped link, keep retrying");
   assert.equal(isPermanentClose(1000), false, "normal close");
+  assert.equal(isPermanentClose(1009), false, "message too big: the view hands its sends back, the reconnect resends nothing");
 });

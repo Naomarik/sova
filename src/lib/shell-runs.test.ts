@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { SHELL_LIVE_MAX, type ChatServerMessage, type ShellRun } from "../../shared/protocol";
+import { CHAT_FRAME_MAX_BYTES } from "../../shared/chat-frame";
+import { TOO_BIG_TO_SEND } from "./frame-size";
 import { AFTER_REPLY, answersAtHello, SHELL_DROPPED, cardOfRow, cardOfRun, nextShellRuns, runShell, shellAnswerOf, shellFrame, shellNotes, shellOffered, shellStatus, stillStopping, stopOnClose, stopRun, stopAll, barButtons, clock, lastLines } from "./shell-runs";
 import { NOT_CONNECTED } from "./shell-mode";
 
@@ -136,6 +138,15 @@ test("!! says it isn't shared, and a mid-reply run says when the model gets it, 
   // A private one never reaches the model, so it says nothing about when.
   assert.equal(shellNotes(cardOfRun(run({ underReply: true, private: true })), true).afterReply, false);
   assert.equal(AFTER_REPLY, "The model gets this after its reply.");
+});
+
+test("Run refuses a command over the chat limit: nothing goes, the box says so (the command stays)", () => {
+  const sent: unknown[] = [];
+  const o = { open: true, send: (f: unknown) => (sent.push(f), true), newId: () => "c7" };
+  const fits = "a".repeat(CHAT_FRAME_MAX_BYTES - JSON.stringify(shellFrame("", false, "c7")).length);
+  assert.deepEqual(runShell(o, fits, false), { clientId: "c7" }, "at the limit it goes");
+  assert.deepEqual(runShell(o, `${fits}a`, false), { refused: TOO_BIG_TO_SEND });
+  assert.equal(sent.length, 1);
 });
 
 test("Run sends the command without its marker, private only for !!, over the open socket", () => {

@@ -191,7 +191,9 @@ function withLink(k: KeptPreview): KeptPreview {
 
 /** What is kept for one preview, or null (one made before this file, or a broken entry). */
 export function keptPreview(id: string): KeptPreview | null {
-  const k = read().previews[id];
+  // An own key only: an id such as "__proto__" names no preview, never the map's prototype.
+  const previews = read().previews;
+  const k = Object.hasOwn(previews, id) ? previews[id] : undefined;
   return k ? withLink(k) : null;
 }
 
@@ -230,8 +232,9 @@ export function keepSiblingLink(id: string, url: string): void {
 /** A person's kept link (sibling `id`), or null: one sent before links were kept, or one dropped. */
 export function keptSiblingLink(id: string): string | null {
   const file = read();
-  const key = file.siblingKeys?.[id];
-  return file.siblingLinks?.[id] ?? (key ? linkOfKey(key) : null);
+  const own = <T>(map: Record<string, T> | undefined): T | undefined => (map && Object.hasOwn(map, id) ? map[id] : undefined);
+  const key = own(file.siblingKeys);
+  return own(file.siblingLinks) ?? (key ? linkOfKey(key) : null);
 }
 
 /** Drop the people's links `keep` refuses (a sibling turned off, expired or gone). Writes only when one goes. */

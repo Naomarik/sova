@@ -14,6 +14,7 @@ import { packageCommand, systemProbe, voicePath, type Probe } from "./platform";
 import { RuntimeError, WhisperRuntime, type RuntimeConfig, type RuntimeDeps } from "./runtime";
 import { decodeFields, decodeFor, readSettings, updateSettings, validDeviceId } from "./settings";
 import { cleanTranscript, hintWord, inspectWav } from "./wav";
+import { readJsonObject } from "../json-body";
 
 /** About 6 minutes of 16 kHz 16-bit mono; the client caps a recording at 5. */
 export const MAX_WAV_BYTES = 12 * 1024 * 1024;
@@ -353,12 +354,8 @@ export function registerVoiceRoutes(app: AnyHono, service: () => VoiceService = 
   });
 
   app.post("/api/voice/install", async (c) => {
-    let body: { backend?: unknown; repair?: unknown } = {};
-    try {
-      body = (await c.req.json()) as typeof body;
-    } catch {
-      // no body: GPU, not a repair
-    }
+    // No body, or one that is no object: GPU, not a repair.
+    const body: { backend?: unknown; repair?: unknown } = (await readJsonObject(c)) ?? {};
     const s = service();
     if (s.models.running()) return c.json({ error: "A model download or switch is running. Wait for it to finish." }, 409);
     const mode = body.backend === "cpu" ? "cpu" : "gpu";

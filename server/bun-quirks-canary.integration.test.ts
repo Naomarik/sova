@@ -45,6 +45,22 @@ describe("Bun quirk canaries (docs/bun-quirks.md)", { skip }, () => {
     assert.equal(len, 4096, "fixed: maxPayload is enforced; enforceMaxPayload in server/runtime-quirks.ts may go");
   });
 
+  test("ws-max-payload: the shim server drops a message over 16 MiB with 1006, whatever its maxPayload", async () => {
+    const http = createHttpServer();
+    const wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 * 1024 });
+    const seen: number[] = [];
+    http.on("upgrade", (req, sock, head) => wss.handleUpgrade(req, sock, head, (s) => s.on("message", (m: Buffer) => seen.push(m.length))));
+    await new Promise<void>((r) => http.listen(0, "127.0.0.1", r));
+    const c = new WebSocket(`ws://127.0.0.1:${(http.address() as AddressInfo).port}`);
+    c.on("error", () => {});
+    await new Promise<void>((r) => c.on("open", () => r()));
+    const code = new Promise<number>((r) => c.on("close", (n: number) => r(n)));
+    c.send(Buffer.alloc(16 * 1024 * 1024 + 1));
+    const closed = await code;
+    http.close();
+    assert.deepEqual([closed, seen], [1006, []], "fixed: Bun takes a message over 16 MiB; CHAT_FRAME_MAX_BYTES (shared/chat-frame.ts) may rise");
+  });
+
   test("ws-socket: a ws WebSocket has no _socket", async () => {
     const wss = new WebSocketServer({ port: 0, host: "127.0.0.1" });
     await new Promise<void>((r) => wss.on("listening", () => r()));

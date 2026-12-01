@@ -2,8 +2,9 @@ import { EventEmitter } from "node:events";
 import { existsSync } from "node:fs";
 import type { IncomingMessage, Server } from "node:http";
 import type { Duplex } from "node:stream";
-import type { WebSocket } from "ws";
-import { cappedWebSocketServer, streamWebSocketServer } from "./runtime-quirks";
+import type { WebSocket, WebSocketServer } from "ws";
+import { cappedWebSocketServer, messageBytes, streamWebSocketServer } from "./runtime-quirks";
+import { CHAT_FRAME_MAX_BYTES, CHAT_HOLD_FULL_OTHER_TEXT, CHAT_HOLD_FULL_TEXT, parseChatClientMessage, WATCH_FRAME_MAX_BYTES } from "../shared/chat-frame";
 import type { ChatClientMessage, ChatServerMessage, LlmFeedMessage, SessionFeedMessage, V2EventFrame, WatchServerMessage } from "../shared/protocol";
 import { refuseUpgrade } from "./auth";
 import { type NotPage, notPageSocket, yourClickBody } from "./page-only";
@@ -49,6 +50,28 @@ import { feedFrameJson } from "./feed-frame-json";
 /** How long a chat socket that closed stays in its chat to hear what became of the messages it
     sent (§chat.transcript/send-while-starting): taken, or refused and put back as the draft. */
 export const GONE_LISTEN_MS = 120_000;
+
+/** What a chat socket answers a message that isn't JSON, and one that is JSON but no chat frame (§app.access/other-roads). */
+export const NOT_JSON_TEXT = "That message wasn't valid JSON, so it did nothing.";
+export const NOT_A_FRAME_TEXT = "That message wasn't a chat frame (a JSON object with a type), so it did nothing.";
+
+/** One chat socket message, read: the frame, or the error reply it gets instead (nothing else happens). */
+export function readChatFrame(data: unknown): { msg: ChatClientMessage } | { reply: ChatServerMessage } {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(String(data));
+  } catch {
+    return { reply: { type: "error", code: "internal", message: NOT_JSON_TEXT } };
+  }
+  const msg = parseChatClientMessage(raw);
+  return msg ? { msg: msg as ChatClientMessage } : { reply: { type: "error", code: "internal", message: NOT_A_FRAME_TEXT } };
+}
+
+/** The refusal for a frame the opening chat's buffer has no room for: a send goes back to its composer by its id. */
+export function earlyFullRefusal(msg: ChatClientMessage): ChatServerMessage {
+  const r = unsentRefusal(msg);
+  return r ? { ...r, message: CHAT_HOLD_FULL_TEXT } : { type: "error", code: "internal", message: CHAT_HOLD_FULL_OTHER_TEXT };
+}
 
 function sendJson(ws: WebSocket, msg: ChatServerMessage | V2EventFrame | WatchServerMessage | SessionFeedMessage | LlmFeedMessage): void {
   if (ws.readyState !== ws.OPEN) return;
@@ -109,7 +132,8 @@ interface ChatSocketOpts {
   peer?: { nodeId: string; label: string };
 }
 
-async function handleChat(ws: WebSocket, path: string, force: boolean, ask: TailAsk, wire: WireVersion, have?: string, opts: ChatSocketOpts = {}): Promise<void> {
+/** One chat socket, from its upgrade to its close (exported for server/ws.test.ts). */
+export async function handleChat(ws: WebSocket, path: string, force: boolean, ask: TailAsk, wire: WireVersion, have?: string, opts: ChatSocketOpts = {}): Promise<void> {
   const id = idOf(path);
   const viewer = opts.viewer !== false;
   const who: NotPage | null = opts.notPage === undefined ? "local" : opts.notPage;
@@ -246,6 +270,10 @@ async function handleChat(ws: WebSocket, path: string, force: boolean, ask: Tail
   // Buffer messages that arrive while the runtime is still opening. They run, in order, once it
   // is open, even when the socket has closed by then (a tab that left or reloaded).
   const early: ChatClientMessage[] = [];
+  /** The bytes of the messages in `early`: together they never pass CHAT_FRAME_MAX_BYTES. */
+  let earlyBytes = 0;
+  /** Each waiting message's own bytes, so a removal (retractEarly) gives its room back. */
+  const earlySize = new WeakMap<ChatClientMessage, number>();
   let chat: Awaited<ReturnType<typeof acquireChatHandle>> | null = null;
   /** Out of the chat for good: at the socket's close, or once what it sent is answered. */
   let left = false;
@@ -264,13 +292,15 @@ async function handleChat(ws: WebSocket, path: string, force: boolean, ask: Tail
     listen.unref?.();
   };
   ws.on("message", (data) => {
-    let msg: ChatClientMessage;
-    try {
-      msg = JSON.parse(data.toString());
-    } catch {
-      client.send({ type: "error", code: "internal", message: "Invalid JSON" });
+    // Not JSON, or JSON that is no frame (null, a number, an array, no type): it hears why and changes nothing.
+    // The reply is this socket's own, never the chat's answer to a send: it goes past `held` (client.send would read an
+    // error naming no send, before the hello, as every held send refused).
+    const read = readChatFrame(data);
+    if ("reply" in read) {
+      sendJson(ws, read.reply);
       return;
     }
+    const msg = read.msg;
     if (opts.refused) {
       const clientId = (msg as { clientId?: unknown }).clientId;
       // A command from shell mode hears its own refusal, so its box stops waiting and keeps it (§chat.shell-mode/running).
@@ -286,6 +316,21 @@ async function handleChat(ws: WebSocket, path: string, force: boolean, ask: Tail
       client.send({ type: "error", code: "refused", message: keyRefused, ...(typeof clientId === "string" && clientId ? { clientId } : {}) });
       return;
     }
+    // While the chat opens, what this socket sent waits here, up to one chat message's cap in all; past it a send is
+    // refused back to its composer (a removal of a waiting send always fits: it frees one).
+    const bytes = chat || msg.type === "queue_remove" ? 0 : messageBytes(data);
+    if (bytes && earlyBytes + bytes > CHAT_FRAME_MAX_BYTES) {
+      const refusal = earlyFullRefusal(msg);
+      // A socket nobody hears (closed, or POSTed frames' stand-in) puts the send's text back as the draft instead.
+      // The reply goes past `held` either way: an error naming no send would read as every held send refused.
+      if (ws.readyState !== ws.OPEN) {
+        const one = new HeldSends();
+        one.sent(msg);
+        putBackDraft(id, draftTexts(one.heard(refusal)));
+      }
+      sendJson(ws, refusal);
+      return;
+    }
     sessionsChanged(); // a prompt, abort or rename: the next listing is built afresh
     // Who typed it, beside the frame, only while an active extension asks for senders (§app.extensions/senders): this
     // machine's page, or a linked computer's relayed through its peer. A program's socket names no one.
@@ -295,7 +340,11 @@ async function handleChat(ws: WebSocket, path: string, force: boolean, ask: Tail
     }
     held.sent(msg);
     if (chat) toChat(chat, msg);
-    else if (!retractEarly(msg)) early.push(msg);
+    else if (!retractEarly(msg)) {
+      early.push(msg);
+      earlyBytes += bytes;
+      earlySize.set(msg, bytes);
+    }
   });
   /** A removal of a send still waiting here for the chat to open (a Stop before the chat's hello):
       the send never reaches the chat, and the removal is answered as the chat's queue would. */
@@ -304,6 +353,7 @@ async function handleChat(ws: WebSocket, path: string, force: boolean, ask: Tail
     const i = early.findIndex((m) => (m.type === "prompt" || m.type === "steer") && m.clientId === msg.itemId);
     if (i === -1) return false;
     const [sent] = early.splice(i, 1);
+    if (sent) earlyBytes -= earlySize.get(sent) ?? 0;
     held.forget(msg.itemId);
     client.send({ type: "queue_removed", id: msg.id, itemId: msg.itemId, text: sent && (sent.type === "prompt" || sent.type === "steer") ? sent.text : "" });
     return true;
@@ -485,7 +535,7 @@ const isShellFrame = (f: { type?: unknown }) => f.type === "shell" || f.type ===
 export function postedFrames(body: unknown): ChatClientMessage[] | null {
   const frames = (body as { frames?: unknown } | null)?.frames;
   if (!Array.isArray(frames) || frames.length === 0 || frames.length > POSTED_FRAMES_MAX) return null;
-  for (const f of frames) if (!f || typeof f !== "object" || Array.isArray(f) || typeof (f as { type?: unknown }).type !== "string") return null;
+  for (const f of frames) if (!parseChatClientMessage(f)) return null;
   return (frames as ChatClientMessage[]).filter((f) => !isShellFrame(f));
 }
 
@@ -588,32 +638,49 @@ const DEFLATE = {
   clientNoContextTakeover: true,
   zlibDeflateOptions: { level: 1 },
 };
-const wss = cappedWebSocketServer({ noServer: true, perMessageDeflate: DEFLATE });
-stallGauge("ws clients", () => wss.clients.size);
+/** The servers one listener upgrades on: /ws/chat on `chat`, every /ws/watch socket (read-only) on `watch`. Each holds
+    its own cap: the first cap a socket gets is the one it keeps (runtime-quirks.ts enforceMaxPayload), so the two never
+    share a server. */
+interface SocketServers {
+  chat: WebSocketServer;
+  watch: WebSocketServer;
+}
+const sockets: SocketServers = {
+  chat: cappedWebSocketServer({ noServer: true, perMessageDeflate: DEFLATE, maxPayload: CHAT_FRAME_MAX_BYTES }),
+  watch: cappedWebSocketServer({ noServer: true, perMessageDeflate: DEFLATE, maxPayload: WATCH_FRAME_MAX_BYTES }),
+};
+const allClients = function* () {
+  yield* sockets.chat.clients;
+  yield* sockets.watch.clients;
+};
+stallGauge("ws clients", () => sockets.chat.clients.size + sockets.watch.clients.size);
 stallGauge("ws buffered KB", () => {
   let bytes = 0;
-  for (const ws of wss.clients) bytes += ws.bufferedAmount;
+  for (const ws of allClients()) bytes += ws.bufferedAmount;
   return bytes / 1024;
 });
 // A dial-out pairing's sockets arrive on HTTP/2 streams, which only the pure-JS server can upgrade
-// (runtime-quirks.ts, "WebSockets over a stream").
-const streamWss = streamWebSocketServer({ perMessageDeflate: DEFLATE });
+// (runtime-quirks.ts, "WebSockets over a stream"); the same caps, split the same way.
+const streamSockets: SocketServers = {
+  chat: streamWebSocketServer({ perMessageDeflate: DEFLATE, maxPayload: CHAT_FRAME_MAX_BYTES }),
+  watch: streamWebSocketServer({ perMessageDeflate: DEFLATE, maxPayload: WATCH_FRAME_MAX_BYTES }),
+};
 
 /** Sova's own sockets, /ws/chat and /ws/watch; anything else is dropped. Also the peer
     listener's upgrade handler (server/mesh/listener.ts). */
 export function upgradeSovaSocket(req: IncomingMessage, socket: Duplex, head: Buffer): void {
-  upgradeWith(wss, req, socket, head);
+  upgradeWith(sockets, req, socket, head);
 }
 
 /** The same, for a request that arrived on a stream rather than a socket (server/mesh/lan.ts). */
 export function upgradeSovaStreamSocket(req: IncomingMessage, socket: Duplex, head: Buffer): void {
-  upgradeWith(streamWss, req, socket, head);
+  upgradeWith(streamSockets, req, socket, head);
 }
 
 /** What the main listener's upgrade judged of a socket (attachWebSockets). The peer listener's have no entry: not the page. */
 const pageSockets = new WeakMap<IncomingMessage, NotPage | null>();
 
-function upgradeWith(server: typeof wss, req: IncomingMessage, socket: Duplex, head: Buffer): void {
+function upgradeWith(servers: SocketServers, req: IncomingMessage, socket: Duplex, head: Buffer): void {
   const url = new URL(req.url ?? "/", "http://localhost");
   const route = url.pathname;
   if (route !== "/ws/chat" && route !== "/ws/watch") {
@@ -623,7 +690,11 @@ function upgradeWith(server: typeof wss, req: IncomingMessage, socket: Duplex, h
   // A browser on this machine, not through a proxy: decline permessage-deflate (server/compression.ts).
   const direct = isDirectLocal(req);
   if (direct) delete req.headers["sec-websocket-extensions"];
+  const server = route === "/ws/chat" ? servers.chat : servers.watch;
   server.handleUpgrade(req, socket, head, (ws) => {
+    // Where ws enforces the cap itself (Node, the pure-JS stream server) a message over it closes the socket 1009 and
+    // reports here; with no listener that error would be thrown, and take the server down.
+    ws.on("error", (err) => console.warn(`[ws] ${route}: ${err instanceof Error ? err.message : String(err)}`));
     // /ws/watch?feed=sessions: no session at all, the list's pushed overlays.
     if (route === "/ws/watch" && url.searchParams.get("feed") === "sessions") {
       handleFeed(ws, url.searchParams.get("rows") === "1", parseLabelPairs(url.searchParams.get("labels")), pageSockets.get(req) === "extension");

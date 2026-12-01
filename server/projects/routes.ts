@@ -19,6 +19,7 @@ import { readGlance } from "./glance";
 import { registerIconRoutes } from "./icon-routes";
 import { registerRuntimeRoutes } from "./runtime-routes";
 import { editProject, listProjects, readProject, registerProjectIn, setProjectArchived, type OperatorBy } from "./spaces";
+import { readJsonObject } from "../json-body";
 
 /**
  * The project layer's routes (§app/projects): list and register projects, read, rename, move, archive and
@@ -187,8 +188,8 @@ export function registerProjectRoutes(app: Hono<any>): void {
   app.post(
     "/api/projects/:pid/held/:holdId/cancel",
     handle(async (c) => {
-      const b = await c.req.json().catch(() => ({}) as Record<string, unknown>);
-      const reason = typeof (b as Record<string, unknown>).reason === "string" ? ((b as Record<string, unknown>).reason as string).trim() : undefined;
+      const b = (await readJsonObject(c)) ?? {};
+      const reason = typeof b.reason === "string" ? b.reason.trim() : undefined;
       const by = operatorBy(c);
       await cancelHeld(pidOf(c), c.req.param("holdId") ?? "", reason || undefined, { by: "operator", attended: true, ...(by.via ? { via: by.via, overseerId: by.overseerId } : {}) });
       return c.json({ ok: true });

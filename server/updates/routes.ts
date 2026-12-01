@@ -3,6 +3,7 @@ import { closeSync, mkdirSync, openSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { Context, Hono } from "hono";
 import { buildId, currentGenerationOf } from "../chat-runtime/generations";
+import { readJsonObject } from "../json-body";
 import { yourClickBody, yourClickRefusal } from "../page-only";
 import { RESTART_DELAY_SEC, scheduleRestart, serverCheckout, serverStart } from "../project-services/self-host";
 import { stateHash } from "../project-services/store";
@@ -223,12 +224,8 @@ export function registerUpdatesRoutes(app: Hono): void {
   app.post("/api/updates/apply", async (c) => {
     const no = notOperator(c, "update");
     if (no) return no;
-    let body: { target?: unknown; confirm?: unknown } = {};
-    try {
-      body = (await c.req.json()) as typeof body;
-    } catch {
-      // not confirmed
-    }
+    // An empty, broken or non-object body is not confirmed.
+    const body: { target?: unknown; confirm?: unknown } = (await readJsonObject(c)) ?? {};
     if (body.confirm !== true) return c.json({ error: "Confirm the upgrade: { target, confirm: true }." }, 400);
     if (typeof body.target !== "string" || !/^[0-9a-f]{40,64}$/.test(body.target)) return c.json({ error: "Name the commit to upgrade to: { target: <sha> }." }, 400);
     try {

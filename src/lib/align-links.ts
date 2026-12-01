@@ -1,6 +1,7 @@
 // An alignment question's links (§chat.alignment/card): the findings it rests on and the approach
-// steps its answer shapes, resolved against the document, and the other way round, which open
-// questions each step waits on. Pure, so the card's rules are tested without a DOM.
+// steps its answer shapes, resolved against the document, the one closed line that names them, and
+// the other way round, which open questions each step waits on and how its marker reads. Pure, so
+// the card's rules are tested without a DOM.
 import type { AlignDocInfo, AlignQuestionInfo } from "../../shared/protocol";
 import { questionStateOf } from "./align";
 
@@ -10,7 +11,7 @@ export interface AlignLinkTarget {
   text: string;
 }
 
-/** The question's links, as the card's chip row draws them. */
+/** The question's links, as the card's links line and its panel draw them. */
 export interface AlignQuestionLinks {
   basedOn: AlignLinkTarget[];
   shapes: AlignLinkTarget[];
@@ -36,8 +37,21 @@ export function questionLinks(doc: Pick<AlignDocInfo, "findings" | "approach">, 
   return { basedOn: resolve(q.basedOn, doc.findings), shapes: resolve(q.shapes, doc.approach) };
 }
 
-/** Whether the chip row shows at all: only when the question has a link that resolves. */
-export const hasLinks = (l: AlignQuestionLinks): boolean => l.basedOn.length > 0 || l.shapes.length > 0;
+const count = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
+
+/**
+ * The question's closed links line: "Based on 2 findings · shapes 3 steps", naming only the parts it
+ * has ("Based on 1 finding", "Shapes 2 steps"), the first word capitalised; null when no link
+ * resolves, so the line doesn't show at all.
+ */
+export function linksLine(l: AlignQuestionLinks): string | null {
+  const parts: string[] = [];
+  if (l.basedOn.length > 0) parts.push(`based on ${count(l.basedOn.length, "finding", "findings")}`);
+  if (l.shapes.length > 0) parts.push(`shapes ${count(l.shapes.length, "step", "steps")}`);
+  if (parts.length === 0) return null;
+  const line = parts.join(" · ");
+  return line[0]!.toUpperCase() + line.slice(1);
+}
 
 /** An open question a step waits on. */
 export interface AlignWaitingQuestion {
@@ -61,4 +75,10 @@ export function waitsOn(doc: Pick<AlignDocInfo, "approach" | "questions">): Reco
     }
   }
   return out;
+}
+
+/** A step's one waits-on marker: its text ("waits on q1, q2") and its accessible name ("Waits on q1, q2"). */
+export function waitsOnMarker(qs: readonly AlignWaitingQuestion[]): { text: string; label: string } {
+  const ids = qs.map((q) => q.id).join(", ");
+  return { text: `waits on ${ids}`, label: `Waits on ${ids}` };
 }

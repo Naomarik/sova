@@ -1,10 +1,10 @@
-import { createContext, createEffect, createMemo, createSignal, For, onCleanup, Show, useContext, type JSX } from "solid-js";
+import { createContext, createEffect, createMemo, createSignal, For, onCleanup, Show, useContext } from "solid-js";
 import type { AlignDocInfo, AlignQuestionInfo, AlignRowInfo, AlignTriage } from "../../shared/protocol";
 import { stakesChip } from "../lib/align-triage";
 import type { AlignVisualInfo } from "../../shared/protocol";
 import { ALIGN_STATUS_CHIP, alignStatusOf, alignStyleMark, cardSections, isOpenDoc, openCount, openLabel, optionLetter, QUESTION_CHIP, questionStateOf, recommendedOption, visualFence, type AlignCardSection } from "../lib/align";
 import { adversarialReview, planReviewRunning, REVIEW_ABOUT, reviewFoot, reviewLinesOf, reviewPhaseName } from "../lib/align-review";
-import { hasLinks, questionLinks, waitsOn, type AlignWaitingQuestion } from "../lib/align-links";
+import { linksLine, questionLinks, waitsOn, waitsOnMarker, type AlignLinkTarget, type AlignWaitingQuestion } from "../lib/align-links";
 import { placeHelpCard } from "../lib/help-popover";
 import { Markdown } from "./Markdown";
 import { Chip, Icon } from "./ui";
@@ -264,19 +264,17 @@ export function AlignDocCard(props: { doc: AlignDocInfo; line?: string }) {
 }
 
 /**
- * One card body's links (§chat.alignment/card): at most one link chip's popover open, the approach
- * step it lights while open, and the questions a waits-on chip jumps to.
+ * One card body's links (§chat.alignment/card): at most one step marker's popover open, and the
+ * questions a marker's rows jump to.
  */
 interface AlignLinks {
-  /** The open chip's key, else null. */
+  /** The open marker's key, else null. */
   open(): string | null;
-  /** Opens the chip `key` (lighting step `lights`, if any), or with null closes the open one. */
-  setOpen(key: string | null, lights?: string): void;
-  /** The approach step lit by the open chip, else null. */
-  lit(): string | null;
+  /** Opens the marker `key`, or with null closes the open one. */
+  setOpen(key: string | null): void;
   /** Records question `id`'s row, the jump target. */
   question(id: string, el: HTMLElement): void;
-  /** Closes the open chip, scrolls question `id` into view, focuses it and highlights it briefly. */
+  /** Closes the open marker, scrolls question `id` into view, focuses it and highlights it briefly. */
   goTo(id: string): void;
 }
 const AlignLinksContext = createContext<AlignLinks | null>(null);
@@ -285,8 +283,7 @@ const AlignLinksContext = createContext<AlignLinks | null>(null);
 const FLASH_MS = 1600;
 
 function createAlignLinks(): AlignLinks {
-  const [open, setOpenKey] = createSignal<string | null>(null);
-  const [lit, setLit] = createSignal<string | null>(null);
+  const [open, setOpen] = createSignal<string | null>(null);
   const questions = new Map<string, HTMLElement>();
   let flash: ReturnType<typeof setTimeout> | undefined;
   let flashed: HTMLElement | undefined;
@@ -298,17 +295,12 @@ function createAlignLinks(): AlignLinks {
   onCleanup(unflash);
   return {
     open,
-    lit,
-    setOpen(key, lights) {
-      setOpenKey(key);
-      setLit(key === null ? null : (lights ?? null));
-    },
+    setOpen,
     question(id, el) {
       questions.set(id, el);
     },
     goTo(id) {
-      setOpenKey(null);
-      setLit(null);
+      setOpen(null);
       const el = questions.get(id);
       if (!el?.isConnected) return;
       unflash();
@@ -326,30 +318,21 @@ function createAlignLinks(): AlignLinks {
 }
 
 /**
- * A link on the card: a small mono pill button that opens a small popover anchored to it — the
- * item's label and its full text, and whatever `children` add. One open per card; a second click,
- * a press outside, Escape or focus leaving close it, and Escape hands focus back to the chip. The
- * popover is a `popover="manual"` dialog in the top layer, placed inside the window (placeHelpCard).
+ * A step's one "waits on q1, q2" marker, at the end of its text: a small muted mono pill button that
+ * opens a small popover anchored to it, listing each open question the step waits on as one row
+ * button (its id, topic and ask) that jumps to the question. Opening focuses the first row; Tab,
+ * Shift-Tab and the arrow keys move between rows. One open per card; a second click, a press
+ * outside, Escape or focus leaving close it, and Escape hands focus back to the marker. The popover is a `popover="manual"`
+ * dialog in the top layer, placed inside the window (placeHelpCard).
  */
-function LinkChip(props: {
-  /** Unique in the card: which chip is open. */
-  key: string;
-  /** The chip's text: "f1", "waits on q2". */
-  text: string;
-  /** The popover's heading and the chip's accessible name: "Finding f1". */
-  label: string;
-  /** The item's full text. */
-  body: string;
-  tone?: "warn";
-  /** The approach step to light while open. */
-  lights?: string;
-  children?: JSX.Element;
-}) {
+function WaitsOnMarker(props: { step: string; qs: AlignWaitingQuestion[] }) {
   const links = useContext(AlignLinksContext);
   const id = `align-link-${++seq}`;
+  const key = `waits:${props.step}`;
+  const marker = () => waitsOnMarker(props.qs);
   let button!: HTMLButtonElement;
   let card!: HTMLDivElement;
-  const isOpen = () => links?.open() === props.key;
+  const isOpen = () => links?.open() === key;
   const close = (refocus: boolean) => {
     if (!isOpen()) return;
     links?.setOpen(null);
@@ -367,7 +350,7 @@ function LinkChip(props: {
     }
     if (!card.matches(":popover-open")) card.showPopover();
     place();
-    card.focus({ preventScroll: true });
+    (rows()[0] ?? card).focus({ preventScroll: true });
     const onPointerDown = (e: PointerEvent) => {
       const t = e.target as Node | null;
       if (t && (card.contains(t) || button.contains(t))) return;
@@ -386,6 +369,17 @@ function LinkChip(props: {
     if (isOpen()) links?.setOpen(null);
     if (card?.isConnected && card.matches(":popover-open")) card.hidePopover();
   });
+  const rows = () => Array.from(card?.querySelectorAll<HTMLButtonElement>(".align-link-row") ?? []);
+  const onRowsKey = (e: KeyboardEvent) => {
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return onEscape(e);
+    const all = rows();
+    if (all.length === 0) return;
+    e.preventDefault();
+    const at = all.indexOf(document.activeElement as HTMLButtonElement);
+    const step = e.key === "ArrowDown" ? 1 : -1;
+    const next = at < 0 ? (step > 0 ? 0 : all.length - 1) : (at + step + all.length) % all.length;
+    all[next]?.focus();
+  };
   const onEscape = (e: KeyboardEvent) => {
     if (e.key !== "Escape" || !isOpen()) return;
     e.preventDefault();
@@ -393,87 +387,96 @@ function LinkChip(props: {
     close(true);
   };
   return (
-    <span class="align-link-anchor">
-      <button
-        ref={button}
-        type="button"
-        class={props.tone === "warn" ? "align-link align-link-warn" : "align-link"}
-        aria-label={props.label}
-        aria-haspopup="dialog"
-        aria-expanded={isOpen() ? "true" : "false"}
-        aria-controls={id}
-        onClick={() => (isOpen() ? close(true) : links?.setOpen(props.key, props.lights))}
-        onKeyDown={onEscape}
-      >
-        {props.text}
-      </button>
-      <div
-        ref={card}
-        id={id}
-        class="popover align-link-pop"
-        popover="manual"
-        role="dialog"
-        aria-labelledby={`${id}-label`}
-        tabindex="-1"
-        onKeyDown={onEscape}
-        onFocusOut={(e) => {
-          const next = e.relatedTarget as Node | null;
-          if (next && !card.contains(next) && !button.contains(next)) close(false);
-        }}
-      >
-        <p class="align-link-pop-label" id={`${id}-label`}>
-          {props.label}
-        </p>
-        <p class="align-link-pop-text">
-          <Inline text={props.body} />
-        </p>
-        {props.children}
-      </div>
+    <span class="align-waits">
+      <span class="align-link-anchor">
+        <button
+          ref={button}
+          type="button"
+          class="align-link"
+          aria-label={marker().label}
+          aria-haspopup="dialog"
+          aria-expanded={isOpen() ? "true" : "false"}
+          aria-controls={id}
+          onClick={() => (isOpen() ? close(true) : links?.setOpen(key))}
+          onKeyDown={onEscape}
+        >
+          {marker().text}
+        </button>
+        <div
+          ref={card}
+          id={id}
+          class="popover align-link-pop"
+          popover="manual"
+          role="dialog"
+          aria-label={marker().label}
+          tabindex="-1"
+          onKeyDown={onRowsKey}
+          onFocusOut={(e) => {
+            const next = e.relatedTarget as Node | null;
+            if (next && !card.contains(next) && !button.contains(next)) close(false);
+          }}
+        >
+          <For each={props.qs}>
+            {(q) => (
+              <button
+                type="button"
+                class="popover-item popover-item-detail align-link-row"
+                aria-label={`Go to ${q.id}: ${q.topic}`}
+                onClick={() => links?.goTo(q.id)}
+              >
+                <span class="popover-item-icon text-mono align-link-row-id">{q.id}</span>
+                <span class="popover-item-text">
+                  <span class="popover-item-label align-link-row-topic">{q.topic}</span>
+                  <span class="popover-item-desc align-link-row-ask">
+                    <Inline text={q.ask} />
+                  </span>
+                </span>
+              </button>
+            )}
+          </For>
+        </div>
+      </span>
     </span>
   );
 }
 
-/** A question's links, under its ask and context: "based on f1 f3 · shapes a1 a4"; nothing when it has none. */
-function AlignQuestionLinksRow(props: { q: AlignQuestionInfo; doc: Pick<AlignDocInfo, "findings" | "approach"> }) {
+/**
+ * A question's links, under its ask and context: one closed line ("Based on 2 findings · shapes 3
+ * steps") that opens to a read-only panel listing each finding and step with its full text. Closed
+ * on every render, never remembered; nothing when no link resolves.
+ */
+function AlignQuestionLinks(props: { q: AlignQuestionInfo; doc: Pick<AlignDocInfo, "findings" | "approach"> }) {
   const links = createMemo(() => questionLinks(props.doc, props.q));
-  return (
-    <Show when={hasLinks(links())}>
-      <div class="align-q-links" role="group" aria-label={`${props.q.id} links`}>
-        <Show when={links().basedOn.length > 0}>
-          <span class="align-q-links-group">
-            <span class="align-q-links-label">based on</span>
-            <For each={links().basedOn}>{(f) => <LinkChip key={`${props.q.id}:${f.id}`} text={f.id} label={`Finding ${f.id}`} body={f.text} />}</For>
-          </span>
-        </Show>
-        <Show when={links().basedOn.length > 0 && links().shapes.length > 0}>
-          <span class="align-q-links-sep" aria-hidden="true">
-            ·
-          </span>
-        </Show>
-        <Show when={links().shapes.length > 0}>
-          <span class="align-q-links-group">
-            <span class="align-q-links-label">shapes</span>
-            <For each={links().shapes}>
-              {(a) => <LinkChip key={`${props.q.id}:${a.id}`} text={a.id} label={`Approach step ${a.id}`} body={a.text} lights={a.id} />}
-            </For>
-          </span>
-        </Show>
-      </div>
+  const group = (label: string, items: AlignLinkTarget[]) => (
+    <Show when={items.length > 0}>
+      <p class="align-q-links-label">{label}</p>
+      <ul class="align-list align-q-links-list" aria-label={label}>
+        <For each={items}>
+          {(item) => (
+            <li>
+              <span class="text-mono align-item-id">{item.id}</span>
+              <span class="align-q-links-text"><Inline text={item.text} /></span>
+            </li>
+          )}
+        </For>
+      </ul>
     </Show>
   );
-}
-
-/** A step's "waits on qN" chip: the open question's ask, and a button that jumps to it. */
-function WaitsOnChip(props: { step: string; q: AlignWaitingQuestion }) {
-  const links = useContext(AlignLinksContext);
   return (
-    <LinkChip key={`${props.step}<${props.q.id}`} text={`waits on ${props.q.id}`} label={`Waits on ${props.q.id}: ${props.q.topic}`} body={props.q.ask} tone="warn">
-      <div class="align-link-pop-foot">
-        <button type="button" class="button button-sm" onClick={() => links?.goTo(props.q.id)}>
-          Go To {props.q.id}
-        </button>
-      </div>
-    </LinkChip>
+    <Show when={linksLine(links())}>
+      {(line) => (
+        <details class="disclosure align-q-links">
+          <summary class="disclosure-summary align-q-links-summary">
+            <Icon name="chevron-right" small class="icon-twist" />
+            <span>{line()}</span>
+          </summary>
+          <div class="disclosure-body align-q-links-panel">
+            {group("Based on", links().basedOn)}
+            {group("Shapes", links().shapes)}
+          </div>
+        </details>
+      )}
+    </Show>
   );
 }
 
@@ -763,7 +766,7 @@ function AlignQuestion(props: { q: AlignQuestionInfo; doc: string; answer?: Alig
       <Show when={props.q.context}>
         <p class="align-q-context"><Inline text={props.q.context ?? ""} /></p>
       </Show>
-      <AlignQuestionLinksRow q={props.q} doc={props.links} />
+      <AlignQuestionLinks q={props.q} doc={props.links} />
       <Show when={props.q.visual}>{(v) => <AlignVisual visual={v()} />}</Show>
       <QuestionChoices id={props.q.id} options={props.q.options} recommendation={props.q.recommendation} picker={picker()} />
     </>
@@ -798,7 +801,6 @@ function AlignQuestion(props: { q: AlignQuestionInfo; doc: string; answer?: Alig
     the card renders and still a disclosure. Steps number by their stable ids only (a1, a2…), each
     in a narrow column of its own with no list marker, so wrapped text aligns. */
 function AlignApproach(props: { section: AlignCardSection; waits: Record<string, AlignWaitingQuestion[]> }) {
-  const links = useContext(AlignLinksContext);
   return (
     <Show when={props.section.items.length > 0}>
       <details class="disclosure align-section align-approach" open>
@@ -810,18 +812,12 @@ function AlignApproach(props: { section: AlignCardSection; waits: Record<string,
           <ul class="align-list align-approach-list">
             <For each={props.section.items}>
               {(item) => (
-                <li data-lit={links?.lit() === item.id ? "" : undefined}>
+                <li>
                   <span class="text-mono align-item-id">{item.id}</span>
                   <span class="align-approach-text">
                     <Inline text={item.body} />
-                    {/* The open questions whose answer shapes this step, at the end of its text. */}
-                    <Show when={props.waits[item.id]}>
-                      {(qs) => (
-                        <span class="align-waits">
-                          <For each={qs()}>{(q) => <WaitsOnChip step={item.id} q={q} />}</For>
-                        </span>
-                      )}
-                    </Show>
+                    {/* One marker naming the open questions whose answer shapes this step, at the end of its text. */}
+                    <Show when={props.waits[item.id]}>{(qs) => <WaitsOnMarker step={item.id} qs={qs()} />}</Show>
                   </span>
                 </li>
               )}

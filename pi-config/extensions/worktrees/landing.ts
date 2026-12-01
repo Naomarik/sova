@@ -6,7 +6,9 @@
  *
  * The `worktree` tool's `land` writes one (`by: "owner-chat"`) for the user's word typed in the branch's own chat
  * (read by `typedGoAhead`, never a message another sender sent: `newestUserMessage`). Sova's merge queue reads those
- * records and queues the branch at that commit (server/merge-queue/ingest.ts). `withoutSpecs`: its drafts stay
+ * records and queues the branch at that commit only when the named chat's saved conversation shows it: the tool's own
+ * `land` result for that branch and commit, after the user's own message read by these same two functions, whose
+ * flags it takes (server/merge-queue/ingest.ts); a record is only a claim. `withoutSpecs`: its drafts stay
  * behind; `withoutReview`: no review step; `via`: "open a PR" / "open an MR" typed, so it lands as that request whatever
  * the project's way of landing is. The other `by` values are older records, read so a file holding them
  * stays valid; an older file's `notYet` and `docsEntries` lists are ignored. Every writer holds the file's lock (withLandingLock).

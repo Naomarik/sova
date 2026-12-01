@@ -9,6 +9,7 @@ import { type BranchPlace, type BranchSummary, branchQueueOf, type LandingSummar
 import type { RunMerge, ThreadEvent, WakeThread } from "./contract";
 import type { ThreadEntry, ThreadEvent as ThreadMessage } from "./thread";
 import { type IngestDeps, startIngest } from "./ingest";
+import { liveTypedCheck } from "./typed-check";
 import { setLandingNoteSource, setMergeCardNoteSource } from "./card-note";
 import { MergeCards } from "./cards";
 import { MergeFailure, MergeQueues } from "./queue";
@@ -517,10 +518,15 @@ export function ingestDepsFor(a: {
   repoOf: IngestDeps["repoOf"];
   refused?: IngestDeps["refused"];
   log?: IngestDeps["log"];
+  /** Tests only: the conversation check (default the server's own, typed-check.ts `liveTypedCheck`). */
+  verify?: IngestDeps["verify"];
 }): IngestDeps {
   return {
     file: a.file,
     seenFile: join(a.base, "ingest.json"),
+    // The steps taken, in their own uncapped store: never the capped seen keys, never reset with them.
+    usedFile: join(a.base, "typed-steps.json"),
+    verify: a.verify ?? liveTypedCheck(),
     roots: () => [...new Set([...a.rule.listedRoots(), ...recordedRoots(a.base)])],
     served: (root) => a.rule.served(root),
     repoOf: a.repoOf,

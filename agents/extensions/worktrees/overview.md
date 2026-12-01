@@ -34,7 +34,11 @@ and each merge becomes a card.
   (`by: "owner-chat"`, with `withoutSpecs` / `withoutReview` as said, and the drafts as they were,
   §chat.worktrees/landing-answers). `worktree land` writes it (only on the user's newest message, read by
   `typedGoAhead`, and never one a sent marker names, `newestUserMessage`, §chat.worktrees/land-own-word); Sova's
-  merge queue reads each new record once and approves the branch at that commit (`server/merge-queue/ingest.ts`).
+  merge queue reads each new record once and approves the branch at that commit only when the named chat's saved
+  conversation bears it out (`server/merge-queue/ingest.ts`, `typed-word.ts`, `typed-check.ts`): the tool's own `land`
+  result (`details.landing` with that branch and commit) on its active branch, the user's newest message before it read
+  by those same two functions, a chat working on the branch, each message taken once. So the result's
+  `details.landing` shape and both functions are a contract with the queue: change them together.
   Older records of other kinds stay readable. Only in a repo the merge queue serves: there `worktree merge` into the
   queue's target is refused; in any other repo `merge` into main is plain and `land` is that same plain merge, recording nothing.
 - `setup-rule.ts` (builtins only): what makes a branch a setup branch (the pipeline sections of `.sova/project.json`,

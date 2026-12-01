@@ -22,6 +22,7 @@ import type { ThreadEvent } from "../contract";
 import type { Git } from "../guard";
 import { realGit } from "../guard";
 import { ingestOnce } from "../ingest";
+import { passingTypedCheck } from "./typed-stub";
 import { noticeText } from "../notices";
 import { MergeQueues, type ProjectQueue, type QueueDeps } from "../queue";
 import { makeRunMerge, stepLog } from "../run";
@@ -204,7 +205,7 @@ export class QueueHarness {
     return this.ingest();
   }
   ingest(): Promise<string[]> {
-    return ingestOnce({ file: this.landingFile, seenFile: this.ingestSeen, roots: () => [this.fx.project], served: async () => true, repoOf: async () => this.fx.project, queue: (root) => this.queues.get(root), refused: (s, text) => this.notices.push({ kind: "refused", to: s, branch: "", text }) });
+    return ingestOnce({ file: this.landingFile, seenFile: this.ingestSeen, roots: () => [this.fx.project], served: async () => true, repoOf: async () => this.fx.project, queue: (root) => this.queues.get(root), verify: passingTypedCheck, refused: (s, text) => this.notices.push({ kind: "refused", to: s, branch: "", text }) });
   }
   cancel(entry: string): Promise<MergeEntry> {
     return this.q.cancel(entry);

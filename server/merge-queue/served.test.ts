@@ -10,6 +10,7 @@ import { recordedRoots } from "./routes";
 import { NOT_SERVED, ServedRule } from "./served";
 import { makeKit, makeRepo, type Repo, sh } from "./testing/queue-kit";
 import { ingestDepsFor } from "./wire";
+import { passingTypedCheck } from "./testing/typed-stub";
 
 /**
  * Plan-review blocker b2 (al_1): a queue record kept for a repo that isn't on the Projects list must not take typed
@@ -57,6 +58,7 @@ describe("b2: typed go-aheads reach only repos the merge queue serves", () => {
       const refused: { session: string; text: string }[] = [];
       const asked: string[] = [];
       const deps = ingestDepsFor({
+        verify: passingTypedCheck,
         base,
         file,
         rule: ruleOver(() => listed),
@@ -113,6 +115,7 @@ describe("b2: typed go-aheads reach only repos the merge queue serves", () => {
       const refused: string[] = [];
       const asked: string[] = [];
       const deps = ingestDepsFor({
+        verify: passingTypedCheck,
         base,
         file,
         rule: ruleOver(() => [{ root: bare.root }, { root: broken.root }]),
@@ -154,6 +157,7 @@ describe("b2: typed go-aheads reach only repos the merge queue serves", () => {
       const refused: { session: string; text: string }[] = [];
       const repos: Record<string, string> = { "s-amend": k.repo.root, "s-side": side.root };
       const deps = ingestDepsFor({
+        verify: passingTypedCheck,
         base,
         file,
         rule: ruleOver(() => [{ root: k.repo.root }]),

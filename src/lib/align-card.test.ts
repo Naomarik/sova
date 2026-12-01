@@ -247,8 +247,18 @@ test("DOM: a question's links — one closed line after its ask and context, bef
   assert.ok(!a1.includes("align-link"), "a step shaped only by a decided question waits on nothing");
   const a2 = between(steps, ">a2<", ">a3<");
   assert.match(a2, /aria-label="Waits on q3, q5"[^>]*>waits on q3, q5<\/button>/);
-  assert.match(a2, /Waits on q3: Pace limit[\s\S]*How often may it start a run on its own\?[\s\S]*Go To q3[\s\S]*Waits on q5: Window[\s\S]*Over what window\?[\s\S]*Go To q5/, "the popover lists each question with its own Go To");
-  assert.match(steps.slice(steps.indexOf(">a3<")), /aria-label="Waits on q5"[^>]*>waits on q5<\/button>/);
+  const popOf = (html: string) => { const at = html.slice(html.indexOf('class="popover align-link-pop"')); return at.slice(0, at.indexOf("</div>")); };
+  const pop = popOf(a2);
+  assert.match(pop, /role="dialog" aria-label="Waits on q3, q5"/, "the popover keeps its name");
+  const rows = pop.match(/<button[^>]*>[\s\S]*?<\/button>/g) ?? [];
+  assert.equal(rows.length, 2, "one row per question, nothing else pressable");
+  assert.match(rows[0]!, /^<button type="button" class="popover-item popover-item-detail align-link-row" aria-label="Go to q3: Pace limit">/, "the row is the link, named for its jump");
+  assert.match(rows[0]!, /align-link-row-id">q3<\/span>[\s\S]*align-link-row-topic">Pace limit<\/span>[\s\S]*align-link-row-ask">How often may it start a run on its own\?<\/span>/, "id, topic, then ask");
+  assert.match(rows[1]!, /aria-label="Go to q5: Window"[\s\S]*>q5<\/span>[\s\S]*>Window<\/span>[\s\S]*>Over what window\?<\/span>/);
+  assert.ok(!/Go To|Waits on q3:|align-link-pop-(label|foot)|button-sm/.test(pop), "no Go To button, no label, no rule");
+  const a3 = steps.slice(steps.indexOf(">a3<"));
+  assert.match(a3, /aria-label="Waits on q5"[^>]*>waits on q5<\/button>/);
+  assert.equal(popOf(a3).match(/align-link-row"/g)?.length, 1, "one question: the same one-row card");
   // No links, nothing new: the plain card draws no line and no pill.
   const plain = draw(AlignDocCard, { doc: base });
   assert.ok(!plain.includes("align-link") && !plain.includes("align-q-links"));

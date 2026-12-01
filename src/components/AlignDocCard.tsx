@@ -265,7 +265,7 @@ export function AlignDocCard(props: { doc: AlignDocInfo; line?: string }) {
 
 /**
  * One card body's links (§chat.alignment/card): at most one step marker's popover open, and the
- * questions a marker's Go To jumps to.
+ * questions a marker's rows jump to.
  */
 interface AlignLinks {
   /** The open marker's key, else null. */
@@ -319,9 +319,10 @@ function createAlignLinks(): AlignLinks {
 
 /**
  * A step's one "waits on q1, q2" marker, at the end of its text: a small muted mono pill button that
- * opens a small popover anchored to it, listing each open question the step waits on (its topic, its
- * ask, and a Go To button). One open per card; a second click, a press outside, Escape or focus
- * leaving close it, and Escape hands focus back to the marker. The popover is a `popover="manual"`
+ * opens a small popover anchored to it, listing each open question the step waits on as one row
+ * button (its id, topic and ask) that jumps to the question. Opening focuses the first row; Tab,
+ * Shift-Tab and the arrow keys move between rows. One open per card; a second click, a press
+ * outside, Escape or focus leaving close it, and Escape hands focus back to the marker. The popover is a `popover="manual"`
  * dialog in the top layer, placed inside the window (placeHelpCard).
  */
 function WaitsOnMarker(props: { step: string; qs: AlignWaitingQuestion[] }) {
@@ -349,7 +350,7 @@ function WaitsOnMarker(props: { step: string; qs: AlignWaitingQuestion[] }) {
     }
     if (!card.matches(":popover-open")) card.showPopover();
     place();
-    card.focus({ preventScroll: true });
+    (rows()[0] ?? card).focus({ preventScroll: true });
     const onPointerDown = (e: PointerEvent) => {
       const t = e.target as Node | null;
       if (t && (card.contains(t) || button.contains(t))) return;
@@ -368,6 +369,17 @@ function WaitsOnMarker(props: { step: string; qs: AlignWaitingQuestion[] }) {
     if (isOpen()) links?.setOpen(null);
     if (card?.isConnected && card.matches(":popover-open")) card.hidePopover();
   });
+  const rows = () => Array.from(card?.querySelectorAll<HTMLButtonElement>(".align-link-row") ?? []);
+  const onRowsKey = (e: KeyboardEvent) => {
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return onEscape(e);
+    const all = rows();
+    if (all.length === 0) return;
+    e.preventDefault();
+    const at = all.indexOf(document.activeElement as HTMLButtonElement);
+    const step = e.key === "ArrowDown" ? 1 : -1;
+    const next = at < 0 ? (step > 0 ? 0 : all.length - 1) : (at + step + all.length) % all.length;
+    all[next]?.focus();
+  };
   const onEscape = (e: KeyboardEvent) => {
     if (e.key !== "Escape" || !isOpen()) return;
     e.preventDefault();
@@ -398,7 +410,7 @@ function WaitsOnMarker(props: { step: string; qs: AlignWaitingQuestion[] }) {
           role="dialog"
           aria-label={marker().label}
           tabindex="-1"
-          onKeyDown={onEscape}
+          onKeyDown={onRowsKey}
           onFocusOut={(e) => {
             const next = e.relatedTarget as Node | null;
             if (next && !card.contains(next) && !button.contains(next)) close(false);
@@ -406,19 +418,20 @@ function WaitsOnMarker(props: { step: string; qs: AlignWaitingQuestion[] }) {
         >
           <For each={props.qs}>
             {(q) => (
-              <>
-                <p class="align-link-pop-label">
-                  Waits on {q.id}: {q.topic}
-                </p>
-                <p class="align-link-pop-text">
-                  <Inline text={q.ask} />
-                </p>
-                <div class="align-link-pop-foot">
-                  <button type="button" class="button button-sm" onClick={() => links?.goTo(q.id)}>
-                    Go To {q.id}
-                  </button>
-                </div>
-              </>
+              <button
+                type="button"
+                class="popover-item popover-item-detail align-link-row"
+                aria-label={`Go to ${q.id}: ${q.topic}`}
+                onClick={() => links?.goTo(q.id)}
+              >
+                <span class="popover-item-icon text-mono align-link-row-id">{q.id}</span>
+                <span class="popover-item-text">
+                  <span class="popover-item-label align-link-row-topic">{q.topic}</span>
+                  <span class="popover-item-desc align-link-row-ask">
+                    <Inline text={q.ask} />
+                  </span>
+                </span>
+              </button>
             )}
           </For>
         </div>

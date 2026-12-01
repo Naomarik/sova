@@ -1,11 +1,12 @@
 // This computer's networks as the page knows them (GET /api/links/networks), for the links that open from your
-// phone (lib/link-reach): read once the page starts, again when it comes back into view and each time a
-// link's menu opens, and after a row makes a copy reachable. Until the first answer nothing is swapped.
+// phone (lib/link-reach): on another device read once the page is loaded and idle, again when it comes back
+// into view; anywhere, each time a link's menu opens and after a row makes a copy reachable. Until the first
+// answer nothing is swapped.
 
 import { createSignal } from "solid-js";
 import { LINK_NETWORKS_PATH, type LinkNetworksView } from "../../shared/link-reach";
 import { postLinkReach } from "./api";
-import { reachWaitUrl, resolveLink, type LinkRoute, type NetworkRow } from "./link-reach";
+import { isThisComputerHost, reachWaitUrl, resolveLink, type LinkRoute, type NetworkRow } from "./link-reach";
 
 const [view, setView] = createSignal<LinkNetworksView | null>(null);
 export const linkNetworks = view;
@@ -23,12 +24,20 @@ export function refreshLinkNetworks(): Promise<void> {
 }
 
 let watching = false;
-/** Reads them now and whenever the page comes back into view. Once. */
+/**
+ * At the computer itself nothing swaps, so the networks are read only when a link's menu opens. On
+ * another device they are read once the page has loaded and gone idle (never holding up its start),
+ * again whenever it comes back into view, and each time a menu opens. Once.
+ */
 export function watchLinkNetworks(): void {
   if (watching || typeof document === "undefined") return;
   watching = true;
-  void refreshLinkNetworks();
-  document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && void refreshLinkNetworks());
+  if (isThisComputerHost(location.hostname)) return;
+  const read = () => void refreshLinkNetworks();
+  const whenIdle = () => (typeof requestIdleCallback === "function" ? requestIdleCallback(read, { timeout: 3000 }) : setTimeout(read, 1000));
+  if (document.readyState === "complete") whenIdle();
+  else addEventListener("load", whenIdle, { once: true });
+  document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && read());
 }
 
 /** A link inside another mesh computer's chat: its "this computer" is that one. */

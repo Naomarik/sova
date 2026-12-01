@@ -2220,7 +2220,7 @@ html, body { overflow: clip; overscroll-behavior: none; }
 
 
 /* An outside link's hold opens Sova's link menu (LinkContextMenu.tsx), not the phone's own link callout. */
-.md a[target="_blank"] { -webkit-touch-callout: none; }
+.md a[target="_blank"], a[data-link-as-written] { -webkit-touch-callout: none; }
 /* A link menu's "Open on" row carries its own Copy at its right edge (LinkContextMenu.tsx): a sibling
    button with its own 44px target beside the row, as the mode menu's gear is (§design/menu-rows). */
 .menu-row-side { display: flex; align-items: stretch; }

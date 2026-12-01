@@ -44,6 +44,17 @@ export function linkKeyOf(target: EventTarget | null | undefined, root: HTMLElem
   return { el: link.a, href: link.href, text: wordsOf(link.a) };
 }
 
+/**
+ * A link Sova draws itself to a copy's port (a Running Copies Open, a port, a branch's name on Running branches):
+ * the anchor carries the address as written on this computer in `data-link-as-written` (its `href` is already the
+ * working one), so its menu offers the same rows as that link in a message. Its words are the address: no Copy Link Text.
+ */
+export function copyLinkKeyOf(target: EventTarget | null | undefined): LinkKey | null {
+  const a = target instanceof Element ? target.closest<HTMLAnchorElement>("a[data-link-as-written]") : null;
+  const href = a?.dataset.linkAsWritten;
+  return a && href ? { el: a, href, text: href } : null;
+}
+
 const ICONS: Record<LinkRowId, IconName> = { open: "external", profile: "link", copy: "copy", "copy-text": "copy" };
 
 /**

@@ -10,6 +10,7 @@ import { createPoll } from "../lib/poll";
 import { projectHref, projectSessionHref, projectTabHref, type PipelineAt, type ProjectsRoute, type ProjectTab, type QueueTab } from "../lib/projects-route";
 import { adoptedLine, copyChip, copyName, entryTitle, localHref, memoryOf, openEntry, refusalLine, SERVICE_CHIP } from "../lib/services-view";
 import { workingHref } from "../lib/link-networks";
+import { copyLinkKeyOf, linkMenu, mountLinkMenu } from "./LinkContextMenu";
 import { projectHostOf } from "../lib/mesh";
 import { announce, toast } from "../lib/ui-state";
 import { AddProjectDialog } from "./AddProjectDialog";
@@ -219,6 +220,9 @@ const RUNNING_POLL_MS = 15_000;
  */
 function RunningCopies() {
   const poll = createPoll(getHostServices, RUNNING_POLL_MS);
+  // A branch's name opens its app, and has the link menu a message's link has: Open on each network (LinkContextMenu.tsx).
+  mountLinkMenu();
+  const nameDoor = linkMenu.door({ key: copyLinkKeyOf, returnTo: (k) => k.el, hold: "shared" });
   const [running, setRunning] = createSignal<string | null>(null);
   const [armed, setArmed] = createSignal<string | null>(null);
   const [said, setSaid] = createSignal<Record<string, string>>({});
@@ -295,7 +299,14 @@ function RunningCopies() {
                                   <span class="services-name text-mono">
                                     <Show when={openEntry(c)} fallback={name()}>
                                       {(e) => (
-                                        <a href={workingHref(localHref(e()))} target="_blank" rel="noopener" title={entryTitle(name(), e())}>
+                                        <a
+                                          href={workingHref(localHref(e()))}
+                                          data-link-as-written={localHref(e())}
+                                          ref={(a) => nameDoor.attach(a)}
+                                          target="_blank"
+                                          rel="noopener"
+                                          title={entryTitle(name(), e())}
+                                        >
                                           {name()}
                                         </a>
                                       )}

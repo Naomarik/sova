@@ -53,6 +53,7 @@ import {
   verbGroups,
 } from "../lib/services-view";
 import { workingHref } from "../lib/link-networks";
+import { copyLinkKeyOf, linkMenu, mountLinkMenu } from "./LinkContextMenu";
 import { previewWarning } from "../lib/previews";
 import { COPY_LINK_GONE, copyLinkDeleted, DELETE_ASK, DELETE_LINK, DELETING } from "../lib/link-delete";
 import { createArm } from "../lib/two-step";
@@ -84,6 +85,9 @@ const STRIP_TONE: Record<string, "accent" | "warn" | "info" | undefined> = { Wor
  */
 function Ports(props: { service: ServiceRowView; named?: boolean }) {
   const entries = () => Object.entries(props.service.ports);
+  // A port's link has the link menu a message's link has: Open on each network (LinkContextMenu.tsx).
+  mountLinkMenu();
+  const portDoor = linkMenu.door({ key: copyLinkKeyOf, returnTo: (k) => k.el, hold: "shared" });
   return (
     <Show when={entries().length}>
       <span class="services-svc">
@@ -94,7 +98,14 @@ function Ports(props: { service: ServiceRowView; named?: boolean }) {
           {([name, port]) => (
             <span class="text-mono services-port">
               <Show when={props.service.http?.port === port} fallback={portLabel(name, port)}>
-                <a href={workingHref(localHref({ port, path: "/" }))} target="_blank" rel="noopener" title={`Open ${props.service.name} on port ${port}`}>
+                <a
+                  href={workingHref(localHref({ port, path: "/" }))}
+                  data-link-as-written={localHref({ port, path: "/" })}
+                  ref={(a) => portDoor.attach(a)}
+                  target="_blank"
+                  rel="noopener"
+                  title={`Open ${props.service.name} on port ${port}`}
+                >
                   {portLabel(name, port)}
                 </a>
               </Show>
@@ -706,6 +717,9 @@ function CopyRow(props: { copy: CopyView; why?: string; archived: boolean; said:
   const entry = () => openEntry(c());
   const groups = () => verbGroups(props.archived ? archivedVerbs(rowVerbs(c())) : rowVerbs(c()), !!entry());
   const ported = () => c().services.filter((s) => Object.keys(s.ports).length);
+  // Open has the link menu a message's link has: Open on each network (LinkContextMenu.tsx).
+  mountLinkMenu();
+  const openDoor = linkMenu.door({ key: copyLinkKeyOf, returnTo: (k) => k.el, hold: "shared" });
   return (
     <li class="list-row services-row">
       <div class="list-main services-row-main">
@@ -757,7 +771,15 @@ function CopyRow(props: { copy: CopyView; why?: string; archived: boolean; said:
           {/* The app itself, where a person lands: the row's one plain button while its service is ready. */}
           <Show when={entry()}>
             {(e) => (
-              <a class="button button-sm" href={workingHref(localHref(e()))} target="_blank" rel="noopener" title={entryTitle(copyName(c()), e())}>
+              <a
+                class="button button-sm"
+                href={workingHref(localHref(e()))}
+                data-link-as-written={localHref(e())}
+                ref={(a) => openDoor.attach(a)}
+                target="_blank"
+                rel="noopener"
+                title={entryTitle(copyName(c()), e())}
+              >
                 Open
                 <Icon name="external" small />
               </a>

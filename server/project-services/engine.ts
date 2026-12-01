@@ -57,6 +57,7 @@ import type { ArchiveCopy, ArchiveCopyService } from "../../shared/projects";
 import { hostPortOwner } from "./proctable";
 import type { NoteFacts } from "./note";
 import { RESTART_DELAY_SEC, scheduleRestart, SELF_APPLY_REFUSAL, serverCheckout, serverStart } from "./self-host";
+import { portsStopped } from "../link-reach/stopped";
 import { checkShare, instanceOfLink, linksOf, revokeLinks, ShareFailure, shareInstance, shareRefusal } from "./share";
 import { publishedPorts, publisherOf, type ContainerQuery } from "./container-ports";
 import { leftovers, leftoversReason, type Leftovers } from "../worktree-leftovers";
@@ -1539,6 +1540,8 @@ export class ProjectEngine {
       if (had && s && def) await this.portsReleased(def, scope, s);
       return had && st.state !== "inactive" ? { result: "done", detail: unit } : { result: "skipped" };
     });
+    // A port carried to another network for a localhost link is let go once the service is no longer wanted running.
+    portsStopped(Object.values(scope.ports[name] ?? {}));
   }
 
   /**

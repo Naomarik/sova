@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { isStarting } from "../../shared/services-view";
-import { adoptedLine, archivedVerbs, copyChip, failedBlocks, gaveUp, giveUpHeading, lastTryLine, restarting, START_AGAIN, costLine, usableLine, gbWord, limitHint, limitInputProblem, limitLine, limitSource, placesLine, copyMemory, copyName, createdByWord, endpointNotRunning, entryHref, openEntry, rowVerbs, shareOffered, endpointPort, httpHref, linkLine, notReadyLine, refusalLine, sentence, SHARE_SENSITIVE, shareBlocked, verbGroups, portLabel } from "./services-view";
+import { adoptedLine, archivedVerbs, copyChip, failedBlocks, gaveUp, giveUpHeading, lastTryLine, restarting, START_AGAIN, costLine, usableLine, gbWord, limitHint, limitInputProblem, limitLine, limitSource, placesLine, copyMemory, copyName, createdByWord, endpointNotRunning, entryHref, openEntry, rowVerbs, shareOffered, endpointPort, httpHref, localHref, linkLine, notReadyLine, refusalLine, sentence, SHARE_SENSITIVE, shareBlocked, verbGroups, portLabel } from "./services-view";
 
 test("a copy is named main at slot 0, else by its branch, else by its folder", () => {
   assert.equal(copyName({ slot: 0, branch: "master", checkout: "/p" }), "main");
@@ -70,9 +70,11 @@ test("the failed block says which rule gave up, the last try and its exit, and t
   assert.deepEqual(failedBlocks([{ name: "web" }]), []);
 });
 
-test("an HTTP port links on the page's host, an IPv6 host bracketed", () => {
+test("an HTTP port links on a host over a scheme (http unless said), an IPv6 host bracketed; as written, on localhost", () => {
   assert.equal(httpHref("localhost", { port: 4100, path: "/health" }), "http://localhost:4100/health");
   assert.equal(httpHref("::1", { port: 4100, path: "x" }), "http://[::1]:4100/x");
+  assert.equal(httpHref("host.ts.net", { port: 5173, path: "/" }, "https"), "https://host.ts.net:5173/", "a copy served at its Tailscale secure name");
+  assert.equal(localHref({ port: 5173, path: "a?b=1" }), "http://localhost:5173/a?b=1");
 });
 
 test("a refusal is a sentence without the CLI's hint; needs-confirm and busy say what to do", () => {
@@ -176,6 +178,7 @@ test("Open follows the entry's own service, never the copy's state: ready offers
   assert.equal(openEntry({ services: web("ready") }), null, "no entry declared: nothing extra");
   assert.equal(entryHref("192.0.2.7", open), "http://192.0.2.7:4130/home?x=1");
   assert.equal(entryHref("::1", { port: 4130, path: "/" }), "http://[::1]:4130/");
+  assert.equal(entryHref("host.ts.net", open, "https"), "https://host.ts.net:4130/home?x=1");
 });
 
 test("with Open on the row, Open is the one plain weight: the state's verb joins the ghost group, the destructive ones stay apart", () => {

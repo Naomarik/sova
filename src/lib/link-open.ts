@@ -4,11 +4,15 @@
 // (plain, middle, Ctrl/Cmd or Shift, or Enter) hands it to the server, which opens it in the user's
 // normal browser (POST /api/links/open). If that fails it opens in Sova's window, as before, with a
 // toast that says so: a click never does nothing. Anywhere else (a phone, another computer, an
-// ordinary tab here) the browser opens it in a new tab as it always did. One listener on the window
+// ordinary tab here) a link to this computer opens where it answers from that device (lib/link-reach:
+// a running copy at the address the page came in through once it is reachable there, anything else
+// at the page's host), in a new tab; any other link the browser opens as it always did. One listener on the window
 // covers every outside link Sova draws; in-app links (`#/` routes, session links, card refs) and
 // Sova's own pages on its origin are not outside links.
 
 import { isLoopbackHost } from "../../shared/loopback-host";
+import { inPeerChat, routeHere } from "./link-networks";
+import type { LinkRoute } from "./link-reach";
 import { announce, toast } from "./ui-state";
 
 /** Sova's app window on this computer: a loopback page that isn't a browser tab. No way to ask (`matches` null): a tab. */
@@ -77,8 +81,19 @@ export function openInThisWindow(url: string): void {
 
 export const FALLBACK_NOTE = "Couldn't reach your browser. Opened in Sova's window.";
 
-/** Opens an outside link the way a click does: the user's browser from Sova's app window here, else a new tab. */
+/** The address is this very page with another route (main Sova's link, resolved to the Sova the page is in). */
+export const isThisPage = (url: string, page: { origin: string; pathname: string }): boolean => {
+  try {
+    const u = new URL(url);
+    return u.origin === page.origin && u.pathname === page.pathname;
+  } catch {
+    return false;
+  }
+};
+
+/** Opens an outside link the way a click does: a route of this page in place; else the user's browser from Sova's app window here, else a new tab. */
 export async function openOutsideLink(url: string): Promise<void> {
+  if (isThisPage(url, location)) return void location.assign(url);
   if (!isAppWindow()) return openInThisWindow(url);
   if (await handOff(url)) return;
   openInThisWindow(url);
@@ -86,8 +101,19 @@ export async function openOutsideLink(url: string): Promise<void> {
   announce(FALLBACK_NOTE);
 }
 
-/** The window's one listener for outside-link clicks; a no-op outside Sova's app window. Installed once. */
-export function installOutsideLinkClicks(win: Window = window): void {
+/** The link's route from this page: `peer` when it sits in another mesh computer's chat. */
+export type RouteOf = (href: string, peer: boolean) => LinkRoute;
+
+/** The element is inside another mesh computer's chat (a stand-in element without `closest` is not). */
+const peerAt = (a: unknown): boolean => typeof (a as Element | null)?.closest === "function" && inPeerChat(a as Element);
+
+/**
+ * The window's one listener for outside-link clicks. In Sova's app window it hands each to the browser;
+ * anywhere else it takes only a link whose working address differs from what is written (a phone on
+ * Tailscale or a trusted network, or main Sova's own link, which opens in the Sova the page is in) and
+ * opens that instead. Installed once.
+ */
+export function installOutsideLinkClicks(win: Window = window, routeOf: RouteOf = routeHere): void {
   const w = win as Window & { __sovaOutsideLinks?: true };
   if (w.__sovaOutsideLinks) return;
   w.__sovaOutsideLinks = true;
@@ -96,9 +122,14 @@ export function installOutsideLinkClicks(win: Window = window): void {
     if (!e.isTrusted || e.defaultPrevented || e.altKey) return;
     if (e.type === "click" ? e.button !== 0 : e.button !== 1) return;
     const link = outsideLinkAt(e.target);
-    if (!link || !isAppWindow()) return;
+    if (!link) return;
+    const to = routeOf(link.href, peerAt(link.a)).open;
+    if (!isAppWindow() && to === link.href) return;
     e.preventDefault();
-    void openOutsideLink(link.href);
+    // A route of this page asked for in a new tab (middle click, Ctrl/Cmd, Shift) gets one.
+    if ((e.type === "auxclick" || e.ctrlKey || e.metaKey || e.shiftKey) && isThisPage(to, location)) return openInThisWindow(to);
+    // Synchronous up to the new tab's open: the click's user activation still holds.
+    void openOutsideLink(to);
   };
   win.addEventListener("click", onClick);
   win.addEventListener("auxclick", onClick);

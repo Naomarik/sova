@@ -21,8 +21,24 @@ const trustedSockets = new WeakSet<object>();
 
 export const openTrusted = (): readonly OpenTrusted[] => open;
 
+/** Told synchronously each time the open set is set: what rides on a trusted listener (a copy's forwarder for a
+    localhost link, server/link-reach/carry.ts) closes in the same moment its network's listener does. */
+const watchers = new Set<(list: readonly OpenTrusted[]) => void>();
+
+export function onOpenTrustedChange(fn: (list: readonly OpenTrusted[]) => void): () => void {
+  watchers.add(fn);
+  return () => void watchers.delete(fn);
+}
+
 export function setOpenTrusted(list: readonly OpenTrusted[]): void {
   open = list.map((l) => ({ ...l, ranges: [...l.ranges] }));
+  for (const fn of [...watchers]) {
+    try {
+      fn(open);
+    } catch (err) {
+      console.warn(`[networks] a trusted-listener watcher failed: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
 }
 
 /** Tests: the live set without binding anything (pair() and the Host rules in process). */

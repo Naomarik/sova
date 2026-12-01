@@ -105,6 +105,7 @@ import type {
   PushTestResult,
 } from "../../shared/protocol";
 import type { MeshFrontDoor, MeshLocalSettings } from "../../shared/mesh-local";
+import { REACH_PATH, type LinkReachAnswer, type LinkReachBody } from "../../shared/link-reach";
 import { WIRE_PARAM, type ClaudeCatalogInfo, type ChatProfileState, type ProfileSwitchResult, type ShellOutputPage, type ModelCheckStatus, type ProviderKeyRow, type ProviderKeysInfo, type ProviderKeyWrite } from "../../shared/protocol";
 import { LIST_VERSION_HEADER, parseListVersion } from "./summary-diff";
 import { withLabels } from "./labels-ask";
@@ -232,6 +233,10 @@ async function requestWithHeaders<T>(url: string, init?: RequestInit): Promise<{
 
 export const mintAccessCode = () =>
   request<{ code: string; expiresAt: string; links?: { label: string; url: string; kind?: "tailscale" | "trusted" | "here"; secure?: boolean }[] }>("/api/auth/pair", { method: "POST" });
+
+// ---- links that open from your phone: this computer's networks, and making a copy reachable on one ----
+/** Only from the user's own click in the page (a link menu's row, or its Copy). */
+export const postLinkReach = (body: LinkReachBody) => request<LinkReachAnswer>(REACH_PATH, { method: "POST", body: JSON.stringify(body) });
 
 // ---- trusted networks (the Access page's Networks card): local-only; trusting is the page's own click ----
 export const getNetworks = () => request<NetworksView>("/api/auth/networks", { cache: "no-store" });

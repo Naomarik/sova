@@ -1,6 +1,6 @@
 import { createMemo, createResource, createSignal, For, Match, Show, Switch } from "solid-js";
 import type { ProjectSummary } from "../../shared/projects";
-import type { RunningProject } from "../../shared/services-view";
+import type { EntryView, RunningProject } from "../../shared/services-view";
 import type { AttentionDigest, SessionSummary } from "../../shared/protocol";
 import { projectSummaryKey, recall, remember } from "../lib/page-cache";
 import { ApiError, getHostServices, getProject, listProjects, openProjectOverseer, runProjectVerb, runRootVerb } from "../lib/api";
@@ -8,7 +8,8 @@ import { relativeTime } from "../lib/format";
 import { placementOf, sortProjects } from "../lib/projects";
 import { createPoll } from "../lib/poll";
 import { projectHref, projectSessionHref, projectTabHref, type PipelineAt, type ProjectsRoute, type ProjectTab, type QueueTab } from "../lib/projects-route";
-import { adoptedLine, copyChip, copyName, entryHref, entryTitle, memoryOf, openEntry, refusalLine, SERVICE_CHIP } from "../lib/services-view";
+import { adoptedLine, copyChip, copyName, entryTitle, localHref, memoryOf, openEntry, refusalLine, SERVICE_CHIP } from "../lib/services-view";
+import { copyLinkAttrs, copyLinkKeyOf, linkMenu, mountLinkMenu } from "./LinkContextMenu";
 import { projectHostOf } from "../lib/mesh";
 import { announce, toast } from "../lib/ui-state";
 import { AddProjectDialog } from "./AddProjectDialog";
@@ -218,6 +219,10 @@ const RUNNING_POLL_MS = 15_000;
  */
 function RunningCopies() {
   const poll = createPoll(getHostServices, RUNNING_POLL_MS);
+  // A branch's name opens its app, and has the link menu a message's link has: Open on each network (LinkContextMenu.tsx).
+  mountLinkMenu();
+  const nameLink = (e: EntryView, name: string) => copyLinkAttrs(localHref(e), entryTitle(name, e), "its name");
+  const nameDoor = linkMenu.door({ key: copyLinkKeyOf, returnTo: (k) => k.el, hold: "shared", keys: true });
   const [running, setRunning] = createSignal<string | null>(null);
   const [armed, setArmed] = createSignal<string | null>(null);
   const [said, setSaid] = createSignal<Record<string, string>>({});
@@ -294,7 +299,17 @@ function RunningCopies() {
                                   <span class="services-name text-mono">
                                     <Show when={openEntry(c)} fallback={name()}>
                                       {(e) => (
-                                        <a href={entryHref(location.hostname, e())} target="_blank" rel="noopener" title={entryTitle(name(), e())}>
+                                        <a
+                                          href={nameLink(e(), name()).href}
+                                          data-link-as-written={nameLink(e(), name())["data-link-as-written"]}
+                                          aria-keyshortcuts={nameLink(e(), name())["aria-keyshortcuts"]}
+                                          aria-disabled={nameLink(e(), name())["aria-disabled"]}
+                                          title={nameLink(e(), name()).title}
+                                          onClick={(ev) => nameLink(e(), name()).onClick(ev)}
+                                          ref={(a) => nameDoor.attach(a)}
+                                          target="_blank"
+                                          rel="noopener"
+                                        >
                                           {name()}
                                         </a>
                                       )}

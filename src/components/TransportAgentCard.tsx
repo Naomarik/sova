@@ -3,6 +3,7 @@ import type { TransportAgentNote } from "../../shared/transport-agent-card";
 import { sessionHrefOn } from "../lib/mesh";
 import { allowTransportDownloads, bringTransportFile, saveTransportHostValues, transportAdminDone, transportFilePlaced, type TransportView, transportOf } from "../lib/transport-api";
 import { carriesOn, openAppHref, transportCardActions } from "../lib/transport-card-actions";
+import { workingHref } from "../lib/link-networks";
 import { copyText } from "../lib/ui-state";
 import { TextField } from "./form";
 import { Chip, CopyButton } from "./ui";
@@ -110,8 +111,8 @@ export function TransportAgentCard(props: { card: TransportAgentNote }) {
   /** "The agent carries on." after an answer you gave, only while it works. */
   const on = () => carriesOn(agent() ? shown(agent()!.state) : "ready");
   const running = () => (copy()?.state === "running" ? copy()!.copies : []);
-  /** Open App: the running copy's entry page, on the host this page was opened from, once the card reads Ready. */
-  const app = () => openAppHref({ ready: ready(), copy: copy(), host: location.hostname });
+  /** Open App: the running copy's entry page, where it answers from this device (lib/link-networks), once the card reads Ready. */
+  const app = () => openAppHref({ ready: ready(), copy: copy(), working: workingHref });
   const copyLine = () => {
     const c = copy();
     if (!c) return null;

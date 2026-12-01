@@ -27,9 +27,9 @@
       "§chat.composer/disabled-states"
     ],
     "agreed": {
-      "by": "user",
-      "at": "2026-11-16T15:28Z",
-      "source": "pi-session:90f4deb3-4ffd-453d-a32b-24ebcf40423f#9ba1780a"
+      "by": "naomarik",
+      "at": "2026-11-30T10:02Z",
+      "source": "pi-session:3b5bce27-ace8-4f14-9386-9748782e3a49#3697c640"
     }
   },
   "§chat.alignment/chip": {
@@ -122,7 +122,12 @@
     "requires": [
       "§chat.alignment/card",
       "§chat.alignment/document"
-    ]
+    ],
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-12-01T12:43Z",
+      "source": "pi-session:3b5bce27-ace8-4f14-9386-9748782e3a49#16866ee5"
+    }
   },
   "§chat.alignment/model": {
     "kind": "behavior",

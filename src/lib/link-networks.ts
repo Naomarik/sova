@@ -3,7 +3,8 @@
 // into view; anywhere, each time a link's menu opens and after a row makes a copy reachable. Until the first
 // answer nothing is swapped.
 
-import { createSignal } from "solid-js";
+import { createEffect, createRoot, createSignal, on } from "solid-js";
+import { authState } from "./auth";
 import { LINK_NETWORKS_PATH, type LinkNetworksView } from "../../shared/link-reach";
 import { postLinkReach } from "./api";
 import { isThisComputerHost, reachWaitUrl, resolveLink, type LinkRoute, type NetworkRow } from "./link-reach";
@@ -11,32 +12,39 @@ import { isThisComputerHost, reachWaitUrl, resolveLink, type LinkRoute, type Net
 const [view, setView] = createSignal<LinkNetworksView | null>(null);
 export const linkNetworks = view;
 
-let inFlight: Promise<void> | null = null;
-/** Reads the networks again; a failure (signed out, an older server) keeps what the page had and asks nothing of the user. */
-export function refreshLinkNetworks(): Promise<void> {
+let inFlight: Promise<boolean> | null = null;
+/** Reads the networks again; a failure (signed out, an older server) keeps what the page had and asks nothing of the user. True when it read them. */
+export function refreshLinkNetworks(): Promise<boolean> {
   inFlight ??= fetch(LINK_NETWORKS_PATH, { cache: "no-store", credentials: "same-origin" })
     .then(async (res) => {
-      if (res.ok) setView((await res.json()) as LinkNetworksView);
+      if (!res.ok) return false;
+      setView((await res.json()) as LinkNetworksView);
+      return true;
     })
-    .catch(() => {})
+    .catch(() => false)
     .finally(() => (inFlight = null));
   return inFlight;
 }
 
+/** How long after a failed first read the page tries once more. */
+const RETRY_MS = 5_000;
+
 let watching = false;
 /**
  * At the computer itself nothing swaps, so the networks are read only when a link's menu opens. On
- * another device they are read once the page has loaded and gone idle (never holding up its start),
- * again whenever it comes back into view, and each time a menu opens. Once.
+ * another device they are read once the page has loaded and gone idle (never holding up its start), and
+ * again each time the page gets its sign-in (a read refused while it unlocked itself is read again), once
+ * more a while after a failed read, whenever it comes back into view, and each time a menu opens. Once.
  */
 export function watchLinkNetworks(): void {
   if (watching || typeof document === "undefined") return;
   watching = true;
   if (isThisComputerHost(location.hostname)) return;
-  const read = () => void refreshLinkNetworks();
+  const read = () => void refreshLinkNetworks().then((ok) => ok || view() || setTimeout(() => void refreshLinkNetworks(), RETRY_MS));
   const whenIdle = () => (typeof requestIdleCallback === "function" ? requestIdleCallback(read, { timeout: 3000 }) : setTimeout(read, 1000));
-  if (document.readyState === "complete") whenIdle();
-  else addEventListener("load", whenIdle, { once: true });
+  const start = () => createRoot(() => createEffect(on(authState, (s) => s === "open" && whenIdle())));
+  if (document.readyState === "complete") start();
+  else addEventListener("load", start, { once: true });
   document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && read());
 }
 

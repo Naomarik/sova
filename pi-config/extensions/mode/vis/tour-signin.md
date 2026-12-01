@@ -49,7 +49,8 @@ With an account box first (its value goes in `credentials` as `account`, never h
 
 **The user gave you the login** (in chat or otherwise): pass it as `credentials` beside the script.
 `{op:"dry-run",script,credentials:{"https://app.example":{account?,username,password,code?}}}`
-- Keyed by the sign-in origin.
+- Keyed by the sign-in origin. `look`, `dry-run` and `record` each take it.
+- Kept in memory for this tour only: never stored or echoed.
 - `account` exactly when the script declares an account box: required then, refused otherwise.
 - Pass it again with `record` if the hour has passed. It is used without asking.
 - Never put any of it in the script, a note, reference text, a mark or your own messages. A value that appears in the tour is refused.

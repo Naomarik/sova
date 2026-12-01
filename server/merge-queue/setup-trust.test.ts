@@ -10,6 +10,7 @@ import { checksOf } from "./checks";
 import { type Git, realGit } from "./guard";
 import { SETUP_UNREADABLE } from "./setup-branch";
 import { type IngestDeps, ingestOnce } from "./ingest";
+import { passingTypedCheck } from "./testing/typed-stub";
 import { merger } from "./routes";
 import { ServedRule } from "./served";
 import type { RunInput } from "./contract";
@@ -357,6 +358,7 @@ describe("the user's typed \"land it\" on a setup branch (worktree land, served)
         served: async () => true,
         repoOf: async () => t.repo.root,
         queue: (root) => t.k.queues.get(root),
+        verify: passingTypedCheck,
         refused: (session, text) => void refused.push({ session, text }),
       };
       assert.deepEqual(await ingestOnce(deps), [], "the first read is a baseline");

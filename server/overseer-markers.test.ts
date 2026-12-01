@@ -25,7 +25,8 @@ const { acquireChat, BusyError, disposeAllChats, isOverseerFile, REWIND_ENTRY, r
 // fd and rg in-process (server/search-tools-fake.ts; overseer-file-tools.integration.test.ts runs the real ones).
 (await import("./overseer-file-tools")).setSearchSpawnForTest((await import("./search-tools-fake")).fakeSearchSpawn());
 const { normalizeEntries, normalizeEntry } = await import("./transcript");
-const { historyOf } = await import("./harness/pi/reader");
+const { historyOf, readBranch } = await import("./harness/pi/reader");
+const { newestUserMessageIn } = await import("./merge-queue/typed-word");
 const { canonicalPath } = await import("./paths");
 const { getSessionSummary } = await import("./sessions-index");
 // Registers the Overseer runtime loadout with chat-manager, as index.ts does.
@@ -391,6 +392,8 @@ describe("POST /api/sessions/prompt's rule (promptSession)", () => {
     await until(() => seen.length > 0);
     await piSession(chat).waitForIdle();
     assert.deepEqual(seen, [{ text: "land it", sentBy: "the Overseer" }]);
+    // The merge queue's reading of the saved file (the neutral reader) names the same sender the tool read from pi's entries.
+    assert.deepEqual(newestUserMessageIn(await readBranch(path)), seen[0]);
     // Queued mid-turn, as a steer and as a follow-up: each is marked before the model call it enters with.
     let release!: () => void;
     hold = new Promise<void>((r) => (release = r));

@@ -531,7 +531,7 @@ export function AgentsView(props: {
   now: number;
   /** Team a `#/agents/<teamKey>` link names: its session stays on the board and its pane opens on Agents. */
   focusTeam: string | null;
-  titleRef(el: HTMLHeadingElement): void;
+  titleRef?(el: HTMLHeadingElement): void;
   onRefresh(): void;
   onArchiveChanged(path: string, archived: boolean): void;
   onOpenSubagents(path: string): void;

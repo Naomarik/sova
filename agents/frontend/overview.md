@@ -43,6 +43,10 @@ must stay DOM- and Solid-free), browser testing, and the project skills.
   (`const gid = createMemo(() => props.group.id)`) so equality gating happens where you can see it. The
   green build catches none of this: the bug is between two re-runs, not inside either.
 
+### First load and on-demand screens
+
+The first load is the shell, the session list, the chat (`SessionView`/`ChatView` and what paints and sends it), the composer, the `ui` primitives, and the landing page with its cards and their stylesheets. Every other screen and dialog App can draw is a `lazy()` import under App's one `<Suspense>`, whose fallback is `.app-loading`; a new screen goes in App's lazy block, never its static imports. A landing card stays eager: when a card and its full screen share a module, split them. A screen's own heading takes focus on mount at folded width (`src/lib/screen-focus.ts`), never App's route effect, which runs before a lazy screen exists. `scripts/bundle-size.ts` measures the whole first-load set from `dist/assets/sova-chunks.json` (entry, its static imports, and the CSS, gzipped) and `pnpm run build` fails over `FIRST_LOAD_LIMIT`; the same manifest seeds `public/sw.js`'s install cache with every lazy chunk.
+
 ### `src/` files the server imports (keep them DOM- and Solid-free)
 
 One runtime import direction runs from the server into `src/`, so these files must load without a DOM

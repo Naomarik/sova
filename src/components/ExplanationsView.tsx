@@ -5,7 +5,6 @@ import {
   EXPLAIN_ORDERS,
   EXPLAIN_RANGES,
   explanationSessionOptions,
-  explanationsGlance,
   explanationsMeta,
   filterExplanations,
   resolveExplainSession,
@@ -14,15 +13,13 @@ import {
   type ExplainRange,
   type SessionLookup,
 } from "../lib/explanations";
-import { relativeTime, stampTime } from "../lib/format";
 import { explanationsHref } from "../lib/insights";
 import type { Poll } from "../lib/poll";
 import { ExplainGrid } from "./ExplainTiles";
 import { InsightsPage, ListSkeleton } from "./InsightsPage";
-import { CountChip, Icon } from "./ui";
+import { Icon } from "./ui";
 import "../agents-board.css";
 import "../explain.css";
-import "../extensions.css";
 
 /**
  * #/explanations (§app.insights/explanations-page): every /explain page as a card, filtered by
@@ -36,7 +33,7 @@ export function ExplanationsView(props: {
   /** The route's session filter (`#/explanations/<id>`), or null for every session. */
   session: string | null;
   now: number;
-  titleRef(el: HTMLHeadingElement): void;
+  titleRef?(el: HTMLHeadingElement): void;
   /** Re-reads the session list, beside the explanations. */
   onRefresh(): void;
 }) {
@@ -168,51 +165,3 @@ export function ExplanationsView(props: {
   );
 }
 
-/**
- * The overview's Explanations section (§chat.transcript/landing-page): one card in the Mesh card's
- * shape, always shown, leading to #/explanations — the way in on a phone (list → Overview → here).
- */
-export function ExplanationsCard(props: { explanations: ExplanationInfo[] | undefined; now: number }) {
-  const glance = () => explanationsGlance(props.explanations ?? []);
-  return (
-    <section class="explain-section" aria-labelledby="explain-section-title">
-      <h2 class="explain-section-head" id="explain-section-title">
-        Explanations
-      </h2>
-      <ul class="ext-grid ext-grid-full">
-        <li>
-          <a class="card ext-card" href={explanationsHref()}>
-            <div class="ext-card-head">
-              <span class="icon ext-card-icon" style={{ "--icon": "url(/icons/file.svg)" }} aria-hidden="true" />
-              <h3 class="ext-card-title">Explanations</h3>
-              <Show when={props.explanations}>
-                <CountChip>
-                  <span class="text-num">{glance().count}</span>
-                </CountChip>
-              </Show>
-            </div>
-            <p class="ext-card-body">
-              <Show when={props.explanations} fallback="Reading explanations…">
-                <Show
-                  when={glance().latest}
-                  fallback={
-                    <>
-                      No explanations yet. Run <code>/explain</code> in a session to write one.
-                    </>
-                  }
-                >
-                  {(l) => (
-                    <>
-                      Latest · {l().topic} ·{" "}
-                      <span title={stampTime(l().createdAt, props.now)}>{relativeTime(l().createdAt, props.now)}</span>
-                    </>
-                  )}
-                </Show>
-              </Show>
-            </p>
-          </a>
-        </li>
-      </ul>
-    </section>
-  );
-}

@@ -18,7 +18,7 @@ interface Option {
   why?: string;
 }
 
-// Styles: src/mesh.css, loaded app-wide by MeshView. Not imported here: lib code that reaches this
+// Styles: src/mesh.css, loaded app-wide by main.tsx. Not imported here: lib code that reaches this
 // file through the Sidebar (its sessionHref) runs under node in tests, which can't load CSS.
 
 /**

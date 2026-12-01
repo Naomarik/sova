@@ -3,7 +3,8 @@
 // Hand-rolled, no build step. Bump CACHE to drop every cached response on the next activate.
 // Only this app's own `sova-` caches are deleted; anything else on the origin is left alone.
 // v3: v2 stored peers' /peer/ answers, so a browser that ran it holds stale peer data.
-const CACHE = "sova-v3";
+// v4: lazily loaded screens are separate chunks, seeded from assets/sova-chunks.json at install.
+const CACHE = "sova-v4";
 
 // Live data is never cached: REST under /api, WebSockets under /ws*, and everything a peer
 // answers through this host (/peer/<id>/api, /peer/<id>/ws). Nor is anything an
@@ -18,8 +19,9 @@ const isPassthrough = (url) =>
   url.pathname.startsWith("/design/");
 
 self.addEventListener("install", (event) => {
-  // Seed the shell and the hashed bundles it references: the first page load happens
-  // before this worker controls the page, so runtime caching alone would miss them.
+  // Seed the shell, the hashed bundles it references, and every other client chunk the build
+  // emitted (assets/sova-chunks.json): the first page load happens before this worker controls the
+  // page, and a screen loaded on demand later must still open offline after an update.
   event.waitUntil(
     (async () => {
       const cache = await caches.open(CACHE);
@@ -29,7 +31,17 @@ self.addEventListener("install", (event) => {
         const html = await res.clone().text();
         await cache.put("/", res);
         const assets = [...html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map((m) => m[1]);
-        await cache.addAll(assets);
+        let lazy = [];
+        try {
+          const list = await fetch("/assets/sova-chunks.json", { cache: "no-cache" });
+          if (list.ok) {
+            const body = await list.json();
+            if (Array.isArray(body && body.chunks)) lazy = body.chunks.filter((p) => typeof p === "string" && p.startsWith("/assets/"));
+          }
+        } catch {
+          // No list: the shell and the bundles the HTML names still install.
+        }
+        await cache.addAll([...new Set([...assets, ...lazy])]);
       } catch {
         // Offline during install: runtime caching fills in later.
       }

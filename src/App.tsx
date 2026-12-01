@@ -2,7 +2,7 @@ import { setProfileStartAdopt } from "./lib/profile-start";
 import { deliverStranded, handOverWhenGoing } from "./lib/chat-outbox";
 import { chatCourier } from "./lib/chat-courier";
 import { loadAlignment } from "./lib/alignment-draft";
-import { batch, createEffect, createMemo, createResource, createSignal, lazy, Match, on, onCleanup, Show, Suspense, Switch, untrack } from "solid-js";
+import { batch, createEffect, createMemo, createResource, createSignal, ErrorBoundary, lazy, Match, on, onCleanup, Show, Suspense, Switch, untrack } from "solid-js";
 import { sharingOffHere } from "./lib/public-links";
 import { createStore, reconcile } from "solid-js/store";
 import { Portal } from "solid-js/web";
@@ -99,6 +99,8 @@ import { GlobalRegions, Icon } from "./components/ui";
 import { ExtensionsContext } from "./lib/reply-place";
 import { setExtensionListRefresh } from "./lib/extensions-settings";
 import { createListPlace, ListPlaceContext } from "./lib/list-place";
+import { isModuleLoadError, loadsModule } from "./lib/module-load";
+import { whyOf } from "./components/TranscriptKind";
 import { onLabelsAsk } from "./lib/labels-ask";
 
 /** The session the hash names. A peer's (`#/p/<host>/s/<path>`) records its host first, so every
@@ -164,25 +166,52 @@ const ShortcutSheet = lazy(() => import("./components/ShortcutSheet"));
  * Every screen off the first path, and every dialog not opened by the landing page's own cards:
  * each is its own file, fetched when its route or its opener first renders it. The shell, the
  * session list, the chat, the composer, the landing cards and the ui primitives stay eager.
+ *
+ * The screens drawn inside the main column say when their file couldn't be fetched (loadsModule,
+ * so the column's error boundary can tell that from a screen that threw while drawing); the dialogs,
+ * which render outside it, load as they are.
  */
-const AccessPage = lazy(() => import("./components/AccessPage").then((m) => ({ default: m.AccessPage })));
-const OverseerView = lazy(() => import("./components/OverseerView").then((m) => ({ default: m.OverseerView })));
-const UsageView = lazy(() => import("./components/UsageView").then((m) => ({ default: m.UsageView })));
-const AgentsView = lazy(() => import("./components/AgentsView").then((m) => ({ default: m.AgentsView })));
-const ExplanationsView = lazy(() => import("./components/ExplanationsView").then((m) => ({ default: m.ExplanationsView })));
-const GroupView = lazy(() => import("./components/GroupView").then((m) => ({ default: m.GroupView })));
-const ProjectsView = lazy(() => import("./components/ProjectsView").then((m) => ({ default: m.ProjectsView })));
-const OrgsView = lazy(() => import("./components/OrgsView").then((m) => ({ default: m.OrgsView })));
-const MeshView = lazy(() => import("./components/MeshView").then((m) => ({ default: m.MeshView })));
-const SharesPage = lazy(() => import("./components/SharesPage").then((m) => ({ default: m.SharesPage })));
-const SharePage = lazy(() => import("./components/SharePage").then((m) => ({ default: m.SharePage })));
-const ExtensionView = lazy(() => import("./components/ExtensionView").then((m) => ({ default: m.ExtensionView })));
+const AccessPage = lazy(loadsModule(() => import("./components/AccessPage").then((m) => ({ default: m.AccessPage }))));
+const OverseerView = lazy(loadsModule(() => import("./components/OverseerView").then((m) => ({ default: m.OverseerView }))));
+const UsageView = lazy(loadsModule(() => import("./components/UsageView").then((m) => ({ default: m.UsageView }))));
+const AgentsView = lazy(loadsModule(() => import("./components/AgentsView").then((m) => ({ default: m.AgentsView }))));
+const ExplanationsView = lazy(loadsModule(() => import("./components/ExplanationsView").then((m) => ({ default: m.ExplanationsView }))));
+const GroupView = lazy(loadsModule(() => import("./components/GroupView").then((m) => ({ default: m.GroupView }))));
+const ProjectsView = lazy(loadsModule(() => import("./components/ProjectsView").then((m) => ({ default: m.ProjectsView }))));
+const OrgsView = lazy(loadsModule(() => import("./components/OrgsView").then((m) => ({ default: m.OrgsView }))));
+const MeshView = lazy(loadsModule(() => import("./components/MeshView").then((m) => ({ default: m.MeshView }))));
+const SharesPage = lazy(loadsModule(() => import("./components/SharesPage").then((m) => ({ default: m.SharesPage }))));
+const SharePage = lazy(loadsModule(() => import("./components/SharePage").then((m) => ({ default: m.SharePage }))));
+const ExtensionView = lazy(loadsModule(() => import("./components/ExtensionView").then((m) => ({ default: m.ExtensionView }))));
 const NewSessionDialog = lazy(() => import("./components/NewSessionDialog").then((m) => ({ default: m.NewSessionDialog })));
 const SettingsDialog = lazy(() => import("./components/SettingsDialog").then((m) => ({ default: m.SettingsDialog })));
 const MeshDetails = lazy(() => import("./components/MeshDetails").then((m) => ({ default: m.MeshDetails })));
 const MeshProposalDialog = lazy(() => import("./components/MeshProposalDialog").then((m) => ({ default: m.MeshProposalDialog })));
 const ResourceMonitor = lazy(() => import("./components/ResourceMonitor").then((m) => ({ default: m.ResourceMonitor })));
 const SessionPane = lazy(() => import("./components/SessionPane").then((m) => ({ default: m.SessionPane })));
+
+/**
+ * A screen the main column never got, in the column's own failure shape (the `.empty` a session that
+ * is gone uses): its file threw while drawing, or was never fetched. Try Again resets the column's
+ * error boundary, which mounts the screen again — its lazy() asks for the file afresh, so a screen
+ * that threw, or a connection that came back, draws. A file the browser couldn't fetch is the one
+ * thing a second ask can't fix (it keeps a failed import for the page's life, lib/module-load), so
+ * there the button reloads the page, which fetches it.
+ */
+function ScreenLoadFailure(props: { error: unknown; tryAgain: () => void }) {
+  const unfetched = isModuleLoadError(props.error);
+  return (
+    <div class="center-fill">
+      <div class="empty">
+        <p class="empty-title">This screen couldn't be loaded.</p>
+        <p class="empty-body">{unfetched ? "Its code couldn't be downloaded." : `${whyOf(props.error)}.`}</p>
+        <button type="button" class="button empty-action" onClick={() => (unfetched ? location.reload() : props.tryAgain())}>
+          Try Again
+        </button>
+      </div>
+    </div>
+  );
+}
 
 /** Live `matchMedia` (the ExplainTiles pattern): the spine is a desktop affordance, so it only
     shows while the viewport is unfolded, and a resize across 768px swaps it in or out. */
@@ -1254,6 +1283,7 @@ export function App() {
           /* Send to All: one rule in app.css hides every pane composer under it. */
           data-send-all={groupRoute() && groupSendAll() ? "true" : undefined}
         >
+          <ErrorBoundary fallback={(error, tryAgain) => <ScreenLoadFailure error={error} tryAgain={tryAgain} />}>
           <Suspense
             fallback={
               <div class="app-loading" role="status" aria-busy="true" aria-label="Loading this screen">
@@ -1483,6 +1513,7 @@ export function App() {
             </Switch>
           </Show>
           </Suspense>
+          </ErrorBoundary>
         </main>
 
         <Show when={subagentsPath()} keyed>

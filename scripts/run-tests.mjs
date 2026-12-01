@@ -176,6 +176,8 @@ const GLOBS = [
   "server/updates/*.test.ts",
   "server/harness/**/*.test.ts",
   "src/lib/*.test.ts",
+  // App's own tests (the route switch's on-demand imports), beside it at the root of src/.
+  "src/*.test.ts",
   "src/commands/*.test.ts",
   "src/lib/voice/*.test.ts",
   "src/vis/**/*.test.ts",

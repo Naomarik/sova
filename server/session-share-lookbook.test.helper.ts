@@ -105,10 +105,10 @@ export const benignPage = (mark: string): string =>
 export function hostilePages(L: string, S: string, api: string): string[] {
   const everything = `
 // What the page's policy refuses, as the browser reports it: proof the wall is enforced here, not just quiet.
+// #csp is the live list, rewritten on each report, so a test waits for the refusals it expects.
 const violations = [];
-addEventListener("securitypolicyviolation", (e) => violations.push(e.effectiveDirective + " " + e.blockedURI));
+addEventListener("securitypolicyviolation", (e) => { violations.push(e.effectiveDirective + " " + e.blockedURI); document.getElementById("csp").textContent = JSON.stringify(violations); });
 fetch(L + "/leak/fetch-probe").then(() => "resolved", () => "rejected").then((v) => { document.getElementById("fetchprobe").textContent = v; });
-setTimeout(() => { document.getElementById("csp").textContent = JSON.stringify(violations); }, 600);
 const tries = [];
 const t = (name, fn) => { try { const v = fn(); tries.push(name + ":" + (v === undefined ? "ok" : String(v).slice(0, 60))); } catch (e) { tries.push(name + ":threw"); } };
 for (const base of [L, S]) {

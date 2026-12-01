@@ -15,10 +15,11 @@
 // the branch's facts differ (transcript.ts `factsKey`), and then every row is built again: a cached row
 // never reads differently from what a whole build gives.
 //
-// Above PAGE_ABOVE bytes of file the parsed entries and rows are not kept: the row index (each row's id,
-// kind, JSON length and entry, where each entry sits in the file) and the light rows are, and a window
-// of rows is built again from the file's bytes when an answer needs one. Totals, jumps and scroll-back
-// stay exact; the memory a long chat holds does not grow with its text.
+// Above PAGE_ABOVE bytes of file the parsed entries and rows are not kept, nor is any row's encoding: the
+// row index (each row's id, kind, JSON length and entry, where each entry sits in the file), the lengths the
+// cuts are made by and the light rows are, and a window of rows is built again from the file's bytes when an
+// answer needs one, then encoded on the wire it is sent on. Totals, jumps and scroll-back stay exact; the
+// memory a long chat holds does not grow with its text.
 
 import { stat } from "node:fs/promises";
 import type { HEntry } from "../shared/harness";
@@ -115,7 +116,8 @@ export interface Rows {
   paged: boolean;
   /** Every row; above the limit none (see `window`). */
   items: TranscriptItem[];
-  /** Each row's JSON on wire 1, whose lengths (`sizes`) every cut is made by. */
+  /** Each row's JSON on wire 1, whose lengths (`sizes`) every cut is made by; above the limit empty, and a
+      window's rows are encoded when it is asked for. */
   json: string[];
   sizes: number[];
   /** Every row's place, in order. */
@@ -141,7 +143,8 @@ export interface Rows {
   branchIds: Set<string>;
   /** Row id → index, made on first use. */
   at?: Map<string, number>;
-  /** What keeping it costs, roughly: the file's bytes (or, above the limit, its rows' JSON) plus the JSON. */
+  /** What keeping it costs, roughly: the file's bytes and its rows' JSON, or, above the limit, about one
+      encoding per row (its light row and its length). */
   weight: number;
 }
 
@@ -163,6 +166,23 @@ export function pageAboveForTests(bytes: number): void {
   pageAbove = bytes;
 }
 const cache = new Map<string, Rows>();
+
+/** Above PAGE_ABOVE bytes a whole-list read (allRows) builds every row; it keeps what it built while the
+    file does not change, so a reader that asks again (the Overseer's) reads and builds nothing, and at most
+    two such lists are kept (the file's stamp tells a changed one). */
+const WHOLE_KEEP = 2;
+const wholeRows = new Map<string, { stamp: string; rows: TranscriptItem[] }>();
+
+/** How long an encode or a window read runs before it lets the event loop run (PARSE_SLICE_MS). */
+let sliceMs = PARSE_SLICE_MS;
+let sliceYield = (): Promise<void> => new Promise<void>((r) => setImmediate(r));
+
+/** Tests: encode and parse in slices of `ms` (0 lets the event loop run between rows), and with `onYield`, let
+    that hold the read at each slice, so a test can do something while the rows are held. */
+export function sliceMsForTests(ms = PARSE_SLICE_MS, onYield?: () => Promise<void>): void {
+  sliceMs = ms;
+  sliceYield = onYield ?? (() => new Promise<void>((r) => setImmediate(r)));
+}
 
 const encode1 = (it: TranscriptItem): string => JSON.stringify(it.kind === "shell" ? rowFor(it, 1) : it);
 
@@ -224,10 +244,14 @@ function addEntry(rows: Rows, entry: number, items: readonly TranscriptItem[]): 
     if (it.report?.explain?.id) meta.explain = it.report.explain.id;
     if (it.toolCallId) meta.call = it.toolCallId;
     rows.metas.push(meta);
-    rows.json.push(json);
+    // Above the limit the encoding is measured and let go: `sizes` is what the cuts read, and a window's
+    // rows are encoded again when an answer sends them (jsonOn).
     rows.sizes.push(json.length);
     if (rows.paged) keptLight(rows, rows.metas.length - 1, it);
-    else rows.items.push(it);
+    else {
+      rows.json.push(json);
+      rows.items.push(it);
+    }
   }
   if (rows.paged) {
     rows.entryRow[entry] = rows.metas.length > start ? start : -1;
@@ -239,8 +263,13 @@ function addEntry(rows: Rows, entry: number, items: readonly TranscriptItem[]): 
 }
 
 /** `rows` built again from the whole file: every row, its JSON and its place (above the limit the parsed
-    entries are let go afterwards). */
-function rebuild(rows: Rows, view: PiFoldView<EntryDigest>): void {
+    entries are let go afterwards). A FRESH `Rows` is filled and the caller swaps it into the cache: a reader
+    that holds the old one across an await finishes over its own rows, never a mix of the two (only `grow`
+    appends in place, and it never replaces an index a reader already has). */
+function rebuild(old: Rows, view: PiFoldView<EntryDigest>): Rows {
+  const rows = newRows(old.path, old.paged);
+  // Nothing is carried over but the fold the view came from (it holds what was parsed, not the rows).
+  rows.fold = old.fold;
   const branch = view.branch;
   const hs = branch.map((d) => d.h!);
   const facts = buildFacts(hs);
@@ -268,13 +297,15 @@ function rebuild(rows: Rows, view: PiFoldView<EntryDigest>): void {
   addIds(rows, view);
   // Above the limit the entries themselves are let go (each row that needs one reads its bytes again).
   if (rows.paged) for (const d of view.all) d.h = null;
+  return rows;
 }
 
-/** What `rows` costs: the file's bytes or (above the limit) twice its rows' JSON, plus 40 bytes per index. */
+/** What `rows` costs: the file's bytes, or (above the limit) about one encoding per row (the light rows and
+    the lengths kept), plus 40 bytes per index. */
 function weighRows(rows: Rows, fileSize = 0): void {
   let json = 0;
   for (const n of rows.sizes) json += n;
-  rows.weight = (rows.paged ? 2 * json : fileSize + json) + rows.metas.length * 40;
+  rows.weight = (rows.paged ? json : fileSize + json) + rows.metas.length * 40;
 }
 
 /** The ids the fold's entries added since the last read: every entry's, the header's included (what
@@ -310,15 +341,19 @@ function grow(rows: Rows, view: PiFoldView<EntryDigest>): boolean {
   const facts = extendFacts(rows.facts, added, had);
   if (factsKey(facts) !== rows.key) return false;
   rows.facts = facts;
+  // The new branch before its entries are built: addEntry reads each entry's HEntry from it (a model change
+  // appended has to reach `models`, or a later window builds its reply with the model before it).
+  rows.branch = branch;
   const hs = branch.map((d) => d.h!) as HEntry[];
   const first = rows.metas.length;
   rowsWithFacts(hs, facts, (i) => i, had, rows.state, (entry, items) => addEntry(rows, entry, items));
-  rows.branch = branch;
   if (rows.metas.length !== first) {
     rows.json2 = undefined;
     rows.lightV1 = rows.lightV2 = undefined;
     rows.at = undefined;
   }
+  // As a rebuild leaves them above the limit: the entries are read from the file again when a window needs one.
+  if (rows.paged) for (const d of view.all) d.h = null;
   weighRows(rows, view.stat.size);
   return true;
 }
@@ -333,11 +368,11 @@ async function load(path: string): Promise<Rows> {
     cache.set(path, had);
     return had;
   }
-  const rows = had && had.paged === paged ? had : newRows(path, paged);
+  let rows = had && had.paged === paged ? had : newRows(path, paged);
   const view = await rows.fold.read(path, { sliceMs: PARSE_SLICE_MS });
-  const kept = rows === had && grow(rows, view);
-  if (!kept) rebuild(rows, view);
-  else addIds(rows, view);
+  // Only an append may write into the rows a reader may be holding; a build fills a fresh set and swaps it in.
+  if (rows === had && grow(rows, view)) addIds(rows, view);
+  else rows = rebuild(rows, view);
   rows.stamp = stamp;
   cache.delete(path);
   cache.set(path, rows);
@@ -420,6 +455,7 @@ export function encodedRows(items: readonly TranscriptItem[]): { json: readonly 
 /** Forget every parsed file and built branch (tests). */
 export const clearRowsCache = (): void => {
   cache.clear();
+  wholeRows.clear();
   reads.clear();
   branchRows.length = 0;
 };
@@ -445,7 +481,7 @@ export async function windowOf(rows: Rows, from: number, end: number): Promise<T
   const first = rows.branch[e0]!;
   const last = rows.branch[e1]!;
   const hs = new Array<HEntry | null>(rows.branch.length).fill(null);
-  for (const { offset, h } of await entriesAt(rows.path, first.offset, last.offset + last.length - first.offset)) {
+  for (const { offset, h } of await entriesAt(rows.path, first.offset, last.offset + last.length - first.offset, { sliceMs, yieldTurn: sliceYield })) {
     // Only the branch's entries are rows; a line off the branch (a rewind's abandoned turn) gives none.
     for (let e = e0; e <= e1; e++) {
       const d = rows.branch[e]!;
@@ -474,10 +510,52 @@ export function alignRows(rows: Rows): readonly TranscriptItem[] {
   return rows.paged ? rows.lightItems : rows.items;
 }
 
-/** Every row of the file (a reader that needs the whole list): above the limit they are read in one window. */
+/** Every row of the file (a reader that needs the whole list): above the limit they are read in one window,
+    and kept while the file does not change, so a reader that asks again builds nothing. */
 export async function allRows(path: string): Promise<TranscriptItem[]> {
   const rows = await rowsOf(path);
-  return rows.paged ? windowOf(rows, 0, rows.metas.length) : rows.items;
+  if (!rows.paged) return rows.items;
+  const had = wholeRows.get(path);
+  if (had && had.stamp === rows.stamp) return had.rows;
+  const items = await windowOf(rows, 0, rows.metas.length);
+  wholeRows.delete(path);
+  wholeRows.set(path, { stamp: rows.stamp, rows: items });
+  while (wholeRows.size > WHOLE_KEEP) wholeRows.delete(wholeRows.keys().next().value!);
+  return items;
+}
+
+/**
+ * The rows that hold tool calls `ids` (a tool row's id), with the result row each call pairs with: a
+ * reader that needs a few rows of a long chat (the content behind a card) reads only the entries that
+ * hold them, never the whole branch (server/transcript-tool.ts).
+ */
+export async function rowsForCalls(path: string, ids: readonly string[]): Promise<TranscriptItem[]> {
+  const rows = await rowsOf(path);
+  const want = new Set(ids);
+  const calls = new Set<string>();
+  const held: number[] = [];
+  for (let i = 0; i < rows.metas.length; i++) {
+    const m = rows.metas[i]!;
+    if (!want.has(m.id)) continue;
+    held.push(i);
+    if (m.call) calls.add(m.call);
+  }
+  // A call's row is useless without its result: both are rows of the same call, and the tool content
+  // reads the pair (transcript.ts toolContents).
+  for (let i = 0; calls.size > 0 && i < rows.metas.length; i++) {
+    const c = rows.metas[i]!.call;
+    if (c !== undefined && calls.has(c)) held.push(i);
+  }
+  const at = [...new Set(held)].sort((a, b) => a - b);
+  const out: TranscriptItem[] = [];
+  // Rows next to each other come out of one read of their entries.
+  for (let k = 0; k < at.length; ) {
+    let j = k;
+    while (j + 1 < at.length && at[j + 1] === at[j]! + 1) j++;
+    out.push(...(await windowOf(rows, at[k]!, at[j]! + 1)));
+    k = j + 1;
+  }
+  return out;
 }
 
 /** A session file's rows for `GET /api/transcript` without `tail`/`before`/`from`. */
@@ -504,19 +582,22 @@ export function timedBranch(rows: Rows): TimedEntry[] {
 /** Rows [from, end)'s JSON on `wire`. Wire 2's is made per row on its first ask, only for the rows an answer
     sends; a row without facts is the same on both wires. */
 async function jsonOn(rows: Rows, wire: WireVersion, from: number, end: number, replies: ReplyTimings | null = null): Promise<string[]> {
-  if (wire === 1) return rows.json.slice(from, end);
+  // A build that keeps every row has its wire-1 encodings already; above the limit none is kept, so the
+  // window's rows are built and encoded here, as wire 2's are.
+  if (wire === 1 && !rows.paged) return rows.json.slice(from, end);
+  const items = await windowOf(rows, from, end);
+  if (wire === 1) return items.map(encode1);
   const v = replies?.v ?? "";
   if (rows.json2 && rows.json2v !== v) rows.json2 = undefined;
   rows.json2v = v;
   const json2 = (rows.json2 ??= new Array<string>(rows.metas.length));
   const out: string[] = [];
   let made = 0;
-  const items = await windowOf(rows, from, end);
   for (let i = from; i < end; i++) {
     let s = json2[i];
     if (s === undefined) {
       const it = items[i - from]!;
-      s = json2[i] = it.meta === undefined && it.kind !== "shell" ? rows.json[i]! : JSON.stringify(rowFor(it, 2, replies?.get));
+      s = json2[i] = it.meta === undefined && it.kind !== "shell" ? (rows.paged ? encode1(it) : rows.json[i]!) : JSON.stringify(rowFor(it, 2, replies?.get));
       made += s.length;
     }
     out.push(s);
@@ -665,8 +746,8 @@ async function lightJson(rows: Rows, wire: WireVersion, replies: ReplyTimings | 
       const items = rows.paged ? rows.lightItems : null;
       for (let i = 0; i < rows.metas.length; i++) {
         parts.push(rows.paged ? (rows.lightShell.get(i) ?? JSON.stringify(items![i]!)) : JSON.stringify(lightRow(legacyShell(rows.items[i]!))));
-        if (performance.now() - since >= PARSE_SLICE_MS) {
-          await new Promise<void>((r) => setImmediate(r));
+        if (performance.now() - since >= sliceMs) {
+          await sliceYield();
           since = performance.now();
         }
       }

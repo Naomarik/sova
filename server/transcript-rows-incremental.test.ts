@@ -5,15 +5,20 @@
 // chunks, and at either size (a build that keeps its rows, and one that pages them from the file). And a
 // chat's hello and tail cut, reused across attaches, are the cut a plain build's are.
 //
+// The paged side especially: it keeps the index, the lengths and the light rows and no row's encoding (so a
+// wire-1 window is encoded from what the file gives), a rebuild swaps a fresh row set into the cache instead
+// of writing over the one a reader may be holding, `grow` carries an appended model change into `models`,
+// and the tool-content read of a long chat reads only the entries that hold the calls it was asked for.
+//
 // Fixtures only: a throwaway folder under the OS temp dir, no agent dir, no ~/.pi.
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync, truncateSync, utimesSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, statSync, truncateSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, test } from "node:test";
 import type { TranscriptItem } from "../shared/protocol";
 import { MCP_LIST } from "./harness/state-kinds";
-import { parsePiBranch } from "./harness/pi/reader";
+import { parsePiBranch, resetWindowBytesRead, windowBytesRead } from "./harness/pi/reader";
 import { rowFor } from "./wire-rows";
 
 const dir = mkdtempSync(join(tmpdir(), "sova-rows-inc-"));
@@ -26,9 +31,12 @@ const {
   pageAboveForTests,
   rowsOf,
   rowsOfBranch,
+  sliceMsForTests,
   transcriptLight,
   transcriptRows,
+  windowOf,
 } = await import("./transcript-rows");
+const { piToolContent } = await import("./transcript-tool");
 const { rowsOf: historyRows } = await import("./transcript");
 const { cutTail, pullFields } = await import("./tail-hello");
 
@@ -85,6 +93,24 @@ const entry = (id: string, parent: string | null, body = `more ${id}`): Line => 
   message: { role: "user", content: [{ type: "text", text: body }], timestamp: 0 },
 });
 
+/** An MCP server list arriving mid-chat: it renames earlier tool rows, so every row is built again. */
+function appendList(lines: Line[]): void {
+  lines.push({
+    type: "custom",
+    id: "mcplist",
+    parentId: leafOf(lines),
+    timestamp: ISO(95),
+    customType: MCP_LIST.type,
+    data: { v: 1, servers: [{ id: "m1", name: "docs", version: "1", owner: { kind: "computer" }, kind: "command", record: { tools: [{ name: "search" }] } }] },
+  });
+}
+
+/** Wait (a bounded number of turns) until `ok`: a held read reaches the point a test does something at. */
+async function until(ok: () => boolean): Promise<void> {
+  for (let i = 0; i < 500 && !ok(); i++) await new Promise((r) => setTimeout(r, 1));
+  assert.ok(ok(), "the read reached its first slice");
+}
+
 /** Every answer the cache serves for one file, as text: both wires' tail answers, a chunk, a range, an
     explain run, the light view on each wire, and each row's wire-1 JSON and length. */
 async function answers(path: string): Promise<string> {
@@ -98,7 +124,9 @@ async function answers(path: string): Promise<string> {
   const wire2 = await transcriptRows(path, { tail: true }, context, 2);
   const light = await transcriptLight(path, context);
   const light2 = await transcriptLight(path, context, 2);
-  return JSON.stringify({ rows: all, json: rows.json, sizes: rows.sizes, tail, chunk, before, from, explain, wire2, light, light2 });
+  // A paged read keeps no row's encoding: the wire-1 bytes a build from nothing keeps are encoded here from
+  // the rows both reads agree on, so every answer still compares.
+  return JSON.stringify({ rows: all, json: all.map((it) => JSON.stringify(rowFor(it, 1))), sizes: rows.sizes, tail, chunk, before, from, explain, wire2, light, light2 });
 }
 
 /** A build from nothing: no cache, keeping every row. */
@@ -261,5 +289,146 @@ describe("a chat's hello and cut, reused", () => {
     const after = rowsOfBranch(grown);
     assert.notEqual(after.items, first.items, "a branch that moved is built again");
     assert.equal(JSON.stringify(cutTail(after.items, { history: true, json: after.json, sizes: after.sizes, v1 })), JSON.stringify(cutTail(historyRows(grown), { history: true, v1 })), "the grown branch's cut");
+  });
+});
+
+describe("above the limit a read keeps the index, not the encodings", () => {
+  test("no row's JSON is kept, and every answer is still a build from nothing's", async () => {
+    const { path } = session("keep-index");
+    pageAboveForTests(1);
+    const rows = await rowsOf(path);
+    assert.equal(rows.paged, true);
+    assert.equal(rows.json.length, 0, "no row's encoding is kept");
+    assert.equal(rows.items.length, 0, "no row is kept");
+    assert.equal(rows.sizes.length, rows.metas.length, "every row's length is kept, for the cuts");
+    assert.equal(rows.lightItems.length, rows.metas.length, "every light row is kept");
+    assert.equal(await paged(path), await fresh(path), "the answers are a build from nothing's, a wire-1 window included");
+  });
+
+  test("a whole-list reader reuses what it built while the file does not change", async () => {
+    const { path } = session("whole-reuse");
+    pageAboveForTests(1);
+    const first = await allRows(path);
+    resetWindowBytesRead();
+    const again = await allRows(path);
+    assert.equal(again, first, "the same rows, not a second build");
+    assert.equal(windowBytesRead(), 0, "and nothing read again");
+  });
+});
+
+describe("a paged chat appended to", () => {
+  test("a model change reaches the windows after it", async () => {
+    const { path, lines } = session("paged-model");
+    await fresh(path);
+    await paged(path);
+    lines.push({ type: "model_change", id: "m9", parentId: leafOf(lines), timestamp: ISO(97), provider: "openai", modelId: "gpt-5" });
+    lines.push({ type: "message", id: "z9", parentId: "m9", timestamp: ISO(98), message: { role: "assistant", content: [{ type: "text", text: "a later reply" }], stopReason: "stop", timestamp: 0 } });
+    write(path, lines);
+    const rows = await rowsOf(path);
+    assert.equal(rows.paged, true, "still paged after the append");
+    const i = rows.metas.findIndex((m) => m.id === "z9:0");
+    assert.ok(i >= 0, "the appended reply has a row");
+    // A window that starts at the reply: its model comes from the model change before it, never the reply.
+    const [reply] = await windowOf(rows, i, i + 1);
+    assert.equal(reply?.model, "openai/gpt-5", "a window starting after the model change knows it");
+    assert.equal(await paged(path), await fresh(path), "and the appended paged rows are a build from nothing's");
+  });
+});
+
+describe("a rebuild leaves the rows a reader holds alone", () => {
+  test("it fills a fresh row set and swaps it into the cache", async () => {
+    const { path, lines } = session("swap-direct");
+    await fresh(path);
+    const held = await rowsOf(path);
+    const rows = held.metas.length;
+    appendList(lines);
+    write(path, lines);
+    const now = await rowsOf(path);
+    assert.notEqual(now, held, "a rebuild is a new row set, so a reader on the old one keeps its own rows");
+    assert.equal(held.metas.length, rows, "the rows a reader held before the rebuild are untouched");
+    assert.equal(await kept(path), await fresh(path), "and the swapped set answers a build from nothing's");
+  });
+
+  test("a light view that started before the rebuild finishes over its own rows", async () => {
+    const { path, lines } = session("swap-light");
+    const primed = await rowsOf(path);
+    // The row after the tool call an appended MCP list renames: held there, the view has already encoded the
+    // rows before it, so anything but its own row set shows as a mix.
+    const hold = primed.metas.findIndex((m) => m.id === "c3:0") + 1;
+    assert.ok(hold > 0, "the fixture's tool row is there to hold past");
+    let seen = 0;
+    let gate: (() => void) | null = null;
+    let open = false;
+    // Slices of 0 ms, and the yield at `hold` waits for the test: the read is suspended mid-build, holding
+    // the row set it started on.
+    sliceMsForTests(0, () =>
+      new Promise<void>((r) => {
+        seen++;
+        if (open || seen < hold) r();
+        else gate = r;
+      }),
+    );
+    try {
+      const first = transcriptLight(path, context);
+      await until(() => gate !== null);
+      appendList(lines);
+      write(path, lines);
+      await rowsOf(path); // every earlier row reads differently now: the cache builds them again
+      open = true;
+      gate!();
+      await first;
+      const got = await transcriptLight(path, context);
+      clearRowsCache();
+      const want = await transcriptLight(path, context);
+      assert.equal(got, want, "the light view the cache keeps is a build from nothing's, never a mix of two row sets");
+    } finally {
+      sliceMsForTests();
+    }
+  });
+});
+
+describe("the tool content of a paged chat", () => {
+  test("reads only the entries that hold the requested calls", async () => {
+    const { path } = session("tool-content");
+    // The same content a read that keeps every row gives (that read builds the answer itself).
+    pageAboveForTests(0);
+    const want = await piToolContent(path, ["c3:0", "r3"]);
+    assert.deepEqual(Object.keys(want).sort(), ["c3:0", "r3"], "the call and its result");
+    pageAboveForTests(1);
+    resetWindowBytesRead();
+    const first = await piToolContent(path, ["c3:0", "r3"]);
+    assert.deepEqual(first, want, "the paged read's content is the whole read's");
+    const file = statSync(path).size;
+    const firstBytes = windowBytesRead();
+    assert.ok(firstBytes > 0, "the window read its entries");
+    resetWindowBytesRead();
+    const second = await piToolContent(path, ["c3:0", "r3"]);
+    assert.deepEqual(second, want, "and again, the file unchanged");
+    // Only the entries holding the call and its result: a fraction of the branch, never the whole file.
+    assert.ok(windowBytesRead() < file / 4, `the second read read a window (${windowBytesRead()} bytes), not the file (${file})`);
+    assert.equal(firstBytes, windowBytesRead(), "the same window, not the whole branch");
+  });
+});
+
+describe("a window read of a paged chat", () => {
+  test("is parsed in slices, never in one turn", async () => {
+    const { path } = session("slice-window");
+    pageAboveForTests(1);
+    await rowsOf(path);
+    let gate: (() => void) | null = null;
+    let open = false;
+    // A slice of 0 ms, and the turn between slices waits for the test: reaching it means the parse stopped
+    // between two lines instead of running the whole window in one blocking turn.
+    sliceMsForTests(0, () => new Promise<void>((r) => (open ? r() : (gate = r))));
+    try {
+      const tail = transcriptRows(path, { tail: true }, context);
+      await until(() => gate !== null);
+      open = true;
+      gate!();
+      assert.equal((await tail).status, 200, "and the answer is still the window's");
+    } finally {
+      sliceMsForTests();
+    }
+    assert.equal(await paged(path), await fresh(path), "the sliced window's answer is a build from nothing's");
   });
 });

@@ -34,13 +34,17 @@ let watching = false;
  * At the computer itself nothing swaps, so the networks are read only when a link's menu opens. On
  * another device they are read once the page has loaded and gone idle (never holding up its start), and
  * again each time the page gets its sign-in (a read refused while it unlocked itself is read again), once
- * more a while after a failed read, whenever it comes back into view, and each time a menu opens. Once.
+ * more a while after a read that failed or didn't place the page on a network, whenever it comes back into
+ * view, and each time a menu opens. Once.
  */
 export function watchLinkNetworks(): void {
   if (watching || typeof document === "undefined") return;
   watching = true;
   if (isThisComputerHost(location.hostname)) return;
-  const read = () => void refreshLinkNetworks().then((ok) => ok || view() || setTimeout(() => void refreshLinkNetworks(), RETRY_MS));
+  // Once more a while later when the read failed with nothing read yet, or when its answer doesn't place this
+  // page on any network (the server's first answer may be cold, without Tailscale's row).
+  const unsure = (ok: boolean) => (ok ? view()?.here === null : !view());
+  const read = () => void refreshLinkNetworks().then((ok) => unsure(ok) && setTimeout(() => void refreshLinkNetworks(), RETRY_MS));
   const whenIdle = () => (typeof requestIdleCallback === "function" ? requestIdleCallback(read, { timeout: 3000 }) : setTimeout(read, 1000));
   const start = () => createRoot(() => createEffect(on(authState, (s) => s === "open" && whenIdle())));
   if (document.readyState === "complete") start();

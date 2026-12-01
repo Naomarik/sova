@@ -4,7 +4,7 @@ import type { LinkCopyPort, LinkNetwork, LinkNetworksView, LinkReachAnswer, Link
 import type { DetectedNetwork } from "../../shared/networks";
 import { AUTH_COOKIE, authListenPort, presentsPageCookie } from "../auth";
 import { detectedNetworks } from "../networks/listeners";
-import { openTrusted, type OpenTrusted } from "../networks/live";
+import { onOpenTrustedChange, openTrusted, type OpenTrusted } from "../networks/live";
 import { detectNetworks } from "../networks/probe";
 import { cidrContains, parseCidr } from "../networks/ranges";
 import { stateRoot } from "../state-root";
@@ -434,6 +434,26 @@ export async function reconcileReach(): Promise<void> {
     forwarders.delete(key);
   }
 }
+
+/** A trusted network stopped (Stop Trusting, or it went down) or its ranges changed: each forwarder on it closes in
+    the same moment as Sova's own listener there, and leaves the record; one whose network stays takes its new ranges. */
+function followTrusted(list: readonly OpenTrusted[]): void {
+  for (const [key, f] of [...forwarders]) {
+    const t = list.find((x) => x.address === f.address);
+    if (t) {
+      f.setRanges(t.ranges);
+      continue;
+    }
+    f.close();
+    forwarders.delete(key);
+    try {
+      forget({ network: "trusted", address: f.address, port: f.port, addedAt: "" });
+    } catch (err) {
+      console.warn(`[link-reach] couldn't update the record: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+}
+onOpenTrustedChange(followTrusted);
 
 /** The forwarder at this address and port (the sign-in hop mints its ticket), or undefined. */
 export const forwarderAt = (address: string, port: number): Forwarder | undefined => forwarders.get(fkey(address, port));

@@ -218,6 +218,9 @@ async function apply(look: boolean): Promise<void> {
     else delete r.label;
     rejudge(r);
   }
+  // What stopped being trusted is closed now, before any new bind is waited on: say so at once, so what rides on
+  // those listeners (a copy's forwarder) closes in the same moment.
+  setOpenTrusted([...running.values()].map((r): OpenTrusted => ({ address: r.address, port: r.port, ranges: r.ranges, ...(r.label ? { label: r.label } : {}) })));
   failures.clear();
   if (deps && port) {
     for (const [address, p] of wanted) {

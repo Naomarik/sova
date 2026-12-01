@@ -20,7 +20,7 @@ before(async () => {
   copy = createServer((req, res) => {
     seen.push(req.headers);
     if (req.url === "/go") {
-      res.writeHead(302, { Location: `http://localhost:${port}/there` });
+      res.writeHead(302, { Location: `http://localhost:${port}/there`, "Set-Cookie": "sid=1; Domain=localhost; Path=/" });
       return void res.end();
     }
     res.writeHead(200, { "Content-Type": "text/plain" });
@@ -80,6 +80,7 @@ test("signed in to the main Sova: the copy sees a browser on this computer, with
   assert.equal(seen[0]!["x-forwarded-for"], undefined);
   const go = await get("/go", { Cookie: `${MAIN}=${SIGNED}` });
   assert.equal(go.headers.location, `http://127.0.0.2:${port}/there`, "a localhost redirect stays on the forwarder");
+  assert.deepEqual(go.headers["set-cookie"], ["sid=1; Path=/"], "the copy's cookie kept on the forwarder's host");
 });
 
 test("the ticket hop: spent once for the forwarder's own cookie, which then opens the copy", async (t) => {

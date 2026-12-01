@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import type { Context, Hono } from "hono";
 import { LINK_NETWORKS_PATH, REACH_PATH, REACH_STATE_PATH, REACH_WAIT_PATH } from "../../shared/link-reach";
-import { fromTourRecorder } from "../auth";
+import { fromTourRecorder, presentsPageCookie } from "../auth";
 import { localRequest } from "../mesh/proxy";
 import { onTrustedListener } from "../networks/live";
 import { canonicalIp } from "../share/security";
@@ -23,8 +23,11 @@ export function notYourClick(c: Context): Response | null {
   if (refused) return refused;
   const frame = pageFrameRefusal(c, "A copy opens on another network only from Sova's own page. Nothing was changed.");
   if (frame) return frame;
-  // A fetch from Sova's own page, never a form or a page elsewhere (the cookie is SameSite=Strict as well).
-  if ((c.req.header("sec-fetch-site") ?? "").toLowerCase() !== "same-origin") return c.json(yourClickBody("reachLink", "script"), 403);
+  // A fetch from Sova's own page, never a form or a page elsewhere (the cookie is SameSite=Strict as well). A browser
+  // that never says where a request came from (Safari before iOS 16.4) is told so, rather than taken for a script.
+  const site = c.req.header("sec-fetch-site");
+  if (site === undefined) return c.json({ error: "This browser doesn't say that the request came from Sova's own page, so nothing was changed. Update it (on an iPhone, iOS 16.4 or later) and try again.", yourClick: true }, 403);
+  if (site.toLowerCase() !== "same-origin") return c.json(yourClickBody("reachLink", "script"), 403);
   return null;
 }
 
@@ -156,6 +159,8 @@ export function registerLinkReachRoutes(app: Hono<any>): void {
     const port = portOf(c.req.query("port"));
     const address = incoming?.socket?.localAddress ? canonicalIp(incoming.socket.localAddress.replace(/%.*$/, "")) : null;
     if (!port || !address || !onTrustedListener(incoming)) return c.text("Open this copy from Sova's link menu on this network.", 404);
+    // The page's own sign-in only (a browser's navigation), never a script's token.
+    if (!presentsPageCookie(c.req.header("cookie"))) return c.text("Sign in to Sova on this device first, then open the link again.", 401);
     const f = forwarderAt(address, port);
     if (!f) return c.text("This copy isn't open on this network now. Open it again from the link's menu in Sova.", 404);
     const host = address.includes(":") ? `[${address}]` : address;

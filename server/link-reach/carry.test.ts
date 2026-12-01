@@ -296,7 +296,7 @@ test("the act passes the user's own page from another device (through tailscale 
     ["a frame", { "sec-fetch-dest": "iframe" }],
     ["an extension's page", { referer: `https://${NAME}:8443/ext/x/index.html` }],
     ["a cross-site fetch", { "sec-fetch-site": "cross-site" }],
-    ["no sec-fetch-site", { "sec-fetch-site": undefined }],
+    ["no sec-fetch-site (an old browser)", { "sec-fetch-site": undefined }],
     ["relayed through a peer", { "x-sova-relayed": "1" }],
     ["the peer listener", {}, { meshPeer: { nodeId: "n", label: "p" } }],
   ];
@@ -321,4 +321,24 @@ test("the holding page starts nothing and runs only its own script; the read nam
   assert.ok((await odd.text()).includes('"to":"/"'), "never another origin");
   const view = (await (await app.request(LINK_NETWORKS_PATH, { headers: { host: `${NAME}:8443` } }, { incoming: { headers: {}, socket: {} } })).json()) as LinkNetworksView;
   assert.equal(view.here, "tailscale");
+});
+
+test("the sign-in hop: only on the trusted listener of a network the port is carried on, only with the page's cookie; back to that forwarder only", async () => {
+  const { markTrusted } = await import("../networks/live");
+  assert.equal((await carryPort("wg0 10.8.0.2", 5173)).ok, true);
+  const hop = async (incoming: object, headers: Record<string, string>, path = "/api/links/reach/ticket?port=5173&to=%2Fapp%3Fx%3D1") => app.request(path, { headers }, { incoming });
+  const on = (address: string) => {
+    const inc = { headers: {}, socket: { localAddress: address, remoteAddress: "10.8.0.9" } };
+    markTrusted(inc);
+    return inc;
+  };
+  const ok = await hop(on("10.8.0.2"), { cookie: PAGE.cookie! });
+  assert.equal(ok.status, 303);
+  assert.equal(ok.headers.get("location"), "http://10.8.0.2:5173/__sova/reach-ticket?t=t&to=%2Fapp%3Fx%3D1");
+  assert.equal((await hop(on("10.8.0.2"), { "x-sova-token": token })).status, 401, "a script's token");
+  assert.equal((await hop({ headers: {}, socket: { localAddress: "10.8.0.2" } }, { cookie: PAGE.cookie! })).status, 404, "not a trusted listener");
+  assert.equal((await hop(on("192.168.1.20"), { cookie: PAGE.cookie! })).status, 404, "not carried on that network");
+  assert.equal((await hop(on("10.8.0.2"), { cookie: PAGE.cookie! }, "/api/links/reach/ticket?port=5174")).status, 404, "another port");
+  const away = await hop(on("10.8.0.2"), { cookie: PAGE.cookie! }, "/api/links/reach/ticket?port=5173&to=%2F%2Fevil.example");
+  assert.equal(away.headers.get("location"), "http://10.8.0.2:5173/__sova/reach-ticket?t=t&to=%2F");
 });

@@ -154,7 +154,7 @@ function append(path: string, ...lines: unknown[]) {
 function liveRecord(name: string, sessionFile: string, pid: number, outline: unknown) {
   writeFileSync(
     join(liveDir, `${name}.json`),
-    JSON.stringify({ heartbeat: Date.now(), session: { sessionFile, pid, mode: "rpc", status: "idle" }, presence: { status: "idle", outline } }),
+    JSON.stringify({ v: 1, heartbeat: Date.now(), session: { sessionFile, pid, mode: "rpc", status: "idle" }, presence: { status: "idle", outline } }),
   );
 }
 

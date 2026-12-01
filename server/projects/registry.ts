@@ -1,7 +1,8 @@
 import { randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmdirSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, realpathSync, rmdirSync, statSync } from "node:fs";
 import { dirname, join, resolve, sep } from "node:path";
 import { projectOf } from "../project-root";
+import { readStore, writeJsonStore, type StoreParse } from "../state-file";
 import { stateRoot } from "../state-root";
 
 /**
@@ -13,6 +14,10 @@ import { stateRoot } from "../state-root";
  * Registration is explicit (a folder, a session's folder, or a clone): the folder is normalized to its
  * checkout root, one project per checkout root, and reserved roots (Sova's state, plus what another
  * layer contributes) are refused. Opening the engine and starting `project/<pid>` is the caller's.
+ *
+ * The file is read and written through server/state-file.ts. A damaged one is kept aside and the list is rebuilt
+ * from the project folders (rebuildFromFolders); one a newer Sova saved, or one that can't be read now, is left as
+ * it is and every change to the list is refused until it reads.
  */
 
 const INDEX_VERSION = 1;
@@ -47,38 +52,85 @@ function parseEntry(v: unknown): RegistryEntry | null {
   return entry;
 }
 
+/** `{version: 1, projects}`: a higher version is a newer Sova's, another shape damaged; an entry that isn't one (or
+    repeats an id) is skipped and counted. */
+export function parseRegistry(raw: unknown): StoreParse<RegistryEntry[]> {
+  if (!isObj(raw)) return { ok: false, why: "not an object" };
+  if (typeof raw.version === "number" && raw.version > INDEX_VERSION) return { ok: false, newer: true, why: `version ${raw.version}; this Sova reads ${INDEX_VERSION}` };
+  if (raw.version !== INDEX_VERSION) return { ok: false, why: "its version is not one this Sova wrote" };
+  if (!Array.isArray(raw.projects)) return { ok: false, why: "projects is not a list" };
+  const entries: RegistryEntry[] = [];
+  let dropped = 0;
+  for (const v of raw.projects) {
+    const e = parseEntry(v);
+    if (e && !entries.some((o) => o.id === e.id)) entries.push(e);
+    else dropped++;
+  }
+  return { ok: true, value: entries, dropped };
+}
+
+/**
+ * The entries a damaged list is rebuilt from: each `projects/prj_xxxxxxxx/` folder whose engine data names that
+ * project (its `project/<pid>` snapshot, portable in the folder or host-local under the state root). A folder a
+ * failed registration left (the engine opened, the project never started) holds no such snapshot and stays out.
+ * Lost: when each was registered, and an import's mark (an import cut off stays unfinished).
+ */
+export function rebuildFromFolders(): RegistryEntry[] {
+  let names: string[];
+  try {
+    names = readdirSync(projectsDir());
+  } catch {
+    return [];
+  }
+  const out: RegistryEntry[] = [];
+  for (const id of names.filter((n) => PID.test(n)).sort()) {
+    const file = `${encodeURIComponent(`project/${id}`)}.edn`; // as the engine names a session's snapshot (org-host/store.ts)
+    const named = [join(projectDirOf(id), "statecharts", "project", file), join(stateRoot(), "statecharts", id, "project", file)].some((f) => existsSync(f));
+    if (named) out.push({ id, dir: projectDirOf(id), registeredAt: "" });
+  }
+  return out;
+}
+
 let cache: { mtimeMs: number; entries: RegistryEntry[] } | null = null;
 
-/** The registered standalone projects, re-read when the file changed. A missing file is an empty registry. */
+/**
+ * The registered standalone projects, re-read when the file changed. Missing: none. Damaged: kept aside, and the list
+ * rebuilt from the project folders and saved. Newer or unreadable: none here (re-read every call, so a fixed file
+ * shows at once), and every change refused.
+ */
 export function readRegistry(): RegistryEntry[] {
   let mtimeMs = -1;
   try {
     mtimeMs = statSync(indexFile()).mtimeMs;
   } catch {}
   if (!cache || cache.mtimeMs !== mtimeMs) {
-    let raw: unknown;
-    try {
-      raw = JSON.parse(readFileSync(indexFile(), "utf8"));
-    } catch {}
-    const entries: RegistryEntry[] = [];
-    if (isObj(raw) && Array.isArray(raw.projects))
-      for (const v of raw.projects) {
-        const e = parseEntry(v);
-        if (e && !entries.some((o) => o.id === e.id)) entries.push(e);
+    const r = readStore(indexFile(), parseRegistry, { label: "projects list" });
+    if (r.state === "ok") cache = { mtimeMs, entries: r.value };
+    else if (r.state === "missing") cache = { mtimeMs, entries: [] };
+    else if (r.state === "damaged" && r.aside) {
+      const entries = rebuildFromFolders();
+      console.warn(`[projects] the projects list was rebuilt from ${entries.length} project folder(s): ${entries.map((e) => e.id).join(", ") || "none"}`);
+      try {
+        writeRegistry(entries);
+      } catch (err) {
+        // Kept in memory while the file stays missing, so the next read doesn't lose the rebuild.
+        cache = { mtimeMs: -1, entries };
+        console.warn(`[projects] the rebuilt projects list could not be saved: ${err instanceof Error ? err.message : String(err)}`);
       }
-    cache = { mtimeMs, entries };
+      return entries.map((e) => ({ ...e }));
+    } else {
+      cache = null;
+      return [];
+    }
   }
   return cache.entries.map((e) => ({ ...e }));
 }
 
 export const registryEntry = (pid: string): RegistryEntry | undefined => readRegistry().find((e) => e.id === pid);
 
+/** Atomic (server/state-file.ts); throws when it fails, or when the last read found the file newer or unreadable. */
 function writeRegistry(entries: RegistryEntry[]): void {
-  const file = indexFile();
-  mkdirSync(dirname(file), { recursive: true });
-  const tmp = `${file}.${process.pid}.tmp`;
-  writeFileSync(tmp, `${JSON.stringify({ version: INDEX_VERSION, projects: entries }, null, 2)}\n`, { mode: 0o600 });
-  renameSync(tmp, file);
+  writeJsonStore(indexFile(), { version: INDEX_VERSION, projects: entries }, { mode: 0o600, pretty: true });
   cache = null;
 }
 
@@ -158,11 +210,17 @@ export async function prepareRegistration(rawRoot: unknown, deps: RegistrationDe
 
 /** Mint an id, create its dir and write its entry. `taken`: the ids of projects placed in orgs here. */
 export function addRegistryEntry(taken: Iterable<string> = []): RegistryEntry {
+  const entries = readRegistry();
   const id = mintProjectId(taken);
   const dir = projectDirOf(id);
   mkdirSync(dir, { recursive: true });
   const entry: RegistryEntry = { id, dir, registeredAt: new Date().toISOString() };
-  writeRegistry([...readRegistry(), entry]);
+  try {
+    writeRegistry([...entries, entry]);
+  } catch (err) {
+    removeEmptyTree(dir); // refused (a list a newer Sova saved, one that can't be read) or failed: no stray folder
+    throw err;
+  }
   return entry;
 }
 

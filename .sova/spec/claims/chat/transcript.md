@@ -741,7 +741,12 @@ runaway reply there is capped: it can't write a line too long to read back or to
   which reconnects with `/ws/chat`.
 - **Watch socket drops.** `.banner.banner-warn` with `alert-circle`. Title: "Stopped watching.
   The connection dropped." Body: "What's shown is up to `2:06 PM`. Reconnecting…" When it
-  reconnects, the banner goes away. The snapshot replaces the list, and scroll position is
+  reconnects, the banner goes away. When its tries run out it shows the "Gave up" banner and its
+  `Reconnect` button (§design.copy-deck/connection). Coming back to the page after the socket
+  dropped (backing off or given up) tries again at once with a fresh set of tries, as a chat does
+  (§chat.transcript/instant-open, "Coming back to the page"). After the page was hidden for 5
+  minutes or more, a watch that looks connected reconnects on the return too, and its snapshot
+  replaces the list as above; hidden for less, it is left alone. The snapshot replaces the list, and scroll position is
   kept if the user wasn't following. Older rows are fetched when wanted, as in a chat
   (§chat.transcript/rendering). While the rows held have no reply to read the context fill from,
   the gauge shows the fill the server read from the whole branch (the snapshot's, or the last
@@ -1211,6 +1216,32 @@ unchanged.
   that is gone opens in the home folder instead, §app.shell/missing-folder-home) shows the open-failure banner (§app.shell/the-open-failure-banner)
   over them. A start that fails for now keeps them and retries: once on the server, quietly; if
   that fails too, the tab shows "This chat didn't start." and keeps reconnecting.
+- **Coming back to the page.** A phone or a laptop often drops a hidden tab's connection (a
+  locked screen, a closed lid, a lost network) and lets its retries run out unseen. So when the
+  reader comes back to the page (the tab is shown again, the window gets focus, the network comes
+  back, or the browser restores the page from Back), a chat whose connection dropped by accident,
+  whether it is still backing off or has given up ("Lost the connection to the Sova server.",
+  §design.copy-deck/connection), tries again at once, with a fresh set of tries (about 18 s, as a
+  first drop gets). Nothing tries while the page is hidden. Several of these signals at once (a tab
+  shown and its window focused, say) are one try, as is a return within a second of the last, and
+  a chat never has more than one connection attempt at a time: a try already under way is not
+  started again, and a retry the backoff had scheduled no longer comes. The browser's offline flag
+  never stops a try; only the connection's own answer counts.
+  After the page was hidden for 5 minutes or more, a chat that still looks connected reconnects
+  anyway when the reader comes back, since its connection may have died without a word (so does
+  every live view on the same kind of connection: a terminal watch view, a subagent pane and the
+  sidebar's live list, §chat.transcript/live-watch, §app.subagents-pane/transcript-view,
+  §app.decisions/push): it may show
+  "Reconnecting. Your draft is kept." for a moment, and the draft and the rows on screen stay where
+  they are (the reconnect names the last row held, "Nothing downloaded twice", above). Hidden for
+  less than that, a chat that looks connected is left alone. What the chat asks for when it
+  connects is the same as any reconnect's. A chat its tab closed on purpose is never woken this way:
+  one asleep for being quiet ("A chat closed while its tab is open", above), an archived chat, a
+  chat whose folder is gone (its close no reconnect fixes) and a connection the token gate refused
+  stay as they are until the reader acts, and a page that is locked (§app.access/unlock) never
+  dials on a return. While the page stays in front and its window focused the whole time, nothing
+  changes: the retries run out as before and the banner's `Reconnect` button
+  is the way back. Share pages (§app.session-share/page) are unchanged.
 
 ## §chat.transcript/send-while-starting — A message sent while its chat starts is the server's to deliver
 

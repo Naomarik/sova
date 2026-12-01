@@ -134,7 +134,7 @@ test("Compact on a tiny session: the socket's own refusal, word for word (exit 2
 
 test("a session a terminal holds: the same 409 sentence as any action on it, at any wait (exit 2)", async () => {
   const ses = await oneExchange();
-  writeFileSync(join(s.agentDir, "sessions", "live", `test-${ses.id}.json`), JSON.stringify({ session: { pid: process.pid, sessionFile: ses.path, mode: "tui" }, presence: { status: "idle" } }));
+  writeFileSync(join(s.agentDir, "sessions", "live", `test-${ses.id}.json`), JSON.stringify({ v: 1, session: { pid: process.pid, sessionFile: ses.path, mode: "tui" }, presence: { status: "idle" } }));
   try {
     const mode = await api("POST", `/api/mode?path=${encodeURIComponent(ses.path)}`, { mode: "normal" });
     assert.equal(mode.status, 409);

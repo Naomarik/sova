@@ -7,6 +7,8 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 // @ts-expect-error plain JS, no types
 import { rollback } from "./chat-homes/rollback.mjs";
+// @ts-expect-error plain JS, no types
+import { homesRoot, previousHomesRoots } from "./chat-homes/lib.mjs";
 
 const scratch = mkdtempSync(join(tmpdir(), "sova-rollback-test-"));
 after(() => rmSync(scratch, { recursive: true, force: true }));
@@ -103,4 +105,19 @@ test("after a Chats folder move, the paths a chat's records and words still name
   assert.equal(rec.parent.path, join(agent, "sessions", "--w-p--", name));
   const words = readFileSync(join(agent, "sessions", "--w-p--", name), "utf8");
   assert.ok(words.includes(join(agent, "sova", "attachments", id, "a.png")) && !words.includes(earlier), words);
+});
+
+test("a chat-homes.json that can't be used stops the rollback and the backup before anything, never read as no marker", async () => {
+  const agent = join(scratch, "agent-damaged");
+  const env = { PI_CODING_AGENT_DIR: agent, SOVA_SHARED_BASE: join(scratch, "shared-damaged"), HOME: scratch };
+  mkdirSync(join(agent, "sova"), { recursive: true });
+  const marker = join(agent, "sova", "chat-homes.json");
+  assert.match(homesRoot(agent, env), /\.local\/state\/sova\/chats\/[0-9a-f]{12}$/, "no marker: the default folder");
+  for (const bytes of ['{"v":1,"homes":"/somewh', JSON.stringify({ v: 2, homes: "/somewhere" }), JSON.stringify({ v: 1, homes: "relative" })]) {
+    writeFileSync(marker, bytes);
+    assert.throws(() => homesRoot(agent, env), /chat-homes\.json.*Nothing was done/, bytes);
+    assert.throws(() => previousHomesRoots(agent), /chat-homes\.json/, bytes);
+    await assert.rejects(rollback({ noBackup: true, env, log: () => {} }), /chat-homes\.json/, bytes);
+    assert.equal(readFileSync(marker, "utf8"), bytes, "the marker as it was");
+  }
 });

@@ -40,6 +40,12 @@ export interface ChatsFolderInfo {
   move?: ChatsFolderMove;
   /** The folders the chats were in before, newest first (kept as they were: nothing is deleted). */
   movedFrom?: string[];
+  /**
+   * The file that remembers the folder (`chat-homes.json`), when it can't be used: damaged, saved by a newer Sova, or
+   * unreadable. The folder isn't known then: `path` is this file, `exists` false, and chats with their own folder are
+   * hidden until it is fixed and Sova restarts.
+   */
+  pointer?: { file: string; state: "damaged" | "newer" | "unreadable" };
 }
 
 /** GET /api/chats-folder/preview?path=: what a move to that folder would do, or why it can't. */

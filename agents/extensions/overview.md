@@ -47,6 +47,13 @@ Extensions with no guide, and the contract Sova parses where there is one:
 - `topic-outline`: its state, and its summarizer defaults, mirrored by hand in
   `server/topic-outline-settings.ts` (keep them equal). Its summarizer spawns `claude` on a login
   (see [claude-code](claude-code/overview.md)).
+- `state-file`: no pi extension (no `index.ts`) and never linked (install.sh's `not_linked`): the atomic
+  writer of the extensions' state files (`writeStoreAtomic`, `writeJsonStore`; node built-ins only), which
+  extensions import as a sibling (`../state-file/state-file.ts`, resolved from the extension's real path,
+  as `../mode/` is). Sova reaches it only through the files it imports (`claude-code/accounts.ts`,
+  `provider-limits/gate.ts`, `mode/delegate.ts`, `subagents/subagent-profiles.ts`); the server's own copy
+  is `server/state-file.ts`. Both copies' tests run `parity.ts` over `parity-cases.json`, so a change to
+  one is made to the other (the server guide's "State files").
 - `vision-delegate`, `btw`, `codefold`, `compact-handoff`, `explain`, `wake-nudge.ts`,
   `working-subagent-count.ts`: Sova imports none of them. `dev:hermetic` leaves out `wake-nudge` once
   `.agent` holds copied sessions (see the testing guide).
@@ -102,8 +109,8 @@ Extensions with no guide, and the contract Sova parses where there is one:
 ### install.sh
 
 - `pi-config/install.sh` must stay standalone, needing nothing outside `pi-config/`.
-- It links `pi-config/` into `~/.pi/agent`, except `settings.json` and `extensions/mode` (no pi extension; a link an
-  older version made is removed, and `--check` fails on one). That file is a seed, deep-merged into the real
+- It links `pi-config/` into `~/.pi/agent`, except `settings.json`, `extensions/mode` and `extensions/state-file`
+  (no pi extensions: the `not_linked` list; a link an older version made is removed, and `--check` fails on one). That file is a seed, deep-merged into the real
   `~/.pi/agent/settings.json`: seed keys win, and runtime keys (the chosen model) stay there, never in the repo.
 - `--check` verifies the links and the seed keys and changes nothing. `--save` copies the live values of
   seed-declared keys back into the seed. `--links` refreshes only the extension links.

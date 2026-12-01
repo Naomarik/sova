@@ -63,7 +63,7 @@ test("a lookup by id or path answers what a fresh listing finds, for every kind 
   assignSession(grouped, group.group.id);
   const live = uuid();
   paths.set(live, session(live, "live"));
-  writeFileSync(join(liveDir, "p-lookup.json"), JSON.stringify({ session: { pid: process.ppid, sessionFile: paths.get(live), mode: "tui" }, presence: { status: "busy", activity: { state: "working", since: 1 }, workerCounts: { working: 1, total: 2 } } }));
+  writeFileSync(join(liveDir, "p-lookup.json"), JSON.stringify({ v: 1, session: { pid: process.ppid, sessionFile: paths.get(live), mode: "tui" }, presence: { status: "busy", activity: { state: "working", since: 1 }, workerCounts: { working: 1, total: 2 } } }));
   const worker = uuid();
   paths.set(worker, session(worker, "worker"));
   const owner = uuid();

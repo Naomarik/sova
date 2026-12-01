@@ -12,10 +12,11 @@
  * (§app.chat-homes/sole-writer); isHomeOwnState is the shape rule Sova's own-state write guards use.
  */
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { homedir, hostname } from "node:os";
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync } from "node:fs";
+import { devNull, homedir, hostname } from "node:os";
 import { basename, dirname, isAbsolute, join, resolve, sep } from "node:path";
 import { chatStateRoot } from "../state-root";
+import { readStore, type StoreParse, writeJsonStore } from "../state-file";
 import { appendChange, onChanges, pollChanges } from "./changes";
 
 /** The override's name (harnesses and hermetic copies set it for a server). */
@@ -106,41 +107,110 @@ export function defaultHomesRoot(canonicalState: string, home: string = homedir(
   return join(home, ".local", "state", "sova", "chats", key);
 }
 
+/** What the state root's marker holds: the homes folder it names and the folders before a Chats folder move. */
+interface Marker {
+  homes: string;
+  movedFrom: string[];
+}
+
+/** The marker's shape: `{ v: 1, homes: <absolute>, movedFrom?: [<absolute>…] }`; a higher `v` is a newer Sova's. */
+function parseMarker(raw: unknown): StoreParse<Marker> {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return { ok: false, why: "it isn't a JSON object" };
+  const r = raw as Record<string, unknown>;
+  if (typeof r.v === "number" && r.v > 1) return { ok: false, why: `a newer Sova saved it (version ${r.v})`, newer: true };
+  if (r.v !== undefined && r.v !== 1) return { ok: false, why: `its version ${JSON.stringify(r.v)} is unknown` };
+  if (typeof r.homes !== "string" || !isAbsolute(r.homes)) return { ok: false, why: "it names no absolute folder" };
+  const movedFrom = Array.isArray(r.movedFrom) ? r.movedFrom.filter((x): x is string => typeof x === "string" && isAbsolute(x)) : [];
+  return { ok: true, value: { homes: r.homes, movedFrom } };
+}
+
+/** How the marker can't be used: not JSON or the wrong shape, a newer Sova's, or unreadable now. */
+export type PointerState = "damaged" | "newer" | "unreadable";
+
+type MarkerRead = { state: "missing" } | { state: "ok"; marker: Marker } | { state: "damaged"; kind: PointerState; why: string };
+
 const missingLogged = new Set<string>();
-function readMarker(state: string): string | null {
-  try {
-    const raw = JSON.parse(readFileSync(join(state, MARKER_FILE), "utf8")) as { homes?: unknown };
-    if (typeof raw.homes !== "string" || !isAbsolute(raw.homes)) return null;
-    if (!existsSync(raw.homes) && !missingLogged.has(raw.homes)) {
-      missingLogged.add(raw.homes);
-      console.warn(`[chat-homes] ${join(state, MARKER_FILE)} names ${raw.homes}, which is missing: chats with a home are not listed until it is back`);
+const damagedLogged = new Set<string>();
+/**
+ * The marker as it is on disk. Damaged (not JSON, the wrong shape, a newer Sova's, unreadable now) it is left as it
+ * is, never moved aside or written over (`quarantine: false`: writes to it are refused), and logged once.
+ */
+function readMarker(state: string): MarkerRead {
+  const file = join(state, MARKER_FILE);
+  const r = readStore(file, parseMarker, { quarantine: false, label: "Chats folder pointer" });
+  if (r.state === "missing") return r;
+  if (r.state !== "ok") {
+    const line = `${file}\0${r.why}`;
+    if (!damagedLogged.has(line)) {
+      damagedLogged.add(line);
+      console.warn(`[chat-homes] ${file} can't be used (${r.why}): left as it is; chats with a home are not listed and new chats are made the older way until it is fixed or removed and Sova restarted`);
     }
-    return raw.homes;
-  } catch {
-    return null;
+    return { state: "damaged", kind: r.state, why: r.why };
   }
+  const homes = r.value.homes;
+  if (!existsSync(homes) && !missingLogged.has(homes)) {
+    missingLogged.add(homes);
+    console.warn(`[chat-homes] ${file} names ${homes}, which is missing: chats with a home are not listed until it is back`);
+  }
+  return { state: "ok", marker: r.value };
+}
+
+/**
+ * The root while the marker can't be read: a path below a file, so it holds nothing and nothing can make it (a folder
+ * can't be made inside a file). Below the marker itself while it is a file (cut short, the wrong shape, a newer Sova's);
+ * else (a folder at its path, or one that can't be looked at) below the null device, so no folder is ever made inside
+ * what is at the marker's path. Never the default folder: after a Chats folder move that may hold a stale copy of every
+ * home (the old folder is kept), and reading or writing it would split the chats.
+ */
+function unusableRoot(state: string): string {
+  const marker = join(state, MARKER_FILE);
+  try {
+    if (statSync(marker).isFile()) return join(marker, "homes");
+  } catch {
+    // can't be looked at: the null device
+  }
+  return join(devNull, "sova-chats");
 }
 
 /** Memo of the resolved root, keyed on what decides it (the override and the state root), so tests can move both. */
-let rootMemo: { key: string; root: string; fromMarker: boolean } | null = null;
+/** The marker, when it can't be used: its file, how, and the sentence a refusal says. */
+interface PointerProblem {
+  file: string;
+  state: PointerState;
+  sentence: string;
+}
 
-function resolveRoot(): { root: string; fromMarker: boolean; overridden: boolean } {
+let rootMemo: { key: string; root: string; fromMarker: boolean; pointer: PointerProblem | null } | null = null;
+
+function resolveRoot(): { root: string; fromMarker: boolean; overridden: boolean; problem: string | null; pointer: PointerProblem | null } {
   const fromServer = process.env[CHAT_HOMES_ROOT_ENV];
   const override = fromServer && isAbsolute(fromServer) ? fromServer : process.env[HOMES_ENV];
+  const overridden = !!override && isAbsolute(override);
   const state = canonicalStateRoot();
   const key = `${override ?? ""}\0${state}`;
-  if (rootMemo?.key === key) return { root: rootMemo.root, fromMarker: rootMemo.fromMarker, overridden: !!override && isAbsolute(override) };
+  if (rootMemo?.key === key) return { root: rootMemo.root, fromMarker: rootMemo.fromMarker, overridden, problem: rootMemo.pointer?.sentence ?? null, pointer: rootMemo.pointer };
   let root: string;
   let fromMarker = false;
-  if (override && isAbsolute(override)) root = canonicalDeep(override);
+  let pointer: PointerProblem | null = null;
+  if (overridden) root = canonicalDeep(override);
   else {
-    const marked = readMarker(state);
-    fromMarker = marked !== null;
-    root = canonicalDeep(marked ?? defaultHomesRoot(state));
+    const m = readMarker(state);
+    fromMarker = m.state !== "missing";
+    if (m.state === "damaged") {
+      const file = join(state, MARKER_FILE);
+      pointer = { file, state: m.kind, sentence: `Sova can't read ${file}, which says where your chats are (${m.why}). Fix or remove that file, then restart Sova.` };
+      root = unusableRoot(state);
+    } else root = canonicalDeep(m.state === "ok" ? m.marker.homes : defaultHomesRoot(state));
   }
-  rootMemo = { key, root, fromMarker };
-  return { root, fromMarker, overridden: !!override && isAbsolute(override) };
+  rootMemo = { key, root, fromMarker, pointer };
+  return { root, fromMarker, overridden, problem: pointer?.sentence ?? null, pointer };
 }
+
+/**
+ * Why the state root's marker can't be used, as a sentence, or null (none, or it reads). While it can't: no chat with
+ * a home is listed, no home is made, and the marker is never written (a Chats folder move is refused).
+ */
+export const homesPointerProblem = (): string | null => resolveRoot().problem;
 
 /** The homes root for this server's state root (canonical; may not exist yet). */
 export const homesRoot = (): string => resolveRoot().root;
@@ -148,10 +218,12 @@ export const homesRoot = (): string => resolveRoot().root;
 /**
  * Whether a new home may be made now: not while the marker names a homes folder that is missing (a disk not mounted, a
  * folder moved by hand), or a new chat would start a second, empty homes folder there and split the chats. Then new
- * chats are made as before homes, and the missing folder is logged once (readMarker).
+ * chats are made as before homes, and the missing folder is logged once (readMarker). Nor while the marker itself can't
+ * be read (homesPointerProblem).
  */
 export function homesRootAvailable(): boolean {
-  const { root, fromMarker } = resolveRoot();
+  const { root, fromMarker, problem } = resolveRoot();
+  if (problem) return false;
   return !fromMarker || existsSync(root);
 }
 
@@ -329,19 +401,18 @@ function thisDevice(): { id: string; name: string } {
   return { id: id || name, name: name || id };
 }
 
-function writeJsonAtomic(file: string, value: unknown): void {
-  const tmp = `${file}.${process.pid}.tmp`;
-  writeFileSync(tmp, `${JSON.stringify(value, null, 2)}\n`);
-  renameSync(tmp, file);
-}
+const writeJsonAtomic = (file: string, value: unknown): void => writeJsonStore(file, value, { pretty: true });
 
 /**
  * Make the chat's home (idempotent): the folder, its manifest, its `sessions/`, and the state root's marker the first
  * time (never with the override set, so a harness can't point real state at scratch). Returns the home's folder.
+ * Throws while the marker can't be read (homesPointerProblem): nothing is made and the marker stays as it is.
  */
 export function ensureChatHome(id: string): string {
   if (!isHomeId(id)) throw new Error(`not a chat id for a home: ${JSON.stringify(id)}`);
-  const { root, fromMarker, overridden } = resolveRoot();
+  const { root, fromMarker, overridden, problem } = resolveRoot();
+  // The marker unreadable: no home is made, and the marker is never written over (place.ts asks homesRootAvailable first).
+  if (problem) throw new Error(problem);
   const home = join(root, id);
   if (!known().has(id) || !existsSync(join(home, "sessions"))) {
     mkdirSync(join(home, "sessions"), { recursive: true, mode: 0o700 });
@@ -386,13 +457,25 @@ export interface HomesRootInfo {
   marker: string;
   /** Whether the folder is there now (a marker naming a missing folder: a disk not mounted, a folder moved by hand). */
   exists: boolean;
+  /** Why the marker can't be used, when it can't (homesPointerProblem): `root` then holds nothing. */
+  problem?: string;
+  /** The marker's file and how it can't be used, when it can't: what a screen names instead of `root`. */
+  pointer?: { file: string; state: PointerState };
 }
 
 export function homesRootInfo(): HomesRootInfo {
-  const { root, fromMarker, overridden } = resolveRoot();
+  const { root, fromMarker, overridden, problem, pointer } = resolveRoot();
   const fromServer = process.env[CHAT_HOMES_ROOT_ENV];
   const env = overridden ? (fromServer && isAbsolute(fromServer) ? CHAT_HOMES_ROOT_ENV : HOMES_ENV) : undefined;
-  return { root, source: overridden ? "env" : fromMarker ? "marker" : "default", ...(env ? { env } : {}), marker: markerFile(), exists: existsSync(root) };
+  return {
+    root,
+    source: overridden ? "env" : fromMarker ? "marker" : "default",
+    ...(env ? { env } : {}),
+    marker: markerFile(),
+    exists: existsSync(root),
+    ...(problem ? { problem } : {}),
+    ...(pointer ? { pointer: { file: pointer.file, state: pointer.state } } : {}),
+  };
 }
 
 /** The state root's marker file. */
@@ -408,13 +491,8 @@ export function previousHomesRoots(): string[] {
   const root = homesRoot();
   const key = `${root}\0${canonicalStateRoot()}`;
   if (previousMemo?.key === key) return previousMemo.roots;
-  let roots: string[] = [];
-  try {
-    const raw = JSON.parse(readFileSync(markerFile(), "utf8")) as { movedFrom?: unknown };
-    if (Array.isArray(raw.movedFrom)) roots = raw.movedFrom.filter((r): r is string => typeof r === "string" && isAbsolute(r) && r !== root);
-  } catch {
-    // no marker
-  }
+  const m = readMarker(canonicalStateRoot());
+  const roots = m.state === "ok" ? m.marker.movedFrom.filter((r) => r !== root) : [];
   previousMemo = { key, roots };
   return roots;
 }
@@ -430,8 +508,11 @@ export function rebaseHomePath(p: string): string {
 }
 
 /** Write the marker naming `root` (atomically: written last by a Chats folder move, so a crash before it keeps the old
-    folder in force). `movedFrom` lists the folders the chats were in before, newest first. */
+    folder in force). `movedFrom` lists the folders the chats were in before, newest first. Refused (throws) while the
+    marker on disk can't be read: it is never written over. */
 export function writeMarker(root: string, movedFrom: readonly string[] = []): void {
+  const problem = homesPointerProblem();
+  if (problem) throw new Error(problem);
   const state = canonicalStateRoot();
   mkdirSync(state, { recursive: true });
   writeJsonAtomic(join(state, MARKER_FILE), { v: 1, homes: root, ...(movedFrom.length ? { movedFrom: [...new Set(movedFrom)].filter((r) => r !== root) } : {}) });
@@ -454,6 +535,7 @@ export function switchHomesRoot(): void {
   previousMemo = null;
   knownHomes.clear();
   missingLogged.clear();
+  damagedLogged.clear();
   for (const fn of switchListeners) {
     try {
       fn();
@@ -471,6 +553,7 @@ export function resetHomesMemoForTests(): void {
   knownHomes.clear();
   notHomes.clear();
   missingLogged.clear();
+  damagedLogged.clear();
 }
 
 // After a Chats folder move every name is asked about again under the new folder.

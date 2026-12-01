@@ -1030,7 +1030,8 @@ Groups are the user's **own** sections, below Needs you and Recent and above eve
 sessions into by dragging a row and dropping it on one (§app.session-list/drop-overlay). They live server-side in
 `~/.pi/agent/sova/session-groups.json` (`server/session-groups.ts`), keyed by session id like the
 archive, so every tab and every Sova server sees the same groups and clearing browser storage
-loses nothing. `GET /api/session-groups` lists them; the other routes are in `shared/protocol.ts`.
+loses nothing. A damaged file is kept aside and the region starts with no groups; an unreadable
+one shows none and refuses every change (500); a newer Sova's is used (§app.server-runtime/state-files). `GET /api/session-groups` lists them; the other routes are in `shared/protocol.ts`.
 
 **A group is additive.** It never moves a session out of its region or out of its own place in the
 list: a grouped session still shows under Folders, its project's block or the Archive, so the same row can
@@ -1565,6 +1566,14 @@ whenever a title is stored for the session, even one that equals the derived tit
 deletes the entry whatever set it; nothing remembers that a title was cleared, so a cleared session
 is unnamed again, and the automatic namer may name it.
 
+**A damaged store is kept aside** (§app.server-runtime/state-files): every title it held reads as
+derived until the session is named again. A store of a version above 2 (a newer Sova's), or one
+Sova can't read now, is left as it is and not used, and every title change is refused until it can
+be. A title that can't be saved, for that reason or any other, is an error (500) naming the file
+and why, and the title stays as it was. A name Sova gives a chat it just started (an automation's,
+a playbook run's, a merge thread's, a Transport agent's) that can't be saved is logged, and the
+chat starts with its derived title.
+
 ## §app.session-list/auto-titles — Automatic session titles
 
 A session is named by its first message until someone renames it, and a first message is a
@@ -1757,7 +1766,10 @@ started); a reviewer from the queue's record of it (branch, attempt, run) and th
 (else the commit its first message names); a release chat from its release record, with the
 record's tag as it is now, and a withdrawal's chat as "Withdraw {tag}". Only when no record names
 the chat (cleared, pruned, or kept under another state root) does it read the general word:
-"Merge thread", "Merge review" or "Release chat".
+"Merge thread", "Merge review" or "Release chat". A name store Sova can't use reads
+as empty (a damaged one is kept aside, a newer Sova's or an unreadable one left as it is,
+§app.server-runtime/state-files), and each name it held is rebuilt from those records the same way;
+a name that can't be saved is logged, and rebuilt again at the next listing.
 
 - **One name everywhere.** Every summary the server hands out carries the fixed name as the
   chat's `title`, so every place that names a session reads the same one: the sidebar, the Agents
@@ -1952,6 +1964,9 @@ the top region doesn't keep every one of them forever.
   moves between regions at the next listing, as any change made outside Sova does
   (§app.session-list/listing-reuse). An archive or unarchive this server makes reads the file again
   and changes only that one id, so what another process wrote survives it.
+- **A damaged file** is kept aside, and an unreadable one left as it is (§app.server-runtime/state-files):
+  either way its chats read as not archived, and while it is unreadable archiving and unarchiving
+  are refused, the reason shown as the Failure toast's server message.
 - **Undo.** On an archived session the same button, not red and with the undo icon
   (`undo.svg`), is Unarchive Session. Toast: "Moved back to Folders.", or "Moved back to
   {project}." when it goes back to a project of this computer (a session in its folder, listed

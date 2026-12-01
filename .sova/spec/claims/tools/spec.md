@@ -474,7 +474,10 @@ a helper's file is in its top chat's home) or under `$PI_CODING_AGENT_DIR/sessio
 it needs the id of a user message in that session, and naming both places). The homes root is the one
 Sova uses, found without Sova: an absolute `$SOVA_CHAT_HOMES_ROOT`, else `$SOVA_CHAT_HOMES`, else the
 folder the state root's `chat-homes.json` names, else Sova's default folder for that state root;
-where Sova never ran there is none and only the agent dir is looked in. Every other scheme is checked for its form only,
+where Sova never ran there is none and only the agent dir is looked in. A `chat-homes.json` that is
+there but can't be used (not JSON, the wrong shape, a newer Sova's, unreadable) is never read as
+none: no home is looked in, and the refusal says the homes weren't searched and why
+(§app.chat-homes/location). Every other scheme is checked for its form only,
 for projects whose go-ahead lives outside pi. A process the agent's runtime started as a worker (it
 sets `SPEC_AGREE_GIVEN`, empty when it had no reference to give) refuses any `--source` when it was
 given none (`agree-source-not-given`, exit 1): it reports the records ready to agree instead. These

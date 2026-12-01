@@ -8,9 +8,9 @@
 //
 // Set SOVA_STATE_ASSERT=1 to have a write throw when its data doesn't parse as its kind, or its kind isn't
 // registered (a check for tests; off, a write never throws a new error).
-import { writeFileSync } from "node:fs";
 import { SessionManager, type AgentSession, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import type { EntryId, HEntry, SessionState, SessionStateWriter, StateKind } from "../../../shared/harness";
+import { createFileExclusive } from "../../state-file";
 import { stateKindOf } from "../state-kinds";
 import { rawOf } from "./reader";
 import { stateViewOf } from "./state-view-of";
@@ -82,7 +82,8 @@ export interface NewSessionFile {
 
 /**
  * A new session file, written now and whole (pi defers a new session's write to its first user or assistant
- * message, P11): the header, then each seed record, one per line, created exclusively (an existing file throws). Returns the
+ * message, P11): the header, then each seed record, one per line, created exclusively (an existing file throws EEXIST) and
+ * whole: written to a temp beside it, then linked into place. Returns the
  * file as pi named it (not canonicalized) and the session id; marking it owned or seen stays the caller's.
  */
 export function createSessionFile(opts: NewSessionFile): { path: string; id: string } {
@@ -95,7 +96,8 @@ export function createSessionFile(opts: NewSessionFile): { path: string; id: str
   if (!raw || !header) throw new Error("SessionManager did not produce a session file");
   const state = piSessionState(sm);
   for (const [kind, data] of opts.seed ?? []) state.append(kind, data);
-  writeFileSync(raw, `${[JSON.stringify(header), ...sm.getEntries().map((e) => JSON.stringify(e))].join("\n")}\n`, { flag: "wx" });
+  // Linked into place whole (server/state-file.ts): a crash mid-write leaves no torn transcript.
+  createFileExclusive(raw, `${[JSON.stringify(header), ...sm.getEntries().map((e) => JSON.stringify(e))].join("\n")}\n`);
   return { path: raw, id: header.id };
 }
 

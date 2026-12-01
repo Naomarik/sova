@@ -10,6 +10,12 @@
  * place's own hold, whose release the place reports with `held` (lib/context-menu-rule.test.ts
  * holds that it does). There is no other way to open a menu: no `open` is exported.
  *
+ * A door may stand on a whole region (a message's links) and answer only for some of what is in it:
+ * its `key` reads the element the press or right-click is on and answers null for anything that
+ * isn't its thing, which keeps the browser's own menu there (nothing is prevented). With
+ * `selectionKeepsNative`, a right-click or hold inside the page's text selection keeps the browser's
+ * menu too, so the selection can still be copied.
+ *
  * The body sees the same thing whatever opened it: the ask carries no pointer kind, so a menu can't
  * offer a finger different items from a mouse. It is drawn from ActionMenu's own pieces, the ⋯
  * menus' api shape and row markup, so a ⋯ menu's body can later be handed to a right-click as it is.
@@ -64,11 +70,26 @@ export interface OwnHold {
 }
 
 interface DoorOptions<K> {
-  /** The thing the menu would be for, read when it opens. */
-  key(): K;
+  /** The thing the menu would be for, read when it opens, from the element the event is on; null:
+      nothing of this place's is there, and the browser keeps its own menu. */
+  key(target?: EventTarget | null): K | null;
   /** Where focus goes back when the menu closes. */
-  returnTo(): HTMLElement | null;
+  returnTo(key: K): HTMLElement | null;
+  /** A right-click or hold inside the page's text selection keeps the browser's menu. */
+  selectionKeepsNative?: boolean;
 }
+
+/** The element is inside (or holds part of) the page's text selection, when there is one. */
+const inSelection = (target: EventTarget | null | undefined): boolean => {
+  const sel = typeof getSelection === "function" ? getSelection() : null;
+  if (!sel || sel.isCollapsed || sel.rangeCount === 0 || !(target instanceof Node)) return false;
+  for (let i = 0; i < sel.rangeCount; i++) if (sel.getRangeAt(i).intersectsNode(target)) return true;
+  return false;
+};
+
+/** This door's thing at the event's element, or null when the browser keeps its own menu there. */
+const keyAt = <K,>(opts: DoorOptions<K>, target: EventTarget | null | undefined): K | null =>
+  opts.selectionKeepsNative && inSelection(target) ? null : opts.key(target);
 
 /** Wires the door to the place's element: right-click (and the menu keys, which keep the browser's
     menu) and, for a shared hold, the hold. Removed when the place's owner is disposed. */
@@ -101,9 +122,11 @@ export function createContextMenu<K>() {
       const kind = keyMark.take(e) ? "keyboard" : contextPointerKind(e as MouseEvent & { pointerType?: unknown }, lastPointer());
       const act = contextMenuAction({ owned: owned(), kind, shiftKey: e.shiftKey });
       if (act === "native") return;
+      if (act !== "open") return void e.preventDefault();
+      const key = keyAt(opts, e.target);
+      if (key === null) return;
       e.preventDefault();
-      if (act !== "open") return;
-      open({ key: opts.key(), at: { x: e.clientX, y: e.clientY }, returnTo: opts.returnTo() }, pressHeld(kind, e.buttons));
+      open({ key, at: { x: e.clientX, y: e.clientY }, returnTo: opts.returnTo(key) }, pressHeld(kind, e.buttons));
     };
     return (el: HTMLElement) => {
       el.addEventListener("keydown", onKeyDown);
@@ -116,9 +139,11 @@ export function createContextMenu<K>() {
   };
 
   /** A finger's or pen's hold let go in place: the menu opens there, on a later task (past the release's own events). */
-  const heldAt = (opts: DoorOptions<K>) => (at: { x: number; y: number }, pointerType: string) => {
+  const heldAt = (opts: DoorOptions<K>) => (at: { x: number; y: number }, pointerType: string, target?: EventTarget | null) => {
     if (pointerType !== "touch" && pointerType !== "pen") return;
-    const ask = { key: opts.key(), at, returnTo: opts.returnTo() };
+    const key = opts.key(target);
+    if (key === null) return;
+    const ask = { key, at, returnTo: opts.returnTo(key) };
     setTimeout(() => open(ask, false), 0);
   };
 
@@ -126,7 +151,9 @@ export function createContextMenu<K>() {
   const sharedHold = (opts: DoorOptions<K>) => {
     const held = heldAt(opts);
     let lastPointer: string | null = null;
-    const hold = createMenuHold({ onHold: () => navigator.vibrate?.(10), onHeld: (at, kind) => held(at, kind) });
+    /** The element the hold's press began on: the thing its menu is for. */
+    let pressedOn: EventTarget | null = null;
+    const hold = createMenuHold({ onHold: () => navigator.vibrate?.(10), onHeld: (at, kind) => held(at, kind, pressedOn) });
     const onMove = (e: PointerEvent) => hold.move(e);
     const onUp = (e: PointerEvent) => {
       hold.up(e);
@@ -147,6 +174,9 @@ export function createContextMenu<K>() {
     };
     const onDown = (e: PointerEvent) => {
       lastPointer = e.pointerType;
+      // A press on nothing of this place's (or inside the selection, where that keeps the browser's menu) is no hold of its own.
+      if (keyAt(opts, e.target) === null) return;
+      pressedOn = e.target;
       hold.down(e);
       if (hold.pressing()) watch(true);
     };

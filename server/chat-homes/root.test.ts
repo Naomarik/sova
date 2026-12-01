@@ -2,10 +2,11 @@
 // homes folder, no server.
 import { scratchAgentDir, dropScratchAgentDir } from "../testing/scratch-agent-dir";
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, beforeEach, describe, test } from "node:test";
-import { defaultHomesRoot, ensureChatHome, hasHome, HOMES_ENV, homeOfSessionFile, homeSessionsDirs, homesRoot, isHomeOwnState, isHomeSessionFile, isHomeSessionsDir, listHomeIds, MARKER_FILE, resetHomesMemoForTests } from "./root";
+import { defaultHomesRoot, ensureChatHome, hasHome, HOMES_ENV, homeOfSessionFile, homesPointerProblem, homesRootAvailable, homeSessionsDirs, homesRoot, isHomeOwnState, isHomeSessionFile, isHomeSessionsDir, listHomeIds, MARKER_FILE, previousHomesRoots, resetHomesMemoForTests, writeMarker } from "./root";
+import { resetStateFileForTest } from "../state-file";
 import { placedByParent } from "./place";
 import { sessionPathShape } from "../paths";
 import { listSessionFiles } from "../sessions-index";
@@ -14,6 +15,7 @@ import { watchFeedInputs } from "../session-feed-watch";
 const homes = process.env[HOMES_ENV]!;
 const state = join(scratchAgentDir, "sova");
 const ID = "019a0000-0000-7000-8000-000000000001";
+const canonicalOf = (p: string): string => (existsSync(p) ? realpathSync(p) : p);
 after(dropScratchAgentDir);
 beforeEach(() => {
   process.env[HOMES_ENV] = homes;
@@ -139,6 +141,88 @@ describe("making a home", () => {
       assert.equal(existsSync(missing), false, "the missing folder is never made anew");
     } finally {
       rmSync(join(state, MARKER_FILE), { force: true });
+    }
+  });
+
+  // A pointer that can't be read is never rewritten, and the default folder (after a move, maybe a stale copy of every
+  // home) is neither read nor written: no chat with a home is listed, new chats are made as before homes.
+  test("a damaged marker is left as it is: no new home, no rewrite, no default folder, the marker's write refused", async () => {
+    const { newChatPlace } = await import("./place");
+    delete process.env[HOMES_ENV];
+    const realHome = process.env.HOME;
+    process.env.HOME = join(scratchAgentDir, "fake-home");
+    const marker = join(state, MARKER_FILE);
+    const fallback = defaultHomesRoot(state, process.env.HOME);
+    // A home of this state root in the default folder: what a damaged marker must not fall back to.
+    const stale = "019a0000-0000-7000-8000-0000000000ff";
+    mkdirSync(join(fallback, stale, "sessions"), { recursive: true });
+    writeFileSync(join(fallback, stale, "home.json"), JSON.stringify({ v: 1, id: stale, stateRoot: state, layout: 1 }));
+    const cases: [string, string][] = [
+      ["truncated", `{"v":1,"homes":"${join(scratchAgentDir, "moved")}`],
+      ["wrong shape", JSON.stringify({ v: 1, homes: "relative/homes" })],
+      ["newer", JSON.stringify({ v: 2, homes: join(scratchAgentDir, "moved") })],
+    ];
+    try {
+      for (const [why, bytes] of cases) {
+        writeFileSync(marker, bytes);
+        resetHomesMemoForTests();
+        resetStateFileForTest();
+        assert.equal(homesRootAvailable(), false, why);
+        assert.match(homesPointerProblem() ?? "", /chat-homes\.json/, why);
+        assert.notEqual(homesRoot(), canonicalOf(fallback), `${why}: never the default folder`);
+        assert.deepEqual(listHomeIds(), [], `${why}: nothing listed`);
+        assert.equal(hasHome(stale), false, why);
+        assert.deepEqual(previousHomesRoots(), [], why);
+        assert.equal(newChatPlace(scratchAgentDir, undefined, true), null, `${why}: the chat is made as before homes`);
+        assert.throws(() => ensureChatHome(ID), /chat-homes\.json/, `${why}: no home made`);
+        assert.throws(() => writeMarker(join(scratchAgentDir, "elsewhere")), /chat-homes\.json/, `${why}: a move's marker write refused`);
+        assert.equal(readFileSync(marker, "utf8"), bytes, `${why}: the pointer's bytes unchanged`);
+        assert.equal(existsSync(join(fallback, ID)), false, `${why}: nothing written in the default folder`);
+        assert.equal(existsSync(homesRoot()), false, `${why}: the stand-in root holds nothing`);
+      }
+      // Fixed (and the server restarted): it decides again.
+      const moved = join(scratchAgentDir, "moved");
+      mkdirSync(moved, { recursive: true });
+      writeFileSync(marker, JSON.stringify({ v: 1, homes: moved }));
+      resetHomesMemoForTests();
+      assert.equal(homesPointerProblem(), null);
+      assert.equal(homesRoot(), moved);
+      assert.equal(homesRootAvailable(), true);
+    } finally {
+      rmSync(marker, { force: true });
+      rmSync(fallback, { recursive: true, force: true });
+      if (realHome === undefined) delete process.env.HOME;
+      else process.env.HOME = realHome;
+      resetStateFileForTest();
+    }
+  });
+
+  test("a folder at the marker's path is left as it is: nothing is made inside it, nor anywhere the root names", async () => {
+    const { newChatPlace } = await import("./place");
+    delete process.env[HOMES_ENV];
+    const marker = join(state, MARKER_FILE);
+    mkdirSync(join(marker, "inside"), { recursive: true });
+    writeFileSync(join(marker, "inside", "note.txt"), "mine");
+    resetHomesMemoForTests();
+    resetStateFileForTest();
+    const listing = () => JSON.stringify(readdirSync(marker, { recursive: true }).sort());
+    const before = listing();
+    try {
+      assert.equal(homesRootAvailable(), false);
+      assert.match(homesPointerProblem() ?? "", /chat-homes\.json/);
+      assert.ok(!homesRoot().startsWith(marker + "/"), `the stand-in root is not inside it: ${homesRoot()}`);
+      assert.equal(newChatPlace(scratchAgentDir, undefined, true), null);
+      assert.throws(() => ensureChatHome(ID));
+      assert.throws(() => writeMarker(join(scratchAgentDir, "elsewhere")));
+      // Whatever would make the root (a Transport's staging beside it, an archive in it) can't.
+      assert.throws(() => mkdirSync(join(homesRoot(), ID), { recursive: true }));
+      assert.throws(() => mkdirSync(`${homesRoot()}.incoming`, { recursive: true }));
+      assert.deepEqual(listHomeIds(), []);
+      assert.equal(listing(), before, "the folder's contents as they were");
+      assert.equal(readFileSync(join(marker, "inside", "note.txt"), "utf8"), "mine");
+    } finally {
+      rmSync(marker, { recursive: true, force: true });
+      resetStateFileForTest();
     }
   });
 

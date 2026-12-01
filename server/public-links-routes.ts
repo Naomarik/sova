@@ -12,7 +12,7 @@ import { linkByHash } from "./session-shares";
 import { accountGuide, frontGuide, verifyPreviewUrl, verifyPublicUrl } from "./share/front";
 import { previewAddress } from "./share/preview-address";
 import { gatewayProtocol, refreshGateway } from "./share/gateway-client";
-import { linkUrl, noteVerify, shareListenerSettled, shareState, withCandidate } from "./share/listener";
+import { dropCandidateSocket, linkUrl, noteVerify, shareListenerSettled, shareState, takeCandidateSocket, withCandidate } from "./share/listener";
 import { liveLinks } from "./share/registry-push";
 import { routedHosts } from "./share/registry";
 import { mountCloudflaredDownload } from "./share/tunnel/download";
@@ -133,15 +133,20 @@ async function cancelCandidate(): Promise<void> {
 
 /**
  * Verify a waiting candidate: run its address for the check only (an Account candidate's own tunnel,
- * beside the current one; a gateway's port on the share listener when nothing else is bound; its
+ * beside the current one, into exactly its sharePort, on a second socket there when the listener is
+ * elsewhere: taken, the Verify fails with that reason; a gateway's port on the share listener when nothing else is bound; its
  * host let through the Host gate), check it from outside, and only on a pass make it the route.
  * A failure keeps today's route and the candidate, with the reason. Runs only on a call.
  */
 async function verifyCandidate(c: StoredCandidate, check: (url: string) => Promise<VerifyResult> = verifyPublicUrl): Promise<VerifyResult> {
   const url = candidateUrl(c.file)!;
   const host = new URL(url).hostname;
-  const port = c.file.route === "self" ? (c.file.gateway?.sharePort ?? SHARE_PORT_DEFAULT) : null;
-  const result = await withCandidate({ host, port }, async (): Promise<VerifyResult> => {
+  const sharePort = c.file.gateway?.sharePort ?? SHARE_PORT_DEFAULT;
+  // A gateway's port is bound when nothing else is; an Account candidate's tunnel gets exactly its
+  // sharePort (its dashboard points there), beside today's listener, never by moving it.
+  const port = c.file.route === "self" ? sharePort : null;
+  const tunnel = c.file.route === "account" ? sharePort : null;
+  const result = await withCandidate({ host, port, tunnel }, async (): Promise<VerifyResult> => {
     if (c.file.route === "account") {
       const t = await ensureTunnel(CANDIDATE, { by: "operator" }).catch((err) => ({ state: "failed", reason: err instanceof Error ? err.message : String(err) }) as const);
       if (t.state !== "up" && t.state !== "degraded") return { ok: false, error: t.reason ?? "The Account tunnel didn't connect." };
@@ -150,7 +155,7 @@ async function verifyCandidate(c: StoredCandidate, check: (url: string) => Promi
     const preview = c.file.route === "self" ? c.file.gateway?.previewUrl : undefined;
     if (preview?.startsWith("https://")) r.preview = await verifyPreviewUrl(preview);
     return r;
-  });
+  }, (r) => r.ok);
   if (c.file.route === "account") await stopTunnel(CANDIDATE, result.ok ? "verified" : "verify failed").catch(() => undefined);
   if (!result.ok) {
     noteCandidateFailure(result.error ?? "The new address didn't answer from outside.");
@@ -159,7 +164,10 @@ async function verifyCandidate(c: StoredCandidate, check: (url: string) => Promi
   // Passed: it becomes the route, over the setting as it is now.
   const r = patchPublicLinks(c.patch);
   dropCandidate();
-  if ("error" in r) return { ok: false, error: r.error };
+  if ("error" in r) {
+    await dropCandidateSocket();
+    return { ok: false, error: r.error };
+  }
   noteVerify(url, true);
   writeServerFields({ verifiedAt: Date.now() });
   publicLinksChanged(r.file);
@@ -167,8 +175,10 @@ async function verifyCandidate(c: StoredCandidate, check: (url: string) => Promi
   // Account's tunnel takes over, on the token just verified (its address is fixed: only a reconnect).
   if (r.file.route === "account") {
     promoteCandidateToken();
+    // The verified candidate's socket on sharePort becomes the listener; Free's spare port closes only now.
+    await takeCandidateSocket();
     await restartTunnel(SHARE, "Account verified").catch(() => undefined);
-  }
+  } else await dropCandidateSocket();
   return result;
 }
 

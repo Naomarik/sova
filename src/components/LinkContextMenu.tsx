@@ -111,7 +111,7 @@ function LinkMenuPanel() {
         return (
           <div class="model-menu-list" role="menu" aria-label={`Link to ${key()?.href ?? ""}`}>
             <For each={rows()}>
-              {(row) => <api.Item label={row.label} aria={`${row.label}: ${key()?.href ?? ""}`} description={row.description} icon={<Icon name={ICONS[row.id]} small />} onRun={() => act(row.id)} />}
+              {(row) => <api.Item label={row.label} aria={`${row.label}: ${row.id === "copy-text" ? (key()?.href ?? "") : (route()?.open ?? key()?.href ?? "")}`} description={row.description} icon={<Icon name={ICONS[row.id]} small />} onRun={() => act(row.id)} />}
             </For>
             <Show when={route()?.rows.length}>
               <div class="popover-sep" role="separator" />

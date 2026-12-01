@@ -3,9 +3,10 @@ import { discoversOnMac, type Endpoint, EndpointError, forgetLocalApiEndpoint, l
 
 // Tailscale LocalAPI, plain node:http, no dependency: over tailscaled's unix socket on Linux, and on a
 // Mac over whichever install answers (localapi-endpoint.ts: the app's port on 127.0.0.1 with its key,
-// or a socket). Only `status` (this node and its peers) and `whois` (who is on the other end of a
-// tailnet connection) are used. Nothing here runs unless the mesh is on, or the user asks for
-// discovery. Tests inject their own `Identity` (setIdentity); the lab and real hosts use LocalAPI.
+// or a socket). `status` (this node and its peers) and `whois` (who is on the other end of a
+// tailnet connection) are read; the serve config is read and written only for a localhost link the user
+// asked to open on Tailscale (server/link-reach/serve.ts). Nothing here runs unless the mesh is on, the user asks for
+// discovery, or the user opens a localhost link from another device. Tests inject their own `Identity` (setIdentity); the lab and real hosts use LocalAPI.
 
 export { DEFAULT_TAILSCALE_SOCKET } from "./localapi-endpoint";
 const TIMEOUT_MS = 2000;
@@ -79,32 +80,24 @@ export function setLocalApiConnectForTest(connect: RequestOptions["createConnect
   };
 }
 
-/** One GET /localapi/v0/<path> at an endpoint → parsed JSON. A non-2xx answer throws with its status.
-    The app's key goes only to 127.0.0.1, in the request's Authorization, and into no message. */
-function once(at: Endpoint, path: string): Promise<unknown> {
+/** One request to /localapi/v0/<path> at an endpoint → its status, headers and body text. A connection failure
+    throws; any answer resolves. The app's key goes only to 127.0.0.1, in the request's Authorization, and into no message. */
+function exchange(at: Endpoint, path: string, opts: { method?: string; body?: string; headers?: Record<string, string> } = {}): Promise<{ status: number; headers: Record<string, string | string[] | undefined>; body: string }> {
   return new Promise((resolve, reject) => {
-    const headers: Record<string, string> = { Host: "local-tailscaled.sock" };
+    const headers: Record<string, string> = { Host: "local-tailscaled.sock", ...(opts.headers ?? {}) };
     if (at.kind === "tcp") headers.Authorization = `Basic ${Buffer.from(`:${at.token}`).toString("base64")}`;
+    if (opts.body !== undefined) {
+      headers["Content-Type"] ??= "application/json";
+      headers["Content-Length"] = String(Buffer.byteLength(opts.body));
+    }
     // 127.0.0.1, never "localhost", which can resolve to ::1, where the app doesn't listen.
     const where: RequestOptions = at.kind === "socket" ? { socketPath: at.path } : { host: "127.0.0.1", port: at.port };
     const req = request(
-      { ...where, path: `/localapi/v0/${path}`, headers, timeout: TIMEOUT_MS, ...(connectForTest ? { createConnection: connectForTest } : {}) },
+      { ...where, method: opts.method ?? "GET", path: `/localapi/v0/${path}`, headers, timeout: TIMEOUT_MS, ...(connectForTest ? { createConnection: connectForTest } : {}) },
       (res) => {
         const chunks: Buffer[] = [];
         res.on("data", (c: Buffer) => chunks.push(c));
-        res.on("end", () => {
-          const body = Buffer.concat(chunks).toString("utf8");
-          if ((res.statusCode ?? 0) < 200 || (res.statusCode ?? 0) >= 300) {
-            reject(new LocalApiError(`tailscaled ${path.split("?")[0]}: ${res.statusCode} ${body.trim().slice(0, 200)}`, res.statusCode));
-            return;
-          }
-          try {
-            // User and node numeric ids exceed 2^53: keep them as strings so they still match.
-            resolve(JSON.parse(body.replace(/"(UserID|ID)":\s*(-?\d+)/g, '"$1":"$2"')));
-          } catch {
-            reject(new LocalApiError(`tailscaled ${path.split("?")[0]}: not JSON`));
-          }
-        });
+        res.on("end", () => resolve({ status: res.statusCode ?? 0, headers: res.headers, body: Buffer.concat(chunks).toString("utf8") }));
         res.on("error", reject);
       },
     );
@@ -112,8 +105,39 @@ function once(at: Endpoint, path: string): Promise<unknown> {
     req.on("error", (err) =>
       reject(err instanceof LocalApiError ? err : new LocalApiError(`tailscaled unreachable: ${err.message}`, undefined, (err as NodeJS.ErrnoException).code ?? "")),
     );
-    req.end();
+    req.end(opts.body);
   });
+}
+
+/** One GET /localapi/v0/<path> at an endpoint → parsed JSON. A non-2xx answer throws with its status. */
+async function once(at: Endpoint, path: string): Promise<unknown> {
+  const res = await exchange(at, path);
+  if (res.status < 200 || res.status >= 300) throw new LocalApiError(`tailscaled ${path.split("?")[0]}: ${res.status} ${res.body.trim().slice(0, 200)}`, res.status);
+  try {
+    // User and node numeric ids exceed 2^53: keep them as strings so they still match.
+    return JSON.parse(res.body.replace(/"(UserID|ID)":\s*(-?\d+)/g, '"$1":"$2"'));
+  } catch {
+    throw new LocalApiError(`tailscaled ${path.split("?")[0]}: not JSON`);
+  }
+}
+
+/** A raw LocalAPI exchange (any method, any answer), for the serve config's read and write (server/link-reach/serve.ts).
+    A connection failure forgets the endpoint, so the next request looks again; the failure is said as for a Mac. */
+export async function localApiExchange(path: string, opts: { method?: string; body?: string; headers?: Record<string, string> } = {}): Promise<{ status: number; headers: Record<string, string | string[] | undefined>; body: string }> {
+  let at: Endpoint;
+  try {
+    at = await localApiEndpoint();
+  } catch (err) {
+    throw err instanceof EndpointError && discoversOnMac() ? onAMac(err.reason) : err;
+  }
+  try {
+    const res = await exchange(at, path, opts);
+    if (at.kind === "tcp" && (res.status === 401 || res.status === 403) && discoversOnMac()) forgetLocalApiEndpoint();
+    return res;
+  } catch (err) {
+    if (unreachable(err)) forgetLocalApiEndpoint();
+    throw discoversOnMac() ? said(err, at) : err;
+  }
 }
 
 /** Whether a failure says the endpoint may be gone or wrong (a connection error, or a refused key):

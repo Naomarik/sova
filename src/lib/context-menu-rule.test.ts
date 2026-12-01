@@ -12,7 +12,7 @@ import { test } from "node:test";
     pure model of its items, and the files that give elements a door to it. */
 const PLACES = [
   { menu: "components/SessionContextMenu.tsx", model: "lib/session-context-menu.ts", doors: ["components/Sidebar.tsx"] },
-  { menu: "components/LinkContextMenu.tsx", model: "lib/link-menu.ts", doors: ["components/Markdown.tsx"] },
+  { menu: "components/LinkContextMenu.tsx", model: "lib/link-menu.ts", doors: ["components/Markdown.tsx", "components/ProjectServicesTab.tsx", "components/ProjectsView.tsx"] },
 ];
 
 const SHARED = "components/ContextMenu.tsx";

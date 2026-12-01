@@ -4,6 +4,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   contextMenuAction,
+  keyMenuPoint,
+  keyOpensMenu,
   createKeyMenuMark,
   createMenuHold,
   createOpenOnRelease,
@@ -54,7 +56,27 @@ test("contextMenuAction: the hold's echo is swallowed; only a mouse's right-clic
       for (const shiftKey of [false, true]) {
         const want = owned ? "swallow" : kind === "mouse" && !shiftKey ? "open" : "native";
         assert.equal(contextMenuAction({ owned, kind, shiftKey }), want, JSON.stringify({ owned, kind, shiftKey }));
+        // A door that takes the menu keys: its key's contextmenu gets neither menu (the keydown opened it); nothing else changes.
+        const keyed = owned || kind === "keyboard" ? "swallow" : want;
+        assert.equal(contextMenuAction({ owned, kind, shiftKey, keys: true }), keyed, JSON.stringify({ owned, kind, shiftKey, keys: true }));
       }
+});
+
+test("keyOpensMenu: the Menu key or Shift+F10, not repeated, opens a door's menu only where the door takes the keys", () => {
+  const key = (k: string, mods: Partial<{ shiftKey: boolean; ctrlKey: boolean; altKey: boolean; metaKey: boolean; repeat: boolean }> = {}) => ({ key: k, shiftKey: false, ctrlKey: false, altKey: false, metaKey: false, ...mods });
+  for (const [e, want] of [
+    [key("ContextMenu"), true],
+    [key("F10", { shiftKey: true }), true],
+    [key("F10"), false],
+    [key("ContextMenu", { shiftKey: true }), false],
+    [key("F10", { shiftKey: true, ctrlKey: true }), false],
+    [key("ContextMenu", { repeat: true }), false],
+    [key("Enter"), false],
+  ] as const) {
+    assert.equal(keyOpensMenu(true, e), want, JSON.stringify(e));
+    assert.equal(keyOpensMenu(undefined, e), false, `no keys: ${JSON.stringify(e)}`);
+  }
+  assert.deepEqual(keyMenuPoint({ left: 12.4, bottom: 40.6 }), { x: 12, y: 41 });
 });
 
 test("createKeyMenuMark: the Menu key or Shift+F10 marks the next contextmenu as a key's, once and only for a while; (0, 0) is a key's too", () => {

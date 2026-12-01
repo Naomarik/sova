@@ -3,8 +3,8 @@
 // own open and hands the link to the server) or leaves to the browser. No DOM: a stand-in window,
 // location, Element and fetch, put back after.
 import assert from "node:assert/strict";
-import { after, beforeEach, test } from "node:test";
-import { installOutsideLinkClicks, isAppWindowOf, outsideHrefOf, type AnchorLike } from "./link-open";
+import { after, before, beforeEach, describe, test } from "node:test";
+import { installOutsideLinkClicks, isAppWindowOf, isThisPage, outsideHrefOf, type AnchorLike, type RouteOf } from "./link-open";
 
 const PAGE = "http://127.0.0.1:4800";
 const OUT = "https://example.com/docs";
@@ -143,4 +143,81 @@ test("installed twice on one window, a click is still handed off once", () => {
   installOutsideLinkClicks(win);
   assert.equal(dispatch(listeners, {}), true);
   assert.deepEqual(handedOff, [OUT]);
+});
+
+// ---- a phone, another computer, an ordinary tab: a link to this computer opens where it answers --------
+
+describe("away from the app window, a link to this computer opens at its working address", () => {
+  const opened: string[] = [];
+  const assigned: string[] = [];
+  const asked: Array<[string, boolean]> = [];
+  const LOCAL = "http://localhost:5173/a?b=1#c";
+  const WORKING = "https://box.example.ts.net:5173/a?b=1#c";
+  /** The links' resolver, stood in: this computer's links move to the ts.net name, main Sova's to this page. */
+  const routeOf: RouteOf = (href, peer) => {
+    asked.push([href, peer]);
+    if (peer) return { kind: "peer", open: href, rows: [] };
+    if (href.startsWith("http://localhost:4800/")) return { kind: "sova", open: href.replace("http://localhost:4800", "https://box.example.ts.net"), rows: [] };
+    return href.startsWith("http://localhost:") ? { kind: "copy", open: href.replace("http://localhost:", "https://box.example.ts.net:"), rows: [] } : { kind: "outside", open: href, rows: [] };
+  };
+  const savedDoc = (globalThis as Record<string, unknown>).document;
+  before(() => {
+    g.document = { createElement: () => ({ click(this: { href: string }) { opened.push(this.href); } }) };
+    Object.defineProperty(globalThis, "location", {
+      configurable: true,
+      get: () => ({ hostname, origin: `https://${hostname}`, pathname: "/", assign: (u: string) => assigned.push(u) }),
+    });
+  });
+  after(() => {
+    g.document = savedDoc;
+  });
+  beforeEach(() => {
+    opened.length = assigned.length = asked.length = 0;
+    display = "browser";
+    hostname = "box.example.ts.net";
+  });
+
+  test("a tap on a link whose working address differs is taken and opened there, in a new tab, at once", () => {
+    const { win, listeners } = fakeWindow();
+    installOutsideLinkClicks(win, routeOf);
+    for (const [why, ev] of [
+      ["a tap", {}],
+      ["a middle click", { type: "auxclick", button: 1 }],
+      ["Ctrl", { ctrlKey: true }],
+    ] as Array<[string, Ev]>) {
+      opened.length = 0;
+      assert.equal(dispatch(listeners, { ...ev, target: new FakeElement(anchor(LOCAL)) }), true, why);
+      assert.deepEqual(opened, [WORKING], `${why}: opened synchronously, inside the click`);
+    }
+    assert.deepEqual(handedOff, [], "nothing is handed to a browser away from the app window");
+  });
+
+  test("left to the browser: a link that works as written, and any link in another mesh computer's chat", () => {
+    const { win, listeners } = fakeWindow();
+    installOutsideLinkClicks(win, routeOf);
+    assert.equal(dispatch(listeners, {}), false, "an outside link");
+    const inPeer = { ...anchor(LOCAL), closest: (sel: string) => (sel === "[data-peer-host]" ? {} : null) };
+    assert.equal(dispatch(listeners, { target: new FakeElement(inPeer) }), false, "a peer's chat");
+    assert.deepEqual(asked.at(-1), [LOCAL, true], "the resolver was told it is a peer's");
+    assert.deepEqual(opened, []);
+  });
+
+  test("main Sova's own link opens in the Sova the page is in: in place, or in a new tab when asked for one", () => {
+    const { win, listeners } = fakeWindow();
+    installOutsideLinkClicks(win, routeOf);
+    assert.equal(dispatch(listeners, { target: new FakeElement(anchor("http://localhost:4800/#/s/abc")) }), true);
+    assert.deepEqual([assigned, opened], [["https://box.example.ts.net/#/s/abc"], []]);
+    assigned.length = 0;
+    assert.equal(dispatch(listeners, { type: "auxclick", button: 1, target: new FakeElement(anchor("http://localhost:4800/#/s/abc")) }), true);
+    assert.deepEqual([assigned, opened], [[], ["https://box.example.ts.net/#/s/abc"]]);
+  });
+});
+
+test("this page with another route: same origin and path; anything else is not", () => {
+  const page = { origin: "https://box.example.ts.net", pathname: "/" };
+  assert.equal(isThisPage("https://box.example.ts.net/#/s/1", page), true);
+  assert.equal(isThisPage("https://box.example.ts.net/?x=1#/s/1", page), true);
+  assert.equal(isThisPage("https://box.example.ts.net/api/x", page), false);
+  assert.equal(isThisPage("https://box.example.ts.net:5173/", page), false);
+  assert.equal(isThisPage("not a url", page), false);
 });

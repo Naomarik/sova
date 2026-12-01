@@ -5,17 +5,20 @@
       "§design/menu-rows"
     ],
     "authority": "accepted",
-    "evidence": "unreviewed",
+    "evidence": "verified",
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-01T12:46Z",
+      "source": "pi-session:88439614-02e7-48a3-8764-a80f82373a2e#16b86b1a"
+    },
     "code": [
       "src/components/ContextMenu.tsx",
       "src/lib/context-menu.ts",
       "src/lib/context-menu.test.ts",
-      "src/lib/context-menu-rule.test.ts"
-    ],
-    "agreed": {
-      "by": "Omar (user)",
-      "at": "2026-11-28T10:45Z",
-      "source": "pi-session:da51b198-e85e-4589-9f17-dc13998d2baf#7d8292ae"
-    }
+      "src/lib/context-menu-rule.test.ts",
+      "src/components/LinkContextMenu.tsx",
+      "src/components/ProjectServicesTab.tsx",
+      "src/components/ProjectsView.tsx"
+    ]
   }
 }

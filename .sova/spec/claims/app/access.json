@@ -132,10 +132,11 @@
       "§app.access/token"
     ],
     "authority": "accepted",
+    "evidence": "verified",
     "agreed": {
       "by": "user",
-      "at": "2026-11-26T16:15Z",
-      "source": "pi-session:a4cea2f9-9509-4ec5-859b-51b9f0f41d49#8e7f2d91"
+      "at": "2026-12-01T12:46Z",
+      "source": "pi-session:88439614-02e7-48a3-8764-a80f82373a2e#16b86b1a"
     },
     "code": [
       "shared/networks.ts",
@@ -160,9 +161,11 @@
       "src/lib/api.ts",
       "src/app.css",
       "scripts/run-tests.mjs",
-      "docs/getting-started.md"
-    ],
-    "evidence": "verified"
+      "docs/getting-started.md",
+      "server/link-reach/forwarder.ts",
+      "server/link-reach/carry.ts",
+      "server/link-reach/untrust.integration.test.ts"
+    ]
   },
   "§app.access/other-roads": {
     "kind": "behavior",

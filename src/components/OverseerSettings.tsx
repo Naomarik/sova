@@ -1,5 +1,5 @@
 import { createEffect, createMemo, createResource, createSignal, For, Index, on, onCleanup, Show } from "solid-js";
-import type { OverseerAutonomy, OverseerCaps, OverseerProactivity, OverseerQuickAction, OverseerSettings } from "../../shared/protocol";
+import type { OverseerAutonomy, OverseerCaps, OverseerProactivity, OverseerQuickAction } from "../../shared/protocol";
 import { liveDelegateOptions } from "../lib/claude-catalog";
 import { getDelegateSettings, getOverseerAutonomy, getOverseerNotes, getOverseerSettings } from "../lib/api";
 import { tildePath } from "../lib/format";
@@ -15,6 +15,7 @@ import {
   completeInfo,
   EXPLORER_NEEDS,
   NOTES_TOO_LONG_MESSAGE,
+  type OverseerForm,
   QUICK_ACTIONS_MAX,
   resetExplorer,
   resetLimits,
@@ -36,10 +37,13 @@ import {
 } from "../lib/overseer-draft";
 import { clearSettingsSection, settingsSection } from "../lib/settings-nav";
 import { home } from "../lib/ui-state";
-import { CAP_RULES, EXTRA_PROMPT_RULE, NOTES_RULE, QA_RULES, qaLabel } from "../../shared/overseer-limits";
+import { CAP_RULES, EXTRA_PROMPT_RULE, NOTES_RULE, PAIR_NOTES_LABEL, PAIR_NOTES_RULE, QA_RULES, qaLabel } from "../../shared/overseer-limits";
+import { problemOf } from "../../shared/form-rules";
 import { Choice, NumberField, Select, TextArea, TextField, Toggle } from "./form";
 import { Banner, Icon } from "./ui";
 import { RetryButton, sentence, WorkerSlotRow } from "./WorkerSlotRow";
+// The ∞ toggle beside Notes each way, per pairing: the project overseer's allowance toggle (.project-limit-inf).
+import "../projects.css";
 
 /**
  * Settings → Overseer: one page, in the order a user reaches for it — how forward it is, the model
@@ -138,7 +142,7 @@ export function OverseerSettingsSection() {
     }),
   );
 
-  const edit = (patch: Partial<Omit<OverseerSettings, "caps">> & { caps?: Record<keyof OverseerCaps, CapEntry> }) => {
+  const edit = (patch: Partial<OverseerForm["settings"]>) => {
     const cur = d();
     if (!cur) return;
     setOverseerDraft({ ...cur, settings: { ...cur.settings, ...patch } });
@@ -236,6 +240,16 @@ export function OverseerSettingsSection() {
             const a = autonomy();
             return a ? runningNowLine(a.running, cur().settings.caps.concurrentSessions, a.cap) : null;
           };
+          // Notes each way, per pairing: ∞ is Unlimited (null), never a blank box. Releasing it brings
+          // back the number it had, else the default.
+          const pairUnlimited = () => cur().settings.pairNotesEachWay === null;
+          let keptPair: CapEntry | undefined;
+          const togglePairUnlimited = () => {
+            const v = cur().settings.pairNotesEachWay;
+            if (v === null) return edit({ pairNotesEachWay: keptPair ?? String(defaults().pairNotesEachWay) });
+            keptPair = v !== undefined && problemOf(PAIR_NOTES_RULE, v) === null ? v : undefined;
+            edit({ pairNotesEachWay: null });
+          };
           return (
             <>
               <fieldset class="settings-delegate-profile">
@@ -318,6 +332,32 @@ export function OverseerSettingsSection() {
                     <For each={PER_MESSAGE_CAP_KEYS}>{(k) => <CapField k={k} />}</For>
                   </div>
                 </details>
+                <NumberField
+                  id="overseer-pair-notes"
+                  class="overseer-cap-wide"
+                  label={PAIR_NOTES_LABEL.label}
+                  hint={PAIR_NOTES_LABEL.hint}
+                  rule={pairUnlimited() ? undefined : PAIR_NOTES_RULE}
+                  value={pairUnlimited() ? "" : String(cur().settings.pairNotesEachWay ?? "")}
+                  placeholder={pairUnlimited() ? "∞" : undefined}
+                  inputClass="overseer-cap-input"
+                  disabled={saving() || pairUnlimited()}
+                  onInput={(v) => edit({ pairNotesEachWay: v })}
+                  afterClass="overseer-cap-row"
+                  after={
+                    <button
+                      type="button"
+                      class="button button-sm button-ghost project-limit-inf"
+                      aria-pressed={pairUnlimited() ? "true" : "false"}
+                      aria-label={`Unlimited: ${PAIR_NOTES_LABEL.label}`}
+                      title="Unlimited"
+                      disabled={saving()}
+                      onClick={togglePairUnlimited}
+                    >
+                      ∞
+                    </button>
+                  }
+                />
               </fieldset>
 
               <fieldset class="settings-delegate-profile overseer-group">

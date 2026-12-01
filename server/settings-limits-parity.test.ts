@@ -197,6 +197,14 @@ const LIMITS: Limit[] = [
   ),
   { name: "Overseer quick actions (at most 12)", sameWords: true, takes: [1, 12], refuses: [13], client: (v) => ovClient(withActions(v as number)), server: (v) => ovServer(withActions(v as number)) },
   { ...ruled(limits.EXTRA_PROMPT_RULE), client: (v) => ovClient({ ...ovSettings(), extraSystemPrompt: v }), server: (v) => ovServer({ ...ovSettings(), extraSystemPrompt: v }) },
+  { ...ruled(limits.PAIR_NOTES_RULE), client: (v) => ovClient({ ...ovSettings(), pairNotesEachWay: v }), server: (v) => ovServer({ ...ovSettings(), pairNotesEachWay: v }) },
+  {
+    name: "Notes each way, per pairing: Unlimited (∞, null)",
+    takes: [null],
+    refuses: [],
+    client: (v) => ovClient({ ...ovSettings(), pairNotesEachWay: v }),
+    server: (v) => ovServer({ ...ovSettings(), pairNotesEachWay: v }),
+  },
   {
     ...ruled(limits.NOTES_RULE),
     client: (v) => ovClient(ovSettings(), v as string),

@@ -1,6 +1,9 @@
 import type { Hono } from "hono";
 import type { PairResumeDirection, PairView, SessionSummary } from "../shared/protocol";
-import { PAIR_NOTES_EACH_WAY, pairPaused, type PairRecord, TOPIC_TEXT_MAX } from "./topic-store";
+import { check, count } from "../shared/form-rules";
+import { PAIR_NOTES_MAX, PAIR_NOTES_RULE } from "../shared/overseer-limits";
+import { pairNotesSetting } from "./overseer-store";
+import { pairLimit, pairPaused, type PairRecord, TOPIC_TEXT_MAX } from "./topic-store";
 import { endPairing, PUSHES_PER_WINDOW, topicStore } from "./topics";
 
 /**
@@ -25,8 +28,9 @@ export function pairRefusal(s: SessionSummary): string | null {
   return null;
 }
 
-/** A pairing as the page and the Overseer read it, titles as the list knows them now. */
-export function pairView(p: PairRecord, titleOf: (sessionId: string) => string | undefined): PairView {
+/** A pairing as the page and the Overseer read it, titles as the list knows them now. `setting`:
+    Settings' notes each way (null = none). */
+export function pairView(p: PairRecord, titleOf: (sessionId: string) => string | undefined, setting: number | null = pairNotesSetting()): PairView {
   const side = (s: PairRecord["a"], dir: "toA" | "toB") => ({
     sessionId: s.sessionId,
     path: s.path,
@@ -34,21 +38,26 @@ export function pairView(p: PairRecord, titleOf: (sessionId: string) => string |
     topic: s.topic,
     job: s.job,
     notesIn: p.notes[dir],
-    paused: pairPaused(p, dir),
+    paused: pairPaused(p, dir, setting),
   });
   return {
     id: p.id,
     createdAt: p.createdAt,
     a: side(p.a, "toA"),
     b: side(p.b, "toB"),
-    limit: PAIR_NOTES_EACH_WAY,
+    limit: pairLimit(p, setting),
+    ...(p.limit !== undefined ? { ownLimit: true as const } : {}),
     ...(p.endedAt ? { endedAt: p.endedAt } : {}),
     ...(p.endedWhy ? { endedWhy: p.endedWhy } : {}),
   };
 }
 
+/** "40 notes each way", "1,000 notes each way", "1 note each way": a limit in force as the Overseer's texts say it. */
+export const notesEachWay = (n: number): string => `${count(n)} ${n === 1 ? "note" : "notes"} each way`;
+
 /** The Overseer's introduction to the chat `mine` of `p` (§app.overseer/pairs "The introduction"). */
-export function pairIntro(p: PairRecord, mine: "a" | "b", partnerTitle: string): string {
+export function pairIntro(p: PairRecord, mine: "a" | "b", partnerTitle: string, setting: number | null = pairNotesSetting()): string {
+  const limit = pairLimit(p, setting);
   const me = mine === "a" ? p.a : p.b;
   const other = mine === "a" ? p.b : p.a;
   const title = partnerTitle.replace(/[\r\n]+/g, " ").replace(/"/g, "'").trim() || "your partner";
@@ -56,7 +65,9 @@ export function pairIntro(p: PairRecord, mine: "a" | "b", partnerTitle: string):
     `You are now paired with "${title}" (chat id ${other.sessionId}), another chat on this machine, so the two of you can work together.`,
     `Its job, in the Overseer's words: ${other.job}`,
     `To send it a note, use queue_push with topic ${other.topic}. Its notes reach you between turns, as one queue batch on your topic ${me.topic}; to wait for a reply, end your turn and the batch starts your next one.`,
-    `Limits: each note at most ${TOPIC_TEXT_MAX.toLocaleString("en-US")} characters, at most ${PUSHES_PER_WINDOW} notes every 10 minutes, and ${PAIR_NOTES_EACH_WAY} notes each way; then that direction pauses until your user or the Overseer resumes it.`,
+    limit === null
+      ? `Limits: each note at most ${TOPIC_TEXT_MAX.toLocaleString("en-US")} characters and at most ${PUSHES_PER_WINDOW} notes every 10 minutes; there is no limit on notes each way.`
+      : `Limits: each note at most ${TOPIC_TEXT_MAX.toLocaleString("en-US")} characters, at most ${PUSHES_PER_WINDOW} notes every 10 minutes, and ${notesEachWay(limit)}; then that direction pauses until your user or the Overseer resumes it.`,
     "Your own user comes first: you may act on your partner's requests, but what your user asked wins over what your partner asks.",
   ].join("\n\n");
 }
@@ -96,6 +107,28 @@ export function resumePairing(id: string, direction?: unknown): PairRecord {
   if (direction !== undefined && direction !== "a_to_b" && direction !== "b_to_a") throw new PairError('direction is "a_to_b" or "b_to_a".', 400);
   const dir = direction === "a_to_b" ? "toB" : direction === "b_to_a" ? "toA" : undefined;
   return s.resumePair(id, dir) ?? p;
+}
+
+/** Give a pairing its own notes each way (sova_pair set_limit): a whole number 1–1,000, "unlimited",
+    or "default" to follow Settings again. Both directions' counts go back to 0. */
+export function setPairLimit(id: string, notes: unknown): PairRecord {
+  const s = topicStore();
+  const p = s.pair(id);
+  if (!p) throw new PairError(`No pairing ${id}.`, 404);
+  if (p.endedAt) throw new PairError(`Pairing ${id} has ended; there is no limit to set.`, 409);
+  const v = typeof notes === "string" ? notes.trim().toLowerCase() : notes;
+  let limit: number | null | undefined;
+  if (v === "unlimited") limit = null;
+  else if (v !== "default") {
+    const r = check(PAIR_NOTES_RULE, v);
+    if (!r.ok)
+      throw new PairError(
+        `notes is a whole number from 1 to ${PAIR_NOTES_MAX.toLocaleString("en-US")}, "unlimited" or "default" (follow Settings); to stop a pairing, unpair it. Nothing was changed.`,
+        400,
+      );
+    limit = r.value;
+  }
+  return s.setPairLimit(id, limit) ?? p;
 }
 
 export interface PairRouteDeps {

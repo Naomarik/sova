@@ -283,4 +283,20 @@ describe("Settings QA: the server's Overseer limits, as the form checks them (fe
     assert.equal(err({ extraSystemPrompt: "x".repeat(store.EXTRA_PROMPT_MAX + 1) }), "Extra instructions can be at most 8,000 characters.");
     assert.equal(err({ extraSystemPrompt: "x".repeat(store.EXTRA_PROMPT_MAX) }), undefined);
   });
+  test("notes each way, per pairing: 1 to 1,000 or null (Unlimited) are saved; anything else is refused naming the field, and reads as 40", () => {
+    for (const v of [1, 1000, null]) {
+      const s = store.parseSettings({ pairNotesEachWay: v }, true);
+      assert.ok(!("error" in s) && s.pairNotesEachWay === v, JSON.stringify(v));
+    }
+    for (const v of [0, 1001, 1.5, -3, "x", "40", true, {}]) {
+      assert.equal(err({ pairNotesEachWay: v }), "Notes each way, per pairing must be a whole number from 1 to 1,000.", JSON.stringify(v));
+      assert.equal((store.parseSettings({ pairNotesEachWay: v }, false) as { pairNotesEachWay: unknown }).pairNotesEachWay, 40, `${JSON.stringify(v)} on read`);
+    }
+    assert.equal(store.readOverseerSettings(join(agentDir, "none.json")).pairNotesEachWay, 40, "absent reads 40");
+    assert.equal(store.pairNotesSetting({ ...store.defaultSettings(), pairNotesEachWay: undefined }), 40);
+    assert.equal(store.pairNotesSetting({ ...store.defaultSettings(), pairNotesEachWay: null }), null);
+    const file = join(agentDir, "ov-pair-notes.json");
+    store.writeOverseerSettings({ ...store.defaultSettings(), pairNotesEachWay: null }, file);
+    assert.equal(store.readOverseerSettings(file).pairNotesEachWay, null, "Unlimited persists");
+  });
 });

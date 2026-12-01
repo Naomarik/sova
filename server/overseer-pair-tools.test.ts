@@ -16,7 +16,7 @@ const agentDir = mkdtempSync(join(tmpdir(), "sova-overseer-pair-tools-"));
 process.on("exit", () => rmSync(agentDir, { recursive: true, force: true }));
 process.env.PI_CODING_AGENT_DIR = agentDir;
 const { overseerTools, TurnLimits, UNATTENDED_REFUSAL, actTargets } = await import("./overseer-tools");
-const { DEFAULT_CAPS } = await import("./overseer-store");
+const { DEFAULT_CAPS, defaultSettings, overseerSettingsFile, writeOverseerSettings } = await import("./overseer-store");
 const { setTopicStore, topicStore } = await import("./topics");
 const { TopicStore, TOPICS_PER_SESSION } = await import("./topic-store");
 const { disposeAllChats } = await import("./chat-manager");
@@ -25,7 +25,10 @@ after(async () => {
   await disposeAllChats();
 });
 let d = 0;
-beforeEach(() => setTopicStore(new TopicStore(join(agentDir, `topics-${++d}`))));
+beforeEach(() => {
+  setTopicStore(new TopicStore(join(agentDir, `topics-${++d}`)));
+  rmSync(overseerSettingsFile(), { force: true });
+});
 
 const summary = (id: string, extra: Partial<SessionSummary> = {}): SessionSummary =>
   ({ id, path: `/s/${id}.jsonl`, cwd: "/w", title: `Chat ${id}`, createdAt: "", lastActiveAt: "", model: null, live: null, busy: false, origin: "web", archived: false, ...extra }) as SessionSummary;
@@ -143,7 +146,7 @@ describe("sova_pair pair", () => {
 });
 
 describe("sova_pair is an act", () => {
-  test("in a run the user did not start, pair, unpair and resume refuse without an approval; list still reads", async () => {
+  test("in a run the user did not start, pair, unpair, resume and set_limit refuse without an approval; list still reads", async () => {
     const h = harness({ attended: false });
     assert.equal((await h.run(PAIR)).text, `ERROR: ${UNATTENDED_REFUSAL}`);
     assert.equal(topicStore().livePairs().length, 0);
@@ -151,7 +154,9 @@ describe("sova_pair is an act", () => {
     const p = topicStore().openPair({ sessionId: "a", path: "/s/a.jsonl", job: "a." }, { sessionId: "b", path: "/s/b.jsonl", job: "b." }).pair;
     assert.equal((await h.run({ op: "unpair", pairing: p.id })).text, `ERROR: ${UNATTENDED_REFUSAL}`);
     assert.equal((await h.run({ op: "resume", pairing: p.id })).text, `ERROR: ${UNATTENDED_REFUSAL}`);
+    assert.equal((await h.run({ op: "set_limit", pairing: p.id, notes: 5 })).text, `ERROR: ${UNATTENDED_REFUSAL}`);
     assert.equal(topicStore().pair(p.id)!.endedAt, undefined);
+    assert.equal("limit" in topicStore().pair(p.id)!, false);
     assert.match((await h.run({ op: "list" })).text, /^1 pairing in force\./);
   });
 
@@ -169,7 +174,10 @@ describe("sova_pair is an act", () => {
     assert.equal((await h.run({ ...PAIR, b: "c" })).text, `ERROR: ${UNATTENDED_REFUSAL}`);
     const p = topicStore().livePairs()[0]!;
     assert.deepEqual(actTargets("sova_pair", { op: "unpair", pairing: p.id }), ["a", "b"], "unpair names the pairing's two chats");
+    assert.deepEqual(actTargets("sova_pair", { op: "set_limit", pairing: p.id, notes: 5 }), ["a", "b"], "so does set_limit");
     assert.equal(actTargets("sova_pair", { op: "list" }), null);
+    assert.match((await h.run({ op: "set_limit", pairing: p.id, notes: 5 })).text, /^Set pr_.*Done under g_2/s);
+    assert.equal(topicStore().pair(p.id)!.limit, 5);
     assert.match((await h.run({ op: "unpair", pairing: p.id })).text, /^Ended pr_.*Done under g_2/s);
   });
 });
@@ -195,11 +203,64 @@ describe("sova_pair unpair, resume and list", () => {
       topicStore().countPairNote(p.id, "toA");
       topicStore().countPairNote(p.id, "toB");
     }
-    assert.match((await h.run({ op: "list", session: "a" })).text, /40\/40 notes in, PAUSED.*40\/40 notes in, PAUSED/);
+    assert.match((await h.run({ op: "list", session: "a" })).text, /40\/40 notes in, PAUSED\).*40\/40 notes in, PAUSED\) · 40 notes each way \(from Settings\)$/);
     assert.match((await h.run({ op: "resume", pairing: p.id, direction: "a_to_b" })).text, /^Resumed pr_\w+ \(a → b\)/);
     assert.equal(topicStore().pair(p.id)!.notes.toB, 0);
     assert.equal(topicStore().pair(p.id)!.notes.toA, 40);
     await h.run({ op: "resume", pairing: p.id });
     assert.equal(topicStore().pair(p.id)!.notes.toA, 0);
+  });
+});
+
+describe("sova_pair set_limit", () => {
+  /** The list's line for the one pairing, after its head line. */
+  const listed = async (h: ReturnType<typeof harness>) => (await h.run({ op: "list" })).text.split("\n")[1]!;
+
+  test("a number or unlimited gives the pairing its own limit, default follows Settings again; each restarts both counts and tells neither chat", async () => {
+    const h = harness();
+    await h.run(PAIR);
+    const p = topicStore().livePairs()[0]!;
+    const told = h.prompts.length;
+    for (let i = 0; i < 3; i++) topicStore().countPairNote(p.id, "toA");
+    topicStore().countPairNote(p.id, "toB");
+    const own = await h.run({ op: "set_limit", pairing: p.id, notes: 12 });
+    assert.match(own.text, /^Set pr_[0-9a-f]{12} to 12 notes each way \(this pairing's own\): both note counts are back to 0\. Neither chat was told\.\n- pr_/);
+    assert.equal(own.details.op, "set_limit");
+    assert.equal(own.details.pair.limit, 12);
+    assert.equal(own.details.pair.ownLimit, true);
+    assert.deepEqual(topicStore().pair(p.id)!.notes, { toA: 0, toB: 0 });
+    assert.match(await listed(h), /\(topic pair-\w+, 0\/12 notes in\) ↔ .*\(topic pair-\w+, 0\/12 notes in\) · 12 notes each way \(this pairing's own\)$/);
+    topicStore().countPairNote(p.id, "toA");
+    const none = await h.run({ op: "set_limit", pairing: p.id, notes: "unlimited" });
+    assert.match(none.text, /^Set pr_\w+ to no note limit \(this pairing's own\)/);
+    assert.equal(none.details.pair.limit, null);
+    assert.deepEqual(topicStore().pair(p.id)!.notes, { toA: 0, toB: 0 });
+    topicStore().countPairNote(p.id, "toA");
+    assert.match(await listed(h), /\(topic pair-\w+, 1 note in\) ↔ .*\(topic pair-\w+, 0 notes in\) · no note limit \(this pairing's own\)$/);
+    assert.match((await h.run({ op: "set_limit", pairing: p.id, notes: 1000 })).text, /^Set pr_\w+ to 1,000 notes each way \(this pairing's own\)/);
+    assert.match((await h.run({ op: "set_limit", pairing: p.id, notes: "1" })).text, /^Set pr_\w+ to 1 note each way \(this pairing's own\)/);
+    const back = await h.run({ op: "set_limit", pairing: p.id, notes: "default" });
+    assert.match(back.text, /^Set pr_\w+ to 40 notes each way \(from Settings\)/);
+    assert.equal(back.details.pair.ownLimit, undefined);
+    writeOverseerSettings({ ...defaultSettings(), pairNotesEachWay: null });
+    assert.match(await listed(h), /· no note limit \(from Settings\)$/);
+    assert.equal(h.prompts.length, told, "neither chat was sent anything");
+  });
+
+  test("a bad notes value or pairing is refused and changes nothing", async () => {
+    const h = harness();
+    await h.run(PAIR);
+    const p = topicStore().livePairs()[0]!;
+    topicStore().countPairNote(p.id, "toA");
+    for (const notes of [0, 1001, 1.5, "x", "", null, undefined]) {
+      const out = await h.run({ op: "set_limit", pairing: p.id, notes });
+      assert.equal(out.text, 'ERROR: notes is a whole number from 1 to 1,000, "unlimited" or "default" (follow Settings); to stop a pairing, unpair it. Nothing was changed.', JSON.stringify(notes));
+    }
+    assert.deepEqual(topicStore().pair(p.id)!.notes, { toA: 1, toB: 0 });
+    assert.equal("limit" in topicStore().pair(p.id)!, false);
+    assert.match((await h.run({ op: "set_limit", pairing: "pr_000000000000", notes: 5 })).text, /^ERROR: No pairing pr_000000000000\./);
+    assert.match((await h.run({ op: "set_limit", pairing: "x", notes: 5 })).text, /^ERROR: Name the pairing by its id/);
+    await h.run({ op: "unpair", pairing: p.id });
+    assert.match((await h.run({ op: "set_limit", pairing: p.id, notes: 5 })).text, /^ERROR: Pairing pr_\w+ has ended; there is no limit to set\./);
   });
 });

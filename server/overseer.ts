@@ -54,6 +54,7 @@ import { modelDenial, readModelPolicy } from "./model-policy";
 import {
   DEFAULT_CAPS,
   defaultExplorer,
+  DEFAULT_PAIR_NOTES,
   DEFAULT_QUICK_ACTIONS,
   overseerDir,
   overseerSettingsFile,
@@ -454,7 +455,7 @@ export function feedFrameKey(f: SessionFeedMessage): string {
 export function overseerSettingsInfo(): OverseerSettingsInfo {
   return {
     settings: readOverseerSettings(),
-    defaults: { quickActions: DEFAULT_QUICK_ACTIONS.map((a) => ({ ...a })), caps: { ...DEFAULT_CAPS }, explorer: { ...defaultExplorer() } },
+    defaults: { quickActions: DEFAULT_QUICK_ACTIONS.map((a) => ({ ...a })), caps: { ...DEFAULT_CAPS }, explorer: { ...defaultExplorer() }, pairNotesEachWay: DEFAULT_PAIR_NOTES },
     file: overseerSettingsFile(),
   };
 }

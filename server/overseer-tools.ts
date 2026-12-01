@@ -285,7 +285,7 @@ export function actTargets(tool: string, params: any): string[] | null {
     case "sova_group":
       return (params?.op === "add" || params?.op === "remove") && Array.isArray(params?.sessions) && params.sessions.length ? params.sessions.map(String) : null;
     case "sova_pair":
-      // pair: its two chats; unpair and resume: the pairing's two (§app.overseer/pairs).
+      // pair: its two chats; unpair, resume and set_limit: the pairing's two (§app.overseer/pairs).
       return pairTargets(params);
     default:
       return null;

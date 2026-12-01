@@ -33,9 +33,6 @@ export interface TopicRecord {
   mergeQueue?: true;
 }
 
-/** Notes each way a pairing takes before that direction pauses (§app.overseer/pairs). */
-export const PAIR_NOTES_EACH_WAY = 40;
-
 /** One side of a pairing: the chat, the topic it receives on, and its job in the Overseer's words. */
 export interface PairSide {
   sessionId: string;
@@ -45,13 +42,15 @@ export interface PairSide {
 }
 
 /** A pairing of two chats (§app.overseer/pairs). `notes.toA` counts notes pushed to `a`'s topic
-    (sent by `b`) since the last resume of that direction; at PAIR_NOTES_EACH_WAY it is paused. */
+    (sent by `b`) since the last resume of that direction; at the limit in force it is paused.
+    `limit`: its own notes each way (sova_pair set_limit), null for none; absent = Settings'. */
 export interface PairRecord {
   id: string;
   a: PairSide;
   b: PairSide;
   createdAt: string;
   notes: { toA: number; toB: number };
+  limit?: number | null;
   endedAt?: string;
   endedWhy?: "unpaired" | "archived" | "gone";
 }
@@ -59,7 +58,13 @@ export interface PairRecord {
 /** A direction of a pairing, named by where its notes go. */
 export type PairDirection = "toA" | "toB";
 
-export const pairPaused = (p: PairRecord, d: PairDirection): boolean => p.notes[d] >= PAIR_NOTES_EACH_WAY;
+/** The notes each way in force: the pairing's own limit, else `setting` (Settings'); null = none. */
+export const pairLimit = (p: PairRecord, setting: number | null): number | null => (p.limit !== undefined ? p.limit : setting);
+
+export const pairPaused = (p: PairRecord, d: PairDirection, setting: number | null): boolean => {
+  const limit = pairLimit(p, setting);
+  return limit !== null && p.notes[d] >= limit;
+};
 
 export interface TopicItem {
   id: string;
@@ -333,6 +338,19 @@ export class TopicStore {
     if (!p || p.endedAt) return null;
     if (!dir || dir === "toA") p.notes.toA = 0;
     if (!dir || dir === "toB") p.notes.toB = 0;
+    this.savePairs();
+    return p;
+  }
+
+  /** Give a pairing its own limit, or with `undefined` let it follow Settings again; both counts go
+      back to 0. Null for a pairing not in force. */
+  setPairLimit(id: string, limit: number | null | undefined): PairRecord | null {
+    const p = this.pair(id);
+    if (!p || p.endedAt) return null;
+    if (limit === undefined) delete p.limit;
+    else p.limit = limit;
+    p.notes.toA = 0;
+    p.notes.toB = 0;
     this.savePairs();
     return p;
   }

@@ -1707,7 +1707,7 @@ export function buildApp(deps: AppDeps) {
     const path = resolveSessionPath(c.req.query("path"));
     if (!path) return c.json({ error: "Invalid or missing ?path= (must be a .jsonl under the pi sessions dir)" }, 400);
     if (!existsSync(path)) return c.json({ error: "Session file not found" }, 404);
-    const items = await piToolContent(path, ids, async () => chatHandle(path)?.branch());
+    const items = await piToolContent(path, ids, { branch: async () => chatHandle(path)?.branch() });
     return c.json({ items } satisfies ToolContentResponse);
   });
 

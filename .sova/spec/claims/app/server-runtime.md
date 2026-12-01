@@ -165,6 +165,7 @@ The suite has two tiers, told apart by file name alone, so a file's tier can't d
   nothing from Sova and keep to throwaway folders of their own; the runner's patterns never match
   them, so they stay out of both tiers. Sova's own playbooks (`system-playbooks/`,
   §chat.playbooks/system-playbooks) keep none: their tests run in the runner.
+- **Every test runs somewhere, on a throwaway home**: §app.server-runtime/test-coverage.
 
 - **The unit tier** is every test file the runner's patterns match except `*.integration.test.ts`:
   in-process tests. They may run Git (Sova's own org store is a Git repository), but no other
@@ -184,8 +185,12 @@ The suite has two tiers, told apart by file name alone, so a file's tier can't d
 - **`pnpm test:int --changed`** runs only the integration files a change may break: everyday files
   whose import closure (relative imports, followed file to file) holds a file changed since the
   merge base with `--base <rev>` (default `master`), committed, uncommitted or untracked, or that
-  sit in the same folder as a changed file, plus every file of each slow group whose triggers the
-  change touches (never a slow group's file by its imports alone). It prints how many files it
+  sit in the same folder as a changed file, or whose own text names a changed data file (a changed
+  file that isn't JavaScript or TypeScript code, such as a fixture, a JSON table or a shell script,
+  by its root-relative path or, when it has an extension, its file name), since a test reads such a
+  file by path, never by import, plus every file of each slow group whose triggers the
+  change touches (never a slow group's file by its imports alone). The data-file rule is
+  `--changed`'s alone: `--landing` runs the whole everyday set anyway. It prints how many files it
   chose of how many and which groups it added and why; when it chooses none it runs nothing and
   exits 0. An agent runs it before asking to land.
 - **`pnpm test:int -- --landing [--base <rev>]`** is what a landing runs (one of Sova's required
@@ -240,6 +245,37 @@ The suite has two tiers, told apart by file name alone, so a file's tier can't d
   them through `server/testing/agent-dir.ts`, whose topic-outline settings run the outline's check
   at once after each turn and never call a summarizer model on their own: a summary is a model
   call, and the unit tier starts no program.
+
+## §app.server-runtime/test-coverage — Every test runs somewhere, on a throwaway home
+
+Every test file in the repository (each `*.test.*` file, tracked or new, and each pi-config
+extension's entry scripts) is run by one of: the runner's patterns (§app.server-runtime/test-tiers); a
+wrapper in the everyday set that runs a standalone `node:test` file outside them
+(`pi-config/install.test.mjs`, the hermetic agent dir's, the WhatsApp sender's that need no
+Baileys, the site's screens tooling) with `node --test` on the wrapper's throwaway home, failing on
+any failing, skipped or todo test; an extension's line in `pi-config/README.md`'s Tests block, with
+what its runner scripts load; or a merge check's own set (the playbook tests, the spec replay).
+The rest are on the run-by-hand list (`scripts/run-by-hand-tests.json`), each with why no runner
+starts it and the command that runs it: the mesh lab's milestone end-to-end tests, the WhatsApp
+tests that need Baileys installed (a whole file, or named single tests of a wrapped file), and the
+extensions' opt-in live tests that spend model calls. A guard test
+(`scripts/every-test-runs.test.ts`) fails on a file nothing reaches that the list doesn't name,
+and on a list entry that is stale (it matches no file, or only files a runner reaches in full),
+has no reason or command, or names a single test its file lacks.
+
+**Extension suites start on a throwaway home.** Each command of an extension's Tests line sets up
+a throwaway home before its tests run (`node --test` imports the claude-code extension's
+`tests/hermetic-env.mjs`; `bun test` runs through its `tests/with-home.mjs`, which puts the home
+in the environment before Bun starts; a runner script imports it first; the sandbox suite uses its
+own `tests/redteam-home.mjs`, under `/var/tmp`), so a suite run by hand from its line gets one
+too, and the landing's check gives each suite a fresh one in the environment it starts with
+(§app.merge-queue/checks). No suite is passed the variables that name a real agent dir, a Claude
+login, the XDG folders, the device's identity or a repository, nor those of the chat it was started
+from (its socket, session, team membership, wake and job folders), so a suite run from a chat
+never acts as that chat. A guard test (`scripts/merge-checks/suite-homes.test.ts`) fails on a
+Tests-line command that could start without a home; its one named exception is claude-code's
+`provider/typecheck.mjs`, which runs the type checker and no test
+(§app.server-runtime/typecheck).
 
 ## §app.server-runtime/slow-groups — Slow test groups
 
@@ -394,13 +430,27 @@ guard test fails when a test file reads a setting the list lacks, or the list na
 A bare `bun test` or `node --test` is not a run the runner starts and gets none of this
 (§app.server-runtime/test-tiers, "Only through the runner").
 
+## §app.server-runtime/typecheck — One type check covers the server, the app, pi-config and scripts
+
+`pnpm run typecheck`, and the type check that starts Build, run one command
+(`node scripts/typecheck.mjs`): the TypeScript this checkout pins (its `node_modules`, never a
+download) over two projects at once, `tsconfig.json` (`server/`, `src/`, `shared/`) and
+`tsconfig.tools.json` (every `pi-config/**/*.ts` and `scripts/**/*.ts`, tests included, with the
+same options), each one's output printed whole when it ends, so the two never interleave. It passes
+only when both have no errors, so a type error in an extension or a script fails Build and the
+landing's Typecheck (§app.merge-queue/checks); with no TypeScript installed it exits 127 and says to
+install the packages. The strict check an extension's Tests line may run (claude-code's
+`provider/typecheck.mjs`, which btw's line runs on `btw.ts`) uses the pinned TypeScript too: `$TSC`
+when set, else the nearest `node_modules/typescript` above it, never `npx`; with neither it exits 1
+and says so.
+
 ## §app.server-runtime/typecheck-reuse — The type check isn't run again on identical code
 
-`pnpm run typecheck`, and the type check that starts Build, reuse a passing check
-(`scripts/checked.mjs`) on the same files (as §app.server-runtime/test-reuse reads them), command,
-Node, platform and installed packages, and print one line: "tsc --noEmit: already passed on
-identical code at 14:02 (feat/x's chat) and wasn't run again (--fresh runs it)". As a merge check,
-Typecheck then reads Skipped with those words (§app.merge-queue/checks); inside Build the reuse
+`pnpm run typecheck`, and the type check that starts Build (§app.server-runtime/typecheck), reuse a
+passing check (`scripts/checked.mjs`) on the same files (as §app.server-runtime/test-reuse reads
+them), command, Node, platform and installed packages, and print one line:
+"node scripts/typecheck.mjs: already passed on identical code at 14:02 (feat/x's chat) and wasn't
+run again (--fresh runs it)". As a merge check, Typecheck then reads Skipped with those words (§app.merge-queue/checks); inside Build the reuse
 never marks Build skipped. `--fresh` or `SOVA_FRESH=1` runs it and still keeps a pass; a pass is kept
 only when the checkout didn't change while it ran, and a check started from inside a test just
 runs. The rest of Build always runs, since the walkthroughs and the server use what it makes.

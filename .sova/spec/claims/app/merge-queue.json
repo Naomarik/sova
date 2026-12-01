@@ -312,12 +312,14 @@
       "§app.project-services/test",
       "§app.server-runtime/test-tiers",
       "§app.merge-queue/picks",
-      "§app.merge-queue/rules"
+      "§app.merge-queue/rules",
+      "§app.server-runtime/test-coverage",
+      "§app.server-runtime/typecheck"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-11-22T15:50Z",
-      "source": "pi-session:3c7c31a0-41b4-469e-8e92-be7b5d04e0df#f285ca2b"
+      "at": "2026-11-29T08:27Z",
+      "source": "pi-session:01a221a6-c28c-709c-a46f-bd8ca5b3a098#a41d69b4"
     },
     "code": [
       "server/merge-queue/checks.ts",
@@ -348,7 +350,9 @@
       "shared/project-contract.ts",
       "scripts/merge-checks/playbook-tests.mjs",
       "server/merge-queue/rules.ts",
-      "server/merge-queue/scenarios-rules.integration.test.ts"
+      "server/merge-queue/scenarios-rules.integration.test.ts",
+      "scripts/merge-checks/ext-suites-home.integration.test.ts",
+      "scripts/test-env.mjs"
     ]
   },
   "§app.merge-queue/clean-run": {

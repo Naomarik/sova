@@ -733,7 +733,7 @@ A project that declared `"none"` lands after a clean merge, labelled **No checks
 never "passed".
 
 **Sova's required checks** are:
-- typecheck;
+- typecheck (§app.server-runtime/typecheck);
 - the unit tier;
 - the integration set a landing runs (the runner's landing set, with the slow groups the change
   triggers, §app.server-runtime/test-tiers);
@@ -761,7 +761,9 @@ statecharts check skips unless statecharts changed) makes it run. A check with n
 this change exits clean and says why ("Spec replay · skipped: no
 change to its paths"). Sova's checks are standalone scripts (`scripts/merge-checks/`).
 - The changed extensions' suites come from `pi-config/README.md`'s Tests block and run at lowered
-  CPU priority, so a landing never starves the live server or other chats.
+  CPU priority, so a landing never starves the live server or other chats. Each starts on a fresh
+  throwaway home of its own, removed when it ends, without the variables of the chat that started
+  the check (§app.server-runtime/test-coverage).
 - The spec replay runs one at a time on the machine, under a lock that a stale holder loses.
 
 **Checks the change's folders call for.** The project's folder rules (§app.merge-queue/rules),

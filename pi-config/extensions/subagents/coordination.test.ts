@@ -20,7 +20,9 @@ import {
 	usageLines,
 	usageProviderOf,
 	usageWindows,
+	type UsageCacheLike,
 } from "./coordination.ts";
+import { at } from "./tests/at.ts";
 
 test("successor names strip an existing -N suffix and take the first free number", () => {
 	assert.equal(successorRole("builder", []), "builder-2");
@@ -102,12 +104,12 @@ test("usage lines read the cache's windows for the team's providers and mark tho
 	], "the older fiveHour/sevenDay shape; an unparseable reset is dropped");
 	const lines = usageLines(cache, ["claude", "claude", "zai"], 90, Date.parse("2026-09-25T12:03:00Z"));
 	assert.equal(lines[0], "  Provider usage (cache fetched 3 min ago):");
-	assert.match(lines[1], /claude 5h: 92%, resets 2026-09-25T18:19:59Z — AT\/OVER the 90% pause threshold$/);
-	assert.doesNotMatch(lines[2], /AT\/OVER/);
+	assert.match(at(lines, 1), /claude 5h: 92%, resets 2026-09-25T18:19:59Z — AT\/OVER the 90% pause threshold$/);
+	assert.doesNotMatch(at(lines, 2), /AT\/OVER/);
 	assert.equal(lines[3], "    zai: no window data");
 	assert.equal(lines.length, 4, "each provider once; openai is not this team's");
-	assert.match(usageLines(undefined, ["claude"], 90)[0], /unavailable/);
-	assert.match(usageLines(cache, [], 90)[0], /no tracked provider/);
+	assert.match(at(usageLines(undefined, ["claude"], 90), 0), /unavailable/);
+	assert.match(at(usageLines(cache, [], 90), 0), /no tracked provider/);
 	assert.ok(usageLines(cache, ["openai"], undefined).every((l) => !l.includes("AT/OVER")), "no threshold, no marks");
 });
 
@@ -116,7 +118,8 @@ test("Claude blocks only when every login on this host is out; a 7d window block
 	const login = (fiveHour: number, fiveReset: string, sevenDay = 40) => ({
 		state: "ok", limits: [{ label: "5h", pct: fiveHour, resetsAt: fiveReset }, { label: "7d", pct: sevenDay, resetsAt: "2026-09-30T00:00:00Z" }],
 	});
-	const cache = (claude: object, accounts: object) => ({ fetchedAt: now, claude, claudeAccounts: accounts });
+	// The cache file as read: the shapes the reader must judge, a login with no reading included.
+	const cache = (claude: object, accounts: object) => ({ fetchedAt: now, claude, claudeAccounts: accounts }) as UsageCacheLike;
 
 	const oneFree = cache(login(95, "2026-09-25T14:00:00Z"), { "l-b": { data: login(30, "2026-09-25T15:00:00Z") } });
 	assert.deepEqual(blockingWindows(oneFree, "claude", 90, now), [], "headroom on l-b");
@@ -154,13 +157,13 @@ test("a window whose reset time has passed counts as reset (usage unknown), neve
 	};
 	const before = Date.parse("2026-09-25T19:09:00Z");
 	const after = Date.parse("2026-09-25T19:10:00Z");
-	assert.equal(usageWindows(cache, "zai", before)[0].reset, undefined);
-	assert.equal(usageWindows(cache, "zai", after)[0].reset, true);
-	assert.match(usageLines(cache, ["zai"], 90, before)[1], /95%, resets 2026-09-25T19:09:05Z — AT\/OVER the 90% pause threshold$/);
-	const stale = usageLines(cache, ["zai"], 90, after)[1];
+	assert.equal(at(usageWindows(cache, "zai", before), 0).reset, undefined);
+	assert.equal(at(usageWindows(cache, "zai", after), 0).reset, true);
+	assert.match(at(usageLines(cache, ["zai"], 90, before), 1), /95%, resets 2026-09-25T19:09:05Z — AT\/OVER the 90% pause threshold$/);
+	const stale = at(usageLines(cache, ["zai"], 90, after), 1);
 	assert.doesNotMatch(stale, /AT\/OVER/);
 	assert.match(stale, /zai 5h: reset at 2026-09-25T19:09:05Z — current usage unknown \(the cached 95% predates the reset\)/);
-	assert.equal(usageWindows(cache, "zai", Date.parse("2026-09-25T19:09:05Z"))[0].reset, true, "a reset exactly now has happened");
+	assert.equal(at(usageWindows(cache, "zai", Date.parse("2026-09-25T19:09:05Z")), 0).reset, true, "a reset exactly now has happened");
 });
 
 test("member wake_nudge bounds mirror the wake-nudge extension", () => {

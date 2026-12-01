@@ -244,7 +244,7 @@ export default function topicOutline(pi: ExtensionAPI): void {
       const text = message.line.replace(/^\[m\d+\] USER: /, "");
       const match = /^#{1,3}\s+(.{2,80})/.exec(text);
       if (!match) continue;
-      const heading = match[1].replace(/#+\s*$/, "").trim();
+      const heading = (match[1] ?? "").replace(/#+\s*$/, "").trim();
       if (!heading) continue;
       if (rt.store.topics.some(topic => topic.heading.toLowerCase() === heading.toLowerCase())) {
         if (rt.store.lastManualHeading !== heading) { rt.store.noteManualHeading(heading); manualFound = true; }
@@ -384,7 +384,7 @@ export default function topicOutline(pi: ExtensionAPI): void {
     }
   }
 
-  function handleCommand(args: string, ctx: ExtensionContext): Promise<void> | void {
+  async function handleCommand(args: string, ctx: ExtensionContext): Promise<void> {
     const sub = args.trim().split(/\s+/)[0] ?? "";
     if (sub === "rebuild" || sub === "refresh") {
       scheduleRun(true);

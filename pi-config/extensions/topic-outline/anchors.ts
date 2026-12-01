@@ -24,6 +24,8 @@ interface ContentBlock {
   type?: string;
   text?: string;
   thinking?: string;
+  /** A toolCall block's tool. */
+  name?: string;
 }
 
 interface MessageLike {
@@ -154,8 +156,8 @@ export function markerOrdinalIndex<T extends { id: string; type: string; message
 /** Row indices of OSC 133 prompt starts in rendered lines. */
 export function markerRows(lines: string[]): number[] {
   const rows: number[] = [];
-  for (let i = 0; i < lines.length; i++) {
-    if (OSC133_PROMPT_START.test(lines[i])) rows.push(i);
+  for (const [i, line] of lines.entries()) {
+    if (OSC133_PROMPT_START.test(line)) rows.push(i);
   }
   return rows;
 }
@@ -166,7 +168,7 @@ export function verifyRow(lines: string[], markerRow: number, fingerprint: strin
   if (!key) return true;
   const stop = Math.min(lines.length, end ?? lines.length, markerRow + MAX_SEGMENT_ROWS);
   let text = "";
-  for (let i = markerRow; i < stop; i++) text += fingerprintKey(stripAnsi(lines[i]));
+  for (let i = markerRow; i < stop; i++) text += fingerprintKey(stripAnsi(lines[i] ?? ""));
   return text.includes(key);
 }
 
@@ -193,8 +195,8 @@ export function locateMarker(lines: string[], ordinal: number, fingerprint: stri
   }
   let best: number | undefined;
   if (fingerprintKey(fingerprint)) {
-    for (let index = 0; index < rows.length; index++) {
-      if (index === ordinal || !verifyRow(lines, rows[index], fingerprint, segmentEnd(index))) continue;
+    for (const [index, row] of rows.entries()) {
+      if (index === ordinal || !verifyRow(lines, row, fingerprint, segmentEnd(index))) continue;
       if (best === undefined || Math.abs(index - ordinal) < Math.abs(best - ordinal)) best = index;
     }
   }

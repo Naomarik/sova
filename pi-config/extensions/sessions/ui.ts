@@ -142,7 +142,8 @@ export class SessionsOverlay implements Component, Focusable {
     const index = entries.findIndex(entry => entry.key === this.selected);
     const current = entries[index];
     const move = (delta: number) => {
-      if (entries.length) this.selected = entries[Math.max(0, Math.min(entries.length - 1, (index < 0 ? 0 : index) + delta))].key;
+      const next = entries[Math.max(0, Math.min(entries.length - 1, (index < 0 ? 0 : index) + delta))];
+      if (next) this.selected = next.key;
     };
     if (this.keys.matches(data, "tui.select.cancel")) {
       this.closed = true;
@@ -160,7 +161,7 @@ export class SessionsOverlay implements Component, Focusable {
         this.selected = key(current.view.id);
       }
     } else if (matchesKey(data, "tab")) {
-      this.mode = MODES[(MODES.indexOf(this.mode) + 1) % MODES.length];
+      this.mode = MODES[(MODES.indexOf(this.mode) + 1) % MODES.length] ?? this.mode;
       this.touched = true;
     } else if (this.keys.matches(data, "tui.select.confirm")) {
       if (current?.kind === "worker" || (current && !current.view.canFocus)) {
@@ -248,7 +249,7 @@ export class SessionsOverlay implements Component, Focusable {
     const index = entries.findIndex(entry => entry.key === this.selected);
     const current = entries[index];
     // On extremely short terminals, prioritize the selected row over decoration.
-    if (height <= 2) return [current ? clip(this.entryLines(current, width, false, now)[0]) : clip(this.theme.fg("dim", "No matching sessions"))];
+    if (height <= 2) return [current ? clip(this.entryLines(current, width, false, now)[0] ?? "") : clip(this.theme.fg("dim", "No matching sessions"))];
 
     const count = (group: ViewGroup) => this.views.filter(view => view.group === group).length;
     const unseen = this.views.filter(view => view.unseen).length;

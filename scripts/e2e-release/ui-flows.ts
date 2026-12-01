@@ -13,9 +13,10 @@
  *       runs the flows, writes <out>/flows-results.json.
  */
 import { spawn, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { chromium, type Page } from "../../node_modules/playwright-core/index.mjs";
+import { chromium, type Page } from "playwright-core";
 import { git, ReleaseFixture, until } from "./fixtures";
 import { chatDoes, notes, ok, record, step, stepOf, waitRecord, type Rec } from "./flow";
 import type { ModelAction, ModelLogEntry, ReleaseServer, VerbAnswer } from "./server-kit";
@@ -109,7 +110,7 @@ if (phase === "setup") {
   const out: Record<string, unknown> = {};
   for (const [fx, o] of [[flow, flowOpts], [solo, soloOpts], [setup, setupOpts]] as const) {
     const id = await register(fx);
-    const hash = new Bun.CryptoHasher("sha256").update(fx.project).digest("hex").slice(0, 16);
+    const hash = createHash("sha256").update(fx.project).digest("hex").slice(0, 16);
     out[fx.name] = { id, kind: fx.kind, name: fx.name, root: fx.root, project: fx.project, origin: fx.origin, opts: o, queueDir: hash };
   }
   writeFileSync(STATE, JSON.stringify(out, null, 2) + "\n");
@@ -139,7 +140,7 @@ for (const p of [desk, phone]) p.on("pageerror", (e) => errors.push(String(e.mes
 
 const vis = (p: Page, l: ReturnType<Page["getByText"]>) => l.filter({ visible: true }).first();
 const tab = (pid: string, t: string) => `${BASE}/#/projects/${pid}/${t}`;
-async function go(p: Page, url: string, wait?: string) {
+async function go(p: Page, url: string, wait?: string | RegExp) {
   if (p.url() === url) await p.reload({ waitUntil: "domcontentloaded" });
   else await p.goto(url, { waitUntil: "domcontentloaded" });
   if (wait) await see(p, wait);
@@ -200,7 +201,7 @@ async function chatPrepares(fx: ReleaseFixture, rec: Rec, version: string): Prom
   await chatDoes(k, rec, [step("commit", "done", `Release v${version}`, { facts: { commit, branch: String(rec.thread!.branch) } })]);
   return commit;
 }
-const openRec = async (fx: ReleaseFixture, what: string, pred: (r: Rec) => boolean, ms = 240_000) => waitRecord(k, fx, what, pred, ms);
+const openRec = async (fx: ReleaseFixture, what: string, pred: (r: Rec) => boolean, ms = 240_000, id?: string) => waitRecord(k, fx, what, pred, ms, id);
 
 try {
   // ---------------- F1 Set Up Releases → maker defaults

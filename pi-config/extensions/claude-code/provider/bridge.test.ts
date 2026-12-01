@@ -14,7 +14,7 @@ import { join } from "node:path";
 import { PassThrough, Writable } from "node:stream";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { type Api, type AssistantMessageEvent, type Model, normalizeContext, type Message, type Tool } from "@earendil-works/pi-ai";
+import { type Api, type AssistantMessageEvent, type Model, normalizeContext, type Message, type Tool, type TranscriptContext } from "@earendil-works/pi-ai";
 import { Type } from "typebox";
 import {
 	claudeSessionId, FOLD_CHARS_PER_TOKEN, FOLD_LINE_HEADROOM, foldBudgetChars, foldHistory, foldSizeEstimate, getSessionBridge, isPrefix, LIMITS, MAX_FOLD_CHARS, memorySystemPrompt, memoryViewFrame, MIN_FOLD_CHARS, SYSTEM_PROMPT_BOUNDARY, withoutMemoryPrefix,
@@ -431,7 +431,7 @@ test("pin (unwrapped provider): no built-in tools, no settings sources, no ambie
 	const after = (flag: string) => cli.argv[cli.argv.indexOf(flag) + 1];
 	assert.ok(cli.argv.includes("--tools") && after("--tools") === "", "--tools '' (no Bash, Read, Edit, Write, …)");
 	assert.ok(cli.argv.includes("--setting-sources") && after("--setting-sources") === "", "--setting-sources '' (no user or project hooks, permissions or MCP servers)");
-	assert.equal(JSON.parse(after("--settings")).autoMemoryEnabled, false, "auto-memory off: no MEMORY.md read into a request, none written");
+	assert.equal(JSON.parse(after("--settings") ?? "").autoMemoryEnabled, false, "auto-memory off: no MEMORY.md read into a request, none written");
 	assert.ok(cli.argv.includes("--strict-mcp-config"), "--strict-mcp-config (only the configured servers)");
 	assert.ok(!cli.argv.includes("--mcp-config"), "and none configured: its one server, sova, is answered in-process");
 	assert.equal(cli.argv.filter((a) => a === "--tools").length, 1, "one --tools, never widened by a later one");
@@ -515,7 +515,7 @@ test("a new bridge starts past the session records a previous process left", { t
 		cli.emitFrame({ type: "result", subtype: "success", is_error: false, result: "ok" });
 	});
 	assert.equal(children.length, 1, "no id on disk is probed");
-	assert.equal(children[0].argv[children[0].argv.indexOf("--session-id") + 1], claudeSessionId("pi-session-1", 43));
+	assert.equal(children[0]!.argv[children[0]!.argv.indexOf("--session-id") + 1], claudeSessionId("pi-session-1", 43));
 	await bridge.disposeAll();
 });
 
@@ -1664,7 +1664,8 @@ test("a minor-mode toggle sent as a note keeps the child; the same toggle as a m
 	const reply = (text: string) => ({ role: "assistant", content: [{ type: "text", text }], api: "claude-code-cli", provider: "claude-code-cli", model: "sonnet", usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } }, stopReason: "stop", timestamp: 2 }) as Message;
 	const turn = async (bridge: SessionBridge, messages: Message[]) => {
 		const events: AssistantMessageEvent[] = [];
-		for await (const event of streamClaudeCode(bridge, piModel(), { messages }, { sessionId: "pi-session-1" })) events.push(event);
+		// Messages already normalized (a head with its sections), as pi hands them over: only the brand is missing.
+		for await (const event of streamClaudeCode(bridge, piModel(), { messages } as TranscriptContext, { sessionId: "pi-session-1" })) events.push(event);
 		assert.equal(events.at(-1)!.type, "done");
 	};
 	const answer = async (children: FakeClaude[], n: number, text: string, fresh: boolean) => {

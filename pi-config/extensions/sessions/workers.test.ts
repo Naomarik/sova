@@ -3,6 +3,13 @@ import { test } from "node:test";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { subscribeWorkers, WORKERS_REQUEST_EVENT, WORKERS_SNAPSHOT_EVENT, type WorkerSummary, type WorkerUsageTotal } from "./workers.ts";
 
+/** xs[i], failing the test when it is missing. */
+function at<T>(xs: readonly T[], i: number): T {
+  const v = xs.at(i);
+  if (v === undefined) assert.fail(`no item ${i} (length ${xs.length})`);
+  return v;
+}
+
 function harness() {
 	const listeners = new Map<string, Set<(data: unknown) => void>>();
 	const lifecycle = new Map<string, Array<() => void>>();
@@ -36,10 +43,10 @@ test("initial empty state, synchronous snapshot recovery, all backends and backg
 	});
 	const off = subscribeWorkers(h.pi, workers => changes.push(workers));
 	assert.deepEqual(changes[0], []);
-	assert.equal(changes[1].length, 2);
+	assert.equal(at(changes, 1).length, 2);
 	for (const status of ["waiting", "running", "stopping", "killed", "error", "done"]) {
 		h.snapshot([worker(status)]);
-		assert.equal(changes.at(-1)![0].status, status);
+		assert.equal(at(changes.at(-1)!, 0).status, status);
 	}
 	h.snapshot([]);
 	assert.deepEqual(changes.at(-1), []);
@@ -54,9 +61,9 @@ test("subscriber before manager load retries at session_start; late publisher st
 	subscribeWorkers(h.pi, workers => changes.push(workers));
 	h.events.on(WORKERS_REQUEST_EVENT, () => h.snapshot([worker()]));
 	h.fire("session_start");
-	assert.equal(changes.at(-1)![0].status, "running");
+	assert.equal(at(changes.at(-1)!, 0).status, "running");
 	h.snapshot([worker("waiting")]);
-	assert.equal(changes.at(-1)![0].status, "waiting");
+	assert.equal(at(changes.at(-1)!, 0).status, "waiting");
 	h.fire("session_shutdown");
 });
 
@@ -84,15 +91,15 @@ test("deduplicates refreshes and isolates subscriber and publisher mutations", (
 	h.snapshot([source]);
 	h.snapshot([{ ...source }]);
 	assert.equal(changes.length, 2);
-	changes[1][0].name = "UI mutation";
+	at(at(changes, 1), 0).name = "UI mutation";
 	h.snapshot([source]);
 	assert.equal(changes.length, 2);
 	assert.equal(source.name, "background");
 	source.status = "waiting";
-	assert.equal(changes[1][0].status, "running");
+	assert.equal(at(at(changes, 1), 0).status, "running");
 	h.snapshot([source]);
 	assert.equal(changes.length, 3);
-	assert.equal(changes[2][0].name, "background");
+	assert.equal(at(at(changes, 2), 0).name, "background");
 	h.fire("session_shutdown");
 });
 
@@ -149,7 +156,7 @@ test("additive fields pass through; invalid values are omitted without rejecting
 	assert.deepEqual(changes.at(-1), [worker("running")]);
 	for (const outcome of ["error", "aborted"] as const) {
 		h.snapshot([{ ...worker("killed"), outcome }]);
-		assert.equal(changes.at(-1)![0].outcome, outcome);
+		assert.equal(at(changes.at(-1)!, 0).outcome, outcome);
 	}
 	// Worker transcript path and backend session id: kept whole when valid.
 	const file = "/home/u/.pi/agent/sessions/--home-u-app--/2026-09-20T00-00-00-000Z_abc.jsonl";
@@ -172,9 +179,9 @@ test("additive fields pass through; invalid values are omitted without rejecting
 		h.snapshot([worker("running")]);
 	}
 	h.snapshot([{ ...worker("running"), effort: "e".repeat(32) }]);
-	assert.equal(changes.at(-1)![0].effort, "e".repeat(32));
+	assert.equal(at(changes.at(-1)!, 0).effort, "e".repeat(32));
 	h.snapshot([worker("waiting")]);
-	assert.ok(!("effort" in changes.at(-1)![0]), "an older manager's worker stays without effort");
+	assert.ok(!("effort" in at(changes.at(-1)!, 0)), "an older manager's worker stays without effort");
 	// Its team (session-team membership, or a restored member's saved team): copied whole;
 	// non-string, empty or over-limit is dropped; absent stays absent.
 	h.snapshot([{ ...worker("running"), teamId: "team_01" }]);

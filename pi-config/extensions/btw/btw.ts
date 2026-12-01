@@ -470,7 +470,7 @@ function findLatestTranscriptEntry<TType extends BtwTranscriptEntry["type"]>(
   type: TType,
 ): Extract<BtwTranscriptEntry, { type: TType }> | undefined {
   for (let i = state.entries.length - 1; i >= 0; i--) {
-    const entry = state.entries[i];
+    const entry = state.entries[i]!;
     if (entry.turnId === turnId && entry.type === type) {
       return entry as Extract<BtwTranscriptEntry, { type: TType }>;
     }
@@ -1981,7 +1981,7 @@ export function registerBtw(pi: ExtensionAPI, deps: BtwDeps = {}) {
     }
 
     return {
-      name: match[1],
+      name: match[1]!,
       args: match[2]?.trim() ?? "",
     };
   }

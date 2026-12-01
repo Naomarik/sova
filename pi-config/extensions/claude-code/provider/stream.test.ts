@@ -97,6 +97,7 @@ function finalMessage(event: AssistantMessageEvent) {
 
 function last(events: AssistantMessageEvent[]) {
 	const event = events[events.length - 1];
+	assert.ok(event, "no events");
 	assert.ok(event.type === "done" || event.type === "error", `expected a terminal event, got ${event.type}`);
 	return event;
 }
@@ -210,11 +211,12 @@ test("a tool turn accumulates JSON, unwraps the MCP name, and stops with toolUse
 	const terminal = last(events);
 	assert.equal(terminal.type === "done" && terminal.reason, "toolUse");
 	const message = finalMessage(terminal);
-	const block = message.content[0];
+	const [block, second] = message.content;
+	assert.ok(block && second);
 	assert.equal(block.type === "thinking" && block.thinkingSignature, "sig-abc");
 	// The provider must not leave internal accumulation state on the message.
-	assert.equal(Object.hasOwn(message.content[1], "partialJson"), false);
-	assert.equal(Object.hasOwn(message.content[1], "index"), false);
+	assert.equal(Object.hasOwn(second, "partialJson"), false);
+	assert.equal(Object.hasOwn(second, "index"), false);
 });
 
 test("a turn without partial messages is replayed from the assistant frame", async () => {
@@ -878,7 +880,7 @@ test("drift alarm: the installed pi's own preamble is one of PI_STOCK_PREAMBLES,
 	};
 	const input = { selectedTools: ["read", "bash"], toolSnippets: { read: "Read files", bash: "Run commands" }, cwd: "/x" };
 	const installed = mod.buildSystemPromptSections(input).preamble;
-	assert.ok(PI_STOCK_PREAMBLES.includes(installed), `pi's preamble is now: ${installed}`);
+	assert.ok(installed !== undefined && PI_STOCK_PREAMBLES.includes(installed), `pi's preamble is now: ${installed}`);
 	assert.equal(mod.buildSystemPromptSections({ ...input, customPrompt: "Mine." }).preamble, "Mine.");
 	const original = mod.buildSystemPrompt(input);
 	assert.equal(await sentPrompt(sectioned(mod.buildSystemPromptSections(input))), original.slice(original.indexOf("<tools>")));

@@ -14,7 +14,9 @@ import {
 	readTeamDefaults,
 	teamDefaultsPath,
 	writeTeamDefaults,
+	type TeamDefaultsState,
 } from "./team-defaults.ts";
+import { at } from "./tests/at.ts";
 
 /** The pinned contract, byte for byte as the Settings side writes it. */
 const CONTRACT = `{"version":1,
@@ -26,7 +28,7 @@ const tempDir = () => fs.mkdtempSync(path.join(os.tmpdir(), "pi-subagents-team-d
 
 test("team-defaults.ts imports only node built-ins and the Claude catalog (which imports nothing), so Sova's server can import it", () => {
 	const source = fs.readFileSync(fileURLToPath(new URL("./team-defaults.ts", import.meta.url)), "utf8");
-	const specifiers = [...source.matchAll(/^import\s[^;]*?from\s+"([^"]+)"/gm)].map((m) => m[1]);
+	const specifiers = [...source.matchAll(/^import\s[^;]*?from\s+"([^"]+)"/gm)].map((m) => m[1] ?? "");
 	assert.ok(specifiers.length > 0);
 	for (const s of specifiers) if (s !== "../claude-code/catalog.ts") assert.match(s, /^node:/, `${s} is not a node built-in`);
 	const catalog = fs.readFileSync(fileURLToPath(new URL("../claude-code/catalog.ts", import.meta.url)), "utf8");
@@ -73,8 +75,8 @@ test("strict: every error is reported, none is repaired, and no value comes back
 	const clash = parseTeamDefaults({ version: 1, monitor: { role: "COORDINATOR" } });
 	assert.equal(clash.ok, false);
 	assert.match(!clash.ok ? clash.errors.join() : "", /monitor\.role: must differ from coordinator\.role/);
-	assert.match((parseTeamDefaults("{not json") as { errors: string[] }).errors[0], /^not valid JSON/);
-	assert.match((parseTeamDefaults([]) as { errors: string[] }).errors[0], /must be an object/);
+	assert.match(at((parseTeamDefaults("{not json") as { errors: string[] }).errors, 0), /^not valid JSON/);
+	assert.match(at((parseTeamDefaults([]) as { errors: string[] }).errors, 0), /must be an object/);
 	assert.match((parseTeamDefaults({ version: 1, coordinator: { instructions: "a\u0007b" } }) as { errors: string[] }).errors.join(), /control characters/);
 	assert.ok(parseTeamDefaults({ version: 1, coordinator: { instructions: "line one\n\tline two" } }).ok, "instructions keep newlines and tabs");
 });
@@ -124,16 +126,21 @@ test("defaultAgentDir follows PI_CODING_AGENT_DIR with ~ expansion, else ~/.pi/a
 test("a saved enabled is accepted when boolean and ignored: it is not part of the value, and false turns nothing off", () => {
 	const parsed = parseTeamDefaults({ version: 1, coordinator: { enabled: false }, monitor: { enabled: false } });
 	assert.ok(parsed.ok, JSON.stringify(parsed));
-	assert.deepEqual(parsed.value, parseTeamDefaults({ version: 1, coordinator: {}, monitor: {} }).value, "the same value as without the key");
+	const plain = parseTeamDefaults({ version: 1, coordinator: {}, monitor: {} });
+	assert.ok(plain.ok, JSON.stringify(plain));
+	assert.deepEqual(parsed.value, plain.value, "the same value as without the key");
 	assert.equal("enabled" in parsed.value.coordinator || "enabled" in parsed.value.monitor, false);
 	assert.equal(parsed.value.monitor.usage.enabled, true, "the usage pause's own switch stays");
-	assert.equal(parseTeamDefaults({ version: 1, monitor: { usage: { enabled: false } } }).ok && parseTeamDefaults({ version: 1, monitor: { usage: { enabled: false } } }).value?.monitor.usage.enabled, false);
+	const usageOff = parseTeamDefaults({ version: 1, monitor: { usage: { enabled: false } } });
+	assert.ok(usageOff.ok, JSON.stringify(usageOff));
+	assert.equal(usageOff.value.monitor.usage.enabled, false);
 });
 
 const chat = { backend: "pi" as const, model: "test/model", effort: "high" as const };
 
 test("effectiveTeamDefaults always gives a full value: no settings or malformed ones put both roles on the chat's own model with the built-ins", () => {
-	for (const state of [{ state: "absent", file: "/a/team-defaults.json" } as const, { state: "malformed", file: "/a/t.json", errors: ["x: bad"] } as const]) {
+	const states: TeamDefaultsState[] = [{ state: "absent", file: "/a/team-defaults.json" }, { state: "malformed", file: "/a/t.json", errors: ["x: bad"] }];
+	for (const state of states) {
 		const now = effectiveTeamDefaults(state, chat);
 		assert.equal(now.chatsOwn, true, state.state);
 		assert.deepEqual(now.value.coordinator, { ...defaultTeamDefaults().coordinator, primary: chat, fallback: null });

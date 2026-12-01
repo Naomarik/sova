@@ -14,6 +14,7 @@ import { FakeWorkerHost } from "./tests/fake-worker-host.ts";
 import { NO_WORKER_HOST } from "./worker-host.ts";
 import { WORKER_MANIFEST_ENTRY_TYPE } from "./registry.ts";
 import { profileOff } from "./tests/profile-off.ts";
+import { at } from "./tests/at.ts";
 
 const NO_POLICY_FILE = path.join(os.tmpdir(), "subagents-tests-absent-policy.json");
 const OWNER = { sessionId: "owner-1", path: "/sessions/owner-1.jsonl" };
@@ -265,7 +266,7 @@ test("after a reload, every inbox is folded from disk: a live member is woken fo
 		await until(() => file.entries.filter((e) => e.customType === WORKER_MANIFEST_ENTRY_TYPE && e.data.ref).length >= 2, "the refs");
 		const sent = host.get(devChat).sends.length;
 		await first.shutdown();
-		assert.equal(readMemberItems(devDir)[0].listedAt, undefined, "never listed before the reload");
+		assert.equal(at(readMemberItems(devDir), 0).listedAt, undefined, "never listed before the reload");
 		// While no parent is there: dev finishes its task (it runs on inbox-aware code), qa's process ends.
 		writeInboxCaps(devDir);
 		host.turn(devChat, { user: "build", reply: "built", key: `${host.starts[1]!.key}:task#1` });
@@ -299,7 +300,8 @@ test("a member that settles with inbox items waiting reports its own final answe
 		m.start();
 		await m.call("team_create", { name: "Crew", objective: "Ship", members: [{ role: "dev", prompt: "build" }, { role: "qa", prompt: "test" }] });
 		await until(() => host.starts.length === 4, "the starts"); // Sova's coordinator (ag_01), dev, qa, its monitor (ag_04)
-		const [coordinatorDir, qaDir] = [0, 2].map((i) => decodeMemberContext(host.starts[i]!.spec.env[MEMBER_ENV])!.dir);
+		const dirOf = (i: number) => decodeMemberContext(host.starts[i]!.spec.env[MEMBER_ENV])!.dir;
+		const [coordinatorDir, qaDir] = [dirOf(0), dirOf(2)];
 		const devChat = host.get("ag_02").ref.chatId;
 		host.state(devChat, { status: "running" });
 		const id = requestId();
@@ -310,7 +312,7 @@ test("a member that settles with inbox items waiting reports its own final answe
 		host.turn(devChat, { user: "build", reply: "built it", key: `${host.starts[1]!.key}:task` });
 		// Its report goes to Sova's coordinator, never to the main chat.
 		const report = () => readMemberItems(coordinatorDir).find((i) => i.kind === "report" && i.body.includes("ag_02"));
-		await until(report, "dev's report to the coordinator");
+		await until(() => report() !== undefined, "dev's report to the coordinator");
 		assert.match(report()!.body, /built it/, "its final answer, not an empty new task");
 		assert.equal(m.completions().some((c) => c[0].content.includes("ag_02")), false);
 		await until(() => host.get(devChat).sends.length === 1, "the list after the turn");

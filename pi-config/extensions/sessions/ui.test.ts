@@ -6,6 +6,13 @@ import { SessionsOverlay, type SessionsOverlayOptions } from "./ui.ts";
 import type { SessionView } from "./state.ts";
 import type { WorkerEntry } from "./schema.ts";
 
+/** xs[i], failing the test when it is missing. */
+function at<T>(xs: readonly T[], i: number): T {
+  const v = xs.at(i);
+  if (v === undefined) assert.fail(`no item ${i} (length ${xs.length})`);
+  return v;
+}
+
 const theme = { fg: (_: string, text: string) => text, bg: (_: string, text: string) => text } as Theme;
 const ansi = { fg: (_: string, text: string) => `\x1b[36m${text}\x1b[39m`, bg: (_: string, text: string) => `\x1b[44m${text}\x1b[49m` } as Theme;
 const strip = (line: string) => stripTerminalSequences(line);
@@ -80,7 +87,7 @@ test("default footer hints and title tallies", () => {
     view("c", { unseen: true }), view("d", { group: "unreachable", stale: true })], "Live · local");
   const out = lines(160);
   assert.equal(out[0], "Sessions · 3 live · ●1 ⚑1 ✦1 unseen · Live · local");
-  assert.match(out[1], /^Search: /);
+  assert.match(at(out, 1), /^Search: /);
   assert.match(out.at(-1)!, /^↑↓ select · ←→ workers · Tab detail · Enter focus · Esc close · 1\/4$/);
 });
 
@@ -293,7 +300,7 @@ test("unseen dot is rendered for unseen rows only, never for self", () => {
   ui.update([view("new", { unseen: true }), view("old"), view("me", { self: true, unseen: true })], "connected");
   const dotted = text().split("\n").filter(line => line.includes("•"));
   assert.equal(dotted.length, 1);
-  assert.match(dotted[0], /new •/);
+  assert.match(at(dotted, 0), /new •/);
   const accent = setup(30, { fg: (c: string, s: string) => c === "accent" ? `\x1b[35m${s}\x1b[39m` : s, bg: (_: string, s: string) => s } as Theme);
   accent.ui.update([view("new", { unseen: true })], "connected");
   assert.ok(accent.ui.render(90).join("\n").includes("\x1b[35m •\x1b[39m"));
@@ -315,11 +322,11 @@ test("height ≤2 falls back to the selected row only", () => {
     size.height = height;
     const out = ui.render(60).map(strip);
     assert.equal(out.length, 1);
-    assert.match(out[0], /^>● b|^>○ b/);
+    assert.match(at(out, 0), /^>● b|^>○ b/);
   }
   ui.handleInput(right);
   ui.handleInput(down);
-  assert.match(strip(ui.render(60)[0]), /^> +└ ● wk/);
+  assert.match(strip(at(ui.render(60), 0)), /^> +└ ● wk/);
   size.height = 0;
   assert.deepEqual(ui.render(60), []);
 });
@@ -398,8 +405,8 @@ test("focus propagates to Input, invalidate uses current theme, refresh on chang
   assert.ok(!ui.render(100).join("").includes(CURSOR_MARKER));
   color = "\x1b[32m";
   ui.invalidate();
-  assert.ok(ui.render(100)[0].includes(color));
-  assert.ok(!ui.render(100)[0].includes("\x1b[31m"));
+  assert.ok(at(ui.render(100), 0).includes(color));
+  assert.ok(!at(ui.render(100), 0).includes("\x1b[31m"));
   ui.handleInput("\t");
   assert.equal(refreshes(), 2);
 });

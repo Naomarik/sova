@@ -244,7 +244,7 @@ export default function (pi: ExtensionAPI) {
 					else if (d.action === "cancel" && d.nudge) active.delete(d.nudge.id);
 				} else if (msg.role === "user") {
 					const m = TAG_RE.exec(messageText(msg.content));
-					if (m) active.delete(m[1]);
+					if (m) active.delete(m[1]!);
 				}
 			} else if (e.type === "custom" && e.customType === CANCEL_TYPE) {
 				const id = (e.data as { id?: string } | undefined)?.id;
@@ -323,7 +323,7 @@ export default function (pi: ExtensionAPI) {
 		const text = messageText(msg.content);
 		const j = JOB_TAG_RE.exec(text);
 		if (j && jobs) {
-			for (const id of j[1].split(",")) {
+			for (const id of j[1]!.split(",")) {
 				if (!jobFiring.delete(id)) continue;
 				try {
 					markCardDone(jobs.dir, jobs.sessionId, id, "sent");
@@ -336,7 +336,7 @@ export default function (pi: ExtensionAPI) {
 		}
 		if (!firing.size) return;
 		const m = TAG_RE.exec(text);
-		if (m && firing.delete(m[1])) publish();
+		if (m && firing.delete(m[1]!)) publish();
 	});
 	// A job stopped from Sova costs no reply: the chat reads it at the start of its next run.
 	pi.on("before_agent_start", async () => {

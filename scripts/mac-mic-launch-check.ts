@@ -28,6 +28,14 @@ import { bundleOf, runningPid } from "./mac-app";
 
 const EXE = process.argv[2] === "--browser" ? process.argv[3]! : "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const MAC_APP = resolve(import.meta.dirname, "mac-app.ts");
+/** The Bun this check runs on (`bun scripts/mac-mic-launch-check.ts`): the few calls it makes. */
+const Bun = (globalThis as unknown as {
+  Bun: {
+    serve(o: { port: number; hostname: string; fetch(r: Request): Response | Promise<Response> }): { port: number; stop(force?: boolean): Promise<void> | void };
+    file(path: string): Blob;
+    sleep(ms: number): Promise<void>;
+  };
+}).Bun;
 const ICON = resolve(import.meta.dirname, "..", "public", "icons", "pwa-512.png");
 /** How long the page waits on getUserMedia before it reports it pending; the launch's limit adds to it. */
 const PENDING_MS = 8000;

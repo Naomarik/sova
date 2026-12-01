@@ -299,10 +299,10 @@ test("thread down: notify returns at once while the thread hangs or throws, and 
   f.deps.create = (root, text, title) => (hang ? new Promise(() => {}) : create(root, text, title));
   f.deps.timeoutMs = 50;
   const t = new MergeThread(f.deps);
-  const started = performance.now();
   t.notify("/p", queued("mq_1"));
   t.notify("/p", queued("mq_2"));
-  assert.ok(performance.now() - started < 20, "notify never waits on the thread");
+  // Back from notify while both starts still hang: neither has given up yet, so notify waited on neither.
+  assert.equal(f.logs.filter((l) => /starting the thread took longer/.test(l)).length, 0, "notify never waits on the thread");
   await t.idle("/p");
   assert.equal(f.created.length, 0);
   assert.equal(f.logs.filter((l) => /starting the thread took longer/.test(l)).length, 2, "each hung start gives up on its own");

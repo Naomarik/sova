@@ -22,7 +22,7 @@ const sleeper = () => spawn(process.execPath, ["-e", "setTimeout(() => {}, 30000
 
 test("priority.ts imports only node built-ins, so Sova's server can import it", () => {
 	const source = fs.readFileSync(fileURLToPath(new URL("./priority.ts", import.meta.url)), "utf8");
-	const specifiers = [...source.matchAll(/^import\s[^;]*?from\s+"([^"]+)"/gm)].map((m) => m[1]);
+	const specifiers = [...source.matchAll(/^import\s[^;]*?from\s+"([^"]+)"/gm)].map((m) => m[1] ?? "");
 	assert.ok(specifiers.length > 0);
 	for (const s of specifiers) assert.match(s, /^node:/, `${s} is not a node built-in`);
 });

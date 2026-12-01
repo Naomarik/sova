@@ -16,6 +16,7 @@
 // of this repo; the Pi runtime is always the installed one.
 // Exit: 0 all requested checks passed; 1 a check failed; 2 harness passed but /team checks are
 // BLOCKED because the team API/workspace is not implemented yet (never reported as a pass).
+import "../../claude-code/tests/hermetic-env.mjs"; // first: a throwaway home, never the real ~/.pi/agent (the TUI gets its own below)
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";

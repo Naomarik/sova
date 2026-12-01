@@ -261,7 +261,16 @@ tmp, and a host TCP relay to the proxy socket lives until that socket is gone.
 
 ```sh
 cd pi-config/extensions/sandbox && node --test tests/*.unit.test.ts tests/unit/*.test.ts
+cd pi-config/extensions/sandbox && node tests/run.mjs && node tests/broken-profile.mjs
 ```
+
+The red-team suites (`tests/run.mjs`) run on a throwaway home, never the user's (`tests/redteam-home.mjs`,
+imported first by every suite): in `/var/tmp`, not `/tmp`, which the sandbox replaces with the session tmp,
+and seeded with a sentinel at every `~` path the policy hides, so a probe of one is never aimed at nothing.
+It keeps the host's user bus, ssh-agent and docker sockets, which the suites prove the sandbox cuts off.
+Each write probe checks from the host that the folder it aims at exists (`absentOnHost`), each read probe
+that its file does (`presentOnHost`). `tests/broken-profile.mjs` proves the suites have teeth: run through a
+`bwrap` that breaks the profile (the root writable; the hides dropped), they must fail, naming the cases.
 
 No model requests. `tools.unit.test.ts` includes one run through the real bwrap backend when
 `/usr/bin/bwrap` exists; `tests/unit/darwin-seatbelt.unit.test.ts` runs real `sandbox-exec` on

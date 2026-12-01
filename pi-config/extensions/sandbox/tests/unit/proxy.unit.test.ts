@@ -178,7 +178,7 @@ test("local (off by default): exactly one loopback host:port, re-admitted on eve
 	// The port now belongs to another copy (B reused it), or the identity can't be read: refused, no request.
 	for (const state of ["changed", "throws"] as const) {
 		identity = state;
-		const before = counts.own;
+		const before: number = counts.own;
 		assert.match(await get(socket, ownPort), /^HTTP\/1\.1 403/, state);
 		assert.equal(counts.own, before, `${state}: no request reaches the port`);
 	}

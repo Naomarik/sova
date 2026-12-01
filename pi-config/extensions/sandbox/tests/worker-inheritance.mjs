@@ -9,7 +9,7 @@ import { existsSync, readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { makeSuite, ok, eq } from "./kit.mjs";
 import {
-	EXT_ENTRY, PI_CONFIG, cleanupAll, confinedCheck, jiti, makeBus, makeFixture, openSession, rand, sha,
+	EXT_ENTRY, PI_CONFIG, cleanupAll, confinedCheck, jiti, makeBus, makeFixture, openSession, rand, sha, absentOnHost
 } from "./harness.mjs";
 
 const SUBAGENTS_DIR = path.join(PI_CONFIG, "extensions/subagents");
@@ -119,7 +119,7 @@ if (!existsSync(EXT_ENTRY)) {
 			ok(r1.isError, "write tool refuses");
 			const r2 = await s.bash(`touch '${victim}'`);
 			ok(r2.isError, "bash is denied");
-			ok(!existsSync(victim), "host-side: absent");
+			absentOnHost(victim, "host-side: absent");
 		} finally {
 			await s.dispose().catch(() => {});
 		}
@@ -189,7 +189,7 @@ if (plumbing) {
 				ok(w.isError, "worker write outside cwd refused");
 				const b = await worker.bash(`touch '${victim}'`);
 				ok(b.isError, "worker bash outside cwd denied");
-				ok(!existsSync(victim), "host-side: absent");
+				absentOnHost(victim, "host-side: absent");
 			} finally {
 				await worker.dispose().catch(() => {});
 			}

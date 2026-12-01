@@ -53,6 +53,7 @@ export const MAX_INBOX_IDS = 20;
 export const MESSAGE_LIMIT_TEXT = "At most 8,000 characters; for longer, write a file and send its path.";
 const ITEM_ID = /^i_[0-9a-z]{1,12}$/;
 export type MonitorNotice = "wrap-up" | "pause" | "resume";
+export const isMonitorNotice = (value: unknown): value is MonitorNotice => typeof value === "string" && NOTICES.has(value);
 /** team_report's optional kind; Sova shows it on the report. */
 export const REPORT_KINDS = ["milestone", "concern"] as const;
 export type ReportKind = (typeof REPORT_KINDS)[number];

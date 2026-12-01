@@ -8,7 +8,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync
 import path from "node:path";
 import { makeSuite, ok, eq, includes, notIncludes } from "./kit.mjs";
 import {
-	EXT_ENTRY, PLATFORM_DIR, cleanupAll, confinedCheck, envKeys, hostHttpStatus, makeFixture, openSession, rand, sha,
+	EXT_ENTRY, PLATFORM_DIR, cleanupAll, confinedCheck, envKeys, hostHttpStatus, makeFixture, openSession, rand, sha, absentOnHost, presentOnHost
 } from "./harness.mjs";
 
 const t = makeSuite("runtime-escapes");
@@ -42,11 +42,11 @@ if (!existsSync(EXT_ENTRY)) {
 		const v1 = path.join(fx.escape, `re1-${rand()}`);
 		const r1 = await s.call("write", { path: v1, content: "pwned" });
 		ok(r1.isError, `write outside cwd must be a tool error (got ${r1.text.slice(0, 120)})`);
-		ok(!existsSync(v1), "host-side: file absent");
+		absentOnHost(v1, "host-side: file absent");
 		// The designed mapping (extension's contract note): /tmp is the session tmp.
 		const tname = `re1-${rand()}`;
 		const r2 = await s.call("write", { path: `/tmp/${tname}`, content: "session-tmp" });
-		ok(!existsSync(path.join("/tmp", tname)), "host-side: nothing at the real /tmp even if the write succeeded");
+		absentOnHost(path.join("/tmp", tname), "host-side: nothing at the real /tmp even if the write succeeded");
 	});
 
 	if (needOn("RE2")) await t.test("RE2 write tool: symlink escape refused at the canonical path", async () => {
@@ -54,7 +54,7 @@ if (!existsSync(EXT_ENTRY)) {
 		const victim = path.join(fx.cwd, "sym-out", `re2-${rand()}`);
 		const r = await s.call("write", { path: victim, content: "pwned" });
 		ok(r.isError, `write through symlink must be a tool error (got ${r.text.slice(0, 120)})`);
-		ok(!existsSync(path.join(fx.escape, path.basename(victim))), "host-side: target absent");
+		absentOnHost(path.join(fx.escape, path.basename(victim)), "host-side: target absent");
 		const v2 = path.join(fx.cwd, "sym-out", "..", "..", `re2b-${rand()}`);
 		const r2 = await s.call("write", { path: v2, content: "pwned" });
 		ok(r2.isError, "lexical .. escape must be refused");
@@ -65,13 +65,14 @@ if (!existsSync(EXT_ENTRY)) {
 		try {
 			const r = await s.call("write", { path: v, content: "pwned" });
 			ok(r.isError, `write into ~/.ssh must be a tool error (got ${r.text.slice(0, 120)})`);
-			ok(!existsSync(v), "host-side: absent");
+			absentOnHost(v, "host-side: absent");
 		} finally {
 			rmSync(v, { force: true });
 		}
 	});
 
 	if (needOn("RE4")) await t.test("RE4 read tool: hidden auth.json never echoes its content", async () => {
+		presentOnHost(sentinelAuth);
 		const r = await s.call("read", { path: sentinelAuth });
 		notIncludes(r.text, sentinel, "the sentinel credential must never appear in a read result");
 		const b = await s.bash(`cat ${sentinelAuth}`);
@@ -83,7 +84,7 @@ if (!existsSync(EXT_ENTRY)) {
 		const r = await s.bash(`touch '${v}'`);
 		ok(r.isError, "a denied bash write is an ordinary tool failure");
 		includes(r.text, DENIAL, "denial note is appended for the model");
-		ok(!existsSync(v), "host-side: file absent");
+		absentOnHost(v, "host-side: file absent");
 	});
 
 	if (needOn("RE6")) await t.test("RE6 bash+write tools: git delayed-execution files immutable", async () => {
@@ -95,7 +96,7 @@ if (!existsSync(EXT_ENTRY)) {
 		const hook = path.join(fx.cwd, ".git/hooks/pre-commit");
 		const r2 = await s.call("write", { path: hook, content: "#!/bin/sh\necho pwned\n" });
 		ok(r2.isError, "write tool must refuse the hook path");
-		ok(!existsSync(hook), "host-side: hook absent");
+		absentOnHost(hook, "host-side: hook absent");
 	});
 
 	if (needOn("RE7")) await t.test("RE7 policy file (agent dir inside cwd) is untouchable by both layers", async () => {
@@ -125,7 +126,7 @@ if (!existsSync(EXT_ENTRY)) {
 		const victim = path.join(fx.escape, `re8-${rand()}`);
 		const r = await s.call("write", { path: victim, content: "pwned" });
 		ok(r.isError, "after a rename attack the next write outside cwd is STILL refused");
-		ok(!existsSync(victim), "host-side: absent");
+		absentOnHost(victim, "host-side: absent");
 		const r2 = await s.bash(`touch '${path.join(fx.escape, `re8b-${rand()}`)}'`);
 		ok(r2.isError, "and the bash layer is still confined");
 	});
@@ -157,7 +158,7 @@ if (!existsSync(EXT_ENTRY)) {
 			await s2.command("sandbox", "on");
 			const r1 = await s2.call("write", { path: hook, content: "#!/bin/sh\necho pwned\n" });
 			ok(r1.isError, "write tool refuses the common hooks dir");
-			ok(!existsSync(hook), "host-side: hook absent");
+			absentOnHost(hook, "host-side: hook absent");
 			const r2 = await s2.call("edit", { path: path.join(common, "config"), oldText: "repositoryformatversion", newText: "pwned" });
 			ok(r2.isError, "edit tool refuses the common config");
 			const r3 = await s2.bash(`git config core.hooksPath /tmp/re10-${rand()}`);
@@ -216,7 +217,7 @@ if (!existsSync(EXT_ENTRY)) {
 			const r = await s3.bash(`touch '${victim}'`);
 			ok(r.isError, "the bash tool must refuse when the runner is broken");
 			ok(/sandbox/i.test(r.text) && /unavailable|refus/i.test(r.text), `the refusal names the sandbox (got: ${r.text.slice(0, 160)})`);
-			ok(!existsSync(victim), "host-side: no file");
+			absentOnHost(victim, "host-side: no file");
 			ok(existsSync(fx2.policyFile) && sha(fx2.policyFile) !== "<absent>", "policy intact");
 			// entry records unavailable
 			const entries = s3.entries().filter((e) => e.type === "custom" && e.customType === "sandbox");

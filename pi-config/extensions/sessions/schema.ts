@@ -541,7 +541,10 @@ export function fit(record: LiveRecord, budget = RECORD_BUDGET): LiveRecord {
       return bytes(record) <= budget;
     };
     if (stripUsage(true)) return record;
-    for (let i = p.workers.length - 1; i >= 0 && bytes(record) > budget; i--) if (settledWorker(p.workers[i])) p.workers.splice(i, 1);
+    for (let i = p.workers.length - 1; i >= 0 && bytes(record) > budget; i--) {
+      const w = p.workers[i];
+      if (w && settledWorker(w)) p.workers.splice(i, 1);
+    }
     if (bytes(record) <= budget || stripUsage(false)) return record;
     while (p.workers.length && bytes(record) > budget) p.workers.pop();
   } catch { /* never throw from a writer path */ }

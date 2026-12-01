@@ -17,6 +17,7 @@ import { TeamModal } from "./team-modal.ts";
 import type { TeamHost } from "./team-modal.ts";
 import type { MemberState, TeamAction, TeamMemberView, TeamView } from "./teams.ts";
 import type { Worker } from "./contracts.ts";
+import { at, defined } from "./tests/at.ts";
 import { registerSubagents } from "./index.ts";
 import { BACKEND_DIALOG_EVENT } from "./contracts.ts";
 import { profileOff } from "./tests/profile-off.ts";
@@ -71,7 +72,7 @@ function makeWorker(p: Record<string, unknown> = {}) {
 		isFinished(this: { status: string }) {
 			return this.status === "done" || this.status === "error" || this.status === "killed";
 		},
-		isSettled(this: { status: string }) {
+		isSettled(this: { status: string; isFinished(): boolean }) {
 			return this.isFinished() || this.status === "waiting";
 		},
 	};
@@ -85,6 +86,7 @@ function makeMember(p: Record<string, unknown> = {}): TeamMemberView {
 		workerId: (p.workerId as string) ?? "ag_01",
 		role: (p.role as string) ?? "builder",
 		ownedPaths: (p.ownedPaths as string[]) ?? [],
+		orchestrator: (p.orchestrator as boolean) ?? false,
 		backend: (p.backend as string) ?? "pi",
 		model: p.model as string | undefined,
 		groupId: (p.groupId as string) ?? "run_01",
@@ -272,7 +274,7 @@ test("teams pane keeps the selected team visible (windowing)", () => {
 	for (let i = 1; i <= 11; i++) {
 		modal.handleInput(UP);
 		lines = modal.render(100);
-		assert.ok(body().some((l) => l.includes(WORDS[11 - i])), `step ${i}: selected ${WORDS[11 - i]} must stay visible`);
+		assert.ok(body().some((l) => l.includes(at(WORDS, 11 - i))), `step ${i}: selected ${at(WORDS, 11 - i)} must stay visible`);
 	}
 	assert.ok(body().some((l) => l.includes("alpha")));
 	assert.ok(!body().some((l) => l.includes("lima")));
@@ -289,7 +291,7 @@ test("members pane keeps the selected member visible (windowing)", () => {
 	for (let i = 1; i <= 11; i++) {
 		modal.handleInput(DOWN);
 		lines = modal.render(100);
-		assert.ok(body().some((l) => l.includes(WORDS[i])), `step ${i}: selected ${WORDS[i]} must stay visible`);
+		assert.ok(body().some((l) => l.includes(at(WORDS, i))), `step ${i}: selected ${at(WORDS, i)} must stay visible`);
 	}
 	assert.ok(body().some((l) => l.includes("lima")));
 	assert.ok(!body().some((l) => l.includes("alpha")));
@@ -811,9 +813,10 @@ test("wrap cache: theme changes recolor labels and bodies without re-wrapping", 
 		["▸ TASK", "accent"],
 		["▸ NEW INSTRUCTIONS", "warning"],
 		["↳ failed", "error"],
-	]) {
-		assert.ok(before.some((line) => line.includes(`\x1b[${colors[color]}m`) && line.includes(text)));
-		assert.ok(after.some((line) => line.includes(`\x1b[${colors[color]! + 60}m`) && line.includes(text)));
+	] as const) {
+		const code = defined(colors[color], color);
+		assert.ok(before.some((line) => line.includes(`\x1b[${code}m`) && line.includes(text)));
+		assert.ok(after.some((line) => line.includes(`\x1b[${code + 60}m`) && line.includes(text)));
 	}
 	for (const line of after) assert.equal(visibleWidth(line), 120);
 });

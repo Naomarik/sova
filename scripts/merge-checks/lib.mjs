@@ -7,9 +7,10 @@
 // check with nothing to do exits 0 and writes `{passed: 0, failed: 0, skipped: "<why>"}`. SOVA_MERGE_PICKED=1 (or
 // --picked): the merge thread picked this check for the change, so a check that runs only when triggered runs anyway.
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync, linkSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
+import { existsSync, linkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
+import { dropChatEnv } from "../test-env.mjs";
 
 /** The value after `name` in argv, else `fallback`. */
 export function opt(argv, name, fallback = null) {
@@ -106,6 +107,34 @@ export function expandArgs(argv, cwd) {
     const hits = names.filter((n) => n.startsWith(pre) && n.endsWith(post) && n.length >= pre.length + post.length).sort();
     return hits.length ? hits.map((n) => (d === "." ? n : `${d}/${n}`)) : [a];
   });
+}
+
+/** What names a real directory of the user's (an agent dir, a Claude login, XDG roots, the device's identity) or points git at a
+ *  repository: never passed to an extension suite. The same list pi-config's claude-code/tests/hermetic-env.mjs drops. */
+export const SUITE_DROPPED_ENV = [
+  "PI_CODING_AGENT_DIR", "PI_AGENT_DIR", "PI_SESSIONS_DIR", "CLAUDE_CONFIG_DIR", "SOVA_EXTENSIONS_FILE",
+  "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME",
+  "SOVA_DEVICE_ID", "SOVA_MESH_IDENTITY", "SOVA_CLAUDE_ACCOUNTS_DEV",
+  "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_NAMESPACE", "GIT_PREFIX",
+  // Inherited from a node --test above us, it makes a suite skip every file and pass.
+  "NODE_TEST_CONTEXT",
+];
+
+/** A fresh throwaway home for one extension suite, and none of a chat's own variables (scripts/test-env.mjs), in the ENVIRONMENT the suite starts with (Bun reads HOME once, at start,
+ *  so an in-process change is too late for it): `<root>/home` with an empty `.pi/agent` and `.claude`, SOVA_TEST_HOME the
+ *  root (hermetic-env.mjs then keeps this home rather than making another), git's search stopped at the root. → { env, root,
+ *  remove } */
+export function suiteHome(from = process.env, base = tmpdir()) {
+  const root = realpathSync(mkdtempSync(join(base, "sova-ext-home-")));
+  const home = join(root, "home");
+  mkdirSync(join(home, ".pi", "agent"), { recursive: true, mode: 0o700 });
+  mkdirSync(join(home, ".claude"), { recursive: true, mode: 0o700 });
+  const env = { ...from, HOME: home, USERPROFILE: home, SOVA_TEST_HOME: root };
+  for (const name of SUITE_DROPPED_ENV) delete env[name];
+  // Nor the chat it was started from (the merge thread is one): its socket, session, team membership, wake and job dirs.
+  dropChatEnv(env);
+  env.GIT_CEILING_DIRECTORIES = [root, dirname(root), ...(from.GIT_CEILING_DIRECTORIES ?? "").split(":")].filter((d) => d && d !== "/").join(":");
+  return { env, root, remove: () => rmSync(root, { recursive: true, force: true }) };
 }
 
 /** The pi-config extensions a change touches, by folder name, sorted. */

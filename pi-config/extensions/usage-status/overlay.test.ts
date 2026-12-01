@@ -10,7 +10,9 @@ process.env.PI_CODING_AGENT_DIR = agent;
 after(() => rmSync(agent, { recursive: true, force: true }));
 // Bun's module mocks cover runtime imports (bundler plugins do not reliably resolve
 // this transitive bare package in the named-test runner).
-const { mock } = await import("bun:test");
+// No Bun types in this repo: the one call used, typed here.
+type BunTest = { mock: { module(id: string, factory: () => Record<string, unknown>): void } };
+const { mock } = (await import("bun:test" as string)) as BunTest;
 const now = Date.now();
 const cache = {
  fetchedAt: now, nextFetchAt: now + 150_000, errors: {},

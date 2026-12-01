@@ -84,6 +84,8 @@ Paths in "Where" are under `server/`.
 | P48 auth-lock-path | semantic | `PiAuthStore.lockSpecs` (sync/logins-stores.ts), `lockDirOf` (sync/logins-stores.ts), `PiAuthStore.writeTarget` (sync/logins-stores.ts) | `FileAuthStorageBackend.acquireLockSyncWithRetry`, `FileAuthStorageBackend.acquireLockAsync`, `AuthStorage.modify`, `proper-lockfile realpath` | pi exports a credential write under its own lock; the given path's lock goes once no pi through 1.5.0 writes here (every chat reloaded, the terminal on 1.5.1 or later) |
 | P49 session-id-in-file-name | semantic | `idOf` (sessions-index.ts), `mintSessionId` (harness/pi/state.ts), `forkSessionFile` (harness/pi/fork.ts) | `SessionManager.create`, `SessionManager.forkFrom`, `SessionManager.inMemory`, `SessionManager.getSessionId` | never while Sova reads a session's id from its file name; a manifest-per-conversation would retire it |
 | P50 relocated-session-file | semantic | `relocateConversation` (harness/pi/relocate.ts), `relocateHome` (transport/relocate.ts) | `SessionManager.open`, `SessionManager.getSessionId`, `SessionManager.getCwd`, the `session` header's `cwd`, `id` and `parentSession` | pi offers a way to reopen a session in another folder (and under another id) without editing its file |
+| P51 registry-runtime-field | private-read | `runtimeOf` (../pi-config/extensions/llm-inflight/runtime.ts), `instrument` (../pi-config/extensions/llm-inflight/index.ts) | `ModelRegistry.runtime` (TypeScript-private), `ExtensionContext.modelRegistry`, `AgentSession._buildRuntime` | pi gives an extension its session's ModelRuntime, or a hook that observes every model call |
+| P52 runtime-instance-wrap | monkey-patch | `instrumentModelRuntime` (../pi-config/extensions/llm-inflight/runtime.ts), `getModelRuntime` (harness/pi/open.ts), `instrument` (../pi-config/extensions/llm-inflight/index.ts) | `ModelRuntime.stream`, `ModelRuntime.streamSimple`, `ModelRuntime.complete`, `ModelRuntime.completeSimple`, `ModelRuntime.classify`, `ModelRuntime.generateImages`, `ModelRuntime.streamDeferred`, `ModelRuntime.cancelDeferred`, `createAgentSession`'s stream function, `ModelRegistry.complete` | pi offers a call observer on ModelRuntime (a start/end event per request) |
 | T1 scripted-model (test-only) | private-write | `ScriptedModel.attach` (harness/pi/testing/scripted-model.ts) | `AgentSession._modelRuntime`, `Agent.getApiKey`, `Agent.streamFunction` | pi offers a public test model hook |
 
 ## What each one relies on
@@ -367,6 +369,18 @@ Canary: `P49 session-id-in-file-name: create, an id minted in memory, and forkFr
 A conversation that moves to another device is rewritten outside pi (`relocateConversation`): its `session` header's `cwd` and `parentSession` (a Copy's `id` too, with the file renamed to `<timestamp>_<new id>.jsonl`) and the `data` of its `custom` entries, every other line kept byte for byte. pi then opens the file as it is: `SessionManager.open` takes the header's id and cwd as the session's, and the branch's entries are the same.
 
 Canary: `P50 relocated-session-file: a file whose header cwd and id were rewritten outside pi, renamed to the new id, opens with SessionManager.open under the new id and cwd, its branch intact`.
+
+### P51 registry-runtime-field
+
+An extension's `ctx.modelRegistry` is pi's `ModelRegistry`, a facade pi builds over the session's own `ModelRuntime` (`new ModelRegistry(this._modelRuntime)` in `AgentSession._buildRuntime`) and holds in a field TypeScript marks private, `runtime`. The llm-inflight extension reads that field (`runtimeOf`) to reach the runtime every call of the process goes through and instrument it (P52). If pi renames or hides the field, `runtimeOf` answers undefined, nothing is counted, and the extension marks its process degraded (its count says partial, never a silent 0).
+
+Canary: `P51 registry-runtime-field: an extension's ctx.modelRegistry is a ModelRegistry over the session's own runtime, held in its private runtime field`.
+
+### P52 runtime-instance-wrap
+
+`instrumentModelRuntime` replaces a live `ModelRuntime`'s `stream` and `streamSimple` (and `classify`, `generateImages`, `streamDeferred`, `cancelDeferred` where present) with own properties that call the original unchanged and count the call in flight. Sova's server does it to the one runtime it shares (`getModelRuntime`), the llm-inflight extension to the one behind `ctx.modelRegistry` (P51). It relies on the instance's methods being replaceable, on the session's stream function (`createAgentSession`) looking up `modelRuntime.streamSimple` at each request rather than holding the method, and on `complete`, `completeSimple` and `fetchDeferred` calling `this.stream*`, and `ModelRegistry`'s forwarding calling the runtime's, so each call is counted exactly once.
+
+Canary: `P52 runtime-instance-wrap: own-property wrappers over a live ModelRuntime's stream methods count every call once: a session's turn, completeSimple, and ctx.modelRegistry.complete`.
 
 ### T1 scripted-model (test-only)
 

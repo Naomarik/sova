@@ -78,8 +78,8 @@ function run(calls: unknown[], start: AlignDocument[] = []): { docs: AlignDocume
 	return { docs, last };
 }
 
-const throwsAlign = (fn: () => unknown, message: RegExp) =>
-	assert.throws(fn, (error: unknown) => error instanceof AlignError && message.test(error.message), `expected AlignError ${message}`);
+const throwsAlign = (fn: () => unknown, message: RegExp, why?: string) =>
+	assert.throws(fn, (error: unknown) => error instanceof AlignError && message.test(error.message), why ?? `expected AlignError ${message}`);
 
 test("create: a complete document with fresh ids, rev 1, derived status aligning, and a snapshot in details", () => {
 	const { last, docs } = run([{ ops: [CREATE] }]);
@@ -191,7 +191,7 @@ test("\"1 yes, 2 your rec\": decide one, accept the other, the third stays open 
 });
 
 test("ALIGN_OP_FIELDS is what applyAlignCall enforces: each op's minimal call applies, and each required field is required", () => {
-	const minimal: Record<AlignOpName, Record<string, unknown>> = {
+	const minimal: Record<(typeof ALIGN_OPS)[number], Record<string, unknown>> = {
 		create: { title: "t", summary: "s" },
 		import: { path: "/plans/plan.json" },
 		add: { findings: ["x"] },

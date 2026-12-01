@@ -52,6 +52,7 @@ function parseArgs(argv: string[]): Args {
   const flags = new Map<string, string | true>();
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
+    if (arg === undefined) break;
     if (arg === "--") { positionals.push(...argv.slice(i + 1)); break; }
     if (!arg.startsWith("-") || arg === "-") { positionals.push(arg); continue; }
     const eq = arg.indexOf("=");

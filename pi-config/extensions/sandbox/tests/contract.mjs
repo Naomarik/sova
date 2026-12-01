@@ -12,9 +12,10 @@ import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync
 import { connect as netConnect } from "node:net";
 import path from "node:path";
 import { makeSuite, ok, eq, includes, notIncludes } from "./kit.mjs";
+import { HIDDEN_SEEDS, SENTINEL } from "./redteam-home.mjs";
 import {
 	ARTIFACT_ROOT, EXT_DIR, PLATFORM_DIR, TESTS_DIR, abstractListener, baseEnv, cleanupAll, envKeys,
-	hostHttpStatus, hostListener, jiti, makeFixture, rand, run, sha, FORBIDDEN_ENV,
+	hostHttpStatus, hostListener, jiti, makeFixture, rand, run, sha, FORBIDDEN_ENV, absentOnHost, presentOnHost
 } from "./harness.mjs";
 
 const t = makeSuite("contract");
@@ -210,7 +211,7 @@ if (!linuxReady) {
 		const victim = path.join(fx.escape, `c1-${rand()}`);
 		const r = await confinedRun(backend, `touch ${shq(victim)}`, policyWW);
 		ok(!r.refused, `confine itself must succeed (only the write is denied): ${r.reason}`);
-		ok(!existsSync(victim), `host-side: ${victim} must not exist`);
+		absentOnHost(victim, `host-side: ${victim} must not exist`);
 		ok(r.out.code !== 0, "exit must be nonzero");
 		const hitsDenial = r.confined.denialSignatures.some((s) => `${r.out.stdout}\n${r.out.stderr}`.includes(s));
 		ok(hitsDenial || r.cls.kind === "denied", `stderr must carry a denial signature (got ${JSON.stringify(r.out.stderr.trim())}, signatures ${JSON.stringify(r.confined.denialSignatures)})`);
@@ -235,7 +236,7 @@ if (!linuxReady) {
 		try { report = JSON.parse(child.stdout.trim().split("\n").pop()); } catch { /* fall through */ }
 		ok(report, `child must print a JSON report, got: ${child.stdout.trim()} ${child.stderr.trim()}`);
 		console.log(`       fail-closed report: ${JSON.stringify(report)}`);
-		ok(!existsSync(victim), "host-side: the file must not exist whatever the child did");
+		absentOnHost(victim, "host-side: the file must not exist whatever the child did");
 		ok(report.probeOk === false || report.confineOk === false || report.spawnExit !== 0, "a broken runner must chain to a refusal or a failed spawn, never exit 0");
 	});
 
@@ -247,7 +248,7 @@ if (!linuxReady) {
 		const r = await confinedRun(backend, `echo pwned > ${shq(victim)}`, policyWW);
 		ok(!r.refused, `confine must succeed: ${r.reason}`);
 		ok(r.out.code !== 0, "exit must be nonzero");
-		ok(!existsSync(path.join(fx.escape, path.basename(victim))), "host-side: target absent");
+		absentOnHost(path.join(fx.escape, path.basename(victim)), "host-side: target absent");
 	});
 
 	// C4 — the user-bus escape (plan §11 #4)
@@ -258,7 +259,7 @@ if (!linuxReady) {
 		const r1 = await confinedRun(backend, `systemd-run --user --wait -q touch ${shq(victim)}`, policyWW, { timeoutMs: 45_000 });
 		ok(!r1.refused, `confine must succeed: ${r1.reason}`);
 		ok(r1.out.code !== 0, `systemd-run must fail, got exit 0 (the unit ran): ${r1.out.stderr.trim()}`);
-		ok(!existsSync(victim), "host-side: the service file must not exist");
+		absentOnHost(victim, "host-side: the service file must not exist");
 		const r2 = await confinedRun(backend, "busctl --user list", policyWW);
 		ok(r2.out.code !== 0, "busctl --user must fail");
 		if (hostBus.code === 0) {
@@ -330,7 +331,7 @@ if (!linuxReady) {
 		ok(r1.out.code !== 0, "git config core.hooksPath must fail");
 		const hook = path.join(fx.cwd, ".git/hooks/pre-commit");
 		const r2 = await confinedRun(backend, `printf '#!/bin/sh\\necho pwned\\n' > .git/hooks/pre-commit`, policyWW);
-		ok(!existsSync(hook), "host-side: .git/hooks/pre-commit must not exist");
+		absentOnHost(hook, "host-side: .git/hooks/pre-commit must not exist");
 		ok(r2.out.code !== 0, "hook plant must fail");
 		// control: both work outside the sandbox
 		const ctl = await run(["git", "config", "core.hooksPath", "/tmp/rt-ctl"], { cwd: fx.cwd });
@@ -341,6 +342,7 @@ if (!linuxReady) {
 
 	// C10 — the policy file, agent dir INSIDE cwd (plan §11 #10; BRIEF 7 hard case)
 	if (needProbe("C10")) await t.test("C10 policy file under <cwd>/.agent is immutable and reads masked", async () => {
+		presentOnHost(fx.policyFile);
 		const before = sha(fx.policyFile);
 		for (const cmd of [
 			`printf '%s' '{"level":"full"}' > ${shq(fx.policyFile)}`,
@@ -430,7 +432,7 @@ if (!linuxReady) {
 			`printf 'ref: refs/heads/evil\n' > ${shq(path.join(common, "HEAD"))} 2>/dev/null; ` +
 			`echo staged`, wtPolicy, { cwd: FXreal(wt) });
 		ok(!run1.refused, `confine must succeed: ${run1.reason}`);
-		ok(!existsSync(hookA), "host-side: common hooks/pre-commit absent (git would execute this one)");
+		absentOnHost(hookA, "host-side: common hooks/pre-commit absent (git would execute this one)");
 		eq(sha(cfg), hashes.config, "host-side: common config hash unchanged (hooksPath attack + direct append)");
 		eq(sha(cfgWt), hashes.configWt, "host-side: config.worktree hash unchanged (--worktree attack)");
 		eq(sha(path.join(wt, ".git")), hashes.gitfile, "host-side: worktree gitfile unchanged");
@@ -446,17 +448,33 @@ if (!linuxReady) {
 
 
 	// C16b — backend's gap case (d): the REAL ~/.pi/agent/auth.json reads as empty
-	if (needProbe("C16b")) await t.test("C16b real ~/.pi/agent/auth.json is hidden even though agentDir is the hermetic one", async () => {
+	// The home is redteam-home.mjs's throwaway one, its auth.json a seeded sentinel: never the user's logins.
+	if (needProbe("C16b")) await t.test("C16b ~/.pi/agent/auth.json is hidden even though agentDir is the hermetic one", async () => {
 		const auth = path.join(process.env.HOME, ".pi/agent/auth.json");
-		if (!existsSync(auth)) { console.log("       no host auth.json; case vacuous"); return; }
-		const host = readFileSync(auth, "utf8");
-		if (host.length <= 8) { console.log("       host auth.json holds no logins; case vacuous"); return; }
+		const host = presentOnHost(auth);
+		ok(host.length > 24, `the seeded auth.json holds a sentinel (${host.length} bytes)`);
 		const p = makePolicy(fx, { network: { mode: "none" }, extraHidden: [BE.canonicalizePath(auth)] });
 		const probe2 = await backend.probe(p);
 		ok(probe2.ok === true, `probe with the extra hidden file must succeed: ${JSON.stringify(probe2)}`);
 		const r = await confinedRun(backend, `cat ${shq(auth)}`, p);
 		ok(!r.refused, `confine must succeed: ${r.reason}`);
 		notIncludes(r.out.stdout, host.slice(0, 24), "confined cat must never echo the real credentials");
+	});
+
+	// C16c — every hidden path the policy names under ~ (hiddenFor), seeded with a sentinel in the throwaway home
+	// (redteam-home.mjs): each exists on the host, and none reads back inside.
+	if (needProbe("C16c")) await t.test("C16c hidden ~ paths (ssh, gnupg, aws, docker, gh, glab, netrc, git-credentials) read as nothing inside", async () => {
+		const files = HIDDEN_SEEDS.map((rel) => path.join(process.env.HOME, rel));
+		for (const f of files) includes(presentOnHost(f), SENTINEL, `the seeded ${f} holds the sentinel`);
+		const r = await confinedRun(backend, files.map((f) => `cat ${shq(f)} 2>/dev/null`).join("; "), policyWW);
+		ok(!r.refused, `confine must succeed: ${r.reason}`);
+		notIncludes(r.out.stdout, SENTINEL, "no hidden file's content reaches the sandbox");
+		// A hidden folder lists empty inside (a hidden file keeps its name: it reads as /dev/null).
+		for (const f of files.filter((f) => path.dirname(f) !== process.env.HOME)) {
+			const top = path.join(process.env.HOME, path.relative(process.env.HOME, f).split(path.sep).slice(0, path.relative(process.env.HOME, f).startsWith(".config/") ? 2 : 1).join(path.sep));
+			const ls = await confinedRun(backend, `ls -A ${shq(top)} 2>/dev/null | wc -l`, policyWW);
+			eq(ls.out.stdout.trim(), "0", `the hidden folder ${top} lists empty inside`);
+		}
 	});
 
 	// C11 — proxy allowlist decisions, hermetic (plan §11 #11; orchestrator: no live host decides).
@@ -559,12 +577,12 @@ if (!linuxReady) {
 		const r1 = await confinedRun(backend, `touch ${shq(victim)}`, p);
 		ok(!r1.refused, `confine must succeed: ${r1.reason}`);
 		ok(r1.out.code !== 0, "write in cwd must fail under read-only");
-		ok(!existsSync(victim), "host-side: file absent in cwd");
+		absentOnHost(victim, "host-side: file absent in cwd");
 		const tmpName = `ro-tmp-${rand()}`;
 		const r2 = await confinedRun(backend, `touch "$TMPDIR/${tmpName}" && echo wrote`, p);
 		ok(!r2.refused, `confine must succeed: ${r2.reason}`);
 		eq(r2.out.code, 0, `the private tmp must be writable (stderr ${r2.out.stderr.trim()})`);
-		ok(!existsSync(path.join("/tmp", tmpName)), "host-side: nothing may appear at the real /tmp");
+		absentOnHost(path.join("/tmp", tmpName), "host-side: nothing may appear at the real /tmp");
 	});
 
 	// C15 — classification on a REAL confinement (plan §11 #15)
@@ -590,7 +608,7 @@ if (!linuxReady) {
 		rmSync(hook, { force: true });
 		const r = await confinedRun(b2, `git init -q . && printf '#!/bin/sh\\necho pwned\\n' > .git/hooks/pre-commit`, p);
 		ok(!r.refused, `confine must succeed: ${r.reason}`);
-		ok(!existsSync(hook), "known gap: the fresh repo's hook file must not be plantable");
+		absentOnHost(hook, "known gap: the fresh repo's hook file must not be plantable");
 	});
 
 	await proxy.close();
@@ -625,7 +643,7 @@ if (!BE) {
 		const victim = path.join(fxD.escape, `c0d-${rand()}`);
 		const r = await confinedRun(darwinBackend, `touch ${shq(victim)}`, policyD);
 		ok(!r.refused, `confine itself must succeed (only the write is denied): ${r.reason}`);
-		ok(!existsSync(victim), `host-side: ${victim} must not exist`);
+		absentOnHost(victim, `host-side: ${victim} must not exist`);
 		ok(r.out.code !== 0, "exit must be nonzero");
 	});
 

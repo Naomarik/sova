@@ -2,6 +2,13 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { __testing, isFocusTarget, type FocusTarget } from "./focus.ts";
 
+/** xs[i], failing the test when it is missing. */
+function at<T>(xs: readonly T[], i: number): T {
+  const v = xs.at(i);
+  if (v === undefined) assert.fail(`no item ${i} (length ${xs.length})`);
+  return v;
+}
+
 function stat(pid: number, parent: number, comm: string, tty = "34817", start = "100") {
   const fields = Array(20).fill("0");
   fields[0] = "S"; fields[1] = String(parent); fields[4] = tty; fields[19] = start;
@@ -44,8 +51,8 @@ function fixture(tmux = false) {
     },
   };
   return { ...__testing.api(io), io, files, links, calls,
-    addWindow: (title = windows[0].title) => { windows = [...windows, { ...windows[0], address: "0xdef", title }]; },
-    setTitle: (title: string) => { windows[0].title = title; },
+    addWindow: (title = at(windows, 0).title) => { windows = [...windows, { ...at(windows, 0), address: "0xdef", title }]; },
+    setTitle: (title: string) => { at(windows, 0).title = title; },
     setClients: (s: string) => { clients = s; }, setPanes: (s: string) => { panes = s; } };
 }
 const mutations = (f: ReturnType<typeof fixture>) => f.calls.filter(([, a]) => a.includes("dispatch") || a.includes("switch-client"));

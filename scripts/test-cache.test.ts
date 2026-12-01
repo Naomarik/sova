@@ -291,7 +291,7 @@ describe("edits during a run", () => {
   test("a file's window is clean only when every sample bracketing it equals the start", () => {
     let h = "A";
     const w = createTreeWatch("/nowhere", { intervalMs: 0, fingerprint: () => h });
-    const s0 = w.samples[0].at;
+    const s0 = w.samples[0]!.at;
     w.samples.push({ at: s0 + 10, hash: "A" }, { at: s0 + 20, hash: "B" }, { at: s0 + 30, hash: "A" });
     h = "A";
     assert.equal(w.cleanBetween(s0 + 1, s0 + 9), true, "between two clean samples");
@@ -307,7 +307,7 @@ describe("edits during a run", () => {
     const w = createTreeWatch("/nowhere", { intervalMs: 0, fingerprint: () => (n++ ? "B" : "A") });
     w.stop();
     assert.equal(w.samples.length, 2);
-    assert.equal(w.cleanBetween(w.samples[0].at, w.samples[0].at), false, "changed by the end");
+    assert.equal(w.cleanBetween(w.samples[0]!.at, w.samples[0]!.at), false, "changed by the end");
   });
 });
 

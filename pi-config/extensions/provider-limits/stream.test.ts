@@ -30,7 +30,7 @@ const message = (over: Partial<AssistantMessage> = {}): AssistantMessage => ({
 /** A scripted provider: each call takes the next script (events pushed after a tick). */
 function scripted(scripts: ((signal?: AbortSignal) => AssistantMessageEvent[] | Promise<AssistantMessageEvent[]>)[], seen: { slots: number[] }, dir: string): StreamSimple & { calls: number } {
 	const fn = ((_m, _c, options) => {
-		const script = scripts[Math.min(fn.calls, scripts.length - 1)];
+		const script = scripts[Math.min(fn.calls, scripts.length - 1)]!;
 		fn.calls++;
 		seen.slots.push(slotCount(dir));
 		const s = createAssistantMessageEventStream();
@@ -97,7 +97,7 @@ test("a request over the limit waits, reports it to its session, and stopping it
 	ac.abort();
 	const events = await pending;
 	assert.equal(events.length, 1);
-	assert.equal(events[0].type, "error");
+	assert.equal(events[0]?.type, "error");
 	assert.equal((events[0] as any).reason, "aborted");
 	assert.equal(said.at(-1), null, "the status is cleared");
 	held!.release();

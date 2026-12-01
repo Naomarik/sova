@@ -220,7 +220,7 @@ export class SummarizerChain {
       } catch (error) {
         const previous = this.backoff.get(summarizer.name) ?? { failures: 0, pausedUntil: 0 };
         const failures = previous.failures + 1;
-        const pause = BACKOFF_STEPS_MS[Math.min(failures - 1, BACKOFF_STEPS_MS.length - 1)];
+        const pause = BACKOFF_STEPS_MS[Math.min(failures - 1, BACKOFF_STEPS_MS.length - 1)] ?? 0;
         this.backoff.set(summarizer.name, { failures, pausedUntil: Date.now() + pause });
         errors.push(`${summarizer.name}: ${error instanceof Error ? error.message : String(error)}`);
       }

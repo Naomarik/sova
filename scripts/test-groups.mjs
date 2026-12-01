@@ -4,7 +4,8 @@
 //
 // A group is integration files (`files`, less `except`) and the paths whose change can break them
 // (`triggers`). Its `landing` says when a landing runs it: "triggered" when the change touches a
-// trigger, "never" not at all (a release runs every group: plain `pnpm test:int`). Every file in no
+// trigger, "never" not by --landing itself (the merge queue still runs it when a project rule picks it for what a branch
+// changed, as .sova/project.json's tours rule does, and a release runs every group: plain `pnpm test:int`). Every file in no
 // group is the everyday set, which every landing runs. A changed test file triggers only the group
 // it belongs to (editing a unit test next to an area isn't a change to that area).
 import { readFileSync } from "node:fs";
@@ -91,6 +92,7 @@ export const GROUPS = [
       "server/tours/shares-lock.integration.test.ts",
       "server/tours/sweep-startup.integration.test.ts",
     ],
+    // --landing never adds it; the merge queue's tours rule (.sova/project.json) picks it when tour code changes.
     landing: "never",
     triggers: [
       "server/tours/**",

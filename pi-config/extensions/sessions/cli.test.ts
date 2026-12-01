@@ -9,6 +9,13 @@ import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import type { LiveRecord } from "./schema.ts";
 
+/** xs[i], failing the test when it is missing. */
+function at<T>(xs: readonly T[], i: number): T {
+  const v = xs.at(i);
+  if (v === undefined) assert.fail(`no item ${i} (length ${xs.length})`);
+  return v;
+}
+
 const BIN = fileURLToPath(new URL("./bin/pi-sessions.ts", import.meta.url));
 const example = (name: string): LiveRecord =>
   JSON.parse(readFileSync(new URL(`./public/examples/${name}.json`, import.meta.url), "utf8"));
@@ -100,9 +107,9 @@ test("menu dmenu: glyphs, labels, heading/worker segments, trailing tab+id", wit
   const lines = res.stdout.trimEnd().split("\n");
   assert.equal(lines.length, 3); // stale and malformed excluded
   for (const line of lines) assert.match(line, /^[^\t]+\tp\d-[0-9a-f]{8}$/);
-  assert.match(lines[0], /^⚑ alpha asks · needs input 2m · # Auth fix · ◆1\/3\tp2-bbbbbbbb$/);
+  assert.match(at(lines, 0), /^⚑ alpha asks · needs input 2m · # Auth fix · ◆1\/3\tp2-bbbbbbbb$/);
   assert.equal(lines[1], "● plain name · working\tp5-eeeeeeee");
-  assert.match(lines[2], /^○ zeta idle · idle \d+[smhd] · # Auth fix · ◆1\/1\tp1-aaaaaaaa$/);
+  assert.match(at(lines, 2), /^○ zeta idle · idle \d+[smhd] · # Auth fix · ◆1\/1\tp1-aaaaaaaa$/);
 
   const asJson = json(run("menu", "--format", "json", "--dir", dir).stdout);
   assert.deepEqual(asJson.map((s: { id: string }) => s.id), ["p2-bbbbbbbb", "p5-eeeeeeee", "p1-aaaaaaaa"]);

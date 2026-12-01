@@ -136,7 +136,7 @@ test("prepareSessionCommand hands the policy's browser to the backend, as the ex
 		const seen: boolean[] = [];
 		backend.probe = async (policy) => {
 			seen.push(policy.browser === true);
-			return { ok: true, enforcement: "full" };
+			return { ok: true, enforcement: "full", network: policy.network.mode };
 		};
 		const r = await prepareSessionCommand({ agentDir, cwd: ws, sessionId: "s-browser", home, platform: "darwin", ...(parent ? { parent } : {}) }, ["/bin/true"], { backend });
 		assert.ok(r.ok, r.ok ? "" : r.error);
@@ -161,7 +161,7 @@ test("prepareSessionCommand: a caller's own tmp is the attempt's, and goes with 
 	writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, "utf8")), level: "read-only" }));
 	const run = async (tmpDir?: string) => {
 		const backend = new DarwinSeatbeltBackend({ sandboxExec: process.execPath });
-		backend.probe = async () => ({ ok: true, enforcement: "full" });
+		backend.probe = async (policy) => ({ ok: true, enforcement: "full", network: policy.network.mode });
 		const r = await prepareSessionCommand({ agentDir, cwd: ws, sessionId: "s-own-tmp", home, platform: "darwin", ...(tmpDir ? { tmpDir } : {}) }, ["/bin/true"], { backend });
 		assert.ok(r.ok, r.ok ? "" : r.error);
 		return r.value;
@@ -189,7 +189,7 @@ test("prepareSessionCommand: a caller's own tmp keeps the attempt's proxy socket
 	t.after(() => rmSync(parent, { recursive: true, force: true }));
 	const backend = new DarwinSeatbeltBackend({ sandboxExec: process.execPath });
 	let socket: string | undefined;
-	backend.probe = async (policy) => { socket = policy.network.proxy?.socket; return { ok: true, enforcement: "full" }; };
+	backend.probe = async (policy) => { socket = policy.network.proxy?.socket; return { ok: true, enforcement: "full", network: policy.network.mode }; };
 	const before = process.env.TMPDIR;
 	process.env.TMPDIR = join(parent, "x".repeat(120));
 	try {

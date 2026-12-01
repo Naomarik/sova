@@ -65,8 +65,9 @@ export interface ResolvedPolicy {
 	agentDir: string;
 	/** Per-session tmp (host path), writable; bash sees it as /tmp. */
 	tmpDir: string;
-	/** Host paths the sandbox sees as a private writable copy (`path` shows `source`). Empty under read-only. */
-	shadowed: { path: string; source: string }[];
+	/** Host paths the sandbox sees as a private writable copy (`path` shows `source`). Empty under read-only.
+	    `ifPresent`: private tool state, copied only while the host has it (backend.ts Policy.shadowed). */
+	shadowed: { path: string; source: string; ifPresent?: true }[];
 	/** Visible notices (ignored project keys and the like), for the UI; never model context. */
 	notices: string[];
 	/** A worker whose cwd is outside its parent's writable roots: every tool refuses. */

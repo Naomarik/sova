@@ -1,0 +1,18 @@
+type Env = Record<string, string | undefined>;
+export function opt(argv: string[], name: string, fallback?: string | null): string | null;
+export function context(argv?: string[], env?: Env, cwd?: string): { root: string; base: string; changed: string[]; out: string | null; target: string; picked: boolean };
+export function report(out: string | null, rep: Record<string, unknown>): void;
+export function skip(out: string | null, why: string): never;
+export function run(cmd: string, args: string[], opts?: { cwd?: string; env?: Env }): Promise<number>;
+export function niced(root: string, cmd: string, args: string[]): [string, string[]];
+export function agentDir(env?: Env): string;
+export const specCore: (env?: Env) => string;
+export function suiteOf(readme: string, ext: string): { dir: string; commands: string[][] } | null;
+export function expandArgs(argv: string[], cwd: string): string[];
+export const SUITE_DROPPED_ENV: string[];
+export function suiteHome(from?: Env, base?: string): { env: Env; root: string; remove: () => void };
+export const changedExtensions: (changed: string[]) => string[];
+export const changedPlaybooks: (changed: string[]) => string[];
+export const touchesSpecReplay: (file: string) => boolean;
+export const touchesStatecharts: (file: string) => boolean;
+export function acquireLock(file: string, opts?: { pollMs?: number; beatMs?: number; staleMs?: number; now?: () => number }): Promise<{ release: () => void; waitedMs: number }>;

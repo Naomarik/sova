@@ -31,7 +31,7 @@ interface EntryLike {
     stopReason?: string;
     toolName?: string;
     isError?: boolean;
-    content?: ({ type?: string; text?: string; thinking?: string; name?: string; arguments?: Record<string, unknown> } & Record<string, unknown>)[] | string | null;
+    content?: ({ type?: string; text?: string; thinking?: string; name?: string; arguments?: Record<string, unknown> })[] | string | null;
   };
 }
 
@@ -162,7 +162,8 @@ export function extractLookback(entries: EntryLike[], basisLeafId: string | unde
   const picked: { role: string; text: string }[] = [];
   let used = 0;
   for (let i = end; i >= 0 && picked.length < LOOKBACK_MESSAGES; i--) {
-    const message = ordered[i].message as NonNullable<EntryLike["message"]>;
+    const message = ordered[i]?.message;
+    if (!message) continue;
     let role: string;
     let text: string;
     if (message.role === "user") {
@@ -203,7 +204,8 @@ export function earliestUserRequest(entries: EntryLike[]): string {
 /** Last message entry id on the current context view (basis for the next delta). */
 export function lastMessageEntryId(entries: EntryLike[]): string | undefined {
   for (let i = entries.length - 1; i >= 0; i--) {
-    if (entries[i].type === "message" && entries[i].message?.role) return entries[i].id;
+    const entry = entries[i];
+    if (entry?.type === "message" && entry.message?.role) return entry.id;
   }
   return undefined;
 }
@@ -332,7 +334,7 @@ export class OutlineStore {
   restore(entries: EntryLike[]): void {
     for (let i = entries.length - 1; i >= 0; i--) {
       const entry = entries[i];
-      if (entry.type !== "custom" || entry.customType !== CUSTOM_TYPE) continue;
+      if (!entry || entry.type !== "custom" || entry.customType !== CUSTOM_TYPE) continue;
       const data = entry.data as Partial<OutlineData> | undefined;
       if (data?.version !== 2 || !Array.isArray(data.topics)) break;
       this.topics = data.topics.filter((topic): topic is Topic =>
@@ -440,7 +442,7 @@ export class OutlineStore {
     const value: OutlineBroadcast = {
       sessionId, state: this.state, generatedAt: this.generatedAt,
     };
-    if (share !== "off") value.now = this.now;
+    value.now = this.now;
     const lastHeading = shareLastHeading ? clip(this.lastHeading, 80) : "";
     if (lastHeading) value.lastHeading = lastHeading;
     if (share === "summary") {

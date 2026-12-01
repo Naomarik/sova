@@ -127,19 +127,19 @@ test("overlay: only the three fields change, provider compat stays, retired drop
 	assert.ok(o.changed);
 	const by = Object.fromEntries(o.models.map((m) => [m.id as string, m as Record<string, any>]));
 	assert.deepEqual(Object.keys(by), ["ds", "glm", "hand", "plain", "unknown"], "retired 'old' is left out, models.json order kept");
-	assert.equal(by.ds.compat.supportsDeveloperRole, false, "provider-level compat survives");
-	assert.equal(by.ds.compat.supportsReasoningEffort, true);
-	assert.deepEqual(levels(by.ds), ["off", "low", "high", "max"]);
-	assert.equal(by.glm.reasoning, true, "Ollama says it thinks; models.json didn't say");
-	assert.deepEqual(levels(by.glm), ["low", "high", "max"]);
-	assert.deepEqual(by.hand.thinkingLevelMap, { off: null, high: "high" }, "a hand-written map is kept");
-	assert.equal(by.hand.compat.supportsReasoningEffort, false, "a hand-written compat flag is kept");
-	assert.equal(by.plain.reasoning, false);
-	assert.equal(by.unknown.reasoning, true, "no metadata: as models.json has it");
-	assert.equal(by.unknown.thinkingLevelMap, undefined);
-	assert.equal(by.unknown.compat.supportsReasoningEffort, false);
-	assert.equal(by.ds.provider, undefined, "pi sets provider itself");
-	assert.equal(by.ds.contextWindow, 1000, "everything else carried over");
+	assert.equal(by.ds!.compat.supportsDeveloperRole, false, "provider-level compat survives");
+	assert.equal(by.ds!.compat.supportsReasoningEffort, true);
+	assert.deepEqual(levels(by.ds!), ["off", "low", "high", "max"]);
+	assert.equal(by.glm!.reasoning, true, "Ollama says it thinks; models.json didn't say");
+	assert.deepEqual(levels(by.glm!), ["low", "high", "max"]);
+	assert.deepEqual(by.hand!.thinkingLevelMap, { off: null, high: "high" }, "a hand-written map is kept");
+	assert.equal(by.hand!.compat.supportsReasoningEffort, false, "a hand-written compat flag is kept");
+	assert.equal(by.plain!.reasoning, false);
+	assert.equal(by.unknown!.reasoning, true, "no metadata: as models.json has it");
+	assert.equal(by.unknown!.thinkingLevelMap, undefined);
+	assert.equal(by.unknown!.compat.supportsReasoningEffort, false);
+	assert.equal(by.ds!.provider, undefined, "pi sets provider itself");
+	assert.equal(by.ds!.contextWindow, 1000, "everything else carried over");
 });
 
 test("overlay: a provider pi lists models for beyond models.json is never touched", () => {
@@ -225,10 +225,10 @@ test("fetchProvider: /api/show first, models.dev for what it leaves open, retire
 	});
 	const got = await fetchProvider(raw, previous, { fetch, now: 42, modelsDev });
 	assert.equal(got.fetchedAt, 42);
-	assert.deepEqual(got.models.ds.values, [false, "low", "high", "max"]);
-	assert.equal(got.models.ds.default, "high");
-	assert.equal(got.models.mm.source, "models.dev");
-	assert.equal(got.models.gone.retired, true);
+	assert.deepEqual(got.models.ds!.values, [false, "low", "high", "max"]);
+	assert.equal(got.models.ds!.default, "high");
+	assert.equal(got.models.mm!.source, "models.dev");
+	assert.equal(got.models.gone!.retired, true);
 	assert.deepEqual(got.models.x, previous.models.x, "no answer this time: keeps what it had");
 });
 
@@ -271,7 +271,7 @@ test("refreshStale: fetches stale providers, writes the cache, tells listeners; 
 
 		assert.deepEqual(await refreshStale({ agentDir: dir, env: TUI, fetch, now: () => 5 }), ["oc"]);
 		assert.equal(told, 1);
-		assert.deepEqual(readCache(dir)!.providers.oc.models.g.values, ["low", "high"]);
+		assert.deepEqual(readCache(dir)!.providers.oc!.models.g!.values, ["low", "high"]);
 		assert.equal(fs.existsSync(path.join(dir, LOCK_FILE)), false, "the lock is released");
 		log.length = 0;
 		assert.deepEqual(await refreshStale({ agentDir: dir, env: TUI, fetch, now: () => 6 }), [], "fresh: no fetch");
@@ -340,14 +340,14 @@ test("overlay: discovered models join a SERVER_CHECKED provider named `<id> (<na
 	const o = overlayProvider(RAW, composedOf(RAW), cached, "Ollama Cloud")!;
 	const by = Object.fromEntries(o.models.map((m) => [m.id as string, m as Record<string, any>]));
 	assert.deepEqual(Object.keys(by), ["ds", "glm", "hand", "plain", "unknown", "fresh"], "models.json's first, then discovered; retired left out");
-	assert.equal(by.fresh.name, "fresh (Ollama Cloud)");
-	assert.equal(by.fresh.contextWindow, 200000);
-	assert.equal(by.fresh.maxTokens, 64000);
-	assert.deepEqual(by.fresh.input, ["text", "image"]);
-	assert.equal(by.fresh.api, "openai-completions");
-	assert.equal(by.fresh.compat.supportsDeveloperRole, false, "the provider's settings");
-	assert.deepEqual(levels(by.fresh), ["off", "low", "high"]);
-	assert.equal(by.ds.contextWindow, 1000, "models.json's entry is the model, not the discovered record");
+	assert.equal(by.fresh!.name, "fresh (Ollama Cloud)");
+	assert.equal(by.fresh!.contextWindow, 200000);
+	assert.equal(by.fresh!.maxTokens, 64000);
+	assert.deepEqual(by.fresh!.input, ["text", "image"]);
+	assert.equal(by.fresh!.api, "openai-completions");
+	assert.equal(by.fresh!.compat.supportsDeveloperRole, false, "the provider's settings");
+	assert.deepEqual(levels(by.fresh!), ["off", "low", "high"]);
+	assert.equal(by.ds!.contextWindow, 1000, "models.json's entry is the model, not the discovered record");
 
 	// Registered, then applied again: nothing to change, and the guard doesn't mistake them for a built-in base.
 	const registered = o.models.map((m) => ({ ...m, provider: OC })) as unknown as ComposedModel[];
@@ -385,18 +385,18 @@ test("checkListedProvider: new listed models with completion and a context size 
 	assert.deepEqual(got.added.sort(), ["a", "b", "devctx"]);
 	assert.deepEqual(got.provider.discovered!.a, { firstSeenAt: 100, contextWindow: 262144, maxTokens: 65536, input: ["text", "image"] }, "Ollama's context first; models.dev's output");
 	assert.deepEqual(got.provider.discovered!.b, { firstSeenAt: 100, contextWindow: 131072, maxTokens: DEFAULT_MAX_TOKENS, input: ["text"] });
-	assert.equal(got.provider.discovered!.devctx.contextWindow, 50000, "models.dev's context when Ollama gives none");
+	assert.equal(got.provider.discovered!.devctx!.contextWindow, 50000, "models.dev's context when Ollama gives none");
 	assert.equal(got.provider.discovered!.noctx, undefined, "no context size: not yet");
 	assert.equal(got.provider.discovered!.embed, undefined, "no completion: never");
 	assert.equal(got.provider.discovered!.gone2, undefined, "retired: never added");
 	assert.deepEqual(got.provider.discovered!.old, previous.discovered!.old, "an earlier discovery keeps its first-seen time");
 	assert.deepEqual(got.retired, ["dying"]);
-	assert.deepEqual(got.provider.models.a.values, ["low", "high"]);
+	assert.deepEqual(got.provider.models.a!.values, ["low", "high"]);
 	// The next check: noctx still has no context; nothing is new again.
 	const again = await checkListedProvider(raw, got.provider, { fetch, now: 200, modelsDev });
 	assert.deepEqual(again.added, []);
 	assert.deepEqual(again.retired, [], "already retired: not news");
-	assert.equal(again.provider.discovered!.a.firstSeenAt, 100);
+	assert.equal(again.provider.discovered!.a!.firstSeenAt, 100);
 });
 
 test("checkListedProvider: unreachable or an error answer throws a reason", async () => {
@@ -424,8 +424,8 @@ test("checkServerProvider: records success and failure in the file, keeps the la
 		const ok = await checkServerProvider({ agentDir: dir, provider: OC, fetch, now: () => 1000, modelsDev: async () => ({}) });
 		assert.deepEqual(ok, { at: 1000, ok: true, added: ["n"], retired: [] });
 		const cache = readCache(dir)!;
-		assert.equal(cache.providers.lo.fetchedAt, 4, "other providers kept");
-		assert.equal(cache.providers[OC].discovered!.n.contextWindow, 4096);
+		assert.equal(cache.providers.lo!.fetchedAt, 4, "other providers kept");
+		assert.equal(cache.providers[OC]!.discovered!.n!.contextWindow, 4096);
 		assert.deepEqual(cache.checks![OC], ok);
 		const bad = await checkServerProvider({ agentDir: dir, provider: OC, fetch: fakeFetch({}), now: () => 2000, modelsDev: async () => ({}) });
 		assert.equal(bad.ok, false);
@@ -456,8 +456,8 @@ test("refreshStale never fetches a SERVER_CHECKED provider, and keeps the server
 	);
 	assert.deepEqual(await refreshStale({ agentDir: dir, env: TUI, fetch, now: () => STALE_MS * 5 }), ["oc"]);
 	const cache = readCache(dir)!;
-	assert.equal(cache.providers[OC].fetchedAt, 0, "ollama-cloud untouched");
-	assert.deepEqual(cache.providers[OC].discovered, disc);
+	assert.equal(cache.providers[OC]!.fetchedAt, 0, "ollama-cloud untouched");
+	assert.deepEqual(cache.providers[OC]!.discovered, disc);
 	assert.deepEqual(cache.checks![OC], check);
 	assert.equal(log.filter((l) => l.includes("show")).length, 1, "only oc's model was asked for");
 });

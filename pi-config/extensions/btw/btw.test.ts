@@ -304,7 +304,7 @@ test("headless run writes exactly one displayable btw-note and no hidden thread 
 	assert.equal(entry.details.answer, "answer to what is x?");
 	assert.equal(entry.details.provider, "test");
 	assert.equal(entry.details.model, "m1");
-	assert.deepEqual(h.sent[0].options, { triggerTurn: false });
+	assert.deepEqual(h.sent[0]!.options, { triggerTurn: false });
 	assert.deepEqual(h.notices, [], "success needs no toast");
 });
 
@@ -313,7 +313,7 @@ test("headless --save and a busy main agent still write one note, never a follow
 	await h.run("btw", "--save busy question");
 	assert.equal(h.entries.length, 1);
 	assert.equal(h.entries[0].customType, "btw-note");
-	assert.deepEqual(h.sent[0].options, { triggerTurn: false });
+	assert.deepEqual(h.sent[0]!.options, { triggerTurn: false });
 });
 
 test("TUI run writes the hidden thread entry and no note", async () => {
@@ -333,7 +333,7 @@ test("TUI --save keeps upstream behavior: hidden entry plus a note", async () =>
 		h.entries.map((e) => e.customType),
 		["btw-thread-entry", "btw-note"],
 	);
-	assert.equal(h.sent[0].options, undefined);
+	assert.equal(h.sent[0]!.options, undefined);
 });
 
 // ── restoreThread ───────────────────────────────────────────────────────────
@@ -356,7 +356,7 @@ test("restored notes seed the next headless exchange (thread continuity)", async
 	await h.start();
 	await h.run("btw", "second");
 
-	const seedTexts = h.sessions[0].seed.map((m: any) => m.content[0].text);
+	const seedTexts = h.sessions[0]!.seed.map((m: any) => m.content[0].text);
 	assert.ok(seedTexts.includes("first"));
 	assert.ok(seedTexts.includes("answer to first"));
 	assert.equal(h.entries.filter((e) => e.customType === "btw-note").length, 2);
@@ -489,6 +489,7 @@ test("the first question starts one hidden btw chat: seeded, the read-only tools
 	assert.equal(seed[0].content[0].text, "main work", "the main thread's conversation is the seed");
 
 	const file = spec.env.PI_BTW_SYSTEM_PROMPT_FILE;
+	assert.ok(file, "the thread gets a prompt file");
 	assert.ok(file.startsWith(join(h.root, ".runs")), "the variable is a path in the thread's run dir");
 	assert.equal(statSync(file).mode & 0o777, 0o600);
 	const prompt = readFileSync(file, "utf8");
@@ -591,6 +592,7 @@ test("a thread switch, /btw:new, /btw:clear and a model change stop the chat and
 	const h = harness();
 	await h.run("btw", "one");
 	const promptFile = h.sessions[0]!.spec.env.PI_BTW_SYSTEM_PROMPT_FILE;
+	assert.ok(promptFile);
 	await h.run("btw:tangent", "two");
 	assert.deepEqual(h.host.stops.map((s) => s.chatId), chatIds(h.host).slice(0, 1));
 	assert.throws(() => statSync(promptFile), /ENOENT/, "the prompt file goes with the chat");

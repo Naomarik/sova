@@ -271,18 +271,18 @@ test("begin creates the store, forks a persisted parent, and rejects an empty to
 		assert.equal(started.dir, join(root, "explanations", started.id));
 		assert.ok(existsSync(started.dir), "the child gets a directory it can write into");
 		// The child forks a byte-copy, never the parent's own file (pi's fork can append to its source).
-		const copy = rec.started[0].spec.forkSession;
+		const copy = rec.started[0]!.spec.forkSession;
 		assert.notEqual(copy, sessionFile);
 		assert.equal(copy, join(root, "explanations", ".forks", `${started.id}.jsonl`));
 		assert.ok(readFileSync(copy, "utf8").startsWith(readFileSync(sessionFile, "utf8")), "the parent's lines, verbatim");
 		// The child is a background fork that may write only into its store, and look things up.
-		assert.deepEqual(rec.started[0].spec.policy, explainPolicy(started.dir));
+		assert.deepEqual(rec.started[0]!.spec.policy, explainPolicy(started.dir));
 		assert.deepEqual(explainPolicy(started.dir), { label: "The /explain worker", web: true, writeDir: started.dir, writeHint: "Write index.html and meta.json there; nothing else on disk." });
-		assert.equal(rec.started[0].spec.name, WORKER_NAME);
-		assert.equal(rec.started[0].spec.id, started.id);
-		assert.equal(rec.started[0].spec.cwd, "/repo");
-		assert.ok(rec.started[0].spec.task.includes(started.dir));
-		assert.ok(rec.started[0].spec.task.includes("vector clocks"), "whitespace in the topic is collapsed");
+		assert.equal(rec.started[0]!.spec.name, WORKER_NAME);
+		assert.equal(rec.started[0]!.spec.id, started.id);
+		assert.equal(rec.started[0]!.spec.cwd, "/repo");
+		assert.ok(rec.started[0]!.spec.task.includes(started.dir));
+		assert.ok(rec.started[0]!.spec.task.includes("vector clocks"), "whitespace in the topic is collapsed");
 	} finally {
 		rmSync(root, { recursive: true, force: true });
 	}
@@ -295,8 +295,8 @@ test("an unpersisted parent session still explains, unforked", () => {
 	try {
 		const missing = runs.begin({ topic: "monads", cwd: "/repo", parentSessionId: "sess-1", parentSessionFile: join(root, "not-written-yet.jsonl"), model: "m" });
 		assert.equal(missing.forked, false);
-		assert.equal("forkSession" in rec.started[0].spec, false);
-		assert.ok(rec.started[0].spec.task.includes("starting fresh"));
+		assert.equal("forkSession" in rec.started[0]!.spec, false);
+		assert.ok(rec.started[0]!.spec.task.includes("starting fresh"));
 
 		writeFileSync(join(root, "empty.jsonl"), "");
 		assert.equal(forkable(join(root, "empty.jsonl")), false, "an empty file is not a forkable session");
@@ -310,7 +310,7 @@ test("an unpersisted parent session still explains, unforked", () => {
 		assert.equal(forkable(header), false, "a header-only file would fork an EMPTY conversation");
 		const headerRun = runs.begin({ topic: "raft", cwd: "/repo", parentSessionId: "sess-1", parentSessionFile: header, model: "m" });
 		assert.equal(headerRun.forked, false, "the UI must not claim a fork of nothing");
-		assert.equal("forkSession" in rec.started[1].spec, false);
+		assert.equal("forkSession" in rec.started[1]!.spec, false);
 
 		writeFileSync(header, '{"type":"session","version":3,"id":"sess-1","cwd":"/repo"}\n{"type":"message","id":"a","message":{"role":"user","content":"hi"}}\n');
 		assert.equal(forkable(header), true, "one real message makes it forkable");
@@ -338,15 +338,15 @@ test("a spawned child records a running entry; once settled and validated, the f
 		writeFileSync(join(started.dir, "meta.json"), JSON.stringify({ id: started.id, summary: "It is a retry queue with a vector clock." }));
 
 		assert.equal(rec.entries.length, 1, "the running entry lands as soon as the child is spawned");
-		assert.deepEqual(rec.entries[0].data, runningEntryData({ ...known(), id: started.id }));
+		assert.deepEqual(rec.entries[0]!.data, runningEntryData({ ...known(), id: started.id }));
 
-		rec.started[0].settle({ outcome: "success", finalOutput: "wrote the page", model: "zai/glm-5.4" });
+		rec.started[0]!.settle({ outcome: "success", finalOutput: "wrote the page", model: "zai/glm-5.4" });
 
 		assert.equal(rec.entries.length, 2);
-		assert.equal(rec.entries[1].type, "explain-doc");
-		assert.equal(rec.entries[1].data.id, rec.entries[0].data.id, "the final entry supersedes the running one by id");
-		assert.equal("status" in rec.entries[1].data, false, "the final entry carries no status");
-		assert.deepEqual(rec.entries[1].data, {
+		assert.equal(rec.entries[1]!.type, "explain-doc");
+		assert.equal(rec.entries[1]!.data.id, rec.entries[0]!.data.id, "the final entry supersedes the running one by id");
+		assert.equal("status" in rec.entries[1]!.data, false, "the final entry carries no status");
+		assert.deepEqual(rec.entries[1]!.data, {
 			id: started.id,
 			topic: "vector clocks",
 			summary: "It is a retry queue with a vector clock.",
@@ -354,12 +354,12 @@ test("a spawned child records a running entry; once settled and validated, the f
 			parentSessionId: "sess-1",
 			model: "zai/glm-5.4",
 		});
-		assert.equal("error" in rec.entries[1].data, false);
+		assert.equal("error" in rec.entries[1]!.data, false);
 		assert.equal(JSON.parse(readFileSync(join(started.dir, "meta.json"), "utf8")).model, "zai/glm-5.4", "the model the child actually ran on is recorded");
 		assert.equal(rec.wakes.length, 1);
-		assert.ok(rec.wakes[0].includes(`${started.dir}/index.html`));
-		assert.ok(rec.wakes[0].includes("viewable in Sova"));
-		assert.equal(rec.started[0].killed, true, "the child is stopped once its work is recorded");
+		assert.ok(rec.wakes[0]!.includes(`${started.dir}/index.html`));
+		assert.ok(rec.wakes[0]!.includes("viewable in Sova"));
+		assert.equal(rec.started[0]!.killed, true, "the child is stopped once its work is recorded");
 		assert.equal(runs.live, 0);
 	} finally {
 		rmSync(root, { recursive: true, force: true });
@@ -372,21 +372,21 @@ test("a failed child and a child that wrote nothing both record a failure entry"
 	const { runs, rec } = harness(env);
 	try {
 		const failed = runs.begin({ topic: "consensus", cwd: "/repo", parentSessionId: "sess-1", model: "m" });
-		rec.started[0].settle({ outcome: "error", error: "provider rejected the request", finalOutput: "" });
-		assert.equal(rec.entries[0].data.status, "running");
-		assert.equal(rec.entries[1].data.id, failed.id);
-		assert.equal("status" in rec.entries[1].data, false, "a failed entry is final too");
-		assert.match(rec.entries[1].data.error!, /worker error; provider rejected the request/);
-		assert.equal(rec.entries[1].data.summary, "");
-		assert.ok(rec.wakes[0].includes("failed"));
+		rec.started[0]!.settle({ outcome: "error", error: "provider rejected the request", finalOutput: "" });
+		assert.equal(rec.entries[0]!.data.status, "running");
+		assert.equal(rec.entries[1]!.data.id, failed.id);
+		assert.equal("status" in rec.entries[1]!.data, false, "a failed entry is final too");
+		assert.match(rec.entries[1]!.data.error!, /worker error; provider rejected the request/);
+		assert.equal(rec.entries[1]!.data.summary, "");
+		assert.ok(rec.wakes[0]!.includes("failed"));
 		assert.equal(rec.notes.at(-1)!.level, "warning");
 
 		const silent = runs.begin({ topic: "paxos", cwd: "/repo", parentSessionId: "sess-1", model: "m" });
-		rec.started[1].settle({ outcome: "success", finalOutput: "I decided not to write it." });
-		assert.equal(rec.entries[3].data.id, silent.id);
-		assert.match(rec.entries[3].data.error!, /no index.html/);
-		assert.equal("note" in rec.entries[3].data, false);
-		assert.equal(rec.entries[3].data.summary, "I decided not to write it.", "the final message is kept so the row is not blank");
+		rec.started[1]!.settle({ outcome: "success", finalOutput: "I decided not to write it." });
+		assert.equal(rec.entries[3]!.data.id, silent.id);
+		assert.match(rec.entries[3]!.data.error!, /no index.html/);
+		assert.equal("note" in rec.entries[3]!.data, false);
+		assert.equal(rec.entries[3]!.data.summary, "I decided not to write it.", "the final message is kept so the row is not blank");
 	} finally {
 		rmSync(root, { recursive: true, force: true });
 	}
@@ -401,15 +401,15 @@ test("a complete page whose run died afterwards gets note, not error: it still o
 		writeFileSync(join(started.dir, "index.html"), PAGE);
 		writeFileSync(join(started.dir, "meta.json"), JSON.stringify({ summary: "Retry with jitter." }));
 
-		rec.started[0].settle({ outcome: "aborted", error: "killed mid follow-up", finalOutput: "done" });
+		rec.started[0]!.settle({ outcome: "aborted", error: "killed mid follow-up", finalOutput: "done" });
 
-		const data = rec.entries[1].data;
+		const data = rec.entries[1]!.data;
 		assert.equal("status" in data, false, "a noted entry is final too");
 		assert.equal("error" in data, false, "the page is on disk; nothing fatal happened to the reader");
 		assert.match(data.note!, /worker aborted; killed mid follow-up/);
 		assert.equal(data.summary, "Retry with jitter.");
 		assert.ok(existsSync(join(started.dir, "index.html")));
-		assert.ok(rec.wakes[0].includes("viewable in Sova") && rec.wakes[0].includes("did not finish cleanly"));
+		assert.ok(rec.wakes[0]!.includes("viewable in Sova") && rec.wakes[0]!.includes("did not finish cleanly"));
 	} finally {
 		rmSync(root, { recursive: true, force: true });
 	}
@@ -494,7 +494,7 @@ test("the completion message is hidden: it instructs the agent, it is not user c
 
 test("the wake reply is two sentences and never asks for a browser", () => {
 	assert.equal(wakeText("monads", "/store/x").split("\n").length, 2);
-	assert.ok(!/open|browser/i.test(wakeText("monads", "/store/x").split("\n")[0]));
+	assert.ok(!/open|browser/i.test(wakeText("monads", "/store/x").split("\n")[0]!));
 	assert.ok(wakeText("monads", "/store/x").includes("Do not open a browser"));
 	assert.ok(failureWakeText("monads", "boom").includes("failed: boom"));
 	assert.equal(oneLineError(undefined, "  a\nb ", "c"), "a b; c");

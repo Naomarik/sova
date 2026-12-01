@@ -597,7 +597,7 @@
   "§chat.design-mode/guide": {
     "kind": "behavior",
     "authority": "accepted",
-    "evidence": "reviewed",
+    "evidence": "verified",
     "code": [
       "pi-config/extensions/mode/design-guide.ts",
       "pi-config/extensions/mode/vis/lookbook.md",
@@ -615,7 +615,10 @@
       "pi-config/extensions/mode/design/session/task-description-layout.md",
       "pi-config/extensions/mode/design/session/task-screenshot-layout.md",
       "server/design/tools.ts",
-      "pi-config/extensions/mode/design/session/delivery-tool.md"
+      "pi-config/extensions/mode/design/session/delivery-tool.md",
+      "server/vis-tool-rules.ts",
+      "server/vis-tool-rules.test.ts",
+      "agents/modes/design/overview.md"
     ],
     "requires": [
       "§chat.design-mode/prototype-frame",
@@ -627,8 +630,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-11-25T21:44Z",
-      "source": "pi-session:0690221d-509c-4d34-b2b8-f0c80820ea6d#f888578f"
+      "at": "2026-12-01T21:12Z",
+      "source": "pi-session:f233993d-2841-4114-9978-4d8c5c8a5009#0a1891fc"
     }
   },
   "§chat.design-mode/labels": {

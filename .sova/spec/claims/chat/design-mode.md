@@ -105,7 +105,20 @@ The brief a design session gets:
 The guide tells the main chat how a read hands over a page's saved file, never the page, and how to
 look at one view (§chat.design-mode/main-chat, §chat.design-mode/version-reads).
 
-The guide and the `lookbook` tool's own description also tell the main chat:
+As the user decided, the `lookbook` tool declares only a short stub, in every chat: it names its ops
+(start, edit, read, look, tell) and plain fields with no descriptions of their own, and sends the main
+chat to `vis_guide` with `lookbook` first. Its fields, validation and limits are unchanged. Every rule
+lives in the guide's files, among them the model groups it may name and that a model is named as
+`provider/modelId` (`lookbook-setup`), designers and skills taken off by name, and a look's whole-number
+`version` (`lookbook-passing-on`). A call the tool itself refuses for its arguments (an unknown op, an
+edit naming nothing to change, a tell with neither text nor images, a look without a label or with a
+wrong size, view or version, or naming more than one design) answers with that same refusal followed by
+that op's rules from the guide: start's from the core's starting section and the Setup part, edit's
+from the Setup part's section on changing the card, read's and look's from the reading section and
+tell's from the passing-on section of `lookbook-passing-on`; an unknown op gets the core's starting
+section. A refusal from the card or a failure past those checks comes back unchanged.
+
+The guide also tells the main chat:
 
 - **Change the card itself.** When you ask for a change after the Setup card is up, the chat makes
   it with `lookbook {op:"edit"}`, changing only what you asked for, instead of sending you to the

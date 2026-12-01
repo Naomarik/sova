@@ -35,7 +35,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-10-17T22:55Z"
+      "at": "2026-12-01T21:12Z",
+      "source": "pi-session:f233993d-2841-4114-9978-4d8c5c8a5009#0a1891fc"
     }
   },
   "§app.tours/editions": {
@@ -533,6 +534,29 @@
       "§app.organizations/portability",
       "§app.tours/editions"
     ]
+  },
+  "§app.tours/tool-stubs": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "server/tours/tools.ts",
+      "server/vis-tool-rules.ts",
+      "server/vis-tool-rules.test.ts",
+      "server/tours/tools-help.test.ts",
+      "pi-config/extensions/mode/vis/tour.md",
+      "pi-config/extensions/mode/vis/tour-signin.md",
+      "pi-config/extensions/mode/vis/tour-sites.md",
+      "agents/modes/vis/overview.md"
+    ],
+    "requires": [
+      "§app.tours/authoring"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-01T21:13Z",
+      "source": "pi-session:f233993d-2841-4114-9978-4d8c5c8a5009#0a1891fc"
+    }
   },
   "§app.tours/viewer": {
     "kind": "behavior",

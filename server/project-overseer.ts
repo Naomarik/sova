@@ -81,7 +81,7 @@ import { heldActs, projectOfHold } from "./project-holds";
 import type { ActResult } from "./org-host";
 import type { Envelope, LedgerCounts } from "./org-envelope";
 import { ledgerOf } from "./org-stamp";
-import { rowsOf } from "./transcript";
+import { allRows } from "./transcript-rows";
 import { joinedText, readBranch } from "./harness/pi/reader";
 import { confirmedClicks } from "./overseer-copies";
 import type { ClickChoice } from "../shared/overseer-card";
@@ -733,7 +733,7 @@ function toolHost(rt: Rt): PoToolHost {
     placed: () => isPlaced(projectId),
     contributed: (wrap) => contributedTools({ ...partCtx(rt, paths), ...wrap }),
     sessions: () => listSessions(),
-    transcript: async (path) => rowsOf(await readBranch(path)),
+    transcript: async (path) => allRows(path),
     async codingMode(req) {
       const c = checkedCodingModeChoice(req);
       return "error" in c ? c : withNamedProfile(c.mode, req, projectOf(projectId).root, true, isPlaced(projectId));

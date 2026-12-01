@@ -1,4 +1,6 @@
 import { execFile } from "node:child_process";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
 
 /** Small git helpers of the queue (the copy's own live in copy.ts; its guard against the state root too). */
 
@@ -26,6 +28,24 @@ export async function revParse(git: Git, cwd: string, ref: string): Promise<stri
   return r.code === 0 ? r.stdout.trim() || null : null;
 }
 
+/**
+ * Every local branch's tip by its short name (no `refs/heads/`), from one `for-each-ref`: one process for every branch a
+ * view looks up, where a `rev-parse` per branch was one each. The same commits `rev-parse refs/heads/<name>` names, and a
+ * branch that isn't there is simply absent (the caller reads that as no tip). A read that fails answers none.
+ */
+export async function branchTips(git: Git, cwd: string): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  const r = await git(["for-each-ref", "--format=%(refname) %(objectname)", "refs/heads/"], cwd);
+  if (r.code !== 0) return out;
+  for (const line of r.stdout.split("\n")) {
+    const at = line.lastIndexOf(" ");
+    if (at <= 0 || !line.startsWith("refs/heads/")) continue;
+    const sha = line.slice(at + 1).trim();
+    if (sha) out.set(line.slice("refs/heads/".length, at), sha);
+  }
+  return out;
+}
+
 export async function isAncestor(git: Git, cwd: string, a: string, b: string): Promise<boolean> {
   return (await git(["merge-base", "--is-ancestor", a, b], cwd)).code === 0;
 }
@@ -46,12 +66,24 @@ export async function ownCommitsPast(git: Git, cwd: string, from: string, to: st
   return r.code === 0 ? Number(r.stdout.trim()) || 0 : 0;
 }
 
+/** A worktree as `git worktree list --porcelain` lists it: its folder, its branch (short; null when detached) and its head. */
+export interface Worktree {
+  path: string;
+  branch: string | null;
+  head: string | null;
+}
+
 /** Each worktree of the repo: path and branch (short), from `git worktree list --porcelain`. */
-export async function worktreesOf(git: Git, root: string): Promise<{ path: string; branch: string | null; head: string | null }[]> {
+export async function worktreesOf(git: Git, root: string): Promise<Worktree[]> {
+  return (await readWorktrees(git, root)) ?? [];
+}
+
+/** The same read, with git's failure told apart from a repository that has no worktrees: null when the read failed. */
+async function readWorktrees(git: Git, root: string): Promise<Worktree[] | null> {
   const r = await git(["worktree", "list", "--porcelain"], root);
-  if (r.code !== 0) return [];
-  const out: { path: string; branch: string | null; head: string | null }[] = [];
-  let cur: { path: string; branch: string | null; head: string | null } | null = null;
+  if (r.code !== 0) return null;
+  const out: Worktree[] = [];
+  let cur: Worktree | null = null;
   for (const line of r.stdout.split("\n")) {
     if (line.startsWith("worktree ")) {
       if (cur) out.push(cur);
@@ -61,4 +93,87 @@ export async function worktreesOf(git: Git, root: string): Promise<{ path: strin
   }
   if (cur) out.push(cur);
   return out;
+}
+
+/**
+ * A repository's worktree records, read off disk: what proves whether a worktree was added, removed, moved, attached or
+ * detached since a previous read. Git keeps them in `<git dir>/worktrees/<name>/` (its `gitdir` file names the folder,
+ * its `HEAD` the branch or commit that folder is on) and the main checkout's in `<git dir>/HEAD`; each entry's identity
+ * and times are here too, so a record rewritten without its text changing is still seen. null: this repository's own
+ * records can't be read (a linked checkout, a submodule, a folder we may not stat), so nothing can be proved of them.
+ */
+export function worktreeRecords(root: string): string | null {
+  const gitDir = join(root, ".git");
+  try {
+    if (!statSync(gitDir).isDirectory()) return null;
+  } catch {
+    return null;
+  }
+  const stamp = (p: string): string => {
+    try {
+      const s = statSync(p);
+      return `${s.dev}:${s.ino}:${s.size}:${s.mtimeMs}`;
+    } catch {
+      return "-";
+    }
+  };
+  const text = (p: string): string | null => {
+    try {
+      return readFileSync(p, "utf8").trim();
+    } catch {
+      return null;
+    }
+  };
+  const dir = join(gitDir, "worktrees");
+  let names: string[] = [];
+  try {
+    names = readdirSync(dir).sort();
+  } catch (err) {
+    // No linked worktrees have ever been made here. Any other trouble: nothing of them can be proved.
+    if ((err as NodeJS.ErrnoException).code !== "ENOENT") return null;
+  }
+  const main = join(gitDir, "HEAD");
+  const mainHead = text(main);
+  // Without the main checkout's HEAD nothing here can be proved: a detached one would be served stale.
+  if (mainHead === null) return null;
+  const parts = [`main ${stamp(main)} ${mainHead}`, `dir ${stamp(dir)}`];
+  for (const name of names) {
+    const one = join(dir, name);
+    const gitdir = text(join(one, "gitdir"));
+    const head = text(join(one, "HEAD"));
+    // An entry that can't be read is one nothing can be proved about: never a reuse on its word.
+    if (gitdir === null || head === null) return null;
+    parts.push(`${name} ${stamp(one)} ${gitdir} ${stamp(join(one, "HEAD"))} ${head}`);
+  }
+  return parts.join("\n");
+}
+
+/**
+ * The worktrees a view reads, from `git worktree list` only when the records above moved: which worktrees there are is
+ * repo-wide and changes only when one is added, removed, moved or attached (`git worktree list` re-read then), never on a
+ * timer. Their heads are not kept as facts read once: a worktree on a branch takes `tips`' tip now (branchTips: every
+ * branch's tip, which the view reads anyway), and one on no branch (detached) is exactly the HEAD its records hold — and
+ * that HEAD is part of the very records that matched, so an unchanged read proves it unchanged. A records read that
+ * changed while git ran proves nothing of the answer it gave: nothing is kept then, and the next read asks git again.
+ */
+const knownWorktrees = new Map<string, { records: string; list: Worktree[] }>();
+
+export async function worktreesNow(git: Git, root: string, tips: ReadonlyMap<string, string>): Promise<Worktree[]> {
+  const before = worktreeRecords(root);
+  const had = knownWorktrees.get(root);
+  // A branch tip that wasn't read proves nothing of the worktree on it: git is asked.
+  const provable = had !== undefined && had.list.every((w) => w.branch === null || tips.has(w.branch));
+  if (before && had && had.records === before && provable) {
+    return had.list.map((w) => (w.branch === null ? { ...w } : { ...w, head: tips.get(w.branch)! }));
+  }
+  const list = await readWorktrees(git, root);
+  const after = worktreeRecords(root);
+  if (list && after && after === before) knownWorktrees.set(root, { records: after, list });
+  else knownWorktrees.delete(root);
+  return list ?? [];
+}
+
+/** Forget what a test's repository left in the worktree cache (a scratch folder reused by another test). */
+export function forgetWorktrees(root: string): void {
+  knownWorktrees.delete(root);
 }

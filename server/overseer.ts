@@ -99,7 +99,7 @@ import { meshApi } from "./mesh";
 import { probePeer } from "./mesh/hello";
 import { meshLinks } from "./mesh/links";
 import type { PeerLinkRead } from "../shared/mesh-links";
-import { rowsOf } from "./transcript";
+import { allRows } from "./transcript-rows";
 import { branchOf, joinedText, lineEntry, parsePi, readBranch } from "./harness/pi/reader";
 import { confirmedClicks } from "./overseer-copies";
 import type { HEntry, ToolSpec } from "../shared/harness";
@@ -649,7 +649,7 @@ const host: OverseerToolHost = {
     return getSessionSummary(path, rt ? (r) => contextWindow(r, rt) : undefined);
   },
   digest: () => attentionForWire(),
-  transcript: async (path) => rowsOf(await readBranch(path)),
+  transcript: async (path) => allRows(path),
   insight: (path) => getSessionInsight(path),
   checks: (path) => readinessChecksOf(path),
   // The overview reads (§app.overseer/list-overview, §app.overseer/roundup): the list's cached tail,
@@ -773,7 +773,7 @@ export async function renderPeerRead(
 ): Promise<PeerLinkRead> {
   const s = await getSessionSummary(path);
   const title = s?.title ?? "Untitled";
-  const items = rowsOf(await readBranch(path));
+  const items = await allRows(path);
   const text = renderTranscript(items, {
     from: opts.from === "start" || opts.from === "last_user" ? opts.from : "tail",
     items: Math.min(40, Math.max(1, Math.trunc(opts.items ?? 20) || 20)),

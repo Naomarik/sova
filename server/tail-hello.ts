@@ -23,15 +23,24 @@ const entryOf = (id: string): string => {
   return i < 0 ? id : id.slice(0, i);
 };
 
+/** The least a row must carry for a cut: a built row, or the index record a paged read keeps instead
+    (server/transcript-rows.ts `RowShape`). */
+export interface CutRow {
+  id: string;
+  kind: TranscriptItem["kind"];
+  /** A baton mark's shape: a cut only reads whether it is a wrap-up's start. */
+  batonMark?: { kind: string; phase?: string };
+}
+
 /** The index of the first row of the entry that row `i` belongs to. */
-function entryStart(items: readonly TranscriptItem[], i: number): number {
+function entryStart(items: readonly CutRow[], i: number): number {
   const e = entryOf(items[i]!.id);
   while (i > 0 && entryOf(items[i - 1]!.id) === e) i--;
   return i;
 }
 
 /** The index just past the entry row `i` belongs to. */
-function entryEnd(items: readonly TranscriptItem[], i: number): number {
+function entryEnd(items: readonly CutRow[], i: number): number {
   const e = entryOf(items[i]!.id);
   while (i < items.length && entryOf(items[i]!.id) === e) i++;
   return i;
@@ -47,7 +56,7 @@ function entryEnd(items: readonly TranscriptItem[], i: number): number {
  * hides that turn (src/lib/wrapup-rows.ts) sees it from its first row.
  */
 export function tailStart(
-  items: readonly TranscriptItem[],
+  items: readonly CutRow[],
   sizes: readonly number[],
   minRows = TAIL_MIN_ROWS,
   maxChars = TAIL_CHARS,
@@ -115,12 +124,23 @@ export interface TailCut {
  */
 export function cutTail(
   items: TranscriptItem[],
-  opts: { minRows?: number; maxChars?: number; chunkChars?: number; history?: boolean; v1?: (it: TranscriptItem) => TranscriptItem } = {},
+  opts: {
+    minRows?: number;
+    maxChars?: number;
+    chunkChars?: number;
+    history?: boolean;
+    v1?: (it: TranscriptItem) => TranscriptItem;
+    /** The rows' wire-1 JSON and lengths, when they were built and encoded already (a chat's hello,
+        server/transcript-rows.ts `rowsOfBranch`): the cut then costs the cut, not the encoding. */
+    json?: readonly string[];
+    sizes?: readonly number[];
+  } = {},
 ): TailCut {
   // Each row as wire 1 has it (`v1`: a command's row is its plain row there, server/wire-rows.ts rowFor).
   const v1 = opts.v1;
-  const json = items.map((it) => JSON.stringify(v1 ? v1(it) : it));
-  const sizes = json.map((s) => s.length);
+  const had = opts.json && opts.json.length === items.length ? opts.json : null;
+  const json: readonly string[] = had ?? items.map((it) => JSON.stringify(v1 ? v1(it) : it));
+  const sizes: readonly number[] = (had && opts.sizes?.length === items.length ? opts.sizes : null) ?? json.map((s) => s.length);
   const start = tailStart(items, sizes, opts.minRows, opts.maxChars);
   // `history: false`: a `?tail=rest` client, which fetches the older rows itself.
   const history = (opts.history === false ? [] : historyRanges(sizes, start, opts.chunkChars)).map(([from, to]): HistoryPart => ({
@@ -138,7 +158,7 @@ export function cutTail(
 /** Where the chunk of about `maxChars` just before row `end` starts: whole entries back from it
     (always the entry just before it), cut by `tailStart`'s rules, so a chunk never opens on a tool
     result or inside a baton wrap-up either. */
-export function chunkStart(items: readonly TranscriptItem[], sizes: readonly number[], end: number, maxChars = HISTORY_CHUNK_CHARS): number {
+export function chunkStart(items: readonly CutRow[], sizes: readonly number[], end: number, maxChars = HISTORY_CHUNK_CHARS): number {
   if (end <= 0) return 0;
   return tailStart(items.slice(0, end), sizes.slice(0, end), Number.POSITIVE_INFINITY, maxChars);
 }
@@ -146,7 +166,7 @@ export function chunkStart(items: readonly TranscriptItem[], sizes: readonly num
 /** Where a range down to row `target` starts: that row's entry, back to the call of a tool result
     (a result never opens what's loaded without its call), and back to the start of a baton wrap-up
     it's inside. */
-export function rangeStart(items: readonly TranscriptItem[], target: number): number {
+export function rangeStart(items: readonly CutRow[], target: number): number {
   let s = entryStart(items, target);
   while (s > 0 && items[s]!.kind === "tool-result") s = entryStart(items, s - 1);
   for (let i = s - 1; i >= 0; i--) {

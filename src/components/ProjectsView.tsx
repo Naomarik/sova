@@ -8,7 +8,8 @@ import { relativeTime } from "../lib/format";
 import { placementOf, sortProjects } from "../lib/projects";
 import { createPoll } from "../lib/poll";
 import { projectHref, projectSessionHref, projectTabHref, type PipelineAt, type ProjectsRoute, type ProjectTab, type QueueTab } from "../lib/projects-route";
-import { adoptedLine, copyChip, copyName, entryHref, entryTitle, memoryOf, openEntry, refusalLine, SERVICE_CHIP } from "../lib/services-view";
+import { adoptedLine, copyChip, copyName, entryTitle, localHref, memoryOf, openEntry, refusalLine, SERVICE_CHIP } from "../lib/services-view";
+import { workingHref } from "../lib/link-networks";
 import { projectHostOf } from "../lib/mesh";
 import { announce, toast } from "../lib/ui-state";
 import { AddProjectDialog } from "./AddProjectDialog";
@@ -294,7 +295,7 @@ function RunningCopies() {
                                   <span class="services-name text-mono">
                                     <Show when={openEntry(c)} fallback={name()}>
                                       {(e) => (
-                                        <a href={entryHref(location.hostname, e())} target="_blank" rel="noopener" title={entryTitle(name(), e())}>
+                                        <a href={workingHref(localHref(e()))} target="_blank" rel="noopener" title={entryTitle(name(), e())}>
                                           {name()}
                                         </a>
                                       )}

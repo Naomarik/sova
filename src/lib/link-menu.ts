@@ -18,6 +18,9 @@ export interface LinkMenuRow {
   description?: string;
 }
 
+/** The label over a link's rows for this computer's other networks (lib/link-reach). */
+export const OPEN_ON_LABEL = "Open on";
+
 /** A link's words as a reader sees them: whitespace collapsed, ends trimmed. */
 export const linkWords = (raw: string): string => raw.replace(/\s+/g, " ").trim();
 

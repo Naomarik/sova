@@ -1,4 +1,5 @@
 import { children, createContext, createEffect, createMemo, createSignal, For, Match, on, onCleanup, Show, Switch, untrack, useContext, type JSX } from "solid-js";
+import { hostOf } from "../lib/mesh";
 import { onEmptyChange } from "../lib/hello-steady";
 import type { TranscriptItem } from "../../shared/protocol";
 import { rowFacts } from "../../shared/wire-v1";
@@ -1565,6 +1566,8 @@ export function ThreadScroller(props: {
         <div class="transcript-inner">
           <div
             class="thread"
+            // Another mesh computer's chat: a link to "this computer" in it means that one, so links never swap here (lib/link-networks).
+            data-peer-host={(props.path && hostOf(props.path)) || undefined}
             ref={(thread) => {
               resized?.observe(thread);
               if (props.path) trackTranscript(props.path, thread);

@@ -88,8 +88,12 @@ export function failedBlocks(services: readonly Pick<ServiceView, "name" | "gave
   return services.flatMap((s) => (s.gaveUp && s.giveUp ? [{ service: s.name, heading: giveUpHeading(s.name, s.giveUp), lastTry: lastTryLine(s.giveUp, now), lines: s.giveUp.lines.slice(-5) }] : []));
 }
 
-/** A port with HTTP readiness, on the host this page was opened from. */
-export const httpHref = (host: string, http: { port: number; path: string }): string => `http://${host.includes(":") ? `[${host}]` : host}:${http.port}${http.path.startsWith("/") ? http.path : `/${http.path}`}`;
+/** A port with HTTP readiness on `host`, over `scheme` (https on a Tailscale secure name, else http). */
+export const httpHref = (host: string, http: { port: number; path: string }, scheme: "http" | "https" = "http"): string =>
+  `${scheme}://${host.includes(":") ? `[${host}]` : host}:${http.port}${http.path.startsWith("/") ? http.path : `/${http.path}`}`;
+
+/** A copy's port as written on this computer; the page opens it where it answers from its device (lib/link-reach). */
+export const localHref = (http: { port: number; path: string }): string => httpHref("localhost", http);
 
 // ---- the entry point (§app.project-services/services-ui) -------------------------------------------
 
@@ -105,8 +109,8 @@ export function openEntry(c: { open?: EntryView & { ready?: boolean }; services?
   const ready = c.services ? c.services.some((s) => s.name === name && s.state === "ready") : e.ready === true;
   return ready ? e : null;
 }
-/** Where Open takes a person: the entry's port and path on the host this page was opened from. */
-export const entryHref = (host: string, e: Pick<EntryView, "port" | "path">): string => httpHref(host, e);
+/** The entry's port and path on `host`, over `scheme`. */
+export const entryHref = (host: string, e: Pick<EntryView, "port" | "path">, scheme: "http" | "https" = "http"): string => httpHref(host, e, scheme);
 /** Open's title: what it opens. */
 export const entryTitle = (name: string, e: Pick<EntryView, "endpoint" | "path">): string => `Open ${name}'s app (${e.endpoint}, ${e.path}) in a new tab`;
 

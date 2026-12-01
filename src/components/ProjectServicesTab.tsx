@@ -21,11 +21,10 @@ import {
   createdByWord,
   DESTRUCTIVE,
   doneLine,
-  entryHref,
   entryTitle,
   failedBlocks,
   gaveUp,
-  httpHref,
+  localHref,
   limitHint,
   limitInputProblem,
   limitLine,
@@ -53,6 +52,7 @@ import {
   VERB_RUNNING,
   verbGroups,
 } from "../lib/services-view";
+import { workingHref } from "../lib/link-networks";
 import { previewWarning } from "../lib/previews";
 import { COPY_LINK_GONE, copyLinkDeleted, DELETE_ASK, DELETE_LINK, DELETING } from "../lib/link-delete";
 import { createArm } from "../lib/two-step";
@@ -94,7 +94,7 @@ function Ports(props: { service: ServiceRowView; named?: boolean }) {
           {([name, port]) => (
             <span class="text-mono services-port">
               <Show when={props.service.http?.port === port} fallback={portLabel(name, port)}>
-                <a href={httpHref(location.hostname, { port, path: "/" })} target="_blank" rel="noopener" title={`Open ${props.service.name} on port ${port}`}>
+                <a href={workingHref(localHref({ port, path: "/" }))} target="_blank" rel="noopener" title={`Open ${props.service.name} on port ${port}`}>
                   {portLabel(name, port)}
                 </a>
               </Show>
@@ -757,7 +757,7 @@ function CopyRow(props: { copy: CopyView; why?: string; archived: boolean; said:
           {/* The app itself, where a person lands: the row's one plain button while its service is ready. */}
           <Show when={entry()}>
             {(e) => (
-              <a class="button button-sm" href={entryHref(location.hostname, e())} target="_blank" rel="noopener" title={entryTitle(copyName(c()), e())}>
+              <a class="button button-sm" href={workingHref(localHref(e()))} target="_blank" rel="noopener" title={entryTitle(copyName(c()), e())}>
                 Open
                 <Icon name="external" small />
               </a>

@@ -2221,3 +2221,16 @@ html, body { overflow: clip; overscroll-behavior: none; }
 
 /* An outside link's hold opens Sova's link menu (LinkContextMenu.tsx), not the phone's own link callout. */
 .md a[target="_blank"] { -webkit-touch-callout: none; }
+/* A link menu's "Open on" row carries its own Copy at its right edge (LinkContextMenu.tsx): a sibling
+   button with its own 44px target beside the row, as the mode menu's gear is (§design/menu-rows). */
+.menu-row-side { display: flex; align-items: stretch; }
+.menu-row-side > .popover-item { flex: 1; min-width: 0; }
+.menu-row-side-button {
+  flex: none;
+  align-self: center;
+  width: var(--tap-min);
+  min-height: var(--tap-min);
+  margin-right: var(--space-1);
+  color: var(--color-ink-muted);
+}
+.menu-row-side-button:hover { color: var(--color-ink); }

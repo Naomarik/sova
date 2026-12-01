@@ -1,6 +1,6 @@
 // The Transport agent card's one action row (components/TransportAgentCard.tsx): which buttons it shows, in
 // which order, their words, and which one is primary. DOM- and Solid-free, so a unit test reads it.
-import { entryHref } from "./services-view";
+import { localHref } from "./services-view";
 
 /** The arrived chat's running copy as the card reads it (transport-api.ts TransportCopyView). */
 interface CopyRead {
@@ -9,14 +9,15 @@ interface CopyRead {
 }
 
 /**
- * Open App's link (§app.transport/agent "Ready means the app runs"): the running copy's entry page on the host this page
- * was opened from, only once the card reads Ready and the copy runs; null otherwise (a copy still starting, failed, or
- * none started). Pure.
+ * Open App's link (§app.transport/agent "Ready means the app runs"): the running copy's entry page where it answers from
+ * this device (`working`: lib/link-networks' workingHref, the links' own resolver, given the address as written on this
+ * computer), only once the card reads Ready and the copy runs; null otherwise (a copy still starting, failed, or none
+ * started). Pure.
  */
-export function openAppHref(at: { ready: boolean; copy: CopyRead | null | undefined; host: string }): string | null {
+export function openAppHref(at: { ready: boolean; copy: CopyRead | null | undefined; working: (asWritten: string) => string }): string | null {
   if (!at.ready || at.copy?.state !== "running") return null;
   const e = at.copy.copies.find((c) => c.entry)?.entry;
-  return e ? entryHref(at.host, e) : null;
+  return e ? at.working(localHref(e)) : null;
 }
 
 /**

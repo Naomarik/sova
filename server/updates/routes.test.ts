@@ -104,6 +104,15 @@ test("the operator's browser: settings save; a check with checks off says so; an
   assert.equal(calls.length, 0);
 });
 
+test("the operator's browser: an upgrade with no body, a broken one or one that is no object is unconfirmed, a 400", async () => {
+  for (const raw of [undefined, "", "{", "null", "[]", "7", '"confirm"']) {
+    const r = await app.request("/api/updates/apply", { method: "POST", headers: BROWSER, ...(raw === undefined ? {} : { body: raw }) }, socket as never);
+    assert.equal(r.status, 400, `body ${JSON.stringify(raw)}`);
+    assert.deepEqual(await r.json(), { error: "Confirm the upgrade: { target, confirm: true }." }, `body ${JSON.stringify(raw)}`);
+  }
+  assert.equal(calls.length, 0);
+});
+
 test("the job keeps the server's HOST and the tools' environment, and nothing else", () => {
   // A copy with no service is started again by the job: it must listen where it did (HOST), not on the default.
   const env = jobEnvOf({ HOST: "0.0.0.0", PATH: "/usr/bin", HOME: "/home/u", SOVA_UPDATES_REPO_URL: "file:///standin", ANTHROPIC_API_KEY: "secret", SOVA_CHAT_UNIT: "x" });

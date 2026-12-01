@@ -137,6 +137,9 @@ export function Composer(props: {
   path: string;
   readOnly?: ComposerReason | null;
   blocked?: ComposerReason | null;
+  /** A note about the last Send that leaves Send usable (a message too big to send,
+      §chat.composer/message-limit): in the strip while no reason Send waits is shown. */
+  notice?: ComposerReason | null;
   /** An archived chat (§chat.transcript/instant-open, "An archived chat"): Unarchive in place of Send,
       typing and the draft kept; `blocked` carries the reason. */
   unarchive?: { run: () => void; busy: boolean } | null;
@@ -394,7 +397,7 @@ export function Composer(props: {
     // A Run's refusal shows over a wait said only to the ear (connecting), never over a reason on
     // screen; it may be long and quote code (the kill guard's reply), so it gets its own line.
     if (refused && (!state || state.quiet)) return { icon: "attention", text: refused, code: true, wide: true };
-    return state ?? (uploading() > 0 && !shellMode() ? { icon: "clock", text: "Uploading…" } : null);
+    return state ?? props.notice ?? (uploading() > 0 && !shellMode() ? { icon: "clock", text: "Uploading…" } : null);
   };
   // "Not connected yet" answers a Run pressed while the chat connects: once it has, it is moot.
   createEffect(

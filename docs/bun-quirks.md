@@ -70,6 +70,18 @@ default cap is ws's own, 100 MiB. This check needs no probe and runs on both run
 enforces the cap first, as on Node, it never fires. A new WebSocket in `server/` must use these
 factories, or its cap holds on Node only.
 
+Bun's shim server also has a ceiling of its own, 16 MiB (16,777,216 bytes), whatever `maxPayload`
+says: its `node:http` Server is `Bun.serve` with a `websocket` handler that names no
+`maxPayloadLength`, so uWS's default applies, and nothing in `node:http` or `ws` options changes it.
+A message over it never reaches JS: Bun drops the connection with close 1006 (no close frame), never
+1009. Measured on Bun 1.4.2 (16 MiB delivered; 16.1, 17, 33 and 100 MiB each dropped with 1006).
+The shim's client has no such ceiling, nor has the pure-JS server (`streamWebSocketServer`, see
+ws-stream), even on Bun's own `node:http` upgrade sockets: both delivered 33 MiB, where the pure-JS
+server's own `maxPayload` closes with 1009. Sova's chat cap (`CHAT_FRAME_MAX_BYTES` in
+`shared/chat-frame.ts`) is therefore 16 MiB, so the same size is accepted on every road; one byte
+over it is 1009 on Node and on the dial-out stream server, and 1006 on a Bun main or peer listener.
+The page's composer refuses a message over the cap before sending it.
+
 ### ws-socket
 
 A `ws` WebSocket has no `_socket` under Bun. This is a private field of the ws package. Sova's

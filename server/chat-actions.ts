@@ -19,6 +19,7 @@ import { sessionsChanged } from "./list-generation";
 import { resolveSessionPath } from "./paths";
 import { notPage, type NotPage } from "./page-only";
 import { recordFrame } from "./ws";
+import { chatBodyLimited } from "./chat-body-limit";
 import { ARCHIVED_REFUSAL, isArchived } from "./archived-sessions";
 import { idOf } from "./sessions-index";
 
@@ -345,7 +346,7 @@ export async function beforeChat(path: string, action: ChatAction): Promise<Acti
 
 /** Mount the route (server/app.ts). */
 export function mountChatActions(app: Hono, deps: ActionDeps = realDeps): void {
-  app.post(CHAT_ACTION_PATH, async (c) => {
+  app.post(CHAT_ACTION_PATH, chatBodyLimited(async (c) => {
     const path = resolveSessionPath(c.req.query("path"));
     if (!path) return c.json({ error: "Invalid or missing ?path= (must be a .jsonl under the pi sessions dir)" }, 400);
     if (!existsSync(path)) return c.json({ error: "Session file not found" }, 404);
@@ -366,5 +367,5 @@ export function mountChatActions(app: Hono, deps: ActionDeps = realDeps): void {
     sessionsChanged();
     const answer = await runAction(path, action, wait, deps, undefined, notPage(c));
     return c.json(answer.body, answer.status);
-  });
+  }));
 }

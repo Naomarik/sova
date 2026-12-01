@@ -57,6 +57,9 @@ export interface SocketHandlers<M> {
   onMessage(msg: M): void;
   /** Called on every successful (re)connect, before any message. */
   onOpen?(isReconnect: boolean): void;
+  /** The current connection ended without the client closing it, with the server's close code: told
+      before the status changes (and before any retry), so what was sent on it can be answered first. */
+  onClose?(code: number): void;
   /** The first connect waits for this (settled either way); status reads "connecting" meanwhile. */
   after?: Promise<unknown>;
   /** …but no longer than this many ms: past it, the first connect goes ahead. */
@@ -126,6 +129,7 @@ export function createReconnectingSocket<M>(url: string | (() => string), handle
     sock.onclose = (ev) => {
       if (ws !== sock) return;
       ws = null;
+      if (!stopped) handlers.onClose?.(ev.code);
       if (stopped) {
         setStatus("closed");
         return;

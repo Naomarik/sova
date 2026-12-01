@@ -42,3 +42,12 @@ test("keys are kept labels: redacted whole, link and bare key alike, and dropped
   assert.deepEqual(kept.dropSiblingLinks((id) => id !== SIB_ID), [SIB_ID]);
   assert.ok(!kept.keptLabels().includes(SIB));
 });
+
+test("an id that names one of an object's own inherited keys is no kept preview and no kept link", () => {
+  kept.keepPreview(ID, { key: KEY, target: { kind: "port" } });
+  kept.keepSiblingKey(SIB_ID, SIB);
+  for (const id of ["__proto__", "constructor", "toString", "hasOwnProperty"]) {
+    assert.equal(kept.keptPreview(id), null, id);
+    assert.equal(kept.keptSiblingLink(id), null, id);
+  }
+});

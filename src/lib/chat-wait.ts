@@ -105,6 +105,14 @@ export const waitOnWake = (wait: ChatWait): ChatWait => ({ ready: false, lost: f
     number), else null. */
 export const errorHandsBack = (wait: ChatWait): number | null => (wait.open && !wait.ready ? wait.conn : null);
 
+/** The close code a server ends a connection with when a message on it was over its limit. */
+export const TOO_BIG_CLOSE = 1009;
+
+/** A connection closed with `code`: when it is the server's "message too big" on a connection that
+    opened, that connection's unacknowledged sends go back to the composer (its number), hello or not:
+    none of them will be answered on it any more, and the reconnect resends nothing. Else null. */
+export const closeHandsBack = (wait: ChatWait, code: number): number | null => (code === TOO_BIG_CLOSE && wait.open ? wait.conn : null);
+
 /**
  * What a tab asks of a chat closed while quiet (§chat.transcript/instant-open, "A chat closed while
  * its tab is open"): a send, a model or thinking change, a row's request, a mode or sandbox switch.

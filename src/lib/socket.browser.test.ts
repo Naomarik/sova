@@ -406,3 +406,30 @@ test("a gate check answered after a return's dial schedules nothing: one chain, 
       s.dispose();
     }
   }));
+
+// ---- A close the server chose (onClose) ---------------------------------------------------------
+
+// A message over the chat's limit (shared/chat-frame): the server closes 1009, the view hands that
+// connection's sends back before the status moves, and the socket reconnects once on the usual
+// backoff, never at once and never giving up for it (nothing is resent, so nothing repeats it).
+test("onClose: told the server's close code before the status moves; never for a close the view made", () =>
+  timed(() => {
+    made.length = 0;
+    const told: { code: number; status: string }[] = [];
+    const s = solid.createRoot((dispose) => {
+      const socket: ReturnType<typeof createReconnectingSocket> = createReconnectingSocket("ws://h/z", { onMessage() {}, onClose: (code) => void told.push({ code, status: socket.status() }) });
+      return { socket, dispose };
+    });
+    newest().open();
+    newest().drop(1009);
+    assert.deepEqual(told, [{ code: 1009, status: "open" }], "before reconnecting is said");
+    assert.equal(s.socket.status(), "reconnecting", "1009 is not a permanent close");
+    assert.equal(made.length, 1, "no dial at once");
+    mock.timers.tick(BACKOFF[0]!);
+    assert.equal(made.length, 2, "one dial on the first backoff step");
+    newest().open();
+    s.socket.reconnect();
+    s.socket.close();
+    assert.deepEqual(told.map((t) => t.code), [1009], "a reconnect or close the view made tells nothing");
+    s.dispose();
+  }));

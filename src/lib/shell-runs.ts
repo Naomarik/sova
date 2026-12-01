@@ -3,6 +3,7 @@
 // shell events, and dropped one by one as each run's row arrives (`shell_saved`). Pure.
 
 import { SHELL_LIVE_MAX, SHELL_OUTPUT_MAX_BYTES, type ChatClientMessage, type ChatServerMessage, type ShellRowInfo, type ShellRun } from "../../shared/protocol";
+import { frameTooBig, TOO_BIG_TO_SEND } from "./frame-size";
 import { NOT_CONNECTED, type ShellAnswer } from "./shell-mode";
 
 /** The frame a Run sends: the command without its "!" or "!!", `private` only for "!!". */
@@ -22,7 +23,10 @@ export function runShell(
 ): { clientId: string } | { refused: string } {
   if (!o.open) return { refused: NOT_CONNECTED };
   const clientId = o.newId();
-  return o.send(shellFrame(command, priv, clientId)) ? { clientId } : { refused: NOT_CONNECTED };
+  const frame = shellFrame(command, priv, clientId);
+  // Over the chat limit (§chat.composer/message-limit): nothing goes, the command stays in the box.
+  if (frameTooBig(frame)) return { refused: TOO_BIG_TO_SEND };
+  return o.send(frame) ? { clientId } : { refused: NOT_CONNECTED };
 }
 
 type ShellMessage = Extract<ChatServerMessage, { type: "hello" | "shell_start" | "shell_output" | "shell_end" | "shell_saved" }>;

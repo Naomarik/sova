@@ -74,6 +74,8 @@ import {
 } from "../lib/live";
 import { appendItems } from "../lib/explain";
 import { sendFrame } from "../lib/send-frame";
+import { CHAT_HOLD_FULL_OTHER_TEXT, CHAT_HOLD_FULL_TEXT } from "../../shared/chat-frame";
+import { ANSWER_TOO_BIG, frameTooBig, TOO_BIG_TO_SEND } from "../lib/frame-size";
 import { codeFailure, codeView, type CodeControl, type CodeView } from "../lib/code-state";
 import { isObj, str } from "../lib/message";
 import { ensureModelPolicy, modelEnabled, modelPolicy } from "../lib/model-policy";
@@ -99,7 +101,7 @@ import {
 import { remotePlaceOf } from "../lib/remote-session";
 import { createReconnectingSocket } from "../lib/socket";
 import { backWords, EMPTY_FEED, feedOnFailure, feedOnHello, feedOnNote, feedOnOpen, feedOnRefused, feedOnReset, feedOnTurnStart, feedBanner, type ErrorFeed, type FeedSay } from "../lib/error-feed";
-import { composerWait, errorHandsBack, FILE_READ_WAIT_MS, heldWhileAsleep, holdsSends, mayWake, WAIT_START, WakeQueue, waitAtOpen, waitOnHello, waitOnOpen, waitOnSleep, waitOnStatus, waitOnWake, waitReason, type ChatWait } from "../lib/chat-wait";
+import { closeHandsBack, composerWait, errorHandsBack, FILE_READ_WAIT_MS, heldWhileAsleep, holdsSends, mayWake, WAIT_START, WakeQueue, waitAtOpen, waitOnHello, waitOnOpen, waitOnSleep, waitOnStatus, waitOnWake, waitReason, type ChatWait } from "../lib/chat-wait";
 import { workingSplit } from "../lib/workers";
 import { providerWait, watchProviderWaits } from "../lib/provider-waiting";
 import { waitingSentence } from "../../shared/provider-limits";
@@ -889,6 +891,24 @@ export function ChatView(props: {
   const handBackUnsent = (conn: number) => {
     handBackSends(unacked.takeFrom(conn, handedBack), UNSENT_WORDS);
   };
+  /** The composer's strip says the last Send was too big (§chat.composer/message-limit) until the next Send. */
+  const [sizeNote, setSizeNote] = createSignal<ComposerReason | null>(null);
+  const sayTooBig = () => {
+    setSizeNote({ icon: "attention", text: TOO_BIG_TO_SEND });
+    announce(TOO_BIG_TO_SEND);
+  };
+  /** Connection `conn` closed over a message too big (lib/chat-wait closeHandsBack): its sends never
+      acknowledged come back, their Sending… rows go, and the composer's strip says so. */
+  const handBackTooBig = (conn: number) => {
+    const back = unacked.takeFrom(conn, handedBack);
+    if (!back.length) return;
+    const ids = new Set(back.flatMap((u) => (u.id ? [u.id] : [])));
+    for (const id of ids) beforeHello.delete(id);
+    unlisted.drop(ids);
+    setLive(produce((s) => void (s.entries = s.entries.filter((e) => !(e.kind === "user" && e.id && ids.has(e.id))))));
+    if (!live.entries.some((e) => e.kind === "assistant")) setLive("running", false);
+    if (handBackSends(back).length) sayTooBig();
+  };
   /** Items pi has queued work beside: their Remove never comes back (see SHARED_QUEUE_REASON). */
   const [sharedQueue, setSharedQueue] = createSignal<string[]>([]);
 
@@ -965,6 +985,13 @@ export function ChatView(props: {
       // What the tab asked while no connection was open goes now, oldest first, before the chat's
       // hello: the server holds it while the chat starts (§chat.transcript/send-while-starting).
       deliverHeld();
+    },
+    // The server closed over a message too big for it (1009): nothing sent on this connection and not
+    // yet acknowledged will be answered, and the reconnect resends nothing, so it comes back to the
+    // composer now, rows and all, said once, instead of reading Sending… (shared/chat-frame).
+    onClose(code) {
+      const conn = closeHandsBack(untrack(wait), code);
+      if (conn !== null) handBackTooBig(conn);
     },
     onMessage(msg) {
       if (loginUnsaid !== undefined && msg.type !== "claude_login") awaitLogin();
@@ -1363,6 +1390,17 @@ export function ChatView(props: {
           if (msg.code !== "refused") unacked.settled(msg.clientId);
           if (pendingModel()) modelFailed(msg.message, msg.code);
           if (pendingThinking()) thinkingFailed(msg.message);
+          // Something other than a send, refused because the starting chat already holds the most a
+          // connection may send meanwhile (shared/chat-frame): only that one thing wasn't done. The
+          // chat is still starting and what it holds still goes, so nothing comes back and it is no
+          // start failure. A model or thinking switch says it in its own banner (above).
+          if (msg.message === CHAT_HOLD_FULL_OTHER_TEXT) {
+            if (!modelError() && !thinkingError()) {
+              toast(msg.message);
+              announce(msg.message);
+            }
+            break;
+          }
           switch (msg.code) {
             case "busy":
             case "recent":
@@ -1376,7 +1414,8 @@ export function ChatView(props: {
             case "refused":
             {
               // A command it names makes no user row: its text comes back from here (a click: its card).
-              const taken = handBackSends([unacked.take(msg.clientId, handedBack)].filter((u): u is Unsent => u !== null));
+              const named = unacked.take(msg.clientId, handedBack);
+              const taken = handBackSends(named ? [named] : []);
               // Refused before the hello, the chat never had it: its row goes, as the text is back.
               const unopened = errorHandsBack(untrack(wait)) !== null;
               if (unopened && msg.clientId) {
@@ -1384,11 +1423,20 @@ export function ChatView(props: {
                 setLive(produce((s) => void (s.entries = s.entries.filter((e) => !(e.kind === "user" && e.id === id)))));
               }
               if (msg.profileRunning) setProfileRace({ label: profileInfo()?.profile?.label ?? "This profile", running: msg.profileRunning });
-              restoreUnsent();
+              // A refusal of one of this pane's sends by its id gives back that send alone: the others
+              // may still be on their way (a starting chat's hold took them before it filled, server/ws.ts).
+              if (!named) restoreUnsent();
               // A refused Stop: the turn runs on, and the button comes back with the words below.
               if (live.stopping) setLive("stopping", false);
               // Only a refused send has a clientId; a refused Stop or model pick leaves the running turn alone.
               if (msg.clientId && !live.entries.some((e) => e.kind === "assistant")) setLive("running", false);
+              // The starting chat already holds the most a connection may send meanwhile: no start
+              // failure, and the chat may take a while yet, so the composer's strip says it now.
+              if (msg.message === CHAT_HOLD_FULL_TEXT) {
+                setSizeNote({ icon: "attention", text: msg.message });
+                announce(msg.message);
+                return;
+              }
               // Before this connection's hello it is usually the chat failing to open (its retry
               // included, server/ws.ts): quiet here, said by the start failure that follows, or by
               // the hello when the chat opens after all, as on a version refusal (lib/error-feed).
@@ -1465,8 +1513,9 @@ export function ChatView(props: {
       }
     },
   });
-  /** The chat's socket: with sending off nothing goes out on it, whatever asks (§mesh.compatibility/read-only). */
-  const socket = { ...connection, send: (msg: unknown) => !hostGate() && connection.send(msg) };
+  /** The chat's socket: with sending off nothing goes out on it, whatever asks (§mesh.compatibility/read-only);
+      nor does a frame over the chat limit, whatever path forgot to say so first (lib/frame-size). */
+  const socket = { ...connection, send: (msg: unknown) => !hostGate() && !frameTooBig(msg) && connection.send(msg) };
 
   // An archived chat opens on its file's rows and holds no socket: asleep, and nothing wakes it until
   // it is unarchived (§chat.transcript/instant-open, "An archived chat"). One archived while open is
@@ -1856,6 +1905,12 @@ export function ChatView(props: {
   };
 
   const answer = (id: string, value: unknown) => {
+    // An answer over the chat limit (a pasted editor text): nothing goes, and the dialog stays with it.
+    if (frameTooBig({ type: "ui_response", id, value })) {
+      toast(ANSWER_TOO_BIG);
+      announce(ANSWER_TOO_BIG);
+      return;
+    }
     socket.send({ type: "ui_response", id, value });
     setDialogs((d) => d.filter((x) => x.id !== id));
   };
@@ -2291,11 +2346,18 @@ export function ChatView(props: {
     // in the queue snapshot, and takes it back by it. Minted per send, so two identical messages
     // are still two messages — which is what makes removing the middle one of three possible.
     // "/compact [instructions]" is Sova's builtin: a request with its own answer, not a message.
+    setSizeNote(null);
     const compact = compactCommand(text);
     if (compact) return sendCompact(text, compact.instructions, running, attachments.length > 0);
     const clientId = newClientId();
     const held = typed ? (untrack(heldDecision)?.id ?? untrack(threadAsk)?.id) : undefined;
     const frame = sendFrame(text, clientId, { typed, ...(confirm ? { confirm } : {}), ...(held ? { decision: held } : {}) });
+    // Over the most a chat message may carry (shared/chat-frame): nothing goes, nothing is held for a
+    // waking chat, the text stays in the composer, and its strip says so; Send stays usable.
+    if (frameTooBig(frame)) {
+      sayTooBig();
+      return false;
+    }
     if (held) clearPick(untrack(() => props.summary?.()?.id));
     // A click is known as one wherever it is handed back (lib/hand-back).
     if (confirm && frame.type === "prompt") clicks.note(clientId, confirm, text);
@@ -2352,6 +2414,12 @@ export function ChatView(props: {
     if (localRefusal) {
       setCommandRows((rows) => [...rows, { label, tui: false, note: localRefusal }]);
       announce(localRefusal);
+      return false;
+    }
+    // Instructions over the chat limit: nothing goes, the text stays (§chat.composer/message-limit).
+    // The frame measured is the very one `ask` writes next, its id included.
+    if (frameTooBig({ type: "compact", ...(instructions ? { instructions } : {}), id: `compact-${requestSeq + 1}` })) {
+      sayTooBig();
       return false;
     }
     const row = { label, tui: false };
@@ -2899,6 +2967,7 @@ export function ChatView(props: {
         path={props.path}
         cwd={props.summary?.()?.cwd ?? null}
         blocked={blocked()}
+        notice={sizeNote()}
         readOnly={batonGate()}
         unarchive={archivedPane() && !batonGate() ? { run: () => void unarchive(), busy: unarchiving() } : null}
         commands={props.overseer ? commands().filter((c) => c.name !== "mode") : playbooksHere() ? heldRows(withPlaybookRows(commands(), pageRows()), heldBy()) : withoutPlaybookRows(commands())}

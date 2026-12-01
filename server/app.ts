@@ -14,6 +14,7 @@ import { fileURLToPath } from "node:url";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { type Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
+import { chatBodyLimited } from "./chat-body-limit";
 import { registerTimeSpentRoutes } from "./time-spent-routes";
 import { compress } from "hono/compress";
 import { isDirectLocal } from "./compression";
@@ -64,6 +65,7 @@ import { mountChatActions } from "./chat-actions";
 import { acquireChatHandle, type ChatHandle, chatHandle, chatHandleById, chatHandles, getModelRuntime, ModeRefusedError, setOpeningChoice } from "./chat-handle";
 import { restorePick } from "../pi-config/extensions/subagents/subagent-profiles.ts";
 import { canonicalPath, resolveSessionPath, SESSIONS_DIR } from "./paths";
+import { readJsonObject } from "./json-body";
 import { agentRoot, stateRoot } from "./state-root";
 import { runtimeInfo } from "./runtime-choice";
 import { claudeCodeModelCount, listModels, listRegistryModels, resolveContext } from "./models";
@@ -487,13 +489,9 @@ export function buildApp(deps: AppDeps) {
   // placeholder mirroring the remote path (server/targets.ts), created here; chat-manager passes the
   // `target` flag, so the remote extension runs every tool on the far side. `link: true` makes it a
   // link member session (§app.overseer/links-tools): only the Overseer's create sends it.
-  app.post("/api/sessions", async (c) => {
-    let body: Partial<Record<keyof NewSessionBody, unknown>>;
-    try {
-      body = await c.req.json();
-    } catch {
-      return c.json({ error: "Expected JSON body { cwd } or { target, remoteCwd }" }, 400);
-    }
+  app.post("/api/sessions", chatBodyLimited(async (c) => {
+    const body: Partial<Record<keyof NewSessionBody, unknown>> | null = await readJsonObject(c);
+    if (!body) return c.json({ error: "Expected JSON body { cwd } or { target, remoteCwd }" }, 400);
     // An extension speaks through session.send, which names it: nothing is created (§app.extensions/not-you).
     if (typeof body.prompt === "string" && body.prompt.trim() && actsAsExtension(c)) return c.json({ error: EXTENSION_FIRST_PROMPT, extensionRefused: true }, 403);
     let subagentProfile: string | undefined;
@@ -526,7 +524,7 @@ export function buildApp(deps: AppDeps) {
     const cwdError = await validateNewSessionCwd(cwd);
     if (cwdError) return c.json({ error: cwdError }, 400);
     return createWebSession(c, cwd, startOf(body, byOverseer), subagentProfile, linkMember, useDefault);
-  });
+  }));
 
   /** POST /api/sessions's optional `profile` (an id or `{source, id}`) and `prompt`: the chip's Run Again, the Overseer. */
   function startOf(body: { profile?: unknown; prompt?: unknown; model?: unknown; thinking?: unknown }, byOverseer = false): { profile: ProfilePick; prompt?: string; by: "overseer" | "start"; opening?: { model?: string; thinking?: string } } | undefined {
@@ -653,24 +651,16 @@ export function buildApp(deps: AppDeps) {
   app.get("/api/session-groups", (c) => c.json(readGroups()));
 
   app.post("/api/session-groups", async (c) => {
-    let body: { name?: unknown };
-    try {
-      body = await c.req.json();
-    } catch {
-      return c.json({ error: "Expected JSON body { name }" }, 400);
-    }
+    const body: { name?: unknown } | null = await readJsonObject(c);
+    if (!body) return c.json({ error: "Expected JSON body { name }" }, 400);
     const r = createGroup(body.name);
     return r.ok ? c.json(r.group, 201) : c.json({ error: r.error }, r.status);
   });
 
   // Name, member order and member labels: whatever the body carries, in one write.
   app.patch("/api/session-groups/:id", async (c) => {
-    let body: { name?: unknown; order?: unknown; labels?: unknown };
-    try {
-      body = await c.req.json();
-    } catch {
-      return c.json({ error: "Expected JSON body { name?, order?, labels? }" }, 400);
-    }
+    const body: { name?: unknown; order?: unknown; labels?: unknown } | null = await readJsonObject(c);
+    if (!body) return c.json({ error: "Expected JSON body { name?, order?, labels? }" }, 400);
     const r = updateGroup(c.req.param("id"), body);
     return r.ok ? c.json(r.group) : c.json({ error: r.error }, r.status);
   });
@@ -681,12 +671,8 @@ export function buildApp(deps: AppDeps) {
 
   // One session into one group (or out of it, with `groupId: null`).
   app.post("/api/session-groups/assign", async (c) => {
-    let body: { path?: unknown; groupId?: unknown; label?: unknown; index?: unknown; id?: unknown };
-    try {
-      body = await c.req.json();
-    } catch {
-      return c.json({ error: "Expected JSON body { path, groupId, label? }" }, 400);
-    }
+    const body: { path?: unknown; groupId?: unknown; label?: unknown; index?: unknown; id?: unknown } | null = await readJsonObject(c);
+    if (!body) return c.json({ error: "Expected JSON body { path, groupId, label? }" }, 400);
     if (body.groupId !== null && typeof body.groupId !== "string") return c.json({ error: "groupId must be a group id or null" }, 400);
     // REMOVAL BY ID — the "This session's file is gone" pane's gesture (spec 14): a member whose
     // file was deleted outside Sova has no path to send, but its assignment is exactly what
@@ -719,30 +705,22 @@ export function buildApp(deps: AppDeps) {
 
   // The group workspace's shared follow-up: one request, N sessions, all-or-nothing.
   // The pre-check refuses the whole batch before a single member is prompted.
-  app.post("/api/session-groups/:id/prompt", async (c) => {
-    let body: { text?: unknown; members?: unknown };
-    try {
-      body = await c.req.json();
-    } catch {
-      return c.json({ error: "Expected JSON body { text, members? }" }, 400);
-    }
+  app.post("/api/session-groups/:id/prompt", chatBodyLimited(async (c) => {
+    const body: { text?: unknown; members?: unknown } | null = await readJsonObject(c);
+    if (!body) return c.json({ error: "Expected JSON body { text, members? }" }, 400);
     if (typeof body.text !== "string") return c.json({ error: "text must be a string" }, 400);
     if (body.members !== undefined && (!Array.isArray(body.members) || body.members.some((m) => typeof m !== "string")))
       return c.json({ error: "members must be an array of session ids" }, 400);
     const r = await promptGroup(c.req.param("id"), body.text, body.members as string[] | undefined);
     if (r.ok) return c.json(r.result);
     return r.status === 409 ? c.json({ refused: r.refused }, 409) : c.json({ error: r.error }, r.status);
-  });
+  }));
 
   // Moves a web-spawned session between the sidebar regions. Changes Sova's own id list only, except
   // that an empty husk is deleted instead (the answer then carries `deleted: true`).
   app.post("/api/sessions/archive", async (c) => {
-    let body: { path?: unknown; archived?: unknown };
-    try {
-      body = await c.req.json();
-    } catch {
-      return c.json({ error: "Expected JSON body { path, archived }" }, 400);
-    }
+    const body: { path?: unknown; archived?: unknown } | null = await readJsonObject(c);
+    if (!body) return c.json({ error: "Expected JSON body { path, archived }" }, 400);
     if (typeof body.archived !== "boolean") return c.json({ error: "archived must be true or false" }, 400);
     const path = resolveSessionPath(typeof body.path === "string" ? body.path : null);
     if (!path) return c.json({ error: "Invalid or missing path (must be a .jsonl under the pi sessions dir)" }, 400);
@@ -944,12 +922,8 @@ export function buildApp(deps: AppDeps) {
   });
 
   app.put("/api/sessions/draft", async (c) => {
-    let body: { path?: unknown; text?: unknown; attachments?: unknown; mode?: unknown };
-    try {
-      body = await c.req.json();
-    } catch {
-      return c.json({ error: "Expected JSON body { path, text, attachments? }" }, 400);
-    }
+    const body: { path?: unknown; text?: unknown; attachments?: unknown; mode?: unknown } | null = await readJsonObject(c);
+    if (!body) return c.json({ error: "Expected JSON body { path, text, attachments? }" }, 400);
     if (typeof body.text !== "string") return c.json({ error: "text must be a string" }, 400);
     const path = resolveSessionPath(typeof body.path === "string" ? body.path : null);
     if (!path) return c.json({ error: "Invalid or missing path (must be a .jsonl under the pi sessions dir)" }, 400);
@@ -1622,7 +1596,7 @@ export function buildApp(deps: AppDeps) {
   // §chat.transcript/send-while-starting): a keepalive request, answered before they run. They take
   // a chat socket's own path (server/ws.ts deliverFrames): in order, each client id once, a refusal
   // put back as the session's draft.
-  app.post("/api/chat/frames", async (c) => {
+  app.post("/api/chat/frames", chatBodyLimited(async (c) => {
     const path = resolveSessionPath(c.req.query("path"));
     if (!path) return c.json({ error: "Invalid or missing ?path= (must be a .jsonl under the pi sessions dir)" }, 400);
     if (!existsSync(path)) return c.json({ error: "Session file not found" }, 404);
@@ -1645,7 +1619,7 @@ export function buildApp(deps: AppDeps) {
     sessionsChanged();
     deliverFrames(path, frames, asExtension ? "extension" : notPage(c));
     return c.json({ accepted: frames.length }, 202);
-  });
+  }));
 
   // One in-chat action from a script, with its outcome to wait for (server/chat-actions.ts, §app/chat-actions).
   mountChatActions(app);
@@ -2137,7 +2111,7 @@ export function buildApp(deps: AppDeps) {
   // One message to one session, as its composer sends it (sova_send, and a server-side first
   // prompt): idle it starts a turn; mid-turn it is queued as `delivery` (followUp by default, or
   // steer). Refused TUI-live, for the Overseer's own file, or when a foreign writer holds it.
-  app.post("/api/sessions/prompt", async (c) => {
+  app.post("/api/sessions/prompt", chatBodyLimited(async (c) => {
     let body: Partial<Record<keyof SessionPromptBody, unknown>>;
     try {
       body = await c.req.json();
@@ -2160,7 +2134,7 @@ export function buildApp(deps: AppDeps) {
     }
     const r = await promptSession(path, body.text, { sentBy: overseerSender(c.req.header(OVERSEER_SENDER_HEADER)), delivery: body.delivery, fromExtension: extensionSenderOf(c), member: memberOfSend(c) });
     return r.ok ? c.json({ ok: true, queued: r.queued, kind: r.kind, ...(r.compacting ? { compacting: true } : {}) }) : c.json({ error: r.error }, r.status);
-  });
+  }));
   // Installed extensions (server/extensions.ts), with each backend's cached health.
   app.get("/api/extensions", async (c) => c.json(await listExtensions()));
   // The catalogue as this server knows it, extensions' own entries included (server/commands-routes.ts).

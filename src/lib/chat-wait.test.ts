@@ -3,7 +3,7 @@
 // goes back to the composer.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { composerWait, CONNECTING, errorHandsBack, heldWhileAsleep, holdsSends, NOT_CONNECTED, RECONNECTING, WAIT_START, WakeQueue, waitOnHello, waitOnOpen, waitOnSleep, waitOnStatus, waitAtOpen, waitOnWake, waitReason, type ChatWait } from "./chat-wait";
+import { closeHandsBack, composerWait, CONNECTING, errorHandsBack, TOO_BIG_CLOSE, heldWhileAsleep, holdsSends, NOT_CONNECTED, RECONNECTING, WAIT_START, WakeQueue, waitOnHello, waitOnOpen, waitOnSleep, waitOnStatus, waitAtOpen, waitOnWake, waitReason, type ChatWait } from "./chat-wait";
 import { UnackedSends } from "./unacked-sends";
 
 /** The first connection, open and helloed. */
@@ -66,15 +66,83 @@ function pane() {
     draft,
     open: () => void (w = waitOnOpen(w)),
     hello: () => void (w = waitOnHello(w)),
-    send: (text: string) => unacked.sent(`c${++n}`, text, w.conn),
+    /** A send; its client id back. */
+    send: (text: string) => {
+      unacked.sent(`c${++n}`, text, w.conn);
+      return `c${n}`;
+    },
+    /** The server's send_ack: the chat took it. */
+    ack: (id: string) => unacked.settled(id),
     error: () => handBack(errorHandsBack(w)),
     status: (s: Parameters<typeof waitOnStatus>[1]) => {
       const r = waitOnStatus(w, s, true);
       handBack(r.handBack);
       w = r.next;
     },
+    /** The server ends the connection with `code`: the socket tells the view (onClose), then its status moves. */
+    close(code: number) {
+      handBack(closeHandsBack(w, code));
+      this.status("reconnecting");
+    },
   };
 }
+
+// ---- A connection closed for a message over the chat limit (shared/chat-frame) -------------------------------------------
+
+test("closeHandsBack: only the server's too-big close of a connection that opened, hello or not", () => {
+  const opened = waitOnOpen(WAIT_START);
+  assert.equal(closeHandsBack(opened, 1009), opened.conn, "before its hello");
+  assert.equal(closeHandsBack(helloed(), 1009), helloed().conn, "after its hello too: the chat answers nothing more on it");
+  assert.equal(closeHandsBack(WAIT_START, 1009), null, "never opened: no send of its own");
+  for (const code of [1000, 1001, 1006, 1008, 1011, 4500, 4422]) assert.equal(closeHandsBack(helloed(), code), null, `${code}`);
+});
+
+test("a too-big close after the hello: that connection's unacknowledged sends come back once, an earlier connection's stay", () => {
+  const p = pane();
+  p.open();
+  p.hello();
+  p.send("M"); // on the first connection; the chat may have taken it
+  p.status("reconnecting");
+  p.open();
+  p.hello();
+  p.send("P");
+  p.send("BIG");
+  p.close(1009);
+  assert.deepEqual(p.draft, ["P", "BIG"]);
+  p.open();
+  p.hello();
+  p.close(1009);
+  assert.deepEqual(p.draft, ["P", "BIG"], "once, and never M");
+});
+
+test("a too-big close hands back only what the chat hasn't taken: an acknowledged send never comes back (it would go twice)", () => {
+  for (const helloFirst of [true, false]) {
+    const p = pane();
+    p.open();
+    if (helloFirst) p.hello();
+    p.ack(p.send("TAKEN"));
+    p.send("NOT TAKEN");
+    p.close(1009);
+    assert.deepEqual(p.draft, ["NOT TAKEN"], helloFirst ? "after the hello" : "before the hello");
+  }
+});
+
+test("a too-big close before the hello hands back once, not again as a failed start", () => {
+  const p = pane();
+  p.open();
+  p.send("BIG");
+  p.close(1009);
+  assert.deepEqual(p.draft, ["BIG"]);
+});
+
+test("any other close after the hello still hands nothing back", () => {
+  const p = pane();
+  p.open();
+  p.hello();
+  p.send("M");
+  p.close(1006);
+  assert.deepEqual(p.draft, []);
+});
 
 test("a send made after a hello never comes back when a later connection fails before its own hello (the chat may have run it)", () => {
   const p = pane();

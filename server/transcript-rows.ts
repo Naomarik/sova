@@ -157,9 +157,6 @@ const CACHE_BYTES = 24 * 1024 * 1024;
 const PAGE_ABOVE = 32 * 1024 * 1024;
 let pageAbove = PAGE_ABOVE;
 
-/** Above how much file its rows are not held (`pageAboveForTests` sets it): what a read keeps. */
-export const pageAboveBytes = (): number => pageAbove;
-
 /** Tests: page above `bytes` (0: never), so one file's answers can be compared as a build that holds its rows
     and as one that pages them. A cached read of the other kind builds again by itself (its `paged` differs). */
 export function pageAboveForTests(bytes: number): void {
@@ -268,7 +265,9 @@ function addEntry(rows: Rows, entry: number, items: readonly TranscriptItem[]): 
     appends in place, and it never replaces an index a reader already has). */
 function rebuild(old: Rows, view: PiFoldView<EntryDigest>): Rows {
   const rows = newRows(old.path, old.paged);
-  // Nothing is carried over but the fold the view came from (it holds what was parsed, not the rows).
+  // Only what differs from a fresh set: the fold the view came from (it holds what was parsed, not the rows),
+  // the branch, the facts built over it and the state a build starts with. Every other field is empty as
+  // `newRows` leaves it.
   rows.fold = old.fold;
   const branch = view.branch;
   const hs = branch.map((d) => d.h!);
@@ -276,24 +275,8 @@ function rebuild(old: Rows, view: PiFoldView<EntryDigest>): Rows {
   rows.branch = branch;
   rows.facts = facts;
   rows.key = factsKey(facts);
-  rows.state = {};
-  rows.items = [];
-  rows.json = [];
-  rows.sizes = [];
-  rows.metas = [];
-  rows.entryRow = [];
-  rows.models = [];
-  rows.lightItems = [];
-  rows.lightShell = new Map();
-  rows.summaryRows = new Map();
-  rows.lightV1 = rows.lightV2 = undefined;
-  rows.json2 = undefined;
-  rows.json2v = undefined;
-  rows.at = undefined;
   rowsWithFacts(hs, facts, (i) => i, 0, rows.state, (entry, items) => addEntry(rows, entry, items));
   weighRows(rows, view.stat.size);
-  rows.fileIds = new Set();
-  rows.allSeen = 0;
   addIds(rows, view);
   // Above the limit the entries themselves are let go (each row that needs one reads its bytes again).
   if (rows.paged) for (const d of view.all) d.h = null;
@@ -472,8 +455,17 @@ function modelAt(rows: Rows, entry: number): string | undefined {
   return model;
 }
 
+/** A test's measure of what building a window costs, counted rather than timed: the bytes it read from the
+    file, and the entries its lookup laid out plus the lines it looked up (`looks`). Laid out once and looked
+    up per line, that stays the window's own size; a scan of the branch for every line would count their
+    product. Production passes none. */
+export interface WindowRead {
+  bytes: number;
+  looks: number;
+}
+
 /** Rows `[from, end)` built from the file's bytes (above the limit; else a slice of the kept rows). */
-export async function windowOf(rows: Rows, from: number, end: number): Promise<TranscriptItem[]> {
+export async function windowOf(rows: Rows, from: number, end: number, read?: WindowRead): Promise<TranscriptItem[]> {
   if (!rows.paged) return rows.items.slice(from, end);
   if (from >= end) return [];
   const e0 = rows.metas[from]!.entry;
@@ -481,16 +473,21 @@ export async function windowOf(rows: Rows, from: number, end: number): Promise<T
   const first = rows.branch[e0]!;
   const last = rows.branch[e1]!;
   const hs = new Array<HEntry | null>(rows.branch.length).fill(null);
-  for (const { offset, h } of await entriesAt(rows.path, first.offset, last.offset + last.length - first.offset, { sliceMs, yieldTurn: sliceYield })) {
-    // Only the branch's entries are rows; a line off the branch (a rewind's abandoned turn) gives none.
-    for (let e = e0; e <= e1; e++) {
-      const d = rows.branch[e]!;
-      if (d.offset === offset) {
-        hs[e] = h;
-        break;
-      }
-    }
+  // The window's entries by the offset their line starts at, laid out once: a line finds its entry in one
+  // lookup instead of a scan of the branch. Offsets are unique (one entry per line), so this is the entry
+  // that scan found, and a line off the branch (a rewind's abandoned turn) finds none, as before.
+  const entryAt = new Map<number, number>();
+  for (let e = e0; e <= e1; e++) entryAt.set(rows.branch[e]!.offset, e);
+  const lines = await entriesAt(rows.path, first.offset, last.offset + last.length - first.offset, {
+    sliceMs,
+    yieldTurn: sliceYield,
+    ...(read ? { count: read } : {}),
+  });
+  for (const { offset, h } of lines) {
+    const e = entryAt.get(offset);
+    if (e !== undefined) hs[e] = h;
   }
+  if (read) read.looks += entryAt.size + lines.length;
   const facts = rows.facts;
   const state: BuildState = { model: modelAt(rows, e0) };
   const seen = rowState(facts, state);
@@ -529,7 +526,7 @@ export async function allRows(path: string): Promise<TranscriptItem[]> {
  * reader that needs a few rows of a long chat (the content behind a card) reads only the entries that
  * hold them, never the whole branch (server/transcript-tool.ts).
  */
-export async function rowsForCalls(path: string, ids: readonly string[]): Promise<TranscriptItem[]> {
+export async function rowsForCalls(path: string, ids: readonly string[], read?: WindowRead): Promise<TranscriptItem[]> {
   const rows = await rowsOf(path);
   const want = new Set(ids);
   const calls = new Set<string>();
@@ -552,15 +549,10 @@ export async function rowsForCalls(path: string, ids: readonly string[]): Promis
   for (let k = 0; k < at.length; ) {
     let j = k;
     while (j + 1 < at.length && at[j + 1] === at[j]! + 1) j++;
-    out.push(...(await windowOf(rows, at[k]!, at[j]! + 1)));
+    out.push(...(await windowOf(rows, at[k]!, at[j]! + 1, read)));
     k = j + 1;
   }
   return out;
-}
-
-/** A session file's rows for `GET /api/transcript` without `tail`/`before`/`from`. */
-export async function rowsForSession(path: string): Promise<Rows> {
-  return rowsOf(path);
 }
 
 /** The branch's entries as far as the context fill reads them: an HEntry, or above the limit the few fields
@@ -619,7 +611,7 @@ const indexOfRow = (rows: Rows, id: string): number => {
 
 /** The row an entry (or row) id lands on, as the thread's own lookup does (src/lib/tail-render
     `rowIndexFor`): its own row or its first block's, then, for a block id, its entry's. */
-async function targetIndex(rows: Rows, id: string): Promise<number> {
+function targetIndex(rows: Rows, id: string): number {
   const find = (x: string): number => {
     const own = indexOfRow(rows, x);
     if (own >= 0) return own;
@@ -675,7 +667,7 @@ export async function transcriptRows(
     from = tailStart(rows.metas, rows.sizes, TAIL_MIN_ROWS, TAIL_CHARS);
     end = n;
   } else if (q.from || q.explain) {
-    const t = q.explain ? rows.metas.findIndex((m) => m.explain === q.explain) : await targetIndex(rows, q.from!);
+    const t = q.explain ? rows.metas.findIndex((m) => m.explain === q.explain) : targetIndex(rows, q.from!);
     if (t < 0) return { status: 404, error: "That entry isn't on this branch.", code: "missing" };
     // Already held by the client (at or after its first row): nothing more to send.
     from = t >= end ? end : rangeStart(rows.metas, t);

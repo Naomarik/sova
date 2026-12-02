@@ -174,8 +174,10 @@ Continue from here by answering the latest user message above.
 ```
 
 Each tool result is clipped to `maxFoldedResultChars` (8,000), or `maxFoldedReportChars` (48,000) for the
-subagent retrieval tools `agent_transcript` / `agent_wait` (matched with or without an `mcp__<server>__`
-prefix): a worker's report is the deliverable, and every restart re-folds it. A clipped result keeps its head
+subagent retrieval tools `agent_transcript` / `agent_wait`, and for the Slim tools fold form's `agent_ops` when its
+call's `op` is `wait` or `transcript` (read from the call's arguments in the same history; any other `agent_ops`
+op, or a result whose call is not there, keeps 8,000). Names match with or without an `mcp__<server>__` prefix: a
+worker's report is the deliverable, and every restart re-folds it. A clipped result keeps its head
 and its tail, joined by `\n… [truncated: N chars omitted]\n`, so a report's conclusion survives; a result
 within its cap is folded verbatim.
 

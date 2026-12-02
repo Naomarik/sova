@@ -102,7 +102,7 @@ export function ProjectPage(props: {
   queueTab?: QueueTab;
   /** The queue screen (§app.merge-queue/explainer), on the Merge Queue or the Releases tab. */
   pipeline?: PipelineAt;
-  titleRef(el: HTMLHeadingElement): void;
+  titleRef?(el: HTMLHeadingElement): void;
   onProject(p: ProjectSummary): void;
   refetchProject(): void;
   org?: (ctx: ProjectPartContext) => ProjectOrgPart;

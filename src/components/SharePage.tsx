@@ -58,7 +58,7 @@ type Step = "pick" | "preview" | "review" | "done";
  * outline in two taps, then create a share of that slice, or, with `route.share`, save a new slice
  * for that share. Everything goes to `route.host`, the host that holds the session (null: this one).
  */
-export function SharePage(props: { route: ShareRoute; titleRef(el: HTMLHeadingElement): void }) {
+export function SharePage(props: { route: ShareRoute; titleRef?(el: HTMLHeadingElement): void }) {
   const host = props.route.host;
   const sid = props.route.sessionId;
   const back = `#/sid/${encodeURIComponent(sid)}`;

@@ -14,6 +14,12 @@ html, body { overflow: clip; overscroll-behavior: none; }
 
 .center-fill { flex: 1; display: flex; align-items: center; justify-content: center; }
 
+/* The routed screen's first-load fallback (App.tsx's Suspense): the same skeleton bars a part
+   still loading uses, shown at once so the main column is never blank while a screen's own file
+   arrives. */
+.app-loading { flex: 1; display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-5); }
+.app-loading .skeleton-line, .app-loading .skeleton-title { display: block; }
+
 .list-title-muted { color: var(--color-ink-muted); }
 
 /* Skeleton shapes from the transcript spec "Loading transcript". */

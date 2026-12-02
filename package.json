@@ -34,7 +34,7 @@
     "statecharts:watch": "node scripts/statecharts-watch.mjs",
     "statecharts:test": "node scripts/statecharts-test.mjs",
     "typecheck": "node scripts/nice.mjs node scripts/checked.mjs --report -- node scripts/typecheck.mjs",
-    "build": "node scripts/nice.mjs node scripts/checked.mjs -- node scripts/typecheck.mjs && node scripts/nice.mjs vite build && node scripts/nice.mjs vite build --mode share",
+    "build": "node scripts/nice.mjs node scripts/checked.mjs -- node scripts/typecheck.mjs && node scripts/nice.mjs vite build && node scripts/nice.mjs vite build --mode share && node --import tsx scripts/bundle-size.ts",
     "start": "scripts/start-server.sh",
     "test:bun": "node scripts/nice.mjs node scripts/run-tests.mjs --runtime bun",
     "test:node": "node scripts/nice.mjs node scripts/run-tests.mjs --runtime node",

@@ -1,4 +1,5 @@
 import { createEffect, createMemo, createSignal, Match, on, onCleanup, Show, Switch, type JSX } from "solid-js";
+import { focusHeadingOnArrival } from "../lib/screen-focus";
 import { MovedPanel } from "./TransportDialog";
 import { TransportHeadStatus } from "./TransportProgress";
 import { openTransport } from "./SessionContextMenu";
@@ -40,7 +41,8 @@ import { WatchView } from "./WatchView";
 import { Banner, Chip, Icon } from "./ui";
 import { hostOf, sendingOff, updateNeededFor } from "../lib/mesh";
 import { HostStateMark } from "./HostStateMark";
-import { HostDisplayBar, HostUpdatePage } from "./HostStateNotices";
+import { HostDisplayBar } from "./HostStateNotices";
+import { HostUpdatePage } from "./HostUpdatePage";
 import { HostScopeProvider } from "../lib/host-scope";
 import { mergeChanged } from "../lib/merge-queue-client";
 
@@ -121,6 +123,9 @@ export function SessionView(props: {
   actions?: JSX.Element;
   /** The head's title element, for the folded-width focus move. */
   titleRef?: (el: HTMLHeadingElement) => void;
+  /** This view is the screen the route opened (not a workspace pane or another head's chat): its
+      own title takes focus when it lands at folded width. */
+  focusTitleOnArrival?: boolean;
   onRefresh(): void;
   onArchiveChanged(path: string, archived: boolean): void;
   /** This session's insight store, published for the session pane; null as it goes away. */
@@ -156,6 +161,12 @@ export function SessionView(props: {
   const path = props.path;
   trackSessionView(path, props.front);
   const s = () => props.summary();
+  let titleEl: HTMLHeadingElement | undefined;
+  const titleRef = (el: HTMLHeadingElement) => {
+    titleEl = el;
+    props.titleRef?.(el);
+  };
+  if (props.focusTitleOnArrival) focusHeadingOnArrival(() => titleEl);
 
   /**
    * A project overseer's conversation, shown alone (a workspace pane keeps its pane head): its own
@@ -285,7 +296,7 @@ export function SessionView(props: {
     <header class="session-head">
       {props.lead}
       <div class="session-head-main">
-        <h1 class="session-head-title" tabindex="-1" ref={props.titleRef} title={s().title} aria-describedby={contextDescribedBy(path, scope)}>
+        <h1 class="session-head-title" tabindex="-1" ref={titleRef} title={s().title} aria-describedby={contextDescribedBy(path, scope)}>
           {s().title}
         </h1>
         <p class="session-head-meta">
@@ -372,7 +383,7 @@ export function SessionView(props: {
               summary={s}
               now={props.now}
               earlier={poEarlier}
-              titleRef={props.titleRef}
+              titleRef={titleRef}
               detailsOpen={props.paneOn(path, "session")}
               onDetails={() => props.openPane(path, "session")}
             />

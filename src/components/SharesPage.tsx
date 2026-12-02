@@ -51,7 +51,7 @@ const sessionLink = (sessionId: string) => `#/sid/${encodeURIComponent(sessionId
  * (§mesh.public/preview-card), each with the people it was sent to. Read-only over the org stores;
  * Delete Link uses their own revoke routes, and a preview's Delete its own.
  */
-export function SharesPage(props: { now: number; titleRef(el: HTMLHeadingElement): void }) {
+export function SharesPage(props: { now: number; titleRef?(el: HTMLHeadingElement): void }) {
   const [hosts, setHosts] = createSignal<HostShares[]>([]);
   const [loaded, setLoaded] = createSignal(false);
   const [refreshing, setRefreshing] = createSignal(false);

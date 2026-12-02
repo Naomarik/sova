@@ -1,8 +1,10 @@
-import { resolve } from "node:path";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { defineConfig, type Plugin, type ProxyOptions } from "vite";
 import solid from "vite-plugin-solid";
 import { FRAME_HOST_HTML, FRAME_HOST_NAME } from "./shared/vis-frame-host";
 import { prepaintScript } from "./src/lib/theme-prepaint";
+import { stampWorker } from "./scripts/sw-stamp";
 
 // The API server this dev server proxies to. `pnpm run dev:server` defaults to 4800; a second
 // checkout (git worktree) or a hermetic/experimental server runs elsewhere (PORT=4810 with
@@ -14,6 +16,81 @@ const apiPort = process.env.SOVA_PORT ?? "4800";
 // "localhost" resolves to ::1 only (this one) every proxied /api and /ws call dies with
 // ECONNREFUSED before it reaches the server.
 const apiHost = process.env.SOVA_HOST ?? "127.0.0.1";
+
+/**
+ * Vendor chunks that outlive a release: the framework runtime and the markdown/highlighting
+ * pipeline, whose bytes change far less often than Sova's own code. The pipeline keeps the common
+ * language set baked in exactly as before; this only decides which file carries it.
+ */
+function vendorChunk(id: string): string | undefined {
+  const parts = id.split(/[\\/]/);
+  const at = parts.lastIndexOf("node_modules");
+  const pkg = at >= 0 ? parts[at + 1] : undefined;
+  if (pkg === "solid-js") return "vendor-solid";
+  if (pkg && ["markdown-it", "highlight.js", "linkify-it", "mdurl", "uc.micro", "punycode.js", "entities"].includes(pkg)) return "vendor-markdown";
+  return undefined;
+}
+
+/**
+ * The app build's own asset list, unhashed beside the build: `chunks` is every client JS/CSS file
+ * (the service worker seeds its cache from it at install, lazy screens included), and `first` is
+ * the first-load set (the entry, every chunk it statically imports and their CSS). The size guard
+ * measures `first`, so vendor splitting cannot hide bytes from it.
+ */
+const CLIENT_ASSETS_FILE = "assets/sova-chunks.json";
+const clientAssets = (): Plugin => ({
+  name: "sova-client-assets",
+  apply: "build",
+  generateBundle(_options, bundle) {
+    const entry = Object.values(bundle).find((f) => f.type === "chunk" && f.isEntry);
+    const first = new Set<string>();
+    const seen = new Set<string>();
+    const visit = (file: string) => {
+      if (seen.has(file)) return;
+      seen.add(file);
+      first.add(`/${file}`);
+      const chunk = bundle[file];
+      if (!chunk || chunk.type !== "chunk") return;
+      const meta = (chunk as { viteMetadata?: { importedCss?: Set<string> } }).viteMetadata;
+      for (const css of meta?.importedCss ?? []) first.add(`/${css}`);
+      for (const imported of chunk.imports) visit(imported);
+    };
+    if (entry) visit(entry.fileName);
+    const chunks = Object.values(bundle)
+      .filter((f) => f.type === "chunk" || f.fileName.endsWith(".css"))
+      .map((f) => `/${f.fileName}`)
+      .sort();
+    this.emitFile({
+      type: "asset",
+      fileName: CLIENT_ASSETS_FILE,
+      source: JSON.stringify({ first: [...first].sort(), chunks }, null, 2),
+    });
+  },
+});
+
+/**
+ * The served service worker carries the build it seeds (scripts/sw-stamp.ts): public/sw.js holds a
+ * stamp placeholder, replaced here by a digest of the manifest the bundle just emitted. A worker
+ * whose bytes changed is installed again, so a release that renamed the screens' chunks re-runs
+ * install and seeds them; unchanged bytes leave the browser's copy alone. Written in writeBundle,
+ * after Vite has copied public/ and emitted the manifest, both in `outDir`.
+ */
+const swStamp = (): Plugin => {
+  let outDir = "";
+  return {
+    name: "sova-sw-stamp",
+    apply: "build",
+    configResolved(config) {
+      outDir = config.build.outDir;
+    },
+    writeBundle() {
+      const sw = join(outDir, "sw.js");
+      const manifest = join(outDir, CLIENT_ASSETS_FILE);
+      for (const file of [sw, manifest]) if (!existsSync(file)) throw new Error(`sova-sw-stamp: ${file} is missing, so the service worker can't be stamped with this build`);
+      writeFileSync(sw, stampWorker(readFileSync(sw, "utf8"), readFileSync(manifest, "utf8")));
+    },
+  };
+};
 
 // `vite build --mode share`: the share page (§app.baton/share-listener), its own build from
 // src/share/ into dist-share/, served ONLY by the share listener at /h/ (server/share/). It never
@@ -34,7 +111,12 @@ const share = defineConfig({
   root: resolve(import.meta.dirname, "src/share"),
   base: "/h/",
   publicDir: false,
-  build: { outDir: resolve(import.meta.dirname, "dist-share"), emptyOutDir: true, assetsDir: "assets" },
+  build: {
+    outDir: resolve(import.meta.dirname, "dist-share"),
+    emptyOutDir: true,
+    assetsDir: "assets",
+    rollupOptions: { output: { manualChunks: vendorChunk } },
+  },
 });
 
 // The API server admits only its own origins, so a request the dev page makes for itself reaches it
@@ -91,7 +173,8 @@ const themePrepaint: Plugin = {
 };
 
 const app = defineConfig({
-  plugins: [solid(), themePrepaint],
+  plugins: [solid(), themePrepaint, clientAssets(), swStamp()],
+  build: { rollupOptions: { output: { manualChunks: vendorChunk } } },
   server: {
     proxy: {
       "/api": toApi(),

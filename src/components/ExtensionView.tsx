@@ -1,15 +1,17 @@
-import { createEffect, createResource, createSignal, For, Index, onCleanup, Show, untrack } from "solid-js";
+import { createResource, createSignal, onCleanup, Show, untrack } from "solid-js";
 import { getExtensionCardsTrust, setCardTrust } from "../lib/api";
 import { openSettings } from "../lib/settings-nav";
 import { toast } from "../lib/ui-state";
 import type { ExtensionInfo, SessionSummary } from "../../shared/protocol";
-import { extFrameSrc, extHref, extRouteFromHash, MAXIMIZED, parseExtMessage, subFromExtHash } from "../lib/ext-route";
+import { extFrameSrc, extRouteFromHash, MAXIMIZED, parseExtMessage, subFromExtHash } from "../lib/ext-route";
+import { focusHeadingOnArrival } from "../lib/screen-focus";
 import { additionsMuted, additionsOff, slotPolicy } from "../lib/reply-place";
 import { rowAdditionsMuted, rowAdditionsOff, rowPolicy } from "../lib/row-place";
 import { offersPlace } from "../../shared/extension-offers";
 import { listPlaceMuted, listPlaceOff, listPolicy } from "../lib/list-place";
-import { cardLineMuted, cardLineOff, cardLines, cardPolicy, createCardAdditions, type CardLine } from "../lib/card-place";
-import { Chip, Icon } from "./ui";
+import { cardLineMuted, cardLineOff, cardPolicy } from "../lib/card-place";
+import { Icon } from "./ui";
+import { ExtIcon, ExtStatus } from "./ExtensionCards";
 import "../extensions.css";
 
 const warned = new Set<string>();
@@ -18,72 +20,6 @@ function warnOnce(message: string): void {
   if (warned.has(message)) return;
   warned.add(message);
   console.warn(message);
-}
-
-/** The manifest's icon name, as a mask like <Icon>; a card with none gets the generic one. */
-function ExtIcon(props: { name?: string }) {
-  return <span class="icon ext-card-icon" style={{ "--icon": `url(/icons/${props.name ?? "sliders"}.svg)` }} aria-hidden="true" />;
-}
-
-/** Status is said in a word as well as a colour; "down" also carries the reason the host saw. */
-function ExtStatus(props: { info: ExtensionInfo }) {
-  return (
-    <Show when={props.info.status === "down"} fallback={<Chip tone="success">Running</Chip>}>
-      <Chip tone="error" title={props.info.error}>
-        Down
-      </Chip>
-    </Show>
-  );
-}
-
-const TONE_CLASS: Record<NonNullable<CardLine["tone"]>, string> = { ok: " chip-success", warn: " chip-warn", error: " chip-error", info: " chip-info", muted: "" };
-
-/** One line of the card place: Sova's reason line as it always was, or an extension's status line. */
-function CardLineView(props: { line: CardLine }) {
-  return (
-    <Show when={props.line.kind === "status"} fallback={<p class="ext-card-error">Its backend isn't answering: {props.line.reason}.</p>}>
-      <p class="ext-card-status">
-        <i class={`chip-dot${TONE_CLASS[props.line.tone ?? "muted"]}`} aria-hidden="true" />
-        <span>{props.line.text}</span>
-      </p>
-    </Show>
-  );
-}
-
-/**
- * The landing page's Extensions section: one card per installed extension, each a link to its
- * route. A card whose backend is down stays a link (its UI may still explain itself) and says why.
- */
-export function ExtensionCards(props: { extensions: ExtensionInfo[] }) {
-  // The card place's extension lane (lib/card-place): asks each extension once per drawing.
-  const card = createCardAdditions();
-  createEffect(() => card.sync(props.extensions));
-  return (
-    <section class="explain-section" aria-labelledby="ext-section-title">
-      <h2 class="explain-section-head" id="ext-section-title">
-        Extensions <span class="text-num">{props.extensions.length}</span>
-      </h2>
-      <ul class="ext-grid">
-        <For each={props.extensions}>
-          {(ext) => (
-            <li>
-              <a class="card ext-card" href={extHref(ext.id)}>
-                <div class="ext-card-head">
-                  <ExtIcon name={ext.icon} />
-                  <h3 class="ext-card-title">{ext.title}</h3>
-                  <ExtStatus info={ext} />
-                </div>
-                <Show when={ext.description}>
-                  <p class="ext-card-body">{ext.description}</p>
-                </Show>
-                <Index each={cardLines(ext, () => card.line(ext.id))}>{(line) => <CardLineView line={line()} />}</Index>
-              </a>
-            </li>
-          )}
-        </For>
-      </ul>
-    </section>
-  );
 }
 
 /**
@@ -104,7 +40,7 @@ export function ExtensionView(props: {
   info: ExtensionInfo | undefined;
   /** The list has loaded at least once, so a missing `info` means not installed. */
   loaded: boolean;
-  titleRef(el: HTMLHeadingElement): void;
+  titleRef?(el: HTMLHeadingElement): void;
   /** Open a session the extension created, the way New Session opens its own (ext-contract §3.6). */
   onOpenSession(session: SessionSummary): void;
   /** The extension moved to its own route `sub` (null: its home): mirror it into the page URL. */
@@ -113,6 +49,12 @@ export function ExtensionView(props: {
   onMaximized(on: boolean): void;
 }) {
   let frame: HTMLIFrameElement | undefined;
+  let titleEl: HTMLHeadingElement | undefined;
+  const titleRef = (el: HTMLHeadingElement) => {
+    titleEl = el;
+    props.titleRef?.(el);
+  };
+  focusHeadingOnArrival(() => titleEl);
   const firstSrc = untrack(() => extFrameSrc(props.id, props.sub));
   /** Where the extension is now, as far as it has told us: for Open in New Tab and a reload. */
   const [sub, setSub] = createSignal(untrack(() => props.sub));
@@ -203,7 +145,7 @@ export function ExtensionView(props: {
           <Icon name="chevron-left" />
         </a>
         <div class="session-head-main">
-          <h1 class="session-head-title" tabindex="-1" ref={props.titleRef}>
+          <h1 class="session-head-title" tabindex="-1" ref={titleRef}>
             {props.info?.title ?? props.id}
           </h1>
           <Show when={props.info}>

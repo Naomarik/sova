@@ -2,7 +2,7 @@ import { setProfileStartAdopt } from "./lib/profile-start";
 import { deliverStranded, handOverWhenGoing } from "./lib/chat-outbox";
 import { chatCourier } from "./lib/chat-courier";
 import { loadAlignment } from "./lib/alignment-draft";
-import { batch, createEffect, createMemo, createResource, createSignal, lazy, Match, on, onCleanup, Show, Switch, untrack } from "solid-js";
+import { batch, createComponent, createEffect, createMemo, createResource, createSignal, lazy, Match, on, onCleanup, Show, Switch, untrack, type Component } from "solid-js";
 import { sharingOffHere } from "./lib/public-links";
 import { createStore, reconcile } from "solid-js/store";
 import { Portal } from "solid-js/web";
@@ -34,7 +34,6 @@ import { watchUpdates } from "./lib/updates";
 import { actSessionCount, setAppBadge } from "./lib/push";
 import { firstBaseline, helloNews, weighHello, HELLO_POLL_MS, meshReadInit, pathOfViewKey, sessionViewKey, watchMove, HOST_CONFIRM_MS, seedPeerList, setHostCheck, type HelloBaseline, type PendingHost, type HelloChange, sessionHrefOn } from "./lib/mesh";
 import { noteSessionsHidden, sessionsHiddenBy } from "./lib/mesh";
-import { HostUpdatePage } from "./components/HostStateNotices";
 import { hostLabel, hostOf, isMeshHash, joinHostLists, linkedSessionRow, meshRetryDelay, meshState, meshOn, meshPeers, mergePeerLists, noteHost, notePeerOrgs, notePeerProjects, notePeerSessions, peerCantOpen, peerInfo, sameMeshInfo, sessionRouteFromHash, updateNeededFor, setMeshState } from "./lib/mesh";
 import { bindKey } from "./commands/keys";
 import { composerOf } from "./commands/composers";
@@ -56,8 +55,6 @@ import { canonicalProjectHash, projectsRouteFromHash } from "./lib/projects-rout
 import { projectSummaryKey, recall } from "./lib/page-cache";
 import type { ProjectSummary } from "../shared/projects";
 import { onListRefresh } from "./lib/list-refresh";
-import { OrgsView } from "./components/OrgsView";
-import { ProjectsView } from "./components/ProjectsView";
 import { groupMembersOf } from "./lib/regions";
 import { loadSessionGroups, sessionGroups, sessionGroupsLoaded } from "./lib/session-groups";
 import { createThenArchive, dropArchived, newSessionCwd, offersCwd } from "./lib/new-session";
@@ -77,35 +74,27 @@ import { activeTab, focusMoving, focusView, groupSendAll, hideThinking, hideTool
 import { createPaneInsight } from "./lib/pane-insight";
 import { sessionWorking } from "./lib/workers";
 import { answeredPeers, workPeers } from "./lib/work-now";
-import { AgentsView } from "./components/AgentsView";
-import { NewSessionDialog } from "./components/NewSessionDialog";
-import { SettingsDialog } from "./components/SettingsDialog";
-import { ExplanationsCard, ExplanationsView } from "./components/ExplanationsView";
-import { ExtensionCards, ExtensionView } from "./components/ExtensionView";
+import { HostUpdatePage } from "./components/HostUpdatePage";
+import { ExplanationsCard } from "./components/ExplanationsCard";
+import { ExtensionCards } from "./components/ExtensionCards";
 import { HomeSessionsCard } from "./components/HomeSessionsCard";
 import { OverviewActions } from "./components/OverviewActions";
 import { OverviewProjects } from "./components/OverviewProjects";
-import { AccessPage } from "./components/AccessPage";
 import { OverviewOrgsCard } from "./components/OverviewOrgsCard";
 import { OverviewSharesCard } from "./components/OverviewSharesCard";
-import { MeshCard, MeshView, StaleTabBanner } from "./components/MeshView";
-import { SharesPage } from "./components/SharesPage";
+import { MeshCard } from "./components/MeshCard";
+import { StaleTabBanner } from "./components/StaleTabBanner";
 import { isSharesHash } from "./lib/session-shares";
-import { SharePage } from "./components/SharePage";
 import { shareRouteFromHash } from "./lib/share-slice";
-import { MeshDetails } from "./components/MeshDetails";
-import { MeshProposalDialog } from "./components/MeshProposalDialog";
 import { closeMeshDetails, meshDetailsOpen } from "./lib/mesh-details";
-import { ResourceMonitor } from "./components/ResourceMonitor";
 import { closeMonitor, monitorOpen } from "./lib/monitor-nav";
-import { GroupView, paneIdFor, workspaceFocus, type PaneWiring } from "./components/GroupView";
-import { OverseerView } from "./components/OverseerView";
-import { SessionPane, type PaneInsight, type TabId } from "./components/SessionPane";
+import { paneIdFor, workspaceFocus } from "./lib/group-pane";
+import type { PaneWiring } from "./components/GroupView";
+import type { PaneInsight, TabId } from "./components/SessionPane";
 import { SessionView } from "./components/SessionView";
 import { startTimeSpent } from "./lib/time-spent";
 import { BrandLink, sessionHref, Sidebar } from "./components/Sidebar";
 import { SidebarResizer } from "./components/SidebarResizer";
-import { UsageView } from "./components/UsageView";
 import { GlobalRegions, Icon } from "./components/ui";
 import { ExtensionsContext } from "./lib/reply-place";
 import { setExtensionListRefresh } from "./lib/extensions-settings";
@@ -171,6 +160,101 @@ const folded = () => window.matchMedia("(max-width: 767px)").matches;
 /** The Commands dialog and the shortcut sheet: their own files, fetched on their first opening. */
 const CommandPalette = lazy(() => import("./components/CommandPalette"));
 const ShortcutSheet = lazy(() => import("./components/ShortcutSheet"));
+
+/**
+ * The column's loading skeleton while a screen's own file is on its way (§app.shell/on-demand-screens):
+ * a quiet block in the app's own surface, labelled for a screen reader and with no visible words.
+ */
+function ScreenArriving() {
+  return (
+    <div class="app-loading" role="status" aria-busy="true" aria-label="Loading this screen">
+      <span class="skeleton skeleton-title" />
+      <span class="skeleton skeleton-line" />
+      <span class="skeleton skeleton-line" style={{ width: "60%" }} />
+    </div>
+  );
+}
+
+/**
+ * A screen the main column never got, in the column's own failure shape (the `.empty` a session that
+ * is gone uses): its code file could not be fetched. Try Again loads the page again — the browser
+ * keeps a failed import for the page's life (lib/module-load), so asking for that file a second time
+ * can't work, while a page fetched afresh can.
+ */
+function ScreenLoadFailure() {
+  return (
+    <div class="center-fill">
+      <div class="empty">
+        <p class="empty-title">This screen couldn't be loaded.</p>
+        <p class="empty-body">Its code couldn't be downloaded.</p>
+        <button type="button" class="button empty-action" onClick={() => location.reload()}>
+          Try Again
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** A screen's own props, from the module its `load()` resolves. */
+type ScreenProps<M> = M extends { default: Component<infer P> } ? P : never;
+
+/**
+ * A screen fetched on demand: its file's own chunk is asked for when the screen first draws, the
+ * column shows `ScreenArriving` until it lands, and a file that can't be fetched draws
+ * `ScreenLoadFailure` in the screen's place — never a skeleton left up forever.
+ *
+ * The screen itself is then drawn as any other child of the column, not inside a `<Suspense>`: a
+ * boundary holds the whole column while a read inside it is pending, and re-draws the screen from
+ * scratch when that read settles — so one of the screen's own reads failing would leave the column
+ * on the skeleton (or, with an error boundary, claim the whole screen couldn't be loaded). A screen
+ * that throws while drawing goes uncaught, exactly as it did when the screens were eager.
+ */
+function screen<M extends { default: Component<any> }>(load: () => Promise<M>): Component<ScreenProps<M>> {
+  type P = ScreenProps<M>;
+  // One ask per file for the page's life: a second screen of the same kind, and a remount, share it.
+  let asked: Promise<{ default: Component<P> }> | undefined;
+  const once = () =>
+    (asked ??= load()
+      .then((m) => ({ default: m.default as Component<P> }))
+      .catch(() => ({ default: ScreenLoadFailure as Component<P> })));
+  return (props: P) => {
+    const [Arrived, setArrived] = createSignal<Component<P> | null>(null);
+    void once().then((m) => setArrived(() => m.default));
+    return (
+      <Show when={Arrived()} fallback={<ScreenArriving />}>
+        {(Screen) => createComponent(Screen(), props)}
+      </Show>
+    );
+  };
+}
+
+/**
+ * Every screen off the first path, and every dialog not opened by the landing page's own cards:
+ * each is its own file, fetched when its route or its opener first renders it. The shell, the
+ * session list, the chat, the composer, the landing cards and the ui primitives stay eager.
+ *
+ * The screens drawn inside the main column are loaded by `screen`, which gives each its skeleton
+ * while it arrives and its own words when it can't be fetched; the dialogs, which render outside
+ * the column, load as they are.
+ */
+const AccessPage = screen(() => import("./components/AccessPage").then((m) => ({ default: m.AccessPage })));
+const OverseerView = screen(() => import("./components/OverseerView").then((m) => ({ default: m.OverseerView })));
+const UsageView = screen(() => import("./components/UsageView").then((m) => ({ default: m.UsageView })));
+const AgentsView = screen(() => import("./components/AgentsView").then((m) => ({ default: m.AgentsView })));
+const ExplanationsView = screen(() => import("./components/ExplanationsView").then((m) => ({ default: m.ExplanationsView })));
+const GroupView = screen(() => import("./components/GroupView").then((m) => ({ default: m.GroupView })));
+const ProjectsView = screen(() => import("./components/ProjectsView").then((m) => ({ default: m.ProjectsView })));
+const OrgsView = screen(() => import("./components/OrgsView").then((m) => ({ default: m.OrgsView })));
+const MeshView = screen(() => import("./components/MeshView").then((m) => ({ default: m.MeshView })));
+const SharesPage = screen(() => import("./components/SharesPage").then((m) => ({ default: m.SharesPage })));
+const SharePage = screen(() => import("./components/SharePage").then((m) => ({ default: m.SharePage })));
+const ExtensionView = screen(() => import("./components/ExtensionView").then((m) => ({ default: m.ExtensionView })));
+const NewSessionDialog = lazy(() => import("./components/NewSessionDialog").then((m) => ({ default: m.NewSessionDialog })));
+const SettingsDialog = lazy(() => import("./components/SettingsDialog").then((m) => ({ default: m.SettingsDialog })));
+const MeshDetails = lazy(() => import("./components/MeshDetails").then((m) => ({ default: m.MeshDetails })));
+const MeshProposalDialog = lazy(() => import("./components/MeshProposalDialog").then((m) => ({ default: m.MeshProposalDialog })));
+const ResourceMonitor = lazy(() => import("./components/ResourceMonitor").then((m) => ({ default: m.ResourceMonitor })));
+const SessionPane = lazy(() => import("./components/SessionPane").then((m) => ({ default: m.SessionPane })));
 
 /** Live `matchMedia` (the ExplainTiles pattern): the spine is a desktop affordance, so it only
     shows while the viewport is unfolded, and a resize across 768px swaps it in or out. */
@@ -886,34 +970,10 @@ export function App() {
   });
   onCleanup(offTypeKey);
 
-  // At folded width, opening a session swaps the column: move focus to its title.
-  let titleEl: HTMLHeadingElement | undefined;
-  createEffect(on(route, (p) => p && folded() && queueMicrotask(() => titleEl?.focus()), { defer: true }));
-  let insightsTitleEl: HTMLHeadingElement | undefined;
-  let extTitleEl: HTMLHeadingElement | undefined;
-  let meshTitleEl: HTMLHeadingElement | undefined;
-  createEffect(on(meshRoute, (open) => open && folded() && queueMicrotask(() => meshTitleEl?.focus()), { defer: true }));
-  let sharesTitleEl: HTMLHeadingElement | undefined;
-  createEffect(on(sharesRoute, (open) => open && folded() && queueMicrotask(() => sharesTitleEl?.focus()), { defer: true }));
-  let shareTitleEl: HTMLHeadingElement | undefined;
-  createEffect(on(shareRoute, (open) => open && folded() && queueMicrotask(() => shareTitleEl?.focus()), { defer: true }));
+  // The screens themselves move focus to their own heading when they land (lib/screen-focus): a
+  // lazily loaded screen mounts after the route moved, so this shell has no heading to focus for it.
   let orgsTitleEl: HTMLHeadingElement | undefined;
-  /** Which organizations page is showing: an org's tabs and its `/start/<person>` are the same page,
-      so switching tabs keeps focus on the tab (the memo only changes when the page does). */
-  const orgsPage = createMemo(() => {
-    const r = orgsRoute();
-    if (!r) return null;
-    return r.kind === "list" ? "list" : r.kind === "org" ? `org:${r.id}` : `person:${r.id}:${r.personId}`;
-  });
-  createEffect(on(orgsPage, (page) => page && folded() && queueMicrotask(() => orgsTitleEl?.focus()), { defer: true }));
   let projectsTitleEl: HTMLHeadingElement | undefined;
-  /** Which projects page is showing: a project's tabs are one page, so a tab change keeps focus on the tab. */
-  const projectsPage = createMemo(() => {
-    const r = projectsRoute();
-    return r ? (r.kind === "list" ? "list" : `${r.kind}:${r.projectId}`) : null;
-  });
-  createEffect(on(projectsPage, (page) => page && folded() && queueMicrotask(() => projectsTitleEl?.focus()), { defer: true }));
-  createEffect(on(extId, (id) => id && folded() && queueMicrotask(() => extTitleEl?.focus()), { defer: true }));
   // A team deep link focuses its card instead (AgentsView), at every width. A memo, so a change
   // within a page (a team link, the Explanations session filter) doesn't take focus back.
   const insightsPage = createMemo(() => insightsRoute()?.page ?? null);
@@ -922,7 +982,6 @@ export function App() {
     const page = insightsPage();
     return page === "explanations" ? null : page;
   };
-  createEffect(on(insightsPage, (page) => page && !focusTeam() && folded() && queueMicrotask(() => insightsTitleEl?.focus()), { defer: true }));
 
   /** Opens a session we just created: chat right away, composer focused. */
   const adoptCreated = (s: SessionSummary) => {
@@ -1282,12 +1341,11 @@ export function App() {
                       historyId={r().historyId}
                       sessions={list() ?? []}
                       wiring={wiring}
-                      titleRef={(el) => (insightsTitleEl = el)}
                     />
                   )}
                 </Match>
                 <Match when={insightsRoute()?.page === "usage"}>
-                  <UsageView usage={usage} now={now()} claudeLogin={usageLogin()} titleRef={(el) => (insightsTitleEl = el)} />
+                  <UsageView usage={usage} now={now()} claudeLogin={usageLogin()} />
                 </Match>
                 <Match when={insightsRoute()?.page === "agents"}>
                   <AgentsView
@@ -1295,7 +1353,6 @@ export function App() {
                     sessions={list()}
                     now={now()}
                     focusTeam={focusTeam()}
-                    titleRef={(el) => (insightsTitleEl = el)}
                     onRefresh={refresh}
                     onArchiveChanged={onArchived}
                     onOpenSubagents={openSubagentsFor}
@@ -1315,7 +1372,6 @@ export function App() {
                       sessions={list()}
                       session={(r() as { session: string | null }).session}
                       now={now()}
-                      titleRef={(el) => (insightsTitleEl = el)}
                       onRefresh={refresh}
                     />
                   )}
@@ -1366,7 +1422,7 @@ export function App() {
                       path={path}
                       summary={summaryNow}
                       autofocus={autofocusPath() === path}
-                      titleRef={(el) => (titleEl = el)}
+                      focusTitleOnArrival
                       lead={
                         <a class="button button-icon button-ghost app-back" href="#/" aria-label="Back to Sessions">
                           <Icon name="chevron-left" />
@@ -1417,15 +1473,15 @@ export function App() {
               </Match>
               {/* The peer mesh (#/mesh): hosts, peers.json, sync, first-peer setup. */}
               <Match when={meshRoute()}>
-                <MeshView now={now()} titleRef={(el) => (meshTitleEl = el)} />
+                <MeshView now={now()} />
               </Match>
               {/* Every public link: session shares and org links, here and on up peers (#/shares). */}
               <Match when={sharesRoute()}>
-                <SharesPage now={now()} titleRef={(el) => (sharesTitleEl = el)} />
+                <SharesPage now={now()} />
               </Match>
               {/* One session's share page (#/share/<session>): a different session or share remounts it. */}
               <Match when={shareRoute() ? JSON.stringify([shareRoute()!.sessionId, shareRoute()!.host, shareRoute()!.share]) : null} keyed>
-                {(_key) => <SharePage route={shareRoute()!} titleRef={(el) => (shareTitleEl = el)} />}
+                {(_key) => <SharePage route={shareRoute()!} />}
               </Match>
               {/* An installed extension's own UI (#/ext/<id>). */}
               <Match when={extId()} keyed>
@@ -1435,7 +1491,6 @@ export function App() {
                     sub={extRoute()?.sub ?? null}
                     info={extensions.data()?.find((e) => e.id === id)}
                     loaded={!extensions.pending()}
-                    titleRef={(el) => (extTitleEl = el)}
                     onOpenSession={adoptCreated}
                     onRoute={(sub) => {
                       // The extension navigated inside itself: the page URL follows, so a reload or

@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal, lazy, on, onCleanup, useContext } from "solid-js";
+import { createEffect, createMemo, createSignal, lazy, on, onCleanup, Suspense, useContext } from "solid-js";
 import type { TmpAttachment } from "../../shared/protocol";
 import { renderMarkdown, type RenderedMarkdown, type RenderedVisual } from "../lib/markdown";
 import { activatePathChip } from "../lib/path-attachments";
@@ -65,7 +65,13 @@ export function Markdown(props: { text: string; streaming?: boolean; attachments
     patcher ??= createMarkdownPatcher(el, (ph, v) =>
       render(() => {
         const o = v.own;
-        return o && cards ? <DrawingView decl={o.decl} drawing={o.drawing} fence={v.fence} body={v.body} session={() => cards.session()} /> : <Visual kind={v.kind} spec={v.spec} fence={v.fence} body={v.body} />;
+        // A drawing's own kind arrives on demand: until it does, its box draws nothing (never a
+        // skeleton, which is the column's own to show while a screen arrives).
+        return (
+          <Suspense fallback={null}>
+            {o && cards ? <DrawingView decl={o.decl} drawing={o.drawing} fence={v.fence} body={v.body} session={() => cards.session()} /> : <Visual kind={v.kind} spec={v.spec} fence={v.fence} body={v.body} />}
+          </Suspense>
+        );
       }, ph),
     );
     patcher.patch(r);

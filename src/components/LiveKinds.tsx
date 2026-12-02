@@ -1,4 +1,4 @@
-import { lazy, Show, Suspense, type Component } from "solid-js";
+import { lazy, Show, type Component } from "solid-js";
 import { isMergeQueueText, MERGE_QUEUE_SESSION } from "../../shared/senders";
 import type { LiveCallBlock, LiveInput, LiveKindViewProps, LiveUserEntry, LiveView } from "../lib/transcript-kinds";
 import type { LiveBlock } from "../lib/live";
@@ -73,13 +73,7 @@ export const LIVE_VIEWS: { [K in LiveView]: Component<LiveKindViewProps<never>> 
   design: (props: LiveKindViewProps<DesignCardDetails>) => <DesignCard runId={props.value.runId} />,
   "show-changes": (props: LiveKindViewProps<ShowChangesDetails>) => <ShowChangesCard details={props.value} />,
   offer: (props: LiveKindViewProps<OfferCard>) => <OfferCardView card={props.value} />,
-  // The toolkit's card view arrives on demand: until it does, the row draws nothing (never a
-  // skeleton, which is the column's own to show while a screen arrives).
-  card: (props: LiveKindViewProps<CardInfo>) => (
-    <Suspense fallback={null}>
-      <LiveTranscriptCard item={{ id: callOf(props.input).id, kind: "tool-call", text: RAISE_CARD_TOOL, toolCallId: callOf(props.input).id }} value={props.value} />
-    </Suspense>
-  ),
+  card: (props: LiveKindViewProps<CardInfo>) => <LiveTranscriptCard item={{ id: callOf(props.input).id, kind: "tool-call", text: RAISE_CARD_TOOL, toolCallId: callOf(props.input).id }} value={props.value} />,
   settings: (props: LiveKindViewProps<SettingsToolDetails>) => <SettingsToolCard details={props.value} />,
   tool: LiveToolRow,
 };

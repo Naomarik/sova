@@ -106,7 +106,8 @@ import { SANDBOX_DISCOVER_EVENT, SANDBOX_STATE_EVENT, type SandboxStateEvent, ty
 import { CHAT_HOME_ENV, chatSharedFolder, SHARED_DIR_ENV, sharedTeamsDir } from "../sandbox/shared-folder.ts";
 import { MODE_DISCOVER_EVENT, MODE_STATE_EVENT, type ModeStateEvent } from "../mode/state.ts";
 import { MODE_WORKER_DISCOVER_EVENT, MODE_WORKER_EVENT, parseModeWorkerEvent, type ModeWorkerEvent } from "../mode/events.ts";
-import { registerSlimToolsFlag, slimToolsOf } from "../mode/slim-tools.ts";
+import { registerSlimToolsFlag, slimToolsOf, type SlimTools } from "../mode/slim-tools.ts";
+import { mainChatMessage } from "./main-chat.ts";
 import { isSpawnResult, slimForms } from "./slim.ts";
 
 /** The modes a worker's chip lists: its built-in minor modes, then the project modes it carries (by id). */
@@ -839,9 +840,14 @@ export function registerSubagents(
 		familyTools.push(def as ToolDefinition<any, any>);
 		pi.registerTool(def);
 	};
+	/** This chat's Slim tools form, read at session_start with its tools: what the chat is told names the same tools. */
+	let slim: SlimTools = "off";
 	pi.on("session_start", () => {
-		for (const def of slimForms(typeof pi.getFlag === "function" ? slimToolsOf(pi) : "off", familyTools)) pi.registerTool(def);
+		slim = typeof pi.getFlag === "function" ? slimToolsOf(pi) : "off";
+		for (const def of slimForms(slim, familyTools)) pi.registerTool(def);
 	});
+	/** Every message this extension sends its own chat goes through here (main-chat.ts): fold names the folded tools. */
+	const sendToChat: ExtensionAPI["sendMessage"] = (message, options) => pi.sendMessage(mainChatMessage(slim, message), options);
 	const agents: Worker[] = [];
 	// Failed batches stay owned until cleanup succeeds, but never appear as runs
 	// or emit completion notifications. Include them in caps and shutdown.
@@ -1413,7 +1419,7 @@ export function registerSubagents(
 	let heldOrder = 0;
 	const sendCompletion = (content: string, wake: boolean) => {
 		try {
-			pi.sendMessage(
+			sendToChat(
 				{ customType: "subagent-complete", display: true, content },
 				{ deliverAs: "followUp", triggerTurn: wake },
 			);
@@ -2747,7 +2753,7 @@ export function registerSubagents(
 	const returnItems = (holder: PersistedMember, teamId: string, why: string, items: readonly InboxItem[]) => {
 		const toMainChat = (content: string) => {
 			try {
-				pi.sendMessage({ customType: TEAM_NOTICE_TYPE, display: true, content }, { deliverAs: "followUp", triggerTurn: false });
+				sendToChat({ customType: TEAM_NOTICE_TYPE, display: true, content }, { deliverAs: "followUp", triggerTurn: false });
 			} catch {
 				/* Session replacement can invalidate the message API. */
 			}
@@ -3398,7 +3404,7 @@ export function registerSubagents(
 					const previousFrom = questionFrom;
 					questionFrom = `${me.role} (${me.workerId}) of the team ${info.team.name}`;
 					try {
-						pi.sendMessage(
+						sendToChat(
 							{
 								customType: "team-question",
 								display: true,
@@ -3431,7 +3437,7 @@ export function registerSubagents(
 						teams.settleAction(action, "failed", "no interactive parent session");
 						throw new Error("The operator cannot be reached from this parent session mode; put the report in your final answer.");
 					}
-					pi.sendMessage(
+					sendToChat(
 						{
 							customType: "team-report",
 							display: true,
@@ -4438,7 +4444,7 @@ export function registerSubagents(
 	};
 	const toMainChatNotice = (content: string) => {
 		try {
-			pi.sendMessage({ customType: TEAM_NOTICE_TYPE, display: true, content }, { deliverAs: "followUp", triggerTurn: false });
+			sendToChat({ customType: TEAM_NOTICE_TYPE, display: true, content }, { deliverAs: "followUp", triggerTurn: false });
 		} catch {
 			/* Session replacement can invalidate the message API. */
 		}
@@ -5031,7 +5037,7 @@ export function registerSubagents(
 			if (!objective) return openTeam(ctx);
 			const idle = typeof (ctx as { isIdle?: () => boolean }).isIdle === "function" ? ctx.isIdle() : true;
 			try {
-				pi.sendMessage(
+				sendToChat(
 					{ customType: "team-plan", display: true, content: teamPlanMessage(objective, ctx) },
 					{ deliverAs: "followUp", triggerTurn: true },
 				);

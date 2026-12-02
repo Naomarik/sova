@@ -119,5 +119,8 @@ exactly what today's tools accept; a refusal carries the op's rules. Off registe
 - A profile, team-defaults or entry shape: the README, Settings → Profiles' reader in `server/`, and the site page
   `site/src/content/docs/subagent-profiles.md` when what the user sees changes.
 - The worker-transcript protocol: both backends' readers (here and in claude-code) in the same branch.
+- A message to the chat (a wake, a team notice, a planning message): send it through `sendToChat` in `index.ts`, never
+  `pi.sendMessage`, so a Slim tools fold chat reads the tools it has (`main-chat.ts`; `server/slim-tools-messages.test.ts`
+  fails otherwise). A wake or question line that `server/reports.ts` parses: both name forms there.
 - `spec-brief.ts` quotes `mode/spec-mode.md` by anchor: when the guide moves, run its test
   (`spec-brief.test.ts`; see [modes/spec](../../modes/spec/overview.md)).

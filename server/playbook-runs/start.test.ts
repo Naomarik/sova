@@ -11,6 +11,8 @@ import { resolveRoleModel } from "../../shared/playbook-models";
 import type { WorkerChoice } from "../../shared/protocol";
 import type { CardEnv } from "./plan";
 import type { StartChat, StartHost } from "./start";
+import { foldToolNames } from "../../pi-config/extensions/mode/slim-tools.ts";
+import { AGENT_TOOLS, TEAM_TOOLS } from "../../pi-config/extensions/subagents/slim.ts";
 
 process.env.SOVA_SHARED_BASE = join(scratchAgentDir, "shared");
 const store = await import("./store");
@@ -82,6 +84,8 @@ class Chats {
   /** What the chat's file says would refuse the message (a terminal holds it…). */
   blocked = new Map<string, string>();
   readonly made: { id: string; path: string }[] = [];
+  /** The chats' active tools, when set (a Slim tools fold chat has agent_ops and team_ops); unset: no answer. */
+  tools?: string[];
   chat(path: string): StartChat {
     const self = this;
     const mirror = { model: { ref: "ollama-cloud/qwen" } as { ref: string } | null, thinking: "low", mode: { mode: "normal", minorModes: [] as string[] }, cwd: scratchAgentDir };
@@ -111,6 +115,7 @@ class Chats {
       async appendState(kind, data) {
         self.marks.push({ path, data: { type: kind.type, ...(data as object) } });
       },
+      ...(self.tools ? { activeTools: async () => [...self.tools!] } : {}),
     };
   }
   host(): Partial<StartHost> {
@@ -203,6 +208,26 @@ describe("Start", () => {
     store.forgetPlaybookRuns();
     assert.equal(store.runById(run.id)!.state, "started");
     await assert.rejects(startRun(run.id, view.revision, { request: chats.request, contents: () => [], host: chats.host() }), /already started/);
+  });
+
+  test("the run's message names the tools the chat has: team_ops create on a Slim tools fold chat, today's text on any other", async () => {
+    const folded = new RegExp(`\\b(?:${[...AGENT_TOOLS, ...TEAM_TOOLS].join("|")})\\b`);
+    const sent: Record<string, string> = {};
+    for (const [arm, tools] of [["fold", ["read", "agent_ops", "team_ops"]], ["today", ["read", "agent_spawn", "team_create"]], ["unknown", undefined]] as const) {
+      const chats = new Chats();
+      if (tools) chats.tools = [...tools];
+      const { run } = await draft("trial");
+      await startRun(run.id, run.revision, { request: chats.request, contents: () => [], host: chats.host() });
+      assert.equal(chats.sent.length, 1, arm);
+      sent[arm] = chats.sent[0]!.text;
+    }
+    assert.match(sent.today!, /Create each team with team_create /);
+    assert.ok(sent.fold!.includes("Create each team with team_ops create "));
+    assert.doesNotMatch(sent.fold!, folded);
+    // Only the names differ (the run ids differ per run).
+    const norm = (t: string) => t.replace(/pr_\w+/g, "pr_X").replace(/chat-\d+/g, "chat-X");
+    assert.equal(norm(sent.fold!), norm(foldToolNames(sent.today!)));
+    assert.equal(norm(sent.unknown!), norm(sent.today!));
   });
 
   test("a playbook asking for powers of its own runs in a new chat set up for it; the first chat's card says where and can't start again after a restart", async () => {

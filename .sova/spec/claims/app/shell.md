@@ -400,12 +400,16 @@ the browser (§app.installer/app-entry).
   512px icons, each also in a maskable form. `index.html` adds the iOS Home Screen tags (capable, a black
   status bar, the title `sova`, an apple-touch icon) and a theme colour.
 - **The service worker** (`public/sw.js`), registered in production builds only (never under the
-  Vite dev server), keeps the shell working offline: it seeds `/` and the hashed bundles it names on
-  install, answers page loads network first (falling back to the cached shell), hashed `/assets/`
-  cache first, and other static files from cache while it refreshes them. Live data is never
-  cached: nothing under `/api`, `/ws`, `/peer/`, `/ext/` or `/design/`. It also carries phone
-  notifications (§app/notifications), which on an iPhone or iPad need the app added to the Home
-  Screen.
+  Vite dev server), keeps the shell working offline: on install it seeds `/` and the hashed bundles
+  it names, and every other client chunk the build lists in `assets/sova-chunks.json` (the screens
+  that load on demand), answers page loads network first (falling back to the cached shell), hashed
+  `/assets/` cache first, and other static files from cache while it refreshes them. The build
+  stamps the served worker with a digest of that list and names its cache for the same digest, so a
+  release whose chunks were renamed is a different worker: the browser installs it, install runs
+  again and the new files are seeded, while an unchanged build leaves the browser's copy alone.
+  Live data is never cached: nothing under `/api`, `/ws`, `/peer/`, `/ext/` or `/design/`. It also
+  carries phone notifications (§app/notifications), which on an iPhone or iPad need the app added to
+  the Home Screen.
 - **Being installed changes nothing else.** The installed app is the same page at the same
   address, behind the same gate (§app/access). The one difference: installed on this computer and
   opened at a loopback address, its window sends outside links to the person's own browser
@@ -442,3 +446,28 @@ Sova draws a title band of its own in its place.
 - **Still the installed app.** A window without a title bar counts as the installed app wherever
   Sova asks, as a standalone window does: the Home Screen check before phone notifications
   (§app/notifications) and the voice device's "(app)" label (§chat.voice/decoding).
+
+## §app.shell/on-demand-screens — A screen that is not on the first page loads on demand
+
+Sova's first load carries the shell, the session list, the chat and the landing page's own cards.
+Every other screen is fetched the first time it is opened, not before: Settings, a project, insights,
+the merge queue, extensions, organizations, releases, tours, the Overseer, the share pages, and the
+dialogs no landing-page card opens.
+
+- **While it arrives.** The main column shows the app's loading skeleton, never an empty frame: a
+  quiet block in the app's own surface, labelled "Loading this screen" for a screen reader and with
+  no visible words. It stands for the screen's own file and nothing else: a screen's nested on-demand
+  pieces (a drawing's kind, a card's view) draw nothing until they arrive, so one still being fetched
+  never blanks the column, and never takes a screen already drawn with it.
+- **If it never arrives.** A screen's code file that cannot be fetched (a dropped connection, offline
+  with nothing cached, a file gone mid-deploy) is the one failure this shape speaks for: the column
+  says so in the app's voice, with the reason and **Try Again**, which loads the page again — the
+  browser keeps a failed import for the page's life, so the same file can't be asked for twice. It
+  never leaves the skeleton up indefinitely, and it never shows an empty column. What a screen draws
+  and then throws or fails to read is not this: the screen arrived, and its own failure is its own.
+- **Focus follows the screen.** Opening a screen at folded width puts focus on its heading, as it did
+  when every screen was already loaded: the screen does it itself when it appears, because a screen
+  fetched on demand mounts after the address moved.
+- **Installed copies keep them.** The installed app's offline cache is seeded with every screen's
+  files at install and re-seeded when a release changes them, so a screen that has not been opened
+  since an update still opens offline.

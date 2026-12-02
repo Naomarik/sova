@@ -11,7 +11,9 @@
       "public/manifest.webmanifest",
       "public/sw.js",
       "src/sw-register.ts",
-      "index.html"
+      "index.html",
+      "vite.config.ts",
+      "scripts/sw-stamp.ts"
     ],
     "agreed": {
       "by": "Omar (user)",
@@ -54,6 +56,32 @@
       "by": "user",
       "at": "2026-11-17T18:13Z",
       "source": "pi-session:4e642b8d-a7ef-468d-b331-0c649395fd26#66b3316c"
+    }
+  },
+  "§app.shell/on-demand-screens": {
+    "kind": "behavior",
+    "requires": [
+      "§app.shell/viewport"
+    ],
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "src/App.tsx",
+      "src/app.css",
+      "src/lib/screen-focus.ts",
+      "public/sw.js",
+      "vite.config.ts",
+      "scripts/bundle-size.ts",
+      "src/app-lazy-screens.test.ts",
+      "server/lazy-screens-focus.integration.test.ts",
+      "src/lib/module-load.ts",
+      "scripts/sw-stamp.ts",
+      "scripts/sw-stamp.test.ts"
+    ],
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-12-02T17:12Z",
+      "source": "pi-session:43957ab6-6111-4791-a8e1-7a49309ecb07#d8035c43"
     }
   },
   "§app.shell/overview": {

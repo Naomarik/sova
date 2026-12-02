@@ -540,7 +540,7 @@ check a session in one call instead of trusting a brief, a card or a summary lin
   whether the session waits on the user's answers (§chat.alignment/session-mark) or the user has
   spoken since.
 - **Merge:** per tracked worktree, its branch and readiness line (§chat.worktrees/readiness,
-  "Ready to merge · checks passed · 3 commits ahead"), the session's badge when it has one (merged,
+  "Not marked done · checks passed · 3 commits ahead"), the session's badge when it has one (merged,
   restart pending), and the last check run on the session's branch (a test, typecheck or build the
   session ran): passed or failed, how long ago, and whether it ran after the worktree's newest
   commit or before it; with none, "no check run seen". It is the readiness answer as last read:
@@ -600,9 +600,9 @@ to what it listed before:
 - **`since`**: only sessions last active at or after it, an ISO date or time, or an age such as
   `14d` or `24h`; anything else is a refusal naming the forms.
 - **`has`**: one or more of `open-questions` (the session waits on the user's alignment answers,
-  §chat.alignment/session-mark), `ready` (a worktree ready to merge or waiting for the go-ahead),
-  `unmerged` (a worktree with work of its own that is not merged: ready, waiting, in progress,
-  blocked or stale, never one with no commits yet), `removed` (a worktree whose folder is gone
+  §chat.alignment/session-mark), `ready` (a worktree Ready to land or Done,
+  §chat.worktrees/ready-to-land), `unmerged` (a worktree with work of its own that is not merged:
+  ready, in progress or stale, never one with no commits yet), `removed` (a worktree whose folder is gone
   with its work not merged, or with no record of a merge), `error` (a turn error, or a live
   error state) and `asks-you` (the last reply asks the user something, §app.decisions/asks-user).
   Every one named must hold. The merge filters read readiness as last read, so the head says
@@ -664,10 +664,13 @@ included, is under Landing specs. The reads
     or an ask whose session has work not merged (ready, built, uncommitted, at risk or lost) or
     that says merge, land, commit, build, start, go ahead or proceed; then open alignment
     questions; then other asks; the most recently active first within each.
-  - **Ready to land**: a worktree Ready to land at its head (§chat.worktrees/ready-to-land).
+  - **Ready to land**: a worktree Ready to land at its head (§chat.worktrees/ready-to-land): its
+    chat marked it done and its own facts hold, whatever else its session is doing.
   - **Landing specs**: one whose landing waits on its spec drafts.
-  - **Ready to merge**: any other worktree ready, or waiting for the user's go-ahead.
-  - **Built, not merged**: a worktree with commits of its own in progress, blocked or stale
+  - **Done**: a worktree its chat marked done in a repository the merge queue doesn't serve.
+  - **Not marked done**: a worktree whose code facts hold but whose chat hasn't marked it done, in
+    any repository.
+  - **Built, not merged**: a worktree with commits of its own in progress or stale
     (§chat.worktrees/readiness), one whose session is working now saying so.
   - **Uncommitted only (lost if the worktree goes)**: a worktree with at least one uncommitted
     file and no commit of its own, with its file count. When the main branch changed k of those
@@ -1705,10 +1708,10 @@ feed's last list while nothing has changed since it was built, and builds a list
   {area}.", linking to the project page. Never a phone notification.
 - **Finished (decide):** replied since last seen and now idle; idle with an unsent draft or queued
   input.
-- **Ready to merge (decide)** (§chat.worktrees/readiness): an idle, unarchived session with a
-  worktree ready, "Ready to merge: {branch}", or ready and waiting for the go-ahead, "Waiting for
-  your OK: {branch}"; a worktree with a landing says its word instead, "Ready to land: {branch}" or
-  "Landing specs: {branch}" (§chat.worktrees/ready-to-land). Never Needs you, a brief or a notification.
+- **Ready to land (decide)** (§chat.worktrees/ready-to-land): an unarchived session's worktree, busy
+  or idle, that reads Ready to land, "Ready to land: {branch}", or Landing specs, "Landing specs:
+  {branch}", in a repository the merge queue serves, or Done, "Done: {branch}", in one it doesn't;
+  one its chat hasn't marked done has no item. Never Needs you, a brief or a notification.
 - **Merges (decide)** (§chat.worktrees/readiness): a merge the follow-up check
   (§app.decisions/merge-followup) calls significant, "Merged with open work: {cue}"; and one
   `restart-pending` item of no session, "Restart pending: {n} merge(s) changed the server since it

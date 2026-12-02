@@ -98,9 +98,9 @@
       "§chat.worktrees/nothing-left"
     ],
     "agreed": {
-      "by": "user",
-      "at": "2026-11-25T01:39Z",
-      "source": "pi-session:2dac0f64-674b-408c-abbc-64659bbd2cea#3f1a4739"
+      "by": "naomarik",
+      "at": "2026-12-01T21:45Z",
+      "source": "pi-session:01a22277-750f-709c-a46f-bdbbe368b4c2#cb40909b"
     }
   },
   "§app.projects/home-glance": {
@@ -142,8 +142,8 @@
     ],
     "agreed": {
       "by": "naomarik",
-      "at": "2026-11-29T00:55Z",
-      "source": "pi-session:c87ee21a-51ee-41ce-afd9-0fea2fb2ad3d#7cbfcb5b"
+      "at": "2026-12-01T21:45Z",
+      "source": "pi-session:01a22277-750f-709c-a46f-bdbbe368b4c2#cb40909b"
     }
   },
   "§app.projects/home-memory-bar": {

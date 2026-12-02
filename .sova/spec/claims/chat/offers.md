@@ -104,9 +104,10 @@ extension offers (§app.extensions/offers) and baton offers. The screen says Off
 
 - **Conditions** are worked out with no model call, as the session will read once its turn ends
   (the call runs mid-turn, so "working now" is left out):
-  - `branch-ready`: one of the session's worktrees is ready to merge or waiting for your OK
-    (§chat.worktrees/readiness).
-  - `waiting-for-ok`: one is waiting for your OK.
+  - `branch-ready`: one of the session's worktrees is Ready to land or Done
+    (§chat.worktrees/ready-to-land): its chat marked it done and its own facts hold.
+  - `waiting-for-ok`: one is Ready to land in a repository the merge queue serves: marked done and
+    waiting for the user's Land. The name stays, so offers that use it keep working.
   - `tree-clean`: the session's folder has no uncommitted changes.
   - `no-open-alignment`: no open alignment question. Enforced only for an offer that names it: any other
     offer shows beside an open question.

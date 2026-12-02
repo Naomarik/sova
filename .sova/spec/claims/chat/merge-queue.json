@@ -278,9 +278,9 @@
       "§chat.worktrees/place"
     ],
     "agreed": {
-      "by": "the user (al_2 go)",
-      "at": "2026-11-09T10:27Z",
-      "source": "pi-session:01a1bdb7-6cb9-7045-be9f-f2f059380b8e#b9a60247"
+      "by": "naomarik",
+      "at": "2026-12-01T21:22Z",
+      "source": "pi-session:01a22277-750f-709c-a46f-bdbbe368b4c2#cb40909b"
     },
     "code": [
       "server/merge-queue/channel.ts",
@@ -303,7 +303,9 @@
       "server/merge-queue/wire.ts",
       "src/lib/merge-queue-card.ts",
       "src/lib/merge-queue-card.test.ts",
-      "src/lib/branch-place.ts"
+      "src/lib/branch-place.ts",
+      "server/ready-to-land.ts",
+      "server/ready-to-land.mark.test.ts"
     ]
   },
   "§chat.merge-queue/review-card": {

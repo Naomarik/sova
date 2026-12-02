@@ -1138,8 +1138,9 @@ that holds:
   page's needs-you amber (warn), a subtle tint, never a filled band;
 - **Working** ("{n} sessions"): its turn runs or its workers do;
 - **Ready to land**: one of its branches is ready to land, in line, checking or stuck in the queue;
-  in a project the queue doesn't serve (not set up, or switched off) this group is **Ready to merge**
-  and its branch reads "Ready to merge", never "Ready to land", with no Land;
+  in a project the queue doesn't serve (not set up, or switched off) this group is **Done**: a
+  branch its chat marked done (§chat.worktrees/ready-to-land), reading "Done", never "Ready to land",
+  with no Land;
   its count says how many are each, each session counted once by its best ("1 ready · 1 stuck");
   within it, ready first, then checking, in line by place, stuck;
 - **Landed** ("{n} sessions"): it has branches and every one landed; closed when the page opens,

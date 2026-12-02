@@ -167,7 +167,8 @@ wait for it, or cancel it, before turning the merge queue off." If the turn-off 
 queue stays on: "The merge queue couldn't be turned off ({why}); it is still on."
 
 **While it is off** the project isn't served (§app.merge-queue/served): its chats merge branches
-into its target themselves when the user asks, no screen offers Land or reads Ready to land, and its
+into its target themselves when the user asks, no screen offers Land or reads Ready to land (a
+branch its chat marked done reads Done instead, §chat.worktrees/ready-to-land), and its
 settings show read only (§app.merge-queue/settings). It never reads as not set up: nothing offers to
 set it up, and its branches keep their summaries and facts (§app.merge-queue/branch-summary).
 
@@ -218,8 +219,8 @@ release`, without review (§app.release/checks).
 The entry joins the end of the line, which runs in the order approvals came, and shows its place
 ("Queued · 2nd"). Approving a commit that is already queued changes nothing.
 
-**Finished but blocked.** Land is also taken on a branch whose chat says its work is finished but
-that isn't Ready to land only for something its chat can fix (§chat.worktrees/ready-to-land). A
+**Marked but blocked.** Land is also taken on a branch whose chat marked it done but that isn't
+Ready to land only for something its chat can fix (§chat.worktrees/ready-to-land). A
 branch that only conflicts with the target is Ready to land (§chat.worktrees/ready-to-land) and
 joins the line as usual, and its run's conflict path takes over (§app.merge-queue/conflicts), using
 no try. For the chat's own failing check run or spec drafts that don't fit, the entry reads
@@ -454,7 +455,7 @@ thread rules the chat should fix (§app.merge-queue/conflicts); a blocking revie
 (§app.merge-queue/review); spec drafts that don't fit at landing (§app.merge-queue/run); a setup or
 install failure that is the branch's; on a project that lands on its host, host checks failing,
 changes requested and conflicts on the host (§app.merge-queue/requests); and, before a
-finished-but-blocked branch joins the line, what still blocks it (§app.merge-queue/approve).
+marked-but-blocked branch joins the line, what still blocks it (§app.merge-queue/approve).
 
 **With a diagnosis.** The branch's queue card reads **Back with the chat** in place, with the try
 count and what failed (§chat.merge-queue/chat-card). Each send-back reaches the chat as a request on
@@ -1842,9 +1843,10 @@ The tabs' rows:
   (§chat.worktrees/readiness)
   that the row's chat holds for the branch's worktree (a worker's chat: its own, then its top
   chat's),
-  with its reason as its hover: **Ready to land** or **Ready to merge** or **Waiting for your OK**
-  (success), **Landing specs** (info, or warn when it can't land them), **In progress** (neutral),
-  **Conflicts with {target}** or **Blocked** or **Stale** (warn), **Drafts to land** (info). A branch
+  with its reason as its hover: **Ready to land** (success, the only green chip), **Not marked done**
+  (neutral: its code facts hold but its chat hasn't marked it done, §chat.worktrees/ready-to-land;
+  Ready to merge and Waiting for your OK no longer appear here), **Landing specs** (info, or warn when it can't land them), **In progress** (neutral),
+  **Conflicts with {target}** or **Stale** (warn), **Drafts to land** (info). A branch
   with
   no known chat shows a neutral **No chat**; one whose chat holds no reading of it (the chat works
   in
@@ -1854,6 +1856,14 @@ The tabs' rows:
   chip says, and only having nothing left takes a branch off it and out of every count that reads it. A
   row with only drafts left says "{n} spec drafts" where the commits would be, and its menu has no Land
   Without Its Specs….
+  Under its facts each row of real work shows the chat's say-so and the code facts apart, as the
+  Worktrees rows do (§chat.composer/worktrees-control): "Chat: marked done at {sha7}" or "Chat: not
+  marked done", "Not checked: {line}" when the mark carries one, the Code line, the one "Not ready:
+  …" line when it isn't Ready to land, and the quiet note of the chat's other work.
+  **Marked first.** The list shows the branches whose chat marked them done first, with no heading
+  (those that read Ready to land, then the marked ones something still holds up), then the rest
+  under a list-group heading, **Not marked done**, with its count; each part keeps the list's order. With none unmarked the heading doesn't show. The tab's count still counts every
+  row.
   Land here asks once as the modal's does, its confirmation right-aligned under the row
   (§chat.composer/land-confirm), and only Land {n} Commits queues the branch. Its toast says what the
   queue did with it, as Needs you's does: queued and its place in line, or approved and waiting for a
@@ -2505,7 +2515,7 @@ release in progress), the release **Proposal** while the Setup chat changes the 
 §app.merge-queue/served) says what the branch does in up to 5 short bullets, whether the project's
 queue is on, switched off or never set up: written in the background once its chat is idle, for every branch on
 the Merge Queue tab's Ready to land list (§app.merge-queue/view) of a served project, for every
-branch whose work is finished at its head in a project with no queue, and for every branch approved
+branch its chat marked done at its head in a project with no queue (§chat.worktrees/ready-to-land), and for every branch approved
 at a commit.** Its rows keep
 their facts line too ("3 commits · +40 −2 · 2d ago") with no queue, counted against where its
 branches merge (the queue's target when it isn't set up, the worktree tool's target while it is off).
@@ -2518,8 +2528,8 @@ registered project gets no bullets.
   (§app.settings-dialog/summaries): its Primary, then its Fallback when the Primary can't run or
   gives nothing usable; never the Session titles model. Settings → Models' switch applies as it does
   to the summary line: a model turned off there is skipped.
-- **When.** Every branch on the Ready to land list (with no queue: every branch whose chat says its
-  work is finished at that commit, §chat.worktrees/ready-to-land) gets bullets for its commit once
+- **When.** Every branch on the Ready to land list (with no queue: every branch its chat marked done
+  at that commit, read Done, §chat.worktrees/ready-to-land) gets bullets for its commit once
   the chat that owns it (§app.merge-queue/owner) is idle; a branch with no known chat, or whose chat
   is archived, counts as idle. Not at every commit: while its chat works, the row keeps the bullets
   it has. A sweep in the background does it, whether or not anyone is looking: about 30 seconds

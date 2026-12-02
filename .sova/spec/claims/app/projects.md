@@ -170,8 +170,10 @@ and a chat in any of them is one press away.
   - A chat that is done but not archived (an ended terminal chat) counts in neither row.
 - **Runtime**, a caption with the project's memory in use at its right, `idle` while that is 0, or
   `no project setup` for a project with no project file (`.sova/project.json`), over three rows:
-  - **Ready to merge**: how many branches the project's Merge Queue tab lists on its `Ready to
-    land` tab (§app.merge-queue/view), with a success dot while above 0, then `· {k} in line`
+  - **Ready to land**: how many of the branches the project's Merge Queue tab lists on its `Ready to
+    land` tab (§app.merge-queue/view) truly read Ready to land, their chat having marked them done
+    (§chat.worktrees/ready-to-land); the tab's Not marked done rows aren't counted. A success dot
+    while above 0, then `· {k} in line`
     while approved branches wait or are being checked. It opens the Merge Queue tab at Ready to land,
     `#/projects/<pid>/merge-queue`. A muted `…` while the queue serves the project but its first
     view since Sova started is still being read. `—` for a project the merge queue doesn't serve,
@@ -249,11 +251,11 @@ and a chat in any of them is one press away.
   - **The ⋯ menu** (`Project actions · {name}`): `New Chat…` (the New Session dialog with its folder
     set to the project's root, to pick a model, a branch or a subfolder), `Overseer` (the project's
     overseer), `Merge Queue`, `Running Copies` and `Settings` (those tabs of its page).
-- **Nothing on the card lands anything.** Ready to merge and the progress zone only say what the
+- **Nothing on the card lands anything.** Ready to land and the progress zone only say what the
   queue and the release hold; approving a branch stays with the places that show the commit
   approved (§app.merge-queue/approve), and publishing a release with the Releases tab.
 - **What updates when.** The head's count and the Chats group come from the session list and the
-  attention digest the page already has: they add no read and update live. Ready to merge, Copies,
+  attention digest the page already has: they add no read and update live. Ready to land, Copies,
   Memory in use and the progress zone come from one read of every card's figures
   (§app.projects/home-glance), made when the section shows and every 30 seconds while it is shown,
   with the project list's own read (also after Add Project). Until that read first answers, and
@@ -285,13 +287,13 @@ and a chat in any of them is one press away.
 
 ## §app.projects/home-glance — What the project cards' runtime figures read, and what they cost
 
-The project cards' Ready to merge, Copies, Memory in use and progress zone
+The project cards' Ready to land, Copies, Memory in use and progress zone
 (§app.projects/home-cards) come from one read of every listed project at once, made by the
 overview every 30 seconds while its Projects section shows and never otherwise. The read only
 gathers what Sova already keeps (but for a served queue's first view and one look at the host's
 listening ports, both below); it lands nothing and changes nothing.
 
-- **Ready to merge, in line, landing and frozen** come only from the merge queue's newest view of
+- **Ready to land, in line, landing and frozen** come only from the merge queue's newest view of
   that project, the one it already keeps for the Merge Queue tab and the landing bar
   (§app.merge-queue/view, §app.merge-queue/landing-bar): its `Ready to land` list, its
   waiting and checking entries, its Checking now check and estimates, and whether a release holds

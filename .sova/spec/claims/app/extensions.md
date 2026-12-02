@@ -717,8 +717,8 @@ adds to rows, every row is exactly the row it was, and the pane asks nothing.
   status and the chat's worktrees control read (§chat.composer/worktrees-control), one and many:
   `{n} needs you`, `{n} need you`, `{n} needs a fix`, `{n} need a fix`, `{n} ready`, `{n} checking`,
   `{n} queued`, `{n} worktree`, `{n} worktrees` (`1 needs you`, `2 ready`, `3 worktrees`), the
-  worktree state words (`merged`, `stale`, `in progress`, `blocked`, `ready to merge`, `waiting for
-  your OK`, `removed`), and the host mark's state words (`read only`, `display may be wrong`, `update
+  worktree state words (`merged`, `stale`, `in progress`, `ready to land`, `done`, `not marked done`,
+  `removed`, and the retired `blocked`, `ready to merge` and `waiting for your OK`, still dropped), and the host mark's state words (`read only`, `display may be wrong`, `update
   needed`, `down`, `refused`, `hidden`, §mesh.compatibility/marks). Other keys are ignored.
 - **How many.** One chip from each extension on a row, and at most 2 on a row, from the extensions
   in manifest order.

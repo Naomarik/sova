@@ -521,9 +521,10 @@ label a person reads says "sessions pane".
   user's decision (that is needs you), once it is removed from the queue, or once it is merged or
   its worktree folder removed (§chat.composer/worktrees-control "Your Land stands while its chat
   fixes it"). It is the
-  control's headline, the first that holds: needs you, needs a fix, ready, checking, queued, else
+  control's headline, the first that holds: needs you, needs a fix, ready, done, checking, queued, else
   the fallback, "{n} worktrees". Ready means exactly what it means there (a served branch Ready to
-  land, an unserved one Ready to merge), and the branches are counted as the chat counts them:
+  land, never one Not marked done; an unserved Done is a fact of its own right after it, "{n} done",
+with the `check` symbol, never counted as ready), and the branches are counted as the chat counts them:
   every worktree the session tracks that isn't dropped, a forked chat's inherited ones included.
   Every row whose chat shows the worktrees control carries it: a worker's, a baton's and a target
   session's rows too, so every session but an Overseer or a project Overseer. The chat itself, its

@@ -267,12 +267,13 @@
       "src/lib/session-row.test.ts",
       "server/sessions-shell-only.test.ts",
       "server/chat-handle.ts",
-      "src/lib/branch-place.ts"
+      "src/lib/branch-place.ts",
+      "src/lib/row-place.ts"
     ],
     "agreed": {
       "by": "naomarik",
-      "at": "2026-11-29T00:28Z",
-      "source": "pi-session:c87ee21a-51ee-41ce-afd9-0fea2fb2ad3d#7cbfcb5b"
+      "at": "2026-12-01T21:22Z",
+      "source": "pi-session:01a22277-750f-709c-a46f-bdbbe368b4c2#cb40909b"
     }
   },
   "§app.session-list/drop-overlay": {

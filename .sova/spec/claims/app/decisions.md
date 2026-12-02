@@ -186,8 +186,9 @@ appends (one line each).
 - **The outcome is kept per turn** for the branch work that reads it later: each card's outcome,
   ask kind and probabilities, keyed by session and turn id with the reply's time, in
   `<stateRoot>/turn-outcomes.json` (the last 20 turns per session, pruned when a session leaves
-  the list). It is the durable "work finished" record a branch's merge readiness can read: a
-  session's newest outcome and the reply time it belongs to.
+  the list). It feeds Needs you and the attention marks only: it plays no part in whether a branch
+  is Ready to land, which reads its chat's explicit mark and the branch's own facts
+  (§chat.worktrees/ready-to-land), the same with this feature on or off and with its model down.
 - **Showing and clearing** is decided on the server: a session's `signals` are sent only while it
   has a kind, the feature is on, it is not running, and — for every kind but `asks-you` and
   `unverified`, which stay until the user acts (§app.decisions/asks-user) — no pane has it open

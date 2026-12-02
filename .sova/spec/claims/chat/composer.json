@@ -451,8 +451,8 @@
     ],
     "agreed": {
       "by": "naomarik",
-      "at": "2026-11-29T00:28Z",
-      "source": "pi-session:c87ee21a-51ee-41ce-afd9-0fea2fb2ad3d#7cbfcb5b"
+      "at": "2026-12-01T21:20Z",
+      "source": "pi-session:01a22277-750f-709c-a46f-bdbbe368b4c2#cb40909b"
     },
     "code": [
       "src/components/WorktreesControl.tsx",
@@ -489,7 +489,11 @@
       "server/landed-branch-agreement.integration.test.ts",
       "src/lib/merge-answers.ts",
       "src/lib/branch-place.test.ts",
-      "src/lib/merge-standing.test.ts"
+      "src/lib/merge-standing.test.ts",
+      "src/lib/ready-mark.ts",
+      "src/lib/ready-mark.test.ts",
+      "src/lib/ready-mark-row.test.ts",
+      "src/lib/worktrees.test.ts"
     ]
   },
   "§chat/composer": {

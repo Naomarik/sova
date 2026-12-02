@@ -686,9 +686,10 @@ disagree.
   never counted among the user's inputs.
 - **Read like a turn the user started, for attention.** A merge queue batch's turn gets a turn
   outcome and its reply is checked for a question to the user (§app.decisions/attention-signals,
-  §app.decisions/asks-user), unlike other chat queues' batches, and its reply counts as the chat's
-  latest reply for its merge readiness (§chat.worktrees/ready-to-land), so a finished fix can read
-  Ready to land and a chat that needs the user shows in Needs you.
+  §app.decisions/asks-user), unlike other chat queues' batches, so a chat that needs the user shows
+  in Needs you; and the plain check of a reply that tells the user to land a branch it hasn't marked
+  done reads it too (§chat.worktrees/ready-to-land). A finished fix reads Ready to land by its
+  chat's mark and the branch's facts, never by its turn's outcome.
 - **Chats that can't take them** (archived, TUI-live, an Overseer, a project overseer, a baton chat)
   keep the fallback: a question goes to the Merge Queue tab with one notification, anything else
   becomes the hidden line (§chat.merge-queue/chat-turns).

@@ -120,15 +120,17 @@
       "src/lib/org-region.ts",
       "src/lib/org-region.test.ts",
       "server/owner-attention.ts",
-      "server/project-services/deploy-status.integration.test.ts"
+      "server/project-services/deploy-status.integration.test.ts",
+      "server/merge-readiness.ts",
+      "server/merge-readiness.test.ts"
     ],
     "requires": [
       "§app.overseer/seen"
     ],
     "agreed": {
-      "by": "user",
-      "at": "2026-11-06T21:52Z",
-      "source": "pi-session:01a1acdc-5fed-7735-96f5-96f6019e339d#c412bec1"
+      "by": "naomarik",
+      "at": "2026-12-01T21:22Z",
+      "source": "pi-session:01a22277-750f-709c-a46f-bdbbe368b4c2#cb40909b"
     }
   },
   "§app.overseer/auto-resume": {
@@ -793,8 +795,8 @@
     ],
     "agreed": {
       "by": "naomarik",
-      "at": "2026-10-20T10:36Z",
-      "source": "pi-session:01a158a6-750f-7276-9b13-ca61fad634cd#f6fb6e3b"
+      "at": "2026-12-01T21:27Z",
+      "source": "pi-session:01a22277-750f-709c-a46f-bdbbe368b4c2#cb40909b"
     },
     "evidence": "verified"
   },
@@ -1293,8 +1295,8 @@
     ],
     "agreed": {
       "by": "naomarik",
-      "at": "2026-11-09T15:52Z",
-      "source": "pi-session:01a1b2f4-86c6-73d4-9fe9-b847b27035f9#02c2fa31"
+      "at": "2026-12-01T21:20Z",
+      "source": "pi-session:01a22277-750f-709c-a46f-bdbbe368b4c2#cb40909b"
     },
     "evidence": "reviewed"
   },
@@ -1444,7 +1446,9 @@
       "server/merge-readiness.ts",
       "server/merge-readiness.test.ts",
       "server/merge-readiness.integration.test.ts",
-      "server/worktrees.ts"
+      "server/worktrees.ts",
+      "server/overseer-run-note.ts",
+      "server/overseer-tools.test.ts"
     ],
     "requires": [
       "§app.overseer/tools",
@@ -1453,8 +1457,9 @@
       "§app.overseer/seen"
     ],
     "agreed": {
-      "by": "user (al_1: sure, let's get this merge ready)",
-      "at": "2026-10-17T08:42Z"
+      "by": "naomarik",
+      "at": "2026-12-01T21:25Z",
+      "source": "pi-session:01a22277-750f-709c-a46f-bdbbe368b4c2#cb40909b"
     }
   },
   "§app.overseer/sessions-in-play": {

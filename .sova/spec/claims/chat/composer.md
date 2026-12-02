@@ -897,8 +897,10 @@ that holds:
 - "1 waiting for the merge thread" (no dot): a Can't tell whose failure the merge thread is still
   ruling on, before it reaches the user (§app.merge-queue/needs-user); its row reads **Waiting for
   the merge thread** with Remove from Queue only, never Ready with Land;
-- "{n} ready" (success dot), counting only rows that read Ready: truly Ready to land
-  (§chat.worktrees/ready-to-land), or Ready to merge where the queue doesn't serve the repository;
+- "{n} ready" (success dot), counting only rows that read Ready to land
+  (§chat.worktrees/ready-to-land); a Not marked done row never counts;
+- "{n} done" (success dot), counting rows that read Done, where the queue doesn't serve the
+  repository: never counted as ready;
 - "1 checking" (a dry run running counts as checking);
 - "{n} queued" (an approval whose dry run comes first counts as queued);
 - "{n} worktrees" (no dot).
@@ -920,8 +922,10 @@ project), with its why, and that Land still takes the approval. Then comes one r
   "Chat" label;
 - on the line under it, the branch's place line, which unfolds to its folder
   (§chat.worktrees/place);
-- on the line under that, its state, in the one vocabulary the pane and the Merge Queue view also use: **Ready** (with its
-  short commit) · **Uncommitted** ("{n} files not committed", and to commit it in its chat) · **No
+- on the line under that, its state, in the one vocabulary the pane and the Merge Queue view also use: **Ready to land** (with its
+  short commit) · **Not marked done** (neutral: its code facts hold but its chat hasn't marked it
+  done) · **Done** (where the queue doesn't serve the repository: its chat marked it done) ·
+  **Uncommitted** ("{n} files not committed", and to commit it in its chat) · **No
   commits yet** · **Queued · 2nd** (with "starts in ~N min · takes ~N min") · **Checking** ·
   **Conflict** · **Behaviour differs** (the target's side, the branch's side, the question and the
   proposal) · **Can't tell whose failure** (the check that failed on
@@ -930,16 +934,18 @@ project), with its why, and that Land still takes the approval. Then comes one r
   {n} of 3", its reason, the chat's answer, and **See Why**) · **Waiting for the merge thread** (a
   fix waiting for the thread to come back and check it, or a Can't tell whose failure it is still
   ruling on: Remove from Queue only) · **Paused: you stopped the chat** ·
-  **Ready to merge** · **Waiting for your OK** · **Landing specs** · **Conflicts with
-  {target}** · **In progress** · **Blocked** · **Stale** (each with the readiness reason,
+  **Landing specs** · **Conflicts with
+  {target}** · **In progress** · **Stale** (each with the readiness reason,
   §chat.worktrees/readiness) · a setup branch's dry run state for its head, with its why, the
   explainer's sentence and its **What's a dry run?** link: **Needs a dry run** · **Approved · dry run
   first** · **Dry run running** · **Dry run passed** · **Dry run failed** · **Dry run stopped** ·
   **Dry run couldn't run** (§app.merge-queue/dry-runs) · **No reading** · **Drafts to land** ("Code landed · 2 spec drafts not
   landed") · **Landed** ("as {sha}", "· not pushed" when it wasn't, and every note, named by its
   writer: "Merge thread: …", "You: …", "Flaky: …") · **Landed · cleaned up** · **Merged** · **Removed**.
-  **Ready** only when the branch is truly Ready to land; a served Ready to merge or Waiting for your OK
-  keeps Land and doesn't count in "{n} ready". **Landed** only while nothing is left
+  **Ready to land** only when the branch truly is (§chat.worktrees/ready-to-land), and only Ready to
+  land (or, with no queue, Done) is green; no branch reads Ready to merge, Waiting for your OK or Blocked: one its chat hasn't marked
+  reads Not marked done, or its readiness when its code facts don't hold, and doesn't count in "{n}
+  ready" (in a served repository it keeps Land). **Landed** only while nothing is left
   (§chat.worktrees/nothing-left), however old the landing: a catch-up merge on top doesn't change it,
   and a real new commit ends it and brings back the branch's own reading with Land. A landed entry with
   no reading of the branch (the Overseer's rows) stays Landed; with real newer commits it keeps its "{n}
@@ -950,15 +956,30 @@ project), with its why, and that Land still takes the approval. Then comes one r
   date, relative to now: "2h ago", "yesterday", "3d ago", then the day, "Nov 2", after a week; the
   full date and time as its hover and for a screen reader): "3 commits · +40 −2 · 2d ago"; landed,
   merged and removed rows show none of these, the date included;
+- on a row of real work that no queue entry speaks for (Ready to land, Done, Landing specs, Not
+  marked done, Conflicts with {target}, In progress, and Uncommitted, which keeps "Commit it in its
+  chat, then Land."), **the chat's say-so and the code facts, apart**, each on its own line, in this
+  order: "Chat: marked done at {sha7}" or "Chat: not marked done"; when the mark carries one, "Not
+  checked: {line}"; then "Code: {nothing uncommitted | {n} uncommitted files} · {n} commits ahead ·
+  {checks passed | checks failing | no checks run}" ("1 uncommitted file", "1 commit ahead"); and,
+  when the row isn't Ready to land or Done, one plain line naming the single thing that keeps it
+  from it, the first that holds: "Not ready: {n} uncommitted files", "Not ready: temporary commit
+  ("…")", "Not ready: this chat's last test run at {sha7} failed", "Not ready: its spec drafts don't
+  fit", "Not ready: its chat hasn't marked it done". A conflict is never the reason: an unmarked
+  branch that conflicts reads Conflicts with {target} ("{n} files") with "Not ready: its chat hasn't
+  marked it done". The chat's other work, when there is some, is one quiet muted note under them,
+  never the state or the Not ready line, its parts joined with a serial comma and no full stop: "Its
+  chat is working now, has 2 workers running, and has 3 open questions on other work" (alone: "Its
+  chat has 4 open questions on other work"). No card appears in the conversation when a chat marks a
+  branch: the rows say it;
 - under those facts, the branch's summary in up to 5 bullets, once written
   (§app.merge-queue/branch-summary);
 - "1 newer commit not included" only when the branch's commits past the approved one hold real work
   (§app.merge-queue/after-approval);
 - its action, where one applies:
   - **Land** on a Ready, Drafts changed or Drafts to land row, on Out of tries, on a row of real work
-    that reads Ready to merge, Waiting for your OK, Landing specs, Conflicts with {target}, In
-    progress, Blocked or No reading, which says its true state and keeps Land, and on a row whose chat
-    says its work is finished but that is blocked for something the chat can fix (it approves it as
+    that reads Landing specs, Conflicts with {target}, In progress, Not marked done or No reading, which says its true state and keeps Land, and on a
+    row whose chat marked it done but that is blocked for something the chat can fix (it approves it as
     Approved · waiting for a fix, §app.merge-queue/approve); never on Uncommitted, No commits yet,
     Stale, Landed, Landed · cleaned up, Merged or Removed. It asks once (§chat.composer/land-confirm),
     a compact button with a ▾ menu, a narrow tab of its own beside it, holding **Land Without
@@ -1018,10 +1039,11 @@ Land, Remove from Queue and every answer on a row count only as the user's own c
 
 **In a repository the merge queue doesn't serve** (§app.merge-queue/served: not a registered
 project, not set up, or its queue switched off) no row reads Ready, Landing specs or a queue state,
-and none offers Land or says how to land or merge it: a ready branch reads **Ready to merge**, with
-its readiness reason and no instruction line (an uncommitted one reads "Commit it in its chat.").
-Such a row counts as ready all the same:
-the control reads "1 ready" with its success dot, and the summary says so. One that isn't ready says
+and none offers Land or says how to land or merge it: a branch its chat marked done whose code facts
+hold reads **Done**, with its Chat, Not checked and Code lines and no reason line; an unmarked one
+with clean facts reads **Not marked done** (neutral), with "Not ready: its chat hasn't marked it
+done" and no instruction line (an uncommitted one reads "Commit it in its chat."). A Done row counts
+in the control's own fact: "1 done" with its success dot, and the summary says so. One that isn't ready says
 its true state, also with no Land. Every row keeps its state word, its facts line, its summary
 bullets where its project is registered (§app.merge-queue/branch-summary) and Review Changes.
 Switching a project's queue off or on changes its rows here at once (§app.merge-queue/switch).

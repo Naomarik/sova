@@ -85,9 +85,9 @@
       "§app.merge-queue/typed-check"
     ],
     "agreed": {
-      "by": "user",
-      "at": "2026-12-01T18:55Z",
-      "source": "pi-session:01a221a6-c28c-709c-a46f-bd8ca5b3a098#b020fe5e"
+      "by": "naomarik",
+      "at": "2026-12-01T21:20Z",
+      "source": "pi-session:01a22277-750f-709c-a46f-bdbbe368b4c2#cb40909b"
     },
     "code": [
       "server/merge-queue/queue.ts",
@@ -216,8 +216,8 @@
     ],
     "agreed": {
       "by": "naomarik",
-      "at": "2026-11-29T00:28Z",
-      "source": "pi-session:c87ee21a-51ee-41ce-afd9-0fea2fb2ad3d#7cbfcb5b"
+      "at": "2026-12-01T21:20Z",
+      "source": "pi-session:01a22277-750f-709c-a46f-bdbbe368b4c2#cb40909b"
     }
   },
   "§app.merge-queue/broken-check": {
@@ -1639,8 +1639,8 @@
     ],
     "agreed": {
       "by": "naomarik",
-      "at": "2026-11-19T07:07Z",
-      "source": "pi-session:682ac9e0-ebd2-4ad7-8dad-6ccfdc7d16ce#5344d2b5"
+      "at": "2026-12-01T21:20Z",
+      "source": "pi-session:01a22277-750f-709c-a46f-bdbbe368b4c2#cb40909b"
     },
     "code": [
       "server/merge-queue/queue.ts",
@@ -1929,12 +1929,14 @@
       "server/merge-queue/cards.test.ts",
       "server/session-branches.test.ts",
       "server/projects/glance.ts",
-      "server/merge-queue-ui.integration.test.ts"
+      "server/merge-queue-ui.integration.test.ts",
+      "src/lib/worktrees-served.test.ts",
+      "server/ready-to-land.mark.test.ts"
     ],
     "agreed": {
       "by": "naomarik",
-      "at": "2026-11-29T00:28Z",
-      "source": "pi-session:c87ee21a-51ee-41ce-afd9-0fea2fb2ad3d#7cbfcb5b"
+      "at": "2026-12-01T21:22Z",
+      "source": "pi-session:01a22277-750f-709c-a46f-bdbbe368b4c2#cb40909b"
     }
   },
   "§app.merge-queue/time-limit": {
@@ -2063,8 +2065,8 @@
     ],
     "agreed": {
       "by": "naomarik",
-      "at": "2026-11-29T00:28Z",
-      "source": "pi-session:c87ee21a-51ee-41ce-afd9-0fea2fb2ad3d#7cbfcb5b"
+      "at": "2026-12-01T21:20Z",
+      "source": "pi-session:01a22277-750f-709c-a46f-bdbbe368b4c2#cb40909b"
     },
     "code": [
       "server/merge-queue/view.ts",
@@ -2124,7 +2126,10 @@
       "src/lib/merge-answers.test.ts",
       "server/merge-queue/served.ts",
       "shared/protocol.ts",
-      "src/lib/project-queue.ts"
+      "src/lib/project-queue.ts",
+      "server/merge-queue/queue-ready-marks.test.ts",
+      "src/lib/ready-mark.ts",
+      "src/lib/ready-mark.test.ts"
     ]
   },
   "§app/merge-queue": {

@@ -108,10 +108,18 @@ export const SETUP_BRANCH_REFUSED = "This branch changes the project's setup: pr
 /** Git couldn't tell whether the branch changes the project's setup: refused (fail closed). */
 export const SETUP_UNCONFIRMED = "Sova can't confirm whether this branch changes the project's setup, so nothing was merged. If it does, press Merge Branch on its Setup card, which needs a passing dry run first.";
 
-/** The Slim tools `fold` description: the actions alone; where to merge, when to land and where workers may start are the
-    tool's guidelines, said there once. */
+/** The Slim tools `fold` description: the actions alone; where to merge, when to land or mark done and where workers may
+    start are the tool's guidelines (WORKTREE_FOLD_GUIDELINES), said there once, and each field's default is its own. */
 export const WORKTREE_FOLD_DESCRIPTION =
-	"Manage the git worktrees this session works in. create {name, base?, path?}: git worktree add -b feat/<name> (default path <parent of the main checkout>/.worktrees/<repo>-<name>, base the session cwd's HEAD); attach {path}: track an existing worktree's top level (another session's is fine); detach {path}: stop tracking it (nothing is deleted); merge {path, target?}: merge its branch into another (its spec drafts made official first unless withoutDocs); land {path?}: land the branch at its head commit; done {path?, unchecked?}: mark its work finished at its head commit (everything committed), the answer saying what still keeps it from being ready; undone {path?}: take the mark back; list: the set.";
+	"Manage the git worktrees this session works in. create {name, base?, path?}: git worktree add -b feat/<name> (default path <parent of the main checkout>/.worktrees/<repo>-<name>); attach {path}: track an existing worktree (another session's is fine); detach {path}: stop tracking it (nothing is deleted); merge {path, target?}: merge its branch into another (its spec drafts made official first unless withoutDocs); land {path?}; done {path?, unchecked?}: mark its work finished, the answer saying what still keeps it from being ready; undone {path?}; list.";
+
+/** The Slim tools `fold` guidelines: today's rules in fewer words; when to land and where to merge said in one. */
+export const WORKTREE_FOLD_GUIDELINES = [
+	"Use the worktree tool, not bash, to create or track a git worktree: workers may only start in this session's cwd or inside a worktree the session tracks.",
+	"Merge into main or master, or land, only as this turn's Sova landing note allows. When the user types in this chat that its branch should land (\"land it\", \"merge it\"), commit what is left, then call worktree land at once.",
+	"When a branch's work is finished and committed, call worktree done on it before you tell the user, then do what the landing note says; if you then find a problem with it, call worktree undone at once. A new commit of real work clears the mark: call done again when that work is finished.",
+	"When the merge queue says the merge thread needs the user, ask them its question in your reply and wait: Sova sends their next message to the merge thread as the answer. Never answer or relay it yourself.",
+];
 
 /** A tool definition kept as written (its params typed by its schema), to register again in another form. */
 const toolDefinition = <P extends TSchema, D>(tool: ToolDefinition<P, D>): ToolDefinition<P, D> => tool;
@@ -300,7 +308,7 @@ export default function worktrees(pi: ExtensionAPI, options: WorktreesOptions = 
 	// said once, in its guidelines. Read from session_start on; every other value keeps today's tool.
 	if (typeof pi.registerFlag === "function") registerSlimToolsFlag(pi);
 	pi.on("session_start", async (_event, ctx) => {
-		if (typeof pi.getFlag === "function" && slimToolsOf(pi) === "fold") pi.registerTool({ ...worktreeTool, description: WORKTREE_FOLD_DESCRIPTION, parameters: worktreeParameters(true) });
+		if (typeof pi.getFlag === "function" && slimToolsOf(pi) === "fold") pi.registerTool({ ...worktreeTool, description: WORKTREE_FOLD_DESCRIPTION, promptGuidelines: WORKTREE_FOLD_GUIDELINES, parameters: worktreeParameters(true) });
 		sessionId = ctx.sessionManager.getSessionId();
 		said = new Set();
 		pi.events?.emit(REMOTE_DISCOVER_EVENT, { version: 1 });

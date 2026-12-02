@@ -168,7 +168,8 @@ function plainParameters(def: Def): Json {
 		case "team_create": {
 			const out = plainSchema(params);
 			const member = nestedObject(params.properties.members)!;
-			const item = plainSchema(member, { kind: "planning, investigation, routine or complex" });
+			// The kinds are named in team_ops's description: the member's field carries none.
+			const item = plainSchema(member);
 			out.properties.members = { anyOf: [{ type: "array", items: item, minItems: 1 }, { type: "string" }] };
 			return out;
 		}

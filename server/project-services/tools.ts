@@ -513,16 +513,14 @@ const ORDINARY_CHAT_ROWS = new Set("project instance checkout branch from servic
 
 /** `fold`'s description: what an ordinary chat may do, each verb once, nothing it would only be refused; the merge,
     release and deploy verbs in one line (a merge queue request's note says how to answer it with merge.respond; their
-    params carry no prose). */
+    params carry no prose). Its errors (busy, tests-failed) say what they mean in their own words. */
 export const ORDINARY_CHAT_VERBS_DESCRIPTION_FOLD =
   "Run this project's services for your own worktree through Sova: never start servers by hand (no nohup/setsid loops). " +
-  "You may create/up/down/apply/test instances of your own worktrees (never the main checkout), reset or teardown instances you created, and read status/logs/doctor or conform for your project. " +
+  "Instances of your own worktrees only, never the main checkout: create (slot, ports, data), up (start, wait until ready; creates first), down (stop, keep data), apply (build + reload each running service), " +
+  "and for instances you created reset (fresh data) and teardown (the only destructive verb: stops, deletes its data and share links, removes a worktree Sova cut; never the branch). " +
   "Run tests with test {select: [...]} rather than by hand: it runs in your instance, against its own ports and data. " +
-  "Error busy: another verb is running on that instance; try again later. " +
-  "create: a worktree's instance (slot, ports, data); up: start and wait until ready (creates first); down: stop, keep data; apply: build + reload each running service; reset: fresh data; " +
-  "teardown: the only destructive verb (stops, deletes its data and share links, removes a worktree Sova cut; never the branch); test: the project's test command in that instance (error tests-failed when it fails). " +
-  "revoke {link} or {instance, endpoint?} ends share links. " +
-  "The deploy, merge and release verbs only read (status, logs, live, events, deploy.check), dry-run a branch (merge.try, merge.stop-try) or answer a merge queue request as its note says (merge.respond); you never ship, land, publish or ask for a deploy or release: say it in your report.";
+  "status, logs, doctor and conform read; revoke ends share links. " +
+  "The deploy, merge and release verbs only read, dry-run a branch (merge.try, merge.stop-try) or answer a merge queue request as its note says (merge.respond); you never ship, land, publish or ask for a deploy or release: say it in your report.";
 
 /** The params whose words `fold` drops: the merge, release, deploy and share verbs' (their notes and results say what they take). */
 const FOLD_PLAIN_ROWS = new Set("endpoint link target commit deploy release entry run step checks answer request drafts choices text".split(" "));

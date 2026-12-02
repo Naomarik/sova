@@ -122,9 +122,10 @@ export const DELEGATE_ALIGN_BRIDGE = buildDelegateAlignBridge();
  * mode: the writing goes to that one worker, the checking and promoting stay with the session. With
  * no writer there is no paragraph, and the session writes the spec itself.
  */
-export function buildSpecWriterPrompt(route: SlotRoute): string {
+export function buildSpecWriterPrompt(route: SlotRoute, slim: SlimTools = "off"): string {
+	// fold: with no fallback the route already says to ask the user if it fails, so the retry rule isn't said again.
 	const retry =
-		route.via === "primary"
+		route.via === "primary" && !(slim === "fold" && !route.fallback)
 			? " If its spawn fails because its model is unavailable, retry once with the fallback only if one is listed above, and say so; otherwise ask the user which model to use — never substitute one of your own."
 			: "";
 	return `Spec writer: draft claims and evidence records are written by one worker, spawned with agent_spawn on exactly this backend, model and effort → ${routeTarget(route, "handing off spec writing")} Give it the relevant spec passages quoted literally, the files the task changed, and the verification you did. It writes only under \`.sova/spec/drafts/\`, never current \`claims/\` or \`manifest.json\`; you check its draft, run the checks and the census, and record a note per promise; the landing makes it official.${retry}`;
@@ -230,7 +231,7 @@ export function workerProjectModes(builtIn: number, snapshots: readonly ProjectM
 function minorBlock(minor: MinorMode, writer: SlotRoute | null, worker = false, align?: AlignPromptOptions, slim: SlimTools = "off"): string {
 	if (worker) return buildWorkerMinorPrompt(minor);
 	const block = buildMinorPrompt(minor, align, slim);
-	return minor === "spec" && writer ? `${block}\n\n${buildSpecWriterPrompt(writer)}` : block;
+	return minor === "spec" && writer ? `${block}\n\n${buildSpecWriterPrompt(writer, slim)}` : block;
 }
 
 /**

@@ -177,7 +177,7 @@ On a change request, do this first:
 
 Nothing is built, edited or handed to implementation workers before the alignment is set implementing, unless the user told you to skip alignment or the request is exempt: explicit commands to run, trivial one-line changes the user pointed at, and a follow-up that only answers an existing alignment card or okays a command to run. Record a work request you judge exempt with align exempt and a reason first; conversation needs nothing.
 
-Several alignments can be open at once, one per concern, each with its own id (al_N); question ids never change. Before each of your turns the open alignments are listed for you in a hidden note.`;
+Several alignments can be open at once (the align tool says how they and their items are named). Before each of your turns the open alignments are listed for you in a hidden note.`;
 }
 
 /** The align block at the default Eagerness (Eager), with no style or Visuals paragraph. */
@@ -354,10 +354,13 @@ export function buildMinorPrompt(mode: MinorMode, align?: AlignPromptOptions, sl
 /** The tour kind line's list of its parts, which the `fold` form leaves to the tour guide. */
 const VIS_TOUR_PARTS = "; parts on demand: `tour-signin` (sign-in), `tour-sites` (sources, approval), `tour-sova` (Sova itself), `tour-sharing` (links, hand-offs)";
 
+/** The code kind line's syntax, which the `fold` form leaves to its guide (vis_guide code). */
+const VIS_CODE_SYNTAX = ": settings and `mark`s, a `---` line, then the code";
+
 /** The vis block: today's, or for the Slim tools `fold` form without the tour kind line's parts list (vis_guide's
-    tour guide names each part where it applies: "read tour-signin only when …"). */
+    tour guide names each part where it applies: "read tour-signin only when …") or the code kind's syntax. */
 export function visInstructions(slim: SlimTools = "off"): string {
-	return slim === "fold" ? VIS_INSTRUCTIONS.replace(VIS_TOUR_PARTS, "") : VIS_INSTRUCTIONS;
+	return slim === "fold" ? VIS_INSTRUCTIONS.replace(VIS_TOUR_PARTS, "").replace(VIS_CODE_SYNTAX, "") : VIS_INSTRUCTIONS;
 }
 
 /** Canonical order, deduped, unknown names dropped. */

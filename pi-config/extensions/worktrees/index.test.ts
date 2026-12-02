@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync,
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import worktrees, { queueServes, SETUP_BRANCH_REFUSED, SETUP_UNCONFIRMED, WORKTREE_FOLD_DESCRIPTION } from "./index.ts";
+import worktrees, { queueServes, SETUP_BRANCH_REFUSED, SETUP_UNCONFIRMED, WORKTREE_FOLD_DESCRIPTION, WORKTREE_FOLD_GUIDELINES } from "./index.ts";
 import { SLIM_TOOLS_FLAG } from "../mode/slim-tools.ts";
 import { runGit } from "./git.ts";
 import { restoreActive, WORKTREE_MERGE_MESSAGE, WORKTREES_ENTRY_TYPE, WORKTREES_STATE_EVENT } from "./state.ts";
@@ -87,9 +87,12 @@ test("Slim tools fold: session_start declares the tool again with its actions al
 			assert.equal(declared.length, 2);
 			assert.equal(fold.description, WORKTREE_FOLD_DESCRIPTION);
 			assert.equal(fold.execute, full.execute);
-			assert.deepEqual(fold.promptGuidelines, full.promptGuidelines);
-			// What the short description leaves out is in the guidelines (where to merge, when to land, where workers start).
-			for (const rule of [/only as this turn's Sova landing note/, /"land it", "merge it"/, /workers may only start in this session's cwd or inside a worktree the session tracks/])
+			// The guidelines in fewer words (today's tool keeps its own), every rule still there once.
+			assert.deepEqual(fold.promptGuidelines, WORKTREE_FOLD_GUIDELINES);
+			assert.ok(full.promptGuidelines.length === 5 && WORKTREE_FOLD_GUIDELINES.join(" ").length < full.promptGuidelines.join(" ").length);
+			// What the short description leaves out is in the guidelines (where to merge, when to land, when to mark done and
+			// take it back, where workers start, the merge thread's question).
+			for (const rule of [/only as this turn's Sova landing note/, /"land it", "merge it"/, /call worktree done on it before you tell the user/, /call worktree undone at once/, /workers may only start in this session's cwd or inside a worktree the session tracks/, /merge thread needs the user/])
 				assert.ok(!rule.test(fold.description) && fold.promptGuidelines.some((g: string) => rule.test(g)), String(rule));
 			assert.deepEqual(Object.keys(fold.parameters.properties), Object.keys(full.parameters.properties));
 			assert.ok(JSON.stringify([fold.description, fold.parameters]).length < JSON.stringify([full.description, full.parameters]).length * 0.75);

@@ -321,7 +321,7 @@ export function alignCompactParameters(form: AlignToolForm): TSchema {
 		...(visual ? { visual: Type.Optional(drawing) } : {}),
 	});
 	const fields: Record<string, TSchema> = {
-		op: StringEnum(ops as [string, ...string[]], { description: 'The operation; the table says which fields each takes. edit_question replaces the fields it is given ("" or [] removes one) and never decides.' }),
+		op: StringEnum(ops as [string, ...string[]], { description: 'The operation. edit_question replaces the fields it is given ("" or [] removes one) and never decides.' }),
 		title: L("Short name of the concern."),
 		summary: L("One line: what the concern is about."),
 		findings: list(L(), "Facts you established that shape the plan; each becomes fN."),
@@ -353,7 +353,7 @@ export function alignCompactParameters(form: AlignToolForm): TSchema {
 	};
 	if (visual)
 		fields.visual = Type.Union([drawing, Type.Null()], {
-			description: "A drawing (the align block's Visuals paragraph). create, edit_doc: the alignment's own; edit_question: the question's; null removes it.",
+			description: "A drawing (the align block's Visuals paragraph); null removes it.",
 		});
 	if (review) {
 		fields.phase = StringEnum(["plan", "diff"] as const);

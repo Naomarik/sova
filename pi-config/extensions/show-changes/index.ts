@@ -47,6 +47,12 @@ export const SHOW_CHANGES_GUIDELINES = [
 	"show_changes shows only git changes in this session's checkout or its tracked worktrees. If the change is anywhere else or not in git yet, write it into a tracked worktree as uncommitted edits first (the worktree tool can create one), or tell the user there is no diff to show; never show a different change instead.",
 ];
 
+/** The Slim tools `fold` guidelines: the same two, the second in fewer words. */
+export const SHOW_CHANGES_FOLD_GUIDELINES = [
+	SHOW_CHANGES_GUIDELINES[0]!,
+	"show_changes shows only git changes in this session's checkout or its tracked worktrees: put a change made anywhere else, or not in git yet, into a tracked worktree as uncommitted edits first, or tell the user there is no diff to show; never show a different change instead.",
+];
+
 const Hunk = Type.Object(
 	{
 		path: Type.String({ minLength: 1, description: "Repo-relative (a rename's new path)." }),
@@ -78,6 +84,17 @@ export const SHOW_CHANGES_PARAMETERS = Type.Object(
 	},
 	{ additionalProperties: false },
 );
+
+/** The Slim tools `fold` parameters: what the description and guidelines say (the folders it opens, when steps are
+    required) left out of the fields. */
+export const SHOW_CHANGES_FOLD_PARAMETERS = {
+	...SHOW_CHANGES_PARAMETERS,
+	properties: {
+		...SHOW_CHANGES_PARAMETERS.properties,
+		worktree: { ...SHOW_CHANGES_PARAMETERS.properties.worktree, description: "For scope dirty or worktree: this session's checkout (the default) or a tracked worktree, by branch or path." },
+		steps: { ...SHOW_CHANGES_PARAMETERS.properties.steps, description: "The change in reading order, one reviewable idea per step." },
+	},
+};
 
 export interface ShowChangesOptions {
 	git?: Git;
@@ -180,7 +197,7 @@ export default function showChanges(pi: ExtensionAPI, options: ShowChangesOption
 	if (typeof pi.registerFlag === "function") registerSlimToolsFlag(pi);
 	pi.on("session_start", async () => {
 		fold = typeof pi.getFlag === "function" && slimToolsOf(pi) === "fold";
-		if (fold) pi.registerTool({ ...tool, description: SHOW_CHANGES_FOLD_DESCRIPTION });
+		if (fold) pi.registerTool({ ...tool, description: SHOW_CHANGES_FOLD_DESCRIPTION, promptGuidelines: SHOW_CHANGES_FOLD_GUIDELINES, parameters: SHOW_CHANGES_FOLD_PARAMETERS });
 		pi.events?.emit(REMOTE_DISCOVER_EVENT, { version: 1 });
 	});
 

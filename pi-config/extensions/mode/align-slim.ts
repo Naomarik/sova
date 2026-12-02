@@ -144,8 +144,9 @@ function fullRules(form: AlignSlimForm, guide: boolean): string {
  * table and the answer example; with review, the review rule.
  */
 export function alignCompactDescription(form: AlignSlimForm): string {
+	// edit_question's fields are a question's (the schema lists them): named once, not again in its row.
 	const table = alignSlimOps(form, true)
-		.map((op) => alignOpFields(op, form))
+		.map((op) => (op === "edit_question" ? "edit_question {q, a question's fields+}" : alignOpFields(op, form)))
 		.join(" · ");
 	const parts = [
 		"Record alignments with the user, one per concern (al_N); item ids (f1, a1, x1, t1, q1…) are assigned in order and never reused.",

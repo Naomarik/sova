@@ -49,22 +49,25 @@ const settle = async () => {
   for (let i = 0; i < 20; i++) await new Promise((done) => setTimeout(done, 1));
 };
 
-/** A finished session whose clean worktree has two drafts not yet official; `over` replaces any seam. */
-function setUp(over: Partial<Parameters<typeof r.configureReadiness>[0]> = {}, finished: "yes" | "off" = "yes") {
+/** A session whose clean worktree, marked done at its head, has two drafts not yet official; `over` replaces any seam. */
+function setUp(over: Partial<Parameters<typeof r.configureReadiness>[0]> = {}) {
   const path = sessionFile(chain([worktrees("2026-10-26T00:00:00.000Z"), assistant("Done, committed.", "2026-10-26T00:05:00.000Z")]));
   const sent: string[] = [];
   let now = 5_000_000 + n * 1000;
+  const file = join(agentDir, `rtl-${n}.json`);
+  const landing = fileLandingStore(() => file);
+  landing.setMark(SID, TREE, { branch: BRANCH, commit: HEAD, at: 1 });
   r.configureReadiness({
     insights: { treeStatus: async () => status() },
     git: fakeGit(),
     asksUser: () => undefined,
     now: () => now,
     processStart: 0,
-    landing: fileLandingStore(() => join(agentDir, `rtl-${n}.json`)),
+    landing,
     drafts: () => ["alpha", "beta"],
     draftsHash: () => ({ hash: "h".repeat(64), names: ["alpha", "beta"], each: { alpha: "1".repeat(64), beta: "2".repeat(64) } }),
     docsPreview: () => FITS,
-    finished: () => finished,
+    
     nudge: async (_p, text) => void sent.push(text),
     served: async () => true,
     ...over,
@@ -81,9 +84,9 @@ function setUp(over: Partial<Parameters<typeof r.configureReadiness>[0]> = {}, f
 }
 const FITS: DocsPreview = { drafts: ["alpha", "beta"], added: ["§x/new"], changed: ["§x/old"], problems: [] };
 
-for (const mode of ["yes", "off"] as const) {
-  test(`decisions ${mode === "yes" ? "on, the turn finished" : "off (code-only)"}: a clean branch with drafts that would land reads Ready to land with its docs, never Landing specs, and nobody is told to promote`, async () => {
-    const s = setUp({}, mode);
+{
+  test("a marked clean branch with drafts that would land reads Ready to land with its docs, never Landing specs, and nobody is told to promote", async () => {
+    const s = setUp({});
     try {
       const t = await s.read();
       assert.equal(t?.landing?.state, "ready", JSON.stringify(t?.landing));

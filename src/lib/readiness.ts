@@ -1,4 +1,4 @@
-import type { ReadinessState, SessionReadiness } from "../../shared/protocol";
+import type { ReadinessState, SessionReadiness, WorktreeReadiness } from "../../shared/protocol";
 
 /**
  * The row's merge readiness (§chat.worktrees/readiness): the server decides which badge holds; this
@@ -28,13 +28,18 @@ const STATE_WORD: Record<ReadinessState, string> = {
   stale: "stale",
   "in-progress": "in progress",
   blocked: "blocked",
-  ready: "ready to merge",
-  "waiting-approval": "waiting for your OK",
+  // The code's facts hold; only the chat's mark makes a branch ready to land (or done where no queue serves it).
+  ready: "not marked done",
+  "waiting-approval": "not marked done",
   removed: "removed",
 };
 
 /** A worktree's state word (the Session tab's rows and the badge's title). */
 export const readinessWord = (state: ReadinessState): string => STATE_WORD[state];
+
+/** One tree's word in the badge's title: its mark first (ready to land, done, landing specs), else its state's. */
+export const treeWord = (t: Pick<WorktreeReadiness, "state" | "landing"> & { done?: true }): string =>
+  t.landing?.state === "ready" ? "ready to land" : t.landing?.state === "specs" ? "landing specs" : t.done ? "done" : readinessWord(t.state);
 
 /** The branch status line (§chat.worktrees/readiness), counted in code: "merged a1b2c3d · pushed ·
     live · spec promoted". null with no merge. */
@@ -63,6 +68,6 @@ export function afterMergeLines(r: SessionReadiness | undefined): string[] {
 export function readinessTitle(r: SessionReadiness | undefined): string | null {
   if (!r || r.trees.length === 0) return null;
   const status = branchStatusLine(r.status);
-  const lines = [...(status ? [status] : []), ...r.trees.map((t) => `${t.branch}: ${readinessWord(t.state)}${t.why ? `, ${t.why}` : ""}`)];
+  const lines = [...(status ? [status] : []), ...r.trees.map((t) => `${t.branch}: ${treeWord(t)}${t.why ? `, ${t.why}` : ""}`)];
   return [...lines, ...afterMergeLines(r)].join("\n");
 }

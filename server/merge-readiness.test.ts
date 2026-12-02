@@ -30,7 +30,7 @@ servedReset();
  * model is ever called.
  */
 
-const idle = { running: false, openQuestions: 0, asks: false };
+const idle = { running: false };
 const tree = (over: Partial<Parameters<typeof r.treeReadiness>[0]> = {}) => ({ path: "/wt/x", branch: "feat/x", tracked: "active" as const, readable: true, merged: false, dirty: false, ahead: 1, ...over });
 
 // Real reply tails (trimmed), as the sessions ended.
@@ -55,21 +55,19 @@ const EB99_REPLY = `- **Weak spot, groups:** on the prompt that invites a group,
 **Not live yet:** it needs a frontend rebuild, and the \`sova-runtime\` restart for the retry check to use the new parser.`;
 const ECD7_REPLY = `The change is frontend-only, so there's a simpler way to put it live. Want me to set up option 1?`;
 
-test("01a0edcd: 1 ahead, clean, 0 of 3 open, checks run, the reply asks to merge → waiting for your OK", () => {
-  const asks = r.asksToMerge(EDCD_REPLY);
-  assert.equal(asks, true, "the ask sits above the Also changes line and still counts");
-  const t = r.treeReadiness(tree({ branch: "feat/agents-row-dropdown" }), { ...idle, asks, lastCheck: { at: 1, ok: true } });
-  assert.deepEqual(t, { state: "waiting-approval", why: "checks passed", reason: "Waiting for your OK · checks passed · 1 commit ahead" });
+test("01a0edcd: 1 ahead, clean, checks run, the reply asks to merge → still Not marked done: the reply's ask decides nothing", () => {
+  assert.equal(r.asksToMerge(EDCD_REPLY), true, "the ask sits above the Also changes line and still counts (the follow-up check reads it)");
+  const t = r.treeReadiness(tree({ branch: "feat/agents-row-dropdown" }), { ...idle, lastCheck: { at: 1, ok: true } });
+  assert.deepEqual(t, { state: "ready", why: "checks passed", reason: "Not marked done · checks passed · 1 commit ahead" });
   const s = r.sessionReadinessOf([{ path: "/wt/a", branch: "feat/agents-row-dropdown", ...t }], {}, 5);
-  assert.equal(s?.badge, "waiting");
-  assert.equal(s?.branch, "feat/agents-row-dropdown");
+  assert.equal(s?.badge, undefined, "only a Ready to land or Done branch lights the badge");
 });
 
 test("01a0ecd7: 2 ahead, clean, 1 of 3 open and a TEMP commit → blocked; answered, the TEMP commit still keeps it off ready", () => {
   const temp = r.tempCommitOf(["fix viewport on resume", "TEMP(viewport-test): floating Reload tab"]);
   assert.equal(temp, "TEMP(viewport-test): floating Reload tab");
   const facts = tree({ branch: "feat/viewport-height", ahead: 2, tempCommit: temp });
-  assert.equal(r.treeReadiness(facts, { ...idle, openQuestions: 1, asks: r.asksToMerge(ECD7_REPLY) }).state, "blocked");
+  assert.equal(r.treeReadiness(facts, { ...idle, running: true }).state, "in-progress", "the temporary commit, never the chat's work");
   assert.deepEqual(r.treeReadiness(facts, idle), { state: "in-progress", why: `temporary commit: ${temp}`, reason: `In progress · temporary commit: ${temp}` });
   assert.equal(r.asksToMerge(ECD7_REPLY), false, "asking about a test setup is not asking to merge");
   for (const s of ["WIP: half", "fixup! earlier", "squash! x", "amend! y", "temp: probe"]) assert.ok(r.tempCommitOf([s]), s);
@@ -160,20 +158,20 @@ test("the follow-up answer: small below 1.5 or unsure, none under the P and scor
   assert.equal(followUpOf(undefined), undefined);
 });
 
-test("R4: ready, or asking 'Shall I merge it into master?' → a decide item (never Needs you), not while running or archived", () => {
+test("R4: a marked branch is a decide item (never Needs you), busy or idle, never archived; an unmarked one is none", () => {
   assert.equal(r.asksToMerge("1 ahead, tests pass.\n\nShall I merge it into master?"), true);
   for (const s of ["Want me to merge this now?", "It's ready to merge.", "Say merge and I'll land it.", "Should I go ahead and merge it?", "OK to merge?"]) assert.ok(r.asksToMerge(s), s);
   for (const s of ["Merged into master at abc1234.", "Want me to take it on?", "I merged the fix."]) assert.equal(r.asksToMerge(s), false, s);
-  const readiness = r.sessionReadinessOf([{ path: "/wt/a", branch: "feat/a", state: "waiting-approval", why: "checks passed" }], {}, 42);
+  const readiness = r.sessionReadinessOf([{ path: "/wt/a", branch: "feat/a", state: "ready", why: "checks passed", done: true }], {}, 42);
   const row = (over: Partial<SessionSummary>) => ({ id: "s", path: "/s/a.jsonl", busy: false, archived: false, readiness, ...over }) as unknown as SessionSummary;
-  assert.deepEqual(r.readinessItems(row({})), [{ tier: "decide", kind: "ready-to-merge", since: 42, detail: "Waiting for your OK: feat/a" }]);
-  const ready = r.sessionReadinessOf([{ path: "/wt/a", branch: "feat/a", state: "ready", why: "checks passed" }], {}, 43);
-  assert.deepEqual(r.readinessItems({ ...row({}), readiness: ready } as SessionSummary), [{ tier: "decide", kind: "ready-to-merge", since: 43, detail: "Ready to merge: feat/a" }]);
-  assert.deepEqual(r.readinessItems(row({ busy: true })), []);
+  assert.deepEqual(r.readinessItems(row({})), [{ tier: "decide", kind: "ready-to-merge", since: 42, detail: "Done: feat/a" }]);
+  assert.deepEqual(r.readinessItems(row({ busy: true })), [{ tier: "decide", kind: "ready-to-merge", since: 42, detail: "Done: feat/a" }], "busy or idle");
+  const unmarked = r.sessionReadinessOf([{ path: "/wt/a", branch: "feat/a", state: "ready", why: "checks passed" }], {}, 43);
+  assert.deepEqual(r.readinessItems({ ...row({}), readiness: unmarked } as SessionSummary), []);
   assert.deepEqual(r.readinessItems(row({ archived: true })), []);
   // A branch with a landing says its word (§chat.worktrees/ready-to-land), as the tree's reason does.
   for (const [state, word] of [["ready", "Ready to land"], ["specs", "Landing specs"]] as const) {
-    const landing = r.sessionReadinessOf([{ path: "/wt/a", branch: "feat/a", state: "waiting-approval", why: "checks passed", landing: { state, commit: "h1" } }], {}, 44);
+    const landing = r.sessionReadinessOf([{ path: "/wt/a", branch: "feat/a", state: "ready", why: "checks passed", landing: { state, commit: "h1" } }], {}, 44);
     assert.deepEqual(r.readinessItems({ ...row({}), readiness: landing } as SessionSummary), [{ tier: "decide", kind: "ready-to-merge", since: 44, detail: `${word}: feat/a` }]);
   }
 });
@@ -187,7 +185,7 @@ test("a failed or missing check: failed keeps it off ready, none is still ready 
   assert.deepEqual(r.treeReadiness(tree(), { ...idle, lastCheck: { at: 1, ok: false } }), { state: "in-progress", why: "this chat's last check run failed", reason: "In progress · this chat's last check run failed" });
   const named = { at: 1, ok: false, what: "test run", failed: "1 failing file, server/a.test.ts" };
   assert.equal(r.treeReadiness(tree(), { ...idle, lastCheck: named }).why, "this chat's last test run failed: 1 failing file, server/a.test.ts");
-  assert.deepEqual(r.treeReadiness(tree(), idle), { state: "ready", why: "no check run seen", reason: "Ready to merge · no check run seen · 1 commit ahead" });
+  assert.deepEqual(r.treeReadiness(tree(), idle), { state: "ready", why: "no check run seen", reason: "Not marked done · no check run seen · 1 commit ahead" });
   assert.equal(r.checkFailed(false, "ℹ tests 12\nℹ pass 12\nℹ fail 0\n"), false);
   assert.equal(r.checkFailed(false, "ℹ tests 12\nℹ pass 11\nℹ fail 1\n"), true);
   assert.equal(r.checkFailed(false, "src/x.ts(3,1): error TS2304: Cannot find name"), true);
@@ -290,14 +288,10 @@ test("computeReadiness end to end with git faked: waiting for the OK, then merge
   const { facts } = await r.readReadinessScan(path, fs.statSync(path).size, null);
   let status: WorktreeStatus & { head?: string; subjects?: string[] } = { path: "/wt/agents-row-dropdown", source: "session", exists: true, branch: "feat/agents-row-dropdown", base: "master", merged: "no", ahead: 1, behind: 0, dirty: false, head: "h1", subjects: ["agents board: row dropdown"] };
   r.configureReadiness({ insights: { treeStatus: async () => status }, git: fakeGit({}), asksUser: () => undefined, now: () => 0, processStart: 0 });
-  const waiting = await r.computeReadiness(summary(path), facts!);
-  assert.equal(waiting?.badge, "waiting");
-  // Decisions off (the test state root's default): the code-only conditions decide Ready to land (§chat.worktrees/ready-to-land).
-  // The reason line says Ready to land itself, so every reader writes the same word; the state stays waiting underneath.
-  assert.deepEqual(waiting?.trees, [{ path: "/wt/agents-row-dropdown", branch: "feat/agents-row-dropdown", state: "waiting-approval", why: "no check run seen", reason: "Ready to land · 1 commit ahead", landing: { state: "ready", commit: "h1" } }]);
-  // The attention signal's answer for this very reply wins over the fallback.
-  r.configureReadiness({ asksUser: () => ({ turnId: (lines.at(-1) as { id: string }).id, asks: false }) });
-  assert.equal((await r.computeReadiness(summary(path), facts!))?.badge, "ready");
+  const unmarked = await r.computeReadiness(summary(path), facts!);
+  assert.equal(unmarked?.badge, undefined);
+  // Decisions off or on, a reply that asks to merge or not: an unmarked branch reads Not marked done (§chat.worktrees/ready-to-land).
+  assert.deepEqual(unmarked?.trees, [{ path: "/wt/agents-row-dropdown", branch: "feat/agents-row-dropdown", state: "ready", why: "no check run seen", reason: "Not marked done · no check run seen · 1 commit ahead", notReady: "its chat hasn't marked it done" }]);
   // R1: someone else merged it (ancestor), the row still says active: merged, with a cleanup follow-up.
   status = { ...status, merged: "ancestor", ahead: 0 };
   const merged = await r.computeReadiness(summary(path), facts!);
@@ -480,7 +474,7 @@ test("01a0def5 feat/cc-sandbox: only NAIVE-RUN.txt dirty → ready, the file nam
   assert.deepEqual(r.treeReadiness(facts, { ...idle, lastCheck: { at: 1, ok: true } }), {
     state: "ready",
     why: "checks passed · 1 uncommitted file: NAIVE-RUN.txt",
-    reason: "Ready to merge · checks passed · 19 commits ahead · 1 uncommitted file: NAIVE-RUN.txt",
+    reason: "Not marked done · checks passed · 19 commits ahead · 1 uncommitted file: NAIVE-RUN.txt",
   });
   assert.equal(r.treeReadiness({ ...facts, dirtyCount: 2, dirtyFiles: ["a/x.txt", "b.txt"] }, idle).why, "no check run seen · 2 uncommitted files: x.txt and 1 more");
   assert.deepEqual(r.treeReadiness({ ...facts, dirtyCount: 3, dirtyFiles: ["a/x.ts", "b.ts", "c.ts"] }, idle), { state: "in-progress", why: "3 uncommitted files: x.ts and 2 more", reason: "In progress · 3 uncommitted files: x.ts and 2 more" });
@@ -535,19 +529,20 @@ test("routine readiness calls no retired spec-observation hook and keeps its ord
   const cases: { label: string; expected: ReadinessState; status?: Partial<WorktreeStatus & { head?: string; headAt?: number }>; check?: { at: number; ok: boolean }; asks?: boolean; row?: Partial<SessionSummary>; restart?: boolean }[] = [
     { label: "checks passed", expected: "ready", check: { at: 3, ok: true } },
     { label: "no check seen", expected: "ready" },
-    { label: "waiting for OK", expected: "waiting-approval", check: { at: 3, ok: true }, asks: true },
+    { label: "a reply asking to merge decides nothing", expected: "ready", check: { at: 3, ok: true }, asks: true },
     { label: "last check failed", expected: "in-progress", check: { at: 3, ok: false } },
     { label: "three dirty files", expected: "in-progress", status: { dirty: true, dirtyCount: 3, dirtyFiles: ["src/a.ts", "src/b.ts", "src/c.ts"] } },
-    { label: "open alignment", expected: "blocked", row: { align: { openDocs: 1, openQuestions: 1, questionDocs: 1 } } },
+    { label: "open alignment never blocks", expected: "ready", row: { align: { openDocs: 1, openQuestions: 1, questionDocs: 1 } } },
     { label: "stale merged branch", expected: "stale", status: { merged: "ancestor", dirty: true } },
     { label: "merged branch", expected: "merged", status: { merged: "ancestor" } },
-    { label: "working turn", expected: "in-progress", row: { busy: true } },
+    { label: "a working turn never blocks", expected: "ready", row: { busy: true } },
     { label: "server merge restart", expected: "merged", status: { merged: "ancestor" }, restart: true },
   ];
   try {
     for (const c of cases) {
       servedReset();
-      const path = sessionFile([]), row = summary(path, c.row);
+      // The chat works in the tree, so its check runs are placed there (§chat.worktrees/newest-commit).
+      const path = sessionFile([]), row = summary(path, { cwd: "/wt/agents-row-dropdown", ...c.row });
       const facts: FileFacts = {
         trees: [tracked() as FileFacts["trees"][number]],
         merges: c.restart ? [{ id: "merge-fixture", at: 2, path: "/wt/agents-row-dropdown", branch: "feat/agents-row-dropdown", target: "master", sha: "fixture-merge", commits: 1, added: 1, removed: 0, fastForward: false }] : [],
@@ -565,7 +560,8 @@ test("routine readiness calls no retired spec-observation hook and keeps its ord
       const checks = structuredClone(r.readinessChecksOf(path));
       assert.deepEqual(checks, { ...(c.check ? { lastCheck: c.check } : {}), heads: { "/wt/agents-row-dropdown": 5 }, blocking: c.check && !c.check.ok ? { "/wt/agents-row-dropdown": c.check } : {} });
       const oldRow = { ...row, readiness: old }, attention = r.readinessItems(oldRow), restarts = r.restartItems([oldRow]);
-      if (c.expected === "ready" || c.expected === "waiting-approval") assert.equal(attention.length, 1, "the attention comparison has a positive baseline");
+      // Unmarked: no decide item, whatever the reply or the chat's work.
+      assert.deepEqual(attention, [], `${c.label}: an unmarked branch is no decision`);
       if (c.restart) assert.equal(restarts.length, 1, "the restart comparison has a positive baseline");
       for (let refresh = 0; refresh < 3; refresh++) {
         const refreshed = await r.computeReadiness(row, facts);
@@ -595,7 +591,7 @@ test("a failing check run blocks until newer evidence: a newer run of its kind, 
   try {
     for (const c of cases) {
       servedReset();
-      const path = sessionFile([]), row = summary(path);
+      const path = sessionFile([]), row = summary(path, { cwd: "/wt/agents-row-dropdown" });
       const newest = [...c.checks].sort((a, b) => a.at - b.at).at(-1)!;
       const facts: FileFacts = { trees: [tracked() as FileFacts["trees"][number]], merges: [], lastCheck: newest, checks: c.checks };
       // The run at 3 was at the old commit; the head ("fixture-head", made at 5) is newer.
@@ -670,8 +666,9 @@ test("unchanged overlays join an active refresh even across TTL, newer row state
     for (let i = 0; i < 20; i++) r.readinessOverlay(latest);
     blockedAgain.release(); await r.readinessIdle();
     assert.equal(reads, 3, "one trailing refresh uses the newest row");
-    assert.equal(r.readinessOverlay(latest)?.trees[0]?.state, "blocked");
-    assert.match(r.readinessOverlay(latest)!.trees[0]!.reason!, /2 open questions/);
+    // The newest row's open questions read as the chat's quiet note, never the branch's state.
+    assert.equal(r.readinessOverlay(latest)?.trees[0]?.state, "ready");
+    assert.deepEqual(r.readinessOverlay(latest)?.trees[0]?.chat, { openQuestions: 2 });
   } finally { blocked.release(); await r.readinessIdle(); servedReset(); }
 });
 
@@ -1121,10 +1118,9 @@ test("idle unmerged sessions (§app/idle-git-cache): no Git between 5-minute rea
   const tick = async (ms: number) => { now += ms; r.readinessOverlay(row); await r.readinessIdle(); };
   try {
     await tick(0);
-    // A conflict doesn't block the Land (al_3 q7: the merge thread judges it in line): the row is Ready to land, and
-    // still carries the conflict it found.
+    // Unmarked: the row says its conflict (it would still not block a marked branch's Land, al_3 q7).
     assert.equal(conflicts(), 1);
-    assert.equal(reason(), "Ready to land · 1 commit ahead");
+    assert.equal(reason(), "Conflicts with master · 1 file");
     await tick(r.READINESS_TTL_MS); // the first read found the drivers: from here the stamps hold
     const settledAt = now;
     calls.length = 0;
@@ -1144,14 +1140,14 @@ test("idle unmerged sessions (§app/idle-git-cache): no Git between 5-minute rea
     git(wt, "add", ".");
     git(wt, "commit", "-q", "-m", "commit the edits");
     await tick(1);
-    assert.equal(reason(), "Ready to land · 2 commits ahead", "a commit shows at the next listing");
+    assert.equal(reason(), "Conflicts with master · 1 file", "a commit shows at the next listing");
     assert.equal(conflicts(), 1);
 
     writeFileSync(driver, "exit 0\n");
     await tick(1);
-    // Decisions off: the code-only conditions make it Ready to land, which its reason says (§chat.worktrees/ready-to-land).
+    // Unmarked, Decisions on or off: Not marked done (§chat.worktrees/ready-to-land).
     assert.equal(conflicts(), undefined, "a change to the merge driver's code alone shows at the next listing");
-    assert.equal(reason(), "Ready to land · 2 commits ahead");
+    assert.equal(reason(), "Not marked done · no check run seen · 2 commits ahead");
 
     calls.length = 0;
     commit(main, "b.txt", "master moves");
@@ -1204,174 +1200,82 @@ test("checkReadinessInputs (§app.decisions/push): a tree's Git inputs moving re
 
 // ---- Ready to land (§chat.worktrees/ready-to-land) ------------------------------------------------
 
-test("b1: idle, check ok, asks nothing and a finished turn outcome is Ready to land; it stays so after a follow-up reply that asks nothing, at the same head; a new head needs a finished outcome again", async () => {
-  const { writeDecisionSettings, decisionDefaults } = await import("./decide-settings");
-  const { recordTurnOutcome } = await import("./turn-outcomes");
+/** A marked (or not) clean branch read once through computeReadiness: the mark and the served rule decide, nothing else. */
+async function markedReading(name: string, o: { marked?: boolean; profile?: string; served?: boolean; status?: Partial<WorktreeStatus & { head?: string }>; finishedAt?: (t: { branch: string; commit: string }) => void; readyToLand?: (t: { commit: string }) => void } = {}) {
   const { fileLandingStore } = await import("./ready-to-land");
-  const d = decisionDefaults();
-  writeDecisionSettings({ ...d, features: { ...d.features, attention: true } });
-  const store = join(agentDir, "rtl-b1.json");
-  const lines = chain([worktrees([tracked()], "2026-10-23T10:00:00.000Z"), assistant([{ type: "text", text: "Work finished and committed." }], "stop", "2026-10-23T10:05:00.000Z")]);
-  const path = sessionFile(lines);
-  const fs = await import("node:fs");
-  const read = async () => (await r.readReadinessScan(path, fs.statSync(path).size, null)).facts!;
-  const HEAD = "a".repeat(40);
-  let status: WorktreeStatus & { head?: string } = { path: "/wt/agents-row-dropdown", source: "session", exists: true, branch: "feat/agents-row-dropdown", base: "master", merged: "no", ahead: 1, behind: 0, dirty: false, head: HEAD };
-  // The merge queue hears each Ready to land reading (its branch summary is written then).
-  const told: { path: string; branch: string; commit: string }[] = [];
-  r.configureReadiness({ insights: { treeStatus: async () => status }, git: fakeGit({}), asksUser: (sid) => (sid === SID ? { turnId: (lines.at(-1) as { id: string }).id, asks: false } : undefined), now: () => 0, processStart: 0, landing: fileLandingStore(() => store), drafts: () => undefined, nudge: undefined, readyToLand: (t) => void told.push(t) });
-  try {
-    const firstReply = (lines.at(-1) as { id: string }).id;
-    recordTurnOutcome(SID, { turnId: firstReply, replyAt: Date.parse("2026-10-23T10:05:00.000Z"), at: 1, provider: "pi", model: "m", answers: { outcome: { type: "choice", choice: "did-what-was-asked" } } as never });
-    const facts = { ...(await read()), lastCheck: { at: 1, ok: true } };
-    const one = await r.computeReadiness(summary(path), facts);
-    assert.equal(one?.trees[0]?.state, "ready");
-    assert.deepEqual(one?.trees[0]?.landing, { state: "ready", commit: HEAD }, "landing-eligible");
-    assert.deepEqual(told, [{ path: "/wt/agents-row-dropdown", branch: "feat/agents-row-dropdown", commit: HEAD }], "the queue is told it reads Ready to land");
-
-    // A follow-up: the user says thanks, the agent replies, asking nothing; its outcome is a progress report.
-    const more = chain([user("thanks", "2026-10-23T10:06:00.000Z"), assistant([{ type: "text", text: "Noted." }], "stop", "2026-10-23T10:07:00.000Z")]);
-    (more[0] as { parentId: string | null }).parentId = firstReply;
-    for (const l of more) fs.writeFileSync(path, `${JSON.stringify(l)}\n`, { flag: "a" });
-    const second = (more.at(-1) as { id: string }).id;
-    recordTurnOutcome(SID, { turnId: second, replyAt: Date.parse("2026-10-23T10:07:00.000Z"), at: 2, provider: "pi", model: "m", answers: { outcome: { type: "choice", choice: "progress-report" } } as never });
-    const facts2 = { ...(await read()), lastCheck: { at: 1, ok: true } };
-    assert.equal(facts2.lastReply?.id, second);
-    const two = await r.computeReadiness(summary(path), facts2);
-    assert.deepEqual(two?.trees[0]?.landing, { state: "ready", commit: HEAD }, "still eligible at the same head");
-
-    // The head moves: the held commit no longer counts, and this reply's outcome isn't finished.
-    status = { ...status, head: "b".repeat(40), ahead: 2 };
-    const three = await r.computeReadiness(summary(path), facts2);
-    assert.equal(three?.trees[0]?.landing, undefined);
-    assert.ok(!told.some((t) => t.commit === "b".repeat(40)), "a head that doesn't read Ready to land isn't told");
-    assert.equal(fileLandingStore(() => store).held(SID, "/wt/agents-row-dropdown"), undefined, "the moved head dropped the record");
-  } finally {
-    r.configureReadiness({ readyToLand: undefined });
-    writeDecisionSettings(decisionDefaults());
-    servedReset();
-  }
-});
-
-/** b1's fixture with the last reply waiting on a go-ahead: the card's recorded outcome and ask kind decide.
-    Dated after b1's turns, so this reply's outcome is the session's newest. */
-async function landingWhenWaiting(name: string, outcome: string, askKind: string, profile?: string, served: (dir: string) => Promise<boolean> = async () => true) {
-  const { writeDecisionSettings, decisionDefaults } = await import("./decide-settings");
-  const { recordTurnOutcome } = await import("./turn-outcomes");
-  const { fileLandingStore } = await import("./ready-to-land");
-  const d = decisionDefaults();
-  writeDecisionSettings({ ...d, features: { ...d.features, attention: true } });
-  const store = join(agentDir, `rtl-${name}.json`);
-  const lines = chain([worktrees([tracked()], "2026-10-24T10:00:00.000Z"), assistant([{ type: "text", text: 'Work finished and committed on feat/agents-row-dropdown. You can type "land it" here.' }], "stop", "2026-10-24T10:05:00.000Z")]);
+  const file = join(agentDir, `rtl-${name}.json`);
+  const landing = fileLandingStore(() => file);
+  const lines = chain([worktrees([tracked()], "2026-10-24T10:00:00.000Z"), assistant([{ type: "text", text: "Work finished and committed." }], "stop", "2026-10-24T10:05:00.000Z")]);
   const path = sessionFile(lines);
   const fs = await import("node:fs");
   const HEAD = "e".repeat(40);
-  const status: WorktreeStatus & { head?: string } = { path: "/wt/agents-row-dropdown", source: "session", exists: true, branch: "feat/agents-row-dropdown", base: "master", merged: "no", ahead: 1, behind: 0, dirty: false, head: HEAD };
-  const reply = (lines.at(-1) as { id: string }).id;
-  r.configureReadiness({ insights: { treeStatus: async () => status }, git: fakeGit({}), asksUser: (sid) => (sid === SID ? { turnId: reply, asks: true } : undefined), now: () => 0, processStart: 0, landing: fileLandingStore(() => store), drafts: () => undefined, nudge: undefined, served });
+  const status: WorktreeStatus & { head?: string } = { path: "/wt/agents-row-dropdown", source: "session", exists: true, branch: "feat/agents-row-dropdown", base: "master", merged: "no", ahead: 1, behind: 0, dirty: false, head: HEAD, ...o.status };
+  if (o.marked !== false) landing.setMark(SID, "/wt/agents-row-dropdown", { branch: "feat/agents-row-dropdown", commit: status.head ?? HEAD, at: 1 });
+  r.configureReadiness({ insights: { treeStatus: async () => status }, git: fakeGit({}), asksUser: () => undefined, now: () => 0, processStart: 0, landing, drafts: () => undefined, nudge: undefined, served: async () => o.served ?? true, ...(o.finishedAt ? { finishedAt: o.finishedAt } : {}), ...(o.readyToLand ? { readyToLand: o.readyToLand } : {}) });
   try {
-    recordTurnOutcome(SID, { turnId: reply, replyAt: Date.parse("2026-10-24T10:05:00.000Z"), at: 1, provider: "pi", model: "m", answers: { outcome: { type: "choice", choice: outcome }, ask_kind: { type: "choice", choice: askKind } } as never });
     const facts = { ...(await r.readReadinessScan(path, fs.statSync(path).size, null)).facts!, lastCheck: { at: 1, ok: true } };
-    const out = await r.computeReadiness(summary(path, profile ? ({ profile: { id: profile, label: profile, icon: "branch", source: "sova" } } as never) : {}), facts);
-    return { tree: out?.trees[0], HEAD };
+    const out = await r.computeReadiness(summary(path, o.profile ? ({ profile: { id: o.profile, label: o.profile, icon: "branch", source: "sova" } } as never) : {}), facts);
+    return { tree: out?.trees[0], HEAD, out, landing };
   } finally {
-    writeDecisionSettings(decisionDefaults());
+    r.configureReadiness({ finishedAt: undefined, readyToLand: undefined });
     servedReset();
   }
 }
 
-test("b1b: a finished reply that waits on the user's go-ahead to land (You can type \"land it\" here) is Ready to land", async () => {
-  const { tree, HEAD } = await landingWhenWaiting("b1b", "waiting-on-user", "restart-or-merge-go");
-  assert.deepEqual(tree?.landing, { state: "ready", commit: HEAD });
-  assert.match(tree?.reason ?? "", /^Ready to land/);
-});
-
-test("b1c: a finished reply that waits on a teammate's go-ahead to merge is Ready to land", async () => {
-  const { tree, HEAD } = await landingWhenWaiting("b1c", "waiting-on-team", "restart-or-merge-go");
-  assert.deepEqual(tree?.landing, { state: "ready", commit: HEAD });
-  assert.match(tree?.reason ?? "", /^Ready to land/);
-});
-
-test("b1e: the merge queue's own chats (merge-thread, merge-reviewer) never own a branch: no Ready to land; any other profile's does", async () => {
-  for (const p of ["merge-thread", "merge-reviewer"]) assert.equal((await landingWhenWaiting(`b1e-${p}`, "waiting-on-user", "restart-or-merge-go", p)).tree?.landing, undefined, p);
-  const { tree, HEAD } = await landingWhenWaiting("b1e-other", "waiting-on-user", "restart-or-merge-go", "release-captain");
+test("b1e: the merge queue's own chats (merge-thread, merge-reviewer) never own a branch: no Ready to land even marked; any other profile's does", async () => {
+  for (const p of ["merge-thread", "merge-reviewer"]) assert.equal((await markedReading(`b1e-${p}`, { profile: p })).tree?.landing, undefined, p);
+  const { tree, HEAD } = await markedReading("b1e-other", { profile: "release-captain" });
   assert.deepEqual(tree?.landing, { state: "ready", commit: HEAD }, "the control: an ordinary profile lands");
 });
 
-test("b1f: a repo the merge queue doesn't serve (off the Projects list, or no merge setup): a finished branch is Ready to merge, never Ready to land", async () => {
-  const asked: string[] = [];
-  const { tree } = await landingWhenWaiting("b1f", "waiting-on-user", "restart-or-merge-go", undefined, async (dir) => (asked.push(dir), false));
-  assert.deepEqual(asked, ["/wt/agents-row-dropdown"], "the rule is asked about the tree itself");
+test("b2: one uncommitted file, marked: never Ready to land; the row names the file as the one reason", async () => {
+  const { tree } = await markedReading("b2", { status: { dirty: true, dirtyCount: 1, dirtyFiles: ["NOTES.txt"] } });
+  assert.equal(tree?.state, "ready", "the code state keeps its caveat");
   assert.equal(tree?.landing, undefined);
-  assert.doesNotMatch(tree?.reason ?? "", /Ready to land|Landing specs/);
-  const control = await landingWhenWaiting("b1f-served", "waiting-on-user", "restart-or-merge-go");
-  assert.deepEqual(control.tree?.landing, { state: "ready", commit: control.HEAD }, "the control: a served repo lands");
-  assert.equal(tree?.state, control.tree?.state, "the merge state itself is the same either way");
+  assert.equal(tree?.notReady, "1 uncommitted file");
 });
 
-test("b1d: a reply waiting on the user for information is not Ready to land", async () => {
-  const { tree } = await landingWhenWaiting("b1d", "waiting-on-user", "needs-info");
-  assert.equal(tree?.landing, undefined);
-  assert.doesNotMatch(tree?.reason ?? "", /^Ready to land/);
-});
-
-test("b2: one uncommitted file, a commit ahead, idle, check ok: ready to merge with a caveat, never Ready to land", async () => {
-  const { fileLandingStore } = await import("./ready-to-land");
-  const lines = chain([worktrees([tracked()], "2026-10-23T10:00:00.000Z"), assistant([{ type: "text", text: "Work finished and committed." }], "stop", "2026-10-23T10:05:00.000Z")]);
-  const path = sessionFile(lines);
-  const fs = await import("node:fs");
-  const facts = { ...(await r.readReadinessScan(path, fs.statSync(path).size, null)).facts!, lastCheck: { at: 1, ok: true } };
-  const status: WorktreeStatus & { head?: string } = { path: "/wt/agents-row-dropdown", source: "session", exists: true, branch: "feat/agents-row-dropdown", base: "master", merged: "no", ahead: 1, behind: 0, dirty: true, dirtyCount: 1, dirtyFiles: ["NOTES.txt"], head: "c".repeat(40) };
-  r.configureReadiness({ insights: { treeStatus: async () => status }, git: fakeGit({}), asksUser: () => undefined, now: () => 0, processStart: 0, landing: fileLandingStore(() => join(agentDir, "rtl-b2.json")), drafts: () => undefined, nudge: undefined, finished: () => "yes" });
-  try {
-    const out = await r.computeReadiness(summary(path), facts);
-    assert.equal(out?.trees[0]?.state, "ready");
-    assert.equal(out?.trees[0]?.landing, undefined, "not landing-eligible");
-  } finally {
-    servedReset();
-  }
-});
-
-test("Ready to land: decisions off falls back to the code-only conditions; a running turn, a failing check or an open question stops it; drafts land with it once Sova's try says they would, and drafts that wouldn't read Landing specs with Sova telling the session once per commit", async () => {
+test("landingOf: only a marked branch whose own facts hold; drafts land with it once Sova's try says they would; the store keeps the chat's Can't per head", async () => {
   const { fileLandingStore, landingOf, landingReason } = await import("./ready-to-land");
   type DocsPreview = import("./ready-to-land").DocsPreview;
   const t = { readable: true, merged: false, dirty: false, ahead: 2, head: "d".repeat(40) };
-  assert.equal(landingOf(t, "ready", "off", false, undefined)?.state, "ready", "decisions off: code-only");
-  assert.equal(landingOf(t, "waiting-approval", "no", false, undefined), undefined, "decisions on, not finished");
-  assert.equal(landingOf(t, "ready", "no", true, undefined)?.state, "ready", "held for this head");
-  // A running turn, a failing check, an open question, a conflict or a temporary commit: readiness isn't ready.
-  for (const state of ["in-progress", "blocked", "stale", "merged"] as const) assert.equal(landingOf(t, state, "yes", true, undefined), undefined, state);
-  assert.equal(landingOf({ ...t, dirty: true, dirtyCount: 1 }, "ready", "yes", true, undefined), undefined, "ready with an uncommitted file isn't Ready to land");
-  const s = "ready" as const;
+  assert.equal(landingOf(t, {}, true)?.state, "ready", "marked, facts hold");
+  assert.equal(landingOf(t, {}, false), undefined, "not marked");
+  assert.equal(landingOf(t, { lastCheck: { at: 1, ok: false } }, true), undefined, "its own check failing");
+  assert.equal(landingOf({ ...t, tempCommit: "WIP" }, {}, true), undefined, "a temporary commit");
+  assert.equal(landingOf({ ...t, dirty: true, dirtyCount: 1 }, {}, true), undefined, "an uncommitted file");
+  assert.equal(landingOf({ ...t, conflicts: 3 }, {}, true)?.state, "ready", "a conflict never blocks it");
   const docs = (preview: DocsPreview | "pending") => ({ drafts: ["a", "b"], preview });
   const fits: DocsPreview = { drafts: ["a", "b"], added: ["§x/new"], changed: ["§x/old"], problems: [] };
-  assert.equal(landingOf(t, s, "yes", false, docs("pending")), undefined, "not Ready to land until Sova has tried the drafts");
-  assert.deepEqual(landingOf(t, s, "yes", false, docs(fits)), { state: "ready", commit: t.head, drafts: ["a", "b"], docs: { drafts: 2, added: 1, changed: 1, names: ["§x/new", "§x/old"] } }, "drafts don't block: they land with it");
+  assert.equal(landingOf(t, {}, true, docs("pending")), undefined, "not Ready to land until Sova has tried the drafts");
+  assert.deepEqual(landingOf(t, {}, true, docs(fits)), { state: "ready", commit: t.head, drafts: ["a", "b"], docs: { drafts: 2, added: 1, changed: 1, names: ["§x/new", "§x/old"] } });
   const noNote = "§x/new (draft a): §x/new has no verification note from its chat";
-  assert.deepEqual(landingOf(t, s, "yes", false, docs({ ...fits, problems: [noNote] }), "the tools are missing"), { state: "specs", commit: t.head, drafts: ["a", "b"], specsWhy: "the tools are missing", docs: { drafts: 2, added: 1, changed: 1, names: ["§x/new", "§x/old"], problems: [noNote] } });
-  assert.equal(landingReason(landingOf(t, s, "yes", false, docs(fits))!, 3), "Ready to land · 3 commits ahead · docs: 1 new, 1 changed");
-  // The chat's reason is its Can't answer to Sova's drafts request (merge.respond), never a line in its reply.
-  {
-    const dir = mkdtempSync(join(tmpdir(), "rtl-asks-"));
-    const store = fileLandingStore(() => join(dir, "ready-to-land.json"));
-    store.asked("s1", "/wt/a", t.head, "rq_0123456789ab", "drafts");
-    assert.equal(store.cantWhy("s1", "/wt/a", t.head), undefined, "asked, not answered");
-    store.delivered("rq_0123456789ab", "parent");
-    assert.equal(store.ask("rq_0123456789ab")?.to, "parent");
-    store.answer("rq_0123456789ab", { kind: "cant", text: "the spec tools aren't installed here", at: 1 });
-    store.answer("rq_0123456789ab", { kind: "fixed", text: "again", at: 2 });
-    assert.equal(store.cantWhy("s1", "/wt/a", t.head), "the spec tools aren't installed here", "answered once; the first answer stands");
-    assert.equal(store.cantWhy("s1", "/wt/a", "f".repeat(40)), undefined, "only at the head it was asked at");
-    rmSync(dir, { recursive: true, force: true });
-  }
+  assert.deepEqual(landingOf(t, {}, true, docs({ ...fits, problems: [noNote] }), "the tools are missing"), { state: "specs", commit: t.head, drafts: ["a", "b"], specsWhy: "the tools are missing", docs: { drafts: 2, added: 1, changed: 1, names: ["§x/new", "§x/old"], problems: [noNote] } });
+  assert.equal(landingReason(landingOf(t, {}, true, docs(fits))!, 3), "Ready to land · 3 commits ahead · docs: 1 new, 1 changed");
+  const dir = mkdtempSync(join(tmpdir(), "rtl-asks-"));
+  const store = fileLandingStore(() => join(dir, "ready-to-land.json"));
+  store.asked("s1", "/wt/a", t.head, "rq_0123456789ab", "drafts");
+  assert.equal(store.cantWhy("s1", "/wt/a", t.head), undefined, "asked, not answered");
+  store.delivered("rq_0123456789ab", "parent");
+  assert.equal(store.ask("rq_0123456789ab")?.to, "parent");
+  store.answer("rq_0123456789ab", { kind: "cant", text: "the spec tools aren't installed here", at: 1 });
+  store.answer("rq_0123456789ab", { kind: "fixed", text: "again", at: 2 });
+  assert.equal(store.cantWhy("s1", "/wt/a", t.head), "the spec tools aren't installed here", "answered once; the first answer stands");
+  assert.equal(store.cantWhy("s1", "/wt/a", "f".repeat(40)), undefined, "only at the head it was asked at");
+  rmSync(dir, { recursive: true, force: true });
+});
 
-  // The nudge, end to end: once per commit, never for a session a TUI holds.
+test("a marked branch whose drafts wouldn't land reads Landing specs, and its chat hears what doesn't fit once per commit", async () => {
+  const { fileLandingStore } = await import("./ready-to-land");
   const lines = chain([worktrees([tracked()], "2026-10-23T10:00:00.000Z"), assistant([{ type: "text", text: "Done." }], "stop", "2026-10-23T10:05:00.000Z")]);
   const path = sessionFile(lines);
   const sent: string[] = [];
   const status: WorktreeStatus & { head?: string } = { path: "/wt/agents-row-dropdown", source: "session", exists: true, branch: "feat/agents-row-dropdown", base: "master", merged: "no", ahead: 1, behind: 0, dirty: false, head: "e".repeat(40) };
   let now = 1_000_000;
-  r.configureReadiness({ insights: { treeStatus: async () => status }, git: fakeGit({}), asksUser: () => undefined, now: () => now, processStart: 0, landing: fileLandingStore(() => join(agentDir, "rtl-nudge.json")), drafts: () => ["landing-offer"], draftsHash: () => undefined, docsPreview: () => ({ drafts: ["landing-offer"], added: [], changed: [], problems: ["§x/a (draft landing-offer): §x/a has no verification note from its chat"] }), finished: () => "off", nudge: async (_p, text) => void sent.push(text) });
+  const file = join(agentDir, "rtl-nudge.json");
+  const landing = fileLandingStore(() => file);
+  landing.setMark(SID, "/wt/agents-row-dropdown", { branch: "feat/agents-row-dropdown", commit: "e".repeat(40), at: 1 });
+  r.configureReadiness({ insights: { treeStatus: async () => status }, git: fakeGit({}), asksUser: () => undefined, now: () => now, processStart: 0, landing, drafts: () => ["landing-offer"], draftsHash: () => undefined, docsPreview: () => ({ drafts: ["landing-offer"], added: [], changed: [], problems: ["§x/a (draft landing-offer): §x/a has no verification note from its chat"] }), nudge: async (_p, text) => void sent.push(text) });
   try {
     const row = summary(path);
     r.readinessOverlay(row);
@@ -1380,220 +1284,44 @@ test("Ready to land: decisions off falls back to the code-only conditions; a run
     assert.ok(tr.known && tr.value?.trees[0]?.landing?.state === "specs");
     assert.equal(sent.length, 1);
     assert.match(sent[0]!, /^\[merge-queue\] feat\/agents-row-dropdown is finished at eeeeeee, but its spec drafts wouldn't land with it: §x\/a \(draft landing-offer\): §x\/a has no verification note from its chat\. .*--note --write.*merge\.respond: Fixed \(drafts: true\), or Can't with why\. Once they fit, the user presses Land; nothing has been landed or approved yet\.$/);
-    assert.doesNotMatch(sent[0]!, /Land It|promote/);
     now += r.READINESS_TTL_MS + 1;
     r.readinessOverlay(row);
     await r.readinessIdle();
     assert.equal(sent.length, 1, "once per commit");
   } finally {
+    r.configureReadiness({ docsPreview: undefined, draftsHash: undefined });
     servedReset();
   }
 });
 
-test("a held head, then a reading at a new commit: Landing specs keeps it held and tells the queue nothing; Ready to land holds it and tells the queue once", async () => {
-  const { fileLandingStore } = await import("./ready-to-land");
-  const store = join(agentDir, "rtl-hold-order.json");
-  const landing = fileLandingStore(() => store);
-  const lines = chain([worktrees([tracked()], "2026-10-25T10:00:00.000Z"), assistant([{ type: "text", text: "Done." }], "stop", "2026-10-25T10:05:00.000Z")]);
-  const path = sessionFile(lines);
-  const fs = await import("node:fs");
-  const facts = { ...(await r.readReadinessScan(path, fs.statSync(path).size, null)).facts!, lastCheck: { at: 1, ok: true } };
-  const WT = "/wt/agents-row-dropdown";
-  const [A, B, C] = ["1".repeat(40), "2".repeat(40), "3".repeat(40)];
-  let status: WorktreeStatus & { head?: string } = { path: WT, source: "session", exists: true, branch: "feat/agents-row-dropdown", base: "master", merged: "no", ahead: 1, behind: 0, dirty: false, head: B };
-  let problems: string[] = ["§x/a (draft d): §x/a has no verification note from its chat"];
-  const told: string[] = [];
-  r.configureReadiness({
-    insights: { treeStatus: async () => status },
-    git: fakeGit({}),
-    asksUser: () => undefined,
-    now: () => 0,
-    processStart: 0,
-    landing,
-    drafts: () => ["d"],
-    draftsHash: () => undefined,
-    docsPreview: () => ({ drafts: ["d"], added: [], changed: [], problems }),
-    finished: () => "off",
-    nudge: undefined,
-    readyToLand: (t) => void told.push(t.commit),
-  });
-  try {
-    landing.hold(SID, WT, { branch: "feat/agents-row-dropdown", commit: A, at: 0 });
-    // Landing specs at a new commit B: held at B, never dropped; the queue isn't told.
-    const specs = await r.computeReadiness(summary(path), facts);
-    assert.equal(specs?.trees[0]?.landing?.state, "specs");
-    assert.equal(landing.held(SID, WT)?.commit, B, "a Landing specs reading keeps its head held");
-    assert.deepEqual(told, []);
-    // Ready to land at a new commit C: held at C, the queue told once.
-    status = { ...status, head: C };
-    problems = [];
-    const ready = await r.computeReadiness(summary(path), facts);
-    assert.equal(ready?.trees[0]?.landing?.state, "ready");
-    assert.equal(landing.held(SID, WT)?.commit, C);
-    assert.deepEqual(told, [C]);
-  } finally {
-    r.configureReadiness({ readyToLand: undefined, docsPreview: undefined, draftsHash: undefined });
-    servedReset();
-  }
-});
-
-test("where the queue doesn't serve the repo, a branch finished at a commit reads no landing yet tells the summaries hook once per reading at that commit; unfinished, nothing (al_1 q5)", async () => {
-  const { fileLandingStore } = await import("./ready-to-land");
-  const landing = fileLandingStore(() => join(agentDir, "rtl-finished-unserved.json"));
-  const lines = chain([worktrees([tracked()], "2026-10-25T10:00:00.000Z"), assistant([{ type: "text", text: "Done." }], "stop", "2026-10-25T10:05:00.000Z")]);
-  const path = sessionFile(lines);
-  const fs = await import("node:fs");
-  const facts = { ...(await r.readReadinessScan(path, fs.statSync(path).size, null)).facts!, lastCheck: { at: 1, ok: true } };
-  const WT = "/wt/agents-row-dropdown";
-  const C = "3".repeat(40);
-  const status: WorktreeStatus & { head?: string } = { path: WT, source: "session", exists: true, branch: "feat/agents-row-dropdown", base: "master", merged: "no", ahead: 1, behind: 0, dirty: false, head: C };
-  let finished: "yes" | "no" = "no";
-  const ready: string[] = [];
+test("where the queue doesn't serve the repo, a marked branch reads Done and tells the summaries hook at its commit; unmarked, nothing (al_1 q5)", async () => {
   const done: { branch: string; commit: string }[] = [];
-  r.configureReadiness({
-    insights: { treeStatus: async () => status },
-    git: fakeGit({}),
-    asksUser: () => undefined,
-    now: () => 0,
-    processStart: 0,
-    landing,
-    drafts: () => undefined,
-    finished: () => finished,
-    nudge: undefined,
-    served: async () => false,
-    readyToLand: (t) => void ready.push(t.commit),
-    finishedAt: (t) => void done.push({ branch: t.branch, commit: t.commit }),
-  });
-  try {
-    const before = await r.computeReadiness(summary(path), facts);
-    assert.equal(before?.trees[0]?.landing, undefined);
-    assert.deepEqual(done, [], "not finished: nothing told");
-    finished = "yes";
-    const after = await r.computeReadiness(summary(path), facts);
-    assert.equal(after?.trees[0]?.landing, undefined, "no landing offer where the queue doesn't serve it");
-    assert.equal(landing.held(SID, WT), undefined, "nothing held");
-    assert.deepEqual(ready, [], "the queue's hook is never told");
-    assert.deepEqual(done, [{ branch: "feat/agents-row-dropdown", commit: C }]);
-  } finally {
-    r.configureReadiness({ readyToLand: undefined, finishedAt: undefined });
-    servedReset();
-  }
+  const ready: string[] = [];
+  const unmarked = await markedReading("unserved-unmarked", { marked: false, served: false, finishedAt: (t) => void done.push(t), readyToLand: (t) => void ready.push(t.commit) });
+  assert.equal(unmarked.tree?.done, undefined);
+  assert.equal(done.length, 0, "unmarked: nothing told");
+  const marked = await markedReading("unserved-marked", { served: false, finishedAt: (t) => void done.push({ branch: t.branch, commit: t.commit }), readyToLand: (t) => void ready.push(t.commit) });
+  assert.equal(marked.tree?.landing, undefined, "no landing offer where the queue doesn't serve it");
+  assert.equal(marked.tree?.done, true);
+  assert.equal(marked.out?.badge, "ready", "Done lights the badge");
+  assert.deepEqual(ready, [], "the queue's hook is never told");
+  assert.deepEqual(done, [{ branch: "feat/agents-row-dropdown", commit: marked.HEAD }]);
 });
 
-test("a finished branch that can't be queued to land: Sova names what blocks it once per commit, never naming a card, and only where the project's merge queue is set up", async () => {
-  const { fileLandingStore, landingBlockers, blockedNoteText } = await import("./ready-to-land");
-  const live = { running: false, openQuestions: 0 };
+test("what of the branch's own keeps it: counted, its fixes named, never the chat's other work or a conflict; the after-Land note's words", async () => {
+  const { branchBlockers, blockedNoteText } = await import("./ready-to-land");
   const t = { readable: true, merged: false, ahead: 1, head: "f".repeat(40), base: "master" };
-  assert.equal(landingBlockers({ ...t, ahead: 0 }, live), undefined, "nothing to land");
-  assert.equal(landingBlockers(t, { ...live, running: true }), undefined, "a turn runs");
-  assert.equal(landingBlockers(t, { ...live, openQuestions: 1 }), undefined, "it asks the user");
-  assert.deepEqual(landingBlockers(t, live), []);
-  // Spec drafts never block: they land with the branch.
-  const drafts = Array.from({ length: 11 }, (_, i) => `d${i}`);
-  const words = landingBlockers({ ...t, dirty: true, dirtyCount: 1, dirtyFiles: ["notes/"] }, live)!.map((b) => b.text);
-  assert.deepEqual(words, ["1 uncommitted folder"]);
-  // A conflict with master is never a blocker the chat fixes (al_3 q7): the merge thread judges it once the user lands.
-  assert.deepEqual(landingBlockers({ ...t, dirty: true, dirtyCount: 2, dirtyFiles: ["a.ts", "b.ts"], conflicts: 3, tempCommit: "WIP x" }, { ...live, lastCheck: { at: 1, ok: false } })!.map((b) => b.text), [
-    "2 uncommitted files",
-    'a temporary commit ("WIP x")',
-    "this chat's last check run failed",
-  ]);
-  assert.deepEqual(landingBlockers({ ...t, conflicts: 3 }, live), [], "a conflict alone blocks nothing");
+  assert.equal(branchBlockers({ ...t, ahead: 0 }, {}), undefined, "nothing to land");
+  assert.deepEqual(branchBlockers(t, {}), []);
+  assert.deepEqual(branchBlockers({ ...t, dirty: true, dirtyCount: 1, dirtyFiles: ["notes/"] }, {})!.map((b) => b.text), ["1 uncommitted folder"]);
+  assert.deepEqual(branchBlockers({ ...t, dirty: true, dirtyCount: 2, dirtyFiles: ["a.ts", "b.ts"], conflicts: 3, tempCommit: "WIP x" }, { lastCheck: { at: 1, ok: false } })!.map((b) => b.text), ["2 uncommitted files", 'a temporary commit ("WIP x")', "this chat's last check run failed"]);
+  assert.deepEqual(branchBlockers({ ...t, conflicts: 3 }, {}), [], "a conflict alone blocks nothing");
+  assert.deepEqual(branchBlockers(t, { lastCheck: { at: 1, ok: false, what: "test run", unplaced: true } })!.map((b) => b.text), ["this chat's last test run, which Sova couldn't place in a worktree, failed"]);
   const withConflict = blockedNoteText("feat/x", t.head, [{ kind: "temp", text: 'a temporary commit ("WIP x")', fix: "reword or squash the temporary commit" }], { base: "master", files: 3 });
   assert.match(withConflict, /It also conflicts with master in 3 files: don't resolve them yourself; once the user presses Land, the merge thread judges them\./);
-  assert.doesNotMatch(withConflict, /merge master in|resolve them\b(?! yourself)/);
-  // Whose run and what failed: the chat's own last test run, with its failing file.
-  const own = landingBlockers(t, { ...live, lastCheck: { at: 1, ok: false, what: "test run", failed: "1 failing file, server/a.test.ts" } })!;
-  assert.deepEqual(own.map((b) => b.text), ["this chat's last test run failed: 1 failing file, server/a.test.ts"]);
-  assert.match(blockedNoteText("feat/x", t.head, own), /can't be queued to land yet: this chat's last test run failed: 1 failing file, server\/a\.test\.ts\. /);
-  const note = blockedNoteText("feat/x", t.head, landingBlockers({ ...t, dirty: true, dirtyCount: 1, dirtyFiles: ["notes/"] }, live)!);
-  assert.match(note, /^\[merge-queue\] feat\/x is finished at fffffff, but it can't be queued to land yet: 1 uncommitted folder\. /);
-  assert.doesNotMatch(note, /Land It|card/);
-  assert.match(note, /Fix that; once nothing blocks it, the user presses Land \(or types "land it" in this chat, which you record with the worktree tool's land action\)\. Nothing has been landed or approved yet\.$/);
-
-  // End to end, through the published reading.
-  const lines = chain([worktrees([tracked()], "2026-10-23T10:00:00.000Z"), assistant([{ type: "text", text: "Done." }], "stop", "2026-10-23T10:05:00.000Z")]);
-  const path = sessionFile(lines);
-  const sent: string[] = [];
-  let offered = false;
-  let status: WorktreeStatus & { head?: string } = { path: "/wt/agents-row-dropdown", source: "session", exists: true, branch: "feat/agents-row-dropdown", base: "master", merged: "no", ahead: 1, behind: 0, dirty: true, dirtyCount: 1, dirtyFiles: ["notes/"], head: "1".repeat(40) };
-  let now = 2_000_000;
-  r.configureReadiness({ insights: { treeStatus: async () => status }, git: fakeGit({}), asksUser: () => undefined, now: () => now, processStart: 0, landing: fileLandingStore(() => join(agentDir, "rtl-blocked.json")), drafts: () => drafts, finished: () => "yes", nudge: async (_p, text) => void sent.push(text), served: async () => offered });
-  const settle = async () => {
-    await r.readinessIdle();
-    for (let i = 0; i < 20; i++) await new Promise((done) => setTimeout(done, 1));
-  };
-  try {
-    const row = summary(path);
-    r.readinessOverlay(row);
-    await settle();
-    const reading = r.readinessReading(path);
-    assert.ok(reading.known);
-    assert.equal(reading.value?.trees[0]?.landing, undefined, "not Ready to land");
-    assert.deepEqual(sent, [], "a project whose merge queue isn't set up hears nothing");
-    offered = true;
-    now += r.READINESS_TTL_MS + 1;
-    r.readinessOverlay(row);
-    await settle();
-    assert.equal(sent.length, 1);
-    assert.match(sent[0]!, /^\[merge-queue\] feat\/agents-row-dropdown is finished at 1111111, but it can't be queued to land yet: 1 uncommitted folder\./);
-    assert.doesNotMatch(sent[0]!, /Land It|card/);
-    now += r.READINESS_TTL_MS + 1;
-    r.readinessOverlay(row);
-    await settle();
-    assert.equal(sent.length, 1, "once per commit");
-    status = { ...status, head: "2".repeat(40), ahead: 2 };
-    now += r.READINESS_TTL_MS + 1;
-    r.readinessOverlay(row);
-    await settle();
-    assert.equal(sent.length, 2, "a new head is a new moment");
-  } finally {
-    servedReset();
-  }
+  assert.doesNotMatch(withConflict, /Land It|card/);
 });
 
-test("no blocked note at the approved commit or with nothing left; a real new commit still gets it, and never to resolve its conflict", async () => {
-  const lines = chain([worktrees([tracked()], "2026-10-23T10:00:00.000Z"), assistant([{ type: "text", text: "Done." }], "stop", "2026-10-23T10:05:00.000Z")]);
-  const path = sessionFile(lines);
-  const { fileLandingStore } = await import("./ready-to-land");
-  const sent: string[] = [];
-  const PIN = "1".repeat(40);
-  let approved = PIN;
-  let status: WorktreeStatus & { head?: string } = { path: "/wt/agents-row-dropdown", source: "session", exists: true, branch: "feat/agents-row-dropdown", base: "master", merged: "no", ahead: 1, behind: 0, dirty: true, dirtyCount: 1, dirtyFiles: ["a.ts"], conflicts: 2, head: PIN };
-  let now = 3_000_000;
-  r.configureReadiness({ insights: { treeStatus: async () => status }, git: fakeGit({}), asksUser: () => undefined, now: () => now, processStart: 0, landing: fileLandingStore(() => join(agentDir, "rtl-f3.json")), drafts: () => undefined, finished: () => "yes", nudge: async (_p, text) => void sent.push(text), served: async () => true, treeStamp: () => null, approvedAt: (_p, _b, head) => head === approved });
-  const read = async () => {
-    now += r.READINESS_TTL_MS + 1;
-    r.readinessOverlay(summary(path));
-    await r.readinessIdle();
-    for (let i = 0; i < 20; i++) await new Promise((done) => setTimeout(done, 1));
-    const v = r.readinessReading(path);
-    return v.known ? v.value?.trees[0] : undefined;
-  };
-  try {
-    await read();
-    assert.deepEqual(sent, [], "at the commit the user approved, it is the queue's");
-    // Only a catch-up merge on top: nothing left, whatever conflicts, and the reading says so.
-    status = { ...status, head: "2".repeat(40), merged: "catch-up", conflicts: 0, dirty: false, dirtyCount: 0, dirtyFiles: [] };
-    const leftover = await read();
-    assert.deepEqual([leftover?.state, leftover?.merged, leftover?.left], ["merged", true, "nothing"]);
-    assert.deepEqual(sent, [], "nothing left: nothing to tell");
-    // A real commit past the landing that conflicts: as any other.
-    status = { ...status, head: "3".repeat(40), merged: "no", conflicts: 2, ahead: 2, dirty: true, dirtyCount: 1, dirtyFiles: ["a.ts"] };
-    const real = await read();
-    assert.equal(real?.left, undefined);
-    assert.equal(sent.length, 1);
-    assert.match(sent[0]!, /1 uncommitted file/);
-    assert.match(sent[0]!, /It also conflicts with master in 2 files: don't resolve them yourself/);
-    // Sent back at the same commit (approvedAt false): keeps its message; a new approval of a newer head silences it.
-    approved = "4".repeat(40);
-    status = { ...status, head: "4".repeat(40) };
-    await read();
-    assert.equal(sent.length, 1);
-  } finally {
-    servedReset();
-  }
-});
 
 test("treeFacts: a folder with no .git left reads as gone, one git can't read says so, a main checkout has no row", async () => {
   const { mkdtempSync, mkdirSync, rmSync, writeFileSync } = await import("node:fs");

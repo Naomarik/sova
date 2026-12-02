@@ -220,13 +220,17 @@ function slotsRow({ running, cap, stopped, elsewhere, free }: NonNullable<Projec
   return { pips, text: running >= cap ? `${running} at limit` : `${running} running`, title, muted: running === 0 };
 }
 
+/** A served project's Ready to land row: only the branches Ready to land (an older server's whole list), never Not
+    marked done. */
+const readyRowOf = (n: number, inLine: number): ReadyRow => ({ count: String(n), link: true, inLine: inLine > 0 ? `· ${inLine} in line` : null, dot: n > 0, muted: n === 0 });
+
 /** A card's Runtime rows and progress zone from its glance; `undefined` (not read yet, or the read failed) reads "—". */
 export function cardRuntime(g: ProjectGlance | undefined, now: number): CardRuntime {
   if (!g) return UNREAD;
   const q = g.queue;
   const ready: ReadyRow =
     g.merge === "served" && q
-      ? { count: String(q.ready), link: true, inLine: q.inLine > 0 ? `· ${q.inLine} in line` : null, dot: q.ready > 0, muted: q.ready === 0 }
+      ? readyRowOf(q.readyToLand ?? q.ready, q.inLine)
       : { count: g.merge === "reading" ? READING : DASH, link: g.merge === "reading", inLine: null, dot: false, muted: true };
   const slots = g.slots ? slotsRow(g.slots) : null;
   const { chatsBytes, copiesBytes } = g.memory;

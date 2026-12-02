@@ -4,14 +4,14 @@ alsoUpdate: ["pi-config/extensions/worktrees/README.md"]
 ---
 # worktrees
 
-The git worktrees a session works in: the parent agent's `worktree` tool (create, attach, detach, merge, list),
+The git worktrees a session works in: the parent agent's `worktree` tool (create, attach, detach, merge, land, done, undone, list),
 kept in the session's `worktrees` entry. Workers may start only in the session cwd or an active tracked worktree,
 and each merge becomes a card.
 
 ## What lives here
 
 - [`README.md`](../../../pi-config/extensions/worktrees/README.md).
-- Tests: `cd pi-config/extensions/worktrees && node --test state.test.ts git.test.ts spec.test.ts landing.test.ts served.test.ts && node tests/run.mjs`.
+- Tests: `cd pi-config/extensions/worktrees && node --test state.test.ts git.test.ts spec.test.ts landing.test.ts served.test.ts mark.test.ts && node tests/run.mjs`.
 
 ## What Sova relies on
 
@@ -41,6 +41,13 @@ and each merge becomes a card.
   `details.landing` shape and both functions are a contract with the queue: change them together.
   Older records of other kinds stay readable. Only in a repo the merge queue serves: there `worktree merge` into the
   queue's target is refused; in any other repo `merge` into main is plain and `land` is that same plain merge, recording nothing.
+- `mark.ts` (builtins only): `worktree done` / `undone`, the chat's own word that a branch's work is finished. The tool
+  posts `{action, path, branch, commit, unchecked?}` to `<SOVA_URL>/api/worktrees/mark` with the operator token and
+  the chat's caller key (`x-sova-caller`, which alone says who asks). The server keeps the mark, checks ownership,
+  and answers `{ok, state, text}` / `{ok: false, error}`, which the tool prints. The server imports `MARK_ROUTE`,
+  `UNCHECKED_MAX`, `MarkRequest`, `MarkAnswer` and `parseMarkRequest` from here, so the route and both shapes are a
+  contract with it: change them together. The result's `details.mark` (`{action, branch, commit, state, unchecked?}`)
+  is read too.
 - `setup-rule.ts` (builtins only): what makes a branch a setup branch (the pipeline sections of `.sova/project.json`,
   a required service, the release playbook folder), its one home: `server/merge-queue/setup-branch.ts` re-exports it
   for the land gate and trials. Unserved, `merge` and `land` refuse a setup branch (merged only from its Setup card,
@@ -62,4 +69,5 @@ its restart.
 - `landing.ts`'s file shape: the merge queue's reader (`server/merge-queue/ingest.ts`) in the same branch.
 - `setup-rule.ts`: the merge queue's land gate and trials follow it (`server/merge-queue/setup-trial.test.ts`).
 - `served.ts`'s file shape or name: its writer (`server/merge-queue/served.ts`) in the same branch.
+- `mark.ts`'s route or shapes: the server's mark route in the same branch.
 - `spec.ts`: [modes/spec](../../modes/spec/overview.md) (its MODE.md row).

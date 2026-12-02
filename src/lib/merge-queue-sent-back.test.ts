@@ -61,7 +61,7 @@ test("sent back, a newer commit not finished yet (uncommitted files, or still in
 test("the same branch after a new commit, finished (clean, no conflicts, chat idle): Ready, with Land", () => {
   const r = queueRow(wt({ queue: sentBack(), readiness: finishedAt(FIX) }));
   assert.equal(r.key, "ready");
-  assert.equal(r.label, "Ready");
+  assert.equal(r.label, "Ready to land");
   assert.equal(r.action, "land");
   assert.deepEqual(rowButtons(r), ["Land"]);
 });

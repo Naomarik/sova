@@ -198,7 +198,7 @@ cd extensions/usage-status && node --test --import ../claude-code/tests/hermetic
 cd extensions/remote && node --test --import ../claude-code/tests/hermetic-env.mjs argv.test.ts index.test.ts channel.test.ts connection.test.ts
 cd extensions/link && node --test --import ../claude-code/tests/hermetic-env.mjs client.test.ts && node tests/run.mjs
 cd extensions/sandbox && node --test --import ./tests/redteam-home.mjs tests/*.unit.test.ts tests/unit/*.unit.test.ts tests/unit/darwin-seatbelt-browser.integration.test.ts tests/unit/shadow-prune.integration.test.ts && node tests/run.mjs && node tests/broken-profile.mjs
-cd extensions/worktrees && node --test --import ../claude-code/tests/hermetic-env.mjs state.test.ts git.test.ts spec.test.ts landing.test.ts served.test.ts && node tests/run.mjs
+cd extensions/worktrees && node --test --import ../claude-code/tests/hermetic-env.mjs state.test.ts git.test.ts spec.test.ts landing.test.ts served.test.ts mark.test.ts && node tests/run.mjs
 cd extensions/show-changes && node --test --import ../claude-code/tests/hermetic-env.mjs details.test.ts git.test.ts coverage.test.ts folders.test.ts && node tests/run.mjs
 cd extensions/explain && node tests/run.mjs && node tests/smoke.mjs
 cd extensions/topic-outline && node test.mjs

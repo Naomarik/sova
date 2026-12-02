@@ -25,8 +25,8 @@ export const GROUP_NAME: Record<SessionGroupKey, string> = {
 };
 
 /** A group's heading on a project's page: where its merge queue doesn't serve it (not set up, or switched off), its
-    finished branches are Ready to merge, never Ready to land. */
-export const groupName = (key: SessionGroupKey, served: boolean): string => (key === "ready" && !served ? "Ready to merge" : GROUP_NAME[key]);
+    branches marked done are Done, never Ready to land. */
+export const groupName = (key: SessionGroupKey, served: boolean): string => (key === "ready" && !served ? "Done" : GROUP_NAME[key]);
 
 /** No activity for this many days makes an idle session Old (and marks its row quiet). */
 export const OLD_DAYS = 7;
@@ -167,11 +167,11 @@ const firstLine = (s: string | undefined): string | undefined => s?.split("\n")[
 /** A queue row (merge-queue.ts queueRow, the one rule every branch row reads) in the Sessions tab's words. */
 export function branchStateOf(branch: string, row: QueueRow, extra: { position?: number; landedAt?: string; worktree?: string; commit?: string; target?: string } = {}): BranchState {
   const k = row.key;
-  if (k === "ready") {
+  if (k === "ready" || k === "done") {
     const land = row.action === "land" && extra.worktree ? { land: { worktree: extra.worktree, ...(extra.commit ? { commit: extra.commit } : {}), ...(extra.target ? { target: extra.target } : {}) } } : {};
-    // Where the queue doesn't serve the repo (unlisted, not set up, switched off) the row reads Ready to merge, never
+    // Where the queue doesn't serve the repo (unlisted, not set up, switched off) a marked branch reads Done, never
     // Ready to land: nothing there lands through a queue.
-    return { branch, stage: "ready", word: row.label === "Ready" ? "Ready to land" : row.label, tone: "success", ...land };
+    return { branch, stage: "ready", word: row.label, tone: "success", ...land };
   }
   if (k === "queued") return { branch, stage: "in-line", word: extra.position ? `In line · ${ordinal(extra.position)}` : "In line", tone: "muted", ...(extra.position ? { position: extra.position } : {}) };
   if (k === "checking" || k === "request-review") return { branch, stage: "checking", word: k === "checking" ? "Checking" : row.label, tone: "info" };

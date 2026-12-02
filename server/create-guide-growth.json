@@ -748,6 +748,7 @@
    "session.worktree.status": "scripts",
    "session.worktree.retirement": "scripts",
    "session.worktree.restore": "scripts",
+   "session.worktree.mark": "scripts",
    "session.worktree.remove": "scripts",
    "session.worktree.summary": "scripts",
    "overseer.get": "overseers",

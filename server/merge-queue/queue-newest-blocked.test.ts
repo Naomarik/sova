@@ -10,7 +10,7 @@ import { stillSentBack } from "../../src/lib/merge-queue";
 import { makeKit, until } from "./testing/queue-kit";
 
 const facts = { path: "/wt/x", branch: "feat/x", tracked: "active" as const, readable: true, merged: false, dirty: false, ahead: 1 };
-const idle = { running: false, openQuestions: 0, asks: false };
+const idle = { running: false };
 /** The tree as readiness publishes it, from the facts and the chat's own reading. */
 const treeOf = (t: Partial<typeof facts & { conflicts: number; base: string; dirtyCount: number; tempCommit: string }>, s: Partial<Parameters<typeof treeReadiness>[1]>, more: Partial<WorktreeReadiness> = {}): WorktreeReadiness => {
   const r = treeReadiness({ ...facts, ...t }, { ...idle, ...s });
@@ -19,11 +19,10 @@ const treeOf = (t: Partial<typeof facts & { conflicts: number; base: string; dir
 const failed = { at: 1, ok: false, what: "test run", failed: "1 failing file, server/a.test.ts" };
 
 describe("why the newest commit isn't Ready to land, from the readiness reading", () => {
-  test("the chat's last check, a conflict, open questions, a busy session: said as readiness says them", () => {
+  test("the chat's last check, a conflict, a temporary commit: said as readiness says them; the chat's other work is never a reason", () => {
     assert.equal(newestBlockedOf(treeOf({}, { lastCheck: failed }), "tip"), "this chat's last test run failed: 1 failing file, server/a.test.ts");
     assert.equal(newestBlockedOf(treeOf({ conflicts: 2, base: "master" }, {}), "tip"), "conflicts with master: 2 files");
-    assert.equal(newestBlockedOf(treeOf({}, { openQuestions: 2 }), "tip"), "2 open questions");
-    assert.equal(newestBlockedOf(treeOf({}, { running: true }), "tip"), "working now");
+    assert.equal(newestBlockedOf(treeOf({}, { running: true }), "tip"), "its chat hasn't marked it done", "a running turn is no reason: the missing mark is");
     assert.equal(newestBlockedOf(treeOf({ tempCommit: "WIP x" }, {}), "tip"), "temporary commit: WIP x");
   });
 
@@ -34,9 +33,10 @@ describe("why the newest commit isn't Ready to land, from the readiness reading"
     assert.equal(newestBlockedOf(at("tip", "specs"), "tip"), "its spec drafts don't fit");
   });
 
-  test("code-ready but not Ready to land: a few uncommitted files, or its chat hasn't finished", () => {
+  test("code-ready but not Ready to land: a few uncommitted files, its chat hasn't marked it, or the one reason the reading names", () => {
     assert.equal(newestBlockedOf(treeOf({}, {}, { dirtyCount: 1, dirtyFiles: ["a"] }), "tip"), "1 uncommitted file in its folder: commit or remove them first");
-    assert.equal(newestBlockedOf(treeOf({}, {}), "tip"), "its chat hasn't said the work is finished");
+    assert.equal(newestBlockedOf(treeOf({}, {}), "tip"), "its chat hasn't marked it done");
+    assert.equal(newestBlockedOf(treeOf({}, {}, { notReady: "Sova is still trying its spec drafts" }), "tip"), "Sova is still trying its spec drafts");
   });
 
   test("no reading, a merged or gone tree: no answer (the queue's own checks decide)", () => {

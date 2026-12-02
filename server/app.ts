@@ -202,6 +202,8 @@ import { resourceMonitor } from "./resource-monitor";
 import { routeOpName } from "./stall-recorder-route";
 import { opEnd, opStart, stallRecording } from "./stall-recorder";
 import { registerNetworkRoutes } from "./networks/routes";
+import { MARK_ROUTE, parseMarkRequest, UNCHECKED_MAX } from "../pi-config/extensions/worktrees/mark.ts";
+import { callerKeys } from "./caller-keys";
 import { authGate, CALLER_HEADER, extensionCaller, isExtensionKey, listenerPeer, SERVER_HEADER, TOKEN_HEADER, unlock, pair, revealToken, setExtensionKeyCheck } from "./auth";
 import { localRequest } from "./mesh/proxy";
 import { notPage, pageOnlyRefusal, personWatching, yourClickBody, yourClickRefusal } from "./page-only";
@@ -1025,6 +1027,33 @@ export function buildApp(deps: AppDeps) {
     // Switched off, the real server takes Remove as an install would (./cleanup-switch.ts).
     const r = await removeFinished(body.path, realRetireDeps(), removeGate());
     return r.ok ? c.json(r) : c.json({ error: r.error }, 409);
+  });
+  // The chat marks its branch done, or takes the mark back (the worktree tool's done / undone, §chat.worktrees/tool): its
+  // own key says which chat asks, and only the chat that owns the branch may (merge-readiness.ts markBranch).
+  /** The mark request's text fields, in the order they are refused. */
+  const MARK_TEXT_FIELDS = ["action", "path", "branch", "commit"] as const;
+  app.post(MARK_ROUTE, async (c) => {
+    const body = (await c.req.json().catch(() => null)) as Record<string, unknown> | null;
+    // Each field refused for itself, with what it must be.
+    const bad = (why: string) => c.json({ ok: false, error: `${why} Nothing was marked.` }, 400);
+    if (!body || typeof body !== "object" || Array.isArray(body)) return bad("The body must be a JSON object.");
+    // Types first, each field for itself; then what each value must be.
+    const textless = MARK_TEXT_FIELDS.find((k) => typeof body[k] !== "string");
+    if (textless) return bad(`${textless} must be text.`);
+    if (body.unchecked !== undefined && typeof body.unchecked !== "string") return bad("unchecked must be text.");
+    if (body.action !== "done" && body.action !== "undone") return bad("action must be done or undone.");
+    if (typeof body.path !== "string" || !body.path.startsWith("/")) return bad("path must be the worktree's folder, an absolute path.");
+    if (typeof body.branch !== "string" || !body.branch) return bad("branch must be the branch's name.");
+    if (typeof body.commit !== "string" || !/^[0-9a-f]{40}([0-9a-f]{24})?$/.test(body.commit)) return bad("commit must be the full head commit (40 or 64 hex characters).");
+    if (body.unchecked !== undefined && typeof body.unchecked !== "string") return bad("unchecked must be text.");
+    const req = parseMarkRequest(body);
+    if (!req) return bad(`unchecked must be one line of at most ${UNCHECKED_MAX} characters.`);
+    const caller = callerKeys.callerOf(c.req.header(CALLER_HEADER));
+    if (!caller.startsWith("chat:")) return c.json({ ok: false, error: "Only a chat Sova runs can mark a branch done, by its own key: this request names no chat. Nothing was marked." }, 403);
+    const { listedSession } = await import("./sessions-index");
+    const { markBranch } = await import("./merge-readiness");
+    const r = await markBranch(await listedSession(caller.slice("chat:".length)).catch(() => undefined), req);
+    return c.json(r.body, r.status);
   });
   app.post("/api/worktrees/restore", async (c) => {
     const body = (await c.req.json().catch(() => null)) as Partial<WorktreeRestoreRequest> | null;

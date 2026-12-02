@@ -810,3 +810,85 @@ test("a project's main checkout can't be attached; a linked worktree beside it c
 		r.done();
 	}
 });
+
+test("done marks the branch at its head through Sova's server and prints its answer; undone takes it back; the answer's details name the mark", async () => {
+	const r = repo();
+	try {
+		const sent: unknown[] = [];
+		const answers: { ok: true; state: "ready" | "cleared"; text: string }[] = [
+			{ ok: true, state: "ready", text: "feat/m is Ready to land at abc1234." },
+			{ ok: true, state: "cleared", text: "Took back the done mark on feat/m." },
+		];
+		const f = fakePi();
+		worktrees(f.pi, { mark: async (req) => (sent.push(req), answers.shift()!) });
+		const c = f.ctx(r.main);
+		await f.fire("session_start", c);
+		await f.call(c, { action: "create", name: "m" });
+		const tree = join(r.root, ".worktrees", "repo-m");
+		writeFileSync(join(tree, "m.txt"), "m\n");
+		sh(tree, "add", "m.txt");
+		sh(tree, "commit", "-q", "-m", "m");
+		const head = sh(tree, "rev-parse", "HEAD");
+		const out = await f.call(c, { action: "done", path: "feat/m", unchecked: "  the browser\n view " });
+		assert.equal(out.content[0].text, "feat/m is Ready to land at abc1234.");
+		assert.deepEqual(out.details.mark, { action: "done", branch: "feat/m", commit: head, state: "ready", unchecked: "the browser view" });
+		// The default is the worktree this session's folder is in; undone needs no clean tree and sends no line.
+		writeFileSync(join(tree, "scratch.txt"), "x\n");
+		const back = await f.call(f.ctx(tree), { action: "undone", unchecked: "ignored" });
+		assert.equal(back.content[0].text, "Took back the done mark on feat/m.");
+		assert.deepEqual(sent, [
+			{ action: "done", path: tree, branch: "feat/m", commit: head, unchecked: "the browser view" },
+			{ action: "undone", path: tree, branch: "feat/m", commit: head },
+		]);
+	} finally {
+		r.done();
+	}
+});
+
+test("done is refused before Sova is asked: uncommitted files, the branch others land into, an untracked name; a refusal Sova gives is the tool's error in its words", async () => {
+	const r = repo();
+	try {
+		let asked = 0;
+		const f = fakePi();
+		worktrees(f.pi, { mark: async () => (asked++, { ok: false, error: "Only the chat that owns feat/n can mark it done. Nothing was marked." }) });
+		const c = f.ctx(r.main);
+		await f.fire("session_start", c);
+		await f.call(c, { action: "create", name: "n" });
+		const tree = join(r.root, ".worktrees", "repo-n");
+		writeFileSync(join(tree, "n.txt"), "n\n");
+		await assert.rejects(f.call(c, { action: "done", path: "feat/n" }), /feat\/n has 1 uncommitted file: the mark is for a commit\..*Nothing was marked\./);
+		await assert.rejects(f.call(c, { action: "done" }), /is on master, which branches land into: there is nothing to mark done\. Nothing was marked/);
+		await assert.rejects(f.call(c, { action: "undone" }), /is on master, .*Nothing changed/);
+		await assert.rejects(f.call(c, { action: "done", path: "feat/nope" }), /No tracked worktree feat\/nope/);
+		assert.equal(asked, 0);
+		sh(tree, "add", "n.txt");
+		sh(tree, "commit", "-q", "-m", "n");
+		await assert.rejects(f.call(c, { action: "done", path: "feat/n" }), /^Error: Only the chat that owns feat\/n can mark it done\. Nothing was marked\.$/);
+		assert.equal(asked, 1);
+	} finally {
+		r.done();
+	}
+});
+
+test("done outside a chat Sova started asks nothing and marks nothing", async () => {
+	const r = repo();
+	const saved = { url: process.env.SOVA_URL, key: process.env.SOVA_CALLER_KEY };
+	delete process.env.SOVA_URL;
+	delete process.env.SOVA_CALLER_KEY;
+	try {
+		const f = fakePi();
+		worktrees(f.pi);
+		const c = f.ctx(r.main);
+		await f.fire("session_start", c);
+		await f.call(c, { action: "create", name: "o" });
+		const tree = join(r.root, ".worktrees", "repo-o");
+		writeFileSync(join(tree, "o.txt"), "o\n");
+		sh(tree, "add", "o.txt");
+		sh(tree, "commit", "-q", "-m", "o");
+		await assert.rejects(f.call(c, { action: "done", path: "feat/o" }), /wasn't started by Sova .*Nothing was marked/);
+	} finally {
+		if (saved.url !== undefined) process.env.SOVA_URL = saved.url;
+		if (saved.key !== undefined) process.env.SOVA_CALLER_KEY = saved.key;
+		r.done();
+	}
+});

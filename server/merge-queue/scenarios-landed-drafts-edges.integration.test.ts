@@ -49,7 +49,7 @@ async function rowOf(checkout: string, branch: string, base: string, target: str
     { type: "custom", customType: "worktrees", id: "a0000001", parentId: null, timestamp: at, data: { version: 1, trees: [{ path: checkout, branch, base, baseBranch: target, status: "active", session: id, how: "created", at: 1 }] } },
   ];
   writeFileSync(path, `${lines.map((l) => JSON.stringify(l)).join("\n")}\n`);
-  r.configureReadiness({ asksUser: () => undefined, finished: () => "off", nudge: undefined, served: async () => true, processStart: 0, landing: fileLandingStore(() => join(dir, "landing.json")) });
+  r.configureReadiness({ asksUser: () => undefined, nudge: undefined, served: async () => true, processStart: 0, landing: fileLandingStore(() => join(dir, "landing.json")) });
   const row: SessionSummary = { id, path, cwd: checkout, title: "t", createdAt: "", lastActiveAt: at, model: null, live: null, busy: false, origin: "web", archived: false };
   try {
     return await until("the row's reading", async () => {

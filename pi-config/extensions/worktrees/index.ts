@@ -3,7 +3,9 @@
  *
  * The set is the session's own `worktrees` custom entry (state.ts), a whole snapshot per change,
  * restored from the branch like mode's and the sandbox's. The parent agent manages it with one
- * tool, `worktree` (create, attach, detach, merge, land, list); there is no command and no pane control.
+ * tool, `worktree` (create, attach, detach, merge, land, done, undone, list); there is no command and no pane control.
+ * `done` / `undone` are the chat's own word that a branch's work is finished (mark.ts): Sova's server keeps the mark,
+ * pinned to the branch's head commit, and answers at once with what the branch reads as; the mark approves nothing.
  * `land` acts on the user's go-ahead typed in this chat ("land it"): in a repo Sova's merge queue serves (served.ts) it
  * records it for the queue (landing.ts); in any other repo it is a plain merge into the main branch, as `merge` is there.
  * Workers never load this extension (subagents refuses it as a worker extension), so they never
@@ -27,6 +29,7 @@ import { statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { createWorktree, defaultTarget, forkPoint, GitError, type Git, inspectWorktree, landedStats, listWorktrees, mergeWorktree, type MergeProbe, probeMerge, runGit } from "./git.ts";
 import { landingFile, newestUserMessage, recordGoAhead, typedGoAhead } from "./landing.ts";
+import { cleanUnchecked, type MarkAnswer, type MarkRequest, postMark, UNCHECKED_MAX } from "./mark.ts";
 import { servedFile, servedKey, servedRoot } from "./served.ts";
 import { isSetupChange, setupChangeOf } from "./setup-rule.ts";
 import { carryAgreedDrafts, landDocs, type MergeSpecReport, mergeSpecReport, specLines } from "./spec.ts";
@@ -66,7 +69,7 @@ function isMainCheckout(path: string): boolean {
 	}
 }
 
-const Action = StringEnum(["create", "attach", "detach", "merge", "land", "list"] as const);
+const Action = StringEnum(["create", "attach", "detach", "merge", "land", "done", "undone", "list"] as const);
 
 /** @internal Test seam. */
 export interface WorktreesOptions {
@@ -85,6 +88,8 @@ export interface WorktreesOptions {
 	    queue lands into is refused and `land` records the go-ahead; unserved: both are plain merges. A boolean
 	    answers for every repo; a string is the queue's target branch (served). */
 	mergeQueue?: boolean | ((mainRoot: string) => boolean | string);
+	/** How `done` / `undone` reach Sova's server (default mark.ts `postMark`, over SOVA_URL with this chat's key). */
+	mark?: (req: MarkRequest) => Promise<MarkAnswer>;
 }
 
 /** The default `mergeQueue` answer. A chat Sova didn't start merges plainly: it has neither `SOVA_CHAT_STATE_ROOT` nor
@@ -110,6 +115,26 @@ export default function worktrees(pi: ExtensionAPI, options: WorktreesOptions = 
 	const carryOf = options.carry ?? carryAgreedDrafts;
 	const goAheadFile = options.landingFile ?? (() => landingFile());
 	const mergeQueue = options.mergeQueue ?? ((root: string) => queueServes(root));
+	const markOf = options.mark ?? ((req: MarkRequest) => postMark(req));
+
+	/** The worktree `done`, `undone` and `land` act on: a tracked one named by path or branch, else the one this
+	    session's folder is in; refused on the branch others land into. */
+	async function branchTree(ref: string | undefined, cwd: string, what: string) {
+		const tracked = ref ? find(ref, cwd) : undefined;
+		if (ref && !tracked) throw new Error(`No tracked worktree ${ref}.\n${listing()}`);
+		const top = tracked?.path ?? canonical((await git(["rev-parse", "--show-toplevel"], cwd)).stdout.trim() || cwd);
+		const f = await inspectWorktree(git, top);
+		const main = await defaultTarget(git, f.path);
+		if (f.branch === main || f.branch === "master" || f.branch === "main") throw new Error(`${f.path} is on ${f.branch}, which branches land into: there is nothing to ${what}.`);
+		return { f, tracked, main };
+	}
+
+	/** How many files are uncommitted in a worktree. */
+	async function uncommitted(path: string): Promise<number> {
+		const dirty = await git(["status", "--porcelain"], path);
+		if (dirty.code !== 0) throw new GitError(`git status failed in ${path}: ${dirty.stderr.trim()}`);
+		return dirty.stdout.split("\n").filter(Boolean).length;
+	}
 
 	/** Whether the queue serves the repo `cwd` is in: false, or the queue's target branch (true: served, target unknown). */
 	async function servedAt(cwd: string): Promise<boolean | string> {
@@ -277,11 +302,12 @@ export default function worktrees(pi: ExtensionAPI, options: WorktreesOptions = 
 		name: "worktree",
 		label: "Worktree",
 		description:
-			"Manage the git worktrees this session works in. create {name, base?, path?} runs git worktree add -b feat/<name> (default path <parent of the main checkout>/.worktrees/<repo>-<name>, base the session cwd's HEAD); attach {path} tracks an existing worktree's top level (one another session created is fine); detach {path} stops tracking it (nothing is deleted); merge {path, target?} merges its branch into another branch (into main or master only as this turn's Sova landing note allows; the branch's spec drafts are made official first unless withoutDocs); land {path?} lands the branch at its head commit the way this turn's Sova landing note says, on the user's word typed in this chat (\"land it\", \"merge it\"; default the worktree this session's folder is in; only when the user's newest message says so, with nothing uncommitted); list shows the set. Workers may start only in the session cwd or inside an active tracked worktree.",
+			"Manage the git worktrees this session works in. create {name, base?, path?} runs git worktree add -b feat/<name> (default path <parent of the main checkout>/.worktrees/<repo>-<name>, base the session cwd's HEAD); attach {path} tracks an existing worktree's top level (one another session created is fine); detach {path} stops tracking it (nothing is deleted); merge {path, target?} merges its branch into another branch (into main or master only as this turn's Sova landing note allows; the branch's spec drafts are made official first unless withoutDocs); land {path?} lands the branch at its head commit the way this turn's Sova landing note says, on the user's word typed in this chat (\"land it\", \"merge it\"; default the worktree this session's folder is in; only when the user's newest message says so, with nothing uncommitted); done {path?, unchecked?} marks the branch's work finished at its head commit (default the worktree this session's folder is in; everything committed; unchecked: one short line naming what you did not verify), and the answer says what, if anything, still keeps it from being ready; it approves nothing; undone {path?} takes that mark back; list shows the set. Workers may start only in the session cwd or inside an active tracked worktree.",
 		promptSnippet: "Create, attach, detach, merge, land and list this session's git worktrees",
 		promptGuidelines: [
 			"Use the worktree tool, not bash, to create or track a git worktree: workers may only start in this session's cwd or inside a worktree the session tracks.",
 			"Merge a branch into main or master only as this turn's Sova landing note for that repo allows.",
+			"When a branch's work is finished and committed, call worktree done on it (with unchecked naming anything you did not verify) before you tell the user it is finished, and do what this turn's Sova landing note says after that. If you then find a problem with it, call worktree undone at once. A new commit of real work clears the mark: call done again when that work is finished.",
 			"When the user types in this chat that its branch should land (\"land it\", \"merge it\"), commit what is left, then call worktree land at once: it lands the branch the way this turn's Sova landing note says.",
 			"When the merge queue says the merge thread needs the user, ask them its question in your reply and wait: their own next message is the answer, and Sova sends it to the merge thread with the question. Never answer it yourself, and never relay it (merge.reply is refused to every chat).",
 		],
@@ -290,7 +316,8 @@ export default function worktrees(pi: ExtensionAPI, options: WorktreesOptions = 
 				action: Action,
 				name: Type.Optional(Type.String({ description: "create: the worktree name; the branch is feat/<name>." })),
 				base: Type.Optional(Type.String({ description: "create: commit or branch to base on (default the session cwd's HEAD)." })),
-				path: Type.Optional(Type.String({ description: "create: where to put it; attach, detach, merge, land: the worktree (its path, or its branch name; land defaults to the worktree this session's folder is in)." })),
+				path: Type.Optional(Type.String({ description: "create: where to put it; attach, detach, merge, land, done, undone: the worktree (its path, or its branch name; land, done and undone default to the worktree this session's folder is in)." })),
+				unchecked: Type.Optional(Type.String({ description: `done: one short line naming what you did not verify (at most ${UNCHECKED_MAX} characters), shown to the user beside the mark. Leave it out when you verified everything.` })),
 				target: Type.Optional(Type.String({ description: "merge: the branch to merge into (default master)." })),
 				withoutDocs: Type.Optional(Type.Boolean({ description: "merge: leave the branch's spec drafts behind instead of making them official before the merge. Pass it only when the user says to." })),
 			},
@@ -338,6 +365,20 @@ export default function worktrees(pi: ExtensionAPI, options: WorktreesOptions = 
 						if (t.status !== "active") return done(`${t.path} is already ${statusText(t)}.\n${listing()}`);
 						record(withTree(set, { ...t, status: "dropped" }));
 						return done(`Detached ${t.path}; nothing on disk was touched.\n${listing()}`);
+					}
+					case "done":
+					case "undone": {
+						const marking = params.action === "done";
+						const { f } = await branchTree(params.path, ctx.cwd, marking ? "mark done. Nothing was marked" : "take back. Nothing changed");
+						if (marking) {
+							const files = await uncommitted(f.path);
+							if (files) throw new Error(`${f.branch} has ${files} uncommitted file${files === 1 ? "" : "s"}: the mark is for a commit. Commit or remove them, then call worktree done again. Nothing was marked.`);
+						}
+						const unchecked = marking ? cleanUnchecked(params.unchecked) : undefined;
+						const req: MarkRequest = { action: params.action, path: f.path, branch: f.branch, commit: f.head, ...(unchecked ? { unchecked } : {}) };
+						const answer = await markOf(req);
+						if (!answer.ok) throw new Error(answer.error);
+						return done(answer.text, { mark: { action: req.action, branch: f.branch, commit: f.head, state: answer.state, ...(unchecked ? { unchecked } : {}) }, trees: set?.trees ?? [] });
 					}
 					case "land": {
 						const newest = newestUserMessage(ctx.sessionManager.getBranch());
@@ -389,7 +430,7 @@ export default function worktrees(pi: ExtensionAPI, options: WorktreesOptions = 
 						const target = params.target ?? (await defaultTarget(git, t.path)) ?? "master";
 						const served = await servedAt(t.path);
 						if (served !== false && (served === target || (await landsThroughQueue(git, t.path, target))))
-							throw new Error(`${target} is the branch others land into: branches reach it only through Sova's merge queue, never a merge from a chat. Nothing was merged. When the work is finished, tell the user they can type "land it" here (or press Land).`);
+							throw new Error(`${target} is the branch others land into: branches reach it only through Sova's merge queue, never a merge from a chat. Nothing was merged. When the work is finished, mark it with worktree done, then tell the user they can type "land it" here (or press Land).`);
 						if (served === false) await refuseSetupBranch(t.path, t.branch, target);
 						await approve(ctx, "Merge a worktree?", `Merge ${t.branch} (${t.path}) into ${target}.`);
 						const r = await plainMerge(t, t, target, !!params.withoutDocs);

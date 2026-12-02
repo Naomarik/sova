@@ -329,11 +329,11 @@ export { LANDING_LINES_LEAD as LANDING_NOTE_LEAD } from "./card-note";
 
 /** A served repo's landing line. */
 export const servedLine = (root: string, target: string): string =>
-  `Landing note for ${root}: branches reach ${target} only through Sova's merge queue. Never merge into ${target} yourself. When the user types "land it" or "merge it" here, commit what's left and call worktree land (it queues the branch; the queue checks and lands it). When a branch is ready, tell them they can type "land it" or press Land.`;
+  `Landing note for ${root}: branches reach ${target} only through Sova's merge queue. Never merge into ${target} yourself. When the user types "land it" or "merge it" here, commit what's left and call worktree land (it queues the branch; the queue checks and lands it). When a branch's work is finished and committed, mark it done with worktree done (naming in unchecked what you didn't verify) before telling them they can type "land it" or press Land; if you find a problem after, take the mark back with worktree undone.`;
 
 /** Any other repo's landing line. */
 export const unservedLine = (root: string): string =>
-  `Landing note for ${root}: no merge queue here. Never ask the user to land or merge a branch, and never tell them what to type or press for it. When work on a branch is finished, end by saying where it is: the branch and its commits. When the user asks in their own words to merge a branch ("land it" included), commit what's left and merge it into the main branch yourself (worktree merge, or worktree land on their typed "land it").`;
+  `Landing note for ${root}: no merge queue here. Never ask the user to land or merge a branch, and never tell them what to type or press for it. When work on a branch is finished and committed, mark it done with worktree done, then end by saying where it is: the branch and its commits; if you find a problem after, take the mark back with worktree undone. When the user asks in their own words to merge a branch ("land it" included), commit what's left and merge it into the main branch yourself (worktree merge, or worktree land on their typed "land it").`;
 
 export interface LandingNoteDeps {
   /** The main-checkout roots of the git repos a chat works in (its cwd's, its tracked worktrees'); null: a chat

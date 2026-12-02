@@ -193,6 +193,8 @@ export function queueGlanceOf(view: MergeQueueView): import("../../shared/projec
       : undefined;
   return {
     ready: view.ready?.length ?? 0,
+    // Ready to land: marked by its chat at the row's tip, nothing of its own holding it (Landing specs carries notReady).
+    readyToLand: (view.ready ?? []).filter((r) => r.mark && !r.notReady).length,
     inLine: view.waiting.length + view.checking.length,
     waiting: view.waiting.length,
     target: view.target,

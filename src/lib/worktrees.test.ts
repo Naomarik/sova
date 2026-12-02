@@ -48,17 +48,17 @@ test("a worktree tracked active whose folder is gone never reads Active: its chi
   assert.equal(worktreesSummary([{ status: "active" }, { status: "active", gone: "merged" }, { status: "active", gone: "unmerged" }, { status: "dropped" }]), "1 active · 1 merged · 1 removed · 1 dropped");
 });
 
-test("readinessChip's tone follows mergeability: success exactly for a mergeable state", () => {
+test("readinessChip's tone: never success without the chat's mark; a clean, unmarked branch reads Not marked done", () => {
   const tones = (["ready", "waiting-approval", "in-progress", "blocked", "stale"] as const).map((state) => {
     const chip = readinessChip({ readiness: { path: "/w", branch: "b", state } });
-    return [state, chip?.tone, state === "ready" || state === "waiting-approval"];
+    return [state, chip?.tone, chip?.label];
   });
   assert.deepEqual(tones, [
-    ["ready", "success", true],
-    ["waiting-approval", "success", true],
-    ["in-progress", "neutral", false],
-    ["blocked", "warn", false],
-    ["stale", "warn", false],
+    ["ready", "neutral", "Not marked done"],
+    ["waiting-approval", "neutral", "Not marked done"],
+    ["in-progress", "neutral", "In progress"],
+    ["blocked", "warn", "Blocked"],
+    ["stale", "warn", "Stale"],
   ]);
 });
 
@@ -84,8 +84,8 @@ test("Ready to land and Landing specs (§chat.worktrees/ready-to-land): the chip
   assert.equal(readinessChip(specs)?.label, "Landing specs");
   const stuck = { readiness: { ...specs.readiness, landing: { ...specs.readiness.landing, specsWhy: "no spec tools here" } } };
   assert.equal(readinessChip(stuck)?.tone, "warn");
-  // Without a landing, unchanged.
-  assert.equal(readinessChip({ readiness: { path: "/w", branch: "feat/x", state: "ready" } })?.label, "Ready to merge");
+  // Without a landing (no mark): not marked done.
+  assert.equal(readinessChip({ readiness: { path: "/w", branch: "feat/x", state: "ready" } })?.label, "Not marked done");
 });
 
 test("a folder with no working branch offers no Review Changes: there is nothing there to compare", () => {

@@ -114,6 +114,9 @@ export interface GlanceRunStep {
 export interface ProjectGlanceQueue {
   /** The branches its `Ready to land, not approved` list holds. */
   ready: number;
+  /** Of those, the branches Ready to land: their chat marked them done at that commit and nothing of their own holds
+      them up (MergeReady.mark, no notReady). Never Not marked done. Absent from older servers. Additive. */
+  readyToLand?: number;
   /** Approved entries waiting or being checked. */
   inLine: number;
   /** Approved entries waiting, not checked yet. */

@@ -2,6 +2,7 @@ import { createEffect, createSignal, For, Match, on, onCleanup, onMount, Show, S
 import { Portal } from "solid-js/web";
 import type { SessionWorktreeInfo } from "../../shared/protocol";
 import { landConfirmWords, modalHead, queueRow, rowButtons, rowsSummary, shownCommit, unclearLine, type MergeProjectInfo, type QueueRow, type WorktreeQueueInfo } from "../lib/merge-queue";
+import type { MarkLines } from "../lib/ready-mark";
 import { answerEntry, cancelEntry, land, refusal, type LandOptions } from "../lib/merge-queue-client";
 import { answerDone, landDone } from "../lib/merge-answers";
 import { mergeRunHref, projectSessionHref } from "../lib/projects-route";
@@ -42,6 +43,26 @@ export function QueueChip(props: { row: Pick<QueueRow, "label" | "tone" | "live"
       <span class="chip-dot" aria-hidden="true" />
       {props.row.label}
     </span>
+  );
+}
+
+/** "Chat: marked done at abc1234", "Not checked: …", "Code: …": each a line, its label muted, so the chat's say-so reads
+    apart from the code's facts. The "Not ready" line is the row's reason, and the quiet note goes last; neither here. */
+export function MarkLinesView(props: { mark: MarkLines; class?: string }) {
+  const line = (text: string) => {
+    const at = text.indexOf(": ");
+    return (
+      <p class={props.class ?? "list-meta wt-queue-reason"}>
+        <span class="text-muted">{text.slice(0, at + 1)}</span> {text.slice(at + 2)}
+      </p>
+    );
+  };
+  return (
+    <>
+      {line(props.mark.chat)}
+      <Show when={props.mark.unchecked}>{(u) => line(u())}</Show>
+      {line(props.mark.code)}
+    </>
   );
 }
 
@@ -384,6 +405,8 @@ export function WorktreeQueueRow(props: {
           <BranchSummaryView summary={w().mergeSummary} projectId={projectId()} branch={w().branch} onRetried={props.onChanged} />
         </Show>
         <Show when={row().newer}>{(n) => <p class="list-meta wt-queue-reason">{n()}</p>}</Show>
+        {/* The chat's say-so apart from the code's facts (§chat.worktrees/ready-to-land). */}
+        <Show when={row().mark}>{(m) => <MarkLinesView mark={m()} />}</Show>
         <Show when={row().reason}>
           {(why) => (
             <p class="list-meta wt-queue-reason">
@@ -441,6 +464,8 @@ export function WorktreeQueueRow(props: {
             </p>
           )}
         </For>
+        {/* The chat's other work: a quiet note, never a blocker. */}
+        <Show when={row().mark?.note}>{(n) => <p class="list-meta text-muted wt-queue-note">{n()}</p>}</Show>
         <Show when={error()}>{(m) => <p class="list-meta wt-queue-error" role="alert">{m()}</p>}</Show>
         <Show when={press.error()}>{(m) => <p class="list-meta wt-queue-error" role="alert">{m()}</p>}</Show>
         <Show when={discard.partial()}>{(m) => <p class="list-meta wt-queue-error" role="alert">{m()}</p>}</Show>

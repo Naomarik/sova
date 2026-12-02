@@ -125,14 +125,16 @@ export function projectFilter(v: unknown, projects: () => readonly ProjectSummar
 
 // ---- merge buckets -----------------------------------------------------------------------------
 
-export type TreeBucket = "land" | "specs" | "ready" | "built" | "at-risk" | "unconfirmed" | "uncommitted" | "leftover";
+export type TreeBucket = "land" | "done" | "specs" | "ready" | "built" | "at-risk" | "unconfirmed" | "uncommitted" | "leftover";
 
 /** Which roundup section a worktree's readiness puts it in, or null (merged, empty, nothing to do).
     "leftover" is a merged worktree left with uncommitted files: counted, never listed. */
 export function treeBucket(t: WorktreeReadiness): TreeBucket | null {
   // The shared answer (§chat.worktrees/nothing-left): only unproved drafts left is Landing specs; nothing left, none.
   if (t.left === "drafts") return "specs";
-  if (t.state === "ready" || t.state === "waiting-approval") return t.landing ? (t.landing.state === "ready" ? "land" : "specs") : "ready";
+  // Ready to land and Done are the chat's mark plus the branch's own facts; a clean branch it hasn't marked is "ready"
+  // (Not marked done, §chat.worktrees/ready-to-land).
+  if (t.state === "ready" || t.state === "waiting-approval") return t.landing ? (t.landing.state === "ready" ? "land" : "specs") : t.done ? "done" : "ready";
   if (t.state === "removed") {
     if (t.why === "not merged") return "at-risk";
     if (t.why === "no record of a merge") return "unconfirmed";
@@ -182,7 +184,7 @@ export function treeFact(t: WorktreeReadiness, bucket: TreeBucket, place?: strin
   if (bucket === "uncommitted") return `${b} ${plural(t.dirtyCount ?? 0, "uncommitted file")}, no commits`;
   if (t.conflicts) return `${b} conflicts ${plural(t.conflicts, "file")}`;
   const rest = (t.reason ?? "").split(" · ").slice(1).join(", ") || t.why || t.state;
-  return `${b} ${t.state === "waiting-approval" ? "waits for your OK, " : ""}${rest}`;
+  return `${b} ${rest}`;
 }
 
 const ASK_RE = /\b(?:tell me|let me know|say ["“]|your go-ahead|waiting (?:on|for) you|if you(?:'|’)?d like)/i;
@@ -317,8 +319,9 @@ const SECTIONS = [
   ["at-risk", "At risk (removed without a merge)"],
   ["needs", "Needs your answer"],
   ["land", "Ready to land"],
+  ["done", "Done (no merge queue)"],
   ["specs", "Landing specs"],
-  ["ready", "Ready to merge"],
+  ["ready", "Not marked done"],
   ["built", "Built, not merged"],
   ["uncommitted", "Uncommitted only (lost if the worktree goes)"],
   ["errors", "Errors"],
@@ -327,7 +330,7 @@ const SECTIONS = [
 ] as const;
 type SectionKey = (typeof SECTIONS)[number][0];
 /** Sections whose rows show branches. */
-const TREE_SECTIONS = new Set<SectionKey>(["lost", "at-risk", "land", "specs", "ready", "built", "uncommitted", "unconfirmed"]);
+const TREE_SECTIONS = new Set<SectionKey>(["lost", "at-risk", "land", "done", "specs", "ready", "built", "uncommitted", "unconfirmed"]);
 
 const NOTES: Partial<Record<SectionKey, string>> = {
   unconfirmed: "(Folder gone, no record of a merge: a squash landing leaves none, so never call it not merged.)",
@@ -463,7 +466,7 @@ export function renderRoundup(input: RoundupInput): { text: string; details: Rec
   // Needs your answer: the digest's act items, open alignment questions and the final reply's
   // question, one row per session not archived, ranked. On the first page also the items of no
   // session and of sessions outside the window; skipped sessions' items only counted.
-  const WORK: SectionKey[] = ["lost", "at-risk", "land", "specs", "ready", "built", "uncommitted"];
+  const WORK: SectionKey[] = ["lost", "at-risk", "land", "done", "specs", "ready", "built", "uncommitted"];
   const hasWork = (s: SessionSummary) => WORK.some((k) => sections.get(k)!.has(s.id));
   const need = (s: SessionSummary, f: string, rank: number) => {
     const r = rowOf("needs", s.id, head(s));
@@ -606,9 +609,10 @@ export function sessionHas(s: SessionSummary, f: HasFilter): boolean {
     case "open-questions":
       return !!s.align;
     case "ready":
-      return trees.some((t) => t.state === "ready" || t.state === "waiting-approval");
+      // Ready to land or Done: marked by its chat, its own facts holding.
+      return trees.some((t) => t.landing?.state === "ready" || !!t.done);
     case "unmerged":
-      return trees.some((t) => (["ready", "waiting-approval", "in-progress", "blocked", "stale"] as string[]).includes(t.state) && !t.noCommits && t.why !== UNREADABLE);
+      return trees.some((t) => (["ready", "in-progress", "stale"] as string[]).includes(t.state) && !t.noCommits && t.why !== UNREADABLE);
     case "removed":
       return trees.some((t) => t.state === "removed" && (t.why === "not merged" || t.why === "no record of a merge"));
     case "error":

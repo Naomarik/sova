@@ -265,8 +265,8 @@ configureReadiness({
     git.calls++;
     return { code: 0, stdout: "", stderr: "" };
   },
-  // A session in `failing` has its next read fail outright (no answer kept).
-  asksUser: (id: string) => {
+  // A session in `failing` has its next read fail outright (no answer kept): every read asks this seam.
+  goAsk: (id: string) => {
     if (failing.delete(id)) throw new Error("the read failed, once");
     return undefined;
   },

@@ -42,7 +42,10 @@ test("an unserved project's Ready reads — and links nowhere; a served one bein
   assert.deepEqual(cardRuntime(glance({ merge: "reading" }), NOW).ready, { count: READING, link: true, inLine: null, dot: false, muted: true });
   assert.notEqual(READING, DASH);
   const r = cardRuntime(glance({ merge: "served", queue: queue({ ready: 2, inLine: 3, waiting: 2 }) }), NOW);
-  assert.deepEqual(r.ready, { count: "2", link: true, inLine: "· 3 in line", dot: true, muted: false });
+  assert.deepEqual(r.ready, { count: "2", link: true, inLine: "· 3 in line", dot: true, muted: false }, "an older server: its whole list");
+  // Only the branches Ready to land count, never Not marked done; none Ready: 0, muted, no dot, still the tab's link.
+  assert.deepEqual(cardRuntime(glance({ merge: "served", queue: queue({ ready: 3, readyToLand: 1 }) }), NOW).ready, { count: "1", link: true, inLine: null, dot: true, muted: false });
+  assert.deepEqual(cardRuntime(glance({ merge: "served", queue: queue({ ready: 2, readyToLand: 0 }) }), NOW).ready, { count: "0", link: true, inLine: null, dot: false, muted: true });
 });
 
 test("a project with no project file: slots —, caption no project setup, memory still its chats', not a link", () => {

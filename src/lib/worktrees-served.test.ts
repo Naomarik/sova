@@ -15,8 +15,9 @@ const row = (x: Partial<QueueRowInput>): QueueRowInput => ({ status: "active", e
 
 /** Each kind of repo's row, exactly as the server fills it. */
 const served = row({ branch: "feat/served", mergeServed: true, mergeProject: project(), readiness: { ...finished, landing: { state: "ready", commit: SHA } } });
-const unlisted = row({ branch: "feat/plain" });
-const listedUnset = row({ branch: "feat/listed", mergeProject: project({ checks: "unset", target: "main" }) });
+const marked = { ...finished, landing: { state: "ready" as const, commit: SHA } };
+const unlisted = row({ branch: "feat/plain", readiness: marked });
+const listedUnset = row({ branch: "feat/listed", mergeProject: project({ checks: "unset", target: "main" }), readiness: marked });
 const listedOff = row({ branch: "feat/off", mergeProject: project({ off: true }), readiness: { ...finished, landing: { state: "ready", commit: SHA } } });
 const unlistedDirty = row({ branch: "feat/dirty", readiness: { ...finished, state: "in-progress", dirtyCount: 2 } });
 const QUEUE_WORDS = /Ready to land|Landing specs|\bLand\b|queue|land it/;
@@ -27,22 +28,22 @@ const drawn = (w: QueueRowInput) => {
   return { chip: r.label, line: r.reason, buttons: rowButtons(r) };
 };
 
-test("a served project's finished branch: Ready, with Land", () => {
-  assert.deepEqual(drawn(served), { chip: "Ready", line: undefined, buttons: ["Land"] });
+test("a served project's marked branch: Ready to land, with Land", () => {
+  assert.deepEqual(drawn(served), { chip: "Ready to land", line: undefined, buttons: ["Land"] });
 });
 
-test("an unserved repo's finished branch: Ready to merge, no line, no buttons, no queue words", () => {
+test("an unserved repo's marked branch: Done, no line, no buttons, no queue words", () => {
   // Unlisted, listed with no merge setup, set up and switched off: the same row, nothing to press, nothing to type.
   for (const w of [unlisted, listedUnset, listedOff, { ...unlisted, place: { target: "trunk" } }]) {
     const d = drawn(w);
-    assert.deepEqual(d, { chip: "Ready to merge", line: undefined, buttons: [] }, w.branch);
+    assert.deepEqual(d, { chip: "Done", line: undefined, buttons: [] }, w.branch);
     assert.doesNotMatch(d.chip, QUEUE_WORDS);
   }
 });
 
 test("a stale mergeServed on a project whose queue is off: off wins, no Land, no queue link, no queue intro", () => {
   const stale = { ...served, mergeProject: project({ off: true }) };
-  assert.deepEqual(drawn(stale), { chip: "Ready to merge", line: undefined, buttons: [] });
+  assert.deepEqual(drawn(stale), { chip: "Done", line: undefined, buttons: [] });
   const link = (w: QueueRowInput) => ({ mergeServed: w.mergeServed, mergeProject: w.mergeProject as { id: string; off?: true } });
   assert.deepEqual(queueLinksOf([link(stale)]), []);
   assert.deepEqual(modalHead([stale]), { intro: null, paused: [] });
@@ -86,8 +87,16 @@ test("the modal draws exactly these: every row button and the head come from row
   assert.ok(src.includes("modalHead(props.rows)") && !/Land queues a branch/.test(src), "the intro's words live in modalHead only");
 });
 
-test("the control and the summary count a Ready-to-merge row as ready", () => {
+test("the control and the summary count a Done row as done, never ready", () => {
   const rows = [unlisted, listedUnset, listedOff, unlistedDirty].map((w) => queueRow(w));
-  assert.equal(rowsSummary(rows), "3 ready · 1 uncommitted");
-  assert.deepEqual(controlWords(rows), { text: "3 ready", n: 3, dot: "ok" });
+  assert.equal(rowsSummary(rows), "3 done · 1 uncommitted");
+  assert.deepEqual(controlWords(rows), { text: "3 done", n: 3, dot: "ok" });
+});
+
+test("flipping the queue's switch changes what a mark shows at once, with no new reading", () => {
+  const on = { ...served };
+  const off = { ...served, mergeProject: project({ off: true }) };
+  assert.deepEqual(drawn(on), { chip: "Ready to land", line: undefined, buttons: ["Land"] });
+  assert.deepEqual(drawn(off), { chip: "Done", line: undefined, buttons: [] });
+  assert.equal(queueRow(off).mark?.chat, queueRow(on).mark?.chat, "the same mark");
 });

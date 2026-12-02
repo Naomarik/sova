@@ -1,19 +1,18 @@
 import { MERGE_QUEUE_SENT_PREFIX } from "../shared/senders";
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { ReadinessState, WorktreeLanding, WorktreeLandingDocs, WorktreeReadiness } from "../shared/protocol";
-import { isExcluded, readDecisionSettings } from "./decide-settings";
+import { writeJsonStore } from "./state-file";
 import { stateRoot } from "./state-root";
-import { latestOutcome, type TurnOutcomeRecord } from "./turn-outcomes";
 
 /**
- * Ready to land (§chat.worktrees/ready-to-land): a worktree's head commit whose work is finished, kept
- * once it is so for that commit. The pure rule is `landingLive` (the code-only conditions, on the tree's readiness) plus
- * "finished" (`finishedOf`, the turn card's outcome; the code-only conditions alone when Decisions'
- * attention signals are off). The store, `<state root>/ready-to-land.json`, keeps per session and tree
- * the commit that was Ready to land and whether Sova told the session its drafts wouldn't land for it:
- * a later reply that asks nothing, or says something else, never takes it back; a moved head does.
- * Atomic tmp+rename; a damaged file reads as empty.
+ * Ready to land (§chat.worktrees/ready-to-land): a branch its chat marked done (`worktree done`), at its head commit or
+ * carried across catch-up merges of its target, whose own facts hold (`branchBlockers`: commits of its own, nothing
+ * uncommitted, no temporary commit, its own checks not failing; drafts that would land, `landingOf`). Nothing about the
+ * chat's other work (a turn running, open questions, workers) and no model verdict counts. Where the merge queue
+ * doesn't serve the repo the same mark reads Done. The store, `<state root>/ready-to-land.json`, keeps per session and
+ * tree the mark (an older file's held commits read as marks), the once-per-commit notes and the requests Sova made of
+ * the chat before any Land. Atomic tmp+rename; a damaged file reads as empty.
  */
 
 /** The tree's facts the rule reads (merge-readiness TreeFacts, as far as it needs). */
@@ -33,10 +32,8 @@ export interface LandingTree {
   head?: string;
 }
 
-/** The session's facts the rule reads. */
+/** The facts of the branch's own the rule reads besides git: its newest check runs as readiness placed them. */
 export interface LandingSession {
-  running: boolean;
-  openQuestions: number;
   lastCheck?: LastCheck;
 }
 
@@ -54,6 +51,8 @@ export interface LastCheck {
   /** Its kind, by the command it ran ("test run", "typecheck", "build", "check run"): only a newer run of the same kind
    *  replaces it. Absent: read before it was kept (`what` stands for it). */
   kind?: string;
+  /** Sova couldn't tell which tree it ran in: it stands for every tree of the chat (§chat.worktrees/newest-commit). */
+  unplaced?: true;
 }
 
 const listed = (xs: readonly string[], n = 3) => `${xs.slice(0, n).join(", ")}${xs.length > n ? `, +${xs.length - n} more` : ""}`;
@@ -89,19 +88,18 @@ export function checkKindOf(cmd: string): "test run" | "typecheck" | "build" | "
   if (/\b(?:pnpm|npm|yarn|bun)\s+(?:run\s+)?build\b|\bcargo\s+build\b|\bgo\s+build\b/.test(cmd)) return "build";
   return "check run";
 }
-/** Whose run failed and what it names: "this chat's last test run failed: 1 failing file, server/a.test.ts". */
-export const lastCheckWords = (c: Pick<LastCheck, "what" | "failed" | "commit">): string => `this chat's last ${c.what ?? "check run"}${c.commit ? ` at ${c.commit.slice(0, 7)}` : ""} failed${c.failed ? `: ${c.failed}` : ""}`;
+/** Whose run failed and what it names: "this chat's last test run failed: 1 failing file, server/a.test.ts"; a run Sova
+ *  couldn't place says so ("this chat's last test run, which Sova couldn't place in a worktree, failed: …"). */
+export const lastCheckWords = (c: Pick<LastCheck, "what" | "failed" | "commit" | "unplaced">): string =>
+  `this chat's last ${c.what ?? "check run"}${c.unplaced ? ", which Sova couldn't place in a worktree," : c.commit ? ` at ${c.commit.slice(0, 7)}` : ""} failed${c.failed ? `: ${c.failed}` : ""}`;
 
-/** "yes": the latest turn outcome says the work is done; "no": it doesn't, or there is none for the
-    last reply; "off": no outcome is ever recorded for this session (attention off, or its folder
-    excluded), so the code-only conditions decide alone. */
-export type Finished = "yes" | "no" | "off";
+/** The branch's own facts hold (§chat.worktrees/ready-to-land): commits of its own to land, nothing uncommitted, no
+ *  temporary commit, its own checks not failing. Whatever its chat is doing. Pure. */
+export const factsHold = (t: LandingTree, s: LandingSession): boolean => branchBlockers(t, s)?.length === 0;
 
-/** The live conditions (§chat.worktrees/ready-to-land): the tree's readiness is ready or waiting (a commit ahead,
-    no conflict, no temporary commit, the newest check not failing, no open question, nothing running), with
-    a head and no uncommitted file at all. Pure. */
-export const landingLive = (t: LandingTree, state: ReadinessState): boolean =>
-  !!t.head && !t.dirty && !t.dirtyCount && (state === "ready" || state === "waiting-approval");
+/** The rows' readiness-state reading of the live conditions, kept for readers of a published tree: ready means its code
+ *  facts hold with a head and nothing uncommitted. Pure. */
+export const landingLive = (t: LandingTree, state: ReadinessState): boolean => !!t.head && !t.dirty && !t.dirtyCount && state === "ready";
 
 /** One thing that keeps a finished branch from Ready to land, as Sova's note counts it, and what fixes it. */
 export interface LandingBlocker {
@@ -115,14 +113,14 @@ export interface LandingBlocker {
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /**
- * What still blocks a finished branch's landing (§chat.worktrees/ready-to-land), each counted, for the
- * things the session can fix itself: uncommitted files, a temporary commit, a failing check. A conflict with its base
- * is none of them: it doesn't block the Land, and the merge thread judges it in line (al_3 q7), so the chat never
- * resolves it on its own (a behaviour the user must decide would be settled without them). undefined when the rule doesn't ask (nothing to land, merged, a turn
- * running, an open question: none of those is the session's to fix now). Pure.
+ * What of the branch's own keeps it from Ready to land (§chat.worktrees/ready-to-land), each counted, for the things
+ * its chat can fix itself: uncommitted files, a temporary commit, its own failing check. A conflict with its base is
+ * none of them: it doesn't block the Land, and the merge thread judges it in line (al_3 q7), so the chat never resolves
+ * it on its own. The chat's other work (a turn running, open questions, workers) is never one. undefined when there is
+ * nothing to land (unreadable, merged, no head, no commit of its own counted). Pure.
  */
-export function landingBlockers(t: LandingTree, s: LandingSession): LandingBlocker[] | undefined {
-  if (!t.readable || t.merged || !t.head || !t.ahead || s.running || s.openQuestions > 0) return undefined;
+export function branchBlockers(t: LandingTree, s: LandingSession): LandingBlocker[] | undefined {
+  if (!t.readable || t.merged || !t.head || !t.ahead) return undefined;
   const out: LandingBlocker[] = [];
   const dirty = t.dirtyCount ?? (t.dirty ? 1 : 0);
   if (dirty > 0) {
@@ -132,9 +130,28 @@ export function landingBlockers(t: LandingTree, s: LandingSession): LandingBlock
     out.push({ kind: "uncommitted", text: what, fix: "commit or remove what is uncommitted" });
   }
   if (t.tempCommit) out.push({ kind: "temp", text: `a temporary commit ("${t.tempCommit.slice(0, 60)}")`, fix: "reword or squash the temporary commit" });
-  if (s.lastCheck && !s.lastCheck.ok) out.push({ kind: "check", text: lastCheckWords(s.lastCheck), fix: "fix what the check reports and run it again" });
+  if (s.lastCheck && !s.lastCheck.ok) out.push({ kind: "check", text: lastCheckWords(s.lastCheck), fix: s.lastCheck.unplaced ? "fix what the check reports and run it again in the branch's worktree (cd into it first)" : "fix what the check reports and run it again" });
   return out;
 }
+/** The same list under its older name. */
+export const landingBlockers = branchBlockers;
+
+/** Why a branch with work of its own isn't Ready to land (or Done), in a few plain lowercase words: the one thing that
+ *  keeps it, the first that holds of uncommitted files, a temporary commit, its own failing check, its drafts, a setup
+ *  dry run, and the mark (§chat.worktrees/ready-to-land). Pure. */
+export function notReadyWords(blockers: readonly LandingBlocker[], o: { marked: boolean; docs?: "unfit" | "pending"; setup?: boolean }): string | undefined {
+  const first = blockers[0];
+  if (first?.kind === "uncommitted") return first.text;
+  if (first?.kind === "temp") return first.text;
+  if (first?.kind === "check") return first.text.replace(/^this chat's last /, "its chat's last ");
+  if (o.docs === "unfit") return "its spec drafts don't fit";
+  if (o.docs === "pending") return "Sova is still trying its spec drafts";
+  if (o.setup) return "its setup change needs a dry run";
+  if (!o.marked) return NOT_MARKED;
+  return undefined;
+}
+/** The one reason a branch whose facts hold isn't Ready to land: its chat hasn't marked it. */
+export const NOT_MARKED = "its chat hasn't marked it done";
 
 /** The wake Sova sends a finished session whose branch can't be approved for landing yet (§chat.worktrees/ready-to-land),
     marked as the merge queue's (MERGE_QUEUE_SENT_PREFIX), never drawn as the user's message.
@@ -146,6 +163,17 @@ export function blockedNoteText(branch: string, commit: string, blockers: readon
   // A conflict is no blocker and never the chat's to resolve before the Land: the merge thread judges it in line.
   const also = conflicts?.files ? ` It also conflicts with ${conflicts.base} in ${plural(conflicts.files, "file")}: don't resolve them yourself; once the user presses Land, the merge thread judges them.` : "";
   return `${MERGE_QUEUE_SENT_PREFIX} ${branch} is finished at ${commit.slice(0, 7)}, but it can't be queued to land yet: ${list}. On ${branch}, ${fixes}. Fix that; once nothing blocks it, the user presses Land (or types "land it" in this chat, which you record with the worktree tool's land action).${also} Nothing has been landed or approved yet.`;
+}
+
+/** A reply that tells the user to press Land or type "land it" (§chat.worktrees/ready-to-land, q5): a plain wording
+ *  check, never a model's. Pure. */
+const TELLS_LAND = /\bpress(?:es|ing)?\s+(?:the\s+)?[*_`"“']*land\b|\bclick(?:s|ing)?\s+(?:the\s+)?[*_`"“']*land\b|\b(?:type|say|send)s?\s+[*_`"“']*land it\b|["“'`]land it["”'`]/i;
+export const tellsToLand = (reply: string): boolean => TELLS_LAND.test(reply);
+
+/** Sova's reminder to a chat that told the user to land a branch it hasn't marked done (q5), once per head commit,
+ *  marked as the merge queue's (MERGE_QUEUE_SENT_PREFIX). */
+export function markReminderText(branch: string, commit: string, path: string): string {
+  return `${MERGE_QUEUE_SENT_PREFIX} Your reply tells the user they can land ${branch}, but you haven't marked it done at ${commit.slice(0, 7)}, so Sova doesn't show it as Ready to land. If its work is finished and committed, mark it with the worktree tool: action done, path ${path} (add unchecked: "…" for anything you didn't verify). If it isn't finished, tell the user so instead. Marking it approves nothing: Land stays the user's.`;
 }
 
 /**
@@ -162,9 +190,9 @@ export function newestBlockedOf(t: WorktreeReadiness | undefined, tip: string): 
   }
   if (t.state === "ready" || t.state === "waiting-approval") {
     if (t.dirtyCount) return `${plural(t.dirtyCount, "uncommitted file")} in its folder: commit or remove them first`;
-    return "its chat hasn't said the work is finished";
+    return t.notReady ?? NOT_MARKED;
   }
-  return t.why ?? t.reason;
+  return t.notReady ?? t.why ?? t.reason;
 }
 
 /** newestBlockedOf for a worktree, from its owning chat's last reading (never a fresh read). No owner, an archived one,
@@ -207,13 +235,13 @@ const docsOf = (p: DocsPreview, extra: Partial<WorktreeLandingDocs> = {}): Workt
 });
 
 /**
- * A tree's landing, or undefined. `held`: the store says this head was Ready to land already. Drafts don't block it:
- * they land with it, once Sova's try says they would (until then the head isn't Ready to land yet); drafts that
- * wouldn't make it Landing specs. Drafts changed since the user approved the branch are the merge queue's to catch. Pure.
+ * A tree's landing, or undefined: only for a branch its chat marked done (`marked`: at this head, or carried across
+ * catch-up merges) whose own facts hold. Drafts don't block it: they land with it, once Sova's try says they would
+ * (until then the head isn't Ready to land yet); drafts that wouldn't make it Landing specs. Drafts changed since the
+ * user approved the branch are the merge queue's to catch. Pure.
  */
-export function landingOf(t: LandingTree, state: ReadinessState, finished: Finished, held: boolean, docs?: LandingDocs, specsWhy?: string): WorktreeLanding | undefined {
-  if (!landingLive(t, state)) return undefined;
-  if (!held && finished === "no") return undefined;
+export function landingOf(t: LandingTree, s: LandingSession, marked: boolean, docs?: LandingDocs, specsWhy?: string): WorktreeLanding | undefined {
+  if (!marked || !factsHold(t, s)) return undefined;
   const commit = t.head!;
   if (!docs?.drafts.length) return { state: "ready", commit };
   const drafts = [...docs.drafts];
@@ -234,40 +262,53 @@ export function landingReason(l: WorktreeLanding, ahead?: number): string {
   return ["Landing specs", what, ...(l.specsWhy ? [`can't land them: ${l.specsWhy}`] : [])].join(" · ");
 }
 
-/** Whether one turn outcome says the last reply's work is finished (§chat.worktrees/ready-to-land): it is
-    that reply's, and it did what was asked, or it waits only for the go-ahead to land, merge, push or
-    restart, from the user or a teammate. Pure. */
-export function finishedFromOutcome(rec: TurnOutcomeRecord | undefined, lastReplyId: string | undefined): "yes" | "no" {
-  if (!rec || !lastReplyId || rec.turnId !== lastReplyId) return "no";
-  if (rec.outcome === "did-what-was-asked") return "yes";
-  const waits = rec.outcome === "waiting-on-user" || rec.outcome === "waiting-on-team";
-  return waits && rec.askKind === "restart-or-merge-go" ? "yes" : "no";
+/** The reason line of a branch marked done where the merge queue doesn't serve the repo (or is switched off): "Done ·
+ *  checks passed · 3 commits ahead". */
+export function doneReason(ahead?: number, why?: string): string {
+  const parts = ["Done", ...(why ? why.split(" · ") : [])];
+  if (ahead) parts.splice(2, 0, `${ahead} commit${ahead === 1 ? "" : "s"} ahead`);
+  return parts.join(" · ");
 }
 
-/** Whether a session's turns get an outcome at all, and the last reply's: the default `finished`. */
-export function finishedOf(sessionId: string, cwd: string, lastReplyId: string | undefined): Finished {
-  const settings = readDecisionSettings();
-  if (!settings.features.attention || !settings.jev.enabled || isExcluded(settings, cwd)) return "off";
-  if (!lastReplyId) return "no";
-  return finishedFromOutcome(latestOutcome(sessionId), lastReplyId);
+/**
+ * The tool's answer at mark time (§chat.worktrees/tool, `done`): Ready to land with the user's Land (queue on), Done (no
+ * queue), or what of the branch's own still keeps it, each with its fix. Branch facts only. Pure.
+ */
+export function markAnswerText(a: { branch: string; commit: string; served: boolean; landing?: WorktreeLanding; blockers: readonly LandingBlocker[]; notReady?: string; unchecked?: string }): { state: "ready" | "done" | "blocked"; text: string } {
+  const at = `${a.branch} at ${a.commit.slice(0, 7)}`;
+  const note = a.unchecked ? ` Its row says what you didn't check: "${a.unchecked}".` : "";
+  if (a.served && a.landing?.state === "ready")
+    return { state: "ready", text: `Marked ${at} done. It reads Ready to land: the user lands it with Land, or by typing "land it" here (record that with the worktree tool's land action). The mark approves nothing.${note} A new commit of real work takes the mark back; mark it again when that work is finished, or take it back with the undone action if you find a problem.` };
+  if (!a.served && !a.notReady && !a.blockers.length)
+    return { state: "done", text: `Marked ${at} done. No merge queue serves this repo (or it is switched off), so it reads Done, with no Land: when the user asks, merge it with the worktree tool's merge action.${note} A new commit of real work takes the mark back.` };
+  const what = a.blockers.length ? `${a.blockers.map((b) => b.text).join(", ")}. On ${a.branch}, ${a.blockers.map((b) => b.fix).join("; ")}` : a.notReady === "Sova is still trying its spec drafts" ? "Sova is still trying its spec drafts the way the landing will; its row shows the answer, and Sova tells you if they don't fit" : `${a.notReady ?? "Sova can't read it yet"}`;
+  return { state: "blocked", text: `Marked ${at} done, but it isn't ${a.served ? "Ready to land" : "Done"} yet: ${what}. Fix that and the mark stands (a fix that is a new commit of real work takes it back: mark it done again then). Nothing has been landed or approved.${note}` };
 }
 
 // ---- the store ------------------------------------------------------------------------------------
 
-export interface HeldLanding {
+/** The chat's mark that a branch's work is finished (§chat.worktrees/ready-to-land). */
+export interface DoneMark {
   branch: string;
+  /** The commit it was marked at. */
   commit: string;
-  /** ms epoch it was first Ready to land. */
+  /** ms epoch it was marked. */
   at: number;
+  /** What the chat didn't verify, one short line. */
+  unchecked?: string;
   /** Sova told the session its drafts wouldn't land at this commit. */
   nudged?: true;
 }
+/** The older name: a held Ready to land commit, read as a mark. */
+export type HeldLanding = DoneMark;
 
 interface StoreFile {
   v: 1;
-  trees: Record<string, HeldLanding>;
+  trees: Record<string, DoneMark & { explicit?: true; nudgedAt?: string }>;
   /** Per session and tree, the head commit Sova last told the session what blocks its landing at. */
   told?: Record<string, string>;
+  /** Per session and tree, the head commit Sova last reminded the session to mark (q5). */
+  reminded?: Record<string, string>;
   /** The merge queue's requests Sova made of a finished branch's chat before any Land (its drafts that don't fit, what
    *  blocks it), by request id, and the chat's answer (merge.respond). */
   asks?: Record<string, LooseRequest>;
@@ -294,14 +335,20 @@ function load(file: string): StoreFile {
   try {
     const raw = JSON.parse(readFileSync(file, "utf8")) as { v?: unknown; trees?: unknown };
     if (raw?.v !== 1 || !raw.trees || typeof raw.trees !== "object") return { v: 1, trees: {} };
-    const trees: Record<string, HeldLanding> = {};
-    for (const [k, v] of Object.entries(raw.trees as Record<string, Partial<HeldLanding>>)) {
+    // Every record is a mark: an older file's held Ready to land commits (no `explicit`) read as marks at that commit.
+    const trees: StoreFile["trees"] = {};
+    for (const [k, v] of Object.entries(raw.trees as Record<string, Partial<DoneMark> & { explicit?: unknown; nudgedAt?: unknown }>)) {
       if (typeof v?.branch !== "string" || typeof v.commit !== "string" || !SHA.test(v.commit) || typeof v.at !== "number") continue;
-      trees[k] = { branch: v.branch, commit: v.commit, at: v.at, ...(v.nudged === true ? { nudged: true as const } : {}) };
+      const unchecked = typeof v.unchecked === "string" && v.unchecked.trim() ? v.unchecked.slice(0, 300) : undefined;
+      trees[k] = { branch: v.branch, commit: v.commit, at: v.at, ...(unchecked ? { unchecked } : {}), ...(v.nudged === true ? { nudged: true as const } : {}), ...(typeof v.nudgedAt === "string" && SHA.test(v.nudgedAt) ? { nudgedAt: v.nudgedAt } : {}), ...(v.explicit === true ? { explicit: true as const } : {}) };
     }
-    const told: Record<string, string> = {};
-    const rawTold = (raw as { told?: unknown }).told;
-    if (rawTold && typeof rawTold === "object") for (const [k, v] of Object.entries(rawTold as Record<string, unknown>)) if (typeof v === "string" && SHA.test(v)) told[k] = v;
+    const shas = (o: unknown): Record<string, string> => {
+      const out: Record<string, string> = {};
+      if (o && typeof o === "object") for (const [k, v] of Object.entries(o as Record<string, unknown>)) if (typeof v === "string" && SHA.test(v)) out[k] = v;
+      return out;
+    };
+    const told = shas((raw as { told?: unknown }).told);
+    const reminded = shas((raw as { reminded?: unknown }).reminded);
     const asks: Record<string, LooseRequest> = {};
     const rawAsks = (raw as { asks?: unknown }).asks;
     if (rawAsks && typeof rawAsks === "object")
@@ -310,7 +357,7 @@ function load(file: string): StoreFile {
         const a = v.answer;
         asks[k] = { session: v.session, path: v.path, commit: v.commit, kind: v.kind, at: v.at, ...(typeof v.to === "string" ? { to: v.to } : {}), ...(a && typeof a.text === "string" && typeof a.at === "number" && (a.kind === "fixed" || a.kind === "needs-you" || a.kind === "cant") ? { answer: { kind: a.kind, text: a.text, at: a.at } } : {}) };
       }
-    return { v: 1, trees, ...(Object.keys(told).length ? { told } : {}), ...(Object.keys(asks).length ? { asks } : {}) };
+    return { v: 1, trees, ...(Object.keys(told).length ? { told } : {}), ...(Object.keys(reminded).length ? { reminded } : {}), ...(Object.keys(asks).length ? { asks } : {}) };
   } catch {
     return { v: 1, trees: {} };
   }
@@ -319,25 +366,34 @@ function load(file: string): StoreFile {
 function save(file: string, data: StoreFile): void {
   try {
     mkdirSync(dirname(file), { recursive: true });
-    const tmp = `${file}.${process.pid}.tmp`;
-    writeFileSync(tmp, JSON.stringify(data));
-    renameSync(tmp, file);
+    writeJsonStore(file, data);
   } catch (err) {
     console.warn("[ready-to-land] write failed:", err instanceof Error ? err.message : String(err));
   }
 }
 
+/** Keep `commit` as the newest one of a per-tree once-only map (the newest 500 trees); false when it was already. */
+function once(map: Record<string, string> | undefined, k: string, commit: string): Record<string, string> | null {
+  if (map?.[k] === commit) return null;
+  return Object.fromEntries(Object.entries({ ...(map ?? {}), [k]: commit }).slice(-500));
+}
+
 export interface LandingStore {
-  /** The commit held Ready to land for this session's tree, if any. */
-  held(sessionId: string, path: string): HeldLanding | undefined;
-  /** Keep this commit Ready to land (a different commit replaces it). */
-  hold(sessionId: string, path: string, rec: Omit<HeldLanding, "nudged">): void;
-  /** Forget it: the head moved, or the branch landed. */
+  /** The chat's mark on this session's tree, if any (at whatever commit it was set). */
+  mark(sessionId: string, path: string): DoneMark | undefined;
+  /** Mark it done at this commit (a re-mark replaces the commit, the time and the "not checked" line). */
+  setMark(sessionId: string, path: string, rec: { branch: string; commit: string; at: number; unchecked?: string }): void;
+  /** Take the mark back (the chat's undone, a real-work commit, a landing). False when there was none. */
+  clearMark(sessionId: string, path: string): boolean;
+  /** The older names of mark / clearMark. */
+  held(sessionId: string, path: string): DoneMark | undefined;
   drop(sessionId: string, path: string): void;
   /** Mark that Sova told the session its drafts wouldn't land at this commit; false when it already had. */
   nudge(sessionId: string, path: string, commit: string): boolean;
   /** Mark that Sova told the session what blocks its landing at this commit; false when it already had. */
   tell(sessionId: string, path: string, commit: string): boolean;
+  /** Mark that Sova reminded the session to mark this commit done (q5); false when it already had. */
+  remind(sessionId: string, path: string, commit: string): boolean;
   /** Record a request Sova made of the session before any Land (its id, from the chat queue). */
   asked(sessionId: string, path: string, commit: string, id: string, kind: LooseRequest["kind"]): void;
   /** The request `id`, if it is one of these. */
@@ -352,37 +408,56 @@ export interface LandingStore {
 
 /** The file store (tests pass their own file). */
 export function fileLandingStore(file: () => string = readyToLandFile): LandingStore {
+  const mark = (sid: string, path: string): DoneMark | undefined => {
+    const r = load(file()).trees[keyOf(sid, path)];
+    if (!r) return undefined;
+    const { explicit: _e, nudgedAt: _n, ...rest } = r as DoneMark & { explicit?: true; nudgedAt?: string };
+    return rest;
+  };
+  const clearMark = (sid: string, path: string): boolean => {
+    const d = load(file());
+    const k = keyOf(sid, path);
+    if (!d.trees[k]) return false;
+    delete d.trees[k];
+    save(file(), d);
+    return true;
+  };
   return {
-    held: (sid, path) => load(file()).trees[keyOf(sid, path)],
-    hold(sid, path, rec) {
+    mark,
+    held: mark,
+    setMark(sid, path, rec) {
       const d = load(file());
-      const k = keyOf(sid, path);
-      if (d.trees[k]?.commit === rec.commit) return;
-      d.trees[k] = { branch: rec.branch, commit: rec.commit, at: rec.at };
-      save(file(), d);
+      d.trees[keyOf(sid, path)] = { branch: rec.branch, commit: rec.commit, at: rec.at, ...(rec.unchecked ? { unchecked: rec.unchecked.slice(0, 300) } : {}), explicit: true };
+      // A mark the chat asked for that can't be kept is said, never assumed (the route answers the write's error).
+      mkdirSync(dirname(file()), { recursive: true });
+      writeJsonStore(file(), d);
     },
-    drop(sid, path) {
-      const d = load(file());
-      const k = keyOf(sid, path);
-      if (!d.trees[k]) return;
-      delete d.trees[k];
-      save(file(), d);
-    },
+    clearMark,
+    drop: (sid, path) => void clearMark(sid, path),
     nudge(sid, path, commit) {
       const d = load(file());
-      const rec = d.trees[keyOf(sid, path)];
-      if (!rec || rec.commit !== commit || rec.nudged) return false;
-      rec.nudged = true;
+      const rec = d.trees[keyOf(sid, path)] as (DoneMark & { nudgedAt?: string }) | undefined;
+      // Once per head the drafts were tried at (a mark carried across a catch-up merge is nudged at its new head).
+      if (!rec || rec.nudgedAt === commit || (rec.nudged && rec.commit === commit)) return false;
+      rec.nudgedAt = commit;
+      delete rec.nudged;
       save(file(), d);
       return true;
     },
     tell(sid, path, commit) {
       const d = load(file());
-      const k = keyOf(sid, path);
-      if (d.told?.[k] === commit) return false;
       // Kept for the newest 500 trees: a told commit only ever stops a repeat.
-      const told = Object.entries({ ...(d.told ?? {}), [k]: commit }).slice(-500);
-      d.told = Object.fromEntries(told);
+      const told = once(d.told, keyOf(sid, path), commit);
+      if (!told) return false;
+      d.told = told;
+      save(file(), d);
+      return true;
+    },
+    remind(sid, path, commit) {
+      const d = load(file());
+      const reminded = once(d.reminded, keyOf(sid, path), commit);
+      if (!reminded) return false;
+      d.reminded = reminded;
       save(file(), d);
       return true;
     },

@@ -1049,6 +1049,16 @@ export async function startMergeQueue(
       const c = read?.lastCheck;
       return c && !c.ok ? lastCheckWords(c) : null;
     },
+    // A Ready row's chat mark and why it isn't Ready to land: its owning chat's last readiness reading (never a fresh read).
+    treeReading: async (worktree) => {
+      const [{ listedSession }, { readinessReading }] = await Promise.all([import("../sessions-index"), import("../merge-readiness")]);
+      const owner = await worktreeOwnerOf(worktree).catch(() => null);
+      if (!owner || owner.archived) return undefined;
+      const path = (await listedSession(owner.session))?.path;
+      const reading = path ? readinessReading(path) : null;
+      const t = reading?.known ? reading.value?.trees.find((x) => x.path === canonical(worktree)) : undefined;
+      return t ? { ...(t.mark ? { mark: t.mark } : {}), ...(t.notReady ? { notReady: t.notReady } : {}), ...(t.landing ? { landingCommit: t.landing.commit } : {}) } : undefined;
+    },
     newestReading: async (worktree, tip) => {
       const [{ listedSession }, { readinessReading }, { newestReadingOf }] = await Promise.all([import("../sessions-index"), import("../merge-readiness"), import("../ready-to-land")]);
       return newestReadingOf(worktree, tip, { owner: worktreeOwnerOf, pathOf: async (id) => (await listedSession(id))?.path, reading: readinessReading, canonical });
@@ -1231,6 +1241,24 @@ export async function startMergeQueue(
         .then((p) => (p.state === "ok" && p.git && servedNow.has(servedKey(p.root)) ? sweep?.poke(servedRootsNow.find((r) => servedKey(r) === servedKey(p.root)) ?? p.root) : undefined))
         .catch(() => {}),
   });
+  // A chat's mark (or what keeps its branch) moved: its served projects' Ready lists show it at once (§app.merge-queue/view).
+  {
+    const { onReadinessMoved, readinessReading } = await import("../merge-readiness");
+    const { linkedCheckoutOf } = await import("../worktrees");
+    const markKeys = new Map<string, string>();
+    onReadinessMoved((path) => {
+      const r = readinessReading(path);
+      if (!r.known) return;
+      const trees = r.value?.trees ?? [];
+      const key = JSON.stringify(trees.map((t) => [t.path, t.mark?.commit ?? "", t.mark?.unchecked ?? "", t.notReady ?? ""]));
+      if (markKeys.get(path) === key) return;
+      markKeys.delete(path);
+      markKeys.set(path, key);
+      if (markKeys.size > 2000) markKeys.delete(markKeys.keys().next().value!);
+      const roots = new Set(trees.map((t) => linkedCheckoutOf(t.path)).filter((x): x is string => !!x));
+      for (const root of roots) void q.peek(root)?.then((x) => x?.republish()).catch(() => {});
+    });
+  }
   // Every branch on a served project's Ready list gets its bullets once its chat is idle; its first pass is the
   // backfill. Never started by a view or a page read.
   sweep = new SummarySweep({

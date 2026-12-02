@@ -1339,6 +1339,10 @@ export interface MergeReady {
   rehearsal?: true;
   /** A setup branch: its dry run at this commit (Land runs it first when it hasn't passed). Additive. */
   dryRun?: BranchDryRun;
+  /** Its chat's done mark, while it holds for this commit (WorktreeReadiness.mark): marked rows are listed first. Additive. */
+  mark?: { commit: string; at: number; unchecked?: string };
+  /** Why it isn't Ready to land, as its chat's last reading says (WorktreeReadiness.notReady). Additive. */
+  notReady?: string;
 }
 
 /** SessionWorktreeInfo.mergeStats: the branch against the target, for the row's "N commits · +a −r". */

@@ -192,6 +192,12 @@ describe("the chat's landing lines (per turn, per repo)", () => {
     assert.doesNotMatch(unservedLine("/r/x"), /merge queue's|Land\b/);
     assert.match(unservedLine("/r/x"), /Never ask the user to land or merge/);
     assert.match(unservedLine("/r/x"), /the branch and its commits/);
+    // Both kinds tell the chat to mark a finished branch done, and to take the mark back on a problem.
+    for (const line of [servedLine("/r/x", "master"), unservedLine("/r/x")]) {
+      assert.match(line, /finished and committed, mark it done with worktree done/);
+      assert.match(line, /if you find a problem after, take the mark back with worktree undone/);
+    }
+    assert.ok(servedLine("/r/x", "master").indexOf("worktree done") < servedLine("/r/x", "master").indexOf("press Land"), "marked before the user hears they can land");
   });
 });
 

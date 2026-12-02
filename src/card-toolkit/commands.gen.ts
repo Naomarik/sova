@@ -61,6 +61,7 @@ export type CommandId =
   | "session.worktree.retirement"
   | "session.worktree.remove"
   | "session.worktree.restore"
+  | "session.worktree.mark"
   | "session.diff.summary"
   | "session.job.list"
   | "session.job.stop"
@@ -734,6 +735,19 @@ export interface CommandParams {
     "branch": string;
     /** Its recorded last commit */
     "tip": string;
+  };
+  /** A chat marks its own branch done at its head commit, or takes the mark back, as the worktree tool's done and undone do: only the chat that owns the branch, by its own key. The mark approves nothing; Land stays the user's. (changes something; needs the card's owner trusted) */
+  "session.worktree.mark": {
+    /** done or undone */
+    "action": "done" | "undone";
+    /** The worktree's folder */
+    "path": string;
+    /** The branch's name */
+    "branch": string;
+    /** The full head commit the chat read */
+    "commit": string;
+    /** done: what the chat didn't verify, one line */
+    "unchecked"?: string;
   };
   /** The files a session's worktree, commit, merge or dirty folder changed, as the changes viewer lists them. (only looks; needs the card's owner trusted) */
   "session.diff.summary": {
@@ -5236,6 +5250,7 @@ export const COMMAND_EFFECTS: Record<CommandId, "looks" | "changes"> = {
   "session.worktree.retirement": "looks",
   "session.worktree.remove": "changes",
   "session.worktree.restore": "changes",
+  "session.worktree.mark": "changes",
   "session.diff.summary": "looks",
   "session.job.list": "looks",
   "session.job.stop": "changes",

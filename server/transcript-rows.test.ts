@@ -344,3 +344,17 @@ describe("view=light", () => {
     assert.deepEqual(img?.images, [""], "an image stays, without its bytes");
   });
 });
+
+describe("the Slim tools setting's folded agent and team calls", () => {
+  const call = (id: string, name: string, args: unknown) =>
+    normalizeEntries([{ type: "message", id, timestamp: T, message: { role: "assistant", content: [{ type: "toolCall", id: `c${id}`, name, arguments: args }], stopReason: "toolUse", timestamp: 0 } } as never]).find((r: TranscriptItem) => r.kind === "tool-call");
+
+  test("a spawn or a team creation says so on its row (the Timeline's marker); other ops and today's tools don't add it", () => {
+    const spawn = call("1", "agent_ops", { op: "spawn", name: "scout", prompt: "look" });
+    assert.deepEqual([spawn?.tool?.spawn, spawn?.tool?.spawnOf, spawn?.tool?.summary], ["scout", "agent", "spawn · scout"]);
+    assert.equal(call("2", "team_ops", { op: "create", name: "Alpha", objective: "o", members: [] })?.tool?.spawnOf, "team");
+    assert.equal(call("3", "agent_ops", { op: "wait" })?.tool?.spawnOf, undefined);
+    const today = call("4", "agent_spawn", { name: "scout", prompt: "look" });
+    assert.deepEqual([today?.tool?.spawn, today?.tool?.spawnOf], ["scout", undefined], "agent_spawn's row as before");
+  });
+});

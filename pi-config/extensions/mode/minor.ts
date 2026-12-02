@@ -3,6 +3,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { AlignEagerness, AlignStyle } from "./align-settings.ts";
+import type { SlimTools } from "./slim-tools.ts";
 
 export type MinorMode = "align" | "spec" | "vis" | "memory";
 
@@ -131,8 +132,10 @@ export const ALIGN_TRIGGER_PARAGRAPHS: Record<AlignEagerness, string> = {
 	careful: `${ALIGN_TRIGGER_LEAD} (Careful): ask yourself one thing about the user's message: what do they want to be different when this is done? If it is the product (how it looks, behaves or is built), the message is a change request, however it is phrased. If they want to know or understand something and the product can stay as it is, it is a question: answer it in your reply, never with an alignment, however much work the answer took. An investigation into something broken or lacking is the first step of a change request: its findings go on an alignment card, never into a plan written in your reply. When you can't tell which the message is, open the alignment anyway. Ask a clarifying question first only when the message can't be planned without one. A request you already read clearly gets the alignment the work needs, with only the questions that would change it; never a second alignment just to confirm your reading.`,
 };
 
-/** The align block, for the given Eagerness (Eager by default): only its trigger paragraph varies. */
-export function alignInstructions(eagerness: AlignEagerness = "eager"): string {
+/** The align block, for the given Eagerness (Eager by default): only its trigger paragraph varies. `slim`: the Slim
+    tools form; `fold` says each thing once (alignInstructionsFold), every other value is today's block. */
+export function alignInstructions(eagerness: AlignEagerness = "eager", slim: SlimTools = "off"): string {
+	if (slim === "fold") return alignInstructionsFold(eagerness);
 	return `# Minor mode: align
 
 Align with the user on what to build before you build it, and record every alignment with the \`align\` tool. ${ALIGN_TRIGGER_SHARED} The next paragraph says which prompts those are; any other prompt is conversation, answered in your reply.
@@ -150,6 +153,31 @@ On a change request, do this first:
 Nothing is built, edited or handed to implementation workers until the user has confirmed an alignment and it is set implementing, unless the user told you to skip alignment or the request is exempt. Exempt: explicit commands to run, trivial one-line changes the user pointed at, and a follow-up that plainly confirms, which means only an answer to an existing alignment card or the go-ahead for a command to run. A "go", "yes", "do it" or "fix it" to anything you sketched in chat (a plan, a fix, options in prose) is a change request, never a confirmation: it opens an alignment first, never the build. When you act on a work request you judge exempt, record that with align exempt and a reason first; conversation needs nothing.
 
 Several alignments can be open at once, one per concern: each has its own id (al_N), and question ids (qN) never change. Name the alignment (doc) in every call while more than one is open. Before each of your turns the open alignments are listed for you in a hidden note.`;
+}
+
+/**
+ * The Slim tools `fold` form's align block: today's steps and rules, each said once. Step 3 names only what to ask (the
+ * align tool's schema describes each field); the exempt paragraph drops what the trigger sentence already says; naming
+ * the doc while several are open is the tool's call rule.
+ */
+function alignInstructionsFold(eagerness: AlignEagerness): string {
+	return `# Minor mode: align
+
+Align with the user on what to build before you build it, and record every alignment with the \`align\` tool. ${ALIGN_TRIGGER_SHARED} The next paragraph says which prompts those are; any other prompt is conversation, answered in your reply.
+
+${ALIGN_TRIGGER_PARAGRAPHS[eagerness]}
+
+On a change request, do this first:
+1. Mark the run: call \`align\` with {"op": "change_request"} before anything else in that run (alone, or as the first op of your first align call).
+2. Investigate the codebase and context behind the ask (in delegate mode, through a planning worker as the delegate block says): the real constraints, existing patterns, and affected surfaces.
+3. Record the alignment with \`align\` create (or import, for a planning worker's file), with only the questions that would materially change the work (architecture, UX, scope, trade-offs).
+4. Never write an alignment as reply text (no plan, open questions or decisions in prose): the user reads its card. Reply in a sentence or two naming it (its id) and what you need from the user.
+5. Stop and wait. The user answers in chat, often by question id ("q2: yes", "your recs") or by number and option letter ("3a" is q3's option a: decide it with that option's label). Record each answer they gave with decide (in their words), accept only the questions they told you to take your recommendation on (accept_all only when they said it for every open one), and leave the rest open; do it together with any other change, in one call. Change an alignment only through its ops, never by creating it again, and never re-ask a settled question.
+6. When the user confirms or says to go ahead, set status implementing before you build. A go-ahead with questions still open takes your recommendations for them: accept_all (or drop_question what no longer applies) earlier in the same call. An answer to only some questions is not a go-ahead: record it and leave the rest open. Set status done when the work is finished and verified, or drop_alignment with a reason if it is abandoned.
+
+Nothing is built, edited or handed to implementation workers before the alignment is set implementing, unless the user told you to skip alignment or the request is exempt: explicit commands to run, trivial one-line changes the user pointed at, and a follow-up that only answers an existing alignment card or okays a command to run. Record a work request you judge exempt with align exempt and a reason first; conversation needs nothing.
+
+Several alignments can be open at once, one per concern, each with its own id (al_N); question ids never change. Before each of your turns the open alignments are listed for you in a hidden note.`;
 }
 
 /** The align block at the default Eagerness (Eager), with no style or Visuals paragraph. */
@@ -170,6 +198,9 @@ export const ALIGN_STYLE_PARAGRAPHS: Record<AlignStyle, string | undefined> = {
  * (§chat.alignment/visuals). Its words never depend on the style, so it never changes mid-session.
  */
 export const ALIGN_VISUALS_PARAGRAPH = `Visuals: a question, or the alignment itself, can carry a visual {kind, source} on the card (exactly what a \`vis\` fence would hold; at most 3 per alignment; never a vis fence in your reply). Draw one where it explains faster than words: a wireframe for a simple screen or a flow across screens; an html prototype for a screen beyond a simple one (look and feel, panes side by side, an editor in a dialog, a dense desktop layout); a flow, state or steps for a change in behaviour. Before the first visual of each kind, call vis_guide with that kind. In the Project manager writing style never use the code, tree or layers kinds.`;
+/** `fold`'s Visuals paragraph: the drawing's rules said once (fold's align schema leaves them out); the html prototype's
+    detail is the vis block's. */
+export const ALIGN_VISUALS_PARAGRAPH_FOLD = `Visuals: a question, or the alignment itself, can carry a visual {kind, source} on the card (exactly what a \`vis\` fence would hold; at most 3 per alignment; never a vis fence in your reply). Draw one only where it explains faster than words: a wireframe for a simple screen or a flow across screens; html for a screen beyond a simple one; a flow, state or steps for a change in behaviour. Before the first visual of each kind, call vis_guide with that kind. In the Project manager writing style never use the code, tree or layers kinds.`;
 
 /**
  * The vis guide's files as a worker can read them (it has no vis_guide): `shared.md`, then `<kind>.md`.
@@ -184,9 +215,14 @@ export interface AlignPromptOptions {
 	visuals: boolean;
 }
 
-/** The align block as the prompt carries it: the Eagerness's block (alignInstructions), then the style's paragraph, then Visuals'. */
-export function buildAlignPrompt(options: AlignPromptOptions = { style: "default", visuals: false }): string {
-	return [alignInstructions(options.eagerness), ALIGN_STYLE_PARAGRAPHS[options.style], options.visuals ? ALIGN_VISUALS_PARAGRAPH : undefined].filter(Boolean).join("\n\n");
+/**
+ * The align block as the prompt carries it: the Eagerness's block (alignInstructions), then the style's paragraph, then Visuals'.
+ * `slim`: the Slim tools form; `fold` says each thing once (alignInstructionsFold, ALIGN_VISUALS_PARAGRAPH_FOLD); `off` is
+ * exactly today's block.
+ */
+export function buildAlignPrompt(options: AlignPromptOptions = { style: "default", visuals: false }, slim: SlimTools = "off"): string {
+	const visuals = options.visuals ? (slim === "fold" ? ALIGN_VISUALS_PARAGRAPH_FOLD : ALIGN_VISUALS_PARAGRAPH) : undefined;
+	return [alignInstructions(options.eagerness, slim), ALIGN_STYLE_PARAGRAPHS[options.style], visuals].filter(Boolean).join("\n\n");
 }
 
 /**
@@ -213,6 +249,15 @@ export const SPEC_INSTRUCTIONS = readFileSync(new URL("./spec-mode.md", import.m
  * literal). Pi's bash tool always runs bash, and each call is a fresh shell.
  */
 export const SPEC_CORE_SHELL = specCoreShell(SPEC_INSTRUCTIONS);
+
+/** The spec reads, as spec-mode.md lists them for the shell. */
+const SPEC_READS_SHELL = "`node \"$core/sova-spec.mjs\" <command> --root <project root> --json` only reads: `where <path|name|topic words>`, `map`, `toc '<§id>' --dir out|in|down|up|mentions`, `read '<§id>' [--whole] [--no-frame]`, `impact '<§id>' [--near]`; `--cursor <next>` continues a page. A `spec` tool, if offered, runs these same reads without a shell.";
+/** The Slim tools `fold` spec block: the `spec` tool (every ordinary chat has it, server/spec-coding-tool.ts) lists the
+    reads' fields; the shell line stays for a shell. */
+export const SPEC_INSTRUCTIONS_FOLD = SPEC_INSTRUCTIONS.replace(
+	SPEC_READS_SHELL,
+	"The `spec` tool runs the reads (where, map, toc, read, impact; its schema gives their fields); `node \"$core/sova-spec.mjs\" <read> --root <project root> --json` runs the same in a shell.",
+);
 
 function specCoreShell(text: string): string {
 	const fences = text.match(/^```sh$/gm)?.length ?? 0;
@@ -297,9 +342,22 @@ const MINOR_INSTRUCTIONS: Record<MinorMode, string> = {
 	memory: "",
 };
 
-/** One minor mode's block; align's carries its style and Visuals paragraphs (buildAlignPrompt). */
-export function buildMinorPrompt(mode: MinorMode, align?: AlignPromptOptions): string {
-	return mode === "align" ? buildAlignPrompt(align) : MINOR_INSTRUCTIONS[mode];
+/**
+ * One minor mode's block; align's carries its style and Visuals paragraphs (buildAlignPrompt). `slim`: the chat's Slim tools
+ * form; `off` (the default) is today's block for every mode.
+ */
+export function buildMinorPrompt(mode: MinorMode, align?: AlignPromptOptions, slim: SlimTools = "off"): string {
+	if (mode === "spec" && slim === "fold") return SPEC_INSTRUCTIONS_FOLD;
+	return mode === "align" ? buildAlignPrompt(align, slim) : mode === "vis" ? visInstructions(slim) : MINOR_INSTRUCTIONS[mode];
+}
+
+/** The tour kind line's list of its parts, which the `fold` form leaves to the tour guide. */
+const VIS_TOUR_PARTS = "; parts on demand: `tour-signin` (sign-in), `tour-sites` (sources, approval), `tour-sova` (Sova itself), `tour-sharing` (links, hand-offs)";
+
+/** The vis block: today's, or for the Slim tools `fold` form without the tour kind line's parts list (vis_guide's
+    tour guide names each part where it applies: "read tour-signin only when …"). */
+export function visInstructions(slim: SlimTools = "off"): string {
+	return slim === "fold" ? VIS_INSTRUCTIONS.replace(VIS_TOUR_PARTS, "") : VIS_INSTRUCTIONS;
 }
 
 /** Canonical order, deduped, unknown names dropped. */

@@ -23,6 +23,8 @@ import { approvedLeftover, LEFTOVER_CLICK_REFUSAL } from "../overseer-copies";
 import { findLeftovers, LEFTOVER_UNSUPPORTED, leftoverLine, stopLeftover, type LeftoverHost } from "./leftovers";
 import { registerInstanceNote, resultNote, sandboxedOf, sessionNote, type WorkerFlags } from "./note";
 import { readRegistry, registryFile } from "./store";
+import type { SlimTools } from "../../pi-config/extensions/mode/slim-tools.ts";
+import { sovaNamedKind } from "../../shared/fixed-names";
 
 /**
  * The verbs as tools (§app.project-services/callers), calling the engine in this process, never
@@ -432,12 +434,12 @@ export async function projectVerbsOffered(ctx: HookCtx, prompt?: string): Promis
 }
 
 /** The inline extension every ordinary hosted session gets (server/chat-manager.ts). */
-export function projectVerbsExtension(engine: () => ProjectEngine, workerFlags?: WorkerFlags) {
+export function projectVerbsExtension(engine: () => ProjectEngine, workerFlags?: WorkerFlags, slim: SlimTools = "off") {
   return {
     name: "sova-project-verbs",
     hidden: true,
     factory: (pi: PiExtensionAPI) => {
-      pi.registerTool(toPiTool(sessionVerbsTool(engine, workerFlags)));
+      pi.registerTool(toPiTool(slimSessionVerbs(sessionVerbsTool(engine, workerFlags), slim)));
       // Its own instances' ports, data and tests, as a hidden note (§app.project-services/instance-note).
       registerInstanceNote(pi, engine, ownCheckouts, workerFlags);
     },
@@ -490,6 +492,73 @@ export function sessionVerbsTool(engine: () => ProjectEngine, workerFlags?: Work
     return exec(id, params, signal, onUpdate, ctx);
   };
   return { ...t, execute: execute as unknown as Tool["execute"] };
+}
+
+// ---- the Slim tools form of an ordinary chat's tool -----------------------------------------------------
+
+/** The verbs an ordinary chat may call (the merger, releaser and deployer refuse it every other one): the Slim tools
+    forms list only these. Sova's own chats (the merge thread, its reviewers, the release chat) keep the whole tool. */
+export const ORDINARY_CHAT_VERBS: readonly string[] = [
+  ...VERBS.filter((v) => v !== "share"),
+  ...DEPLOY_READ_VERBS,
+  ...MERGE_READ_VERBS,
+  "merge.try",
+  "merge.stop-try",
+  "merge.respond",
+  ...RELEASE_READ_VERBS,
+];
+
+/** The params those verbs take (tool names), in the contract table's order. */
+const ORDINARY_CHAT_ROWS = new Set("project instance checkout branch from services restart lines keep_data resources ref select endpoint link target commit deploy entry run step checks answer request drafts choices text release".split(" "));
+
+/** `fold`'s description: what an ordinary chat may do, each verb once, nothing it would only be refused; the merge,
+    release and deploy verbs in one line (a merge queue request's note says how to answer it with merge.respond; their
+    params carry no prose). */
+export const ORDINARY_CHAT_VERBS_DESCRIPTION_FOLD =
+  "Run this project's services for your own worktree through Sova: never start servers by hand (no nohup/setsid loops). " +
+  "You may create/up/down/apply/test instances of your own worktrees (never the main checkout), reset or teardown instances you created, and read status/logs/doctor or conform for your project. " +
+  "Run tests with test {select: [...]} rather than by hand: it runs in your instance, against its own ports and data. " +
+  "Error busy: another verb is running on that instance; try again later. " +
+  "create: a worktree's instance (slot, ports, data); up: start and wait until ready (creates first); down: stop, keep data; apply: build + reload each running service; reset: fresh data; " +
+  "teardown: the only destructive verb (stops, deletes its data and share links, removes a worktree Sova cut; never the branch); test: the project's test command in that instance (error tests-failed when it fails). " +
+  "revoke {link} or {instance, endpoint?} ends share links. " +
+  "The deploy, merge and release verbs only read (status, logs, live, events, deploy.check), dry-run a branch (merge.try, merge.stop-try) or answer a merge queue request as its note says (merge.respond); you never ship, land, publish or ask for a deploy or release: say it in your report.";
+
+/** The params whose words `fold` drops: the merge, release, deploy and share verbs' (their notes and results say what they take). */
+const FOLD_PLAIN_ROWS = new Set("endpoint link target commit deploy release entry run step checks answer request drafts choices text".split(" "));
+
+/** `fold`'s words for a few kept params: shorter, or naming only the verbs the tool lists. */
+const FOLD_ROW_TEXT: Record<string, string> = {
+  project: "An absolute path inside the project (default: this session's).",
+  from: "create/up with a new branch: its start commit (default the main checkout's HEAD).",
+  ref: "conform: the branch or commit to prove (default the main checkout's HEAD).",
+  branch: "create/up: a branch; Sova adds a worktree for it (new branches start at `from`). merge.try: the branch to dry-run (default your own).",
+  select: "test: selectors appended to the project's test command (files, namespaces, test names); none runs the whole suite.",
+};
+
+/** The form of a main chat's `project_verbs`: Sova's own chats (the merge thread, its reviewers, the release chat, by
+    their Sova profile) keep the whole tool whatever the setting; every other chat takes the setting's form. */
+export function sessionVerbsForm(profile: Parameters<typeof sovaNamedKind>[0], slim: SlimTools): SlimTools {
+  return sovaNamedKind(profile) ? "off" : slim;
+}
+
+/**
+ * An ordinary chat's `project_verbs` in the Slim tools `fold` form (pi-config/extensions/mode/slim-tools.ts): the same
+ * tool, listing only the verbs it may call and the params they take. `off`: the spec as given, byte for byte. The chat's
+ * own process applies it (it knows the chat's profile): never to Sova's own chats, which keep the whole tool.
+ */
+export function slimSessionVerbs<T extends { description: string; parameters: unknown }>(spec: T, slim: SlimTools): T {
+  if (slim === "off") return spec;
+  const params = spec.parameters as { properties: Record<string, Record<string, unknown>> } & Record<string, unknown>;
+  const properties: Record<string, unknown> = { verb: { ...params.properties.verb, enum: [...ORDINARY_CHAT_VERBS] } };
+  for (const [key, schema] of Object.entries(params.properties)) {
+    if (key === "verb" || !ORDINARY_CHAT_ROWS.has(key)) continue;
+    if (FOLD_PLAIN_ROWS.has(key)) {
+      const { description: _words, ...plain } = schema;
+      properties[key] = plain;
+    } else properties[key] = FOLD_ROW_TEXT[key] ? { ...schema, description: FOLD_ROW_TEXT[key] } : schema;
+  }
+  return { ...spec, description: ORDINARY_CHAT_VERBS_DESCRIPTION_FOLD, parameters: { ...params, properties } };
 }
 
 // ---- the Overseers' tool ---------------------------------------------------------------------------

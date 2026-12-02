@@ -31,6 +31,7 @@ import { PiHarnessSession } from "./session";
 import { piSessionState } from "./state";
 import { currentTheme } from "./ui-bridge";
 import { isLegacyClaudeId, resolveLegacyClaude } from "../../../pi-config/extensions/claude-code/catalog.ts";
+import { SLIM_TOOLS_FLAG, type SlimTools } from "../../../pi-config/extensions/mode/slim-tools.ts";
 
 export type { PiExtensionFactory, PiLoaderOptions, PiModelRuntime, PiToolDefinition } from "./extension-types";
 
@@ -50,6 +51,8 @@ export type { PiExtensionFactory, PiLoaderOptions, PiModelRuntime, PiToolDefinit
  *   NO_HELPER_PROFILE_FLAG): Sova's own chats (the merge thread, its reviewers, release chats, the Overseer).
  * - `alignVisuals`: the align mode's Visuals as the chat's launch record has them (`align-visuals`, `on` or
  *   `off`, server/modes/engine.ts VISUALS_FLAG); absent, the engine reads mode-align.json.
+ * - `slimTools`: the Slim tools setting's form for the chat's tools (`slim-tools`, `fold` when on,
+ *   pi-config/extensions/mode/slim-tools.ts); `off` or absent sets no flag, so an `off` chat starts as before.
  * - `link`: this server's bound origin and its per-install token for the `link` extension (`sova-link`,
  *   `sova-link-token`), and which of its tools the session gets (`sova-link-tools`): `member`, all seven
  *   from its start; `legacy`, all seven once the server's `sova:link-live` hook says it is in a live
@@ -64,6 +67,7 @@ export interface OpenFlags {
   alignVisuals?: boolean;
   replyShapeOff?: boolean;
   noHelperProfile?: boolean;
+  slimTools?: SlimTools;
   link?: { origin: string; token: string; tools: "member" | "legacy" };
   /** The cwd is the home folder standing in for a stored folder that is gone: the sandbox must not
       make it a writable root (§app.shell/missing-folder-home). */
@@ -85,6 +89,7 @@ export function extensionFlagValues(f: OpenFlags): Map<string, boolean | string>
   if (f.alignVisuals !== undefined) flags.set("align-visuals", f.alignVisuals ? "on" : "off");
   if (f.replyShapeOff) flags.set("reply-shape-off", true);
   if (f.noHelperProfile) flags.set("no-helper-profile", true);
+  if (f.slimTools && f.slimTools !== "off") flags.set(SLIM_TOOLS_FLAG, f.slimTools);
   if (f.link) {
     flags.set("sova-link", f.link.origin);
     flags.set("sova-link-token", f.link.token);

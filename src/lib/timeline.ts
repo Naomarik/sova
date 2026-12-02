@@ -305,8 +305,8 @@ export function markerRows(items: readonly TranscriptItem[], rewinds: readonly R
       const summary = firstLine(compaction.summary ?? "", 200);
       if (summary) row.full = summary;
       out.push(row);
-    } else if (it.kind === "tool-call" && SPAWN_TOOLS.has(it.text ?? "")) {
-      const team = it.text === "team_create";
+    } else if (it.kind === "tool-call" && (SPAWN_TOOLS.has(it.text ?? "") || it.tool?.spawnOf)) {
+      const team = it.text === "team_create" || it.tool?.spawnOf === "team";
       const name = it.tool?.spawn ?? "";
       out.push({
         key: `marker:spawn:${it.id}`,

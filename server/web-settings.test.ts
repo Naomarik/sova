@@ -27,10 +27,10 @@ const put = (text: string) => {
   writeFileSync(FILE, text);
 };
 const stored = () => JSON.parse(readFileSync(FILE, "utf8"));
-// "Nothing switched on" by the user: the defaults (Experimental has no switch).
+// "Nothing switched on" by the user: the defaults (Experimental's one setting, Slim tools, off).
 const STORAGE_ON = { chatHomes: true, autoCompress: true };
-const NOTHING_ON = { experimental: {}, alignment: { review: false }, storage: STORAGE_ON };
-const REVIEW_ON = { experimental: {}, alignment: { review: true }, storage: STORAGE_ON };
+const NOTHING_ON = { experimental: { slimTools: "off" }, alignment: { review: false }, storage: STORAGE_ON };
+const REVIEW_ON = { experimental: { slimTools: "off" }, alignment: { review: true }, storage: STORAGE_ON };
 
 test("a missing file reads as nothing switched on", () => {
   rmSync(FILE, { force: true });

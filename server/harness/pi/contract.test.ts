@@ -979,6 +979,20 @@ describe("pi contract", () => {
     session.dispose();
   });
 
+  test("P53 docs-section: pi's docs pointer is the prompt section named docs, naming getReadmePath, getDocsPath and getExamplesPath, and a docs section set in the base options replaces it", async () => {
+    let get: (() => any) | undefined;
+    const ext = (api: any) =>
+      api.registerCommand("contract-docs", { description: "contract fixture", handler: async (_args: string, ctx: any) => void (get = ctx.getSystemPromptOptions) });
+    const { session } = await quirkSession({ extensions: [ext] });
+    await session.extensionRunner.getCommand("contract-docs")!.handler("", session.extensionRunner.createCommandContext());
+    const docs = /<docs>\n([\s\S]*?)\n<\/docs>/.exec(session.systemPrompt)?.[1] ?? "";
+    for (const path of [pi.agent.getReadmePath(), pi.agent.getDocsPath(), pi.agent.getExamplesPath()]) assert.ok(docs.includes(path), `pi's docs section names ${path} (foldPiDocs names the same three)`);
+    get!().sections.docs = "CONTRACT-DOCS";
+    assert.match(session.systemPrompt, /<docs>\nCONTRACT-DOCS\n<\/docs>/, "a docs section the base options carry is the prompt's docs section");
+    assert.ok(!session.systemPrompt.includes(pi.agent.getExamplesPath()), "it replaces pi's own pointer whole");
+    session.dispose();
+  });
+
   test("P19 rebuild-prompt: setActiveToolsByName(getActiveToolNames()) re-reads the loader's appendSystemPrompt parts", async () => {
     const parts: string[] = [];
     const { session, model } = await quirkSession({

@@ -200,6 +200,15 @@ test("markerRows reads compactions, spawns, retires and setting changes", () => 
   assert.equal(rows[4]!.entryId, undefined, "its row renders nothing in the thread: no jump");
 });
 
+test("the Slim tools setting's folded spawns mark the timeline as agent_spawn and team_create do; its other ops don't", () => {
+  const folded = (id: string, min: number, name: string, spawnOf?: "agent" | "team"): TranscriptItem => ({
+    ...tool(id, min, name),
+    tool: { summary: "spawn · scout", ...(spawnOf ? { spawn: "scout", spawnOf } : {}), lazy: true, bytes: 30 },
+  });
+  const rows = markerRows([folded("a1", 1, "agent_ops", "agent"), folded("t1", 2, "team_ops", "team"), folded("l1", 3, "agent_ops"), folded("l2", 4, "team_ops")]);
+  assert.deepEqual(rows.map((r) => r.title), ["scout started", "Team scout started"]);
+});
+
 test("a subagent that errored stopped; one that finished, finished", () => {
   const rows = markerRows([report("r1", 1, "scout", "error"), report("r2", 2, "guide", "success")]);
   assert.deepEqual(rows.map((r) => r.title), ["scout stopped", "guide finished"]);

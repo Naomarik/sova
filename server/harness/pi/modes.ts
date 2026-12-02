@@ -12,7 +12,7 @@
 // The tools are registered with the extension's own registrars (align-tool.ts, vis-guide-tool.ts,
 // create-guide-tool.ts): the same names, descriptions, schemas and renderers. Raw branch reads and entry
 // writes happen here only, through the extension's readers (state.ts, align.ts, spec-guard.ts).
-import { getAgentDir, type ExtensionContext } from "@earendil-works/pi-coding-agent";
+import { getAgentDir, getDocsPath, getExamplesPath, getReadmePath, type ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { foldAlignments } from "../../../pi-config/extensions/mode/align.ts";
 import { registerAlignTool } from "../../../pi-config/extensions/mode/align-tool.ts";
 import { registerCreateGuideTool } from "../../../pi-config/extensions/mode/create-guide-tool.ts";
@@ -26,11 +26,20 @@ import { registerVisGuideTool } from "../../../pi-config/extensions/mode/vis-gui
 import { policyDenial, readPolicy } from "../../../pi-config/extensions/subagents/policy.ts";
 import { pickEntryFor, restorePick } from "../../../pi-config/extensions/subagents/subagent-profiles.ts";
 import type { MinorMode } from "../../../pi-config/extensions/mode/minor.ts";
+import { registerSlimToolsFlag, slimToolsOf } from "../../../pi-config/extensions/mode/slim-tools.ts";
 import { ModeEngine, NO_HELPER_PROFILE_FLAG, REPLY_SHAPE_OFF_FLAG, REVIEW_FLAG, VISUALS_FLAG, type ModeSource } from "../../modes/engine";
 import type { ModeCtx, ModePort } from "../../modes/port";
 import type { PiExtensionAPI } from "./extension-types";
 import { ownSpecCore } from "./own-code";
 import { runPrompt } from "./run-start";
+
+/**
+ * The Slim tools `fold` form's `docs` section (a prompt section, replacing pi's): where pi's docs, topic docs and examples
+ * are, from pi's own path getters, without pi's per-topic index (the docs folder lists its topics, one file each).
+ */
+export function foldPiDocs(): string {
+  return `Pi documentation (read only when the user asks about the harness itself, its SDK, extensions, themes, skills, or TUI): ${getReadmePath()}; one file per topic (extensions.md, sdk.md, tui.md, models.md…) in ${getDocsPath()}; examples in ${getExamplesPath()}. Before implementing harness changes, read the relevant docs and examples in full.`;
+}
 
 /** The engine's handle on the runtime's bus, for the chat that hosts it (modesBridgeExtension). */
 export const MODES_ENGINE_EVENT = "sova:modes-engine";
@@ -58,8 +67,8 @@ export interface ModesExtensionOptions {
   modes?: () => ModeSource | undefined;
 }
 
-/** The one ModeCtx of an event's (or a command's) context. */
-function modeCtx(ctx: ExtensionContext, probe: WorkerProbe): ModeCtx {
+/** The one ModeCtx of an event's (or a command's) context. `extra`: prompt sections the adapter writes beside the engine's `mode` section, whenever the engine reads the base options. */
+function modeCtx(ctx: ExtensionContext, probe: WorkerProbe, extra?: () => Record<string, string> | undefined): ModeCtx {
   const sm = ctx.sessionManager;
   const branch = () => sm.getBranch();
   return {
@@ -94,7 +103,16 @@ function modeCtx(ctx: ExtensionContext, probe: WorkerProbe): ModeCtx {
     sessionStartedAt: () => sm.getHeader()?.timestamp,
     hostOptions: () => {
       const get = (ctx as { getSystemPromptOptions?: unknown }).getSystemPromptOptions;
-      return typeof get === "function" ? (get as () => { sections?: Record<string, string> }) : undefined;
+      if (typeof get !== "function") return undefined;
+      const live = get as () => { sections?: Record<string, string> };
+      if (!extra) return live;
+      // The base options the engine writes its `mode` section into (QUIRKS P39) take the adapter's sections too.
+      return () => {
+        const options = live();
+        const sections = extra();
+        if (options?.sections && sections) Object.assign(options.sections, sections);
+        return options;
+      };
     },
     discover: (backend) => probe.discover(ctx, backend),
   };
@@ -153,7 +171,9 @@ export function modesExtension(pi: PiExtensionAPI, options: ModesExtensionOption
     specCore: () => engineSpecCore(agentDir),
     ...(options.modes?.() ? { modes: options.modes()! } : {}),
   });
-  const ctxOf = (ctx: unknown) => modeCtx(ctx as ExtensionContext, probe);
+  // The Slim tools `fold` form's own `docs` section, in the base options (with the engine's `mode`) and in each run's.
+  const foldSections = () => (slimToolsOf(pi) === "fold" ? { docs: foldPiDocs() } : undefined);
+  const ctxOf = (ctx: unknown) => modeCtx(ctx as ExtensionContext, probe, foldSections);
 
   // The flags the mode extension declared, so Sova's launch flags (and a worker's --minor) are accepted as before.
   pi.registerFlag("major", { description: "Start in a mode: normal | delegate", type: "string" });
@@ -161,6 +181,9 @@ export function modesExtension(pi: PiExtensionAPI, options: ModesExtensionOption
   pi.registerFlag(VISUALS_FLAG, { description: "Align visuals for this session: on | off (default: mode-align.json)", type: "string" });
   pi.registerFlag(REPLY_SHAPE_OFF_FLAG, { description: "No reply shape in the mode section (Sova's merge thread, merge reviewers and release thread)", type: "boolean", default: false });
   pi.registerFlag(NO_HELPER_PROFILE_FLAG, { description: "No built-in helper profile when no default is chosen (Sova's own chats)", type: "boolean", default: false });
+  // The Slim tools setting's form (Sova sets it on a hosted chat only when not `off`): declared here so the flag
+  // is never unknown in an ordinary chat, and so the engine's port can read it.
+  registerSlimToolsFlag(pi);
   pi.registerFlag("minor", { description: `Start with minor modes on (comma-separated): ${MINOR_MODES.join(" | ")}, or none`, type: "string" });
   engine.listen();
 
@@ -208,6 +231,7 @@ export function modesExtension(pi: PiExtensionAPI, options: ModesExtensionOption
   pi.on("session_shutdown", async () => engine.shutdown());
   pi.on("before_agent_start", async (event, ctx) => {
     const sections = (event.systemPromptOptions as { sections?: Record<string, string> } | undefined)?.sections;
+    if (sections) Object.assign(sections, foldSections());
     return engine.beforeAgentStart({ prompt: runPrompt(event), systemPrompt: event.systemPrompt, ...(sections ? { sections } : {}) }, ctxOf(ctx)) as never;
   });
   pi.on("agent_start", async (_event, ctx) => engine.agentStart(ctxOf(ctx)));

@@ -255,7 +255,8 @@ export function harnessEventOf(event: { type: string; [k: string]: any }): Harne
       // A server's tool: its row reads the server and the tool (§app.mcp/in-a-chat).
       const mcp = typeof event.toolName === "string" ? mcpToolOf(event.toolName) : undefined;
       if (mcp) event.mcp = mcp;
-      return { type, frame, ...toolCallOf(event), ...(typeof event.parentToolCallId === "string" ? { nested: true } : {}) };
+      const op = typeof event.args === "object" && event.args !== null && typeof event.args.op === "string" ? event.args.op : undefined;
+      return { type, frame, ...toolCallOf(event), ...(op !== undefined ? { op } : {}), ...(typeof event.parentToolCallId === "string" ? { nested: true } : {}) };
     }
     case "tool.end":
       return { type, frame, ...toolCallOf(event), ...(typeof event.parentToolCallId === "string" ? { nested: true } : {}) };

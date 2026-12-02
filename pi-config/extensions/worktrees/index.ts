@@ -22,15 +22,16 @@
  * a detected merge.
  */
 import { StringEnum } from "@earendil-works/pi-ai";
-import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
+import type { ExtensionAPI, ExtensionContext, ToolDefinition } from "@earendil-works/pi-coding-agent";
 import { Text } from "@earendil-works/pi-tui";
-import { Type } from "typebox";
+import { Type, type TSchema } from "typebox";
 import { statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { createWorktree, defaultTarget, forkPoint, GitError, type Git, inspectWorktree, landedStats, listWorktrees, mergeWorktree, type MergeProbe, probeMerge, runGit } from "./git.ts";
 import { landingFile, newestUserMessage, recordGoAhead, typedGoAhead } from "./landing.ts";
 import { cleanUnchecked, type MarkAnswer, type MarkRequest, postMark, UNCHECKED_MAX } from "./mark.ts";
 import { servedFile, servedKey, servedRoot } from "./served.ts";
+import { registerSlimToolsFlag, slimToolsOf } from "../mode/slim-tools.ts";
 import { isSetupChange, setupChangeOf } from "./setup-rule.ts";
 import { carryAgreedDrafts, landDocs, type MergeSpecReport, mergeSpecReport, specLines } from "./spec.ts";
 import {
@@ -106,6 +107,42 @@ export function queueServes(mainRoot: string, env: NodeJS.ProcessEnv = process.e
 export const SETUP_BRANCH_REFUSED = "This branch changes the project's setup: press Merge Branch on its Setup card, which needs a passing dry run first. Nothing was merged.";
 /** Git couldn't tell whether the branch changes the project's setup: refused (fail closed). */
 export const SETUP_UNCONFIRMED = "Sova can't confirm whether this branch changes the project's setup, so nothing was merged. If it does, press Merge Branch on its Setup card, which needs a passing dry run first.";
+
+/** The Slim tools `fold` description: the actions alone; where to merge, when to land and where workers may start are the
+    tool's guidelines, said there once. */
+export const WORKTREE_FOLD_DESCRIPTION =
+	"Manage the git worktrees this session works in. create {name, base?, path?}: git worktree add -b feat/<name> (default path <parent of the main checkout>/.worktrees/<repo>-<name>, base the session cwd's HEAD); attach {path}: track an existing worktree's top level (another session's is fine); detach {path}: stop tracking it (nothing is deleted); merge {path, target?}: merge its branch into another (its spec drafts made official first unless withoutDocs); land {path?}: land the branch at its head commit; done {path?, unchecked?}: mark its work finished at its head commit (everything committed), the answer saying what still keeps it from being ready; undone {path?}: take the mark back; list: the set.";
+
+/** A tool definition kept as written (its params typed by its schema), to register again in another form. */
+const toolDefinition = <P extends TSchema, D>(tool: ToolDefinition<P, D>): ToolDefinition<P, D> => tool;
+
+/** The tool's parameters; `fold` (Slim tools) says each once: what the description says, its fields leave out. */
+function worktreeParameters(fold: boolean) {
+	return Type.Object(
+		{
+			action: Action,
+			name: Type.Optional(Type.String({ description: "create: the worktree name; the branch is feat/<name>." })),
+			base: Type.Optional(Type.String({ description: "create: commit or branch to base on (default the session cwd's HEAD)." })),
+			path: Type.Optional(
+				Type.String({
+					description: fold
+						? "create: where to put it; any other: the worktree, by path or branch name (land, done, undone: default this session's)."
+						: "create: where to put it; attach, detach, merge, land, done, undone: the worktree (its path, or its branch name; land, done and undone default to the worktree this session's folder is in).",
+				}),
+			),
+			unchecked: Type.Optional(
+				Type.String({
+					description: fold
+						? `done: one short line naming what you did not verify (at most ${UNCHECKED_MAX} characters); leave it out when you verified everything.`
+						: `done: one short line naming what you did not verify (at most ${UNCHECKED_MAX} characters), shown to the user beside the mark. Leave it out when you verified everything.`,
+				}),
+			),
+			target: Type.Optional(Type.String({ description: "merge: the branch to merge into (default master)." })),
+			withoutDocs: Type.Optional(Type.Boolean({ description: fold ? "merge: only when the user says to." : "merge: leave the branch's spec drafts behind instead of making them official before the merge. Pass it only when the user says to." })),
+		},
+		{ additionalProperties: false },
+	);
+}
 
 export default function worktrees(pi: ExtensionAPI, options: WorktreesOptions = {}) {
 	const git = options.git ?? runGit;
@@ -259,7 +296,11 @@ export default function worktrees(pi: ExtensionAPI, options: WorktreesOptions = 
 	});
 	pi.events?.on(WORKTREES_DISCOVER_EVENT, () => emitState());
 
+	// The Slim tools setting (../mode/slim-tools.ts): `fold` declares the tool with a short description, its rules
+	// said once, in its guidelines. Read from session_start on; every other value keeps today's tool.
+	if (typeof pi.registerFlag === "function") registerSlimToolsFlag(pi);
 	pi.on("session_start", async (_event, ctx) => {
+		if (typeof pi.getFlag === "function" && slimToolsOf(pi) === "fold") pi.registerTool({ ...worktreeTool, description: WORKTREE_FOLD_DESCRIPTION, parameters: worktreeParameters(true) });
 		sessionId = ctx.sessionManager.getSessionId();
 		said = new Set();
 		pi.events?.emit(REMOTE_DISCOVER_EVENT, { version: 1 });
@@ -298,7 +339,7 @@ export default function worktrees(pi: ExtensionAPI, options: WorktreesOptions = 
 		}
 	});
 
-	pi.registerTool({
+	const worktreeTool = toolDefinition({
 		name: "worktree",
 		label: "Worktree",
 		description:
@@ -311,18 +352,7 @@ export default function worktrees(pi: ExtensionAPI, options: WorktreesOptions = 
 			"When the user types in this chat that its branch should land (\"land it\", \"merge it\"), commit what is left, then call worktree land at once: it lands the branch the way this turn's Sova landing note says.",
 			"When the merge queue says the merge thread needs the user, ask them its question in your reply and wait: their own next message is the answer, and Sova sends it to the merge thread with the question. Never answer it yourself, and never relay it (merge.reply is refused to every chat).",
 		],
-		parameters: Type.Object(
-			{
-				action: Action,
-				name: Type.Optional(Type.String({ description: "create: the worktree name; the branch is feat/<name>." })),
-				base: Type.Optional(Type.String({ description: "create: commit or branch to base on (default the session cwd's HEAD)." })),
-				path: Type.Optional(Type.String({ description: "create: where to put it; attach, detach, merge, land, done, undone: the worktree (its path, or its branch name; land, done and undone default to the worktree this session's folder is in)." })),
-				unchecked: Type.Optional(Type.String({ description: `done: one short line naming what you did not verify (at most ${UNCHECKED_MAX} characters), shown to the user beside the mark. Leave it out when you verified everything.` })),
-				target: Type.Optional(Type.String({ description: "merge: the branch to merge into (default master)." })),
-				withoutDocs: Type.Optional(Type.Boolean({ description: "merge: leave the branch's spec drafts behind instead of making them official before the merge. Pass it only when the user says to." })),
-			},
-			{ additionalProperties: false },
-		),
+		parameters: worktreeParameters(false),
 		async execute(_id, params, signal, _update, ctx) {
 			signal?.throwIfAborted();
 			if (remote) throw new Error("Worktrees are local only; this session runs its tools on a remote target.");
@@ -444,6 +474,7 @@ export default function worktrees(pi: ExtensionAPI, options: WorktreesOptions = 
 			throw new Error(`Unknown action ${String(params.action)}`);
 		},
 	});
+	pi.registerTool(worktreeTool);
 
 	// The merge card in the TUI; Sova renders the same message as its own card.
 	pi.registerMessageRenderer<WorktreeMergeDetails>(WORKTREE_MERGE_MESSAGE, (message, _options, theme) => {

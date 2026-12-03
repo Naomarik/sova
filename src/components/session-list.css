@@ -60,7 +60,9 @@
 .psess-link::after { content: ""; position: absolute; inset: 0; }
 .psess-link:focus-visible { outline: none; }
 .psess-row:has(.psess-link:focus-visible) { outline: var(--focus-ring); outline-offset: calc(var(--focus-offset) * -1); }
-.psess-acts, .psess-more, .psess-note, .psess-row .branch-pop-open, .psess-facts :is(a, button) { position: relative; z-index: 1; }
+/* The glyph sits above the link too, so its hover sentence (context used, open questions) is reachable; a press on it
+   does nothing, as on the facts line. */
+.psess-acts, .psess-more, .psess-note, .psess-row .branch-pop-open, .psess-facts :is(a, button), .psess-tline > .row-glyph:not(.row-glyph-empty) { position: relative; z-index: 1; }
 
 .psess-main { grid-column: 1; grid-row: 1; display: flex; flex-direction: column; min-width: 0; }
 /* The title's line: the row's glyph (22px, its context used and open questions; an empty box keeps its place) then

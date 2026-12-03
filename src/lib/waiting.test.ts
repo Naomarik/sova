@@ -142,11 +142,11 @@ describe("the look", () => {
 });
 
 describe("the name", () => {
-  test("with a reading, the context clause leads; nothing waiting is said so", () => {
+  test("with a reading, the context clause leads; with nothing waiting it stands alone", () => {
     const ctx = { tokens: 48_000, window: 200_000 };
     assert.equal(waitingLabel(waitingCounts(two, 1), ctx), "Context: 24% used, as of the last reply · 3 questions open in 2 alignments, 1 card waiting — show what's waiting");
-    assert.equal(waitingLabel(waitingCounts([], 0), ctx), "Context: 24% used, as of the last reply · Nothing waiting — show what's waiting");
-    assert.equal(waitingLabel(waitingCounts([], 0), { tokens: 900, window: 200_000 }), "Context: <1% used, as of the last reply · Nothing waiting — show what's waiting");
+    assert.equal(waitingLabel(waitingCounts([], 0), ctx), "Context: 24% used, as of the last reply — show what's waiting");
+    assert.equal(waitingLabel(waitingCounts([], 0), { tokens: 900, window: 200_000 }), "Context: <1% used, as of the last reply — show what's waiting");
   });
 
   test("the counts in words, singular and plural, empty parts left out", () => {

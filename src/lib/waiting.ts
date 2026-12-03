@@ -113,7 +113,7 @@ export function dotXs(n: number): number[] {
 }
 
 /** The badge's accessible name: "Context: 24% used, as of the last reply · 3 questions open in 2
-    alignments, 1 card waiting — show what's waiting"; "… · Nothing waiting — …" with nothing to list. */
+    alignments, 1 card waiting — show what's waiting"; the context clause alone with nothing to list. */
 export function waitingLabel(c: WaitingCounts, ctx?: ContextInfo | null): string {
   const parts: string[] = [];
   if (c.alignments > 0) {
@@ -123,8 +123,8 @@ export function waitingLabel(c: WaitingCounts, ctx?: ContextInfo | null): string
     else parts.push(`${where} open`);
   }
   if (c.cards > 0) parts.push(`${plural(c.cards, "card")} waiting`);
-  const what = parts.length > 0 ? parts.join(", ") : "Nothing waiting";
-  return `${ctx ? `${contextClause(ctx)} · ` : ""}${what} — show what's waiting`;
+  if (parts.length === 0) return `${ctx ? contextClause(ctx) : "Nothing waiting"} — show what's waiting`;
+  return `${ctx ? `${contextClause(ctx)} · ` : ""}${parts.join(", ")} — show what's waiting`;
 }
 
 /** The dialog's alignments: those with an open question first, each group the last touched first. */

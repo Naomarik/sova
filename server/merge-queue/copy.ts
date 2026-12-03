@@ -72,7 +72,17 @@ const OUT_CAP = 256 * 1024;
  */
 export function runProc(
   argv: string[],
-  opts: { cwd: string; env: Record<string, string>; timeoutMs?: number; signal?: AbortSignal; log?: (chunk: string) => void; graceMs?: number },
+  opts: {
+    cwd: string;
+    env: Record<string, string>;
+    timeoutMs?: number;
+    signal?: AbortSignal;
+    log?: (chunk: string) => void;
+    graceMs?: number;
+    /** Called once, when the time limit or the abort first kills the group (cpu-limit.ts stops its scope then: a
+        process that left the group, still holding the output, goes too). */
+    onKill?: () => void;
+  },
 ): Promise<Proc> {
   const started = Date.now();
   return new Promise((done) => {
@@ -103,7 +113,12 @@ export function runProc(
         /* gone */
       }
     };
+    let killed = false;
     const kill = () => {
+      if (!killed) {
+        killed = true;
+        opts.onKill?.();
+      }
       if (!opts.graceMs) return signalGroup("SIGKILL");
       if (hard) return;
       signalGroup("SIGTERM");

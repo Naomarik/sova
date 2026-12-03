@@ -8,7 +8,8 @@ import { closeSync, constants, lstatSync, mkdirSync, openSync, realpathSync, wri
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { MergeCopyTest } from "../../shared/merge-queue";
 import { NO_BACKGROUND_CLEANUP } from "../git-no-background";
-import { type Proc, runProc } from "./copy";
+import type { Proc } from "./copy";
+import { runInLimit } from "./cpu-limit";
 import type { Git } from "./guard";
 import { scratchMarkOf } from "./scratch";
 import { inheritedEnv } from "../project-services/env-allow";
@@ -142,7 +143,8 @@ export async function testInCopy(o: {
   run?: (argv: string[], cwd: string, env: Record<string, string>, timeoutMs: number) => Promise<Proc>;
 }): Promise<MergeCopyTest> {
   if (scratchMarkOf(o.copy)?.entry !== o.entry) throw new ResolveRefused(`there is no scratch copy of ${o.entry} at ${o.copy}`);
-  const run = o.run ?? ((argv, cwd, env, timeoutMs) => runProc(argv, { cwd, env, timeoutMs }));
+  // Under the agents' CPU limit while it is on (cpu-limit.ts), as the queue's own checks.
+  const run = o.run ?? ((argv, cwd, env, timeoutMs) => runInLimit(argv, { cwd, env, timeoutMs, label: `test_${o.entry}` }));
   // The queue's checks' environment (checks.ts envOf: the scrubbed inherited set plus the copy's own facts), never
   // the server's whole one.
   const env = { ...(o.env ?? inheritedEnv(process.env, [])), CI: "1" };

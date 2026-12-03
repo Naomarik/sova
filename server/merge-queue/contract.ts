@@ -145,6 +145,9 @@ export interface RunOutcome {
   /** machine: checks that ran past their time limit with the branch AND on the target alone (§app.merge-queue/time-limit):
    *  not the branch's; the queue pauses at once and asks the user (never retried, never voided). */
   overTime?: { check: string; label: string; limitSec: number }[];
+  /** machine: a check cut at its time limit while the other work under the agents' CPU limit held it back
+   *  (§app.merge-queue/time-limit, cpu-limit.ts): not the branch's; the queue runs it again once, then waits for the user. */
+  slowedByLimit?: { check: string; label: string; limitSec: number }[];
   /** Each test (or file, or whole check) that failed and then passed on its rerun: the flaky store counts them. */
   flaky?: import("./flaky").FlakySeen[];
   /** The run started from an empty copy, and why (asked for, weekly, or the copy was cut new). Absent: it reused it. */

@@ -1,0 +1,207 @@
+// The merge queue's heavy steps under the agents' CPU limit (server/merge-queue/cpu-limit.ts), in-process: the scope's
+// argv, the gate (limit on and nothing keeping this server from it), the plain fallback when systemd refuses the scope,
+// the stop of a scope cut short, the time-out rule's measure, and the counters read from a cgroup tree. Every program
+// is stood in for: nothing here reaches systemd (cpu-limit.integration.test.ts runs a real scope).
+import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, afterEach, describe, test } from "node:test";
+import { AgentCpu, setAgentCpuForTest } from "../agent-cpu";
+import type { Exec } from "../project-services/drivers";
+import type { Proc } from "./copy";
+import { CHECKS_SLICE, OTHER_SLICES, type CpuSample, runInLimit, sampleCpu, savedLimitCores, scopeArgv, scopeRefusal, scopeUnit, expandsArgs, setChecksLimitForTest, slowedByLimit, OTHERS_SHARE, THROTTLED_SHARE } from "./cpu-limit";
+
+const root = mkdtempSync(join(tmpdir(), "cpu-limit-"));
+after(() => rmSync(root, { recursive: true, force: true }));
+afterEach(() => {
+  setChecksLimitForTest(null);
+  setAgentCpuForTest(null);
+});
+
+/** The stand-ins for a test: a systemd 262 that answers every systemctl (no program ever runs), over `d`. */
+const systemd262: Exec = async (file) => ({ code: 0, stdout: file === "systemd-run" ? "systemd 262 (262.1)\n" : "", stderr: "" });
+const limit = (d: Parameters<typeof setChecksLimitForTest>[0]) => setChecksLimitForTest({ exec: systemd262, ...d });
+
+const proc = (o: Partial<Proc> = {}): Proc => ({ code: 0, timedOut: false, aborted: false, ms: 5, out: "", ...o });
+
+/** A stand-in runProc recording each argv; `answer` decides each call's result. */
+function recorder(answer: (argv: string[], n: number) => Proc = () => proc()) {
+  const calls: string[][] = [];
+  // As runProc: a time limit or an abort kills the group, telling onKill.
+  const run = async (argv: string[], o: { onKill?: () => void }) => {
+    calls.push(argv);
+    const p = answer(argv, calls.length);
+    if (p.timedOut || p.aborted) o.onKill?.();
+    return p;
+  };
+  return { calls, run: run as never };
+}
+
+describe("the scope", () => {
+  test("runs the step's argv as a transient scope of the checks' slice, the argv untouched after --", () => {
+    const argv = ["pnpm", "test:int", "--", "--landing", "a b"];
+    assert.deepEqual(scopeArgv(argv, "sova-check-mr_1-1.scope"), ["systemd-run", "--user", "--scope", "--quiet", "--collect", "--expand-environment=no", "--slice=sova-checks.slice", "--unit=sova-check-mr_1-1.scope", "--", ...argv]);
+    assert.deepEqual(scopeArgv(argv, "u.scope", "x.slice", false).slice(0, 7), ["systemd-run", "--user", "--scope", "--quiet", "--collect", "--slice=x.slice", "--unit=u.scope"]);
+    assert.equal(CHECKS_SLICE, "sova-checks.slice", "a dash nests it in sova.slice");
+  });
+
+  test("the program's argv is never expanded: told so to every systemd that would, and to one it can't read", () => {
+    for (const [version, expand] of [["systemd 253 (253.1)", false], ["systemd 254", true], ["systemd 262 (262.1-1-arch)\n+PAM", true], ["", true], ["what?", true]] as const) assert.equal(expandsArgs(version), expand, version);
+  });
+
+  test("a unit name holds only what systemd allows, whatever the label", () => {
+    for (const label of ["mr_abc123", "test_mq-1/../x", "", "build", "a".repeat(200), "ünïcode name"]) {
+      const unit = scopeUnit(label, 7);
+      assert.match(unit, /^sova-check-[A-Za-z0-9_]{1,60}-7\.scope$/, label);
+    }
+  });
+
+  test("systemd's own refusals before the program starts are told apart from the program's failures", () => {
+    for (const out of ["Failed to start transient scope unit: Unit sova-check-x-1.scope already exists.\n", "Failed to connect to user scope bus via local transport: No such file or directory\n", "Failed to connect to bus: No medium found\n", "Failed to create bus connection: Permission denied\n", "could not start systemd-run: spawn systemd-run ENOENT\n", "systemd-run: unrecognized option '--expand-environment=no'\n"])
+      assert.equal(scopeRefusal(proc({ code: out.startsWith("could") ? 127 : 1, out })), out.trim(), out);
+    // Not systemd-run's: a program's own complaint about an option.
+    assert.equal(scopeRefusal(proc({ code: 2, out: "tsc: unrecognized option '--x'\n" })), null);
+    // The program ran: its own output, even naming the same words later, a pass, a time-out or an abort.
+    for (const p of [proc({ code: 1, out: "building…\nFailed to start transient scope unit: x\n" }), proc({ code: 1, out: "Failed to compile src/a.ts\n" }), proc({ code: 0, out: "Failed to start transient scope unit\n" }), proc({ code: null, timedOut: true, out: "Failed to connect to bus\n" }), proc({ code: 1, aborted: true, out: "Failed to connect to bus\n" })])
+      assert.equal(scopeRefusal(p), null, p.out);
+  });
+});
+
+describe("the gate", () => {
+  const service = "0::/user.slice/user-1000.slice/user@1000.service/app.slice/sova-runtime.service\n";
+  const systemd: Exec = async (_f, args) => (args[1] === "show" && args[2] === "--property=Version" ? { code: 0, stdout: "Version=258\n", stderr: "" } : { code: 1, stdout: "", stderr: "Failed to connect to bus" });
+  let n = 0;
+  const cpuWith = (o: { env?: NodeJS.ProcessEnv; platform?: NodeJS.Platform; cgroup?: string; exec?: Exec; saved?: number | null }) => {
+    const file = join(root, `agent-cpu-${++n}.json`);
+    if (o.saved != null) writeFileSync(file, JSON.stringify({ maxCores: o.saved }));
+    return new AgentCpu({ exec: o.exec ?? systemd, env: o.env ?? {}, platform: o.platform ?? "linux", cores: () => 16, ownCgroup: () => o.cgroup ?? service, file: () => file });
+  };
+
+  test("a step goes in the scope only with the limit on and nothing keeping this server from it; else as today", async () => {
+    const cases: [string, AgentCpu, number | null][] = [
+      ["on, the installed service", cpuWith({ saved: 2 }), 2],
+      ["off", cpuWith({ saved: null }), null],
+      ["macOS", cpuWith({ platform: "darwin", saved: 2 }), null],
+      ["SOVA_AGENT_CPU=off (hermetic, test, merge-copy servers)", cpuWith({ env: { SOVA_AGENT_CPU: "off" }, saved: 2 }), null],
+      ["detached chats", cpuWith({ env: { SOVA_CHAT_DRIVER: "detached" }, saved: 2 }), null],
+      ["a test run's own chat slice", cpuWith({ env: { SOVA_CHAT_SLICE: "sova_test_1_ab.slice" }, saved: 2 }), null],
+      ["the server inside sova.slice", cpuWith({ cgroup: "0::/user.slice/user-1000.slice/user@1000.service/sova.slice/sova-x.service\n", saved: 2 }), null],
+      ["a dev server", cpuWith({ cgroup: "0::/user.slice/user-1000.slice/user@1000.service/app.slice/app-foot-1.scope\n", saved: 2 }), null],
+      ["no user manager", cpuWith({ exec: async () => ({ code: 1, stdout: "", stderr: "Failed to connect to bus" }), saved: 2 }), null],
+    ];
+    for (const [what, cpu, cores] of cases) {
+      setAgentCpuForTest(cpu);
+      assert.equal(await savedLimitCores(), cores, what);
+      const r = recorder();
+      limit({ run: r.run, sample: () => null });
+      const p = await runInLimit(["make", "check"], { cwd: root, env: {}, label: "mr_1" });
+      if (cores === null) {
+        assert.deepEqual(r.calls, [["make", "check"]], what);
+        assert.equal(p.limit, undefined, what);
+      } else {
+        assert.deepEqual(r.calls[0]?.slice(0, 7), ["systemd-run", "--user", "--scope", "--quiet", "--collect", "--expand-environment=no", "--slice=sova-checks.slice"], what);
+        assert.deepEqual(r.calls[0]?.slice(-3), ["--", "make", "check"], what);
+        assert.equal(p.limit?.placed, true, what);
+      }
+    }
+  });
+
+  test("each step reads the setting when it starts", async () => {
+    let cores: number | null = null;
+    const r = recorder();
+    limit({ limitCores: async () => cores, run: r.run, sample: () => null });
+    await runInLimit(["a"], { cwd: root, env: {}, label: "x" });
+    cores = 3;
+    await runInLimit(["b"], { cwd: root, env: {}, label: "x" });
+    cores = null;
+    await runInLimit(["c"], { cwd: root, env: {}, label: "x" });
+    assert.deepEqual(r.calls.map((c) => c[0]), ["a", "systemd-run", "c"]);
+  });
+});
+
+describe("a scope systemd refuses", () => {
+  test("runs the step plainly instead, saying so in the step's log and the server's; never a failure of its own", async () => {
+    const r = recorder((argv) => (argv[0] === "systemd-run" ? proc({ code: 1, out: "Failed to start transient scope unit: Unit sova-check-mr_9-1.scope already exists.\n" }) : proc({ code: 0, out: "ok\n" })));
+    const lines: string[] = [];
+    const logged: string[] = [];
+    const was = console.log;
+    console.log = (s: string) => void logged.push(s);
+    try {
+      limit({ limitCores: async () => 2, run: r.run, sample: () => null });
+      const p = await runInLimit(["pnpm", "build"], { cwd: root, env: {}, label: "mr_9", log: (s) => lines.push(s) });
+      assert.deepEqual(r.calls.at(-1), ["pnpm", "build"]);
+      assert.deepEqual([p.code, p.out], [0, "ok\n"], "the plain run's result, not systemd-run's");
+      assert.deepEqual(p.limit, { placed: false, cores: 2, why: "Failed to start transient scope unit: Unit sova-check-mr_9-1.scope already exists." });
+    } finally {
+      console.log = was;
+    }
+    assert.ok(lines.includes("[ran outside the agents' CPU limit: Failed to start transient scope unit: Unit sova-check-mr_9-1.scope already exists.]\n"), lines.join(""));
+    assert.ok(logged.some((l) => l.includes("ran outside the agents' CPU limit: Failed to start transient scope unit")), logged.join("\n"));
+  });
+
+  test("a program that fails on its own is never run twice", async () => {
+    const r = recorder(() => proc({ code: 1, out: "Failed to compile\n" }));
+    limit({ limitCores: async () => 2, run: r.run, sample: () => null });
+    const p = await runInLimit(["tsc"], { cwd: root, env: {}, label: "x" });
+    assert.equal(r.calls.length, 1);
+    assert.deepEqual([p.code, p.limit?.placed], [1, true]);
+  });
+});
+
+test("a scope is stopped as its time limit or an abort kills the step, so nothing it started stays; a finished one is left to systemd", async () => {
+  for (const [what, end, stops] of [["timed out", { code: null, timedOut: true }, true], ["aborted", { code: null, aborted: true }, true], ["passed", { code: 0 }, false], ["failed", { code: 2 }, false]] as const) {
+    const stopped: string[][] = [];
+    const exec: Exec = async (file, args) => (file === "systemctl" && stopped.push([file, ...args]), systemd262(file, args, {}));
+    limit({ limitCores: async () => 2, run: recorder(() => proc(end)).run, exec, sample: () => null });
+    const p = await runInLimit(["sleep", "600"], { cwd: root, env: {}, label: "mr_2" });
+    await new Promise((r) => setImmediate(r));
+    const unit = p.limit?.placed ? p.limit.unit : "";
+    assert.deepEqual(stopped, stops ? [["systemctl", "--user", "stop", unit]] : [], what);
+  }
+});
+
+describe("the time-out rule's measure", () => {
+  test("slowed only when the other work used a real share of the limit AND the limit held the agents back", () => {
+    const ms = 60_000;
+    const cores = 2;
+    const wall = ms * 1000;
+    const othersAt = (share: number) => share * cores * wall;
+    for (const others of [0, OTHERS_SHARE - 0.01, OTHERS_SHARE, 1])
+      for (const held of [0, THROTTLED_SHARE - 0.01, THROTTLED_SHARE, 1]) {
+        const expect = others >= OTHERS_SHARE && held >= THROTTLED_SHARE;
+        assert.equal(slowedByLimit({ ms, cores, othersUsec: othersAt(others), throttledUsec: held * wall }), expect, `others ${others}, held ${held}`);
+      }
+    // A check alone under the limit throttles it by its own demand: never excused.
+    assert.equal(slowedByLimit({ ms, cores, othersUsec: 0, throttledUsec: wall }), false);
+    // Nothing measured is never excused.
+    assert.equal(slowedByLimit({ ms: 0, cores, othersUsec: 1e12, throttledUsec: 1e12 }), false);
+  });
+
+  test("a placed step measures its own window: the counters' growth between its start and end", async () => {
+    const samples: CpuSample[] = [{ othersUsec: 1_000, throttledUsec: 50 }, { othersUsec: 1_000 + 2_000_000, throttledUsec: 50 + 400_000 }];
+    let t = 0;
+    limit({ limitCores: async () => 2, run: recorder(() => proc({ code: null, timedOut: true })).run, sample: () => samples.shift() ?? null, now: () => (t += 2_000) });
+    const p = await runInLimit(["x"], { cwd: root, env: {}, label: "w" });
+    assert.ok(p.limit?.placed);
+    assert.deepEqual(p.limit.window, { ms: 2_000, cores: 2, othersUsec: 2_000_000, throttledUsec: 400_000 });
+    assert.equal(p.limit.slowed, true);
+  });
+
+  test("the counters come from sova.slice and the other work's slices, nested the systemd way", () => {
+    const manager = join(root, "user@1000.service");
+    const stat = (rel: string, body: string) => {
+      mkdirSync(join(manager, rel), { recursive: true });
+      writeFileSync(join(manager, rel, "cpu.stat"), body);
+    };
+    assert.equal(sampleCpu(manager), null, "no sova.slice: nothing to read");
+    stat("sova.slice", "usage_usec 999\nnr_throttled 3\nthrottled_usec 1234\n");
+    stat("sova.slice/sova-chats.slice", "usage_usec 100\n");
+    stat("sova.slice/sova-services.slice", "usage_usec 20\n");
+    // The checks' own slice is never the other work.
+    stat("sova.slice/sova-checks.slice", "usage_usec 5000\n");
+    assert.deepEqual(OTHER_SLICES, ["sova-chats.slice", "sova-jobs.slice", "sova-services.slice"]);
+    assert.deepEqual(sampleCpu(manager), { othersUsec: 120, throttledUsec: 1234 });
+    assert.equal(sampleCpu(null), null);
+  });
+});

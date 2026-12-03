@@ -29,7 +29,8 @@ import { blameCheck, blameFile, blameSetup, brokenOnTarget, type CheckBlame, typ
 import { type CheckRun, checksOf, countsOf, type CopyScope, envOf, firstOutputLine, freshOf, isTestCheck, type PlannedCheck, picksOf, planChecks, ranNoTest, reusedWords, runCheck, templateVarsOf, testKey } from "./checks";
 import type { RunHooks, RunInput, RunMerge, RunOutcome } from "./contract";
 import type { FlakySeen } from "./flaky";
-import { assertCopyOutsideState, CopyRefused, fillLfs, fillSubmodules, gitOut, gitProc, mergeCopyPath, modulesOf, moveCopy, prepareCopy, runProc } from "./copy";
+import { assertCopyOutsideState, CopyRefused, fillLfs, fillSubmodules, gitOut, gitProc, mergeCopyPath, modulesOf, moveCopy, prepareCopy } from "./copy";
+import { limitWords, runInLimit } from "./cpu-limit";
 import { reviewStep, type ReviewDeps } from "./review-step";
 import { kitChangedBy, kitDeclAt, kitDiff, kitHashAt, ownFolder, ownReviewWords, readKitDecl, reviewerFixIn, reviewerProfileOf } from "./review-kit";
 import { dropReviewCopy, makeScratchCopy, REVIEW_FIX_REFS } from "./scratch";
@@ -217,7 +218,7 @@ async function runSetup(o: {
       continue;
     }
     st.log(`$ ${argv.join(" ")}\n`);
-    const p = await runProc(argv, { cwd: o.scope.copy, env: envOf(o.def, o.scope, { step: `setup:${decl.id}` }), timeoutMs: decl.timeout * 1000, signal: o.signal, log: st.log });
+    const p = await runInLimit(argv, { cwd: o.scope.copy, env: envOf(o.def, o.scope, { step: `setup:${decl.id}` }), timeoutMs: decl.timeout * 1000, signal: o.signal, log: st.log, label: o.scope.run ?? "setup" });
     if (p.code === 0) {
       cache[decl.id] = fp;
       writeFileSync(file, JSON.stringify(cache));
@@ -409,7 +410,7 @@ async function runOnce(input: RunInput, hooks: RunHooks, deps: RunDeps): Promise
   const changed = (await gitProc(copy, ["diff", "--name-only", `${base}...${mergeSha}`])).out.split("\n").filter(Boolean);
   const changedFile = join(input.runDir, "changed.txt");
   const names = input.namesFile ?? deps.leakNames?.({ id: project.id, root: project.root }) ?? null;
-  const scope: CopyScope = { project: project.root, projectId: project.id, copy, slot: mergeSlotOf(def), data: join(input.runDir, "data"), target, base, tip: mergeSha, changedFile, ...(names ? { leakNames: names } : {}) };
+  const scope: CopyScope = { project: project.root, projectId: project.id, copy, slot: mergeSlotOf(def), data: join(input.runDir, "data"), target, base, tip: mergeSha, changedFile, run: input.runId, ...(names ? { leakNames: names } : {}) };
   mkdirSync(scope.data, { recursive: true });
   writeFileSync(changedFile, `${changed.join("\n")}\n`);
 
@@ -468,7 +469,7 @@ async function runOnce(input: RunInput, hooks: RunHooks, deps: RunDeps): Promise
     const argv = inst.run.map((a) => render(a, templateVarsOf(def, scope)));
     is.log(`$ ${argv.join(" ")}\n`);
     await forgetSetup(copy);
-    const p = await runProc(argv, { cwd: copy, env: envOf(def, scope, { step: "install" }), timeoutMs: inst.timeout * 1000, signal, log: is.log });
+    const p = await runInLimit(argv, { cwd: copy, env: envOf(def, scope, { step: "install" }), timeoutMs: inst.timeout * 1000, signal, log: is.log, label: input.runId });
     if (p.aborted) return (is.end("failed", { detail: "aborted" }), voided("aborted"));
     if (p.timedOut) return (is.end("failed", { detail: `timed out after ${inst.timeout} s` }), out({ verdict: "machine", why: `the install ran past its time limit (${inst.timeout} s)`, copy, mergeSha }));
     if (p.code !== 0) {
@@ -557,6 +558,17 @@ async function runOnce(input: RunInput, hooks: RunHooks, deps: RunDeps): Promise
     await review?.cancel();
     return o;
   };
+  // §app.merge-queue/time-limit: a check cut at its time limit while the other work under the agents' CPU limit held
+  // it back (cpu-limit.ts slowedByLimit) isn't timed on the target nor blamed: the run goes back in line once (a
+  // machine outcome), never to the branch's chat. One slowed only by its own demand keeps the rules below.
+  const excused = (st: Step, check: PlannedCheck, r: CheckRun): Promise<RunOutcome> | null => {
+    const lim = r.proc.timedOut && r.proc.limit?.placed && r.proc.limit.slowed ? r.proc.limit : null;
+    if (!lim) return null;
+    const words = lim.window ? limitWords(lim.window) : "";
+    st.end("failed", { detail: `ran past its time limit (${check.timeoutSec} s), slowed by the agents' CPU limit` });
+    hookEvent(hooks, { kind: "note", by: "queue", note: "cpu-limit", step: `check:${baseOf(check.id)}`, why: `${check.label} ran past its ${check.timeoutSec} s time limit, slowed by the agents' CPU limit${words ? ` (${words})` : ""}: not the branch's` });
+    return finish(out({ verdict: "machine", blame: "machine", why: `${check.label} ran past its ${check.timeoutSec} s time limit, slowed by the agents' CPU limit${words ? ` (${words})` : ""}`, slowedByLimit: [{ check: baseOf(check.id), label: check.label, limitSec: check.timeoutSec }], copy, mergeSha, tip }));
+  };
   if (declared === "none" && !list.length) {
     const r = review ? await review.result : null;
     return reviewed(r, out({ verdict: "passed", tip, mergeSha, copy, noChecks: true, notes: [{ kind: "no-checks", text: "No checks declared: landed after a clean merge", at: now() }] }));
@@ -618,6 +630,8 @@ async function runOnce(input: RunInput, hooks: RunHooks, deps: RunDeps): Promise
       const st = steps.start(`check:${check.id}`, "check", check.label, { source: check.source, ...(check.why ? { why: check.why } : {}) });
       const r = await runCheck({ def, scope, check, stepId: check.id, logFile: st.file, fresh: fresh({ release }), signal });
       if (r.proc.aborted || signal.aborted) return finish((st.end("failed", { detail: "aborted" }), voided("aborted")));
+      const ex = excused(st, check, r);
+      if (ex) return ex;
       if (r.proc.timedOut) {
         st.end("failed", { detail: `ran past its time limit (${check.timeoutSec} s): timed on ${target} alone next` });
         slow.push({ check, log: st.s.log });
@@ -663,6 +677,8 @@ async function runOnce(input: RunInput, hooks: RunHooks, deps: RunDeps): Promise
       hookEvent(hooks, { kind: "note", by: "queue", note: "narrow-rerun", step: `check:${check.id}`, why: tests.length ? `${check.label} again on the merge, only its failing test${tests.length === 1 ? "" : "s"}: ${tests.slice(0, 5).join(", ")}${tests.length > 5 ? ", …" : ""}` : files.length ? `${check.label} again on the merge, only its failing file${files.length === 1 ? "" : "s"}: ${files.slice(0, 5).join(", ")}${files.length > 5 ? ", …" : ""}` : `${check.label} again on the merge, whole: it named no failing test or file` });
       const r2 = await runCheck({ def, scope, check, stepId: `rerun-tip:${check.id}`, logFile: again.file, ...(files.length ? { files } : {}), ...(tests.length ? { tests } : {}), fresh: fresh({ rerun: true }), signal });
       if (r2.proc.aborted || signal.aborted) return finish((again.end("failed", { detail: "aborted" }), voided("aborted")));
+      const ex2 = excused(again, check, r2);
+      if (ex2) return ex2;
       if (r2.proc.timedOut) {
         again.end("failed", { detail: `ran past its time limit (${check.timeoutSec} s): timed on ${target} alone next` });
         slow.push({ check, log: again.s.log });
@@ -752,6 +768,8 @@ async function runOnce(input: RunInput, hooks: RunHooks, deps: RunDeps): Promise
         }
         const r = await runCheck({ def, scope: baseScope, check, stepId: `rerun-master:${check.id}`, logFile: st.file, ...(files.length ? { files: onBase } : {}), ...(tests?.length ? { tests } : {}), fresh: fresh({ rerun: true }), signal });
         if (r.proc.aborted || signal.aborted) return finish((st.end("failed", { detail: "aborted" }), voided("aborted")));
+        const ex = excused(st, check, r);
+        if (ex) return ex;
         if (r.proc.timedOut) {
           // Red with the branch, and past the limit on the target alone: whose can't be told in time; the user decides.
           st.end("failed", { detail: `runs past its ${check.timeoutSec} s limit on ${target} alone: whose failure can't be told` });
@@ -833,6 +851,8 @@ async function runOnce(input: RunInput, hooks: RunHooks, deps: RunDeps): Promise
         hooks.event?.({ kind: "note", by: "queue", note: "timeout-probe", step: `check:${baseOf(check.id)}`, why: `${check.label} ran past its ${check.timeoutSec} s time limit with the branch: timing it on ${target} alone` });
         const r = await runCheck({ def, scope: baseScope, check, stepId: `rerun-master:${check.id}`, logFile: st.file, fresh: true, signal });
         if (r.proc.aborted || signal.aborted) return finish((st.end("failed", { detail: "aborted" }), voided("aborted")));
+        const ex = excused(st, check, r);
+        if (ex) return ex;
         if (r.proc.timedOut) {
           st.end("failed", { detail: `runs past its ${check.timeoutSec} s limit on ${target} alone too: not the branch's` });
           overTime.push({ check, log: st.s.log });
@@ -910,7 +930,7 @@ async function tryOnce(input: RunInput, hooks: RunHooks, deps: RunDeps): Promise
   // A trial runs every check in full: every tracked file of the commit reads as changed, and each check as picked.
   writeFileSync(changedFile, input.trialOf ? `${(await gitOut(copy, ["ls-tree", "-r", "--name-only", "HEAD"]).catch(() => "")).trim()}\n` : "\n");
   const names = input.namesFile ?? deps.leakNames?.({ id: project.id, root: project.root }) ?? null;
-  const scope: CopyScope = { project: project.root, projectId: project.id, copy, slot: mergeSlotOf(def), data: join(input.runDir, "data"), target, base, tip: base, changedFile, ...(names ? { leakNames: names } : {}) };
+  const scope: CopyScope = { project: project.root, projectId: project.id, copy, slot: mergeSlotOf(def), data: join(input.runDir, "data"), target, base, tip: base, changedFile, run: input.runId, ...(names ? { leakNames: names } : {}) };
   mkdirSync(scope.data, { recursive: true });
   const failed = await runSetup({ def, scope, steps, idPrefix: "setup:", labelPrefix: "Setup: ", kind: "setup", signal });
   if (signal.aborted) return voided("aborted");
@@ -978,6 +998,9 @@ async function tryOnce(input: RunInput, hooks: RunHooks, deps: RunDeps): Promise
       const st = steps.start(`check:${check.id}`, "check", check.label, { source: check.source });
       const r = await runCheck({ def, scope, check, stepId: check.id, logFile: st.file, fresh: freshOf(def, { release: isReleaseRun(input) }), signal });
       if (r.proc.aborted || signal.aborted) return (st.end("failed", { detail: "aborted" }), voided("aborted"));
+      // Slowed by the other work under the agents' CPU limit: the dry run couldn't run, nobody blamed (run.ts excused).
+      const lim = r.proc.timedOut && r.proc.limit?.placed && r.proc.limit.slowed ? r.proc.limit : null;
+      if (lim) return (st.end("failed", { detail: `ran past its time limit (${check.timeoutSec} s), slowed by the agents' CPU limit` }), out({ verdict: "machine", why: `${check.label} ran past its ${check.timeoutSec} s time limit on ${where}, slowed by the agents' CPU limit${lim.window ? ` (${limitWords(lim.window)})` : ""}`, copy }));
       if (r.proc.timedOut) return (st.end("failed", { detail: `timed out after ${check.timeoutSec} s` }), out({ verdict: "failed", why: `${check.label} timed out after ${check.timeoutSec} s on ${where}`, copy }));
       logReused(st, r);
       if (r.proc.code === 0) {
@@ -1395,7 +1418,7 @@ async function landDrafts(o: { input: RunInput; copy: string; ident: Record<stri
     : `Made official by the merge queue: ${o.input.entry.branch} at ${short(o.input.commit)}, approved ${a.at.slice(0, 16).replace("T", " ")}; committed before the run's checks (run ${o.input.runId})`;
   const argv = [process.execPath, tool, "land", "--commit", "HEAD", "--by", by, "--verification", verification, "--write", "--root", o.copy, "--json"];
   st.log(`$ ${argv.slice(1).join(" ")}\n`);
-  const p = await runProc(argv, { cwd: o.copy, env: { ...process.env as Record<string, string> }, timeoutMs: 300_000, signal: o.signal, log: st.log });
+  const p = await runInLimit(argv, { cwd: o.copy, env: { ...process.env as Record<string, string> }, timeoutMs: 300_000, signal: o.signal, log: st.log, label: o.input.runId });
   if (p.aborted) return (st.end("failed", { detail: "aborted" }), { kind: "machine", why: "aborted" });
   let j: { exit?: number; written?: boolean; nothingToLand?: boolean; paths?: unknown[]; findings?: { id?: string; draft?: string; code?: string; message?: string }[]; commitMessage?: { subject?: string; body?: string } } | null = null;
   try {

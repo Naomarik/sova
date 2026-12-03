@@ -1,0 +1,194 @@
+/**
+ * The merge queue's heavy steps under the agents' CPU limit (Settings → General, server/agent-cpu.ts).
+ *
+ * While the limit is on, a check, a setup or install step, the docs step, the merge thread's test in its scratch copy
+ * and the page build after landings each run as a transient systemd scope in `sova-checks.slice`, inside `sova.slice`:
+ * `systemd-run --user --scope … -- <argv>`. A scope runs the program as systemd-run's own process (it execs it), so
+ * runProc's process group, pipes, exit code, environment and its kill on a time limit or an abort hold as before.
+ * Within the limit the checks' slice weighs more than the chats', jobs' and services' slices (CHECKS_CPU_WEIGHT,
+ * set by AgentCpu): a landing comes first.
+ *
+ * With the limit off, or wherever it can't apply (macOS, a dev, hermetic, test or merge-copy server: AgentCpu's
+ * obstacle), each step runs as a plain child of the server, as it always did. Each step reads the setting when it
+ * starts. A scope systemd refuses to make (no user bus, the unit refused) runs the step plainly instead, saying
+ * "ran outside the agents' CPU limit: <reason>" in the server's log and the step's: a landing never fails for it.
+ *
+ * A placed step also measures, over its own run, how much CPU the other work under the limit used (the chats', jobs'
+ * and services' slices) and how long the limit held `sova.slice` back: the time-out rule (run.ts) excuses a check
+ * slowed by them, never one slowed by its own demand.
+ */
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { AGENTS_SLICE, agentCpu, CHECKS_SLICE } from "../agent-cpu";
+import { realExec, sliceCgroupPath, userManagerCgroup, type Exec } from "../project-services/drivers";
+import { runProc, type Proc } from "./copy";
+
+/** The checks' slice (a dash nests it in `sova.slice`) and its weight there: server/agent-cpu.ts sets it. */
+export { CHECKS_CPU_WEIGHT, CHECKS_SLICE } from "../agent-cpu";
+/** The other work under the limit: what a check competes with there. */
+export const OTHER_SLICES: readonly string[] = ["sova-chats.slice", "sova-jobs.slice", "sova-services.slice"];
+
+/** The time-out rule's thresholds: the other work used at least this share of the limit's cores over the step… */
+export const OTHERS_SHARE = 0.25;
+/** …and the limit held `sova.slice` back for at least this share of the step's time. */
+export const THROTTLED_SHARE = 0.1;
+
+const log = (line: string) => console.log(`[merge-queue] ${line}`);
+
+/** A scope unit's name for one step: `sova-check-<label>-<n>.scope`, the label cut to what a unit name may hold. */
+export function scopeUnit(label: string, n: number): string {
+  const clean = label.replace(/[^A-Za-z0-9_]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 60) || "step";
+  return `sova-check-${clean}-${n}.scope`;
+}
+
+/**
+ * The argv that runs `argv` as the scope `unit` in `slice` (pure). The argv reaches the program untouched: since
+ * systemd 254 systemd-run expands `$VAR` in it unless told not to (`expand`: false for an older one, which hasn't the
+ * option and never expands).
+ */
+export function scopeArgv(argv: readonly string[], unit: string, slice = CHECKS_SLICE, expand = true): string[] {
+  return ["systemd-run", "--user", "--scope", "--quiet", "--collect", ...(expand ? ["--expand-environment=no"] : []), `--slice=${slice}`, `--unit=${unit}`, "--", ...argv];
+}
+
+/** The first systemd whose systemd-run expands `$VAR` in the command (and takes `--expand-environment=`). */
+export const EXPANDS_FROM = 254;
+/** Whether systemd-run's `--version` (its first line, `systemd 262 (…)`) needs `--expand-environment=no`; one it can't
+ *  read is taken as new (an older systemd-run then refuses the option, and the step runs plainly). Pure. */
+export const expandsArgs = (version: string): boolean => {
+  const v = /^systemd (\d+)/.exec(version.trim());
+  return !v || Number(v[1]) >= EXPANDS_FROM;
+};
+
+/** systemd-run's own refusals, printed before it runs anything (its first line), or a missing systemd-run. */
+const SCOPE_REFUSED = /^(?:Failed to (?:start transient scope unit|connect to (?:user scope )?bus|create bus connection)|could not start systemd-run|systemd-run: (?:unrecognized|invalid) option)\b.*$/;
+
+/** Why systemd-run never started the program (its first output line), or null when the program ran. Pure. */
+export function scopeRefusal(p: Pick<Proc, "code" | "out" | "timedOut" | "aborted">): string | null {
+  if (p.code === 0 || p.code === null || p.timedOut || p.aborted) return null;
+  const first = p.out.split("\n").find((l) => l.trim())?.trim() ?? "";
+  return SCOPE_REFUSED.test(first) ? first.slice(0, 300) : null;
+}
+
+/** One reading of the CPU counters under the limit, in µs. */
+export interface CpuSample {
+  /** Summed `usage_usec` of the other work's slices (a slice not there counts 0). */
+  othersUsec: number;
+  /** `sova.slice`'s `throttled_usec`: how long the limit held it back. */
+  throttledUsec: number;
+}
+
+/** A `cpu.stat` field, or null. */
+export function statField(text: string | null, key: string): number | null {
+  const m = text ? new RegExp(`^${key} (\\d+)$`, "m").exec(text) : null;
+  return m ? Number(m[1]) : null;
+}
+
+/** The counters now, from the user manager's cgroup tree; null when `sova.slice`'s can't be read. */
+export function sampleCpu(manager: string | null = userManagerCgroup()): CpuSample | null {
+  if (!manager) return null;
+  const read = (slice: string): string | null => {
+    try {
+      return readFileSync(join(manager, sliceCgroupPath(slice), "cpu.stat"), "utf8");
+    } catch {
+      return null;
+    }
+  };
+  const throttled = statField(read(AGENTS_SLICE), "throttled_usec");
+  if (throttled === null) return null;
+  let others = 0;
+  for (const s of OTHER_SLICES) others += statField(read(s), "usage_usec") ?? 0;
+  return { othersUsec: others, throttledUsec: throttled };
+}
+
+/** What the limit did over one step. */
+export interface LimitWindow {
+  ms: number;
+  /** The limit, in cores. */
+  cores: number;
+  othersUsec: number;
+  throttledUsec: number;
+}
+
+/**
+ * Whether a step was slowed by the other work under the limit (pure): over its window the chats, jobs and services
+ * used a real share of the limit's cores (OTHERS_SHARE) AND the limit held `sova.slice` back a real share of the time
+ * (THROTTLED_SHARE). One without the other is never it: a check alone under the limit throttles it by its own demand.
+ */
+export function slowedByLimit(w: LimitWindow): boolean {
+  const wallUsec = w.ms * 1000;
+  if (!(wallUsec > 0) || !(w.cores > 0)) return false;
+  return w.othersUsec >= OTHERS_SHARE * w.cores * wallUsec && w.throttledUsec >= THROTTLED_SHARE * wallUsec;
+}
+
+/** The window in words, for a step's log and the run's reason. */
+export function limitWords(w: LimitWindow): string {
+  const wallUsec = Math.max(1, w.ms * 1000);
+  const used = Math.round((w.othersUsec / wallUsec) * 10) / 10;
+  const held = Math.round((Math.min(w.throttledUsec, wallUsec) / wallUsec) * 100);
+  return `other work under the limit used ${used} of its ${w.cores} cores; the limit held the agents back ${held}% of the time`;
+}
+
+/** How a step ran with respect to the limit. Absent from a step that ran with the limit off. */
+export type LimitNote =
+  | { placed: true; unit: string; cores: number; window: LimitWindow | null; slowed: boolean }
+  | { placed: false; cores: number; why: string };
+
+export type LimitedProc = Proc & { limit?: LimitNote };
+
+export interface ChecksLimitDeps {
+  /** The limit in cores while it is on and can apply here; null: run plainly. */
+  limitCores: () => Promise<number | null>;
+  run: typeof runProc;
+  exec: Exec;
+  sample: () => CpuSample | null;
+  slice: string;
+  now: () => number;
+}
+
+/** The limit's cores when it is on and nothing keeps this server from it (AgentCpu.obstacle), else null. */
+export async function savedLimitCores(): Promise<number | null> {
+  const cpu = agentCpu();
+  if (await cpu.obstacle()) return null;
+  return cpu.saved();
+}
+
+const DEFAULTS: ChecksLimitDeps = { limitCores: savedLimitCores, run: runProc, exec: realExec, sample: () => sampleCpu(), slice: CHECKS_SLICE, now: Date.now };
+let deps: ChecksLimitDeps = DEFAULTS;
+/** Tests: stand-ins for any part (null: the real ones again). */
+export const setChecksLimitForTest = (d: Partial<ChecksLimitDeps> | null): void => {
+  deps = d ? { ...DEFAULTS, ...d } : DEFAULTS;
+  expands = null;
+};
+
+let seq = 0;
+/** Whether this systemd-run expands `$VAR` (asked once per server start). */
+let expands: Promise<boolean> | null = null;
+
+/**
+ * runProc for a heavy step: in a scope of `sova-checks.slice` while the agents' CPU limit is on, else plain (see the
+ * file's comment). `label` names the scope (a run id, "build"). Never throws, as runProc.
+ */
+export async function runInLimit(argv: string[], opts: Parameters<typeof runProc>[1] & { label: string }): Promise<LimitedProc> {
+  const { label, ...o } = opts;
+  const d = deps;
+  const cores = await d.limitCores().catch(() => null);
+  if (cores === null) return d.run(argv, o);
+  const unit = scopeUnit(label, ++seq);
+  const before = d.sample();
+  const started = d.now();
+  // A step cut short leaves nothing behind in its scope: stopped as the group is killed, so a process that left the
+  // group (and still holds the output runProc waits on) goes too.
+  const stop = () => void d.exec("systemctl", ["--user", "stop", unit], { timeoutMs: 10_000 }).catch(() => undefined);
+  expands ??= d.exec("systemd-run", ["--version"], { timeoutMs: 10_000 }).then((r) => expandsArgs(r.stdout), () => true);
+  const p = await d.run(scopeArgv(argv, unit, d.slice, await expands), { ...o, onKill: () => (o.onKill?.(), stop()) });
+  const refused = scopeRefusal(p);
+  if (refused) {
+    const line = `ran outside the agents' CPU limit: ${refused}`;
+    log(`${argv[0] ?? "a step"} (${label}) ${line}`);
+    o.log?.(`[${line}]\n`);
+    return { ...(await d.run(argv, o)), limit: { placed: false, cores, why: refused } };
+  }
+  const after = d.sample();
+  const window = before && after ? { ms: Math.max(0, d.now() - started), cores, othersUsec: Math.max(0, after.othersUsec - before.othersUsec), throttledUsec: Math.max(0, after.throttledUsec - before.throttledUsec) } : null;
+  return { ...p, limit: { placed: true, unit, cores, window, slowed: !!window && slowedByLimit(window) } };
+}

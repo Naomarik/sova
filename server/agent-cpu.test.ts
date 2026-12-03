@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, test } from "node:test";
 import { Hono } from "hono";
-import { AGENTS_CPU_WEIGHT, AgentCpu, ownUnit, quotaProperty, registerAgentCpuRoutes, staticObstacle, timespanSeconds } from "./agent-cpu";
+import { AGENTS_CPU_WEIGHT, AgentCpu, CHECKS_CPU_WEIGHT, CHECKS_SLICE, ownUnit, quotaProperty, registerAgentCpuRoutes, staticObstacle, timespanSeconds } from "./agent-cpu";
 import { pageHeaders } from "./testing/page";
 import type { Exec } from "./project-services/drivers";
 
@@ -15,10 +15,13 @@ const root = mkdtempSync(join(tmpdir(), "agent-cpu-"));
 after(() => rmSync(root, { recursive: true, force: true }));
 let n = 0;
 
-/** A user manager holding one slice's weight and quota; `failSet` refuses set-property, `down` answers nothing. */
-function fakeSystemd(o: { weight?: string; quota?: string; failSet?: boolean; down?: boolean } = {}) {
+/** A user manager holding sova.slice's weight and quota (and the checks' slice's, `checksWeight`); `failSet` refuses
+    set-property, `down` answers nothing. `sets()` are sova.slice's, `sets(CHECKS_SLICE)` the checks' slice's. */
+function fakeSystemd(o: { weight?: string; quota?: string; failSet?: boolean; down?: boolean; checksWeight?: string } = {}) {
   const calls: string[][] = [];
   const slice = { weight: o.weight ?? "[not set]", quota: o.quota ?? "infinity" };
+  const checks = { weight: o.checksWeight ?? String(CHECKS_CPU_WEIGHT), quota: "infinity" };
+  const of = (name: string | undefined) => (name === CHECKS_SLICE ? checks : slice);
   const exec: Exec = async (file, args) => {
     assert.equal(file, "systemctl");
     assert.equal(args[0], "--user");
@@ -26,20 +29,21 @@ function fakeSystemd(o: { weight?: string; quota?: string; failSet?: boolean; do
     if (o.down) return { code: 1, stdout: "", stderr: "Failed to connect to bus" };
     const [verb, ...rest] = args.slice(1);
     if (verb === "show" && rest[0] === "--property=Version") return { code: 0, stdout: "Version=258\n", stderr: "" };
-    if (verb === "show") return { code: 0, stdout: `CPUWeight=${slice.weight}\nCPUQuotaPerSecUSec=${slice.quota}\n`, stderr: "" };
+    if (verb === "show") return { code: 0, stdout: `CPUWeight=${of(rest[0]).weight}\nCPUQuotaPerSecUSec=${of(rest[0]).quota}\n`, stderr: "" };
     if (verb === "set-property") {
       if (o.failSet) return { code: 1, stdout: "", stderr: "Access denied" };
+      const it = of(rest[1]);
       for (const a of rest.slice(2)) {
         const [k, v] = a.split("=") as [string, string];
-        if (k === "CPUWeight") slice.weight = v;
-        if (k === "CPUQuota") slice.quota = v === "" ? "infinity" : `${Number(v.replace("%", "")) / 100}s`;
+        if (k === "CPUWeight") it.weight = v;
+        if (k === "CPUQuota") it.quota = v === "" ? "infinity" : `${Number(v.replace("%", "")) / 100}s`;
       }
       return { code: 0, stdout: "", stderr: "" };
     }
     return { code: 1, stdout: "", stderr: `unexpected ${verb}` };
   };
-  const sets = () => calls.filter((c) => c[0] === "set-property");
-  return { exec, calls, sets, slice };
+  const sets = (name = "sova.slice") => calls.filter((c) => c[0] === "set-property" && c[2] === name);
+  return { exec, calls, sets, slice, checks };
 }
 
 function make(sd: ReturnType<typeof fakeSystemd>, o: { env?: NodeJS.ProcessEnv; platform?: NodeJS.Platform; cgroup?: string; saved?: unknown } = {}) {
@@ -137,6 +141,23 @@ describe("at a server's start", () => {
       assert.deepEqual(sd.sets(), [], JSON.stringify(saved));
       assert.equal((await cpu.state()).maxCores, null);
     }
+  });
+
+  test("the checks' slice weighs more than its siblings within the limit, set at start and on a change, only when systemd holds another", async () => {
+    assert.ok(CHECKS_CPU_WEIGHT > 100, "above the chats', jobs' and services' default 100");
+    const sd = fakeSystemd({ weight: "20", checksWeight: "[not set]" });
+    const { cpu } = make(sd);
+    await cpu.applyAtStart();
+    assert.deepEqual(sd.sets(CHECKS_SLICE), [["set-property", "--runtime", CHECKS_SLICE, `CPUWeight=${CHECKS_CPU_WEIGHT}`]]);
+    await cpu.applyAtStart();
+    assert.equal(sd.sets(CHECKS_SLICE).length, 1, "already so: nothing set");
+    sd.checks.weight = "100";
+    await cpu.set(4);
+    assert.deepEqual(sd.sets(CHECKS_SLICE).at(-1), ["set-property", "--runtime", CHECKS_SLICE, `CPUWeight=${CHECKS_CPU_WEIGHT}`]);
+    // Where Sova leaves sova.slice alone it leaves the checks' slice alone too.
+    const away = fakeSystemd({ checksWeight: "[not set]" });
+    await make(away, { platform: "darwin" }).cpu.applyAtStart();
+    assert.deepEqual(away.calls, []);
   });
 
   test("a refusal is logged, never thrown", async () => {

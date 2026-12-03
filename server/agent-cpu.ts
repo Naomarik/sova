@@ -13,11 +13,13 @@ import { stateRoot } from "./state-root";
  *
  * Every agent process Sova starts lives in systemd's `sova.slice`: chats in `sova-chats.slice`, their
  * background jobs in `sova-jobs.slice`, project services in `sova-services.slice` (a dash nests a slice
- * under its prefix). The server itself runs elsewhere (`app.slice`, a sibling at the default weight 100),
- * so a CPUWeight on the server's own unit never competed with the agents. At every start the server
+ * under its prefix), and, while the ceiling is on, the merge queue's checks and the page build after
+ * landings in `sova-checks.slice` (server/merge-queue/cpu-limit.ts), which weighs more there
+ * (CHECKS_CPU_WEIGHT) so a landing comes first. The server itself runs elsewhere (`app.slice`, a
+ * sibling at the default weight 100), so a CPUWeight on the server's own unit never competed with the agents. At every start the server
  * gives `sova.slice` a lower CPUWeight (AGENTS_CPU_WEIGHT), so when the CPU is short the server's side
  * wins; and it holds the user's optional ceiling, "Agents may use at most N of M cores", as
- * `CPUQuota=N×100%` on the same slice.
+ * `CPUQuota=N×100%` on the same slice. The checks' slice gets its weight at the same moments.
  *
  * Both are set with `systemctl --user set-property --runtime`: Sova's own file
  * (`<state root>/agent-cpu.json`) is the one record of the ceiling and the server applies it at every
@@ -36,6 +38,12 @@ import { stateRoot } from "./state-root";
 export const AGENTS_SLICE = "sova.slice";
 /** `sova.slice`'s CPU weight: a fifth of the default 100 its siblings (`app.slice`, where the server runs) keep. */
 export const AGENTS_CPU_WEIGHT = 20;
+/** The merge queue's checks' slice, inside `sova.slice` (server/merge-queue/cpu-limit.ts runs them there while the
+    limit is on). */
+export const CHECKS_SLICE = "sova-checks.slice";
+/** Its weight within `sova.slice`: four times its siblings' default 100 (the chats', jobs', services'), so a landing
+    comes first. */
+export const CHECKS_CPU_WEIGHT = 400;
 export const AGENT_CPU_FILE = "agent-cpu.json";
 export const agentCpuPath = (): string => join(stateRoot(), AGENT_CPU_FILE);
 /** The default chats' and jobs' slices (server/chat-runtime/supervisor.ts CHAT_SLICE, server/background-jobs-capture.ts JOBS_SLICE). */
@@ -208,7 +216,19 @@ export class AgentCpu {
       } catch (err) {
         log(`couldn't set ${AGENTS_SLICE}'s CPU: ${msg(err)}`);
       }
+      await this.checksWeight();
     });
+  }
+
+  /** The checks' slice's weight, set only where systemd holds something else. Never throws; says a failure. */
+  private async checksWeight(): Promise<void> {
+    try {
+      if ((await this.now(CHECKS_SLICE)).weight === CHECKS_CPU_WEIGHT) return;
+      await this.setProperty([`CPUWeight=${CHECKS_CPU_WEIGHT}`], CHECKS_SLICE);
+      log(`${CHECKS_SLICE}: CPUWeight=${CHECKS_CPU_WEIGHT}`);
+    } catch (err) {
+      log(`couldn't set ${CHECKS_SLICE}'s CPU weight: ${msg(err)}`);
+    }
   }
 
   /**
@@ -248,6 +268,7 @@ export class AgentCpu {
         throw new AgentCpuError(`Couldn't save the setting (${msg(err)}). Nothing changed.`, 502);
       }
       log(max === null ? `${AGENTS_SLICE}: CPU ceiling removed` : `${AGENTS_SLICE}: at most ${max} of ${this.cores()} cores`);
+      await this.checksWeight();
       return this.state();
     });
   }
@@ -264,8 +285,8 @@ export class AgentCpu {
     renameSync(tmp, file);
   }
 
-  private async now(): Promise<SliceNow> {
-    const r = await this.systemctl(["show", AGENTS_SLICE, "--property=CPUWeight", "--property=CPUQuotaPerSecUSec"]);
+  private async now(slice = AGENTS_SLICE): Promise<SliceNow> {
+    const r = await this.systemctl(["show", slice, "--property=CPUWeight", "--property=CPUQuotaPerSecUSec"]);
     if (r.code !== 0) throw new Error(r.stderr.trim() || `systemctl show exited ${r.code}`);
     const p = props(r.stdout);
     const w = Number(p.CPUWeight);
@@ -275,8 +296,8 @@ export class AgentCpu {
     return { weight, quotaCores: secs === null ? null : Math.round(secs * 100) / 100 };
   }
 
-  private async setProperty(assignments: string[]): Promise<void> {
-    const r = await this.systemctl(["set-property", "--runtime", AGENTS_SLICE, ...assignments]);
+  private async setProperty(assignments: string[], slice = AGENTS_SLICE): Promise<void> {
+    const r = await this.systemctl(["set-property", "--runtime", slice, ...assignments]);
     if (r.code !== 0) throw new Error(r.stderr.trim() || `systemctl set-property exited ${r.code}`);
   }
 

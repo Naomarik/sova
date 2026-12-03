@@ -3,6 +3,7 @@ import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, 
 import { setPriority } from "node:os";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import type { GiveUpView } from "../../shared/project-contract";
+import { qosArgv } from "../agent-cpu-mac/qos";
 import { hostProcTable, procfsTable, unitMembers, type ProcTable } from "./proctable";
 import { logsDir, procsDir } from "./store";
 
@@ -692,6 +693,9 @@ export interface DetachedOptions {
   logsDir?: () => string;
   /** The clock the restart watch counts its delay and run lengths in (default: the wall clock); tests step a fake one. */
   now?: () => number;
+  /** Its units are agents' work under the agents' CPU limit (chats, project services): on macOS, while the limit is on,
+      each starts at utility QoS (server/agent-cpu-mac/qos.ts) in place of its niceness. */
+  cpuLimit?: "agent";
 }
 
 /**
@@ -772,14 +776,20 @@ export class DetachedDriver implements Driver {
     if (process.platform === "win32") return { ok: false, detail: "detached sessions need a Unix host" };
     return { ok: true, detail: `detached sessions, processes read from ${this.table.kind === "procfs" ? "/proc" : `ps${this.table.sessions ? "" : " (no session ids: process trees and groups)"}`}` };
   }
+  /** The argv a unit starts with: under the agents' QoS clamp while the limit is on (a driver of agents' work only). */
+  private launchArgv(spec: UnitSpec): string[] {
+    const q = this.opts.cpuLimit ? qosArgv(spec.argv, { cwd: spec.cwd, path: spec.env.PATH }) : spec.argv;
+    return q.length === spec.argv.length ? spec.argv : q;
+  }
   private spawnUnit(spec: UnitSpec): Promise<ProcRecord> {
     mkdirSync(this.procsDir(), { recursive: true });
     mkdirSync(this.logsDir(), { recursive: true });
     const fd = openSync(this.logFile(spec.unit), "a");
+    const argv = this.launchArgv(spec);
     return new Promise((ok, fail) => {
       let child;
       try {
-        child = spawn(spec.argv[0]!, spec.argv.slice(1), { cwd: spec.cwd, env: spec.env, detached: true, stdio: ["ignore", fd, fd] });
+        child = spawn(argv[0]!, argv.slice(1), { cwd: spec.cwd, env: spec.env, detached: true, stdio: ["ignore", fd, fd] });
       } catch (err) {
         closeSync(fd);
         return fail(new DriverError(`cannot start ${spec.argv[0]}: ${(err as Error).message}`));
@@ -791,8 +801,9 @@ export class DetachedDriver implements Driver {
       child.once("spawn", () => {
         closeSync(fd);
         const pid = child.pid!;
-        // Lowered before it starts anything of its own (what it forks inherits the niceness).
-        if (spec.nice) {
+        // Lowered before it starts anything of its own (what it forks inherits the niceness). Under the QoS clamp the
+        // clamp lowers it instead (macOS ignores niceness between processes).
+        if (spec.nice && argv === spec.argv) {
           try {
             setPriority(pid, spec.nice);
           } catch {
@@ -979,10 +990,11 @@ export class DetachedDriver implements Driver {
     mkdirSync(this.logsDir(), { recursive: true });
     // Each waited-for run's output starts fresh: its log is that run's alone.
     const fd = openSync(this.logFile(spec.unit), "w");
+    const argv = this.launchArgv(spec);
     return await new Promise<RunOnceResult>((done) => {
       let child;
       try {
-        child = spawn(spec.argv[0]!, spec.argv.slice(1), { cwd: spec.cwd, env: spec.env, detached: true, stdio: ["ignore", fd, fd] });
+        child = spawn(argv[0]!, argv.slice(1), { cwd: spec.cwd, env: spec.env, detached: true, stdio: ["ignore", fd, fd] });
       } catch (err) {
         const message = `cannot start ${spec.argv[0]}: ${(err as Error).message}`;
         writeSync(fd, `${message}\n`);

@@ -19,9 +19,9 @@ afterEach(() => {
   setAgentCpuForTest(null);
 });
 
-/** The stand-ins for a test: a systemd 262 that answers every systemctl (no program ever runs), over `d`. */
+/** The stand-ins for a test: Linux, and a systemd 262 that answers every systemctl (no program ever runs), over `d`. */
 const systemd262: Exec = async (file) => ({ code: 0, stdout: file === "systemd-run" ? "systemd 262 (262.1)\n" : "", stderr: "" });
-const limit = (d: Parameters<typeof setChecksLimitForTest>[0]) => setChecksLimitForTest({ exec: systemd262, bindsTo: () => "sova-runtime.service", sweep: async () => {}, hold: async () => {}, release: async () => {}, ...d });
+const limit = (d: Parameters<typeof setChecksLimitForTest>[0]) => setChecksLimitForTest({ exec: systemd262, platform: "linux", bindsTo: () => "sova-runtime.service", sweep: async () => {}, hold: async () => {}, release: async () => {}, ...d });
 
 const proc = (o: Partial<Proc> = {}): Proc => ({ code: 0, timedOut: false, aborted: false, ms: 5, out: "", ...o });
 
@@ -90,6 +90,20 @@ describe("the scope", () => {
     // The program ran: its own output, even naming the same words later, a pass, a time-out or an abort.
     for (const p of [proc({ code: 1, out: "building…\nFailed to start transient scope unit: x\n" }), proc({ code: 1, out: "Failed to compile src/a.ts\n" }), proc({ code: 0, out: "Failed to start transient scope unit\n" }), proc({ code: null, timedOut: true, out: "Failed to connect to bus\n" }), proc({ code: 1, aborted: true, out: "Failed to connect to bus\n" })])
       assert.equal(scopeRefusal(p), null, p.out);
+  });
+});
+
+describe("on macOS", () => {
+  test("a step runs as itself, under the agents' QoS clamp exactly when the limit is on; systemd is never asked", async () => {
+    for (const on of [true, false]) {
+      const r = recorder(() => proc({ code: 3 }));
+      const asked: string[] = [];
+      setChecksLimitForTest({ platform: "darwin", run: r.run, exec: async (file) => (asked.push(file), { code: 0, stdout: "", stderr: "" }), limitCores: async () => 2, qos: (argv) => (on ? ["clamp", ...argv] : [...argv]) });
+      const p = await runInLimit(["make", "check"], { cwd: root, env: { PATH: "/usr/bin" }, label: "mr_1" });
+      assert.deepEqual(r.calls, [on ? ["clamp", "make", "check"] : ["make", "check"]], `on: ${on}`);
+      assert.equal(p.code, 3);
+      assert.deepEqual(asked, []);
+    }
   });
 });
 

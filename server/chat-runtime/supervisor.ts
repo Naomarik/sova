@@ -102,7 +102,7 @@ export async function chooseChatHost(deps: { env?: NodeJS.ProcessEnv; platform?:
 /** The driver chats run under: systemd units in the chats' slice, env in a 0600 file, never restarted by
     systemd; or detached sessions recorded under `chats/procs` and `chats/logs`. */
 export function chatDriver(config: Pick<SupervisorConfig, "slice" | "driver"> = supervisorConfig(), exec: Exec = realExec): Driver {
-  if (config.driver === "detached") return new DetachedDriver(CHAT_STOP_SEC * 1000, { restart: false, procsDir: () => join(chatsRoot(), "procs"), logsDir: () => join(chatsRoot(), "logs") });
+  if (config.driver === "detached") return new DetachedDriver(CHAT_STOP_SEC * 1000, { restart: false, procsDir: () => join(chatsRoot(), "procs"), logsDir: () => join(chatsRoot(), "logs"), cpuLimit: "agent" });
   return new SystemdDriver(exec, { slice: config.slice, timeoutStopSec: CHAT_STOP_SEC, restart: false, envFile: chatEnvFile });
 }
 

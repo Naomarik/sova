@@ -24,6 +24,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { AGENTS_SLICE, agentCpu, CHECKS_SLICE, ownUnit, SOVA_SERVICE_UNITS } from "../agent-cpu";
+import { qosArgv } from "../agent-cpu-mac/qos";
 import { realExec, sliceCgroupPath, userManagerCgroup, type Exec } from "../project-services/drivers";
 import { runProc, type Proc } from "./copy";
 
@@ -194,6 +195,9 @@ export interface ChecksLimitDeps {
   /** Hold the other agents' work back while steps run (AgentCpu.holdAgents), and lift it when the last one ends. */
   hold: (cores: number) => Promise<void>;
   release: () => Promise<void>;
+  platform: NodeJS.Platform;
+  /** macOS: the argv under the agents' QoS clamp while the limit is on (server/agent-cpu-mac/qos.ts). */
+  qos: (argv: readonly string[], o: { cwd?: string; path?: string }) => string[];
 }
 
 /** This server's unit when it is Sova's installed service (the only one that places steps), else null. */
@@ -222,7 +226,7 @@ export async function savedLimitCores(): Promise<number | null> {
   return cpu.saved();
 }
 
-const DEFAULTS: ChecksLimitDeps = { limitCores: savedLimitCores, run: runProc, exec: realExec, sample: (unit, slice) => sampleCpu(userManagerCgroup(), unit, slice), slice: CHECKS_SLICE, now: Date.now, bindsTo: () => ownServiceUnit(), sweep: sweepChecksSlice, hold: (cores) => agentCpu().holdAgents(cores), release: () => agentCpu().releaseAgents() };
+const DEFAULTS: ChecksLimitDeps = { limitCores: savedLimitCores, run: runProc, exec: realExec, sample: (unit, slice) => sampleCpu(userManagerCgroup(), unit, slice), slice: CHECKS_SLICE, now: Date.now, bindsTo: () => ownServiceUnit(), sweep: sweepChecksSlice, hold: (cores) => agentCpu().holdAgents(cores), release: () => agentCpu().releaseAgents(), platform: process.platform, qos: qosArgv };
 let deps: ChecksLimitDeps = DEFAULTS;
 /** Tests: stand-ins for any part (null: the real ones again). */
 export const setChecksLimitForTest = (d: Partial<ChecksLimitDeps> | null): void => {
@@ -247,6 +251,7 @@ let swept: Promise<void> | null = null;
 export async function runInLimit(argv: string[], opts: Parameters<typeof runProc>[1] & { label: string }): Promise<LimitedProc> {
   const { label, ...o } = opts;
   const d = deps;
+  if (d.platform === "darwin") return runOnMac(argv, o, d);
   await (swept ??= d.sweep(d).catch(() => undefined));
   const cores = await d.limitCores().catch(() => null);
   if (cores === null) return d.run(argv, o);
@@ -290,4 +295,9 @@ async function placed(d: ChecksLimitDeps, argv: string[], o: Parameters<typeof r
   if (after?.ownUsec != null && after.ownUsec > own) own = after.ownUsec;
   const window = before && after ? { ms: Math.max(0, d.now() - started), cores, othersUsec: Math.max(0, after.othersUsec - before.othersUsec), throttledUsec: Math.max(0, after.throttledUsec - before.throttledUsec), ownUsec: own } : null;
   return { ...p, limit: { placed: true, unit, cores, window, slowed: !!window && slowedByLimit(window) } };
+}
+
+/** macOS (server/agent-cpu-mac/): the step starts under the agents' QoS clamp while the limit is on, else as it is. */
+function runOnMac(argv: string[], o: Parameters<typeof runProc>[1], d: ChecksLimitDeps): Promise<LimitedProc> {
+  return d.run(d.qos(argv, { cwd: o.cwd, path: o.env.PATH }), o);
 }

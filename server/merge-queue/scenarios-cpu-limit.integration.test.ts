@@ -40,6 +40,7 @@ function limitOn(others: number, own: number, o: { quietOnTarget?: boolean } = {
     return { othersUsec, throttledUsec: (now - t0) * 1000 * 0.5, ownUsec: (now - born.get(unit)!) * 1000 * own };
   };
   setChecksLimitForTest({
+    platform: "linux",
     limitCores: async () => CORES,
     sample,
     exec: async () => ({ code: 0, stdout: "", stderr: "" }),

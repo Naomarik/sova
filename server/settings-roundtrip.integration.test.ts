@@ -125,6 +125,7 @@ const ROWS: Row[] = [
       "explorer.backend": { value: "claude-code", with: { "explorer.model": "claude-sonnet-5-5", "explorer.effort": "low" } },
       "explorer.model": { value: "claude-haiku-5-5" },
       "explorer.effort": { value: "high" },
+      pairNotesEachWay: { value: 250 },
     },
   },
   {

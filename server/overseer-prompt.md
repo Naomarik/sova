@@ -354,8 +354,8 @@ for later or a standing rule covering both chats); no card is needed.
   returns their pairing. Refused for terminal-owned, archived, subagent, baton, project-overseer
   or other organization sessions, you, a chat on another host, the same chat twice, or a chat
   already holding 10 topics; relay the refusal as worded.
-- **Limits.** 40 notes each way; then that direction pauses until the user presses Resume on the
-  chat's Paired with line or you `resume` it (on the user's word).
+- **Limits.** Each direction pauses at the note limit set in Settings → Overseer until the user
+  presses Resume on the chat's Paired with line or you `resume` it (on the user's word).
 - **unpair** `{pairing}` ends it: both topics close and waiting notes drop; neither chat is told.
   Archiving either chat ends it too. **list** `{session?}` reads what is in force.
 

@@ -3,7 +3,7 @@ import { ApiError, getOverseerNotes, getOverseerSettings, putOverseerNotes, putO
 import type { BackendsInfo } from "./delegate-form";
 import { createDraftStore, failureOf, SaveFailed } from "./settings-draft";
 import { check, type FieldCheck, firstIssue, type WholeRule } from "../../shared/form-rules";
-import { CAP_KEYS, CAP_MAX, CAP_RULES, DEFAULT_CAPS as CAP_DEFAULTS, EXTRA_PROMPT_RULE, NOTES_MAX, NOTES_RULE, QA_RULES, qaLabel, QUICK_ACTIONS_MAX, TOO_MANY_QUICK_ACTIONS } from "../../shared/overseer-limits";
+import { CAP_KEYS, CAP_MAX, CAP_RULES, DEFAULT_CAPS as CAP_DEFAULTS, DEFAULT_PAIR_NOTES, EXTRA_PROMPT_RULE, NOTES_MAX, NOTES_RULE, PAIR_NOTES_RULE, QA_RULES, qaLabel, QUICK_ACTIONS_MAX, TOO_MANY_QUICK_ACTIONS } from "../../shared/overseer-limits";
 
 /**
  * Settings → Overseer's unsaved edits: the settings file and the standing notes, edited together
@@ -24,9 +24,10 @@ export interface OverseerDraft {
 export type CapEntry = number | string;
 export type FormCaps = Record<keyof OverseerCaps, CapEntry>;
 
-/** What the form edits: the saved shape, but each limit is what its box holds. */
+/** What the form edits: the saved shape, but each limit is what its box holds (the notes each way
+    per pairing too, or null while its ∞ is pressed). */
 export interface OverseerForm {
-  settings: Omit<OverseerSettings, "caps"> & { caps: FormCaps };
+  settings: Omit<OverseerSettings, "caps" | "pairNotesEachWay"> & { caps: FormCaps; pairNotesEachWay?: CapEntry | null };
   notes: string;
 }
 
@@ -35,7 +36,7 @@ export { CAP_KEYS, CAP_LABEL, CAP_MAX, DEFAULT_CAPS as CAP_DEFAULTS, EXTRA_PROMP
 
 const ANY_CAP: WholeRule = { kind: "whole", label: "A limit", min: 0, max: CAP_MAX };
 /** A limit's value: a whole number from 0 to CAP_MAX, typed or stored; null when it isn't one. */
-export function capOf(v: CapEntry | undefined): number | null {
+export function capOf(v: CapEntry | null | undefined): number | null {
   const r = check(ANY_CAP, v);
   return r.ok ? r.value : null;
 }
@@ -51,16 +52,28 @@ export function completeCaps(settings: OverseerSettings, defaults?: Partial<Over
   return { ...settings, caps };
 }
 
-/** The same, for a whole read of the settings: its defaults completed first. */
-export function completeInfo<T extends { settings: OverseerSettings; defaults: { caps: OverseerCaps } }>(info: T): T {
+/** The same, for a whole read of the settings: its defaults completed first. The notes each way
+    per pairing likewise (null is Unlimited and stays). */
+export function completeInfo<T extends { settings: OverseerSettings; defaults: { caps: OverseerCaps; pairNotesEachWay?: number } }>(info: T): T {
   const defaults = completeCaps({ caps: info.defaults?.caps ?? {} } as OverseerSettings).caps;
-  return { ...info, settings: completeCaps(info.settings, defaults), defaults: { ...info.defaults, caps: defaults } };
+  const pairDefault = typeof info.defaults?.pairNotesEachWay === "number" ? info.defaults.pairNotesEachWay : DEFAULT_PAIR_NOTES;
+  const settings = completeCaps(info.settings, defaults);
+  const pair = settings.pairNotesEachWay;
+  return {
+    ...info,
+    settings: { ...settings, pairNotesEachWay: pair === null || typeof pair === "number" ? pair : pairDefault },
+    defaults: { ...info.defaults, caps: defaults, pairNotesEachWay: pairDefault },
+  };
 }
 
-/** A copy with every limit mapped by `f`. */
+/** A copy with every limit mapped by `f`, the notes each way per pairing too (null, Unlimited, stays). */
 const mapCaps = <T extends OverseerDraft | OverseerForm, V extends CapEntry>(d: T, f: (v: CapEntry) => V) => {
   const c = cloneOverseer(d);
-  return { ...c, settings: { ...c.settings, caps: Object.fromEntries(Object.entries(c.settings.caps).map(([k, v]) => [k, f(v)])) } };
+  const pair = c.settings.pairNotesEachWay;
+  return {
+    ...c,
+    settings: { ...c.settings, caps: Object.fromEntries(Object.entries(c.settings.caps).map(([k, v]) => [k, f(v)])), ...(pair == null ? {} : { pairNotesEachWay: f(pair) }) },
+  };
 };
 /** The form as a fresh copy of what's saved: each limit shown as text. */
 export const toOverseerForm = (d: OverseerDraft): OverseerForm => mapCaps(d, String) as OverseerForm;
@@ -68,7 +81,7 @@ export const toOverseerForm = (d: OverseerDraft): OverseerForm => mapCaps(d, Str
 export const formToDraft = (f: OverseerDraft | OverseerForm): OverseerDraft => mapCaps(f, (v) => capOf(v) ?? Number.NaN) as unknown as OverseerDraft;
 
 /** Whether a box's entry says the same as a saved number (the number typed back, "5" for 5). */
-const capSame = (a: CapEntry | undefined, b: CapEntry | undefined): boolean => Object.is(a, b) || (capOf(a) ?? Number.NaN) === capOf(b);
+const capSame = (a: CapEntry | null | undefined, b: CapEntry | null | undefined): boolean => Object.is(a, b) || (capOf(a) ?? Number.NaN) === capOf(b);
 
 /** A deep copy (works for the form as well as the saved shape). */
 export function cloneOverseer<T extends OverseerDraft | OverseerForm>(d: T): T;
@@ -132,7 +145,7 @@ export function rebaseOverseer<T extends OverseerDraft | OverseerForm>(draft: T,
   const b = base.settings as unknown as Record<string, unknown>;
   const f = fresh.settings as unknown as Record<string, unknown>;
   for (const k of new Set([...Object.keys(f), ...Object.keys(d)])) {
-    if (k === "caps") continue;
+    if (k === "caps" || k === "pairNotesEachWay") continue;
     settings[k] = pick(d[k], b[k], f[k]);
   }
   const caps: Record<string, CapEntry> = { ...fresh.settings.caps };
@@ -142,6 +155,11 @@ export function rebaseOverseer<T extends OverseerDraft | OverseerForm>(draft: T,
   const asDraft = (now: CapEntry) => (Object.values(mine).some((v) => typeof v === "string") ? String(now) : now);
   for (const k of Object.keys(caps)) caps[k] = mine[k] === undefined || capSame(mine[k], was[k]) ? asDraft(caps[k]!) : mine[k]!;
   settings.caps = caps;
+  // The notes each way per pairing go as a limit does; Unlimited (null) as itself.
+  const pair = draft.settings.pairNotesEachWay;
+  const pairNow = fresh.settings.pairNotesEachWay;
+  if (pair !== undefined && !capSame(pair, base.settings.pairNotesEachWay)) settings.pairNotesEachWay = pair;
+  else if (typeof pairNow === "number") settings.pairNotesEachWay = asDraft(pairNow);
   return cloneOverseer({ settings: settings as unknown as OverseerSettings, notes: mergeNotes(draft.notes, base.notes, fresh.notes) ?? draft.notes }) as T;
 }
 
@@ -261,6 +279,7 @@ export const PER_MESSAGE_CAP_KEYS = CAP_KEYS.filter((k) => k !== "concurrentSess
 export type OverseerIssueAt =
   | { group: "running" }
   | { group: "per-message"; key: keyof OverseerCaps }
+  | { group: "pair-notes" }
   | { group: "quick-action"; index: number }
   | { group: "notes" }
   | { group: "advanced" };
@@ -280,8 +299,11 @@ export const EXPLORER_NEEDS = "The idea explorer needs a model and an effort.";
  */
 export function overseerFields(d: AnyDraft): (FieldCheck<OverseerIssueAt> | { message: string | null; at: OverseerIssueAt })[] {
   const actions = d.settings.quickActions;
+  const pair = d.settings.pairNotesEachWay;
   return [
     ...CAP_KEYS.map((k) => ({ rule: CAP_RULES[k], value: (d.settings.caps as FormCaps)[k], at: k === "concurrentSessions" ? { group: "running" as const } : { group: "per-message" as const, key: k } })),
+    // Unlimited (null) needs no number; absent is the default.
+    pair == null ? { message: null, at: { group: "pair-notes" } } : { rule: PAIR_NOTES_RULE, value: pair, at: { group: "pair-notes" } },
     { message: actions.length > QUICK_ACTIONS_MAX ? TOO_MANY_QUICK_ACTIONS : null, at: { group: "quick-action", index: QUICK_ACTIONS_MAX } },
     ...actions.flatMap((a, i) => (["label", "description", "prompt"] as const).map((k) => ({ rule: QA_RULES[k], value: a[k], label: qaLabel(i + 1, k), at: { group: "quick-action" as const, index: i } }))),
     { rule: NOTES_RULE, value: d.notes, at: { group: "notes" } },
@@ -301,11 +323,12 @@ export function capsChangedFromDefault(caps: FormCaps | OverseerCaps, defaults: 
   return PER_MESSAGE_CAP_KEYS.filter((k) => !capSame(caps[k], defaults[k])).length;
 }
 
-/** Limits' Reset to Defaults: every box shows its default, as text like every limit box. Pure. */
-export function resetLimits(d: OverseerForm, defaults: { caps: OverseerCaps }): OverseerForm {
+/** Limits' Reset to Defaults: every box shows its default, as text like every limit box, the notes
+    each way per pairing too (∞ released). Pure. */
+export function resetLimits(d: OverseerForm, defaults: { caps: OverseerCaps; pairNotesEachWay?: number }): OverseerForm {
   const caps = {} as FormCaps;
   for (const k of CAP_KEYS) caps[k] = String(defaults.caps[k] ?? CAP_DEFAULTS[k]);
-  return { ...cloneOverseer(d), settings: { ...cloneOverseer(d).settings, caps } };
+  return { ...cloneOverseer(d), settings: { ...cloneOverseer(d).settings, caps, pairNotesEachWay: String(defaults.pairNotesEachWay ?? DEFAULT_PAIR_NOTES) } };
 }
 /** Quick actions' Reset to Defaults: the shipped list, copied. Pure. */
 export const resetQuickActions = (d: OverseerForm, defaults: { quickActions: OverseerQuickAction[] }): OverseerForm => {
@@ -319,9 +342,13 @@ export const resetExplorer = (d: OverseerForm, defaults: { explorer: WorkerChoic
 };
 
 /** Which groups already hold their defaults: their Reset to Defaults is greyed out. */
-export function atDefaults(d: AnyDraft, defaults: { caps: OverseerCaps; quickActions: OverseerQuickAction[]; explorer: WorkerChoice }): { limits: boolean; quickActions: boolean; explorer: boolean } {
+export function atDefaults(
+  d: AnyDraft,
+  defaults: { caps: OverseerCaps; quickActions: OverseerQuickAction[]; explorer: WorkerChoice; pairNotesEachWay?: number },
+): { limits: boolean; quickActions: boolean; explorer: boolean } {
+  const pair = d.settings.pairNotesEachWay;
   return {
-    limits: CAP_KEYS.every((k) => capSame((d.settings.caps as FormCaps)[k], defaults.caps[k])),
+    limits: CAP_KEYS.every((k) => capSame((d.settings.caps as FormCaps)[k], defaults.caps[k])) && (pair === undefined || capSame(pair, defaults.pairNotesEachWay ?? DEFAULT_PAIR_NOTES)),
     quickActions: sameValue(d.settings.quickActions, defaults.quickActions),
     explorer: sameValue(d.settings.explorer, defaults.explorer),
   };

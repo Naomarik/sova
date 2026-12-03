@@ -9,6 +9,7 @@ import { Refusal, text } from "./session-guards";
 import { randomBytes } from "node:crypto";
 import { MERGE_QUEUE_NOTE_SENDER, MERGE_REQUEST_ID_RE } from "../shared/topic-message";
 import { pairPaused, type PairRecord, TOPIC_TEXT_MAX, type TopicItem, TopicStore } from "./topic-store";
+import { pairNotesSetting } from "./overseer-store";
 
 /**
  * Topic queues' tools (§chat.topics/open, §chat.topics/push). `queue_push` is in every ordinary
@@ -212,7 +213,7 @@ export function pushNote(ctx: PusherContext, params: { topic?: unknown; text?: u
   if (body.length > TOPIC_TEXT_MAX) refuse(`Too long: at most ${TOPIC_TEXT_MAX} characters.`);
   // The pairing's ceiling: once a direction has taken its notes, it pauses until resumed.
   const paired = rec!.pairing ? s.pairOfTopic(topic) : null;
-  if (paired && pairPaused(paired.pair, paired.dir)) refuse(PAIRING_PAUSED, "pairing-paused");
+  if (paired && pairPaused(paired.pair, paired.dir, pairNotesSetting())) refuse(PAIRING_PAUSED, "pairing-paused");
   const now = (ctx.now ?? Date.now)();
   const key = `${sessionId}\u0000${topic}`;
   const recent = (pushTimes.get(key) ?? []).filter((t) => now - t < PUSH_WINDOW_MS);

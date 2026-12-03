@@ -265,6 +265,23 @@ i.icon {
 }
 .button-split > .button:focus-visible { position: relative; z-index: 1; }
 
+/* Unlimited (∞) beside a limit's box: a 44px square whose glyph reads at heading size. Pressed
+   says so by fill and edge both (accent tint inside an accent outline), never by tint alone.
+   Pair with aria-pressed and aria-label="Unlimited: <the limit>". Settings → Overseer and the
+   Projects limits table both use it. */
+.limit-inf {
+  flex: none;
+  width: var(--control-md);
+  min-height: var(--control-md);
+  padding: 0;
+  font-family: var(--font-body);
+  font-size: var(--fs-heading-m);
+  font-weight: var(--fw-regular);
+  color: var(--color-ink-2);
+}
+.limit-inf[aria-pressed="true"],
+.limit-inf[aria-pressed="true"]:hover { background: var(--color-accent-tint); border-color: var(--color-accent); color: var(--color-ink); }
+
 
 /* ---- CHIP. Status is round. A dot AND the word, never hue alone. ---------- */
 
@@ -6922,6 +6939,10 @@ a.subagent-row { text-decoration: none; }
 .overseer-cap-row > .input { flex: 1; min-width: 0; }
 .overseer-cap-wide .overseer-cap-row > .input { flex: 0 1 10rem; }
 .overseer-cap-now { font-size: var(--fs-caption); color: var(--color-ink-2); }
+/* A small sub-heading inside a group (Limits' "Between paired chats"): the fold heads' weight,
+   with a rule above it so it reads as a part of the group, not a new one. */
+.overseer-subgroup { display: flex; flex-direction: column; gap: var(--space-3); padding-top: var(--space-3); border-top: var(--stroke-thin) solid var(--color-border); }
+.overseer-subhead { margin: 0; font-size: var(--fs-body); font-weight: var(--fw-semibold); line-height: var(--lh-body); color: var(--color-ink); }
 /* A group's Reset to Defaults sits at the end of its head row, beside the legend. */
 .overseer-group { position: relative; }
 .overseer-group > .overseer-reset { position: absolute; top: var(--space-2); right: 0; }

@@ -2,23 +2,30 @@
 // the OS temp dir; ~/.pi is never read or written.
 //
 // §app.overseer/pairs with §chat.topics/open, /push and /delivery: a pairing opens two distinct
-// topics or none, its ceiling pauses one direction and a resume lifts it, an ended pairing refuses
-// its partner plainly, one pairing's end leaves another of the same chat alone, and both batch
+// topics or none, Settings' note limit (or none) pauses one direction and a resume lifts it, an
+// ended pairing refuses its partner plainly, one pairing's end leaves another of the same chat alone, and both batch
 // formats (with and without the reply line) read as a topic.
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, beforeEach, describe, test } from "node:test";
 const agentDir = mkdtempSync(join(tmpdir(), "sova-topic-pairs-"));
 process.on("exit", () => rmSync(agentDir, { recursive: true, force: true }));
 process.env.PI_CODING_AGENT_DIR = agentDir;
-const { TopicStore, TOPICS_PER_SESSION, PAIR_NOTES_EACH_WAY } = await import("./topic-store");
+const { TopicStore, TOPICS_PER_SESSION } = await import("./topic-store");
+const { DEFAULT_PAIR_NOTES, defaultSettings, overseerSettingsFile, writeOverseerSettings } = await import("./overseer-store");
 const { endPairing, inviteFromSend, setTopicStore, topicStore, pushNote, PAIRING_ENDED, PAIRING_PAUSED, PUSHES_PER_WINDOW, PUSH_WINDOW_MS } = await import("./topics");
 const { pairReminder, TopicDelivery, PAIR_REMINDER_NOTE } = await import("./topic-delivery");
 const { formatTopicBatch, parseTopicBatch, isTopicBatch } = await import("../shared/topic-message");
 const { unpair, resumePairing, pairRefusal, pairView, pairIntro } = await import("./topic-pairs");
 after(() => setTopicStore(null));
+
+/** Settings → Overseer's notes each way: a number, null (Unlimited), or undefined (no file: DEFAULT_PAIR_NOTES). */
+function setting(v: number | null | undefined): void {
+  if (v === undefined) rmSync(overseerSettingsFile(), { force: true });
+  else writeOverseerSettings({ ...defaultSettings(), pairNotesEachWay: v });
+}
 
 let d = 0;
 let dir = "";
@@ -31,6 +38,7 @@ const chat = (name: string) => {
 beforeEach(() => {
   dir = join(agentDir, `store-${++d}`);
   setTopicStore(new TopicStore(dir));
+  setting(undefined);
 });
 
 /** Push as `from`, keeping under the 5-per-10-minutes limit by moving the clock on. */
@@ -95,13 +103,13 @@ describe("opening a pairing", () => {
 });
 
 describe("the ceiling, the pause and resume", () => {
-  test(`${PAIR_NOTES_EACH_WAY} notes each way, then that direction pauses; the other carries on; the count outlives a restart; resume resets it`, () => {
+  test(`${DEFAULT_PAIR_NOTES} notes each way with no Settings value, then that direction pauses; the other carries on; the count outlives a restart; resume resets it`, () => {
     const A = chat("a");
     const B = chat("b");
     const p = topicStore().openPair({ ...A, job: "a." }, { ...B, job: "b." }).pair;
-    for (let i = 0; i < PAIR_NOTES_EACH_WAY; i++) assert.equal(push(B, p.a.topic), `Queued on "${p.a.topic}".`, `note ${i + 1}`);
+    for (let i = 0; i < DEFAULT_PAIR_NOTES; i++) assert.equal(push(B, p.a.topic), `Queued on "${p.a.topic}".`, `note ${i + 1}`);
     assert.equal(push(B, p.a.topic), `REFUSED: ${PAIRING_PAUSED}`);
-    assert.equal(topicStore().pending(p.a.topic).length, PAIR_NOTES_EACH_WAY, "the refused push took nothing");
+    assert.equal(topicStore().pending(p.a.topic).length, DEFAULT_PAIR_NOTES, "the refused push took nothing");
     assert.equal(push(A, p.b.topic), `Queued on "${p.b.topic}".`, "the other direction still runs");
     // A restart: a fresh store on the same files keeps the count and the pause.
     setTopicStore(new TopicStore(dir));
@@ -109,11 +117,76 @@ describe("the ceiling, the pause and resume", () => {
     const v = pairView(topicStore().pair(p.id)!, () => "t");
     assert.equal(v.a.paused, true);
     assert.equal(v.b.paused, false);
-    assert.equal(v.a.notesIn, PAIR_NOTES_EACH_WAY);
+    assert.equal(v.a.notesIn, DEFAULT_PAIR_NOTES);
+    assert.equal(v.limit, DEFAULT_PAIR_NOTES);
     resumePairing(p.id, "b_to_a");
     assert.equal(topicStore().pair(p.id)!.notes.toA, 0);
     assert.equal(topicStore().pair(p.id)!.notes.toB, 1, "resuming one direction leaves the other's count");
     assert.equal(push(B, p.a.topic), `Queued on "${p.a.topic}".`);
+  });
+
+  /** A new pairing of two new chats whose a-bound count stands at `n` (as if n notes were taken). */
+  let made = 0;
+  const pairAt = (n: number) => {
+    const A = chat(`a${++made}`);
+    const B = chat(`b${made}`);
+    const p = topicStore().openPair({ ...A, job: "a." }, { ...B, job: "b." }).pair;
+    for (let i = 0; i < n; i++) topicStore().countPairNote(p.id, "toA");
+    return { A, B, p, count: () => topicStore().pair(p.id)!.notes };
+  };
+  const ok = (p: { a: { topic: string } }) => `Queued on "${p.a.topic}".`;
+
+  test("the Settings value is the edge: a direction one under it takes a note, one at it is paused", () => {
+    for (const limit of [1, 7, 1000]) {
+      setting(limit);
+      const under = pairAt(limit - 1);
+      assert.equal(push(under.B, under.p.a.topic), ok(under.p), `${limit}: one under the limit`);
+      assert.equal(push(under.B, under.p.a.topic), `REFUSED: ${PAIRING_PAUSED}`, `${limit}: at the limit`);
+      assert.equal(pairView(topicStore().pair(under.p.id)!, () => "t").limit, limit);
+    }
+  });
+
+  test("Unlimited never pauses, and the notes are still counted", () => {
+    setting(null);
+    const { B, p, count } = pairAt(1000);
+    assert.equal(push(B, p.a.topic), ok(p));
+    assert.equal(count().toA, 1001);
+    const v = pairView(topicStore().pair(p.id)!, () => "t");
+    assert.equal(v.limit, null);
+    assert.equal(v.a.paused, false);
+  });
+
+  test("a Settings change touches no count: lowering it pauses a pairing past it at once, raising it lifts the pause", () => {
+    const { B, p, count } = pairAt(5);
+    setting(5);
+    assert.equal(push(B, p.a.topic), `REFUSED: ${PAIRING_PAUSED}`);
+    assert.equal(pairView(topicStore().pair(p.id)!, () => "t").a.paused, true);
+    assert.deepEqual(count(), { toA: 5, toB: 0 });
+    setting(6);
+    assert.equal(push(B, p.a.topic), ok(p));
+    assert.deepEqual(count(), { toA: 6, toB: 0 });
+    setting(null);
+    assert.equal(push(B, p.a.topic), ok(p), "Unlimited lifts it too");
+  });
+
+  test("a pairs.json with a stray limit key (an older build's per-pairing limit) loads and follows Settings", () => {
+    const A = chat("a");
+    const B = chat("b");
+    const old = {
+      id: "pr_0123456789ab",
+      a: { ...A, topic: "pair-aaaaaa", job: "a." },
+      b: { ...B, topic: "pair-bbbbbb", job: "b." },
+      createdAt: "2026-10-01T00:00:00.000Z",
+      notes: { toA: 7, toB: 2 },
+      limit: null,
+    };
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, "pairs.json"), `${JSON.stringify({ v: 1, pairs: { [old.id]: old } }, null, 1)}\n`);
+    setTopicStore(new TopicStore(dir));
+    setting(7);
+    const v = pairView(topicStore().pair(old.id)!, () => "t");
+    assert.deepEqual([v.limit, v.a.paused, v.b.paused], [7, true, false], "Settings' 7, not the stray Unlimited");
+    assert.equal("ownLimit" in v, false);
   });
 });
 
@@ -396,12 +469,25 @@ describe("who can be paired, and what each chat is told", () => {
     assert.ok(pairIntro(p, "a", 'Say "hi"\n[now]').includes(`"Say 'hi' [now]" (chat id sess-b)`));
     assert.match(intro, /Writes the docs\./);
     assert.ok(intro.includes(`queue_push with topic ${p.b.topic}`));
-    assert.match(intro, /40 notes each way/);
+    assert.ok(intro.includes(`Limits: each note at most 4,000 characters, at most 5 notes every 10 minutes, and ${DEFAULT_PAIR_NOTES} notes each way; then that direction pauses until your user or the Overseer resumes it.`));
     assert.match(intro, /Your own user comes first/);
     assert.doesNotMatch(intro, /Builds the API/, "a chat is told its partner's job, not its own");
     const r = pairReminder(p, "b", "API");
     assert.ok(r.includes(`queue_push to topic ${p.a.topic}`));
     assert.match(r, /Builds the API\./);
     assert.match(r, /Your own user comes first/);
+  });
+  test("the introduction states Settings' limit, or none", () => {
+    const p = topicStore().openPair({ ...chat("a"), job: "a." }, { ...chat("b"), job: "b." }).pair;
+    const limits = () => pairIntro(topicStore().pair(p.id)!, "a", "B").split("\n\n").find((l) => l.startsWith("Limits:"));
+    setting(12);
+    assert.equal(limits(), "Limits: each note at most 4,000 characters, at most 5 notes every 10 minutes, and 12 notes each way; then that direction pauses until your user or the Overseer resumes it.");
+    setting(null);
+    const none = "Limits: each note at most 4,000 characters and at most 5 notes every 10 minutes; there is no limit on notes each way.";
+    assert.equal(limits(), none);
+    setting(1);
+    assert.match(limits()!, /and 1 note each way; then/);
+    setting(1000);
+    assert.match(limits()!, /and 1,000 notes each way; then/);
   });
 });

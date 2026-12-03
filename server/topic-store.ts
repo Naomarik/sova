@@ -33,9 +33,6 @@ export interface TopicRecord {
   mergeQueue?: true;
 }
 
-/** Notes each way a pairing takes before that direction pauses (§app.overseer/pairs). */
-export const PAIR_NOTES_EACH_WAY = 40;
-
 /** One side of a pairing: the chat, the topic it receives on, and its job in the Overseer's words. */
 export interface PairSide {
   sessionId: string;
@@ -45,7 +42,7 @@ export interface PairSide {
 }
 
 /** A pairing of two chats (§app.overseer/pairs). `notes.toA` counts notes pushed to `a`'s topic
-    (sent by `b`) since the last resume of that direction; at PAIR_NOTES_EACH_WAY it is paused. */
+    (sent by `b`) since the last resume of that direction; at the limit in force (Settings') it is paused. */
 export interface PairRecord {
   id: string;
   a: PairSide;
@@ -59,7 +56,8 @@ export interface PairRecord {
 /** A direction of a pairing, named by where its notes go. */
 export type PairDirection = "toA" | "toB";
 
-export const pairPaused = (p: PairRecord, d: PairDirection): boolean => p.notes[d] >= PAIR_NOTES_EACH_WAY;
+/** Whether direction `d` has taken its notes: `limit` is Settings' notes each way, null = none. */
+export const pairPaused = (p: PairRecord, d: PairDirection, limit: number | null): boolean => limit !== null && p.notes[d] >= limit;
 
 export interface TopicItem {
   id: string;

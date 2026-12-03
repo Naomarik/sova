@@ -156,7 +156,7 @@
 .project-archive-copy-title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; }
 .project-archive-copy-title > .text-mono { overflow-wrap: anywhere; }
 /* Limits (§app.project-overseer/limits): one table, a row per limit and a column per allowance;
-   editing, each cell holds its field (and ∞), the pace under it. */
+   editing, each cell holds its field (and ∞, the shared .limit-inf), the pace under it. */
 .project-limits { display: flex; flex-direction: column; gap: var(--space-3); }
 .project-limits-table { width: 100%; border-collapse: collapse; font-size: var(--fs-body); }
 .project-limits-table th, .project-limits-table td { padding: var(--space-2) var(--space-3); border-bottom: var(--stroke-thin) solid var(--color-border); text-align: left; vertical-align: middle; }
@@ -166,8 +166,6 @@
 .project-limits-table tbody tr:last-child > * { border-bottom: 0; }
 .project-limit-edit { display: inline-flex; align-items: center; gap: var(--space-1); }
 .project-limit-input { width: 5.5rem; }
-.project-limit-inf { min-width: var(--tap-min); font-family: var(--font-mono); }
-.project-limit-inf[aria-pressed="true"] { background: var(--color-accent-tint); color: var(--color-ink); }
 .project-pace-line { margin: 0; color: var(--color-ink-2); }
 /* Under 560px of pane each row stacks: its name, then one line per column that exists. */
 @container insights (max-width: 559px) {

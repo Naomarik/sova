@@ -2,8 +2,8 @@ import type { WholeRule } from "./form-rules";
 
 /**
  * Settings → General's **Agents' CPU · this computer** (server/agent-cpu.ts): an off-by-default ceiling on
- * the CPU every agent together may use (chats, their background jobs, project services: everything in
- * systemd's `sova.slice`), as "Agents may use at most N of M cores". Linux with a systemd user manager
+ * the CPU every agent together may use (chats, their background jobs, project services, the merge queue's and releases'
+ * checks: everything in systemd's `sova.slice`), as "Agents may use at most N of M cores". Linux with a systemd user manager
  * only; elsewhere `available` is false and `why` says so. GET and PUT `/api/settings/agent-cpu`.
  */
 export interface AgentCpuState {

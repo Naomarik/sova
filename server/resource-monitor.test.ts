@@ -11,7 +11,7 @@ const root = mkdtempSync(join(tmpdir(), "sova-monitor-"));
 process.env.PI_CODING_AGENT_DIR = join(root, "agent"); // before paths.ts computes its dirs
 after(() => rmSync(root, { recursive: true, force: true }));
 
-const { ResourceMonitor, decodeWorkerEvent, monitorExtension, setRemoteHosted, CLAUDE_CODE_PROVIDER } = await import("./resource-monitor");
+const { ResourceMonitor, decodeWorkerEvent, monitorExtension, setRemoteHosted, CLAUDE_CODE_PROVIDER, sliceDir, managerOf } = await import("./resource-monitor");
 type HostedInfo = import("./resource-monitor-attrib").HostedInfo;
 
 const BOOT = 1_790_000_000; // btime, seconds
@@ -677,4 +677,44 @@ test("a chat Sova names itself (fixedOf) reads its name on the row and the chart
   await m.tick();
   const row = m.snapshot()!.sessions[0]!;
   assert.deepEqual({ title: row.title, overseer: row.overseer }, { title: "Overseer", overseer: "current" });
+});
+
+test("the merge queue's checks in sova-checks.slice: measured whole, as their own group, only where this server places them", async () => {
+  const MANAGER = "/user.slice/user-1000.slice/user@1000.service";
+  assert.equal(managerOf(UNIT), MANAGER);
+  assert.equal(managerOf("/system.slice/x.service"), null);
+  assert.equal(sliceDir(MANAGER, "sova-checks.slice"), `${MANAGER}/sova.slice/sova-checks.slice`);
+  const SCOPE = `${MANAGER}/sova.slice/sova-checks.slice/sova-check-mr_1-1.scope`;
+  let now = BOOT * 1000 + 2_000_000;
+  const base: P[] = [
+    { pid: SERVER, ppid: 1, argv: ["node", "server/index.ts"] },
+    // A check the server started through systemd-run --scope: its child, in the checks' slice, with its own child.
+    { pid: 700, ppid: SERVER, argv: ["pnpm", "test"], cgroup: SCOPE, env: { PI_SESSION_FILE: "/s/a.jsonl" } },
+    { pid: 701, ppid: 700, argv: ["node", "scripts/run-tests.mjs"], cgroup: SCOPE, rssPages: 1024 },
+  ];
+  let fx = fixture("checks", base, { unit: true });
+  let slice: string | null = "sova-checks.slice";
+  const m = new ResourceMonitor({ procRoot: fx.proc, cgroupRoot: fx.cg, logDir: join(root, "checks-log"), serverPid: SERVER, now: () => now,
+    hosted: () => [hostedA({ workers: [] })], eventLoop: false, platform: "linux", clkTck: HZ, checksSlice: () => slice });
+  await m.tick();
+  now += 5000;
+  fx = fixture("checks", base.map((p) => (p.pid === 701 ? { ...p, utime: 500 } : p)), { unit: true });
+  await m.tick();
+  const s = m.snapshot()!;
+  assert.deepEqual(s.checks!.procs.map((p) => p.pid).sort(), [700, 701]);
+  assert.equal(s.checks!.cpuPct, 100);
+  // Never a chat's, never escaped or unattributed, whatever its environment says.
+  assert.equal(s.sessions.length, 0);
+  assert.equal(s.escaped.procCount + s.unattributed.procCount, 0);
+  const h = await m.history(0, "5s");
+  assert.equal(h.points.at(-1)!.groups.checks![0], 100);
+  assert.equal(h.groups.checks!.label, "Merge queue checks");
+  assert.equal(h.points.at(-1)!.top[0]!.group, "checks");
+
+  // A server that places no checks there (the limit can't apply): no group, and the slice isn't read.
+  slice = null;
+  now += 5000;
+  await m.tick();
+  assert.equal(m.snapshot()!.checks, undefined);
+  assert.ok(!m.snapshot()!.topProcs.some((p) => p.pid === 701));
 });

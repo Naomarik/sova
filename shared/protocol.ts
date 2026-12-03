@@ -6049,6 +6049,10 @@ export interface MonitorSnapshot {
   escaped: MonitorBucket;
   /** Server descendants not charged to any session or worker (e.g. esbuild, git probes). */
   unattributed: MonitorBucket;
+  /** The merge queue's and releases' checks (and the page build after a landing) running in
+      systemd's `sova-checks.slice`, under the agents' CPU limit: its whole cgroup. Absent when this
+      server places no checks there (the limit can't apply here). */
+  checks?: MonitorBucket;
   /** The heaviest processes this tick by CPU, at most 10, across everything measured. */
   topProcs: MonitorProc[];
   sampler: MonitorSampler;
@@ -6089,7 +6093,7 @@ export interface MonitorPoint {
   load1: number;
   /** Server event-loop max delay, ms. */
   loopMaxMs: number;
-  /** Per group (session, "escaped", "unattributed", "server"): [cpuPct, rssBytes]. */
+  /** Per group (session, "escaped", "unattributed", "checks", "server"): [cpuPct, rssBytes]. */
   groups: Record<string, [number, number]>;
   /** Per group, then per worker id: [cpuPct, rssBytes] of the worker's whole subtree. */
   workers: Record<string, Record<string, [number, number]>>;

@@ -73,7 +73,7 @@ export function AgentCpuSection() {
               label="Limit agents' CPU"
               hint={
                 s().available
-                  ? "Off by default. On, all agents together, with their background jobs and project services, may use at most the cores you set. The Sova server isn't limited."
+                  ? "Off by default. On, all agents together, with their background jobs, project services and the merge queue's checks, may use at most the cores you set. The Sova server isn't limited."
                   : s().why
               }
               checked={s().maxCores !== null}

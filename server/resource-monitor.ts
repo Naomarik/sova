@@ -211,6 +211,43 @@ export interface MonitorOptions {
   /** The running background jobs, each with its unit's cgroup directory and
       the chat it is charged to; asked at most every JOBS_EVERY_MS. Default: none. */
   jobs?: () => MonitorJob[];
+  /** The slice the merge queue's checks run in under the agents' CPU limit (`sova-checks.slice`), or null
+      while this server places none there; asked each tick. Its whole cgroup, beside the server's
+      (under the same user manager), is the "Merge queue checks" group. Default: none. */
+  checksSlice?: () => string | null;
+}
+
+/** A slice's cgroup directory below its user manager's: `a-b.slice` nests in `a.slice` (systemd's dash rule). */
+export function sliceDir(managerPath: string, slice: string): string {
+  const parts = slice.replace(/\.slice$/, "").split("-");
+  return [managerPath, ...parts.map((_, i) => `${parts.slice(0, i + 1).join("-")}.slice`)].join("/");
+}
+
+/** The user manager's cgroup (`…/user@1000.service`) a cgroup path lies under, or null. */
+export function managerOf(cgroupPath: string): string | null {
+  const parts = cgroupPath.split("/");
+  const i = parts.findIndex((p) => /^user@\d+\.service$/.test(p));
+  return i < 0 ? null : parts.slice(0, i + 1).join("/");
+}
+
+/** Every process in a cgroup and the cgroups below it (a slice's scopes). */
+function cgroupPids(dir: string): number[] {
+  const out: number[] = [];
+  const walk = (d: string, depth: number) => {
+    // A slice itself holds none (systemd keeps processes in leaves); its scopes do.
+    const text = readSync(join(d, "cgroup.procs"));
+    if (text !== null) out.push(...pidList(text));
+    if (depth > 3) return;
+    let names: string[] = [];
+    try {
+      names = readdirSync(d, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name);
+    } catch {
+      return;
+    }
+    for (const n of names) walk(join(d, n), depth + 1);
+  };
+  walk(dir, 0);
+  return out;
 }
 
 /** A running background job as the monitor charges it: its job unit's cgroup and its chat (a
@@ -312,6 +349,11 @@ export class ResourceMonitor {
   private jobOwner: ReadonlyMap<number, Owner> = new Map();
   /** This tick's processes listed outside the server's unit or tree: chats in processes (units) of their own. */
   private outside: ReadonlySet<number> = new Set();
+  private readonly checksSliceOf: () => string | null;
+  /** This tick's processes in the checks' slice (the "Merge queue checks" group). */
+  private checksPids: ReadonlySet<number> = new Set();
+  /** Whether this tick measured the checks' slice (a server that places checks there). */
+  private checksOn = false;
   /** This tick's processes in a chat's unit → that chat's process. */
   private unitOf: ReadonlyMap<number, number> = new Map();
   /** Each chat process's own unit cgroup (null: none), read once per process. */
@@ -363,6 +405,7 @@ export class ResourceMonitor {
     this.ps = opts.ps ?? runPs;
     this.idleEvery = Math.max(1, Math.round(opts.idleEvery ?? IDLE_EVERY));
     this.jobsOf = opts.jobs ?? (() => []);
+    this.checksSliceOf = opts.checksSlice ?? (() => null);
     const held = opts.held;
     this.hostedOf = opts.hosted ?? (() => {
       const out: HostedInfo[] = [...hosted.values()].map((h) => ({
@@ -532,6 +575,23 @@ export class ResourceMonitor {
       }
     }
     this.jobOwner = jobOwner;
+    // The merge queue's checks under the agents' CPU limit: the checks' slice, whole.
+    const checks = new Set<number>();
+    let slice: string | null = null;
+    try {
+      slice = this.checksSliceOf();
+    } catch {
+      slice = null;
+    }
+    const manager = slice && this.serverCgroup ? managerOf(this.serverCgroup) : null;
+    this.checksOn = !!manager;
+    if (manager) {
+      for (const pid of cgroupPids(join(this.cgroupRoot, sliceDir(manager, slice!)))) {
+        checks.add(pid);
+        if (!seen.has(pid)) { seen.add(pid); outside.add(pid); out.push(pid); }
+      }
+    }
+    this.checksPids = checks;
     this.outside = outside;
     this.unitOf = unitOf;
     for (const pid of this.chatCgroups.keys()) if (!chats.has(pid)) this.chatCgroups.delete(pid);
@@ -984,7 +1044,13 @@ export class ResourceMonitor {
     const unowned = new Map<string, MonitorProc[]>();
     const escaped: MonitorProc[] = [];
     const unattributed: MonitorProc[] = [];
+    const checks: MonitorProc[] = [];
     for (const p of procs) {
+      // A check is the merge queue's, never a chat's, whatever started the server.
+      if (this.checksPids.has(p.pid)) {
+        checks.push(p);
+        continue;
+      }
       const isEscaped = this.scope === "unit" && !inTree.has(p.pid) && !this.outside.has(p.pid);
       if (isEscaped) escaped.push(p);
       if (p.sessionPath) {
@@ -1108,7 +1174,12 @@ export class ResourceMonitor {
       addG("unattributed", u.cpuPct, memory ? u.privBytes : u.rssBytes);
       labels.set("unattributed", { label: "Unattributed" });
     }
-    const groupOf = (p: MonitorProc) => (p.sessionPath ?? (p.workerId ? "unattributed" : p.pid === 0 ? undefined : escaped.includes(p) ? "escaped" : "unattributed"));
+    if (checks.length) {
+      const c = sum(checks);
+      addG("checks", c.cpuPct, memory ? c.privBytes : c.rssBytes);
+      labels.set("checks", { label: "Merge queue checks" });
+    }
+    const groupOf = (p: MonitorProc) => (this.checksPids.has(p.pid) ? "checks" : p.sessionPath ?? (p.workerId ? "unattributed" : p.pid === 0 ? undefined : escaped.includes(p) ? "escaped" : "unattributed"));
     const top: MonitorPointProc[] = procs.slice(0, 5).map((p) => ({
       pid: p.pid, cmd: p.cmd, kind: p.kind, cpuPct: p.cpuPct, rssBytes: memory ? priv(p) : p.rssBytes,
       ...(groupOf(p) ? { group: groupOf(p)! } : {}), ...(p.workerId && p.sessionPath ? { workerId: p.workerId } : {}),
@@ -1134,6 +1205,7 @@ export class ResourceMonitor {
       },
       ...(memory ? { memory } : {}),
       totals, sessions: sessionRows, unownedWorkers, escaped: { ...sum(escapedUncharged), procs: escaped.slice(0, 20) }, unattributed: bucket(unattributed),
+      ...(this.checksOn ? { checks: bucket(checks) } : {}),
       topProcs: procs.slice(0, 10), sampler: { intervalMs: this.intervalMs, lastTickMs: 0, avgTickMs: 0, skipped: 0, ticks: 0, startedAt: 0 },
       notes,
     };

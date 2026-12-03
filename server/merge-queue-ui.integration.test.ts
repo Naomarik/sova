@@ -2005,6 +2005,59 @@ for (const width of [1280, 390]) {
   });
 }
 
+// ---- Session details beside a project's Sessions tab (al_3 q3): as beside the Agents board ------------------------
+
+for (const width of [1920, 1280, 390]) {
+  describe(`${width}px: Session details beside a project's Sessions tab`, () => {
+    test("a row's Session details opens the pane beside the page, a column from 1280px; another tab closes it, and back finds it closed", async () => {
+      const o = await open(width, `#/projects/${PID}`, { view: viewOf({ waiting: [] }), sessions: [SESSION, codingReady(true), CODING_B] });
+      const { page } = o;
+      const cart = page.locator(".psess-row", { hasText: "Fix the cart" });
+      const info = cart.getByRole("button", { name: /^Session details of .Fix the cart.$/ });
+      const pane = page.locator("#session-pane");
+      // The row's info button; under 720px, where a row has none, its ⋯ menu's Session Details.
+      const wide = width >= 720;
+      const openDetails = async () => {
+        if (wide) return info.click({ timeout: 20_000 });
+        await cart.locator("button.board-more").click({ timeout: 20_000 });
+        await page.getByRole("menuitem", { name: /^Session details of .Fix the cart.$/ }).click();
+      };
+      await openDetails();
+      await pane.waitFor();
+      assert.equal(await pane.getAttribute("data-time-session"), "/w/sessions/c1.jsonl", "the pane is that row's session");
+      // Beside the pane the list has its own width left: at 1280px under 720px, so its rows stack and keep the button in
+      // the ⋯ menu only, as the board's do; at 1920px the button stays and says its pane is open.
+      if (width >= 1920) assert.equal(await info.getAttribute("aria-expanded"), "true", "the row's button says its pane is open");
+      if (width === 1280) assert.equal(await info.count(), 0, "a stacked row beside the pane keeps Session details in its menu");
+      if (width >= 1280) {
+        // A column of its own: the page and its list beside it, never under it; the list reflows by its own width.
+        const main = await box(page.locator(".app-main"));
+        const aside = await box(pane);
+        const list = await box(page.locator(".psess").first());
+        assert.ok(main.x + main.width <= aside.x + 1, `the page ends where the pane starts: ${main.x + main.width} vs ${aside.x}`);
+        assert.ok(list.x + list.width <= aside.x + 1, "the list stays beside the pane");
+        await noSideScroll(page);
+      }
+      await shot(page, `${width}-project-session-details`);
+      // Its close button closes it, and focus goes back to the row's button.
+      await pane.getByRole("button", { name: /^Close session detail/i }).click();
+      await pane.waitFor({ state: "detached" });
+      if (wide) await until("focus back on the row's button", () => info.evaluate((el) => el === document.activeElement));
+      // Opened again, then another tab of the project: it closes, and coming back to Sessions finds it closed.
+      await openDetails();
+      await pane.waitFor();
+      await page.evaluate((pid) => (location.hash = `#/projects/${pid}/backlog`), PID);
+      await pane.waitFor({ state: "detached" });
+      await page.evaluate((pid) => (location.hash = `#/projects/${pid}`), PID);
+      await cart.waitFor();
+      await page.waitForTimeout(300);
+      assert.equal(await pane.count(), 0, "back on Sessions, the pane stays closed");
+      if (wide) assert.equal(await info.getAttribute("aria-expanded"), "false");
+      await o.ctx.close();
+    });
+  });
+}
+
 // ---- the queue's own chats (al_7): the Merge thread card, the running review, History, reviewer links ----------
 
 const REVIEWER_PATH = "/w/sessions/rev2.jsonl";

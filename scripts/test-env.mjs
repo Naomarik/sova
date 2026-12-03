@@ -32,9 +32,24 @@ export const CHAT_ENV = [
   "PI_SUBAGENT_BUILTIN_TOOLS",
 ];
 
+/** A test run's own chat slice (scripts/run-tests.mjs): `sova_test_<pid>_<hex>.slice`, at the top of the user manager,
+ *  or `sova-test_<pid>_<hex>.slice`, which systemd nests in `sova.slice` (a dash is a level), for a run that itself runs
+ *  inside `sova.slice` (a chat's, a job's, a project service's, the merge queue's checks): its test chats then stay
+ *  under the agents' CPU limit with it. */
+export const isTestSlice = (name) => /^sova[-_]test_[A-Za-z0-9_]+\.slice$/.test(name ?? "");
+
+/** Whether `/proc/self/cgroup`'s text puts this process inside `sova.slice` (its unified `0::` line has that part). */
+export function inAgentsSlice(cgroup) {
+  const line = (cgroup ?? "").split("\n").find((l) => l.startsWith("0::"));
+  return !!line && line.slice(3).trim().split("/").includes("sova.slice");
+}
+
+/** The name of a test run's own chat slice, for the runner's pid, a random hex tag and its own cgroup's text. */
+export const testSliceName = (cgroup, pid, hex) => `${inAgentsSlice(cgroup) ? "sova-test" : "sova_test"}_${pid}_${hex}.slice`;
+
 /** A test runner's own SOVA_CHAT_* variables, which it sets for its children and so keeps: its slice (only one of a
  *  test run's own) and the code generation it pins. */
-const keeps = (name, value) => (name === "SOVA_CHAT_SLICE" && /^sova_test_[A-Za-z0-9_]+\.slice$/.test(value ?? "")) || name === "SOVA_CHAT_CODE";
+const keeps = (name, value) => (name === "SOVA_CHAT_SLICE" && isTestSlice(value)) || name === "SOVA_CHAT_CODE";
 
 /** Delete every chat-process variable from `env` (the names above, and any other SOVA_CHAT_*); returns the names it removed. */
 export function dropChatEnv(env = process.env) {

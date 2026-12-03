@@ -18,6 +18,7 @@ import * as nodeModule from "node:module";
 import net from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { isTestSlice } from "./test-env.mjs";
 
 const ROOT = path.join(import.meta.dirname, "..");
 const SERVER_INDEX = path.join(ROOT, "server", "index.ts");
@@ -44,7 +45,7 @@ const spawnRaw = cp.spawnSync;
 if (runner > 0 && process.ppid === runner)
   setInterval(() => {
     if (process.ppid === runner) return;
-    if (/^sova_test_[A-Za-z0-9_]+\.slice$/.test(runSlice)) {
+    if (isTestSlice(runSlice)) {
       try {
         spawnRaw("systemctl", ["--user", "stop", runSlice], { stdio: "ignore", timeout: 30_000 });
       } catch {

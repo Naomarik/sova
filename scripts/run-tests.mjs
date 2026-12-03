@@ -127,7 +127,7 @@ import { affected, changedSince } from "./test-changed.mjs";
 import { GROUPS, groupOf, selectFiles } from "./test-groups.mjs";
 import { makeTestRoot, testRootBase } from "./test-temp-root.mjs";
 import { bunReport } from "./test-report.mjs";
-import { dropChatEnv, matchesRecordsNothing, testEnv, testPath } from "./test-env.mjs";
+import { dropChatEnv, isTestSlice, matchesRecordsNothing, testEnv, testPath, testSliceName } from "./test-env.mjs";
 import {
   contextHash, createTreeWatch, dropRuns, hitWording, lookup, newRunId, packagesHash, prune, record, reuseRefusal, runBy, sample,
   sourceOf, storeDir, systemdReachable, toolVersions, treeFingerprint,
@@ -589,10 +589,20 @@ process.env.SOVA_TEST_SHARED_TMP ||= os.tmpdir();
 // The chat processes a test's server starts (§app/chat-processes) run as units in a slice of this run's
 // own, never the live sova-chats.slice, and the slice is stopped when the run ends (its exit, which the
 // signal handlers reach too): a server stop leaves its chats running, by design, so nothing else would.
-// An outer run's test slice is kept (a run inside a test); any other inherited slice is not. No dash in
-// its name: systemd nests a dashed slice under parents (sova.slice, …) that would stay behind.
-if (!/^sova_test_[A-Za-z0-9_]+\.slice$/.test(process.env.SOVA_CHAT_SLICE ?? "")) {
-  const slice = `sova_test_${process.pid}_${randomBytes(3).toString("hex")}.slice`;
+// An outer run's test slice is kept (a run inside a test); any other inherited slice is not. Its name
+// (scripts/test-env.mjs testSliceName): a runner that itself runs inside sova.slice (a chat, a job, a
+// project service, the merge queue's checks) names it `sova-test_…`, which systemd nests in sova.slice,
+// so the chats its tests start stay under the agents' CPU limit with it; any other runner keeps
+// `sova_test_…` with no dash, at the top level, as systemd would otherwise start parents (sova.slice)
+// that stay behind.
+if (!isTestSlice(process.env.SOVA_CHAT_SLICE)) {
+  let cgroup = null;
+  try {
+    cgroup = fs.readFileSync("/proc/self/cgroup", "utf8");
+  } catch {
+    // not Linux: the top-level name, which nothing starts anyway
+  }
+  const slice = testSliceName(cgroup, process.pid, randomBytes(3).toString("hex"));
   process.env.SOVA_CHAT_SLICE = slice;
   process.on("exit", () => {
     // No user manager (macOS, a container): nothing to stop.

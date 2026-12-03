@@ -8,6 +8,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { join, resolve } from "node:path";
 import { after, test } from "node:test";
 import { resolveBun } from "../server/runtime-choice";
+import { inAgentsSlice } from "./test-env.mjs";
 import { scratchRoot } from "../server/test-scratch";
 
 const ROOT = resolve(import.meta.dirname, "..");
@@ -44,7 +45,7 @@ import { writeFileSync } from "node:fs";
 import { test } from "node:test";
 test("hangs", { timeout: 120_000 }, async () => {
   const slice = process.env.SOVA_CHAT_SLICE ?? "";
-  if (${systemd} && /^sova_test_/.test(slice)) execFileSync("systemd-run", ["--user", "--quiet", "--collect", "--slice=" + slice, "--unit=${unit}", "sleep", "300"]);
+  if (${systemd} && /^sova[-_]test_/.test(slice)) execFileSync("systemd-run", ["--user", "--quiet", "--collect", "--slice=" + slice, "--unit=${unit}", "sleep", "300"]);
   writeFileSync(${JSON.stringify(rootFile)}, process.env.TMPDIR ?? "");
   writeFileSync(${JSON.stringify(pidFile)}, String(process.pid));
   await new Promise((r) => setTimeout(r, 90_000));
@@ -92,8 +93,12 @@ import { test } from "node:test";
 const { CHAT_SLICE, supervisorConfig } = await import(${JSON.stringify(join(ROOT, "server", "chat-runtime", "supervisor.ts"))});
 test("slice", () => {
   const slice = supervisorConfig().slice;
-  writeFileSync(${JSON.stringify(out)}, JSON.stringify({ slice, live: CHAT_SLICE }));
-  if (${systemd} && slice !== CHAT_SLICE) execFileSync("systemd-run", ["--user", "--quiet", "--collect", "--slice=" + slice, "--unit=${unit}", "sleep", "300"]);
+  let cgroup = null;
+  if (${systemd} && slice !== CHAT_SLICE) {
+    execFileSync("systemd-run", ["--user", "--quiet", "--collect", "--slice=" + slice, "--unit=${unit}", "sleep", "300"]);
+    cgroup = execFileSync("systemctl", ["--user", "show", "--value", "--property=ControlGroup", "${unit}"], { encoding: "utf8" }).trim();
+  }
+  writeFileSync(${JSON.stringify(out)}, JSON.stringify({ slice, live: CHAT_SLICE, cgroup }));
 });
 `,
   );
@@ -103,14 +108,41 @@ test("slice", () => {
   try {
     const r = spawnSync("node", [join(ROOT, "scripts", "run-tests.mjs"), "--runtime", "bun", probe], { cwd: ROOT, env, encoding: "utf8", timeout: 100_000 });
     assert.equal(r.status, 0, `${r.stdout}\n${r.stderr}`);
-    const seen = JSON.parse(readFileSync(out, "utf8")) as { slice: string; live: string };
+    const seen = JSON.parse(readFileSync(out, "utf8")) as { slice: string; live: string; cgroup: string | null };
     assert.notEqual(seen.slice, seen.live, "never the live slice");
-    assert.match(seen.slice, /^sova_test_\d+_[0-9a-f]+\.slice$/);
+    // The runner inherits this file's cgroup: inside sova.slice (a chat's, a check's) its slice nests there, so the
+    // chats its tests start stay under the agents' CPU limit; elsewhere it stays at the top level.
+    const nested = inAgentsSlice(readFileSync("/proc/self/cgroup", "utf8"));
+    assert.match(seen.slice, nested ? /^sova-test_\d+_[0-9a-f]+\.slice$/ : /^sova_test_\d+_[0-9a-f]+\.slice$/);
     if (!systemd) return;
+    assert.ok(seen.cgroup?.endsWith(`/${nested ? `sova.slice/${seen.slice}` : seen.slice}/${unit}`), `the chat unit's ControlGroup: ${seen.cgroup}`);
+    if (!nested) assert.ok(!seen.cgroup?.includes("/sova.slice/"), seen.cgroup ?? "");
     const state = spawnSync("systemctl", ["--user", "is-active", unit], { encoding: "utf8" }).stdout.trim();
     assert.notEqual(state, "active", "the run's slice was stopped with the unit in it");
   } finally {
     if (systemd) spawnSync("systemctl", ["--user", "stop", unit], { stdio: "ignore" });
+  }
+});
+
+test("a run inside a test run reuses the outer run's slice, either name", { timeout: 120_000 }, async (t) => {
+  const bun = process.versions.bun ? { path: process.execPath } : resolveBun();
+  if (!("path" in bun)) return t.skip(`no Bun to run the runner on (${bun.missing})`);
+  const out = join(base, "reuse.json");
+  const probe = join(base, "reuse.integration.test.ts");
+  writeFileSync(
+    probe,
+    `import { writeFileSync } from "node:fs";
+import { test } from "node:test";
+const { supervisorConfig } = await import(${JSON.stringify(join(ROOT, "server", "chat-runtime", "supervisor.ts"))});
+test("slice", () => writeFileSync(${JSON.stringify(out)}, supervisorConfig().slice));
+`,
+  );
+  for (const outer of [`sova-test_${process.pid}_0a0b0c.slice`, `sova_test_${process.pid}_0a0b0c.slice`]) {
+    const env: NodeJS.ProcessEnv = { ...process.env, SOVA_BUN: bun.path, SOVA_CHAT_SLICE: outer };
+    delete env.SOVA_RUNTIME;
+    const r = spawnSync("node", [join(ROOT, "scripts", "run-tests.mjs"), "--runtime", "bun", probe], { cwd: ROOT, env, encoding: "utf8", timeout: 100_000 });
+    assert.equal(r.status, 0, `${r.stdout}\n${r.stderr}`);
+    assert.equal(readFileSync(out, "utf8"), outer);
   }
 });
 

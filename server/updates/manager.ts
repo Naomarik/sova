@@ -1,8 +1,9 @@
 import { randomBytes } from "node:crypto";
-import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
-import type { UpdateCheck, UpdateJob, UpdateNotes, UpdatesRunning, UpdatesSettings, UpdatesState } from "../../shared/protocol";
+import { copyFileSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import type { UpdateCheck, UpdateJob, UpdateNotes, UpdateReleaseList, UpdatesRunning, UpdatesSettings, UpdatesState } from "../../shared/protocol";
 import { branchMismatch, checkForUpdate, describeRunning, lsRemoteArgs, offersUpgrade, parseLsRemote, releaseNotesMarkdown, sourceRef } from "./check";
+import { checkHeldRelease, DEVELOPER_BACK, fetchReleases, installerRefusal, listReleases, markRelease, upgradeFlags } from "./releases";
 import { firstLine, type Git } from "./git";
 import type { DiskAhead } from "./disk-ahead";
 import type { InstallInfo, ServiceUnit } from "./install-kind";
@@ -68,7 +69,12 @@ export interface UpdatesDeps {
   restartDelaySec?: number;
   /** Code on disk newer than what runs, or null. */
   diskAhead?(): Promise<DiskAhead | null>;
+  /** The state root whose top-level files going back copies first (default: the folder of `file`). */
+  stateDir?: string;
 }
+
+/** Going back: the strong confirm's flag is missing. */
+export const BACK_NEEDS_CONFIRM = "Going back needs its own confirm: { target, confirm: true, goingBack: true }.";
 
 /** Restart Sova's refusals, word for word what the Settings block and the route say. */
 export const RESTART_NO_SERVICE = "This copy isn't run by a service, so it can't restart itself. Restart it where you started it.";
@@ -176,6 +182,9 @@ export class UpdatesManager {
     const due = nextCheckDue(f, this.deps.checksOff, this.deps.now());
     const current = f.lastCheck && f.lastCheck.ok && sameSource(f.lastCheck.source, f.source) && f.lastCheck.head === running.head ? f.lastCheck : null;
     const notesAvailable = !!info.checkout && !!running.head && (await this.deps.git(info.checkout)(["cat-file", "-e", `${running.head}:CHANGELOG.md`])).code === 0;
+    // Holding a release, the dot shows only when the held release was withdrawn: newer releases are never news then.
+    const offered = f.source.kind === "release" ? current?.result?.state === "hold-withdrawn" : offersUpgrade(current?.result, info.kind);
+    const releases = f.releases ? { ...f.releases, releases: f.releases.releases.map((r) => markRelease(r, running.head, running.baseVersion)) } : null;
     return {
       settings: { source: f.source, autoCheck: f.autoCheck, autoUpgrade: f.autoUpgrade },
       running,
@@ -184,9 +193,10 @@ export class UpdatesManager {
       checksOff: this.deps.checksOff,
       nextCheckAt: due === null ? null : new Date(due).toISOString(),
       job,
-      available: running.canUpgrade && offersUpgrade(current?.result, info.kind) && job?.state !== "running",
+      available: running.canUpgrade && offered && job?.state !== "running",
       autoRefusal: this.autoRefusal,
       notesAvailable,
+      releases,
     };
   }
 
@@ -207,13 +217,15 @@ export class UpdatesManager {
     const c = f.lastCheck;
     const result = c?.ok && sameSource(c.source, f.source) && c.head === running.head ? c.result : undefined;
     // Only what the section offers: never a diverged copy that isn't offered it, never a withdrawn release's Go Back.
-    const target = offersUpgrade(result, info.kind) && result.state !== "withdrawn" ? result.target : null;
+    const target = offersUpgrade(result, info.kind) && result.state !== "withdrawn" && result.state !== "back" ? result.target : null;
+    // Going back to a held release: the notes of every release it leaves come first.
+    const back = result?.state === "back" && info.kind === "installer" ? { to: result.target.label, leaving: result.leaving } : null;
     let offer: { version: string; changelog: string; url: string | null } | null = null;
     if (target?.version) {
       const theirs = await git(["show", `${target.sha}:CHANGELOG.md`]);
       if (theirs.code === 0) offer = { version: target.version, changelog: theirs.stdout, url: target.notesUrl };
     }
-    const markdown = releaseNotesMarkdown({ running: mine.stdout, baseVersion: running.baseVersion, pastBase: running.pastBase, offer });
+    const markdown = releaseNotesMarkdown({ running: mine.stdout, baseVersion: running.baseVersion, pastBase: running.pastBase, offer, back });
     if (!markdown) return null;
     return { title: "Release Notes", subtitle: "From CHANGELOG.md, newest first.", markdown, url: offer?.url ?? null };
   }
@@ -243,19 +255,24 @@ export class UpdatesManager {
       const running = await describeRunning(git);
       try {
         if (!running.head) throw new Error("git couldn't read this copy's commit.");
-        const { result } = await checkForUpdate({ git, repo: this.deps.repo, source: f.source, kind: info.kind, head: running.head, branch: running.branch });
+        const input = { git, repo: this.deps.repo, source: f.source, kind: info.kind, head: running.head, branch: running.branch };
+        const { result } = f.source.kind === "release" ? await checkHeldRelease({ ...input, flags: upgradeFlags(info) }) : await checkForUpdate(input);
         check = { at, ok: true, source: f.source, head: running.head, result };
       } catch (err) {
         check = { at, ok: false, source: f.source, head: running.head, error: err instanceof Error ? err.message : String(err) };
       }
     }
+    // The releases this copy may hold, listed again with each check that reached the repository.
+    const releases = check.ok && info.checkout ? await this.listNow(info, this.deps.git(info.checkout), f.source) : null;
     const fresh = this.read();
     fresh.lastCheck = check;
+    if (releases) fresh.releases = releases;
     this.write(fresh);
     this.deps.log(`[updates] ${auto ? "daily " : ""}check of ${sourceLabel(f.source)}: ${check.ok ? check.result?.state : `failed: ${check.error}`}`);
     // Upgrade automatically: the same path as the button, the same refusals.
-    // Going back from a withdrawn release is never automatic: Sova never moves to older code on its own.
-    if (auto && fresh.autoUpgrade && check.ok && check.result?.state !== "withdrawn" && offersUpgrade(check.result, info.kind) && info.kind !== "check-only") {
+    // Going back from a withdrawn release is never automatic: Sova never moves to older code on its own; and while a
+    // release is held nothing moves on its own (the hold is the point).
+    if (auto && fresh.autoUpgrade && fresh.source.kind !== "release" && check.ok && check.result?.state !== "withdrawn" && offersUpgrade(check.result, info.kind) && info.kind !== "check-only") {
       const target = check.result.target;
       // A version that was put back because it didn't start isn't installed again unattended: each
       // try costs a minute of Sova not answering. The button still offers it.
@@ -288,7 +305,8 @@ export class UpdatesManager {
         if (why) throw new UpdatesRefusal(`Updates: ${why}`, 400);
       }
       const parsed = parseSource(raw);
-      if (!parsed) throw new UpdatesRefusal("Updates: Choose Stable releases, Latest changes or a branch.", 400);
+      if (!parsed) throw new UpdatesRefusal("Updates: Choose Stable releases, Latest changes, a branch or a release.", 400);
+      if (parsed.kind === "release" && !(f.source.kind === "release" && f.source.tag === parsed.tag)) await this.holdable(parsed.tag);
       if (parsed.kind === "branch" && !(f.source.kind === "branch" && f.source.branch === parsed.branch)) {
         const info = await this.deps.install();
         const git = this.deps.git(info.checkout ?? process.cwd());
@@ -303,10 +321,44 @@ export class UpdatesManager {
       if (typeof body[k] !== "boolean") throw new UpdatesRefusal(`Updates: ${k} is true or false.`, 400);
       return body[k] as boolean;
     };
-    const next: UpdatesFile = { ...this.read(), source, autoCheck: bool("autoCheck"), autoUpgrade: bool("autoUpgrade") };
+    // Holding a release, Upgrade automatically is off: nothing moves on its own.
+    const next: UpdatesFile = { ...this.read(), source, autoCheck: bool("autoCheck"), autoUpgrade: source.kind === "release" ? false : bool("autoUpgrade") };
     this.write(next);
     this.schedule();
     return { source: next.source, autoCheck: next.autoCheck, autoUpgrade: next.autoUpgrade };
+  }
+
+  /** The releases listed now, for the file; on a failure the last list with the error, never an empty one in its place. */
+  private async listNow(info: InstallInfo, git: Git, source: UpdatesFile["source"]): Promise<UpdateReleaseList> {
+    const at = new Date(this.deps.now()).toISOString();
+    try {
+      const refs = await fetchReleases(git, this.deps.repo);
+      const running = await describeRunning(git, refs);
+      const releases = await listReleases({ git, repo: this.deps.repo, refs, flags: upgradeFlags(info), head: running.head, baseVersion: running.baseVersion, held: source.kind === "release" ? source.tag : null });
+      return { at, releases };
+    } catch (err) {
+      return { at, releases: this.read().releases?.releases ?? [], error: err instanceof Error ? err.message : String(err) };
+    }
+  }
+
+  /** List the releases this copy may hold now (`POST /api/updates/releases`). */
+  async refreshReleases(): Promise<UpdateReleaseList> {
+    const info = await this.deps.install();
+    if (!info.checkout) throw new UpdatesRefusal(info.whyNot ?? "This server doesn't run from a git checkout.");
+    const list = await this.listNow(info, this.deps.git(info.checkout), this.read().source);
+    const f = this.read();
+    f.releases = list;
+    this.write(f);
+    return list;
+  }
+
+  /** Refuse holding `tag` unless it is a release this copy can install that isn't withdrawn, as Sova's repository lists them now. */
+  private async holdable(tag: string): Promise<void> {
+    const l = await this.refreshReleases();
+    if (l.error) throw new UpdatesRefusal(`Updates: Couldn't list Sova's releases to look for ${tag}: ${l.error}`, 409);
+    const r = l.releases.find((x) => x.tag === tag);
+    if (!r) throw new UpdatesRefusal(`Updates: ${tag} isn't a release this copy can install. Choose one from the list.`, 400);
+    if (r.withdrawn) throw new UpdatesRefusal(`Updates: ${tag} was withdrawn: ${r.withdrawn.why}. Choose another release.`, 400);
   }
 
   /**
@@ -314,7 +366,7 @@ export class UpdatesManager {
    * this copy can't upgrade, another job runs, the offer changed, or (a developer copy) the tree has
    * uncommitted changes or the move isn't a fast-forward.
    */
-  async apply(req: { target: string; auto?: boolean }): Promise<UpdateJob> {
+  async apply(req: { target: string; auto?: boolean; goingBack?: boolean }): Promise<UpdateJob> {
     if (this.launching || this.job()?.state === "running") throw new UpdatesRefusal("An upgrade is already running.");
     if (this.restartPending()) throw new UpdatesRefusal(UPGRADE_DURING_RESTART);
     this.launching = true;
@@ -325,18 +377,23 @@ export class UpdatesManager {
     }
   }
 
-  private async startJob(req: { target: string; auto?: boolean }): Promise<UpdateJob> {
+  private async startJob(req: { target: string; auto?: boolean; goingBack?: boolean }): Promise<UpdateJob> {
     const info = await this.deps.install();
     if (info.kind === "check-only" || !info.checkout) throw new UpdatesRefusal(info.whyNot ?? "This copy can't upgrade itself.");
     const f = this.read();
     const check = f.lastCheck;
     const git = this.deps.git(info.checkout);
     const running = await describeRunning(git);
-    if (!check?.ok || !sameSource(check.source, f.source) || check.head !== running.head || !offersUpgrade(check.result, info.kind)) {
+    const current = check?.ok && sameSource(check.source, f.source) && check.head === running.head ? check.result : undefined;
+    if (current?.state === "back" && info.kind !== "installer") throw new UpdatesRefusal(DEVELOPER_BACK);
+    if (!check?.ok || !current || !offersUpgrade(check.result, info.kind)) {
       throw new UpdatesRefusal("There's no update on offer for what runs now. Check again.");
     }
     const target = check.result.target;
     if (target.sha !== req.target) throw new UpdatesRefusal("The update on offer changed since this page loaded. Check again.");
+    // Going back: an installed copy only, on its own confirm, never automatic.
+    const back = check.result.state === "back";
+    if (back && (req.auto || !req.goingBack)) throw new UpdatesRefusal(BACK_NEEDS_CONFIRM, 400);
     const from = { sha: running.head!, label: running.version ?? (running.branch ? `${running.branch} at ${running.head!.slice(0, 7)}` : running.head!.slice(0, 7)) };
 
     if (info.kind === "developer") {
@@ -360,7 +417,7 @@ export class UpdatesManager {
       jobDir,
       checkout: info.checkout,
       repo: this.deps.repo,
-      installRef: f.source.kind === "stable" ? (target.version ?? "stable") : f.source.kind === "master" ? "master" : f.source.branch,
+      installRef: f.source.kind === "stable" || f.source.kind === "release" ? (target.version ?? (f.source.kind === "release" ? f.source.tag : "stable")) : f.source.kind === "master" ? "master" : f.source.branch,
       from,
       to: { sha: target.sha, label: target.label },
       auto: !!req.auto,
@@ -379,12 +436,40 @@ export class UpdatesManager {
       // The target's own installer, taken from the target commit (the check fetched it).
       const script = await git(["show", `${target.sha}:scripts/install.sh`]);
       if (script.code !== 0) throw new UpdatesRefusal(`${target.label} has no installer we could read: ${firstLine(script)}.`);
-      if (!script.stdout.includes("SOVA_KEEP_PREVIOUS")) throw new UpdatesRefusal(`${target.label}'s installer can't keep the version that runs, so we won't start it.`);
+      // It must keep the version that runs and take every flag this copy's upgrade passes: refused here, never started to fail.
+      const why = installerRefusal(script.stdout, upgradeFlags(info) ?? [], target.label);
+      if (why) throw new UpdatesRefusal(why);
       const path = join(jobDir, "install.sh");
       writeFileSync(path, script.stdout, { mode: 0o755 });
       plan.installer = { script: path, launcher: info.launcher!, binDir: binDirOf(info.launcher!), installPort: info.installPort, noExtensions: info.noExtensions, noAppEntry: info.noAppEntry, serverLog: this.deps.serverLog };
     }
-    const job: UpdateJob = { id, kind: info.kind, from, to: plan.to, auto: plan.auto, startedAt: plan.startedAt, step: "starting", state: "running", detail: null, logPath: join(jobDir, "log.txt"), endedAt: null };
+    if (back) {
+      // A copy of the settings files first (a newer release's settings an older one may not read), then Upgrade
+      // automatically off, so the next check doesn't bring the newer release back.
+      plan.back = true;
+      try {
+        plan.settingsCopy = copySettings(this.deps.stateDir ?? dirname(this.deps.file), join(dirname(this.deps.jobsDir), `before-${id}`));
+      } catch (err) {
+        throw new UpdatesRefusal(`Couldn't copy your settings before going back, so we didn't start: ${err instanceof Error ? err.message : String(err)}.`, 500);
+      }
+      const off = this.read();
+      off.autoUpgrade = false;
+      this.write(off);
+    }
+    const job: UpdateJob = {
+      id,
+      kind: info.kind,
+      from,
+      to: plan.to,
+      auto: plan.auto,
+      startedAt: plan.startedAt,
+      step: "starting",
+      state: "running",
+      detail: null,
+      logPath: join(jobDir, "log.txt"),
+      endedAt: null,
+      ...(back ? { back: true, settingsCopy: plan.settingsCopy ?? null } : {}),
+    };
     writeWhole(join(jobDir, "plan.json"), `${JSON.stringify(plan, null, 2)}\n`);
     writeWhole(join(jobDir, "state.json"), `${JSON.stringify(job, null, 2)}\n`);
     const why = await this.deps.launch(plan);
@@ -393,7 +478,13 @@ export class UpdatesManager {
       writeWhole(join(jobDir, "state.json"), `${JSON.stringify(failed, null, 2)}\n`);
       throw new UpdatesRefusal(failed.detail!);
     }
-    this.deps.log(`[updates] ${plan.auto ? "automatic " : ""}upgrade ${id} started: ${from.label} → ${target.label}`);
+    // Moving away from a withdrawn held release: the hold moves with it, so the next check doesn't offer going back.
+    if (check.result.state === "hold-withdrawn" && target.version) {
+      const moved = this.read();
+      moved.source = { kind: "release", tag: target.version };
+      this.write(moved);
+    }
+    this.deps.log(`[updates] ${plan.auto ? "automatic " : ""}${back ? "going back" : "upgrade"} ${id} started: ${from.label} → ${target.label}${plan.settingsCopy ? `; settings copied to ${plan.settingsCopy}` : ""}`);
     return job;
   }
 
@@ -473,6 +564,30 @@ export class UpdatesManager {
     if (this.timer !== null) this.deps.timers.clear(this.timer);
     this.timer = null;
   }
+}
+
+/** Top-level files of the state root that aren't settings: logs, temp files, files kept aside. */
+const NOT_SETTINGS = /\.(log|tmp)$|\.damaged-\d+$|\.log\.\d+$/;
+
+/**
+ * Copy the state root's top-level files (the settings files: no folder, so no chat) into `to`, private, before going
+ * back: the path. Restoring is by hand.
+ */
+export function copySettings(from: string, to: string): string {
+  mkdirSync(to, { recursive: true, mode: 0o700 });
+  for (const name of readdirSync(from)) {
+    if (NOT_SETTINGS.test(name)) continue;
+    const src = join(from, name);
+    let st;
+    try {
+      st = lstatSync(src);
+    } catch {
+      continue; // gone meanwhile
+    }
+    if (!st.isFile()) continue;
+    copyFileSync(src, join(to, name));
+  }
+  return to;
 }
 
 /** Write `text` to `file` whole or not at all: a temp file beside it, then a rename over it. */

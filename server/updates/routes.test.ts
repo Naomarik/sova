@@ -66,6 +66,7 @@ test("reading is any gated caller's, in-process included", async () => {
 
 for (const [route, method, body] of [
   ["/api/updates/check", "POST", undefined],
+  ["/api/updates/releases", "POST", undefined],
   ["/api/updates/settings", "PUT", { autoUpgrade: true }],
   ["/api/updates/apply", "POST", { target: "a".repeat(40), confirm: true }],
 ] as const) {

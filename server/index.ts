@@ -67,7 +67,7 @@ import { startTrustedListeners, stopTrustedListeners } from "./networks/listener
 import { startLinkReach, stopLinkReach } from "./link-reach/carry";
 import { setTailscaleAsk } from "./networks/probe";
 import { detachChatHost, startChatHost, stopWorkersOf, wakeOwnerOf, workerChatsOf } from "./chat-host";
-import { agentCpu } from "./agent-cpu";
+import { agentCpu, CHECKS_SLICE } from "./agent-cpu";
 import { expectChatRouter } from "./chat-handle";
 import { meshApi, meshProposalJoinFrames, startMesh, stopMesh } from "./mesh";
 import { captureBootBuild } from "./mesh/build-id";
@@ -314,8 +314,13 @@ startWakeKeeper();
 startJobKeeper();
 noteStallHead(SERVER_HEAD);
 stallGauge("chat processes", () => chatHandles().length);
+// The merge queue's checks run in sova-checks.slice only where the agents' CPU limit can apply here: only then
+// does the monitor measure that slice (its "Merge queue checks" group).
+let checksSlice: string | null = null;
+void agentCpu().obstacle().then((why) => void (checksSlice = why ? null : CHECKS_SLICE), () => {});
 // Samples CPU and memory in the background from startup, open modal or not (§app.resource-monitor/sampling-and-history).
 startResourceMonitor({
+  checksSlice: () => checksSlice,
   logDir: join(stateRoot(), "monitor"),
   held: () => chatHandles().map((c) => ({ path: c.path, sessionId: c.mirror.sessionId, cwd: c.mirror.cwd })),
   titleOf: cachedTitleOf,

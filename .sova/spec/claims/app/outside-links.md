@@ -139,7 +139,10 @@ links elsewhere in the app have none, and keep the browser's own menu.
     scheme kept, and say "Not a running copy: opens only if it listens on this network."; nothing is
     made reachable.
 - **With a finger or a pen.** Holding a link opens this menu instead of the phone's own link menu,
-  which never shows over it; a tap still does what a tap does (§app.outside-links/opening).
+  which never shows over it, also in a message whose reply is still being written. The hold
+  doesn't select the link's words and doesn't lift or drag the link. A finger that moves still
+  scrolls, and opens no menu; a tap still does what a tap does (§app.outside-links/opening).
+  With a mouse nothing of this changes: a link still drags, and its words still select.
 - **The browser's menu stays.** On a link in text, Shift + right-click, a right-click inside a text
   selection and the Menu key keep the browser's own menu, so selected text can still be copied with
   it.

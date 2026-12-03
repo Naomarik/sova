@@ -5,6 +5,8 @@
 // The rules are in session-list.css, under the `psess` container: wrap the groups in an element of class `psess`.
 
 import { createSignal, onCleanup, Show, type JSX } from "solid-js";
+import type { ContextInfo } from "../../shared/protocol";
+import { formatPercent } from "../lib/context";
 import { ForKey } from "../lib/for-key";
 import { relativeTime, shortDate } from "../lib/format";
 import { land, refusal } from "../lib/merge-queue-client";
@@ -12,6 +14,7 @@ import type { RateCell } from "../lib/agents-board";
 import { ageWords, branchLines, opensSummary, OLD_DAYS, startedWords, type BranchState } from "../lib/project-sessions";
 import { announce, toast } from "../lib/ui-state";
 import { BranchPopover } from "./BranchPopover";
+import { ContextRing } from "./ContextRing";
 import { createLandConfirm, LandConfirms } from "./WorktreesModal";
 import { Icon } from "./ui";
 import "./session-list.css";
@@ -360,15 +363,13 @@ export function Fact(props: { title?: string; class?: string; children: JSX.Elem
   );
 }
 
-/** Context used, with its meter: "ctx 42%". */
-export function ContextFact(props: { pct: number; title?: string }) {
+/** Context used as the sidebar row's ring: its fill, steps and hover sentence, no number on the line; a screen reader
+    hears "Context N% used". Never without a window: the caller guarantees one, as the sidebar's does. */
+export function ContextFact(props: { info: ContextInfo }) {
   return (
-    <Fact title={props.title ?? "Main thread context used"}>
-      <i class="psess-fl">ctx</i>
-      {props.pct}%
-      <span class="psess-meter" aria-hidden="true">
-        <b style={{ width: `${props.pct}%` }} />
-      </span>
+    <Fact>
+      <ContextRing info={props.info} />
+      <span class="visually-hidden">Context {formatPercent(props.info.tokens, props.info.window!)}% used</span>
     </Fact>
   );
 }

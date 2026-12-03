@@ -235,9 +235,10 @@ export function SessionsTab(props: {
       onError: (message) => setErrors((e) => ({ ...e, [id()]: message })),
     });
     const rate = () => (v().facts.working ? rateCell(v().s ?? { live: null }, rates().get(id()), { reported: tokensReported(), remote: !row().path }) : null);
+    /** The context ring's reading, only with a window (the sidebar row's rule). */
     const ctx = () => {
       const c = v().s?.context;
-      return c?.window ? Math.min(100, Math.round((c.tokens / c.window) * 100)) : null;
+      return c?.window ? c : null;
     };
     const workers = () => v().s?.workers ?? v().s?.live?.workers;
     const questions = () => v().s?.align?.openQuestions ?? 0;
@@ -310,9 +311,7 @@ export function SessionsTab(props: {
         facts={
           <Show when={hasFacts()}>
             <FactsLine>
-              <Show when={ctx() !== null}>
-                <ContextFact pct={ctx()!} />
-              </Show>
+              <Show when={ctx()}>{(c) => <ContextFact info={c()} />}</Show>
               <Show when={questions() > 0}>
                 <CountFact n={questions()} label={`open ${questions() === 1 ? "question" : "questions"}`} />
               </Show>

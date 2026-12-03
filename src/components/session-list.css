@@ -130,9 +130,6 @@ a.psess-link, a.psess-link:hover { color: var(--color-ink); text-decoration: non
   .psess-facts { gap: 2px var(--space-3); }
   .psess-fact { padding: 0; border-inline-start: 0; }
 }
-.psess-meter { display: inline-block; width: 26px; height: 4px; margin-inline-start: var(--space-1); border-radius: var(--r-full); background: var(--color-sunken); outline: var(--stroke-thin) solid var(--color-border); overflow: hidden; }
-.psess-meter > b { display: block; height: 100%; background: var(--color-ink-muted); }
-.psess-row:hover .psess-meter { background: var(--color-surface); }
 
 /* A refusal or the Remove Worktree question: under the row, its whole width, above the stretched link. */
 /* The row's end padding is tighter than its start (the ⋯ sits there): a note takes the difference back, so it is

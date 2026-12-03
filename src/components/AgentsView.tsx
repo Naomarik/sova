@@ -236,7 +236,7 @@ function BoardRowView(props: { row: BoardRow; ctx: BoardCtx; group: BoardGroupKe
       facts={
         <Show when={hasFacts()}>
           <FactsLine>
-            <Show when={!landed() && ctxPct()}>{(p) => <ContextFact pct={p()} />}</Show>
+            <Show when={!landed() && contextOf(s())}>{(c) => <ContextFact info={c()} />}</Show>
             <Show when={!landed() && model()}>
               {(m) => (
                 <Fact title={s().model ?? undefined} class="board-model">

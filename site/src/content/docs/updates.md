@@ -78,8 +78,10 @@ While you hold a release:
   A developer copy holds and moves forward like any copy but doesn't go back from here: "This is a
   developer copy, so it goes back with git, not from here." A check-only copy never moves.
 - **Withdrawn**: if the release you hold is withdrawn later, a warning says so with its reason, the
-  Settings gear carries its dot, and the button offers **Move to** the newest release that isn't
-  withdrawn, which then becomes the one you hold. Nothing moves on its own.
+  Settings gear carries its dot. When the newest release that isn't withdrawn is newer than what
+  runs, the button offers **Move to** it, and it becomes the one you hold. When it's older, there's no
+  button: choose it under **Update from**, and going back to it asks the confirm below. Nothing moves
+  on its own.
 
 ### Checking
 

@@ -105,10 +105,22 @@ recognised by the `mode` folder, never by an `index.ts` in it). The announcement
 "sova"` are still stamped for a subagents copy on older code, and no longer read here; a hostless pi terminal has
 no modes, so its `useWorktreeConfig` worker gets no mode slot.
 
+**Slim tools fold** (`slim.ts`; the setting is [modes](../../modes/overview.md)'s). At `session_start`, a chat whose
+`slim-tools` flag is `fold` registers the 13 agent_* and team_* tools again hidden (`exposure: "hidden"`: they still run)
+and declares `agent_ops` and `team_ops`, each taking an `op` (the old name without its prefix) and a `guide` op that
+returns that op's full rules (`rulesOf`). Each op runs the full tool's own `prepareArguments` and schema, so fold accepts
+exactly what today's tools accept; a refusal carries the op's rules. Off registers nothing new
+(`tests/agent-team-tools-off.json` pins today's 13). `SLIM_ADDED_TOOLS` must stay in `shared/profiles.ts`
+`KNOWN_REMOVABLE_TOOLS`, so a profile without workers drops them too. Sova reads a folded spawn as a spawn
+(`isSpawnResult`; `ToolRowInfo.spawnOf` on the transcript row; `server/tool-run-record.ts` for its wait op).
+
 ## When you change it, also update
 
 - A profile, team-defaults or entry shape: the README, Settings → Profiles' reader in `server/`, and the site page
   `site/src/content/docs/subagent-profiles.md` when what the user sees changes.
 - The worker-transcript protocol: both backends' readers (here and in claude-code) in the same branch.
+- A message to the chat (a wake, a team notice, a planning message): send it through `sendToChat` in `index.ts`, never
+  `pi.sendMessage`, so a Slim tools fold chat reads the tools it has (`main-chat.ts`; `server/slim-tools-messages.test.ts`
+  fails otherwise). A wake or question line that `server/reports.ts` parses: both name forms there.
 - `spec-brief.ts` quotes `mode/spec-mode.md` by anchor: when the guide moves, run its test
   (`spec-brief.test.ts`; see [modes/spec](../../modes/spec/overview.md)).

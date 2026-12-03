@@ -4,6 +4,7 @@
 // teams work in which step, the steps and their stops, the cycle, and the playbook contents page with its entry
 // for Sova's commands. No member prompt: each team's coordinator writes its members' instructions. Pure.
 import { runInstruction } from "../../shared/playbook-run";
+import { foldToolNames } from "../../pi-config/extensions/mode/slim-tools.ts";
 import type { PlanMember, PlanModel, PlaybookPlan } from "./plan";
 
 export interface ContentsSection {
@@ -91,6 +92,13 @@ export function runBlock(plan: PlaybookPlan, folder: string, opts: { contents: C
   lines.push("</run>");
   return lines.join("\n");
 }
+
+/**
+ * The message as the chat's tools name it: a chat on the Slim tools fold form has agent_ops and team_ops in place of
+ * the agent_* and team_* tools, so it reads `team_ops create`; any other chat (no such tool active) gets `text` as is.
+ */
+export const namedForChat = (text: string, activeTools: readonly string[] | undefined): string =>
+  activeTools?.some((t) => t === "agent_ops" || t === "team_ops") ? foldToolNames(text) : text;
 
 /** The whole message: instruction, playbook block, run block. */
 export const runMessage = (plan: PlaybookPlan, playbookBlock: string, run: string): string => [runInstruction(plan.playbook.title), playbookBlock, run].join("\n");

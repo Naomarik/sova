@@ -8,11 +8,12 @@ import {
 	CURRENT_SESSION_VERSION,
 	type ExtensionAPI,
 	type ExtensionContext,
+	type ToolDefinition,
 	getAgentDir,
 	parseFrontmatter,
 	truncateHead,
 } from "@earendil-works/pi-coding-agent";
-import { Type, type Static } from "typebox";
+import { Type, type Static, type TSchema } from "typebox";
 import { type AgentGroup, AgentsModal } from "./modal.ts";
 import { TeamModal } from "./team-modal.ts";
 import { attachTeamWidget, type TeamWidgetHandle, type TeamWidgetUi } from "./team-widget.ts";
@@ -105,6 +106,9 @@ import { SANDBOX_DISCOVER_EVENT, SANDBOX_STATE_EVENT, type SandboxStateEvent, ty
 import { CHAT_HOME_ENV, chatSharedFolder, SHARED_DIR_ENV, sharedTeamsDir } from "../sandbox/shared-folder.ts";
 import { MODE_DISCOVER_EVENT, MODE_STATE_EVENT, type ModeStateEvent } from "../mode/state.ts";
 import { MODE_WORKER_DISCOVER_EVENT, MODE_WORKER_EVENT, parseModeWorkerEvent, type ModeWorkerEvent } from "../mode/events.ts";
+import { registerSlimToolsFlag, slimToolsOf, type SlimTools } from "../mode/slim-tools.ts";
+import { mainChatMessage } from "./main-chat.ts";
+import { isSpawnResult, slimForms } from "./slim.ts";
 
 /** The modes a worker's chip lists: its built-in minor modes, then the project modes it carries (by id). */
 const givenModesOf = (modes: ModeWorkerEvent): string[] => [...modes.minorModes, ...(modes.projectModes ?? []).map((p) => p.id)];
@@ -827,6 +831,23 @@ export function registerSubagents(
 ): void {
 	// The host's launch flag for its own chats (also registered by its mode engine; pi keeps one value per name).
 	pi.registerFlag?.(NO_HELPER_PROFILE_FLAG, { description: "No built-in helper profile when no default is chosen (a host's own chats)", type: "boolean", default: false });
+	// Slim tools (../mode/slim-tools.ts): today's agent_* and team_* tools register below exactly as they are; a chat
+	// whose value is not off gets their slim forms at session_start (slim.ts), before its first request.
+	// Test doubles may lack the flag API (as for NO_HELPER_PROFILE_FLAG above): no flag reads off.
+	if (typeof pi.registerFlag === "function") registerSlimToolsFlag(pi);
+	const familyTools: ToolDefinition<any, any>[] = [];
+	const registerFamilyTool = <T extends TSchema, D>(def: ToolDefinition<T, D>): void => {
+		familyTools.push(def as ToolDefinition<any, any>);
+		pi.registerTool(def);
+	};
+	/** This chat's Slim tools form, read at session_start with its tools: what the chat is told names the same tools. */
+	let slim: SlimTools = "off";
+	pi.on("session_start", () => {
+		slim = typeof pi.getFlag === "function" ? slimToolsOf(pi) : "off";
+		for (const def of slimForms(slim, familyTools)) pi.registerTool(def);
+	});
+	/** Every message this extension sends its own chat goes through here (main-chat.ts): fold names the folded tools. */
+	const sendToChat: ExtensionAPI["sendMessage"] = (message, options) => pi.sendMessage(mainChatMessage(slim, message), options);
 	const agents: Worker[] = [];
 	// Failed batches stay owned until cleanup succeeds, but never appear as runs
 	// or emit completion notifications. Include them in caps and shutdown.
@@ -1398,7 +1419,7 @@ export function registerSubagents(
 	let heldOrder = 0;
 	const sendCompletion = (content: string, wake: boolean) => {
 		try {
-			pi.sendMessage(
+			sendToChat(
 				{ customType: "subagent-complete", display: true, content },
 				{ deliverAs: "followUp", triggerTurn: wake },
 			);
@@ -2732,7 +2753,7 @@ export function registerSubagents(
 	const returnItems = (holder: PersistedMember, teamId: string, why: string, items: readonly InboxItem[]) => {
 		const toMainChat = (content: string) => {
 			try {
-				pi.sendMessage({ customType: TEAM_NOTICE_TYPE, display: true, content }, { deliverAs: "followUp", triggerTurn: false });
+				sendToChat({ customType: TEAM_NOTICE_TYPE, display: true, content }, { deliverAs: "followUp", triggerTurn: false });
 			} catch {
 				/* Session replacement can invalidate the message API. */
 			}
@@ -3383,7 +3404,7 @@ export function registerSubagents(
 					const previousFrom = questionFrom;
 					questionFrom = `${me.role} (${me.workerId}) of the team ${info.team.name}`;
 					try {
-						pi.sendMessage(
+						sendToChat(
 							{
 								customType: "team-question",
 								display: true,
@@ -3416,7 +3437,7 @@ export function registerSubagents(
 						teams.settleAction(action, "failed", "no interactive parent session");
 						throw new Error("The operator cannot be reached from this parent session mode; put the report in your final answer.");
 					}
-					pi.sendMessage(
+					sendToChat(
 						{
 							customType: "team-report",
 							display: true,
@@ -3731,7 +3752,7 @@ export function registerSubagents(
 			? `Resumed ${a.id} (${a.name}) in its own ${a.backend ?? "pi"} session ${a.sessionFile ?? a.sessionId ?? ""}. It is the monitor of ${paused}, which is paused: it was sent its resume check, since its wake_nudges ended with the earlier parent.`
 			: `Resumed ${a.id} (${a.name}) idle in its own ${a.backend ?? "pi"} session ${a.sessionFile ?? a.sessionId ?? ""}; nothing was sent to it. Give it work with agent_steer.`;
 	};
-	pi.registerTool({
+	registerFamilyTool({
 		name: "agent_resume",
 		label: "Resume Subagent",
 		description:
@@ -3756,7 +3777,7 @@ export function registerSubagents(
 			}
 		},
 	});
-	pi.registerTool({
+	registerFamilyTool({
 		name: "agent_models",
 		label: "Subagent Models",
 		description: "Discover loaded worker backends and their exact model IDs. Pi models come from this session's active registry, including extension/cloud providers; Claude models are Sova's Claude catalog. Search natural names such as 'deepseek 4.1 flash'. No model task is started. Returns up to limit matches and backend discovery errors explicitly. Rows marked 'vision' accept image input; a worker on a model without that marker cannot look at images.",
@@ -3776,7 +3797,7 @@ export function registerSubagents(
 			].join("\n"), { models: selected, totalMatches: matches.length, backends: catalog.backends, errors: catalog.errors });
 		},
 	});
-	pi.registerTool({
+	registerFamilyTool({
 		name: "agent_spawn",
 		label: "Spawn Subagents",
 		// Spawns are read back from this tool's recorded calls and results (the timeline, the worker cards):
@@ -3873,7 +3894,7 @@ export function registerSubagents(
 		const refusal = resumeRefusal(a.manifest);
 		return ` · restored after a restart${a.interruptedAt ? ", interrupted mid-task" : ""}; ${refusal ? `cannot resume: ${refusal}` : "agent_resume brings it back idle"}`;
 	};
-	pi.registerTool({
+	registerFamilyTool({
 		name: "agent_list",
 		label: "List Subagents",
 		description:
@@ -3919,7 +3940,7 @@ export function registerSubagents(
 			);
 		},
 	});
-	pi.registerTool({
+	registerFamilyTool({
 		name: "agent_transcript",
 		label: "Read Subagent",
 		description:
@@ -3958,7 +3979,7 @@ export function registerSubagents(
 			return toolResult(jobs ? `${text}\n\n${jobs}` : text, { ...details, finalAnswer: page, retention: retention() }, true);
 		},
 	});
-	pi.registerTool({
+	registerFamilyTool({
 		name: "agent_steer",
 		label: "Steer Subagent",
 		description:
@@ -3974,7 +3995,7 @@ export function registerSubagents(
 			return result(`Accepted or queued new instructions for ${a.id} (${a.name}); this does not confirm execution or completion.`, { id: a.id, steerCount: a.steerCount });
 		},
 	});
-	pi.registerTool({
+	registerFamilyTool({
 		name: "agent_kill",
 		label: "Kill Subagent",
 		description: "Stop one subagent, one run, or all live subagents. Waits for child termination.",
@@ -4010,7 +4031,7 @@ export function registerSubagents(
 			);
 		},
 	});
-	pi.registerTool({
+	registerFamilyTool({
 		name: "agent_wait",
 		label: "Wait For Subagents",
 		description:
@@ -4423,7 +4444,7 @@ export function registerSubagents(
 	};
 	const toMainChatNotice = (content: string) => {
 		try {
-			pi.sendMessage({ customType: TEAM_NOTICE_TYPE, display: true, content }, { deliverAs: "followUp", triggerTurn: false });
+			sendToChat({ customType: TEAM_NOTICE_TYPE, display: true, content }, { deliverAs: "followUp", triggerTurn: false });
 		} catch {
 			/* Session replacement can invalidate the message API. */
 		}
@@ -4588,7 +4609,7 @@ export function registerSubagents(
 		if (!successorId && !isLiveWorker(a.id)) endInbox(a.id, "ended");
 		scheduleRefresh();
 	};
-	pi.registerTool({
+	registerFamilyTool({
 		name: "team_create",
 		label: "Create Team",
 		exposure: "model-only",
@@ -4673,7 +4694,7 @@ export function registerSubagents(
 			}
 		},
 	});
-	pi.registerTool({
+	registerFamilyTool({
 		name: "team_add",
 		label: "Add Team Members",
 		description:
@@ -4710,7 +4731,7 @@ export function registerSubagents(
 			}
 		},
 	});
-	pi.registerTool({
+	registerFamilyTool({
 		name: "team_eject",
 		label: "Eject Team Member",
 		description:
@@ -4737,7 +4758,7 @@ export function registerSubagents(
 	});
 	/** Live for the main chat's replacement check: any worker not ended, a stopping one included. */
 	const notEnded = (workerId: string): boolean => agents.some((a) => a.id === workerId && !a.isFinished());
-	pi.registerTool({
+	registerFamilyTool({
 		name: "team_succeed",
 		label: "Replace Coordinator or Monitor",
 		description:
@@ -4766,7 +4787,7 @@ export function registerSubagents(
 			return result(`${started.text}${routing}`, { teamId: team.id, successorId: started.successorId, predecessor: target.workerId, duty: target.duty });
 		},
 	});
-	pi.registerTool({
+	registerFamilyTool({
 		name: "team_list",
 		label: "List Teams",
 		description:
@@ -5016,7 +5037,7 @@ export function registerSubagents(
 			if (!objective) return openTeam(ctx);
 			const idle = typeof (ctx as { isIdle?: () => boolean }).isIdle === "function" ? ctx.isIdle() : true;
 			try {
-				pi.sendMessage(
+				sendToChat(
 					{ customType: "team-plan", display: true, content: teamPlanMessage(objective, ctx) },
 					{ deliverAs: "followUp", triggerTurn: true },
 				);
@@ -5142,7 +5163,7 @@ export function registerSubagents(
 				if (Number.isSafeInteger(data?.groupCounter)) groupCounter = Math.max(groupCounter, data!.groupCounter!);
 			}
 			// Migrate IDs from the previous extension's persisted spawn results too.
-			if (entry.type === "message" && entry.message.role === "toolResult" && entry.message.toolName === "agent_spawn") {
+			if (entry.type === "message" && entry.message.role === "toolResult" && isSpawnResult(entry.message.toolName, entry.message.details)) {
 				const data = entry.message.details as { groupId?: string; spawned?: { id?: string }[] } | undefined;
 				const groupMatch = typeof data?.groupId === "string" ? /^run_(\d+)$/.exec(data.groupId) : null;
 				if (groupMatch) groupCounter = Math.max(groupCounter, Number(groupMatch[1]));

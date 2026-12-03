@@ -54,7 +54,7 @@ import { alignResultOf } from "../pi-config/extensions/mode/align.ts";
 import { claudeLoginNote } from "./claude-login-names";
 // The folded tool card's own readers (src/lib/message.ts, src/lib/tool-diff-stats.ts, both DOM- and
 // import-free): a slim row's line and "+n −m" are what the card would compute from the whole entry.
-import { argsSummary, contentText as cardText, isObj, SPAWN_TOOLS, spawnName } from "../src/lib/message";
+import { argsSummary, contentText as cardText, isObj, SPAWN_TOOLS, spawnKindOf, spawnName } from "../src/lib/message";
 import { summaryStats } from "../src/lib/tool-diff-stats";
 
 // The parse, the branch rule and the context rule live in the pi adapter's reader and usage modules
@@ -209,9 +209,12 @@ function slimTool(it: TranscriptItem, h: HEntry | undefined): void {
     const summary = argsSummary(TOUR_TOOLS.has(name) ? tourCardArgs(args) : args, name);
     // Whole: the folded line's tooltip shows all of it (a heredoc's, at times, many KB).
     if (summary) tool.summary = summary;
-    if (SPAWN_TOOLS.has(name)) {
+    const spawnKind = spawnKindOf(name, args);
+    if (spawnKind) {
       const spawn = spawnName(args);
       if (spawn) tool.spawn = spawn;
+      // A folded call's name says no spawn: the row says it (the Timeline's marker).
+      if (!SPAWN_TOOLS.has(name)) tool.spawnOf = spawnKind;
     }
     if (TOUR_TOOLS.has(name)) {
       tool.args = tourCardArgs(args);

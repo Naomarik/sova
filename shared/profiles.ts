@@ -37,6 +37,9 @@ export const CAPABILITY_TOOLS: Record<Removable, readonly string[]> = {
 export const KNOWN_REMOVABLE_TOOLS = [
   "agent_spawn", "agent_resume", "agent_models", "agent_list", "agent_transcript", "agent_steer", "agent_kill", "agent_wait",
   "team_create", "team_add", "team_eject", "team_succeed", "team_list",
+  // The Slim tools setting's own (pi-config/extensions/subagents/slim.ts SLIM_ADDED_TOOLS): fold's two tools,
+  // registered at session_start, so never in the registry a runtime's removals are computed from.
+  "agent_ops", "team_ops",
 ] as const;
 
 /** The tools each grant adds (registered by the server's `sova-session-powers` extension). */

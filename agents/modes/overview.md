@@ -75,6 +75,22 @@ the chat's own process, from the copy on the branch, re-checking approval (hooks
 `mode-spec.json` ([spec](spec/overview.md)), `mode-align.json` ([align](align/overview.md)). Each is re-read at every
 turn boundary, never snapshotted into a session (align's Visuals only at session start).
 
+**Slim tools** (Settings → Experimental, a toggle, off by default; `slim-tools.ts`). Sova reads the saved value at
+each start and reload of a hosted main chat (`slimToolsSaved`, server/web-settings.ts) and passes the extension flag
+`slim-tools` = `fold` only when it is on; off sets no flag, and every off text is byte for byte today's (Off's golden:
+`server/modes/tests/fixtures/slim-tools-off.json`, `pi-config/extensions/subagents/tests/agent-team-tools-off.json`, the
+modes recordings). A stored value this build doesn't know (the earlier experiment's `bare` and `rules`) reads off. Workers
+never take it. Fold's forms, each rule said once: the mode section in fewer words (`alignInstructionsFold`,
+`ALIGN_VISUALS_PARAGRAPH_FOLD`, `SPEC_INSTRUCTIONS_FOLD`, the fold branches of `buildDelegatePrompt` and
+`buildDelegateAlignBridge`, `visInstructions`), with every helper tool named by `foldToolNames` (agent_X → `agent_ops X`,
+team_X → `team_ops X`); the compact `align` tool with a guide op (`align-slim.ts`, `alignCompactParameters`); the folded
+agent and team tools ([subagents](../extensions/subagents/overview.md)); short `worktree` and `show_changes`
+([worktrees](../extensions/worktrees/overview.md), [show-changes](../extensions/show-changes/overview.md)); `vis_guide`
+and `vis_check` in one line; an ordinary chat's `project_verbs` listing only its verbs (`slimSessionVerbs`); pi's `docs`
+section from its path getters (`foldPiDocs`, server/harness/pi/modes.ts, QUIRKS P53). The hand-off on spawn, the shared
+folder sentence and the review steps are never cut. `server/modes/slim-tools-budget.test.ts` holds a default chat to
+20,000 tokens by the A/B campaign's count; a fold text that grows past it fails there.
+
 **Restart.** The dev watcher (`scripts/dev-server.mjs`) watches this whole directory and restarts on an edit; the
 live unit restarts on nothing (AGENTS.md's restart rules).
 
@@ -84,3 +100,5 @@ live unit restarts on nothing (AGENTS.md's restart rules).
 - What a mode does for the user: its page under `site/src/content/docs/modes/`.
 - The injected text of a mode: its guide below says what else moves with it.
 - `spec-guard.ts`: the merge queue runs the spec replay suite ([spec](spec/overview.md)).
+- A mode text with a Slim tools fold form: its fold form too (or say why fold needs no change), and run
+  `server/modes/slim-tools-budget.test.ts`.

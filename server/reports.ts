@@ -11,7 +11,8 @@ export const REPORT_MIN_CHARS = 200;
 const HEADER = /^### (\S+) \((.*)\) — (\S+)(?: · task (\S+))?\s*$/;
 /** Older subagents builds: "Subagent ag_01 (ui-review) finished its task." / "… was killed." */
 const OLD_HEADER = /^Subagent (\S+) \((.*)\) (finished its task|was killed)\.\s*$/;
-const TRAILER = /\n?\[Use agent_transcript for more\.\]\s*$/;
+/** Either form of the tool's name: a chat on the Slim tools fold form is told `agent_ops transcript`. */
+const TRAILER = /\n?\[Use agent_(?:transcript|ops transcript) for more\.\]\s*$/;
 
 export function isReport(customType: string, text: string): boolean {
   return customType === "subagent-complete" || text.length > REPORT_MIN_CHARS || text.includes("\n");
@@ -138,7 +139,8 @@ export function parseTeamMessage(customType: string, text: string): TeamMessage 
     const workerId = m[2]!;
     while (lines.length && !lines[lines.length - 1]!.trim()) lines.pop();
     // Only the answer line that names this asker is the trailer.
-    if ((lines[lines.length - 1] ?? "").startsWith(`Answer with agent_steer { id: "${workerId}"`)) lines.pop();
+    const answer = lines[lines.length - 1] ?? "";
+    if ([`agent_steer`, `agent_ops steer`].some((tool) => answer.startsWith(`Answer with ${tool} { id: "${workerId}"`))) lines.pop();
     const truncated = peelCut(lines);
     const team: TeamMessageInfo = { kind: "question", role: m[1]!, workerId, teamId: m[3]!, teamName: m[4]! };
     return { team, body: lines.join("\n").replace(/^\n+/, ""), truncated };

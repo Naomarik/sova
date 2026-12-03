@@ -86,6 +86,7 @@ Paths in "Where" are under `server/`.
 | P50 relocated-session-file | semantic | `relocateConversation` (harness/pi/relocate.ts), `relocateHome` (transport/relocate.ts) | `SessionManager.open`, `SessionManager.getSessionId`, `SessionManager.getCwd`, the `session` header's `cwd`, `id` and `parentSession` | pi offers a way to reopen a session in another folder (and under another id) without editing its file |
 | P51 registry-runtime-field | private-read | `runtimeOf` (../pi-config/extensions/llm-inflight/runtime.ts), `instrument` (../pi-config/extensions/llm-inflight/index.ts) | `ModelRegistry.runtime` (TypeScript-private), `ExtensionContext.modelRegistry`, `AgentSession._buildRuntime` | pi gives an extension its session's ModelRuntime, or a hook that observes every model call |
 | P52 runtime-instance-wrap | monkey-patch | `instrumentModelRuntime` (../pi-config/extensions/llm-inflight/runtime.ts), `getModelRuntime` (harness/pi/open.ts), `instrument` (../pi-config/extensions/llm-inflight/index.ts) | `ModelRuntime.stream`, `ModelRuntime.streamSimple`, `ModelRuntime.complete`, `ModelRuntime.completeSimple`, `ModelRuntime.classify`, `ModelRuntime.generateImages`, `ModelRuntime.streamDeferred`, `ModelRuntime.cancelDeferred`, `createAgentSession`'s stream function, `ModelRegistry.complete` | pi offers a call observer on ModelRuntime (a start/end event per request) |
+| P53 docs-section | semantic | `foldPiDocs` (harness/pi/modes.ts), `modeCtx` (harness/pi/modes.ts) | `BuildSystemPromptOptions.sections`, `getReadmePath`, `getDocsPath`, `getExamplesPath` | pi lets an extension shorten its docs pointer through an option, or Slim tools' fold form goes |
 | T1 scripted-model (test-only) | private-write | `ScriptedModel.attach` (harness/pi/testing/scripted-model.ts) | `AgentSession._modelRuntime`, `Agent.getApiKey`, `Agent.streamFunction` | pi offers a public test model hook |
 
 ## What each one relies on
@@ -381,6 +382,12 @@ Canary: `P51 registry-runtime-field: an extension's ctx.modelRegistry is a Model
 `instrumentModelRuntime` replaces a live `ModelRuntime`'s `stream` and `streamSimple` (and `classify`, `generateImages`, `streamDeferred`, `cancelDeferred` where present) with own properties that call the original unchanged and count the call in flight. Sova's server does it to the one runtime it shares (`getModelRuntime`), the llm-inflight extension to the one behind `ctx.modelRegistry` (P51). It relies on the instance's methods being replaceable, on the session's stream function (`createAgentSession`) looking up `modelRuntime.streamSimple` at each request rather than holding the method, and on `complete`, `completeSimple` and `fetchDeferred` calling `this.stream*`, and `ModelRegistry`'s forwarding calling the runtime's, so each call is counted exactly once.
 
 Canary: `P52 runtime-instance-wrap: own-property wrappers over a live ModelRuntime's stream methods count every call once: a session's turn, completeSimple, and ctx.modelRegistry.complete`.
+
+### P53 docs-section
+
+pi's system prompt points the model at pi's own documentation in a section named `docs` (`BuildSystemPromptOptions.sections`), built from `getReadmePath`, `getDocsPath` and `getExamplesPath`. Slim tools' fold form (Settings → Experimental) writes a shorter `docs` from the same three getters (`foldPiDocs`), into the base options with the engine's `mode` section (P39) and into each run's (`modeCtx`). It relies on pi naming that section `docs` and on a `docs` section an extension sets replacing pi's text whole. If pi renames the section, fold's chats carry both pointers (pi's and Sova's shorter one); off never writes it.
+
+Canary: `P53 docs-section: pi's docs pointer is the prompt section named docs, naming getReadmePath, getDocsPath and getExamplesPath, and a docs section set in the base options replaces it`.
 
 ### T1 scripted-model (test-only)
 

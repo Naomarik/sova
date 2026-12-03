@@ -37,6 +37,7 @@ import { ALIGN_LAUNCH } from "./harness/state-kinds";
 import { chatModeOf } from "./mode-state";
 import { visToolsWanted } from "../pi-config/extensions/mode/minor.ts";
 import { ALIGN_TOOL } from "../pi-config/extensions/mode/align.ts";
+import { registerSlimToolsFlag, slimToolsOf } from "../pi-config/extensions/mode/slim-tools.ts";
 
 /** customType of the hidden message a retry adds. Never displayed: the transcript drops it
     (`display: false`, server/transcript.ts) and the live view draws no custom-role message. */
@@ -431,6 +432,19 @@ export const visCheckTool: ToolSpec<any, VisCheckDetails> = {
   },
 };
 
+/** vis_check's Slim tools form (fold): one line, plain fields; registered at session_start only
+    when the chat's `slim-tools` flag is not off, so an off chat keeps the declaration above. */
+export const visCheckSlimTool: ToolSpec<any, VisCheckDetails> = {
+  ...visCheckTool,
+  description: `Check a draft vis html, svg or wireframe fence body (title:/caption: lines included) before you post it: whether it draws, its size (aim under ${FRAME_SOFT_CHARS} chars; over ${FRAME_HARD_CHARS} won't draw), cramped wireframe text.`,
+  parameters: {
+    type: "object",
+    properties: { kind: { type: "string", enum: [...VIS_CHECK_KINDS] }, source: { type: "string" } },
+    required: ["kind", "source"],
+    additionalProperties: false,
+  },
+};
+
 // ---- the extension ------------------------------------------------------------------------------
 
 /**
@@ -444,6 +458,7 @@ export function visCheckExtension(host: () => VisCheckHost | null) {
     factory: (pi: PiExtensionAPI) => {
       const retry = new VisRetry();
       pi.registerTool(toPiTool(visCheckTool));
+      registerSlimToolsFlag(pi);
 
       // The tool is in the loadout exactly while the vis tools are wanted (visToolsWanted: vis on, or
       // align on with the chat's Visuals). pi activates every extension tool at registration, so
@@ -460,7 +475,11 @@ export function visCheckExtension(host: () => VisCheckHost | null) {
           // No loadout to change yet.
         }
       };
-      pi.on("session_start", async (_e, ctx) => syncTool(toolCtx(ctx)));
+      pi.on("session_start", async (_e, ctx) => {
+        // The Slim tools form, before the sync: flags are read only from session_start on.
+        if (slimToolsOf(pi) !== "off") pi.registerTool(toPiTool(visCheckSlimTool));
+        syncTool(toolCtx(ctx));
+      });
       pi.on("before_agent_start", async (_e, ctx) => syncTool(toolCtx(ctx)));
 
       pi.on("message_end", async (event) => {

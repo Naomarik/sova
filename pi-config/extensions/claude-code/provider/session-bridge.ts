@@ -436,6 +436,14 @@ export function changedMetaPart(before: Record<MetaPart, string> | undefined, af
 
 /** A subagent retrieval tool, under pi's name or the CLI's `mcp__<server>__` one. */
 const REPORT_TOOL_RE = /(?:^|__)agent_(?:transcript|wait)$/;
+/** The Slim tools fold form's agent tool, whose `op` says which tool it runs. */
+const FOLDED_AGENT_TOOL_RE = /(?:^|__)agent_ops$/;
+
+/** Whether a tool result is a worker's report: a retrieval tool's, or the folded agent tool's wait or transcript op. */
+function isReportResult(toolName: string, args: Record<string, unknown> | undefined): boolean {
+	if (REPORT_TOOL_RE.test(toolName)) return true;
+	return FOLDED_AGENT_TOOL_RE.test(toolName) && (args?.op === "wait" || args?.op === "transcript");
+}
 
 /**
  * Clip one folded tool result to `cap` characters, keeping its head AND tail:
@@ -722,7 +730,7 @@ export function foldHistory(
 				: FOLD_IMAGE_OMITTED;
 			const images = imagesOf(message.content).map((image) => ({ image, placeholder }));
 			const label = message.isError ? "failed" : "returned";
-			const cap = REPORT_TOOL_RE.test(message.toolName) ? limits.maxFoldedReportChars : limits.maxFoldedResultChars;
+			const cap = isReportResult(message.toolName, callArgs.get(message.toolCallId)) ? limits.maxFoldedReportChars : limits.maxFoldedResultChars;
 			segments.push(foldSegment(
 				`## Tool \`${cliToolName(message.toolName)}\` (id ${message.toolCallId}) ${label}\n${clipResult(textOf(message.content), cap)}`,
 				images, "returned by this tool", false,

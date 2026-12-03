@@ -152,6 +152,13 @@ describe("the model", () => {
     assert.deepEqual(excludedTools(["shell", "edit"], []).sort(), ["background_job", "bash", "edit", "write"]);
   });
 
+  test("workers off drops the Slim tools setting's own tools, though they register after the runtime loads", () => {
+    // Registered at session_start (fold's two tools): never in the `present` list a runtime starts from.
+    const ex = excludedTools(["workers"], ["read", "agent_spawn"]);
+    for (const t of ["agent_ops", "team_ops"]) assert.ok(ex.includes(t), t);
+    assert.ok(!excludedTools(["shell"], []).some((t) => t.startsWith("agent_") || t.startsWith("team_")), "only the workers removal names them");
+  });
+
   test("the retired `links` removal: a profile file naming it still parses, read as if it didn't", () => {
     assert.ok(!(REMOVABLE as readonly string[]).includes("links"), "no Mesh links capability on any board");
     const file = { ...CAPTAIN, remove: ["links", "web"] };

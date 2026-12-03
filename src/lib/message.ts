@@ -46,6 +46,12 @@ export function resultDetails(row: TranscriptItem | undefined): unknown {
 
 /** One-line summary of tool args for a collapsed card header (`name`: the tool, when its args read their own way). */
 export function argsSummary(args: unknown, name?: string): string {
+  // A folded agent or team call reads as its op, then what that op's own arguments say: "steer · ag_3".
+  if (name && name in FOLD_SPAWN_OPS && isObj(args) && typeof args.op === "string") {
+    const { op, ...rest } = args;
+    const inner = argsSummary(rest);
+    return inner ? `${op} · ${inner}` : op;
+  }
   // A memory recall reads what it opened (§chat.memory/recall): "Recalled messages 40–47".
   const recall = recallSummary(name, args);
   if (recall) return recall;
@@ -60,6 +66,19 @@ export function argsSummary(args: unknown, name?: string): string {
 
 /** The tools that start a subagent or a team: the Timeline marks each. */
 export const SPAWN_TOOLS: ReadonlySet<string> = new Set(["agent_spawn", "team_create"]);
+
+/** The Slim tools setting's folded agent and team tools, and the op of each that starts a worker or a team
+    (pi-config/extensions/subagents/slim.ts FOLD_AGENT_TOOL, FOLD_TEAM_TOOL; spelled again: this file imports no pi-config). */
+export const FOLD_SPAWN_OPS: Readonly<Record<string, string>> = { agent_ops: "spawn", team_ops: "create" };
+
+/** What a tool call starts: "agent" (agent_spawn, agent_ops spawn), "team" (team_create, team_ops create), or
+    undefined for any other call. */
+export function spawnKindOf(name: string | undefined, args: unknown): "agent" | "team" | undefined {
+  if (name === "agent_spawn") return "agent";
+  if (name === "team_create") return "team";
+  if (name && name in FOLD_SPAWN_OPS && isObj(args) && args.op === FOLD_SPAWN_OPS[name]) return name === "team_ops" ? "team" : "agent";
+  return undefined;
+}
 
 /** The name a spawn call gave its agent or team, when the arguments carried one. */
 export function spawnName(args: unknown): string {

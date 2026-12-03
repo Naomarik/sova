@@ -8,7 +8,8 @@ import test from "node:test";
 import { normalizeShowChangesDetails, SHOW_CHANGES_TOOL } from "./details.ts";
 import { runGit } from "./git.ts";
 import { getAgentDir } from "@earendil-works/pi-coding-agent";
-import showChanges, { renderShowChangesResult, serverAgentDir } from "./index.ts";
+import showChanges, { renderShowChangesResult, serverAgentDir, SHOW_CHANGES_DESCRIPTION, SHOW_CHANGES_EXAMPLE, SHOW_CHANGES_FOLD_DESCRIPTION } from "./index.ts";
+import { SLIM_TOOLS_FLAG } from "../mode/slim-tools.ts";
 
 const sh = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
 
@@ -69,6 +70,41 @@ test("registers show_changes with its prompt snippet and guidelines", () => {
 	assert.doesNotMatch(JSON.stringify(t.parameters), /buildsOn/);
 	assert.doesNotMatch(t.description, /buildsOn/);
 	assert.ok(t.promptGuidelines.every((g: string) => !/buildsOn/.test(g)));
+});
+
+test("Slim tools fold: the description leaves its worked example to a coverage refusal; any other value keeps today's tool", async () => {
+	const r = repo();
+	try {
+		writeFileSync(join(r.main, "a.txt"), "two\n");
+		writeFileSync(join(r.main, "b.txt"), "b\n");
+		for (const flag of [undefined, "bare", "fold"]) {
+			const f = fakePi();
+			const declared: any[] = [];
+			const register = f.pi.registerTool;
+			f.pi.registerTool = (t: any) => (declared.push(t), register(t));
+			f.pi.registerFlag = () => {};
+			f.pi.getFlag = (name: string) => (name === SLIM_TOOLS_FLAG ? flag : undefined);
+			showChanges(f.pi);
+			await f.fire("session_start", f.ctx(r.main));
+			const refused = await f.call(f.ctx(r.main), { scope: "dirty" }).then(
+				() => "",
+				(e: Error) => e.message,
+			);
+			assert.match(refused, /^Nothing was shown: this diff has 2 hunks/);
+			if (flag !== "fold") {
+				assert.equal(declared.length, 1, `${flag}: registered once, as today`);
+				assert.equal(declared[0].description, SHOW_CHANGES_DESCRIPTION);
+				assert.ok(!refused.includes(SHOW_CHANGES_EXAMPLE));
+				continue;
+			}
+			assert.equal(declared.length, 2);
+			assert.equal(declared[1].description, SHOW_CHANGES_FOLD_DESCRIPTION);
+			assert.ok(!SHOW_CHANGES_FOLD_DESCRIPTION.includes("Example:") && SHOW_CHANGES_DESCRIPTION.endsWith(SHOW_CHANGES_EXAMPLE));
+			assert.ok(refused.endsWith(`\n\n${SHOW_CHANGES_EXAMPLE}`), "the refusal carries the example");
+		}
+	} finally {
+		r.done();
+	}
 });
 
 test("dirty scope: whole-file refs place every hunk; details Sova can read and the files in the text", async () => {

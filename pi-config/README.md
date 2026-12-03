@@ -55,6 +55,11 @@ model discovery is requested. `subagents` also provides session-scoped coordinat
 owned paths, a native roster/transcript workspace with direct follow-up and redirect
 controls, and a status widget. See [docs/native-teams.md](docs/native-teams.md). Teams
 stop with this Pi session; they do not provide peer-to-peer worker messaging.
+Under Sova, a chat with Settings → Experimental's Slim tools on (the `slim-tools`
+extension flag, `fold`) declares the agent and team tools as two, `agent_ops` and
+`team_ops`, each taking an `op` (`spawn`, `create`, …) and a `guide` op with that op's
+full rules; `align`, `worktree` and `show_changes` take shorter forms, each rule said
+once. The pi terminal never sets the flag, so it keeps today's tools.
 
 ## Pinned packages
 

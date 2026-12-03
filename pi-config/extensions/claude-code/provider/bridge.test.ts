@@ -399,6 +399,34 @@ test("a folded agent_transcript result under the report cap survives whole, pref
 	}
 });
 
+/** A 20k-char report: over the result cap, under the report cap. */
+const REPORT_20K = `${"r".repeat(19_990)}\nEND-REPORT`;
+
+test("a folded agent_ops wait or transcript result (the Slim tools fold form) keeps the report cap, prefixed or not", () => {
+	const report = REPORT_20K;
+	assert.ok(report.length > LIMITS.maxFoldedResultChars && report.length < LIMITS.maxFoldedReportChars);
+	for (const name of ["agent_ops", "mcp__sova__agent_ops"]) {
+		for (const op of ["wait", "transcript"]) {
+			const folded = foldHistory([user("go"), assistantWithCall("toolu_1", name, { op, ids: ["ag_1"] }), toolResult("toolu_1", name, report)], LIMITS);
+			assert.ok(!folded.text.includes("[truncated"), `${name} ${op}`);
+			assert.ok(folded.text.includes(`returned\n${report}\n</conversation-history>`), `${name} ${op}`);
+		}
+	}
+});
+
+test("any other agent_ops result is clipped at the result cap, as is one whose call is not in the history", () => {
+	const report = REPORT_20K;
+	for (const name of ["agent_ops", "mcp__sova__agent_ops"]) {
+		for (const op of ["list", "spawn", "guide", undefined]) {
+			const folded = foldHistory([user("go"), assistantWithCall("toolu_1", name, op ? { op } : {}), toolResult("toolu_1", name, report)], LIMITS);
+			assert.ok(folded.text.includes(`[truncated: ${report.length - LIMITS.maxFoldedResultChars} chars omitted]`), `${name} ${op}`);
+		}
+	}
+	// A result whose call fell outside the history has no op to read: the result cap.
+	const orphan = foldHistory([user("go"), toolResult("toolu_1", "agent_ops", report)], LIMITS);
+	assert.ok(orphan.text.includes("[truncated: "));
+});
+
 test("a clipped tool result keeps its head and tail around an omission marker", () => {
 	const body = `${"x".repeat(19_980)}\nSENTINEL-TAIL-LINE`;
 	assert.equal(body.length, 19_999);

@@ -23,7 +23,7 @@ import { getSessionSummary } from "../sessions-index";
 import { projectOverseerOfPath } from "../project-overseer-store";
 import { answersKey, saveAnswers } from "./answers";
 import { liveEnv, loadPlaybook, SOVA_SCRIPT } from "./env";
-import { runBlock, runMessage, type ContentsSection } from "./message";
+import { namedForChat, runBlock, runMessage, type ContentsSection } from "./message";
 import { cardFlow, effectiveEdits, freezePlan, runCard, runsInNewChat, type CardEnv } from "./plan";
 import { changeRun, oneRunRefusal, runById, runHolding, type PlaybookRunRecord } from "./store";
 import { runView } from "./view";
@@ -49,6 +49,8 @@ export interface StartChat {
   pinMode(): Promise<unknown>;
   branch(): Promise<readonly HEntry[]>;
   appendState<T>(kind: StateKind<T>, data: T): Promise<unknown>;
+  /** The chat's active tools by name: the run's message names them as the chat has them (Slim tools fold). */
+  activeTools?(): Promise<string[]>;
 }
 
 /** The seams Start reaches the rest of Sova through; each defaults to the real one. */
@@ -247,7 +249,8 @@ export async function startRun(runId: string, revision: number, deps: StartDeps)
     const block = playbookPayload(bundle, branch ? { branch, cwd: conducting.mirror.cwd || r.cwd } : null).block;
     // A chat with no message and no name yet is named for the run, never by the run message's first words.
     if (branch && !branch.some((h) => h.kind === "user" || (h.kind === "setting" && h.what === "name"))) host.title(chat.id, `${r.playbook.title} (playbook)`);
-    const text = runMessage(frozen.plan, block, runBlock(frozen.plan, folder, { contents, sovaScript: SOVA_SCRIPT }));
+    const tools = await conducting.activeTools?.().catch(() => undefined);
+    const text = namedForChat(runMessage(frozen.plan, block, runBlock(frozen.plan, folder, { contents, sovaScript: SOVA_SCRIPT })), tools);
     const sent = await host.prompt(chat.path, text);
     if (!sent.ok) throw new Error(`The run's message was refused: ${sent.error}`);
 

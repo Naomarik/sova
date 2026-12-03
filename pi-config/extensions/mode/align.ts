@@ -502,11 +502,12 @@ export const CHANGE_REQUEST_TEXT = "Marked as a change request.";
 
 /**
  * Whether an `align` call's arguments mark the run as a change request for the settle nudge: they name
- * any op other than `get` (the mark itself, create, import or a document op), refused or not.
+ * any op other than `get` or `guide` (the mark itself, create, import or a document op), refused or not.
  */
 export function marksChangeRequest(args: unknown): boolean {
 	const ops = isRecord(args) && Array.isArray(args.ops) ? (args.ops as unknown[]) : [];
-	return ops.some((o) => isRecord(o) && typeof o.op === "string" && o.op !== "get");
+	// The Slim tools forms' guide op (align-slim.ts) reads rules, like get: it marks nothing.
+	return ops.some((o) => isRecord(o) && typeof o.op === "string" && o.op !== "get" && o.op !== "guide");
 }
 
 export const ALIGN_OPS = [

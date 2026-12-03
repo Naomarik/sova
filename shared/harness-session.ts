@@ -197,7 +197,8 @@ export type HarnessEvent = { frame(): HarnessFrame } & (
   | ({ type: "message.end"; reply?: HarnessReplySummary } & HarnessMessageEvent)
   /** `nested`: a call another tool made (pi's parentToolCallId), which writes no entry of its own. `callId` and
       `name`: the call and its tool, when the harness names them. */
-  | { type: "tool.start"; nested?: true; callId?: string; name?: string }
+  | { type: "tool.start"; nested?: true; callId?: string; name?: string; /** The call's `op` argument, when it has a
+      string one (a folded agent_ops call: its wait op waits on workers, server/tool-run-record.ts). */ op?: string }
   | { type: "tool.update"; nested?: true }
   | { type: "tool.end"; nested?: true; callId?: string; name?: string }
   /** The agent's queue mirror changed: its texts now. */

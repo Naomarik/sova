@@ -146,4 +146,6 @@ watcher doesn't watch this directory either.
   reader in the same branch.
 - `catalog.ts`: run `pnpm run claude:catalog`; models are named only by catalog ids.
 - A new import from the server: this guide, and keep it builtins-only and pi-runtime-free.
+- A tool or op that returns a worker's report (today `agent_wait`, `agent_transcript`, and `agent_ops` with op `wait`
+  or `transcript`): `isReportResult` in `provider/session-bridge.ts`, so a restart's fold keeps it at the report cap.
 - After landing a provider or `accounts.ts` change: the live server needs a restart.

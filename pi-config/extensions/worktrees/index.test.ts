@@ -5,7 +5,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync,
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import worktrees, { queueServes, SETUP_BRANCH_REFUSED, SETUP_UNCONFIRMED } from "./index.ts";
+import worktrees, { queueServes, SETUP_BRANCH_REFUSED, SETUP_UNCONFIRMED, WORKTREE_FOLD_DESCRIPTION, WORKTREE_FOLD_GUIDELINES } from "./index.ts";
+import { SLIM_TOOLS_FLAG } from "../mode/slim-tools.ts";
 import { runGit } from "./git.ts";
 import { restoreActive, WORKTREE_MERGE_MESSAGE, WORKTREES_ENTRY_TYPE, WORKTREES_STATE_EVENT } from "./state.ts";
 
@@ -65,6 +66,41 @@ function fakePi(sessionId = "s1") {
 	const call = (c: unknown, params: Record<string, unknown>) => tool.execute("t1", params, undefined, undefined, c);
 	return { pi, ctx, fire, call, entries, messages, events, confirms, setConfirm: (v: boolean) => (confirmAnswer = v), emit: pi.events.emit };
 }
+
+test("Slim tools fold: session_start declares the tool again with its actions alone, the rules said once in its guidelines; any other value keeps today's", async () => {
+	const r = repo();
+	try {
+		for (const flag of [undefined, "off", "bare", "rules", "fold"]) {
+			const f = fakePi();
+			const declared: any[] = [];
+			const register = f.pi.registerTool;
+			f.pi.registerTool = (t: any) => (declared.push(t), register(t));
+			f.pi.registerFlag = () => {};
+			f.pi.getFlag = (name: string) => (name === SLIM_TOOLS_FLAG ? flag : undefined);
+			worktrees(f.pi);
+			await f.fire("session_start", f.ctx(r.main));
+			if (flag !== "fold") {
+				assert.equal(declared.length, 1, `${flag}: registered once, as today`);
+				continue;
+			}
+			const [full, fold] = declared;
+			assert.equal(declared.length, 2);
+			assert.equal(fold.description, WORKTREE_FOLD_DESCRIPTION);
+			assert.equal(fold.execute, full.execute);
+			// The guidelines in fewer words (today's tool keeps its own), every rule still there once.
+			assert.deepEqual(fold.promptGuidelines, WORKTREE_FOLD_GUIDELINES);
+			assert.ok(full.promptGuidelines.length === 5 && WORKTREE_FOLD_GUIDELINES.join(" ").length < full.promptGuidelines.join(" ").length);
+			// What the short description leaves out is in the guidelines (where to merge, when to land, when to mark done and
+			// take it back, where workers start, the merge thread's question).
+			for (const rule of [/only as this turn's Sova landing note/, /"land it", "merge it"/, /call worktree done on it before you tell the user/, /call worktree undone at once/, /workers may only start in this session's cwd or inside a worktree the session tracks/, /merge thread needs the user/])
+				assert.ok(!rule.test(fold.description) && fold.promptGuidelines.some((g: string) => rule.test(g)), String(rule));
+			assert.deepEqual(Object.keys(fold.parameters.properties), Object.keys(full.parameters.properties));
+			assert.ok(JSON.stringify([fold.description, fold.parameters]).length < JSON.stringify([full.description, full.parameters]).length * 0.75);
+		}
+	} finally {
+		r.done();
+	}
+});
 
 test("create, attach, detach record whole snapshots; the bus hears the active set", async () => {
 	const r = repo();

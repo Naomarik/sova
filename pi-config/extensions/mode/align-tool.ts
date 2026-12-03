@@ -11,6 +11,23 @@ import { ALIGN_FILE_MAX_BYTES, readAlignFile } from "./align-file.ts";
 import { renderAlignCall, renderAlignResult } from "./align-ui.ts";
 import { ALIGN_TRIGGER_SHARED } from "./minor.ts";
 import {
+	ALIGN_ANSWERS,
+	ALIGN_EXAMPLES,
+	ALIGN_GUIDE_OP,
+	ALIGN_INTRO,
+	ALIGN_MARK,
+	ALIGN_REVIEW_ASKED,
+	ALIGN_REVIEW_HOW_TO,
+	ALIGN_REVIEW_PHASE_HOW_TO,
+	ALIGN_REVIEW_RULE_LINE,
+	alignCompactDescription,
+	alignGuideText,
+	alignRefusalRules,
+	alignReviewHowTo,
+	alignSlimOps,
+} from "./align-slim.ts";
+import { foldToolNames, type SlimTools } from "./slim-tools.ts";
+import {
 	ALIGN_BLOCKER_CLOSES,
 	alignFileSchema,
 	ALIGN_OP_FIELDS,
@@ -26,6 +43,8 @@ import {
 	type AlignDocument,
 	type AlignOpName,
 	type AlignReviewEnv,
+	type AlignReviewerSlot,
+	type AlignReviewPhase,
 } from "./align.ts";
 
 export interface AlignToolHost {
@@ -58,21 +77,19 @@ export function alignSpecAgreeText(docId: string): string {
 export interface AlignToolForm {
 	review?: boolean;
 	visual?: boolean;
+	/** The Slim tools form (slim-tools.ts); absent or `off`: today's tool, byte for byte. */
+	slim?: SlimTools;
 }
 
-export const ALIGN_TOOL_DESCRIPTION = `Record alignments with the user: one document per concern (id al_N) with a title, a one-line summary, findings (f1, f2…), approach steps (a1…), rejected alternatives (x1…), technical notes (t1…) and questions for the user (q1…), each question carrying your recommendation. Ids are assigned in order and never change or get reused.
+export const ALIGN_TOOL_DESCRIPTION = `${ALIGN_INTRO}
 
-${ALIGN_TRIGGER_SHARED} The mark is {"ops": [{"op": "change_request"}]} (alone, or as the first op of a call). Any other prompt is answered in chat with no align call.
+${ALIGN_TRIGGER_SHARED} ${ALIGN_MARK}
 
 A call applies its ops in order to ONE alignment, atomically: if any op is invalid nothing changes and the error says why. To change an existing alignment pass doc ("al_2"); it is required while more than one is open. Each op takes only the fields its schema lists. The result lists the alignment's open questions.
 
-The user's answers: decide each question they answered, in their words; accept only the questions they told you to take your recommendation on (accept_all only when they said it for every open one); leave every other question open. Never set status implementing while a question is open.
+${ALIGN_ANSWERS}
 
-Example: start one.
-{"ops": [{"op": "create", "title": "Nightly export", "summary": "Export orders to the warehouse each night.", "findings": ["Orders table has 40M rows"], "approach": ["Add an export job", "Upload to S3"], "questions": [{"topic": "Format", "ask": "CSV or Parquet?", "options": [{"label": "CSV", "tradeoff": "readable, large"}, {"label": "Parquet", "tradeoff": "compact, needs tooling"}], "recommendation": {"choice": "Parquet", "why": "the warehouse reads it natively"}, "basedOn": ["f1"], "shapes": ["a1"]}]}]}
-
-Example: the user replied "q2: weekly is fine; take your rec on q4", and asked to upload to GCS instead. q1 and q3 stay open.
-{"doc": "al_3", "ops": [{"op": "decide", "q": "q2", "decision": "Weekly"}, {"op": "accept", "qs": ["q4"]}, {"op": "edit", "id": "a2", "text": "Upload to GCS"}]}`;
+${ALIGN_EXAMPLES}`;
 
 export const ALIGN_TOOL_GUIDELINES = [
 	`While the align minor mode is on: ${ALIGN_TRIGGER_SHARED} The mark is align change_request; answer any other prompt in chat.`,
@@ -271,14 +288,99 @@ export const alignParameters = (form: AlignToolForm) =>
 	form.visual ? parameters(form.review ? [...ALIGN_OPS, ...ALIGN_REVIEW_OPS] : ALIGN_OPS, true) : form.review ? ALIGN_REVIEW_PARAMETERS : ALIGN_PARAMETERS;
 
 /**
+ * The Slim tools compact schema (align-slim.ts): ONE flat op object, the op enum plus each field once, every field
+ * optional (applyAlignCall's per-op check names a missing or foreign field, atomically), each field's description
+ * said once, and the guide op. It says each thing once: the drawing in the align block's Visuals paragraph, the review
+ * fields' meaning in the review rule and the running review's result (a refused call carries its op's rules).
+ */
+export function alignCompactParameters(form: AlignToolForm): TSchema {
+	const review = form.review === true;
+	const visual = form.visual === true;
+	const ops = alignSlimOps({ review, visual }, true);
+	// Plain types: applyAlignCall checks every id, non-empty text and object's keys itself, and names what is wrong.
+	const L = (description?: string) => Type.String(description ? { description } : {});
+	const list = (items: TSchema, description?: string) => Type.Array(items, description ? { description } : {});
+	const option = (prose: boolean) =>
+		Type.Object({
+			label: L(prose ? "The choice, short." : undefined),
+			tradeoff: L(prose ? 'What happens if the user picks this, in one plain line: what they will see, what it costs and what it buys (e.g. "Old rows are deleted for good; the export runs twice as fast").' : undefined),
+		});
+	const recommendation = (prose: boolean) =>
+		Type.Object(
+			{ choice: L(prose ? "The answer you recommend (an option's label when there are options)." : undefined), why: L(prose ? "Why, in a sentence." : undefined) },
+		);
+	const drawing = Type.Object({ kind: L(), source: L() });
+	const question = Type.Object({
+		topic: L("Short label."),
+		ask: L("The question to the user, one sentence."),
+		context: Type.Optional(L("What the user needs to know to answer it.")),
+		options: Type.Optional(list(option(true), "The real choices.")),
+		recommendation: recommendation(true),
+		basedOn: Type.Optional(list(L(), "Ids of the findings it rests on (in a create, f1 is the first listed).")),
+		shapes: Type.Optional(list(L(), "Ids of the approach steps its answer shapes (in a create, a1 is the first listed).")),
+		...(visual ? { visual: Type.Optional(drawing) } : {}),
+	});
+	const fields: Record<string, TSchema> = {
+		op: StringEnum(ops as [string, ...string[]], { description: 'The operation. edit_question replaces the fields it is given ("" or [] removes one) and never decides.' }),
+		title: L("Short name of the concern."),
+		summary: L("One line: what the concern is about."),
+		findings: list(L(), "Facts you established that shape the plan; each becomes fN."),
+		approach: list(L(), "The plan's steps; each becomes aN. Say which can run at the same time."),
+		rejected: list(Type.Object({ option: L("The alternative you considered."), why: L("Why not.") }), "Alternatives you ruled out; each becomes xN."),
+		technical: list(L(), "Technical notes: the files, code and technical detail the other fields leave out (the writing style says when); each becomes tN."),
+		questions: list(question, "Decisions the user must make; each becomes qN."),
+		path: L("import: the planning worker's JSON file, by absolute path."),
+		id: L(`edit: a finding, step or technical note ("a2"); edit_rejected: "x1"${review ? '; close_blocker: "b1"' : ""}.`),
+		text: L("edit: the item's whole new text."),
+		q: L('A question id, e.g. "q3".'),
+		topic: L(),
+		ask: L(),
+		context: L(),
+		options: list(option(false)),
+		recommendation: recommendation(false),
+		basedOn: list(L()),
+		shapes: list(L()),
+		option: L(),
+		why: L(),
+		ids: list(L(), "remove: f/a/x/t ids."),
+		decision: L("decide: the user's answer, in their words."),
+		qs: list(L(), "accept: question ids."),
+		reason: L("Why (drop_question, drop_alignment, exempt), or a review's one line."),
+		to: StringEnum(["implementing", "done", "open"] as const, {
+			description: 'status: "implementing" (no question open), "done" (finished and verified) or "open" (reopen).',
+		}),
+		note: L("change_request: what was asked, in a few words."),
+	};
+	if (visual)
+		fields.visual = Type.Union([drawing, Type.Null()], {
+			description: "A drawing (the align block's Visuals paragraph); null removes it.",
+		});
+	if (review) {
+		fields.phase = StringEnum(["plan", "diff"] as const);
+		fields.state = StringEnum(ALIGN_REVIEW_STATES as unknown as ["skipped", "running", "clear", "blocking", "incomplete"]);
+		fields.model = L('review verdict: only when the fallback ran, "backend · model · effort".');
+		fields.blockers = list(Type.Object({ title: L(), check: L("Fails now, passes once fixed.") }), "review: a blocking verdict's blockers (required for diff); each becomes bN.");
+		fields.by = StringEnum(ALIGN_BLOCKER_CLOSES as unknown as ["check", "evidence", "waiver"]);
+		fields.evidence = L();
+	}
+	fields.about = L("guide: one op's name, for just its rules.");
+	const properties: Record<string, TSchema> = {};
+	for (const [key, schema] of Object.entries(fields)) properties[key] = key === "op" ? schema : Type.Optional(schema);
+	const schema = Type.Object(
+		{
+			doc: Type.Optional(L()),
+			ops: Type.Array(Type.Object(properties, Strict), { minItems: 1 }),
+		},
+		Strict,
+	);
+	return schema;
+}
+
+/**
  * Appended to the description with the `adversarial-review` flag on (§chat.alignment-review/rules):
  * when to review, how to fold a review, and the guards. Never in the mode prompt.
  */
-export const ALIGN_REVIEW_DESCRIPTION = `Adversarial review (op review, at most once per phase per alignment). Decide by one rule, at two points: right after create or import (phase plan), and while implementing once the build and tests pass, before done (phase diff). Review when the work is Complex by Delegate's definition — ambiguous, cross-cutting, or high-risk — or touches permissions or trust boundaries, persistence, migrations or data formats, shared or public contracts, concurrency or process lifecycle, or anything hard to roll back. Without Delegate, apply the same definition to your own work. Docs-only, test-only and one-line changes skip. Record every skip: {op: "review", phase, state: "skipped", reason: "<one line>"}.
-The user asking for a phase's review (the card's Review Plan or Review Implementation, or /review) starts it, whatever the rule says, unless that phase already ran.
-To review: {op: "review", phase, state: "running", reason} first (it reserves the phase; its result names the read-only reviewer worker and carries the filled prompt), then spawn it with agent_spawn exactly as the result says, never with your transcript. The reviewer only reports; you run its checks. Then record its verdict with review (clear, blocking with its blockers, or incomplete).
-Plan review: fold the findings into the same alignment with ordinary ops (fix findings, adjust approach steps, rejected items marked "(review)", a question only for a real choice, one finding "Review (plan, <model>): …"), then reply once; no extra approval. Status can't move to implementing while it runs.
-Implementation review (phase diff): run each blocker's check to confirm it, send all accepted fixes in ONE batch to whoever implemented (a worker, or yourself), re-run each check, and close each blocker with close_blocker (by check, evidence, or the user's explicit waiver in their words). A blocker that needs a different approach becomes a question, with status back to open. No automatic second review. Status done is refused while a review runs or a blocker is open. If the reviewer can't run, the phase is incomplete: say so in your report and continue.`;
+export const ALIGN_REVIEW_DESCRIPTION = [ALIGN_REVIEW_RULE_LINE, ALIGN_REVIEW_ASKED, ALIGN_REVIEW_HOW_TO, ALIGN_REVIEW_PHASE_HOW_TO.plan, ALIGN_REVIEW_PHASE_HOW_TO.diff].join("\n");
 
 export const ALIGN_REVIEW_GUIDELINE =
 	"Adversarial review (align review op): after each create or import, and before done once the build and tests pass, review Complex or risky work (ambiguous, cross-cutting, high-risk, trust boundaries, persistence/migrations/data formats, shared contracts, concurrency/lifecycle, hard to roll back) with the read-only reviewer the op names; otherwise record a skip with a one-line reason. Never set done while a review runs or a blocker is open.";
@@ -315,22 +417,35 @@ export function readAlignArgs(args: unknown): unknown {
 export function registerAlignTool(pi: ExtensionAPI, host: AlignToolHost, form: AlignToolForm = {}): void {
 	const review = form.review === true;
 	const visual = form.visual === true;
+	const slim = form.slim ?? "off";
+	const shape = { review, visual };
+	// The guide op and the refusal's rules: the fold form.
+	const lookup = slim === "fold";
 	pi.registerTool({
 		name: ALIGN_TOOL,
 		label: "Align",
 		// Alignments are folded from this tool's recorded results, which a call another tool made never has.
 		exposure: "model-only",
-		description: review ? `${ALIGN_TOOL_DESCRIPTION}\n\n${ALIGN_REVIEW_DESCRIPTION}` : ALIGN_TOOL_DESCRIPTION,
+		description:
+			slim === "off" ? (review ? `${ALIGN_TOOL_DESCRIPTION}\n\n${ALIGN_REVIEW_DESCRIPTION}` : ALIGN_TOOL_DESCRIPTION) : alignCompactDescription(shape),
 		promptSnippet: ALIGN_PROMPT_SNIPPET,
-		promptGuidelines: review ? [...ALIGN_TOOL_GUIDELINES, ALIGN_REVIEW_GUIDELINE] : ALIGN_TOOL_GUIDELINES,
-		parameters: alignParameters(form),
+		// The slim forms carry no guidelines: the trigger and the steps they restated are the align block's, said once.
+		...(slim === "off" ? { promptGuidelines: review ? [...ALIGN_TOOL_GUIDELINES, ALIGN_REVIEW_GUIDELINE] : ALIGN_TOOL_GUIDELINES } : {}),
+		parameters: slim === "off" ? alignParameters(form) : alignCompactParameters(form),
 		prepareArguments: (args: unknown) => readAlignArgs(args) as never,
 		// The state is shared: calls in one message apply one after another.
 		executionMode: "sequential",
 		async execute(_id, params, signal, _update, ctx) {
 			signal?.throwIfAborted();
+			if (lookup) {
+				const guide = guideCall(params);
+				if (guide !== undefined) return { content: [{ type: "text" as const, text: alignGuideText(shape, guide.about) }], details: { v: 1, changes: [], line: "" } as AlignDetails };
+			}
 			try {
-				const reviewEnv = review ? host.review?.() : undefined;
+				const env = review ? host.review?.() : undefined;
+				// Fold's started review also carries the how-to-review paragraphs its description leaves out, naming the
+				// helper tools fold has (agent_ops / team_ops).
+				const reviewEnv = env && lookup ? { ...env, startText: (d: AlignDocument, phase: AlignReviewPhase, s: AlignReviewerSlot) => foldToolNames(`${env.startText(d, phase, s)}\n\n${alignReviewHowTo(phase)}`) } : env;
 				const outcome = applyAlignCall(host.docs(), params, {
 					now: new Date().toISOString(),
 					readFile: (path) => readAlignFile(ctx.cwd, path, host.remoteTarget()),
@@ -346,11 +461,23 @@ export function registerAlignTool(pi: ExtensionAPI, host: AlignToolHost, form: A
 				const text = agree ? [outcome.text, alignSpecAgreeText(outcome.details.doc!.id), procedure].filter(Boolean).join("\n\n") : outcome.text;
 				return { content: [{ type: "text" as const, text }], details: outcome.details as AlignDetails };
 			} catch (error) {
-				if (error instanceof AlignError) throw new Error(`${error.message}. Nothing was changed.`);
+				if (error instanceof AlignError) throw new Error(`${error.message}. Nothing was changed.${lookup ? `\n\n${alignRefusalRules(error.message, shape)}` : ""}`);
 				throw error;
 			}
 		},
 		renderCall: (args, theme) => renderAlignCall(args, theme),
 		renderResult: (result, options, theme) => renderAlignResult(result, options.expanded, theme),
 	});
+}
+
+/**
+ * A slim form's guide call: `{ops: [{op: "guide", about?}]}`, the op alone in its call (undefined: not a guide call).
+ * A guide op beside other ops is refused, so nothing half-applies.
+ */
+function guideCall(params: unknown): { about?: string } | undefined {
+	const ops = (params as { ops?: unknown })?.ops;
+	if (!Array.isArray(ops) || !ops.some((o) => (o as { op?: unknown } | null)?.op === ALIGN_GUIDE_OP)) return undefined;
+	if (ops.length !== 1) throw new Error(`guide is alone in its call: send the other ops in a call of their own. Nothing was changed.`);
+	const about = (ops[0] as { about?: unknown }).about;
+	return typeof about === "string" && about.trim() ? { about: about.trim() } : {};
 }

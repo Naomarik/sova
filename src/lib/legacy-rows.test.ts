@@ -24,6 +24,23 @@ const reply = {
 };
 const out = { type: "message", id: "r1", timestamp: T, message: { role: "toolResult", toolCallId: "c1", toolName: "edit", isError: true, content: [{ type: "text", text: "whole output" }], details: { patch: "@@ -1,1 +1,2 @@\n-a\n+b\n+c\n" } } };
 
+test("a folded agent_ops spawn reads as a spawn (Slim tools); its other ops don't", () => {
+  const call = (id: string, name: string, args: unknown) =>
+    ({ id, kind: "tool-call", text: name, toolCallId: id, raw: { type: "message", id, timestamp: T, message: { role: "assistant", content: [{ type: "toolCall", id, name, arguments: args }] } } }) as unknown as TranscriptItem;
+  const [spawn, team, steer] = upgradeLegacyRows([
+    call("c1", "agent_ops", { op: "spawn", name: "scout", prompt: "look" }),
+    call("c2", "team_ops", { op: "create", name: "Alpha", objective: "o", members: [] }),
+    call("c3", "agent_ops", { op: "steer", id: "ag_1", message: "go" }),
+  ]);
+  assert.equal(spawn!.tool?.spawn, "scout");
+  assert.equal(spawn!.tool?.spawnOf, "agent");
+  assert.equal(spawn!.tool?.summary, "spawn · scout");
+  assert.equal(team!.tool?.spawnOf, "team");
+  assert.equal(steer!.tool?.spawnOf, undefined);
+  assert.equal(steer!.tool?.spawn, undefined);
+  assert.equal(steer!.tool?.summary, "steer · ag_1");
+});
+
 test("an older peer's rows read as this build's: time, the entry's facts once, tool parts with their content", () => {
   const legacy = [
     { id: "a1:0", kind: "thinking", text: "hm", raw: reply },

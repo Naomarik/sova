@@ -13,6 +13,8 @@ import type { LookbookRow } from "./lookbook-words";
 import type { LinkedAgentInfo } from "./mesh-links";
 import type { Permit } from "./overseer-grants";
 import type { OverseerCard } from "./overseer-card";
+import type { SlimTools } from "../pi-config/extensions/mode/slim-tools";
+export type { SlimTools };
 import type { PlaybookSpec } from "./playbook-format";
 import type { ReplyTiming, RowFacts, SovaEvent, SovaPart } from "./harness-wire";
 import type { OwnerRequestCard } from "./project-assistant";
@@ -355,8 +357,12 @@ export interface ToolRowInfo {
   /** tool-call: the line the folded card shows, argsSummary of the arguments (src/lib/message.ts),
       whole (its tooltip shows all of it). */
   summary?: string;
-  /** tool-call of agent_spawn / team_create: the name it gave its agent or team, when it gave one. */
+  /** tool-call of agent_spawn / team_create (or their folded agent_ops spawn / team_ops create): the name it gave
+      its agent or team, when it gave one. */
   spawn?: string;
+  /** tool-call of a folded agent_ops spawn / team_ops create (Slim tools): what it starts, which its
+      tool name doesn't say (src/lib/message.ts spawnKindOf). Absent on every other row. */
+  spawnOf?: "agent" | "team";
   /** tool-result whose details record a patch: its "+n −m" (src/lib/tool-diff-stats.ts summaryStats,
       counted as for an edit). The card shows it only when its call is an edit or a write. */
   stats?: { added: number; removed: number };
@@ -1162,11 +1168,16 @@ export interface StorageWebSettings {
   autoCompress: boolean;
 }
 
-/** Settings → Experimental's switches, each a boolean, off unless stored `true`. None today (the tab says so).
-    Adversarial review moved to `alignment.review`, the Claude Code provider is always on, and Sova always
-    runs chat modes: an old file's `claudeCodeProvider`, `adversarialReview` and `sovaModes` are ignored here.
-    A new switch is a key here and in server/web-settings.ts EXPERIMENTAL_KEYS. */
-export type ExperimentalSettings = Record<never, boolean>;
+/** Settings → Experimental's settings. Adversarial review moved to `alignment.review`, the Claude Code provider
+    is always on, and Sova always runs chat modes: an old file's `claudeCodeProvider`, `adversarialReview` and
+    `sovaModes` are ignored here. A new boolean switch is a key here and in server/web-settings.ts EXPERIMENTAL_KEYS. */
+export interface ExperimentalSettings {
+  /** Slim tools (pi-config/extensions/mode/slim-tools.ts), a toggle: which form a chat's tools take, `off` (the
+      default: today's tools) or `fold` (on). A hosted chat reads it at each start and reload (the `slim-tools`
+      extension flag, set only when not `off`), never mid-conversation; anything stored that is not one of these
+      (the earlier experiment's `bare` and `rules` among them) reads `off`. */
+  slimTools: SlimTools;
+}
 
 /** Settings → Alignment's switch stored in Sova's settings. */
 export interface AlignmentWebSettings {

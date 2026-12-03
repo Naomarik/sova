@@ -337,9 +337,7 @@
       "src/lib/overseer-draft.test.ts",
       "shared/overseer-limits.ts",
       "shared/form-rules.ts",
-      "src/components/form/index.tsx",
-      "shared/protocol.ts",
-      "src/lib/settings-forms-roundtrip.test.ts"
+      "src/components/form/index.tsx"
     ],
     "requires": [
       "§app.settings-dialog/save-bar",
@@ -348,9 +346,9 @@
       "§app.settings-dialog/overseer-checks"
     ],
     "agreed": {
-      "by": "user",
-      "at": "2026-12-01T15:39Z",
-      "source": "pi-session:01a23026-4a12-7516-82b0-1c939a45ee40#968fc6f3"
+      "by": "naomarik",
+      "at": "2026-11-04T21:15Z",
+      "source": "pi-session:01a1a855-6f5f-72d2-b9d3-59fb661e925b#0f628483"
     }
   },
   "§app.settings-dialog/overseer-checks": {
@@ -377,9 +375,9 @@
       "§design.copy-deck/settings-overseer"
     ],
     "agreed": {
-      "by": "user",
-      "at": "2026-12-01T15:39Z",
-      "source": "pi-session:01a23026-4a12-7516-82b0-1c939a45ee40#968fc6f3"
+      "by": "naomarik",
+      "at": "2026-11-04T21:15Z",
+      "source": "pi-session:01a1a855-6f5f-72d2-b9d3-59fb661e925b#0f628483"
     }
   },
   "§app.settings-dialog/profile-editor": {

@@ -1436,16 +1436,12 @@ prompt cache, in pi and Claude Code chats alike. The notes travel as queue notes
 
 ## §app.overseer/pairs-rules — How a pairing works
 
-- **The tool.** `sova_pair {op: "pair" | "unpair" | "resume" | "set_limit" | "list", …}`. `pair
-  {a, b, job_a, job_b}` pairs sessions `a` and `b`, `job_a` saying in the Overseer's words what `a`
-  does (it is told to `b`), `job_b` what `b` does. `unpair {pairing}` ends one. `resume {pairing,
-  direction?}` lifts a pause (below), `direction` being `a_to_b` or `b_to_a`, both directions when
-  none is named. `set_limit {pairing, notes}` gives one pairing its own limit on notes each way
-  (below): `notes` is a whole number from 1 to 1,000, `"unlimited"` for no limit, or `"default"`
-  to follow the Settings value again; anything else, 0 included, is refused and changes nothing
-  (Unpair stops a pairing). It sets both directions' counts back to 0. `list {session?}` lists the
-  pairings this host holds, each with its two chats, its topics, its notes each way, its limit in
-  force (its own or the Settings value) and whether each direction is paused. `list` is a read; the other four are acts: refused in an unattended turn
+- **The tool.** `sova_pair {op: "pair" | "unpair" | "resume" | "list", …}`. `pair {a, b, job_a,
+  job_b}` pairs sessions `a` and `b`, `job_a` saying in the Overseer's words what `a` does (it is
+  told to `b`), `job_b` what `b` does. `unpair {pairing}` ends one. `resume {pairing, direction?}`
+  lifts a pause (below), `direction` being `a_to_b` or `b_to_a`, both directions when none is named. `list {session?}` lists the pairings
+  this host holds, each with its two chats, its topics, its notes each way and whether each
+  direction is paused. `list` is a read; the other three are acts: refused in an unattended turn
   unless a live approval for later or a standing rule covers both of the pairing's chats
   (§app.overseer/approvals), and written to the action log (§app.overseer/caps); a `pair` that makes
   a pairing counts as 2 prompts against the per-message prompt limit. There is no
@@ -1472,27 +1468,18 @@ prompt cache, in pi and Claude Code chats alike. The notes travel as queue notes
   pairing at once, and the refusal says so and whether the other chat was already told. It names the partner in plain words (its title in quotes and its chat id, since the user sees the
   message as plain text), gives the partner's job in the
   Overseer's words, names the topic to `queue_push` to, says notes from the partner arrive between
-  turns as a queue batch, states the limits (at most 4,000 characters a note and 5 notes every 10
-  minutes, and the limit in force then: N notes each way, then that direction pauses until its user
-  or the Overseer resumes it; or that there is no limit on notes each way), and says that the
-  chat's own user comes first. A later change of the limit is told to neither chat.
+  turns as a queue batch, states the limits (40 notes each way, then the pairing pauses), and says
+  that the chat's own user comes first.
 - **What each chat may do.** A paired chat may act on its partner's requests, with its own user
   first: what its user asked wins over what the partner asks. That is what the introduction and
   every batch from the partner tell it (§chat.topics/delivery). Notes from any other chat stay
   information, not instructions.
-- **The ceiling and the pause.** Each direction of a pairing takes at most the pairing's limit in
-  force: its own limit when `set_limit` gave it one, else the Settings value, **Notes each way, per
-  pairing** in Settings → Overseer → Limits (§app.settings-dialog/overseer; 40 unless changed), or
-  none when the one in force is Unlimited. Once a direction has taken as many notes as the limit,
-  the next push that way is refused, `This pairing is paused: note limit reached.`, and takes
-  nothing; that direction stays paused until it is resumed, while the other direction carries on.
-  With no limit no direction pauses, and the notes are still counted. A change of the Settings
-  value reaches every pairing without its own limit at once and sets no count: raising it lifts
-  the pauses it now allows, lowering it pauses a direction already at or past it. Both chats'
+- **The ceiling and the pause.** Each direction of a pairing takes at most 40 notes. The 41st push
+  that way is refused, `This pairing is paused: note limit reached.`, and takes nothing; that
+  direction stays paused until it is resumed, while the other direction carries on. Both chats'
   **Paired with** lines and the Overseer's `list` show the pause. The user resumes it with
   **Resume** on either chat's line, the Overseer with `resume`; resuming sets that direction's count
-  back to 0, and `set_limit` sets both back to 0. The topics' own limits (§chat.topics/push)
-  apply as well, to a pairing with no limit too.
+  back to 0. The topics' own limits (§chat.topics/push) apply as well.
 - **After a condense.** When a paired chat condenses its history, Sova adds a short reminder after
   the summary, one per pairing: the partner, its job, the topic to push to, and that its own user
   comes first. It is a note shown in the chat that starts no turn; a chat that condensed mid-turn
@@ -1509,10 +1496,7 @@ own transcript.
 
 - **The lines.** Each paired chat shows a line **Paired with <partner's title>** (the title a link
   to the partner) with an **Unpair** button, and **Paused: note limit reached** with **Resume**
-  while a direction toward or from it is paused; one line per pairing. A line that isn't paused
-  says, where a paused one says its pause, the pairing's limit in force (§app.overseer/pairs-rules):
-  **40 notes each way** (the number as the app writes numbers: **1,000 notes each way**, and **1
-  note each way**), or **No note limit** when it has none.
+  while a direction toward or from it is paused; one line per pairing.
 - **Three or more fold.** With 1 or 2 pairings those lines show as they are. With 3 or more they
   fold into one line, **Paired with N chats** with a **Show All** button, in the info tone; while
   any of them is paused that line takes the warning tone and says **N paused** under it, so a pause

@@ -1133,15 +1133,13 @@
       "src/lib/hidden-rows.ts",
       "src/lib/transcript-kinds.ts",
       "src/lib/api.ts",
-      "src/lib/hidden-rows.test.ts",
-      "shared/protocol.ts",
-      "server/topic-pairs.ts"
+      "src/lib/hidden-rows.test.ts"
     ],
     "evidence": "verified",
     "agreed": {
       "by": "user",
-      "at": "2026-12-01T15:39Z",
-      "source": "pi-session:01a23026-4a12-7516-82b0-1c939a45ee40#968fc6f3"
+      "at": "2026-11-23T06:48Z",
+      "source": "pi-session:4e5f5861-e1f9-4af0-8eb6-b2421102c5a2#3b1a5f57"
     }
   },
   "§app.overseer/pairs-rules": {
@@ -1159,8 +1157,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-01T15:39Z",
-      "source": "pi-session:01a23026-4a12-7516-82b0-1c939a45ee40#968fc6f3"
+      "at": "2026-11-05T10:36Z",
+      "source": "pi-session:01a1ab3a-26bd-72b7-9a70-7646430041e9#56b7c1df"
     },
     "code": [
       "server/topic-pairs.ts",
@@ -1178,10 +1176,7 @@
       "shared/protocol.ts",
       "shared/overseer-grants.ts",
       "server/topic-pairs.test.ts",
-      "server/overseer-pair-tools.test.ts",
-      "server/overseer-store.ts",
-      "shared/overseer-limits.ts",
-      "server/overseer.ts"
+      "server/overseer-pair-tools.test.ts"
     ],
     "evidence": "verified"
   },

@@ -1,7 +1,7 @@
 {
   "families": {
     "overseer": {
-      "bytes": 97077,
+      "bytes": 96590,
       "tools": [
         {
           "name": "sova_attention",
@@ -1759,19 +1759,18 @@
         {
           "name": "sova_pair",
           "label": "Pair chats",
-          "description": "Pair two chats on this host so they can work together: each may send the other short notes with queue_push (a tool every ordinary chat already has), which arrive between turns as a queue batch. Neither chat gains or loses a tool, and its system prompt is unchanged. op pair {a, b, job_a, job_b}: job_a says in your words what a does (b is told it), job_b what b does (a is told it); each chat gets one introduction from you naming its partner, the partner's job, and the topic to push to. Pairing the same two again returns the existing pairing. Refused for a terminal-owned, archived, subagent, baton, project-overseer or other organization session, your own, a chat on another host, the same chat twice, or a chat already holding 10 topics. Each direction takes the notes each way Settings → Overseer → Limits allows (40 unless changed, or Unlimited), then pauses until resumed. op unpair {pairing} ends it (both topics close, neither chat is told); op resume {pairing, direction?} lifts a pause; op set_limit {pairing, notes} gives one pairing its own limit: a whole number 1–1,000, \"unlimited\", or \"default\" to follow Settings again; both counts go back to 0 and neither chat is told. op list {session?} lists pairings in force. pair, unpair, resume and set_limit are acts: only in a turn the user started, or under an approval for later or a standing rule that covers both chats. Pair or set a limit only on the user's word.",
+          "description": "Pair two chats on this host so they can work together: each may send the other short notes with queue_push (a tool every ordinary chat already has), which arrive between turns as a queue batch. Neither chat gains or loses a tool, and its system prompt is unchanged. op pair {a, b, job_a, job_b}: job_a says in your words what a does (b is told it), job_b what b does (a is told it); each chat gets one introduction from you naming its partner, the partner's job, and the topic to push to. Pairing the same two again returns the existing pairing. Refused for a terminal-owned, archived, subagent, baton, project-overseer or other organization session, your own, a chat on another host, the same chat twice, or a chat already holding 10 topics. Each direction pauses at the note limit set in Settings → Overseer until resumed. op unpair {pairing} ends it (both topics close, neither chat is told); op resume {pairing, direction?} lifts a pause; op list {session?} lists pairings in force. pair, unpair and resume are acts: only in a turn the user started, or under an approval for later or a standing rule that covers both chats. Pair only on the user's word.",
           "promptSnippet": "pair two chats on this host so they can send each other notes between turns",
           "parameters": {
             "type": "object",
             "properties": {
               "op": {
                 "type": "string",
-                "description": "pair, unpair, resume, set_limit or list.",
+                "description": "pair, unpair, resume or list.",
                 "enum": [
                   "pair",
                   "unpair",
                   "resume",
-                  "set_limit",
                   "list"
                 ]
               },
@@ -1793,7 +1792,7 @@
               },
               "pairing": {
                 "type": "string",
-                "description": "unpair, resume, set_limit: the pairing id (pr_…, from list)."
+                "description": "unpair, resume: the pairing id (pr_…, from list)."
               },
               "direction": {
                 "type": "string",
@@ -1802,13 +1801,6 @@
                   "a_to_b",
                   "b_to_a"
                 ]
-              },
-              "notes": {
-                "type": [
-                  "integer",
-                  "string"
-                ],
-                "description": "set_limit: notes each way, a whole number 1–1,000; \"unlimited\" for no limit; \"default\" to follow Settings again."
               },
               "session": {
                 "type": "string",
@@ -2997,7 +2989,7 @@
       ]
     },
     "overseer+copies": {
-      "bytes": 102862,
+      "bytes": 102375,
       "tools": [
         {
           "name": "sova_attention",
@@ -4839,19 +4831,18 @@
         {
           "name": "sova_pair",
           "label": "Pair chats",
-          "description": "Pair two chats on this host so they can work together: each may send the other short notes with queue_push (a tool every ordinary chat already has), which arrive between turns as a queue batch. Neither chat gains or loses a tool, and its system prompt is unchanged. op pair {a, b, job_a, job_b}: job_a says in your words what a does (b is told it), job_b what b does (a is told it); each chat gets one introduction from you naming its partner, the partner's job, and the topic to push to. Pairing the same two again returns the existing pairing. Refused for a terminal-owned, archived, subagent, baton, project-overseer or other organization session, your own, a chat on another host, the same chat twice, or a chat already holding 10 topics. Each direction takes the notes each way Settings → Overseer → Limits allows (40 unless changed, or Unlimited), then pauses until resumed. op unpair {pairing} ends it (both topics close, neither chat is told); op resume {pairing, direction?} lifts a pause; op set_limit {pairing, notes} gives one pairing its own limit: a whole number 1–1,000, \"unlimited\", or \"default\" to follow Settings again; both counts go back to 0 and neither chat is told. op list {session?} lists pairings in force. pair, unpair, resume and set_limit are acts: only in a turn the user started, or under an approval for later or a standing rule that covers both chats. Pair or set a limit only on the user's word.",
+          "description": "Pair two chats on this host so they can work together: each may send the other short notes with queue_push (a tool every ordinary chat already has), which arrive between turns as a queue batch. Neither chat gains or loses a tool, and its system prompt is unchanged. op pair {a, b, job_a, job_b}: job_a says in your words what a does (b is told it), job_b what b does (a is told it); each chat gets one introduction from you naming its partner, the partner's job, and the topic to push to. Pairing the same two again returns the existing pairing. Refused for a terminal-owned, archived, subagent, baton, project-overseer or other organization session, your own, a chat on another host, the same chat twice, or a chat already holding 10 topics. Each direction pauses at the note limit set in Settings → Overseer until resumed. op unpair {pairing} ends it (both topics close, neither chat is told); op resume {pairing, direction?} lifts a pause; op list {session?} lists pairings in force. pair, unpair and resume are acts: only in a turn the user started, or under an approval for later or a standing rule that covers both chats. Pair only on the user's word.",
           "promptSnippet": "pair two chats on this host so they can send each other notes between turns",
           "parameters": {
             "type": "object",
             "properties": {
               "op": {
                 "type": "string",
-                "description": "pair, unpair, resume, set_limit or list.",
+                "description": "pair, unpair, resume or list.",
                 "enum": [
                   "pair",
                   "unpair",
                   "resume",
-                  "set_limit",
                   "list"
                 ]
               },
@@ -4873,7 +4864,7 @@
               },
               "pairing": {
                 "type": "string",
-                "description": "unpair, resume, set_limit: the pairing id (pr_…, from list)."
+                "description": "unpair, resume: the pairing id (pr_…, from list)."
               },
               "direction": {
                 "type": "string",
@@ -4882,13 +4873,6 @@
                   "a_to_b",
                   "b_to_a"
                 ]
-              },
-              "notes": {
-                "type": [
-                  "integer",
-                  "string"
-                ],
-                "description": "set_limit: notes each way, a whole number 1–1,000; \"unlimited\" for no limit; \"default\" to follow Settings again."
               },
               "session": {
                 "type": "string",

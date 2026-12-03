@@ -6547,11 +6547,8 @@ export interface PairView {
   createdAt: string;
   a: PairSideView;
   b: PairSideView;
-  /** The limit in force per direction: the pairing's own, else Settings' (§app.overseer/pairs);
-      null = no limit. */
+  /** The limit in force per direction: Settings' (§app.overseer/pairs); null = no limit. */
   limit: number | null;
-  /** The pairing has its own limit (sova_pair set_limit), not the Settings value. */
-  ownLimit?: true;
   endedAt?: string;
   endedWhy?: "unpaired" | "archived" | "gone";
 }

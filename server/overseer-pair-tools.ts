@@ -1,12 +1,13 @@
 import type { ToolSpec } from "../shared/harness";
 import type { PairView, SessionSummary } from "../shared/protocol";
 import type { ToolCall } from "./overseer-idea-tools";
-import { jobText, notesEachWay, PAIR_ID_RE, PairError, pairIntro, pairRefusal, pairView, resumePairing, setPairLimit, unpair } from "./topic-pairs";
+import { pairNotesSetting } from "./overseer-store";
+import { jobText, PAIR_ID_RE, PairError, pairIntro, pairRefusal, pairView, resumePairing, unpair } from "./topic-pairs";
 import type { PairRecord } from "./topic-store";
 import { endPairing, topicStore } from "./topics";
 
 /**
- * The Overseer's `sova_pair` (§app.overseer/pairs): `pair`, `unpair`, `resume` and `set_limit` are acts (audited,
+ * The Overseer's `sova_pair` (§app.overseer/pairs): `pair`, `unpair` and `resume` are acts (audited,
  * refused in a turn the user did not start unless an approval for later or a standing rule covers
  * both chats; no confirm card), `list` is a read. Pairing changes neither chat's tools or prompt:
  * each gets a topic only its partner may push to, and one introduction sent as the Overseer's
@@ -19,7 +20,7 @@ type Tool = ToolSpec;
 /** What a sova_pair result's details are: the pairing drawn on its action card. */
 export interface PairToolDetails {
   v: 1;
-  op: "pair" | "unpair" | "resume" | "set_limit";
+  op: "pair" | "unpair" | "resume";
   pair: PairView;
   existing?: true;
 }
@@ -46,7 +47,7 @@ const JOB_MAX = 600;
 export function pairTargets(params: any): string[] | null {
   const op = params?.op;
   if (op === "pair") return typeof params?.a === "string" && typeof params?.b === "string" ? [params.a, params.b] : null;
-  if (op === "unpair" || op === "resume" || op === "set_limit") {
+  if (op === "unpair" || op === "resume") {
     const p = typeof params?.pairing === "string" ? topicStore().pair(params.pairing.trim()) : null;
     return p ? [p.a.sessionId, p.b.sessionId] : null;
   }
@@ -64,10 +65,8 @@ export function pairTools(d: PairToolDeps): Tool[] {
     return (id) => m.get(id);
   };
   const notesIn = (v: PairView, n: number) => (v.limit === null ? `${n} note${n === 1 ? "" : "s"} in` : `${n}/${v.limit} notes in`);
-  const limitOf = (v: PairView) =>
-    `${v.limit === null ? "no note limit" : notesEachWay(v.limit)} (${v.ownLimit ? "this pairing's own" : "from Settings"})`;
   const line = (v: PairView) =>
-    `- ${v.id}: [${v.a.title.replace(/[[\]]/g, "")}](sova://s/${v.a.sessionId}) (topic ${v.a.topic}, ${notesIn(v, v.a.notesIn)}${v.a.paused ? ", PAUSED" : ""}) ↔ [${v.b.title.replace(/[[\]]/g, "")}](sova://s/${v.b.sessionId}) (topic ${v.b.topic}, ${notesIn(v, v.b.notesIn)}${v.b.paused ? ", PAUSED" : ""}) · ${limitOf(v)}`;
+    `- ${v.id}: [${v.a.title.replace(/[[\]]/g, "")}](sova://s/${v.a.sessionId}) (topic ${v.a.topic}, ${notesIn(v, v.a.notesIn)}${v.a.paused ? ", PAUSED" : ""}) ↔ [${v.b.title.replace(/[[\]]/g, "")}](sova://s/${v.b.sessionId}) (topic ${v.b.topic}, ${notesIn(v, v.b.notesIn)}${v.b.paused ? ", PAUSED" : ""})`;
   const pairingId = (p: any): string => {
     const id = typeof p?.pairing === "string" ? p.pairing.trim() : "";
     if (!PAIR_ID_RE.test(id)) throw d.refusal("Name the pairing by its id (pr_ and 12 hex digits, from sova_pair list).");
@@ -151,15 +150,7 @@ export function pairTools(d: PairToolDeps): Tool[] {
       const which = p.direction === "a_to_b" ? "a → b" : p.direction === "b_to_a" ? "b → a" : "both directions";
       return { content: text(`Resumed ${r.id} (${which}): its note count is back to 0.\n${line(v)}`), details: { v: 1, op: "resume", pair: v } satisfies PairToolDetails };
     }
-    if (op === "set_limit") {
-      const r = pairError(() => setPairLimit(pairingId(p), p.notes));
-      const v = pairView(r, await titles(r));
-      return {
-        content: text(`Set ${r.id} to ${limitOf(v)}: both note counts are back to 0. Neither chat was told.\n${line(v)}`),
-        details: { v: 1, op: "set_limit", pair: v } satisfies PairToolDetails,
-      };
-    }
-    throw d.refusal('op is "pair", "unpair", "resume", "set_limit" or "list".');
+    throw d.refusal('op is "pair", "unpair", "resume" or "list".');
   });
   const listExec = d.read(async (p) => {
     const ref = p?.session;
@@ -170,7 +161,8 @@ export function pairTools(d: PairToolDeps): Tool[] {
       only = s.id;
     }
     const views: PairView[] = [];
-    for (const pr of topicStore().livePairs(only)) views.push(pairView(pr, await titles(pr)));
+    const limit = pairNotesSetting();
+    for (const pr of topicStore().livePairs(only)) views.push(pairView(pr, await titles(pr), limit));
     const head = `${views.length} pairing${views.length === 1 ? "" : "s"} in force${only ? " for that chat" : ""}.`;
     return { content: text(views.length ? [head, ...views.map(line)].join("\n") : `${head} Pair two chats with op "pair".`), details: { count: views.length, ids: views.map((v) => v.id) } };
   });
@@ -185,20 +177,18 @@ export function pairTools(d: PairToolDeps): Tool[] {
         "Pair two chats on this host so they can work together: each may send the other short notes with queue_push (a tool every ordinary chat already has), which arrive between turns as a queue batch. Neither chat gains or loses a tool, and its system prompt is unchanged. " +
         "op pair {a, b, job_a, job_b}: job_a says in your words what a does (b is told it), job_b what b does (a is told it); each chat gets one introduction from you naming its partner, the partner's job, and the topic to push to. Pairing the same two again returns the existing pairing. " +
         "Refused for a terminal-owned, archived, subagent, baton, project-overseer or other organization session, your own, a chat on another host, the same chat twice, or a chat already holding 10 topics. " +
-        "Each direction takes the notes each way Settings → Overseer → Limits allows (40 unless changed, or Unlimited), then pauses until resumed. op unpair {pairing} ends it (both topics close, neither chat is told); op resume {pairing, direction?} lifts a pause; " +
-        'op set_limit {pairing, notes} gives one pairing its own limit: a whole number 1–1,000, "unlimited", or "default" to follow Settings again; both counts go back to 0 and neither chat is told. op list {session?} lists pairings in force. ' +
-        "pair, unpair, resume and set_limit are acts: only in a turn the user started, or under an approval for later or a standing rule that covers both chats. Pair or set a limit only on the user's word.",
+        "Each direction pauses at the note limit set in Settings → Overseer until resumed. op unpair {pairing} ends it (both topics close, neither chat is told); op resume {pairing, direction?} lifts a pause; op list {session?} lists pairings in force. " +
+        "pair, unpair and resume are acts: only in a turn the user started, or under an approval for later or a standing rule that covers both chats. Pair only on the user's word.",
       promptSnippet: "pair two chats on this host so they can send each other notes between turns",
       parameters: obj(
         {
-          op: str("pair, unpair, resume, set_limit or list.", { enum: ["pair", "unpair", "resume", "set_limit", "list"] }),
+          op: str("pair, unpair, resume or list.", { enum: ["pair", "unpair", "resume", "list"] }),
           a: str("pair: the first chat's session id."),
           b: str("pair: the second chat's session id."),
           job_a: str("pair: what a does, in your words (told to b)."),
           job_b: str("pair: what b does, in your words (told to a)."),
-          pairing: str("unpair, resume, set_limit: the pairing id (pr_…, from list)."),
+          pairing: str("unpair, resume: the pairing id (pr_…, from list)."),
           direction: str("resume: a_to_b or b_to_a; both when left out.", { enum: ["a_to_b", "b_to_a"] }),
-          notes: { type: ["integer", "string"], description: 'set_limit: notes each way, a whole number 1–1,000; "unlimited" for no limit; "default" to follow Settings again.' },
           session: str("list: only this chat's pairings."),
         },
         ["op"],

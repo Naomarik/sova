@@ -1,9 +1,8 @@
 import type { Hono } from "hono";
 import type { PairResumeDirection, PairView, SessionSummary } from "../shared/protocol";
-import { check, count } from "../shared/form-rules";
-import { PAIR_NOTES_MAX, PAIR_NOTES_RULE } from "../shared/overseer-limits";
+import { count } from "../shared/form-rules";
 import { pairNotesSetting } from "./overseer-store";
-import { pairLimit, pairPaused, type PairRecord, TOPIC_TEXT_MAX } from "./topic-store";
+import { pairPaused, type PairRecord, TOPIC_TEXT_MAX } from "./topic-store";
 import { endPairing, PUSHES_PER_WINDOW, topicStore } from "./topics";
 
 /**
@@ -28,9 +27,9 @@ export function pairRefusal(s: SessionSummary): string | null {
   return null;
 }
 
-/** A pairing as the page and the Overseer read it, titles as the list knows them now. `setting`:
-    Settings' notes each way (null = none). */
-export function pairView(p: PairRecord, titleOf: (sessionId: string) => string | undefined, setting: number | null = pairNotesSetting()): PairView {
+/** A pairing as the page and the Overseer read it, titles as the list knows them now. `limit`:
+    Settings' notes each way (null = none), read fresh; a caller viewing many reads it once. */
+export function pairView(p: PairRecord, titleOf: (sessionId: string) => string | undefined, limit: number | null = pairNotesSetting()): PairView {
   const side = (s: PairRecord["a"], dir: "toA" | "toB") => ({
     sessionId: s.sessionId,
     path: s.path,
@@ -38,26 +37,24 @@ export function pairView(p: PairRecord, titleOf: (sessionId: string) => string |
     topic: s.topic,
     job: s.job,
     notesIn: p.notes[dir],
-    paused: pairPaused(p, dir, setting),
+    paused: pairPaused(p, dir, limit),
   });
   return {
     id: p.id,
     createdAt: p.createdAt,
     a: side(p.a, "toA"),
     b: side(p.b, "toB"),
-    limit: pairLimit(p, setting),
-    ...(p.limit !== undefined ? { ownLimit: true as const } : {}),
+    limit,
     ...(p.endedAt ? { endedAt: p.endedAt } : {}),
     ...(p.endedWhy ? { endedWhy: p.endedWhy } : {}),
   };
 }
 
-/** "40 notes each way", "1,000 notes each way", "1 note each way": a limit in force as the Overseer's texts say it. */
+/** "80 notes each way", "1,000 notes each way", "1 note each way": a limit in force as the introduction says it. */
 export const notesEachWay = (n: number): string => `${count(n)} ${n === 1 ? "note" : "notes"} each way`;
 
 /** The Overseer's introduction to the chat `mine` of `p` (§app.overseer/pairs "The introduction"). */
-export function pairIntro(p: PairRecord, mine: "a" | "b", partnerTitle: string, setting: number | null = pairNotesSetting()): string {
-  const limit = pairLimit(p, setting);
+export function pairIntro(p: PairRecord, mine: "a" | "b", partnerTitle: string, limit: number | null = pairNotesSetting()): string {
   const me = mine === "a" ? p.a : p.b;
   const other = mine === "a" ? p.b : p.a;
   const title = partnerTitle.replace(/[\r\n]+/g, " ").replace(/"/g, "'").trim() || "your partner";
@@ -109,28 +106,6 @@ export function resumePairing(id: string, direction?: unknown): PairRecord {
   return s.resumePair(id, dir) ?? p;
 }
 
-/** Give a pairing its own notes each way (sova_pair set_limit): a whole number 1–1,000, "unlimited",
-    or "default" to follow Settings again. Both directions' counts go back to 0. */
-export function setPairLimit(id: string, notes: unknown): PairRecord {
-  const s = topicStore();
-  const p = s.pair(id);
-  if (!p) throw new PairError(`No pairing ${id}.`, 404);
-  if (p.endedAt) throw new PairError(`Pairing ${id} has ended; there is no limit to set.`, 409);
-  const v = typeof notes === "string" ? notes.trim().toLowerCase() : notes;
-  let limit: number | null | undefined;
-  if (v === "unlimited") limit = null;
-  else if (v !== "default") {
-    const r = check(PAIR_NOTES_RULE, v);
-    if (!r.ok)
-      throw new PairError(
-        `notes is a whole number from 1 to ${PAIR_NOTES_MAX.toLocaleString("en-US")}, "unlimited" or "default" (follow Settings); to stop a pairing, unpair it. Nothing was changed.`,
-        400,
-      );
-    limit = r.value;
-  }
-  return s.setPairLimit(id, limit) ?? p;
-}
-
 export interface PairRouteDeps {
   /** A session's title now, by id. */
   title(sessionId: string): Promise<string | undefined>;
@@ -140,10 +115,10 @@ export interface PairRouteDeps {
 
 const SESSION_ID_MAX = 200;
 
-async function viewOf(p: PairRecord, deps: PairRouteDeps): Promise<PairView> {
+async function viewOf(p: PairRecord, deps: PairRouteDeps, limit: number | null = pairNotesSetting()): Promise<PairView> {
   const titles = new Map<string, string | undefined>();
   for (const id of [p.a.sessionId, p.b.sessionId]) titles.set(id, await deps.title(id).catch(() => undefined));
-  return pairView(p, (id) => titles.get(id));
+  return pairView(p, (id) => titles.get(id), limit);
 }
 
 /** The page's routes: the Paired with lines, Unpair and Resume (catalogue: session.pairs.*). */
@@ -161,8 +136,9 @@ export function registerPairRoutes(app: Hono<any>, deps: PairRouteDeps): void {
       if (!(await deps.exists(id))) return c.json({ error: `No session with id ${id}.` }, 404);
     }
     const pairs = topicStore().livePairs(id || undefined);
+    const limit = pairNotesSetting();
     const views: PairView[] = [];
-    for (const p of pairs) views.push(await viewOf(p, deps));
+    for (const p of pairs) views.push(await viewOf(p, deps, limit));
     return c.json({ pairs: views }, 200, { "Cache-Control": "no-store" });
   });
   const act = (fn: (id: string, body: Record<string, unknown>) => PairRecord) => async (c: any) => {

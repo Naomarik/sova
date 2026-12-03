@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, test } from "node:test";
 import { Hono } from "hono";
-import { AGENTS_CPU_WEIGHT, AgentCpu, CHECKS_CPU_WEIGHT, CHECKS_SLICE, HELD_SLICES, heldQuotaPercent, ownUnit, quotaProperty, registerAgentCpuRoutes, staticObstacle, timespanSeconds } from "./agent-cpu";
+import { AGENTS_CPU_WEIGHT, AgentCpu, CHECKS_CPU_WEIGHT, CHECKS_SLICE, HELD_SLICES, heldQuotaPercent, launchdPid, ownUnit, quotaProperty, registerAgentCpuRoutes, staticObstacle, timespanSeconds } from "./agent-cpu";
 import { pageHeaders } from "./testing/page";
 import type { Exec } from "./project-services/drivers";
 
@@ -51,8 +51,15 @@ function fakeSystemd(o: { weight?: string; quota?: string; failSet?: boolean; do
 function make(sd: ReturnType<typeof fakeSystemd>, o: { env?: NodeJS.ProcessEnv; platform?: NodeJS.Platform; cgroup?: string; saved?: unknown } = {}) {
   const file = join(root, `agent-cpu-${++n}.json`);
   if (o.saved !== undefined) writeFileSync(file, JSON.stringify(o.saved));
-  const cpu = new AgentCpu({ exec: sd.exec, env: o.env ?? {}, platform: o.platform ?? "linux", cores: () => 16, ownCgroup: () => o.cgroup ?? "0::/user.slice/user-1000.slice/user@1000.service/app.slice/sova-runtime.service\n", file: () => file });
+  const cpu = new AgentCpu({ exec: sd.exec, env: o.env ?? {}, platform: o.platform ?? "linux", cores: () => 16, ownCgroup: () => o.cgroup ?? "0::/user.slice/user-1000.slice/user@1000.service/app.slice/sova-runtime.service\n", file: () => file, ppid: () => 4321, mac: () => fakeMac().mac });
   return { cpu, file };
+}
+
+/** A stand-in throttler: what it was told, and whether the process table can be read. */
+function fakeMac(readable = true) {
+  const told: (number | null)[] = [];
+  let cores: number | null = null;
+  return { told, mac: { readable: () => readable, set: (c: number | null) => (told.push(c), (cores = c), true), cores: () => cores } };
 }
 
 describe("when Sova leaves sova.slice alone", () => {
@@ -78,7 +85,9 @@ describe("when Sova leaves sova.slice alone", () => {
   });
 
   test("every reason, and none on a real server's Linux", () => {
-    assert.match(staticObstacle({}, "darwin", null)!, /needs Linux with systemd\. On macOS/);
+    assert.match(staticObstacle({}, "freebsd", null)!, /needs Linux with systemd, or macOS\. On freebsd/);
+    // An installed Mac identity: launchd's job (its label in the environment, launchd the parent).
+    assert.equal(staticObstacle({ XPC_SERVICE_NAME: "io.github.naomarik.sova" }, "darwin", null, 1), null);
     assert.match(staticObstacle({ SOVA_AGENT_CPU: "off" }, "linux", app)!, /SOVA_AGENT_CPU=off/);
     assert.match(staticObstacle({ SOVA_CHAT_DRIVER: "detached" }, "linux", app)!, /detached processes/);
     assert.match(staticObstacle({ SOVA_CHAT_SLICE: "sova_test_ab12.slice" }, "linux", app)!, /own slice \(sova_test_ab12\.slice\)/);
@@ -87,13 +96,13 @@ describe("when Sova leaves sova.slice alone", () => {
     assert.equal(staticObstacle({ SOVA_CHAT_SLICE: "sova-chats.slice", SOVA_JOBS_SLICE: "sova-jobs.slice", SOVA_AGENT_CPU: "on" }, "linux", app), null);
   });
 
-  test("on macOS nothing asks systemd, at start or on a change", async () => {
+  test("on a Mac copy that isn't the installed service nothing asks systemd, at start or on a change", async () => {
     const sd = fakeSystemd();
     const { cpu, file } = make(sd, { platform: "darwin" });
     await cpu.applyAtStart();
     const st = await cpu.state();
     assert.equal(st.available, false);
-    assert.match(st.why!, /macOS/);
+    assert.match(st.why!, /isn't run by launchd/);
     await assert.rejects(cpu.set(4), (e: Error & { status?: number }) => e.status === 409 && /Nothing changed\.$/.test(e.message));
     assert.deepEqual(sd.calls, []);
     assert.equal(existsSync(file), false);
@@ -228,6 +237,76 @@ describe("the ceiling", () => {
     const { cpu, file } = make(sd, { saved: { maxCores: 2 } });
     await assert.rejects(cpu.set(8), (e: Error & { status?: number }) => e.status === 502 && /Access denied/.test(e.message) && /Nothing changed\.$/.test(e.message));
     assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), { maxCores: 2 });
+  });
+});
+
+describe("on macOS", () => {
+  const SERVER = 7034;
+  const label = "io.github.naomarik.sova";
+  /** launchctl's print of the job: running as `pid`, or exiting `code`. Anything else (systemctl) fails the test. */
+  const launchd = (pid: number | null, code = 0) => {
+    const calls: string[][] = [];
+    const exec: Exec = async (file, args) => {
+      assert.equal(file, "launchctl");
+      calls.push(args);
+      return { code, stdout: `gui/501/${label} = {\n\tactive count = 1\n\tstate = running\n${pid ? `\tpid = ${pid}\n` : ""}\tendpoints = {\n\t\tpid = 1\n\t}\n}\n`, stderr: "" };
+    };
+    return { exec, calls };
+  };
+  const mac = (o: { exec: Exec; env?: NodeJS.ProcessEnv; ppid?: number; saved?: number | null; readable?: boolean }) => {
+    const file = join(root, `agent-cpu-mac-${++n}.json`);
+    if (o.saved != null) writeFileSync(file, JSON.stringify({ maxCores: o.saved }));
+    const m = fakeMac(o.readable ?? true);
+    const cpu = new AgentCpu({ exec: o.exec, env: o.env ?? { XPC_SERVICE_NAME: label }, platform: "darwin", cores: () => 10, ownCgroup: () => assert.fail("no cgroup on macOS"), file: () => file, pid: SERVER, ppid: () => o.ppid ?? 1, mac: () => m.mac });
+    return { cpu, file, told: m.told };
+  };
+
+  test("only the process launchd runs as the job its environment names; a chat's tools, a dev or hermetic copy never", async () => {
+    const cases: [string, ReturnType<typeof mac>, RegExp | null][] = [
+      ["the installed service", mac({ exec: launchd(SERVER).exec }), null],
+      ["the label inherited by a server a chat started (its parent isn't launchd)", mac({ exec: launchd(SERVER).exec, ppid: 999 }), /isn't run by launchd as Sova/],
+      ["launchd runs another process as that job", mac({ exec: launchd(SERVER + 1).exec }), /isn't run by launchd as Sova/],
+      ["launchd knows no such job", mac({ exec: launchd(null, 113).exec }), /isn't run by launchd as Sova/],
+      ["no label (a terminal's server)", mac({ exec: launchd(SERVER).exec, env: { XPC_SERVICE_NAME: "0" } }), /isn't run by launchd as Sova/],
+      ["SOVA_AGENT_CPU=off (dev:hermetic, the test runner)", mac({ exec: launchd(SERVER).exec, env: { XPC_SERVICE_NAME: label, SOVA_AGENT_CPU: "off" } }), /SOVA_AGENT_CPU=off/],
+      ["SOVA_AGENT_CPU=own: a copy that holds its own agents", mac({ exec: launchd(null, 113).exec, env: { SOVA_AGENT_CPU: "own" }, ppid: 999 }), null],
+      ["not on Bun", mac({ exec: launchd(SERVER).exec, readable: false }), /needs Sova on Bun/],
+    ];
+    for (const [what, { cpu }, why] of cases) {
+      const got = await cpu.obstacle();
+      if (why) assert.match(got ?? "", why, what);
+      else assert.equal(got, null, what);
+    }
+    assert.equal(launchdPid("\tpid = 12\n\t\tpid = 1\n"), 12);
+    assert.equal(launchdPid("\t\tpid = 1\n"), null);
+    // Linux keeps refusing what macOS's `own` allows: there the slice is the whole machine's.
+    assert.match(staticObstacle({ SOVA_AGENT_CPU: "own" }, "linux", "0::/user.slice/app.slice/sova-svc-x.service\n")!, /Only Sova's installed service/);
+  });
+
+  test("the saved ceiling goes to the throttler at start and on a change, the file first; systemd is never asked", async () => {
+    const l = launchd(SERVER);
+    const { cpu, file, told } = mac({ exec: l.exec, saved: 4 });
+    await cpu.applyAtStart();
+    assert.deepEqual(told, [4]);
+    assert.deepEqual(await cpu.state(), { available: true, why: null, cores: 10, maxCores: 4, inForce: 4 });
+    assert.deepEqual(await cpu.set(2), { available: true, why: null, cores: 10, maxCores: 2, inForce: 2 });
+    assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), { maxCores: 2 });
+    const off = await cpu.set(null);
+    assert.equal(existsSync(file), false);
+    assert.deepEqual([off.maxCores, off.inForce], [null, null]);
+    await cpu.matchFile();
+    assert.deepEqual(told, [4, 2, null, null]);
+    await assert.rejects(cpu.set(11), (e: Error & { status?: number }) => e.status === 400);
+    // launchd was asked once, and nothing else.
+    assert.deepEqual(l.calls, [["print", `gui/${process.getuid?.() ?? 0}/${label}`]]);
+  });
+
+  test("a copy that isn't the installed service leaves the throttler alone", async () => {
+    const { cpu, told } = mac({ exec: launchd(SERVER + 1).exec, saved: 4 });
+    await cpu.applyAtStart();
+    await assert.rejects(cpu.set(2), (e: Error & { status?: number }) => e.status === 409);
+    assert.deepEqual(told, []);
+    assert.equal((await cpu.state()).inForce, null);
   });
 });
 

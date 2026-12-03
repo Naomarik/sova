@@ -3,8 +3,9 @@ import type { WholeRule } from "./form-rules";
 /**
  * Settings → General's **Agents' CPU · this computer** (server/agent-cpu.ts): an off-by-default ceiling on
  * the CPU every agent together may use (chats, their background jobs, project services, the merge queue's and releases'
- * checks: everything in systemd's `sova.slice`), as "Agents may use at most N of M cores". Linux with a systemd user manager
- * only; elsewhere `available` is false and `why` says so. GET and PUT `/api/settings/agent-cpu`.
+ * checks: everything in systemd's `sova.slice` on Linux, every unit Sova's throttler holds on macOS), as "Agents may use
+ * at most N of M cores". Linux with a systemd user manager, or macOS with Sova on Bun, as the installed service;
+ * elsewhere `available` is false and `why` says so. GET and PUT `/api/settings/agent-cpu`.
  */
 export interface AgentCpuState {
   /** Whether this computer can limit the agents' CPU. */
@@ -15,7 +16,8 @@ export interface AgentCpuState {
   cores: number;
   /** The saved ceiling (N cores), or null: no ceiling (the default). */
   maxCores: number | null;
-  /** The ceiling systemd holds on the agents' slice now, in cores (null: none), when it was asked. */
+  /** The ceiling in force now, in cores (null: none): systemd's on the agents' slice when it was asked, or the macOS
+      throttler's. */
   inForce: number | null;
 }
 

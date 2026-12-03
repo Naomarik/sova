@@ -4,6 +4,7 @@ import { dirname, join } from "node:path";
 import type { Hono } from "hono";
 import { agentCoresRule, type AgentCpuState } from "../shared/agent-cpu";
 import { check } from "../shared/form-rules";
+import { macCpu, type MacCpu } from "./agent-cpu-mac";
 import { yourClickRefusal } from "./page-only";
 import { realExec, type Exec } from "./project-services/drivers";
 import { stateRoot } from "./state-root";
@@ -31,10 +32,19 @@ import { stateRoot } from "./state-root";
  * Opt-in by identity: only a server that runs as Sova's installed service (SOVA_SERVICE_UNITS, read from
  * `/proc/self/cgroup`) ever touches the slice. A dev, hermetic, test, merge-copy or load-experiment server
  * shares the machine's one `sova.slice` with the real server, so it leaves it alone whatever its
- * environment says. Also a no-op on macOS, on a Linux without a user manager, when this server's chats
+ * environment says. Also a no-op on a Linux without a user manager, when this server's chats
  * run in another slice (a test run's `SOVA_CHAT_SLICE`, detached chats), when this server itself runs
  * inside `sova.slice`, and with `SOVA_AGENT_CPU=off` (dev:hermetic and the test runner set it too).
  * The command runner and the cgroup reader are injected: tests never reach systemd.
+ *
+ * On macOS there is no slice: the same record turns on Sova's own throttler (server/agent-cpu-mac/), which pauses the
+ * units this server started in short slices to hold them to the ceiling (landings first), and starts them at utility
+ * QoS. The installed service there is the launchd agent: this process is the running pid launchd names for the job
+ * `XPC_SERVICE_NAME` names (`launchctl print`), its parent launchd itself. A chat's tools and the servers they start
+ * inherit `XPC_SERVICE_NAME` from the real server, never that. `SOVA_AGENT_CPU=off` refuses as on Linux, and
+ * `SOVA_AGENT_CPU=own` lets a copy that isn't the installed one (a hermetic server, to try the limit) hold its own
+ * agents: the throttler only ever touches the units of the server that runs it. It reads the process table through
+ * Bun's FFI, so it needs the server on Bun.
  */
 
 export const AGENTS_SLICE = "sova.slice";
@@ -92,14 +102,39 @@ export interface AgentCpuDeps {
   file?: () => string;
   /** The slices held back while merge queue steps run (default HELD_SLICES; tests: stand-ins). */
   heldSlices?: readonly string[];
+  /** macOS: this process's pid and its parent's (launchd's job is the server itself, launchd its parent). */
+  pid?: number;
+  ppid?: () => number;
+  /** macOS: the throttler (server/agent-cpu-mac/). */
+  mac?: () => Pick<MacCpu, "readable" | "set" | "cores">;
+}
+
+const LAUNCHCTL_MS = 5_000;
+const NOT_INSTALLED_MAC = "Only Sova's installed service sets this; this copy isn't run by launchd as Sova.";
+
+/** macOS's reasons this server leaves the agents alone, from what it knows without asking launchd (pure). */
+function darwinStaticObstacle(env: NodeJS.ProcessEnv, ppid: number | undefined): string | null {
+  const mode = (env.SOVA_AGENT_CPU ?? "").trim().toLowerCase();
+  if (mode === "off") return "This copy of Sova leaves the agents' CPU alone (SOVA_AGENT_CPU=off).";
+  if (mode === "own") return null;
+  const label = env.XPC_SERVICE_NAME?.trim();
+  if (!label || label === "0" || ppid !== 1) return NOT_INSTALLED_MAC;
+  return null;
+}
+
+/** The running pid of a `launchctl print` job, or null (pure). */
+export function launchdPid(stdout: string): number | null {
+  const m = /^\tpid = (\d+)$/m.exec(stdout);
+  return m ? Number(m[1]) : null;
 }
 
 /**
  * Why this server leaves the agents' slice alone, from what it knows without asking systemd, or null.
  * One sentence, shown under the setting.
  */
-export function staticObstacle(env: NodeJS.ProcessEnv, platform: NodeJS.Platform, ownCgroup: string | null): string | null {
-  if (platform !== "linux") return `This needs Linux with systemd. On ${platform === "darwin" ? "macOS" : platform}, agents don't run in a systemd slice Sova can limit.`;
+export function staticObstacle(env: NodeJS.ProcessEnv, platform: NodeJS.Platform, ownCgroup: string | null, ppid?: number): string | null {
+  if (platform === "darwin") return darwinStaticObstacle(env, ppid);
+  if (platform !== "linux") return `This needs Linux with systemd, or macOS. On ${platform}, Sova can't limit the agents' CPU.`;
   if ((env.SOVA_AGENT_CPU ?? "").trim().toLowerCase() === "off") return "This copy of Sova leaves the agents' CPU alone (SOVA_AGENT_CPU=off).";
   if ((env.SOVA_CHAT_DRIVER ?? "").trim() === "detached") return "Chats run as detached processes here, not in systemd's sova.slice.";
   for (const [name, dflt] of Object.entries(DEFAULT_SLICES)) {
@@ -149,6 +184,9 @@ export class AgentCpu {
   private readonly ownCgroup: () => string | null;
   private readonly file: () => string;
   private readonly held: readonly string[];
+  private readonly pid: number;
+  private readonly ppid: () => number;
+  private readonly mac: () => Pick<MacCpu, "readable" | "set" | "cores">;
   private probe: Promise<string | null> | null = null;
   /** Changes run one at a time. */
   private chain: Promise<unknown> = Promise.resolve();
@@ -169,17 +207,35 @@ export class AgentCpu {
       });
     this.file = d.file ?? agentCpuPath;
     this.held = d.heldSlices ?? HELD_SLICES;
+    this.pid = d.pid ?? process.pid;
+    this.ppid = d.ppid ?? (() => process.ppid);
+    this.mac = d.mac ?? macCpu;
+  }
+
+  private get darwin(): boolean {
+    return this.platform === "darwin";
   }
 
   /** Why the slice is left alone, or null: the static reasons, then whether a user manager answers (asked once). */
   obstacle(): Promise<string | null> {
     this.probe ??= (async () => {
-      const why = staticObstacle(this.env, this.platform, this.ownCgroup());
+      const why = staticObstacle(this.env, this.platform, this.darwin ? null : this.ownCgroup(), this.ppid());
       if (why) return why;
+      if (this.darwin) return this.darwinObstacle();
       const r = await this.systemctl(["show", "--property=Version"]);
       return r.code === 0 ? null : "No systemd user manager answers on this computer, so agents don't run in a slice Sova can limit.";
     })();
     return this.probe;
+  }
+
+  /** macOS, past the static reasons: the process table must be readable, and launchd must run this very process as
+      the job its environment names (unless SOVA_AGENT_CPU=own). */
+  private async darwinObstacle(): Promise<string | null> {
+    if (!this.mac().readable()) return "This needs Sova on Bun: on macOS it reads the agents' CPU through Bun's FFI.";
+    if ((this.env.SOVA_AGENT_CPU ?? "").trim().toLowerCase() === "own") return null;
+    const label = this.env.XPC_SERVICE_NAME!.trim();
+    const r = await this.exec("launchctl", ["print", `gui/${process.getuid?.() ?? 0}/${label}`], { timeoutMs: LAUNCHCTL_MS }).catch(() => null);
+    return r?.code === 0 && launchdPid(r.stdout) === this.pid ? null : NOT_INSTALLED_MAC;
   }
 
   /** The saved ceiling in cores, or null (no file: off, the default). A file that isn't a whole number ≥ 1 counts as off, with a warning. */
@@ -204,6 +260,7 @@ export class AgentCpu {
 
   async state(): Promise<AgentCpuState> {
     const why = await this.obstacle();
+    if (this.darwin) return { available: why === null, why, cores: this.cores(), maxCores: this.saved(), inForce: why ? null : this.mac().cores() };
     const now = why ? null : await this.now().catch(() => null);
     return { available: why === null, why, cores: this.cores(), maxCores: this.saved(), inForce: now?.quotaCores ?? null };
   }
@@ -219,6 +276,7 @@ export class AgentCpu {
         log(`left alone: ${why}`);
         return;
       }
+      if (this.darwin) return this.holdOnMac(this.saved());
       try {
         const now = await this.now();
         const max = this.saved();
@@ -243,7 +301,8 @@ export class AgentCpu {
    */
   holdAgents(max: number): Promise<void> {
     return this.serial(async () => {
-      if (await this.obstacle()) return;
+      // macOS has no slices to hold: there the throttler gives a running step its share itself (server/agent-cpu-mac/).
+      if (this.darwin || (await this.obstacle())) return;
       const pct = heldQuotaPercent(max);
       try {
         for (const slice of this.held) await this.setProperty([`CPUQuota=${pct}%`], slice);
@@ -257,7 +316,7 @@ export class AgentCpu {
   /** The last running step ended: the hold is lifted. Never throws. */
   releaseAgents(): Promise<void> {
     return this.serial(async () => {
-      if (await this.obstacle()) return;
+      if (this.darwin || (await this.obstacle())) return;
       await this.lift("the merge queue's steps ended");
     });
   }
@@ -296,6 +355,7 @@ export class AgentCpu {
     return this.serial(async () => {
       if (await this.obstacle()) return;
       const max = this.saved();
+      if (this.darwin) return this.holdOnMac(max);
       if ((await this.now()).quotaCores === max) return;
       await this.setProperty([quotaProperty(max)]);
       await this.lift("the limit changed");
@@ -314,6 +374,16 @@ export class AgentCpu {
         max = r.value;
       }
       const before = this.saved();
+      if (this.darwin) {
+        // The file first (the chats read it to note their commands' sessions), then the throttler.
+        try {
+          this.write(max);
+        } catch (err) {
+          throw new AgentCpuError(`Couldn't save the setting (${msg(err)}). Nothing changed.`, 502);
+        }
+        this.holdOnMac(max);
+        return this.state();
+      }
       try {
         await this.setProperty([quotaProperty(max)]);
       } catch (err) {
@@ -332,6 +402,15 @@ export class AgentCpu {
       if (max !== before) await this.lift(max === null ? "the limit is off" : "the limit changed");
       return this.state();
     });
+  }
+
+  /** macOS: the throttler holds the agents to `max` cores, or lets them go. */
+  private holdOnMac(max: number | null): void {
+    if (!this.mac().set(max)) {
+      log("couldn't read the process table: no CPU ceiling");
+      return;
+    }
+    log(max === null ? "no CPU ceiling" : `agents held to at most ${max} of ${this.cores()} cores (paused in short slices, landings first)`);
   }
 
   private write(max: number | null): void {

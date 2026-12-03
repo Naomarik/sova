@@ -10,7 +10,8 @@ import { NumberField, Toggle } from "./form";
  * Settings → General's **Agents' CPU · this computer** (server/agent-cpu.ts): an off-by-default ceiling
  * on the CPU all agents together may use, "Agents may use at most N of M cores". Saved at once: the
  * switch when flipped, the number when it is committed (Enter or leaving the box), never per keystroke.
- * Where it can't apply (macOS, no systemd user manager) the switch is disabled and the hint says why.
+ * Where it can't apply (no systemd user manager, a copy that isn't the installed service) the switch is disabled and the
+ * hint says why.
  */
 export function AgentCpuSection() {
   const [state, { mutate }] = createResource(getAgentCpu);

@@ -28,7 +28,8 @@ import {
   totalsLine,
   visibleRows,
   whereLine,
-  workersChips,
+  sessionSpends,
+  spendLine,
   workersFact,
   WORKTREES_POLL_MS,
   worktreePathsKey,
@@ -89,7 +90,7 @@ interface BoardCtx {
   /** That session's Session details pane, on its Agents tab: a team chip's click. */
   onOpenAgents(path: string): void;
   /** USD its workers have spent (the usage ledger), when above zero; null before the answer. */
-  workersSpend(sessionId: string): number | null;
+  spendOf(sessionId: string): number | null;
   /** Its tokens a minute (§app.insights/session-token-rate), by session id, read once per answer and 30 s step; none when idle. */
   rateOf(sessionId: string): RowRate | undefined;
   /** The server sends per-session tokens at all (an older one doesn't). */
@@ -100,7 +101,7 @@ interface BoardCtx {
   treesOf(path: string): WorktreeStatus[] | undefined;
 }
 
-/** Spend moves with every call, but a minute is fresh enough for a head figure and a row's chip. */
+/** Spend moves with every call, but a minute is fresh enough for a head figure and a row's spend line. */
 const USAGE_POLL_MS = 60_000;
 
 /** A turn in flight as this tab knows it, newer than the list (the sidebar's rule). */
@@ -117,7 +118,8 @@ function contextOf(s: SessionSummary): ContextInfo | null {
 /**
  * One session, drawn as a project's Sessions row: its title (the row's link), why it needs you or its summary, where
  * it belongs; its activity and age; its branches in words, with Land on the one that reads Ready to land; Session
- * details and the ⋯ menu; then its facts (context, model, open questions, workers with their spend, team chips).
+ * details and the ⋯ menu; then its facts (context, model, open questions, workers, team chips). Its spend is the
+ * activity cell's third line.
  */
 function BoardRowView(props: { row: BoardRow; ctx: BoardCtx; group: BoardGroupKey }) {
   const r = () => props.row;
@@ -158,8 +160,10 @@ function BoardRowView(props: { row: BoardRow; ctx: BoardCtx; group: BoardGroupKe
   const ctxPct = () => contextPercent(contextOf(s()));
   const model = () => compactModel(s().model);
   const questions = () => s().align?.openQuestions ?? 0;
-  const workers = () => workersFact(r(), props.ctx.workersSpend(s().id));
-  /** A finished row keeps only what may still run or cost: its workers and their spend, its teams. */
+  const workers = () => workersFact(r());
+  /** The activity cell's third line: what the session and its workers have spent, "$0.29 spent". */
+  const spent = () => spendLine(props.ctx.spendOf(s().id));
+  /** A finished row keeps only what may still run: its workers and its teams (its spend stays in the activity cell). */
   const own = () => !landed() && (ctxPct() !== null || !!model() || questions() > 0);
   const hasFacts = () => own() || !!workers() || teams().shown.length > 0;
 
@@ -202,7 +206,18 @@ function BoardRowView(props: { row: BoardRow; ctx: BoardCtx; group: BoardGroupKe
           <SessionLine kind="by" text={where()} title={s().cwd} class="board-where" />
         </>
       }
-      activity={<SessionActivity rate={rate().figure ? rate() : null} quiet={quiet()} landed={landed()} lastActive={r().lastActive} createdAt={s().createdAt} now={now()} />}
+      activity={
+        <>
+          <SessionActivity rate={rate().figure ? rate() : null} quiet={quiet()} landed={landed()} lastActive={r().lastActive} createdAt={s().createdAt} now={now()} />
+          <Show when={spent()}>
+            {(t) => (
+              <span class="board-spend" title={`${t()}: this session and its workers at any depth, at API prices`}>
+                {t()}
+              </span>
+            )}
+          </Show>
+        </>
+      }
       activityTitle={activityTitle()}
       branches={
         <BranchLines
@@ -249,12 +264,8 @@ function BoardRowView(props: { row: BoardRow; ctx: BoardCtx; group: BoardGroupKe
             </Show>
             <Show when={workers()}>
               {(w) => (
-                <Fact title="Workers working, workers in all, and what they have spent, at any depth, at API prices">
-                  {/* With no worker counted any more, the spend alone (as workersLine says it). */}
-                  <Show when={w().figure}>
-                    {w().figure} <i class="psess-fl">{w().word}</i>
-                  </Show>
-                  <Show when={w().spend}>{(usd) => <>{w().figure ? " · " : ""}{usd()}</>}</Show>
+                <Fact title="Workers working and workers in all, at any depth">
+                  {w().figure} <i class="psess-fl">{w().word}</i>
                 </Fact>
               )}
             </Show>
@@ -451,7 +462,7 @@ export function AgentsView(props: {
     }),
   );
 
-  // Spend, all of it from the usage ledger: today's for the head, and the shown rows' workers'.
+  // Spend, all of it from the usage ledger: today's for the head, and each shown row's total (its own and its workers').
   const today = createPoll(() => getUsageToday(browserZone()), USAGE_POLL_MS);
   const [spends, setSpends] = createSignal<ReadonlyMap<string, number>>(new Map());
   /** The rendered rows' session ids, as one string: the poll restarts only when the SET changes. */
@@ -461,7 +472,7 @@ export function AgentsView(props: {
     try {
       const res = await getUsageSessions(key.split(","));
       if (spendKey() !== key) return;
-      setSpends(workersChips(res));
+      setSpends(sessionSpends(res));
     } catch {
       // The helper starting or down: the chips stay as they were; the Costs tab says why.
     }
@@ -546,7 +557,7 @@ export function AgentsView(props: {
     },
     onOpenDetails: (p) => props.onOpenDetails(p),
     onOpenAgents: (p) => props.onOpenAgents(p),
-    workersSpend: (sid) => spends().get(sid) ?? null,
+    spendOf: (sid) => spends().get(sid) ?? null,
     rateOf: (id) => rates().get(id),
     /** A missing `tokens` means an older server only on an answer that asked for them. */
     get tokensReported() {

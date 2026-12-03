@@ -334,22 +334,22 @@ export function whereLine(s: Pick<SessionSummary, "project" | "org" | "folderOrg
 export const contextPercent = (c: { tokens: number; window: number | null } | null | undefined): number | null =>
   c && c.window ? Math.min(100, Math.round((c.tokens / c.window) * 100)) : null;
 
-/** The workers fact: "2/5" "workers active" while any works, else "12" "workers"; the spend after it when the
-    ledger has one ("$16.30"), alone when no worker is counted any more; null with neither. */
-export function workersFact(r: Pick<BoardRow, "working" | "total">, spend: number | null = null): { figure: string; word: string; spend: string | null } | null {
-  const usd = spend !== null ? money(spend) : null;
-  if (r.total <= 0) return usd ? { figure: "", word: "", spend: usd } : null;
-  if (r.working > 0) return { figure: `${r.working}/${r.total}`, word: `${r.total === 1 ? "worker" : "workers"} active`, spend: usd };
-  return { figure: `${r.total}`, word: r.total === 1 ? "worker" : "workers", spend: usd };
+/** The workers fact, a count only: "2/5" "workers active" while any works, else "12" "workers"; null with no worker
+    counted. (The spend is the activity cell's, spendLine.) */
+export function workersFact(r: Pick<BoardRow, "working" | "total">): { figure: string; word: string } | null {
+  if (r.total <= 0) return null;
+  if (r.working > 0) return { figure: `${r.working}/${r.total}`, word: `${r.total === 1 ? "worker" : "workers"} active` };
+  return { figure: `${r.total}`, word: r.total === 1 ? "worker" : "workers" };
 }
 
-/** "9/21 workers active · $610.10", or "7 workers · $24.83" while none works: the workers fact as one string. */
-export function workersLine(r: Pick<BoardRow, "working" | "total">, spend: number | null = null): string {
-  const f = workersFact(r, spend);
-  if (!f) return "";
-  const count = f.figure ? `${f.figure} ${f.word}` : "";
-  return [count, f.spend ?? ""].filter(Boolean).join(" · ");
+/** "9/21 workers active", or "7 workers" while none works: the workers fact as one string; "" with none. */
+export function workersLine(r: Pick<BoardRow, "working" | "total">): string {
+  const f = workersFact(r);
+  return f ? `${f.figure} ${f.word}` : "";
 }
+
+/** The activity cell's third line: what the session and its workers have spent, "$0.29 spent"; null with nothing spent. */
+export const spendLine = (usd: number | null | undefined): string | null => (usd && usd > 0 ? `${money(usd)} spent` : null);
 
 /** The team chips a row shows: at most `max`, working teams first (each side in its own order), and how many are left. */
 export function teamChips<T extends Pick<TeamInfo, "working">>(teams: readonly T[], max = 2): { shown: T[]; rest: number } {
@@ -395,10 +395,10 @@ export interface BoardTotals {
   unmerged: number | null;
 }
 
-/** The board rows' workers chips, off the ledger's many-sessions answer: each session's workers'
-    dollars, only when above zero (a session with no record, or none spent, shows no chip). */
-export function workersChips(res: Pick<UsageSessionsTotals, "sessions">): ReadonlyMap<string, number> {
-  return new Map(Object.entries(res.sessions).flatMap(([sid, s]) => (s.workers.usd > 0 ? [[sid, s.workers.usd] as const] : [])));
+/** The board rows' spend, off the ledger's many-sessions answer: each session's total (its own calls, its one-shots and
+    its workers' at any depth), only when above zero (a session with no record, or none spent, shows none). */
+export function sessionSpends(res: Pick<UsageSessionsTotals, "sessions">): ReadonlyMap<string, number> {
+  return new Map(Object.entries(res.sessions).flatMap(([sid, s]) => (s.total.usd > 0 ? [[sid, s.total.usd] as const] : [])));
 }
 
 /** The head's totals. Trees are counted once each, however many sessions touch them. `today` is

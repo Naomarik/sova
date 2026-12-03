@@ -68,6 +68,10 @@
 /* The where line is one line at every width: a long folder is cut, whole on hover. */
 .board-row .board-where { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
 
+/* The activity cell's third line, under the age: what the session and its workers have spent, muted; cut if ever too
+   long for the column (the figure whole in its title). */
+.board-row .board-spend { display: block; min-width: 0; color: var(--color-ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
 /* The facts line's model: a machine name, cut where the line runs out. */
 .board-row .board-model { min-width: 0; max-width: 16ch; overflow: hidden; text-overflow: ellipsis; display: inline-block; }
 /* Team chips: on the facts line, above the row's link; a click opens Session details on its Agents tab. */

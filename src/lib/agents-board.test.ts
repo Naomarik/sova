@@ -27,7 +27,8 @@ import {
   teamChips,
   teamForLink,
   totalsLine,
-  workersChips,
+  sessionSpends,
+  spendLine,
   treeMerge,
   visibleRows,
   whereLine,
@@ -296,12 +297,13 @@ test("totals: sessions working and live, the ledger's spend today, unmerged tree
   assert.equal(boardTotals([], [], { usd: 0 }).spendToday, null, "nothing spent today: left out");
 });
 
-test("board row chip: each session's workers' dollars from the ledger's answer, none at zero or with no record", () => {
+test("board row spend: each session's total dollars from the ledger's answer, none at zero or with no record", () => {
   const spend = (usd: number) => ({ usd, tokens: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cacheWrite1h: 0 }, usdBy: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cacheWrite1h: 0 }, calls: 1, unpricedTokens: 0 });
-  const chips = workersChips({ sessions: { a: { total: spend(9), workers: spend(4.5) }, b: { total: spend(3), workers: spend(0) } } });
-  assert.equal(chips.get("a"), 4.5, "the workers' part, never the session's total");
-  assert.equal(chips.has("b"), false, "nothing spent by its workers: no chip");
-  assert.equal(chips.has("c"), false, "no record: no chip");
+  const spends = sessionSpends({ sessions: { a: { total: spend(9), workers: spend(4.5) }, b: { total: spend(3), workers: spend(0) }, d: { total: spend(0), workers: spend(0) } } });
+  assert.equal(spends.get("a"), 9, "the session's total, its workers' part included");
+  assert.equal(spends.get("b"), 3, "spent by the session alone: still its spend");
+  assert.equal(spends.has("d"), false, "nothing spent: none");
+  assert.equal(spends.has("c"), false, "no record: none");
 });
 
 test("money: symbol first, two decimals, a sub-cent spend is not $0.00", () => {
@@ -461,16 +463,23 @@ test("search also finds a session by its project's or org's name and the session
   assert.equal(matchesSearch(a!, "acme login", undefined), false);
 });
 
-test("workers fact: active over total while any works, else the count; the spend after it when known", () => {
-  assert.deepEqual(workersFact({ working: 2, total: 5 }), { figure: "2/5", word: "workers active", spend: null });
-  assert.deepEqual(workersFact({ working: 0, total: 12 }, 16.3), { figure: "12", word: "workers", spend: "$16.30" });
-  assert.deepEqual(workersFact({ working: 1, total: 1 }), { figure: "1/1", word: "worker active", spend: null });
-  assert.deepEqual(workersFact({ working: 0, total: 0 }, 3), { figure: "", word: "", spend: "$3.00" }, "no worker counted any more: the spend alone");
-  assert.equal(workersFact({ working: 0, total: 0 }), null);
-  assert.equal(workersLine({ working: 9, total: 21 }, 610.1), "9/21 workers active · $610.10");
-  assert.equal(workersLine({ working: 0, total: 7 }, 24.83), "7 workers · $24.83");
-  assert.equal(workersLine({ working: 0, total: 0 }, 3), "$3.00");
+test("workers fact: active over total while any works, else the count; never a spend", () => {
+  assert.deepEqual(workersFact({ working: 2, total: 5 }), { figure: "2/5", word: "workers active" });
+  assert.deepEqual(workersFact({ working: 0, total: 12 }), { figure: "12", word: "workers" });
+  assert.deepEqual(workersFact({ working: 1, total: 1 }), { figure: "1/1", word: "worker active" });
+  assert.equal(workersFact({ working: 0, total: 0 }), null, "no worker counted: no fact, whatever was spent");
+  assert.equal(workersLine({ working: 9, total: 21 }), "9/21 workers active");
+  assert.equal(workersLine({ working: 0, total: 7 }), "7 workers");
   assert.equal(workersLine({ working: 0, total: 0 }), "");
+});
+
+test("spend line: the figure then \"spent\", nothing when nothing is spent or known", () => {
+  assert.equal(spendLine(0.29), "$0.29 spent");
+  assert.equal(spendLine(1240), "$1,240.00 spent");
+  assert.equal(spendLine(0.001), "<$0.01 spent", "a sub-cent spend is not $0.00");
+  assert.equal(spendLine(0), null);
+  assert.equal(spendLine(null), null);
+  assert.equal(spendLine(undefined), null);
 });
 
 test("team chips: at most two, working teams first, and how many are left", () => {

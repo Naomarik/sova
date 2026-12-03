@@ -662,12 +662,13 @@
       "server/app.ts",
       "server/project-services/archive-copies.test.ts",
       "server/project-services/fake-host.ts",
-      "server/project-services/restart-limit.test.ts"
+      "server/project-services/restart-limit.test.ts",
+      "server/project-services/restart-limit-startup.test.ts"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-11-12T18:22Z",
-      "source": "pi-session:cd5bc367-c9ed-418c-9f81-00287ee4986a#7c887b56"
+      "at": "2026-12-03T16:09Z",
+      "source": "pi-session:9f452477-4cd0-4236-8585-0c9eb649ee53#0aeac06f"
     }
   },
   "§app.project-services/reserved": {
@@ -910,12 +911,14 @@
       "server/project-services/restart-limit.ts",
       "server/project-services/restart-limit.test.ts",
       "server/project-services/systemd-sim.test.helper.ts",
-      "server/project-services/store.ts"
+      "server/project-services/store.ts",
+      "server/project-services/fake-host.ts",
+      "server/project-services/restart-limit-startup.test.ts"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-11-22T07:13Z",
-      "source": "pi-session:15ef791e-1aa7-40d2-9d62-459711ffa1c6#9055aab1"
+      "by": "user",
+      "at": "2026-12-03T16:09Z",
+      "source": "pi-session:9f452477-4cd0-4236-8585-0c9eb649ee53#0aeac06f"
     }
   },
   "§app.project-services/teardown": {

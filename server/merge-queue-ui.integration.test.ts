@@ -1123,8 +1123,8 @@ for (const width of [1280, 390]) {
       assert.equal(lastCall(o, "merge.add").body.commit, sha("7"), "the run's reviewed tip is pinned");
       // A coding row Ready to land: Land on the row queues its worktree at the head it read; its ⋯ has no Merge Branch.
       const cart = page.locator(".psess-row", { hasText: "Fix the cart" });
-      await cart.getByText("Ready to land").waitFor();
-      await cart.getByRole("button", { name: "More for Fix the cart" }).click();
+      await cart.getByText("Ready to land", { exact: true }).waitFor();
+      await cart.getByRole("button", { name: /^Actions for .Fix the cart.$/ }).click();
       await page.getByRole("menuitem", { name: /^Remove Worktree/ }).waitFor();
       assert.equal(await page.getByRole("menuitem", { name: /^Merge Branch/ }).count(), 0);
       await page.keyboard.press("Escape");
@@ -1171,7 +1171,7 @@ for (const width of [1280, 390]) {
       await chip.waitFor();
       const chipGreen = await green(chip, "color");
       assert.equal(await green(cart.locator(".branch-pop-dot"), "backgroundColor"), chipGreen, "the dot is the chip's green");
-      assert.equal(await green(cart.getByText("Ready to land"), "color"), chipGreen, "the words are the chip's green");
+      assert.equal(await green(cart.getByText("Ready to land", { exact: true }), "color"), chipGreen, "the words are the chip's green");
       // The Worktrees window's own row: the chip, its size and age, what the branch does, Review Changes, Land.
       const row = card.locator('.wt-queue-row[data-branch="sova/fix-cart"]');
       assert.match(await words(row), /2 commits · \+12 −3 · /);
@@ -1302,7 +1302,7 @@ for (const width of [1280, 390]) {
       await until("the queue read", () => p.calls.some((c) => c.verb === "merge.status"));
       assert.equal(await cart.getByRole("button", { name: /^Land / }).count(), 0);
       assert.doesNotMatch(await words(cart), /Ready to land/);
-      await cart.getByRole("button", { name: "More for Fix the cart" }).click();
+      await cart.getByRole("button", { name: /^Actions for .Fix the cart.$/ }).click();
       assert.equal(await p.page.getByRole("menuitem", { name: "Merge Branch: sova/fix-cart into master" }).count(), 1);
       await p.ctx.close();
     });
@@ -1319,7 +1319,7 @@ for (const width of [1280, 390]) {
       await until("the run's Merge Branch", () => o.calls.some((c) => c.verb === "runtime.merge"));
       const cart = page.locator(".psess-row", { hasText: "Fix the cart" });
       assert.equal(await cart.getByRole("button", { name: /^Land / }).count(), 0, "no Land where the queue isn't set up");
-      await cart.getByRole("button", { name: "More for Fix the cart" }).click();
+      await cart.getByRole("button", { name: /^Actions for .Fix the cart.$/ }).click();
       await page.getByRole("menuitem", { name: "Merge Branch: sova/fix-cart into master" }).click();
       await until("the row's Merge Branch", () => o.calls.some((c) => c.verb === "worktrees.merge"));
       assert.equal(o.calls.filter((c) => c.verb === "merge.add").length, 0);
@@ -1534,7 +1534,7 @@ for (const width of [1280, 390]) {
       await page.getByRole("button", { name: "Land sova/project-verbs" }).first().waitFor({ timeout: 20_000 });
       const cart = page.locator(".psess-row", { hasText: "Fix the cart" });
       await cart.getByRole("button", { name: "Land sova/fix-cart" }).waitFor();
-      await cart.getByRole("button", { name: "More for Fix the cart" }).click();
+      await cart.getByRole("button", { name: /^Actions for .Fix the cart.$/ }).click();
       await page.getByRole("menuitem", { name: /^Remove Worktree/ }).waitFor();
       assert.equal(await page.getByRole("menuitem", { name: /^Merge Branch/ }).count(), 0);
       await page.keyboard.press("Escape");

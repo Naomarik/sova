@@ -5,8 +5,6 @@
 // The rules are in session-list.css, under the `psess` container: wrap the groups in an element of class `psess`.
 
 import { createSignal, onCleanup, Show, type JSX } from "solid-js";
-import type { ContextInfo } from "../../shared/protocol";
-import { formatPercent } from "../lib/context";
 import { ForKey } from "../lib/for-key";
 import { relativeTime, shortDate } from "../lib/format";
 import { land, refusal } from "../lib/merge-queue-client";
@@ -14,7 +12,6 @@ import type { RateCell } from "../lib/agents-board";
 import { ageWords, branchLines, opensSummary, OLD_DAYS, startedWords, type BranchState } from "../lib/project-sessions";
 import { announce, toast } from "../lib/ui-state";
 import { BranchPopover } from "./BranchPopover";
-import { ContextRing } from "./ContextRing";
 import { createLandConfirm, LandConfirms } from "./WorktreesModal";
 import { Icon } from "./ui";
 import "./session-list.css";
@@ -173,6 +170,19 @@ export function SessionRow(props: {
       {props.facts}
       {props.notes}
     </li>
+  );
+}
+
+/**
+ * The title's line: the row's glyph (its context used and open questions, `RowGlyph`) before the title. The glyph
+ * keeps its place when it has nothing to draw, so every title in a list starts at the same point.
+ */
+export function TitleLine(props: { lead: JSX.Element; children: JSX.Element }) {
+  return (
+    <div class="psess-tline">
+      {props.lead}
+      {props.children}
+    </div>
   );
 }
 
@@ -360,26 +370,6 @@ export function Fact(props: { title?: string; class?: string; children: JSX.Elem
     <span class={props.class ? `psess-fact ${props.class}` : "psess-fact"} title={props.title}>
       {props.children}
     </span>
-  );
-}
-
-/** Context used as the sidebar row's ring: its fill, steps and hover sentence, no number on the line; a screen reader
-    hears "Context N% used". Never without a window: the caller guarantees one, as the sidebar's does. */
-export function ContextFact(props: { info: ContextInfo }) {
-  return (
-    <Fact>
-      <ContextRing info={props.info} />
-      <span class="visually-hidden">Context {formatPercent(props.info.tokens, props.info.window!)}% used</span>
-    </Fact>
-  );
-}
-
-/** A figure then its muted words: "3 open questions", "2/5 workers active". */
-export function CountFact(props: { n: number | string; label: string; title?: string }) {
-  return (
-    <Fact title={props.title}>
-      {props.n} <i class="psess-fl">{props.label}</i>
-    </Fact>
   );
 }
 

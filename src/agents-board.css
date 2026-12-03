@@ -1,10 +1,8 @@
 /* The Agents board (#/agents): its bar (search, filter chips, the count and totals) over the project page's session
    list (components/session-list.css: groups, rows, branches, facts), which it shares with a project's Sessions tab.
-   Token values only. The bar measures the `insights` pane it lives in; the list measures its own `psess` box, never
-   the window: stacked under 720px, four columns from 720 (Activity 116px, Branch scaling 148–280px with the list, a
-   160px end), each group's name above its card until 1200 and beside it from there. The board sets these over the
-   shared list's own steps, which the project's Sessions tab keeps. The page itself is wider than the usual 1280 on a
-   large monitor; the title takes the spare room. */
+   Token values only. The bar measures the `insights` pane it lives in; the list (its rows, columns and steps) is the
+   shared one's, the project's Sessions tab's too. The page itself is wider than the usual 1280 on a large monitor;
+   the title takes the spare room. */
 /* ---- The page: no 1280 cap (other insights pages keep it). Head, bar and board share edges. ---- */
 .insights.agents-page > .insights-inner { max-width: 2400px; }
 /* The head sits beside the pane, not in it, so it measures itself: same width as the pane. On the
@@ -58,50 +56,3 @@
 
 /* ---- The list: the shared session list, with what only the board's rows carry ---- */
 .board-groups { margin-top: var(--space-1); }
-
-/* Renaming in place: the title's field and its hint, where the title was (the row's link is gone meanwhile). */
-.board-rename { display: flex; flex-direction: column; gap: var(--space-1); padding-right: var(--space-2); }
-.board-rename .group-field { flex-wrap: wrap; }
-.board-rename .input { flex: 1; min-width: 12rem; }
-.board-rename p { margin: 0; }
-
-/* The where line is one line at every width: a long folder is cut, whole on hover. */
-.board-row .board-where { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
-
-/* The activity cell's third line, under the age: what the session and its workers have spent, muted; cut if ever too
-   long for the column (the figure whole in its title). */
-.board-row .board-spend { display: block; min-width: 0; color: var(--color-ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
-/* The facts line's model: a machine name, cut where the line runs out. */
-.board-row .board-model { min-width: 0; max-width: 16ch; overflow: hidden; text-overflow: ellipsis; display: inline-block; }
-/* Team chips: on the facts line, above the row's link; a click opens Session details on its Agents tab. */
-.board-teams { gap: var(--space-1); min-width: 0; }
-.board-team { display: inline-block; flex: 0 1 auto; min-width: 0; max-width: 18ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.4; }
-button.board-team { flex: none; font: inherit; font-family: var(--font-mono); font-size: var(--fs-micro); cursor: pointer; }
-button.board-team:hover { color: var(--color-ink); border-color: var(--color-border-strong); }
-:is(a, button).board-team:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
-
-/* Stacked: the ⋯ is the one door to every action (Session Details is its first item); Land stays above it. */
-@container psess (max-width: 719px) {
-  .board-row .board-act-details { display: none; }
-}
-/* From 720, one set of columns at every width: the title takes what the others leave. Activity is 116px; Branch is a
-   sixth of the list (cqi is the `psess` box, the same for every card, so columns line up whether the group's name is
-   beside the card or not), never under 148px (its state words stay on one line) nor over 280px; the actions column
-   holds Land, Session details and the ⋯ at a fixed width, so every row's columns line up whether it has Land or not.
-   No track sizes to its content: each row is its own grid. A start date from another year wraps under its age. */
-@container psess (min-width: 720px) {
-  .psess-row.board-row { grid-template-columns: minmax(0, 1fr) 116px clamp(148px, 17cqi, 280px) 160px; }
-  .board-row .psess-acts { gap: var(--space-1); }
-  .board-row .psess-age-2 { white-space: normal; }
-}
-/* A group's name stays above its card until 1200px of list (the shared list puts it beside from 1040): this restores
-   the stacked group head over the shared 1040 step, so the title keeps the card's whole width at a half screen. */
-@container psess (min-width: 1040px) and (max-width: 1199.98px) {
-  .board-groups .psess-group { grid-template-columns: minmax(0, 1fr); gap: var(--space-2); padding: var(--space-4) 0; }
-  .board-groups .psess-group:first-of-type { padding-top: var(--space-2); }
-  .board-groups .psess-group:last-of-type { padding-bottom: 0; }
-  .board-groups .psess-gside { display: flex; padding-top: 0; }
-  .board-groups .psess-gcount { display: inline; margin-top: 0; }
-  .board-groups .psess-twist { margin: -10px 0 -10px -4px; }
-}

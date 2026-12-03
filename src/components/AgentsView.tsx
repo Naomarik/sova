@@ -1,5 +1,5 @@
 import { createEffect, createMemo, createSignal, For, on, onCleanup, Show, untrack } from "solid-js";
-import type { ContextInfo, SessionSummary, WorktreeStatus } from "../../shared/protocol";
+import type { SessionSummary, WorktreeStatus } from "../../shared/protocol";
 import { type AgentsAnswer, fetchWorktrees, getUsageSessions, getUsageToday } from "../lib/api";
 import { wantAgentsTokens } from "../lib/agents-feed";
 import {
@@ -7,306 +7,44 @@ import {
   BOARD_PAGE,
   type BoardFilter,
   boardGroups,
-  type BoardGroupKey,
   type BoardRow,
   boardRows,
   boardTotals,
-  contextPercent,
   drawnGroupKeys,
   filterCounts,
   inDefaultScope,
   latestLanded,
   pageGroups,
-  rateCell,
-  type RowRate,
   rateReader,
-  rowStateWord,
-  sameRateCell,
   sortRows,
-  teamChips,
   teamForLink,
   totalsLine,
   visibleRows,
   whereLine,
   sessionSpends,
-  spendLine,
-  workersFact,
   WORKTREES_POLL_MS,
   worktreePathsKey,
 } from "../lib/agents-board";
-import { isFinished, isQuiet, landedFoldWords, rowLand } from "../lib/project-sessions";
-import { compactModel, relativeTime, tildePath } from "../lib/format";
+import { landedFoldWords } from "../lib/project-sessions";
+import { relativeTime, tildePath } from "../lib/format";
 import { browserZone, costsHref, type CostsQuery, DEFAULT_COSTS_QUERY } from "../lib/cost-history";
 import { agentsHref, teamKey } from "../lib/insights";
-import { hostOf } from "../lib/mesh";
 import { createPoll, type Poll } from "../lib/poll";
-import { renameSession } from "../lib/session-actions";
-import { archiveBlockReason } from "../lib/archive-block";
 import { quoted } from "../lib/session-groups";
-import { summaryLineOf, summaryTitleOf } from "../lib/summary-row";
-import { home, localRunning, sessionContext } from "../lib/ui-state";
-import { capTitle } from "../lib/workers";
+import { home } from "../lib/ui-state";
 import "../agents-board.css";
-import { RowMenu } from "./SessionRowMenu";
 import { CostsTab } from "./CostsTab";
 import { PerformanceTab } from "./PerformanceTab";
 import { TimeTab } from "./TimeTab";
 import { DEFAULT_TIME_QUERY, type TimeQuery, timeHref } from "../lib/time-totals";
 import { DEFAULT_PERF_QUERY, type PerfQuery, perfHref } from "../lib/perf";
 import { InsightsPage, ListSkeleton } from "./InsightsPage";
-import {
-  BranchLines,
-  ContextFact,
-  CountFact,
-  createRowLand,
-  createSessionListState,
-  Fact,
-  FactsLine,
-  LandedGroup,
-  QUIET_TITLE,
-  SessionActivity,
-  SessionGroup,
-  SessionLine,
-  SessionRow,
-  SessionRows,
-  type SessionListState,
-  SessionTitle,
-} from "./SessionList";
-import { TitleField } from "./TitleField";
-import { sessionHref } from "./Sidebar";
+import { createSessionListState, LandedGroup, SessionGroup, SessionRows } from "./SessionList";
+import { type BoardRowCtx, busyOf, SessionBoardRow } from "./SessionBoardRow";
 import { Icon } from "./ui";
-
-/** What a row needs from the page: the shared state and the gestures that reach past the board. */
-interface BoardCtx {
-  now: number;
-  renaming(path: string): boolean;
-  setRenaming(path: string | null): void;
-  onRefresh(): void;
-  onArchiveChanged(path: string, archived: boolean): void;
-  onOpenSubagents(path: string): void;
-  /** The session whose Session details pane is open beside the board, if any. */
-  detailsPath: string | null;
-  onOpenDetails(path: string): void;
-  /** That session's Session details pane, on its Agents tab: a team chip's click. */
-  onOpenAgents(path: string): void;
-  /** USD its workers have spent (the usage ledger), when above zero; null before the answer. */
-  spendOf(sessionId: string): number | null;
-  /** Its tokens a minute (§app.insights/session-token-rate), by session id, read once per answer and 30 s step; none when idle. */
-  rateOf(sessionId: string): RowRate | undefined;
-  /** The server sends per-session tokens at all (an older one doesn't). */
-  tokensReported: boolean;
-  /** The list's own state: open branch lists, the open branch summary, Landed open. */
-  list: SessionListState;
-  /** The worktrees poll's reading of a session's trees (each branch's commits ahead, for Land's confirm). */
-  treesOf(path: string): WorktreeStatus[] | undefined;
-}
 
 /** Spend moves with every call, but a minute is fresh enough for a head figure and a row's spend line. */
 const USAGE_POLL_MS = 60_000;
-
-/** A turn in flight as this tab knows it, newer than the list (the sidebar's rule). */
-const busyOf = (s: SessionSummary) => !s.live && !!(localRunning()[s.path] ?? s.busy);
-
-/** The row's context fill: the open session's live value wins over the list's tail value. */
-function contextOf(s: SessionSummary): ContextInfo | null {
-  const live = sessionContext()[s.path];
-  if (live === "compacted") return null;
-  if (live) return live;
-  return s.context && s.context.window ? s.context : null;
-}
-
-/**
- * One session, drawn as a project's Sessions row: its title (the row's link), why it needs you or its summary, where
- * it belongs; its activity and age; its branches in words, with Land on the one that reads Ready to land; Session
- * details and the ⋯ menu; then its facts (context, model, open questions, workers, team chips). Its spend is the
- * activity cell's third line.
- */
-function BoardRowView(props: { row: BoardRow; ctx: BoardCtx; group: BoardGroupKey }) {
-  const r = () => props.row;
-  const s = () => r().session;
-  const now = () => props.ctx.now;
-  const detailsOpen = () => props.ctx.detailsPath === s().path;
-  /** Archive/Unarchive: only for what you started in Sova, or already archived; the reason when it can't. */
-  const archive = () => {
-    const x = s();
-    if (!x.archived && x.origin !== "web") return null;
-    const reason = archiveBlockReason({ ...x, busy: busyOf(x) });
-    return { label: x.archived ? "Unarchive" : "Archive", blocked: reason ? `Can't archive: ${reason}.` : null };
-  };
-  const saveTitle = async (title: string | null) => {
-    props.ctx.setRenaming(null);
-    if (await renameSession(s(), title)) props.ctx.onRefresh();
-  };
-  const teams = createMemo(() => teamChips(r().teams));
-  /** Its tokens a minute: redrawn only when the words change. */
-  const rate = createMemo(() => rateCell(s(), props.ctx.rateOf(s().id), { reported: props.ctx.tokensReported, remote: hostOf(s().path) !== null }), undefined, {
-    equals: sameRateCell,
-  });
-  const working = () => r().state === "working";
-  /** Finished: every branch landed, removed or already in its target (the Landed group). */
-  const landed = createMemo(() => isFinished(r().branches.map((b) => b.stage)));
-  // The ring means idle and worth a look: a working or finished session never carries it.
-  const quiet = () => !working() && !landed() && isQuiet(r().lastActive, now());
-  /** The activity cell's title: the quiet words, and why no figure shows (no output lately, another host, a terminal pi). */
-  const activityTitle = () => [quiet() ? QUIET_TITLE : "", rate().figure ? "" : rate().title, `Last active ${s().lastActiveAt}`].filter(Boolean).join("\n");
-  // Land: the project row's, driven by the branch's own facts, with its confirm; never while the session works.
-  // Its commits past its base come from the worktrees poll, so the confirm says "Land 2 Commits" as the project page's does.
-  const land = createRowLand({
-    ready: () => (working() ? undefined : rowLand(r().branches)),
-    ahead: (b) => props.ctx.treesOf(s().path)?.find((t) => t.exists && t.branch === b.branch)?.ahead,
-    onLanded: () => props.ctx.onRefresh(),
-  });
-  const where = () => whereLine(s(), (p) => tildePath(p, home()));
-  const ctxPct = () => contextPercent(contextOf(s()));
-  const model = () => compactModel(s().model);
-  const questions = () => s().align?.openQuestions ?? 0;
-  const workers = () => workersFact(r());
-  /** The activity cell's third line: what the session and its workers have spent, "$0.29 spent". */
-  const spent = () => spendLine(props.ctx.spendOf(s().id));
-  /** A finished row keeps only what may still run: its workers and its teams (its spend stays in the activity cell). */
-  const own = () => !landed() && (ctxPct() !== null || !!model() || questions() > 0);
-  const hasFacts = () => own() || !!workers() || teams().shown.length > 0;
-
-  return (
-    <SessionRow
-      class="board-row"
-      id={`board-row-${s().id}`}
-      quiet={quiet()}
-      ref={land.rowRef}
-      main={
-        <>
-          <Show
-            when={props.ctx.renaming(s().path)}
-            fallback={
-              <SessionTitle title={s().title} href={sessionHref(s().path)} hover={s().originalTitle ? `${s().title}\nOriginally ${quoted(s().originalTitle!)}` : s().title}>
-                {s().title}
-                {/* The group's name shows the state; this says it to a screen reader. */}
-                <span class="visually-hidden">, {rowStateWord(r(), props.group)}</span>
-              </SessionTitle>
-            }
-          >
-            <div class="board-rename">
-              <TitleField
-                initial={s().title}
-                label={`Rename ${quoted(s().title)}`}
-                describedBy={`board-rename-hint-${s().id}`}
-                blurSaves
-                onDone={(t) => void saveTitle(t)}
-                onCancel={() => props.ctx.setRenaming(null)}
-              />
-              <p class="text-caption text-muted" id={`board-rename-hint-${s().id}`}>
-                Kept in Sova only. Empty restores {quoted(s().originalTitle ?? s().title)}.
-              </p>
-            </div>
-          </Show>
-          {/* A session that needs you says why, in place of its summary. */}
-          <Show when={r().state === "needs-you" && r().reason} fallback={<SessionLine text={summaryLineOf(s())} none="No summary yet" title={summaryTitleOf(s()) || undefined} />}>
-            {(why) => <SessionLine text={why()} title={why()} class="board-reason" />}
-          </Show>
-          <SessionLine kind="by" text={where()} title={s().cwd} class="board-where" />
-        </>
-      }
-      activity={
-        <>
-          <SessionActivity rate={rate().figure ? rate() : null} quiet={quiet()} landed={landed()} lastActive={r().lastActive} createdAt={s().createdAt} now={now()} />
-          <Show when={spent()}>
-            {(t) => (
-              <span class="board-spend" title={`${t()}: this session and its workers at any depth, at API prices`}>
-                {t()}
-              </span>
-            )}
-          </Show>
-        </>
-      }
-      activityTitle={activityTitle()}
-      branches={
-        <BranchLines
-          state={props.ctx.list}
-          id={s().id}
-          branches={r().branches}
-          now={now()}
-          path={s().path}
-          cwd={s().cwd}
-          tracked={(b) => !!s().branches?.some((x) => x.branch === b && x.exists)}
-          onChanged={() => props.ctx.onRefresh()}
-        />
-      }
-      actions={
-        <>
-          {land.Button()}
-          <button
-            type="button"
-            class="button button-icon button-ghost board-act-details"
-            aria-label={`Session details of ${quoted(s().title)}`}
-            aria-controls="session-pane"
-            aria-expanded={detailsOpen() ? "true" : "false"}
-            title="Session details"
-            onClick={() => props.ctx.onOpenDetails(s().path)}
-          >
-            <Icon name="info" />
-          </button>
-          <RowMenu row={r()} ctx={props.ctx} archive={archive()} />
-        </>
-      }
-      facts={
-        <Show when={hasFacts()}>
-          <FactsLine>
-            <Show when={!landed() && contextOf(s())}>{(c) => <ContextFact info={c()} />}</Show>
-            <Show when={!landed() && model()}>
-              {(m) => (
-                <Fact title={s().model ?? undefined} class="board-model">
-                  {m()}
-                </Fact>
-              )}
-            </Show>
-            <Show when={!landed() && questions() > 0}>
-              <CountFact n={questions()} label={`open ${questions() === 1 ? "question" : "questions"}`} />
-            </Show>
-            <Show when={workers()}>
-              {(w) => (
-                <Fact title="Workers working and workers in all, at any depth">
-                  {w().figure} <i class="psess-fl">{w().word}</i>
-                </Fact>
-              )}
-            </Show>
-            <Show when={teams().shown.length > 0}>
-              <Fact class="board-teams">
-                <For each={teams().shown}>
-                  {(t) => (
-                    <a
-                      class="chip chip-count board-team"
-                      href={agentsHref(teamKey(t))}
-                      title={t.objective ? capTitle(`${t.name}: ${t.objective}`) : t.name}
-                      onClick={(e) => {
-                        if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-                        e.preventDefault();
-                        props.ctx.onOpenAgents(s().path);
-                      }}
-                    >
-                      {t.name}
-                    </a>
-                  )}
-                </For>
-                <Show when={teams().rest > 0}>
-                  <button
-                    type="button"
-                    class="chip chip-count board-team board-team-more"
-                    aria-label={`${teams().rest} more ${teams().rest === 1 ? "team" : "teams"}: open the Agents tab of ${quoted(s().title)}`}
-                    title={`${r().teams.length} teams`}
-                    onClick={() => props.ctx.onOpenAgents(s().path)}
-                  >
-                    +{teams().rest}
-                  </button>
-                </Show>
-              </Fact>
-            </Show>
-          </FactsLine>
-        </Show>
-      }
-      notes={land.Notes()}
-    />
-  );
-}
 
 /** The Costs, Performance and Time Spent tabs' filters (and Performance's sort) when you last left them, for this tab's life: Board → Costs brings it back. */
 let lastCosts: CostsQuery = DEFAULT_COSTS_QUERY;
@@ -541,7 +279,7 @@ export function AgentsView(props: {
     }),
   );
 
-  const ctx: BoardCtx = {
+  const ctx: BoardRowCtx = {
     get now() {
       return props.now;
     },
@@ -565,6 +303,9 @@ export function AgentsView(props: {
       return !d?.tokensAsked || d.tokens !== undefined;
     },
   };
+
+  /** Where a session belongs, its row's third line. */
+  const where = (s: SessionSummary) => whereLine(s, (p) => tildePath(p, home()));
 
   const meta = () => (props.sessions ? totalsLine(totals()) : undefined);
   const metaTitle = () =>
@@ -678,7 +419,7 @@ export function AgentsView(props: {
                 return (
                   <SessionGroup group={key} name={group()?.name ?? ""} count={group()?.count ?? ""}>
                     <SessionRows items={group()?.shown ?? []} by={byKey}>
-                      {(r) => <BoardRowView row={r()} ctx={ctx} group={key} />}
+                      {(r) => <SessionBoardRow row={r()} ctx={ctx} group={key} whereLine={where(r().session)} />}
                     </SessionRows>
                   </SessionGroup>
                 );
@@ -698,7 +439,7 @@ export function AgentsView(props: {
                 };
                 return (
                   <LandedGroup state={list} count={landed().count} fold={fold()} items={landed().items} by={byKey}>
-                    {(r) => <BoardRowView row={r()} ctx={ctx} group="landed" />}
+                    {(r) => <SessionBoardRow row={r()} ctx={ctx} group="landed" whereLine={where(r().session)} />}
                   </LandedGroup>
                 );
               }}

@@ -1,16 +1,14 @@
-import { createEffect, createMemo, createResource, createSignal, For, on, onCleanup, Show } from "solid-js";
+import { createEffect, createMemo, createResource, createSignal, type JSX, on, onCleanup, Show } from "solid-js";
 import type { CodingWorktree, ProjectWorktrees } from "../../shared/project-overseer";
 import type { AttentionDigest, CodingWorktreeHold, SessionSummary } from "../../shared/protocol";
-import { ApiError, codingWorktreeHold, getSessionSummaryById, mergeCodingWorktree, removeCodingWorktree, removeCodingWorktreeAnyway, startProjectCoding } from "../lib/api";
+import { type AgentsAnswer, ApiError, codingWorktreeHold, getUsageSessions, getSessionSummaryById, mergeCodingWorktree, removeCodingWorktree, removeCodingWorktreeAnyway, startProjectCoding } from "../lib/api";
 import { codingRows, rowGestures, type CodingRow } from "../lib/coding-worktrees";
 import { ForKey } from "../lib/for-key";
 import { relativeTime, tildePath } from "../lib/format";
 import { queueRow } from "../lib/merge-queue";
 import { createProjectQueue } from "../lib/project-queue";
 import { agentsFeed, wantAgentsTokens } from "../lib/agents-feed";
-import { rateCell, rowRates } from "../lib/agents-board";
-import { showSummaries } from "../lib/summary-line";
-import { summaryLineOf, summaryTitleOf } from "../lib/summary-row";
+import { boardRows, rowRates, sessionSpends } from "../lib/agents-board";
 import {
   groupName,
   groupCount,
@@ -25,17 +23,15 @@ import {
   waitsOnYou,
   type BranchState,
   type SessionFacts,
+  type SessionGroupKey,
 } from "../lib/project-sessions";
 import { unchangedError } from "../lib/unchanged-error";
 import { adoptSession, announce, home, toast } from "../lib/ui-state";
-import { ActionMenu } from "./ActionMenu";
+import { ActionMenu, type ActionMenuApi } from "./ActionMenu";
 import {
   BranchLines,
-  ContextFact,
-  CountFact,
   createRowLand,
   createSessionListState,
-  FactsLine,
   LandedGroup,
   QUIET_TITLE,
   QuietMark,
@@ -45,13 +41,21 @@ import {
   SessionRow,
   SessionRows,
   SessionTitle,
+  TitleLine,
 } from "./SessionList";
+import { type BoardRowCtx, busyOf, type ProjectRowParts, SessionBoardRow } from "./SessionBoardRow";
+import { rowMenuLabel } from "./SessionRowMenu";
+import { RowGlyph } from "./WaitingGlyph";
 import type { ProjectOverseer } from "./ProjectOverseerPanel";
 import { RemoveAnywayListing } from "./RemoveAnywayListing";
 import type { SessionRowActions } from "../lib/session-row-actions";
 import { Icon, Placeholder } from "./ui";
 import "../project-sessions.css";
 
+/** Spend moves with every call; a minute is fresh enough for a row's spend line (the board's poll). */
+const USAGE_POLL_MS = 60_000;
+/** Tokens a minute show only for a session that wrote in the last 5 minutes (the board's rule). */
+const RATE_WINDOW_MS = 5 * 60_000;
 const errText = (err: unknown) => (err instanceof ApiError || err instanceof Error ? err.message : String(err));
 const sessionHref = (path: string) => `#/s/${encodeURIComponent(path)}`;
 /** A coding session nobody has written in yet (New Coding Session, before its first message). */
@@ -138,13 +142,72 @@ export function SessionsTab(props: {
   );
   const groups = createMemo(() => groupSessions(views(), (v) => v.facts, now()));
 
-  // Token rates: the app's one agents poll asks for each session's tokens while a row here is working.
-  const anyWorking = createMemo(() => views().some((v) => v.facts.working));
+  /** Which group each row is in: what a screen reader hears after its title. */
+  const groupOfId = createMemo(() => new Map(groups().flatMap((g) => g.items.map((v) => [v.row.sessionId, g.key] as const))));
+  const groupOf = (v: SessionView): SessionGroupKey => groupOfId().get(v.row.sessionId) ?? "idle";
+  /** The Agents board's row for each listed session (state, why it needs you, workers, teams), by session id. */
+  const boardOf = createMemo(() => new Map(boardRows([...listed().values()], agentsFeed(), busyOf).map((r) => [r.session.id, r])));
+
+  // Tokens a minute (§app.insights/session-token-rate), the board's rule: a figure only while the session wrote in the
+  // last 5 minutes. The app's one agents poll asks for each session's tokens while a row here works or did lately.
+  const anyRecent = createMemo(() => views().some((v) => v.facts.working || now() - v.facts.lastActive < RATE_WINDOW_MS));
   createEffect(() => {
-    if (anyWorking()) onCleanup(wantAgentsTokens());
+    if (anyRecent()) onCleanup(wantAgentsTokens());
   });
   const rates = createMemo(() => rowRates(agentsFeed()?.tokens, now()));
-  const tokensReported = () => agentsFeed()?.tokens !== undefined;
+
+  // Spend (the usage ledger): each listed row's total, its own and its workers', read once a minute.
+  const [spends, setSpends] = createSignal<ReadonlyMap<string, number>>(new Map());
+  /** The listed rows' session ids, as one string: the poll restarts only when the SET changes. */
+  const spendKey = createMemo(() => [...listed().keys()].filter((sid) => rows().some((r) => r.sessionId === sid)).join(","));
+  const readSpends = async (key: string) => {
+    if (!key || document.hidden) return;
+    try {
+      const res = await getUsageSessions(key.split(","));
+      if (spendKey() !== key) return;
+      setSpends(sessionSpends(res));
+    } catch {
+      // The helper starting or down: the spend lines stay as they were; the Agents page's Costs tab says why.
+    }
+  };
+  createEffect(
+    on(spendKey, (key) => {
+      void readSpends(key);
+      const t = setInterval(() => void readSpends(key), USAGE_POLL_MS);
+      onCleanup(() => clearInterval(t));
+    }),
+  );
+
+  const [renaming, setRenaming] = createSignal<string | null>(null);
+  const actions = () => props.rowActions;
+  /** What a row needs from this page: App's gestures (Session details beside this page), and the page's own reads. */
+  const rowCtx: BoardRowCtx = {
+    get now() {
+      return now();
+    },
+    get list() {
+      return list;
+    },
+    renaming: (p) => renaming() === p,
+    setRenaming,
+    spendOf: (sid) => spends().get(sid) ?? null,
+    rateOf: (sid) => rates().get(sid),
+    get tokensReported() {
+      const d = agentsFeed() as AgentsAnswer | undefined;
+      return !d?.tokensAsked || d.tokens !== undefined;
+    },
+    get detailsPath() {
+      return actions()?.detailsPath ?? null;
+    },
+    onOpenDetails: (p) => (actions() ? actions()!.onOpenDetails(p) : (location.hash = sessionHref(p))),
+    onOpenAgents: (p) => (actions() ? actions()!.onOpenAgents(p) : (location.hash = sessionHref(p))),
+    onOpenSubagents: (p) => (actions() ? actions()!.onOpenSubagents(p) : (location.hash = sessionHref(p))),
+    onRefresh: () => {
+      actions()?.onRefresh();
+      po().info.refetch();
+    },
+    onArchiveChanged: (p, a) => actions()?.onArchiveChanged(p, a),
+  };
 
   const [confirming, setConfirming] = createSignal<string | null>(null);
   const [working, setWorking] = createSignal<string | null>(null);
@@ -216,187 +279,216 @@ export function SessionsTab(props: {
     const folder = () => (row().worktree ? tildePath(row().worktree!, home()) : "");
     const gestures = () => rowGestures(row(), po().worktrees.fresh());
     const facts = () => (row().facts && row().state !== undefined ? (row() as CodingRow & CodingWorktree) : null);
-    /** Finished: landed, removed or already in its target (the Landed group). */
-    const landed = () => isFinished(v().facts.stages);
-    // The ring means idle and worth a look: a landed session is done, so it never carries it.
-    const quiet = () => !v().facts.working && !landed() && isQuiet(v().facts.lastActive, now());
-    const summary = () => (v().s && showSummaries() ? summaryLineOf(v().s!) : "");
+    /** The project's own third line: who started it, never the project's name (this page is the project). */
     const by = () => (row().playbook ? "Project verbs playbook run" : row().startedBy === "overseer" ? "Started by the overseer" : null);
-    const ready = () => (v().facts.working ? undefined : rowLand(v().branches));
+    const ByLine = () => (
+      <>
+        <SessionLine kind="by" text={by()} />
+        <Show when={!row().branch && row().inRoot}>{(why) => <span class="psess-by">In the project root: {why()}</span>}</Show>
+      </>
+    );
     // Land asks first, with the Worktrees window's own confirm ("Land 2 Commits" / Not Yet): Land is your approval to
     // send the branch to its target, and one press in a dense list is easy to make by accident.
-    const landing = createRowLand({
-      ready,
+    const landOpts = {
       /** Its commits past its base, when the branch read has them for this branch. */
-      ahead: (b) => (row().branch === b.branch && row().facts ? row().ahead : undefined),
+      ahead: (b: BranchState) => (row().branch === b.branch && row().facts ? row().ahead : undefined),
       target: () => row().target ?? undefined,
       busy: () => !!working(),
-      onBusy: (on) => setWorking(on ? id() : null),
+      onBusy: (on: boolean) => setWorking(on ? id() : null),
       onLanded: () => {
         po().worktrees.refetch();
         clearError(id());
       },
-      onError: (message) => setErrors((e) => ({ ...e, [id()]: message })),
-    });
-    const rate = () => (v().facts.working ? rateCell(v().s ?? { live: null }, rates().get(id()), { reported: tokensReported(), remote: !row().path }) : null);
-    /** The context ring's reading, only with a window (the sidebar row's rule). */
-    const ctx = () => {
-      const c = v().s?.context;
-      return c?.window ? c : null;
+      onError: (message: string) => setErrors((e) => ({ ...e, [id()]: message })),
     };
-    const workers = () => v().s?.workers ?? v().s?.live?.workers;
-    const questions = () => v().s?.align?.openQuestions ?? 0;
-    const hasFacts = () => !landed() && (ctx() !== null || !!workers()?.total || questions() > 0);
-    return (
-      <SessionRow
-        quiet={quiet()}
-        ref={landing.rowRef}
-        main={
-          <>
-            <SessionTitle
-              title={title()}
-              href={row().path ? sessionHref(row().path!) : undefined}
-              hover={row().path && v().s ? summaryTitleOf(v().s!) || title() : title()}
-              onClick={(e) => !row().title && openUntitled(e, id())}
-            />
-            <Show when={!landed()}>
-              <SessionLine text={summary()} none="No summary yet" />
-            </Show>
-            <SessionLine kind="by" text={by()} />
-            <Show when={!row().branch && row().inRoot}>{(why) => <span class="psess-by">In the project root: {why()}</span>}</Show>
-          </>
-        }
-        activityTitle={quiet() ? QUIET_TITLE : undefined}
-        activity={<SessionActivity rate={rate()} quiet={quiet()} landed={landed()} lastActive={v().facts.lastActive} createdAt={row().createdAt} now={now()} />}
-        branches={
-          <BranchLines
-            state={list}
-            id={id()}
-            branches={v().branches}
-            now={now()}
-            path={row().path ?? undefined}
-            cwd={v().s?.cwd}
-            tracked={(branch) => !!v().s?.branches?.some((x) => x.branch === branch && x.exists)}
-            onChanged={() => po().worktrees.refetch()}
+    const merges = () => !queue.served() && gestures().merge !== false;
+    const removes = () => gestures().remove !== false;
+    /** The project's own ⋯ items: Merge Branch where the project has no merge queue, Remove Worktree…. */
+    const items = (menu: ActionMenuApi) => (
+      <>
+        <Show when={merges()}>
+          <menu.Item
+            label="Merge Branch"
+            aria={`Merge Branch: ${row().branch} into ${row().target}`}
+            icon={<Icon name="branch" small />}
+            description={`${row().branch} into ${row().target}`}
+            disabled={(gestures().merge || undefined) ?? (working() ? "Working" : undefined)}
+            onRun={() => void act(row(), () => mergeCodingWorktree(po().projectId(), id()), `Merged ${row().branch} into ${row().target}.`)}
           />
-        }
-        actions={
-          <>
-            {landing.Button()}
-            <Show when={gestures().remove !== false || (!queue.served() && gestures().merge !== false)}>
-              <ActionMenu label={`More for ${title()}`} title="More" icon="more">
-                {(menu) => (
-                  <>
-                    <Show when={!queue.served() && gestures().merge !== false}>
-                      <menu.Item
-                        label="Merge Branch"
-                        aria={`Merge Branch: ${row().branch} into ${row().target}`}
-                        icon={<Icon name="branch" small />}
-                        description={`${row().branch} into ${row().target}`}
-                        disabled={(gestures().merge || undefined) ?? (working() ? "Working" : undefined)}
-                        onRun={() => void act(row(), () => mergeCodingWorktree(po().projectId(), id()), `Merged ${row().branch} into ${row().target}.`)}
-                      />
-                    </Show>
-                    <Show when={gestures().remove !== false}>
-                      <menu.Item
-                        label="Remove Worktree…"
-                        aria={`Remove Worktree: ${title()}`}
-                        icon={<Icon name="trash" small />}
-                        disabled={(gestures().remove || undefined) ?? (working() ? "Working" : undefined)}
-                        onRun={() => setConfirming(id())}
-                      />
-                    </Show>
-                  </>
-                )}
-              </ActionMenu>
-            </Show>
-          </>
-        }
-        facts={
-          <Show when={hasFacts()}>
-            <FactsLine>
-              <Show when={ctx()}>{(c) => <ContextFact info={c()} />}</Show>
-              <Show when={questions() > 0}>
-                <CountFact n={questions()} label={`open ${questions() === 1 ? "question" : "questions"}`} />
-              </Show>
-              <Show when={workers()?.total}>{(t) => <CountFact n={`${workers()!.working}/${t()}`} label={`${t() === 1 ? "worker" : "workers"} active`} />}</Show>
-            </FactsLine>
-          </Show>
-        }
-        notes={
-          <>
-            {landing.Notes()}
-            <Show when={errors()[id()]}>{(e) => <p class="field-error psess-note">{e()}</p>}</Show>
-            <Show when={armed() && facts() && po().worktrees.fresh()}>
-              <div class="person-confirm psess-note" role="group" aria-label="Remove worktree">
+        </Show>
+        <Show when={removes()}>
+          <menu.Item
+            label="Remove Worktree…"
+            aria={`Remove Worktree: ${title()}`}
+            icon={<Icon name="trash" small />}
+            disabled={(gestures().remove || undefined) ?? (working() ? "Working" : undefined)}
+            onRun={() => setConfirming(id())}
+          />
+        </Show>
+      </>
+    );
+    const Notes = () => (
+      <>
+        <Show when={errors()[id()]}>{(e) => <p class="field-error psess-note">{e()}</p>}</Show>
+        <Show when={armed() && facts() && po().worktrees.fresh()}>
+          <div class="person-confirm psess-note" role="group" aria-label="Remove worktree">
+            <Show
+              when={listing() && hold()?.removeAnyway}
+              fallback={
                 <Show
-                  when={listing() && hold()?.removeAnyway}
+                  when={hold()?.reason}
                   fallback={
-                    <Show
-                      when={hold()?.reason}
-                      fallback={
-                        <p class="orgs-line">
-                          <Show
-                            when={row().merged}
-                            fallback={
-                              <>
-                                The folder <span class="orgs-mono">{folder()}</span> goes away. The branch <span class="orgs-mono">{row().branch}</span> keeps its commits, and the session and its transcript stay.
-                              </>
-                            }
-                          >
-                            The folder <span class="orgs-mono">{folder()}</span> and the merged branch <span class="orgs-mono">{row().branch}</span> go away. The session and its transcript stay.
-                          </Show>
-                        </p>
-                      }
-                    >
-                      {(r) => <p class="orgs-line">{r()}</p>}
-                    </Show>
-                  }
-                >
-                  {(a) => <RemoveAnywayListing listing={a()} home={home()} />}
-                </Show>
-                <div class="button-row">
-                  <Show
-                    when={listing() && hold()?.removeAnyway}
-                    fallback={
+                    <p class="orgs-line">
                       <Show
-                        when={!hold()?.reason}
+                        when={row().merged}
                         fallback={
-                          <Show when={hold()?.removeAnyway}>
-                            <button type="button" class="button button-sm button-destructive" onClick={() => setListing(true)}>
-                              Remove Anyway
-                            </button>
-                          </Show>
+                          <>
+                            The folder <span class="orgs-mono">{folder()}</span> goes away. The branch <span class="orgs-mono">{row().branch}</span> keeps its commits, and the session and its transcript stay.
+                          </>
                         }
                       >
-                        <button
-                          type="button"
-                          class="button button-sm button-destructive"
-                          aria-disabled={working() || hold.loading ? "true" : undefined}
-                          onClick={() => !hold.loading && void act(row(), () => removeCodingWorktree(po().projectId(), id()), "Worktree removed.")}
-                        >
-                          Remove Worktree
+                        The folder <span class="orgs-mono">{folder()}</span> and the merged branch <span class="orgs-mono">{row().branch}</span> go away. The session and its transcript stay.
+                      </Show>
+                    </p>
+                  }
+                >
+                  {(r) => <p class="orgs-line">{r()}</p>}
+                </Show>
+              }
+            >
+              {(a) => <RemoveAnywayListing listing={a()} home={home()} />}
+            </Show>
+            <div class="button-row">
+              <Show
+                when={listing() && hold()?.removeAnyway}
+                fallback={
+                  <Show
+                    when={!hold()?.reason}
+                    fallback={
+                      <Show when={hold()?.removeAnyway}>
+                        <button type="button" class="button button-sm button-destructive" onClick={() => setListing(true)}>
+                          Remove Anyway
                         </button>
                       </Show>
                     }
                   >
-                    {(a) => (
-                      <button
-                        type="button"
-                        class="button button-sm button-destructive"
-                        aria-disabled={working() ? "true" : undefined}
-                        onClick={() => void act(row(), () => removeCodingWorktreeAnyway(po().projectId(), id(), a().digest), "Worktree removed.")}
-                      >
-                        Delete and Remove Worktree
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      class="button button-sm button-destructive"
+                      aria-disabled={working() || hold.loading ? "true" : undefined}
+                      onClick={() => !hold.loading && void act(row(), () => removeCodingWorktree(po().projectId(), id()), "Worktree removed.")}
+                    >
+                      Remove Worktree
+                    </button>
                   </Show>
-                  <button type="button" class="button button-sm button-ghost" onClick={() => (listing() ? setListing(false) : setConfirming(null))}>
-                    {listing() ? "Back" : "Cancel"}
+                }
+              >
+                {(a) => (
+                  <button
+                    type="button"
+                    class="button button-sm button-destructive"
+                    aria-disabled={working() ? "true" : undefined}
+                    onClick={() => void act(row(), () => removeCodingWorktreeAnyway(po().projectId(), id(), a().digest), "Worktree removed.")}
+                  >
+                    Delete and Remove Worktree
                   </button>
-                </div>
-              </div>
+                )}
+              </Show>
+              <button type="button" class="button button-sm button-ghost" onClick={() => (listing() ? setListing(false) : setConfirming(null))}>
+                {listing() ? "Back" : "Cancel"}
+              </button>
+            </div>
+          </div>
+        </Show>
+      </>
+    );
+    /** The board's row for this session, with the project's own branches (its queue reading); none when this device's
+        list doesn't hold the session. */
+    const board = createMemo(() => {
+      const b = boardOf().get(id());
+      return b ? { ...b, branches: v().branches } : undefined;
+    });
+    const page: ProjectRowParts = {
+      /** The group's name where it says more than the row's own word, or where the two pages group it differently. */
+      get stateWord() {
+        const g = groupOf(v());
+        const b = board();
+        return g !== "ready" && g !== "old" && g !== "landed" && b?.state === g ? b.word : groupName(g, queue.served());
+      },
+      get by() {
+        return <ByLine />;
+      },
+      get needsYou() {
+        return v().facts.needsYou;
+      },
+      get working() {
+        return v().facts.working;
+      },
+      land: landOpts,
+      get menu() {
+        return merges() || removes() ? items : undefined;
+      },
+      get notes() {
+        return <Notes />;
+      },
+      onBranchesChanged: () => po().worktrees.refetch(),
+    };
+    return (
+      <Show when={board()} fallback={<ReducedRow v={v} title={title()} land={landOpts} items={merges() || removes() ? items : undefined} by={<ByLine />} notes={<Notes />} />}>
+        {(b) => <SessionBoardRow row={b()} ctx={rowCtx} group={groupOf(v())} page={page} />}
+      </Show>
+    );
+  };
+
+  /**
+   * A row for a session this device's list doesn't hold (run on another host, or not listed yet): its title, age and
+   * branches, Land, and the project's own ⋯ items; no glyph, no summary, no session actions.
+   */
+  const ReducedRow = (rp: {
+    v: () => SessionView;
+    title: string;
+    land: Omit<Parameters<typeof createRowLand>[0], "ready">;
+    items?: (menu: ActionMenuApi) => JSX.Element;
+    by: JSX.Element;
+    notes: JSX.Element;
+  }) => {
+    const v = rp.v;
+    const row = () => v().row;
+    const landed = () => isFinished(v().facts.stages);
+    const quiet = () => !v().facts.working && !landed() && isQuiet(v().facts.lastActive, now());
+    const landing = createRowLand({ ready: () => (v().facts.working ? undefined : rowLand(v().branches)), ...rp.land });
+    return (
+      <SessionRow
+        class="board-row"
+        quiet={quiet()}
+        ref={landing.rowRef}
+        main={
+          <>
+            <TitleLine lead={<RowGlyph context={null} questions={0} />}>
+              <SessionTitle title={rp.title} href={row().path ? sessionHref(row().path!) : undefined} onClick={(e) => !row().title && openUntitled(e, row().sessionId)} />
+            </TitleLine>
+            {rp.by}
+          </>
+        }
+        activityTitle={quiet() ? QUIET_TITLE : undefined}
+        activity={<SessionActivity rate={null} quiet={quiet()} landed={landed()} lastActive={v().facts.lastActive} createdAt={row().createdAt} now={now()} />}
+        branches={<BranchLines state={list} id={row().sessionId} branches={v().branches} now={now()} />}
+        actions={
+          <>
+            {landing.Button()}
+            <Show when={rp.items}>
+              {(items) => (
+                <ActionMenu label={rowMenuLabel(rp.title)} title="Session actions" icon="more" class="board-more">
+                  {(menu) => items()(menu)}
+                </ActionMenu>
+              )}
             </Show>
+          </>
+        }
+        notes={
+          <>
+            {landing.Notes()}
+            {rp.notes}
           </>
         }
       />

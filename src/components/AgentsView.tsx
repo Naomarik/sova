@@ -7,6 +7,7 @@ import {
   BOARD_PAGE,
   type BoardFilter,
   boardGroups,
+  type BoardGroupKey,
   type BoardRow,
   boardRows,
   boardTotals,
@@ -19,6 +20,7 @@ import {
   rateCell,
   type RowRate,
   rateReader,
+  rowStateWord,
   sameRateCell,
   sortRows,
   teamChips,
@@ -94,6 +96,8 @@ interface BoardCtx {
   tokensReported: boolean;
   /** The list's own state: open branch lists, the open branch summary, Landed open. */
   list: SessionListState;
+  /** The worktrees poll's reading of a session's trees (each branch's commits ahead, for Land's confirm). */
+  treesOf(path: string): WorktreeStatus[] | undefined;
 }
 
 /** Spend moves with every call, but a minute is fresh enough for a head figure and a row's chip. */
@@ -115,7 +119,7 @@ function contextOf(s: SessionSummary): ContextInfo | null {
  * it belongs; its activity and age; its branches in words, with Land on the one that reads Ready to land; Session
  * details and the ⋯ menu; then its facts (context, model, open questions, workers with their spend, team chips).
  */
-function BoardRowView(props: { row: BoardRow; ctx: BoardCtx }) {
+function BoardRowView(props: { row: BoardRow; ctx: BoardCtx; group: BoardGroupKey }) {
   const r = () => props.row;
   const s = () => r().session;
   const now = () => props.ctx.now;
@@ -144,7 +148,12 @@ function BoardRowView(props: { row: BoardRow; ctx: BoardCtx }) {
   /** The activity cell's title: the quiet words, and why no figure shows (no output lately, another host, a terminal pi). */
   const activityTitle = () => [quiet() ? QUIET_TITLE : "", rate().figure ? "" : rate().title, `Last active ${s().lastActiveAt}`].filter(Boolean).join("\n");
   // Land: the project row's, driven by the branch's own facts, with its confirm; never while the session works.
-  const land = createRowLand({ ready: () => (working() ? undefined : rowLand(r().branches)), onLanded: () => props.ctx.onRefresh() });
+  // Its commits past its base come from the worktrees poll, so the confirm says "Land 2 Commits" as the project page's does.
+  const land = createRowLand({
+    ready: () => (working() ? undefined : rowLand(r().branches)),
+    ahead: (b) => props.ctx.treesOf(s().path)?.find((t) => t.exists && t.branch === b.branch)?.ahead,
+    onLanded: () => props.ctx.onRefresh(),
+  });
   const where = () => whereLine(s(), (p) => tildePath(p, home()));
   const ctxPct = () => contextPercent(contextOf(s()));
   const model = () => compactModel(s().model);
@@ -168,7 +177,7 @@ function BoardRowView(props: { row: BoardRow; ctx: BoardCtx }) {
               <SessionTitle title={s().title} href={sessionHref(s().path)} hover={s().originalTitle ? `${s().title}\nOriginally ${quoted(s().originalTitle!)}` : s().title}>
                 {s().title}
                 {/* The group's name shows the state; this says it to a screen reader. */}
-                <span class="visually-hidden">, {r().word}</span>
+                <span class="visually-hidden">, {rowStateWord(r(), props.group)}</span>
               </SessionTitle>
             }
           >
@@ -526,6 +535,7 @@ export function AgentsView(props: {
       return props.now;
     },
     list,
+    treesOf,
     renaming: (p) => renaming() === p,
     setRenaming,
     onRefresh: () => props.onRefresh(),
@@ -651,37 +661,38 @@ export function AgentsView(props: {
           {/* The project page's groups and rows (components/SessionList.tsx): each group's name and count beside its
               card on a wide board, above it on a narrow one; Landed folded to one line. */}
           <div class="psess board-groups">
-            <For each={groupKeys()}>
+            <For each={groupKeys().filter((k) => k !== "landed")}>
               {(key) => {
                 const group = () => paged().groups.find((g) => g.key === key);
-                const row = (r: () => BoardRow) => <BoardRowView row={r()} ctx={ctx} />;
-                const byKey = (r: BoardRow) => r.session.path;
-                if (key === "landed") {
-                  const fold = () => {
-                    const l = latestLanded(group());
-                    return landedFoldWords(l ? { title: l.title, when: l.landedAt ? relativeTime(l.landedAt, props.now) : "" } : undefined, group()?.items.length ?? 0);
-                  };
-                  return (
-                    <LandedGroup state={list} count={group()?.count ?? ""} fold={fold()} items={group()?.items ?? []} by={byKey}>
-                      {row}
-                    </LandedGroup>
-                  );
-                }
                 return (
                   <SessionGroup group={key} name={group()?.name ?? ""} count={group()?.count ?? ""}>
                     <SessionRows items={group()?.shown ?? []} by={byKey}>
-                      {row}
+                      {(r) => <BoardRowView row={r()} ctx={ctx} group={key} />}
                     </SessionRows>
                   </SessionGroup>
                 );
               }}
             </For>
+            {/* Before Landed: the rows it brings in list in the groups above. */}
+            <Show when={paged().more > 0}>
+              <button type="button" class="button board-more-rows" onClick={() => setLimit((n) => n + BOARD_PAGE)}>
+                Show {Math.min(BOARD_PAGE, paged().more)} More
+              </button>
+            </Show>
+            <Show when={paged().groups.find((g) => g.key === "landed")}>
+              {(landed) => {
+                const fold = () => {
+                  const l = latestLanded(landed());
+                  return landedFoldWords(l ? { title: l.title, when: l.landedAt ? relativeTime(l.landedAt, props.now) : "" } : undefined, landed().items.length);
+                };
+                return (
+                  <LandedGroup state={list} count={landed().count} fold={fold()} items={landed().items} by={byKey}>
+                    {(r) => <BoardRowView row={r()} ctx={ctx} group="landed" />}
+                  </LandedGroup>
+                );
+              }}
+            </Show>
           </div>
-          <Show when={paged().more > 0}>
-            <button type="button" class="button board-more-rows" onClick={() => setLimit((n) => n + BOARD_PAGE)}>
-              Show {Math.min(BOARD_PAGE, paged().more)} More
-            </button>
-          </Show>
         </Show>
       </Show>
       </div>
@@ -689,6 +700,9 @@ export function AgentsView(props: {
     </InsightsPage>
   );
 }
+
+/** A row's key in its group: its path, so a poll's fresh row object keeps its DOM. */
+const byKey = (r: BoardRow) => r.session.path;
 
 const sameList = <T,>(a: readonly T[], b: readonly T[]) => a.length === b.length && a.every((x, i) => x === b[i]);
 

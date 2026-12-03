@@ -249,8 +249,8 @@ export const rowFacts = (r: Pick<BoardRow, "state" | "lastActive" | "branches">)
 
 /**
  * The rows in the project page's groups and order (Needs you, Working, Ready to land, Idle, Old, Landed), each
- * ordered as there; an archived row that nothing runs in lists last, under Archived, newest first. Empty groups
- * are left out. Ready to land keeps its name on a board that mixes projects: each row's own words say "Done" where
+ * ordered as there; an archived row that nothing runs in lists under Archived, newest first, before Landed, so the
+ * paged groups come first and the folded Landed, with its own pages, is always last. Empty groups are left out. Ready to land keeps its name on a board that mixes projects: each row's own words say "Done" where
  * its queue doesn't serve it.
  */
 export function boardGroups<R extends Pick<BoardRow, "state" | "lastActive" | "branches">>(rows: readonly R[], now: number): BoardGroup<R>[] {
@@ -260,7 +260,10 @@ export function boardGroups<R extends Pick<BoardRow, "state" | "lastActive" | "b
     rowFacts,
     now,
   ).map((g) => ({ key: g.key, name: GROUP_NAME[g.key], count: groupCount(g.key, g.items.map((r) => r.branches.map((b) => b.stage))), items: g.items }));
-  if (archived.length) out.push({ key: "archived", name: STATE_WORD.archived, count: sessionsWord(archived.length), items: archived });
+  if (archived.length) {
+    const at = out.findIndex((g) => g.key === "landed");
+    out.splice(at < 0 ? out.length : at, 0, { key: "archived", name: STATE_WORD.archived, count: sessionsWord(archived.length), items: archived });
+  }
   return out;
 }
 
@@ -291,6 +294,12 @@ export function pageGroups<R extends { session: Pick<SessionSummary, "path"> }>(
     a group the page cuts off entirely never draws as an empty card above Show N More. */
 export const drawnGroupKeys = (groups: readonly { key: BoardGroupKey; shown: readonly unknown[] }[]): BoardGroupKey[] =>
   groups.filter((g) => g.key === "landed" || g.shown.length > 0).map((g) => g.key);
+
+/** The state word a screen reader hears after a row's title: its group's name where the group says more than the
+    row's own state (Ready to land, Old, Landed), else the row's own word ("Waiting on you: decision", "Working
+    (team)", "Done", "Idle"). */
+export const rowStateWord = (r: Pick<BoardRow, "word">, group: BoardGroupKey): string =>
+  group === "ready" || group === "old" || group === "landed" ? GROUP_NAME[group] : r.word;
 
 /** The folded Landed line's latest: the newest finished session, and when it landed if it did. */
 export function latestLanded<R extends Pick<BoardRow, "session" | "branches">>(g: Pick<BoardGroup<R>, "items"> | undefined): { title: string; landedAt?: string } | undefined {

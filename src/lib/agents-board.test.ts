@@ -18,6 +18,7 @@ import {
   money,
   pageGroups,
   passesFilter,
+  rowStateWord,
   rateCell,
   rateReader,
   rowRates,
@@ -335,7 +336,7 @@ test("a team link finds its team by key or bare id", () => {
 const DAY = 86_400_000;
 const br = (stage: BranchStage, extra: Partial<BranchState> = {}): BranchState => ({ branch: `b-${stage}`, stage, word: stage, tone: "muted", ...extra });
 
-test("groups: the board's own Needs you and Working, then the project page's rule over its branches; archived last", () => {
+test("groups: the board's own Needs you and Working, then the project page's rule over its branches; Archived before the folded Landed", () => {
   const STATES = ["needs-you", "working", "idle", "archived"] as const;
   const STAGES: (BranchStage | null)[] = [null, "ready", "in-line", "checking", "stuck", "landed", "done", "other"];
   for (const state of STATES)
@@ -380,12 +381,18 @@ test("groups: the board's own Needs you and Working, then the project page's rul
       ["ready", "Ready to land", "1 ready · 1 in line", ["ready", "line"]],
       ["idle", "Idle", "1 session", ["idle"]],
       ["old", "Old", "1 idle for 7 days or more", ["old"]],
-      ["landed", "Landed", "1 session", ["landed"]],
       ["archived", "Archived", "1 session", ["arch"]],
+      ["landed", "Landed", "1 session", ["landed"]],
     ],
   );
   assert.equal(groups.reduce((n, g) => n + g.items.length, 0), rows.length);
   assert.deepEqual(boardGroups([], NOW), []);
+  assert.deepEqual(boardGroups([rows[0]!], NOW).map((g) => g.key), ["archived"], "Archived alone");
+  // A screen reader hears the group where it says more than the row's own state.
+  assert.deepEqual(
+    groups.map((g) => rowStateWord({ word: "Idle" }, g.key)),
+    ["Idle", "Idle", "Ready to land", "Idle", "Old", "Idle", "Landed"],
+  );
 });
 
 test("a board row's branches come from the session list alone: a ready one carries Land", () => {

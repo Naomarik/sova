@@ -11,7 +11,7 @@ The last stop comes in three messages. An answer the user gives before the third
 2. **The last round's outlook**, when it arrives (`phases/score.md`, step 8).
 3. **The landing reviewer's verdict** (`phases/review.md`), and yours. Then close the campaign in the record: `node scripts/record.mjs close <campaign> --verdict land|cycle|park|keep` with the reviewer's verdict (add `--confirm <round>` when a confirm run was made), `node scripts/record.mjs check <name> --campaign <campaign>`, and show what this campaign added: `node scripts/record.mjs show <name> --campaign <campaign name>`, as it prints, outlooks included.
 
-Then keep the record and offer what comes next. Commit the record alone, by explicit path, on the campaign's own branch (`git add .sova/ab/<name>.jsonl`, never `git add -A`); that branch carries nothing else.
+Then keep the record and offer what comes next. Commit the record by explicit path on the campaign's own branch (`git add .sova/ab/<name>.jsonl`, never `git add -A`). Besides the record, that branch may carry only fixes to this playbook's own tooling made during the campaign (`playbooks/ab-cycle/`: its scripts, tests and pages), as plain commits without the experiment label, so they land with it. An arm's change never goes there.
 
 - **Land the winner** (separate work: its own branch cut from the campaign's branch, so the record rides with it, with the change alone, spec drafts if behaviour changes, then the user's Land).
 - **Another cycle** (say which knob).

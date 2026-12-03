@@ -18,6 +18,7 @@
 import { randomBytes } from "node:crypto";
 import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { check as checkResult } from "./checks.mjs";
 import { args, campaign, die, listDir, readJson, slug, writeJson } from "./lib.mjs";
 import { comparePrediction, findBase, onlySealed, predictionCounts, predictionProblems } from "./record-lib.mjs";
 
@@ -41,44 +42,13 @@ function results() {
   return out;
 }
 
-/** A case's check against one result: {pass, why}. references/ledger.md, "Checks". */
+/** A case's check against one result (checks.mjs); a check it doesn't know stops the scorer. */
 function check(c, r) {
-  const text = r.reply ?? "";
-  const tools = r.tools ?? [];
-  if (c.all) {
-    const each = c.all.map((x) => check(x, r));
-    const bad = each.find((e) => !e.pass);
-    return bad ?? { pass: true, why: each.map((e) => e.why).join("; ") };
+  try {
+    return checkResult(c, r);
+  } catch (e) {
+    die(String(e.message ?? e), 3);
   }
-  if (c.any) {
-    const each = c.any.map((x) => check(x, r));
-    return each.find((e) => e.pass) ?? { pass: false, why: `none of: ${each.map((e) => e.why).join("; ")}` };
-  }
-  if (c.not) {
-    const e = check(c.not, r);
-    return { pass: !e.pass, why: `not (${e.why})` };
-  }
-  if (typeof c.contains === "string") {
-    const ok = text.toLowerCase().includes(c.contains.toLowerCase());
-    return { pass: ok, why: `${ok ? "says" : "doesn't say"} "${c.contains}"` };
-  }
-  if (typeof c.regex === "string") {
-    const ok = new RegExp(c.regex, c.flags ?? "i").test(text);
-    return { pass: ok, why: `${ok ? "matches" : "doesn't match"} /${c.regex}/` };
-  }
-  if (typeof c.tool === "string") {
-    const ok = tools.includes(c.tool);
-    return { pass: ok, why: `${ok ? "called" : "didn't call"} ${c.tool}` };
-  }
-  if (typeof c.maxTools === "number") {
-    const ok = tools.length <= c.maxTools;
-    return { pass: ok, why: `${tools.length} tool calls (at most ${c.maxTools})` };
-  }
-  if (typeof c.maxWords === "number") {
-    const w = text.split(/\s+/).filter(Boolean).length;
-    return { pass: w <= c.maxWords, why: `${w} words (at most ${c.maxWords})` };
-  }
-  die(`unknown check ${JSON.stringify(c)}`, 3);
 }
 
 function doCheck() {

@@ -1,7 +1,7 @@
 import { createEffect, createSignal, on, onCleanup } from "solid-js";
-import type { UpdateCheckResult, UpdateJob, UpdatesState, UpdateTarget } from "../../shared/protocol";
+import type { InstallKind, UpdateCheckResult, UpdateJob, UpdateRelease, UpdateSource, UpdatesState, UpdateTarget } from "../../shared/protocol";
 import { getUpdates } from "./api";
-import { relativeTime } from "./format";
+import { calendarDay, relativeTime } from "./format";
 import { socketReconnects } from "./socket";
 
 /**
@@ -47,14 +47,18 @@ export function watchUpdates(): void {
   });
 }
 
+/** The same source: the same kind, and the same branch or release. Pure. */
+export const sameSource = (a: UpdateSource, b: UpdateSource): boolean =>
+  a.kind === b.kind && (a.kind !== "branch" || (b.kind === "branch" && a.branch === b.branch)) && (a.kind !== "release" || (b.kind === "release" && a.tag === b.tag));
+
 /** The source as the section names it. */
-export function sourceName(s: UpdatesState["settings"]["source"]): string {
-  return s.kind === "stable" ? "Stable" : s.kind === "master" ? "master" : s.branch;
+export function sourceName(s: UpdateSource): string {
+  return s.kind === "stable" ? "Stable" : s.kind === "master" ? "master" : s.kind === "release" ? s.tag : s.branch;
 }
 
 /** The button that names the act: "Upgrade to v0.3.3", "Switch to master". Pure. */
-export function upgradeLabel(source: UpdatesState["settings"]["source"], target: UpdateTarget, running: UpdatesState["running"]): string {
-  if (source.kind === "stable") return `Upgrade to ${target.label}`;
+export function upgradeLabel(source: UpdateSource, target: UpdateTarget, running: UpdatesState["running"]): string {
+  if (source.kind === "stable" || source.kind === "release") return `Upgrade to ${target.label}`;
   const on = running.branch === target.label;
   return on ? `Upgrade to Latest ${target.label}` : `Switch to ${target.label}`;
 }
@@ -75,10 +79,17 @@ export const KIND_LABEL: Record<UpdatesState["running"]["kind"], string> = {
 };
 
 /** What the last check found, in a sentence (the button and the notes are separate). Pure. */
-export function resultLine(result: UpdateCheckResult, source: UpdatesState["settings"]["source"]): string {
+export function resultLine(result: UpdateCheckResult, source: UpdateSource): string {
   switch (result.state) {
     case "up-to-date":
+      // Holding a release: one quiet line, naming the newest release only when it's newer.
+      if (source.kind === "release") return result.newest && result.newest !== source.tag ? `Holding ${source.tag}. ${result.newest} is the newest release.` : `You're on ${source.tag}, the release you chose.`;
       return `Up to date with ${sourceName(source)}.`;
+    case "back":
+      return `You chose ${result.target.label}, which is older than this copy.`;
+    // The held release was withdrawn: the banner says why; the line says where it can move.
+    case "hold-withdrawn":
+      return result.target ? `${result.target.label} is the newest release you can move to.` : "Choose another release under Update from.";
     case "ahead":
       return result.message;
     case "diverged":
@@ -88,6 +99,7 @@ export function resultLine(result: UpdateCheckResult, source: UpdatesState["sett
       return `${sourceName(source)} is back on ${result.target.label}.`;
     case "available": {
       const t = result.target;
+      if (source.kind === "release") return `You chose ${source.tag}, which is newer than this copy.`;
       if (t.version) return `Update available: ${t.version}`;
       if (t.count !== null) return `${t.count} new ${t.count === 1 ? "commit" : "commits"}${t.subject ? ` · latest: ${t.subject}` : ""}`;
       return `Update available: ${t.label}`;
@@ -104,11 +116,64 @@ export const RECENT_JOB_MS = 24 * 60 * 60 * 1000;
 /** The job finished within RECENT_JOB_MS of `now`. Pure. */
 export const recentJob = (job: UpdateJob, now: number): boolean => job.state !== "running" && now - Date.parse(job.endedAt ?? job.startedAt) < RECENT_JOB_MS;
 
-/** A successful upgrade's one quiet line, for a day: "Upgraded to v0.18.0 2h ago."; null for any other job. Pure. */
+/** A successful upgrade's one quiet line, for a day: "Upgraded to v0.18.0 2h ago." ("Went back to …" after going back); null for any other job. Pure. */
 export function upgradedLine(job: UpdateJob | null, now: number): string | null {
   if (!job || job.state !== "succeeded" || !recentJob(job, now)) return null;
-  return `Upgraded to ${job.to.label} ${relativeTime(job.endedAt ?? job.startedAt, now)}.`;
+  return `${job.back ? "Went back" : "Upgraded"} to ${job.to.label} ${relativeTime(job.endedAt ?? job.startedAt, now)}.`;
 }
 
-/** The go-back button on a withdrawn release: "Go Back to v0.9.0". */
+/** The go-back button on a withdrawn release, or to the release you chose: "Go Back to v0.9.0". */
 export const goBackLabel = (target: UpdateTarget): string => `Go Back to ${target.label}`;
+
+/**
+ * What the section's button installs, from the last check's result: an update, a rewritten source,
+ * the release before a withdrawn one, a move off a withdrawn hold, or going back (`back`, behind the
+ * strong confirm, on an installed copy only). The dot (`available`) gates every offer but those of a
+ * held release: moving forward to it and going back to it are offered with no dot. Pure.
+ */
+export function offerOf(st: Pick<UpdatesState, "available" | "running" | "settings">, r: UpdateCheckResult | null): { target: UpdateTarget; back: boolean } | null {
+  if (!r) return null;
+  if (r.state === "back") return st.running.kind === "installer" && st.running.canUpgrade ? { target: r.target, back: true } : null;
+  if (r.state === "available" && st.settings.source.kind === "release") return st.running.canUpgrade ? { target: r.target, back: false } : null;
+  if (!st.available) return null;
+  if (r.state === "hold-withdrawn") return r.target ? { target: r.target, back: false } : null;
+  return r.state === "available" || r.state === "diverged" || r.state === "withdrawn" ? { target: r.target, back: false } : null;
+}
+
+/** Why going back isn't offered on this kind of copy, or null on an installed copy. Pure. */
+export function goBackWhyNot(kind: InstallKind): string | null {
+  if (kind === "installer") return null;
+  if (kind === "developer") return "This is a developer copy, so it goes back with git, not from here.";
+  return "This copy only checks, so it doesn't move to another release from here.";
+}
+
+/** One release in the Release list: "v0.19.0 · Oct 14 · newest", "v0.18.1 · withdrawn". Pure. */
+export function releaseOptionLabel(r: UpdateRelease, now = Date.now()): string {
+  const parts = [r.tag];
+  if (r.date) parts.push(calendarDay(r.date, now).replace(/^\w{3} /, ""));
+  if (r.newest) parts.push("newest");
+  if (r.running) parts.push("runs now");
+  if (r.withdrawn) parts.push("withdrawn");
+  return parts.join(" · ");
+}
+
+/** The sentence list joined the way a person says it: "v0.19.0", "v0.19.0 and v0.18.3", "a, b, and c". Pure. */
+export const sayList = (xs: string[]): string => (xs.length <= 2 ? xs.join(" and ") : `${xs.slice(0, -1).join(", ")}, and ${xs[xs.length - 1]}`);
+
+/**
+ * The confirm before going back, as its paragraphs: what you leave, what may not survive, what is
+ * saved first, the restart and its put-back, and Upgrade automatically switched off. A target older
+ * than holding a release says what happens once there. Pure.
+ */
+export function goBackConfirm(input: { target: string; running: string | null; leaving: string[]; predates: boolean }): string[] {
+  const { target, running, leaving } = input;
+  const n = leaving.length;
+  const out = [
+    n === 0
+      ? `Settings saved by newer versions may not be read by ${target}, and may be dropped.`
+      : `Going back to ${target} leaves ${n === 1 ? "the release" : `${n} releases`}: ${sayList(leaving)}. Settings saved by ${n === 1 ? "it" : "them"} may not be read by ${target}, and may be dropped.`,
+    `We save a copy of your settings files first; chats aren't copied or changed. Sova restarts once ${target} is built, and if it doesn't start within a minute we put ${running ?? "this version"} back. Upgrade automatically is switched off.`,
+  ];
+  if (input.predates) out.push(`${target} doesn't know about holding a release: once there, Update from shows Stable releases and offers updates again. Keeping Upgrade automatically off is what holds you there.`);
+  return out;
+}

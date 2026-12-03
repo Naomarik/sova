@@ -1,11 +1,29 @@
 import { createEffect, createSignal, For, Show } from "solid-js";
-import type { UpdatesState, UpdateStep } from "../../shared/protocol";
-import { applyUpdate, checkUpdates, getUpdateNotes } from "../lib/api";
+import type { UpdateCheckResult, UpdatesState, UpdateStep, UpdateTarget } from "../../shared/protocol";
+import { applyUpdate, checkUpdates, getUpdateNotes, listUpdateReleases } from "../lib/api";
 import { relativeTime } from "../lib/format";
 import { openMarkdown } from "../lib/markdown-viewer";
 import { announce, toast } from "../lib/ui-state";
-import { goBackLabel, KIND_LABEL, recentJob, refreshUpdates, resultLine, runningLine, setUpdatesState, sourceName, upgradedLine, upgradeLabel, updatesState, withdrawnTitle } from "../lib/updates";
-import { setUpdatesDraft, setUpdatesSaved, updatesDraft, updatesSaveError, updatesSaving, type UpdatesDraft } from "../lib/updates-draft";
+import {
+  goBackConfirm,
+  goBackLabel,
+  goBackWhyNot,
+  KIND_LABEL,
+  offerOf,
+  recentJob,
+  refreshUpdates,
+  releaseOptionLabel,
+  resultLine,
+  runningLine,
+  sameSource,
+  setUpdatesState,
+  sourceName,
+  upgradedLine,
+  upgradeLabel,
+  updatesState,
+  withdrawnTitle,
+} from "../lib/updates";
+import { holdsAutoOff, setUpdatesDraft, setUpdatesSaved, updatesDraft, updatesSaveError, updatesSaving, type UpdatesDraft } from "../lib/updates-draft";
 import { BRANCH_RULE } from "../../shared/branch-name";
 import { Select, TextField, Toggle } from "./form";
 import { Banner } from "./ui";
@@ -14,8 +32,10 @@ import { sentence } from "./WorkerSlotRow";
 /**
  * Settings → General's **Updates · this machine**: what runs, the last check and what
  * it found, Check Now, the upgrade button with its one confirm and its progress, then the Updates
- * form (Update from, Check for updates automatically, Upgrade automatically), staged and written by
- * the dialog's Save Changes (updates-draft.ts).
+ * form (Update from, with the Release a held release names, Check for updates automatically, Upgrade
+ * automatically), staged and written by the dialog's Save Changes (updates-draft.ts). Going back to
+ * an older release you chose asks a stronger confirm than an upgrade, and only an installed copy
+ * offers it.
  */
 
 const STEPS: { step: UpdateStep; label: string }[] = [
@@ -29,6 +49,8 @@ const STEPS: { step: UpdateStep; label: string }[] = [
 export function UpdatesSettingsSection() {
   const [loadError, setLoadError] = createSignal<string | null>(null);
   const [acting, setActing] = createSignal<"check" | "apply" | null>(null);
+  const [listing, setListing] = createSignal(false);
+  const [listError, setListError] = createSignal<string | null>(null);
   const [readingNotes, setReadingNotes] = createSignal(false);
   const [actionError, setActionError] = createSignal<string | null>(null);
   const [confirming, setConfirming] = createSignal(false);
@@ -52,21 +74,35 @@ export function UpdatesSettingsSection() {
     const st = s();
     const c = st?.lastCheck;
     if (!st || !c) return null;
-    const same = c.source.kind === st.settings.source.kind && (c.source.kind !== "branch" || (st.settings.source.kind === "branch" && c.source.branch === st.settings.source.branch));
-    return same && c.head === st.running.head ? c : null;
+    return sameSource(c.source, st.settings.source) && c.head === st.running.head ? c : null;
   };
-  const offer = () => {
+  const result = (): UpdateCheckResult | null => {
     const c = current();
-    const st = s();
-    if (!c?.ok || !c.result || !st?.available) return null;
-    return c.result.state === "available" || c.result.state === "diverged" || c.result.state === "withdrawn" ? c.result.target : null;
+    return c?.ok && c.result ? c.result : null;
   };
+  const offered = () => {
+    const st = s();
+    return st ? offerOf(st, result()) : null;
+  };
+  /** Going back to the release you chose: offered only where this copy may (an installed copy). */
+  const back = () => {
+    const r = result();
+    return offered()?.back && r?.state === "back" ? r : null;
+  };
+  const offer = (): UpdateTarget | null => offered()?.target ?? null;
   const running = () => s()?.job?.state === "running";
   /** What runs is a withdrawn release: the check says so instead of "ahead". */
   const withdrawn = () => {
-    const r = current()?.result;
+    const r = result();
     return r?.state === "withdrawn" ? r : null;
   };
+  /** The release you hold was withdrawn: said so with its reason, and a move offered, never made. */
+  const holdWithdrawn = () => {
+    const r = result();
+    return r?.state === "hold-withdrawn" ? r : null;
+  };
+  const offerLabel = (t: UpdateTarget, st: UpdatesState) =>
+    back() || withdrawn() ? goBackLabel(t) : holdWithdrawn() ? `Move to ${t.label}` : upgradeLabel(st.settings.source, t, st.running);
 
   const checkNow = async () => {
     setActing("check");
@@ -83,13 +119,13 @@ export function UpdatesSettingsSection() {
     }
   };
 
-  const upgrade = async (sha: string) => {
+  const upgrade = async (sha: string, goingBack: boolean) => {
     setActing("apply");
     setActionError(null);
     try {
-      setUpdatesState(await applyUpdate(sha));
+      setUpdatesState(await applyUpdate(sha, goingBack));
       setConfirming(false);
-      announce("The upgrade started.");
+      announce(goingBack ? "Going back started." : "The upgrade started.");
     } catch (err) {
       setActionError(sentence(err instanceof Error ? err.message : String(err)));
     } finally {
@@ -108,6 +144,49 @@ export function UpdatesSettingsSection() {
     } finally {
       setReadingNotes(false);
     }
+  };
+
+  /** The Release list: read when "A specific release" is picked and none was listed yet. */
+  const listReleases = async () => {
+    if (listing()) return;
+    setListing(true);
+    setListError(null);
+    try {
+      setUpdatesState(await listUpdateReleases());
+    } catch (err) {
+      setListError(sentence(err instanceof Error ? err.message : String(err)));
+    } finally {
+      setListing(false);
+    }
+  };
+  /** Update from changed: picking "A specific release" lists the releases if needed, and starts on the one that runs. */
+  /** Holding starts on the release that runs, when it's one you can choose. */
+  const startOnRunning = () => {
+    const d = updatesDraft();
+    const here = s()?.releases?.releases.find((r) => r.running && !r.withdrawn);
+    if (d?.source === "release" && !d.tag && here) edit({ tag: here.tag });
+  };
+  const pickSource = (v: UpdatesDraft["source"]) => {
+    edit({ source: v });
+    startOnRunning();
+  };
+  // "A specific release" with no list yet (just picked, or saved on a server that just started): list it once.
+  let listed = false;
+  createEffect(() => {
+    if (updatesDraft()?.source !== "release" || !s() || s()!.releases || listed) return;
+    listed = true;
+    void listReleases().then(startOnRunning);
+  });
+
+  /** Under Release: why the list is empty or short, and, on a copy that can't go back, why. */
+  const releaseHint = (st: UpdatesState): string => {
+    if (listing()) return "Listing the releases this copy can install…";
+    if (listError()) return `Couldn't list the releases. ${listError()}`;
+    if (st.releases?.error) return `Couldn't list the releases: ${st.releases.error}`;
+    if (st.releases && st.releases.releases.length === 0) return "No release this copy can install was found.";
+    const why = goBackWhyNot(st.running.kind);
+    const base = "The 10 newest releases this copy can install. Saving holds the one you choose; it installs nothing.";
+    return why ? `${base} ${why}` : base;
   };
 
   const checkedLine = (st: UpdatesState) => {
@@ -147,6 +226,15 @@ export function UpdatesSettingsSection() {
                 />
               )}
             </Show>
+            <Show when={holdWithdrawn()}>
+              {(w) => (
+                <Banner
+                  tone="warn"
+                  title={withdrawnTitle(w())}
+                  body={`You chose to hold this release. It was taken back ${relativeTime(w().at)}. Nothing changes on its own${offer() ? `; Move to ${w().target!.label} installs that release and holds it instead.` : "."}`}
+                />
+              )}
+            </Show>
             <Show when={!st().running.canUpgrade && st().running.whyNot}>
               <p class="field-hint">{st().running.whyNot}</p>
             </Show>
@@ -154,9 +242,17 @@ export function UpdatesSettingsSection() {
             <div class="settings-updates-status" aria-live="polite">
               <p class="settings-updates-checked">{checkedLine(st())}</p>
               <Show when={upgradedLine(st().job, Date.now())}>{(line) => <p class="settings-updates-checked">{line()}</p>}</Show>
-              <Show when={!st().checking && acting() !== "check" && current()?.ok && current()!.result}>
+              <Show when={st().job?.back && st().job!.state !== "running" && recentJob(st().job!, Date.now()) && st().job!.settingsCopy}>
+                {(path) => (
+                  <p class="field-hint">
+                    Your settings from before going back are saved in <code>{path()}</code>.
+                  </p>
+                )}
+              </Show>
+              <Show when={!st().checking && acting() !== "check" && result()}>
                 {(r) => <p class="settings-updates-result">{resultLine(r(), st().settings.source)}</p>}
               </Show>
+              <Show when={result()?.state === "back" && !back() && goBackWhyNot(st().running.kind)}>{(why) => <p class="field-hint">{why()}</p>}</Show>
               <Show when={st().autoRefusal}>
                 <p class="field-hint">Upgrade automatically didn't start: {st().autoRefusal}</p>
               </Show>
@@ -174,21 +270,45 @@ export function UpdatesSettingsSection() {
                     when={confirming()}
                     fallback={
                       <button type="button" class="button button-primary" disabled={acting() !== null} onClick={() => setConfirming(true)}>
-                        {withdrawn() ? goBackLabel(t()) : upgradeLabel(st().settings.source, t(), st().running)}
+                        {offerLabel(t(), st())}
                       </button>
                     }
                   >
-                    <div class="settings-updates-confirm" role="group" aria-label="Confirm the upgrade">
-                      <p>Sova restarts once {t().label} is built. Chats keep running and move to the new code when they're idle.</p>
-                      <div class="button-row">
-                        <button type="button" class="button button-primary" disabled={acting() !== null} onClick={() => void upgrade(t().sha)}>
-                          {acting() === "apply" ? "Starting…" : "Upgrade Now"}
-                        </button>
-                        <button type="button" class="button button-ghost" disabled={acting() !== null} onClick={() => setConfirming(false)}>
-                          Cancel
-                        </button>
-                      </div>
-                    </div>
+                    <Show
+                      when={back()}
+                      fallback={
+                        <div class="settings-updates-confirm" role="group" aria-label="Confirm the upgrade">
+                          <p>Sova restarts once {t().label} is built. Chats keep running and move to the new code when they're idle.</p>
+                          <div class="button-row">
+                            <button type="button" class="button button-primary" disabled={acting() !== null} onClick={() => void upgrade(t().sha, false)}>
+                              {acting() === "apply" ? "Starting…" : "Upgrade Now"}
+                            </button>
+                            <button type="button" class="button button-ghost" disabled={acting() !== null} onClick={() => setConfirming(false)}>
+                              Cancel
+                            </button>
+                          </div>
+                        </div>
+                      }
+                    >
+                      {(b) => (
+                        <div class="settings-updates-confirm settings-updates-confirm-back" role="group" aria-label={`Confirm going back to ${t().label}`}>
+                          <For each={goBackConfirm({ target: t().label, running: st().running.version, leaving: b().leaving, predates: b().predates })}>{(line) => <p>{line}</p>}</For>
+                          <div class="button-row">
+                            <button type="button" class="button button-destructive" disabled={acting() !== null} onClick={() => void upgrade(t().sha, true)}>
+                              {acting() === "apply" ? "Starting…" : "Go Back Now"}
+                            </button>
+                            <Show when={st().notesAvailable}>
+                              <button type="button" class="button" disabled={readingNotes() || acting() !== null} onClick={(e) => void openNotes(e.currentTarget)}>
+                                Read Their Notes
+                              </button>
+                            </Show>
+                            <button type="button" class="button button-ghost" disabled={acting() !== null} onClick={() => setConfirming(false)}>
+                              Cancel
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </Show>
                   </Show>
                 </div>
               )}
@@ -214,7 +334,7 @@ export function UpdatesSettingsSection() {
                 >
                   <div class="settings-updates-progress" role="status">
                     <p>
-                      Upgrading to {job().to.label}
+                      {job().back ? "Going back to" : "Upgrading to"} {job().to.label}
                       {job().step === "rolling-back" ? " · putting the previous version back" : ""}
                     </p>
                     <ol class="settings-updates-steps">
@@ -262,10 +382,35 @@ export function UpdatesSettingsSection() {
                       { value: "stable", label: "Stable releases" },
                       { value: "master", label: "Latest changes (master)" },
                       { value: "branch", label: "A branch" },
+                      { value: "release", label: "A specific release" },
                     ]}
                     disabled={updatesSaving()}
-                    onChange={(v) => edit({ source: v as UpdatesDraft["source"] })}
+                    onChange={(v) => pickSource(v as UpdatesDraft["source"])}
                   />
+                  <Show when={d().source === "release"}>
+                    <Select
+                      id="updates-release"
+                      class="settings-field"
+                      label="Release"
+                      hint={releaseHint(st())}
+                      value={d().tag}
+                      disabled={updatesSaving() || !st().releases?.releases.length}
+                      onChange={(v) => edit({ tag: v })}
+                    >
+                      <Show when={!d().tag}>
+                        <option value="" disabled selected>
+                          {listing() ? "Listing releases…" : "Choose a release"}
+                        </option>
+                      </Show>
+                      <For each={st().releases?.releases ?? []}>
+                        {(r) => (
+                          <option value={r.tag} disabled={!!r.withdrawn} selected={r.tag === d().tag}>
+                            {releaseOptionLabel(r)}
+                          </option>
+                        )}
+                      </For>
+                    </Select>
+                  </Show>
                   <Show when={d().source === "branch"}>
                     <TextField
                       id="updates-branch"
@@ -293,9 +438,9 @@ export function UpdatesSettingsSection() {
                   <Toggle
                     class="settings-updates-toggle"
                     label="Upgrade automatically"
-                    hint="When a check finds an update, we install it and restart Sova. Chats keep running and move to the new code when they're idle."
-                    checked={d().autoUpgrade}
-                    disabled={updatesSaving() || !st().running.canUpgrade}
+                    hint={holdsAutoOff(d()) ? "Off while you hold a release." : "When a check finds an update, we install it and restart Sova. Chats keep running and move to the new code when they're idle."}
+                    checked={holdsAutoOff(d()) ? false : d().autoUpgrade}
+                    disabled={updatesSaving() || !st().running.canUpgrade || holdsAutoOff(d())}
                     onChange={(on) => edit({ autoUpgrade: on })}
                   />
                 </div>

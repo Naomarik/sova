@@ -551,14 +551,17 @@ export const cancelChatsFolderMove = () => request<{ ok: true }>("/api/chats-fol
 
 /** This machine's updates: what runs, the last check, the job. Always this host's own. */
 export const getUpdates = () => request<UpdatesState>("/api/updates", { cache: "no-store" });
-/** Check Now: answers once the check is done. */
 /** The Release Notes window's document (404 when this copy has none). */
 export const getUpdateNotes = () => request<UpdateNotes>("/api/updates/notes", { cache: "no-store" });
+/** Check Now: answers once the check is done. */
 export const checkUpdates = () => request<UpdatesState>("/api/updates/check", { method: "POST" });
+/** List the releases this copy can install (the Release dropdown): answers the state with `releases`. */
+export const listUpdateReleases = () => request<UpdatesState>("/api/updates/releases", { method: "POST" });
 /** Save the Updates form (a branch is looked up in Sova's repository first). */
 export const putUpdatesSettings = (settings: UpdatesSettings) => request<UpdatesState>("/api/updates/settings", { method: "PUT", body: JSON.stringify(settings) });
-/** Start the upgrade to `target`, the commit the last check offered. */
-export const applyUpdate = (target: string) => request<UpdatesState>("/api/updates/apply", { method: "POST", body: JSON.stringify({ target, confirm: true }) });
+/** Start the upgrade to `target`, the commit the last check offered; `back` confirms going back to an older release. */
+export const applyUpdate = (target: string, back = false) =>
+  request<UpdatesState>("/api/updates/apply", { method: "POST", body: JSON.stringify({ target, confirm: true, ...(back ? { goingBack: true } : {}) }) });
 /** Restart Sova (Settings → General): 202 once its service is scheduled to restart a few seconds later. */
 export const restartSova = () => request<RestartScheduled>("/api/updates/restart", { method: "POST" });
 

@@ -24,6 +24,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { AGENTS_SLICE, agentCpu, CHECKS_SLICE, ownUnit, SOVA_SERVICE_UNITS } from "../agent-cpu";
+import { macCpu, type MacCpu } from "../agent-cpu-mac";
 import { qosArgv } from "../agent-cpu-mac/qos";
 import { realExec, sliceCgroupPath, userManagerCgroup, type Exec } from "../project-services/drivers";
 import { runProc, type Proc } from "./copy";
@@ -198,6 +199,8 @@ export interface ChecksLimitDeps {
   platform: NodeJS.Platform;
   /** macOS: the argv under the agents' QoS clamp while the limit is on (server/agent-cpu-mac/qos.ts). */
   qos: (argv: readonly string[], o: { cwd?: string; path?: string }) => string[];
+  /** macOS: the limit's throttler (server/agent-cpu-mac/). */
+  mac: () => Pick<MacCpu, "cores" | "register" | "release">;
 }
 
 /** This server's unit when it is Sova's installed service (the only one that places steps), else null. */
@@ -226,7 +229,7 @@ export async function savedLimitCores(): Promise<number | null> {
   return cpu.saved();
 }
 
-const DEFAULTS: ChecksLimitDeps = { limitCores: savedLimitCores, run: runProc, exec: realExec, sample: (unit, slice) => sampleCpu(userManagerCgroup(), unit, slice), slice: CHECKS_SLICE, now: Date.now, bindsTo: () => ownServiceUnit(), sweep: sweepChecksSlice, hold: (cores) => agentCpu().holdAgents(cores), release: () => agentCpu().releaseAgents(), platform: process.platform, qos: qosArgv };
+const DEFAULTS: ChecksLimitDeps = { limitCores: savedLimitCores, run: runProc, exec: realExec, sample: (unit, slice) => sampleCpu(userManagerCgroup(), unit, slice), slice: CHECKS_SLICE, now: Date.now, bindsTo: () => ownServiceUnit(), sweep: sweepChecksSlice, hold: (cores) => agentCpu().holdAgents(cores), release: () => agentCpu().releaseAgents(), platform: process.platform, qos: qosArgv, mac: macCpu };
 let deps: ChecksLimitDeps = DEFAULTS;
 /** Tests: stand-ins for any part (null: the real ones again). */
 export const setChecksLimitForTest = (d: Partial<ChecksLimitDeps> | null): void => {
@@ -251,7 +254,7 @@ let swept: Promise<void> | null = null;
 export async function runInLimit(argv: string[], opts: Parameters<typeof runProc>[1] & { label: string }): Promise<LimitedProc> {
   const { label, ...o } = opts;
   const d = deps;
-  if (d.platform === "darwin") return runOnMac(argv, o, d);
+  if (d.platform === "darwin") return runOnMac(argv, o, label, d);
   await (swept ??= d.sweep(d).catch(() => undefined));
   const cores = await d.limitCores().catch(() => null);
   if (cores === null) return d.run(argv, o);
@@ -297,7 +300,30 @@ async function placed(d: ChecksLimitDeps, argv: string[], o: Parameters<typeof r
   return { ...p, limit: { placed: true, unit, cores, window, slowed: !!window && slowedByLimit(window) } };
 }
 
-/** macOS (server/agent-cpu-mac/): the step starts under the agents' QoS clamp while the limit is on, else as it is. */
-function runOnMac(argv: string[], o: Parameters<typeof runProc>[1], d: ChecksLimitDeps): Promise<LimitedProc> {
-  return d.run(d.qos(argv, { cwd: o.cwd, path: o.env.PATH }), o);
+/**
+ * macOS (server/agent-cpu-mac/): while the limit is on the step starts under the agents' QoS clamp and the throttler
+ * holds it as a landing (paused only after every agent, when the landings alone go over the limit); at its end, or
+ * right after a time limit's or an abort's SIGTERM (so a paused step acts on it), the throttler lets it go. With the
+ * limit off it runs as it always did.
+ */
+async function runOnMac(argv: string[], o: Parameters<typeof runProc>[1], label: string, d: ChecksLimitDeps): Promise<LimitedProc> {
+  const mac = d.mac();
+  const cores = mac.cores();
+  const run = d.qos(argv, { cwd: o.cwd, path: o.env.PATH });
+  if (cores === null) return d.run(run, o);
+  const unit = `${label}#${++seq}`;
+  const p = await d
+    .run(run, {
+      ...o,
+      onSpawn: (pid) => {
+        mac.register({ id: unit, kind: "landing", pid, startedAt: Date.now() });
+        o.onSpawn?.(pid);
+      },
+      afterTerm: () => {
+        mac.release(unit);
+        o.afterTerm?.();
+      },
+    })
+    .finally(() => mac.release(unit));
+  return { ...p, limit: { placed: true, unit, cores, window: null, slowed: false } };
 }

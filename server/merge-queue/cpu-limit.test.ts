@@ -105,6 +105,25 @@ describe("on macOS", () => {
       assert.deepEqual(asked, []);
     }
   });
+
+  test("with the limit on, the throttler holds the step as a landing from its start, and lets it go right after a SIGTERM and at its end", async () => {
+    for (const killed of [false, true]) {
+      const seen: string[] = [];
+      const mac = { cores: () => 2, register: (r: { id: string; kind: string; pid: number }) => void seen.push(`register ${r.kind} ${r.pid}`), release: (id: string) => void seen.push(`release ${id.replace(/#\d+$/, "")}`) };
+      // As runProc: the leader starts, then (when killed) the group gets SIGTERM.
+      const run = async (_argv: string[], o: { onSpawn?: (pid: number) => void; afterTerm?: () => void }) => {
+        o.onSpawn?.(4242);
+        seen.push("running");
+        if (killed) (seen.push("SIGTERM"), o.afterTerm?.());
+        return proc({ code: killed ? null : 0, timedOut: killed });
+      };
+      setChecksLimitForTest({ platform: "darwin", run: run as never, mac: () => mac, qos: (argv) => [...argv] });
+      const p = await runInLimit(["make", "check"], { cwd: root, env: {}, label: "mr_1" });
+      assert.deepEqual(seen, ["register landing 4242", "running", ...(killed ? ["SIGTERM", "release mr_1"] : []), "release mr_1"], `killed: ${killed}`);
+      assert.equal(p.limit?.placed, true);
+      assert.equal(p.limit?.cores, 2);
+    }
+  });
 });
 
 describe("the gate", () => {

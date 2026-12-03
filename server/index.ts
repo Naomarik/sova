@@ -68,6 +68,7 @@ import { startLinkReach, stopLinkReach } from "./link-reach/carry";
 import { setTailscaleAsk } from "./networks/probe";
 import { detachChatHost, startChatHost, stopWorkersOf, wakeOwnerOf, workerChatsOf } from "./chat-host";
 import { agentCpu, CHECKS_SLICE } from "./agent-cpu";
+import { macCpu } from "./agent-cpu-mac";
 import { expectChatRouter } from "./chat-handle";
 import { meshApi, meshProposalJoinFrames, startMesh, stopMesh } from "./mesh";
 import { captureBootBuild } from "./mesh/build-id";
@@ -277,6 +278,9 @@ server.on("error", (err) => {
   console.error("[server] listen failed:", err.message);
   process.exit(1);
 });
+// macOS: what a server before this one left paused under the agents' CPU limit (it was killed, or crashed) runs again
+// first, whatever the limit is now (server/agent-cpu-mac/).
+if (process.platform === "darwin") macCpu().resumeLeftover();
 // Where ordinary chats run, and the chats a previous server left running taken back: a browser's
 // connect waits for that (bounded) rather than open a chat its process still holds (§app/chat-processes).
 startChatHost();

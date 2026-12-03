@@ -4,6 +4,7 @@ import { join, resolve } from "node:path";
 import { CONTRACT_FILE, parseDefinition, type ProjectDef } from "../../shared/project-contract";
 import type { LeftoverReason } from "../../shared/protocol";
 import { numberedPorts, slotLayoutOf } from "../../shared/project-slots";
+import { macCpu } from "../agent-cpu-mac";
 import type { PortOwner } from "../port-owner";
 import { limitInForce } from "./copy-limit";
 import { hostPortOwner, hostProcTable } from "./proctable";
@@ -116,6 +117,8 @@ export function realLeftoverHost(o: { ownedByCopy: (pid: number) => boolean; isC
       } catch {
         // gone already
       }
+      // A process the agents' CPU limit paused acts on SIGTERM only once continued (macOS).
+      if (sig === "SIGTERM") macCpu().afterTerm([pid]);
     },
     sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
     now: () => Date.now(),

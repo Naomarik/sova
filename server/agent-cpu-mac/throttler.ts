@@ -1,0 +1,633 @@
+/**
+ * The agents' CPU limit on macOS (Settings → General, server/agent-cpu.ts): "Agents may use at most N of M cores",
+ * held by Sova itself, since macOS has no group CPU cap a user process can set (no cgroups; RLIMIT_CPU limits total
+ * seconds; QoS clamps and nice are priority only). While the limit is on, this throttler measures every unit Sova
+ * started under it and pauses them in short slices (SIGSTOP, then SIGCONT) so that together they use at most N cores
+ * on average: a token bucket refilled at N cores, as systemd's CPUQuota does on Linux.
+ *
+ * - **Units.** Each launcher hands over the units it starts: a chat or worker process and a project service or its
+ *   waited-for runs ("agent"), a merge queue step or the page build after landings ("landing"). A unit is its
+ *   leader's session, everything that descends from a member, every session a member opened, every session its
+ *   chat's commands noted (sessions.ts: a bash command is a session of its own, and its background processes keep
+ *   that session after their shell is gone and launchd has adopted them), and any process whose environment names one
+ *   of its chats (SOVA_CHAT_ID, or PI_SESSION_ID, which pi gives every bash command; macOS shows the environment of
+ *   programs other than its own only). A process that starts a session of its own with a cleared environment
+ *   escapes; so does what macOS services start (open, launchctl, Docker's VM).
+ * - **Landings first.** Agents are paused before landings: the landings' own bucket pauses them only when they alone
+ *   go over N.
+ * - **Fail open.** No unit stays paused longer than MAX_STOP_MS at a time (it runs at least a tick, then may pause
+ *   again), and a tick that comes late (the server's loop was held up) continues everything before anything else.
+ * - **Signals.** One per pid, never to a group: a unit is paused parents first and continued children first, so no
+ *   process group is orphaned while stopped (the kernel would send it SIGHUP). Never the server, nothing it didn't
+ *   start as a unit, nothing traced (a debugger holds it), nothing a kill path has already sent SIGTERM.
+ * - **Crash safety.** Before each pause the paused set (pid and start time) is written to a file in the state root;
+ *   at the next server start everything in it that is still the same process is continued (resumeRecorded).
+ *
+ * Over a merge queue step it also measures what the time-out rule (server/merge-queue/cpu-limit.ts) asks of Linux's
+ * cgroup counters: the CPU the agents used, how long the limit held work back, and the step's own CPU.
+ *
+ * Everything outside (the process table, the signal function, the clock, the paused-set file) is injected: tests
+ * never signal a process they didn't start.
+ */
+
+/** One process, as the throttler reads it. */
+export interface ProcInfo {
+  pid: number;
+  ppid: number;
+  pgid: number;
+  sid: number;
+  uid: number;
+  /** In state T (stopped). */
+  stopped: boolean;
+  zombie: boolean;
+  /** Being traced (a debugger): never signalled. */
+  traced: boolean;
+  /** When it started, ms since the epoch. */
+  start: number;
+}
+
+/** The process table (libproc.ts on macOS; a stand-in in tests). */
+export interface ProcReader {
+  pids(): number[];
+  /** null: gone or unreadable. */
+  info(pid: number): ProcInfo | null;
+  /** Its CPU time and its reaped children's, ns; null when gone. */
+  cpuNs(pid: number): number | null;
+  /** The named variables of its environment; null when unreadable. */
+  env(pid: number, keys: readonly string[]): Record<string, string> | null;
+  kill(pid: number, sig: "SIGSTOP" | "SIGCONT"): void;
+}
+
+export type UnitKind = "agent" | "landing";
+
+/** A unit handed to the throttler. */
+export interface UnitReg {
+  id: string;
+  kind: UnitKind;
+  /** Its leader (a session leader: Sova starts each unit detached). */
+  pid: number;
+  /** When it was started (ms); a process on that pid that started more than START_SLACK_MS away is another one. */
+  startedAt?: number;
+  /** The chat ids whose environment tag marks its processes. */
+  tags?: readonly string[];
+  /** Its commands' notes of their sessions (sessions.ts), read at each scan. */
+  sessions?: () => SessionNote[];
+  /** A note whose session is over, or whose pid is another process's now. */
+  forget?: (pid: number) => void;
+  /** The throttler took it on (its commands note their sessions from now), and let it go (no more notes). */
+  open?: () => void;
+  close?: () => void;
+}
+
+/** A command's note of its session: its shell's pid, and when the note was written (ms). */
+export interface SessionNote {
+  pid: number;
+  at: number;
+}
+
+/** A source of units read at each scan: a detached driver's records. */
+export interface UnitProvider {
+  key: string;
+  units(): UnitReg[];
+}
+
+/** One entry of the paused set's file. */
+export interface PausedEntry {
+  pid: number;
+  start: number;
+}
+
+export interface PausedStore {
+  read(): PausedEntry[];
+  /** Whole or not at all; an empty list clears it. */
+  write(entries: PausedEntry[]): void;
+}
+
+/** What the limit did over one unit's run (a merge queue step), for the time-out rule. */
+export interface WindowStats {
+  /** The agents' CPU over it (not the unit's own), ns. */
+  othersNs: number;
+  /** How long the throttler held any unit paused over it, ms. */
+  heldMs: number;
+  /** The unit's own CPU over it, ns. */
+  ownNs: number;
+}
+
+export interface ThrottlerDeps {
+  reader: ProcReader;
+  now: () => number;
+  paused: PausedStore;
+  selfPid: number;
+  uid: number;
+  log?: (line: string) => void;
+  tickMs?: number;
+  scanMs?: number;
+  maxStopMs?: number;
+  burstMs?: number;
+  debtMs?: number;
+}
+
+export const TICK_MS = 25;
+/** How often the process table is read whole (membership); between scans only members' CPU is read. */
+export const SCAN_MS = 250;
+/** The longest a unit stays paused at a time. */
+export const MAX_STOP_MS = 500;
+/** A tick this late continues everything first. */
+export const LATE_TICKS = 4;
+/** Unused budget kept, per core of the limit (a short burst after a quiet spell). */
+export const BURST_MS = 100;
+/** Overuse carried, per core of the limit (a fork storm between scans, a forced run). */
+export const DEBT_MS = 1_000;
+/** A unit's record is written within moments of its leader's start. */
+export const START_SLACK_MS = 2_000;
+/** A command notes its session after its shell's startup files: at most this long after the shell started. */
+export const NOTE_AFTER_START_MS = 60_000;
+/** The environment variables that tag a chat's processes. */
+export const TAG_KEYS = ["SOVA_CHAT_ID", "PI_SESSION_ID"] as const;
+/** The paused set's file is cleared once nothing has been paused for this long. */
+const CLEAR_AFTER_MS = 2_000;
+
+interface Member {
+  pid: number;
+  start: number;
+  ppid: number;
+  sid: number;
+  /** Its CPU (own and reaped children's) at the last reading, ns. */
+  last: number;
+  depth: number;
+}
+
+interface Unit {
+  reg: UnitReg;
+  /** It came from a provider's records (not handed over by a launcher). */
+  listed?: boolean;
+  /** A scan has looked for it. */
+  seen?: boolean;
+  sids: Set<number>;
+  members: Map<number, Member>;
+  /** CPU counted this tick, ns. */
+  used: number;
+}
+
+interface OpenWindow {
+  id: string;
+  stats: WindowStats;
+}
+
+const key = (pid: number, start: number) => `${pid}:${start}`;
+const closeOf = (reg: UnitReg) => {
+  try {
+    reg.close?.();
+  } catch {
+    /* tried */
+  }
+};
+
+export class Throttler {
+  private readonly d: Required<Omit<ThrottlerDeps, "log">> & { log: (line: string) => void };
+  private cores: number | null = null;
+  private readonly regs = new Map<string, UnitReg>();
+  private readonly providers = new Map<string, UnitProvider>();
+  private readonly units = new Map<string, Unit>();
+  /** Processes this throttler paused: pid → its start and unit. */
+  private readonly ours = new Map<number, { start: number; unit: string; kind: UnitKind }>();
+  /** pid:start of each process the paused set's file holds. */
+  private readonly persisted = new Map<string, PausedEntry>();
+  /** pid:start of processes a kill path has sent SIGTERM: never paused again. */
+  private readonly spared = new Set<string>();
+  /** pid:start → the chat ids its environment names ([]: none), read once per process. */
+  private readonly tagsOf = new Map<string, string[]>();
+  private readonly windows = new Set<OpenWindow>();
+  private stoppedSince: Record<UnitKind, number | null> = { agent: null, landing: null };
+  private bucket = { all: 0, landing: 0 };
+  private lastTick: number | null = null;
+  private lastScan: number | null = null;
+  private lastPaused = 0;
+  private selfSid = 0;
+
+  constructor(deps: ThrottlerDeps) {
+    this.d = {
+      tickMs: TICK_MS,
+      scanMs: SCAN_MS,
+      maxStopMs: MAX_STOP_MS,
+      burstMs: BURST_MS,
+      debtMs: DEBT_MS,
+      log: () => {},
+      ...deps,
+    } as Throttler["d"];
+    this.selfSid = this.d.reader.info(this.d.selfPid)?.sid ?? 0;
+  }
+
+  /** The limit in cores while it holds, else null. */
+  limit(): number | null {
+    return this.cores;
+  }
+
+  /** Hold the agents to `cores` (null: no limit; everything paused is continued at once). */
+  setCores(cores: number | null): void {
+    if (cores === this.cores) return;
+    this.cores = cores;
+    this.bucket = { all: 0, landing: 0 };
+    this.lastTick = null;
+    if (cores === null) {
+      this.continueAll(true);
+      // Taken on afresh when it comes on again.
+      for (const u of this.units.values()) closeOf(u.reg);
+      this.units.clear();
+      this.lastScan = null;
+    }
+  }
+
+  register(reg: UnitReg): void {
+    this.regs.set(reg.id, reg);
+  }
+
+  addProvider(p: UnitProvider): void {
+    this.providers.set(p.key, p);
+  }
+
+  /** A unit's end, or its kill: everything of it this throttler paused is continued (children first), and it is
+      measured no more. */
+  release(id: string): void {
+    this.regs.delete(id);
+    const u = this.units.get(id);
+    if (!u) return;
+    this.cont([...this.ours].filter(([, o]) => o.unit === id).map(([pid]) => pid));
+    for (const m of u.members.values()) this.spared.add(key(m.pid, m.start));
+    this.units.delete(id);
+    closeOf(u.reg);
+  }
+
+  /** A kill path sent these pids SIGTERM: each one this throttler paused is continued now, so it acts on it, and
+      none is paused again. */
+  afterTerm(pids: readonly number[]): void {
+    const mine: number[] = [];
+    for (const pid of pids) {
+      const info = this.d.reader.info(pid);
+      if (info) this.spared.add(key(pid, info.start));
+      if (this.ours.has(pid)) mine.push(pid);
+    }
+    this.cont(mine);
+  }
+
+  /** Start measuring a unit's run for the time-out rule; `end` gives what the limit did over it. */
+  openWindow(id: string): { end(): WindowStats } {
+    const w: OpenWindow = { id, stats: { othersNs: 0, heldMs: 0, ownNs: 0 } };
+    this.windows.add(w);
+    return {
+      end: () => {
+        this.windows.delete(w);
+        return { ...w.stats };
+      },
+    };
+  }
+
+  /** Every process this throttler paused, continued (children first). `forget`: the paused set's file is cleared too. */
+  continueAll(forget = false): void {
+    this.cont([...this.ours.keys()]);
+    this.stoppedSince = { agent: null, landing: null };
+    if (forget && this.persisted.size) this.persist([]);
+  }
+
+  /** One tick (the timer's; tests call it). */
+  tick(): void {
+    if (this.cores === null) return;
+    const now = this.d.now();
+    const late = this.lastTick !== null && now - this.lastTick > this.d.tickMs * LATE_TICKS;
+    if (late) {
+      // The loop was held up: nothing may stay paused for that long. Start counting afresh.
+      if (this.ours.size) this.d.log(`a tick came ${Math.round(now - this.lastTick!)} ms late: everything continued`);
+      this.continueAll();
+      this.bucket = { all: 0, landing: 0 };
+    }
+    const dt = this.lastTick === null || late ? 0 : now - this.lastTick;
+    this.lastTick = now;
+    if (this.lastScan === null || now - this.lastScan >= this.d.scanMs) this.scan(now);
+    this.measure();
+    let landing = 0;
+    let agents = 0;
+    for (const u of this.units.values()) if (u.reg.kind === "landing") landing += u.used;
+    else agents += u.used;
+    const held = this.ours.size > 0;
+    for (const w of this.windows) {
+      const own = this.units.get(w.id);
+      w.stats.ownNs += own?.used ?? 0;
+      w.stats.othersNs += agents - (own?.reg.kind === "agent" ? own.used : 0);
+      if (held) w.stats.heldMs += dt;
+    }
+    const refill = this.cores * dt * 1e6;
+    const burst = this.cores * this.d.burstMs * 1e6;
+    const debt = -this.cores * this.d.debtMs * 1e6;
+    const clamp = (v: number) => Math.min(burst, Math.max(debt, v));
+    this.bucket.all = clamp(this.bucket.all + refill - landing - agents);
+    this.bucket.landing = clamp(this.bucket.landing + refill - landing);
+    const want: Record<UnitKind, boolean> = { landing: this.bucket.landing < 0, agent: this.bucket.all < 0 || this.bucket.landing < 0 };
+    for (const kind of ["agent", "landing"] as const) {
+      const since = this.stoppedSince[kind];
+      // Paused long enough: it runs this tick, whatever the bucket says.
+      if (want[kind] && since !== null && now - since >= this.d.maxStopMs) want[kind] = false;
+    }
+    this.apply(want, now);
+  }
+
+  /** What the throttler holds now (tests, the log). */
+  snapshot() {
+    return {
+      cores: this.cores,
+      paused: [...this.ours.keys()].sort((a, b) => a - b),
+      units: [...this.units.values()].map((u) => ({ id: u.reg.id, kind: u.reg.kind, members: [...u.members.keys()].sort((a, b) => a - b) })),
+      bucket: { ...this.bucket },
+    };
+  }
+
+  // ---- membership ----------------------------------------------------------------------------------
+
+  private scan(now: number): void {
+    const prevScan = this.lastScan;
+    this.lastScan = now;
+    const r = this.d.reader;
+    const table = new Map<number, ProcInfo>();
+    for (const pid of r.pids()) {
+      if (pid === this.d.selfPid) continue;
+      const i = r.info(pid);
+      if (i && i.uid === this.d.uid && !i.zombie) table.set(pid, i);
+    }
+    // The units: those handed over, then the providers' records (a provider that throws counts none).
+    const wanted = new Map(this.regs);
+    for (const p of this.providers.values()) {
+      try {
+        for (const reg of p.units()) if (!wanted.has(reg.id)) wanted.set(reg.id, reg);
+      } catch {
+        /* none from it this scan */
+      }
+    }
+    // A unit no longer listed (a chat whose process ended: it stops when idle) is held while anything of it still
+    // runs (what its commands left behind), then let go. One handed over and released (a step) goes at its release.
+    for (const [id, u] of [...this.units]) if (!wanted.has(id) && (!u.listed || !u.members.size)) this.release(id);
+    for (const [id, reg] of wanted) {
+      const u = this.units.get(id);
+      if (u) u.reg = reg;
+      else {
+        this.units.set(id, { reg, sids: new Set(), members: new Map(), used: 0, listed: !this.regs.has(id) });
+        try {
+          reg.open?.();
+        } catch {
+          /* its commands go unnoted */
+        }
+      }
+    }
+    const sidsLive = new Set<number>();
+    for (const i of table.values()) sidsLive.add(i.sid);
+    // Leaders, the commands' noted shells, and the chat ids each unit answers to.
+    const leaderOf = new Map<number, string>();
+    const tagged = new Map<string, string>();
+    for (const [id, u] of this.units) {
+      const lead = table.get(u.reg.pid);
+      const own = (i: ProcInfo) => u.reg.startedAt === undefined || Math.abs(i.start - u.reg.startedAt) <= START_SLACK_MS;
+      if (lead && own(lead)) {
+        leaderOf.set(lead.pid, id);
+        this.addSid(u, lead.sid);
+      } else if (!lead && !u.seen) {
+        // Gone before any scan saw it: every unit is started in a session of its own, so what it left (its background
+        // processes, adopted by launchd) still holds its pid as their session.
+        this.addSid(u, u.reg.pid);
+      }
+      u.seen = true;
+      for (const t of u.reg.tags ?? []) if (t) tagged.set(t, id);
+      let notes: SessionNote[] = [];
+      try {
+        notes = u.reg.sessions?.() ?? [];
+      } catch {
+        /* none this scan */
+      }
+      for (const n of notes) {
+        const shell = table.get(n.pid);
+        if (shell && shell.start <= n.at + START_SLACK_MS && shell.start >= n.at - NOTE_AFTER_START_MS) {
+          // The command's shell, still running: the unit's, and so is its session.
+          leaderOf.set(shell.pid, id);
+          this.addSid(u, shell.sid);
+        } else if (!shell && sidsLive.has(n.pid)) {
+          // Its shell is gone; what it left still holds its session.
+          this.addSid(u, n.pid);
+        } else {
+          // Nothing of it is left, or its pid is another process's now.
+          u.reg.forget?.(n.pid);
+        }
+      }
+    }
+    const sidOwner = new Map<number, string>();
+    for (const [id, u] of this.units) for (const s of u.sids) if (!sidOwner.has(s)) sidOwner.set(s, id);
+    const live = new Set<string>();
+    for (const i of table.values()) live.add(key(i.pid, i.start));
+    for (const k of this.tagsOf.keys()) if (!live.has(k)) this.tagsOf.delete(k);
+    for (const k of this.spared) if (!live.has(k)) this.spared.delete(k);
+    // Environment tags, read once per process, and only of one no leader or session claims.
+    const tagsOf = (i: ProcInfo): string[] => {
+      if (!tagged.size) return [];
+      const k = key(i.pid, i.start);
+      let t = this.tagsOf.get(k);
+      if (!t) {
+        const env = r.env(i.pid, TAG_KEYS);
+        t = env ? TAG_KEYS.map((n) => env[n]).filter((v): v is string => !!v) : [];
+        this.tagsOf.set(k, t);
+      }
+      return t;
+    };
+    // Each process's unit: its own leadership, its session, its tag, else its parent's.
+    const owner = new Map<number, string | null>();
+    const ownerOf = (pid: number, depth = 0): string | null => {
+      if (owner.has(pid)) return owner.get(pid)!;
+      const i = table.get(pid);
+      if (!i || depth > 256) return null;
+      owner.set(pid, null);
+      let id = leaderOf.get(pid) ?? sidOwner.get(i.sid) ?? null;
+      if (!id) for (const t of tagsOf(i)) if ((id = tagged.get(t) ?? null)) break;
+      if (!id && i.ppid > 1) id = ownerOf(i.ppid, depth + 1);
+      owner.set(pid, id);
+      return id;
+    };
+    const seenSids = new Map<string, Set<number>>();
+    for (const i of table.values()) {
+      const id = ownerOf(i.pid);
+      if (!id) continue;
+      const u = this.units.get(id)!;
+      this.addSid(u, i.sid);
+      (seenSids.get(id) ?? seenSids.set(id, new Set()).get(id)!).add(i.sid);
+      const m = u.members.get(i.pid);
+      if (m && m.start === i.start) {
+        m.ppid = i.ppid;
+        m.sid = i.sid;
+        continue;
+      }
+      // New: one that started since the last scan counts all its CPU; one there before (the limit just came on,
+      // a server restart, a late find) counts from now.
+      const cpu = r.cpuNs(i.pid);
+      if (cpu === null) continue;
+      const fresh = prevScan !== null && i.start >= prevScan;
+      u.members.set(i.pid, { pid: i.pid, start: i.start, ppid: i.ppid, sid: i.sid, last: fresh ? 0 : cpu, depth: 0 });
+    }
+    // A session no live process holds any more is forgotten.
+    for (const [id, u] of this.units) {
+      const seen = seenSids.get(id) ?? new Set();
+      for (const s of u.sids) if (!seen.has(s)) u.sids.delete(s);
+      for (const m of u.members.values()) m.depth = this.depthOf(u, m);
+    }
+  }
+  private addSid(u: Unit, sid: number): void {
+    // Never the server's own session, nor launchd's.
+    if (sid > 1 && sid !== this.selfSid) u.sids.add(sid);
+  }
+
+  private depthOf(u: Unit, m: Member): number {
+    let d = 0;
+    let p = u.members.get(m.ppid);
+    while (p && d < 256) {
+      d++;
+      p = u.members.get(p.ppid);
+    }
+    return d;
+  }
+
+  // ---- measuring -------------------------------------------------------------------------------------
+
+  /** Each unit's CPU since the last tick. A member that is gone was reaped: by a member parent, whose reaped
+      children's time takes its total (so it isn't counted twice), or by someone else (launchd, the server), and then
+      what it used since the last reading is lost (at most a tick). */
+  private measure(): void {
+    const r = this.d.reader;
+    for (const u of this.units.values()) {
+      u.used = 0;
+      const now = new Map<number, number>();
+      const gone: Member[] = [];
+      for (const m of u.members.values()) {
+        const v = r.cpuNs(m.pid);
+        if (v === null) gone.push(m);
+        else now.set(m.pid, v);
+      }
+      for (const g of gone) {
+        u.members.delete(g.pid);
+        this.ours.delete(g.pid);
+        const parent = u.members.get(g.ppid);
+        if (parent && now.has(parent.pid)) parent.last += g.last;
+      }
+      for (const [pid, v] of now) {
+        const m = u.members.get(pid)!;
+        if (v > m.last) u.used += v - m.last;
+        m.last = v;
+      }
+    }
+  }
+
+  // ---- signals ---------------------------------------------------------------------------------------
+
+  private apply(want: Record<UnitKind, boolean>, now: number): void {
+    for (const kind of ["landing", "agent"] as const) {
+      if (want[kind]) this.pauseKind(kind, now);
+      else if (this.stoppedSince[kind] !== null || [...this.ours.values()].some((o) => o.kind === kind)) {
+        this.cont([...this.ours].filter(([, o]) => o.kind === kind).map(([pid]) => pid));
+        this.stoppedSince[kind] = null;
+      }
+    }
+    if (this.ours.size) this.lastPaused = now;
+    else if (this.persisted.size && now - this.lastPaused >= CLEAR_AFTER_MS) this.persist([]);
+  }
+
+  private pauseKind(kind: UnitKind, now: number): void {
+    const add: { m: Member; unit: string }[] = [];
+    for (const [id, u] of this.units) {
+      if (u.reg.kind !== kind) continue;
+      for (const m of u.members.values()) if (!this.ours.has(m.pid) && !this.spared.has(key(m.pid, m.start))) add.push({ m, unit: id });
+    }
+    this.stoppedSince[kind] ??= now;
+    if (!add.length) return;
+    // Parents before children: a stopped group never loses its leader while it is stopped.
+    add.sort((a, b) => a.m.depth - b.m.depth);
+    const r = this.d.reader;
+    const go: { m: Member; unit: string }[] = [];
+    for (const a of add) {
+      const i = r.info(a.m.pid);
+      // Gone, another process on its pid, traced, or already stopped by someone else: left alone.
+      if (!i || i.start !== a.m.start || i.zombie || i.traced || i.stopped) continue;
+      go.push(a);
+    }
+    if (!go.length) return;
+    // The paused set reaches its file before the first SIGSTOP: a server killed now leaves nothing stopped for good.
+    if (go.some((a) => !this.persisted.has(key(a.m.pid, a.m.start)))) {
+      const all = new Map(this.persisted);
+      for (const a of go) all.set(key(a.m.pid, a.m.start), { pid: a.m.pid, start: a.m.start });
+      if (!this.persist([...all.values()])) return;
+    }
+    for (const a of go) {
+      try {
+        r.kill(a.m.pid, "SIGSTOP");
+        this.ours.set(a.m.pid, { start: a.m.start, unit: a.unit, kind });
+      } catch {
+        /* gone */
+      }
+    }
+  }
+
+  /** SIGCONT to each of `pids` this throttler paused, children first. */
+  private cont(pids: number[]): void {
+    const depth = (pid: number) => {
+      const o = this.ours.get(pid);
+      return o ? (this.units.get(o.unit)?.members.get(pid)?.depth ?? 0) : 0;
+    };
+    for (const pid of [...pids].sort((a, b) => depth(b) - depth(a))) {
+      const o = this.ours.get(pid);
+      if (!o) continue;
+      this.ours.delete(pid);
+      // Another process on its pid now: not ours to signal.
+      if (this.d.reader.info(pid)?.start !== o.start) continue;
+      try {
+        this.d.reader.kill(pid, "SIGCONT");
+      } catch {
+        /* gone */
+      }
+    }
+  }
+
+  /** Write the paused set; false when the file can't be written (then nothing is paused). */
+  private persist(entries: PausedEntry[]): boolean {
+    try {
+      this.d.paused.write(entries);
+    } catch (err) {
+      this.d.log(`couldn't write the paused set (${err instanceof Error ? err.message : String(err)}): nothing paused`);
+      return false;
+    }
+    this.persisted.clear();
+    for (const e of entries) this.persisted.set(key(e.pid, e.start), e);
+    return true;
+  }
+}
+
+/**
+ * At a server's start: every process the paused set's file names that is still that process (same pid and start
+ * time) is continued, newest first (children before their parents), then the file is cleared. What it continued.
+ */
+export function resumeRecorded(reader: Pick<ProcReader, "info" | "kill">, store: PausedStore): number[] {
+  let entries: PausedEntry[];
+  try {
+    entries = store.read();
+  } catch {
+    return [];
+  }
+  if (!entries.length) return [];
+  const done: number[] = [];
+  for (const e of [...entries].sort((a, b) => b.start - a.start)) {
+    const i = reader.info(e.pid);
+    if (!i || i.start !== e.start) continue;
+    try {
+      reader.kill(e.pid, "SIGCONT");
+      done.push(e.pid);
+    } catch {
+      /* gone */
+    }
+  }
+  try {
+    store.write([]);
+  } catch {
+    /* tried */
+  }
+  return done;
+}

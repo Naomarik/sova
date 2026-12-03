@@ -637,6 +637,7 @@
     "POST /api/transport/:tid/retry": {"need":"full","is":"command","ids":["transport.retry"]},
     "POST /api/updates/apply": {"need":"full","is":"opted-out"},
     "POST /api/updates/check": {"need":"full","is":"opted-out"},
+    "POST /api/updates/releases": {"need":"full","is":"opted-out"},
     "POST /api/updates/restart": {"need":"full","is":"command","ids":["server.restart"]},
     "POST /api/upload": {"need":"sessions","is":"page-plumbing"},
     "POST /api/usage/prices/refresh": {"need":"admin","is":"command","ids":["usage.prices.refresh"]},

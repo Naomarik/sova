@@ -182,3 +182,19 @@ test("a held release that is withdrawn: the dot shows, nothing moves on its own,
   assert.equal(x.launched[0]!.installRef, "v0.6.0");
   assert.deepEqual(readUpdatesFile(x.file).source, { kind: "release", tag: "v0.6.0" });
 });
+
+test("a held release withdrawn while it runs, the newest one left older: the dot shows, but no move is offered or applied", async () => {
+  const x = rig({ at: "v0.6.0" });
+  await x.m.saveSettings({ source: { kind: "release", tag: "v0.6.0" } });
+  withdraw(x.r, "v0.6.0", "it lost settings");
+  const c = await x.m.check();
+  assert.equal(c.result?.state, "hold-withdrawn");
+  assert.equal(c.result?.state === "hold-withdrawn" && c.result.target, null);
+  assert.equal((await x.m.state()).available, true, "the Settings dot");
+  await assert.rejects(x.m.apply({ target: x.r.sha["v0.5.0"]! }), refusal(409, /no update on offer/));
+  await assert.rejects(x.m.apply({ target: x.r.sha["v0.5.0"]!, goingBack: true }), refusal(409, /no update on offer/));
+  assert.equal(x.launched.length, 0);
+  // Choosing v0.5.0 under Update from is going back, with its own confirm.
+  await x.m.saveSettings({ source: { kind: "release", tag: "v0.5.0" } });
+  assert.equal((await x.m.check()).result?.state, "back");
+});

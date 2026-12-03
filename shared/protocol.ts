@@ -6411,7 +6411,7 @@ export interface UpdateRelease {
   sha: string;
   /** "2026-10-14", from its CHANGELOG.md heading, else its tag's date; null when neither says. */
   date: string | null;
-  /** The newest numbered release in Sova's repository (withdrawn or not). */
+  /** The newest numbered release in Sova's repository that isn't withdrawn. */
   newest: boolean;
   /** The release this copy runs now. */
   running: boolean;
@@ -6507,7 +6507,8 @@ export type UpdateCheckResult =
       included). Offered on installed copies only. `predates`: the target's code doesn't know "A specific release". */
   | { state: "back"; target: UpdateTarget; leaving: string[]; predates: boolean; message: string }
   /** The held release was withdrawn: told so with the reason, and offered `target`, the newest release that isn't (null when
-      none, or it runs already). Moving there moves the hold with it. Never automatic. */
+      none, it runs already, or it is older than what runs: going back is chosen under Update from, behind its own confirm).
+      Moving there moves the hold with it. Never automatic. */
   | { state: "hold-withdrawn"; tag: string; why: string; at: string; target: UpdateTarget | null; message: string }
   | { state: "ahead"; message: string }
   | { state: "diverged"; target: UpdateTarget; message: string }

@@ -128,6 +128,23 @@ test("a held release that was withdrawn: said with its reason, and the newest re
   assert.equal(w3.message, "v0.4.0 was withdrawn: it lost settings. You run v0.5.0, the newest release; choose it under Update from to hold it.");
 });
 
+test("a held release withdrawn while it runs: the newest one left is older, so it isn't offered as a move; the newest mark skips withdrawn releases", async () => {
+  const r = world(6);
+  withdraw(r, "v0.6.0", "it lost settings");
+  const copy = r.clone("on6", { ref: "v0.6.0", depth: 1 });
+  const w = await held(r, copy, "v0.6.0", "installer", upgradeFlags(installed(false)));
+  assert.equal(w.state, "hold-withdrawn");
+  if (w.state !== "hold-withdrawn") return;
+  assert.equal(w.target, null, "going back is chosen under Update from, behind its own confirm");
+  assert.equal(w.message, "v0.6.0 was withdrawn: it lost settings. v0.5.0 is the newest release that isn't; choose it under Update from to go back to it.");
+
+  const git = gitIn(copy);
+  const refs = await fetchReleases(git, r.url);
+  const list = await listReleases({ git, repo: r.url, refs, flags: null, head: r.sha["v0.6.0"]!, baseVersion: "v0.6.0", held: null });
+  assert.deepEqual(list.filter((x) => x.newest).map((x) => x.tag), ["v0.5.0"]);
+  assert.equal(list[0]!.date, "2026-09-06", "dated from the newest release's changelog, withdrawn or not");
+});
+
 test("holding a release the repository doesn't have fails the check, saying so", async () => {
   const r = world(2);
   const copy = r.clone("c", { ref: "v0.2.0", depth: 1 });

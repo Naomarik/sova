@@ -107,8 +107,9 @@ export interface ListInput {
 /** The newest LIST_SIZE releases this copy's upgrade can install, newest first, marked; the held one after them when it isn't among them. */
 export async function listReleases(i: ListInput): Promise<UpdateRelease[]> {
   const all = releasesOf(i.refs);
-  const newest = all[0]?.[0] ?? null;
-  const dates = await releaseDates(i.git, newest ? i.refs.get(`refs/tags/${newest}`)! : null);
+  // The newest mark is the newest release that isn't withdrawn; the dates come from the newest release's changelog.
+  const newest = all.find(([t]) => !isWithdrawn(i.refs, t))?.[0] ?? null;
+  const dates = await releaseDates(i.git, all[0]?.[1] ?? null);
   const web = githubWebOf(i.repo);
   const entry = async (tag: string, sha: string): Promise<UpdateRelease> =>
     markRelease(
@@ -191,8 +192,20 @@ export async function checkHeldRelease(input: CheckInput & { flags: string[] | n
       }
     }
     const runs = !!move && move[1] === head;
-    const target = move && !runs ? await targetOf(git, repo, move[0], move[1]) : null;
-    const next = target ? `${target.label} is the newest release you can move to.` : runs ? `You run ${move![0]}, the newest release; choose it under Update from to hold it.` : "There's no other release to move to yet.";
+    // Only a move forward is offered here: going back to it is chosen under Update from, behind going back's own confirm.
+    let older = false;
+    if (move && !runs) {
+      const base = (await describeRunning(git, refs)).baseVersion;
+      older = (await isAncestor(move[1], head)) || (!!base && compareVersions(move[0], base) <= 0);
+    }
+    const target = move && !runs && !older ? await targetOf(git, repo, move[0], move[1]) : null;
+    const next = target
+      ? `${target.label} is the newest release you can move to.`
+      : runs
+        ? `You run ${move![0]}, the newest release; choose it under Update from to hold it.`
+        : older
+          ? `${move![0]} is the newest release that isn't; choose it under Update from to go back to it.`
+          : "There's no other release to move to yet.";
     return { result: { state: "hold-withdrawn", tag, why: w.why, at: w.at, target, message: `${tag} was withdrawn: ${w.why}. ${next}` }, refs };
   }
 

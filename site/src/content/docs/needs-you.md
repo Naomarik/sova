@@ -5,7 +5,7 @@ group: Features
 order: 11
 ---
 
-**Needs you** sits at the top of the session list, above Recent. It lists the sessions that are blocked on you right now and, under them, the ones that may be waiting on you. With phone notifications on, the blockers reach your lock screen too, even with Sova closed. Neither one makes a model call or costs tokens of its own. The guesses in the softer group come from the short check Sova runs on each finished turn.
+**Needs you** sits at the top of the session list, above Recent. It starts collapsed to its heading, which says how many rows it holds: open it to see them. It lists the sessions that are blocked on you right now and, under them, the ones that may be waiting on you. With phone notifications on, the blockers reach your lock screen too, even with Sova closed. Neither one makes a model call or costs tokens of its own. The guesses in the softer group come from the short check Sova runs on each finished turn.
 
 ## What counts as needing you
 
@@ -33,13 +33,13 @@ A subagent you killed yourself isn't listed. A server restart ends no subagent, 
 ## How the list reads
 
 - **One row per session**, newest first within each group, however many things it's waiting on.
-- **Every row reads the same**, whatever it is about, in two lines: the project's or folder's name with a state word, then the title (the session's, or what the item is, such as "Deploy failed"). The reason ("3 open questions in al_3 Autonomy settings", "Waiting on a dialog.", "429 rate limited") is hover text on the row, with every reason it has. On a phone, open the row to see why. Two projects with the same name are told apart by a bit of their folder path.
-- **The whole row is one link.** The buttons on a row are the **×** on a chat's row (see [Dismiss](#dismiss)), **Merge Branch** on a proposed playbook run and **Cancel** on an act the Overseer holds; pressing one doesn't navigate.
+- **Every row reads the same**, whatever it is about, on one slim line: the title first (the session's, or what the item is, such as "Deploy failed"), cut short when it doesn't fit, then the project's or folder's name, muted, at the right. A row carries no colored state word; a screen reader still hears what kind of row it is ("Question", "Failed", "Running"). The reason ("3 open questions in al_3 Autonomy settings", "Waiting on a dialog.", "429 rate limited") is hover text on the row, with every reason it has. On a phone, open the row to see why. Two projects with the same name are told apart by a bit of their folder path.
+- **The whole row is one link.** The buttons on a row are the **×** on a chat's row (see [Dismiss](#dismiss)), **Merge Branch** on a proposed playbook run and **Cancel** on an act the Overseer holds, on a line of their own under the title; pressing one doesn't navigate.
 - **A shortcut, not a place.** A row here has none of a session row's marks, menu or dragging. Every session listed here is still in its usual place: Folders or the Archive, its group, and Recent when it moved lately. A row goes when the thing it waits on is done, or when you dismiss it.
-- **Only while it has rows.** An empty list isn't shown at all, so the list appearing is the signal. You can collapse it; a search opens it again so every hit shows.
+- **Only while it has rows.** An empty list isn't shown at all, so the list appearing is the signal. Open it and it stays open in that tab, through a reload, until you collapse it again; a search opens it so every hit shows.
 - **Refreshed every 10 seconds** while the tab is visible, and at once when you come back to it.
 
-Organization sessions wait in the Organizations section's own Needs you, not in this one. The Overseer counts them too, so its "need you" number can be higher than this list's.
+Organization sessions wait in the Organizations section's own Needs you, not in this one. Its rows read the same slim way. The Overseer counts them too, so its "need you" number can be higher than this list's.
 
 ## Dismiss
 

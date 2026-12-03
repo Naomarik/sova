@@ -104,11 +104,11 @@ test("shown: at least one row, and proactivity known and not Off", () => {
   for (const [p, n, want] of cases) assert.equal(needsYouShown(p, n), want, `${p} with ${n} rows`);
 });
 
-test("open by default; only a stored collapse closes it, and a search forces it open", () => {
-  assert.equal(storedNeedsYouOpen(null), true, "never touched: open");
-  assert.equal(storedNeedsYouOpen("1"), true);
-  assert.equal(storedNeedsYouOpen("0"), false, "the user collapsed it in this tab");
-  assert.equal(storedNeedsYouOpen("garbage"), true, "anything else reads as open");
+test("collapsed by default; only a stored open opens it, and a search forces it open", () => {
+  assert.equal(storedNeedsYouOpen(null), false, "never touched: collapsed");
+  assert.equal(storedNeedsYouOpen("1"), true, "the user opened it in this tab");
+  assert.equal(storedNeedsYouOpen("0"), false, "the user collapsed it again");
+  assert.equal(storedNeedsYouOpen("garbage"), false, "anything else reads as collapsed");
   assert.equal(needsYouOpen({ stored: false, searching: true }), true);
   assert.equal(needsYouOpen({ stored: false, searching: false }), false);
   assert.equal(needsYouOpen({ stored: true, searching: false }), true);

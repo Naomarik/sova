@@ -250,7 +250,7 @@ describe("a session row's glyph", () => {
     assert.equal(dash(contextArc({ tokens: 1, window: 2 }, ROW_ARC), ROW_CIRCUMFERENCE), "21.68 57.81");
   });
   test("its number: 12.5px for one digit, 10.5 for two, 8 for 99+", () => {
-    assert.deepEqual([1, 9, 10, 99, 100].map(rowCountSize), [12.5, 12.5, 10.5, 10.5, 8]);
+    assert.deepEqual([1, 9, 10, 99, 100].map(rowCountSize), [9.2, 9.2, 7.56, 7.56, 6.05]);
   });
   test("its words: the context clause, then the open questions; empty with neither", () => {
     const ctx = { tokens: 48_000, window: 200_000 };

@@ -35,8 +35,8 @@
   stroke-width: 4px;
 }
 
-/* A row's glyph: 22px in the title line, one unit a pixel. The number is as large as the ring's
-   inside allows; the ring is thinner than the composer's so it gets the room. An empty one keeps
+/* A row's glyph: 22px in the title line, one unit a pixel. The number keeps the composer glyph's
+   proportion to its ring (rowCountSize), so both read alike. An empty one keeps
    its box, so titles line up. */
 .row-glyph { flex: none; display: inline-block; width: 22px; height: 22px; line-height: 0; }
 .row-glyph svg { display: block; width: 22px; height: 22px; overflow: visible; }
@@ -49,8 +49,7 @@
 .row-glyph-count {
   fill: var(--color-ink);
   font-family: var(--font-body);
-  font-weight: var(--fw-display);
+  font-weight: 700; /* the composer glyph's own */
   text-anchor: middle;
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.02em;
 }

@@ -73,8 +73,9 @@ export const ROW_R = 9.2;
 export const ROW_CIRCUMFERENCE = 2 * Math.PI * ROW_R;
 export const ROW_ARC = ROW_CIRCUMFERENCE * 0.75;
 
-/** The row glyph's number size in px: 12.5 for one digit, 10.5 for two, 8 for "99+". */
-export const rowCountSize = (n: number): number => (n > 99 ? 8 : n >= 10 ? 10.5 : 12.5);
+/** The row glyph's number size in px: the composer glyph's number at the row ring's scale (its size
+    × ROW_R / RING_R), so both read alike: 9.2 for one digit, 7.56 for two, 6.05 for "99+". */
+export const rowCountSize = (n: number): number => Math.round((countSize(n) * ROW_R) / RING_R * 100) / 100;
 
 /** The row glyph's words, for its title and accessible name: "Context: 24% used, as of the last reply · 4 open questions"; "" with neither. */
 export function rowGlyphLabel(ctx: ContextInfo | null | undefined, questions: number): string {

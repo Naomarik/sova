@@ -37,6 +37,7 @@ import { createProjectSettings, ProjectAllSettings, ProjectSettingsChanges, Proj
 import { ActivityCard, createProjectOverseer, IdeasCard, type ItemSendForm, OverseerHeadActions, OverseerNotices, OverseerSettings, type ProjectOverseer, TodosCard } from "./ProjectOverseerPanel";
 import { Banner, Icon } from "./ui";
 import { createSetupPoll, SetupProposalBanner } from "./SetupChat";
+import type { SessionRowActions } from "../lib/session-row-actions";
 import "../orgs.css";
 import "../projects.css";
 
@@ -110,6 +111,8 @@ export function ProjectPage(props: {
   sessions?: () => readonly SessionSummary[] | undefined;
   /** The attention digest App holds: the Sessions tab's Needs you is the sidebar's own rule over it. */
   attention?: () => AttentionDigest | undefined;
+  /** The Sessions tab's row controls: Session details beside this page, the session list's refresh. */
+  rowActions?: SessionRowActions;
 }) {
   const projectId = props.project.id;
   const project = () => props.project;
@@ -369,7 +372,7 @@ export function ProjectPage(props: {
                 />
               )}
             </Show>
-            <SessionsTab po={po} archived={!!archived()} sessions={props.sessions} attention={props.attention} />
+            <SessionsTab po={po} archived={!!archived()} sessions={props.sessions} attention={props.attention} rowActions={props.rowActions} />
           </Match>
           <Match when={tab() === "backlog"}>
             <div class="project-tab-head">

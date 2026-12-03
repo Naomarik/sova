@@ -598,8 +598,11 @@ with the `check` symbol, never counted as ready), and the branches are counted a
   The line ends with the **context ring** (§chat/context-window): a 12px ring whose arc is the share of the window
   the last reply left filled, `.context-warn` at ≥80% and `.context-error` at ≥95% — the same
   `contextStep` the head's gauge uses, so a row and the session it opens step together. Its
-  `title` is the head's exact sentence. It and the session pane's worker ring are the only
-  places in the product where the context fill is a shape instead of a number, and
+  `title` is the head's exact sentence. It, the session pane's worker ring, and the context arc of
+  the waiting glyph (the composer's badge, §chat.composer/waiting-badge, and the title glyph on
+  the Agents board's and a project Sessions tab's rows, §app.insights/team-cards,
+  §app.project-overseer/sessions-list) are the only places in the product where the context fill
+  is a shape instead of a number, and
   §chat.context-window/sidebar-ring writes that exception down.
 - **No assessment line.** Session rows display no spec assessment observations; the ordinary
   row anatomy and geometry apply without an assessment-line exception.

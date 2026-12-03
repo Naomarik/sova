@@ -462,12 +462,13 @@
       "src/App.tsx",
       "src/lib/api.ts",
       "src/lib/agents-feed.ts",
-      "src/lib/agents-feed.test.ts"
+      "src/lib/agents-feed.test.ts",
+      "src/components/SessionList.tsx"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-10-25T20:41Z",
-      "source": "pi-session:5e21b0e4-1ae9-4f78-a787-4425529986b0#90d2ad0b"
+      "at": "2026-12-03T09:42Z",
+      "source": "pi-session:bbe174f6-0b3d-4dad-9f3d-4f4853cba220#19917415"
     }
   },
   "§app.insights/sidebar-foot": {
@@ -527,9 +528,9 @@
       "server/landed-branch-agreement.integration.test.ts"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-11-09T00:21Z",
-      "source": "pi-session:01a1b2f4-86c6-73d4-9fe9-b847b27035f9#e2a66e41"
+      "by": "user",
+      "at": "2026-12-03T09:42Z",
+      "source": "pi-session:bbe174f6-0b3d-4dad-9f3d-4f4853cba220#19917415"
     }
   },
   "§app.insights/summary-sections": {
@@ -579,12 +580,19 @@
       "src/lib/session-row-menu.snapshot.json",
       "src/lib/auto-title.ts",
       "src/lib/session-actions.ts",
-      "src/lib/auto-title.test.ts"
+      "src/lib/auto-title.test.ts",
+      "src/components/SessionList.tsx",
+      "src/components/session-list.css",
+      "src/components/SessionBoardRow.tsx",
+      "src/components/WaitingGlyph.tsx",
+      "src/waiting-glyph.css",
+      "src/lib/row-context.ts",
+      "src/lib/waiting.ts"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-11-18T22:28Z",
-      "source": "pi-session:ef5674c8-a3ed-4137-8353-bc5db57a35a1#44aed81b"
+      "at": "2026-12-03T16:32Z",
+      "source": "pi-session:bbe174f6-0b3d-4dad-9f3d-4f4853cba220#7ecbb1f5"
     }
   },
   "§app.insights/time-tab": {
@@ -987,8 +995,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-11-18T15:42Z",
-      "source": "pi-session:474ae9c8-46cb-4945-8a26-1bdd8831d08a#a0c49521"
+      "at": "2026-12-03T09:42Z",
+      "source": "pi-session:bbe174f6-0b3d-4dad-9f3d-4f4853cba220#19917415"
     }
   },
   "§app.insights/usage-refresh": {

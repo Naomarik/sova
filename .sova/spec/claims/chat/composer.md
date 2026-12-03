@@ -80,8 +80,8 @@ Stop), then the foot.
              accept="image/png,image/jpeg,image/gif,image/webp">
       <label class="visually-hidden" for="composer-input">Message</label>   <!-- shell mode: "Shell command" -->
       <div class="composer-field">
-        <!-- with an open alignment or option card: the waiting badge, at the box's left edge on its
-             last line (§chat.composer/waiting-badge) -->
+        <!-- with a context reading, an open alignment or an option card: the waiting badge, at the
+             box's left edge on its last line (§chat.composer/waiting-badge) -->
         <button class="waiting-badge" type="button" aria-haspopup="dialog" aria-label="…">…</button>
         <!-- in shell mode only (§chat.shell-mode/box): the marker, "!" or "!!", at the box's left;
              the box's edge in the caution tone, the placeholder "Run a command in {folder}…" -->
@@ -798,7 +798,7 @@ wait for the socket's own word.
 
 One small badge inside the message box, at its left edge and centred on the last text line, says
 what in this chat waits for your answer: its open alignments (§chat/alignment) and its open option
-cards. With one line it is centred on that line, beside the text; as the message grows to more
+cards; its arc says how full the chat's context window is. With one line it is centred on that line, beside the text; as the message grows to more
 lines it stays on the bottom one, next to Send, and never rides up with the first. It replaces
 the alignment chip and the Overseer's open-cards chip that used to sit in the
 run-status row, and it adds no row: the run-status row keeps only its other parts, and the box
@@ -808,10 +808,10 @@ wrapped message reads as one column beside it, at the 390px phone width too.
 ```html
 <div class="composer-field" data-waiting="">
   <button type="button" class="waiting-badge" aria-haspopup="dialog"
-          aria-label="3 questions open in 2 alignments, 1 card waiting — show what's waiting">
+          aria-label="Context: 40% used, as of the last reply · 3 questions open in 2 alignments, 1 card waiting — show what's waiting">
     <svg viewBox="-20 -22 40 42" aria-hidden="true">
       <circle r="14" class="waiting-badge-track" stroke-dasharray="65.97 87.96" transform="rotate(135)" />
-      <circle r="14" class="waiting-badge-progress" stroke-dasharray="26.39 87.96" transform="rotate(135)" />
+      <circle r="14" class="waiting-badge-progress" stroke-dasharray="26.39 87.96" transform="rotate(135)" />   <!-- the context arc: 40% of the ring -->
       <text class="waiting-badge-count" y="5">3</text>
       <circle class="waiting-badge-dot" cx="-3" cy="17" r="2" /><circle class="waiting-badge-dot" cx="3" cy="17" r="2" />
       <text class="waiting-badge-cards" y="-9">I</text>
@@ -823,9 +823,13 @@ wrapped message reads as one column beside it, at the 390px phone width too.
 
 - **Its size.** The glyph draws 30px wide and about 31px tall, so its number and numeral read at
   a glance; it still sits on the bottom text line and never makes the box taller.
-- **The ring.** A 270° arc open at the bottom: its track in border-strong (stroke 2.6 units), and over it in the
-  accent the share of questions decided, `decided / total` over the live (not dropped) questions
-  of the branch's open alignments, the counts the alignment rows show (§chat.alignment/chip).
+- **The ring.** A 270° arc open at the bottom: its track in the border colour (stroke 2.6 units), and over it in
+  muted ink, the sidebar context ring's own pair, the chat's **context arc**: the share of its context window the last reply left filled,
+  the reading the session head's gauge shows (§chat/context-window: the open chat's live fill),
+  in the warn tone from 80% and the error tone from 95%, the head's own steps. With no context
+  reading (the window unknown, no reply yet, or just compacted) it draws the track alone. The
+  share of questions decided is no longer on the badge; each alignment's meter in the dialog says
+  it (§chat.composer/waiting-dialog).
 - **The middle number** is the open (undecided) questions of those alignments, bold (weight
   700) at 14 units, 11.5 units for two digits; above 99 it reads "99+" at 9.2 units. Its
   baseline sits at 0.36 × its size below the centre.
@@ -837,21 +841,32 @@ wrapped message reads as one column beside it, at the 390px phone width too.
   (§chat.offers/card), whatever offer the project declared, and in the Overseer's chat any of its
   open cards (§app.overseer/confirm). It never depends on which offer a card is: there are no
   per-offer icons.
-- **Only option cards.** With option cards and no open alignment it shows the track and the
-  numeral alone: no progress, no number, no dots.
+- **Only option cards.** With option cards and no open alignment it shows the track, the context
+  arc and the numeral: no number, no dots.
+- **Nothing waiting.** On every chat with a context reading, also when nothing waits on you, when
+  alignment is off, and on the read-only view of a chat open in a TUI, the badge is there: the ring
+  and the context arc alone, no number, no dots, no numeral; a press opens the dialog, which says
+  nothing is waiting in this chat.
 - **Nothing undecided.** With open alignments whose questions are all decided (or which have none)
-  and no option card, the badge fades: muted ink, the progress drawn in the track's colour, at low
-  opacity; it still opens the dialog. With no open alignment and no option card it is not there,
-  and the text starts at the box's own padding again.
-- **Its name.** The accessible name says the counts in words: "{q} questions open in {n}
-  alignments, {c} cards waiting — show what's waiting" (1: "question", "alignment", "card";
-  parts with nothing in them are left out, "1 card waiting — show what's waiting"; faded: "All
-  questions decided in 1 alignment — show what's waiting", or "1 alignment open — show what's
-  waiting" when it has no questions). It is a button with a 44px target,
-  never inside the textarea's own text; the ring is `aria-hidden`.
+  and no option card, the badge fades: its track and dots in muted ink at low opacity, and no
+  number (never a "0"); the context arc stays at full strength in its muted ink, a step above the
+  faded track, as the one reading a faded badge still carries, and an arc in the warn or
+  error tone keeps that tone. Hover and focus bring it back to full strength. It still opens the
+  dialog. With no context reading, no open alignment and no option card
+  it is not there, and the text starts at the box's own padding again.
+- **Its name.** The accessible name, and its hover text (the name without " — show what's
+  waiting"), say the context and the counts in words: "Context: {n}% used, as of the last reply · {q} questions open in {n} alignments, {c}
+  cards waiting — show what's waiting" ({n}% as the head words it, "<1%" under 1%; the context
+  part left out with no reading; 1: "question", "alignment", "card"; parts with nothing in them
+  are left out, "1 card waiting — show what's waiting"; faded: "All questions decided in 1
+  alignment — show what's waiting", or "1 alignment open — show what's waiting" when it has no
+  questions; nothing waiting: the context part alone, "Context: {n}% used, as of the last reply —
+  show what's waiting", and with no reading either, "Nothing waiting — show what's waiting"). It is a button with a 44px target, never inside the textarea's own text; the ring is
+  `aria-hidden`.
 - **Clicking it** opens the Waiting on you dialog (§chat.composer/waiting-dialog).
-- The counts follow the transcript as it streams, as the alignment counts do, and the option
-  cards follow the session's cards as Sova reads them.
+- The counts follow the transcript as it streams, as the alignment counts do, the option
+  cards follow the session's cards as Sova reads them, and the arc follows the chat's context
+  reading as the head's gauge does.
 
 ## §chat.composer/waiting-dialog — The Waiting on you dialog
 
@@ -880,7 +895,9 @@ It holds two groups, each a list of bordered cards, and leaves out a group with 
 Option cards come first, newest first; alignments in the order the chip's menu listed them, those
 with an open question first, each group the last touched first. While the dialog is open its
 counts and cards follow the chat; once nothing is left in it, it says "Nothing is waiting on you
-in this chat." with the close button.
+in this chat." with the close button. Opened from a badge that shows only the context arc (nothing
+waits), it says the same from the start: "Nothing is waiting on you in this chat.", with the close
+button. With no item its title has no count: "Waiting on you".
 
 ## §chat.composer/worktrees-control — The worktrees control and its modal
 
@@ -1090,12 +1107,13 @@ words in its hover; how far it can lag is §app.session-list/content-rules "Row 
 
 Everywhere Land appears (the composer's Worktrees modal, §chat.composer/worktrees-control, the
 session pane's Worktrees rows, §chat.worktrees/pane, the Merge Queue tab, §app.merge-queue/view, and
-the project page's Sessions rows, §app.project-overseer/sessions-list, whose Land has no ▾ menu)
+the project page's Sessions rows, §app.project-overseer/sessions-list, and the Agents board's rows,
+§app.insights/team-cards, whose Land has no ▾ menu)
 the button reads **Land**, a compact button with its ▾ menu as a narrow tab beside it, and pressing
 it queues nothing: it replaces the row's actions with a confirmation, right-aligned under the row:
 "Land {branch}?", then, from a chat's rows (the modal and the pane), "{n} commits go to {project}'s
 merge queue; {target} moves once checks pass.", {project} being the branch's place
-(§chat.worktrees/place); on the project's own Merge Queue and Sessions tabs, "{n} commits go to the merge queue;
+(§chat.worktrees/place); on the project's own Merge Queue and Sessions tabs and on an Agents board row, "{n} commits go to the merge queue;
 {target} moves once checks pass.". Under it, **Not Yet** on the left and **Land {n} Commits**
 rightmost. One commit reads "1 commit goes" and **Land 1 Commit**; a row whose count isn't known
 reads "Its commits go" and **Land Branch**; a Drafts to land row reads "{n} spec drafts go"

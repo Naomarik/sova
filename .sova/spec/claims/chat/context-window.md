@@ -21,7 +21,12 @@ the top step by a glyph too, so it never rests on hue alone.
 
 **A ring is a bar**, and the rule above says the context readout is never one standing alone.
 Two list rows get one alone anyway: the session row (§app/session-list, line 3) and the
-session pane's worker row (§app.subagents-pane/worker-rows, line 1). The heads borrow the same
+session pane's worker row (§app.subagents-pane/worker-rows, line 1). The Agents board's rows
+(§app.insights/team-cards) and a project Sessions tab's rows (§app.project-overseer/sessions-list)
+no longer draw this ring on their facts line: their context is the arc of the title glyph, the
+composer's waiting glyph (§chat.composer/waiting-badge), which steps, hides and words its
+reading by the same rules (no arc without a window or right after a compaction; the hover
+"Context: {n}% used, as of the last reply"). The heads borrow the same
 ring but never alone: the session heads put the token count beside it
 (§chat.context-window/markup), and the session pane's view head the percent in words
 (§app.subagents-pane/transcript-view). This is the exception, stated once, with what buys it,
@@ -55,7 +60,8 @@ and it covers exactly those rows:
 | Just compacted (`null` after a compaction row) | **No ring.** An empty ring would read as 0%, which is a claim we can't make | The head, in words: "compacted" |
 | No reply yet (`null`, no compaction) | **No ring.** Nothing has filled anything | The transcript's empty state, "Nothing sent yet" |
 
-In all three the meta line simply ends after the model, and the line's right edge is empty.
+In all three the meta line simply ends after the model, and the line's right edge is empty; on a
+board or Sessions tab row the title glyph draws no arc.
 
 ## §chat.context-window/honesty — Honesty: what the row's number is, and isn't
 

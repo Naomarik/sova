@@ -1,8 +1,10 @@
-// Run: npx tsx --test src/lib/agents-board.test.ts
+// Run: pnpm test src/lib/agents-board.test.ts
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { AgentsInsight, LiveAgentSession, SessionSummary, TeamInfo, WorktreeStatus } from "../../shared/protocol";
 import {
+  type BoardState,
+  boardBranches,
   boardGroups,
   boardRows,
   boardState,
@@ -11,12 +13,11 @@ import {
   hasUnmerged,
   inDefaultScope,
   matchesSearch,
+  latestLanded,
   money,
-  orderTrees,
+  pageGroups,
   passesFilter,
   rateCell,
-  rowDetail,
-  rowHasDetail,
   rateReader,
   rowRates,
   sameRateCell,
@@ -26,12 +27,13 @@ import {
   totalsLine,
   workersChips,
   treeMerge,
-  treeTitle,
-  treeName,
   visibleRows,
+  whereLine,
+  workersFact,
   workersLine,
   worktreePathsKey,
 } from "./agents-board";
+import type { BranchStage, BranchState } from "./project-sessions";
 import { teamKey } from "./insights";
 import { encodeSessionTokens } from "../../shared/session-tokens-wire";
 
@@ -306,19 +308,15 @@ test("money: symbol first, two decimals, a sub-cent spend is not $0.00", () => {
   assert.equal(money(0), "$0.00");
 });
 
-test("worktrees: merged either way, unmerged in words when not, and plain words for what's unknown; never a count", () => {
+test("worktrees: merged either way, unmerged in words when not, and plain words for what's unknown", () => {
   assert.deepEqual(treeMerge(tree("/t", { merged: "ancestor" })).kind, "merged");
   const content = treeMerge(tree("/t", { merged: "content" }));
   assert.equal(content.kind === "merged" && content.text, "merged");
   assert.deepEqual(treeMerge(tree("/t", { merged: "no", ahead: 3, behind: 1 })), { kind: "unmerged", text: "unmerged", title: "Not merged into master." });
-  const title = treeTitle(tree("/t", { merged: "no", ahead: 3, behind: 1, added: 120, removed: 4, dirty: true }));
-  assert.equal(title, "feat/x · /t\nNot merged into master.\nUncommitted changes.");
-  assert.doesNotMatch(title, /\d+ ahead|behind|120|lines/, "no ahead/behind or line counts in the title");
   assert.deepEqual(treeMerge(tree("/t", { base: undefined })), { kind: "unknown", text: "no base" });
   assert.deepEqual(treeMerge({ path: "/t", source: "worker", exists: false }), { kind: "unknown", text: "gone" });
   assert.deepEqual(treeMerge(tree("/t", { error: "fatal" })), { kind: "unknown", text: "unreadable" });
-  assert.equal(treeName(tree("/t", { branch: undefined })), "detached");
-  assert.equal(treeName({ path: "/w/.worktrees/sova-x/", source: "session", exists: false }), "sova-x");
+  assert.equal(hasUnmerged([tree("/t", { merged: "no", exists: false })]), false, "a gone tree is not unmerged");
   assert.equal(worktreePathsKey(boardRows([sess("a"), sess("b")], undefined, noBusy)), "/s/a.jsonl,/s/b.jsonl");
 });
 
@@ -331,77 +329,134 @@ test("a team link finds its team by key or bare id", () => {
   assert.equal(teamForLink(data, "team_01.zzz"), null, "a key that names no live team");
 });
 
-test("the open row: what it's about and where it stands, never the same fact twice", () => {
-  const plain = boardRows([sess("a")], undefined, noBusy)[0]!;
-  const one = rowDetail(plain, [tree("/t")]);
-  assert.equal(rowHasDetail(one), true, "one clean tree gets its line: no column shows it any more");
-  assert.deepEqual(one.trees.map((t) => t.path), ["/t"]);
-  assert.equal(rowHasDetail(rowDetail(plain, undefined)), false, "trees not read yet");
-  assert.equal(rowHasDetail(rowDetail(plain, [])), false, "no tree, nothing else: no twist");
-  assert.deepEqual(rowDetail(plain, [tree("/m", { merged: "ancestor" }), tree("/u", { merged: "no" })]).trees.map((t) => t.path), ["/u", "/m"], "most useful first");
+// ---- groups, the where line, the facts ------------------------------------------------------------
 
-  const topics = boardRows([sess("b", { outlineTopics: 3 })], undefined, noBusy)[0]!;
-  assert.equal(rowDetail(topics, []).topics, true);
-  assert.equal(rowHasDetail(rowDetail(topics, [])), true, "topics known from the list count");
-  const noTopics = boardRows([sess("c", { outlineTopics: 0, outlineNow: "  " })], undefined, noBusy)[0]!;
-  assert.equal(rowHasDetail(rowDetail(noTopics, [])), false, "0 topics and a blank now line say nothing");
+const DAY = 86_400_000;
+const br = (stage: BranchStage, extra: Partial<BranchState> = {}): BranchState => ({ branch: `b-${stage}`, stage, word: stage, tone: "muted", ...extra });
 
-  const now = boardRows([sess("d", { outlineNow: "Wiring the dropdown" })], undefined, noBusy)[0]!;
-  assert.equal(rowDetail(now, []).now, "Wiring the dropdown");
-
-  // The reason already says the error: no second line for it.
-  const failed = boardRows([sess("e", { turnError: { message: "rate limit" } })], undefined, noBusy)[0]!;
-  const f = rowDetail(failed, []);
-  assert.equal(f.reason, "Last turn failed: rate limit");
-  assert.equal(f.error, null);
-
-  // Waiting on input wins the reason; the error and the question still get their own lines.
-  const both = boardRows(
-    [sess("g", { activity: { state: "needs-input" }, turnError: {}, align: { openDocs: 1, openQuestions: 1, questionDocs: 1, lead: { id: "al_2", title: "Dropdown" } } })],
-    undefined,
-    noBusy,
-  )[0]!;
-  const g = rowDetail(both, []);
-  assert.equal(g.reason, "Waiting on your input.");
-  assert.equal(g.error, "Last turn failed.");
-  assert.equal(g.questions, "1 open question in al_2 Dropdown");
-
-  // The questions are the reason: said once.
-  const asks = boardRows([sess("h", { align: { openDocs: 1, openQuestions: 2, questionDocs: 1, lead: { id: "al_2", title: "Dropdown" } } })], undefined, noBusy)[0]!;
-  const h = rowDetail(asks, []);
-  assert.equal(h.reason, "2 open questions in al_2 Dropdown. From code.");
-  assert.equal(h.questions, null);
-});
-
-test("groups: Needs you, Working, then the rest, each in the rows' own order; empty groups left out", () => {
-  const rows = [
-    { id: "w1", state: "working" },
-    { id: "i1", state: "idle" },
-    { id: "n1", state: "needs-you" },
-    { id: "a1", state: "archived" },
-    { id: "w2", state: "working" },
-  ] as const;
-  const groups = boardGroups(rows);
+test("groups: the board's own Needs you and Working, then the project page's rule over its branches; archived last", () => {
+  const STATES = ["needs-you", "working", "idle", "archived"] as const;
+  const STAGES: (BranchStage | null)[] = [null, "ready", "in-line", "checking", "stuck", "landed", "done", "other"];
+  for (const state of STATES)
+    for (const stage of STAGES)
+      for (const days of [0, 8]) {
+        const row = { id: "x", state, lastActive: NOW - days * DAY, branches: stage ? [br(stage)] : [] };
+        const [g] = boardGroups([row], NOW);
+        // The expected group, first rule that holds.
+        const want =
+          state === "archived"
+            ? "archived"
+            : state === "needs-you"
+              ? "needs-you"
+              : state === "working"
+                ? "working"
+                : stage && ["ready", "in-line", "checking", "stuck"].includes(stage)
+                  ? "ready"
+                  : stage === "landed" || stage === "done"
+                    ? "landed"
+                    : days >= 7
+                      ? "old"
+                      : "idle";
+        assert.equal(g?.key, want, `${state} ${stage} ${days}d`);
+      }
+  // Order and names: the project page's six, then Archived; each row once; counts in the project page's words.
+  const rows: { id: string; state: BoardState; lastActive: number; branches: BranchState[] }[] = [
+    { id: "arch", state: "archived", lastActive: NOW, branches: [] },
+    { id: "idle", state: "idle", lastActive: NOW, branches: [br("other")] },
+    { id: "landed", state: "idle", lastActive: NOW, branches: [br("landed")] },
+    { id: "old", state: "idle", lastActive: NOW - 9 * DAY, branches: [] },
+    { id: "ready", state: "idle", lastActive: NOW, branches: [br("ready")] },
+    { id: "line", state: "idle", lastActive: NOW - 1, branches: [br("in-line", { position: 2 })] },
+    { id: "work", state: "working", lastActive: NOW, branches: [br("ready")] },
+    { id: "need", state: "needs-you", lastActive: NOW, branches: [br("landed")] },
+  ];
+  const groups = boardGroups(rows, NOW);
   assert.deepEqual(
-    groups.map((g) => [g.key, g.label, g.rows.map((r) => r.id)]),
+    groups.map((g) => [g.key, g.name, g.count, g.items.map((r) => r.id)]),
     [
-      ["needs-you", "Needs you", ["n1"]],
-      ["working", "Working", ["w1", "w2"]],
-      ["idle", "Idle", ["i1", "a1"]],
+      ["needs-you", "Needs you", "1 waiting on you", ["need"]],
+      ["working", "Working", "1 session", ["work"]],
+      ["ready", "Ready to land", "1 ready · 1 in line", ["ready", "line"]],
+      ["idle", "Idle", "1 session", ["idle"]],
+      ["old", "Old", "1 idle for 7 days or more", ["old"]],
+      ["landed", "Landed", "1 session", ["landed"]],
+      ["archived", "Archived", "1 session", ["arch"]],
     ],
   );
-  // Every row lands in exactly one group.
-  assert.equal(groups.reduce((n, g) => n + g.rows.length, 0), rows.length);
-  // Only archived rows in the last group: it says so. One group: one entry, so the view shows no heading.
-  assert.deepEqual(boardGroups([{ state: "archived" }, { state: "archived" }]).map((g) => g.label), ["Archived"]);
-  assert.deepEqual(boardGroups([]), []);
+  assert.equal(groups.reduce((n, g) => n + g.items.length, 0), rows.length);
+  assert.deepEqual(boardGroups([], NOW), []);
 });
 
-test("workers line: working over total, or a plain count while none works, with the spend when known", () => {
-  assert.equal(workersLine({ working: 9, total: 21 }, 610.1), "9/21 working · $610.10");
+test("a board row's branches come from the session list alone: a ready one carries Land", () => {
+  const s = sess("a", {
+    branches: [{ path: "/w/x", branch: "feat/x", status: "active", exists: true, mergeServed: true, mergeProject: { target: "master", checks: "declared" } }],
+    readiness: { badge: "ready", since: 0, trees: [{ path: "/w/x", branch: "feat/x", state: "ready", reason: "Ready to land", landing: { state: "ready", commit: "abc" } }] },
+  } as never);
+  const [b] = boardBranches(s);
+  assert.deepEqual([b!.branch, b!.stage, b!.word, b!.land], ["feat/x", "ready", "Ready to land", { worktree: "/w/x", commit: "abc", target: "master" }]);
+  assert.deepEqual(boardRows([s], undefined, noBusy)[0]!.branches, [b]);
+  assert.deepEqual(boardBranches(sess("none")), [], "no branches tracked: none");
+});
+
+test("paging: the open groups share one page in order, Landed has its own, a pinned row always draws", () => {
+  const row = (id: string) => ({ session: { path: id } });
+  const g = (key: "needs-you" | "idle" | "landed", ids: string[]) => ({ key, name: key, count: "", items: ids.map(row) });
+  const groups = [g("needs-you", ["n1", "n2", "n3"]), g("idle", ["i1", "i2"]), g("landed", ["l1", "l2", "l3", "l4"])];
+  const ids = (p: ReturnType<typeof pageGroups<{ session: { path: string } }>>) => p.groups.map((x) => x.shown.map((r) => r.session.path));
+  const page = pageGroups(groups, { limit: 4, landed: 0 });
+  assert.deepEqual(ids(page), [["n1", "n2", "n3"], ["i1"], []]);
+  assert.equal(page.more, 1);
+  assert.deepEqual(page.groups.map((x) => x.items.length), [3, 2, 4], "each group keeps all its rows for its count");
+  assert.deepEqual(ids(pageGroups(groups, { limit: 50, landed: 2 })), [["n1", "n2", "n3"], ["i1", "i2"], ["l1", "l2"]]);
+  assert.equal(pageGroups(groups, { limit: 50, landed: 2 }).more, 0);
+  assert.deepEqual(ids(pageGroups(groups, { limit: 2, landed: 0, pinned: "i2" })), [["n1", "n2"], ["i2"], []]);
+  assert.deepEqual(ids(pageGroups(groups, { limit: 2, landed: 0, pinned: "l3" }))[2], ["l3"]);
+});
+
+test("the folded Landed line names the newest finished session, and when it landed if it did", () => {
+  const r = (title: string, branches: BranchState[]) => ({ session: sess(title, { title }), branches });
+  assert.deepEqual(latestLanded({ items: [r("A", [br("done"), br("landed", { landedAt: "2026-09-20T00:00:00Z" })])] }), { title: "A", landedAt: "2026-09-20T00:00:00Z" });
+  assert.deepEqual(latestLanded({ items: [r("B", [br("done")])] }), { title: "B" });
+  assert.equal(latestLanded({ items: [] }), undefined);
+  assert.equal(latestLanded(undefined), undefined);
+});
+
+test("where line: project, org · project, who started it, or no project and the folder", () => {
+  const folder = (p: string) => p.replace("/home/me", "~");
+  const project = (kind: "overseer" | "coding" | "folder", extra = {}) => ({ projectId: "p", projectName: "Sova", kind, ...extra });
+  const w = (extra: Partial<SessionSummary>) => whereLine({ cwd: "/home/me/notes", ...extra }, folder);
+  assert.equal(w({}), "No project · ~/notes");
+  assert.equal(w({ project: project("folder") }), "Sova");
+  assert.equal(w({ project: project("coding", { operator: true }) }), "Sova");
+  assert.equal(w({ project: project("coding") }), "Sova · started by the overseer");
+  assert.equal(w({ project: project("coding", { onboard: true }) }), "Sova · Project verbs playbook run");
+  assert.equal(w({ project: project("overseer") }), "Sova · overseer");
+  assert.equal(w({ project: project("folder"), folderOrg: { orgId: "o", orgName: "Acme", projectId: "p", projectName: "Sova" } }), "Acme · Sova");
+  assert.equal(w({ org: { orgId: "o", orgName: "Acme", projectName: "Site", kind: "gathering" } }), "Acme · Site");
+  assert.equal(w({ org: { orgId: "o", orgName: "Acme", kind: "other" } }), "Acme", "a workspace file no project claims: its org");
+  assert.equal(w({ org: { orgId: "o", orgName: "Acme", projectName: "Site", kind: "coding" } }), "Acme · Site · started by the overseer");
+  assert.equal(w({ org: { orgId: "o", orgName: "Acme", projectName: "Site", kind: "overseer" } }), "Acme · Site · overseer");
+});
+
+test("search also finds a session by its project's or org's name and the session list's branches", () => {
+  const [a] = boardRows(
+    [sess("a", { project: { projectId: "p", projectName: "Website", kind: "folder" }, folderOrg: { orgId: "o", orgName: "Acme" }, branches: [{ path: "/w/x", branch: "feat/hero", status: "active", exists: true }] })],
+    undefined,
+    noBusy,
+  );
+  assert.equal(matchesSearch(a!, "website", undefined), true);
+  assert.equal(matchesSearch(a!, "acme hero", undefined), true);
+  assert.equal(matchesSearch(a!, "acme login", undefined), false);
+});
+
+test("workers fact: active over total while any works, else the count; the spend after it when known", () => {
+  assert.deepEqual(workersFact({ working: 2, total: 5 }), { figure: "2/5", word: "workers active", spend: null });
+  assert.deepEqual(workersFact({ working: 0, total: 12 }, 16.3), { figure: "12", word: "workers", spend: "$16.30" });
+  assert.deepEqual(workersFact({ working: 1, total: 1 }), { figure: "1/1", word: "worker active", spend: null });
+  assert.deepEqual(workersFact({ working: 0, total: 0 }, 3), { figure: "", word: "", spend: "$3.00" }, "no worker counted any more: the spend alone");
+  assert.equal(workersFact({ working: 0, total: 0 }), null);
+  assert.equal(workersLine({ working: 9, total: 21 }, 610.1), "9/21 workers active · $610.10");
   assert.equal(workersLine({ working: 0, total: 7 }, 24.83), "7 workers · $24.83");
-  assert.equal(workersLine({ working: 0, total: 1 }), "1 worker");
-  assert.equal(workersLine({ working: 2, total: 5 }), "2/5 working");
   assert.equal(workersLine({ working: 0, total: 0 }, 3), "$3.00");
   assert.equal(workersLine({ working: 0, total: 0 }), "");
 });
@@ -413,19 +468,6 @@ test("team chips: at most two, working teams first, and how many are left", () =
   assert.equal(rest, 3);
   assert.deepEqual(teamChips([t("a", 0)]), { shown: [t("a", 0)], rest: 0 });
   assert.equal(teamChips([t("a", 0), t("b", 0), t("c", 0)], 3).rest, 0);
-});
-
-test("tree order: unmerged, uncommitted, merged, the rest, gone; ties keep the session's order", () => {
-  const trees = [
-    tree("/gone", { exists: false }),
-    tree("/merged", { merged: "ancestor" }),
-    tree("/nobase", { base: undefined }),
-    tree("/dirty-merged", { merged: "content", dirty: true }),
-    tree("/un1", { merged: "no" }),
-    tree("/un2", { merged: "no", dirty: true }),
-  ];
-  assert.deepEqual(orderTrees(trees).map((t) => t.path), ["/un1", "/un2", "/dirty-merged", "/merged", "/nobase", "/gone"]);
-  assert.equal(orderTrees(trees).length, trees.length);
 });
 
 // ---- tokens a minute (§app.insights/session-token-rate) ------------------------------------------
@@ -500,8 +542,7 @@ test("the cell: the sidebar's format, a sentence with both windows and the split
   assert.equal(sameRateCell(c, partial), false);
 });
 
-test("a branch with only catch-up merges past its base reads merged, and ranks with the merged", () => {
+test("a branch with only catch-up merges past its base reads merged", () => {
   const t = { path: "/w", source: "session", exists: true, base: "master", merged: "catch-up" } as const;
   assert.deepEqual(treeMerge(t), { kind: "merged", text: "merged", title: "Nothing of its own left to land: every commit past master is a merge or already landed." });
-  assert.deepEqual(orderTrees([{ ...t, path: "/a" }, { path: "/b", source: "session", exists: true, merged: "no" }]).map((x) => x.path), ["/b", "/a"]);
 });

@@ -1,10 +1,11 @@
 // The composer's waiting badge and its dialog (§chat.composer/waiting-badge, §chat.composer/waiting-dialog):
-// the counts, the ring's arc, the numeral, the faded and hidden looks, the name, and the dialog's grouping.
+// the counts, the ring's context arc, the numeral, the looks, the name, the rows' small glyph, and the dialog's grouping.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, test } from "node:test";
 import type { AlignDocInfo, AlignQuestionInfo } from "../../shared/protocol";
 import type { AlignEntry } from "./align";
+import { contextReading } from "./context";
 import {
   alignmentLine,
   cardNumeral,
@@ -15,8 +16,15 @@ import {
   dotXs,
   newestFirst,
   nextOpenTopic,
-  progressLength,
+  arcStep,
+  contextArc,
+  contextClause,
+  contextFraction,
   RING_ARC,
+  ROW_ARC,
+  ROW_CIRCUMFERENCE,
+  rowCountSize,
+  rowGlyphLabel,
   RING_CIRCUMFERENCE,
   waitingAlignments,
   waitingCounts,
@@ -70,11 +78,26 @@ describe("the ring", () => {
     assert.equal(RING_CIRCUMFERENCE.toFixed(2), "87.96");
   });
 
-  test("the progress is decided / total of the arc: 2/5 is the reference's 26.39", () => {
-    assert.equal(dash(progressLength(waitingCounts(two, 0))), "26.39 87.96");
-    assert.equal(progressLength({ decided: 0, total: 4 }), 0);
-    assert.equal(progressLength({ decided: 4, total: 4 }), RING_ARC);
-    assert.equal(progressLength({ decided: 0, total: 0 }), 0, "no questions: no progress, never NaN");
+  test("the arc is the context window used, of the ring's 270°: 40% is 26.39", () => {
+    assert.equal(dash(contextArc({ tokens: 80_000, window: 200_000 })), "26.39 87.96");
+    assert.equal(contextArc({ tokens: 0, window: 200_000 }), 0);
+    assert.equal(contextArc({ tokens: 200_000, window: 200_000 }), RING_ARC);
+    assert.equal(contextArc({ tokens: 300_000, window: 200_000 }), RING_ARC, "past the window: a full arc, never more");
+  });
+
+  test("no arc without a reading, or without a window to measure against; never NaN", () => {
+    assert.equal(contextArc(null), 0);
+    assert.equal(contextArc(undefined), 0);
+    assert.equal(contextFraction({ tokens: 5_000, window: null }), 0);
+    assert.equal(contextFraction({ tokens: 5_000, window: 0 }), 0);
+  });
+
+  test("the arc's step: accent under 80%, warn from 80%, error from 95%", () => {
+    assert.equal(arcStep({ tokens: 79_999, window: 100_000 }), "");
+    assert.equal(arcStep({ tokens: 80_000, window: 100_000 }), "context-warn");
+    assert.equal(arcStep({ tokens: 95_000, window: 100_000 }), "context-error");
+    assert.equal(arcStep({ tokens: 99_000, window: null }), "");
+    assert.equal(arcStep(null), "");
   });
 
   test("the dots: one per open alignment, centred, 6 apart; closer past 6, inside the ring", () => {
@@ -97,8 +120,14 @@ describe("the numeral", () => {
 });
 
 describe("the look", () => {
-  test("hidden with nothing to list; the track and numeral alone with only cards", () => {
+  test("hidden with nothing to list and no context reading; the ring and its arc alone with a reading", () => {
     assert.equal(waitingLook(waitingCounts([], 0)), "hidden");
+    assert.equal(waitingLook(waitingCounts([], 0), true), "context");
+    assert.equal(waitingLook(waitingCounts([], 2), true), "cards", "a card waiting is drawn whatever the reading");
+    assert.equal(waitingLook(waitingCounts([entry(doc("al_1", [q("q1", "decided")]))], 0), true), "faded", "faded stays faded with a reading");
+  });
+
+  test("the track and numeral alone with only cards", () => {
     assert.equal(waitingLook(waitingCounts([entry(doc("al_1", [q("q1", "open")], "done"))], 0)), "hidden", "a done alignment is nothing to list");
     assert.equal(waitingLook(waitingCounts([], 2)), "cards");
   });
@@ -113,6 +142,13 @@ describe("the look", () => {
 });
 
 describe("the name", () => {
+  test("with a reading, the context clause leads; nothing waiting is said so", () => {
+    const ctx = { tokens: 48_000, window: 200_000 };
+    assert.equal(waitingLabel(waitingCounts(two, 1), ctx), "Context: 24% used, as of the last reply · 3 questions open in 2 alignments, 1 card waiting — show what's waiting");
+    assert.equal(waitingLabel(waitingCounts([], 0), ctx), "Context: 24% used, as of the last reply · Nothing waiting — show what's waiting");
+    assert.equal(waitingLabel(waitingCounts([], 0), { tokens: 900, window: 200_000 }), "Context: <1% used, as of the last reply · Nothing waiting — show what's waiting");
+  });
+
   test("the counts in words, singular and plural, empty parts left out", () => {
     assert.equal(waitingLabel(waitingCounts(two, 1)), "3 questions open in 2 alignments, 1 card waiting — show what's waiting");
     assert.equal(waitingLabel(waitingCounts([entry(doc("al_1", [q("q1", "open")]))], 0)), "1 question open in 1 alignment — show what's waiting");
@@ -179,12 +215,51 @@ describe("countSize: the middle number's size", () => {
     assert.equal(countSize(99), 11.5);
     assert.equal(countSize(120), 9.2);
   });
-  test("above 99 it reads 99+", () => {
+  test("above 99 it reads 99+; at 0 there is no number (faded draws none)", () => {
+    assert.equal(countText(0), "");
+    assert.equal(countText(1), "1");
     assert.equal(countText(20), "20");
     assert.equal(countText(99), "99");
     assert.equal(countText(120), "99+");
   });
   test("its baseline sits 0.36 × its size below the centre", () => {
     assert.deepEqual([countY(3), countY(20), countY(120)], [5, 4.1, 3.3]);
+  });
+});
+
+describe("the context reading the glyph draws", () => {
+  const live = { tokens: 10, window: 100 };
+  const listed = { tokens: 50, window: 100 };
+  test("the open session's live value wins over the list's", () => {
+    assert.deepEqual(contextReading(live, listed), live);
+    assert.deepEqual(contextReading(undefined, listed), listed);
+    assert.deepEqual(contextReading(null, listed), listed);
+  });
+  test("just compacted, or with no window, there is none", () => {
+    assert.equal(contextReading("compacted", listed), null);
+    assert.equal(contextReading(undefined, { tokens: 50, window: null }), null);
+    assert.equal(contextReading({ tokens: 10, window: null }), null);
+    assert.equal(contextReading(undefined), null);
+  });
+});
+
+describe("a session row's glyph", () => {
+  test("the same open 270°, on a radius-9.2 ring", () => {
+    assert.equal(dash(ROW_ARC, ROW_CIRCUMFERENCE), "43.35 57.81");
+    assert.equal(dash(contextArc({ tokens: 1, window: 2 }, ROW_ARC), ROW_CIRCUMFERENCE), "21.68 57.81");
+  });
+  test("its number: 12.5px for one digit, 10.5 for two, 8 for 99+", () => {
+    assert.deepEqual([1, 9, 10, 99, 100].map(rowCountSize), [12.5, 12.5, 10.5, 10.5, 8]);
+  });
+  test("its words: the context clause, then the open questions; empty with neither", () => {
+    const ctx = { tokens: 48_000, window: 200_000 };
+    assert.equal(rowGlyphLabel(ctx, 4), "Context: 24% used, as of the last reply · 4 open questions");
+    assert.equal(rowGlyphLabel(ctx, 0), "Context: 24% used, as of the last reply");
+    assert.equal(rowGlyphLabel(null, 1), "1 open question");
+    assert.equal(rowGlyphLabel(null, 0), "");
+  });
+  test("the clause floors the percentage, and says <1 under 1%", () => {
+    assert.equal(contextClause({ tokens: 199_999, window: 200_000 }), "Context: 99% used, as of the last reply");
+    assert.equal(contextClause({ tokens: 1, window: 200_000 }), "Context: <1% used, as of the last reply");
   });
 });

@@ -51,10 +51,12 @@ import {
   focusView,
   loadDraft,
   openLightbox,
+  sessionContext,
   setDraftAttachments,
   setDraftText,
   setFocusView,
 } from "../lib/ui-state";
+import { contextReading } from "../lib/context";
 import { takeTyping } from "../lib/type-anywhere";
 import { paneScopedId, usePaneAnnounce, usePaneScope, usePaneUnannounce } from "../lib/pane-scope";
 import { inputsText } from "../lib/input-count";
@@ -544,7 +546,10 @@ export function Composer(props: {
   const runningRow = () => (props.autonomy && props.autonomy.running > 0 ? props.autonomy : null);
   const worktreesRow = () => (props.worktrees && props.worktrees.length > 0 ? props.worktrees : null);
   /** The waiting badge's counts and look; the box's text makes room for it only while it shows. */
-  const waiting = createWaiting(() => props.waiting);
+  const waiting = createWaiting(
+    () => props.waiting,
+    () => contextReading(sessionContext()[props.path]),
+  );
   /** The row's right-hand cluster, in order; its parts as strings, so a chip keeps its node (and
       its open menu) while the others come and go. */
   const endItems = createMemo(() =>
@@ -1339,7 +1344,7 @@ export function Composer(props: {
           {/* The message box, and inside it at its left edge the waiting badge (§chat.composer/waiting-badge);
               in shell mode the marker after it, and the box's edge in the caution tone (§chat.shell-mode/box). */}
           <div class="composer-field" data-waiting={waiting.look() !== "hidden" ? "" : undefined} data-shell={shellMode() ? "" : undefined}>
-            <Show when={props.waiting}>{(w) => <WaitingBadge source={w()} counts={waiting.counts()} look={waiting.look()} />}</Show>
+            <WaitingBadge source={waiting.source()} counts={waiting.counts()} look={waiting.look()} context={waiting.context()} />
             <Show when={mode() !== "off" && mode()}>
               {(m) => (
                 <span class="composer-shell-marker" aria-hidden="true">

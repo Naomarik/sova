@@ -1,5 +1,6 @@
 import { alignMenuRows, isOpenDoc, liveCount, openCount, questionStateOf, type AlignEntry } from "./align";
-import type { AlignDocInfo } from "../../shared/protocol";
+import type { AlignDocInfo, ContextInfo } from "../../shared/protocol";
+import { contextStep, formatPercent, formatTokens } from "./context";
 
 /**
  * The composer's waiting badge and its dialog (§chat.composer/waiting-badge,
@@ -28,13 +29,14 @@ export function waitingCounts(entries: readonly AlignEntry[], cards: number): Wa
 }
 
 /**
- * How the badge draws: not there (nothing to list), cards only (the track and the numeral),
- * faded (open alignments, nothing undecided, no card) or full.
+ * How the badge draws: not there (nothing waiting and no context reading), the context alone (the
+ * ring and its arc: nothing waits), cards only (the ring and the numeral), faded (open alignments,
+ * nothing undecided, no card) or full. The context arc draws in every look that shows.
  */
-export type WaitingLook = "hidden" | "cards" | "faded" | "full";
+export type WaitingLook = "hidden" | "context" | "cards" | "faded" | "full";
 
-export function waitingLook(c: WaitingCounts): WaitingLook {
-  if (c.alignments === 0) return c.cards > 0 ? "cards" : "hidden";
+export function waitingLook(c: WaitingCounts, reading = false): WaitingLook {
+  if (c.alignments === 0) return c.cards > 0 ? "cards" : reading ? "context" : "hidden";
   return c.open === 0 && c.cards === 0 ? "faded" : "full";
 }
 
@@ -43,16 +45,50 @@ export const RING_R = 14;
 export const RING_CIRCUMFERENCE = 2 * Math.PI * RING_R;
 export const RING_ARC = RING_CIRCUMFERENCE * 0.75;
 
-/** The accent arc's length: decided / total of the ring's 270°; 0 with no questions. */
-export function progressLength(c: Pick<WaitingCounts, "decided" | "total">): number {
-  return c.total > 0 ? (Math.min(c.decided, c.total) / c.total) * RING_ARC : 0;
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/** The share of the context window used, 0 to 1: 0 with no reading or no window. */
+export function contextFraction(ctx: ContextInfo | null | undefined): number {
+  if (!ctx || !ctx.window || ctx.window <= 0) return 0;
+  return Math.max(0, Math.min(1, ctx.tokens / ctx.window));
+}
+
+/** The arc's length on a ring whose open 270° is `arc` long: the context window used. */
+export const contextArc = (ctx: ContextInfo | null | undefined, arc = RING_ARC): number => contextFraction(ctx) * arc;
+
+/** The arc's step class (warn from 80%, error from 95%), as the head gauge's. */
+export const arcStep = (ctx: ContextInfo | null | undefined): "" | "context-warn" | "context-error" => (ctx && ctx.window ? contextStep(ctx.tokens, ctx.window) : "");
+
+/** The glyph's context words: "Context: 24% used, as of the last reply". */
+export function contextClause(ctx: ContextInfo): string {
+  if (!ctx.window) return `Context: ${formatTokens(ctx.tokens)} tokens, as of the last reply`;
+  return `Context: ${formatPercent(ctx.tokens, ctx.window)}% used, as of the last reply`;
+}
+
+/**
+ * The session row's glyph (the composer's, smaller): r 9.2 in a 22-unit box, the same open 270°.
+ * One unit is one pixel at its drawn size.
+ */
+export const ROW_R = 9.2;
+export const ROW_CIRCUMFERENCE = 2 * Math.PI * ROW_R;
+export const ROW_ARC = ROW_CIRCUMFERENCE * 0.75;
+
+/** The row glyph's number size in px: 12.5 for one digit, 10.5 for two, 8 for "99+". */
+export const rowCountSize = (n: number): number => (n > 99 ? 8 : n >= 10 ? 10.5 : 12.5);
+
+/** The row glyph's words, for its title and accessible name: "Context: 24% used, as of the last reply · 4 open questions"; "" with neither. */
+export function rowGlyphLabel(ctx: ContextInfo | null | undefined, questions: number): string {
+  const parts: string[] = [];
+  if (ctx) parts.push(contextClause(ctx));
+  if (questions > 0) parts.push(plural(questions, "open question"));
+  return parts.join(" · ");
 }
 
 /** A dash array as the SVG takes it, to two decimals. */
-export const dash = (len: number): string => `${len.toFixed(2)} ${RING_CIRCUMFERENCE.toFixed(2)}`;
+export const dash = (len: number, circumference = RING_CIRCUMFERENCE): string => `${len.toFixed(2)} ${circumference.toFixed(2)}`;
 
-/** The middle number as drawn: the count, or "99+" above 99. */
-export const countText = (n: number): string => (n > 99 ? "99+" : String(n));
+/** The middle number as drawn: the count, "99+" above 99, nothing at 0 (left out). */
+export const countText = (n: number): string => (n <= 0 ? "" : n > 99 ? "99+" : String(n));
 
 /** The middle number's size in the glyph's units: 14, 11.5 for two digits, 9.2 for "99+". */
 export const countSize = (n: number): number => (n > 99 ? 9.2 : n >= 10 ? 11.5 : 14);
@@ -76,10 +112,9 @@ export function dotXs(n: number): number[] {
   return Array.from({ length: n }, (_, i) => Math.round((i - (n - 1) / 2) * gap * 100) / 100);
 }
 
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-
-/** The badge's accessible name: "3 questions open in 2 alignments, 1 card waiting — show what's waiting". */
-export function waitingLabel(c: WaitingCounts): string {
+/** The badge's accessible name: "Context: 24% used, as of the last reply · 3 questions open in 2
+    alignments, 1 card waiting — show what's waiting"; "… · Nothing waiting — …" with nothing to list. */
+export function waitingLabel(c: WaitingCounts, ctx?: ContextInfo | null): string {
   const parts: string[] = [];
   if (c.alignments > 0) {
     const where = plural(c.alignments, "alignment");
@@ -88,7 +123,8 @@ export function waitingLabel(c: WaitingCounts): string {
     else parts.push(`${where} open`);
   }
   if (c.cards > 0) parts.push(`${plural(c.cards, "card")} waiting`);
-  return `${parts.join(", ")} — show what's waiting`;
+  const what = parts.length > 0 ? parts.join(", ") : "Nothing waiting";
+  return `${ctx ? `${contextClause(ctx)} · ` : ""}${what} — show what's waiting`;
 }
 
 /** The dialog's alignments: those with an open question first, each group the last touched first. */

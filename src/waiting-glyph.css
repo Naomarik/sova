@@ -1,5 +1,5 @@
 /* ---- THE WAITING GLYPH (§chat.composer/waiting-badge) and the session rows' small one. An open
-   270° ring whose arc is the context window used: accent, warn from 80%, error from 95%. The
+   270° ring whose arc is the context window used: the sidebar ring's muted grey on a faint track, warn from 80%, error from 95%. The
    composer's draws the open questions' number, a dot per open alignment and the cards' numeral;
    a row's draws only the number. */
 
@@ -9,8 +9,8 @@
 
 .waiting-badge-track,
 .waiting-badge-progress { fill: none; stroke-width: 2.6; stroke-linecap: round; }
-.waiting-badge-track { stroke: var(--color-border-strong); }
-.waiting-badge-progress { stroke: var(--color-accent); }
+.waiting-badge-track { stroke: var(--color-border); }
+.waiting-badge-progress { stroke: var(--color-ink-muted); } /* the sidebar ring's muted pair; warn and error below */
 .waiting-badge-count {
   fill: var(--color-ink);
   font-family: var(--font-body);
@@ -42,8 +42,8 @@
 .row-glyph svg { display: block; width: 22px; height: 22px; overflow: visible; }
 .row-glyph-track,
 .row-glyph-arc { fill: none; stroke-width: 1.8; stroke-linecap: round; }
-.row-glyph-track { stroke: var(--color-border-strong); }
-.row-glyph-arc { stroke: var(--color-accent); }
+.row-glyph-track { stroke: var(--color-border); }
+.row-glyph-arc { stroke: var(--color-ink-muted); }
 .row-glyph-arc.context-warn { stroke: var(--status-warn); }
 .row-glyph-arc.context-error { stroke: var(--status-error); }
 .row-glyph-count {

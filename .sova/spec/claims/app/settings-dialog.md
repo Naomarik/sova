@@ -944,10 +944,10 @@ Discard button of its own: saving is the dialog's. Merge Queue (below), MCP Serv
   (§app.settings-dialog/alignment); Save Changes writes the review switch to Sova's settings and the
   eagerness, style and visuals to `mode-align.json`, each a write of its own, and the status line names the form
   "Alignment" whichever of the two failed.
-- **Experimental** has nothing to save today: it shows only "No experimental features right now."
-  (§design.copy-deck/settings-experimental). Its last switch, **Sova runs chat modes**, is gone:
-  Sova runs every chat's modes (§chat.mode-menu/sova-runs-modes). An experiment added later stages
-  its switch and saves with the footer like the other forms. Adversarial
+- **Experimental** stages its one switch, **Slim tools** (§app.settings-dialog/slim-tools), and saves it
+  with the footer like the other forms; the form is named "Experimental" (§design.copy-deck/settings-experimental).
+  Its earlier switch, **Sova runs chat modes**, is gone:
+  Sova runs every chat's modes (§chat.mode-menu/sova-runs-modes). Adversarial
   review moved to Alignment; the Claude Code provider is no switch there, it is always on (§app.claude-code-provider/always-on).
 - **Merge Queue saves on its own** (§app.merge-queue/settings-save): its project-file changes are a
   commit on the project's target with a confirm of their own, and its models save as they are
@@ -1373,3 +1373,29 @@ put back to that screen's without a history entry.
   sender reports, else the configured or default one) is one that sandboxed agents can still read.
 - A closing note: "Links you send stay in your own WhatsApp chat history: anyone with your phone
   can open them." and a pointer to `docs/outreach/whatsapp.md`, the guide to installing a sender.
+
+## §app.settings-dialog/slim-tools — Slim tools (an experiment)
+
+Settings → Experimental has one switch, **Slim tools**, off by default. **Off**, a hosted chat gets today's tools
+exactly: nothing it wasn't given before. **On**, the chat gets shorter tool descriptions, with rarely needed rules a
+lookup away (below). The value is Sova's own setting (`experimental.slimTools` in Sova's settings file: `fold` when
+on, `off` when off); any other stored value, the experiment's earlier `bare` and `rules` included, reads as off. A
+request to save any other value is refused and changes nothing.
+
+- **When a chat takes it.** Each start and each reload of a hosted chat reads the value saved then. A running chat
+  keeps its tools until it starts again; the value is never recorded in the chat. Turning it off is one save.
+- **How it reaches the chat.** On is handed to the chat's extensions as the `slim-tools` flag, and to the tools Sova's
+  server builds for that start; off hands neither. Worker and team-member chats get no flag from the setting itself.
+- **The hint** under the switch: "Chats get shorter tool descriptions, with rarely needed rules a lookup away. Applies
+  to each chat at its next start or reload."
+- **What on changes.** The 13 agent and team tools become two (§app.teams/slim-tools); the align tool and the mode
+  section take a compact form (§chat.alignment/slim-tools); `project_verbs` shows a main chat only what it may call
+  (§app.project-services/slim-tools); `worktree` and `show_changes` carry shorter descriptions, each rule once
+  (`worktree`'s in its guidelines, `show_changes`' example with its coverage refusal), and accept exactly the
+  arguments today's tools accept; `vis_guide` and `vis_check` take one-line descriptions; pi's docs section is a
+  short pointer to pi's documentation folders.
+- **Within 20,000 tokens.** On, a default chat (Delegate with align, spec and vis, Adversarial review and Visuals on)
+  carries at most 20,000 tokens of tool definitions and system text in its first request, counted as the A/B campaign
+  counts them (characters / 3, plus 2,700 for the web-access tools a real chat carries); a test fails above it. A
+  trim to fit never removes spawn's hand-off line (a settled worker wakes the chat), the shared-folder sentence or
+  the review rule.

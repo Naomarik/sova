@@ -509,8 +509,40 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-11-12T16:05Z",
-      "source": "pi-session:01a1d023-6988-7481-af78-b02082042586#96bae24a"
+      "at": "2026-12-02T15:46Z",
+      "source": "pi-session:01a2331a-2b84-749d-a49c-e8888b965ea4#421f2e62"
+    }
+  },
+  "§app.settings-dialog/slim-tools": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "requires": [
+      "§app/settings-dialog",
+      "§app.settings-dialog/save-bar",
+      "§design.copy-deck/settings-experimental"
+    ],
+    "code": [
+      "pi-config/extensions/mode/slim-tools.ts",
+      "server/web-settings.ts",
+      "server/chat-manager.ts",
+      "server/harness/pi/open.ts",
+      "server/harness/pi/modes.ts",
+      "shared/protocol.ts",
+      "src/lib/experimental-draft.ts",
+      "src/components/SettingsDialog.tsx",
+      "server/slim-tools-flag.test.ts",
+      "server/web-settings.test.ts",
+      "server/modes/slim-tools-budget.test.ts",
+      "pi-config/extensions/mode/vis-guide-tool.ts",
+      "server/vis-check.ts",
+      "pi-config/extensions/worktrees/index.ts",
+      "pi-config/extensions/show-changes/index.ts"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-02T15:46Z",
+      "source": "pi-session:01a2331a-2b84-749d-a49c-e8888b965ea4#421f2e62"
     }
   },
   "§app.settings-dialog/summaries": {

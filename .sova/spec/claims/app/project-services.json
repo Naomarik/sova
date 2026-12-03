@@ -825,6 +825,25 @@
       "source": "pi-session:a43d715c-1eb4-4040-a159-23c4193273a4#55333f93"
     }
   },
+  "§app.project-services/slim-tools": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "requires": [
+      "§app.project-services/callers",
+      "§app.project-services/tool-offered"
+    ],
+    "code": [
+      "server/project-services/tools.ts",
+      "server/chat-manager.ts",
+      "server/project-services/slim-tools-verbs.test.ts"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-02T15:46Z",
+      "source": "pi-session:01a2331a-2b84-749d-a49c-e8888b965ea4#421f2e62"
+    }
+  },
   "§app.project-services/status-logs": {
     "kind": "behavior",
     "authority": "accepted",

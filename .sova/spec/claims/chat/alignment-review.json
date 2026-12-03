@@ -141,7 +141,12 @@
     ],
     "requires": [
       "§chat.alignment-review/op"
-    ]
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-02T15:47Z",
+      "source": "pi-session:01a2331a-2b84-749d-a49c-e8888b965ea4#421f2e62"
+    }
   },
   "§chat.alignment-review/tui": {
     "kind": "behavior",

@@ -994,7 +994,11 @@ en-US separators ("from 0 to 1,000", "at most 8,000 characters").
 
 | Where | Copy |
 |---|---|
-| Empty state (the tab has no switch today, so this line is all it shows; Sova runs chat modes, its last switch, is gone, §chat.mode-menu/sova-runs-modes) | No experimental features right now. |
+| Intro | Unfinished features, off until you turn them on. |
+| Slim tools switch (§app.settings-dialog/slim-tools) | Slim tools |
+| Slim tools hint | Chats get shorter tool descriptions, with rarely needed rules a lookup away. Applies to each chat at its next start or reload. |
+| Load failed (banner-error) | **Couldn't read the experimental settings.** Nothing was changed. [Try Again] |
+| Save failed (banner-error at the end of the tab) | **Couldn't save the experimental settings.** {reason}. Your saved choice is unchanged. |
 | Buttons | none in the tab — the dialog footer's Save Changes · Cancel (§design.copy-deck/settings-modes-delegate) |
 
 ## §design.copy-deck/settings-alignment — Settings · Alignment (§app.settings-dialog/alignment)

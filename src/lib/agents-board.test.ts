@@ -9,6 +9,7 @@ import {
   boardRows,
   boardState,
   boardTotals,
+  drawnGroupKeys,
   filterCounts,
   hasUnmerged,
   inDefaultScope,
@@ -411,6 +412,10 @@ test("paging: the open groups share one page in order, Landed has its own, a pin
   assert.equal(pageGroups(groups, { limit: 50, landed: 2 }).more, 0);
   assert.deepEqual(ids(pageGroups(groups, { limit: 2, landed: 0, pinned: "i2" })), [["n1", "n2"], ["i2"], []]);
   assert.deepEqual(ids(pageGroups(groups, { limit: 2, landed: 0, pinned: "l3" }))[2], ["l3"]);
+  // A group the page cuts off entirely doesn't draw; Landed always does (its fold line).
+  assert.deepEqual(drawnGroupKeys(pageGroups(groups, { limit: 2, landed: 0 }).groups), ["needs-you", "landed"]);
+  assert.deepEqual(drawnGroupKeys(pageGroups(groups, { limit: 2, landed: 0, pinned: "i2" }).groups), ["needs-you", "idle", "landed"]);
+  assert.deepEqual(drawnGroupKeys(pageGroups(groups, { limit: 50, landed: 0 }).groups), ["needs-you", "idle", "landed"]);
 });
 
 test("the folded Landed line names the newest finished session, and when it landed if it did", () => {

@@ -287,6 +287,11 @@ export function pageGroups<R extends { session: Pick<SessionSummary, "path"> }>(
   return { groups: shown, more };
 }
 
+/** The groups that draw on this page: each with rows on it, and Landed always (its fold line stands for its rows), so
+    a group the page cuts off entirely never draws as an empty card above Show N More. */
+export const drawnGroupKeys = (groups: readonly { key: BoardGroupKey; shown: readonly unknown[] }[]): BoardGroupKey[] =>
+  groups.filter((g) => g.key === "landed" || g.shown.length > 0).map((g) => g.key);
+
 /** The folded Landed line's latest: the newest finished session, and when it landed if it did. */
 export function latestLanded<R extends Pick<BoardRow, "session" | "branches">>(g: Pick<BoardGroup<R>, "items"> | undefined): { title: string; landedAt?: string } | undefined {
   const r = g?.items[0];

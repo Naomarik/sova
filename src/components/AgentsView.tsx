@@ -11,6 +11,7 @@ import {
   boardRows,
   boardTotals,
   contextPercent,
+  drawnGroupKeys,
   filterCounts,
   inDefaultScope,
   latestLanded,
@@ -149,7 +150,9 @@ function BoardRowView(props: { row: BoardRow; ctx: BoardCtx }) {
   const model = () => compactModel(s().model);
   const questions = () => s().align?.openQuestions ?? 0;
   const workers = () => workersFact(r(), props.ctx.workersSpend(s().id));
-  const hasFacts = () => !landed() && (ctxPct() !== null || !!model() || questions() > 0 || !!workers() || teams().shown.length > 0);
+  /** A finished row keeps only what may still run or cost: its workers and their spend, its teams. */
+  const own = () => !landed() && (ctxPct() !== null || !!model() || questions() > 0);
+  const hasFacts = () => own() || !!workers() || teams().shown.length > 0;
 
   return (
     <SessionRow
@@ -224,24 +227,25 @@ function BoardRowView(props: { row: BoardRow; ctx: BoardCtx }) {
       facts={
         <Show when={hasFacts()}>
           <FactsLine>
-            <Show when={ctxPct()}>{(p) => <ContextFact pct={p()} />}</Show>
-            <Show when={model()}>
+            <Show when={!landed() && ctxPct()}>{(p) => <ContextFact pct={p()} />}</Show>
+            <Show when={!landed() && model()}>
               {(m) => (
                 <Fact title={s().model ?? undefined} class="board-model">
                   {m()}
                 </Fact>
               )}
             </Show>
-            <Show when={questions() > 0}>
+            <Show when={!landed() && questions() > 0}>
               <CountFact n={questions()} label={`open ${questions() === 1 ? "question" : "questions"}`} />
             </Show>
             <Show when={workers()}>
               {(w) => (
                 <Fact title="Workers working, workers in all, and what they have spent, at any depth, at API prices">
-                  <Show when={w().figure} fallback={<i class="psess-fl">workers</i>}>
+                  {/* With no worker counted any more, the spend alone (as workersLine says it). */}
+                  <Show when={w().figure}>
                     {w().figure} <i class="psess-fl">{w().word}</i>
                   </Show>
-                  <Show when={w().spend}>{(usd) => <> · {usd()}</>}</Show>
+                  <Show when={w().spend}>{(usd) => <>{w().figure ? " · " : ""}{usd()}</>}</Show>
                 </Fact>
               )}
             </Show>
@@ -406,7 +410,7 @@ export function AgentsView(props: {
   const drawn = createMemo(() => paged().groups.flatMap((g) => g.shown));
   const byPath = createMemo(() => new Map(drawn().map((r) => [r.session.path, r])));
   /** Keys, not groups: a poll hands back fresh row objects, and a group keyed by its key keeps its DOM (and a rename field's focus). */
-  const groupKeys = createMemo(() => groups().map((g) => g.key), undefined, { equals: sameList });
+  const groupKeys = createMemo(() => drawnGroupKeys(paged().groups), undefined, { equals: sameList });
 
   /**
    * Which sessions the worktrees request names. The rendered rows — except under Unmerged, which

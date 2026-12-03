@@ -185,6 +185,7 @@ describe("the dialog", () => {
 
   test("the title counts the items", () => {
     assert.equal(waitingTitle(3), "Waiting on you · 3");
+    assert.equal(waitingTitle(0), "Waiting on you", "nothing waiting: no count beside the empty line");
   });
 });
 

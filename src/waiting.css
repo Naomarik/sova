@@ -35,10 +35,12 @@
 }
 .waiting-badge:hover { background: var(--color-sunken); }
 .waiting-badge:focus-visible { outline: var(--focus-ring); outline-offset: calc(var(--focus-offset) * -1); }
-/* Nothing undecided and no card: muted, the accent gone, low opacity. Still a button. A context
-   arc past 80% keeps its warn or error colour at full strength: that is news, faded or not. */
-.waiting-badge[data-look="faded"] .waiting-badge-glyph > :not(.context-warn, .context-error) { opacity: .55; }
-.waiting-badge[data-look="faded"] .waiting-badge-progress:not(.context-warn, .context-error) { stroke: var(--color-ink-muted); }
+/* Nothing undecided and no card: muted and low opacity, the accent gone. Still a button. The
+   context arc stays at full strength in a muted ink, a clear step above the faded track, since it
+   is the one reading a faded badge still carries; past 80% it keeps its warn or error colour. */
+.waiting-badge[data-look="faded"] .waiting-badge-track,
+.waiting-badge[data-look="faded"] .waiting-badge-dot { opacity: .55; }
+.waiting-badge[data-look="faded"] .waiting-badge-progress:not(.context-warn, .context-error) { stroke: var(--color-ink-2); }
 .waiting-badge[data-look="faded"] .waiting-badge-dot { fill: var(--color-ink-muted); }
 .waiting-badge[data-look="faded"]:hover .waiting-badge-glyph > *,
 .waiting-badge[data-look="faded"]:focus-visible .waiting-badge-glyph > * { opacity: 1; }

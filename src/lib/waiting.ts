@@ -147,5 +147,5 @@ export function newestFirst<T extends { at?: string }>(cards: readonly T[]): T[]
   return [...cards].map((c, i) => ({ c, i })).sort((a, b) => (b.c.at ?? "").localeCompare(a.c.at ?? "") || b.i - a.i).map((x) => x.c);
 }
 
-/** The dialog's title: "Waiting on you · 3". */
-export const waitingTitle = (items: number): string => `Waiting on you · ${items}`;
+/** The dialog's title: "Waiting on you · 3"; no count when nothing waits. */
+export const waitingTitle = (items: number): string => (items > 0 ? `Waiting on you · ${items}` : "Waiting on you");

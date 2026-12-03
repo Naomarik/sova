@@ -80,7 +80,8 @@ places is a count that disagrees in one of them.
   range is the default; a number out of range is clamped.
 
 - **Summary line** — a switch: whether session rows draw their summary line
-  (§app.session-list/content-rules, "Row line 2"). **On by default.** Off, every row drops line 2
+  (§app.session-list/content-rules, "Row line 2"), the sidebar's and those of the Agents board
+  and a project's Sessions tab (§app.insights/team-cards, §app.project-overseer/sessions-list). **On by default.** Off, every row drops line 2
   and the topic count that rides on it, and is title over meta; a never-sent session's draft
   preview still shows, because it is what keeps that row recognizable, and a Needs you row keeps
   its reason. Nothing else changes: the outline is still written, still sent in the list, and still

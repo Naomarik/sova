@@ -371,8 +371,8 @@ the branch's spec drafts, with no model call. These places read it and keep no r
 no two of them can disagree about one branch: the composer's worktrees control
 (§chat.composer/worktrees-control), the Worktrees section (§chat.worktrees/pane), the Merge Queue
 tab's Ready to land list (§app.merge-queue/view), the project card's count
-(§app.projects/home-cards), the Overseer's list (§app.overseer/roundup), the Agents board's worktree
-lines (§app.insights/subagent-cards) and Land (§app.merge-queue/approve). A further screen, a Merge
+(§app.projects/home-cards), the Overseer's list (§app.overseer/roundup), the Agents board's
+Unmerged chip and figure (§app.insights/subagent-cards) and Land (§app.merge-queue/approve). A further screen, a Merge
 Queue tab among them, reads this answer too and works out none of its own.
 
 **Automatic retirement and archive's folder removal read it too** (§chat.worktrees/retirement,

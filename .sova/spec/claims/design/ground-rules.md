@@ -263,6 +263,11 @@ its tone with a symbol of its own per status and no word, keeping its words in i
 row's accessible name, so tone is never the only signal; its checking mark takes the accent, as the
 Worktrees window's Checking state does, and stays still (Motion).
 
+The waiting glyph's context arc (§chat.composer/waiting-badge), on the composer's badge and on
+every row of the Agents board and a project's Sessions tab (§app.insights/team-cards,
+§app.project-overseer/sessions-list), takes no accent: like the sidebar row's context ring it is
+muted ink on a faint track, and only the warn and error tones from 80% and 95% colour it.
+
 ## §design.ground-rules/motion — Motion
 
 State changes use `--dur-fast` and `--ease-standard`. The modal, scrim, toast, and Jump to Latest

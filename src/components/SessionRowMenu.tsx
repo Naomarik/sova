@@ -4,7 +4,7 @@
  * props and the page's extension list. It is the "session" menu place (src/lib/menu-place.ts):
  * Sova's own items first, Copy Path among them as the place's built-in, then what extensions add.
  */
-import { createMemo, For, Show, useContext } from "solid-js";
+import { createMemo, For, type JSX, Show, useContext } from "solid-js";
 import type { SessionSummary } from "../../shared/protocol";
 import type { BoardRow } from "../lib/agents-board";
 import { REGENERATE_TITLE_DESC, REGENERATING_LABEL, regeneratingTitle } from "../lib/auto-title";
@@ -15,7 +15,7 @@ import { hostOf } from "../lib/mesh";
 import { archiveSession, regenerateSessionTitleNow, renameSession } from "../lib/session-actions";
 import { groupNameOf, loadSessionGroups, quoted, sessionGroups, setSessionGroup } from "../lib/session-groups";
 import { announce, copyText, toast } from "../lib/ui-state";
-import { ActionMenu } from "./ActionMenu";
+import { ActionMenu, type ActionMenuApi } from "./ActionMenu";
 import { MenuAdded, MenuBuiltIns } from "./MenuPlace";
 import { Icon } from "./ui";
 
@@ -45,8 +45,17 @@ const runEntry = async (entry: MenuEntry, session: string) => {
   announce(said);
 };
 
-/** The ⋯ menu: every action the row has but opening it (its title link does), the only door to them at folded width. */
-export function RowMenu(props: { row: BoardRow; ctx: RowMenuCtx; archive: { label: string; blocked: string | null } | null }) {
+/** The ⋯ button's name, the same on the Agents board and a project's Sessions tab. */
+export const rowMenuLabel = (title: string) => `Actions for ${quoted(title)}`;
+
+/** The ⋯ menu: every action the row has but opening it (its title link does), the only door to them at folded width.
+    `extra`: a page's own items (a project's Merge Branch and Remove Worktree…), a group after everything else. */
+export function RowMenu(props: {
+  row: BoardRow;
+  ctx: RowMenuCtx;
+  archive: { label: string; blocked: string | null } | null;
+  extra?: (menu: ActionMenuApi) => JSX.Element;
+}) {
   const s = () => props.row.session;
   /** What extensions add, for a session on this host only: an extension is this host's. */
   const extensions = useContext(ExtensionsContext);
@@ -65,12 +74,12 @@ export function RowMenu(props: { row: BoardRow; ctx: RowMenuCtx; archive: { labe
     props.ctx.onRefresh();
   };
   return (
-    <ActionMenu label={`Actions for ${quoted(s().title)}`} title="Session actions" class="board-more">
+    <ActionMenu label={rowMenuLabel(s().title)} title="Session actions" class="board-more">
       {(menu) => (
         <Show
           when={menu.screen() === "groups"}
           fallback={
-            <div class="model-menu-list" role="menu" aria-label={`Actions for ${quoted(s().title)}`}>
+            <div class="model-menu-list" role="menu" aria-label={rowMenuLabel(s().title)}>
               <div class="model-menu-group" role="group" aria-label="Open">
                 <menu.Item
                   label={props.ctx.detailsPath === s().path ? "Close Session Details" : "Session Details"}
@@ -138,6 +147,13 @@ export function RowMenu(props: { row: BoardRow; ctx: RowMenuCtx; archive: { labe
                 <MenuBuiltIns menu={menu} builtIns={SESSION_MENU_BUILT_INS} subject={s()} />
               </div>
               <MenuAdded menu={menu} groups={added()} subject={quoted(s().title)} run={(e) => void runEntry(e, s().id)} />
+              <Show when={props.extra}>
+                {(extra) => (
+                  <div class="model-menu-group" role="group" aria-label="Project">
+                    {extra()(menu)}
+                  </div>
+                )}
+              </Show>
             </div>
           }
         >

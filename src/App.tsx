@@ -72,6 +72,7 @@ import { closeSettings, openSettings, settingsAccountFromHash, settingsOpenAt, s
 import type { RewindControl } from "./lib/inputs";
 import { activeTab, focusMoving, focusView, groupSendAll, hideThinking, hideTools, home, setActiveTab, setAdopter, setHome, toast } from "./lib/ui-state";
 import { createPaneInsight } from "./lib/pane-insight";
+import type { SessionRowActions } from "./lib/session-row-actions";
 import { sessionWorking } from "./lib/workers";
 import { answeredPeers, workPeers } from "./lib/work-now";
 import { HostUpdatePage } from "./components/HostUpdatePage";
@@ -1111,8 +1112,8 @@ export function App() {
   };
 
   // ---- Subagents pane: open for one session path, closed whenever the route changes ----------
-  /** `board`: opened in place from the Agents board, for a session with no view on screen. */
-  const [subagents, setSubagents] = createSignal<{ path: string; selected: string | null; board?: boolean } | null>(null);
+  /** `page`: opened in place from a page listing sessions (`detailsPage`), for a session with no view on screen. */
+  const [subagents, setSubagents] = createSignal<{ path: string; selected: string | null; page?: string } | null>(null);
   /** Each open chat's live workers (WS "workers"), reconciled by id so pane rows keep identity.
       By path: a workspace runs several. */
   const [chatWorkers, setChatWorkers] = createStore<Record<string, { list: WorkerInfo[] } | undefined>>({});
@@ -1142,18 +1143,26 @@ export function App() {
       delete next[path];
       return next;
     });
-  /** The pane's session: open, and one of the sessions on screen — or, from the Agents board, a
-      row of that board while it is showing. */
+  /** The page on screen that can hold Session details in place of a chat, by a key of its own: the Agents board
+      (any team link on it), or one project's Sessions tab (on its host). Null on any other page or tab. */
+  const detailsPage = createMemo((): string | null => {
+    if (insightsPage() === "agents") return "agents";
+    const r = projectsRoute();
+    return r?.kind === "project" && !r.tab ? `project:${r.host ?? ""}:${r.projectId}` : null;
+  });
+  /** The pane's session: open, and one of the sessions on screen — or, opened in place from a page listing
+      sessions, a session of the list while that page is showing. */
   const subagentsPath = () => {
     const s = subagents();
     if (!s) return null;
-    if (s.board) return insightsPage() === "agents" && (list() ?? []).some((x) => x.path === s.path) ? s.path : null;
+    if (s.page) return detailsPage() === s.page && (list() ?? []).some((x) => x.path === s.path) ? s.path : null;
     return openPaths().includes(s.path) ? s.path : null;
   };
-  /** The pane the board opened: a team link (`#/agents/<team>`) keeps it, leaving the page closes it. */
-  createEffect(on(insightsPage, (page) => page !== "agents" && subagents()?.board && setSubagents(null), { defer: true }));
-  /** The board's pane has no session view to load its insight: this loads and polls it instead. */
-  const boardPanePath = createMemo(() => (subagents()?.board ? subagentsPath() : null));
+  /** The pane a page opened: a team link (`#/agents/<team>`) keeps it, leaving the page or the project's Sessions
+      tab closes it (coming back finds it closed). */
+  createEffect(on(detailsPage, (page) => subagents()?.page && subagents()!.page !== page && setSubagents(null), { defer: true }));
+  /** A pane opened in place has no session view to load its insight: this loads and polls it instead. */
+  const boardPanePath = createMemo(() => (subagents()?.page ? subagentsPath() : null));
   createEffect(
     on(boardPanePath, (path) => {
       if (!path) return;
@@ -1189,21 +1198,25 @@ export function App() {
   };
   /** The composer's subagents row and /subagents promise the workers: Agents. */
   const toggleSubagents = (path: string) => openPane(path, "agents");
-  /** The Agents board's Session details button: the pane in place, on its Session tab, for that
-      row. Its own row's button closes it; another row's switches it to that session. */
+  /** A session row's Session details button (the Agents board, a project's Sessions tab): the pane in place,
+      on its Session tab, for that row. Its own row's button closes it; another row's switches it to that session. */
   const openDetailsFor = (path: string) => {
     if (subagentsPath() === path) return closeSubagents();
+    const page = detailsPage();
+    if (!page) return;
     subagentsTrigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setActiveTab(path, "session");
-    setSubagents({ path, selected: null, board: true });
+    setSubagents({ path, selected: null, page });
   };
-  /** The Agents board's team chips and team links: that pane in place, on its Agents tab. Never
+  /** A session row's team chips and the board's team links: that pane in place, on its Agents tab. Never
       closes it: on that session already, it only switches the tab. */
   const openAgentsFor = (path: string) => {
     setActiveTab(path, "agents");
     if (subagentsPath() === path) return;
+    const page = detailsPage();
+    if (!page) return;
     subagentsTrigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    setSubagents({ path, selected: null, board: true });
+    setSubagents({ path, selected: null, page });
   };
   /** The Agents board's Open Subagents: open the session, then its pane on the Agents tab.
       Route first: the pane only opens beside a session that is on screen. */
@@ -1211,6 +1224,17 @@ export function App() {
     location.hash = sessionHref(path);
     batch(onHash);
     if (!paneOn(path, "agents")) openPane(path, "agents");
+  };
+  /** What a page listing sessions in place of a chat gives its rows (a project's Sessions tab). */
+  const rowActions: SessionRowActions = {
+    get detailsPath() {
+      return boardPanePath();
+    },
+    onOpenDetails: openDetailsFor,
+    onOpenAgents: openAgentsFor,
+    onOpenSubagents: openSubagentsFor,
+    onRefresh: refresh,
+    onArchiveChanged: onArchived,
   };
   /**
    * The Timeline's "Inputs Only" filter: the path whose pane has it on, else null. In memory, and
@@ -1463,7 +1487,7 @@ export function App() {
               </Match>
               {/* Projects, placed or not (#/projects[/<project>[/<tab>|/overseer]]). Not keyed: ProjectsView keys each page. */}
               <Match when={projectsRoute()}>
-                {(r) => <ProjectsView route={r()} titleRef={(el) => (projectsTitleEl = el)} sessions={list} attention={() => attention.data()} />}
+                {(r) => <ProjectsView route={r()} titleRef={(el) => (projectsTitleEl = el)} sessions={list} attention={() => attention.data()} rowActions={rowActions} />}
               </Match>
               {/* Organizations, their rosters and hand-off sessions (#/orgs[/<id>[/<tab>|/people/<person>]]). */}
               {/* Not keyed: a tab change on an org's page (#/orgs/<id>/<tab>) is a new route object,
@@ -1557,8 +1581,8 @@ export function App() {
                 summary={summaryOf(path)}
                 onArchiveChanged={onArchived}
                 onGroupsChanged={refresh}
-                chatWorkers={subagents()?.board ? null : (chatWorkers[path]?.list ?? null)}                // No chat on screen from the board: the Timeline can't rewind, as when watching.
-                rewind={subagents()?.board ? undefined : rewindControls()[path]}
+                chatWorkers={subagents()?.page ? null : (chatWorkers[path]?.list ?? null)}                // No chat on screen from a page listing sessions: the Timeline can't rewind, as when watching.
+                rewind={subagents()?.page ? undefined : rewindControls()[path]}
                 rewound={rewound()?.path === path ? rewound()! : null}
                 inputsOnly={inputsOnly() === path}
                 onInputsOnly={(on) => setInputsOnly(on ? path : null)}

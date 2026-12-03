@@ -1,7 +1,8 @@
-// The Agents board (#/agents): one row per session, its workers, team and worktrees folded inside.
-// Everything here is pure — which rows a scope or filter shows, how they sort, what the head
-// totals say, the words a worktree reading turns into and a row's tokens a minute — so it runs
-// under `tsx --test`.
+// The Agents board (#/agents): one row per session, drawn like a project's Sessions tab (grouped cards, the
+// session's project and its branches' landing state on each row), with its workers, spend and teams on the
+// row's facts line. Everything here is pure — which rows a scope or filter shows, which group each lands in,
+// what the where and facts lines say, what the head totals say and a row's tokens a minute — so it runs
+// under the unit runner.
 
 import type { AgentsInsight, LiveAgentSession, LlmInflight, SessionSummary, TeamInfo, WorktreeStatus } from "../../shared/protocol";
 import { SESSION_TITLE_MAX } from "../../shared/protocol";
@@ -12,6 +13,7 @@ import { decodeSessionTokens } from "../../shared/session-tokens-wire";
 import { isMainThread, isTopSession } from "./regions";
 import { askKindWord, type NeedsYouMark, rowNeedsYou, signalTitle, signalTooltip } from "./signals";
 import { summaryLineOf } from "./summary-row";
+import { type BranchState, GROUP_NAME, groupCount, groupSessions, type SessionGroupKey, sessionBranches } from "./project-sessions";
 import { isHostSession, sessionWorking } from "./workers";
 
 /** A row's one state, which is what its rail and chip say. */
@@ -51,6 +53,8 @@ export interface BoardRow {
   teams: TeamInfo[];
   /** ms epoch. */
   lastActive: number;
+  /** Its branches' landing state, from the session list (the project rows' rule); empty when it has none. */
+  branches: BranchState[];
 }
 
 /** The session's live record in the agents poll: host sessions only, matched by path. */
@@ -133,17 +137,36 @@ export function boardRows(sessions: readonly SessionSummary[], agents: Pick<Agen
       total: agent ? Math.max(agent.workerCounts.total, agent.workers.length) : (counts?.total ?? 0),
       teams: agent?.teams ?? [],
       lastActive: Number.isNaN(t) ? 0 : t,
+      branches: boardBranches(s),
     };
   });
 }
+
+/** A session's branches as a project row says them, from the session list alone: no per-project queue read (its
+    place in line comes from the list's queue facts, a landing time from its readiness). */
+export const boardBranches = (s: Pick<SessionSummary, "branches" | "readiness">): BranchState[] => sessionBranches({ branch: null }, s, () => undefined);
 
 /** The default scope, with no chip: what runs, and what you started in Sova and haven't archived. An
     archived session only while a TUI has it open or it works (§app.insights/team-cards). */
 export const inDefaultScope = (r: Pick<BoardRow, "live" | "session" | "state">): boolean =>
   r.session.archived ? r.session.live != null || r.state === "working" : r.live || isTopSession(r.session);
 
+/** What a tree's merge reading says, in words: merged (either way), unmerged, or nothing known. The Unmerged chip
+    and the totals read it (and the nothing-left agreement test holds it to the other readers). */
+export type TreeMerge = { kind: "merged"; text: "merged"; title: string } | { kind: "unmerged"; text: "unmerged"; title: string } | { kind: "unknown"; text: string };
+
+export function treeMerge(t: WorktreeStatus): TreeMerge {
+  if (!t.exists) return { kind: "unknown", text: "gone" };
+  if (t.error && t.merged === undefined) return { kind: "unknown", text: "unreadable" };
+  if (t.merged === "ancestor") return { kind: "merged", text: "merged", title: `Its tip is in ${t.base ?? "the base"}.` };
+  if (t.merged === "content") return { kind: "merged", text: "merged", title: `Merging into ${t.base ?? "the base"} would change nothing (a squash or rebase merge).` };
+  if (t.merged === "catch-up") return { kind: "merged", text: "merged", title: `Nothing of its own left to land: every commit past ${t.base ?? "the base"} is a merge or already landed.` };
+  if (t.merged === "no") return { kind: "unmerged", text: "unmerged", title: `Not merged into ${t.base ?? "the base"}.` };
+  return { kind: "unknown", text: "no base" };
+}
+
 /** A row has a tree whose branch isn't in its base. Unknown (not read yet) is not unmerged. */
-export const hasUnmerged = (trees: readonly WorktreeStatus[] | undefined): boolean => !!trees?.some((t) => t.exists && t.merged === "no");
+export const hasUnmerged = (trees: readonly WorktreeStatus[] | undefined): boolean => !!trees?.some((t) => treeMerge(t).kind === "unmerged");
 
 /**
  * Whether a row passes a chip. Chips narrow what the board is for (the default scope), except
@@ -166,12 +189,27 @@ export function passesFilter(r: BoardRow, filter: BoardFilter | null, trees: rea
   }
 }
 
-/** Case-insensitive, every word somewhere in the title, gist, path, cwd or a tree's branch. */
+/** Case-insensitive, every word somewhere in the title, gist, path, cwd, its project's (or org's) name, or a branch
+    (the session list's, or a tree's). */
 export function matchesSearch(r: Pick<BoardRow, "session">, query: string, trees: readonly WorktreeStatus[] | undefined): boolean {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   if (words.length === 0) return true;
   const s = r.session;
-  const hay = [s.title, s.originalTitle ?? "", summaryLineOf(s), s.path, s.cwd, ...(trees ?? []).flatMap((t) => [t.branch ?? "", t.path])].join("\n").toLowerCase();
+  const org = s.org ?? s.folderOrg;
+  const hay = [
+    s.title,
+    s.originalTitle ?? "",
+    summaryLineOf(s),
+    s.path,
+    s.cwd,
+    s.project?.projectName ?? "",
+    org?.orgName ?? "",
+    org?.projectName ?? "",
+    ...(s.branches ?? []).map((b) => b.branch),
+    ...(trees ?? []).flatMap((t) => [t.branch ?? "", t.path]),
+  ]
+    .join("\n")
+    .toLowerCase();
   return words.every((w) => hay.includes(w));
 }
 
@@ -182,32 +220,136 @@ export function sortRows<R extends Pick<BoardRow, "state" | "lastActive">>(rows:
   return [...rows].sort((a, b) => RANK[a.state] - RANK[b.state] || b.lastActive - a.lastActive);
 }
 
-/** A heading's group: the sort's three ranks. */
-export type BoardGroupKey = "needs-you" | "working" | "idle";
+// ---------------------------------------------------------------------------
+// Groups: the project page's (§app.project-overseer/sessions-list), with the board's own Needs you rule
+
+/** A group on the board: the project page's six, and Archived for the rows a chip or a search reaches. */
+export type BoardGroupKey = SessionGroupKey | "archived";
+
 export interface BoardGroup<R> {
   key: BoardGroupKey;
-  /** "Needs you", "Working", "Idle"; "Archived" when every row of the last group is archived. */
-  label: string;
-  rows: R[];
+  /** "Needs you", "Working", "Ready to land", "Idle", "Old", "Landed", "Archived". */
+  name: string;
+  /** The words under its name: "3 waiting on you", "1 ready · 2 in line", "12 sessions". */
+  count: string;
+  items: R[];
 }
 
-const GROUP_OF: Record<BoardState, BoardGroupKey> = { "needs-you": "needs-you", working: "working", idle: "idle", archived: "idle" };
+/** What the project page's grouping reads of a board row: the board decides Needs you and Working itself. */
+export const rowFacts = (r: Pick<BoardRow, "state" | "lastActive" | "branches">) => {
+  const positions = r.branches.map((b) => b.position).filter((p): p is number => p !== undefined);
+  return {
+    needsYou: r.state === "needs-you",
+    working: r.state === "working",
+    lastActive: r.lastActive,
+    stages: r.branches.map((b) => b.stage),
+    ...(positions.length ? { position: Math.min(...positions) } : {}),
+  };
+};
 
-/** The rows split under their headings, in sort order, each keeping the rows' own order; empty groups left out. */
-export function boardGroups<R extends Pick<BoardRow, "state">>(rows: readonly R[]): BoardGroup<R>[] {
-  const out: BoardGroup<R>[] = (["needs-you", "working", "idle"] as const).map((key) => ({ key, label: "", rows: [] }));
-  for (const r of rows) out.find((g) => g.key === GROUP_OF[r.state])!.rows.push(r);
-  for (const g of out) g.label = g.key === "idle" && g.rows.length > 0 && g.rows.every((r) => r.state === "archived") ? "Archived" : STATE_WORD[g.key];
-  return out.filter((g) => g.rows.length > 0);
+/**
+ * The rows in the project page's groups and order (Needs you, Working, Ready to land, Idle, Old, Landed), each
+ * ordered as there; an archived row that nothing runs in lists under Archived, newest first, before Landed, so the
+ * paged groups come first and the folded Landed, with its own pages, is always last. Empty groups are left out. Ready to land keeps its name on a board that mixes projects: each row's own words say "Done" where
+ * its queue doesn't serve it.
+ */
+export function boardGroups<R extends Pick<BoardRow, "state" | "lastActive" | "branches">>(rows: readonly R[], now: number): BoardGroup<R>[] {
+  const archived = rows.filter((r) => r.state === "archived").sort((a, b) => b.lastActive - a.lastActive);
+  const out: BoardGroup<R>[] = groupSessions(
+    rows.filter((r) => r.state !== "archived"),
+    rowFacts,
+    now,
+  ).map((g) => ({ key: g.key, name: GROUP_NAME[g.key], count: groupCount(g.key, g.items.map((r) => r.branches.map((b) => b.stage))), items: g.items }));
+  if (archived.length) {
+    const at = out.findIndex((g) => g.key === "landed");
+    out.splice(at < 0 ? out.length : at, 0, { key: "archived", name: STATE_WORD.archived, count: sessionsWord(archived.length), items: archived });
+  }
+  return out;
 }
 
-/** "9/21 working · $610.10", or "7 workers · $24.83" while none works; the spend only when given,
-    alone when no worker is counted any more; "" with neither. */
-export function workersLine(r: Pick<BoardRow, "working" | "total">, spend: number | null = null): string {
-  if (r.total <= 0) return spend !== null ? money(spend) : "";
-  const count = r.working > 0 ? `${r.working}/${r.total} working` : `${r.total} ${r.total === 1 ? "worker" : "workers"}`;
-  return spend !== null ? `${count} · ${money(spend)}` : count;
+const sessionsWord = (n: number) => `${n} ${n === 1 ? "session" : "sessions"}`;
+
+/** The groups as drawn: the open groups a page at a time (`limit` rows over all of them, in order), Landed its own
+    pages (`landed` rows, 0 while folded); `pinned` (a team link's session) always drawn wherever it groups. Each
+    group keeps its name and count; `more` is how many open rows the page leaves out. */
+export function pageGroups<R extends { session: Pick<SessionSummary, "path"> }>(
+  groups: readonly BoardGroup<R>[],
+  opts: { limit: number; landed: number; pinned?: string | null },
+): { groups: (BoardGroup<R> & { shown: R[] })[]; more: number } {
+  let left = opts.limit;
+  let more = 0;
+  const shown = groups.map((g) => {
+    const cap = g.key === "landed" ? opts.landed : left;
+    const take = g.items.filter((r, i) => i < cap || r.session.path === opts.pinned);
+    if (g.key !== "landed") {
+      more += Math.max(0, g.items.length - left);
+      left = Math.max(0, left - g.items.length);
+    }
+    return { ...g, shown: take };
+  });
+  return { groups: shown, more };
 }
+
+/** The groups that draw on this page: each with rows on it, and Landed always (its fold line stands for its rows), so
+    a group the page cuts off entirely never draws as an empty card above Show N More. */
+export const drawnGroupKeys = (groups: readonly { key: BoardGroupKey; shown: readonly unknown[] }[]): BoardGroupKey[] =>
+  groups.filter((g) => g.key === "landed" || g.shown.length > 0).map((g) => g.key);
+
+/** The state word a screen reader hears after a row's title: its group's name where the group says more than the
+    row's own state (Ready to land, Old, Landed), else the row's own word ("Waiting on you: decision", "Working
+    (team)", "Done", "Idle"). */
+export const rowStateWord = (r: Pick<BoardRow, "word">, group: BoardGroupKey): string =>
+  group === "ready" || group === "old" || group === "landed" ? GROUP_NAME[group] : r.word;
+
+/** The folded Landed line's latest: the newest finished session, and when it landed if it did. */
+export function latestLanded<R extends Pick<BoardRow, "session" | "branches">>(g: Pick<BoardGroup<R>, "items"> | undefined): { title: string; landedAt?: string } | undefined {
+  const r = g?.items[0];
+  if (!r) return undefined;
+  const at = r.branches.find((b) => b.landedAt)?.landedAt;
+  return { title: r.session.title, ...(at ? { landedAt: at } : {}) };
+}
+
+// ---------------------------------------------------------------------------
+// A row's where and facts lines
+
+/**
+ * Where a session belongs, the row's third line: its project ("Sova"), with an organization before it
+ * ("Acme · Website"), and who started it when it isn't you ("Sova · started by the overseer", "Sova · overseer" for
+ * the overseer's own conversation, "Sova · Project verbs playbook run"); an org session no project claims, its org
+ * alone; else "No project · ~/folder". `folder` makes a path readable (home as ~).
+ */
+export function whereLine(s: Pick<SessionSummary, "project" | "org" | "folderOrg" | "cwd">, folder: (path: string) => string): string {
+  const org = s.org ?? s.folderOrg;
+  const project = s.project?.projectName ?? org?.projectName;
+  if (!project && !org) return `No project · ${folder(s.cwd)}`;
+  const name = org && project ? `${org.orgName} · ${project}` : (project ?? org!.orgName);
+  const p = s.project;
+  if (p?.kind === "overseer" || (!p && s.org?.kind === "overseer")) return `${name} · overseer`;
+  if (p?.kind === "coding" && p.onboard) return `${name} · Project verbs playbook run`;
+  if ((p?.kind === "coding" && !p.operator) || (!p && s.org?.kind === "coding")) return `${name} · started by the overseer`;
+  return name;
+}
+
+/** Context used, whole percent, when the window is known. */
+export const contextPercent = (c: { tokens: number; window: number | null } | null | undefined): number | null =>
+  c && c.window ? Math.min(100, Math.round((c.tokens / c.window) * 100)) : null;
+
+/** The workers fact, a count only: "2/5" "workers active" while any works, else "12" "workers"; null with no worker
+    counted. (The spend is the activity cell's, spendLine.) */
+export function workersFact(r: Pick<BoardRow, "working" | "total">): { figure: string; word: string } | null {
+  if (r.total <= 0) return null;
+  if (r.working > 0) return { figure: `${r.working}/${r.total}`, word: `${r.total === 1 ? "worker" : "workers"} active` };
+  return { figure: `${r.total}`, word: r.total === 1 ? "worker" : "workers" };
+}
+
+/** "9/21 workers active", or "7 workers" while none works: the workers fact as one string; "" with none. */
+export function workersLine(r: Pick<BoardRow, "working" | "total">): string {
+  const f = workersFact(r);
+  return f ? `${f.figure} ${f.word}` : "";
+}
+
+/** The activity cell's third line: what the session and its workers have spent, "$0.29 spent"; null with nothing spent. */
+export const spendLine = (usd: number | null | undefined): string | null => (usd && usd > 0 ? `${money(usd)} spent` : null);
 
 /** The team chips a row shows: at most `max`, working teams first (each side in its own order), and how many are left. */
 export function teamChips<T extends Pick<TeamInfo, "working">>(teams: readonly T[], max = 2): { shown: T[]; rest: number } {
@@ -253,10 +395,10 @@ export interface BoardTotals {
   unmerged: number | null;
 }
 
-/** The board rows' workers chips, off the ledger's many-sessions answer: each session's workers'
-    dollars, only when above zero (a session with no record, or none spent, shows no chip). */
-export function workersChips(res: Pick<UsageSessionsTotals, "sessions">): ReadonlyMap<string, number> {
-  return new Map(Object.entries(res.sessions).flatMap(([sid, s]) => (s.workers.usd > 0 ? [[sid, s.workers.usd] as const] : [])));
+/** The board rows' spend, off the ledger's many-sessions answer: each session's total (its own calls, its one-shots and
+    its workers' at any depth), only when above zero (a session with no record, or none spent, shows none). */
+export function sessionSpends(res: Pick<UsageSessionsTotals, "sessions">): ReadonlyMap<string, number> {
+  return new Map(Object.entries(res.sessions).flatMap(([sid, s]) => (s.total.usd > 0 ? [[sid, s.total.usd] as const] : [])));
 }
 
 /** The head's totals. Trees are counted once each, however many sessions touch them. `today` is
@@ -267,7 +409,7 @@ export function boardTotals(rows: readonly BoardRow[], trees: Iterable<readonly 
   const unmerged = new Set<string>();
   for (const list of trees) {
     read = true;
-    for (const t of list) if (t.exists && t.merged === "no") unmerged.add(t.path);
+    for (const t of list) if (treeMerge(t).kind === "unmerged") unmerged.add(t.path);
   }
   return {
     working: rows.filter((r) => r.state === "working").length,
@@ -296,47 +438,6 @@ export function money(usd: number): string {
 
 /** The comma-joined `paths` the worktrees request names: the rendered rows, in order. "" = none. */
 export const worktreePathsKey = (rows: readonly Pick<BoardRow, "session">[]): string => rows.map((r) => r.session.path).join(",");
-
-/** What a tree's merge reading says, in words: merged (either way), unmerged, or nothing known. */
-export type TreeMerge = { kind: "merged"; text: "merged"; title: string } | { kind: "unmerged"; text: "unmerged"; title: string } | { kind: "unknown"; text: string };
-
-export function treeMerge(t: WorktreeStatus): TreeMerge {
-  if (!t.exists) return { kind: "unknown", text: "gone" };
-  if (t.error && t.merged === undefined) return { kind: "unknown", text: "unreadable" };
-  if (t.merged === "ancestor") return { kind: "merged", text: "merged", title: `Its tip is in ${t.base ?? "the base"}.` };
-  if (t.merged === "content") return { kind: "merged", text: "merged", title: `Merging into ${t.base ?? "the base"} would change nothing (a squash or rebase merge).` };
-  if (t.merged === "catch-up") return { kind: "merged", text: "merged", title: `Nothing of its own left to land: every commit past ${t.base ?? "the base"} is a merge or already landed.` };
-  if (t.merged === "no") return { kind: "unmerged", text: "unmerged", title: `Not merged into ${t.base ?? "the base"}.` };
-  return { kind: "unknown", text: "no base" };
-}
-
-/** "feat/x", or "detached" for a detached HEAD, or the folder name when the tree is gone. */
-export function treeName(t: WorktreeStatus): string {
-  if (t.branch) return t.branch;
-  if (!t.exists) return t.path.replace(/\/+$/, "").split("/").pop() || t.path;
-  return "detached";
-}
-
-/** How useful a tree is in the open row, lower first: unmerged, uncommitted, merged, the rest, gone. */
-function treeRank(t: WorktreeStatus): number {
-  if (!t.exists) return 4;
-  if (t.merged === "no") return 0;
-  if (t.dirty) return 1;
-  if (t.merged === "ancestor" || t.merged === "content" || t.merged === "catch-up") return 2;
-  return 3;
-}
-
-/** The trees in the open row's order, most useful first; each kind keeps the session's own order. A new array. */
-export const orderTrees = (trees: readonly WorktreeStatus[]): WorktreeStatus[] =>
-  trees.map((t, i) => [t, i] as const).sort(([a, i], [b, j]) => treeRank(a) - treeRank(b) || i - j).map(([t]) => t);
-
-/** One sentence for a tree's title: branch, path, whether it is merged, and uncommitted work. No counts. */
-export function treeTitle(t: WorktreeStatus): string {
-  if (!t.exists) return `${t.path} is gone.`;
-  const m = treeMerge(t);
-  const reading = m.kind !== "unknown" ? m.title : t.error ? `Couldn't read it: ${t.error}` : "No base branch to compare with.";
-  return [`${treeName(t)} · ${t.path}`, reading, t.dirty ? "Uncommitted changes." : ""].filter(Boolean).join("\n");
-}
 
 // ---------------------------------------------------------------------------
 // Tokens a minute (§app.insights/session-token-rate)
@@ -429,47 +530,6 @@ export function rateCell(s: Pick<SessionSummary, "live">, rate: RowRate | undefi
 
 /** Whether two rows' cells read the same, so a step that changes nothing redraws nothing. */
 export const sameRateCell = (a: RateCell, b: RateCell): boolean => a.figure === b.figure && a.title === b.title;
-
-// ---------------------------------------------------------------------------
-// The open row
-
-/** Topic headings an open row lists, newest first. */
-export const ROW_TOPICS = 5;
-
-/** What a row's open row says, each part null (or empty) when it has none. */
-export interface RowDetail {
-  reason: string | null;
-  /** "1 open question in al_2 …", unless the reason already says it. */
-  questions: string | null;
-  /** The last turn's error, unless the reason already says it. */
-  error: string | null;
-  /** The full now line, which the gist cuts to one line. */
-  now: string | null;
-  /** Its outline has topics: the open row reads their headings when it opens. */
-  topics: boolean;
-  /** Worktree lines, most useful first: every tree the session has. */
-  trees: WorktreeStatus[];
-}
-
-/** The open row's parts, from what the list and the worktrees poll already hold (topics are a count until read). */
-export function rowDetail(r: Pick<BoardRow, "session" | "reason">, trees: readonly WorktreeStatus[] | undefined): RowDetail {
-  const s = r.session;
-  const a = s.align;
-  const q = a && a.openQuestions > 0 ? signalTitle({ kind: "questions", worker: false, align: a }) : null;
-  const err = s.turnError ? (s.turnError.message ? `Last turn failed: ${s.turnError.message}` : "Last turn failed.") : null;
-  const list = trees ?? [];
-  return {
-    reason: r.reason,
-    questions: q && !r.reason?.startsWith(q) ? q : null,
-    error: err && err !== r.reason ? err : null,
-    now: s.outlineNow?.trim() || null,
-    topics: (s.outlineTopics ?? 0) > 0,
-    trees: orderTrees(list),
-  };
-}
-
-/** Whether the open row has anything to say: the twist shows only then. */
-export const rowHasDetail = (d: RowDetail): boolean => !!(d.reason || d.questions || d.error || d.now || d.topics || d.trees.length);
 
 // ---------------------------------------------------------------------------
 // Titles, teams

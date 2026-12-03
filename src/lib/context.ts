@@ -82,3 +82,14 @@ export function contextSentence(s: ContextInfo | "compacted"): string {
 /** The server reports null both before any reply and after a compaction; the items tell which. */
 export const contextStateFor = (server: ContextInfo | null, items: TranscriptItem[]): ContextState =>
   server ?? (contextFromItems(items, null) === "compacted" ? "compacted" : null);
+
+/**
+ * A session's context reading for its ring or glyph (the sidebar's rule): the open session's live
+ * value wins over the list's tail value; just compacted, or with no window to measure against, it
+ * has none.
+ */
+export function contextReading(live: ContextState | undefined, fromList?: ContextInfo | null): ContextInfo | null {
+  if (live === "compacted") return null;
+  const v = live ?? fromList ?? null;
+  return v && v.window ? v : null;
+}

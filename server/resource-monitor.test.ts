@@ -11,7 +11,7 @@ const root = mkdtempSync(join(tmpdir(), "sova-monitor-"));
 process.env.PI_CODING_AGENT_DIR = join(root, "agent"); // before paths.ts computes its dirs
 after(() => rmSync(root, { recursive: true, force: true }));
 
-const { ResourceMonitor, decodeWorkerEvent, monitorExtension, setRemoteHosted, CLAUDE_CODE_PROVIDER, sliceDir, managerOf } = await import("./resource-monitor");
+const { ResourceMonitor, decodeWorkerEvent, monitorExtension, setRemoteHosted, CLAUDE_CODE_PROVIDER, managerOf } = await import("./resource-monitor");
 type HostedInfo = import("./resource-monitor-attrib").HostedInfo;
 
 const BOOT = 1_790_000_000; // btime, seconds
@@ -683,7 +683,6 @@ test("the merge queue's checks in sova-checks.slice: measured whole, as their ow
   const MANAGER = "/user.slice/user-1000.slice/user@1000.service";
   assert.equal(managerOf(UNIT), MANAGER);
   assert.equal(managerOf("/system.slice/x.service"), null);
-  assert.equal(sliceDir(MANAGER, "sova-checks.slice"), `${MANAGER}/sova.slice/sova-checks.slice`);
   const SCOPE = `${MANAGER}/sova.slice/sova-checks.slice/sova-check-mr_1-1.scope`;
   let now = BOOT * 1000 + 2_000_000;
   const base: P[] = [

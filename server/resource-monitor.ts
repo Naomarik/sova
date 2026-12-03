@@ -20,6 +20,7 @@ import { readFile, readlink } from "node:fs/promises";
 import { availableParallelism, freemem, loadavg, platform, totalmem } from "node:os";
 import { join } from "node:path";
 import { performance } from "node:perf_hooks";
+import { sliceCgroupPath } from "./project-services/drivers";
 import { loopDelaySampler, type LoopDelaySampler } from "./runtime-quirks";
 import { opTrack, publishStallFigures, stallRecorderStatus } from "./stall-recorder";
 import type { PiExtensionAPI } from "./harness/pi/extension-types";
@@ -215,12 +216,6 @@ export interface MonitorOptions {
       while this server places none there; asked each tick. Its whole cgroup, beside the server's
       (under the same user manager), is the "Merge queue checks" group. Default: none. */
   checksSlice?: () => string | null;
-}
-
-/** A slice's cgroup directory below its user manager's: `a-b.slice` nests in `a.slice` (systemd's dash rule). */
-export function sliceDir(managerPath: string, slice: string): string {
-  const parts = slice.replace(/\.slice$/, "").split("-");
-  return [managerPath, ...parts.map((_, i) => `${parts.slice(0, i + 1).join("-")}.slice`)].join("/");
 }
 
 /** The user manager's cgroup (`…/user@1000.service`) a cgroup path lies under, or null. */
@@ -586,7 +581,7 @@ export class ResourceMonitor {
     const manager = slice && this.serverCgroup ? managerOf(this.serverCgroup) : null;
     this.checksOn = !!manager;
     if (manager) {
-      for (const pid of cgroupPids(join(this.cgroupRoot, sliceDir(manager, slice!)))) {
+      for (const pid of cgroupPids(join(this.cgroupRoot, manager, sliceCgroupPath(slice!)))) {
         checks.add(pid);
         if (!seen.has(pid)) { seen.add(pid); outside.add(pid); out.push(pid); }
       }

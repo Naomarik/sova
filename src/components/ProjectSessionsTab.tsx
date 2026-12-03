@@ -48,6 +48,7 @@ import {
 } from "./SessionList";
 import type { ProjectOverseer } from "./ProjectOverseerPanel";
 import { RemoveAnywayListing } from "./RemoveAnywayListing";
+import type { SessionRowActions } from "../lib/session-row-actions";
 import { Icon, Placeholder } from "./ui";
 import "../project-sessions.css";
 
@@ -80,6 +81,9 @@ export function SessionsTab(props: {
   sessions?: () => readonly SessionSummary[] | undefined;
   /** The attention digest App holds: Needs you is the sidebar's own rule over it. */
   attention?: () => AttentionDigest | undefined;
+  /** The rows' controls App gives: Session details beside this page (the info button, the menu's Session Details,
+      team chips), Open Subagents, and the list's refresh after a rename, archive or move. */
+  rowActions?: SessionRowActions;
 }) {
   const po = () => props.po;
   const wt = () => po().worktrees.data();

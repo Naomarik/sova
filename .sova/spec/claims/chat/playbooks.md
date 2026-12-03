@@ -755,12 +755,14 @@ and show the result.
   script shared by every campaign, brief templates, a cost table against known prices, a noise and
   copy-effect check, and the ways an arm is made (a worktree with its own test copy of Sova, a
   prompt variant file, or a re-score of saved replies). Run output stays in the worktree's
-  ignored cache and experiment commits never land; the subject's record (below) is the one thing
-  a campaign keeps.
+  ignored cache and an arm's commits never land; what a campaign keeps is the subject's record
+  (below) and the fixes it made to the playbook's own scripts, references and tests, as plain
+  commits on its own branch.
 - **Rounds.** Master is the fixed baseline, "Round 0", in every chart; each cycle's winner is the
   next cycle's base. Every cycle shows its chart. Master's arm is always its own copy (master
   plus one commit that only removes the record, so it behaves exactly as master), never the
   campaign's own worktree.
+- **Running and checking a case** is its own part (§chat.playbooks/ab-cycle-runs).
 - **Predicted beside observed.** Each round's report shows, per arm, what its fix was expected to
   fix and to risk beside what it did: expected fixes, unexpected fixes, expected breaks and
   unexpected breaks. An arm with no prediction says so. A missed prediction is shown and recorded
@@ -783,7 +785,8 @@ and show the result.
   closed after that.
 - **A record that outlives the campaign.** Each subject (such as "vis") has a record kept in the
   project's repository, at `.sova/ab/<name>.jsonl`, and landed with Land: a winner's landing
-  carries it, and a campaign closed as "baseline kept" or parked lands it alone. A campaign
+  carries it, and a campaign closed as "baseline kept" or parked lands it from the campaign's
+  own branch, alone or with that branch's changes to the playbook's own tooling. A campaign
   closes by landing a winner, running another cycle, keeping the baseline (shown as "baseline
   kept", never as parked) or parking. The record holds every attempt, losing ones included: the
   problem in general words, the change and why, the test models with their pass rates before and
@@ -813,6 +816,37 @@ and show the result.
   read-only. Its run still stops to agree what is measured before the baseline.
 - **Choices** include what is under test, the record's name, the test models, how many cycles
   run before it asks you and the cap. Its runs never swap a test model for another, and its grader uses only the models listed for it.
+
+
+## §chat.playbooks/ab-cycle-runs — How the A/B cycle runs and checks a case
+
+The A/B cycle's runner (§chat.playbooks/ab-cycle) sends each case to each arm's test copy and its
+scorer judges the reply by the case's checks.
+
+- **How a case runs on a test copy.** A case may first send setup prompts in the same chat, each
+  waited on until the chat settles (and, when the case asks, until its workers do); its checks
+  read only the case prompt's own turn, its result keeps the setup turns beside it, and a setup
+  turn that ends in an error fails the case. An arm may
+  put its worktree back to a set commit before each case (ignored files and the copy's own agent
+  folder stay) and, after each case, ask its chat to stop the workers it started; such an arm runs
+  its cases one at a time, while arms still run side by side. A chat's first error (an error row,
+  a reply stopped on an error or aborted, or the chat reporting an error) ends that case at once
+  with its message, instead of waiting out the timeout, and stops that model's run.
+- **Checks on the calls themselves.** A case's result records the judged turn's tool calls in
+  order, each with its arguments and whether the tool refused it. Besides what the reply says and
+  which tools it called, a check can ask for a call with given arguments (accepted or refused), a
+  tool's refusal, one call coming before others, and no call of the chat's own between a call and
+  the first planning spawn or team creation after it (or the turn's end) but the tools the case
+  allows (by default the align tool and `vis_guide`) and lookups of a tool's rules: a change
+  request's case asks it between the change request and the planning spawn, so a shell command, a
+  file read or a spec read there fails it, accepted or refused. A result that recorded no calls
+  fails every call check. Before a check reads the calls,
+  lists and objects a model sent as text are read as the tool reads them, a Slim tools fold call
+  reads as the tool it folds (`agent_ops` spawn as `agent_spawn`, `team_ops` create as
+  `team_create`), and a lookup of a tool's rules is set aside, so one case judges both forms alike.
+- **Each arm's size.** A script counts each arm's tool definitions and system text, at
+  characters / 3, from a fresh chat in the arm's modes on its test copy, and adds a fixed 2,700 tokens for
+  the web-access tools when the copy declares none, since a real chat carries them.
 
 ## §chat.playbooks/pi-upgrade — The pi upgrade playbook
 

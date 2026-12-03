@@ -8,9 +8,9 @@
       "§chat.playbooks/bundles"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-11-22T08:39Z",
-      "source": "pi-session:01a1fa0a-5b4e-764e-a4dd-374f516e7837#903dfb29"
+      "by": "user",
+      "at": "2026-12-02T15:28Z",
+      "source": "pi-session:01a2331a-2b84-749d-a49c-e8888b965ea4#421f2e62"
     },
     "code": [
       "playbooks/ab-cycle/PLAYBOOK.md",
@@ -50,6 +50,30 @@
       "playbooks/ab-cycle/tests/scripts.test.mjs",
       "playbooks/ab-cycle/tests/commands.test.mjs"
     ]
+  },
+  "§chat.playbooks/ab-cycle-runs": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "requires": [
+      "§chat.playbooks/ab-cycle"
+    ],
+    "code": [
+      "playbooks/ab-cycle/scripts/runner.mjs",
+      "playbooks/ab-cycle/scripts/checks.mjs",
+      "playbooks/ab-cycle/scripts/score.mjs",
+      "playbooks/ab-cycle/scripts/tokens.mjs",
+      "playbooks/ab-cycle/scripts/lib.mjs",
+      "playbooks/ab-cycle/tests/checks.test.mjs",
+      "playbooks/ab-cycle/tests/runner-sova.test.mjs",
+      "playbooks/ab-cycle/references/ledger.md",
+      "playbooks/ab-cycle/PLAYBOOK.md"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-02T15:28Z",
+      "source": "pi-session:01a2331a-2b84-749d-a49c-e8888b965ea4#421f2e62"
+    }
   },
   "§chat.playbooks/align-first": {
     "kind": "behavior",

@@ -89,7 +89,7 @@ function SetupRunOffer(props: { projectId: string; branch: string; setup: SetupP
 type RowView = { row: NeedsRow; label?: string; current?: boolean; onDismiss?: (button: HTMLButtonElement) => void };
 
 /**
- * A chat's Needs you row, with its proposal when it has one. A Setup proposal's chip reads the same setup and queue as
+ * A chat's Needs you row, with its proposal when it has one. A Setup proposal's kind word reads the same setup and queue as
  * its button, one read of each for the row; `offer`: the row carries the proposal's button.
  */
 export function NeedsYouChatRow(props: RowView & { review: Pick<NeedsYouRow, "kind" | "playbook">; offer?: boolean }) {

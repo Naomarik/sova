@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { UpdatesState } from "../../shared/protocol";
+import type { UpdateRelease, UpdatesState } from "../../shared/protocol";
 import { gatedForms } from "./settings-draft";
-import { goBackConfirm, goBackWhyNot, offerOf, releaseOptionLabel, resultLine, runningLine, sameSource, upgradedLine, upgradeLabel } from "./updates";
+import { goBackConfirm, goBackWhyNot, offerOf, releaseChoices, releaseOptionLabel, resultLine, runningLine, sameSource, upgradedLine, upgradeLabel } from "./updates";
 import { fromUpdatesDraft, holdsAutoOff, rebaseUpdates, sameUpdates, toUpdatesDraft, updatesProblem } from "./updates-draft";
 import { validBranchName } from "../../shared/branch-name";
 
@@ -158,4 +158,19 @@ test("the button: the dot gates every offer but a held release's, and going back
   const stable = { source: { kind: "stable" as const }, autoCheck: true, autoUpgrade: false };
   assert.equal(offerOf(st("installer", false, stable), { state: "available", target: t }), null, "off a held release, no dot, no button");
   assert.deepEqual(offerOf(st("installer", true, stable), { state: "available", target: t }), { target: t, back: false });
+});
+
+test("the Release box always has a row for the release the form holds, whichever arrives first", () => {
+  const now = Date.parse("2026-12-03T12:00:00Z");
+  const rel = (tag: string, over: Partial<UpdateRelease> = {}): UpdateRelease => ({ tag, sha: "c".repeat(40), date: null, newest: false, running: false, older: false, withdrawn: null, notesUrl: null, ...over });
+  const tags = (rows: { tag: string }[]) => rows.map((r) => r.tag);
+  // Saved settings hold v0.18.2 before any list is read: the box names it instead of drawing blank.
+  assert.deepEqual(releaseChoices(null, "v0.18.2", now), [{ tag: "v0.18.2", label: "v0.18.2", disabled: false }]);
+  assert.deepEqual(releaseChoices(undefined, "", now), [], "nothing held, nothing listed: the placeholder alone");
+  // The list arrives and has it: the list's own row, never a second one.
+  const list = [rel("v0.19.0", { newest: true }), rel("v0.18.3", { withdrawn: { why: "x", at: "" } }), rel("v0.18.2")];
+  assert.deepEqual(tags(releaseChoices(list, "v0.18.2", now)), ["v0.19.0", "v0.18.3", "v0.18.2"]);
+  assert.equal(releaseChoices(list, "v0.18.2", now)[1]!.disabled, true, "a withdrawn release can't be chosen");
+  // A list without it (older than a save from another tab): the held tag keeps a row, so the box never shows v0.19.0 instead.
+  assert.deepEqual(tags(releaseChoices(list.slice(0, 2), "v0.18.2", now)), ["v0.19.0", "v0.18.3", "v0.18.2"]);
 });

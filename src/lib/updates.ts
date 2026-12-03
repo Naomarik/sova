@@ -157,6 +157,19 @@ export function releaseOptionLabel(r: UpdateRelease, now = Date.now()): string {
   return parts.join(" · ");
 }
 
+/**
+ * The Release box's rows: the listed releases (a withdrawn one can't be chosen), and always one for
+ * `tag`, the release the form holds, so the box names it whatever arrives first. Saved settings that
+ * hold v0.18.2 can come before the list (a server that just started, a list being read), and a list
+ * can lack the tag (another tab saved it, a list older than the save): with no row of its own the
+ * box would draw blank, or show the list's first release while the form holds another. Pure.
+ */
+export function releaseChoices(list: readonly UpdateRelease[] | null | undefined, tag: string, now = Date.now()): { tag: string; label: string; disabled: boolean }[] {
+  const rows = (list ?? []).map((r) => ({ tag: r.tag, label: releaseOptionLabel(r, now), disabled: !!r.withdrawn }));
+  if (tag && !rows.some((r) => r.tag === tag)) rows.push({ tag, label: tag, disabled: false });
+  return rows;
+}
+
 /** The sentence list joined the way a person says it: "v0.19.0", "v0.19.0 and v0.18.3", "a, b, and c". Pure. */
 export const sayList = (xs: string[]): string => (xs.length <= 2 ? xs.join(" and ") : `${xs.slice(0, -1).join(", ")}, and ${xs[xs.length - 1]}`);
 

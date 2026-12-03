@@ -12,7 +12,7 @@ import {
   offerOf,
   recentJob,
   refreshUpdates,
-  releaseOptionLabel,
+  releaseChoices,
   resultLine,
   runningLine,
   sameSource,
@@ -402,10 +402,10 @@ export function UpdatesSettingsSection() {
                           {listing() ? "Listing releases…" : "Choose a release"}
                         </option>
                       </Show>
-                      <For each={st().releases?.releases ?? []}>
+                      <For each={releaseChoices(st().releases?.releases, d().tag)}>
                         {(r) => (
-                          <option value={r.tag} disabled={!!r.withdrawn} selected={r.tag === d().tag}>
-                            {releaseOptionLabel(r)}
+                          <option value={r.tag} disabled={r.disabled} selected={r.tag === d().tag}>
+                            {r.label}
                           </option>
                         )}
                       </For>

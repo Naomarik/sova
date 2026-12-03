@@ -45,15 +45,32 @@ export const ownPorts = (spec: UnitSpec): number[] =>
 
 export class FakeClock implements EngineClock {
   t = 1_700_000_000_000;
+  private timers: { at: number; seq: number; fn: () => unknown }[] = [];
+  private seq = 0;
   constructor(private readonly onStep: () => void = () => undefined) {}
   now() {
     return this.t;
   }
-  /** A wait passes at once: the time moves, then whatever was due by then happens. */
+  /** A wait passes at once: the time moves, then whatever was due by then happens. A timer due within it runs at its
+      own time, and runs to its end before the time moves on (what it does takes no time on this clock). */
   async sleep(ms: number) {
-    this.t += ms;
+    const end = this.t + ms;
+    for (;;) {
+      const due = this.timers.filter((x) => x.at <= end).sort((a, b) => a.at - b.at || a.seq - b.seq)[0];
+      if (!due) break;
+      this.timers = this.timers.filter((x) => x !== due);
+      this.t = Math.max(this.t, due.at);
+      this.onStep();
+      await due.fn();
+    }
+    this.t = Math.max(this.t, end);
     this.onStep();
     await Promise.resolve();
+  }
+  timer(ms: number, fn: () => unknown) {
+    const x = { at: this.t + ms, seq: this.seq++, fn };
+    this.timers.push(x);
+    return () => void (this.timers = this.timers.filter((y) => y !== x));
   }
 }
 

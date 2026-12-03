@@ -19,7 +19,7 @@
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { AGENTS_SLICE, agentCpu, CHECKS_SLICE } from "../agent-cpu";
+import { AGENTS_SLICE, agentCpu, CHECKS_SLICE, ownUnit, SOVA_SERVICE_UNITS } from "../agent-cpu";
 import { realExec, sliceCgroupPath, userManagerCgroup, type Exec } from "../project-services/drivers";
 import { runProc, type Proc } from "./copy";
 
@@ -52,10 +52,23 @@ export function scopeUnit(label: string, n: number): string {
 /**
  * The argv that runs `argv` as the scope `unit` in `slice` (pure). The argv reaches the program untouched: since
  * systemd 254 systemd-run expands `$VAR` in it unless told not to (`expand`: false for an older one, which hasn't the
- * option and never expands).
+ * option and never expands). `bindsTo`: the server's own unit, so the step stops with the server, as a plain child of
+ * it always did (a restart or a crash never leaves a check running on in the merge copy).
  */
-export function scopeArgv(argv: readonly string[], unit: string, slice = CHECKS_SLICE, expand = true): string[] {
-  return ["systemd-run", "--user", "--scope", "--quiet", "--collect", ...(expand ? ["--expand-environment=no"] : []), `--slice=${slice}`, `--unit=${unit}`, "--", ...argv];
+export function scopeArgv(argv: readonly string[], unit: string, o: { slice?: string; expand?: boolean; bindsTo?: string | null } = {}): string[] {
+  return [
+    "systemd-run",
+    "--user",
+    "--scope",
+    "--quiet",
+    "--collect",
+    ...(o.expand === false ? [] : ["--expand-environment=no"]),
+    ...(o.bindsTo ? [`--property=BindsTo=${o.bindsTo}`] : []),
+    `--slice=${o.slice ?? CHECKS_SLICE}`,
+    `--unit=${unit}`,
+    "--",
+    ...argv,
+  ];
 }
 
 /** The first systemd whose systemd-run expands `$VAR` in the command (and takes `--expand-environment=`). */
@@ -169,6 +182,29 @@ export interface ChecksLimitDeps {
   sample: (unit: string, slice: string) => CpuSample | null;
   slice: string;
   now: () => number;
+  /** The server's own unit, which each scope is bound to; null: none. */
+  bindsTo: () => string | null;
+  /** Once per server start, before its first step: stop what an earlier server left in the checks' slice. */
+  sweep: (d: ChecksLimitDeps) => Promise<void>;
+}
+
+/** This server's unit when it is Sova's installed service (the only one that places steps), else null. */
+export function ownServiceUnit(cgroup: () => string | null = () => readFileSync("/proc/self/cgroup", "utf8")): string | null {
+  let unit: string | null = null;
+  try {
+    unit = ownUnit(cgroup());
+  } catch {
+    return null;
+  }
+  return unit && SOVA_SERVICE_UNITS.includes(unit) ? unit : null;
+}
+
+/** Where the limit can apply here (only the installed service), the checks' slice is emptied: a scope a server before
+    this one left (one from before scopes were bound to it) never runs on beside a new run. Never throws. */
+async function sweepChecksSlice(d: ChecksLimitDeps): Promise<void> {
+  if (await agentCpu().obstacle()) return;
+  const r = await d.exec("systemctl", ["--user", "stop", d.slice], { timeoutMs: 30_000 }).catch(() => null);
+  if (r?.code === 0) log(`${d.slice}: stopped whatever an earlier server left there`);
 }
 
 /** The limit's cores when it is on and nothing keeps this server from it (AgentCpu.obstacle), else null. */
@@ -178,17 +214,20 @@ export async function savedLimitCores(): Promise<number | null> {
   return cpu.saved();
 }
 
-const DEFAULTS: ChecksLimitDeps = { limitCores: savedLimitCores, run: runProc, exec: realExec, sample: (unit, slice) => sampleCpu(userManagerCgroup(), unit, slice), slice: CHECKS_SLICE, now: Date.now };
+const DEFAULTS: ChecksLimitDeps = { limitCores: savedLimitCores, run: runProc, exec: realExec, sample: (unit, slice) => sampleCpu(userManagerCgroup(), unit, slice), slice: CHECKS_SLICE, now: Date.now, bindsTo: () => ownServiceUnit(), sweep: sweepChecksSlice };
 let deps: ChecksLimitDeps = DEFAULTS;
 /** Tests: stand-ins for any part (null: the real ones again). */
 export const setChecksLimitForTest = (d: Partial<ChecksLimitDeps> | null): void => {
   deps = d ? { ...DEFAULTS, ...d } : DEFAULTS;
   expands = null;
+  swept = null;
 };
 
 let seq = 0;
 /** Whether this systemd-run expands `$VAR` (asked once per server start). */
 let expands: Promise<boolean> | null = null;
+/** The sweep at this server's start (sweepChecksSlice), once. */
+let swept: Promise<void> | null = null;
 
 /**
  * runProc for a heavy step: in a scope of `sova-checks.slice` while the agents' CPU limit is on, else plain (see the
@@ -197,6 +236,7 @@ let expands: Promise<boolean> | null = null;
 export async function runInLimit(argv: string[], opts: Parameters<typeof runProc>[1] & { label: string }): Promise<LimitedProc> {
   const { label, ...o } = opts;
   const d = deps;
+  await (swept ??= d.sweep(d).catch(() => undefined));
   const cores = await d.limitCores().catch(() => null);
   if (cores === null) return d.run(argv, o);
   const unit = scopeUnit(label, ++seq);
@@ -214,7 +254,7 @@ export async function runInLimit(argv: string[], opts: Parameters<typeof runProc
   // group (and still holds the output runProc waits on) goes too.
   const stop = () => void d.exec("systemctl", ["--user", "stop", unit], { timeoutMs: 10_000 }).catch(() => undefined);
   expands ??= d.exec("systemd-run", ["--version"], { timeoutMs: 10_000 }).then((r) => expandsArgs(r.stdout), () => true);
-  const p = await d.run(scopeArgv(argv, unit, d.slice, await expands), { ...o, onKill: () => (look(), o.onKill?.(), stop()) }).finally(() => clearInterval(poll));
+  const p = await d.run(scopeArgv(argv, unit, { slice: d.slice, expand: await expands, bindsTo: d.bindsTo() }), { ...o, onKill: () => (look(), o.onKill?.(), stop()) }).finally(() => clearInterval(poll));
   const refused = scopeRefusal(p);
   if (refused) {
     const line = `ran outside the agents' CPU limit: ${refused}`;

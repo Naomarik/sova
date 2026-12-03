@@ -10,7 +10,7 @@ import { after, afterEach, describe, test } from "node:test";
 import { AgentCpu, setAgentCpuForTest } from "../agent-cpu";
 import type { Exec } from "../project-services/drivers";
 import type { Proc } from "./copy";
-import { CHECKS_SLICE, OTHER_SLICES, type CpuSample, runInLimit, sampleCpu, savedLimitCores, scopeArgv, scopeRefusal, scopeUnit, expandsArgs, setChecksLimitForTest, slowedByLimit, contended, OTHERS_SHARE, OWN_CORES, THROTTLED_SHARE } from "./cpu-limit";
+import { CHECKS_SLICE, OTHER_SLICES, type CpuSample, runInLimit, sampleCpu, savedLimitCores, scopeArgv, scopeRefusal, scopeUnit, expandsArgs, ownServiceUnit, setChecksLimitForTest, slowedByLimit, contended, OTHERS_SHARE, OWN_CORES, THROTTLED_SHARE } from "./cpu-limit";
 
 const root = mkdtempSync(join(tmpdir(), "cpu-limit-"));
 after(() => rmSync(root, { recursive: true, force: true }));
@@ -21,7 +21,7 @@ afterEach(() => {
 
 /** The stand-ins for a test: a systemd 262 that answers every systemctl (no program ever runs), over `d`. */
 const systemd262: Exec = async (file) => ({ code: 0, stdout: file === "systemd-run" ? "systemd 262 (262.1)\n" : "", stderr: "" });
-const limit = (d: Parameters<typeof setChecksLimitForTest>[0]) => setChecksLimitForTest({ exec: systemd262, ...d });
+const limit = (d: Parameters<typeof setChecksLimitForTest>[0]) => setChecksLimitForTest({ exec: systemd262, bindsTo: () => "sova-runtime.service", sweep: async () => {}, ...d });
 
 const proc = (o: Partial<Proc> = {}): Proc => ({ code: 0, timedOut: false, aborted: false, ms: 5, out: "", ...o });
 
@@ -41,13 +41,36 @@ function recorder(answer: (argv: string[], n: number) => Proc = () => proc()) {
 describe("the scope", () => {
   test("runs the step's argv as a transient scope of the checks' slice, the argv untouched after --", () => {
     const argv = ["pnpm", "test:int", "--", "--landing", "a b"];
-    assert.deepEqual(scopeArgv(argv, "sova-check-mr_1-1.scope"), ["systemd-run", "--user", "--scope", "--quiet", "--collect", "--expand-environment=no", "--slice=sova-checks.slice", "--unit=sova-check-mr_1-1.scope", "--", ...argv]);
-    assert.deepEqual(scopeArgv(argv, "u.scope", "x.slice", false).slice(0, 7), ["systemd-run", "--user", "--scope", "--quiet", "--collect", "--slice=x.slice", "--unit=u.scope"]);
+    assert.deepEqual(scopeArgv(argv, "sova-check-mr_1-1.scope", { bindsTo: "sova-runtime.service" }), ["systemd-run", "--user", "--scope", "--quiet", "--collect", "--expand-environment=no", "--property=BindsTo=sova-runtime.service", "--slice=sova-checks.slice", "--unit=sova-check-mr_1-1.scope", "--", ...argv]);
+    assert.deepEqual(scopeArgv(argv, "u.scope", { slice: "x.slice", expand: false }).slice(0, 7), ["systemd-run", "--user", "--scope", "--quiet", "--collect", "--slice=x.slice", "--unit=u.scope"]);
     assert.equal(CHECKS_SLICE, "sova-checks.slice", "a dash nests it in sova.slice");
   });
 
   test("the program's argv is never expanded: told so to every systemd that would, and to one it can't read", () => {
     for (const [version, expand] of [["systemd 253 (253.1)", false], ["systemd 254", true], ["systemd 262 (262.1-1-arch)\n+PAM", true], ["", true], ["what?", true]] as const) assert.equal(expandsArgs(version), expand, version);
+  });
+
+  test("each scope is bound to the server's own unit, so it stops with the server as a plain child does", async () => {
+    const at = (unit: string) => () => `0::/user.slice/user-1000.slice/user@1000.service/app.slice/${unit}\n`;
+    assert.equal(ownServiceUnit(at("sova-runtime.service")), "sova-runtime.service");
+    assert.equal(ownServiceUnit(at("sova.service")), "sova.service");
+    assert.equal(ownServiceUnit(at("app-foot-1.scope")), null, "never another unit");
+    assert.equal(ownServiceUnit(() => { throw new Error("no /proc"); }), null);
+    const r = recorder();
+    limit({ limitCores: async () => 2, run: r.run, sample: () => null, bindsTo: () => "sova.service" });
+    await runInLimit(["make"], { cwd: root, env: {}, label: "b" });
+    assert.ok(r.calls[0]?.includes("--property=BindsTo=sova.service"), JSON.stringify(r.calls[0]));
+  });
+
+  test("what an earlier server left in the checks' slice is stopped once, before this server's first step, limit on or off", async () => {
+    const order: string[] = [];
+    const r = recorder((argv) => (order.push(argv[0]!), proc()));
+    let cores: number | null = null;
+    limit({ limitCores: async () => cores, run: r.run, sample: () => null, sweep: async () => void order.push("sweep") });
+    await runInLimit(["a"], { cwd: root, env: {}, label: "s" });
+    cores = 2;
+    await runInLimit(["b"], { cwd: root, env: {}, label: "s" });
+    assert.deepEqual(order, ["sweep", "a", "systemd-run"]);
   });
 
   test("a unit name holds only what systemd allows, whatever the label", () => {
@@ -102,7 +125,8 @@ describe("the gate", () => {
         assert.deepEqual(r.calls, [["make", "check"]], what);
         assert.equal(p.limit, undefined, what);
       } else {
-        assert.deepEqual(r.calls[0]?.slice(0, 7), ["systemd-run", "--user", "--scope", "--quiet", "--collect", "--expand-environment=no", "--slice=sova-checks.slice"], what);
+        assert.deepEqual(r.calls[0]?.slice(0, 3), ["systemd-run", "--user", "--scope"], what);
+        assert.ok(r.calls[0]?.includes("--slice=sova-checks.slice"), what);
         assert.deepEqual(r.calls[0]?.slice(-3), ["--", "make", "check"], what);
         assert.equal(p.limit?.placed, true, what);
       }

@@ -17,11 +17,12 @@ const can = (cmd: string, args: string[]) => spawnSync(cmd, args, { stdio: "igno
 const ready = process.platform === "linux" && can("systemctl", ["--user", "show", "--property=Version"]) && can("systemd-run", ["--version"]);
 const SLICE = `sovacheckstandin_${process.pid}.slice`;
 const WEIGHED = `sovacheckweight_${process.pid}.slice`;
+const SERVER = `sovacheckserver_${process.pid}.service`;
 const root = mkdtempSync(join(tmpdir(), "cpu-limit-int-"));
 after(() => {
   setChecksLimitForTest(null);
   if (ready) {
-    for (const s of [SLICE, WEIGHED]) spawnSync("systemctl", ["--user", "stop", s], { stdio: "ignore", timeout: 30_000 });
+    for (const s of [SERVER, SLICE, WEIGHED]) spawnSync("systemctl", ["--user", "stop", s], { stdio: "ignore", timeout: 30_000 });
     // The runtime drop-in the weight test wrote goes too.
     spawnSync("systemctl", ["--user", "revert", WEIGHED], { stdio: "ignore", timeout: 30_000 });
   }
@@ -90,5 +91,25 @@ describe("a step in a real scope", { skip: !ready && "needs the systemd user man
     assert.deepEqual([p.code, p.out.trim()], [0, "400"], p.out);
     spawnSync("systemctl", ["--user", "stop", WEIGHED], { stdio: "ignore", timeout: 30_000 });
     assert.equal(weight(), "CPUWeight=400", "after the slice is gone");
+  });
+
+  test("a step stops with the server it is bound to, as a plain child of the server does", async () => {
+    // A stand-in server unit, never sova-runtime.service.
+    assert.equal(spawnSync("systemd-run", ["--user", "--quiet", `--unit=${SERVER}`, "--", "sleep", "600"], { encoding: "utf8" }).status, 0);
+    setChecksLimitForTest({ limitCores: async () => 2, slice: SLICE, sample: () => null, bindsTo: () => SERVER });
+    let unit = "";
+    const step = runInLimit(["sh", "-c", "echo started; exec sleep 600"], { cwd: root, env: env(), timeoutMs: 120_000, label: "bound", log: () => undefined });
+    const active = (u: string) => spawnSync("systemctl", ["--user", "is-active", u], { encoding: "utf8" }).stdout.trim() === "active";
+    await until("the step's scope running", () => {
+      const list = spawnSync("systemctl", ["--user", "list-units", "--plain", "--no-legend", "sova-check-bound-*.scope"], { encoding: "utf8" }).stdout.trim();
+      unit = list.split(/\s+/)[0] ?? "";
+      return unit && active(unit);
+    }, 15_000);
+    const started = Date.now();
+    spawnSync("systemctl", ["--user", "stop", SERVER], { stdio: "ignore", timeout: 30_000 });
+    const p = await step;
+    assert.ok(Date.now() - started < 20_000, `ended ${Date.now() - started} ms after the server stopped`);
+    assert.equal(p.timedOut, false);
+    assert.equal(active(unit), false, "the scope stopped with the server");
   });
 });

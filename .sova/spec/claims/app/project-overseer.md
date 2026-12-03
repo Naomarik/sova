@@ -404,7 +404,9 @@ user row.
   midnight on {host}. At once never goes Unlimited: it's what stops a burst."), then the pace in
   one line. **Edit Limits** turns
   the cells into fields, each allowance with an `∞` toggle ("Unlimited", pressed or not) that
-  disables its field (a blank field is never Unlimited), the at-once limits without one, and the
+  disables its field (a blank field is never Unlimited): a 44px square button, the one Settings →
+  Overseer's pairing note limit uses (§app.settings-dialog/overseer), pressed in the accent tint
+  with an accent edge, the at-once limits without one, and the
   pace selects; one form, **Save Limits** (one PATCH; saved, the table is read-only again),
   **Reset Limits** (the defaults, into the form, unsaved) and **Cancel** (the saved values back,
   read-only), with the first problem under it before anything is sent. Under 560px of pane width

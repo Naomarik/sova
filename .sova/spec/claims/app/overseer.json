@@ -1158,9 +1158,9 @@
       "§chat.topics/delivery"
     ],
     "agreed": {
-      "by": "user",
-      "at": "2026-11-05T10:36Z",
-      "source": "pi-session:01a1ab3a-26bd-72b7-9a70-7646430041e9#56b7c1df"
+      "by": "naomarik",
+      "at": "2026-12-03T08:22Z",
+      "source": "pi-session:31f9f82a-0aee-47f8-b09f-094426566925#37df5470"
     },
     "code": [
       "server/topic-pairs.ts",
@@ -1178,7 +1178,11 @@
       "shared/protocol.ts",
       "shared/overseer-grants.ts",
       "server/topic-pairs.test.ts",
-      "server/overseer-pair-tools.test.ts"
+      "server/overseer-pair-tools.test.ts",
+      "server/overseer-store.ts",
+      "shared/overseer-limits.ts",
+      "server/agent-loadouts.snapshot.json",
+      "server/harness/pi/golden/special-model-view.json"
     ],
     "evidence": "verified"
   },

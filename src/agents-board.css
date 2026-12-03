@@ -80,6 +80,8 @@ button.board-team:hover { color: var(--color-ink); border-color: var(--color-bor
    up whether it has Land or not. */
 @container psess (min-width: 720px) {
   .psess-row.board-row { grid-template-columns: minmax(0, 1fr) 132px minmax(0, 220px) 160px; }
+  /* The where line is one line, as the title and summary are: a long folder is cut, whole on hover. */
+  .board-row .board-where { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
   .board-row .psess-acts { gap: var(--space-1); }
 }
 @container psess (min-width: 1040px) {

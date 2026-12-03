@@ -1130,7 +1130,7 @@ Both pages share one shell: a `.session-head` and a `.insights.pane` containing
 - **Split.** Usage and agents never share a page. The Agents page is the board
   (§app.insights/team-cards): one row per session, in the project Sessions tab's groups, saying
   where it belongs, its activity (its tokens a minute while it writes) with what it has spent, its
-  branches' state and, on its facts line, its workers. When nothing is in view, its whole body under the bar is one `.empty`
+  branches' state. When nothing is in view, its whole body under the bar is one `.empty`
   (§design/copy-deck): the live fact first ("{n} sessions live." or "No session is live right
   now."), then the absence for the chip or search in force.
 - **Tabs (Agents).** Under the head the Agents page has four tabs, Board (everything this section
@@ -1790,8 +1790,7 @@ Sova that aren't archived. An archived session is in it only while it is open in
 The board and a project's Sessions tab (§app.project-overseer/sessions-list) draw one shared
 row, with the same parts: its group (name and count beside or above a rounded card of rows,
 Landed folded), its row frame (the title glyph and the title, main text, activity, branches,
-actions, a facts line), its branch lines and words, its activity cell with the spend, the model,
-the workers and the team chips on the facts line, Land with the confirm, Session details, rename
+actions), its branch lines and words, its activity cell with the spend, Land with the confirm, Session details, rename
 and the full ⋯ menu, at the same widths. What stays the board's own: its third line names the
 project the session belongs to (the project page leaves its own name out), its search, filter
 chips and totals, its own Needs-you rule (below) and its paging.
@@ -1822,7 +1821,7 @@ chips and totals, its own Needs-you rule (below) and its paging.
         <div class="psess-age" title="…">active 4m ago / 2d old · Nov 30 / <span class="board-spend">$0.29 spent</span></div>   <!-- writing: live dot · 48k tok/min; the spend line only with a spend -->
         <div class="psess-branches">No commits yet / feat/branch-name</div>   <!-- up to 3, then +n more; none: No branch -->
         <div class="psess-acts">Land (one Ready to land branch) · Session details (aria-expanded; hidden under 720px) · ⋯</div>
-        <div class="psess-facts">Opus 5.5 · 12 workers · team chip · team chip · +3</div>   <!-- no context ring, no question count: the title glyph says both -->
+        <!-- no facts line: no model, workers or team chips (Session details holds them); no context ring or question count: the title glyph says both -->
         <!-- under it, its whole width: the Land confirm, a Land refusal -->
       </li>
     </ul>
@@ -1900,7 +1899,7 @@ chips and totals, its own Needs-you rule (below) and its paging.
 - **Row click.** A click or tap anywhere on a row that isn't a control (the summary, the where
   line, the activity and branch words, its bare surface), at every width, is a click on that
   link. Every control sits above it, keeps its own action and never opens the session: a ready
-  branch's name, "+{n} more", the team chips and their `+{n}`, Land and its confirm, the action
+  branch's name, "+{n} more", Land and its confirm, the action
   buttons, ⋯ and its menu, and the rename field with its hint. The title glyph sits above it too,
   for its hover text, and a press on it does nothing.
 - **Title glyph.** In the title line, before the title, every row carries the
@@ -1918,7 +1917,7 @@ chips and totals, its own Needs-you rule (below) and its paging.
   accessible name: "Context: {n}% used, as of the last reply · {q} open questions" ("1 open
   question"; either part alone when only it applies; {n} as the head words it, "<1" under 1%).
   It is no control, yet it sits above the row's link so its hover text shows: a press on it does
-  nothing, as on the facts line.
+  nothing.
 - **Columns.** Three, the project tab's, and no column header: Session, Activity and Branch,
   then the actions.
   Session: the title glyph and the title (the link above); under it the summary (the gist, else the now line; "No
@@ -1950,15 +1949,10 @@ chips and totals, its own Needs-you rule (below) and its paging.
   ahead/behind count or a line count.
   Actions: **Land** on a row that offers it (below), then Session details and ⋯; Archive and
   Move to group are in ⋯ only.
-  Under them, across the row, the **facts line**, each only when it has it: the
-  compact model (its full name as the `title`), the workers as a count
-  only (`{working}/{total} workers active`, or `{total} workers` while none works; none once no
-  worker is counted; the spend is the activity cell's, never on this line), then at most 2 team
-  chips, working teams first, and a `+{n}` count chip for the rest, the same at every width. A
-  team chip is a link to `#/agents/{teamKey}`; a click on it, or on `+{n}`, opens that session's
-  Session details pane in place on its Agents tab. The line carries no context ring and no
-  count of open questions: the title glyph says both. A Landed row's facts line keeps only its
-  workers and its team chips; a row with none of these has no facts line.
+  Nothing runs under them: a row has **no facts line**, so no model, no workers count and no
+  team chips. A session's workers and teams are in its Session details (the info button, or ⋯ →
+  Open Subagents for its Agents tab); its context and open questions are the title glyph's, its
+  spend the activity cell's.
 - **Land.** A row offers **Land** (primary, small, named "Land {branch}") as a project row does:
   only while the session isn't working and exactly one of its branches reads Ready to land with
   its queue's Land, so it is plain which. It asks first with the project tab's own confirm
@@ -1984,10 +1978,10 @@ chips and totals, its own Needs-you rule (below) and its paging.
   cuts with an ellipsis, whole on hover); the actions a fixed 160px column (Land, Session details,
   ⋯) so every row's columns line up whether or not it has Land; Session takes the rest. No column
   sizes to its text, so every card's columns line up whether its group's name sits beside it or
-  above it. The facts line runs under them; the title, the summary and the where line cut to one
+  above it. The title, the summary and the where line cut to one
   line each, and the title takes the spare room. Under 720px (a phone,
   or a laptop with Session details open beside the board) a row stacks: title (its glyph before
-  it), summary and where line; then activity; then branches; then the facts line, with ⋯ at its top right as the door to
+  it), summary and where line; then activity; then branches, with ⋯ at the row's top right as the door to
   every action: the Session details button is hidden there and ⋯ → Session Details stands in for
   it, while Land stays, above the ⋯.
 - **Page.** Only this page drops the 1280px page cap: side margins `--space-4` below 1600px and
@@ -1997,8 +1991,7 @@ chips and totals, its own Needs-you rule (below) and its paging.
   “{title}”") opens that session's Session detail pane (§app/subagents-pane) on its Session tab in
   place: the board stays on `#/agents`, and no session view opens. `aria-expanded` says whether
   the pane shows this row's session. Its own row's button closes it; another row's switches it
-  to that session, on Session again. A team chip (or its `+{n}`) opens the same pane on its Agents tab, and never
-  closes it: on that session already, it only switches the tab. The pane follows the shell's
+  to that session, on Session again. The pane follows the shell's
   bands, so from 1280px it takes a column and the board beside it reflows, usually to its stacked
   rows, where ⋯ is the door; below 1280px it covers the actions, and its own close comes first.
   Leaving the page closes it. With no chat on screen, workers come from the polled

@@ -192,14 +192,6 @@ a.psess-link, a.psess-link:hover { color: var(--color-ink); text-decoration: non
    long for the column (the figure whole in its title). */
 .psess-row .board-spend { display: block; min-width: 0; color: var(--color-ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-/* The facts line's model: a machine name, cut where the line runs out. */
-.psess-row .board-model { min-width: 0; max-width: 16ch; overflow: hidden; text-overflow: ellipsis; display: inline-block; }
-/* Team chips: on the facts line, above the row's link; a click opens Session details on its Agents tab. */
-.board-teams { gap: var(--space-1); min-width: 0; }
-.board-team { display: inline-block; flex: 0 1 auto; min-width: 0; max-width: 18ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.4; }
-button.board-team { flex: none; font: inherit; font-family: var(--font-mono); font-size: var(--fs-micro); cursor: pointer; }
-button.board-team:hover { color: var(--color-ink); border-color: var(--color-border-strong); }
-:is(a, button).board-team:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
 
 /* Stacked: the ⋯ is the one door to every action (Session Details is its first item); Land stays above it. */
 @container psess (max-width: 719px) {

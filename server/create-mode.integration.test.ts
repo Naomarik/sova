@@ -24,6 +24,11 @@ async function recorder(mockPort: number): Promise<{ port: number; bodies: strin
         res.writeHead(back.statusCode ?? 502, back.headers);
         back.pipe(res);
       });
+      // A dropped stand-in connection answers 502, so the assertion fails rather than the file crashing.
+      out.on("error", () => {
+        if (!res.headersSent) res.writeHead(502);
+        res.end();
+      });
       out.end(body);
     });
   });

@@ -236,7 +236,8 @@ numbered steps.
 ## §site.docs/needs-you — Needs you (`/docs/needs-you/`)
 
 The sidebar list of sessions waiting on you, the Overseer's attention digest, and the same news as
-phone notifications, with their settings. A worktree ready to land is a quiet mark, not a row: it lands
+phone notifications, with their settings. The list starts collapsed to its heading and count, and each
+row is one slim line, its title then its place, with no colored state word. A worktree ready to land is a quiet mark, not a row: it lands
 once you press Land or type "land it" in its chat, through the project's merge queue, where that
 queue is set up and on.
 

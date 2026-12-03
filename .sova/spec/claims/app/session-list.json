@@ -576,9 +576,9 @@
       "§app.project-runtime/review"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-11-19T07:07Z",
-      "source": "pi-session:682ac9e0-ebd2-4ad7-8dad-6ccfdc7d16ce#5344d2b5"
+      "by": "user",
+      "at": "2026-12-03T08:48Z",
+      "source": "pi-session:e8433cbc-4664-41ba-a319-a290aefc3105#6b1c9f9a"
     }
   },
   "§app.session-list/needs-you-dismiss": {
@@ -592,9 +592,9 @@
       "§app.notifications/delivery"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-11-19T07:07Z",
-      "source": "pi-session:682ac9e0-ebd2-4ad7-8dad-6ccfdc7d16ce#5344d2b5"
+      "by": "user",
+      "at": "2026-12-03T08:48Z",
+      "source": "pi-session:e8433cbc-4664-41ba-a319-a290aefc3105#6b1c9f9a"
     },
     "code": [
       "server/needs-you-dismissed.ts",
@@ -681,8 +681,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-11-17T18:25Z",
-      "source": "pi-session:db324931-6073-4928-bbcb-6efe7088a6cc#cd3727c2"
+      "at": "2026-12-03T08:48Z",
+      "source": "pi-session:e8433cbc-4664-41ba-a319-a290aefc3105#6b1c9f9a"
     }
   },
   "§app.session-list/recent": {

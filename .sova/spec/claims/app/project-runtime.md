@@ -334,26 +334,27 @@ worktree is removed, or the current Setup chat runs a turn), at the next read of
 project the queue serves it stays while the approved branch waits in the queue, until it lands. The
 same proposal read again keeps the time it was first listed.
 
-The state chip on a `playbook-review` row says where the proposal stands. On a Setup proposal it
-follows the same reading of the proposal as the row's button, so the two can't disagree, and it
-changes within about 5 seconds of a dry run starting or ending. The first line that holds:
+A `playbook-review` row draws no chip (no Needs you row has one, §app.session-list/needs-you): where the
+proposal stands is the row's kind word, said only to a screen reader and kept on its `data-kind-word`.
+On a Setup proposal it follows the same reading of the proposal as the row's button, so the two can't
+disagree, and it changes within about 5 seconds of a dry run starting or ending. The first line that holds:
 
-| The Setup proposal | Chip | Tone |
-|---|---|---|
-| Still being read | Proposed | neutral |
-| Waiting in the merge queue | Queued | neutral |
-| The setup on its branch doesn't read | Blocked | warn |
-| A dry run of its head is running | Running | accent |
-| No dry run of its head yet, on a project the queue serves (Land runs one first) | Ready | success |
-| No dry run of its head yet, on a project the queue doesn't serve | Your turn | warn |
-| The dry run of its head failed | Failed | error |
-| The dry run of its head was stopped or couldn't run | Your turn | warn |
-| The dry run of its head passed, and landing is refused | Blocked | warn |
-| The dry run of its head passed, and Land or Merge Branch is on offer | Ready | success |
+| The Setup proposal | Kind word |
+|---|---|
+| Still being read | Proposed |
+| Waiting in the merge queue | Queued |
+| The setup on its branch doesn't read | Blocked |
+| A dry run of its head is running | Running |
+| No dry run of its head yet, on a project the queue serves (Land runs one first) | Ready |
+| No dry run of its head yet, on a project the queue doesn't serve | Your turn |
+| The dry run of its head failed | Failed |
+| The dry run of its head was stopped or couldn't run | Your turn |
+| The dry run of its head passed, and landing is refused | Blocked |
+| The dry run of its head passed, and Land or Merge Branch is on offer | Ready |
 
 Ready is true only where Land or Merge Branch is on offer. A dry run alone never takes the item away: the row stays listed
-while one runs, showing Running, and nothing else about what lists or what the Overseer counts
-changes. Any other `playbook-review` row shows Ready when it can be merged, and Blocked (warn) when
+while one runs, its kind word Running, and nothing else about what lists or what the Overseer counts
+changes. Any other `playbook-review` row's kind word is Ready when it can be merged, and Blocked when
 it has nothing valid to merge (no hash, so no button).
 
 ## §app.project-runtime/merge — Merge Branch

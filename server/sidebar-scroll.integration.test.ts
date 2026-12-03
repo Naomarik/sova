@@ -89,11 +89,13 @@ const CONTENT: Record<string, string> = { ".html": "text/html", ".js": "text/jav
 
 /** A page at `width` whose every request is answered from `w` (read at each request, so a test changes it between
     refreshes). */
-async function open(w: World, width: number): Promise<Page> {
+async function open(w: World, width: number, o: { needsYouOpen?: boolean } = {}): Promise<Page> {
   const phone = width < 768;
   const ctx = await browser.newContext({ viewport: { width, height: 900 }, hasTouch: phone, isMobile: phone });
   // This tab has been opened before: a phone's first launch would land on Home, one Back above the list (§app.shell/overview).
   await ctx.addInitScript(() => sessionStorage.setItem("sova:launched", "1"));
+  // Needs you starts collapsed; a tab where the user opened it before draws its rows, not only its head.
+  if (o.needsYouOpen) await ctx.addInitScript(() => sessionStorage.setItem("sova:needs-you-open", "1"));
   const page = await ctx.newPage();
   const json = (body: unknown, status = 200) => ({ status, contentType: "application/json", body: JSON.stringify(body) });
   await page.routeWebSocket(/.*/, () => {
@@ -201,15 +203,15 @@ test("a session arriving above, then going away: the rows on screen hold still",
   await page.context().close();
 });
 
-test("Needs you appearing and clearing above: the rows on screen hold still", async () => {
+test("Needs you appearing and clearing above, opened in this tab: the rows on screen hold still", async () => {
   const w = world();
-  const page = await open(w, 1280);
+  const page = await open(w, 1280, { needsYouOpen: true });
   await bottomRowOf(page, "Rakiba");
   const before = await onScreen(page);
   const s = w.sessions.find((x) => x.id === "f0-0")!;
   const item: AttentionItem = { id: s.id, path: s.path, title: s.title, where: s.cwd, tier: "act", kind: "error", since: T0, detail: "The last turn stopped with an error.", href: `#/s/${encodeURIComponent(s.path)}` };
   w.attention = { generatedAt: T0, counts: { act: 1, decide: 0, fyi: 0 }, items: [item] };
-  await refresh(page, async () => (await page.locator(".sidebar-needs-you").count()) > 0);
+  await refresh(page, async () => (await page.locator(".sidebar-needs-you .ny-row").count()) > 0 && (await page.locator(".sidebar-needs-you .ny-row").first().isVisible()));
   assert.deepEqual(await onScreen(page), before);
   w.attention = { generatedAt: T0, counts: { act: 0, decide: 0, fyi: 0 }, items: [] };
   await refresh(page, async () => (await page.locator(".sidebar-needs-you").count()) === 0);

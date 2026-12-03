@@ -1,5 +1,5 @@
-// One Needs you row, whatever it is about (§app.session-list/needs-you): where it is, a state chip that always says a
-// word and what it is; why is hover text. Pure, so the rules run under tsx --test. The table is a
+// One Needs you row, whatever it is about (§app.session-list/needs-you): what it is, where it is, and a kind word the row
+// says only to a screen reader (it draws no chip); why is hover text. Pure, so the rules run under tsx --test. The table is a
 // Record of every digest kind: a new kind doesn't compile until it has its word.
 
 import type { AttentionItem, AttentionKind, SessionSummary } from "../../shared/protocol";
@@ -13,7 +13,7 @@ import { setupRowChip } from "./setup-chat";
 export type NeedsTone = "error" | "warn" | "success" | "info" | "accent" | undefined;
 
 interface KindWords {
-  /** The chip's word. */
+  /** The kind's word: the row's screen-reader word and its `data-kind-word`. */
   word: string;
   tone: NeedsTone;
   /** A row of no session: what it is about. Absent: the item's own title (an owner's request), or the session's. */

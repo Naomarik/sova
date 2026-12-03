@@ -81,7 +81,7 @@ interface Opened {
   setSetup(read: SetupStatus): void;
 }
 
-async function open(width: number, scheme: "light" | "dark", o: { items?: AttentionItem[]; act?: number; refuseDismiss?: boolean; setup?: SetupStatus; sessions?: SessionSummary[] } = {}): Promise<Opened> {
+async function open(width: number, scheme: "light" | "dark", o: { items?: AttentionItem[]; act?: number; refuseDismiss?: boolean; setup?: SetupStatus; sessions?: SessionSummary[]; collapsed?: boolean } = {}): Promise<Opened> {
   const phone = width < 768;
   const ctx = await browser.newContext({ viewport: { width, height: 1000 }, hasTouch: phone, isMobile: phone, reducedMotion: "reduce", colorScheme: scheme });
   // Sova wears dark unless a stored theme stands on light: the operating system's scheme doesn't choose.
@@ -132,6 +132,10 @@ async function open(width: number, scheme: "light" | "dark", o: { items?: Attent
     return route.fulfill({ status: 200, contentType: "text/html", body: readFileSync(join(dist, "index.html")) });
   });
   await page.goto(`${ORIGIN}/`);
+  // The region starts collapsed on a fresh tab: open it, as a person does, unless the test is about that.
+  await page.locator(".sidebar-needs-you > summary").waitFor();
+  if (o.collapsed) return { page, ctx, calls, setSetup: (read) => (setup = read) };
+  await page.locator(".sidebar-needs-you > summary").click();
   await page.locator(".sidebar-needs-you .ny-row").first().waitFor();
   return { page, ctx, calls, setSetup: (read) => (setup = read) };
 }
@@ -148,7 +152,7 @@ const row = (p: Page, title: string) => p.locator(".ny-row").filter({ has: p.loc
 
 describe("Needs you rows", () => {
   for (const [width, scheme] of [[1280, "light"], [1280, "dark"], [390, "light"], [390, "dark"]] as const) {
-    test(`every kind of row at ${width}px ${scheme}: its name, a state word and title, its sentence only as hover text, with no folder path`, async () => {
+    test(`every kind of row at ${width}px ${scheme}: one line, its title then its place, no chip, its kind word only for a screen reader, its sentence only as hover text, with no folder path`, async () => {
       const o = await open(width, scheme);
       try {
         assert.equal(await o.page.evaluate(() => document.documentElement.dataset.theme ?? "dark"), scheme);
@@ -156,19 +160,23 @@ describe("Needs you rows", () => {
         assert.equal(await rows.count(), 8, "one row per item, the held act in the organizations region");
         assert.equal(await o.page.locator(".ny-row").count(), 9);
         for (const r of await o.page.locator(".ny-row").all()) {
-          assert.ok(((await r.locator(".chip").textContent()) ?? "").trim(), "a word on every chip");
-          assert.equal(await r.locator(".ny-detail, .ny-action").count(), 0, "two lines: no sentence, no word for what it opens");
+          assert.equal(await r.locator(".chip").count(), 0, "no chip on any row, a proposal's included");
+          assert.ok(((await r.locator(".ny-link .visually-hidden").textContent()) ?? "").trim(), "a kind word for a screen reader instead");
+          assert.equal(await r.locator(".ny-detail, .ny-action").count(), 0, "no sentence, no word for what it opens");
+          const t = (await r.locator(".ny-title").boundingBox())!;
+          const n = (await r.locator(".ny-name").boundingBox())!;
+          assert.ok(n.x >= t.x + t.width && Math.abs(t.y + t.height / 2 - (n.y + n.height / 2)) <= 2, `one line, the title first: ${JSON.stringify({ t, n })}`);
         }
         const text = (await region(o.page).innerText()).toLowerCase();
         assert.doesNotMatch(text, /\/w\/shop|\/w\/docs|\/w\/work|\/w\/play/, "no full folder path in a row");
         // No nesting: nothing interactive inside a link, and the separate buttons under rows are gone.
         assert.equal(await o.page.locator(".ny-link a, .ny-link button").count(), 0);
         const failed = row(o.page, "Publish failed");
-        assert.equal((await failed.locator(".chip").textContent())?.trim(), "Failed");
+        assert.equal(await failed.getAttribute("data-kind-word"), "Failed");
         assert.equal(await failed.locator(".ny-link").getAttribute("title"), "Publish failed\nv0.4.0: Publish failed: origin refused the push");
         assert.equal(await row(o.page, "Ready to publish").locator(".ny-link").getAttribute("title"), "Ready to publish\nReady to publish · v0.2.0");
         assert.doesNotMatch(text, /open chat|read report|open release|review and publish|origin refused/, "what a row opens and why are not on it");
-        assert.equal((await row(o.page, "Fix the login page").locator(".chip").textContent())?.trim(), "Question");
+        assert.equal(await row(o.page, "Fix the login page").getAttribute("data-kind-word"), "Question");
         assert.equal(await row(o.page, "Sending is down").locator(".ny-name").textContent(), "WhatsApp sending");
         assert.equal(await row(o.page, "The page is slow").locator(".ny-name").textContent(), "Acme · Shop");
         assert.equal(await o.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true, "nothing scrolls sideways");
@@ -180,18 +188,19 @@ describe("Needs you rows", () => {
     });
   }
 
-  test("a Setup row's chip follows its dry run on the row's one read: Running while it runs, Ready once it passed", async () => {
+  test("a Setup row's kind word follows its dry run on the row's one read: Running while it runs, Ready once it passed", async () => {
     const o = await open(1280, "light", { items: [SETUP_ITEM], setup: setupRead("running") });
     try {
       const word = (w: string) => o.page.locator(`.ny-row[data-kind-word="${w}"]`).filter({ hasText: REVIEW.title });
       await word("Running").waitFor();
-      assert.equal((await row(o.page, REVIEW.title).locator(".chip").textContent())?.trim(), "Running");
+      assert.equal((await row(o.page, REVIEW.title).locator(".ny-link .visually-hidden").textContent())?.trim(), ", Running");
+      assert.equal(await row(o.page, REVIEW.title).locator(".chip").count(), 0, "no chip on a proposal's row either");
       assert.equal(await word("Ready").count(), 0, "not Ready while its dry run runs");
       await row(o.page, REVIEW.title).getByText("Dry run of 5bd95ab: running").waitFor();
       o.setSetup(setupRead("passed"));
       await word("Ready").waitFor();
       await row(o.page, REVIEW.title).getByRole("button", { name: "Merge Branch sova/setup" }).waitFor();
-      assert.equal(o.calls.filter((c) => c.endsWith("/setup")).length, 2, "the first read and one 5 s poll: chip and button share it");
+      assert.equal(o.calls.filter((c) => c.endsWith("/setup")).length, 2, "the first read and one 5 s poll: kind word and button share it");
     } finally {
       await o.ctx.close();
     }
@@ -230,7 +239,7 @@ describe("Needs you rows", () => {
       const failed = row(o.page, "Publish failed");
       assert.equal(await failed.locator("a, button").count(), 1);
       const name = await failed.getByRole("link").evaluate((el) => el.textContent);
-      assert.equal(name, "Notes · work/notesFailedPublish failed");
+      assert.equal(name, "Publish failedNotes · work/notes, Failed");
       assert.equal(await failed.getByRole("link").getAttribute("title"), "Publish failed\nv0.4.0: Publish failed: origin refused the push", "the sentence is its description, not more of its name");
       // The name line, far from the link's text box edges: the stretch reaches the row's corner.
       const box = (await failed.boundingBox())!;
@@ -289,11 +298,11 @@ describe("Needs you rows", () => {
       assert.equal(await row(o.page, "Tidy the docs").locator(".ny-dismiss").count(), 1, "the softer tier has it");
       await o.page.mouse.move(1000, 900);
       const opacity = () => x.evaluate((el) => getComputedStyle(el).opacity);
-      const before = (await chat.locator(".chip").boundingBox())!;
+      const before = (await chat.locator(".ny-name").boundingBox())!;
       assert.equal(await opacity(), "0", "at rest it doesn't show");
       await chat.hover();
       await o.page.waitForFunction(() => getComputedStyle(document.querySelector(".ny-dismiss")!).opacity === "1");
-      assert.deepEqual(await chat.locator(".chip").boundingBox(), before, "showing it moves nothing");
+      assert.deepEqual(await chat.locator(".ny-name").boundingBox(), before, "showing it moves nothing");
       await o.page.mouse.move(1000, 900);
       await chat.getByRole("link").focus();
       await o.page.keyboard.press("Tab");
@@ -346,6 +355,31 @@ describe("Needs you rows", () => {
     }
   });
 
+  test("the region starts collapsed on a fresh tab, its count on the head; opened, it stays open through a reload", async () => {
+    const o = await open(1280, "light", { collapsed: true });
+    const isOpen = () => region(o.page).evaluate((el) => (el as HTMLDetailsElement).open);
+    // The choice is saved on the details' toggle event, a task after the click: wait for it before reloading.
+    const saved = (v: string) => o.page.waitForFunction((want) => sessionStorage.getItem("sova:needs-you-open") === want, v);
+    try {
+      assert.equal(await isOpen(), false, "collapsed at first");
+      assert.equal(((await region(o.page).locator(".sidebar-region-count").textContent()) ?? "").replace(/\s+/g, " ").trim(), "· 8");
+      assert.equal(await region(o.page).locator(".ny-row").first().isVisible(), false);
+      await region(o.page).locator("summary").click();
+      await region(o.page).locator(".ny-row").first().waitFor();
+      await saved("1");
+      await o.page.reload();
+      await region(o.page).locator(".ny-row").first().waitFor();
+      assert.equal(await isOpen(), true, "still open after the reload");
+      await region(o.page).locator("summary").click();
+      await saved("0");
+      await o.page.reload();
+      await region(o.page).locator("summary").waitFor();
+      assert.equal(await isOpen(), false, "collapsed again, and that stands too");
+    } finally {
+      await o.ctx.close();
+    }
+  });
+
   test("what the region did stands: the count, the softer tier under its label, the cut note, collapse", async () => {
     const o = await open(1280, "light", { act: 40 });
     try {
@@ -353,7 +387,7 @@ describe("Needs you rows", () => {
       assert.equal(((await head.textContent()) ?? "").replace(/\s+/g, " ").trim(), "· 8");
       const soft = o.page.getByRole("list", { name: "Maybe waiting on you" });
       assert.equal(await soft.locator(".ny-row").count(), 1);
-      assert.equal((await soft.locator(".chip").textContent())?.trim(), "Unchecked");
+      assert.equal(await soft.locator(".ny-row").getAttribute("data-kind-word"), "Unchecked");
       await region(o.page).getByText("Some sessions may not be listed").waitFor();
       await region(o.page).locator("summary").click();
       assert.equal(await region(o.page).locator(".ny-row").first().isVisible(), false);

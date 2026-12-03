@@ -1705,7 +1705,7 @@ export function Sidebar(props: {
     setFoldersStored(open);
     writeKey(sessionStorage, FOLDERS_KEY, open ? "1" : "0");
   };
-  // Needs you: OPEN by default, unlike the Archive; a collapse is remembered for the tab the same way.
+  // Needs you: collapsed by default, like the Archive; an open is remembered for the tab the same way.
   const [needsYouStored, setNeedsYouStored] = createSignal(storedNeedsYouOpen(readKey(sessionStorage, NEEDS_YOU_KEY)));
   /** Forced open while searching, so every hit is visible. */
   const needsYouRegionOpen = () => needsYouOpenRule({ stored: needsYouStored(), searching: searching() });
@@ -2657,7 +2657,7 @@ export function Sidebar(props: {
 
           {/* Needs you, first in the list: the sessions blocked on you, from the attention digest.
               A shortcut like Recent below it — every row is still where it lives — and flat for the
-              same reason. Open by default; a collapse holds for the tab (lib/needs-you). */}
+              same reason. Collapsed by default; an open holds for the tab (lib/needs-you). */}
           <Show when={showNeedsYou()}>
             <details class="sidebar-region sidebar-needs-you" aria-labelledby="r-needs-you" open={needsYouRegionOpen()} onToggle={onNeedsYouToggle}>
               {/* The Groups head's pattern: the <summary> toggles, the <h2> is what the outline reads. */}

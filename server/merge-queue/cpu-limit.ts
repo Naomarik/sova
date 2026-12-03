@@ -30,11 +30,14 @@ export const OTHER_SLICES: readonly string[] = ["sova-chats.slice", "sova-jobs.s
 
 /** The time-out rule's thresholds: the other work used at least this share of the limit's cores over the step… */
 export const OTHERS_SHARE = 0.25;
-/** …the limit held `sova.slice` back for at least this share of the step's time… */
+/** …the limit held `sova.slice` back for at least this share of the step's time (`throttled_usec` sums over the
+    CPUs, so real throttling reads well above it)… */
 export const THROTTLED_SHARE = 0.1;
-/** …and the step itself wanted the CPU: its own scope used at least this share of the limit's cores (a hanging or
-    waiting check uses next to none, and is never excused). */
-export const OWN_SHARE = 0.25;
+/** …and the step itself ran at all: its own scope used at least this many cores, averaged over the step, whatever the
+    limit. A hanging or waiting check uses none and is never excused; a check starved by much other work still uses
+    its slice of the limit (measured: a quarter of a 1-core limit beside 3 busy agents), so the floor is absolute, never
+    a share of the limit, which more other work would push it under. */
+export const OWN_CORES = 0.1;
 /** How often a placed step's own scope is read while it runs (the scope is gone once it ends). */
 export const POLL_MS = 2_000;
 
@@ -126,11 +129,11 @@ export interface LimitWindow {
 /**
  * Whether a step was slowed by the other work under the limit (pure): over its window the chats, jobs and services
  * used a real share of the limit's cores (OTHERS_SHARE), the limit held `sova.slice` back a real share of the time
- * (THROTTLED_SHARE), AND the step itself wanted the CPU (OWN_SHARE). Short of any one it is never so: a check alone
+ * (THROTTLED_SHARE), AND the step itself ran (OWN_CORES). Short of any one it is never so: a check alone
  * under the limit throttles it by its own demand, and a hanging or waiting check uses next to no CPU.
  */
 export function slowedByLimit(w: LimitWindow): boolean {
-  return contended(w) && w.ownUsec >= OWN_SHARE * w.cores * w.ms * 1000;
+  return contended(w) && w.ownUsec >= OWN_CORES * w.ms * 1000;
 }
 
 /** Whether the other work under the limit was busy and the limit held the agents back over a window, whatever the

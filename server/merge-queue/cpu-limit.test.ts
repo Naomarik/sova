@@ -10,7 +10,7 @@ import { after, afterEach, describe, test } from "node:test";
 import { AgentCpu, setAgentCpuForTest } from "../agent-cpu";
 import type { Exec } from "../project-services/drivers";
 import type { Proc } from "./copy";
-import { CHECKS_SLICE, OTHER_SLICES, type CpuSample, runInLimit, sampleCpu, savedLimitCores, scopeArgv, scopeRefusal, scopeUnit, expandsArgs, setChecksLimitForTest, slowedByLimit, contended, OTHERS_SHARE, OWN_SHARE, THROTTLED_SHARE } from "./cpu-limit";
+import { CHECKS_SLICE, OTHER_SLICES, type CpuSample, runInLimit, sampleCpu, savedLimitCores, scopeArgv, scopeRefusal, scopeUnit, expandsArgs, setChecksLimitForTest, slowedByLimit, contended, OTHERS_SHARE, OWN_CORES, THROTTLED_SHARE } from "./cpu-limit";
 
 const root = mkdtempSync(join(tmpdir(), "cpu-limit-"));
 after(() => rmSync(root, { recursive: true, force: true }));
@@ -171,13 +171,22 @@ describe("the time-out rule's measure", () => {
     const ofLimit = (share: number) => share * cores * wall;
     for (const others of [0, OTHERS_SHARE - 0.01, OTHERS_SHARE, 1])
       for (const held of [0, THROTTLED_SHARE - 0.01, THROTTLED_SHARE, 1])
-        for (const own of [0, OWN_SHARE - 0.01, OWN_SHARE, 1]) {
-          const expect = others >= OTHERS_SHARE && held >= THROTTLED_SHARE && own >= OWN_SHARE;
-          assert.equal(slowedByLimit({ ms, cores, othersUsec: ofLimit(others), throttledUsec: held * wall, ownUsec: ofLimit(own) }), expect, `others ${others}, held ${held}, own ${own}`);
+        for (const own of [0, OWN_CORES - 0.01, OWN_CORES, 1]) {
+          const expect = others >= OTHERS_SHARE && held >= THROTTLED_SHARE && own >= OWN_CORES;
+          assert.equal(slowedByLimit({ ms, cores, othersUsec: ofLimit(others), throttledUsec: held * wall, ownUsec: own * wall }), expect, `others ${others}, held ${held}, own ${own} cores`);
         }
     // A check alone under the limit throttles it by its own demand; a hanging one under busy chats uses no CPU: neither is excused.
     assert.equal(slowedByLimit({ ms, cores, othersUsec: 0, throttledUsec: wall, ownUsec: ofLimit(1) }), false);
     assert.equal(slowedByLimit({ ms, cores, othersUsec: ofLimit(1), throttledUsec: wall, ownUsec: 0 }), false);
+    // Real readings (checker's stand-in: a 1-core limit, busy loops beside it), as cores averaged over the window: a
+    // check starved by more and more other work still runs, and stays excused; a sleeping one never is.
+    const real = (own: number, others: number, throttled: number) => slowedByLimit({ ms, cores: 1, ownUsec: own * wall, othersUsec: others * wall, throttledUsec: throttled * wall });
+    assert.equal(real(0.5, 0.5, 0.99), true, "1 busy thread beside 1 busy agent");
+    // Measured ~0.25 (just under: the old floor, a quarter of the limit, blamed it); 0.2 keeps the case.
+    assert.equal(real(0.2, 0.75, 3.0), true, "1 busy thread starved by 3 busy agents");
+    assert.equal(real(0.56, 0.44, 5.99), true, "4 busy threads beside 3 busy agents");
+    assert.equal(real(0, 1.0, 2.0), false, "sleeping beside 3 busy agents");
+    assert.equal(real(0.99, 0, 0), false, "1 busy thread alone");
     // Nothing measured is never excused.
     assert.equal(slowedByLimit({ ms: 0, cores, othersUsec: 1e12, throttledUsec: 1e12, ownUsec: 1e12 }), false);
     // contended is the same rule without the step's own demand.

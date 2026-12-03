@@ -187,11 +187,12 @@ export function SessionTitle(props: { title: string; href?: string; hover?: stri
 }
 
 /** A line under the title: the summary (ink, one line; `none` in italics when empty), or a muted note (`by`). */
-export function SessionLine(props: { text?: string | null; none?: string; kind?: "summary" | "by"; title?: string }) {
+export function SessionLine(props: { text?: string | null; none?: string; kind?: "summary" | "by"; title?: string; class?: string }) {
+  const cls = (base: string) => (props.class ? `${base} ${props.class}` : base);
   return (
-    <Show when={props.text} fallback={<Show when={props.none}>{(n) => <span class="psess-summary psess-summary-none">{n()}</span>}</Show>}>
+    <Show when={props.text} fallback={<Show when={props.none}>{(n) => <span class={cls("psess-summary psess-summary-none")} title={props.title}>{n()}</span>}</Show>}>
       {(t) => (
-        <span class={props.kind === "by" ? "psess-by" : "psess-summary"} title={props.title}>
+        <span class={cls(props.kind === "by" ? "psess-by" : "psess-summary")} title={props.title}>
           {t()}
         </span>
       )}

@@ -270,6 +270,9 @@ export interface MenuHoldOptions extends Pick<HoldOptions, "now" | "schedule" | 
   onHold?(): void;
   /** A fired hold was let go where it fired: the menu opens there. */
   onHeld(at: HoldPoint, kind: "touch" | "pen"): void;
+  /** Whether the thing pressed is still on the page (a streaming reply may have drawn it again),
+      asked when a fired hold would open its menu: gone, it opens nothing. Default: always. */
+  present?(): boolean;
 }
 
 /**
@@ -280,6 +283,14 @@ export interface MenuHoldOptions extends Pick<HoldOptions, "now" | "schedule" | 
  * counts. A press that moves before firing is a scroll; one that moves after firing, then lets go,
  * opens nothing. `owns()` is what the place's `contextmenu` asks (Android's long-press menu arrives
  * while the press is down), `suppressed()` what its click asks (the hold's echo).
+ *
+ * Every way a press ends: let go (`up`) opens when it fired and stayed put; the finger moving past
+ * HOLD_MOVE_PX before it fires makes it a scroll; the phone taking the touch (`taken`, a
+ * pointercancel) before it fires was a scroll, after it fires (iOS) opens at the point it fired;
+ * the phone's own long-press menu (`nativeMenu`, a finger's `contextmenu` while the press is down)
+ * fires it at once, as the timer would have; the window's blur or an unmount (`cancel`) opens
+ * nothing. The page scrolling by itself under a still finger (a streaming reply's follow) ends
+ * nothing: the hold stays with the thing pressed, which must still be on the page (`present`).
  */
 export function createMenuHold(opts: MenuHoldOptions) {
   let id: number | null = null;
@@ -296,6 +307,7 @@ export function createMenuHold(opts: MenuHoldOptions) {
       opts.onHold?.();
     },
   });
+  const present = () => opts.present?.() ?? true;
   const mine = (e: HoldPointer) => id !== null && e.pointerId === id;
   const away = (at: HoldPoint) => !!firedAt && (Math.abs(at.x - firedAt.x) > HOLD_MOVE_PX || Math.abs(at.y - firedAt.y) > HOLD_MOVE_PX);
   return {
@@ -320,9 +332,22 @@ export function createMenuHold(opts: MenuHoldOptions) {
       if (!mine(e)) return;
       id = null;
       const at = { x: e.clientX, y: e.clientY };
-      if (hold.finish() && !strayed && !away(at)) opts.onHeld(at, kind);
+      if (hold.finish() && !strayed && !away(at) && present()) opts.onHeld(at, kind);
     },
-    /** The press is off (a pointercancel, a scroll, the window's blur, an unmount): no menu. */
+    /** The phone took the press (a pointercancel): before firing it was a scroll and opens nothing;
+        after firing, unless it strayed, the menu opens where the hold fired. */
+    taken(e: Pick<HoldPointer, "pointerId">) {
+      if (id === null || e.pointerId !== id) return;
+      id = null;
+      const at = firedAt;
+      if (hold.finish() && at && !strayed && !away(last) && present()) opts.onHeld(at, kind);
+    },
+    /** A finger's or pen's own long-press menu (`contextmenu`) arrived while the press is down: it
+        counts as the hold firing, when the press is still a hold. */
+    nativeMenu() {
+      if (id !== null) hold.fire();
+    },
+    /** The press is off with no menu (the window's blur, an unmount). */
     cancel() {
       id = null;
       hold.cancel();

@@ -54,6 +54,9 @@ export interface HoldGesture {
   suppressed(): boolean;
   /** Whether the hold has fired for the press in flight. */
   held(): boolean;
+  /** Fire now, as the timer would, when the press is down and still a hold (it never moved past
+      the tolerance): a platform's own long-press signal came first. Answers `held()`. */
+  fire(): boolean;
 }
 
 export function createHoldGesture(opts: HoldOptions): HoldGesture {
@@ -125,6 +128,14 @@ export function createHoldGesture(opts: HoldOptions): HoldGesture {
       return releasedAt !== null && now() - releasedAt <= HOLD_SUPPRESS_MS;
     },
     held() {
+      return fired && pressing;
+    },
+    fire() {
+      if (origin && !fired) {
+        stopTimer();
+        fired = true;
+        opts.onHold();
+      }
       return fired && pressing;
     },
   };

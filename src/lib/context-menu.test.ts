@@ -179,18 +179,21 @@ test("createOpenOnRelease: a held right-click opens one task after every button 
   }
 });
 
-test("createMenuHold: a finger's or pen's press kept still past HOLD_MS and let go where it fired opens at the release point; nothing else does", () => {
+test("createMenuHold: every way a finger's or pen's press ends; only a hold that fired and stayed on its thing opens, at the release (or, taken by the phone, where it fired)", () => {
   const make = () => {
     let t = 0;
     let timer: { fn: () => void; at: number } | null = null;
     const opened: { at: { x: number; y: number }; kind: string }[] = [];
     let buzzed = 0;
+    /** The thing pressed is still on the page (a streaming reply may draw it again, or drop it). */
+    let present = true;
     const hold = createMenuHold({
       now: () => t,
       schedule: (fn, ms) => (timer = { fn, at: t + ms }),
       unschedule: () => (timer = null),
       onHold: () => buzzed++,
       onHeld: (at, kind) => opened.push({ at, kind }),
+      present: () => present,
     });
     const advance = (ms: number) => {
       t += ms;
@@ -201,7 +204,7 @@ test("createMenuHold: a finger's or pen's press kept still past HOLD_MS and let 
       }
     };
     const p = (x: number, y: number, pointerType = "touch", pointerId = 1) => ({ pointerId, pointerType, clientX: x, clientY: y });
-    return { hold, advance, opened, p, buzzed: () => buzzed };
+    return { hold, advance, opened, p, buzzed: () => buzzed, gone: () => (present = false) };
   };
   // Held, let go in place: opens there, with its kind; the press owned its contextmenu throughout, and its click is the echo.
   for (const kind of ["touch", "pen"]) {
@@ -219,20 +222,52 @@ test("createMenuHold: a finger's or pen's press kept still past HOLD_MS and let 
     assert.equal(h.hold.suppressed(), false);
     assert.equal(h.hold.owns(), false);
   }
-  // Each way a press is not a hold let go in place opens nothing.
-  const cases: [string, (h: ReturnType<typeof make>) => void][] = [
-    ["let go early", (h) => (h.advance(HOLD_MS - 1), h.hold.up(h.p(100, 100)))],
-    ["moved before the hold (a scroll)", (h) => (h.hold.move(h.p(100, 100 + HOLD_MOVE_PX + 1)), h.advance(HOLD_MS), h.hold.up(h.p(100, 100)))],
-    ["moved away after the hold, then back", (h) => (h.advance(HOLD_MS), h.hold.move(h.p(140, 100)), h.hold.move(h.p(100, 100)), h.hold.up(h.p(100, 100)))],
-    ["let go away from where it fired", (h) => (h.advance(HOLD_MS), h.hold.up(h.p(100 + HOLD_MOVE_PX + 1, 100)))],
-    ["cancelled after the hold", (h) => (h.advance(HOLD_MS), h.hold.cancel(), h.hold.up(h.p(100, 100)))],
-    ["another pointer's release", (h) => (h.advance(HOLD_MS), h.hold.up(h.p(100, 100, "touch", 2)))],
+  // Every way a press at (100, 100) ends, and where its menu opens (null: none). The press fires at
+  // most once (one buzz), and only when it opens or was a hold given up after firing.
+  const FIRED = { x: 104, y: 98 }; // where the finger was, within the tolerance, when the hold fired
+  const cases: [string, (h: ReturnType<typeof make>) => void, { x: number; y: number } | null, number][] = [
+    // Lifted.
+    ["let go early", (h) => (h.advance(HOLD_MS - 1), h.hold.up(h.p(100, 100))), null, 0],
+    ["let go in place, with the page scrolling by itself under the still finger meanwhile", (h) => (h.advance(HOLD_MS * 4), h.hold.up(h.p(100, 100))), { x: 100, y: 100 }, 1],
+    ["let go away from where it fired", (h) => (h.advance(HOLD_MS), h.hold.up(h.p(100 + HOLD_MOVE_PX + 1, 100))), null, 1],
+    ["another pointer's release in place, then its own away", (h) => (h.advance(HOLD_MS), h.hold.up(h.p(100, 100, "touch", 2)), h.hold.up(h.p(140, 100))), null, 1],
+    ["its thing gone from the page by the release", (h) => (h.advance(HOLD_MS), h.gone(), h.hold.up(h.p(100, 100))), null, 1],
+    // The finger moved.
+    ["moved before the hold (a scroll)", (h) => (h.hold.move(h.p(100, 100 + HOLD_MOVE_PX + 1)), h.advance(HOLD_MS), h.hold.up(h.p(100, 100))), null, 0],
+    ["moved away after the hold, then back", (h) => (h.advance(HOLD_MS), h.hold.move(h.p(140, 100)), h.hold.move(h.p(100, 100)), h.hold.up(h.p(100, 100))), null, 1],
+    // The phone took the press (pointercancel).
+    ["taken before the hold (the phone's scroll)", (h) => (h.advance(HOLD_MS - 1), h.hold.taken(h.p(100, 100)), h.advance(HOLD_MS), h.hold.up(h.p(100, 100))), null, 0],
+    ["taken after the hold (iOS): opens where it fired, at once", (h) => (h.hold.move(h.p(FIRED.x, FIRED.y)), h.advance(HOLD_MS), h.hold.move(h.p(101, 101)), h.hold.taken(h.p(0, 0))), FIRED, 1],
+    ["taken after the hold had strayed", (h) => (h.advance(HOLD_MS), h.hold.move(h.p(100, 100 + HOLD_MOVE_PX + 1)), h.hold.taken(h.p(0, 0))), null, 1],
+    ["taken after the hold, its thing gone", (h) => (h.advance(HOLD_MS), h.gone(), h.hold.taken(h.p(0, 0))), null, 1],
+    ["another pointer taken: the press goes on", (h) => (h.hold.taken(h.p(0, 0, "touch", 2)), h.advance(HOLD_MS), h.hold.up(h.p(100, 100))), { x: 100, y: 100 }, 1],
+    // The phone's own long-press menu (a finger's contextmenu) while the press is down.
+    ["native menu before HOLD_MS fires the hold; let go in place", (h) => (h.advance(HOLD_MS - 100), h.hold.nativeMenu(), h.hold.up(h.p(100, 100))), { x: 100, y: 100 }, 1],
+    ["native menu, then the phone takes the press (Android)", (h) => (h.hold.move(h.p(FIRED.x, FIRED.y)), h.hold.nativeMenu(), h.hold.taken(h.p(0, 0))), FIRED, 1],
+    ["native menu after the hold fired: still one hold", (h) => (h.advance(HOLD_MS), h.hold.nativeMenu(), h.hold.up(h.p(100, 100))), { x: 100, y: 100 }, 1],
+    ["native menu after the finger moved: a scroll stays a scroll", (h) => (h.hold.move(h.p(100, 100 + HOLD_MOVE_PX + 1)), h.hold.nativeMenu(), h.advance(HOLD_MS), h.hold.up(h.p(100, 100))), null, 0],
+    // The window's blur, an unmount.
+    ["cancelled before the hold", (h) => (h.hold.cancel(), h.advance(HOLD_MS), h.hold.up(h.p(100, 100))), null, 0],
+    ["cancelled after the hold", (h) => (h.advance(HOLD_MS), h.hold.cancel(), h.hold.up(h.p(100, 100))), null, 1],
   ];
-  for (const [name, run] of cases) {
+  for (const [name, run, want, buzzes] of cases) {
     const h = make();
     h.hold.down(h.p(100, 100));
     run(h);
-    assert.deepEqual(h.opened, [], name);
+    assert.deepEqual(h.opened, want ? [{ at: want, kind: "touch" }] : [], name);
+    assert.equal(h.buzzed(), buzzes, `${name}: buzzes`);
+    assert.equal(h.hold.pressing(), false, `${name}: the press is over`);
+    // Whatever ended it, a hold that fired leaves its echo (the click, the contextmenu) swallowed for a while; one that never fired leaves nothing.
+    assert.equal(h.hold.suppressed(), buzzes > 0, `${name}: echo`);
+    h.advance(HOLD_SUPPRESS_MS + 1);
+    assert.equal(h.hold.owns(), false, `${name}: owns nothing afterwards`);
+  }
+  // No press, no hold: a stray contextmenu fires nothing.
+  {
+    const h = make();
+    h.hold.nativeMenu();
+    assert.equal(h.buzzed(), 0);
+    assert.equal(h.hold.owns(), false);
   }
   // A mouse is never a hold: its right-click is the menu's door.
   const m = make();

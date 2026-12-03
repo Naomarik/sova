@@ -1,6 +1,6 @@
 // The look the project page's Sessions tab and the Agents board share: groups (their name and count beside a rounded
 // card on a wide list, above it on a narrow one; Landed folded to one line, with its own pages), a row frame with its
-// slots (main text, activity, branches, actions, facts, notes), the branch column in words, the facts line, and Land
+// slots (main text, activity, branches, actions, notes), the branch column in words, and Land
 // with its confirm. Presentational: each page brings its own rows, rules and reads; nothing here knows a project.
 // The rules are in session-list.css, under the `psess` container: wrap the groups in an element of class `psess`.
 
@@ -134,7 +134,7 @@ export function LandedGroup<T>(props: { state: SessionListState; count: string; 
 
 /**
  * One session's row: its main text, its activity, its branches and its actions on one line from 720px of list (stacked
- * under it), then its facts line and any notes across its whole width. A `SessionTitle` link covers the whole row.
+ * under it), then any notes across its whole width. A `SessionTitle` link covers the whole row.
  */
 export function SessionRow(props: {
   quiet?: boolean;
@@ -148,8 +148,6 @@ export function SessionRow(props: {
   activityTitle?: string;
   branches: JSX.Element;
   actions?: JSX.Element;
-  /** A `FactsLine`, or nothing. */
-  facts?: JSX.Element;
   /** Under the row, its whole width: `RowNote`s, a Land confirm. */
   notes?: JSX.Element;
 }) {
@@ -167,7 +165,6 @@ export function SessionRow(props: {
       </div>
       <div class="psess-branches">{props.branches}</div>
       <div class="psess-acts">{props.actions}</div>
-      {props.facts}
       {props.notes}
     </li>
   );
@@ -350,26 +347,6 @@ export function BranchLines(props: {
         </button>
       </Show>
     </Show>
-  );
-}
-
-// ---- the facts line --------------------------------------------------------------------------------------------------
-
-/** The session's own facts, one quiet line under the row. Links and buttons in it sit above the row's link. */
-export function FactsLine(props: { children: JSX.Element }) {
-  return (
-    <div class="psess-facts text-mono" aria-label="Session facts">
-      {props.children}
-    </div>
-  );
-}
-
-/** One fact on the line. */
-export function Fact(props: { title?: string; class?: string; children: JSX.Element }) {
-  return (
-    <span class={props.class ? `psess-fact ${props.class}` : "psess-fact"} title={props.title}>
-      {props.children}
-    </span>
   );
 }
 

@@ -232,6 +232,7 @@ export function SessionsTab(props: {
         po().worktrees.refetch();
         clearError(id());
       },
+      onError: (message) => setErrors((e) => ({ ...e, [id()]: message })),
     });
     const rate = () => (v().facts.working ? rateCell(v().s ?? { live: null }, rates().get(id()), { reported: tokensReported(), remote: !row().path }) : null);
     const ctx = () => {

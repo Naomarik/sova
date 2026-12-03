@@ -407,6 +407,8 @@ export function createRowLand(o: {
   onBusy?: (on: boolean) => void;
   /** Queued: the page reads its branches again. */
   onLanded?: (b: BranchState) => void;
+  /** The page shows the row's errors itself (with its other actions'): a refusal goes there, not under the confirm. */
+  onError?: (message: string) => void;
 }) {
   const confirm = createLandConfirm();
   const [running, setRunning] = createSignal(false);
@@ -427,7 +429,8 @@ export function createRowLand(o: {
       toast(done);
       announce(done);
     } catch (x) {
-      setError(errText(x));
+      if (o.onError) o.onError(errText(x));
+      else setError(errText(x));
     } finally {
       setRunning(false);
       o.onBusy?.(false);
@@ -452,7 +455,7 @@ export function createRowLand(o: {
         )}
       </Show>
     ),
-    /** The open confirm, then a refusal. */
+    /** The open confirm, then a refusal (unless the page shows it, `onError`). */
     Notes: () => (
       <>
         <Show when={confirm.ask() && o.ready()}>

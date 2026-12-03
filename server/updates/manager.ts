@@ -166,10 +166,20 @@ export class UpdatesManager {
     }
     if (job.state !== "running") {
       const f = this.read();
+      let changed = false;
       if (f.lastUpgrade?.id !== job.id) {
         f.lastUpgrade = { id: job.id, from: job.from.sha, to: job.to.sha, at: job.endedAt ?? new Date(this.deps.now()).toISOString(), outcome: job.state, logPath: job.logPath };
-        this.write(f);
+        changed = true;
       }
+      // A move off a withdrawn held release takes the hold with it only once it succeeded, and only when the hold is
+      // still that release (a choice made meanwhile stands); put back or failed, the hold stays where it was.
+      const after = f.holdAfter?.job === job.id ? f.holdAfter : null;
+      if (after) {
+        if (job.state === "succeeded" && f.source.kind === "release" && f.source.tag === after.from) f.source = { kind: "release", tag: after.to };
+        f.holdAfter = null;
+        changed = true;
+      }
+      if (changed) this.write(f);
     }
     return job;
   }
@@ -478,11 +488,12 @@ export class UpdatesManager {
       writeWhole(join(jobDir, "state.json"), `${JSON.stringify(failed, null, 2)}\n`);
       throw new UpdatesRefusal(failed.detail!);
     }
-    // Moving away from a withdrawn held release: the hold moves with it, so the next check doesn't offer going back.
-    if (check.result.state === "hold-withdrawn" && target.version) {
-      const moved = this.read();
-      moved.source = { kind: "release", tag: target.version };
-      this.write(moved);
+    // Moving away from a withdrawn held release: the hold moves with it once the job succeeds (job()), so the next check
+    // doesn't offer going back; put back or failed, it stays, and the next check still says it was withdrawn.
+    if (check.result.state === "hold-withdrawn" && target.version && f.source.kind === "release") {
+      const pending = this.read();
+      pending.holdAfter = { job: id, from: f.source.tag, to: target.version };
+      this.write(pending);
     }
     this.deps.log(`[updates] ${plan.auto ? "automatic " : ""}${back ? "going back" : "upgrade"} ${id} started: ${from.label} → ${target.label}${plan.settingsCopy ? `; settings copied to ${plan.settingsCopy}` : ""}`);
     return job;

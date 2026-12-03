@@ -16,6 +16,8 @@ export interface UpdatesFile {
   lastUpgrade: { id: string; from: string | null; to: string; at: string; outcome: UpdateJob["state"]; logPath: string } | null;
   /** The releases this copy may hold, as last listed. */
   releases: UpdateReleaseList | null;
+  /** A move off a withdrawn held release that runs: once job `job` succeeds, the hold moves from `from` to `to`. */
+  holdAfter: { job: string; from: string; to: string } | null;
 }
 
 export const DEFAULT_SETTINGS: UpdatesSettings = { source: { kind: "stable" }, autoCheck: true, autoUpgrade: false };
@@ -64,6 +66,7 @@ export function readUpdatesFile(path: string): UpdatesFile {
   const check = raw.lastCheck as UpdateCheck | undefined;
   const up = raw.lastUpgrade as UpdatesFile["lastUpgrade"] | undefined;
   const rel = raw.releases as UpdateReleaseList | undefined;
+  const ha = raw.holdAfter as UpdatesFile["holdAfter"] | undefined;
   return {
     source: parseSource(raw.source) ?? DEFAULT_SETTINGS.source,
     autoCheck: typeof raw.autoCheck === "boolean" ? raw.autoCheck : DEFAULT_SETTINGS.autoCheck,
@@ -71,6 +74,7 @@ export function readUpdatesFile(path: string): UpdatesFile {
     lastCheck: check && typeof check === "object" && typeof check.at === "string" && !Number.isNaN(Date.parse(check.at)) ? check : null,
     lastUpgrade: up && typeof up === "object" && typeof up.id === "string" ? up : null,
     releases: rel && typeof rel === "object" && typeof rel.at === "string" && Array.isArray(rel.releases) ? rel : null,
+    holdAfter: ha && typeof ha === "object" && typeof ha.job === "string" && typeof ha.from === "string" && typeof ha.to === "string" ? ha : null,
   };
 }
 

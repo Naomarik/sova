@@ -12,9 +12,9 @@ const T0 = Date.parse("2026-10-14T12:00:00Z");
 test("a missing or unreadable updates.json is the defaults: Stable, checks on, upgrades off", () => {
   const dir = scratchRoot("updates-state-");
   const file = join(dir, "updates.json");
-  assert.deepEqual(readUpdatesFile(file), { ...DEFAULT_SETTINGS, lastCheck: null, lastUpgrade: null, releases: null });
+  assert.deepEqual(readUpdatesFile(file), { ...DEFAULT_SETTINGS, lastCheck: null, lastUpgrade: null, releases: null, holdAfter: null });
   writeFileSync(file, "{not json");
-  assert.deepEqual(readUpdatesFile(file), { ...DEFAULT_SETTINGS, lastCheck: null, lastUpgrade: null, releases: null });
+  assert.deepEqual(readUpdatesFile(file), { ...DEFAULT_SETTINGS, lastCheck: null, lastUpgrade: null, releases: null, holdAfter: null });
   writeFileSync(file, JSON.stringify({ source: { kind: "branch", branch: "a..b" }, autoCheck: "yes", autoUpgrade: 1 }));
   const f = readUpdatesFile(file);
   assert.deepEqual([f.source, f.autoCheck, f.autoUpgrade], [{ kind: "stable" }, true, false], "an unreadable field is that field's default");
@@ -24,7 +24,7 @@ test("the last check's time survives a restart: a server started within the day 
   const dir = scratchRoot("updates-state-");
   const file = join(dir, "updates.json");
   const checkedAt = T0 - 3 * 60 * 60 * 1000; // 3 hours before this "boot"
-  writeUpdatesFile(file, { ...DEFAULT_SETTINGS, lastCheck: { at: new Date(checkedAt).toISOString(), ok: true, source: { kind: "stable" }, head: "a".repeat(40), result: { state: "up-to-date" } }, lastUpgrade: null, releases: null });
+  writeUpdatesFile(file, { ...DEFAULT_SETTINGS, lastCheck: { at: new Date(checkedAt).toISOString(), ok: true, source: { kind: "stable" }, head: "a".repeat(40), result: { state: "up-to-date" } }, lastUpgrade: null, releases: null, holdAfter: null });
   // A new process reads the file afresh: due a day after the last check, not now.
   const reread = readUpdatesFile(file);
   assert.equal(nextCheckDue(reread, false, T0), checkedAt + CHECK_EVERY_MS);

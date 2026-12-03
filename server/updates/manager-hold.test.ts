@@ -6,6 +6,7 @@ import { gitIn } from "./git";
 import type { InstallInfo } from "./install-kind";
 import { BACK_NEEDS_CONFIRM, UpdatesManager, UpdatesRefusal, type UpdatesDeps } from "./manager";
 import { DEVELOPER_BACK } from "./releases";
+import type { UpdateJob } from "../../shared/protocol";
 import type { UpgradePlan } from "./runner";
 import { readUpdatesFile, writeUpdatesFile } from "./state";
 import { releaseWorld, withdraw, type Repos } from "./testing";
@@ -169,7 +170,7 @@ test("a release whose own installer would stop at this copy's flags is refused b
   await assert.rejects(x.m.saveSettings({ source: { kind: "release", tag: "v0.3.0" } }), refusal(400, /isn't a release this copy can install/));
 });
 
-test("a held release that is withdrawn: the dot shows, nothing moves on its own, and the move takes the hold with it", async () => {
+test("a held release that is withdrawn: the dot shows, nothing moves on its own, and the move is offered by the button", async () => {
   const x = rig({ at: "v0.4.0" });
   await x.m.saveSettings({ source: { kind: "release", tag: "v0.4.0" } });
   withdraw(x.r, "v0.4.0", "it lost settings");
@@ -180,7 +181,6 @@ test("a held release that is withdrawn: the dot shows, nothing moves on its own,
   assert.equal((await x.m.state()).available, true, "the Settings dot");
   await x.m.apply({ target: x.r.sha["v0.6.0"]! });
   assert.equal(x.launched[0]!.installRef, "v0.6.0");
-  assert.deepEqual(readUpdatesFile(x.file).source, { kind: "release", tag: "v0.6.0" });
 });
 
 test("a held release withdrawn while it runs, the newest one left older: the dot shows, but no move is offered or applied", async () => {
@@ -197,4 +197,49 @@ test("a held release withdrawn while it runs, the newest one left older: the dot
   // Choosing v0.5.0 under Update from is going back, with its own confirm.
   await x.m.saveSettings({ source: { kind: "release", tag: "v0.5.0" } });
   assert.equal((await x.m.check()).result?.state, "back");
+});
+
+/** End the launched job as its runner would: its state.json with `outcome`. */
+const endJob = (plan: UpgradePlan, outcome: UpdateJob["state"]) => {
+  const job: UpdateJob = { id: plan.id, kind: plan.kind, from: plan.from, to: plan.to, auto: plan.auto, startedAt: plan.startedAt, step: "done", state: outcome, detail: null, logPath: join(plan.jobDir, "log.txt"), endedAt: "2026-10-14T12:05:00.000Z" };
+  writeFileSync(join(plan.jobDir, "state.json"), `${JSON.stringify(job)}\n`);
+};
+
+for (const outcome of ["rolled-back", "failed"] as const) {
+  test(`the move off a withdrawn held release that ends ${outcome} keeps the hold where it was, so the next check still says it was withdrawn`, async () => {
+    const x = rig({ at: "v0.4.0" });
+    await x.m.saveSettings({ source: { kind: "release", tag: "v0.4.0" } });
+    withdraw(x.r, "v0.4.0", "it lost settings");
+    await x.m.check();
+    await x.m.apply({ target: x.r.sha["v0.6.0"]! });
+    assert.deepEqual(readUpdatesFile(x.file).source, { kind: "release", tag: "v0.4.0" }, "not moved while the job runs");
+    endJob(x.launched[0]!, outcome);
+    const s = await x.m.state();
+    assert.equal(s.job?.state, outcome);
+    assert.deepEqual(readUpdatesFile(x.file).source, { kind: "release", tag: "v0.4.0" });
+    assert.equal((await x.m.check()).result?.state, "hold-withdrawn");
+    assert.equal((await x.m.state()).available, true, "the dot stays");
+  });
+}
+
+test("the move off a withdrawn held release moves the hold once the job succeeds, and a later choice isn't overwritten", async () => {
+  const x = rig({ at: "v0.4.0" });
+  await x.m.saveSettings({ source: { kind: "release", tag: "v0.4.0" } });
+  withdraw(x.r, "v0.4.0", "it lost settings");
+  await x.m.check();
+  await x.m.apply({ target: x.r.sha["v0.6.0"]! });
+  endJob(x.launched[0]!, "succeeded");
+  await x.m.state();
+  assert.deepEqual(readUpdatesFile(x.file).source, { kind: "release", tag: "v0.6.0" });
+
+  // Chosen anew while the move ran: the user's choice stands.
+  const y = rig({ at: "v0.4.0" });
+  await y.m.saveSettings({ source: { kind: "release", tag: "v0.4.0" } });
+  withdraw(y.r, "v0.4.0", "it lost settings");
+  await y.m.check();
+  await y.m.apply({ target: y.r.sha["v0.6.0"]! });
+  writeUpdatesFile(y.file, { ...readUpdatesFile(y.file), source: { kind: "stable" } });
+  endJob(y.launched[0]!, "succeeded");
+  await y.m.state();
+  assert.deepEqual(readUpdatesFile(y.file).source, { kind: "stable" });
 });

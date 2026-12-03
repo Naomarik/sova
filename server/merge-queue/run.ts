@@ -30,7 +30,7 @@ import { type CheckRun, checksOf, countsOf, type CopyScope, envOf, firstOutputLi
 import type { RunHooks, RunInput, RunMerge, RunOutcome } from "./contract";
 import type { FlakySeen } from "./flaky";
 import { assertCopyOutsideState, CopyRefused, fillLfs, fillSubmodules, gitOut, gitProc, mergeCopyPath, modulesOf, moveCopy, prepareCopy } from "./copy";
-import { limitWords, runInLimit } from "./cpu-limit";
+import { contended, limitWords, runInLimit } from "./cpu-limit";
 import { reviewStep, type ReviewDeps } from "./review-step";
 import { kitChangedBy, kitDeclAt, kitDiff, kitHashAt, ownFolder, ownReviewWords, readKitDecl, reviewerFixIn, reviewerProfileOf } from "./review-kit";
 import { dropReviewCopy, makeScratchCopy, REVIEW_FIX_REFS } from "./scratch";
@@ -865,8 +865,10 @@ async function runOnce(input: RunInput, hooks: RunHooks, deps: RunDeps): Promise
           overTime.push({ check, log: st.s.log });
           continue;
         }
-        if (s.limited) {
+        const masterWindow = r.proc.limit?.placed ? r.proc.limit.window : null;
+        if (s.limited && !(masterWindow && contended(masterWindow))) {
           // In time on the target alone, but with the branch it was slowed by the other work under the limit: excused.
+          // (Had the target's run been held back just as much and still finished in time, the branch is the slow one.)
           st.end(r.proc.code === 0 ? "passed" : "failed", { detail: `finishes on ${target} alone in ${secsOf(r.proc.ms)} (limit ${check.timeoutSec} s); with the branch it was slowed by the agents' CPU limit` });
           excuse(check, s.limited);
           continue;

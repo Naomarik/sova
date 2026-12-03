@@ -130,9 +130,16 @@ export interface LimitWindow {
  * under the limit throttles it by its own demand, and a hanging or waiting check uses next to no CPU.
  */
 export function slowedByLimit(w: LimitWindow): boolean {
+  return contended(w) && w.ownUsec >= OWN_SHARE * w.cores * w.ms * 1000;
+}
+
+/** Whether the other work under the limit was busy and the limit held the agents back over a window, whatever the
+    step itself did (pure): slowedByLimit without the step's own demand. A re-time on the target that ran so and still
+    finished in time shows the branch is the slow one. */
+export function contended(w: LimitWindow): boolean {
   const wallUsec = w.ms * 1000;
   if (!(wallUsec > 0) || !(w.cores > 0)) return false;
-  return w.othersUsec >= OTHERS_SHARE * w.cores * wallUsec && w.throttledUsec >= THROTTLED_SHARE * wallUsec && w.ownUsec >= OWN_SHARE * w.cores * wallUsec;
+  return w.othersUsec >= OTHERS_SHARE * w.cores * wallUsec && w.throttledUsec >= THROTTLED_SHARE * wallUsec;
 }
 
 /** The window in words, for a step's log and the run's reason. */

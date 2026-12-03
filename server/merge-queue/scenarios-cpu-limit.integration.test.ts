@@ -9,8 +9,8 @@ import { type CpuSample, setChecksLimitForTest } from "./cpu-limit";
  * The time-out rule under the agents' CPU limit (§app.merge-queue/time-limit, cpu-limit.ts), on the real queue and the
  * real run (testing/harness.ts). The limit is on at 2 cores; systemd is stood in for: each scoped step runs its own
  * argv plainly (what systemd-run would exec), and the CPU counters are a stand-in clock: sova.slice is throttled half
- * the time throughout; "other work" grows the chats' usage by a core; a CPU-hungry step uses a core itself, a hanging
- * one (the fixture's `hang` sleeps) none.
+ * the time throughout; "other work" grows the chats' usage by a core (optionally not while a step runs on the target
+ * alone); a CPU-hungry step uses a core itself, a hanging one (the fixture's `hang` sleeps) none.
  */
 
 const CORES = 2;
@@ -18,25 +18,37 @@ afterEach(() => setChecksLimitForTest(null));
 
 /** The limit on, scopes stood in for; `others`: the cores the other work under the limit uses meanwhile; `own`: the
  *  cores each step uses (from its own start: a scope's counter starts at 0). */
-function limitOn(others: number, own: number): { scoped: string[][] } {
+function limitOn(others: number, own: number, o: { quietOnTarget?: boolean } = {}): { scoped: string[][] } {
   const scoped: string[][] = [];
-  const t0 = Date.now();
   const born = new Map<string, number>();
-  const sample = (unit: string): CpuSample => {
+  // The other work's counter, grown at `others` cores while busy (`quietOnTarget`: not while a step runs on the
+  // target alone, SOVA_STEP rerun-master:…).
+  let othersUsec = 0;
+  let busy = true;
+  let at = Date.now();
+  const tick = () => {
     const now = Date.now();
-    const us = (now - t0) * 1000;
+    if (busy) othersUsec += (now - at) * 1000 * others;
+    at = now;
+    return now;
+  };
+  const t0 = Date.now();
+  const sample = (unit: string): CpuSample => {
+    const now = tick();
     if (!born.has(unit)) born.set(unit, now);
     // Throttled half the time either way: the check alone hits the limit by its own demand too.
-    return { othersUsec: us * others, throttledUsec: us * 0.5, ownUsec: (now - born.get(unit)!) * 1000 * own };
+    return { othersUsec, throttledUsec: (now - t0) * 1000 * 0.5, ownUsec: (now - born.get(unit)!) * 1000 * own };
   };
   setChecksLimitForTest({
     limitCores: async () => CORES,
     sample,
     exec: async () => ({ code: 0, stdout: "", stderr: "" }),
-    run: (argv, o) => {
-      if (argv[0] !== "systemd-run") return runProc(argv, o);
+    run: (argv, opts) => {
+      if (argv[0] !== "systemd-run") return runProc(argv, opts);
       scoped.push(argv);
-      return runProc(argv.slice(argv.indexOf("--") + 1), o);
+      tick();
+      busy = !(o.quietOnTarget && (opts.env.SOVA_STEP ?? "").startsWith("rerun-master:"));
+      return runProc(argv.slice(argv.indexOf("--") + 1), opts);
     },
   });
   return { scoped };
@@ -68,8 +80,18 @@ describe("a check past its time limit under the agents' CPU limit", () => {
     assert.match(run.why ?? "", /Unit tests ran past its 3 s time limit with your branch and finishes in \d+ s on master alone/);
   });
 
-  test("with other work using a real share: excused, run again once by itself, then only that entry waits for the user, never the chat, and the next in line still runs", async () => {
+  test("busy other work while it ran with the branch AND while it was timed on the target, finishing there in time: still the branch's", async () => {
     limitOn(1, 1);
+    const { fx, h } = await setup({ unitTimeout: 3 });
+    const b = fx.branch("b", { "tests/x.txt": "hang\n" });
+    const e = await h.waitEntry((await h.add({ branch: b.branch })).id, settled);
+    assert.ok(e.state === "with-chat" || e.state === "needs-fix", `${e.state}: ${e.reason}`);
+    assert.deepEqual([h.run(e.run!).verdict, h.run(e.run!).blame], ["failed", "branch"]);
+  });
+
+  test("with other work using a real share: excused, run again once by itself, then only that entry waits for the user, never the chat, and the next in line still runs", async () => {
+    // Busy while it ran with the branch; quiet while it was timed on the target alone, where it finished in time.
+    limitOn(1, 1, { quietOnTarget: true });
     const { fx, h } = await setup({ unitTimeout: 3 });
     const b = fx.branch("b", { "tests/x.txt": "hang\n" });
     const c = fx.branch("c", { "README.md": "# c\n" });

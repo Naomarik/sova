@@ -10,7 +10,7 @@ import { after, afterEach, describe, test } from "node:test";
 import { AgentCpu, setAgentCpuForTest } from "../agent-cpu";
 import type { Exec } from "../project-services/drivers";
 import type { Proc } from "./copy";
-import { CHECKS_SLICE, OTHER_SLICES, type CpuSample, runInLimit, sampleCpu, savedLimitCores, scopeArgv, scopeRefusal, scopeUnit, expandsArgs, setChecksLimitForTest, slowedByLimit, OTHERS_SHARE, OWN_SHARE, THROTTLED_SHARE } from "./cpu-limit";
+import { CHECKS_SLICE, OTHER_SLICES, type CpuSample, runInLimit, sampleCpu, savedLimitCores, scopeArgv, scopeRefusal, scopeUnit, expandsArgs, setChecksLimitForTest, slowedByLimit, contended, OTHERS_SHARE, OWN_SHARE, THROTTLED_SHARE } from "./cpu-limit";
 
 const root = mkdtempSync(join(tmpdir(), "cpu-limit-"));
 after(() => rmSync(root, { recursive: true, force: true }));
@@ -180,6 +180,9 @@ describe("the time-out rule's measure", () => {
     assert.equal(slowedByLimit({ ms, cores, othersUsec: ofLimit(1), throttledUsec: wall, ownUsec: 0 }), false);
     // Nothing measured is never excused.
     assert.equal(slowedByLimit({ ms: 0, cores, othersUsec: 1e12, throttledUsec: 1e12, ownUsec: 1e12 }), false);
+    // contended is the same rule without the step's own demand.
+    for (const others of [0, OTHERS_SHARE, 1])
+      for (const held of [0, THROTTLED_SHARE, 1]) assert.equal(contended({ ms, cores, othersUsec: ofLimit(others), throttledUsec: held * wall, ownUsec: 0 }), others >= OTHERS_SHARE && held >= THROTTLED_SHARE, `others ${others}, held ${held}`);
   });
 
   test("a placed step measures its own window: the counters' growth over it, and its own scope's use read while it runs", async () => {

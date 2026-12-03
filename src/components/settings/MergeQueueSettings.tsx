@@ -86,6 +86,7 @@ export function MergeQueueSettingsSection(props: { project: string | null }) {
         <Show when={(projects() ?? []).length > 0}>
           <Select
             class="mqs-project"
+            fit
             label="Project"
             value={current()?.id ?? ""}
             options={(projects() ?? []).map((p) => ({ value: p.id, label: p.name }))}

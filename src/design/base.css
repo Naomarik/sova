@@ -1549,6 +1549,10 @@ button.list-row { width: 100%; border: 0; background: none; text-align: left; }
   color: var(--color-ink-muted);
   font-size: var(--fs-caption);
 }
+/* A select sized by its content (Select's `fit`) keeps the platform control's width, its longest
+   option's: the sizer holds every label, unseen, in the select's own cell. Only where Sova draws
+   the list (below), which would size the control to its chosen option; elsewhere it isn't drawn. */
+.select-sizer { display: none; }
 
 /* The open list, drawn by Sova on a computer's Chrome or Edge. Their native popup is drawn a little
    short at a fractional display scale (1.25), so its bottom edge went missing. `base-select` makes
@@ -1574,6 +1578,21 @@ button.list-row { width: 100%; border: 0; background: none; text-align: left; }
       line-height: var(--select-line, calc(var(--select-height, var(--control-md)) - 2 * var(--stroke-icon)));
     }
     .select:disabled { opacity: .7; }
+    .select-wrap-fit { display: grid; grid-template-columns: minmax(0, max-content); }
+    .select-wrap-fit > .select,
+    .select-wrap-fit > .select-sizer { grid-area: 1 / 1; min-width: 0; }
+    .select-wrap-fit > .select { width: 100%; }
+    .select-sizer {
+      display: flex;
+      flex-direction: column;
+      height: 0;
+      overflow: hidden;
+      visibility: hidden;
+      padding: 0 var(--space-6) 0 var(--space-3);
+      border-inline: var(--stroke-icon) solid transparent;
+      font-size: var(--fs-body);
+      white-space: nowrap;
+    }
     .select::picker-icon { display: none; }
     .select::picker(select) {
       min-width: anchor-size(width);

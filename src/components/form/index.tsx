@@ -117,18 +117,27 @@ export interface Option {
   hint?: JSX.Element;
 }
 
-/** A list to pick from: `options`, or `<option>`s as children (for groups). */
+/**
+ * A list to pick from: `options`, or `<option>`s as children (for groups). `fit`: where the select is
+ * sized by its content, it stays as wide as its longest option (text labels in `options`) even where
+ * the browser would size it to the chosen one (the list Sova draws, base.css SELECT).
+ */
 type SelectAttrs = Omit<JSX.SelectHTMLAttributes<HTMLSelectElement>, "value" | "onChange" | "id" | "class" | "children">;
 
 export function Select(
-  props: FieldProps & SelectAttrs & { value: string; onChange(value: string, el: HTMLSelectElement): void; options?: readonly Option[]; children?: JSX.Element; selectClass?: string },
+  props: FieldProps & SelectAttrs & { value: string; onChange(value: string, el: HTMLSelectElement): void; options?: readonly Option[]; children?: JSX.Element; selectClass?: string; fit?: boolean },
 ) {
-  const [f, own, rest] = splitProps(props, FIELD_KEYS, ["value", "onChange", "options", "children", "selectClass"]);
+  const [f, own, rest] = splitProps(props, FIELD_KEYS, ["value", "onChange", "options", "children", "selectClass", "fit"]);
   return (
     <Field
       {...f}
       control={(aria) => (
-        <div class="select-wrap">
+        <div class={cls("select-wrap", own.fit && "select-wrap-fit")}>
+          <Show when={own.fit}>
+            <span class="select-sizer" aria-hidden="true">
+              <For each={own.options}>{(o) => <span>{typeof o.label === "string" || typeof o.label === "number" ? o.label : null}</span>}</For>
+            </span>
+          </Show>
           <select class={cls("select", own.selectClass)} {...rest} {...aria} onChange={(e) => own.onChange(e.currentTarget.value, e.currentTarget)}>
             <For each={own.options}>
               {(o) => (

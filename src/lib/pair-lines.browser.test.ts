@@ -1,15 +1,14 @@
 // Run: pnpm test -- src/lib/pair-lines.browser.test.ts (Solid's reactive build).
 // §app.overseer/pairs: a chat never shows another chat's Paired with lines, even when reading its own
 // pairings fails, or when an answer for the last chat lands after it has moved on. From 3 pairings the
-// lines fold into one, with Show All / Hide; each chat opens folded, and a pause shows in the fold. A line
-// that isn't paused says its pairing's note limit (§app.overseer/pairs-lines).
+// lines fold into one, with Show All / Hide; each chat opens folded, and a pause shows in the fold.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { PairView } from "../../shared/protocol";
 if (!import.meta.resolve("solid-js").endsWith("/dist/solid.js")) throw new Error("run with --conditions=browser (the *.browser.test.ts invocation)");
 
 const solid = await import("solid-js");
-const { FOLD_AT, pairFold, pairFoldOf, pairLimitText, pairLineBody, pairLinesOf } = await import("./pair-lines");
+const { FOLD_AT, pairFold, pairFoldOf, pairLinesOf } = await import("./pair-lines");
 
 const line = (id: string) => ({ id }) as PairView;
 const ids = (ps: PairView[]) => ps.map((p) => p.id);
@@ -137,20 +136,4 @@ test("the folded line counts the pairings and the paused ones: info with none pa
   f.setPairs([...many(4), { ...pairing("q"), a: side(true) }]);
   assert.deepEqual([f.paused(), f.tone()], [1, "warn"], "a pause toward either chat counts");
   f.dispose();
-});
-
-test("a line's note limit: N notes each way, or No note limit", () => {
-  assert.equal(pairLimitText(40), "40 notes each way");
-  assert.equal(pairLimitText(1000), "1,000 notes each way");
-  assert.equal(pairLimitText(1), "1 note each way");
-  assert.equal(pairLimitText(null), "No note limit");
-});
-
-test("a line's body: a failed Unpair or Resume first, then the pause, then the note limit", () => {
-  for (const limit of [40, null]) {
-    assert.equal(pairLineBody({ paused: false, limit }), pairLimitText(limit));
-    assert.equal(pairLineBody({ paused: true, limit }), "Paused: note limit reached");
-    assert.equal(pairLineBody({ paused: true, limit, error: "Couldn't resume." }), "Couldn't resume.");
-    assert.equal(pairLineBody({ paused: false, limit, error: "Couldn't unpair." }), "Couldn't unpair.");
-  }
 });

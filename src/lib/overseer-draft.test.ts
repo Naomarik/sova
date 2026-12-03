@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { OverseerSaveResult, OverseerSettings } from "../../shared/protocol";
-import { QA_RULES } from "../../shared/overseer-limits";
+import { DEFAULT_PAIR_NOTES, QA_RULES } from "../../shared/overseer-limits";
 import {
   cloneOverseer,
   mergeNotes,
@@ -100,12 +100,12 @@ function fakeServer(settings: OverseerSettings, notes: string) {
   const file = { settings: cloneOverseer({ settings, notes }).settings, notes };
   const puts: { settings: OverseerSettings[]; notes: { text: string; base: string }[] } = { settings: [], notes: [] };
   const io = {
-    getSettings: async () => ({ settings: cloneOverseer(file).settings, file: "/x/overseer.json", defaults: { quickActions: [], caps: settings.caps, explorer: settings.explorer, pairNotesEachWay: 40 } }),
+    getSettings: async () => ({ settings: cloneOverseer(file).settings, file: "/x/overseer.json", defaults: { quickActions: [], caps: settings.caps, explorer: settings.explorer, pairNotesEachWay: DEFAULT_PAIR_NOTES } }),
     getNotes: async () => file.notes,
     putSettings: async (s: OverseerSettings): Promise<OverseerSaveResult> => {
       puts.settings.push(s);
       file.settings = s;
-      return { settings: s, file: "/x/overseer.json", defaults: { quickActions: [], caps: s.caps, explorer: s.explorer, pairNotesEachWay: 40 }, warnings: [] };
+      return { settings: s, file: "/x/overseer.json", defaults: { quickActions: [], caps: s.caps, explorer: s.explorer, pairNotesEachWay: DEFAULT_PAIR_NOTES }, warnings: [] };
     },
     putNotes: async (text: string, base: string) => {
       puts.notes.push({ text, base });
@@ -332,11 +332,11 @@ test("a fresh draft shows each limit as text, and a save sends numbers", async (
   d.settings.caps.archivesPerTurn = "1000";
   const sent: OverseerSettings[] = [];
   await saveOverseerDraft(formToDraft(d), { settings: settings(), notes: "" }, {
-    getSettings: async () => ({ settings: settings(), file: "/x", defaults: { quickActions: [], caps: settings().caps, explorer: settings().explorer, pairNotesEachWay: 40 } }),
+    getSettings: async () => ({ settings: settings(), file: "/x", defaults: { quickActions: [], caps: settings().caps, explorer: settings().explorer, pairNotesEachWay: DEFAULT_PAIR_NOTES } }),
     getNotes: async () => "",
     putSettings: async (s) => {
       sent.push(s);
-      return { settings: s, file: "/x", defaults: { quickActions: [], caps: s.caps, explorer: s.explorer, pairNotesEachWay: 40 }, warnings: [] };
+      return { settings: s, file: "/x", defaults: { quickActions: [], caps: s.caps, explorer: s.explorer, pairNotesEachWay: DEFAULT_PAIR_NOTES }, warnings: [] };
     },
     putNotes: async (t) => t,
   });
@@ -443,11 +443,11 @@ test("notes the Overseer appended to under an edit can merge past 8,000: refused
   let putSettings = 0;
   let putNotes = 0;
   const io = {
-    getSettings: async () => ({ settings: settings(), file: "/x", defaults: { quickActions: [], caps: settings().caps, explorer: settings().explorer, pairNotesEachWay: 40 } }),
+    getSettings: async () => ({ settings: settings(), file: "/x", defaults: { quickActions: [], caps: settings().caps, explorer: settings().explorer, pairNotesEachWay: DEFAULT_PAIR_NOTES } }),
     getNotes: async () => `${base.notes}\n${"y".repeat(50)}`,
     putSettings: async (s: OverseerSettings) => {
       putSettings++;
-      return { settings: s, file: "/x", defaults: { quickActions: [], caps: s.caps, explorer: s.explorer, pairNotesEachWay: 40 }, warnings: [] };
+      return { settings: s, file: "/x", defaults: { quickActions: [], caps: s.caps, explorer: s.explorer, pairNotesEachWay: DEFAULT_PAIR_NOTES }, warnings: [] };
     },
     putNotes: async (t: string) => {
       putNotes++;
@@ -462,7 +462,7 @@ test("notes the Overseer appended to under an edit can merge past 8,000: refused
 });
 
 // Notes each way, per pairing (§app.settings-dialog/overseer): a whole number from 1 to 1,000 in its
-// box, or Unlimited (null) while its ∞ is pressed; a file without it reads as 40.
+// box, or Unlimited (null) while its ∞ is pressed; a file without it reads as the default (80).
 const withPair = (v: number | string | null | undefined): OverseerSettings => ({ ...settings(), pairNotesEachWay: v as number | null });
 const PAIR_SENTENCE = "Notes each way, per pairing must be a whole number from 1 to 1,000.";
 
@@ -495,11 +495,11 @@ test("notes each way per pairing: the box shows the number as text, ∞ is null;
     assert.equal(overseerDirty(), true);
     const sent: OverseerSettings[] = [];
     await saveOverseerDraft(formToDraft(d), { settings: withPair(40), notes: "" }, {
-      getSettings: async () => ({ settings: withPair(40), file: "/x", defaults: { quickActions: [], caps: settings().caps, explorer: settings().explorer, pairNotesEachWay: 40 } }),
+      getSettings: async () => ({ settings: withPair(40), file: "/x", defaults: { quickActions: [], caps: settings().caps, explorer: settings().explorer, pairNotesEachWay: DEFAULT_PAIR_NOTES } }),
       getNotes: async () => "",
       putSettings: async (s) => {
         sent.push(s);
-        return { settings: s, file: "/x", defaults: { quickActions: [], caps: s.caps, explorer: s.explorer, pairNotesEachWay: 40 }, warnings: [] };
+        return { settings: s, file: "/x", defaults: { quickActions: [], caps: s.caps, explorer: s.explorer, pairNotesEachWay: DEFAULT_PAIR_NOTES }, warnings: [] };
       },
       putNotes: async (t) => t,
     });
@@ -516,11 +516,11 @@ test("notes each way per pairing: the box shows the number as text, ∞ is null;
   resetOverseerDraft();
 });
 
-test("notes each way per pairing: a read without it takes the defaults' value, else 40; Unlimited stays null", () => {
+test("notes each way per pairing: a read without it takes the defaults' value, else the shipped default; Unlimited stays null", () => {
   const info = (s: OverseerSettings, pairDefault?: number) => ({ settings: s, file: "/x", defaults: { quickActions: [], caps: settings().caps, explorer: settings().explorer, ...(pairDefault === undefined ? {} : { pairNotesEachWay: pairDefault }) } });
   assert.equal(completeInfo(info(settings(), 25)).settings.pairNotesEachWay, 25);
-  assert.equal(completeInfo(info(settings())).settings.pairNotesEachWay, 40, "an older server sends no default either");
-  assert.equal(completeInfo(info(settings())).defaults.pairNotesEachWay, 40);
+  assert.equal(completeInfo(info(settings())).settings.pairNotesEachWay, DEFAULT_PAIR_NOTES, "an older server sends no default either");
+  assert.equal(completeInfo(info(settings())).defaults.pairNotesEachWay, DEFAULT_PAIR_NOTES);
   assert.equal(completeInfo(info(withPair(null), 25)).settings.pairNotesEachWay, null);
   assert.equal(completeInfo(info(withPair(7), 25)).settings.pairNotesEachWay, 7);
 });
@@ -540,14 +540,15 @@ test("notes each way per pairing: an untouched box follows the file, ∞ include
 });
 
 test("notes each way per pairing: Limits' Reset to Defaults puts back the default and releases ∞; off its default it isn't greyed out", () => {
-  const defaults = { quickActions: settings().quickActions, caps: settings().caps, explorer: settings().explorer, pairNotesEachWay: 40 };
-  const form = toOverseerForm({ settings: withPair(40), notes: "" });
+  assert.equal(DEFAULT_PAIR_NOTES, 80, "80 notes each way unless Settings says otherwise");
+  const defaults = { quickActions: settings().quickActions, caps: settings().caps, explorer: settings().explorer, pairNotesEachWay: DEFAULT_PAIR_NOTES };
+  const form = toOverseerForm({ settings: withPair(DEFAULT_PAIR_NOTES), notes: "" });
   assert.equal(atDefaults(form, defaults).limits, true);
-  for (const off of [null, "41", "", "0"]) {
+  for (const off of [null, String(DEFAULT_PAIR_NOTES + 1), "", "0"]) {
     form.settings.pairNotesEachWay = off;
     assert.equal(atDefaults(form, defaults).limits, false, JSON.stringify(off));
     const reset = resetLimits(form, defaults);
-    assert.equal(reset.settings.pairNotesEachWay, "40", JSON.stringify(off));
+    assert.equal(reset.settings.pairNotesEachWay, String(DEFAULT_PAIR_NOTES), JSON.stringify(off));
     assert.equal(atDefaults(reset, defaults).limits, true);
     assert.equal(overseerDraftProblem(reset), null);
   }

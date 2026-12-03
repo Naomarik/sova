@@ -1,6 +1,5 @@
 import { createEffect, createMemo, createSignal, on, type Accessor } from "solid-js";
 import type { PairView } from "../../shared/protocol";
-import { count } from "../../shared/form-rules";
 
 /**
  * A chat's pairings, read for its Paired with lines (§app.overseer/pairs "What the user sees"). A read
@@ -31,13 +30,6 @@ export function pairLinesOf(id: Accessor<string | undefined>, read: (sessionId: 
   );
   return { pairs, load };
 }
-
-/** A pairing's note limit as its line says it: "40 notes each way", or "No note limit" (null). */
-export const pairLimitText = (limit: number | null): string => (limit === null ? "No note limit" : `${count(limit)} ${limit === 1 ? "note" : "notes"} each way`);
-
-/** A Paired with line's body: an Unpair or Resume that failed, else the pause, else the note limit. */
-export const pairLineBody = (p: { paused: boolean; limit: number | null; error?: string | null }): string =>
-  p.error ?? (p.paused ? "Paused: note limit reached" : pairLimitText(p.limit));
 
 /** From this many pairings a chat's lines fold into one: past 2 stacked banners, none get read. */
 export const FOLD_AT = 3;

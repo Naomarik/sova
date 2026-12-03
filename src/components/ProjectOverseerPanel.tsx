@@ -625,7 +625,7 @@ function Limits(props: { info: ProjectOverseerInfo; host: string | null; placed:
           <Show when={!atOnce}>
             <button
               type="button"
-              class="button button-sm button-ghost project-limit-inf"
+              class="button limit-inf"
               aria-pressed={v() === null ? "true" : "false"}
               aria-label={`Unlimited: ${name}`}
               title="Unlimited"

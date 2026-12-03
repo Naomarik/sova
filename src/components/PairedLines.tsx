@@ -1,7 +1,7 @@
 import { createMemo, createSignal, For, onCleanup, Show } from "solid-js";
 import type { PairView } from "../../shared/protocol";
 import { listPairs, resumePairing, unpairChats } from "../lib/api";
-import { pairFoldOf, pairLineBody, pairLinesOf } from "../lib/pair-lines";
+import { pairFoldOf, pairLinesOf } from "../lib/pair-lines";
 import { Banner } from "./ui";
 
 /** How often an open chat re-reads its pairings: a pause or an unpair from elsewhere shows within it. */
@@ -18,9 +18,8 @@ export function pairLine(p: PairView, sessionId: string): { partner: PairView["a
 /**
  * A paired chat's lines (§app.overseer/pairs "What the user sees"): one per pairing, "Paired with
  * <partner>" (a link to it) with Unpair, and "Paused: note limit reached" with Resume while either
- * direction is paused, else its note limit ("40 notes each way", "No note limit"). From 3 pairings
- * they fold into one line, "Paired with N chats" (with "N paused" while any is paused), and Show All
- * opens the same lines in a list under it.
+ * direction is paused. From 3 pairings they fold into one line, "Paired with N chats" (with "N paused"
+ * while any is paused), and Show All opens the same lines in a list under it.
  */
 export function PairedLines(props: { sessionId: string | undefined }) {
   const id = createMemo(() => props.sessionId);
@@ -57,7 +56,7 @@ export function PairedLines(props: { sessionId: string | undefined }) {
             Paired with <a href={`#/s/${encodeURIComponent(line().partner.path)}`} title={line().partner.title}>{line().partner.title}</a>
           </>
         }
-        body={pairLineBody({ paused: line().paused, limit: p.limit, error: error()?.pairing === p.id ? error()!.text : null })}
+        body={error()?.pairing === p.id ? error()!.text : line().paused ? "Paused: note limit reached" : undefined}
         action={
           <span class="cluster">
             <Show when={line().paused}>

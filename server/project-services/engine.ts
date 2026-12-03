@@ -341,12 +341,20 @@ export interface Readiness {
 }
 export const hostReadiness: Readiness = { tcp: (port) => tcpOpen(port), http: (port, path) => httpOk(port, path) };
 
-/** The time readiness and port-release waits count in: the wall clock by default; tests step a fake one. */
+/** The time readiness and port-release waits and the restart-limit watch count in: the wall clock by default; tests step a fake one. */
 export interface EngineClock {
   now(): number;
   sleep(ms: number): Promise<void>;
+  /** Run `fn` once `ms` have passed on this clock; the answer cancels it. Without one, a real timer (unref'd). */
+  timer?(ms: number, fn: () => unknown): () => void;
 }
-export const wallClock: EngineClock = { now: () => Date.now(), sleep: async (ms) => void (await sleep(ms)) };
+/** A real timer that never keeps the process up. */
+const realTimer = (ms: number, fn: () => unknown): (() => void) => {
+  const t = setTimeout(() => void fn(), ms);
+  t.unref?.();
+  return () => clearTimeout(t);
+};
+export const wallClock: EngineClock = { now: () => Date.now(), sleep: async (ms) => void (await sleep(ms)), timer: realTimer };
 
 export interface EngineDeps {
   driver: Driver;
@@ -453,8 +461,11 @@ export class ProjectEngine {
   private sharedChain = new Map<string, Promise<unknown>>();
   /** Per unit: bumped by each start or stop by hand, so the restart-limit watch never acts on a count a verb just cleared. */
   private limitEpoch = new Map<string, number>();
-  private limitTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Cancels the watch's next look. */
+  private limitTimer: (() => void) | null = null;
   private limitOn = false;
+  /** The watch's last look could not read its units' state (the server log says so once per change). */
+  private limitBlind = false;
   private limitLooking = false;
   private limitPoked = false;
   /** The conformance runner (server/project-services/conform.ts), wired at startup. */
@@ -2449,17 +2460,25 @@ export class ProjectEngine {
    * of them): each one's count moves on from systemd's facts, and a unit that reached the limit is given up on:
    * the give-up recorded first, then its unit stopped, so a server stopped in between finishes the stop at its
    * next look. `busy`: a unit is failing or in a try, so the next look comes sooner. systemd only: the detached
-   * driver's own watch holds its units to the same limit.
+   * driver's own watch holds its units to the same limit. `said`: for the server log, when the watch can't read its
+   * units' state (`systemctl show` failed) and when it can again, once per change.
    */
-  async limitTick(): Promise<{ did: string[]; busy: boolean }> {
+  async limitTick(): Promise<{ did: string[]; busy: boolean; said: string[] }> {
     const did: string[] = [];
+    const said: string[] = [];
     let busy = false;
-    if (this.driver.id !== "systemd" || !this.driver.restartFacts) return { did, busy };
+    if (this.driver.id !== "systemd" || !this.driver.restartFacts) return { did, busy, said };
     const prefix = this.unitPrefix();
     const loaded = (await this.driver.units(prefix)).filter((u) => u.startsWith(prefix));
     const epochs = new Map(loaded.map((u) => [u, this.limitEpoch.get(u) ?? 0]));
     const facts = await this.driver.restartFacts(loaded);
-    if (!facts) return { did, busy };
+    if (!facts) {
+      if (!this.limitBlind) said.push(`can't read the state of ${loaded.length} service unit${loaded.length === 1 ? "" : "s"} (systemctl show failed): nothing is counted until it can`);
+      this.limitBlind = true;
+      return { did, busy, said };
+    }
+    if (this.limitBlind) said.push("reads its service units' state again");
+    this.limitBlind = false;
     const untouched = (unit: string) => (this.limitEpoch.get(unit) ?? 0) === epochs.get(unit);
     const now = this.clock.now();
     for (const unit of loaded) {
@@ -2498,11 +2517,21 @@ export class ProjectEngine {
       const r = readLimit(unit);
       if (r && !r.giveUp && now - r.at > 60_000) forgetLimit(unit);
     }
-    return { did, busy };
+    return { did, busy, said };
   }
 
-  /** Start the restart-limit watch (at a server start, after reconcile): a look now, then every LIMIT_TICK_MS, every
-      LIMIT_BUSY_TICK_MS while a unit is failing or in a try. */
+  /**
+   * At a server start, once the supervisor is chosen: the restart-limit watch first, then reconcile. A service the
+   * startup pass brings back, or finds already failing, is counted from then on, however long the pass waits on
+   * others' readiness. Returns what reconcile did.
+   */
+  async startup(): Promise<string[]> {
+    this.startLimitWatch();
+    return this.reconcile();
+  }
+
+  /** Start the restart-limit watch (at a server start, before reconcile): a look now, then every LIMIT_TICK_MS, every
+      LIMIT_BUSY_TICK_MS while a unit is failing or in a try; on the engine's clock. */
   startLimitWatch(): void {
     if (this.limitOn) return;
     this.limitOn = true;
@@ -2516,6 +2545,7 @@ export class ProjectEngine {
       const t = await this.limitTick();
       busy = t.busy;
       for (const d of t.did) console.log(`[project-services] restart limit: ${d}`);
+      for (const s of t.said) console.warn(`[project-services] restart limit watch: ${s}`);
     } catch (err) {
       console.error("[project-services] restart limit watch:", err instanceof Error ? err.message : err);
     } finally {
@@ -2526,9 +2556,9 @@ export class ProjectEngine {
     this.limitPoked = false;
   }
   private limitSchedule(ms: number): void {
-    if (this.limitTimer) clearTimeout(this.limitTimer);
-    this.limitTimer = setTimeout(() => void this.limitLoop(), ms);
-    this.limitTimer.unref?.();
+    this.limitTimer?.();
+    const look = () => this.limitLoop();
+    this.limitTimer = this.clock.timer ? this.clock.timer(ms, look) : realTimer(ms, look);
   }
   /** A start: the next look comes within LIMIT_BUSY_TICK_MS, not at the idle tick (watchBusy keeps it so for a while). */
   private limitSoon(): void {
@@ -2538,7 +2568,7 @@ export class ProjectEngine {
   }
   stopLimitWatch(): void {
     this.limitOn = false;
-    if (this.limitTimer) clearTimeout(this.limitTimer);
+    this.limitTimer?.();
     this.limitTimer = null;
   }
 

@@ -68,17 +68,16 @@ export function registerProjectServiceRoutes(app: Hono<any>): void {
   });
 }
 
-/** At server start: bring instances back to their desired state (§app.project-services/reconcile). */
+/** At server start: once the supervisor is chosen, the restart-limit watch (whatever start limit each of the server's
+    own copies' units was started with), then bring instances back to their desired state (§app.project-services/reconcile). */
 export async function reconcileProjectServices(): Promise<void> {
   try {
     const sel = await (projectEngine().driver as SelectedDriver).selection();
     console.log(`[project-services] supervisor: ${sel.id} (${sel.why})`);
-    const did = await projectEngine().reconcile();
+    const did = await projectEngine().startup();
     for (const d of did) console.log(`[project-services] ${d}`);
     for (const d of projectDeployer().reconcile()) console.log(`[project-services] ${d}`);
   } catch (err) {
     console.error("[project-services] reconcile failed:", err instanceof Error ? err.message : err);
   }
-  // The server holds its own copies' units to the restart limit, whatever start limit each was started with.
-  projectEngine().startLimitWatch();
 }

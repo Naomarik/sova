@@ -1518,14 +1518,17 @@ button.list-row { width: 100%; border: 0; background: none; text-align: left; }
 
 /* ---- SELECT. A native select, 44px, appearance reset; the caret is drawn
    by the wrapper and never a control (skill: select). Short closed lists get
-   the platform picker on a phone for free. -------------------------------- */
+   the platform picker on a phone for free. A select drawn at another height
+   sets --select-height, never `height`, and one without its border sets
+   --select-line (its inner height): the base-select rules below centre the
+   closed control's one line of text by them. ----------------------------- */
 
 .select-wrap { position: relative; }
 .select {
   appearance: none;
   -webkit-appearance: none;
   width: 100%;
-  height: var(--control-md);
+  height: var(--select-height, var(--control-md));
   padding: 0 var(--space-6) 0 var(--space-3);
   border: var(--stroke-icon) solid var(--color-border-strong);
   border-radius: var(--r-md);
@@ -1547,7 +1550,73 @@ button.list-row { width: 100%; border: 0; background: none; text-align: left; }
   font-size: var(--fs-caption);
 }
 
-
+/* The open list, drawn by Sova on a computer's Chrome or Edge. Their native popup is drawn a little
+   short at a fractional display scale (1.25), so its bottom edge went missing. `base-select` makes
+   the list ours: the control's own box continued under it, at least as wide, 44px rows, the chosen
+   row tinted. Keyboard and screen reader use stay the native select's. A phone (no fine pointer)
+   and every other browser keep the platform list.
+   The closed control keeps its look, which base-select would change: its built-in icon goes (the
+   wrapper's caret stays), and its text, which base-select neither clips at the padding nor ends in
+   an ellipsis, is one clamped line whose height is the box's own, so the clamp's ellipsis lands at
+   the padding and any wrapped rest falls below the clip. Unlike the platform control, a select
+   sized by its content is as wide as its chosen option, not its longest. */
+@supports (appearance: base-select) {
+  @media (hover: hover) and (pointer: fine) {
+    .select,
+    .select::picker(select) { appearance: base-select; }
+    .select {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 1;
+      overflow: hidden;
+      white-space: normal;
+      word-break: break-all;
+      line-height: var(--select-line, calc(var(--select-height, var(--control-md)) - 2 * var(--stroke-icon)));
+    }
+    .select:disabled { opacity: .7; }
+    .select::picker-icon { display: none; }
+    .select::picker(select) {
+      min-width: anchor-size(width);
+      max-height: min(24rem, 100%);
+      margin: var(--space-1) 0;
+      padding: var(--space-1);
+      border: var(--stroke-icon) solid var(--color-border-strong);
+      border-radius: var(--r-md);
+      background: var(--color-surface);
+      color: var(--color-ink);
+      box-shadow: var(--shadow-2);
+      line-height: var(--lh-body);
+      word-break: normal;
+    }
+    .select option {
+      display: flex;
+      align-items: center;
+      min-height: var(--control-md);
+      padding: 0 var(--space-3);
+      border-radius: var(--r-sm);
+      background: none;
+      color: var(--color-ink);
+      font-size: var(--fs-body);
+      font-weight: var(--fw-regular);
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .select option::checkmark { display: none; }
+    .select option:hover { background: var(--color-sunken); }
+    .select option:checked { background: var(--color-accent-tint); }
+    .select option:focus-visible { outline: var(--focus-ring); outline-offset: calc(var(--focus-width) * -1); }
+    .select option:disabled { color: var(--color-ink-muted); background: none; cursor: not-allowed; }
+    /* A group's name is a quiet caption over its rows, in line with their text: its built-in label
+       sits 6px in, so the group moves in by the rest and its rows move back out. */
+    .select optgroup {
+      padding: var(--space-2) 0 0 calc(var(--space-3) - 6px);
+      color: var(--color-ink-muted);
+      font-size: var(--fs-caption);
+      font-weight: var(--fw-semibold);
+    }
+    .select optgroup option { margin-left: calc(6px - var(--space-3)); }
+  }
+}
 
 /* ---- CHAT THREAD. Tool turns are mono and quieter than either speaker. --- */
 

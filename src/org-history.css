@@ -74,7 +74,7 @@
 .orghist-select .select,
 .orghist-date .input { border: 0; background: transparent; min-height: calc(var(--control-md) - 3px); height: calc(var(--control-md) - 3px); font-size: var(--fs-caption); }
 /* As wide as the chosen value, not the longest option. */
-.orghist-select .select { width: auto; max-width: 11rem; field-sizing: content; }
+.orghist-select .select { width: auto; max-width: 11rem; field-sizing: content; --select-line: calc(var(--control-md) - 3px); }
 .orghist-date .input { width: auto; padding-right: var(--space-2); }
 .orghist-select:focus-within,
 .orghist-date:focus-within { outline: var(--focus-ring); outline-offset: var(--focus-offset); }

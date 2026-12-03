@@ -4121,7 +4121,7 @@ export interface OverseerSettings {
   /** Resume the runs a server restart cut off (§app.overseer/auto-resume). Absent = on. */
   autoResume?: boolean;
   /** Notes each way a pairing takes before that direction pauses (§app.overseer/pairs), 1–1,000;
-      null = Unlimited. Absent or invalid on read → 40. A pairing given its own limit keeps it. */
+      null = Unlimited. Absent or invalid on read → DEFAULT_PAIR_NOTES (shared/overseer-limits.ts). */
   pairNotesEachWay?: number | null;
   /** The Overseer's memory (§chat.memory/overseer): its own switch and type. Absent = no choice made: on,
       UniiChat. Written only by PUT /api/overseer/memory; a settings PUT keeps the stored one. `size`: an older

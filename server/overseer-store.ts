@@ -282,8 +282,8 @@ export function writeOverseerSettings(settings: OverseerSettings, file = oversee
   return settings;
 }
 
-/** The notes each way a pairing that has no limit of its own takes (§app.overseer/pairs): Settings'
-    value, 40 unless changed; null = no limit. */
+/** The notes each way a pairing takes (§app.overseer/pairs): Settings' value, DEFAULT_PAIR_NOTES
+    unless changed; null = no limit. Read fresh, never cached, so a save applies to the next push. */
 export const pairNotesSetting = (settings: OverseerSettings = readOverseerSettings()): number | null =>
   settings.pairNotesEachWay === undefined ? DEFAULT_PAIR_NOTES : settings.pairNotesEachWay;
 

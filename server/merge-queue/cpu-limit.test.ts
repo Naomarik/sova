@@ -10,7 +10,7 @@ import { after, afterEach, describe, test } from "node:test";
 import { AgentCpu, setAgentCpuForTest } from "../agent-cpu";
 import type { Exec } from "../project-services/drivers";
 import type { Proc } from "./copy";
-import { CHECKS_SLICE, OTHER_SLICES, type CpuSample, runInLimit, sampleCpu, savedLimitCores, scopeArgv, scopeRefusal, scopeUnit, expandsArgs, setChecksLimitForTest, slowedByLimit, OTHERS_SHARE, THROTTLED_SHARE } from "./cpu-limit";
+import { CHECKS_SLICE, OTHER_SLICES, type CpuSample, runInLimit, sampleCpu, savedLimitCores, scopeArgv, scopeRefusal, scopeUnit, expandsArgs, setChecksLimitForTest, slowedByLimit, OTHERS_SHARE, OWN_SHARE, THROTTLED_SHARE } from "./cpu-limit";
 
 const root = mkdtempSync(join(tmpdir(), "cpu-limit-"));
 after(() => rmSync(root, { recursive: true, force: true }));
@@ -60,6 +60,8 @@ describe("the scope", () => {
   test("systemd's own refusals before the program starts are told apart from the program's failures", () => {
     for (const out of ["Failed to start transient scope unit: Unit sova-check-x-1.scope already exists.\n", "Failed to connect to user scope bus via local transport: No such file or directory\n", "Failed to connect to bus: No medium found\n", "Failed to create bus connection: Permission denied\n", "could not start systemd-run: spawn systemd-run ENOENT\n", "systemd-run: unrecognized option '--expand-environment=no'\n"])
       assert.equal(scopeRefusal(proc({ code: out.startsWith("could") ? 127 : 1, out })), out.trim(), out);
+    // A step that ran past the moment systemd-run refuses ran the program, whatever it printed first.
+    assert.equal(scopeRefusal(proc({ code: 1, ms: 30_000, out: "Failed to connect to bus: No medium found\n" })), null);
     // Not systemd-run's: a program's own complaint about an option.
     assert.equal(scopeRefusal(proc({ code: 2, out: "tsc: unrecognized option '--x'\n" })), null);
     // The program ran: its own output, even naming the same words later, a pass, a time-out or an abort.
@@ -162,33 +164,38 @@ test("a scope is stopped as its time limit or an abort kills the step, so nothin
 });
 
 describe("the time-out rule's measure", () => {
-  test("slowed only when the other work used a real share of the limit AND the limit held the agents back", () => {
+  test("slowed only when the other work used a real share of the limit, the limit held the agents back AND the check wanted the CPU", () => {
     const ms = 60_000;
     const cores = 2;
     const wall = ms * 1000;
-    const othersAt = (share: number) => share * cores * wall;
+    const ofLimit = (share: number) => share * cores * wall;
     for (const others of [0, OTHERS_SHARE - 0.01, OTHERS_SHARE, 1])
-      for (const held of [0, THROTTLED_SHARE - 0.01, THROTTLED_SHARE, 1]) {
-        const expect = others >= OTHERS_SHARE && held >= THROTTLED_SHARE;
-        assert.equal(slowedByLimit({ ms, cores, othersUsec: othersAt(others), throttledUsec: held * wall }), expect, `others ${others}, held ${held}`);
-      }
-    // A check alone under the limit throttles it by its own demand: never excused.
-    assert.equal(slowedByLimit({ ms, cores, othersUsec: 0, throttledUsec: wall }), false);
+      for (const held of [0, THROTTLED_SHARE - 0.01, THROTTLED_SHARE, 1])
+        for (const own of [0, OWN_SHARE - 0.01, OWN_SHARE, 1]) {
+          const expect = others >= OTHERS_SHARE && held >= THROTTLED_SHARE && own >= OWN_SHARE;
+          assert.equal(slowedByLimit({ ms, cores, othersUsec: ofLimit(others), throttledUsec: held * wall, ownUsec: ofLimit(own) }), expect, `others ${others}, held ${held}, own ${own}`);
+        }
+    // A check alone under the limit throttles it by its own demand; a hanging one under busy chats uses no CPU: neither is excused.
+    assert.equal(slowedByLimit({ ms, cores, othersUsec: 0, throttledUsec: wall, ownUsec: ofLimit(1) }), false);
+    assert.equal(slowedByLimit({ ms, cores, othersUsec: ofLimit(1), throttledUsec: wall, ownUsec: 0 }), false);
     // Nothing measured is never excused.
-    assert.equal(slowedByLimit({ ms: 0, cores, othersUsec: 1e12, throttledUsec: 1e12 }), false);
+    assert.equal(slowedByLimit({ ms: 0, cores, othersUsec: 1e12, throttledUsec: 1e12, ownUsec: 1e12 }), false);
   });
 
-  test("a placed step measures its own window: the counters' growth between its start and end", async () => {
-    const samples: CpuSample[] = [{ othersUsec: 1_000, throttledUsec: 50 }, { othersUsec: 1_000 + 2_000_000, throttledUsec: 50 + 400_000 }];
+  test("a placed step measures its own window: the counters' growth over it, and its own scope's use read while it runs", async () => {
+    const samples: CpuSample[] = [{ othersUsec: 1_000, throttledUsec: 50, ownUsec: null }, { othersUsec: 1_000 + 2_000_000, throttledUsec: 50 + 400_000, ownUsec: 1_500_000 }, { othersUsec: 1_000 + 2_000_000, throttledUsec: 50 + 400_000, ownUsec: null }];
+    const asked: string[] = [];
     let t = 0;
-    limit({ limitCores: async () => 2, run: recorder(() => proc({ code: null, timedOut: true })).run, sample: () => samples.shift() ?? null, now: () => (t += 2_000) });
+    limit({ limitCores: async () => 2, run: recorder(() => proc({ code: null, timedOut: true })).run, sample: (unit) => (asked.push(unit), samples.shift() ?? null), now: () => (t += 2_000) });
     const p = await runInLimit(["x"], { cwd: root, env: {}, label: "w" });
     assert.ok(p.limit?.placed);
-    assert.deepEqual(p.limit.window, { ms: 2_000, cores: 2, othersUsec: 2_000_000, throttledUsec: 400_000 });
+    // Read at the start, at the kill (the scope's last reading) and at the end, once it is gone.
+    assert.deepEqual(asked, [p.limit.unit, p.limit.unit, p.limit.unit]);
+    assert.deepEqual(p.limit.window, { ms: 2_000, cores: 2, othersUsec: 2_000_000, throttledUsec: 400_000, ownUsec: 1_500_000 });
     assert.equal(p.limit.slowed, true);
   });
 
-  test("the counters come from sova.slice and the other work's slices, nested the systemd way", () => {
+  test("the counters come from sova.slice, the other work's slices and the step's own scope, nested the systemd way", () => {
     const manager = join(root, "user@1000.service");
     const stat = (rel: string, body: string) => {
       mkdirSync(join(manager, rel), { recursive: true });
@@ -200,8 +207,11 @@ describe("the time-out rule's measure", () => {
     stat("sova.slice/sova-services.slice", "usage_usec 20\n");
     // The checks' own slice is never the other work.
     stat("sova.slice/sova-checks.slice", "usage_usec 5000\n");
+    stat("sova.slice/sova-checks.slice/sova-check-mr_1-1.scope", "usage_usec 4000\n");
     assert.deepEqual(OTHER_SLICES, ["sova-chats.slice", "sova-jobs.slice", "sova-services.slice"]);
-    assert.deepEqual(sampleCpu(manager), { othersUsec: 120, throttledUsec: 1234 });
+    assert.deepEqual(sampleCpu(manager), { othersUsec: 120, throttledUsec: 1234, ownUsec: null });
+    assert.deepEqual(sampleCpu(manager, "sova-check-mr_1-1.scope"), { othersUsec: 120, throttledUsec: 1234, ownUsec: 4000 });
+    assert.equal(sampleCpu(manager, "sova-check-gone-2.scope")?.ownUsec, null);
     assert.equal(sampleCpu(null), null);
   });
 });

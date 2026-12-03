@@ -5,20 +5,26 @@
 // (top level, no dash), never sova.slice or sova-checks.slice. Needs Linux with the systemd user manager; skipped elsewhere.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, test } from "node:test";
-import { runInLimit, setChecksLimitForTest } from "./cpu-limit";
+import { sliceCgroupPath, userManagerCgroup } from "../project-services/drivers";
+import { POLL_MS, runInLimit, setChecksLimitForTest, statField } from "./cpu-limit";
 import { until } from "./testing/repo";
 
 const can = (cmd: string, args: string[]) => spawnSync(cmd, args, { stdio: "ignore", timeout: 10_000 }).status === 0;
 const ready = process.platform === "linux" && can("systemctl", ["--user", "show", "--property=Version"]) && can("systemd-run", ["--version"]);
 const SLICE = `sovacheckstandin_${process.pid}.slice`;
+const WEIGHED = `sovacheckweight_${process.pid}.slice`;
 const root = mkdtempSync(join(tmpdir(), "cpu-limit-int-"));
 after(() => {
   setChecksLimitForTest(null);
-  if (ready) spawnSync("systemctl", ["--user", "stop", SLICE], { stdio: "ignore", timeout: 30_000 });
+  if (ready) {
+    for (const s of [SLICE, WEIGHED]) spawnSync("systemctl", ["--user", "stop", s], { stdio: "ignore", timeout: 30_000 });
+    // The runtime drop-in the weight test wrote goes too.
+    spawnSync("systemctl", ["--user", "revert", WEIGHED], { stdio: "ignore", timeout: 30_000 });
+  }
   rmSync(root, { recursive: true, force: true });
 });
 
@@ -45,6 +51,7 @@ describe("a step in a real scope", { skip: !ready && "needs the systemd user man
   test("past its time limit: timedOut, at once, and nothing it started is left, a process that left its group included", async () => {
     setChecksLimitForTest({ limitCores: async () => 2, slice: SLICE, sample: () => null });
     const started = Date.now();
+    // (systemd-run would have turned `$$` into `$` without --expand-environment=no: the pids below prove it didn't.)
     // `setsid` puts the second sleep in a session of its own: killing the step's process group misses it; the scope's
     // stop doesn't.
     const p = await runInLimit(["sh", "-c", "echo sh=$$; setsid sleep 600 & echo away=$!; sleep 600"], { cwd: root, env: env(), timeoutMs: 1_000, label: "int" });
@@ -56,5 +63,32 @@ describe("a step in a real scope", { skip: !ready && "needs the systemd user man
     assert.ok(p.limit?.placed);
     const state = spawnSync("systemctl", ["--user", "show", p.limit.unit, "--property=ActiveState"], { encoding: "utf8" }).stdout.trim();
     assert.notEqual(state, "ActiveState=active", "the scope is stopped");
+  });
+
+  test("the step's own CPU is read from its scope while it runs", async () => {
+    const own = (unit: string, slice: string) => {
+      try {
+        return statField(readFileSync(`${userManagerCgroup()}/${sliceCgroupPath(slice)}/${unit}/cpu.stat`, "utf8"), "usage_usec");
+      } catch {
+        return null;
+      }
+    };
+    setChecksLimitForTest({ limitCores: async () => 2, slice: SLICE, sample: (unit, slice) => ({ othersUsec: 0, throttledUsec: 0, ownUsec: own(unit, slice) }) });
+    // A busy loop past two polls, cut at its time limit.
+    const p = await runInLimit(["sh", "-c", "while :; do :; done"], { cwd: root, env: env(), timeoutMs: POLL_MS * 2 + 500, label: "int" });
+    assert.equal(p.timedOut, true);
+    assert.ok(p.limit?.placed && p.limit.window, JSON.stringify(p.limit));
+    assert.ok(p.limit.window.ownUsec >= 1_000_000, `own use ${p.limit.window.ownUsec} µs over ${p.limit.window.ms} ms`);
+  });
+
+  test("a weight set on a slice systemd hasn't made yet takes, and holds while scopes come and go in it", async () => {
+    const weight = () => spawnSync("systemctl", ["--user", "show", WEIGHED, "--property=CPUWeight"], { encoding: "utf8" }).stdout.trim();
+    assert.equal(spawnSync("systemctl", ["--user", "set-property", "--runtime", WEIGHED, "CPUWeight=400"], { encoding: "utf8" }).status, 0);
+    assert.equal(weight(), "CPUWeight=400");
+    setChecksLimitForTest({ limitCores: async () => 2, slice: WEIGHED, sample: () => null });
+    const p = await runInLimit(["sh", "-c", "cat /sys/fs/cgroup$(cut -d: -f3 /proc/self/cgroup | sed 's|/[^/]*$||')/cpu.weight"], { cwd: root, env: env(), timeoutMs: 30_000, label: "int" });
+    assert.deepEqual([p.code, p.out.trim()], [0, "400"], p.out);
+    spawnSync("systemctl", ["--user", "stop", WEIGHED], { stdio: "ignore", timeout: 30_000 });
+    assert.equal(weight(), "CPUWeight=400", "after the slice is gone");
   });
 });

@@ -4978,9 +4978,14 @@ export class ProjectQueue {
           this.save();
           this.later(this.deps.retryDelayMs ?? 60_000, () => this.kickSoon());
         } else if (out.slowedByLimit?.length) {
-          // §app.merge-queue/time-limit: slowed by the other work under the agents' CPU limit again: the user decides.
-          this.pauseNow("machine", `Slowed by the agents' CPU limit twice: ${out.why ?? "a check ran past its time limit"}. No branch is blamed. Resume once the other agents' work is done, or raise the limit in Settings → General.`, run.id);
-          this.wake("paused", e, run.id, { why: out.why ?? "slowed by the agents' CPU limit" });
+          // §app.merge-queue/time-limit: slowed by the other work under the agents' CPU limit again. Only this entry
+          // waits for the user (Land it again, or Remove from Queue), never its chat; the queue goes on with the next.
+          delete this.q.machineTries[e.id];
+          delete e.standing;
+          delete e.fix;
+          delete e.pausedFrom;
+          this.raiseDecision(e, { kind: "out-of-tries", question: `Slowed by the agents' CPU limit twice: ${(out.why ?? "a check ran past its time limit").replace(/\.$/, "")}. Raise the limit in Settings → General, or Land it again once the other agents' work is done.`, choices: [], raisedBy: "queue", actions: ["land", "remove"], run: run.id });
+          this.kickSoon();
         } else {
           const kind: PauseKind = out.blame === "reviewer" ? "reviewer" : "machine";
           this.pauseNow(kind, `${kind === "reviewer" ? "The reviewer" : "Setup or the machine"} failed twice, on ${this.q.target} alone too: ${out.why ?? "see the run's log"}. No branch is blamed.`, run.id);

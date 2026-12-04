@@ -17,7 +17,8 @@
  *   Linux holds their slices) and the landing gets the rest, all of it when the agents are idle. Otherwise agents are
  *   paused before landings, and the landings' own bucket pauses them only when they alone go over N.
  * - **Fail open.** No unit stays paused longer than MAX_STOP_MS at a time (it runs at least a tick, then may pause
- *   again), and a tick that comes late (the server's loop was held up) continues everything before anything else.
+ *   again). A tick that comes late (the server's loop was held up) continues everything and pauses nothing; counting
+ *   starts afresh at the next tick.
  * - **Signals.** One per pid, never to a group: a unit is paused parents first and continued children first, so no
  *   process group is orphaned while stopped (the kernel would send it SIGHUP). Never the server, nothing it didn't
  *   start as a unit, nothing traced (a debugger holds it), nothing a kill path has already sent SIGTERM.
@@ -302,28 +303,31 @@ export class Throttler {
   tick(): void {
     if (this.cores === null) return;
     const now = this.d.now();
-    const late = this.lastTick !== null && now - this.lastTick > this.d.tickMs * LATE_TICKS;
+    const gap = this.lastTick === null ? 0 : now - this.lastTick;
+    const late = this.lastTick !== null && gap > this.d.tickMs * LATE_TICKS;
+    const dt = late ? 0 : gap;
+    this.lastTick = now;
+    const held = this.ours.size > 0;
     if (late) {
-      // The loop was held up: nothing may stay paused for that long. Start counting afresh.
-      if (this.ours.size) this.d.log(`a tick came ${Math.round(now - this.lastTick!)} ms late: everything continued`);
+      // The loop was held up: nothing may stay paused for that long. Everything runs, the counters start afresh from
+      // here, and nothing is paused before the next tick that comes on time.
+      if (this.ours.size) this.d.log(`a tick came ${Math.round(gap)} ms late: everything continued`);
       this.continueAll();
       this.bucket = { all: 0, landing: 0, agents: 0 };
     }
-    const dt = this.lastTick === null || late ? 0 : now - this.lastTick;
-    this.lastTick = now;
     if (this.lastScan === null || now - this.lastScan >= this.d.scanMs) this.scan(now);
     this.measure();
     let landing = 0;
     let agents = 0;
     for (const u of this.units.values()) if (u.reg.kind === "landing") landing += u.used;
     else agents += u.used;
-    const held = this.ours.size > 0;
     for (const w of this.windows) {
       const own = this.units.get(w.id);
       w.stats.ownNs += own?.used ?? 0;
       w.stats.othersNs += agents - (own?.reg.kind === "agent" ? own.used : 0);
       if (held) w.stats.heldMs += dt;
     }
+    if (late) return;
     const refill = this.cores * dt * 1e6;
     const burst = this.cores * this.d.burstMs * 1e6;
     const debt = -this.cores * this.d.debtMs * 1e6;

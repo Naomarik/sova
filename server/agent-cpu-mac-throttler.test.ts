@@ -227,16 +227,24 @@ describe("failing open", () => {
     assert.ok(longest > 0 && longest <= MAX_STOP_MS + TICK_MS, `longest pause ${longest} ms`);
   });
 
-  test("a late tick (the server's loop held up) continues everything first", () => {
+  test("a late tick (the server's loop held up) continues everything and pauses nothing; the next on-time tick counts afresh", () => {
     const { t, th, run } = setup(1);
     const a = unit(t, th, { id: "a", pid: 1000, n: 2, demand: 4 });
     run(200);
     assert.ok(a.some((p) => t.procs.get(p)!.info.stopped), "paused before");
+    // One more, running all along (as a member continued for its tick would be), burns far over the limit meanwhile.
+    const runnable = a.find((p) => !t.procs.get(p)!.info.stopped) ?? t.spawn(1009, { ppid: 1000, demand: 4 });
+    const n = t.sent.length;
     t.advance(2_000);
     th.tick();
-    // Continued at that tick (and perhaps paused again by the same tick's own count, which started afresh).
-    const last = t.sent.slice(-a.length * 2);
-    assert.ok(a.every((p) => last.some(([q, s]) => q === p && s === "SIGCONT")) || a.every((p) => !t.procs.get(p)!.info.stopped), JSON.stringify(last));
+    const sent = t.sent.slice(n);
+    assert.ok(!sent.some(([, s]) => s === "SIGSTOP"), `the late tick paused: ${JSON.stringify(sent)}`);
+    assert.ok([...a, runnable].every((p) => !t.procs.get(p)!.info.stopped), "everything runs after the late tick");
+    // The 2 s it burned isn't owed: the next on-time ticks hold the limit from now, not from a debt.
+    const all = [...new Set([...a, runnable])];
+    const from = sum(t, all);
+    run(5_000);
+    assert.ok(Math.abs(cores(t, all, from, 5_000) - 1) <= 0.06, `${cores(t, all, from, 5_000).toFixed(3)}`);
   });
 });
 

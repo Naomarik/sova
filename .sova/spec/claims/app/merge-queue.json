@@ -10,8 +10,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-11-22T19:47Z",
-      "source": "pi-session:3c7c31a0-41b4-469e-8e92-be7b5d04e0df#271bac25"
+      "at": "2026-12-04T09:33Z",
+      "source": "pi-session:3596315a-0745-4ba3-9e09-6dacd36a2f34#5ff9b187"
     },
     "code": [
       "server/merge-queue/events.ts",
@@ -34,7 +34,9 @@
       "src/lib/pipeline.ts",
       "server/merge-queue/queue.test.ts",
       "server/merge-queue/run.ts",
-      "server/merge-queue/run-known.integration.test.ts"
+      "server/merge-queue/run-known.integration.test.ts",
+      "server/merge-queue/copy-lock.ts",
+      "server/merge-queue/run.integration.test.ts"
     ],
     "evidence": "verified"
   },
@@ -922,6 +924,32 @@
       "source": "pi-session:e62b714b-a751-4ccc-9b22-fdfb4f88ac34#4522f02a"
     }
   },
+  "§app.merge-queue/leftover-lock": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "requires": [
+      "§app.merge-queue/run",
+      "§app.merge-queue/pausing",
+      "§app.merge-queue/activity"
+    ],
+    "code": [
+      "server/merge-queue/copy-lock.ts",
+      "server/merge-queue/copy-lock.test.ts",
+      "server/merge-queue/copy.ts",
+      "server/merge-queue/run.ts",
+      "server/merge-queue/contract.ts",
+      "server/merge-queue/queue.ts",
+      "server/merge-queue/queue.test.ts",
+      "server/merge-queue/run.integration.test.ts",
+      "server/git-maintenance.ts"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-04T09:45Z",
+      "source": "pi-session:3596315a-0745-4ba3-9e09-6dacd36a2f34#5ff9b187"
+    }
+  },
   "§app.merge-queue/master-moved": {
     "kind": "behavior",
     "authority": "accepted",
@@ -1120,12 +1148,17 @@
       "shared/merge-queue.ts",
       "src/lib/merge-queue.ts",
       "server/merge-queue/wire.ts",
-      "server/merge-queue/notices.ts"
+      "server/merge-queue/notices.ts",
+      "server/merge-queue/contract.ts",
+      "server/merge-queue/copy-lock.ts",
+      "server/merge-queue/queue.test.ts",
+      "server/merge-queue/copy-lock.test.ts",
+      "server/merge-queue/run.integration.test.ts"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-11-22T15:50Z",
-      "source": "pi-session:3c7c31a0-41b4-469e-8e92-be7b5d04e0df#f285ca2b"
+      "at": "2026-12-04T09:33Z",
+      "source": "pi-session:3596315a-0745-4ba3-9e09-6dacd36a2f34#5ff9b187"
     }
   },
   "§app.merge-queue/picks": {
@@ -1549,12 +1582,13 @@
       "§app.project-services/contract",
       "§tools.spec/land",
       "§chat.composer/worktrees-control",
-      "§app.merge-queue/pausing"
+      "§app.merge-queue/pausing",
+      "§app.merge-queue/leftover-lock"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-11-22T15:50Z",
-      "source": "pi-session:3c7c31a0-41b4-469e-8e92-be7b5d04e0df#f285ca2b"
+      "at": "2026-12-04T09:33Z",
+      "source": "pi-session:3596315a-0745-4ba3-9e09-6dacd36a2f34#5ff9b187"
     },
     "code": [
       "server/merge-queue/run.ts",
@@ -1954,8 +1988,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-11-22T15:49Z",
-      "source": "pi-session:3c7c31a0-41b4-469e-8e92-be7b5d04e0df#f285ca2b"
+      "at": "2026-12-04T09:33Z",
+      "source": "pi-session:3596315a-0745-4ba3-9e09-6dacd36a2f34#5ff9b187"
     },
     "code": [
       "server/merge-queue/run.ts",
@@ -1963,7 +1997,10 @@
       "shared/merge-queue.ts",
       "src/lib/merge-queue.ts",
       "server/merge-queue/run.integration.test.ts",
-      "server/merge-queue/scenarios-rules.integration.test.ts"
+      "server/merge-queue/scenarios-rules.integration.test.ts",
+      "server/merge-queue/copy.ts",
+      "server/merge-queue/checks.ts",
+      "server/merge-queue/stop-grace.integration.test.ts"
     ],
     "evidence": "verified"
   },

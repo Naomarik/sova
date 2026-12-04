@@ -269,7 +269,8 @@
       "src/components/LandingBar.tsx",
       "src/lib/queue-switch.ts",
       "src/lib/worktrees.ts",
-      "src/lib/ready-mark.ts"
+      "src/lib/ready-mark.ts",
+      "server/merge-queue/copy-lock.ts"
     ]
   },
   "§design.copy-deck/merge-queue-chats": {

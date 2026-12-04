@@ -11,6 +11,7 @@ import { homedir } from "node:os";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import { NO_BACKGROUND_CLEANUP } from "../git-no-background";
 import { stateRoot } from "../state-root";
+import { CopyLocked, type LockBlock, type LockDeps, recoverCopyLocks } from "./copy-lock";
 
 /** The merge copy's folder for the project whose main checkout is `root`. */
 export const mergeCopyPath = (root: string): string => join(dirname(root), ".worktrees", `${basename(root)}-merge`);
@@ -65,6 +66,10 @@ export interface Proc {
 
 const OUT_CAP = 256 * 1024;
 
+/** How long a stopped queue step (a check, setup or install, and every git the queue runs) gets after SIGTERM before
+    SIGKILL: a git removes its temp files and index.lock on SIGTERM, never on SIGKILL. */
+export const STOP_GRACE_MS = 5_000;
+
 /**
  * Run argv in its own process group, appending everything it prints to `log` (when given) as it comes, under a
  * timeout and the run's abort signal (each kills the whole group). Never throws: a program that can't start is
@@ -94,7 +99,8 @@ export function runProc(
     let timedOut = false;
     let aborted = false;
     // With graceMs, the group gets SIGTERM first and SIGKILL only if it is still there after it:
-    // git removes its temp files (.merge_file_*, index locks) on SIGTERM, never on SIGKILL.
+    // git removes its temp files (.merge_file_*, index locks) on SIGTERM, never on SIGKILL. The SIGKILL
+    // still comes when the leader has already closed: what else in the group ignored SIGTERM goes too.
     let hard: ReturnType<typeof setTimeout> | null = null;
     const signalGroup = (sig: NodeJS.Signals) => {
       try {
@@ -119,7 +125,7 @@ export function runProc(
       if (settled) return;
       settled = true;
       if (timer) clearTimeout(timer);
-      if (hard) clearTimeout(hard);
+      hard?.unref();
       opts.signal?.removeEventListener("abort", onAbort);
       done({ code, timedOut, aborted, ms: Date.now() - started, out });
     };
@@ -127,14 +133,15 @@ export function runProc(
       take(`could not start ${argv[0]}: ${err.message}\n`);
       finish(127);
     });
-    child.on("close", (code, sig) => finish(code ?? (sig ? 128 : 1)));
+    // A step stopped by its time limit or an abort never passes, even one that exits 0 on the SIGTERM: 143 (SIGTERM's).
+    child.on("close", (code, sig) => finish((timedOut || aborted) && code === 0 ? 143 : (code ?? (sig ? 128 : 1))));
   });
 }
 
 /** git with no fsmonitor and no pager, in `cwd`; the same contract as runProc, except that a time limit or an abort
-    ends git with SIGTERM (SIGKILL 5 s later), so git cleans up its temp files in the work tree first. */
+    ends git with SIGTERM (SIGKILL STOP_GRACE_MS later), so git cleans up its temp files in the work tree first. */
 export const gitProc = (cwd: string, args: string[], opts: { env?: Record<string, string>; log?: (chunk: string) => void; signal?: AbortSignal; timeoutMs?: number } = {}) =>
-  runProc(["git", "-c", "core.fsmonitor=false", "-c", "core.pager=cat", ...args], { cwd, env: { ...gitEnv(), ...opts.env }, timeoutMs: opts.timeoutMs ?? 300_000, graceMs: 5_000, ...(opts.signal ? { signal: opts.signal } : {}), ...(opts.log ? { log: opts.log } : {}) });
+  runProc(["git", "-c", "core.fsmonitor=false", "-c", "core.pager=cat", ...args], { cwd, env: { ...gitEnv(), ...opts.env }, timeoutMs: opts.timeoutMs ?? 300_000, graceMs: STOP_GRACE_MS, ...(opts.signal ? { signal: opts.signal } : {}), ...(opts.log ? { log: opts.log } : {}) });
 
 /** The server's environment minus whatever points git at another repository. */
 export function gitEnv(): Record<string, string> {
@@ -152,6 +159,61 @@ export async function gitOut(cwd: string, args: string[], opts: { signal?: Abort
   const r = await gitProc(cwd, args, opts);
   if (r.code !== 0) throw new Error(`git ${args[0]} failed in ${cwd}: ${r.out.trim().split("\n")[0] || `exit ${r.code}`}`);
   return r.out.trim();
+}
+
+/** What a merge that failed on a lock left, undone before it runs again: the copy back at HEAD, its untracked files
+ *  gone (ignored ones, the setup's cache, stay). The copy was clean before the merge. */
+export const MERGE_UNDO: readonly (readonly string[])[] = [["reset", "--hard", "--quiet", "HEAD"], ["clean", "-ffd"]];
+
+/** How a run's copy steps treat a leftover lock: copy-lock.ts's deps (tests stub the process table), and who hears of a
+ *  lock cleared (the run's activity). */
+export interface CopyLockOpts extends LockDeps {
+  cleared?: (line: string) => void;
+  /** After each step: the lock that stopped it and stays (the run's machine outcome gives its reason), or null once a
+   *  later step passes (an earlier lock no longer explains what fails next). */
+  blocked?: (b: LockBlock | null) => void;
+}
+
+/** The same options for a step whose failure the caller ignores: a lock there never becomes the run's reason. */
+export const unheeded = (locks: CopyLockOpts): CopyLockOpts => {
+  const { blocked: _, ...rest } = locks;
+  return rest;
+};
+
+/**
+ * A git step that writes in the merge copy (§app.merge-queue/run): gitProc in `copy`; when it fails and a leftover
+ * lock Sova can show unused is there (copy-lock.ts), the lock goes (the line in the log, and told to `locks.cleared`)
+ * and the step runs once more. `locked`: a lock that stays, and why (the step's log says it too).
+ */
+export async function copyGit(copy: string, args: string[], opts: Parameters<typeof gitProc>[2] & { locks?: CopyLockOpts; undo?: readonly (readonly string[])[] } = {}): Promise<Proc & { locked?: LockBlock }> {
+  const { locks, undo, ...g } = opts;
+  const done = (p: Proc): Proc => {
+    if (p.code === 0) locks?.blocked?.(null);
+    return p;
+  };
+  const r = await gitProc(copy, args, g);
+  if (r.code === 0 || r.aborted || r.timedOut) return done(r);
+  // Any failure with a lock there is looked at (git's words are never read): a step that failed for another reason
+  // while a provably unused leftover sat there runs once more too, which fails the same way.
+  const rec = await recoverCopyLocks(copy, locks).catch(() => null);
+  if (!rec) return r;
+  for (const c of rec.cleared ?? []) {
+    g.log?.(`${c.line}\n`);
+    locks?.cleared?.(c.line);
+  }
+  if ("blocked" in rec) {
+    g.log?.(`${rec.blocked.why}\n`);
+    locks?.blocked?.(rec.blocked);
+    return { ...r, locked: rec.blocked };
+  }
+  // Cleared, or gone by itself meanwhile (its git ended): once more, after `undo` puts back what the failed try left
+  // (a merge stopped at AUTO_MERGE has written its files already).
+  for (const u of undo ?? []) {
+    g.log?.(`$ git ${u.join(" ")}\n`);
+    await gitProc(copy, [...u], g);
+  }
+  g.log?.(`$ git ${args.join(" ")}\n`);
+  return done(await gitProc(copy, args, g));
 }
 
 // ---- the copy -------------------------------------------------------------------------------------
@@ -175,12 +237,14 @@ async function isOurCopy(path: string): Promise<boolean> {
  * refused, never reset. Every git command
  * and its output goes to `log`. Throws CopyRefused for a path under the state root, Error for git failing.
  */
-export async function prepareCopy(o: { root: string; path: string; base: string; log: (s: string) => void; signal?: AbortSignal; state?: string; home?: string; clean?: boolean }): Promise<{ cut: boolean }> {
+export async function prepareCopy(o: { root: string; path: string; base: string; log: (s: string) => void; signal?: AbortSignal; state?: string; home?: string; clean?: boolean; locks?: CopyLockOpts }): Promise<{ cut: boolean }> {
   assertCopyOutsideState(o.path, { root: o.root, ...(o.state ? { state: o.state } : {}), ...(o.home ? { home: o.home } : {}) });
+  // Each step writes in the copy: a leftover lock is cleared when nothing uses it, else it stops the reset (CopyLocked).
   const step = async (cwd: string, args: string[]) => {
     o.log(`$ git ${args.join(" ")}\n`);
-    const r = await gitProc(cwd, args, { log: o.log, ...(o.signal ? { signal: o.signal } : {}) });
+    const r = await copyGit(cwd, args, { log: o.log, ...(o.signal ? { signal: o.signal } : {}), ...(o.locks ? { locks: o.locks } : {}) });
     if (r.aborted) throw new Error("aborted");
+    if (r.locked) throw new CopyLocked(r.locked);
     return r;
   };
   if (existsSync(o.path)) {
@@ -220,8 +284,10 @@ export async function prepareCopy(o: { root: string; path: string; base: string;
     if (o.signal?.aborted) throw new Error("aborted");
     return { cut: true };
   }
-  // A merge (or cherry-pick, rebase) a stopped run left in progress goes first; failure means none was.
-  await step(o.path, ["merge", "--abort"]);
+  // A merge (or cherry-pick, rebase) a stopped run left in progress goes first; failure means none was, so it is never
+  // read for a lock (a leftover one stops the checkout next, which clears it or says why).
+  o.log(`$ git merge --abort\n`);
+  if ((await gitProc(o.path, ["merge", "--abort"], { log: o.log, ...(o.signal ? { signal: o.signal } : {}) })).aborted) throw new Error("aborted");
   const co = await step(o.path, ["checkout", "--detach", "--force", o.base]);
   if (co.code !== 0) throw new Error(`resetting the merge copy to ${o.base.slice(0, 12)} failed: ${co.out.trim().split("\n").pop() || `exit ${co.code}`}`);
   const reset = await step(o.path, ["reset", "--hard", o.base]);
@@ -241,16 +307,17 @@ export async function prepareCopy(o: { root: string; path: string; base: string;
 
 /** Put the copy at `commit` (attribution: the target alone, or back to the tip), keeping ignored files; its submodules
  *  and LFS files follow (fillModules). */
-export async function moveCopy(o: { path: string; commit: string; log: (s: string) => void; signal?: AbortSignal }): Promise<void> {
+export async function moveCopy(o: { path: string; commit: string; log: (s: string) => void; signal?: AbortSignal; locks?: CopyLockOpts }): Promise<void> {
   for (const args of [["checkout", "--detach", "--force", o.commit], ["clean", "-ffd"]]) {
     o.log(`$ git ${args.join(" ")}\n`);
-    const r = await gitProc(o.path, args, { log: o.log, ...(o.signal ? { signal: o.signal } : {}) });
+    const r = await copyGit(o.path, args, { log: o.log, ...(o.signal ? { signal: o.signal } : {}), ...(o.locks ? { locks: o.locks } : {}) });
     if (r.aborted) throw new Error("aborted");
+    if (r.locked) throw new CopyLocked(r.locked);
     if (r.code !== 0) throw new Error(`git ${args[0]} failed in the merge copy: ${r.out.trim().split("\n").pop()}`);
   }
   const has = await modulesOf(o.path, "HEAD");
-  if (has.submodules) await fillSubmodules({ path: o.path, log: o.log, ...(o.signal ? { signal: o.signal } : {}) });
-  if (has.lfs) await fillLfs({ path: o.path, log: o.log, ...(o.signal ? { signal: o.signal } : {}) });
+  if (has.submodules) await fillSubmodules({ path: o.path, log: o.log, ...(o.signal ? { signal: o.signal } : {}), ...(o.locks ? { locks: o.locks } : {}) });
+  if (has.lfs) await fillLfs({ path: o.path, log: o.log, ...(o.signal ? { signal: o.signal } : {}), ...(o.locks ? { locks: o.locks } : {}) });
 }
 
 // ---- submodules and LFS ---------------------------------------------------------------------------
@@ -299,11 +366,12 @@ const lastLine = (s: string) => s.trim().split("\n").filter(Boolean).pop() ?? ""
  * the branch changed is followed), initialised, updated with --force (a submodule a previous run left elsewhere goes
  * back). Then no submodule may be uninitialised or at another commit. Throws ModulesFailed saying which.
  */
-export async function fillSubmodules(o: { path: string; log: (s: string) => void; signal?: AbortSignal }): Promise<void> {
+export async function fillSubmodules(o: { path: string; log: (s: string) => void; signal?: AbortSignal; locks?: CopyLockOpts }): Promise<void> {
   const step = async (args: string[], timeoutMs = 600_000) => {
     o.log(`$ git ${args.join(" ")}\n`);
-    const r = await gitProc(o.path, [...NO_BACKGROUND_CLEANUP, ...args], { log: o.log, timeoutMs, ...(o.signal ? { signal: o.signal } : {}) });
+    const r = await copyGit(o.path, [...NO_BACKGROUND_CLEANUP, ...args], { log: o.log, timeoutMs, ...(o.signal ? { signal: o.signal } : {}), ...(o.locks ? { locks: o.locks } : {}) });
     if (r.aborted) throw new Error("aborted");
+    if (r.locked) throw new CopyLocked(r.locked);
     return r;
   };
   const sync = await step(["submodule", "sync", "--recursive"]);
@@ -324,11 +392,12 @@ export async function fillSubmodules(o: { path: string; log: (s: string) => void
  * full, none left a pointer. Throws ModulesFailed when git-lfs isn't installed, the fetch fails, or a file is still a
  * pointer (naming it).
  */
-export async function fillLfs(o: { path: string; log: (s: string) => void; signal?: AbortSignal }): Promise<void> {
+export async function fillLfs(o: { path: string; log: (s: string) => void; signal?: AbortSignal; locks?: CopyLockOpts }): Promise<void> {
   const step = async (args: string[], timeoutMs = 900_000) => {
     o.log(`$ git ${args.join(" ")}\n`);
-    const r = await gitProc(o.path, [...NO_BACKGROUND_CLEANUP, ...args], { log: o.log, timeoutMs, ...(o.signal ? { signal: o.signal } : {}) });
+    const r = await copyGit(o.path, [...NO_BACKGROUND_CLEANUP, ...args], { log: o.log, timeoutMs, ...(o.signal ? { signal: o.signal } : {}), ...(o.locks ? { locks: o.locks } : {}) });
     if (r.aborted) throw new Error("aborted");
+    if (r.locked) throw new CopyLocked(r.locked);
     return r;
   };
   const v = await step(["lfs", "version"], 30_000);

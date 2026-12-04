@@ -99,7 +99,7 @@ once no member works, successors and handover notes, a team with no live coordin
 the chat directly); the monitor (context wrap-up, the
 usage pause and resume with an early resume refused, no checks while the team is idle); watching a
 team (the composer's count, the Session detail pane's member rows, the Inbox tab, read-only, and
-the Agents page's team chips).
+the Agents page's Session details).
 
 ## §site.docs/subagent-profiles — Profiles (`/docs/subagent-profiles/`)
 

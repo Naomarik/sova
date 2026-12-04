@@ -334,28 +334,8 @@ export function whereLine(s: Pick<SessionSummary, "project" | "org" | "folderOrg
 export const contextPercent = (c: { tokens: number; window: number | null } | null | undefined): number | null =>
   c && c.window ? Math.min(100, Math.round((c.tokens / c.window) * 100)) : null;
 
-/** The workers fact, a count only: "2/5" "workers active" while any works, else "12" "workers"; null with no worker
-    counted. (The spend is the activity cell's, spendLine.) */
-export function workersFact(r: Pick<BoardRow, "working" | "total">): { figure: string; word: string } | null {
-  if (r.total <= 0) return null;
-  if (r.working > 0) return { figure: `${r.working}/${r.total}`, word: `${r.total === 1 ? "worker" : "workers"} active` };
-  return { figure: `${r.total}`, word: r.total === 1 ? "worker" : "workers" };
-}
-
-/** "9/21 workers active", or "7 workers" while none works: the workers fact as one string; "" with none. */
-export function workersLine(r: Pick<BoardRow, "working" | "total">): string {
-  const f = workersFact(r);
-  return f ? `${f.figure} ${f.word}` : "";
-}
-
 /** The activity cell's third line: what the session and its workers have spent, "$0.29 spent"; null with nothing spent. */
 export const spendLine = (usd: number | null | undefined): string | null => (usd && usd > 0 ? `${money(usd)} spent` : null);
-
-/** The team chips a row shows: at most `max`, working teams first (each side in its own order), and how many are left. */
-export function teamChips<T extends Pick<TeamInfo, "working">>(teams: readonly T[], max = 2): { shown: T[]; rest: number } {
-  const ordered = [...teams.filter((t) => t.working > 0), ...teams.filter((t) => t.working <= 0)];
-  return { shown: ordered.slice(0, max), rest: Math.max(0, ordered.length - max) };
-}
 
 /**
  * The rows on screen: the chip (or the default scope), then the search. A search with no chip

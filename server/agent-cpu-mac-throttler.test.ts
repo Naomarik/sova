@@ -568,8 +568,10 @@ describe("a server that stops", () => {
     const m = new MacCpu({ reader: () => t, store, now: () => t.now, every: (_ms, fn) => ((tick = fn), () => (tick = null)) });
     assert.ok(m.set(1, HELD));
     const kids = [1001, 1002, 1003];
-    t.spawn(1000, { ppid: process.pid, sid: 1000 });
-    for (const k of kids) t.spawn(k, { ppid: 1000, demand: 2 });
+    // MacCpu runs the throttler as this process's user: the stand-in processes are that user's, whatever its uid.
+    const uid = process.getuid?.() ?? 0;
+    t.spawn(1000, { ppid: process.pid, sid: 1000, uid });
+    for (const k of kids) t.spawn(k, { ppid: 1000, demand: 2, uid });
     m.register({ id: "a", kind: "agent", pid: 1000, startedAt: t.now });
     for (let i = 0; i < 40 && !kids.every((k) => t.procs.get(k)!.info.stopped); i++) (t.advance(TICK_MS), tick!());
     assert.ok(kids.every((k) => t.procs.get(k)!.info.stopped), "paused before the stop");

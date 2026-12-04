@@ -282,6 +282,35 @@ describe("a crash, and the switch-off order", () => {
     assert.ok(HELD_SLICES.every((h) => p.slices(h).quota === "infinity"));
   });
 
+  test("Linux: the installed service lifts a crash's hold at start with the limit saved on, even when something now keeps it from the limit; no other copy asks systemd anything", async () => {
+    const held = Object.fromEntries(HELD_SLICES.map((h) => [h, { quota: "0.33s" }]));
+    const at = (unit: string) => `0::/user.slice/user-1000.slice/user@1000.service/app.slice/${unit}\n`;
+    const make = (p: ReturnType<typeof programs>, unit: string, env: NodeJS.ProcessEnv) => new AgentCpu({ exec: p.exec, env, platform: "linux", cores: () => 16, ownCgroup: () => at(unit), file: () => cpuFile(4), mac: () => assert.fail("never the Mac throttler on Linux") });
+    // Installed, with an obstacle (this copy now leaves the agents' CPU alone): lifted.
+    for (const unit of ["sova-runtime.service", "sova.service"]) {
+      const p = programs({ slices: held });
+      await make(p, unit, { SOVA_AGENT_CPU: "off" }).applyAtStart();
+      assert.ok(HELD_SLICES.every((h) => p.slices(h).quota === "infinity"), unit);
+    }
+    // Any other copy (dev, hermetic, test, merge copy), saved on: no systemctl call at all.
+    for (const unit of ["sova-svc-x-server.service", "app-foot-1.scope", "run-u7.service"]) {
+      const p = programs({ slices: held });
+      await make(p, unit, {}).applyAtStart();
+      assert.deepEqual(p.calls, [], unit);
+    }
+    // systemd not answering: the failure is logged and the start goes on.
+    const down: Exec = async () => ({ code: 1, stdout: "", stderr: "Failed to connect to bus" });
+    const logged: string[] = [];
+    const was = console.log;
+    console.log = (l: string) => void logged.push(l);
+    try {
+      await new AgentCpu({ exec: down, env: {}, platform: "linux", cores: () => 16, ownCgroup: () => at("sova-runtime.service"), file: () => cpuFile(4), mac: () => assert.fail("no") }).applyAtStart();
+    } finally {
+      console.log = was;
+    }
+    assert.ok(logged.some((l) => l.startsWith("[agent-cpu] couldn't lift the agents' hold (at start): ")), logged.join("\n"));
+  });
+
   test("Linux: release first, then the file; a failure between them leaves 'on' saved, and the next start puts the limit back", async () => {
     const dir = join(root, `ro-${++n}`);
     mkdirSync(dir);

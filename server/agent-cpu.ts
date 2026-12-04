@@ -243,6 +243,13 @@ export class AgentCpu {
     return r?.code === 0 && launchdPid(r.stdout) === this.pid ? null : NOT_INSTALLED_MAC;
   }
 
+  /** Linux: whether this process is Sova's installed service (its unit, from /proc/self/cgroup), the identity the gate
+      checks. */
+  private installedService(): boolean {
+    const unit = ownUnit(this.ownCgroup());
+    return !!unit && SOVA_SERVICE_UNITS.includes(unit);
+  }
+
   /** The saved ceiling in cores, or null (no file: off, the default). A file that isn't a whole number ≥ 1 counts as off, with a warning. */
   saved(): number | null {
     let text: string;
@@ -283,6 +290,10 @@ export class AgentCpu {
       const why = await this.obstacle();
       if (why) {
         log(`left alone: ${why}`);
+        // Saved on, and this is Sova's installed service, though something now keeps it from the limit: a hold a crash
+        // left on the agents' slices is still lifted (a failure is logged; the start goes on). Never from any other
+        // copy of Sova (dev, hermetic, test, merge copy): those never touch the shared slices.
+        if (max !== null && !this.darwin && this.installedService()) await this.lift("at start");
         return;
       }
       if (this.darwin) return this.holdOnMac(max);

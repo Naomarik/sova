@@ -277,6 +277,22 @@ test("developer copy: the job itself refuses a branch other than the source's, b
   assert.equal((await runUpgrade(devPlan({ source: { kind: "master" } }), ok.deps)).state, "succeeded", "on master it moves");
 });
 
+test("going back: every result line says where the settings were copied; holding a release, a developer copy on another branch is refused", async () => {
+  const copy = "/state/updates/before-job1";
+  const ok = await runUpgrade(basePlan({ back: true, settingsCopy: copy, installRef: "v0.3.1", to: { sha: NEW, label: "v0.3.1" } }), world(installer(), [CO]).deps);
+  assert.equal(ok.state, "succeeded");
+  assert.equal(ok.detail, `Went back to v0.3.1. Your settings from before going back are in ${copy}.`);
+  assert.equal(ok.back, true);
+  assert.equal(ok.settingsCopy, copy);
+  const failed = await runUpgrade(basePlan({ back: true, settingsCopy: copy }), world(installer({ fail: "before" }), [CO]).deps);
+  assert.match(failed.detail ?? "", new RegExp(`v0\\.3\\.2 still runs\\. See the log\\. Your settings from before going back are in ${copy}\\.$`));
+
+  const w = world(dev({ on: "topic" }), [CO, `${CO}/dist`]);
+  const job = await runUpgrade(devPlan({ source: { kind: "release", tag: "v0.3.3" } }), w.deps);
+  assert.equal(job.detail, "You're on topic; switch to master or a release to follow v0.3.3. Nothing changed.");
+  assert.equal((await runUpgrade(devPlan({ source: { kind: "release", tag: "v0.3.3" } }), world(dev(), [CO, `${CO}/dist`]).deps)).state, "succeeded", "on master it moves forward");
+});
+
 // ---- the job runs this file alone, copied into its own directory ----
 
 test("runner.ts imports nothing at run time but node's builtins (the job runs a lone copy of it)", async () => {

@@ -193,6 +193,7 @@ const ROWS: Row[] = [
     fields: {
       source: { valid: "branch", with: { branch: "master" } },
       branch: { valid: "master", with: { source: "branch" }, invalid: ["", "   "] },
+      tag: { elsewhere: "a release saves only once a check listed it from Sova's repository (server/updates tests)", with: { source: "release" }, invalid: [""] },
       autoCheck: { valid: false },
       autoUpgrade: { valid: true },
     },

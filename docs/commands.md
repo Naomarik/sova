@@ -13,7 +13,7 @@ up here. `server/commands-inventory.test.ts` holds all of it, exact both ways. T
 
 | What | Count |
 | --- | ---: |
-| Routes registered | 722 |
+| Routes registered | 723 |
 | Routes a catalogue entry points at | 252 |
 | Catalogue entries | 326 |
 | Class: Peer protocol | 54 |
@@ -27,7 +27,7 @@ up here. `server/commands-inventory.test.ts` holds all of it, exact both ways. T
 | Class: Trust grants | 26 |
 | Class: A card view's own calls | 4 |
 | Class: Middleware and fallbacks | 2 |
-| Class: Left as is, by choice | 288 |
+| Class: Left as is, by choice | 289 |
 | Class: Page plumbing | 28 |
 | Class: Steps of starting a chat | 2 |
 | Class: Live capability links | 1 |
@@ -583,7 +583,7 @@ What a transcript card's or a drawing's sealed view asks through its box, for it
 | `ALL /*` | full |
 | `ALL /api/*` | full |
 
-### Left as is, by choice (288)
+### Left as is, by choice (289)
 
 Areas the user chose not to make scriptable (`OPTED_OUT` in `server/commands-inventory/scan.ts`). A route there that a catalogue entry points at stays a command; the rest are not pending, and a new route there needs no entry.
 
@@ -855,6 +855,7 @@ Areas the user chose not to make scriptable (`OPTED_OUT` in `server/commands-inv
 | `POST /api/updates/apply` | full |
 | `POST /api/updates/check` | full |
 | `GET /api/updates/notes` | full |
+| `POST /api/updates/releases` | full |
 | `PUT /api/updates/settings` | full |
 | `GET /api/visitor-logging` | sessions |
 | `PUT /api/visitor-logging` | admin |

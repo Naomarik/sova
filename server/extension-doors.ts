@@ -82,6 +82,7 @@ export const EXTENSION_DOORS: readonly ExtensionDoor[] = [
   ...verbDoors(RELEASE_VERBS, RELEASE_READ_VERBS, OPERATORS),
   ...verbDoors(DEPLOY_VERBS, DEPLOY_READ_VERBS, OPERATORS),
   { method: "WRITE", route: "/api/updates/settings", promise: "sova's own", error: OPERATORS },
+  { method: "WRITE", route: "/api/updates/releases", promise: "sova's own", error: OPERATORS },
   { method: "WRITE", route: "/api/attention/dismiss", promise: "sova's own", error: YOURS },
 ];
 

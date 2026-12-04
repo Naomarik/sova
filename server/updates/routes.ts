@@ -188,6 +188,18 @@ export function registerUpdatesRoutes(app: Hono): void {
     return c.json(await updates().state());
   });
 
+  // List the releases this copy may hold, now (it reaches Sova's repository, so it is the user's act, like a check).
+  app.post("/api/updates/releases", async (c) => {
+    const no = notOperator(c, "update");
+    if (no) return no;
+    try {
+      await updates().refreshReleases();
+    } catch (err) {
+      return refused(c, err);
+    }
+    return c.json(await updates().state());
+  });
+
   app.put("/api/updates/settings", async (c) => {
     const no = notOperator(c, "update");
     if (no) return no;
@@ -225,11 +237,11 @@ export function registerUpdatesRoutes(app: Hono): void {
     const no = notOperator(c, "update");
     if (no) return no;
     // An empty, broken or non-object body is not confirmed.
-    const body: { target?: unknown; confirm?: unknown } = (await readJsonObject(c)) ?? {};
+    const body: { target?: unknown; confirm?: unknown; goingBack?: unknown } = (await readJsonObject(c)) ?? {};
     if (body.confirm !== true) return c.json({ error: "Confirm the upgrade: { target, confirm: true }." }, 400);
     if (typeof body.target !== "string" || !/^[0-9a-f]{40,64}$/.test(body.target)) return c.json({ error: "Name the commit to upgrade to: { target: <sha> }." }, 400);
     try {
-      await updates().apply({ target: body.target });
+      await updates().apply({ target: body.target, goingBack: body.goingBack === true });
     } catch (err) {
       return refused(c, err);
     }

@@ -2,7 +2,11 @@
 > Part of the Sova design spec · [overview](overview.md)
 
 These are the exact strings to use. `{…}` is a value. Machine facts (paths, pids, model ids,
-times) go in `<code>` or `.text-mono`. `~` stands for `$HOME` in displayed paths. The merge queue's
+times) go in `<code>` or `.text-mono`. `~` stands for `$HOME` in displayed paths: this computer's
+home folder as its Sova server reports it, known before the session list first paints
+(§app.shell/home-folder); until it is known, paths show in full. Another host's paths are
+shortened with that host's own home only where §mesh.remote-sessions/host-picker says so, and a
+Remote target's paths never are. The merge queue's
 words, in the composer, the session pane, the chat's queue cards and the project page, are one table
 (§design.copy-deck/merge-queue). The Lookbook's Setup card and its open view on a phone have theirs in
 §design.copy-deck/lookbook-setup.

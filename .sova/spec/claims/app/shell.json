@@ -1,4 +1,26 @@
 {
+  "§app.shell/home-folder": {
+    "kind": "behavior",
+    "requires": [
+      "§design/copy-deck"
+    ],
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "code": [
+      "src/lib/home-folder.ts",
+      "src/lib/home-folder.test.ts",
+      "src/App.tsx",
+      "src/lib/format.ts",
+      "src/lib/format.test.ts",
+      "src/components/ExtensionsSettings.tsx",
+      "src/components/FolderPicker.tsx"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-03T19:28Z",
+      "source": "pi-session:094dd5d5-0a99-4f65-93fd-9ba35a0a4337#85e795ff"
+    }
+  },
   "§app.shell/installable": {
     "kind": "behavior",
     "requires": [

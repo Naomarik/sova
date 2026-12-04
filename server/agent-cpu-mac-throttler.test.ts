@@ -486,3 +486,27 @@ describe("over a merge queue step", () => {
     assert.ok(s.heldMs >= 5_000 && s.heldMs <= 10_000, `held ${s.heldMs}`);
   });
 });
+
+describe("a server that stops", () => {
+  test("lets go of everything it paused on its way out, clears the paused set's file, and pauses nothing after", async () => {
+    const { MacCpu } = await import("./agent-cpu-mac");
+    const t = new Table(1_000_000);
+    const store = new Mem();
+    t.store = store;
+    let tick: (() => void) | null = null;
+    const m = new MacCpu({ reader: () => t, store, now: () => t.now, every: (_ms, fn) => ((tick = fn), () => (tick = null)) });
+    assert.ok(m.set(1, HELD));
+    const kids = [1001, 1002, 1003];
+    t.spawn(1000, { ppid: process.pid, sid: 1000 });
+    for (const k of kids) t.spawn(k, { ppid: 1000, demand: 2 });
+    m.register({ id: "a", kind: "agent", pid: 1000, startedAt: t.now });
+    for (let i = 0; i < 40 && !kids.every((k) => t.procs.get(k)!.info.stopped); i++) (t.advance(TICK_MS), tick!());
+    assert.ok(kids.every((k) => t.procs.get(k)!.info.stopped), "paused before the stop");
+    assert.ok(store.entries.length);
+    assert.equal(m.letGo(), kids.length + 1, "the leader and its three");
+    assert.ok(kids.every((k) => !t.procs.get(k)!.info.stopped), "running again");
+    assert.deepEqual(store.entries, []);
+    assert.equal(tick, null, "its timer stopped");
+    assert.equal(m.cores(), null);
+  });
+});

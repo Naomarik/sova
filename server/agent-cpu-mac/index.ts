@@ -133,6 +133,18 @@ export class MacCpu {
     this.t?.continueAll(true);
   }
 
+  /**
+   * The server is stopping (a restart, Update Sova, the operator): everything it paused runs again now and nothing is
+   * paused after, as Linux lifts its hold on the way out. The chats run on past the server, so none is left waiting
+   * on the next start (which also continues what a SIGKILL left: resumeLeftover). What it continued.
+   */
+  letGo(): number {
+    const paused = this.t?.snapshot().paused.length ?? 0;
+    this.set(null);
+    if (paused) log(`continued ${paused} paused process(es) on the way out`);
+    return paused;
+  }
+
   /** At a server's start: what a server before this one left paused (killed with SIGKILL, or a crash) is continued. */
   resumeLeftover(): number[] {
     const reader = this.d.reader();

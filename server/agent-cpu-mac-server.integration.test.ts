@@ -6,12 +6,13 @@
 // - review blocker 1: at 1 core, `( yes & yes & ) ; exit` leaves two processes adopted by launchd, and together they
 //   still use at most about 1 core once the call has returned (they are found by the session the command noted);
 // - review blocker 2: the server is killed with SIGKILL while it holds a reparented grandchild paused; the next
-//   server on the same state root continues it (its state is no longer T) before anything else.
+//   server on the same state root continues it (its state is no longer T) before anything else;
+// - a server that stops (SIGTERM) continues everything it paused on its way out, as Linux lifts its hold.
 // Every process measured or signalled here is one this file's server started; each is killed at the end. macOS on
 // Bun only. Times are generous: the machine may be busy.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { readFileSync, rmSync } from "node:fs";
+import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { loadLibproc } from "./agent-cpu-mac/libproc";
@@ -165,5 +166,28 @@ test("blocker 2: a server killed with SIGKILL while a reparented grandchild is p
   const used = await coresOver(r, () => kids, 2_000);
   assert.ok(used > 1.5, `running freely: ${used.toFixed(2)} cores`);
   assert.equal(r.pids().includes(paused), true);
+  killAll(kids);
+});
+
+test("a server that stops (SIGTERM: a restart, Update Sova) continues everything it paused on its way out, before any next start", { skip }, async () => {
+  const r = reader!;
+  await limit(1);
+  const loop = "sh -c 'while :; do :; done'";
+  const ses = await agentRuns(`(${loop} &) ; (${loop} &) ; exit`);
+  const kids = await until("the two grandchildren", () => {
+    const p = noted(r, ses.id);
+    return p.length === 2 && p.every((q) => r.info(q)!.ppid === 1) && p;
+  });
+  await until("one held paused", () => kids.find((p) => r.info(p)!.stopped), 20_000);
+  const server = s!.pid;
+  process.kill(server, "SIGTERM");
+  await until("the server gone", () => !r.info(server) || r.info(server)!.zombie, 30_000);
+  const stat = (p: number) => spawnSync("ps", ["-o", "stat=", "-p", String(p)], { encoding: "utf8" }).stdout.trim();
+  for (const p of kids) assert.doesNotMatch(stat(p), /^T/, `${p}: ${stat(p)}`);
+  assert.equal(existsSync(join(s!.agentDir, "sova", "agent-cpu-paused.json")), false, "nothing left for the next start to continue");
+  const used = await coresOver(r, () => kids, 2_000);
+  assert.ok(used > 1.5, `running freely: ${used.toFixed(2)} cores`);
+  rmSync(join(s!.agentDir, "sova", "agent-cpu.json"), { force: true });
+  await s!.restart();
   killAll(kids);
 });

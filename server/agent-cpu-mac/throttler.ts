@@ -9,9 +9,10 @@
  *   waited-for runs ("agent"), a merge queue step or the page build after landings ("landing"). A unit is its
  *   leader's session, everything that descends from a member, every session a member opened, every session its
  *   chat's commands noted (sessions.ts: a bash command is a session of its own, and its background processes keep
- *   that session after their shell is gone and launchd has adopted them), and any process whose environment names one
- *   of its chats (SOVA_CHAT_ID, or PI_SESSION_ID, which pi gives every bash command; macOS shows the environment of
- *   programs other than its own only). A process that starts a session of its own with a cleared environment
+ *   that session after their shell is gone and launchd has adopted them) once the throttler finds it the unit's (a note
+ *   is anyone's to write: its shell descends from the unit, or it is gone and left only fresh orphans), and any
+ *   process whose environment names one of its chats (SOVA_CHAT_ID, or PI_SESSION_ID, which pi gives every bash
+ *   command; macOS shows the environment of programs other than its own only). A process that starts a session of its own with a cleared environment
  *   escapes; so does what macOS services start (open, launchctl, Docker's VM).
  * - **Landings first.** While a merge queue step runs, the agents together keep a quarter of the limit (HELD_SHARE, as
  *   Linux holds their slices) and the landing gets the rest, all of it when the agents are idle. Otherwise agents are
@@ -147,6 +148,8 @@ export const DEBT_MS = 1_000;
 export const START_SLACK_MS = 2_000;
 /** A command notes its session after its shell's startup files: at most this long after the shell started. */
 export const NOTE_AFTER_START_MS = 60_000;
+/** What a command's shell left behind started at most this long before the scan before the one that read its note. */
+export const ORPHAN_SLACK_MS = 500;
 /** The environment variables that tag a chat's processes. */
 export const TAG_KEYS = ["SOVA_CHAT_ID", "PI_SESSION_ID"] as const;
 /** The paused set's file is cleared once nothing has been paused for this long. */
@@ -172,6 +175,8 @@ interface Unit {
   /** A scan has looked for it. */
   seen?: boolean;
   sids: Set<number>;
+  /** Its notes the throttler found to be its own: the noted pid → that shell's start (-1: gone when found). */
+  noted: Map<number, number>;
   members: Map<number, Member>;
   /** CPU counted this tick, ns. */
   used: number;
@@ -406,7 +411,7 @@ export class Throttler {
       const u = this.units.get(id);
       if (u) u.reg = reg;
       else {
-        this.units.set(id, { reg, sids: new Set(), members: new Map(), used: 0, listed: !this.regs.has(id) });
+        this.units.set(id, { reg, sids: new Set(), noted: new Map(), members: new Map(), used: 0, listed: !this.regs.has(id) });
         try {
           reg.open?.();
         } catch {
@@ -438,20 +443,29 @@ export class Throttler {
       } catch {
         /* none this scan */
       }
+      // A note is no proof: its folder is the chat's commands' to write, and anything may be named in it. One counts only
+      // once the throttler has found it the unit's (u.noted), and is forgotten when it isn't.
+      const kept = new Map<number, number>();
       for (const n of notes) {
         const shell = table.get(n.pid);
+        const known = u.noted.get(n.pid);
         if (shell && shell.start <= n.at + START_SLACK_MS && shell.start >= n.at - NOTE_AFTER_START_MS) {
-          // The command's shell, still running: the unit's, and so is its session.
+          // The command's shell, still running: the unit's, and so is its session, when the unit started it. One that
+          // isn't shown to be stays unclaimed, and is looked at again at the next scan.
+          if (known !== shell.start && !this.descends(shell, u, table)) continue;
+          kept.set(n.pid, shell.start);
           leaderOf.set(shell.pid, id);
           this.addSid(u, shell.sid);
-        } else if (!shell && sidsLive.has(n.pid)) {
+        } else if (!shell && sidsLive.has(n.pid) && (known !== undefined || this.leftBehind(n.pid, table, (prevScan ?? now) - ORPHAN_SLACK_MS))) {
           // Its shell is gone; what it left still holds its session.
+          kept.set(n.pid, known ?? -1);
           this.addSid(u, n.pid);
         } else {
-          // Nothing of it is left, or its pid is another process's now.
+          // Nothing of it is left, its pid is another process's now, or it names what isn't the unit's.
           u.reg.forget?.(n.pid);
         }
       }
+      u.noted = kept;
     }
     const sidOwner = new Map<number, string>();
     for (const [id, u] of this.units) for (const s of u.sids) if (!sidOwner.has(s)) sidOwner.set(s, id);
@@ -512,6 +526,33 @@ export class Throttler {
       for (const m of u.members.values()) m.depth = this.depthOf(u, m);
     }
   }
+  /** Whether a process descends from the unit: an ancestor is its leader, a member, or in a session it holds. */
+  private descends(i: ProcInfo, u: Unit, table: Map<number, ProcInfo>): boolean {
+    let p = table.get(i.ppid);
+    for (let d = 0; p && p.pid > 1 && d < 256; d++, p = table.get(p.ppid)) {
+      const m = u.members.get(p.pid);
+      const leader = p.pid === u.reg.pid && (u.reg.startedAt === undefined || Math.abs(p.start - u.reg.startedAt) <= START_SLACK_MS);
+      if (leader || (m && m.start === p.start) || u.sids.has(p.sid)) return true;
+    }
+    return false;
+  }
+
+  /**
+   * Whether session `sid` is what a command's shell left when it exited before any scan saw it (`( a & b & ); exit`):
+   * its leader gone, launchd the only parent of it outside it, and all of it started since `since` (the scan before
+   * the one that first read its note). A user's terminal or any session with a live link elsewhere never is, nor one
+   * older than the note could be.
+   */
+  private leftBehind(sid: number, table: Map<number, ProcInfo>, since: number): boolean {
+    let any = false;
+    for (const i of table.values()) {
+      if (i.sid !== sid) continue;
+      if (i.start < since || (i.ppid > 1 && table.get(i.ppid)?.sid !== sid)) return false;
+      any = true;
+    }
+    return any;
+  }
+
   private addSid(u: Unit, sid: number): void {
     // Never the server's own session, nor launchd's.
     if (sid > 1 && sid !== this.selfSid) u.sids.add(sid);

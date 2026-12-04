@@ -6,8 +6,10 @@
  *
  * So every command's shell first notes its own pid, which is its session's id, in a folder of the chat's, while that
  * folder is there (sessionLine: builtins only, no process started). The folder is in the chat's sandbox tmp, which a
- * confined command may write too, and it is there only while the limit is on. The throttler reads it at each scan,
- * holds those sessions as the chat's, and forgets a note once nothing of its session is left.
+ * confined command may write too, and it is there only while the limit is on. So a note proves nothing by itself: the
+ * throttler reads them at each scan and holds a noted session as the chat's only once it finds it so (its shell
+ * descends from the chat, or it is gone and left only fresh orphans: throttler.ts), and forgets a note once nothing of
+ * its session is left or it names another's.
  */
 import { mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";

@@ -350,6 +350,34 @@ describe("membership", () => {
     assert.ok(!th.snapshot().units.find((u) => u.id === "chat")!.members.includes(later));
   });
 
+  test("a note is no proof of ownership: an unrelated session a chat's note names is never paused, while the chat's own orphans are", () => {
+    const { t, th, run } = setup(1);
+    t.spawn(1000, { ppid: SELF, sid: 1000, env: { SOVA_CHAT_ID: "chat-1" } });
+    const notes = new Map<number, number>();
+    th.register({ id: "chat", kind: "agent", pid: 1000, startedAt: t.now, tags: ["chat-1"], sessions: () => [...notes].map(([pid, at]) => ({ pid, at })), forget: (pid) => void notes.delete(pid) });
+    // The chat over its cap: its own command's two busy children.
+    const shell = t.spawn(1001, { ppid: 1000, sid: 1001, pgid: 1001, env: {} });
+    notes.set(shell, t.now);
+    const own = [t.spawn(1002, { ppid: shell, demand: 1, env: {} }), t.spawn(1003, { ppid: shell, demand: 1, env: {} })];
+    // The user's terminal (not Sova's): a login shell, just started, and its busy jobs, the same user's.
+    t.spawn(50, { ppid: 1, sid: 50, env: {} });
+    const login = t.spawn(3000, { ppid: 50, sid: 3000, pgid: 3000, env: {} });
+    const jobs = [t.spawn(3001, { ppid: login, demand: 1, env: {} }), t.spawn(3002, { ppid: login, demand: 1, env: {} })];
+    // An older leaderless session of orphans (a `nohup … &` from a closed terminal tab).
+    t.spawn(4000, { ppid: 1, sid: 4000, env: {} });
+    const left = t.spawn(4001, { ppid: 4000, demand: 1, env: {} });
+    run(10_000);
+    t.exit(4000);
+    // A command of the chat's writes notes naming both, fresh.
+    notes.set(login, t.now);
+    notes.set(4000, t.now);
+    run(5_000);
+    for (const p of [50, login, ...jobs, left]) assert.ok(!t.sent.some(([q]) => q === p), `${p}, not the chat's, was signalled`);
+    assert.ok(own.every((p) => t.sent.some(([q, s]) => q === p && s === "SIGSTOP")), "the chat's own command is held");
+    const members = th.snapshot().units.find((u) => u.id === "chat")!.members;
+    assert.ok(![login, ...jobs, left].some((p) => members.includes(p)), JSON.stringify(members));
+  });
+
   test("a step that is gone before any scan still holds what it left behind, by its session", () => {
     const { t, th, run } = setup(1);
     t.spawn(1000, { ppid: SELF, sid: 1000 });

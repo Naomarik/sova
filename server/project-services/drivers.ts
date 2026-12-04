@@ -4,7 +4,7 @@ import { setPriority } from "node:os";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import type { GiveUpView } from "../../shared/project-contract";
 import { macCpu } from "../agent-cpu-mac";
-import { qosArgv } from "../agent-cpu-mac/qos";
+import { qosArgv, qosOn } from "../agent-cpu-mac/qos";
 import { closeNotes, forgetSession, openNotes, readSessions, sessionsDirOf } from "../agent-cpu-mac/sessions";
 import type { UnitReg } from "../agent-cpu-mac/throttler";
 import { hostProcTable, procfsTable, unitMembers, type ProcTable } from "./proctable";
@@ -815,7 +815,7 @@ export class DetachedDriver implements Driver {
   }
   /** The argv a unit starts with: under the agents' QoS clamp while the limit is on (a driver of agents' work only). */
   private launchArgv(spec: UnitSpec): string[] {
-    const q = this.opts.cpuLimit ? qosArgv(spec.argv, { cwd: spec.cwd, path: spec.env.PATH }) : spec.argv;
+    const q = this.opts.cpuLimit && qosOn() ? qosArgv(spec.argv, { cwd: spec.cwd, path: spec.env.PATH }) : spec.argv;
     return q.length === spec.argv.length ? spec.argv : q;
   }
   private spawnUnit(spec: UnitSpec): Promise<ProcRecord> {
@@ -956,8 +956,8 @@ export class DetachedDriver implements Driver {
         }
     };
     send("SIGTERM");
-    // A process the agents' CPU limit paused acts on SIGTERM only once continued (macOS).
-    macCpu().afterTerm(this.members(r));
+    // A process the agents' CPU limit paused acts on SIGTERM only once continued (macOS). Off: the table isn't read.
+    if (macCpu().cores() !== null) macCpu().afterTerm(this.members(r));
     const until = Date.now() + this.stopGraceMs;
     while (Date.now() < until) {
       if (!this.members(r).length) return;
@@ -1007,7 +1007,7 @@ export class DetachedDriver implements Driver {
     const r = this.rec(unit);
     if (!r || !this.live(r)) throw new DriverError(`${unit} is not running`);
     process.kill(r.pid, `SIG${sig}` as NodeJS.Signals);
-    if (["TERM", "INT", "HUP", "QUIT"].includes(sig)) macCpu().afterTerm([r.pid]);
+    if (macCpu().cores() !== null && ["TERM", "INT", "HUP", "QUIT"].includes(sig)) macCpu().afterTerm([r.pid]);
   }
   owns(unit: string, pid: number) {
     const r = this.rec(unit);
@@ -1044,7 +1044,7 @@ export class DetachedDriver implements Driver {
       // The run's leader, as the unit records are: a later process on its pid is never signalled.
       const own = child.pid ? { pid: child.pid, start: this.table.startOf(child.pid) ?? "", clock: this.table.kind } : null;
       // Agents' work under the agents' CPU limit while it runs (macOS); let go as it ends.
-      const held = own && this.opts.cpuLimit ? `once:${this.procsDir()}/${spec.unit}:${own.pid}` : null;
+      const held = own && this.opts.cpuLimit && macCpu().cores() !== null ? `once:${this.procsDir()}/${spec.unit}:${own.pid}` : null;
       if (held) macCpu().register({ id: held, kind: "agent", pid: own!.pid, startedAt: Date.now() });
       let timedOut = false;
       let aborted = false;

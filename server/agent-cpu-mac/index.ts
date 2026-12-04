@@ -62,7 +62,8 @@ export class MacCpu {
   private stopTimer: (() => void) | null = null;
   private readonly providers = new Map<string, UnitProvider>();
   private readonly d: MacCpuDeps;
-  private exitHooked = false;
+  /** Its exit hook while the throttler holds (nothing stays paused past this server), removed when it goes off. */
+  private exitHook: (() => void) | null = null;
 
   constructor(deps: Partial<MacCpuDeps> = {}) {
     this.d = { reader: loadLibproc, store: fileStore(pausedFile), now: Date.now, every: realEvery, ...deps };
@@ -82,9 +83,14 @@ export class MacCpu {
       (Throttler.setCores). False when the process table can't be read. */
   set(cores: number | null, heldShare?: number): boolean {
     if (cores === null) {
+      // Off: everything paused runs again, the paused set's file goes, and the throttler, its timer and its exit hook
+      // go with it, so nothing of the limit runs any more (§app.load-priority/ceiling: off means off).
       this.stopTimer?.();
       this.stopTimer = null;
       this.t?.setCores(null);
+      this.t = null;
+      if (this.exitHook) process.off("exit", this.exitHook);
+      this.exitHook = null;
       setQosOn(false);
       return true;
     }
@@ -97,10 +103,10 @@ export class MacCpu {
     this.t.setCores(cores, heldShare);
     setQosOn(true);
     this.stopTimer ??= this.d.every(TICK_MS, () => this.t?.tick());
-    if (!this.exitHooked) {
-      this.exitHooked = true;
+    if (!this.exitHook) {
       // Nothing stays paused past this server, whatever ends it short of SIGKILL (the next start covers that).
-      process.once("exit", () => this.t?.continueAll(true));
+      this.exitHook = () => this.t?.continueAll(true);
+      process.once("exit", this.exitHook);
     }
     return true;
   }
@@ -139,7 +145,9 @@ export class MacCpu {
    * on the next start (which also continues what a SIGKILL left: resumeLeftover). What it continued.
    */
   letGo(): number {
-    const paused = this.t?.snapshot().paused.length ?? 0;
+    // Never on: nothing to let go of.
+    if (!this.t) return 0;
+    const paused = this.t.snapshot().paused.length;
     this.set(null);
     if (paused) log(`continued ${paused} paused process(es) on the way out`);
     return paused;
@@ -147,6 +155,8 @@ export class MacCpu {
 
   /** At a server's start: what a server before this one left paused (killed with SIGKILL, or a crash) is continued. */
   resumeLeftover(): number[] {
+    // Nothing recorded: the process table is never opened.
+    if (!this.d.store.read().length) return [];
     const reader = this.d.reader();
     if (!reader) return [];
     const done = resumeRecorded(reader, this.d.store);

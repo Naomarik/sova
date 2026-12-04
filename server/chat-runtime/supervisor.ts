@@ -201,6 +201,8 @@ export const CHAT_PROCESS_ENV = [
   "SOVA_CLAUDE_LOGIN_CONTEXT",
   // SPEC_CORE_ENV: the spec tools of the copy a chat runs on.
   "SOVA_SPEC_CORE",
+  // CPU_NOTES_ENV (server/agent-cpu-mac/sessions.ts): the agents' CPU limit was on at the chat's launch (macOS).
+  "SOVA_CPU_NOTES",
 ] as const;
 
 /**

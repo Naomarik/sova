@@ -156,8 +156,8 @@ describe("at a server's start", () => {
 
   test("the checks' slice weighs more than its siblings within the limit, set at start and on a change, only when systemd holds another", async () => {
     assert.ok(CHECKS_CPU_WEIGHT > 100, "above the chats', jobs' and services' default 100");
-    const sd = fakeSystemd({ weight: "20", checksWeight: "[not set]" });
-    const { cpu } = make(sd);
+    const sd = fakeSystemd({ weight: "20", quota: "2s", checksWeight: "[not set]" });
+    const { cpu } = make(sd, { saved: { maxCores: 2 } });
     await cpu.applyAtStart();
     assert.deepEqual(sd.sets(CHECKS_SLICE), [["set-property", "--runtime", CHECKS_SLICE, `CPUWeight=${CHECKS_CPU_WEIGHT}`]]);
     await cpu.applyAtStart();
@@ -294,8 +294,9 @@ describe("on macOS", () => {
     const off = await cpu.set(null);
     assert.equal(existsSync(file), false);
     assert.deepEqual([off.maxCores, off.inForce], [null, null]);
+    // Off with nothing held: a file put back as off asks nothing more of the throttler.
     await cpu.matchFile();
-    assert.deepEqual(told, [4, 2, null, null]);
+    assert.deepEqual(told, [4, 2, null]);
     await assert.rejects(cpu.set(11), (e: Error & { status?: number }) => e.status === 400);
     // launchd was asked once, and nothing else.
     assert.deepEqual(l.calls, [["print", `gui/${process.getuid?.() ?? 0}/${label}`]]);

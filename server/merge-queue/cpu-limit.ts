@@ -219,19 +219,22 @@ export function ownServiceUnit(cgroup: () => string | null = () => readFileSync(
   return unit && SOVA_SERVICE_UNITS.includes(unit) ? unit : null;
 }
 
-/** Where the limit can apply here (only the installed service), the checks' slice is emptied: a scope a server before
-    this one left (one from before scopes were bound to it) never runs on beside a new run. Never throws. */
+/** Where the limit is on and can apply here (only the installed service), the checks' slice is emptied before the
+    first placed step: a scope a server before this one left (one from before scopes were bound to it) never runs on
+    beside a new run. Never throws. */
 async function sweepChecksSlice(d: ChecksLimitDeps): Promise<void> {
   if (await agentCpu().obstacle()) return;
   const r = await d.exec("systemctl", ["--user", "stop", d.slice], { timeoutMs: 30_000 }).catch(() => null);
   if (r?.code === 0) log(`${d.slice}: stopped whatever an earlier server left there`);
 }
 
-/** The limit's cores when it is on and nothing keeps this server from it (AgentCpu.obstacle), else null. */
+/** The limit's cores when it is on and nothing keeps this server from it (AgentCpu.obstacle), else null. The saved
+    setting first: off asks nothing more. */
 export async function savedLimitCores(): Promise<number | null> {
   const cpu = agentCpu();
-  if (await cpu.obstacle()) return null;
-  return cpu.saved();
+  const max = cpu.saved();
+  if (max === null || (await cpu.obstacle())) return null;
+  return max;
 }
 
 const DEFAULTS: ChecksLimitDeps = { limitCores: savedLimitCores, run: runProc, exec: realExec, sample: (unit, slice) => sampleCpu(userManagerCgroup(), unit, slice), slice: CHECKS_SLICE, now: Date.now, bindsTo: () => ownServiceUnit(), sweep: sweepChecksSlice, hold: (cores) => agentCpu().holdAgents(cores), release: () => agentCpu().releaseAgents(), platform: process.platform, qos: qosArgv, mac: macCpu };
@@ -260,9 +263,10 @@ export async function runInLimit(argv: string[], opts: Parameters<typeof runProc
   const { label, ...o } = opts;
   const d = deps;
   if (d.platform === "darwin") return runOnMac(argv, o, label, d);
-  await (swept ??= d.sweep(d).catch(() => undefined));
   const cores = await d.limitCores().catch(() => null);
+  // Off (or not applicable here): the step runs as it always did, and nothing of the limit runs.
   if (cores === null) return d.run(argv, o);
+  await (swept ??= d.sweep(d).catch(() => undefined));
   // Landing first: while any step runs under the limit, the other agents' work is held back (set at each start, so a
   // limit changed meanwhile is followed), and the last step to end lifts it.
   running++;
@@ -314,8 +318,9 @@ async function placed(d: ChecksLimitDeps, argv: string[], o: Parameters<typeof r
 async function runOnMac(argv: string[], o: Parameters<typeof runProc>[1], label: string, d: ChecksLimitDeps): Promise<LimitedProc> {
   const mac = d.mac();
   const cores = mac.cores();
+  // Off: the step runs exactly as it always did, its argv untouched.
+  if (cores === null) return d.run(argv, o);
   const run = d.qos(argv, { cwd: o.cwd, path: o.env.PATH });
-  if (cores === null) return d.run(run, o);
   const unit = `${label}#${++seq}`;
   const w = mac.openWindow(unit);
   const started = d.now();

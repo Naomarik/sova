@@ -38,15 +38,25 @@ const quote = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
  */
 export const sessionLine = (dir: string): string => `if [ -d ${quote(dir)} ]; then { true >| ${quote(dir)}/$$; } 2>/dev/null || true; fi`;
 
+/** Set in a chat's environment by the server when it launches the chat with the limit on (server/chat-host.ts). */
+export const CPU_NOTES_ENV = "SOVA_CPU_NOTES";
+
+/** Whether this chat process was launched with the limit on: read once, the first time a session asks. */
+let launchedOn: boolean | undefined;
+
 /**
- * In a chat's process: the line for its commands on macOS, else undefined. pi builds a bash tool's prefix once, when
- * the session opens, so the line is always there and the folder decides: the server makes it while the limit is on
- * (openNotes) and removes it when the limit goes off (closeNotes).
+ * In a chat's process: the line for its commands on macOS when the chat was launched with the limit on, else
+ * undefined (off: its commands run exactly as they always did). pi builds a bash tool's prefix once, when the session
+ * opens; from then the folder decides: the server makes it while the limit is on (openNotes) and removes it when the
+ * limit goes off (closeNotes). A chat launched with it off never gets the line, even once it comes on; a chat open
+ * when it goes off keeps it until it restarts, its `[ -d ]` finding no folder.
  */
-export function chatSessionLine(o: { platform?: NodeJS.Platform; chatId?: string } = {}): string | undefined {
-  const chatId = o.chatId ?? process.env.SOVA_CHAT_ID;
+export function chatSessionLine(o: { platform?: NodeJS.Platform; chatId?: string; env?: NodeJS.ProcessEnv } = {}): string | undefined {
+  const env = o.env ?? process.env;
+  const chatId = o.chatId ?? env.SOVA_CHAT_ID;
   if ((o.platform ?? process.platform) !== "darwin" || !chatId) return undefined;
-  return sessionLine(sessionsDirOf(chatId));
+  const on = o.env ? env[CPU_NOTES_ENV] === "1" : (launchedOn ??= env[CPU_NOTES_ENV] === "1");
+  return on ? sessionLine(sessionsDirOf(chatId)) : undefined;
 }
 
 /** The limit came on for a chat: its commands note their sessions from now. */

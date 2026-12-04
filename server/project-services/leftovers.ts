@@ -118,7 +118,7 @@ export function realLeftoverHost(o: { ownedByCopy: (pid: number) => boolean; isC
         // gone already
       }
       // A process the agents' CPU limit paused acts on SIGTERM only once continued (macOS).
-      if (sig === "SIGTERM") macCpu().afterTerm([pid]);
+      if (sig === "SIGTERM" && macCpu().cores() !== null) macCpu().afterTerm([pid]);
     },
     sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
     now: () => Date.now(),

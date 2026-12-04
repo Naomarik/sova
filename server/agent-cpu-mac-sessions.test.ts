@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { existsSync, mkdirSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { chatSessionLine, closeNotes, forgetSession, openNotes, readSessions, sessionLine, sessionsDirOf, SESSIONS_SUBDIR } from "./agent-cpu-mac/sessions";
+import { chatSessionLine, CPU_NOTES_ENV, closeNotes, forgetSession, openNotes, readSessions, sessionLine, sessionsDirOf, SESSIONS_SUBDIR } from "./agent-cpu-mac/sessions";
 import { hostedCommandPrefix } from "./process-priority";
 import { scratchRoot } from "./test-scratch";
 
@@ -19,10 +19,14 @@ test("the line notes the shell's pid in the folder while it is there, the folder
   assert.ok(sessionsDirOf(chatId).endsWith(join(chatId, "tmp", SESSIONS_SUBDIR)), sessionsDirOf(chatId));
 });
 
-test("a chat's commands carry the line on macOS, given its id; the folder, made while the limit is on, decides", () => {
-  assert.equal(chatSessionLine({ platform: "darwin", chatId }), sessionLine(sessionsDirOf(chatId)));
-  assert.equal(chatSessionLine({ platform: "linux", chatId }), undefined);
-  assert.equal(chatSessionLine({ platform: "darwin", chatId: "" }), undefined);
+test("a chat's commands carry the line on macOS only when the chat was launched with the limit on; the folder, made while it is on, decides", () => {
+  const on = { [CPU_NOTES_ENV]: "1" };
+  assert.equal(chatSessionLine({ platform: "darwin", chatId, env: on }), sessionLine(sessionsDirOf(chatId)));
+  // Launched with the limit off: its commands run exactly as they always did.
+  assert.equal(chatSessionLine({ platform: "darwin", chatId, env: {} }), undefined);
+  assert.equal(chatSessionLine({ platform: "darwin", chatId, env: { [CPU_NOTES_ENV]: "0" } }), undefined);
+  assert.equal(chatSessionLine({ platform: "linux", chatId, env: on }), undefined);
+  assert.equal(chatSessionLine({ platform: "darwin", chatId: "", env: on }), undefined);
   const dir = join(root, "open", SESSIONS_SUBDIR);
   openNotes(dir);
   assert.ok(existsSync(dir));

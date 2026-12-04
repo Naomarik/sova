@@ -62,7 +62,7 @@ describe("the scope", () => {
     assert.ok(r.calls[0]?.includes("--property=BindsTo=sova.service"), JSON.stringify(r.calls[0]));
   });
 
-  test("what an earlier server left in the checks' slice is stopped once, before this server's first step, limit on or off", async () => {
+  test("what an earlier server left in the checks' slice is stopped once, before this server's first step under the limit; never while it is off", async () => {
     const order: string[] = [];
     const r = recorder((argv) => (order.push(argv[0]!), proc()));
     let cores: number | null = null;
@@ -70,7 +70,8 @@ describe("the scope", () => {
     await runInLimit(["a"], { cwd: root, env: {}, label: "s" });
     cores = 2;
     await runInLimit(["b"], { cwd: root, env: {}, label: "s" });
-    assert.deepEqual(order, ["sweep", "a", "systemd-run"]);
+    await runInLimit(["c"], { cwd: root, env: {}, label: "s" });
+    assert.deepEqual(order, ["a", "sweep", "systemd-run", "systemd-run"]);
   });
 
   test("a unit name holds only what systemd allows, whatever the label", () => {
@@ -94,13 +95,16 @@ describe("the scope", () => {
 });
 
 describe("on macOS", () => {
-  test("a step runs as itself, under the agents' QoS clamp exactly when the limit is on; systemd is never asked", async () => {
+  test("a step runs as itself, under the agents' QoS clamp exactly when the limit is on (off: its very argv); systemd is never asked", async () => {
     for (const on of [true, false]) {
       const r = recorder(() => proc({ code: 3 }));
       const asked: string[] = [];
-      setChecksLimitForTest({ platform: "darwin", run: r.run, exec: async (file) => (asked.push(file), { code: 0, stdout: "", stderr: "" }), limitCores: async () => 2, qos: (argv) => (on ? ["clamp", ...argv] : [...argv]) });
-      const p = await runInLimit(["make", "check"], { cwd: root, env: { PATH: "/usr/bin" }, label: "mr_1" });
+      const mac = { cores: () => (on ? 2 : null), register: () => {}, release: () => {}, openWindow: () => ({ end: () => ({ othersNs: 0, heldMs: 0, ownNs: 0 }) }) };
+      setChecksLimitForTest({ platform: "darwin", run: r.run, exec: async (file) => (asked.push(file), { code: 0, stdout: "", stderr: "" }), limitCores: async () => 2, mac: () => mac, qos: (argv) => ["clamp", ...argv] });
+      const argv = ["make", "check"];
+      const p = await runInLimit(argv, { cwd: root, env: { PATH: "/usr/bin" }, label: "mr_1" });
       assert.deepEqual(r.calls, [on ? ["clamp", "make", "check"] : ["make", "check"]], `on: ${on}`);
+      if (!on) assert.equal(r.calls[0], argv, "off: the same argv, untouched");
       assert.equal(p.code, 3);
       assert.deepEqual(asked, []);
     }

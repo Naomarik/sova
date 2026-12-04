@@ -189,6 +189,8 @@ export class AgentCpu {
   private readonly ppid: () => number;
   private readonly mac: () => Pick<MacCpu, "readable" | "set" | "cores">;
   private probe: Promise<string | null> | null = null;
+  /** This process placed a hold on the agents' slices (holdAgents) that isn't lifted yet. */
+  private holding = false;
   /** Changes run one at a time. */
   private chain: Promise<unknown> = Promise.resolve();
 
@@ -274,15 +276,18 @@ export class AgentCpu {
    */
   applyAtStart(): Promise<void> {
     return this.serial(async () => {
+      const max = this.saved();
+      // Off on macOS: nothing of the limit runs, its availability probe (launchctl, the process table) included; that
+      // is asked when Settings → General reads the setting (state()).
+      if (max === null && this.darwin) return;
       const why = await this.obstacle();
       if (why) {
         log(`left alone: ${why}`);
         return;
       }
-      if (this.darwin) return this.holdOnMac(this.saved());
+      if (this.darwin) return this.holdOnMac(max);
       try {
         const now = await this.now();
-        const max = this.saved();
         const set: string[] = [];
         if (now.weight !== AGENTS_CPU_WEIGHT) set.push(`CPUWeight=${AGENTS_CPU_WEIGHT}`);
         if (now.quotaCores !== max) set.push(quotaProperty(max));
@@ -291,6 +296,9 @@ export class AgentCpu {
       } catch (err) {
         log(`couldn't set ${AGENTS_SLICE}'s CPU: ${msg(err)}`);
       }
+      // Off: nothing more (sova.slice's weight above is as it always was). Turning it off lifted any hold before the
+      // file said off, so an off file never has one left behind.
+      if (max === null) return;
       await this.checksWeight();
       // A server that stopped mid-landing (a crash, a restart) never leaves the agents held back.
       await this.lift("at start");
@@ -308,6 +316,7 @@ export class AgentCpu {
       if (this.darwin || (await this.obstacle())) return;
       const pct = heldQuotaPercent(max);
       try {
+        this.holding = true;
         for (const slice of this.held) await this.setProperty([`CPUQuota=${pct}%`], slice);
         log(`holding the agents back while the merge queue checks: ${this.held.join(", ")} at most ${pct}% each (about a quarter of the ${max}-core limit together)`);
       } catch (err) {
@@ -316,16 +325,18 @@ export class AgentCpu {
     });
   }
 
-  /** The last running step ended: the hold is lifted. Never throws. */
+  /** The last running step ended, or the server stops: the hold is lifted. Only after a hold this process placed, or
+      with the limit saved on (off asks nothing of systemd). Never throws. */
   releaseAgents(): Promise<void> {
     return this.serial(async () => {
-      if (this.darwin || (await this.obstacle())) return;
+      if (this.darwin || (!this.holding && this.saved() === null) || (await this.obstacle())) return;
       await this.lift("the merge queue's steps ended");
     });
   }
 
-  /** Lift the hold (CPUQuota= on each held slice that has one). Never throws; says what it lifted and why. */
-  private async lift(why: string): Promise<void> {
+  /** Lift the hold (CPUQuota= on each held slice that has one). Says what it lifted and why; never throws, unless
+      `strict` (turning the limit off: the file keeps "on" when the hold can't be lifted). */
+  private async lift(why: string, strict = false): Promise<void> {
     try {
       const held: string[] = [];
       for (const slice of this.held) {
@@ -333,9 +344,11 @@ export class AgentCpu {
         await this.setProperty(["CPUQuota="], slice);
         held.push(slice);
       }
+      this.holding = false;
       if (held.length) log(`agents no longer held back (${why}): ${held.join(", ")}`);
     } catch (err) {
       log(`couldn't lift the agents' hold (${why}): ${msg(err)}`);
+      if (strict) throw err;
     }
   }
 
@@ -356,12 +369,15 @@ export class AgentCpu {
    */
   matchFile(): Promise<void> {
     return this.serial(async () => {
-      if (await this.obstacle()) return;
       const max = this.saved();
+      // Off on macOS with nothing held: nothing to follow, and nothing of the limit asked.
+      if (this.darwin && max === null && this.mac().cores() === null) return;
+      if (await this.obstacle()) return;
       if (this.darwin) return this.holdOnMac(max);
       if ((await this.now()).quotaCores === max) return;
       await this.setProperty([quotaProperty(max)]);
-      await this.lift("the limit changed");
+      // A hold sized for another limit goes; off with none placed asks nothing more.
+      if (max !== null || this.holding) await this.lift(max === null ? "the limit is off" : "the limit changed");
     });
   }
 
@@ -378,14 +394,26 @@ export class AgentCpu {
       }
       const before = this.saved();
       if (this.darwin) {
-        // The file first (the chats read it to note their commands' sessions), then the throttler.
+        // Off: everything let go first (all continued, the paused set's file gone, the throttler stopped), then the
+        // file says off. A crash between leaves "on" saved, so the next start continues what is left.
+        if (max === null) this.holdOnMac(null);
         try {
           this.write(max);
         } catch (err) {
+          if (max === null && before !== null) this.holdOnMac(before);
           throw new AgentCpuError(`Couldn't save the setting (${msg(err)}). Nothing changed.`, 502);
         }
-        this.holdOnMac(max);
+        if (max !== null) this.holdOnMac(max);
         return this.state();
+      }
+      // Off: the agents' hold is lifted first, then sova.slice's ceiling, then the file says off. A crash or a failure
+      // at any point leaves "on" saved, so the next start lifts what is left.
+      if (max === null && before !== null) {
+        try {
+          await this.lift("the limit is off", true);
+        } catch (err) {
+          throw new AgentCpuError(`systemd didn't lift the agents' hold: ${msg(err)} Nothing changed.`, 502);
+        }
       }
       try {
         await this.setProperty([quotaProperty(max)]);
@@ -400,9 +428,10 @@ export class AgentCpu {
         throw new AgentCpuError(`Couldn't save the setting (${msg(err)}). Nothing changed.`, 502);
       }
       log(max === null ? `${AGENTS_SLICE}: CPU ceiling removed` : `${AGENTS_SLICE}: at most ${max} of ${this.cores()} cores`);
+      if (max === null) return this.state();
       await this.checksWeight();
-      // Off, or another number of cores: a hold sized for the old limit goes (the next step holds anew).
-      if (max !== before) await this.lift(max === null ? "the limit is off" : "the limit changed");
+      // Another number of cores: a hold sized for the old limit goes (the next step holds anew).
+      if (before !== null && max !== before) await this.lift("the limit changed");
       return this.state();
     });
   }

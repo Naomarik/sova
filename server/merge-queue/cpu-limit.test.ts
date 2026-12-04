@@ -7,7 +7,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, afterEach, describe, test } from "node:test";
-import { AgentCpu, setAgentCpuForTest } from "../agent-cpu";
+import { AgentCpu, HELD_SLICES, heldQuotaPercent, setAgentCpuForTest } from "../agent-cpu";
 import type { Exec } from "../project-services/drivers";
 import type { Proc } from "./copy";
 import { CHECKS_SLICE, OTHER_SLICES, type CpuSample, runInLimit, sampleCpu, savedLimitCores, scopeArgv, scopeRefusal, scopeUnit, expandsArgs, ownServiceUnit, setChecksLimitForTest, slowedByLimit, contended, OTHERS_SHARE, OWN_CORES, THROTTLED_SHARE } from "./cpu-limit";
@@ -275,6 +275,12 @@ describe("the time-out rule's measure", () => {
     assert.equal(real(0.56, 0.44, 5.99), true, "4 busy threads beside 3 busy agents");
     assert.equal(real(0, 1.0, 2.0), false, "sleeping beside 3 busy agents");
     assert.equal(real(0.99, 0, 0), false, "1 busy thread alone");
+    // Held back while the step runs, the other work keeps about a quarter of the limit: using all of it is a real share,
+    // for every limit (the threshold sits well under the hold's cap, never at its rounding).
+    for (let n = 1; n <= 64; n++) {
+      const heldCores = (heldQuotaPercent(n) * HELD_SLICES.length) / 100;
+      assert.equal(slowedByLimit({ ms, cores: n, othersUsec: heldCores * wall, throttledUsec: wall, ownUsec: wall }), true, `${n} cores`);
+    }
     // Nothing measured is never excused.
     assert.equal(slowedByLimit({ ms: 0, cores, othersUsec: 1e12, throttledUsec: 1e12, ownUsec: 1e12 }), false);
     // contended is the same rule without the step's own demand.

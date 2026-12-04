@@ -32,8 +32,9 @@ export { CHECKS_CPU_WEIGHT, CHECKS_SLICE } from "../agent-cpu";
 /** The other work under the limit: what a check competes with there. */
 export const OTHER_SLICES: readonly string[] = ["sova-chats.slice", "sova-jobs.slice", "sova-services.slice"];
 
-/** The time-out rule's thresholds: the other work used at least this share of the limit's cores over the step… */
-export const OTHERS_SHARE = 0.25;
+/** The time-out rule's thresholds: the other work used at least this share of the limit's cores over the step
+    (well below the quarter it keeps while held back: AgentCpu.holdAgents)… */
+export const OTHERS_SHARE = 0.15;
 /** …the limit held `sova.slice` back for at least this share of the step's time (`throttled_usec` sums over the
     CPUs, so real throttling reads well above it)… */
 export const THROTTLED_SHARE = 0.1;

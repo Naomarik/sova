@@ -90,6 +90,8 @@ export interface AgentCpuDeps {
   ownCgroup?: () => string | null;
   /** The saved ceiling's file. */
   file?: () => string;
+  /** The slices held back while merge queue steps run (default HELD_SLICES; tests: stand-ins). */
+  heldSlices?: readonly string[];
 }
 
 /**
@@ -146,6 +148,7 @@ export class AgentCpu {
   private readonly cores: () => number;
   private readonly ownCgroup: () => string | null;
   private readonly file: () => string;
+  private readonly held: readonly string[];
   private probe: Promise<string | null> | null = null;
   /** Changes run one at a time. */
   private chain: Promise<unknown> = Promise.resolve();
@@ -165,6 +168,7 @@ export class AgentCpu {
         }
       });
     this.file = d.file ?? agentCpuPath;
+    this.held = d.heldSlices ?? HELD_SLICES;
   }
 
   /** Why the slice is left alone, or null: the static reasons, then whether a user manager answers (asked once). */
@@ -242,8 +246,8 @@ export class AgentCpu {
       if (await this.obstacle()) return;
       const pct = heldQuotaPercent(max);
       try {
-        for (const slice of HELD_SLICES) await this.setProperty([`CPUQuota=${pct}%`], slice);
-        log(`holding the agents back while the merge queue checks: ${HELD_SLICES.join(", ")} at most ${pct}% each (about a quarter of the ${max}-core limit together)`);
+        for (const slice of this.held) await this.setProperty([`CPUQuota=${pct}%`], slice);
+        log(`holding the agents back while the merge queue checks: ${this.held.join(", ")} at most ${pct}% each (about a quarter of the ${max}-core limit together)`);
       } catch (err) {
         log(`couldn't hold the agents back for the merge queue: ${msg(err)}`);
       }
@@ -262,7 +266,7 @@ export class AgentCpu {
   private async lift(why: string): Promise<void> {
     try {
       const held: string[] = [];
-      for (const slice of HELD_SLICES) {
+      for (const slice of this.held) {
         if ((await this.now(slice)).quotaCores === null) continue;
         await this.setProperty(["CPUQuota="], slice);
         held.push(slice);

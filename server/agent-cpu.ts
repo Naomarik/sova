@@ -40,8 +40,8 @@ import { stateRoot } from "./state-root";
  * On macOS there is no slice: the same record turns on Sova's own throttler (server/agent-cpu-mac/), which pauses the
  * units this server started in short slices to hold them to the ceiling (landings first), and starts them at utility
  * QoS. The installed service there is the launchd agent: this process is the running pid launchd names for the job
- * `XPC_SERVICE_NAME` names (`launchctl print`, in the GUI domain or, where there is none, the user domain install.sh
- * loads it into), its parent launchd itself. A chat's tools and the servers they start
+ * `XPC_SERVICE_NAME` names (`launchctl print` in the GUI domain only: a desktop install; one install.sh loads into
+ * the user domain, with no GUI session, keeps the switch disabled), its parent launchd itself. A chat's tools and the servers they start
  * inherit `XPC_SERVICE_NAME` from the real server, never that. `SOVA_AGENT_CPU=off` refuses as on Linux, and
  * `SOVA_AGENT_CPU=own` lets a copy that isn't the installed one (a hermetic server, to try the limit) hold its own
  * agents: the throttler only ever touches the units of the server that runs it. It reads the process table through
@@ -235,12 +235,10 @@ export class AgentCpu {
     if (!this.mac().readable()) return "This needs Sova on Bun: on macOS it reads the agents' CPU through Bun's FFI.";
     if ((this.env.SOVA_AGENT_CPU ?? "").trim().toLowerCase() === "own") return null;
     const label = this.env.XPC_SERVICE_NAME!.trim();
-    // The GUI domain, or the user domain where install.sh loads it when there is no GUI session (a login over ssh).
-    for (const domain of ["gui", "user"]) {
-      const r = await this.exec("launchctl", ["print", `${domain}/${process.getuid?.() ?? 0}/${label}`], { timeoutMs: LAUNCHCTL_MS }).catch(() => null);
-      if (r?.code === 0) return launchdPid(r.stdout) === this.pid ? null : NOT_INSTALLED_MAC;
-    }
-    return NOT_INSTALLED_MAC;
+    // The GUI domain only, as the user decided: a desktop install. One install.sh loads into user/<uid> (no GUI
+    // session, a login over ssh) is never asked about, and keeps the switch disabled with the same reason.
+    const r = await this.exec("launchctl", ["print", `gui/${process.getuid?.() ?? 0}/${label}`], { timeoutMs: LAUNCHCTL_MS }).catch(() => null);
+    return r?.code === 0 && launchdPid(r.stdout) === this.pid ? null : NOT_INSTALLED_MAC;
   }
 
   /** The saved ceiling in cores, or null (no file: off, the default). A file that isn't a whole number ≥ 1 counts as off, with a warning. */

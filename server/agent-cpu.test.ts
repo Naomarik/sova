@@ -301,26 +301,35 @@ describe("on macOS", () => {
     assert.deepEqual(l.calls, [["print", `gui/${process.getuid?.() ?? 0}/${label}`]]);
   });
 
-  test("an install with no GUI domain (install.sh loads it into user/<uid>) is the installed service too", async () => {
+  test("desktop installs only: one loaded into user/<uid> with no GUI session keeps the switch disabled, with today's reason; one in gui/<uid> still works", async () => {
     const uid = process.getuid?.() ?? 0;
-    const calls: string[][] = [];
-    // [the domain launchctl knows the job in, the pid it runs it as]
-    const domain = (where: "gui" | "user", pid: number) => {
+    const NOT_INSTALLED = "Only Sova's installed service sets this; this copy isn't run by launchd as Sova.";
+    /** launchctl knows the job only in `where`, run as the server's pid; every other domain answers 113. */
+    const domain = (where: "gui" | "user") => {
+      const calls: string[][] = [];
       const exec: Exec = async (file, args) => {
         assert.equal(file, "launchctl");
         calls.push(args);
         if (args[1] !== `${where}/${uid}/${label}`) return { code: 113, stdout: "", stderr: `Could not find service "${label}" in domain for ${args[1]}` };
-        return { code: 0, stdout: `${where}/${uid}/${label} = {\n\tstate = running\n\tpid = ${pid}\n}\n`, stderr: "" };
+        return { code: 0, stdout: `${where}/${uid}/${label} = {\n\tstate = running\n\tpid = ${SERVER}\n}\n`, stderr: "" };
       };
-      return exec;
+      return { exec, calls };
     };
-    const { cpu, told } = mac({ exec: domain("user", SERVER), saved: 4 });
-    assert.equal(await cpu.obstacle(), null);
-    await cpu.applyAtStart();
-    assert.deepEqual(told, [4]);
-    assert.deepEqual(calls, [["print", `gui/${uid}/${label}`], ["print", `user/${uid}/${label}`]]);
-    // The exact pid still decides there: another process running as that job is not this server.
-    assert.match((await mac({ exec: domain("user", SERVER + 1) }).cpu.obstacle()) ?? "", /isn't run by launchd as Sova/);
+    // No GUI session: the gui/<uid> lookup fails, user/<uid> would name this very server. Refused, as before.
+    const user = domain("user");
+    const headless = mac({ exec: user.exec, saved: 4 });
+    assert.equal(await headless.cpu.obstacle(), NOT_INSTALLED);
+    await headless.cpu.applyAtStart();
+    assert.deepEqual(headless.told, [], "a saved cap never reaches the throttler");
+    assert.deepEqual(await headless.cpu.state(), { available: false, why: NOT_INSTALLED, cores: 10, maxCores: 4, inForce: null });
+    await assert.rejects(headless.cpu.set(2), (e: Error & { status?: number }) => e.status === 409);
+    assert.deepEqual(user.calls, [["print", `gui/${uid}/${label}`]], "only the GUI domain is asked");
+    // The desktop install: gui/<uid> names the server. It works.
+    const gui = domain("gui");
+    const desktop = mac({ exec: gui.exec, saved: 4 });
+    assert.equal(await desktop.cpu.obstacle(), null);
+    await desktop.cpu.applyAtStart();
+    assert.deepEqual(desktop.told, [4]);
   });
 
   test("a copy that isn't the installed service leaves the throttler alone", async () => {

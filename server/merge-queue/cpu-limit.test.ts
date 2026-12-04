@@ -280,6 +280,8 @@ describe("the time-out rule's measure", () => {
     for (let n = 1; n <= 64; n++) {
       const heldCores = (heldQuotaPercent(n) * HELD_SLICES.length) / 100;
       assert.equal(slowedByLimit({ ms, cores: n, othersUsec: heldCores * wall, throttledUsec: wall, ownUsec: wall }), true, `${n} cores`);
+      // A hang beside the same fully used held quarter is never excused.
+      assert.equal(slowedByLimit({ ms, cores: n, othersUsec: heldCores * wall, throttledUsec: wall, ownUsec: 0 }), false, `${n} cores, hanging`);
     }
     // Nothing measured is never excused.
     assert.equal(slowedByLimit({ ms: 0, cores, othersUsec: 1e12, throttledUsec: 1e12, ownUsec: 1e12 }), false);

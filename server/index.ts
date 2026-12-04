@@ -498,6 +498,8 @@ async function shutdown() {
   markShutdown();
   // A merge run in flight is voided (rerun from its start at the next start; a landing intent is reconciled then).
   await Promise.race([stopMergeQueue().catch(() => {}), new Promise((r) => setTimeout(r, 5_000))]);
+  // Its steps stop with the server (their scopes are bound to it): the agents, which run on, are no longer held back.
+  await Promise.race([agentCpu().releaseAgents().catch(() => {}), new Promise((r) => setTimeout(r, 5_000))]);
   // Every chat runs in a process of its own and runs on, its reply included
   // (§app.chat-processes/survives-restart). Each chat process is told goodbye and let go of, never stopped.
   detachChatHost();

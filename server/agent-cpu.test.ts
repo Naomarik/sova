@@ -301,6 +301,28 @@ describe("on macOS", () => {
     assert.deepEqual(l.calls, [["print", `gui/${process.getuid?.() ?? 0}/${label}`]]);
   });
 
+  test("an install with no GUI domain (install.sh loads it into user/<uid>) is the installed service too", async () => {
+    const uid = process.getuid?.() ?? 0;
+    const calls: string[][] = [];
+    // [the domain launchctl knows the job in, the pid it runs it as]
+    const domain = (where: "gui" | "user", pid: number) => {
+      const exec: Exec = async (file, args) => {
+        assert.equal(file, "launchctl");
+        calls.push(args);
+        if (args[1] !== `${where}/${uid}/${label}`) return { code: 113, stdout: "", stderr: `Could not find service "${label}" in domain for ${args[1]}` };
+        return { code: 0, stdout: `${where}/${uid}/${label} = {\n\tstate = running\n\tpid = ${pid}\n}\n`, stderr: "" };
+      };
+      return exec;
+    };
+    const { cpu, told } = mac({ exec: domain("user", SERVER), saved: 4 });
+    assert.equal(await cpu.obstacle(), null);
+    await cpu.applyAtStart();
+    assert.deepEqual(told, [4]);
+    assert.deepEqual(calls, [["print", `gui/${uid}/${label}`], ["print", `user/${uid}/${label}`]]);
+    // The exact pid still decides there: another process running as that job is not this server.
+    assert.match((await mac({ exec: domain("user", SERVER + 1) }).cpu.obstacle()) ?? "", /isn't run by launchd as Sova/);
+  });
+
   test("a copy that isn't the installed service leaves the throttler alone", async () => {
     const { cpu, told } = mac({ exec: launchd(SERVER + 1).exec, saved: 4 });
     await cpu.applyAtStart();

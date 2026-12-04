@@ -161,6 +161,10 @@ export async function gitOut(cwd: string, args: string[], opts: { signal?: Abort
   return r.out.trim();
 }
 
+/** What a merge that failed on a lock left, undone before it runs again: the copy back at HEAD, its untracked files
+ *  gone (ignored ones, the setup's cache, stay). The copy was clean before the merge. */
+export const MERGE_UNDO: readonly (readonly string[])[] = [["reset", "--hard", "--quiet", "HEAD"], ["clean", "-ffd"]];
+
 /** How a run's copy steps treat a leftover lock: copy-lock.ts's deps (tests stub the process table), and who hears of a
  *  lock cleared (the run's activity). */
 export interface CopyLockOpts extends LockDeps {
@@ -181,8 +185,8 @@ export const unheeded = (locks: CopyLockOpts): CopyLockOpts => {
  * lock Sova can show unused is there (copy-lock.ts), the lock goes (the line in the log, and told to `locks.cleared`)
  * and the step runs once more. `locked`: a lock that stays, and why (the step's log says it too).
  */
-export async function copyGit(copy: string, args: string[], opts: Parameters<typeof gitProc>[2] & { locks?: CopyLockOpts } = {}): Promise<Proc & { locked?: LockBlock }> {
-  const { locks, ...g } = opts;
+export async function copyGit(copy: string, args: string[], opts: Parameters<typeof gitProc>[2] & { locks?: CopyLockOpts; undo?: readonly (readonly string[])[] } = {}): Promise<Proc & { locked?: LockBlock }> {
+  const { locks, undo, ...g } = opts;
   const done = (p: Proc): Proc => {
     if (p.code === 0) locks?.blocked?.(null);
     return p;
@@ -202,7 +206,12 @@ export async function copyGit(copy: string, args: string[], opts: Parameters<typ
     locks?.blocked?.(rec.blocked);
     return { ...r, locked: rec.blocked };
   }
-  // Cleared, or gone by itself meanwhile (its git ended): once more.
+  // Cleared, or gone by itself meanwhile (its git ended): once more, after `undo` puts back what the failed try left
+  // (a merge stopped at AUTO_MERGE has written its files already).
+  for (const u of undo ?? []) {
+    g.log?.(`$ git ${u.join(" ")}\n`);
+    await gitProc(copy, [...u], g);
+  }
   g.log?.(`$ git ${args.join(" ")}\n`);
   return done(await gitProc(copy, args, g));
 }
@@ -275,8 +284,10 @@ export async function prepareCopy(o: { root: string; path: string; base: string;
     if (o.signal?.aborted) throw new Error("aborted");
     return { cut: true };
   }
-  // A merge (or cherry-pick, rebase) a stopped run left in progress goes first; failure means none was.
-  await step(o.path, ["merge", "--abort"]);
+  // A merge (or cherry-pick, rebase) a stopped run left in progress goes first; failure means none was, so it is never
+  // read for a lock (a leftover one stops the checkout next, which clears it or says why).
+  o.log(`$ git merge --abort\n`);
+  if ((await gitProc(o.path, ["merge", "--abort"], { log: o.log, ...(o.signal ? { signal: o.signal } : {}) })).aborted) throw new Error("aborted");
   const co = await step(o.path, ["checkout", "--detach", "--force", o.base]);
   if (co.code !== 0) throw new Error(`resetting the merge copy to ${o.base.slice(0, 12)} failed: ${co.out.trim().split("\n").pop() || `exit ${co.code}`}`);
   const reset = await step(o.path, ["reset", "--hard", o.base]);

@@ -29,7 +29,7 @@ import { blameCheck, blameFile, blameSetup, brokenOnTarget, type CheckBlame, typ
 import { type CheckRun, checksOf, countsOf, type CopyScope, envOf, firstOutputLine, freshOf, isTestCheck, type PlannedCheck, picksOf, planChecks, ranNoTest, reusedWords, runCheck, templateVarsOf, testKey } from "./checks";
 import type { RunHooks, RunInput, RunMerge, RunOutcome } from "./contract";
 import type { FlakySeen } from "./flaky";
-import { copyGit, type CopyLockOpts, unheeded } from "./copy";
+import { copyGit, type CopyLockOpts, MERGE_UNDO, unheeded } from "./copy";
 import type { LockBlock, LockDeps } from "./copy-lock";
 import { assertCopyOutsideState, CopyRefused, fillLfs, fillSubmodules, gitOut, gitProc, mergeCopyPath, modulesOf, moveCopy, prepareCopy, runProc, STOP_GRACE_MS } from "./copy";
 import { reviewStep, type ReviewDeps } from "./review-step";
@@ -382,10 +382,11 @@ async function runOnce(input: RunInput, hooks: RunHooks, deps: RunDeps): Promise
     mergeSha = base;
   } else {
     ms.log(`$ git merge --no-ff ${commit}\n`);
-    const m = await copyGit(copy, [...NO_BACKGROUND_CLEANUP, ...NO_RERERE, "merge", "--no-ff", "--no-edit", "-m", `Merge branch '${input.entry.branch}' into ${target}`, commit], { env: ident, log: ms.log, signal, locks });
+    const m = await copyGit(copy, [...NO_BACKGROUND_CLEANUP, ...NO_RERERE, "merge", "--no-ff", "--no-edit", "-m", `Merge branch '${input.entry.branch}' into ${target}`, commit], { env: ident, log: ms.log, signal, locks, undo: MERGE_UNDO });
     if (m.aborted) return (ms.end("failed", { detail: "aborted" }), voided("aborted"));
-    // A lock that stays stopped the merge before it began: the machine's, never read as a conflict.
-    if (m.locked) return (ms.end("failed", { detail: m.locked.why }), out({ verdict: "machine", why: m.locked.why, copy }));
+    // A merge that stopped at a conflict is the branch's conflict, whatever lock sits there; one with nothing unmerged
+    // that a lock which stays stopped never began: the machine's.
+    if (m.locked && !(await unmergedIn(copy)).length) return (ms.end("failed", { detail: m.locked.why }), out({ verdict: "machine", why: m.locked.why, copy }));
     if (m.code !== 0) {
       const files = await conflictFiles(copy, base, commit);
       await gitProc(copy, ["merge", "--abort"], { log: ms.log });
@@ -1249,10 +1250,13 @@ const idsOf = (r: { failingFiles: string[]; report: { failingNames: string[] } |
  *  stage a recorded resolution silently and leave no unmerged path: a conflict must reach the thread and the user). */
 const NO_RERERE: readonly string[] = ["-c", "rerere.enabled=false", "-c", "rerere.autoupdate=false"];
 
+/** The index's unmerged paths: what a merge that stopped at a conflict left. */
+const unmergedIn = async (copy: string): Promise<string[]> => (await gitProc(copy, ["diff", "--name-only", "--diff-filter=U"])).out.split("\n").filter(Boolean);
+
 /** The files a failed merge conflicts in: the index's unmerged paths, else git's own merge of the two commits (a merge
  *  that failed with nothing unmerged, as a recorded resolution staged by some config leaves it, is still a conflict). */
 async function conflictFiles(copy: string, a: string, b: string): Promise<string[]> {
-  const u = (await gitProc(copy, ["diff", "--name-only", "--diff-filter=U"])).out.split("\n").filter(Boolean);
+  const u = await unmergedIn(copy);
   if (u.length) return u;
   const t = await conflictsBetween(copy, a, b);
   return "files" in t ? t.files : [];
@@ -1324,8 +1328,8 @@ async function takeResolution(copy: string, base: string, resolution: string, lo
   if (co.code !== 0) return { error: co.locked?.why ?? `the resolution ${short(resolution)} can't be checked out: ${tail(co.out)}` };
   if (first === base) return { sha: (await gitOut(copy, ["rev-parse", "HEAD"])) };
   log(`its first parent ${short(first)} isn't the target's head: merging ${short(base)} into it\n`);
-  const m = await copyGit(copy, [...NO_BACKGROUND_CLEANUP, ...NO_RERERE, "merge", "--no-ff", "--no-edit", base], { env, log, signal, locks });
-  if (m.locked) return { error: m.locked.why };
+  const m = await copyGit(copy, [...NO_BACKGROUND_CLEANUP, ...NO_RERERE, "merge", "--no-ff", "--no-edit", base], { env, log, signal, locks, undo: MERGE_UNDO });
+  if (m.locked && !(await unmergedIn(copy)).length) return { error: m.locked.why };
   if (m.code !== 0) {
     const files = await conflictFiles(copy, resolution, base);
     await gitProc(copy, ["merge", "--abort"], { log });

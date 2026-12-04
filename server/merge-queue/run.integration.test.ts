@@ -847,6 +847,18 @@ describe("a leftover git lock in the merge copy (§app.merge-queue/run)", () => 
     expect(r.log("merge")).toContain(`Cleared a leftover git lock in the merge copy (${lock}), 34 min old; nothing was using it.`);
   });
 
+  test("a leftover AUTO_MERGE.lock at the merge (git stops after writing the files): cleared, the copy put back, the merge done", async () => {
+    const fx = fixture();
+    expect((await run(fx, fx.branch("first", { "README.md": "# one\n" }))).out.verdict).toBe("passed");
+    const lock = join(copyGitDir(fx), "AUTO_MERGE.lock");
+    const br = fx.branch("second", { "src/new.txt": "new\n" });
+    const r = await run(fx, br, { deps: { locks: table(fx) }, onStep: (s) => s.id === "merge" && s.result === "running" && !existsSync(lock) && leaveLock(lock, 34 * 60_000) });
+    expect(r.out.verdict).toBe("passed");
+    expect(git(fx.project, ["rev-parse", `${r.out.tip}^2`])).toBe(br.commit);
+    expect(existsSync(lock)).toBe(false);
+    expect(r.log("merge")).toContain(`Cleared a leftover git lock in the merge copy (${lock}), 34 min old; nothing was using it.`);
+  });
+
   test("a git working in the copy holds it: never touched; the run is the machine's with the lock's reason, never a conflict", async () => {
     const fx = fixture();
     expect((await run(fx, fx.branch("first", { "README.md": "# one\n" }))).out.verdict).toBe("passed");
@@ -859,6 +871,37 @@ describe("a leftover git lock in the merge copy (§app.merge-queue/run)", () => 
     expect(existsSync(lock)).toBe(true);
     expect(r.events.some((e) => e.kind === "note" && e.note === "lock-cleared")).toBe(false);
     rmSync(lock, { force: true });
+  });
+
+  test("an unrelated lock in the shared git folder, a git in the main checkout: a conflicting branch is the branch's conflict, never the machine's", async () => {
+    const fx = fixture();
+    expect((await run(fx, fx.branch("first", { "README.md": "# one\n" }))).out.verdict).toBe("passed");
+    const common = git(fx.project, ["rev-parse", "--path-format=absolute", "--git-common-dir"]);
+    const unrelated = join(common, "refs", "heads", "unrelated.lock");
+    writeFileSync(unrelated, "");
+    try {
+      const br = fx.branch("conf", { "src/list.txt": "alpha\nbravo\ncharlie\ndelta\n" });
+      fx.commitIn(fx.project, { "src/list.txt": "alpha\nbravo\ncharlie\necho\n" }, "master: echo");
+      const r = await run(fx, br, { deps: { locks: table(fx, [{ pid: 4343, cwd: fx.project }]) } });
+      expect(r.out).toMatchObject({ verdict: "conflict", conflict: { files: ["src/list.txt"] } });
+      expect(r.out.lock).toBeUndefined();
+      expect(existsSync(unrelated)).toBe(true);
+    } finally {
+      rmSync(unrelated, { force: true });
+    }
+  });
+
+  test("a merge that conflicts while a git holds one of the copy's own locks it never needed: the branch's conflict", async () => {
+    const fx = fixture();
+    expect((await run(fx, fx.branch("first", { "README.md": "# one\n" }))).out.verdict).toBe("passed");
+    const headLock = join(copyGitDir(fx), "HEAD.lock");
+    const br = fx.branch("conf", { "src/list.txt": "alpha\nbravo\ncharlie\ndelta\n" });
+    fx.commitIn(fx.project, { "src/list.txt": "alpha\nbravo\ncharlie\necho\n" }, "master: echo");
+    // A conflicting merge stops before it moves HEAD: the held HEAD.lock didn't stop it.
+    const r = await run(fx, br, { deps: { locks: table(fx, [{ pid: 4444, cwd: mergeCopyPath(fx.project) }]) }, onStep: (s) => s.id === "merge" && s.result === "running" && !existsSync(headLock) && leaveLock(headLock, 34 * 60_000) });
+    rmSync(headLock, { force: true });
+    expect(r.out).toMatchObject({ verdict: "conflict", conflict: { files: ["src/list.txt"] } });
+    expect(r.out.lock).toBeUndefined();
   });
 
   test("Sova can't see folders and the lock is young: the run says the queue pauses at once", async () => {

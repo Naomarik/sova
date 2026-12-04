@@ -7,7 +7,7 @@ import { existsSync, mkdirSync, realpathSync, rmSync, symlinkSync, utimesSync, w
 import { join } from "node:path";
 import { after, describe, test } from "node:test";
 import { scratchRoot } from "../test-scratch";
-import { copyGit, mergeCopyPath, unheeded } from "./copy";
+import { copyGit, MERGE_UNDO, mergeCopyPath, prepareCopy, unheeded } from "./copy";
 import { runLocks } from "./run";
 import { ageWords, type LockDeps, OLD_LOCK_MS, recoverCopyLocks } from "./copy-lock";
 
@@ -108,6 +108,25 @@ describe("a leftover git lock in the merge copy", () => {
     assert.equal(existsSync(file), false);
   });
 
+  test("a merge's own pseudo-ref locks (ORIG_HEAD.lock, AUTO_MERGE.lock) stop it too: cleared, and the merge done", async () => {
+    for (const name of ["ORIG_HEAD.lock", "AUTO_MERGE.lock"]) {
+      const w = world();
+      sh(w.root, "checkout", "-q", "-b", "side");
+      writeFileSync(join(w.root, "b.txt"), "b\n");
+      sh(w.root, "add", "b.txt");
+      sh(w.root, "commit", "-q", "-m", "side");
+      sh(w.root, "checkout", "-q", "master");
+      const file = lock(join(w.gitDir, name), 34 * MIN);
+      const cleared: string[] = [];
+      const r = await copyGit(w.copy, ["-c", "user.name=t", "-c", "user.email=t@t", "merge", "--no-ff", "--no-edit", "side"], { undo: MERGE_UNDO, locks: { ...deps(w), cleared: (l) => cleared.push(l) } });
+      assert.equal(r.code, 0, `${name}: ${r.out}`);
+      assert.equal(existsSync(file), false, name);
+      assert.deepEqual(cleared, [`Cleared a leftover git lock in the merge copy (${file}), 34 min old; nothing was using it.`]);
+      assert.equal(sh(w.copy, "rev-parse", "HEAD^2"), sh(w.root, "rev-parse", "side"), `${name}: the merge commit`);
+      assert.equal(sh(w.copy, "status", "--porcelain"), "", name);
+    }
+  });
+
   test("a step failing for another reason: no lock, nothing cleared, the failure as it was", async () => {
     const w = world();
     const r = await copyGit(w.copy, ["checkout", "--detach", "--force", "no-such-commit"], { locks: deps(w) });
@@ -192,15 +211,29 @@ describe("a leftover git lock in the merge copy", () => {
 
   test("several locks: every one judged before any goes, so one that stays keeps the others too", async () => {
     const w = world();
-    const own = lock(join(w.gitDir, "index.lock"), 40 * MIN);
-    const shared = lock(join(w.common, "refs", "heads", "master.lock"), 2 * MIN);
-    const r = await recoverCopyLocks(w.copy, deps(w));
+    const index = lock(join(w.gitDir, "index.lock"), 40 * MIN);
+    const head = lock(join(w.gitDir, "HEAD.lock"), 3 * MIN);
+    // Sova can't see folders: the old one could go, the young one can't, so neither does.
+    const r = await recoverCopyLocks(w.copy, unknown(w, async () => []));
     assert.ok(r && "blocked" in r);
-    assert.equal(r.blocked.file, shared);
-    assert.equal(existsSync(own), true, "nothing removed while another lock stays");
-    rmSync(shared);
-    const both = await recoverCopyLocks(w.copy, deps(w));
-    assert.ok(both && !("blocked" in both) && both.cleared.map((c) => c.file).join() === own);
+    assert.equal(r.blocked.file, head);
+    assert.equal(existsSync(index), true, "nothing removed while another lock stays");
+    rmSync(head);
+    const one = await recoverCopyLocks(w.copy, unknown(w, async () => []));
+    assert.ok(one && !("blocked" in one) && one.cleared.map((c) => c.file).join() === index);
+  });
+
+  test("a submodule's lock in the copy's own git dir is the copy's: held by a git in the copy it stays, else it goes", async () => {
+    const w = world();
+    const file = lock(join(w.gitDir, "modules", "lib", "modules", "inner", "index.lock"), 40 * MIN);
+    mkdirSync(join(w.copy, "lib", "inner"), { recursive: true });
+    proc(w.procRoot, 4900, join(w.copy, "lib", "inner"));
+    const held = await recoverCopyLocks(w.copy, deps(w));
+    assert.ok(held && "blocked" in held && held.blocked.file === file);
+    rmSync(join(w.procRoot, "4900"), { recursive: true });
+    const gone = await recoverCopyLocks(w.copy, deps(w));
+    assert.ok(gone && !("blocked" in gone) && gone.cleared[0]!.file === file);
+    assert.equal(existsSync(file), false);
   });
 
   test("the run hears of a lock that stopped a step, and hears it no longer counts once a later step passes", async () => {
@@ -250,28 +283,29 @@ describe("a leftover git lock in the merge copy", () => {
     assert.equal(existsSync(file), true);
   });
 
-  test("a lock in the shared git folder: kept while a git works in the main checkout, or while young; old with no git in the project, it goes", async () => {
+  test("a lock in the shared git folder, or the main checkout's own, is never a copy step's: never judged, never touched", async () => {
     const w = world();
-    const file = lock(join(w.common, "refs", "heads", "master.lock"), 2 * 60 * MIN);
-    proc(w.procRoot, 4400, w.root);
-    const held = await recoverCopyLocks(w.copy, deps(w));
-    assert.ok(held && "blocked" in held);
-    assert.equal(held.blocked.why, `${file} (2 h old) is a lock in the project's shared git folder, and a git is working in the project (pid 4400 in ${w.root}): Sova never removes it then. Resume tries again.`);
-    assert.equal(existsSync(file), true);
-    rmSync(join(w.procRoot, "4400"), { recursive: true });
-    lock(file, 5 * MIN);
-    const young = await recoverCopyLocks(w.copy, deps(w));
-    assert.ok(young && "blocked" in young);
-    assert.equal(young.blocked.why, `${file} (5 min old) is a lock in the project's shared git folder; Sova removes one only once it is over 10 minutes old and no git works in the project. Resume tries again.`);
-    assert.equal(existsSync(file), true);
-    lock(file, OLD_LOCK_MS + MIN);
-    const gone = await recoverCopyLocks(w.copy, deps(w));
-    assert.ok(gone && !("blocked" in gone) && gone.cleared[0]!.file === file);
-    assert.equal(existsSync(file), false);
-    // The main checkout's own index lock is never the queue's to look at.
-    const mainIndex = lock(join(w.common, "index.lock"), 2 * 60 * MIN);
+    const files = [lock(join(w.common, "refs", "heads", "master.lock"), 2 * 60 * MIN), lock(join(w.common, "packed-refs.lock"), 2 * 60 * MIN), lock(join(w.common, "index.lock"), 2 * 60 * MIN)];
     assert.equal(await recoverCopyLocks(w.copy, deps(w)), null);
-    assert.equal(existsSync(mainIndex), true);
+    assert.equal(await recoverCopyLocks(w.copy, unknown(w, async () => [])), null);
+    for (const f of files) assert.equal(existsSync(f), true, f);
+  });
+
+  test("an unrelated lock in the shared git folder (a chat's commit, a fetch) never stops the copy's reset", async () => {
+    const w = world();
+    const head = sh(w.root, "rev-parse", "HEAD");
+    const unrelated = lock(join(w.common, "refs", "heads", "unrelated.lock"), 0);
+    proc(w.procRoot, 4800, w.root);
+    const logs: string[] = [];
+    // No merge in progress: `merge --abort` fails as expected, and the reset goes on.
+    const made = await prepareCopy({ root: w.root, path: w.copy, base: head, log: (s) => logs.push(s), state: join(tmp, "state"), home: join(tmp, "home"), locks: deps(w) });
+    assert.deepEqual(made, { cut: false });
+    assert.equal(existsSync(unrelated), true, "never touched");
+    assert.ok(!logs.join("").includes("shared git folder"), logs.join(""));
+    // A step failing for another reason with that lock there: its own failure, unchanged.
+    const r = await copyGit(w.copy, ["checkout", "--detach", "--force", "no-such-commit"], { locks: deps(w) });
+    assert.notEqual(r.code, 0);
+    assert.equal(r.locked, undefined);
   });
 
   test("ages in words", () => {

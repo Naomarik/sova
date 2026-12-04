@@ -4,14 +4,16 @@
  * recoverCopyLocks: it looks for the lock files themselves (lstat, never git's message, which is translated and
  * quoted), and removes one only when it can show nothing uses it:
  *
- * - the copy's own locks (`<copy git dir>/*.lock`, its submodules' `modules/**` locks): the copy carries the queue's
- *   mark, and the process table, read twice ~250 ms apart, shows no git working in the copy or its git dir (both
- *   sides through their symlinks), and the lock's inode and mtime didn't change in between;
- * - a lock in the repository's shared git dir (`packed-refs.lock`, `refs/**.lock`): the same, but no git anywhere in
- *   the repository (the main checkout, every worktree, the shared dir), and over 10 minutes old (the main checkout
- *   has other users, some not named git);
- * - where the process table can't be read whole (macOS: no /proc): no git process runs on this computer at all
- *   (`ps`, both reads) and the lock is over 10 minutes old.
+ * Only the locks a copy step can be stopped by are looked at, all in the copy's private git dir (and its submodules'
+ * under `modules/**`): `index.lock`, `HEAD.lock`, and the merge's per-worktree pseudo-refs `ORIG_HEAD.lock` and
+ * `AUTO_MERGE.lock` (git merge stops on either; MERGE_HEAD.lock, MERGE_MSG.lock and the like stop nothing). Every copy step works detached, so none writes a ref or
+ * `packed-refs` in the repository's shared git dir: a lock there (a chat's commit, a fetch) is never a copy step's, and
+ * is never judged or touched. One of the copy's own goes when:
+ *
+ * - the copy carries the queue's mark, and the process table, read twice ~250 ms apart, shows no git working in the
+ *   copy or its git dir (both sides through their symlinks), and the lock's inode and mtime didn't change in between;
+ * - where the process table can't be read whole (macOS: no /proc): the copy carries the mark, no git process runs on
+ *   this computer at all (`ps`, both reads) and the lock is over 10 minutes old.
  *
  * What it can't prove unused stays, and the answer says why in plain words (the queue's pause reason).
  */
@@ -20,7 +22,7 @@ import { existsSync, lstatSync, readdirSync, realpathSync, rmSync } from "node:f
 import { basename, join, resolve } from "node:path";
 import { GIT_PROGRAM, gitProcesses, type GitProcess } from "../git-maintenance";
 
-/** Over this a lock may be cleared where Sova can't see folders, and a shared one at all. */
+/** Over this a lock may be cleared where Sova can't see which folder each git works in. */
 export const OLD_LOCK_MS = 10 * 60_000;
 
 export interface LockDeps {
@@ -101,65 +103,51 @@ export async function psGits(): Promise<number[] | null> {
 
 interface Found {
   file: string;
-  own: boolean;
   ino: number;
   mtimeMs: number;
 }
 
-/** `*.lock` files directly in `dir`, and (when `deep`) in its folders, at most `depth` levels down. */
-function locksIn(dir: string, depth: number, out: string[]): void {
+/** The lock files that can stop a git step, in one git dir. */
+const STEP_LOCKS = ["index.lock", "HEAD.lock", "ORIG_HEAD.lock", "AUTO_MERGE.lock"] as const;
+
+/** STEP_LOCKS under `dir`'s `modules/` (each submodule's git dir, nested ones too). */
+function moduleLocks(dir: string, depth: number, out: string[]): void {
   let names: import("node:fs").Dirent[];
   try {
-    names = readdirSync(dir, { withFileTypes: true });
+    names = readdirSync(join(dir, "modules"), { withFileTypes: true });
   } catch {
     return;
   }
   for (const d of names) {
-    if (d.isFile() && d.name.endsWith(".lock")) out.push(join(dir, d.name));
-    else if (d.isDirectory() && depth > 0) locksIn(join(dir, d.name), depth - 1, out);
+    if (!d.isDirectory()) continue;
+    const sub = join(dir, "modules", d.name);
+    out.push(...STEP_LOCKS.map((n) => join(sub, n)));
+    if (depth > 0) moduleLocks(sub, depth - 1, out);
   }
 }
 
-/** The copy's git dirs (private and shared, resolved), or null when git can't say. */
-async function gitDirsOf(copy: string): Promise<{ gitDir: string; common: string } | null> {
-  const r = await run("git", ["rev-parse", "--path-format=absolute", "--git-dir", "--git-common-dir"], copy);
-  const [g, c] = r.out.trim().split("\n");
-  if (r.code !== 0 || !g || !c) return null;
-  return { gitDir: real(g), common: real(c) };
+/** The copy's own git dir, resolved, or null when git can't say. */
+async function gitDirOf(copy: string): Promise<string | null> {
+  const r = await run("git", ["rev-parse", "--path-format=absolute", "--git-dir"], copy);
+  const g = r.out.trim().split("\n")[0];
+  return r.code === 0 && g ? real(g) : null;
 }
 
-/** The lock files that can stop a git step in the copy: its own, then the shared ones it can meet. */
-function findLocks(gitDir: string, common: string): Found[] {
-  const own: string[] = [];
-  locksIn(gitDir, 0, own);
-  // A submodule's git dir lives in the copy's own git dir (modules/<name>[/modules/<name>…]).
-  const mods: string[] = [];
-  locksIn(join(gitDir, "modules"), 6, mods);
-  own.push(...mods.filter((f) => /\/(index|HEAD|ORIG_HEAD|config)\.lock$/.test(f)));
-  const shared: string[] = [];
-  if (common !== gitDir) {
-    if (existsSync(join(common, "packed-refs.lock"))) shared.push(join(common, "packed-refs.lock"));
-    locksIn(join(common, "refs"), 12, shared);
-  }
+/** The locks that can stop a git step in the copy (STEP_LOCKS: its own and its submodules'), present now. */
+function findLocks(gitDir: string): Found[] {
+  // A linked worktree keeps its submodules' git dirs in its own git dir (modules/<name>[/modules/<name>…]).
+  const files = STEP_LOCKS.map((n) => join(gitDir, n));
+  moduleLocks(gitDir, 6, files);
   const out: Found[] = [];
-  for (const [files, isOwn] of [[own, true], [shared, false]] as const) {
-    for (const file of files) {
-      try {
-        const st = lstatSync(file);
-        if (st.isFile()) out.push({ file, own: isOwn, ino: st.ino, mtimeMs: st.mtimeMs });
-      } catch {
-        /* gone meanwhile */
-      }
+  for (const file of files) {
+    try {
+      const st = lstatSync(file);
+      if (st.isFile()) out.push({ file, ino: st.ino, mtimeMs: st.mtimeMs });
+    } catch {
+      /* none */
     }
   }
   return out;
-}
-
-/** The worktrees of the copy's repository (the main checkout among them), resolved. */
-async function worktreesOf(copy: string): Promise<string[] | null> {
-  const r = await run("git", ["worktree", "list", "--porcelain"], copy);
-  if (r.code !== 0) return null;
-  return r.out.split("\n").filter((l) => l.startsWith("worktree ")).map((l) => real(l.slice(9)));
 }
 
 const busyIn = (procs: GitProcess[], places: string[]): GitProcess | undefined => procs.find((p) => [p.cwd, ...p.gitDirs].some((d) => places.some((pl) => within(real(d), pl))));
@@ -178,17 +166,15 @@ const same = (a: Found, file: string): boolean => {
  * and why. Null: no lock there (the step failed for another reason).
  */
 export async function recoverCopyLocks(copy: string, deps: LockDeps = {}): Promise<LockRecovery | null> {
-  const dirs = await gitDirsOf(copy);
-  if (!dirs) return null;
-  const first = findLocks(dirs.gitDir, dirs.common);
+  const gitDir = await gitDirOf(copy);
+  if (!gitDir) return null;
+  const first = findLocks(gitDir);
   if (!first.length) return null;
   const now = deps.now ?? Date.now;
   const age = (f: Found) => Math.max(0, now() - f.mtimeMs);
   const block = (f: Found, why: string, at = false): LockRecovery => ({ blocked: { file: f.file, ageMs: age(f), why, now: at } });
-  const marked = existsSync(join(dirs.gitDir, "sova-merge-copy"));
-  const ownPlaces = [real(copy), dirs.gitDir];
-  const needShared = first.some((f) => !f.own);
-  const repoPlaces = needShared ? await worktreesOf(copy) : [];
+  const marked = existsSync(join(gitDir, "sova-merge-copy"));
+  const places = [real(copy), gitDir];
 
   // One look at everything that could be using a lock: the process table (null: unreadable), and every git on the
   // host (the table's own gits when it reads whole, else `ps`; null: not even that).
@@ -207,18 +193,10 @@ export async function recoverCopyLocks(copy: string, deps: LockDeps = {}): Promi
     const p = f.file;
     const old = age(f) > OLD_LOCK_MS;
     if (!existsSync(p)) continue; // its git ended and removed it meanwhile: the step's retry decides
-    if (!f.own) {
-      if (!repoPlaces) return block(f, `${p} (${ageWords(age(f))} old) is a lock in the project's shared git folder; Sova couldn't list the project's worktrees, so it never removes it. Resume tries again.`);
-      const places = [...repoPlaces, dirs.common, ...ownPlaces];
-      const busy = (a.procs && busyIn(a.procs, places)) || (b.procs && busyIn(b.procs, places));
-      if (busy) return block(f, `${p} (${ageWords(age(f))} old) is a lock in the project's shared git folder, and a git is working in the project (pid ${busy.pid} in ${busy.cwd}): Sova never removes it then. Resume tries again.`);
-      if (!old) return block(f, `${p} (${ageWords(age(f))} old) is a lock in the project's shared git folder; Sova removes one only once it is over 10 minutes old and no git works in the project. Resume tries again.`);
-    } else if (!marked) return block(f, `${p} is a git lock in a merge copy without the queue's mark: Sova never removes it. Resume tries again.`);
+    if (!marked) return block(f, `${p} is a git lock in a merge copy without the queue's mark: Sova never removes it. Resume tries again.`);
     if (a.procs && b.procs) {
-      if (f.own) {
-        const busy = busyIn(a.procs, ownPlaces) ?? busyIn(b.procs, ownPlaces);
-        if (busy) return block(f, `The merge copy's git lock ${p} (${ageWords(age(f))} old) is in use by a running git (pid ${busy.pid} in ${busy.cwd}): Sova never removes a lock a git is using. Resume tries again.`);
-      }
+      const busy = busyIn(a.procs, places) ?? busyIn(b.procs, places);
+      if (busy) return block(f, `The merge copy's git lock ${p} (${ageWords(age(f))} old) is in use by a running git (pid ${busy.pid} in ${busy.cwd}): Sova never removes a lock a git is using. Resume tries again.`);
     } else {
       // Sova can't see which folder each git works in: only no git at all on this computer, and an old lock.
       const gits = [...new Set([...(a.host ?? []), ...(b.host ?? [])])];

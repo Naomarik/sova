@@ -112,7 +112,8 @@ test("slice", () => {
     assert.notEqual(seen.slice, seen.live, "never the live slice");
     // The runner inherits this file's cgroup: inside sova.slice (a chat's, a check's) its slice nests there, so the
     // chats its tests start stay under the agents' CPU limit; elsewhere it stays at the top level.
-    const nested = inAgentsSlice(readFileSync("/proc/self/cgroup", "utf8"));
+    // No /proc (macOS): never inside sova.slice.
+    const nested = inAgentsSlice(existsSync("/proc/self/cgroup") ? readFileSync("/proc/self/cgroup", "utf8") : null);
     assert.match(seen.slice, nested ? /^sova-test_\d+_[0-9a-f]+\.slice$/ : /^sova_test_\d+_[0-9a-f]+\.slice$/);
     if (!systemd) return;
     assert.ok(seen.cgroup?.endsWith(`/${nested ? `sova.slice/${seen.slice}` : seen.slice}/${unit}`), `the chat unit's ControlGroup: ${seen.cgroup}`);

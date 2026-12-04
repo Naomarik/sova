@@ -1,7 +1,7 @@
 {
   "families": {
     "overseer": {
-      "bytes": 96567,
+      "bytes": 96590,
       "tools": [
         {
           "name": "sova_attention",
@@ -1759,7 +1759,7 @@
         {
           "name": "sova_pair",
           "label": "Pair chats",
-          "description": "Pair two chats on this host so they can work together: each may send the other short notes with queue_push (a tool every ordinary chat already has), which arrive between turns as a queue batch. Neither chat gains or loses a tool, and its system prompt is unchanged. op pair {a, b, job_a, job_b}: job_a says in your words what a does (b is told it), job_b what b does (a is told it); each chat gets one introduction from you naming its partner, the partner's job, and the topic to push to. Pairing the same two again returns the existing pairing. Refused for a terminal-owned, archived, subagent, baton, project-overseer or other organization session, your own, a chat on another host, the same chat twice, or a chat already holding 10 topics. 40 notes each way, then that direction pauses until resumed. op unpair {pairing} ends it (both topics close, neither chat is told); op resume {pairing, direction?} lifts a pause; op list {session?} lists pairings in force. pair, unpair and resume are acts: only in a turn the user started, or under an approval for later or a standing rule that covers both chats. Pair only on the user's word.",
+          "description": "Pair two chats on this host so they can work together: each may send the other short notes with queue_push (a tool every ordinary chat already has), which arrive between turns as a queue batch. Neither chat gains or loses a tool, and its system prompt is unchanged. op pair {a, b, job_a, job_b}: job_a says in your words what a does (b is told it), job_b what b does (a is told it); each chat gets one introduction from you naming its partner, the partner's job, and the topic to push to. Pairing the same two again returns the existing pairing. Refused for a terminal-owned, archived, subagent, baton, project-overseer or other organization session, your own, a chat on another host, the same chat twice, or a chat already holding 10 topics. Each direction pauses at the note limit set in Settings → Overseer until resumed. op unpair {pairing} ends it (both topics close, neither chat is told); op resume {pairing, direction?} lifts a pause; op list {session?} lists pairings in force. pair, unpair and resume are acts: only in a turn the user started, or under an approval for later or a standing rule that covers both chats. Pair only on the user's word.",
           "promptSnippet": "pair two chats on this host so they can send each other notes between turns",
           "parameters": {
             "type": "object",
@@ -2989,7 +2989,7 @@
       ]
     },
     "overseer+copies": {
-      "bytes": 102352,
+      "bytes": 102375,
       "tools": [
         {
           "name": "sova_attention",
@@ -4831,7 +4831,7 @@
         {
           "name": "sova_pair",
           "label": "Pair chats",
-          "description": "Pair two chats on this host so they can work together: each may send the other short notes with queue_push (a tool every ordinary chat already has), which arrive between turns as a queue batch. Neither chat gains or loses a tool, and its system prompt is unchanged. op pair {a, b, job_a, job_b}: job_a says in your words what a does (b is told it), job_b what b does (a is told it); each chat gets one introduction from you naming its partner, the partner's job, and the topic to push to. Pairing the same two again returns the existing pairing. Refused for a terminal-owned, archived, subagent, baton, project-overseer or other organization session, your own, a chat on another host, the same chat twice, or a chat already holding 10 topics. 40 notes each way, then that direction pauses until resumed. op unpair {pairing} ends it (both topics close, neither chat is told); op resume {pairing, direction?} lifts a pause; op list {session?} lists pairings in force. pair, unpair and resume are acts: only in a turn the user started, or under an approval for later or a standing rule that covers both chats. Pair only on the user's word.",
+          "description": "Pair two chats on this host so they can work together: each may send the other short notes with queue_push (a tool every ordinary chat already has), which arrive between turns as a queue batch. Neither chat gains or loses a tool, and its system prompt is unchanged. op pair {a, b, job_a, job_b}: job_a says in your words what a does (b is told it), job_b what b does (a is told it); each chat gets one introduction from you naming its partner, the partner's job, and the topic to push to. Pairing the same two again returns the existing pairing. Refused for a terminal-owned, archived, subagent, baton, project-overseer or other organization session, your own, a chat on another host, the same chat twice, or a chat already holding 10 topics. Each direction pauses at the note limit set in Settings → Overseer until resumed. op unpair {pairing} ends it (both topics close, neither chat is told); op resume {pairing, direction?} lifts a pause; op list {session?} lists pairings in force. pair, unpair and resume are acts: only in a turn the user started, or under an approval for later or a standing rule that covers both chats. Pair only on the user's word.",
           "promptSnippet": "pair two chats on this host so they can send each other notes between turns",
           "parameters": {
             "type": "object",

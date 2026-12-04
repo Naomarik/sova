@@ -422,7 +422,8 @@
       "src/lib/project-overseer-view.test.ts",
       "server/org-envelope.ts",
       "src/lib/project-page.ts",
-      "src/lib/project-page.test.ts"
+      "src/lib/project-page.test.ts",
+      "src/design/base.css"
     ],
     "requires": [
       "§app.project-overseer/autonomy-levels",
@@ -430,8 +431,8 @@
     ],
     "agreed": {
       "by": "naomarik",
-      "at": "2026-10-22T10:01Z",
-      "source": "pi-session:4dbe354b-e46f-46a6-8617-0cedc16ff81f#4b53db3a"
+      "at": "2026-12-03T08:22Z",
+      "source": "pi-session:31f9f82a-0aee-47f8-b09f-094426566925#37df5470"
     }
   },
   "§app.project-overseer/log-verify": {

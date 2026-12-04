@@ -23,7 +23,7 @@ the top step by a glyph too, so it never rests on hue alone.
 Two list rows get one alone anyway: the session row (§app/session-list, line 3) and the
 session pane's worker row (§app.subagents-pane/worker-rows, line 1). The Agents board's rows
 (§app.insights/team-cards) and a project Sessions tab's rows (§app.project-overseer/sessions-list)
-no longer draw this ring on their facts line: their context is the arc of the title glyph, the
+draw no ring (they have no facts line): their context is the arc of the title glyph, the
 composer's waiting glyph (§chat.composer/waiting-badge), which steps, hides and words its
 reading by the same rules (no arc without a window or right after a compaction; the hover
 "Context: {n}% used, as of the last reply"). The heads borrow the same

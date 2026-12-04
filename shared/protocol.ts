@@ -4131,6 +4131,9 @@ export interface OverseerSettings {
   explorer: WorkerChoice;
   /** Resume the runs a server restart cut off (§app.overseer/auto-resume). Absent = on. */
   autoResume?: boolean;
+  /** Notes each way a pairing takes before that direction pauses (§app.overseer/pairs), 1–1,000;
+      null = Unlimited. Absent or invalid on read → DEFAULT_PAIR_NOTES (shared/overseer-limits.ts). */
+  pairNotesEachWay?: number | null;
   /** The Overseer's memory (§chat.memory/overseer): its own switch and type. Absent = no choice made: on,
       UniiChat. Written only by PUT /api/overseer/memory; a settings PUT keeps the stored one. `size`: an older
       file's, kept but ignored (the size is Settings → Memory's for the type). */
@@ -4159,7 +4162,7 @@ export interface OverseerAbilitiesInfo {
 export interface OverseerSettingsInfo {
   settings: OverseerSettings;
   /** The shipped defaults, for "Reset to Defaults". */
-  defaults: { quickActions: OverseerQuickAction[]; caps: OverseerCaps; explorer: WorkerChoice };
+  defaults: { quickActions: OverseerQuickAction[]; caps: OverseerCaps; explorer: WorkerChoice; pairNotesEachWay: number };
   /** Absolute path of overseer.json, for the screen's footnote. */
   file: string;
 }
@@ -6594,7 +6597,7 @@ export interface UpdateApplyRequest {
 // POST /api/sessions/pairs/resume { pairing, direction? } -> { pair: PairView }
 
 /** One chat of a pairing, as the page and the Overseer read it. `paused`: notes TO this chat have
-    reached the ceiling and wait for a resume. */
+    reached the limit in force and wait for a resume (never with no limit). */
 export interface PairSideView {
   sessionId: string;
   path: string;
@@ -6611,8 +6614,8 @@ export interface PairView {
   createdAt: string;
   a: PairSideView;
   b: PairSideView;
-  /** The ceiling per direction. */
-  limit: number;
+  /** The limit in force per direction: Settings' (§app.overseer/pairs); null = no limit. */
+  limit: number | null;
   endedAt?: string;
   endedWhy?: "unpaired" | "archived" | "gone";
 }

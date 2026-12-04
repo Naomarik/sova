@@ -47,4 +47,15 @@ export const QA_RULES = {
 export const qaLabel = (n: number, field: keyof typeof QA_RULES): string => `Quick action ${n}'s ${QA_RULES[field].label}`;
 
 export const NOTES_RULE: TextRule = { kind: "text", label: "Standing notes", max: NOTES_MAX };
+
+/** Notes each way a pairing takes before that direction pauses (§app.overseer/pairs), unless
+    changed in Settings; null there is Unlimited, checked apart from the rule (a blank box never is).
+    Every default of the pairing note limit (settings, defaults info, reset, ∞ off) derives from it. */
+export const DEFAULT_PAIR_NOTES = 80;
+export const PAIR_NOTES_MAX = 1000;
+export const PAIR_NOTES_LABEL = {
+  label: "Notes each way, per pairing",
+  hint: `How many notes each chat in a pairing may send the other before that direction pauses. ${DEFAULT_PAIR_NOTES} by default.`,
+};
+export const PAIR_NOTES_RULE: WholeRule = { kind: "whole", label: PAIR_NOTES_LABEL.label, min: 1, max: PAIR_NOTES_MAX };
 export const EXTRA_PROMPT_RULE: TextRule = { kind: "text", label: "Extra instructions", max: EXTRA_PROMPT_MAX };

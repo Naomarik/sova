@@ -94,6 +94,7 @@ const push = await import("./push-draft");
 const titles = await import("./session-title-settings-draft");
 const titleForm = await import("./session-title-settings-form");
 const { TITLE_RULES } = await import("../../shared/session-title-limits");
+const { PAIR_NOTES_MAX } = await import("../../shared/overseer-limits");
 const profiles = await import("./profiles-draft");
 /** The first library half's id in the Profiles draft. */
 const lib0 = (d: Json): string => Object.keys(d.library)[0]!;
@@ -264,6 +265,8 @@ const ROWS: Row[] = [
         ],
       },
       ...overseerCaps,
+      // Unlimited (null, its ∞) round-trips in its own test below.
+      "settings.pairNotesEachWay": { valid: num(7), invalid: [typed(""), typed("1e"), typed("a5"), typed("0"), typed("1.5"), num(1001)] },
       "settings.explorer.backend": { valid: "pi", with: { "settings.explorer.model": "ollama-cloud/deepseek-v4.1-flash", "settings.explorer.effort": "high" } },
       "settings.explorer.model": { valid: "zai/glm-5.3" },
       "settings.explorer.effort": { valid: "low" },
@@ -273,6 +276,7 @@ const ROWS: Row[] = [
     resets: [
       { name: "Limits", apply: overseer.resetLimits, spoil: { "settings.caps.createPerTurn": typed("") } },
       { name: "Limits, over a half-typed box", apply: overseer.resetLimits, spoil: { "settings.caps.archivesPerTurn": typed("1e") } },
+      { name: "Limits, over a bad note limit", apply: overseer.resetLimits, spoil: { "settings.pairNotesEachWay": typed("0") } },
       { name: "Quick actions", apply: overseer.resetQuickActions, spoil: { "settings.quickActions": (cur: Json) => [{ ...cur[0], label: long(41) }, ...cur.slice(1)] } },
       { name: "Idea explorer", apply: overseer.resetExplorer },
     ],
@@ -572,6 +576,7 @@ interface NumberBox {
 }
 const NUMBER_BOXES: NumberBox[] = [
   ...overseer.CAP_KEYS.map((k): NumberBox => ({ label: "Overseer", path: `settings.caps.${k}`, max: overseer.CAP_MAX, reset: "Limits" })),
+  { label: "Overseer", path: "settings.pairNotesEachWay", max: PAIR_NOTES_MAX, reset: "Limits" },
   { label: "Request limits", path: "zai", max: 999, blankOk: true },
   { label: "Request limits", path: "ollama-cloud", max: 999, blankOk: true },
   { label: "Session titles", path: "intervalMinutes", max: TITLE_RULES.intervalMinutes.max, reset: "Session titles" },
@@ -701,6 +706,33 @@ describe("Profiles: every team number inside a profile's library half", () => {
       }
     });
   }
+});
+
+// Notes each way, per pairing: its ∞ saves Unlimited (null), which reads back as null, and Limits'
+// Reset to Defaults releases it to the default.
+describe("Overseer: notes each way per pairing, Unlimited", () => {
+  test("∞ saves null, a fresh read holds null, and Reset to Defaults puts back the default", async () => {
+    resetAllDrafts();
+    const row = ROWS.find((r) => r.label === "Overseer")!;
+    await row.load();
+    const f = form("Overseer");
+    row.setDraft(patched(row.draft(), { "settings.pairNotesEachWay": null }));
+    assert.equal(f.problem(), null);
+    assert.equal(f.dirty(), true);
+    assert.equal(await f.save(), "saved");
+    assert.equal(f.error(), null);
+    f.reset();
+    await row.load();
+    assert.equal(at(row.draft(), "settings.pairNotesEachWay"), null, "a fresh read holds Unlimited");
+    const defaults = await row.defaults!();
+    row.setDraft(overseer.resetLimits(clone(row.draft()), defaults));
+    assert.equal(at(row.draft(), "settings.pairNotesEachWay"), String(defaults.pairNotesEachWay));
+    assert.equal(await f.save(), "saved");
+    f.reset();
+    await row.load();
+    assert.equal(at(row.draft(), "settings.pairNotesEachWay"), String(defaults.pairNotesEachWay), "a fresh read holds the default again");
+    f.discard();
+  });
 });
 
 // Settings → Merge Queue's staged edit is a held edit (its own confirm saves it, one commit), not a

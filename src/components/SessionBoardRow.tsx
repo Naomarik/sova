@@ -2,10 +2,10 @@
  * One session's row, the same on the Agents board and a project's Sessions tab: its glyph and title (the row's link),
  * why it needs you or its summary, the third line; its activity (tokens a minute, else when it was last active), age
  * and spend; its branches in words, with Land on the one that reads Ready to land; Session details and the ⋯ menu; then
- * its facts (model, workers, team chips). A page brings what is its own through `page`: the project page its third
+ * no facts line (workers and teams are in Session details). A page brings what is its own through `page`: the project page its third
  * line, its branches' queue reading, its Land, its ⋯ items and their notes.
  */
-import { createMemo, For, type JSX, Show } from "solid-js";
+import { createMemo, type JSX, Show } from "solid-js";
 import type { WorktreeStatus } from "../../shared/protocol";
 import {
   type BoardGroupKey,
@@ -15,12 +15,8 @@ import {
   rowStateWord,
   sameRateCell,
   spendLine,
-  teamChips,
-  workersFact,
 } from "../lib/agents-board";
 import { archiveBlockReason } from "../lib/archive-block";
-import { compactModel } from "../lib/format";
-import { agentsHref, teamKey } from "../lib/insights";
 import { hostOf } from "../lib/mesh";
 import { isFinished, isQuiet, rowLand } from "../lib/project-sessions";
 import { rowContext } from "../lib/row-context";
@@ -30,9 +26,8 @@ import type { SessionRowActions } from "../lib/session-row-actions";
 import { showSummaries } from "../lib/summary-line";
 import { summaryLineOf, summaryTitleOf } from "../lib/summary-row";
 import { localRunning } from "../lib/ui-state";
-import { capTitle } from "../lib/workers";
 import type { ActionMenuApi } from "./ActionMenu";
-import { BranchLines, createRowLand, Fact, FactsLine, QUIET_TITLE, SessionActivity, SessionLine, SessionRow, type SessionListState, SessionTitle, TitleLine } from "./SessionList";
+import { BranchLines, createRowLand, QUIET_TITLE, SessionActivity, SessionLine, SessionRow, type SessionListState, SessionTitle, TitleLine } from "./SessionList";
 import { RowMenu } from "./SessionRowMenu";
 import { sessionHref } from "./Sidebar";
 import { TitleField } from "./TitleField";
@@ -95,7 +90,6 @@ export function SessionBoardRow(props: { row: BoardRow; ctx: BoardRowCtx; group:
     props.ctx.setRenaming(null);
     if (await renameSession(s(), title)) props.ctx.onRefresh();
   };
-  const teams = createMemo(() => teamChips(r().teams));
   /** Its tokens a minute: redrawn only when the words change. */
   const rate = createMemo(() => rateCell(s(), props.ctx.rateOf(s().id), { reported: props.ctx.tokensReported, remote: hostOf(s().path) !== null }), undefined, {
     equals: sameRateCell,
@@ -116,14 +110,10 @@ export function SessionBoardRow(props: { row: BoardRow; ctx: BoardRowCtx; group:
       onLanded: () => props.ctx.onRefresh(),
     }),
   });
-  const model = () => compactModel(s().model);
-  const workers = () => workersFact(r());
   /** The activity cell's third line: what the session and its workers have spent, "$0.29 spent". */
   const spent = () => spendLine(props.ctx.spendOf(s().id));
   /** Why it needs you: in place of the summary, where the page lists it under Needs you. */
   const why = () => ((props.page ? props.page.needsYou : r().state === "needs-you") ? r().reason : null);
-  /** A finished row keeps only what may still run: its workers and its teams (its spend stays in the activity cell). */
-  const hasFacts = () => (!landed() && !!model()) || !!workers() || teams().shown.length > 0;
 
   return (
     <SessionRow
@@ -216,57 +206,6 @@ export function SessionBoardRow(props: { row: BoardRow; ctx: BoardRowCtx; group:
           </button>
           <RowMenu row={r()} ctx={props.ctx} archive={archive()} extra={props.page?.menu} />
         </>
-      }
-      facts={
-        <Show when={hasFacts()}>
-          <FactsLine>
-            <Show when={!landed() && model()}>
-              {(m) => (
-                <Fact title={s().model ?? undefined} class="board-model">
-                  {m()}
-                </Fact>
-              )}
-            </Show>
-            <Show when={workers()}>
-              {(w) => (
-                <Fact title="Workers working and workers in all, at any depth">
-                  {w().figure} <i class="psess-fl">{w().word}</i>
-                </Fact>
-              )}
-            </Show>
-            <Show when={teams().shown.length > 0}>
-              <Fact class="board-teams">
-                <For each={teams().shown}>
-                  {(t) => (
-                    <a
-                      class="chip chip-count board-team"
-                      href={agentsHref(teamKey(t))}
-                      title={t.objective ? capTitle(`${t.name}: ${t.objective}`) : t.name}
-                      onClick={(e) => {
-                        if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-                        e.preventDefault();
-                        props.ctx.onOpenAgents(s().path);
-                      }}
-                    >
-                      {t.name}
-                    </a>
-                  )}
-                </For>
-                <Show when={teams().rest > 0}>
-                  <button
-                    type="button"
-                    class="chip chip-count board-team board-team-more"
-                    aria-label={`${teams().rest} more ${teams().rest === 1 ? "team" : "teams"}: open the Agents tab of ${quoted(s().title)}`}
-                    title={`${r().teams.length} teams`}
-                    onClick={() => props.ctx.onOpenAgents(s().path)}
-                  >
-                    +{teams().rest}
-                  </button>
-                </Show>
-              </Fact>
-            </Show>
-          </FactsLine>
-        </Show>
       }
       notes={
         <>

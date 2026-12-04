@@ -15,7 +15,7 @@ import { type Redactor, serverRedactor } from "./overseer-redact";
 import { stateRoot } from "./state-root";
 import { sessionsChanged } from "./list-generation";
 import { check, problemOf } from "../shared/form-rules";
-import { CAP_KEYS, CAP_RULES, DEFAULT_CAPS, EXTRA_PROMPT_RULE, NOTES_MAX, QA_RULES, qaLabel, QUICK_ACTIONS_MAX, TOO_MANY_QUICK_ACTIONS } from "../shared/overseer-limits";
+import { CAP_KEYS, CAP_RULES, DEFAULT_CAPS, DEFAULT_PAIR_NOTES, EXTRA_PROMPT_RULE, NOTES_MAX, PAIR_NOTES_RULE, QA_RULES, qaLabel, QUICK_ACTIONS_MAX, TOO_MANY_QUICK_ACTIONS } from "../shared/overseer-limits";
 
 /**
  * The Overseer's Sova-owned files under the state root. Same store rules as web-sessions.ts:
@@ -35,7 +35,7 @@ export const overseerTurnFile = () => join(stateRoot(), "overseer-turn.json");
 /** How many previous Overseer files are kept (hidden, openable read-only). Older ones are deleted. */
 export const HISTORY_MAX = 20;
 // The limits a save checks are the form's (shared/overseer-limits.ts), refused in its words.
-export { CAP_MAX, DEFAULT_CAPS, EXTRA_PROMPT_MAX, NOTES_MAX, QUICK_ACTIONS_MAX } from "../shared/overseer-limits";
+export { CAP_MAX, DEFAULT_CAPS, DEFAULT_PAIR_NOTES, EXTRA_PROMPT_MAX, NOTES_MAX, QUICK_ACTIONS_MAX } from "../shared/overseer-limits";
 
 const THINKING_LEVELS = ["off", "minimal", "low", "medium", "high", "xhigh", "max"];
 const PROACTIVITY: readonly OverseerProactivity[] = ["off", "badge", "brief"];
@@ -89,6 +89,7 @@ export function defaultSettings(): OverseerSettings {
     quickActions: DEFAULT_QUICK_ACTIONS.map((a) => ({ ...a })),
     caps: { ...DEFAULT_CAPS },
     explorer: { ...defaultExplorer() },
+    pairNotesEachWay: DEFAULT_PAIR_NOTES,
   };
 }
 
@@ -198,6 +199,12 @@ export function parseSettings(raw: unknown, strict: boolean): OverseerSettings |
       }
     }
   }
+  if (raw.pairNotesEachWay !== undefined) {
+    const v = raw.pairNotesEachWay;
+    const r = v === null ? { ok: true as const, value: null } : check(PAIR_NOTES_RULE, typeof v === "number" ? v : null);
+    if (r.ok) out.pairNotesEachWay = r.value;
+    else if (strict) return { error: r.message };
+  }
   if (raw.explorer !== undefined) {
     const parsed = parseChoice(raw.explorer);
     // The user's rule: the explorer never runs Claude Opus 5.
@@ -274,6 +281,11 @@ export function writeOverseerSettings(settings: OverseerSettings, file = oversee
   writeAtomic(file, `${JSON.stringify(settings, null, 2)}\n`);
   return settings;
 }
+
+/** The notes each way a pairing takes (§app.overseer/pairs): Settings' value, DEFAULT_PAIR_NOTES
+    unless changed; null = no limit. Read fresh, never cached, so a save applies to the next push. */
+export const pairNotesSetting = (settings: OverseerSettings = readOverseerSettings()): number | null =>
+  settings.pairNotesEachWay === undefined ? DEFAULT_PAIR_NOTES : settings.pairNotesEachWay;
 
 /** Merge one or two fields into the stored settings (the composer's model/thinking write-back). */
 export function patchOverseerSettings(patch: Partial<Pick<OverseerSettings, "model" | "thinking">>, file = overseerSettingsFile()): OverseerSettings {

@@ -721,7 +721,15 @@ titles' resets are). Switch labels are in sentence case, like every other Settin
   ("All at default", "2 changed from default"): **Sessions created**, **Prompts to other
   sessions**, **Sessions archived**, **Ideas explored**, **Links made**, **Organization changes**,
   **Gathering sessions started** and **Extension commands run**, each hint saying what it counts,
-  "per message you send". **Reset to Defaults** puts all nine back. The Overseer composer's "3 of 10 running" opens
+  "per message you send". Below that fold, outside it, under its own small sub-heading
+  **Between paired chats**, **Notes each way** (its full name, in its error and its `∞`'s label,
+  "Notes each way, per pairing"; §app.overseer/pairs-rules): a whole number from 1
+  to 1,000, default 80, with an `∞` Unlimited button beside the box, the 44px square one a
+  project's allowances use (§app.project-overseer/limits). Pressed, it greys the box out, which
+  then reads "No limit"; a blank box is never Unlimited. Its hint: "How many notes each chat in a
+  pairing may send the other before that direction pauses. 80 by default." A save of it reaches
+  every pairing from its next note and sets no pairing's count back. **Reset to Defaults** puts
+  all nine back, and this one to 80 with `∞` released. The Overseer composer's "3 of 10 running" opens
   Settings here, the panel scrolled so Limits is at its top (the dialog's title stays in view).
 - **Quick actions**: the hint reads "The Quick Actions button in the Overseer's composer foot lists
   these. Picking one sends its prompt." One line per action: its label, its description, and
@@ -766,6 +774,12 @@ anything is sent, with the same numbers the server holds (§app.overseer/caps):
   label. The running line reads the saved limit meanwhile. A number typed back to the saved value
   ("5" over a saved 5) is no change. A limit the server's settings lack is filled from its
   default, never shown blank or red.
+- **Notes each way** (per pairing): a whole number from 1 to 1,000, or Unlimited while its `∞` is
+  pressed. Its box keeps what you typed as the nine's do; while it holds anything else and `∞`
+  isn't pressed, it is red and Save waits on "Notes each way, per pairing must be a whole number
+  from 1 to 1,000." Releasing `∞` brings back the number the box held when it was pressed, if that
+  number passed, else 80. A
+  settings file without it, or with a value a save would refuse, reads it as 80.
 - **Quick actions**: at most 12; Add Quick Action says "{n} of at most 12." beside it and is
   disabled at 12. Each needs a label and a prompt ("Quick action {n}'s label can't be empty.");
   its Label is at most 40 characters, its Description at most 120 and its Prompt at most 2,000,

@@ -205,7 +205,7 @@ strip, empty or not, so the strip never shifts under the reader.
 
 - **Which tab opens.** Every door names its own tab (the head's Session details button, the
   remote chip, and the Session details button and ⋯ item of an Agents board or project Sessions
-  tab row: Session; that ⋯'s Open Subagents, the team chips on a row's facts line and their `+{n}` chip, and `#/agents/{teamKey}` links: Agents; the composer's subagents row: Agents; the Timeline doors,
+  tab row: Session; that ⋯'s Open Subagents and `#/agents/{teamKey}` links: Agents; the composer's subagents row: Agents; the Timeline doors,
   §chat.timeline/opening-it; the head's token chip: Usage). The pane keeps the chosen tab per
   session path, in memory only. With none kept, it opens on Agents when a worker is working at
   open, else on Session, settled once at open so the tab never moves when the last worker

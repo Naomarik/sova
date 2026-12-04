@@ -119,7 +119,8 @@ about.
 - A member's view has two tabs: **Transcript**, and **Inbox**, where you read every item it got, who
   sent it, whether it's new, read or addressed, and the note it left. It's read-only: nothing you
   do there sends or marks anything.
-- The **Agents** page shows each session's teams as chips, and a chip opens that session's pane.
+- On the **Agents** page, a session's **Session details** (the info button on its row) list its
+  teams and members.
 
 Your chat can still steer any member directly, and the coordinator's view of that member's
 assignment includes what your chat sent.

@@ -323,7 +323,8 @@ stallGauge("chat processes", () => chatHandles().length);
 // then does the monitor measure that slice (its "Merge queue checks" group). Off asks nothing (Linux only).
 let checksApply: boolean | null = null;
 const checksSlice = (): string | null => {
-  if (process.platform !== "linux" || agentCpu().saved() === null) return null;
+  // The setting as this server knows it (no file read per tick).
+  if (process.platform !== "linux" || agentCpu().savedKnown() === null) return null;
   if (checksApply === null) {
     checksApply = false;
     void agentCpu().obstacle().then((why) => void (checksApply = !why), () => {});

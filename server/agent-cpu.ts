@@ -189,6 +189,8 @@ export class AgentCpu {
   private readonly ppid: () => number;
   private readonly mac: () => Pick<MacCpu, "readable" | "set" | "cores">;
   private probe: Promise<string | null> | null = null;
+  /** The saved setting as this server last read or wrote it (savedKnown); null: not read yet. */
+  private known: { max: number | null } | null = null;
   /** This process placed a hold on the agents' slices (holdAgents) that isn't lifted yet. */
   private holding = false;
   /** Changes run one at a time. */
@@ -248,6 +250,13 @@ export class AgentCpu {
   private installedService(): boolean {
     const unit = ownUnit(this.ownCgroup());
     return !!unit && SOVA_SERVICE_UNITS.includes(unit);
+  }
+
+  /** The saved setting as this server last read or wrote it, for what asks often (the Resource monitor's tick): read
+      once, then kept by every write and by matchFile. */
+  savedKnown(): number | null {
+    this.known ??= { max: this.saved() };
+    return this.known.max;
   }
 
   /** The saved ceiling in cores, or null (no file: off, the default). A file that isn't a whole number ≥ 1 counts as off, with a warning. */
@@ -381,6 +390,7 @@ export class AgentCpu {
   matchFile(): Promise<void> {
     return this.serial(async () => {
       const max = this.saved();
+      this.known = { max };
       // Off on macOS with nothing held: nothing to follow, and nothing of the limit asked.
       if (this.darwin && max === null && this.mac().cores() === null) return;
       if (await this.obstacle()) return;
@@ -461,12 +471,14 @@ export class AgentCpu {
     const file = this.file();
     if (max === null) {
       rmSync(file, { force: true });
+      this.known = { max: null };
       return;
     }
     mkdirSync(dirname(file), { recursive: true });
     const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
     writeFileSync(tmp, `${JSON.stringify({ maxCores: max }, null, 2)}\n`, { mode: 0o600 });
     renameSync(tmp, file);
+    this.known = { max };
   }
 
   private async now(slice = AGENTS_SLICE): Promise<SliceNow> {

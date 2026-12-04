@@ -163,6 +163,22 @@ describe("off: none of the limit's machinery runs", () => {
     assert.deepEqual(mac.touched(), { loads: 0, timers: 0, reads: 0, sent: 0, writes: 0 });
   });
 
+  test("the setting as the server knows it is read from the file once, then kept by every change Sova makes and by a file put back", async () => {
+    const file = cpuFile(null);
+    const p = programs({ slices: { [AGENTS_SLICE]: { weight: "20" } } });
+    const cpu = linuxCpu(p, file);
+    assert.equal(cpu.savedKnown(), null);
+    // Written behind Sova's back: not read again until Sova reads it (matchFile, a refused card putting it back).
+    writeFileSync(file, JSON.stringify({ maxCores: 3 }));
+    assert.equal(cpu.savedKnown(), null);
+    await cpu.matchFile();
+    assert.equal(cpu.savedKnown(), 3);
+    await cpu.set(5);
+    assert.equal(cpu.savedKnown(), 5);
+    await cpu.set(null);
+    assert.equal(cpu.savedKnown(), null);
+  });
+
   test("a server's stop: no hold to lift, nothing to continue, nothing asked", async () => {
     const p = programs();
     await linuxCpu(p, cpuFile(null)).releaseAgents();

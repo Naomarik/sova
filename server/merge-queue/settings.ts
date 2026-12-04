@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { effectiveModel, type ModelCheck, readModels } from "./models";
 import { QueueStore } from "./store";
 import { landHowSetting } from "./strategy";
+import { scanSetting } from "./scan-level";
 // reviewKitDirAt and projectPlaybookRel read the old place too. Temporary (migrations/manifest.json: playbook-config-old-place).
 import { reviewKitDirAt } from "./settings-edit";
 
@@ -63,6 +64,9 @@ export interface SettingsInput {
   /** The main checkout's copy of that playbook isn't the target's (playbookDiffers). */
   projectPlaybookDiffers?: boolean;
   names: { setUp: boolean; count: number };
+  /** The private names and secrets scan (scan-level.ts scanSetting). Absent: read from the definition alone (no
+   *  computer's choice known). */
+  scan?: MergeQueueSettings["landing"]["scan"];
   models: { review: EffectiveModel; thread: EffectiveModel };
   projectFileDiffers: boolean;
   editBlocked?: string;
@@ -92,7 +96,7 @@ export function buildSettings(a: SettingsInput): MergeQueueSettings {
     projectFileDiffers: a.projectFileDiffers,
     ...(a.editBlocked ? { editBlocked: a.editBlocked } : {}),
     ...(a.pendingSave ? { pendingSave: structuredClone(a.pendingSave) } : {}),
-    landing: { target: a.target, push: typeof m?.push === "boolean" ? m.push : null, names: { ...a.names } },
+    landing: { target: a.target, push: typeof m?.push === "boolean" ? m.push : null, names: { ...a.names }, scan: a.scan ? { ...a.scan } : m?.scan && m.scan !== "names-and-secrets" ? { effective: m.scan, from: "project", project: m.scan } : { effective: "names-and-secrets", from: "default" } },
     checks: { mode: a.checks, list },
     reuse: m?.reuse !== false,
     deleteBranches: m?.deleteBranches === true,
@@ -171,6 +175,7 @@ export async function bareSettings(root: string, d: BareSettingsDeps): Promise<M
     projectPlaybook: playbook,
     ...(playbook ? { projectPlaybookDiffers: await playbookDiffers(d.git, root, s.head) } : {}),
     names: { setUp: names.exists, count },
+    scan: scanSetting(def?.merge?.scan, store.dir),
     models: { review: await effectiveModel(picks.review, d.modelCheck), thread: await effectiveModel(picks.thread, d.modelCheck) },
     projectFileDiffers: (shown.code === 0 ? shown.stdout : null) !== local,
     fixed: fixedValues(root),

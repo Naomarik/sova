@@ -69,6 +69,8 @@ import { canLand, checkoutOf, dirtyWhy, firstParents, landTip, pushTip } from ".
 import { recordLandedDrafts } from "./landed-drafts";
 import { allowedKeys, allowFileOf, allowMatches, factsOf, hitLines, namesListEmpty, openHits, scanPlanned } from "./names-step";
 import { scanPublication, thingsThatLook } from "./publish-scan";
+import { scanLevelOf, scanSetting, scans, scansNames, writeScanOverride } from "./scan-level";
+import type { ScanLevel } from "../../shared/merge-queue-settings";
 import { type MergeNoticeKind, nothingToLandWords } from "./notices";
 import { sanityCheck } from "./conflicts";
 import { cleanChoices, fingerprintOf, isRuling, resolveVerdict, RULING_TEXT_MAX, RULING_WAIT_MS, type Ruling, sendBackText } from "./rulings";
@@ -952,7 +954,10 @@ export class ProjectQueue {
   private async publishFields(v: MergeQueueView, thread: MergeQueueView["thread"] | null, def: ProjectDef | null): Promise<Partial<MergeQueueView>> {
     const out: Partial<MergeQueueView> = {};
     if (this.q.heads.pushScan) v.heads.pushScan = structuredClone(this.q.heads.pushScan);
-    if (def?.merge?.push !== false && (await this.hasRemote(remoteOf(def)))) {
+    const level = this.scanLevel(def);
+    if (level !== "names-and-secrets") out.scan = level;
+    // Secrets only or off: nothing waits for the names interview, so the view says nothing of it.
+    if (scansNames(level) && def?.merge?.push !== false && (await this.hasRemote(remoteOf(def)))) {
       const n = this.names();
       out.names = !n.exists ? "unanswered" : namesListEmpty(n.file) ? "none" : "answered";
     }
@@ -1216,6 +1221,7 @@ export class ProjectQueue {
       projectPlaybook: existsSync(join(this.root, projectPlaybookRel(this.root), "PLAYBOOK.md")),
       projectPlaybookDiffers: await playbookDiffers(this.git, this.root, head),
       names: { setUp: namesOf.exists, count },
+      scan: scanSetting(d.def?.merge?.scan, this.store.dir),
       models: { review: await effectiveModel(picks.review, check), thread: await effectiveModel(picks.thread, check) },
       projectFileDiffers: file.differs,
       ...(file.blocked ? { editBlocked: file.blocked } : {}),
@@ -2830,9 +2836,16 @@ export class ProjectQueue {
   private async scanInput(e: Entry, def: ProjectDef | null): Promise<Pick<RunInput, "scan">> {
     if (e.release) return {};
     const hasRemote = await this.hasRemote(remoteOf(def));
-    if (!scanPlanned({ def, how: approvalHow(e.approval), hasRemote }).run) return {};
+    const plan = scanPlanned({ def, how: approvalHow(e.approval), hasRemote, level: this.scanLevel(def) });
+    if (!plan.run) return {};
     const names = this.names();
-    return { scan: { ...(names.exists ? { namesFile: names.file } : {}), allowFile: allowFileOf(this.store.dir) } };
+    return { scan: { ...(names.exists && !plan.secretsOnly ? { namesFile: names.file } : {}), allowFile: allowFileOf(this.store.dir), ...(plan.secretsOnly ? { secretsOnly: true as const } : {}) } };
+  }
+
+  /** The project's "Scan for private names and secrets" setting in effect now (scan-level.ts): this computer's choice
+   *  ?? the target's `merge.scan` ?? names and secrets. Read when a run plans and before each push or publication. */
+  scanLevel(def: ProjectDef | null): ScanLevel {
+    return scanLevelOf(def?.merge?.scan, this.store.dir);
   }
 
   /** A tested tip with hits: it waits for the user (Allow / Send Back / Ask the Merge Thread); the line moves on. */
@@ -3714,6 +3727,8 @@ export class ProjectQueue {
           picks: [],
           review: false,
           tryOnly: true,
+          // The project's own leak checks follow the scan setting here too (the target's file and this computer's).
+          scanLevel: this.scanLevel((await this.declared()).def),
           signal: ac.signal,
           awaitReview: () => Promise.reject(new Error("no review in a try")),
         };
@@ -4119,6 +4134,8 @@ export class ProjectQueue {
       review: false,
       tryOnly: true,
       trialOf: label,
+      // The scan setting in force (the target's file and this computer's), never the proposal's own.
+      scanLevel: this.scanLevel((await this.declared()).def),
       ...(draftsDir ? { draftsDir } : draftsFromCommit ? { draftsFromCommit: true as const } : {}),
       ...(onTarget && head ? { trialTarget: { def: onTarget, head } } : {}),
       ...(releaseRun.length ? { releaseChecks: releaseRun } : {}),
@@ -4568,12 +4585,13 @@ export class ProjectQueue {
       }
       const how = approvalHow(e.approval);
       const hasRemote = await this.hasRemote(remoteOf(def));
-      const scan = e.release ? ({ run: false, why: "a release's own commit: its publication is checked by the release" } as const) : scanPlanned({ def, how, hasRemote });
+      const level = this.scanLevel(def);
+      const scan = e.release ? ({ run: false, why: "a release's own commit: its publication is checked by the release" } as const) : scanPlanned({ def, how, hasRemote, level });
       const push: PlanFacts["push"] =
         def?.merge?.push === false ? { will: "skip", why: "this project doesn't push from the queue" }
         : !hasRemote ? { will: "skip", why: "no remote to push to" }
         : this.q.release ? { will: "if", why: `held while ${this.holdWords()}` }
-        : !this.names().exists ? { will: "if", why: "held until the private names interview is answered" }
+        : scansNames(level) && !this.names().exists ? { will: "if", why: "held until the private names interview is answered" }
         : { will: "run" };
       const shapes = tree ? await treeShapes(this.root, tree) : { submodules: false, lfs: false };
       const releaseChecks = e.release && e.releaseKind === "release" && this.q.release?.id === e.release && this.q.release.checks?.length ? structuredClone(this.q.release.checks) : undefined;
@@ -4595,6 +4613,7 @@ export class ProjectQueue {
         how,
         ...(squashes(def, { entry: e, ...(this.tagOnly(e, base) ? { tryOnly: true as const } : {}), ...(releaseChecks ? { releaseChecks } : {}) }) ? { squash: true } : {}),
         scan,
+        ...(level !== "names-and-secrets" ? { scanLevel: level } : {}),
         push,
         ...(shapes.submodules ? { submodules: true } : {}),
         ...(shapes.lfs ? { lfs: true } : {}),
@@ -4682,6 +4701,8 @@ export class ProjectQueue {
       ...(this.names().exists ? { namesFile: this.names().file } : {}),
       // §app.merge-queue/names-step: a landing that pushes ends its run with "Private names and secrets".
       ...(await this.scanInput(e, d.def)),
+      // The project's own leak checks hear the scan setting too (SOVA_LEAK_SCAN).
+      scanLevel: this.scanLevel(d.def),
       review: d.review && !e.approval.withoutReview,
       // An empty merge copy when Clean Run asked for one, or the weekly one is due (clean-run.ts).
       ...(clean ? { clean } : {}),
@@ -5353,7 +5374,8 @@ export class ProjectQueue {
 
   private async publishCtx(how: RequestHow): Promise<import("./strategy-run").PublishCtx> {
     const names = this.names();
-    return { git: this.git, root: this.root, target: this.q.target, namesFile: names.exists ? names.file : undefined, allowFile: allowFileOf(this.store.dir), holdFile: join(this.store.dir, "push-hold"), host: how === "push-branch" ? null : await this.hosting(), remote: await this.remoteName() };
+    const level = this.scanLevel((await this.declared()).def);
+    return { git: this.git, root: this.root, target: this.q.target, namesFile: names.exists ? names.file : undefined, allowFile: allowFileOf(this.store.dir), holdFile: join(this.store.dir, "push-hold"), host: how === "push-branch" ? null : await this.hosting(), remote: await this.remoteName(), ...(level !== "names-and-secrets" ? { scan: level } : {}) };
   }
 
   /** A passed run on a request or push project (the entry is `checking`): its request's text drafted for the user's
@@ -5639,6 +5661,30 @@ export class ProjectQueue {
     return this.saveSettings({ land: how }) as Promise<{ state: "saved"; commit?: string } | { state: "waiting"; release?: string }>;
   }
 
+  /** The private names and secrets scan (scan-level.ts), saved on this computer (wins over the project file; no commit)
+   *  or in the project file (through the settings save path). The user's own click only (scan-routes.ts). It applies
+   *  from the next run, push and publication: nothing already held is released. */
+  setScan(level: ScanLevel, where: "project" | "computer"): Promise<{ state: "saved" } | MergeSettingsSaveResult> {
+    if (where === "computer") {
+      return this.serial(async () => {
+        writeScanOverride(this.store.dir, level, this.iso());
+        this.settingsChanged();
+        this.log(`scan for private names and secrets: ${level} on this computer`);
+        return { state: "saved" as const };
+      });
+    }
+    return this.saveSettings({ scan: level });
+  }
+
+  /** Clear this computer's scan choice: the project file's (or the default) applies again. */
+  clearScanOverride(): Promise<void> {
+    return this.serial(async () => {
+      writeScanOverride(this.store.dir, null);
+      this.settingsChanged();
+      this.log("scan for private names and secrets: this computer's choice cleared");
+    });
+  }
+
   clearLandHowOverride(): Promise<void> {
     return this.serial(async () => {
       this.refuseHowChangeWhileHeld();
@@ -5708,18 +5754,31 @@ export class ProjectQueue {
     return this.store.namesFileOf(this.deps.legacyNames);
   }
 
-  /** Push the target at `tip` (after a landing, or on resume/retry for one held back). `e`: the landing it is for. */
-  private async push(tip: string, def: ProjectDef | null, e?: Entry): Promise<void> {
+  /** Push the target at `tip` (after a landing, or on resume/retry for one held back). `e`: the landing it is for.
+   *  `retry`: the user's Retry (or a resume) of a held push, never a landing's own. */
+  private async push(tip: string, def: ProjectDef | null, e?: Entry, o: { retry?: boolean } = {}): Promise<void> {
     const names = this.names();
     let p: Awaited<ReturnType<typeof pushTip>>;
     const remote = remoteOf(def);
     const origin = await this.hasRemote(remote);
+    // The project's scan setting, read at this push (scan-level.ts): secrets only waits for no names interview; off
+    // pushes unscanned.
+    const level = this.scanLevel(def);
     if (this.q.release && def?.merge?.push !== false && origin) {
       p = { state: "not-pushed", why: `held: ${this.holdWords()}` };
-    } else if (!names.exists && def?.merge?.push !== false && origin) {
+    } else if (level !== "names-and-secrets" && this.q.heads.pushScan && def?.merge?.push !== false && origin) {
+      // A push the scan already held (a hit, or a scan that couldn't look) stays held under every setting until it is
+      // answered: every later push carries those commits, and a lowered setting alone never lets them out. A landing's
+      // push leaves it held as it is; Retry answers it with the full scan it was held under (names and secrets over
+      // what the remote lacks): clean, the hold goes and it pushes; a hit or an error again, it stays held, told once.
+      const held = this.q.heads.pushScan;
+      p = o.retry
+        ? await pushTip(this.git, this.root, this.q.target, tip, { landed: new Set(this.q.landed), holdFile: join(this.store.dir, "push-hold"), remote, scan: (at: string | null, to: string) => this.scanBeforePush(remote, at, to, "names-and-secrets") })
+        : { state: "not-pushed", why: this.q.heads.pushWhy ?? (held.state === "hits" ? `the scan before pushing found ${thingsThatLook(held.hits?.length)} private` : `the scan before pushing couldn't look (${held.why ?? "unknown"})`), scan: held };
+    } else if (scansNames(level) && !names.exists && def?.merge?.push !== false && origin) {
       p = { state: "not-pushed", why: PUSH_HELD_NAMES };
       if (e) this.wake("names", e, undefined, { namesFile: names.file });
-    } else p = await pushTip(this.git, this.root, this.q.target, tip, { landed: new Set(this.q.landed), ...(def?.merge?.push === false ? { push: false } : {}), holdFile: join(this.store.dir, "push-hold"), remote, scan: (at, to) => this.scanBeforePush(remote, at, to) });
+    } else p = await pushTip(this.git, this.root, this.q.target, tip, { landed: new Set(this.q.landed), ...(def?.merge?.push === false ? { push: false } : {}), holdFile: join(this.store.dir, "push-hold"), remote, ...(scans(level) ? { scan: (at: string | null, to: string) => this.scanBeforePush(remote, at, to, level) } : {}) });
     if (p.state === "not-pushed" && p.scan) {
       // §app.merge-queue/names-step: the landings are in, their push waits for the user (Allow on the tab).
       const first = !this.q.heads.pushScan;
@@ -5755,9 +5814,9 @@ export class ProjectQueue {
 
   /** The scan right before a push: what the remote lacks (`<remote>..<tip>`), fail-closed. A remote without the branch
    *  yet: everything the push would publish, every commit no ref of that remote holds (too many to read: held). */
-  private async scanBeforePush(name: string, remote: string | null, tip: string): Promise<null | { why: string; facts?: ScanFacts }> {
+  private async scanBeforePush(name: string, remote: string | null, tip: string, level: ScanLevel = "names-and-secrets"): Promise<null | { why: string; facts?: ScanFacts }> {
     const range = remote ? `${remote}..${tip}` : [tip, "--not", `--remotes=${name}`];
-    const r = await scanPublication(this.git, { repo: this.root, range, namesFile: this.names().file, allowed: allowedKeys(allowFileOf(this.store.dir)) });
+    const r = await scanPublication(this.git, { repo: this.root, range, namesFile: this.names().file, ...(level === "secrets-only" ? { secretsOnly: true } : {}), allowed: allowedKeys(allowFileOf(this.store.dir)) });
     if (r.ok) return null;
     // Hits, or a scan that couldn't look (fail-closed): either holds the push, and the user is told.
     return { why: r.why, facts: factsOf(r) };
@@ -5768,7 +5827,7 @@ export class ProjectQueue {
     if (!this.q.heads.pushWhy) return;
     const head = await this.targetHead();
     if (!head || !this.q.landed.includes(head)) return;
-    await this.push(head, (await this.declared()).def);
+    await this.push(head, (await this.declared()).def, undefined, { retry: true });
   }
 
   private wake(
@@ -6009,7 +6068,7 @@ export class ProjectQueue {
       await this.mustLandLocally();
       const def = (await this.declared()).def;
       const pushes = def?.merge?.push !== false && (await hasOrigin(this.git, this.root, remoteOf(def)));
-      if (pushes && !this.names().exists) throw new MergeFailure("invalid-request", PUSH_HELD_NAMES);
+      if (pushes && scansNames(this.scanLevel(def)) && !this.names().exists) throw new MergeFailure("invalid-request", PUSH_HELD_NAMES);
       const r = await publishGit(this.git, { root: this.root, target: this.q.target, commit: p.commit, tag: p.tag, channels: p.channels, message: p.notes, push: pushes, landed: new Set(this.q.landed), remote: remoteOf(def) });
       if (!r.ok) {
         this.log(`publish of ${p.tag} failed: ${r.why}`);

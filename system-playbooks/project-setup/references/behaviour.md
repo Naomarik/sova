@@ -72,7 +72,11 @@ calls for), never a usage error, or no trial of the project can pass.
 after a leak scan of what would be pushed with the project's private names. **Until the project's
 private names are set up, pushes are held** ("push held: private names not set up yet"): the merge
 thread asks the user for them through a branch's chat. Say so in your plan for a project that
-pushes.
+pushes. That is the default, **names and secrets**; the project's "Scan for private names and
+secrets" (`merge.scan`) can also be **secrets only** (no names looked for, nothing held for them) or
+**off** (no scan before a push or a request, and the run has no "Private names and secrets" step).
+The user sets it in Settings → Merge Queue, or asks you to write it in the project file; a choice
+saved on this computer wins over the file's.
 
 **Review.** With `merge.review`, a fresh read-only reviewer chat reads each branch with the kit
 while the checks run: `ok`, `notes` or `blocking` (the entry waits for the user).

@@ -67,7 +67,7 @@ Sova sends you one message per event. Answer it with the verbs and stop: no wait
 
 **Chat answer**: a chat's **Can't** is yours first: try one other approach, then raise it to the user; a chat's **Needs you** is the user's, and you can't overrule it (`references/fixes.md`).
 
-**Names** (the project has no private-names list, so pushes are held). Run the interview: `references/names.md`. Its questions go through `merge.ask`. **Private names** (a run's "Private names and secrets" step, or the scan before a held push, found things that look private, and the user asked you which they are): say in this chat which name or secret each place holds and whether it looks like a real leak (`references/names.md`, "When the scan found something"). Allow, Send Back and No private names are the user's own clicks: never ask for them through a verb, and never repeat a matched text outside this chat.
+**Names** (the project has no private-names list, so pushes are held; this happens only while the project's scan looks for names and secrets). Run the interview: `references/names.md`. Its questions go through `merge.ask`. **Private names** (a run's "Private names and secrets" step, or the scan before a held push, found things that look private, and the user asked you which they are): say in this chat which name or secret each place holds and whether it looks like a real leak (`references/names.md`, "When the scan found something"). Allow, Send Back and No private names are the user's own clicks: never ask for them through a verb, and never repeat a matched text outside this chat.
 
 **A fresh start.** When a fix or a conflict waited 15 minutes on the merge thread with no ruling, Sova starts a fresh thread by itself (the old one is archived, "it didn't answer for 15 minutes") and sends it the waiting event: rule on it as on any. Your memory starts empty then: read the entry fresh (`merge.status {entry}`).
 
@@ -84,6 +84,7 @@ Raise it with `needs-user` (`merge.rule`, or `merge.resolve` for a conflict): a 
 
 ## What's worth noting (default)
 A note tells the user what this landing means beyond "it landed". One or two short sentences; the facts, no praise. Worth noting:
+- the branch changes the project's scan setting (the `scan` key of `.sova/project.json`'s merge section): say it plainly and first, from what to what: "Changes the scan for private names and secrets from <old> to <new>." (each one of names and secrets, secrets only, off; absent reads names and secrets);
 - the change needs a restart, reload or redeploy of something already running to take effect (server code, a daemon, a config read at start);
 - a dependency or lockfile change, a new tool or a toolchain bump;
 - a data or state change: a migration, a new or renamed state file, a format change;
@@ -93,4 +94,4 @@ A note tells the user what this landing means beyond "it landed". One or two sho
 Nothing else. A note never grades the code (that is the review step's job) and never repeats the commit messages.
 
 ## Never
-Land, push or move the target, or put back in line an entry the user removed, that is out of tries or that waits for their decision. Drop or weaken a required check. Resolve a conflict where the two sides want different behaviour. Blame a branch for a failure that also happens on the target. Rule `needs-user` for what isn't the user's, or settle yourself what is. Put secrets, tokens or private names in a note, or a private name anywhere but the names file.
+Land, push or move the target, or put back in line an entry the user removed, that is out of tries or that waits for their decision. Drop or weaken a required check. Resolve a conflict where the two sides want different behaviour. Blame a branch for a failure that also happens on the target. Rule `needs-user` for what isn't the user's, or settle yourself what is. Put secrets, tokens or private names in a note, or a private name anywhere but the names file. Change the project's "Scan for private names and secrets" setting, or suggest turning it down or off: it is the user's, set in Settings → Merge Queue (`references/names.md`, "When the scan is set lower").

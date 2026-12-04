@@ -50,6 +50,9 @@ export interface SetupMapDeps {
   /** Where the private names interview stands for this project (the queue's names file). */
   namesOf(root: string): Promise<NamesState | null>;
   setupChat(projectId: string): Promise<SetupChatFacts | null>;
+  /** The scan setting on this computer for the main branch's `merge.scan` (scan-level.ts scanSetting); absent or null:
+   *  not known here (no queue records). */
+  scanHere?(root: string, projectScan: unknown): Promise<import("../../shared/merge-queue-settings").ScanSetting | null>;
   /** The review kit's declaration in a folder (server/merge-queue/review-kit.ts readKitDecl); absent: none read. */
   kitDecl?(dir: string): Promise<{ decl: Omit<SetupReview, "kit" | "fixes" | "problem">; problems: string[] }>;
 }
@@ -204,6 +207,7 @@ export async function readSetupMap(projectId: string, deps: SetupMapDeps): Promi
   if (proposal && proposal.hash === main.hash && !proposal.problem) proposal = null;
   const history = await readSetupHistory(projectId, deps, 50).catch(() => null);
   const current = history?.versions[0];
+  const scanHere = (await deps.scanHere?.(root, main.scan).catch(() => null)) ?? null;
   return {
     main,
     proposal,
@@ -211,6 +215,7 @@ export async function readSetupMap(projectId: string, deps: SetupMapDeps): Promi
     changes: proposal ? setupChanges(main, proposal) : [],
     ...(proposal && read?.behind ? { behind: read.behind } : {}),
     ...(current && current.hash === main.hash ? { version: { n: current.n, at: current.at, earlier: current.n - 1 } } : {}),
+    ...(scanHere ? { scanHere } : {}),
   };
 }
 
@@ -299,6 +304,11 @@ export function registerLiveSetupMapRoutes(app: Hono<any>): void {
       } catch {
         return "unanswered";
       }
+    },
+    // This computer's choice is a file beside the queue's records: read with no queue loaded (nothing is written).
+    async scanHere(root, projectScan) {
+      const [{ projectKey }, { stateRoot }, { scanSetting }] = await Promise.all([import("./store"), import("../state-root"), import("./scan-level")]);
+      return scanSetting(projectScan, join(stateRoot(), "merge-queue", projectKey(root)));
     },
     async setupChat(id) {
       const { setupRecordOf } = await import("../projects/setup-chat");

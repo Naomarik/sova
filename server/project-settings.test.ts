@@ -250,6 +250,17 @@ describe("file changes: a card, a Sova-owned ref, and Apply on the branch", asyn
     assert.equal(sh(dir, "rev-parse", "HEAD"), head);
   });
 
+  test("a card carrying the whole project file never changes the private names and secrets scan; one that keeps it is a card as any", async () => {
+    const head = sh(dir, "rev-parse", "HEAD");
+    const { SCAN_NOT_HERE } = await import("./merge-queue/settings-edit");
+    for (const scan of ["off", "secrets-only"])
+      await assert.rejects(() => run(pid, true, { op: "propose", why: "x", edits: [{ setting: "services", file: { version: 1, merge: { scan } } }] }), (e: Error) => e.message.includes(SCAN_NOT_HERE), scan);
+    assert.equal(sh(dir, "rev-parse", "HEAD"), head);
+    const kept = await run(pid, true, { op: "propose", why: "x", edits: [{ setting: "services", file: { version: 1, merge: { scan: "names-and-secrets" } } }] });
+    assert.ok(kept.details.card, "the default is no change of the scan");
+    await post(app(), `/api/projects/${pid}/settings/cards/${kept.details.card.id}/withdraw`, {});
+  });
+
   test("only settings files: the allowlist", () => {
     for (const ok of [".sova/project.json", ".sova/offers.json", ".sova/profiles/a.json", ".sova/playbooks/x/PLAYBOOK.md", ".sova/minor-modes/m/MODE.md"]) assert.ok(settings.isSettingsPath(ok), ok);
     for (const no of ["src/a.ts", ".sova/spec/manifest.json", ".sova/project.json/x", ".sova/profiles/../../x", "AGENTS.md"]) assert.ok(!settings.isSettingsPath(no), no);

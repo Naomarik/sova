@@ -13,9 +13,9 @@ up here. `server/commands-inventory.test.ts` holds all of it, exact both ways. T
 
 | What | Count |
 | --- | ---: |
-| Routes registered | 722 |
-| Routes a catalogue entry points at | 252 |
-| Catalogue entries | 326 |
+| Routes registered | 724 |
+| Routes a catalogue entry points at | 254 |
+| Catalogue entries | 328 |
 | Class: Peer protocol | 54 |
 | Class: Auth | 8 |
 | Class: Share pages | 0 |
@@ -233,6 +233,8 @@ up here. `server/commands-inventory.test.ts` holds all of it, exact both ways. T
 | `project.merge-queue.request.publish` | Publish Request | changes | `POST /api/merge-queue/entries/:id/publish` | admin |
 | `project.merge-queue.land-how.set` | Change How It Lands | changes | `PUT /api/merge-queue/projects/:project/land-how` | admin |
 | `project.merge-queue.land-how.clear` | Clear This Computer's Choice | changes | `DELETE /api/merge-queue/projects/:project/land-how/override` | admin |
+| `project.merge-queue.scan.set` | Change the Private Names and Secrets Scan | changes | `PUT /api/merge-queue/projects/:project/scan` | admin |
+| `project.merge-queue.scan.clear` | Clear This Computer's Scan Choice | changes | `DELETE /api/merge-queue/projects/:project/scan/override` | admin |
 | `project.merge-queue.branch-summary.retry` | Try Again | changes | `POST /api/merge-queue/projects/:project/branch-summary` | admin |
 | `project.merge-queue.landing-summary` | Show Landings | looks | `GET /api/merge-queue/landing-summary` | sessions |
 | `project.merge-queue.run-logs` | Show Run Logs Size | looks | `GET /api/merge-queue/run-logs` | sessions |
@@ -1023,6 +1025,8 @@ Approving a schedule or a draft spec, the Overseer's permits and their revoke: a
 | `PUT /api/merge-queue/projects/:project/land-how` | admin | `project.merge-queue.land-how.set` |
 | `DELETE /api/merge-queue/projects/:project/land-how/override` | admin | `project.merge-queue.land-how.clear` |
 | `PUT /api/merge-queue/projects/:project/models` | admin | `project.merge-queue.models.set` |
+| `PUT /api/merge-queue/projects/:project/scan` | admin | `project.merge-queue.scan.set` |
+| `DELETE /api/merge-queue/projects/:project/scan/override` | admin | `project.merge-queue.scan.clear` |
 | `GET /api/merge-queue/projects/:project/settings` | sessions | `project.merge-queue.settings.get` |
 | `POST /api/merge-queue/projects/:project/settings` | admin | `project.merge-queue.settings.save` |
 | `DELETE /api/merge-queue/projects/:project/settings/pending` | admin | `project.merge-queue.settings.cancel` |

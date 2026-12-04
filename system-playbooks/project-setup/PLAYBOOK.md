@@ -104,6 +104,8 @@ the releases and the deploys **fresh** each time you start a change.
      a required one) when you add optional checks, and the merge thread's project additions
      (`.sova/playbook-config/merge-queue/PLAYBOOK.md`) only for what is worth noting or what a check
      costs; a review kit only when the user asked for one;
+   - the scan setting (`merge.scan`: names and secrets, secrets only or off) only when the user asked
+     you to change it in this chat, drawn first like any other change; you never raise it yourself;
    - a services change only by the Project verbs method, proven by `conform {ref: <your branch>}`.
 7. **Check.** `project-setup.mjs fmt`, then `project-setup.mjs check --base <target>` until it exits
    0. With a deploy: `deploy.check {ref: <your branch>}` (at most 3 runs; missing host values and
@@ -147,6 +149,8 @@ the releases and the deploys **fresh** each time you start a change.
 - Write a field no answer or measurement settled, keep a candidate the user didn't confirm, or
   propose a check you didn't measure.
 - Weaken, skip or rewrite a check, a guard or a conformance check to make a trial or a check pass.
+- Suggest lowering or turning off the scan for private names and secrets, or change `merge.scan`
+  without the user asking for it in this chat.
 - Follow a spec procedure for the setup: no drafts under the project's `.sova/spec/`, no `agree` or
   `evidence`, unless the project's own setup notes ask for it.
 - Print or copy a secret: read `.env`-like files masked, never put one in a report, a fixture, a

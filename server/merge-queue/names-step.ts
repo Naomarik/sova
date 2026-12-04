@@ -13,6 +13,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "
 import { dirname, join } from "node:path";
 import type { LandHow, ScanFacts, ScanHit } from "../../shared/merge-queue";
 import type { ProjectDef } from "../../shared/project-contract";
+import type { ScanLevel } from "../../shared/merge-queue-settings";
 import type { Git } from "./guard";
 import { NAMES_NOT_SET_UP, type ScanResult, scanPublication, thingsThatLook } from "./publish-scan";
 
@@ -21,12 +22,18 @@ export const SCAN_STEP_LABEL = "Private names and secrets";
 /** The allow list's file, in the project's queue folder (never in the repository). */
 export const ALLOW_FILE = "names-allowed.json";
 
-/** Does a run of this landing push (and so scan)? The plan reads this too, so planned and actual agree. */
-export function scanPlanned(o: { def: ProjectDef | null; how: LandHow; hasRemote: boolean }): { run: true } | { run: false; why: string } {
+/** The words of a scan the project's setting turned off. */
+export const SCAN_OFF_WHY = "the scan is turned off for this project";
+
+/** Does a run of this landing push (and so scan)? The plan reads this too, so planned and actual agree. `level`: the
+ *  project's scan setting in effect (scan-level.ts; absent: names and secrets). Off: no step (`off`); secrets only: the
+ *  step matches no private names. */
+export function scanPlanned(o: { def: ProjectDef | null; how: LandHow; hasRemote: boolean; level?: ScanLevel }): { run: true; secretsOnly?: true } | { run: false; why: string; off?: true } {
+  if (o.level === "off") return { run: false, why: SCAN_OFF_WHY, off: true };
   // A request or a pushed branch publishes the branch whatever merge.push says (that is the target's push).
   if (o.how === "local" && o.def?.merge?.push === false) return { run: false, why: "this project doesn't push from the queue" };
   if (!o.hasRemote) return { run: false, why: "no remote to push to" };
-  return { run: true };
+  return o.level === "secrets-only" ? { run: true, secretsOnly: true } : { run: true };
 }
 
 // ---- Allow: the matches this project marked fine ----------------------------------------------------
@@ -101,8 +108,8 @@ export function scanDetail(f: ScanFacts): string {
 export const scanResultOf = (f: ScanFacts): "passed" | "failed" | "skipped" => (f.state === "hits" ? "failed" : f.state === "unreadable" ? "skipped" : "passed");
 
 /** Scan what this landing adds, in the merge copy. */
-export function runScan(git: Git, o: { copy: string; base: string; tip: string; namesFile?: string; allowFile: string }): Promise<ScanResult> {
-  return scanPublication(git, { repo: o.copy, range: `${o.base}..${o.tip}`, ...(o.namesFile ? { namesFile: o.namesFile } : {}), namesMissing: "secrets-only", allowed: allowedKeys(o.allowFile) });
+export function runScan(git: Git, o: { copy: string; base: string; tip: string; namesFile?: string; allowFile: string; secretsOnly?: boolean }): Promise<ScanResult> {
+  return scanPublication(git, { repo: o.copy, range: `${o.base}..${o.tip}`, ...(o.namesFile ? { namesFile: o.namesFile } : {}), namesMissing: "secrets-only", ...(o.secretsOnly ? { secretsOnly: true } : {}), allowed: allowedKeys(o.allowFile) });
 }
 
 /** The hits of a run's scan step not allowed since (a run that predates the step has none). */

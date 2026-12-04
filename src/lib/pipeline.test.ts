@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { parseDefinition } from "../../shared/project-contract";
 import { setupMapOf, type SetupFacts } from "../../shared/merge-queue-setup-map";
 import type { MergeRun } from "../../shared/merge-queue";
-import { attemptsOf, planRows, queueStages, type QueueEvent } from "./pipeline";
+import { attemptsOf, planRows, queueStages, scanLevelOf, type QueueEvent } from "./pipeline";
 import { pipelineHref, PIPELINE_VIEWS, projectsRouteFromHash, type PipelineScope } from "./projects-route";
 
 test("every view of each scope, with and without an item, reads back as the same place", () => {
@@ -51,6 +51,43 @@ test("the private names step is in the pipeline exactly when the project pushes,
     }
   }
   assert.equal(queueStages(mapOf({ checks }, { names: "none" })).find((x) => x.id === "names")?.warn, undefined);
+});
+
+test("the scan's stage: absent while the scan is off, secrets-only words and no names wait, else as before", () => {
+  const levels = ["names-and-secrets", "secrets-only", "off"] as const;
+  for (const names of ["unanswered", "answered", "none"] as const) {
+    for (const level of levels) {
+      const s = queueStages(mapOf({ checks }, { names }), null, level);
+      const stage = s.find((x) => x.id === "names");
+      assert.equal(!!stage, level !== "off", `${names} ${level}`);
+      // The push stage stays either way: only the scan's own step goes.
+      assert.ok(s.find((x) => x.id === "push"), `${names} ${level}: push`);
+      if (!stage) continue;
+      assert.equal(!!stage.warn, level === "names-and-secrets" && names === "unanswered", `${names} ${level}: warn`);
+      assert.equal(/private names you listed/.test(stage.line), level === "names-and-secrets", `${names} ${level}: line`);
+      assert.equal(/secrets only/.test(stage.facts.find((f) => f.label === "Names")!.value), level === "secrets-only", `${names} ${level}: names fact`);
+    }
+  }
+});
+
+test("with no level passed, the definition's merge.scan decides the scan's stage", () => {
+  assert.equal(queueStages(mapOf({ checks, scan: "off" })).some((x) => x.id === "names"), false);
+  assert.equal(queueStages(mapOf({ checks, scan: "secrets-only" }), null).find((x) => x.id === "names")?.warn, undefined);
+  assert.ok(queueStages(mapOf({ checks, scan: "names-and-secrets" })).find((x) => x.id === "names")?.warn);
+});
+
+test("the level drawn: this computer's override wins, else the definition's, else names and secrets", () => {
+  const levels = [undefined, "secrets-only", "off"] as const;
+  for (const file of levels) {
+    const m = { scan: file };
+    assert.equal(scanLevelOf(m), file ?? "names-and-secrets");
+    assert.equal(scanLevelOf(m, null), file ?? "names-and-secrets");
+    for (const here of ["names-and-secrets", "secrets-only", "off"] as const) {
+      assert.equal(scanLevelOf(m, { effective: here, from: "computer" }), here, `${file} computer ${here}`);
+      // Not this computer's: the map's own definition decides (a proposal draws its proposed value).
+      assert.equal(scanLevelOf(m, { effective: here, from: "project" }), file ?? "names-and-secrets", `${file} project ${here}`);
+    }
+  }
 });
 
 test("a saved plan's steps keep their place: in, only if, added late, skipped with why, refused with why", () => {

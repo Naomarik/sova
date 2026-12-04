@@ -8,6 +8,25 @@ import type { FolderSource } from "./folder-read";
 
 export type { FolderSource } from "./folder-read";
 
+/** How much the queue's "Private names and secrets" scan looks at (§app.merge-queue/names-step): names and secrets
+ *  (the default), secrets only (no private names matched, nothing waits for the names interview), or off (no scan
+ *  anywhere, and the step is absent from runs). */
+export type ScanLevel = "names-and-secrets" | "secrets-only" | "off";
+export const SCAN_LEVELS: readonly ScanLevel[] = ["names-and-secrets", "secrets-only", "off"];
+export const isScanLevel = (v: unknown): v is ScanLevel => typeof v === "string" && (SCAN_LEVELS as readonly string[]).includes(v);
+
+/** The scan's setting: this computer's choice ?? the project file's `merge.scan` ?? names and secrets. */
+export interface ScanSetting {
+  effective: ScanLevel;
+  from: "computer" | "project" | "default";
+  /** The target's `merge.scan`, when set. */
+  project?: ScanLevel;
+  /** This computer's own choice, when set (it wins over the project file). */
+  computer?: ScanLevel;
+  /** When this computer's choice was set (ISO 8601). */
+  computerAt?: string;
+}
+
 /** Project file / This computer / Set by Sova. */
 export type SettingSource = "project" | "computer" | "sova";
 
@@ -58,6 +77,9 @@ export interface MergeSettingsChange {
   deleteBranches?: boolean;
   /** Merging locally, each branch lands as one commit (`merge.squash`; false removes the key, the default). */
   squash?: boolean;
+  /** The private names and secrets scan, in the project file (`merge.scan`; "names-and-secrets" removes the key, the
+   *  default). Taken only from the user's own page: a settings card carrying it is refused. */
+  scan?: ScanLevel;
 }
 
 /** Sova's fixed values: shown, never changed here. */
@@ -91,6 +113,8 @@ export interface MergeQueueSettings {
     push: boolean | null;
     /** Never the names themselves. */
     names: { setUp: boolean; count: number };
+    /** The private names and secrets scan: in effect, and where it comes from. */
+    scan: ScanSetting;
   };
   checks: { mode: "declared" | "test-command" | "none" | "unset"; list: MergeCheckSetting[] };
   /** Checks may reuse passes from identical code (`merge.reuse` isn't false). Absent: on. */

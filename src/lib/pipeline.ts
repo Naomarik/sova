@@ -5,6 +5,7 @@
 import type { MergeEntry, MergeEvent, MergeRun, MergeThreadInfo, RunStep, RunVerdict } from "../../shared/merge-queue";
 import type { MergeQueueHealth } from "../../shared/merge-queue-health";
 import type { SetupChange, SetupCheck, SetupMap } from "../../shared/merge-queue-setup-map";
+import type { ScanLevel, ScanSetting } from "../../shared/merge-queue-settings";
 import type { ReleaseRecord, ReleaseStep } from "../../shared/release";
 import { duration } from "./format";
 
@@ -101,7 +102,14 @@ function checkChip(m: SetupMap, c: SetupCheck, health: MergeQueueHealth | null |
 }
 
 /** The merge queue's pipeline, stage by stage, from its setup. */
-export function queueStages(m: SetupMap, health?: MergeQueueHealth | null): Stage[] {
+/** The scan level the overview draws: this computer's override when one is set, else the definition's (`merge.scan`),
+    else names and secrets. `here`: the setup map answer's reading on this computer (SetupMapAnswer.scanHere). */
+export function scanLevelOf(m: Pick<SetupMap, "scan">, here?: Pick<ScanSetting, "effective" | "from"> | null): ScanLevel {
+  return here?.from === "computer" ? here.effective : (m.scan ?? "names-and-secrets");
+}
+
+/** `scan`: the scan level in force (scanLevelOf); off leaves the scan's stage out, secrets only words it for secrets. */
+export function queueStages(m: SetupMap, health?: MergeQueueHealth | null, scan: ScanLevel = scanLevelOf(m)): Stage[] {
   const target = m.target ?? "main";
   const out: Stage[] = [];
   out.push({
@@ -213,16 +221,17 @@ export function queueStages(m: SetupMap, health?: MergeQueueHealth | null): Stag
       { label: "If main moved", value: "The run starts again on the newest main; the run records why." },
     ],
   });
-  if (m.push.on) {
-    const names = m.push.names;
+  // Off: the scan's stage is simply absent (no Skipped row). Secrets only: no names are matched or waited for.
+  if (m.push.on && scan !== "off") {
+    const names = scan === "secrets-only" ? null : m.push.names;
     out.push({
       id: "names",
       name: "Private names and secrets",
-      line: "Before the push, the landing is scanned for the private names you listed and for secrets. A hit stops here and shows where.",
+      line: names ? "Before the push, the landing is scanned for the private names you listed and for secrets. A hit stops here and shows where." : "Before the push, the landing is scanned for secrets. A hit stops here and shows where.",
       rule: "Nothing private leaves this computer. A hit fails this step and shows each match; you ask the merge thread, send the branch back, or allow that match for this project.",
       facts: [
-        { label: "Names", value: names === "none" ? "You said there are no private names." : names === "answered" ? "Your list of private names." : "Not answered yet: the merge thread asks you before the first push." },
-        { label: "Secrets", value: "Keys and tokens, always." },
+        { label: "Names", value: !names ? "Not matched: this project scans for secrets only." : names === "none" ? "You said there are no private names." : names === "answered" ? "Your list of private names." : "Not answered yet: the merge thread asks you before the first push." },
+        { label: "Secrets", value: "Keys and tokens." },
         { label: "On a hit", value: "Ask the Merge Thread, Send Back, or Allow." },
       ],
       ...(names === "unanswered" ? { warn: "Private names aren’t answered yet: the first push waits for you." } : {}),

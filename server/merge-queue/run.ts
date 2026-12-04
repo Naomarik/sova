@@ -281,10 +281,12 @@ const SCANNED: readonly RunOutcome["verdict"][] = ["passed", "unattributed", "re
  */
 async function withScan(input: RunInput, hooks: RunHooks, o: RunOutcome): Promise<RunOutcome> {
   if (!input.scan || !o.tip || !o.copy || !SCANNED.includes(o.verdict) || input.signal.aborted) return o;
-  const st = new Steps(input.runDir, hooks).start(SCAN_STEP_ID, "scan", SCAN_STEP_LABEL, { why: `what this landing adds (${short(input.base)}..${short(o.tip)}): private names and secrets, before anything is pushed` });
-  const r = await runScan(realGit, { copy: o.copy, base: input.base, tip: o.tip, ...(input.scan.namesFile ? { namesFile: input.scan.namesFile } : {}), allowFile: input.scan.allowFile }).catch((err): ScanResult => ({ ok: false, why: `the scan stopped: ${err instanceof Error ? err.message : String(err)}`, hits: [] }));
+  const only = !!input.scan.secretsOnly;
+  const st = new Steps(input.runDir, hooks).start(SCAN_STEP_ID, "scan", SCAN_STEP_LABEL, { why: `what this landing adds (${short(input.base)}..${short(o.tip)}): ${only ? "secrets (private names aren't matched for this project)" : "private names and secrets"}, before anything is pushed` });
+  const r = await runScan(realGit, { copy: o.copy, base: input.base, tip: o.tip, ...(input.scan.namesFile && !only ? { namesFile: input.scan.namesFile } : {}), ...(only ? { secretsOnly: true as const } : {}), allowFile: input.scan.allowFile }).catch((err): ScanResult => ({ ok: false, why: `the scan stopped: ${err instanceof Error ? err.message : String(err)}`, hits: [] }));
   const facts = factsOf(r);
   st.log(`range ${input.base}..${o.tip}\n`);
+  if (only) st.log("secrets only: this project's scan setting matches no private names\n");
   if (facts.state === "unanswered") st.log("no private names list yet: secrets only; the push waits for the names interview\n");
   for (const h of facts.hits ?? []) st.log(`${h.where} · ${h.what}\n`);
   if (facts.allowed) st.log(`${facts.allowed} match${facts.allowed === 1 ? "" : "es"} marked fine for this project, skipped\n`);
@@ -409,7 +411,7 @@ async function runOnce(input: RunInput, hooks: RunHooks, deps: RunDeps): Promise
   const changed = (await gitProc(copy, ["diff", "--name-only", `${base}...${mergeSha}`])).out.split("\n").filter(Boolean);
   const changedFile = join(input.runDir, "changed.txt");
   const names = input.namesFile ?? deps.leakNames?.({ id: project.id, root: project.root }) ?? null;
-  const scope: CopyScope = { project: project.root, projectId: project.id, copy, slot: mergeSlotOf(def), data: join(input.runDir, "data"), target, base, tip: mergeSha, changedFile, ...(names ? { leakNames: names } : {}) };
+  const scope: CopyScope = { project: project.root, projectId: project.id, copy, slot: mergeSlotOf(def), data: join(input.runDir, "data"), target, base, tip: mergeSha, changedFile, ...(names ? { leakNames: names } : {}), ...(input.scanLevel ? { leakScan: input.scanLevel } : {}) };
   mkdirSync(scope.data, { recursive: true });
   writeFileSync(changedFile, `${changed.join("\n")}\n`);
 
@@ -506,7 +508,7 @@ async function runOnce(input: RunInput, hooks: RunHooks, deps: RunDeps): Promise
   // The plan's list when the queue worked one out (§app.merge-queue/plan); the run's own reading of the same inputs
   // should agree, and a difference is recorded, never silent. The plan's list runs, with every check the run's own
   // reading adds to it (the plan couldn't read the folder rules, say): never fewer than the copy's rules set off.
-  const own = planChecks(def, input.picks, input.releaseChecks, trig.picks);
+  const own = planChecks(def, input.picks, input.releaseChecks, trig.picks, input.scanLevel);
   const list = input.planned ? structuredClone(input.planned) : own;
   if (input.planned) {
     const words = (l: PlannedCheck[]) => l.map((c) => `${c.id}${c.select?.length ? `(${c.select.join(",")})` : ""}`).join(" ");
@@ -532,7 +534,7 @@ async function runOnce(input: RunInput, hooks: RunHooks, deps: RunDeps): Promise
     if (!input.latePicks) return false;
     const at = now();
     let added = false;
-    for (const n of planChecks(def, input.latePicks(), input.releaseChecks, trig.picks).filter((x) => x.source === "picked")) {
+    for (const n of planChecks(def, input.latePicks(), input.releaseChecks, trig.picks, input.scanLevel).filter((x) => x.source === "picked")) {
       const sel = JSON.stringify(n.select ?? []);
       const have = list.find((c) => baseOf(c.id) === baseOf(n.id) && JSON.stringify(c.select ?? []) === sel);
       if (have && (have.picked || !n.picked)) continue;
@@ -910,7 +912,7 @@ async function tryOnce(input: RunInput, hooks: RunHooks, deps: RunDeps): Promise
   // A trial runs every check in full: every tracked file of the commit reads as changed, and each check as picked.
   writeFileSync(changedFile, input.trialOf ? `${(await gitOut(copy, ["ls-tree", "-r", "--name-only", "HEAD"]).catch(() => "")).trim()}\n` : "\n");
   const names = input.namesFile ?? deps.leakNames?.({ id: project.id, root: project.root }) ?? null;
-  const scope: CopyScope = { project: project.root, projectId: project.id, copy, slot: mergeSlotOf(def), data: join(input.runDir, "data"), target, base, tip: base, changedFile, ...(names ? { leakNames: names } : {}) };
+  const scope: CopyScope = { project: project.root, projectId: project.id, copy, slot: mergeSlotOf(def), data: join(input.runDir, "data"), target, base, tip: base, changedFile, ...(names ? { leakNames: names } : {}), ...(input.scanLevel ? { leakScan: input.scanLevel } : {}) };
   mkdirSync(scope.data, { recursive: true });
   const failed = await runSetup({ def, scope, steps, idPrefix: "setup:", labelPrefix: "Setup: ", kind: "setup", signal });
   if (signal.aborted) return voided("aborted");
@@ -952,7 +954,7 @@ async function tryOnce(input: RunInput, hooks: RunHooks, deps: RunDeps): Promise
       writeFileSync(changedFile, `${(await gitOut(copy, ["ls-tree", "-r", "--name-only", "HEAD"]).catch(() => "")).trim()}\n`);
     }
   }
-  const list = planChecks(def, input.picks, input.releaseChecks).map((c) => (input.trialOf ? { ...c, picked: true as const } : c));
+  const list = planChecks(def, input.picks, input.releaseChecks, [], input.scanLevel).map((c) => (input.trialOf ? { ...c, picked: true as const } : c));
   checksShown = picksOf(list);
   hooks.checks(checksShown);
   if (declared === "none" && !list.length) return out({ verdict: "passed", noChecks: true, copy });

@@ -78,8 +78,9 @@ export class MacCpu {
     return this.t?.limit() ?? null;
   }
 
-  /** Hold the agents to `cores`, or let them go (null). False when the process table can't be read. */
-  set(cores: number | null): boolean {
+  /** Hold the agents to `cores`, or let them go (null); `heldShare`: what the agents keep while a merge queue step runs
+      (Throttler.setCores). False when the process table can't be read. */
+  set(cores: number | null, heldShare?: number): boolean {
     if (cores === null) {
       this.stopTimer?.();
       this.stopTimer = null;
@@ -93,7 +94,7 @@ export class MacCpu {
       this.t = new Throttler({ reader, now: this.d.now, paused: this.d.store, selfPid: process.pid, uid: process.getuid?.() ?? 0, log });
       for (const p of this.providers.values()) this.t.addProvider(p);
     }
-    this.t.setCores(cores);
+    this.t.setCores(cores, heldShare);
     setQosOn(true);
     this.stopTimer ??= this.d.every(TICK_MS, () => this.t?.tick());
     if (!this.exitHooked) {
@@ -127,7 +128,7 @@ export class MacCpu {
     return this.t!.openWindow(id);
   }
 
-  /** Continue everything now (a shutdown). */
+  /** Continue everything now (the paused set's file cleared too). */
   continueAll(): void {
     this.t?.continueAll(true);
   }

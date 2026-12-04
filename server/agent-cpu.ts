@@ -406,7 +406,8 @@ export class AgentCpu {
 
   /** macOS: the throttler holds the agents to `max` cores, or lets them go. */
   private holdOnMac(max: number | null): void {
-    if (!this.mac().set(max)) {
+    // Landing first as on Linux: while a merge queue step runs, the agents keep HELD_SHARE of the limit.
+    if (!this.mac().set(max, HELD_SHARE)) {
       log("couldn't read the process table: no CPU ceiling");
       return;
     }

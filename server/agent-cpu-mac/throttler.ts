@@ -13,8 +13,9 @@
  *   of its chats (SOVA_CHAT_ID, or PI_SESSION_ID, which pi gives every bash command; macOS shows the environment of
  *   programs other than its own only). A process that starts a session of its own with a cleared environment
  *   escapes; so does what macOS services start (open, launchctl, Docker's VM).
- * - **Landings first.** Agents are paused before landings: the landings' own bucket pauses them only when they alone
- *   go over N.
+ * - **Landings first.** While a merge queue step runs, the agents together keep a quarter of the limit (HELD_SHARE, as
+ *   Linux holds their slices) and the landing gets the rest, all of it when the agents are idle. Otherwise agents are
+ *   paused before landings, and the landings' own bucket pauses them only when they alone go over N.
  * - **Fail open.** No unit stays paused longer than MAX_STOP_MS at a time (it runs at least a tick, then may pause
  *   again), and a tick that comes late (the server's loop was held up) continues everything before anything else.
  * - **Signals.** One per pid, never to a group: a unit is paused parents first and continued children first, so no
@@ -199,7 +200,10 @@ export class Throttler {
   private readonly tagsOf = new Map<string, string[]>();
   private readonly windows = new Set<OpenWindow>();
   private stoppedSince: Record<UnitKind, number | null> = { agent: null, landing: null };
-  private bucket = { all: 0, landing: 0 };
+  private bucket = { all: 0, landing: 0, agents: 0 };
+  /** The share of the limit the agents keep while a merge queue step runs (1: no hold). */
+  private heldShare = 1;
+  private wasHolding = false;
   private lastTick: number | null = null;
   private lastScan: number | null = null;
   private lastPaused = 0;
@@ -223,11 +227,16 @@ export class Throttler {
     return this.cores;
   }
 
-  /** Hold the agents to `cores` (null: no limit; everything paused is continued at once). */
-  setCores(cores: number | null): void {
+  /**
+   * Hold the agents to `cores` (null: no limit; everything paused is continued at once). `heldShare`: while a landing
+   * (a merge queue step) runs, the agents together keep this share of the limit and the landing gets the rest
+   * (server/agent-cpu.ts HELD_SHARE, the quarter Linux holds the agents' slices to); 1 keeps no such hold.
+   */
+  setCores(cores: number | null, heldShare = 1): void {
+    this.heldShare = Math.min(1, Math.max(0, heldShare));
     if (cores === this.cores) return;
     this.cores = cores;
-    this.bucket = { all: 0, landing: 0 };
+    this.bucket = { all: 0, landing: 0, agents: 0 };
     this.lastTick = null;
     if (cores === null) {
       this.continueAll(true);
@@ -298,7 +307,7 @@ export class Throttler {
       // The loop was held up: nothing may stay paused for that long. Start counting afresh.
       if (this.ours.size) this.d.log(`a tick came ${Math.round(now - this.lastTick!)} ms late: everything continued`);
       this.continueAll();
-      this.bucket = { all: 0, landing: 0 };
+      this.bucket = { all: 0, landing: 0, agents: 0 };
     }
     const dt = this.lastTick === null || late ? 0 : now - this.lastTick;
     this.lastTick = now;
@@ -320,8 +329,25 @@ export class Throttler {
     const debt = -this.cores * this.d.debtMs * 1e6;
     const clamp = (v: number) => Math.min(burst, Math.max(debt, v));
     this.bucket.all = clamp(this.bucket.all + refill - landing - agents);
-    this.bucket.landing = clamp(this.bucket.landing + refill - landing);
-    const want: Record<UnitKind, boolean> = { landing: this.bucket.landing < 0, agent: this.bucket.all < 0 || this.bucket.landing < 0 };
+    // Landing first. While a step runs (a landing handed over), the agents keep their share of the limit, the landing
+    // the rest plus whatever of the agents' share they leave unused: both busy, about three quarters to one. Else the
+    // landings alone are held to the limit, and the agents pause first whenever the two together go over it.
+    const holding = this.heldShare < 1 && [...this.regs.values()].some((r) => r.kind === "landing");
+    if (holding !== this.wasHolding) this.bucket.agents = 0;
+    this.wasHolding = holding;
+    let want: Record<UnitKind, boolean>;
+    if (holding) {
+      const share = refill * this.heldShare;
+      this.bucket.agents = Math.min(burst * this.heldShare, Math.max(debt * this.heldShare, this.bucket.agents + share - agents));
+      // Agents held back (paused, or in debt) want at least their share: it stays theirs. Agents under it leave the landing
+      // what they don't use.
+      const busy = this.stoppedSince.agent !== null || this.bucket.agents < 0;
+      this.bucket.landing = clamp(this.bucket.landing + refill - landing - (busy ? share : Math.min(agents, share)));
+      want = { landing: this.bucket.landing < 0, agent: this.bucket.agents < 0 };
+    } else {
+      this.bucket.landing = clamp(this.bucket.landing + refill - landing);
+      want = { landing: this.bucket.landing < 0, agent: this.bucket.all < 0 || this.bucket.landing < 0 };
+    }
     for (const kind of ["agent", "landing"] as const) {
       const since = this.stoppedSince[kind];
       // Paused long enough: it runs this tick, whatever the bucket says.

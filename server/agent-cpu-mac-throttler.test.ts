@@ -7,6 +7,7 @@
 // continues it; a kill path's SIGTERM is never left stuck behind a pause.
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
+import { HELD_SHARE } from "./agent-cpu";
 import { MAX_STOP_MS, resumeRecorded, Throttler, TICK_MS, type PausedEntry, type PausedStore, type ProcInfo, type ProcReader, type UnitReg } from "./agent-cpu-mac/throttler";
 
 const SELF = 100;
@@ -96,12 +97,15 @@ class Mem implements PausedStore {
   }
 }
 
-function setup(cores: number | null = 2) {
+/** The share the agents keep while a step runs, as the server sets it (server/agent-cpu.ts HELD_SHARE). */
+const HELD = HELD_SHARE;
+
+function setup(cores: number | null = 2, heldShare = HELD) {
   const t = new Table(1_000_000);
   const store = new Mem();
   t.store = store;
   const th = new Throttler({ reader: t, now: () => t.now, paused: store, selfPid: SELF, uid: UID });
-  th.setCores(cores);
+  th.setCores(cores, heldShare);
   /** Run `ms` of ticks, calling `each` after every one. */
   const run = (ms: number, each?: () => void) => {
     for (let i = 0; i < ms / TICK_MS; i++) {
@@ -157,24 +161,52 @@ describe("the cap", () => {
 });
 
 describe("landings first", () => {
-  test("a landing under N runs untouched while the agents get what is left; landings alone over N are held to N", () => {
-    for (const [limit, landing] of [[2, 1.5], [4, 1], [2, 3], [1, 4]] as const) {
+  test("while a step runs, busy agents keep a quarter of the limit and the landing gets the rest; idle agents leave it all", () => {
+    // [limit, the landing's demand, the agents' demand]: the landing gets min(its demand, the limit less what the agents
+    // use of their quarter), the agents min(their demand, the quarter). Never more than the limit together.
+    for (const [limit, landing, agentsDemand] of [[2, 4, 4], [4, 4, 4], [2, 1, 4], [1, 4, 4], [4, 1, 0.5], [2, 4, 0], [4, 3, 8]] as const) {
       const { t, th, run } = setup(limit);
-      const a = unit(t, th, { id: "agents", pid: 1000, n: 4, demand: 1 });
-      const l = unit(t, th, { id: "check", pid: 2000, kind: "landing", n: 1, demand: landing });
+      const a = agentsDemand ? unit(t, th, { id: "agents", pid: 1000, n: 4, demand: agentsDemand / 4 }) : [];
+      const l = unit(t, th, { id: "check", pid: 2000, kind: "landing", n: 2, demand: landing / 2 });
       run(500);
       const fa = sum(t, a);
       const fl = sum(t, l);
       run(10_000);
       const usedL = cores(t, l, fl, 10_000);
       const usedA = cores(t, a, fa, 10_000);
-      const wantL = Math.min(limit, landing);
-      assert.ok(Math.abs(usedL - wantL) <= wantL * 0.06, `limit ${limit}, landing ${landing}: the landing used ${usedL.toFixed(2)}`);
-      // The agents get what the landing leaves (plus the slivers the longest pause allows them).
-      assert.ok(usedA <= Math.max(0, limit - wantL) + 0.5, `limit ${limit}, landing ${landing}: agents used ${usedA.toFixed(2)}`);
-      assert.ok(usedA + usedL <= limit * 1.25, `limit ${limit}, landing ${landing}: together ${(usedA + usedL).toFixed(2)}`);
-      if (landing < limit) assert.ok(!t.sent.some(([p]) => l.includes(p) || p === 2000), `limit ${limit}, landing ${landing}: the landing was paused`);
+      const wantA = Math.min(agentsDemand, limit * HELD);
+      const wantL = Math.min(landing, limit - wantA);
+      const what = `limit ${limit}, landing ${landing}, agents ${agentsDemand}: landing ${usedL.toFixed(2)}, agents ${usedA.toFixed(2)}`;
+      assert.ok(Math.abs(usedL - wantL) <= Math.max(0.05, wantL * 0.06), what);
+      // The agents' quarter, give or take the tick the longest pause lets a heavy group run.
+      assert.ok(Math.abs(usedA - wantA) <= Math.max(0.05, wantA * 0.12), what);
+      assert.ok(usedA + usedL <= limit * 1.06, what);
+      if (landing <= limit - wantA) assert.ok(!t.sent.some(([p]) => l.includes(p) || p === 2000), `${what}: the landing was paused`);
     }
+  });
+
+  test("no step running: the agents have the whole limit; a step's end gives it back", () => {
+    const { t, th, run } = setup(2);
+    const a = unit(t, th, { id: "agents", pid: 1000, n: 4, demand: 1 });
+    unit(t, th, { id: "check", pid: 2000, kind: "landing", n: 1, demand: 1 });
+    run(1_000);
+    th.release("check");
+    run(500);
+    const fa = sum(t, a);
+    run(10_000);
+    assert.ok(Math.abs(cores(t, a, fa, 10_000) - 2) <= 0.12, `${cores(t, a, fa, 10_000)}`);
+  });
+
+  test("without a held share (1), landings first means only that agents pause before landings", () => {
+    const { t, th, run } = setup(2, 1);
+    const a = unit(t, th, { id: "agents", pid: 1000, n: 4, demand: 1 });
+    const l = unit(t, th, { id: "check", pid: 2000, kind: "landing", n: 1, demand: 1.5 });
+    run(500);
+    const fa = sum(t, a);
+    const fl = sum(t, l);
+    run(10_000);
+    assert.ok(Math.abs(cores(t, l, fl, 10_000) - 1.5) <= 0.09);
+    assert.ok(cores(t, a, fa, 10_000) <= 1.0);
   });
 });
 
@@ -447,10 +479,10 @@ describe("over a merge queue step", () => {
     const w = th.openWindow("check");
     run(10_000);
     const s = w.end();
-    // The check runs at its own demand (landings first); the agents get the rest of the limit; something was paused
-    // most of the time.
+    // The check runs at its own demand (landing first); the agents, held, keep their quarter of the limit; something was
+    // paused most of the time.
     assert.ok(Math.abs(s.ownNs / 1e10 - 1) <= 0.06, `own ${s.ownNs / 1e10}`);
-    assert.ok(Math.abs(s.othersNs / 1e10 - 1) <= 0.15, `others ${s.othersNs / 1e10}`);
+    assert.ok(Math.abs(s.othersNs / 1e10 - 2 * HELD) <= 0.08, `others ${s.othersNs / 1e10}`);
     assert.ok(s.heldMs >= 5_000 && s.heldMs <= 10_000, `held ${s.heldMs}`);
   });
 });

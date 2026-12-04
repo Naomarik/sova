@@ -7,7 +7,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, afterEach, describe, test } from "node:test";
-import { AgentCpu, HELD_SLICES, heldQuotaPercent, setAgentCpuForTest } from "../agent-cpu";
+import { AgentCpu, HELD_SHARE, HELD_SLICES, heldQuotaPercent, setAgentCpuForTest } from "../agent-cpu";
 import type { Exec } from "../project-services/drivers";
 import type { Proc } from "./copy";
 import { CHECKS_SLICE, OTHER_SLICES, type CpuSample, runInLimit, sampleCpu, savedLimitCores, scopeArgv, scopeRefusal, scopeUnit, expandsArgs, ownServiceUnit, setChecksLimitForTest, slowedByLimit, contended, OTHERS_SHARE, OWN_CORES, THROTTLED_SHARE } from "./cpu-limit";
@@ -132,11 +132,13 @@ describe("on macOS", () => {
 
   test("the time-out rule's window comes from the throttler's count over the step, and the same rule reads it", async () => {
     // Over a 10 s step at a 2-core limit: the agents' CPU, how long anything was held paused, the step's own CPU.
+    // The step lasts 5 s at 2 cores: the agents' held quarter fully used is 0.5 core × 5 s = 2.5e9 ns.
     const cases: [string, { othersNs: number; heldMs: number; ownNs: number }][] = [
-      ["slowed: other work busy, the limit holding, the check running", { othersNs: 10e9, heldMs: 6_000, ownNs: 5e9 }],
-      ["a hanging check", { othersNs: 10e9, heldMs: 6_000, ownNs: 0 }],
-      ["alone under the limit", { othersNs: 0, heldMs: 6_000, ownNs: 20e9 }],
-      ["nothing held back", { othersNs: 10e9, heldMs: 0, ownNs: 5e9 }],
+      ["slowed: the agents use their whole held quarter, the limit holding, the check running", { othersNs: 2.5e9, heldMs: 4_000, ownNs: 5e9 }],
+      ["slowed at 20% of the limit (OTHERS_SHARE, Linux's own threshold, not a Mac one)", { othersNs: 2e9, heldMs: 4_000, ownNs: 5e9 }],
+      ["a hang beside a fully used held quarter", { othersNs: 2.5e9, heldMs: 4_000, ownNs: 0 }],
+      ["alone under the limit", { othersNs: 0, heldMs: 4_000, ownNs: 7.5e9 }],
+      ["nothing held back", { othersNs: 2.5e9, heldMs: 0, ownNs: 5e9 }],
     ];
     for (const [what, stats] of cases) {
       let t = 0;
@@ -147,8 +149,9 @@ describe("on macOS", () => {
       assert.deepEqual(p.limit?.placed && p.limit.window, want, what);
       assert.equal(p.limit?.placed && p.limit.slowed, slowedByLimit(want), what);
     }
-    // The first case reads as slowed, the others don't: the rule is Linux's, untouched.
-    assert.deepEqual(cases.map(([, st]) => slowedByLimit({ ms: 5_000, cores: 2, othersUsec: st.othersNs / 1000, throttledUsec: st.heldMs * 1000, ownUsec: st.ownNs / 1000 })), [true, false, false, false]);
+    // The first two read as slowed, the others don't: the rule is Linux's, untouched, its threshold OTHERS_SHARE's.
+    assert.deepEqual(cases.map(([, st]) => slowedByLimit({ ms: 5_000, cores: 2, othersUsec: st.othersNs / 1000, throttledUsec: st.heldMs * 1000, ownUsec: st.ownNs / 1000 })), [true, true, false, false, false]);
+    assert.ok(OTHERS_SHARE < HELD_SHARE, "a fully used held quarter is a real share");
   });
 });
 

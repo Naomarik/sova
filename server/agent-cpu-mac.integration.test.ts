@@ -10,6 +10,7 @@ import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, afterEach, describe, test } from "node:test";
+import { HELD_SHARE } from "./agent-cpu";
 import { fileStore, MacCpu } from "./agent-cpu-mac";
 import { loadLibproc } from "./agent-cpu-mac/libproc";
 import { forgetSession, readSessions, sessionLine } from "./agent-cpu-mac/sessions";
@@ -120,31 +121,35 @@ describe("the throttler on real processes", { skip: !ready && "macOS on Bun only
     }
   });
 
-  test("landings first: at 2 cores, a landing asking for 1 gets it whole while agents asking for 4 get the rest", async () => {
+  test("landing first: at 2 cores, busy agents keep their quarter (0.5) and a landing gets the rest", async () => {
     const r = reader!;
-    const m = new MacCpu({ store: fileStore(() => join(root, "paused-4.json")) });
-    const agents = start(["sh", "-c", "yes >/dev/null & yes >/dev/null & yes >/dev/null & yes >/dev/null & wait"]);
-    const landing = start(["yes"]);
-    try {
-      assert.ok(m.set(2));
-      m.register({ id: "agents", kind: "agent", pid: agents, startedAt: Date.now() });
-      m.register({ id: "check", kind: "landing", pid: landing, startedAt: Date.now() });
-      await sleep(600);
-      const a = session(r, agents);
-      const l = session(r, landing);
-      const a0 = cpu(r, a);
-      const l0 = cpu(r, l);
-      const t0 = Date.now();
-      await sleep(4_000);
-      const ms = Date.now() - t0;
-      const usedL = (cpu(r, l) - l0) / (ms * 1e6);
-      const usedA = (cpu(r, a) - a0) / (ms * 1e6);
-      assert.ok(usedL > 0.85, `the landing used ${usedL.toFixed(2)} cores`);
-      assert.ok(usedA > 0.5 && usedA < 1.4, `the agents used ${usedA.toFixed(2)} cores`);
-      assert.ok(!m.throttler()!.snapshot().paused.includes(landing));
-    } finally {
-      m.set(null);
-      killAll();
+    // [the landing's busy processes, what it should get]: asking for 1 core it gets it whole; asking for 2, the 1.5
+    // the agents' quarter leaves.
+    for (const [n, want] of [[1, 1], [2, 1.5]] as const) {
+      const m = new MacCpu({ store: fileStore(() => join(root, `paused-4-${n}.json`)) });
+      const agents = start(["sh", "-c", "yes >/dev/null & yes >/dev/null & yes >/dev/null & yes >/dev/null & wait"]);
+      const landing = start(["sh", "-c", `${"yes >/dev/null & ".repeat(n)}wait`]);
+      try {
+        assert.ok(m.set(2, HELD_SHARE));
+        m.register({ id: "agents", kind: "agent", pid: agents, startedAt: Date.now() });
+        m.register({ id: "check", kind: "landing", pid: landing, startedAt: Date.now() });
+        await sleep(600);
+        const a = session(r, agents);
+        const l = session(r, landing);
+        const a0 = cpu(r, a);
+        const l0 = cpu(r, l);
+        const t0 = Date.now();
+        await sleep(4_000);
+        const ms = Date.now() - t0;
+        const usedL = (cpu(r, l) - l0) / (ms * 1e6);
+        const usedA = (cpu(r, a) - a0) / (ms * 1e6);
+        assert.ok(Math.abs(usedL - want) <= 0.2, `${n}: the landing used ${usedL.toFixed(2)} cores`);
+        assert.ok(usedA > 0.3 && usedA < 0.75, `${n}: the agents used ${usedA.toFixed(2)} cores`);
+        if (n === 1) assert.ok(!m.throttler()!.snapshot().paused.some((p) => l.includes(p)));
+      } finally {
+        m.set(null);
+        killAll();
+      }
     }
   });
 

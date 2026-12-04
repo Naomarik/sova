@@ -20,6 +20,10 @@
  * A placed step also measures, over its own run, how much CPU the other work under the limit used (the chats', jobs'
  * and services' slices) and how long the limit held `sova.slice` back: the time-out rule (run.ts) excuses a check
  * slowed by them, never one slowed by its own demand.
+ *
+ * On macOS (server/agent-cpu-mac/) a step runs as itself under the agents' QoS clamp, held by Sova's throttler as a
+ * landing, and the throttler's own bookkeeping gives the rule the same inputs: the agents' CPU over the step, how long
+ * it held any unit paused (wall time, never summed over cores), and the step's own CPU.
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -200,7 +204,7 @@ export interface ChecksLimitDeps {
   /** macOS: the argv under the agents' QoS clamp while the limit is on (server/agent-cpu-mac/qos.ts). */
   qos: (argv: readonly string[], o: { cwd?: string; path?: string }) => string[];
   /** macOS: the limit's throttler (server/agent-cpu-mac/). */
-  mac: () => Pick<MacCpu, "cores" | "register" | "release">;
+  mac: () => Pick<MacCpu, "cores" | "register" | "release" | "openWindow">;
 }
 
 /** This server's unit when it is Sova's installed service (the only one that places steps), else null. */
@@ -303,8 +307,8 @@ async function placed(d: ChecksLimitDeps, argv: string[], o: Parameters<typeof r
 /**
  * macOS (server/agent-cpu-mac/): while the limit is on the step starts under the agents' QoS clamp and the throttler
  * holds it as a landing (paused only after every agent, when the landings alone go over the limit); at its end, or
- * right after a time limit's or an abort's SIGTERM (so a paused step acts on it), the throttler lets it go. With the
- * limit off it runs as it always did.
+ * right after a time limit's or an abort's SIGTERM (so a paused step acts on it), the throttler lets it go, and says
+ * what the limit did over it (the time-out rule's window). With the limit off it runs as it always did.
  */
 async function runOnMac(argv: string[], o: Parameters<typeof runProc>[1], label: string, d: ChecksLimitDeps): Promise<LimitedProc> {
   const mac = d.mac();
@@ -312,6 +316,8 @@ async function runOnMac(argv: string[], o: Parameters<typeof runProc>[1], label:
   const run = d.qos(argv, { cwd: o.cwd, path: o.env.PATH });
   if (cores === null) return d.run(run, o);
   const unit = `${label}#${++seq}`;
+  const w = mac.openWindow(unit);
+  const started = d.now();
   const p = await d
     .run(run, {
       ...o,
@@ -325,5 +331,7 @@ async function runOnMac(argv: string[], o: Parameters<typeof runProc>[1], label:
       },
     })
     .finally(() => mac.release(unit));
-  return { ...p, limit: { placed: true, unit, cores, window: null, slowed: false } };
+  const s = w.end();
+  const window: LimitWindow = { ms: Math.max(0, d.now() - started), cores, othersUsec: s.othersNs / 1000, throttledUsec: s.heldMs * 1000, ownUsec: s.ownNs / 1000 };
+  return { ...p, limit: { placed: true, unit, cores, window, slowed: slowedByLimit(window) } };
 }

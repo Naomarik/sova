@@ -109,7 +109,12 @@ describe("on macOS", () => {
   test("with the limit on, the throttler holds the step as a landing from its start, and lets it go right after a SIGTERM and at its end", async () => {
     for (const killed of [false, true]) {
       const seen: string[] = [];
-      const mac = { cores: () => 2, register: (r: { id: string; kind: string; pid: number }) => void seen.push(`register ${r.kind} ${r.pid}`), release: (id: string) => void seen.push(`release ${id.replace(/#\d+$/, "")}`) };
+      const mac = {
+        cores: () => 2,
+        register: (r: { id: string; kind: string; pid: number }) => void seen.push(`register ${r.kind} ${r.pid}`),
+        release: (id: string) => void seen.push(`release ${id.replace(/#\d+$/, "")}`),
+        openWindow: () => ({ end: () => ({ othersNs: 0, heldMs: 0, ownNs: 0 }) }),
+      };
       // As runProc: the leader starts, then (when killed) the group gets SIGTERM.
       const run = async (_argv: string[], o: { onSpawn?: (pid: number) => void; afterTerm?: () => void }) => {
         o.onSpawn?.(4242);
@@ -123,6 +128,27 @@ describe("on macOS", () => {
       assert.equal(p.limit?.placed, true);
       assert.equal(p.limit?.cores, 2);
     }
+  });
+
+  test("the time-out rule's window comes from the throttler's count over the step, and the same rule reads it", async () => {
+    // Over a 10 s step at a 2-core limit: the agents' CPU, how long anything was held paused, the step's own CPU.
+    const cases: [string, { othersNs: number; heldMs: number; ownNs: number }][] = [
+      ["slowed: other work busy, the limit holding, the check running", { othersNs: 10e9, heldMs: 6_000, ownNs: 5e9 }],
+      ["a hanging check", { othersNs: 10e9, heldMs: 6_000, ownNs: 0 }],
+      ["alone under the limit", { othersNs: 0, heldMs: 6_000, ownNs: 20e9 }],
+      ["nothing held back", { othersNs: 10e9, heldMs: 0, ownNs: 5e9 }],
+    ];
+    for (const [what, stats] of cases) {
+      let t = 0;
+      const mac = { cores: () => 2, register: () => {}, release: () => {}, openWindow: () => ({ end: () => stats }) };
+      setChecksLimitForTest({ platform: "darwin", run: recorder(() => proc({ code: null, timedOut: true })).run, mac: () => mac, qos: (argv) => [...argv], now: () => (t += 5_000) });
+      const p = await runInLimit(["make", "check"], { cwd: root, env: {}, label: "mr_1" });
+      const want = { ms: 5_000, cores: 2, othersUsec: stats.othersNs / 1000, throttledUsec: stats.heldMs * 1000, ownUsec: stats.ownNs / 1000 };
+      assert.deepEqual(p.limit?.placed && p.limit.window, want, what);
+      assert.equal(p.limit?.placed && p.limit.slowed, slowedByLimit(want), what);
+    }
+    // The first case reads as slowed, the others don't: the rule is Linux's, untouched.
+    assert.deepEqual(cases.map(([, st]) => slowedByLimit({ ms: 5_000, cores: 2, othersUsec: st.othersNs / 1000, throttledUsec: st.heldMs * 1000, ownUsec: st.ownNs / 1000 })), [true, false, false, false]);
   });
 });
 

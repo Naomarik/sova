@@ -32,17 +32,19 @@ export const groupName = (key: SessionGroupKey, served: boolean): string => (key
 export const OLD_DAYS = 7;
 const DAY_MS = 86_400_000;
 
-/** Where a branch stands on its way to the target. `done`: nothing is left to land, but it didn't land here: its
-    worktree removed or missing, or its work already in its target. */
-export type BranchStage = "ready" | "in-line" | "checking" | "stuck" | "landed" | "done" | "other";
+/** Where a branch stands on its way to the target. `held`: its chat marked it done, but something real still holds it
+    (uncommitted files, a temporary commit, its docs being tried). `done`: nothing is left to land, but it didn't land
+    here: its worktree removed or missing, or its work already in its target. */
+export type BranchStage = "ready" | "held" | "in-line" | "checking" | "stuck" | "landed" | "done" | "other";
 
 /** A branch with nothing left live: landed, or done another way. */
 export const FINISHED: readonly BranchStage[] = ["landed", "done"];
 /** A session is finished once it has a branch and none is still live. */
 export const isFinished = (stages: readonly BranchStage[]): boolean => stages.length > 0 && stages.every((s) => FINISHED.includes(s));
 
-/** The stages that put a session in Ready to land: it is on its way in, or waits for your Land. */
-const ON_ITS_WAY: readonly BranchStage[] = ["ready", "in-line", "checking", "stuck"];
+/** The stages that put a session in Ready to land: it is on its way in, waits for your Land, or its chat marked it done
+    and one named thing still holds it. */
+const ON_ITS_WAY: readonly BranchStage[] = ["ready", "held", "in-line", "checking", "stuck"];
 
 /** What the grouping reads of one session. */
 export interface SessionFacts {
@@ -58,7 +60,7 @@ export interface SessionFacts {
 
 /**
  * The one group a session lists in, first rule that holds: Needs you; Working; Ready to land (a branch is ready,
- * in line, checking or stuck in the queue); Landed (it has branches and none is still live: each landed, removed,
+ * in line, checking or stuck in the queue, or marked done and held); Landed (it has branches and none is still live: each landed, removed,
  * missing or already in its target); Old (no activity for OLD_DAYS or more); else Idle.
  */
 export function sessionGroup(f: SessionFacts, now: number): SessionGroupKey {
@@ -73,8 +75,8 @@ export function sessionGroup(f: SessionFacts, now: number): SessionGroupKey {
 /** No activity for OLD_DAYS or more (an unknown time is never quiet). */
 export const isQuiet = (lastActive: number, now: number): boolean => lastActive > 0 && now - lastActive >= OLD_DAYS * DAY_MS;
 
-/** Within Ready to land: ready first, then checking, in line (by place), stuck. */
-const STAGE_RANK: Record<BranchStage, number> = { ready: 0, checking: 1, "in-line": 2, stuck: 3, landed: 4, done: 5, other: 6 };
+/** Within Ready to land: ready first, then checking, in line (by place), stuck, then marked but held. */
+const STAGE_RANK: Record<BranchStage, number> = { ready: 0, checking: 1, "in-line": 2, stuck: 3, held: 4, landed: 5, done: 6, other: 7 };
 
 const LAST = Number.MAX_SAFE_INTEGER;
 
@@ -85,7 +87,7 @@ export interface Grouped<T> {
 
 /**
  * The groups in GROUP_ORDER, empty ones left out. Within a group, newest activity first; Ready to land by its best
- * stage first (ready, checking, in line, stuck), then its place in line, then newest activity.
+ * stage first (ready, checking, in line, stuck, held), then its place in line, then newest activity.
  */
 export function groupSessions<T>(items: readonly T[], facts: (t: T) => SessionFacts & { position?: number }, now: number): Grouped<T>[] {
   const by = new Map<SessionGroupKey, { t: T; f: SessionFacts & { position?: number } }[]>();
@@ -126,6 +128,7 @@ export function groupCount(key: SessionGroupKey, stages: readonly (readonly Bran
         [c("checking"), "checking"],
         [c("in-line"), "in line"],
         [c("stuck"), "stuck"],
+        [c("held"), "can't land yet"],
       ] as const;
       return parts.filter(([k]) => k > 0).map(([k, w]) => `${k} ${w}`).join(" · ") || sessions;
     }
@@ -138,7 +141,7 @@ export function groupCount(key: SessionGroupKey, stages: readonly (readonly Bran
 
 // ---- a branch's landing state in words --------------------------------------------------------------
 
-export type BranchTone = "success" | "info" | "error" | "muted";
+export type BranchTone = "success" | "info" | "warn" | "error" | "muted";
 
 /** One branch as a row says it: its stage, the words for it and why when stuck. Never a bare "Not ready". */
 export interface BranchState {
@@ -148,8 +151,10 @@ export interface BranchState {
       branch's own state ("2 files not committed", "No commits yet", "Conflicts with master"). */
   word: string;
   tone: BranchTone;
-  /** Stuck: what holds it ("Needs a fix: the last check failed"). */
+  /** Stuck: what holds it ("Needs a fix: the last check failed"); held: what holds it ("2 uncommitted files."). */
   why?: string;
+  /** Ready: its chat's failing check reading, which no longer holds it: a caution line, repeated in Land's confirm. */
+  caution?: string;
   /** Landed: when, ISO, when known. */
   landedAt?: string;
   /** Ready with the queue's Land: what Land queues (its folder and the commit the read saw). */
@@ -171,7 +176,12 @@ export function branchStateOf(branch: string, row: QueueRow, extra: { position?:
     const land = row.action === "land" && extra.worktree ? { land: { worktree: extra.worktree, ...(extra.commit ? { commit: extra.commit } : {}), ...(extra.target ? { target: extra.target } : {}) } } : {};
     // Where the queue doesn't serve the repo (unlisted, not set up, switched off) a marked branch reads Done, never
     // Ready to land: nothing there lands through a queue.
-    return { branch, stage: "ready", word: row.label, tone: "success", ...land };
+    return { branch, stage: "ready", word: row.label, tone: "success", ...land, ...(row.mark?.caution ? { caution: row.mark.caution } : {}) };
+  }
+  // Marked done, one named thing holds it: its own words, never In progress or Not marked done.
+  if (k === "marked-held" || k === "checking-docs") {
+    const reason = firstLine(row.reason);
+    return { branch, stage: "held", word: row.label, tone: k === "marked-held" ? "warn" : "info", ...(reason ? { why: reason } : {}) };
   }
   if (k === "queued") return { branch, stage: "in-line", word: extra.position ? `In line · ${ordinal(extra.position)}` : "In line", tone: "muted", ...(extra.position ? { position: extra.position } : {}) };
   if (k === "checking" || k === "request-review") return { branch, stage: "checking", word: k === "checking" ? "Checking" : row.label, tone: "info" };

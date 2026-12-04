@@ -7,7 +7,7 @@ import type { InstallInfo } from "./install-kind";
 import { UpdatesManager, UpdatesRefusal, type UpdatesDeps } from "./manager";
 import type { UpgradePlan } from "./runner";
 import { CHECK_EVERY_MS, readUpdatesFile, RETRY_AFTER_MS } from "./state";
-import { makeRepos, type Repos } from "./testing";
+import { installerScript, makeRepos, type Repos } from "./testing";
 
 /**
  * The Updates manager (the daily check, automatic upgrade, the button, the source) with a stand-in
@@ -274,7 +274,7 @@ test("an installed copy runs the target's own installer, and refuses one that ca
   const keep = rig({ kind: "installer" });
   await keep.m.saveSettings({ source: { kind: "master" } });
   mkdirSync(join(keep.r.origin, "scripts"), { recursive: true });
-  writeFileSync(join(keep.r.origin, "scripts/install.sh"), "#!/bin/sh\n# keeps it: SOVA_KEEP_PREVIOUS\n");
+  writeFileSync(join(keep.r.origin, "scripts/install.sh"), installerScript());
   keep.r.git(keep.r.origin, "add", "scripts/install.sh");
   const target = keep.r.commit(keep.r.origin, "an installer that keeps");
   await keep.m.check();

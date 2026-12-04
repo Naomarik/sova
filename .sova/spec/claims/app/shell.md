@@ -471,3 +471,16 @@ dialogs no landing-page card opens.
 - **Installed copies keep them.** The installed app's offline cache is seeded with every screen's
   files at install and re-seeded when a release changes them, so a screen that has not been opened
   since an update still opens offline.
+
+## §app.shell/home-folder — Paths show `~` from the first paint
+
+Displayed local paths write this computer's home folder as `~` (§design/copy-deck). The page learns
+that folder from its own Sova server's answer (`GET /api/sessions/dir`, which names it), asked at
+startup together with the session list; the list's first paint waits for both, so its folder
+headings and every other path already show `~` the first time they are drawn, never the full path
+first and `~` a moment later. If the home answer fails, the list still paints, paths show in full,
+and the page asks the server again with each later read of the whole session list, and when the
+folder picker or Settings → Extensions opens, until it has an answer; once known it asks no more,
+and a later failure never clears it. Home is never guessed: not from a session's file path (a chat
+kept in its chat home, §app/chat-homes, says nothing about where home is) and not from a folder the
+folder picker listed, so where `~` appears no longer depends on what was opened first.

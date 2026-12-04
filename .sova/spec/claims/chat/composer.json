@@ -228,7 +228,7 @@
   "§chat.composer/land-confirm": {
     "kind": "behavior",
     "authority": "accepted",
-    "evidence": "verified",
+    "evidence": "reviewed",
     "requires": [
       "§chat.composer/worktrees-control",
       "§chat.worktrees/pane",

@@ -3,6 +3,7 @@ import { dirname } from "node:path";
 import { SERVED_FILE_NAME, type ServedData, servedKey } from "../../pi-config/extensions/worktrees/served.ts";
 import type { ChecksDeclared, MergeQueueView } from "../../shared/merge-queue";
 import type { ProjectDef } from "../../shared/project-contract";
+import { isTestCheck } from "./checks";
 import type { ChecksOf } from "./contract";
 import { type Git, realGit, revParse } from "./guard";
 import { buildView } from "./view";
@@ -56,6 +57,17 @@ export function invalidOf(at: { def: ProjectDef | null; error: string | null }):
  *  bypassed). */
 export const setUpOf = (checks: ChecksDeclared, invalid: string | undefined): boolean => checks !== "unset" || !!invalid;
 
+/** The queue's required checks include a test check (al_1 q1), as §app.merge-queue/broken-check reads one (checks.ts
+ *  isTestCheck): a required `merge` check whose command holds the project's whole test command, or that test command
+ *  itself where the definition declares no `merge` list. `"none"`, a list of builds or typechecks only, or no test
+ *  command: none. Only there is the chat's own check reading a caution, since the queue's tests judge after Land. Pure. */
+export const checksRunTests = (def: ProjectDef | null): boolean => {
+  const checks = def?.merge?.checks;
+  if (checks === "none" || !def?.test?.run?.length) return false;
+  if (Array.isArray(checks)) return checks.some((c) => !c.optional && isTestCheck(def, c));
+  return true;
+};
+
 export interface ServedDeps {
   /** Sova's Projects list (server/projects/spaces.ts listProjects): every project's main-checkout root. An archived
    *  project isn't served. */
@@ -81,6 +93,8 @@ export interface SetupOf {
   /** The target's head ("" when the branch doesn't exist). */
   head: string;
   checks: ChecksDeclared;
+  /** Its required checks run tests (checksRunTests). Absent: read as false. */
+  tests?: boolean;
   invalid?: string;
   setUp: boolean;
 }
@@ -161,7 +175,7 @@ export class ServedRule {
       const at = head ? await this.deps.definitionAt(key, head) : { def: null, error: "no target" };
       const checks = this.deps.checksOf(at.def);
       const invalid = invalidOf(at);
-      return { target, head, checks, ...(invalid ? { invalid } : {}), setUp: setUpOf(checks, invalid) };
+      return { target, head, checks, tests: checksRunTests(at.def), ...(invalid ? { invalid } : {}), setUp: setUpOf(checks, invalid) };
     })();
     this.cache.set(key, { at: this.now(), v });
     v.catch(() => this.cache.delete(key));
@@ -182,6 +196,16 @@ export class ServedRule {
 
   async served(root: string): Promise<boolean> {
     return (await this.servedTarget(root)) !== null;
+  }
+
+  /** The queue serves `root` and its required checks run tests (al_1 q1). */
+  async servedWithTests(root: string): Promise<boolean> {
+    if (!(await this.served(root))) return false;
+    try {
+      return !!(await this.setupOf(root)).tests;
+    } catch {
+      return false;
+    }
   }
 
   /** Every served root with its target, sorted (the file's content). */

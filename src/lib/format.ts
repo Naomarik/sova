@@ -39,12 +39,6 @@ export function tildePath(p: string, home: string | null): string {
   return p.startsWith(`${home}/`) ? `~${p.slice(home.length)}` : p;
 }
 
-/** $HOME inferred from a session file path (`<home>/.pi/agent/sessions/...`). */
-export function homeFromSessionPath(path: string): string | null {
-  const i = path.indexOf("/.pi/agent/sessions/");
-  return i > 0 ? path.slice(0, i) : null;
-}
-
 /** Model id without the provider: "anthropic/claude-opus-5" → "claude-opus-5". */
 export function shortModel(model: string | null | undefined): string | null {
   if (!model) return null;

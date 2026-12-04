@@ -587,7 +587,8 @@
       "src/components/WaitingGlyph.tsx",
       "src/waiting-glyph.css",
       "src/lib/row-context.ts",
-      "src/lib/waiting.ts"
+      "src/lib/waiting.ts",
+      "src/lib/project-sessions.ts"
     ],
     "agreed": {
       "by": "user",

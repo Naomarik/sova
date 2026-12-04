@@ -1017,6 +1017,7 @@
       "§app.updates/running",
       "§app.updates/source",
       "§app.updates/check",
+      "§app.updates/held-release",
       "§app.updates/release-notes",
       "§app.updates/indicator",
       "§app.updates/upgrade",
@@ -1034,7 +1035,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-10-16T05:27Z"
+      "at": "2026-12-03T19:46Z",
+      "source": "pi-session:e92b267f-9dfc-4ca2-a0c2-046d1b537ac4#71e49a01"
     }
   },
   "§site.docs/usage": {

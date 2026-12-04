@@ -117,8 +117,9 @@ sidebar or by the Overseer (§workspace.groups/making-a-comparison).
   then moves into the filter.
 - **Listing.** `GET /api/folders?path=` (§REST in `shared/protocol.ts`) returns subfolders only,
   never files: dot folders only while "Show hidden folders" is on, symlinks to folders marked
-  "link", names A to Z case-insensitively, at most 500. No path means `$HOME`. The first answer
-  for `$HOME` also seeds `home()` when the session list couldn't.
+  "link", names A to Z case-insensitively, at most 500. No path means `$HOME`. A listing never
+  tells the page where home is: that comes from the server's own answer
+  (§app.shell/home-folder), never from a folder the picker happened to open.
 - **Hidden folders.** A folder is hidden when **any** component of its path starts with `.` (never
   `.` or `..`), so `~/webapps/.worktrees/sova-x` is hidden though its own name is not. Hidden
   folders are left out of every list this dialog offers — the picker's listing, the picker's

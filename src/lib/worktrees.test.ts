@@ -88,6 +88,24 @@ test("Ready to land and Landing specs (§chat.worktrees/ready-to-land): the chip
   assert.equal(readinessChip({ readiness: { path: "/w", branch: "feat/x", state: "ready" } })?.label, "Not marked done");
 });
 
+test("a marked branch something real holds reads Marked done · can't land yet, never In progress or Not marked done", () => {
+  const sha = "c0ffee1".padEnd(40, "0");
+  const mark = { commit: sha, at: 1 };
+  const held = readinessChip({ readiness: { path: "/w", branch: "b", state: "in-progress", dirtyCount: 2, mark, markHeld: { kind: "uncommitted", why: "2 uncommitted files" } } });
+  assert.deepEqual([held?.label, held?.tone, held?.title], ["Marked done · can't land yet", "warn", "Its chat marked it done at c0ffee1, but it can't land yet: 2 uncommitted files."]);
+  const docs = readinessChip({ readiness: { path: "/w", branch: "b", state: "ready", mark, markHeld: { kind: "docs", why: "its spec drafts are being tried" } } });
+  assert.deepEqual([docs?.label, docs?.tone], ["Marked done · checking its docs", "info"]);
+  // Whatever its state, a known hold reads the held word.
+  for (const state of ["in-progress", "ready", "waiting-approval", "blocked"] as const) {
+    const label = readinessChip({ readiness: { path: "/w", branch: "b", state, mark, markHeld: { kind: "temp", why: "a temporary commit" } } })?.label;
+    assert.equal(label, "Marked done · can't land yet", state);
+  }
+  // The chat's failing check reading where it no longer holds: Ready to land, the caution in its title.
+  const ready = readinessChip({ readiness: { path: "/w", branch: "b", state: "ready", mark, landing: { state: "ready", commit: sha }, caution: "Chat's last test run failed at c0ffee1: 1 failing file" } });
+  assert.equal(ready?.label, "Ready to land");
+  assert.match(ready!.title, /Chat's last test run failed at c0ffee1: 1 failing file\.$/);
+});
+
 test("a folder with no working branch offers no Review Changes: there is nothing there to compare", () => {
   assert.equal(canReviewChanges({ status: "active", exists: true, gone: "merged", readiness: undefined }), false);
   assert.equal(canReviewChanges({ status: "active", exists: true, readiness: undefined }), true);

@@ -93,11 +93,29 @@ test("groups come in the list's order, empty ones left out; Ready to land by sta
 test("Ready to land's count names each session once, by its best stage", () => {
   assert.equal(groupCount("ready", [["ready"], ["in-line"], ["in-line", "stuck"], ["stuck"], ["stuck", "other"]]), "1 ready · 2 in line · 2 stuck");
   assert.equal(groupCount("idle", [[]]), "1 session");
+  assert.equal(groupCount("ready", [["ready"], ["held"], ["held", "other"]]), "1 ready · 2 can't land yet");
+});
+
+test("a marked branch something holds lists with the ready ones, in its own words, never In progress", () => {
+  const held = branchStateOf("b", qrow("marked-held", { label: "Marked done · can't land yet", tone: "warn", reason: "2 uncommitted files." }));
+  assert.deepEqual([held.stage, held.word, held.tone, held.why], ["held", "Marked done · can't land yet", "warn", "2 uncommitted files."]);
+  const docs = branchStateOf("b", qrow("checking-docs", { label: "Marked done · checking its docs", tone: "info" }));
+  assert.deepEqual([docs.stage, docs.word, docs.why], ["held", "Marked done · checking its docs", undefined]);
+  assert.equal(sessionGroup({ needsYou: false, working: false, lastActive: 0, stages: ["held"] }, 0), "ready");
+  // Ready by its best stage: a ready branch first, a held one after the queue's.
+  assert.equal(rowLand([held]), undefined, "no row Land for a held branch");
+});
+
+test("a ready branch carries its chat's failing check reading as a caution, for its line and Land's confirm", () => {
+  const caution = "Chat's last test run failed at c0ffee1: 1 failing file.";
+  const b = branchStateOf("b", qrow("ready", { action: "land", label: "Ready to land", mark: { chat: "Chat: marked done at c0ffee1", code: "Code: …", caution } }), { worktree: "/w" });
+  assert.deepEqual([b.stage, b.caution, b.why], ["ready", caution, undefined]);
+  assert.equal(branchStateOf("b", qrow("ready", { action: "land" }), { worktree: "/w" }).caution, undefined);
 });
 
 const qrow = (key: QueueRow["key"], over: Partial<QueueRow> = {}): QueueRow => ({ key, label: `label of ${key}`, tone: "neutral", notes: [], action: "none", ...over });
 const KEYS: QueueRow["key"][] = [
-  "uncommitted", "no-commits", "ready", "done", "not-marked", "landing-specs", "conflicting", "in-progress", "blocked", "stale",
+  "uncommitted", "no-commits", "ready", "done", "not-marked", "marked-held", "checking-docs", "landing-specs", "conflicting", "in-progress", "blocked", "stale",
   "no-reading", "drafts-to-land", "queued", "checking", "conflict", "behaviour-differs", "review-flagged", "unattributed", "needs-fix",
   "with-chat", "needs-you", "drafts-changed", "landed", "request-review", "requested", "pushed", "closed", "merged", "cleaned-up", "dropped", "removed",
 ];

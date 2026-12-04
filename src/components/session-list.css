@@ -61,8 +61,8 @@
 .psess-link:focus-visible { outline: none; }
 .psess-row:has(.psess-link:focus-visible) { outline: var(--focus-ring); outline-offset: calc(var(--focus-offset) * -1); }
 /* The glyph sits above the link too, so its hover sentence (context used, open questions) is reachable; a press on it
-   does nothing, as on the facts line. */
-.psess-acts, .psess-more, .psess-note, .psess-row .branch-pop-open, .psess-facts :is(a, button), .psess-tline > .row-glyph:not(.row-glyph-empty) { position: relative; z-index: 1; }
+   does nothing. */
+.psess-acts, .psess-more, .psess-note, .psess-row .branch-pop-open, .psess-tline > .row-glyph:not(.row-glyph-empty) { position: relative; z-index: 1; }
 
 .psess-main { grid-column: 1; grid-row: 1; display: flex; flex-direction: column; min-width: 0; }
 /* The title's line: the row's glyph (22px, its context used and open questions; an empty box keeps its place) then
@@ -99,6 +99,7 @@ a.psess-link, a.psess-link:hover { color: var(--color-ink); text-decoration: non
 .psess-stage-other,
 .psess-stage-done { font-weight: var(--fw-regular); color: var(--color-ink-2); white-space: normal; overflow-wrap: anywhere; }
 .psess-tone-info { color: var(--status-info); }
+.psess-tone-warn { color: var(--status-warn); }
 .psess-tone-error { color: var(--status-error); }
 .psess-tone-success { color: var(--status-success); }
 /* The branch a word is about takes what the line has left and cuts there: it never wraps under its word. */
@@ -126,17 +127,9 @@ a.psess-link, a.psess-link:hover { color: var(--color-ink); text-decoration: non
 /* Land and the row's ⋯. */
 .psess-acts { grid-column: 2; grid-row: 1 / span 2; display: flex; flex-direction: column; align-items: flex-end; gap: var(--space-2); }
 
-/* The session's own facts (model, workers, team chips), one quiet line under the row. */
-.psess-facts { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 2px 0; font-size: var(--fs-micro); line-height: 1.4; color: var(--color-ink-2); white-space: nowrap; }
-.psess-fact { display: inline-flex; align-items: center; gap: var(--space-1); padding: 0 10px; border-inline-start: var(--stroke-thin) solid var(--color-border); }
-.psess-fact:first-child { padding-inline-start: 0; border-inline-start: 0; }
-.psess-fl { font-style: normal; color: var(--color-ink-muted); }
-/* Stacked, the facts wrap: a gap parts them there, since a rule would open a wrapped line. */
 @container psess (max-width: 719px) {
   /* Land above the ⋯, clear of the list's edge, at full touch height. */
   .psess-acts > .button-primary { min-height: var(--tap-min); margin-inline-end: var(--space-2); }
-  .psess-facts { gap: 2px var(--space-3); }
-  .psess-fact { padding: 0; border-inline-start: 0; }
 }
 
 /* A refusal or the Remove Worktree question: under the row, its whole width, above the stretched link. */
@@ -192,14 +185,6 @@ a.psess-link, a.psess-link:hover { color: var(--color-ink); text-decoration: non
    long for the column (the figure whole in its title). */
 .psess-row .board-spend { display: block; min-width: 0; color: var(--color-ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-/* The facts line's model: a machine name, cut where the line runs out. */
-.psess-row .board-model { min-width: 0; max-width: 16ch; overflow: hidden; text-overflow: ellipsis; display: inline-block; }
-/* Team chips: on the facts line, above the row's link; a click opens Session details on its Agents tab. */
-.board-teams { gap: var(--space-1); min-width: 0; }
-.board-team { display: inline-block; flex: 0 1 auto; min-width: 0; max-width: 18ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.4; }
-button.board-team { flex: none; font: inherit; font-family: var(--font-mono); font-size: var(--fs-micro); cursor: pointer; }
-button.board-team:hover { color: var(--color-ink); border-color: var(--color-border-strong); }
-:is(a, button).board-team:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
 
 /* Stacked: the ⋯ is the one door to every action (Session Details is its first item); Land stays above it. */
 @container psess (max-width: 719px) {

@@ -62,20 +62,23 @@
   "§mesh.remote-sessions/host-picker": {
     "kind": "behavior",
     "requires": [
-      "§app/new-session-dialog"
+      "§app/new-session-dialog",
+      "§design/copy-deck"
     ],
     "authority": "accepted",
-    "evidence": "verified",
+    "evidence": "reviewed",
     "code": [
       "src/components/NewSessionDialog.tsx",
       "src/lib/host-scope.ts",
       "src/lib/mesh.ts",
-      "src/lib/mesh-details.ts"
+      "src/lib/mesh-details.ts",
+      "src/components/FolderPicker.tsx",
+      "src/lib/api.ts"
     ],
     "agreed": {
-      "by": "user (omar)",
-      "at": "2026-11-03T22:12Z",
-      "source": "pi-session:6413deaf-6a52-4216-a1d2-16b457f0680d#b04f2c84"
+      "by": "user",
+      "at": "2026-12-03T19:27Z",
+      "source": "pi-session:094dd5d5-0a99-4f65-93fd-9ba35a0a4337#85e795ff"
     }
   },
   "§mesh.remote-sessions/host-scope": {

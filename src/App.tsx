@@ -62,7 +62,6 @@ import { showHiddenFolders } from "./lib/hidden-folders";
 import { cwdLabel } from "./lib/remote-session";
 import { startRecentPreload } from "./lib/recent-preload";
 import { createPoll } from "./lib/poll";
-import { homeFromSessionPath } from "./lib/format";
 import { reconcileTheme } from "./lib/theme";
 import { rememberedWidth, setSpine, spine, spineWidth } from "./lib/spine";
 import { isOverviewHash, launchHome, leaveOverview } from "./lib/overview-route";
@@ -70,7 +69,8 @@ import { sessionsGlance } from "./lib/home-sessions";
 import { applySidebarWidth } from "./lib/sidebar-width";
 import { closeSettings, openSettings, settingsAccountFromHash, settingsOpenAt, settingsProjectFromHash, settingsTabFromHash } from "./lib/settings-nav";
 import type { RewindControl } from "./lib/inputs";
-import { activeTab, focusMoving, focusView, groupSendAll, hideThinking, hideTools, home, setActiveTab, setAdopter, setHome, toast } from "./lib/ui-state";
+import { activeTab, focusMoving, focusView, groupSendAll, hideThinking, hideTools, home, setActiveTab, setAdopter, toast } from "./lib/ui-state";
+import { ensureHome } from "./lib/home-folder";
 import { createPaneInsight } from "./lib/pane-insight";
 import type { SessionRowActions } from "./lib/session-row-actions";
 import { sessionWorking } from "./lib/workers";
@@ -314,8 +314,6 @@ export function App() {
     if (openNow) setOpenKept(openNow.title === "Untitled" ? openNow : null);
     setListError(null);
     setListVersion((v) => v + 1);
-    const h = next[0] && homeFromSessionPath(next[0].path);
-    if (h) setHome(h);
     return next;
   };
   /** The list kept current from the session feed's changed rows (lib/list-rows.ts): a full read
@@ -334,7 +332,9 @@ export function App() {
     const at = Date.now();
     listRows.fetchStarted();
     try {
-      const answer = await listSessionsVersioned();
+      // Home rides with the list's read (lib/home-folder), so its first paint already shows `~/…`;
+      // each later read asks again while it is still unknown.
+      const [answer] = await Promise.all([listSessionsVersioned(), ensureHome()]);
       if (revision !== archiveChanges.revision) {
         // Dropped, as always; what the feed sent meanwhile still lands.
         const moved = listRows.fetchFailed();

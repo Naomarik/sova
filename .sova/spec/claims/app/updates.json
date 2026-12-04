@@ -2,7 +2,7 @@
   "§app.updates/auto-upgrade": {
     "kind": "behavior",
     "authority": "accepted",
-    "evidence": "verified",
+    "evidence": "reviewed",
     "requires": [
       "§app.updates/upgrade",
       "§app.updates/check"
@@ -10,18 +10,21 @@
     "code": [
       "server/updates/manager.ts",
       "server/updates/manager.test.ts",
-      "src/components/UpdatesSettings.tsx"
+      "src/components/UpdatesSettings.tsx",
+      "server/updates/manager-hold.test.ts",
+      "src/lib/updates-draft.ts",
+      "src/lib/updates-draft.test.ts"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-11-03T20:13Z",
-      "source": "pi-session:01a1a10e-e34d-75b6-8a92-b6101087b33f#38f36ba9"
+      "at": "2026-12-03T19:45Z",
+      "source": "pi-session:e92b267f-9dfc-4ca2-a0c2-046d1b537ac4#71e49a01"
     }
   },
   "§app.updates/check": {
     "kind": "behavior",
     "authority": "accepted",
-    "evidence": "verified",
+    "evidence": "reviewed",
     "requires": [
       "§app/updates",
       "§app.updates/source"
@@ -39,18 +42,52 @@
       "package.json",
       "server/updates/testing.ts",
       "src/lib/updates.ts",
-      "src/lib/updates.test.ts"
+      "src/lib/updates.test.ts",
+      "server/updates/releases.ts",
+      "server/updates/releases.test.ts",
+      "server/updates/manager-hold.test.ts",
+      "shared/protocol.ts",
+      "src/lib/updates-draft.test.ts"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-11-23T18:45Z",
-      "source": "pi-session:85cca8ec-6f14-4f3f-8e24-a0c4533b9d1e#7efec2cd"
+      "by": "user",
+      "at": "2026-12-03T19:45Z",
+      "source": "pi-session:e92b267f-9dfc-4ca2-a0c2-046d1b537ac4#71e49a01"
+    }
+  },
+  "§app.updates/held-release": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "requires": [
+      "§app.updates/check",
+      "§app.updates/source",
+      "§app.updates/upgrade",
+      "§app.updates/indicator",
+      "§app.release/withdraw"
+    ],
+    "code": [
+      "server/updates/releases.ts",
+      "server/updates/releases.test.ts",
+      "server/updates/manager.ts",
+      "server/updates/manager-hold.test.ts",
+      "server/updates/state.ts",
+      "server/updates/state.test.ts",
+      "src/lib/updates.ts",
+      "src/lib/updates-draft.test.ts",
+      "src/components/UpdatesSettings.tsx",
+      "shared/protocol.ts"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-04T00:11Z",
+      "source": "pi-session:e92b267f-9dfc-4ca2-a0c2-046d1b537ac4#d3baec95"
     }
   },
   "§app.updates/indicator": {
     "kind": "behavior",
     "authority": "accepted",
-    "evidence": "verified",
+    "evidence": "reviewed",
     "requires": [
       "§app/updates",
       "§app.updates/check"
@@ -58,17 +95,21 @@
     "code": [
       "src/lib/updates.ts",
       "src/components/Sidebar.tsx",
-      "src/app.css"
+      "src/app.css",
+      "server/updates/manager.ts",
+      "server/updates/manager-hold.test.ts",
+      "src/lib/updates-draft.test.ts"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-10-14T15:54Z"
+      "at": "2026-12-03T19:45Z",
+      "source": "pi-session:e92b267f-9dfc-4ca2-a0c2-046d1b537ac4#71e49a01"
     }
   },
   "§app.updates/operator": {
     "kind": "behavior",
     "authority": "accepted",
-    "evidence": "verified",
+    "evidence": "reviewed",
     "requires": [
       "§app/updates",
       "§app.access/gate",
@@ -91,7 +132,7 @@
   "§app.updates/release-notes": {
     "kind": "behavior",
     "authority": "accepted",
-    "evidence": "unreviewed",
+    "evidence": "reviewed",
     "requires": [
       "§app/updates",
       "§app.updates/check",
@@ -107,12 +148,13 @@
       "server/updates/routes.ts",
       "server/updates/routes.test.ts",
       "shared/protocol.ts",
-      "src/lib/api.ts"
+      "src/lib/api.ts",
+      "server/updates/manager.ts"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-11-23T18:45Z",
-      "source": "pi-session:85cca8ec-6f14-4f3f-8e24-a0c4533b9d1e#7efec2cd"
+      "by": "user",
+      "at": "2026-12-03T19:45Z",
+      "source": "pi-session:e92b267f-9dfc-4ca2-a0c2-046d1b537ac4#71e49a01"
     }
   },
   "§app.updates/reload-note": {
@@ -184,7 +226,7 @@
   "§app.updates/running": {
     "kind": "behavior",
     "authority": "accepted",
-    "evidence": "verified",
+    "evidence": "reviewed",
     "requires": [
       "§app/updates",
       "§app/installer",
@@ -198,20 +240,25 @@
       "src/components/UpdatesSettings.tsx",
       "shared/protocol.ts",
       "src/lib/updates.ts",
-      "src/lib/updates-draft.test.ts"
+      "src/lib/updates-draft.test.ts",
+      "server/updates/releases.ts",
+      "server/updates/manager-hold.test.ts"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-10-14T15:54Z"
+      "at": "2026-12-03T19:45Z",
+      "source": "pi-session:e92b267f-9dfc-4ca2-a0c2-046d1b537ac4#71e49a01"
     }
   },
   "§app.updates/source": {
     "kind": "behavior",
     "authority": "accepted",
-    "evidence": "verified",
+    "evidence": "reviewed",
     "requires": [
       "§app/updates",
-      "§app.settings-dialog/save-bar"
+      "§app.settings-dialog/save-bar",
+      "§app.release/withdraw",
+      "§app.updates/upgrade"
     ],
     "code": [
       "server/updates/check.ts",
@@ -223,23 +270,34 @@
       "src/components/UpdatesSettings.tsx",
       "src/lib/api.ts",
       "shared/branch-name.ts",
-      "src/components/form/index.tsx"
+      "src/components/form/index.tsx",
+      "server/updates/releases.ts",
+      "server/updates/releases.test.ts",
+      "server/updates/state.test.ts",
+      "server/updates/routes.ts",
+      "server/updates/testing.ts",
+      "shared/protocol.ts",
+      "src/lib/updates.ts",
+      "src/lib/settings-forms-roundtrip.test.ts",
+      "server/updates/manager-hold.test.ts"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-10-14T15:54Z"
+      "at": "2026-12-03T19:45Z",
+      "source": "pi-session:e92b267f-9dfc-4ca2-a0c2-046d1b537ac4#71e49a01"
     }
   },
   "§app.updates/upgrade": {
     "kind": "behavior",
     "authority": "accepted",
-    "evidence": "verified",
+    "evidence": "reviewed",
     "requires": [
       "§app/updates",
       "§app.updates/running",
       "§app/installer",
       "§app.project-services/adopt",
-      "§app/chat-processes"
+      "§app/chat-processes",
+      "§app.updates/release-notes"
     ],
     "code": [
       "server/updates/runner.ts",
@@ -252,18 +310,24 @@
       "scripts/install.test.sh",
       "src/lib/updates.ts",
       "server/updates/manager-restart.test.ts",
-      "src/lib/updates.test.ts"
+      "src/lib/updates.test.ts",
+      "server/updates/releases.ts",
+      "server/updates/manager-hold.test.ts",
+      "src/lib/api.ts",
+      "server/updates/routes.ts",
+      "server/updates/testing.ts",
+      "src/lib/updates-draft.test.ts"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-11-23T18:45Z",
-      "source": "pi-session:85cca8ec-6f14-4f3f-8e24-a0c4533b9d1e#7efec2cd"
+      "by": "user",
+      "at": "2026-12-03T19:45Z",
+      "source": "pi-session:e92b267f-9dfc-4ca2-a0c2-046d1b537ac4#71e49a01"
     }
   },
   "§app/updates": {
     "kind": "surface",
     "authority": "accepted",
-    "evidence": "verified",
+    "evidence": "reviewed",
     "requires": [
       "§app.settings-dialog/general"
     ],
@@ -274,12 +338,13 @@
       "src/lib/updates.ts",
       "server/app.ts",
       "server/index.ts",
-      "server/updates/check.ts"
+      "server/updates/check.ts",
+      "server/updates/releases.ts"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-11-03T20:13Z",
-      "source": "pi-session:01a1a10e-e34d-75b6-8a92-b6101087b33f#38f36ba9"
+      "at": "2026-12-03T19:45Z",
+      "source": "pi-session:e92b267f-9dfc-4ca2-a0c2-046d1b537ac4#71e49a01"
     },
     "notOwned": [
       "§app/installer",

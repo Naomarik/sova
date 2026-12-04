@@ -223,7 +223,10 @@ The entry joins the end of the line, which runs in the order approvals came, and
 Ready to land only for something its chat can fix (§chat.worktrees/ready-to-land). A
 branch that only conflicts with the target is Ready to land (§chat.worktrees/ready-to-land) and
 joins the line as usual, and its run's conflict path takes over (§app.merge-queue/conflicts), using
-no try. For the chat's own failing check run or spec drafts that don't fit, the entry reads
+no try. Where the project's merge checks include a test check (§app.merge-queue/broken-check), what
+Sova reads from the chat's own check runs never holds an approved branch either: it joins the line
+and the queue's own checks judge it. For spec drafts that don't fit, or the chat's own failing check
+run where the project's merge checks include no test check, the entry reads
 **Approved · waiting for a fix** and doesn't join the line yet; the chat is told, as a merge queue
 request (§chat.merge-queue/requests), what still blocks it. Sova looks again every minute: once
 nothing blocks the approved commit and its drafts, Sova puts it in line by itself, at that same
@@ -424,8 +427,10 @@ changed promise, or an edit the user made, is never a fix: it waits for the user
 **Back in line by itself.** Once a checked fix arrives, Sova re-reads the branch before it puts the
 entry back: its newest commit must be free of the things Land refuses (uncommitted files, a
 temporary commit subject, nothing to land) and of what Ready to land checks itself that the queue
-can't settle (the chat's own failing check run, drafts that don't fit;
-§chat.worktrees/ready-to-land). A conflict with the target never holds a fix out of line: its run's
+can't settle (drafts that don't fit, and the chat's own failing check run only where the project's
+merge checks include no test check; §chat.worktrees/ready-to-land). Where they include one, the
+queue never waits on what Sova reads from the chat's own check runs: its own checks judge the fix in
+its run. A conflict with the target never holds a fix out of line: its run's
 conflict path takes it (§app.merge-queue/conflicts). When it is, the entry goes back in line at that
 commit, keeping its options (without review, without its specs) and its tries
 (§app.merge-queue/tries), and runs every check from the start. When it isn't, it stays with the chat
@@ -1845,7 +1850,9 @@ The tabs' rows:
   chat's),
   with its reason as its hover: **Ready to land** (success, the only green chip), **Not marked done**
   (neutral: its code facts hold but its chat hasn't marked it done, §chat.worktrees/ready-to-land;
-  Ready to merge and Waiting for your OK no longer appear here), **Landing specs** (info, or warn when it can't land them), **In progress** (neutral),
+  Ready to merge and Waiting for your OK no longer appear here), **Marked done · can't land yet**
+  (warn) and **Marked done · checking its docs** (info) for a marked branch something still holds
+  (§chat.worktrees/marked-held), never In progress or Not marked done for it, **Landing specs** (info, or warn when it can't land them), **In progress** (neutral),
   **Conflicts with {target}** or **Stale** (warn), **Drafts to land** (info). A branch
   with
   no known chat shows a neutral **No chat**; one whose chat holds no reading of it (the chat works
@@ -1859,7 +1866,9 @@ The tabs' rows:
   Under its facts each row of real work shows the chat's say-so and the code facts apart, as the
   Worktrees rows do (§chat.composer/worktrees-control): "Chat: marked done at {sha7}" or "Chat: not
   marked done", "Not checked: {line}" when the mark carries one, the Code line, the one "Not ready:
-  …" line when it isn't Ready to land, and the quiet note of the chat's other work.
+  …" line when it isn't Ready to land (for a marked, held one, what holds it as a sentence), the
+  caution line of the chat's failing check reading where it holds nothing (§chat.worktrees/check-caution),
+  which Land's confirm repeats, and the quiet note of the chat's other work.
   **Marked first.** The list shows the branches whose chat marked them done first, with no heading
   (those that read Ready to land, then the marked ones something still holds up), then the rest
   under a list-group heading, **Not marked done**, with its count; each part keeps the list's order. With none unmarked the heading doesn't show. The tab's count still counts every

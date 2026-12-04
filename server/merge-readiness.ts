@@ -19,7 +19,7 @@ import { queueReadingAt } from "./nothing-left";
 import { previewDocs, previewOf } from "./docs-preview";
 import { SETUP_UNREADABLE as UNREADABLE_SETUP, TRIAL_UNREADABLE as UNREADABLE_DRY_RUN } from "./merge-queue/setup-branch";
 export { previewOf };
-import { branchBlockers, markAnswerText, checkFailureOf, checkKindOf, type DocsPreview, docsNudgeText, doneReason, factsHold, type LastCheck, lastCheckWords, fileLandingStore, type LandingBlocker, type LandingDocs, landingOf, landingReason, type LandingStore, markReminderText, notReadyWords, tellsToLand } from "./ready-to-land";
+import { branchBlockers, cautionWords, checkHolds, markAnswerText, checkFailureOf, checkKindOf, checkKindsOf, filedKindsOf, heldMarkText, type DocsPreview, docsNudgeText, doneReason, factsHold, type LastCheck, lastCheckWords, fileLandingStore, type LandingBlocker, type LandingDocs, landingOf, landingReason, type LandingStore, markReminderText, notReadyWords, tellsToLand } from "./ready-to-land";
 import { isWithin } from "../pi-config/extensions/worktrees/state.ts";
 import { isAbsolute, resolve as resolvePath } from "node:path";
 import { atLineStart, BranchScan, lineHead, lineMay, lineNeedle, toHEntry } from "./harness/pi/reader";
@@ -103,6 +103,9 @@ export interface SessionFacts {
   running?: boolean;
   /** The newest check run (test, typecheck, build) of the branch's own, as readiness placed it. */
   lastCheck?: LastCheck;
+  /** A failing `lastCheck` is a caution, never in progress: the merge queue serves the repo and its checks run tests
+      (§chat.worktrees/ready-to-land, al_1 q1). */
+  checkCaution?: boolean;
 }
 
 /** "1 uncommitted file: NAIVE-RUN.txt", "4 uncommitted files: a.ts and 3 more": the first by its
@@ -197,11 +200,15 @@ function treeState(t: TreeFacts, s: SessionFacts): { state: ReadinessState; why?
   if (t.ahead === undefined) return { state: "in-progress", why: COMMITS_UNCOUNTED };
   if (t.conflicts) return { state: "in-progress", why: `conflicts with ${t.base ?? "the base"}: ${t.conflicts} file${t.conflicts === 1 ? "" : "s"}` };
   if (t.tempCommit) return { state: "in-progress", why: `temporary commit: ${t.tempCommit}` };
-  if (s.lastCheck && !s.lastCheck.ok) return { state: "in-progress", why: lastCheckWords(s.lastCheck) };
-  const checks = s.lastCheck ? "checks passed" : "no check run seen";
+  if (s.lastCheck && checkHolds(s)) return { state: "in-progress", why: lastCheckWords(s.lastCheck) };
+  const checks = s.lastCheck ? (s.lastCheck.ok ? "checks passed" : lastCheckWords(s.lastCheck)) : "no check run seen";
   const why = dirty > 0 ? `${checks} · ${uncommittedWords(dirty, t.dirtyFiles)}` : checks;
   return { state: "ready", why };
 }
+
+/** The reason line of a marked branch something real still holds (al_1 q2), wherever a reason is written: "Marked done ·
+    can't land yet: 2 uncommitted files", "Marked done · checking its docs"; never In progress or Not marked done. */
+export const markHeldReason = (h: NonNullable<WorktreeReadiness["markHeld"]>): string => (h.kind === "docs" ? "Marked done · checking its docs" : `Marked done · can't land yet: ${h.why}`);
 
 /** A merged tree whose drafts aren't official: never plain Merged (§chat.worktrees/readiness). */
 export const lostDraftsReason = (n: number): string => `Code landed · ${n} spec draft${n === 1 ? "" : "s"} not landed`;
@@ -215,7 +222,7 @@ export const CHECK_RE =
   /\b(?:pnpm|npm|yarn|bun)\s+(?:run\s+|exec\s+)?(?:test|typecheck|build|check|lint|tsc|vitest)\b|\btsc\b|\bvitest\b|\b(?:node|tsx)\b[^\n|;&]*\s--test\b|\bcargo\s+(?:test|build|check|clippy)\b|\bgo\s+(?:test|build|vet)\b|\bpytest\b|\bmake\s+(?:test|check)\b/;
 export { checkKindOf };
 /** Each check call's kind and the folder it names by its id, until its result is read (bounded: the oldest go first). */
-const callKinds = new Map<string, { kind: string; cd?: string | null }>();
+const callKinds = new Map<string, { kind: string; kinds: string[]; cd?: string | null }>();
 
 /**
  * The folder a check command moves into before it runs (§chat.worktrees/newest-commit): a leading `cd <dir> &&` (or `;`),
@@ -225,10 +232,13 @@ const callKinds = new Map<string, { kind: string; cd?: string | null }>();
 export function checkFolderOf(cmd: string): string | null | undefined {
   // Any way of running somewhere else Sova can see: cd, pushd, a package manager's folder flag, a subshell.
   const MOVES = /(?:^|[\s;&|(])(?:cd|pushd)\s|\s(?:-C|--dir|--prefix|--cwd|--cd|--filter|-F)(?:[\s=]|$)|\(|\$\(|`/;
+  // Quoted text moves nothing (a grep pattern's `\(`, a message): only what the shell runs is read. A double-quoted
+  // command substitution may cd, but only inside its own subshell.
+  const bare = (s: string) => s.replace(/'[^']*'|"(?:[^"\\$`]|\\.)*"/g, "''");
   const m = /^\s*cd\s+(?:"([^"]*)"|'([^']*)'|([^\s;&|()]+))\s*(?:&&|;)/.exec(cmd);
-  if (!m) return MOVES.test(cmd) ? null : undefined;
+  if (!m) return MOVES.test(bare(cmd)) ? null : undefined;
   // One leading cd and no other move after it: that folder.
-  if (MOVES.test(cmd.slice(m[0].length))) return null;
+  if (MOVES.test(bare(cmd.slice(m[0].length)))) return null;
   const dir = m[1] ?? m[2] ?? m[3] ?? "";
   if (!dir || /[$`*?]/.test(dir) || (dir.startsWith("~") && !dir.startsWith("~/") && dir !== "~")) return null;
   return dir;
@@ -392,7 +402,7 @@ interface ScanEntry {
   /** An assistant message's check-run tool calls. */
   checkCalls?: string[];
   /** A check run's result. */
-  check?: { toolCallId: string; ok: boolean; what?: string; failed?: string; kind?: string; cd?: string | null };
+  check?: { toolCallId: string; ok: boolean; what?: string; failed?: string; kind?: string; kinds?: string[]; cd?: string | null };
   userPrompt?: true;
 }
 
@@ -447,7 +457,8 @@ export function scanLine(line: string, checkIds: Set<string>): ScanEntry | null 
       if (CHECK_RE.test(cmd)) {
         calls.push(b.id);
         const cd = checkFolderOf(cmd);
-        callKinds.set(b.id, { kind: checkKindOf(cmd), ...(cd !== undefined ? { cd } : {}) });
+        const kinds = checkKindsOf(cmd);
+        callKinds.set(b.id, { kind: kinds[0]!, kinds, ...(cd !== undefined ? { cd } : {}) });
         if (callKinds.size > 5000) callKinds.delete(callKinds.keys().next().value!);
       }
     }
@@ -460,7 +471,7 @@ export function scanLine(line: string, checkIds: Set<string>): ScanEntry | null 
     const ok = !checkFailed(h.isError === true, tail);
     // A failed run keeps what it names (a few words, a fresh copy: never a slice of the output).
     const call = callKinds.get(h.callId);
-    e.check = { toolCallId: h.callId, ok, ...(call ? { kind: call.kind } : {}), ...(call && call.cd !== undefined ? { cd: call.cd } : {}), ...(ok ? {} : (JSON.parse(JSON.stringify(checkFailureOf(tail))) as ReturnType<typeof checkFailureOf>)) };
+    e.check = { toolCallId: h.callId, ok, ...(call ? { kind: call.kind, ...(call.kinds.length > 1 ? { kinds: call.kinds } : {}) } : {}), ...(call && call.cd !== undefined ? { cd: call.cd } : {}), ...(ok ? {} : (JSON.parse(JSON.stringify(checkFailureOf(tail))) as ReturnType<typeof checkFailureOf>)) };
   } else if (h?.kind === "user") {
     const text = textOf(h.blocks);
     // A merge queue batch's turn reads as a prompt (§chat.merge-queue/requests): its reply is the latest.
@@ -488,13 +499,16 @@ export function factsOf(branch: readonly ScanEntry[]): FileFacts {
     }
     if (e.userPrompt) lastReply = undefined;
     if (e.check) {
-      // Its kind is the command's; a failed one's words may name it more closely (a "check run" that printed type errors).
-      const kind = e.check.kind ?? e.check.what ?? "check run";
-      lastCheck = { at: e.at ?? 0, ok: e.check.ok, ...(e.check.what ?? e.check.kind ? { what: e.check.what ?? e.check.kind } : {}), ...(e.check.failed ? { failed: e.check.failed } : {}), kind };
-      // Newest per kind and folder: a run in one worktree never replaces another's (placed per tree at read).
-      const key = `${kind}\0${e.check.cd === undefined ? "" : e.check.cd === null ? "\0" : e.check.cd}`;
-      byKind.delete(key);
-      byKind.set(key, { ...lastCheck, ...(e.check.cd !== undefined ? { cd: e.check.cd } : {}) });
+      // Its kind is the command's, and it is named by it (a7): a combined command (`typecheck && test`) counts for each
+      // kind it runs; a failed one fails the kind its output names, when the command runs it (filedKindsOf).
+      const kinds = e.check.kinds?.length ? e.check.kinds : [e.check.kind ?? e.check.what ?? "check run"];
+      for (const f of filedKindsOf(kinds, e.check.ok, e.check.what)) {
+        lastCheck = { at: e.at ?? 0, ok: f.ok, what: f.kind, ...(e.check.failed ? { failed: e.check.failed } : {}), kind: f.kind };
+        // Newest per kind and folder: a run in one worktree never replaces another's (placed per tree at read).
+        const key = `${f.kind}\0${e.check.cd === undefined ? "" : e.check.cd === null ? "\0" : e.check.cd}`;
+        byKind.delete(key);
+        byKind.set(key, { ...lastCheck, ...(e.check.cd !== undefined ? { cd: e.check.cd } : {}) });
+      }
     }
   }
   return { trees: set?.trees ?? [], merges, ...(lastCheck ? { lastCheck, checks: [...byKind.values()] } : {}), ...(lastReply ? { lastReply } : {}), ...(replies.length ? { replies } : {}) };
@@ -666,6 +680,9 @@ export interface ReadinessDeps {
       setup done). Ready to land, Landing specs, the specs nudge and the blocked note are only for those; every
       other repo merges plainly (§chat.worktrees/ready-to-land). Absent: every repo is served (tests). */
   served?: (dir: string) => Promise<boolean>;
+  /** Whether the checks of the merge queue serving a tree's repo run tests (served.ts ServedRule.servedWithTests, set by
+      merge-queue/wire.ts): there the chat's own check reading is a caution, never a hold (al_1 q1). Absent: they do. */
+  queueTests?: (dir: string) => Promise<boolean>;
   /** Git's "already merged" answer for an active tree (worktrees-state.ts mergedInto, the Session tab's own). */
   mergedInto?: (t: TrackedWorktree) => Promise<SessionBranchRow["mergedInto"] | undefined>;
   /** The refs a tree's "already merged" answer rests on, as stat stamps (worktrees.ts gitRefsStamp); absent or null:
@@ -811,6 +828,17 @@ export function onReadinessMoved(fn: (sessionPath: string) => void): () => void 
 
 /** Per session file, the served branches with work its latest reply tells the user to land without its mark (q5). */
 const remindBySession = new Map<string, { path: string; branch: string; commit: string }[]>();
+/** A served branch its chat marked done that something of its own still holds (al_1 q3), and whether the chat's latest
+    reply tells the user to land it. */
+interface HeldMark {
+  path: string;
+  branch: string;
+  commit: string;
+  blockers: LandingBlocker[];
+  replied?: true;
+}
+/** Per session file, its marked, held branches as the last reading saw them. */
+const heldBySession = new Map<string, HeldMark[]>();
 
 let deps: ReadinessDeps = defaultDeps();
 
@@ -961,6 +989,8 @@ export function computeReadiness(s: SessionSummary, facts: FileFacts, publishChe
 export interface TreeLandingFacts {
   blockers?: LandingBlocker[];
   served: boolean;
+  /** The chat's failing check reading, as a caution that holds nothing (al_1 q1). */
+  caution?: string;
   head?: string;
   conflicts?: { base: string; files: number };
 }
@@ -968,7 +998,7 @@ export interface TreeLandingFacts {
 async function computeReadinessNow(s: SessionSummary, facts: FileFacts, publishChecks: () => boolean, fresh: boolean, collect?: Map<string, TreeLandingFacts>): Promise<SessionReadiness | undefined> {
   const own = facts.trees.filter((t) => t.status !== "dropped" && t.session === s.id && !isMainCheckout(t.path));
   if (own.length === 0) {
-    if (publishChecks()) { checksBySession.delete(s.path); remindBySession.delete(s.path); }
+    if (publishChecks()) { checksBySession.delete(s.path); remindBySession.delete(s.path); heldBySession.delete(s.path); }
     return undefined;
   }
   const running = runningNow(s);
@@ -985,6 +1015,7 @@ async function computeReadinessNow(s: SessionSummary, facts: FileFacts, publishC
   const heads: Record<string, number> = {};
   const blockingByTree: Record<string, LastCheck> = {};
   const remind: { path: string; branch: string; commit: string }[] = [];
+  const held: HeldMark[] = [];
   // Each check run's tree, by the folder it ran in: every tracked tree places a run (an inherited one too), only the
   // chat's own are read here. A run no tree holds is unplaced and stands for every tree (§chat.worktrees/newest-commit).
   const placeable = facts.trees.filter((t) => t.status !== "dropped").map((t) => t.path);
@@ -1028,7 +1059,13 @@ async function computeReadinessNow(s: SessionSummary, facts: FileFacts, publishC
     const newestAt = newest && !blocking && newest.ok ? ((await deps.commitAt?.(t.path, newest.at).catch(() => null)) ?? undefined) : undefined;
     const lastCheck: LastCheck | undefined = blocking ?? (newest?.ok ? { ...newest, ...(newestAt ? { commit: newestAt } : {}) } : newest ? { at: newest.at, ok: true, ...(newest.what ? { what: newest.what } : {}) } : undefined);
     if (blocking) blockingByTree[t.path] = blocking;
-    const tsf: SessionFacts = { running, ...(lastCheck ? { lastCheck } : {}) };
+    // Only where the merge queue serves the repo: elsewhere a marked branch reads Done and is merged by its chat (al_1).
+    const servedHere = landingOn && (deps.served ? await deps.served(t.path).catch(() => false) : true);
+    // Where the queue's own checks run tests, they judge after Land: the chat's check reading is a caution, never a hold
+    // (al_1 q1). Elsewhere a failing reading holds the branch as before.
+    const checkCaution = servedHere && (deps.queueTests ? await deps.queueTests(t.path).catch(() => false) : true);
+    const tsf: SessionFacts = { running, ...(lastCheck ? { lastCheck } : {}), ...(checkCaution ? { checkCaution } : {}) };
+    const caution = checkCaution && blocking ? cautionWords(blocking) : undefined;
     const r = treeReadiness(tf, tsf);
     // The chat's mark: at the head, or carried across catch-up merges of the target (a head reached from it with no
     // commit of real work). A real-work commit or a rewrite takes it back, and so does a landing.
@@ -1049,8 +1086,6 @@ async function computeReadinessNow(s: SessionSummary, facts: FileFacts, publishC
     } else if (mark && tf.merged && writes) deps.landing.clearMark(s.id, t.path);
     const blockers = branchBlockers(tf, tsf);
     const holds = !!blockers && blockers.length === 0;
-    // Only where the merge queue serves the repo: elsewhere a marked branch reads Done and is merged by its chat (al_1).
-    const servedHere = landingOn && (deps.served ? await deps.served(t.path).catch(() => false) : true);
     let landing: WorktreeReadiness["landing"];
     let dryRun: WorktreeReadiness["dryRun"];
     let docsState: "unfit" | "pending" | undefined;
@@ -1079,11 +1114,13 @@ async function computeReadinessNow(s: SessionSummary, facts: FileFacts, publishC
         setupWaits = true;
       }
       dryRun = tf.head && tf.branch && !tf.merged && deps.dryRunAt ? ((await deps.dryRunAt(t.path, tf.branch, tf.head, s.id).catch(() => null)) ?? undefined) : undefined;
-      // What keeps a marked branch from Ready to land is told in the mark's own answer and nowhere else before a Land
-      // (§chat.worktrees/blocks-landing): no note here. The commit the user approved is the queue's now.
+      // The commit the user approved is the queue's now: no note to its chat from here.
       const leaveAlone = !!tf.head && !!deps.approvedAt?.(t.path, tf.branch, tf.head);
       // Not marked, with work of its own: the reply may tell the user to land it all the same (q5).
       if (!marked && blockers && tf.head && !leaveAlone) remind.push({ path: t.path, branch: tf.branch, commit: tf.head });
+      // Marked, and held by something of the branch's own its chat can clear: Sova tells the chat once per commit, when it
+      // is idle or its reply tells the user to land (al_1 q3); never "mark it" again.
+      if (marked && !landing && blockers?.length && tf.head && !leaveAlone) held.push({ path: t.path, branch: tf.branch, commit: tf.head, blockers });
       if (writes) {
         if (landing?.state === "ready") deps.readyToLand?.({ path: t.path, branch: tf.branch, commit: landing.commit });
         if (!running && tf.branch) deps.treeIdle?.({ path: t.path, branch: tf.branch });
@@ -1091,10 +1128,12 @@ async function computeReadinessNow(s: SessionSummary, facts: FileFacts, publishC
     }
     // No queue here (or switched off): the same mark reads Done, with no Land, and its branch is summarised (al_1 q5).
     const done = landingOn && !servedHere && marked && holds;
-    collect?.set(t.path, { served: servedHere, ...(blockers ? { blockers } : {}), ...(tf.head ? { head: tf.head } : {}), ...(tf.conflicts ? { conflicts: { base: tf.base ?? "its base", files: tf.conflicts } } : {}) });
+    collect?.set(t.path, { served: servedHere, ...(caution ? { caution } : {}), ...(blockers ? { blockers } : {}), ...(tf.head ? { head: tf.head } : {}), ...(tf.conflicts ? { conflicts: { base: tf.base ?? "its base", files: tf.conflicts } } : {}) });
     if (done && writes && tf.branch && tf.head) deps.finishedAt?.({ path: t.path, branch: tf.branch, commit: tf.head });
     const notReady = landing?.state === "ready" || done || !blockers || !landingOn ? undefined : notReadyWords(blockers, { marked, ...(docsState ? { docs: docsState } : {}), setup: setupWaits });
-    const reason = landing ? landingReason(landing, tf.ahead) : done ? doneReason(tf.ahead, r.why) : r.state === "merged" && unofficial?.length ? lostDraftsReason(unofficial.length) : r.reason;
+    // A marked branch something real still holds: one word of its own, never In progress or Not marked done (al_1 q2).
+    const markHeld: WorktreeReadiness["markHeld"] = marked && !landing && !done && notReady ? { kind: blockers?.[0] && blockers[0].kind !== "trial" ? blockers[0].kind : docsState === "pending" ? "docs" : "setup", why: notReady } : undefined;
+    const reason = landing ? landingReason(landing, tf.ahead) : done ? doneReason(tf.ahead, r.why) : markHeld ? markHeldReason(markHeld) : r.state === "merged" && unofficial?.length ? lostDraftsReason(unofficial.length) : r.reason;
     const markHere = mark && marked ? { commit: mark.commit, at: mark.at, ...(mark.unchecked ? { unchecked: mark.unchecked } : {}), ...(carried ? { carried: true as const } : {}) } : undefined;
     trees.push({
       path: t.path,
@@ -1111,6 +1150,8 @@ async function computeReadinessNow(s: SessionSummary, facts: FileFacts, publishC
       ...(markHere ? { mark: markHere } : {}),
       ...(done ? { done: true as const } : {}),
       ...(notReady ? { notReady } : {}),
+      ...(markHeld ? { markHeld } : {}),
+      ...(caution ? { caution } : {}),
       ...(chat && blockers ? { chat } : {}),
       ...(dryRun ? { dryRun } : {}),
       ...(lastCheck && (blocking || newest?.ok) ? { lastCheck: { ...(lastCheck.commit ? { commit: lastCheck.commit } : {}), at: lastCheck.at, ok: lastCheck.ok, ...(lastCheck.what ? { what: lastCheck.what } : {}), ...(lastCheck.failed ? { failed: lastCheck.failed } : {}), ...(lastCheck.unplaced ? { unplaced: true as const } : {}) } } : {}),
@@ -1138,6 +1179,9 @@ async function computeReadinessNow(s: SessionSummary, facts: FileFacts, publishC
     // The reply must name the branch, unless the chat has exactly one branch of real work it hasn't marked.
     const named = reply && tellsToLand(reply.text) ? remind.filter((b) => reply.text.includes(b.branch)) : [];
     remindBySession.set(s.path, !reply || !tellsToLand(reply.text) ? [] : named.length ? named : remind.length === 1 ? remind : []);
+    // A marked, held branch: told when the chat is idle, or at once when its reply tells the user to land it (al_1 q3).
+    const tells = !!reply && tellsToLand(reply.text);
+    heldBySession.set(s.path, held.map((h) => ({ ...h, ...(tells && (reply!.text.includes(h.branch) || held.length === 1) ? { replied: true as const } : {}) })));
   }
   const r = sessionReadinessOf(trees, { ...(newest ? { lastMerge: { at: newest.at, branch: newest.branch } } : {}), restartPending, pushPending, followUp }, lastReplyAt);
   if (!r || !newest) return r;
@@ -1217,7 +1261,13 @@ export async function markBranch(s: SessionSummary | undefined, req: { action: "
     undo();
     return refuse(409, `${req.branch} has no commits of its own past its base${t.noCommits ? "" : " that Sova could count"}: there is nothing to land. ${nothing}`);
   }
-  const answer = markAnswerText({ branch: req.branch, commit: head, served: weighed.served, ...(t.landing ? { landing: t.landing } : {}), blockers: weighed.blockers, ...(t.notReady ? { notReady: t.notReady } : {}), ...(req.unchecked ? { unchecked: req.unchecked } : {}) });
+  // A temporary commit is no finished work: refused with nothing kept, as uncommitted files are (al_1 a4).
+  const temp = weighed.blockers.find((b) => b.kind === "temp");
+  if (temp) {
+    undo();
+    return refuse(409, `${req.branch} has ${temp.text}: a mark is for finished work. ${temp.fix[0]!.toUpperCase()}${temp.fix.slice(1)}, then call worktree done again. ${nothing}`);
+  }
+  const answer = markAnswerText({ branch: req.branch, commit: head, served: weighed.served, ...(t.landing ? { landing: t.landing } : {}), blockers: weighed.blockers, ...(t.notReady ? { notReady: t.notReady } : {}), ...(req.unchecked ? { unchecked: req.unchecked } : {}), ...(weighed.caution ? { caution: weighed.caution } : {}) });
   requeue(s.path);
   return { status: 200, body: { ok: true, ...answer } };
 }
@@ -1524,7 +1574,7 @@ async function refresh(input: RefreshInput): Promise<void> {
     return true;
   };
   if (input.file === "missing") {
-    if (current()) { cache.delete(s.path); checksBySession.delete(s.path); remindBySession.delete(s.path); }
+    if (current()) { cache.delete(s.path); checksBySession.delete(s.path); remindBySession.delete(s.path); heldBySession.delete(s.path); }
     return;
   }
   const prev = cache.get(s.path);
@@ -1664,6 +1714,17 @@ async function nudgeSpecs(s: SessionSummary, value: SessionReadiness): Promise<v
       .then((id) => (typeof id === "string" ? deps.landing.asked(s.id, t.path, l.commit, id, "drafts") : undefined))
       .catch((err) => console.warn(`[readiness] docs nudge to ${s.path}: ${(err as Error).message}`));
   }
+  // A branch the chat marked done that something of its own still holds: tell it once per head commit, when it is idle
+  // or its reply tells the user to land it (al_1 q3). Never the mark reminder: the mark stands.
+  const idle = !runningNow(s);
+  for (const h of heldBySession.get(s.path) ?? []) {
+    if (!idle && !h.replied) continue;
+    if (!deps.landing.tell(s.id, h.path, h.commit)) continue;
+    void (async () => {
+      const id = await send(s.path, heldMarkText(h.branch, h.commit, h.blockers), { kind: "blocked", branch: h.branch, ...(await placeWords(h.path)) });
+      if (typeof id === "string") deps.landing.asked(s.id, h.path, h.commit, id, "blocked");
+    })().catch((err) => console.warn(`[readiness] held mark note to ${s.path}: ${(err as Error).message}`));
+  }
   // The chat told the user to land a branch it hasn't marked done: remind it once per head commit (q5).
   for (const b of remindBySession.get(s.path) ?? []) {
     if (!deps.landing.remind(s.id, b.path, b.commit)) continue;
@@ -1789,6 +1850,7 @@ export function pruneReadiness(listed: readonly SessionSummary[]): void {
   for (const k of forced) if (!paths.has(k)) forced.delete(k);
   for (const k of checksBySession.keys()) if (!paths.has(k)) checksBySession.delete(k);
   for (const k of remindBySession.keys()) if (!paths.has(k)) remindBySession.delete(k);
+  for (const k of heldBySession.keys()) if (!paths.has(k)) heldBySession.delete(k);
   deps.followUps?.prune(new Set(listed.map((s) => s.id)));
 }
 
@@ -1916,6 +1978,7 @@ export function resetReadiness(): void {
   forced.clear();
   checksBySession.clear();
   remindBySession.clear();
+  heldBySession.clear();
   realWorkSeen.clear();
   restartBySha.clear();
   mergedSeen.clear();

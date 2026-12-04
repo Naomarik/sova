@@ -24,7 +24,6 @@ import {
   rowRates,
   sameRateCell,
   sortRows,
-  teamChips,
   teamForLink,
   totalsLine,
   sessionSpends,
@@ -32,8 +31,6 @@ import {
   treeMerge,
   visibleRows,
   whereLine,
-  workersFact,
-  workersLine,
   worktreePathsKey,
 } from "./agents-board";
 import type { BranchStage, BranchState } from "./project-sessions";
@@ -463,16 +460,6 @@ test("search also finds a session by its project's or org's name and the session
   assert.equal(matchesSearch(a!, "acme login", undefined), false);
 });
 
-test("workers fact: active over total while any works, else the count; never a spend", () => {
-  assert.deepEqual(workersFact({ working: 2, total: 5 }), { figure: "2/5", word: "workers active" });
-  assert.deepEqual(workersFact({ working: 0, total: 12 }), { figure: "12", word: "workers" });
-  assert.deepEqual(workersFact({ working: 1, total: 1 }), { figure: "1/1", word: "worker active" });
-  assert.equal(workersFact({ working: 0, total: 0 }), null, "no worker counted: no fact, whatever was spent");
-  assert.equal(workersLine({ working: 9, total: 21 }), "9/21 workers active");
-  assert.equal(workersLine({ working: 0, total: 7 }), "7 workers");
-  assert.equal(workersLine({ working: 0, total: 0 }), "");
-});
-
 test("spend line: the figure then \"spent\", nothing when nothing is spent or known", () => {
   assert.equal(spendLine(0.29), "$0.29 spent");
   assert.equal(spendLine(1240), "$1,240.00 spent");
@@ -480,15 +467,6 @@ test("spend line: the figure then \"spent\", nothing when nothing is spent or kn
   assert.equal(spendLine(0), null);
   assert.equal(spendLine(null), null);
   assert.equal(spendLine(undefined), null);
-});
-
-test("team chips: at most two, working teams first, and how many are left", () => {
-  const t = (id: string, working: number) => ({ ...team(id, "/s/a.jsonl"), working });
-  const { shown, rest } = teamChips([t("a", 0), t("b", 0), t("c", 2), t("d", 0), t("e", 1)]);
-  assert.deepEqual(shown.map((x) => x.id), ["c", "e"]);
-  assert.equal(rest, 3);
-  assert.deepEqual(teamChips([t("a", 0)]), { shown: [t("a", 0)], rest: 0 });
-  assert.equal(teamChips([t("a", 0), t("b", 0), t("c", 0)], 3).rest, 0);
 });
 
 // ---- tokens a minute (§app.insights/session-token-rate) ------------------------------------------

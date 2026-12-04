@@ -1194,8 +1194,16 @@ export async function startMergeQueue(
     },
   });
   // A served tree that reads Ready to land at a commit (merge-readiness.ts): its branch summary is written.
-  const { configureReadiness } = await import("../merge-readiness");
+  const { configureReadiness, servedReader } = await import("../merge-readiness");
   configureReadiness({
+    // Where the queue's checks run tests, the chat's own check reading is a caution, never a hold (al_1 q1).
+    queueTests: servedReader(
+      async (dir) => {
+        const p = await projectOf(dir).catch(() => null);
+        return p?.state === "ok" && p.git ? p.root : null;
+      },
+      (root) => served.servedWithTests(root),
+    ),
     // A setup branch is Ready to land only once a trial of its exact head passed (setup-branch.ts). These three never
     // reach a queue switched off: no queue is made for it, and nothing is ready to land there (t18).
     setupUntried: async (dir, head) => {

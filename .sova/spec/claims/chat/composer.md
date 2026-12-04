@@ -962,7 +962,10 @@ project), with its why, and that Land still takes the approval. Then comes one r
   **Ready to land** only when the branch truly is (§chat.worktrees/ready-to-land), and only Ready to
   land (or, with no queue, Done) is green; no branch reads Ready to merge, Waiting for your OK or Blocked: one its chat hasn't marked
   reads Not marked done, or its readiness when its code facts don't hold, and doesn't count in "{n}
-  ready" (in a served repository it keeps Land). **Landed** only while nothing is left
+  ready" (in a served repository it keeps Land). One its chat marked done at its head never reads In
+  progress or Not marked done: while something real holds it, it reads **Marked done · can't land
+  yet: {reason}** (warning tone; "… 2 uncommitted files"), or **Marked done · checking its docs**
+  while Sova tries its drafts, and doesn't count in "{n} ready" (§chat.worktrees/ready-to-land). **Landed** only while nothing is left
   (§chat.worktrees/nothing-left), however old the landing: a catch-up merge on top doesn't change it,
   and a real new commit ends it and brings back the branch's own reading with Land. A landed entry with
   no reading of the branch (the Overseer's rows) stays Landed; with real newer commits it keeps its "{n}
@@ -973,16 +976,23 @@ project), with its why, and that Land still takes the approval. Then comes one r
   date, relative to now: "2h ago", "yesterday", "3d ago", then the day, "Nov 2", after a week; the
   full date and time as its hover and for a screen reader): "3 commits · +40 −2 · 2d ago"; landed,
   merged and removed rows show none of these, the date included;
-- on a row of real work that no queue entry speaks for (Ready to land, Done, Landing specs, Not
-  marked done, Conflicts with {target}, In progress, and Uncommitted, which keeps "Commit it in its
+- on a row of real work that no queue entry speaks for (Ready to land, Done, Landing specs, Marked
+  done · can't land yet, Marked done · checking its docs, Not marked done, Conflicts with {target},
+  In progress, and Uncommitted, which keeps "Commit it in its
   chat, then Land."), **the chat's say-so and the code facts, apart**, each on its own line, in this
   order: "Chat: marked done at {sha7}" or "Chat: not marked done"; when the mark carries one, "Not
   checked: {line}"; then "Code: {nothing uncommitted | {n} uncommitted files} · {n} commits ahead ·
   {checks passed | checks failing | no checks run}" ("1 uncommitted file", "1 commit ahead"); and,
   when the row isn't Ready to land or Done, one plain line naming the single thing that keeps it
   from it, the first that holds: "Not ready: {n} uncommitted files", "Not ready: temporary commit
-  ("…")", "Not ready: this chat's last test run at {sha7} failed", "Not ready: its spec drafts don't
-  fit", "Not ready: its chat hasn't marked it done". A conflict is never the reason: an unmarked
+  ("…")", "Not ready: this chat's last test run at {sha7} failed" (only where the chat's own checks
+  still hold, §chat.worktrees/ready-to-land), "Not ready: its spec drafts don't fit", "Not ready:
+  its chat hasn't marked it done". A marked branch something holds has no Not ready line: its line
+  is what holds it, as a sentence ("2 uncommitted files."), and none while its docs are tried. Where
+  the merge queue runs the project's tests, a failing check run of the chat's is never that line: it
+  is a **caution**, one line under the facts, on a Ready to land row too, its word in the warning
+  tone, "Caution: Chat's last test run failed at {sha7}: 1 failing file.", naming the run by the
+  kind it is filed under. A conflict is never the reason: an unmarked
   branch that conflicts reads Conflicts with {target} ("{n} files") with "Not ready: its chat hasn't
   marked it done". The chat's other work, when there is some, is one quiet muted note under them,
   never the state or the Not ready line, its parts joined with a serial comma and no full stop: "Its
@@ -995,7 +1005,8 @@ project), with its why, and that Land still takes the approval. Then comes one r
   (§app.merge-queue/after-approval);
 - its action, where one applies:
   - **Land** on a Ready, Drafts changed or Drafts to land row, on Out of tries, on a row of real work
-    that reads Landing specs, Conflicts with {target}, In progress, Not marked done or No reading, which says its true state and keeps Land, and on a
+    that reads Landing specs, Conflicts with {target}, In progress, Marked done · can't land yet,
+    Marked done · checking its docs, Not marked done or No reading, which says its true state and keeps Land, and on a
     row whose chat marked it done but that is blocked for something the chat can fix (it approves it as
     Approved · waiting for a fix, §app.merge-queue/approve); never on Uncommitted, No commits yet,
     Stale, Landed, Landed · cleaned up, Merged or Removed. It asks once (§chat.composer/land-confirm),
@@ -1126,7 +1137,9 @@ pushed once checks pass.". The confirmation's action takes focus when it opens. 
 Commits approves the branch, at the commit the row showed. On a setup branch whose head has no
 passing dry run, the line under "Land {branch}?" reads "A dry run of {sha} runs first: {why}. Once it
 passes, it lands by itself." in place of the line above, with the same buttons
-(§app.project-setup/land-gate). Not Yet, or Escape, puts the row's
+(§app.project-setup/land-gate). When the row shows a caution for its chat's own failing check run
+(§chat.worktrees/ready-to-land), the confirmation repeats that line under its own, "Caution: Chat's last test run failed at {sha7}: 1
+failing file.", its first word in the warning tone; it changes neither the buttons nor what Land does. Not Yet, or Escape, puts the row's
 actions back and queues nothing. A decision's Land (Out of tries, a fix that needs your OK, Drafts
 changed) in the Worktrees modal opens the same confirmation first; on the queue card and the Merge
 Queue tab's Needs you it acts at once, as before. The ▾ menu stays as it was, a narrow tab distinct

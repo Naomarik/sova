@@ -526,11 +526,12 @@ test("routine readiness calls no retired spec-observation hook and keeps its ord
     statusCalls++;
     throw new Error("routine readiness must not spawn assessment status");
   } };
-  const cases: { label: string; expected: ReadinessState; status?: Partial<WorktreeStatus & { head?: string; headAt?: number }>; check?: { at: number; ok: boolean }; asks?: boolean; row?: Partial<SessionSummary>; restart?: boolean }[] = [
+  const cases: { label: string; expected: ReadinessState; status?: Partial<WorktreeStatus & { head?: string; headAt?: number }>; check?: { at: number; ok: boolean }; asks?: boolean; row?: Partial<SessionSummary>; restart?: boolean; tests?: boolean }[] = [
     { label: "checks passed", expected: "ready", check: { at: 3, ok: true } },
     { label: "no check seen", expected: "ready" },
     { label: "a reply asking to merge decides nothing", expected: "ready", check: { at: 3, ok: true }, asks: true },
     { label: "last check failed", expected: "in-progress", check: { at: 3, ok: false } },
+    { label: "last check failed where the serving queue's checks run tests: a caution, never in progress", expected: "ready", check: { at: 3, ok: false }, tests: true },
     { label: "three dirty files", expected: "in-progress", status: { dirty: true, dirtyCount: 3, dirtyFiles: ["src/a.ts", "src/b.ts", "src/c.ts"] } },
     { label: "open alignment never blocks", expected: "ready", row: { align: { openDocs: 1, openQuestions: 1, questionDocs: 1 } } },
     { label: "stale merged branch", expected: "stale", status: { merged: "ancestor", dirty: true } },
@@ -554,7 +555,7 @@ test("routine readiness calls no retired spec-observation hook and keeps its ord
       r.configureReadiness({ insights: { treeStatus: async () => status }, git: fakeGit({
         "rev-parse --show-toplevel": { stdout: "/fixture/server\n" }, "symbolic-ref": { stdout: "master\n" },
         "merge-base --is-ancestor": { code: 0 }, "diff --name-only": { stdout: "server/index.ts\n" },
-      }), ...retiredHook, now: () => 0, processStart: 0 });
+      }), ...retiredHook, queueTests: async () => !!c.tests, now: () => 0, processStart: 0 });
       const old = await r.computeReadiness(row, facts);
       assert.ok(old, c.label); assert.equal(old.trees[0]?.state, c.expected, c.label);
       const checks = structuredClone(r.readinessChecksOf(path));
@@ -603,6 +604,8 @@ test("a failing check run blocks until newer evidence: a newer run of its kind, 
         asksUser: () => undefined,
         commitAt: async (_dir, at) => (at < 5 ? "old-commit" : "fixture-head"),
         passedAfter: async (_dir, _branch, commit, kind) => ((asked = commit), assert.equal(kind, "test run", "asked for evidence of the same kind"), !!c.passedLater),
+        // Where the failing reading still holds: the serving queue's checks run no tests (al_1 q1).
+        queueTests: async () => false,
         now: () => 0,
         processStart: 0,
       });

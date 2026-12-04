@@ -1139,12 +1139,14 @@ that holds of Needs you, Working, Ready to land, Landed and Old, else in Idle:
   (§app.session-list/needs-you), so it matches the sidebar; its name and count in the home
   page's needs-you amber (warn), a subtle tint, never a filled band;
 - **Working** ("{n} sessions"): its turn runs or its workers do;
-- **Ready to land**: one of its branches is ready to land, in line, checking or stuck in the queue;
+- **Ready to land**: one of its branches is ready to land, in line, checking or stuck in the queue,
+  or its chat marked it done and one named thing still holds it (Marked done · can't land yet, or
+  Marked done · checking its docs, §chat.worktrees/marked-held);
   in a project the queue doesn't serve (not set up, or switched off) this group is **Done**: a
   branch its chat marked done (§chat.worktrees/ready-to-land), reading "Done", never "Ready to land",
   with no Land;
-  its count says how many are each, each session counted once by its best ("1 ready · 1 stuck");
-  within it, ready first, then checking, in line by place, stuck;
+  its count says how many are each, each session counted once by its best ("1 ready · 1 stuck",
+  "1 can't land yet"); within it, ready first, then checking, in line by place, stuck, held;
 - **Idle** ("{n} sessions"): the rest;
 - **Old** ("{n} idle for 7 days or more"): no activity for 7 days or more;
 - **Landed** ("{n} sessions"): it has branches and every one landed; closed when the page opens,
@@ -1194,7 +1196,11 @@ group name. On it:
   name and its words in green, the Worktrees Ready chip's (success);
 - a Ready to land branch's name opens its summary in a popover
   (§app.project-overseer/ready-branch-popover);
-- the landing words: "Ready to land", "In line · {nth}" (or "In line"), "Checking", "Stuck in the
+- the landing words: "Ready to land" (with, under it, its chat's failing check reading as a caution
+  where the queue runs the project's tests, "Caution: Chat's last test run failed at {sha7}: 1 failing
+  file.", which Land's confirm repeats, §chat.worktrees/check-caution), "Marked done · can't land
+  yet" (warn) with what holds it, or "Marked done · checking its docs" (info), never In progress for a
+  marked branch, "In line · {nth}" (or "In line"), "Checking", "Stuck in the
   queue" with the queue's words for why ("Needs a fix: the last check failed"), "Landed {time}";
   otherwise the branch's own state in words: the merge queue's row words for it ("{n} files not
   committed", "No commits yet", "Conflicts with {target}"), or from git's facts "Uncommitted
@@ -1219,15 +1225,14 @@ group name. On it:
   up) and **Remove Worktree…** (each disabled with its reason, and absent when the row doesn't
   offer it); the Remove confirmation opens under the row; Rename… renames in place, as on the
   board;
-- under it, only what it has, the board's facts line: the compact model, the workers as a count
-  ("{working}/{total} workers active", or "{total} workers" while none works) and at most 2 team
-  chips and a `+{n}` (a Landed row: its workers and team chips only). No context ring and no count
-  of open questions: the title glyph says both. A row with none of these has no facts line.
+- no facts line under it, as on the board: no model, no workers count and no team chips (the
+  session's workers and teams are in its Session details), no context ring and no count of open
+  questions (the title glyph says both).
 
 A session the page lists that isn't in this device's session list (run on another host, or not
 listed yet) draws a reduced row: the glyph's empty slot, its title, its third line, its age, its
 branches with Land, and a ⋯ holding only this tab's own items (none when it offers neither); no
-summary, spend, facts line, Session details or session actions.
+summary, spend, Session details or session actions.
 
 With no coding session: "No coding sessions yet. Yours and the overseer's are listed here." The
 list takes the board's widths and steps (§app.insights/team-cards, **Wide and narrow**): from
@@ -1239,7 +1244,7 @@ kept in reach and ⋯ → Session Details standing in for the hidden info button
 
 **Shared with the Agents board.** The group (name and count beside its card, above it on a narrow
 list, the folded Landed with its own paging), one row (the title glyph and title, the reason or
-summary, the third line, the activity cell with its spend, branches, actions, the facts line), the
+summary, the third line, the activity cell with its spend, branches, actions), the
 branch lines with their words and the Ready branch popover, Land with its confirm, Session
 details, rename, the ⋯ menu and the widths are one set of parts that this tab and the Agents
 board (§app.insights/team-cards) are both built from, so a change to either's look, wording or

@@ -5,7 +5,8 @@ import { tildePath } from "../lib/format";
 import { hiddenFolder, setShowHiddenFolders, showHiddenFolders } from "../lib/hidden-folders";
 import { hiddenRecentNote, MAX_RECENT } from "../lib/new-session";
 import { remoteCrumbs, remoteParent } from "../lib/remote-session";
-import { home, setHome } from "../lib/ui-state";
+import { ensureHome } from "../lib/home-folder";
+import { home } from "../lib/ui-state";
 import { Icon, trapFocus } from "./ui";
 
 /** What the list shows: one folder's subfolders, or the folders sessions already use. */
@@ -41,6 +42,9 @@ export function FolderPicker(props: {
   remote?: { target: string; name: string };
   /** The peer whose folders these are (New Session's Host); left out, this host's. */
   host?: string | null;
+  /** The home folder its paths show as `~` (New Session: the chosen Host's, null while unknown);
+      left out, this computer's. */
+  home?: string | null;
   /** What a folder with no subfolders can still be used for, after "No subfolders in <folder>." (default: a new session's). */
   emptyHint?: string;
   onPick(path: string): void;
@@ -53,6 +57,8 @@ export function FolderPicker(props: {
   /** The folder the listing came from (or was asked for), for breadcrumbs and Up. */
   const [at, setAt] = createSignal<string | null>(props.start || null);
   let seq = 0;
+  const shownHome = () => (props.home !== undefined ? props.home : home());
+  if (props.home === undefined) void ensureHome();
   let filterEl!: HTMLInputElement;
   let root!: HTMLDivElement;
 
@@ -63,7 +69,6 @@ export function FolderPicker(props: {
       const r = props.remote;
       const listing = r ? await fetchTargetFolders(r.target, path, showHidden, props.host) : await listFolders(path, showHidden, props.host);
       if (my !== seq) return; // a newer navigation won
-      if (!r && !props.host && path === undefined && !home()) setHome(listing.path);
       setAt(listing.path);
       setLoad({ state: "ok", listing });
       props.onPick(listing.path);
@@ -99,7 +104,7 @@ export function FolderPicker(props: {
   const allRows = createMemo<Row[]>(() => {
     if (view().kind === "recent") {
       const shown = showHiddenFolders() ? props.recents : props.recents.filter((p) => !hiddenFolder(p));
-      return shown.slice(0, MAX_RECENT).map((p, i) => ({ id: `ns-pr-${i}`, label: props.remote ? p : tildePath(p, home()), path: p }));
+      return shown.slice(0, MAX_RECENT).map((p, i) => ({ id: `ns-pr-${i}`, label: props.remote ? p : tildePath(p, shownHome()), path: p }));
     }
     const l = load();
     return l.state === "ok" ? l.listing.entries.map((e, i) => ({ id: `ns-pf-${i}`, label: e.name, path: e.path, symlink: e.symlink })) : [];
@@ -120,7 +125,7 @@ export function FolderPicker(props: {
     const p = at();
     if (view().kind === "recent" || !p) return [];
     if (props.remote) return remoteCrumbs(p);
-    const h = home();
+    const h = shownHome();
     const inHome = !!h && (p === h || p.startsWith(`${h}/`));
     const out = [{ label: inHome ? "~" : "/", path: inHome ? h! : "/" }];
     let acc = inHome ? h! : "";

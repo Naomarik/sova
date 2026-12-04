@@ -278,9 +278,9 @@
       "§chat.worktrees/place"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-12-01T21:22Z",
-      "source": "pi-session:01a22277-750f-709c-a46f-bdbbe368b4c2#cb40909b"
+      "by": "user",
+      "at": "2026-12-03T23:24Z",
+      "source": "pi-session:168a6e48-05af-44b9-bef9-82431af22a57#82e7a7e2"
     },
     "code": [
       "server/merge-queue/channel.ts",

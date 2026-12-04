@@ -15,7 +15,7 @@
 import { createContext, createEffect, createMemo, createSignal, on, onCleanup, useContext, type Accessor } from "solid-js";
 import type { ExtensionInfo, SessionReadiness, SessionSummary } from "../../shared/protocol";
 import { offersPlace, screenPath } from "../../shared/extension-offers";
-import { readinessBadge, readinessTitle, readinessWord } from "./readiness";
+import { CHECKING_DOCS_WORD, MARKED_HELD_WORD, readinessBadge, readinessTitle, readinessWord } from "./readiness";
 import { HEADLINE_WORDS, type HeadlineKind } from "./merge-queue";
 import { ExtensionsContext } from "./reply-place";
 import { CHIP_TONES, createSlotPolicy, readCappedJson, SLOT_TIMEOUT_MS, type ChipTone, type SlotPolicy, type SlotStorage } from "./reply-slot";
@@ -90,6 +90,8 @@ export const ROW_SOVA_WORDS: readonly string[] = [
   // A tree's mark words in the badge's title, and the words it used before the mark.
   "ready to land",
   "landing specs",
+  MARKED_HELD_WORD,
+  CHECKING_DOCS_WORD,
   "done",
   "ready to merge",
   "waiting for your OK",

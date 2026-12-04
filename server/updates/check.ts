@@ -60,7 +60,8 @@ export function releasesOf(refs: Map<string, string>): [string, string][] {
 export const releaseAt = (refs: Map<string, string>, sha: string | null): string | null => (sha ? (releasesOf(refs).find(([, s]) => s === sha)?.[0] ?? null) : null);
 
 /** The ref a source follows. */
-export const sourceRef = (s: UpdateSource): string => (s.kind === "stable" ? "refs/tags/stable" : s.kind === "master" ? "refs/heads/master" : `refs/heads/${s.branch}`);
+export const sourceRef = (s: UpdateSource): string =>
+  s.kind === "stable" ? "refs/tags/stable" : s.kind === "master" ? "refs/heads/master" : s.kind === "release" ? `refs/tags/${s.tag}` : `refs/heads/${s.branch}`;
 
 /** The refs one check asks for: the source's, and every numbered release with its peeled commit. */
 export function lsRemoteArgs(repo: string, s: UpdateSource): string[] {
@@ -134,6 +135,8 @@ export interface NotesInput {
   pastBase: number | null;
   /** A newer release on offer: its version, its CHANGELOG.md and its notes' page. */
   offer?: { version: string; changelog: string; url: string | null } | null;
+  /** Going back to a held release: its version and the releases it leaves (newest first), from the running CHANGELOG.md. */
+  back?: { to: string; leaving: string[] } | null;
 }
 
 const sectionText = (s: ChangelogSection): string => (s.body ? `${s.heading}\n\n${s.body}` : s.heading);
@@ -152,6 +155,16 @@ export function releaseNotesMarkdown(input: NotesInput): string | null {
   const fresh = offer ? sectionsBetween(changelogSections(offer.changelog), base!, offer.version) : [];
   const past = base && input.pastBase ? `This copy is ${input.pastBase} ${input.pastBase === 1 ? "change" : "changes"} past ${base}. Those changes have no release notes yet.` : null;
   const parts: string[] = [];
+  const back = input.back && input.back.leaving.length > 0 ? input.back : null;
+  if (back) {
+    // Going back: every release it leaves first, then the one it goes to and those before it.
+    const leaving = mine.filter((s) => back.leaving.includes(s.version));
+    const kept = mine.filter((s) => compareVersions(s.version, back.to) <= 0);
+    parts.push(`# Going back to ${back.to} leaves ${back.leaving.join(", ")}`, "---");
+    if (past) parts.push(past);
+    parts.push(...leaving.map(sectionText), `# ${back.to}, where you go back to`, "---", ...kept.map(sectionText));
+    return `${parts.join("\n\n")}\n`;
+  }
   if (fresh.length > 0) {
     // A divider is a heading with a rule under it: the reader draws # and ## alike, so the rule tells it from a release's heading.
     parts.push(`# New in ${offer!.version}, not installed yet`, "---", ...fresh.map(sectionText));
@@ -226,11 +239,11 @@ export interface CheckOutcome {
   refs: Map<string, string>;
 }
 
-/** Fetch `ref` (and every numbered release) from `repo` into refs/sova-updates/*, deepening a shallow clone first. */
-export async function fetchPrivate(git: Git, repo: string, ref: string): Promise<void> {
+/** Fetch `ref` (none: only the releases) and every numbered release from `repo` into refs/sova-updates/*, deepening a shallow clone first. */
+export async function fetchPrivate(git: Git, repo: string, ref: string | null): Promise<void> {
   const shallow = (await git(["rev-parse", "--is-shallow-repository"])).stdout.trim() === "true";
   const r = await git(
-    ["-c", "fetch.writeFetchHEAD=false", "fetch", "--quiet", "--no-tags", "--no-auto-gc", ...(shallow ? ["--unshallow"] : []), repo, `+${ref}:refs/sova-updates/target`, "+refs/tags/v*:refs/sova-updates/tags/v*", `+refs/tags/${WITHDRAWN_PREFIX}*:refs/sova-updates/${WITHDRAWN_PREFIX}*`],
+    ["-c", "fetch.writeFetchHEAD=false", "fetch", "--quiet", "--no-tags", "--no-auto-gc", ...(shallow ? ["--unshallow"] : []), repo, ...(ref ? [`+${ref}:refs/sova-updates/target`] : []), "+refs/tags/v*:refs/sova-updates/tags/v*", `+refs/tags/${WITHDRAWN_PREFIX}*:refs/sova-updates/${WITHDRAWN_PREFIX}*`],
     { timeoutMs: 600_000 },
   );
   if (r.code !== 0) throw new Error(`Couldn't fetch from Sova's repository: ${firstLine(r)}.`);
@@ -242,7 +255,9 @@ export async function fetchPrivate(git: Git, repo: string, ref: string): Promise
  * Nothing of the developer's is moved to follow a source it isn't on (runner.ts repeats this rule).
  */
 export function branchMismatch(source: UpdateSource, branch: string | null): string | null {
-  if (source.kind === "stable") return branch === null || branch === "master" ? null : `You're on ${branch}; switch to master or a release to follow Stable.`;
+  if (source.kind === "stable" || source.kind === "release") {
+    return branch === null || branch === "master" ? null : `You're on ${branch}; switch to master or a release to follow ${source.kind === "release" ? source.tag : "Stable"}.`;
+  }
   const want = source.kind === "master" ? "master" : source.branch;
   if (branch === want) return null;
   return branch ? `You're on ${branch}; switch to ${want} to follow it.` : `Your copy isn't on a branch; switch to ${want} to follow it.`;
@@ -250,6 +265,8 @@ export function branchMismatch(source: UpdateSource, branch: string | null): str
 
 export async function checkForUpdate(input: CheckInput): Promise<CheckOutcome> {
   const { git, repo, source, head } = input;
+  // A held release has its own check (releases.ts checkHeldRelease).
+  if (source.kind === "release") throw new Error(`A held release (${source.tag}) is checked by checkHeldRelease.`);
   const ls = await git(lsRemoteArgs(repo, source), { timeoutMs: 60_000 });
   if (ls.code !== 0) throw new Error(`Couldn't reach Sova's repository: ${firstLine(ls)}.`);
   const refs = parseLsRemote(ls.stdout);
@@ -309,6 +326,16 @@ export async function checkForUpdate(input: CheckInput): Promise<CheckOutcome> {
   return { result: { state: "diverged", target, message }, refs };
 }
 
-/** Whether a check's result offers an upgrade on a copy of `kind`: an update, or a rewritten source on an installed copy. */
-export const offersUpgrade = (r: UpdateCheckResult | undefined, kind: InstallKind): r is Extract<UpdateCheckResult, { target: UpdateTarget }> =>
-  !!r && (r.state === "available" || ((r.state === "diverged" || r.state === "withdrawn") && kind === "installer"));
+/** A check's result that offers a move, its target known. */
+export type Offer = Extract<UpdateCheckResult, { target: unknown }> & { target: UpdateTarget };
+
+/**
+ * Whether a check's result offers an upgrade on a copy of `kind`: an update, a rewritten source on an installed copy,
+ * going back to a held release (an installed copy only), or the move away from a held release that was withdrawn.
+ */
+export const offersUpgrade = (r: UpdateCheckResult | undefined, kind: InstallKind): r is Offer =>
+  !!r &&
+  kind !== "check-only" &&
+  (r.state === "available" ||
+    ((r.state === "diverged" || r.state === "withdrawn" || r.state === "back") && kind === "installer") ||
+    (r.state === "hold-withdrawn" && r.target !== null));

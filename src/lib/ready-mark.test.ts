@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { WorktreeReadiness } from "../../shared/protocol";
-import { chatActivityNote, chatLine, checksWords, codeLine, markLines, notReadyLine, uncheckedLine, type MarkReading } from "./ready-mark";
+import { cautionLine, chatActivityNote, chatLine, checksWords, codeLine, heldOf, markLines, notReadyLine, uncheckedLine, type MarkReading } from "./ready-mark";
 import { controlWords, queueRow, readyParts, readyRowLines, rowButtons, type QueueRowInput } from "./merge-queue";
 
 const SHA = "c0ffee1".padEnd(40, "0");
@@ -30,10 +30,15 @@ test("the code line: uncommitted files, commits ahead, checks, over each edge", 
 test("one reason when not Ready: the server's first, then a code fact, then the missing mark; none when Ready", () => {
   assert.equal(notReadyLine({ ...clean, landing: { state: "ready", commit: SHA }, mark }), undefined);
   assert.equal(notReadyLine({ ...clean, done: true, mark }), undefined);
-  assert.equal(notReadyLine({ ...clean, notReady: "1 uncommitted file", mark }), "Not ready: 1 uncommitted file");
+  // Marked: never "Not ready". What holds it is its own line, under "Marked done · can't land yet".
+  assert.equal(notReadyLine({ state: "in-progress", dirtyCount: 1, notReady: "1 uncommitted file", mark, markHeld: { kind: "uncommitted", why: "1 uncommitted file" } }), "1 uncommitted file.");
+  assert.equal(notReadyLine({ ...clean, notReady: "1 uncommitted file", mark }), "1 uncommitted file.", "an older server's marked blocker");
+  assert.equal(notReadyLine({ ...clean, mark, markHeld: { kind: "docs", why: "its spec drafts are being tried" } }), undefined, "the chip says it");
   assert.equal(notReadyLine(clean), "Not ready: its chat hasn't marked it done");
-  assert.equal(notReadyLine({ ...clean, notReady: "its spec drafts don't fit", mark }), "Not ready: its spec drafts don't fit");
-  assert.equal(notReadyLine({ state: "in-progress", why: "temporary commit: wip", mark }), "Not ready: temporary commit: wip");
+  assert.equal(notReadyLine({ ...clean, notReady: "its spec drafts don't fit" }), "Not ready: its spec drafts don't fit");
+  assert.equal(notReadyLine({ state: "in-progress", why: "temporary commit: wip", mark, markHeld: { kind: "temp", why: "temporary commit: wip" } }), "Temporary commit: wip.");
+  // Marked, nothing known holds it (Git couldn't count its commits): today's words.
+  assert.equal(notReadyLine({ state: "in-progress", why: "commits not counted", mark }), "Not ready: commits not counted");
   assert.equal(notReadyLine({ state: "in-progress", why: "temporary commit: wip" }), "Not ready: temporary commit: wip", "a code fact before the mark");
   // A conflict never blocks Ready, so it is never the reason.
   assert.equal(notReadyLine({ state: "in-progress", why: "conflicts with master: 2 files" }), "Not ready: its chat hasn't marked it done");
@@ -72,10 +77,53 @@ test("the row: the state word, its tone, the chat's say-so apart from the code, 
   assert.deepEqual([unmarked.label, unmarked.tone, unmarked.reason, rowButtons(unmarked)], ["Not marked done", "neutral", "Not ready: its chat hasn't marked it done", ["Land"]]);
   assert.equal(unmarked.mark?.chat, "Chat: not marked done");
   assert.equal(controlWords([unmarked])!.text, "1 worktree", "never counted ready");
-  // Marked, a code fact holds it: not Ready, the fact is the one reason, Land stays.
-  const held = queueRow(row({ state: "in-progress", why: "the test run failed", mark }, { mergeServed: true }));
-  assert.deepEqual([held.label, held.tone === "success", held.reason, rowButtons(held)], ["In progress", false, "Not ready: the test run failed", ["Land"]]);
+  // Marked, a real fact holds it: its own word, never In progress; the fact is the one line, Land stays.
+  const held = queueRow(row({ state: "in-progress", dirtyCount: 2, notReady: "2 uncommitted files", mark, markHeld: { kind: "uncommitted", why: "2 uncommitted files" } }, { mergeServed: true }));
+  assert.deepEqual([held.key, held.label, held.tone, held.reason, rowButtons(held)], ["marked-held", "Marked done · can't land yet", "warn", "2 uncommitted files.", ["Land"]]);
   assert.equal(held.mark?.chat, "Chat: marked done at c0ffee1");
+  assert.equal(controlWords([held])!.text, "1 worktree", "never counted ready");
+  // An older server's marked blocker (notReady, no markHeld): the same word, its words as the line.
+  const old = queueRow(row({ state: "in-progress", notReady: "1 uncommitted file", dirtyCount: 1, mark }, { mergeServed: true }));
+  assert.deepEqual([old.label, old.reason], ["Marked done · can't land yet", "1 uncommitted file."]);
+  // Marked, and Git can't count its commits: nothing known holds it, so today's words, never "checking its docs".
+  const uncounted = queueRow(row({ state: "in-progress", why: "commits not counted", mark }, { mergeServed: true }));
+  assert.deepEqual([uncounted.label, uncounted.reason], ["In progress", "Not ready: commits not counted"]);
+  // Its docs being tried: neither Not marked done nor a blocker line.
+  const docs = queueRow(row({ mark, markHeld: { kind: "docs", why: "its spec drafts are being tried" } }, { mergeServed: true }));
+  assert.deepEqual([docs.key, docs.label, docs.tone, docs.reason], ["checking-docs", "Marked done · checking its docs", "info", undefined]);
+  // Out of the queue's reach: the same held word, no Land.
+  const unserved = queueRow(row({ state: "in-progress", notReady: "its chat's last test run failed", mark, markHeld: { kind: "check", why: "its chat's last test run failed" } }));
+  assert.deepEqual([unserved.label, unserved.reason, rowButtons(unserved)], ["Marked done · can't land yet", "Its chat's last test run failed.", []]);
+});
+
+test("a marked branch never reads In progress, Uncommitted or Not marked done, whatever holds it", () => {
+  const holds: MarkReading[] = [
+    { state: "in-progress", dirtyCount: 1, mark, notReady: "1 uncommitted file" },
+    { state: "in-progress", dirtyCount: 1, mark, markHeld: { kind: "uncommitted", why: "1 uncommitted file" } },
+    { state: "blocked", mark, markHeld: { kind: "docs", why: "its spec drafts are being tried" } },
+    { state: "ready", mark, markHeld: { kind: "docs", why: "its spec drafts are being tried" } },
+    { state: "waiting-approval", mark, markHeld: { kind: "docs", why: "its spec drafts are being tried" } },
+    { state: "in-progress", mark, markHeld: { kind: "check", why: "its chat's last build failed" } },
+    { state: "in-progress", mark, markHeld: { kind: "setup", why: "its setup change needs a dry run" } },
+    { state: "in-progress", mark, markHeld: { kind: "temp", why: "a temporary commit" } },
+  ];
+  for (const r of holds)
+    for (const mergeServed of [true, undefined] as const) {
+      const q = queueRow(row(r, mergeServed ? { mergeServed } : {}));
+      assert.ok(!["In progress", "Uncommitted", "Not marked done"].includes(q.label), `${JSON.stringify(r)}: ${q.label}`);
+      assert.ok(heldOf(r), "held");
+    }
+  // Nothing holds a mark that reads Ready to land, Landing specs or Done, or a branch past it.
+  for (const r of [{ state: "ready", mark, landing: { state: "ready", commit: SHA } }, { state: "ready", mark, landing: { state: "specs", commit: SHA } }, { state: "ready", mark, done: true }, { state: "stale", mark }, { state: "ready" }] as MarkReading[]) assert.equal(heldOf(r), undefined);
+});
+
+test("the chat's failing check reading is a caution under a Ready to land row, never a state", () => {
+  assert.equal(cautionLine({}), undefined);
+  assert.equal(cautionLine({ caution: "  " }), undefined);
+  assert.equal(cautionLine({ caution: "Chat's last test run failed at 4f628f1: 1 failing file" }), "Chat's last test run failed at 4f628f1: 1 failing file.");
+  const caution = "Chat's last test run failed at c0ffee1: 1 failing file, server/a.test.ts";
+  const ready = queueRow(row({ landing: { state: "ready", commit: SHA }, mark, lastCheck: { at: 1, ok: false, what: "test run" }, caution }, { mergeServed: true }));
+  assert.deepEqual([ready.key, ready.label, ready.tone, ready.reason, ready.mark?.caution, rowButtons(ready)], ["ready", "Ready to land", "success", undefined, `${caution}.`, ["Land"]]);
 });
 
 test("an older server's Ready to land (a landing, no mark) reads as marked at its commit, never 'not marked done'", () => {
@@ -115,7 +163,10 @@ test("a ready list row's lines: the entry's mark and blocker, its chat's checks 
   const trees: WorktreeReadiness[] = [{ path: "/a", branch: "a", state: "ready", lastCheck: { at: 1, ok: true }, chat: { openQuestions: 2 }, mark: { commit: "old", at: 0 } }];
   const unmarked = readyRowLines({ branch: "a", worktree: "/a", ahead: 2 }, trees)!;
   assert.deepEqual(unmarked, { chat: "Chat: not marked done", code: "Code: nothing uncommitted · 2 commits ahead · checks passed", notReady: "Not ready: its chat hasn't marked it done", note: "Its chat has 2 open questions on other work" }, "the entry speaks for the mark, not a stale reading");
-  const marked = readyRowLines({ branch: "a", worktree: "/a", ahead: 2, mark: { ...mark, unchecked: "the docs" }, notReady: "its last test run here failed" }, undefined)!;
-  assert.deepEqual([marked.chat, marked.unchecked, marked.notReady], ["Chat: marked done at c0ffee1", "Not checked: the docs", "Not ready: its last test run here failed"]);
+  const marked = readyRowLines({ branch: "a", worktree: "/a", ahead: 2, mark: { ...mark, unchecked: "the docs" }, notReady: "1 uncommitted file" }, undefined)!;
+  assert.deepEqual([marked.chat, marked.unchecked, marked.notReady], ["Chat: marked done at c0ffee1", "Not checked: the docs", "1 uncommitted file."]);
+  // The chat's tree carries the caution: the ready row says it.
+  const cautioned = readyRowLines({ branch: "a", worktree: "/a", ahead: 2, mark }, [{ ...trees[0]!, landing: { state: "ready", commit: SHA }, caution: "Chat's last test run failed at c0ffee1" }])!;
+  assert.equal(cautioned.caution, "Chat's last test run failed at c0ffee1.");
   assert.equal(readyRowLines({ branch: "a", worktree: "/a", ahead: 1, draftsOnly: 2 }, trees), undefined, "only drafts: their own line");
 });

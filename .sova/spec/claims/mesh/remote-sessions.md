@@ -61,6 +61,11 @@ from this one, is disabled, with its state's word and the reason. Choosing a hos
 folders, targets and models to that host. Remote keeps meaning where the tools run. Project
 (§app/new-session-dialog) is offered only while the Host is the host serving the page: choosing
 another host drops the tab, and moves the dialog to This Computer when Project was shown.
+With another host chosen, the Folder field, Recent folders and the folder picker's breadcrumbs
+write that host's paths with **that host's own home** as `~`, asked of that host when it is chosen;
+until it answers, or when it can't, they show those paths in full, never shortened with this
+computer's home. Everywhere else (the session list's headings among them) `~` stays this computer's
+home (§design/copy-deck), and the Remote tab's target paths are never shortened.
 
 ## §mesh.remote-sessions/routing — Addresses
 

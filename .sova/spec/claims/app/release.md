@@ -437,8 +437,8 @@ the release's commit with the reason as its message: that is how every copy else
 project that pushes pushes the channels and the marker atomically. **The numbered tag never moves and
 is never deleted.** The record reads Withdrawn, its notes gain "Withdrawn {date}: {why}", and its
 chat (or a fresh chat in its old worktree) runs the withdraw steps, if the manifest has any. Deploy
-targets are not rolled back: that stays on the Deploy card. Installed copies running it are told so in
-Settings → Updates (§app.updates/check).
+targets are not rolled back: that stays on the Deploy card. Installed copies running it, and copies
+holding it as their chosen release, are told so in Settings → Updates (§app.updates/check).
 
 ## §app.release/quiet — Needs you for a release
 

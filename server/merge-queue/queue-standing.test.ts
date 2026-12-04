@@ -3,7 +3,7 @@
 // with no second Land. Real git underneath (queue-kit.ts); the run is a stand-in whose verdict each test scripts.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { writeFileSync } from "node:fs";
+import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 import { MERGE_REQUEST_ID_RE } from "../../shared/topic-message";
@@ -12,6 +12,7 @@ import type { ThreadEvent } from "./contract";
 import type { Caller } from "../project-services/engine";
 import { merger } from "./routes";
 import { makeKit, sh, until, untilAborted } from "./testing/queue-kit";
+import type { ProjectDef } from "../../shared/project-contract";
 
 const landed = async (k: ReturnType<typeof makeKit>, id: string) => until(async () => (await k.entry(id)).state === "landed", `${id} landed`);
 const withChat = async (k: ReturnType<typeof makeKit>, id: string) => until(async () => ((await k.entry(id)).state === "with-chat" ? k.entry(id) : null), `${id} back with its chat`);
@@ -568,9 +569,8 @@ describe("a fix that decides something that is the user's (q3)", () => {
 });
 
 describe("fixes under one Land build on each other", () => {
-  test("two requests in a row, each fixed with a commit (the first held out of line by a failing check): the second fix's checked commit isn't 'work the queue didn't ask for'", async () => {
-    let failing: string | null = null;
-    const kit = makeKit({ deps: { draftsHash: () => undefined, chatCheckFailing: async () => failing, thread: (ev) => ev.kind === "fix" } });
+  test("two requests in a row, each fixed with a commit (the first held out of line by an uncommitted file): the second fix's checked commit isn't 'work the queue didn't ask for'", async () => {
+    const kit = makeKit({ deps: { draftsHash: () => undefined, thread: (ev) => ev.kind === "fix" } });
     try {
       kit.run.set(() => ({ verdict: "failed", blame: "branch", why: "unit tests failed" }));
       const q = await kit.q();
@@ -584,14 +584,14 @@ describe("fixes under one Land build on each other", () => {
       execFileSync("git", ["commit", "-q", "-m", "fix one"], { cwd: b.path, env: { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.invalid", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.invalid", GIT_COMMITTER_DATE: "2020-01-01T00:00:00Z", GIT_AUTHOR_DATE: "2020-01-01T00:00:00Z" } });
       const fix1 = sh(b.path, "rev-parse", "HEAD");
       await q.respond(rq1.id, "s1", { answer: "fixed", commit: fix1 });
-      failing = "this chat's last test run failed"; // the requeue is held: the pin stays at the Land's commit
+      writeFileSync(join(b.path, "scratch.txt"), "left\n"); // the requeue is held: the pin stays at the Land's commit
       let e = await q.fixRuling(entry.id, rq1.id, true, "");
       assert.equal(e.standing?.phase, "waiting-fix");
       assert.equal(e.commit, b.head, "not re-pinned yet");
       const rq2 = lastRequest(e);
       assert.equal(rq2.kind, "blocked");
+      rmSync(join(b.path, "scratch.txt"));
       const fix2 = kit.repo.commitOn(b.path, { "ch.txt": "c2\n" }, "fix two");
-      failing = null;
       kit.run.set(null);
       await q.respond(rq2.id, "s1", { answer: "fixed", commit: fix2 });
       e = await q.fixRuling(entry.id, rq2.id, true, "");
@@ -603,6 +603,41 @@ describe("fixes under one Land build on each other", () => {
       await kit.done();
     }
   });
+});
+
+describe("the chat's own check reading after Land (al_1 q1)", () => {
+  // Where the queue's checks include a test check they judge the fix; elsewhere the chat's reading holds it.
+  const check = (id: string, run: string[]) => ({ id, label: id, run, timeout: 60, rerun: false, requires: [] });
+  // Commands no real tool answers for: the run's tool versions spawn nothing in a unit file.
+  const TESTS = { version: 1, test: { run: ["./run-tests.sh"] }, merge: { checks: [check("typecheck", ["./typecheck.sh"]), check("unit", ["nice", "./run-tests.sh", "--fast"])] } } as unknown as ProjectDef;
+  const BUILD_ONLY = { version: 1, test: { run: ["./run-tests.sh"] }, merge: { checks: [check("build", ["./build.sh"]), check("typecheck", ["./typecheck.sh"])] } } as unknown as ProjectDef;
+  const NO_TESTS = { version: 1, merge: { checks: "none" } } as unknown as ProjectDef;
+  for (const [label, def, checks, holds] of [["a test check", TESTS, "declared", false], ["only a build and a typecheck", BUILD_ONLY, "declared", true], ["no automated tests", NO_TESTS, "none", true]] as const)
+    test(`a checked fix whose chat's last check reading failed, where the project declares ${label}: ${holds ? "held out of line, its chat told" : "back in line, the queue's checks judge it"}`, async () => {
+      const kit = makeKit({ checks, deps: { draftsHash: () => undefined, definitionAt: async () => ({ def, error: null }), chatCheckFailing: async () => "this chat's last test run failed: 1 failing file", thread: (ev) => ev.kind === "fix" } });
+      try {
+        kit.run.set(() => ({ verdict: "failed", blame: "branch", why: "unit tests failed" }));
+        const q = await kit.q();
+        const b = kit.repo.branch("feat/caution", { "c.txt": "c\n" });
+        const { entry } = await q.add({ branch: "feat/caution", by: "land-button", session: "s1" });
+        const rq1 = lastRequest(await withChat(kit, entry.id));
+        const fix = kit.repo.commitOn(b.path, { "c.txt": "c1\n" }, "fix");
+        kit.run.set(null);
+        await q.respond(rq1.id, "s1", { answer: "fixed", commit: fix });
+        const e = await q.fixRuling(entry.id, rq1.id, true, "");
+        if (holds) {
+          assert.equal(e.standing?.phase, "waiting-fix");
+          assert.match(e.reason ?? "", /this chat's last test run failed/);
+          assert.equal(lastRequest(e).kind, "blocked");
+        } else {
+          assert.notEqual(e.standing?.phase, "waiting-fix");
+          assert.equal(e.commit, fix, "re-pinned at the fix: nothing of the chat's reading holds it");
+          await landed(kit, entry.id);
+        }
+      } finally {
+        await kit.done();
+      }
+    });
 });
 
 describe("fixes under one Land: what still counts as unasked work", () => {
@@ -628,14 +663,14 @@ describe("fixes under one Land: what still counts as unasked work", () => {
   }
 
   test("a user commit between a checked fix and the next fix still counts: one commit, the pin unmoved", async () => {
-    const failing = { why: "this chat's last test run failed" as string | null };
-    const { kit, q, b, entry, rq1 } = await firstFix(failing);
+    const { kit, q, b, entry, rq1 } = await firstFix({ why: null });
     try {
-      const held = await q.fixRuling(entry.id, rq1.id, true, ""); // checked, its requeue held by the failing check
+      writeFileSync(join(b.path, "scratch.txt"), "left\n");
+      const held = await q.fixRuling(entry.id, rq1.id, true, ""); // checked, its requeue held by an uncommitted file
       const rq2 = lastRequest(held);
+      rmSync(join(b.path, "scratch.txt"));
       datedCommit(b.path, "u.txt", "the user's\n", "work the user asked for", "2021-01-01T00:00:00Z");
       const fix2 = kit.repo.commitOn(b.path, { "ch.txt": "c2\n" }, "fix two");
-      failing.why = null;
       await q.respond(rq2.id, "s1", { answer: "fixed", commit: fix2 });
       const e = await q.fixRuling(entry.id, rq2.id, true, "");
       assert.equal(e.decision?.kind, "fix-ok");

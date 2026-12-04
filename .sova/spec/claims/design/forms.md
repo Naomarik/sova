@@ -51,6 +51,20 @@ red box isn't saved: it stays red, and the saved value stays what it was until t
 value the field takes, which is then saved. The one exception is General's Sessions in Recent,
 which repairs an unusable value when you leave it (§app.settings-dialog/general).
 
+## §design.forms/lists — A list's open choices
+
+Every dropdown list on Sova's own screens (the kit's `.select`) opens the same way. On a computer (a
+fine pointer that can hover) in a browser that lets a page draw a list's open choices (Chrome and
+Edge), Sova draws them itself: a panel attached under the box, at least as wide as it, with all four
+edges and a small shadow, each choice a 44px row, the row under the pointer shaded, the chosen one
+tinted with the accent tint, a choice that can't be picked in muted ink, and a group's name as a
+quiet caption over its rows. The closed box looks as it did: one line of text ending in an ellipsis
+when it doesn't fit, its own caret, no second check mark on the rows; a box sized by its content
+stays as wide as its longest choice, not just the chosen one. The keyboard and screen readers work
+with it exactly as with the platform's list. On a phone, and in browsers that don't let a page draw
+it, the platform's own list opens, as before. Dropdowns inside a chat's cards, which draw in a sealed
+frame of their own (§chat.transcript-cards/sealed-box), keep the list the browser draws.
+
 ## §design.forms/inventory — Every box is the kit's
 
 A unit test reads every `.tsx` file under `src/` and every file of the card toolkit

@@ -5,8 +5,8 @@
 // - a chat's command asking for 6 cores is held to 2, at utility QoS;
 // - review blocker 1: at 1 core, `( yes & yes & ) ; exit` leaves two processes adopted by launchd, and together they
 //   still use at most about 1 core once the call has returned (they are found by the session the command noted);
-// - review blocker 2: the server is killed with SIGKILL while it holds a reparented grandchild paused; the next
-//   server on the same state root continues it (its state is no longer T) before anything else;
+// - review blocker 2: the server is killed with SIGKILL while it holds a reparented grandchild paused, the limit saved
+//   on; the next server on the same state root continues it before anything else (it runs again);
 // - a server that stops (SIGTERM) continues everything it paused on its way out, as Linux lifts its hold.
 // Every process measured or signalled here is one this file's server started; each is killed at the end. macOS on
 // Bun only. Times are generous: the machine may be busy.
@@ -158,14 +158,15 @@ test("blocker 2: a server killed with SIGKILL while a reparented grandchild is p
   await sleep(1_000);
   const stat = (p: number) => spawnSync("ps", ["-o", "stat=", "-p", String(p)], { encoding: "utf8" }).stdout.trim();
   assert.match(stat(paused), /^T/, "left stopped by the killed server");
-  // The next server starts with no limit, so nothing pauses it again: what runs it is the paused set's file.
-  rmSync(join(s!.agentDir, "sova", "agent-cpu.json"), { force: true });
+  // The limit stays saved on, as a crash leaves it (only an 'on' setting can have anything left paused: turning it off
+  // continues everything before it saves off). The next server continues what the paused set's file names at start:
+  // the one left stopped runs again rather than staying T for good.
+  const before = s!.log().length;
   await s!.restart();
-  await until("running again", () => kids.every((p) => !r.info(p)!.stopped), 10_000);
-  for (const p of kids) assert.doesNotMatch(stat(p), /^T/, `${p}: ${stat(p)}`);
-  const used = await coresOver(r, () => kids, 2_000);
-  assert.ok(used > 1.5, `running freely: ${used.toFixed(2)} cores`);
+  await until("the leftovers continued at start", () => /continued \d+ process\(es\) an earlier server left paused/.test(s!.log().slice(before)), 10_000);
   assert.equal(r.pids().includes(paused), true);
+  const own = await coresOver(r, () => [paused], 3_000);
+  assert.ok(own > 0.1, `the one left paused runs again: ${own.toFixed(2)} cores`);
   killAll(kids);
 });
 

@@ -8,6 +8,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { HELD_SHARE } from "./agent-cpu";
+import { slowedByLimit } from "./merge-queue/cpu-limit";
 import { MAX_STOP_MS, resumeRecorded, Throttler, TICK_MS, type PausedEntry, type PausedStore, type ProcInfo, type ProcReader, type UnitReg } from "./agent-cpu-mac/throttler";
 
 const SELF = 100;
@@ -487,11 +488,27 @@ describe("over a merge queue step", () => {
     const w = th.openWindow("check");
     run(10_000);
     const s = w.end();
-    // The check runs at its own demand (landing first); the agents, held, keep their quarter of the limit; something was
-    // paused most of the time.
+    // The check runs at its own demand (landing first); the agents, held, keep their quarter of the limit. Pausing them
+    // to their quarter never held the check back: no held time.
     assert.ok(Math.abs(s.ownNs / 1e10 - 1) <= 0.06, `own ${s.ownNs / 1e10}`);
     assert.ok(Math.abs(s.othersNs / 1e10 - 2 * HELD) <= 0.08, `others ${s.othersNs / 1e10}`);
-    assert.ok(s.heldMs >= 5_000 && s.heldMs <= 10_000, `held ${s.heldMs}`);
+    assert.equal(s.heldMs, 0);
+  });
+
+  test("the time-out rule's held time is the check's (the landings'), never the pauses that only keep the agents to their quarter", () => {
+    // [the check's demand, slowed]: at a 1-core limit beside four busy agents held to their 0.25, a check of 0.5 cores
+    // is never held back (0.75 is its); one of 2 cores is, most of the time.
+    for (const [demand, slowed] of [[0.5, false], [2, true]] as const) {
+      const { t, th, run } = setup(1);
+      unit(t, th, { id: "agents", pid: 1000, n: 4, demand: 1 });
+      unit(t, th, { id: "check", pid: 2000, kind: "landing", n: 1, demand });
+      run(500);
+      const w = th.openWindow("check");
+      run(10_000);
+      const s = w.end();
+      const window = { ms: 10_000, cores: 1, othersUsec: s.othersNs / 1000, throttledUsec: s.heldMs * 1000, ownUsec: s.ownNs / 1000 };
+      assert.equal(slowedByLimit(window), slowed, `a check of ${demand} cores: ${JSON.stringify(s)}`);
+    }
   });
 });
 

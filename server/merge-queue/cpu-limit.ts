@@ -23,7 +23,8 @@
  *
  * On macOS (server/agent-cpu-mac/) a step runs as itself under the agents' QoS clamp, held by Sova's throttler as a
  * landing, and the throttler's own bookkeeping gives the rule the same inputs: the agents' CPU over the step, how long
- * it held any unit paused (wall time, never summed over cores), and the step's own CPU.
+ * it held a landing paused (wall time, never summed over cores; never the pauses that only keep the agents to their
+ * quarter, as Linux's `throttled_usec` of the whole limit counts none of the agents' own slices'), and the step's own CPU.
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";

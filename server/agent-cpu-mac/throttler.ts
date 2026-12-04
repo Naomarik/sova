@@ -26,7 +26,8 @@
  *   at the next server start everything in it that is still the same process is continued (resumeRecorded).
  *
  * Over a merge queue step it also measures what the time-out rule (server/merge-queue/cpu-limit.ts) asks of Linux's
- * cgroup counters: the CPU the agents used, how long the limit held work back, and the step's own CPU.
+ * cgroup counters: the CPU the agents used, how long the limit held the landings back (never the pauses that only keep
+ * the agents to their share), and the step's own CPU.
  *
  * Everything outside (the process table, the signal function, the clock, the paused-set file) is injected: tests
  * never signal a process they didn't start.
@@ -109,7 +110,8 @@ export interface PausedStore {
 export interface WindowStats {
   /** The agents' CPU over it (not the unit's own), ns. */
   othersNs: number;
-  /** How long the throttler held any unit paused over it, ms. */
+  /** How long the throttler held a landing (a step) paused over it, ms: the limit holding the step back, as Linux's
+      `throttled_usec` of the whole limit; never the pauses that only keep the agents to their share. */
   heldMs: number;
   /** The unit's own CPU over it, ns. */
   ownNs: number;
@@ -307,7 +309,9 @@ export class Throttler {
     const late = this.lastTick !== null && gap > this.d.tickMs * LATE_TICKS;
     const dt = late ? 0 : gap;
     this.lastTick = now;
-    const held = this.ours.size > 0;
+    // What held the landings back over the tick just past (the time-out rule's held time): never the pauses that only
+    // keep the agents to their share.
+    const heldLanding = [...this.ours.values()].some((o) => o.kind === "landing");
     if (late) {
       // The loop was held up: nothing may stay paused for that long. Everything runs, the counters start afresh from
       // here, and nothing is paused before the next tick that comes on time.
@@ -325,7 +329,7 @@ export class Throttler {
       const own = this.units.get(w.id);
       w.stats.ownNs += own?.used ?? 0;
       w.stats.othersNs += agents - (own?.reg.kind === "agent" ? own.used : 0);
-      if (held) w.stats.heldMs += dt;
+      if (heldLanding) w.stats.heldMs += dt;
     }
     if (late) return;
     const refill = this.cores * dt * 1e6;

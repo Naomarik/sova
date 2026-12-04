@@ -147,6 +147,20 @@ describe("the cap", () => {
       }
   });
 
+  test("many busy processes far over a small limit: the forced runs that keep each one's pauses short stay within the cap too", () => {
+    // 32 busy cores at a 1-core limit (and at 2): a whole class continued for a tick every longest pause would average
+    // 32 × 25 / 525 ≈ 1.5 cores whatever the limit.
+    for (const [limit, n] of [[1, 32], [2, 32], [1, 64]] as const) {
+      const { t, th, run } = setup(limit);
+      const a = unit(t, th, { id: "a", pid: 1000, n, demand: 1 });
+      run(2_000);
+      const from = sum(t, a);
+      run(10_000);
+      const used = cores(t, a, from, 10_000);
+      assert.ok(Math.abs(used - limit) <= limit * 0.06, `limit ${limit}, ${n} busy: used ${used.toFixed(3)}`);
+    }
+  });
+
   test("off, nothing is measured or paused; turning it off continues everything at once and clears the file", () => {
     const { t, th, store, run } = setup(1);
     const a = unit(t, th, { id: "a", pid: 1000, n: 2, demand: 2 });
@@ -212,20 +226,24 @@ describe("landings first", () => {
 });
 
 describe("failing open", () => {
-  test("no process stays paused longer than the longest pause, however far over the limit its unit is", () => {
-    const { t, th, run } = setup(1);
-    const a = unit(t, th, { id: "a", pid: 1000, n: 8, demand: 2 });
-    const since = new Map<number, number>();
-    let longest = 0;
-    run(10_000, () => {
-      for (const p of a) {
-        const stopped = t.procs.get(p)!.info.stopped;
-        if (stopped && !since.has(p)) since.set(p, t.now);
-        if (!stopped) since.delete(p);
-        if (since.has(p)) longest = Math.max(longest, t.now - since.get(p)!);
-      }
-    });
-    assert.ok(longest > 0 && longest <= MAX_STOP_MS + TICK_MS, `longest pause ${longest} ms`);
+  test("no process stays paused longer than the longest pause, however far over the limit its unit is, while the limit can pay a tick each; past that, members take turns", () => {
+    // [limit, members, the longest pause allowed]: 8 busy members at 1 core fit a tick each within the longest pause;
+    // 32 or 64 don't (a tick each costs more than the limit gives), so each waits its turn: about members × tick / limit.
+    for (const [limit, n, bound] of [[1, 8, MAX_STOP_MS + TICK_MS], [1, 32, (32 * TICK_MS) / 1 + 2 * TICK_MS], [2, 64, (64 * TICK_MS) / 2 + 2 * TICK_MS]] as const) {
+      const { t, th, run } = setup(limit);
+      const a = unit(t, th, { id: "a", pid: 1000, n, demand: n === 8 ? 2 : 1 });
+      const since = new Map<number, number>();
+      let longest = 0;
+      run(10_000, () => {
+        for (const p of a) {
+          const stopped = t.procs.get(p)!.info.stopped;
+          if (stopped && !since.has(p)) since.set(p, t.now);
+          if (!stopped) since.delete(p);
+          if (since.has(p)) longest = Math.max(longest, t.now - since.get(p)!);
+        }
+      });
+      assert.ok(longest > 0 && longest <= bound, `limit ${limit}, ${n} busy: longest pause ${longest} ms (at most ${bound})`);
+    }
   });
 
   test("a late tick (the server's loop held up) continues everything and pauses nothing; the next on-time tick counts afresh", () => {

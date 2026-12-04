@@ -16,9 +16,10 @@
  * - **Landings first.** While a merge queue step runs, the agents together keep a quarter of the limit (HELD_SHARE, as
  *   Linux holds their slices) and the landing gets the rest, all of it when the agents are idle. Otherwise agents are
  *   paused before landings, and the landings' own bucket pauses them only when they alone go over N.
- * - **Fail open.** No unit stays paused longer than MAX_STOP_MS at a time (it runs at least a tick, then may pause
- *   again). A tick that comes late (the server's loop was held up) continues everything and pauses nothing; counting
- *   starts afresh at the next tick.
+ * - **Fail open.** A member paused for MAX_STOP_MS runs a tick (then may pause again) as long as the limit can pay for
+ *   it; many busy processes far over a small limit take turns instead, so those runs never take it past the cap. A
+ *   tick that comes late (the server's loop was held up) continues everything and pauses nothing; counting starts
+ *   afresh at the next tick.
  * - **Signals.** One per pid, never to a group: a unit is paused parents first and continued children first, so no
  *   process group is orphaned while stopped (the kernel would send it SIGHUP). Never the server, nothing it didn't
  *   start as a unit, nothing traced (a debugger holds it), nothing a kill path has already sent SIGTERM.
@@ -134,7 +135,7 @@ export interface ThrottlerDeps {
 export const TICK_MS = 25;
 /** How often the process table is read whole (membership); between scans only members' CPU is read. */
 export const SCAN_MS = 250;
-/** The longest a unit stays paused at a time. */
+/** The longest a member stays paused at a time, while the limit can pay for a tick each (rotate). */
 export const MAX_STOP_MS = 500;
 /** A tick this late continues everything first. */
 export const LATE_TICKS = 4;
@@ -155,9 +156,12 @@ interface Member {
   pid: number;
   start: number;
   ppid: number;
+  pgid: number;
   sid: number;
   /** Its CPU (own and reaped children's) at the last reading, ns. */
   last: number;
+  /** The cores it used over the last tick it ran whole (-1: not yet seen running). */
+  rate: number;
   depth: number;
 }
 
@@ -193,8 +197,8 @@ export class Throttler {
   private readonly regs = new Map<string, UnitReg>();
   private readonly providers = new Map<string, UnitProvider>();
   private readonly units = new Map<string, Unit>();
-  /** Processes this throttler paused: pid → its start and unit. */
-  private readonly ours = new Map<number, { start: number; unit: string; kind: UnitKind }>();
+  /** Processes this throttler paused: pid → its start, unit, and when it was paused. */
+  private readonly ours = new Map<number, { start: number; unit: string; kind: UnitKind; since: number }>();
   /** pid:start of each process the paused set's file holds. */
   private readonly persisted = new Map<string, PausedEntry>();
   /** pid:start of processes a kill path has sent SIGTERM: never paused again. */
@@ -320,7 +324,7 @@ export class Throttler {
       this.bucket = { all: 0, landing: 0, agents: 0 };
     }
     if (this.lastScan === null || now - this.lastScan >= this.d.scanMs) this.scan(now);
-    this.measure();
+    this.measure(dt);
     let landing = 0;
     let agents = 0;
     for (const u of this.units.values()) if (u.reg.kind === "landing") landing += u.used;
@@ -344,6 +348,9 @@ export class Throttler {
     if (holding !== this.wasHolding) this.bucket.agents = 0;
     this.wasHolding = holding;
     let want: Record<UnitKind, boolean>;
+    /** How much more each class may owe before its debt is forgiven (its bucket's floor): what its forced runs may
+        spend (rotate). */
+    let room: Record<UnitKind, number>;
     if (holding) {
       const share = refill * this.heldShare;
       this.bucket.agents = Math.min(burst * this.heldShare, Math.max(debt * this.heldShare, this.bucket.agents + share - agents));
@@ -352,16 +359,13 @@ export class Throttler {
       const busy = this.stoppedSince.agent !== null || this.bucket.agents < 0;
       this.bucket.landing = clamp(this.bucket.landing + refill - landing - (busy ? share : Math.min(agents, share)));
       want = { landing: this.bucket.landing < 0, agent: this.bucket.agents < 0 };
+      room = { landing: this.bucket.landing - debt, agent: this.bucket.agents - debt * this.heldShare };
     } else {
       this.bucket.landing = clamp(this.bucket.landing + refill - landing);
       want = { landing: this.bucket.landing < 0, agent: this.bucket.all < 0 || this.bucket.landing < 0 };
+      room = { landing: this.bucket.landing - debt, agent: this.bucket.all - debt };
     }
-    for (const kind of ["agent", "landing"] as const) {
-      const since = this.stoppedSince[kind];
-      // Paused long enough: it runs this tick, whatever the bucket says.
-      if (want[kind] && since !== null && now - since >= this.d.maxStopMs) want[kind] = false;
-    }
-    this.apply(want, now);
+    this.apply(want, room, now);
   }
 
   /** What the throttler holds now (tests, the log). */
@@ -490,6 +494,7 @@ export class Throttler {
       const m = u.members.get(i.pid);
       if (m && m.start === i.start) {
         m.ppid = i.ppid;
+        m.pgid = i.pgid;
         m.sid = i.sid;
         continue;
       }
@@ -498,7 +503,7 @@ export class Throttler {
       const cpu = r.cpuNs(i.pid);
       if (cpu === null) continue;
       const fresh = prevScan !== null && i.start >= prevScan;
-      u.members.set(i.pid, { pid: i.pid, start: i.start, ppid: i.ppid, sid: i.sid, last: fresh ? 0 : cpu, depth: 0 });
+      u.members.set(i.pid, { pid: i.pid, start: i.start, ppid: i.ppid, pgid: i.pgid, sid: i.sid, last: fresh ? 0 : cpu, rate: -1, depth: 0 });
     }
     // A session no live process holds any more is forgotten.
     for (const [id, u] of this.units) {
@@ -527,7 +532,7 @@ export class Throttler {
   /** Each unit's CPU since the last tick. A member that is gone was reaped: by a member parent, whose reaped
       children's time takes its total (so it isn't counted twice), or by someone else (launchd, the server), and then
       what it used since the last reading is lost (at most a tick). */
-  private measure(): void {
+  private measure(dt: number): void {
     const r = this.d.reader;
     for (const u of this.units.values()) {
       u.used = 0;
@@ -546,7 +551,10 @@ export class Throttler {
       }
       for (const [pid, v] of now) {
         const m = u.members.get(pid)!;
-        if (v > m.last) u.used += v - m.last;
+        const used = Math.max(0, v - m.last);
+        u.used += used;
+        // Ran the whole tick (signals go out only at ticks): what it uses when it runs.
+        if (dt > 0 && !this.ours.has(pid)) m.rate = used / (dt * 1e6);
         m.last = v;
       }
     }
@@ -554,10 +562,12 @@ export class Throttler {
 
   // ---- signals ---------------------------------------------------------------------------------------
 
-  private apply(want: Record<UnitKind, boolean>, now: number): void {
+  private apply(want: Record<UnitKind, boolean>, room: Record<UnitKind, number>, now: number): void {
     for (const kind of ["landing", "agent"] as const) {
-      if (want[kind]) this.pauseKind(kind, now);
-      else if (this.stoppedSince[kind] !== null || [...this.ours.values()].some((o) => o.kind === kind)) {
+      if (want[kind]) {
+        this.pauseKind(kind, now);
+        this.rotate(kind, room[kind], now);
+      } else if (this.stoppedSince[kind] !== null || [...this.ours.values()].some((o) => o.kind === kind)) {
         this.cont([...this.ours].filter(([, o]) => o.kind === kind).map(([pid]) => pid));
         this.stoppedSince[kind] = null;
       }
@@ -594,11 +604,47 @@ export class Throttler {
     for (const a of go) {
       try {
         r.kill(a.m.pid, "SIGSTOP");
-        this.ours.set(a.m.pid, { start: a.m.start, unit: a.unit, kind });
+        this.ours.set(a.m.pid, { start: a.m.start, unit: a.unit, kind, since: now });
       } catch {
         /* gone */
       }
     }
+  }
+
+  /**
+   * Fail open, within the cap: a member paused for the longest pause runs this tick, longest paused first, as long as
+   * what those runs cost (each one's cores when it last ran, a core when unknown, for a tick) fits in what its class may
+   * still owe (`room`). The rest wait their turn, so many busy processes far over a small limit take turns, each
+   * paused for about members × tick / limit, and never run together past it (a whole class continued at once would
+   * average members × tick / longest pause cores, whatever the limit). With the member go the stopped ones of any
+   * process group of its session that a child of it leads: it never leaves a group stopped with its last link to the
+   * session gone (the kernel would hang it up).
+   */
+  private rotate(kind: UnitKind, room: number, now: number): void {
+    const due = [...this.ours].filter(([, o]) => o.kind === kind && now - o.since >= this.d.maxStopMs).sort(([, a], [, b]) => a.since - b.since);
+    if (!due.length) return;
+    const memberOf = (pid: number) => {
+      const o = this.ours.get(pid);
+      return o ? this.units.get(o.unit)?.members.get(pid) : undefined;
+    };
+    const cost = (m: Member | undefined) => (m && m.rate >= 0 ? m.rate : 1) * this.d.tickMs * 1e6;
+    const go = new Set<number>();
+    for (const [pid, o] of due) {
+      if (go.has(pid)) continue;
+      const m = memberOf(pid);
+      const bundle = [pid];
+      if (m) {
+        const members = this.units.get(o.unit)!.members;
+        const groups = new Set<number>();
+        for (const c of members.values()) if (c.ppid === m.pid && c.sid === m.sid && c.pgid !== m.pgid) groups.add(c.pgid);
+        for (const c of members.values()) if (groups.has(c.pgid) && c.sid === m.sid && this.ours.has(c.pid) && !go.has(c.pid)) bundle.push(c.pid);
+      }
+      const spend = bundle.reduce((s, p) => s + cost(memberOf(p)), 0);
+      if (spend > room) break;
+      room -= spend;
+      for (const p of bundle) go.add(p);
+    }
+    this.cont([...go]);
   }
 
   /** SIGCONT to each of `pids` this throttler paused, children first. */

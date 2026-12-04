@@ -495,7 +495,7 @@
   "§app.release/withdraw": {
     "kind": "behavior",
     "authority": "accepted",
-    "evidence": "verified",
+    "evidence": "reviewed",
     "requires": [
       "§app.release/publish",
       "§app.updates/check"
@@ -512,12 +512,14 @@
       "server/project-services/release.ts",
       "server/project-services/release-wire.ts",
       "server/project-services/release.test.ts",
-      "server/project-services/release-withdraw.integration.test.ts"
+      "server/project-services/release-withdraw.integration.test.ts",
+      "server/updates/releases.ts",
+      "server/updates/manager-hold.test.ts"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-11-03T20:13Z",
-      "source": "pi-session:01a1a10e-e34d-75b6-8a92-b6101087b33f#38f36ba9"
+      "at": "2026-12-03T19:46Z",
+      "source": "pi-session:e92b267f-9dfc-4ca2-a0c2-046d1b537ac4#71e49a01"
     }
   },
   "§app/release": {

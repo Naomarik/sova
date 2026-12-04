@@ -140,7 +140,10 @@
       "by": "naomarik",
       "at": "2026-11-29T03:12Z",
       "source": "pi-session:bbe9f0e6-3a09-4812-859f-3934e669df3d#b1d07c6a"
-    }
+    },
+    "requires": [
+      "§app.updates/source"
+    ]
   },
   "§app.settings-dialog/memory": {
     "kind": "behavior",

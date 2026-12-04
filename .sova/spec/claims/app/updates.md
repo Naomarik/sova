@@ -6,8 +6,8 @@ The **Updates · this machine** section at the bottom of Settings → General
 newer, and upgrades this machine's copy when the operator says so, or by itself when Upgrade
 automatically is on. The **Server · this machine** block above it says when this server started
 and restarts it, from there or from Sova's command line (§app.updates/restart). An upgrade never
-moves to older code on its own (going back from a withdrawn release is the operator's button only),
-never touches a copy it can't move
+moves to older code on its own (going back, to a release you chose or from a withdrawn release, is the
+operator's button only, on an installed copy), never touches a copy it can't move
 safely, and keeps the version that runs now until the new one answers. The server owns all of it:
 checks run whether or not a browser is open, and the state lives in `<stateRoot>/updates.json`.
 
@@ -31,11 +31,15 @@ The second fact is the kind of copy, which decides what an upgrade may do:
   service, as a process the launcher started.
 - **Developer copy** — any other git checkout (not a linked worktree) whose server is the main
   process of a user service: a systemd user unit (such as an adopted `sova-runtime.service`,
-  §app.project-services/adopt) or a launchd agent.
+  §app.project-services/adopt) or a launchd agent. It can hold a chosen release and move forward to
+  it (§app.updates/source), never back: Go Back is not offered there, and where it would be a line
+  says "This is a developer copy, so it goes back with git, not from here."
 - **Check only** — anything else: a linked worktree, a hermetic dev server, a checkout started in a
   terminal. The section checks and shows what it finds, and offers no upgrade (Upgrade
   automatically is disabled there); a line says why ("This copy runs from a worktree, so it updates
-  with git, not from here."). A check from a worktree fetches into the repository it shares with its
+  with git, not from here."). It never moves, a chosen release included: where a move to or back
+  to it would be offered, a line says "This copy only checks, so it doesn't move to another release
+  from here." A check from a worktree fetches into the repository it shares with its
   main checkout, still only under `refs/sova-updates/*`.
 
 ## §app.updates/source — Where updates come from
@@ -52,6 +56,28 @@ The second fact is the kind of copy, which decides what an upgrade may do:
   or holds a name git wouldn't take as a branch ("{name} isn't a branch name git takes."), it is
   red with that line under its hint, which stays, and Save waits, the footer saying "Updates: " and
   the same words. The form and the server's save read one rule (`shared/branch-name.ts`).
+- **A specific release**: one numbered release, picked from a **Release** dropdown that appears under
+  it, as the branch field does under A branch. Picking this source lists the releases at once when
+  none are listed yet (it reaches Sova's repository) and starts on the release that runs, when that one can be chosen; every
+  check that reaches the repository lists them again. The list holds the 10 newest releases this
+  copy can install, newest first, each with its date, as "v0.19.0 · Oct 14 · newest": it marks the
+  newest release that isn't withdrawn ("newest"), the one this copy runs ("runs now") and any taken
+  back ("withdrawn", §app.release/withdraw), which is shown but can't be chosen. The release you hold
+  stays in the list even once 10 newer ones push it out, and the box always names the release the
+  form holds. Its hint says "The 10 newest releases this copy can install. Saving holds the one you
+  choose; it installs nothing.", followed by why going back isn't offered on a copy that can't
+  (§app.updates/running); while listing, "Listing the releases this copy can install…"; when none
+  fits, "No release this copy can install was found."; when listing fails, "Couldn't list the
+  releases: …". A release this copy can install is one whose own installer takes every option this
+  copy's upgrade passes it (its service, port, launcher and app-entry choices) and keeps the replaced
+  install (§app.updates/upgrade); older ones aren't listed. Until a release is chosen, Save waits,
+  the footer saying "Updates: Choose a release." Save Changes lists the releases again and
+  refuses, writing nothing, a release that isn't among those this copy can install ("Updates: v0.9.0
+  isn't a release this copy can install. Choose one from the list."), one withdrawn ("Updates:
+  v0.18.1 was withdrawn: {why}. Choose another release."), or any release when the list can't be read
+  ("Updates: Couldn't list Sova's releases to look for v0.18.2: …"). Saving a release holds it:
+  Upgrade automatically is saved off (§app.updates/auto-upgrade), and Sova moves to the release only
+  when you press the button (§app.updates/held-release).
 
 The repository is never a setting: no field names another, and a fork is never followed. The
 test-only environment variable `SOVA_UPDATES_REPO_URL` points a server at a stand-in repository;
@@ -61,7 +87,8 @@ Changing the source installs nothing. It is saved with the dialog's Save Changes
 server-backed form (§app.settings-dialog/save-bar), and the next check (or Check Now) compares
 against it; the upgrade button then names the act: `Upgrade to v0.3.3` for a release,
 `Upgrade to Latest master` when the copy already runs that branch, `Switch to feat/x` when it runs
-another.
+another, and for a held release `Upgrade to v0.18.2` when it is newer than what runs, `Go Back to v0.18.2`
+when it is older, or `Move to v0.19.0` off a held release that was withdrawn.
 
 ## §app.updates/check — Checking, once a day or now
 
@@ -83,9 +110,13 @@ the history it needs to compare. It finds one of:
   the one that runs and the one offered, in full, never shown as a fold in the section; or for a
   branch "12 new commits · latest: <subject>" with **See the Changes**, the comparison on GitHub.
 - **Ahead** — the commit that runs is newer than the source: "You're ahead of Stable; updates
-  resume when Stable catches up." No button. Sova never moves to older code: a newer numbered
-  release is the only way forward from a release, and otherwise the source must contain the
-  running commit.
+  resume when Stable catches up." No button. Sova never moves to older code on its own: it moves to
+  an older release only when you chose that release (§app.updates/source) and pressed Go Back, and
+  only on an installed copy. Otherwise a newer numbered release is the only way forward from a
+  release, and the source must contain the running commit.
+- **A held release** — with A specific release as the source, the check says where this copy
+  stands against the release you hold, and what happens when that release is withdrawn
+  (§app.updates/held-release).
 - **Withdrawn** — for Stable, the release that runs carries a withdrawn marker: a warning says
   "{tag} was withdrawn: {why}." and "This copy runs a release that was taken back {when}. Nothing
   changes on its own; Go Back to {previous} moves it to the release before.", the result line says
@@ -99,7 +130,8 @@ the history it needs to compare. It finds one of:
   ahead, never offered the older one.
 - **Another branch** — a developer copy follows a source only from the branch that source names:
   master for Latest changes, the named branch for a branch source, and master or a detached HEAD
-  for Stable. On any other branch the check offers nothing and says why ("You're on topic; switch to
+  for Stable or a held release ("You're on topic; switch to master or a release to follow v0.18.2.").
+  On any other branch the check offers nothing and says why ("You're on topic; switch to
   master to follow it."); nothing of the developer's is moved to follow a source it isn't on.
 
 A check that fails says what failed and when ("Couldn't reach Sova's repository: …"), and leaves
@@ -110,6 +142,33 @@ yet." until the next one.
 `SOVA_UPDATES_CHECK=off` stops every check (the daily one and Check Now); the section says checks
 are off on this server. Unset, a test process (`NODE_ENV=test`, or `node --test`) never checks, and
 `pnpm run dev:hermetic` sets it off unless you set it yourself.
+
+## §app.updates/held-release — Checking a release you hold
+
+With A specific release as the source (§app.updates/source), the check says where this copy
+stands against the release you hold. On it: "You're on v0.18.2, the release you chose.", no
+button; while a release newer than it (and not withdrawn) exists, that line is instead "Holding
+v0.18.2. v0.19.0 is the newest release.", and nothing else announces it: no dot on Settings
+(§app.updates/indicator) and no offer to install it. Behind it (the copy runs an older release, or
+a commit the release contains): "You chose v0.18.2, which is newer than this copy." with
+`Upgrade to v0.18.2`, on an installed or a developer copy. Ahead of it (a later release, or
+changes past it): "You chose v0.18.2, which is older than this copy."; an installed copy is offered
+`Go Back to v0.18.2` (§app.updates/upgrade); a developer copy is offered nothing and told "This is
+a developer copy, so it goes back with git, not from here."; a check-only copy is told it only
+checks (§app.updates/running). Neither offer brings the Settings dot.
+
+**Withdrawn later.** When the release you hold is withdrawn later (§app.release/withdraw), a warning says "{tag} was withdrawn: {why}." and "You chose to hold this
+release. It was taken back {when}. Nothing changes on its own", and Settings carries its dot
+(§app.updates/indicator). Only a move forward is offered: when the newest release that isn't
+withdrawn (and that this copy can install) is newer than what runs, the warning adds "; Move to
+v0.19.0 installs that release and holds it instead." and the button `Move to v0.19.0` does that,
+with the upgrade's own confirm. Update from moves its hold to v0.19.0 only once that job succeeds,
+and only if you haven't chosen anything else meanwhile (a choice made while the job runs stands).
+If the job is put back or fails, the hold stays on the withdrawn release, and the next check again
+says it was withdrawn, with the dot. When this copy already runs that release, the line says "You run v0.19.0, the newest release; choose it under Update from
+to hold it."; when it is older, "v0.18.0 is the newest release that isn't; choose it under Update
+from to go back to it.", and going back to it is chosen under Update from, behind going back's own
+confirm; with none, "Choose another release under Update from." Nothing moves on its own.
 
 ## §app.updates/release-notes — Release Notes, in the reading window
 
@@ -127,7 +186,12 @@ The window holds, in order:
   divider "New in v0.3.4 — not installed yet", the notes of every release after the one that runs,
   up to and including the one offered, newest first and uncut however many there are, ending with a
   link to the offered release's notes on GitHub. Nothing is new when the offer is a branch's
-  commits, or Go Back to an older release from a withdrawn one (§app.updates/check).
+  commits, or Go Back to an older release (§app.updates/check).
+- **What you'd leave, before going back**: while going back to the release you hold is on offer
+  (an installed copy, §app.updates/held-release), first a divider "Going back to v0.18.2 leaves v0.19.0,
+  v0.18.3", then the notes of every release you'd leave, newest first and uncut, then a divider
+  "v0.18.2, where you go back to" over that release's notes and every earlier one's. The Go Back
+  confirm's Read Their Notes opens this (§app.updates/upgrade).
 - **Past its release:** on a copy that runs changes past its newest release, one line: "This copy
   is 86 changes past v0.3.2. Those changes have no release notes yet." No list of those changes and
   no comparison link.
@@ -143,6 +207,10 @@ mesh peer needs the `full` grant.
 While the last check found an update this copy can install, the Settings gear at the foot of the
 sidebar (and the spine's Settings button) carries a small accent dot at its top right, and its
 label says "Settings · update available". Nothing else announces it: no popup, no toast.
+
+While you hold a release (§app.updates/source), the dot shows only when the release you hold was
+withdrawn (§app.updates/held-release), on a copy that can upgrade. A newer release, the move forward to the
+held release and going back to it bring no dot: the section's own line is all.
 
 ## §app.updates/upgrade — Upgrading, keeping the version that runs
 
@@ -163,13 +231,40 @@ A failure before the restart changes nothing: the section names the step that fa
 that nothing changed, and gives the log.
 Sessions, settings and chats are never touched by an upgrade.
 
+**Going back.** Go Back to the release you hold, when it is older than what runs (§app.updates/held-release),
+is offered only on an installed copy and runs the same job, with the same keep-previous, 60-second
+check and put-back; the steps read "Going back to v0.18.2". (Go Back from a withdrawn release under
+Stable keeps the upgrade's own confirm.) Its inline confirm says more than an upgrade's: "Going back
+to v0.18.2 leaves 2 releases: v0.19.0 and v0.18.3. Settings saved by them may not be read by
+v0.18.2, and may be dropped." (with nothing left behind, only the second sentence), then "We save a
+copy of your settings files first; chats aren't copied or changed. Sova restarts once v0.18.2 is
+built, and if it doesn't start within a minute we put v0.19.0 back. Upgrade automatically is switched
+off." When the release you go back to predates holding a release, it adds "v0.17.0 doesn't know about
+holding a release: once there, Update from shows Stable releases and offers updates again. Keeping
+Upgrade automatically off is what holds you there." Its buttons are **Go Back Now**, **Read Their
+Notes** (the Release Notes window with the notes you'd leave first, §app.updates/release-notes, shown
+when this copy has notes) and **Cancel**. Confirmed, Sova first copies the settings files at the top
+of its state folder (files only, never a folder, so no chat; logs and temp files left out) into
+`<stateRoot>/updates/before-<id>/`, then saves Upgrade automatically off, and only then starts the
+job. A copy that fails starts nothing ("Couldn't copy your settings before going back, so we didn't
+start: …"). The result says where the copy is ("Went back to v0.18.2. Your settings from before going
+back are in …"), and for a day the section shows "Went back to v0.18.2 2h ago." with "Your settings
+from before going back are saved in …". Putting the copy back is by hand. The server takes going back
+only on an installed copy, only from this confirm, never automatically: anything else is refused and
+nothing starts.
+
+**Refused before it starts.** An upgrade, move or Go Back to a release whose own installer can't
+keep the replaced install, or doesn't take every option this copy's upgrade passes it, is refused
+before anything runs, and nothing changes: "v0.9.0's installer doesn't take --no-app-entry, which
+this copy's upgrade passes, so we won't start it." It never starts and then fails.
+
 - **Installed copy**: the job runs the target's own `scripts/install.sh` (taken from the target
   commit) on this checkout, with this install's launcher directory and port, non-interactively,
   asking it to keep the replaced install (`SOVA_KEEP_PREVIOUS`, §app/installer). The
   installer's service restarts as it always does; with no service, the job stops the old server and
   starts the launcher again, on the same port and the same `HOST`.
 - **Developer copy**: only by fast-forward, only from a clean tree, and only on the branch the source
-  names (master, the named branch, or for Stable master or a detached HEAD): the button, Upgrade
+  names (master, the named branch, or for Stable master or a detached HEAD, as for a held release): the button, Upgrade
   automatically and the job itself each refuse another branch, changing nothing. The job refuses, changing
   nothing, when tracked files have uncommitted changes ("Your copy has uncommitted changes in 3
   files. Commit or stash them, then upgrade.") or when the move isn't a fast-forward. On a branch it
@@ -192,8 +287,12 @@ a day. Every outcome is kept in `updates.json` (`lastUpgrade`: from, to, when, o
 **Upgrade automatically** is a checkbox, **off by default**. On, a check that finds an update this
 copy can install starts the same upgrade the button would, with the same refusals, keep-previous and
 rollback; nothing is asked. A refusal (uncommitted changes, not a fast-forward, another branch) is shown in the
-section and tried again only at the next check. Going back from a withdrawn release is never automatic: Upgrade automatically never
-takes Go Back. A version that was put back because it didn't start
+section and tried again only at the next check. Going back, to a chosen release or from a withdrawn release, is never automatic: Upgrade automatically never
+takes Go Back. While a release is held (§app.updates/source), Upgrade automatically is off: saving
+the hold saves it off, the switch shows off and disabled with "Off while you hold a release." under
+it, and nothing installs on its own, neither the held release nor a newer one. Leaving the hold
+leaves it off until you turn it on again, and going back switches it off before the job starts
+(§app.updates/upgrade). A version that was put back because it didn't start
 within a minute is never installed again automatically ("v0.3.3 was put back last time, so it isn't
 installed again automatically. Upgrade by hand to try it again."); the button
 still offers it. An upgrade that failed and changed nothing (a network error) is tried again at the
@@ -271,8 +370,9 @@ refused; a script's call also leaves its row in Sova's record of who ran what
 
 ## §app.updates/operator — Only the operator
 
-Only the operator, at a signed-in browser, can check, change the update settings or upgrade:
-`POST /api/updates/check`, `PUT /api/updates/settings` and `POST /api/updates/apply` answer only your own
+Only the operator, at a signed-in browser, can check, list the releases to hold, change the update
+settings or upgrade: `POST /api/updates/check`, `POST /api/updates/releases`, `PUT
+/api/updates/settings` and `POST /api/updates/apply` answer only your own
 page on this machine (§app.access/your-click). Anything else is refused with 403 ("Only the user updates
 Sova. Ask them to do it in Settings → General. Nothing was changed."). No agent tool
 reaches them, none of them is on the command catalogue, and a mesh peer needs the `full` grant even to read them (§mesh.peers/grants). `GET /api/updates` (what runs, what the last check found, the job's progress) is

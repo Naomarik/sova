@@ -291,7 +291,7 @@ interface Opened {
 }
 
 /** Sova at `width` on `hash`, every request answered: the session, its worktrees, the project, its queue. */
-async function open(width: number, hash: string, o: { rows?: SessionWorktreeInfo[]; view?: MergeQueueView; cards?: MergeCard[]; items?: unknown[]; sessions?: SessionSummary[]; setup?: () => SetupStatus } = {}): Promise<Opened> {
+async function open(width: number, hash: string, o: { rows?: SessionWorktreeInfo[]; view?: MergeQueueView; cards?: MergeCard[]; items?: unknown[]; sessions?: SessionSummary[]; home?: string; setup?: () => SetupStatus } = {}): Promise<Opened> {
   const phone = width < 768;
   // Reduced motion: a screenshot shows each screen's end state, never a fade half-way.
   const ctx = await browser.newContext({ viewport: { width, height: 900 }, hasTouch: phone, isMobile: phone, reducedMotion: "reduce" });
@@ -338,6 +338,7 @@ async function open(width: number, hash: string, o: { rows?: SessionWorktreeInfo
       return route.fulfill(json(ok(verb, { entry: entry({}) })));
     }
     if (p === "/api/sessions") return route.fulfill(json(o.sessions ?? [SESSION, CODING, CODING_B]));
+    if (p === "/api/sessions/dir") return o.home ? route.fulfill(json({ sessionsDir: `${o.home}/.pi/agent/sessions`, home: o.home })) : route.fulfill(json({ error: "no home" }, 500));
     if (p === "/api/diff/summary" || p === "/api/diff/patch") {
       diffs.push({ kind: p.endsWith("summary") ? "summary" : "patch", query: url.searchParams });
       return route.fulfill(json(p.endsWith("summary") ? { ...DIFF_SUMMARY, scope: Object.fromEntries(url.searchParams) } : { path: url.searchParams.get("file"), status: "M", patch: DIFF_PATCH, base: DIFF_SUMMARY.base, head: DIFF_SUMMARY.head }));
@@ -788,9 +789,8 @@ for (const width of [1280, 390]) {
         wt("feat/done", { status: "merged", merge: { target: "feat/parent", sha: sha("e"), how: "tool", at: T0 }, place: { label: "sova", root: ROOT_DIR, target: "master" } }),
         wt("feat/plain", { mergeProject: undefined, place: { label: "~/code/a-repository-off-the-projects-list-with-a-long-name", root: "/w/code/x", target: "trunk" } }),
       ];
-      // A session under a real home, so paths are written from it (the app infers $HOME from its first listed session).
-      const homed = { ...SESSION, id: "s-home", path: "/home/u/.pi/agent/sessions/s-home.jsonl", title: "Homed", lastActiveAt: iso(1) } as SessionSummary;
-      const o = await open(width, `#/s/${encodeURIComponent(PATH)}`, { rows, sessions: [homed, SESSION] });
+      // The server reports a real home, so paths are written from it (the app asks GET /api/sessions/dir at startup).
+      const o = await open(width, `#/s/${encodeURIComponent(PATH)}`, { rows, sessions: [SESSION], home: "/home/u" });
       const { page } = o;
       const hash = await page.evaluate(() => location.hash);
       // What bubbles past the line (a clickable row or card above it would act on it), and what Copy Folder hands the clipboard.

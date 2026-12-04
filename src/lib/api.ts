@@ -264,7 +264,8 @@ export const listSessionsVersioned = async () => {
   const { body, headers } = await requestWithHeaders<SessionSummary[]>(withLabels("/api/sessions"));
   return { rows: body, at: parseListVersion(headers.get(LIST_VERSION_HEADER)) };
 };
-export const sessionsDir = () => request<SessionsDirInfo>("/api/sessions/dir");
+/** The sessions folder and home folder of this host, or of the peer `host`. */
+export const sessionsDir = (host?: string | null) => request<SessionsDirInfo>(hostUrl(host, "/api/sessions/dir"));
 
 /** A link's message thread as `host` (the pane's session's host) holds it (§mesh.links/agents-pane). */
 export const fetchLinkThread = (host: string | null, linkId: string) =>

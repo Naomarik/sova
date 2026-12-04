@@ -4972,6 +4972,16 @@ export class ProjectQueue {
           this.wake("paused", e, run.id, { why: out.why ?? "time limit" });
           return;
         }
+        if (out.lock?.now) {
+          // §app.merge-queue/pausing: a young leftover lock Sova can't judge (no process table) won't be judged better a
+          // minute later: the queue pauses at once with the lock's own reason, never as "failed twice".
+          this.toFront(e);
+          e.reason = out.why ?? "a leftover git lock in the merge copy";
+          delete this.q.machineTries[e.id];
+          this.pauseNow("machine", out.why ?? `a leftover git lock in the merge copy (${out.lock.file}). Resume tries again.`, run.id);
+          this.wake("paused", e, run.id, { why: out.why ?? "a leftover git lock" });
+          return;
+        }
         const tries = (this.q.machineTries[e.id] ?? 0) + 1;
         this.q.machineTries[e.id] = tries;
         this.toFront(e);
@@ -4992,7 +5002,9 @@ export class ProjectQueue {
           this.kickSoon();
         } else {
           const kind: PauseKind = out.blame === "reviewer" ? "reviewer" : "machine";
-          this.pauseNow(kind, `${kind === "reviewer" ? "The reviewer" : "Setup or the machine"} failed twice, on ${this.q.target} alone too: ${out.why ?? "see the run's log"}. No branch is blamed.`, run.id);
+          // A leftover git lock that stayed: its own reason (which lock, how old, what uses it, Resume tries again).
+          if (out.lock && out.why) this.pauseNow("machine", out.why, run.id);
+          else this.pauseNow(kind, `${kind === "reviewer" ? "The reviewer" : "Setup or the machine"} failed twice, on ${this.q.target} alone too: ${out.why ?? "see the run's log"}. No branch is blamed.`, run.id);
           this.wake("paused", e, run.id, { why: out.why ?? "machine failure" });
         }
         return;

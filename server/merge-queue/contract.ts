@@ -145,6 +145,9 @@ export interface RunOutcome {
   /** machine: checks that ran past their time limit with the branch AND on the target alone (§app.merge-queue/time-limit):
    *  not the branch's; the queue pauses at once and asks the user (never retried, never voided). */
   overTime?: { check: string; label: string; limitSec: number }[];
+  /** machine: a leftover git lock in the merge copy stopped a step and stays (copy-lock.ts; `why` is its reason).
+   *  `now`: Sova can't tell whether a git uses it and it is young, so the queue pauses at once (no retry). */
+  lock?: { file: string; now: boolean };
   /** machine: a check cut at its time limit while the other work under the agents' CPU limit held it back
    *  (§app.merge-queue/time-limit, cpu-limit.ts): not the branch's; the queue runs it again once, then waits for the user. */
   slowedByLimit?: { check: string; label: string; limitSec: number }[];

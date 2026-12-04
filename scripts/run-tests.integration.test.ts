@@ -271,3 +271,52 @@ test("a usage error writes a report counting no test (SOVA_OUT), so the merge qu
     assert.equal(ranNoTest({ failingFiles: report.failingFiles, report }), true, args.join(" "));
   }
 });
+
+test("a test file stopped by its runner (the runner stopped, or the file's time limit) gets SIGTERM before SIGKILL", { timeout: 90_000 }, async (t) => {
+  const bun = process.versions.bun ? { path: process.execPath } : resolveBun();
+  if (!("path" in bun)) return t.skip(`no Bun to run the runner on (${bun.missing})`);
+  /** A file that says it started, and writes "term" when SIGTERM reaches it (a git there would remove its index.lock). */
+  const probe = (name: string) => {
+    const dir = mkdtempSync(join(base, "term-"));
+    const started = join(dir, "started");
+    const termed = join(dir, "termed");
+    const file = join(dir, name);
+    writeFileSync(
+      file,
+      `import { writeFileSync } from "node:fs";
+import { test } from "node:test";
+test("waits", { timeout: 120_000 }, async () => {
+  process.on("SIGTERM", () => { writeFileSync(${JSON.stringify(termed)}, "term"); process.exit(0); });
+  writeFileSync(${JSON.stringify(started)}, "yes");
+  await new Promise((r) => setTimeout(r, 60_000));
+});
+`,
+    );
+    return { file, started, termed };
+  };
+  const env: NodeJS.ProcessEnv = { ...process.env, SOVA_BUN: bun.path };
+  delete env.SOVA_RUNTIME;
+
+  // The runner stopped (a merge queue's cancel or time limit SIGTERMs it): its file gets SIGTERM too.
+  const a = probe("stopped.integration.test.ts");
+  const runner = spawn("node", [join(ROOT, "scripts", "run-tests.mjs"), "--runtime", "bun", a.file], { cwd: ROOT, env, stdio: "ignore" });
+  try {
+    assert.ok(await until(() => existsSync(a.started), 30_000), "the test file started");
+    runner.kill("SIGTERM");
+    assert.ok(await until(() => existsSync(a.termed), 8_000), "the file got SIGTERM from its stopped runner");
+    assert.ok(await until(() => runner.exitCode !== null || runner.signalCode !== null, 8_000), "and the runner ended");
+  } finally {
+    runner.kill("SIGKILL");
+  }
+
+  // The file's own time limit: SIGTERM first as well.
+  const b = probe("limit.integration.test.ts");
+  const limited = spawn("node", [join(ROOT, "scripts", "run-tests.mjs"), "--runtime", "bun", b.file], { cwd: ROOT, env: { ...env, TEST_FILE_LIMIT_MS: "2000" }, stdio: "ignore" });
+  try {
+    assert.ok(await until(() => existsSync(b.termed), 40_000), "the file past its time limit got SIGTERM");
+    assert.ok(await until(() => limited.exitCode !== null, 10_000), "and the run ended");
+    assert.notEqual(limited.exitCode, 0, "a file past its limit fails the run");
+  } finally {
+    limited.kill("SIGKILL");
+  }
+});

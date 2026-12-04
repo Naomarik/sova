@@ -61,6 +61,37 @@ test("the id: SOVA_BUILD, else the commit when clean, else the commit and a dige
   }
 });
 
+test("the id takes no lock: a dirty, stat-dirty checkout's index is not rewritten, and a touch alone keeps the id", async () => {
+  const { base, repo, head } = checkout();
+  try {
+    const main = join(repo, "server", "chat-runtime", "main.ts");
+    const run = join(repo, "run.sh");
+    const index = join(repo, ".git", "index");
+    writeFileSync(main, "console.log('changed')\n");
+    writeFileSync(join(repo, "new.ts"), "export {}\n");
+    const past = new Date(Date.now() - 3_600_000);
+    utimesSync(run, past, past); // content unchanged, stat changed: a plain status or `git diff` rewrites the index
+    const bytes = readFileSync(index);
+    const mtime = statSync(index).mtimeMs;
+    const id = await buildId(repo, env());
+    assert.match(id, new RegExp(`^${head}\\+[0-9a-f]{8}$`));
+    assert.ok(readFileSync(index).equals(bytes), "index bytes unchanged");
+    assert.equal(statSync(index).mtimeMs, mtime, "index mtime unchanged");
+    assert.equal(existsSync(join(repo, ".git", "index.lock")), false, "no index.lock");
+    const older = new Date(Date.now() - 7_200_000);
+    utimesSync(run, older, older);
+    utimesSync(main, older, older);
+    assert.equal(await buildId(repo, env()), id, "a stat change alone keeps the id: only content moves it");
+    assert.equal(statSync(index).mtimeMs, mtime, "still unchanged");
+    // The control: a plain status does refresh this index, so the assertions above can fail.
+    gitIn(repo, "status", "--porcelain");
+    assert.notEqual(statSync(index).mtimeMs, mtime, "control: a plain git status rewrites the index");
+    assert.equal(await buildId(repo, env()), id, "and a refreshed index keeps the id too");
+  } finally {
+    rmSync(base, { recursive: true, force: true });
+  }
+});
+
 test("a generation: the code's files read-only, ignored ones left out, node_modules shared per lockfile; reused after", async () => {
   const { base, repo, root, head } = checkout();
   try {

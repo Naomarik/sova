@@ -70,6 +70,8 @@ describe("what a run checks", () => {
     process.env.MISE_GITHUB_TOKEN = "leak";
     process.env.XDG_DATA_HOME = "/ws/data";
     process.env.SOVA_SPEC_CORE = "/old/sova/pi-config/extensions/spec/core";
+    const priorLocks = process.env.GIT_OPTIONAL_LOCKS;
+    process.env.GIT_OPTIONAL_LOCKS = "1";
     try {
       const scope = { project: "/p/demo", projectId: "demo1", copy: "/p/.worktrees/demo-merge", slot: 19, data: "/s/data", target: "master", base: "b".repeat(40), tip: "t".repeat(40), changedFile: "/s/changed.txt" };
       const e = envOf(declared, scope, { step: "unit", out: "/s/out.json", picked: true });
@@ -82,6 +84,10 @@ describe("what a run checks", () => {
       expect(e.MISE_GITHUB_TOKEN).toBeUndefined();
       // The spec tools are the running Sova's own, whatever the server's env or the agent dir's links say.
       expect(e.SOVA_SPEC_CORE).toBe(SPEC_CORE);
+      // No optional git locks in any queue step (setup, install, check), whatever the server's own env says.
+      expect(e.GIT_OPTIONAL_LOCKS).toBe("0");
+      expect(envOf(declared, scope, { step: "setup:deps" }).GIT_OPTIONAL_LOCKS).toBe("0");
+      expect(envOf(declared, scope, { step: "install" }).GIT_OPTIONAL_LOCKS).toBe("0");
       // No names set up for this project: a file that doesn't exist (scan secrets only, push held), never the server's.
       expect(e.SOVA_LEAK_NAMES).toBe("/s/data/no-private-names.json");
       expect(envOf(declared, { ...scope, leakNames: "/s/names.json" }).SOVA_LEAK_NAMES).toBe("/s/names.json");
@@ -89,6 +95,8 @@ describe("what a run checks", () => {
       expect(templateVarsOf(declared, scope)).toMatchObject({ "merge.base": scope.base, "merge.tip": scope.tip, "merge.target": "master", checkout: scope.copy, main: "/p/demo", "ports.web.http": String(5100 + 19) });
     } finally {
       delete process.env.CLAUDE_CONFIG_DIR;
+      if (priorLocks === undefined) delete process.env.GIT_OPTIONAL_LOCKS;
+      else process.env.GIT_OPTIONAL_LOCKS = priorLocks;
       delete process.env.SOVA_SPEC_CORE;
       delete process.env.SOVA_CHAT_ID;
       delete process.env.ANTHROPIC_API_KEY;

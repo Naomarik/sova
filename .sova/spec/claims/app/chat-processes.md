@@ -310,7 +310,9 @@ current code just clears the chip.
 A server start copies its checkout's code, the tracked files and the untracked ones Git does not
 ignore, to `<state root>/chats/code/<id>` (`SOVA_CHAT_CODE_ROOT` overrides the place), read-only,
 or reuses the copy already there. The id is the commit, plus a digest of the uncommitted changes
-and the untracked files when the tree has any (`SOVA_BUILD` overrides it for tests). Its
+and the untracked files when the tree has any (`SOVA_BUILD` overrides it for tests). Working out
+that id (at the start, and every 5 seconds while Sova checks whether the disk is ahead) takes no git
+lock and never rewrites the checkout's git index, so it can't leave a lock behind when cut off. Its
 `node_modules` is one copy per lockfile, hardlinked from the checkout's where they share a
 filesystem (else copied in full, and the server's log and `GET /api/health` say so), and shared by every copy with that
 lockfile. Every chat process the server starts afterwards (a new chat, a reopen, a

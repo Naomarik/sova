@@ -731,6 +731,48 @@ describe("failures and blame", () => {
     }
   });
 
+  test("a leftover git lock Sova can't judge and young: the queue pauses at once with the lock's reason, no retry, no 'failed twice'", async () => {
+    const k = makeKit({ threadAnswers: true });
+    try {
+      const q = await k.q();
+      const why = "The merge copy's git lock /x/.git/worktrees/demo-merge/index.lock is 3 min old, and Sova can't see which folder each git on this computer works in: it removes the lock only once it is over 10 minutes old and no git runs here. Resume tries again; if you know nothing uses it, delete that file first.";
+      let fail = true;
+      k.run.set(() => (fail ? { verdict: "machine", why, lock: { file: "/x/.git/worktrees/demo-merge/index.lock", now: true } } : {}));
+      k.repo.branch("feat/a", { "b.txt": "b\n" });
+      const { entry } = await q.add({ branch: "feat/a", by: "land-button", session: "s1" });
+      await until(() => q.isPaused(), "paused");
+      assert.equal(k.run.inputs.length, 1, "no machine retry");
+      const v = await q.view();
+      assert.equal(v.paused!.kind, "machine");
+      assert.equal(v.paused!.why, why);
+      assert.equal((await k.entry(entry.id)).state, "queued");
+      assert.deepEqual(k.notices, [], "no branch told");
+      fail = false;
+      await q.resume();
+      await landed(k, entry.id);
+    } finally {
+      await k.done();
+    }
+  });
+
+  test("a leftover git lock a running git holds: today's one retry, then the pause gives the lock's own reason", async () => {
+    const k = makeKit({ threadAnswers: true });
+    try {
+      const q = await k.q();
+      const why = "The merge copy's git lock /x/index.lock (34 min old) is in use by a running git (pid 42 in /x): Sova never removes a lock a git is using. Resume tries again.";
+      k.run.set(() => ({ verdict: "machine", why, lock: { file: "/x/index.lock", now: false } }));
+      k.repo.branch("feat/a", { "b.txt": "b\n" });
+      await q.add({ branch: "feat/a", by: "land-button", session: "s1" });
+      await until(() => q.isPaused(), "paused");
+      assert.equal(k.run.inputs.length, 2, "one retry");
+      const v = await q.view();
+      assert.equal(v.paused!.kind, "machine");
+      assert.equal(v.paused!.why, why);
+    } finally {
+      await k.done();
+    }
+  });
+
   test("a run that throws is a machine failure, never the branch's", async () => {
     const k = makeKit();
     try {

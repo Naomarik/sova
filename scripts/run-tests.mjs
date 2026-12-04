@@ -636,6 +636,27 @@ function misePathsOf() {
   }
 }
 
+// Where it can wait, a group gets SIGTERM first and SIGKILL GROUP_GRACE_MS later: a git a test started removes its
+// index.lock on SIGTERM, never on SIGKILL. 3 s: under the merge queue's 5 s for this runner itself, over a hermetic
+// server's 2 s for what it started. The process's 'exit' can't wait: SIGKILL at once there.
+const GROUP_GRACE_MS = 3000;
+const signalGroup = (pid, sig) => {
+  try { process.kill(-pid, sig); return true; } catch { return false; /* already gone */ }
+};
+const killGroup = (pid) => void signalGroup(pid, "SIGKILL");
+const groupAlive = (pid) => signalGroup(pid, 0);
+/** SIGTERM to each group, then SIGKILL after GROUP_GRACE_MS to any still there. Not awaited: the timer does it. */
+const stopGroup = (pid) => {
+  if (signalGroup(pid, "SIGTERM")) setTimeout(() => killGroup(pid), GROUP_GRACE_MS);
+};
+/** SIGTERM to each group, up to GROUP_GRACE_MS for them all to go, then SIGKILL to what is left. */
+async function stopGroups(pids) {
+  for (const pid of pids) signalGroup(pid, "SIGTERM");
+  const end = Date.now() + GROUP_GRACE_MS;
+  while (pids.some(groupAlive) && Date.now() < end) await new Promise((r) => setTimeout(r, 50));
+  for (const pid of pids) killGroup(pid);
+}
+
 if (runtime === "node") {
   // A pass still running after NODE_PASS_LIMIT_MS is stuck (seen: a file whose tests all reported
   // but whose process never exits, under heavy load): its whole process group is killed and the run
@@ -674,9 +695,9 @@ if (runtime === "node") {
     let stuck = false;
     const timer = setTimeout(() => {
       stuck = true;
-      try { process.kill(-child.pid, "SIGKILL"); } catch { /* already gone */ }
+      stopGroup(child.pid);
     }, limitMs);
-    for (const sig of ["SIGINT", "SIGTERM"]) process.once(sig, () => { try { process.kill(-child.pid, "SIGKILL"); } catch {} process.exit(130); });
+    for (const sig of ["SIGINT", "SIGTERM"]) process.once(sig, () => void stopGroups([child.pid]).finally(() => process.exit(130)));
     const code = await new Promise((r) => child.on("close", (c) => r(c)));
     clearTimeout(timer);
     if (stuck) console.error(`\nrun-tests (node): still running after ${limitMs / 60_000} min; killed. A test file most likely finished its tests but never exited (an open server, socket or timer): the last file without a summary above is the one.`);
@@ -847,18 +868,21 @@ const enforce = (process.env.SOVA_TEST_GUARD || "enforce") === "enforce";
 // A runner killed by SIGKILL can do none of this: each file's process then ends its own group once its
 // parent is no longer this runner (SOVA_TEST_RUNNER_PID, polled by test-tier-guard.mjs).
 const fileGroups = new Set();
-const killGroup = (pid) => {
-  try { process.kill(-pid, "SIGKILL"); } catch { /* already gone */ }
-};
 let groupGuard = false;
 function guardGroups() {
   if (groupGuard) return;
   groupGuard = true;
   const killAll = () => { for (const pid of fileGroups) killGroup(pid); };
+  let stopping = false;
+  const stopAll = (code) => {
+    if (stopping) return;
+    stopping = true;
+    void stopGroups([...fileGroups]).finally(() => process.exit(code));
+  };
   process.on("exit", killAll);
-  for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"]) process.once(sig, () => { killAll(); process.exit(130); });
+  for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"]) process.once(sig, () => stopAll(130));
   const parent = process.ppid;
-  setInterval(() => { if (process.ppid !== parent) { killAll(); process.exit(1); } }, 2000).unref();
+  setInterval(() => { if (process.ppid !== parent) stopAll(1); }, 2000).unref();
 }
 
 function runFile(file, extra) {
@@ -876,7 +900,7 @@ function runFile(file, extra) {
     const limit = setTimeout(() => {
       timedOut = true;
       out += `run-tests: ${file} still running after ${FILE_LIMIT_MS / 1000} s; killed\n`;
-      killGroup(child.pid);
+      stopGroup(child.pid);
     }, FILE_LIMIT_MS);
     child.stdout.on("data", (d) => (out += d));
     child.stderr.on("data", (d) => (out += d));
@@ -901,7 +925,8 @@ function runFile(file, extra) {
         if (refused.length) out += `run-tests: the tier guard refused, in a unit test file: ${[...new Set(refused)].join("; ")}\n`;
       }
       resolve({
-        file, code: code === 0 && refused.length ? 1 : (code ?? 1), out, ms, pass: count("pass"), fail: count("fail"), skip: count("skip"),
+        // A file stopped at its limit never passes, even one that exits 0 on the SIGTERM.
+        file, code: (code === 0 && refused.length) || (timedOut && !code) ? 1 : (code ?? 1), out, ms, pass: count("pass"), fail: count("fail"), skip: count("skip"),
         started, ended, timedOut, refused: refused.length > 0, history: guardRecord ? (guardRecord.history ?? []) : null,
       });
     });

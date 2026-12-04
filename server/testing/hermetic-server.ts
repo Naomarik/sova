@@ -217,33 +217,64 @@ function pidsNaming(agent: string): number[] {
   return out;
 }
 
+const signalPid = (pid: number, sig: NodeJS.Signals): void => {
+  try {
+    process.kill(pid, sig);
+  } catch {
+    // already gone
+  }
+};
+const alive = (pid: number): boolean => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+/** How long what a hermetic server leaves gets after SIGTERM before SIGKILL: a git it started removes its
+    index.lock on SIGTERM, never on SIGKILL (a SIGKILLed `git status` once left one in the merge copy). Short
+    enough that a test runner stopping this process (scripts/run-tests.mjs: 3 s) never SIGKILLs it first. */
+export const TERM_GRACE_MS = 2000;
+
+/** SIGTERM to each pid, up to `ms` for them to go, then SIGKILL to what is left. */
+export async function terminatePids(pids: number[], ms = TERM_GRACE_MS): Promise<void> {
+  for (const pid of pids) signalPid(pid, "SIGTERM");
+  const end = Date.now() + ms;
+  while (pids.some(alive) && Date.now() < end) await sleep(50);
+  for (const pid of pids) if (alive(pid)) signalPid(pid, "SIGKILL");
+}
+
 /** Every process a live hermetic server started here, by agent dir: killed if this process ends first. */
 const live = new Map<string, ChildProcess[]>();
 let hooked = false;
 
-/** This process ending without stop() (an exit, Ctrl-C, a SIGTERM): kill what it started, now. */
+/** This process ending without stop() (an exit, Ctrl-C, a SIGTERM): stop what it started. A signal can wait,
+    so it gets SIGTERM first (TERM_GRACE_MS); the process's 'exit' can't, so there it is SIGKILL at once. */
 function hookExit(): void {
   if (hooked) return;
   hooked = true;
-  const killAll = () => {
+  const targets = (): number[] => {
+    const pids: number[] = [];
     for (const [agent, children] of live) {
-      for (const c of children) if (c.exitCode === null && c.signalCode === null) c.kill("SIGKILL");
-      for (const pid of pidsNaming(agent)) {
-        try {
-          process.kill(pid, "SIGKILL");
-        } catch {
-          // already gone
-        }
-      }
+      for (const c of children) if (c.exitCode === null && c.signalCode === null && c.pid) pids.push(c.pid);
+      pids.push(...pidsNaming(agent));
     }
+    return [...new Set(pids)];
+  };
+  const killAll = () => {
+    for (const pid of targets()) signalPid(pid, "SIGKILL");
     live.clear();
   };
   process.once("exit", killAll);
   for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"] as const)
     process.once(sig, () => {
-      killAll();
-      // The default action, now that the handler is gone.
-      process.kill(process.pid, sig);
+      void terminatePids(targets()).finally(() => {
+        killAll();
+        // The default action, now that the handler is gone.
+        process.kill(process.pid, sig);
+      });
     });
 }
 
@@ -254,15 +285,21 @@ function hookExit(): void {
 const WATCHDOG = `
 const [parent, agent, ...pids] = process.argv.slice(1);
 const fs = require("node:fs");
-const kill = (p) => { try { process.kill(Number(p), "SIGKILL"); } catch {} };
-setInterval(() => {
-  try { process.kill(Number(parent), 0); return; } catch {}
-  pids.forEach(kill);
+const send = (sig) => (p) => { try { process.kill(Number(p), sig); } catch {} };
+const targets = () => {
+  const out = [...pids];
   if (process.platform === "linux") for (const d of fs.readdirSync("/proc")) {
-    if (!/^\\d+$/.test(d)) continue;
-    try { if (fs.readFileSync("/proc/" + d + "/environ", "utf8").split("\\0").includes("PI_CODING_AGENT_DIR=" + agent)) kill(d); } catch {}
+    if (!/^\\d+$/.test(d) || Number(d) === process.pid) continue;
+    try { if (fs.readFileSync("/proc/" + d + "/environ", "utf8").split("\\0").includes("PI_CODING_AGENT_DIR=" + agent)) out.push(d); } catch {}
   }
-  process.exit(0);
+  return out;
+};
+const poll = setInterval(() => {
+  try { process.kill(Number(parent), 0); return; } catch {}
+  clearInterval(poll);
+  // SIGTERM first (a git removes its index.lock on SIGTERM, never on SIGKILL), SIGKILL ${TERM_GRACE_MS} ms later.
+  targets().forEach(send("SIGTERM"));
+  setTimeout(() => { targets().forEach(send("SIGKILL")); process.exit(0); }, ${TERM_GRACE_MS});
 }, 500);
 `;
 
@@ -310,13 +347,8 @@ export async function startHermeticServer(opts: HermeticServerOptions = {}): Pro
       if (existsSync(join(agent, "sova"))) {
         spawnSync("bun", [join(ROOT, "scripts", "stop-chats.ts"), "--agent-dir", agent], { cwd: ROOT, env, stdio: "ignore", timeout: 60_000 });
       }
-      for (const pid of pidsNaming(agent)) {
-        try {
-          process.kill(pid, "SIGKILL");
-        } catch {
-          // already gone
-        }
-      }
+      // What outlived stop-chats (a chat, a git the server started): SIGTERM, then SIGKILL after TERM_GRACE_MS.
+      await terminatePids(pidsNaming(agent));
       await killAndWait(mock, 5000);
       live.delete(agent);
       const changes = homeChanges();

@@ -145,7 +145,8 @@ automatic cleanup deletes a landed branch as well as its folder (§chat.worktree
   `SOVA_MERGE_BASE`, `SOVA_MERGE_TIP` and `SOVA_MERGE_CHANGED` (a file listing the changed paths),
   and either `SOVA_FRESH=1` (a rerun that places the blame, a release's check, or reuse turned off:
   run every file, reuse nothing) or `SOVA_REUSE_SAMPLE` (the share of reusable files to re-check,
-  0.05).
+  0.05). Every setup, install and check step the queue runs (and `merge.test`'s run) also gets `GIT_OPTIONAL_LOCKS=0`, so a
+  `git status` there takes no optional lock in the merge copy; a check's own declared `env` overrides it.
 - **`release`** (optional): how the project releases numbered versions, outside the definition's
   hash: `playbook`, `tag`, `scheme`, `channels`, `commit`, `checks` and `quietMin`
   (§app.release/settings). Absent, the project's releases aren't set up.

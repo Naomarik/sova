@@ -79,7 +79,8 @@ scheduled maintenance of projects. Not here: how the sandbox adds that config to
   working in that repository (on Linux, from `/proc`: no git process whose working folder or
   `GIT_DIR` is in the repository, its git folder or one of its worktrees). When it can't tell (no
   `/proc`, a git process it can't read), it removes nothing. Each removal is logged. It never
-  touches `index.lock` or a ref's lock.
+  touches `index.lock` or a ref's lock: the merge queue clears a leftover one in its own merge copy,
+  by its own rules (§app.merge-queue/leftover-lock).
 - **Off.** `SOVA_GIT_MAINTENANCE=off` turns all of it off. The hermetic dev server and the test
   runner set it, so neither registers anything in a real git config or starts a timer; a test that
   drives it gives it a throwaway global config. A git that fails is logged, and the next sweep

@@ -10,7 +10,7 @@ import type { MergeEntry, MergeNote, MergeProjectInfo, MergeQueueView, MergeRun,
 import { requestChip, requestReason } from "./merge-queue-requests";
 import { DECISION_LABEL, STANDING_LINE, answeredInChat, decisionActions, openDecision, standingWords, type CardDecision, type StandingFacts } from "./merge-standing";
 import { heldDryRunLabel } from "./dry-run";
-import { markLines, type MarkLines, type MarkReading } from "./ready-mark";
+import { CHECKING_DOCS, heldOf, MARKED_HELD, markLines, type MarkLines, type MarkReading } from "./ready-mark";
 
 export type { MergeEntry, MergeProjectInfo, MergeQueueView, MergeRun, RunStep, WorktreeQueueInfo };
 export { ordinal };
@@ -49,6 +49,8 @@ export type RowKey =
   | "ready"
   | "done"
   | "not-marked"
+  | "marked-held"
+  | "checking-docs"
   | "landing-specs"
   | "conflicting"
   | "in-progress"
@@ -300,12 +302,12 @@ export function withItsChat(v: Pick<MergeQueueView, "needsYou" | "needsFix" | "r
 const pastSentBack = (w: RowKeyInput): boolean => w.status === "merged" || !!w.mergedInto || !w.exists || !!w.gone || w.readiness?.state === "merged";
 
 /** Rows past the queue (landed, merged, gone) carry no size: there's nothing left to land. */
-const SIZED: RowKey[] = ["ready", "done", "not-marked", "landing-specs", "conflicting", "in-progress", "blocked", "no-reading", "uncommitted", "queued", "checking", "conflict", "behaviour-differs", "review-flagged", "unattributed", "waiting-ruling", "needs-fix", "with-chat", "needs-you", "drafts-changed", "request-review"];
+const SIZED: RowKey[] = ["ready", "done", "not-marked", "marked-held", "checking-docs", "landing-specs", "conflicting", "in-progress", "blocked", "no-reading", "uncommitted", "queued", "checking", "conflict", "behaviour-differs", "review-flagged", "unattributed", "waiting-ruling", "needs-fix", "with-chat", "needs-you", "drafts-changed", "request-review"];
 
 /** What a row's key reads: the fields of QueueRowInput the ladder below looks at, and nothing else. */
 export type RowKeyInput = Pick<QueueRowInput, "status" | "exists"> &
   Partial<Pick<QueueRowInput, "mergedInto" | "gone" | "left">> & {
-    readiness?: Pick<NonNullable<QueueRowInput["readiness"]>, "state" | "dirtyCount" | "noCommits" | "landing"> & Partial<Pick<NonNullable<QueueRowInput["readiness"]>, "merged" | "reason" | "conflicts" | "left" | "done">>;
+    readiness?: Pick<NonNullable<QueueRowInput["readiness"]>, "state" | "dirtyCount" | "noCommits" | "landing"> & Partial<Pick<NonNullable<QueueRowInput["readiness"]>, "merged" | "reason" | "conflicts" | "left" | "done" | "mark" | "markHeld" | "notReady">>;
     queue?: Pick<RowQueueFacts, "state" | "commit" | "request" | "settled" | "redrafted" | "newerCommits"> & Partial<Pick<RowQueueFacts, "waitingRuling">> & Partial<Pick<StandingFacts, "decision">>;
   };
 
@@ -378,6 +380,10 @@ export function treeKeyOf(w: RowKeyInput): RowKey {
   const r = w.readiness;
   if (!folderThere) return w.gone === "merged" || r?.merged || r?.state === "merged" ? "cleaned-up" : "removed";
   if (r?.state === "merged") return "merged";
+  // Its chat marked it done and something real still holds it (uncommitted files, a temporary commit, its docs being
+  // tried): a word of its own, never In progress, Uncommitted or Not marked done.
+  const held = left !== "nothing" ? heldOf(r) : undefined;
+  if (held) return held.kind === "docs" ? "checking-docs" : "marked-held";
   if (r?.dirtyCount) return "uncommitted";
   if (r?.noCommits) return "no-commits";
   // Stale is its own reading (merged, with uncommitted changes the row hasn't counted): it stays, with no Land.
@@ -605,7 +611,7 @@ export const draftsLeftWords = (n: number | undefined): string => `Code landed Â
 export const specDraftsWords = (n: number | undefined): string => (n === undefined ? "spec drafts" : `${n} spec ${n === 1 ? "draft" : "drafts"}`);
 
 /** The keys whose rows say the chat's mark apart from the code's facts. */
-const MARKED_ROWS: readonly RowKey[] = ["ready", "landing-specs", "not-marked", "conflicting", "in-progress", "blocked"];
+const MARKED_ROWS: readonly RowKey[] = ["ready", "landing-specs", "marked-held", "checking-docs", "not-marked", "conflicting", "in-progress", "blocked"];
 
 /** A branch row's mark lines, and, when it isn't Ready, its one "Not ready: â€¦" line as its reason. None without a
     reading. */
@@ -633,6 +639,11 @@ function trueState(key: RowKey, r: QueueRowInput["readiness"], target: string | 
     case "not-marked":
       // Clean and committed, but its chat hasn't said it's done: neutral, never green; Land stays.
       return { key, label: "Not marked done", tone: "neutral" };
+    case "marked-held":
+      // Its chat marked it done; one real thing holds it, said as the row's line (markOf). Land stays: the queue checks it.
+      return { key, label: MARKED_HELD, tone: "warn" };
+    case "checking-docs":
+      return { key, label: CHECKING_DOCS, tone: "info" };
     case "conflicting":
       return { key, label: conflictWords(reason) ?? `Conflicts with ${target ?? "the target"}`, tone: "warn", detail: r?.conflicts ? `${r.conflicts} ${r.conflicts === 1 ? "file" : "files"}` : undefined, reason };
     case "blocked":
@@ -711,11 +722,13 @@ export const unclearLine = (u: { label: string; why?: string }, target?: string)
   u.why?.trim() ? `${u.label}: ${u.why.trim().replace(/[.]$/, "")}` : `${u.label}: fails with this branch and on ${target ?? "the target"} alone, naming no tests`;
 
 /** The order the summary counts in. */
-const ORDER: RowKey[] = ["ready", "done", "landing-specs", "drafts-to-land", "not-marked", "conflicting", "in-progress", "blocked", "stale", "no-reading", "queued", "checking", "conflict", "behaviour-differs", "needs-you", "review-flagged", "unattributed", "waiting-ruling", "needs-fix", "with-chat", "drafts-changed", "request-review", "requested", "uncommitted", "no-commits", "landed", "pushed", "closed", "merged", "cleaned-up", "removed", "dropped"];
+const ORDER: RowKey[] = ["ready", "done", "landing-specs", "checking-docs", "marked-held", "drafts-to-land", "not-marked", "conflicting", "in-progress", "blocked", "stale", "no-reading", "queued", "checking", "conflict", "behaviour-differs", "needs-you", "review-flagged", "unattributed", "waiting-ruling", "needs-fix", "with-chat", "drafts-changed", "request-review", "requested", "uncommitted", "no-commits", "landed", "pushed", "closed", "merged", "cleaned-up", "removed", "dropped"];
 const COUNT_WORD: Record<RowKey, [string, string]> = {
   ready: ["ready", "ready"],
   done: ["done", "done"],
   "not-marked": ["not marked done", "not marked done"],
+  "marked-held": ["marked done, can't land yet", "marked done, can't land yet"],
+  "checking-docs": ["checking its docs", "checking their docs"],
   "landing-specs": ["landing specs", "landing specs"],
   "drafts-to-land": ["drafts to land", "drafts to land"],
   conflicting: ["conflicting", "conflicting"],

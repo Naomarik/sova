@@ -5394,6 +5394,16 @@ export interface WorktreeReadiness {
   /** A branch with work of its own that is neither Ready to land nor Done: the one thing that keeps it, in plain
       lowercase words ("its chat hasn't marked it done", "1 uncommitted file", "its spec drafts don't fit"). Additive. */
   notReady?: string;
+  /** The chat marked it done (`mark`) but it is neither Ready to land, Landing specs nor Done: what still holds it.
+      "docs": its docs are being tried (the row reads "Marked done · checking its docs"); any other kind reads "Marked
+      done · can't land yet: <why>" (`why` the same lowercase words as `notReady`). "check" only where the chat's own
+      check reading still holds a branch (no queue serves the repo, or its checks run no tests). A marked branch never
+      reads In progress or Not marked done. Additive. */
+  markHeld?: { kind: "uncommitted" | "temp" | "check" | "docs" | "setup"; why: string };
+  /** The chat's own failing check reading where it no longer holds the branch (the queue serves the repo and its checks
+      run tests): a caution line under the row and in Land's confirm, never a state ("Chat's last test run failed at
+      4f628f1: 1 failing file"). Additive. */
+  caution?: string;
   /** The chat's other work, for a muted note on the row: it never keeps the branch from Ready to land. Additive. */
   chat?: { openQuestions?: number; running?: true; workers?: number };
   /** This worktree changes automatic cleanup and no rehearsal passed at its head today: Land reads Rehearsal needed, disabled (§app.merge-queue/approve). */

@@ -26,6 +26,10 @@ test("a tree's title word: the chat's mark first, never ready without it", () =>
   assert.equal(treeWord({ ...t, landing: { state: "specs", commit: "c" } }), "landing specs");
   assert.equal(treeWord({ ...t, done: true }), "done");
   assert.equal(treeWord({ ...t, state: "in-progress" }), "in progress");
+  // Marked, something still holds it: never in progress or not marked done.
+  const mark = { commit: "c", at: 1 };
+  assert.equal(treeWord({ ...t, state: "in-progress", mark, markHeld: { kind: "uncommitted", why: "1 uncommitted file" } }), "marked done · can't land yet");
+  assert.equal(treeWord({ ...t, mark, markHeld: { kind: "docs", why: "" } }), "marked done · checking its docs");
 });
 
 test("titles retain every ordinary follow-up and ignore legacy spec observations", () => {

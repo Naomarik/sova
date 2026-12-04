@@ -1,4 +1,5 @@
 import type { ReadinessState, SessionReadiness, WorktreeReadiness } from "../../shared/protocol";
+import { CHECKING_DOCS, heldOf, MARKED_HELD } from "./ready-mark";
 
 /**
  * The row's merge readiness (§chat.worktrees/readiness): the server decides which badge holds; this
@@ -37,9 +38,20 @@ const STATE_WORD: Record<ReadinessState, string> = {
 /** A worktree's state word (the Session tab's rows and the badge's title). */
 export const readinessWord = (state: ReadinessState): string => STATE_WORD[state];
 
-/** One tree's word in the badge's title: its mark first (ready to land, done, landing specs), else its state's. */
-export const treeWord = (t: Pick<WorktreeReadiness, "state" | "landing"> & { done?: true }): string =>
-  t.landing?.state === "ready" ? "ready to land" : t.landing?.state === "specs" ? "landing specs" : t.done ? "done" : readinessWord(t.state);
+/** A marked branch something still holds, in the badge's title: "marked done · can't land yet". */
+export const MARKED_HELD_WORD = MARKED_HELD.toLowerCase();
+export const CHECKING_DOCS_WORD = CHECKING_DOCS.toLowerCase();
+
+/** One tree's word in the badge's title: its mark first (ready to land, done, landing specs, marked done but held),
+    else its state's. A marked branch never reads in progress or not marked done. */
+export function treeWord(t: Pick<WorktreeReadiness, "state" | "landing"> & Partial<Pick<WorktreeReadiness, "mark" | "markHeld" | "notReady" | "dirtyCount">> & { done?: true }): string {
+  if (t.landing?.state === "ready") return "ready to land";
+  if (t.landing?.state === "specs") return "landing specs";
+  if (t.done) return "done";
+  const held = heldOf(t);
+  if (held) return held.kind === "docs" ? CHECKING_DOCS_WORD : MARKED_HELD_WORD;
+  return readinessWord(t.state);
+}
 
 /** The branch status line (§chat.worktrees/readiness), counted in code: "merged a1b2c3d · pushed ·
     live · spec promoted". null with no merge. */

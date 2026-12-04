@@ -13,6 +13,10 @@
  * starts. A scope systemd refuses to make (no user bus, the unit refused) runs the step plainly instead, saying
  * "ran outside the agents' CPU limit: <reason>" in the server's log and the step's: a landing never fails for it.
  *
+ * Landing first: while any step runs placed, the chats', jobs' and services' slices are held to about a quarter of
+ * the limit together (AgentCpu.holdAgents); the last step to end lifts it (steps overlap: they are counted), and so
+ * does every server start and every change of the limit (AgentCpu).
+ *
  * A placed step also measures, over its own run, how much CPU the other work under the limit used (the chats', jobs'
  * and services' slices) and how long the limit held `sova.slice` back: the time-out rule (run.ts) excuses a check
  * slowed by them, never one slowed by its own demand.
@@ -186,6 +190,9 @@ export interface ChecksLimitDeps {
   bindsTo: () => string | null;
   /** Once per server start, before its first step: stop what an earlier server left in the checks' slice. */
   sweep: (d: ChecksLimitDeps) => Promise<void>;
+  /** Hold the other agents' work back while steps run (AgentCpu.holdAgents), and lift it when the last one ends. */
+  hold: (cores: number) => Promise<void>;
+  release: () => Promise<void>;
 }
 
 /** This server's unit when it is Sova's installed service (the only one that places steps), else null. */
@@ -214,18 +221,21 @@ export async function savedLimitCores(): Promise<number | null> {
   return cpu.saved();
 }
 
-const DEFAULTS: ChecksLimitDeps = { limitCores: savedLimitCores, run: runProc, exec: realExec, sample: (unit, slice) => sampleCpu(userManagerCgroup(), unit, slice), slice: CHECKS_SLICE, now: Date.now, bindsTo: () => ownServiceUnit(), sweep: sweepChecksSlice };
+const DEFAULTS: ChecksLimitDeps = { limitCores: savedLimitCores, run: runProc, exec: realExec, sample: (unit, slice) => sampleCpu(userManagerCgroup(), unit, slice), slice: CHECKS_SLICE, now: Date.now, bindsTo: () => ownServiceUnit(), sweep: sweepChecksSlice, hold: (cores) => agentCpu().holdAgents(cores), release: () => agentCpu().releaseAgents() };
 let deps: ChecksLimitDeps = DEFAULTS;
 /** Tests: stand-ins for any part (null: the real ones again). */
 export const setChecksLimitForTest = (d: Partial<ChecksLimitDeps> | null): void => {
   deps = d ? { ...DEFAULTS, ...d } : DEFAULTS;
   expands = null;
   swept = null;
+  running = 0;
 };
 
 let seq = 0;
 /** Whether this systemd-run expands `$VAR` (asked once per server start). */
 let expands: Promise<boolean> | null = null;
+/** The steps under the limit running now: the first holds the agents back, the last to end lifts it. */
+let running = 0;
 /** The sweep at this server's start (sweepChecksSlice), once. */
 let swept: Promise<void> | null = null;
 
@@ -239,6 +249,19 @@ export async function runInLimit(argv: string[], opts: Parameters<typeof runProc
   await (swept ??= d.sweep(d).catch(() => undefined));
   const cores = await d.limitCores().catch(() => null);
   if (cores === null) return d.run(argv, o);
+  // Landing first: while any step runs under the limit, the other agents' work is held back (set at each start, so a
+  // limit changed meanwhile is followed), and the last step to end lifts it.
+  running++;
+  await d.hold(cores).catch(() => undefined);
+  try {
+    return await placed(d, argv, o, label, cores);
+  } finally {
+    if (--running === 0) await d.release().catch(() => undefined);
+  }
+}
+
+/** One step in its scope (runInLimit's limit-on path). */
+async function placed(d: ChecksLimitDeps, argv: string[], o: Parameters<typeof runProc>[1], label: string, cores: number): Promise<LimitedProc> {
   const unit = scopeUnit(label, ++seq);
   const before = d.sample(unit, d.slice);
   const started = d.now();

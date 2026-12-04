@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, test } from "node:test";
 import { Hono } from "hono";
-import { AGENTS_CPU_WEIGHT, AgentCpu, CHECKS_CPU_WEIGHT, CHECKS_SLICE, ownUnit, quotaProperty, registerAgentCpuRoutes, staticObstacle, timespanSeconds } from "./agent-cpu";
+import { AGENTS_CPU_WEIGHT, AgentCpu, CHECKS_CPU_WEIGHT, CHECKS_SLICE, HELD_SLICES, heldQuotaPercent, ownUnit, quotaProperty, registerAgentCpuRoutes, staticObstacle, timespanSeconds } from "./agent-cpu";
 import { pageHeaders } from "./testing/page";
 import type { Exec } from "./project-services/drivers";
 
@@ -17,11 +17,13 @@ let n = 0;
 
 /** A user manager holding sova.slice's weight and quota (and the checks' slice's, `checksWeight`); `failSet` refuses
     set-property, `down` answers nothing. `sets()` are sova.slice's, `sets(CHECKS_SLICE)` the checks' slice's. */
-function fakeSystemd(o: { weight?: string; quota?: string; failSet?: boolean; down?: boolean; checksWeight?: string } = {}) {
+function fakeSystemd(o: { weight?: string; quota?: string; failSet?: boolean; down?: boolean; checksWeight?: string; held?: string } = {}) {
   const calls: string[][] = [];
   const slice = { weight: o.weight ?? "[not set]", quota: o.quota ?? "infinity" };
   const checks = { weight: o.checksWeight ?? String(CHECKS_CPU_WEIGHT), quota: "infinity" };
-  const of = (name: string | undefined) => (name === CHECKS_SLICE ? checks : slice);
+  // The held slices' quotas (`held`: what a crashed server left on each, as systemd shows it).
+  const held: Record<string, { weight: string; quota: string }> = Object.fromEntries(HELD_SLICES.map((h) => [h, { weight: "[not set]", quota: o.held ?? "infinity" }]));
+  const of = (name: string | undefined) => (name === CHECKS_SLICE ? checks : name && held[name] ? held[name] : slice);
   const exec: Exec = async (file, args) => {
     assert.equal(file, "systemctl");
     assert.equal(args[0], "--user");
@@ -43,7 +45,7 @@ function fakeSystemd(o: { weight?: string; quota?: string; failSet?: boolean; do
     return { code: 1, stdout: "", stderr: `unexpected ${verb}` };
   };
   const sets = (name = "sova.slice") => calls.filter((c) => c[0] === "set-property" && c[2] === name);
-  return { exec, calls, sets, slice, checks };
+  return { exec, calls, sets, slice, checks, held };
 }
 
 function make(sd: ReturnType<typeof fakeSystemd>, o: { env?: NodeJS.ProcessEnv; platform?: NodeJS.Platform; cgroup?: string; saved?: unknown } = {}) {
@@ -287,3 +289,54 @@ describe("GET and PUT /api/settings/agent-cpu", () => {
     assert.equal(sd.sets().length, before);
   });
 });
+
+describe("holding the agents back while the merge queue checks (landing first)", () => {
+  const heldQuotas = (sd: ReturnType<typeof fakeSystemd>) => HELD_SLICES.map((h) => sd.held[h]!.quota);
+
+  test("each held slice gets an equal third of a quarter of the limit, at least 1%", () => {
+    for (const [max, pct] of [[1, 8], [2, 17], [3, 25], [4, 33], [12, 100], [32, 267]] as const) assert.equal(heldQuotaPercent(max), pct, String(max));
+    // Together about a quarter: never more than a quarter plus rounding, for every limit a computer allows.
+    for (let max = 1; max <= 256; max++) assert.ok(Math.abs(heldQuotaPercent(max) * HELD_SLICES.length - max * 25) <= 2, String(max));
+  });
+
+  test("held while a step runs, runtime only; lifted when the last ends", async () => {
+    const sd = fakeSystemd({ weight: "20" });
+    const { cpu } = make(sd, { saved: { maxCores: 4 } });
+    await cpu.holdAgents(4);
+    for (const h of HELD_SLICES) assert.deepEqual(sd.sets(h), [["set-property", "--runtime", h, "CPUQuota=33%"]], h);
+    assert.deepEqual(heldQuotas(sd), ["0.33s", "0.33s", "0.33s"]);
+    await cpu.releaseAgents();
+    assert.deepEqual(heldQuotas(sd), ["infinity", "infinity", "infinity"]);
+    for (const h of HELD_SLICES) assert.deepEqual(sd.sets(h).at(-1), ["set-property", "--runtime", h, "CPUQuota="], h);
+  });
+
+  test("a server that stopped mid-landing leaves no hold: the next start lifts it", async () => {
+    const sd = fakeSystemd({ weight: "20", held: "0.33s" });
+    const { cpu } = make(sd, { saved: { maxCores: 4 } });
+    await cpu.applyAtStart();
+    assert.deepEqual(heldQuotas(sd), ["infinity", "infinity", "infinity"]);
+    // Nothing held: nothing set at the next start.
+    const before = HELD_SLICES.map((h) => sd.sets(h).length);
+    await cpu.applyAtStart();
+    assert.deepEqual(HELD_SLICES.map((h) => sd.sets(h).length), before);
+  });
+
+  test("turning the limit off or changing its cores lifts the hold; the same cores again keep it", async () => {
+    for (const [what, to, lifted] of [["off", null, true], ["other cores", 6, true], ["same cores", 4, false]] as const) {
+      const sd = fakeSystemd({ weight: "20", quota: "4s" });
+      const { cpu } = make(sd, { saved: { maxCores: 4 } });
+      await cpu.holdAgents(4);
+      await cpu.set(to);
+      assert.deepEqual(heldQuotas(sd), lifted ? ["infinity", "infinity", "infinity"] : ["0.33s", "0.33s", "0.33s"], what);
+    }
+  });
+
+  test("where Sova leaves sova.slice alone, nothing is held or lifted", async () => {
+    const sd = fakeSystemd();
+    const { cpu } = make(sd, { platform: "darwin" });
+    await cpu.holdAgents(4);
+    await cpu.releaseAgents();
+    assert.deepEqual(sd.calls, []);
+  });
+});
+

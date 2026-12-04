@@ -19,7 +19,9 @@ import { stateRoot } from "./state-root";
  * sibling at the default weight 100), so a CPUWeight on the server's own unit never competed with the agents. At every start the server
  * gives `sova.slice` a lower CPUWeight (AGENTS_CPU_WEIGHT), so when the CPU is short the server's side
  * wins; and it holds the user's optional ceiling, "Agents may use at most N of M cores", as
- * `CPUQuota=N×100%` on the same slice. The checks' slice gets its weight at the same moments.
+ * `CPUQuota=N×100%` on the same slice. The checks' slice gets its weight at the same moments. While a merge queue
+ * step runs under the limit, the chats', jobs' and services' slices are held to about a quarter of it together
+ * (holdAgents), lifted when the last step ends, at every start, and when the limit changes.
  *
  * Both are set with `systemctl --user set-property --runtime`: Sova's own file
  * (`<state root>/agent-cpu.json`) is the one record of the ceiling and the server applies it at every
@@ -44,6 +46,14 @@ export const CHECKS_SLICE = "sova-checks.slice";
 /** Its weight within `sova.slice`: four times its siblings' default 100 (the chats', jobs', services'), so a landing
     comes first. */
 export const CHECKS_CPU_WEIGHT = 400;
+/** The agents' work beside the checks in `sova.slice`: chats, their background jobs, project services. While a
+    merge queue step runs under the limit they are held back to about a quarter of it together (holdAgents). */
+export const HELD_SLICES: readonly string[] = ["sova-chats.slice", "sova-jobs.slice", "sova-services.slice"];
+/** The share of the limit the held slices keep together while a step runs; the landing gets the rest. */
+export const HELD_SHARE = 0.25;
+/** Each held slice's CPUQuota (percent of one core) for a limit of `max` cores: an equal third of the quarter, at
+    least 1%. Pure. */
+export const heldQuotaPercent = (max: number): number => Math.max(1, Math.round((max * 100 * HELD_SHARE) / HELD_SLICES.length));
 export const AGENT_CPU_FILE = "agent-cpu.json";
 export const agentCpuPath = (): string => join(stateRoot(), AGENT_CPU_FILE);
 /** The default chats' and jobs' slices (server/chat-runtime/supervisor.ts CHAT_SLICE, server/background-jobs-capture.ts JOBS_SLICE). */
@@ -217,7 +227,50 @@ export class AgentCpu {
         log(`couldn't set ${AGENTS_SLICE}'s CPU: ${msg(err)}`);
       }
       await this.checksWeight();
+      // A server that stopped mid-landing (a crash, a restart) never leaves the agents held back.
+      await this.lift("at start");
     });
+  }
+
+  /**
+   * While a merge queue step runs under the limit (server/merge-queue/cpu-limit.ts counts them): the chats', jobs'
+   * and services' slices each get CPUQuota=heldQuotaPercent(max), so together they keep about a quarter of the limit
+   * and the landing gets the rest. Runtime only. Never throws; says what it did.
+   */
+  holdAgents(max: number): Promise<void> {
+    return this.serial(async () => {
+      if (await this.obstacle()) return;
+      const pct = heldQuotaPercent(max);
+      try {
+        for (const slice of HELD_SLICES) await this.setProperty([`CPUQuota=${pct}%`], slice);
+        log(`holding the agents back while the merge queue checks: ${HELD_SLICES.join(", ")} at most ${pct}% each (about a quarter of the ${max}-core limit together)`);
+      } catch (err) {
+        log(`couldn't hold the agents back for the merge queue: ${msg(err)}`);
+      }
+    });
+  }
+
+  /** The last running step ended: the hold is lifted. Never throws. */
+  releaseAgents(): Promise<void> {
+    return this.serial(async () => {
+      if (await this.obstacle()) return;
+      await this.lift("the merge queue's steps ended");
+    });
+  }
+
+  /** Lift the hold (CPUQuota= on each held slice that has one). Never throws; says what it lifted and why. */
+  private async lift(why: string): Promise<void> {
+    try {
+      const held: string[] = [];
+      for (const slice of HELD_SLICES) {
+        if ((await this.now(slice)).quotaCores === null) continue;
+        await this.setProperty(["CPUQuota="], slice);
+        held.push(slice);
+      }
+      if (held.length) log(`agents no longer held back (${why}): ${held.join(", ")}`);
+    } catch (err) {
+      log(`couldn't lift the agents' hold (${why}): ${msg(err)}`);
+    }
   }
 
   /** The checks' slice's weight, set only where systemd holds something else. Never throws; says a failure. */
@@ -239,7 +292,9 @@ export class AgentCpu {
     return this.serial(async () => {
       if (await this.obstacle()) return;
       const max = this.saved();
-      if ((await this.now()).quotaCores !== max) await this.setProperty([quotaProperty(max)]);
+      if ((await this.now()).quotaCores === max) return;
+      await this.setProperty([quotaProperty(max)]);
+      await this.lift("the limit changed");
     });
   }
 
@@ -269,6 +324,8 @@ export class AgentCpu {
       }
       log(max === null ? `${AGENTS_SLICE}: CPU ceiling removed` : `${AGENTS_SLICE}: at most ${max} of ${this.cores()} cores`);
       await this.checksWeight();
+      // Off, or another number of cores: a hold sized for the old limit goes (the next step holds anew).
+      if (max !== before) await this.lift(max === null ? "the limit is off" : "the limit changed");
       return this.state();
     });
   }

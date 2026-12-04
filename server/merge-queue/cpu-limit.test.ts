@@ -21,7 +21,7 @@ afterEach(() => {
 
 /** The stand-ins for a test: a systemd 262 that answers every systemctl (no program ever runs), over `d`. */
 const systemd262: Exec = async (file) => ({ code: 0, stdout: file === "systemd-run" ? "systemd 262 (262.1)\n" : "", stderr: "" });
-const limit = (d: Parameters<typeof setChecksLimitForTest>[0]) => setChecksLimitForTest({ exec: systemd262, bindsTo: () => "sova-runtime.service", sweep: async () => {}, ...d });
+const limit = (d: Parameters<typeof setChecksLimitForTest>[0]) => setChecksLimitForTest({ exec: systemd262, bindsTo: () => "sova-runtime.service", sweep: async () => {}, hold: async () => {}, release: async () => {}, ...d });
 
 const proc = (o: Partial<Proc> = {}): Proc => ({ code: 0, timedOut: false, aborted: false, ms: 5, out: "", ...o });
 
@@ -143,6 +143,70 @@ describe("the gate", () => {
     cores = null;
     await runInLimit(["c"], { cwd: root, env: {}, label: "x" });
     assert.deepEqual(r.calls.map((c) => c[0]), ["a", "systemd-run", "c"]);
+  });
+});
+
+describe("landing first: the other agents' work held back while steps run", () => {
+  /** A stand-in runProc whose steps end when the test says; records hold and release in order with the steps. */
+  function held(cores: () => number | null) {
+    const log: string[] = [];
+    const ends = new Map<string, () => void>();
+    const run = (argv: string[]) =>
+      new Promise<Proc>((done) => {
+        const name = argv.at(-1)!;
+        log.push(`start ${name}`);
+        ends.set(name, () => (log.push(`end ${name}`), done(proc())));
+      });
+    limit({ limitCores: async () => cores(), run: run as never, sample: () => null, hold: async (n) => void log.push(`hold ${n}`), release: async () => void log.push("release") });
+    const step = (name: string) => runInLimit(["make", name], { cwd: root, env: {}, label: "h" });
+    const started = (name: string) => until(() => ends.has(name));
+    return { log, step, started, end: (name: string) => ends.get(name)!() };
+  }
+  const until = async (ok: () => boolean) => {
+    for (let i = 0; i < 1000 && !ok(); i++) await new Promise((r) => setImmediate(r));
+    assert.ok(ok());
+  };
+
+  test("held as a step starts, lifted as it ends", async () => {
+    const h = held(() => 4);
+    const a = h.step("a");
+    await h.started("a");
+    h.end("a");
+    await a;
+    assert.deepEqual(h.log, ["hold 4", "start a", "end a", "release"]);
+  });
+
+  test("overlapping steps: held at each start, lifted only when the last one ends, whichever order they end in", async () => {
+    for (const order of [["a", "b"], ["b", "a"]]) {
+      const h = held(() => 4);
+      const a = h.step("a");
+      await h.started("a");
+      const b = h.step("b");
+      await h.started("b");
+      h.end(order[0]!);
+      await (order[0] === "a" ? a : b);
+      assert.equal(h.log.includes("release"), false, `still one running (${order.join(" then ")})`);
+      h.end(order[1]!);
+      await Promise.all([a, b]);
+      assert.deepEqual(h.log, ["hold 4", "start a", "hold 4", "start b", `end ${order[0]}`, `end ${order[1]}`, "release"], order.join(" then "));
+    }
+  });
+
+  test("with the limit off, nothing is held or lifted", async () => {
+    const h = held(() => null);
+    const a = h.step("a");
+    await h.started("a");
+    h.end("a");
+    await a;
+    assert.deepEqual(h.log, ["start a", "end a"]);
+  });
+
+  test("a step whose scope systemd refused, run plainly, still lifts the hold at its end", async () => {
+    const log: string[] = [];
+    const r = recorder((argv) => (argv[0] === "systemd-run" ? proc({ code: 1, out: "Failed to connect to bus: No medium found\n" }) : proc()));
+    limit({ limitCores: async () => 2, run: r.run, sample: () => null, hold: async (n) => void log.push(`hold ${n}`), release: async () => void log.push("release") });
+    await runInLimit(["make"], { cwd: root, env: {}, label: "x" });
+    assert.deepEqual(log, ["hold 2", "release"]);
   });
 });
 

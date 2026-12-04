@@ -29,7 +29,9 @@ import { blameCheck, blameFile, blameSetup, brokenOnTarget, type CheckBlame, typ
 import { type CheckRun, checksOf, countsOf, type CopyScope, envOf, firstOutputLine, freshOf, isTestCheck, type PlannedCheck, picksOf, planChecks, ranNoTest, reusedWords, runCheck, templateVarsOf, testKey } from "./checks";
 import type { RunHooks, RunInput, RunMerge, RunOutcome } from "./contract";
 import type { FlakySeen } from "./flaky";
-import { assertCopyOutsideState, CopyRefused, fillLfs, fillSubmodules, gitOut, gitProc, mergeCopyPath, modulesOf, moveCopy, prepareCopy, runProc } from "./copy";
+import { copyGit, type CopyLockOpts, unheeded } from "./copy";
+import type { LockBlock, LockDeps } from "./copy-lock";
+import { assertCopyOutsideState, CopyRefused, fillLfs, fillSubmodules, gitOut, gitProc, mergeCopyPath, modulesOf, moveCopy, prepareCopy, runProc, STOP_GRACE_MS } from "./copy";
 import { reviewStep, type ReviewDeps } from "./review-step";
 import { kitChangedBy, kitDeclAt, kitDiff, kitHashAt, ownFolder, ownReviewWords, readKitDecl, reviewerFixIn, reviewerProfileOf } from "./review-kit";
 import { dropReviewCopy, makeScratchCopy, REVIEW_FIX_REFS } from "./scratch";
@@ -55,6 +57,8 @@ export interface RunDeps extends ReviewDeps {
   leakNames?: (project: { id: string; root: string }) => string | null;
   /** How often a run looks for late picks while it waits for the review (ms); tests shorten it. */
   latePollMs?: number;
+  /** How a leftover git lock in the copy is judged (copy-lock.ts): tests stub the process table and the clock. */
+  locks?: LockDeps;
 }
 
 const now = () => new Date().toISOString();
@@ -162,6 +166,22 @@ function logReused(st: Step, r: CheckRun): void {
   if (used.list.length < used.files) st.log(`  (${used.files - used.list.length} more not listed)\n`);
 }
 
+/**
+ * The run's own view of a leftover git lock in the copy (§app.merge-queue/run): a lock cleared goes to the queue's
+ * activity; one that stays is kept, and a machine outcome after it gives the lock's reason (`lockOf`) and says whether
+ * the queue pauses at once.
+ */
+export function runLocks(hooks: RunHooks, deps: RunDeps): { locks: CopyLockOpts; lockOf: (o: Omit<RunOutcome, "notes" | "checks">) => Partial<RunOutcome> } {
+  let block: LockBlock | null = null;
+  const locks: CopyLockOpts = {
+    ...deps.locks,
+    cleared: (line) => hooks.event?.({ kind: "note", by: "queue", note: "lock-cleared", why: line }),
+    blocked: (b) => (block = b),
+  };
+  const lockOf = (o: Omit<RunOutcome, "notes" | "checks">): Partial<RunOutcome> => (o.verdict === "machine" && block ? { why: block.why, lock: { file: block.file, now: block.now } } : {});
+  return { locks, lockOf };
+}
+
 /** An event for the queue's record (RunHooks.event, when this build has it): run, entry and branch are filled in. */
 const hookEvent = (hooks: RunHooks, ev: import("../../shared/merge-queue").MergeEventInput): void => (hooks as { event?: (e: import("../../shared/merge-queue").MergeEventInput) => void }).event?.(ev);
 
@@ -217,7 +237,7 @@ async function runSetup(o: {
       continue;
     }
     st.log(`$ ${argv.join(" ")}\n`);
-    const p = await runProc(argv, { cwd: o.scope.copy, env: envOf(o.def, o.scope, { step: `setup:${decl.id}` }), timeoutMs: decl.timeout * 1000, signal: o.signal, log: st.log });
+    const p = await runProc(argv, { cwd: o.scope.copy, env: envOf(o.def, o.scope, { step: `setup:${decl.id}` }), timeoutMs: decl.timeout * 1000, graceMs: STOP_GRACE_MS, signal: o.signal, log: st.log });
     if (p.code === 0) {
       cache[decl.id] = fp;
       writeFileSync(file, JSON.stringify(cache));
@@ -312,7 +332,8 @@ async function runOnce(input: RunInput, hooks: RunHooks, deps: RunDeps): Promise
   let clean = input.clean;
   const flakySeen: FlakySeen[] = [];
   const checksReused: { id: string; files: number }[] = [];
-  const out = (o: Omit<RunOutcome, "notes" | "checks"> & { notes?: MergeNote[] }): RunOutcome => ({ ...o, notes: [...notes, ...(o.notes ?? [])], checks: checksShown, ...(rulesShown ? { rules: rulesShown } : {}), ...(flakySeen.length ? { flaky: [...flakySeen] } : {}), ...(clean ? { clean } : {}) });
+  const { locks, lockOf } = runLocks(hooks, deps);
+  const out = (o: Omit<RunOutcome, "notes" | "checks"> & { notes?: MergeNote[] }): RunOutcome => ({ ...o, ...lockOf(o), notes: [...notes, ...(o.notes ?? [])], checks: checksShown, ...(rulesShown ? { rules: rulesShown } : {}), ...(flakySeen.length ? { flaky: [...flakySeen] } : {}), ...(clean ? { clean } : {}) });
   const voided = (why: string): RunOutcome => out({ verdict: "void", why });
   const copy = mergeCopyPath(project.root);
   const def = project.def;
@@ -327,7 +348,7 @@ async function runOnce(input: RunInput, hooks: RunHooks, deps: RunDeps): Promise
     hooks.copy?.(copy);
     cs.log(`copy: ${copy}\nbase: ${base} (${target})\n`);
     if (clean) cs.log(`clean run (${clean === "weekly" ? "the weekly one" : "asked for"}): every ignored file goes too, setup runs from nothing, every check runs fresh\n`);
-    const made = await prepareCopy({ root: project.root, path: copy, base, log: cs.log, signal, ...(clean ? { clean: true } : {}), ...(deps.state ? { state: deps.state } : {}), ...(deps.home ? { home: deps.home } : {}) });
+    const made = await prepareCopy({ root: project.root, path: copy, base, log: cs.log, signal, locks, ...(clean ? { clean: true } : {}), ...(deps.state ? { state: deps.state } : {}), ...(deps.home ? { home: deps.home } : {}) });
     // A copy cut new had nothing to reuse: that, rather than a weekly clean, is why (a clean run asked for stays so).
     if (made.cut && clean !== "operator") clean = "new";
     if (clean) await forgetSetup(copy);
@@ -349,7 +370,7 @@ async function runOnce(input: RunInput, hooks: RunHooks, deps: RunDeps): Promise
   const ident = await identityEnv(copy);
   let mergeSha: string;
   if (input.resolution) {
-    const r = await takeResolution(copy, base, input.resolution, ms.log, ident, signal);
+    const r = await takeResolution(copy, base, input.resolution, ms.log, ident, signal, locks);
     if ("conflict" in r) return (ms.end("failed", { detail: `conflicts in ${r.conflict.length} file(s)` }), out({ verdict: "conflict", why: `the resolution conflicts with ${target} in ${r.conflict.join(", ")}`, conflict: { files: r.conflict }, copy }));
     if ("error" in r) return signal.aborted ? (ms.end("failed", { detail: "aborted" }), voided("aborted")) : (ms.end("failed", { detail: r.error }), out({ verdict: "machine", why: r.error, copy }));
     mergeSha = r.sha;
@@ -361,8 +382,10 @@ async function runOnce(input: RunInput, hooks: RunHooks, deps: RunDeps): Promise
     mergeSha = base;
   } else {
     ms.log(`$ git merge --no-ff ${commit}\n`);
-    const m = await gitProc(copy, [...NO_BACKGROUND_CLEANUP, ...NO_RERERE, "merge", "--no-ff", "--no-edit", "-m", `Merge branch '${input.entry.branch}' into ${target}`, commit], { env: ident, log: ms.log, signal });
+    const m = await copyGit(copy, [...NO_BACKGROUND_CLEANUP, ...NO_RERERE, "merge", "--no-ff", "--no-edit", "-m", `Merge branch '${input.entry.branch}' into ${target}`, commit], { env: ident, log: ms.log, signal, locks });
     if (m.aborted) return (ms.end("failed", { detail: "aborted" }), voided("aborted"));
+    // A lock that stays stopped the merge before it began: the machine's, never read as a conflict.
+    if (m.locked) return (ms.end("failed", { detail: m.locked.why }), out({ verdict: "machine", why: m.locked.why, copy }));
     if (m.code !== 0) {
       const files = await conflictFiles(copy, base, commit);
       await gitProc(copy, ["merge", "--abort"], { log: ms.log });
@@ -379,7 +402,7 @@ async function runOnce(input: RunInput, hooks: RunHooks, deps: RunDeps): Promise
   // holding the same tree; the docs commit folds into it below. Never a release's commit (its tag names that commit).
   const squash = squashes(def, input) && mergeSha !== base;
   if (squash) {
-    const one = await squashOnto(copy, base, mergeSha, commitMessageOf(await subjectsOf(copy, base, commit), input.entry.branch, target), ident, ms.log);
+    const one = await squashOnto(copy, base, mergeSha, commitMessageOf(await subjectsOf(copy, base, commit), input.entry.branch, target), ident, ms.log, locks);
     if ("error" in one) return (ms.end("failed", { detail: one.error }), out({ verdict: "machine", why: one.error, copy }));
     mergeSha = one.sha;
     ms.s.label = `Squash ${short(commit)} onto ${target}`;
@@ -395,14 +418,15 @@ async function runOnce(input: RunInput, hooks: RunHooks, deps: RunDeps): Promise
     if (!carriesDrafts) return nothing();
     // A merge that changed nothing and only carries drafts: the target moves by the spec commit alone.
     if (mergeSha !== base && !input.resolution && !input.entry.release) {
-      await gitProc(copy, [...NO_BACKGROUND_CLEANUP, "reset", "--hard", "--quiet", base]);
+      const back = await copyGit(copy, [...NO_BACKGROUND_CLEANUP, "reset", "--hard", "--quiet", base], { log: ms.log, locks });
+      if (back.locked) return out({ verdict: "machine", why: back.locked.why, copy });
       mergeSha = base;
     }
   }
   hooks.merged?.(mergeSha);
 
   // The merged tree's submodules and LFS files, before anything reads it (a failure is the machine's: §app.merge-queue/project-shapes).
-  const filled = await fillSteps(copy, steps, signal);
+  const filled = await fillSteps(copy, steps, signal, locks);
   if (filled) return signal.aborted ? voided("aborted") : out({ verdict: "machine", why: filled, copy, mergeSha });
 
   // The changed paths the checks read (SOVA_MERGE_CHANGED): the branch's against the target.
@@ -430,7 +454,7 @@ async function runOnce(input: RunInput, hooks: RunHooks, deps: RunDeps): Promise
   const setupBlame = async (what: string, failedStep: RunStep): Promise<RunOutcome> => {
     const back = steps.start(`rerun-master:${failedStep.id}`, "rerun-master", `${failedStep.label} on ${target} alone`);
     try {
-      await moveCopy({ path: copy, commit: base, log: back.log, signal });
+      await moveCopy({ path: copy, commit: base, log: back.log, signal, locks });
     } catch (err) {
       back.end("failed", { detail: String(err instanceof Error ? err.message : err) });
       return signal.aborted ? voided("aborted") : out({ verdict: "machine", why: `couldn't move the copy back to ${target}`, copy });
@@ -468,7 +492,7 @@ async function runOnce(input: RunInput, hooks: RunHooks, deps: RunDeps): Promise
     const argv = inst.run.map((a) => render(a, templateVarsOf(def, scope)));
     is.log(`$ ${argv.join(" ")}\n`);
     await forgetSetup(copy);
-    const p = await runProc(argv, { cwd: copy, env: envOf(def, scope, { step: "install" }), timeoutMs: inst.timeout * 1000, signal, log: is.log });
+    const p = await runProc(argv, { cwd: copy, env: envOf(def, scope, { step: "install" }), timeoutMs: inst.timeout * 1000, graceMs: STOP_GRACE_MS, signal, log: is.log });
     if (p.aborted) return (is.end("failed", { detail: "aborted" }), voided("aborted"));
     if (p.timedOut) return (is.end("failed", { detail: `timed out after ${inst.timeout} s` }), out({ verdict: "machine", why: `the install ran past its time limit (${inst.timeout} s)`, copy, mergeSha }));
     if (p.code !== 0) {
@@ -481,7 +505,7 @@ async function runOnce(input: RunInput, hooks: RunHooks, deps: RunDeps): Promise
 
   // 5. docs
   let tip = mergeSha;
-  const docs = await makeDocs({ input, copy, steps, ident, deps, signal });
+  const docs = await makeDocs({ input, copy, steps, ident, deps, signal, locks });
   if (signal.aborted) return voided("aborted");
   if (docs.kind === "machine") return out({ verdict: "machine", why: docs.why, copy, mergeSha });
   if (docs.kind === "refused") return out({ verdict: "failed", blame: "branch", cause: "drafts", why: docs.why, copy, mergeSha });
@@ -493,7 +517,7 @@ async function runOnce(input: RunInput, hooks: RunHooks, deps: RunDeps): Promise
       // One commit: the branch's changes and their docs together, on the target's head.
       const msg = (await gitOut(copy, ["log", "-1", "--format=%B", mergeSha])).trimEnd();
       const docsLog = steps.all.find((x) => x.id === "docs")?.log;
-      const one = await squashOnto(copy, base, tip, msg, ident, (s) => docsLog && writeFileSync(join(input.runDir, docsLog), s, { flag: "a" }));
+      const one = await squashOnto(copy, base, tip, msg, ident, (s) => docsLog && writeFileSync(join(input.runDir, docsLog), s, { flag: "a" }), locks);
       if ("error" in one) return out({ verdict: "machine", why: one.error, copy, mergeSha });
       tip = mergeSha = one.sha;
       hooks.merged?.(mergeSha);
@@ -730,7 +754,7 @@ async function runOnce(input: RunInput, hooks: RunHooks, deps: RunDeps): Promise
       if (review) await review.settled;
       const mv = steps.start("rerun-master:copy", "rerun-master", `Copy to ${target} alone`);
       try {
-        await moveCopy({ path: copy, commit: base, log: mv.log, signal });
+        await moveCopy({ path: copy, commit: base, log: mv.log, signal, locks });
       } catch (err) {
         mv.end("failed", { detail: String(err instanceof Error ? err.message : err) });
         return finish(signal.aborted ? voided("aborted") : out({ verdict: "machine", why: `couldn't move the copy to ${target} to tell whose failure it is`, copy, mergeSha, tip }));
@@ -884,7 +908,8 @@ async function tryOnce(input: RunInput, hooks: RunHooks, deps: RunDeps): Promise
   const steps = new Steps(input.runDir, hooks);
   const notes: MergeNote[] = [];
   let checksShown: CheckPick[] = [];
-  const out = (o: Omit<RunOutcome, "notes" | "checks">): RunOutcome => ({ ...o, notes, checks: checksShown });
+  const { locks, lockOf } = runLocks(hooks, deps);
+  const out = (o: Omit<RunOutcome, "notes" | "checks">): RunOutcome => ({ ...o, ...lockOf(o), notes, checks: checksShown });
   const voided = (why: string) => out({ verdict: "void", why });
   const copy = mergeCopyPath(project.root);
   const def = project.def;
@@ -893,7 +918,7 @@ async function tryOnce(input: RunInput, hooks: RunHooks, deps: RunDeps): Promise
     assertCopyOutsideState(copy, { root: project.root, ...(deps.state ? { state: deps.state } : {}), ...(deps.home ? { home: deps.home } : {}) });
     hooks.copy?.(copy);
     cs.log(`copy: ${copy}\nbase: ${base} (${input.trialOf ?? target}), nothing merged\n`);
-    await prepareCopy({ root: project.root, path: copy, base, log: cs.log, signal, ...(deps.state ? { state: deps.state } : {}), ...(deps.home ? { home: deps.home } : {}) });
+    await prepareCopy({ root: project.root, path: copy, base, log: cs.log, signal, locks, ...(deps.state ? { state: deps.state } : {}), ...(deps.home ? { home: deps.home } : {}) });
   } catch (err) {
     if (signal.aborted) return (cs.end("failed", { detail: "aborted" }), voided("aborted"));
     const why = err instanceof Error ? err.message : String(err);
@@ -904,7 +929,7 @@ async function tryOnce(input: RunInput, hooks: RunHooks, deps: RunDeps): Promise
   if (!def) return out({ verdict: "machine", why: `${target} has no readable .sova/project.json`, copy });
   const declared = checksOf(def);
   if (declared === "unset") return out({ verdict: "machine", why: "no checks given to try", copy });
-  const filled = await fillSteps(copy, steps, signal);
+  const filled = await fillSteps(copy, steps, signal, locks);
   if (filled) return signal.aborted ? voided("aborted") : out({ verdict: "machine", why: filled, copy });
   const changedFile = join(input.runDir, "changed.txt");
   // A trial runs every check in full: every tracked file of the commit reads as changed, and each check as picked.
@@ -924,7 +949,7 @@ async function tryOnce(input: RunInput, hooks: RunHooks, deps: RunDeps): Promise
       const mv = steps.start("rerun-master:copy", "rerun-master", `Copy to ${target} alone`);
       let onTarget: Awaited<ReturnType<typeof runSetup>> | "unmoved" = "unmoved";
       try {
-        await moveCopy({ path: copy, commit: t.head, log: mv.log, signal });
+        await moveCopy({ path: copy, commit: t.head, log: mv.log, signal, locks });
         mv.end("passed", { detail: short(t.head) });
         onTarget = await runSetup({ def: t.def, scope: { ...scope, tip: t.head, base: t.head }, steps, idPrefix: "rerun-master:setup:", labelPrefix: `Setup on ${target} alone: `, kind: "rerun-master", fresh: true, signal });
       } catch (err) {
@@ -942,7 +967,7 @@ async function tryOnce(input: RunInput, hooks: RunHooks, deps: RunDeps): Promise
   // checks judge the spec as it will be once the branch lands. The docs commit stays in the copy: nothing is kept.
   if (input.trialOf) {
     const own = input.draftsFromCommit && !input.draftsDir ? await committedDrafts(copy, input.runDir) : undefined;
-    const docs = await makeDocs({ input: own ? { ...input, draftsDir: own } : input, copy, steps, ident: await identityEnv(copy), deps, signal });
+    const docs = await makeDocs({ input: own ? { ...input, draftsDir: own } : input, copy, steps, ident: await identityEnv(copy), deps, signal, locks });
     if (own) rmSync(own, { recursive: true, force: true });
     if (signal.aborted) return voided("aborted");
     if (docs.kind === "machine") return out({ verdict: "machine", why: docs.why, copy });
@@ -1000,7 +1025,7 @@ async function tryOnce(input: RunInput, hooks: RunHooks, deps: RunDeps): Promise
       }
     }
     if (red.length && input.trialOf) {
-      const failure = await trialWhose({ input, deps, copy, scope, steps, reds, signal });
+      const failure = await trialWhose({ input, deps, copy, scope, steps, reds, signal, locks });
       if (signal.aborted) return voided("aborted");
       return out({ verdict: "failed", why: failure.line, copy, trialFailure: failure });
     }
@@ -1026,8 +1051,9 @@ async function trialWhose(o: {
   steps: Steps;
   reds: { check: PlannedCheck; step: string; tests: { file?: string; name?: string; message?: string }[]; named: string[]; first?: string }[];
   signal: AbortSignal;
+  locks: CopyLockOpts;
 }): Promise<NonNullable<RunOutcome["trialFailure"]>> {
-  const { input, copy, steps, reds, signal } = o;
+  const { input, copy, steps, reds, signal, locks } = o;
   const target = input.project.target;
   const t = input.trialTarget;
   const checks: NonNullable<RunOutcome["trialFailure"]>["checks"] = reds.map((r) => ({ id: r.check.id, label: r.check.label, step: r.step, whose: "branch" as const, ...(r.tests.length ? { tests: r.tests } : {}) }));
@@ -1036,7 +1062,7 @@ async function trialWhose(o: {
     const mv = steps.start("rerun-master:copy", "rerun-master", `Copy to ${target} alone`);
     let moved = true;
     try {
-      await moveCopy({ path: copy, commit: t.head, log: mv.log, signal });
+      await moveCopy({ path: copy, commit: t.head, log: mv.log, signal, locks: unheeded(locks) });
       mv.end("passed", { detail: short(t.head) });
     } catch (err) {
       mv.end("failed", { detail: String(err instanceof Error ? err.message : err) });
@@ -1237,7 +1263,7 @@ async function conflictFiles(copy: string, a: string, b: string): Promise<string
  * The copy's submodules and Git LFS files, each its own step (kind copy, ids "submodules" and "lfs"), only when the
  * tree at HEAD has them. → why it failed (the machine's, never the branch's), or null.
  */
-async function fillSteps(copy: string, steps: Steps, signal: AbortSignal): Promise<string | null> {
+async function fillSteps(copy: string, steps: Steps, signal: AbortSignal, locks: CopyLockOpts): Promise<string | null> {
   const has = await modulesOf(copy, "HEAD");
   const each: [boolean, string, string, typeof fillSubmodules][] = [
     [has.submodules, "submodules", "Submodules", fillSubmodules],
@@ -1247,7 +1273,7 @@ async function fillSteps(copy: string, steps: Steps, signal: AbortSignal): Promi
     if (!on) continue;
     const st = steps.start(id, "copy", label);
     try {
-      await fill({ path: copy, log: st.log, signal });
+      await fill({ path: copy, log: st.log, signal, locks });
       st.end("passed");
     } catch (err) {
       const why = err instanceof Error ? err.message : String(err);
@@ -1282,23 +1308,24 @@ export function commitMessageOf(subjects: readonly string[], branch: string, tar
 }
 
 /** One commit on `base` holding `of`'s tree, the copy moved to it (its work tree is that tree already). */
-async function squashOnto(copy: string, base: string, of: string, message: string, ident: Record<string, string>, log: (s: string) => void): Promise<{ sha: string } | { error: string }> {
+async function squashOnto(copy: string, base: string, of: string, message: string, ident: Record<string, string>, log: (s: string) => void, locks: CopyLockOpts): Promise<{ sha: string } | { error: string }> {
   log(`$ git commit-tree ${short(of)}^{tree} -p ${short(base)} (one commit)\n`);
   const c = await gitProc(copy, [...NO_BACKGROUND_CLEANUP, "commit-tree", `${of}^{tree}`, "-p", base, "-m", message], { env: ident, log });
   const sha = c.out.trim().split("\n").pop() ?? "";
   if (c.code !== 0 || !/^[0-9a-f]{40,64}$/.test(sha)) return { error: `the one-commit landing couldn't be made: ${tail(c.out)}` };
-  const r = await gitProc(copy, [...NO_BACKGROUND_CLEANUP, "reset", "--hard", "--quiet", sha], { log });
-  if (r.code !== 0) return { error: `the merge copy couldn't move to the one commit: ${tail(r.out)}` };
+  const r = await copyGit(copy, [...NO_BACKGROUND_CLEANUP, "reset", "--hard", "--quiet", sha], { log, locks });
+  if (r.code !== 0) return { error: r.locked?.why ?? `the merge copy couldn't move to the one commit: ${tail(r.out)}` };
   return { sha };
 }
 
-async function takeResolution(copy: string, base: string, resolution: string, log: (s: string) => void, env: Record<string, string>, signal: AbortSignal): Promise<{ sha: string } | { conflict: string[] } | { error: string }> {
+async function takeResolution(copy: string, base: string, resolution: string, log: (s: string) => void, env: Record<string, string>, signal: AbortSignal, locks: CopyLockOpts): Promise<{ sha: string } | { conflict: string[] } | { error: string }> {
   const first = (await gitProc(copy, ["rev-parse", "--verify", "-q", `${resolution}^1`])).out.trim();
-  const co = await gitProc(copy, ["checkout", "--detach", "--force", resolution], { log, signal });
-  if (co.code !== 0) return { error: `the resolution ${short(resolution)} can't be checked out: ${tail(co.out)}` };
+  const co = await copyGit(copy, ["checkout", "--detach", "--force", resolution], { log, signal, locks });
+  if (co.code !== 0) return { error: co.locked?.why ?? `the resolution ${short(resolution)} can't be checked out: ${tail(co.out)}` };
   if (first === base) return { sha: (await gitOut(copy, ["rev-parse", "HEAD"])) };
   log(`its first parent ${short(first)} isn't the target's head: merging ${short(base)} into it\n`);
-  const m = await gitProc(copy, [...NO_BACKGROUND_CLEANUP, ...NO_RERERE, "merge", "--no-ff", "--no-edit", base], { env, log, signal });
+  const m = await copyGit(copy, [...NO_BACKGROUND_CLEANUP, ...NO_RERERE, "merge", "--no-ff", "--no-edit", base], { env, log, signal, locks });
+  if (m.locked) return { error: m.locked.why };
   if (m.code !== 0) {
     const files = await conflictFiles(copy, resolution, base);
     await gitProc(copy, ["merge", "--abort"], { log });
@@ -1308,7 +1335,7 @@ async function takeResolution(copy: string, base: string, resolution: string, lo
 }
 
 /** The docs step: the approved drafts copied into the copy and made official as one commit, before any check. */
-async function makeDocs(o: { input: RunInput; copy: string; steps: Steps; ident: Record<string, string>; deps: RunDeps; signal: AbortSignal }): Promise<{ kind: "none" } | { kind: "made"; sha: string } | { kind: "refused"; why: string } | { kind: "machine"; why: string }> {
+async function makeDocs(o: { input: RunInput; copy: string; steps: Steps; ident: Record<string, string>; deps: RunDeps; signal: AbortSignal; locks: CopyLockOpts }): Promise<{ kind: "none" } | { kind: "made"; sha: string } | { kind: "refused"; why: string } | { kind: "machine"; why: string }> {
   const src = o.input.draftsDir;
   const snapshot = src && existsSync(src) ? readdirSync(src, { withFileTypes: true }).filter((d) => d.isDirectory() && !d.name.startsWith(".")).map((d) => d.name).sort() : [];
   const st = o.steps.start("docs", "docs", "Spec docs");
@@ -1343,7 +1370,7 @@ async function makeDocs(o: { input: RunInput; copy: string; steps: Steps; ident:
   }
   const restore = async () => {
     rmSync(dest, { recursive: true, force: true });
-    if ((await gitProc(o.copy, ["cat-file", "-e", "HEAD:.sova/spec/drafts"])).code === 0) await gitProc(o.copy, ["checkout", "HEAD", "--", ".sova/spec/drafts"], { log: st.log });
+    if ((await gitProc(o.copy, ["cat-file", "-e", "HEAD:.sova/spec/drafts"])).code === 0) await copyGit(o.copy, ["checkout", "HEAD", "--", ".sova/spec/drafts"], { log: st.log, locks: unheeded(o.locks) });
   };
   try {
     return await landDrafts(o, st, names, tool);
@@ -1386,7 +1413,7 @@ export async function ownDrafts(copy: string, base: string, commit: string, snap
   return out;
 }
 
-async function landDrafts(o: { input: RunInput; copy: string; ident: Record<string, string>; signal: AbortSignal }, st: Step, names: string[], tool: string): Promise<{ kind: "none" } | { kind: "made"; sha: string } | { kind: "refused"; why: string } | { kind: "machine"; why: string }> {
+async function landDrafts(o: { input: RunInput; copy: string; ident: Record<string, string>; signal: AbortSignal; locks: CopyLockOpts }, st: Step, names: string[], tool: string): Promise<{ kind: "none" } | { kind: "made"; sha: string } | { kind: "refused"; why: string } | { kind: "machine"; why: string }> {
   const a = o.input.entry.approval;
   const dry = !!o.input.tryOnly;
   const by = dry ? "the merge queue (a dry run, never landed)" : a.by === "typed" ? "the user (land it, typed in the branch's chat)" : "the user (Land)";
@@ -1421,11 +1448,11 @@ async function landDrafts(o: { input: RunInput; copy: string; ident: Record<stri
     st.end("skipped", { detail: "land wrote no spec file" });
     return { kind: "none" };
   }
-  const add = await gitProc(o.copy, ["add", "--", ...paths], { log: st.log });
-  if (add.code !== 0) return (st.end("failed", { detail: tail(add.out) }), { kind: "machine", why: `staging the docs failed: ${tail(add.out)}` });
+  const add = await copyGit(o.copy, ["add", "--", ...paths], { log: st.log, locks: o.locks });
+  if (add.code !== 0) return (st.end("failed", { detail: add.locked?.why ?? tail(add.out) }), { kind: "machine", why: add.locked?.why ?? `staging the docs failed: ${tail(add.out)}` });
   const subject = String(j.commitMessage?.subject || `Spec: land ${names.join(", ")}`);
-  const c = await gitProc(o.copy, [...NO_BACKGROUND_CLEANUP, "commit", "--no-verify", "-m", subject, "-m", String(j.commitMessage?.body || verification), "-m", `Sova-Spec-Landing: merge-queue ${o.input.runId}`], { env: o.ident, log: st.log });
-  if (c.code !== 0) return (st.end("failed", { detail: tail(c.out) }), { kind: "machine", why: `committing the docs failed: ${tail(c.out)}` });
+  const c = await copyGit(o.copy, [...NO_BACKGROUND_CLEANUP, "commit", "--no-verify", "-m", subject, "-m", String(j.commitMessage?.body || verification), "-m", `Sova-Spec-Landing: merge-queue ${o.input.runId}`], { env: o.ident, log: st.log, locks: o.locks });
+  if (c.code !== 0) return (st.end("failed", { detail: c.locked?.why ?? tail(c.out) }), { kind: "machine", why: c.locked?.why ?? `committing the docs failed: ${tail(c.out)}` });
   const sha = await gitOut(o.copy, ["rev-parse", "HEAD"]);
   // A dry run lands nothing: no record for the branch folder's drafts.
   if (!dry) keepLandedDrafts(o.input.runDir, o.copy, sha, names, st.log);

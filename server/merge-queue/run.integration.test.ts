@@ -3,7 +3,7 @@
 import { after, describe, test } from "node:test";
 import { spawnSync } from "node:child_process";
 import { expect } from "./testing/expect";
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { MergeEntry, RunStep } from "../../shared/merge-queue";
 import { parseDefinition } from "../../shared/project-contract";
@@ -24,7 +24,7 @@ const fixture = (o: ConstructorParameters<typeof Fixture>[0] = {}) => {
 };
 
 let n = 0;
-async function run(fx: Fixture, br: { branch: string; commit: string; checkout?: string }, o: { deps?: RunDeps; resolution?: string; drafts?: boolean; review?: boolean; picks?: RunInput["picks"]; signal?: AbortSignal; awaitReview?: RunInput["awaitReview"]; tryOnly?: boolean; release?: boolean; releaseChecks?: RunInput["releaseChecks"]; reuse?: false } = {}) {
+async function run(fx: Fixture, br: { branch: string; commit: string; checkout?: string }, o: { deps?: RunDeps; resolution?: string; drafts?: boolean; review?: boolean; picks?: RunInput["picks"]; signal?: AbortSignal; awaitReview?: RunInput["awaitReview"]; tryOnly?: boolean; release?: boolean; releaseChecks?: RunInput["releaseChecks"]; reuse?: false; onStep?: (s: RunStep) => void } = {}) {
   const runId = `mr_t${++n}`;
   const runDir = join(fx.root, "runs", runId);
   mkdirSync(runDir, { recursive: true });
@@ -37,6 +37,7 @@ async function run(fx: Fixture, br: { branch: string; commit: string; checkout?:
   const order: string[] = [];
   let checks: unknown[] = [];
   let merged: string | undefined;
+  const events: import("../../shared/merge-queue").MergeEventInput[] = [];
   const input: RunInput = {
     runId,
     entry,
@@ -58,12 +59,14 @@ async function run(fx: Fixture, br: { branch: string; commit: string; checkout?:
     step: (s) => {
       if (!steps.has(s.id)) order.push(s.id);
       steps.set(s.id, s);
+      o.onStep?.(s);
     },
     checks: (l) => (checks = l),
     merged: (sha) => (merged = sha),
+    event: (e) => events.push(e),
   });
   const log = (id: string) => readFileSync(join(runDir, steps.get(id)!.log), "utf8");
-  return { out, steps, order, checks, merged, base, runDir, log };
+  return { out, steps, order, checks, merged, base, runDir, log, events };
 }
 
 const callsAt = (fx: Fixture, script: string) => fx.calls().filter((c) => c.script === script);
@@ -795,3 +798,77 @@ console.log("check: nothing to run");
   });
 });
 
+
+describe("a leftover git lock in the merge copy (§app.merge-queue/run)", () => {
+  /** The copy's own git dir, after a first run made the copy. */
+  const copyGitDir = (fx: Fixture) => git(mergeCopyPath(fx.project), ["rev-parse", "--path-format=absolute", "--git-dir"]);
+  const leaveLock = (file: string, ageMs: number) => {
+    writeFileSync(file, "");
+    const t = (Date.now() - ageMs) / 1000;
+    utimesSync(file, t, t);
+  };
+  /** A process table of our own (as /proc has it), so another user's git on this host never decides a test. */
+  const table = (fx: Fixture, procs: { pid: number; cwd: string }[] = []) => {
+    const root = join(fx.root, `proc-${++n}`);
+    mkdirSync(root, { recursive: true });
+    for (const p of procs) {
+      mkdirSync(join(root, String(p.pid)));
+      writeFileSync(join(root, String(p.pid), "cmdline"), "/usr/bin/git\0status\0");
+      writeFileSync(join(root, String(p.pid), "environ"), "PATH=/usr/bin");
+      symlinkSync(p.cwd, join(root, String(p.pid), "cwd"));
+    }
+    return { procRoot: root, settleMs: 1, hostGits: async () => null };
+  };
+
+  test("nothing uses it: cleared, the run goes on and passes; the Copy step's log and the run's activity say so", async () => {
+    const fx = fixture();
+    expect((await run(fx, fx.branch("first", { "README.md": "# one\n" }))).out.verdict).toBe("passed");
+    const lock = join(copyGitDir(fx), "index.lock");
+    leaveLock(lock, 34 * 60_000);
+    const r = await run(fx, fx.branch("second", { "README.md": "# two\n" }), { deps: { locks: table(fx) } });
+    expect(r.out.verdict).toBe("passed");
+    expect(existsSync(lock)).toBe(false);
+    const line = `Cleared a leftover git lock in the merge copy (${lock}), 34 min old; nothing was using it.`;
+    expect(r.log("copy")).toContain(line);
+    expect(r.events.filter((e) => e.kind === "note" && e.note === "lock-cleared").map((e) => e.why)).toEqual([line]);
+  });
+
+  test("a lock met at the merge itself, later in the run: cleared there and the merge done in the same run", async () => {
+    const fx = fixture();
+    expect((await run(fx, fx.branch("first", { "README.md": "# one\n" }))).out.verdict).toBe("passed");
+    const lock = join(copyGitDir(fx), "index.lock");
+    const br = fx.branch("second", { "src/app.txt": "two\n" });
+    // Left just as the merge step starts (the copy step before it found none).
+    const r = await run(fx, br, { deps: { locks: table(fx) }, onStep: (s) => s.id === "merge" && s.result === "running" && !existsSync(lock) && leaveLock(lock, 34 * 60_000) });
+    expect(r.out.verdict).toBe("passed");
+    expect(git(fx.project, ["rev-parse", `${r.out.tip}^2`])).toBe(br.commit);
+    expect(existsSync(lock)).toBe(false);
+    expect(r.log("copy")).not.toContain("Cleared a leftover git lock");
+    expect(r.log("merge")).toContain(`Cleared a leftover git lock in the merge copy (${lock}), 34 min old; nothing was using it.`);
+  });
+
+  test("a git working in the copy holds it: never touched; the run is the machine's with the lock's reason, never a conflict", async () => {
+    const fx = fixture();
+    expect((await run(fx, fx.branch("first", { "README.md": "# one\n" }))).out.verdict).toBe("passed");
+    const lock = join(copyGitDir(fx), "index.lock");
+    const copy = mergeCopyPath(fx.project);
+    // At the merge, so a lock that stays there is never read as the branch's conflict.
+    const r = await run(fx, fx.branch("second", { "README.md": "# two\n" }), { deps: { locks: table(fx, [{ pid: 4242, cwd: copy }]) }, onStep: (s) => s.id === "merge" && s.result === "running" && !existsSync(lock) && leaveLock(lock, 34 * 60_000) });
+    expect(r.out).toMatchObject({ verdict: "machine", lock: { file: lock, now: false } });
+    expect(r.out.why).toBe(`The merge copy's git lock ${lock} (34 min old) is in use by a running git (pid 4242 in ${copy}): Sova never removes a lock a git is using. Resume tries again.`);
+    expect(existsSync(lock)).toBe(true);
+    expect(r.events.some((e) => e.kind === "note" && e.note === "lock-cleared")).toBe(false);
+    rmSync(lock, { force: true });
+  });
+
+  test("Sova can't see folders and the lock is young: the run says the queue pauses at once", async () => {
+    const fx = fixture();
+    expect((await run(fx, fx.branch("first", { "README.md": "# one\n" }))).out.verdict).toBe("passed");
+    const lock = join(copyGitDir(fx), "index.lock");
+    leaveLock(lock, 2 * 60_000);
+    const r = await run(fx, fx.branch("second", { "README.md": "# two\n" }), { deps: { locks: { procRoot: join(fx.root, "no-proc"), hostGits: async () => [], settleMs: 1 } } });
+    expect(r.out).toMatchObject({ verdict: "machine", lock: { file: lock, now: true } });
+    expect(r.out.why).toContain(`The merge copy's git lock ${lock} is 2 min old, and Sova can't see which folder each git on this computer works in`);
+    expect(existsSync(lock)).toBe(true);
+  });
+});

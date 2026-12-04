@@ -56,6 +56,14 @@ const nulList = (b: Buffer): string[] => b.toString("utf8").split("\0").filter(B
  * the commit (a deploy's BUILD_COMMIT, or HEAD) when `git status` shows nothing, untracked files
  * included; else `commit+<sha8 of the diff against HEAD and each untracked, not-ignored file's path and
  * bytes>`; "unknown" when nothing says.
+ *
+ * Read-only: it runs every few seconds (diskAhead) next to whatever else works in the checkout, so it
+ * never takes the index lock. `status --no-optional-locks` does not write back its index refresh, and
+ * the diff is plumbing `diff-index`, never porcelain `git diff`, which rewrites the index even under
+ * --no-optional-locks (see server/git-summary.ts). diff-index does not refresh either, but its patch
+ * leaves out a file whose stat changed and content did not, so the id still moves only with content.
+ * Plumbing also ignores the user's diff.* settings (prefixes, algorithm): the id is the same on every machine
+ * for the same code. Keep it plumbing.
  */
 export async function buildId(repo = REPO, env: NodeJS.ProcessEnv = process.env): Promise<string> {
   if (env.SOVA_BUILD) return env.SOVA_BUILD;
@@ -63,15 +71,15 @@ export async function buildId(repo = REPO, env: NodeJS.ProcessEnv = process.env)
   if (!commit) return "unknown";
   let status: Buffer;
   try {
-    status = await git(repo, ["status", "--porcelain=v1", "-z", "--untracked-files=all"]);
+    status = await git(repo, ["--no-optional-locks", "status", "--porcelain=v1", "-z", "--untracked-files=all"]);
   } catch {
     return commit; // no Git here (a deploy's copy): the stamp is all there is
   }
   if (!status.length) return commit;
   try {
     const h = createHash("sha256");
-    h.update(await git(repo, ["diff", "HEAD", "--no-ext-diff", "--binary"]));
-    for (const path of nulList(await git(repo, ["ls-files", "-z", "--others", "--exclude-standard"])).sort()) {
+    h.update(await git(repo, ["--no-optional-locks", "diff-index", "-p", "--binary", "--no-ext-diff", "--no-textconv", "HEAD"]));
+    for (const path of nulList(await git(repo, ["--no-optional-locks", "ls-files", "-z", "--others", "--exclude-standard"])).sort()) {
       h.update(`\0${path}\0`);
       h.update(await readFile(join(repo, path)).catch(() => Buffer.alloc(0)));
     }

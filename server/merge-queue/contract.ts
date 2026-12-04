@@ -145,6 +145,9 @@ export interface RunOutcome {
   /** machine: checks that ran past their time limit with the branch AND on the target alone (§app.merge-queue/time-limit):
    *  not the branch's; the queue pauses at once and asks the user (never retried, never voided). */
   overTime?: { check: string; label: string; limitSec: number }[];
+  /** machine: a leftover git lock in the merge copy stopped a step and stays (copy-lock.ts; `why` is its reason).
+   *  `now`: Sova can't tell whether a git uses it and it is young, so the queue pauses at once (no retry). */
+  lock?: { file: string; now: boolean };
   /** Each test (or file, or whole check) that failed and then passed on its rerun: the flaky store counts them. */
   flaky?: import("./flaky").FlakySeen[];
   /** The run started from an empty copy, and why (asked for, weekly, or the copy was cut new). Absent: it reused it. */

@@ -147,6 +147,9 @@ const TABLE: { name: string; branches: Branch[]; says: string; keys: RowKey[] }[
   // Real work that isn't ready: each its true state, none of them counted as ready.
   { name: "clean, not marked done", branches: [{ branch: "a", readiness: { state: "ready" } }], says: "1 worktree", keys: ["not-marked"] },
   { name: "clean, not marked done, the reply asking", branches: [{ branch: "a", readiness: { state: "waiting-approval" } }], says: "1 worktree", keys: ["not-marked"] },
+  // Marked done, something real holds it: its own word, never In progress, Uncommitted or Not marked done.
+  { name: "marked done, uncommitted files hold it", branches: [{ branch: "a", readiness: { state: "in-progress", dirtyCount: 2, mark: { commit: SHA, at: 1 }, markHeld: { kind: "uncommitted", why: "2 uncommitted files" } } }], says: "1 worktree", keys: ["marked-held"] },
+  { name: "marked done, its docs being tried", branches: [{ branch: "a", readiness: { state: "ready", mark: { commit: SHA, at: 1 }, markHeld: { kind: "docs", why: "its spec drafts are being tried" } } }], says: "1 worktree", keys: ["checking-docs"] },
   { name: "its specs don't fit", branches: [{ branch: "a", readiness: { state: "ready", landing: { state: "specs", commit: SHA } } }], says: "1 worktree", keys: ["landing-specs"] },
   { name: "conflicts with its target", branches: [{ branch: "a", readiness: { state: "in-progress", conflicts: 2, reason: "Conflicts with main · 2 files" } }], says: "1 worktree", keys: ["conflicting"] },
   { name: "being worked on", branches: [{ branch: "a", readiness: { state: "in-progress", reason: "In progress · working now" } }], says: "1 worktree", keys: ["in-progress"] },
@@ -181,6 +184,8 @@ test("the table reaches every key a row can have", () => {
     ready: true,
     done: true,
     "not-marked": true,
+    "marked-held": true,
+    "checking-docs": true,
     "landing-specs": true,
     conflicting: true,
     "in-progress": true,

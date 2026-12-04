@@ -337,6 +337,14 @@ export function BranchLines(props: {
                 <BranchName b={l().b} of />
               </Show>
               <Show when={l().b.why}>{(w) => <span class="psess-why">{w()}</span>}</Show>
+              {/* Ready, with its chat's own failing check reading: a caution, never what holds it. */}
+              <Show when={l().b.caution}>
+                {(c) => (
+                  <span class="psess-why">
+                    <span class="text-warn">Caution:</span> {c()}
+                  </span>
+                )}
+              </Show>
             </span>
             <Show when={props.branches.length === 1}>
               <BranchName b={l().b} />
@@ -457,6 +465,7 @@ export function createRowLand(o: {
                 branch={b().branch}
                 ahead={o.ahead?.(b())}
                 target={targetOf(b())}
+                caution={b().caution}
                 busy={busy()}
                 onLand={() => {
                   // The confirm closes before this runs, which ends this Show: read the branch again.

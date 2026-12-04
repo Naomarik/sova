@@ -99,6 +99,7 @@ a.psess-link, a.psess-link:hover { color: var(--color-ink); text-decoration: non
 .psess-stage-other,
 .psess-stage-done { font-weight: var(--fw-regular); color: var(--color-ink-2); white-space: normal; overflow-wrap: anywhere; }
 .psess-tone-info { color: var(--status-info); }
+.psess-tone-warn { color: var(--status-warn); }
 .psess-tone-error { color: var(--status-error); }
 .psess-tone-success { color: var(--status-success); }
 /* The branch a word is about takes what the line has left and cuts there: it never wraps under its word. */

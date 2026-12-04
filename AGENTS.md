@@ -120,14 +120,19 @@ also update Y" list live in its guide: read the guide of every area your task to
   into master: `worktree merge` into a queue-managed target is refused. Land, a decision's answers,
   Cancel and Remove from Queue pass only on the user's own click in Sova's page (or their own words
   in the branch's chat), never from a chat's script or tool or a card's command.
-- **Ready to land** is Sova's own reading of a branch's head commit: no uncommitted files at all, no
-  conflicts with master where the queue doesn't serve the repo (in a served project a conflict never
-  blocks it: the merge thread judges it after Land, and the chat never resolves it itself), the
-  newest checks not failing, no open alignment questions, the session idle, and its latest turn
-  outcome says the work is finished (with Decisions off: the code checks alone). It holds for that
-  commit until the branch changes or lands. Land is offered on it, and also on a finished branch
-  blocked only for something its chat can fix (its own failing check, drafts that don't fit): it
-  waits as Approved · waiting for a fix and goes in line by itself once nothing blocks it.
+- **Ready to land** rests on the chat's own mark and exact facts only: the chat marked the branch
+  done at its head (`worktree done`; marking is refused for uncommitted files or a temporary commit),
+  nothing uncommitted, commits of its own, and its spec drafts fit. A conflict with master never
+  blocks it in a served project: the merge thread judges it after Land, and the chat never resolves
+  it itself. The chat's turn, open questions and workers never count. What Sova reads from the
+  chat's own check runs is a caution, shown on the row, in the mark's answer and in Land's confirm,
+  never a hold, where the queue serves the project and its checks run tests (they judge after
+  Land); elsewhere a failing reading still holds it. A marked branch that something real still holds
+  reads "Marked done · can't land yet: …" (never In progress), and Sova tells its chat once per
+  commit, when it is idle, what holds it. It holds for that commit until the branch changes or
+  lands. Land is offered on it, and also on a finished branch blocked only for something its chat
+  can fix (uncommitted files, drafts that don't fit): it waits as Approved · waiting for a fix and
+  goes in line by itself once nothing blocks it.
 - **The user's typed word.** When the user types "land it" or "merge it" in the chat that owns the
   branch, commit what is left and record it with `worktree land` (it refuses anything but their own
   newest message; one the Overseer, a baton or another session sent is refused, whatever it says,

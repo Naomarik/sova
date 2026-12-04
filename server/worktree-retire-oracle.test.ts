@@ -23,11 +23,13 @@ import { Fixture, git } from "./merge-queue/testing/repo";
 import { branchLeft } from "./nothing-left";
 import { appendLedger, markLedger, readLedger, type RemovedWorktree } from "./removed-worktrees";
 import { classifyRepo, pidAlive, type ChatUse, type ProcFacts, scanProcesses } from "./worktree-cleanup";
-import { retirePass, type RetireDeps } from "./worktree-retire";
+import { NEW_TREE_GRACE_MS, retirePass, type RetireDeps } from "./worktree-retire";
 import { removeTree } from "./worktree-remove";
 import { execGit } from "./worktrees";
 
 const MIN = 60_000;
+/** How long before the first pass the brand-new folders were made. */
+const FRESH_AGE = 2 * MIN;
 
 // --- the world ---------------------------------------------------------------------------------
 
@@ -152,10 +154,11 @@ function build(): WorldData {
   // More than one wake-up: folders still brand new, and chats still busy, at the first pass.
   const fresh: string[] = [];
   for (let i = 0; i < 3; i++) fresh.push(landed(main, `fresh${i}`, { [`f${i}.txt`]: "f\n" }, (x) => put(x, ".agent/auth.json", "{}\n")));
-  for (const t of fresh) utimesSync(t, new Date(start - 2 * MIN), new Date(start - 2 * MIN));
+  for (const t of fresh) utimesSync(t, new Date(start - FRESH_AGE), new Date(start - FRESH_AGE));
   for (let i = 0; i < 2; i++) {
     const t = landed(main, `busy${i}`, { [`b${i}.txt`]: "b\n" }, (x) => put(x, "run.log", "a log\n"));
-    busyUntil.set(t, start + 15 * MIN);
+    // Ends before the second wake-up, as the brand-new folders come of age: every run is three passes, not four.
+    busyUntil.set(t, start + 10 * MIN);
   }
 
   // With commits of its own: never touched.
@@ -420,13 +423,16 @@ const norm = (w: WorldData, r: Report) => {
 /** Pass after pass with the clock moving by a wake-up, until a pass changes nothing and nothing can still clear: the way the server runs. */
 async function untilQuiet(w: WorldData, records: ReturnType<typeof leftovers>, clock: Clock, stop: Stop | null, onFirst?: () => void): Promise<void> {
   const deps = depsOf(w, records, clock, stop);
+  // The last moment a wait in this world can end: a busy chat stops, a brand-new folder comes of age. One pass that
+  // changes nothing after it is quiet; each further pass is ~100 real git calls, and the stop loop below runs this ~20 times.
+  const settles = Math.max(w.start, ...w.busyUntil.values(), ...(w.fresh.length ? [w.start - FRESH_AGE + NEW_TREE_GRACE_MS] : []));
   let last = "";
   for (let i = 0; i < 12; i++) {
     await retirePass(deps);
     if (stop?.dead) return;
     if (i === 0) onFirst?.();
     const now = JSON.stringify([...inventory(w).keys()].sort());
-    const movable = clock.t < w.start + 40 * MIN;
+    const movable = clock.t < settles;
     if (now === last && !movable) return;
     last = now;
     clock.t += 11 * MIN;
@@ -556,11 +562,13 @@ function restorable(w: WorldData): () => void {
     rmSync(w.root, { recursive: true, force: true });
     cpSync(backup, w.root, { recursive: true, verbatimSymlinks: true, preserveTimestamps: true });
     // A folder's own time isn't what the copy kept: the brand-new ones must read as brand new again.
-    for (const t of w.fresh) utimesSync(t, new Date(w.start - 2 * MIN), new Date(w.start - 2 * MIN));
+    for (const t of w.fresh) utimesSync(t, new Date(w.start - FRESH_AGE), new Date(w.start - FRESH_AGE));
   };
 }
 
-test("the world, run to quiet, stopped at every removal: nothing lost, everything reported, one group each, the same result", { timeout: 120_000 }, async () => {
+// A hang guard, not a speed check: ~80 passes of real git (~95 git processes each), so its time is the machine's load,
+// ~30 s idle and past 120 s in a full run on a busy machine. run-tests kills a file at 300 s (TEST_FILE_LIMIT_MS).
+test("the world, run to quiet, stopped at every removal: nothing lost, everything reported, one group each, the same result", { timeout: 270_000 }, async () => {
   const w = build();
   worlds.push(w);
   const records = leftovers(w);
@@ -785,17 +793,26 @@ test("a removal cut off with git still listing the folder: finished only under t
 
 // --- what is running in a folder ----------------------------------------------------------------
 
-/** Until a child's own git is what's running in its pid: between fork and exec it is still this program. */
-async function untilGit(pid: number): Promise<void> {
-  for (let i = 0; i < 400; i++) {
-    try {
-      if (readFileSync(`/proc/${pid}/comm`, "utf8").trim() === "git") return;
-    } catch {
-      // not there yet
-    }
+/** Until `found` answers, polled; the deadline only ends a hang, however loaded the machine. */
+async function until<T>(what: string, found: () => T | undefined | Promise<T | undefined>): Promise<T> {
+  const end = Date.now() + 30_000;
+  while (Date.now() < end) {
+    const v = await found();
+    if (v !== undefined) return v;
     await new Promise((r) => setTimeout(r, 5));
   }
-  assert.fail(`git never started in pid ${pid}`);
+  assert.fail(what);
+}
+
+/** Until a child's own git is what's running in its pid: between fork and exec it is still this program. */
+async function untilGit(pid: number): Promise<void> {
+  await until(`git never started in pid ${pid}`, () => {
+    try {
+      return readFileSync(`/proc/${pid}/comm`, "utf8").trim() === "git" ? true : undefined;
+    } catch {
+      return undefined; // not there yet
+    }
+  });
 }
 
 test("what's running in a folder: this process's own git child doesn't hold it, a git it didn't start does", { timeout: 60_000, skip: process.platform !== "linux" }, async () => {
@@ -828,14 +845,8 @@ test("what's running in a folder: this process's own git child doesn't hold it, 
     // Started by git, not by this process: its parent is that git, whatever it's called.
     const wrapper = run(["-c", "alias.stay=!exec git cat-file --batch", "stay"], theirsIn);
     await untilGit(wrapper.pid!);
-    const theirs = await (async () => {
-      for (let i = 0; i < 400; i++) {
-        const found = (await scanProcesses()).find((p) => p.pid !== wrapper.pid && p.pid !== mine.pid && p.command === "git" && p.paths.some((x) => isWithin(x, canonical(theirsIn))));
-        if (found) return found;
-        await new Promise((r) => setTimeout(r, 5));
-      }
-      assert.fail("the git nobody here started never appeared");
-    })();
+    const theirs = await until("the git nobody here started never appeared", async () =>
+      (await scanProcesses()).find((p) => p.pid !== wrapper.pid && p.pid !== mine.pid && p.command === "git" && p.paths.some((x) => isWithin(x, canonical(theirsIn)))));
     await retirePass(depsOf(w, [], { t: w.start }, null));
     const report = reportOf(w);
     assert.equal(existsSync(mineIn), false, "its own git child didn't keep the folder");

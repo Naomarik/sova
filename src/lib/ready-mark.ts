@@ -14,7 +14,32 @@ export type ChatActivity = NonNullable<WorktreeReadiness["chat"]>;
 
 /** What the mark's lines read off a branch's reading: its mark, its Done, its one blocker, its chat's other work and
     its code's facts. */
-export type MarkReading = Pick<WorktreeReadiness, "state"> & Partial<Pick<WorktreeReadiness, "why" | "dirtyCount" | "landing" | "mark" | "done" | "notReady" | "chat" | "lastCheck">>;
+export type MarkReading = Pick<WorktreeReadiness, "state"> & Partial<Pick<WorktreeReadiness, "why" | "dirtyCount" | "landing" | "mark" | "done" | "notReady" | "chat" | "lastCheck" | "markHeld" | "caution">>;
+
+/** A marked branch something real still holds, and one whose docs Sova is trying: the chip's words, everywhere. */
+export const MARKED_HELD = "Marked done · can't land yet";
+export const CHECKING_DOCS = "Marked done · checking its docs";
+
+/** What holds a branch its chat marked done (§chat.worktrees/ready-to-land): the server's `markHeld`, set for every
+    known thing that holds a mark (its docs being tried among them); else an older server's `notReady` words beside a
+    mark. Undefined when nothing known holds it, or there is no mark: a marked branch Git can't read or count reads
+    today's words. */
+export function heldOf(r: MarkReading | undefined): NonNullable<WorktreeReadiness["markHeld"]> | undefined {
+  if (!r?.mark || r.landing || r.done) return undefined;
+  if (r.markHeld) return r.markHeld;
+  if (r.state === "merged" || r.state === "stale" || r.state === "removed") return undefined;
+  const why = r.notReady?.trim();
+  return why ? { kind: r.dirtyCount ? "uncommitted" : "check", why } : undefined;
+}
+
+/** A lowercase reason as a line of its own: "2 uncommitted files" → "2 uncommitted files.". */
+const asSentence = (s: string): string => {
+  const t = s.trim();
+  return t ? `${t[0]!.toUpperCase()}${t.slice(1)}${/[.!?]$/.test(t) ? "" : "."}` : t;
+};
+
+/** The chat's failing check reading where it no longer holds the branch: a caution line, never a state. */
+export const cautionLine = (r: Pick<MarkReading, "caution">): string | undefined => (r.caution?.trim() ? asSentence(r.caution) : undefined);
 
 /** The blocker when the chat hasn't marked the branch. */
 export const NOT_MARKED = "its chat hasn't marked it done";
@@ -47,6 +72,10 @@ export function codeLine(r: Pick<MarkReading, "dirtyCount" | "lastCheck">, ahead
     that. A conflict is never the reason: it never blocks Ready. */
 export function notReadyLine(r: MarkReading): string | undefined {
   if (r.landing?.state === "ready" || r.done) return undefined;
+  // Marked: never "Not ready". What holds it, said as its own line under "Marked done · can't land yet"; nothing more
+  // while its docs are tried (the chip says it).
+  const marked = heldOf(r);
+  if (marked) return marked.kind === "docs" ? undefined : asSentence(marked.why);
   const held = r.state === "in-progress" || r.state === "blocked" ? r.why?.trim() : undefined;
   const code = held && !/^conflicts with /i.test(held) ? held : undefined;
   const why = r.notReady?.trim() || code || (!r.mark ? NOT_MARKED : undefined);
@@ -71,8 +100,10 @@ export interface MarkLines {
   chat: string;
   unchecked?: string;
   code: string;
-  /** Not Ready: the one reason. */
+  /** Not Ready: the one reason; marked but held: what holds it ("2 uncommitted files."). */
   notReady?: string;
+  /** The chat's failing check reading that no longer holds the branch: a caution line, repeated in Land's confirm. */
+  caution?: string;
   /** The chat's other work, muted. */
   note?: string;
 }
@@ -81,5 +112,6 @@ export function markLines(r: MarkReading, ahead: number | undefined): MarkLines 
   const unchecked = uncheckedLine(r);
   const notReady = notReadyLine(r);
   const note = chatActivityNote(r.chat);
-  return { chat: chatLine(r), ...(unchecked ? { unchecked } : {}), code: codeLine(r, ahead), ...(notReady ? { notReady } : {}), ...(note ? { note } : {}) };
+  const caution = cautionLine(r);
+  return { chat: chatLine(r), ...(unchecked ? { unchecked } : {}), code: codeLine(r, ahead), ...(notReady ? { notReady } : {}), ...(caution ? { caution } : {}), ...(note ? { note } : {}) };
 }

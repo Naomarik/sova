@@ -66,6 +66,16 @@ export function MarkLinesView(props: { mark: MarkLines; class?: string }) {
   );
 }
 
+/** The chat's failing check reading where it no longer holds the branch (the queue's checks judge it): a caution, never
+    a state. The word says it; the hue only helps. */
+export function CautionLine(props: { text: string; class?: string }) {
+  return (
+    <p class={props.class ?? "list-meta wt-queue-reason"}>
+      <span class="text-warn">Caution:</span> {props.text}
+    </p>
+  );
+}
+
 /** Land and its ▾: Land asks first (onAsk opens the row's confirm); the ▾ holds Land Without Review (only with a
     review kit), which lands at once, and Land Without Its Specs…, which asks first. */
 export function LandSplit(props: {
@@ -121,7 +131,7 @@ export function LandSplit(props: {
 
 /** A row's confirm: it replaces the row's actions, right-aligned under the row. Its action takes focus when it opens;
     Escape is the same as its cancel, and never closes the dialog around it. */
-export function LandConfirmBox(props: { label: string; title: string; line: string; confirm: string; cancel: string; busy: boolean; onConfirm(): void; onCancel(): void; destructive?: boolean }) {
+export function LandConfirmBox(props: { label: string; title: string; line: string; confirm: string; cancel: string; busy: boolean; onConfirm(): void; onCancel(): void; destructive?: boolean; /** The chat's failing check reading, said again before the Land. */ caution?: string }) {
   let primary: HTMLButtonElement | undefined;
   onMount(() => primary?.focus());
   const onKey = (e: KeyboardEvent) => {
@@ -134,6 +144,7 @@ export function LandConfirmBox(props: { label: string; title: string; line: stri
     <div class="wt-queue-confirm" role="group" aria-label={props.label} on:keydown={onKey}>
       <p class="wt-queue-confirm-title">{props.title}</p>
       <p class="text-caption wt-queue-confirm-line">{props.line}</p>
+      <Show when={props.caution}>{(c) => <CautionLine text={c()} class="text-caption wt-queue-confirm-line" />}</Show>
       <div class="button-row wt-queue-confirm-act">
         {/* Destructive: focus starts on its cancel, and the action is outlined. */}
         <button type="button" class="button button-sm button-ghost" ref={(el) => { if (props.destructive) primary = el; }} onClick={() => props.onCancel()}>
@@ -182,7 +193,7 @@ export type LandConfirmKind = "land" | "specs" | "remove" | "discard";
 export type LandConfirm = ReturnType<typeof createLandConfirm>;
 
 /** The open confirm, if any, for a row whose Land runs `onLand`. */
-export function LandConfirms(props: { confirm: LandConfirm; branch: string; ahead?: number; target?: string; how?: LandHow; place?: string; drafts?: number; busy: boolean; onLand(o?: LandOptions): void; discard?: Discard; /** A setup branch whose head has no passing dry run: the line says it runs first (§app.project-setup/land-gate). */ firstLine?: string }) {
+export function LandConfirms(props: { confirm: LandConfirm; branch: string; ahead?: number; target?: string; how?: LandHow; place?: string; drafts?: number; busy: boolean; onLand(o?: LandOptions): void; discard?: Discard; /** A setup branch whose head has no passing dry run: the line says it runs first (§app.project-setup/land-gate). */ firstLine?: string; /** The chat's failing check reading: Land's confirm says it again. */ caution?: string }) {
   const words = () => {
     const w = landConfirmWords(props.branch, props.ahead, props.target, props.how, props.place, props.drafts);
     return props.firstLine ? { ...w, line: props.firstLine } : w;
@@ -196,6 +207,7 @@ export function LandConfirms(props: { confirm: LandConfirm; branch: string; ahea
           line={words().line}
           cancel="Not Yet"
           confirm={words().confirm}
+          caution={props.caution}
           busy={props.busy}
           onConfirm={() => {
             props.confirm.close(false);
@@ -418,6 +430,8 @@ export function WorktreeQueueRow(props: {
             </p>
           )}
         </Show>
+        {/* The chat's own failing check reading: a caution, never what holds it (the queue's checks judge it). */}
+        <Show when={row().mark?.caution}>{(c) => <CautionLine text={c()} />}</Show>
         <Show when={dry()}>
           {(d) => <DryRunLines dryRun={d()} target={target()} seeChecks={d().run && projectId() ? mergeRunHref(projectId()!, d().run!) : undefined} class="list-meta wt-queue-reason" />}
         </Show>
@@ -471,7 +485,7 @@ export function WorktreeQueueRow(props: {
         <Show when={discard.partial()}>{(m) => <p class="list-meta wt-queue-error" role="alert">{m()}</p>}</Show>
       </div>
       {/* A confirm replaces the row's actions while it is open. */}
-      <LandConfirms confirm={confirm} branch={w().branch} ahead={w().mergeStats?.ahead} target={w().mergeProject?.target} how={w().mergeProject?.how} place={placeOf(w())} drafts={onlyDrafts()} busy={busy()} onLand={doLand} discard={discard} firstLine={dry() && runsFirst(dry()) && !row().decision ? landFirstLine(dry()!.commit, dry()!.why) : undefined} />
+      <LandConfirms confirm={confirm} branch={w().branch} ahead={w().mergeStats?.ahead} target={w().mergeProject?.target} how={w().mergeProject?.how} place={placeOf(w())} drafts={onlyDrafts()} busy={busy()} onLand={doLand} discard={discard} caution={row().mark?.caution} firstLine={dry() && runsFirst(dry()) && !row().decision ? landFirstLine(dry()!.commit, dry()!.why) : undefined} />
       <Show when={confirm.ask() === "remove"}>
         <LandConfirmBox
           label={`Remove ${w().branch}`}

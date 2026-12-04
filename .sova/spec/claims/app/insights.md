@@ -1859,7 +1859,8 @@ chips and totals, its own Needs-you rule (below) and its paging.
   last, each with the project tab's count words (§design.copy-deck/project-sessions). Needs you
   and Working are the board's states above, and an archived row in neither lists under Archived,
   newest first. Any other row lists in the first that holds of Ready to land (a branch ready, in
-  line, checking or stuck in the queue), Landed (it has branches and none is still live: each
+  line, checking or stuck in the queue, or marked done by its chat and still held,
+  §chat.worktrees/marked-held), Landed (it has branches and none is still live: each
   landed, removed, or already in its target), Old (no activity for 7 days or more), else Idle: the
   project tab's rules, on the branches the session list reports. Sessions from projects with and
   without a merge queue share one group named Ready to land; each row's own words say "Ready to
@@ -1867,7 +1868,7 @@ chips and totals, its own Needs-you rule (below) and its paging.
   Each group is its own list, named by its name, and its name shows even when it is the only group
   with rows. Needs you's name and count are the needs-you amber (warn); no other group has a
   color. Within a group the last active comes first; in Ready to land, ready first, then checking,
-  in line by place, stuck. Names scroll with the rows; none is pinned.
+  in line by place, stuck, held. Names scroll with the rows; none is pinned.
 - **Landed.** Closed whenever the page opens, as one line, "Latest: {title} · landed {time}, and
   {n} more", with **Show Landed**, which opens it (the chevron beside its name closes it again);
   open, it lists its first 50, then its own **Show {n} More**.

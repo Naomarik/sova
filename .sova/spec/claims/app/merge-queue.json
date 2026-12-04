@@ -131,7 +131,9 @@
       "src/lib/merge-queue.test.ts",
       "server/merge-queue/typed-word.ts",
       "server/merge-queue/typed-check.ts",
-      "server/merge-queue/ingest-typed.test.ts"
+      "server/merge-queue/ingest-typed.test.ts",
+      "server/merge-queue/served.test.ts",
+      "server/merge-queue/queue-standing.test.ts"
     ]
   },
   "§app.merge-queue/blame": {
@@ -1830,9 +1832,9 @@
       "§chat.merge-queue/thread"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-11-29T00:28Z",
-      "source": "pi-session:c87ee21a-51ee-41ce-afd9-0fea2fb2ad3d#7cbfcb5b"
+      "by": "user",
+      "at": "2026-12-03T23:24Z",
+      "source": "pi-session:168a6e48-05af-44b9-bef9-82431af22a57#82e7a7e2"
     },
     "code": [
       "server/merge-queue/queue.ts",
@@ -1848,7 +1850,9 @@
       "server/merge-queue/thread.ts",
       "system-playbooks/merge-queue/references/fixes.md",
       "server/merge-queue/scenarios-review-kit.integration.test.ts",
-      "server/merge-queue/switch-off.ts"
+      "server/merge-queue/switch-off.ts",
+      "server/merge-queue/served.ts",
+      "server/merge-queue/served.test.ts"
     ]
   },
   "§app.merge-queue/strategies": {

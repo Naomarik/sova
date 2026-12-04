@@ -267,7 +267,9 @@
       "src/lib/merge-answers.ts",
       "src/components/EntryDecision.tsx",
       "src/components/LandingBar.tsx",
-      "src/lib/queue-switch.ts"
+      "src/lib/queue-switch.ts",
+      "src/lib/worktrees.ts",
+      "src/lib/ready-mark.ts"
     ]
   },
   "§design.copy-deck/merge-queue-chats": {
@@ -481,7 +483,11 @@
   "§design.copy-deck/project-sessions": {
     "kind": "note",
     "authority": "accepted",
-    "evidence": "reviewed"
+    "evidence": "reviewed",
+    "code": [
+      "src/lib/project-sessions.ts",
+      "src/components/SessionList.tsx"
+    ]
   },
   "§design.copy-deck/project-setup": {
     "kind": "note",

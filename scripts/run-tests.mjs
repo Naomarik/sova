@@ -127,7 +127,7 @@ import { affected, changedSince } from "./test-changed.mjs";
 import { GROUPS, groupOf, selectFiles } from "./test-groups.mjs";
 import { makeTestRoot, testRootBase } from "./test-temp-root.mjs";
 import { bunReport } from "./test-report.mjs";
-import { dropChatEnv, isTestSlice, matchesRecordsNothing, testEnv, testPath, testSliceName } from "./test-env.mjs";
+import { agentCpuFile, agentCpuLimitOn, dropChatEnv, isTestSlice, matchesRecordsNothing, testEnv, testPath, testSliceName } from "./test-env.mjs";
 import {
   contextHash, createTreeWatch, dropRuns, hitWording, lookup, newRunId, packagesHash, prune, record, reuseRefusal, runBy, sample,
   sourceOf, storeDir, systemdReachable, toolVersions, treeFingerprint,
@@ -135,6 +135,8 @@ import {
 
 // Started from inside a chat, the shell carries that chat process's own variables (SOVA_CHAT_UNIT, the session's ids):
 // a test would then act as that chat (an org engine refuses to open "in a chat process"). None reaches a test.
+// Its server's agents' CPU setting is found first, while SOVA_CHAT_STATE_ROOT still names that server's state root.
+const AGENT_CPU_FILE = agentCpuFile(process.env);
 dropChatEnv(process.env);
 
 const ROOT = path.join(import.meta.dirname, "..");
@@ -590,19 +592,21 @@ process.env.SOVA_TEST_SHARED_TMP ||= os.tmpdir();
 // own, never the live sova-chats.slice, and the slice is stopped when the run ends (its exit, which the
 // signal handlers reach too): a server stop leaves its chats running, by design, so nothing else would.
 // An outer run's test slice is kept (a run inside a test); any other inherited slice is not. Its name
-// (scripts/test-env.mjs testSliceName): a runner that itself runs inside sova.slice (a chat, a job, a
-// project service, the merge queue's checks) names it `sova-test_…`, which systemd nests in sova.slice,
-// so the chats its tests start stay under the agents' CPU limit with it; any other runner keeps
-// `sova_test_…` with no dash, at the top level, as systemd would otherwise start parents (sova.slice)
-// that stay behind.
+// (scripts/test-env.mjs testSliceName): while the agents' CPU limit is on (its server's agent-cpu.json), a
+// runner that itself runs inside sova.slice (a job, a project service, the merge queue's checks) names it
+// `sova-test_…`, which systemd nests in sova.slice, so the chats its tests start stay under the limit with
+// it; with the limit off, or outside sova.slice, it keeps `sova_test_…` with no dash, at the top level, as
+// systemd would otherwise start parents (sova.slice) that stay behind.
 if (!isTestSlice(process.env.SOVA_CHAT_SLICE)) {
+  const limitOn = agentCpuLimitOn(AGENT_CPU_FILE);
   let cgroup = null;
-  try {
-    cgroup = fs.readFileSync("/proc/self/cgroup", "utf8");
-  } catch {
-    // not Linux: the top-level name, which nothing starts anyway
-  }
-  const slice = testSliceName(cgroup, process.pid, randomBytes(3).toString("hex"));
+  if (limitOn)
+    try {
+      cgroup = fs.readFileSync("/proc/self/cgroup", "utf8");
+    } catch {
+      // not Linux: the top-level name, which nothing starts anyway
+    }
+  const slice = testSliceName(cgroup, process.pid, randomBytes(3).toString("hex"), limitOn);
   process.env.SOVA_CHAT_SLICE = slice;
   process.on("exit", () => {
     // No user manager (macOS, a container): nothing to stop.

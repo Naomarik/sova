@@ -76,18 +76,21 @@ test("hangs", { timeout: 120_000 }, async () => {
   }
 });
 
-test("a run's chat processes go into a slice of its own, never the live sova-chats.slice, and are stopped when the run ends", { timeout: 120_000 }, async (t) => {
+test("a run's chat processes go into a slice of its own, never the live sova-chats.slice, and are stopped when the run ends; nested in sova.slice only while the agents' CPU limit is on", { timeout: 120_000 }, async (t) => {
   const bun = process.versions.bun ? { path: process.execPath } : resolveBun();
   if (!("path" in bun)) return t.skip(`no Bun to run the runner on (${bun.missing})`);
   const systemd = spawnSync("systemctl", ["--user", "show-environment"], { stdio: "ignore" }).status === 0;
-  const out = join(base, "slice.json");
-  const unit = `sova_test_probe_${process.pid}_${Date.now()}.service`;
-  const probe = join(base, "slice.integration.test.ts");
-  // As a whole-server test would: the slice its chat host's supervisor takes. A unit is started there
-  // (never in the live slice) to stand for a chat process the test's server left running.
-  writeFileSync(
-    probe,
-    `import { execFileSync } from "node:child_process";
+  // The runner inherits this file's cgroup. No /proc (macOS): never inside sova.slice.
+  const inside = inAgentsSlice(existsSync("/proc/self/cgroup") ? readFileSync("/proc/self/cgroup", "utf8") : null);
+  for (const limitOn of [true, false]) {
+    const out = join(base, `slice-${limitOn}.json`);
+    const unit = `sova_test_probe_${process.pid}_${Date.now()}.service`;
+    const probe = join(base, `slice-${limitOn}.integration.test.ts`);
+    // As a whole-server test would: the slice its chat host's supervisor takes. A unit is started there
+    // (never in the live slice) to stand for a chat process the test's server left running.
+    writeFileSync(
+      probe,
+      `import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { test } from "node:test";
 const { CHAT_SLICE, supervisorConfig } = await import(${JSON.stringify(join(ROOT, "server", "chat-runtime", "supervisor.ts"))});
@@ -101,27 +104,32 @@ test("slice", () => {
   writeFileSync(${JSON.stringify(out)}, JSON.stringify({ slice, live: CHAT_SLICE, cgroup }));
 });
 `,
-  );
-  const env: NodeJS.ProcessEnv = { ...process.env, SOVA_BUN: bun.path };
-  delete env.SOVA_RUNTIME;
-  delete env.SOVA_CHAT_SLICE; // as from a shell: the run makes its own
-  try {
-    const r = spawnSync("node", [join(ROOT, "scripts", "run-tests.mjs"), "--runtime", "bun", probe], { cwd: ROOT, env, encoding: "utf8", timeout: 100_000 });
-    assert.equal(r.status, 0, `${r.stdout}\n${r.stderr}`);
-    const seen = JSON.parse(readFileSync(out, "utf8")) as { slice: string; live: string; cgroup: string | null };
-    assert.notEqual(seen.slice, seen.live, "never the live slice");
-    // The runner inherits this file's cgroup: inside sova.slice (a chat's, a check's) its slice nests there, so the
-    // chats its tests start stay under the agents' CPU limit; elsewhere it stays at the top level.
-    // No /proc (macOS): never inside sova.slice.
-    const nested = inAgentsSlice(existsSync("/proc/self/cgroup") ? readFileSync("/proc/self/cgroup", "utf8") : null);
-    assert.match(seen.slice, nested ? /^sova-test_\d+_[0-9a-f]+\.slice$/ : /^sova_test_\d+_[0-9a-f]+\.slice$/);
-    if (!systemd) return;
-    assert.ok(seen.cgroup?.endsWith(`/${nested ? `sova.slice/${seen.slice}` : seen.slice}/${unit}`), `the chat unit's ControlGroup: ${seen.cgroup}`);
-    if (!nested) assert.ok(!seen.cgroup?.includes("/sova.slice/"), seen.cgroup ?? "");
-    const state = spawnSync("systemctl", ["--user", "is-active", unit], { encoding: "utf8" }).stdout.trim();
-    assert.notEqual(state, "active", "the run's slice was stopped with the unit in it");
-  } finally {
-    if (systemd) spawnSync("systemctl", ["--user", "stop", unit], { stdio: "ignore" });
+    );
+    // The runner's server: an agent dir of this test's own, its saved setting on (4 cores) or off (no file).
+    const agentDir = join(base, `agent-${limitOn}`);
+    mkdirSync(join(agentDir, "sova"), { recursive: true });
+    if (limitOn) writeFileSync(join(agentDir, "sova", "agent-cpu.json"), JSON.stringify({ maxCores: 4 }));
+    const env: NodeJS.ProcessEnv = { ...process.env, SOVA_BUN: bun.path, PI_CODING_AGENT_DIR: agentDir };
+    delete env.SOVA_RUNTIME;
+    delete env.SOVA_CHAT_STATE_ROOT;
+    delete env.SOVA_CHAT_SLICE; // as from a shell: the run makes its own
+    try {
+      const r = spawnSync("node", [join(ROOT, "scripts", "run-tests.mjs"), "--runtime", "bun", probe], { cwd: ROOT, env, encoding: "utf8", timeout: 100_000 });
+      assert.equal(r.status, 0, `${r.stdout}\n${r.stderr}`);
+      const seen = JSON.parse(readFileSync(out, "utf8")) as { slice: string; live: string; cgroup: string | null };
+      assert.notEqual(seen.slice, seen.live, "never the live slice");
+      // Inside sova.slice (a job's, a check's) with the limit on, its slice nests there, so the chats its tests start
+      // stay under the limit; with the limit off, or elsewhere, it stays at the top level, as before the limit.
+      const nested = limitOn && inside;
+      assert.match(seen.slice, nested ? /^sova-test_\d+_[0-9a-f]+\.slice$/ : /^sova_test_\d+_[0-9a-f]+\.slice$/, `limit ${limitOn ? "on" : "off"}`);
+      if (!systemd) continue;
+      assert.ok(seen.cgroup?.endsWith(`/${nested ? `sova.slice/${seen.slice}` : seen.slice}/${unit}`), `the chat unit's ControlGroup: ${seen.cgroup}`);
+      if (!nested) assert.ok(!seen.cgroup?.includes("/sova.slice/"), seen.cgroup ?? "");
+      const state = spawnSync("systemctl", ["--user", "is-active", unit], { encoding: "utf8" }).stdout.trim();
+      assert.notEqual(state, "active", "the run's slice was stopped with the unit in it");
+    } finally {
+      if (systemd) spawnSync("systemctl", ["--user", "stop", unit], { stdio: "ignore" });
+    }
   }
 });
 

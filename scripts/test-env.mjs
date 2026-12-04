@@ -2,6 +2,10 @@
 // often started from inside a Sova chat). Builtins only; scripts/run-tests.mjs applies it to its own environment
 // before anything else, so every test child, on either runtime, starts without them.
 
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
 /** Exact names: server/chat-runtime/supervisor.ts CHAT_PROCESS_ENV (server/test-env.test.ts holds them equal), a pi
  *  session's own, and a team member's. */
 export const CHAT_ENV = [
@@ -34,8 +38,8 @@ export const CHAT_ENV = [
 
 /** A test run's own chat slice (scripts/run-tests.mjs): `sova_test_<pid>_<hex>.slice`, at the top of the user manager,
  *  or `sova-test_<pid>_<hex>.slice`, which systemd nests in `sova.slice` (a dash is a level), for a run that itself runs
- *  inside `sova.slice` (a chat's, a job's, a project service's, the merge queue's checks): its test chats then stay
- *  under the agents' CPU limit with it. */
+ *  inside `sova.slice` (a job's, a project service's, the merge queue's checks) while the agents' CPU limit is on: its
+ *  test chats then stay under the limit with it. */
 export const isTestSlice = (name) => /^sova[-_]test_[A-Za-z0-9_]+\.slice$/.test(name ?? "");
 
 /** Whether `/proc/self/cgroup`'s text puts this process inside `sova.slice` (its unified `0::` line has that part). */
@@ -44,8 +48,30 @@ export function inAgentsSlice(cgroup) {
   return !!line && line.slice(3).trim().split("/").includes("sova.slice");
 }
 
-/** The name of a test run's own chat slice, for the runner's pid, a random hex tag and its own cgroup's text. */
-export const testSliceName = (cgroup, pid, hex) => `${inAgentsSlice(cgroup) ? "sova-test" : "sova_test"}_${pid}_${hex}.slice`;
+/** The agents' CPU setting's file (server/agent-cpu.ts agentCpuPath) of the server that started this process, found as
+ *  server/state-root.ts chatStateRoot finds its state root: SOVA_CHAT_STATE_ROOT (every chat process gets it), else
+ *  `<agent dir>/sova`, the agent dir being PI_CODING_AGENT_DIR (a leading ~ expanded) or ~/.pi/agent. */
+export function agentCpuFile(env = process.env, home = os.homedir()) {
+  if (env.SOVA_CHAT_STATE_ROOT) return path.join(env.SOVA_CHAT_STATE_ROOT, "agent-cpu.json");
+  const dir = env.PI_CODING_AGENT_DIR;
+  const agent = !dir ? path.join(home, ".pi", "agent") : dir === "~" ? home : dir.startsWith("~/") ? path.join(home, dir.slice(2)) : dir;
+  return path.join(agent, "sova", "agent-cpu.json");
+}
+
+/** Whether that file says the agents' CPU limit is on: a whole `maxCores` of at least 1, as AgentCpu.saved() reads it.
+ *  No file, an unreadable one or anything else: off. */
+export function agentCpuLimitOn(file, read = (f) => fs.readFileSync(f, "utf8")) {
+  try {
+    const v = JSON.parse(read(file))?.maxCores;
+    return Number.isInteger(v) && v >= 1;
+  } catch {
+    return false;
+  }
+}
+
+/** The name of a test run's own chat slice, for the runner's pid, a random hex tag, its own cgroup's text and whether the
+ *  agents' CPU limit is on: nested in sova.slice only when both hold, so with the limit off a run is placed as before it. */
+export const testSliceName = (cgroup, pid, hex, limitOn) => `${limitOn && inAgentsSlice(cgroup) ? "sova-test" : "sova_test"}_${pid}_${hex}.slice`;
 
 /** A test runner's own SOVA_CHAT_* variables, which it sets for its children and so keeps: its slice (only one of a
  *  test run's own) and the code generation it pins. */

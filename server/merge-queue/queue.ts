@@ -69,6 +69,7 @@ import { canLand, checkoutOf, dirtyWhy, firstParents, landTip, pushTip } from ".
 import { copyDraftForRun, recordLandedDrafts } from "./landed-drafts";
 import { ownDrafts } from "../../pi-config/extensions/worktrees/own-drafts.ts";
 import { type GitEnvRun, type SetAside, setAsideDrafts } from "../../pi-config/extensions/worktrees/set-aside.ts";
+import { editedOldDrafts } from "./drafts-out";
 import { allowedKeys, allowFileOf, allowMatches, factsOf, hitLines, namesListEmpty, openHits, scanPlanned } from "./names-step";
 import { scanPublication, thingsThatLook } from "./publish-scan";
 import { type MergeNoticeKind, nothingToLandWords } from "./notices";
@@ -5630,6 +5631,8 @@ export class ProjectQueue {
           this.reviewEvent(e, { kind: "landed" });
           delete e.reason;
           e.landed = { sha: r.sha, from: run?.base ?? from ?? "", at: this.iso(), pushed: "pushed", via: "host" };
+          const leftOut = run?.base ? await this.oldDraftsLeftOut(run.base, e.commit) : [];
+          if (leftOut.length) e.landed.draftsLeftOut = leftOut;
           this.save();
           this.log(`${e.branch}: request #${e.request.number} merged on the host at ${r.sha.slice(0, 7)}`);
           this.deps.notify?.("landed", e, { ...(run ? { run } : {}), root: this.root });
@@ -5707,6 +5710,8 @@ export class ProjectQueue {
     this.reviewEvent(e, { kind: "landed" });
     delete e.reason;
     e.landed = { sha: tip, from: run.base, at: this.iso(), pushed: "pending" };
+    const leftOut = await this.oldDraftsLeftOut(run.base, e.commit);
+    if (leftOut.length) e.landed.draftsLeftOut = leftOut;
     // Landed as one commit (merge.squash): the pinned commit isn't on the target, so its pin is kept past the entry,
     // as a host's squash is (§chat.worktrees/nothing-left).
     if (tip !== e.commit && !(await isAncestor(this.git, this.root, e.commit, tip))) {
@@ -5742,6 +5747,19 @@ export class ProjectQueue {
     delete pins[branch];
     pins[branch] = [commit, ...had.filter((c) => c !== commit)].slice(0, 8);
     for (const k of Object.keys(pins).slice(0, Math.max(0, Object.keys(pins).length - 500))) delete pins[k];
+  }
+
+  /**
+   * The old drafts of the target at `base` that the branch edits at `commit`: every landing leaves that edit out (al_1
+   * q8), and its card names them. A project without a spec reads no git. Never throws (none, said in the log).
+   */
+  private async oldDraftsLeftOut(base: string, commit: string): Promise<string[]> {
+    if (!existsSync(join(this.root, ".sova", "spec"))) return [];
+    const run = (args: string[], cwd: string) => this.git(args, cwd).then((r) => ({ code: r.code, out: r.stdout }));
+    return editedOldDrafts(run, this.root, { base, commit }).catch((err: unknown) => {
+      this.log(`old spec drafts the branch edits couldn't be read: ${err instanceof Error ? err.message : String(err)}`);
+      return [];
+    });
   }
 
   /** The drafts a landing made official stay in the branch folder, marked landed (§chat.worktrees/readiness). */

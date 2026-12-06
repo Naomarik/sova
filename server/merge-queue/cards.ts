@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
+  draftsLeftOutWords,
   type BranchPlace,
   type MergeCard,
   type MergeCardFailure,
@@ -665,6 +666,8 @@ export function lineText(kind: "landed" | "drafts-changed", e: MergeEntry, card?
   const notes = reviewNotesLine(e.review);
   if (notes) parts.push(notes);
   if (e.landed?.pushed === "not-pushed" && e.landed.pushWhy) parts.push(`Not pushed: ${e.landed.pushWhy}.`);
+  const leftOut = draftsLeftOutWords(e.landed?.draftsLeftOut);
+  if (leftOut) parts.push(leftOut);
   return parts.join(" ");
 }
 

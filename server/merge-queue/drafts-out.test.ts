@@ -115,31 +115,24 @@ describe("the target's drafts folder, whatever the branch did (drafts-out.ts)", 
 });
 
 describe("what a request or push publishes (publish.ts pushedWithoutDrafts)", () => {
-  test("the pushed commit leaves the branch's drafts out; a retry after it went out reuses it; Land Again's adds on top of it (a fast-forward)", async () => {
+  test("the head itself, never a host-only copy: one still carrying its own drafts or editing an old one is refused; one that removes an old one is pushed as it is", async () => {
     const root = repo();
-    const origin = `${root}-origin.git`;
-    roots.push(origin);
-    sh(dirname(root), "init", "-q", "--bare", origin);
-    sh(root, "remote", "add", "origin", origin);
-    const base = commit(root, { "a.txt": "a\n", [`${D}/old/spec/x.md`]: "old\n" }, "base");
+    const base = commit(root, { "a.txt": "a\n", [`${D}/old/spec/x.md`]: "old\n", [`${D}/gone/spec/z.md`]: "gone\n" }, "base");
     sh(root, "checkout", "-q", "-b", "feat");
-    const head = commit(root, { [`${D}/mine/spec/y.md`]: "mine\n", "b.txt": "b\n" }, "work");
     const git = async (args: string[], cwd: string, opts?: { env?: NodeJS.ProcessEnv }) => {
       const r = spawnSync("git", args, { cwd, encoding: "utf8", env: { ...ENV, ...opts?.env } });
       return { code: r.status ?? 1, stdout: r.stdout, stderr: r.stderr };
     };
-    const first = await pushedWithoutDrafts(git, root, { branch: "feat", head, base });
-    assert.ok("sha" in first);
-    assert.equal(tree(root, first.sha), tree(root, base), "the target's drafts, not the branch's");
-    assert.equal(sh(root, "rev-parse", `${first.sha}^1`), head);
-    sh(root, "push", "-q", "origin", `${first.sha}:refs/heads/feat`);
-    const again = await pushedWithoutDrafts(git, root, { branch: "feat", head, base });
-    assert.deepEqual(again, first, "a retry after the push: the same commit, nothing new");
-    const next = commit(root, { "c.txt": "c\n" }, "more work");
-    const second = await pushedWithoutDrafts(git, root, { branch: "feat", head: next, base });
-    assert.ok("sha" in second);
-    assert.equal(sh(root, "rev-list", "--parents", "-n", "1", second.sha).split(" ").slice(1).join(" "), `${next} ${first.sha}`, "on top of the earlier push");
-    assert.equal(tree(root, second.sha), tree(root, base));
+    const carrying = commit(root, { [`${D}/mine/spec/y.md`]: "mine\n", "b.txt": "b\n" }, "work");
+    const refused = await pushedWithoutDrafts(git, root, { branch: "feat", head: carrying, base, target: "master" });
+    assert.ok("why" in refused && /still carries its spec drafts in git \(mine\)/.test(refused.why), JSON.stringify(refused));
+    const aside = commit(root, {}, "Spec drafts set aside for landing: mine", [`${D}/mine`]);
+    assert.deepEqual(await pushedWithoutDrafts(git, root, { branch: "feat", head: aside, base, target: "master" }), { sha: aside }, "set aside: the head itself");
+    const removed = commit(root, {}, "drop an old draft", [`${D}/gone`]);
+    assert.deepEqual(await pushedWithoutDrafts(git, root, { branch: "feat", head: removed, base, target: "master" }), { sha: removed }, "an old draft's removal is pushed, and lands");
+    const edited = commit(root, { [`${D}/old/spec/x.md`]: "edited\n" }, "edit an old draft");
+    const no = await pushedWithoutDrafts(git, root, { branch: "feat", head: edited, base, target: "master" });
+    assert.ok("why" in no && /old spec draft master already has \(old\)/.test(no.why), JSON.stringify(no));
   });
 
   test("a branch whose drafts are the target's (every project without a spec) publishes its own head, whatever the remote: pushBranch then refuses in its own words", async () => {

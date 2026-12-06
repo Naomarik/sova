@@ -38,7 +38,7 @@ import { dropReviewCopy, makeScratchCopy, REVIEW_FIX_REFS } from "./scratch";
 import { realGit } from "./guard";
 import { removeReviewChange, reviewChangeDir, writeReviewChange } from "./review-change";
 import { conflictsBetween } from "./conflicts";
-import { draftsNeutral, gitPath, keepTargetDrafts } from "./drafts-out";
+import { draftsNeutral, gitPath, keepTargetDrafts, removedDrafts } from "./drafts-out";
 import { nonDraftConflicts, ownDrafts as sharedOwnDrafts } from "../../pi-config/extensions/worktrees/own-drafts.ts";
 import { factsOf, runScan, SCAN_STEP_ID, SCAN_STEP_LABEL, scanDetail, scanResultOf } from "./names-step";
 import type { ScanResult } from "./publish-scan";
@@ -370,9 +370,21 @@ async function runOnce(input: RunInput, hooks: RunHooks, deps: RunDeps): Promise
   // 2. merge
   const ms = steps.start("merge", "merge", input.resolution ? "Take the conflict resolution" : `Merge ${short(commit)} onto ${target}`);
   const ident = await identityEnv(copy);
+  // Old drafts of the target the branch removes: their removal lands, nothing else of its drafts does (al_1 q8).
+  let removed: string[] = [];
+  // The copy is at the target's head here: a target with no drafts folder has no old draft to remove (no git read).
+  if (!input.entry.release && existsSync(join(copy, ".sova", "spec", "drafts"))) {
+    try {
+      removed = await removedDrafts(draftsGit(ms.log, locks), copy, { base, commit });
+    } catch (err) {
+      const why = err instanceof Error ? err.message : String(err);
+      return (ms.end("failed", { detail: why }), out({ verdict: "machine", why, copy }));
+    }
+    if (removed.length) ms.log(`old spec drafts the branch removes, removed with it: ${removed.join(", ")}\n`);
+  }
   let mergeSha: string;
   if (input.resolution) {
-    const r = await takeResolution(copy, base, input.resolution, ms.log, ident, signal, locks);
+    const r = await takeResolution(copy, base, input.resolution, ms.log, ident, signal, locks, removed);
     if ("conflict" in r) return (ms.end("failed", { detail: `conflicts in ${r.conflict.length} file(s)` }), out({ verdict: "conflict", why: `the resolution conflicts with ${target} in ${r.conflict.join(", ")}`, conflict: { files: r.conflict }, copy }));
     if ("error" in r) return signal.aborted ? (ms.end("failed", { detail: "aborted" }), voided("aborted")) : (ms.end("failed", { detail: r.error }), out({ verdict: "machine", why: r.error, copy }));
     mergeSha = r.sha;
@@ -419,7 +431,7 @@ async function runOnce(input: RunInput, hooks: RunHooks, deps: RunDeps): Promise
         return out({ verdict: "machine", why: `git merge failed: ${tail(m.out)}`, copy });
       }
       try {
-        await keepTargetDrafts(draftsGit(ms.log, locks), copy, base);
+        await keepTargetDrafts(draftsGit(ms.log, locks), copy, base, removed);
       } catch (err) {
         await gitProc(copy, ["merge", "--abort"], { log: ms.log });
         const why = err instanceof Error ? err.message : String(err);
@@ -441,7 +453,7 @@ async function runOnce(input: RunInput, hooks: RunHooks, deps: RunDeps): Promise
   // resolution, keeps the target's drafts folder exactly. Before the checks, so what is tested is what lands. Never a
   // release's commit (its tag names that commit).
   if (mergeSha !== base && !input.entry.release) {
-    const kept = await leaveDraftsOut(copy, base, ident, ms.log, locks);
+    const kept = await leaveDraftsOut(copy, base, ident, ms.log, locks, removed);
     if ("error" in kept) return (ms.end("failed", { detail: kept.error }), out({ verdict: "machine", why: kept.error, copy }));
     mergeSha = kept.sha;
   }
@@ -1372,7 +1384,7 @@ async function squashOnto(copy: string, base: string, of: string, message: strin
   return { sha };
 }
 
-async function takeResolution(copy: string, base: string, resolution: string, log: (s: string) => void, env: Record<string, string>, signal: AbortSignal, locks: CopyLockOpts): Promise<{ sha: string } | { conflict: string[] } | { error: string }> {
+async function takeResolution(copy: string, base: string, resolution: string, log: (s: string) => void, env: Record<string, string>, signal: AbortSignal, locks: CopyLockOpts, removed: readonly string[] = []): Promise<{ sha: string } | { conflict: string[] } | { error: string }> {
   const first = (await gitProc(copy, ["rev-parse", "--verify", "-q", `${resolution}^1`])).out.trim();
   const co = await copyGit(copy, ["checkout", "--detach", "--force", resolution], { log, signal, locks });
   if (co.code !== 0) return { error: co.locked?.why ?? `the resolution ${short(resolution)} can't be checked out: ${tail(co.out)}` };
@@ -1387,7 +1399,7 @@ async function takeResolution(copy: string, base: string, resolution: string, lo
       // Drafts alone: they stay the target's (drafts-out.ts), and the merge of the target's head is committed as is.
       let settled: { sha: string } | { error: string };
       try {
-        await keepTargetDrafts(draftsGit(log, locks), copy, base);
+        await keepTargetDrafts(draftsGit(log, locks), copy, base, removed);
         settled = await concludeMerge(copy, base, env, log, locks);
       } catch (err) {
         settled = { error: err instanceof Error ? err.message : String(err) };
@@ -1403,7 +1415,7 @@ async function takeResolution(copy: string, base: string, resolution: string, lo
 
 /** git for drafts-out.ts in the copy: a read (whose failure is an answer, never a lock's) by itself; a write as every
  *  copy step is (copyGit: a leftover lock it meets is judged and said in the step's log). */
-const READS = new Set(["rev-parse", "merge-base", "diff", "cat-file", "log"]);
+const READS = new Set(["rev-parse", "merge-base", "diff", "cat-file", "log", "ls-tree", "ls-files"]);
 const draftsGit = (log: (s: string) => void, locks: CopyLockOpts) => async (args: string[], cwd: string, env?: Record<string, string>) => {
   if (READS.has(args[0] ?? "")) {
     const r = await gitProc(cwd, args, env ? { env } : {});
@@ -1430,9 +1442,9 @@ async function concludeMerge(copy: string, commit: string, env: Record<string, s
 
 /** The copy's HEAD (the merge, or the thread's resolution) with the branch's spec drafts left out (drafts-out.ts):
  *  amended when it carried any, else as it is. */
-async function leaveDraftsOut(copy: string, base: string, env: Record<string, string>, log: (s: string) => void, locks: CopyLockOpts): Promise<{ sha: string } | { error: string }> {
+async function leaveDraftsOut(copy: string, base: string, env: Record<string, string>, log: (s: string) => void, locks: CopyLockOpts, removed: readonly string[] = []): Promise<{ sha: string } | { error: string }> {
   try {
-    if (await keepTargetDrafts(draftsGit(log, locks), copy, base)) {
+    if (await keepTargetDrafts(draftsGit(log, locks), copy, base, removed)) {
       log("the branch's spec drafts are left out: the target's drafts folder stays as it is\n");
       const c = await copyGit(copy, [...NO_BACKGROUND_CLEANUP, "commit", "--amend", "--no-edit", "--no-verify", "--allow-empty", "--quiet"], { env, log, locks });
       if (c.code !== 0) return { error: c.locked?.why ?? `leaving the branch's spec drafts out failed: ${tail(c.out)}` };

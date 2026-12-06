@@ -5,7 +5,7 @@ import type { MergeAnswer, MergeCard, MergeCardRevision, ReviewFinding } from ".
 import type { TopicBatchInfo } from "../../shared/topic-message";
 import { branchInPlace, type BranchPlaceRow } from "./branch-place";
 import { reviewFoundWords } from "./merge-review-card";
-import { newerWords, ordinal } from "../../shared/merge-queue";
+import { draftsLeftOutWords, newerWords, ordinal } from "../../shared/merge-queue";
 import type { CardInfo } from "../../shared/transcript-cards";
 import { mins, notesOf, sentence, short } from "./merge-queue";
 import { isRequestState, requestChip } from "./merge-queue-requests";
@@ -100,6 +100,11 @@ export function notPushed(c: Pick<MergeCard, "state" | "landed">): string | null
   if (/^push(ed)?\b/i.test(why)) return sentence(why);
   const tail = why.charAt(0).toLowerCase() + why.slice(1);
   return `Not pushed: ${/[.!?…]$/.test(tail) ? tail : `${tail}.`}`;
+}
+
+/** "Its change to <names> was left out: …" on a landed card whose branch edited old drafts of the target (al_1 q8). */
+export function cardDraftsLeftOut(c: Pick<MergeCard, "state" | "landed">): string | null {
+  return c.state === "landed" ? draftsLeftOutWords(c.landed?.draftsLeftOut) : null;
 }
 
 /** "1 newer commit not included", on a landed card (Land Again beside it). Nowhere else: while the chat fixes it,

@@ -446,7 +446,7 @@ export interface MergeEntry {
   notes: MergeNote[];
   /** landed: where master went. `via` "host": the host merged the request (`sha` is the host's commit, which may be a
    *  squash or rebase of what Sova checked). */
-  landed?: { sha: string; from: string; at: string; pushed: PushState; pushWhy?: string; via?: "host"; /** Landed as one commit (merge.squash): the pinned commit itself isn't on the target. */ oneCommit?: true };
+  landed?: { sha: string; from: string; at: string; pushed: PushState; pushWhy?: string; via?: "host"; /** Landed as one commit (merge.squash): the pinned commit itself isn't on the target. */ oneCommit?: true; /** Old spec drafts of the target the branch edited: the edit was left out (al_1 q8). */ draftsLeftOut?: string[] };
   /** Landing by request or by push (approval.how not local): what was published, and the host's request. */
   request?: MergeRequestInfo;
   /** Estimates (ms): when it should start from now, and how long its run takes. */
@@ -1835,3 +1835,8 @@ export interface MergeThreadAsk {
   onTab?: true;
   answered?: { at: string; by: "chat" | "operator"; session?: string };
 }
+
+/** A landing's words for the old spec drafts whose change by the branch was left out (al_1 q8): the landing card's
+ *  line, the chat's landed line and the worktree merge's result say the same. null when none. */
+export const draftsLeftOutWords = (names: readonly string[] | undefined): string | null =>
+  names?.length ? `Its change to ${names.join(", ")} was left out: old drafts on main are only changed there.` : null;

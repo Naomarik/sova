@@ -1,7 +1,9 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DRAFTS_DIR } from "../../pi-config/extensions/worktrees/own-drafts.ts";
-import { draftsToSetAside, type GitEnvRun, SET_ASIDE_SUBJECT, setAsideDrafts, trackedDraftFolders } from "../../pi-config/extensions/worktrees/set-aside.ts";
+import { draftsToSetAside, type GitEnvRun, SET_ASIDE_SUBJECT, setAsideDrafts } from "../../pi-config/extensions/worktrees/set-aside.ts";
+import { editedOldDrafts } from "./drafts-out";
 import { NO_BACKGROUND_CLEANUP, noBackgroundCleanupEnv } from "../git-no-background";
 import { countBetween, type Git, isAncestor, revParse, statusArgs, worktreesOf } from "./guard";
 import { firstParents, landTip } from "./land";
@@ -50,8 +52,11 @@ const trailerOf = (runId: string) => `Sova-Spec-Landing: merge-queue ${runId}`;
 export async function promoteDocs(git: Git, root: string, o: { branch: string; commit: string; mergeSha: string; tip: string; runId: string; worktree?: string | undefined; base?: string | undefined }): Promise<PromoteResult> {
   const now = await revParse(git, root, `refs/heads/${o.branch}`);
   if (!now) return { kind: "refused", why: `no branch ${o.branch} any more` };
-  // `at`: the approved commit, or the set-aside commit made on it for this publication (a retry finds it there).
-  let at = now !== o.commit && (await setAsideOn(git, root, now, o.commit)) ? now : o.commit;
+  // `at`: the approved commit, or what Sova prepared on it for this publication (its drafts set aside, old drafts left
+  // as the target has them): a retry finds it there.
+  let at = now !== o.commit && (await preparedOn(git, root, now, o.commit)) ? now : o.commit;
+  // The branch's head as this call leaves it: `now`, or what it prepared on it.
+  let head = now;
   const wt = o.worktree ?? (await worktreesOf(git, root)).find((w) => w.branch === o.branch && w.path !== root)?.path;
   // The safety net (al_1 a15): the approved commit still carries the branch's own drafts in git (Land couldn't set them
   // aside: a commit below the tip, a busy folder). Set aside now, in the chat's folder, before anything is published.
@@ -63,16 +68,37 @@ export async function promoteDocs(git: Git, root: string, o: { branch: string; c
       if (quiet) return quiet;
       const s = await setAsideDrafts(run, wt, { target: o.base, expect: o.commit });
       if (s.kind === "busy") return { kind: "wait", why: s.why };
-      if (s.kind === "set-aside") at = s.commit;
+      if (s.kind === "set-aside") head = at = s.commit;
     }
   }
-  // The branch now: re-read only after a set-aside made here moved it.
-  const cur = at === o.commit || at === now ? now : await revParse(git, root, `refs/heads/${o.branch}`);
+  // An old draft of the target the branch edited (al_1 q8): the edit never lands, so what is pushed has the target's
+  // version, in the docs commit or, with no docs, in a commit of its own; the chat's folder then shows the target's
+  // version too (the edit stays in the branch's history). The landing card names it. Removals are pushed as they are.
+  let edited: string[] = [];
+  if (o.base && at === head && existsSync(join(wt ?? root, ".sova", "spec"))) {
+    edited = await editedOldDrafts((args, cwd) => git(args, cwd).then((r) => ({ code: r.code, out: r.stdout })), root, { base: o.base, commit: at }).catch(() => []);
+    if (edited.length && o.tip === o.mergeSha) {
+      if (wt) {
+        const quiet = await folderQuiet(git, wt, o.branch);
+        if (quiet) return quiet;
+      }
+      const tree = await withTargetDrafts(git, root, `${at}^{tree}`, o.base, edited);
+      if ("why" in tree) return { kind: "refused", why: tree.why };
+      const c = await git(["commit-tree", tree.tree, "-p", at, "-m", `${OLD_DRAFTS_SUBJECT}: ${edited.join(", ")}`, "-m", "Old spec drafts on the main branch are only changed there: the branch's change to them doesn't land."], root, { env: await whoOf(git, root, at) });
+      const made = c.stdout.trim();
+      if (c.code !== 0 || !made) return { kind: "refused", why: `leaving ${edited.join(", ")} as the target has them failed: ${firstLine(c.stderr)}` };
+      const moved = await moveBranch(git, root, o.branch, wt, made, at);
+      if (moved) return moved;
+      head = at = made;
+      edited = [];
+    }
+  }
+  const cur = head;
   if (o.tip === o.mergeSha) return cur && (cur === at || (await isAncestor(git, root, at, cur))) ? { kind: "none", head: at } : { kind: "refused", why: `${o.branch} no longer holds the approved commit ${o.commit.slice(0, 7)}` };
   if (cur !== at) {
     const parent = cur ? await revParse(git, root, `${cur}^`) : null;
     const msg = cur ? (await git(["log", "-1", "--format=%B", cur], root)).stdout : "";
-    if (cur && (parent === o.commit || (parent && (await setAsideOn(git, root, parent, o.commit)))) && msg.includes(trailerOf(o.runId))) return { kind: "made", head: cur };
+    if (cur && (parent === o.commit || (parent && (await preparedOn(git, root, parent, o.commit)))) && msg.includes(trailerOf(o.runId))) return { kind: "made", head: cur };
     return { kind: "refused", why: `${o.branch} moved past the approved commit ${o.commit.slice(0, 7)} (now ${(cur ?? now).slice(0, 7)}): Land Again to include the newer commits` };
   }
   if (wt) {
@@ -80,8 +106,13 @@ export async function promoteDocs(git: Git, root: string, o: { branch: string; c
     if (quiet) return quiet;
   }
   const mt = await git(["merge-tree", "--write-tree", "--no-messages", `--merge-base=${o.mergeSha}`, at, o.tip], root);
-  const tree = mt.stdout.split("\n")[0]?.trim() ?? "";
+  let tree = mt.stdout.split("\n")[0]?.trim() ?? "";
   if (mt.code !== 0 || !/^[0-9a-f]{40,64}$/.test(tree)) return { kind: "refused", why: `the spec docs made in the merge copy don't apply cleanly to ${o.branch} itself${mt.code === 1 ? " (they conflict with it)" : `: ${firstLine(mt.stderr)}`}` };
+  if (edited.length && o.base) {
+    const t = await withTargetDrafts(git, root, tree, o.base, edited);
+    if ("why" in t) return { kind: "refused", why: t.why };
+    tree = t.tree;
+  }
   const meta = await git(["log", "-1", "--format=%an%x00%ae%x00%aI%x00%cn%x00%ce", o.tip], root);
   const [an, ae, ad, cn, ce] = meta.stdout.trim().split("\0");
   const message = (await git(["log", "-1", "--format=%B", o.tip], root)).stdout;
@@ -103,10 +134,60 @@ export async function promoteDocs(git: Git, root: string, o: { branch: string; c
   return (await revParse(git, root, `refs/heads/${o.branch}`)) === docs ? { kind: "made", head: docs } : { kind: "wait", why: `${o.branch} moved while its spec docs commit was made` };
 }
 
-/** Whether `c` is a set-aside commit (worktrees/set-aside.ts) made right on `of`. */
-async function setAsideOn(git: Git, root: string, c: string, of: string): Promise<boolean> {
-  if ((await revParse(git, root, `${c}^`)) !== of) return false;
-  return (await git(["log", "-1", "--format=%s", c], root)).stdout.trim().startsWith(`${SET_ASIDE_SUBJECT}:`);
+/** The subject of the commit that leaves old drafts as the target has them on a pushed branch (al_1 q8). */
+export const OLD_DRAFTS_SUBJECT = "Old spec drafts left as the main branch has them";
+
+/** Whether `c` is what Sova prepared on `of` for a publication: a set-aside commit (worktrees/set-aside.ts), an old
+ *  drafts commit, or one on the other. */
+async function preparedOn(git: Git, root: string, c: string, of: string): Promise<boolean> {
+  let at = c;
+  for (let i = 0; i < 2; i++) {
+    const subject = (await git(["log", "-1", "--format=%s", at], root)).stdout.trim();
+    if (!subject.startsWith(`${SET_ASIDE_SUBJECT}:`) && !subject.startsWith(`${OLD_DRAFTS_SUBJECT}:`)) return false;
+    const parent = await revParse(git, root, `${at}^`);
+    if (!parent) return false;
+    if (parent === of) return true;
+    at = parent;
+  }
+  return false;
+}
+
+/** `tree` with the draft folders `names` as `base` has them, made in a private index. */
+async function withTargetDrafts(git: Git, root: string, tree: string, base: string, names: readonly string[]): Promise<{ tree: string } | { why: string }> {
+  const tmp = mkdtempSync(join(tmpdir(), "sova-old-drafts-"));
+  try {
+    const env = { ...process.env, GIT_INDEX_FILE: join(tmp, "index") };
+    const step = async (args: string[]) => {
+      const r = await git(args, root, { env });
+      if (r.code !== 0) throw new Error(`git ${args[0]}: ${firstLine(r.stderr || r.stdout)}`);
+      return r.stdout.trim();
+    };
+    await step(["read-tree", tree]);
+    await step(["rm", "-r", "-q", "-f", "--cached", "--ignore-unmatch", "--", ...names.map((n) => `${DRAFTS_DIR}/${n}`)]);
+    for (const n of names) await step(["read-tree", `--prefix=${DRAFTS_DIR}/${n}/`, `${base}:${DRAFTS_DIR}/${n}`]);
+    return { tree: await step(["write-tree"]) };
+  } catch (err) {
+    return { why: `leaving ${names.join(", ")} as the target has them failed: ${err instanceof Error ? err.message : String(err)}` };
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
+/** The author and committer of `rev`, for a commit Sova makes on the branch in its name. */
+async function whoOf(git: Git, root: string, rev: string): Promise<NodeJS.ProcessEnv> {
+  const [an, ae, cn, ce] = (await git(["log", "-1", "--format=%an%x00%ae%x00%cn%x00%ce", rev], root)).stdout.trim().split("\0");
+  return { ...process.env, ...(an ? { GIT_AUTHOR_NAME: an } : {}), ...(ae ? { GIT_AUTHOR_EMAIL: ae } : {}), ...(cn ? { GIT_COMMITTER_NAME: cn } : {}), ...(ce ? { GIT_COMMITTER_EMAIL: ce } : {}) };
+}
+
+/** Move the branch from `from` to `to`: fast-forwarded in its folder, else its ref guarded by `from`. null: moved. */
+async function moveBranch(git: Git, root: string, branch: string, wt: string | undefined, to: string, from: string): Promise<PromoteResult | null> {
+  if (wt) {
+    const ff = await git([...NO_BACKGROUND_CLEANUP, "merge", "--ff-only", "--no-edit", to], wt);
+    if (ff.code !== 0 && (await revParse(git, root, `refs/heads/${branch}`)) !== to) return { kind: "wait", why: `the fast-forward of ${wt} was refused: ${firstLine(ff.stderr || ff.stdout)}` };
+    return null;
+  }
+  const u = await git(["update-ref", "-m", "merge queue: old spec drafts", `refs/heads/${branch}`, to, from], root);
+  return u.code === 0 ? null : { kind: "wait", why: `${branch} moved while Sova prepared it` };
 }
 
 /** Not now, and why, when the chat's folder isn't clean on its branch; null when it is. */
@@ -124,8 +205,8 @@ async function folderQuiet(git: Git, wt: string, branch: string): Promise<Promot
  * What is pushed for the branch's `head` (al_1 a12): the head itself, exactly as the chat's folder has it. Land set the
  * branch's own drafts aside on the branch (worktrees/set-aside.ts), so it carries none the target lacks; a head that
  * still does (a Land of a commit below the tip, a folder that was busy, a branch with no folder) is refused, never
- * pushed with a host-only copy: the host would merge those drafts onto the target. An old draft the target has, edited
- * by the branch, is refused too (al_1 q8: old drafts on the main branch are only changed there); one the branch
+ * pushed with a host-only copy: the host would merge those drafts onto the target. An old draft the target has, still
+ * edited by the branch (promoteDocs leaves them as the target has them; al_1 q8), is refused too; one the branch
  * removes is pushed as it is, and lands. Local reads only: two `rev-parse` when the head's drafts are the target's
  * (every project without a spec).
  */
@@ -138,7 +219,7 @@ export async function pushedWithoutDrafts(git: Git, root: string, o: { branch: s
   let edited: string[];
   try {
     own = await draftsToSetAside(run, root, { target: o.base, commit: o.head });
-    edited = await oldDraftsEdited(run, root, { base: o.base, head: o.head });
+    edited = await editedOldDrafts((args, cwd) => git(args, cwd).then((r) => ({ code: r.code, out: r.stdout })), root, { base: o.base, commit: o.head });
   } catch (err) {
     return { why: `${o.branch}'s spec drafts couldn't be read: ${err instanceof Error ? err.message : String(err)}` };
   }
@@ -146,17 +227,6 @@ export async function pushedWithoutDrafts(git: Git, root: string, o: { branch: s
   if (own.length) return { why: `${o.branch} still carries its spec drafts in git (${own.join(", ")}), and a push would bring them to ${target}: Land it again from its folder, which sets them aside first` };
   if (edited.length) return { why: `${o.branch} changes ${edited.length === 1 ? "an old spec draft" : "old spec drafts"} ${target} already has (${edited.join(", ")}): old drafts on ${target} are only changed there. Undo that change on the branch (git checkout ${target} -- ${edited.map((n) => `${DRAFTS_DIR}/${n}`).join(" ")}) and Land again` };
   return { sha: o.head };
-}
-
-/** The old drafts `base` tracks that `head` still tracks with other content (an edit, never a removal). */
-export async function oldDraftsEdited(git: (args: string[], cwd: string) => Promise<{ code: number; stdout: string; stderr?: string }>, cwd: string, o: { base: string; head: string }): Promise<string[]> {
-  const theirs = await trackedDraftFolders(git, cwd, o.base);
-  const out: string[] = [];
-  for (const n of theirs) {
-    const [a, b] = await Promise.all([o.base, o.head].map(async (rev) => (await git(["rev-parse", "--verify", "-q", `${rev}:${DRAFTS_DIR}/${n}`], cwd)).stdout.trim()));
-    if (b && a !== b) out.push(n);
-  }
-  return out;
 }
 
 export type BranchPushResult = { state: "pushed"; sha: string; from: string | null } | { state: "refused"; why: string; hits?: string[] };

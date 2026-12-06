@@ -20,10 +20,12 @@ type Run = (args: string[], cwd: string, env?: Record<string, string>) => Promis
  * index's and working tree's `.sova/spec/drafts/` exactly `target`'s. → whether anything changed; throws when git
  * refuses (the caller's machine failure).
  */
-export async function keepTargetDrafts(git: Run, cwd: string, target: string): Promise<boolean> {
+export async function keepTargetDrafts(git: Run, cwd: string, target: string, removed: readonly string[] = []): Promise<boolean> {
   const unmerged = (await git(["diff", "--name-only", "--diff-filter=U", "--", DRAFTS_DIR], cwd)).out.split("\n").filter(Boolean);
-  const differ = await git(["diff", "--cached", "--quiet", target, "--", DRAFTS_DIR], cwd);
-  if (!unmerged.length && differ.code === 0) return false;
+  const gone = removed.map((n) => `${DRAFTS_DIR}/${n}`);
+  const differ = await git(["diff", "--cached", "--quiet", target, "--", DRAFTS_DIR, ...gone.map((p) => `:(exclude)${p}`)], cwd);
+  const left = gone.length ? (await git(["ls-files", "--", ...gone], cwd)).out.trim() : "";
+  if (!unmerged.length && differ.code === 0 && !left) return false;
   const must = async (args: string[]) => {
     const r = await git(args, cwd);
     if (r.code !== 0) throw new Error(`git ${args[0]} failed while leaving the branch's spec drafts out: ${r.out.trim().split("\n").slice(-1)[0] ?? ""}`);
@@ -31,12 +33,55 @@ export async function keepTargetDrafts(git: Run, cwd: string, target: string): P
   await must(["rm", "-r", "-q", "-f", "--cached", "--ignore-unmatch", "--", DRAFTS_DIR]);
   rmSync(join(cwd, ...DRAFTS_DIR.split("/")), { recursive: true, force: true });
   if ((await git(["cat-file", "-e", `${target}:${DRAFTS_DIR}`], cwd)).code === 0) await must(["checkout", target, "--", DRAFTS_DIR]);
+  // An old draft the branch removed: its removal lands (al_1 q8).
+  if (gone.length) {
+    await must(["rm", "-r", "-q", "-f", "--cached", "--ignore-unmatch", "--", ...gone]);
+    for (const p of gone) rmSync(join(cwd, ...p.split("/")), { recursive: true, force: true });
+  }
   return true;
 }
 
 /**
+ * The old drafts the branch removes (al_1 q8): folders tracked at the merge base of `base` and `commit` that `commit`
+ * no longer tracks. Their removal lands; nothing else of the branch's drafts does. Throws when git fails.
+ */
+export async function removedDrafts(git: Run, cwd: string, o: { base: string; commit: string }): Promise<string[]> {
+  const mb = (await git(["merge-base", o.base, o.commit], cwd)).out.trim().split("\n")[0] ?? "";
+  if (!mb) return [];
+  const [then, mine] = await Promise.all([folders(git, cwd, mb), folders(git, cwd, o.commit)]);
+  const now = new Set(mine);
+  return then.filter((n) => !now.has(n));
+}
+
+/**
+ * The old drafts the branch edits (al_1 q8): folders `base` tracks that `commit` still tracks, changed by the branch
+ * since their merge base and different from `base`'s. Such an edit never lands; the landing names it ("its change to
+ * <names> was left out"). Throws when git fails.
+ */
+export async function editedOldDrafts(git: Run, cwd: string, o: { base: string; commit: string }): Promise<string[]> {
+  const theirs = await folders(git, cwd, o.base);
+  if (!theirs.length) return [];
+  const mb = (await git(["merge-base", o.base, o.commit], cwd)).out.trim().split("\n")[0] ?? "";
+  const sub = async (rev: string, n: string) => (rev ? (await git(["rev-parse", "--verify", "-q", `${rev}:${DRAFTS_DIR}/${n}`], cwd)).out.trim() : "");
+  const out: string[] = [];
+  for (const n of theirs) {
+    const [b, c, m] = await Promise.all([sub(o.base, n), sub(o.commit, n), sub(mb, n)]);
+    if (c && c !== b && c !== m) out.push(n);
+  }
+  return out;
+}
+
+/** The draft folders tracked at `rev`, sorted. Throws when git fails. */
+async function folders(git: Run, cwd: string, rev: string): Promise<string[]> {
+  const r = await git(["ls-tree", "-d", "-z", "--name-only", rev, "--", `${DRAFTS_DIR}/`], cwd);
+  if (r.code !== 0) throw new Error(`git ls-tree ${rev.slice(0, 12)} failed: ${r.out.trim().split("\n").slice(-1)[0] ?? ""}`);
+  return r.out.split("\0").filter(Boolean).map((p) => p.slice(DRAFTS_DIR.length + 1)).filter((n) => n && !n.includes("/")).sort();
+}
+
+/**
  * What a merge of `commit` onto `base` merges instead of it: a stand-in that changes no draft against their merge base
- * (its drafts folder set to the merge base's; one parent, `commit`), so none of the branch's draft edits enters the
+ * but the removal of an old draft (its drafts folder set to the merge base's, less the old drafts `commit` removed, al_1
+ * q8; one parent, `commit`), so none of the branch's draft edits enters the
  * merge anywhere. Git's rename detection would otherwise carry an edit to a landed draft's `spec/` file onto the
  * official claim file its landing made from it (the target "renamed" the draft's file there), around the spec tool.
  * `commit` itself when it changes no draft. The merge commit names `commit` as its parent, never the stand-in.
@@ -51,6 +96,8 @@ export async function draftsNeutral(git: Run, cwd: string, o: { base: string; co
   };
   const [mine, then] = await Promise.all([sub(o.commit), sub(mb)]);
   if (mine === then) return o.commit;
+  // An old draft the branch removed stays removed in the stand-in: its removal lands (al_1 q8).
+  const removed = await removedDrafts(git, cwd, o);
   const tmp = mkdtempSync(join(tmpdir(), "sova-drafts-neutral-"));
   try {
     const index = { GIT_INDEX_FILE: join(tmp, "index") };
@@ -62,7 +109,10 @@ export async function draftsNeutral(git: Run, cwd: string, o: { base: string; co
     await step(["read-tree", o.commit]);
     await step(["rm", "-r", "-q", "-f", "--cached", "--ignore-unmatch", "--", DRAFTS_DIR]);
     if (then) await step(["read-tree", `--prefix=${DRAFTS_DIR}/`, then]);
+    if (removed.length) await step(["rm", "-r", "-q", "-f", "--cached", "--ignore-unmatch", "--", ...removed.map((n) => `${DRAFTS_DIR}/${n}`)]);
     const tree = await step(["write-tree"]);
+    // Nothing but removals: the commit itself is its own stand-in (a plain merge, the project's hooks included).
+    if (tree === (await step(["rev-parse", `${o.commit}^{tree}`], {}))) return o.commit;
     const [an = "", ae = "", ad = "", cn = "", ce = "", cd = ""] = (await step(["log", "-1", "--format=%an%x00%ae%x00%aI%x00%cn%x00%ce%x00%cI", o.commit], {})).split("\0");
     const who = { GIT_AUTHOR_NAME: an || "Sova", GIT_AUTHOR_EMAIL: ae || "sova@localhost", GIT_AUTHOR_DATE: ad, GIT_COMMITTER_NAME: cn || "Sova", GIT_COMMITTER_EMAIL: ce || "sova@localhost", GIT_COMMITTER_DATE: cd };
     return await step(["commit-tree", tree, "-p", o.commit, "-m", `${o.commit.slice(0, 12)} with its spec drafts set aside (merge stand-in, never landed)`], who);

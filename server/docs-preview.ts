@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import type { DocsPreview } from "./ready-to-land";
 import { DRAFT_NAME, draftNamesIn, draftsFingerprint } from "./spec-drafts-state";
 import { queueTargetOfTree } from "./worktrees";
+import { mainBranch } from "../pi-config/extensions/worktrees/git.ts";
 import { type GitRun, ownDrafts } from "../pi-config/extensions/worktrees/own-drafts.ts";
 
 /**
@@ -54,17 +55,15 @@ const git: GitRun = (args, cwd) =>
       done({ code: err ? (typeof (err as { code?: unknown }).code === "number" ? (err as { code: number }).code : 1) : 0, stdout: String(stdout ?? "") }));
   });
 
-/** The branch's own drafts in `dir` at `head`, by the one rule (own-drafts.ts), against the branch it lands on: the
- *  queue's target, else master, else main. No target branch: every draft (nothing to tell them apart by). */
+/** The branch's own drafts in `dir` at `head`, by the one rule (own-drafts.ts), against the branch it lands on (the
+ *  main-branch rule, worktrees/git.ts mainBranch). No target branch: every draft (nothing to tell them apart by). */
 export async function ownDraftsOf(dir: string, head: string): Promise<string[]> {
   // Only folders named as drafts are (the tool refuses any other name; draftsHash and the approval skip them too).
   const names = (draftNamesIn(dir) ?? []).filter((n) => DRAFT_NAME.test(n));
   if (!names.length) return [];
-  for (const t of [queueTargetOfTree(dir), "master", "main"]) {
-    if (!t || (await git(["rev-parse", "--verify", "-q", `refs/heads/${t}`], dir)).code !== 0) continue;
-    return ownDrafts(git, dir, { target: `refs/heads/${t}`, commit: head, names });
-  }
-  return names;
+  // The one main-branch rule (worktrees/git.ts mainBranch): the queue's target, else origin's HEAD, else master, else main.
+  const t = await mainBranch(git, dir, queueTargetOfTree(dir) ?? undefined);
+  return t ? ownDrafts(git, dir, { target: `refs/heads/${t}`, commit: head, names }) : names;
 }
 
 /** land's JSON answer → what would land, or why not. */

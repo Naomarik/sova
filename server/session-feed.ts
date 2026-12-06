@@ -1,6 +1,6 @@
 import type { SessionFeedMessage, SessionMarks, SessionSummary } from "../shared/protocol";
 import { randomBytes } from "node:crypto";
-import { heldBackArchived, inOpenScope, rowEntry, rowsDigest } from "../src/lib/summary-diff";
+import { archivedGlance, inOpenScope, rowEntry, rowsDigest } from "../src/lib/summary-diff";
 import { attentionChanged } from "./attention-memo";
 import { feedConnected, feedHeard, listGeneration, listInputsMoved } from "./list-generation";
 
@@ -415,18 +415,17 @@ export class SessionFeed {
     const prev = this.base;
     const { upsert, remove, next } = diffRows(prev ?? new Map(), list);
     this.base = next;
-    // The archived rows a scope=open read leaves out, at this version (labels never move a row in or out of it).
-    const archived = (): number => {
-      let n = 0;
-      for (const r of next.values()) if (heldBackArchived(r)) n++;
-      return n;
+    // What a scope=open read counts of the rows it leaves out, at this version (labels never move a row in or out of it).
+    const held = (): { archived: number; glance: [number, number] } => {
+      const g = archivedGlance(next.values());
+      return { archived: g.archive, glance: [g.main, g.folders] };
     };
     if (prev && (upsert.length || remove.length)) {
       const from = this.version++;
       if (this.rowClients.size) {
-        const held = archived();
+        const counts = held();
         const frame = (rows: SessionSummary[]): SessionFeedMessage => {
-          const msg: SessionFeedMessage = { type: "rows", epoch: this.epochId, from, to: this.version, upsert: rows, remove, archived: held };
+          const msg: SessionFeedMessage = { type: "rows", epoch: this.epochId, from, to: this.version, upsert: rows, remove, ...counts };
           const big = rows.length + remove.length > ROWS_MAX_ROWS || JSON.stringify(msg).length > ROWS_MAX_BYTES;
           return big ? { type: "list_changed" } : msg;
         };
@@ -447,14 +446,14 @@ export class SessionFeed {
     if (this.checkDue && prev) {
       this.checkDue = false;
       if (this.rowClients.size) {
-        const held = archived();
+        const counts = held();
         const check = (rows: SessionSummary[]): SessionFeedMessage => ({
           type: "rows_check",
           epoch: this.epochId,
           version: this.version,
           digest: rowsDigest(rows),
           open: rowsDigest(rows.filter(inOpenScope)),
-          archived: held,
+          ...counts,
         });
         if (!this.labelled) {
           const msg = check([...next.values()]);

@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { SessionSummary } from "../../shared/protocol";
-import { COMPARED_FIELDS, EXEMPT_FIELDS, reuseUnchanged, sameSummary } from "./summary-diff";
+import { archivedGlance, COMPARED_FIELDS, EXEMPT_FIELDS, inOpenScope, reuseUnchanged, sameSummary } from "./summary-diff";
+import { isMainThread, isOrdinarySession, sidebarRegion } from "./regions";
 
 /** A summary with EVERY field set, so a change to any one of them is a real change. */
 const full = (): Required<SessionSummary> => ({
@@ -113,4 +114,52 @@ test("a list where nothing changed comes back as the previous array itself, so n
   assert.notEqual(moved, prev, "a reorder is a change");
   assert.deepEqual(moved, [b, a]);
   assert.notEqual(reuseUnchanged([{ ...a }], prev), prev, "a removed row is a change");
+});
+
+/** Every kind of row the first read must decide on: live or not, a worker's or not, archived or not, owned by an org, a
+    project (coding, overseer) or only in a project's folder, the Overseer's own, in one of two folders. */
+function everyKind(): SessionSummary[] {
+  const out: SessionSummary[] = [];
+  let i = 0;
+  for (const live of [null, { pid: 1, status: "idle" }])
+    for (const workerSession of [undefined, true as const])
+      for (const archived of [false, true])
+        for (const owner of ["none", "org", "coding", "overseer", "folder", "overseer-file"] as const)
+          for (const cwd of ["/a", "/b"]) {
+            const id = `k${i++}`;
+            out.push({
+              id, path: `/s/${id}.jsonl`, cwd, title: id, createdAt: "", lastActiveAt: "", model: null, live, busy: false, origin: "web", archived,
+              ...(workerSession ? { workerSession } : {}),
+              ...(owner === "org" ? { org: { id: "o", name: "O" } as never } : {}),
+              ...(owner === "coding" || owner === "overseer" || owner === "folder" ? { project: { id: "p", name: "P", kind: owner } as never } : {}),
+              ...(owner === "overseer-file" ? { overseer: true as const } : {}),
+            });
+          }
+  return out;
+}
+
+test("the first read keeps every row a region draws outside the Archive, and holds back only workers' sessions and Archive rows", () => {
+  for (const s of everyKind()) {
+    const shown = isMainThread(s) && sidebarRegion(s) !== "archive";
+    if (shown || s.live !== null) assert.ok(inOpenScope(s), `kept: ${JSON.stringify(s)}`);
+    if (!inOpenScope(s)) assert.ok(s.workerSession === true || sidebarRegion(s) === "archive", `held back: ${JSON.stringify(s)}`);
+  }
+});
+
+test("archivedGlance: the open rows' counts plus it are the whole list's, over any part of every kind of row", () => {
+  const all = everyKind();
+  // Several cuts of the list, so a folder sits on either side of the scope or on both.
+  for (let step = 1; step <= 7; step++) {
+    const list = all.filter((_, i) => i % step === 0);
+    const g = archivedGlance(list);
+    const open = list.filter(inOpenScope);
+    const main = (rows: SessionSummary[]) => rows.filter(isMainThread);
+    const folders = (rows: SessionSummary[]) => new Set(main(rows).map((s) => s.cwd)).size;
+    assert.equal(main(open).length + g.main, main(list).length);
+    assert.equal(folders(open) + g.folders, folders(list));
+    assert.equal(g.archive, list.filter((s) => !inOpenScope(s) && isOrdinarySession(s)).length);
+  }
+  // Seen failing: counting every held-back folder (not only those no open main thread is in) double-counts /a and /b
+  // at step 1, where both folders hold open and held-back main threads.
+  assert.ok(archivedGlance(all).main > 0 && archivedGlance(all).folders === 0);
 });

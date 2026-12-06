@@ -17,7 +17,7 @@ const app = await testApp();
 const { addWebSession } = await import("./web-sessions");
 const { canonicalPath } = await import("./paths");
 const { keptStats } = await import("./sessions-index");
-const { ARCHIVED_COUNT_HEADER } = await import("../src/lib/summary-diff");
+const { ARCHIVED_COUNT_HEADER, ARCHIVED_GLANCE_HEADER } = await import("../src/lib/summary-diff");
 
 after(() => dropScratchAgentDir());
 
@@ -34,11 +34,12 @@ function sessionFile(id: string, worker = false): string {
   utimesSync(path, then, then);
   return canonicalPath(path);
 }
-const get = async (q = ""): Promise<{ ids: string[]; held: string | null }> => {
+const get = async (q = ""): Promise<{ ids: string[]; held: string | null; glance?: string }> => {
   const res = await app.request(`/api/sessions${q}`);
   assert.equal(res.status, 200);
   const rows = (await res.json()) as SessionSummary[];
-  return { ids: rows.map((r) => r.id).sort(), held: res.headers.get(ARCHIVED_COUNT_HEADER) };
+  const glance = res.headers.get(ARCHIVED_GLANCE_HEADER);
+  return { ids: rows.map((r) => r.id).sort(), held: res.headers.get(ARCHIVED_COUNT_HEADER), ...(glance ? { glance } : {}) };
 };
 const archive = async (path: string, archived: boolean) => {
   const res = await app.request("/api/sessions/archive", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path, archived }) });
@@ -54,7 +55,8 @@ sessionFile("route-w", true);
 
 test("scope=open: every row but the archived ones and workers' sessions, and how many archived it left out; no scope: every row, no count", async () => {
   assert.deepEqual(await get(), { ids: ["route-a", "route-b", "route-c", "route-w"], held: null });
-  assert.deepEqual(await get("?scope=open"), { ids: ["route-a", "route-b"], held: "1" });
+  // The archived chat is one held-back main thread, in a folder the open ones share: no folder of its own.
+  assert.deepEqual(await get("?scope=open"), { ids: ["route-a", "route-b"], held: "1", glance: "1,0" });
 });
 
 test("again=1 builds no row afresh, a window's first read does; both show a change a request just made", async () => {
@@ -62,11 +64,11 @@ test("again=1 builds no row afresh, a window's first read does; both show a chan
   const before = afresh();
   // Each read follows a write, so no earlier build could be shared: only what the read asks for counts.
   await archive(a, true);
-  assert.deepEqual(await get("?again=1&scope=open"), { ids: ["route-b"], held: "2" });
+  assert.deepEqual(await get("?again=1&scope=open"), { ids: ["route-b"], held: "2", glance: "2,0" });
   await archive(a, false);
   assert.deepEqual(await get("?again=1"), { ids: ["route-a", "route-b", "route-c", "route-w"], held: null });
   assert.equal(afresh(), before, "repeat reads answer from the held list");
   await archive(a, true);
-  assert.deepEqual(await get("?scope=open"), { ids: ["route-b"], held: "2" });
+  assert.deepEqual(await get("?scope=open"), { ids: ["route-b"], held: "2", glance: "2,0" });
   assert.equal(afresh(), before + 1, "a window's first read is built afresh");
 });

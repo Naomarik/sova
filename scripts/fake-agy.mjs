@@ -36,6 +36,7 @@
 //                                          ("⚠ RESOURCE_EXHAUSTED (code 429): …"), end_turn with zero usage
 //       [fake-429-mid]                     the same after a first sentence of reply (an error mid-reply); usage counts
 //                                          that first step's tokens, as a give-up on a turn's later step would
+//       [fake-429-twice]                   the same banner chunk twice in one turn
 //       [fake-executor-error <CODE>]       the same shape with "⚠ <CODE> (code 500): …"
 //       [fake-chunk x {"text": "…"}]     one text chunk of exactly that text, in the reply's normal flow
 //       [fake-last-chunk x {"text": "…"}] the same as the reply's very last chunk (a normal reply, tokens used)
@@ -50,6 +51,8 @@
 //     {<name>: {PreToolUse: [{matcher, hooks: [{type: "command", command, timeout}]}]}} are read as the real one does.
 //     Session tools past FAKE_AGY_BUDGET_CHARS (default 57000) of {name, description, inputSchema} JSON are dropped
 //     silently, largest first, and cannot be called.
+//   With FAKE_AGY_LOAD_REPLAY=late, session/load answers first and its history replay (the conversation's messages as
+//   user_/agent_message_chunk) is sent when the next session/prompt arrives, before that turn's own output.
 //   With FAKE_AGY_REJECT_PROMPT=<file>, while <file> exists the next session/prompt is refused (-32603) before agy
 //   takes it into the conversation, and <file> is removed: a prompt agy never accepted.
 //   With FAKE_AGY_RECORD=<file>, every run appends one JSON line per event: {kind:"start", argv, cwd, envKeys}
@@ -313,7 +316,7 @@ const sleep = (ms, signal) => new Promise((resolve) => {
 /** Directives in the prompt's text, in order. */
 function directives(text) {
   const out = [];
-  const re = /\[fake-(tool|builtin|crash-after-tool|crash|slow|limit|fill|parallel|overloaded|429-mid|429|executor-error|last-chunk|only-chunk|chunk)(?:\s+([^\s\]]+))?(?:\s+(\{.*?\}))?\]/g;
+  const re = /\[fake-(tool|builtin|crash-after-tool|crash|slow|limit|fill|parallel|overloaded|429-mid|429-twice|429|executor-error|last-chunk|only-chunk|chunk)(?:\s+([^\s\]]+))?(?:\s+(\{.*?\}))?\]/g;
   for (let m; (m = re.exec(text));) out.push({ kind: m[1], name: m[2], json: m[3] });
   return out;
 }
@@ -406,7 +409,7 @@ async function runTurn(s, turn, text) {
   };
   // agy giving up after its own retries (a 429 from Google, measured in the UI check): no thought, no text for a
   // while, then the error as ordinary reply text, and the prompt ends end_turn with zero usage.
-  const giveUp = directives(text).find((d) => d.kind === "429" || d.kind === "429-mid" || d.kind === "executor-error");
+  const giveUp = directives(text).find((d) => d.kind === "429" || d.kind === "429-mid" || d.kind === "429-twice" || d.kind === "executor-error");
   if (giveUp) {
     if (giveUp.kind === "429-mid") {
       say("Let me look at the repository first. ");
@@ -420,6 +423,7 @@ async function runTurn(s, turn, text) {
     if (turn.abort.signal.aborted) return;
     const code = giveUp.kind === "executor-error" ? (giveUp.name ?? "INTERNAL") : "RESOURCE_EXHAUSTED";
     say(code === "RESOURCE_EXHAUSTED" ? AGY_429_TEXT : `⚠ ${code} (code 500): The model request failed.`);
+    if (giveUp.kind === "429-twice") say(AGY_429_TEXT);
     // A give-up after a first step of the turn (the mid case) reports that step's tokens, as agy would.
     turn.zeroUsage = giveUp.kind !== "429-mid";
     return;
@@ -467,6 +471,11 @@ async function runTurn(s, turn, text) {
   update(s.id, { sessionUpdate: "usage_update", used: (s.used = Math.min(CONTEXT_SIZE, s.used + 200)), size: CONTEXT_SIZE });
 }
 
+/** A loaded conversation's messages, sent again as agy's session/load does. */
+function replayHistory(s, history) {
+  for (const h of history) update(s.id, { sessionUpdate: h.role === "user" ? "user_message_chunk" : "agent_message_chunk", content: { type: "text", text: h.text } });
+}
+
 /** What agy 1.5.25 left as the reply when it gave up on Google's 429 (the UI check, 2026-12-06). */
 const AGY_429_TEXT = "⚠ RESOURCE_EXHAUSTED (code 429): Resource has been exhausted (e.g. check quota).";
 const ZERO_USAGE = { inputTokens: 0, outputTokens: 0, cachedReadTokens: 0, cachedWriteTokens: 0, thoughtTokens: 0, totalTokens: 0 };
@@ -482,6 +491,11 @@ async function prompt(params) {
     rmSync(reject, { force: true });
     record({ kind: "prompt-rejected" });
     throw rpcError(-32603, "Internal error: the prompt could not be accepted");
+  }
+  if (s.pendingReplay) {
+    const history = s.pendingReplay;
+    s.pendingReplay = null;
+    replayHistory(s, history);
   }
   const text = textOf(params.prompt);
   s.history.push({ role: "user", text });
@@ -531,7 +545,10 @@ const handlers = {
     const saved = loadConv(p.sessionId);
     if (!saved) throw rpcError(-32602, `Session not found: ${p.sessionId}`);
     const s = await openSession(p.sessionId, { ...p, cwd: p.cwd ?? saved.cwd }, saved);
-    for (const h of saved.history) update(s.id, { sessionUpdate: h.role === "user" ? "user_message_chunk" : "agent_message_chunk", content: { type: "text", text: h.text } });
+    // FAKE_AGY_LOAD_REPLAY=late: the history replay comes after the answer, when the next prompt arrives (before that
+    // turn's own output), as a client that reads updates by arrival would meet a slow replay.
+    if (process.env.FAKE_AGY_LOAD_REPLAY === "late") s.pendingReplay = saved.history;
+    else replayHistory(s, saved.history);
     return sessionInfo(s);
   },
   "session/resume": async (p) => {

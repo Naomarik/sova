@@ -79,7 +79,7 @@ turn boundary, never snapshotted into a session (align's Visuals only at session
 `slim-tools` = `fold` at each start and reload of every main chat it hosts (the merge thread, reviewers and the release
 chat included; chat-manager.ts sessionFlags). Workers and team members get no flag and the engine forces them off
 (`workerRole`), so their texts are byte for byte what they were (the worker recordings; the 13 underlying definitions
-pinned in `pi-config/extensions/subagents/tests/agent-team-tools-off.json`); so do a special loadout (the Overseer)
+pinned in `pi-config/extensions/subagents/tests/agent-team-tools.json`); so do a special loadout (the Overseer)
 and the pi terminal, which never set it. A saved `experimental.slimTools` is ignored. Each rule is said once, every helper
 tool named by `foldToolNames` (agent_X → `agent_ops X`, team_X → `team_ops X`). Texts only a main chat reads have one
 form: `alignInstructions`, `ALIGN_VISUALS_PARAGRAPH`, `buildDelegatePrompt`, `buildDelegateAlignBridge`, the compact

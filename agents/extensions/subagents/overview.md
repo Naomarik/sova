@@ -113,7 +113,7 @@ no modes, so its `useWorktreeConfig` worker gets no mode slot.
 old name without its prefix) and a `guide` op that returns that op's full rules (`rulesOf`, read from the hidden tools'
 descriptions). Each op runs the full tool's own `prepareArguments` and schema, so an op accepts exactly what the
 underlying tool accepts; a refusal carries the op's rules. Without the flag (the pi terminal) the 13 are registered as
-they are (`tests/agent-team-tools-off.json` pins them). `SLIM_ADDED_TOOLS` must stay in `shared/profiles.ts`
+they are (`tests/agent-team-tools.json` pins them). `SLIM_ADDED_TOOLS` must stay in `shared/profiles.ts`
 `KNOWN_REMOVABLE_TOOLS`, so a profile without workers drops them too. Sova reads a folded spawn as a spawn
 (`isSpawnResult`; `ToolRowInfo.spawnOf` on the transcript row; `server/tool-run-record.ts` for its wait op).
 

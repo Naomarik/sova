@@ -23,7 +23,7 @@
  *     dontAsk` auto-denies every MCP call and `tools/call` never reaches us.
  *   - A held `tools/call` blocks with no deadline of the CLI's own.
  */
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { appendFileSync } from "node:fs";
 import { join } from "node:path";
 import { claudeProjectsRoot, claudeSessionId, nextFreeLaunch } from "./session-records.ts";
@@ -92,6 +92,12 @@ export interface SessionBridgeTimings {
 	heldCallTimeoutMs: number;
 	/** Grace for a turn to settle after an interrupt before escalating. */
 	abortGraceMs: number;
+	/**
+	 * How long a turn may hear nothing at all from its child before it ends in an
+	 * error and the child is stopped: a turn waits for frames, and without this a
+	 * child that went silent kept it waiting until the user pressed Stop.
+	 */
+	turnIdleTimeoutMs: number;
 }
 
 export interface SessionBridgeLimits {
@@ -115,6 +121,7 @@ export interface SessionBridgeLimits {
 const TIMINGS: SessionBridgeTimings = {
 	requestTimeoutMs: 30_000, eofGraceMs: 1_500, termGraceMs: 2_000, pipeDrainMs: 250,
 	toolDispatchTimeoutMs: 30_000, heldCallTimeoutMs: 3_600_000, abortGraceMs: 5_000,
+	turnIdleTimeoutMs: 600_000,
 };
 export const LIMITS: SessionBridgeLimits = {
 	maxLineBytes: 4 * 1024 * 1024, maxIdleSessions: 4,
@@ -847,6 +854,9 @@ interface TurnState {
 	/** Between a message_start and its message_stop: the message is being streamed. */
 	streaming: boolean;
 	dispatchTimer?: ReturnType<typeof setTimeout>;
+	/** The turn's deadline (turnIdleTimeoutMs), and when its child last said anything. */
+	idleTimer?: ReturnType<typeof setTimeout>;
+	lastHeard: number;
 	signal?: AbortSignal;
 	onAbort?: () => void;
 	/** What pi asked for: a login switch sends it again. */
@@ -919,6 +929,14 @@ class CliSession {
 	}
 	private host?: PiMcpHost;
 	private turn?: TurnState;
+	/**
+	 * Held from a turn's start to its end: one child runs one turn at a time, so
+	 * a second turn waits here instead of taking over the child (and its frames)
+	 * from the first, which would then wait forever.
+	 */
+	private turnGate?: Promise<void>;
+	/** The bridge let go of this session for good: a turn still waiting for it starts nothing. */
+	private retired = false;
 	/**
 	 * The current CLI message's tool_use blocks, from announcement until pi's
 	 * result reaches the CLI. Session state, not turn state: the pi message
@@ -1013,7 +1031,13 @@ class CliSession {
 		this.oneShot = extra.oneShot === true;
 	}
 
-	isBusy(): boolean { return !!this.turn || this.calls.length > 0 || this.restarting; }
+	isBusy(): boolean { return !!this.turn || !!this.turnGate || this.calls.length > 0 || this.restarting; }
+
+	/** Tear down for good: called when the bridge drops this session. */
+	retire(reason: string): Promise<void> {
+		this.retired = true;
+		return this.teardown(reason);
+	}
 
 	/**
 	 * Where a fork of this pi session can resume this child's CLI session, or undefined unless
@@ -1029,6 +1053,42 @@ class CliSession {
 	// -- turn ---------------------------------------------------------------
 
 	async *runTurn(request: ClaudeTurnRequest, signal?: AbortSignal): AsyncGenerator<ClaudeFrame> {
+		if (signal?.aborted) return;
+		const release = await this.enterTurn(signal);
+		if (!release) return; // aborted while it waited
+		try {
+			if (this.retired) {
+				yield { type: "result", outcome: "error", message: "Claude Code session was closed before this request could run" };
+				return;
+			}
+			yield* this.ownTurn(request, signal);
+		} finally {
+			release();
+		}
+	}
+
+	/** Wait until no other turn holds this session, then hold it; undefined when `signal` aborts first. */
+	private async enterTurn(signal?: AbortSignal): Promise<(() => void) | undefined> {
+		while (this.turnGate) {
+			const busy = this.turnGate;
+			debugLog({ event: "turn-waits", session: this.piSessionId });
+			const aborted = await new Promise<boolean>((resolve) => {
+				const onAbort = () => resolve(true);
+				signal?.addEventListener("abort", onAbort, { once: true });
+				void busy.then(() => { signal?.removeEventListener("abort", onAbort); resolve(false); });
+			});
+			if (aborted || signal?.aborted) return undefined;
+		}
+		let open!: () => void;
+		const gate = new Promise<void>((resolve) => { open = resolve; });
+		this.turnGate = gate;
+		return () => {
+			if (this.turnGate === gate) this.turnGate = undefined;
+			open();
+		};
+	}
+
+	private async *ownTurn(request: ClaudeTurnRequest, signal?: AbortSignal): AsyncGenerator<ClaudeFrame> {
 		this.lastUsed = Date.now();
 		this.currentTools = request.tools;
 		if (signal?.aborted) return;
@@ -1062,9 +1122,16 @@ class CliSession {
 		const turn: TurnState = {
 			queue, messageComplete: false, wantsTools: false, streaming: false, signal,
 			request, first: !!(plan.restart && plan.first), surfaced: false, failovers: 0,
-			accepted: 0, rejectedRun: 0,
+			accepted: 0, rejectedRun: 0, lastHeard: Date.now(),
 		};
+		// Never reached while turnGate holds the session; should it be, the turn it replaces still ends.
+		const replaced = this.turn;
+		if (replaced && !replaced.queue.isEnded()) {
+			replaced.queue.push({ type: "result", outcome: "error", message: "Claude Code request was replaced by another before it finished" });
+			replaced.queue.end();
+		}
 		this.turn = turn;
+		this.armTurnDeadline(turn);
 		this.detector.reset();
 		this.lease?.active();
 
@@ -1083,6 +1150,7 @@ class CliSession {
 			drained = true;
 		} finally {
 			if (turn.onAbort && signal) signal.removeEventListener("abort", turn.onAbort);
+			if (turn.idleTimer) { clearTimeout(turn.idleTimer); turn.idleTimer = undefined; }
 			if (this.turn === turn) this.turn = undefined;
 			// pi stopped reading before the turn's end (stream.ts rejected a
 			// frame as a protocol error): the child is now ahead of pi's
@@ -1298,6 +1366,29 @@ class CliSession {
 		this.failTurn(bytes > this.limits.maxLineBytes
 			? `Claude Code cannot take this request: the message is ${bytes} bytes, over the ${this.limits.maxLineBytes}-byte limit for one stdin line`
 			: "Claude Code cannot take this request: the CLI's stdin refused the message");
+	}
+
+	/**
+	 * Arm the turn's deadline: once its child has said nothing for turnIdleTimeoutMs,
+	 * the turn ends in an error and the child is stopped (the next turn restarts it).
+	 */
+	private armTurnDeadline(turn: TurnState): void {
+		const limit = this.timings.turnIdleTimeoutMs;
+		const check = () => {
+			turn.idleTimer = undefined;
+			if (this.turn !== turn || turn.queue.isEnded()) return;
+			const quiet = Date.now() - turn.lastHeard;
+			if (quiet < limit) { turn.idleTimer = arm(limit - quiet); return; }
+			const message = `Claude Code sent nothing for ${Math.round(limit / 1000)} s; the request was ended`;
+			debugLog({ event: "turn-deadline", session: this.piSessionId, ms: limit });
+			// Its record ends mid-turn: nothing may resume it.
+			this.resume?.clear(this.piSessionId);
+			this.failTurn(message);
+			void this.teardown(message);
+		};
+		// Unref'd: the child keeps the process alive while the turn matters; this bound never should.
+		const arm = (ms: number) => { const timer = setTimeout(check, ms); timer.unref?.(); return timer; };
+		turn.idleTimer = arm(limit);
 	}
 
 	/** End the open turn with an error, and never reuse this child's conversation. */
@@ -1550,6 +1641,7 @@ class CliSession {
 	// -- events -------------------------------------------------------------
 
 	private onEvent(event: Record<string, unknown>): void {
+		if (this.turn) this.turn.lastHeard = Date.now();
 		// Control traffic is answered by onControlRequest (MCP) or correlated by
 		// the transport itself; only conversational frames reach a turn.
 		if (event.type === "control_request" || event.type === "control_response" || event.type === "control_cancel_request") return;
@@ -2263,12 +2355,16 @@ export class SessionBridge implements ClaudeSessionBridge {
 	}
 
 	runTurn(request: ClaudeTurnRequest, signal?: AbortSignal): AsyncIterable<ClaudeFrame> {
-		const key = request.sessionId ?? "default";
+		// A request with no session id belongs to no conversation (a nested completion, such
+		// as an extension's page answer): each runs as a one-shot on a child of its own. A
+		// shared key once let a second such request take over the first's child mid-turn.
+		const anonymous = !request.sessionId;
+		const key = anonymous ? `oneshot-${randomUUID()}` : request.sessionId!;
 		let session = this.sessions.get(key);
 		// A one-shot request: no tools, and a session id no pi session ever
 		// announced. pi's compaction and branch summaries arrive like this, each
 		// under a fresh uuid, so their child would otherwise idle until reaped.
-		const oneShot = !session && request.tools.length === 0 && !this.cwds.has(key);
+		const oneShot = anonymous || (!session && request.tools.length === 0 && !this.cwds.has(key));
 		if (!session) {
 			// A pi child forked from a Claude session (a background fork) or a fork Sova seeded gets
 			// the seed for its conversation; one-shot requests (compaction, branch summaries) never do.
@@ -2308,13 +2404,13 @@ export class SessionBridge implements ClaudeSessionBridge {
 		const session = this.sessions.get(piSessionId);
 		if (!session) return;
 		this.sessions.delete(piSessionId);
-		await session.teardown(reason);
+		await session.retire(reason);
 	}
 
 	async disposeAll(reason = "shutting down"): Promise<void> {
 		const sessions = [...this.sessions.values()];
 		this.sessions.clear();
-		await Promise.all(sessions.map((session) => session.teardown(reason)));
+		await Promise.all(sessions.map((session) => session.retire(reason)));
 	}
 
 	/** This process's CLI children: busy when any is mid-turn, idle when any is kept for a next

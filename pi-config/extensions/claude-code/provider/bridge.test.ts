@@ -18,7 +18,7 @@ import { type Api, type AssistantMessageEvent, type Model, normalizeContext, typ
 import { Type } from "typebox";
 import {
 	claudeSessionId, FOLD_CHARS_PER_TOKEN, FOLD_LINE_HEADROOM, foldBudgetChars, foldHistory, foldSizeEstimate, getSessionBridge, isPrefix, LIMITS, MAX_FOLD_CHARS, memorySystemPrompt, memoryViewFrame, MIN_FOLD_CHARS, SYSTEM_PROMPT_BOUNDARY, withoutMemoryPrefix,
-	resetSessionBridge, SessionBridge, transcriptFingerprint, uuidv5, windowOverflow, type ClaudeLoginSource,
+	resetSessionBridge, SessionBridge, transcriptFingerprint, uuidv5, windowOverflow, type ClaudeLoginSource, type SessionBridgeTimings,
 } from "./session-bridge.ts";
 import { streamClaudeCode } from "./stream.ts";
 import { providerModels } from "./index.ts";
@@ -156,7 +156,7 @@ const EMPTY_PROJECTS = mkdtempSync(join(tmpdir(), "pi-bridge-projects-"));
 after(() => rmSync(EMPTY_PROJECTS, { recursive: true, force: true }));
 
 /** `projectsRoot: null`: none given, the bridge finds the CLI's records itself. */
-function harness({ refuseSessionId = 0, manualInitialize = false, projectsRoot = EMPTY_PROJECTS, limits, forkFrom, refuseResume = false, resumeDir = false, logins }: { refuseSessionId?: number; manualInitialize?: boolean; projectsRoot?: string | null; limits?: Partial<typeof LIMITS>; forkFrom?: ClaudeForkPoint; refuseResume?: boolean; resumeDir?: string | false; logins?: ClaudeLoginSource } = {}) {
+function harness({ refuseSessionId = 0, manualInitialize = false, projectsRoot = EMPTY_PROJECTS, limits, forkFrom, refuseResume = false, resumeDir = false, logins, timings }: { refuseSessionId?: number; manualInitialize?: boolean; projectsRoot?: string | null; limits?: Partial<typeof LIMITS>; forkFrom?: ClaudeForkPoint; refuseResume?: boolean; resumeDir?: string | false; logins?: ClaudeLoginSource; timings?: Partial<SessionBridgeTimings> } = {}) {
 	const children: FakeClaude[] = [];
 	const debug: Record<string, unknown>[] = [];
 	const bridge = new SessionBridge({
@@ -193,7 +193,7 @@ function harness({ refuseSessionId = 0, manualInitialize = false, projectsRoot =
 		signalGroupImpl: (pid) => {
 			children.find((c) => c.pid === pid)?.kill();
 		},
-		timings: { requestTimeoutMs: 500, eofGraceMs: 20, termGraceMs: 20, pipeDrainMs: 5, toolDispatchTimeoutMs: 300, abortGraceMs: 200, heldCallTimeoutMs: 10_000 },
+		timings: { requestTimeoutMs: 500, eofGraceMs: 20, termGraceMs: 20, pipeDrainMs: 5, toolDispatchTimeoutMs: 300, abortGraceMs: 200, heldCallTimeoutMs: 10_000, ...timings },
 		limits,
 	});
 	return { bridge, children, debug };
@@ -2990,5 +2990,165 @@ test("a one-shot request runs with the prompt cache off; a chat's child keeps it
 	assert.equal(children[0]!.env.DISABLE_PROMPT_CACHING, "1");
 	await cleanTurn(bridge, children, 2, request([user("hi")]), "hello");
 	assert.equal(children[1]!.env.DISABLE_PROMPT_CACHING, undefined);
+	await bridge.disposeAll();
+});
+
+// ---------------------------------------------------------------------------
+// Concurrent turns: each its own answer, none orphaned, none waiting forever
+// ---------------------------------------------------------------------------
+
+/** `promise`, or a failure naming `what` once `ms` pass: a hang fails the test instead of stalling it. */
+function within<T>(promise: Promise<T>, ms: number, what: string): Promise<T> {
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	const late = new Promise<never>((_resolve, reject) => { timer = setTimeout(() => reject(new Error(`${what} never settled (${ms} ms)`)), ms); });
+	return Promise.race([promise, late]).finally(() => clearTimeout(timer));
+}
+
+/** The text of a turn's assistant frames. */
+function answerOf(frames: ClaudeFrame[]): string {
+	return frames.flatMap((f) => f.type === "assistant" ? f.blocks.flatMap((b) => b.kind === "text" ? [b.text] : []) : []).join("");
+}
+
+/** The text of the user frames a child was sent. */
+function promptsOf(cli: FakeClaude): string[] {
+	return cli.sent.filter((f) => f.type === "user").map((f) => (f.message.content as { type: string; text?: string }[]).map((c) => c.text ?? "").join(""));
+}
+
+/** Answer every user frame a child is sent with "answer to <its prompt>", as the CLI does. */
+function echoAnswers(cli: FakeClaude): void {
+	cli.on("frame", (frame: Record<string, any>) => {
+		if (frame.type !== "user") return;
+		const text = (frame.message.content as { text?: string }[]).map((c) => c.text ?? "").join("");
+		setTimeout(() => { for (const f of finalTextFrames(`answer to ${text}`)) cli.emitFrame(f); }, 5);
+	});
+}
+
+/** A harness whose every child answers each prompt it is sent. */
+function echoHarness(options: Parameters<typeof harness>[0] = {}) {
+	const made = harness(options);
+	const spawned = made.children.push.bind(made.children);
+	made.children.push = (...items: FakeClaude[]) => { for (const cli of items) echoAnswers(cli); return spawned(...items); };
+	return made;
+}
+
+test("concurrent session-less requests each run on a child of their own and get their own answer", { timeout: 8000 }, async () => {
+	const { bridge, children } = echoHarness();
+	const ask = (q: string) => collect(bridge.runTurn({ model: "sonnet", tools: [], messages: [user(q)] }));
+	const results = await within(Promise.all([ask("question A"), ask("question B"), ask("question C")]), 3000, "a concurrent session-less request");
+	assert.deepEqual(results.map(answerOf), ["answer to question A", "answer to question B", "answer to question C"]);
+	for (const frames of results) assert.equal(frames.at(-1)?.type === "result" && frames.at(-1)!.type === "result" && (frames.at(-1) as { outcome: string }).outcome, "success");
+	// One child per request, each sent its own prompt and nothing else: no page folded into another's.
+	assert.equal(children.length, 3);
+	assert.deepEqual(children.map(promptsOf).sort(), [["question A"], ["question B"], ["question C"]]);
+	assert.equal(new Set(children.map((c) => c.argv[c.argv.indexOf("--session-id") + 1])).size, 3, "no two children share a Claude session id");
+	const deadline = Date.now() + 2000;
+	while (children.some((c) => !c.exited) && Date.now() < deadline) await new Promise((r) => setTimeout(r, 5));
+	assert.ok(children.every((c) => c.exited), "every one-shot child is disposed");
+	assert.deepEqual(bridge.activeSessionIds(), []);
+	await bridge.disposeAll();
+});
+
+test("two concurrent turns on one session run one after the other, each with its own answer", { timeout: 8000 }, async () => {
+	const { bridge, children } = echoHarness();
+	bridge.setSessionCwd("pi-session-c", "/tmp/pi-bridge-test");
+	const turn = (q: string) => collect(bridge.runTurn(request([user(q)], { sessionId: "pi-session-c", tools: [] })));
+	const [a, b] = await within(Promise.all([turn("first question"), turn("second question")]), 3000, "a concurrent turn on one session");
+	assert.equal(answerOf(a), "answer to first question");
+	// The second ran after the first ended: on a restart (its transcript is not the first's
+	// continuation), carrying its own question and never the first's.
+	assert.match(answerOf(b), /^answer to [\s\S]*second question/);
+	assert.doesNotMatch(answerOf(b), /first question/);
+	assert.deepEqual(promptsOf(children[0]!), ["first question"], "the first child heard only its own prompt");
+	await bridge.disposeAll();
+});
+
+test("an aborted turn settles while a second turn on its session waits, and the second then runs", { timeout: 8000 }, async () => {
+	const { bridge, children } = harness();
+	bridge.setSessionCwd("pi-session-d", "/tmp/pi-bridge-test");
+	const controller = new AbortController();
+	const first = collect(bridge.runTurn(request([user("long job")], { sessionId: "pi-session-d", tools: [] }), controller.signal));
+	const cli = await child(children, 1);
+	await cli.waitFor((f) => f.type === "user");
+	const second = collect(bridge.runTurn(request([user("quick one")], { sessionId: "pi-session-d", tools: [] })));
+	await new Promise((r) => setTimeout(r, 30));
+	assert.deepEqual(promptsOf(cli), ["long job"], "the waiting turn sent nothing to the busy child");
+	controller.abort();
+	await cli.waitFor((f) => f.request?.subtype === "interrupt");
+	cli.emitFrame({ type: "result", subtype: "error_during_execution", is_error: true, terminal_reason: "aborted_streaming" });
+	const aborted = await within(first, 2000, "the aborted turn");
+	assert.equal(aborted.at(-1)?.type === "result" && (aborted.at(-1) as { outcome: string }).outcome, "aborted");
+	// The second runs on (a restart of) the session and gets its own answer.
+	const next = await child(children, 2);
+	const sent = await next.waitFor((f) => f.type === "user");
+	assert.match(JSON.stringify(sent.message.content), /quick one/);
+	assert.doesNotMatch(JSON.stringify(sent.message.content), /long job/);
+	for (const f of finalTextFrames("done quickly")) next.emitFrame(f);
+	assert.equal(answerOf(await within(second, 2000, "the waiting turn")), "done quickly");
+	await bridge.disposeAll();
+});
+
+test("a turn aborted while it waits for its session ends at once and never reaches the child", { timeout: 8000 }, async () => {
+	const { bridge, children } = harness();
+	bridge.setSessionCwd("pi-session-e", "/tmp/pi-bridge-test");
+	const first = collect(bridge.runTurn(request([user("busy")], { sessionId: "pi-session-e", tools: [] })));
+	const cli = await child(children, 1);
+	await cli.waitFor((f) => f.type === "user");
+	const controller = new AbortController();
+	const waiting = collect(bridge.runTurn(request([user("never mind")], { sessionId: "pi-session-e", tools: [] }), controller.signal));
+	await new Promise((r) => setTimeout(r, 20));
+	controller.abort();
+	await within(waiting, 1000, "the waiting turn after its abort");
+	for (const f of finalTextFrames("still busy, then done")) cli.emitFrame(f);
+	assert.equal(answerOf(await within(first, 2000, "the first turn")), "still busy, then done");
+	assert.equal(children.length, 1, "the aborted waiter started nothing");
+	assert.ok(!promptsOf(cli).some((p) => p.includes("never mind")));
+	await bridge.disposeAll();
+});
+
+test("a turn whose child goes silent ends in an error at its deadline, never a hang; the next turn restarts", { timeout: 8000 }, async () => {
+	const { bridge, children } = harness({ timings: { turnIdleTimeoutMs: 300 } });
+	bridge.setSessionCwd("pi-session-f", "/tmp/pi-bridge-test");
+	const started = Date.now();
+	const silent = collect(bridge.runTurn(request([user("hello?")], { sessionId: "pi-session-f", tools: [] })));
+	const cli = await child(children, 1);
+	await cli.waitFor((f) => f.type === "user");
+	const frames = await within(silent, 2000, "a turn on a silent child");
+	assert.ok(Date.now() - started >= 250, "not before its deadline");
+	const last = frames.at(-1);
+	assert.equal(last?.type === "result" && last.outcome, "error");
+	assert.match(last?.type === "result" ? last.message ?? "" : "", /Claude Code sent nothing for/);
+	const deadline = Date.now() + 2000;
+	while (!cli.exited && Date.now() < deadline) await new Promise((r) => setTimeout(r, 5));
+	assert.ok(cli.exited, "the silent child is stopped");
+	await cleanTurn(bridge, children, 2, request([user("hello?"), assistantText("x"), user("again")], { sessionId: "pi-session-f", tools: [] }), "back");
+	await bridge.disposeAll();
+});
+
+test("a session-less request whose child goes silent ends in an error at its deadline, and the child is disposed", { timeout: 8000 }, async () => {
+	const { bridge, children } = harness({ timings: { turnIdleTimeoutMs: 300 } });
+	const frames = await within(collect(bridge.runTurn({ model: "sonnet", tools: [], messages: [user("page answer")] })), 2000, "a silent one-shot");
+	assert.equal(frames.at(-1)?.type === "result" && (frames.at(-1) as { outcome: string }).outcome, "error");
+	const deadline = Date.now() + 2000;
+	while (!children[0]!.exited && Date.now() < deadline) await new Promise((r) => setTimeout(r, 5));
+	assert.ok(children[0]!.exited);
+	assert.deepEqual(bridge.activeSessionIds(), []);
+	await bridge.disposeAll();
+});
+
+test("a turn that keeps streaming is not cut at the idle deadline", { timeout: 8000 }, async () => {
+	const { bridge, children } = harness({ timings: { turnIdleTimeoutMs: 200 } });
+	bridge.setSessionCwd("pi-session-g", "/tmp/pi-bridge-test");
+	const collecting = collect(bridge.runTurn(request([user("think long")], { sessionId: "pi-session-g", tools: [] })));
+	const cli = await child(children, 1);
+	await cli.waitFor((f) => f.type === "user");
+	cli.emitFrame({ type: "stream_event", event: { type: "message_start", message: { usage: { input_tokens: 5, output_tokens: 0 } } } });
+	cli.emitFrame({ type: "stream_event", event: { type: "content_block_start", index: 0, content_block: { type: "text", text: "" } } });
+	for (let i = 0; i < 6; i++) {
+		await new Promise((r) => setTimeout(r, 100));
+		cli.emitFrame({ type: "stream_event", event: { type: "content_block_delta", index: 0, delta: { type: "text_delta", text: "." } } });
+	}
+	for (const f of finalTextFrames("finished")) cli.emitFrame(f);
+	const frames = await within(collecting, 2000, "a streaming turn");
+	assert.equal(frames.at(-1)?.type === "result" && (frames.at(-1) as { outcome: string }).outcome, "success");
 	await bridge.disposeAll();
 });

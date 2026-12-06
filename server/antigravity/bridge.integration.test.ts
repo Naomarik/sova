@@ -242,3 +242,19 @@ test("the model's level is set with one set_config_option when only the level ch
   const sets = c.events("request", "session/set_config_option").slice(before).map((e) => (e.params as { configId: string }).configId);
   assert.deepEqual(sets, ["thought_level"], "only the level, once");
 });
+
+test("agy giving up after a tool call in the same turn (a later step) still ends the reply as an error", async () => {
+  const c = chat();
+  const b = c.open();
+  const first = user(`work [fake-tool sova_echo {"text":"x"}] [fake-429-mid]`);
+  const r1 = await run(b, req([first]));
+  const call = (r1 as AgyEvent[]).find((e) => e.type === "toolCall") as Extract<AgyEvent, { type: "toolCall" }>;
+  assert.ok(call, JSON.stringify(r1));
+  assert.deepEqual(last(r1), { type: "done", stopReason: "toolUse" });
+  const r2 = await run(b, req([first, { role: "assistant", content: [{ type: "text", text: text(r1) }, { type: "toolCall", id: call.id, name: call.name, arguments: call.arguments }] }, { role: "toolResult", toolCallId: call.id, content: [{ type: "text", text: "echoed" }] }]));
+  const end = last(r2) as AgyEvent;
+  assert.equal(end.type, "error", JSON.stringify(r2));
+  assert.match((end as { message: string }).message, /RESOURCE_EXHAUSTED \(code 429\)/);
+  assert.equal(text(r2), "", "the banner is never reply text");
+  assert.equal(c.events("request", "session/prompt").length, 1, "one prompt, no retry");
+});

@@ -408,7 +408,14 @@ async function runTurn(s, turn, text) {
   // while, then the error as ordinary reply text, and the prompt ends end_turn with zero usage.
   const giveUp = directives(text).find((d) => d.kind === "429" || d.kind === "429-mid" || d.kind === "executor-error");
   if (giveUp) {
-    if (giveUp.kind === "429-mid") say("Let me look at the repository first. ");
+    if (giveUp.kind === "429-mid") {
+      say("Let me look at the repository first. ");
+      // A later step usually follows a tool call: the prompt's [fake-tool …] run first, then agy gives up.
+      for (const d of directives(text).filter((x) => x.kind === "tool")) {
+        await callTool(s, turn, d);
+        if (turn.abort.signal.aborted || turn.refused) return;
+      }
+    }
     await sleep(Number(process.env.FAKE_AGY_429_MS ?? 50), turn.abort.signal).catch(() => {});
     if (turn.abort.signal.aborted) return;
     const code = giveUp.kind === "executor-error" ? (giveUp.name ?? "INTERNAL") : "RESOURCE_EXHAUSTED";

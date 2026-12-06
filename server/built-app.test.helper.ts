@@ -11,8 +11,10 @@
 //   same, so an edit to anything the bundle holds builds again. No git is run (a test that runs git on its own
 //   checkout is never reused). Blind spot: a new file an `import.meta.glob` outside public/ would match.
 // - Files in parallel: one builds while the others wait on its lock (`<mode>.lock`, a directory, kept fresh while it
-//   builds; one left by a killed builder goes stale in 60 s). Each build goes to a temp folder and is renamed into
-//   place, so a reader never sees half a build; two that built the same state keep the first.
+//   builds; one left by a killed builder goes stale in 60 s), watching only the lock and the list of builds meanwhile
+//   (the inputs are hashed again once it is released, each file read again only when its size or time moved). Each
+//   build goes to a temp folder and is renamed into place, so a reader never sees half a build; two that built the
+//   same state keep the first.
 // - Time: the build has its own deadline (BUILD_DEADLINE_MS, waiting included). Await it at a file's top level, not
 //   in before(): Bun ignores a hook's timeout option and stops every hook at the runner's 60 s, while a module's own
 //   load has no limit but the file's.
@@ -92,13 +94,24 @@ function stateHash(mode: string, files: string[]): string {
   for (const f of [...new Set([...files, ...walk(join(ROOT, "public"))])].sort()) {
     let content: string;
     try {
-      content = sha(readFileSync(join(ROOT, f)));
+      content = fileSha(join(ROOT, f));
     } catch {
       content = "missing";
     }
     h.update(f).update("\0").update(content).update("\0");
   }
   return h.digest("hex");
+}
+
+/** Each file's content hash, by its size and time of change: read again only once either moves. */
+const seen = new Map<string, { size: number; mtimeMs: number; sha: string }>();
+function fileSha(file: string): string {
+  const st = statSync(file);
+  const known = seen.get(file);
+  if (known && known.size === st.size && known.mtimeMs === st.mtimeMs) return known.sha;
+  const fresh = { size: st.size, mtimeMs: st.mtimeMs, sha: sha(readFileSync(file)) };
+  seen.set(file, fresh);
+  return fresh.sha;
 }
 
 /** The checkout's files among what vite read: no virtual module, no query, nothing in node_modules or outside. */
@@ -288,7 +301,29 @@ async function find(mode: string): Promise<string> {
         rmSync(lock, { recursive: true, force: true });
       }
     }
-    if (Date.now() >= deadline) throw new Error(`the app's build (${mode}) didn't finish in ${BUILD_DEADLINE_MS / 1000} s (another file was building it)`);
-    await sleep(500);
+    // Another file is building: watch only its lock and the list of builds (cheap), and look for a build that fits
+    // again once the lock is gone or stale, or a new build has been put in place.
+    const before = buildNames(mode);
+    for (;;) {
+      if (Date.now() >= deadline) throw new Error(`the app's build (${mode}) didn't finish in ${BUILD_DEADLINE_MS / 1000} s (another file was building it)`);
+      await sleep(500);
+      if (!lockHeld(lock) || buildNames(mode) !== before) break;
+    }
+  }
+}
+
+/** This mode's build folders by name: a new one appears when a build is put in place. */
+const buildNames = (mode: string) =>
+  readdirSync(STORE)
+    .filter((n) => n.startsWith(`${mode}-`))
+    .sort()
+    .join("\n");
+
+/** Whether a live builder holds the lock: it is there and was touched within STALE_LOCK_MS. */
+function lockHeld(lock: string): boolean {
+  try {
+    return Date.now() - statSync(lock).mtimeMs <= STALE_LOCK_MS;
+  } catch {
+    return false;
   }
 }

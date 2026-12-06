@@ -1,6 +1,7 @@
 // Sova's ACP client for `agy acp` (Agent Client Protocol v1, JSON-RPC over agy's stdio), written directly.
 // Sova names itself honestly ("sova", never another app), claims no file or terminal abilities, and never signs in:
 // agy finds the user's own sign-in. Pi-free.
+import { appendFileSync } from "node:fs";
 import { type AgyLaunch, agyProfileDir, launchAgy } from "./launch";
 import { JsonRpcPeer, RpcCallError } from "./jsonrpc";
 import { SOVA_AGENT } from "./profile";
@@ -76,7 +77,7 @@ export class AgyClient {
         // No file system, no terminal, nothing else: Sova's tools are the only ones.
         throw { code: -32601, message: `Sova does not offer ${method}` };
       },
-    });
+    }, traceTo(process.env.SOVA_AGY_TRACE));
     void this.launch.exited.then((info) => {
       this.exitInfo = info;
       this.rpc.end();
@@ -141,6 +142,22 @@ export class AgyClient {
   stop(): Promise<void> {
     return this.launch.stop();
   }
+}
+
+/**
+ * A diagnostic trace of the ACP messages (SOVA_AGY_TRACE=<file>, off unless set): what Sova and agy said to each other,
+ * one JSON line each. ACP carries no credential; prompt images are cut to their size.
+ */
+function traceTo(file: string | undefined): ((dir: "in" | "out", m: Record<string, unknown>) => void) | undefined {
+  if (!file) return undefined;
+  return (dir, m) => {
+    try {
+      const line = JSON.stringify({ t: Date.now(), dir, m }, (k, v) => (k === "data" && typeof v === "string" && v.length > 256 ? `[${v.length} chars]` : v));
+      appendFileSync(file, `${line}\n`);
+    } catch {
+      /* a trace never breaks the chat */
+    }
+  };
 }
 
 /** agy's answer that it needs a sign-in. */

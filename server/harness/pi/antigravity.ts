@@ -20,7 +20,7 @@ import {
   type TranscriptContext,
 } from "@earendil-works/pi-ai";
 import type { ModelRuntime } from "@earendil-works/pi-coding-agent";
-import { ANTIGRAVITY_CONTEXT_FULL, ANTIGRAVITY_PROVIDER, providerCapabilities } from "../../../shared/antigravity";
+import { ANTIGRAVITY_CONTEXT_FULL, ANTIGRAVITY_PROVIDER, ANTIGRAVITY_SWITCHED_OFF, providerCapabilities } from "../../../shared/antigravity";
 import { type AgyBlock, type AgyMessage, AgyRefusal, getAgyBridge } from "../../antigravity/bridge";
 import { type AntigravityModel, DEFAULT_CONTEXT_WINDOW, loadAntigravityCatalog } from "../../antigravity/catalog";
 import type { McpTool } from "../../antigravity/mcp-server";
@@ -154,7 +154,7 @@ export function streamAntigravity(model: Model<Api>, context: TranscriptContext,
       open = null;
     };
     try {
-      if (!antigravityOn()) throw new AgyRefusal("Antigravity is switched off: turn it on in Settings → Experimental, or pick another model for this chat.");
+      if (!antigravityOn()) throw new AgyRefusal(ANTIGRAVITY_SWITCHED_OFF);
       const sessionId = options?.sessionId;
       if (!sessionId) throw new AgyRefusal("Antigravity needs a chat to run in; this request has none.");
       const request = {
@@ -168,7 +168,10 @@ export function streamAntigravity(model: Model<Api>, context: TranscriptContext,
       stream.push({ type: "start", partial: output });
       let responded = false;
       let sawTool = false;
-      for await (const ev of getAgyBridge(sessionId).runTurn(request, options?.signal)) {
+      const bridge = getAgyBridge(sessionId);
+      // The gauge starts at agy's last reading, so a message that only calls a tool still says how full it is.
+      if (bridge.contextFill) output.usage.input = output.usage.totalTokens = bridge.contextFill.used;
+      for await (const ev of bridge.runTurn(request, options?.signal)) {
         if (!responded) {
           responded = true;
           await options?.onResponse?.({ status: 200, headers: {} }, model);

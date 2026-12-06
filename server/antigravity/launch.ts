@@ -25,7 +25,7 @@ export const agyProfileDir = (): string => join(antigravityRoot(), "profile");
  */
 export function isWithheldVar(name: string): boolean {
   if (name === "GEMINI_API_KEY" || name === "GOOGLE_API_KEY" || name === "GOOGLE_APPLICATION_CREDENTIALS" || name === "GOOGLE_GENAI_USE_VERTEXAI") return true;
-  if (name.startsWith("GOOGLE_CLOUD_") || name.startsWith("AGY_ACP_")) return true;
+  if (name.startsWith("GOOGLE_CLOUD_") || name.startsWith("GOOGLE_GENAI_") || name.startsWith("GOOGLE_VERTEX_") || name.startsWith("CLOUDSDK_") || name.startsWith("AGY_ACP_")) return true;
   if (name.startsWith("SOVA_") || name.startsWith("PI_")) return true;
   // SSH markers make agy keep its sign-in in a file instead of the keyring (T3's notes): never claim to be remote.
   if (name === "SSH_CONNECTION" || name === "SSH_CLIENT" || name === "SSH_TTY") return true;

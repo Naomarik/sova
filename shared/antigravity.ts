@@ -16,6 +16,12 @@ export const ANTIGRAVITY_PROVIDER = "antigravity-cli";
  */
 export const RETIRED_GOOGLE_PROVIDERS: readonly string[] = ["google-antigravity", "google-gemini-cli"];
 
+/** Why an Antigravity chat doesn't send while Settings → Experimental's switch is off (the chat stays readable). */
+export const ANTIGRAVITY_SWITCHED_OFF = "Antigravity is off. Turn it on in Settings → Experimental, or pick another model for this chat.";
+
+/** Why a session can't run on one of them (one sentence, shown where the model would be set). */
+export const RETIRED_GOOGLE_REFUSAL = "Sova never runs models that reuse Antigravity's or the Gemini CLI's sign-in to call Google directly. Use Antigravity (Google) from Settings → Experimental instead.";
+
 export const isRetiredGoogleProvider = (provider: string | null | undefined): boolean =>
   !!provider && RETIRED_GOOGLE_PROVIDERS.includes(provider.trim().toLowerCase());
 

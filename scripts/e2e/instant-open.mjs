@@ -4,34 +4,27 @@
 //
 // The view reads the session's newest rows (GET /api/transcript?…&tail=1) before it opens /ws/chat,
 // so the socket can name the last row it holds (`have=`). A read that hangs must not keep the chat
-// from opening: past about 1.5 s the socket opens naming no row, the hello brings the rows, and Send
-// works once that hello has come. Two runs on a cold chat (its process stopped first):
+// from opening: past about 1.5 s the socket opens naming no row, and the hello brings the rows.
+// Two runs on a cold chat (its process stopped first):
 //   1. the read answered: /ws/chat opens at once after it, with `have=`; the hello says `after`.
 //   2. the read held unanswered (the route is never fulfilled): /ws/chat opens at ~1.5 s with no
-//      `have=`, the hello is a whole one, and Send (with text typed) stays aria-disabled until that
-//      hello and is enabled after it.
+//      `have=`, the hello is a whole one, and the rows come from it. Send (with text typed) stays
+//      usable meanwhile: the tab woke the chat (§chat.transcript/send-while-starting).
 //
-// Drives a hermetic server serving the built app, through the playwright skill's browser:
+//   pnpm run build && pnpm run e2e:instant-open
 //
-//   pnpm run build && pnpm run dev:hermetic        # in one terminal
-//   pnpm run e2e:instant-open                       # in another
-//
-// Env: SOVA_E2E_PORT (default 4810); SOVA_E2E_AGENT, the server's agent dir when it isn't this
-// worktree's .agent; SOVA_E2E_CDP, a browser already running (CDP URL); SOVA_E2E_CHROMIUM, a
-// Chromium binary to launch directly instead of the skill's start-browser.sh.
+// Its own server and browser come from scripts/e2e/start.mjs (SOVA_E2E_PORT, SOVA_E2E_AGENT,
+// SOVA_E2E_CHROMIUM, SOVA_E2E_CDP there).
 
-import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, utimesSync, writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
-import { join, resolve } from "node:path";
+import { mkdirSync, utimesSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { tokenHeaders } from "../sova-token.mjs";
 import { whenListed } from "./listed.mjs";
+import { stopChats } from "./self-hosted.mjs";
+import { startWalkthrough } from "./start.mjs";
 
-const ROOT = resolve(import.meta.dirname, "../..");
-const AGENT = resolve(process.env.SOVA_E2E_AGENT ?? join(ROOT, ".agent"));
-const PORT = Number(process.env.SOVA_E2E_PORT ?? 4810);
-const BASE = `http://127.0.0.1:${PORT}`;
-const SKILL = join(ROOT, ".agents/skills/playwright/scripts");
+const RUN = await startWalkthrough({ label: "e2e-instant-open" });
+const { agent: AGENT, port: PORT, base: BASE, browser } = RUN;
 /** src/lib/chat-wait.ts FILE_READ_WAIT_MS. */
 const WAIT_MS = 1_500;
 
@@ -56,19 +49,6 @@ const api = async (path) => {
   return r.json();
 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-
-// ---- preflight: the server is the hermetic one on AGENT ----
-try {
-  const d = await api("/api/settings/decisions");
-  assert(d.file.startsWith(AGENT + "/"), `the server on ${PORT} writes ${d.file}, not into ${AGENT}: start this worktree's hermetic server (pnpm run dev:hermetic)`);
-} catch (err) {
-  console.error(`preflight: ${err.message}`);
-  process.exit(2);
-}
-if (!existsSync(join(SKILL, "node_modules", "playwright"))) {
-  console.error(`preflight: no playwright in ${SKILL}/node_modules — run npm ci there, or symlink another checkout's`);
-  process.exit(2);
-}
 
 // ---- the fixture: a short top-level chat ----
 
@@ -95,30 +75,13 @@ const path = join(dir, `2026-09-28T00-00-00-000Z_${id}.jsonl`);
 
 /** The chat's process stopped, and the list saying so. */
 async function makeCold() {
-  spawnSync("bun", [join(ROOT, "scripts/stop-chats.ts"), "--agent-dir", AGENT], { cwd: ROOT, stdio: "ignore" });
+  stopChats(AGENT);
   for (let i = 0; i < 200; i++) {
     // A row not listed yet is no answer: only a listed row without `chat` says the chat stopped.
     if (!(await whenListed(api, [path], "path")).get(path).chat) return;
     await sleep(100);
   }
   throw new Error("the chat did not stop");
-}
-
-// ---- the browser ----
-
-const { chromium } = createRequire(join(SKILL, "package.json"))("playwright");
-let cdpPort = null;
-let browser;
-if (process.env.SOVA_E2E_CHROMIUM) browser = await chromium.launch({ executablePath: process.env.SOVA_E2E_CHROMIUM, args: ["--no-sandbox"] });
-else {
-  let cdp = process.env.SOVA_E2E_CDP;
-  if (!cdp) {
-    const started = execFileSync(join(SKILL, "start-browser.sh"), ["--headless"], { cwd: SKILL, stdio: ["ignore", "pipe", "pipe"] }).toString();
-    cdpPort = /PW_PORT=(\d+)/.exec(started)?.[1];
-    if (!cdpPort) throw new Error(`start-browser.sh printed no PW_PORT:\n${started}`);
-    cdp = `http://127.0.0.1:${cdpPort}`;
-  }
-  browser = await chromium.connectOverCDP(cdp);
 }
 
 /** Every frame from the open on: when Send (with text typed) is enabled, and the rows on screen. */
@@ -177,7 +140,8 @@ async function openCold(hold) {
   await page.addInitScript(RECORDER);
   const t0 = Date.now();
   await page.goto(`${BASE}/#/s/${target}`);
-  await page.waitForFunction(() => window.__open?.sendEnabledAt !== null, null, { timeout: 30_000 }).catch(() => {});
+  // Until the chat's hello (or 30 s): closing the tab sooner would stop the chat it started.
+  for (const until = Date.now() + 30_000; Date.now() < until && !seen.ws.some((w) => w.helloAt !== null); ) await sleep(100);
   const rec = await page.evaluate(() => window.__open);
   await page.unrouteAll({ behavior: "ignoreErrors" }).catch(() => {});
   // Leave no draft behind for the next run.
@@ -199,7 +163,8 @@ try {
     const ws = answered.ws[0];
     assert(answered.readAt !== null && ws, `read ${answered.readAt}, sockets ${answered.ws.length}`);
     assert(ws.url.includes("&have="), `no have= in ${ws.url}`);
-    assert(ws.at - answered.t0 < WAIT_MS, `opened ${ws.at - answered.t0} ms after the open`);
+    // Measured from the read, not the page load: a cold load of the app alone can take longer than the wait.
+    assert(ws.at - answered.readAt < WAIT_MS, `opened ${ws.at - answered.readAt} ms after the read was asked`);
     assert(ws.hello && ws.hello.after === "a11:0" && ws.hello.items === 0, `hello ${JSON.stringify(ws.hello)}`);
     assert(answered.rowsAt !== null && answered.rowsAt < ws.helloAt, "rows were on screen before the hello");
   });
@@ -210,27 +175,24 @@ try {
     assert(held.readAt !== null, "the file read was never asked");
     assert(ws, "no /ws/chat socket within 30 s");
     const after = ws.at - held.readAt;
-    assert(after >= WAIT_MS - 100 && after <= WAIT_MS + 1_000, `opened ${after} ms after the read was asked`);
+    // readAt is stamped when Node hears of the request, a little after the page started its wait.
+    assert(after >= WAIT_MS - 300 && after <= WAIT_MS + 1_000, `opened ${after} ms after the read was asked`);
     assert(!ws.url.includes("have="), `named a row it never painted: ${ws.url}`);
   });
-  await check("…its hello is the whole one, and Send waits for it, then enables", () => {
+  await check("…its hello is the whole one, the rows come from it, and Send stays usable meanwhile (a chat this tab woke)", () => {
     const ws = held.ws[0];
     assert(ws?.helloAt, "no hello");
     assert(ws.hello.after === null && ws.hello.items > 0, `hello ${JSON.stringify(ws.hello)}`);
-    assert(held.sendDisabledSeen, "Send was never aria-disabled while the chat started");
-    assert(held.sendEnabledAt !== null, "Send never enabled");
     // helloAt is stamped in Node when CDP reports the frame, after the page already has it: allow that lag.
-    assert(held.sendEnabledAt >= ws.helloAt - 25, `Send enabled ${ws.helloAt - held.sendEnabledAt} ms before the hello`);
-    assert(held.rowsAt !== null && held.rowsAt >= ws.helloAt - 25, "rows came from the hello");
+    assert(held.rowsAt !== null && held.rowsAt >= ws.helloAt - 25, "rows came before the hello, though the read was never answered");
+    assert(!held.sendDisabledSeen && held.sendEnabledAt !== null && held.sendEnabledAt < ws.helloAt, "Send waited for the hello: a chat this tab wakes keeps Send usable while it starts");
   });
+
 } finally {
-  await browser.close().catch(() => {});
-  if (cdpPort) {
-    try {
-      execFileSync(join(SKILL, "stop-browser.sh"), [], { cwd: SKILL, env: { ...process.env, PW_PORT: cdpPort }, stdio: "ignore" });
-    } catch {}
-  }
-  spawnSync("bun", [join(ROOT, "scripts/stop-chats.ts"), "--agent-dir", AGENT], { cwd: ROOT, stdio: "ignore" });
+  try {
+    stopChats(AGENT);
+  } catch {}
+  await RUN.stop();
 }
 
 console.log(`\n${passed} passed, ${failures.length} failed`);

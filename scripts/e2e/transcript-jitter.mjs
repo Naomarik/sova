@@ -13,30 +13,26 @@
 //   anything from the server lands (its hello is held back): the line goes, and the row at the top
 //   of the view doesn't move.
 //
-// Writes three fixture sessions into the hermetic agent dir (dated ten minutes back, so they're in the
-// sidebar's Recent there until other sessions are newer) and drives a hermetic server
-// (`pnpm run build && pnpm run dev:hermetic` in THIS worktree; it serves the built app on 4810).
+// Writes three fixture sessions into its own server's agent dir (dated ten minutes back, so they're
+// in the sidebar's Recent there until other sessions are newer) and drives it in a browser, both
+// from scripts/e2e/start.mjs (SOVA_E2E_PORT, SOVA_E2E_AGENT, SOVA_E2E_CHROMIUM, SOVA_E2E_CDP there).
 //
-//   pnpm run e2e:transcript-jitter
+//   pnpm run build && pnpm run e2e:transcript-jitter
 //
-// Env: SOVA_E2E_PORT (default 4810); SOVA_E2E_AGENT, the server's agent dir when it isn't this
-// worktree's .agent; SOVA_E2E_CDP, a browser already running (CDP URL); SOVA_E2E_CHROMIUM, a Chrome
-// or Chromium binary to launch directly instead of the skill's start-browser.sh, with
-// SOVA_E2E_SCALE (default 1.25) as its --force-device-scale-factor: a ratio that isn't whole is
-// where a row's move by part of a pixel shows.
+// Env: SOVA_E2E_SCALE (default 1.25), the browser's --force-device-scale-factor: a ratio that isn't
+// whole is where a row's move by part of a pixel shows (not applied to a browser named by SOVA_E2E_CDP).
 
-import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, utimesSync, writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
-import { join, resolve } from "node:path";
+import { mkdirSync, utimesSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { tokenHeaders } from "../sova-token.mjs";
+import { stopChats } from "./self-hosted.mjs";
+import { startWalkthrough } from "./start.mjs";
 
-const ROOT = resolve(import.meta.dirname, "../..");
-const AGENT = resolve(process.env.SOVA_E2E_AGENT ?? join(ROOT, ".agent"));
-const PORT = Number(process.env.SOVA_E2E_PORT ?? 4810);
-const BASE = `http://127.0.0.1:${PORT}`;
-const SKILL = join(ROOT, ".agents/skills/playwright/scripts");
 const SCALE = process.env.SOVA_E2E_SCALE ?? "1.25";
+/** The browser this run launches (not one named by SOVA_E2E_CDP) takes the scale and a window of its own. */
+const direct = !process.env.SOVA_E2E_CDP;
+const RUN = await startWalkthrough({ label: "e2e-jitter", browserArgs: ["--no-first-run", "--window-size=1440,900", `--force-device-scale-factor=${SCALE}`] });
+const { agent: AGENT, port: PORT, base: BASE, browser } = RUN;
 
 let passed = 0;
 const failures = [];
@@ -58,19 +54,6 @@ const api = async (path) => {
   if (!r.ok) throw new Error(`GET ${path}: ${r.status}`);
   return r.json();
 };
-
-// ---- preflight: the server is the hermetic one on AGENT ----
-try {
-  const d = await api("/api/settings/decisions");
-  assert(d.file.startsWith(AGENT + "/"), `the server on ${PORT} writes ${d.file}, not into ${AGENT}: start this worktree's hermetic server (pnpm run dev:hermetic)`);
-} catch (err) {
-  console.error(`preflight: ${err.message}`);
-  process.exit(2);
-}
-if (!existsSync(join(SKILL, "node_modules", "playwright"))) {
-  console.error(`preflight: no playwright in ${SKILL}/node_modules — run npm ci there, or symlink another checkout's`);
-  process.exit(2);
-}
 
 // ---- the fixtures: a long chat (older rows to build) and a short one (the whole branch) ----
 
@@ -112,29 +95,6 @@ fixture(LONG, 400, "long");
 fixture(SHORT, 3, "short");
 // 120 rows: more than the 60 built with the first frame, all of them one hello's worth.
 fixture(MID, 60, "mid");
-
-// ---- the browser ----
-
-const { chromium } = createRequire(join(SKILL, "package.json"))("playwright");
-let cdpPort = null;
-let browser;
-const direct = !!process.env.SOVA_E2E_CHROMIUM;
-if (direct)
-  browser = await chromium.launch({
-    executablePath: process.env.SOVA_E2E_CHROMIUM,
-    headless: true,
-    args: ["--no-sandbox", "--no-first-run", "--window-size=1440,900", `--force-device-scale-factor=${SCALE}`],
-  });
-else {
-  let cdp = process.env.SOVA_E2E_CDP;
-  if (!cdp) {
-    const started = execFileSync(join(SKILL, "start-browser.sh"), ["--headless"], { cwd: SKILL, stdio: ["ignore", "pipe", "pipe"] }).toString();
-    cdpPort = /PW_PORT=(\d+)/.exec(started)?.[1];
-    if (!cdpPort) throw new Error(`start-browser.sh printed no PW_PORT:\n${started}`);
-    cdp = `http://127.0.0.1:${cdpPort}`;
-  }
-  browser = await chromium.connectOverCDP(cdp);
-}
 
 /** Before the app runs: every write to a transcript's scroll position, and every painted frame's
     rows count, older-edge line and first row's top (a task posted from the frame's callback runs
@@ -391,14 +351,11 @@ try {
     judge("the running chat, its hello held", running, dpr);
   });
 } finally {
-  await browser.close().catch(() => {});
   // The chats the checks started.
-  spawnSync("bun", [join(ROOT, "scripts/stop-chats.ts"), "--agent-dir", AGENT], { cwd: ROOT, stdio: "ignore" });
-  if (cdpPort) {
-    try {
-      execFileSync(join(SKILL, "stop-browser.sh"), [], { cwd: SKILL, env: { ...process.env, PW_PORT: cdpPort }, stdio: "ignore" });
-    } catch {}
-  }
+  try {
+    stopChats(AGENT);
+  } catch {}
+  await RUN.stop();
 }
 
 console.log(`\n${passed} passed, ${failures.length} failed`);

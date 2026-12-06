@@ -24,11 +24,10 @@
 // provider is always on; agents/extensions/claude-code/overview.md, "Testing Claude logins without
 // Anthropic").
 //
-// By default it hosts its own server (scripts/e2e/self-hosted.mjs): a scratch agent dir built like
-// dev:hermetic's, a free port, the fake `claude` first on its PATH and a fixture login as
-// CLAUDE_CONFIG_DIR; stopped, with its chats, and removed at the end (or on Ctrl-C). Nothing to
-// start first but the build; the live checks then always run, and a server whose claude isn't the
-// fake fails them. It drives that server through the playwright skill's own browser.
+// Its own server and browser come from scripts/e2e/start.mjs: a private server (scripts/e2e/self-hosted.mjs)
+// with the fake `claude` first on its PATH and a fixture login as CLAUDE_CONFIG_DIR, stopped, with its
+// chats, and removed at the end (or on Ctrl-C). Nothing to start first but the build; the live checks
+// then always run, and a server whose claude isn't the fake fails them.
 //
 //   pnpm run build && pnpm run e2e:transcript-follow
 //
@@ -37,33 +36,16 @@
 // checks, which are skipped without the fake, never passed): SOVA_E2E_PORT=<its port>, and
 // SOVA_E2E_AGENT, its agent dir when it isn't this worktree's .agent. The fixtures go into that dir.
 //
-// Env: SOVA_E2E_CDP, a browser already running (CDP URL) instead of starting one.
+// The browser: see scripts/e2e/start.mjs (SOVA_E2E_CHROMIUM, SOVA_E2E_CDP).
 
-import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { tokenHeaders } from "../sova-token.mjs";
 import { whenListed } from "./listed.mjs";
-import { selfHosted } from "./self-hosted.mjs";
+import { startWalkthrough } from "./start.mjs";
 
-const ROOT = resolve(import.meta.dirname, "../..");
-/** The server this run starts and stops itself, unless SOVA_E2E_PORT names one already running. */
-const SELF = process.env.SOVA_E2E_PORT ? null : await selfHosted({ fakeClaude: true, label: "e2e-follow" }).catch((err) => {
-  console.error(`self-hosted server: ${err.message}`);
-  process.exit(2);
-});
-// Its own token file, never a SOVA_TOKEN meant for another server.
-if (SELF) delete process.env.SOVA_TOKEN;
-const AGENT = SELF ? SELF.agent : resolve(process.env.SOVA_E2E_AGENT ?? join(ROOT, ".agent"));
-const PORT = SELF ? SELF.port : Number(process.env.SOVA_E2E_PORT);
-const BASE = `http://127.0.0.1:${PORT}`;
-/** Before every exit: the self-hosted server, its chats and its dir go. */
-const exit = async (code) => {
-  await SELF?.stop();
-  process.exit(code);
-};
-const SKILL = join(ROOT, ".agents/skills/playwright/scripts");
+const RUN = await startWalkthrough({ label: "e2e-follow", fakeClaude: true });
+const { agent: AGENT, port: PORT, base: BASE, browser } = RUN;
 
 let passed = 0;
 const failures = [];
@@ -92,19 +74,6 @@ const api = async (path) => {
   return r.json();
 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-
-// ---- preflight: the server is the hermetic one on AGENT ----
-try {
-  const d = await api("/api/settings/decisions");
-  assert(d.file.startsWith(AGENT + "/"), `the server on ${PORT} writes ${d.file}, not into ${AGENT}: give its agent dir as SOVA_E2E_AGENT, or unset SOVA_E2E_PORT to host one`);
-} catch (err) {
-  console.error(`preflight: ${err.message}`);
-  await exit(2);
-}
-if (!existsSync(join(SKILL, "node_modules", "playwright"))) {
-  console.error(`preflight: no playwright in ${SKILL}/node_modules — run npm ci there, or symlink another checkout's`);
-  await exit(2);
-}
 
 // ---- the fixtures: long sessions ending in alignment cards (and one without) ----
 
@@ -218,25 +187,6 @@ function shortRows(file, tag) {
     return JSON.stringify(e);
   });
   return lines.concat(added).join("\n") + "\n";
-}
-
-// ---- the browser ----
-
-const { chromium } = createRequire(join(SKILL, "package.json"))("playwright");
-let cdpPort = null;
-let cdp = process.env.SOVA_E2E_CDP;
-let browser;
-try {
-  if (!cdp) {
-    const started = execFileSync(join(SKILL, "start-browser.sh"), ["--headless"], { cwd: SKILL, stdio: ["ignore", "pipe", "pipe"] }).toString();
-    cdpPort = /PW_PORT=(\d+)/.exec(started)?.[1];
-    if (!cdpPort) throw new Error(`start-browser.sh printed no PW_PORT:\n${started}`);
-    cdp = `http://127.0.0.1:${cdpPort}`;
-  }
-  browser = await chromium.connectOverCDP(cdp);
-} catch (err) {
-  console.error(`browser: ${err?.message ?? err}`);
-  await exit(2);
 }
 
 /** Every frame, once that frame's own callbacks (the transcript's settle) have run: how far the
@@ -467,7 +417,7 @@ try {
   if (!/fake/i.test(fake.version ?? "")) {
     const why = `the server's claude isn't scripts/fake-claude.mjs (${JSON.stringify(fake)})`;
     // A server of its own was started with the fake: anything else is a failure, never a skip.
-    if (SELF) for (const name of LIVE) await check(name, () => assert(false, why));
+    if (RUN.self) for (const name of LIVE) await check(name, () => assert(false, why));
     else for (const name of LIVE) skip(name, `${why}: start it with PATH="$(scripts/fake-claude-path.sh):$PATH" (see this file's head)`);
   } else {
     const liveCwd = join(AGENT, "e2e-follow-live-cwd");
@@ -1040,13 +990,7 @@ try {
   });
   await ctx.close();
 } finally {
-  await browser.close().catch(() => {});
-  if (cdpPort) {
-    try {
-      execFileSync(join(SKILL, "stop-browser.sh"), [], { cwd: SKILL, env: { ...process.env, PW_PORT: cdpPort }, stdio: "ignore" });
-    } catch {}
-  }
-  await SELF?.stop();
+  await RUN.stop();
 }
 
 console.log(`\n${passed} passed, ${failures.length} failed${skipped.length ? `, ${skipped.length} skipped (not passed)` : ""}`);

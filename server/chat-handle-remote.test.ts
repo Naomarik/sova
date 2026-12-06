@@ -68,6 +68,16 @@ function sessionFile(): string {
 
 const mirror = (o: Partial<ChatRuntimeMirror> = {}): ChatRuntimeMirror => ({ sessionId: "sid", special: null, closed: false, ...o }) as unknown as ChatRuntimeMirror;
 const tick = (ms = 0) => new Promise((r) => setTimeout(r, ms));
+/** Waits for what the handle answers asynchronously, with a generous deadline, never a fixed delay. */
+async function until<T>(get: () => T | undefined | false, what: string, ms = 10_000): Promise<T> {
+  const end = Date.now() + ms;
+  for (;;) {
+    const v = get();
+    if (v) return v;
+    if (Date.now() > end) throw new Error(`timed out waiting for ${what}`);
+    await tick(2);
+  }
+}
 
 function handle(o: { special?: ChatRuntimeMirror["special"]; path?: string } = {}) {
   const link = new FakeLink();
@@ -192,7 +202,8 @@ test("a special chat's run events reach its kind once, in order, and are acknowl
     ["reply.text", 2],
     ["run.settled", 3],
   ]);
-  await tick(250);
+  // The batch's ack comes on its timer; wait for it rather than a fixed delay.
+  await until(() => acks().some((a) => a.n === 3), "the ack of n 3");
   assert.deepEqual(acks().at(-1), { t: "run.ack", n: 3 });
   h.bye();
 });
@@ -216,13 +227,11 @@ test("a served call's write is a call back into the chat, and the call then read
   ]);
   const call: ServerToolCall = { effectId: "fx-1", chatId: path, toolCallId: "tc", name: "probe_write", params: {}, attended: false, card: null };
   link.deliver({ t: "tool.call", call, ctx: { sessionId: `sid-${seq}`, cwd: agentDir, leafId: "u1", title: null } });
-  await tick(20);
-  const back = link.sent.find((f): f is FrameOf<"tool.back"> => f.t === "tool.back");
+  const back = await until(() => link.sent.find((f): f is FrameOf<"tool.back"> => f.t === "tool.back"), "the call back");
   assert.ok(back && back.op === "append" && back.announce && back.kind === BATON.type && back.effectId === "fx-1");
   link.deliver({ t: "tool.backResult", id: back.id, ok: true, result: { entryId: "m1", entry: { kind: "state", id: "m1", parentId: "u1", key: BATON.type, data: { v: 1 } } as never } });
-  await tick(20);
+  const result = await until(() => link.sent.find((f): f is FrameOf<"tool.result"> => f.t === "tool.result"), "the call's result");
   assert.deepEqual(seen, [{ leaf: "m1", last: "m1" }]);
-  const result = link.sent.find((f): f is FrameOf<"tool.result"> => f.t === "tool.result");
   assert.deepEqual(result?.outcome, { ok: true, result: { content: [{ type: "text", text: "m1" }], details: null } });
 });
 
@@ -231,8 +240,7 @@ test("a server action answers with its own result over the socket, as in one pro
   serveTools(path, [{ name: "@probe", label: "@probe", description: "action", parameters: { type: "object" }, execute: async () => ({ content: [], details: { ok: true, by: "operator" } }) }]);
   const call: ServerToolCall = { effectId: "fx-act", chatId: path, toolCallId: "@probe", name: "@probe", params: {}, attended: false, card: null };
   link.deliver({ t: "tool.call", call, ctx: { sessionId: `sid-${seq}`, cwd: agentDir, leafId: "u1", title: null } });
-  await tick(20);
-  const result = link.sent.find((f): f is FrameOf<"tool.result"> => f.t === "tool.result" && f.effectId === "fx-act");
+  const result = await until(() => link.sent.find((f): f is FrameOf<"tool.result"> => f.t === "tool.result" && f.effectId === "fx-act"), "the action's result");
   assert.deepEqual(result?.outcome, { ok: true, result: { ok: true, by: "operator" } });
 });
 
@@ -258,11 +266,11 @@ test("a first send whose check refuses it never reaches the chat: the pane gets 
   const client = { send: (m: unknown) => void heard.push(m as Record<string, unknown>) };
   h.attach(client as never);
   h.clientMessage(client as never, { type: "prompt", text: "hi", clientId: "c1" } as never);
-  await tick(5);
+  await until(() => heard.find((m) => m.type === "error"), "the refusal");
   assert.equal(link.sent.filter((f) => f.t === "client.msg").length, 0);
   assert.deepEqual(heard.find((m) => m.type === "error"), { type: "error", code: "refused", message: "Couldn't apply.", clientId: "c1" });
   h.clientMessage(client as never, { type: "prompt", text: "hi", clientId: "c2" } as never);
-  await tick(5);
+  await until(() => link.sent.some((f) => f.t === "client.msg"), "the second send");
   assert.deepEqual([checks, link.sent.filter((f) => f.t === "client.msg").length], [2, 1]);
 });
 
@@ -286,7 +294,7 @@ test("a new chat's first send is never refused: it waits for the check before it
   await tick(5);
   assert.equal(link.sent.filter((f) => f.t === "client.msg").length, 0, "held while the check runs");
   release();
-  await tick(5);
+  await until(() => link.sent.some((f) => f.t === "client.msg"), "the send after the check");
   assert.deepEqual([checked, link.sent.filter((f) => f.t === "client.msg").length], [1, 1]);
   assert.equal(heard.find((m) => m.type === "error"), undefined, "nothing waits for a decision any more");
 });

@@ -296,7 +296,8 @@
       "server/merge-queue/review-step.ts",
       "server/merge-queue/wire.ts",
       "server/project-services/tool-offered.test.ts",
-      "server/project-services/tool-offered.integration.test.ts"
+      "server/project-services/tool-offered.integration.test.ts",
+      "system-playbooks/project-setup/references/definition.md"
     ]
   },
   "§app/project-setup": {

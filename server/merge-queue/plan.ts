@@ -73,8 +73,12 @@ export interface PlanFacts {
   withoutSpecs?: boolean;
   how: LandHow;
   squash?: boolean;
-  /** The publish scan "Private names and secrets" (names-step.ts scanPlanned). */
-  scan: { run: true } | { run: false; why: string };
+  /** The publish scan "Private names and secrets" (names-step.ts scanPlanned). `off`: the project's scan setting turns
+   *  it off, so the plan has no such step at all; `secretsOnly`: it matches no private names. */
+  scan: { run: true; secretsOnly?: true } | { run: false; why: string; off?: true };
+  /** The project's scan setting in force on this computer (scan-level.ts). Absent: names and secrets. Off leaves the
+   *  project's own leak scans (`leakScan` checks) out of the list too. */
+  scanLevel?: import("../../shared/merge-queue-settings").ScanLevel;
   /** The push: will it go, and why not. */
   push: { will: "run" | "skip" | "if"; why?: string };
   /** The merged tree has submodules / LFS files (shapes' steps after the merge). */
@@ -86,7 +90,7 @@ export interface PlanFacts {
 export function planOf(f: PlanFacts, at: string): { plan: RunPlan; planned: PlannedCheck[] } {
   const def = f.def;
   const declared = checksOf(def);
-  const planned = planChecks(def, f.picks, f.release?.checks ?? [], f.rules.triggers);
+  const planned = planChecks(def, f.picks, f.release?.checks ?? [], f.rules.triggers, f.scanLevel);
   const flags = [
     ...(f.withoutSpecs ? ["without-specs"] : []),
     ...(f.review.hash === null && f.review.skip ? [`review:${f.review.skip}`] : []),
@@ -94,7 +98,8 @@ export function planOf(f: PlanFacts, at: string): { plan: RunPlan; planned: Plan
     ...(f.release ? [`release:${f.release.id}`] : []),
     `how:${f.how}${f.squash ? ":squash" : ""}`,
     `push:${f.push.will}${f.push.why ? `:${f.push.why}` : ""}`,
-    `scan:${f.scan.run ? "run" : f.scan.why}`,
+    `scan:${f.scan.run ? `run${f.scan.secretsOnly ? ":secrets-only" : ""}` : f.scan.why}`,
+    ...(f.scanLevel && f.scanLevel !== "names-and-secrets" ? [`scan-level:${f.scanLevel}`] : []),
     ...(f.tryOnly ? ["tag-only"] : []),
     ...(f.submodules ? ["submodules"] : []),
     ...(f.lfs ? ["lfs"] : []),
@@ -141,13 +146,15 @@ export function planOf(f: PlanFacts, at: string): { plan: RunPlan; planned: Plan
     else add({ id: `check:${c.id}`, kind: "check", label: c.label, will: "run", source: c.source, ...(c.why ? { why: c.source === "trigger" ? `Triggered: ${c.why}` : c.why } : {}), ...(c.select?.length ? { select: [...c.select] } : {}) });
   // Optional checks this run leaves out, each with why (§app.merge-queue/checks).
   const decls = declared === "declared" ? (def!.merge!.checks as MergeCheckDecl[]) : [];
-  const leftOut = decls.filter((x) => x.optional && !planned.some((p) => p.id === x.id || p.id.startsWith(`${x.id}+`)));
+  const leftOut = decls.filter((x) => x.optional && !(f.scanLevel === "off" && x.leakScan) && !planned.some((p) => p.id === x.id || p.id.startsWith(`${x.id}+`)));
   for (const d of leftOut) add({ id: `check:${d.id}`, kind: "check", label: d.label, will: "skip", why: refusedCheck(d.id) ? refused!.why : "optional: the merge thread didn't pick it, and no folder rule set it off" });
   for (const u of f.rules.unknown ?? []) add({ id: `rule:${steps.length}`, kind: "check", label: "Folder rule", will: "skip", why: u });
   if (f.review.hash === null) add({ id: "review", kind: "review", label: "Review", will: "skip", why: f.review.skip ?? "no review kit" });
   else add({ id: "review", kind: "review", label: "Review", will: "run", why: `review kit ${f.review.kit ?? ""}${f.review.own ? "; this branch changed its own review" : ""}`.trim() });
   // The scan is the run's last step, after the checks and the review, before anything lands (names-step.ts).
-  add({ id: "scan", kind: "scan", label: "Private names and secrets", will: f.scan.run ? "run" : "skip", ...(f.scan.run ? {} : { why: f.scan.why }) });
+  // Turned off by the project's scan setting: no step at all (absent, never a Skipped row).
+  if (f.scan.run) add({ id: "scan", kind: "scan", label: "Private names and secrets", will: "run", ...(f.scan.secretsOnly ? { why: "secrets only: this project's scan setting matches no private names" } : {}) });
+  else if (!f.scan.off) add({ id: "scan", kind: "scan", label: "Private names and secrets", will: "skip", why: f.scan.why });
   if (f.tryOnly) add({ id: "land", kind: "land", label: `Land on ${f.target}`, will: "skip", why: `a tag-only release moves nothing` });
   else if (f.how === "local") {
     add({ id: "land", kind: "land", label: `Land on ${f.target}`, will: "run", why: f.squash ? `${f.target} moves to one commit holding the branch's change` : `${f.target} fast-forwards to the tested commit` });
@@ -264,6 +271,7 @@ export function settingsOf(f: PlanFacts, planned: readonly PlannedCheck[]): RunR
     { name: "Merge copy", value: f.clean ? `clean run (${f.clean})` : "reused" },
     { name: "Review", value: f.review.hash === null ? `off (${f.review.skip ?? "no kit"})` : `${f.review.kit ?? "kit"}${f.review.own ? " (the branch's own)" : ""}` },
     { name: "Folder rules", value: f.rules.hash ? (f.rules.own ? "the branch's own (changed)" : "the branch's") : "none" },
+    ...(f.scanLevel && f.scanLevel !== "names-and-secrets" ? [{ name: "Scan for private names and secrets", value: f.scanLevel === "off" ? "off" : "secrets only" }] : []),
     ...planned.map((c) => ({ name: `Time limit · ${c.label}`, value: `${c.timeoutSec} s` })),
   ];
 }

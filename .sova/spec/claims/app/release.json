@@ -91,12 +91,14 @@
       "server/merge-queue/run.integration.test.ts",
       "server/test-cache-guard.test.ts",
       "server/merge-queue/switch-off.ts",
-      "server/merge-queue/switch-routes.ts"
+      "server/merge-queue/switch-routes.ts",
+      "server/merge-queue/plan.ts",
+      "server/merge-queue/scan-level.ts"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-11-29T00:28Z",
-      "source": "pi-session:c87ee21a-51ee-41ce-afd9-0fea2fb2ad3d#7cbfcb5b"
+      "by": "user",
+      "at": "2026-12-04T13:11Z",
+      "source": "pi-session:01a2379a-4f12-766a-98ca-5e8d0414bcaf#a9782af4"
     }
   },
   "§app.release/deploy": {
@@ -330,9 +332,9 @@
       "shared/project-contract.test.ts"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-11-18T20:28Z",
-      "source": "pi-session:682ac9e0-ebd2-4ad7-8dad-6ccfdc7d16ce#aaa171b7"
+      "by": "user",
+      "at": "2026-12-04T13:18Z",
+      "source": "pi-session:01a2379a-4f12-766a-98ca-5e8d0414bcaf#a9782af4"
     }
   },
   "§app.release/sova": {

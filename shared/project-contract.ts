@@ -359,6 +359,9 @@ export interface MergeCheckDecl {
   requires: string[];
   optional?: true;
   needsSelect?: true;
+  /** A leak scan of the project's own (Sova's "Leak scan"): left out of every run while the project's private names
+   *  and secrets scan is off on this computer (merge.scan, server/merge-queue/scan-level.ts), as the built-in step is. */
+  leakScan?: true;
   /** Takes one selection per run: folder rules hitting it with different selections run it once per selection,
    *  instead of once with every selection joined. */
   perSelector?: true;
@@ -390,6 +393,10 @@ export interface MergeDecl {
   land?: import("./merge-queue").LandHow;
   request?: string;
   reuse?: boolean;
+  /** The queue's "Private names and secrets" scan (§app.merge-queue/names-step): "secrets-only" matches no private
+   *  names and nothing waits for the names interview; "off" skips the scan everywhere it runs. Absent: names and
+   *  secrets. This computer's own choice wins over it (server/merge-queue/scan-level.ts). */
+  scan?: (typeof MERGE_SCAN_LEVELS)[number];
   /** Automatic cleanup deletes a landed branch as well as its folder (§chat.worktrees/retirement). Absent: false. */
   deleteBranches?: boolean;
   /** The reviewer may fix what it finds itself (a shell and edit tools, in a folder of its own at the branch's commit):
@@ -556,13 +563,13 @@ export const DEFINITION_KEYS = {
   rollback: [["steps"], ["none"]],
   credential: ["name", "kind", "check"],
   requires: ["tests"],
-  merge: ["target", "push", "checks", "install", "review", "land", "request", "reuse", "deleteBranches", "rules", "remote", "squash", "reviewFixes"],
-  mergeCheck: ["id", "label", "run", "timeout", "rerun", "requires", "optional", "needsSelect", "perSelector", "cwd", "env", "report", "rerunTest"],
+  merge: ["target", "push", "checks", "install", "review", "land", "request", "reuse", "deleteBranches", "rules", "remote", "squash", "reviewFixes", "scan"],
+  mergeCheck: ["id", "label", "run", "timeout", "rerun", "requires", "optional", "needsSelect", "perSelector", "cwd", "env", "report", "rerunTest", "leakScan"],
   mergeReport: [["junit"], ["tap"]],
   mergeRule: ["paths", "check", "select", "why"],
   mergeInstall: ["run", "inputs", "timeout"],
   release: ["playbook", "tag", "scheme", "channels", "commit", "checks", "quietMin"],
-  releaseCheck: ["id", "label", "run", "timeout", "rerun", "requires"],
+  releaseCheck: ["id", "label", "run", "timeout", "rerun", "requires", "leakScan"],
 } as const;
 const K = DEFINITION_KEYS;
 
@@ -973,6 +980,8 @@ const REMOTE_NAME = /^[A-Za-z0-9_][A-Za-z0-9._-]{0,63}$/;
 export const remoteOf = (def: { merge?: { remote?: string } } | null | undefined): string => def?.merge?.remote ?? "origin";
 /** `merge.land`'s values (shared/merge-queue.ts LandHow). */
 export const MERGE_LAND_HOWS = ["local", "github-pr", "gitlab-mr", "push-branch"] as const;
+/** `merge.scan`'s values (shared/merge-queue-settings.ts ScanLevel); absent reads "names-and-secrets". */
+export const MERGE_SCAN_LEVELS = ["names-and-secrets", "secrets-only", "off"] as const;
 
 function mergeDecl(v: unknown, services: readonly ServiceDecl[]): MergeDecl {
   const o = obj(v, "$.merge");
@@ -1000,6 +1009,7 @@ function mergeDecl(v: unknown, services: readonly ServiceDecl[]): MergeDecl {
       if (x.optional !== undefined && typeof x.optional !== "boolean") throw new DefinitionError(`${path}.optional`, "must be true or false");
       if (x.needsSelect !== undefined && typeof x.needsSelect !== "boolean") throw new DefinitionError(`${path}.needsSelect`, "must be true or false");
       if (x.perSelector !== undefined && typeof x.perSelector !== "boolean") throw new DefinitionError(`${path}.perSelector`, "must be true or false");
+      if (x.leakScan !== undefined && typeof x.leakScan !== "boolean") throw new DefinitionError(`${path}.leakScan`, "must be true or false");
       const requires = strList(x.requires, `${path}.requires`);
       for (const r of requires) if (!services.some((s) => s.name === r)) throw new DefinitionError(`${path}.requires`, `names no service "${r}"`);
       const cwd = x.cwd === undefined ? "." : relPath(x.cwd, `${path}.cwd`, true);
@@ -1026,7 +1036,7 @@ function mergeDecl(v: unknown, services: readonly ServiceDecl[]): MergeDecl {
         rerunTest = argv(x.rerunTest, `${path}.rerunTest`);
         if (!rerunTest.some((a) => a.includes("${test}"))) throw new DefinitionError(`${path}.rerunTest`, "must hold ${test} (the failing test's name)");
       }
-      return { id, label: typeof x.label === "string" ? x.label.trim() : id, run: argv(x.run, `${path}.run`), timeout: timeout(x.timeout, `${path}.timeout`, TEST_TIMEOUT_DEFAULT, HOOK_TIMEOUT_MAX), rerun: x.rerun === true, requires, ...(x.optional === true ? { optional: true as const } : {}), ...(x.needsSelect === true ? { needsSelect: true as const } : {}), ...(x.perSelector === true ? { perSelector: true as const } : {}), ...(cwd !== "." ? { cwd } : {}), ...(Object.keys(env).length ? { env } : {}), ...(report ? { report } : {}), ...(rerunTest ? { rerunTest } : {}) };
+      return { id, label: typeof x.label === "string" ? x.label.trim() : id, run: argv(x.run, `${path}.run`), timeout: timeout(x.timeout, `${path}.timeout`, TEST_TIMEOUT_DEFAULT, HOOK_TIMEOUT_MAX), rerun: x.rerun === true, requires, ...(x.optional === true ? { optional: true as const } : {}), ...(x.needsSelect === true ? { needsSelect: true as const } : {}), ...(x.perSelector === true ? { perSelector: true as const } : {}), ...(cwd !== "." ? { cwd } : {}), ...(Object.keys(env).length ? { env } : {}), ...(report ? { report } : {}), ...(rerunTest ? { rerunTest } : {}), ...(x.leakScan === true ? { leakScan: true as const } : {}) };
     });
     if (!out.checks.some((c) => !c.optional)) throw new DefinitionError("$.merge.checks", "at least one check is required (not optional)");
     if (new Set(out.checks.map((c) => c.id)).size !== out.checks.length) throw new DefinitionError("$.merge.checks", "check ids must be unique");
@@ -1065,6 +1075,10 @@ function mergeDecl(v: unknown, services: readonly ServiceDecl[]): MergeDecl {
   if (o.squash !== undefined) {
     if (typeof o.squash !== "boolean") throw new DefinitionError("$.merge.squash", "must be true or false");
     out.squash = o.squash;
+  }
+  if (o.scan !== undefined) {
+    if (typeof o.scan !== "string" || !(MERGE_SCAN_LEVELS as readonly string[]).includes(o.scan)) throw new DefinitionError("$.merge.scan", `must be one of ${MERGE_SCAN_LEVELS.map((h) => `"${h}"`).join(", ")}`);
+    out.scan = o.scan as (typeof MERGE_SCAN_LEVELS)[number];
   }
   return out;
 }
@@ -1176,9 +1190,10 @@ function releaseDecl(v: unknown, merge: MergeDecl | undefined, services: readonl
       if (merged.some((m) => m.id === id)) throw new DefinitionError(`${path}.id`, `"${id}" is a merge check's id: name it as a string instead`);
       if (x.label !== undefined && (typeof x.label !== "string" || !x.label.trim() || x.label.length > 60)) throw new DefinitionError(`${path}.label`, "must be a short label (1 to 60 characters)");
       if (x.rerun !== undefined && typeof x.rerun !== "boolean") throw new DefinitionError(`${path}.rerun`, "must be true or false");
+      if (x.leakScan !== undefined && typeof x.leakScan !== "boolean") throw new DefinitionError(`${path}.leakScan`, "must be true or false");
       const requires = strList(x.requires, `${path}.requires`);
       for (const r of requires) if (!services.some((s) => s.name === r)) throw new DefinitionError(`${path}.requires`, `names no service "${r}"`);
-      checks.push({ id, label: typeof x.label === "string" ? x.label.trim() : id, run: argv(x.run, `${path}.run`), timeout: timeout(x.timeout, `${path}.timeout`, TEST_TIMEOUT_DEFAULT, HOOK_TIMEOUT_MAX), rerun: x.rerun === true, requires });
+      checks.push({ id, label: typeof x.label === "string" ? x.label.trim() : id, run: argv(x.run, `${path}.run`), timeout: timeout(x.timeout, `${path}.timeout`, TEST_TIMEOUT_DEFAULT, HOOK_TIMEOUT_MAX), rerun: x.rerun === true, requires, ...(x.leakScan === true ? { leakScan: true as const } : {}) });
     }
     if (new Set(checks.map((c) => c.id)).size !== checks.length) throw new DefinitionError("$.release.checks", "each check once");
   }

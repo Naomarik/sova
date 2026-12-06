@@ -79,9 +79,10 @@ takes effect on its own landing (the run says "This branch changed its own rules
 | `reviewFixes` | `true` / `false`, only with `review`. Absent or `false`: the reviewer only reads. `true`: it may fix its blocking findings itself (a shell and edit tools, its own sandbox on, in a folder of its own at the branch's commit); its commit goes on the branch and is checked by the merge thread like a chat's fix, then the checks run again. Read from the target's definition only. The review kit's own `PLAYBOOK.md` frontmatter may declare `model`, `thinking`, `passes` (1–3), `time-limit` (minutes, 1–120) and `tools: shell`. |
 | `remote` | the remote's name the queue fetches from and pushes to (and opens requests on); default `origin`. A project with no remote of that name lands locally and never pushes |
 | `rules` | folder rules, at most 100: `{paths, check, select?, why}` each. When a branch changes a path matching one of `paths` (globs from the repository root: `**` any depth, `*` within a folder, `?` one character), Sova adds the check `check` (a `checks` id) to the run, with `select` appended to its command, and shows it as Triggered with `why` and the matched paths. Needs `checks` to be a list. A rule naming an undeclared check, or a `needsSelect` check without `select`, is refused. Rules hitting one check join into one run (their selections joined; a rule with no `select` runs it whole), except a `perSelector` check, which runs once per selection. The merge thread may add checks on top, never remove one |
+| `scan` | `"names-and-secrets"`, `"secrets-only"` or `"off"`: the project's "Scan for private names and secrets" before every push and request. Absent: names and secrets. A choice saved on this computer wins over it. Write it only when the user asked for it in this chat; never propose a lower one |
 | `squash` | `true` / `false`, with `land` `"local"`: `true` lands each branch as one commit on the target (its message the branch's name and commit subjects) instead of a merge commit; the checks run on exactly that commit. Default `false` |
 
-**A check**: `{id, label?, run, timeout?, rerun?, requires?, optional?, needsSelect?, perSelector?, cwd?, env?, report?, rerunTest?}`.
+**A check**: `{id, label?, run, timeout?, rerun?, requires?, optional?, needsSelect?, perSelector?, leakScan?, cwd?, env?, report?, rerunTest?}`.
 - `id`: a name, unique among the checks (and among the release's own).
 - `label`: what the queue shows, 1–60 characters, default the id.
 - `run`: an argv. Templates: the definition's own (`${checkout}` is the merge copy, `${main}` the main
@@ -103,6 +104,10 @@ takes effect on its own landing (the run says "This branch changed its own rules
   `{"skipped": "<why>"}` in `$SOVA_OUT`. A check that exits 2 with no selection fails every trial.
 - `perSelector` (`true`): it takes one selection per run (one slow group): folder rules hitting it with
   different selections run it once per selection, not once with them joined.
+- `leakScan` (`true`): the project's own leak check (a scan for secrets or private names); it is left
+  out of the checks, never shown as Skipped, while the project's scan for private names and secrets is
+  off. Every check is told the setting in `$SOVA_LEAK_SCAN` (`names-and-secrets`, `secrets-only`,
+  `off`); a leak check follows it (on secrets only, it matches no names).
 - `needsSelect` (`true`): a pick of it (and a folder rule naming it) must name its selection; the merge thread's pick without one
   (`merge.extend` with no `select`) is refused. A trial still runs it with none, as above.
 - `cwd`: the folder it runs in, relative to the repository root (one package of a multi-package

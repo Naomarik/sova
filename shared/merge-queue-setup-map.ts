@@ -80,6 +80,9 @@ export interface SetupMap {
   push: { on: boolean; remote: string | null; names: NamesState | null };
   /** false: every check runs in full (no passes reused from identical code). */
   reuse: boolean;
+  /** The definition's `merge.scan` when it isn't names and secrets (absent: names and secrets, so a project that never
+   *  set it keeps its setup version). This computer's own choice is SetupMapAnswer.scanHere. */
+  scan?: "secrets-only" | "off";
   release: SetupRelease | null;
 }
 
@@ -187,6 +190,7 @@ export function setupMapOf(def: ProjectDef | null, facts: SetupFacts): SetupMap 
     land: { how: m?.land ?? "local", squash: !!decl?.squash },
     push: { on: pushOn, remote: facts.remote, names: pushOn ? facts.names : null },
     reuse: m?.reuse !== false,
+    ...(m?.scan && m.scan !== "names-and-secrets" ? { scan: m.scan } : {}),
     release,
   };
   return { ...map, hash: setupHash(map) };
@@ -212,6 +216,7 @@ export interface SetupChange {
 const words = (a: readonly string[]) => a.join(" ");
 const ruleKey = (r: MergeRuleDecl) => `${r.paths.join(",")}→${r.check}${r.select?.length ? `[${r.select.join(" ")}]` : ""}`;
 const ruleName = (r: MergeRuleDecl) => `${r.paths.join(", ")} → ${r.check}${r.select?.length ? ` (${r.select.join(" ")})` : ""}`;
+const scanWords: Record<"names-and-secrets" | "secrets-only" | "off", string> = { "names-and-secrets": "names and secrets", "secrets-only": "secrets only", off: "off" };
 const howWords: Record<LandHow, string> = { local: "merged on this computer", "github-pr": "a GitHub pull request", "gitlab-mr": "a GitLab merge request", "push-branch": "its branch pushed" };
 
 /** What changes from `a` to `b`, in pipeline order. Same hash: nothing. */
@@ -266,6 +271,8 @@ export function setupChanges(a: SetupMap, b: SetupMap): SetupChange[] {
   }
   if (a.land.how !== b.land.how || a.land.squash !== b.land.squash)
     out.push({ tag: "change", stage: "land", name: "How it lands", detail: `${howWords[a.land.how]}${a.land.squash ? " as one commit" : ""} → ${howWords[b.land.how]}${b.land.squash ? " as one commit" : ""}` });
+  if ((a.scan ?? "names-and-secrets") !== (b.scan ?? "names-and-secrets"))
+    out.push({ tag: "change", stage: "push", name: "Scan for private names and secrets", detail: `${scanWords[a.scan ?? "names-and-secrets"]} → ${scanWords[b.scan ?? "names-and-secrets"]}` });
   if (a.push.on !== b.push.on || a.push.remote !== b.push.remote)
     out.push({ tag: "change", stage: "push", name: "Push", detail: `${a.push.on ? `pushed to ${a.push.remote}` : "not pushed"} → ${b.push.on ? `pushed to ${b.push.remote}` : "not pushed"}` });
   if (words(a.setup) !== words(b.setup) || words(a.install?.inputs ?? []) !== words(b.install?.inputs ?? []) || a.reuse !== b.reuse) {
@@ -322,6 +329,9 @@ export interface SetupMapAnswer {
   behind?: "merged" | "overlaps";
   /** The version in force: its number and since when (from Setup history), when known. */
   version?: { n: number; at: string; earlier: number };
+  /** The private names and secrets scan on this computer: this computer's choice ?? the main branch's `merge.scan` ??
+   *  names and secrets (server/merge-queue/scan-level.ts). Absent: no queue records read here (the main map's alone). */
+  scanHere?: import("./merge-queue-settings").ScanSetting;
 }
 
 /** GET /api/merge-queue/projects/:project/setup-history: newest first. */

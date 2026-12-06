@@ -162,7 +162,7 @@ describe("old drafts on the target, and the folder at the instant of Land", () =
     assert.match(claimAt(fx, tip, "doc") ?? "", /does its one thing/, "the branch's own draft made official");
     assert.equal(fx.fileAt(tip, "src/app.txt"), APP("line 3 changed"));
     const said = JSON.stringify([done, h.run(done.run!)]);
-    assert.ok(said.includes("its change to legacy was left out: old drafts on main are only changed there"), `the card names what was left out: ${said.slice(0, 2000)}`);
+    assert.match(said, /[Ii]ts change to legacy was left out: old drafts on main are only changed there/, "the card names what was left out");
   });
 
   test("a branch with no draft in git (none, or drafts the project ignores): no Sova commit on the branch, the landing as before", async () => {

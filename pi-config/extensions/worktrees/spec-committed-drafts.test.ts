@@ -1,13 +1,16 @@
 // Run through tests/run.mjs (pi imports resolve from the installed package).
-// Drafts kept in git (al_1): a project with no ignore rule for `.sova/spec/drafts/`, a branch that commits its drafts,
-// merged by the worktree tool (no merge queue). Only the branch's own drafts are made official; no draft folder of the
-// branch reaches the target; drafts the target already carries stay exactly as they are and are never made official
-// (nor stop the merge when they don't fit); a draft-only conflict never stops it (b1). Asserted on the landed tree.
+// Drafts kept in git (al_1 revision 2): a project with no ignore rule for `.sova/spec/drafts/`, a branch that commits
+// its drafts, merged into the main branch by the worktree tool (no merge queue). The merge sets the branch's own drafts
+// aside on the branch (one commit, the files kept in the folder out of git) and makes them official; master never gets a
+// draft path, not even on its own first-parent line. Then a plain catch-up keeps the kept draft, an uncommitted edit to
+// it lands with the next merge, a draft merged withoutDocs lands later; old drafts on master stay as they are, a
+// branch's removal of one lands and its edit is left out and named (q8); a busy folder is refused, nothing changed.
+// Asserted on trees and files.
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, relative } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import worktrees from "./index.ts";
@@ -121,8 +124,63 @@ async function branchCommittingDraft(f: ReturnType<typeof fakePi>, c: unknown, r
 	return { t, id, head: sh(t, "rev-parse", "HEAD") };
 }
 
-/** Draft paths in the commits Sova added on the branch since the chat's own `head` (its docs commit): none, a6. */
-const sovaDraftPaths = (t: string, head: string) => sh(t, "diff", "--name-only", head, "HEAD", "--", DRAFTS).split("\n").filter(Boolean);
+const SET_ASIDE = (names: string[]) => `Spec drafts set aside for landing: ${names.join(", ")}`;
+
+/** The files of draft `name` on disk in `cwd`, path → text; its set-aside ignore file left out, and draft.json with `receipt: false`. */
+function kept(cwd: string, name: string, o: { receipt?: boolean } = {}): Record<string, string> {
+	const dir = join(cwd, DRAFTS, name);
+	const out: Record<string, string> = {};
+	const walk = (d: string) => {
+		for (const e of readdirSync(d, { withFileTypes: true })) {
+			const p = join(d, e.name);
+			if (e.isDirectory()) walk(p);
+			else out[relative(dir, p)] = readFileSync(p, "utf8");
+		}
+	};
+	if (existsSync(dir)) walk(dir);
+	delete out[".gitignore"];
+	if (o.receipt === false) delete out["draft.json"];
+	return out;
+}
+
+/** The set-aside as the branch folder shows it (al_1 q6): one commit "Spec drafts set aside for landing: <names>" since
+ *  the chat's `head`, holding only those folders' removals; none of their paths in HEAD's tree or the index; the files
+ *  on disk, kept out of git by each folder's own untracked `*` ignore file; the folder clean. */
+function assertSetAside(t: string, head: string, names: string[]): string {
+	const log = sh(t, "log", "--format=%H %s", `${head}..HEAD`).split("\n").filter(Boolean);
+	const mine = log.filter((l) => l.slice(41) === SET_ASIDE(names));
+	assert.equal(mine.length, 1, `one set-aside commit since the chat's ${head.slice(0, 7)}: ${JSON.stringify(log)}`);
+	const sha = mine[0]!.slice(0, 40);
+	const changed = sh(t, "diff", "--name-status", `${sha}^`, sha).split("\n").filter(Boolean);
+	assert.ok(changed.length > 0 && changed.every((l) => l.startsWith("D\t") && names.some((n) => l.slice(2).startsWith(`${DRAFTS}/${n}/`))), `only the drafts leave git: ${JSON.stringify(changed)}`);
+	for (const n of names) {
+		assert.equal(sh(t, "ls-tree", "-r", "--name-only", "HEAD", "--", `${DRAFTS}/${n}`), "", `${n}: no path in HEAD's tree`);
+		assert.equal(sh(t, "ls-files", "--", `${DRAFTS}/${n}`), "", `${n}: no path in the index`);
+		assert.ok(existsSync(join(t, DRAFTS, n, "draft.json")), `${n}: the draft stays in the folder (q3)`);
+		assert.match(readFileSync(join(t, DRAFTS, n, ".gitignore"), "utf8"), /^\*$/m, `${n}: its own ignore file keeps it out of git`);
+	}
+	assert.equal(status(t), "", "the folder reads clean");
+	return sha;
+}
+
+/** A plain catch-up in the branch folder: `git merge --no-edit <ref>` (what a chat or a person runs). */
+function catchUp(t: string, ref: string) {
+	const r = spawnSync("git", ["-c", "commit.gpgsign=false", "merge", "--no-edit", ref], { cwd: t, encoding: "utf8", env: env() });
+	return { status: r.status, out: `${r.stdout}${r.stderr}` };
+}
+
+/** No commit on master's own first-parent line ever held a draft beyond `old` (a fast-forward over a branch whose
+ *  history carried drafts would put one there: such a branch merges with a merge commit, t25). */
+function firstParentClean(main: string, from: string, old: string[] = []) {
+	for (const c of sh(main, "rev-list", "--first-parent", `${from}..master`).split("\n").filter(Boolean)) assert.deepEqual(draftTree(main, c), old, `master's own line, ${c.slice(0, 7)}, holds no new draft`);
+}
+
+/** Commit on master as another landing would (the main checkout's own commit). */
+function moveMaster(main: string, rel = "lib/other.txt") {
+	put(main, rel, "other work\n");
+	sh(main, "add", "--", rel);
+	sh(main, "commit", "-q", "-m", "master: other work");
+}
 
 async function started(r: ReturnType<typeof repo>) {
 	const f = fakePi();
@@ -132,23 +190,62 @@ async function started(r: ReturnType<typeof repo>) {
 	return { f, c };
 }
 
-test("drafts committed on the branch: made official by the merge, no draft path reaches master, nothing left dirty", async () => {
+/** Edit kept draft `name` where it is, with no commit, and note it again. */
+function editKept(t: string, name: string, prose: string) {
+	put(join(t, DRAFTS, name, "spec"), `claims/b/${name}.md`, `# §b/${name}\n\n${prose}\n`);
+	assert.equal(draftTool(t, "evidence", name, "--id", `§b/${name}`, "--by", "s1", "--verification", "ran it again", "--note", "--write").exit, 0);
+}
+
+test("a committed draft: set aside, made official by the merge, no draft path on master; a plain catch-up keeps it; an uncommitted edit lands with the next merge", async () => {
 	const r = repo();
 	try {
 		const { f, c } = await started(r);
 		const { t, id, head } = await branchCommittingDraft(f, c, r, "kept");
+		const spec = kept(t, "kept", { receipt: false });
 		const before = sh(r.main, "rev-parse", "master");
 		const out = await f.call(c, { action: "merge", path: t });
 		assert.ok(out.ok, out.text);
-		assert.notEqual(sh(r.main, "rev-parse", "master"), before);
+		const aside = assertSetAside(t, head, ["kept"]);
+		assert.ok(spawnSync("git", ["merge-base", "--is-ancestor", aside, "master"], { cwd: r.main }).status === 0, "the set-aside commit is what merged");
 		assert.match(show(r.main, "master", ".sova/spec/claims/b/kept.md") ?? "", /does its one thing/, `${id} official on master`);
 		assert.equal(show(r.main, "master", "lib/kept.txt"), "kept v1\n", "the code landed");
 		assert.deepEqual(draftTree(r.main, "master"), [], "no draft path on master");
-		assert.ok(existsSync(join(t, DRAFTS, "kept", "draft.json")), "q3: the draft stays in the branch folder");
+		firstParentClean(r.main, before);
+		assert.deepEqual(kept(t, "kept", { receipt: false }), spec, "q3: the draft stays in the branch folder as committed");
 		assert.deepEqual(pendingOf(t, "kept"), [], "it reads landed there");
-		assert.equal(status(t), "", "the worktree is left with nothing uncommitted");
-		assert.deepEqual(sovaDraftPaths(t, head), [], "a6: no receipt in any commit Sova made on the branch");
 		assert.equal(status(r.main), "", "master's checkout clean, no draft in it");
+
+		// Plain catch-up after master moved on.
+		moveMaster(r.main);
+		const landed = kept(t, "kept");
+		const up = catchUp(t, "master");
+		assert.equal(up.status, 0, up.out);
+		assert.deepEqual(kept(t, "kept"), landed, "the catch-up left the kept draft as it was");
+		assert.equal(status(t), "");
+		assert.deepEqual(pendingOf(t, "kept"), []);
+
+		// Edit the kept draft where it is (no commit), commit a code change, merge again.
+		assert.ok((await f.call(c, { action: "attach", path: t })).ok);
+		editKept(t, "kept", "The kept feature now does two things.");
+		assert.equal(status(t), "", "an edit to a kept draft is never an uncommitted file");
+		put(t, "lib/kept.txt", "kept v2\n");
+		sh(t, "commit", "-q", "-am", "kept: a second thing");
+		const mid = sh(r.main, "rev-parse", "master");
+		const second = await f.call(c, { action: "merge", path: t });
+		assert.ok(second.ok, second.text);
+		assert.match(show(r.main, "master", ".sova/spec/claims/b/kept.md") ?? "", /now does two things/, "the uncommitted edit made official");
+		assert.equal(show(r.main, "master", "lib/kept.txt"), "kept v2\n");
+		assert.deepEqual(draftTree(r.main, "master"), []);
+		firstParentClean(r.main, mid);
+		assert.match(kept(t, "kept")["spec/claims/b/kept.md"] ?? "", /now does two things/, "the edit stays in the folder");
+		assert.deepEqual(pendingOf(t, "kept"), []);
+		assert.equal(sh(t, "ls-files", "--", `${DRAFTS}/kept`), "", "the kept draft stays out of git");
+		assert.equal(JSON.parse(readFileSync(join(t, DRAFTS, "kept", "draft.json"), "utf8")).promotions?.length, 2, "q3: both landings marked in the kept draft.json");
+		assert.equal(status(t), "");
+		assert.equal(status(r.main), "");
+		const up2 = catchUp(t, "master");
+		assert.equal(up2.status, 0, up2.out);
+		assert.match(kept(t, "kept")["spec/claims/b/kept.md"] ?? "", /now does two things/, "a second catch-up keeps it too");
 	} finally {
 		r.done();
 	}
@@ -170,9 +267,11 @@ test("master carries old drafts, one that no longer fits: left exactly as they a
 		assert.ok(old.length > 0);
 
 		const { f, c } = await started(r);
-		const { t } = await branchCommittingDraft(f, c, r, "fresh");
+		const { t, head } = await branchCommittingDraft(f, c, r, "fresh");
 		const out = await f.call(c, { action: "merge", path: t });
 		assert.ok(out.ok, out.text);
+		assertSetAside(t, head, ["fresh"]);
+		assert.notEqual(sh(t, "ls-tree", "-r", "--name-only", "HEAD", "--", `${DRAFTS}/legacy`), "", "an old draft of master is never set aside");
 		assert.match(show(r.main, "master", ".sova/spec/claims/b/fresh.md") ?? "", /does its one thing/, "the branch's own draft made official");
 		assert.deepEqual(draftTree(r.main, "master"), old, "master's old drafts byte for byte, nothing beside them");
 		assert.equal(show(r.main, "master", ".sova/spec/claims/b/oldie.md"), null, "an old draft is never made official");
@@ -184,47 +283,40 @@ test("master carries old drafts, one that no longer fits: left exactly as they a
 	}
 });
 
-test("b1: a branch that merged draft D commits an edit to D and a code change: the next merge lands, not a conflict", async () => {
+test("q8: a branch's removal of an old draft on master lands; its edit of one is left out, and the merge says so", async () => {
 	const r = repo();
 	try {
+		draft(r.main, "legacy");
+		sh(r.main, "add", "-f", "--", `${DRAFTS}/legacy`);
+		sh(r.main, "commit", "-q", "-m", "an old draft committed on master");
+		const old = draftTree(r.main, "master");
 		const { f, c } = await started(r);
-		const { t } = await branchCommittingDraft(f, c, r, "again");
-		const first = await f.call(c, { action: "merge", path: t });
-		assert.ok(first.ok, first.text);
-		assert.deepEqual(draftTree(r.main, "master"), []);
-		// The merged worktree is tracked again for the next merge (the tool merges only an active one).
-		const re = await f.call(c, { action: "attach", path: t });
-		assert.ok(re.ok, re.text);
 
-		put(join(t, DRAFTS, "again", "spec"), "claims/b/again.md", "# §b/again\n\nThe again feature now does two things.\n");
-		assert.equal(draftTool(t, "evidence", "again", "--id", "§b/again", "--by", "s1", "--verification", "ran it again", "--note", "--write").exit, 0);
-		put(t, "lib/again.txt", "again v2\n");
-		sh(t, "add", "--", "lib/again.txt", DRAFTS);
-		sh(t, "commit", "-q", "-m", "again: a second thing");
-		const mine = sh(t, "rev-parse", "HEAD");
-		const second = await f.call(c, { action: "merge", path: t });
-		assert.ok(second.ok, second.text);
-		assert.deepEqual(sovaDraftPaths(t, mine), [], "a6: no receipt in any commit Sova made on the branch");
-		assert.doesNotMatch(second.text, /conflict/i);
-		assert.match(second.text, /made official first/, "the second merge made a docs commit");
-		const docs = sh(t, "rev-parse", "HEAD");
-		assert.notEqual(docs, mine, "the docs commit sits on the branch");
-		assert.equal(show(r.main, "master", ".sova/spec/claims/b/again.md"), show(t, docs, ".sova/spec/claims/b/again.md"), "master holds the docs commit's claim");
-		// a6: the receipt is kept in the worktree's own git dir, the tracked draft.json as committed.
-		const store = JSON.parse(readFileSync(join(sh(t, "rev-parse", "--absolute-git-dir"), "sova", "landed-drafts.json"), "utf8"));
-		assert.equal(store.drafts?.again?.promotions?.length, 2, `two landings recorded: ${JSON.stringify(store)}`);
-		assert.equal(spawnSync("git", ["diff", "--quiet", "HEAD", "--", `${DRAFTS}/again/draft.json`], { cwd: t, env: env() }).status, 0, "draft.json as committed");
-		assert.match(show(r.main, "master", ".sova/spec/claims/b/again.md") ?? "", /now does two things/, "the edit made official");
-		assert.equal(show(r.main, "master", "lib/again.txt"), "again v2\n", "the code change landed");
-		assert.deepEqual(draftTree(r.main, "master"), [], "still no draft path on master");
-		assert.deepEqual(pendingOf(t, "again"), []);
-		assert.equal(status(t), "");
+		await f.call(c, { action: "create", name: "edit" });
+		const e = join(r.root, ".worktrees", "repo-edit");
+		put(join(e, DRAFTS, "legacy", "spec"), "claims/b/legacy.md", "# §b/legacy\n\nThe branch's word on legacy.\n");
+		put(e, "lib/edit.txt", "edit v1\n");
+		sh(e, "add", "--", "lib/edit.txt", DRAFTS);
+		sh(e, "commit", "-q", "-m", "edit: code and a change to the old draft");
+		const edited = await f.call(c, { action: "merge", path: e });
+		assert.ok(edited.ok, edited.text);
+		assert.deepEqual(draftTree(r.main, "master"), old, "the edit is left out: master's old draft as it was");
+		assert.equal(show(r.main, "master", ".sova/spec/claims/b/legacy.md"), null, "never made official");
+		assert.equal(show(r.main, "master", "lib/edit.txt"), "edit v1\n", "the code landed");
+		assert.match(edited.text, /[Ii]ts change to legacy was left out: old drafts on main are only changed there/);
+
+		await f.call(c, { action: "create", name: "cleanup" });
+		const w = join(r.root, ".worktrees", "repo-cleanup");
+		sh(w, "rm", "-r", "-q", "--", `${DRAFTS}/legacy`);
+		sh(w, "commit", "-q", "-m", "cleanup: the old draft goes");
+		const removed = await f.call(c, { action: "merge", path: w });
+		assert.ok(removed.ok, removed.text);
+		assert.deepEqual(draftTree(r.main, "master"), [], "the removal landed");
 		assert.equal(status(r.main), "");
 	} finally {
 		r.done();
 	}
 });
-
 
 test("b1's limit: when another landing changed D's claim after D landed, the edited D is refused, nothing changed", async () => {
 	const r = repo();
@@ -240,17 +332,17 @@ test("b1's limit: when another landing changed D's claim after D landed, the edi
 		sh(r.main, "commit", "-q", "-am", "master: §b/again changed by another landing");
 		const before = sh(r.main, "rev-parse", "master");
 
-		put(join(t, DRAFTS, "again", "spec"), "claims/b/again.md", "# §b/again\n\nThe again feature now does two things.\n");
-		assert.equal(draftTool(t, "evidence", "again", "--id", "§b/again", "--by", "s1", "--verification", "ran it again", "--note", "--write").exit, 0);
+		editKept(t, "again", "The again feature now does two things.");
 		put(t, "lib/again.txt", "again v2\n");
-		sh(t, "add", "--", "lib/again.txt", DRAFTS);
-		sh(t, "commit", "-q", "-m", "again: a second thing");
+		sh(t, "commit", "-q", "-am", "again: a second thing");
 		const head = sh(t, "rev-parse", "HEAD");
+		const keptBefore = kept(t, "again");
 		const second = await f.call(c, { action: "merge", path: t });
 		assert.equal(second.ok, false, `refused: ${second.text}`);
 		assert.match(second.text, /§b\/again/, "names the claim");
 		assert.equal(sh(r.main, "rev-parse", "master"), before, "master unchanged");
 		assert.equal(sh(t, "rev-parse", "HEAD"), head, "the branch unchanged");
+		assert.deepEqual(kept(t, "again"), keptBefore, "the kept draft unchanged");
 		assert.equal(status(t), "", "the worktree clean");
 		assert.match(show(r.main, "master", ".sova/spec/claims/b/again.md") ?? "", /as another landing says it/);
 	} finally {
@@ -258,19 +350,112 @@ test("b1's limit: when another landing changed D's claim after D landed, the edi
 	}
 });
 
-test("withoutDocs into master: the code lands, the branch's committed drafts still don't, and nothing is made official", async () => {
+test("withoutDocs into master: the drafts are set aside, the code lands, nothing is made official; the draft lands with a later merge", async () => {
 	const r = repo();
 	try {
 		const { f, c } = await started(r);
-		const { t } = await branchCommittingDraft(f, c, r, "skip");
+		const { t, head } = await branchCommittingDraft(f, c, r, "skip");
+		const spec = kept(t, "skip", { receipt: false });
 		const out = await f.call(c, { action: "merge", path: t, withoutDocs: true });
 		assert.ok(out.ok, out.text);
+		assertSetAside(t, head, ["skip"]);
 		assert.equal(show(r.main, "master", "lib/skip.txt"), "skip v1\n", "the code landed");
 		assert.deepEqual(draftTree(r.main, "master"), [], "no draft path on master");
 		assert.equal(show(r.main, "master", ".sova/spec/claims/b/skip.md"), null, "nothing made official");
+		assert.deepEqual(kept(t, "skip", { receipt: false }), spec, "the draft stays in the folder");
 		assert.deepEqual(pendingOf(t, "skip"), ["§b/skip"], "the draft still pending in its folder");
-		assert.equal(status(t), "");
 		assert.equal(status(r.main), "");
+
+		moveMaster(r.main);
+		const up = catchUp(t, "master");
+		assert.equal(up.status, 0, up.out);
+		assert.deepEqual(kept(t, "skip", { receipt: false }), spec, "a catch-up keeps it");
+		assert.ok((await f.call(c, { action: "attach", path: t })).ok);
+		const later = await f.call(c, { action: "merge", path: t });
+		assert.ok(later.ok, later.text);
+		assert.match(show(r.main, "master", ".sova/spec/claims/b/skip.md") ?? "", /does its one thing/, "the draft landed later");
+		assert.deepEqual(draftTree(r.main, "master"), []);
+		assert.deepEqual(pendingOf(t, "skip"), []);
+		assert.equal(status(t), "");
+	} finally {
+		r.done();
+	}
+});
+
+test("the folder busy at the merge (git's index lock): refused, nothing changed", async () => {
+	const r = repo();
+	try {
+		const { f, c } = await started(r);
+		const { t, head } = await branchCommittingDraft(f, c, r, "busy");
+		const spec = kept(t, "busy");
+		const lock = `${sh(t, "rev-parse", "--path-format=absolute", "--git-path", "index")}.lock`;
+		writeFileSync(lock, "");
+		const before = sh(r.main, "rev-parse", "master");
+		const out = await f.call(c, { action: "merge", path: t });
+		rmSync(lock);
+		assert.equal(out.ok, false, out.text);
+		assert.match(out.text, /busy/i, out.text);
+		assert.equal(sh(r.main, "rev-parse", "master"), before, "master unchanged");
+		assert.equal(sh(t, "rev-parse", "HEAD"), head, "the branch unchanged");
+		assert.notEqual(sh(t, "ls-files", "--", `${DRAFTS}/busy`), "", "the draft still tracked");
+		assert.deepEqual(kept(t, "busy"), spec, "its files unchanged");
+		assert.ok(!existsSync(join(t, DRAFTS, "busy", ".gitignore")), "no ignore file left behind");
+		assert.equal(status(t), "", "nothing changed in the folder");
+	} finally {
+		r.done();
+	}
+});
+
+test("a project whose main branch is neither master nor main (origin's HEAD names it): the drafts are set aside all the same", async () => {
+	const r = repo();
+	try {
+		sh(r.main, "branch", "-m", "master", "trunk");
+		const origin = join(r.root, "origin.git");
+		sh(r.root, "init", "-q", "--bare", "-b", "trunk", origin);
+		sh(r.main, "remote", "add", "origin", origin);
+		sh(r.main, "push", "-q", "-u", "origin", "trunk");
+		sh(r.main, "remote", "set-head", "origin", "trunk");
+		const { f, c } = await started(r);
+		const { t, head } = await branchCommittingDraft(f, c, r, "trunky");
+		const out = await f.call(c, { action: "merge", path: t, target: "trunk" });
+		assert.ok(out.ok, out.text);
+		assertSetAside(t, head, ["trunky"]);
+		assert.deepEqual(draftTree(r.main, "trunk"), [], "no draft path on the main branch");
+		assert.match(show(r.main, "trunk", ".sova/spec/claims/b/trunky.md") ?? "", /does its one thing/);
+	} finally {
+		r.done();
+	}
+});
+
+test("the chat commits in the same instant as the merge's set-aside: refused, nothing changed but the chat's commit", async () => {
+	const r = repo();
+	try {
+		const { f, c } = await started(r);
+		const { t, head } = await branchCommittingDraft(f, c, r, "race");
+		const spec = kept(t, "race");
+		// A hook that commits in the folder, once, while the set-aside writes its private index (set-aside.ts names it
+		// `sova-set-aside-*`): between reading HEAD and moving it.
+		const marker = join(r.root, "raced");
+		const hook = join(sh(r.main, "rev-parse", "--path-format=absolute", "--git-common-dir"), "hooks", "post-index-change");
+		mkdirSync(dirname(hook), { recursive: true });
+		writeFileSync(
+			hook,
+			`#!/bin/sh\ncase "$GIT_INDEX_FILE" in *sova-set-aside-*) ;; *) exit 0 ;; esac\n[ -e "${marker}" ] && exit 0\n: > "${marker}"\n(unset GIT_INDEX_FILE; cd "${t}" && echo chat > chat.txt && git add chat.txt && git commit -q -m "chat: same instant") >/dev/null 2>&1\nexit 0\n`,
+			{ mode: 0o755 },
+		);
+		const before = sh(r.main, "rev-parse", "master");
+		const out = await f.call(c, { action: "merge", path: t });
+		rmSync(hook);
+		assert.ok(existsSync(marker), "the race was staged: the chat committed while the set-aside's private index was written");
+		assert.equal(out.ok, false, out.text);
+		assert.match(out.text, /busy/i, out.text);
+		assert.equal(sh(r.main, "rev-parse", "master"), before, "master unchanged");
+		assert.equal(sh(t, "log", "-1", "--format=%s"), "chat: same instant", "the branch holds the chat's commit, nothing of Sova's");
+		assert.equal(sh(t, "rev-parse", "HEAD^"), head);
+		assert.notEqual(sh(t, "ls-files", "--", `${DRAFTS}/race`), "", "the draft still tracked");
+		assert.deepEqual(kept(t, "race"), spec, "its files unchanged");
+		assert.ok(!existsSync(join(t, DRAFTS, "race", ".gitignore")), "no ignore file left behind");
+		assert.equal(status(t), "", "nothing changed in the folder");
 	} finally {
 		r.done();
 	}

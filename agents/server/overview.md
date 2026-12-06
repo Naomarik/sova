@@ -158,6 +158,18 @@ nothing heavy) and writes `<state root>/stalls/stalls.jsonl`, 1 MiB then rotated
 - The watcher follows imports, and `stall-recorder-worker.ts` is loaded by URL: the dev watcher
   doesn't restart on an edit to it alone.
 
+### The list's read threads (`server/session-scan*.ts`)
+
+The session list reads each changed file in one pass (`session-scan.ts` `scanFile`: head, tail window,
+outline, align and worker marks), on a small pool of threads (`session-scan-pool.ts`; half the cores, 1
+to 4; `SOVA_LIST_SCAN_WORKERS=<n>`, `0` keeps every read on the main thread). Files under 64 KB, and
+grown files whose align scan holds stored entries, are read on the main thread; a thread that can't
+start or fails hands its reads to the main thread. `session-scan.ts` and what it imports stay pure (no
+state root, no stores: kept preview labels come in with the job). Its records must stay the old passes'
+byte for byte: `session-scan.test.ts` holds it to `session-scan.legacy.test.helper.ts`.
+- `session-scan-worker.ts` is loaded by URL, like the stall recorder's: restart the dev server by hand
+  after an edit to it alone.
+
 ### State files (`server/state-file.ts`)
 
 The server's saved state files (lists, marks, registries, records under the state root) are read and

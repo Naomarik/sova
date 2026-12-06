@@ -43,7 +43,7 @@ import { closePalette, paletteRequest } from "./commands/palette-open";
 import { isOverseerHash, OVERSEER_HASH, overseerHistoryId, overseerRedirect } from "./lib/overseer";
 import { followListRows, onFeedPush, requestListRead, sessionFeedOpen } from "./lib/session-feed";
 import { ListRows, ROW_STAMP_SLACK_MS } from "./lib/list-rows";
-import { ListReads, ListStallError, listStallMessage } from "./lib/list-reads";
+import { ListReads, listErrorOf, type ListError } from "./lib/list-reads";
 import { mainViewNeedsArchived, needArchivedRows, onArchivedRowsWanted, type MainView } from "./lib/archived-rows";
 import { onPageBack } from "./lib/page-back";
 import { sessionIdFromHash, setGroupLinkIndex, setSessionIndex } from "./lib/session-links";
@@ -150,6 +150,8 @@ const BUSY_POLL_MS = 5_000;
 /** One return to the page (focus, the tab shown, the feed socket reopening) is one list read: a read sent this
     recently covers the rest of its events. */
 const RETURN_READ_MS = 5_000;
+/** A list from the server's saved copy (right after its start) that no check has followed this long is read again. */
+const SAVED_CHECK_MS = 30_000;
 
 /** Insights polling (paused while the tab is hidden). The usage file itself changes ≤ every 3 min. */
 const USAGE_POLL_MS = 60_000;
@@ -283,7 +285,7 @@ export function App() {
   deliverStranded(chatCourier);
   // …and what this page holds as it goes is handed to the server then, not left for a next load.
   handOverWhenGoing(chatCourier);
-  const [listError, setListError] = createSignal<string | null>(null);
+  const [listError, setListError] = createSignal<ListError | null>(null);
   /** Bumped on every successful list load, so views can tell a fresh list from a stale one. */
   const [listVersion, setListVersion] = createSignal(0);
   /** Sessions we just created: shown before the list catches up, and — because a never-sent one
@@ -353,8 +355,14 @@ export function App() {
       setArchivedLeftOut(n);
       if (glance) setGlanceLeftOut(glance);
     },
+    // The reconnect's read went out before the hello said the server started again: send it as a first read.
+    restartedDuringRead: () => {
+      if (listReads.busy) listReads.replace();
+    },
   });
   onCleanup(followListRows(listRows));
+  /** The re-read a saved list gets when no check follows it (SAVED_CHECK_MS). */
+  let savedCheck: ReturnType<typeof setTimeout> | undefined;
   /** What a read brings back to `land`: its answer, and what it was sent against. */
   type ListLanding = { answer: SessionListAnswer; revision: number; at: number };
   /** The list's reads, one at a time (lib/list-reads): asked for again while one runs, one more goes after it;
@@ -372,7 +380,9 @@ export function App() {
         const [answer] = await Promise.all([
           readSessionList({
             scope: untrack(archivedWanted) ? "all" : "open",
-            again: untrack(listHeld) !== undefined,
+            // After a server start (the feed's new epoch) the read may take its saved copy, as a first read does.
+            again: untrack(listHeld) !== undefined && !listRows.restarted,
+            saved: true,
             signal: io.signal,
             progress: (bytes) => {
               io.progress();
@@ -405,25 +415,36 @@ export function App() {
         setArchivedLeftOut(answer.heldBack);
         setGlanceLeftOut(answer.glance);
       }
-      const rows = listRows.snapshot(answer.rows, answer.at, answer.heldBack === null ? "all" : "open");
+      const rows = listRows.snapshot(answer.rows, answer.at, answer.heldBack === null ? "all" : "open", answer.saved);
+      // The server's saved copy, right after its start: its check comes on the feed (rows, then rows_check).
+      // Should none come (no rows socket, a lost frame), read again: by then the server answers checked.
+      if (listRows.provisional) {
+        clearTimeout(savedCheck);
+        savedCheck = setTimeout(() => listRows.provisional && listReads.request(), SAVED_CHECK_MS);
+      }
       if (listRows.held === "all") {
         setArchivedLeftOut(null);
         setGlanceLeftOut(null);
       }
       setListHeld(landList(rows, value, at));
     },
+    // Only with no list yet: once one landed, a failed or hung read is tried again quietly (`retrying`).
     fail: (err) => {
       setListBusy(false);
-      setListError(err instanceof ListStallError ? listStallMessage(err.tries) : (err as Error).message);
+      setListError(listErrorOf(err));
     },
+    retrying: () => setListBusy(false),
     onSlow: setListSlow,
   });
-  onCleanup(() => listReads.dispose());
+  onCleanup(() => {
+    listReads.dispose();
+    clearTimeout(savedCheck);
+  });
   /** Read the list now, or once after the read running. */
   const refresh = () => listReads.request();
   /** The reader came back to the page, or the feed reconnected: a read sent in the last RETURN_READ_MS covers it,
       so one return is one read whatever events it fires. */
-  const refreshOnReturn = () => listReads.request({ within: RETURN_READ_MS });
+  const refreshOnReturn = () => listReads.request({ within: RETURN_READ_MS, wake: true });
   // A place needs the held-back rows: the next read reads every row (a read of the open scope running is replaced,
   // unless it is the page's first, which lands first). None does any more: the reads after go back to the open scope.
   onCleanup(

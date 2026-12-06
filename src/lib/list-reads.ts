@@ -13,6 +13,10 @@
 // - Hanging is measured as no byte for `stallMs` (from the send, the headers, or the last chunk the
 //   caller reports), not as total time: a big list on a slow link keeps arriving and is kept.
 //   A hung read is sent again at once, up to `maxStalls` times in a row, then fails.
+// - Once a list has landed, nothing fails out loud: a read that fails (or hangs past its resends) is tried again quietly
+//   after `retryMs`, doubling each time up to `retryMaxMs`, with the list kept on screen. A landing,
+//   or the reader coming back (`request({ wake: true })`), starts the wait over; other requests
+//   meanwhile are covered by the retry waiting (an overloaded server isn't asked again for each).
 // - `slow` turns on when a read (and its retries) has run `slowMs` without landing, so the page can
 //   say "Still loading…" instead of showing placeholder rows for ever.
 // - A request may say a recent read covers it (`within`): one started that many ms ago or later,
@@ -36,8 +40,14 @@ export interface ListReadsOptions<T> {
   read(io: ListReadIo): Promise<T>;
   /** A read's answer. Every finished read lands, one at a time, in the order they were sent. */
   land(answer: T): void;
-  /** A read failed (or hung `maxStalls + 1` times in a row). */
+  /** A read failed (or hung `maxStalls + 1` times in a row) and no list has landed yet: say so. */
   fail(err: unknown): void;
+  /** A read failed or hung with a list already landed: nothing to say, it is tried again in `delayMs`. */
+  retrying?(err: unknown, delayMs: number): void;
+  /** With a list landed, the first quiet retry's wait; each failure after doubles it. */
+  retryMs?: number;
+  /** The longest wait between quiet retries. */
+  retryMaxMs?: number;
   /** No byte for this long: the read is aborted and sent again. */
   stallMs?: number;
   /** Hung reads sent again in a row before the last one fails. */
@@ -55,6 +65,10 @@ export const LIST_STALL_MS = 20_000;
 export const LIST_MAX_STALLS = 2;
 /** After this long without a list, the list says it is still loading. */
 export const LIST_SLOW_MS = 8_000;
+/** With a list on screen, a failed or hung read is tried again quietly after this, doubling each time… */
+export const LIST_RETRY_MS = 20_000;
+/** …up to this. */
+export const LIST_RETRY_MAX_MS = 120_000;
 
 /** The read that failed by hanging: nothing arrived for `stallMs`, `maxStalls + 1` times in a row. */
 export class ListStallError extends Error {
@@ -85,10 +99,17 @@ export class ListReads<T> {
   private slowTimer: unknown = null;
   private slowOn = false;
   private disposed = false;
+  /** A read has landed: from here on failures are quiet. */
+  private landed = false;
+  /** The quiet retry waiting, and how many failed in a row since the last landing or wake. */
+  private retryTimer: unknown = null;
+  private failures = 0;
   private readonly timers: ListReadTimers;
   private readonly stallMs: number;
   private readonly maxStalls: number;
   private readonly slowMs: number;
+  private readonly retryMs: number;
+  private readonly retryMaxMs: number;
   /** Reads sent, aborts made (tests, measurement). */
   sent = 0;
   aborted = 0;
@@ -98,6 +119,8 @@ export class ListReads<T> {
     this.stallMs = opts.stallMs ?? LIST_STALL_MS;
     this.maxStalls = opts.maxStalls ?? LIST_MAX_STALLS;
     this.slowMs = opts.slowMs ?? LIST_SLOW_MS;
+    this.retryMs = opts.retryMs ?? LIST_RETRY_MS;
+    this.retryMaxMs = opts.retryMaxMs ?? LIST_RETRY_MAX_MS;
   }
 
   /** A read is running. */
@@ -110,18 +133,33 @@ export class ListReads<T> {
     return this.slowOn;
   }
 
+  /** A quiet retry is waiting (a list landed, then a read failed or hung). */
+  get retryWaiting(): boolean {
+    return this.retryTimer !== null;
+  }
+
   /**
    * Ask for a read. With one running, it goes once after it. `within`: a read sent at most that
    * many ms ago (running, or already landed) answers this request too, and nothing more is sent.
+   * With a quiet retry waiting, the retry answers it, unless `wake` (the reader came back): the
+   * wait starts over and the read goes now.
    */
-  request(opts: { within?: number } = {}): void {
+  request(opts: { within?: number; wake?: boolean } = {}): void {
     if (this.disposed) return;
+    if (opts.wake) {
+      this.failures = 0;
+      if (this.retryTimer !== null) {
+        this.clearRetry();
+        if (!this.current) this.start();
+        return;
+      }
+    }
     const covered = opts.within !== undefined && this.lastStart >= this.timers.now() - opts.within;
     if (this.current) {
       if (!covered) this.dirty = true;
       return;
     }
-    if (covered) return;
+    if (covered || this.retryTimer !== null) return;
     this.start();
   }
 
@@ -129,6 +167,7 @@ export class ListReads<T> {
   replace(): void {
     if (this.disposed) return;
     this.abortCurrent();
+    this.clearRetry();
     this.stalls = 0;
     this.start();
   }
@@ -137,6 +176,7 @@ export class ListReads<T> {
   dispose(): void {
     this.disposed = true;
     this.abortCurrent();
+    this.clearRetry();
     this.dirty = false;
     this.clearSlow();
   }
@@ -168,14 +208,15 @@ export class ListReads<T> {
       (value) => {
         if (this.current !== a) return; // aborted: replaced, hung or disposed
         this.finish();
+        this.landed = true;
+        this.failures = 0;
         this.opts.land(value);
         this.next();
       },
       (err: unknown) => {
         if (this.current !== a) return;
         this.finish();
-        this.opts.fail(err);
-        this.next();
+        this.failed(err);
       },
     );
   }
@@ -189,7 +230,31 @@ export class ListReads<T> {
   }
 
   private next(): void {
-    if (this.dirty && !this.disposed && !this.current) this.start();
+    if (this.dirty && !this.disposed && !this.current && this.retryTimer === null) this.start();
+  }
+
+  /** The running read ended badly: with no list yet, said (`fail`); with one, tried again quietly later. */
+  private failed(err: unknown): void {
+    if (!this.landed) {
+      this.opts.fail(err);
+      this.next();
+      return;
+    }
+    // The retry waiting covers whatever asked meanwhile.
+    this.dirty = false;
+    const delay = Math.min(this.retryMaxMs, this.retryMs * 2 ** this.failures);
+    this.failures++;
+    this.clearRetry();
+    this.retryTimer = this.timers.setTimeout(() => {
+      this.retryTimer = null;
+      if (!this.disposed && !this.current) this.start();
+    }, delay);
+    this.opts.retrying?.(err, delay);
+  }
+
+  private clearRetry(): void {
+    if (this.retryTimer !== null) this.timers.clearTimeout(this.retryTimer);
+    this.retryTimer = null;
   }
 
   private armStall(a: Attempt): void {
@@ -207,8 +272,7 @@ export class ListReads<T> {
     const tries = this.stalls;
     this.stalls = 0;
     this.clearSlow();
-    this.opts.fail(new ListStallError(tries));
-    this.next();
+    this.failed(new ListStallError(tries));
   }
 
   private clearStall(): void {
@@ -240,3 +304,26 @@ export function stillLoadingDetail(bytes: number): string {
 
 /** The list error a hung read ends in (the sidebar's banner shows it in brackets). */
 export const listStallMessage = (tries: number): string => `no answer after ${tries} tries`;
+
+/** Why the first list didn't come, as the sidebar's banner words it: a timeout (no answer in time) or another failure. */
+export interface ListError {
+  message: string;
+  timedOut: boolean;
+}
+
+/** Statuses a proxy or a starting server answers with in its stead: the server itself didn't answer. */
+const NO_ANSWER_STATUSES = new Set([502, 503, 504]);
+
+/** The read got no answer from the server: it hung, the connection failed (a fetch `TypeError`, or the
+    api's not-reachable error, status 0), or a gateway answered for it (502/503/504). */
+function isNoAnswer(err: unknown): boolean {
+  if (err instanceof ListStallError || err instanceof TypeError) return true;
+  const status = (err as { status?: unknown } | null)?.status;
+  return typeof status === "number" && (status === 0 || NO_ANSWER_STATUSES.has(status));
+}
+
+/** The banner's error for a read that ended in `err`. */
+export function listErrorOf(err: unknown): ListError {
+  if (err instanceof ListStallError) return { message: listStallMessage(err.tries), timedOut: true };
+  return { message: err instanceof Error ? err.message : String(err), timedOut: isNoAnswer(err) };
+}

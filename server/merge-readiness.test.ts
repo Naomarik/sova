@@ -278,6 +278,33 @@ test("the file's facts: tracked trees, a check's result, the last reply; a later
   assert.deepEqual([none.scan.found, none.facts], [false, null]);
 });
 
+test("the list's marker answer stands for the file as it is (size and mtime): no search; a moved stamp searches as before", async () => {
+  const fs = await import("node:fs");
+  const marked = sessionFile(chain([user("add it", "2026-09-29T15:35:00.000Z"), worktrees([tracked()], "2026-09-29T15:36:00.000Z")]));
+  const plain = sessionFile(chain([user("hi", "2026-09-29T15:35:00.000Z")]));
+  const stampOf = (p: string, found: boolean) => ({ size: fs.statSync(p).size, mtimeMs: fs.statSync(p).mtimeMs, found });
+  const hints = new Map([[marked, stampOf(marked, true)], [plain, stampOf(plain, false)]]);
+  const before = r.readinessMarkers.lookup;
+  r.readinessMarkers.lookup = (p) => hints.get(p);
+  try {
+    const w = { ...r.readinessScanWork };
+    const yes = await r.readReadinessScan(marked, fs.statSync(marked).size, null);
+    const no = await r.readReadinessScan(plain, fs.statSync(plain).size, null);
+    assert.equal(yes.facts?.trees[0]?.branch, "feat/agents-row-dropdown", "found: the file's facts, read as before");
+    assert.deepEqual([no.scan.found, no.facts], [false, null]);
+    assert.deepEqual([r.readinessScanWork.hinted - w.hinted, r.readinessScanWork.searches - w.searches], [2, 0], "neither file searched");
+    // The answer was for other bytes: a rewrite of the same size (another mtime), a grown file, a shrunk one.
+    fs.utimesSync(plain, new Date(), new Date(Date.now() + 5_000));
+    const moved = { ...r.readinessScanWork };
+    assert.equal((await r.readReadinessScan(plain, fs.statSync(plain).size, null)).scan.found, false);
+    hints.set(marked, { ...stampOf(marked, false), size: fs.statSync(marked).size - 1 });
+    assert.equal((await r.readReadinessScan(marked, fs.statSync(marked).size, null)).scan.found, true, "a stamp for other bytes is never taken");
+    assert.deepEqual([r.readinessScanWork.hinted - moved.hinted, r.readinessScanWork.searches - moved.searches], [0, 2]);
+  } finally {
+    r.readinessMarkers.lookup = before;
+  }
+});
+
 test("computeReadiness end to end with git faked: waiting for the OK, then merged by someone else (R1), then content-merged (R3)", async () => {
   const lines = chain([
     worktrees([tracked()], "2026-09-29T15:36:00.000Z"),

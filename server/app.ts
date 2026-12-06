@@ -80,8 +80,8 @@ import { getAgentsInsight, getHiddenWorkers, getMemberInbox, getSessionInsight, 
 import { registerUsageRoutes } from "./usage-routes";
 import { registerChatUsageRoutes } from "./chat-usage-routes";
 import { sessionFeed } from "./session-feed";
-import { ARCHIVED_COUNT_HEADER, ARCHIVED_GLANCE_HEADER, archivedGlance, inOpenScope, LIST_VERSION_HEADER } from "../src/lib/summary-diff";
-import { archiveSession, cleanupSessions, getSessionSummary, idOf, listCwds, listSessionFiles, listSessions, listSessionsAfresh, onSessionArchived } from "./sessions-index";
+import { ARCHIVED_COUNT_HEADER, ARCHIVED_GLANCE_HEADER, archivedGlance, inOpenScope, LIST_SAVED_HEADER, LIST_SAVED_QUERY, LIST_VERSION_HEADER } from "../src/lib/summary-diff";
+import { archiveSession, cleanupSessions, getSessionSummary, idOf, listCwds, listSessionFiles, listSessions, listSessionsAfresh, onSessionArchived, savedListing } from "./sessions-index";
 import { QUEUE_CHAT_MODE_REFUSAL, queueChatRole } from "../shared/merge-queue";
 import { cleanSessionTitle, readSessionTitleRecords, SESSION_TITLE_MAX, setSessionTitle } from "./session-titles";
 import { fixedNameRefusal } from "../shared/fixed-names";
@@ -403,6 +403,16 @@ export function buildApp(deps: AppDeps) {
       c.header(ARCHIVED_GLANCE_HEADER, `${glance.main},${glance.folders}`);
       return c.json(rows.filter(inOpenScope));
     };
+    // After a start, a window's first read that asks for them gets the saved copy's rows at once (§app.session-list/saved-listing),
+    // at the version the feed's check will move on from; every other read waits for that check.
+    if (c.req.query(LIST_SAVED_QUERY) === "1" && !again) {
+      const saved = feed ? await feed.savedSnapshot() : await savedListing().then((body) => (body ? { body, epoch: null, version: 0 } : null));
+      if (saved) {
+        c.header(LIST_SAVED_HEADER, "1");
+        if (saved.epoch !== null) c.header(LIST_VERSION_HEADER, `${saved.epoch}:${saved.version}`);
+        return answer(saved.body);
+      }
+    }
     if (!feed) return answer(await read());
     const { body, epoch, version } = await feed.snapshot(read);
     c.header(LIST_VERSION_HEADER, `${epoch}:${version}`);

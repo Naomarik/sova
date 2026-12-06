@@ -741,7 +741,8 @@
     "code": [
       "src/components/SettingsDialog.tsx",
       "src/lib/settings-nav.ts",
-      "src/lib/settings-nav.test.ts"
+      "src/lib/settings-nav.test.ts",
+      "src/components/SearchSettings.tsx"
     ],
     "agreed": {
       "by": "Omar (user)",

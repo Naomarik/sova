@@ -8,7 +8,7 @@ the session stays behind, closed by the scrim, Esc, or its Close button (Cancel 
 is unsaved, which discards it, §app.settings-dialog/save-bar). A number box in a form that waits
 for Save keeps whatever you type in it, red until it is valid (§app.settings-dialog/number-boxes).
 
-The rail is the structure: each settings screen is one tab — General, Models, Accounts, MCP Servers, Extensions,
+The rail is the structure: each settings screen is one tab — General, Models, Accounts, MCP Servers, Search, Extensions,
 Alignment, Profiles, Overseer, Notifications, Decisions, Summaries, Memory, Organizations, Merge Queue, Themes, Mesh, Public links, Outreach, Voice, Experimental. An older Sova's rail has Extensions, Subagents, Alignment there.
 Merge Queue shows one project's queue settings at a time (§app.merge-queue/settings): a project's
 **Queue Settings** opens it on that project, and its picker switches project.
@@ -1418,6 +1418,7 @@ their own forms, unchanged (below).
   short pointer to pi's documentation folders.
 - **Within 20,000 tokens.** A default chat (Delegate with align, spec and vis, Adversarial review and Visuals on)
   carries at most 20,000 tokens of tool definitions and system text in its first request, counted as the A/B campaign
-  counts them (characters / 3, plus 2,700 for the web-access tools a real chat carries); a test fails above it. A
+  counts them (characters / 3, with Sova's Search and Read definitions as a real chat carries them,
+  §app.web-search/descriptions); a test fails above it. A
   trim to fit never removes spawn's hand-off line (a settled worker wakes the chat), the shared-folder sentence or
   the review rule.

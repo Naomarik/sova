@@ -108,10 +108,15 @@ export async function pushedWithoutDrafts(git: Git, root: string, o: { branch: s
   const rb = await remoteBranch(git, root, o.branch, o.remote);
   if ("why" in rb) return rb;
   let earlier: string | null = null;
+  let pushedForHead = false;
   if (rb.sha && rb.sha !== o.head && (await revParse(git, root, rb.sha)) && !(await isAncestor(git, root, rb.sha, o.head))) {
     const body = (await git(["log", "-1", "--format=%B", rb.sha], root)).stdout;
     const first = await revParse(git, root, `${rb.sha}^1`);
-    if (body.includes(DRAFTS_OUT_TRAILER) && first && (await isAncestor(git, root, first, o.head))) earlier = rb.sha;
+    if (body.includes(DRAFTS_OUT_TRAILER) && first && (await isAncestor(git, root, first, o.head))) {
+      earlier = rb.sha;
+      // A retry after this very head's push went out: that commit, when it holds what would be made now (idempotent).
+      pushedForHead = first === o.head;
+    }
   }
   if (mine === theirs && !earlier) return { sha: o.head };
   const tmp = mkdtempSync(join(tmpdir(), "sova-drafts-out-"));
@@ -126,6 +131,7 @@ export async function pushedWithoutDrafts(git: Git, root: string, o: { branch: s
     await step(["rm", "-r", "-q", "-f", "--cached", "--ignore-unmatch", "--", dir]);
     if (theirs) await step(["read-tree", `--prefix=${dir}/`, theirs]);
     const tree = await step(["write-tree"]);
+    if (pushedForHead && earlier && (await git(["rev-parse", `${earlier}^{tree}`], root)).stdout.trim() === tree) return { sha: earlier };
     const meta = (await git(["log", "-1", "--format=%an%x00%ae%x00%aI%x00%cn%x00%ce%x00%cI", o.head], root)).stdout.trim().split("\0");
     const [an, ae, ad, cn, ce, cd] = meta;
     const who = { ...process.env, ...(an ? { GIT_AUTHOR_NAME: an } : {}), ...(ae ? { GIT_AUTHOR_EMAIL: ae } : {}), ...(ad ? { GIT_AUTHOR_DATE: ad } : {}), ...(cn ? { GIT_COMMITTER_NAME: cn } : {}), ...(ce ? { GIT_COMMITTER_EMAIL: ce } : {}), ...(cd ? { GIT_COMMITTER_DATE: cd } : {}) };

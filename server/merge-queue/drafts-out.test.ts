@@ -6,6 +6,7 @@ import { dirname, join } from "node:path";
 import { after, describe, test } from "node:test";
 import { draftsNeutral, keepTargetDrafts } from "./drafts-out";
 import { copyDraftForRun } from "./landed-drafts";
+import { pushedWithoutDrafts } from "./publish";
 import { landedReceiptOf, receiptStoreOf, storedDraftJson, storeLandedReceipt } from "../spec-drafts-state";
 
 /** al_1: a branch's committed spec drafts never reach the target through the queue's merge (drafts-out.ts), and a
@@ -110,6 +111,35 @@ describe("the target's drafts folder, whatever the branch did (drafts-out.ts)", 
     const t = m.out.split("\n")[0]!;
     assert.match(sh(root, "show", `${t}:.sova/spec/claims/b/doc.md`), /its one thing/, "the official claim is as the target has it");
     assert.equal(sh(root, "show", `${t}:b.txt`), "b", "the branch's code merged");
+  });
+});
+
+describe("what a request or push publishes (publish.ts pushedWithoutDrafts)", () => {
+  test("the pushed commit leaves the branch's drafts out; a retry after it went out reuses it; Land Again's adds on top of it (a fast-forward)", async () => {
+    const root = repo();
+    const origin = `${root}-origin.git`;
+    roots.push(origin);
+    sh(dirname(root), "init", "-q", "--bare", origin);
+    sh(root, "remote", "add", "origin", origin);
+    const base = commit(root, { "a.txt": "a\n", [`${D}/old/spec/x.md`]: "old\n" }, "base");
+    sh(root, "checkout", "-q", "-b", "feat");
+    const head = commit(root, { [`${D}/mine/spec/y.md`]: "mine\n", "b.txt": "b\n" }, "work");
+    const git = async (args: string[], cwd: string, opts?: { env?: NodeJS.ProcessEnv }) => {
+      const r = spawnSync("git", args, { cwd, encoding: "utf8", env: { ...ENV, ...opts?.env } });
+      return { code: r.status ?? 1, stdout: r.stdout, stderr: r.stderr };
+    };
+    const first = await pushedWithoutDrafts(git, root, { branch: "feat", head, base });
+    assert.ok("sha" in first);
+    assert.equal(tree(root, first.sha), tree(root, base), "the target's drafts, not the branch's");
+    assert.equal(sh(root, "rev-parse", `${first.sha}^1`), head);
+    sh(root, "push", "-q", "origin", `${first.sha}:refs/heads/feat`);
+    const again = await pushedWithoutDrafts(git, root, { branch: "feat", head, base });
+    assert.deepEqual(again, first, "a retry after the push: the same commit, nothing new");
+    const next = commit(root, { "c.txt": "c\n" }, "more work");
+    const second = await pushedWithoutDrafts(git, root, { branch: "feat", head: next, base });
+    assert.ok("sha" in second);
+    assert.equal(sh(root, "rev-list", "--parents", "-n", "1", second.sha).split(" ").slice(1).join(" "), `${next} ${first.sha}`, "on top of the earlier push");
+    assert.equal(tree(root, second.sha), tree(root, base));
   });
 });
 

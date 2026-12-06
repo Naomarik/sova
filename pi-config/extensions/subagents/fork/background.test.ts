@@ -84,12 +84,12 @@ test("a background fork starts one hidden chat that forks the copy with the pare
 	assert.equal(settles.length, 1, "stopping after a recorded run does not settle twice");
 });
 
-test("an unforked child starts a new session; web search loads after the marker and before child.ts", async () => {
+test("an unforked child starts a new session; a given extension loads after the marker and before child.ts", async () => {
 	const host = new FakeWorkerHost();
-	startBackgroundFork(spec(host, { extensions: ["/agent/npm/node_modules/pi-web-access"] }), { onSettled: () => {} });
+	startBackgroundFork(spec(host, { extensions: ["/agent/extensions/extra.ts"] }), { onSettled: () => {} });
 	await flush();
 	assert.deepEqual(host.starts[0]!.session, { new: { dir: "/agent/explanations/.forks/vector-clocks-1" } });
-	assert.deepEqual(host.starts[0]!.spec.extensions, [WORKER_MARK_EXTENSION, "/agent/npm/node_modules/pi-web-access", CHILD_EXTENSION]);
+	assert.deepEqual(host.starts[0]!.spec.extensions, [WORKER_MARK_EXTENSION, "/agent/extensions/extra.ts", CHILD_EXTENSION]);
 	assert.ok(WORKER_MARK_EXTENSION.endsWith(join("subagents", "worker-mark.ts")));
 	assert.ok(existsSync(WORKER_MARK_EXTENSION), "resolved from background.ts's own location");
 	assert.ok(existsSync(CHILD_EXTENSION));

@@ -7,7 +7,7 @@ import { visibleWidth } from "@earendil-works/pi-tui";
 import { createAgentSession, DefaultResourceLoader, SessionManager, SettingsManager } from "@earendil-works/pi-coding-agent";
 import { fauxAssistantMessage, fauxProvider, fauxToolCall, validateToolArguments } from "@earendil-works/pi-ai";
 import * as os from "node:os";
-import { CLAUDE_CODE_EXTENSION, MARKER_EXTENSION, MODEL_LEVELS_EXTENSION, OWN_MODE_EXTENSION, PROVIDER_LIMITS_EXTENSION, SPEC_CORE_DIR, SPEC_WORKER_EXTENSION, SPEC_HOOK_STATE, MEMBER_EXTENSION, PROJECT_TOOLS_WORKER_EXTENSION, REMOTE_EXTENSION, registerSubagents, boundedText, installedPackageDir, resolveExtensionSource, type SubagentsOptions } from "./index.ts";
+import { CLAUDE_CODE_EXTENSION, MARKER_EXTENSION, MODEL_LEVELS_EXTENSION, OWN_MODE_EXTENSION, PROVIDER_LIMITS_EXTENSION, SPEC_CORE_DIR, SPEC_WORKER_EXTENSION, SPEC_HOOK_STATE, MEMBER_EXTENSION, PROJECT_TOOLS_WORKER_EXTENSION, REMOTE_EXTENSION, registerSubagents, boundedText, installedPackageDir, resolveExtensionSource, isRetiredWebSource, RETIRED_WEB_NOTE, type SubagentsOptions } from "./index.ts";
 import { CLAUDE_PROVIDER_FLAG } from "../claude-code/provider/index.ts";
 import { claudeOffer } from "../claude-code/catalog.ts";
 import { placeholderDir } from "../remote/argv.ts";
@@ -1952,6 +1952,30 @@ test("child extensions: uninstalled remote sources and missing paths fail, this 
 			/do not nest/,
 		);
 		assert.equal(h.workers.length, 1);
+	} finally {
+		await h.close();
+	}
+});
+
+test("the retired pi-web-access add-on, named by a spawn or a team member, is left out with a note: never loaded, never a failure", async () => {
+	for (const source of ["npm:pi-web-access", "npm:pi-web-access@0.10.2", " npm:pi-web-access ", "/home/u/.pi/agent/npm/node_modules/pi-web-access", "/x/pi-web-access/"])
+		assert.equal(isRetiredWebSource(source), true, source);
+	for (const source of ["npm:pi-web-access-extra", "npm:@scope/pi-web-access", "./pi-web-access.ts", "npm:other"]) assert.equal(isRetiredWebSource(source), false, source);
+	const h = harness();
+	try {
+		const own = path.join(path.dirname(new URL(import.meta.url).pathname), "..", "explain", "prompt.ts");
+		const r = await h.call("agent_spawn", { agents: [{ prompt: "alone", extensions: ["npm:pi-web-access"] }, { prompt: "beside", extensions: ["npm:pi-web-access@1.0.0", own] }] });
+		assert.match(r.content[0].text, new RegExp(RETIRED_WEB_NOTE.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+		const [alone, beside] = h.workers.slice(-2);
+		assert.equal(alone.extensions.some((e: string) => e.includes("pi-web-access")), false);
+		assert.equal(beside.extensions.some((e: string) => e.includes("pi-web-access")), false);
+		assert.ok(beside.extensions.includes(own), "the other sources still load");
+		// Nothing of it is kept for a resume either.
+		const plain = await h.call("agent_spawn", { prompt: "plain" });
+		assert.doesNotMatch(plain.content[0].text, /pi-web-access/);
+		const team = await h.call("team_create", { name: "Web", objective: "o", members: [{ role: "reader", prompt: "p", extensions: ["npm:pi-web-access"] }] });
+		assert.ok(team.content[0].text.includes(RETIRED_WEB_NOTE));
+		assert.equal(h.workers.some((w: { extensions: string[] }) => w.extensions.some((e) => e.includes("pi-web-access"))), false);
 	} finally {
 		await h.close();
 	}

@@ -25,7 +25,9 @@ export const CAPABILITY_TOOLS: Record<Removable, readonly string[]> = {
   shell: ["bash", "background_job"],
   edit: ["edit", "write"],
   workers: ["agent_*", "team_*"],
-  web: ["web_search", "fetch_content", "get_search_content", "source_check"],
+  // Sova's own Search and Read (server/web/tools.ts WEB_TOOL_NAMES), then the retired pi-web-access add-on's,
+  // so a chat from before it went keeps Web off when its profile says so.
+  web: ["search_web", "read_link", "web_search", "fetch_content", "get_search_content", "source_check"],
   worktrees: ["worktree"],
   timers: ["wake_nudge"],
   // No fixed names: it applies where a chat's list is made, so a chat on the profile lists no server (§chat.profiles/capabilities).

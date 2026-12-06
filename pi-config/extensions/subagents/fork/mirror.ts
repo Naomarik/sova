@@ -39,7 +39,7 @@ export const FORK_POLICY_ENV = "PI_FORK_POLICY";
 export interface ForkPolicy {
 	/** Who the child is, in refusals: "The /explain worker is read-only…". */
 	label: string;
-	/** pi-web-access's network reads (`WEB_TOOLS`), when that package is loaded at all. */
+	/** Sova's Search and Read (`WEB_TOOLS`), when the child is served them at all. */
 	web?: boolean;
 	/** The one directory `write` and `edit` may touch; absent = the child writes nothing. */
 	writeDir?: string;
@@ -186,8 +186,10 @@ export function sameDeclaration(a: ToolDeclaration, b: ToolDeclaration): boolean
 export const READ_TOOLS: readonly string[] = ["read", "grep", "find", "ls"];
 /** Built-ins that write, allowed only inside the policy's `writeDir`. */
 export const WRITE_TOOLS: readonly string[] = ["write", "edit"];
-/** pi-web-access's default tool names: network reads, loaded only when that package is installed. */
-export const WEB_TOOLS: readonly string[] = ["web_search", "fetch_content", "get_search_content", "source_check"];
+/** Sova's Search and Read (its server/web/tools.ts WEB_TOOL_NAMES): network reads, served by Sova to a child whose
+    parent has them; a plain pi terminal has none. The retired pi-web-access add-on's names are not here: a parent from
+    before it went that still declares them gets stubs, never a run. */
+export const WEB_TOOLS: readonly string[] = ["search_web", "read_link"];
 /**
  * The shell, allowed only for one read-only command line (`readOnlyShellCommand`). A parent's
  * default tools are read, bash, edit and write: no grep, find or ls. Declaring those in the child

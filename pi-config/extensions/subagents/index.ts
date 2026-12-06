@@ -173,7 +173,7 @@ const AgentSpec = Type.Object(
 		extensions: Type.Optional(
 			Type.Array(Nonempty, {
 				description:
-					"Extension sources the child loads (path, or an installed npm:name or git:host/repo; nothing is installed at spawn), e.g. [\"npm:pi-web-access\"] for web tools. Children load no extensions otherwise; this extension itself is refused.",
+					"Extension sources the child loads (path, or an installed npm:name or git:host/repo; nothing is installed at spawn). Children load no extensions otherwise; this extension itself is refused.",
 			}),
 		),
 		fork: Type.Optional(
@@ -293,7 +293,7 @@ export function checkTeamKeys(members: unknown, defaults?: unknown): unknown[] {
 		if (member.role === undefined) throw new Error(`${where} has no role: every member needs a unique role, which Sova never makes up.`);
 		if (member.prompt === undefined) throw new Error(`${where} has no prompt: give every member its own task.`);
 		if (member.extensions !== undefined && (!Array.isArray(member.extensions) || member.extensions.some((s) => typeof s !== "string" || !s.trim())))
-			throw new Error(`${where}: extensions must be a list of extension sources, e.g. ["npm:pi-web-access"].`);
+			throw new Error(`${where}: extensions must be a list of extension sources, e.g. ["./my-extension.ts"].`);
 		if (member.kind !== undefined && !readKind(member.kind))
 			throw new Error(`${where}: kind must be one of ${KIND_LIST} (got ${JSON.stringify(member.kind)}).`);
 	});
@@ -499,6 +499,25 @@ function realpathOr(p: string): string {
 		return path.resolve(p);
 	}
 }
+
+/** Whether an extension source names the retired pi-web-access add-on (npm:pi-web-access[@version], or its folder). */
+export function isRetiredWebSource(source: string): boolean {
+	const s = source.trim();
+	return /^npm:pi-web-access(?:@.*)?$/.test(s) || (!/^(?:npm|git):/.test(s) && /(?:^|[\\/])pi-web-access[\\/]?$/.test(s));
+}
+/** Said when a spawn, team or saved setup named it: it is left out, never loaded and never a failure. */
+export const RETIRED_WEB_NOTE =
+	"npm:pi-web-access is retired and was left out: Sova serves its own search_web and read_link to every worker of a chat that has them (its Web capability on).";
+/** A spec without the retired add-on among its extensions (undefined when nothing else is left). */
+export function withoutRetiredWeb<T extends { extensions?: string[] }>(spec: T): T {
+	if (!spec.extensions?.some(isRetiredWebSource)) return spec;
+	const kept = spec.extensions.filter((source) => !isRetiredWebSource(source));
+	const { extensions: _gone, ...rest } = spec;
+	return (kept.length ? { ...rest, extensions: kept } : rest) as T;
+}
+/** RETIRED_WEB_NOTE when any of these specs named the add-on, else nothing. */
+export const retiredWebLines = (specs: readonly { extensions?: readonly string[] }[] | undefined): string[] =>
+	specs?.some((spec) => spec.extensions?.some(isRetiredWebSource)) ? [RETIRED_WEB_NOTE] : [];
 
 /**
  * Map an `npm:` or `git:` source to Pi's already-installed user-scope copy, if
@@ -1615,7 +1634,8 @@ export function registerSubagents(
 		// read-only legacy table, quietly: the catalog id is what runs and what is recorded.
 		// A claude-code spec runs as a pi worker on the Claude Code provider (claude-workers.ts): the
 		// user's policy for the claude-code backend is asked first, then it goes the pi worker's way.
-		const specs = request.specs.map(withCatalogClaudeModel).map((spec) => {
+		// The retired pi-web-access add-on is left out wherever a spawn, team or saved setup names it (RETIRED_WEB_NOTE).
+		const specs = request.specs.map(withoutRetiredWeb).map(withCatalogClaudeModel).map((spec) => {
 			if (spec.backend !== CLAUDE_CODE_BACKEND) return spec;
 			const policy = readPolicy(options.policyFile);
 			const denied = spec.model !== undefined ? policyDenial(policy, CLAUDE_CODE_BACKEND, claudeBareId(spec.model)) : backendDenial(policy, CLAUDE_CODE_BACKEND);
@@ -3811,7 +3831,7 @@ export function registerSubagents(
 			"Use agent_models to find requested worker models by name before spawning when the exact ID is unknown; it uses this session's registry, not a separate CLI search.",
 			"Use agent_wait only when you genuinely need a subagent's result before continuing; by default a finished subagent wakes you with its result when you are idle.",
 			"Tell a worker whose report may run past about 3,500 characters to write it to a file and end with that file's path plus a short summary; the completion message quotes only the first 4,000 characters.",
-			"Pass extensions: [\"npm:pi-web-access\"] for web tools or fork: true for conversation history.",
+			"Pass fork: true for conversation history.",
 			"A worker starts only in this session's cwd or inside an active worktree the session tracks (the worktree tool); a pi worker started inside a worktree can write only there. useWorktreeConfig: true runs a pi worker on that worktree's own .agent.",
 			"While this session's spec minor mode is on, every worker you start (a team's monitor excepted) gets the spec block and a worker note in its system prompt: brief it with the relevant passages, not the discipline.",
 			"Use agent_spawn with backend: \"claude-code\" to run a Claude model: it uses Sova's Claude model IDs (agent_models lists them, e.g. claude-opus-5-5, claude-sonnet-5-5; Sonnet when omitted), effort low..max (medium when omitted) and Sova's tools (Claude's names Read, Bash, Edit, Write, Grep, Glob, LS are accepted; all seven when omitted). It does not inherit the parent's model, effort or tools. backendOptions.permissionMode plan keeps it read-only.",
@@ -3862,6 +3882,7 @@ export function registerSubagents(
 			return result(
 				[
 					`Started ${group.agents.length} background subagent(s) in ${groupId} (${label}). Task acceptance is asynchronous; inspect status for startup failures.`,
+					...retiredWebLines(specs),
 					remoteNotice(ctx),
 					sharedFolderLine(),
 					...unverifiedClaudeModels(group.agents),
@@ -4117,7 +4138,7 @@ export function registerSubagents(
 		"Do not stop (agent_kill) the coordinator or the monitor while any member is still working: the coordinator routes the team's reports and successions and the monitor watches context and usage. Once no member is working, stopping them is fine.";
 	/** Every limit a team request meets, said before a call (team_create, team_add, the /team planning text). */
 	const TEAM_LIMITS =
-		`Limits: no per-request limit. A team seats ${MAX_TEAM_MEMBERS} members, the coordinator and monitor Sova adds included. This chat runs at most ${MAX_LIVE} workers at once, idle ones and every team member (coordinator and monitor included) counted; a request that would pass either is refused before anything starts, and Sova never stops a worker to make room. members must be a list of member objects (one role each). A member takes ${MEMBER_KEY_LIST} (extensions e.g. ["npm:pi-web-access"]); count, fork, agentType and any other setting are refused (one member per role; agent_spawn for fork or agentType). Only the coordinator hands a member over to a successor (its team_succeed); once no coordinator is live, the main chat can start a replacement with team_succeed.`;
+		`Limits: no per-request limit. A team seats ${MAX_TEAM_MEMBERS} members, the coordinator and monitor Sova adds included. This chat runs at most ${MAX_LIVE} workers at once, idle ones and every team member (coordinator and monitor included) counted; a request that would pass either is refused before anything starts, and Sova never stops a worker to make room. members must be a list of member objects (one role each). A member takes ${MEMBER_KEY_LIST}; count, fork, agentType and any other setting are refused (one member per role; agent_spawn for fork or agentType). Only the coordinator hands a member over to a successor (its team_succeed); once no coordinator is live, the main chat can start a replacement with team_succeed.`;
 	const TEAM_NOTES = [
 		"Declared ownership is advisory, not a lock; members share the filesystem.",
 		COORDINATED_TOOLS_NOTE,
@@ -4687,7 +4708,7 @@ export function registerSubagents(
 				return teamSpawnResult(
 					`Created ${prepared.teamId} (${prepared.name}) with ${group.agents.length} member(s) in ${group.id}. Task acceptance is asynchronous; inspect status for startup failures.`,
 					prepared.teamId, group, persisted,
-					[...lines, `Handover notes: ${prepared.coordination.handoffDir} (each member writes only its own <role>/handover.md)`, sharedFolderLine()],
+					[...lines, ...retiredWebLines(prepared.members.map((m) => m.spec as Spec)), `Handover notes: ${prepared.coordination.handoffDir} (each member writes only its own <role>/handover.md)`, sharedFolderLine()],
 				);
 			} finally {
 				prepared.release();
@@ -4724,7 +4745,7 @@ export function registerSubagents(
 				return teamSpawnResult(
 					`Added ${group.agents.length} member(s) to ${prepared.teamId} (${prepared.name}) in ${group.id}. Task acceptance is asynchronous; inspect status for startup failures.`,
 					prepared.teamId, group, members,
-					[...(standing.warning ? [standing.warning] : []), ...membersLine, ...(told ? [told] : [])],
+					[...(standing.warning ? [standing.warning] : []), ...membersLine, ...retiredWebLines(prepared.members.map((m) => m.spec as Spec)), ...(told ? [told] : [])],
 				);
 			} finally {
 				prepared.release();

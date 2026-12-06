@@ -45,13 +45,13 @@ export const ORDER = {
   rollback: ["steps", "none"],
   credential: ["name", "kind", "check"],
   requires: ["tests"],
-  merge: ["target", "push", "checks", "install", "land", "request", "reuse", "deleteBranches", "rules", "remote", "squash", "reviewFixes", "review"],
-  mergeCheck: ["id", "label", "run", "timeout", "rerun", "requires", "optional", "needsSelect", "perSelector", "cwd", "env", "report", "rerunTest"],
+  merge: ["target", "push", "checks", "install", "land", "request", "reuse", "deleteBranches", "rules", "remote", "squash", "reviewFixes", "review", "scan"],
+  mergeCheck: ["id", "label", "run", "timeout", "rerun", "requires", "optional", "needsSelect", "perSelector", "cwd", "env", "report", "rerunTest", "leakScan"],
   mergeReport: ["junit", "tap"],
   mergeRule: ["paths", "check", "select", "why"],
   mergeInstall: ["run", "inputs", "timeout"],
   release: ["playbook", "tag", "scheme", "channels", "commit", "checks", "quietMin"],
-  releaseCheck: ["id", "label", "run", "timeout", "rerun", "requires"],
+  releaseCheck: ["id", "label", "run", "timeout", "rerun", "requires", "leakScan"],
 };
 /** Maps whose keys are names in declaration order, kept as written. */
 const NAMED_MAPS = new Set(["data", "services", "ports", "env", "targets"]);

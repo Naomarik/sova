@@ -10,7 +10,7 @@ const opus = { model: "claude-code-cli/claude-opus-5-5", thinking: "medium" };
 const settings = (x: Partial<MergeQueueSettings> = {}): MergeQueueSettings => ({
   at: SHA,
   projectFileDiffers: false,
-  landing: { target: "master", push: null, names: { setUp: true, count: 14 } },
+  landing: { target: "master", push: null, names: { setUp: true, count: 14 }, scan: { effective: "names-and-secrets", from: "default" } },
   checks: { mode: "declared", list: [...Array.from({ length: 9 }, (_, i) => check(`c${i}`)), check("walk", true), check("perf", true)] },
   setup: { steps: [] },
   review: { on: true, kit: ".sova/playbooks/review", files: ["PLAYBOOK.md"], model: { picked: null, effective: opus }, canTurnOn: true },
@@ -60,6 +60,13 @@ test("Delete branches when cleaning up: off unless the file says so; a save send
   assert.deepEqual(changesOf({ ...toProjectDraft(on, true), deleteBranches: false }, on, true), { deleteBranches: false });
   assert.match(deleteBranchesHint(false), /and keeps the branch\.$/);
   assert.match(deleteBranchesHint(true), /then the branch\. Its last commit stays restorable\.$/);
+});
+
+test("a waiting save that changes the scan names its level; the settings form never sends one itself", () => {
+  const s = settings();
+  assert.deepEqual(changeLines({ scan: "off" }, s), ["Scan for private names and secrets: off"]);
+  assert.deepEqual(changeLines({ scan: "secrets-only" }, s), ["Scan for private names and secrets: secrets only"]);
+  assert.equal(changesOf(toProjectDraft(s, true), s, true), null);
 });
 
 test("One commit per branch: off unless the file says so; a save sends only a change of it", () => {

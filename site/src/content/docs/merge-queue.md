@@ -54,7 +54,9 @@ Branches run one at a time, in the order you approved them, and each row shows i
    counts on its own landing), and any the merge thread adds for this branch. A project may also
    have a read-only **review** look at the change. A project that pushes ends the run with
    **Private names and secrets**: a scan of what would be pushed for secrets and the project's
-   private names.
+   private names. The project's **Scan for private names and secrets** setting decides what it looks
+   for ([Merge queue settings](/docs/merge-queue-settings/)): names and secrets (the default), secrets
+   only, or off, and then the step isn't there.
 3. **Landed.** The main branch moves to exactly the commit that was tested, then your main folder
    follows, and the queue pushes it to `origin` (or the remote the project names). A project can instead land by opening a pull
    request on GitHub, a merge request on GitLab, or only pushing the branch (**How it lands**, in

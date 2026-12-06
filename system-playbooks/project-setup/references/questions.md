@@ -35,7 +35,8 @@ change forces (a new check that needs a service: which one).
    land locally. Recommend Merge locally unless the team reviews on the host.
 7. **Push**: push the target to `origin` after each landing (default with an `origin`), or keep it on
    this machine. Say that pushes wait for the project's private names (the merge thread asks for
-   them).
+   them). Don't ask about the scan itself or offer to lower it: it stays as it is unless the user
+   asks you to change it.
 8. **Review step**: a read-only reviewer chat beside the checks, with a review kit you write (a
    `PLAYBOOK.md` with the project's review rules), or none. Recommend none on a first setup unless
    the user asks; it adds a chat per landing.

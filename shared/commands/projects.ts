@@ -362,6 +362,32 @@ const MERGE_LANDING: CommandEntry[] = [
     sessionFile: "never",
     meshNeed: "admin",
   },
+  {
+    id: "project.merge-queue.scan.set",
+    label: "Change the Private Names and Secrets Scan",
+    summary: "How much the queue scans before anything is pushed or published (names and secrets, secrets only, or off), on this computer or in the project's file. Only the user's own click on the page passes.",
+    effect: "changes",
+    params: {
+      project: mqProject,
+      level: { type: "string", description: '"names-and-secrets", "secrets-only" or "off"', in: "body", required: true },
+      where: { type: "string", description: '"computer" (this computer only) or "project" (the project\'s file)', in: "body", required: true },
+    },
+    route: { method: "PUT", path: "/api/merge-queue/projects/:project/scan" },
+    sessionKey: null,
+    sessionFile: "never",
+    meshNeed: "admin",
+  },
+  {
+    id: "project.merge-queue.scan.clear",
+    label: "Clear This Computer's Scan Choice",
+    summary: "Drop this computer's choice for the private names and secrets scan, so the project file's (or names and secrets) applies.",
+    effect: "changes",
+    params: { project: mqProject },
+    route: { method: "DELETE", path: "/api/merge-queue/projects/:project/scan/override" },
+    sessionKey: null,
+    sessionFile: "never",
+    meshNeed: "admin",
+  },
 ];
 
 /** The projects sweep (§app.project-commands/projects-sweep): each row points at the route the web app's own control uses. */

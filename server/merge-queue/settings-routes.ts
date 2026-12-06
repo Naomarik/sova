@@ -134,7 +134,8 @@ export function registerMergeSettingsRoutes(app: Hono<any>, deps: SettingsRouteD
       guard(c);
       const b = await jsonBody(c);
       if (!b) throw Object.assign(new Error("the body is {changes, confirm: true}"), { code: "invalid-request" });
-      const changes = parseChange(b.changes);
+      // The user's own save in Settings → Merge Queue (page-only above): the one save that may change the scan.
+      const changes = parseChange(b.changes, { scan: true });
       if (b.confirm !== undefined && typeof b.confirm !== "boolean") throw Object.assign(new Error("confirm is true or false"), { code: "invalid-request" });
       const q = await queue(c);
       if (b.confirm !== true) throw Object.assign(new Error("a settings save lands one commit on the target: confirm it (confirm: true)"), { code: "needs-confirm" });

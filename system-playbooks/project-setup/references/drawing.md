@@ -25,7 +25,8 @@ merge onto the newest target in the merge copy → each `setup` step → the ins
 spec drafts made official (only with a spec) → **each required check: its label, its command, its time
 limit, what it needs started first** → the review (when declared) → how it lands (the target moves to
 the tested commit / a pull request / a merge request / the branch pushed) → the push (leak scan first;
-held until private names are set up). Then a row for the optional checks, "Optional checks", and one for
+held until private names are set up; with the scan on secrets only, the leak scan without the hold;
+with it off, no leak scan: draw what the project's setting reads, never suggest another). Then a row for the optional checks, "Optional checks", and one for
 the folder rules, "Folder rules", each rule as "paths → check (selection)". Its outcome cell: the measured total ("about 6 min").
 
 **A release** (lane `A release`), each step labelled with who acts and when:

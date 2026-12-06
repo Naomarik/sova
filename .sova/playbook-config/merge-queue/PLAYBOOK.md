@@ -15,6 +15,7 @@ Write the note from this list only (`references/noting.md` has the paths behind 
 - **Contracts:** `shared/protocol.ts`, `shared/harness*.ts`, a pi-config contract Sova parses, or a catalogue id (`shared/commands-ids.json`) changed: "Changes the wire contract (X)."
 - **Spec drafts:** the landing turned drafts into docs: "Lands spec draft <name>." (the docs step's log names it).
 - **Left for later:** a TODO, an off-by-default setting, a follow-up named in its commits.
+- **Scan setting:** the branch changes `merge.scan` in `.sova/project.json`: say it plainly and first, from what to what: "Changes the scan for private names and secrets from <old> to <new>." (each one of names and secrets, secrets only, off; absent reads names and secrets).
 
 Never: "restart" for page-only `src/**` (the build runs once the queue is idle, then open tabs offer the newer page), tests, docs or `.sova/spec/**`. Never tell the user to restart Sova: you do it (below).
 

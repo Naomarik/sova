@@ -1113,6 +1113,10 @@ export interface MergeQueueView {
   /** The private names interview (§chat.merge-queue/names-interview): answered with a list, answered "No private
    *  names" (an empty list), or not yet (pushes wait; one click answers it). Absent: the project doesn't push. */
   names?: "answered" | "none" | "unanswered";
+  /** The project's "Scan for private names and secrets" setting in effect, when it isn't names and secrets (the
+   *  default): "secrets-only" matches no private names and nothing waits for the interview (`names` is absent); "off"
+   *  scans nothing, and runs have no such step. Additive. */
+  scan?: "secrets-only" | "off";
   /** The reviewer chat running now, for the head's "Review running · <branch> · Open" (a retry: its current attempt). */
   reviewing?: { run: string; branch: string; session: string; path: string; attempt: number; startedAt: string };
   /** The queue's chats, newest first: the current thread, earlier ones, every reviewer chat (the History section). */

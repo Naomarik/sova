@@ -21,7 +21,7 @@ import { settingsWaitingWords } from "../shared/merge-queue-settings";
 import { queueCardPort, setQueueQuietWork } from "./merge-queue/card-port";
 import { listProjects } from "./projects/spaces";
 import { parseChoice } from "./merge-queue/models";
-import { parseChange, SettingsEditError } from "./merge-queue/settings-edit";
+import { parseChange, SCAN_NOT_HERE, SettingsEditError } from "./merge-queue/settings-edit";
 import { credentialProblem, credentialRefusal } from "./card-refusals";
 import { knownLogin, loginOptions, UNKNOWN_LOGIN } from "./claude-login-known";
 import { projectLoginView, setProjectLogin } from "./projects/claude-login";
@@ -628,6 +628,16 @@ async function fileEdit(root: string, e: Exclude<SettingsEdit, { setting: "overs
   }
 }
 
+/** A project file's `merge.scan` as it reads (absent, or a file that doesn't parse: names and secrets). */
+function scanOfFile(text: string | null): string {
+  try {
+    const scan = (JSON.parse(text ?? "null") as { merge?: { scan?: unknown } } | null)?.merge?.scan;
+    return typeof scan === "string" ? scan : "names-and-secrets";
+  } catch {
+    return "names-and-secrets";
+  }
+}
+
 const relOf = (root: string, abs: string): string => abs.slice(root.length + (root.endsWith("/") ? 0 : 1)).split("\\").join("/");
 
 // ---- grants of file changes ---------------------------------------------------------------------------
@@ -976,6 +986,9 @@ export async function proposeSettings(projectId: string, input: { edits: unknown
     if (f.text === null && before === null) refuse(`${f.rel} isn't on the branch: nothing to remove.`);
     files.push({ setting: f.setting, ...(f.id ? { id: f.id } : {}), rel: f.rel, before, after, summary: fileSummary(f, after, before) });
     const beforeText = before ? await readBlob(repo!, before) : null;
+    // The private names and secrets scan is the user's own, in Settings → Merge Queue: a card carrying the whole
+    // project file never changes it (a branch that edits the file still may, with the user's Land).
+    if (f.setting === "services" && scanOfFile(beforeText) !== scanOfFile(f.text)) refuse(SCAN_NOT_HERE);
     const g = await fileGrant(project.root, f, beforeText, f.text);
     if (g && !grants.some((x) => x.key === g.key)) grants.push(g);
   }

@@ -79,17 +79,19 @@ turn boundary, never snapshotted into a session (align's Visuals only at session
 `slim-tools` = `fold` at each start and reload of every main chat it hosts (the merge thread, reviewers and the release
 chat included; chat-manager.ts sessionFlags). Workers and team members get no flag and the engine forces them off
 (`workerRole`), so their texts are byte for byte what they were (the worker recordings; the 13 underlying definitions
-pinned in `pi-config/extensions/subagents/tests/agent-team-tools-off.json`); so does the pi terminal, which never sets
-it. A saved `experimental.slimTools` is ignored. The slim forms, each rule said once: the mode section in fewer words
-(`alignInstructionsFold`, `ALIGN_VISUALS_PARAGRAPH_FOLD`, `SPEC_INSTRUCTIONS_FOLD`, `buildDelegatePrompt`,
-`buildDelegateAlignBridge`, `visInstructions`), with every helper tool named by `foldToolNames` (agent_X →
-`agent_ops X`, team_X → `team_ops X`); the compact `align` tool with a guide op (`align-slim.ts`); the folded agent and
-team tools ([subagents](../extensions/subagents/overview.md)); short `worktree` and `show_changes`
-([worktrees](../extensions/worktrees/overview.md), [show-changes](../extensions/show-changes/overview.md)); `vis_guide`
-and `vis_check` in one line; an ordinary chat's `project_verbs` listing only its verbs (`slimSessionVerbs`); pi's `docs`
-section from its path getters (`foldPiDocs`, server/harness/pi/modes.ts, QUIRKS P53). The hand-off on spawn, the shared
-folder sentence and the review steps are never cut. `server/modes/slim-tools-budget.test.ts` holds a default chat to
-20,000 tokens by the A/B campaign's count; a text that grows past it fails there.
+pinned in `pi-config/extensions/subagents/tests/agent-team-tools-off.json`); so do a special loadout (the Overseer)
+and the pi terminal, which never set it. A saved `experimental.slimTools` is ignored. Each rule is said once, every helper
+tool named by `foldToolNames` (agent_X → `agent_ops X`, team_X → `team_ops X`). Texts only a main chat reads have one
+form: `alignInstructions`, `ALIGN_VISUALS_PARAGRAPH`, `buildDelegatePrompt`, `buildDelegateAlignBridge`, the compact
+`align` tool with a guide op (`align-slim.ts`) and `worktree` ([worktrees](../extensions/worktrees/overview.md)).
+Where a worker reads it too, the main chat's form sits beside the worker's long one: the spec and vis blocks
+(`SPEC_INSTRUCTIONS_FOLD`, `visInstructions`), `show_changes` ([show-changes](../extensions/show-changes/overview.md)),
+`vis_guide` and `vis_check` in one line. Also slim: the folded agent and team tools
+([subagents](../extensions/subagents/overview.md)); an ordinary chat's `project_verbs` listing only its verbs
+(`slimSessionVerbs`); pi's `docs` section from its path getters (`foldPiDocs`, server/harness/pi/modes.ts, QUIRKS
+P53). The hand-off on spawn, the shared folder sentence and the review steps are never cut.
+`server/modes/slim-tools-budget.test.ts` holds a default chat to 20,000 tokens by the A/B campaign's count; a text
+that grows past it fails there.
 
 **Restart.** The dev watcher (`scripts/dev-server.mjs`) watches this whole directory and restarts on an edit; the
 live unit restarts on nothing (AGENTS.md's restart rules).

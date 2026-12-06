@@ -70,6 +70,7 @@ import { copyDraftForRun, recordLandedDrafts } from "./landed-drafts";
 import { ownDrafts } from "../../pi-config/extensions/worktrees/own-drafts.ts";
 import { type GitEnvRun, type SetAside, setAsideDrafts } from "../../pi-config/extensions/worktrees/set-aside.ts";
 import { editedOldDrafts } from "./drafts-out";
+import { settleDraftsSoon } from "../settle-drafts";
 import { allowedKeys, allowFileOf, allowMatches, factsOf, hitLines, namesListEmpty, openHits, scanPlanned } from "./names-step";
 import { scanPublication, thingsThatLook } from "./publish-scan";
 import { type MergeNoticeKind, nothingToLandWords } from "./notices";
@@ -5641,6 +5642,7 @@ export class ProjectQueue {
           if (leftOut.length) e.landed.draftsLeftOut = leftOut;
           this.save();
           this.log(`${e.branch}: request #${e.request.number} merged on the host at ${r.sha.slice(0, 7)}`);
+          settleDraftsSoon(e.worktree, { now: true, log: (l) => this.log(l) });
           this.deps.notify?.("landed", e, { ...(run ? { run } : {}), root: this.root });
           this.wake("landed", e, run?.id);
           branchLanded(this.root, e.branch);
@@ -5731,6 +5733,8 @@ export class ProjectQueue {
     else delete e.newerCommits;
     // Before the intent goes: a stop here finishes the landing at the next start, and with it this (idempotent) write.
     await this.markDrafts(e, run, "on-target", tip);
+    // The safety net (al_1 a15): drafts the landed commit still carried in Git are set aside in the branch's folder.
+    settleDraftsSoon(e.worktree, { now: true, log: (l) => this.log(l) });
     delete this.q.intent;
     // The revert of an abandoned release lands: the release's hold is lifted with it (its push goes out as any).
     if (e.release && e.releaseKind === "revert" && this.q.release?.id === e.release) this.liftNow();

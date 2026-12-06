@@ -25,6 +25,7 @@ import { isAbsolute, resolve as resolvePath } from "node:path";
 import { atLineStart, BranchScan, lineHead, lineMay, lineNeedle, toHEntry } from "./harness/pi/reader";
 import { stateViewOf } from "./harness/pi/state";
 import { WORKTREES } from "./harness/state-kinds";
+import { settleDraftsSoon } from "./settle-drafts";
 import { DIRTY_TTL_MS, execGit, gitInputsStamp, gitRefsStamp, type GitRunner, linkedCheckoutOf, queueTargetOfTree, worktreeInsights, type WorktreeInsights } from "./worktrees";
 import { goneTreeState, type GoneState } from "./removed-worktrees";
 import { sessionRowChanged, sessionsChanged } from "./list-generation";
@@ -652,6 +653,10 @@ export interface ReadinessDeps {
   /** The spec drafts a tree holds not promoted, by name: neither official in the tree nor carrying a receipt of a
       landing that is on its target (spec-drafts-state draftsLeft). */
   drafts: (dir: string) => Promise<string[] | undefined> | string[] | undefined;
+  /** A merged tree read again (each reading; throttled and deduped by the callee): its landed spec drafts are settled,
+      set aside on the branch once its folder is at rest, put back when a catch-up deleted them (server/settle-drafts.ts,
+      al_1 a15). Absent: nothing is settled. */
+  settleDrafts?: (dir: string) => void;
   /** The user approved exactly this commit, and it is in line, waiting or landed: the queue's now, so no note to fix it
       (§chat.worktrees/ready-to-land). */
   approvedAt?: (path: string, branch: string, head: string) => boolean;
@@ -748,6 +753,7 @@ const defaultDeps = (): ReadinessDeps => ({
   },
   draftsHash,
   docsPreview: previewDocs,
+  settleDrafts: (dir) => settleDraftsSoon(dir),
   landing: fileLandingStore(),
   // A marked wake, as the merge queue's own (server/merge-queue/wake.ts): never read as the user's word.
   // A request on the merge queue's chat queue in the chat (§chat.merge-queue/requests).
@@ -1090,6 +1096,8 @@ async function computeReadinessNow(s: SessionSummary, facts: FileFacts, publishC
     let dryRun: WorktreeReadiness["dryRun"];
     let docsState: "unfit" | "pending" | undefined;
     let setupWaits = false;
+    // A merged tree whose landed drafts are still in Git, or were deleted by a catch-up: settled in the background.
+    if (tf.merged && tf.readable && writes) deps.settleDrafts?.(t.path);
     // Drafts that aren't official: a landing's, or a merged tree's that didn't make it (§chat.worktrees/readiness).
     const unofficial = tf.readable && (landingOn || tf.merged) ? await deps.drafts(t.path) : undefined;
     if (servedHere) {

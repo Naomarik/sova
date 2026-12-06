@@ -37,6 +37,7 @@ import {
   servedCoordinatorTools,
   servedDesignSessionTools,
   servedDescriberTools,
+  servedHiddenWebTools,
   servedWorkerTools,
   setChatRouter,
   setWorkerHostSource,
@@ -46,6 +47,7 @@ import {
 } from "./chat-handle";
 import { type ChatSpecialKind, isNoAnswer, type ServerToolDecl, type SpecialSpec, type WorkerSpec } from "../shared/chat-runtime";
 import { answerOpenAsks, type HeldRequests, holdRequests, RemoteChatHandle, type RemoteHooks } from "./chat-handle-remote";
+import { workerWeb, type WebOwner } from "./web/offered";
 import { awaitFrame, connectLink, type Link } from "./chat-runtime/link";
 import { crashSkip } from "./chat-runtime/crash";
 import { dropResume, type InflightMarker, markResume, pendingResumes, readInflight, takeInflight } from "./chat-runtime/inflight";
@@ -134,21 +136,28 @@ export function chatHostHealth(): { driver: ChatHost["driver"] | "starting"; bun
 
 const log = (line: string) => console.log(`[chat-host] ${line}`);
 
-/** What a worker chat is served (§app.project-services/callers): a worker's or team member's project_verbs; a hidden chat, nothing. */
-export function workerServed(worker: { kind: string; flags?: WorkerSpec["flags"]; parent?: WorkerSpec["parent"]; parentSessionId?: string }, path: string): ServerToolDecl[] {
+/** What a worker chat is served (§app.project-services/callers): a worker's or team member's project_verbs; a hidden chat, nothing.
+    `web`: its session when it gets Search and Read too (server/web/offered.ts workerWeb), a hidden fork included. */
+export function workerServed(worker: { kind: string; flags?: WorkerSpec["flags"]; parent?: WorkerSpec["parent"]; parentSessionId?: string }, path: string, web?: WebOwner | null): ServerToolDecl[] {
   if (worker.kind === "design-coordinator") {
     const parent = worker.parent?.sessionId ?? worker.parentSessionId;
     return parent ? servedCoordinatorTools(path, parent) : [];
   }
   if (worker.kind === "design") return worker.parent ? servedDesignSessionTools(path, { parent: worker.parent }) : [];
   if (worker.kind === "design-describer") return worker.parent ? servedDescriberTools(path, { parent: worker.parent }) : [];
-  return worker.kind === "worker" ? servedWorkerTools(path, worker.flags && worker.parent ? { flags: worker.flags, parent: worker.parent } : undefined) : [];
+  if (worker.kind === "worker") return servedWorkerTools(path, worker.flags && worker.parent ? { flags: worker.flags, parent: worker.parent } : undefined, web);
+  return web ? servedHiddenWebTools(path, web) : [];
+}
+
+/** workerServed, with Search and Read decided from its transcripts (server/web/offered.ts workerWeb). */
+export async function workerServedNow(worker: Parameters<typeof workerServed>[0] & { env?: Record<string, string> }, path: string, sessionId: string): Promise<ServerToolDecl[]> {
+  return workerServed(worker, path, (await workerWeb(worker, path).catch(() => false)) ? { sessionId } : null);
 }
 
 /** A worker chat a new server takes back gets its tools served again: from its record's whole loadout, since the
     mirror names no parent path (a design session's tools need it); the mirror only for a process no record names. */
-export function servedOnTakeBack(record: { spec: WorkerSpec } | undefined, mirrored: Parameters<typeof workerServed>[0], path: string): ServerToolDecl[] {
-  return workerServed(record?.spec ?? mirrored, path);
+export function servedOnTakeBack(record: { spec: WorkerSpec } | undefined, mirrored: Parameters<typeof workerServed>[0], path: string, web?: WebOwner | null): ServerToolDecl[] {
+  return workerServed(record?.spec ?? mirrored, path, web);
 }
 
 /** What a test swaps (a fake driver, links over in-memory streams); the server uses the real ones. */
@@ -520,7 +529,8 @@ export class ChatHostRouter {
       // Whether its folder is a project's, read now: a worker's process has no engines to ask (server/skill-descent.ts).
       const inProject = await inProjectForSession(path, worker.cwd);
       const answer = this.awaitOpened(link, id, sessionId);
-      link.send({ t: "open", id, path, force, link: null, served: workerServed(worker, path), worker, inProject });
+      const served = await workerServedNow(worker, path, sessionId);
+      link.send({ t: "open", id, path, force, link: null, served, worker, inProject });
       const f: FrameOf<"opened"> = await answer;
       if (f.ok) return f.mirror;
       if (f.refusal) throw errorOfRefusal(f.refusal);
@@ -642,7 +652,10 @@ export class ChatHostRouter {
         const state = await awaitFrame(link, "state", 5_000);
         // A worker chat is the registry's: only a worker's or team member's project_verbs runs here again.
         if (state.mirror.worker) {
-          servedOnTakeBack(this.workers.record(rec.chatId), state.mirror.worker, rec.sessionPath);
+          // Search and Read run here again for a worker that declared them at its open (its transcript says so).
+          const spec = this.workers.record(rec.chatId)?.spec ?? state.mirror.worker;
+          const web = (await workerWeb(spec, rec.sessionPath).catch(() => false)) ? { sessionId: state.mirror.sessionId } : null;
+          servedOnTakeBack(this.workers.record(rec.chatId), state.mirror.worker, rec.sessionPath, web);
           this.workerPaths.add(rec.sessionPath);
           const h = this.adoptHandle(rec, link, state.mirror, held);
           if (!this.workers.adopt(h)) log(`${rec.chatId}: a worker chat no worker record names`);

@@ -127,6 +127,8 @@ import type { SlimTools } from "../pi-config/extensions/mode/slim-tools.ts";
 import { offeredToolExtension, servedToolsExtension, servedVisToolsExtension } from "./served-tools";
 import { specCodingTool } from "./spec-coding-tool";
 import { BACKGROUND_JOB_TOOL } from "./background-jobs-request";
+import { WEB_TOOL_NAMES, webTools } from "./web/tools";
+import { webOffered } from "./web/offered";
 import { withSandboxNote } from "./sandbox-note";
 import { JOB_CARDS_ENV } from "./background-jobs";
 /** wake-nudge.ts of this code copy: a worker with no wake_nudge of its own still delivers its jobs' end cards (cards only). */
@@ -946,6 +948,11 @@ const projectVerbsLoad = (path: string, workerFlags?: Record<string, string | tr
     { verbsOffered: (ctx) => projectVerbsOffered(ctx) },
   );
 
+/** Search and Read by name (server/web/tools.ts). */
+const isWebTool = (name: string): boolean => (WEB_TOOL_NAMES as readonly string[]).includes(name);
+/** A worker chat's Search and Read, when the server served them: one extension, else nothing. */
+const servedWebLoad = (path: string) => (servedDecls?.some((d) => isWebTool(d.name)) ? [servedToolsExtension("sova-web", servedSpecs(path, isWebTool))] : []);
+
 /** A Lookbook's hidden sessions: the Creative Director, the designers and the describing helpers. */
 const isLookbookKind = (kind: WorkerSpec["kind"]): boolean => kind === "design" || kind === "design-coordinator" || kind === "design-describer";
 
@@ -961,8 +968,9 @@ export function workerExtensionFactories(w: Pick<WorkerSpec, "kind"> & { builtin
   const files = !w.builtins || w.builtins.some((t) => LOADING_TOOLS.has(t)) ? [deeperContextExtension({ skills: !w.builtins || w.builtins.includes("read") || w.builtins.includes("bash"), inProject })] : [];
   // A design session or coordinator has only the tools the server serves it: every one it was declared.
   if (isLookbookKind(w.kind) && servedDecls) return [SHELL_GUARD_FACTORY, servedToolsExtension(`sova-${w.kind}`, servedSpecs(path, () => true))];
-  // A hidden chat keeps no job: nothing would deliver its card or stop it.
-  if (w.kind !== "worker") return [SHELL_GUARD_FACTORY, ...files];
+  // A hidden chat keeps no job: nothing would deliver its card or stop it. A fork whose policy allows the web
+  // (an /explain worker) has Search and Read when the server served them.
+  if (w.kind !== "worker") return [SHELL_GUARD_FACTORY, ...files, ...servedWebLoad(path)];
   // Only what the chat named: a worker's list is fixed at its start and kept when it resumes (§app.mcp/who-gets).
   const mcp = w.mcp ? normalizeChatList(w.mcp) : null;
   return [
@@ -975,6 +983,8 @@ export function workerExtensionFactories(w: Pick<WorkerSpec, "kind"> & { builtin
     projectVerbsLoad(path, w.flags ?? null, w.env ?? null),
     // background_job: a job under the worker's own confinement, run by the server (§app.background-jobs/request).
     ...(servedDecls && (!w.builtins || w.builtins.includes("bash")) ? [servedToolsExtension("sova-background-job", servedSpecs(path, (n) => n === BACKGROUND_JOB_TOOL))] : []),
+    // Search and Read, when the server served them (a worker of a chat that has them, server/web/offered.ts).
+    ...servedWebLoad(path),
     // spec: the read-only spec look-up, last of all so nothing else moves. By its duty, never by its built-ins:
     // any other worker with no file tools keeps it.
     ...(decodeMemberContext(w.env?.[MEMBER_ENV])?.duty === "monitor" ? [] : [specToolExtension()]),
@@ -5206,6 +5216,9 @@ async function openLocked(path: string, onDisposed: () => void, onStep: (step: s
     const offerSpecs: ToolSpec[] = special ? [] : servedDecls ? servedSpecs(path, (n) => n === OFFER_TOOL) : await (await import("./session-offers-tool")).sessionOfferTools(read.id, path, cwd);
     // The card tool, the same way, when the snapshot has a type the agent may raise (§chat.transcript-cards/card-tool).
     const cardSpecs: ToolSpec[] = special ? [] : servedDecls ? servedSpecs(path, (n) => n === CARD_TOOL) : await (await import("./transcript-cards-tool")).sessionCardTools(read.id, path, cwd);
+    // Search and Read, served (declared with the open when it is offered them) or, in this process, when its
+    // transcript allows (server/web/offered.ts: a new chat, or one that started with them).
+    const webSpecs: ToolSpec[] = special ? [] : servedDecls ? servedSpecs(path, isWebTool) : (await webOffered(path)) ? webTools({ path, sessionId: read.id }) : [];
     // A link member's tools are fixed by its creation marker, read at every build (§mesh.links/tools).
     const linkTools = isLinkMember(read) ? "member" : "legacy";
     return {
@@ -5251,7 +5264,7 @@ async function openLocked(path: string, onDisposed: () => void, onStep: (step: s
               projectVerbsLoad(path, null, null, sessionVerbsForm(snap, slimToolsSaved())),
               // queue_push: every ordinary session can answer on a topic (§chat.topics/push).
               servedDecls
-                ? servedToolsExtension("sova-topics", servedSpecs(path, (n) => n !== "project_verbs" && n !== QUEUE_OPEN_TOOL && n !== OFFER_TOOL && n !== CARD_TOOL && n !== CREATE_SETTINGS_TOOL && !TOUR_TOOLS.has(n) && !DESIGN_TOOLS.has(n)))
+                ? servedToolsExtension("sova-topics", servedSpecs(path, (n) => n !== "project_verbs" && n !== QUEUE_OPEN_TOOL && n !== OFFER_TOOL && n !== CARD_TOOL && n !== CREATE_SETTINGS_TOOL && !TOUR_TOOLS.has(n) && !DESIGN_TOOLS.has(n) && !isWebTool(n)))
                 : queuePushExtension({ sessionId: () => read.id, title: () => titleOf(read.branch()) }),
               servedVisToolsExtension("sova-tours", servedDecls ? servedSpecs(path, n => TOUR_TOOLS.has(n)) : tourTools(read.id, path), () => visHost.chat ? visHost.chat.modeState.minorModes.includes("vis") : undefined),
               // lookbook: active with explicit vis, as the tour tools are, in vis's same one tool-set change.
@@ -5263,6 +5276,8 @@ async function openLocked(path: string, onDisposed: () => void, onStep: (step: s
               // card: this project's transcript cards (§chat/transcript-cards). Every ordinary chat hears an
               // answer given at once at its next turn, even with no tool: a script may raise a card in it.
               servedToolsExtension("sova-transcript-cards", cardSpecs, cardNoteRender((id, since) => (chatHosts.cardNote ?? cardNoteHere)(id, since)), CARD_NOTE_MESSAGE),
+              // Search and Read (server/web/tools.ts); a profile without Web removes them by name.
+              ...(webSpecs.length ? [servedToolsExtension("sova-web", webSpecs)] : []),
               ...powers,
               // spec: the read-only spec look-up, in every ordinary chat whatever its modes, last so nothing else moves.
               specToolExtension(),

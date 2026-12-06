@@ -508,8 +508,10 @@ export async function openPiSession(path: string, cwdOverride: string | undefine
       // configured auth, and lets the SDK clamp the stored level to the model's ladder. Anything stale
       // or unauthenticated is skipped, so a bad default degrades to pi's own default instead of failing
       // the open.
-      // A chat recorded on an Antigravity model reopens on it even with the switch off (its sends are refused then).
-      keepRecordedAntigravityModel(modelRuntime, sessionManager.buildSessionContext().model);
+      // A chat that talked on an Antigravity model reopens on it even with the switch off (its sends are refused
+      // then); a chat with no messages yet is never kept on one, so nothing new opens on Antigravity while it is off.
+      const recorded = sessionManager.buildSessionContext();
+      if (recorded.messages.length > 0) keepRecordedAntigravityModel(modelRuntime, recorded.model);
       let defaultModel: Awaited<ReturnType<typeof modelRuntime.getAvailable>>[number] | undefined;
       const opening = plan.opening();
       if (opening?.model) defaultModel = (await modelRuntime.getAvailable().catch(() => [])).find((m) => `${m.provider}/${m.id}` === opening.model);

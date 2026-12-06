@@ -376,7 +376,8 @@ export class AgyBridge {
   /**
    * Send one prompt. Its inputs are recorded as given to agy before it is sent (`before`: the record until then); if
    * agy refuses the prompt, or exits, before saying anything about it, it never took them, and the record goes back
-   * to `before`, so the next request delivers them again with its own.
+   * to `before`, so the next request delivers them again with its own. If agy had stored them and then exited
+   * without a word, the model sees the user's own message twice: accepted, since it is never a replayed reply.
    */
   private sendPrompt(turn: LiveTurn, blocks: unknown[], before: string[]): void {
     const client = this.client!;

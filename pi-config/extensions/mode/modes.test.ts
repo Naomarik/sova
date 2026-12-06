@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
-import { ALIGN_INSTRUCTIONS, buildMinorPrompt, isMinorMode, MINOR_DESCRIPTIONS, MINOR_MODES, MINOR_PROMPTLESS, MINOR_SURFACES, MINOR_WORKER, type MinorMode, normalizeMinorModes, parseMinorFlag, SPEC_INSTRUCTIONS, stripVisComments, VIS_FILES, VIS_INSTRUCTIONS, VIS_KIND_FILES, VIS_KINDS, visGuide, visOverview, WEB_MINOR_HOOK, WEB_ONLY_MINOR_MODES, webMinorRefusal, workerMinorModes } from "./minor.ts";
+import { ALIGN_INSTRUCTIONS, buildMinorPrompt, isMinorMode, MINOR_DESCRIPTIONS, MINOR_MODES, MINOR_PROMPTLESS, MINOR_SURFACES, MINOR_WORKER, type MinorMode, normalizeMinorModes, parseMinorFlag, SPEC_INSTRUCTIONS, SPEC_INSTRUCTIONS_FOLD, stripVisComments, VIS_FILES, VIS_INSTRUCTIONS, VIS_KIND_FILES, VIS_KINDS, visGuide, visOverview, WEB_MINOR_HOOK, WEB_ONLY_MINOR_MODES, webMinorRefusal, workerMinorModes } from "./minor.ts";
 import { parseModeWorkerEvent } from "./events.ts";
 import { ALIGN_FILE_SCHEMA, ALIGN_NUDGE_TEXT, ALIGN_OPS } from "./align.ts";
 import { delegateDefaults, type DelegateSettings } from "./delegate.ts";
@@ -27,6 +27,7 @@ import {
 import { routeAll, routeWriter, type Discovery } from "./routing.ts";
 import { specDefaults, type SpecSettings } from "./spec.ts";
 import { DIGEST_TAG, UNREAD_PREFIX } from "./spec-guard.ts";
+import { foldToolNames } from "./slim-tools.ts";
 import {
 	activeOf,
 	DEFAULT_ALIGN_VIEWER_SHORTCUT,
@@ -223,16 +224,17 @@ test("composePrompt joins the delegate block and minor blocks", () => {
 	assert.doesNotMatch(alignOnly ?? "", /# Mode: delegate/);
 
 	const delegate = composePrompt({ ...normal, mode: "delegate" }, ALL_OK);
-	assert.equal(delegate, buildDelegatePrompt(ALL_OK));
+	// A main chat's section names its folded helper tools (agent_ops, team_ops).
+	assert.equal(delegate, foldToolNames(buildDelegatePrompt(ALL_OK)));
 
 	const both = composePrompt({ ...normalAlign, mode: "delegate" }, PLAN_FALLBACK) ?? "";
 	assert.match(both, /^# Mode: delegate/);
 	assert.ok(both.indexOf("# Mode: delegate") < both.indexOf("# Minor mode: align"), "delegate before align");
-	assert.equal(both, `${buildDelegatePrompt(PLAN_FALLBACK)}\n\n${DELEGATE_ALIGN_BRIDGE}\n\n${buildMinorPrompt("align")}`);
+	assert.equal(both, foldToolNames(`${buildDelegatePrompt(PLAN_FALLBACK)}\n\n${DELEGATE_ALIGN_BRIDGE}\n\n${buildMinorPrompt("align")}`));
 	// The bridge only exists when both are on: delegate alone and align alone stay verbatim.
 	assert.doesNotMatch(delegate ?? "", /align minor mode is on/);
 	assert.doesNotMatch(alignOnly ?? "", /align minor mode is on/);
-	assert.match(DELEGATE_ALIGN_BRIDGE, /no implementation worker until the user has confirmed/);
+	assert.match(buildMinorPrompt("align"), /handed to implementation workers before the alignment is set implementing/, "the align block says it, once");
 	// Align stays orthogonal: its pre-confirmation investigation is Planning, never the cheap Investigation profile.
 	assert.match(DELEGATE_ALIGN_BRIDGE, /non-editing Planning & specs worker/);
 	assert.match(DELEGATE_ALIGN_BRIDGE, /never the Investigation profile/);
@@ -243,7 +245,7 @@ test("composePrompt joins the delegate block and minor blocks", () => {
 	assert.match(align, /in delegate mode, through a planning worker as the delegate block says/);
 	assert.doesNotMatch(align, /Planning & specs|Investigation profile|absolute path/);
 	assert.match(align, /Stop and wait/);
-	assert.match(align, /Exempt/);
+	assert.match(align, /exempt: explicit commands to run/);
 	assert.match(align, /never re-ask a settled question/);
 	// Every alignment goes through the tool, never prose; answers and lifecycle through ops.
 	assert.match(align, /record every alignment with the `align` tool/);
@@ -251,7 +253,7 @@ test("composePrompt joins the delegate block and minor blocks", () => {
 	assert.match(align, /\(or import, for a planning worker's file\)/);
 	assert.match(align, /decide \(in their words\), accept only the questions they told you to take your recommendation on/);
 	assert.match(align, /leave the rest open/);
-	assert.match(align, /Never set status implementing while a question is open/);
+	assert.match(align, /An answer to only some questions is not a go-ahead/);
 	assert.match(align, /set status implementing before you build/);
 	assert.match(align, /status done when the work is finished/);
 	assert.match(align, /align exempt and a reason/);
@@ -260,17 +262,17 @@ test("composePrompt joins the delegate block and minor blocks", () => {
 	// change request is marked first, and a go-ahead to a sketch opens a card (align-settings.test.ts: both choices).
 	assert.match(align, /Which prompts open an alignment \(Eager\): any prompt that implies work/);
 	assert.match(align, /Bias heavily toward asking/);
-	assert.match(align, /A "go", "yes", "do it" or "fix it" to anything you sketched in chat/);
+	assert.match(align, /a go-ahead to anything sketched in chat opens an alignment first, never the build/);
 	assert.match(align, /\{"op": "change_request"\} before anything else in that run/);
 	assert.match(align, /unless the user told you to skip alignment or the request is exempt/);
 	assert.doesNotMatch(align, /only after the user has said|Want me to plan a fix/, "the branch's middle rule is gone");
 	// A reply that opens an alignment (§chat.alignment/reply) keeps align's own shape; every other reply's shape
 	// left the block for the one every main chat gets (§chat.mode-menu/reply-shape): no fold, no word count.
-	assert.match(align, /Your reply is a sentence or two naming the alignment \(its id\) and what you need from the user/);
+	assert.match(align, /Reply in a sentence or two naming it \(its id\) and what you need from the user/);
 	assert.doesNotMatch(align, /Working notes|Every reply|80 words|five short lines|closed fold/);
 	assert.ok(!align.includes(REPLY_SHAPE_INSTRUCTIONS) && !align.includes("# Replies"), "the align block never carries the reply shape itself");
 	// The bridge follows the same trigger, in the shared words.
-	assert.match(DELEGATE_ALIGN_BRIDGE, /for change requests only\. A change request is a prompt the align instructions \(the align minor mode's block\) say opens an alignment/);
+	assert.match(DELEGATE_ALIGN_BRIDGE, /for change requests only\. The align block says which prompts those are\./);
 	assert.match(DELEGATE_ALIGN_BRIDGE, /Any other prompt is answered \(or delegated\) as the delegate block says, with no planning worker for an alignment/);
 	assert.match(DELEGATE_ALIGN_BRIDGE, /align \{op: "change_request"\}/);
 	// No markdown template survives: the parser that read it is gone.
@@ -295,15 +297,17 @@ test("composePrompt joins the delegate block and minor blocks", () => {
 		assert.doesNotMatch(delegateBlock, /exception|alignment JSON/);
 	}
 	assert.ok(DELEGATE_ALIGN_BRIDGE.includes(ALIGN_FILE_SCHEMA), "the bridge quotes the one file schema");
-	assert.match(DELEGATE_ALIGN_BRIDGE, /status is implementing/);
+	assert.match(DELEGATE_ALIGN_BRIDGE, /Give implementation workers the decided questions \(align get\)/);
 });
 
 test("vis: vis/overview.md minus its owner comments and stub kinds' lines, composed last", () => {
 	const vis = buildMinorPrompt("vis");
-	assert.equal(vis, VIS_INSTRUCTIONS);
 	assert.match(vis, /^# Minor mode: vis\n/);
 	assert.doesNotMatch(vis, /<!--|owner:/, "owner notes never reach the model");
-	assert.equal(vis, visOverview(readFileSync(new URL("./vis/overview.md", import.meta.url), "utf8")), "the overview file, nothing more");
+	assert.equal(VIS_INSTRUCTIONS, visOverview(readFileSync(new URL("./vis/overview.md", import.meta.url), "utf8")), "the overview file, nothing more");
+	// A main chat's block leaves the tour's parts and the code kind's syntax to vis_guide; nothing else differs.
+	assert.equal(vis, VIS_INSTRUCTIONS.replace("; parts on demand: `tour-signin` (sign-in), `tour-sites` (sources, approval), `tour-sova` (Sova itself), `tour-sharing` (links, hand-offs)", "").replace(": settings and `mark`s, a `---` line, then the code", ""));
+	assert.notEqual(vis, VIS_INSTRUCTIONS);
 	// The kind list only: no kind's grammar or example is in the prompt; vis_guide carries it.
 	assert.doesNotMatch(vis, /```vis /);
 	assert.match(vis, /call `vis_guide` with that kind/);
@@ -393,10 +397,10 @@ test("spec: a registered minor mode, composed after align and never bridged", ()
 	assert.equal(composePrompt(both, ALL_OK), `${align}\n\n${spec}`, "each block verbatim, align first whatever the toggle order");
 	assert.equal(composePrompt(withMinor(defaults(), "spec", true), ALL_OK), spec);
 	// Only align bridges into delegate; spec rides after the delegate block unchanged.
-	assert.equal(composePrompt({ ...defaults(), mode: "delegate", minorModes: ["spec"] }, ALL_OK), `${buildDelegatePrompt(ALL_OK)}\n\n${spec}`);
+	assert.equal(composePrompt({ ...defaults(), mode: "delegate", minorModes: ["spec"] }, ALL_OK), foldToolNames(`${buildDelegatePrompt(ALL_OK)}\n\n${spec}`));
 	assert.equal(
 		composePrompt({ ...defaults(), mode: "delegate", minorModes: ["align", "spec"] }, ALL_OK),
-		`${buildDelegatePrompt(ALL_OK)}\n\n${DELEGATE_ALIGN_BRIDGE}\n\n${align}\n\n${spec}`,
+		foldToolNames(`${buildDelegatePrompt(ALL_OK)}\n\n${DELEGATE_ALIGN_BRIDGE}\n\n${align}\n\n${spec}`),
 	);
 	assert.doesNotMatch(spec, /\balign\b/, "spec composes with align without naming it");
 	assert.deepEqual(statusLabel("normal", ALL_OK, false, ["align", "spec"]), { text: "normal · align · spec", tone: "accent" });
@@ -410,8 +414,9 @@ test("spec: a registered minor mode, composed after align and never bridged", ()
 
 test("spec: the prompt names the trusted tools, their real flags, and the draft workflow", () => {
 	// The guide is two parts (§tools.spec/writing-on-demand): the short one rides every turn, the writing
-	// procedure is handed over once. Every rule below holds of the two together; each part's own pins follow.
-	const short = buildMinorPrompt("spec");
+	// procedure is handed over once. Every rule below holds of the two together; each part's own pins follow. The
+	// short part is spec-mode.md whole, as a worker gets it (a main chat's names the spec tool's reads instead).
+	const short = buildMinorPrompt("spec", undefined, true);
 	const here = dirname(fileURLToPath(import.meta.url));
 	const coreDir = join(here, "../spec/core");
 	const writing = readFileSync(join(coreDir, "../WRITING.md"), "utf8").trimEnd();
@@ -665,7 +670,8 @@ test("spec: shipped task-reading argv lists contents, then delivers one passage 
 		const scope = spawnSync(process.execPath, [cli, "scope", rule, "--root", dir, "--json"], { encoding: "utf8" });
 		assert.equal(scope.status, 0, scope.stderr);
 		assert.equal(joined, JSON.parse(scope.stdout).passages.find((p: { id: string }) => p.id === rule).text, "the guide's continuation argv recovers the exact passage");
-		assert.equal(composePrompt(withMinor(defaults(), "spec", true), ALL_OK), guide);
+		// A main chat's block names the spec tool's reads where the guide spells the shell forms (SPEC_INSTRUCTIONS_FOLD).
+		assert.equal(composePrompt(withMinor(defaults(), "spec", true), ALL_OK), SPEC_INSTRUCTIONS_FOLD);
 		assert.equal(composeWorkerPrompt({ minorModes: ["spec"] }), `${guide}\n\n${SPEC_WORKER_NOTE}`, "workers inherit the same reading guide");
 	} finally {
 		rmSync(dir, { recursive: true, force: true });
@@ -743,9 +749,9 @@ test("delegate prompt names every profile's exact worker and leaves no placehold
 	assert.doesNotMatch(prompt, /\{[A-Z_]+\}/);
 	assert.match(prompt, /^# Mode: delegate/);
 	assert.match(prompt, /- Planning & specs \(.*\) → backend "claude-code", model "claude-fable-5-2", effort "medium"; fallback backend "claude-code", model "claude-opus-5-5", effort "high"\./);
-	assert.match(prompt, /- Investigation \(.*\) → backend "claude-code", model "claude-opus-5-5", effort "low"; no fallback — if it fails, ask the user\./);
-	assert.match(prompt, /- Routine implementation \(.*\) → backend "claude-code", model "claude-opus-5-5", effort "low"; no fallback — if it fails, ask the user\./);
-	assert.match(prompt, /- Complex implementation \(.*\) → backend "claude-code", model "claude-opus-5-5", effort "medium"; no fallback — if it fails, ask the user\./);
+	assert.match(prompt, /- Investigation \(.*\) → backend "claude-code", model "claude-opus-5-5", effort "low"; no fallback\./, "a profile with no fallback says only that: the retry rule asks the user");
+	assert.match(prompt, /- Routine implementation \(.*\) → backend "claude-code", model "claude-opus-5-5", effort "low"; no fallback\./);
+	assert.match(prompt, /- Complex implementation \(.*\) → backend "claude-code", model "claude-opus-5-5", effort "medium"; no fallback\./);
 	assert.ok(prompt.indexOf("Planning & specs") < prompt.indexOf("- Investigation") && prompt.indexOf("- Investigation") < prompt.indexOf("- Routine") && prompt.indexOf("- Routine") < prompt.indexOf("- Complex"), "canonical order");
 	// Mandatory verification, the only voice, no invented permission modes.
 	assert.match(prompt, /only voice to the user/);
@@ -763,7 +769,8 @@ test("delegate prompt names every profile's exact worker and leaves no placehold
 
 test("delegate prompt: every team member is named with a kind under a routing profile; under Off the kind is optional", () => {
 	const routed = buildDelegatePrompt(ALL_OK);
-	assert.match(routed, /Name a kind for every team member \(kind: planning, investigation, routine or complex\), picked by these same rules: Sova runs it on that kind's model above, or its fallback, and tells its Planning & specs and Investigation members not to edit; name a member model only when the user gave one\./);
+	// How Sova runs each kind is team_ops create's rules (its guide op), said there.
+	assert.match(routed, /Name a kind for every team member \(planning, investigation, routine or complex\), picked by these same rules; name a member model only when the user gave one\./);
 	assert.doesNotMatch(routed, /kind[^.]*is optional here/);
 	const off = buildDelegatePrompt([]);
 	assert.match(off, /A team member's kind \(kind: planning, investigation, routine or complex\) is optional here: no profile routes it/);
@@ -817,17 +824,17 @@ test("spec writer: a paragraph after the spec block only while spec is on and a 
 	const paragraph = buildSpecWriterPrompt(writer);
 	const specOn = withMinor(defaults(), "spec", true);
 	// On: spec block verbatim, then the paragraph — spec-mode.md itself is untouched.
-	assert.equal(composePrompt(specOn, ALL_OK, writer), `${spec}\n\n${paragraph}`);
-	assert.equal(buildMinorPrompt("spec"), readFileSync(join(dirname(fileURLToPath(import.meta.url)), "spec-mode.md"), "utf8").trimEnd());
+	assert.equal(composePrompt(specOn, ALL_OK, writer), foldToolNames(`${spec}\n\n${paragraph}`));
+	assert.equal(buildMinorPrompt("spec", undefined, true), readFileSync(join(dirname(fileURLToPath(import.meta.url)), "spec-mode.md"), "utf8").trimEnd());
 	// Under delegate, with align: the paragraph rides with the spec block, after everything else.
 	assert.equal(
 		composePrompt({ ...defaults(), mode: "delegate", minorModes: ["align", "spec"] }, ALL_OK, writer),
-		`${buildDelegatePrompt(ALL_OK)}\n\n${DELEGATE_ALIGN_BRIDGE}\n\n${buildMinorPrompt("align")}\n\n${spec}\n\n${paragraph}`,
+		foldToolNames(`${buildDelegatePrompt(ALL_OK)}\n\n${DELEGATE_ALIGN_BRIDGE}\n\n${buildMinorPrompt("align")}\n\n${spec}\n\n${paragraph}`),
 	);
 	// Off: a writer set but spec off contributes nothing, in either major mode.
 	assert.equal(composePrompt(defaults(), ALL_OK, writer), undefined);
 	assert.equal(composePrompt(withMinor(defaults(), "align", true), ALL_OK, writer), buildMinorPrompt("align"));
-	assert.equal(composePrompt({ ...defaults(), mode: "delegate" }, ALL_OK, writer), buildDelegatePrompt(ALL_OK));
+	assert.equal(composePrompt({ ...defaults(), mode: "delegate" }, ALL_OK, writer), foldToolNames(buildDelegatePrompt(ALL_OK)));
 	// No writer (null): today's behaviour — the session writes the spec itself.
 	assert.equal(routeWriter(specDefaults(), {}, () => null), null);
 	assert.equal(composePrompt(specOn, ALL_OK, null), spec);
@@ -1136,7 +1143,9 @@ test("buildModeNote: whole guide on first turning on, a pointer after, a line fo
 	assert.match(parts[1] ?? "", /^the user turned the vis minor mode off\. .*given earlier in this conversation/);
 	assert.ok(parts[2]?.startsWith("the user turned the align minor mode on") && parts[2].endsWith(buildMinorPrompt("align")), "offs first, then ons");
 	const writer = routeWriter({ version: 1, writer: { primary: { backend: "claude-code", model: "claude-opus-5-5", effort: "medium" }, fallback: null } }, {}, () => null)!;
-	assert.ok(buildModeNote([], ["spec"], none, writer)!.text.endsWith(`${buildMinorPrompt("spec")}\n\n${buildSpecWriterPrompt(writer)}`), "spec carries its writer paragraph, as in the prompt");
+	assert.ok(buildModeNote([], ["spec"], none, writer)!.text.endsWith(foldToolNames(`${buildMinorPrompt("spec")}\n\n${buildSpecWriterPrompt(writer)}`)), "spec carries its writer paragraph, as in the prompt, naming the chat's folded tools");
+	// A worker's note: the whole spec block, every tool name as it is.
+	assert.ok(buildModeNote([], ["spec"], none, null, true)!.text.endsWith(`${buildMinorPrompt("spec", undefined, true)}\n\n${SPEC_WORKER_NOTE}`));
 });
 
 test("restoreHead: the newest recorded head, the newest note, and nothing across a compaction", () => {

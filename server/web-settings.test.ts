@@ -27,10 +27,10 @@ const put = (text: string) => {
   writeFileSync(FILE, text);
 };
 const stored = () => JSON.parse(readFileSync(FILE, "utf8"));
-// "Nothing switched on" by the user: the defaults (Experimental's one setting, Slim tools, off).
+// "Nothing switched on" by the user: the defaults (Experimental has no switch).
 const STORAGE_ON = { chatHomes: true, autoCompress: true };
-const NOTHING_ON = { experimental: { slimTools: "off" }, alignment: { review: false }, storage: STORAGE_ON };
-const REVIEW_ON = { experimental: { slimTools: "off" }, alignment: { review: true }, storage: STORAGE_ON };
+const NOTHING_ON = { experimental: {}, alignment: { review: false }, storage: STORAGE_ON };
+const REVIEW_ON = { experimental: {}, alignment: { review: true }, storage: STORAGE_ON };
 
 test("a missing file reads as nothing switched on", () => {
   rmSync(FILE, { force: true });
@@ -112,6 +112,20 @@ test("a request naming the retired sovaModes switch, any value, is accepted and 
   }
   rmSync(FILE, { force: true });
   writeWebSettings({ experimental: { sovaModes: false } });
+  assert.deepEqual(stored().experimental, {}, "never written into a new file");
+});
+
+// ── Slim tools, retired: every main chat gets them; an old setting is neither read nor written ──
+
+test("a request naming the retired slimTools setting, any value, is accepted and writes nothing of it; a stored one is kept as it was", () => {
+  put('{"version":1,"experimental":{"slimTools":"fold","other":7},"alignment":{"review":true}}');
+  assert.deepEqual(readWebSettings(), REVIEW_ON, "a stored value is not read");
+  for (const value of ["off", "fold", "turbo", true, 7]) {
+    assert.deepEqual(writeWebSettings({ experimental: { slimTools: value } }), REVIEW_ON, `an older page's ${JSON.stringify(value)} gets a normal answer`);
+    assert.deepEqual(stored().experimental, { slimTools: "fold", other: 7 }, "the old value is left as it was, never rewritten");
+  }
+  rmSync(FILE, { force: true });
+  writeWebSettings({ experimental: { slimTools: "off" } });
   assert.deepEqual(stored().experimental, {}, "never written into a new file");
 });
 

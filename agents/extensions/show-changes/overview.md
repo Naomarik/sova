@@ -35,13 +35,13 @@ commit, optionally as agent-written steps. The browser imports its details check
 - Saved details may carry a step's old `buildsOn`: the tool no longer takes it, but `normalizeShowChangesDetails`
   keeps accepting it forever so old cards open; no reader shows it.
 
-- Slim tools fold (the setting is [modes](../../modes/overview.md)'s): at `session_start` a `fold` chat gets the tool
-  again with `SHOW_CHANGES_FOLD_DESCRIPTION`, no worked example; a coverage refusal then ends with
-  `SHOW_CHANGES_EXAMPLE`. Off is today's tool.
+- Slim tools ([modes](../../modes/overview.md) says who gets the flag): at `session_start` a `fold` chat (every main
+  chat Sova hosts) gets the tool again with `SHOW_CHANGES_FOLD_DESCRIPTION`, no worked example; a coverage refusal then
+  ends with `SHOW_CHANGES_EXAMPLE`. Workers get no flag and keep the long description with its worked example.
 
 ## When you change it, also update
 
-- The tool's description: `SHOW_CHANGES_FOLD_DESCRIPTION` too.
+- The tool's description: both forms, `SHOW_CHANGES_FOLD_DESCRIPTION` (main chats) and the long one (workers).
 
 - The details shape: `normalizeShowChangesDetails`, the README, and the web's reader in the same branch.
 - Which folders the viewer opens: `folders.ts` only, never a copy; a new kind of root needs both readings of the

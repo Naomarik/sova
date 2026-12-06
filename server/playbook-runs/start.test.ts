@@ -84,7 +84,7 @@ class Chats {
   /** What the chat's file says would refuse the message (a terminal holds it…). */
   blocked = new Map<string, string>();
   readonly made: { id: string; path: string }[] = [];
-  /** The chats' active tools, when set (a Slim tools fold chat has agent_ops and team_ops); unset: no answer. */
+  /** The chats' active tools, when set (a main chat has agent_ops and team_ops); unset: no answer. */
   tools?: string[];
   chat(path: string): StartChat {
     const self = this;
@@ -210,7 +210,7 @@ describe("Start", () => {
     await assert.rejects(startRun(run.id, view.revision, { request: chats.request, contents: () => [], host: chats.host() }), /already started/);
   });
 
-  test("the run's message names the tools the chat has: team_ops create on a Slim tools fold chat, today's text on any other", async () => {
+  test("the run's message names the tools the chat has: team_ops create on a main chat's folded tools, the long names on a chat that still has them (one an older Sova started)", async () => {
     const folded = new RegExp(`\\b(?:${[...AGENT_TOOLS, ...TEAM_TOOLS].join("|")})\\b`);
     const sent: Record<string, string> = {};
     for (const [arm, tools] of [["fold", ["read", "agent_ops", "team_ops"]], ["today", ["read", "agent_spawn", "team_create"]], ["unknown", undefined]] as const) {

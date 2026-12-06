@@ -75,21 +75,23 @@ the chat's own process, from the copy on the branch, re-checking approval (hooks
 `mode-spec.json` ([spec](spec/overview.md)), `mode-align.json` ([align](align/overview.md)). Each is re-read at every
 turn boundary, never snapshotted into a session (align's Visuals only at session start).
 
-**Slim tools** (Settings → Experimental, a toggle, off by default; `slim-tools.ts`). Sova reads the saved value at
-each start and reload of a hosted main chat (`slimToolsSaved`, server/web-settings.ts) and passes the extension flag
-`slim-tools` = `fold` only when it is on; off sets no flag, and every off text is byte for byte today's (Off's golden:
-`server/modes/tests/fixtures/slim-tools-off.json`, `pi-config/extensions/subagents/tests/agent-team-tools-off.json`, the
-modes recordings). A stored value this build doesn't know (the earlier experiment's `bare` and `rules`) reads off. Workers
-never take it. Fold's forms, each rule said once: the mode section in fewer words (`alignInstructionsFold`,
-`ALIGN_VISUALS_PARAGRAPH_FOLD`, `SPEC_INSTRUCTIONS_FOLD`, the fold branches of `buildDelegatePrompt` and
-`buildDelegateAlignBridge`, `visInstructions`), with every helper tool named by `foldToolNames` (agent_X → `agent_ops X`,
-team_X → `team_ops X`); the compact `align` tool with a guide op (`align-slim.ts`, `alignCompactParameters`); the folded
-agent and team tools ([subagents](../extensions/subagents/overview.md)); short `worktree` and `show_changes`
-([worktrees](../extensions/worktrees/overview.md), [show-changes](../extensions/show-changes/overview.md)); `vis_guide`
-and `vis_check` in one line; an ordinary chat's `project_verbs` listing only its verbs (`slimSessionVerbs`); pi's `docs`
-section from its path getters (`foldPiDocs`, server/harness/pi/modes.ts, QUIRKS P53). The hand-off on spawn, the shared
-folder sentence and the review steps are never cut. `server/modes/slim-tools-budget.test.ts` holds a default chat to
-20,000 tokens by the A/B campaign's count; a fold text that grows past it fails there.
+**Slim tools** (`slim-tools.ts`; no setting: the Experimental toggle is retired). Sova passes the extension flag
+`slim-tools` = `fold` at each start and reload of every main chat it hosts (the merge thread, reviewers and the release
+chat included; chat-manager.ts sessionFlags). Workers and team members get no flag and the engine forces them off
+(`workerRole`), so their texts are byte for byte what they were (the worker recordings; the 13 underlying definitions
+pinned in `pi-config/extensions/subagents/tests/agent-team-tools.json`); so do a special loadout (the Overseer)
+and the pi terminal, which never set it. A saved `experimental.slimTools` is ignored. Each rule is said once, every helper
+tool named by `foldToolNames` (agent_X → `agent_ops X`, team_X → `team_ops X`). Texts only a main chat reads have one
+form: `alignInstructions`, `ALIGN_VISUALS_PARAGRAPH`, `buildDelegatePrompt`, `buildDelegateAlignBridge`, the compact
+`align` tool with a guide op (`align-slim.ts`) and `worktree` ([worktrees](../extensions/worktrees/overview.md)).
+Where a worker reads it too, the main chat's form sits beside the worker's long one: the spec and vis blocks
+(`SPEC_INSTRUCTIONS_FOLD`, `visInstructions`), `show_changes` ([show-changes](../extensions/show-changes/overview.md)),
+`vis_guide` and `vis_check` in one line. Also slim: the folded agent and team tools
+([subagents](../extensions/subagents/overview.md)); an ordinary chat's `project_verbs` listing only its verbs
+(`slimSessionVerbs`); pi's `docs` section from its path getters (`foldPiDocs`, server/harness/pi/modes.ts, QUIRKS
+P53). The hand-off on spawn, the shared folder sentence and the review steps are never cut.
+`server/modes/slim-tools-budget.test.ts` holds a default chat to 20,000 tokens by the A/B campaign's count; a text
+that grows past it fails there.
 
 **Restart.** The dev watcher (`scripts/dev-server.mjs`) watches this whole directory and restarts on an edit; the
 live unit restarts on nothing (AGENTS.md's restart rules).
@@ -100,5 +102,5 @@ live unit restarts on nothing (AGENTS.md's restart rules).
 - What a mode does for the user: its page under `site/src/content/docs/modes/`.
 - The injected text of a mode: its guide below says what else moves with it.
 - `spec-guard.ts`: the merge queue runs the spec replay suite ([spec](spec/overview.md)).
-- A mode text with a Slim tools fold form: its fold form too (or say why fold needs no change), and run
-  `server/modes/slim-tools-budget.test.ts`.
+- A mode text a main chat gets: run `server/modes/slim-tools-budget.test.ts`. One workers also get (a worker's
+  spec, vis and mode blocks keep their long form): its worker form too, or say why it needs no change.

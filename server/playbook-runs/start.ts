@@ -49,7 +49,7 @@ export interface StartChat {
   pinMode(): Promise<unknown>;
   branch(): Promise<readonly HEntry[]>;
   appendState<T>(kind: StateKind<T>, data: T): Promise<unknown>;
-  /** The chat's active tools by name: the run's message names them as the chat has them (Slim tools fold). */
+  /** The chat's active tools by name: the run's message names them as the chat has them (a main chat's folded tools). */
   activeTools?(): Promise<string[]>;
 }
 

@@ -27,7 +27,7 @@ import {
   type LegacyAlignDoc,
 } from "../../pi-config/extensions/mode/align.ts";
 import type { AlignToolHost } from "../../pi-config/extensions/mode/align-tool.ts";
-import { parseSlimTools, SLIM_TOOLS_FLAG, type SlimTools } from "../../pi-config/extensions/mode/slim-tools.ts";
+import { foldToolNames } from "../../pi-config/extensions/mode/slim-tools.ts";
 import { reviewStartText } from "../../pi-config/extensions/mode/review-prompt.ts";
 import { delegateKey, type DelegateBackend } from "../../pi-config/extensions/mode/delegate.ts";
 import { MODE_WORKER_DISCOVER_EVENT, MODE_WORKER_EVENT, WORKER_ROLE_DISCOVER_EVENT, WORKER_ROLE_EVENT, type ModeWorkerEvent } from "../../pi-config/extensions/mode/events.ts";
@@ -219,9 +219,7 @@ export class ModeEngine {
   private workerRole = false;
   private hostPromptOptions: (() => { sections?: Record<string, string> }) | undefined;
   private remoteTarget: string | undefined;
-  private alignForm: { review: boolean; visual: boolean; slim: SlimTools } = { review: false, visual: false, slim: "off" };
-  /** The Slim tools form (SLIM_TOOLS_FLAG), read at session_start like the review flag; `off`: today's tools and text. */
-  private slimTools: SlimTools = "off";
+  private alignForm: { review: boolean; visual: boolean } = { review: false, visual: false };
   private reviewRegistered = false;
   private readonly specCensus: CensusHook;
   private readonly specWrites = new SpecWriteGuard();
@@ -398,7 +396,6 @@ export class ModeEngine {
       this.headMinors(),
       this.alignOptions(this.headStyle ?? this.alignNow().style, this.headEagerness ?? this.alignNow().eagerness),
       this.copiesOf(this.headProjects()).map((copy) => copy.text),
-      this.slimTools,
     );
     return this.port.flag(REPLY_SHAPE_OFF_FLAG) === true ? blocks : withReplyShape(blocks);
   }
@@ -435,7 +432,7 @@ export class ModeEngine {
     const worker = this.workerRole;
     const note = worker
       ? buildModeNote(workerMinorModes(this.told), workerMinorModes(this.active.minorModes), { head: workerMinorModes(head), guides: this.guides }, null, true)
-      : buildModeNote(this.told, this.active.minorModes, { head, guides: this.guides }, this.writerRoute, false, this.alignOptions(style, eagerness), this.slimTools);
+      : buildModeNote(this.told, this.active.minorModes, { head, guides: this.guides }, this.writerRoute, false, this.alignOptions(style, eagerness));
     const instruction = this.writerInstruction();
     const routeNote =
       !worker && this.active.minorModes.includes("spec") && !head.includes("spec") && !note?.guides.includes("spec") && this.toldWriter !== instruction
@@ -468,9 +465,11 @@ export class ModeEngine {
     };
     if (toldAlignStyle) Object.assign(details, { style, headStyle: this.headStyle ?? style });
     if (toldAlignEagerness) Object.assign(details, { eagerness, headEagerness: this.headEagerness ?? eagerness });
+    const content = [note?.text, projectNote?.text, routeNote, styleNote, eagernessNote].filter(Boolean).join("\n\n");
     return {
       customType: MODE_NOTE_TYPE,
-      content: [note?.text, projectNote?.text, routeNote, styleNote, eagernessNote].filter(Boolean).join("\n\n"),
+      // A main chat's note names its agent_ops / team_ops, as its mode section does (composePrompt).
+      content: worker ? content : foldToolNames(content),
       display: false,
       details,
     };
@@ -899,8 +898,8 @@ export class ModeEngine {
   }
 
   private syncAlignForm(): void {
-    const want = { review: this.reviewFlag, visual: this.alignVisuals, slim: this.slimTools };
-    if (want.review === this.alignForm.review && want.visual === this.alignForm.visual && want.slim === this.alignForm.slim) return;
+    const want = { review: this.reviewFlag, visual: this.alignVisuals };
+    if (want.review === this.alignForm.review && want.visual === this.alignForm.visual) return;
     this.alignForm = want;
     this.port.registerAlign(want);
   }
@@ -1000,8 +999,6 @@ export class ModeEngine {
     this.specCensus.reset(told);
     this.toldWriter = undefined;
     this.reviewFlag = this.port.flag(REVIEW_FLAG) === true;
-    // A worker never takes it (Sova sets it only on a hosted main chat).
-    this.slimTools = this.workerRole ? "off" : parseSlimTools(this.port.flag(SLIM_TOOLS_FLAG));
     this.registerReview();
     this.refreshPick(ctx);
     const visualsFlag = this.port.flag(VISUALS_FLAG);

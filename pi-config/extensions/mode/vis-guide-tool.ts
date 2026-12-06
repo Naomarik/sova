@@ -93,8 +93,8 @@ export function registerVisGuideTool(pi: ExtensionAPI): void {
 			id = undefined;
 		}
 		const own = ownVisKinds(id);
-		// The Slim tools form (the `slim-tools` flag, registered by the mode engine's extension), read here
-		// since flags are known only from session_start on; off registers nothing new.
+		// The slim form (the `slim-tools` flag Sova sets on every main chat it hosts, registered by the mode engine's
+		// extension), read here since flags are known only from session_start on; without it (a worker) nothing new.
 		let slim: SlimTools = "off";
 		try {
 			slim = slimToolsOf(pi);

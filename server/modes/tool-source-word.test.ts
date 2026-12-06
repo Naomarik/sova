@@ -67,7 +67,7 @@ async function shown(): Promise<{ chat: Record<string, string>; worker: Record<s
     await r.switch({ mode: "create" });
     Object.assign(chat, await words(r.path));
     await r.switch({ mode: "normal" });
-    await r.prompt("spawn", { toolCall: { name: "agent_spawn", arguments: { prompt: "t", name: "w", model: "scripted/scripted" } } }, { text: "ok" });
+    await r.prompt("spawn", { toolCall: { name: "agent_ops", arguments: { op: "spawn", prompt: "t", name: "w", model: "scripted/scripted" } } }, { text: "ok" });
   } finally {
     await r.dispose();
   }

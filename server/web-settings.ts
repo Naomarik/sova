@@ -1,23 +1,22 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { seedReviewer } from "../pi-config/extensions/subagents/subagent-profiles.ts";
-import { parseSlimTools, SLIM_TOOLS_VALUES, type SlimTools } from "../pi-config/extensions/mode/slim-tools.ts";
 import { agentRoot, stateRoot } from "./state-root";
 import type { AlignmentWebSettings, ExperimentalSettings, StorageWebSettings, WebSettings } from "../shared/protocol";
 
 /**
  * Sova's own settings — the ones that belong to the webapp rather than to pi or to an
  * extension's shared file. Today that is Settings → Alignment's Adversarial review switch
- * (`alignment.review`, §chat.alignment-review/flag) and Settings → Experimental's settings: Slim tools
- * (`experimental.slimTools`, `off` | `fold`, default `off`; a stored value this build doesn't know, the earlier
- * experiment's `bare` and `rules` among them, reads `off`).
+ * (`alignment.review`, §chat.alignment-review/flag) and Settings → Experimental's switches, none today.
  * Adversarial review used to be Experimental's `adversarialReview`: a file
  * that has no `alignment.review` reads that value instead, and the first write stores it as
  * `alignment.review` (the old key is left as it was, never read again). The Claude Code provider used
  * to be an Experimental switch too; it is always on now, and an old file's
  * `experimental.claudeCodeProvider` is ignored, never written. So is "Sova runs chat modes" (`sovaModes`):
- * Sova always runs chat modes, and an old file's `experimental.sovaModes`, `false` included, is ignored. Unlike server/settings.ts, whose
- * file shape is a contract with the subagents extension, nothing outside Sova reads this one.
+ * Sova always runs chat modes, and an old file's `experimental.sovaModes`, `false` included, is ignored. Slim
+ * tools (`experimental.slimTools`) was the last Experimental setting: every main chat Sova hosts gets the slim
+ * tools now, so a stored value is ignored, and an older page's request carrying it is answered as any other (the
+ * key is neither checked nor written). Unlike server/settings.ts, whose file shape is a contract with the subagents extension, nothing outside Sova reads this one.
  *
  * It lives under the agent dir, so PI_CODING_AGENT_DIR (the hermetic .agent) isolates it the
  * same way it isolates sessions and web-sessions.json.
@@ -25,13 +24,12 @@ import type { AlignmentWebSettings, ExperimentalSettings, StorageWebSettings, We
 const FILE = join(stateRoot(), "settings.json");
 
 
-type ExperimentalKey = { [K in keyof ExperimentalSettings]: ExperimentalSettings[K] extends boolean ? K : never }[keyof ExperimentalSettings];
+type ExperimentalKey = keyof ExperimentalSettings;
 
 /**
  * The experimental switches Sova knows, each a boolean, off unless stored `true`: none today. A new
  * switch is one key here and in ExperimentalSettings (shared/protocol.ts); reading, validating and the
- * merge-write all follow this list. Any other key in the file or in a request is ignored. Slim tools, the one
- * setting with values, is read and validated beside them (parseSlimTools: anything unknown stored reads `off`).
+ * merge-write all follow this list. Any other key in the file or in a request is ignored.
  */
 const EXPERIMENTAL_KEYS: readonly ExperimentalKey[] = [];
 
@@ -41,7 +39,7 @@ const isObject = (v: unknown): v is Record<string, unknown> => v !== null && typ
 function knownSwitches(experimental: Record<string, unknown>): ExperimentalSettings {
   const out: Record<string, boolean> = {};
   for (const key of EXPERIMENTAL_KEYS) out[key] = experimental[key] === true;
-  return { ...(out as unknown as Omit<ExperimentalSettings, "slimTools">), slimTools: parseSlimTools(experimental.slimTools) };
+  return out as unknown as ExperimentalSettings;
 }
 
 /**
@@ -90,7 +88,7 @@ export function readWebSettings(): WebSettings {
  * instance added survives. Atomic via tmp + rename.
  */
 export function writeWebSettings(raw: unknown): WebSettings | { error: string } {
-  const bad = { error: "Expected { experimental?: { <switch>: boolean, slimTools?: \"off\" | \"fold\" }, alignment?: { review?: boolean }, storage?: { chatHomes?: boolean, autoCompress?: boolean } }" };
+  const bad = { error: "Expected { experimental?: { <switch>: boolean }, alignment?: { review?: boolean }, storage?: { chatHomes?: boolean, autoCompress?: boolean } }" };
   if (!isObject(raw)) return bad;
   if (raw.experimental !== undefined && !isObject(raw.experimental)) return bad;
   if (raw.alignment !== undefined && !isObject(raw.alignment)) return bad;
@@ -104,17 +102,12 @@ export function writeWebSettings(raw: unknown): WebSettings | { error: string } 
     storageChanges[key] = value;
   }
   const requested = isObject(raw.experimental) ? raw.experimental : {};
-  const changes: Record<string, boolean | SlimTools> = {};
+  const changes: Record<string, boolean> = {};
   for (const key of EXPERIMENTAL_KEYS) {
     if (!(key in requested)) continue;
     const value = requested[key];
     if (typeof value !== "boolean") return { error: `Expected experimental.${key} to be a boolean` };
     changes[key] = value;
-  }
-  if ("slimTools" in requested) {
-    const value = requested.slimTools;
-    if (typeof value !== "string" || !(SLIM_TOOLS_VALUES as readonly string[]).includes(value)) return { error: `Expected experimental.slimTools to be one of ${SLIM_TOOLS_VALUES.join(", ")}` };
-    changes.slimTools = value as SlimTools;
   }
   const requestedAlignment = isObject(raw.alignment) ? raw.alignment : {};
   if (requestedAlignment.review !== undefined && typeof requestedAlignment.review !== "boolean") return { error: "Expected alignment.review to be a boolean" };
@@ -156,11 +149,6 @@ export function writeWebSettings(raw: unknown): WebSettings | { error: string } 
 
 /** The review switch as saved now, for a chat's first start (chat-manager.ts sessionFlags). */
 export const reviewSaved = (): AlignmentWebSettings["review"] => readWebSettings().alignment.review;
-
-/** Settings → Experimental's Slim tools as saved now (`off` unless stored otherwise): read at each start and reload
-    of a hosted chat (chat-manager.ts sessionFlags → the `slim-tools` flag) and wherever a chat's server-hosted
-    tools are built for its start (their slim forms). Never recorded per chat: the next start reads it again. */
-export const slimToolsSaved = (): SlimTools => readWebSettings().experimental.slimTools;
 
 /** Settings → General's Chat homes switch as saved now (ON unless stored false): read where a chat is born. */
 export const chatHomesOn = (): boolean => readWebSettings().storage.chatHomes;

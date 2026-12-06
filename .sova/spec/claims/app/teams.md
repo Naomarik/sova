@@ -142,6 +142,27 @@ is.
 - **The workers go on.** Nothing is stopped or cancelled. Anything they finish afterwards reaches
   the chat as usual, the same way as after a wait times out (§app.teams/wait-completion).
 
+## §app.teams/kill — agent_kill stops workers by id, by a list of ids, by run, or all
+
+This holds for every subagent worker, teamed or not, and for `agent_ops {op: "kill"}` with Slim tools on
+(§app.teams/slim-tools), whose op line reads `kill {id | ids | group | all: true, reason?}`.
+
+- **One selector.** A call names workers by `id`, by `ids` (a list of worker IDs or names, as `agent_wait` takes),
+  by `group` (a run), or `all: true`. `id` and `ids` may be given together: they are merged, and a worker named
+  more than once (by ID and by name, say) is stopped once and listed once. Naming workers together with `group`
+  or `all`, or none of them, is refused: "Provide exactly one of id (or ids), group, or all:true."
+- **Each named worker.** A named worker not yet ended (running, idle or stopping) is stopped as a single-id kill
+  stops it, with the call's `reason`, and the call returns once its child has ended. One already ended is reported,
+  never stopped again; this holds for a single `id` too. The result has one line per worker, grouped by outcome:
+  stopped (its ID, name and new status), already finished (with its status), not running (restored) for a worker
+  restored from an earlier session with no process (it can still be resumed), failed to stop (with the error), or
+  unknown (with the lookup's error; a name shared by several workers is reported here too, asking for an ID).
+- **One bad id stops nothing else.** An unknown ID, or a worker that fails to stop, never keeps the others from
+  stopping. The call fails only when no named worker was stopped or found already ended (all were unknown or
+  failed to stop): its error has one line per ID, "<id> — failed to stop: <error>" or "<id> — unknown: <error>".
+  A call whose only bad ID is its only ID fails with that ID's own error, unchanged, as it always has.
+- `group` and `all` are unchanged: they list each worker they name as killed with its status, ended ones included.
+
 ## §app.teams/inbox — Each member's inbox: queued, never refused or lost
 
 Every team message and every Sova notice to a team member becomes an **item** in that member's

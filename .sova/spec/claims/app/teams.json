@@ -92,6 +92,20 @@
       "source": "pi-session:bd672a84-d867-4505-a817-6f7e33eb8a05#c38b4920"
     }
   },
+  "§app.teams/kill": {
+    "kind": "behavior",
+    "requires": [],
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "pi-config/extensions/subagents/index.ts",
+      "pi-config/extensions/subagents/slim.ts",
+      "pi-config/extensions/subagents/README.md",
+      "pi-config/extensions/subagents/index.test.ts",
+      "pi-config/extensions/subagents/slim.test.ts",
+      "pi-config/extensions/subagents/tests/agent-team-tools-off.json"
+    ]
+  },
   "§app.teams/requests": {
     "kind": "behavior",
     "requires": [

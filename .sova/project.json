@@ -282,10 +282,7 @@
       {
         "paths": ["src/components/Transcript*.tsx", "src/lib/transcript*.ts", "src/lib/follow*.ts"],
         "check": "e2e",
-        "select": [
-          "scripts/e2e/transcript-drift.mjs",
-          "scripts/e2e/jump-settle.mjs"
-        ],
+        "select": ["scripts/e2e/transcript-drift.mjs", "scripts/e2e/jump-settle.mjs"],
         "why": "the transcript view changed: drive its scrolling walkthroughs"
       },
       {

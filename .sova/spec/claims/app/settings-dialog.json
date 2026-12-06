@@ -134,12 +134,13 @@
       "src/components/AgentCpuSettings.tsx",
       "src/lib/approvals.ts",
       "src/components/ChatStorageSetting.tsx",
-      "src/components/ChatsFolderSetting.tsx"
+      "src/components/ChatsFolderSetting.tsx",
+      "server/agent-cpu.ts"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-11-29T03:12Z",
-      "source": "pi-session:bbe9f0e6-3a09-4812-859f-3934e669df3d#b1d07c6a"
+      "by": "user",
+      "at": "2026-12-03T23:07Z",
+      "source": "pi-session:7e70fd23-ffdc-4a93-8f81-e3340dca0581#8d4deb47"
     },
     "requires": [
       "§app.updates/source"

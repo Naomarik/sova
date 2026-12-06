@@ -1180,8 +1180,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-04T09:33Z",
-      "source": "pi-session:3596315a-0745-4ba3-9e09-6dacd36a2f34#5ff9b187"
+      "at": "2026-12-04T16:44Z",
+      "source": "pi-session:7e70fd23-ffdc-4a93-8f81-e3340dca0581#8d4deb47"
     }
   },
   "§app.merge-queue/picks": {
@@ -1656,7 +1656,8 @@
       "pi-config/extensions/worktrees/own-drafts.ts",
       "server/merge-queue/resolve-content.ts",
       "server/merge-queue/scenarios-committed-drafts.integration.test.ts",
-      "server/merge-queue/scenarios-committed-drafts-host.integration.test.ts"
+      "server/merge-queue/scenarios-committed-drafts-host.integration.test.ts",
+      "server/merge-queue/cpu-limit.ts"
     ]
   },
   "§app.merge-queue/run-logs": {
@@ -2098,8 +2099,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-04T09:33Z",
-      "source": "pi-session:3596315a-0745-4ba3-9e09-6dacd36a2f34#5ff9b187"
+      "at": "2026-12-04T16:44Z",
+      "source": "pi-session:7e70fd23-ffdc-4a93-8f81-e3340dca0581#8d4deb47"
     },
     "code": [
       "server/merge-queue/run.ts",
@@ -2110,7 +2111,13 @@
       "server/merge-queue/scenarios-rules.integration.test.ts",
       "server/merge-queue/copy.ts",
       "server/merge-queue/checks.ts",
-      "server/merge-queue/stop-grace.integration.test.ts"
+      "server/merge-queue/stop-grace.integration.test.ts",
+      "server/merge-queue/cpu-limit.ts",
+      "server/merge-queue/contract.ts",
+      "server/merge-queue/scenarios-cpu-limit.integration.test.ts",
+      "server/agent-cpu-mac/throttler.ts",
+      "server/agent-cpu-mac-throttler.test.ts",
+      "server/merge-queue/cpu-limit.test.ts"
     ],
     "evidence": "verified"
   },

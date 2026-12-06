@@ -109,8 +109,8 @@ places is a count that disagrees in one of them.
   under its own heading: one switch, **Limit agents' CPU**, **off by default**, and when on, the box
   **Agents may use at most [N] of M cores** (§app.load-priority/ceiling). It is this computer's, kept
   by the server; the switch and the box save at once and are not part of any form, so Save Changes
-  neither stages nor writes them. Where it can't apply (macOS, no systemd user manager, a copy that
-  isn't Sova's installed service), the switch is disabled and its hint says why.
+  neither stages nor writes them. Where it can't apply (Linux without systemd, not Sova's installed
+  service, a Mac not on Bun), the switch is disabled and its hint says why.
 - **Server · this machine** — after the browser's settings and before Updates, under its own
   heading: when this server started, the branch and commit it runs, and **Restart Sova**, an action
   that runs at once after its inline confirm; a copy no service runs shows the block with no button

@@ -178,7 +178,10 @@ describe("drafts committed on the branch (no ignore rule), landed by the queue",
     const b = fx.branch("doc", { "src/app.txt": APP("line 3 changed"), [md]: "# §b/legacy\n\nThe branch's word on legacy.\n" });
     fx.draft(b.checkout, "doc");
     commitDrafts(b.checkout, "doc: its spec draft");
-    fx.moveTargetOutside({ [md]: "# §b/legacy\n\nThe target's word on legacy.\n" });
+    // Edited on the target outside the queue (forced: the main checkout ignores its drafts folder, q4).
+    writeFileSync(join(fx.project, md), "# §b/legacy\n\nThe target's word on legacy.\n");
+    git(fx.project, ["add", "-f", "--", md]);
+    git(fx.project, ["commit", "-q", "-m", "outside the queue: the target's word on legacy"]);
     if (fx.opts.remote !== false) git(fx.project, ["push", "-q", "origin", fx.target]);
     const targetDrafts = draftTree(fx, fx.head());
     await land(h, b.branch);

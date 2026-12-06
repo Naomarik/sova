@@ -311,8 +311,19 @@ export interface ListError {
   timedOut: boolean;
 }
 
+/** Statuses a proxy or a starting server answers with in its stead: the server itself didn't answer. */
+const NO_ANSWER_STATUSES = new Set([502, 503, 504]);
+
+/** The read got no answer from the server: it hung, the connection failed (a fetch `TypeError`, or the
+    api's not-reachable error, status 0), or a gateway answered for it (502/503/504). */
+function isNoAnswer(err: unknown): boolean {
+  if (err instanceof ListStallError || err instanceof TypeError) return true;
+  const status = (err as { status?: unknown } | null)?.status;
+  return typeof status === "number" && (status === 0 || NO_ANSWER_STATUSES.has(status));
+}
+
 /** The banner's error for a read that ended in `err`. */
 export function listErrorOf(err: unknown): ListError {
   if (err instanceof ListStallError) return { message: listStallMessage(err.tries), timedOut: true };
-  return { message: err instanceof Error ? err.message : String(err), timedOut: false };
+  return { message: err instanceof Error ? err.message : String(err), timedOut: isNoAnswer(err) };
 }

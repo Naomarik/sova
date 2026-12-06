@@ -335,7 +335,22 @@ test("the still-loading note's live fact: bytes so far, or that nothing has answ
   assert.equal(stillLoadingDetail(Math.round(2.5 * 1024 * 1024)), "2.5 MB received so far.");
 });
 
+/** An error as the api throws it: a message and the answer's status (0: no connection). */
+const statusError = (message: string, status: number) => Object.assign(new Error(message), { status });
+
 test("the banner's error: a hung read is a timeout, anything else keeps its message", () => {
   assert.deepEqual(listErrorOf(new ListStallError(3)), { message: "no answer after 3 tries", timedOut: true });
-  assert.deepEqual(listErrorOf(new Error("The Sova server isn't reachable.")), { message: "The Sova server isn't reachable.", timedOut: false });
+  assert.deepEqual(listErrorOf(new Error("Unexpected end of JSON input")), { message: "Unexpected end of JSON input", timedOut: false });
+});
+
+test("the banner's error: a failed connection or a gateway's answer is no answer, never 'nothing was changed'", () => {
+  assert.deepEqual(listErrorOf(new TypeError("Failed to fetch")), { message: "Failed to fetch", timedOut: true });
+  assert.equal(listErrorOf(statusError("The Sova server isn't reachable.", 0)).timedOut, true);
+  for (const status of [502, 503, 504]) assert.equal(listErrorOf(statusError(`${status} Gateway`, status)).timedOut, true, String(status));
+  assert.deepEqual(listErrorOf(statusError("503 Service Unavailable", 503)), { message: "503 Service Unavailable", timedOut: true });
+});
+
+test("the banner's error: a 401 or a 500 keeps its own wording", () => {
+  assert.deepEqual(listErrorOf(statusError("Unauthorized", 401)), { message: "Unauthorized", timedOut: false });
+  assert.deepEqual(listErrorOf(statusError("Couldn't list the sessions.", 500)), { message: "Couldn't list the sessions.", timedOut: false });
 });

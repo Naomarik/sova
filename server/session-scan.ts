@@ -15,7 +15,7 @@ import { OVERSEER_ENTRY } from "../shared/protocol";
 import { isTopicBatch } from "../shared/topic-message";
 import { parseWakeNudge } from "../shared/wake";
 import { ALIGN_MARKER, type AlignScan, compactLine, leanAlignScan, readAlignScan, type ScanEntry as AlignItem, waitingAlignOf } from "./align-state";
-import { BranchScan, firstText, headerOf, joinedText, lineEntry, lineMay, toHEntry } from "./harness/pi/reader";
+import { appendLines, BranchScan, firstText, headerOf, joinedText, lineEntry, lineMay, toHEntry } from "./harness/pi/reader";
 import { stateViewOf } from "./harness/pi/state-view-of";
 import { contextStep } from "./harness/pi/usage";
 import { PROFILE } from "./harness/state-kinds";
@@ -554,22 +554,23 @@ async function scanOn(fh: FileHandle, job: ScanJob): Promise<FileScan | null> {
   // Align: readAlignScan's modes.
   const pa = prev.align;
   const grownA = pa !== null && size >= pa.size;
-  const alignCompact = grownA && pa.found;
-  let alignFrom = 0;
-  let alignItems: AlignItem[] = [];
-  let alignSearchFrom = Infinity;
-  if (alignCompact) {
+  // `compact`: the file's entries are kept from `from` on; else only the marker is searched for, from `searchFrom`.
+  // `prefix`: the marker search found the file's first marker in this pass, and switched to keeping entries from
+  // the start of its line; the lines before it are read once more after the pass.
+  const align = { compact: grownA && pa.found, from: 0, items: [] as AlignItem[], searchFrom: Infinity, consumed: 0, found: false, prefix: -1 };
+  if (align.compact) {
     if (pa!.entries) {
-      alignFrom = pa!.size;
-      alignItems = pa!.entries.slice();
+      align.from = pa!.size;
+      align.items = pa!.entries.slice();
     }
-    if (!(size >= alignFrom && (await atLineStart(fh, alignFrom)))) {
-      alignFrom = 0;
-      alignItems = [];
+    if (!(size >= align.from && (await atLineStart(fh, align.from)))) {
+      align.from = 0;
+      align.items = [];
     }
-  } else alignSearchFrom = Math.max(0, (grownA ? pa!.size : 0) - ALIGN_MARKER.length);
+  } else align.searchFrom = Math.max(0, (grownA ? pa!.size : 0) - ALIGN_MARKER.length);
+  align.consumed = align.from;
   // What the line walk below finds (an object: TypeScript doesn't follow assignments made in a closure).
-  const seen = { outline: null as TailOutline | null, alignConsumed: alignFrom, alignFound: false };
+  const seen = { outline: null as TailOutline | null };
 
   // Worker marks: WorkerSessions.scanNow's rules.
   const pw = prev.worker;
@@ -583,7 +584,16 @@ async function scanOn(fh: FileHandle, job: ScanJob): Promise<FileScan | null> {
   const workerFrom = worker ? worker.scanned : Infinity;
 
   const tailFloor = Math.max(0, size - MAX_TAIL);
-  const mainFrom = Math.min(tailFloor, outlineFloor, alignCompact ? alignFrom : alignSearchFrom, workerFrom);
+  const mainFrom = Math.min(tailFloor, outlineFloor, align.compact ? align.from : align.searchFrom, workerFrom);
+  /** The marker search found the first marker at `at` (its line starts at `lineAt`): keep entries from that line on,
+      when every line before it is a whole line this pass can read again (the pass started at the first byte). */
+  const markerFound = (lineAt: number) => {
+    align.found = true;
+    if (mainFrom !== 0) return;
+    align.compact = true;
+    align.from = align.consumed = align.prefix = lineAt;
+    align.items = [];
+  };
 
   // The head: from the pass when it starts at the first byte, else read apart (it stops early).
   const head = new HeadParser(labels);
@@ -613,20 +623,24 @@ async function scanOn(fh: FileHandle, job: ScanJob): Promise<FileScan | null> {
       }
     }
     // Align.
-    if (alignCompact) {
-      if (at + r.length > alignFrom) {
-        let start = Math.max(0, alignFrom - at);
+    if (!align.compact && !align.found && at + r.length > align.searchFrom) {
+      const i = r.indexOf(ALIGN_MARKER, Math.max(0, align.searchFrom - at));
+      if (i >= 0) markerFound(at + r.lastIndexOf(NL, i) + 1);
+    }
+    if (align.compact) {
+      if (at + r.length > align.from) {
+        let start = Math.max(0, align.from - at);
         for (let nl = r.indexOf(NL, start); nl !== -1; nl = r.indexOf(NL, start)) {
           const line = r.toString("utf8", start, nl);
           if (line.trim() !== "") {
             const it = compactLine(line);
-            if (it) alignItems.push(it);
+            if (it) align.items.push(it);
           }
           start = nl + 1;
         }
-        seen.alignConsumed = at + r.length;
+        align.consumed = at + r.length;
       }
-    } else if (!seen.alignFound && at + r.length > alignSearchFrom && r.indexOf(ALIGN_MARKER, Math.max(0, alignSearchFrom - at)) >= 0) seen.alignFound = true;
+    }
     // Worker marks: the lines holding a needle, from the scan's start (a line cut by it is read from it).
     if (worker && at + r.length > workerFrom) {
       const floor = Math.max(0, workerFrom - at);
@@ -696,7 +710,7 @@ async function scanOn(fh: FileHandle, job: ScanJob): Promise<FileScan | null> {
         const o = outlineOfLine(t, labels);
         if (o) seen.outline = o;
       }
-      if (!alignCompact && !seen.alignFound && t.indexOf(ALIGN_MARKER, Math.max(0, alignSearchFrom - tAt)) >= 0) seen.alignFound = true;
+      if (!align.compact && !align.found && t.indexOf(ALIGN_MARKER, Math.max(0, align.searchFrom - tAt)) >= 0) markerFound(tAt);
     }
   }
 
@@ -717,24 +731,39 @@ async function scanOn(fh: FileHandle, job: ScanJob): Promise<FileScan | null> {
     outline = { found: seen.outline ?? (grownO ? po.found : null), size, resume, mark };
   }
 
-  let align: AlignScan;
-  if (alignCompact) {
-    try {
-      const branch = new BranchScan<AlignItem>(compactLine);
-      branch.items = alignItems;
-      align = { size: seen.alignConsumed, found: true, summary: waitingAlignOf(branch.branch()), entries: alignItems };
-    } catch {
-      align = { size, found: false, summary: undefined };
+  let alignScan: AlignScan;
+  if (truncated) alignScan = align.compact && align.prefix < 0 ? alignOf(align.items, align.consumed, size) : { size, found: false, summary: undefined };
+  else if (align.compact) {
+    // The lines before the first marker's: read once more, from the first byte (a few percent of a cold listing's bytes).
+    if (align.prefix > 0) {
+      const before: AlignItem[] = [];
+      await appendLines(fh, 0, align.prefix, (line) => {
+        const it = compactLine(line);
+        if (it) before.push(it);
+      });
+      align.items = before.concat(align.items);
     }
-  } else if (seen.alignFound && !truncated) align = await readAlignScan(path, size, { size, found: true, summary: undefined });
-  else align = { size, found: false, summary: undefined };
-  if (job.leanAlign) align = leanAlignScan(align);
+    alignScan = alignOf(align.items, align.consumed, size);
+  } else if (align.found) alignScan = await readAlignScan(path, size, { size, found: true, summary: undefined });
+  else alignScan = { size, found: false, summary: undefined };
+  if (job.leanAlign) alignScan = leanAlignScan(alignScan);
 
   if (worker) {
     worker.refs = [...workerSeen!];
     worker.size = size;
   }
-  return { head: facts, tail: tailAnswers, outline, align, worker };
+  return { head: facts, tail: tailAnswers, outline, align: alignScan, worker };
 }
 
 const [WORKER_A, WORKER_B] = WORKER_NEEDLES as [Buffer, Buffer];
+
+/** readAlignScan's answer from a file's compact entries (read up to `consumed`); never throws. */
+function alignOf(items: AlignItem[], consumed: number, size: number): AlignScan {
+  try {
+    const branch = new BranchScan<AlignItem>(compactLine);
+    branch.items = items;
+    return { size: consumed, found: true, summary: waitingAlignOf(branch.branch()), entries: items };
+  } catch {
+    return { size, found: false, summary: undefined };
+  }
+}

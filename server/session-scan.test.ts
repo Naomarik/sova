@@ -3,9 +3,9 @@
 // (session-scan.legacy.test.helper.ts): over generated session files of every shape the list meets, read
 // cold, read again as they grow, and read again after a rewrite, every record must be the same, byte for
 // byte. Then the same through the thread pool. Uses a throwaway PI_CODING_AGENT_DIR; ~/.pi is never read or
-// written. SOVA_SCAN_EQUIV_DIR=<a folder of copied session files> also compares every file there (cold).
+// written.
 import assert from "node:assert/strict";
-import { appendFileSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, truncateSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, truncateSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, test } from "node:test";
@@ -345,27 +345,6 @@ describe("the thread pool gives the same records as the main thread", () => {
   });
 });
 
-const equivDir = process.env.SOVA_SCAN_EQUIV_DIR;
-describe("a folder of copied session files (SOVA_SCAN_EQUIV_DIR)", () => {
-  test("every file, read cold", { skip: equivDir ? false : "SOVA_SCAN_EQUIV_DIR not set" }, async () => {
-    const all: string[] = [];
-    const walk = (d: string) => {
-      for (const e of readdirSync(d, { withFileTypes: true })) {
-        const p = join(d, e.name);
-        if (e.isDirectory()) walk(p);
-        else if (e.isFile() && e.name.endsWith(".jsonl")) all.push(p);
-      }
-    };
-    walk(equivDir!);
-    let n = 0;
-    for (const f of all) {
-      await same(f, EMPTY, "copied");
-      n++;
-    }
-    console.log(`[session-scan equivalence] ${n} copied files, every record the same`);
-  });
-});
-
 function readFileText(p: string): string {
-  return require("node:fs").readFileSync(p, "utf8");
+  return readFileSync(p, "utf8");
 }

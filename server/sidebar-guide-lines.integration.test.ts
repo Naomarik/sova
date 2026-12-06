@@ -154,9 +154,9 @@ async function open(w: World, width: number): Promise<Page> {
   return page;
 }
 
-/** The list re-read, as when the window comes back into focus, and given time to land. */
+/** The list re-read, as a view's own list refresh asks (lib/list-refresh; a focus right after a read is that same return, lib/list-reads), and given time to land. */
 async function refresh(page: Page) {
-  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await page.evaluate(() => window.dispatchEvent(new Event("sova:list-refresh")));
   await page.waitForTimeout(700);
 }
 

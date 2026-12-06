@@ -2280,7 +2280,9 @@
       "src/lib/project-queue.ts",
       "server/merge-queue/queue-ready-marks.test.ts",
       "src/lib/ready-mark.ts",
-      "src/lib/ready-mark.test.ts"
+      "src/lib/ready-mark.test.ts",
+      "server/merge-queue/view-repeat.ts",
+      "server/merge-queue/view-repeat.test.ts"
     ]
   },
   "§app/merge-queue": {

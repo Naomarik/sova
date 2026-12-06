@@ -7,9 +7,15 @@
 // server that never said `rows_hello` (it re-reads on `list_changed`, as before), a snapshot with no
 // version, `list_changed` on a rows socket (a change too big for a frame), and a `rows_check` digest
 // that differs from its own. While a read is in flight, deltas wait and are replayed onto its answer.
+//
+// A read of the open scope (`?scope=open`: no archived row that isn't live, `inOpenScope`) holds only
+// those rows. Frames still describe the whole list: an upserted row out of the scope leaves the rows
+// held (it was archived, or is an archived row that changed), a remove of a path not held is
+// nothing, `rows_check` is compared on its `open` digest (skipped from a server without one), and a
+// frame's `archived` count is how many rows the scope leaves out at its version.
 
 import type { SessionFeedMessage, SessionSummary } from "../../shared/protocol";
-import { byActivity, rowsDigest } from "./summary-diff";
+import { byActivity, inOpenScope, rowsDigest } from "./summary-diff";
 
 export type ListVersion = { epoch: string; version: number };
 
@@ -19,7 +25,13 @@ export interface ListRowsHost {
   /** A delta moved the list outside a read: these are its raw rows now, sorted as a full read
       sorts them. (A read's own answer comes back from `snapshot` / `fetchFailed` instead.) */
   publish(rows: SessionSummary[]): void;
+  /** Holding the open scope: what it leaves out, as a frame applied in order says: the rows the Archive counts,
+      and the main threads and folders (lib/summary-diff `archivedGlance`) when the frame says them. */
+  heldBack?(count: number, glance: [number, number] | null): void;
 }
+
+/** What a full read held: every row, or the open scope's (lib/summary-diff `inOpenScope`). */
+export type ListScope = "open" | "all";
 
 type RowsFrame = Extract<SessionFeedMessage, { type: "rows" }>;
 
@@ -39,6 +51,7 @@ export class ListRows {
   /** The raw rows held and the version they are at (null: none, or unversioned). */
   private rows: SessionSummary[] | null = null;
   private at: ListVersion | null = null;
+  private scope: ListScope = "all";
   private inFlight = 0;
   private buffer: RowsFrame[] = [];
   private epochMisses = 0;
@@ -53,6 +66,11 @@ export class ListRows {
   /** Whether the socket is a rows socket and the list follows its deltas. */
   get following(): boolean {
     return this.mode === "rows" && this.at !== null;
+  }
+
+  /** What the rows held cover: the open scope's, or every row. */
+  get held(): ListScope {
+    return this.scope;
   }
 
   /** The version held, for tests. */
@@ -96,14 +114,17 @@ export class ListRows {
    * the answer with every waiting delta after its version applied, or the rows already held when
    * this answer is older than them (two reads crossing).
    */
-  snapshot(rows: SessionSummary[], at: ListVersion | null): SessionSummary[] {
+  snapshot(rows: SessionSummary[], at: ListVersion | null, scope: ListScope = "all"): SessionSummary[] {
     this.inFlight = Math.max(0, this.inFlight - 1);
     if (at && this.at && this.rows && at.epoch === this.at.epoch && at.version < this.at.version) {
-      // An older read crossing a newer one: the newer state stands.
+      // An older read crossing a newer one: the newer state stands. One that read every row while the
+      // open scope is held still owes those rows: read again.
+      if (scope === "all" && this.scope === "open") this.ask();
       return this.rows;
     }
     this.rows = rows;
     this.at = at;
+    this.scope = scope;
     if (this.mode !== "rows") {
       this.buffer = [];
       return rows;
@@ -183,7 +204,11 @@ export class ListRows {
     }
     if (msg.type === "rows_check") {
       if (this.inFlight || !this.at || !this.rows || msg.epoch !== this.at.epoch) return true;
-      if (msg.version !== this.at.version || msg.digest !== rowsDigest(this.rows)) {
+      const open = this.scope === "open";
+      // A server that sends no open digest can't check a scoped list: nothing to compare.
+      if (open && msg.open === undefined) return true;
+      if (open && msg.version === this.at.version && msg.archived !== undefined) this.host.heldBack?.(msg.archived, msg.glance ?? null);
+      if (msg.version !== this.at.version || (open ? msg.open : msg.digest) !== rowsDigest(this.rows)) {
         // A frame was lost (behind), or a row differs at the same version.
         this.at = null;
         this.ask();
@@ -208,6 +233,7 @@ export class ListRows {
     frames.sort((a, b) => a.from - b.from);
     let changed = false;
     let byPath: Map<string, SessionSummary> | null = null;
+    let heldBack: [number, [number, number] | null] | null = null;
     for (const f of frames) {
       if (f.epoch !== this.at.epoch || f.to <= this.at.version) continue;
       if (f.from !== this.at.version) {
@@ -217,10 +243,16 @@ export class ListRows {
       }
       byPath ??= new Map(this.rows.map((s) => [s.path, s]));
       for (const p of f.remove) byPath.delete(p);
-      for (const s of f.upsert) byPath.set(s.path, s);
+      // Holding the open scope: a row out of it leaves (archived now), or was never held (an archived row's change).
+      for (const s of f.upsert) {
+        if (this.scope === "open" && !inOpenScope(s)) byPath.delete(s.path);
+        else byPath.set(s.path, s);
+      }
       this.at = { epoch: f.epoch, version: f.to };
+      if (this.scope === "open" && f.archived !== undefined) heldBack = [f.archived, f.glance ?? null];
       changed = true;
     }
+    if (heldBack !== null) this.host.heldBack?.(...heldBack);
     if (!changed || !byPath) return false;
     this.rows = [...byPath.values()].sort(byActivity);
     return true;

@@ -76,6 +76,8 @@ import { inLocalProjectsRegion, projectBlocks, projectOpenCount, PROJECTS_KEY } 
 import { projectHref, projectSessionHref, PROJECTS_HREF } from "../lib/projects-route";
 import { hasOverseerRows, overseerMenu, overseerMenuDot, overseerMenuLabel, rowEnd, rowLabel } from "../lib/overseer-menu";
 import { llmInflight, marksOverlay, openSessionFeed } from "../lib/session-feed";
+import { stillLoadingDetail } from "../lib/list-reads";
+import { needArchivedRows } from "../lib/archived-rows";
 import { reuseUnchanged } from "../lib/summary-diff";
 import { FOLDERS_KEY, readKey, removeKey, writeKey } from "../lib/storage-keys";
 import { monogram, setSpine, spine } from "../lib/spine";
@@ -1232,10 +1234,18 @@ function needsYouFocusAfter(button: HTMLElement): () => void {
 export function Sidebar(props: {
   sessions: SessionSummary[] | undefined;
   loading: boolean;
+  /** No list yet and a read has run a while (lib/list-reads `LIST_SLOW_MS`): "Still loading…" replaces the placeholder rows. */
+  slow?: boolean;
+  /** The running read's bytes so far, for the still-loading note. */
+  loadedBytes?: number;
+  /** Archived rows the list leaves out until something needs them (lib/archived-rows); null or absent: it holds every row. */
+  archivedLeftOut?: number | null;
   error: string | null;
   selected: string | null;
   now: number;
   onRefresh(): void;
+  /** The feed socket reopened: a read just sent for the same return covers it (App's return read). */
+  onReturnRefresh?(): void;
   /** A row dropped on the drop overlay's Archive, or its Undo: moves the row now; the caller settles it. */
   onArchiveStart(path: string, archived: boolean): ArchiveMutation;
   onNew(): void;
@@ -1403,7 +1413,10 @@ export function Sidebar(props: {
   // changed (a session a TUI just started): that re-reads the list only. The attention digest (the
   // Organizations region's Needs you lists its items) is pushed whole by the same feed as it changes
   // (App), so a reply or a Get Link in another tab clears its row at once with no read of its own.
-  openSessionFeed(() => props.onRefresh());
+  openSessionFeed(
+    () => props.onRefresh(),
+    () => (props.onReturnRefresh ?? props.onRefresh)(),
+  );
   /** The one live figure the toolbar line, the foot, the phone bar and the spine all show: the
       sessions whose turn runs plus the subagents working, this host's from the Agents poll, the
       peers' from their lists, the open chat's from its socket — independent of the search and the
@@ -1625,7 +1638,15 @@ export function Sidebar(props: {
    * with no hits the Archive's total is still 321 while the region itself is gone.
    */
   const showTop = () => !!props.sessions && all().length > 0 && (topHits().length > 0 || !query().trim());
-  const showArchive = () => archiveHits().length > 0;
+  /** Archived rows the list leaves out until something needs them (lib/archived-rows): this host's, so a peer's host
+      filter counts none. A search reads them, so it never counts them. */
+  const archivedLeftOut = () => {
+    const h = hostFilter();
+    return searching() || (h !== null && h !== SELF_FILTER) ? 0 : (props.archivedLeftOut ?? 0);
+  };
+  /** The Archive's count: its rows, and the archived ones not read yet. */
+  const archiveCount = () => archiveHits().length + archivedLeftOut();
+  const showArchive = () => archiveCount() > 0;
 
   // Groups: the user's own sections, above every region. They cut across regions — a
   // group can hold a TUI-live session and an archived one — so they read the whole search-hit list,
@@ -1684,6 +1705,11 @@ export function Sidebar(props: {
     setStoredOpen(open);
     writeKey(sessionStorage, ARCHIVE_KEY, open ? "1" : "0");
   };
+  // The rows the page's first read left out (lib/archived-rows) are read while a place that shows them is open:
+  // the Archive open, a search (it finds archived sessions too), the Groups region open (a group can hold archived
+  // sessions). Never before the first list lands: an empty top region forces the Archive open until then.
+  createEffect(() => needArchivedRows("sidebar", props.sessions !== undefined && (archiveOpen() || searching() || groupsRegionOpen())));
+  onCleanup(() => needArchivedRows("sidebar", false));
   // Folders: OPEN by default, like Projects; a collapse is remembered for the tab. Forced open, the stored choice left alone,
   // while a search has matches in it or it holds the open session.
   const [foldersStored, setFoldersStored] = createSignal(storedFoldersOpen(readKey(sessionStorage, FOLDERS_KEY)));
@@ -2500,8 +2526,8 @@ export function Sidebar(props: {
               <button
                 type="button"
                 class="button button-icon spine-item spine-region"
-                title={`Archive · ${sessionsWord(archiveHits().length)}`}
-                aria-label={`Archive · ${sessionsWord(archiveHits().length)}`}
+                title={`Archive · ${sessionsWord(archiveCount())}`}
+                aria-label={`Archive · ${sessionsWord(archiveCount())}`}
                 onClick={() =>
                   expandToRegion(
                     () => aside.querySelector<HTMLElement>(".sidebar-archive > summary"),
@@ -2510,7 +2536,7 @@ export function Sidebar(props: {
                 }
               >
                 <Icon name="archive" />
-                <span class="spine-count text-num">{archiveHits().length}</span>
+                <span class="spine-count text-num">{archiveCount()}</span>
               </button>
             </Show>
           </div>
@@ -2601,9 +2627,20 @@ export function Sidebar(props: {
           </Show>
 
           <Show when={props.sessions === undefined && props.loading && showSkeleton()}>
-            <div class="stack-2">
-              <For each={[1, 2, 3, 4, 5, 6]}>{() => <div class="skeleton skeleton-row" />}</For>
-            </div>
+            {/* A slow link: past a few seconds the placeholder rows give way to what is happening, with its live fact. */}
+            <Show
+              when={props.slow}
+              fallback={
+                <div class="stack-2">
+                  <For each={[1, 2, 3, 4, 5, 6]}>{() => <div class="skeleton skeleton-row" />}</For>
+                </div>
+              }
+            >
+              <div class="empty sidebar-still-loading" role="status">
+                <p class="empty-title">Still loading…</p>
+                <p class="empty-body">{stillLoadingDetail(props.loadedBytes ?? 0)}</p>
+              </div>
+            </Show>
           </Show>
 
           <Show when={props.sessions && all().length === 0 && !folderMissing(chatsFolderInfo())}>
@@ -3052,7 +3089,7 @@ export function Sidebar(props: {
                 <Icon name="chevron-right" small class="icon-twist" />
                 <span>Archive</span>
                 <span class="sidebar-region-count">
-                  · {query().trim() ? `${archiveHits().length} of ${archiveTotal()}` : archiveHits().length}
+                  · {query().trim() ? `${archiveHits().length} of ${archiveTotal()}` : archiveCount()}
                 </span>
                 <NameSessionsButton section="a" rows={archiveHits()} onDone={props.onRefresh} />
               </summary>

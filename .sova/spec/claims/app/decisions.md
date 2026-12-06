@@ -440,6 +440,20 @@ it to read the whole list on each change.
   `from` is its version: changed rows replace theirs, removed rows go, rows it didn't touch stay
   the same objects, and the list keeps its order (last activity, then path, as a full read gives it). A row it applies looks exactly
   as it would after a full read.
+- **The first read leaves the archive out.** `GET /api/sessions?scope=open` answers the same list
+  without the rows that aren't live and are either a worker's own session or archived with no
+  organization or project owning them (a live archived chat stays in it, as it stays on top; a
+  worker's session is never a sidebar row; an organization's or a project's archived sessions stay,
+  since their regions and the overview's project cards show them), at the same version as the
+  whole list. Two headers count what it left out: `X-Sova-Archived-Count: <n>`, the rows the
+  sidebar's Archive counts, and `X-Sova-Archived-Glance: <main>,<folders>`, the main threads left
+  out and the folders only they are in, so the overview's count of sessions and folders over every
+  row is right from the first read. Versions number the whole list either way, so the same `rows`
+  frames carry on from either read: each `rows` frame also says `archived` and `glance`, those
+  counts at its `to` version, and each `rows_check` says them at its version beside `open`, the
+  same hash taken over only the rows `scope=open` keeps. A window holding only those rows checks
+  `open`; one holding the whole list checks `digest`. A read without `scope` answers every
+  session, as before.
 - **Safety net.** A window reads the whole list again, as before, whenever its copy may be
   wrong: a frame whose `from` isn't its version (one was missed), a frame from another epoch, a
   `rows_hello` on a reconnect that names another epoch or version than its copy's (the list moved

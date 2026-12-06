@@ -53,6 +53,8 @@
 //     silently, largest first, and cannot be called.
 //   With FAKE_AGY_LOAD_REPLAY=late, session/load answers first and its history replay (the conversation's messages as
 //   user_/agent_message_chunk) is sent when the next session/prompt arrives, before that turn's own output.
+//   With FAKE_AGY_REPEAT_GIVEUP=1, a session whose last turn gave up ([fake-429] and the like) sends that banner chunk
+//   again when its next session/prompt arrives, before that turn's own output.
 //   With FAKE_AGY_REJECT_PROMPT=<file>, while <file> exists the next session/prompt is refused (-32603) before agy
 //   takes it into the conversation, and <file> is removed: a prompt agy never accepted.
 //   With FAKE_AGY_RECORD=<file>, every run appends one JSON line per event: {kind:"start", argv, cwd, envKeys}
@@ -423,6 +425,7 @@ async function runTurn(s, turn, text) {
     if (turn.abort.signal.aborted) return;
     const code = giveUp.kind === "executor-error" ? (giveUp.name ?? "INTERNAL") : "RESOURCE_EXHAUSTED";
     say(code === "RESOURCE_EXHAUSTED" ? AGY_429_TEXT : `⚠ ${code} (code 500): The model request failed.`);
+    s.lastGiveUp = code === "RESOURCE_EXHAUSTED" ? AGY_429_TEXT : `⚠ ${code} (code 500): The model request failed.`;
     if (giveUp.kind === "429-twice") say(AGY_429_TEXT);
     // A give-up after a first step of the turn (the mid case) reports that step's tokens, as agy would.
     turn.zeroUsage = giveUp.kind !== "429-mid";
@@ -496,6 +499,13 @@ async function prompt(params) {
     const history = s.pendingReplay;
     s.pendingReplay = null;
     replayHistory(s, history);
+  }
+  // FAKE_AGY_REPEAT_GIVEUP=1: the banner the last turn gave up with is sent again as the next prompt starts (agy
+  // 1.5.25 in the copy: a second prompt after a 429 turn stored one banner as text beside the new give-up's error).
+  if (process.env.FAKE_AGY_REPEAT_GIVEUP === "1" && s.lastGiveUp) {
+    const banner = s.lastGiveUp;
+    s.lastGiveUp = null;
+    update(s.id, { sessionUpdate: "agent_message_chunk", content: { type: "text", text: banner } });
   }
   const text = textOf(params.prompt);
   s.history.push({ role: "user", text });

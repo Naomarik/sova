@@ -21,6 +21,8 @@ afterEach(async () => {
   delete process.env.FAKE_AGY_IGNORE_AGENT;
   delete process.env.FAKE_AGY_SIGNED_OUT;
   delete process.env.FAKE_AGY_REJECT_PROMPT;
+  delete process.env.FAKE_AGY_REPEAT_GIVEUP;
+  delete process.env.FAKE_AGY_LOAD_REPLAY;
 });
 after(() => dropScratchAgentDir());
 
@@ -257,4 +259,53 @@ test("agy giving up after a tool call in the same turn (a later step) still ends
   assert.match((end as { message: string }).message, /RESOURCE_EXHAUSTED \(code 429\)/);
   assert.equal(text(r2), "", "the banner is never reply text");
   assert.equal(c.events("request", "session/prompt").length, 1, "one prompt, no retry");
+});
+
+test("agy's give-up banner is never reply text when it comes again: re-sent at the next prompt, twice in a turn, or replayed late after a load", async () => {
+  const errorEnd = (r: AgyEvent[] | AgyRefusal, what: string) => {
+    assert.ok(Array.isArray(r), what);
+    assert.equal((last(r) as AgyEvent).type, "error", `${what}: ${JSON.stringify(r)}`);
+    assert.ok(!text(r).includes("⚠"), `${what}: no banner as text: ${JSON.stringify(text(r))}`);
+  };
+  // The last give-up's banner again at the next prompt (the copy's try 2), in the same agy process.
+  process.env.FAKE_AGY_REPEAT_GIVEUP = "1";
+  for (const next of ["again [fake-429]", "and now a normal answer"]) {
+    const c = chat();
+    const b = c.open();
+    const first = user("try one [fake-429]");
+    errorEnd(await run(b, req([first])), "the first give-up");
+    const r2 = await run(b, req([first, { role: "assistant", content: [], stopReason: "error" }, user(next)]));
+    if (next.includes("[fake-429]")) errorEnd(r2, "a second give-up");
+    else {
+      assert.equal((last(r2) as { stopReason?: string }).stopReason, "stop", JSON.stringify(r2));
+      assert.ok(!text(r2).includes("⚠"), `the old banner is not part of the new reply: ${JSON.stringify(text(r2))}`);
+      assert.match(text(r2), /Answer to: and now a normal answer/);
+    }
+    assert.equal(c.events("start").length, 1, "the same agy process");
+  }
+  delete process.env.FAKE_AGY_REPEAT_GIVEUP;
+  // The banner twice in one turn.
+  errorEnd(await run(chat().open(), req([user("x [fake-429-twice]")])), "twice in a turn");
+  // A loaded conversation whose history (with the old banner) arrives late, inside the next turn.
+  process.env.FAKE_AGY_LOAD_REPLAY = "late";
+  const c = chat();
+  const first = user("try one [fake-429]");
+  errorEnd(await run(c.open(), req([first])), "before the reload");
+  await Promise.all(bridges.splice(0).map((b) => b.dispose()));
+  errorEnd(await run(c.open(), req([first, { role: "assistant", content: [], stopReason: "error" }, user("try two [fake-429]")])), "after a late replay");
+});
+
+test("a loaded conversation's history replayed late, inside the next turn, never becomes part of the new reply", async () => {
+  process.env.FAKE_AGY_LOAD_REPLAY = "late";
+  const c = chat();
+  const first = user("remember KIWI-9");
+  const r1 = await run(c.open(), req([first]));
+  const old = text(r1);
+  assert.match(old, /Answer to: remember KIWI-9/);
+  await Promise.all(bridges.splice(0).map((b) => b.dispose()));
+  const r2 = await run(c.open(), req([first, { role: "assistant", content: [{ type: "text", text: old }] }, user("and now?")]));
+  assert.equal((last(r2) as { stopReason?: string }).stopReason, "stop", JSON.stringify(r2));
+  assert.ok(!text(r2).includes("KIWI-9"), `the earlier answer is not replayed into the new reply: ${JSON.stringify(text(r2))}`);
+  assert.match(text(r2), /Answer to: and now\?/);
+  assert.equal(c.events("request", "session/load").length, 1);
 });

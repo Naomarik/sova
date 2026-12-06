@@ -95,6 +95,8 @@ interface AgyRecord {
   /** The hash of the instructions agy holds, and of each tool's declaration it was told. */
   system: string;
   tools: Record<string, string>;
+  /** The banner agy's last give-up ended a turn with: agy may send it again at a later prompt (agyErrorBanner). */
+  lastGiveUp?: string;
 }
 
 const sessionsDir = () => join(antigravityRoot(), "sessions");
@@ -107,7 +109,7 @@ function readRecord(sessionId: string): AgyRecord | null {
   try {
     const r = JSON.parse(readFileSync(recordFile(sessionId), "utf8")) as Partial<AgyRecord>;
     if (r.v !== 1 || typeof r.agySessionId !== "string" || !Array.isArray(r.inputs)) return null;
-    return { v: 1, agySessionId: r.agySessionId, inputs: r.inputs.filter((s) => typeof s === "string"), system: typeof r.system === "string" ? r.system : "", tools: r.tools && typeof r.tools === "object" ? (r.tools as Record<string, string>) : {} };
+    return { v: 1, agySessionId: r.agySessionId, inputs: r.inputs.filter((s) => typeof s === "string"), system: typeof r.system === "string" ? r.system : "", tools: r.tools && typeof r.tools === "object" ? (r.tools as Record<string, string>) : {}, ...(typeof r.lastGiveUp === "string" ? { lastGiveUp: r.lastGiveUp } : {}) };
   } catch {
     return null;
   }
@@ -173,8 +175,9 @@ interface LiveTurn {
   draining: boolean;
   /** A Stop is under way: agy has been sent its one session/cancel. */
   cancelling?: boolean;
-  /** A text chunk that is agy's error banner alone, held until the prompt ends (agyErrorBanner). */
-  banner?: { text: string; failure: string };
+  /** A text chunk that is agy's error banner alone, held until the prompt ends (agyErrorBanner). `stale`: it opened
+      the turn and repeats the banner of an earlier give-up, so it is never this turn's text. */
+  banner?: { text: string; failure: string; stale: boolean };
   /** The turn already had content of the model's (text, thinking, a tool call) before any held banner. */
   answered?: boolean;
 }
@@ -209,6 +212,13 @@ export class AgyBridge {
   private idleTimer: ReturnType<typeof setTimeout> | null = null;
   private busy = false;
   private disposed = false;
+  /**
+   * After a session/load, the chat's earlier replies (their text and thinking, in order) that agy may replay inside the
+   * next turn: a chunk that continues them is history, never the new reply. Ends at the turn's first chunk of its own.
+   */
+  private replay: { text: string; thinking: string; active: boolean } | null = null;
+  /** agy replayed history while the session/load was answered (so no late replay is expected). */
+  private loadReplayed = false;
   /** How many of agy's updates about the conversation have arrived (a prompt answered with none was never taken). */
   private heard = 0;
   /** Why the last turn nobody was reading ended (said with the refusal of its orphaned tool results). */
@@ -354,8 +364,9 @@ export class AgyBridge {
   /** A held banner turned out to be the model's own text (more followed, or tokens were used): stream it as text. */
   private flushHeldBanner(turn: LiveTurn): void {
     if (!turn.banner) return;
-    const { text } = turn.banner;
+    const { text, stale } = turn.banner;
     turn.banner = undefined;
+    if (stale) return;
     turn.answered = true;
     this.push(turn, { type: "text", delta: text });
   }
@@ -405,10 +416,15 @@ export class AgyBridge {
       (result) => {
         // A prompt a steer took over answers at once; only the owner's answer ends the turn.
         if (turn.owner !== id) return;
+        this.replay = null;
         const stop = result?.stopReason;
         // agy gave up: its banner was the turn's last word, after the model's own work or with no model answering.
         if (turn.banner && stop === "end_turn" && (turn.answered || noTokens(result?.usage))) {
           this.push(turn, { type: "error", message: `Antigravity: ${turn.banner.failure}` });
+          if (this.record) {
+            this.record.lastGiveUp = turn.banner.text;
+            writeRecord(this.sessionId, this.record);
+          }
           return;
         }
         this.flushHeldBanner(turn);
@@ -534,12 +550,16 @@ export class AgyBridge {
       let session: AcpSession;
       if (this.record) {
         try {
+          this.loadReplayed = false;
           session = await client.reopenSession(this.record.agySessionId, cwd);
         } catch (err) {
           if (err instanceof RpcCallError && /not\s*found/i.test(err.message)) throw new AgyRefusal(REFUSE.lost);
           throw err;
         }
         this.agySessionId = this.record.agySessionId;
+        // agy may replay the loaded conversation late, inside the next turn: what to recognise and drop. Only when
+        // nothing was replayed during the load itself.
+        this.replay = this.loadReplayed ? null : { text: priorText(req.messages, "text"), thinking: priorText(req.messages, "thinking"), active: false };
       } else {
         const append = [req.systemPrompt, toolReference(req.tools)].filter(Boolean).join("\n\n");
         session = await client.startConversation(cwd, append);
@@ -598,8 +618,39 @@ export class AgyBridge {
       return;
     }
     const turn = this.live;
-    if (!turn) return; // history replayed by session/load, or chatter between turns
+    if (!turn) {
+      // History replayed by session/load, or chatter between turns.
+      if (kind === "user_message_chunk" || kind === "agent_message_chunk") this.loadReplayed = true;
+      return;
+    }
     const content = (update as { content?: { type?: string; text?: string } }).content;
+    // The loaded conversation's history arriving late, inside this turn (agy's own replay of earlier steps).
+    if (this.replay && !this.replay.active) {
+      // A late replay opens with the conversation's first user message; a turn that opens otherwise has none.
+      if (kind === "user_message_chunk") {
+        this.replay.active = true;
+        return;
+      }
+      if (kind === "agent_message_chunk" || kind === "agent_thought_chunk" || kind === "tool_call") this.replay = null;
+    }
+    if (this.replay?.active && !turn.answered) {
+      if (kind === "user_message_chunk" || kind === "tool_call" || kind === "tool_call_update") return;
+      if ((kind === "agent_message_chunk" || kind === "agent_thought_chunk") && content?.type === "text" && content.text) {
+        const which = kind === "agent_message_chunk" ? "text" : "thinking";
+        const rest = replayed(this.replay[which], content.text);
+        if (rest !== null) {
+          this.replay[which] = rest;
+          return;
+        }
+        // An earlier give-up's banner in the history: never this turn's text (a banner of this turn's own comes last,
+        // after the replay; a banner seen here that nothing follows still ends the turn as its error).
+        if (which === "text" && agyErrorBanner(content.text)) {
+          turn.banner = { text: content.text, failure: agyErrorBanner(content.text)!, stale: true };
+          return;
+        }
+      }
+      this.replay = null;
+    }
     if (kind === "agent_message_chunk" && content?.type === "text" && content.text) {
       // agy gives up on a reply (Google's 429 after its own retries, an executor error) by sending its error as an
       // ordinary text chunk and ending the prompt end_turn: ACP carries no other sign of it (agy 1.5.25: no error, no
@@ -608,13 +659,18 @@ export class AgyBridge {
       // give-up on a later step, whose tokens the prompt then counts), or as the turn's only content with no tokens
       // used (no model answered). Anything after it, or a banner-shaped whole reply that cost tokens, is the model's
       // own text after all.
-      this.flushHeldBanner(turn);
+      // agy also sends a banner again: the last give-up's, as a later prompt starts (seen on 1.5.25), twice in one
+      // turn, or inside a conversation's history replay. A banner after a banner replaces it; a banner that opens the
+      // turn and repeats the last give-up is dropped once the model says anything else. Neither is ever reply text.
       const failure = agyErrorBanner(content.text);
-      if (failure) turn.banner = { text: content.text, failure };
-      else {
-        turn.answered = true;
-        this.push(turn, { type: "text", delta: content.text });
+      if (failure) {
+        const stale = !turn.answered && !turn.banner && content.text.trim() === (this.record?.lastGiveUp ?? "").trim();
+        turn.banner = { text: content.text, failure, stale };
+        return;
       }
+      this.flushHeldBanner(turn);
+      turn.answered = true;
+      this.push(turn, { type: "text", delta: content.text });
     }
     else if (kind === "agent_thought_chunk" && content?.type === "text" && content.text) {
       this.flushHeldBanner(turn);
@@ -631,6 +687,7 @@ export class AgyBridge {
   }
 
   private onCall(call: HeldCall): void {
+    this.replay = null; // a tool call is the turn's own work: any replay is over
     const turn = this.live;
     if (!turn || turn.ended) {
       call.answer({ content: [{ type: "text", text: "This Sova chat isn't in a reply right now." }], isError: true });
@@ -745,6 +802,28 @@ function noteModels(session: AcpSession, version: string | undefined): void {
  * (seen on agy 1.5.25 for Google's 429 RESOURCE_EXHAUSTED after its own retries). The error without the mark, or
  * null for ordinary text.
  */
+/** The text (or thinking) of a conversation's earlier assistant messages, joined in order: what a replay repeats. */
+function priorText(messages: AgyMessage[], kind: "text" | "thinking"): string {
+  let out = "";
+  for (const m of messages) {
+    if (m.role !== "assistant") continue;
+    for (const b of m.content) {
+      if (kind === "text" && b.type === "text") out += b.text;
+      else if (kind === "thinking" && b.type === "thinking") out += b.thinking;
+    }
+  }
+  return out;
+}
+
+/** What is left of `expected` once `chunk` is taken off its start (whitespace aside), or null if it doesn't continue it. */
+function replayed(expected: string, chunk: string): string | null {
+  const want = chunk.trim();
+  if (!want) return expected;
+  const at = expected.indexOf(want);
+  if (at < 0 || expected.slice(0, at).trim() !== "") return null;
+  return expected.slice(at + want.length);
+}
+
 /** A prompt's usage that counts no token at all (absent included). */
 function noTokens(usage: AcpPromptResult["usage"] | undefined): boolean {
   return !usage || Object.values(usage).every((v) => !v);

@@ -106,7 +106,9 @@ export async function pushedWithoutDrafts(git: Git, root: string, o: { branch: s
   const subtree = async (rev: string) => (await git(["rev-parse", "--verify", "-q", `${rev}:${dir}`], root)).stdout.trim();
   const [mine, theirs] = await Promise.all([subtree(o.head), subtree(o.base)]);
   const rb = await remoteBranch(git, root, o.branch, o.remote);
-  if ("why" in rb) return rb;
+  // A remote that can't be read is pushBranch's to refuse, in its own words (no remote, a hold), when the head's drafts
+  // are already the target's (every project without a spec): nothing would be made here anyway.
+  if ("why" in rb) return mine === theirs ? { sha: o.head } : rb;
   let earlier: string | null = null;
   let pushedForHead = false;
   if (rb.sha && rb.sha !== o.head && (await revParse(git, root, rb.sha)) && !(await isAncestor(git, root, rb.sha, o.head))) {

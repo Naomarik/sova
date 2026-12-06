@@ -141,6 +141,22 @@ describe("what a request or push publishes (publish.ts pushedWithoutDrafts)", ()
     assert.equal(sh(root, "rev-list", "--parents", "-n", "1", second.sha).split(" ").slice(1).join(" "), `${next} ${first.sha}`, "on top of the earlier push");
     assert.equal(tree(root, second.sha), tree(root, base));
   });
+
+  test("a branch whose drafts are the target's (every project without a spec) publishes its own head, whatever the remote: pushBranch then refuses in its own words", async () => {
+    const root = repo();
+    const base = commit(root, { "a.txt": "a\n" }, "base");
+    sh(root, "checkout", "-q", "-b", "feat");
+    const head = commit(root, { "b.txt": "b\n" }, "work");
+    const git = async (args: string[], cwd: string, opts?: { env?: NodeJS.ProcessEnv }) => {
+      const r = spawnSync("git", args, { cwd, encoding: "utf8", env: { ...ENV, ...opts?.env } });
+      return { code: r.status ?? 1, stdout: r.stdout, stderr: r.stderr };
+    };
+    // No remote at all, then one that can't be read: never this step's refusal ("origin can't be read"), which would
+    // replace pushBranch's "no remote named origin" or "held: …".
+    assert.deepEqual(await pushedWithoutDrafts(git, root, { branch: "feat", head, base }), { sha: head });
+    sh(root, "remote", "add", "origin", `${root}-missing.git`);
+    assert.deepEqual(await pushedWithoutDrafts(git, root, { branch: "feat", head, base }), { sha: head });
+  });
 });
 
 describe("the receipt store (a tracked draft.json's landing, outside the tree)", () => {

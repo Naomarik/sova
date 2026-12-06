@@ -506,6 +506,7 @@ try {
         const msg = host ? (host.querySelector(".message") ?? host.firstElementChild)?.getBoundingClientRect() : null;
         return {
           gap: Math.round(t.scrollHeight - t.scrollTop - t.clientHeight),
+          top: Math.round(t.scrollTop),
           pill: pill.hasAttribute("data-shown") ? pill.textContent : null,
           marked: msg ? { top: Math.round(msg.top - box.top), below: Math.round(msg.bottom - box.bottom), h: Math.round(msg.height) } : null,
         };
@@ -515,26 +516,35 @@ try {
     /** A tab whose chat sockets' server frames can be held (`gate.holding`) and let through later
         (`gate.release()`), so a switch back is caught between its rows and its chat's hello. */
     const heldPage = async () => {
-      const gate = { holding: false, held: [], sockets: 0 };
+      const gate = { holding: false, held: [], reads: [], sockets: 0 };
+      // The chat's frames first, then any file read held with them (it lands after the hello, as a slow one would).
       gate.release = () => {
         gate.holding = false;
         for (const send of gate.held.splice(0)) send();
+        for (const go of gate.reads.splice(0)) go();
       };
       const { ctx, page } = await newPage({
-        before: (ctx) =>
-          ctx.routeWebSocket(/\/ws\/chat/, (ws) => {
+        before: async (ctx) => {
+          await ctx.route(
+            (url) => url.pathname === "/api/transcript" && url.searchParams.get("tail") === "1",
+            (route) => (gate.holding ? gate.reads.push(() => void route.continue().catch(() => {})) : void route.continue().catch(() => {})),
+          );
+          await ctx.routeWebSocket(/\/ws\/chat/, (ws) => {
             gate.sockets++;
             const server = ws.connectToServer();
             ws.onMessage((m) => server.send(m));
             server.onMessage((m) => (gate.holding ? gate.held.push(() => ws.send(m)) : ws.send(m)));
             ws.onClose(() => server.close().catch(() => {}));
             server.onClose(() => ws.close().catch(() => {}));
-          }),
+          });
+        },
       });
       return { ctx, page, gate };
     };
-    /** A running chat (one fake turn done), shown, then left for another and come back to with its
-        chat's frames held: the rows kept from the visit show at the end, following, its hello held. */
+    /** A running chat (one fake turn done), shown, then left for another while it takes a turn of its
+        own, and come back to with its chat's frames and its file read held: the rows kept from the
+        visit show at the end, following; the hello, held, brings the turn's rows (past 1.5 s the
+        socket names no row, so its hello is the whole one, §chat.transcript/instant-open). */
     const connecting = async () => {
       const { ctx, page, gate } = await heldPage();
       const [mine, other] = [await liveSession(), await liveSession()];
@@ -549,6 +559,13 @@ try {
       await sleep(300);
       await openPath(page, other);
       await still(page);
+      // The turn while away: sent as a script would, its answer in the file before the reader comes back.
+      const answers = () => (readFileSync(mine, "utf8").match(/Fake answer from login/g) ?? []).length;
+      const was = answers();
+      const r = await fetch(`${BASE}/api/sessions/prompt`, { method: "POST", headers: { ...tokenHeaders(AGENT), "content-type": "application/json" }, body: JSON.stringify({ path: mine, text: "a turn while the reader is away" }) });
+      assert(r.ok, `the turn while away wasn't sent: ${r.status} ${await r.text()}`);
+      for (let k = 0; k < 225 && answers() <= was; k++) await sleep(200);
+      assert(answers() > was, "the turn while away never answered within 45 s");
       const sockets = gate.sockets;
       gate.holding = true;
       await openPath(page, mine);
@@ -579,7 +596,8 @@ try {
         const mutations = await page.evaluate(() => window.__mut);
         assert(mutations > 0, `the hello changed nothing in the transcript (${mutations} mutations): the check compared nothing`);
         assert(before.pill && Math.abs(before.gap - 40) <= 3, `a 40px scroll up didn't stop following: ${JSON.stringify({ before, afterHello: after, mutations })}`);
-        assert(after.pill && Math.abs(after.gap - before.gap) <= 1, `the hello moved the view (${mutations} mutations): ${JSON.stringify({ before, after })}`);
+        // The hello's rows land below the view: the view itself stays where the reader put it.
+        assert(after.pill && Math.abs(after.top - before.top) <= 1 && after.gap > before.gap, `the hello moved the view (${mutations} mutations): ${JSON.stringify({ before, after })}`);
       } finally {
         gate.release();
         await ctx.close();
@@ -589,6 +607,7 @@ try {
     await check(LIVE[4], async () => {
       const { ctx, page, gate } = await connecting();
       try {
+        const start = await view(page);
         for (let k = 0; k < 30; k++) {
           await page.mouse.wheel(0, -10);
           if (k === 4) gate.release();
@@ -598,7 +617,8 @@ try {
         const s = await view(page);
         const mutations = await page.evaluate(() => window.__mut);
         assert(mutations > 0, `the hello changed nothing in the transcript (${mutations} mutations): the check compared nothing`);
-        assert(s.pill && Math.abs(s.gap - 300) <= 5, `wanted 300px from the end with Jump to Latest: ${JSON.stringify(s)}`);
+        // 300px above where it started, the hello's rows landing below it, with Jump to Latest.
+        assert(s.pill && Math.abs(start.top - 300 - s.top) <= 5, `wanted 300px up from ${start.top} with Jump to Latest: ${JSON.stringify(s)}`);
       } finally {
         gate.release();
         await ctx.close();
@@ -681,7 +701,9 @@ try {
       await openPath(page, mine);
       await still(page);
       await sendText(page, `[fake-slow 120000] ${lines(8, "running")}`);
-      await sleep(1500);
+      // The turn running before the next message, so that one queues (a chat's start can be slow on a busy machine).
+      await page.waitForFunction(() => document.getElementById("transcript")?.textContent.includes("Working…"), null, { timeout: 45000 });
+      await sleep(300);
       await sendText(page, `QUEUED-MARK ${lines(6, "queued follow-up")}`);
       await sleep(1500);
       await toEnd(page);
@@ -712,7 +734,9 @@ try {
       await openPath(page, mine);
       await still(page);
       await sendText(page, `[fake-slow 3000] ${lines(10, "mid-turn")}`);
-      await sleep(1200);
+      // Left mid-turn: once the turn shows it runs (a chat's start can be slow on a busy machine); it ends while away.
+      await page.waitForFunction(() => document.getElementById("transcript")?.textContent.includes("Working…"), null, { timeout: 45000 });
+      await sleep(300);
       const before = await view(page);
       assert(before.gap < 2 && !before.pill, `before leaving: ${JSON.stringify(before)}`);
       await openPath(page, other);

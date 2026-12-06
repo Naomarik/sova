@@ -336,6 +336,10 @@ try {
       await page.waitForTimeout(100);
     }
     await page.waitForTimeout(1500);
+    // Back down to the end before leaving: a chat reopens where the reader stopped, and one left at its
+    // top would build every kept row in its first frame, with nothing left for the fill to build.
+    await page.locator("section.transcript").first().evaluate((t) => t.scrollTo(0, t.scrollHeight));
+    await page.waitForTimeout(1500);
     await away();
     // Back to the running chat, its hello held until the fill has built the kept rows to the top.
     await page.evaluate(() => (window.__jit.hold.on = true));

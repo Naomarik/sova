@@ -78,13 +78,14 @@ and each merge becomes a card.
 (AGENTS.md's worktree rule) and tracks it, so workers may start there. The dev watcher doesn't watch this directory: an edit reaches a running server only at
 its restart.
 
-- Slim tools fold (the setting is [modes](../../modes/overview.md)'s): at `session_start` a `fold` chat gets the
-  `worktree` tool again with `WORKTREE_FOLD_DESCRIPTION` and `worktreeParameters(true)`, the same guidelines and
-  execute; off registers it once, as today.
+- Slim tools ([modes](../../modes/overview.md) says who gets the flag): at `session_start` a `fold` chat (every main
+  chat Sova hosts) gets the `worktree` tool again with `WORKTREE_FOLD_DESCRIPTION` and `worktreeParameters(true)`, the
+  same guidelines and execute. Workers never load this extension, so they need no other form.
 
 ## When you change it, also update
 
-- The tool's description or a parameter: its fold form (`WORKTREE_FOLD_DESCRIPTION`, `worktreeParameters`) too.
+- The tool's description or a parameter: `WORKTREE_FOLD_DESCRIPTION` and `worktreeParameters`, the forms a main chat
+  reads.
 
 - The entry or the merge card's details: the README and Sova's readers in the same branch.
 - `git.ts`'s `reviewBase`, `mergedReviewBase` or `REVIEW_LIMITS`: show-changes' tests too

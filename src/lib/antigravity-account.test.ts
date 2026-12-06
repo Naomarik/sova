@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { AntigravityInfo, AntigravityUsageBucket } from "../../shared/antigravity";
-import { antigravityChip, antigravityFacts, antigravityLine, bucketLabel, bucketReset, checkedText, usageError, usageMeta, usedPct } from "./antigravity-account";
+import { antigravityChip, antigravityFacts, antigravityLine, bucketLabel, bucketReset, CHECK_REREAD_MS, checkButton, checkedText, usageError, usageMeta, usedPct } from "./antigravity-account";
 
 const NOW = Date.parse("2026-12-06T12:00:00Z");
 
@@ -50,4 +50,13 @@ test("the usage foot says when it was read and when agy is asked next; a failed 
   assert.equal(usageMeta({ ...info, usage: { groups: [] } }, NOW), null);
   assert.equal(usageError(info), null);
   assert.equal(usageError({ ...info, usage: { ...info.usage!, error: "agy isn't installed" } }), "Couldn't read usage: agy isn't installed.");
+});
+
+test("Check Again never sticks on Checking…: a reply that says a check runs is read again until it says it's done", () => {
+  const info = (checking: boolean): AntigravityInfo => ({ enabled: true, status: { state: "signed-in" }, usage: null, checking });
+  assert.deepEqual(checkButton(info(false), false), { label: "Check Again", checking: false, rereadInMs: null });
+  assert.deepEqual(checkButton(info(false), true), { label: "Checking…", checking: true, rereadInMs: null }, "this tab's own check: its reply ends it");
+  assert.deepEqual(checkButton(info(true), false), { label: "Checking…", checking: true, rereadInMs: CHECK_REREAD_MS }, "a check the server runs (the switch's, another tab's): read again soon");
+  assert.equal(checkButton(info(true), true).rereadInMs, null);
+  assert.equal(checkButton(undefined, false).label, "Check Again");
 });

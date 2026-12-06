@@ -3,7 +3,8 @@ import type { ModelPick } from "../../shared/powers";
 export { pickLabel } from "../lib/model-pick";
 import type { ThinkingLevel } from "../../shared/profiles";
 import { modelLabel, modelProvider } from "../lib/format";
-import { ensureModels, thinkingLevelsFor } from "../lib/models";
+import { ensureModels, modelNameFor, thinkingLevelsFor } from "../lib/models";
+import { providerLabel } from "../lib/model-picker";
 import { useHostScope } from "../lib/host-scope";
 import { pickWithModel } from "../lib/model-pick";
 import { usePaneId } from "../lib/pane-scope";
@@ -25,6 +26,8 @@ export interface FlyoutRow {
   meta?: string;
   /** A submenu row (the model panel). */
   chevron?: boolean;
+  /** It opens a panel even without a "›" (the locked Model row, which opens its reason). */
+  opens?: boolean;
   checked?: boolean;
   busy?: boolean;
   disabled: boolean;
@@ -53,9 +56,11 @@ export function modelPanelRows(o: { model: ModelControl; thinking: ThinkingContr
     role: "menuitem",
     icon: "worker",
     label: "Model",
-    value: modelLabel(ref) ?? "Choose model",
-    meta: ref ? modelProvider(ref) || undefined : undefined,
-    chevron: true,
+    value: modelLabel(ref) ?? modelNameFor(ref) ?? "Choose model",
+    meta: ref ? providerLabel(modelProvider(ref)) || undefined : undefined,
+    // A locked model (an Antigravity chat with messages) opens only its reason: no "›" promising a list.
+    chevron: !model.locked?.(),
+    opens: true,
     busy: !!pending,
     disabled: !!pending,
     title: pending ?? model.model() ?? "Choose model",

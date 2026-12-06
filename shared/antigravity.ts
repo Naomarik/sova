@@ -118,6 +118,10 @@ export function canSwitchModel(from: string | null | undefined, to: string, star
   return modelCapabilities(from).switchModel && modelCapabilities(to).switchModel;
 }
 
+/** A chat's model can't be changed now: it has messages and its model takes no switch (an Antigravity chat). Its
+    model row then opens no list to choose from, only the reason. */
+export const modelLocked = (ref: string | null | undefined, started: boolean): boolean => started && !modelCapabilities(ref).switchModel;
+
 /** Why an Overseer can't be set to an Antigravity model (Settings → Overseer, a project's overseer). */
 export const ANTIGRAVITY_OVERSEER_REFUSAL = "The Overseer doesn't run on Antigravity models. Pick another model.";
 

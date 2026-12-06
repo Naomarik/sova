@@ -1491,6 +1491,9 @@ export interface ModelInfo {
       independent of any session, so two models can be compared by it;
       ContextInfo.window cannot, because it describes one session's current model. */
   contextWindow?: number;
+  /** The provider's own display name for it, when that says more than its id: today only Antigravity's models, by
+      the names agy reports ("Gemini 4 Neon"). Absent everywhere else (Claude Code's names come from its catalog). */
+  name?: string;
 }
 
 // GET  /api/settings/models/check -> ModelCheckStatus (Settings → Models' line under Ollama Cloud)

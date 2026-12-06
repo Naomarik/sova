@@ -316,7 +316,7 @@ export function ComposerMenu(props: {
       id={paneId(`composer-flyout-${p.r.id}`)}
       tabindex={active() === p.index ? 0 : -1}
       aria-checked={p.r.role !== "menuitem" ? (p.r.checked ? "true" : "false") : undefined}
-      aria-haspopup={p.r.chevron ? "true" : undefined}
+      aria-haspopup={p.r.chevron || p.r.opens ? "true" : undefined}
       aria-disabled={p.r.disabled ? "true" : undefined}
       aria-busy={p.r.busy ? "true" : undefined}
       aria-describedby={p.r.describe ? paneId("composer-reason") : undefined}

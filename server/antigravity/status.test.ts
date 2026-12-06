@@ -130,3 +130,16 @@ test("the switch turning off drops the models at once; turning on asks agy", asy
   await checkAntigravity(); // joins the check the switch started
   assert.equal(s.calls.probe, 1);
 });
+
+test("Check Again's answer says the check is over: checking is false in the reply, and in every read after it", async () => {
+  stand();
+  const info = await checkAntigravity();
+  assert.equal(info.checking, false, "the reply the button keeps");
+  assert.equal(info.status?.state, "signed-in");
+  assert.equal(antigravityInfo().checking, false);
+  // A read made while the check runs says it runs; the check's own answer, once it's done, doesn't.
+  const running = checkAntigravity();
+  assert.equal(antigravityInfo().checking, true);
+  assert.equal((await running).checking, false);
+  assert.equal((await antigravityInfoChecked()).checking, false);
+});

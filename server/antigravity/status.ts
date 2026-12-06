@@ -113,10 +113,11 @@ export function checkAntigravity(): Promise<AntigravityInfo> {
     }
     if (status.state === "signed-in") await refreshAntigravityUsage();
   })()
-    .then(() => antigravityInfo())
+    // The check is over before its answer is read, so the answer says so (Check Again keeps it).
     .finally(() => {
       checking = null;
-    });
+    })
+    .then(() => antigravityInfo());
   return checking;
 }
 

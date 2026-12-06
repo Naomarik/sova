@@ -167,7 +167,7 @@ export async function claudeCodeModelCount(): Promise<number> {
  * models.json provider may omit it, and absent means unknown, not text-only.
  */
 export function toModelInfo(
-  m: { provider: string; id: string; reasoning?: boolean; thinkingLevelMap?: Record<string, string | null>; input?: ("text" | "image")[] },
+  m: { provider: string; id: string; name?: unknown; reasoning?: boolean; thinkingLevelMap?: Record<string, string | null>; input?: ("text" | "image")[] },
   /** The command-palette's favorites (`readFavorites` in model-favorites.ts). */
   isFavorite: (provider: string, id: string) => boolean,
   /** Tokens, from the cached resolver; null/undefined when neither source knows the model. */
@@ -183,6 +183,8 @@ export function toModelInfo(
   };
   if (Array.isArray(m.input)) info.input = m.input;
   if (typeof window === "number" && window > 0) info.contextWindow = window;
+  // Antigravity's models by agy's own names (§app.antigravity-provider/catalog); the ref stays agy's id.
+  if (m.provider === ANTIGRAVITY_PROVIDER && typeof m.name === "string" && m.name.trim() && m.name.trim() !== m.id) info.name = m.name.trim();
   return info;
 }
 

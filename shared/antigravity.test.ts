@@ -4,6 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  modelLocked,
   backgroundJobRefusal,
   canSwitchModel,
   forBackgroundJobs,
@@ -90,4 +91,11 @@ test("a chat's model switch: free before the first message; after it, never onto
       assert.equal(canSwitchModel(from, to, true), from === to || !touchesAgy, `started: ${from} → ${to}`);
     }
   }
+});
+
+test("a chat's model is locked once it has messages only on Antigravity: the model row then opens no list to choose from", () => {
+  assert.equal(modelLocked("antigravity-cli/gemini-4-neon", true), true);
+  assert.equal(modelLocked("antigravity-cli/gemini-4-neon", false), false, "before the first message any model may be picked");
+  assert.equal(modelLocked("claude-code-cli/claude-opus-5-5", true), false);
+  assert.equal(modelLocked(null, true), false);
 });

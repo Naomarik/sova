@@ -87,3 +87,11 @@ test("a provider that reuses Google's sign-in is never listed; Antigravity's own
     assert.equal(isOffered({ provider: "google", id: "gemini-2.5-pro" }, () => on), true, "an API-key provider is the user's own");
   }
 });
+
+test("an Antigravity model carries agy's own display name; no other provider's model gains a name here", () => {
+  const favorites = () => false;
+  assert.equal(toModelInfo({ provider: "antigravity-cli", id: "gemini-4-neon", name: "Gemini 4 Neon" }, favorites).name, "Gemini 4 Neon");
+  assert.equal(toModelInfo({ provider: "antigravity-cli", id: "claude-opus-5-5", name: "Claude Opus 5.5" }, favorites).ref, "antigravity-cli/claude-opus-5-5", "the ref is unchanged");
+  assert.ok(!("name" in toModelInfo({ provider: "antigravity-cli", id: "gemini-4-neon", name: "gemini-4-neon" }, favorites)), "a name that is only the id is left out");
+  assert.ok(!("name" in toModelInfo({ provider: "claude-code-cli", id: "claude-opus-5-5", name: "Opus 5.5" }, favorites)));
+});

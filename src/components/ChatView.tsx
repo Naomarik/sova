@@ -1,5 +1,5 @@
 import { archivedDropToast, archivedProjectOf, unarchivedProjectOf } from "../lib/drag-archive";
-import { ANTIGRAVITY_COMPACT_REFUSAL, ANTIGRAVITY_REWIND_REASON, ANTIGRAVITY_SWITCH_REASON, ANTIGRAVITY_SWITCHED_OFF, ANTIGRAVITY_SWITCHED_OFF_KEPT, canSwitchModel, isAntigravityRef, modelCapabilities } from "../../shared/antigravity";
+import { ANTIGRAVITY_COMPACT_REFUSAL, ANTIGRAVITY_REWIND_REASON, ANTIGRAVITY_SWITCH_REASON, ANTIGRAVITY_SWITCHED_OFF, ANTIGRAVITY_SWITCHED_OFF_KEPT, canSwitchModel, isAntigravityRef, modelCapabilities, modelLocked } from "../../shared/antigravity";
 import { antigravityEnabled } from "../lib/antigravity-switch";
 import { archiveSession } from "../lib/session-actions";
 import { createPressTracker, notePress, refocusAfterSend, type SendPress } from "../lib/input-mode";
@@ -2219,13 +2219,14 @@ export function ChatView(props: {
     pending: pendingModel,
     blocked: () => {
       // An Antigravity chat with messages keeps its model (shared/antigravity.ts): a switch would need a replay.
-      if (started() && !modelCapabilities(model()).switchModel) return { title: ANTIGRAVITY_SWITCH_REASON };
+      if (modelLocked(model(), started())) return { title: ANTIGRAVITY_SWITCH_REASON };
       if (live.running) return { title: "Model changes wait until this turn finishes.", body: "Stop or wait, then pick one." };
       const reason = blocked();
       return reason && !pendingModel() && reason.text !== ANTIGRAVITY_SWITCHED_OFF && reason.text !== ANTIGRAVITY_SWITCHED_OFF_KEPT ? { title: reason.text } : null;
     },
     choose: chooseModel,
     offers: (ref) => canSwitchModel(model(), ref, started()),
+    locked: () => modelLocked(model(), started()),
   };
   /** The login label's panel (§app.claude-logins/switch-login): the server keeps the waiting pick. */
   let loginRead = 0;

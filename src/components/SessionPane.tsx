@@ -316,7 +316,7 @@ function SessionTab(props: {
         onGroupsChanged={props.onGroupsChanged}
         gitChanged={props.insight.changed}
       />
-      <MemoryOutlineSection path={props.path} now={props.now} onClose={props.onClose} />
+      <MemoryOutlineSection path={props.path} now={props.now} onClose={props.onClose} model={props.summary?.chat?.model ?? props.summary?.model ?? null} />
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { createResource, createSignal, For, Show } from "solid-js";
+import { createEffect, createResource, createSignal, For, onCleanup, Show } from "solid-js";
 import { ANTIGRAVITY_PROVIDER, type AntigravityInfo } from "../../shared/antigravity";
 import { checkAntigravity, getAntigravity } from "../lib/api";
 import {
@@ -8,6 +8,7 @@ import {
   antigravityLine,
   bucketLabel,
   bucketReset,
+  checkButton,
   checkedText,
   usageError,
   usageMeta,
@@ -46,6 +47,14 @@ export function AntigravityAccountSection(props: { onInfo?: (info: AntigravityIn
   void loadModels().catch(() => {});
   const modelCount = () => (modelList() ?? []).filter((m) => m.provider === ANTIGRAVITY_PROVIDER).length;
 
+  // A check the server runs that this tab didn't start: read again until it's over (never stuck on Checking…).
+  createEffect(() => {
+    const wait = checkButton(loaded(), busy()).rereadInMs;
+    if (wait === null) return;
+    const timer = setTimeout(() => void refetch(), wait);
+    onCleanup(() => clearTimeout(timer));
+  });
+
   const check = async () => {
     setBusy(true);
     setError(null);
@@ -79,7 +88,8 @@ export function AntigravityAccountSection(props: { onInfo?: (info: AntigravityIn
         {(i) => {
           const chip = () => antigravityChip(i().status);
           const line = () => antigravityLine(i().status);
-          const checking = () => busy() || i().checking;
+          const button = () => checkButton(i(), busy());
+          const checking = () => button().checking;
           return (
             <>
               <ol class="accounts-logins">
@@ -103,7 +113,7 @@ export function AntigravityAccountSection(props: { onInfo?: (info: AntigravityIn
                   </span>
                   <div class="accounts-login-actions">
                     <button type="button" class="button button-sm" aria-busy={checking()} aria-disabled={checking()} onClick={() => !checking() && void check()}>
-                      {checking() ? "Checking…" : "Check Again"}
+                      {button().label}
                     </button>
                   </div>
                 </li>

@@ -95,3 +95,17 @@ export function usageError(info: AntigravityInfo): string | null {
   const e = info.usage?.error;
   return e ? `Couldn't read usage: ${e.replace(/[.\s]+$/, "")}.` : null;
 }
+
+/** How soon the tab reads again while the server says a check it didn't start is running. */
+export const CHECK_REREAD_MS = 2_000;
+
+/**
+ * Check Again's button. `busy`: this tab's own check is waiting for its reply, which ends it. The server's `checking`
+ * (a check the switch or another tab started) shows too, but is never kept: the tab reads again until it ends, so
+ * the button can't stay on "Checking…" after the check is over.
+ */
+export function checkButton(info: AntigravityInfo | undefined, busy: boolean): { label: "Check Again" | "Checking…"; checking: boolean; rereadInMs: number | null } {
+  const server = info?.checking === true;
+  const checking = busy || server;
+  return { label: checking ? "Checking…" : "Check Again", checking, rereadInMs: server && !busy ? CHECK_REREAD_MS : null };
+}

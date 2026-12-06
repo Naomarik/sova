@@ -133,7 +133,7 @@
 import { execFileSync } from "node:child_process";
 import { appendFileSync, chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, readlinkSync, realpathSync, rmSync, statSync, symlinkSync, unlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import {
   CRASH_RESUME_TEXT,
   KNOBS,
@@ -161,7 +161,7 @@ import {
   tokenOf,
   userBus,
 } from "./lib.mjs";
-import { alive, ancestors, cgroupOf, cmdOf, darwin, info, niceOf, tree, withEnv } from "./procs.mjs";
+import { alive, ancestors, cgroupDirOf, cgroupOf, cmdOf, darwin, info, niceOf, tree, withEnv } from "./procs.mjs";
 
 const argv = process.argv.slice(2);
 const opt = (name, fallback) => {
@@ -3806,8 +3806,7 @@ async function tj1() {
   const failed = await turn(a, `[call bash ${JSON.stringify({ command: `sleep 300 > ${f2} 2>&1 & false` })}]`);
   const unitProcs = () => {
     try {
-      const cg = readFileSync(`/proc/${chatPid(a.path)}/cgroup`, "utf8").trim().slice(3);
-      return readFileSync(join("/sys/fs/cgroup", cg, "cgroup.procs"), "utf8").split("\n").filter(Boolean).map((p) => {
+      return readFileSync(join(cgroupDirOf(chatPid(a.path)), "cgroup.procs"), "utf8").split("\n").filter(Boolean).map((p) => {
         let env = "";
         try {
           env = readFileSync(`/proc/${p}/environ`, "utf8").split("\0").find((l) => l.startsWith("SOVA_JOB_CALL=")) ?? "-";
@@ -3881,8 +3880,9 @@ async function tj2() {
   const over = await turn(a, `[call bash ${JSON.stringify({ command: `SOVA_TJ2=over sleep 300 > ${f1}.2 2>&1 &` })}]`);
   R.check(/already keeps 1 background jobs, so it wasn't kept/.test(fullText(over[0])), `tj2: past the limit the result says so (${fullText(over[0]).slice(-220)})`);
   R.check(jobsOf(a.path).length === 1, "tj2: no record for it");
-  const unit = readFileSync(`/proc/${chatPid(a.path)}/cgroup`, "utf8").trim().split("/").pop();
-  const overPid = Number(readFileSync(join("/sys/fs/cgroup", readFileSync(`/proc/${chatPid(a.path)}/cgroup`, "utf8").trim().slice(3), "cgroup.procs"), "utf8").split("\n").filter(Boolean).find((p) => { try { return readFileSync(`/proc/${p}/environ`, "utf8").includes("SOVA_TJ2=over"); } catch { return false; } }));
+  const unitDir = cgroupDirOf(chatPid(a.path));
+  const unit = basename(unitDir);
+  const overPid = Number(readFileSync(join(unitDir, "cgroup.procs"), "utf8").split("\n").filter(Boolean).find((p) => { try { return readFileSync(`/proc/${p}/environ`, "utf8").includes("SOVA_TJ2=over"); } catch { return false; } }));
   R.check(overPid > 0, "tj2: it stays in the chat's unit");
   // A crash: the chat's own process killed.
   const pid = chatPid(a.path);
@@ -4064,8 +4064,7 @@ async function tj5() {
     const pid = chatPid(w.path);
     if (!pid) return 0;
     try {
-      const cg = readFileSync(`/proc/${pid}/cgroup`, "utf8").trim().slice(3);
-      return Number(readFileSync(join("/sys/fs/cgroup", cg, "cgroup.procs"), "utf8").split("\n").filter(Boolean).find((p) => { try { return readFileSync(`/proc/${p}/environ`, "utf8").includes("SOVA_TJ5=inflight"); } catch { return false; } }) ?? 0);
+      return Number(readFileSync(join(cgroupDirOf(pid), "cgroup.procs"), "utf8").split("\n").filter(Boolean).find((p) => { try { return readFileSync(`/proc/${p}/environ`, "utf8").includes("SOVA_TJ5=inflight"); } catch { return false; } }) ?? 0);
     } catch {
       return 0;
     }

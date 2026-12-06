@@ -126,13 +126,7 @@
    "required": [
     "id"
    ],
-   "properties": {
-    "id": {
-     "type": "string",
-     "pattern": "^ag_\\d+$",
-     "description": "Exact worker ID (ag_NN)."
-    }
-   },
+   "properties": {},
    "additionalProperties": false
   }
  },
@@ -183,10 +177,6 @@
     "id"
    ],
    "properties": {
-    "id": {
-     "type": "string",
-     "minLength": 1
-    },
     "full": {
      "type": "boolean"
     },
@@ -214,10 +204,6 @@
     "message"
    ],
    "properties": {
-    "id": {
-     "type": "string",
-     "minLength": 1
-    },
     "message": {
      "type": "string",
      "minLength": 1
@@ -234,13 +220,17 @@
  },
  {
   "name": "agent_kill",
-  "description": "Stop one subagent, one run, or all live subagents. Waits for child termination.",
+  "description": "Stop subagents by id or a list of ids, one run, or all live subagents. Waits for child termination. Each listed id is reported (stopped, already finished, or unknown); an unknown id doesn't stop the others.",
   "parameters": {
    "type": "object",
    "properties": {
-    "id": {
-     "type": "string",
-     "minLength": 1
+    "ids": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1
+     },
+     "minItems": 1
     },
     "group": {
      "type": "string",
@@ -515,10 +505,6 @@
      "type": "string",
      "description": "where: the words, path or name; map: a namespace"
     },
-    "id": {
-     "type": "string",
-     "description": "A §id (toc, read, impact, map)"
-    },
     "dir": {
      "type": "string",
      "enum": [
@@ -558,33 +544,6 @@
    "required": [
     "op"
    ],
-   "additionalProperties": false
-  }
- },
- {
-  "name": "align",
-  "description": "@826a670b3a0e2ef3",
-  "parameters": {
-   "type": "object",
-   "required": [
-    "ops"
-   ],
-   "properties": {
-    "doc": {
-     "type": "string",
-     "minLength": 1,
-     "description": "The alignment to change, e.g. \"al_2\". Required while more than one alignment is open; omit for create, import, exempt and change_request.",
-     "pattern": "^al_[1-9][0-9]*$"
-    },
-    "ops": {
-     "type": "array",
-     "items": {
-      "anyOf": "@c5faef2ace036020"
-     },
-     "description": "Operations, applied in order. change_request, when given, comes before every other op; create or import comes next (else first) and appears once.",
-     "minItems": 1
-    }
-   },
    "additionalProperties": false
   }
  },

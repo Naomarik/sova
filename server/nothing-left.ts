@@ -304,7 +304,7 @@ export async function branchLeft(o: BranchQuestion): Promise<BranchLeft> {
       while (codeMemo.size > MAX_CODE_MEMO) codeMemo.delete(codeMemo.keys().next().value!);
     }
   }
-  const drafts = o.folder && existsSync(o.folder) ? ((await draftsLeft(o.folder, ancestorVia(git), o.proof ?? draftProofVia(git, o.target))) ?? []) : [];
+  const drafts = o.folder && existsSync(o.folder) ? ((await draftsLeft(o.folder, ancestorVia(git), o.proof ?? draftProofVia(git, o.target), () => o.target.name)) ?? []) : [];
   const codeOnly = answerOf(code);
   const whole = drafts.length ? "work" : codeOnly;
   return { whole, codeOnly, nothingLeft: whole === "nothing", code, drafts };

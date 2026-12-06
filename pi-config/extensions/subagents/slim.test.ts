@@ -68,7 +68,7 @@ const CASES: Record<string, unknown[]> = {
 	agent_wait: [{ ids: ["ag_1"], timeoutSeconds: "30" }, { timeoutSeconds: 9999 }, { ids: "ag_1" }],
 	agent_transcript: [{ id: "ag_1", offset: 10, limit: 100 }, { id: "ag_1", limit: 0 }],
 	agent_resume: [{ id: "ag_3" }, { id: "worker" }],
-	agent_kill: [{ all: true }, { group: "run_1", reason: "done" }],
+	agent_kill: [{ all: true }, { group: "run_1", reason: "done" }, { ids: ["ag_1", "ag_2"], reason: "done" }, { id: "ag_1", ids: ["ag_2"] }, { ids: [] }, { ids: "ag_1" }],
 	agent_models: [{ query: "deepseek", limit: 5 }, { limit: 500 }],
 	team_create: [
 		{ name: "t", objective: "o", members: [{ role: "builder", prompt: "build", kind: "Routine" }] },
@@ -177,7 +177,10 @@ test("fold: agent_ops and team_ops with an op; a guide op; bad calls answer with
 		const listed = await agent.execute("l", { op: "list" }, undefined, undefined, CTX);
 		assert.equal(listed.content[0].text, "No subagents have been spawned.");
 		assert.equal(listed.details.op, "list");
-		await assert.rejects(agent.execute("k", { op: "kill" }, undefined, undefined, CTX), (e: Error) => /Provide exactly one of id, group, or all:true/.test(e.message) && e.message.includes("## agent_ops kill"));
+		await assert.rejects(agent.execute("k", { op: "kill" }, undefined, undefined, CTX), (e: Error) => /Provide exactly one of id \(or ids\), group, or all:true/.test(e.message) && e.message.includes("## agent_ops kill"));
+		// kill takes wait's ids: the folded call validates, and runs the full tool (here no such workers exist).
+		assert.deepEqual(agent.prepareArguments({ op: "kill", ids: ["ag_1", "ag_2"] }), { op: "kill", ids: ["ag_1", "ag_2"] });
+		await assert.rejects(agent.execute("k", { op: "kill", ids: ["ag_1", "ag_2"] }, undefined, undefined, CTX), (e: Error) => /ag_1 — unknown: No such subagent: ag_1/.test(e.message) && /ag_2 — unknown: No such subagent: ag_2/.test(e.message) && !/has no field/.test(e.message));
 		// Smaller than today's 13 by far.
 		const size = JSON.stringify([declared(agent), declared(team)]).length;
 		assert.ok(size < 6000, `fold declares ${size} chars`);

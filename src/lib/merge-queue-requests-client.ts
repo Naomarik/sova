@@ -2,6 +2,7 @@
 // or this computer, clear this computer's override, publish a reviewed request (q10), and Update Local Main (q11).
 // Each bumps mergeChanged so the tab, the rows and the cards read the queue again.
 import type { LandHow } from "./merge-queue-requests";
+import type { ScanLevel } from "../../shared/merge-queue-settings";
 import { noteMergeChanged } from "./merge-queue-client";
 
 /** A refusal or a result, never a throw for a refusal the route answers with. */
@@ -38,6 +39,11 @@ export type LandHowSaved = { state?: "saved" | "waiting"; commit?: string; pushe
 
 export const saveLandHow = (project: string, how: LandHow, where: "project" | "computer") => call<LandHowSaved>(`${P(project)}/land-how`, "PUT", { how, where, confirm: true });
 export const clearLandHowOverride = (project: string) => call(`${P(project)}/land-how/override`, "DELETE");
+/** Scan for private names and secrets: one of its three levels, on this computer or in the project file (one commit on
+    the target, or waiting as the settings save does); Clear Override drops this computer's choice. The user's own click
+    only: the server refuses every other caller. */
+export const saveScan = (project: string, level: ScanLevel, where: "project" | "computer") => call<{ state?: "saved" | "waiting" | "requested" | "pushed"; commit?: string; release?: string }>(`${P(project)}/scan`, "PUT", { level, where });
+export const clearScanOverride = (project: string) => call(`${P(project)}/scan/override`, "DELETE");
 export const updateLocalMain = (project: string) => call<{ kind?: "updated" | "current"; head?: string }>(`${P(project)}/update-local-main`, "POST", {});
 export const publishRequest = (entry: string, text: { title: string; body: string; draft: boolean }) =>
   call(`/api/merge-queue/entries/${encodeURIComponent(entry)}/publish`, "POST", text);

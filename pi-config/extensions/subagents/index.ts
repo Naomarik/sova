@@ -2008,6 +2008,63 @@ export function registerSubagents(
 		}
 	};
 	/**
+	 * agent_kill by id or ids: each named worker is stopped as a single-id kill stops it, and reported (stopped,
+	 * already finished, not running (restored), unknown, or failed to stop). One that can't be found or stopped never
+	 * stops the others; the call fails only when none was stopped or found already finished, naming each with its
+	 * reason (a lone failure: its own error, as before).
+	 */
+	const killByIds = async (ids: readonly string[], reason: string) => {
+		const message = (error: unknown) => (error instanceof Error ? error.message : String(error)).trim();
+		const found: Worker[] = [];
+		const unknown: { id: string; error: string }[] = [];
+		const unknownErrors: unknown[] = [];
+		for (const id of ids) {
+			try {
+				const a = findAgent(id);
+				if (!found.includes(a)) found.push(a);
+			} catch (error) {
+				unknown.push({ id, error: message(error) });
+				unknownErrors.push(error);
+			}
+		}
+		// Nothing stopped or found already finished: the call failed, each named with its reason.
+		const fail = (failed: { id: string; error: string }[], failedErrors: unknown[]): never => {
+			const lone = [...failedErrors, ...unknownErrors];
+			if (lone.length === 1) throw lone[0] instanceof Error ? lone[0] : new Error(message(lone[0]));
+			if (!lone.length) throw new Error("No subagent named: give id or a non-empty ids.");
+			throw new Error([...failed.map((f) => `${f.id} — failed to stop: ${f.error}`), ...unknown.map((u) => `${u.id} — unknown: ${u.error}`)].join("\n"));
+		};
+		if (!found.length) fail([], []);
+		const finished = found.filter((a) => a.isFinished());
+		const targets = found.filter((a) => !a.isFinished());
+		const outcomes = await Promise.allSettled(targets.map((a) => killWorker(a, reason, "parent")));
+		const failed: { id: string; error: string }[] = [];
+		const failedErrors: unknown[] = [];
+		const killed: Worker[] = [];
+		targets.forEach((a, i) => {
+			const o = outcomes[i]!;
+			if (o.status === "fulfilled") killed.push(a);
+			else { failed.push({ id: a.id, error: message(o.reason) }); failedErrors.push(o.reason); }
+		});
+		refresh();
+		if (!killed.length && !finished.length) fail(failed, failedErrors);
+		return result(
+			[
+				...killed.map((a) => `${a.id} (${a.name}) — ${a.status}`),
+				// A restored worker has no process but isn't over (it can be resumed): not running, not finished.
+				...finished.map((a) => `${a.id} (${a.name}) — ${a.status === "restored" ? "not running (restored)" : `already finished (${a.status})`}`),
+				...failed.map((f) => `${f.id} — failed to stop: ${f.error}`),
+				...unknown.map((u) => `${u.id} — unknown: ${u.error}`),
+			].join("\n"),
+			{
+				killed: killed.map((a) => a.id),
+				...(finished.length ? { alreadyFinished: finished.map((a) => a.id) } : {}),
+				...(failed.length ? { failed } : {}),
+				...(unknown.length ? { unknown } : {}),
+			},
+		);
+	};
+	/**
 	 * Release a member's team seat: persist the eject op first, then mark it. The one
 	 * path for every eject; `source` records who asked.
 	 */
@@ -3998,26 +4055,28 @@ export function registerSubagents(
 	registerFamilyTool({
 		name: "agent_kill",
 		label: "Kill Subagent",
-		description: "Stop one subagent, one run, or all live subagents. Waits for child termination.",
+		description:
+			"Stop subagents by id or a list of ids, one run, or all live subagents. Waits for child termination. Each listed id is reported (stopped, already finished, or unknown); an unknown id doesn't stop the others.",
 		parameters: Type.Object({
 			id: Type.Optional(Nonempty),
+			ids: Type.Optional(Type.Array(Nonempty, { minItems: 1 })),
 			group: Type.Optional(Nonempty),
 			all: Type.Optional(Type.Boolean()),
 			reason: Type.Optional(Type.String()),
 		}),
 		async execute(_id, params, _signal, _update, ctx) {
 			context(ctx);
-			if ([Boolean(params.id), Boolean(params.group), params.all === true].filter(Boolean).length !== 1)
-				throw new Error("Provide exactly one of id, group, or all:true.");
+			const byId = params.id !== undefined || params.ids !== undefined;
+			if ([byId, Boolean(params.group), params.all === true].filter(Boolean).length !== 1)
+				throw new Error("Provide exactly one of id (or ids), group, or all:true.");
+			const reason = params.reason ?? "stopped by the main agent";
+			// id and ids name workers alike: merged, each named once.
+			if (byId) return killByIds([...new Set([...(params.id !== undefined ? [params.id] : []), ...(params.ids ?? [])])], reason);
 			// Only published workers are targets. Unpublished rollback workers (IDs
 			// never returned by a failed agent_spawn) already have termination in
 			// progress; they are reported, not listed, and shutdown still owns them.
-			const targets = params.id
-				? [findAgent(params.id)]
-				: params.group
-					? [...findGroup(params.group).agents]
-					: agents.filter((a) => !a.isFinished());
-			await Promise.all(targets.map((a) => killWorker(a, params.reason ?? "stopped by the main agent", "parent")));
+			const targets = params.group ? [...findGroup(params.group).agents] : agents.filter((a) => !a.isFinished());
+			await Promise.all(targets.map((a) => killWorker(a, reason, "parent")));
 			refresh();
 			const rollbackPending = [...rollingBack].filter((a) => !a.isFinished()).length;
 			return result(

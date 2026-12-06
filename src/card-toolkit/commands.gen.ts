@@ -195,6 +195,8 @@ export type CommandId =
   | "project.merge-queue.request.publish"
   | "project.merge-queue.land-how.set"
   | "project.merge-queue.land-how.clear"
+  | "project.merge-queue.scan.set"
+  | "project.merge-queue.scan.clear"
   | "project.merge-queue.branch-summary.retry"
   | "project.merge-queue.landing-summary"
   | "project.merge-queue.run-logs"
@@ -4394,6 +4396,20 @@ export interface CommandParams {
     /** The project's id */
     "project": string;
   };
+  /** How much the queue scans before anything is pushed or published (names and secrets, secrets only, or off), on this computer or in the project's file. Only the user's own click on the page passes. (changes something; needs the card's owner trusted) */
+  "project.merge-queue.scan.set": {
+    /** The project's id */
+    "project": string;
+    /** "names-and-secrets", "secrets-only" or "off" */
+    "level": string;
+    /** "computer" (this computer only) or "project" (the project's file) */
+    "where": string;
+  };
+  /** Drop this computer's choice for the private names and secrets scan, so the project file's (or names and secrets) applies. (changes something; needs the card's owner trusted) */
+  "project.merge-queue.scan.clear": {
+    /** The project's id */
+    "project": string;
+  };
   /** Write a branch's summary again after it failed, for the same commit; refused for a summary that worked. (changes something; needs the card's owner trusted) */
   "project.merge-queue.branch-summary.retry": {
     /** The project's id */
@@ -5384,6 +5400,8 @@ export const COMMAND_EFFECTS: Record<CommandId, "looks" | "changes"> = {
   "project.merge-queue.request.publish": "changes",
   "project.merge-queue.land-how.set": "changes",
   "project.merge-queue.land-how.clear": "changes",
+  "project.merge-queue.scan.set": "changes",
+  "project.merge-queue.scan.clear": "changes",
   "project.merge-queue.branch-summary.retry": "changes",
   "project.merge-queue.landing-summary": "looks",
   "project.merge-queue.run-logs": "looks",

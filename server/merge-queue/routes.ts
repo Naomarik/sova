@@ -8,6 +8,7 @@ import { MergeFailure, type MergeQueues, type ProjectQueue } from "./queue";
 import { registerLiveMergeSettingsRoutes } from "./settings-routes";
 import { registerLiveMergeSwitchRoutes } from "./switch-routes";
 import { registerLiveMergeLandingRoutes } from "./routes-landing";
+import { registerLiveMergeScanRoutes } from "./scan-routes";
 import { registerLiveMergeKnownRoutes } from "./routes-known";
 import { registerLiveRunLogsRoutes } from "./run-logs-routes";
 import { registerLiveSetupMapRoutes } from "./setup-map";
@@ -754,6 +755,7 @@ export function registerMergeCardRoutes(app: import("hono").Hono): void {
   registerLiveMergeSwitchRoutes(app);
   // How a branch lands (al_3): Update Local Main, a request's Publish, How it lands (routes-landing.ts).
   registerLiveMergeLandingRoutes(app);
+  registerLiveMergeScanRoutes(app);
   // The merge thread's Run Logs chip: the run folders' size and Clean Logs (run-logs-routes.ts).
   registerLiveRunLogsRoutes(app);
   // The queue screen's Setup, Proposal and Setup history views: the setup in force and the Setup chat's, live (setup-map.ts).

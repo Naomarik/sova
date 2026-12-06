@@ -7,6 +7,8 @@
  * rename, copy, type, binary, add or delete change. Anything else is read as "behaviour differs": the user decides.
  */
 import { gitProc } from "./copy";
+import { draftsNeutral } from "./drafts-out";
+import { isDraftPath, nonDraftConflicts } from "../../pi-config/extensions/worktrees/own-drafts.ts";
 
 export interface Sanity {
   ok: boolean;
@@ -66,9 +68,17 @@ export async function sanityCheck(root: string, o: { base: string; commit: strin
   const [p1, p2] = ps as [string, string];
   if (p2 !== (await full(o.commit))) return no(`its second parent is ${p2.slice(0, 12)}, not the approved commit ${o.commit.slice(0, 12)}`);
   if ((await gitProc(root, ["merge-base", "--is-ancestor", p1, o.base])).code !== 0) return no(`its first parent ${p1.slice(0, 12)} isn't on the target`);
-  const re = await conflictsBetween(root, p1, p2, o.timeoutMs);
+  // Remerged as the queue merges (drafts-out.ts): the branch's draft edits set aside, and draft paths are never the
+  // resolution's to answer for (the queue keeps the target's drafts itself).
+  let stand: string;
+  try {
+    stand = await draftsNeutral((args, cwd, env) => gitProc(cwd, args, env ? { env } : {}), root, { base: p1, commit: p2 });
+  } catch (err) {
+    return no(err instanceof Error ? err.message : String(err));
+  }
+  const re = await conflictsBetween(root, p1, stand, o.timeoutMs);
   if ("error" in re) return no(re.error);
-  const files = re.files;
+  const files = nonDraftConflicts(re.files);
   if (!files.length) return no("its parents merge without a conflict: there is nothing to resolve", files);
   const raw = await gitProc(root, ["diff", "--raw", "-M", "-C", "--no-ext-diff", re.tree, `${o.resolution}^{tree}`]);
   if (raw.code !== 0) return no(`git diff failed: ${raw.out.trim().split("\n")[0]}`, files);
@@ -77,6 +87,7 @@ export async function sanityCheck(root: string, o: { base: string; commit: strin
     const [meta, ...paths] = line.split("\t");
     const [om, nm, , , status] = meta!.slice(1).split(/\s+/);
     const path = paths.join("\t");
+    if (paths.every(isDraftPath)) continue;
     if (!status!.startsWith("M")) return no(`it ${({ A: "adds", D: "deletes", R: "renames", C: "copies", T: "changes the type of" } as Record<string, string>)[status![0]!] ?? "changes"} ${paths.join(" → ")}`, files);
     if (om !== nm) return no(`it changes the mode of ${path}`, files);
     if (!files.includes(path)) return no(`it changes ${path}, which didn't conflict`, files);

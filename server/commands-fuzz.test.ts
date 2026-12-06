@@ -340,6 +340,8 @@ const VALIDATE_ONLY: Record<string, string> = {
   "project.merge-queue.fix.new-chat": "a valid call needs a started queue with a failure holding a branch up, and starts a coding chat, which the unit tier's app doesn't start",
   "project.merge-queue.land-how.set": "a valid call needs the server's merge queue started on a git project, which the unit tier's app doesn't start",
   "project.merge-queue.land-how.clear": "a valid call needs the server's merge queue started on a git project, which the unit tier's app doesn't start",
+  "project.merge-queue.scan.set": "a valid call needs the server's merge queue started on a git project, which the unit tier's app doesn't start",
+  "project.merge-queue.scan.clear": "a valid call needs the server's merge queue started on a git project, which the unit tier's app doesn't start",
   "project.merge-queue.branch-summary.retry": "a valid call needs the server's merge queue started with a branch whose summary failed, which the unit tier's app doesn't start",
   // The merge thread's Run Logs chip reads and cleans a started queue's run folders (server/merge-queue/run-logs.test.ts).
   "project.merge-queue.run-logs": "a valid call needs the server's merge queue started on a git project, which the unit tier's app doesn't start",

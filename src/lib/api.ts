@@ -107,7 +107,7 @@ import type {
 import type { MeshFrontDoor, MeshLocalSettings } from "../../shared/mesh-local";
 import { REACH_PATH, type LinkReachAnswer, type LinkReachBody } from "../../shared/link-reach";
 import { WIRE_PARAM, type ClaudeCatalogInfo, type ChatProfileState, type ProfileSwitchResult, type ShellOutputPage, type ModelCheckStatus, type ProviderKeyRow, type ProviderKeysInfo, type ProviderKeyWrite } from "../../shared/protocol";
-import { LIST_VERSION_HEADER, parseListVersion } from "./summary-diff";
+import { ARCHIVED_COUNT_HEADER, ARCHIVED_GLANCE_HEADER, LIST_VERSION_HEADER, parseListVersion } from "./summary-diff";
 import { withLabels } from "./labels-ask";
 import type { ShellDraftMode } from "./draft-save";
 import type { LanPairingAdd, LanRelayPut, LanStatus } from "../../shared/mesh-lan";
@@ -259,11 +259,85 @@ export const unpairChats = (pairing: string) =>
 /** Resume a paused pairing (both directions): their note counts go back to 0. */
 export const resumePairing = (pairing: string) =>
   request<{ pair: PairView }>("/api/sessions/pairs/resume", { method: "POST", body: JSON.stringify({ pairing }) });
-/** The list and the feed version it is at (`X-Sova-List-Version`; null from a server without it). */
-export const listSessionsVersioned = async () => {
-  const { body, headers } = await requestWithHeaders<SessionSummary[]>(withLabels("/api/sessions"));
-  return { rows: body, at: parseListVersion(headers.get(LIST_VERSION_HEADER)) };
-};
+/** One of App's list reads (lib/list-reads): what it asks for, and its abort and progress. */
+export interface SessionListRead {
+  /** "open": only the rows `inOpenScope` keeps (the page's first read, until something needs the
+      archived ones); "all": every row. */
+  scope: "open" | "all";
+  /** This page already holds a list: the server may answer from the list it holds. */
+  again: boolean;
+  signal: AbortSignal;
+  /** Called on the headers and on each chunk of the body, with the bytes received so far. */
+  progress(bytes: number): void;
+}
+
+/** What a list read answered: its rows, the feed version, and (scope "open") how many rows the Archive
+    counts that it left out, or null from a server that sends every row whatever the scope; `glance`: the
+    main threads and folders it left out (lib/summary-diff `archivedGlance`), null when not said. */
+export interface SessionListAnswer {
+  rows: SessionSummary[];
+  at: { epoch: string; version: number } | null;
+  heldBack: number | null;
+  glance: [number, number] | null;
+}
+
+/** GET /api/sessions for App's list, read chunk by chunk so a slow link's progress shows (a hung
+    read is told from a slow one by bytes arriving, not by time). An abort rejects with its own
+    `AbortError`, never "not reachable". */
+export async function readSessionList(r: SessionListRead): Promise<SessionListAnswer> {
+  const q = new URLSearchParams();
+  if (r.scope === "open") q.set("scope", "open");
+  if (r.again) q.set("again", "1");
+  const qs = q.toString();
+  const url = withLabels("/api/sessions");
+  let res: Response;
+  try {
+    res = await fetch(qs ? `${url}${url.includes("?") ? "&" : "?"}${qs}` : url, { signal: r.signal });
+  } catch (err) {
+    if (r.signal.aborted) throw err;
+    throw new ApiError("The Sova server isn't reachable.", 0);
+  }
+  r.progress(0);
+  if (!res.ok) {
+    let message = `${res.status} ${res.statusText}`;
+    let parsed: unknown;
+    try {
+      parsed = await res.json();
+      const body = parsed as { error?: unknown };
+      if (typeof body.error === "string") message = body.error;
+    } catch {
+      // Non-JSON error body: keep the status line.
+    }
+    // The gate refused this browser: show the unlock screen (or reload once, if it asked).
+    if (res.status === 401) onUnauthorized(parsed);
+    throw new ApiError(message, res.status, parsed);
+  }
+  onAuthorized();
+  let text: string;
+  const reader = res.body?.getReader();
+  if (!reader) text = await res.text();
+  else {
+    const decoder = new TextDecoder();
+    const parts: string[] = [];
+    let received = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      received += value.byteLength;
+      r.progress(received);
+      parts.push(decoder.decode(value, { stream: true }));
+    }
+    parts.push(decoder.decode());
+    text = parts.join("");
+  }
+  r.signal.throwIfAborted();
+  const rows = JSON.parse(text) as SessionSummary[];
+  const held = res.headers.get(ARCHIVED_COUNT_HEADER);
+  const heldBack = r.scope === "open" && held !== null && /^\d+$/.test(held) ? Number(held) : null;
+  const g = heldBack === null ? null : /^(\d+),(\d+)$/.exec(res.headers.get(ARCHIVED_GLANCE_HEADER) ?? "");
+  const glance: [number, number] | null = g ? [Number(g[1]), Number(g[2])] : null;
+  return { rows, at: parseListVersion(res.headers.get(LIST_VERSION_HEADER)), heldBack, glance };
+}
 /** The sessions folder and home folder of this host, or of the peer `host`. */
 export const sessionsDir = (host?: string | null) => request<SessionsDirInfo>(hostUrl(host, "/api/sessions/dir"));
 

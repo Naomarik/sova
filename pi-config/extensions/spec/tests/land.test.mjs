@@ -312,6 +312,117 @@ for (const layout of [1, 2]) {
     assert.ok(e.verification.includes("the user decided 60 in alignment al_9"), `agree's text stands as the note: ${e.verification}`);
   });
 
+  test(`${L} a landed draft edited afterwards lands again: what current says as the draft wrote it is the draft's own, never a clash with itself`, () => {
+    const { root } = project(layout, ["feat"]);
+    const id = featureDraft(root, layout, "feat");
+    git(root, "add", "-A"); git(root, "commit", "-q", "--allow-empty", "-m", "code");
+    assert.equal(land(root, "HEAD", "--write").exit, 0);
+    // Another promise moves on current meanwhile, in another file: not the draft's, and it never clashes.
+    put(root, ".sova/spec/claims/a/top.md", "# §a/top\n\nThe top does X, and Y.\n");
+    git(root, "add", "-A"); git(root, "commit", "-q", "-m", "landed, and top moved");
+    assert.equal(land(root, "HEAD").nothingToLand, true, "unchanged since it landed: nothing to land");
+
+    put(join(root, D("feat")), `claims/${areaPathOf(id)}.md`, `# ${id}\n\nThe feat feature now does two things.\n`);
+    note(root, "feat", id, "checked the second thing");
+    put(root, "lib/feat.txt", "feat v2\n");
+    git(root, "add", "-A"); git(root, "commit", "-q", "-m", "feat: a second thing");
+    const w = land(root, "HEAD", "--write");
+    assert.equal(w.exit, 0, JSON.stringify(w.findings));
+    assert.deepEqual(w.drafts.map((d) => [d.name, d.changed]), [["feat", [id]]], "the edit lands as a change");
+    assert.match(read(root, `.sova/spec/claims/${areaPathOf(id)}.md`), /now does two things/);
+    assert.match(read(root, ".sova/spec/claims/a/top.md"), /and Y/, "current's own change kept");
+    assert.deepEqual(pendingOf(root, "feat"), []);
+  });
+
+  test(`${L} a landed draft edited afterwards lands again when another landing changed a different § of the same claim file (per §, not per file)`, () => {
+    const { root } = project(layout, ["feat"]);
+    const id = featureDraft(root, layout, "feat"), other = "§b.feat/other", file = `.sova/spec/claims/${areaPathOf(id)}.md`;
+    assert.equal(areaPathOf(other), areaPathOf(id), "both in one claim file");
+    const rec = (code) => ({ kind: "behavior", authority: "accepted", requires: [], code: [code] });
+    git(root, "add", "-A"); git(root, "commit", "-q", "--allow-empty", "-m", "code");
+    const first = land(root, "HEAD", "--write");
+    assert.equal(first.exit, 0, JSON.stringify(first.findings));
+    // Another landing adds a promise to the same claim file, after the draft's.
+    if (layout === 1) {
+      const m = JSON.parse(read(root, ".sova/spec/manifest.json"));
+      m.claims[other] = rec("lib/top.txt");
+      put(root, ".sova/spec/manifest.json", JSON.stringify(m, null, 2) + "\n");
+    } else {
+      const rel = `.sova/spec/claims/${areaPathOf(other)}.json`;
+      const recs = { ...JSON.parse(read(root, rel)), [other]: rec("lib/top.txt") };
+      put(root, rel, JSON.stringify(Object.fromEntries(Object.keys(recs).sort(byCodePoint).map((k) => [k, recs[k]])), null, 2) + "\n");
+    }
+    put(root, file, `${read(root, file)}\n## ${other}\n\nThe other promise, from another landing.\n`);
+    git(root, "add", "-A"); git(root, "commit", "-q", "-m", "landed, and another landing added to the same file");
+    const again = land(root, "HEAD");
+    assert.equal(again.nothingToLand, true, `unchanged since it landed: nothing to land: ${JSON.stringify(again)}`);
+
+    setRecord(root, "feat", layout, id, rec("lib/feat.txt"), `# ${id}\n\nThe feat feature now does two things.\n`);
+    note(root, "feat", id, "checked the second thing");
+    put(root, "lib/feat.txt", "feat v2\n");
+    git(root, "add", "-A"); git(root, "commit", "-q", "-m", "feat: a second thing");
+    const w = land(root, "HEAD", "--write");
+    assert.equal(w.exit, 0, JSON.stringify(w.findings));
+    assert.deepEqual(w.drafts.map((d) => [d.name, d.changed]), [["feat", [id]]], "the edit lands as a change");
+    assert.match(read(root, file), /now does two things/);
+    assert.match(read(root, file), /The other promise, from another landing/, "the other landing's § kept");
+    assert.deepEqual(pendingOf(root, "feat"), []);
+  });
+
+  test(`${L} drafts and status: a draft the merge queue landed (its receipt in the worktree's store or draft.json), unchanged since, reads promoted; edited, pending again`, () => {
+    const { root } = project(layout, ["feat", "loose"]);
+    const id = featureDraft(root, layout, "feat");
+    featureDraft(root, layout, "loose");
+    git(root, "add", "-A"); git(root, "commit", "-q", "--allow-empty", "-m", "code");
+    const stateOf = (name) => run(root, "drafts").drafts.find((x) => x.name === name);
+    assert.deepEqual(stateOf("feat").pending, [id], "the branch folder's own spec never got the landing's docs");
+    const hashOf = (name) => land(root, "HEAD", "--draft", name).draftsHash;
+    const receipt = (name) => ({ commit: "a".repeat(40), target: "main", hash: hashOf(name), at: "2026-12-06T00:00:00Z", by: "merge-queue mr_1" });
+    const store = join(git(root, "rev-parse", "--absolute-git-dir"), "sova", "landed-drafts.json");
+    mkdirSync(dirname(store), { recursive: true });
+    writeFileSync(store, JSON.stringify({ drafts: { feat: { landed: receipt("feat") } } }));
+    const dj = draftJson(root, "loose");
+    writeFileSync(join(root, ".sova/spec/drafts/loose/draft.json"), JSON.stringify({ ...dj, landed: receipt("loose") }, null, 2) + "\n");
+    for (const name of ["feat", "loose"]) {
+      const row = stateOf(name);
+      assert.deepEqual([row.state, row.pending, row.official], ["promoted", [], true], `${name}: ${JSON.stringify(row)}`);
+      assert.ok(row.reasons.some((r) => r.startsWith("landed on main at aaaaaaaaaaaa")), JSON.stringify(row.reasons));
+    }
+    const st = run(root, "status", "feat");
+    assert.deepEqual([st.ids.map((i) => i.current), st.landed], [["already-current"], { target: "main", commit: "a".repeat(40) }], "status reads it as drafts does");
+    put(join(root, D("feat")), `claims/${areaPathOf(id)}.md`, `# ${id}\n\nThe feat feature now does two things.\n`);
+    assert.deepEqual(stateOf("feat").pending, [id], "edited after landing: pending again");
+    assert.deepEqual([run(root, "status", "feat").ids.map((i) => i.current), run(root, "status", "feat").landed], [["pending"], undefined]);
+    assert.notEqual(run(root, "prune", "--official", "--write").exit, 2);
+    assert.ok(existsSync(join(root, D("loose"))) && existsSync(join(root, D("feat"))), "prune --official never deletes a draft only a receipt calls landed");
+  });
+
+  test(`${L} --draft NAME lands only the named drafts: another draft, even one that doesn't fit, is neither read nor written`, () => {
+    const { root } = project(layout, ["own", "old"]);
+    const own = featureDraft(root, layout, "own");
+    featureDraft(root, layout, "old", { withNote: false }); // would refuse the landing: verification-missing
+    git(root, "add", "-A"); git(root, "commit", "-q", "--allow-empty", "-m", "code");
+    assert.ok(codes(land(root, "HEAD")).includes("verification-missing"), "every draft: the unfit one refuses it");
+    const oldBefore = read(root, ".sova/spec/drafts/old/draft.json");
+
+    const pv = land(root, "HEAD", "--draft", "own");
+    assert.equal(pv.exit, 0, JSON.stringify(pv.findings));
+    assert.deepEqual(pv.drafts.map((d) => d.name), ["own"]);
+    const w = land(root, "HEAD", "--draft", "own", "--write");
+    assert.equal(w.exit, 0, JSON.stringify(w.findings));
+    assert.equal(w.written, true);
+    assert.deepEqual(pendingOf(root, "own"), []);
+    assert.deepEqual(pendingOf(root, "old"), ["§b/old"], "the other draft stays pending");
+    assert.equal(read(root, ".sova/spec/drafts/old/draft.json"), oldBefore, "its draft.json untouched");
+    assert.ok(w.paths.some((p) => p.endsWith(`claims/${areaPathOf(own)}.md`)) && !w.paths.some((p) => read(root, p).includes("§b/old")), "only the named draft's promises are written");
+    assert.equal(land(root, "HEAD", "--draft", "own", "--write").nothingToLand, true, "again: nothing to land");
+
+    const missing = land(root, "HEAD", "--draft", "own", "--draft", "nope");
+    assert.deepEqual([missing.exit, codes(missing)], [1, ["draft-missing"]], "a named draft that isn't there refuses");
+    assert.equal(land(root, "HEAD", "--draft", "Bad Name").exit, 2, "a bad name is a usage error");
+    assert.equal(run(root, "land", "own", "--commit", "HEAD", "--by", "b", "--verification", "v").exit, 2, "a positional NAME still is");
+  });
+
   test(`${L} draftsHash: sha256 over the sorted '<draft>/<path under spec/> <sha256>' lines; draft.json is not in it; null with no draft`, () => {
     const { root } = project(layout, ["feat"]);
     git(root, "add", "-A"); git(root, "commit", "-q", "--allow-empty", "-m", "code");

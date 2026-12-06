@@ -90,7 +90,8 @@ approval, when:
   raises it to the user (§app.merge-queue/needs-user); a "Needs you" it can't overrule.
 - **the queue paused.**
 - **the queue has nothing left to check** (§app.merge-queue/empty).
-- **a project that pushes has no private names** (§chat.merge-queue/names-interview).
+- **a project that pushes has no private names**, while its scan matches names
+  (§chat.merge-queue/names-interview).
 
 A replaced thread keeps its merge verbs for an hour, to finish its turn (one replaced by Start Fresh
 doesn't, §chat.merge-queue/thread-life). A new thread's title is "Merge thread · {project folder} ·
@@ -147,7 +148,9 @@ grants no session powers, and the Overseer can't start it.
 
 ## §chat.merge-queue/names-interview — The names interview
 
-When a project that pushes has no private names yet, Sova holds its pushes
+When a project that pushes has no private names yet, and its scan for private names and secrets is
+set to names and secrets (§app.merge-queue/scan-setting: under secrets only or off nothing waits for
+the names and no interview starts), Sova holds its pushes
 and calls the thread with the project's names file and target. The thread first has Sova run the
 name finder (`merge.names {action: "discover"}`, §chat.merge-queue/thread-sandbox). It then asks the user with `merge.ask`, naming the newest landed
 entry so that branch's chat asks them (§chat.merge-queue/asks), never in its own chat, what must
@@ -355,7 +358,8 @@ that line stays as it was: none is added to it. While queued it says "starts in 
   card, §chat.merge-queue/review-card), the
   reason once when the push didn't happen ("Push held: {why}." when the queue's reason already says
   it is held, else "Not pushed: {why}.", or "Not pushed: this project doesn't push from the
-  queue."), and "1 newer commit not included" with **Land Again** only when the branch's commits past
+  queue."), "Its change to {names} was left out: old drafts on main are only changed there." when
+  the branch edited old spec drafts the target has (§chat.worktrees/drafts-after-landing), and "1 newer commit not included" with **Land Again** only when the branch's commits past
   the approval hold real work (§app.merge-queue/after-approval): a catch-up merge on top says nothing
   and offers nothing. **Review Changes** opens the changes viewer on exactly what landed: from the target
   before the landing to the landed commit, in the project's repository, even once the worktree is
@@ -394,7 +398,9 @@ Beside Queued, Checking and Landed (§chat.merge-queue/chat-card), the card read
   §app.merge-queue/requests); then a **Landed** revision once the host merged it ("Merged on GitHub.
   Sova checked it merged with {target}; GitHub's merge is final."), or "Closed on GitHub" with
   **Land Again**. Push branch only ends at **Pushed**. Land Again also shows on an open request or a
-  pushed branch once the branch has newer commits that hold real work.
+  pushed branch once the branch has newer commits that hold real work. A Pushed or requested card
+  whose branch edited old spec drafts the target has says "Its change to {names} was left out: old
+  drafts on main are only changed there." (§chat.worktrees/drafts-after-landing).
 - **Back with the chat** (in place) gives the reason with **See Why**, "try {n} of 3" (none for a
   conflict that was already there at the Land, which costs no try), and lists the failing checks
   ("Unit tests · 1 failed") with their failing tests and a link to each log, or the conflicting

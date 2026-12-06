@@ -59,8 +59,10 @@ Under Sova, every main chat gets the slim tools (the `slim-tools` extension flag
 `fold`): the agent and team tools are declared as two, `agent_ops` and `team_ops`,
 each taking an `op` (`spawn`, `create`, …) and a `guide` op with that op's full
 rules; `align`, `worktree` and `show_changes` take shorter forms, each rule said once.
-Workers and team members get no flag and keep the long forms. The pi terminal never
-sets the flag either, so it keeps the 13 `agent_*`/`team_*` tools and the long forms.
+Workers and team members get no flag and keep the long `show_changes`, `vis_guide`
+and mode texts. The pi terminal never sets the flag either, so it keeps the 13
+`agent_*`/`team_*` tools and the long `show_changes` and `vis_guide`; its `worktree`
+tool is the short one, as everywhere.
 
 ## Pinned packages
 

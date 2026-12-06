@@ -673,6 +673,34 @@ describe("a merge run", () => {
     expect((await run(none, { branch: none.target, commit: none.head() }, { tryOnly: true })).out).toMatchObject({ verdict: "passed", noChecks: true });
   });
 
+  // Setting a branch's drafts aside (drafts-out.ts) must change nothing for a branch that changes no draft, as in
+  // every project without a spec: its merge is git's own `merge --no-ff`, so the project's merge hooks run on the
+  // merge commit, and a release commit the target already holds merges to nothing. Both broke when every merge
+  // became `merge --no-commit` + `commit --no-verify` (no hooks; "Aborting commit due to empty commit message").
+  test("a branch that changes no spec draft merges as git merges it: the project's merge hooks run on the merge commit", async () => {
+    const fx = fixture();
+    const hooks = join(fx.root, "hooks");
+    const mark = join(fx.root, "pre-merge-commit.ran");
+    mkdirSync(hooks, { recursive: true });
+    writeFileSync(join(hooks, "commit-msg"), "#!/bin/sh\nprintf '\\nHook-Ran: commit-msg\\n' >> \"$1\"\n", { mode: 0o755 });
+    writeFileSync(join(hooks, "pre-merge-commit"), `#!/bin/sh\necho ran >> '${mark}'\n`, { mode: 0o755 });
+    // The merge copy is a worktree of the project's repository: it shares this config.
+    git(fx.project, ["config", "core.hooksPath", hooks]);
+    const r = await run(fx, fx.branch("hooked", { "src/app.txt": "hooked\n" }));
+    expect(r.out.verdict).toBe("passed");
+    expect(git(r.out.copy!, ["log", "-1", "--format=%B", r.merged!])).toContain("Hook-Ran: commit-msg");
+    expect(existsSync(mark)).toBe(true);
+  });
+
+  test("a release commit the target already holds merges to nothing, as git merges it: the run changes nothing, never the machine's failure", async () => {
+    const rel = fixture();
+    const held = rel.head();
+    rel.commitIn(rel.project, { "README.md": "# later\n" }, "master moves on");
+    const rr = await run(rel, { branch: "release", commit: held }, { release: true });
+    expect(rr.steps.get("merge")).toMatchObject({ result: "passed" });
+    expect(rr.out.verdict).toBe("nothing");
+  });
+
   test("a minimal definition (merge checks only: no setup, no services) runs and lands", async () => {
     const fx = fixture();
     fx.commitIn(fx.project, { ".sova/project.json": JSON.stringify({ version: 1, merge: { checks: [{ id: "tests", label: "Tests", run: ["sh", "-c", "node checks/unit.mjs"] }] } }) }, "minimal definition");

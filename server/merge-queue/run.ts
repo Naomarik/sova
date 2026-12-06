@@ -396,7 +396,11 @@ async function runOnce(input: RunInput, hooks: RunHooks, deps: RunDeps): Promise
       }
       if (stand !== commit) ms.log(`its spec drafts are set aside for the merge (stand-in ${short(stand)}): only the official spec they make lands\n`);
     }
-    const m = await copyGit(copy, [...NO_BACKGROUND_CLEANUP, ...NO_RERERE, "merge", "--no-ff", "--no-commit", "-m", `Merge branch '${input.entry.branch}' into ${target}`, stand], { env: ident, log: ms.log, signal, locks, undo: MERGE_UNDO });
+    // A branch that changes no draft (every branch of a project without a spec, every release) merges exactly as git
+    // merges it: one `merge --no-ff`, the project's merge hooks included, and a commit the target holds merges to
+    // nothing. Only a stand-in's merge stops before committing, so concludeMerge names the approved commit as parent.
+    const aside = stand !== commit;
+    const m = await copyGit(copy, [...NO_BACKGROUND_CLEANUP, ...NO_RERERE, "merge", "--no-ff", aside ? "--no-commit" : "--no-edit", "-m", `Merge branch '${input.entry.branch}' into ${target}`, stand], { env: ident, log: ms.log, signal, locks, undo: MERGE_UNDO });
     if (m.aborted) return (ms.end("failed", { detail: "aborted" }), voided("aborted"));
     // A merge that stopped at a conflict is the branch's conflict, whatever lock sits there; one with nothing unmerged
     // that a lock which stays stopped never began: the machine's.
@@ -423,10 +427,13 @@ async function runOnce(input: RunInput, hooks: RunHooks, deps: RunDeps): Promise
       }
       ms.log("the conflict was in spec drafts alone: they stay as the target has them, and the branch's are left out\n");
     }
-    const concluded = await concludeMerge(copy, commit, ident, ms.log, locks);
-    if ("error" in concluded) {
-      await gitProc(copy, ["merge", "--abort"], { log: ms.log });
-      return (ms.end("failed", { detail: concluded.error }), out({ verdict: "machine", why: concluded.error, copy }));
+    // Here a merge that didn't commit is a stand-in's, or one whose conflict was in drafts alone and is settled.
+    if (aside || m.code !== 0) {
+      const concluded = await concludeMerge(copy, commit, ident, ms.log, locks);
+      if ("error" in concluded) {
+        await gitProc(copy, ["merge", "--abort"], { log: ms.log });
+        return (ms.end("failed", { detail: concluded.error }), out({ verdict: "machine", why: concluded.error, copy }));
+      }
     }
     mergeSha = await gitOut(copy, ["rev-parse", "HEAD"]);
   }

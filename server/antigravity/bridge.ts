@@ -171,6 +171,10 @@ interface LiveTurn {
   ended: boolean;
   /** A pi message is reading the turn now (false while pi runs a tool). */
   draining: boolean;
+  /** A Stop is under way: agy has been sent its one session/cancel. */
+  cancelling?: boolean;
+  /** A text chunk that is agy's error banner alone, held until the prompt ends (agyErrorBanner). */
+  banner?: { text: string; failure: string };
 }
 
 export interface BridgeOptions {
@@ -345,13 +349,23 @@ export class AgyBridge {
     if (this.live === turn) this.live = null;
   }
 
+  /** A held banner turned out to be the model's own text (more followed, or tokens were used): stream it as text. */
+  private flushHeldBanner(turn: LiveTurn): void {
+    if (!turn.banner) return;
+    const { text } = turn.banner;
+    turn.banner = undefined;
+    this.push(turn, { type: "text", delta: text });
+  }
+
   /** The user's Stop, also while pi runs a tool (no model request is open then): agy's turn is cancelled. */
   stopTurn(): void {
     if (this.live && !this.live.ended) void this.cancel(this.live);
   }
 
   private async cancel(turn: LiveTurn): Promise<void> {
-    if (turn.ended || !this.client || !this.agySessionId) return;
+    // A Stop reaches the chat twice (pi's abort signal and the session's own stop): agy hears it once.
+    if (turn.ended || turn.cancelling || !this.client || !this.agySessionId) return;
+    turn.cancelling = true;
     for (const call of turn.held.values()) call.answer({ content: [{ type: "text", text: "Stopped by the user." }], isError: true });
     turn.held.clear();
     this.client.cancel(this.agySessionId);
@@ -389,6 +403,12 @@ export class AgyBridge {
         // A prompt a steer took over answers at once; only the owner's answer ends the turn.
         if (turn.owner !== id) return;
         const stop = result?.stopReason;
+        // agy gave up: its banner was the turn's last word and no model answered in this prompt.
+        if (turn.banner && stop === "end_turn" && noTokens(result?.usage)) {
+          this.push(turn, { type: "error", message: `Antigravity: ${turn.banner.failure}` });
+          return;
+        }
+        this.flushHeldBanner(turn);
         if (stop === "cancelled") this.push(turn, { type: "done", stopReason: "aborted", usage: result.usage });
         else if (stop === "max_tokens" || stop === "max_turn_requests") this.push(turn, { type: "done", stopReason: "length", usage: result.usage });
         else if (stop === "refusal") this.push(turn, { type: "error", message: "Antigravity's model refused to answer." });
@@ -577,9 +597,22 @@ export class AgyBridge {
     const turn = this.live;
     if (!turn) return; // history replayed by session/load, or chatter between turns
     const content = (update as { content?: { type?: string; text?: string } }).content;
-    if (kind === "agent_message_chunk" && content?.type === "text" && content.text) this.push(turn, { type: "text", delta: content.text });
-    else if (kind === "agent_thought_chunk" && content?.type === "text" && content.text) this.push(turn, { type: "thinking", delta: content.text });
-    else if (kind === "tool_call_update" || kind === "tool_call") {
+    if (kind === "agent_message_chunk" && content?.type === "text" && content.text) {
+      // agy gives up on a reply (Google's 429 after its own retries, an executor error) by sending its error as an
+      // ordinary text chunk and ending the prompt end_turn: ACP carries no other sign of it (agy 1.5.25: no error, no
+      // other stopReason, no _meta, no update kind of its own). A chunk that is that banner alone is held back; it
+      // ends the reply as an error only if nothing follows it and the prompt ends with no tokens used (no model
+      // answered). Anything after it, or a prompt that used tokens, makes it the model's own text after all.
+      this.flushHeldBanner(turn);
+      const failure = agyErrorBanner(content.text);
+      if (failure) turn.banner = { text: content.text, failure };
+      else this.push(turn, { type: "text", delta: content.text });
+    }
+    else if (kind === "agent_thought_chunk" && content?.type === "text" && content.text) {
+      this.flushHeldBanner(turn);
+      this.push(turn, { type: "thinking", delta: content.text });
+    } else if (kind === "tool_call") this.flushHeldBanner(turn);
+    if (kind === "tool_call_update" || kind === "tool_call") {
       const u = update as { status?: string; title?: string; name?: string; content?: unknown };
       if (u.status === "failed" && /denied by pre-tool hook/i.test(JSON.stringify(u.content ?? ""))) this.o.onBuiltinRefused?.(this.sessionId, String(u.name ?? u.title ?? "?"));
     }
@@ -593,6 +626,7 @@ export class AgyBridge {
     }
     const id = `agy_${randomBytes(4).toString("hex")}_${call.key}`;
     turn.held.set(id, call);
+    this.flushHeldBanner(turn);
     this.push(turn, { type: "toolCall", id, name: call.name, arguments: call.arguments });
     // End the pi message after a short grace, so calls agy sends together run together.
     if (turn.toolTimer) clearTimeout(turn.toolTimer);
@@ -691,6 +725,21 @@ function noteModels(session: AcpSession, version: string | undefined): void {
   } catch {
     /* the list is a convenience; the chat goes on */
   }
+}
+
+/**
+ * agy's error banner, as it sends it in place of a reply: `⚠ <CODE> (code <n>): <message>` alone in a text chunk
+ * (seen on agy 1.5.25 for Google's 429 RESOURCE_EXHAUSTED after its own retries). The error without the mark, or
+ * null for ordinary text.
+ */
+/** A prompt's usage that counts no token at all (absent included). */
+function noTokens(usage: AcpPromptResult["usage"] | undefined): boolean {
+  return !usage || Object.values(usage).every((v) => !v);
+}
+
+export function agyErrorBanner(text: string): string | null {
+  const m = /^\s*\u26a0\ufe0f?\s*([A-Z][A-Z0-9_]*) \(code (\d+)\):[ \t]*([^\n]*?)\s*$/.exec(text);
+  return m ? `${m[1]} (code ${m[2]}): ${m[3]}`.trim() : null;
 }
 
 function toMcpResult(r: Extract<AgyMessage, { role: "toolResult" }>): McpCallResult {

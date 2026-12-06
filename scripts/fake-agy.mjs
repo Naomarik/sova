@@ -36,6 +36,8 @@
 //                                          ("⚠ RESOURCE_EXHAUSTED (code 429): …"), end_turn with zero usage
 //       [fake-429-mid]                     the same after a first sentence of reply (an error mid-reply)
 //       [fake-executor-error <CODE>]       the same shape with "⚠ <CODE> (code 500): …"
+//       [fake-chunk x {"text": "…"}]     one text chunk of exactly that text, in the reply's normal flow
+//       [fake-last-chunk x {"text": "…"}] the same as the reply's very last chunk (a normal reply, tokens used)
 //       [fake-fill]                        reports the context as full (usage_update used = size)
 //     A second session/prompt during a turn is a steer: the first request answers end_turn at once and the second
 //     owns the rest of the turn. Answers name the model: "Fake agy (<model>, <thinking>): …".
@@ -309,7 +311,7 @@ const sleep = (ms, signal) => new Promise((resolve) => {
 /** Directives in the prompt's text, in order. */
 function directives(text) {
   const out = [];
-  const re = /\[fake-(tool|builtin|crash-after-tool|crash|slow|limit|fill|parallel|overloaded|429-mid|429|executor-error)(?:\s+([^\s\]]+))?(?:\s+(\{.*?\}))?\]/g;
+  const re = /\[fake-(tool|builtin|crash-after-tool|crash|slow|limit|fill|parallel|overloaded|429-mid|429|executor-error|last-chunk|chunk)(?:\s+([^\s\]]+))?(?:\s+(\{.*?\}))?\]/g;
   for (let m; (m = re.exec(text));) out.push({ kind: m[1], name: m[2], json: m[3] });
   return out;
 }
@@ -431,6 +433,7 @@ async function runTurn(s, turn, text) {
     if (d.kind === "slow") await sleep(Number(d.name) || 1000, turn.abort.signal);
     if (d.kind === "limit") throw rpcError(-32603, "RESOURCE_EXHAUSTED: You have reached the quota for Gemini Models. It resets at 2026-12-08T18:53:39Z.");
     if (d.kind === "fill") s.used = CONTEXT_SIZE;
+    if (d.kind === "chunk") { try { say(String(JSON.parse(d.json ?? "{}").text ?? "")); } catch { /* bad JSON: nothing */ } }
     if (d.kind === "overloaded") throw rpcError(-32603, "503 Service Unavailable: the model is overloaded. Please try again later.");
     if (d.kind === "tool" || d.kind === "builtin") {
       const result = await callTool(s, turn, d);
@@ -444,6 +447,7 @@ async function runTurn(s, turn, text) {
   if (turn.abort.signal.aborted) return;
   for (const steer of turn.steers) say(`Steered: ${steer.slice(0, 200)} `);
   say(`Answer to: ${text.replace(/\[fake-[^\]]*\]/g, "").trim().slice(0, 200)}`);
+  for (const d of directives(text)) if (d.kind === "last-chunk") { try { say(String(JSON.parse(d.json ?? "{}").text ?? "")); } catch { /* bad JSON: nothing */ } }
   update(s.id, { sessionUpdate: "usage_update", used: (s.used = Math.min(CONTEXT_SIZE, s.used + 200)), size: CONTEXT_SIZE });
 }
 

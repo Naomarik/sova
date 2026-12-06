@@ -136,3 +136,35 @@ test("a broken reply is never retried, the next message is the next prompt, and 
   assert.equal(readFileSync(path, "utf8"), file, "nothing was written");
   assert.equal(prompts().length, 4, "agy was sent nothing");
 });
+
+test("agy giving up on Google's 429 is stored as an error reply, not a finished one, and pi does not retry it", async () => {
+  const sid = "01a2b3c4-0000-7000-8000-0000000000b2";
+  const path = canonicalPath(join(sessionsDir, `2026-12-06T00-00-01-000Z_${sid}.jsonl`));
+  writeFileSync(path, `${JSON.stringify({ type: "session", version: 3, id: sid, timestamp: "2026-12-06T00:00:01.000Z", cwd: project })}\n`);
+  setWorkerSpec(path, {
+    kind: "worker",
+    parent: { sessionId: "p", path: "/p.jsonl", workerId: "ag_02" },
+    cwd: project,
+    model: "antigravity-cli/gemini-4-neon",
+    thinking: "low",
+    builtins: null,
+    extensions: [],
+    flags: {},
+    appendSystemPrompt: null,
+    env: {},
+    agentDir: null,
+    lowered: true,
+  } as never);
+  const chat = await acquireChat(path, true);
+  const seen: string[] = [];
+  chat.attach({ send: (m: unknown) => void seen.push(JSON.stringify(m)), sendRaw: (j: string) => void seen.push(j) } as never);
+  const before = prompts().length;
+  await chat.acceptPrompt("count the files [fake-429]", undefined, "server").turn;
+  const replies = readFileSync(path, "utf8").trim().split("\n").map((l) => JSON.parse(l) as { type: string; message?: { role: string; stopReason?: string; errorMessage?: string; content?: { type: string; text?: string }[] } }).filter((e) => e.type === "message" && e.message?.role === "assistant").map((e) => e.message!);
+  assert.equal(replies.length, 1, "one reply, kept");
+  assert.equal(replies[0]!.stopReason, "error", "an error, so the chat reads Broken and a worker's run failed");
+  assert.match(replies[0]!.errorMessage ?? "", /RESOURCE_EXHAUSTED \(code 429\)/);
+  assert.ok(!(replies[0]!.content ?? []).some((b) => /RESOURCE_EXHAUSTED/.test(b.text ?? "")), "agy's error is not stored as reply text");
+  assert.deepEqual(seen.filter((s) => /retry\.start|auto_retry_start|"retry"/.test(s)), [], "pi scheduled a retry");
+  assert.equal(prompts().length, before + 1, "agy got one prompt");
+});

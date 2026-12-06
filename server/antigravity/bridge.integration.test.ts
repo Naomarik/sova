@@ -179,3 +179,54 @@ test("a message agy refused before taking it is not counted as sent: the next re
   assert.match(promptText(prompts[1]!), /MESSAGE-A[^]*MESSAGE-B/, "agy's second prompt carries the message it never took, then the new one");
   assert.equal(c.events("request", "session/new").length, 1, "the same conversation");
 });
+
+test("agy giving up on an error (Google's 429 after its own retries, an executor error) ends the reply as an error, never as reply text, and nothing is retried", async () => {
+  for (const [directive, code, before] of [["[fake-429]", "RESOURCE_EXHAUSTED (code 429)", ""], ["[fake-429-mid]", "RESOURCE_EXHAUSTED (code 429)", "Let me look at the repository first. "], ["[fake-executor-error INTERNAL]", "INTERNAL (code 500)", ""]] as const) {
+    const c = chat();
+    const b = c.open();
+    const r = await run(b, req([user(`work ${directive}`)]));
+    assert.ok(Array.isArray(r), directive);
+    const end = last(r) as AgyEvent;
+    assert.equal(end.type, "error", `${directive}: ${JSON.stringify(r)}`);
+    assert.ok((end as { message: string }).message.includes(code), (end as { message: string }).message);
+    assert.ok(!(end as { message: string }).message.includes("⚠"), "agy's banner mark is not part of the error");
+    assert.equal(text(r), before, `${directive}: agy's error is never reply text`);
+    assert.equal(c.events("request", "session/prompt").length, 1, `${directive}: one prompt, no retry`);
+    // The next message carries on in the same conversation, with only itself.
+    const again = await run(b, req([user(`work ${directive}`), { role: "assistant", content: before ? [{ type: "text", text: before }] : [], stopReason: "error" }, user("next")]));
+    assert.match(text(again), /Answer to: next/);
+    const prompts = c.events("request", "session/prompt");
+    assert.equal(prompts.length, 2);
+    assert.equal(promptText(prompts[1]!), "next");
+  }
+});
+
+test("Stop sends agy one session/cancel", async () => {
+  const c = chat();
+  const b = c.open();
+  const ac = new AbortController();
+  const out: AgyEvent[] = [];
+  for await (const ev of b.runTurn(req([user("long one [fake-slow 3000]")]), ac.signal)) {
+    out.push(ev);
+    if (ev.type === "text" && !ac.signal.aborted) {
+      ac.abort();
+      // The user's Stop reaches the chat both ways: pi's abort signal and the session's own stop.
+      b.stopTurn();
+    }
+  }
+  assert.equal((last(out) as { stopReason?: string }).stopReason, "aborted");
+  await new Promise((r) => setTimeout(r, 100));
+  assert.equal(fakeAgyEvents(c.record).filter((e) => e.kind === "request" && e.method === "session/cancel").length, 1, "one cancel per Stop");
+});
+
+test("a model reply that quotes an error line like agy's stays a normal reply: more follows it, or the model used tokens", async () => {
+  for (const [directive, line] of [
+    [`[fake-chunk x {"text": "⚠ INTERNAL (code 500): quoted from the log."}]`, "⚠ INTERNAL (code 500): quoted from the log."],
+    [`[fake-last-chunk x {"text": "⚠ RESOURCE_EXHAUSTED (code 429): the line the user asked about."}]`, "⚠ RESOURCE_EXHAUSTED (code 429): the line the user asked about."],
+  ] as const) {
+    const c = chat();
+    const r = await run(c.open(), req([user(`explain ${directive}`)]));
+    assert.equal((last(r) as { stopReason?: string }).stopReason, "stop", `${directive}: ${JSON.stringify(r)}`);
+    assert.ok(text(r).includes(line), `${directive}: the line is the model's own text: ${text(r)}`);
+  }
+});

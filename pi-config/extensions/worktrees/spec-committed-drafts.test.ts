@@ -460,3 +460,22 @@ test("the chat commits in the same instant as the merge's set-aside: refused, no
 		r.done();
 	}
 });
+
+test("a committed draft edited since, uncommitted: the merge takes it as it is on disk, the edit made official (opus 2)", async () => {
+	const r = repo();
+	try {
+		const { f, c } = await started(r);
+		const { t, head } = await branchCommittingDraft(f, c, r, "ed");
+		put(join(t, DRAFTS, "ed", "spec"), "claims/b/ed.md", "# §b/ed\n\nThe ed feature, edited uncommitted.\n");
+		assert.equal(draftTool(t, "evidence", "ed", "--id", "§b/ed", "--by", "s1", "--verification", "again", "--note", "--write").exit, 0);
+		const out = await f.call(c, { action: "merge", path: t });
+		assert.ok(out.ok, out.text);
+		assertSetAside(t, head, ["ed"]);
+		assert.match(show(r.main, "master", ".sova/spec/claims/b/ed.md") ?? "", /edited uncommitted/, "the edit on disk made official");
+		assert.match(kept(t, "ed")["spec/claims/b/ed.md"] ?? "", /edited uncommitted/, "and kept in the folder");
+		assert.deepEqual(draftTree(r.main, "master"), []);
+		assert.equal(status(r.main), "");
+	} finally {
+		r.done();
+	}
+});

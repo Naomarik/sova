@@ -181,6 +181,22 @@ describe("old drafts on the target, and the folder at the instant of Land", () =
     }
   });
 
+  test("the chat's typed go-ahead (worktree land) sets the drafts aside as the Land button does", async () => {
+    const { fx, h } = await setup();
+    const { b, chat, old } = await committedDraftBranch(fx);
+    const did = await h.typed({ branch: b.branch, commit: chat });
+    assert.ok(did.some((d) => /queued/.test(d)), did.join("; "));
+    const v = await h.view();
+    const id = [...v.checking, ...v.waiting].find((x) => x.branch === b.branch)?.id ?? v.current?.entry;
+    assert.ok(id, "an entry");
+    const done = await h.waitEntry(id, (x) => settled(x) || x.state === "conflict");
+    assert.equal(done.state, "landed", `${done.state}: ${done.reason}`);
+    const aside = assertSetAside(b.checkout, b.branch, chat, ["doc"], ["legacy"]);
+    assert.equal(done.commit, aside, "the set-aside commit is what landed");
+    assert.deepEqual(draftTree(fx, fx.head()), old);
+    assert.match(claimAt(fx, fx.head(), "doc") ?? "", /does its one thing/);
+  });
+
   test("the folder busy at Land (git's index lock): refused as busy, nothing changed; Land afterwards goes through", async () => {
     const { fx, h } = await setup();
     const { b, chat, spec } = await committedDraftBranch(fx);

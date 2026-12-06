@@ -56,7 +56,10 @@ export interface RunInput {
   namesFile?: string;
   /** The landing pushes (names-step.ts scanPlanned): the run ends with the "Private names and secrets" step over what
    *  it adds, reading this names file (absent: none yet, secrets only) and skipping the matches in `allowFile`. */
-  scan?: { namesFile?: string; allowFile: string };
+  scan?: { namesFile?: string; allowFile: string; secretsOnly?: true };
+  /** The project's scan setting in effect when the run started (scan-level.ts): told to the project's own leak checks
+   *  (SOVA_LEAK_SCAN). Absent: names and secrets. */
+  scanLevel?: import("../../shared/merge-queue-settings").ScanLevel;
   /** A dry run (merge.setup dryRun): reset to `base`, set up, run `project.def`'s checks there; no merge, no
    *  reruns, no review. The entry is a stand-in (its branch is the target). A trial (`trialOf`) runs the landing's
    *  docs step first, on `draftsDir` (or the commit's own drafts), and keeps nothing it made. */

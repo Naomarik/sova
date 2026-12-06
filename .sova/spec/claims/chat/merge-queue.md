@@ -90,7 +90,8 @@ approval, when:
   raises it to the user (§app.merge-queue/needs-user); a "Needs you" it can't overrule.
 - **the queue paused.**
 - **the queue has nothing left to check** (§app.merge-queue/empty).
-- **a project that pushes has no private names** (§chat.merge-queue/names-interview).
+- **a project that pushes has no private names**, while its scan matches names
+  (§chat.merge-queue/names-interview).
 
 A replaced thread keeps its merge verbs for an hour, to finish its turn (one replaced by Start Fresh
 doesn't, §chat.merge-queue/thread-life). A new thread's title is "Merge thread · {project folder} ·
@@ -147,7 +148,9 @@ grants no session powers, and the Overseer can't start it.
 
 ## §chat.merge-queue/names-interview — The names interview
 
-When a project that pushes has no private names yet, Sova holds its pushes
+When a project that pushes has no private names yet, and its scan for private names and secrets is
+set to names and secrets (§app.merge-queue/scan-setting: under secrets only or off nothing waits for
+the names and no interview starts), Sova holds its pushes
 and calls the thread with the project's names file and target. The thread first has Sova run the
 name finder (`merge.names {action: "discover"}`, §chat.merge-queue/thread-sandbox). It then asks the user with `merge.ask`, naming the newest landed
 entry so that branch's chat asks them (§chat.merge-queue/asks), never in its own chat, what must

@@ -77,7 +77,7 @@ describe("the settings block", () => {
       assert.equal(s.at, k.repo.head());
       assert.equal(s.projectFileDiffers, false);
       assert.equal(s.editBlocked, undefined);
-      assert.deepEqual(s.landing, { target: "master", push: true, names: { setUp: true, count: 0 } });
+      assert.deepEqual(s.landing, { target: "master", push: true, names: { setUp: true, count: 0 }, scan: { effective: "names-and-secrets", from: "default" } });
       assert.deepEqual(s.checks.list, [
         { id: "unit", label: "Unit tests", timeoutSec: 600, rerun: false, optional: false },
         { id: "e2e", label: "Walkthroughs", timeoutSec: 1800, rerun: true, optional: true },

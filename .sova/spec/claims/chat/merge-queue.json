@@ -255,7 +255,8 @@
       "server/merge-queue/names-verb.ts",
       "server/merge-queue/names-verb.integration.test.ts",
       "server/merge-queue/routes.ts",
-      "server/merge-queue/names-step.test.ts"
+      "server/merge-queue/names-step.test.ts",
+      "server/merge-queue/scan-level.ts"
     ],
     "agreed": {
       "by": "user",
@@ -405,7 +406,7 @@
   "§chat.merge-queue/thread": {
     "kind": "behavior",
     "authority": "accepted",
-    "evidence": "verified",
+    "evidence": "reviewed",
     "requires": [
       "§app.project-services/merge-verbs",
       "§chat.playbooks/bundles",

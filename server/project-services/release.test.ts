@@ -391,6 +391,26 @@ describe("the screen pass (D1 D2 D6 D8)", () => {
     }
   });
 
+  test("the scan set to secrets only or off on this computer: Publish waits for no private names", async () => {
+    const { rmSync } = await import("node:fs");
+    const { writeScanOverride } = await import("../merge-queue/scan-level");
+    for (const level of ["secrets-only", "off"] as const) {
+      const t = releaseKit();
+      try {
+        rmSync(join(t.repo.state, "merge-round.json"));
+        writeScanOverride((await t.k.q()).store.dir, level);
+        const { rec, sha } = await prepared(t);
+        await t.call("release.step", { step: "commit", state: "done", summary: "c", facts: [`commit=${sha}`] }, t.chat);
+        await until(() => t.r.record(t.repo.root, rec.id)!.steps.find((s) => s.id === "checks")!.state === "done", "checks passed");
+        const open = (await t.call("release.status", {})).release!.view!.open!;
+        assert.equal(open.state, "ready", level);
+        assert.equal(open.steps.find((s) => s.id === "publish")!.summary, undefined, level);
+      } finally {
+        await t.done();
+      }
+    }
+  });
+
   test("gates name pending steps by their labels; a failed Publish's Needs-you line says Publish failed once", async () => {
     const t = releaseKit();
     try {

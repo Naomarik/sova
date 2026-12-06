@@ -451,7 +451,8 @@ that needs your OK, Drafts changed) with its answers, from the card's buttons or
 box; the Merge Queue tab; dry runs of a branch that changes the project's pipeline settings, in a few
 lines linking to their own page (§site.docs/dry-runs); the merge thread and the queue's own chats;
 setting it up and
-Settings → Merge Queue, linking to its own page (§site.docs/merge-queue-settings); each run's page; the freeze while a release is open. Screenshots of the Merge Queue tab, a run's page and the branch's card in its chat, once captured.
+Settings → Merge Queue, linking to its own page (§site.docs/merge-queue-settings); each run's page; the freeze while a release is open; the private names
+and secrets scan and its three settings, names and secrets, secrets only or off (§app.merge-queue/scan-setting). Screenshots of the Merge Queue tab, a run's page and the branch's card in its chat, once captured.
 
 ## §site.docs/dry-runs — Dry runs (`/docs/dry-runs/`)
 
@@ -475,7 +476,8 @@ project's Settings tab row); each row's tag (Project file, This computer, Set by
 project-file values are read from the main branch, not the folder; the groups (Landing, Checks with
 reuse of passes, Before the checks, Review, Merge thread, Request, Where it checks) and Open Folder;
 what can be changed there (how it lands and where it is kept, the two models, push, review, each
-check's time limit, reruns and when it runs, reuse) and that the rest changes in a branch; saving
+check's time limit, reruns and when it runs, reuse, and the scan for private names and secrets with
+its three positions, where it is kept and Clear Override, §app.merge-queue/scan-setting) and that the rest changes in a branch; saving
 (a computer value at once; a project-file change gathered, confirmed and saved as one commit on the
 main branch, unchecked, pushed with the next landing; waiting for a running branch or an open
 release, with Cancel Save; blocked by an uncommitted edit; never dropped silently; a request or

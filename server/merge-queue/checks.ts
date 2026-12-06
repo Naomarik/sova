@@ -74,13 +74,17 @@ const fromDecl = (c: MergeCheckDecl, source: CheckSource, why?: string, select?:
  * thread can't add commands, nor drop one). One that asks for exactly what the list already runs (same check, same
  * selection) adds its reason to that one instead of a second run. `"none"` and `"unset"` give an empty list.
  */
-export function planChecks(def: ProjectDef | null, picks: readonly CheckPick[] = [], release: readonly MergeCheckDecl[] = [], triggers: readonly CheckPick[] = []): PlannedCheck[] {
+export function planChecks(def: ProjectDef | null, picks: readonly CheckPick[] = [], releaseAll: readonly MergeCheckDecl[] = [], triggers: readonly CheckPick[] = [], scan?: import("../../shared/merge-queue-settings").ScanLevel): PlannedCheck[] {
   const declared = checksOf(def);
   if (declared === "unset") return [];
+  // The project's scan setting off (scan-level.ts): its own leak scans (`leakScan`) are left out, as the built-in
+  // step is: absent, never a skipped row. A pick or a rule naming one adds nothing either.
+  const kept = (c: MergeCheckDecl) => scan !== "off" || !c.leakScan;
+  const release = releaseAll.filter(kept);
   if (declared === "none") return withRelease([], release);
   const decls: MergeCheckDecl[] =
     declared === "declared"
-      ? (def!.merge!.checks as MergeCheckDecl[])
+      ? (def!.merge!.checks as MergeCheckDecl[]).filter(kept)
       : [{ id: "test", label: "Tests", run: def!.test!.run, timeout: def!.test!.timeout, rerun: true, requires: def!.test!.requires }];
   const out = decls.filter((c) => !c.optional).map((c) => fromDecl(c, "required"));
   const of = (c: PlannedCheck, id: string) => c.id === id || c.id.startsWith(`${id}+`);
@@ -149,6 +153,9 @@ export interface CopyScope {
   changedFile?: string;
   /** This project's private-names file for the leak scan (SOVA_LEAK_NAMES); absent: none set up. */
   leakNames?: string;
+  /** The project's "Scan for private names and secrets" setting on this computer (SOVA_LEAK_SCAN): a project's own
+   *  leak check skips itself when "off" and matches no names when "secrets-only". Absent: names and secrets. */
+  leakScan?: import("../../shared/merge-queue-settings").ScanLevel;
 }
 
 export function templateVarsOf(def: ProjectDef, s: CopyScope): Record<string, string> {
@@ -208,6 +215,7 @@ export function envOf(def: ProjectDef, s: CopyScope, extra: { step?: string; out
     ...(s.changedFile ? { SOVA_MERGE_CHANGED: s.changedFile } : {}),
     // Each project's own names: never another project's, never the server's.
     SOVA_LEAK_NAMES: s.leakNames ?? join(s.data, "no-private-names.json"),
+    SOVA_LEAK_SCAN: s.leakScan ?? "names-and-secrets",
     ...(extra.step ? { SOVA_STEP: extra.step } : {}),
     ...(extra.out ? { SOVA_OUT: extra.out } : {}),
     ...(extra.picked ? { SOVA_MERGE_PICKED: "1" } : {}),

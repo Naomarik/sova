@@ -208,7 +208,7 @@ export const foldNames = foldToolNames;
 /** Ops whose fields are a choice, said as one (the rest come from the schema). */
 const OP_LINES: Record<string, string> = {
 	agent_spawn: "spawn {prompt | agents, model?, effort?, backend?, cwd?, …}",
-	agent_kill: "kill {id | group | all: true, reason?}",
+	agent_kill: "kill {id | ids | group | all: true, reason?}",
 	agent_wait: "wait {ids? | group?, timeoutSeconds?}",
 };
 

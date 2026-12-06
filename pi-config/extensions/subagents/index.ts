@@ -2008,6 +2008,52 @@ export function registerSubagents(
 		}
 	};
 	/**
+	 * agent_kill by id or ids: each named worker is stopped as a single-id kill stops it, and reported (stopped,
+	 * already finished, unknown, or failed to stop). One that can't be found or stopped never stops the others;
+	 * the call fails only when none could be found or stopped (one unknown id: its own error, as before).
+	 */
+	const killByIds = async (ids: readonly string[], reason: string) => {
+		const found: Worker[] = [];
+		const unknown: { id: string; error: string }[] = [];
+		for (const id of ids) {
+			try {
+				const a = findAgent(id);
+				if (!found.includes(a)) found.push(a);
+			} catch (error) {
+				unknown.push({ id, error: (error instanceof Error ? error.message : String(error)).trim() });
+			}
+		}
+		if (!found.length) throw new Error(unknown.length === 1 ? unknown[0]!.error : unknown.map((u) => `${u.id}: ${u.error}`).join("\n"));
+		const finished = found.filter((a) => a.isFinished());
+		const targets = found.filter((a) => !a.isFinished());
+		const outcomes = await Promise.allSettled(targets.map((a) => killWorker(a, reason, "parent")));
+		const failed = targets.flatMap((a, i) => {
+			const o = outcomes[i]!;
+			return o.status === "rejected" ? [{ id: a.id, error: o.reason instanceof Error ? o.reason.message : String(o.reason) }] : [];
+		});
+		const killed = targets.filter((a) => !failed.some((f) => f.id === a.id));
+		refresh();
+		// Nothing stopped or found already finished: the call failed, as a single kill's failure does.
+		if (failed.length && !killed.length && !finished.length) {
+			const all = [...failed, ...unknown];
+			throw new Error(all.length === 1 ? all[0]!.error : all.map((f) => `${f.id}: ${f.error}`).join("\n"));
+		}
+		return result(
+			[
+				...killed.map((a) => `${a.id} (${a.name}) — ${a.status}`),
+				...finished.map((a) => `${a.id} (${a.name}) — already finished (${a.status})`),
+				...failed.map((f) => `${f.id} — failed to stop: ${f.error}`),
+				...unknown.map((u) => `${u.id} — unknown: ${u.error}`),
+			].join("\n"),
+			{
+				killed: killed.map((a) => a.id),
+				...(finished.length ? { alreadyFinished: finished.map((a) => a.id) } : {}),
+				...(failed.length ? { failed } : {}),
+				...(unknown.length ? { unknown } : {}),
+			},
+		);
+	};
+	/**
 	 * Release a member's team seat: persist the eject op first, then mark it. The one
 	 * path for every eject; `source` records who asked.
 	 */
@@ -3998,26 +4044,28 @@ export function registerSubagents(
 	registerFamilyTool({
 		name: "agent_kill",
 		label: "Kill Subagent",
-		description: "Stop one subagent, one run, or all live subagents. Waits for child termination.",
+		description:
+			"Stop subagents by id or a list of ids, one run, or all live subagents. Waits for child termination. Each listed id is reported (stopped, already finished, or unknown); an unknown id doesn't stop the others.",
 		parameters: Type.Object({
 			id: Type.Optional(Nonempty),
+			ids: Type.Optional(Type.Array(Nonempty, { minItems: 1 })),
 			group: Type.Optional(Nonempty),
 			all: Type.Optional(Type.Boolean()),
 			reason: Type.Optional(Type.String()),
 		}),
 		async execute(_id, params, _signal, _update, ctx) {
 			context(ctx);
-			if ([Boolean(params.id), Boolean(params.group), params.all === true].filter(Boolean).length !== 1)
-				throw new Error("Provide exactly one of id, group, or all:true.");
+			const byId = params.id !== undefined || params.ids !== undefined;
+			if ([byId, Boolean(params.group), params.all === true].filter(Boolean).length !== 1)
+				throw new Error("Provide exactly one of id (or ids), group, or all:true.");
+			const reason = params.reason ?? "stopped by the main agent";
+			// id and ids name workers alike: merged, each named once.
+			if (byId) return killByIds([...new Set([...(params.id !== undefined ? [params.id] : []), ...(params.ids ?? [])])], reason);
 			// Only published workers are targets. Unpublished rollback workers (IDs
 			// never returned by a failed agent_spawn) already have termination in
 			// progress; they are reported, not listed, and shutdown still owns them.
-			const targets = params.id
-				? [findAgent(params.id)]
-				: params.group
-					? [...findGroup(params.group).agents]
-					: agents.filter((a) => !a.isFinished());
-			await Promise.all(targets.map((a) => killWorker(a, params.reason ?? "stopped by the main agent", "parent")));
+			const targets = params.group ? [...findGroup(params.group).agents] : agents.filter((a) => !a.isFinished());
+			await Promise.all(targets.map((a) => killWorker(a, reason, "parent")));
 			refresh();
 			const rollbackPending = [...rollingBack].filter((a) => !a.isFinished()).length;
 			return result(

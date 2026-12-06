@@ -1736,6 +1736,29 @@ test("kill selectors are exclusive and termination is awaited", async () => {
 	}
 });
 
+test("kill by ids stops every listed worker, merges id with ids, and reports unknown and finished ones without stopping the rest", async () => {
+	const h = harness();
+	try {
+		await h.call("agent_spawn", { prompt: "x", count: 5 });
+		h.workers[3].status = "done";
+		await assert.rejects(h.call("agent_kill", { ids: ["ag_01"], group: "run_01" }), /exactly one of id \(or ids\), group, or all:true/);
+		const r = await h.call("agent_kill", { id: "ag_01", ids: ["ag_02", "ag_99", "ag_01", "ag_04", "nobody"] });
+		assert.deepEqual(h.workers.map((w) => w.status), ["killed", "killed", "running", "done", "running"]);
+		assert.deepEqual(r.details.killed, ["ag_01", "ag_02"]);
+		assert.deepEqual(r.details.alreadyFinished, ["ag_04"]);
+		assert.deepEqual(r.details.unknown.map((u: any) => u.id), ["ag_99", "nobody"]);
+		const text = r.content[0].text as string;
+		assert.match(text, /^ag_01 \(.*\) — killed\nag_02 \(.*\) — killed\nag_04 \(.*\) — already finished \(done\)\nag_99 — unknown: No such subagent: ag_99 \(unavailable\)/);
+		assert.match(text, /\nnobody — unknown: No such subagent: nobody\./);
+		// Every named id unknown: the call fails, naming each; a single unknown id fails with its own error, as before.
+		await assert.rejects(h.call("agent_kill", { ids: ["ag_98", "ag_99"] }), /ag_98: No such subagent: ag_98[^]*\nag_99: No such subagent: ag_99/);
+		await assert.rejects(h.call("agent_kill", { id: "ag_99" }), /^Error: No such subagent: ag_99 \(unavailable\)/);
+		assert.deepEqual(h.workers.map((w) => w.status), ["killed", "killed", "running", "done", "running"], "no unknown id stopped anything");
+	} finally {
+		await h.close();
+	}
+});
+
 test("shutdown awaits children and suppresses late notifications", async () => {
 	const h = harness();
 	await h.call("agent_spawn", { prompt: "x" });

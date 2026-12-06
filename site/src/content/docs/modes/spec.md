@@ -89,13 +89,15 @@ marked first. The line comes once, and again only when a later edit lands in oth
 
 When the work is done, the agent checks each promise it changed against what it built and records a
 short note on what it checked. Its drafts become official when its branch lands: after the landing's
-checks pass, the landing makes every draft on the branch official in one step and commits that with
+checks pass, the landing makes the branch's own drafts official in one step and commits that with
 the code, so the docs land in the same merge as the code they describe, and there is no second,
-docs-only merge. Drafts that wouldn't fit (a promise with no note, or one that changed on the default
+docs-only merge. A branch may commit its drafts; only the official spec reaches the default branch,
+never a draft folder, and drafts already on the default branch are left as they are. Drafts that wouldn't fit (a promise with no note, or one that changed on the default
 branch since) hold the branch and go back to its chat, which fixes them without a new commit. The
 merge queue makes them official in its merge copy before its checks run, so the docs that land were
 tested; pressing Land never records you as agreeing to them. Where nothing lands branches, the agent runs that one step
-itself before its last commit. A draft whose branch already landed without it lands with a fresh
+itself before its last commit; drafts made on the default branch in the project's main folder stay
+uncommitted there (Git ignores them in that folder only). A draft whose branch already landed without it lands with a fresh
 branch from the default branch, never on the default branch itself.
 
 A turn with spec on ends when the model stops, as one with spec off does. Nothing re-prompts it,

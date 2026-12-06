@@ -23,6 +23,7 @@ node $d evidence NAME --id '§x' [--id …] --by WHO --verification TEXT \
         (--commit REV | --snapshot | --doc-only) [--path P]… [--log FILE] [--write]   --root DIR [--json]
 node $d agree NAME --id '§x' [--id …] --by WHO --verification TEXT [--source REF] [--at ISO] [--write]   --root DIR [--json]
 node $d promote NAME (--id '§x'… | --all) [--meta KEY]… [--file PATH]… [--plan SHA] [--write]  --root DIR [--json]
+node $d land --commit REV --by WHO --verification TEXT [--draft NAME]… [--write]   --root DIR [--json]
 node $d recover [--write]                               --root DIR [--json]
 node $d drafts [--days N] [--worktrees]                 --root DIR [--json]
 node $d prune --approved FILE [--write]                 --root DIR [--json]
@@ -75,7 +76,12 @@ The machine can't tell which label is correct.
 ## Workflow
 
 1. **`new NAME --write`**, then edit `spec/`. `new` reports the file count, bytes and one
-   `treeSha256` over what it copies (`--all` lists each file). `check NAME` runs the core over the
+   `treeSha256` over what it copies (`--all` lists each file). In a Git repository's main checkout on its
+   default branch (origin's HEAD branch, else `master`, else `main`) it also writes an untracked
+   `drafts/.gitignore` of `*` (`localRule`), unless Git ignores the drafts already: drafts made there stay
+   uncommitted, and the rule ignores itself, so it is never committed either; draft folders that checkout already
+   tracks (old drafts) are excepted by name, so `git add` of one still works. It stays if that checkout later
+   switches branch. A linked worktree's drafts are untouched: they are ordinary files of its branch. `check NAME` runs the core over the
    draft graph (`sova-spec.mjs check --spec .sova/spec/drafts/NAME/spec`) and splits its findings:
    `introduced` lists those the draft's base does not have (and `coreFindings`/`frontier` hold only
    those), `preexisting` counts the base's own by code (`--all` lists them too; with no loadable
@@ -147,7 +153,9 @@ The machine can't tell which label is correct.
    note on what it verified: `evidence NAME --id '§x'… --by WHO --verification TEXT --note --write`
    binds the text to the record and prose as the draft has them, with no implementation, and is never
    evidence a manual `promote` accepts. At the landing, `land --commit REV --by WHO --verification TEXT
-   [--write]` takes every draft of the project and every record each changes that current doesn't say
+   [--draft NAME]... [--write]` takes every draft of the project (with `--draft`, only the drafts it
+   names: a landing passes the branch's own, so a draft already on the default branch is never read)
+   and every record each changes that current doesn't say
    yet (pending, in conflict, or promoted before and said differently now), and:
    - leaves a draft whose every such record is `authority: "candidate"` (`left`, `why: "proposals"`);
      a proposal mixed into a landing draft holds it (`candidate-label`) and needs no note;
@@ -367,7 +375,8 @@ ever removes a lock. If the holder is on another host, check by hand, then delet
 
 ## Drafts left behind
 
-Drafts are local (`.sova/spec/drafts/` is not committed), so nothing removes one but a person.
+Drafts are local to their folder (a branch may commit its own, but a landing never brings one to the
+default branch), so nothing removes one but a person.
 `drafts` reports every draft of the project (`--worktrees`: of every Git work tree of the
 repository too) and writes nothing. Each row has the draft's age in days since its last activity
 (made, evidence recorded, promoted), one state, its reasons, a suggested action and

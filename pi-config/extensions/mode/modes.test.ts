@@ -499,6 +499,8 @@ test("spec: the prompt names the trusted tools, their real flags, and the draft 
 	assert.match(spec, /A draft whose branch already landed without it lands with a fresh branch from the default branch, never on the default branch itself\./, "after landing, never on the default branch");
 	assert.match(spec, /`cause: manifest-not-found` means no spec: start a draft\./, "a generic refusal is not permission to bootstrap a malformed spec");
 	assert.match(spec, /run `land --commit HEAD --by <who> --verification <text> --write` once before your last commit and commit the spec files it names\. A refusal is resolved, never forced\./, "where nothing lands branches, one land before the last commit");
+	assert.match(spec, /You may commit drafts on your branch; only the official spec reaches the default branch, never a draft\./, "drafts are files of their branch; only the official spec lands");
+	assert.match(spec, /Where nothing lands branches \(no Git, or work on the default branch\), drafts stay uncommitted \(the main checkout's Git ignores them, even after a branch switch\); run `land --commit HEAD/, "on the default branch drafts stay uncommitted");
 	assert.match(spec, /Write `"requires": \[\]` only after investigating; otherwise omit the key/);
 	// Mandatory: every behavior change is spec'd, and only a declared no-behavior change is exempt.
 	assert.match(short, /Every behavior change is spec'd\. Before your first edit that changes behavior, read `\$core\/\.\.\/WRITING\.md`, the writing procedure \(it also arrives once, with your first `\[spec census\]` note or an alignment's go-ahead\)\./, "the short part sends the agent to the procedure before it changes behavior");
@@ -545,7 +547,7 @@ test("spec: the prompt names the trusted tools, their real flags, and the draft 
 	const words = short.split(/\s+/).length;
 	assert.ok(words <= 320, `short enough to ride every turn: growing it is a deliberate change (${words} words)`);
 	const procedureWords = writing.split(/\s+/).length;
-	assert.ok(procedureWords <= 1030, `the writing procedure, handed over once: growing it is a deliberate change (${procedureWords} words)`);
+	assert.ok(procedureWords <= 1060, `the writing procedure, handed over once: growing it is a deliberate change (${procedureWords} words)`);
 });
 
 test("spec: the guide's doc-only cases are the draft tool's: each one it names is accepted, and every case the tool's rule lists is named", () => {

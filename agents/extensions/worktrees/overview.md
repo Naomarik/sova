@@ -11,7 +11,7 @@ and each merge becomes a card.
 ## What lives here
 
 - [`README.md`](../../../pi-config/extensions/worktrees/README.md).
-- Tests: `cd pi-config/extensions/worktrees && node --test state.test.ts git.test.ts spec.test.ts landing.test.ts served.test.ts mark.test.ts && node tests/run.mjs`.
+- Tests: `cd pi-config/extensions/worktrees && node --test state.test.ts git.test.ts spec.test.ts landing.test.ts served.test.ts mark.test.ts own-drafts.test.ts && node tests/run.mjs`.
 
 ## What Sova relies on
 
@@ -27,6 +27,14 @@ and each merge becomes a card.
   commit; else a refusal kind `detached | on-base-branch | no-history | no-base`) and
   `REVIEW_LIMITS` (git timeout, file cap, patch and untracked caps). `server/git-diff.ts` and
   show-changes' `git.ts` both import them (§chat.changes/endpoint, §chat.changes/show-changes-tool).
+- `own-drafts.ts` (builtins only, git through a passed runner): which spec drafts are a branch's own (`ownDrafts`:
+  carried uncommitted, or added or changed since it left the target; never a draft the target already has and the
+  branch leaves alone) and which conflicts a landing resolves itself (`draftsOnly`, `nonDraftConflicts`: draft files
+  alone). The one rule for every landing to the main branch: `spec.ts` `landDocs` and `git.ts`
+  `mergeKeepingTargetDrafts` use it, and Sova's merge queue imports it (`server/merge-queue/`), so a change to it is
+  a change to both: run the queue's tests too.
+- `git.ts` `mergeWorktree` into the repo's main branch (`targetDrafts`): what arrives keeps the target's
+  `.sova/spec/drafts/` exactly (`mergeKeepingTargetDrafts`), so no branch's draft folder reaches the main branch.
 - `spec.ts`: when a merge is recorded, it adds the landing's spec warnings to the merge note (changed files no claim
   maps, draft records left behind, hand-resolved §, orphaned evidence), in any project with a spec, mode on or off.
 
@@ -77,3 +85,4 @@ its restart.
 - `served.ts`'s file shape or name: its writer (`server/merge-queue/served.ts`) in the same branch.
 - `mark.ts`'s route or shapes: the server's mark route in the same branch.
 - `spec.ts`: [modes/spec](../../modes/spec/overview.md) (its MODE.md row).
+- `own-drafts.ts`: the merge queue's use of it (`server/merge-queue/`) in the same branch.

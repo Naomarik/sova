@@ -1277,6 +1277,45 @@ Numbers: on a copy of 70 real worktrees with drafts, the same 70 answers; every 
 - §: computed at landing with `sova-spec.mjs foreign`. Expected: §tools.spec/agree-command.
 - Numbers: none; a resolver fix with no ranking or size effect.
 
+### 2026-12-06
+
+**Drafts never land on the main branch** (branch `feat/spec-drafts-never-land`, alignment al_1; not on master yet).
+
+- Goal: only agreed, verified promises become official, and only through a landing. Outside Sova's own repo
+  `.sova/spec/drafts/` isn't ignored, so chats commit drafts on their branch; landings then carried the raw draft
+  folders to the main branch, and the worktree tool's merge ran `land` over every draft in the worktree, old ones
+  inherited from the main branch included, refusing merges over drafts that weren't the branch's. Constraint 1
+  (any project, not just Sova) holds: the rule is Git's alone (the main worktree, its default branch from origin's
+  HEAD, else `master`, else `main`); no Sova name, server or file is read, and a project needs no new file.
+- Changed:
+  - `core/sova-spec-draft.mjs`. `land --draft NAME` (repeatable) lands only the named drafts; every other draft
+    is neither read nor written, and `draftsHash` covers the named ones. A named draft that isn't there:
+    `draft-missing` (exit 1). `new --write` in a Git repository's main worktree on its default branch writes an
+    untracked `drafts/.gitignore` of `*` (answer: `localRule`) unless Git ignores the drafts already: drafts made
+    there stay uncommitted, the rule ignores itself, and a linked worktree's drafts stay ordinary files of its
+    branch. It stays if that checkout later switches branch. A landed draft edited afterwards lands again: a unit
+    (declaration, record, manifest key) that current says exactly as the draft's own last promotion wrote it
+    (`promotions[].claims`) takes current as its base, so the edit applies instead of clashing with the draft's own
+    landing; a real change on current still refuses. Every reader of a draft's promotions (`analyze`, `status`,
+    `drafts`, `prune --official`) also takes those kept in the worktree's receipt store
+    (`<git-dir>/sova/landed-drafts.json`, written by Sova's merge queue and the worktree tool's merge for a draft whose
+    draft.json Git tracks). Usage line and header updated.
+  - `worktrees/own-drafts.ts` (new): the one rule of a branch's own drafts (`ownDrafts`) and of a draft-only
+    conflict (`draftsOnly`, `nonDraftConflicts`), shared with Sova's merge queue; a draft the target already tracks
+    is never the branch's, edited or not. `worktrees/spec.ts` `landDocs` lands only the branch's own drafts, keeps
+    the receipt of a tracked one in the receipt store (`<git-dir>/sova/landed-drafts.json`, never a commit) with its
+    draft.json put back, and `mergeSpecReport` warns of no draft the branch didn't make. `worktrees/git.ts` `mergeWorktree` into the main
+    branch keeps the target's drafts folder exactly (`mergeKeepingTargetDrafts`); a draft-only conflict never
+    stops it.
+  - `WRITING.md` (you may commit drafts on your branch; only the official spec reaches the default branch; on the
+    default branch drafts stay uncommitted, also after a branch switch), `PROMOTE.md`, `DRAFTS.md`, `MODE.md`, the
+    site page; `mode/modes.test.ts` pins the new sentences and the procedure's cap moves from 1030 to 1060 words
+    (1055 now). Tests: `tests/land.test.mjs` (`--draft`, land again after an edit), `tests/main-branch-drafts.test.mjs`,
+    `worktrees/own-drafts.test.ts`, `worktrees/spec-committed-drafts.test.ts`.
+- §: computed at landing with `sova-spec.mjs foreign`. Expected: §tools.spec/land, §tools.spec/mode-reading,
+  §chat.worktrees/tool.
+- Numbers: none; no ranking or reading change. The procedure grows by 32 words.
+
 ## Integration → master
 
 The integration merges after 96ab3014 and the master commits that re-applied them. The integration
@@ -1518,3 +1557,11 @@ The tools are Node standard library only. Nothing is installed.
     per part, and the parts are declared right after it as H2s it requires. Run `check` and fix any
     `split-summary-broken`. Scripts reading `where --json` may see `part` and `parts` on rows, and `census
     --json` rank rows may carry `part`, `parts` and `files`. The unread line may read "§U (best part §P)".
+21. **Drafts never land on the main branch** (2026-12-06, branch `feat/spec-drafts-never-land`). Copy every
+    `core/*.mjs` again. A merge process of your own passes `land --draft <name>` for each of the branch's own drafts
+    (one it carries uncommitted, or adds or changes since it left the target), never an old draft the target
+    already has, and keeps the target's `.sova/spec/drafts/` exactly in what it merges. `new --write` in the main
+    checkout on the default branch may now write an untracked `.sova/spec/drafts/.gitignore` (never committed); a
+    script that lists the drafts folder skips dot entries already (`.lock`, `.txn`). A project that points at
+    `WRITING.md` picks up one changed line (drafts may be committed on a branch; on the default branch they stay
+    uncommitted).

@@ -11,12 +11,15 @@ const E = "ep1";
 const hello = (version: number, epoch = E): SessionFeedMessage => ({ type: "rows_hello", epoch, version });
 const delta = (from: number, upsert: SessionSummary[], remove: string[] = [], epoch = E): SessionFeedMessage => ({ type: "rows", epoch, from, to: from + 1, upsert, remove });
 const marks: SessionFeedMessage = { type: "marks", full: true, sessions: [] };
+/** The running-requests count the server sends the moment a socket connects, before the feed's hello. */
+const inflight: SessionFeedMessage = { type: "llm_inflight", inflight: { count: 0, approximate: 0, partial: false, gaps: [] } };
 
 function make() {
   const published: SessionSummary[][] = [];
   let refetches = 0;
-  const lr = new ListRows({ refetch: () => refetches++, publish: (r) => published.push(r) });
-  return { lr, published, refetches: () => refetches };
+  let restarts = 0;
+  const lr = new ListRows({ refetch: () => refetches++, publish: (r) => published.push(r), restartedDuringRead: () => restarts++ });
+  return { lr, published, refetches: () => refetches, restarts: () => restarts };
 }
 
 /** A tab that read the list at version 0 and opened its socket at version 0. */
@@ -342,4 +345,55 @@ test("a window holding a list sees a server start as a hello of another epoch: r
   t.lr.snapshot([row("a", 1), row("b", 2)], { epoch: "ep2", version: 7 }, "all", true);
   assert.equal(t.lr.restarted, false);
   assert.equal(t.lr.provisional, true, "a saved answer after a start is provisional though rows were held");
+});
+
+test("a frame that isn't the list's before rows_hello (the running-requests count, sent on connect) leaves the socket's kind open", () => {
+  const t = make();
+  t.lr.fetchStarted();
+  t.lr.snapshot([row("a", 1)], { epoch: E, version: 0 });
+  t.lr.socketOpened();
+  assert.equal(t.lr.message(inflight), false);
+  assert.equal(t.lr.message(hello(0)), true);
+  assert.equal(t.lr.following, true);
+  // The next delta follows on: no read.
+  t.lr.message(delta(0, [row("b", 2)]));
+  assert.deepEqual(t.published.at(-1)!.map((s) => s.id), ["b", "a"]);
+  assert.equal(t.refetches(), 0);
+});
+
+test("a server start seen after the running-requests count still marks the next read as a first read", () => {
+  const t = synced([row("a", 1)]);
+  t.lr.socketClosed();
+  t.lr.socketOpened();
+  t.lr.message(inflight);
+  t.lr.message(hello(4, "ep2"));
+  assert.equal(t.lr.restarted, true);
+  assert.equal(t.refetches(), 1);
+});
+
+test("a reconnect's read sent before the hello names a server start: the host is told, so it sends that read as a first read", () => {
+  const t = synced([row("a", 1)]);
+  t.lr.socketClosed();
+  t.lr.socketOpened();
+  t.lr.fetchStarted(); // the reconnect's read (again=1), out before the hello
+  t.lr.message(hello(0)); // same epoch: no start
+  assert.equal(t.restarts(), 0);
+  t.lr.socketClosed();
+  t.lr.socketOpened();
+  t.lr.message(hello(3, "ep2"));
+  assert.equal(t.restarts(), 1);
+  assert.equal(t.lr.restarted, true);
+  assert.equal(t.refetches(), 0, "a read is out: the host replaces it, nothing more is asked");
+});
+
+test("a first read answered before any socket joined is at an epoch the first hello replaces: no server start, the re-read says again", () => {
+  const t = make();
+  t.lr.fetchStarted();
+  t.lr.snapshot([row("a", 1)], { epoch: "before-listeners", version: 0 }, "open", false);
+  t.lr.socketOpened();
+  t.lr.message(inflight);
+  t.lr.message(hello(0));
+  assert.equal(t.lr.restarted, false);
+  assert.equal(t.restarts(), 0);
+  assert.equal(t.refetches(), 1);
 });

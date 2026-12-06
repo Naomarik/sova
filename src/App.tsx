@@ -355,6 +355,10 @@ export function App() {
       setArchivedLeftOut(n);
       if (glance) setGlanceLeftOut(glance);
     },
+    // The reconnect's read went out before the hello said the server started again: send it as a first read.
+    restartedDuringRead: () => {
+      if (listReads.busy) listReads.replace();
+    },
   });
   onCleanup(followListRows(listRows));
   /** The re-read a saved list gets when no check follows it (SAVED_CHECK_MS). */

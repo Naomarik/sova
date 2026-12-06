@@ -23,7 +23,6 @@ import { approvedLeftover, LEFTOVER_CLICK_REFUSAL } from "../overseer-copies";
 import { findLeftovers, LEFTOVER_UNSUPPORTED, leftoverLine, stopLeftover, type LeftoverHost } from "./leftovers";
 import { registerInstanceNote, resultNote, sandboxedOf, sessionNote, type WorkerFlags } from "./note";
 import { readRegistry, registryFile } from "./store";
-import type { SlimTools } from "../../pi-config/extensions/mode/slim-tools.ts";
 import { sovaNamedKind } from "../../shared/fixed-names";
 
 /**
@@ -434,7 +433,7 @@ export async function projectVerbsOffered(ctx: HookCtx, prompt?: string): Promis
 }
 
 /** The inline extension every ordinary hosted session gets (server/chat-manager.ts). */
-export function projectVerbsExtension(engine: () => ProjectEngine, workerFlags?: WorkerFlags, slim: SlimTools = "off") {
+export function projectVerbsExtension(engine: () => ProjectEngine, workerFlags?: WorkerFlags, slim = false) {
   return {
     name: "sova-project-verbs",
     hidden: true,
@@ -494,10 +493,10 @@ export function sessionVerbsTool(engine: () => ProjectEngine, workerFlags?: Work
   return { ...t, execute: execute as unknown as Tool["execute"] };
 }
 
-// ---- the Slim tools form of an ordinary chat's tool -----------------------------------------------------
+// ---- an ordinary main chat's form of the tool (its slim form) -----------------------------------------------
 
-/** The verbs an ordinary chat may call (the merger, releaser and deployer refuse it every other one): the Slim tools
-    forms list only these. Sova's own chats (the merge thread, its reviewers, the release chat) keep the whole tool. */
+/** The verbs an ordinary chat may call (the merger, releaser and deployer refuse it every other one): an ordinary main
+    chat's tool lists only these. Sova's own chats (the merge thread, its reviewers, the release chat) keep the whole tool. */
 export const ORDINARY_CHAT_VERBS: readonly string[] = [
   ...VERBS.filter((v) => v !== "share"),
   ...DEPLOY_READ_VERBS,
@@ -534,19 +533,19 @@ const FOLD_ROW_TEXT: Record<string, string> = {
   select: "test: selectors appended to the project's test command (files, namespaces, test names); none runs the whole suite.",
 };
 
-/** The form of a main chat's `project_verbs`: Sova's own chats (the merge thread, its reviewers, the release chat, by
-    their Sova profile) keep the whole tool whatever the setting; every other chat takes the setting's form. */
-export function sessionVerbsForm(profile: Parameters<typeof sovaNamedKind>[0], slim: SlimTools): SlimTools {
-  return sovaNamedKind(profile) ? "off" : slim;
+/** Whether a main chat's `project_verbs` lists only its verbs (slimSessionVerbs): every ordinary chat; Sova's own chats
+    (the merge thread, its reviewers, the release chat, by their Sova profile) keep the whole tool. */
+export function sessionVerbsSlim(profile: Parameters<typeof sovaNamedKind>[0]): boolean {
+  return !sovaNamedKind(profile);
 }
 
 /**
- * An ordinary chat's `project_verbs` in the Slim tools `fold` form (pi-config/extensions/mode/slim-tools.ts): the same
- * tool, listing only the verbs it may call and the params they take. `off`: the spec as given, byte for byte. The chat's
- * own process applies it (it knows the chat's profile): never to Sova's own chats, which keep the whole tool.
+ * An ordinary main chat's `project_verbs`: the same tool, listing only the verbs it may call and the params they take.
+ * `slim` false: the spec as given, byte for byte (a worker, and Sova's own chats). The chat's own process applies it (it
+ * knows the chat's profile).
  */
-export function slimSessionVerbs<T extends { description: string; parameters: unknown }>(spec: T, slim: SlimTools): T {
-  if (slim === "off") return spec;
+export function slimSessionVerbs<T extends { description: string; parameters: unknown }>(spec: T, slim: boolean): T {
+  if (!slim) return spec;
   const params = spec.parameters as { properties: Record<string, Record<string, unknown>> } & Record<string, unknown>;
   const properties: Record<string, unknown> = { verb: { ...params.properties.verb, enum: [...ORDINARY_CHAT_VERBS] } };
   for (const [key, schema] of Object.entries(params.properties)) {

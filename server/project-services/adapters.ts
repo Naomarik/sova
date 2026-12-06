@@ -16,7 +16,7 @@ export interface Adapter {
 
 export const ADAPTERS: readonly Adapter[] = [
   { id: "systemd", summary: "systemd transient user units in sova-services.slice", make: ({ exec }) => new SystemdDriver(exec) },
-  { id: "detached", summary: "portable detached sessions (any Unix)", make: () => new DetachedDriver(15_000, { restart: true }) },
+  { id: "detached", summary: "portable detached sessions (any Unix)", make: () => new DetachedDriver(15_000, { restart: true, cpuLimit: "agent" }) },
   { id: "launchd", summary: "launchd agents (macOS)", make: null },
 ];
 

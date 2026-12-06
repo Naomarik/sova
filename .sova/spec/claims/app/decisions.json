@@ -163,7 +163,10 @@
       "server/session-feed-rows.test.ts",
       "server/session-feed-rows.parity.test.ts",
       "server/list-rows-merge.test.ts",
-      "server/session-list-consumers.parity.test.ts"
+      "server/session-list-consumers.parity.test.ts",
+      "server/sessions-list-route.test.ts",
+      "src/lib/summary-diff.test.ts",
+      "server/restart-paths.ts"
     ],
     "agreed": {
       "by": "omar",

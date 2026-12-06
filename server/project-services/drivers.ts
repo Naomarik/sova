@@ -3,6 +3,10 @@ import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, 
 import { setPriority } from "node:os";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import type { GiveUpView } from "../../shared/project-contract";
+import { macCpu } from "../agent-cpu-mac";
+import { qosArgv, qosOn } from "../agent-cpu-mac/qos";
+import { closeNotes, forgetSession, openNotes, readSessions, sessionsDirOf } from "../agent-cpu-mac/sessions";
+import type { UnitReg } from "../agent-cpu-mac/throttler";
 import { hostProcTable, procfsTable, unitMembers, type ProcTable } from "./proctable";
 import { logsDir, procsDir } from "./store";
 
@@ -692,6 +696,10 @@ export interface DetachedOptions {
   logsDir?: () => string;
   /** The clock the restart watch counts its delay and run lengths in (default: the wall clock); tests step a fake one. */
   now?: () => number;
+  /** Its units are agents' work under the agents' CPU limit (chats, project services): on macOS, while the limit is on,
+      each starts at utility QoS (server/agent-cpu-mac/qos.ts) in place of its niceness, and the throttler holds its
+      recorded units and waited-for runs (server/agent-cpu-mac/throttler.ts). */
+  cpuLimit?: "agent";
 }
 
 /**
@@ -730,6 +738,39 @@ export class DetachedDriver implements Driver {
     this.restartMs = opts.restartMs ?? RESTART_SEC * 1000;
     this.stableMs = opts.stableMs ?? STABLE_RUN_SEC * 1000;
     this.now = opts.now ?? Date.now;
+    if (opts.cpuLimit) macCpu().addProvider({ key: `detached:${this.procsDir()}`, units: () => this.cpuUnits() });
+  }
+  private cpuCache: { dir: string; mtime: number; units: UnitReg[] } | null = null;
+  /** Its recorded units, for the agents' CPU throttler: read again only when the records' folder changed (a record is
+      written whole by a rename, which changes the folder). A chat's id tags its processes, and its commands' notes
+      name their sessions. */
+  private cpuUnits(): UnitReg[] {
+    const dir = this.procsDir();
+    let mtime: number;
+    try {
+      mtime = statSync(dir).mtimeMs;
+    } catch {
+      return [];
+    }
+    if (this.cpuCache?.dir === dir && this.cpuCache.mtime === mtime) return this.cpuCache.units;
+    const units: UnitReg[] = [];
+    for (const unit of readdirSync(dir).filter((f) => f.endsWith(".json")).map((f) => f.slice(0, -5))) {
+      const r = this.rec(unit);
+      if (!r?.pid || r.gaveUp) continue;
+      const at = r.at ? Date.parse(r.at) : NaN;
+      const chat = r.env?.SOVA_CHAT_ID;
+      // A chat's commands note their sessions in its sandbox tmp (server/agent-cpu-mac/sessions.ts).
+      const notes = chat ? sessionsDirOf(chat) : null;
+      units.push({
+        id: `${dir}/${unit}`,
+        kind: "agent",
+        pid: r.pid,
+        ...(Number.isFinite(at) ? { startedAt: at } : {}),
+        ...(chat && notes ? { tags: [chat], sessions: () => readSessions(notes), forget: (pid: number) => forgetSession(notes, pid), open: () => openNotes(notes), close: () => closeNotes(notes) } : {}),
+      });
+    }
+    this.cpuCache = { dir, mtime, units };
+    return units;
   }
   /** A time on the driver's clock on the wall clock (the same clock unless a test steps a fake one). */
   private wallOf(t: number): number {
@@ -772,14 +813,20 @@ export class DetachedDriver implements Driver {
     if (process.platform === "win32") return { ok: false, detail: "detached sessions need a Unix host" };
     return { ok: true, detail: `detached sessions, processes read from ${this.table.kind === "procfs" ? "/proc" : `ps${this.table.sessions ? "" : " (no session ids: process trees and groups)"}`}` };
   }
+  /** The argv a unit starts with: under the agents' QoS clamp while the limit is on (a driver of agents' work only). */
+  private launchArgv(spec: UnitSpec): string[] {
+    const q = this.opts.cpuLimit && qosOn() ? qosArgv(spec.argv, { cwd: spec.cwd, path: spec.env.PATH }) : spec.argv;
+    return q.length === spec.argv.length ? spec.argv : q;
+  }
   private spawnUnit(spec: UnitSpec): Promise<ProcRecord> {
     mkdirSync(this.procsDir(), { recursive: true });
     mkdirSync(this.logsDir(), { recursive: true });
     const fd = openSync(this.logFile(spec.unit), "a");
+    const argv = this.launchArgv(spec);
     return new Promise((ok, fail) => {
       let child;
       try {
-        child = spawn(spec.argv[0]!, spec.argv.slice(1), { cwd: spec.cwd, env: spec.env, detached: true, stdio: ["ignore", fd, fd] });
+        child = spawn(argv[0]!, argv.slice(1), { cwd: spec.cwd, env: spec.env, detached: true, stdio: ["ignore", fd, fd] });
       } catch (err) {
         closeSync(fd);
         return fail(new DriverError(`cannot start ${spec.argv[0]}: ${(err as Error).message}`));
@@ -791,8 +838,9 @@ export class DetachedDriver implements Driver {
       child.once("spawn", () => {
         closeSync(fd);
         const pid = child.pid!;
-        // Lowered before it starts anything of its own (what it forks inherits the niceness).
-        if (spec.nice) {
+        // Lowered before it starts anything of its own (what it forks inherits the niceness). Under the QoS clamp the
+        // clamp lowers it instead (macOS ignores niceness between processes).
+        if (spec.nice && argv === spec.argv) {
           try {
             setPriority(pid, spec.nice);
           } catch {
@@ -908,6 +956,8 @@ export class DetachedDriver implements Driver {
         }
     };
     send("SIGTERM");
+    // A process the agents' CPU limit paused acts on SIGTERM only once continued (macOS). Off: the table isn't read.
+    if (macCpu().cores() !== null) macCpu().afterTerm(this.members(r));
     const until = Date.now() + this.stopGraceMs;
     while (Date.now() < until) {
       if (!this.members(r).length) return;
@@ -957,6 +1007,7 @@ export class DetachedDriver implements Driver {
     const r = this.rec(unit);
     if (!r || !this.live(r)) throw new DriverError(`${unit} is not running`);
     process.kill(r.pid, `SIG${sig}` as NodeJS.Signals);
+    if (macCpu().cores() !== null && ["TERM", "INT", "HUP", "QUIT"].includes(sig)) macCpu().afterTerm([r.pid]);
   }
   owns(unit: string, pid: number) {
     const r = this.rec(unit);
@@ -979,10 +1030,11 @@ export class DetachedDriver implements Driver {
     mkdirSync(this.logsDir(), { recursive: true });
     // Each waited-for run's output starts fresh: its log is that run's alone.
     const fd = openSync(this.logFile(spec.unit), "w");
+    const argv = this.launchArgv(spec);
     return await new Promise<RunOnceResult>((done) => {
       let child;
       try {
-        child = spawn(spec.argv[0]!, spec.argv.slice(1), { cwd: spec.cwd, env: spec.env, detached: true, stdio: ["ignore", fd, fd] });
+        child = spawn(argv[0]!, argv.slice(1), { cwd: spec.cwd, env: spec.env, detached: true, stdio: ["ignore", fd, fd] });
       } catch (err) {
         const message = `cannot start ${spec.argv[0]}: ${(err as Error).message}`;
         writeSync(fd, `${message}\n`);
@@ -991,6 +1043,9 @@ export class DetachedDriver implements Driver {
       }
       // The run's leader, as the unit records are: a later process on its pid is never signalled.
       const own = child.pid ? { pid: child.pid, start: this.table.startOf(child.pid) ?? "", clock: this.table.kind } : null;
+      // Agents' work under the agents' CPU limit while it runs (macOS); let go as it ends.
+      const held = own && this.opts.cpuLimit && macCpu().cores() !== null ? `once:${this.procsDir()}/${spec.unit}:${own.pid}` : null;
+      if (held) macCpu().register({ id: held, kind: "agent", pid: own!.pid, startedAt: Date.now() });
       let timedOut = false;
       let aborted = false;
       const timer = setTimeout(() => {
@@ -1028,6 +1083,7 @@ export class DetachedDriver implements Driver {
       child.once("exit", (code, sig) => {
         stopWatching();
         closeSync(fd);
+        if (held) macCpu().release(held);
         // A hook leaves nothing behind (§app.project-services/supervisor): its session goes with it.
         const leftover = own ? this.members(own).length : 0;
         const finish = () => done({ code: code ?? (sig ? 128 : null), timedOut, ms: Date.now() - t0, peakBytes: peak, ...(leftover ? { leftover } : {}), ...(aborted ? { aborted } : {}) });

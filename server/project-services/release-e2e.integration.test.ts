@@ -93,7 +93,9 @@ test("S12/S32: a coding chat's project_verbs may read releases, never step, star
   ]);
   assert.equal(results.length, 7, JSON.stringify(results));
   assert.doesNotMatch(results[0]!, /forbidden/i, `status is a read: ${results[0]}`);
-  for (const [i, r] of results.slice(1).entries()) assert.match(r, /forbidden/i, `call ${i + 1} refused: ${r}`);
+  // A coding chat is an ordinary main chat: its project_verbs lists only the verbs it may call (slimSessionVerbs), so
+  // pi's own schema check refuses these before the server would answer forbidden; either way nothing runs.
+  for (const [i, r] of results.slice(1).entries()) assert.match(r, /forbidden|verb: expected one of/i, `call ${i + 1} refused: ${r}`);
   assert.deepEqual(fx.facts(), before, "no tag, channel or master moved");
   assert.equal((await k.verb("release.status", { project: fx.project })).json.release?.view?.open ?? null, null, "no release opened");
 });

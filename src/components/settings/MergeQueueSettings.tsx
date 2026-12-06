@@ -43,6 +43,8 @@ import { ModelPickButton } from "../ModelPickButton";
 import { NumberField, Select, Toggle } from "../form";
 import { Banner } from "../ui";
 import { MergeQueueLandHow, MergeQueueLandSuggestion } from "./MergeQueueLandHow";
+import { MergeQueueScan } from "./MergeQueueScan";
+import { namesRowWords, scanOf } from "../../lib/merge-queue-scan";
 import "./MergeQueueSettings.css";
 
 /** Checks shown before Show N More. */
@@ -376,8 +378,9 @@ function SettingsBody(props: { projectId: string; settings: MergeQueueSettings; 
           </Row>
         </Show>
         <Row label="Private names" end={<Tag source="computer" />}>
-          {s().landing.names.setUp ? `Set up · ${s().landing.names.count} name${s().landing.names.count === 1 ? "" : "s"}` : "Not set up"}
+          {namesRowWords(s().landing.names, scanOf(s()).effective)}
         </Row>
+        <MergeQueueScan project={props.projectId} target={target()} scan={scanOf(s())} editBlocked={s().editBlocked} readOnly={props.off} onSaved={props.onChanged} />
         <Row label="Delete branches when cleaning up" end={<Tag source="project" />} hint={deleteBranchesHint(draft().deleteBranches)}>
           <Toggle label={draft().deleteBranches ? "On" : "Off"} checked={draft().deleteBranches} disabled={locked()} onChange={(on) => setDraft({ ...draft(), deleteBranches: on })} />
         </Row>

@@ -22,16 +22,17 @@
  * a detected merge.
  */
 import { StringEnum } from "@earendil-works/pi-ai";
-import type { ExtensionAPI, ExtensionContext, ToolDefinition } from "@earendil-works/pi-coding-agent";
+import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { Text } from "@earendil-works/pi-tui";
-import { Type, type TSchema } from "typebox";
-import { statSync } from "node:fs";
+import { Type } from "typebox";
+import { existsSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { createWorktree, defaultTarget, forkPoint, GitError, type Git, inspectWorktree, landedStats, listWorktrees, mergeWorktree, type MergeProbe, probeMerge, runGit } from "./git.ts";
+import { createWorktree, defaultTarget, forkPoint, GitError, type Git, inspectWorktree, landedStats, leftOutText, listWorktrees, mainBranch, mergeWorktree, type MergeProbe, probeMerge, runGit } from "./git.ts";
+import { settleLandedDrafts } from "./safety-net.ts";
+import { setAsideDrafts } from "./set-aside.ts";
 import { landingFile, newestUserMessage, recordGoAhead, typedGoAhead } from "./landing.ts";
 import { cleanUnchecked, type MarkAnswer, type MarkRequest, postMark, UNCHECKED_MAX } from "./mark.ts";
 import { servedFile, servedKey, servedRoot } from "./served.ts";
-import { registerSlimToolsFlag, slimToolsOf } from "../mode/slim-tools.ts";
 import { isSetupChange, setupChangeOf } from "./setup-rule.ts";
 import { carryAgreedDrafts, landDocs, type MergeSpecReport, mergeSpecReport, specLines } from "./spec.ts";
 import {
@@ -108,24 +109,21 @@ export const SETUP_BRANCH_REFUSED = "This branch changes the project's setup: pr
 /** Git couldn't tell whether the branch changes the project's setup: refused (fail closed). */
 export const SETUP_UNCONFIRMED = "Sova can't confirm whether this branch changes the project's setup, so nothing was merged. If it does, press Merge Branch on its Setup card, which needs a passing dry run first.";
 
-/** The Slim tools `fold` description: the actions alone; where to merge, when to land or mark done and where workers may
-    start are the tool's guidelines (WORKTREE_FOLD_GUIDELINES), said there once, and each field's default is its own. */
-export const WORKTREE_FOLD_DESCRIPTION =
+/** The tool's description: the actions alone; where to merge, when to land or mark done and where workers may start are
+    the tool's guidelines (WORKTREE_GUIDELINES), said there once, and each field's default is its own. */
+export const WORKTREE_DESCRIPTION =
 	"Manage the git worktrees this session works in. create {name, base?, path?}: git worktree add -b feat/<name> (default path <parent of the main checkout>/.worktrees/<repo>-<name>); attach {path}: track an existing worktree (another session's is fine); detach {path}: stop tracking it (nothing is deleted); merge {path, target?}: merge its branch into another (its spec drafts made official first unless withoutDocs); land {path?}; done {path?, unchecked?}: mark its work finished, the answer saying what still keeps it from being ready; undone {path?}; list.";
 
-/** The Slim tools `fold` guidelines: today's rules in fewer words; when to land and where to merge said in one. */
-export const WORKTREE_FOLD_GUIDELINES = [
+/** The tool's guidelines: when to land and where to merge said in one. */
+export const WORKTREE_GUIDELINES = [
 	"Use the worktree tool, not bash, to create or track a git worktree: workers may only start in this session's cwd or inside a worktree the session tracks.",
 	"Merge into main or master, or land, only as this turn's Sova landing note allows. When the user types in this chat that its branch should land (\"land it\", \"merge it\"), commit what is left, then call worktree land at once.",
 	"When a branch's work is finished and committed, call worktree done on it before you tell the user, then do what the landing note says; if you then find a problem with it, call worktree undone at once. A new commit of real work clears the mark: call done again when that work is finished.",
 	"When the merge queue says the merge thread needs the user, ask them its question in your reply and wait: Sova sends their next message to the merge thread as the answer. Never answer or relay it yourself.",
 ];
 
-/** A tool definition kept as written (its params typed by its schema), to register again in another form. */
-const toolDefinition = <P extends TSchema, D>(tool: ToolDefinition<P, D>): ToolDefinition<P, D> => tool;
-
-/** The tool's parameters; `fold` (Slim tools) says each once: what the description says, its fields leave out. */
-function worktreeParameters(fold: boolean) {
+/** The tool's parameters, each said once: what the description says, its fields leave out. */
+function worktreeParameters() {
 	return Type.Object(
 		{
 			action: Action,
@@ -133,20 +131,16 @@ function worktreeParameters(fold: boolean) {
 			base: Type.Optional(Type.String({ description: "create: commit or branch to base on (default the session cwd's HEAD)." })),
 			path: Type.Optional(
 				Type.String({
-					description: fold
-						? "create: where to put it; any other: the worktree, by path or branch name (land, done, undone: default this session's)."
-						: "create: where to put it; attach, detach, merge, land, done, undone: the worktree (its path, or its branch name; land, done and undone default to the worktree this session's folder is in).",
+					description: "create: where to put it; any other: the worktree, by path or branch name (land, done, undone: default this session's).",
 				}),
 			),
 			unchecked: Type.Optional(
 				Type.String({
-					description: fold
-						? `done: one short line naming what you did not verify (at most ${UNCHECKED_MAX} characters); leave it out when you verified everything.`
-						: `done: one short line naming what you did not verify (at most ${UNCHECKED_MAX} characters), shown to the user beside the mark. Leave it out when you verified everything.`,
+					description: `done: one short line naming what you did not verify (at most ${UNCHECKED_MAX} characters); leave it out when you verified everything.`,
 				}),
 			),
 			target: Type.Optional(Type.String({ description: "merge: the branch to merge into (default master)." })),
-			withoutDocs: Type.Optional(Type.Boolean({ description: fold ? "merge: only when the user says to." : "merge: leave the branch's spec drafts behind instead of making them official before the merge. Pass it only when the user says to." })),
+			withoutDocs: Type.Optional(Type.Boolean({ description: "merge: only when the user says to." })),
 		},
 		{ additionalProperties: false },
 	);
@@ -198,17 +192,31 @@ export default function worktrees(pi: ExtensionAPI, options: WorktreesOptions = 
 	}
 
 	/** A plain merge of a worktree's branch into `target`: its spec drafts made official on it first (unless
-	    `withoutDocs`; drafts that don't fit stop it), then the merge, the record when tracked, and the card. */
+	    `withoutDocs`; drafts that don't fit stop it), then the merge, the record when tracked, and the card. Into the main
+	    branch (git.ts mainBranch) the branch's own drafts in Git are set aside first, whatever `withoutDocs` says. */
 	async function plainMerge(t: { path: string; branch: string }, tracked: TrackedWorktree | undefined, target: string, withoutDocs: boolean) {
-		const docs = withoutDocs ? undefined : await docsOf(git, { path: t.path, branch: t.branch, target });
+		// Into the main branch only the official spec arrives: the branch's drafts are set aside on it (kept in its folder
+		// as local files), and what is left of drafts in its history never reaches the target (git.ts mergeWorktree).
+		const targetDrafts = target === (await mainBranch(git, t.path).catch(() => undefined));
+		const docs = withoutDocs ? undefined : await docsOf(git, { path: t.path, branch: t.branch, target, targetDrafts });
 		if (docs?.state === "refused") throw new Error(docs.text);
-		const { before, branchSha, ...m } = await mergeWorktree(git, { tree: t, target });
+		// The drafts the docs step didn't set aside (without its specs, or nothing of theirs to make official).
+		let setAside = docs?.setAside ?? [];
+		if (targetDrafts) {
+			const aside = await setAsideDrafts(git, t.path, { target: `refs/heads/${target}`, force: true });
+			if (aside.kind === "busy") throw new Error(`Nothing was merged: ${t.branch}'s folder is busy (a commit arrived at the same moment, or git is at work there), so its spec drafts couldn't be set aside and nothing changed. Try the merge again.`);
+			if (aside.kind === "failed") throw new Error(`Nothing was merged: ${aside.why}`);
+			if (aside.kind === "set-aside") setAside = [...setAside, ...aside.names];
+		}
+		const { before, branchSha, draftsLeftOut, ...m } = await mergeWorktree(git, { tree: t, target, targetDrafts });
 		if (tracked) markMerged(tracked, { target: m.target, sha: m.sha, how: "tool" });
 		const spec = await reportOf(t.path, t.branch, before, m.sha, branchSha, target);
 		card({ ...m, how: "tool" });
 		const specText = spec ? specLines(spec, said).map((l) => `\n${l}`).join("") : "";
 		const docsText = docs?.state === "landed" ? `\nIts spec drafts were made official first, as one docs commit ${shortSha(docs.sha)} (${docs.counts.added} new, ${docs.counts.changed} changed${docs.counts.removed ? `, ${docs.counts.removed} removed` : ""}: ${docs.drafts.join(", ")}).` : "";
-		return { m, text: `${mergeNote(m)} (${m.fastForward ? "fast-forward" : "merge commit"}).${docsText}${specText}`, details: { merge: m, ...(spec ? { spec } : {}), ...(docs && docs.state !== "none" ? { docs } : {}) } };
+		const asideText = setAside.length ? `\nIts spec draft${setAside.length === 1 ? "" : "s"} ${setAside.join(", ")} ${setAside.length === 1 ? "was" : "were"} set aside first: kept in ${t.path} as local files, out of Git, so ${target} gets only the official spec. Edit a kept draft where it is, with no commit; the next merge makes the newer text official.` : "";
+		const leftText = draftsLeftOut?.length ? `\nI${leftOutText(draftsLeftOut).slice(1)}.` : "";
+		return { m, text: `${mergeNote(m)} (${m.fastForward ? "fast-forward" : "merge commit"}).${docsText}${asideText}${leftText}${specText}`, details: { merge: m, ...(spec ? { spec } : {}), ...(docs && docs.state !== "none" ? { docs } : {}), ...(setAside.length ? { setAside } : {}), ...(draftsLeftOut?.length ? { draftsLeftOut } : {}) } };
 	}
 	let set: WorktreesActive | undefined;
 	let sessionId = "";
@@ -272,7 +280,7 @@ export default function worktrees(pi: ExtensionAPI, options: WorktreesOptions = 
 
 	/** The spec report of a merge; best-effort, so a failure never fails the merge. */
 	async function reportOf(path: string, branch: string, before: string, after: string, branchSha: string, target: string): Promise<MergeSpecReport | undefined> {
-		const main = await defaultTarget(git, path).catch(() => undefined);
+		const main = await mainBranch(git, path).catch(() => undefined);
 		return specReport(git, { path, branch, before, after, branchSha, onDefault: target === main }).catch(() => undefined);
 	}
 
@@ -304,11 +312,7 @@ export default function worktrees(pi: ExtensionAPI, options: WorktreesOptions = 
 	});
 	pi.events?.on(WORKTREES_DISCOVER_EVENT, () => emitState());
 
-	// The Slim tools setting (../mode/slim-tools.ts): `fold` declares the tool with a short description, its rules
-	// said once, in its guidelines. Read from session_start on; every other value keeps today's tool.
-	if (typeof pi.registerFlag === "function") registerSlimToolsFlag(pi);
 	pi.on("session_start", async (_event, ctx) => {
-		if (typeof pi.getFlag === "function" && slimToolsOf(pi) === "fold") pi.registerTool({ ...worktreeTool, description: WORKTREE_FOLD_DESCRIPTION, promptGuidelines: WORKTREE_FOLD_GUIDELINES, parameters: worktreeParameters(true) });
 		sessionId = ctx.sessionManager.getSessionId();
 		said = new Set();
 		pi.events?.emit(REMOTE_DISCOVER_EVENT, { version: 1 });
@@ -330,6 +334,14 @@ export default function worktrees(pi: ExtensionAPI, options: WorktreesOptions = 
 	pi.on("agent_settled", async () => {
 		const before = turnStart;
 		turnStart = undefined;
+		// The safety net (safety-net.ts): a landed draft still in Git, or one a catch-up deleted, settled once the
+		// folder is at rest. Best-effort; a folder without a spec costs one existsSync.
+		if (!remote)
+			for (const t of (set?.trees ?? []).filter((x) => x.status !== "dropped")) {
+				if (!existsSync(join(t.path, ".sova", "spec"))) continue;
+				const main = await mainBranch(git, t.path).catch(() => undefined);
+				if (main && main !== t.branch) await settleLandedDrafts(git, t.path, { target: `refs/heads/${main}` }).catch(() => undefined);
+			}
 		if (!before?.size) return;
 		for (const t of activeTrees(set)) {
 			const was = before.get(t.path);
@@ -347,20 +359,13 @@ export default function worktrees(pi: ExtensionAPI, options: WorktreesOptions = 
 		}
 	});
 
-	const worktreeTool = toolDefinition({
+	pi.registerTool({
 		name: "worktree",
 		label: "Worktree",
-		description:
-			"Manage the git worktrees this session works in. create {name, base?, path?} runs git worktree add -b feat/<name> (default path <parent of the main checkout>/.worktrees/<repo>-<name>, base the session cwd's HEAD); attach {path} tracks an existing worktree's top level (one another session created is fine); detach {path} stops tracking it (nothing is deleted); merge {path, target?} merges its branch into another branch (into main or master only as this turn's Sova landing note allows; the branch's spec drafts are made official first unless withoutDocs); land {path?} lands the branch at its head commit the way this turn's Sova landing note says, on the user's word typed in this chat (\"land it\", \"merge it\"; default the worktree this session's folder is in; only when the user's newest message says so, with nothing uncommitted); done {path?, unchecked?} marks the branch's work finished at its head commit (default the worktree this session's folder is in; everything committed, no temporary commit; unchecked: one short line naming what you did not verify), and the answer says what, if anything, still keeps it from being ready; it approves nothing; undone {path?} takes that mark back; list shows the set. Workers may start only in the session cwd or inside an active tracked worktree.",
+		description: WORKTREE_DESCRIPTION,
 		promptSnippet: "Create, attach, detach, merge, land and list this session's git worktrees",
-		promptGuidelines: [
-			"Use the worktree tool, not bash, to create or track a git worktree: workers may only start in this session's cwd or inside a worktree the session tracks.",
-			"Merge a branch into main or master only as this turn's Sova landing note for that repo allows.",
-			"When a branch's work is finished and committed, call worktree done on it (with unchecked naming anything you did not verify) before you tell the user it is finished, and do what this turn's Sova landing note says after that. If you then find a problem with it, call worktree undone at once. A new commit of real work clears the mark: call done again when that work is finished.",
-			"When the user types in this chat that its branch should land (\"land it\", \"merge it\"), commit what is left, then call worktree land at once: it lands the branch the way this turn's Sova landing note says.",
-			"When the merge queue says the merge thread needs the user, ask them its question in your reply and wait: their own next message is the answer, and Sova sends it to the merge thread with the question. Never answer it yourself, and never relay it (merge.reply is refused to every chat).",
-		],
-		parameters: worktreeParameters(false),
+		promptGuidelines: WORKTREE_GUIDELINES,
+		parameters: worktreeParameters(),
 		async execute(_id, params, signal, _update, ctx) {
 			signal?.throwIfAborted();
 			if (remote) throw new Error("Worktrees are local only; this session runs its tools on a remote target.");
@@ -482,7 +487,6 @@ export default function worktrees(pi: ExtensionAPI, options: WorktreesOptions = 
 			throw new Error(`Unknown action ${String(params.action)}`);
 		},
 	});
-	pi.registerTool(worktreeTool);
 
 	// The merge card in the TUI; Sova renders the same message as its own card.
 	pi.registerMessageRenderer<WorktreeMergeDetails>(WORKTREE_MERGE_MESSAGE, (message, _options, theme) => {

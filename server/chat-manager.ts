@@ -122,8 +122,7 @@ import type { ProjectModeRef } from "../shared/project-modes";
 import { overseerMemoryOf, type OverseerMemoryInForce, parseOverseerMemory, saveDefaultMemoryType } from "./memory/settings";
 import { MEMORY_TOOLS } from "../shared/memory";
 import { projectEngine } from "./project-services/routes";
-import { projectVerbsExtension, projectVerbsOffered, sessionInstanceNote, sessionVerbsForm, slimSessionVerbs } from "./project-services/tools";
-import type { SlimTools } from "../pi-config/extensions/mode/slim-tools.ts";
+import { projectVerbsExtension, projectVerbsOffered, sessionInstanceNote, sessionVerbsSlim, slimSessionVerbs } from "./project-services/tools";
 import { offeredToolExtension, servedToolsExtension, servedVisToolsExtension } from "./served-tools";
 import { specCodingTool } from "./spec-coding-tool";
 import { BACKGROUND_JOB_TOOL } from "./background-jobs-request";
@@ -155,7 +154,7 @@ const playbookCardNoteHere = async (sessionId: string): Promise<string | null> =
 const cardNoteHere = async (sessionId: string, since: string | null): Promise<string | null> =>
   (await import("./merge-queue/card-note")).withMergeCardNote((await import("./transcript-cards")).cardNoteFor(sessionId, since), sessionId, since);
 import { noteUsageSession, registerUsageSession, resolveUsageAttribution } from "../pi-config/extensions/llm-inflight/attribution.ts";
-import { reviewSaved, slimToolsSaved } from "./web-settings";
+import { reviewSaved } from "./web-settings";
 import { visToolsWanted } from "../pi-config/extensions/mode/minor.ts";
 import { alignForPick } from "./align-settings";
 import { agentRoot, stateRoot } from "./state-root";
@@ -278,8 +277,10 @@ export const markRunResuming = (path: string): void => runRecorder.markResuming(
  *   (§chat.alignment-review/flag, §chat.alignment/visuals; ALIGN_LAUNCH, alignLaunchOf), so a chat keeps
  *   what it began with across every later start. Without a record (a caller with no chat), the review
  *   switch as saved now, and no Visuals flag (the extension then reads mode-align.json itself).
- * - Slim tools (pi-config/extensions/mode/slim-tools.ts): Settings → Experimental's value as saved
- *   at this start, read again at every start and reload, never recorded; `off` sets no flag.
+ * - slim tools (pi-config/extensions/mode/slim-tools.ts): always, so every main chat's extensions register their
+ *   slim forms (agent_ops and team_ops, show_changes, vis_guide and vis_check, pi's docs section); a special
+ *   loadout (the Overseer) is started without it, and a worker's launch never goes through here: both keep the
+ *   long forms.
  */
 /** The merge thread's sandbox flags: On, read-only level, the cwd never writable. */
 export const MERGE_THREAD_FLAGS = { sandboxOn: true, sandboxReadOnly: true, cwdNotWritable: true } as const satisfies Partial<OpenFlags>;
@@ -291,8 +292,7 @@ function sessionFlags(cwd: string, outline = true, linkTools: "member" | "legacy
   flags.claudeCode = true;
   if (launch ? launch.review : reviewSaved()) flags.review = true;
   if (launch) flags.alignVisuals = launch.visuals;
-  const slim = slimToolsSaved();
-  if (slim !== "off") flags.slimTools = slim;
+  flags.slimTools = true;
   if (linkOrigin) flags.link = { origin: linkOrigin, token: linkToken ?? sovaToken(), tools: linkTools };
   return flags;
 }
@@ -933,9 +933,9 @@ const specToolExtension = () => servedToolsExtension("sova-spec", [specCodingToo
 
 /** project_verbs and its instance note, in a chat that is offered it (§app.project-services/tool-offered): served when the server declared it, else in this process.
     Beside them, in every chat and worker, the sandbox note a confined agent gets (server/sandbox-note.ts), from a worker's own launch flags. */
-/* `slim`: an ordinary main chat's Slim tools form, which lists only the verbs it may call (slimSessionVerbs); the
-   server's declaration stays the whole tool, narrowed here where the chat's profile is known. */
-const projectVerbsLoad = (path: string, workerFlags?: Record<string, string | true> | null, workerEnv?: Record<string, string> | null, slim: SlimTools = "off") =>
+/* `slim`: an ordinary main chat's form, which lists only the verbs it may call (slimSessionVerbs); the server's
+   declaration stays the whole tool, narrowed here where the chat's profile is known. A worker keeps the whole tool. */
+const projectVerbsLoad = (path: string, workerFlags?: Record<string, string | true> | null, workerEnv?: Record<string, string> | null, slim = false) =>
   withSandboxNote(
     offeredToolExtension(
       servedDecls
@@ -5260,8 +5260,8 @@ async function openLocked(path: string, onDisposed: () => void, onStep: (step: s
               // A playbook card waiting on this chat to fill a choice: told in its own context, never in the thread.
               servedToolsExtension("sova-playbook-card-note", [], (ctx) => (chatHosts.playbookCardNote ?? playbookCardNoteHere)(ctx.sessionId), PLAYBOOK_CARD_NOTE),
               // project_verbs: its own worktrees' running instances (server/project-services/tools.ts).
-              // Slim tools: Sova's own chats (the merge thread, its reviewers, the release chat) keep the whole tool.
-              projectVerbsLoad(path, null, null, sessionVerbsForm(snap, slimToolsSaved())),
+              // An ordinary chat's lists only its verbs; Sova's own chats (the merge thread, its reviewers, the release chat) keep the whole tool.
+              projectVerbsLoad(path, null, null, sessionVerbsSlim(snap)),
               // queue_push: every ordinary session can answer on a topic (§chat.topics/push).
               servedDecls
                 ? servedToolsExtension("sova-topics", servedSpecs(path, (n) => n !== "project_verbs" && n !== QUEUE_OPEN_TOOL && n !== OFFER_TOOL && n !== CARD_TOOL && n !== CREATE_SETTINGS_TOOL && !TOUR_TOOLS.has(n) && !DESIGN_TOOLS.has(n) && !isWebTool(n)))
@@ -5289,7 +5289,8 @@ async function openLocked(path: string, onDisposed: () => void, onStep: (step: s
       // Sova's own machine-facing chats (the merge thread, its reviewers, the release thread): no reply shape (§chat.mode-menu/reply-shape).
       // Those and the special loadouts (the Overseer's own chat): no built-in helper profile while no default is chosen.
       // A Transport agent's chat (§app.transport/agent): its sandbox On from its first tool call, confined to its scope.
-      flags: () => ({ ...sessionFlags(cwd, outline, linkTools, launch.data ?? undefined), ...(sovaNamedKind(snap) === "merge-thread" ? MERGE_THREAD_FLAGS : {}), ...(agentLaunchFlags(stateRoot(), read.id, path) ?? {}), ...(sovaNamedKind(snap) ? { replyShapeOff: true } : {}), ...(special || sovaNamedKind(snap) ? { noHelperProfile: true } : {}) }),
+      // A special loadout (the Overseer's own chat) keeps the long tool forms: no slim tools flag.
+      flags: () => ({ ...sessionFlags(cwd, outline, linkTools, launch.data ?? undefined), ...(special ? { slimTools: false } : {}), ...(sovaNamedKind(snap) === "merge-thread" ? MERGE_THREAD_FLAGS : {}), ...(agentLaunchFlags(stateRoot(), read.id, path) ?? {}), ...(sovaNamedKind(snap) ? { replyShapeOff: true } : {}), ...(special || sovaNamedKind(snap) ? { noHelperProfile: true } : {}) }),
       // Removals: the SDK's excludeTools, a filter on the registry itself, so no extension's
       // setActiveTools or re-registration brings a removed tool back.
       exclude: (present) => (profile.excluded = snap?.remove.length ? excludedTools(snap.remove, present) : []),

@@ -92,6 +92,25 @@
       "source": "pi-session:bd672a84-d867-4505-a817-6f7e33eb8a05#c38b4920"
     }
   },
+  "§app.teams/kill": {
+    "kind": "behavior",
+    "requires": [],
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "pi-config/extensions/subagents/index.ts",
+      "pi-config/extensions/subagents/slim.ts",
+      "pi-config/extensions/subagents/README.md",
+      "pi-config/extensions/subagents/index.test.ts",
+      "pi-config/extensions/subagents/slim.test.ts",
+      "pi-config/extensions/subagents/tests/agent-team-tools.json"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-06T15:12Z",
+      "source": "pi-session:9c064622-2e88-44e9-a73c-12dcfcc9791b#6996715a"
+    }
+  },
   "§app.teams/requests": {
     "kind": "behavior",
     "requires": [
@@ -165,7 +184,7 @@
       "pi-config/extensions/subagents/slim.ts",
       "pi-config/extensions/subagents/index.ts",
       "pi-config/extensions/subagents/slim.test.ts",
-      "pi-config/extensions/subagents/tests/agent-team-tools-off.json",
+      "pi-config/extensions/subagents/tests/agent-team-tools.json",
       "shared/profiles.ts",
       "src/lib/message.ts",
       "src/lib/legacy-rows.ts",
@@ -188,8 +207,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-02T15:46Z",
-      "source": "pi-session:01a2331a-2b84-749d-a49c-e8888b965ea4#421f2e62"
+      "at": "2026-12-06T15:12Z",
+      "source": "pi-session:9c064622-2e88-44e9-a73c-12dcfcc9791b#6996715a"
     }
   },
   "§app.teams/wait-completion": {

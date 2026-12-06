@@ -7,24 +7,13 @@
    "bash",
    "edit",
    "write",
-   "agent_resume",
-   "agent_models",
-   "agent_spawn",
-   "agent_list",
-   "agent_transcript",
-   "agent_steer",
-   "agent_kill",
-   "agent_wait",
-   "team_create",
-   "team_add",
-   "team_eject",
-   "team_succeed",
-   "team_list",
    "project_verbs",
    "queue_push",
    "search_web",
    "read_link",
-   "spec"
+   "spec",
+   "agent_ops",
+   "team_ops"
   ],
   "entries": [],
   "extensions": [
@@ -62,13 +51,13 @@
       "content": "",
       "sections": {
        "preamble": "You are a coding assistant running inside pi, a coding agent harness. Help users inspect files, run commands, and modify code.",
-       "tools": "@2f06d59823f3b405",
-       "rules": "@bd7645be16bbc0eb",
-       "docs": "@7ac29a1ce1499f33",
+       "tools": "@1352f4279038e813",
+       "rules": "@e389a39a8404dc13",
+       "docs": "@a965f7b6e539e683",
        "cwd": "<cwd>\n<ws:plain>\n</cwd>",
        "mode": "@2a933c3c3baab15d"
       },
-      "toolsAdded": "@b5248646d365ee18"
+      "toolsAdded": "@24b402a1946698bb"
      },
      {
       "role": "user",
@@ -87,24 +76,13 @@
    "bash",
    "edit",
    "write",
-   "agent_resume",
-   "agent_models",
-   "agent_spawn",
-   "agent_list",
-   "agent_transcript",
-   "agent_steer",
-   "agent_kill",
-   "agent_wait",
-   "team_create",
-   "team_add",
-   "team_eject",
-   "team_succeed",
-   "team_list",
    "project_verbs",
    "queue_push",
    "search_web",
    "read_link",
-   "spec"
+   "spec",
+   "agent_ops",
+   "team_ops"
   ],
   "entries": [
    {
@@ -114,13 +92,13 @@
      "content": "",
      "sections": {
       "preamble": "You are a coding assistant running inside pi, a coding agent harness. Help users inspect files, run commands, and modify code.",
-      "tools": "@2f06d59823f3b405",
-      "rules": "@bd7645be16bbc0eb",
-      "docs": "@7ac29a1ce1499f33",
+      "tools": "@1352f4279038e813",
+      "rules": "@e389a39a8404dc13",
+      "docs": "@a965f7b6e539e683",
       "cwd": "<cwd>\n<ws:plain>\n</cwd>",
       "mode": "@2a933c3c3baab15d"
      },
-     "toolsAdded": "@58d8e2d445146d48"
+     "toolsAdded": "@43fceb64b35ee3de"
     }
    }
   ],
@@ -177,24 +155,13 @@
    "bash",
    "edit",
    "write",
-   "agent_resume",
-   "agent_models",
-   "agent_spawn",
-   "agent_list",
-   "agent_transcript",
-   "agent_steer",
-   "agent_kill",
-   "agent_wait",
-   "team_create",
-   "team_add",
-   "team_eject",
-   "team_succeed",
-   "team_list",
    "project_verbs",
    "queue_push",
    "search_web",
    "read_link",
-   "spec"
+   "spec",
+   "agent_ops",
+   "team_ops"
   ],
   "entries": [],
   "headers": {}

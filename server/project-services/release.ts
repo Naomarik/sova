@@ -410,7 +410,8 @@ export class Releaser {
 
   // ---- the verbs --------------------------------------------------------------------------------
 
-  /** Why a pushing project's Publish would be held now (the queue's own push rule: no private names file yet), or null. */
+  /** Why a pushing project's Publish would be held now (the queue's own push rule: no private names file yet while the
+   *  scan matches names), or null. */
   async refreshPushBlock(root: string): Promise<string | null> {
     let why: string | null = null;
     // A project whose queue is off publishes nothing (no release starts there): nothing to hold, no queue loaded.
@@ -423,7 +424,8 @@ export class Releaser {
       const d = await q.declared();
       const origin = (await this.git(["remote"], root)).stdout.split("\n").includes("origin");
       const names = q.names();
-      if (d.def?.merge?.push !== false && origin && !names.exists) why = `pushes are held until this project's private names are set up (the merge thread asks for them in its own chat and writes ${names.file})`;
+      // Secrets only, or the scan off (the project's scan setting, scan-level.ts): nothing waits for private names.
+      if (q.scanLevel(d.def) === "names-and-secrets" && d.def?.merge?.push !== false && origin && !names.exists) why = `pushes are held until this project's private names are set up (the merge thread asks for them in its own chat and writes ${names.file})`;
     } catch {}
     this.pushBlocks.set(root, why);
     return why;

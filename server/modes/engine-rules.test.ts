@@ -248,7 +248,7 @@ test("Delegate routing: an edit reaches an already-Delegate session at its next 
   const p = fakePi([], { claudeModels: claude([{ id: "claude-fable-5-2", efforts: EFFORTS }, { id: "claude-opus-5-5", efforts: EFFORTS }]) });
   await p.start();
   await p.mode("delegate");
-  assert.match((await p.turn()) ?? "", /- Routine implementation .* → backend "claude-code", model "claude-opus-5-5", effort "low"; no fallback — if it fails, ask the user\./, "defaults without a file");
+  assert.match((await p.turn()) ?? "", /- Routine implementation .* → backend "claude-code", model "claude-opus-5-5", effort "low"; no fallback\./, "defaults without a file");
   writeSetting("mode-delegate.json", { ...ROUTING, profiles: { ...ROUTING.profiles, routine: { primary: { backend: "pi", model: "zai/glm-5.3", effort: "high" }, fallback: { backend: "claude-code", model: "claude-opus-5-5", effort: "low" } } } });
   assert.match((await p.turn()) ?? "", /- Routine implementation .* → backend "pi", model "zai\/glm-5.3", effort "high"; fallback backend "claude-code", model "claude-opus-5-5", effort "low"\./, "re-read at the turn boundary");
   await p.mode("normal");

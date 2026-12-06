@@ -13,7 +13,8 @@ import type { Argv, MergeCheckDecl, ProjectDef } from "../../shared/project-cont
 import { portsFor, render } from "../../shared/project-contract";
 import { inheritedEnv } from "../project-services/env-allow";
 import { SPEC_CORE } from "../spec-runner";
-import { runProc, STOP_GRACE_MS, type Proc } from "./copy";
+import { STOP_GRACE_MS, type Proc } from "./copy";
+import { limitWords, type LimitedProc, runInLimit } from "./cpu-limit";
 import { looksLikeTap, parseTap, readDeclaredReport, type ReportDecl, reportOfCases, rootPathOf } from "./test-reports";
 
 /** What the project declares for its checks. */
@@ -74,13 +75,17 @@ const fromDecl = (c: MergeCheckDecl, source: CheckSource, why?: string, select?:
  * thread can't add commands, nor drop one). One that asks for exactly what the list already runs (same check, same
  * selection) adds its reason to that one instead of a second run. `"none"` and `"unset"` give an empty list.
  */
-export function planChecks(def: ProjectDef | null, picks: readonly CheckPick[] = [], release: readonly MergeCheckDecl[] = [], triggers: readonly CheckPick[] = []): PlannedCheck[] {
+export function planChecks(def: ProjectDef | null, picks: readonly CheckPick[] = [], releaseAll: readonly MergeCheckDecl[] = [], triggers: readonly CheckPick[] = [], scan?: import("../../shared/merge-queue-settings").ScanLevel): PlannedCheck[] {
   const declared = checksOf(def);
   if (declared === "unset") return [];
+  // The project's scan setting off (scan-level.ts): its own leak scans (`leakScan`) are left out, as the built-in
+  // step is: absent, never a skipped row. A pick or a rule naming one adds nothing either.
+  const kept = (c: MergeCheckDecl) => scan !== "off" || !c.leakScan;
+  const release = releaseAll.filter(kept);
   if (declared === "none") return withRelease([], release);
   const decls: MergeCheckDecl[] =
     declared === "declared"
-      ? (def!.merge!.checks as MergeCheckDecl[])
+      ? (def!.merge!.checks as MergeCheckDecl[]).filter(kept)
       : [{ id: "test", label: "Tests", run: def!.test!.run, timeout: def!.test!.timeout, rerun: true, requires: def!.test!.requires }];
   const out = decls.filter((c) => !c.optional).map((c) => fromDecl(c, "required"));
   const of = (c: PlannedCheck, id: string) => c.id === id || c.id.startsWith(`${id}+`);
@@ -149,6 +154,11 @@ export interface CopyScope {
   changedFile?: string;
   /** This project's private-names file for the leak scan (SOVA_LEAK_NAMES); absent: none set up. */
   leakNames?: string;
+  /** The project's "Scan for private names and secrets" setting on this computer (SOVA_LEAK_SCAN): a project's own
+   *  leak check skips itself when "off" and matches no names when "secrets-only". Absent: names and secrets. */
+  leakScan?: import("../../shared/merge-queue-settings").ScanLevel;
+  /** The run's id, naming each step's scope under the agents' CPU limit (cpu-limit.ts). */
+  run?: string;
 }
 
 export function templateVarsOf(def: ProjectDef, s: CopyScope): Record<string, string> {
@@ -208,6 +218,7 @@ export function envOf(def: ProjectDef, s: CopyScope, extra: { step?: string; out
     ...(s.changedFile ? { SOVA_MERGE_CHANGED: s.changedFile } : {}),
     // Each project's own names: never another project's, never the server's.
     SOVA_LEAK_NAMES: s.leakNames ?? join(s.data, "no-private-names.json"),
+    SOVA_LEAK_SCAN: s.leakScan ?? "names-and-secrets",
     ...(extra.step ? { SOVA_STEP: extra.step } : {}),
     ...(extra.out ? { SOVA_OUT: extra.out } : {}),
     ...(extra.picked ? { SOVA_MERGE_PICKED: "1" } : {}),
@@ -360,7 +371,8 @@ export function failingFilesIn(output: string): string[] {
 // ---- running one ----------------------------------------------------------------------------------
 
 export interface CheckRun {
-  proc: Proc;
+  /** Its `limit`: how it ran under the agents' CPU limit (cpu-limit.ts); absent with the limit off. */
+  proc: LimitedProc;
   report: CheckReport | null;
   /** The files it names as failing (SOVA_OUT, else its output). */
   failingFiles: string[];
@@ -445,10 +457,11 @@ export async function runCheck(o: {
   const env = envOf(o.def, o.scope, { step: o.stepId, out, picked: !!o.check.picked, fresh: o.fresh });
   for (const [k, v] of Object.entries(o.check.env ?? {})) env[k] = render(v, vars);
   const started = Date.now();
-  const proc = existsSync(cwd)
-    ? await runProc(argv, { cwd, env, timeoutMs: o.check.timeoutSec * 1000, graceMs: STOP_GRACE_MS, ...(o.signal ? { signal: o.signal } : {}), log })
+  const proc: LimitedProc = existsSync(cwd)
+    ? await runInLimit(argv, { cwd, env, timeoutMs: o.check.timeoutSec * 1000, graceMs: STOP_GRACE_MS, ...(o.signal ? { signal: o.signal } : {}), log, label: o.scope.run ?? "check" })
     : missingFolder(cwdRel, log);
   log(`\n[exit ${proc.code}${proc.timedOut ? `, timed out after ${o.check.timeoutSec} s` : ""}${proc.aborted ? ", aborted" : ""}, ${Math.round(proc.ms / 1000)} s]\n`);
+  if (proc.limit?.placed) log(`[ran under the agents' CPU limit (${proc.limit.cores} cores)${proc.limit.window ? `: ${limitWords(proc.limit.window)}` : ""}]\n`);
   const report = reportOf({ out, check: o.check, copy: o.scope.copy, cwd: cwdRel, since: started, output: proc.out });
   if (report && report.notes[0]?.startsWith("read from the ")) log(`[${report.notes[0]}: ${report.passed ?? 0} passed, ${report.failed ?? 0} failed${report.failingFiles.length ? `, failing files ${report.failingFiles.slice(0, 5).join(", ")}` : ""}]\n`);
   const failingFiles = report?.failingFiles.length ? report.failingFiles : proc.code !== 0 ? failingFilesIn(proc.out).map((f) => (cwdRel === "." ? f : rootPathOf(f, cwdRel, o.scope.copy) ?? f)) : [];

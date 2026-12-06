@@ -7,24 +7,13 @@
    "bash",
    "edit",
    "write",
-   "agent_resume",
-   "agent_models",
-   "agent_spawn",
-   "agent_list",
-   "agent_transcript",
-   "agent_steer",
-   "agent_kill",
-   "agent_wait",
-   "team_create",
-   "team_add",
-   "team_eject",
-   "team_succeed",
-   "team_list",
    "project_verbs",
    "queue_push",
    "search_web",
    "read_link",
-   "spec"
+   "spec",
+   "agent_ops",
+   "team_ops"
   ],
   "entries": [],
   "extensions": [
@@ -59,24 +48,13 @@
    "bash",
    "edit",
    "write",
-   "agent_resume",
-   "agent_models",
-   "agent_spawn",
-   "agent_list",
-   "agent_transcript",
-   "agent_steer",
-   "agent_kill",
-   "agent_wait",
-   "team_create",
-   "team_add",
-   "team_eject",
-   "team_succeed",
-   "team_list",
    "project_verbs",
    "queue_push",
    "search_web",
    "read_link",
    "spec",
+   "agent_ops",
+   "team_ops",
    "align"
   ],
   "entries": [
@@ -126,13 +104,13 @@
       "content": "",
       "sections": {
        "preamble": "You are a coding assistant running inside pi, a coding agent harness. Help users inspect files, run commands, and modify code.",
-       "tools": "@fd0a4437da3b242b",
-       "rules": "@e27b005e48c01b10",
-       "docs": "@7ac29a1ce1499f33",
+       "tools": "@0bcd720c63875ca0",
+       "rules": "@e389a39a8404dc13",
+       "docs": "@a965f7b6e539e683",
        "cwd": "<cwd>\n<ws:plain>\n</cwd>",
-       "mode": "@1462401f78d6c7c7"
+       "mode": "@483f588726644a86"
       },
-      "toolsAdded": "@da1ea60ac21ae7bc"
+      "toolsAdded": "@be3e64cd2e3de0a6"
      },
      {
       "role": "user",
@@ -151,24 +129,13 @@
    "bash",
    "edit",
    "write",
-   "agent_resume",
-   "agent_models",
-   "agent_spawn",
-   "agent_list",
-   "agent_transcript",
-   "agent_steer",
-   "agent_kill",
-   "agent_wait",
-   "team_create",
-   "team_add",
-   "team_eject",
-   "team_succeed",
-   "team_list",
    "project_verbs",
    "queue_push",
    "search_web",
    "read_link",
    "spec",
+   "agent_ops",
+   "team_ops",
    "align"
   ],
   "entries": [
@@ -187,13 +154,13 @@
      "content": "",
      "sections": {
       "preamble": "You are a coding assistant running inside pi, a coding agent harness. Help users inspect files, run commands, and modify code.",
-      "tools": "@fd0a4437da3b242b",
-      "rules": "@e27b005e48c01b10",
-      "docs": "@7ac29a1ce1499f33",
+      "tools": "@0bcd720c63875ca0",
+      "rules": "@e389a39a8404dc13",
+      "docs": "@a965f7b6e539e683",
       "cwd": "<cwd>\n<ws:plain>\n</cwd>",
-      "mode": "@1462401f78d6c7c7"
+      "mode": "@483f588726644a86"
      },
-     "toolsAdded": "@98ef05b644ff8702"
+     "toolsAdded": "@a0d8d8e53d7735b1"
     }
    }
   ],
@@ -210,24 +177,13 @@
    "bash",
    "edit",
    "write",
-   "agent_resume",
-   "agent_models",
-   "agent_spawn",
-   "agent_list",
-   "agent_transcript",
-   "agent_steer",
-   "agent_kill",
-   "agent_wait",
-   "team_create",
-   "team_add",
-   "team_eject",
-   "team_succeed",
-   "team_list",
    "project_verbs",
    "queue_push",
    "search_web",
    "read_link",
    "spec",
+   "agent_ops",
+   "team_ops",
    "align",
    "vis_guide",
    "vis_check",
@@ -297,9 +253,9 @@
       "role": "system",
       "content": "",
       "sections": {
-       "tools": "@55716d4f4dbbed0f"
+       "tools": "@5c0586675ae8f538"
       },
-      "toolsAdded": "@073ff1893727a688"
+      "toolsAdded": "@87df016a2c11bd53"
      },
      {
       "role": "user",
@@ -315,7 +271,7 @@
       "content": [
        {
         "type": "text",
-        "text": "@3c2bf3c1f67c2e8e"
+        "text": "@802350e5abed649d"
        }
       ]
      }
@@ -327,24 +283,13 @@
    "bash",
    "edit",
    "write",
-   "agent_resume",
-   "agent_models",
-   "agent_spawn",
-   "agent_list",
-   "agent_transcript",
-   "agent_steer",
-   "agent_kill",
-   "agent_wait",
-   "team_create",
-   "team_add",
-   "team_eject",
-   "team_succeed",
-   "team_list",
    "project_verbs",
    "queue_push",
    "search_web",
    "read_link",
    "spec",
+   "agent_ops",
+   "team_ops",
    "align",
    "vis_guide",
    "vis_check",
@@ -358,15 +303,15 @@
      "role": "system",
      "content": "",
      "sections": {
-      "tools": "@55716d4f4dbbed0f"
+      "tools": "@5c0586675ae8f538"
      },
-     "toolsAdded": "@073ff1893727a688"
+     "toolsAdded": "@87df016a2c11bd53"
     }
    },
    {
     "type": "custom_message",
     "customType": "mode-note",
-    "content": "@3c2bf3c1f67c2e8e",
+    "content": "@802350e5abed649d",
     "display": false,
     "details": {
      "v": 1,
@@ -396,19 +341,6 @@
    "write",
    "align",
    "vis_guide",
-   "agent_resume",
-   "agent_models",
-   "agent_spawn",
-   "agent_list",
-   "agent_transcript",
-   "agent_steer",
-   "agent_kill",
-   "agent_wait",
-   "team_create",
-   "team_add",
-   "team_eject",
-   "team_succeed",
-   "team_list",
    "vis_check",
    "project_verbs",
    "queue_push",
@@ -416,7 +348,9 @@
    "show_tour",
    "search_web",
    "read_link",
-   "spec"
+   "spec",
+   "agent_ops",
+   "team_ops"
   ],
   "entries": [],
   "extensions": [
@@ -481,8 +415,7 @@
       "role": "system",
       "content": "",
       "sections": {
-       "tools": "@ba82f93b54aea952",
-       "rules": "@6371fab8c3556253"
+       "tools": "@412bb030c9e216c5"
       }
      },
      {
@@ -504,19 +437,6 @@
    "write",
    "align",
    "vis_guide",
-   "agent_resume",
-   "agent_models",
-   "agent_spawn",
-   "agent_list",
-   "agent_transcript",
-   "agent_steer",
-   "agent_kill",
-   "agent_wait",
-   "team_create",
-   "team_add",
-   "team_eject",
-   "team_succeed",
-   "team_list",
    "vis_check",
    "project_verbs",
    "queue_push",
@@ -524,7 +444,9 @@
    "show_tour",
    "search_web",
    "read_link",
-   "spec"
+   "spec",
+   "agent_ops",
+   "team_ops"
   ],
   "entries": [
    {
@@ -533,8 +455,7 @@
      "role": "system",
      "content": "",
      "sections": {
-      "tools": "@ba82f93b54aea952",
-      "rules": "@6371fab8c3556253"
+      "tools": "@412bb030c9e216c5"
      }
     }
    }
@@ -553,24 +474,13 @@
    "edit",
    "write",
    "align",
-   "agent_resume",
-   "agent_models",
-   "agent_spawn",
-   "agent_list",
-   "agent_transcript",
-   "agent_steer",
-   "agent_kill",
-   "agent_wait",
-   "team_create",
-   "team_add",
-   "team_eject",
-   "team_succeed",
-   "team_list",
    "project_verbs",
    "queue_push",
    "search_web",
    "read_link",
-   "spec"
+   "spec",
+   "agent_ops",
+   "team_ops"
   ],
   "entries": [
    {
@@ -654,7 +564,7 @@
       "role": "system",
       "content": "",
       "sections": {
-       "tools": "@3e5c56731ebe2b8f"
+       "tools": "@bc13f847a3d6876e"
       },
       "toolsRemoved": [
        {
@@ -698,24 +608,13 @@
    "edit",
    "write",
    "align",
-   "agent_resume",
-   "agent_models",
-   "agent_spawn",
-   "agent_list",
-   "agent_transcript",
-   "agent_steer",
-   "agent_kill",
-   "agent_wait",
-   "team_create",
-   "team_add",
-   "team_eject",
-   "team_succeed",
-   "team_list",
    "project_verbs",
    "queue_push",
    "search_web",
    "read_link",
-   "spec"
+   "spec",
+   "agent_ops",
+   "team_ops"
   ],
   "entries": [
    {
@@ -724,7 +623,7 @@
      "role": "system",
      "content": "",
      "sections": {
-      "tools": "@3e5c56731ebe2b8f"
+      "tools": "@bc13f847a3d6876e"
      },
      "toolsRemoved": [
       {

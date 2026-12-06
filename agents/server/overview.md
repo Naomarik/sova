@@ -33,7 +33,7 @@ watcher, the price seed and the share listener. The pi harness boundary has its 
 - `sova-runtime.service` lives in `~/.config/systemd/user/` (`Restart=always`). Its ExecStart is
   `scripts/start-server.sh` (Bun); `node --import tsx server/index.ts` on a unit not yet switched.
   Without a watcher, the process keeps the code it loaded at start.
-- Chats, workers (pi or claude-code, from agent_spawn/team_create), team members and hidden chats run
+- Chats, workers (pi or claude-code, from the spawn and team-create ops), team members and hidden chats run
   in processes of their own (§app/chat-processes) and keep running through a restart; the webapp
   reconnects. A permanent stop of the server doesn't stop them either: each exits on its own once it
   has been idle with no server for its idle time. To stop them for good (a teardown, a removed install),

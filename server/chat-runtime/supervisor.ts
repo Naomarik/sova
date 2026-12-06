@@ -102,7 +102,7 @@ export async function chooseChatHost(deps: { env?: NodeJS.ProcessEnv; platform?:
 /** The driver chats run under: systemd units in the chats' slice, env in a 0600 file, never restarted by
     systemd; or detached sessions recorded under `chats/procs` and `chats/logs`. */
 export function chatDriver(config: Pick<SupervisorConfig, "slice" | "driver"> = supervisorConfig(), exec: Exec = realExec): Driver {
-  if (config.driver === "detached") return new DetachedDriver(CHAT_STOP_SEC * 1000, { restart: false, procsDir: () => join(chatsRoot(), "procs"), logsDir: () => join(chatsRoot(), "logs") });
+  if (config.driver === "detached") return new DetachedDriver(CHAT_STOP_SEC * 1000, { restart: false, procsDir: () => join(chatsRoot(), "procs"), logsDir: () => join(chatsRoot(), "logs"), cpuLimit: "agent" });
   return new SystemdDriver(exec, { slice: config.slice, timeoutStopSec: CHAT_STOP_SEC, restart: false, envFile: chatEnvFile });
 }
 
@@ -201,6 +201,8 @@ export const CHAT_PROCESS_ENV = [
   "SOVA_CLAUDE_LOGIN_CONTEXT",
   // SPEC_CORE_ENV: the spec tools of the copy a chat runs on.
   "SOVA_SPEC_CORE",
+  // CPU_NOTES_ENV (server/agent-cpu-mac/sessions.ts): the agents' CPU limit was on at the chat's launch (macOS).
+  "SOVA_CPU_NOTES",
 ] as const;
 
 /**

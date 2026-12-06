@@ -235,6 +235,29 @@
       "source": "pi-session:bba371e6-c04d-4cbe-88ff-2e14aab0de49#1a08fb1a"
     }
   },
+  "§app.server-runtime/test-chat-slice": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "requires": [
+      "§app.server-runtime/test-tiers",
+      "§app.load-priority/ceiling",
+      "§app/chat-processes"
+    ],
+    "code": [
+      "scripts/run-tests.mjs",
+      "scripts/test-env.mjs",
+      "scripts/test-env.d.mts",
+      "scripts/test-tier-guard.mjs",
+      "server/test-env.test.ts",
+      "scripts/run-tests.integration.test.ts"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-04T11:16Z",
+      "source": "pi-session:7e70fd23-ffdc-4a93-8f81-e3340dca0581#8d4deb47"
+    }
+  },
   "§app.server-runtime/test-coverage": {
     "kind": "behavior",
     "authority": "accepted",

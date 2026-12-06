@@ -4,7 +4,7 @@ import type { SetupStatus } from "../../../shared/setup-chat";
 import { getSetupHistory, mergeSetupProposal } from "../../lib/api";
 import { relativeTime } from "../../lib/format";
 import { noteMergeChanged } from "../../lib/merge-queue-client";
-import { CHANGE_WORD, changedStages, queueStages, releaseStages, type Stage } from "../../lib/pipeline";
+import { CHANGE_WORD, changedStages, queueStages, releaseStages, scanLevelOf, type Stage } from "../../lib/pipeline";
 import { projectSessionHref, type PipelineScope } from "../../lib/projects-route";
 import { announce, toast } from "../../lib/ui-state";
 import type { SetupPoll } from "../SetupChat";
@@ -92,7 +92,7 @@ export function ProposalView(props: { projectId: string; scope: PipelineScope; m
   const m = () => props.map;
   const v = () => m()?.version?.n ?? 0;
   const changes = () => (m()?.changes ?? []).filter((c) => (props.scope === "releases" ? c.stage === "release" : c.stage !== "release"));
-  const stagesOf = (x: SetupMap) => (props.scope === "releases" ? releaseStages(x) : queueStages(x));
+  const stagesOf = (x: SetupMap) => (props.scope === "releases" ? releaseStages(x) : queueStages(x, undefined, scanLevelOf(x, m()?.scanHere)));
   const [confirming, setConfirming] = createSignal(false);
   const [busy, setBusy] = createSignal(false);
   const chat = () => props.setup.data()?.chat;

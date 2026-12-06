@@ -48,8 +48,9 @@ wording can never change what Publish pushes:
   is **tag-only**: the release is of the target's tip at Start, and nothing is committed.
 - `checks` (at most 20): the **gating checks** the queue runs on the release after the merge's required
   set (§app.release/checks): each a merge check's id (an optional one included) or a check declared
-  here with a merge check's keys but `optional` and `needsSelect` (`{id, label, run, timeout, rerun, requires}`), ids
-  unique across both.
+  here with a merge check's keys but `optional` and `needsSelect` (`{id, label, run, timeout, rerun, requires, leakScan}`; `leakScan:
+  true` marks the project's own leak check, left out while its scan is off,
+  §app.merge-queue/scan-setting), ids unique across both.
 - `quietMin` (5 to 1440, default 30): minutes without a report from the release chat, while the queue
   is frozen, before Sova says so (§app.release/quiet).
 
@@ -360,16 +361,21 @@ once
 its last prepare step is done, the same entry runs check-only on the frozen tip, and nothing moves.
 
 **A release skips no check it runs.** The only checks a release leaves out are the release-only
-checks the operator turned off at Start; the merge's required checks always run. A test check the
+checks the operator turned off at Start, and a check marked as the project's leak check
+(`leakScan: true`) while its scan for private names and secrets is off on this computer (§app.merge-queue/scan-setting); the merge's other required
+checks always run. A test check the
 queue would skip for a branch as broken on the target (§app.merge-queue/blame) is never skipped on a
 release's run: the same failure waits on the user as Can't tell whose failure, its gates unrun, and
 the release can't pass with them unrun.
 
-**The gates of Publish**, all of them, never overridable: the checks step is done; every prepare and
-check step is done or skipped; notes are set; a version and its tag exist; the release commit is on
-the target; and, for a project that pushes, its private names are set up (the queue's leak-scan
-gate,
-§app.merge-queue/push: "pushes are held until this project's private names are set up …"). While one
+**The gates of Publish**, all of them, never overridable at Publish: the checks step is done; every
+prepare and check step is done or skipped; notes are set; a version and its tag exist; the release
+commit is on the target; and, for a project that pushes with its scan set to names and secrets, its
+private names are set up (the queue's leak-scan gate, §app.merge-queue/push: "pushes are held until
+this project's private names are set up …"). That last gate follows the project's scan setting
+(§app.merge-queue/scan-setting): under secrets only or off a release has no private-names gate, and
+while the scan is off on this computer a marked leak check is absent from the release's checks, never
+listed as skipped. While one
 isn't met the release stays Checking and the view lists why ("Not ready to publish: …", steps named
 by
 label); once all are, it is **Ready to publish** and its chat is told to wait.

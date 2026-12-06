@@ -13,8 +13,6 @@ import type { LookbookRow } from "./lookbook-words";
 import type { LinkedAgentInfo } from "./mesh-links";
 import type { Permit } from "./overseer-grants";
 import type { OverseerCard } from "./overseer-card";
-import type { SlimTools } from "../pi-config/extensions/mode/slim-tools";
-export type { SlimTools };
 import type { PlaybookSpec } from "./playbook-format";
 import type { ReplyTiming, RowFacts, SovaEvent, SovaPart } from "./harness-wire";
 import type { OwnerRequestCard } from "./project-assistant";
@@ -782,7 +780,13 @@ export interface SessionsDirInfo {
 // REST (JSON)
 //
 // GET  /api/sessions/dir        -> SessionsDirInfo
-// GET  /api/sessions            -> SessionSummary[]
+// GET  /api/sessions            -> SessionSummary[]   (every session; X-Sova-List-Version while the feed runs.
+//                                  ?scope=open: without workers' sessions, nor archived rows no org or project
+//                                  owns, unless live (src/lib/summary-diff.ts inOpenScope): a window's first read.
+//                                  What it left out, counted (archivedGlance): X-Sova-Archived-Count: <archive>,
+//                                  X-Sova-Archived-Glance: <main>,<folders>.
+//                                  ?again=1: the caller already holds a list, so the list the server holds answers
+//                                  instead of a build of every row; without it a window's load reads it afresh)
 // POST /api/sessions { cwd }    -> SessionSummary   (creates a NEW empty webapp-owned session)
 // POST /api/sessions { target, remoteCwd } -> SessionSummary   (remote session: creates the local placeholder
 //                                  ~/.pi/agent/sova/targets/<target>/<remoteCwd> and a session there; 400 bad body/
@@ -1168,16 +1172,12 @@ export interface StorageWebSettings {
   autoCompress: boolean;
 }
 
-/** Settings → Experimental's settings. Adversarial review moved to `alignment.review`, the Claude Code provider
-    is always on, and Sova always runs chat modes: an old file's `claudeCodeProvider`, `adversarialReview` and
-    `sovaModes` are ignored here. A new boolean switch is a key here and in server/web-settings.ts EXPERIMENTAL_KEYS. */
-export interface ExperimentalSettings {
-  /** Slim tools (pi-config/extensions/mode/slim-tools.ts), a toggle: which form a chat's tools take, `off` (the
-      default: today's tools) or `fold` (on). A hosted chat reads it at each start and reload (the `slim-tools`
-      extension flag, set only when not `off`), never mid-conversation; anything stored that is not one of these
-      (the earlier experiment's `bare` and `rules` among them) reads `off`. */
-  slimTools: SlimTools;
-}
+/** Settings → Experimental's switches, each a boolean, off unless stored `true`. None today (the tab says so).
+    Adversarial review moved to `alignment.review`, the Claude Code provider is always on, Sova always runs chat
+    modes and every main chat it hosts gets the slim tools: an old file's `claudeCodeProvider`, `adversarialReview`,
+    `sovaModes` and `slimTools` are ignored here. A new switch is a key here and in server/web-settings.ts
+    EXPERIMENTAL_KEYS. */
+export type ExperimentalSettings = Record<never, boolean>;
 
 /** Settings → Alignment's switch stored in Sova's settings. */
 export interface AlignmentWebSettings {
@@ -5597,11 +5597,18 @@ export type SessionFeedMessage =
       and `to` (= from + 1), whole (`upsert`, new or changed on any field a row shows), and the
       paths that left the list (`remove`). The client applies it only at version `from`, sorts by
       lastActiveAt, and re-reads the list on a gap or an epoch it doesn't hold. A change too big for
-      one frame (over ROWS_MAX_ROWS rows or ROWS_MAX_BYTES) comes as `list_changed` instead. */
-  | { type: "rows"; epoch: string; from: number; to: number; upsert: SessionSummary[]; remove: string[] }
+      one frame (over ROWS_MAX_ROWS rows or ROWS_MAX_BYTES) comes as `list_changed` instead.
+      Versions number the whole list, whichever scope a client read (GET /api/sessions?scope=open):
+      a client holding only the open scope (src/lib/summary-diff.ts inOpenScope) drops an upserted row
+      outside it. `archived` and `glance` ([main, folders]): archivedGlance over the list at `to`, the
+      X-Sova-Archived-Count and X-Sova-Archived-Glance of a scope=open read at that version; absent
+      from older servers. */
+  | { type: "rows"; epoch: string; from: number; to: number; upsert: SessionSummary[]; remove: string[]; archived?: number; glance?: [number, number] }
   /** On a rows socket once a minute: the digest (src/lib/summary-diff.ts rowsDigest) of the list at
-      `version`. A client at that version whose own digest differs re-reads the list. */
-  | { type: "rows_check"; epoch: string; version: number; digest: string }
+      `version`. A client at that version whose own digest differs re-reads the list. `open`: the
+      same digest over the open scope's rows only (inOpenScope), which a client holding only those
+      compares; `archived` and `glance` as on `rows`. All absent from older servers. */
+  | { type: "rows_check"; epoch: string; version: number; digest: string; open?: string; archived?: number; glance?: [number, number] }
   /** The session groups changed (a group made, renamed, reordered or deleted, or a session put into
       or taken out of one, by any client or the Overseer: server/session-groups.ts writes it). No
       payload: the client re-reads GET /api/session-groups and the list. Never on connect. Additive:
@@ -6116,6 +6123,10 @@ export interface MonitorSnapshot {
   escaped: MonitorBucket;
   /** Server descendants not charged to any session or worker (e.g. esbuild, git probes). */
   unattributed: MonitorBucket;
+  /** The merge queue's and releases' checks (and the page build after a landing) running in
+      systemd's `sova-checks.slice`, under the agents' CPU limit: its whole cgroup. Absent when this
+      server places no checks there (the limit can't apply here). */
+  checks?: MonitorBucket;
   /** The heaviest processes this tick by CPU, at most 10, across everything measured. */
   topProcs: MonitorProc[];
   sampler: MonitorSampler;
@@ -6156,7 +6167,7 @@ export interface MonitorPoint {
   load1: number;
   /** Server event-loop max delay, ms. */
   loopMaxMs: number;
-  /** Per group (session, "escaped", "unattributed", "server"): [cpuPct, rssBytes]. */
+  /** Per group (session, "escaped", "unattributed", "checks", "server"): [cpuPct, rssBytes]. */
   groups: Record<string, [number, number]>;
   /** Per group, then per worker id: [cpuPct, rssBytes] of the worker's whole subtree. */
   workers: Record<string, Record<string, [number, number]>>;

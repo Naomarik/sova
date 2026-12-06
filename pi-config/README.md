@@ -55,11 +55,14 @@ model discovery is requested. `subagents` also provides session-scoped coordinat
 owned paths, a native roster/transcript workspace with direct follow-up and redirect
 controls, and a status widget. See [docs/native-teams.md](docs/native-teams.md). Teams
 stop with this Pi session; they do not provide peer-to-peer worker messaging.
-Under Sova, a chat with Settings → Experimental's Slim tools on (the `slim-tools`
-extension flag, `fold`) declares the agent and team tools as two, `agent_ops` and
-`team_ops`, each taking an `op` (`spawn`, `create`, …) and a `guide` op with that op's
-full rules; `align`, `worktree` and `show_changes` take shorter forms, each rule said
-once. The pi terminal never sets the flag, so it keeps today's tools.
+Under Sova, every main chat gets the slim tools (the `slim-tools` extension flag,
+`fold`): the agent and team tools are declared as two, `agent_ops` and `team_ops`,
+each taking an `op` (`spawn`, `create`, …) and a `guide` op with that op's full
+rules; `align`, `worktree` and `show_changes` take shorter forms, each rule said once.
+Workers and team members get no flag and keep the long `show_changes`, `vis_guide`
+and mode texts. The pi terminal never sets the flag either, so it keeps the 13
+`agent_*`/`team_*` tools and the long `show_changes` and `vis_guide`; its `worktree`
+tool is the short one, as everywhere.
 
 ## Pinned packages
 
@@ -202,7 +205,7 @@ cd extensions/usage-status && node --test --import ../claude-code/tests/hermetic
 cd extensions/remote && node --test --import ../claude-code/tests/hermetic-env.mjs argv.test.ts index.test.ts channel.test.ts connection.test.ts
 cd extensions/link && node --test --import ../claude-code/tests/hermetic-env.mjs client.test.ts && node tests/run.mjs
 cd extensions/sandbox && node --test --import ./tests/redteam-home.mjs tests/*.unit.test.ts tests/unit/*.unit.test.ts tests/unit/darwin-seatbelt-browser.integration.test.ts tests/unit/shadow-prune.integration.test.ts && node tests/run.mjs && node tests/broken-profile.mjs
-cd extensions/worktrees && node --test --import ../claude-code/tests/hermetic-env.mjs state.test.ts git.test.ts spec.test.ts landing.test.ts served.test.ts mark.test.ts && node tests/run.mjs
+cd extensions/worktrees && node --test --import ../claude-code/tests/hermetic-env.mjs state.test.ts git.test.ts spec.test.ts landing.test.ts served.test.ts mark.test.ts own-drafts.test.ts set-aside.test.ts safety-net.test.ts && node tests/run.mjs
 cd extensions/show-changes && node --test --import ../claude-code/tests/hermetic-env.mjs details.test.ts git.test.ts coverage.test.ts folders.test.ts && node tests/run.mjs
 cd extensions/explain && node tests/run.mjs && node tests/smoke.mjs
 cd extensions/topic-outline && node test.mjs

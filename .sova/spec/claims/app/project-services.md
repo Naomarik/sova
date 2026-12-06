@@ -113,7 +113,7 @@ shell string is accepted anywhere: every command is an argv array of non-empty s
   the remote the queue fetches from and pushes to; absent: `origin`, §app.merge-queue/project-shapes),
   `squash` (optional boolean, absent: false: under Merge locally, land each branch as one commit,
   §app.merge-queue/strategies),
-  `checks`: 1 to 30 checks `{id, label, run: argv, timeout?, rerun?, requires?, optional?, needsSelect?, perSelector?, cwd?, env?, report?, rerunTest?}` in the
+  `checks`: 1 to 30 checks `{id, label, run: argv, timeout?, rerun?, requires?, optional?, needsSelect?, perSelector?, cwd?, env?, report?, rerunTest?, leakScan?}` in the
   order they run (`perSelector: true`: folder rules hitting it with different selections run it once
   per selection, §app.merge-queue/rules; `cwd`: the folder it runs in, relative to the checkout and
   inside it, absent the checkout's root; `env`: variables of its own, never a `SOVA_*` name; `report`:
@@ -121,7 +121,8 @@ shell string is accepted anywhere: every command is an argv array of non-empty s
   `rerunTest`: argv appended once per failing test to rerun it by name, `${test}` its name; such a
   rerun counts a test passed only when its report lists it as run and passed (a JUnit or TAP case, or
   `passedTests` in `SOVA_OUT`),
-  §app.merge-queue/project-shapes) (`optional: true`: not required; it runs only when the merge thread picks it;
+  §app.merge-queue/project-shapes) (`leakScan`, an optional boolean, absent false; `true`: the project's own leak check, left out while
+  its scan for private names and secrets is off, §app.merge-queue/scan-setting) (`optional: true`: not required; it runs only when the merge thread picks it;
   `needsSelect: true`: the merge thread's pick of it must name its selection, §app.merge-queue/checks) (ids unique; `run` a template argv that may also read `${merge.base}`, `${merge.tip}` and
   `${merge.target}`; `rerun: true` when its failures name test files and `run` plus those files
   reruns only them (a check that is the project's `test.run` with selection flags after it is rerun
@@ -135,7 +136,10 @@ shell string is accepted anywhere: every command is an argv array of non-empty s
   folder of the project's request kit (§app.merge-queue/request-kit); and `reuse` (optional boolean,
   absent: true): whether checks may reuse passes from identical code (§app.merge-queue/checks),
   `false` making every check run every file; and `deleteBranches` (optional boolean, absent: false): whether
-automatic cleanup deletes a landed branch as well as its folder (§chat.worktrees/retirement). `rules` (optional, at most 100, and only beside a list of `checks`): the folder rules, each
+automatic cleanup deletes a landed branch as well as its folder (§chat.worktrees/retirement); and `scan`
+  (optional: `"names-and-secrets"`, `"secrets-only"` or `"off"`, anything else refused with the
+  definition; absent: names and secrets): the queue's scan for private names
+  and secrets, which this computer's own choice overrides (§app.merge-queue/scan-setting). `rules` (optional, at most 100, and only beside a list of `checks`): the folder rules, each
   `{paths: [globs], check, select?, why}` (`why` 1–200 characters; no `select` item starts with
   `-`), §app.merge-queue/rules; a rule naming an undeclared check, or a `needsSelect` check with no
   `select`, is refused with the definition. `reviewFixes` (optional boolean, absent: false; only
@@ -1386,11 +1390,11 @@ Each verbs tool's own description says who ships through it: the project oversee
 `deploy.rollback` is the operator's; a coding session's, that it never ships or asks; the global Overseer's,
 that shipping is the operator's and `deploy.request` raises it.
 
-## §app.project-services/slim-tools — `project_verbs` with Slim tools on
+## §app.project-services/slim-tools — An ordinary main chat's `project_verbs`: only what it may call
 
-With Settings → Experimental's Slim tools on, as the chat started (§app.settings-dialog/slim-tools), an ordinary main
+Every main chat Sova hosts takes the slim forms (§app.settings-dialog/slim-tools), so an ordinary main
 chat's `project_verbs` lists only the verbs it may call (the instance verbs but share, the deploy reads, the merge
 reads, merge.try, merge.stop-try, merge.respond, the release reads) and the params they take, in plain words, with a
 description naming only those. Sova's own chats (the merge thread, its reviewers, the release chat, by their Sova
-profile) keep the whole tool whatever the setting, and so do workers. The server still declares and runs the whole
-tool; the chat's own process, which knows its profile, narrows the declaration. Off is today's tool, byte for byte.
+profile) keep the whole tool, and so do workers and team members, word for word as before. The server still declares
+and runs the whole tool; the chat's own process, which knows its profile, narrows the declaration.

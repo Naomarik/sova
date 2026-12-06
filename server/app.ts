@@ -80,7 +80,7 @@ import { getAgentsInsight, getHiddenWorkers, getMemberInbox, getSessionInsight, 
 import { registerUsageRoutes } from "./usage-routes";
 import { registerChatUsageRoutes } from "./chat-usage-routes";
 import { sessionFeed } from "./session-feed";
-import { LIST_VERSION_HEADER } from "../src/lib/summary-diff";
+import { ARCHIVED_COUNT_HEADER, ARCHIVED_GLANCE_HEADER, archivedGlance, inOpenScope, LIST_VERSION_HEADER } from "../src/lib/summary-diff";
 import { archiveSession, cleanupSessions, getSessionSummary, idOf, listCwds, listSessionFiles, listSessions, listSessionsAfresh, onSessionArchived } from "./sessions-index";
 import { QUEUE_CHAT_MODE_REFUSAL, queueChatRole } from "../shared/merge-queue";
 import { cleanSessionTitle, readSessionTitleRecords, SESSION_TITLE_MAX, setSessionTitle } from "./session-titles";
@@ -102,7 +102,7 @@ import { compressedGuard } from "./archive-compress/guard";
 import { realRetireDeps, removeFinished, restoreRetired } from "./worktree-retire";
 import { retirementViewOf } from "./worktree-retire-view";
 import { cleanupAnswer, pendingWhileOff, removeGate, summaryWhileOff, viewWhileOff } from "./cleanup-switch";
-import type { WorktreeRestoreRequest } from "../shared/protocol";
+import type { SessionSummary, WorktreeRestoreRequest } from "../shared/protocol";
 import { applyLoadout, getSessionSetup, readSetupFile } from "./session-setup";
 import { notPageNorProven } from "./mesh/click-proof";
 import { OrgError } from "./org-error";
@@ -379,20 +379,34 @@ export function buildApp(deps: AppDeps) {
   // The body is the list as it always was; with the session feed running, read in turn with its
   // re-diffs and named by the version it is at, so a tab can apply the feed's `rows` frames from it.
   // A window reads it on loading (and on a resync): built afresh, never a kept list
-  // (§app.session-list/listing-reuse), so a refresh shows a change no watch heard.
+  // (§app.session-list/listing-reuse), so a refresh shows a change no watch heard. A window that already holds a
+  // list says so (`again=1`: it came back to the tab, its feed reconnected or nudged it): the list the server holds
+  // answers, the feed's last clean comparison or any listing listSessions would hand out, never a rebuild of every row.
+  // `scope=open` leaves out workers' sessions and archived rows no org or project owns, unless live (inOpenScope), with what
+  // the page counts from them in headers (archivedGlance)
+  // (§app.decisions/list-rows): a window's first read; it reads the whole list when something needs those rows.
   app.get("/api/sessions", async (c) => {
     // Several at once (tabs, peers) share a build that started after the request arrived.
     const arrived = Date.now();
     // Labels only for a request that names the pairs it reads (server/session-labels.ts): none, the list as is.
     const pairs = parseLabelPairs(c.req.query("labels"));
+    const open = c.req.query("scope") === "open";
+    const again = c.req.query("again") === "1";
     const feed = sessionFeed();
-    if (!feed) {
-      const list = await listSessionsAfresh(arrived);
-      return c.json(pairs ? withLabels(list, pairs) : list);
-    }
-    const { body, epoch, version } = await feed.snapshot(() => listSessionsAfresh(arrived));
+    // Read inside the feed's turn (snapshot): no comparison runs beside it, so a clean list is the one its version names.
+    const read = (): Promise<SessionSummary[]> => (again ? (feed?.cleanList() ?? listSessions()) : listSessionsAfresh(arrived));
+    const answer = (list: SessionSummary[]) => {
+      const rows = pairs ? withLabels(list, pairs) : list;
+      if (!open) return c.json(rows);
+      const glance = archivedGlance(rows);
+      c.header(ARCHIVED_COUNT_HEADER, String(glance.archive));
+      c.header(ARCHIVED_GLANCE_HEADER, `${glance.main},${glance.folders}`);
+      return c.json(rows.filter(inOpenScope));
+    };
+    if (!feed) return answer(await read());
+    const { body, epoch, version } = await feed.snapshot(read);
     c.header(LIST_VERSION_HEADER, `${epoch}:${version}`);
-    return c.json(pairs ? withLabels(body, pairs) : body);
+    return answer(body);
   });
   // Labels on a chat: an extension's key writes them, the main listener reads them back.
   registerLabelRoutes(app, { pathOfId });

@@ -904,12 +904,13 @@ choose between a team (`team_create`) and separate workers (`agent_spawn`):
   (§chat.alignment-review/route) and the spec writer stay single separate workers, as before.
 - **Any doubt.** Anything else, or any doubt, is a team, and an unrelated concern with parts of its
   own gets its own team.
-- **The tools say the same.** `team_create`'s guideline, which a chat's model has in every major
-  mode, says to use a team when the user asks for one, or when parts change the same files or
+- **The tools say the same.** `team_create`'s guideline, which a main chat reads in `team_ops`'s guide for
+  create (its description says to read an op's guide before the op's first use), says to use a team when the user asks for one, or when parts change the same files or
   interfaces, stack on each other, feed each other findings, or have a checker sending findings
   straight to builders. `agent_spawn`'s says to use it for one focused job, or a batch of focused
   jobs that don't depend on each other.
-  `team_create`'s own text says every team gets a coordinator and a monitor from Sova, so the chat
+  `team_ops`'s description says Sova adds a coordinator and a monitor to every team, and `team_create`'s
+  own text says the same, so the chat
   names only the members who do the work, and each team runs 2 more workers than it names, so small
   independent jobs are cheaper as separate workers; members share the filesystem and agree shared
   files and interfaces by message; a member's `team_ask` goes to its coordinator, or to the chat

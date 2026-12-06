@@ -506,7 +506,7 @@ export const CHANGE_REQUEST_TEXT = "Marked as a change request.";
  */
 export function marksChangeRequest(args: unknown): boolean {
 	const ops = isRecord(args) && Array.isArray(args.ops) ? (args.ops as unknown[]) : [];
-	// The Slim tools forms' guide op (align-slim.ts) reads rules, like get: it marks nothing.
+	// The align tool's guide op (align-slim.ts) reads rules, like get: it marks nothing.
 	return ops.some((o) => isRecord(o) && typeof o.op === "string" && o.op !== "get" && o.op !== "guide");
 }
 

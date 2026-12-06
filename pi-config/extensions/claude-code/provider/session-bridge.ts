@@ -443,7 +443,7 @@ export function changedMetaPart(before: Record<MetaPart, string> | undefined, af
 
 /** A subagent retrieval tool, under pi's name or the CLI's `mcp__<server>__` one. */
 const REPORT_TOOL_RE = /(?:^|__)agent_(?:transcript|wait)$/;
-/** The Slim tools fold form's agent tool, whose `op` says which tool it runs. */
+/** A main chat's folded agent tool (the slim-tools flag), whose `op` says which tool it runs. */
 const FOLDED_AGENT_TOOL_RE = /(?:^|__)agent_ops$/;
 
 /** Whether a tool result is a worker's report: a retrieval tool's, or the folded agent tool's wait or transcript op. */

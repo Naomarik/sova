@@ -1,5 +1,5 @@
-// Run: pnpm test server/modes/slim-tools-budget.test.ts. Slim tools' size budget: a default chat with the setting on
-// (Delegate with align, spec and vis, Adversarial review on, Visuals on) carries at most SLIM_TOOLS_BUDGET tokens of
+// Run: pnpm test server/modes/slim-tools-budget.test.ts. The slim tools' size budget: a default main chat (every one
+// has the slim forms; Delegate with align, spec and vis, Adversarial review on, Visuals on) carries at most SLIM_TOOLS_BUDGET tokens of
 // tool declarations and system prompt in its first request, counted as the A/B campaign counts them
 // (playbooks/ab-cycle/scripts/tokens.mjs over a copy's GET /api/sessions/context-view, server/context-tab.ts):
 // characters / 3 of each tool as JSON {name, description, parameters}, plus characters / 3 of the mode text and the
@@ -45,11 +45,11 @@ const CAMPAIGN_DEPS_CHARS = 102;
 type Decl = { name: string; description?: string; parameters?: unknown; promptSnippet?: string; promptGuidelines?: string[] };
 type SystemMessage = { role: string; toolsAdded?: Decl[]; toolsRemoved?: { name: string }[]; sections?: Record<string, string | null> };
 
-/** The first request of a default chat on the given Slim tools value: its tools and its system prompt by section. */
-async function firstRequest(slimTools: "off" | "fold"): Promise<{ tools: Map<string, Decl>; sections: Record<string, string> }> {
+/** The first request of a default main chat: its tools and its system prompt by section. */
+async function firstRequest(): Promise<{ tools: Map<string, Decl>; sections: Record<string, string> }> {
   const sova = join(h.agentDir, "sova");
   mkdirSync(sova, { recursive: true });
-  writeFileSync(join(sova, "settings.json"), JSON.stringify({ version: 1, alignment: { review: true }, experimental: { slimTools } }));
+  writeFileSync(join(sova, "settings.json"), JSON.stringify({ version: 1, alignment: { review: true } }));
   writeFileSync(join(h.agentDir, "mode-align.json"), JSON.stringify({ version: 1, style: "pm", visuals: true, eagerness: "careful" }));
   const delegate = Object.fromEntries(["planning", "investigation", "routine", "complex"].map((p) => [p, CAMPAIGN_MODEL]));
   const bench = { id: "bench", name: "Bench", delegate, teams: null, members: null, specWriter: CAMPAIGN_MODEL, reviewer: CAMPAIGN_MODEL };
@@ -60,9 +60,9 @@ async function firstRequest(slimTools: "off" | "fold"): Promise<{ tools: Map<str
   const [provider, id] = [CAMPAIGN_MODEL.primary.model.split("/")[0]!, CAMPAIGN_MODEL.primary.model.slice(CAMPAIGN_MODEL.primary.model.indexOf("/") + 1)];
   models.providers[provider] = { ...models.providers.scripted, compat: {}, models: [{ id, reasoning: true, contextWindow: 100_000, maxTokens: 1000 }] };
   writeFileSync(join(h.agentDir, "models.json"), JSON.stringify(models));
-  h.beginCase(`budget-${slimTools}`);
+  h.beginCase("budget");
   const messages = await h.withExtensions(DEFAULT_EXTENSIONS, async () => {
-    const r = await h.Recorded.open(h.sessionFile(h.workspace(`budget-${slimTools}`, { git: true }), []));
+    const r = await h.Recorded.open(h.sessionFile(h.workspace("budget", { git: true }), []));
     await r.step("open", () => undefined);
     await r.switch({ mode: "delegate", minorModes: ["align", "spec", "vis"] });
     await r.prompt("one");
@@ -106,8 +106,8 @@ function count({ tools, sections }: Awaited<ReturnType<typeof firstRequest>>) {
   return { tools: Math.round(toolChars / 3), system: Math.round(systemChars / 3), by, total: Math.round((toolChars + systemChars) / 3) };
 }
 
-test(`a default chat with Slim tools on carries at most ${SLIM_TOOLS_BUDGET} tokens by the campaign's count`, async () => {
-  const fold = await firstRequest("fold");
+test(`a default main chat carries at most ${SLIM_TOOLS_BUDGET} tokens by the campaign's count`, async () => {
+  const fold = await firstRequest();
   assert.ok(fold.tools.has("agent_ops") && fold.tools.has("team_ops") && !fold.tools.has("agent_spawn"), "the chat is on fold");
   console.log(`Slim tools budget: fold declares ${[...fold.tools.keys()].join(", ")}`);
   for (const name of ["align", "spec", "vis_guide", "vis_check", "worktree", "show_changes", "project_verbs", "wake_nudge", "background_job", "lookbook", "record_tour", "show_tour"]) assert.ok(fold.tools.has(name), `a default chat declares ${name}`);
@@ -120,8 +120,6 @@ test(`a default chat with Slim tools on carries at most ${SLIM_TOOLS_BUDGET} tok
   assert.match(mode, /When a lighter worker \(an Investigation worker you sent on a bug report or a question\) already investigated/);
   assert.match(fold.tools.get("align")!.description ?? "", /Decide by one rule, at two points/);
   const n = count(fold);
-  const off = count(await firstRequest("off"));
-  console.log(`Slim tools budget: fold tools ${n.tools} + system ${n.system} (${JSON.stringify(n.by)}) = ${n.total} of ${SLIM_TOOLS_BUDGET} (off: ${off.total})`);
+  console.log(`Slim tools budget: tools ${n.tools} + system ${n.system} (${JSON.stringify(n.by)}) = ${n.total} of ${SLIM_TOOLS_BUDGET}`);
   assert.ok(n.total <= SLIM_TOOLS_BUDGET, `fold carries ${n.total} tokens (tools ${n.tools}, system ${n.system}), over the ${SLIM_TOOLS_BUDGET} budget`);
-  assert.ok(off.total > n.total, "off, today's tools, carries more");
 });

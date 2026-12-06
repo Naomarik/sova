@@ -88,9 +88,9 @@
       "server/merge-queue/view.ts"
     ],
     "agreed": {
-      "by": "user",
-      "at": "2026-11-23T18:45Z",
-      "source": "pi-session:a89b7801-d883-480f-b663-e5c494b8914e#221e7a9f"
+      "by": "naomarik",
+      "at": "2026-12-06T11:11Z",
+      "source": "pi-session:fd53052d-b6da-49f6-a2fa-a2ecdc5c4c43#6b7e9571"
     }
   },
   "§chat.merge-queue/chat-card": {
@@ -147,8 +147,8 @@
     ],
     "agreed": {
       "by": "naomarik",
-      "at": "2026-11-29T01:10Z",
-      "source": "pi-session:c87ee21a-51ee-41ce-afd9-0fea2fb2ad3d#7cbfcb5b"
+      "at": "2026-12-06T11:11Z",
+      "source": "pi-session:fd53052d-b6da-49f6-a2fa-a2ecdc5c4c43#6b7e9571"
     }
   },
   "§chat.merge-queue/chat-turns": {
@@ -255,7 +255,8 @@
       "server/merge-queue/names-verb.ts",
       "server/merge-queue/names-verb.integration.test.ts",
       "server/merge-queue/routes.ts",
-      "server/merge-queue/names-step.test.ts"
+      "server/merge-queue/names-step.test.ts",
+      "server/merge-queue/scan-level.ts"
     ],
     "agreed": {
       "by": "user",
@@ -394,18 +395,19 @@
       "server/merge-queue/routes.ts",
       "server/merge-queue/wire.ts",
       "server/merge-queue/restart.integration.test.ts",
-      "server/merge-queue/thread-sandbox.integration.test.ts"
+      "server/merge-queue/thread-sandbox.integration.test.ts",
+      "server/merge-queue/cpu-limit.ts"
     ],
     "agreed": {
-      "by": "operator",
-      "at": "2026-11-20T09:50Z",
-      "source": "pi-session:01a1f626-6a7d-7310-ab0c-516a02f2bec5#b76fd41e"
+      "by": "user",
+      "at": "2026-12-03T22:28Z",
+      "source": "pi-session:7e70fd23-ffdc-4a93-8f81-e3340dca0581#8d4deb47"
     }
   },
   "§chat.merge-queue/thread": {
     "kind": "behavior",
     "authority": "accepted",
-    "evidence": "verified",
+    "evidence": "reviewed",
     "requires": [
       "§app.project-services/merge-verbs",
       "§chat.playbooks/bundles",

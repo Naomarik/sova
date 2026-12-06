@@ -31,6 +31,7 @@ import { sessionsChanged } from "../list-generation";
 import { LandingNotes, SERVED_FILE_NAME, ServedRule, servedKey, servedRule, setServedRule, type SetupOf, startServedWriter } from "./served";
 import type { ProjectOf } from "../project-root";
 import { gitRefsStamp } from "../worktrees";
+import { ViewRepeats } from "./view-repeat";
 
 /**
  * The server's merge queue: its queues (every project with records loaded and recovered at start), the `merge.*`
@@ -992,6 +993,7 @@ export async function startMergeQueue(
     const x = await listedSession(session);
     return !x || !(x.busy || x.activity?.state === "working" || (x.workers?.working ?? x.live?.workers?.working ?? 0) > 0);
   };
+  const sentViews = new ViewRepeats();
   const cardsDo = (p: Promise<void>) => void p.catch((err) => console.warn(`[merge-queue] card: ${err instanceof Error ? err.stack : err}`));
   queues = new MergeQueues({
     base,
@@ -1003,7 +1005,8 @@ export async function startMergeQueue(
     switchedOn: (root) => switches.isOn(root),
     publish: (view: MergeQueueView) => {
       noteQueueView(view);
-      publishFeed({ type: "merge_queue", project: view.project, view });
+      // An unchanged view (but its `at`) isn't sent again: each frame is the whole view (view-repeat.ts).
+      if (!sentViews.repeats(view)) publishFeed({ type: "merge_queue", project: view.project, view });
       cardsDo(mc.sync(view));
     },
     // A dry run's end reaches the chat that started it, and the branch's chat when a Land waits on it, as a note on its

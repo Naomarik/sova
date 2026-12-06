@@ -109,8 +109,8 @@ places is a count that disagrees in one of them.
   under its own heading: one switch, **Limit agents' CPU**, **off by default**, and when on, the box
   **Agents may use at most [N] of M cores** (§app.load-priority/ceiling). It is this computer's, kept
   by the server; the switch and the box save at once and are not part of any form, so Save Changes
-  neither stages nor writes them. Where it can't apply (macOS, no systemd user manager, a copy that
-  isn't Sova's installed service), the switch is disabled and its hint says why.
+  neither stages nor writes them. Where it can't apply (Linux without systemd, not Sova's installed
+  service, a Mac not on Bun), the switch is disabled and its hint says why.
 - **Server · this machine** — after the browser's settings and before Updates, under its own
   heading: when this server started, the branch and commit it runs, and **Restart Sova**, an action
   that runs at once after its inline confirm; a copy no service runs shows the block with no button
@@ -959,10 +959,11 @@ Discard button of its own: saving is the dialog's. Merge Queue (below), MCP Serv
   (§app.settings-dialog/alignment); Save Changes writes the review switch to Sova's settings and the
   eagerness, style and visuals to `mode-align.json`, each a write of its own, and the status line names the form
   "Alignment" whichever of the two failed.
-- **Experimental** stages its one switch, **Slim tools** (§app.settings-dialog/slim-tools), and saves it
-  with the footer like the other forms; the form is named "Experimental" (§design.copy-deck/settings-experimental).
-  Its earlier switch, **Sova runs chat modes**, is gone:
-  Sova runs every chat's modes (§chat.mode-menu/sova-runs-modes). Adversarial
+- **Experimental** has nothing to save today: it shows only "No experimental features right now."
+  (§design.copy-deck/settings-experimental). Its switches are gone: **Slim tools**, because every main chat
+  Sova hosts now gets the slim tool forms (§app.settings-dialog/slim-tools), and **Sova runs chat modes**,
+  because Sova runs every chat's modes (§chat.mode-menu/sova-runs-modes). An experiment added later stages
+  its switch and saves with the footer like the other forms. Adversarial
   review moved to Alignment; the Claude Code provider is no switch there, it is always on (§app.claude-code-provider/always-on).
 - **Merge Queue saves on its own** (§app.merge-queue/settings-save): its project-file changes are a
   commit on the project's target with a confirm of their own, and its models save as they are
@@ -1389,27 +1390,33 @@ put back to that screen's without a history entry.
 - A closing note: "Links you send stay in your own WhatsApp chat history: anyone with your phone
   can open them." and a pointer to `docs/outreach/whatsapp.md`, the guide to installing a sender.
 
-## §app.settings-dialog/slim-tools — Slim tools (an experiment)
+## §app.settings-dialog/slim-tools — Slim tools: the one form for every main chat Sova hosts
 
-Settings → Experimental has one switch, **Slim tools**, off by default. **Off**, a hosted chat gets today's tools
-exactly: nothing it wasn't given before. **On**, the chat gets shorter tool descriptions, with rarely needed rules a
-lookup away (below). The value is Sova's own setting (`experimental.slimTools` in Sova's settings file: `fold` when
-on, `off` when off); any other stored value, the experiment's earlier `bare` and `rules` included, reads as off. A
-request to save any other value is refused and changes nothing.
+Every main chat Sova hosts (an ordinary chat, a coding session, the merge thread and its reviewers, the
+release chat) gets the slim tool forms: shorter tool descriptions, with rarely needed rules a lookup away (below).
+There is no switch and no other form for a main chat: the long main-chat forms are retired, and Settings →
+Experimental no longer offers Slim tools (§design.copy-deck/settings-experimental). Workers and team members keep
+their own forms, unchanged (below).
 
-- **When a chat takes it.** Each start and each reload of a hosted chat reads the value saved then. A running chat
-  keeps its tools until it starts again; the value is never recorded in the chat. Turning it off is one save.
-- **How it reaches the chat.** On is handed to the chat's extensions as the `slim-tools` flag, and to the tools Sova's
-  server builds for that start; off hands neither. Worker and team-member chats get no flag from the setting itself.
-- **The hint** under the switch: "Chats get shorter tool descriptions, with rarely needed rules a lookup away. Applies
-  to each chat at its next start or reload."
-- **What on changes.** The 13 agent and team tools become two (§app.teams/slim-tools); the align tool and the mode
+- **When a chat takes it.** At each start and each reload; nothing is recorded in the chat. A chat started by an
+  older Sova with the long forms keeps them until it starts again or reloads.
+- **The old setting.** A value an earlier Sova saved as `experimental.slimTools` (`fold`, `off` or anything else)
+  is ignored: never read, never moved, and it changes no chat. A save from an older page that still sends
+  `experimental.slimTools` is answered as any other save, the value dropped, never refused.
+- **How it reaches the chat.** Sova starts each main chat it hosts with the slim form, handed to the chat's
+  extensions and to the tools Sova's server builds for that start. Workers and team members (pi workers and Claude
+  Code workers alike) are not given it: their tool texts stay as they were before this change, word for word
+  (`show_changes`' and `vis_guide`'s long descriptions, a worker's spec block, the whole `project_verbs` tool),
+  and they have no agent or team tools. Neither is the Overseer: it loads the operator's extensions, and Sova
+  starts it without the slim form, so it keeps the long forms. The baton and a project's overseer load no
+  extensions and are unchanged.
+- **What it is.** The 13 agent and team tools become two (§app.teams/slim-tools); the align tool and the mode
   section take a compact form (§chat.alignment/slim-tools); `project_verbs` shows a main chat only what it may call
   (§app.project-services/slim-tools); `worktree` and `show_changes` carry shorter descriptions, each rule once
   (`worktree`'s in its guidelines, `show_changes`' example with its coverage refusal), and accept exactly the
-  arguments today's tools accept; `vis_guide` and `vis_check` take one-line descriptions; pi's docs section is a
+  arguments the long forms accepted (`worktree` has only this form, wherever it loads); `vis_guide` and `vis_check` take one-line descriptions; pi's docs section is a
   short pointer to pi's documentation folders.
-- **Within 20,000 tokens.** On, a default chat (Delegate with align, spec and vis, Adversarial review and Visuals on)
+- **Within 20,000 tokens.** A default chat (Delegate with align, spec and vis, Adversarial review and Visuals on)
   carries at most 20,000 tokens of tool definitions and system text in its first request, counted as the A/B campaign
   counts them (characters / 3, plus 2,700 for the web-access tools a real chat carries); a test fails above it. A
   trim to fit never removes spawn's hand-off line (a settled worker wakes the chat), the shared-folder sentence or

@@ -213,3 +213,65 @@ test("a lost rows_hello seen first as a rows_check re-reads too; reads without a
   u.lr.message(delta(0, [row("b", 2)]));
   assert.equal(u.refetches(), asked, "no read loop once reads proved unversioned");
 });
+
+describe("ListRows holding the open scope (scope=open)", () => {
+  /** A tab whose first read was the open scope at version 0. */
+  function openSynced(rows: SessionSummary[]) {
+    const held: number[] = [];
+    const published: SessionSummary[][] = [];
+    let refetches = 0;
+    const lr = new ListRows({ refetch: () => refetches++, publish: (r) => published.push(r), heldBack: (n) => held.push(n) });
+    lr.fetchStarted();
+    lr.socketOpened();
+    lr.message(hello(0));
+    lr.snapshot(rows, { epoch: E, version: 0 }, "open");
+    return { lr, held, published, refetches: () => refetches };
+  }
+
+  test("an upsert out of the scope (archived now, or a helper's own session) leaves the rows held; one in it joins; a remove of a path not held is nothing", () => {
+    const a = row("a", 1);
+    const t = openSynced([a]);
+    assert.equal(t.lr.held, "open");
+    t.lr.message(delta(0, [row("a", 3, { archived: true })]));
+    assert.deepEqual(t.published.at(-1)!.map((s) => s.id), []);
+    t.lr.message(delta(1, [row("w", 4, { workerSession: true, origin: "external" })]));
+    assert.deepEqual(t.published.at(-1)!.map((s) => s.id), []);
+    t.lr.message(delta(2, [row("live", 5, { archived: true, live: { pid: 1 } as never })]));
+    assert.deepEqual(t.published.at(-1)!.map((s) => s.id), ["live"], "a live archived row stays on top, so it is held");
+    t.lr.message(delta(3, [], ["/s/gone.jsonl"]));
+    assert.deepEqual(t.published.at(-1)!.map((s) => s.id), ["live"]);
+    assert.equal(t.refetches(), 0);
+  });
+
+  test("a frame's archived count is what the scope leaves out at its version", () => {
+    const t = openSynced([row("a", 1)]);
+    t.lr.message({ ...delta(0, [row("a", 3, { archived: true })]), archived: 7 } as SessionFeedMessage);
+    assert.deepEqual(t.held, [7]);
+  });
+
+  test("rows_check compares the open digest; a server without one isn't checked; the full digest is not the open scope's", () => {
+    const rows = [row("a", 1), row("b", 2)];
+    const t = openSynced(rows);
+    t.lr.message({ type: "rows_check", epoch: E, version: 0, digest: "whole-list-digest", open: rowsDigest(rows), archived: 3 });
+    assert.equal(t.refetches(), 0);
+    assert.deepEqual(t.held, [3]);
+    t.lr.message({ type: "rows_check", epoch: E, version: 0, digest: "whole-list-digest" });
+    assert.equal(t.refetches(), 0, "no open digest: nothing to compare");
+    t.lr.message({ type: "rows_check", epoch: E, version: 0, digest: rowsDigest(rows), open: rowsDigest([rows[0]!]) });
+    assert.equal(t.refetches(), 1, "the open digest differs: re-read");
+  });
+
+  test("a full read replaces the open scope; an older full read crossing a newer open one still asks for the rows it owes", () => {
+    const t = openSynced([row("a", 1)]);
+    t.lr.message(delta(0, [row("b", 2)]));
+    t.lr.fetchStarted();
+    t.lr.snapshot([row("a", 1), row("z", 0, { archived: true })], { epoch: E, version: 0 }, "all");
+    assert.equal(t.lr.held, "open", "the older read stands down");
+    assert.equal(t.refetches(), 1);
+    t.lr.fetchStarted();
+    t.lr.snapshot([row("a", 1), row("b", 2), row("z", 0, { archived: true })], { epoch: E, version: 1 }, "all");
+    assert.equal(t.lr.held, "all");
+    t.lr.message(delta(1, [row("a", 3, { archived: true })]));
+    assert.deepEqual(t.published.at(-1)!.map((s) => s.id).sort(), ["a", "b", "z"], "holding every row, an archived upsert stays");
+  });
+});

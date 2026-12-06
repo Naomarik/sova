@@ -98,9 +98,18 @@ The whole section, beside the file's other keys. `run` is a list of arguments, a
 - Change: the names a push must never carry out of the project.
 - Lives: this computer, never committed. It doesn't spread.
 - Approves: the person, by answering the merge thread.
-- By: None. You can't set them. The merge thread asks in the branch's chat, and until they're set up a push is held.
+- By: None. You can't set them. The merge thread asks in the branch's chat, and until they're set up a push is held (only while the scan looks for names and secrets, below).
 - Live: from the next push.
 - Check: Settings → Merge Queue reads "Set up · {n} names", never the names.
+
+## Scan for private names and secrets
+
+- Change: what the scan before every push and request looks for: names and secrets (the default), secrets only (no names, nothing held for them), or off (no scan, and the run has no "Private names and secrets" step). Off also leaves out any check marked `leakScan: true`. Each check is told the setting in `SOVA_LEAK_SCAN`. Key: `merge.scan` (`"names-and-secrets"`, `"secrets-only"`, `"off"`), or a choice kept on this computer, which wins.
+- Lives: the project's file, or this computer.
+- Approves: the person alone.
+- By: Screen. Settings → Merge Queue, under Private names, or the project's Setup chat when the person asks it (it writes `merge.scan` on its setup branch, which lands on their Land). Never a card: a card carrying `scan`, or any chat asking Sova to change it, is refused with where to click; no chat sets this computer's choice. A branch that edits the key lands it like any change to the file, on the person's Land, and the landing's note says so; edit it only when the person asks. Don't suggest lowering it or turning it off; a pushed leak can't be taken back.
+- Live: from the next run. A wait already shown stays until the person answers it.
+- Check: the row says the setting in effect and where it comes from.
 
 ## Dry runs and Fix
 

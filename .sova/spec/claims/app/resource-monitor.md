@@ -118,6 +118,11 @@ says that it isn't.
   it, as that worker of its parent session when a worker did, whether or not that chat is running.
   It is never counted as escaped or unattributed, and it falls under Tools and work. The list of
   running jobs is re-read at most every 10 s; a job's processes, every tick.
+- **The merge queue's checks** (§app.load-priority/checks) run outside the server's unit while the
+  agents' CPU ceiling is on, in `sova-checks.slice`. While the ceiling is on, on a server that can
+  place them there, that slice's whole cgroup, the scopes under it included, is measured every
+  tick as a group of its own, **Merge queue checks**, charged to no session and never counted as
+  escaped or unattributed; its processes fall under Tools and work.
 - **Sova's memory, four ways.** Every measured process falls in exactly one part, so the four
   add up to Sova's memory (`memory.total`): **Backend**, the server and its usage helper (the
   server's long-lived child running `server/usage-helper/main.ts`, which is never Not attributed);
@@ -178,7 +183,8 @@ button, focus returning to the opener. Under 768px the same markup is a sheet wi
   process count, expanding to its heaviest tools), then its workers — backend, status, how long
   idle, process count, CPU%, memory, swap, and the same split in its caption ("runtime 120 MB ·
   Claude Code 150 MB") — each expanding to its heaviest descendants. After the sessions come
-  **Workers of no known session**, **Escaped processes** (under a unit: each with who it is
+  **Workers of no known session**, **Merge queue checks** ("under the agents' CPU limit", while any
+  runs there, §app.resource-monitor/attribution), **Escaped processes** (under a unit: each with who it is
   charged to, how, and its cwd) and **Not attributed**. A picked moment shows each group's total
   as that tick recorded it, without the parts. Idle workers are summed above the table ("2 idle workers hold 600 MB; 2
   working."). A heuristic match carries a **Guess** chip, its reason in the chip's title. Under

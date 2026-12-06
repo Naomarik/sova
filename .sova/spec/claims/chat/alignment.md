@@ -60,10 +60,9 @@ first, and one bad op (an unknown id, a missing field, a field the op doesn't ta
 call with a reason and changes nothing. With more than one open alignment, a call must name its
 document.
 
-The tool's schema has **one branch per op**, each listing exactly the fields that op takes, with the
-ones it needs marked required and nothing else allowed; the checks the tool runs itself use the same
-table, so a call that fails the schema would fail the tool too, and pi's own argument check refuses
-a missing or unknown field before the tool runs. The ops (with the `adversarial-review` flag on,
+The tool has one form, the compact one every main chat Sova hosts gets (§chat.alignment/slim-tools; a worker never
+has the align tool): its schema is one flat op object, and the tool's own per-op check is the gate, refusing a
+missing or foreign field by name. The schema with one branch per op that chats once got is retired. The ops (with the `adversarial-review` flag on,
 also `review` and `close_blocker`, and their refusals of implementing and done,
 §chat.alignment-review/op):
 
@@ -127,11 +126,10 @@ also `review` and `close_blocker`, and their refusals of implementing and done,
   "Technical notes", and a visual is its source in a `vis {kind}` code block, under its question
   or after the summary.
 
-The tool's description and its guidelines state when an alignment opens in the same words as the
-align block's part shared by both Eagerness choices and the delegate bridge (§chat.alignment/eagerness):
-a prompt the align block says opens an alignment is a change request, marked first; nothing is
-built before a confirmed alignment; a go-ahead to anything sketched in chat opens one first. They
-never name a choice, so a change of Eagerness never changes the tool.
+When an alignment opens is said once, in the align block (§chat.alignment/eagerness): a prompt it says opens
+an alignment is a change request, marked first; nothing is built before a confirmed alignment; a go-ahead to
+anything sketched in chat opens one first. The tool's description keeps the call rule (the mark first, then
+create or import) and never names an Eagerness choice, so a change of Eagerness never changes the tool.
 
 The tool's description and the ops' own descriptions tell the model how a reply maps onto ops:
 decide what the user answered, accept only what they told it to take the recommendation on, leave
@@ -742,10 +740,8 @@ hand-off or what a review records. There are two, listed in this order everywher
 **The words that never change.** The align block has one part every chat gets, whatever its
 Eagerness: a change request is marked first, investigated and recorded before it is built; nothing
 is built before a confirmed alignment; a go-ahead to anything sketched in chat opens one first; the
-narrowed exemptions. The align tool's description and guidelines and the Delegate+align bridge
-paragraph state that part in the same words and point at the align block for which prompts open an
-alignment; they never name a choice, so a change of Eagerness never changes the tool set or the
-bridge. Only the choice's own trigger paragraph in the align block differs.
+narrowed exemptions. The align tool's description and the Delegate+align hand-off never name a
+choice, so a change of Eagerness never changes the tool set or the hand-off (§chat.alignment/slim-tools). Only the choice's own trigger paragraph in the align block differs.
 
 **How it reaches a chat.** The Eagerness is read at each turn boundary, like the writing style
 (§chat.alignment/style). Its trigger paragraph is part of the align block when the prompt's head is
@@ -828,29 +824,32 @@ question's or the document's `visual` (§chat.alignment/document).
   where align draws on its card, a card visual that doesn't draw, or a cramped wireframe, gets the
   one hidden retry, fixed with `edit_question` or `edit_doc`. A worker gets neither tool.
 
-## §chat.alignment/slim-tools — The align tool and mode text with Slim tools on
+## §chat.alignment/slim-tools — A main chat's align tool and mode text: the compact form
 
-Settings → Experimental's Slim tools, as the chat started (§app.settings-dialog/slim-tools; a worker never takes it),
-picks the align tool's form and the mode section's words. **Off** is today's tool and text, byte for byte, pinned by
-hashes of the prompts master gave (`server/modes/tests/fixtures/slim-tools-off.json`).
+Every main chat Sova hosts gets the compact align tool and the slim mode section's words (§app.settings-dialog/slim-tools),
+from its start or reload; the long main-chat forms (the align tool with one schema branch per op and its guidelines,
+the long align block and its Delegate + align hand-off) are retired, with no switch back. A worker never has the align
+tool, and its spec block (the only mode block a worker gets) keeps the worker words it had, byte for byte.
 
-- **On: the compact align tool.** The schema is one flat op object (the op enum, then each field once, every field
-  optional), in place of today's one branch per op (§chat.alignment/tool), so pi's argument check no longer refuses a
+- **The compact align tool.** The schema is one flat op object (the op enum, then each field once, every field
+  optional), in place of the retired one branch per op (§chat.alignment/tool), so pi's argument check doesn't refuse a
   missing or unknown field; the description keeps a one-line intro, the call rules (the change-request mark first, then create or
   import, once), a short op → fields table
   (`decide {q, decision}`, `?` optional, `+` at least one), the answer example and the review decision rule, and the
-  tool carries no guidelines and none of the planning-worker hand-off today's description and guidelines repeat
+  tool carries no guidelines and none of the planning-worker hand-off the retired description and guidelines repeated
   (§chat.alignment/model): the mode section says it once. The tool's own per-op check stays the gate: a missing or foreign field refuses the
   whole call, named, and the refusal ends with that op's rules. `{"op": "guide"}` (with `about`: one op) answers the
   full per-op rules as text, the create example included, alone in its call, changing nothing and marking no change
   request.
-- **On: review.** The review decision rule and its two points, the Complex criteria, the skip record's shape, and
+- **Review.** The review decision rule and its two points, the Complex criteria, the skip record's shape, and
   that the card's Review Plan / Review Implementation or /review start one stay in the tool; the how-to-review
   paragraphs come with the result of `review` state running, for that phase.
-- **On: the mode section.** The align block, the Delegate + align hand-off, and the delegate, spec and vis text say
+- **The mode section.** The align block, the Delegate + align hand-off, and the delegate, spec and vis text say
   each rule once, in fewer words; when an alignment opens is said once, in the align block. They name the folded
-  helper tools (`agent_ops spawn`, `team_ops create`), as does a started review's text. The Delegate + align hand-off
-  keeps today's words where cutting them made the chat dig before it spawned: that every worker has the chat's shared
+  helper tools (`agent_ops spawn`, `team_ops create`), as does a started review's text. So do the hidden mode notes Sova
+  adds to a main chat's turns, the spec-writer routing note and project modes' notes included; a worker's notes
+  keep every tool's own name. The Delegate + align hand-off
+  keeps the long form's words where cutting them made the chat dig before it spawned: that every worker has the chat's shared
   folder (`SOVA_SHARED_DIR`) set and the spawn's result names it, and that the root cause a lighter worker already
   found on the same matter goes into the planning worker's prompt. It also says the planning worker does the code
   reading: the chat starts it right after marking the run, with no searching of its own, and gives it the user's ask

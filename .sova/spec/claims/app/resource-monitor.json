@@ -23,12 +23,15 @@
       "server/background-jobs.ts",
       "server/index.ts",
       "server/resource-monitor.test.ts",
-      "server/background-jobs.test.ts"
+      "server/background-jobs.test.ts",
+      "src/lib/monitor-view.test.ts",
+      "server/agent-cpu.ts",
+      "server/agent-cpu-off.test.ts"
     ],
     "agreed": {
-      "by": "omar",
-      "at": "2026-11-04T10:59Z",
-      "source": "pi-session:05fd96dc-df16-4b9a-83b9-6ddf700c2ffc#8ffa61c9"
+      "by": "user",
+      "at": "2026-12-03T22:28Z",
+      "source": "pi-session:7e70fd23-ffdc-4a93-8f81-e3340dca0581#8d4deb47"
     }
   },
   "§app.resource-monitor/entry-button": {
@@ -134,8 +137,9 @@
       "shared/protocol.ts"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-10-14T08:11Z"
+      "by": "user",
+      "at": "2026-12-03T22:29Z",
+      "source": "pi-session:7e70fd23-ffdc-4a93-8f81-e3340dca0581#8d4deb47"
     }
   },
   "§app.resource-monitor/stall-recorder": {

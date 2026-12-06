@@ -1,5 +1,6 @@
 /**
- * The Slim tools setting (../mode/slim-tools.ts) for this extension's 13 agent_* and team_* tools.
+ * The slim-tools flag (../mode/slim-tools.ts), which Sova sets on every main chat it hosts, for this extension's 13
+ * agent_* and team_* tools (a worker, a team member and the pi terminal have no flag: the 13 as they are).
  *
  * `fold` is built from today's full definitions, which stay registered at factory time exactly as they are
  * (`off`): it replaces them at session_start, before the chat's first request, and only when the chat's value is
@@ -208,7 +209,7 @@ export const foldNames = foldToolNames;
 /** Ops whose fields are a choice, said as one (the rest come from the schema). */
 const OP_LINES: Record<string, string> = {
 	agent_spawn: "spawn {prompt | agents, model?, effort?, backend?, cwd?, …}",
-	agent_kill: "kill {id | group | all: true, reason?}",
+	agent_kill: "kill {id | ids | group | all: true, reason?}",
 	agent_wait: "wait {ids? | group?, timeoutSeconds?}",
 };
 

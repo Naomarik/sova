@@ -27,7 +27,8 @@ import { Text } from "@earendil-works/pi-tui";
 import { Type, type TSchema } from "typebox";
 import { statSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { createWorktree, defaultTarget, forkPoint, GitError, type Git, inspectWorktree, landedStats, listWorktrees, mergeWorktree, type MergeProbe, probeMerge, runGit } from "./git.ts";
+import { createWorktree, defaultTarget, forkPoint, GitError, type Git, inspectWorktree, landedStats, leftOutText, listWorktrees, mainBranch, mergeWorktree, type MergeProbe, probeMerge, runGit } from "./git.ts";
+import { setAsideDrafts } from "./set-aside.ts";
 import { landingFile, newestUserMessage, recordGoAhead, typedGoAhead } from "./landing.ts";
 import { cleanUnchecked, type MarkAnswer, type MarkRequest, postMark, UNCHECKED_MAX } from "./mark.ts";
 import { servedFile, servedKey, servedRoot } from "./served.ts";
@@ -198,20 +199,31 @@ export default function worktrees(pi: ExtensionAPI, options: WorktreesOptions = 
 	}
 
 	/** A plain merge of a worktree's branch into `target`: its spec drafts made official on it first (unless
-	    `withoutDocs`; drafts that don't fit stop it), then the merge, the record when tracked, and the card. */
+	    `withoutDocs`; drafts that don't fit stop it), then the merge, the record when tracked, and the card. Into the main
+	    branch (git.ts mainBranch) the branch's own drafts in Git are set aside first, whatever `withoutDocs` says. */
 	async function plainMerge(t: { path: string; branch: string }, tracked: TrackedWorktree | undefined, target: string, withoutDocs: boolean) {
-		// Into the main branch only the official spec arrives: the branch's drafts stay on the branch (git.ts
-		// mergeKeepingTargetDrafts), so a draft-only conflict never stops the merge.
-		const targetDrafts = target === (await defaultTarget(git, t.path).catch(() => undefined));
+		// Into the main branch only the official spec arrives: the branch's drafts are set aside on it (kept in its folder
+		// as local files), and what is left of drafts in its history never reaches the target (git.ts mergeWorktree).
+		const targetDrafts = target === (await mainBranch(git, t.path).catch(() => undefined));
 		const docs = withoutDocs ? undefined : await docsOf(git, { path: t.path, branch: t.branch, target, targetDrafts });
 		if (docs?.state === "refused") throw new Error(docs.text);
-		const { before, branchSha, ...m } = await mergeWorktree(git, { tree: t, target, targetDrafts });
+		// The drafts the docs step didn't set aside (without its specs, or nothing of theirs to make official).
+		let setAside = docs?.setAside ?? [];
+		if (targetDrafts) {
+			const aside = await setAsideDrafts(git, t.path, { target: `refs/heads/${target}`, force: true });
+			if (aside.kind === "busy") throw new Error(`Nothing was merged: ${t.branch}'s folder is busy (a commit arrived at the same moment, or git is at work there), so its spec drafts couldn't be set aside and nothing changed. Try the merge again.`);
+			if (aside.kind === "failed") throw new Error(`Nothing was merged: ${aside.why}`);
+			if (aside.kind === "set-aside") setAside = [...setAside, ...aside.names];
+		}
+		const { before, branchSha, draftsLeftOut, ...m } = await mergeWorktree(git, { tree: t, target, targetDrafts });
 		if (tracked) markMerged(tracked, { target: m.target, sha: m.sha, how: "tool" });
 		const spec = await reportOf(t.path, t.branch, before, m.sha, branchSha, target);
 		card({ ...m, how: "tool" });
 		const specText = spec ? specLines(spec, said).map((l) => `\n${l}`).join("") : "";
 		const docsText = docs?.state === "landed" ? `\nIts spec drafts were made official first, as one docs commit ${shortSha(docs.sha)} (${docs.counts.added} new, ${docs.counts.changed} changed${docs.counts.removed ? `, ${docs.counts.removed} removed` : ""}: ${docs.drafts.join(", ")}).` : "";
-		return { m, text: `${mergeNote(m)} (${m.fastForward ? "fast-forward" : "merge commit"}).${docsText}${specText}`, details: { merge: m, ...(spec ? { spec } : {}), ...(docs && docs.state !== "none" ? { docs } : {}) } };
+		const asideText = setAside.length ? `\nIts spec draft${setAside.length === 1 ? "" : "s"} ${setAside.join(", ")} ${setAside.length === 1 ? "was" : "were"} set aside first: kept in ${t.path} as local files, out of Git, so ${target} gets only the official spec. Edit a kept draft where it is, with no commit; the next merge makes the newer text official.` : "";
+		const leftText = draftsLeftOut?.length ? `\nI${leftOutText(draftsLeftOut).slice(1)}.` : "";
+		return { m, text: `${mergeNote(m)} (${m.fastForward ? "fast-forward" : "merge commit"}).${docsText}${asideText}${leftText}${specText}`, details: { merge: m, ...(spec ? { spec } : {}), ...(docs && docs.state !== "none" ? { docs } : {}), ...(setAside.length ? { setAside } : {}), ...(draftsLeftOut?.length ? { draftsLeftOut } : {}) } };
 	}
 	let set: WorktreesActive | undefined;
 	let sessionId = "";
@@ -275,7 +287,7 @@ export default function worktrees(pi: ExtensionAPI, options: WorktreesOptions = 
 
 	/** The spec report of a merge; best-effort, so a failure never fails the merge. */
 	async function reportOf(path: string, branch: string, before: string, after: string, branchSha: string, target: string): Promise<MergeSpecReport | undefined> {
-		const main = await defaultTarget(git, path).catch(() => undefined);
+		const main = await mainBranch(git, path).catch(() => undefined);
 		return specReport(git, { path, branch, before, after, branchSha, onDefault: target === main }).catch(() => undefined);
 	}
 

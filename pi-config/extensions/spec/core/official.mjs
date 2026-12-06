@@ -67,6 +67,8 @@ function cut(rel, buf) {
 }
 /** One spec file's claims, unit → hash (absent file: none). */
 export const claimUnits = (rel, buf) => cut(rel, buf).units;
+/** One spec file's declarations' prose, unit (`t:<id>`) → text (absent file: none). */
+export const claimTexts = (rel, buf) => cut(rel, buf).texts;
 
 /** The units `prop` changes from `base` in one file → [unit]. */
 const changedUnits = (b, p) => [...new Set([...b.keys(), ...p.keys()])].filter((k) => b.get(k) !== p.get(k)).sort();

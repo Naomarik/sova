@@ -22,27 +22,40 @@ head, then one commit of exactly the spec files it wrote, with its message and t
 `Sova-Spec-Landing: worktree-tool`, and the answer says so with its counts. A draft is the branch's own
 (`own-drafts.ts`, the one rule Sova's merge queue imports too) when the branch carries it uncommitted,
 or adds or changes it since it left the target; a draft the target already tracks (an old draft
-committed on the main branch), edited or not, is never landed, read or changed. No draft goes in the
-docs commit: an own draft whose `draft.json` Git tracks keeps its landed receipt (its new `promotions`)
-in the receipt store, `<git-dir>/sova/landed-drafts.json` in the worktree's own Git dir (`{drafts:
-{NAME: {promotions?, landed?}}}`, the file Sova's merge queue writes too; the draft tool reads it with
-`draft.json`), and its `draft.json` is put back as it was, so the worktree is left with nothing
-uncommitted; an untracked one carries its receipt in `draft.json` as before. A project with no spec, a worktree with
-no draft of its own, or a merge that can't run anyway gets no docs commit. When the spec has
-uncommitted changes outside the drafts (`spec-uncommitted`), `land` refuses, or the docs commit would
-clash with what landed on the target meanwhile (the commit is taken back and the own drafts put back
-byte for byte), nothing is merged or changed and the answer names what doesn't fit: the chat fixes its
-drafts (no commit needed) and merges again. `withoutDocs` skips the step, only on the user's word, and
-the drafts stay behind. Into the repo's main branch (`master`, else `main`), only the official spec
-arrives: when the branch's `.sova/spec/drafts/` differs from the target's, the merge is always a merge
-commit whose drafts folder is exactly the target's (`mergeKeepingTargetDrafts` in `git.ts`: `git
-merge-tree --write-tree`, the drafts subtree set back to the target's in a temporary index,
-`commit-tree` with both parents), so no draft folder of the branch reaches it, the target's old drafts
-stay byte for byte, and a conflict whose every file is a draft never stops it (a conflict in any other
-file is refused, nothing changed); the target's checkout then fast-forwards to it, or, not checked out,
-`update-ref` moves it. Otherwise, where the target is checked out, that checkout must
-have no tracked changes and the merge runs there (fast-forward when possible, else a merge commit;
-a conflict is aborted). Where it is not checked out, only a fast-forward (`update-ref`, guarded by
+committed on the main branch), edited or not, is never landed, read or changed. Into the repo's main
+branch (`mainBranch` in `git.ts`: the queue's target, else origin's HEAD branch, else `master`, else
+`main`), the branch's own drafts in Git are first set aside (`setAsideDrafts` in `set-aside.ts`, before
+the docs commit, and also with `withoutDocs`): one commit on the branch, "Spec drafts set aside for
+landing: <names>", takes those folders out of Git, the files stay in the folder, each with an untracked
+self-ignoring `.gitignore` (`*`), and the draft lands as it is on disk, committed or not, an uncommitted
+edit of a landed draft included. Every own draft is then kept local the same way and carries its landed
+receipt (its new `promotions`) in its own `draft.json`, so the folder reads clean and a later catch-up
+with plain Git leaves it alone; the chat edits a kept draft in place, with no commit, and the next merge
+makes the newer text official. Into another branch no draft goes in the docs commit: an own draft whose
+`draft.json` Git tracks keeps its receipt in the receipt store, `<git-dir>/sova/landed-drafts.json` in
+the worktree's own Git dir (`{drafts: {NAME: {promotions?, landed?}}}`, the file Sova's merge queue
+writes too; the draft tool reads it with `draft.json`), and its `draft.json` is put back as it was. A
+project with no spec, a worktree with no draft of its own, or a merge that can't run anyway gets no docs
+commit. When the spec has uncommitted changes outside the drafts (`spec-uncommitted`, checked whatever
+the drafts), `land` refuses, the folder is busy (a commit arrived during the set-aside), or the docs
+commit would clash with what landed on the target meanwhile (the commit and the set-aside are taken back
+and the own drafts put back byte for byte), nothing is merged or changed and the answer names what
+doesn't fit: the chat fixes its drafts (no commit needed) and merges again. `withoutDocs` skips making
+them official, only on the user's word, and the drafts stay behind, not landed. Into the main branch
+only the official spec arrives: when the branch's `.sova/spec/drafts/` still differs from the merge
+base's (a draft in Git not set aside, an old draft removed or edited), the merge is always a merge commit
+whose drafts folder is the target's (`mergeKeepingTargetDrafts` in `git.ts`: `git merge-tree
+--write-tree`, the drafts subtree set back to the target's in a temporary index, `commit-tree` with both
+parents), less an old draft the branch removed whole (the removal lands); an old draft it edited is left
+out and the answer says "Its change to <names> was left out: old drafts on main are only changed there"
+(`draftsLeftOut`). A conflict whose every file is a draft never stops it (a conflict in any other file is
+refused, nothing changed); the target's checkout then fast-forwards to it, or, not checked out,
+`update-ref` moves it. A branch whose commits since the target carried drafts (set aside since) is never
+fast-forwarded onto the main branch: it gets a merge commit (`--no-ff`, or the same plumbing merge where
+the target isn't checked out), so no commit on the main branch's own line holds a draft. Otherwise,
+where the target is checked out, that checkout must have no tracked changes and the merge runs there
+(fast-forward when possible, else a merge commit; a conflict is aborted). Where it is not checked out,
+only a fast-forward (`update-ref`, guarded by
 the old value). A merge made with plain git during a turn is detected when the run settles: each
 active worktree's branch is probed at `agent_start` and at `agent_settled`
 (`git merge-base --is-ancestor <branch> <target>`, and the branch has commits beyond its base), and

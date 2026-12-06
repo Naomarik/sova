@@ -2,8 +2,9 @@
  * Which spec drafts are a branch's own, the one rule every landing to the main branch follows: the worktree tool's
  * merge (spec.ts `landDocs`, git.ts `mergeKeepingTargetDrafts`) and Sova's merge queue (it imports this file). A draft
  * is an ordinary file of its branch; only the official spec it produces reaches the main branch. A draft the target
- * already has and the branch leaves alone (an old draft committed on the main branch) is never the branch's: never
- * landed, changed or removed by its landing. Git by argument list through a passed runner; node builtins only.
+ * already has (an old draft committed on the main branch) is never the branch's, even one the branch edits: never
+ * landed, and its edit never reaches the target (a branch that removes one whole removes it there: git.ts
+ * mergeKeepingTargetDrafts). Git by argument list through a passed runner; node builtins only.
  */
 
 export const DRAFTS_DIR = ".sova/spec/drafts";

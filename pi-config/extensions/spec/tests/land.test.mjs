@@ -334,6 +334,41 @@ for (const layout of [1, 2]) {
     assert.deepEqual(pendingOf(root, "feat"), []);
   });
 
+  test(`${L} a landed draft edited afterwards lands again when another landing changed a different § of the same claim file (per §, not per file)`, () => {
+    const { root } = project(layout, ["feat"]);
+    const id = featureDraft(root, layout, "feat"), other = "§b.feat/other", file = `.sova/spec/claims/${areaPathOf(id)}.md`;
+    assert.equal(areaPathOf(other), areaPathOf(id), "both in one claim file");
+    const rec = (code) => ({ kind: "behavior", authority: "accepted", requires: [], code: [code] });
+    git(root, "add", "-A"); git(root, "commit", "-q", "--allow-empty", "-m", "code");
+    const first = land(root, "HEAD", "--write");
+    assert.equal(first.exit, 0, JSON.stringify(first.findings));
+    // Another landing adds a promise to the same claim file, after the draft's.
+    if (layout === 1) {
+      const m = JSON.parse(read(root, ".sova/spec/manifest.json"));
+      m.claims[other] = rec("lib/top.txt");
+      put(root, ".sova/spec/manifest.json", JSON.stringify(m, null, 2) + "\n");
+    } else {
+      const rel = `.sova/spec/claims/${areaPathOf(other)}.json`;
+      const recs = { ...JSON.parse(read(root, rel)), [other]: rec("lib/top.txt") };
+      put(root, rel, JSON.stringify(Object.fromEntries(Object.keys(recs).sort(byCodePoint).map((k) => [k, recs[k]])), null, 2) + "\n");
+    }
+    put(root, file, `${read(root, file)}\n## ${other}\n\nThe other promise, from another landing.\n`);
+    git(root, "add", "-A"); git(root, "commit", "-q", "-m", "landed, and another landing added to the same file");
+    const again = land(root, "HEAD");
+    assert.equal(again.nothingToLand, true, `unchanged since it landed: nothing to land: ${JSON.stringify(again)}`);
+
+    setRecord(root, "feat", layout, id, rec("lib/feat.txt"), `# ${id}\n\nThe feat feature now does two things.\n`);
+    note(root, "feat", id, "checked the second thing");
+    put(root, "lib/feat.txt", "feat v2\n");
+    git(root, "add", "-A"); git(root, "commit", "-q", "-m", "feat: a second thing");
+    const w = land(root, "HEAD", "--write");
+    assert.equal(w.exit, 0, JSON.stringify(w.findings));
+    assert.deepEqual(w.drafts.map((d) => [d.name, d.changed]), [["feat", [id]]], "the edit lands as a change");
+    assert.match(read(root, file), /now does two things/);
+    assert.match(read(root, file), /The other promise, from another landing/, "the other landing's § kept");
+    assert.deepEqual(pendingOf(root, "feat"), []);
+  });
+
   test(`${L} drafts and status: a draft the merge queue landed (its receipt in the worktree's store or draft.json), unchanged since, reads promoted; edited, pending again`, () => {
     const { root } = project(layout, ["feat", "loose"]);
     const id = featureDraft(root, layout, "feat");

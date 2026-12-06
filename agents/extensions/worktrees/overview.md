@@ -28,13 +28,23 @@ and each merge becomes a card.
   `REVIEW_LIMITS` (git timeout, file cap, patch and untracked caps). `server/git-diff.ts` and
   show-changes' `git.ts` both import them (§chat.changes/endpoint, §chat.changes/show-changes-tool).
 - `own-drafts.ts` (builtins only, git through a passed runner): which spec drafts are a branch's own (`ownDrafts`:
-  carried uncommitted, or added or changed since it left the target; never a draft the target already has and the
-  branch leaves alone) and which conflicts a landing resolves itself (`draftsOnly`, `nonDraftConflicts`: draft files
+  carried uncommitted, or added or changed since it left the target; never a draft the target already has, even one
+  the branch edits) and which conflicts a landing resolves itself (`draftsOnly`, `nonDraftConflicts`: draft files
   alone). The one rule for every landing to the main branch: `spec.ts` `landDocs` and `git.ts`
   `mergeKeepingTargetDrafts` use it, and Sova's merge queue imports it (`server/merge-queue/`), so a change to it is
   a change to both: run the queue's tests too.
-- `git.ts` `mergeWorktree` into the repo's main branch (`targetDrafts`): what arrives keeps the target's
-  `.sova/spec/drafts/` exactly (`mergeKeepingTargetDrafts`), so no branch's draft folder reaches the main branch.
+- `set-aside.ts` (builtins only, git through a passed runner that applies `env`): `setAsideDrafts`, the one step
+  every landing to the main branch takes first: the draft folders tracked at the branch's head that the target doesn't
+  track leave Git in one guarded plumbing commit ("Spec drafts set aside for landing: <names>"), the files kept in the
+  folder with an untracked self-ignoring `.gitignore` (`*`); busy (nothing changed) when the head moved or the index is
+  locked. The queue's Land and `plainMerge` (`force`, so an uncommitted draft edit is taken) call it; the queue imports it.
+- `git.ts` `mainBranch`: the one rule for which branch is the main one (the queue's target, else origin's HEAD
+  branch, else `master`, else `main`); `plainMerge` and the merge report use it (`defaultTarget`, master else main,
+  stays for the tool's other defaults, so a project without a spec behaves as before).
+- `git.ts` `mergeWorktree` into the main branch (`targetDrafts`), after `plainMerge` set the drafts aside: a branch
+  whose drafts still differ from the merge base's gets a merge commit keeping the target's `.sova/spec/drafts/`
+  (`mergeKeepingTargetDrafts`), less an old draft the branch removed whole (q8); an old draft it edited is left out and
+  named (`draftsLeftOut`, `leftOutText`). A branch whose history carried drafts never fast-forwards the target.
 - `spec.ts`: when a merge is recorded, it adds the landing's spec warnings to the merge note (changed files no claim
   maps, draft records left behind, hand-resolved §, orphaned evidence), in any project with a spec, mode on or off.
 
@@ -85,4 +95,4 @@ its restart.
 - `served.ts`'s file shape or name: its writer (`server/merge-queue/served.ts`) in the same branch.
 - `mark.ts`'s route or shapes: the server's mark route in the same branch.
 - `spec.ts`: [modes/spec](../../modes/spec/overview.md) (its MODE.md row).
-- `own-drafts.ts`: the merge queue's use of it (`server/merge-queue/`) in the same branch.
+- `own-drafts.ts` or `set-aside.ts`: the merge queue's use of it (`server/merge-queue/`) in the same branch.

@@ -43,7 +43,7 @@ import { realpathSync, existsSync, mkdtempSync, writeFileSync, rmSync, readdirSy
 import { tmpdir, hostname, homedir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { createInspection, declarationSpans } from "./sova-spec.mjs";
-import { blocksOf, claimUnits, draftOfficial, promotionClaims } from "./official.mjs";
+import { blocksOf, claimTexts, claimUnits, draftOfficial, promotionClaims } from "./official.mjs";
 import { assemble, serialize, isRecordFile, readSpecGit, readSpecFs, fixFor, mixedFix, layoutOf, withNewRecords as placeNewRecords, CLAIMS_POINTER } from "./layout.mjs";
 
 const CORE = join(dirname(fileURLToPath(import.meta.url)), "sova-spec.mjs");
@@ -585,6 +585,31 @@ function mergeSpans(B, C, P, within = null) {
   });
   return { text, ids: new Map(out.map((s) => [s.id, s.text])), marked };
 }
+// The base of a per-declaration merge with each declaration current says as the draft's own landing wrote it
+// (`isOwn(id, current's span text)`) taken from current: its span replaced, or, absent from base, put in after the
+// nearest declaration before it that base has (the file's start: none), with the gap after it the draft has. With no base file (the draft created it) the
+// base is current's own declarations alone, after current's bytes before the lede. → a cut, as cutFile's
+function ownBase(B, C, P, isOwn) {
+  const mine = C.spans.filter((s) => isOwn(s.id, s.text));
+  if (!mine.length) return B;
+  const ids = new Set(mine.map((s) => s.id));
+  const base = B ?? { pre: C.pre, spans: [] };
+  const byId = new Map(mine.map((s) => [s.id, s]));
+  const spans = base.spans.map((s) => (byId.has(s.id) ? { ...s, text: byId.get(s.id).text } : s));
+  const have = new Set(spans.map((s) => s.id));
+  let anchor = null;
+  for (const s of C.spans) {
+    if (have.has(s.id) && !ids.has(s.id)) { anchor = s.id; continue; }
+    if (!ids.has(s.id)) continue;
+    if (!have.has(s.id)) {
+      const at = anchor === null ? 0 : spans.findIndex((x) => x.id === anchor) + 1;
+      spans.splice(at, 0, { id: s.id, text: s.text, gap: P?.spans.find((x) => x.id === s.id)?.gap ?? s.gap });
+      have.add(s.id);
+    }
+    anchor = s.id;
+  }
+  return { pre: base.pre, spans };
+}
 const BLOCK_SEP = "\uE000", BLOCK_GAP = "\uE001"; // blocksOf (official.mjs) refuses text holding either
 // Git's line merge run over blocks instead of lines: changes to blocks that are neither the same nor neighbours merge;
 // anything else conflicts, with Git's markers around whole blocks. → {text, conflict} | null
@@ -813,12 +838,17 @@ async function analyze(root, name, readPolicy) {
     if (b !== p && !changedIds.length) changedIds = ids; // bytes moved outside any span: every declaration in the file owns it
     return { path, base: b, current: c, proposed: p, merge: merge3(b, c, p), ids: b === p ? [] : changedIds };
   });
-  // A file both sides changed merges per declaration when all three graphs load and every side cuts cleanly.
-  const both = files.filter((f) => f.merge === "conflict" && f.base && f.current && f.proposed);
+  // A file both sides changed merges per declaration when all three graphs load and every side cuts cleanly. A
+  // declaration current says exactly as this draft's own landing wrote it takes current's text as its base, one by
+  // one (also in a file the draft created): another landing's change to a different § of the same file never makes
+  // the draft's edit of its own landed § a clash.
+  const ownSpanIn = (path) => wrote.size > 0 && [...claimTexts(path, cur.files.get(path)?.buf ?? null)].some(([k, t]) => own(k, sha(t)));
+  const both = files.filter((f) => f.merge === "conflict" && f.current && f.proposed && (f.base || ownSpanIn(f.path)));
   const cc = both.length && bc.exit !== 2 && pc.exit !== 2 ? await declsOf(root, SPEC, readPolicy) : null;
   for (const f of both) {
     if (!cc || cc.exit === 2) continue;
-    const cuts = [[base, bc], [cur, cc], [prop, pc]].map(([t, x]) => cutFile(t.files.get(f.path).buf, x.decls, f.path));
+    const cuts = [[base, bc], [cur, cc], [prop, pc]].map(([t, x]) => (t.files.has(f.path) ? cutFile(t.files.get(f.path).buf, x.decls, f.path) : null));
+    if (cuts[1] && wrote.size && (cuts[0] || !base.files.has(f.path))) cuts[0] = ownBase(cuts[0], cuts[1], cuts[2], (id, text) => own(`t:${id}`, sha(text.endsWith("\n") ? text : `${text}\n`)));
     const m = cuts.every(Boolean) ? mergeSpans(...cuts) : null;
     if (!m) continue;
     if (m.conflicts) { f.spanConflicts = m.conflicts; continue; }

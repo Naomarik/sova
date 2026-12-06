@@ -2,9 +2,7 @@ import { createMemo, createSignal, Index, Match, onCleanup, Show, Switch } from 
 import type { ModelPick } from "../../shared/powers";
 export { pickLabel } from "../lib/model-pick";
 import type { ThinkingLevel } from "../../shared/profiles";
-import { modelLabel, modelProvider } from "../lib/format";
-import { ensureModels, modelNameFor, thinkingLevelsFor } from "../lib/models";
-import { providerLabel } from "../lib/model-picker";
+import { ensureModels, thinkingLevelsFor } from "../lib/models";
 import { useHostScope } from "../lib/host-scope";
 import { pickWithModel } from "../lib/model-pick";
 import { usePaneId } from "../lib/pane-scope";
@@ -14,80 +12,9 @@ import { Icon, type IconName } from "./ui";
 import { EffortRing } from "./EffortRing";
 import "./ModelPickButton.css";
 
-/** One row of a flyout panel (the composer's, and this picker's model panel). */
-export interface FlyoutRow {
-  id: string;
-  role: "menuitem" | "menuitemradio" | "menuitemcheckbox";
-  icon?: IconName;
-  label: string;
-  /** The model row's current id, in mono, after the label. */
-  value?: string;
-  /** The model row's provider, muted, after the value. */
-  meta?: string;
-  /** A submenu row (the model panel). */
-  chevron?: boolean;
-  /** It opens a panel even without a "›" (the locked Model row, which opens its reason). */
-  opens?: boolean;
-  checked?: boolean;
-  busy?: boolean;
-  disabled: boolean;
-  title?: string;
-  /** Shares the composer's reason line, so a disabled row reads out why. */
-  describe?: boolean;
-  /** The login panel's account group the row sits in. */
-  group?: string;
-  /** A Thinking ladder row's level: its effort ring beside the name. */
-  ring?: string;
-  run(): void;
-}
-
-/**
- * The model panel's rows (§chat.composer/composer-flyout): the Model row, which opens the picker, then
- * one radio per level of the model's thinking ladder when it has more than one. The composer's flyout
- * and the Project Assistant's model control (below) build them here, so both panels are the same.
- */
-export function modelPanelRows(o: { model: ModelControl; thinking: ThinkingControl | null | undefined; levels: string[]; openPicker(): void }): FlyoutRow[] {
-  const out: FlyoutRow[] = [];
-  const model = o.model;
-  const pending = model.pending();
-  const ref = pending ?? model.model();
-  out.push({
-    id: "model",
-    role: "menuitem",
-    icon: "worker",
-    label: "Model",
-    value: modelLabel(ref) ?? modelNameFor(ref) ?? "Choose model",
-    meta: ref ? providerLabel(modelProvider(ref)) || undefined : undefined,
-    // A locked model (an Antigravity chat with messages) opens only its reason: no "›" promising a list.
-    chevron: !model.locked?.(),
-    opens: true,
-    busy: !!pending,
-    disabled: !!pending,
-    title: pending ?? model.model() ?? "Choose model",
-    run: () => o.openPicker(),
-  });
-  const thinking = o.thinking;
-  if (thinking && o.levels.length > 1) {
-    const why = thinking.blocked();
-    const pendingLevel = thinking.pending();
-    for (const level of o.levels)
-      out.push({
-        id: `thinking-${level}`,
-        role: "menuitemradio",
-        label: level,
-        ring: level,
-        checked: level === (thinking.level() ?? ""),
-        busy: level === pendingLevel,
-        disabled: !!why || !!pendingLevel,
-        title: why ?? undefined,
-        run: () => {
-          if (why || pendingLevel || level === thinking.level()) return;
-          thinking.choose(level); // the radio follows the server's echo, which may clamp it
-        },
-      });
-  }
-  return out;
-}
+// The model panel's rows are pure (src/lib/model-panel.ts); the composer's flyout imports them from here too.
+import { modelPanelRows, type FlyoutRow } from "../lib/model-panel";
+export { modelPanelRows, type FlyoutRow };
 
 /**
  * The Project Assistant's model control (§app.project-assistant/models, §chat.model-menu/menu): a
@@ -206,7 +133,7 @@ export function ModelPickButton(props: {
       id={id(`item-${p.r.id}`)}
       tabindex={active() === p.index ? 0 : -1}
       aria-checked={p.r.role !== "menuitem" ? (p.r.checked ? "true" : "false") : undefined}
-      aria-haspopup={p.r.chevron ? "true" : undefined}
+      aria-haspopup={p.r.popup ? "true" : undefined}
       aria-disabled={p.r.disabled ? "true" : undefined}
       aria-busy={p.r.busy ? "true" : undefined}
       title={p.r.title}

@@ -2009,39 +2009,50 @@ export function registerSubagents(
 	};
 	/**
 	 * agent_kill by id or ids: each named worker is stopped as a single-id kill stops it, and reported (stopped,
-	 * already finished, unknown, or failed to stop). One that can't be found or stopped never stops the others;
-	 * the call fails only when none could be found or stopped (one unknown id: its own error, as before).
+	 * already finished, not running (restored), unknown, or failed to stop). One that can't be found or stopped never
+	 * stops the others; the call fails only when none was stopped or found already finished, naming each with its
+	 * reason (a lone failure: its own error, as before).
 	 */
 	const killByIds = async (ids: readonly string[], reason: string) => {
+		const message = (error: unknown) => (error instanceof Error ? error.message : String(error)).trim();
 		const found: Worker[] = [];
 		const unknown: { id: string; error: string }[] = [];
+		const unknownErrors: unknown[] = [];
 		for (const id of ids) {
 			try {
 				const a = findAgent(id);
 				if (!found.includes(a)) found.push(a);
 			} catch (error) {
-				unknown.push({ id, error: (error instanceof Error ? error.message : String(error)).trim() });
+				unknown.push({ id, error: message(error) });
+				unknownErrors.push(error);
 			}
 		}
-		if (!found.length) throw new Error(unknown.length === 1 ? unknown[0]!.error : unknown.map((u) => `${u.id}: ${u.error}`).join("\n"));
+		// Nothing stopped or found already finished: the call failed, each named with its reason.
+		const fail = (failed: { id: string; error: string }[], failedErrors: unknown[]): never => {
+			const lone = [...failedErrors, ...unknownErrors];
+			if (lone.length === 1) throw lone[0] instanceof Error ? lone[0] : new Error(message(lone[0]));
+			if (!lone.length) throw new Error("No subagent named: give id or a non-empty ids.");
+			throw new Error([...failed.map((f) => `${f.id} — failed to stop: ${f.error}`), ...unknown.map((u) => `${u.id} — unknown: ${u.error}`)].join("\n"));
+		};
+		if (!found.length) fail([], []);
 		const finished = found.filter((a) => a.isFinished());
 		const targets = found.filter((a) => !a.isFinished());
 		const outcomes = await Promise.allSettled(targets.map((a) => killWorker(a, reason, "parent")));
-		const failed = targets.flatMap((a, i) => {
+		const failed: { id: string; error: string }[] = [];
+		const failedErrors: unknown[] = [];
+		const killed: Worker[] = [];
+		targets.forEach((a, i) => {
 			const o = outcomes[i]!;
-			return o.status === "rejected" ? [{ id: a.id, error: o.reason instanceof Error ? o.reason.message : String(o.reason) }] : [];
+			if (o.status === "fulfilled") killed.push(a);
+			else { failed.push({ id: a.id, error: message(o.reason) }); failedErrors.push(o.reason); }
 		});
-		const killed = targets.filter((a) => !failed.some((f) => f.id === a.id));
 		refresh();
-		// Nothing stopped or found already finished: the call failed, as a single kill's failure does.
-		if (failed.length && !killed.length && !finished.length) {
-			const all = [...failed, ...unknown];
-			throw new Error(all.length === 1 ? all[0]!.error : all.map((f) => `${f.id}: ${f.error}`).join("\n"));
-		}
+		if (!killed.length && !finished.length) fail(failed, failedErrors);
 		return result(
 			[
 				...killed.map((a) => `${a.id} (${a.name}) — ${a.status}`),
-				...finished.map((a) => `${a.id} (${a.name}) — already finished (${a.status})`),
+				// A restored worker has no process but isn't over (it can be resumed): not running, not finished.
+				...finished.map((a) => `${a.id} (${a.name}) — ${a.status === "restored" ? "not running (restored)" : `already finished (${a.status})`}`),
 				...failed.map((f) => `${f.id} — failed to stop: ${f.error}`),
 				...unknown.map((u) => `${u.id} — unknown: ${u.error}`),
 			].join("\n"),

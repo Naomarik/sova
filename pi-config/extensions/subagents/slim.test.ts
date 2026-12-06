@@ -180,7 +180,7 @@ test("fold: agent_ops and team_ops with an op; a guide op; bad calls answer with
 		await assert.rejects(agent.execute("k", { op: "kill" }, undefined, undefined, CTX), (e: Error) => /Provide exactly one of id \(or ids\), group, or all:true/.test(e.message) && e.message.includes("## agent_ops kill"));
 		// kill takes wait's ids: the folded call validates, and runs the full tool (here no such workers exist).
 		assert.deepEqual(agent.prepareArguments({ op: "kill", ids: ["ag_1", "ag_2"] }), { op: "kill", ids: ["ag_1", "ag_2"] });
-		await assert.rejects(agent.execute("k", { op: "kill", ids: ["ag_1", "ag_2"] }, undefined, undefined, CTX), (e: Error) => /ag_1: No such subagent: ag_1/.test(e.message) && /ag_2: No such subagent: ag_2/.test(e.message) && !/has no field/.test(e.message));
+		await assert.rejects(agent.execute("k", { op: "kill", ids: ["ag_1", "ag_2"] }, undefined, undefined, CTX), (e: Error) => /ag_1 — unknown: No such subagent: ag_1/.test(e.message) && /ag_2 — unknown: No such subagent: ag_2/.test(e.message) && !/has no field/.test(e.message));
 		// Smaller than today's 13 by far.
 		const size = JSON.stringify([declared(agent), declared(team)]).length;
 		assert.ok(size < 6000, `fold declares ${size} chars`);

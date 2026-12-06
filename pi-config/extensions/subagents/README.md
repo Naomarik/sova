@@ -257,8 +257,9 @@ wait started included; a `team-report`, or a member's question routed to its coo
 not): its result names who it came from and says to deal with it, then go back to waiting.
 The workers keep running, and what they finish later arrives as after a timeout. Use `agent_kill` with exactly one
 of `id` (or `ids`, a list), `group`, or `all: true` to stop them. `id` and `ids` merge; each named
-worker is reported as stopped, already finished, or unknown, and an unknown one never stops the
-others (the call fails only when none could be found or stopped). `all: true` targets published
+worker is reported as stopped, already finished, not running (restored), failed to stop, or unknown,
+and a bad one never keeps the others from stopping (the call fails only when none was stopped or found
+already finished, naming each with its reason). `all: true` targets published
 workers; unpublished workers from a failed spawn (whose IDs were never returned)
 are already being stopped and are only reported as a count.
 

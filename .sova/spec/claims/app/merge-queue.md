@@ -2310,7 +2310,9 @@ branch summary's Try Again over the queue's own routes, which the merge thread c
 Restore over `session.worktree.restore` (§app.session-commands/sessions-sweep). Queue
 Settings and Open on GitHub only
 open a place. The view follows the queue live,
-from the session feed's merge-queue frames, at desktop and phone widths. The same frames, every
+from the session feed's merge-queue frames, at desktop and phone widths. Each frame is the
+project's whole view, sent only when it says something the last one sent didn't: a view read again
+with nothing changed but its read time isn't sent. The same frames, every
 served
 project's, also drive the sidebar's landing bar, which answers a waiting decision in place after one
 confirmation and opens this tab only through its links (§app.merge-queue/landing-bar,

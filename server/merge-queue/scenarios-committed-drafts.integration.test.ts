@@ -221,6 +221,21 @@ describe("old drafts on the target, and the folder at the instant of Land", () =
     assert.ok(existsSync(join(b.checkout, DRAFTS, "doc", "draft.json")), "a catch-up keeps the kept draft");
   });
 
+  test("a Land of a commit below the tip (no set-aside there): the safety net still leaves the drafts out of the target", async () => {
+    const { fx, h } = await setup();
+    const { b, chat, old } = await committedDraftBranch(fx);
+    const later = fx.commitIn(b.checkout, { "src/list.txt": "alpha\nbravo\ncharlie\nlater\n" }, "doc: later work");
+    const e = await h.add({ branch: b.branch, commit: chat });
+    const done = await h.waitEntry(e.id, (x) => settled(x) || x.state === "conflict");
+    assert.equal(done.state, "landed", `${done.state}: ${done.reason}`);
+    assert.equal(done.commit, chat, "the commit Land named");
+    assert.equal(git(fx.project, ["rev-parse", `refs/heads/${b.branch}`]), later, "the branch untouched: only a tip is set aside");
+    const tip = fx.head();
+    assert.deepEqual(draftTree(fx, tip), old, "no draft path on the target but its old ones");
+    assert.match(claimAt(fx, tip, "doc") ?? "", /does its one thing/, "the draft made official");
+    assert.equal(fx.fileAt(tip, "src/list.txt"), "alpha\nbravo\ncharlie\n", "only what Land named");
+  });
+
   test("the chat's typed go-ahead (worktree land) sets the drafts aside as the Land button does", async () => {
     const { fx, h } = await setup();
     const { b, chat, old } = await committedDraftBranch(fx);

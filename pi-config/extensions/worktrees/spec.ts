@@ -6,9 +6,11 @@
  * A project without a spec, or an install without the spec tools, gets nothing. Node builtins only.
  */
 import { execFile } from "node:child_process";
-import { cpSync, existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
-import type { Git } from "./git.ts";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { type Git, mergeTreeOf } from "./git.ts";
+import { isDraftPath, nonDraftConflicts, ownDrafts } from "./own-drafts.ts";
 import { hasSpec } from "../spec/core/layout.mjs";
 
 /** The spec tools shipped beside this extension (`extensions/spec/core`). */
@@ -87,6 +89,11 @@ export async function mergeSpecReport(git: Git, req: MergeSpecRequest, opts: { c
 		? { unmappedChanged: f.unmappedChanged, unpromotedDrafts: f.unpromotedDrafts ?? [], handResolved: f.handResolved ?? [] }
 		: undefined;
 	if (landing) {
+		// A draft the target already had and the branch left alone (an old draft committed on the main branch) is
+		// never the merge's to land: no warning for it.
+		const mine = landing.unpromotedDrafts.filter((d) => d.worktree === top || d.worktree === req.path).map((d) => d.draft);
+		const ownHere = new Set(mine.length ? await ownDrafts(git, top, { target: req.before, commit: req.branchSha, names: mine }).catch(() => mine) : []);
+		landing.unpromotedDrafts = landing.unpromotedDrafts.filter((d) => !(d.worktree === top || d.worktree === req.path) || ownHere.has(d.draft));
 		const u = landing.unmappedChanged;
 		if (u.length)
 			warnings.push({ text: `${u.length} changed file${u.length === 1 ? "" : "s"} no claim maps (${u.map((x) => `${x.path}${x.status === "D" ? " deleted" : ""}`).join(", ")}): spec any whose change a user sees` });
@@ -155,58 +162,118 @@ export type DocsLanding =
 	| { state: "refused"; findings: DocsFinding[]; text: string };
 
 /**
- * Before a worktree's branch is merged, its spec drafts are made official on it: the draft tool's `land --write` at
- * the branch's head, then one commit of exactly the spec files it wrote, with its message and the trailer
- * `Sova-Spec-Landing: worktree-tool`. A project with no spec, a worktree with no draft, or an install without the spec
- * tools has nothing to do. When land refuses, nothing is written or committed, and the merge must not run.
+ * Before a worktree's branch is merged, its own spec drafts are made official on it: the draft tool's `land --write
+ * --draft NAME...` at the branch's head over the branch's own drafts alone (own-drafts.ts: one it carries untracked, or
+ * one it adds or changes since it left the target; a draft the target already has and the branch leaves alone, such as
+ * an old draft committed on the main branch, is never landed, read or changed), then one commit of exactly the spec
+ * files it wrote, with its message and the trailer `Sova-Spec-Landing: worktree-tool`. No draft goes in it: an own
+ * draft whose draft.json the branch tracks keeps its receipt in the receipt store (storeReceipt) and its draft.json
+ * as it was, so the worktree is left with nothing uncommitted; an untracked one carries its receipt in draft.json. A project with no spec, a worktree with no draft
+ * of its own, or an install without the spec tools has nothing to do. When land refuses, nothing is written or
+ * committed, and the merge must not run. With `targetDrafts` (a merge into the main branch, which keeps the target's
+ * drafts: git.ts `mergeKeepingTargetDrafts`) a conflict in draft files alone is no conflict.
  */
-export async function landDocs(git: Git, req: { path: string; branch: string; target?: string }, opts: { coreDir?: string; node?: Node } = {}): Promise<DocsLanding> {
+export async function landDocs(git: Git, req: { path: string; branch: string; target?: string; targetDrafts?: boolean }, opts: { coreDir?: string; node?: Node } = {}): Promise<DocsLanding> {
 	const tool = join(opts.coreDir ?? SPEC_CORE_DIR, "sova-spec-draft.mjs");
 	const node = opts.node ?? runNode;
 	if (!hasSpec(req.path) || !draftNames(req.path).length || !existsSync(tool)) return { state: "none" };
 	const head = (await git(["rev-parse", "HEAD"], req.path)).stdout.trim();
 	if (!/^[0-9a-f]{40,64}$/.test(head)) return { state: "none" };
-	// The spec's own files must be as committed: the docs commit holds exactly what land wrote.
-	const dirty = (await git(["status", "--porcelain", "--", ".sova/spec"], req.path)).stdout.trim();
+	const targetSha = req.target ? (await git(["rev-parse", "--verify", "-q", `refs/heads/${req.target}`], req.path)).stdout.trim() : "";
+	const own = await ownDrafts(git, req.path, { target: targetSha || head, commit: head, names: draftNames(req.path) });
+	if (!own.length) return { state: "none" };
+	// The spec's own files must be as committed: the docs commit holds exactly what land wrote. Drafts need no commit.
+	const dirty = (await git(["status", "--porcelain", "--", ".sova/spec", `:(exclude)${DRAFTS}`], req.path)).stdout.trim();
 	if (dirty) return refusedOf(req.branch, [{ code: "spec-uncommitted", message: `the spec has uncommitted changes (${dirty.split("\n")[0]!.trim()})`, fix: "commit or undo them first" }]);
 	// A merge that can't run anyway (it doesn't merge cleanly, or it can only fast-forward and can't) gets no docs commit.
-	const targetSha = req.target ? (await git(["rev-parse", "--verify", "-q", `refs/heads/${req.target}`], req.path)).stdout.trim() : "";
-	const clean = async (sha: string) => !targetSha || (await git(["merge-tree", "--write-tree", "--no-messages", targetSha, sha], req.path)).code === 0;
+	const clean = async (sha: string) => {
+		if (!targetSha) return true;
+		const m = await mergeTreeOf(git, req.path, targetSha, sha);
+		return !!m && !(req.targetDrafts ? nonDraftConflicts(m.conflicts) : m.conflicts).length;
+	};
 	if (!(await clean(head))) return { state: "none" };
-	// draft.json is all land writes in a draft: kept, so a docs commit taken back puts the drafts back as they were.
-	const kept = new Map(draftNames(req.path).map((n) => [n, readFileSync(join(req.path, DRAFTS, n, "draft.json"))]));
-	const verification = `Made official at the merge of ${req.branch} at ${short(head)} by the worktree tool`;
-	const j = json((await node([tool, "land", "--commit", head, "--by", "the worktree tool's merge", "--verification", verification, "--write", "--root", req.path, "--json"], req.path)).stdout);
-	if (!j || typeof j.exit !== "number") return refusedOf(req.branch, [{ code: "land-no-answer", message: "the draft tool's land gave no answer" }]);
-	if (j.exit === 0 && j.nothingToLand) return { state: "none" };
-	if (j.exit !== 0 || !j.written) return refusedOf(req.branch, Array.isArray(j.findings) ? j.findings : [{ code: "land-refused", message: "the draft tool's land refused" }]);
-	const paths = (Array.isArray(j.paths) ? j.paths : []).filter((p: unknown): p is string => typeof p === "string" && p.startsWith(".sova/spec/") && !p.startsWith(`${DRAFTS}/`));
-	if (!paths.length) return { state: "none" };
-	const add = await git(["add", "--", ...paths], req.path);
-	if (add.code !== 0) throw new Error(`Staging the docs failed: ${add.stderr.trim()}`);
-	const msg = j.commitMessage ?? {};
-	const c = await git(["commit", "--no-verify", "-m", String(msg.subject || `Spec: land drafts at ${short(head)}`), "-m", String(msg.body || verification), "-m", "Sova-Spec-Landing: worktree-tool"], req.path);
-	if (c.code !== 0) throw new Error(`Committing the docs failed: ${c.stderr.trim()}`);
-	const sha = (await git(["rev-parse", "HEAD"], req.path)).stdout.trim();
-	// The docs that landed on the target meanwhile clash with these: the docs commit is taken back, nothing changed.
-	if (!(await clean(sha))) {
-		const mt = await git(["merge-tree", "--write-tree", "--name-only", "--no-messages", targetSha, sha], req.path);
-		const files = mt.stdout.split("\n").slice(1).map((l) => l.trim()).filter((l) => l.startsWith(".sova/spec/"));
-		const back = await git(["reset", "--keep", head], req.path);
-		if (back.code !== 0) throw new Error(`The docs commit ${short(sha)} clashes with ${req.target} and couldn't be taken back: ${back.stderr.trim()}`);
-		for (const [n, buf] of kept) writeFileSync(join(req.path, DRAFTS, n, "draft.json"), buf);
-		const landed = new Set<string>((Array.isArray(j.drafts) ? j.drafts : []).flatMap((d: { ids?: unknown }) => (Array.isArray(d?.ids) ? d.ids : [])));
-		const ids = files.flatMap((f) => {
-			try {
-				return [...readFileSync(join(req.path, f), "utf8").matchAll(/^#{1,2} (§[^\s]+)/gm)].map((m) => m[1]!).filter((id) => landed.has(id));
-			} catch {
-				return [];
+	// The own drafts as they are, kept: a docs commit taken back puts them back byte for byte.
+	const keep = mkdtempSync(join(tmpdir(), "worktree-docs-"));
+	try {
+		for (const n of own) cpSync(join(req.path, DRAFTS, n), join(keep, n), { recursive: true });
+		const putBack = () => {
+			for (const n of own) {
+				rmSync(join(req.path, DRAFTS, n), { recursive: true, force: true });
+				cpSync(join(keep, n), join(req.path, DRAFTS, n), { recursive: true });
 			}
-		});
-		return refusedOf(req.branch, (ids.length ? [...new Set(ids)] : [null]).map((id) => ({ id, code: "conflict", message: `${id ?? "the drafts"} changed on ${req.target} since the drafts were made (${files.join(", ") || "the spec"})`, fix: "merge it into this branch, then run the draft tool's refresh on the draft and rewrite what it marks" })));
+		};
+		const verification = `Made official at the merge of ${req.branch} at ${short(head)} by the worktree tool`;
+		const j = json((await node([tool, "land", "--commit", head, ...own.flatMap((n) => ["--draft", n]), "--by", "the worktree tool's merge", "--verification", verification, "--write", "--root", req.path, "--json"], req.path)).stdout);
+		if (!j || typeof j.exit !== "number") return refusedOf(req.branch, [{ code: "land-no-answer", message: "the draft tool's land gave no answer" }]);
+		if (j.exit === 0 && j.nothingToLand) return { state: "none" };
+		if (j.exit !== 0 || !j.written) return refusedOf(req.branch, Array.isArray(j.findings) ? j.findings : [{ code: "land-refused", message: "the draft tool's land refused" }]);
+		const paths = (Array.isArray(j.paths) ? j.paths : []).filter((p: unknown): p is string => typeof p === "string" && p.startsWith(".sova/spec/") && !p.startsWith(`${DRAFTS}/`));
+		if (!paths.length) return { state: "none" };
+		const add = await git(["add", "--", ...paths], req.path);
+		if (add.code !== 0) throw new Error(`Staging the docs failed: ${add.stderr.trim()}`);
+		const msg = j.commitMessage ?? {};
+		const c = await git(["commit", "--no-verify", "-m", String(msg.subject || `Spec: land drafts at ${short(head)}`), "-m", String(msg.body || verification), "-m", "Sova-Spec-Landing: worktree-tool"], req.path);
+		if (c.code !== 0) throw new Error(`Committing the docs failed: ${c.stderr.trim()}`);
+		const sha = (await git(["rev-parse", "HEAD"], req.path)).stdout.trim();
+		// The docs that landed on the target meanwhile clash with these: the docs commit is taken back, nothing changed.
+		if (!(await clean(sha))) {
+			const mt = await mergeTreeOf(git, req.path, targetSha, sha);
+			const files = (mt?.conflicts ?? []).filter((l) => l.startsWith(".sova/spec/") && !isDraftPath(l));
+			const back = await git(["reset", "--keep", head], req.path);
+			if (back.code !== 0) throw new Error(`The docs commit ${short(sha)} clashes with ${req.target} and couldn't be taken back: ${back.stderr.trim()}`);
+			putBack();
+			const landed = new Set<string>((Array.isArray(j.drafts) ? j.drafts : []).flatMap((d: { ids?: unknown }) => (Array.isArray(d?.ids) ? d.ids : [])));
+			const ids = files.flatMap((f) => {
+				try {
+					return [...readFileSync(join(req.path, f), "utf8").matchAll(/^#{1,2} (§[^\s]+)/gm)].map((m) => m[1]!).filter((id) => landed.has(id));
+				} catch {
+					return [];
+				}
+			});
+			return refusedOf(req.branch, (ids.length ? [...new Set(ids)] : [null]).map((id) => ({ id, code: "conflict", message: `${id ?? "the drafts"} changed on ${req.target} since the drafts were made (${files.join(", ") || "the spec"})`, fix: "merge it into this branch, then run the draft tool's refresh on the draft and rewrite what it marks" })));
+		}
+		// An own draft whose draft.json Git tracks keeps its receipt outside the tracked tree (the receipt store), its
+		// draft.json put back as it was, so the folder reads as nothing changed; an untracked one carries it itself.
+		for (const n of own) {
+			if ((await git(["ls-files", "--error-unmatch", "--", `${DRAFTS}/${n}/draft.json`], req.path)).code !== 0) continue;
+			const was = json(readFileSync(join(keep, n, "draft.json"), "utf8"));
+			const now = json(readFileSync(join(req.path, DRAFTS, n, "draft.json"), "utf8"));
+			const had = new Set((Array.isArray(was?.promotions) ? was.promotions : []).map((x: unknown) => JSON.stringify(x)));
+			const added = (Array.isArray(now?.promotions) ? now.promotions : []).filter((x: unknown) => !had.has(JSON.stringify(x)));
+			if (added.length) await storeReceipt(git, req.path, n, added);
+			cpSync(join(keep, n, "draft.json"), join(req.path, DRAFTS, n, "draft.json"));
+		}
+		const counts = { added: Number(j.counts?.added) || 0, changed: Number(j.counts?.changed) || 0, removed: Number(j.counts?.removed) || 0 };
+		return { state: "landed", sha, subject: String(msg.subject ?? ""), drafts: (Array.isArray(j.drafts) ? j.drafts : []).map((d: { name?: unknown }) => String(d?.name)), counts };
+	} finally {
+		rmSync(keep, { recursive: true, force: true });
 	}
-	const counts = { added: Number(j.counts?.added) || 0, changed: Number(j.counts?.changed) || 0, removed: Number(j.counts?.removed) || 0 };
-	return { state: "landed", sha, subject: String(msg.subject ?? ""), drafts: (Array.isArray(j.drafts) ? j.drafts : []).map((d: { name?: unknown }) => String(d?.name)), counts };
+}
+
+/**
+ * The receipt store (Sova's merge queue writes the same file): `<git-dir>/sova/landed-drafts.json` in the worktree's
+ * own Git dir, `{drafts: {NAME: {promotions?, landed?}}}`, never seen by `git status` nor by another worktree. Adds
+ * `promotions` after the draft's kept ones (each once); written whole through a temporary file.
+ */
+async function storeReceipt(git: Git, path: string, name: string, promotions: unknown[]): Promise<void> {
+	const dir = (await git(["rev-parse", "--absolute-git-dir"], path)).stdout.trim();
+	if (!dir) throw new Error(`The landed receipt of draft ${name} couldn't be kept: no Git dir for ${path}`);
+	const file = join(dir, "sova", "landed-drafts.json");
+	let all: { drafts: Record<string, { promotions?: unknown[]; [k: string]: unknown }> } = { drafts: {} };
+	try {
+		const j = JSON.parse(readFileSync(file, "utf8"));
+		if (j && typeof j.drafts === "object" && j.drafts && !Array.isArray(j.drafts)) all = j;
+	} catch {
+		/* none yet */
+	}
+	const was = all.drafts[name] ?? {};
+	const had = Array.isArray(was.promotions) ? was.promotions : [];
+	const seen = new Set(had.map((x) => JSON.stringify(x)));
+	all.drafts[name] = { ...was, promotions: [...had, ...promotions.filter((x) => !seen.has(JSON.stringify(x)))] };
+	mkdirSync(dirname(file), { recursive: true });
+	const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
+	writeFileSync(tmp, JSON.stringify(all, null, 2) + "\n");
+	renameSync(tmp, file);
 }
 
 function refusedOf(branch: string, findings: DocsFinding[]): DocsLanding {

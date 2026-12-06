@@ -4,8 +4,10 @@
  * throwaway repository without pi).
  */
 import { execFile } from "node:child_process";
-import { existsSync, statSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
+import { DRAFTS_DIR, nonDraftConflicts } from "./own-drafts.ts";
 import { canonical, type TrackedWorktree, type WorktreeMergeDetails } from "./state.ts";
 
 export interface GitResult {
@@ -17,12 +19,17 @@ export interface GitResult {
 export type Git = (args: string[], cwd: string) => Promise<GitResult>;
 
 /** Run git with `args` in `cwd`. Never throws: a missing git or a signal is a nonzero code. */
-export const runGit: Git = (args, cwd) =>
+export const runGit: Git = (args, cwd) => gitWith(args, cwd);
+
+/** The real git with a temporary index (`GIT_INDEX_FILE`): plumbing that never touches a checkout's own index. */
+const withIndex = (index: string): Git => (args, cwd) => gitWith(args, cwd, { GIT_INDEX_FILE: index });
+
+const gitWith = (args: string[], cwd: string, env: Record<string, string> = {}): Promise<GitResult> =>
 	new Promise((done) => {
 		execFile(
 			"git",
 			args,
-			{ cwd, maxBuffer: 16 * 1024 * 1024, timeout: 120_000, env: { ...process.env, GIT_TERMINAL_PROMPT: "0", GIT_EDITOR: "true", GIT_MERGE_AUTOEDIT: "no" } },
+			{ cwd, maxBuffer: 16 * 1024 * 1024, timeout: 120_000, env: { ...process.env, GIT_TERMINAL_PROMPT: "0", GIT_EDITOR: "true", GIT_MERGE_AUTOEDIT: "no", ...env } },
 			(err, stdout, stderr) => {
 				const code = err ? (typeof (err as { code?: unknown }).code === "number" ? ((err as { code: number }).code) : 1) : 0;
 				done({ code, stdout: String(stdout), stderr: String(stderr) || (err && code !== 0 && !stderr ? err.message : "") });
@@ -348,14 +355,69 @@ export async function reviewBase(git: Git, root: string, at: { head: string; bra
 export interface MergeRequest {
 	tree: Pick<TrackedWorktree, "path" | "branch">;
 	target: string;
+	/** The target is the repo's main branch: what reaches it keeps the target's `.sova/spec/drafts/` exactly
+	    (keepTargetDrafts), so a branch's drafts, committed or not, never land there. */
+	targetDrafts?: boolean;
+}
+
+/** Of a merge of `a` and `b` (`git merge-tree --write-tree`), the tree it writes and its conflicted paths; undefined
+ *  when git can't tell (an old git, a bad revision). */
+export async function mergeTreeOf(git: Git, cwd: string, a: string, b: string): Promise<{ tree: string; conflicts: string[] } | undefined> {
+	const r = await git(["merge-tree", "--write-tree", "--name-only", "--no-messages", a, b], cwd);
+	if (r.code !== 0 && r.code !== 1) return undefined;
+	const [tree = "", ...rest] = r.stdout.split("\n").map((l) => l.trim());
+	if (!/^[0-9a-f]{40,64}$/.test(tree)) return undefined;
+	return { tree, conflicts: r.code === 1 ? [...new Set(rest.filter(Boolean))] : [] };
+}
+
+/**
+ * The merge of `branchSha` into `before` as what reaches the main branch: one merge commit (parents `before` and
+ * `branchSha`) whose tree is the merge's, except that `.sova/spec/drafts/` is exactly `before`'s: every draft path
+ * the branch added or changed is left out, the target's own drafts stay byte for byte, and a conflict whose every
+ * file is a draft is no conflict. The branch side merged is a stand-in whose drafts are the merge base's, so no
+ * draft edit reaches any other path. Built with plumbing and a temporary index (always the real git), so no checkout
+ * is touched. A conflict
+ * in any other file is refused, naming its files. → the merge commit
+ */
+export async function mergeKeepingTargetDrafts(git: Git, cwd: string, before: string, branchSha: string, message: string): Promise<string> {
+	const dir = mkdtempSync(join(tmpdir(), "worktree-merge-"));
+	try {
+		const indexed = withIndex(join(dir, "index"));
+		const step = async (args: string[]) => {
+			const r = await indexed(args, cwd);
+			if (r.code !== 0) throw new GitError(`git ${args.join(" ")} failed: ${(r.stderr || r.stdout).trim() || `exit ${r.code}`}`);
+			return r.stdout.trim();
+		};
+		/** `tree` with its drafts folder as `from` has it (absent when `from` has none). */
+		const draftsFrom = async (tree: string, from: string) => {
+			await step(["read-tree", tree]);
+			await step(["rm", "-r", "-f", "--cached", "-q", "--ignore-unmatch", "--", DRAFTS_DIR]);
+			if ((await git(["cat-file", "-e", `${from}:${DRAFTS_DIR}`], cwd)).code === 0) await step(["read-tree", `--prefix=${DRAFTS_DIR}/`, `${from}:${DRAFTS_DIR}`]);
+			return step(["write-tree"]);
+		};
+		// Merged is a stand-in of the branch whose drafts are the merge base's: the branch's draft edits are no change at
+		// all, so git's rename detection can never carry one into another path (a landed draft's claim file, identical
+		// to the official one it became, would otherwise pass the branch's later edit of the draft to the official file).
+		const mb = (await git(["merge-base", before, branchSha], cwd)).stdout.trim() || before;
+		const standIn = await step(["commit-tree", await draftsFrom(`${branchSha}^{tree}`, mb), "-p", branchSha, "-m", "drafts as at the merge base"]);
+		const m = await mergeTreeOf(git, cwd, before, standIn);
+		if (!m) throw new GitError("git merge-tree --write-tree failed (it needs git 2.38 or newer)");
+		const real = nonDraftConflicts(m.conflicts);
+		if (real.length) throw new GitError(`it conflicts in ${real.slice(0, 8).join(", ")}${real.length > 8 ? ` and ${real.length - 8} more` : ""}`);
+		return await step(["commit-tree", await draftsFrom(m.tree, before), "-p", before, "-p", branchSha, "-m", message]);
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
 }
 
 /**
  * Merge the worktree's branch into `target`. Where `target` is checked out, that checkout must have
  * no tracked changes and the merge runs there (fast-forward when possible, else a merge commit; a
  * conflict is aborted, leaving everything as it was). Where it is not checked out, only a
- * fast-forward is done (update-ref, guarded by the old value). `before` and `branchSha` are the target's old tip and
- * the branch tip merged.
+ * fast-forward is done (update-ref, guarded by the old value). With `targetDrafts`, a branch whose
+ * `.sova/spec/drafts/` differs from the target's always gets a merge commit that keeps the target's drafts
+ * (mergeKeepingTargetDrafts; a draft-only conflict doesn't stop it), checked out by fast-forward or moved
+ * by update-ref. `before` and `branchSha` are the target's old tip and the branch tip merged.
  */
 export async function mergeWorktree(git: Git, req: MergeRequest): Promise<Omit<WorktreeMergeDetails, "version" | "how"> & { before: string; branchSha: string }> {
 	const cwd = req.tree.path;
@@ -367,7 +429,19 @@ export async function mergeWorktree(git: Git, req: MergeRequest): Promise<Omit<W
 	if (!before) throw new GitError(`Target branch ${req.target} does not exist`);
 	if ((await git(["merge-base", "--is-ancestor", branchSha, before], cwd)).code === 0) throw new GitError(`${req.tree.branch} is already merged into ${req.target} (nothing to merge)`);
 	const checkout = (await listWorktrees(git, cwd)).find((w) => w.branch === req.target);
-	if (checkout) {
+	// Into the main branch, a branch whose drafts differ from the target's: the merge leaves them out.
+	const draftsDiffer = !!req.targetDrafts && (await git(["diff", "--quiet", before, branchSha, "--", DRAFTS_DIR], cwd)).code === 1;
+	if (draftsDiffer) {
+		const made = await mergeKeepingTargetDrafts(git, cwd, before, branchSha, `Merge branch '${req.tree.branch}'`).catch((e: unknown) => {
+			throw new GitError(`Merging ${req.tree.branch} into ${req.target} failed, nothing changed: ${e instanceof Error ? e.message : String(e)}`);
+		});
+		if (checkout) {
+			const dirty = await must(git, ["status", "--porcelain", "--untracked-files=no"], checkout.path);
+			if (dirty) throw new GitError(`${req.target} is checked out at ${checkout.path} with uncommitted changes; commit or clean them first`);
+			const r = await git(["merge", "--ff-only", made], checkout.path);
+			if (r.code !== 0) throw new GitError(`Merging ${req.tree.branch} into ${req.target} failed, nothing changed: ${(r.stdout + r.stderr).trim().split("\n").slice(-4).join(" ")}`);
+		} else await must(git, ["update-ref", "-m", `worktree merge ${req.tree.branch}`, `refs/heads/${req.target}`, made, before], cwd);
+	} else if (checkout) {
 		const dirty = await must(git, ["status", "--porcelain", "--untracked-files=no"], checkout.path);
 		if (dirty) throw new GitError(`${req.target} is checked out at ${checkout.path} with uncommitted changes; commit or clean them first`);
 		const r = await git(["merge", "--no-edit", "-m", `Merge branch '${req.tree.branch}'`, branchSha], checkout.path);

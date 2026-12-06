@@ -200,9 +200,12 @@ export default function worktrees(pi: ExtensionAPI, options: WorktreesOptions = 
 	/** A plain merge of a worktree's branch into `target`: its spec drafts made official on it first (unless
 	    `withoutDocs`; drafts that don't fit stop it), then the merge, the record when tracked, and the card. */
 	async function plainMerge(t: { path: string; branch: string }, tracked: TrackedWorktree | undefined, target: string, withoutDocs: boolean) {
-		const docs = withoutDocs ? undefined : await docsOf(git, { path: t.path, branch: t.branch, target });
+		// Into the main branch only the official spec arrives: the branch's drafts stay on the branch (git.ts
+		// mergeKeepingTargetDrafts), so a draft-only conflict never stops the merge.
+		const targetDrafts = target === (await defaultTarget(git, t.path).catch(() => undefined));
+		const docs = withoutDocs ? undefined : await docsOf(git, { path: t.path, branch: t.branch, target, targetDrafts });
 		if (docs?.state === "refused") throw new Error(docs.text);
-		const { before, branchSha, ...m } = await mergeWorktree(git, { tree: t, target });
+		const { before, branchSha, ...m } = await mergeWorktree(git, { tree: t, target, targetDrafts });
 		if (tracked) markMerged(tracked, { target: m.target, sha: m.sha, how: "tool" });
 		const spec = await reportOf(t.path, t.branch, before, m.sha, branchSha, target);
 		card({ ...m, how: "tool" });

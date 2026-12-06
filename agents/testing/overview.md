@@ -281,6 +281,26 @@ environment every runner starts in, and the hermetic dev server.
   every login is skipped and only the agent dir's own default login is used, often expired. Set each login's
   `"device"` to `"local"` in the copy.
 
+### Browser walkthroughs (`scripts/e2e/*.mjs`)
+
+- Scripts that drive the built app in a real browser, run by hand (`pnpm run build && node
+  scripts/e2e/<name>.mjs`, or its `pnpm run e2e:<name>`) and by the merge queue's optional `e2e` check
+  (`scripts/merge-checks/e2e.mjs`: one `pnpm run build`, then each walkthrough a `merge.rules` entry in
+  `.sova/project.json` selects). They are no test files: the runner never starts them.
+- **One starter**, `scripts/e2e/start.mjs` (`startWalkthrough`): each walkthrough gets a private
+  hermetic server of its own (`scripts/e2e/self-hosted.mjs`: scratch agent dir, free port, removed at
+  the end, its chats stopped) and a browser launched directly through this checkout's `playwright-core`.
+  The browser is the computer's Chrome or Chromium, found as the tours find theirs
+  (`discoverTourBrowser`: `SOVA_TOUR_BROWSER`, then PATH), or `SOVA_E2E_CHROMIUM`. Nothing comes from
+  the playwright skill's `node_modules`, `start-browser.sh`, port 4810 or a server started by hand: a
+  fresh copy with only `pnpm install` done runs them. `SOVA_E2E_PORT` (+ `SOVA_E2E_AGENT`) points one at
+  a server already running, and `SOVA_E2E_CDP` at a browser already running. A setup failure exits 2.
+- The page signs in as Sova's own page does: no `x-sova-token` header on the browser context (a loopback
+  navigation is handed the cookie). A page that sends the token is a script's to the server, and every
+  page-only act (a shell command, Approve Schedule) is refused. Node-side fixture calls send the token.
+- Set aside: `scripts/e2e/SET-ASIDE.md` lists each walkthrough that fails at a cause beyond a small
+  repair, with why. No landing rule should select one.
+
 ### Ratchets and scenarios (the commands work)
 
 Each is data a change may regenerate only on purpose, never to hide a regression; review the diff.
@@ -357,6 +377,7 @@ A change that adds no behaviour needs no new test.
 | a test reads a new environment switch | add it to `TEST_SWITCHES` in `scripts/test-env.mjs` (`RECORDS_NOTHING` if it names files outside the tree) |
 | a test reads the checkout's own spec documents (`.sova/spec/claims/**`, `manifest.json`) | take that path off `SPEC_EXCLUDED` in `scripts/test-cache.mjs`, or the test's pass is reused across a landing's spec commit |
 | a test reads this checkout's git history through a child program or a shell | run git directly from the test, so the tier guard sees it and the file always runs |
+| add a browser walkthrough (`scripts/e2e/*.mjs`) | bring it up through `startWalkthrough` (`scripts/e2e/start.mjs`); select it in `.sova/project.json` `merge.rules`; a set-aside one goes in `scripts/e2e/SET-ASIDE.md` |
 
 While working: `pnpm test` constantly, `pnpm test:int --changed` before asking to land. Landing (the
 merge queue) runs `pnpm test`, then `pnpm test:int -- --landing` (the everyday set plus the slow

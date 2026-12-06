@@ -18,8 +18,10 @@ and ranks claims by the words of a topic.
 Draft commands say what a draft introduced apart from what the spec already had, and a spec conflict
 a Git merge leaves has one recovery, given in the same words by the docs and the refusals.
 A report names the drafts left behind, and a prune deletes only the drafts on a list the user approved,
-or the drafts the tool confirms are already official. One command makes every draft of a branch
-official at its landing, all or nothing, with each promise's verification note from its chat.
+or the drafts the tool confirms are already official. One command makes every draft of a branch, or
+only the branch's own it names, official at its landing, all or nothing, with each promise's
+verification note from its chat. Drafts made in a repository's main checkout on its default branch
+stay uncommitted there (§tools.spec/main-checkout-drafts).
 Records may also declare `embeds` (surfaces drawn inside a claim), `core` and `about` (the target a
 note serves), `notOwned` (on an area, the claims elsewhere that own what a reader might look for in it), and an `agreed` decision (who decided, when, and where the go-ahead was given); the claims flagged `core` form an
 always-on frame that arrives with the first page of a `read`.
@@ -243,7 +245,12 @@ The writing procedure has the chat record one note per changed promise on what i
 (a test fails if it names `--doc-only` again without the draft tool's cases). It says the drafts
 become official when the branch lands, that drafts that don't fit come back to the chat to fix with
 no commit (a clash: `refresh`, §tools.spec/draft-refresh), and that where nothing lands branches the
-chat runs `land` once before its last commit; PROMOTE.md keeps the manual path. For a spec conflict
+chat runs `land` once before its last commit; PROMOTE.md keeps the manual path. It says the chat may
+commit its drafts on its branch, where pull requests show them, that Land sets them aside as local
+files and the default branch gets only official spec, that the chat edits a kept draft there with no
+commit, and that merging the default branch into the branch is safe; and that where nothing lands
+branches its drafts stay uncommitted, the main checkout's Git ignoring them even after a branch
+switch (§chat.worktrees/drafts-never-land, §tools.spec/main-checkout-drafts). For a spec conflict
 in a Git merge it sends the agent to the census note. `agree` (§tools.spec/agree-command) is only for
 a decision the user made in the chat, and a Land is never agreement.
 Its step for behavior no claim covers says that when the user decided it in the chat, the
@@ -254,8 +261,8 @@ census note's `No draft yet` line says the same. While coding, the guide relies 
 finishing it reads each § the census note's unread line (§tools.spec/unread-landed) marks read
 first; the census command that line gives lists the rest. It tells the session that a branch isn't
 done or ready to land until each promise it changed has its note, and to say what it didn't verify,
-without naming any project's merge process. It says too that a draft whose branch already landed
-without it lands with a fresh branch from the default branch, never on the default branch itself.
+without naming any project's merge process. It says too that a draft its branch landed without lands
+with that branch's next Land.
 Its go-ahead paragraph says that the task's go-ahead covers its drafts and notes, and the user's
 go-ahead to build or merge covers committing the docs with the code on its branch, never asked for
 separately; where the user said not to commit, nothing is, and the chat says what is ready. A worker
@@ -264,7 +271,7 @@ to commit only when its brief says to, and then only on its brief's branch, neve
 default branch. A worker's spec brief lists `where`, `map`, `toc`,
 `read` and `impact --near` among its read-only commands. The short part rides every turn, so a test
 caps its word count a few words above its length (320), and growing it is a deliberate change; the
-writing procedure has a cap of its own (1030).
+writing procedure has a cap of its own (1060).
 
 ## §tools.spec/no-turn-end-check — A turn ends when the model stops
 
@@ -600,7 +607,10 @@ a list item, a table row, a heading; the units a Git merge of claim files merges
 another change to the same claim leaves it. A claim here is one § id's record, read wherever
 the tree keeps it (`manifest.json`, or its area's record file, §tools.spec/record-layout), or its prose, its declaration's span in its claim file; the non-blank lines of a claim file outside
 every declaration, and each other manifest key, count as one claim more. A draft changed a claim when its proposal differs from its baseline there. A promotion
-recorded in the tree is any promotion receipt of any draft in its `.sova/spec/drafts/`: each
+recorded in the tree is any promotion receipt of any draft in its `.sova/spec/drafts/`, in the
+draft's `draft.json` or kept for it in the work tree's receipt store (`<git-dir>/sova/
+landed-drafts.json`, where a landing marks a draft whose `draft.json` Git tracks,
+§app.merge-queue/land): each
 promotion records, beside the files it wrote, a hash of each claim it wrote as the draft said it
 and as it wrote it. So:
 
@@ -696,6 +706,10 @@ the ids whose evidence must be re-recorded first. Each draft carries the rule's 
 the rule calls official counts as current, so a draft a later promoted draft reworded reads
 `promoted`; any other is pending or in conflict. Each draft also lists `promotedConflict`: the ids
 in conflict that it promoted before, which count as current in its state but are not official. A
+draft Sova's merge queue landed (its `landed` receipt, in `draft.json` or the worktree's receipt
+store, §app.merge-queue/land) whose spec is still, by hash, what landed reads official and
+`promoted`, never pending, though the branch folder's own spec never got that landing's docs
+commit; `status` then reads each of its ids already current, with where it landed. A
 draft made unofficial only by a claim outside any § (a manifest key, a claim file's lines outside
 its declarations) names no id and reads `active`. A reader that holds work until its drafts are
 official reads `official`, never the state. The default branch is the one
@@ -720,6 +734,12 @@ command deletes a draft, and none suggests deleting one that still has a pending
 A promotion preview or write names, once, how many other drafts in its project are older than the
 age limit, with the `drafts` command that says which are left behind.
 
+A draft Land set aside is kept out of Git by an untracked `.gitignore` of exactly `*` in its folder
+(§chat.worktrees/drafts-never-land). When the chat puts such a draft back in Git on purpose (`git add
+-f`), the tool's next write to that draft (`evidence`, `agree`, `promote` or `refresh`) removes that
+ignore file and says so (`kept-draft-tracked`), so its new files show to Git; the next Land sets it
+aside again. The tool writes no Git state for it.
+
 ## §tools.spec/land — Landing makes every draft official in one step
 
 `draft evidence <draft> --id '<§id>'… --by <who> --verification <text> --note --write` records the
@@ -729,7 +749,15 @@ manual `promote` accepts.
 
 `draft land --commit <rev> --by <who> --verification <text>` takes every draft of the project and
 every record each one changes that the current spec doesn't say yet (pending, in conflict, or
-promoted before and said differently now). A draft whose every such record is labelled
+promoted before and said differently now). With `--draft <name>` (repeatable) it takes only the
+drafts it names, the branch's own (§chat.worktrees/drafts-never-land), and leaves every other draft
+as it is, unread: a name with no draft is refused, writing nothing, and its hash is over the named
+drafts alone. A draft that already landed and was edited after (its promotion receipts say what it
+wrote, §tools.spec/draft-official) lands again: a claim the current spec says exactly as that
+draft's own last promotion wrote it takes the current text as its base, declaration by
+declaration, so the edit applies instead of clashing with the draft's own landing, even where
+another landing has since changed a different § of the same claim file; a claim changed in the
+current spec by anything else since is still refused as before. A draft whose every such record is labelled
 `candidate` is left as a proposal and named. Each other record needs a verification note from its
 chat (a note, or the verification text of evidence recorded the old way) bound to the record and
 prose it has now. Its evidence is recorded at `<rev>`: doc-only where doc-only evidence applies,
@@ -741,12 +769,32 @@ has changed. One interrupted before it finished is put back by `recover --write`
 write refuses until then. It never commits: it answers what it found (each draft with the promises
 it adds and changes, the drafts left, and each problem with the draft, the §, a code and its fix),
 the spec files it wrote, a commit message (a subject and a body listing what lands, the commit, who
-and the verification), and one hash over the files under every draft's `spec/`. With nothing
+and the verification), and one hash over the files under every draft's `spec/` (each named one's,
+with `--draft`). With nothing
 pending in any draft it answers that there is nothing to land and writes nothing, so running it
 again, or after a manual promotion, changes nothing. It exits 0 when everything lands (or there is
 nothing to land), 1 with the problems when anything doesn't, and 2 when it can't read the drafts.
 Its answer also lists, report-only, each size warning its drafts' promotions give (`sizeWarnings`,
 §tools.spec/declaration-cap): they never refuse a record and never change what it writes or its exit.
+
+## §tools.spec/main-checkout-drafts — Drafts made on the default branch in the main checkout stay uncommitted
+
+The draft tool's `new --write`, run in a Git repository's main checkout (never a linked worktree)
+while it is on the default branch (`origin`'s HEAD when that branch exists here, else `master`, else
+`main`), also writes an untracked `.gitignore` of `*` in `.sova/spec/drafts/`, and names it in its
+answer (`localRule`). It ignores itself too, so `git add -A` there never stages a draft or the rule,
+and the rule is never committed: drafts made there stay uncommitted on this computer
+(§chat.worktrees/drafts-never-land). No Git setting changes and no project file is added.
+
+- A linked worktree has its own drafts folder and gets no rule: its drafts stay ordinary files of
+  its branch, which it may commit.
+- Nothing is written where Git already ignores the drafts (Sova's own repository), nor where the
+  rule is there already.
+- Draft folders the checkout already tracks (old drafts on the main branch) are excepted by name
+  when the rule is written, so Git never calls them ignored; one committed there after the rule was
+  written needs `git add -f` once.
+- Once written, the rule stays: if that checkout later switches to another branch, drafts there are
+  still ignored.
 
 ## §tools.spec/draft-refresh — `refresh` moves a draft onto the current spec
 

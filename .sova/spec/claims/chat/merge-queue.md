@@ -358,7 +358,8 @@ that line stays as it was: none is added to it. While queued it says "starts in 
   card, §chat.merge-queue/review-card), the
   reason once when the push didn't happen ("Push held: {why}." when the queue's reason already says
   it is held, else "Not pushed: {why}.", or "Not pushed: this project doesn't push from the
-  queue."), and "1 newer commit not included" with **Land Again** only when the branch's commits past
+  queue."), "Its change to {names} was left out: old drafts on main are only changed there." when
+  the branch edited old spec drafts the target has (§chat.worktrees/drafts-after-landing), and "1 newer commit not included" with **Land Again** only when the branch's commits past
   the approval hold real work (§app.merge-queue/after-approval): a catch-up merge on top says nothing
   and offers nothing. **Review Changes** opens the changes viewer on exactly what landed: from the target
   before the landing to the landed commit, in the project's repository, even once the worktree is
@@ -397,7 +398,9 @@ Beside Queued, Checking and Landed (§chat.merge-queue/chat-card), the card read
   §app.merge-queue/requests); then a **Landed** revision once the host merged it ("Merged on GitHub.
   Sova checked it merged with {target}; GitHub's merge is final."), or "Closed on GitHub" with
   **Land Again**. Push branch only ends at **Pushed**. Land Again also shows on an open request or a
-  pushed branch once the branch has newer commits that hold real work.
+  pushed branch once the branch has newer commits that hold real work. A Pushed or requested card
+  whose branch edited old spec drafts the target has says "Its change to {names} was left out: old
+  drafts on main are only changed there." (§chat.worktrees/drafts-after-landing).
 - **Back with the chat** (in place) gives the reason with **See Why**, "try {n} of 3" (none for a
   conflict that was already there at the Land, which costs no try), and lists the failing checks
   ("Unit tests · 1 failed") with their failing tests and a link to each log, or the conflicting

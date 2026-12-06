@@ -14,7 +14,7 @@ import { createClaudeTableCheck, judgeProbe, type ClaudeProbeResult } from "./cl
 
 const DIR = join(import.meta.dirname, "..", "pi-config", "extensions", "claude-code", "tests", "fixtures", "claude-tables");
 interface Fixture { version: string; rows: string[]; latestPerFamily: string }
-// In version order, whatever order the disk lists the files in (tmpfs lists the newest first): the last is the newest.
+// In version order: a folder's listing order isn't sorted on every file system: the last is the newest.
 const tables = readdirSync(DIR)
   .map((f) => JSON.parse(readFileSync(join(DIR, f), "utf8")) as Fixture)
   .sort((a, b) => a.version.localeCompare(b.version, "en", { numeric: true }));

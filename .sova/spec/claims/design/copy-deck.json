@@ -270,7 +270,11 @@
       "src/lib/queue-switch.ts",
       "src/lib/worktrees.ts",
       "src/lib/ready-mark.ts",
-      "server/merge-queue/copy-lock.ts"
+      "server/merge-queue/copy-lock.ts",
+      "src/lib/merge-queue-scan.ts",
+      "src/components/settings/MergeQueueScan.tsx",
+      "server/merge-queue/scan-routes.ts",
+      "server/merge-queue/settings-edit.ts"
     ]
   },
   "§design.copy-deck/merge-queue-chats": {

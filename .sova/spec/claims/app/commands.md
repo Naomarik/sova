@@ -91,6 +91,9 @@ terminal has the session open, `new` makes a new one) and a `meshNeed`.
   `chats-folder.get`, `chats-folder.preview`, `chats-folder.move` and `chats-folder.cancel` are the
   Chats folder row, its dialog's preview, Move Chats and Cancel Move (§app.chat-homes/chats-folder);
   the move and its cancel pass only on your own click (§app.access/your-click).
+  `project.merge-queue.scan.set` and `project.merge-queue.scan.clear` set the scan for private names
+  and secrets (in the project file or as this computer's override) and clear this computer's override
+  (§app.merge-queue/scan-setting); both pass only on your own click in the page.
   `attention.dismiss` and `attention.undismiss` are Needs you's Dismiss and its Undo
   (§app.session-list/needs-you-dismiss), `meshNeed` `full`.
   The `project.verb.*` ids are made from the verb lists of `shared/project-contract.ts`, so a new

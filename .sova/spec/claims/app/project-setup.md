@@ -402,6 +402,9 @@ The Setup chat may:
 - use the project verbs on its own copies, as any project chat with the tool does
   (§app.project-services/callers); it is always offered the tool (§app.project-services/tool-offered);
 - start dry runs with `merge.try`, for its own project only, and stop one it started;
+- set the project's scan for private names and secrets (`merge.scan`) in its setup proposal, which
+  lands only at the user's confirm (§app.merge-queue/scan-setting); it never suggests turning it
+  down unasked;
 - read the queue, releases and deploys (`merge.status`, `merge.logs`, `release.status`,
   `deploy.status`, `deploy.logs`) and prove a recipe offline with `deploy.check`;
 - ask the user with align.

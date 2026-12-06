@@ -87,7 +87,8 @@ describe("a step in a real scope", { skip: !ready && "needs the systemd user man
     assert.equal(spawnSync("systemctl", ["--user", "set-property", "--runtime", WEIGHED, "CPUWeight=400"], { encoding: "utf8" }).status, 0);
     assert.equal(weight(), "CPUWeight=400");
     setChecksLimitForTest({ limitCores: async () => 2, slice: WEIGHED, sample: () => null });
-    const p = await runInLimit(["sh", "-c", "cat /sys/fs/cgroup$(cut -d: -f3 /proc/self/cgroup | sed 's|/[^/]*$||')/cpu.weight"], { cwd: root, env: env(), timeoutMs: 30_000, label: "int" });
+    // The scope's parent (the slice) from the unified `0::` line alone: a hybrid host adds v1 lines (`1:net_cls:/`).
+    const p = await runInLimit(["sh", "-c", `cat "/sys/fs/cgroup$(sed -n 's/^0:://p' /proc/self/cgroup | sed 's|/[^/]*$||')/cpu.weight"`], { cwd: root, env: env(), timeoutMs: 30_000, label: "int" });
     assert.deepEqual([p.code, p.out.trim()], [0, "400"], p.out);
     spawnSync("systemctl", ["--user", "stop", WEIGHED], { stdio: "ignore", timeout: 30_000 });
     assert.equal(weight(), "CPUWeight=400", "after the slice is gone");

@@ -75,6 +75,13 @@ describe("when Sova leaves sova.slice alone", () => {
     assert.equal(ownUnit("1:name=systemd:/x\n0::/user.slice/a.slice/sova.service\n"), "sova.service");
   });
 
+  test("on a hybrid host only the unified (0::) line of /proc/self/cgroup counts", () => {
+    const mgr = "/user.slice/user-1000.slice/user@1000.service";
+    assert.equal(staticObstacle({}, "linux", `1:net_cls:/\n0::${mgr}/app.slice/sova.service\n`), null);
+    assert.equal(staticObstacle({}, "linux", `1:name=systemd:${mgr}/sova.slice/old.scope\n0::${mgr}/app.slice/sova.service\n`), null, "a v1 line never puts it in sova.slice");
+    assert.match(staticObstacle({}, "linux", `1:net_cls:/\n0::${mgr}/sova.slice/sova-chats.slice/x.service\n`)!, /runs inside sova\.slice itself/);
+  });
+
   test("on a scratch server nothing asks systemd, at start or on a change", async () => {
     const sd = fakeSystemd();
     const { cpu } = make(sd, { env: { SOVA_AGENT_CPU: "on" }, cgroup: "0::/user.slice/user-1000.slice/user@1000.service/app.slice/sova-svc-x-server.service\n", saved: { maxCores: 2 } });

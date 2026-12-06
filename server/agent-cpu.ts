@@ -142,7 +142,8 @@ export function staticObstacle(env: NodeJS.ProcessEnv, platform: NodeJS.Platform
     const v = env[name]?.trim();
     if (v && v !== dflt) return `This copy's agents run in their own slice (${v}), not in sova.slice.`;
   }
-  if (ownCgroup && ownCgroup.includes(`/${AGENTS_SLICE}/`)) return "This server runs inside sova.slice itself, so a limit there would slow it too.";
+  const unified = ownCgroup?.split("\n").find((l) => l.startsWith("0::"));
+  if (unified?.includes(`/${AGENTS_SLICE}/`)) return "This server runs inside sova.slice itself, so a limit there would slow it too.";
   const unit = ownUnit(ownCgroup);
   if (!unit || !SOVA_SERVICE_UNITS.includes(unit)) return `Only Sova's installed service sets this; this copy runs ${unit ? `as ${unit}` : "outside a systemd service"}.`;
   return null;

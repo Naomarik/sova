@@ -139,6 +139,7 @@ import type { MeshResync, ResyncJob, ResyncStart } from "../../shared/mesh-resyn
 import type { LinkSeen, LinkThread } from "../../shared/mesh-links";
 import type { MonitorHistory, MonitorResolution, MonitorSnapshot } from "../../shared/protocol";
 import type { RestartScheduled, UpdateNotes, UpdatesSettings, UpdatesState } from "../../shared/protocol";
+import type { SearchSettingsInfo } from "../../shared/protocol";
 import { type CleanupRequest, type CleanupResult, parseCleanupResult } from "./archive";
 import type { ModelPolicy } from "./model-policy";
 import type {
@@ -1969,6 +1970,10 @@ export const setContextApproval = (allowWithoutAsking: boolean) => request<Conte
 /** Settings → General's Agents' CPU (server/agent-cpu.ts): the optional ceiling on every agent's CPU together. */
 export const getAgentCpu = () => request<AgentCpuState>("/api/settings/agent-cpu", { cache: "no-store" });
 export const setAgentCpu = (maxCores: number | null) => request<AgentCpuState>("/api/settings/agent-cpu", jsonInit("PUT", { maxCores } satisfies AgentCpuSet));
+/** Settings → Search (server/web/search-settings-routes.ts): the local search service's switch and standing. */
+export const getSearchSettings = () => request<SearchSettingsInfo>("/api/settings/search", { cache: "no-store" });
+export const setSearchLocalService = (localService: boolean) => request<SearchSettingsInfo>("/api/settings/search", jsonInit("PUT", { localService }));
+export const startSearchLocalService = () => request<SearchSettingsInfo>("/api/settings/search/local/start", jsonInit("POST"));
 export const getProjectMcp = (projectId: string) => request<McpProjectServers>(`/api/projects/${encodeURIComponent(projectId)}/mcp`);
 /** Add and Check: answers once the Check has finished; a failed Check is a row in state failed. */
 export const addMcpServer = (server: McpNewServer) => request<McpServerRow>("/api/mcp/servers", jsonInit("POST", server));

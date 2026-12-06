@@ -2053,6 +2053,62 @@ export interface SessionTitleSettingsInfo {
   file: string;
 }
 
+// GET  /api/settings/search -> SearchSettingsInfo (<state root>/search-settings.json; missing reads off)
+// PUT  /api/settings/search { localService: boolean } -> SearchSettingsInfo (strict; 400 bad body).
+//      On: saved, and the image is built in the background when missing. Off: saved, the container removed.
+// POST /api/settings/search/local/start -> SearchSettingsInfo: try starting the local service now (after a
+//      Can't start, without the minute's wait); answers when the try ends. 409 while the switch is off.
+/** Settings → Search (§app.web-search/settings): the local search service's switch. */
+export interface SearchSettings {
+  version: 1;
+  /** The local search service (sharp-search in a container), default off. */
+  localService: boolean;
+}
+/** The local search service's phase: `ready` is on, built, and not started yet (it starts at the first call that needs it). */
+export type LocalSearchPhase = "off" | "building" | "ready" | "starting" | "running" | "cant-start";
+export type ContainerEngineKind = "docker" | "podman";
+export interface LocalSearchState {
+  on: boolean;
+  phase: LocalSearchPhase;
+  /** Why it can't start (phase `cant-start`): one plain line. */
+  why?: string;
+  /** The engine it runs on, or null when none works (or none was probed yet). */
+  engine: { kind: ContainerEngineKind; version: string } | null;
+  /** Each engine as probed, in the order tried; null before the first probe. */
+  engines: { kind: ContainerEngineKind; state: "works" | "missing" | "no-access"; version?: string; why?: string }[] | null;
+  /** The container's fixed name. */
+  container: string;
+  /** Sova is working on it now (checking the engine, building, starting, or stopping a build). */
+  busy: boolean;
+  /** When the phase last changed (ms since the epoch; 0 = not since the server started). */
+  since: number;
+}
+export type SearchSourceId = "exa" | "local" | "claude" | "openai";
+export interface SearchSourceInfo {
+  id: SearchSourceId;
+  label: string;
+  /** What it is used for, in a few words. */
+  role: string;
+  available: boolean;
+  /** Why not, when it isn't. */
+  why?: string;
+}
+export type WebHelperName = "pdftotext" | "yt-dlp" | "gh";
+export interface WebHelperInfo {
+  name: WebHelperName;
+  /** What it reads ("PDFs", "YouTube transcripts", "GitHub issues and pull requests"). */
+  reads: string;
+  found: boolean;
+}
+export interface SearchSettingsInfo {
+  settings: SearchSettings;
+  local: LocalSearchState;
+  sources: SearchSourceInfo[];
+  helpers: WebHelperInfo[];
+  /** Absolute path of the settings file, for the footnote. */
+  file: string;
+}
+
 /** Longest member label, in characters, after trimming (GroupMember.label; the server trims and
     refuses a longer one with 400, while an empty one clears the label). */
 export const GROUP_LABEL_MAX = 40;

@@ -78,6 +78,8 @@ export const TEST_SWITCHES = [
   "E2E_RELEASE_NOTES", "PI_CLAUDE_CODE_DEBUG", "WRITE_*_SNAPSHOT",
   // Cloudflare tunnels (server/share/tunnel): the cloudflared to run (a test's fake), the driver, the outside check.
   "SOVA_CLOUDFLARED", "SOVA_TUNNEL_DRIVER", "SOVA_TUNNEL_VERIFY",
+  // The local search service's container engines (server/web/local-engine.ts): a test's stand-in.
+  "SOVA_SEARCH_ENGINES",
 ];
 
 /** Switches that point a test at files outside the work tree (a build made elsewhere, another checkout's server):

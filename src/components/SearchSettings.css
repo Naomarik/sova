@@ -1,0 +1,23 @@
+/* Settings → Search (SearchSettings.tsx): the local service's switch and state, then two plain lists. */
+.search-settings { display: flex; flex-direction: column; gap: var(--space-3); }
+.search-local { display: flex; flex-direction: column; gap: var(--space-2); }
+.search-local-state { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2); }
+.search-local-state > .chip { flex: none; }
+.search-local-line { color: var(--color-ink-2); }
+.search-engine { margin: 0; display: flex; flex-wrap: wrap; gap: var(--space-2); color: var(--color-ink-2); }
+.search-term { color: var(--color-ink-muted); }
+.search-term::after { content: ":"; }
+.search-subtitle {
+  margin: var(--space-3) 0 0;
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  font-weight: var(--fw-semibold);
+}
+.search-list {
+  border: var(--stroke-thin) solid var(--color-border);
+  border-radius: var(--r-lg);
+  background: var(--color-surface);
+}
+.search-list .list-row { gap: var(--space-3); }
+.search-list .list-title,
+.search-list .list-meta { margin: 0; }

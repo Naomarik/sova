@@ -326,7 +326,10 @@
     "session.labels.get",
     "session.senders.get",
     "project.merge-queue.switch.set",
-    "session.worktree.mark"
+    "session.worktree.mark",
+    "settings.search.get",
+    "settings.search.set",
+    "settings.search.local.start"
   ],
   "retired": [
     "settings.agents.get",

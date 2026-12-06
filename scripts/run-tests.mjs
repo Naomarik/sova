@@ -90,7 +90,8 @@
 // timer; server/git-maintenance.ts's own tests drive it with their own deps), SOVA_AGENT_CPU=off (it sets no
 // CPU weight or ceiling on systemd's sova.slice; server/agent-cpu.test.ts drives that with a stand-in systemctl), and SOVA_QUICK_TUNNEL=off
 // (a missing Public links setting reads as off, never a Cloudflare Free tunnel; a tunnel test opts in). SOVA_CLOUDFLARED=off
-// (no installed cloudflared is found on PATH; a tunnel test names its fake). bun test itself sets TZ=UTC and
+// (no installed cloudflared is found on PATH; a tunnel test names its fake). SOVA_SEARCH_ENGINES="" (no docker or
+// podman is ever run for the local search service; a test that drives it names its stand-in engine). bun test itself sets TZ=UTC and
 // NODE_ENV=test. Both runtimes: a stand-in `claude` (scripts/fake-claude.mjs) leads every test
 // process's PATH, so no test runs the installed Claude CLI, or a paid model through it; a test that
 // needs another `claude` sets its own PATH.
@@ -821,6 +822,9 @@ function hermeticEnv(tier) {
     // No installed cloudflared is ever run (server/share/tunnel/binary.ts): PATH is skipped; a tunnel test names
     // its fake, and a test that wants "none" gets it on every machine.
     SOVA_CLOUDFLARED: process.env.SOVA_CLOUDFLARED || "off",
+    // No container engine is ever run (server/web/local-engine.ts): the machine's docker and podman are skipped, so no
+    // test probes them or starts the local search service; a test that drives the service names its stand-in engine.
+    SOVA_SEARCH_ENGINES: process.env.SOVA_SEARCH_ENGINES ?? "",
     // No per-server copy of the code (§app.chat-processes/code-generations): a server a test starts has
     // its state root here, on another filesystem than the checkout, where each copy is ~350 MB.
     SOVA_CHAT_CODE: "live",

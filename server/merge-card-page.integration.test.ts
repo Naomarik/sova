@@ -103,6 +103,11 @@ interface Served {
   cardLoads: string[];
 }
 
+/** The card files asked for, a request repeated back to back counted once: a browser may ask again for
+    a file that failed (a newer Chrome retries a failed import an older one kept failed), and the
+    requests' count is the browser's, not Sova's. At least one of each is still required. */
+const asked = (loads: string[]) => loads.filter((load, i) => load !== loads[i - 1]);
+
 /** The chat open, every request answered from `served`; resolves with the page and its session feed (once open). */
 async function open(served: Served, items: unknown[]): Promise<{ page: Page; feed: () => WebSocketRoute }> {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, serviceWorkers: "block" });
@@ -185,7 +190,7 @@ test("a card whose code file a rebuild removed says Sova was updated, and Reload
     feed().send(JSON.stringify({ type: "merge_cards", session: "s1", cards: served.cards }));
     const box = page.locator(".card-error");
     await box.waitFor({ timeout: 10_000 });
-    assert.deepEqual(served.cardLoads, [`${cardFile} 404`]);
+    assert.deepEqual(asked(served.cardLoads), [`${cardFile} 404`]);
     const title = () => box.locator(".banner-title").innerText();
     await until("the box to say what is wrong", async () => (await title()) !== "");
     assert.equal(await title(), "This card needs the newer Sova. Reload the page to draw it.");
@@ -197,7 +202,7 @@ test("a card whose code file a rebuild removed says Sova was updated, and Reload
     await navigated;
     await page.locator(".mq-chat-card").waitFor({ timeout: 20_000 });
     assert.equal(await page.locator(".card-error").count(), 0);
-    assert.deepEqual(served.cardLoads, [`${cardFile} 404`, "TranscriptCard-NEWERBLD.js 200"]);
+    assert.deepEqual(asked(served.cardLoads), [`${cardFile} 404`, "TranscriptCard-NEWERBLD.js 200"]);
   } finally {
     await page.context().close();
   }

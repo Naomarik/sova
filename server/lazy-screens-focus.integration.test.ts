@@ -37,25 +37,24 @@ const CONTENT: Record<string, string> = {
   ".webmanifest": "application/manifest+json",
 };
 
-/** The app with its API answered just enough to reach the projects page. `abortOnce` refuses the first
-    request for each path it matches (the second one is answered): a screen's code file that fails to
-    load the first time, as a dropped connection or a file gone mid-deploy gives. */
-async function open(opts: { blockLazy?: boolean; width?: number; phone?: boolean; abortOnce?: RegExp } = {}): Promise<{ page: Page; ctx: BrowserContext }> {
-  const { blockLazy = false, width = 390, phone = true, abortOnce } = opts;
+/** The paths `open` refuses while `down` is on: a screen's code file that can't be fetched, as a
+    dropped connection or a file gone mid-deploy gives, until the test turns it off. Every request for
+    it is refused while it is down, not only the first: a browser may ask for a file again by itself
+    (a newer Chrome retries a failed import that an older one kept failed for the page's life). */
+type Outage = { paths: RegExp; down: boolean };
+
+/** The app with its API answered just enough to reach the projects page. */
+async function open(opts: { blockLazy?: boolean; width?: number; phone?: boolean; outage?: Outage } = {}): Promise<{ page: Page; ctx: BrowserContext }> {
+  const { blockLazy = false, width = 390, phone = true, outage } = opts;
   const first = new Set<string>((JSON.parse(readFileSync(join(dist, "assets", "sova-chunks.json"), "utf8")) as { first: string[] }).first);
   const ctx = await browser.newContext({ viewport: { width, height: 800 }, hasTouch: phone, isMobile: phone });
   const page = await ctx.newPage();
   const json = (body: unknown, status = 200) => ({ status, contentType: "application/json", body: JSON.stringify(body) });
-  /** The paths `abortOnce` has already refused. */
-  const aborted = new Set<string>();
   await page.route("**/*", async (route) => {
     const url = new URL(route.request().url());
     if (url.origin !== ORIGIN) return route.abort();
     const p = url.pathname;
-    if (abortOnce?.test(p) && !aborted.has(p)) {
-      aborted.add(p);
-      return route.abort();
-    }
+    if (outage?.down && outage.paths.test(p)) return route.abort();
     // The landing cards must paint without any on-demand screen's files: hold back every code file and
     // every stylesheet that isn't the first load's, so a card whose styles moved into its screen's
     // chunk loses them here (a blocked .css is what shows that: a stylesheet's absence has no error).
@@ -111,14 +110,17 @@ async function assertCardsDrawn(page: Page) {
 }
 
 test("a phone: a screen whose code can't be fetched says so, and Try Again draws it", async () => {
-  // The screen's own code file fails once, as a dropped connection or a file gone mid-deploy gives.
-  const { page, ctx } = await open({ abortOnce: /^\/assets\/ProjectsView-.*\.js$/ });
+  // The screen's own code file can't be fetched, as a dropped connection or a file gone mid-deploy gives.
+  const outage: Outage = { paths: /^\/assets\/ProjectsView-.*\.js$/, down: true };
+  const { page, ctx } = await open({ outage });
   await page.evaluate(() => {
     location.hash = "#/projects";
   });
   // Instead of the skeleton forever: the column says the screen couldn't be loaded.
   await page.getByText("This screen couldn't be loaded.").waitFor({ timeout: 20_000 });
   assert.equal(await page.locator(".app-loading").count(), 0, "the skeleton is not left up under the failure");
+  // The connection is back: Try Again draws the screen.
+  outage.down = false;
   await page.getByRole("button", { name: "Try Again" }).click();
   await page.getByRole("heading", { name: "Projects" }).waitFor({ timeout: 20_000 });
   await ctx.close();

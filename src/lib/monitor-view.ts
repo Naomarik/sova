@@ -32,6 +32,8 @@ export const SERVER_GROUP = "server";
 export const ESCAPED_GROUP = "escaped";
 export const UNATTRIBUTED_GROUP = "unattributed";
 export const UNOWNED_GROUP = "unowned";
+/** The merge queue's checks under the agents' CPU limit (systemd's `sova-checks.slice`). */
+export const CHECKS_GROUP = "checks";
 
 /** CPU% of one core: "0%", "0.4%", "12%", "140%". */
 export function cpuText(pct: number): string {
@@ -265,7 +267,7 @@ export interface GroupRow {
   overseer?: "current" | "earlier";
   /** "hosted" / a folder, as a caption. */
   caption?: string;
-  kind: "session" | "server" | "unowned" | "escaped" | "unattributed";
+  kind: "session" | "server" | "unowned" | "checks" | "escaped" | "unattributed";
   cpuPct: number;
   rssBytes: number;
   swapBytes?: number;
@@ -407,6 +409,7 @@ const RESERVED: Record<string, string> = {
   [ESCAPED_GROUP]: "Escaped processes",
   [UNATTRIBUTED_GROUP]: "Not attributed",
   [UNOWNED_GROUP]: "Workers of no known session",
+  [CHECKS_GROUP]: "Merge queue checks",
 };
 
 /** A history group's name: ours for the reserved keys, else the history's label, else the file name. */
@@ -417,7 +420,7 @@ export function groupLabel(key: string, labels: MonitorHistory["groups"]): strin
   return label && !isFileLabel(label) ? label : "Untitled session";
 }
 
-/** The table now: the backend first, then every session, workers of no known session, escaped and unattributed processes. Heaviest first within sessions. */
+/** The table now: the backend first, then every session, workers of no known session, the merge queue's checks, escaped and unattributed processes. Heaviest first within sessions. */
 export function liveRows(s: MonitorSnapshot): GroupRow[] {
   const helpers = s.server.helpers ?? [];
   const serverMem = s.server.privBytes ?? s.server.rssBytes;
@@ -471,6 +474,8 @@ export function liveRows(s: MonitorSnapshot): GroupRow[] {
       procs: [],
     });
   }
+  if (s.checks?.procCount)
+    rows.push({ ...bucketRow(s.checks), key: CHECKS_GROUP, label: RESERVED[CHECKS_GROUP]!, caption: "under the agents' CPU limit", kind: "checks" });
   if (s.scope === "unit" && s.escaped.procCount) {
     const titles = new Map(s.sessions.filter((x) => x.sessionPath).map((x) => [x.sessionPath!, sessionLabel(x)]));
     const row = bucketRow(s.escaped);
@@ -508,7 +513,7 @@ export function rowsAt(point: MonitorPoint, labels: MonitorHistory["groups"], li
   for (const w of live?.unownedWorkers ?? []) liveWorkers.set(`${UNOWNED_GROUP}/${w.id}`, w);
   const nameOf = workerNamer(live, fromHistory);
   const kindOf = (key: string): GroupRow["kind"] =>
-    key === SERVER_GROUP ? "server" : key === ESCAPED_GROUP ? "escaped" : key === UNATTRIBUTED_GROUP ? "unattributed" : key === UNOWNED_GROUP ? "unowned" : "session";
+    key === SERVER_GROUP ? "server" : key === ESCAPED_GROUP ? "escaped" : key === UNATTRIBUTED_GROUP ? "unattributed" : key === UNOWNED_GROUP ? "unowned" : key === CHECKS_GROUP ? "checks" : "session";
   // A point from before own memory was counted carries RSS: no memory is shown for it rather than that.
   const own = point.sovaBytes !== undefined;
   const m = (b: number) => (own ? b : NaN);
@@ -531,7 +536,7 @@ export function rowsAt(point: MonitorPoint, labels: MonitorHistory["groups"], li
     const overseer = sessionPath ? labels[key]?.overseer : undefined;
     return { key, label, sessionPath, ...(overseer ? { overseer } : {}), kind, cpuPct, rssBytes, workers, procs };
   });
-  const order: Record<GroupRow["kind"], number> = { server: 0, session: 1, unowned: 2, escaped: 3, unattributed: 4 };
+  const order: Record<GroupRow["kind"], number> = { server: 0, session: 1, unowned: 2, checks: 3, escaped: 4, unattributed: 5 };
   return rows.sort((a, b) => order[a.kind] - order[b.kind] || (a.kind === "session" ? heaviest(a, b) : 0));
 }
 
@@ -587,6 +592,7 @@ export function livePids(s: MonitorSnapshot): Set<number> {
   }
   s.escaped.procs.forEach(add);
   s.unattributed.procs.forEach(add);
+  s.checks?.procs.forEach(add);
   s.topProcs.forEach(add);
   const extra = (s as { livePids?: unknown }).livePids;
   if (Array.isArray(extra)) for (const p of extra) if (typeof p === "number") out.add(p);

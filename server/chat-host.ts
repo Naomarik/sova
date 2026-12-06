@@ -87,6 +87,8 @@ import { sessionTokens } from "./session-tokens";
 import { subagentSessionRefusal } from "./session-guards";
 import { getSessionSummary, idOf } from "./sessions-index";
 import { isArchived } from "./archived-sessions";
+import { macCpu } from "./agent-cpu-mac";
+import { CPU_NOTES_ENV } from "./agent-cpu-mac/sessions";
 import { agentRoot, stateRoot } from "./state-root";
 import { loginContextEnv, withoutLoginContext } from "./claude-login-context";
 import { markOwned, recentForeignWriteAgeSec } from "./write-guard";
@@ -261,6 +263,8 @@ export class ChatHostRouter {
             // A chat in a systemd unit keeps what its commands leave running (§app.background-jobs/where).
             ...jobsEnv(host?.driver),
             ...jobCardsEnv(w?.spec, jobsEnv(host?.driver)),
+            // macOS with the agents' CPU limit on at its launch: its commands note their sessions (sessions.ts).
+            ...(process.platform === "darwin" && macCpu().cores() !== null ? { [CPU_NOTES_ENV]: "1" } : {}),
             SOVA_CHAT_SOCK: c.sock,
             SOVA_CHAT_PATH: c.sessionPath,
             SOVA_CHAT_ID: c.chatId,

@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createResource, createSignal, For, onCleanup, onMount, Show } from "solid-js";
+import { createEffect, createMemo, createResource, createSignal, For, onCleanup, Show } from "solid-js";
 import { ApiError, claimMeshLogin, fetchFrontDoor, fetchMesh, fetchMeshAccess, fetchMeshCandidates, fetchMeshLogins, fetchMeshResync, getClaudeAccounts, getMeshSettings, putMeshPeers, putMeshSettings, reconnectMeshHere } from "../lib/api";
 import { MESH_PRESETS, PRESET_HINT, PRESET_LABEL, type MeshAccessView, type MeshPreset } from "../lib/mesh-access";
 import { PeerAccess } from "./MeshAccess";
@@ -6,7 +6,6 @@ import { MeshPairings } from "./MeshPairings";
 import { deviceLoginChip } from "../lib/claude-pool";
 import type { ClaudePoolInfo } from "../../shared/protocol";
 import { copyText } from "../lib/ui-state";
-import { loadPublicLinks, meshChipText, publicLinksInfo, stateChip } from "../lib/public-links";
 import { relativeTime } from "../lib/format";
 import {
   claimable,
@@ -18,7 +17,6 @@ import {
   listWords,
   loginConflicts,
   loginName,
-  MESH_HREF,
   meshOn,
   meshPeers,
   moveItem,
@@ -51,7 +49,6 @@ import { hostTone, openMeshDetails, SYNC_LABEL } from "../lib/mesh-details";
 import { buildLine, type MeshResync } from "../lib/mesh-resync";
 import type { MeshBuildHello } from "../../shared/mesh-resync";
 import { AddressLink } from "./MeshDetails";
-import "../mesh.css";
 
 /** While #/mesh is open the host list is re-read this often: status is what the page is for. */
 const MESH_PAGE_POLL_MS = 5_000;
@@ -81,56 +78,6 @@ export function PeerStateChip(props: { peer: PeerStatus }) {
     <Chip tone={CHIP_TONE[mark().tone]} title={peerUnavailable(props.peer) ?? undefined}>
       {word()[0]!.toUpperCase() + word().slice(1)}
     </Chip>
-  );
-}
-
-/** The card's one-line summary of the peers: a count, and the first host that needs attention. */
-function cardSummary(peers: PeerStatus[]): { chip: string; tone?: "success" | "warn"; line: string; problem: string | null } {
-  if (peers.length === 0) {
-    return { chip: "This host only", line: `Only ${selfLabel()} so far. Add a peer to see and start its sessions from here.`, problem: null };
-  }
-  const up = peers.filter((p) => peerReading(p) === "works").length;
-  const first = peers.find((p) => peerReading(p) !== "works");
-  return {
-    chip: `${up} of ${peers.length} up`,
-    tone: up === peers.length ? "success" : "warn",
-    line: `${selfLabel()} and ${peers.length} ${peers.length === 1 ? "peer" : "peers"}: ${peers.map((p) => p.label || p.id).join(", ")}.`,
-    problem: first ? peerUnavailable(first) : null,
-  };
-}
-
-/**
- * The landing page's Mesh section, above Extensions and in the same card: the hosts this one
- * works with, and a link to #/mesh. Shown whether or not a peer is configured: it is also where
- * the first peer gets added. A server that can't say reads as no peers.
- *
- * `data-mesh-ui` marks the one root the mesh adds to this screen (the parity check removes it and
- * compares the rest with the mesh off); its gap is the page's flex gap, so it leaves with it.
- */
-export function MeshCard() {
-  const summary = () => cardSummary(meshPeers());
-  // The Public links chip: this host's route, read once here; Settings' saves keep it current.
-  onMount(() => void loadPublicLinks());
-  return (
-    <section class="explain-section" aria-labelledby="mesh-section-title" data-mesh-ui>
-      <h2 class="explain-section-head" id="mesh-section-title">
-        Mesh
-      </h2>
-      <ul class="ext-grid ext-grid-full">
-        <li>
-          <a class="card ext-card" href={MESH_HREF}>
-            <div class="ext-card-head">
-              <span class="icon ext-card-icon" style={{ "--icon": "url(/icons/branch.svg)" }} aria-hidden="true" />
-              <h3 class="ext-card-title">Hosts</h3>
-              <Chip tone={summary().tone}>{summary().chip}</Chip>
-              <Show when={meshChipText(publicLinksInfo())}>{(text) => <Chip tone={stateChip(publicLinksInfo()!.share).tone}>{text()}</Chip>}</Show>
-            </div>
-            <p class="ext-card-body">{summary().line}</p>
-            <Show when={summary().problem}>{(problem) => <p class="ext-card-error">{problem()}</p>}</Show>
-          </a>
-        </li>
-      </ul>
-    </section>
   );
 }
 
@@ -191,7 +138,7 @@ const HOME_MISMATCH: Record<NonNullable<MeshInfo["homeMismatch"]>, string> = {
 };
 
 /** `#/mesh`: every host, its state and why, editing peers.json, what syncs, and how to start. */
-export function MeshView(props: { now: number; titleRef(el: HTMLHeadingElement): void }) {
+export function MeshView(props: { now: number; titleRef?(el: HTMLHeadingElement): void }) {
   // Every answer is the app's mesh state too: the sidebar's marks and New Session follow this page.
   const [ticks, setTicks] = createSignal(0);
   /** Logins the list below shows waiting on a choice: the Logins row then says so in words. */
@@ -795,62 +742,6 @@ function LoginList(props: { tick: number; onConflicts(n: number): void }) {
         </ul>
       </div>
     </Show>
-  );
-}
-
-/**
- * The stale-tab banner: the host answering this tab is not the one that loaded it, or serves a
- * different Sova. A different protocol can't be worked around, so it has no Dismiss; another build
- * or a new host is information, and the tab keeps working. Every tab shows it, mesh on or off, in
- * the same words.
- */
-export function StaleTabBanner(props: { change: HelloChange; onDismiss(): void }) {
-  const c = () => props.change;
-  const reload = (
-    <button type="button" class="button button-sm button-primary" onClick={() => location.reload()}>
-      Reload Tab
-    </button>
-  );
-  return (
-    <div class="stale-tab">
-      <Show
-        when={!c().protocol}
-        fallback={
-          <Banner
-            tone="warn"
-            title="This tab is older than the Sova answering it."
-            body={`${c().host ? `The front door moved it to ${c().host!.to}, which` : "The host"} runs a different version, so this tab can't talk to it reliably. Reload to continue; your sessions are unchanged.`}
-            action={reload}
-          />
-        }
-      >
-        <Banner
-          tone="info"
-          title={c().host ? `You're now on ${c().host!.to}.` : "A newer Sova is available."}
-          body={
-            <>
-              <Show when={c().host}>
-                {(h) => (
-                  <>
-                    The front door moved this tab from {h().from}. Every session still lives on the host that made it, and opens from
-                    here while that host answers.{" "}
-                  </>
-                )}
-              </Show>
-              <Show when={c().build}>{STALE_BUILD_NOTE}</Show>
-            </>
-          }
-          action={
-            <span class="cluster">
-              <Show when={c().build}>{reload}</Show>
-              <button type="button" class="button button-sm button-ghost" onClick={() => props.onDismiss()}>
-                Dismiss
-              </button>
-            </span>
-          }
-        />
-      </Show>
-    </div>
   );
 }
 

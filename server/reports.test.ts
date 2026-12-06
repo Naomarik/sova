@@ -37,6 +37,15 @@ test("the jobs line after the answer: the preview stays the answer's first line,
   assert.ok(cut.body.includes(line));
 });
 
+test("a Slim tools fold chat's wake and question (agent_ops transcript / agent_ops steer) parse as today's", () => {
+  const cut = report(HEAD, SESSION, "Built it.", "[Final answer: 9,000 chars.]", "[Use agent_ops transcript for more.]");
+  assert.equal(cut.truncated, true);
+  assert.equal(cut.body, report(HEAD, SESSION, "Built it.", "[Final answer: 9,000 chars.]", "[Use agent_transcript for more.]").body);
+  const answer = 'Answer with agent_ops steer { id: "ag_01", message: "<answer>" }; the member continues (or resumes, if idle) from your message.';
+  const q = parseTeamMessage("team-question", ["[Team question from coordinator (ag_01), team_01 — e2e-file-test]", "Should c.txt be JSON?", "", answer].join("\n"));
+  assert.equal(q?.body, "Should c.txt be JSON?");
+});
+
 test("no session line: the model line is still peeled", () => {
   const r = report(HEAD, "Model: claude-sonnet-4-6 · thinking: low", "", "Done.");
   assert.equal(r.session, undefined);

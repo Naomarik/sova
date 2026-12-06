@@ -54,6 +54,9 @@ const SCENARIOS: Scenario[] = [
   { name: "runs exactly the stable run under the new start limit, which ties and stops it first", run: () => STABLE_RUN_SEC * S, expect: { rule: "system-limit", tries: 5 } },
   { name: "slow crashers, 10 within the hour", run: () => 300 * S, expect: { rule: "in-an-hour", tries: HOURLY_LIMIT } },
   { name: "slower crashers never fit 10 in an hour", run: () => 400 * S, expect: null },
+  // Each run outlasts the stable run, and 5 starts span 328 s, past systemd's 310 s: only the hour can stop it.
+  { name: "80 s runs: never 5 in a row, stopped at 10 in the hour, systemd's limit never trips", run: () => 80 * S, expect: { rule: "in-an-hour", tries: HOURLY_LIMIT } },
+  { name: "found looping every 80 s at a server start, no record: counted from the first look, to exactly 10", run: () => 80 * S, record: "none", firstLook: 30 * 60 * S + 30 * S, expect: { rule: "in-an-hour", tries: HOURLY_LIMIT } },
   // Mixes under the old limit: the new one counts starts within 310 s whatever ran between, so it stops these first (the next one).
   { name: "a mix: 4 quick, a stable run, then quick", run: (n) => (n === 4 ? (STABLE_RUN_SEC + 1) * S : 400), limits: LEGACY, expect: { rule: "in-a-row", tries: 5 } },
   { name: "a mix: quick failures between stable runs, 10 in the hour", run: (n) => (n % 4 === 3 ? (STABLE_RUN_SEC + 1) * S : 4 * S), limits: LEGACY, expect: { rule: "in-an-hour", tries: HOURLY_LIMIT } },

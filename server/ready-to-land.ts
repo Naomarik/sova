@@ -8,8 +8,9 @@ import { stateRoot } from "./state-root";
 /**
  * Ready to land (§chat.worktrees/ready-to-land): a branch its chat marked done (`worktree done`), at its head commit or
  * carried across catch-up merges of its target, whose own facts hold (`branchBlockers`: commits of its own, nothing
- * uncommitted, no temporary commit, its own checks not failing; drafts that would land, `landingOf`). Nothing about the
- * chat's other work (a turn running, open questions, workers) and no model verdict counts. Where the merge queue
+ * uncommitted, no temporary commit; drafts that would land, `landingOf`). The chat's own check runs, as Sova reads them,
+ * hold it only where no merge queue whose checks run tests judges it after Land; there they are a caution line (al_1 q1).
+ * Nothing about the chat's other work (a turn running, open questions, workers) and no model verdict counts. Where the merge queue
  * doesn't serve the repo the same mark reads Done. The store, `<state root>/ready-to-land.json`, keeps per session and
  * tree the mark (an older file's held commits read as marks), the once-per-commit notes and the requests Sova made of
  * the chat before any Land. Atomic tmp+rename; a damaged file reads as empty.
@@ -35,7 +36,13 @@ export interface LandingTree {
 /** The facts of the branch's own the rule reads besides git: its newest check runs as readiness placed them. */
 export interface LandingSession {
   lastCheck?: LastCheck;
+  /** The chat's check reading is a caution only, never a hold: the merge queue serves the repo and its checks run
+   *  tests, so they judge after Land (§chat.worktrees/ready-to-land, al_1 q1). Absent: a failing reading holds it. */
+  checkCaution?: boolean;
 }
+
+/** The chat's own check reading holds the branch: it failed, and no merge queue whose checks run tests judges it. */
+export const checkHolds = (s: LandingSession): boolean => !!s.lastCheck && !s.lastCheck.ok && !s.checkCaution;
 
 /** The chat's newest check run (test, typecheck, build): when, whether it passed, and for a failed one what kind of
     run it was and what it names as failing (checkFailureOf), when its output says. */
@@ -79,22 +86,50 @@ export function checkFailureOf(output: string): { what: string; failed?: string 
   return { what: "check run" };
 }
 
+export type CheckKind = "test run" | "typecheck" | "build" | "check run";
+const KIND_RES: readonly [CheckKind, RegExp][] = [
+  ["typecheck", /\b(?:pnpm|npm|yarn|bun)\s+(?:run\s+|exec\s+)?(?:typecheck|tsc)\b|\btsc\b/],
+  ["test run", /\b(?:pnpm|npm|yarn|bun)\s+(?:run\s+)?(?:test|vitest)\b|\bvitest\b|\b(?:node|tsx)\b[^\n|;&]*\s--test\b|\bcargo\s+test\b|\bgo\s+test\b|\bpytest\b|\bmake\s+test\b/],
+  ["build", /\b(?:pnpm|npm|yarn|bun)\s+(?:run\s+)?build\b|\bcargo\s+build\b|\bgo\s+build\b/],
+];
+
 /** A check command's kind, from what it runs (the same word whether it passes or fails): a typecheck, a build, a test
- *  run, or another check run. A newer run clears a failing one only when it is of the same kind
- *  (§chat.worktrees/newest-commit). Pure. */
-export function checkKindOf(cmd: string): "test run" | "typecheck" | "build" | "check run" {
-  if (/\b(?:pnpm|npm|yarn|bun)\s+(?:run\s+|exec\s+)?(?:typecheck|tsc)\b|\btsc\b/.test(cmd)) return "typecheck";
-  if (/\b(?:pnpm|npm|yarn|bun)\s+(?:run\s+)?(?:test|vitest)\b|\bvitest\b|\b(?:node|tsx)\b[^\n|;&]*\s--test\b|\bcargo\s+test\b|\bgo\s+test\b|\bpytest\b|\bmake\s+test\b/.test(cmd)) return "test run";
-  if (/\b(?:pnpm|npm|yarn|bun)\s+(?:run\s+)?build\b|\bcargo\s+build\b|\bgo\s+build\b/.test(cmd)) return "build";
-  return "check run";
+ *  run, or another check run; a command that runs several is the first of typecheck, test run, build. A newer run clears
+ *  a failing one only when it is of the same kind (§chat.worktrees/newest-commit). Pure. */
+export function checkKindOf(cmd: string): CheckKind {
+  return checkKindsOf(cmd)[0]!;
+}
+
+/** Every check kind a command runs (`pnpm run typecheck && pnpm test`: typecheck and test run), in that order; one
+ *  that runs none of them is a "check run". A combined command counts for each kind it runs. Pure. */
+export function checkKindsOf(cmd: string): CheckKind[] {
+  const kinds = KIND_RES.filter(([, re]) => re.test(cmd)).map(([k]) => k);
+  return kinds.length ? kinds : ["check run"];
+}
+
+/** The kinds one check run files (§chat.worktrees/newest-commit): a passing one passes each kind its command runs; a
+ *  failing one fails the kind its output names when the command runs it (the others are unknown: an earlier step may
+ *  have stopped it, so none is filed), else each kind it runs. Pure. */
+export function filedKindsOf(kinds: readonly string[], ok: boolean, failedWhat?: string): { kind: string; ok: boolean }[] {
+  if (ok) return kinds.map((kind) => ({ kind, ok }));
+  if (failedWhat && kinds.length > 1 && kinds.includes(failedWhat)) return [{ kind: failedWhat, ok }];
+  return kinds.map((kind) => ({ kind, ok }));
 }
 /** Whose run failed and what it names: "this chat's last test run failed: 1 failing file, server/a.test.ts"; a run Sova
  *  couldn't place says so ("this chat's last test run, which Sova couldn't place in a worktree, failed: …"). */
-export const lastCheckWords = (c: Pick<LastCheck, "what" | "failed" | "commit" | "unplaced">): string =>
-  `this chat's last ${c.what ?? "check run"}${c.unplaced ? ", which Sova couldn't place in a worktree," : c.commit ? ` at ${c.commit.slice(0, 7)}` : ""} failed${c.failed ? `: ${c.failed}` : ""}`;
+export const lastCheckWords = (c: Pick<LastCheck, "what" | "failed" | "commit" | "unplaced" | "kind">): string =>
+  `this chat's last ${runName(c)}${c.unplaced ? ", which Sova couldn't place in a worktree," : c.commit ? ` at ${c.commit.slice(0, 7)}` : ""} failed${c.failed ? `: ${c.failed}` : ""}`;
+/** A run is named by the kind it is filed under; `what` for a run read before kinds were kept. */
+const runName = (c: Pick<LastCheck, "what" | "kind">): string => c.kind ?? c.what ?? "check run";
+
+/** The caution line of a failing check reading that holds nothing (al_1 q1): "Chat's last test run failed at 4f628f1:
+ *  1 failing file, server/a.test.ts". Pure. */
+export const cautionWords = (c: Pick<LastCheck, "what" | "failed" | "commit" | "unplaced" | "kind">): string =>
+  `Chat's last ${runName(c)}${c.unplaced ? ", which Sova couldn't place in a worktree," : ""} failed${!c.unplaced && c.commit ? ` at ${c.commit.slice(0, 7)}` : ""}${c.failed ? `: ${c.failed}` : ""}`;
 
 /** The branch's own facts hold (§chat.worktrees/ready-to-land): commits of its own to land, nothing uncommitted, no
- *  temporary commit, its own checks not failing. Whatever its chat is doing. Pure. */
+ *  temporary commit, and its own checks not failing where they still hold it (checkHolds). Whatever its chat is doing.
+ *  Pure. */
 export const factsHold = (t: LandingTree, s: LandingSession): boolean => branchBlockers(t, s)?.length === 0;
 
 /** The rows' readiness-state reading of the live conditions, kept for readers of a published tree: ready means its code
@@ -114,7 +149,8 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 
 /**
  * What of the branch's own keeps it from Ready to land (§chat.worktrees/ready-to-land), each counted, for the things
- * its chat can fix itself: uncommitted files, a temporary commit, its own failing check. A conflict with its base is
+ * its chat can fix itself: uncommitted files, a temporary commit, its own failing check where it holds (checkHolds:
+ * never where the queue's checks run tests). A conflict with its base is
  * none of them: it doesn't block the Land, and the merge thread judges it in line (al_3 q7), so the chat never resolves
  * it on its own. The chat's other work (a turn running, open questions, workers) is never one. undefined when there is
  * nothing to land (unreadable, merged, no head, no commit of its own counted). Pure.
@@ -130,7 +166,7 @@ export function branchBlockers(t: LandingTree, s: LandingSession): LandingBlocke
     out.push({ kind: "uncommitted", text: what, fix: "commit or remove what is uncommitted" });
   }
   if (t.tempCommit) out.push({ kind: "temp", text: `a temporary commit ("${t.tempCommit.slice(0, 60)}")`, fix: "reword or squash the temporary commit" });
-  if (s.lastCheck && !s.lastCheck.ok) out.push({ kind: "check", text: lastCheckWords(s.lastCheck), fix: s.lastCheck.unplaced ? "fix what the check reports and run it again in the branch's worktree (cd into it first)" : "fix what the check reports and run it again" });
+  if (s.lastCheck && checkHolds(s)) out.push({ kind: "check", text: lastCheckWords(s.lastCheck), fix: s.lastCheck.unplaced ? "fix what the check reports and run it again in the branch's worktree (cd into it first)" : "fix what the check reports and run it again" });
   return out;
 }
 /** The same list under its older name. */
@@ -169,6 +205,16 @@ export function blockedNoteText(branch: string, commit: string, blockers: readon
  *  check, never a model's. Pure. */
 const TELLS_LAND = /\bpress(?:es|ing)?\s+(?:the\s+)?[*_`"“']*land\b|\bclick(?:s|ing)?\s+(?:the\s+)?[*_`"“']*land\b|\b(?:type|say|send)s?\s+[*_`"“']*land it\b|["“'`]land it["”'`]/i;
 export const tellsToLand = (reply: string): boolean => TELLS_LAND.test(reply);
+
+/** Sova's message to a chat whose branch it marked done is held by something real (al_1 q3), once per head commit when
+ *  the chat is idle, and in place of the mark reminder when its reply tells the user to land: what holds it and the fix,
+ *  never "mark it" again (the mark stands). Marked as the merge queue's (MERGE_QUEUE_SENT_PREFIX). */
+export function heldMarkText(branch: string, commit: string, blockers: readonly LandingBlocker[]): string {
+  const list = blockers.map((b) => b.text).join(", ");
+  const fixes = blockers.map((b) => b.fix).join("; ");
+  const at = commit.slice(0, 7);
+  return `${MERGE_QUEUE_SENT_PREFIX} You marked ${branch} done at ${at}, but it can't land yet: ${list}. On ${branch}, ${fixes}. Your mark stands at ${at}: don't mark it again for this commit. A fix that needs no commit (removing what is uncommitted) leaves it standing, and the branch reads Ready to land by itself; a fix that is a new commit of real work, or rewrites the commit, takes the mark back: mark it done again then. Until it reads Ready to land, don't tell the user it is ready; then the user lands it with Land (or by typing "land it" in this chat, which you record with the worktree tool's land action). Nothing has been landed or approved yet.`;
+}
 
 /** Sova's reminder to a chat that told the user to land a branch it hasn't marked done (q5), once per head commit,
  *  marked as the merge queue's (MERGE_QUEUE_SENT_PREFIX). */
@@ -274,9 +320,11 @@ export function doneReason(ahead?: number, why?: string): string {
  * The tool's answer at mark time (§chat.worktrees/tool, `done`): Ready to land with the user's Land (queue on), Done (no
  * queue), or what of the branch's own still keeps it, each with its fix. Branch facts only. Pure.
  */
-export function markAnswerText(a: { branch: string; commit: string; served: boolean; landing?: WorktreeLanding; blockers: readonly LandingBlocker[]; notReady?: string; unchecked?: string }): { state: "ready" | "done" | "blocked"; text: string } {
+export function markAnswerText(a: { branch: string; commit: string; served: boolean; landing?: WorktreeLanding; blockers: readonly LandingBlocker[]; notReady?: string; unchecked?: string; caution?: string }): { state: "ready" | "done" | "blocked"; text: string } {
   const at = `${a.branch} at ${a.commit.slice(0, 7)}`;
-  const note = a.unchecked ? ` Its row says what you didn't check: "${a.unchecked}".` : "";
+  // The chat's own failing check reading holds nothing where the queue's checks run tests (al_1 q1): said, never a hold.
+  const caution = a.caution ? ` Caution: ${a.caution.replace(/^Chat's /, "this chat's ")}. That doesn't hold it (the merge queue's checks run after Land), but if it is still true, take the mark back with the undone action and fix it first.` : "";
+  const note = `${a.unchecked ? ` Its row says what you didn't check: "${a.unchecked}".` : ""}${caution}`;
   if (a.served && a.landing?.state === "ready")
     return { state: "ready", text: `Marked ${at} done. It reads Ready to land: the user lands it with Land, or by typing "land it" here (record that with the worktree tool's land action). The mark approves nothing.${note} A new commit of real work takes the mark back; mark it again when that work is finished, or take it back with the undone action if you find a problem.` };
   if (!a.served && !a.notReady && !a.blockers.length)

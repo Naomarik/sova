@@ -1,6 +1,6 @@
 import { createEffect, createMemo, createResource, createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import type { SessionSummary } from "../../shared/protocol";
-import { ApiError, connectTarget, createSession, fetchTargets, getSessionSummaryById, listCwds, listProjects, startProjectCoding } from "../lib/api";
+import { ApiError, connectTarget, createSession, fetchTargets, getSessionSummaryById, listCwds, listProjects, sessionsDir, startProjectCoding } from "../lib/api";
 import { tildePath } from "../lib/format";
 import { hiddenFolder, setShowHiddenFolders, showHiddenFolders } from "../lib/hidden-folders";
 import {
@@ -74,6 +74,24 @@ export function NewSessionDialog(props: {
     () => ({ h: host() }),
     ({ h }) => listCwds(h).catch(() => (h ? [] : props.knownCwds)),
   );
+  /** A peer Host's own home folder, so its folders read `~/…` too: kept with the Host it came from,
+      so one Host's answer never shows for another. A plain signal, not a resource: nothing suspends. */
+  const [peerHome, setPeerHome] = createSignal<{ host: string; home: string | null } | null>(null);
+  createEffect(() => {
+    const h = host();
+    if (!h || peerHome()?.host === h) return;
+    void sessionsDir(h).then(
+      (d) => host() === h && setPeerHome({ host: h, home: d.home || null }),
+      () => {}, // unknown: full paths, and the next pick of this Host asks again
+    );
+  });
+  /** The home folder this Host's local folders are shown against: a peer's own, null while unknown, never ours. */
+  const shownHome = (): string | null => {
+    const h = host();
+    if (!h) return home();
+    const p = peerHome();
+    return p?.host === h ? p.home : null;
+  };
   const [where, setWhere] = createSignal<Where>(prefillRemote ? "remote" : "local");
   const [cwd, setCwd] = createSignal(prefillRemote ? "" : props.prefill);
   const [place, setPlace] = createSignal<{ target: string | null; remoteCwd: string }>(
@@ -474,7 +492,7 @@ export function NewSessionDialog(props: {
                   onClick={() => setPicking((v) => !v)}
                 >
                   <span class="folder-field-value truncate" classList={{ "folder-field-empty": !cwd() }}>
-                    {cwd() ? tildePath(cwd(), home()) : "Choose a folder"}
+                    {cwd() ? tildePath(cwd(), shownHome()) : "Choose a folder"}
                   </span>
                   <Icon name="chevron-down" small class="icon-twist" />
                 </button>
@@ -494,7 +512,7 @@ export function NewSessionDialog(props: {
                 </span>
               </div>
               <Show when={picking()}>
-                <FolderPicker start={cwd()} recents={pickerRecents()} host={host()} onPick={pick} onClose={() => setPicking(false)} />
+                <FolderPicker start={cwd()} recents={pickerRecents()} host={host()} home={shownHome()} onPick={pick} onClose={() => setPicking(false)} />
               </Show>
               <Show when={!picking() && (recent().length > 0 || droppedLocal() > 0)}>
                 <div class="field">
@@ -525,7 +543,7 @@ export function NewSessionDialog(props: {
                             onKeyDown={(e) => rowKeys(e, () => pick(c))}
                           >
                             <Icon name="folder" small />
-                            <span class="list-title truncate">{tildePath(c, home())}</span>
+                            <span class="list-title truncate">{tildePath(c, shownHome())}</span>
                           </li>
                         )}
                       </For>

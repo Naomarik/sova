@@ -1,6 +1,20 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { calendarDay, clockTime, compactModel, dateClock, modelLabel, modelMismatch, relativeIn, shortDate, shortModel, usageModelNote } from "./format";
+import { calendarDay, clockTime, compactModel, dateClock, modelLabel, modelMismatch, relativeIn, shortDate, shortModel, tildePath, usageModelNote } from "./format";
+
+test("tildePath shows home as ~ only for home itself and paths inside it", () => {
+  const h = "/home/user";
+  const cases: [string, string | null, string][] = [
+    [h, h, "~"],
+    [`${h}/x`, h, "~/x"],
+    [`${h}/a/b`, h, "~/a/b"],
+    ["/home/userx", h, "/home/userx"], // a sibling sharing the prefix is not inside home
+    ["/home/userx/a", h, "/home/userx/a"],
+    ["/opt/x", h, "/opt/x"],
+    [`${h}/x`, null, `${h}/x`], // home unknown: the full path
+  ];
+  for (const [p, home, want] of cases) assert.equal(tildePath(p, home), want, `${p} against ${home}`);
+});
 
 test("shortModel drops the provider only", () => {
   assert.equal(shortModel("anthropic/claude-opus-5"), "claude-opus-5");

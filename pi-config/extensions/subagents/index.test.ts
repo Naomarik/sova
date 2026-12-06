@@ -28,6 +28,7 @@ import { readMemberItems, writeInboxCaps, type InboxItem } from "./inbox.ts";
 import { WAKE_FOOTER } from "./delivery.ts";
 import { legacyProfile, NO_HELPER_PROFILE_ENV } from "./subagent-profiles.ts";
 import { readTeamDefaults } from "./team-defaults.ts";
+import { slimForms } from "./slim.ts";
 
 // These tests are about the team machinery: a chat with no helper profile unless its agent dir's default names
 // one (freshAgentDir's "off" names none). Routing tests write their own profile.
@@ -6228,4 +6229,29 @@ test("the shared folder: agent_spawn and team_create name it, and each coordinat
 		assert.deepEqual(asked.map((r) => r.note), [path.join(h.handoffs(), "coordinator"), path.join(h.handoffs(), "dev"), undefined], "coordinator and dev: their own folder; the monitor (no file tools): none");
 		assert.ok(fs.statSync(path.join(h.handoffs(), "dev")).isDirectory(), "made before the worker starts, so the sandbox can bind it");
 	} finally { await h.cleanup(); }
+});
+
+test("Slim tools fold: agent_ops spawn, steer and team_ops create run today's machinery", async () => {
+	const h = harness();
+	try {
+		await h.start();
+		// What the extension's slim step registers at session_start on fold (slim.test.ts covers that step).
+		for (const def of slimForms("fold", [...h.tools.values()])) h.tools.set(def.name, def);
+		const spawned = await h.call("agent_ops", { op: "spawn", prompt: "background task", name: "scout", wake: false });
+		assert.equal(spawned.details.op, "spawn");
+		assert.equal(spawned.details.groupId, "run_01");
+		assert.deepEqual(spawned.details.spawned.map((a: any) => a.name), ["scout"]);
+		assert.match(spawned.content[0].text, /Inspect with agent_ops list\/agent_ops transcript/, "its text names the folded ops");
+		const steered = await h.call("agent_ops", { op: "steer", id: "ag_01", message: "and this", mode: "followUp" });
+		assert.match(steered.content[0].text, /Accepted or queued new instructions for ag_01/);
+		assert.deepEqual(h.workers[0].lastSteer.mode, "followUp");
+		const team = await h.call("team_ops", { op: "create", name: "Alpha", objective: "Ship", members: [{ role: "builder", prompt: "Build." }] });
+		assert.equal(team.details.op, "create");
+		assert.equal(team.details.teamId, "team_01");
+		assert.deepEqual(team.details.members.map((m: any) => m.role), ["coordinator", "builder", "monitor"]);
+		const listed = await h.call("team_ops", { op: "list" });
+		assert.match(listed.content[0].text, /team_01 — Alpha/);
+	} finally {
+		await h.close();
+	}
 });

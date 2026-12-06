@@ -245,6 +245,7 @@ export function VersionPicker(props: { d: SessionShareDesign; v: number; onPick(
   return (
     <Select
       class="lb-version"
+      fit
       label="Version"
       hideLabel
       value={String(props.v)}

@@ -5,7 +5,7 @@
 
 import type { EntryMeta, TranscriptItem } from "../../shared/protocol";
 import { redactTourToolArgs } from "../../shared/tour";
-import { argsSummary, contentText, isObj, SPAWN_TOOLS, spawnName, str } from "./message";
+import { argsSummary, contentText, isObj, SPAWN_TOOLS, spawnKindOf, spawnName, str } from "./message";
 import { summaryStats } from "./tool-diff-stats";
 
 const SIGNATURES = new Set(["thinkingSignature", "textSignature", "thoughtSignature"]);
@@ -68,8 +68,10 @@ export function upgradeLegacyRows<T>(items: T[]): T[] {
       const block = Array.isArray(m?.content) ? m.content.find((c) => isObj(c) && c.type === "toolCall" && c.id === out.toolCallId) : undefined;
       const args = isObj(block) ? redactTourToolArgs(out.text, block.arguments) : undefined;
       out.tool = { summary: argsSummary(args, out.text), ...(args !== undefined ? { args } : {}) };
-      const spawn = SPAWN_TOOLS.has(out.text ?? "") ? spawnName(args) : "";
+      const spawnKind = spawnKindOf(out.text, args);
+      const spawn = spawnKind ? spawnName(args) : "";
       if (spawn) out.tool.spawn = spawn;
+      if (spawnKind && !SPAWN_TOOLS.has(out.text ?? "")) out.tool.spawnOf = spawnKind;
     } else if (out.kind === "tool-result" && m) {
       const details = m.details;
       const stats = summaryStats("edit", details);

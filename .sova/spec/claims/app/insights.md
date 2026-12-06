@@ -1122,14 +1122,15 @@ Both pages share one shell: a `.session-head` and a `.insights.pane` containing
 <section class="insights pane" aria-label="Agents">
   <div class="insights-inner">
     <div class="board-bar">…search · filter chips · "{n} sessions live or open in Sova" with the totals (the head meta's only copy on this tab)…</div>
-    <div class="card board">…one .board-row per session…</div>   <!-- none: ONE .empty instead -->
+    …one group per state with rows, each a card of .board-row, one per session…   <!-- none: ONE .empty instead -->
   </div>
 </section>
 ```
 
 - **Split.** Usage and agents never share a page. The Agents page is the board
-  (§app.insights/team-cards): one row per session, its workers counted in a column, its tokens a
-  minute in another, and what it's about, where it stands and its worktrees folded inside the row. When nothing is in view, its whole body under the bar is one `.empty`
+  (§app.insights/team-cards): one row per session, in the project Sessions tab's groups, saying
+  where it belongs, its activity (its tokens a minute while it writes) with what it has spent, its
+  branches' state. When nothing is in view, its whole body under the bar is one `.empty`
   (§design/copy-deck): the live fact first ("{n} sessions live." or "No session is live right
   now."), then the absence for the chip or search in force.
 - **Tabs (Agents).** Under the head the Agents page has four tabs, Board (everything this section
@@ -1150,7 +1151,7 @@ Both pages share one shell: a `.session-head` and a `.insights.pane` containing
   width. The container is named, per the skill.
 - **Polling** (frontend's call on intervals). Update in place and keep scroll position and
   focus. Don't show a skeleton again after the first load. The board keys its rows by session
-  path, so a poll keeps an open row open and a rename field focused.
+  path, so a poll keeps an open ⋯ menu, a Land confirm and a rename field as they were.
 - **Loading** (first load, after 300ms). The Usage page shows a skeleton in the rows' shape: one
   stack of 5 separate provider cards, each a title line beside 2 meter lines. The Agents page shows 1 skeleton list until the session list has loaded.
   Put `aria-busy` on `.insights-inner`.
@@ -1786,6 +1787,14 @@ scope, with no chip on, is what the sidebar keeps on top: live sessions, and ses
 Sova that aren't archived. An archived session is in it only while it is open in a TUI or Working
 (below); otherwise it shows only under Archived and in a search.
 
+The board and a project's Sessions tab (§app.project-overseer/sessions-list) draw one shared
+row, with the same parts: its group (name and count beside or above a rounded card of rows,
+Landed folded), its row frame (the title glyph and the title, main text, activity, branches,
+actions), its branch lines and words, its activity cell with the spend, Land with the confirm, Session details, rename
+and the full ⋯ menu, at the same widths. What stays the board's own: its third line names the
+project the session belongs to (the project page leaves its own name out), its search, filter
+chips and totals, its own Needs-you rule (below) and its paging.
+
 ```html
 <div class="board-bar">
   <label class="search board-search">…<input class="input" type="search" placeholder="Search title, gist, path, branch"></label>
@@ -1798,56 +1807,71 @@ Sova that aren't archived. An archived session is in it only while it is open in
     <p class="board-totals">2 working · 5 live · $3.40 today · 3 unmerged</p>   <!-- every width; the only copy on the Board tab -->
   </div>
 </div>
-<div class="card board">
-  <div class="board-head" aria-hidden="true">Session · Activity · Workers · Tokens/min</div>   <!-- desktop only -->
-  <h2 class="board-group-head" data-state="needs-you" id="board-group-needs-you">Needs you · 2</h2>   <!-- only when 2+ groups show -->
-  <ul class="board-list" aria-labelledby="board-group-needs-you">   <!-- one group: aria-label="Sessions" -->
-    <li class="board-row" data-state="needs-you">          <!-- working | needs-you | idle | archived; a click on it opens the session -->
-      <div class="board-line">
-        <div class="board-cell board-session">rail · twist (aria-expanded; only when the open row has something to say) · <a class="board-title" href="#/s/…">title</a> (+ visually hidden ", Needs you") / gist</div>
-        <div class="board-cell board-activity">model · context ring · 5m ago</div>   <!-- one muted line -->
-        <div class="board-cell board-workers">2/5 working · $1.20 / team chip · team chip · +3 → its Session details pane, on Agents</div>
-        <div class="board-cell board-tokens">48k tok/min</div>   <!-- §app.insights/session-token-rate; idle or unmeasurable: a muted dash -->
-        <div class="board-cell board-actions">Session details (aria-expanded) · ⋯</div>
-      </div>
-      <div class="board-detail">   <!-- open rows only: in the title column, behind a guide rule under the twist -->
-        <p class="board-reason">…why it needs you…</p>
-        <p class="board-note">…1 open question in al_2 …, or the last turn's error…</p>
-        <p class="board-now">…the full now line…</p>
-        <ul class="board-topic-list" aria-label="Recent topics">…up to 5 headings, newest first…</ul>
-        <ul class="board-tree-list" aria-label="Worktrees">…one line per worktree: branch · merged or unmerged · uncommitted…</ul>
-      </div>
-    </li>
-  </ul>
+<div class="psess board-groups">   <!-- the shared session-list parts (src/components/SessionList.tsx) -->
+  <section class="psess-group" data-group="needs-you" aria-label="Needs you">   <!-- each group with rows on this page: Needs you · Working · Ready to land · Idle · Old · Archived -->
+    <div class="psess-gside"><h3 class="psess-gname">Needs you</h3> <span class="psess-gcount">2 waiting on you</span></div>   <!-- beside the card from 1200px of list, above it below that; amber -->
+    <ul class="psess-list">
+      <li class="psess-row board-row">   <!-- the title's link covers the row -->
+        <div class="psess-main">
+          <span class="row-glyph" role="img" aria-label="Context: 24% used, as of the last reply · 5 open questions" title="…the same…">…ring, context arc, 5…</span>   <!-- the waiting glyph, ~22px, in the title line before the title; an empty slot with nothing to show and on a Landed row -->
+          <a class="psess-title psess-link" href="#/s/…">title<span class="visually-hidden">, Waiting on you: approval</span></a>
+          <span class="psess-summary board-reason">…why it needs you…</span>   <!-- other rows: the summary, or "No summary yet" -->
+          <span class="psess-by board-where" title="{cwd}">Sova · started by the overseer</span>
+        </div>
+        <div class="psess-age" title="…">active 4m ago / 2d old · Nov 30 / <span class="board-spend">$0.29 spent</span></div>   <!-- writing: live dot · 48k tok/min; the spend line only with a spend -->
+        <div class="psess-branches">No commits yet / feat/branch-name</div>   <!-- up to 3, then +n more; none: No branch -->
+        <div class="psess-acts">Land (one Ready to land branch) · Session details (aria-expanded; hidden under 720px) · ⋯</div>
+        <!-- no facts line: no model, workers or team chips (Session details holds them); no context ring or question count: the title glyph says both -->
+        <!-- under it, its whole width: the Land confirm, a Land refusal -->
+      </li>
+    </ul>
+  </section>
+  <button class="button board-more-rows">Show 50 More</button>   <!-- after the open groups, above Landed -->
+  <section class="psess-group" data-group="landed" aria-label="Landed">…Landed (a chevron) · "Latest: {title} · landed 2d ago, and 4 more" · Show Landed…</section>
 </div>
 ```
 
-- **State.** One per row, on its rail (a colored left edge) and under its group's heading; no
-  row carries a state chip or a second badge at any width. The states: **Needs you** when the
+- **State.** One per row, said by the group it lists in and its state's word; no row carries a
+  colored edge, a state chip or a second badge at any width. The states: **Needs you** when the
   session waits on input or has an extension dialog open; else **Working** when its turn runs or
   any of its workers works; else **Needs you** when its last turn failed or stopped on an error,
   or it has open alignment questions, or its decision marks (a reply that waits on you, a reply
   that says it is done without checking, §app.decisions/attention-signals) say so; else
   **Idle**. An archived session has only two states: **Working** while its turn runs or any of its
   workers works (until it stops), else **Archived**, whatever it waits on or last left: never
-  Needs you.
+  Needs you. This is the board's own rule, not the sidebar's Needs-you list (which holds at most
+  30, §app.session-list/needs-you): the board's Needs you count stays its own.
 - **The state's word.** Each row's state has one word, said to screen readers as visually hidden
-  text after its title (", Waiting on you: approval"), so it is never carried by the rail's color
-  or the heading alone: **Waiting on you** (an input request or a dialog), **Working**,
+  text after its title (", Waiting on you: approval"), so it is never carried by the group's name
+  or color alone: **Waiting on you** (an input request or a dialog), **Working**,
   **Working (team)** (only its workers work), **Broken** (the last turn failed or stopped on an
   error), **Waiting on you: decision** (open alignment questions, or a reply that asks you to
   choose), **Waiting on you: approval** / **: info** (a reply that asks for an approval or for
   information), **Done, unverified**, **Done** (an idle session whose last turn card says it did
-  what was asked), **Idle** and **Archived**. Broken, Working and Working (team) are counted in
-  code; only the waiting kind and the done words come from the turn card. The open row says why
-  a row needs you, in a line that ends with its source ("Guessed by Jev.", "From code.").
-- **Sort.** Needs you first, then Working, then the rest; within each, last active first.
-- **Groups.** The rendered rows sit under a heading per state, in that order: "Needs you · {n}",
-  "Working · {n}", "Idle · {n}" (the rest; "Archived · {n}" when every one of them is archived),
-  each in its rail's color, with {n} the rows the chip and search show in that state, rendered or
-  not. Each group is its own list, named by its heading. When only one group has rows, no heading
-  shows, the one list is named "Sessions", and the set filter chip names the state; nothing
-  else is added. Headings scroll with the rows; none is pinned.
+  what was asked), **Idle** and **Archived**; in the Ready to land, Old and Landed groups the word
+  is the group's name. Broken, Working and Working (team) are counted in code; only the waiting
+  kind and the done words come from the turn card. A row that needs you says why in place of its
+  summary, in one line ("Waiting on your input.", "Last turn failed: {message}", or a decision
+  mark's sentence ending with its source, "Guessed by Jev.", "From code."), with no click.
+- **Groups.** The project's Sessions tab's groups, in its order, an empty group left out:
+  **Needs you** ("{n} waiting on you"), **Working**, **Ready to land**, **Idle**, **Old**, then
+  **Archived** ("{n} sessions") when a chip or a search shows archived rows, and **Landed** always
+  last, each with the project tab's count words (§design.copy-deck/project-sessions). Needs you
+  and Working are the board's states above, and an archived row in neither lists under Archived,
+  newest first. Any other row lists in the first that holds of Ready to land (a branch ready, in
+  line, checking or stuck in the queue, or marked done by its chat and still held,
+  §chat.worktrees/marked-held), Landed (it has branches and none is still live: each
+  landed, removed, or already in its target), Old (no activity for 7 days or more), else Idle: the
+  project tab's rules, on the branches the session list reports. Sessions from projects with and
+  without a merge queue share one group named Ready to land; each row's own words say "Ready to
+  land" or "Done". {n} counts the rows the chip and search show in that group, rendered or not.
+  Each group is its own list, named by its name, and its name shows even when it is the only group
+  with rows. Needs you's name and count are the needs-you amber (warn); no other group has a
+  color. Within a group the last active comes first; in Ready to land, ready first, then checking,
+  in line by place, stuck, held. Names scroll with the rows; none is pinned.
+- **Landed.** Closed whenever the page opens, as one line, "Latest: {title} · landed {time}, and
+  {n} more", with **Show Landed**, which opens it (the chevron beside its name closes it again);
+  open, it lists its first 50, then its own **Show {n} More**.
 - **Filter chips.** One at a time, a second press clears it; each shows its count, and a set one
   carries a check as well as the tint. **Live**: a TUI or runtime reports on it. **Needs you**:
   in that state, anywhere in the list, but never archived sessions. Its rows and count exclude
@@ -1860,70 +1884,123 @@ Sova that aren't archived. An archived session is in it only while it is open in
   **Has workers**: any worker listed or counted.
   **Unmerged**: the default scope narrowed to rows with an existing tree whose branch isn't
   merged. **Archived**: only what you archived.
-- **Search.** Every word must appear in the title, original title, gist, path, cwd, or a tree's
-  branch or path. With no chip it searches every session, not only the default scope; a chip
-  still narrows it.
-- **Paging.** 50 rows render; "Show {n} More" adds 50. Paging counts the one sorted list, and
-  the groups split only the rows it renders.
+- **Search.** Every word must appear in the title, original title, gist, path, cwd, the
+  session's project or organization name, a branch the session list reports, or a tree's branch
+  or path. With no chip it searches every session, not only the default scope; a chip still
+  narrows it.
+- **Paging.** Every group but Landed shares one page: the first 50 rows in group order render, and
+  a group with none of them draws nothing; one "Show {n} More", after those groups and above
+  Landed, adds 50. Landed pages on its own (above). A team link's session (**Deep link**) always
+  renders wherever it groups, and opens Landed when it lists there.
 - **Title link.** The title is a real link to the session (`href` its session address, the
-  sidebar's): Tab reaches it, Enter opens the session, and Ctrl/Cmd-click, a middle click and the
-  browser's own link menu open it in a new tab. A plain click on it opens the session in this tab.
-  A click on it that ends a text selection inside the row doesn't follow it. No row has an Open
-  button; while the rename field shows, it replaces the title, link included.
-- **Row click.** A click or tap anywhere else on a row that isn't a control (the gist, the open
-  row, its bare surface), at every width, opens the session, as the title link does. Every control
-  keeps its own action and never opens it: the twist, the team chips and their `+{n}`, the action buttons, ⋯ and
-  its menu, and the rename field with its hint. A click that ends a text selection inside the row
-  doesn't open it, nor does one with a modifier key. The row itself takes no focus: the title
-  link is its keyboard target.
-- **Columns** (the `insights` container ≥1000px). Every row is at most 2 lines tall (an open
-  row adds its detail below), and every cell fits in those 2 lines. Session: the title (the
-  link above), then the gist (`outlineGist`, else the now line, else the cwd in mono), each one line.
-  Activity: one muted line, the compact model, the context ring (the sidebar row's rule: the open
-  view's live fill wins, never without a window) and last active in relative time ("Opus 5.5 ·
-  ◔ · 5m ago"). Workers: `{working}/{total} working`, or `{total} workers` while none
-  works, then the workers' spend at API prices, at any depth, from the usage ledger
-  (§app.insights/usage-ledger) ("9/21 working · $610.10"); under it at most 2 team chips, working
-  teams first, then a `+{n}` count chip for the rest. A team chip is a link to
-  `#/agents/{teamKey}`; a click on it, or on `+{n}`, opens that session's Session details pane in
-  place on its Agents tab. Tokens/min: one line, §app.insights/session-token-rate. No cell shows
-  a worktree, an ahead/behind count or a line count (the open row lists the worktrees,
-  §app.insights/subagent-cards). Actions: Session details and ⋯ (a 2-button track); Archive and
+  sidebar's), and it covers the whole row: Tab reaches it (the row shows its focus ring), Enter
+  opens the session, and Ctrl/Cmd-click, a middle click and the browser's own link menu open it in
+  a new tab. No row has an Open button; while the rename field shows, it replaces the title, link
+  included.
+- **Row click.** A click or tap anywhere on a row that isn't a control (the summary, the where
+  line, the activity and branch words, its bare surface), at every width, is a click on that
+  link. Every control sits above it, keeps its own action and never opens the session: a ready
+  branch's name, "+{n} more", Land and its confirm, the action
+  buttons, ⋯ and its menu, and the rename field with its hint. The title glyph sits above it too,
+  for its hover text, and a press on it does nothing.
+- **Title glyph.** In the title line, before the title, every row carries the
+  composer's waiting glyph (§chat.composer/waiting-badge) at about 22px, its number in the
+  same proportion to the ring as the composer's (so the two read alike), at every width, stacked rows included: the 270°
+  ring's track; over it the session's **context arc** in muted ink on a faint track (the sidebar
+  context ring's colours), the share of its context
+  window the last reply left filled, in the warn tone from 80% and the error tone from 95% (the
+  head's steps); in the middle the number of its open alignment questions, "99+" past 99. No arc
+  without a window or right after a compaction; no number with no open question; never the
+  composer's dots or card numeral. The open view's live fill wins over the list's reading (the
+  sidebar row's rule, §app.session-list/content-rules). A row with neither a reading nor an open
+  question, and every Landed row, keeps an empty slot as wide as the glyph, so the titles line up.
+  Its hover text and
+  accessible name: "Context: {n}% used, as of the last reply · {q} open questions" ("1 open
+  question"; either part alone when only it applies; {n} as the head words it, "<1" under 1%).
+  It is no control, yet it sits above the row's link so its hover text shows: a press on it does
+  nothing.
+- **Columns.** Three, the project tab's, and no column header: Session, Activity and Branch,
+  then the actions.
+  Session: the title glyph and the title (the link above); under it the summary (the gist, else the now line; "No
+  summary yet" when it has neither; none while Settings' Summary line is off,
+  §app.settings-dialog/general), or on a needs-you row its reason, one line, whatever that
+  setting; then the
+  **where** line, muted, one line at every width (cut with an ellipsis; its `title` the cwd): the
+  project's name, or "{org} · {project}"; then " · started by the overseer" for a coding session
+  the overseer started, " · Project verbs playbook run" for one, or " · overseer" for the
+  overseer's own chat; an organization's file no project claims, its organization's name alone;
+  a session in neither, "No project · {folder}" (the cwd, `~` for home).
+  Activity: while the session has written in the last 5 minutes (its row has a figure,
+  §app.insights/session-token-rate), the live dot and `{n} tok/min`; otherwise "active {time}"
+  (its last activity). Under it its age, "started today" or "{n}d old · {date}"; a Landed row
+  "started {date}" over "{n}d old", or "started today" alone; a session idle 7 days or more, not
+  working or landed, carries the quiet ring. The cell's `title` holds "No activity for 7 days or
+  more" on a quiet row, why there is no figure when there is none
+  (§app.insights/session-token-rate), and "Last active {time}". Under the age, on every row that
+  has spent anything, a third line, muted: "{$x} spent", what the session and its workers have
+  spent, at any depth, at API prices, from the usage ledger (§app.insights/usage-ledger): its own
+  calls, its one-shots and its workers'; its `title` "{$x} spent: this session and its workers at
+  any depth, at API prices". No line with nothing spent or no record. In the 116px column it is
+  cut with an ellipsis if ever too long, the whole figure in its `title`.
+  Branch: the project tab's branch lines and words, each branch's state in words over its name,
+  in mono (up to 3, then "+{n} more" / "Show fewer"; "No branch" when it has none; a Ready to land
+  branch's green dot and words), read from the session list's own branch rows: its place in line
+  from the queue row, a landing time only from its readiness. A Ready to land branch the chat
+  tracks opens its summary (§app.project-overseer/ready-branch-popover). No cell shows an
+  ahead/behind count or a line count.
+  Actions: **Land** on a row that offers it (below), then Session details and ⋯; Archive and
   Move to group are in ⋯ only.
+  Nothing runs under them: a row has **no facts line**, so no model, no workers count and no
+  team chips. A session's workers and teams are in its Session details (the info button, or ⋯ →
+  Open Subagents for its Agents tab); its context and open questions are the title glyph's, its
+  spend the activity cell's.
+- **Land.** A row offers **Land** (primary, small, named "Land {branch}") as a project row does:
+  only while the session isn't working and exactly one of its branches reads Ready to land with
+  its queue's Land, so it is plain which. It asks first with the project tab's own confirm
+  (§chat.composer/land-confirm), under the row: "Land {branch}?", "{n} commits go to the merge
+  queue; {target} moves once checks pass." ({n} the branch's commits past its base from the
+  worktrees reading, §app.insights/subagent-cards; "Its commits go" while unread), **Not Yet** and
+  **Land {n} Commits** (**Land 1 Commit**; **Land Branch** while unread). Only that button, on your
+  own click, approves the branch, at the commit the session list read; confirmed, it joins its
+  merge queue, "Queued {branch} to land on {target}.", and the board reads again. A refusal shows
+  under the row. Not Yet, or Escape, queues nothing and gives focus back to Land. Nothing on the
+  board lands without it.
 - **Totals.** The totals line (working · live · spend today · unmerged, with its `title`,
   §app.insights/usage-page-and-agents-page) shows once on the Board tab at every width: on the
   count line directly above the board (`.board-caption`), never in the page head. From 768px it
   sits right-aligned on the count's line; below that it takes its own line under the count.
-- **Desktop** (the `insights` container 1000–1599px, e.g. a 1300px window with the sidebar
-  open). The title and the branches get the room: Activity shows the context ring and the age
-  only ("◔ · 5m ago"), its model kept for screen readers and in the age's hover title; the team
-  chips collapse into one `{n} teams` count chip (`1 team`) that opens the same pane as `+{n}`;
-  and the Session track takes what Activity (5.5rem), Workers (8–9.5rem), Tokens/min (6rem) and
-  the 2-button actions leave, with `--space-2` between columns, so a typical title shows whole.
-- **Wide** (the `insights` container ≥1600px). Session takes the width the other columns leave
-  (never under 20rem), Activity a 10rem track, Workers 17rem, Tokens/min 8rem, the actions their
-  fixed width (2 buttons), so Workers never wraps past its 2 lines.
+- **Wide and narrow.** The groups' layout follows the list's own width (the `psess` container),
+  at one set of steps and widths, the same on the project's Sessions tab: the shared list's own.
+  From 1200px each group's name and count sit in a column beside its card; below that, above it,
+  so the card takes the list's whole width. From 720px a row lays Session, Activity, Branch and
+  the actions side by side, with the same columns at every width from there: Activity 116px (a
+  start date from another year wraps to a second line under the age); Branch a sixth of the
+  list's width, never under 148px nor over 280px (its state words stay on one line, a branch name
+  cuts with an ellipsis, whole on hover); the actions a fixed 160px column (Land, Session details,
+  ⋯) so every row's columns line up whether or not it has Land; Session takes the rest. No column
+  sizes to its text, so every card's columns line up whether its group's name sits beside it or
+  above it. The title, the summary and the where line cut to one
+  line each, and the title takes the spare room. Under 720px (a phone,
+  or a laptop with Session details open beside the board) a row stacks: title (its glyph before
+  it), summary and where line; then activity; then branches, with ⋯ at the row's top right as the door to
+  every action: the Session details button is hidden there and ⋯ → Session Details stands in for
+  it, while Land stays, above the ⋯.
 - **Page.** Only this page drops the 1280px page cap: side margins `--space-4` below 1600px and
   `--space-6` from there, the content capped at 2400px and centered; the head, the bar and the
   board share the same left and right edges. Other insights pages keep 1280px.
-- **Condensed** (768–999px): one column holds the Activity line over the Workers cell's first
-  line (the team chips are left out), then the Tokens/min column; the actions are Session
-  details and ⋯. **Folded** (<768px): stacked rows — the title across the full width, the gist, a micro line
-  (model · `{working}/{total} working` or `{total} workers` · last active · the row's
-  `{n} tok/min` when it has a figure, §app.insights/session-token-rate) — no worktree chips, and
-  ⋯ is the door to every action. The group headings show at every width. Every target is 44px.
 - **Session details.** The info button (`aria-controls="session-pane"`, named "Session details of
   “{title}”") opens that session's Session detail pane (§app/subagents-pane) on its Session tab in
   place: the board stays on `#/agents`, and no session view opens. `aria-expanded` says whether
   the pane shows this row's session. Its own row's button closes it; another row's switches it
-  to that session, on Session again. A team chip (or its `+{n}`) opens the same pane on its Agents tab, and never
-  closes it: on that session already, it only switches the tab. The pane follows the shell's
-  bands, so from 1280px it takes a column and the board beside it reflows, usually to its folded
-  layout, where ⋯ is the door; below 1280px it covers the actions, and its own close comes first.
+  to that session, on Session again. The pane follows the shell's
+  bands, so from 1280px it takes a column and the board beside it reflows, usually to its stacked
+  rows, where ⋯ is the door; below 1280px it covers the actions, and its own close comes first.
   Leaving the page closes it. With no chat on screen, workers come from the polled
   insight, the Timeline can't rewind ("Only a chat open in Sova can rewind."), and a row's jump
-  says the message isn't in the transcript on screen.
-- **⋯ menu.** Session Details (Close Session Details while that row's pane is open), Open
+  says the message isn't in the transcript on screen. What a row no longer opens in place (its
+  topics, its worktrees) is here: the Timeline and the Session tab's Worktrees.
+- **⋯ menu.** Its button is named "Actions for “{title}”", the same on both pages. Session
+  Details (Close Session Details while that row's pane is open), Open
   Subagents (opens the session with its pane on the Agents tab), Rename…, Regenerate Title ("A short name from what
   the session became.": the title call, as an open session's head does it, with its toasts and
   Undo, §app.session-list/auto-titles; off, reading "Regenerating title…", while one runs),
@@ -1937,22 +2014,9 @@ Sova that aren't archived. An archived session is in it only while it is open in
   changed while the field was open. Kept in Sova only.
 - **Archive.** Only for sessions started in Sova, or already archived. Refused with its reason
   (open in a TUI, mid-turn, subagents working) before the press, never after.
-- **Open row.** What the session is about and where it stands. Only the twist opens and closes
-  it, and a row shows the twist only when its open row has something to say: a needs-you reason,
-  open alignment questions, a last turn that failed, a now line, a topic outline with at least
-  one topic (`outlineTopics`, known from the list), or worktree lines. A row with none of these
-  has no twist, and its title keeps the twist's place. In this order, each only when there is
-  one: the why-it-needs-you line; the open alignment question's lead ("1 open question in al_2
-  …", the session mark's words) and the last turn's error, each unless the reason line already
-  says it; the full now line (`outlineNow`, which the gist cuts to one line); the last 5 topic
-  headings, newest first (the Timeline's order), each with its relative time; then one line per
-  worktree, whenever it has one (§app.insights/subagent-cards). The headings come from one read-only `GET
-  /api/insights/session` when the row opens, kept while it stays open, never polled; while it
-  runs the list says "Reading topics…", and a failed read says "Couldn't read the topics." with
-  nothing else. Workers and teams aren't in it: the Workers column counts them, and a team chip
-  or ⋯ → Open Subagents shows them. Everything starts at the title's left edge at every width,
-  behind one thin guide rule drawn down from under the twist: that rule, not width, says it
-  belongs to the session.
+- **No open row.** A row doesn't open or expand: it has no chevron and no detail under it. Why it
+  needs you is on the row; its topics, worktrees and workers are one click away in Session
+  details (the info button, or ⋯ → Open Subagents).
 - **Deep link.** `#/agents/{teamKey}` (a bare team id from an older link: the newest team with
   that id) keeps the team's parent session on the board whatever the filter, except that an
   archived parent never appears under Needs you, even when pinned or matching the search.
@@ -1964,27 +2028,28 @@ Sova that aren't archived. An archived session is in it only while it is open in
 The board reads `GET /api/insights/worktrees?paths=…` for the rendered rows only (under
 Unmerged, for the default scope, which that chip needs a reading to decide), every 15s and
 whenever that set of rows changes. Readings are kept per session across requests. They feed the
-Unmerged chip and its count, the totals line's unmerged figure, the search's branch and path
-words, and the open row's worktree lines; no column and no folded chip shows them. A failed or
+Unmerged chip and its count, the totals line's unmerged figure, and the search's branch and
+path words, and the commit count in a row's Land confirm; no row shows them otherwise. Rows in the
+folded Landed group aren't rendered, so they aren't read.
+A tree counts as merged when its tip is in the base or the shared answer finds no commit of its
+own left to land (§chat.worktrees/nothing-left); else unmerged. A row's Branch column reads the session list's branch rows instead
+(§app.insights/team-cards), so for a few seconds the two can disagree. A failed or
 missing route (an older server) leaves those as unread, and says nothing else: no banner, no
 toast.
 
-- **Open row.** One line per worktree whenever the session has any, most useful first:
-  unmerged, then those with uncommitted changes, then merged, then the rest, then gone (each kind
-  in the session's own order). A line: the branch in mono (`detached` on a detached HEAD, the
-  folder name when it's gone), then **merged** (a success chip) when the tip is in the base or the
-  shared answer finds no commit of its own left to land (§chat.worktrees/nothing-left), else **unmerged** in words; "uncommitted" in words when it has
-  uncommitted changes; "a worker's" when a worker's cwd is the source; and the path in mono. A
-  tree that's gone reads "gone"; a git failure "unreadable"; no base "no base". The line's
-  `title` says the same in a sentence (the base it is or isn't merged into).
+- **No worktree lines on the board.** A row has no open row and lists no worktree of its own; a
+  session's worktrees are in its Session details, on the Session tab's Worktrees
+  (§chat.worktrees/pane).
 - **No counts.** Nothing on the board shows ahead/behind arrows or counts, or lines added and
   removed, in a line, a chip or a `title`.
 
 ## §app.insights/session-token-rate — Each board row's tokens a minute
 
-**Each Agents board row shows how fast that session is writing: the output tokens a minute over
+**Each Agents board row, and each row of a project's Sessions tab (the same row,
+§app.project-overseer/sessions-list), shows how fast that session is writing: the output tokens a minute over
 the last 5 minutes, for the session and its workers at any depth together, in the sidebar's
-format (`48k tok/min`), under the Tokens/min column (on a phone, on the row's micro line).**
+format (`48k tok/min`), with the live dot, in the row's activity column in place of "active
+{time}" while it has a figure. There is no Tokens/min column.**
 
 - **What is counted.** The tokens the sidebar's figure counts (§app.insights/token-velocity):
   each model call's output tokens, landed when the call ends and spread back over its reply, in 30 s
@@ -1992,14 +2057,14 @@ format (`48k tok/min`), under the Tokens/min column (on a phone, on the row's mi
   and theirs, at any depth (explain, handoff and btw chats count as its workers), each counted once:
   a process whose report already folds in another's is never added a second time.
 - **Who has one.** Only sessions whose chats Sova's server runs on this host. A session on another
-  host shows a muted dash whose `title` says "On another host: its tokens aren't counted here." A
-  session open in a terminal pi shows one saying "Open in a terminal pi: Sova can't see its
-  tokens.", unless a worker Sova runs for it wrote in the window: then the row shows that figure,
-  as partial.
+  host shows its "active {time}", with the age cell's `title` saying "On another host: its tokens
+  aren't counted here." A session open in a terminal pi says "Open in a terminal pi: Sova can't
+  see its tokens." the same way, unless a worker Sova runs for it wrote in the window: then the
+  row shows that figure, as partial.
 - **Not the sidebar's sum.** The rows never add up to the sidebar's figure, and nothing says they
   do: the sidebar also counts connected hosts, hidden chats and Sova's own one-shots.
-- **Idle.** Nothing written in the last 5 minutes: a muted dash, its `title` "No output in the last
-  5 minutes.".
+- **Idle.** Nothing written in the last 5 minutes: no figure; the row says "active {time}", and
+  its age cell's `title` "No output in the last 5 minutes.".
 - **Hover.** The figure's `title` (and its accessible name) is one sentence: "Output tokens a
   minute: 48k over the last 5 minutes, 12k over 30 (this session 8k, its workers 40k). Replies
   still being written aren't counted yet." Partial (a Claude Code turn running, whose tokens land
@@ -2023,10 +2088,11 @@ format (`48k tok/min`), under the Tokens/min column (on a phone, on the row's mi
   apart. The server builds that answer once per change and per 30 s slot; every poll in between
   reads the same copy. Never on the `llm_inflight` frame, whose host part goes to peers. The app's
   one agents poll (the sidebar's feed reads it on every page) asks only while the Agents board's
-  Board tab is shown, and entering the tab asks at once; the poll pauses while the browser tab is
+  Board tab is shown, or a project's Sessions tab shows a row working or active in the last 5
+  minutes, and entering the tab asks at once; the poll pauses while the browser tab is
   hidden, and no second poll is added. Every other page's poll costs what it did without the
-  column. An older server that sends no `tokens` on a request that asked: every row's dash says
-  "This server doesn't report tokens per session."
+  figure. An older server that sends no `tokens` on a request that asked: every row's age cell's
+  `title` says "This server doesn't report tokens per session."
 - **Moves by itself.** The browser reads the 5-minute means with the sidebar's
   `tokenVelocityView()` once per answer whose `tokens` read differently from the last and on one
   shared 30 s tick for the whole board (an answer with the same `tokens` reuses the last reading

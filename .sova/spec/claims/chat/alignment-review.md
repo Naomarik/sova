@@ -97,6 +97,9 @@ approval asked. A diff review's blockers are triaged: the session runs each bloc
 confirm it, sends all accepted fixes in one batch to whoever implemented (a worker, or itself),
 re-runs each check, and closes each blocker with `close_blocker`; a blocker that needs a different
 approach becomes a question and the status goes back to open. There is no automatic re-review.
+With Slim tools on, the tool's description keeps the rule, its two points and the skip record, and
+the how-to-review steps come with the result of `review` state running, for that phase
+(§chat.alignment/slim-tools).
 
 ## §chat.alignment-review/prompt — The reviewer's prompt
 

@@ -1,6 +1,7 @@
 import { describe, test } from "node:test";
 import { expect } from "./testing/expect";
-import { mkdirSync, utimesSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseDefinition } from "../../shared/project-contract";
 import { scratchRoot } from "../test-scratch";
@@ -56,6 +57,37 @@ process.exit(1);
     const m = await runCheck({ def: gone.d, scope, check: gone.c, stepId: "unit", logFile: join(copy, ".data", "m.log"), fresh: true });
     expect(m.proc.code).toBe(127);
     expect(m.proc.out).toMatch("folder nowhere/ isn't in the merged tree");
+  });
+
+  test("no optional git locks: a check's git status leaves the copy's index alone; a check's own env may set them back", async () => {
+    const { copy, scope } = copyWith(`
+import { execFileSync } from "node:child_process";
+console.log("GOL=" + process.env.GIT_OPTIONAL_LOCKS);
+execFileSync("git", ["status", "--porcelain"], { cwd: ".." });
+`);
+    const git = (...a: string[]) => execFileSync("git", ["-c", "user.email=t@t", "-c", "user.name=t", "-c", "commit.gpgsign=false", ...a], { cwd: copy, encoding: "utf8" });
+    writeFileSync(join(copy, ".gitignore"), ".data\n");
+    git("init", "-q");
+    git("add", "-A");
+    git("commit", "-qm", "one");
+    const index = join(copy, ".git", "index");
+    const stale = () => {
+      const past = new Date(Date.now() - 3_600_000 - Math.random() * 1000);
+      utimesSync(join(copy, "pkg", "run.mjs"), past, past); // stat-dirty: a status with optional locks rewrites the index
+      return statSync(index).mtimeMs;
+    };
+    const before = stale();
+    const { d, c } = plan({ cwd: "pkg" });
+    const r = await runCheck({ def: d, scope, check: c, stepId: "unit", logFile: join(copy, ".data", "gol.log"), fresh: true });
+    expect(r.proc.code, r.proc.out).toBe(0);
+    expect(r.proc.out).toMatch("GOL=0");
+    expect(statSync(index).mtimeMs).toBe(before);
+    expect(existsSync(join(copy, ".git", "index.lock"))).toBe(false);
+    // Declared by the check: its own value wins, and then git does refresh the index (the control).
+    const own = plan({ cwd: "pkg", env: { GIT_OPTIONAL_LOCKS: "1" } });
+    const again = await runCheck({ def: own.d, scope, check: own.c, stepId: "unit", logFile: join(copy, ".data", "gol2.log"), fresh: true });
+    expect(again.proc.out).toMatch("GOL=1");
+    expect(statSync(index).mtimeMs === before).toBe(false);
   });
 
 });

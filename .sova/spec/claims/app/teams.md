@@ -306,3 +306,28 @@ started by anything else. Direct instructions (the main chat's `agent_steer`, th
 `team_steer`, Sova's handover instructions; kind `instruction`) never trigger it, and once one is
 delivered nothing it asks for is refused: it lifts the gate for the rest of that turn. A member
 that ends its turn without calling a tool cannot be stopped; that is an accepted limit.
+
+## §app.teams/slim-tools — The agent and team tools with Slim tools on
+
+With Settings → Experimental → Slim tools on (§app.settings-dialog/slim-tools), read at the chat's start or reload,
+a hosted chat's 13 `agent_*` and `team_*` tools become two, `agent_ops` and `team_ops`. Off registers today's tools
+exactly: same names, text, schemas, snippets and guidelines.
+
+- **Two tools, one op each.** Each takes an `op` (the old tool's name without its prefix: `agent_ops` spawn is
+  `agent_spawn`, `team_ops` create is `team_create`) and that tool's fields, and accepts exactly the arguments today's
+  tool accepts (the same checks, then today's schema). `{op: "guide", about}` returns an op's full rules as text. A bad
+  call (an unknown op, a field the op doesn't take, today's refusals) answers with its reason, then that op's guide.
+- **Names the chat reads.** Results name the folded ops, and so does every message Sova sends the chat: a worker's
+  wake, a team's question, report or notice, a returned item, /team's planning message and a playbook run's start
+  message name `agent_ops <op>` and `team_ops <op>`, never a tool the chat doesn't have. Off, every message is
+  today's, the same text. A report's "for more" line and a question's answer line read the same on screen in
+  either form: the transcript takes `[Use agent_ops transcript for more.]` as it takes `[Use agent_transcript for
+  more.]`, a flag that leaves the report's body (§chat.transcript/transcript-items).
+- **On screen.** The transcript and the Timeline mark a folded spawn or team creation as they mark `agent_spawn` and
+  `team_create`, and a folded wait counts as a wait on workers.
+- **A Claude Code chat's replay.** When a Claude Code chat's history is folded into one message
+  (§app.claude-code-provider/continuity), the result of an `agent_ops` wait or transcript op keeps as much as an
+  `agent_wait` or `agent_transcript` result does (a worker's report, at most 48,000 characters), the op read from
+  the call in the same history; any other tool output, other `agent_ops` ops and a result whose call isn't there
+  included, keeps 8,000.
+- **Profiles.** `agent_ops` and `team_ops` are worker tools: a profile without workers has neither.

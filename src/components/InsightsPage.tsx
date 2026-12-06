@@ -1,4 +1,5 @@
 import { createSignal, For, onCleanup, Show, type JSX } from "solid-js";
+import { focusHeadingOnArrival } from "../lib/screen-focus";
 import { Banner, Icon } from "./ui";
 
 /** ms epoch → ISO, for `relativeTime`/`clockTime` and `title` attributes. */
@@ -57,7 +58,7 @@ export function InsightsPage(props: {
   errorTitle: string;
   /** First load in flight: marks the page body busy for assistive tech. */
   busy: boolean;
-  titleRef(el: HTMLHeadingElement): void;
+  titleRef?(el: HTMLHeadingElement): void;
   /** Beside the title (a status chip), wrapping under it when narrow; not part of the h1's name. */
   titleAfter?: JSX.Element;
   /** Before the title, after the back arrow (a project's icon); decorative. */
@@ -70,6 +71,12 @@ export function InsightsPage(props: {
   actions?: JSX.Element;
   children: JSX.Element;
 }) {
+  let titleEl: HTMLHeadingElement | undefined;
+  focusHeadingOnArrival(() => titleEl);
+  const titleRef = (el: HTMLHeadingElement) => {
+    titleEl = el;
+    props.titleRef?.(el);
+  };
   return (
     <>
       <header class={props.class ? `session-head ${props.class}` : "session-head"}>
@@ -81,13 +88,13 @@ export function InsightsPage(props: {
           <Show
             when={props.titleAfter}
             fallback={
-              <h1 class="session-head-title" tabindex="-1" ref={props.titleRef} title={props.titleTip ? props.title : undefined}>
+              <h1 class="session-head-title" tabindex="-1" ref={titleRef} title={props.titleTip ? props.title : undefined}>
                 {props.title}
               </h1>
             }
           >
             <div class="session-head-titleline">
-              <h1 class="session-head-title" tabindex="-1" ref={props.titleRef} title={props.titleTip ? props.title : undefined}>
+              <h1 class="session-head-title" tabindex="-1" ref={titleRef} title={props.titleTip ? props.title : undefined}>
                 {props.title}
               </h1>
               {props.titleAfter}

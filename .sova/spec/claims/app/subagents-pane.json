@@ -292,8 +292,18 @@
       "src/components/SessionPane.tsx",
       "src/App.tsx",
       "src/lib/pane-insight.ts",
-      "src/components/SessionView.tsx"
-    ]
+      "src/components/SessionView.tsx",
+      "src/lib/session-row-actions.ts",
+      "src/components/ProjectsView.tsx",
+      "src/components/ProjectPage.tsx",
+      "src/components/ProjectSessionsTab.tsx",
+      "src/components/SessionBoardRow.tsx"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-03T16:32Z",
+      "source": "pi-session:bbe174f6-0b3d-4dad-9f3d-4f4853cba220#7ecbb1f5"
+    }
   },
   "§app.subagents-pane/tab-strip": {
     "kind": "behavior",
@@ -359,8 +369,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-11-09T22:07Z",
-      "source": "pi-session:ec2cf9b2-17a4-4635-b2f1-e4ed27c9735d#7f215cda"
+      "at": "2026-12-03T16:32Z",
+      "source": "pi-session:bbe174f6-0b3d-4dad-9f3d-4f4853cba220#7ecbb1f5"
     }
   },
   "§app.subagents-pane/time-spent": {

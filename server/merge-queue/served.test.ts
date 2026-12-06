@@ -5,9 +5,10 @@ import { describe, test } from "node:test";
 import { recordGoAhead } from "../../pi-config/extensions/worktrees/landing.ts";
 import { definitionAt } from "../project-services/deploy-recipe";
 import { checksOf } from "./checks";
+import type { ProjectDef } from "../../shared/project-contract";
 import { ingestOnce } from "./ingest";
 import { recordedRoots } from "./routes";
-import { NOT_SERVED, ServedRule } from "./served";
+import { checksRunTests, NOT_SERVED, ServedRule } from "./served";
 import { makeKit, makeRepo, type Repo, sh } from "./testing/queue-kit";
 import { ingestDepsFor } from "./wire";
 import { passingTypedCheck } from "./testing/typed-stub";
@@ -189,4 +190,17 @@ describe("b2: typed go-aheads reach only repos the merge queue serves", () => {
       await k.done();
     }
   });
+});
+
+test("al_1 q1: the queue's checks run tests only with a test check, as broken-check reads one (its command holds the project's whole test command)", () => {
+  const c = (id: string, run: string[], optional?: true) => ({ id, label: id, run, timeout: 60, rerun: false, requires: [], ...(optional ? { optional } : {}) });
+  const def = (merge: unknown, test: string[] | null = ["pnpm", "test"]) => ({ version: 1, ...(test ? { test: { run: test } } : {}), ...(merge === undefined ? {} : { merge: { checks: merge } }) }) as unknown as ProjectDef;
+  assert.equal(checksRunTests(def([c("unit", ["nice", "pnpm", "test", "--fast"])])), true, "the test command inside a wrapper, with flags after it");
+  assert.equal(checksRunTests(def(undefined)), true, "no merge list: the queue runs the test command itself");
+  assert.equal(checksRunTests(def([c("build", ["pnpm", "build"]), c("typecheck", ["pnpm", "run", "typecheck"])])), false, "builds and typechecks only: the hold stays");
+  assert.equal(checksRunTests(def([c("unit", ["pnpm", "test"], true)])), false, "an optional test check runs only when picked");
+  assert.equal(checksRunTests(def([c("unit", ["pnpm", "test:int"])])), false, "a different command is no test check");
+  assert.equal(checksRunTests(def([c("unit", ["pnpm", "test"])], null)), false, "no test command: no test check");
+  assert.equal(checksRunTests(def("none")), false);
+  assert.equal(checksRunTests(null), false);
 });

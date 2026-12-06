@@ -30,9 +30,15 @@ export const TOOL_RUN_KINDS: readonly ToolRunKind[] = ["tool", "worker-wait"];
 /** Tools that wait on the calling session's own workers, by their name without a server prefix. */
 export const WORKER_WAIT_TOOLS: ReadonlySet<string> = new Set(["agent_wait"]);
 
-/** A call's kind by its tool's name: a wait on workers, or any other tool. */
-export const toolRunKindOf = (toolName: string | undefined): ToolRunKind =>
-  toolName !== undefined && WORKER_WAIT_TOOLS.has(toolName.split("__").pop()!.toLowerCase()) ? "worker-wait" : "tool";
+/** The Slim tools setting's folded agent tool (pi-config/extensions/subagents/slim.ts FOLD_AGENT_TOOL): its `wait` op waits too. */
+const FOLDED_WAIT = { tool: "agent_ops", op: "wait" } as const;
+
+/** A call's kind by its tool's name (and, for a folded call, its `op` argument): a wait on workers, or any other tool. */
+export const toolRunKindOf = (toolName: string | undefined, op?: string): ToolRunKind => {
+  const bare = toolName?.split("__").pop()!.toLowerCase();
+  if (bare !== undefined && WORKER_WAIT_TOOLS.has(bare)) return "worker-wait";
+  return bare === FOLDED_WAIT.tool && op === FOLDED_WAIT.op ? "worker-wait" : "tool";
+};
 
 export interface ToolRunRecord {
   v: 1;
@@ -196,11 +202,11 @@ export class ToolRunTimer {
     return this.open.size;
   }
 
-  start(callId: string, toolName: string | undefined): void {
+  start(callId: string, toolName: string | undefined, op?: string): void {
     if (!callId || this.open.has(callId)) return;
     try {
       // Who it names is taken now: a rebind may change the session before the call ends.
-      this.open.set(callId, { start: this.now(), kind: toolRunKindOf(toolName), ...(toolName ? { tool: toolName } : {}), who: this.sink.who() });
+      this.open.set(callId, { start: this.now(), kind: toolRunKindOf(toolName, op), ...(toolName ? { tool: toolName } : {}), who: this.sink.who() });
     } catch (err) {
       console.error("[chat] tool run record failed", err);
     }

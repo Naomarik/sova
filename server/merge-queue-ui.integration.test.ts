@@ -291,7 +291,7 @@ interface Opened {
 }
 
 /** Sova at `width` on `hash`, every request answered: the session, its worktrees, the project, its queue. */
-async function open(width: number, hash: string, o: { rows?: SessionWorktreeInfo[]; view?: MergeQueueView; cards?: MergeCard[]; items?: unknown[]; sessions?: SessionSummary[]; setup?: () => SetupStatus } = {}): Promise<Opened> {
+async function open(width: number, hash: string, o: { rows?: SessionWorktreeInfo[]; view?: MergeQueueView; cards?: MergeCard[]; items?: unknown[]; sessions?: SessionSummary[]; home?: string; setup?: () => SetupStatus } = {}): Promise<Opened> {
   const phone = width < 768;
   // Reduced motion: a screenshot shows each screen's end state, never a fade half-way.
   const ctx = await browser.newContext({ viewport: { width, height: 900 }, hasTouch: phone, isMobile: phone, reducedMotion: "reduce" });
@@ -338,6 +338,7 @@ async function open(width: number, hash: string, o: { rows?: SessionWorktreeInfo
       return route.fulfill(json(ok(verb, { entry: entry({}) })));
     }
     if (p === "/api/sessions") return route.fulfill(json(o.sessions ?? [SESSION, CODING, CODING_B]));
+    if (p === "/api/sessions/dir") return o.home ? route.fulfill(json({ sessionsDir: `${o.home}/.pi/agent/sessions`, home: o.home })) : route.fulfill(json({ error: "no home" }, 500));
     if (p === "/api/diff/summary" || p === "/api/diff/patch") {
       diffs.push({ kind: p.endsWith("summary") ? "summary" : "patch", query: url.searchParams });
       return route.fulfill(json(p.endsWith("summary") ? { ...DIFF_SUMMARY, scope: Object.fromEntries(url.searchParams) } : { path: url.searchParams.get("file"), status: "M", patch: DIFF_PATCH, base: DIFF_SUMMARY.base, head: DIFF_SUMMARY.head }));
@@ -788,9 +789,8 @@ for (const width of [1280, 390]) {
         wt("feat/done", { status: "merged", merge: { target: "feat/parent", sha: sha("e"), how: "tool", at: T0 }, place: { label: "sova", root: ROOT_DIR, target: "master" } }),
         wt("feat/plain", { mergeProject: undefined, place: { label: "~/code/a-repository-off-the-projects-list-with-a-long-name", root: "/w/code/x", target: "trunk" } }),
       ];
-      // A session under a real home, so paths are written from it (the app infers $HOME from its first listed session).
-      const homed = { ...SESSION, id: "s-home", path: "/home/u/.pi/agent/sessions/s-home.jsonl", title: "Homed", lastActiveAt: iso(1) } as SessionSummary;
-      const o = await open(width, `#/s/${encodeURIComponent(PATH)}`, { rows, sessions: [homed, SESSION] });
+      // The server reports a real home, so paths are written from it (the app asks GET /api/sessions/dir at startup).
+      const o = await open(width, `#/s/${encodeURIComponent(PATH)}`, { rows, sessions: [SESSION], home: "/home/u" });
       const { page } = o;
       const hash = await page.evaluate(() => location.hash);
       // What bubbles past the line (a clickable row or card above it would act on it), and what Copy Folder hands the clipboard.
@@ -1123,8 +1123,8 @@ for (const width of [1280, 390]) {
       assert.equal(lastCall(o, "merge.add").body.commit, sha("7"), "the run's reviewed tip is pinned");
       // A coding row Ready to land: Land on the row queues its worktree at the head it read; its ⋯ has no Merge Branch.
       const cart = page.locator(".psess-row", { hasText: "Fix the cart" });
-      await cart.getByText("Ready to land").waitFor();
-      await cart.getByRole("button", { name: "More for Fix the cart" }).click();
+      await cart.getByText("Ready to land", { exact: true }).waitFor();
+      await cart.getByRole("button", { name: /^Actions for .Fix the cart.$/ }).click();
       await page.getByRole("menuitem", { name: /^Remove Worktree/ }).waitFor();
       assert.equal(await page.getByRole("menuitem", { name: /^Merge Branch/ }).count(), 0);
       await page.keyboard.press("Escape");
@@ -1171,7 +1171,7 @@ for (const width of [1280, 390]) {
       await chip.waitFor();
       const chipGreen = await green(chip, "color");
       assert.equal(await green(cart.locator(".branch-pop-dot"), "backgroundColor"), chipGreen, "the dot is the chip's green");
-      assert.equal(await green(cart.getByText("Ready to land"), "color"), chipGreen, "the words are the chip's green");
+      assert.equal(await green(cart.getByText("Ready to land", { exact: true }), "color"), chipGreen, "the words are the chip's green");
       // The Worktrees window's own row: the chip, its size and age, what the branch does, Review Changes, Land.
       const row = card.locator('.wt-queue-row[data-branch="sova/fix-cart"]');
       assert.match(await words(row), /2 commits · \+12 −3 · /);
@@ -1302,7 +1302,7 @@ for (const width of [1280, 390]) {
       await until("the queue read", () => p.calls.some((c) => c.verb === "merge.status"));
       assert.equal(await cart.getByRole("button", { name: /^Land / }).count(), 0);
       assert.doesNotMatch(await words(cart), /Ready to land/);
-      await cart.getByRole("button", { name: "More for Fix the cart" }).click();
+      await cart.getByRole("button", { name: /^Actions for .Fix the cart.$/ }).click();
       assert.equal(await p.page.getByRole("menuitem", { name: "Merge Branch: sova/fix-cart into master" }).count(), 1);
       await p.ctx.close();
     });
@@ -1319,7 +1319,7 @@ for (const width of [1280, 390]) {
       await until("the run's Merge Branch", () => o.calls.some((c) => c.verb === "runtime.merge"));
       const cart = page.locator(".psess-row", { hasText: "Fix the cart" });
       assert.equal(await cart.getByRole("button", { name: /^Land / }).count(), 0, "no Land where the queue isn't set up");
-      await cart.getByRole("button", { name: "More for Fix the cart" }).click();
+      await cart.getByRole("button", { name: /^Actions for .Fix the cart.$/ }).click();
       await page.getByRole("menuitem", { name: "Merge Branch: sova/fix-cart into master" }).click();
       await until("the row's Merge Branch", () => o.calls.some((c) => c.verb === "worktrees.merge"));
       assert.equal(o.calls.filter((c) => c.verb === "merge.add").length, 0);
@@ -1534,7 +1534,7 @@ for (const width of [1280, 390]) {
       await page.getByRole("button", { name: "Land sova/project-verbs" }).first().waitFor({ timeout: 20_000 });
       const cart = page.locator(".psess-row", { hasText: "Fix the cart" });
       await cart.getByRole("button", { name: "Land sova/fix-cart" }).waitFor();
-      await cart.getByRole("button", { name: "More for Fix the cart" }).click();
+      await cart.getByRole("button", { name: /^Actions for .Fix the cart.$/ }).click();
       await page.getByRole("menuitem", { name: /^Remove Worktree/ }).waitFor();
       assert.equal(await page.getByRole("menuitem", { name: /^Merge Branch/ }).count(), 0);
       await page.keyboard.press("Escape");
@@ -2000,6 +2000,59 @@ for (const width of [1280, 390]) {
       await noSideScroll(page);
       await page.keyboard.press("Escape");
       await until("the modal closed", async () => (await page.getByRole("dialog", { name: "Worktrees" }).count()) === 0);
+      await o.ctx.close();
+    });
+  });
+}
+
+// ---- Session details beside a project's Sessions tab (al_3 q3): as beside the Agents board ------------------------
+
+for (const width of [1920, 1280, 390]) {
+  describe(`${width}px: Session details beside a project's Sessions tab`, () => {
+    test("a row's Session details opens the pane beside the page, a column from 1280px; another tab closes it, and back finds it closed", async () => {
+      const o = await open(width, `#/projects/${PID}`, { view: viewOf({ waiting: [] }), sessions: [SESSION, codingReady(true), CODING_B] });
+      const { page } = o;
+      const cart = page.locator(".psess-row", { hasText: "Fix the cart" });
+      const info = cart.getByRole("button", { name: /^Session details of .Fix the cart.$/ });
+      const pane = page.locator("#session-pane");
+      // The row's info button; under 720px, where a row has none, its ⋯ menu's Session Details.
+      const wide = width >= 720;
+      const openDetails = async () => {
+        if (wide) return info.click({ timeout: 20_000 });
+        await cart.locator("button.board-more").click({ timeout: 20_000 });
+        await page.getByRole("menuitem", { name: /^Session details of .Fix the cart.$/ }).click();
+      };
+      await openDetails();
+      await pane.waitFor();
+      assert.equal(await pane.getAttribute("data-time-session"), "/w/sessions/c1.jsonl", "the pane is that row's session");
+      // Beside the pane the list has its own width left: at 1280px under 720px, so its rows stack and keep the button in
+      // the ⋯ menu only, as the board's do; at 1920px the button stays and says its pane is open.
+      if (width >= 1920) assert.equal(await info.getAttribute("aria-expanded"), "true", "the row's button says its pane is open");
+      if (width === 1280) assert.equal(await info.count(), 0, "a stacked row beside the pane keeps Session details in its menu");
+      if (width >= 1280) {
+        // A column of its own: the page and its list beside it, never under it; the list reflows by its own width.
+        const main = await box(page.locator(".app-main"));
+        const aside = await box(pane);
+        const list = await box(page.locator(".psess").first());
+        assert.ok(main.x + main.width <= aside.x + 1, `the page ends where the pane starts: ${main.x + main.width} vs ${aside.x}`);
+        assert.ok(list.x + list.width <= aside.x + 1, "the list stays beside the pane");
+        await noSideScroll(page);
+      }
+      await shot(page, `${width}-project-session-details`);
+      // Its close button closes it, and focus goes back to the row's button.
+      await pane.getByRole("button", { name: /^Close session detail/i }).click();
+      await pane.waitFor({ state: "detached" });
+      if (wide) await until("focus back on the row's button", () => info.evaluate((el) => el === document.activeElement));
+      // Opened again, then another tab of the project: it closes, and coming back to Sessions finds it closed.
+      await openDetails();
+      await pane.waitFor();
+      await page.evaluate((pid) => (location.hash = `#/projects/${pid}/backlog`), PID);
+      await pane.waitFor({ state: "detached" });
+      await page.evaluate((pid) => (location.hash = `#/projects/${pid}`), PID);
+      await cart.waitFor();
+      await page.waitForTimeout(300);
+      assert.equal(await pane.count(), 0, "back on Sessions, the pane stays closed");
+      if (wide) assert.equal(await info.getAttribute("aria-expanded"), "false");
       await o.ctx.close();
     });
   });

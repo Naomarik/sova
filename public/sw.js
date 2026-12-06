@@ -1,9 +1,15 @@
 // sova service worker: offline app shell + runtime cache for static files, and phone
 // notifications (Web Push: server/push.ts sends, this shows).
-// Hand-rolled, no build step. Bump CACHE to drop every cached response on the next activate.
+// Hand-rolled, no bundler: the build only replaces the stamp below (scripts/sw-stamp.ts). Bump
+// CACHE's version to drop every cached response on the next activate; the stamp does it by itself
+// when the build's files change, so a release installs this worker again and re-seeds them.
 // Only this app's own `sova-` caches are deleted; anything else on the origin is left alone.
 // v3: v2 stored peers' /peer/ answers, so a browser that ran it holds stale peer data.
-const CACHE = "sova-v3";
+// v4: lazily loaded screens are separate chunks, seeded from assets/sova-chunks.json at install.
+// The placeholder is exactly what the build replaces, and valid JS read as it is: the cache is then
+// named for the unstamped file, which no build ever serves.
+const BUILD_STAMP = "__SOVA_BUILD_STAMP__";
+const CACHE = `sova-v4-${BUILD_STAMP}`;
 
 // Live data is never cached: REST under /api, WebSockets under /ws*, and everything a peer
 // answers through this host (/peer/<id>/api, /peer/<id>/ws). Nor is anything an
@@ -18,8 +24,11 @@ const isPassthrough = (url) =>
   url.pathname.startsWith("/design/");
 
 self.addEventListener("install", (event) => {
-  // Seed the shell and the hashed bundles it references: the first page load happens
-  // before this worker controls the page, so runtime caching alone would miss them.
+  // Seed the shell, the hashed bundles it references, and every other client chunk the build
+  // emitted (assets/sova-chunks.json): the first page load happens before this worker controls the
+  // page, and a screen loaded on demand later must still open offline after an update. The build
+  // stamps this file with that list's digest, so install runs when the list changed, not on every
+  // load: reading it here is never a repeat of a list this worker already seeded.
   event.waitUntil(
     (async () => {
       const cache = await caches.open(CACHE);
@@ -29,7 +38,17 @@ self.addEventListener("install", (event) => {
         const html = await res.clone().text();
         await cache.put("/", res);
         const assets = [...html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map((m) => m[1]);
-        await cache.addAll(assets);
+        let lazy = [];
+        try {
+          const list = await fetch("/assets/sova-chunks.json", { cache: "no-cache" });
+          if (list.ok) {
+            const body = await list.json();
+            if (Array.isArray(body && body.chunks)) lazy = body.chunks.filter((p) => typeof p === "string" && p.startsWith("/assets/"));
+          }
+        } catch {
+          // No list: the shell and the bundles the HTML names still install.
+        }
+        await cache.addAll([...new Set([...assets, ...lazy])]);
       } catch {
         // Offline during install: runtime caching fills in later.
       }

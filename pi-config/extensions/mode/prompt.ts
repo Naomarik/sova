@@ -7,11 +7,15 @@ import { routeAll, usable, type ProfileRoute, type SlotRoute } from "./routing.t
 import { CREATE_INSTRUCTIONS } from "./create/guide.ts";
 import { orchestrates, type Mode, type ModeState } from "./state.ts";
 import { WORKER_MODES_CAP, type ProjectModeRef, type ProjectModeSnapshot } from "./project-format.ts";
+import { foldToolNames, type SlimTools } from "./slim-tools.ts";
 
 /** Before any probe: every profile on its primary, unverified. What a fresh Delegate session starts from. */
 export const DEFAULT_ROUTES: readonly ProfileRoute[] = routeAll(delegateDefaults(), {}, () => null);
 
 const spawnArgs = (choice: WorkerChoice): string => `backend "${choice.backend}", model "${choice.model}", effort "${choice.effort}"`;
+
+/** A routed slot's words when it has no fallback (the `fold` delegate block shortens them). */
+const NO_FALLBACK = "; no fallback — if it fails, ask the user";
 
 /**
  * What follows "→" for one routed slot: the exact worker to spawn and its retry, the disclosed
@@ -22,7 +26,7 @@ function routeTarget(route: SlotRoute, work: string): string {
 		// Only a fallback that can run is offered for the retry; one that can't is named with its
 		// reason, so a failed primary leads to asking, never to a retry that is known to fail.
 		const fallback = !route.fallback
-			? "; no fallback — if it fails, ask the user"
+			? NO_FALLBACK
 			: usable(route.fallback)
 				? `; fallback ${spawnArgs(route.fallback.choice)}`
 				: `; its configured fallback (${spawnArgs(route.fallback.choice)}) can't run — ${route.fallback.reason} — so if the primary fails, ask the user`;
@@ -43,6 +47,8 @@ function profileLine(route: ProfileRoute): string {
 
 /** Delegate's sentence on team members' kinds, and the Off variant that replaces it (both built from these, so the replace can't miss). */
 const TEAM_KINDS = "Name a kind for every team member (kind: planning, investigation, routine or complex), picked by these same rules: Sova runs it on that kind's model above, or its fallback, and tells its Planning & specs and Investigation members not to edit; name a member model only when the user gave one. ";
+/** The Slim tools `fold` variant: how Sova runs each kind is team_ops create's rules (its guide op), said there. */
+const TEAM_KINDS_FOLD = "Name a kind for every team member (planning, investigation, routine or complex), picked by these same rules; name a member model only when the user gave one. ";
 const TEAM_KINDS_OFF = "A team member's kind (kind: planning, investigation, routine or complex) is optional here: no profile routes it, so give each member the model you chose for its work, or it runs on yours. ";
 
 const DELEGATE_INSTRUCTIONS = `# Mode: delegate
@@ -69,7 +75,9 @@ const DELEGATE_OFF_KINDS = `Work kinds — no subagent profile routes them, so c
 ${DELEGATE_PROFILES.map((profile) => `- ${DELEGATE_PROFILE_INFO[profile].label} (${DELEGATE_PROFILE_INFO[profile].description.charAt(0).toLowerCase()}${DELEGATE_PROFILE_INFO[profile].description.slice(1)})`).join("\n")}`;
 
 /** The delegate block. No routes (the chat has no helper profile) names the kinds and lets the agent pick. */
-export function buildDelegatePrompt(routes: readonly ProfileRoute[]): string {
+export function buildDelegatePrompt(routes: readonly ProfileRoute[], slim: SlimTools = "off"): string {
+	// fold: a profile with no fallback says only that (the retry rule asks the user), and team kinds as TEAM_KINDS_FOLD.
+	if (slim === "fold" && routes.length > 0) return buildDelegatePrompt(routes).replace(TEAM_KINDS, TEAM_KINDS_FOLD).replaceAll(`${NO_FALLBACK}.\n`, "; no fallback.\n");
 	if (routes.length === 0)
 		return DELEGATE_INSTRUCTIONS.replace("routed by the profiles below", "choosing a fitting worker for each")
 			.replace("Profiles — pass the backend, model and effort exactly as written:\n{PROFILES}", DELEGATE_OFF_KINDS)
@@ -94,9 +102,17 @@ export const PLANNER_VISUALS_PARAGRAPH = `Drawings: where a picture explains fas
  * here, once. `visuals` (the chat's, fixed at its start): the file schema carries `visual`, and the
  * worker's prompt gets the drawing paragraph, so the import brings the drawings with it.
  */
-export function buildDelegateAlignBridge(visuals = false): string {
+export function buildDelegateAlignBridge(visuals = false, slim: SlimTools = "off"): string {
 	const draw = visuals ? ` Visuals are on: also copy this paragraph word for word into its prompt:\n\n${PLANNER_VISUALS_PARAGRAPH}` : "";
-	return `The align minor mode is on and takes precedence over delegation, for change requests only. ${ALIGN_TRIGGER_SHARED} Any other prompt is answered (or delegated) as the delegate block says, with no planning worker for an alignment. On a change request, mark the run (align {op: "change_request"}) and spawn at most one non-editing Planning & specs worker to investigate (never the Investigation profile: it is design work). When a lighter worker (an Investigation worker you sent on a bug report or a question) already investigated the same matter and the user then asks for the change, put the root cause it found in the planning worker's prompt, so it starts from it rather than investigating again from nothing. Workers have no align tool: tell the planning worker that its one permitted write is the alignment JSON (${alignFileSchema(visuals)}), in this chat's shared folder, outside the repository, at a name you give in its prompt (e.g. $SOVA_SHARED_DIR/align-<topic>-<n>.json: every worker has SOVA_SHARED_DIR set, and agent_spawn's result names the folder; never /tmp, which a sandboxed worker can't share), and to report the absolute path it wrote; then import it with align {op: "import", path: that absolute path} — never relay or retype its plan. In a remote session (tools on a target) import is refused: have the worker put the JSON in its report and pass its fields to align create. Spawn no implementation worker until the user has confirmed and the alignment's status is implementing, and give implementation workers the decided questions (align get). When the align instructions, or a later note, carry a "Writing style" paragraph, copy the one in effect word for word into the planning worker's prompt, so the JSON it writes follows it.${draw}`;
+	// A Slim tools form says when an alignment opens once, in the align block, instead of here too.
+	const trigger = slim === "off" ? ` ${ALIGN_TRIGGER_SHARED}` : " The align block says which prompts those are.";
+	// fold: the same steps in fewer words; a remote session's import refusal says to use create with the file's fields.
+	// The hand-off keeps today's words where cutting them made the chat dig before it spawned: the shared folder every
+	// worker has, and that the planning worker does the investigating. It also says outright that the chat does no
+	// searching of its own before the spawn: the delegate block's self-contained prompts otherwise sent it digging.
+	if (slim === "fold")
+		return `The align minor mode is on and takes precedence over delegation, for change requests only.${trigger} Any other prompt is answered (or delegated) as the delegate block says, with no planning worker for an alignment. On a change request, mark the run (align {op: "change_request"}) and spawn at most one non-editing Planning & specs worker to investigate (never the Investigation profile: it is design work). The planning worker does the code reading: start it right after marking the run, with no searching of your own, and give it the user's ask and what you already know instead of file paths. When a lighter worker (an Investigation worker you sent on a bug report or a question) already investigated the same matter and the user then asks for the change, put the root cause it found in the planning worker's prompt, so it starts from it rather than investigating again from nothing. Workers have no align tool: tell the planning worker that its one permitted write is the alignment JSON (${alignFileSchema(visuals)}), in this chat's shared folder, outside the repository, at a name you give in its prompt (e.g. $SOVA_SHARED_DIR/align-<topic>-<n>.json: every worker has SOVA_SHARED_DIR set, and agent_ops spawn's result names the folder; never /tmp, which a sandboxed worker can't share), and to report the absolute path it wrote; then import it with align {op: "import", path: that absolute path} — never relay or retype its plan. Give implementation workers the decided questions (align get). When the align instructions, or a later note, carry a "Writing style" paragraph, copy the one in effect word for word into the planning worker's prompt, so the JSON it writes follows it.${draw}`;
+	return `The align minor mode is on and takes precedence over delegation, for change requests only.${trigger} Any other prompt is answered (or delegated) as the delegate block says, with no planning worker for an alignment. On a change request, mark the run (align {op: "change_request"}) and spawn at most one non-editing Planning & specs worker to investigate (never the Investigation profile: it is design work). When a lighter worker (an Investigation worker you sent on a bug report or a question) already investigated the same matter and the user then asks for the change, put the root cause it found in the planning worker's prompt, so it starts from it rather than investigating again from nothing. Workers have no align tool: tell the planning worker that its one permitted write is the alignment JSON (${alignFileSchema(visuals)}), in this chat's shared folder, outside the repository, at a name you give in its prompt (e.g. $SOVA_SHARED_DIR/align-<topic>-<n>.json: every worker has SOVA_SHARED_DIR set, and agent_spawn's result names the folder; never /tmp, which a sandboxed worker can't share), and to report the absolute path it wrote; then import it with align {op: "import", path: that absolute path} — never relay or retype its plan. In a remote session (tools on a target) import is refused: have the worker put the JSON in its report and pass its fields to align create. Spawn no implementation worker until the user has confirmed and the alignment's status is implementing, and give implementation workers the decided questions (align get). When the align instructions, or a later note, carry a "Writing style" paragraph, copy the one in effect word for word into the planning worker's prompt, so the JSON it writes follows it.${draw}`;
 }
 
 /** The bridge in a chat without Visuals. */
@@ -107,9 +123,10 @@ export const DELEGATE_ALIGN_BRIDGE = buildDelegateAlignBridge();
  * mode: the writing goes to that one worker, the checking and promoting stay with the session. With
  * no writer there is no paragraph, and the session writes the spec itself.
  */
-export function buildSpecWriterPrompt(route: SlotRoute): string {
+export function buildSpecWriterPrompt(route: SlotRoute, slim: SlimTools = "off"): string {
+	// fold: with no fallback the route already says to ask the user if it fails, so the retry rule isn't said again.
 	const retry =
-		route.via === "primary"
+		route.via === "primary" && !(slim === "fold" && !route.fallback)
 			? " If its spawn fails because its model is unavailable, retry once with the fallback only if one is listed above, and say so; otherwise ask the user which model to use — never substitute one of your own."
 			: "";
 	return `Spec writer: draft claims and evidence records are written by one worker, spawned with agent_spawn on exactly this backend, model and effort → ${routeTarget(route, "handing off spec writing")} Give it the relevant spec passages quoted literally, the files the task changed, and the verification you did. It writes only under \`.sova/spec/drafts/\`, never current \`claims/\` or \`manifest.json\`; you check its draft, run the checks and the census, and record a note per promise; the landing makes it official.${retry}`;
@@ -132,17 +149,21 @@ export function composePrompt(
 	align?: AlignPromptOptions,
 	/** The head's project mode blocks (their saved copies' text), in turn-on order: after every built-in. */
 	projectBlocks: readonly string[] = [],
+	/** The chat's Slim tools form (slim-tools.ts), fixed at its start: `off` is today's section, byte for byte. */
+	slim: SlimTools = "off",
 ): string | undefined {
 	const blocks: string[] = [];
 	if (orchestrates(state.mode)) {
-		const delegate = buildDelegatePrompt(routes);
-		blocks.push(state.minorModes.includes("align") ? `${delegate}\n\n${buildDelegateAlignBridge(align?.visuals === true)}` : delegate);
+		const delegate = buildDelegatePrompt(routes, slim);
+		blocks.push(state.minorModes.includes("align") ? `${delegate}\n\n${buildDelegateAlignBridge(align?.visuals === true, slim)}` : delegate);
 	}
 	// Create's own block follows Delegate's, whole, and changes none of it.
 	if (state.mode === "create") blocks.push(CREATE_INSTRUCTIONS);
-	for (const minor of promptedMinorModes(headMinors)) blocks.push(minorBlock(minor, writer, false, align));
+	for (const minor of promptedMinorModes(headMinors)) blocks.push(minorBlock(minor, writer, false, align, slim));
 	blocks.push(...projectBlocks);
-	return blocks.length > 0 ? blocks.join("\n\n") : undefined;
+	if (blocks.length === 0) return undefined;
+	// The fold form's chat has agent_ops / team_ops in place of the agent_* / team_* tools: the section names those.
+	return slim === "fold" ? foldToolNames(blocks.join("\n\n")) : blocks.join("\n\n");
 }
 
 /**
@@ -208,10 +229,10 @@ export function workerProjectModes(builtIn: number, snapshots: readonly ProjectM
 }
 
 /** One minor mode's block exactly as the prompt carries it: spec gains the writer paragraph while a writer is set, align its style and Visuals. */
-function minorBlock(minor: MinorMode, writer: SlotRoute | null, worker = false, align?: AlignPromptOptions): string {
+function minorBlock(minor: MinorMode, writer: SlotRoute | null, worker = false, align?: AlignPromptOptions, slim: SlimTools = "off"): string {
 	if (worker) return buildWorkerMinorPrompt(minor);
-	const block = buildMinorPrompt(minor, align);
-	return minor === "spec" && writer ? `${block}\n\n${buildSpecWriterPrompt(writer)}` : block;
+	const block = buildMinorPrompt(minor, align, slim);
+	return minor === "spec" && writer ? `${block}\n\n${buildSpecWriterPrompt(writer, slim)}` : block;
 }
 
 /**
@@ -232,6 +253,8 @@ export function buildModeNote(
 	writer: SlotRoute | null = null,
 	worker = false,
 	align?: AlignPromptOptions,
+	/** The chat's Slim tools form: a block this note carries is built in it, as the head's would be. */
+	slim: SlimTools = "off",
 ): { text: string; guides: MinorMode[] } | undefined {
 	const where = (minor: MinorMode) => (known.head.includes(minor) ? "in your system prompt" : "given earlier in this conversation");
 	const parts: string[] = [];
@@ -248,11 +271,12 @@ export function buildModeNote(
 				parts.push(`Mode change: the user turned the ${minor} minor mode back on. Its instructions (the "# Minor mode: ${minor}" block ${where(minor)}) apply again from now on.`);
 			} else {
 				guides.push(minor);
-				parts.push(`Mode change: the user turned the ${minor} minor mode on. Its instructions follow and apply from now on, as if they were part of your system prompt.\n\n${minorBlock(minor, writer, worker, align)}`);
+				parts.push(`Mode change: the user turned the ${minor} minor mode on. Its instructions follow and apply from now on, as if they were part of your system prompt.\n\n${minorBlock(minor, writer, worker, align, slim)}`);
 			}
 		}
 	}
-	return parts.length > 0 ? { text: parts.join("\n\n"), guides } : undefined;
+	if (parts.length === 0) return undefined;
+	return { text: slim === "fold" ? foldToolNames(parts.join("\n\n")) : parts.join("\n\n"), guides };
 }
 
 /**

@@ -404,7 +404,9 @@ user row.
   midnight on {host}. At once never goes Unlimited: it's what stops a burst."), then the pace in
   one line. **Edit Limits** turns
   the cells into fields, each allowance with an `∞` toggle ("Unlimited", pressed or not) that
-  disables its field (a blank field is never Unlimited), the at-once limits without one, and the
+  disables its field (a blank field is never Unlimited): a 44px square button, the one Settings →
+  Overseer's pairing note limit uses (§app.settings-dialog/overseer), pressed in the accent tint
+  with an accent edge, the at-once limits without one, and the
   pace selects; one form, **Save Limits** (one PATCH; saved, the table is read-only again),
   **Reset Limits** (the defaults, into the form, unsaved) and **Cancel** (the saved values back,
   read-only), with the first problem under it before anything is sent. Under 560px of pane width
@@ -1131,24 +1133,26 @@ project started (the overseer's and the operator's, §app.project-overseer/codin
 the heading "Coding sessions", "Sorted by what needs you first." and what the quiet mark means,
 with **New Coding Session** (primary) at its right, as one full-width list in groups, each with its
 name and count beside it, in this order, an empty group left out; a session lists in the first
-that holds:
+that holds of Needs you, Working, Ready to land, Landed and Old, else in Idle:
 
 - **Needs you** ("{n} waiting on you"): by the sidebar's own Needs-you rule
   (§app.session-list/needs-you), so it matches the sidebar; its name and count in the home
   page's needs-you amber (warn), a subtle tint, never a filled band;
 - **Working** ("{n} sessions"): its turn runs or its workers do;
-- **Ready to land**: one of its branches is ready to land, in line, checking or stuck in the queue;
+- **Ready to land**: one of its branches is ready to land, in line, checking or stuck in the queue,
+  or its chat marked it done and one named thing still holds it (Marked done · can't land yet, or
+  Marked done · checking its docs, §chat.worktrees/marked-held);
   in a project the queue doesn't serve (not set up, or switched off) this group is **Done**: a
   branch its chat marked done (§chat.worktrees/ready-to-land), reading "Done", never "Ready to land",
   with no Land;
-  its count says how many are each, each session counted once by its best ("1 ready · 1 stuck");
-  within it, ready first, then checking, in line by place, stuck;
+  its count says how many are each, each session counted once by its best ("1 ready · 1 stuck",
+  "1 can't land yet"); within it, ready first, then checking, in line by place, stuck, held;
+- **Idle** ("{n} sessions"): the rest;
+- **Old** ("{n} idle for 7 days or more"): no activity for 7 days or more;
 - **Landed** ("{n} sessions"): it has branches and every one landed; closed when the page opens,
   as one line "Latest: {title} · landed {time}, and {n} more" with **Show Landed**, which opens it
   (the chevron beside its name closes it again); open, it lists the first 50, then **Show {n}
-  More**;
-- **Old** ("{n} idle for 7 days or more"): no activity for 7 days or more;
-- **Idle** ("{n} sessions"): the rest.
+  More**.
 
 Within a group the last active comes first. A row's facts come from the project's two reads
 (§app.project-overseer/coding-worktrees, **Read in two steps**) joined, by session, with the
@@ -1162,19 +1166,28 @@ it is never Ready to land and shows no Land. A row changes group only when a fre
 places it; the refresh rule holds as before (an open **⋯** menu stays open, scroll and focus are
 kept).
 
-**A row.** The title is a plain bold link to its session (on this host; never underlined, the row
-tinting on hover; a remote row's title is plain text). On it:
+**A row.** It is the Agents board's row (§app.insights/team-cards), one shared row. The title is a
+plain bold link to its session (on this host; never underlined, the row tinting on hover; a
+remote row's title is plain text), with the board's title glyph before it in the title line
+(§app.insights/team-cards, **Title glyph**: the session's context arc and its open questions'
+number, the open view's live fill winning over the list's reading; an empty slot with neither,
+and on a Landed row). After the title, said only to a screen reader, its state word: the board's
+word for it, except that in Ready to land (**Done** in a project the queue doesn't serve), Old and
+Landed, and wherever this tab groups the session differently from the board, it is this tab's
+group name. On it:
 
-- under the title, its one-line summary (the session list's summary line; "No summary yet" when it
-  has none, none on a landed row), then "Started by the overseer" only when the overseer started
-  it, or "Project verbs playbook run" for one; a row run in the project root says "In the project
-  root: {reason}";
-- its age: while it works, the live dot and its tokens a minute ("1.3k tok/min", as the agents feed
-  reads it, §app.insights/session-token-rate); otherwise "active {time}" (its last activity, not its
-  start), under it "started today" or "{n}d old · {date}"; a finished (Landed) row says
-  "started {date}" over "{n}d old", or "started today" alone; a
-  session idle 7 days or more, not landed, carries the quiet mark, titled "No activity for 7 days or
-  more";
+- under the title, on a Needs you row the reason it needs you, in one line, as the board words it;
+  on any other row, a Landed one included, its one-line summary (the session list's summary line;
+  "No summary yet" when it has none; none while Settings' Summary line is off,
+  §app.settings-dialog/general, as on the board); then a third line, as the board's where line but without the
+  project's own name: "Started by the overseer" only when the overseer started it, or "Project verbs
+  playbook run" for one; a row run in the project root says "In the project root: {reason}";
+- its age, by the board's rule (§app.insights/session-token-rate): while it has written in the
+  last 5 minutes, the live dot and its tokens a minute ("1.3k tok/min"); otherwise "active {time}"
+  (its last activity, not its start), under it "started today" or "{n}d old · {date}"; a finished
+  (Landed) row says "started {date}" over "{n}d old", or "started today" alone; a session idle 7
+  days or more, not landed, carries the quiet mark, titled "No activity for 7 days or more"; under
+  them, on a row that has spent anything, "{$x} spent", as the board's (read once a minute);
 - its branches on the right, in mono, each named once, the whole name as its `title`: a single
   branch reads its landing words, then its name; with several, those on their way in or landed
   read "{words} · {branch}" first, then the rest by name alone (with none on its way, the first
@@ -1183,7 +1196,11 @@ tinting on hover; a remote row's title is plain text). On it:
   name and its words in green, the Worktrees Ready chip's (success);
 - a Ready to land branch's name opens its summary in a popover
   (§app.project-overseer/ready-branch-popover);
-- the landing words: "Ready to land", "In line · {nth}" (or "In line"), "Checking", "Stuck in the
+- the landing words: "Ready to land" (with, under it, its chat's failing check reading as a caution
+  where the queue runs the project's tests, "Caution: Chat's last test run failed at {sha7}: 1 failing
+  file.", which Land's confirm repeats, §chat.worktrees/check-caution), "Marked done · can't land
+  yet" (warn) with what holds it, or "Marked done · checking its docs" (info), never In progress for a
+  marked branch, "In line · {nth}" (or "In line"), "Checking", "Stuck in the
   queue" with the queue's words for why ("Needs a fix: the last check failed"), "Landed {time}";
   otherwise the branch's own state in words: the merge queue's row words for it ("{n} files not
   committed", "No commits yet", "Conflicts with {target}"), or from git's facts "Uncommitted
@@ -1196,19 +1213,51 @@ tinting on hover; a remote row's title is plain text). On it:
   {branch}?", "{n} commits go to the merge queue; {target} moves once checks pass.", **Not Yet** and
   **Land {n} Commits** (**Land 1 Commit**; **Land Branch** while the count isn't read); Not Yet queues nothing and gives focus back to Land; confirmed, the
   branch joins the merge queue at the commit the read saw, "Queued {branch} to land on {target}.";
-- a **⋯** menu ("More for {title}") holding **Merge Branch** ("{branch} into {target}"; only for a
-  project whose merge queue isn't set up) and **Remove Worktree…** (each disabled with its reason,
-  and absent when the row doesn't offer it); the Remove confirmation opens under the row;
-- under it, while not landed and only what it has, its facts in mono: "ctx {n}%" with a meter (the
-  main thread's context used), "{n} open question(s)" and "{working}/{total} worker(s) active".
+- the info button, Session details ("Session details of “{title}”"), which opens that session's
+  Session detail pane (§app/subagents-pane) on its Session tab beside the project page, as the
+  board's does (§app.insights/team-cards, **Session details**): the page stays where it is, its own
+  row's button closes it, another row's switches it, and leaving the page or the Sessions tab
+  closes it;
+- the board's **⋯** menu ("Actions for “{title}”", the same on both pages) with all its items
+  (Session Details, Open Subagents, Rename…, Regenerate Title, Reset to Original Title, Move to
+  Group…, Archive or Unarchive, Copy Path, then what extensions add), and after them, this tab's
+  own: **Merge Branch** ("{branch} into {target}"; only for a project whose merge queue isn't set
+  up) and **Remove Worktree…** (each disabled with its reason, and absent when the row doesn't
+  offer it); the Remove confirmation opens under the row; Rename… renames in place, as on the
+  board;
+- no facts line under it, as on the board: no model, no workers count and no team chips (the
+  session's workers and teams are in its Session details), no context ring and no count of open
+  questions (the title glyph says both).
 
-With no coding session: "No coding sessions yet. Yours and the overseer's are listed here." At
-390px a row stacks: title and summary, then age, then branches and their words, with Land and ⋯
-kept in reach. Copy: §design.copy-deck/project-sessions.
+A session the page lists that isn't in this device's session list (run on another host, or not
+listed yet) draws a reduced row: the glyph's empty slot, its title, its third line, its age, its
+branches with Land, and a ⋯ holding only this tab's own items (none when it offers neither); no
+summary, spend, Session details or session actions.
+
+With no coding session: "No coding sessions yet. Yours and the overseer's are listed here." The
+list takes the board's widths and steps (§app.insights/team-cards, **Wide and narrow**): from
+1200px of list the group's name beside its card, above it below that; from 720px Activity 116px,
+Branch clamp(148px, a sixth of the list, 280px) and the actions 160px; under 720px (a phone, or
+Session details open beside the page) a row stacks, the glyph before its title, with Land and ⋯
+kept in reach and ⋯ → Session Details standing in for the hidden info button. Copy:
+§design.copy-deck/project-sessions.
+
+**Shared with the Agents board.** The group (name and count beside its card, above it on a narrow
+list, the folded Landed with its own paging), one row (the title glyph and title, the reason or
+summary, the third line, the activity cell with its spend, branches, actions), the
+branch lines with their words and the Ready branch popover, Land with its confirm, Session
+details, rename, the ⋯ menu and the widths are one set of parts that this tab and the Agents
+board (§app.insights/team-cards) are both built from, so a change to either's look, wording or
+groups lands on both. What stays this tab's own: its heading with **New Coding Session**, its
+grouping (the sidebar's Needs-you rule, its branches read from the project and its queue), its
+⋯ items Merge Branch and Remove Worktree…, its third line without the project's name, a Land
+refusal among the row's own errors, and the reduced row. What stays the board's own: its search,
+chips, totals and its own Needs-you rule.
 
 ## §app.project-overseer/ready-branch-popover — A ready branch's summary from the Sessions tab
 
-On the Sessions tab (§app.project-overseer/sessions-list), a branch that reads Ready to land (so only
+On the Sessions tab (§app.project-overseer/sessions-list), and on an Agents board row
+(§app.insights/team-cards), which draws its branches with the same parts, a branch that reads Ready to land (so only
 in a project whose merge queue is set up and on, §app.merge-queue/served), whose
 chat tracks it (its `worktrees` entry, §chat.worktrees/entry) and whose folder is there, has its
 name as a button, with a chevron after it; a ready branch the chat doesn't track keeps its green dot and words, its name plain
@@ -1222,7 +1271,7 @@ first with the window's own confirm (§chat.composer/land-confirm) and, confirme
 as the row's Land does.
 
 It closes only on Escape, its ×, the name again or a press outside it, and gives focus back to the
-name; nothing pressed inside it closes it. It stays open through every refresh of the tab, the same popover, so an open confirm or
+name; nothing pressed inside it closes it. It stays open through every refresh of the tab or the board, the same popover, so an open confirm or
 menu in it is kept. After a confirmed Land it stays open and shows what became of the branch ("Queued ·
 2nd", with Remove from Queue), as the window's row does; while it is open its name stays the
 button whatever the branch becomes, and once closed a branch that no longer reads Ready to land has

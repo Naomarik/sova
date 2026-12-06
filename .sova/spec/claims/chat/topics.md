@@ -77,8 +77,11 @@ with its `pairing`). Knowing the name is not
   pairing has ended.`; any other sender still gets `No open topic`. The other refusals are a blank
   text, a text over 4,000 characters, the topic's own receiver, a sixth push from one session to one
   topic within 10 minutes, a topic already holding 200 undelivered notes, and a push past a
-  pairing's ceiling: once one direction of a pairing has taken 40 notes it is paused, and each
-  further push that way gets `This pairing is paused: note limit reached.` until it is resumed.
+  pairing's ceiling: once one direction of a pairing has taken as many notes as the note limit set
+  in Settings → Overseer (80 by default, §app.overseer/pairs-rules) it is paused, and each further
+  push that way gets `This pairing is paused: note limit reached.` until it is resumed. With that
+  limit Unlimited no pairing is paused; its pushes are still counted, and the other refusals above
+  apply to it as to any topic.
 - **Audit.** Every `queue_open` and `queue_push`, refused or not, adds one line to `<state
   root>/topics/audit.jsonl`: `{at, sessionId, tool, topic?, outcome, item?, error?, reason?}`,
   `reason` saying why a push got `No open topic` (`not-open`, `not-invited`, `receiver-gone`) or a

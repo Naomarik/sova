@@ -80,7 +80,8 @@ places is a count that disagrees in one of them.
   range is the default; a number out of range is clamped.
 
 - **Summary line** — a switch: whether session rows draw their summary line
-  (§app.session-list/content-rules, "Row line 2"). **On by default.** Off, every row drops line 2
+  (§app.session-list/content-rules, "Row line 2"), the sidebar's and those of the Agents board
+  and a project's Sessions tab (§app.insights/team-cards, §app.project-overseer/sessions-list). **On by default.** Off, every row drops line 2
   and the topic count that rides on it, and is title over meta; a never-sent session's draft
   preview still shows, because it is what keeps that row recognizable, and a Needs you row keeps
   its reason. Nothing else changes: the outline is still written, still sent in the list, and still
@@ -117,10 +118,10 @@ places is a count that disagrees in one of them.
   writes it.
 
 - **Updates · this machine** — last, under its own heading: what runs, the last check and what it
-  found, Check Now, Release Notes, the upgrade button and its progress (§app/updates), then **Update from**,
-  **Check for updates automatically** and **Upgrade automatically**. Those three are the form
+  found, Check Now, Release Notes, the upgrade button and its progress (§app/updates), then **Update from**
+  (and its **Release**), **Check for updates automatically** and **Upgrade automatically**: the form
   **Updates**, staged and written by the dialog's Save Changes (§app.settings-dialog/save-bar);
-  Check Now and the upgrade are actions that run at once.
+  Check Now and the upgrade run at once.
 
 ## §app.settings-dialog/models — Models
 
@@ -720,7 +721,15 @@ titles' resets are). Switch labels are in sentence case, like every other Settin
   ("All at default", "2 changed from default"): **Sessions created**, **Prompts to other
   sessions**, **Sessions archived**, **Ideas explored**, **Links made**, **Organization changes**,
   **Gathering sessions started** and **Extension commands run**, each hint saying what it counts,
-  "per message you send". **Reset to Defaults** puts all nine back. The Overseer composer's "3 of 10 running" opens
+  "per message you send". Below that fold, outside it, under its own small sub-heading
+  **Between paired chats**, **Notes each way** (its full name, in its error and its `∞`'s label,
+  "Notes each way, per pairing"; §app.overseer/pairs-rules): a whole number from 1
+  to 1,000, default 80, with an `∞` Unlimited button beside the box, the 44px square one a
+  project's allowances use (§app.project-overseer/limits). Pressed, it greys the box out, which
+  then reads "No limit"; a blank box is never Unlimited. Its hint: "How many notes each chat in a
+  pairing may send the other before that direction pauses. 80 by default." A save of it reaches
+  every pairing from its next note and sets no pairing's count back. **Reset to Defaults** puts
+  all nine back, and this one to 80 with `∞` released. The Overseer composer's "3 of 10 running" opens
   Settings here, the panel scrolled so Limits is at its top (the dialog's title stays in view).
 - **Quick actions**: the hint reads "The Quick Actions button in the Overseer's composer foot lists
   these. Picking one sends its prompt." One line per action: its label, its description, and
@@ -765,6 +774,12 @@ anything is sent, with the same numbers the server holds (§app.overseer/caps):
   label. The running line reads the saved limit meanwhile. A number typed back to the saved value
   ("5" over a saved 5) is no change. A limit the server's settings lack is filled from its
   default, never shown blank or red.
+- **Notes each way** (per pairing): a whole number from 1 to 1,000, or Unlimited while its `∞` is
+  pressed. Its box keeps what you typed as the nine's do; while it holds anything else and `∞`
+  isn't pressed, it is red and Save waits on "Notes each way, per pairing must be a whole number
+  from 1 to 1,000." Releasing `∞` brings back the number the box held when it was pressed, if that
+  number passed, else 80. A
+  settings file without it, or with a value a save would refuse, reads it as 80.
 - **Quick actions**: at most 12; Add Quick Action says "{n} of at most 12." beside it and is
   disabled at 12. Each needs a label and a prompt ("Quick action {n}'s label can't be empty.");
   its Label is at most 40 characters, its Description at most 120 and its Prompt at most 2,000,
@@ -944,10 +959,10 @@ Discard button of its own: saving is the dialog's. Merge Queue (below), MCP Serv
   (§app.settings-dialog/alignment); Save Changes writes the review switch to Sova's settings and the
   eagerness, style and visuals to `mode-align.json`, each a write of its own, and the status line names the form
   "Alignment" whichever of the two failed.
-- **Experimental** has nothing to save today: it shows only "No experimental features right now."
-  (§design.copy-deck/settings-experimental). Its last switch, **Sova runs chat modes**, is gone:
-  Sova runs every chat's modes (§chat.mode-menu/sova-runs-modes). An experiment added later stages
-  its switch and saves with the footer like the other forms. Adversarial
+- **Experimental** stages its one switch, **Slim tools** (§app.settings-dialog/slim-tools), and saves it
+  with the footer like the other forms; the form is named "Experimental" (§design.copy-deck/settings-experimental).
+  Its earlier switch, **Sova runs chat modes**, is gone:
+  Sova runs every chat's modes (§chat.mode-menu/sova-runs-modes). Adversarial
   review moved to Alignment; the Claude Code provider is no switch there, it is always on (§app.claude-code-provider/always-on).
 - **Merge Queue saves on its own** (§app.merge-queue/settings-save): its project-file changes are a
   commit on the project's target with a confirm of their own, and its models save as they are
@@ -1373,3 +1388,29 @@ put back to that screen's without a history entry.
   sender reports, else the configured or default one) is one that sandboxed agents can still read.
 - A closing note: "Links you send stay in your own WhatsApp chat history: anyone with your phone
   can open them." and a pointer to `docs/outreach/whatsapp.md`, the guide to installing a sender.
+
+## §app.settings-dialog/slim-tools — Slim tools (an experiment)
+
+Settings → Experimental has one switch, **Slim tools**, off by default. **Off**, a hosted chat gets today's tools
+exactly: nothing it wasn't given before. **On**, the chat gets shorter tool descriptions, with rarely needed rules a
+lookup away (below). The value is Sova's own setting (`experimental.slimTools` in Sova's settings file: `fold` when
+on, `off` when off); any other stored value, the experiment's earlier `bare` and `rules` included, reads as off. A
+request to save any other value is refused and changes nothing.
+
+- **When a chat takes it.** Each start and each reload of a hosted chat reads the value saved then. A running chat
+  keeps its tools until it starts again; the value is never recorded in the chat. Turning it off is one save.
+- **How it reaches the chat.** On is handed to the chat's extensions as the `slim-tools` flag, and to the tools Sova's
+  server builds for that start; off hands neither. Worker and team-member chats get no flag from the setting itself.
+- **The hint** under the switch: "Chats get shorter tool descriptions, with rarely needed rules a lookup away. Applies
+  to each chat at its next start or reload."
+- **What on changes.** The 13 agent and team tools become two (§app.teams/slim-tools); the align tool and the mode
+  section take a compact form (§chat.alignment/slim-tools); `project_verbs` shows a main chat only what it may call
+  (§app.project-services/slim-tools); `worktree` and `show_changes` carry shorter descriptions, each rule once
+  (`worktree`'s in its guidelines, `show_changes`' example with its coverage refusal), and accept exactly the
+  arguments today's tools accept; `vis_guide` and `vis_check` take one-line descriptions; pi's docs section is a
+  short pointer to pi's documentation folders.
+- **Within 20,000 tokens.** On, a default chat (Delegate with align, spec and vis, Adversarial review and Visuals on)
+  carries at most 20,000 tokens of tool definitions and system text in its first request, counted as the A/B campaign
+  counts them (characters / 3, plus 2,700 for the web-access tools a real chat carries); a test fails above it. A
+  trim to fit never removes spawn's hand-off line (a settled worker wakes the chat), the shared-folder sentence or
+  the review rule.

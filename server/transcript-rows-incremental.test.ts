@@ -7,8 +7,10 @@
 //
 // The paged side especially: it keeps the index, the lengths and the light rows and no row's encoding (so a
 // wire-1 window is encoded from what the file gives), a rebuild swaps a fresh row set into the cache instead
-// of writing over the one a reader may be holding, `grow` carries an appended model change into `models`,
-// and the tool-content read of a long chat reads only the entries that hold the calls it was asked for.
+// of writing over the one a reader may be holding, `grow` carries an appended model change into `models`, a
+// window's entries are laid out once and looked up per line (never a scan of the branch for every line), a
+// window is the rows a build that keeps them gives, and the tool-content read of a long chat reads only the
+// entries that hold the calls it was asked for.
 //
 // Fixtures only: a throwaway folder under the OS temp dir, no agent dir, no ~/.pi.
 import assert from "node:assert/strict";
@@ -18,7 +20,7 @@ import { join } from "node:path";
 import { after, describe, test } from "node:test";
 import type { TranscriptItem } from "../shared/protocol";
 import { MCP_LIST } from "./harness/state-kinds";
-import { parsePiBranch, resetWindowBytesRead, windowBytesRead } from "./harness/pi/reader";
+import { entriesAt, parsePiBranch } from "./harness/pi/reader";
 import { rowFor } from "./wire-rows";
 
 const dir = mkdtempSync(join(tmpdir(), "sova-rows-inc-"));
@@ -92,6 +94,29 @@ const entry = (id: string, parent: string | null, body = `more ${id}`): Line => 
   timestamp: ISO(90),
   message: { role: "user", content: [{ type: "text", text: body }], timestamp: 0 },
 });
+
+/** A plain chat of `n` turns, written straight: a branch long enough that a scan of it for every line shows
+    in a count of the work, which is what the window's test asserts (never a clock). */
+function turns(name: string, n: number): { path: string; lines: Line[] } {
+  const path = join(dir, `${name}.jsonl`);
+  const lines: Line[] = [{ type: "session", version: 3, id: `id-${name}`, timestamp: T, cwd: dir }];
+  let parent: string | null = null;
+  for (let i = 0; i < n; i++) {
+    const u = `tu${i}`;
+    lines.push({ ...entry(u, parent, `ask ${i} ${"q".repeat(200)}`), timestamp: ISO(n) });
+    const a = `ta${i}`;
+    lines.push({
+      type: "message",
+      id: a,
+      parentId: u,
+      timestamp: ISO(n),
+      message: { role: "assistant", content: [{ type: "text", text: `answer ${i} ${"a".repeat(200)}` }], provider: "anthropic", model: "claude-sonnet-4-5-20250929", stopReason: "stop", usage: { input: 10, output: 2, cacheRead: 0, cacheWrite: 0 }, timestamp: 0 },
+    });
+    parent = a;
+  }
+  write(path, lines);
+  return { path, lines };
+}
 
 /** An MCP server list arriving mid-chat: it renames earlier tool rows, so every row is built again. */
 function appendList(lines: Line[]): void {
@@ -226,14 +251,7 @@ describe("a kept read equals a build from nothing", () => {
     await fresh(path);
     const before = JSON.parse(await answers(path)) as { rows: TranscriptItem[] };
     assert.equal(before.rows.some((r) => r.mcp !== undefined), false, "no list yet: no row knows an MCP");
-    lines.push({
-      type: "custom",
-      id: "mcplist",
-      parentId: leafOf(lines),
-      timestamp: ISO(95),
-      customType: MCP_LIST.type,
-      data: { v: 1, servers: [{ id: "m1", name: "docs", version: "1", owner: { kind: "computer" }, kind: "command", record: { tools: [{ name: "search" }] } }] },
-    });
+    appendList(lines);
     write(path, lines);
     pageAboveForTests(0);
     const after = JSON.parse(await answers(path)) as { rows: TranscriptItem[] };
@@ -308,11 +326,11 @@ describe("above the limit a read keeps the index, not the encodings", () => {
   test("a whole-list reader reuses what it built while the file does not change", async () => {
     const { path } = session("whole-reuse");
     pageAboveForTests(1);
+    const rows = await rowsOf(path);
     const first = await allRows(path);
-    resetWindowBytesRead();
     const again = await allRows(path);
     assert.equal(again, first, "the same rows, not a second build");
-    assert.equal(windowBytesRead(), 0, "and nothing read again");
+    assert.equal(await rowsOf(path), rows, "and the file is not read again");
   });
 });
 
@@ -395,18 +413,18 @@ describe("the tool content of a paged chat", () => {
     const want = await piToolContent(path, ["c3:0", "r3"]);
     assert.deepEqual(Object.keys(want).sort(), ["c3:0", "r3"], "the call and its result");
     pageAboveForTests(1);
-    resetWindowBytesRead();
-    const first = await piToolContent(path, ["c3:0", "r3"]);
+    const read = { bytes: 0, looks: 0 };
+    const first = await piToolContent(path, ["c3:0", "r3"], { read });
     assert.deepEqual(first, want, "the paged read's content is the whole read's");
     const file = statSync(path).size;
-    const firstBytes = windowBytesRead();
+    const firstBytes = read.bytes;
     assert.ok(firstBytes > 0, "the window read its entries");
-    resetWindowBytesRead();
-    const second = await piToolContent(path, ["c3:0", "r3"]);
+    read.bytes = 0;
+    const second = await piToolContent(path, ["c3:0", "r3"], { read });
     assert.deepEqual(second, want, "and again, the file unchanged");
     // Only the entries holding the call and its result: a fraction of the branch, never the whole file.
-    assert.ok(windowBytesRead() < file / 4, `the second read read a window (${windowBytesRead()} bytes), not the file (${file})`);
-    assert.equal(firstBytes, windowBytesRead(), "the same window, not the whole branch");
+    assert.ok(read.bytes < file / 4, `the second read read a window (${read.bytes} bytes), not the file (${file})`);
+    assert.equal(firstBytes, read.bytes, "the same window, not the whole branch");
   });
 });
 
@@ -430,5 +448,39 @@ describe("a window read of a paged chat", () => {
       sliceMsForTests();
     }
     assert.equal(await paged(path), await fresh(path), "the sliced window's answer is a build from nothing's");
+  });
+
+  test("is the rows a build that keeps them gives", async () => {
+    const { path } = session("window-same");
+    pageAboveForTests(0);
+    const kept = await rowsOf(path);
+    pageAboveForTests(1);
+    const rows = await rowsOf(path);
+    assert.equal(rows.paged, true, "the file is read a window at a time");
+    const n = rows.metas.length;
+    const mid = Math.floor(n / 2);
+    for (const [from, end] of [[0, n], [1, 3], [mid, mid + 7], [n - 2, n]] as const) {
+      assert.deepEqual(await windowOf(rows, from, end), kept.items.slice(from, end), `the window [${from}, ${end}) is the kept build's rows`);
+    }
+  });
+
+  test("lays the window's entries out once, never a scan of the branch per line", async () => {
+    const { path } = turns("window-cost", 120);
+    pageAboveForTests(1);
+    const rows = await rowsOf(path);
+    const n = rows.metas.length;
+    const e0 = rows.metas[0]!.entry;
+    const e1 = rows.metas[n - 1]!.entry;
+    const first = rows.branch[e0]!;
+    const last = rows.branch[e1]!;
+    const lines = await entriesAt(path, first.offset, last.offset + last.length - first.offset, { sliceMs: 1e9 });
+    assert.ok(lines.length > 200 && e1 - e0 + 1 > 200, `a branch worth counting (${e1 - e0 + 1} entries, ${lines.length} lines)`);
+    const read = { bytes: 0, looks: 0 };
+    const items = await windowOf(rows, 0, n, read);
+    assert.equal(items.length, n, "the whole branch's rows");
+    // Each entry laid out once and each line looked up once: a scan of the branch for every line would count
+    // their product (thousands here), and laying the entries out twice would double the first term.
+    assert.equal(read.looks, e1 - e0 + 1 + lines.length, "one layout of the window's entries and one lookup per line");
+    assert.ok(read.bytes > 0, "and the window's bytes were read");
   });
 });

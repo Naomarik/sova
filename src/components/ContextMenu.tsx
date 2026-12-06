@@ -120,7 +120,7 @@ export function createContextMenu<K>() {
 
   /** The contextmenu half of every door: Shift and a key's menu keep the browser's, a hold's echo
       gets neither, a mouse's right-click opens at the pointer once its button is up. */
-  const rightClick = (opts: DoorOptions<K>, owned: () => boolean, lastPointer: () => string | null) => {
+  const rightClick = (opts: DoorOptions<K>, owned: () => boolean, lastPointer: () => string | null, touchMenu?: () => void) => {
     const keyMark = createKeyMenuMark();
     const onKeyDown = (e: KeyboardEvent) => {
       keyMark.keydown(e);
@@ -132,6 +132,8 @@ export function createContextMenu<K>() {
     };
     const onContextMenu = (e: MouseEvent) => {
       const kind = keyMark.take(e) ? "keyboard" : contextPointerKind(e as MouseEvent & { pointerType?: unknown }, lastPointer());
+      // A phone's own long-press menu during a shared hold's press is that hold firing (its release opens Sova's menu).
+      if (kind === "touch" || kind === "pen") touchMenu?.();
       const act = contextMenuAction({ owned: owned(), kind, shiftKey: e.shiftKey, keys: opts.keys });
       if (act === "native") return;
       if (act !== "open") return void e.preventDefault();
@@ -150,45 +152,79 @@ export function createContextMenu<K>() {
     };
   };
 
-  /** A finger's or pen's hold let go in place: the menu opens there, on a later task (past the release's own events). */
-  const heldAt = (opts: DoorOptions<K>) => (at: { x: number; y: number }, pointerType: string, target?: EventTarget | null) => {
+  /** A finger's or pen's hold let go in place: the menu opens there, on a later task (past the release's own events).
+      A shared hold names its thing as it is on that task (`target` a function), since a streaming reply may draw it again meanwhile. */
+  const heldAt = (opts: DoorOptions<K>) => (at: { x: number; y: number }, pointerType: string, target?: EventTarget | null | (() => EventTarget | null)) => {
     if (pointerType !== "touch" && pointerType !== "pen") return;
-    const key = opts.key(target);
-    if (key === null) return;
-    const ask = { key, at, returnTo: opts.returnTo(key) };
-    setTimeout(() => open(ask, false), 0);
+    const ask = () => {
+      const key = opts.key(typeof target === "function" ? target() : target);
+      return key === null ? null : { key, at, returnTo: opts.returnTo(key) };
+    };
+    // An own hold's thing is read now, a shared hold's on the task that opens it.
+    const now = typeof target === "function" ? undefined : ask();
+    if (now === null) return;
+    setTimeout(() => {
+      const a = now ?? ask();
+      if (a) open(a, false);
+    }, 0);
   };
 
   /** The shared hold, bound to the element: its press is watched on the window until it ends. */
   const sharedHold = (opts: DoorOptions<K>) => {
     const held = heldAt(opts);
     let lastPointer: string | null = null;
-    /** The element the hold's press began on: the thing its menu is for. */
-    let pressedOn: EventTarget | null = null;
-    const hold = createMenuHold({ onHold: () => navigator.vibrate?.(10), onHeld: (at, kind) => held(at, kind, pressedOn) });
+    /** The element the hold's press is on (a link's anchor, else the element pressed) and the door's
+        element it is in: what its menu is for. */
+    let pressedThing: Element | null = null;
+    let pressedIn: HTMLElement | null = null;
+    /**
+     * The thing pressed as it is now: the same element, or, when a streaming reply has drawn its block
+     * again since the press, the equal element that took its place in the same door's element.
+     */
+    const thingNow = (): Element | null => {
+      const was = pressedThing;
+      if (!was) return null;
+      if (was.isConnected) return was;
+      if (!pressedIn?.isConnected) return null;
+      for (const el of pressedIn.querySelectorAll(was.tagName)) if (el.isEqualNode(was)) return el;
+      return null;
+    };
+    const hold = createMenuHold({ onHold: () => navigator.vibrate?.(10), onHeld: (at, kind) => held(at, kind, thingNow), present: () => thingNow() !== null });
     const onMove = (e: PointerEvent) => hold.move(e);
     const onUp = (e: PointerEvent) => {
       hold.up(e);
+      if (!hold.pressing()) watch(false);
+    };
+    /** The phone took the press: after the hold fired (iOS) the menu still opens where it fired. */
+    const onTaken = (e: PointerEvent) => {
+      hold.taken(e);
       if (!hold.pressing()) watch(false);
     };
     const onCancel = () => {
       hold.cancel();
       watch(false);
     };
+    /** While a finger's or pen's press on the thing is down, it never starts a link drag or a text selection. */
+    const onNative = (e: Event) => hold.pressing() && e.preventDefault();
     const watch = (on: boolean) => {
       const f = on ? addEventListener : removeEventListener;
       f("pointermove", onMove as EventListener, true);
       f("pointerup", onUp as EventListener, true);
-      f("pointercancel", onCancel, true);
-      // A scroll under the finger means the press was a scroll; a blur, that its release may never come.
-      f("scroll", onCancel, true);
+      f("pointercancel", onTaken as EventListener, true);
+      f("dragstart", onNative, true);
+      f("selectstart", onNative, true);
+      // A blur: its release may never come. The page scrolling by itself (a streaming reply's follow)
+      // ends nothing; a finger that scrolls moves or is taken (pointercancel).
       f("blur", onCancel);
     };
     const onDown = (e: PointerEvent) => {
       lastPointer = e.pointerType;
       // A press on nothing of this place's (or inside the selection, where that keeps the browser's menu) is no hold of its own.
-      if (keyAt(opts, e.target) === null) return;
-      pressedOn = e.target;
+      const key = keyAt(opts, e.target);
+      if (key === null) return;
+      const thing = opts.returnTo(key);
+      pressedThing = thing?.contains(e.target as Node) ? thing : e.target instanceof Element ? e.target : null;
+      pressedIn = e.currentTarget instanceof HTMLElement ? e.currentTarget : null;
       hold.down(e);
       if (hold.pressing()) watch(true);
     };
@@ -198,7 +234,7 @@ export function createContextMenu<K>() {
       e.preventDefault();
       e.stopPropagation();
     };
-    const attachRightClick = rightClick(opts, hold.owns, () => lastPointer);
+    const attachRightClick = rightClick(opts, hold.owns, () => lastPointer, hold.nativeMenu);
     return (el: HTMLElement) => {
       attachRightClick(el);
       el.addEventListener("pointerdown", onDown);

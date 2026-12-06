@@ -28,9 +28,11 @@ and which rows it holds; everything here holds for it without being said again.
   opens or selects the thing it was made on.
 - **With a finger or a pen.** Hold the thing for about half a second, then let go without
   moving: the menu opens. Sova times the hold itself, so it works on phones that never turn a
-  long press into a right-click. A touch that moves does what it would anyway (it
-  scrolls, or drags what can be dragged), and a tap does what a tap does there. The phone's own
-  long-press menu and text selection don't show over the thing.
+  long press into a right-click. Only the finger counts: the page moving by itself under a still
+  finger, as a chat does while a reply is still being written, doesn't end the hold. A touch that
+  moves does what it would anyway (it scrolls, or drags what can be dragged) and ends the hold, so
+  no menu opens; a tap does what a tap does there. The phone's own long-press menu and text
+  selection don't show over the thing.
 - **The browser's menu stays reachable.** Shift + right-click, the Menu key and Shift+F10 keep
   the browser's own menu, for copying a link and the like. On a link, so does a right-click inside
   a text selection. No key opens Sova's menu, but on the links to a copy Sova draws itself: there

@@ -455,7 +455,7 @@ function UsageBody(props: {
 }
 
 /** `#/usage`: subscription usage limits, from the usage-status extension's cache file. */
-export function UsageView(props: { usage: Poll<UsageInsight>; now: number; claudeLogin?: string | null; titleRef(el: HTMLHeadingElement): void }) {
+export function UsageView(props: { usage: Poll<UsageInsight>; now: number; claudeLogin?: string | null; titleRef?(el: HTMLHeadingElement): void }) {
   const fetchedAt = () => props.usage.data()?.fetchedAt ?? null;
   /** " · next refresh in 3m" while the cache's next fetch is ahead; a passed one says nothing. */
   const nextRefresh = () => {

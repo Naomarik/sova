@@ -106,7 +106,7 @@ export async function sovaClient(arm) {
   const base = String(arm.url ?? die("an arm with how \"sova\" needs url", 3)).replace(/\/+$/, "");
   const headers = { ...tokenHeaders(arm.agentDir), "content-type": "application/json" };
   const call = async (method, path, body) => {
-    const r = await fetch(base + path, { method, headers, ...(body ? { body: JSON.stringify(body) } : {}) });
+    const r = await fetch(base + path, { method, headers, signal: AbortSignal.timeout(Number(process.env.AB_HTTP_MS ?? 60000)), ...(body ? { body: JSON.stringify(body) } : {}) });
     const text = await r.text();
     let json;
     try {

@@ -57,6 +57,29 @@
       "src/lib/form-kit.test.ts"
     ]
   },
+  "§design.forms/lists": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "requires": [
+      "§design.forms/field",
+      "§chat.transcript-cards/sealed-box"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-03T19:45Z",
+      "source": "pi-session:e92b267f-9dfc-4ca2-a0c2-046d1b537ac4#71e49a01"
+    },
+    "code": [
+      "src/design/base.css",
+      "src/components/form/index.tsx",
+      "src/components/DesignCard.css",
+      "src/org-history.css",
+      "src/share/lookbook.css",
+      "src/share/Lookbook.tsx",
+      "src/components/settings/MergeQueueSettings.tsx"
+    ]
+  },
   "§design.forms/saving": {
     "kind": "behavior",
     "authority": "accepted",

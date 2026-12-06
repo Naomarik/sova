@@ -1,0 +1,781 @@
+[
+	{
+		"name": "agent_resume",
+		"label": "Resume Subagent",
+		"description": "Bring back a worker listed as restored (its process ended with an earlier server, reload or session) by starting it again in its OWN backend session: pi reopens its session file. An older Claude Code worker (it ran the Claude Code CLI's own tools) continues on Sova's tools in a new session whose first message hands its work over. It comes back idle (waiting) with its history; nothing is sent to it and no completion is reported, so use agent_steer to give it work. The session's current sandbox and remote state apply, as at spawn; a team member rejoins its team. Refused for a live worker, an unknown ID, or a backend that cannot resume.",
+		"promptSnippet": "Resume a restored subagent idle in its own session",
+		"parameters": {
+			"type": "object",
+			"required": [
+				"id"
+			],
+			"properties": {
+				"id": {
+					"type": "string",
+					"pattern": "^ag_\\d+$",
+					"description": "Exact worker ID (ag_NN)."
+				}
+			},
+			"additionalProperties": false
+		},
+		"prepareArguments": false
+	},
+	{
+		"name": "agent_models",
+		"label": "Subagent Models",
+		"description": "Discover loaded worker backends and their exact model IDs. Pi models come from this session's active registry, including extension/cloud providers; Claude models are Sova's Claude catalog. Search natural names such as 'deepseek 4.1 flash'. No model task is started. Returns up to limit matches and backend discovery errors explicitly. Rows marked 'vision' accept image input; a worker on a model without that marker cannot look at images.",
+		"promptSnippet": "Discover subagent backends, model IDs, and Claude effort options",
+		"promptGuidelines": [
+			"Use agent_models to resolve requested subagent model names; do not guess IDs or search a separate Pi CLI registry."
+		],
+		"parameters": {
+			"type": "object",
+			"properties": {
+				"query": {
+					"type": "string"
+				},
+				"backend": {
+					"type": "string",
+					"minLength": 1
+				},
+				"limit": {
+					"type": "integer",
+					"minimum": 1,
+					"maximum": 100
+				}
+			}
+		},
+		"prepareArguments": false
+	},
+	{
+		"name": "agent_spawn",
+		"label": "Spawn Subagents",
+		"description": "Start independent background agents (backend defaults to pi; claude-code runs a Claude model on Sova's tools); returns IDs without waiting for tasks. Use agent_list/agent_transcript to inspect, agent_steer to redirect or queue follow-ups, agent_kill to stop, agent_wait when results are needed. Settled workers wake you when idle (wake=true, default). Workers share the filesystem. fork=true copies conversation history; extensions loads listed Pi extensions. Limits: no per-request limit; this chat runs at most 24 workers at once, idle ones and team members (a team's coordinator and monitor included) counted, and a request that would pass that is refused before anything starts. agents is a list of agent objects; backend, model, effort, cwd, wake, tools, systemPrompt, backendOptions, extensions and useWorktreeConfig given beside agents apply to every agent that leaves them out (refused if one sets a different value); name, count, fork and agentType go inside each agent.",
+		"promptSnippet": "Spawn background subagents (non-blocking) and manage them by id",
+		"promptGuidelines": [
+			"Use agent_spawn for one focused job, or a batch of focused jobs that don't depend on each other.",
+			"Use agent_models to find requested worker models by name before spawning when the exact ID is unknown; it uses this session's registry, not a separate CLI search.",
+			"Use agent_wait only when you genuinely need a subagent's result before continuing; by default a finished subagent wakes you with its result when you are idle.",
+			"Tell a worker whose report may run past about 3,500 characters to write it to a file and end with that file's path plus a short summary; the completion message quotes only the first 4,000 characters.",
+			"Pass extensions: [\"npm:pi-web-access\"] for web tools or fork: true for conversation history.",
+			"A worker starts only in this session's cwd or inside an active worktree the session tracks (the worktree tool); a pi worker started inside a worktree can write only there. useWorktreeConfig: true runs a pi worker on that worktree's own .agent.",
+			"While this session's spec minor mode is on, every worker you start (a team's monitor excepted) gets the spec block and a worker note in its system prompt: brief it with the relevant passages, not the discipline.",
+			"Use agent_spawn with backend: \"claude-code\" to run a Claude model: it uses Sova's Claude model IDs (agent_models lists them, e.g. claude-opus-5-5, claude-sonnet-5-5; Sonnet when omitted), effort low..max (medium when omitted) and Sova's tools (Claude's names Read, Bash, Edit, Write, Grep, Glob, LS are accepted; all seven when omitted). It does not inherit the parent's model, effort or tools. backendOptions.permissionMode plan keeps it read-only.",
+			"Do not assume a queued follow-up has executed; inspect agent_list or agent_transcript.",
+			"There is no per-request limit, but this chat runs at most 24 workers at once (idle ones and every team member included); stop idle workers you no longer need with agent_kill before a large spawn. Sova never stops one for you."
+		],
+		"parameters": {
+			"type": "object",
+			"properties": {
+				"prompt": {
+					"type": "string",
+					"minLength": 1
+				},
+				"name": {
+					"type": "string",
+					"minLength": 1
+				},
+				"backend": {
+					"type": "string",
+					"minLength": 1,
+					"description": "Worker backend; default pi. claude-code runs a Claude model (Sova's Claude catalog) on Sova's tools, as a pi worker on the Claude Code provider."
+				},
+				"backendOptions": {
+					"type": "object",
+					"patternProperties": {
+						"^.*$": {}
+					},
+					"description": "Backend-specific options. claude-code: permissionMode bypassPermissions/dontAsk (no change) or plan (read-only tools); nothing else."
+				},
+				"count": {
+					"type": "integer",
+					"minimum": 1,
+					"default": 1
+				},
+				"model": {
+					"type": "string",
+					"description": "Backend model ID. Pi: exact provider/model, defaults to parent. Other backends use their own defaults."
+				},
+				"effort": {
+					"type": "string",
+					"enum": [
+						"off",
+						"minimal",
+						"low",
+						"medium",
+						"high",
+						"xhigh",
+						"max"
+					]
+				},
+				"tools": {
+					"type": "array",
+					"items": {
+						"type": "string",
+						"minLength": 1
+					},
+					"description": "Backend-native tool allowlist. [] disables all tools. Pi uses lowercase built-ins and inherits active parent built-ins when omitted. claude-code takes the same names or Claude's (Read, Bash, Edit, Write, Grep, Glob, LS) and defaults to all seven."
+				},
+				"systemPrompt": {
+					"type": "string"
+				},
+				"agentType": {
+					"type": "string",
+					"description": "Definition in ~/.pi/agent/agents/<name>.md. Must exist."
+				},
+				"cwd": {
+					"type": "string",
+					"description": "Working directory, resolved relative to the parent cwd."
+				},
+				"wake": {
+					"type": "boolean",
+					"description": "When the worker settles and you are idle, start a turn so you can act on the result. Default true; false only queues the result for your next turn."
+				},
+				"extensions": {
+					"type": "array",
+					"items": {
+						"type": "string",
+						"minLength": 1
+					},
+					"description": "Extension sources the child loads (path, or an installed npm:name or git:host/repo; nothing is installed at spawn), e.g. [\"npm:pi-web-access\"] for web tools. Children load no extensions otherwise; this extension itself is refused."
+				},
+				"fork": {
+					"type": "boolean",
+					"description": "Start the child from a copy of this conversation's full history instead of a fresh context. Requires a persisted parent session."
+				},
+				"mcpServers": {
+					"type": "array",
+					"items": {
+						"type": "string",
+						"minLength": 1
+					},
+					"description": "MCP servers this worker gets, by name: only ones this chat has, with its tools as trimmed here. None named: it has none. Not part of tools."
+				},
+				"useWorktreeConfig": {
+					"type": "boolean",
+					"description": "Pi only: run the worker on its worktree's own agent dir (<worktree>/.agent: its settings and auth). Modes come only from Sova: under Sova it gets them as any worker does; outside Sova it has none. Valid only when cwd is inside an active worktree this session tracks that has a .agent."
+				},
+				"agents": {
+					"anyOf": [
+						{
+							"type": "array",
+							"items": {
+								"type": "object",
+								"required": [
+									"prompt"
+								],
+								"properties": {
+									"prompt": {
+										"type": "string",
+										"minLength": 1,
+										"description": "Self-contained task; parent conversation is not copied."
+									},
+									"name": {
+										"type": "string",
+										"minLength": 1
+									},
+									"backend": {
+										"type": "string",
+										"minLength": 1,
+										"description": "Worker backend; default pi. claude-code runs a Claude model (Sova's Claude catalog) on Sova's tools, as a pi worker on the Claude Code provider."
+									},
+									"backendOptions": {
+										"type": "object",
+										"patternProperties": {
+											"^.*$": {}
+										},
+										"description": "Backend-specific options. claude-code: permissionMode bypassPermissions/dontAsk (no change) or plan (read-only tools); nothing else."
+									},
+									"count": {
+										"type": "integer",
+										"minimum": 1,
+										"default": 1
+									},
+									"model": {
+										"type": "string",
+										"description": "Backend model ID. Pi: exact provider/model, defaults to parent. Other backends use their own defaults."
+									},
+									"effort": {
+										"type": "string",
+										"enum": [
+											"off",
+											"minimal",
+											"low",
+											"medium",
+											"high",
+											"xhigh",
+											"max"
+										]
+									},
+									"tools": {
+										"type": "array",
+										"items": {
+											"type": "string",
+											"minLength": 1
+										},
+										"description": "Backend-native tool allowlist. [] disables all tools. Pi uses lowercase built-ins and inherits active parent built-ins when omitted. claude-code takes the same names or Claude's (Read, Bash, Edit, Write, Grep, Glob, LS) and defaults to all seven."
+									},
+									"systemPrompt": {
+										"type": "string"
+									},
+									"agentType": {
+										"type": "string",
+										"description": "Definition in ~/.pi/agent/agents/<name>.md. Must exist."
+									},
+									"cwd": {
+										"type": "string",
+										"description": "Working directory, resolved relative to the parent cwd."
+									},
+									"wake": {
+										"type": "boolean",
+										"description": "When the worker settles and you are idle, start a turn so you can act on the result. Default true; false only queues the result for your next turn."
+									},
+									"extensions": {
+										"type": "array",
+										"items": {
+											"type": "string",
+											"minLength": 1
+										},
+										"description": "Extension sources the child loads (path, or an installed npm:name or git:host/repo; nothing is installed at spawn), e.g. [\"npm:pi-web-access\"] for web tools. Children load no extensions otherwise; this extension itself is refused."
+									},
+									"fork": {
+										"type": "boolean",
+										"description": "Start the child from a copy of this conversation's full history instead of a fresh context. Requires a persisted parent session."
+									},
+									"mcpServers": {
+										"type": "array",
+										"items": {
+											"type": "string",
+											"minLength": 1
+										},
+										"description": "MCP servers this worker gets, by name: only ones this chat has, with its tools as trimmed here. None named: it has none. Not part of tools."
+									},
+									"useWorktreeConfig": {
+										"type": "boolean",
+										"description": "Pi only: run the worker on its worktree's own agent dir (<worktree>/.agent: its settings and auth). Modes come only from Sova: under Sova it gets them as any worker does; outside Sova it has none. Valid only when cwd is inside an active worktree this session tracks that has a .agent."
+									}
+								}
+							},
+							"minItems": 1
+						},
+						{
+							"type": "string"
+						}
+					],
+					"description": "A list of agent objects (a JSON string of that list is read as the list)."
+				},
+				"groupLabel": {
+					"type": "string",
+					"minLength": 1
+				}
+			},
+			"additionalProperties": false
+		},
+		"exposure": "model-only",
+		"prepareArguments": true
+	},
+	{
+		"name": "agent_list",
+		"label": "List Subagents",
+		"description": "List subagents grouped by run, with status, model and usage. Output capped at 47,000 bytes/2000 lines with full snapshot path.",
+		"parameters": {
+			"type": "object",
+			"properties": {}
+		},
+		"prepareArguments": false
+	},
+	{
+		"name": "agent_transcript",
+		"label": "Read Subagent",
+		"description": "Read current-task output, or retained in-memory transcript with full=true (not necessarily complete history). The current task's final answer is returned whole, in pages of up to 40000 chars: a longer answer carries a header with its total size, this page's range and the next offset to pass. offset/limit (chars) select a page. While a worker is still working, returns bounded recent tool activity instead of a final answer. full=true puts any snapshot path first and the final answer (when it fits) before the retained items; every result stays under 47000 chars. sessionFile identifies canonical history when available; otherwise sessionId identifies the backend session.",
+		"parameters": {
+			"type": "object",
+			"required": [
+				"id"
+			],
+			"properties": {
+				"id": {
+					"type": "string",
+					"minLength": 1
+				},
+				"full": {
+					"type": "boolean"
+				},
+				"offset": {
+					"type": "integer",
+					"minimum": 0,
+					"description": "Character offset into the current task's final answer (default 0). Ignored with full=true."
+				},
+				"limit": {
+					"type": "integer",
+					"minimum": 1,
+					"maximum": 40000,
+					"description": "Characters of the final answer to return (default and maximum 40000). Ignored with full=true."
+				}
+			}
+		},
+		"prepareArguments": false
+	},
+	{
+		"name": "agent_steer",
+		"label": "Steer Subagent",
+		"description": "Send instructions to a live worker. mode=redirect changes the current task (Pi's normal steering). mode=followUp queues work after the current task. Omitted mode preserves backend default steering. Idle workers start a fresh task. Acknowledgment means accepted or queued, not executed or completed. Cancelling acceptance waiting, or Sova's server not answering, does not stop the worker and may leave delivery unknown; inspect status/transcript before retrying.",
+		"parameters": {
+			"type": "object",
+			"required": [
+				"id",
+				"message"
+			],
+			"properties": {
+				"id": {
+					"type": "string",
+					"minLength": 1
+				},
+				"message": {
+					"type": "string",
+					"minLength": 1
+				},
+				"mode": {
+					"type": "string",
+					"enum": [
+						"redirect",
+						"followUp"
+					]
+				}
+			}
+		},
+		"prepareArguments": false
+	},
+	{
+		"name": "agent_kill",
+		"label": "Kill Subagent",
+		"description": "Stop one subagent, one run, or all live subagents. Waits for child termination.",
+		"parameters": {
+			"type": "object",
+			"properties": {
+				"id": {
+					"type": "string",
+					"minLength": 1
+				},
+				"group": {
+					"type": "string",
+					"minLength": 1
+				},
+				"all": {
+					"type": "boolean"
+				},
+				"reason": {
+					"type": "string"
+				}
+			}
+		},
+		"prepareArguments": false
+	},
+	{
+		"name": "agent_wait",
+		"label": "Wait For Subagents",
+		"description": "Wait for current tasks, not child process exits. Failed tasks also settle; inspect each error. Timeout/cancellation does not stop workers. A team question or a message from the user ends the wait early: deal with it, then wait again. Output capped at 47,000 bytes/2000 lines with full snapshot path.",
+		"parameters": {
+			"type": "object",
+			"properties": {
+				"ids": {
+					"type": "array",
+					"items": {
+						"type": "string",
+						"minLength": 1
+					},
+					"minItems": 1
+				},
+				"group": {
+					"type": "string",
+					"minLength": 1
+				},
+				"timeoutSeconds": {
+					"type": "number",
+					"minimum": 0,
+					"maximum": 3600,
+					"default": 600
+				}
+			}
+		},
+		"prepareArguments": false
+	},
+	{
+		"name": "team_create",
+		"label": "Create Team",
+		"description": "Create a named team of background workers with one unique role each and a shared objective, working in one filesystem. Members (pi or claude-code) get team tools: team_msg (message a teammate by role; queued in its inbox and listed when it wakes), team_inbox (open and close its own items), team_ask (a question to the team's coordinator; the coordinator's own questions reach you as team-question messages, read after your current step, ending any agent_wait, or starting your turn when idle; answer with agent_steer). Every team gets a coordinator and a monitor from Sova, so name only the workers who do the work: the coordinator (first) routes the team and is the only member that reaches you, and the monitor (last) watches context and usage; each team runs 2 more workers than you name, so small independent jobs are cheaper as separate workers (agent_spawn). Only the coordinator sees teammates' tasks, so say in each member's prompt who it works with and on what. No member can spawn, add or stop workers. Starts all members through the same path as agent_spawn (validated before any start, rolled back together on failure) and returns exact worker IDs without waiting. Name a work kind for every member (kind: planning, investigation, routine or complex, as Delegate picks them): Sova runs it on that kind's model and effort from this chat's subagent profile, or the kind's fallback, and the result says which; a model named for a member wins, and defaults.model covers members on its backend. A member with neither a kind nor a model is refused unless the chat has no helper profile. Planning and investigation members are told not to edit. Limits: no per-request limit. A team seats 24 members, the coordinator and monitor Sova adds included. This chat runs at most 24 workers at once, idle ones and every team member (coordinator and monitor included) counted; a request that would pass either is refused before anything starts, and Sova never stops a worker to make room. members must be a list of member objects (one role each). A member takes role, prompt, ownedPaths, backend, model, effort, tools, mcpServers, systemPrompt, cwd, wake, backendOptions, extensions, kind (extensions e.g. [\"npm:pi-web-access\"]); count, fork, agentType and any other setting are refused (one member per role; agent_spawn for fork or agentType). Only the coordinator hands a member over to a successor (its team_succeed); once no coordinator is live, the main chat can start a replacement with team_succeed.",
+		"promptSnippet": "Create a team of role-based background workers who message each other",
+		"promptGuidelines": [
+			"Use team_create when the user asks for a team, or when parts change the same files or interfaces, stack on each other, feed each other findings, or have a checker sending findings straight to builders.",
+			"Give every team_create and team_add member a kind (planning, investigation, routine or complex) chosen by its work, as Delegate picks a worker's kind; name a member model only when the user gave you one. A member with neither is refused unless this chat has no helper profile.",
+			"Every team gets a coordinator and a monitor from Sova: name only the members who do the work. Each team runs 2 more workers than you name, so small independent jobs are cheaper as separate workers with agent_spawn. Only the coordinator reaches you (its completion, team-report messages that ask for nothing, team-question messages: answer one with agent_steer on that worker ID); /team defaults shows the models they run on.",
+			"team_create members share the filesystem and agree shared files and interfaces by message (team_msg). A member's team_ask goes to its coordinator, or to you while no coordinator is live. ownedPaths is optional: paths only that member edits, never shared files.",
+			"Never stop a team's coordinator or monitor while any of its members is still working (check team_list), even when the coordinator reports the objective complete; stopping them once no member is working is fine.",
+			"Use team_add to extend a team created in this session and team_list to see roles beside actual worker status; steer and stop members with agent_steer and agent_kill by exact worker ID; team_eject releases an ended member's seat when the team is full.",
+			"Before a large team, check the room: no per-request limit, but a team seats 24 (coordinator and monitor included) and this chat runs at most 24 workers at once, idle ones included. Stop idle workers you no longer need with agent_kill first; Sova never stops one for you.",
+			"If a team's coordinator (or monitor) has ended while the team still has work, start its replacement with team_succeed { team, role }; while one is live it hands over itself."
+		],
+		"parameters": {
+			"type": "object",
+			"required": [
+				"name",
+				"objective",
+				"members"
+			],
+			"properties": {
+				"name": {
+					"type": "string",
+					"minLength": 1,
+					"maxLength": 64,
+					"description": "Unique team name (trimmed, case-insensitive)."
+				},
+				"objective": {
+					"type": "string",
+					"minLength": 1,
+					"maxLength": 4000
+				},
+				"defaults": {
+					"type": "object",
+					"properties": {
+						"backend": {
+							"type": "string",
+							"minLength": 1
+						},
+						"model": {
+							"type": "string"
+						},
+						"effort": {
+							"type": "string",
+							"enum": [
+								"off",
+								"minimal",
+								"low",
+								"medium",
+								"high",
+								"xhigh",
+								"max"
+							]
+						},
+						"backendOptions": {
+							"type": "object",
+							"patternProperties": {
+								"^.*$": {}
+							}
+						}
+					},
+					"description": "Applied only to members whose backend equals defaults.backend (default pi); member fields win and backendOptions merge shallowly. team_add reuses them."
+				},
+				"members": {
+					"anyOf": [
+						{
+							"type": "array",
+							"items": {
+								"type": "object",
+								"required": [
+									"role",
+									"prompt"
+								],
+								"properties": {
+									"role": {
+										"type": "string",
+										"minLength": 1,
+										"maxLength": 64,
+										"description": "Unique role within the team; also the worker name."
+									},
+									"prompt": {
+										"type": "string",
+										"minLength": 1,
+										"description": "Self-contained task. A fixed team header (team, objective, each role and its owned paths) is prepended. Only a coordinator sees teammates' tasks, so say who this member works with and on what."
+									},
+									"ownedPaths": {
+										"type": "array",
+										"items": {
+											"type": "string",
+											"minLength": 1
+										},
+										"maxItems": 32,
+										"description": "Optional: paths only this member edits. Shown to the team and in team_list; teammates are told to avoid them unless their task says otherwise, so leave out shared files. Advisory; not a lock."
+									},
+									"backend": {
+										"type": "string",
+										"minLength": 1,
+										"description": "Worker backend; default defaults.backend, else pi. With a kind and no model, it must match the kind's route."
+									},
+									"model": {
+										"type": "string",
+										"description": "Backend model ID. Pi: exact provider/model, defaults to parent. Other backends use their own defaults."
+									},
+									"effort": {
+										"type": "string",
+										"enum": [
+											"off",
+											"minimal",
+											"low",
+											"medium",
+											"high",
+											"xhigh",
+											"max"
+										]
+									},
+									"tools": {
+										"type": "array",
+										"items": {
+											"type": "string",
+											"minLength": 1
+										},
+										"description": "Backend-native tool allowlist. [] disables all tools. Pi uses lowercase built-ins and inherits active parent built-ins when omitted. claude-code takes the same names or Claude's (Read, Bash, Edit, Write, Grep, Glob, LS) and defaults to all seven."
+									},
+									"mcpServers": {
+										"type": "array",
+										"items": {
+											"type": "string",
+											"minLength": 1
+										},
+										"description": "MCP servers this worker gets, by name: only ones this chat has, with its tools as trimmed here. None named: it has none. Not part of tools."
+									},
+									"systemPrompt": {
+										"type": "string"
+									},
+									"cwd": {
+										"type": "string",
+										"description": "Working directory, resolved relative to the parent cwd."
+									},
+									"wake": {
+										"type": "boolean",
+										"description": "When the worker settles and you are idle, start a turn so you can act on the result. Default true; false only queues the result for your next turn."
+									},
+									"backendOptions": {
+										"type": "object",
+										"patternProperties": {
+											"^.*$": {}
+										},
+										"description": "Backend-specific options. claude-code: permissionMode bypassPermissions/dontAsk (no change) or plan (read-only tools); nothing else."
+									},
+									"extensions": {
+										"type": "array",
+										"items": {
+											"type": "string",
+											"minLength": 1
+										},
+										"description": "Extension sources the child loads (path, or an installed npm:name or git:host/repo; nothing is installed at spawn), e.g. [\"npm:pi-web-access\"] for web tools. Children load no extensions otherwise; this extension itself is refused."
+									},
+									"kind": {
+										"type": "string",
+										"description": "The member's work kind: planning (Planning & specs: Non-editing design: plans, specs, architecture, and any investigation that feeds a design decision); investigation (Investigation: Focused read-only research or diagnosis of a specific question, with no design to settle); routine (Routine implementation: Mechanical, well-specified, low-risk changes); complex (Complex implementation: Ambiguous, cross-cutting, or high-risk changes (concurrency, migrations, public interfaces, security)). Sova runs it on that kind's model and effort from this chat's subagent profile (its fallback when that can't run). Name one for every member; a model given for it wins."
+									}
+								}
+							},
+							"minItems": 1
+						},
+						{
+							"type": "string"
+						}
+					],
+					"description": "A list of member objects, one per role (no per-request limit; a team seats 24, and a chat runs at most 24 workers). A JSON string of that list is read as the list."
+				}
+			},
+			"additionalProperties": false
+		},
+		"exposure": "model-only",
+		"prepareArguments": true
+	},
+	{
+		"name": "team_add",
+		"label": "Add Team Members",
+		"description": "Add working members (one new unique role each) to a team created in this session, by exact team ID or unique name. Every team gets a coordinator and a monitor from Sova, which this team already has: name only the workers. Each team runs 2 more workers than you name, so small independent jobs are cheaper as separate workers (agent_spawn). New members see the current roster in their header, and the coordinator is told about each one with its assignment. Teams restored from history are read-only. Same validation and rollback as agent_spawn; the team's create-time defaults apply. Name a work kind for every member (kind: planning, investigation, routine or complex): it runs on that kind's model from this chat's subagent profile (or its fallback); a member with neither a kind nor a model is refused unless the chat has no helper profile. Limits: no per-request limit. A team seats 24 members, the coordinator and monitor Sova adds included. This chat runs at most 24 workers at once, idle ones and every team member (coordinator and monitor included) counted; a request that would pass either is refused before anything starts, and Sova never stops a worker to make room. members must be a list of member objects (one role each). A member takes role, prompt, ownedPaths, backend, model, effort, tools, mcpServers, systemPrompt, cwd, wake, backendOptions, extensions, kind (extensions e.g. [\"npm:pi-web-access\"]); count, fork, agentType and any other setting are refused (one member per role; agent_spawn for fork or agentType). Only the coordinator hands a member over to a successor (its team_succeed); once no coordinator is live, the main chat can start a replacement with team_succeed.",
+		"parameters": {
+			"type": "object",
+			"required": [
+				"team",
+				"members"
+			],
+			"properties": {
+				"team": {
+					"type": "string",
+					"minLength": 1,
+					"description": "Team ID (team_NN) or unique team name."
+				},
+				"members": {
+					"anyOf": [
+						{
+							"type": "array",
+							"items": {
+								"type": "object",
+								"required": [
+									"role",
+									"prompt"
+								],
+								"properties": {
+									"role": {
+										"type": "string",
+										"minLength": 1,
+										"maxLength": 64,
+										"description": "Unique role within the team; also the worker name."
+									},
+									"prompt": {
+										"type": "string",
+										"minLength": 1,
+										"description": "Self-contained task. A fixed team header (team, objective, each role and its owned paths) is prepended. Only a coordinator sees teammates' tasks, so say who this member works with and on what."
+									},
+									"ownedPaths": {
+										"type": "array",
+										"items": {
+											"type": "string",
+											"minLength": 1
+										},
+										"maxItems": 32,
+										"description": "Optional: paths only this member edits. Shown to the team and in team_list; teammates are told to avoid them unless their task says otherwise, so leave out shared files. Advisory; not a lock."
+									},
+									"backend": {
+										"type": "string",
+										"minLength": 1,
+										"description": "Worker backend; default defaults.backend, else pi. With a kind and no model, it must match the kind's route."
+									},
+									"model": {
+										"type": "string",
+										"description": "Backend model ID. Pi: exact provider/model, defaults to parent. Other backends use their own defaults."
+									},
+									"effort": {
+										"type": "string",
+										"enum": [
+											"off",
+											"minimal",
+											"low",
+											"medium",
+											"high",
+											"xhigh",
+											"max"
+										]
+									},
+									"tools": {
+										"type": "array",
+										"items": {
+											"type": "string",
+											"minLength": 1
+										},
+										"description": "Backend-native tool allowlist. [] disables all tools. Pi uses lowercase built-ins and inherits active parent built-ins when omitted. claude-code takes the same names or Claude's (Read, Bash, Edit, Write, Grep, Glob, LS) and defaults to all seven."
+									},
+									"mcpServers": {
+										"type": "array",
+										"items": {
+											"type": "string",
+											"minLength": 1
+										},
+										"description": "MCP servers this worker gets, by name: only ones this chat has, with its tools as trimmed here. None named: it has none. Not part of tools."
+									},
+									"systemPrompt": {
+										"type": "string"
+									},
+									"cwd": {
+										"type": "string",
+										"description": "Working directory, resolved relative to the parent cwd."
+									},
+									"wake": {
+										"type": "boolean",
+										"description": "When the worker settles and you are idle, start a turn so you can act on the result. Default true; false only queues the result for your next turn."
+									},
+									"backendOptions": {
+										"type": "object",
+										"patternProperties": {
+											"^.*$": {}
+										},
+										"description": "Backend-specific options. claude-code: permissionMode bypassPermissions/dontAsk (no change) or plan (read-only tools); nothing else."
+									},
+									"extensions": {
+										"type": "array",
+										"items": {
+											"type": "string",
+											"minLength": 1
+										},
+										"description": "Extension sources the child loads (path, or an installed npm:name or git:host/repo; nothing is installed at spawn), e.g. [\"npm:pi-web-access\"] for web tools. Children load no extensions otherwise; this extension itself is refused."
+									},
+									"kind": {
+										"type": "string",
+										"description": "The member's work kind: planning (Planning & specs: Non-editing design: plans, specs, architecture, and any investigation that feeds a design decision); investigation (Investigation: Focused read-only research or diagnosis of a specific question, with no design to settle); routine (Routine implementation: Mechanical, well-specified, low-risk changes); complex (Complex implementation: Ambiguous, cross-cutting, or high-risk changes (concurrency, migrations, public interfaces, security)). Sova runs it on that kind's model and effort from this chat's subagent profile (its fallback when that can't run). Name one for every member; a model given for it wins."
+									}
+								}
+							},
+							"minItems": 1
+						},
+						{
+							"type": "string"
+						}
+					],
+					"description": "A list of member objects, one per role (no per-request limit; a team seats 24, and a chat runs at most 24 workers). A JSON string of that list is read as the list."
+				}
+			},
+			"additionalProperties": false
+		},
+		"prepareArguments": true
+	},
+	{
+		"name": "team_eject",
+		"label": "Eject Team Member",
+		"description": "Release an ended member's seat in a team created in this session (a team seats 24 members; ejected members do not count). member is an exact worker ID (ag_NN) or a role. The member must have ended: stop a working or idle one with agent_kill first. Its role stays reserved, its transcript and history stay, it stops receiving team messages and cannot be resumed. A team restored from this session's history (after a reload) can be ejected from too, though team_add still refuses it. Persisted, so it survives reload and restart.",
+		"parameters": {
+			"type": "object",
+			"required": [
+				"team",
+				"member"
+			],
+			"properties": {
+				"team": {
+					"type": "string",
+					"minLength": 1,
+					"description": "Team ID (team_NN) or unique team name."
+				},
+				"member": {
+					"type": "string",
+					"minLength": 1,
+					"description": "Exact worker ID (ag_NN) or role."
+				}
+			},
+			"additionalProperties": false
+		},
+		"prepareArguments": false
+	},
+	{
+		"name": "team_succeed",
+		"label": "Replace Coordinator or Monitor",
+		"description": "Start a successor for a team's coordinator or monitor once none with that duty is live (it ended, failed or was stopped): the same successor path the coordinator's own team_succeed uses (role <base>-<n+1>, same duty, tools, cwd and ownership, the predecessor's assignment and every main-thread instruction it had, its handover note when there is one). The old member's seat is released. Refused while a member with that duty is live (a live coordinator hands over itself, so two coordinators are never live at once), for any member other than the newest coordinator or monitor (the coordinator succeeds other members), and for a team restored from history.",
+		"promptSnippet": "Replace a team's ended coordinator or monitor",
+		"parameters": {
+			"type": "object",
+			"required": [
+				"team",
+				"role"
+			],
+			"properties": {
+				"team": {
+					"type": "string",
+					"minLength": 1,
+					"description": "Team ID (team_NN) or unique team name."
+				},
+				"role": {
+					"type": "string",
+					"minLength": 1,
+					"description": "Role or worker ID (ag_NN) of the ended coordinator or monitor."
+				}
+			},
+			"additionalProperties": false
+		},
+		"prepareArguments": false
+	},
+	{
+		"name": "team_list",
+		"label": "List Teams",
+		"description": "List teams with each member's role (coordinator and monitor marked), declared ownership, exact worker ID and actual status, plus recent control actions including member messages, coordinator steers and operator questions (requested, accepted-or-queued, failed, unknown; never proof of execution). Pruned members and teams from earlier sessions are shown as unavailable with a reason. Output capped at 47,000 bytes/2000 lines with full snapshot path.",
+		"parameters": {
+			"type": "object",
+			"properties": {
+				"team": {
+					"type": "string",
+					"minLength": 1,
+					"description": "Team ID or unique name."
+				}
+			},
+			"additionalProperties": false
+		},
+		"prepareArguments": false
+	}
+]

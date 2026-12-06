@@ -9,7 +9,7 @@ import { TOOL_CONTENT_MAX_IDS, type ToolContent, type TranscriptItem } from "../
 import type { HEntry } from "../shared/harness";
 import { normalizeClaudeText } from "./claude-transcript";
 import { rowsOf as historyRows, toolContents } from "./transcript";
-import { rowsForCalls } from "./transcript-rows";
+import { rowsForCalls, type WindowRead } from "./transcript-rows";
 
 /** `ids=` as asked: comma-separated row ids, blanks dropped, at most TOOL_CONTENT_MAX_IDS. */
 export function parseToolIds(raw: string | undefined): string[] | null {
@@ -19,12 +19,16 @@ export function parseToolIds(raw: string | undefined): string[] | null {
 
 /** A pi session's tool rows: from its file (only the entries that hold the requested calls, so a card on a
     long chat reads a few lines, not the branch), and for ids the file doesn't hold yet, from `branch`
-    (the hosted runtime's branch, when there is one). */
-export async function piToolContent(path: string, ids: readonly string[], branch?: () => Promise<readonly HEntry[] | undefined>): Promise<Record<string, ToolContent>> {
-  const out = toolContents(await rowsForCalls(path, ids), ids);
+    (the hosted runtime's branch, when there is one). `read`, a test's, counts what the file read cost. */
+export async function piToolContent(
+  path: string,
+  ids: readonly string[],
+  opts: { branch?: () => Promise<readonly HEntry[] | undefined>; read?: WindowRead } = {},
+): Promise<Record<string, ToolContent>> {
+  const out = toolContents(await rowsForCalls(path, ids, opts.read), ids);
   const missing = ids.filter((id) => !(id in out));
   if (missing.length === 0) return out;
-  const live = await branch?.();
+  const live = await opts.branch?.();
   return live ? { ...out, ...toolContents(historyRows(live), missing) } : out;
 }
 

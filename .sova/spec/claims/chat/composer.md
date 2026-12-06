@@ -80,8 +80,8 @@ Stop), then the foot.
              accept="image/png,image/jpeg,image/gif,image/webp">
       <label class="visually-hidden" for="composer-input">Message</label>   <!-- shell mode: "Shell command" -->
       <div class="composer-field">
-        <!-- with an open alignment or option card: the waiting badge, at the box's left edge on its
-             last line (§chat.composer/waiting-badge) -->
+        <!-- with a context reading, an open alignment or an option card: the waiting badge, at the
+             box's left edge on its last line (§chat.composer/waiting-badge) -->
         <button class="waiting-badge" type="button" aria-haspopup="dialog" aria-label="…">…</button>
         <!-- in shell mode only (§chat.shell-mode/box): the marker, "!" or "!!", at the box's left;
              the box's edge in the caution tone, the placeholder "Run a command in {folder}…" -->
@@ -798,7 +798,7 @@ wait for the socket's own word.
 
 One small badge inside the message box, at its left edge and centred on the last text line, says
 what in this chat waits for your answer: its open alignments (§chat/alignment) and its open option
-cards. With one line it is centred on that line, beside the text; as the message grows to more
+cards; its arc says how full the chat's context window is. With one line it is centred on that line, beside the text; as the message grows to more
 lines it stays on the bottom one, next to Send, and never rides up with the first. It replaces
 the alignment chip and the Overseer's open-cards chip that used to sit in the
 run-status row, and it adds no row: the run-status row keeps only its other parts, and the box
@@ -808,10 +808,10 @@ wrapped message reads as one column beside it, at the 390px phone width too.
 ```html
 <div class="composer-field" data-waiting="">
   <button type="button" class="waiting-badge" aria-haspopup="dialog"
-          aria-label="3 questions open in 2 alignments, 1 card waiting — show what's waiting">
+          aria-label="Context: 40% used, as of the last reply · 3 questions open in 2 alignments, 1 card waiting — show what's waiting">
     <svg viewBox="-20 -22 40 42" aria-hidden="true">
       <circle r="14" class="waiting-badge-track" stroke-dasharray="65.97 87.96" transform="rotate(135)" />
-      <circle r="14" class="waiting-badge-progress" stroke-dasharray="26.39 87.96" transform="rotate(135)" />
+      <circle r="14" class="waiting-badge-progress" stroke-dasharray="26.39 87.96" transform="rotate(135)" />   <!-- the context arc: 40% of the ring -->
       <text class="waiting-badge-count" y="5">3</text>
       <circle class="waiting-badge-dot" cx="-3" cy="17" r="2" /><circle class="waiting-badge-dot" cx="3" cy="17" r="2" />
       <text class="waiting-badge-cards" y="-9">I</text>
@@ -823,9 +823,13 @@ wrapped message reads as one column beside it, at the 390px phone width too.
 
 - **Its size.** The glyph draws 30px wide and about 31px tall, so its number and numeral read at
   a glance; it still sits on the bottom text line and never makes the box taller.
-- **The ring.** A 270° arc open at the bottom: its track in border-strong (stroke 2.6 units), and over it in the
-  accent the share of questions decided, `decided / total` over the live (not dropped) questions
-  of the branch's open alignments, the counts the alignment rows show (§chat.alignment/chip).
+- **The ring.** A 270° arc open at the bottom: its track in the border colour (stroke 2.6 units), and over it in
+  muted ink, the sidebar context ring's own pair, the chat's **context arc**: the share of its context window the last reply left filled,
+  the reading the session head's gauge shows (§chat/context-window: the open chat's live fill),
+  in the warn tone from 80% and the error tone from 95%, the head's own steps. With no context
+  reading (the window unknown, no reply yet, or just compacted) it draws the track alone. The
+  share of questions decided is no longer on the badge; each alignment's meter in the dialog says
+  it (§chat.composer/waiting-dialog).
 - **The middle number** is the open (undecided) questions of those alignments, bold (weight
   700) at 14 units, 11.5 units for two digits; above 99 it reads "99+" at 9.2 units. Its
   baseline sits at 0.36 × its size below the centre.
@@ -837,21 +841,32 @@ wrapped message reads as one column beside it, at the 390px phone width too.
   (§chat.offers/card), whatever offer the project declared, and in the Overseer's chat any of its
   open cards (§app.overseer/confirm). It never depends on which offer a card is: there are no
   per-offer icons.
-- **Only option cards.** With option cards and no open alignment it shows the track and the
-  numeral alone: no progress, no number, no dots.
+- **Only option cards.** With option cards and no open alignment it shows the track, the context
+  arc and the numeral: no number, no dots.
+- **Nothing waiting.** On every chat with a context reading, also when nothing waits on you, when
+  alignment is off, and on the read-only view of a chat open in a TUI, the badge is there: the ring
+  and the context arc alone, no number, no dots, no numeral; a press opens the dialog, which says
+  nothing is waiting in this chat.
 - **Nothing undecided.** With open alignments whose questions are all decided (or which have none)
-  and no option card, the badge fades: muted ink, the progress drawn in the track's colour, at low
-  opacity; it still opens the dialog. With no open alignment and no option card it is not there,
-  and the text starts at the box's own padding again.
-- **Its name.** The accessible name says the counts in words: "{q} questions open in {n}
-  alignments, {c} cards waiting — show what's waiting" (1: "question", "alignment", "card";
-  parts with nothing in them are left out, "1 card waiting — show what's waiting"; faded: "All
-  questions decided in 1 alignment — show what's waiting", or "1 alignment open — show what's
-  waiting" when it has no questions). It is a button with a 44px target,
-  never inside the textarea's own text; the ring is `aria-hidden`.
+  and no option card, the badge fades: its track and dots in muted ink at low opacity, and no
+  number (never a "0"); the context arc stays at full strength in its muted ink, a step above the
+  faded track, as the one reading a faded badge still carries, and an arc in the warn or
+  error tone keeps that tone. Hover and focus bring it back to full strength. It still opens the
+  dialog. With no context reading, no open alignment and no option card
+  it is not there, and the text starts at the box's own padding again.
+- **Its name.** The accessible name, and its hover text (the name without " — show what's
+  waiting"), say the context and the counts in words: "Context: {n}% used, as of the last reply · {q} questions open in {n} alignments, {c}
+  cards waiting — show what's waiting" ({n}% as the head words it, "<1%" under 1%; the context
+  part left out with no reading; 1: "question", "alignment", "card"; parts with nothing in them
+  are left out, "1 card waiting — show what's waiting"; faded: "All questions decided in 1
+  alignment — show what's waiting", or "1 alignment open — show what's waiting" when it has no
+  questions; nothing waiting: the context part alone, "Context: {n}% used, as of the last reply —
+  show what's waiting", and with no reading either, "Nothing waiting — show what's waiting"). It is a button with a 44px target, never inside the textarea's own text; the ring is
+  `aria-hidden`.
 - **Clicking it** opens the Waiting on you dialog (§chat.composer/waiting-dialog).
-- The counts follow the transcript as it streams, as the alignment counts do, and the option
-  cards follow the session's cards as Sova reads them.
+- The counts follow the transcript as it streams, as the alignment counts do, the option
+  cards follow the session's cards as Sova reads them, and the arc follows the chat's context
+  reading as the head's gauge does.
 
 ## §chat.composer/waiting-dialog — The Waiting on you dialog
 
@@ -880,7 +895,9 @@ It holds two groups, each a list of bordered cards, and leaves out a group with 
 Option cards come first, newest first; alignments in the order the chip's menu listed them, those
 with an open question first, each group the last touched first. While the dialog is open its
 counts and cards follow the chat; once nothing is left in it, it says "Nothing is waiting on you
-in this chat." with the close button.
+in this chat." with the close button. Opened from a badge that shows only the context arc (nothing
+waits), it says the same from the start: "Nothing is waiting on you in this chat.", with the close
+button. With no item its title has no count: "Waiting on you".
 
 ## §chat.composer/worktrees-control — The worktrees control and its modal
 
@@ -945,7 +962,10 @@ project), with its why, and that Land still takes the approval. Then comes one r
   **Ready to land** only when the branch truly is (§chat.worktrees/ready-to-land), and only Ready to
   land (or, with no queue, Done) is green; no branch reads Ready to merge, Waiting for your OK or Blocked: one its chat hasn't marked
   reads Not marked done, or its readiness when its code facts don't hold, and doesn't count in "{n}
-  ready" (in a served repository it keeps Land). **Landed** only while nothing is left
+  ready" (in a served repository it keeps Land). One its chat marked done at its head never reads In
+  progress or Not marked done: while something real holds it, it reads **Marked done · can't land
+  yet: {reason}** (warning tone; "… 2 uncommitted files"), or **Marked done · checking its docs**
+  while Sova tries its drafts, and doesn't count in "{n} ready" (§chat.worktrees/ready-to-land). **Landed** only while nothing is left
   (§chat.worktrees/nothing-left), however old the landing: a catch-up merge on top doesn't change it,
   and a real new commit ends it and brings back the branch's own reading with Land. A landed entry with
   no reading of the branch (the Overseer's rows) stays Landed; with real newer commits it keeps its "{n}
@@ -956,16 +976,23 @@ project), with its why, and that Land still takes the approval. Then comes one r
   date, relative to now: "2h ago", "yesterday", "3d ago", then the day, "Nov 2", after a week; the
   full date and time as its hover and for a screen reader): "3 commits · +40 −2 · 2d ago"; landed,
   merged and removed rows show none of these, the date included;
-- on a row of real work that no queue entry speaks for (Ready to land, Done, Landing specs, Not
-  marked done, Conflicts with {target}, In progress, and Uncommitted, which keeps "Commit it in its
+- on a row of real work that no queue entry speaks for (Ready to land, Done, Landing specs, Marked
+  done · can't land yet, Marked done · checking its docs, Not marked done, Conflicts with {target},
+  In progress, and Uncommitted, which keeps "Commit it in its
   chat, then Land."), **the chat's say-so and the code facts, apart**, each on its own line, in this
   order: "Chat: marked done at {sha7}" or "Chat: not marked done"; when the mark carries one, "Not
   checked: {line}"; then "Code: {nothing uncommitted | {n} uncommitted files} · {n} commits ahead ·
   {checks passed | checks failing | no checks run}" ("1 uncommitted file", "1 commit ahead"); and,
   when the row isn't Ready to land or Done, one plain line naming the single thing that keeps it
   from it, the first that holds: "Not ready: {n} uncommitted files", "Not ready: temporary commit
-  ("…")", "Not ready: this chat's last test run at {sha7} failed", "Not ready: its spec drafts don't
-  fit", "Not ready: its chat hasn't marked it done". A conflict is never the reason: an unmarked
+  ("…")", "Not ready: this chat's last test run at {sha7} failed" (only where the chat's own checks
+  still hold, §chat.worktrees/ready-to-land), "Not ready: its spec drafts don't fit", "Not ready:
+  its chat hasn't marked it done". A marked branch something holds has no Not ready line: its line
+  is what holds it, as a sentence ("2 uncommitted files."), and none while its docs are tried. Where
+  the merge queue runs the project's tests, a failing check run of the chat's is never that line: it
+  is a **caution**, one line under the facts, on a Ready to land row too, its word in the warning
+  tone, "Caution: Chat's last test run failed at {sha7}: 1 failing file.", naming the run by the
+  kind it is filed under. A conflict is never the reason: an unmarked
   branch that conflicts reads Conflicts with {target} ("{n} files") with "Not ready: its chat hasn't
   marked it done". The chat's other work, when there is some, is one quiet muted note under them,
   never the state or the Not ready line, its parts joined with a serial comma and no full stop: "Its
@@ -978,7 +1005,8 @@ project), with its why, and that Land still takes the approval. Then comes one r
   (§app.merge-queue/after-approval);
 - its action, where one applies:
   - **Land** on a Ready, Drafts changed or Drafts to land row, on Out of tries, on a row of real work
-    that reads Landing specs, Conflicts with {target}, In progress, Not marked done or No reading, which says its true state and keeps Land, and on a
+    that reads Landing specs, Conflicts with {target}, In progress, Marked done · can't land yet,
+    Marked done · checking its docs, Not marked done or No reading, which says its true state and keeps Land, and on a
     row whose chat marked it done but that is blocked for something the chat can fix (it approves it as
     Approved · waiting for a fix, §app.merge-queue/approve); never on Uncommitted, No commits yet,
     Stale, Landed, Landed · cleaned up, Merged or Removed. It asks once (§chat.composer/land-confirm),
@@ -1090,12 +1118,13 @@ words in its hover; how far it can lag is §app.session-list/content-rules "Row 
 
 Everywhere Land appears (the composer's Worktrees modal, §chat.composer/worktrees-control, the
 session pane's Worktrees rows, §chat.worktrees/pane, the Merge Queue tab, §app.merge-queue/view, and
-the project page's Sessions rows, §app.project-overseer/sessions-list, whose Land has no ▾ menu)
+the project page's Sessions rows, §app.project-overseer/sessions-list, and the Agents board's rows,
+§app.insights/team-cards, whose Land has no ▾ menu)
 the button reads **Land**, a compact button with its ▾ menu as a narrow tab beside it, and pressing
 it queues nothing: it replaces the row's actions with a confirmation, right-aligned under the row:
 "Land {branch}?", then, from a chat's rows (the modal and the pane), "{n} commits go to {project}'s
 merge queue; {target} moves once checks pass.", {project} being the branch's place
-(§chat.worktrees/place); on the project's own Merge Queue and Sessions tabs, "{n} commits go to the merge queue;
+(§chat.worktrees/place); on the project's own Merge Queue and Sessions tabs and on an Agents board row, "{n} commits go to the merge queue;
 {target} moves once checks pass.". Under it, **Not Yet** on the left and **Land {n} Commits**
 rightmost. One commit reads "1 commit goes" and **Land 1 Commit**; a row whose count isn't known
 reads "Its commits go" and **Land Branch**; a Drafts to land row reads "{n} spec drafts go"
@@ -1108,7 +1137,9 @@ pushed once checks pass.". The confirmation's action takes focus when it opens. 
 Commits approves the branch, at the commit the row showed. On a setup branch whose head has no
 passing dry run, the line under "Land {branch}?" reads "A dry run of {sha} runs first: {why}. Once it
 passes, it lands by itself." in place of the line above, with the same buttons
-(§app.project-setup/land-gate). Not Yet, or Escape, puts the row's
+(§app.project-setup/land-gate). When the row shows a caution for its chat's own failing check run
+(§chat.worktrees/ready-to-land), the confirmation repeats that line under its own, "Caution: Chat's last test run failed at {sha7}: 1
+failing file.", its first word in the warning tone; it changes neither the buttons nor what Land does. Not Yet, or Escape, puts the row's
 actions back and queues nothing. A decision's Land (Out of tries, a fix that needs your OK, Drafts
 changed) in the Worktrees modal opens the same confirmation first; on the queue card and the Merge
 Queue tab's Needs you it acts at once, as before. The ▾ menu stays as it was, a narrow tab distinct

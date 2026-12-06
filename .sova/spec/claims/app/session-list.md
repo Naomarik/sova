@@ -598,8 +598,11 @@ with the `check` symbol, never counted as ready), and the branches are counted a
   The line ends with the **context ring** (§chat/context-window): a 12px ring whose arc is the share of the window
   the last reply left filled, `.context-warn` at ≥80% and `.context-error` at ≥95% — the same
   `contextStep` the head's gauge uses, so a row and the session it opens step together. Its
-  `title` is the head's exact sentence. It and the session pane's worker ring are the only
-  places in the product where the context fill is a shape instead of a number, and
+  `title` is the head's exact sentence. It, the session pane's worker ring, and the context arc of
+  the waiting glyph (the composer's badge, §chat.composer/waiting-badge, and the title glyph on
+  the Agents board's and a project Sessions tab's rows, §app.insights/team-cards,
+  §app.project-overseer/sessions-list) are the only places in the product where the context fill
+  is a shape instead of a number, and
   §chat.context-window/sidebar-ring writes that exception down.
 - **No assessment line.** Session rows display no spec assessment observations; the ordinary
   row anatomy and geometry apply without an assessment-line exception.
@@ -804,8 +807,9 @@ or when you dismiss a chat's row (§app.session-list/needs-you-dismiss), until t
 new.
 
 ```html
-<!-- First in .sidebar-list, above Recent. Only while it has rows and proactivity is not Off. -->
-<details class="sidebar-region sidebar-needs-you" aria-labelledby="r-needs-you" open>
+<!-- First in .sidebar-list, above Recent. Only while it has rows and proactivity is not Off.
+     Collapsed until you open it (open: the stored choice, or a search). -->
+<details class="sidebar-region sidebar-needs-you" aria-labelledby="r-needs-you">
   <!-- The Groups head's pattern: the <summary> toggles, the <h2> is what the outline reads. -->
   <summary class="sidebar-needs-you-summary">
     <h2 class="sidebar-region-head" id="r-needs-you" title="The 2 sessions waiting on you, newest first.">
@@ -813,7 +817,7 @@ new.
       Needs you <span class="sidebar-region-count">· 2</span>
     </h2>
   </summary>
-  <ul class="list">…one row each: place and state chip, title, Dismiss on a chat's row…</ul>
+  <ul class="list">…one slim row each: title, project name muted at the right, the kind word for screen readers only, Dismiss on a chat's row…</ul>
   <!-- only when the digest's 30-item cap dropped act items -->
   <p class="sidebar-region-note">Some sessions may not be listed: this list stops at the 30 most urgent items.</p>
 </details>
@@ -847,16 +851,22 @@ new.
   a standalone project's held act (one with no organization, such as the release power's waiting
   period, §app.release/power) included.
 - **A question stays a question.** When a session's newest item is a waiting card or offer and it also has
-  open alignment questions, its row is still that question: the chip reads Question and that sentence comes
-  first. On its own, or beside anything else, a card or offer row reads as it did.
+  open alignment questions, its row is still that question: its kind word is Question and that sentence comes first in its hover text.
+  On its own, or beside anything else, a card or offer row reads as it did.
 - **Every row reads the same**, here and in the Organizations region's Needs you
   (§app.session-list/organizations), whatever it is about (words: §design.copy-deck/sidebar):
-  - the **name**, muted: the project, "{org} · {project}" for an organization's, else the folder's last
-    name ("{name} · {host}" for a session on another host), with a **state chip that always has a word** (on a proposal row, where the proposal stands, §app.project-runtime/review);
-  - the **title** under it, semibold: the session's title; on a row of no session what it is, by kind
-    ("Deploy failed"), an owner's item its own request, a held act what waits.
+  - the **title** first: the session's title; on a row of no session what it is, by kind
+    ("Deploy failed"), an owner's item its own request, a held act what waits. It is cut off with an
+    ellipsis when it doesn't fit, never wrapped;
+  - the **name**, muted, at the row's right: the project, "{org} · {project}" for an organization's, else
+    the folder's last name ("{name} · {host}" for a session on another host). It takes at most 40% of
+    the line and is cut off with an ellipsis past that; the title gives way first.
 
-  **Two lines, and the buttons below when there are any.** **The sentence is hover text only**, on every
+  **One slim line, and the buttons below when there are any**; the line is never shorter than the tap
+  size (`--tap-min`, 44px). **No chip**, a proposal row included (§app.project-runtime/review): the
+  row's kind or state word (Question, Failed, Your turn, Running and the like) is drawn nowhere. It is
+  said only to a screen reader, after the line's words, and kept on the row's `data-kind-word`.
+  **The sentence is hover text only**, on every
   row: the link's `title` is the row's whole title, then every sentence the session has, newest first
   ("3 open questions in al_3 Autonomy settings", "Waiting on a dialog.", "429 rate limited"), with
   summaries hidden in Settings › General too. An item with no sentence adds nothing to it. **No words
@@ -868,7 +878,7 @@ new.
   different folders read "Notes · work/notes", with only as many path segments as tell them apart; two
   items of one project stay plain.
 - **The whole row is one link.** It is stretched over the row, one tab stop, with no `aria-label`: its
-  name is its text and the sentence its description. What acts is a real
+  name is its text (the title, the name, then the hidden kind word) and the sentence its description. What acts is a real
   button, its own tab stop beside the link, and pressing one doesn't navigate: **Dismiss** on a chat's
   row (§app.session-list/needs-you-dismiss) and, on a line of their own under the title, **Merge Branch** on a proposed
   playbook run (`playbook-review`, §app.project-runtime/review; on a Setup proposal, the proposal's own
@@ -879,11 +889,12 @@ new.
   right-click is the browser's. The session's own row elsewhere keeps them all.
 - **The open session stays listed**, drawn with the current tint like any row: the count is the
   digest's, and a number must match its list.
-- **Open by default, collapsible.** The head is a twist (`<details>`, the Groups head's
-  summary-wrapping-`<h2>` form). A user's collapse is remembered for the browser tab in
-  `sessionStorage["sova:needs-you-open"]`, `"1"` open and `"0"` collapsed, through `writeKey`;
-  only `"0"` reads as collapsed. **Forced open while a search is on**, without changing the stored
-  choice, so every hit is visible.
+- **Collapsed by default, openable.** The head is a twist (`<details>`, the Groups head's
+  summary-wrapping-`<h2>` form), and it keeps its count while collapsed. Once you open or close it,
+  that choice is remembered for the browser tab in `sessionStorage["sova:needs-you-open"]`, `"1"`
+  open and `"0"` collapsed, through `writeKey`; only `"1"` reads as open, so with no choice stored it
+  is collapsed. **Forced open while a search is on**, without changing the stored choice, so every
+  hit is visible.
 - **Omitted entirely** when it has no rows — an empty "Needs you · 0" is a standing alarm at rest —
   and while Overseer proactivity is **Off** (§app.overseer/proactivity), or not yet read. The
   region appearing and going is the signal; Recent's divider moves up with it.
@@ -907,7 +918,7 @@ it shows what it showed before.
 ```html
 <li class="ny-row ny-row-dismissable">
   <!-- No aria-label: the link's name is its text, and its title, the sentence, its description. -->
-  <a class="ny-link" href="#/s/…" title="{the chat's title}&#10;{every sentence, newest first}">…place, state chip, title…</a>
+  <a class="ny-link" href="#/s/…" title="{the chat's title}&#10;{every sentence, newest first}">…title, place, hidden kind word…</a>
   <!-- A chat's row only, both tiers, both lists. A direct child of the row, above the link: it stays at the
        row's right when Merge Branch takes its line. Tab order: link, ×, Merge Branch. -->
   <button class="button button-icon button-ghost ny-dismiss" type="button"
@@ -2112,7 +2123,7 @@ projects (§app.projects/list).
   <section class="org-needs-you" aria-labelledby="r-orgs-needs">
     <h3 class="list-group-label" id="r-orgs-needs"
         title="The 2 organization sessions waiting on you, newest first."><span class="org-needs-dot" aria-hidden="true"></span>Needs you <span class="text-num">2</span></h3>
-    <ul class="list">…Needs you rows, §app.session-list/needs-you: "{org} · {project}", state chip, title, Dismiss on a chat's row…</ul>
+    <ul class="list">…Needs you rows, §app.session-list/needs-you: one slim line, title then "{org} · {project}" muted at the right, no chip, Dismiss on a chat's row…</ul>
   </section>
 
   <!-- 2. One per org, by name A→Z, ties on id. Open by default, memory only. -->
@@ -2294,7 +2305,7 @@ projects (§app.projects/list).
   `title`. A collapsed region head, and an org head open or closed, carry Busy's pulsing dot while an
   agent works in any of its sessions (the folder head's mark, §app.session-list/content-rules).
 - **Open by default; a collapse is remembered for the tab** in `sessionStorage["sova:orgs-open"]`
-  through `writeKey`, `"0"` collapsed and anything else open (the Needs you pattern). Orgs open by
+  through `writeKey`, `"0"` collapsed and anything else open. Orgs open by
   default and every Done stays closed, both in memory only. **Forced open**, without changing the stored
   choice, while a search is on (with every org and Done that holds a hit). When you move to a
   session inside it (a click, a link, a notification, or loading the page on it) the

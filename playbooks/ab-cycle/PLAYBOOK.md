@@ -16,7 +16,7 @@ Your plan (choices, cast, steps, stop points, cycle settings) is in the run bloc
 - **One change per arm per cycle**, and the fewest words that fix it: a reduction of the instructions beats an addition. Generic fixes only: never a note aimed at one test case.
 - **Cheap test models, with their provider.** `zai/glm-5.3` is the ZAI subscription, not Ollama's GLM. A test model that can't run stops the round: never swap it for another.
 - **The winner becomes the next cycle's base**; the losing change is reverted. The campaign's ledger records it.
-- **Experiment, never lands.** Every arm commit's message ends with `(experiment, never lands)`. Landing a winner is separate work, after the last stop point, on the user's word.
+- **Experiment, never lands.** Every arm commit's message ends with `(experiment, never lands)`. Landing a winner is separate work, after the last stop point, on the user's word. The campaign's own branch is no arm: its record and any fix to this playbook's own scripts made during the campaign are plain commits that may land (`references/record.md`).
 - **Test data stays out of Git.** The campaign folder is `<worktree>/.cache/ab/<campaign>/`: cases, replies, scores, charts and screenshots live there, never committed.
 - **The record outlives the campaign.** Each subject has a record in the project's repository, `.sova/ab/<name>.jsonl`: every attempt with its problem, its change and why, what it was expected to do and what it did, losing attempts too (`references/record.md`). Read it before anything else, add to it after every round, and offer to keep it at the last stop. It holds general words and counts only: never text from a case, a reply or a real chat.
 - **Every fix states what it expects.** A consultant names the cases its change should fix and the ones it might break; each round's report shows that beside what happened. A missed prediction is shown and recorded, never a reason to pick another winner: the winner is still the best pass rate, then cost.
@@ -32,6 +32,8 @@ Your plan (choices, cast, steps, stop points, cycle settings) is in the run bloc
 | Script | Does |
 |---|---|
 | `scripts/runner.mjs` | runs every case on every test model in every arm of a round, resumable |
+| `scripts/checks.mjs` | the check engine `score.mjs` grades with: each case's `check` against one result's reply and recorded calls, after normalizing them (JSON text parsed; the slim-tools campaign's folded tool names read as the tools they fold, rule lookups set aside) (`references/ledger.md`, "Checks") |
+| `scripts/tokens.mjs` | each arm's prompt size from a fresh chat's context view on its test copy: tool and system text as characters / 3, plus the slim-tools campaign's 2,700-token web-access constant when the copy loads no web-access tool, into `tokens.json` |
 | `scripts/score.mjs` | checks, blinds and unblinds, and totals a round (pass rate, cost, time, each prediction beside what it did) into its scores and the ledger |
 | `scripts/chart.mjs` | the round's chart and table, as a Sova `vis` block, master first, the table Predicted vs observed, and the last outlook's expected gain beside what happened |
 | `scripts/record.mjs` | the subject's record: shows it, adds a round's attempts and its outlook, closes a campaign, checks nothing private is in it |

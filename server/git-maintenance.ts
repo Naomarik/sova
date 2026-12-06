@@ -181,7 +181,8 @@ export interface GitProcess {
   gitDirs: string[];
 }
 
-const GIT_PROGRAM = /^git(-[a-z0-9-]+)?$/;
+/** A git program's name: git itself, or one of its helpers (git-upload-pack, git-remote-https). */
+export const GIT_PROGRAM = /^git(-[a-z0-9-]+)?$/;
 
 /**
  * Every git process this host's process table shows, or null when it can't be read whole: no

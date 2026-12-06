@@ -638,9 +638,9 @@
       "site/src/content/docs/needs-you.md"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-11-29T00:28Z",
-      "source": "pi-session:c87ee21a-51ee-41ce-afd9-0fea2fb2ad3d#7cbfcb5b"
+      "by": "user",
+      "at": "2026-12-03T09:12Z",
+      "source": "pi-session:e8433cbc-4664-41ba-a319-a290aefc3105#6b1c9f9a"
     }
   },
   "§site.docs/normal": {
@@ -1017,6 +1017,7 @@
       "§app.updates/running",
       "§app.updates/source",
       "§app.updates/check",
+      "§app.updates/held-release",
       "§app.updates/release-notes",
       "§app.updates/indicator",
       "§app.updates/upgrade",
@@ -1034,7 +1035,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-10-16T05:27Z"
+      "at": "2026-12-03T19:46Z",
+      "source": "pi-session:e92b267f-9dfc-4ca2-a0c2-046d1b537ac4#71e49a01"
     }
   },
   "§site.docs/usage": {

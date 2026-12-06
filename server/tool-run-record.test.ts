@@ -77,6 +77,11 @@ describe("tool-run record", () => {
     assert.equal(toolRunKindOf("agent_wait"), "worker-wait");
     assert.equal(toolRunKindOf("mcp__x__agent_wait"), "worker-wait");
     for (const name of ["bash", "agent_spawn", "team_create", "mcp__sova__team_inbox", undefined]) assert.equal(toolRunKindOf(name), "tool", String(name));
+    // The Slim tools setting's folded agent tool waits with its wait op only.
+    assert.equal(toolRunKindOf("agent_ops", "wait"), "worker-wait");
+    assert.equal(toolRunKindOf("mcp__sova__agent_ops", "wait"), "worker-wait");
+    assert.equal(toolRunKindOf("agent_ops", "spawn"), "tool");
+    assert.equal(toolRunKindOf("agent_ops"), "tool");
   });
 
   test("append writes one line to the producer's file for the end's UTC day; a refused record writes nothing", () => {

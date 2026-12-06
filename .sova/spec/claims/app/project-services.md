@@ -145,7 +145,8 @@ automatic cleanup deletes a landed branch as well as its folder (§chat.worktree
   `SOVA_MERGE_BASE`, `SOVA_MERGE_TIP` and `SOVA_MERGE_CHANGED` (a file listing the changed paths),
   and either `SOVA_FRESH=1` (a rerun that places the blame, a release's check, or reuse turned off:
   run every file, reuse nothing) or `SOVA_REUSE_SAMPLE` (the share of reusable files to re-check,
-  0.05).
+  0.05). Every setup, install and check step the queue runs (and `merge.test`'s run) also gets `GIT_OPTIONAL_LOCKS=0`, so a
+  `git status` there takes no optional lock in the merge copy; a check's own declared `env` overrides it.
 - **`release`** (optional): how the project releases numbered versions, outside the definition's
   hash: `playbook`, `tag`, `scheme`, `channels`, `commit`, `checks` and `quietMin`
   (§app.release/settings). Absent, the project's releases aren't set up.
@@ -311,9 +312,12 @@ setting changes it:
   time, until it has failed 10 times within an hour (any 60 minutes, its quick failures counted
   too); then it is given up on as well.
 
-Sova's server enforces it itself: while it runs, it watches every service unit of its own copies
-(its own state hash only; never a unit another Sova started) and stops the unit that reached the
-limit, whatever start limit the unit was started with. A unit started under older settings (before
+Sova's server enforces it itself: from its start (once it knows its supervisor, before its startup
+pass, §app.project-services/reconcile) for as long as it runs, it watches every service unit of its
+own copies (its own state hash only; never a unit another Sova started) and stops the unit that
+reached the limit, whatever start limit the unit was started with, so a service is held to it from
+its first failure. With systemd, a look that cannot read its units' state says so in the server
+log, once, and again once it can. A unit started under older settings (before
 Nov 12 systemd units carried `StartLimitIntervalSec=10s` and `StartLimitBurst=5`, which a service
 that crashes in 0.4 s and waits 2 s never trips) is held to the same rule. It counts failures from
 the supervisor's own facts, never by sampling the unit's state: with systemd, the unit's restart
@@ -686,7 +690,10 @@ definition does not declare, and a unit of one that left the definition is stopp
 removed, and the service marked stopped; a project's shared service that no definition declares
 any more (down's rule, §app.project-services/down) is stopped and marked stopped the same way, and
 never started again; then the detached driver's restart watch takes charge
-of the units already running. A service its restart limit gave up on (§app.project-services/supervisor)
+of the units already running. With systemd, the server's restart-limit watch
+(§app.project-services/supervisor) is already on when this pass begins, so a service the pass
+starts, or one already running, that fails again and again is counted and given up on during the
+pass, however long the pass takes, as at any other time. A service its restart limit gave up on (§app.project-services/supervisor)
 is not started: it stays failed until someone starts it by hand, the log saying so. In an archived
 project (§app.organizations/archive-copies) nothing is started, its copies' services nor its
 shared ones (the log: "left {service} stopped (the project is archived)"), and nothing that runs
@@ -1378,3 +1385,12 @@ Each verbs tool's own description says who ships through it: the project oversee
 `deploy.plan`) sets off the project's deploy act under the deploy power, with no overrides, and that
 `deploy.rollback` is the operator's; a coding session's, that it never ships or asks; the global Overseer's,
 that shipping is the operator's and `deploy.request` raises it.
+
+## §app.project-services/slim-tools — `project_verbs` with Slim tools on
+
+With Settings → Experimental's Slim tools on, as the chat started (§app.settings-dialog/slim-tools), an ordinary main
+chat's `project_verbs` lists only the verbs it may call (the instance verbs but share, the deploy reads, the merge
+reads, merge.try, merge.stop-try, merge.respond, the release reads) and the params they take, in plain words, with a
+description naming only those. Sova's own chats (the merge thread, its reviewers, the release chat, by their Sova
+profile) keep the whole tool whatever the setting, and so do workers. The server still declares and runs the whole
+tool; the chat's own process, which knows its profile, narrows the declaration. Off is today's tool, byte for byte.

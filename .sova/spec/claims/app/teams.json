@@ -154,6 +154,44 @@
       "source": "pi-session:bd672a84-d867-4505-a817-6f7e33eb8a05#1ad5a0cc"
     }
   },
+  "§app.teams/slim-tools": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "requires": [
+      "§app.teams/requests"
+    ],
+    "code": [
+      "pi-config/extensions/subagents/slim.ts",
+      "pi-config/extensions/subagents/index.ts",
+      "pi-config/extensions/subagents/slim.test.ts",
+      "pi-config/extensions/subagents/tests/agent-team-tools-off.json",
+      "shared/profiles.ts",
+      "src/lib/message.ts",
+      "src/lib/legacy-rows.ts",
+      "src/lib/timeline.ts",
+      "server/transcript.ts",
+      "shared/protocol.ts",
+      "shared/wire-areas.json",
+      "server/tool-run-record.ts",
+      "server/harness/pi/session.ts",
+      "shared/harness-session.ts",
+      "pi-config/extensions/claude-code/provider/session-bridge.ts",
+      "pi-config/extensions/subagents/main-chat.ts",
+      "server/slim-tools-messages.test.ts",
+      "server/playbook-runs/message.ts",
+      "server/playbook-runs/start.ts",
+      "server/playbook-runs/start.test.ts",
+      "server/reports.ts",
+      "server/reports.test.ts",
+      "pi-config/extensions/claude-code/provider/bridge.test.ts"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-02T15:46Z",
+      "source": "pi-session:01a2331a-2b84-749d-a49c-e8888b965ea4#421f2e62"
+    }
+  },
   "§app.teams/wait-completion": {
     "kind": "behavior",
     "authority": "accepted",

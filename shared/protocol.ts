@@ -13,6 +13,8 @@ import type { LookbookRow } from "./lookbook-words";
 import type { LinkedAgentInfo } from "./mesh-links";
 import type { Permit } from "./overseer-grants";
 import type { OverseerCard } from "./overseer-card";
+import type { SlimTools } from "../pi-config/extensions/mode/slim-tools";
+export type { SlimTools };
 import type { PlaybookSpec } from "./playbook-format";
 import type { ReplyTiming, RowFacts, SovaEvent, SovaPart } from "./harness-wire";
 import type { OwnerRequestCard } from "./project-assistant";
@@ -355,8 +357,12 @@ export interface ToolRowInfo {
   /** tool-call: the line the folded card shows, argsSummary of the arguments (src/lib/message.ts),
       whole (its tooltip shows all of it). */
   summary?: string;
-  /** tool-call of agent_spawn / team_create: the name it gave its agent or team, when it gave one. */
+  /** tool-call of agent_spawn / team_create (or their folded agent_ops spawn / team_ops create): the name it gave
+      its agent or team, when it gave one. */
   spawn?: string;
+  /** tool-call of a folded agent_ops spawn / team_ops create (Slim tools): what it starts, which its
+      tool name doesn't say (src/lib/message.ts spawnKindOf). Absent on every other row. */
+  spawnOf?: "agent" | "team";
   /** tool-result whose details record a patch: its "+n −m" (src/lib/tool-diff-stats.ts summaryStats,
       counted as for an edit). The card shows it only when its call is an edit or a write. */
   stats?: { added: number; removed: number };
@@ -1162,11 +1168,16 @@ export interface StorageWebSettings {
   autoCompress: boolean;
 }
 
-/** Settings → Experimental's switches, each a boolean, off unless stored `true`. None today (the tab says so).
-    Adversarial review moved to `alignment.review`, the Claude Code provider is always on, and Sova always
-    runs chat modes: an old file's `claudeCodeProvider`, `adversarialReview` and `sovaModes` are ignored here.
-    A new switch is a key here and in server/web-settings.ts EXPERIMENTAL_KEYS. */
-export type ExperimentalSettings = Record<never, boolean>;
+/** Settings → Experimental's settings. Adversarial review moved to `alignment.review`, the Claude Code provider
+    is always on, and Sova always runs chat modes: an old file's `claudeCodeProvider`, `adversarialReview` and
+    `sovaModes` are ignored here. A new boolean switch is a key here and in server/web-settings.ts EXPERIMENTAL_KEYS. */
+export interface ExperimentalSettings {
+  /** Slim tools (pi-config/extensions/mode/slim-tools.ts), a toggle: which form a chat's tools take, `off` (the
+      default: today's tools) or `fold` (on). A hosted chat reads it at each start and reload (the `slim-tools`
+      extension flag, set only when not `off`), never mid-conversation; anything stored that is not one of these
+      (the earlier experiment's `bare` and `rules` among them) reads `off`. */
+  slimTools: SlimTools;
+}
 
 /** Settings → Alignment's switch stored in Sova's settings. */
 export interface AlignmentWebSettings {
@@ -4120,6 +4131,9 @@ export interface OverseerSettings {
   explorer: WorkerChoice;
   /** Resume the runs a server restart cut off (§app.overseer/auto-resume). Absent = on. */
   autoResume?: boolean;
+  /** Notes each way a pairing takes before that direction pauses (§app.overseer/pairs), 1–1,000;
+      null = Unlimited. Absent or invalid on read → DEFAULT_PAIR_NOTES (shared/overseer-limits.ts). */
+  pairNotesEachWay?: number | null;
   /** The Overseer's memory (§chat.memory/overseer): its own switch and type. Absent = no choice made: on,
       UniiChat. Written only by PUT /api/overseer/memory; a settings PUT keeps the stored one. `size`: an older
       file's, kept but ignored (the size is Settings → Memory's for the type). */
@@ -4148,7 +4162,7 @@ export interface OverseerAbilitiesInfo {
 export interface OverseerSettingsInfo {
   settings: OverseerSettings;
   /** The shipped defaults, for "Reset to Defaults". */
-  defaults: { quickActions: OverseerQuickAction[]; caps: OverseerCaps; explorer: WorkerChoice };
+  defaults: { quickActions: OverseerQuickAction[]; caps: OverseerCaps; explorer: WorkerChoice; pairNotesEachWay: number };
   /** Absolute path of overseer.json, for the screen's footnote. */
   file: string;
 }
@@ -5380,6 +5394,16 @@ export interface WorktreeReadiness {
   /** A branch with work of its own that is neither Ready to land nor Done: the one thing that keeps it, in plain
       lowercase words ("its chat hasn't marked it done", "1 uncommitted file", "its spec drafts don't fit"). Additive. */
   notReady?: string;
+  /** The chat marked it done (`mark`) but it is neither Ready to land, Landing specs nor Done: what still holds it.
+      "docs": its docs are being tried (the row reads "Marked done · checking its docs"); any other kind reads "Marked
+      done · can't land yet: <why>" (`why` the same lowercase words as `notReady`). "check" only where the chat's own
+      check reading still holds a branch (no queue serves the repo, or its checks run no tests). A marked branch never
+      reads In progress or Not marked done. Additive. */
+  markHeld?: { kind: "uncommitted" | "temp" | "check" | "docs" | "setup"; why: string };
+  /** The chat's own failing check reading where it no longer holds the branch (the queue serves the repo and its checks
+      run tests): a caution line under the row and in Land's confirm, never a state ("Chat's last test run failed at
+      4f628f1: 1 failing file"). Additive. */
+  caution?: string;
   /** The chat's other work, for a muted note on the row: it never keeps the branch from Ready to land. Additive. */
   chat?: { openQuestions?: number; running?: true; workers?: number };
   /** This worktree changes automatic cleanup and no rehearsal passed at its head today: Land reads Rehearsal needed, disabled (§app.merge-queue/approve). */
@@ -6391,7 +6415,35 @@ export interface VoiceTranscript {
 // ---- Updates (Settings → General) ---------------------------------------------------------------------
 
 /** Where updates come from: always a ref of Sova's own repository. */
-export type UpdateSource = { kind: "stable" } | { kind: "master" } | { kind: "branch"; branch: string };
+export type UpdateSource = { kind: "stable" } | { kind: "master" } | { kind: "branch"; branch: string } | { kind: "release"; tag: string };
+
+/** One numbered release, as the Release dropdown of "A specific release" lists it. */
+export interface UpdateRelease {
+  /** "v0.18.2". */
+  tag: string;
+  sha: string;
+  /** "2026-10-14", from its CHANGELOG.md heading, else its tag's date; null when neither says. */
+  date: string | null;
+  /** The newest numbered release in Sova's repository that isn't withdrawn. */
+  newest: boolean;
+  /** The release this copy runs now. */
+  running: boolean;
+  /** Older than what runs: holding it means going back. */
+  older: boolean;
+  /** Withdrawn: shown, never selectable. */
+  withdrawn: { why: string; at: string } | null;
+  /** Its notes on GitHub. */
+  notesUrl: string | null;
+}
+
+/** The releases this copy may hold: the newest 10 whose own installer takes this copy's upgrade (an installed copy), newest
+    first, plus the held one when it fell out of them. Listed at each check and by `POST /api/updates/releases`. */
+export interface UpdateReleaseList {
+  at: string;
+  releases: UpdateRelease[];
+  /** Why the last listing failed (the list is then the one before, possibly empty). */
+  error?: string;
+}
 
 /** The Updates form of Settings → General, as `<stateRoot>/updates.json` keeps it. */
 export interface UpdatesSettings {
@@ -6461,8 +6513,16 @@ export interface UpdateTarget {
 }
 
 export type UpdateCheckResult =
-  | { state: "up-to-date" }
+  /** `newest`: holding a release, the newest release when it is newer than the held one ("Holding v0.18.2. v0.19.0 is the newest release."). */
+  | { state: "up-to-date"; newest?: string }
   | { state: "available"; target: UpdateTarget; rewritten?: boolean }
+  /** Holding a release older than what runs: going back to it (`target`), leaving `leaving` (newest first, the running one
+      included). Offered on installed copies only. `predates`: the target's code doesn't know "A specific release". */
+  | { state: "back"; target: UpdateTarget; leaving: string[]; predates: boolean; message: string }
+  /** The held release was withdrawn: told so with the reason, and offered `target`, the newest release that isn't (null when
+      none, it runs already, or it is older than what runs: going back is chosen under Update from, behind its own confirm).
+      Moving there moves the hold with it. Never automatic. */
+  | { state: "hold-withdrawn"; tag: string; why: string; at: string; target: UpdateTarget | null; message: string }
   | { state: "ahead"; message: string }
   | { state: "diverged"; target: UpdateTarget; message: string }
   /** What runs is a withdrawn release (its channel was moved back): told so with the reason, instead of `ahead`, and
@@ -6495,6 +6555,10 @@ export interface UpdateJob {
   detail: string | null;
   logPath: string;
   endedAt: string | null;
+  /** Going back to an older release. Absent from older servers. */
+  back?: boolean;
+  /** Going back: where the settings files were copied first. */
+  settingsCopy?: string | null;
 }
 
 /** `GET /api/updates`. */
@@ -6514,6 +6578,8 @@ export interface UpdatesState {
   autoRefusal: string | null;
   /** This copy has release notes to show (`GET /api/updates/notes`): its commit has a CHANGELOG.md. Absent from older servers. */
   notesAvailable?: boolean;
+  /** The releases this copy may hold, as last listed; null when none were listed yet. Absent from older servers. */
+  releases?: UpdateReleaseList | null;
 }
 
 /** `GET /api/updates/notes` (404 when this copy has none): the Release Notes window's document. */
@@ -6531,6 +6597,8 @@ export interface UpdateApplyRequest {
   /** The commit the button offered: refused when the last check found another. */
   target: string;
   confirm: true;
+  /** Required when the offer is going back (`state: "back"`): the strong confirm's. */
+  goingBack?: true;
 }
 
 // ---- the Overseer's pairings (§app.overseer/pairs) ---------------------------------------------
@@ -6539,7 +6607,7 @@ export interface UpdateApplyRequest {
 // POST /api/sessions/pairs/resume { pairing, direction? } -> { pair: PairView }
 
 /** One chat of a pairing, as the page and the Overseer read it. `paused`: notes TO this chat have
-    reached the ceiling and wait for a resume. */
+    reached the limit in force and wait for a resume (never with no limit). */
 export interface PairSideView {
   sessionId: string;
   path: string;
@@ -6556,8 +6624,8 @@ export interface PairView {
   createdAt: string;
   a: PairSideView;
   b: PairSideView;
-  /** The ceiling per direction. */
-  limit: number;
+  /** The limit in force per direction: Settings' (§app.overseer/pairs); null = no limit. */
+  limit: number | null;
   endedAt?: string;
   endedWhy?: "unpaired" | "archived" | "gone";
 }

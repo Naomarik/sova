@@ -244,6 +244,32 @@
       "source": "pi-session:01a16fc3-76aa-7539-b91a-753e2e7fee8b#00a2d68b"
     }
   },
+  "§chat.alignment/slim-tools": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "requires": [
+      "§chat.alignment/tool",
+      "§chat.alignment-review/rules",
+      "§chat.alignment/eagerness"
+    ],
+    "code": [
+      "pi-config/extensions/mode/align-slim.ts",
+      "pi-config/extensions/mode/align-tool.ts",
+      "pi-config/extensions/mode/minor.ts",
+      "pi-config/extensions/mode/prompt.ts",
+      "pi-config/extensions/mode/slim-tools.ts",
+      "pi-config/extensions/mode/align.ts",
+      "server/modes/engine.ts",
+      "server/modes/slim-tools-align.test.ts",
+      "server/modes/tests/fixtures/slim-tools-off.json"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-02T15:47Z",
+      "source": "pi-session:01a2331a-2b84-749d-a49c-e8888b965ea4#421f2e62"
+    }
+  },
   "§chat.alignment/state": {
     "kind": "behavior",
     "authority": "accepted",

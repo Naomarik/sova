@@ -140,7 +140,10 @@
       "by": "naomarik",
       "at": "2026-11-29T03:12Z",
       "source": "pi-session:bbe9f0e6-3a09-4812-859f-3934e669df3d#b1d07c6a"
-    }
+    },
+    "requires": [
+      "§app.updates/source"
+    ]
   },
   "§app.settings-dialog/memory": {
     "kind": "behavior",
@@ -337,7 +340,10 @@
       "src/lib/overseer-draft.test.ts",
       "shared/overseer-limits.ts",
       "shared/form-rules.ts",
-      "src/components/form/index.tsx"
+      "src/components/form/index.tsx",
+      "shared/protocol.ts",
+      "server/settings-roundtrip.integration.test.ts",
+      "src/lib/settings-forms-roundtrip.test.ts"
     ],
     "requires": [
       "§app.settings-dialog/save-bar",
@@ -347,8 +353,8 @@
     ],
     "agreed": {
       "by": "naomarik",
-      "at": "2026-11-04T21:15Z",
-      "source": "pi-session:01a1a855-6f5f-72d2-b9d3-59fb661e925b#0f628483"
+      "at": "2026-12-03T08:22Z",
+      "source": "pi-session:31f9f82a-0aee-47f8-b09f-094426566925#37df5470"
     }
   },
   "§app.settings-dialog/overseer-checks": {
@@ -365,7 +371,8 @@
       "server/settings-limits-parity.test.ts",
       "shared/overseer-limits.ts",
       "shared/form-rules.ts",
-      "src/components/form/index.tsx"
+      "src/components/form/index.tsx",
+      "shared/protocol.ts"
     ],
     "requires": [
       "§app.settings-dialog/overseer",
@@ -376,8 +383,8 @@
     ],
     "agreed": {
       "by": "naomarik",
-      "at": "2026-11-04T21:15Z",
-      "source": "pi-session:01a1a855-6f5f-72d2-b9d3-59fb661e925b#0f628483"
+      "at": "2026-12-03T08:22Z",
+      "source": "pi-session:31f9f82a-0aee-47f8-b09f-094426566925#37df5470"
     }
   },
   "§app.settings-dialog/profile-editor": {
@@ -509,8 +516,40 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-11-12T16:05Z",
-      "source": "pi-session:01a1d023-6988-7481-af78-b02082042586#96bae24a"
+      "at": "2026-12-02T15:46Z",
+      "source": "pi-session:01a2331a-2b84-749d-a49c-e8888b965ea4#421f2e62"
+    }
+  },
+  "§app.settings-dialog/slim-tools": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "requires": [
+      "§app/settings-dialog",
+      "§app.settings-dialog/save-bar",
+      "§design.copy-deck/settings-experimental"
+    ],
+    "code": [
+      "pi-config/extensions/mode/slim-tools.ts",
+      "server/web-settings.ts",
+      "server/chat-manager.ts",
+      "server/harness/pi/open.ts",
+      "server/harness/pi/modes.ts",
+      "shared/protocol.ts",
+      "src/lib/experimental-draft.ts",
+      "src/components/SettingsDialog.tsx",
+      "server/slim-tools-flag.test.ts",
+      "server/web-settings.test.ts",
+      "server/modes/slim-tools-budget.test.ts",
+      "pi-config/extensions/mode/vis-guide-tool.ts",
+      "server/vis-check.ts",
+      "pi-config/extensions/worktrees/index.ts",
+      "pi-config/extensions/show-changes/index.ts"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-02T15:46Z",
+      "source": "pi-session:01a2331a-2b84-749d-a49c-e8888b965ea4#421f2e62"
     }
   },
   "§app.settings-dialog/summaries": {

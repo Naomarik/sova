@@ -121,13 +121,17 @@ by argument list with no shell, locally only (a remote session refuses it).
   optional short line saying what the chat didn't verify. The worktree is one the session tracks, or
   by default the one the session's own folder is in. It is refused, with the reason and nothing kept,
   when the worktree is on the branch others land into (`master`, `main`, the default branch: nothing
-  to mark), when the session doesn't track it, when its folder has uncommitted files, when the branch
+  to mark), when the session doesn't track it, when its folder has uncommitted files, when a commit on
+  the branch has a temporary subject (§chat.worktrees/ready-to-land), when the branch
   has nothing left to land, when the chat isn't the branch's owner, or in a chat Sova didn't start
   ("Only Sova keeps a branch's done mark…"); each refusal ends "Nothing was marked.". The mark is kept
   by Sova's server, which decides ownership and answers; the tool prints its answer as given, and
   nothing retries. `unchecked` is one line (whitespace collapsed) of at most 300 characters. Its answer says at once what, if anything, still keeps the branch from
   Ready to land, read from the branch's own facts only (§chat.worktrees/blocks-landing), or, where the
-  merge queue doesn't serve the repository, that it reads Done. It approves, queues and merges
+  merge queue doesn't serve the repository, that it reads Done. Where the queue runs the project's
+  tests and the chat's own newest check run that counts for the branch failed, the answer still reads
+  Ready to land and adds that run as a caution, telling the chat to take the mark back with `undone`
+  if it is still true. It approves, queues and merges
   nothing, in any repository, and writes nothing to `landing.json`; no card appears in the
   conversation for it.
 - **undone** `{path?}`: takes the mark back; the branch reads as unmarked at once. A branch with no
@@ -371,8 +375,8 @@ the branch's spec drafts, with no model call. These places read it and keep no r
 no two of them can disagree about one branch: the composer's worktrees control
 (§chat.composer/worktrees-control), the Worktrees section (§chat.worktrees/pane), the Merge Queue
 tab's Ready to land list (§app.merge-queue/view), the project card's count
-(§app.projects/home-cards), the Overseer's list (§app.overseer/roundup), the Agents board's worktree
-lines (§app.insights/subagent-cards) and Land (§app.merge-queue/approve). A further screen, a Merge
+(§app.projects/home-cards), the Overseer's list (§app.overseer/roundup), the Agents board's
+Unmerged chip and figure (§app.insights/subagent-cards) and Land (§app.merge-queue/approve). A further screen, a Merge
 Queue tab among them, reads this answer too and works out none of its own.
 
 **Automatic retirement and archive's folder removal read it too** (§chat.worktrees/retirement,
@@ -458,9 +462,12 @@ the row's readiness when it has one: Landed when that work is merged, beside the
 · not merged", "Removed · no record of a merge" or "Removed · no commits". A dropped or
 merged-recorded worktree whose folder is gone keeps its status chip and adds Removed or Cleaned up.
 A row with a readiness (§chat.worktrees/readiness) adds a chip after the status chip — Ready to
-land, Done, Not marked done, In progress or Stale, with the reason as its `title` — and none while merged or
+land, Done, Marked done · can't land yet, Marked done · checking its docs, Not marked done, In progress or Stale, with the reason as its `title` — and none while merged or
 removed, which the status chip already says. Its tone follows mergeability: Ready to land and Done are
-success, Not marked done and In progress neutral, Stale warn. A setup branch's row also shows its dry run chip and line for its head, with the explainer's link
+success, Marked done · can't land yet and Stale warn, Marked done · checking its docs info, Not marked done and In progress
+neutral. A marked branch never reads In progress or Not marked done (§chat.worktrees/marked-held); a
+Ready to land chip's `title` ends with the caution of its chat's failing check reading when it has one
+(§chat.worktrees/check-caution). A setup branch's row also shows its dry run chip and line for its head, with the explainer's link
 and its actions, Run Dry Run, Stop Dry Run, or Fix with Fix in New Chat (§app.merge-queue/dry-runs,
 §app.merge-queue/fix); its branch card reads the newest commit, never an older one's dry run or
 check run as current (§chat.worktrees/newest-commit). A worktree that is Ready to land (§chat.worktrees/ready-to-land)
@@ -628,12 +635,18 @@ note, §chat.composer/worktrees-control):
 - **in progress** — the tree has three or more uncommitted files (or, merged, any uncommitted
   change while a turn runs in the session), the branch has no commit of its own yet, it **conflicts with
   its base** (the trial merge git already runs for an unmerged branch reports conflicts), a
-  commit subject on the branch starts with `TEMP`, `WIP`, `fixup!`, `squash!` or `amend!`, or the
+  commit subject on the branch starts with `TEMP`, `WIP`, `fixup!`, `squash!` or `amend!`, or, only
+  where the chat's own checks still hold (a repository the merge queue doesn't serve, or one whose
+  merge checks include no test check, §chat.worktrees/ready-to-land), the
   newest check run of a kind placed in that worktree (a `bash` call running a test, typecheck or
   build in its folder), or a failing one not placed in any of the chat's worktrees with no newer
   run of that kind placed there (§chat.worktrees/newest-commit), failed at the
   head commit or at an earlier one with no newer evidence since (a new commit alone, or a pass of
-  another kind, never clears it). A run in another of the chat's worktrees never counts.
+  another kind, never clears it). A run in another of the chat's worktrees never counts. Where the
+  queue serves the repository and runs the tests, a failing check run is the row's caution, never
+  in progress. A branch its chat marked done at its head is never shown as in progress or Not marked
+  done, whatever its state: something real that holds it reads Marked done · can't land yet
+  (§chat.worktrees/ready-to-land).
 - **removed** — the worktree's folder is gone, and what its work came to is said plainly, never
   "in progress" or "active". A folder with no `.git` left in it (what a delete that stopped part way
   leaves) counts as gone. Only a folder that is gone is ever called
@@ -661,8 +674,9 @@ note, §chat.composer/worktrees-control):
   case). The newest check run of each kind that counts for it passing is recorded with it; a
   worktree no run counts for is still ready, and says so. Its word is its chat's mark
   (§chat.worktrees/ready-to-land): **Ready to land** (or Landing specs) where the merge queue serves
-  the repository, **Done** where it doesn't, and **Not marked done** while its chat hasn't marked it
-  done at its head, in every repository. No worktree reads Ready to merge, Waiting for your OK or
+  the repository, **Done** where it doesn't, **Marked done · checking its docs** while Sova tries a
+  marked branch's drafts, and **Not marked done** while its chat hasn't marked it done at its head, in
+  every repository. No worktree reads Ready to merge, Waiting for your OK or
   Blocked any more: open questions block nothing, and a reply that asks the user something makes no
   worktree wait. The closing spec lines (`Also changes:`, `Also updates:`, `Deferred:`, `Plumbing:`,
   `Spec check override:`) are cut from the whole reply **before** its last 1,500 characters are kept
@@ -672,7 +686,8 @@ note, §chat.composer/worktrees-control):
 Each worktree carries a **reason**, one line a person reads without hovering (the Session tab
 shows it under the worktree, §chat.worktrees/pane): its state and why, joined by " · " — "Ready to
 land · 19 commits ahead", "Done · checks passed · 19 commits ahead", "Not marked done · checks
-passed · 19 commits ahead", "Not marked done · 1 uncommitted file: NAIVE-RUN.txt", "Conflicts with
+passed · 19 commits ahead", "Not marked done · 1 uncommitted file: NAIVE-RUN.txt", "Marked done ·
+can't land yet: 2 uncommitted files", "Marked done · checking its docs", "Conflicts with
 master · 17 files", "In progress · 3 uncommitted files: a.ts and 2 more", "Merged", "Merged · still tracked active", "Landed · cleaned up", "Code landed · 2 spec drafts not landed", "Removed · not merged", "Stale
 · merged, with uncommitted changes". Uncommitted files are named by the first one and how many more.
 
@@ -750,7 +765,8 @@ after the status — never "merged", and never the ready phrase, which the statu
 carry. An **empty leftover
 worktree** — no commit of its own, a clean tree, nothing running — never changes the badge. Its `title` names each worktree with its state ("feat/a: ready to land,
 19 commits ahead", or landing specs, done, not marked done) and every
-routine follow-up in words, one line each.
+routine follow-up in words, one line each; a marked branch something holds reads "marked done ·
+can't land yet" (or "marked done · checking its docs") there, never in progress or not marked done.
 The session's `readiness` travels with its row in the session list (`SessionSummary.readiness`),
 so the Overseer reads the same answer. An open offer card (§chat.offers/card) is no reply that
 asks: it never makes a worktree wait for your OK. Offers' conditions read readiness as it will be
@@ -793,8 +809,11 @@ branches.
 
 Ready to land is the one reading behind the word **Ready to land**, on a chat's rows, in its "{n}
 ready" counts and in its reason line. It rests on two things, shown apart on every row: **the chat's say-so**, an explicit
-mark that the branch's work is done, and **the branch's own code facts**. No model reads a reply to
-decide it, and nothing else the chat is doing counts.
+mark that the branch's work is done, and **the branch's own code facts**, which Sova knows exactly
+from git and its drafts. No model reads a reply to decide it, and nothing else the chat is doing
+counts. Where the merge queue runs the project's tests (below), what Sova reads from the chat's own
+check runs, a guess over its shell commands, never holds a marked branch: it is a caution shown
+beside the word, never the word.
 
 **The mark.** The chat that owns a branch marks it done with `worktree done {path?, unchecked?}`
 and takes the mark back with `worktree undone {path?}` (§chat.worktrees/tool). The mark is pinned to
@@ -803,11 +822,16 @@ the branch's head commit at that moment and kept per session and worktree in
 gave one, a short **not checked** line saying what it didn't verify (one line, at most 300
 characters, a longer one refused). It is refused, with the reason and nothing kept, when the branch
 has nothing left to land (§chat.worktrees/nothing-left), when its folder has uncommitted files, when
-its head moved since the chat asked, or when the chat isn't the one that owns the branch (a worker,
+a commit on the branch has a temporary subject (`TEMP`, `WIP`, `fixup!`, `squash!` or `amend!`,
+§chat.worktrees/readiness), when its head moved since the chat asked, or when the chat isn't the one that owns the branch (a worker,
 an Overseer, a queue chat, a baton, a target session or another chat). Its answer comes at once,
 in the tool's result, read from the branch's own facts below: "Marked {branch} at {sha7} done. It
 reads Ready to land: the user lands it with Land, or by typing "land it" here (record that with the
-worktree tool's land action). The mark approves nothing."; where the queue doesn't serve the
+worktree tool's land action). The mark approves nothing."; where the chat's own newest check run
+that counts for the branch failed (§chat.worktrees/newest-commit) and the queue runs the tests, the
+same answer adds the caution: "Caution: this chat's last test run failed at {sha7}: {what}. That
+doesn't hold it (the merge queue's checks run after Land), but if it is still true, take the mark
+back with the undone action and fix it first."; where the queue doesn't serve the
 repository, "… so it reads Done, with no Land: when the user asks, merge it with the worktree tool's
 merge action."; or what still keeps it, "Marked {branch} at {sha7} done, but it isn't Ready to land
 yet: {what}. …" (§chat.worktrees/blocks-landing). Each answer that holds repeats the not checked
@@ -821,8 +845,9 @@ leaves the marked commit off it), or the chat taking it back with `worktree undo
 brings in only the target's work, which the queue already tells apart from real work,
 §app.merge-queue/after-approval) keeps the mark: it still holds at the new head and keeps the
 commit it was made at, which the row names ("Chat: marked done at {that sha7}"). Uncommitted files, a
-failing check or a conflict don't clear it: they keep the branch from Ready to land while they last,
-and the mark counts again once they're gone. A branch with nothing left to land reads Landed or
+failing check run or a conflict don't clear it: uncommitted files (and, where the queue doesn't run
+the tests, the chat's failing check run) keep the branch from Ready to land while they last, its row
+reading Marked done · can't land yet (below), and the mark counts again once they're gone. A branch with nothing left to land reads Landed or
 Merged, and its mark no longer counts for anything.
 
 A worktree a session tracks in a repository the merge queue serves (§app.merge-queue/served) is
@@ -837,10 +862,12 @@ A worktree a session tracks in a repository the merge queue serves (§app.merge-
   the conflict itself (§chat.worktrees/blocks-landing): once the user lands it, the merge thread judges
   the conflict in line (§app.merge-queue/conflicts). The worktree's own readiness still says it
   conflicts until it has a landing;
-- **its own checks** aren't failing: the newest check run of each kind (test run, typecheck, build)
-  that ran in that worktree isn't failing, and no failing run of that kind that isn't placed in any
-  of the chat's worktrees is newer than it (§chat.worktrees/newest-commit). A run in another of the chat's worktrees never counts for it;
 - and its spec drafts fit (else it reads **Landing specs**, below).
+
+**The chat's own check runs** hold a marked branch only where the merge queue doesn't run the
+project's tests; where it does, they are a caution (§chat.worktrees/check-caution). **A marked branch
+something real holds** reads Marked done · can't land yet, never In progress or Not marked done, and
+Sova tells its chat what holds it (§chat.worktrees/marked-held).
 
 **The chat's other work never blocks it.** Open alignment questions, a turn running, workers busy:
 none of these keeps a marked branch from Ready to land, in its row, in the mark's answer, or in the
@@ -863,14 +890,17 @@ committed, mark it with the worktree tool: action done, path {path} (add uncheck
 you didn't verify). If it isn't finished, tell the user so instead. Marking it approves nothing:
 Land stays the user's." The
 check is a plain match on the reply's words, no model: the reply names Land or "land it", and names
-the branch, or the chat has exactly one branch of real work that isn't marked. The reminder is never
-an approval and changes nothing on the branch.
+the branch, or the chat has exactly one branch of real work that isn't marked. That reminder is only
+for a branch that isn't marked: when the reply tells the user to land a branch that is marked but
+held (Marked done · can't land yet), the reminder it gets, once per head commit, is the message above
+that names what holds it. The reminder is never an approval and changes nothing on the branch.
 
 **Queue on or off: the same mark, two outcomes.** Where the merge queue serves the repository a
 marked branch whose facts hold reads **Ready to land**, with Land. Where it doesn't (not a registered
 project, not set up, or its queue switched off, §app.merge-queue/served) the same mark reads **Done**,
 with no Land, and Sova sends its chat none of the reminders or requests above: the user asks the chat
-to merge it. An unmarked branch there reads Not marked done, or its readiness, with no Land. Switching a
+to merge it. An unmarked branch there reads Not marked done, or its readiness, with no Land; a marked
+one that something holds reads Marked done · can't land yet, with no Land. Switching a
 project's queue off or on changes what its existing marks show at once, with nothing marked again
 (§app.merge-queue/switch). The branch summary of a project with no queue follows its marked branches
 (§app.merge-queue/branch-summary).
@@ -897,13 +927,62 @@ branch back with its chat isn't going back in line, is told to its chat and show
 
 **One word wherever it is written.** The worktree's reason line reads the landing word: "Ready to land · 3 commits ahead" (ending "· docs: 2 new, 1
 changed" when drafts land with it), "Landing specs · docs don't fit" (with "· can't land them: <why>"
-once the session said why), "Not marked done · 3 commits ahead" for a served branch its chat hasn't
+once the session said why), "Marked done · can't land yet: 2 uncommitted files", "Marked done ·
+checking its docs", "Not marked done · 3 commits ahead" for a served branch its chat hasn't
 marked, and "Done · 3 commits ahead" for a marked branch where the queue doesn't serve the
 repository. Every reader that writes the reason shows it as is: the Session tab's chip and line,
 `session_detail`, and the branch labels the Overseer's and the agents' session lists print ("branch
 feat/x (ready to land)"), and so do the attention digest's decide item ("Ready to land: feat/x",
 §chat.worktrees/readiness) and the Overseer's roundup (§app.overseer/roundup). The row's badge
 reads ready only from a worktree that is Ready to land or Done (§chat.worktrees/readiness).
+
+## §chat.worktrees/check-caution — The chat's own check runs: a caution where the queue runs the tests
+
+Where the merge queue serves the repository and the project's required merge checks include a test
+check (§app.merge-queue/broken-check; a project that declares no merge list but has a test command
+counts, `"none"` or builds and typechecks alone don't), what Sova reads from the chat's own check runs (a guess over its
+shell commands) never keeps a marked branch from Ready to land (§chat.worktrees/ready-to-land), in any order of passes and
+failures of any kind: the queue's own checks judge the branch after Land
+(§app.merge-queue/standing-approval). When the newest run of a kind that counts for the branch
+failed (§chat.worktrees/newest-commit), its row shows it as a **caution**, one line under the word in
+the warning tone, "Caution: Chat's last test run failed at {sha7}: 1 failing file." (also at the end
+of the Session tab chip's hover), naming the run by the kind it is filed under; the mark's answer says the same and tells the chat to take the mark back if it is
+still true (§chat.worktrees/tool), and Land's confirm repeats it (§chat.composer/land-confirm). After
+Land the queue never waits on that reading either (§app.merge-queue/approve,
+§app.merge-queue/standing-approval). Where the queue serves the repository but its merge checks
+include no test check, and where it doesn't serve it (a marked branch reads Done there), the chat's
+own checks still hold, as before:
+the newest check run of each kind (test run, typecheck, build) that ran in that worktree isn't
+failing, and no failing run of that kind that isn't placed in any of the chat's worktrees is newer
+than it (§chat.worktrees/newest-commit). A run in another of the chat's worktrees never counts for
+it.
+
+## §chat.worktrees/marked-held — Marked done · can't land yet, and what Sova tells its chat
+
+**Marked done · can't land yet.** A branch its chat marked done whose mark stands at its head never
+reads In progress or Not marked done. When something real still holds it (uncommitted files left
+after the mark, a temporary commit, or, where the chat's checks still hold, its failing check run),
+it reads **Marked done · can't land yet: {reason}**, in the warning tone, listed with the ready
+branches (after them; in the project's Sessions tab its session is in Ready to land, counted as "{n}
+can't land yet") but not counted in "{n} ready", naming the one thing that holds it ("Marked done · can't
+land yet: 2 uncommitted files", "… temporary commit ("…")", "… this chat's last test run at {sha7}
+failed: 1 failing file"). For the few seconds Sova tries its drafts (§chat.worktrees/landing-specs)
+it reads **Marked done · checking its docs**, in the info tone; drafts that don't fit read Landing
+specs. Land on a
+Marked done · can't land yet row approves it as Approved · waiting for a fix (§app.merge-queue/approve).
+
+**Sova tells a marked chat what holds it.** When a marked branch of a served repository is held by
+something its chat can clear (Marked done · can't land yet), Sova tells its chat on its own, once
+per head commit, when the chat goes idle (or at once, when its reply tells the user to land it), as a
+merge queue request (§chat.merge-queue/requests): "You marked {branch} done at {sha7}, but it can't
+land yet: {what}. On {branch}, {fixes}. Your mark stands at {sha7}: don't mark it again for this
+commit. A fix that needs no commit (removing what is uncommitted) leaves it standing, and the branch
+reads Ready to land by itself; a fix that is a new commit of real work, or rewrites the commit, takes
+the mark back: mark it done again then. Until it reads Ready to land, don't tell the user it is
+ready; then the user lands it with Land (or by typing "land it" in this chat, which you record with
+the worktree tool's land action). Nothing has been landed or approved yet." It never tells a marked chat it hasn't marked the
+branch, and never asks it to mark again for what holds it. A branch the user already approved hears
+it the queue's way instead (§chat.worktrees/blocks-landing); Landing specs has its own request.
 
 ## §chat.worktrees/landing-specs — Landing specs: the drafts that land with a branch
 
@@ -917,7 +996,9 @@ in them still needs its chat's own short verification note (the draft tool's `ev
 drafts the way the landing will (the draft tool's `land` without writing, in a process of its own
 for at most a minute, never holding up readiness), on a head whose own code facts hold whatever
 else its chat is doing (open questions, a turn running, workers busy), and keeps the answer per
-worktree, head and drafts; until it has answered, the head isn't Ready to land yet. When they would land, the landing
+worktree, head and drafts; until it has answered, the head isn't Ready to land yet, and a head its
+chat marked done reads Marked done · checking its docs meanwhile, never Not marked done
+(§chat.worktrees/ready-to-land). When they would land, the landing
 is Ready to land and carries its docs: how many drafts, how many promises are new and how many
 changed, and their names. When they wouldn't (a promise with no verification note, one that changed
 in the branch's spec since its draft was made, a proposal mixed into a file that lands), the landing
@@ -948,17 +1029,23 @@ the user's approval of the head at that moment, with its drafts as they are then
 
 **What still blocks landing.** When a chat marks a branch done (§chat.worktrees/ready-to-land) in a
 repository the merge queue serves (§app.merge-queue/served) and the branch isn't Ready to land at its
-head for reasons the chat can fix itself (a temporary commit subject, its own last check run failing,
-spec drafts that don't fit, and after Land uncommitted files; never a conflict with its base, which the merge thread
-judges once the user lands it, and never the chat's other work), the mark's own answer says what
-still blocks it, each blocker counted, and how to fix it: "Marked {branch} at {sha7} done, but it
-isn't Ready to land yet: a temporary commit ("…"), this chat's last typecheck at {sha7} failed: 2
-type errors. On {branch}, {fixes}. Fix that and the mark stands (a fix that is a new commit of real
+head for reasons the chat can fix itself (a temporary commit subject or uncommitted files that
+appear after the mark, which a mark itself refuses, §chat.worktrees/ready-to-land; its own last check
+run failing, only where the chat's own checks still hold: a repository the queue doesn't serve, or
+one whose merge checks include no test check; spec drafts that don't fit; never a conflict with its
+base, which the merge thread judges once the user lands it, never the chat's other work, and, where
+the queue runs the tests, never the chat's own check runs, which are a caution only), the mark's own
+answer says what still blocks it, each blocker counted, and how to fix it: "Marked {branch} at {sha7}
+done, but it isn't Ready to land yet: this chat's last typecheck at {sha7} failed: 2 type errors. On
+{branch}, {fixes}. Fix that and the mark stands (a fix that is a new commit of real
 work takes it back: mark it done again then). Nothing has been landed or approved." (where the
 queue doesn't serve the repository the same answer says "isn't Done yet"; while Sova still tries
-its drafts, it says so and that the row shows the answer). Before Land the chat hears it there and
-nowhere else: no merge queue request is sent for it, not even for a blocker that appears after the
-mark at the same head (a check run failing later), which its row shows. The user may press Land already: the branch then waits as Approved · waiting for a fix and
+its drafts, it says so and that the row shows the answer). Before Land the chat hears it in that
+answer and, when its marked branch is still held (or becomes held at the same head, as by files left
+uncommitted after the mark) once the chat goes idle, in one merge queue request per head commit that
+names what holds it (§chat.worktrees/ready-to-land, "Sova tells a marked chat what holds it"), never
+more, and never one telling it to mark the branch. The row reads Marked done · can't land yet
+meanwhile. The user may press Land already: the branch then waits as Approved · waiting for a fix and
 goes in line by itself once nothing blocks it. After Land, what still blocks it goes as a merge
 queue request in its chat (§chat.merge-queue/requests), once per head commit, and, when the branch
 also conflicts, adds "It also conflicts with {base} in {n} files: don't resolve them yourself; once
@@ -978,7 +1065,8 @@ A failing check run is named as whose run it is and what failed, never as "a fai
 here and in the worktree's readiness reason alike, so the chat reruns or fixes it rather than taking
 it for the queue's run: "this chat's last test run at {sha7} failed: 1 failing file,
 server/x.test.ts", naming the commit it ran at; a failing run at an older commit than the head still
-blocks until newer evidence clears it (§chat.worktrees/newest-commit). The run is a "test run", a
+blocks until newer evidence clears it, where the chat's checks still hold, and is otherwise the row's
+caution, worded the same way (§chat.worktrees/newest-commit). The run is a "test run", a
 "typecheck" or, when its output doesn't say, a "check run"; what failed is what its output names:
 "{n} failing files" with up to three named ("+{n} more" past them), "{n} failing tests", "{n} type
 errors" with their files, or nothing ("this chat's last check run failed"). Only a run that counts
@@ -989,8 +1077,8 @@ isn't Ready to land says why, on its row and card ("Not back in line yet: {why}.
 §app.merge-queue/view), and its chat is told the same in a request. {why} comes from the reading of
 that worktree its owning chat last published, read only, never a fresh read, and kept for a few
 seconds:
-- the reading's own words when the branch's own facts don't hold: "this chat's last test run failed:
-  …", "temporary commit: …", or another of the worktree's reasons that is about the branch, never
+- the reading's own words when the branch's own facts don't hold: "temporary commit: …", "this
+  chat's last test run failed: …" (only where the chat's checks still hold), or another of the worktree's reasons that is about the branch, never
   the chat's open questions or a turn running;
 - "its spec drafts don't fit" when it reads Landing specs at that commit;
 - "{n} uncommitted files in its folder: commit or remove them first", or "its chat hasn't marked it
@@ -1015,7 +1103,8 @@ reads the branch's **newest commit**, never an older one's state as its current 
 - **The chat's own check run, per branch.** Sova reads each check run (a `bash` call running a test,
   typecheck or build) with the folder it ran in: the folder a leading `cd <dir>` in its command names,
   else the chat's own folder. Only that one leading `cd` moves it: a run moved any other way (`pnpm
-  -C`, `--dir`, `--prefix`, `--cwd`, a subshell, a second `cd`, a variable) isn't placed. A `project_verbs` `test` run (§app.project-services/test) isn't
+  -C`, `--dir`, `--prefix`, `--cwd`, a subshell, a second `cd`, a variable) isn't placed; quoted text
+  (a grep pattern's `\(`, a message) moves nothing. A `project_verbs` `test` run (§app.project-services/test) isn't
   counted as a check run. A run whose folder is inside one of the chat's tracked worktrees is
   **placed** in that worktree and counts only for it: a failing run in one worktree never blocks
   another. This holds for every run Sova reads, old or new: one recorded before runs were placed is
@@ -1030,13 +1119,20 @@ reads the branch's **newest commit**, never an older one's state as its current 
   {sha7} failed: 1 failing test". A failing run **keeps blocking**, its line naming the commit it ran
   at, until there is newer evidence: a newer run of the same kind that counts for that worktree (a
   run's kind is its command's: a test run clears a test run, a typecheck a typecheck, a build a build,
-  any other check run only another check run), a passing merge-queue run of a later commit of the
+  any other check run only another check run; a command that runs several checks, such as `pnpm run
+  typecheck && pnpm test`, counts for each kind it runs: passing, it passes each of them; failing, it
+  fails the kind its output names when the command runs that kind, else each kind it runs; a run is
+  always named by the kind it is filed under), a passing merge-queue run of a later commit of the
   branch, or a passing dry run of a later commit that ran a check of that kind (for a test run, one
   that ran tests or the project's test command). A dry run of setup steps only, or of checks of
   another kind, never clears it; nor does a passing run of another kind, nor a new commit alone, since
-  a chat runs its tests before committing what they tested. Until then it keeps the branch from Ready
-  to land, makes it In progress and counts as what still blocks landing, whatever commits came after
-  it. Once a passing dry run or merge-queue run of a later commit clears it, it shows only as history,
+  a chat runs its tests before committing what they tested. Until then, whatever commits came after
+  it, what it does depends on the project (§chat.worktrees/ready-to-land): where the merge queue
+  serves the repository and its merge checks include a test check, it is a **caution** only, shown on
+  the row, in the mark's answer and in Land's confirm, and never keeps a marked branch from Ready to
+  land or holds an approved one out of line; elsewhere it keeps the branch from Ready to land (a
+  marked one reads Marked done · can't land yet, an unmarked one In progress) and counts as what
+  still blocks landing. Once a passing dry run or merge-queue run of a later commit clears it, it shows only as history,
   "this chat's last test run at {sha7}, an older commit, failed: 1 failing test". When Sova doesn't
   know the run's commit, it says when the run was ("2h ago") and blocks the same way; a dry run or
   merge-queue run counts as of a later commit when its commit was made after the run (its committer

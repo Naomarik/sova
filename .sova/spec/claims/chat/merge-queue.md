@@ -660,7 +660,9 @@ disagree.
   branch, the chat that runs the worker, §chat.merge-queue/chat-turns), on base `merge-queue`
   (§chat.topics/open), and keeps it while the chat is open. Only the merge queue pushes to it.
 - **What goes on it.** Every send-back (§app.merge-queue/send-back), what still blocks a finished
-  branch before or after Land (§chat.worktrees/ready-to-land), a merge thread's other approach after
+  branch before or after Land (§chat.worktrees/ready-to-land; before Land, what holds a branch its
+  chat marked done, once per head commit when the chat goes idle, §chat.worktrees/blocks-landing),
+  the reminder for a branch the chat tells the user to land but hasn't marked, a merge thread's other approach after
   a "Can't" (§app.merge-queue/needs-user), and the held note of a decision once the user answers it
   (§chat.merge-queue/decision). Landed, Drafts changed and a refused typed "land it" stay hidden
   lines (§chat.merge-queue/chat-turns).
@@ -688,7 +690,7 @@ disagree.
   outcome and its reply is checked for a question to the user (§app.decisions/attention-signals,
   §app.decisions/asks-user), unlike other chat queues' batches, so a chat that needs the user shows
   in Needs you; and the plain check of a reply that tells the user to land a branch it hasn't marked
-  done reads it too (§chat.worktrees/ready-to-land). A finished fix reads Ready to land by its
+  done, or one it marked that something still holds, reads it too (§chat.worktrees/ready-to-land). A finished fix reads Ready to land by its
   chat's mark and the branch's facts, never by its turn's outcome.
 - **Chats that can't take them** (archived, TUI-live, an Overseer, a project overseer, a baton chat)
   keep the fallback: a question goes to the Merge Queue tab with one notification, anything else

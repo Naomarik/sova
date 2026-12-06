@@ -51,6 +51,18 @@ export interface UpgradePlan {
   branch?: string | null;
   /** The source the upgrade follows (a developer copy must be on its branch). */
   source?: UpdateSource;
+  /** Going back to an older release (an installed copy only). */
+  back?: boolean;
+  /** Going back: where the server copied the settings files first (the job's every result line names it). */
+  settingsCopy?: string | null;
+}
+
+/** What install.sh is given on an upgrade: also the flags a release's own installer must take before Sova starts it (releases.ts). */
+export function installerArgs(i: { script: string; dir: string; binDir: string; installPort: number | null; service: boolean; noExtensions: boolean; noAppEntry: boolean }): string[] {
+  const args = [i.script, "--dir", i.dir, "--bin", i.binDir, ...(i.installPort ? ["--port", String(i.installPort)] : []), i.service ? "--service" : "--no-service"];
+  if (i.noExtensions) args.push("--no-extensions");
+  if (i.noAppEntry) args.push("--no-app-entry");
+  return args;
 }
 
 export interface RunResult {
@@ -103,6 +115,7 @@ export async function runUpgrade(plan: UpgradePlan, deps: RunnerDeps): Promise<U
     detail: null,
     logPath: join(plan.jobDir, "log.txt"),
     endedAt: null,
+    ...(plan.back ? { back: true, settingsCopy: plan.settingsCopy ?? null } : {}),
   };
   const step = (s: UpdateStep, detail: string | null = null) => {
     job.step = s;
@@ -113,9 +126,9 @@ export async function runUpgrade(plan: UpgradePlan, deps: RunnerDeps): Promise<U
   const finish = (state: UpdateJob["state"], detail: string) => {
     job.state = state;
     job.step = "done";
-    job.detail = detail;
+    job.detail = plan.back && plan.settingsCopy ? `${detail} Your settings from before going back are in ${plan.settingsCopy}.` : detail;
     job.endedAt = new Date(deps.now()).toISOString();
-    deps.log(`== ${state}: ${detail}`);
+    deps.log(`== ${state}: ${job.detail}`);
     deps.writeState(job);
     return job;
   };
@@ -172,9 +185,7 @@ async function upgradeInstalled(
   const inst = plan.installer!;
   const keep = `${plan.checkout}.sova-previous-${plan.id}`;
   const failedDir = `${plan.checkout}.sova-failed-${plan.id}`;
-  const args = [inst.script, "--dir", plan.checkout, "--bin", inst.binDir, ...(inst.installPort ? ["--port", String(inst.installPort)] : []), plan.unit ? "--service" : "--no-service"];
-  if (inst.noExtensions) args.push("--no-extensions");
-  if (inst.noAppEntry) args.push("--no-app-entry");
+  const args = installerArgs({ script: inst.script, dir: plan.checkout, binDir: inst.binDir, installPort: inst.installPort, service: !!plan.unit, noExtensions: inst.noExtensions, noAppEntry: inst.noAppEntry });
   let phase: UpdateStep = "downloading";
   const phaseTo = (s: UpdateStep) => {
     if (phase === s) return;
@@ -219,7 +230,7 @@ async function upgradeInstalled(
   step("verifying");
   if (await waitFor(plan, deps, newHead, plan.waitMs)) {
     if (deps.exists(keep)) deps.remove(keep);
-    return finish("succeeded", `Upgraded to ${plan.to.label}.`);
+    return finish("succeeded", plan.back ? `Went back to ${plan.to.label}.` : `Upgraded to ${plan.to.label}.`);
   }
   if (!deps.exists(keep)) return finish("failed", `${plan.to.label} didn't start within a minute, and there was no previous version to put back. See the log.`);
   step("rolling-back");
@@ -257,8 +268,8 @@ async function upgradeDeveloper(
     const src = plan.source;
     const want = src.kind === "master" ? "master" : src.kind === "branch" ? src.branch : null;
     const wrong =
-      src.kind === "stable"
-        ? on === null || on === "master" ? null : `You're on ${on}; switch to master or a release to follow Stable.`
+      src.kind === "stable" || src.kind === "release"
+        ? on === null || on === "master" ? null : `You're on ${on}; switch to master or a release to follow ${src.kind === "release" ? src.tag : "Stable"}.`
         : on === want ? null : on ? `You're on ${on}; switch to ${want} to follow it.` : `Your copy isn't on a branch; switch to ${want} to follow it.`;
     if (wrong) return finish("failed", `${wrong} Nothing changed.`);
   }

@@ -391,27 +391,22 @@ function branchOfLines(all: Entry[], opts: { ids?: boolean; states?: ReadonlySet
   return out;
 }
 
-/** Bytes read by entriesAt since the last reset: a test's measure of what a window read costs. */
-let windowBytes = 0;
-export const windowBytesRead = (): number => windowBytes;
-export function resetWindowBytesRead(): void {
-  windowBytes = 0;
-}
-
 /** What the bytes [at, at + length) of a session file hold: each line's entry (a header, blank or malformed
     line gives none) with the byte offset its line starts at. A window a paged read builds rows from
     (server/transcript-rows.ts), parsed exactly as a whole read parses it, in slices of about `sliceMs` with
     a turn of the event loop between them (parseJsonlYielding's rule): a window of a long file never holds
     the server up for its whole parse. `yieldTurn` lets the caller choose that turn (a test holds a read at
-    one); the default is a turn of the event loop, as every other sliced parse has. */
+    one); the default is a turn of the event loop, as every other sliced parse has. `count`, a test's, adds
+    the bytes this read got to its `bytes` (what a window read costs, counted rather than timed). */
 export async function entriesAt(
   path: string,
   at: number,
   length: number,
-  opts: { sliceMs?: number; yieldTurn?: () => Promise<void> } = {},
+  opts: { sliceMs?: number; yieldTurn?: () => Promise<void>; count?: { bytes: number } } = {},
 ): Promise<{ offset: number; h: HEntry }[]> {
   const sliceMs = opts.sliceMs ?? PARSE_SLICE_MS;
   const letGo = opts.yieldTurn ?? yieldTurn;
+  const count = opts.count;
   const out: { offset: number; h: HEntry }[] = [];
   if (length <= 0) return out;
   const fh = await open(path, "r");
@@ -423,7 +418,7 @@ export async function entriesAt(
       if (bytesRead <= 0) break;
       got += bytesRead;
     }
-    windowBytes += got;
+    if (count) count.bytes += got;
     let since = performance.now();
     for (let start = 0; start < got; ) {
       let nl = buf.indexOf(10, start);

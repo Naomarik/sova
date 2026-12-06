@@ -3,6 +3,7 @@ import { createEffect, createMemo, createResource, createSignal, For, Match, on,
 import type { OverseerInfo, OverseerProactivity, SessionSummary } from "../../shared/protocol";
 import { clearOverseer, getOverseer, getOverseerIdeas, getOverseerSettings, getOverseerTodos, putOverseerSettings } from "../lib/api";
 import { modelLabel, relativeTime } from "../lib/format";
+import { focusHeadingOnArrival } from "../lib/screen-focus";
 import { historyRows, nextProactivity, OVERSEER_HASH, overseerHistoryHref, PROACTIVITY, PROACTIVITY_HINT, PROACTIVITY_LABEL } from "../lib/overseer";
 import { headIdeasCount } from "../lib/ideas";
 import { isMainThread } from "../lib/regions";
@@ -301,13 +302,20 @@ export function OverseerView(props: {
   );
   // One row in three tiers of the head's own width (base.css, OVERSEER): `overseer-mid` leaves the
   // row below a 640px head, `overseer-wide` below 900px, and ⋯ shows only below 900px.
-  const Head = (p: { earlier?: { title: string; lastActiveAt: string } }) => (
+  const Head = (p: { earlier?: { title: string; lastActiveAt: string } }) => {
+    let titleEl: HTMLHeadingElement | undefined;
+    const titleRef = (el: HTMLHeadingElement) => {
+      titleEl = el;
+      props.titleRef?.(el);
+    };
+    focusHeadingOnArrival(() => titleEl);
+    return (
     <header class="session-head overseer-head overseer-page-head">
       <a class="button button-icon button-ghost app-back" href={p.earlier ? OVERSEER_HASH : "#/"} aria-label={p.earlier ? "Back to the Overseer" : "Back to Sessions"}>
         <Icon name="chevron-left" />
       </a>
       <div class="session-head-main">
-        <h1 class="session-head-title" tabindex="-1" ref={props.titleRef}>
+        <h1 class="session-head-title" tabindex="-1" ref={titleRef}>
           {p.earlier ? "Earlier Overseer Conversation" : "Overseer"}
         </h1>
         <p class="session-head-meta">
@@ -418,7 +426,8 @@ export function OverseerView(props: {
       </Show>
       <More earlier={!!p.earlier} />
     </header>
-  );
+    );
+  };
 
   /** The list's row for a path, else one built from what the Overseer route knows. */
   const summaryFor = (path: string, id: string, title: string): SessionSummary =>

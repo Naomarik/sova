@@ -81,7 +81,7 @@ import { healthOf, historyPage } from "./health";
 import type { MergeHistoryPage, MergeQueueHealth } from "../../shared/merge-queue-health";
 import { deliverReview } from "./review-step";
 import { applyReviewEvent, openReview, reportText, reviewerFixText, reviewNoteText, reviewRecord, type ReviewEvent } from "./review-record";
-import { invalidOf, resolveTarget, setUpOf } from "./served";
+import { checksRunTests, invalidOf, resolveTarget, setUpOf } from "./served";
 import { isFinal, newId, projectKey, type QueueFile, QueueStore } from "./store";
 import { hasOrigin, publishGit, revertCommit, withdrawGit } from "./release-git";
 import type { MergeCheckDecl } from "../../shared/project-contract";
@@ -251,8 +251,8 @@ export interface QueueDeps {
   answerAsk?: (root: string, ask: string, text: string, session?: string) => void;
   /** A new decision waits for the user: its one notification (rulings.ts decisionPush; wire.ts sends it). */
   decided?: (e: MergeEntry, root: string) => void;
-  /** The chat's own newest check run fails (Ready to land's "the session's newest check run isn't failing"): its
-   *  words ("this chat's last test run failed: …"), else null. Absent: not read. */
+  /** The chat's own newest check run fails: its words ("this chat's last test run failed: …"), else null. Read only
+   *  where the queue's checks run no tests (al_1 q1); elsewhere they judge. Absent: not read. */
   chatCheckFailing?: (session: string, worktree: string | undefined) => Promise<string | null>;
   /** A dry run (merge.try) ended: the chats named are told, with `text` (wire.ts): the one that started it and the
    *  branch's chat when a Land waits on it. */
@@ -1845,8 +1845,9 @@ export class ProjectQueue {
         updatedAt: this.iso(),
         seq: ++this.q.seq,
       };
-      // Land on a finished branch blocked only for what its chat can fix (conflicts, its failing check, drafts that
-      // don't fit): Approved · waiting for a fix. It joins the line by itself once nothing blocks it (al_3 q7).
+      // Land on a finished branch blocked only for what its chat can fix (uncommitted files, its failing check where the
+      // queue's checks run no tests, drafts that don't fit): Approved · waiting for a fix. It joins the line by itself
+      // once nothing blocks it (al_3 q7).
       const blocked = approval.standing && wt ? await this.fixBlocked(e, commit, approval.drafts, false) : null;
       // Already conflicting at the Land: it goes in line for the merge thread to judge, and sending it back for that
       // conflict counts no try (it is the wait Land on a blocked branch is, not a failed try).
@@ -3271,7 +3272,8 @@ export class ProjectQueue {
 
   /**
    * What keeps the commit from going back in line by itself (Land's refusals, and what Ready to land checks itself:
-   * conflicts with the target, the chat's own failing check run, drafts that don't fit), in words; null when nothing.
+   * the chat's own failing check run where the queue's checks run no tests, drafts that don't fit), in words; null when
+   * nothing.
    */
   private async fixBlocked(e: Pick<Entry, "branch" | "worktree" | "session" | "approval">, commit: string, drafts: { hash: string; names: string[] } | undefined, dryRun = true): Promise<string | null> {
     const tip = await revParse(this.git, this.root, `refs/heads/${e.branch}`);
@@ -3301,8 +3303,10 @@ export class ProjectQueue {
     // A conflict with the target never blocks here: it goes in line, and its run's merge step hands it to the merge
     // thread's conflict judgement (resolved by the thread, the chat's to fix with the thread's diagnosis, or the user's
     // to decide), never straight to the chat unjudged (q3).
-    if (e.session) {
-      const failing = await this.deps.chatCheckFailing?.(e.session, wt).catch(() => null);
+    // The chat's own check reading keeps a fix out of line only where the queue's checks run no tests (al_1 q1): where
+    // they do, they are the judge, as they are for everything else.
+    if (e.session && this.deps.chatCheckFailing && !checksRunTests((await this.declared()).def)) {
+      const failing = await this.deps.chatCheckFailing(e.session, wt).catch(() => null);
       if (failing) return `${failing}: fix it and run it again`;
     }
     if (wt && drafts && !e.approval.withoutSpecs && this.deps.docsCheck) {
@@ -4989,6 +4993,16 @@ export class ProjectQueue {
           this.wake("paused", e, run.id, { why: out.why ?? "time limit" });
           return;
         }
+        if (out.lock?.now) {
+          // §app.merge-queue/pausing: a young leftover lock Sova can't judge (no process table) won't be judged better a
+          // minute later: the queue pauses at once with the lock's own reason, never as "failed twice".
+          this.toFront(e);
+          e.reason = out.why ?? "a leftover git lock in the merge copy";
+          delete this.q.machineTries[e.id];
+          this.pauseNow("machine", out.why ?? `a leftover git lock in the merge copy (${out.lock.file}). Resume tries again.`, run.id);
+          this.wake("paused", e, run.id, { why: out.why ?? "a leftover git lock" });
+          return;
+        }
         const tries = (this.q.machineTries[e.id] ?? 0) + 1;
         this.q.machineTries[e.id] = tries;
         this.toFront(e);
@@ -5000,7 +5014,9 @@ export class ProjectQueue {
           this.later(this.deps.retryDelayMs ?? 60_000, () => this.kickSoon());
         } else {
           const kind: PauseKind = out.blame === "reviewer" ? "reviewer" : "machine";
-          this.pauseNow(kind, `${kind === "reviewer" ? "The reviewer" : "Setup or the machine"} failed twice, on ${this.q.target} alone too: ${out.why ?? "see the run's log"}. No branch is blamed.`, run.id);
+          // A leftover git lock that stayed: its own reason (which lock, how old, what uses it, Resume tries again).
+          if (out.lock && out.why) this.pauseNow("machine", out.why, run.id);
+          else this.pauseNow(kind, `${kind === "reviewer" ? "The reviewer" : "Setup or the machine"} failed twice, on ${this.q.target} alone too: ${out.why ?? "see the run's log"}. No branch is blamed.`, run.id);
           this.wake("paused", e, run.id, { why: out.why ?? "machine failure" });
         }
         return;

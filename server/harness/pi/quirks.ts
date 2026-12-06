@@ -740,6 +740,20 @@ export const PI_QUIRKS: readonly PiQuirk[] = [
     retireWhen: "pi offers a call observer on ModelRuntime (a start and an end per request)",
   },
   {
+    id: "P53",
+    name: "docs-section",
+    kind: "semantic",
+    relies:
+      "pi's system prompt carries its pointer to its own documentation as the prompt section named `docs` (BuildSystemPromptOptions.sections), built from getReadmePath, getDocsPath and getExamplesPath; a `docs` section an extension sets in the base options (P39) or a run's options replaces that text whole. Slim tools' fold form (foldPiDocs, through modeCtx) writes a shorter `docs` from the same three getters.",
+    pi: ["BuildSystemPromptOptions.sections", "getReadmePath", "getDocsPath", "getExamplesPath"],
+    where: [
+      { file: "server/harness/pi/modes.ts", symbol: "foldPiDocs" },
+      { file: "server/harness/pi/modes.ts", symbol: "modeCtx" },
+    ],
+    canary: "P53 docs-section: pi's docs pointer is the prompt section named docs, naming getReadmePath, getDocsPath and getExamplesPath, and a docs section set in the base options replaces it",
+    retireWhen: "pi lets an extension shorten its docs pointer through an option, or Slim tools' fold form goes",
+  },
+  {
     id: "T1",
     name: "scripted-model (test-only)",
     kind: "private-write",

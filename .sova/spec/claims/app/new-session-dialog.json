@@ -36,7 +36,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-10-15T19:32Z"
+      "at": "2026-12-03T19:27Z",
+      "source": "pi-session:094dd5d5-0a99-4f65-93fd-9ba35a0a4337#85e795ff"
     },
     "notOwned": [
       "§mesh.remote-sessions/host-picker",

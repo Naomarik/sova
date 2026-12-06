@@ -10,14 +10,15 @@
  */
 import { dirname } from "node:path";
 import { StringEnum } from "@earendil-works/pi-ai";
-import { type ExtensionAPI, type ExtensionContext, getAgentDir, type Theme } from "@earendil-works/pi-coding-agent";
+import { type ExtensionAPI, type ExtensionContext, getAgentDir, type Theme, type ToolDefinition } from "@earendil-works/pi-coding-agent";
 import { type Component, Text } from "@earendil-works/pi-tui";
-import { Type } from "typebox";
+import { Type, type TSchema } from "typebox";
 import { activeTrees, restoreActive } from "../worktrees/state.ts";
 import { normalizeShowChangesDetails, scopeLine, SHOW_CHANGES_LIMITS, SHOW_CHANGES_TOOL, type ShowChangesDetails } from "./details.ts";
 import { coverageRefusal, placeSteps } from "./coverage.ts";
 import { REVIEW_LIMITS } from "../worktrees/git.ts";
 import { knownRoots, sessionFolderCandidates } from "./folders.ts";
+import { registerSlimToolsFlag, slimToolsOf } from "../mode/slim-tools.ts";
 import { changedFiles, type Git, inPaths, type KnownTree, pickDir, resolveScope, runGit, unknownFolderRefusal } from "./git.ts";
 import { readHunks } from "./hunks.ts";
 import { checkShowChangesParams, ShowChangesError } from "./input.ts";
@@ -29,17 +30,27 @@ const REMOTE_DISCOVER_EVENT = "remote:discover";
 /** How many changed files the reply lists by name. */
 const LIST_FILES = 40;
 
-export const SHOW_CHANGES_DESCRIPTION = `Open Sova's changes viewer for the user on git changes: a file tree, the change as numbered steps, one diff at a time. Read-only.
+/** The worked example: in today's description; in the Slim tools `fold` form only in a coverage refusal. */
+export const SHOW_CHANGES_EXAMPLE = `Example: {"scope": "worktree", "title": "Rate limits on the export API", "steps": [{"title": "Token bucket", "why": "one limiter shared by every route", "hunks": [{"path": "server/limit.ts"}]}, {"title": "Apply it to /export", "hunks": [{"path": "server/routes.ts", "newStart": 120}, {"path": "server/routes.test.ts"}]}]}`;
 
-When the diff has more than one hunk, every hunk must be in exactly one step, or the call is refused, opening nothing, with the hunks still to place. Read the diff first with plain \`git diff\` (for a branch, \`git diff master...<branch>\`, three dots) or \`git show\` (default context, never -U0): a hunk's numbers are in its @@ -a,b +c,d @@ header.
+/** The Slim tools `fold` description: today's, less the worked example. */
+export const SHOW_CHANGES_FOLD_DESCRIPTION = `Open Sova's changes viewer for the user on git changes: a file tree, the change as numbered steps, one diff at a time. Read-only.
 
-Example: {"scope": "worktree", "title": "Rate limits on the export API", "steps": [{"title": "Token bucket", "why": "one limiter shared by every route", "hunks": [{"path": "server/limit.ts"}]}, {"title": "Apply it to /export", "hunks": [{"path": "server/routes.ts", "newStart": 120}, {"path": "server/routes.test.ts"}]}]}`;
+When the diff has more than one hunk, every hunk must be in exactly one step, or the call is refused, opening nothing, with the hunks still to place. Read the diff first with plain \`git diff\` (for a branch, \`git diff master...<branch>\`, three dots) or \`git show\` (default context, never -U0): a hunk's numbers are in its @@ -a,b +c,d @@ header.`;
+
+export const SHOW_CHANGES_DESCRIPTION = `${SHOW_CHANGES_FOLD_DESCRIPTION}\n\n${SHOW_CHANGES_EXAMPLE}`;
 
 export const SHOW_CHANGES_PROMPT_SNIPPET = "Show the user git changes in Sova's changes viewer";
 
 export const SHOW_CHANGES_GUIDELINES = [
 	"When the user asks to see or review changes, call show_changes rather than pasting a diff, then reply in a sentence or two.",
 	"show_changes shows only git changes in this session's checkout or its tracked worktrees. If the change is anywhere else or not in git yet, write it into a tracked worktree as uncommitted edits first (the worktree tool can create one), or tell the user there is no diff to show; never show a different change instead.",
+];
+
+/** The Slim tools `fold` guidelines: the same two, the second in fewer words. */
+export const SHOW_CHANGES_FOLD_GUIDELINES = [
+	SHOW_CHANGES_GUIDELINES[0]!,
+	"show_changes shows only git changes in this session's checkout or its tracked worktrees: put a change made anywhere else, or not in git yet, into a tracked worktree as uncommitted edits first, or tell the user there is no diff to show; never show a different change instead.",
 ];
 
 const Hunk = Type.Object(
@@ -73,6 +84,17 @@ export const SHOW_CHANGES_PARAMETERS = Type.Object(
 	},
 	{ additionalProperties: false },
 );
+
+/** The Slim tools `fold` parameters: what the description and guidelines say (the folders it opens, when steps are
+    required) left out of the fields. */
+export const SHOW_CHANGES_FOLD_PARAMETERS = {
+	...SHOW_CHANGES_PARAMETERS,
+	properties: {
+		...SHOW_CHANGES_PARAMETERS.properties,
+		worktree: { ...SHOW_CHANGES_PARAMETERS.properties.worktree, description: "For scope dirty or worktree: this session's checkout (the default) or a tracked worktree, by branch or path." },
+		steps: { ...SHOW_CHANGES_PARAMETERS.properties.steps, description: "The change in reading order, one reviewable idea per step." },
+	},
+};
 
 export interface ShowChangesOptions {
 	git?: Git;
@@ -158,6 +180,9 @@ export function renderShowChangesResult(result: { content?: unknown; details?: u
 	return new Text(theme.fg("dim", [head, ...steps].join("\n")), 0, 0);
 }
 
+/** A tool definition kept as written (its params typed by its schema), to register again in another form. */
+const toolDefinition = <P extends TSchema, D>(tool: ToolDefinition<P, D>): ToolDefinition<P, D> => tool;
+
 export default function showChanges(pi: ExtensionAPI, options: ShowChangesOptions = {}) {
 	const git = options.git ?? runGit;
 	const agentDir = options.agentDir ?? (() => serverAgentDir());
@@ -166,11 +191,17 @@ export default function showChanges(pi: ExtensionAPI, options: ShowChangesOption
 	pi.events?.on(REMOTE_SESSION_EVENT, () => {
 		remote = true;
 	});
+	// The Slim tools setting (../mode/slim-tools.ts): `fold` declares the tool without its worked example, which a
+	// coverage refusal then carries. Read from session_start on; every other value keeps today's tool.
+	let fold = false;
+	if (typeof pi.registerFlag === "function") registerSlimToolsFlag(pi);
 	pi.on("session_start", async () => {
+		fold = typeof pi.getFlag === "function" && slimToolsOf(pi) === "fold";
+		if (fold) pi.registerTool({ ...tool, description: SHOW_CHANGES_FOLD_DESCRIPTION, promptGuidelines: SHOW_CHANGES_FOLD_GUIDELINES, parameters: SHOW_CHANGES_FOLD_PARAMETERS });
 		pi.events?.emit(REMOTE_DISCOVER_EVENT, { version: 1 });
 	});
 
-	pi.registerTool({
+	const tool = toolDefinition({
 		name: SHOW_CHANGES_TOOL,
 		label: "Show changes",
 		// Its card is drawn from this tool's recorded result, which a call another tool made never has.
@@ -209,7 +240,7 @@ export default function showChanges(pi: ExtensionAPI, options: ShowChangesOption
 				// The steps against the hunks the viewer will show: refuse unless they place them all.
 				const diff = (await readHunks(git, scope)).filter((f) => inPaths(f.path, req.paths));
 				const refusal = coverageRefusal(req.steps, diff);
-				if (refusal) throw new ShowChangesError(refusal, true);
+				if (refusal) throw new ShowChangesError(fold ? `${refusal}\n\n${SHOW_CHANGES_EXAMPLE}` : refusal, true);
 				const hunks = placeSteps([], diff).units;
 				const built: ShowChangesDetails = {
 					v: 1,
@@ -235,4 +266,5 @@ export default function showChanges(pi: ExtensionAPI, options: ShowChangesOption
 		},
 		renderResult: (result, options, theme) => renderShowChangesResult(result, options.expanded, theme),
 	});
+	pi.registerTool(tool);
 }

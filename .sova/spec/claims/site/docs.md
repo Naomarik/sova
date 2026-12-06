@@ -99,7 +99,7 @@ once no member works, successors and handover notes, a team with no live coordin
 the chat directly); the monitor (context wrap-up, the
 usage pause and resume with an early resume refused, no checks while the team is idle); watching a
 team (the composer's count, the Session detail pane's member rows, the Inbox tab, read-only, and
-the Agents page's team chips).
+the Agents page's Session details).
 
 ## §site.docs/subagent-profiles — Profiles (`/docs/subagent-profiles/`)
 
@@ -236,7 +236,8 @@ numbered steps.
 ## §site.docs/needs-you — Needs you (`/docs/needs-you/`)
 
 The sidebar list of sessions waiting on you, the Overseer's attention digest, and the same news as
-phone notifications, with their settings. A worktree ready to land is a quiet mark, not a row: it lands
+phone notifications, with their settings. The list starts collapsed to its heading and count, and each
+row is one slim line, its title then its place, with no colored state word. A worktree ready to land is a quiet mark, not a row: it lands
 once you press Land or type "land it" in its chat, through the project's merge queue, where that
 queue is set up and on.
 
@@ -326,10 +327,15 @@ profiles), and the overseers' own switches, on by default.
 
 Keeping Sova current, in Setup after Install: running the install command again and how the
 `stable` tag moves, pinning with `SOVA_REF`, then Settings → General's Updates · this machine: what
-runs and the kind of copy, the source (stable, master or a branch), checking and what a check finds,
-Release Notes in the reading window, the dot on Settings, upgrading with the previous version kept
-until the new one answers and put back when it doesn't, the quiet "Upgraded to" line a successful
-upgrade leaves, Upgrade automatically, the banner a page open across an upgrade
+runs and the kind of copy, the source (stable, master, a specific release or a branch), checking and
+what a check finds, Release Notes in the reading window, the dot on Settings, upgrading with the
+previous version kept until the new one answers and put back when it doesn't, the quiet "Upgraded
+to" line a successful upgrade leaves, Upgrade automatically, holding a chosen release (the Release
+list and which releases it offers, the "Holding" line with no dot, Upgrade automatically off while
+you hold, what happens when the held release is withdrawn), going back to an older release (only on
+an installed copy; a developer copy goes back with git; the settings copy saved first and where it
+is, the notes of the releases you leave, that settings newer releases saved may not be read, and a
+release whose installer can't take this copy's options being refused before it starts), the banner a page open across an upgrade
 shows ("A newer Sova is available.", mesh or not), and that only the operator can update.
 
 ## §site.docs/create — Create (`/docs/modes/create/`)

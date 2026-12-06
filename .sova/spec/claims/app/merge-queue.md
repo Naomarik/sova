@@ -223,7 +223,10 @@ The entry joins the end of the line, which runs in the order approvals came, and
 Ready to land only for something its chat can fix (§chat.worktrees/ready-to-land). A
 branch that only conflicts with the target is Ready to land (§chat.worktrees/ready-to-land) and
 joins the line as usual, and its run's conflict path takes over (§app.merge-queue/conflicts), using
-no try. For the chat's own failing check run or spec drafts that don't fit, the entry reads
+no try. Where the project's merge checks include a test check (§app.merge-queue/broken-check), what
+Sova reads from the chat's own check runs never holds an approved branch either: it joins the line
+and the queue's own checks judge it. For spec drafts that don't fit, or the chat's own failing check
+run where the project's merge checks include no test check, the entry reads
 **Approved · waiting for a fix** and doesn't join the line yet; the chat is told, as a merge queue
 request (§chat.merge-queue/requests), what still blocks it. Sova looks again every minute: once
 nothing blocks the approved commit and its drafts, Sova puts it in line by itself, at that same
@@ -424,8 +427,10 @@ changed promise, or an edit the user made, is never a fix: it waits for the user
 **Back in line by itself.** Once a checked fix arrives, Sova re-reads the branch before it puts the
 entry back: its newest commit must be free of the things Land refuses (uncommitted files, a
 temporary commit subject, nothing to land) and of what Ready to land checks itself that the queue
-can't settle (the chat's own failing check run, drafts that don't fit;
-§chat.worktrees/ready-to-land). A conflict with the target never holds a fix out of line: its run's
+can't settle (drafts that don't fit, and the chat's own failing check run only where the project's
+merge checks include no test check; §chat.worktrees/ready-to-land). Where they include one, the
+queue never waits on what Sova reads from the chat's own check runs: its own checks judge the fix in
+its run. A conflict with the target never holds a fix out of line: its run's
 conflict path takes it (§app.merge-queue/conflicts). When it is, the entry goes back in line at that
 commit, keeping its options (without review, without its specs) and its tries
 (§app.merge-queue/tries), and runs every check from the start. When it isn't, it stays with the chat
@@ -577,6 +582,10 @@ worktree already at that path that isn't marked as the queue's (one a person mad
 any directory under `~/.pi` is refused before any git command runs, with the reason, and nothing is
 blamed.
 
+**A leftover git lock in the merge copy** that a cut-off git left behind is cleared, and the step
+repeated, when Sova can prove nothing uses it; otherwise the queue pauses saying so
+(§app.merge-queue/leftover-lock).
+
 **One run per entry, its steps in order.** Each step's log starts at its first line, under the run's
 own folder, so a failure at any step, the first included, has its log.
 1. **Copy.** Any merge in progress is abandoned, and the copy is forced back to the target's newest
@@ -662,6 +671,46 @@ entry starts, each saying "Waiting: Sova is restarting"; a run already checking 
 **Stopping and pausing** (§app.merge-queue/pausing): a run cut off mid-way is void and rerun, never
 blamed; a paused queue starts no run until Resume.
 
+## §app.merge-queue/leftover-lock — A leftover git lock in the merge copy
+
+A git cut off mid-way can leave its lock behind in the merge copy, and every git step after it then
+fails. The locks that can stop a copy step are looked at: `index.lock`, `HEAD.lock`, and a merge's
+`ORIG_HEAD.lock` and `AUTO_MERGE.lock`, in the copy's own git folder and in each of its submodules'
+kept there. Locks that stop nothing (`MERGE_HEAD.lock`, `MERGE_MSG.lock`, `config.lock`) are never
+looked at.
+
+**Found by the file, at any step.** When a step that writes in the merge copy fails (resetting it,
+moving it, filling its submodules or LFS files, a merge, the docs commit), at any point of the run,
+Sova looks for the lock file itself, never at git's message. The reset's first move, abandoning a
+merge left in progress, is never read for a lock (it fails whenever no merge is in progress): a lock
+stops the step right after it. A merge that stopped at a conflict (unmerged paths) is the branch's
+conflict, whatever lock sits there; only a failed merge with nothing unmerged and a lock that stays is
+the machine's. A lock's reason belongs only to the
+failure it caused: a step whose failure the run ignores (putting the drafts folder back, say) never
+makes it the run's reason, and a later step that passes clears it.
+
+**Removed only when provably unused.** Sova removes the lock and repeats the step once only when the
+copy is the queue's own and no git process works in it: the process table is read twice a quarter of
+a second apart (each process's folder and the copy compared by their real paths, so a linked folder
+counts), and the lock must be unchanged between the reads. Every lock found is judged before any is
+removed: if one must stay, none goes. A merge that failed on a lock is undone before it runs again
+(one stopped by `AUTO_MERGE.lock` has already written its files): the copy goes back to its commit
+and its untracked files go, while ignored ones (the setup's cache) stay.
+- **No `/proc`** (as on macOS, where Sova can't see which folder a git works in): removed only when
+  no git runs anywhere on this computer, at both reads, and the lock is over 10 minutes old.
+- **Never elsewhere.** Only those locks are looked at. Every copy step works detached, so none writes
+  a ref: a lock in the repository's shared git folder (a ref's lock, `packed-refs.lock`), the main
+  checkout's own locks and another worktree's are never judged or touched, and the step's own result
+  stands.
+
+**Cleared, the run goes on.** A removed lock costs the run nothing: no pause, no notification,
+nobody blamed, and a line in the step's log and in the run's Activity: "Cleared a leftover git lock
+in the merge copy ({path}), {age} old; nothing was using it." (with no `/proc`: "…, {age} old; no git
+was running on this computer.").
+
+**Not cleared, the queue pauses.** A lock Sova can't prove unused stays where it is, and the queue
+pauses saying so (§app.merge-queue/pausing).
+
 ## §app.merge-queue/activity — Everything that happens to an entry, recorded and shown
 
 **Recorded, with its time and reason.** Every change to an entry or to the queue is recorded as an
@@ -676,6 +725,8 @@ event, with when it happened and why:
 - a question waiting for the user, and the user's answer to it (which button, or a message to the
   chat), shown as You answered;
 - paused and resumed, by whom and why;
+- a leftover git lock cleared in the merge copy, with its file and how old it was
+  (§app.merge-queue/leftover-lock);
 - landed; pushed, or not pushed and why.
 
 Each event of a run names the step of the run's plan it belongs to (§app.merge-queue/plan). Events
@@ -745,7 +796,14 @@ with the reason shown, when:
 - a landing the server was stopped in left the target at neither its base nor its tested commit
   (§app.merge-queue/land);
 - the target's definition doesn't parse and nothing in line fixes it (§app.merge-queue/setup);
-- a check runs past its time limit on the target alone too (§app.merge-queue/time-limit).
+- a check runs past its time limit on the target alone too (§app.merge-queue/time-limit);
+- a leftover git lock in the merge copy that Sova can't prove unused (§app.merge-queue/leftover-lock). The
+  reason is plain words: the lock's exact file, how old it is, whether a git is still running in the
+  copy (or that Sova can't tell), and that Resume tries again. When Sova can't tell and the lock is
+  younger than 10 minutes, the queue pauses at once, never after the machine failure's retry; otherwise
+  the step is a machine failure as any other (§app.merge-queue/blame), retried once, and its pause's
+  reason is the lock's own sentence (§design.copy-deck/merge-queue), not the machine failure's. Nobody
+  is blamed.
 
 A paused queue starts no run until **Resume**. Each time the queue pauses itself, the user is sent a
 notification with the reason (§app.notifications/merge-queue); a pause the user made sends none.
@@ -950,6 +1008,13 @@ check on the target alone, in the same copy, fresh, with the same limit, to lear
 A setup or install step that runs past its limit is a machine failure: retried once, then the queue
 pauses (§app.merge-queue/blame). A run cut off by a time limit is never voided and started again by
 itself: it is settled once, by these rules, so a check that always runs over never loops.
+
+**Stopping a step politely.** A check, setup or install step the queue stops (at its time limit, when
+its entry is cancelled or taken back, or when the queue is turned off) gets SIGTERM, with its whole
+process group, and SIGKILL only if it is still running 5 seconds later, so a git or a server it
+started can finish what it writes and leaves no lock behind. The SIGKILL reaches whatever is left in
+that process group, even once the step's own process has ended. A step stopped this way never counts
+as passed, even when it exits 0 on the SIGTERM, so its result is never reused.
 
 ## §app.merge-queue/blame — Whose failure it is
 
@@ -1845,7 +1910,9 @@ The tabs' rows:
   chat's),
   with its reason as its hover: **Ready to land** (success, the only green chip), **Not marked done**
   (neutral: its code facts hold but its chat hasn't marked it done, §chat.worktrees/ready-to-land;
-  Ready to merge and Waiting for your OK no longer appear here), **Landing specs** (info, or warn when it can't land them), **In progress** (neutral),
+  Ready to merge and Waiting for your OK no longer appear here), **Marked done · can't land yet**
+  (warn) and **Marked done · checking its docs** (info) for a marked branch something still holds
+  (§chat.worktrees/marked-held), never In progress or Not marked done for it, **Landing specs** (info, or warn when it can't land them), **In progress** (neutral),
   **Conflicts with {target}** or **Stale** (warn), **Drafts to land** (info). A branch
   with
   no known chat shows a neutral **No chat**; one whose chat holds no reading of it (the chat works
@@ -1859,7 +1926,9 @@ The tabs' rows:
   Under its facts each row of real work shows the chat's say-so and the code facts apart, as the
   Worktrees rows do (§chat.composer/worktrees-control): "Chat: marked done at {sha7}" or "Chat: not
   marked done", "Not checked: {line}" when the mark carries one, the Code line, the one "Not ready:
-  …" line when it isn't Ready to land, and the quiet note of the chat's other work.
+  …" line when it isn't Ready to land (for a marked, held one, what holds it as a sentence), the
+  caution line of the chat's failing check reading where it holds nothing (§chat.worktrees/check-caution),
+  which Land's confirm repeats, and the quiet note of the chat's other work.
   **Marked first.** The list shows the branches whose chat marked them done first, with no heading
   (those that read Ready to land, then the marked ones something still holds up), then the rest
   under a list-group heading, **Not marked done**, with its count; each part keeps the list's order. With none unmarked the heading doesn't show. The tab's count still counts every

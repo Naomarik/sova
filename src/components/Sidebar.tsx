@@ -7,7 +7,7 @@ import { builtOnceOpen } from "../lib/built-once";
 import { projectSummaryKey, remember } from "../lib/page-cache";
 import { createEffect, createMemo, createResource, createSignal, For, type JSX, Match, on, onCleanup, onMount, Show, Switch, useContext } from "solid-js";
 import { Portal } from "solid-js/web";
-import type { AgentsInsight, AttentionDigest, AttentionItem, ContextInfo, OverseerInfo, SessionGroup, SessionSummary, UsageInsight } from "../../shared/protocol";
+import type { AgentsInsight, AttentionDigest, AttentionItem, OverseerInfo, SessionGroup, SessionSummary, UsageInsight } from "../../shared/protocol";
 import { OVERSEER_HASH, overseerButtonLabel } from "../lib/overseer";
 import { openOverview } from "../lib/overview-route";
 import { autoTitleSessions, dismissNeedsYou, fetchTargets, listProjects, sessionsDir as fetchSessionsDir, setSessionArchived, undoDismissNeedsYou } from "../lib/api";
@@ -62,7 +62,8 @@ import {
   sessionGroups,
   setSessionGroup,
 } from "../lib/session-groups";
-import { announce, hasLocalDraft, home, localRunning, localWorking, sessionContext, toast } from "../lib/ui-state";
+import { announce, hasLocalDraft, home, localRunning, localWorking, toast } from "../lib/ui-state";
+import { rowContext } from "../lib/row-context";
 import { showsDraftMark } from "../lib/draft-mark";
 import { overlaid, rowLeadMark, rowNeedsYou, SIGNAL_CLASS, SIGNAL_ICON, signalTooltip, signalWords, stalledPaths, tagSearchText, turnErrorTitle } from "../lib/signals";
 import { rowBranchStatus } from "../lib/branch-status";
@@ -323,15 +324,6 @@ export function SessionRow(props: {
   const branchStatus = createMemo(() => rowBranchStatus(s()));
   const tuiTitle = () => `Open in a TUI · pid ${s().live!.pid} · ${s().live!.status}`;
   const working = () => sessionWorking(s());
-  /** The row's context fill: the open session's live value wins over the list's tail value, and a
-      just-compacted session shows no ring (the head is where "compacted" is said in words). */
-  const contextOf = (s: SessionSummary): ContextInfo | null => {
-    const live = sessionContext()[s.path];
-    if (live === "compacted") return null;
-    if (live) return live;
-    const fromList = s.context;
-    return fromList && fromList.window ? fromList : null;
-  };
   /**
    * Press-and-hold — a mouse button held down, a thumb held on the row — lifts the row; letting go
    * in place does nothing for a mouse, and opens the row's menu for a finger or a pen. A lifted row that moves, or a mouse press that moves 6px, is a drag: it
@@ -685,7 +677,7 @@ export function SessionRow(props: {
                 </span>
               </Show>
             </p>
-            <Show when={contextOf(s())}>{(c) => <ContextRing info={c()} />}</Show>
+            <Show when={rowContext(s())}>{(c) => <ContextRing info={c()} />}</Show>
           </div>
         </div>
         {/* AT parity with the old chips: the rail is wordless, so the state lives in the link's name. */}
@@ -1705,7 +1697,7 @@ export function Sidebar(props: {
     setFoldersStored(open);
     writeKey(sessionStorage, FOLDERS_KEY, open ? "1" : "0");
   };
-  // Needs you: OPEN by default, unlike the Archive; a collapse is remembered for the tab the same way.
+  // Needs you: collapsed by default, like the Archive; an open is remembered for the tab the same way.
   const [needsYouStored, setNeedsYouStored] = createSignal(storedNeedsYouOpen(readKey(sessionStorage, NEEDS_YOU_KEY)));
   /** Forced open while searching, so every hit is visible. */
   const needsYouRegionOpen = () => needsYouOpenRule({ stored: needsYouStored(), searching: searching() });
@@ -2657,7 +2649,7 @@ export function Sidebar(props: {
 
           {/* Needs you, first in the list: the sessions blocked on you, from the attention digest.
               A shortcut like Recent below it — every row is still where it lives — and flat for the
-              same reason. Open by default; a collapse holds for the tab (lib/needs-you). */}
+              same reason. Collapsed by default; an open holds for the tab (lib/needs-you). */}
           <Show when={showNeedsYou()}>
             <details class="sidebar-region sidebar-needs-you" aria-labelledby="r-needs-you" open={needsYouRegionOpen()} onToggle={onNeedsYouToggle}>
               {/* The Groups head's pattern: the <summary> toggles, the <h2> is what the outline reads. */}

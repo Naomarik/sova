@@ -13,7 +13,7 @@ import type { Argv, MergeCheckDecl, ProjectDef } from "../../shared/project-cont
 import { portsFor, render } from "../../shared/project-contract";
 import { inheritedEnv } from "../project-services/env-allow";
 import { SPEC_CORE } from "../spec-runner";
-import { runProc, type Proc } from "./copy";
+import { runProc, STOP_GRACE_MS, type Proc } from "./copy";
 import { looksLikeTap, parseTap, readDeclaredReport, type ReportDecl, reportOfCases, rootPathOf } from "./test-reports";
 
 /** What the project declares for its checks. */
@@ -195,6 +195,9 @@ export const reuseEnvOf = (fresh: boolean): Record<string, string> => (fresh ? {
 export function envOf(def: ProjectDef, s: CopyScope, extra: { step?: string; out?: string; picked?: boolean; fresh?: boolean } = {}): Record<string, string> {
   const e: Record<string, string> = inheritedEnv(process.env, CHECK_EXTRA);
   Object.assign(e, {
+    // No optional git locks: a `git status` a step runs (a test server's own, say) never takes index.lock in the
+    // merge copy, so one stopped mid-run can't leave it behind. A check's declared env may set it back.
+    GIT_OPTIONAL_LOCKS: "0",
     SOVA_V: "1",
     // The running Sova's own spec tools (a check's spec step runs them), whatever the agent dir links to.
     SOVA_SPEC_CORE: SPEC_CORE,
@@ -451,7 +454,7 @@ export async function runCheck(o: {
   for (const [k, v] of Object.entries(o.check.env ?? {})) env[k] = render(v, vars);
   const started = Date.now();
   const proc = existsSync(cwd)
-    ? await runProc(argv, { cwd, env, timeoutMs: o.check.timeoutSec * 1000, ...(o.signal ? { signal: o.signal } : {}), log })
+    ? await runProc(argv, { cwd, env, timeoutMs: o.check.timeoutSec * 1000, graceMs: STOP_GRACE_MS, ...(o.signal ? { signal: o.signal } : {}), log })
     : missingFolder(cwdRel, log);
   log(`\n[exit ${proc.code}${proc.timedOut ? `, timed out after ${o.check.timeoutSec} s` : ""}${proc.aborted ? ", aborted" : ""}, ${Math.round(proc.ms / 1000)} s]\n`);
   const report = reportOf({ out, check: o.check, copy: o.scope.copy, cwd: cwdRel, since: started, output: proc.out });

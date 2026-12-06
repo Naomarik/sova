@@ -151,9 +151,11 @@ worker total.
 
 The aside is a direct child of `.app`, after `.app-main`, and it's **mounted only while open**.
 The grid keys off its presence (`.app:has(> .app-subagents)`), so nothing else has to change
-state. Changing route closes it, with one exception: opened from the Agents board
+state. Changing route closes it, with two exceptions: opened from the Agents board
 (§app.insights/team-cards), it stays beside the board across `#/agents` ⇄ `#/agents/{teamKey}`, and
-leaving the page closes it. There the pane sits beside the board rather than a session. The shell is the window, so, like §app/shell, the bands are `@media`:
+leaving the page closes it; opened from a row of a project's Sessions tab
+(§app.project-overseer/sessions-list), it stays beside the project page while that tab shows, and
+leaving the page or the tab closes it. There the pane sits beside the list rather than a session. The shell is the window, so, like §app/shell, the bands are `@media`:
 
 | Window | The pane | Session pane (`.app-main`) |
 |---|---|---|
@@ -202,8 +204,8 @@ Timeline · Agents · Usage · Time Spent · Context · Sharing · Gallery** (`.
 strip, empty or not, so the strip never shifts under the reader.
 
 - **Which tab opens.** Every door names its own tab (the head's Session details button, the
-  remote chip, and the Agents board's Session details button and ⋯ item: Session; the board's ⋯
-  Open Subagents, its team chips, their `+{n}` chip and the `{n} teams` chip that stands for them from 1000 to 1599px, and `#/agents/{teamKey}` links: Agents; the composer's subagents row: Agents; the Timeline doors,
+  remote chip, and the Session details button and ⋯ item of an Agents board or project Sessions
+  tab row: Session; that ⋯'s Open Subagents and `#/agents/{teamKey}` links: Agents; the composer's subagents row: Agents; the Timeline doors,
   §chat.timeline/opening-it; the head's token chip: Usage). The pane keeps the chosen tab per
   session path, in memory only. With none kept, it opens on Agents when a worker is working at
   open, else on Session, settled once at open so the tab never moves when the last worker

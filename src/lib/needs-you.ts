@@ -20,7 +20,7 @@ import type { AttentionDigest, AttentionItem, OverseerProactivity, SessionSummar
 
 export { listsInNeedsYou };
 
-/** Open by default; a collapse is remembered for the tab, like the Archive's `sova:archive-open`. */
+/** Collapsed by default; an open is remembered for the tab, like the Archive's `sova:archive-open`. */
 export const NEEDS_YOU_KEY = "sova:needs-you-open";
 
 /** One session in the region: its row, and the digest's sentence that replaces the row's line 2. */
@@ -136,8 +136,8 @@ export const needsYouCut = (digest: Pick<AttentionDigest, "items" | "counts"> | 
 export const needsYouShown = (proactivity: OverseerProactivity | undefined, rows: number): boolean =>
   !!proactivity && proactivity !== "off" && rows > 0;
 
-/** The stored choice: only "0" (the user collapsed it) closes the region; anything else is open. */
-export const storedNeedsYouOpen = (raw: string | null): boolean => raw !== "0";
+/** The stored choice: only "1" (the user opened it) opens the region; anything else, nothing stored included, is collapsed. */
+export const storedNeedsYouOpen = (raw: string | null): boolean => raw === "1";
 
 /** Open while a search is on (every hit visible), else the user's choice for the tab. */
 export const needsYouOpen = (input: { stored: boolean; searching: boolean }): boolean => input.searching || input.stored;

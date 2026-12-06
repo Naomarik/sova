@@ -16,7 +16,7 @@ const agentDir = mkdtempSync(join(tmpdir(), "sova-overseer-pair-tools-"));
 process.on("exit", () => rmSync(agentDir, { recursive: true, force: true }));
 process.env.PI_CODING_AGENT_DIR = agentDir;
 const { overseerTools, TurnLimits, UNATTENDED_REFUSAL, actTargets } = await import("./overseer-tools");
-const { DEFAULT_CAPS } = await import("./overseer-store");
+const { DEFAULT_CAPS, DEFAULT_PAIR_NOTES, defaultSettings, overseerSettingsFile, writeOverseerSettings } = await import("./overseer-store");
 const { setTopicStore, topicStore } = await import("./topics");
 const { TopicStore, TOPICS_PER_SESSION } = await import("./topic-store");
 const { disposeAllChats } = await import("./chat-manager");
@@ -25,7 +25,10 @@ after(async () => {
   await disposeAllChats();
 });
 let d = 0;
-beforeEach(() => setTopicStore(new TopicStore(join(agentDir, `topics-${++d}`))));
+beforeEach(() => {
+  setTopicStore(new TopicStore(join(agentDir, `topics-${++d}`)));
+  rmSync(overseerSettingsFile(), { force: true });
+});
 
 const summary = (id: string, extra: Partial<SessionSummary> = {}): SessionSummary =>
   ({ id, path: `/s/${id}.jsonl`, cwd: "/w", title: `Chat ${id}`, createdAt: "", lastActiveAt: "", model: null, live: null, busy: false, origin: "web", archived: false, ...extra }) as SessionSummary;
@@ -191,15 +194,31 @@ describe("sova_pair unpair, resume and list", () => {
     const h = harness();
     await h.run(PAIR);
     const p = topicStore().livePairs()[0]!;
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i < DEFAULT_PAIR_NOTES; i++) {
       topicStore().countPairNote(p.id, "toA");
       topicStore().countPairNote(p.id, "toB");
     }
-    assert.match((await h.run({ op: "list", session: "a" })).text, /40\/40 notes in, PAUSED.*40\/40 notes in, PAUSED/);
+    const full = `${DEFAULT_PAIR_NOTES}/${DEFAULT_PAIR_NOTES} notes in, PAUSED)`;
+    const listed = (await h.run({ op: "list", session: "a" })).text.split("\n")[1]!;
+    assert.ok(listed.includes(`, ${full} ↔ `) && listed.endsWith(`, ${full}`), listed);
     assert.match((await h.run({ op: "resume", pairing: p.id, direction: "a_to_b" })).text, /^Resumed pr_\w+ \(a → b\)/);
     assert.equal(topicStore().pair(p.id)!.notes.toB, 0);
-    assert.equal(topicStore().pair(p.id)!.notes.toA, 40);
+    assert.equal(topicStore().pair(p.id)!.notes.toA, DEFAULT_PAIR_NOTES);
     await h.run({ op: "resume", pairing: p.id });
     assert.equal(topicStore().pair(p.id)!.notes.toA, 0);
+  });
+});
+
+describe("sova_pair list and Settings' note limit", () => {
+  test("the list reads Settings fresh: a number shows count/limit, Unlimited the count alone, never paused", async () => {
+    const h = harness();
+    await h.run(PAIR);
+    const p = topicStore().livePairs()[0]!;
+    topicStore().countPairNote(p.id, "toA");
+    const listed = async () => (await h.run({ op: "list" })).text.split("\n")[1]!;
+    writeOverseerSettings({ ...defaultSettings(), pairNotesEachWay: 1 });
+    assert.match(await listed(), /\(topic pair-\w+, 1\/1 notes in, PAUSED\) ↔ .*\(topic pair-\w+, 0\/1 notes in\)$/);
+    writeOverseerSettings({ ...defaultSettings(), pairNotesEachWay: null });
+    assert.match(await listed(), /\(topic pair-\w+, 1 note in\) ↔ .*\(topic pair-\w+, 0 notes in\)$/);
   });
 });

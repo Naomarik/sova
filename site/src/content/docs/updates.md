@@ -1,6 +1,6 @@
 ---
 title: Updates
-description: Keep Sova current, from the install command or from Settings. An upgrade never moves to older code, and the version that runs keeps running until the new one answers.
+description: Keep Sova current, from the install command or from Settings, or hold a release you choose. An upgrade never moves to older code unless you ask, and the version that runs keeps running until the new one answers.
 group: Setup
 order: 31
 ---
@@ -53,9 +53,35 @@ the commit's short id. A chip names the kind of copy, which decides what an upgr
 - **Latest changes (master)**: the `master` branch.
 - **A branch**: a branch you type in. Save Changes checks that the repository has it, and refuses a
   name it doesn't have, such as "Updates: Sova's repository has no branch `feat/x`."
+- **A specific release**: a release you choose from the **Release** list under it, and hold.
 
 Changing the source installs nothing. It's saved with Settings' Save Changes, and the next check
 compares against it.
+
+### Holding a release
+
+**A specific release** lists the 10 newest releases this copy can install, newest first, each with
+its date. The list marks the newest release and the one that runs now. A withdrawn release is
+shown but can't be chosen. A release whose own installer can't take this copy's upgrade isn't
+listed: these are older releases, from before the upgrade worked the way it does now.
+
+While you hold a release:
+
+- **Upgrade automatically** is off, and stays off ("Off while you hold a release."). Nothing installs
+  on its own.
+- A check says where you stand. On the release you chose: "You're on v0.18.2, the release you
+  chose.", or, when there's a newer one, "Holding v0.18.2. v0.19.0 is the newest release." The
+  Settings gear gets no dot for newer releases while you hold one.
+- **Behind** the release you chose, the button moves you forward to it: **Upgrade to v0.18.2**, with
+  the usual confirm.
+- **Ahead** of it, an installed copy offers **Go Back to v0.18.2** (see [Going back](#going-back)).
+  A developer copy holds and moves forward like any copy but doesn't go back from here: "This is a
+  developer copy, so it goes back with git, not from here." A check-only copy never moves.
+- **Withdrawn**: if the release you hold is withdrawn later, a warning says so with its reason, the
+  Settings gear carries its dot. When the newest release that isn't withdrawn is newer than what
+  runs, the button offers **Move to** it, and it becomes the one you hold. When it's older, there's no
+  button: choose it under **Update from**, and going back to it asks the confirm below. Nothing moves
+  on its own.
 
 ### Checking
 
@@ -67,7 +93,7 @@ no branch, tag or file of your copy. It finds one of:
 - **Update available**: "Update available: v0.3.3", or for a branch "12 new commits · latest: …"
   with **See the Changes**.
 - **Ahead**: this copy is newer than the source, such as "You're ahead of Stable; updates resume
-  when Stable catches up." Sova never moves to older code.
+  when Stable catches up." Sova never moves to older code unless you go back to a release you hold.
 - **Diverged**: neither contains the other, for example after a branch was rewritten. An installed
   copy offers to install the source as it is now; a developer copy refuses.
 - **Another branch**: a developer copy follows a source only from the branch that source names, and
@@ -80,7 +106,8 @@ no branch, tag or file of your copy. It finds one of:
 ### Release notes
 
 **Release Notes**, beside **Check Now**, opens the notes of every release in the reading window,
-newest first. While a newer release is on offer, its notes (and those of any release between) come
+newest first. While going back to the release you chose is on offer, the releases you'd leave come
+first. While a newer release is on offer, its notes (and those of any release between) come
 first under "New in v0.3.3, not installed yet", with a link to them on GitHub; then "You're on
 v0.3.2" marks the release this copy runs, and the ones before it follow. A copy past its last
 release starts with one line, such as "This copy is 12 changes past v0.3.2. Those changes have no
@@ -119,13 +146,32 @@ launcher and app entry stay as they are.
 **From v0.9.0 or v0.10.0:** Upgrade in Settings fails on these two releases ("Cannot find module"),
 and nothing changes. Run the install command once instead; from v0.10.1 on, Upgrade works again.
 
+### Going back
+
+Going back to the release you chose runs the same job as an upgrade, with the same steps and the
+same put-back, behind a stronger confirm. It names the releases you leave and warns that settings
+saved by them may not be read by the older release, and may be dropped. **Read Their Notes** opens
+the Release Notes window with the notes of every release you'd leave first. Then **Go Back Now**,
+or **Cancel**.
+
+- **Upgrade automatically is switched off** before the job starts.
+- **Your settings are copied first**: the settings files at the top of Sova's state folder go to
+  `updates/before-<job>/` beside them. Your chats aren't copied or changed. The section names the
+  folder afterwards. Restoring from it is by hand.
+- **If the older release doesn't start within a minute**, the version you were on is put back, as
+  with any upgrade.
+
+A release from before holding was possible doesn't know about it: once there, **Update from** shows
+Stable releases and offers updates again. Keeping **Upgrade automatically** off is what holds you
+there. The confirm says so when that's the case.
+
 ### Upgrade automatically
 
 **Upgrade automatically** is off by default. Turned on, a check that finds an update this copy can
 install starts the same upgrade, with the same refusals and the same put-back, without asking. A
 refusal, such as uncommitted changes, shows in the section and is tried again at the next check. A
 version that was put back is never installed again automatically; the button still offers it.
-Going back from a withdrawn release is never automatic.
+Going back from a withdrawn release is never automatic, and holding a release keeps it off.
 
 ### After an upgrade
 

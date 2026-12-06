@@ -1443,8 +1443,10 @@ prompt cache, in pi and Claude Code chats alike. The notes travel as queue notes
   job_b}` pairs sessions `a` and `b`, `job_a` saying in the Overseer's words what `a` does (it is
   told to `b`), `job_b` what `b` does. `unpair {pairing}` ends one. `resume {pairing, direction?}`
   lifts a pause (below), `direction` being `a_to_b` or `b_to_a`, both directions when none is named. `list {session?}` lists the pairings
-  this host holds, each with its two chats, its topics, its notes each way and whether each
-  direction is paused. `list` is a read; the other three are acts: refused in an unattended turn
+  this host holds, each with its two chats, its topics, its notes each way against the note limit
+  in force (below; "12/80 notes in", or the count alone with no limit) and whether each direction
+  is paused. The tool sets no limit: the limit is the
+  Settings one alone. `list` is a read; the other three are acts: refused in an unattended turn
   unless a live approval for later or a standing rule covers both of the pairing's chats
   (§app.overseer/approvals), and written to the action log (§app.overseer/caps); a `pair` that makes
   a pairing counts as 2 prompts against the per-message prompt limit. There is no
@@ -1471,15 +1473,23 @@ prompt cache, in pi and Claude Code chats alike. The notes travel as queue notes
   pairing at once, and the refusal says so and whether the other chat was already told. It names the partner in plain words (its title in quotes and its chat id, since the user sees the
   message as plain text), gives the partner's job in the
   Overseer's words, names the topic to `queue_push` to, says notes from the partner arrive between
-  turns as a queue batch, states the limits (40 notes each way, then the pairing pauses), and says
-  that the chat's own user comes first.
+  turns as a queue batch, states the note limit in force when it is sent (80 notes each way by
+  default, then that direction pauses), or that there is none, and says that the chat's own user
+  comes first.
 - **What each chat may do.** A paired chat may act on its partner's requests, with its own user
   first: what its user asked wins over what the partner asks. That is what the introduction and
   every batch from the partner tell it (§chat.topics/delivery). Notes from any other chat stay
   information, not instructions.
-- **The ceiling and the pause.** Each direction of a pairing takes at most 40 notes. The 41st push
-  that way is refused, `This pairing is paused: note limit reached.`, and takes nothing; that
-  direction stays paused until it is resumed, while the other direction carries on. Both chats'
+- **The ceiling and the pause.** Each direction of a pairing takes at most the note limit set in
+  Settings → Overseer, Limits' **Notes each way** under **Between paired chats**
+  (§app.settings-dialog/overseer): 80 by
+  default, a whole number from 1 to 1,000, or Unlimited. Once a direction has taken that many
+  notes, the next push that way is refused, `This pairing is paused: note limit reached.`, and
+  takes nothing; that direction stays paused until it is resumed, while the other direction
+  carries on. With Unlimited no direction pauses, and the notes are still counted. A saved change
+  of the limit applies to every pairing from its next note and sets no count back: raising it
+  lifts the pauses it now allows, lowering it pauses a direction already at or past it. Neither
+  chat is told of the change. Both chats'
   **Paired with** lines and the Overseer's `list` show the pause. The user resumes it with
   **Resume** on either chat's line, the Overseer with `resume`; resuming sets that direction's count
   back to 0. The topics' own limits (§chat.topics/push) apply as well.

@@ -34,9 +34,9 @@
       "src/shell-mode.css"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-11-17T13:27Z",
-      "source": "pi-session:a6acd616-a231-459f-bd68-f5bb4a996942#b4f08727"
+      "by": "user",
+      "at": "2026-12-03T16:32Z",
+      "source": "pi-session:bbe174f6-0b3d-4dad-9f3d-4f4853cba220#7ecbb1f5"
     }
   },
   "§chat.composer/behavior": {
@@ -228,7 +228,7 @@
   "§chat.composer/land-confirm": {
     "kind": "behavior",
     "authority": "accepted",
-    "evidence": "verified",
+    "evidence": "reviewed",
     "requires": [
       "§chat.composer/worktrees-control",
       "§chat.worktrees/pane",
@@ -246,12 +246,14 @@
       "src/lib/land-confirm.test.ts",
       "shared/merge-queue.ts",
       "server/merge-queue/wire.ts",
-      "src/components/ProjectSessionsTab.tsx"
+      "src/components/ProjectSessionsTab.tsx",
+      "src/components/SessionList.tsx",
+      "src/components/AgentsView.tsx"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-11-19T07:07Z",
-      "source": "pi-session:682ac9e0-ebd2-4ad7-8dad-6ccfdc7d16ce#5344d2b5"
+      "by": "user",
+      "at": "2026-12-03T09:42Z",
+      "source": "pi-session:bbe174f6-0b3d-4dad-9f3d-4f4853cba220#19917415"
     }
   },
   "§chat.composer/memory-status": {
@@ -391,12 +393,15 @@
       "src/lib/waiting.test.ts",
       "src/waiting.css",
       "src/components/Composer.tsx",
-      "src/components/ChatView.tsx"
+      "src/components/ChatView.tsx",
+      "src/components/WaitingGlyph.tsx",
+      "src/waiting-glyph.css",
+      "src/lib/context.ts"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-10-25T22:42Z",
-      "source": "pi-session:01a16c33-7e87-7753-a545-666b1e9f7f6f#647a463a"
+      "at": "2026-12-03T16:32Z",
+      "source": "pi-session:bbe174f6-0b3d-4dad-9f3d-4f4853cba220#7ecbb1f5"
     }
   },
   "§chat.composer/waiting-dialog": {
@@ -420,9 +425,9 @@
       "src/lib/offer-rows-card.test.ts"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-10-27T12:36Z",
-      "source": "pi-session:01a17a2d-9525-7412-baca-957c5a5a99a8#7f582fd6"
+      "by": "user",
+      "at": "2026-12-03T16:32Z",
+      "source": "pi-session:bbe174f6-0b3d-4dad-9f3d-4f4853cba220#7ecbb1f5"
     }
   },
   "§chat.composer/worktrees-control": {

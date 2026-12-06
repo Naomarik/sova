@@ -827,3 +827,31 @@ question's or the document's `visual` (§chat.alignment/document).
   Sova's vis retry (§chat.markdown/visuals, "Feedback to the model") asks the same rule: in a chat
   where align draws on its card, a card visual that doesn't draw, or a cramped wireframe, gets the
   one hidden retry, fixed with `edit_question` or `edit_doc`. A worker gets neither tool.
+
+## §chat.alignment/slim-tools — The align tool and mode text with Slim tools on
+
+Settings → Experimental's Slim tools, as the chat started (§app.settings-dialog/slim-tools; a worker never takes it),
+picks the align tool's form and the mode section's words. **Off** is today's tool and text, byte for byte, pinned by
+hashes of the prompts master gave (`server/modes/tests/fixtures/slim-tools-off.json`).
+
+- **On: the compact align tool.** The schema is one flat op object (the op enum, then each field once, every field
+  optional), in place of today's one branch per op (§chat.alignment/tool), so pi's argument check no longer refuses a
+  missing or unknown field; the description keeps a one-line intro, the call rules (the change-request mark first, then create or
+  import, once), a short op → fields table
+  (`decide {q, decision}`, `?` optional, `+` at least one), the answer example and the review decision rule, and the
+  tool carries no guidelines and none of the planning-worker hand-off today's description and guidelines repeat
+  (§chat.alignment/model): the mode section says it once. The tool's own per-op check stays the gate: a missing or foreign field refuses the
+  whole call, named, and the refusal ends with that op's rules. `{"op": "guide"}` (with `about`: one op) answers the
+  full per-op rules as text, the create example included, alone in its call, changing nothing and marking no change
+  request.
+- **On: review.** The review decision rule and its two points, the Complex criteria, the skip record's shape, and
+  that the card's Review Plan / Review Implementation or /review start one stay in the tool; the how-to-review
+  paragraphs come with the result of `review` state running, for that phase.
+- **On: the mode section.** The align block, the Delegate + align hand-off, and the delegate, spec and vis text say
+  each rule once, in fewer words; when an alignment opens is said once, in the align block. They name the folded
+  helper tools (`agent_ops spawn`, `team_ops create`), as does a started review's text. The Delegate + align hand-off
+  keeps today's words where cutting them made the chat dig before it spawned: that every worker has the chat's shared
+  folder (`SOVA_SHARED_DIR`) set and the spawn's result names it, and that the root cause a lighter worker already
+  found on the same matter goes into the planning worker's prompt. It also says the planning worker does the code
+  reading: the chat starts it right after marking the run, with no searching of its own, and gives it the user's ask
+  and what it already knows instead of file paths.

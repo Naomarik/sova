@@ -538,15 +538,19 @@ const proofMemo = new Map<string, { key: string; proved: ReadonlySet<string> }>(
 /**
  * The drafts not proved landed (§chat.worktrees/nothing-left): those the draft tool's rule says aren't official in the
  * folder (unofficialDrafts), less each carrying a landing receipt that still speaks for it (its `spec/` unchanged since,
- * by hash, and its spec commit on `refs/heads/<target>`), and, given a `proof`, each git shows landed.
+ * by hash, and its spec commit on `refs/heads/<target>`), and, given a `proof`, each git shows landed. A draft the
+ * target already tracks (an old one on the main branch, inherited or even edited: al_1 q1) is never the folder's to
+ * land, so never left. `target` names the branch it lands on (none, or none there: master, else main).
  * undefined: the folder has none.
  */
-export async function draftsLeft(dir: string, isAncestor: AncestorCheck, proof?: DraftProof): Promise<string[] | undefined> {
+export async function draftsLeft(dir: string, isAncestor: AncestorCheck, proof?: DraftProof, target?: (dir: string) => string | null): Promise<string[] | undefined> {
   const left = unofficialDrafts(dir);
   if (!left?.length) return left;
   const draftsDir = join(dir, ".sova", "spec", "drafts");
+  const onTarget = await targetTracksDrafts(dir, target?.(dir) ?? null);
   const out: string[] = [];
   for (const n of left) {
+    if (onTarget.has(n)) continue;
     const r = landedReceiptOf(join(draftsDir, n));
     const landed = !!r && draftSpecHash(draftsDir, n) === r.hash && (await isAncestor(r.commit, `refs/heads/${r.target}`, dir).catch(() => false));
     if (!landed) out.push(n);
@@ -554,6 +558,24 @@ export async function draftsLeft(dir: string, isAncestor: AncestorCheck, proof?:
   if (!out.length || !proof) return out;
   const proved = await proof(dir, out).catch(() => new Set<string>());
   return out.filter((n) => !proved.has(n));
+}
+
+/** The draft folders `refs/heads/<target>` tracks (none named, or none there: master, else main), by name; none when
+ *  git can't say. */
+function targetTracksDrafts(dir: string, target: string | null): Promise<ReadonlySet<string>> {
+  const refs = [...(target ? [`refs/heads/${target}`] : []), "refs/heads/master", "refs/heads/main"];
+  const git = (args: string[]) =>
+    new Promise<{ ok: boolean; out: string }>((done) => {
+      execFile("git", args, { cwd: dir, timeout: 30_000, maxBuffer: 16 * 1024 * 1024, env: { ...process.env, GIT_OPTIONAL_LOCKS: "0" } }, (err, stdout) => done({ ok: !err, out: String(stdout ?? "") }));
+    });
+  return (async () => {
+    for (const ref of refs) {
+      const r = await git(["ls-tree", "--name-only", ref, "--", ".sova/spec/drafts/"]);
+      if (!r.ok) continue;
+      return new Set(r.out.split("\n").map((l) => l.trim().slice(".sova/spec/drafts/".length)).filter(Boolean));
+    }
+    return new Set<string>();
+  })();
 }
 
 /** The spec drafts as an approval pins them (§chat.worktrees/landing-answers): one hash over every file under each

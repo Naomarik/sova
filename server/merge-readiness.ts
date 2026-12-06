@@ -741,7 +741,7 @@ const defaultDeps = (): ReadinessDeps => ({
   gone: (t, dirs) => goneTreeState(t, dirs),
   treeStamp: (dir, together) => worktreeInsights.quietStamp(dir, together),
   inputsStamp: gitInputsStamp,
-  drafts: (dir) => draftsLeft(dir, ancestorVia(execGit), draftProofVia(execGit, queueTargetOfTree)),
+  drafts: (dir) => draftsLeft(dir, ancestorVia(execGit), draftProofVia(execGit, queueTargetOfTree), queueTargetOfTree),
   approvedAt: (path, branch, head) => {
     const root = linkedCheckoutOf(path);
     return !!root && !!queueReadingAt(root)?.approvedAt(branch, head);
@@ -1186,7 +1186,7 @@ async function computeReadinessNow(s: SessionSummary, facts: FileFacts, publishC
   const r = sessionReadinessOf(trees, { ...(newest ? { lastMerge: { at: newest.at, branch: newest.branch } } : {}), restartPending, pushPending, followUp }, lastReplyAt);
   if (!r || !newest) return r;
   // The branch status line (§chat.worktrees/readiness): code only, for the newest merge.
-  const drafts = newest.path && existsSync(newest.path) ? (await draftsLeft(newest.path, ancestorVia(deps.git), draftProofVia(deps.git, queueTargetOfTree)))?.length : undefined;
+  const drafts = newest.path && existsSync(newest.path) ? (await draftsLeft(newest.path, ancestorVia(deps.git), draftProofVia(deps.git, queueTargetOfTree), queueTargetOfTree))?.length : undefined;
   const status: BranchStatus = {
     branch: newest.branch,
     commit: newest.sha.slice(0, 7),

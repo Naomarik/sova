@@ -11,7 +11,7 @@ import { after, before, test } from "node:test";
 import { build } from "esbuild";
 import type { Browser, Page } from "playwright-core";
 import { launchTourBrowser } from "../../server/tours/browser";
-import { appFontsReady, withAppFonts } from "./app-fonts.fixture";
+import { appFontsReady, withAppFonts } from "./app-fonts.test.helper";
 import { parseVis } from "./parse";
 // @ts-expect-error the shared SSR test compiler is an untyped .mjs helper
 const { importSsr } = await import("../lib/align-card-ssr.mjs");

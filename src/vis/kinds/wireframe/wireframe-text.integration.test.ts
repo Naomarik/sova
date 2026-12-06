@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { after, before, test } from "node:test";
 import type { Browser, Page } from "playwright-core";
 import { launchTourBrowser } from "../../../../server/tours/browser";
-import { appFontsReady, withAppFonts } from "../../app-fonts.fixture";
+import { appFontsReady, withAppFonts } from "../../app-fonts.test.helper";
 import { parseVis } from "../../parse";
 import { frameWidth, screenLayout } from "./layout";
 import type { WireframeSpec } from "./parse";

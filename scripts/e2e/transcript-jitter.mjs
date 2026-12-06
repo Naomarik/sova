@@ -339,7 +339,19 @@ try {
     // Back down to the end before leaving: a chat reopens where the reader stopped, and one left at its
     // top would build every kept row in its first frame, with nothing left for the fill to build.
     await page.locator("section.transcript").first().evaluate((t) => t.scrollTo(0, t.scrollHeight));
-    await page.waitForTimeout(1500);
+    // Until the view rests at the end, its scroll handled (a frame later): leaving keeps the spot the view is
+    // at when it goes, read from the rows then (lib/transcript-cache ScrollSpot), so nothing else is waited for.
+    await page.waitForFunction(
+      () =>
+        new Promise((done) =>
+          requestAnimationFrame(() => {
+            const t = [...document.querySelectorAll("section.transcript")].find((s) => s.getBoundingClientRect().height > 0);
+            done(!!t && t.scrollHeight - t.scrollTop - t.clientHeight < 2);
+          }),
+        ),
+      null,
+      { timeout: 10000 },
+    );
     await away();
     // Back to the running chat, its hello held until the fill has built the kept rows to the top.
     await page.evaluate(() => (window.__jit.hold.on = true));

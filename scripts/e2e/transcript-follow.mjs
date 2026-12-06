@@ -703,7 +703,6 @@ try {
       await sendText(page, `[fake-slow 120000] ${lines(8, "running")}`);
       // The turn running before the next message, so that one queues (a chat's start can be slow on a busy machine).
       await page.waitForFunction(() => document.getElementById("transcript")?.textContent.includes("Working…"), null, { timeout: 45000 });
-      await sleep(300);
       await sendText(page, `QUEUED-MARK ${lines(6, "queued follow-up")}`);
       await sleep(1500);
       await toEnd(page);
@@ -736,7 +735,13 @@ try {
       await sendText(page, `[fake-slow 3000] ${lines(10, "mid-turn")}`);
       // Left mid-turn: once the turn shows it runs (a chat's start can be slow on a busy machine); it ends while away.
       await page.waitForFunction(() => document.getElementById("transcript")?.textContent.includes("Working…"), null, { timeout: 45000 });
-      await sleep(300);
+      // The view following the turn's new row down to the end (the frame after it is drawn), up to 5 s.
+      await page
+        .waitForFunction(() => {
+          const t = document.getElementById("transcript");
+          return t.scrollHeight - t.scrollTop - t.clientHeight < 2 && !t.parentElement.querySelector(".jump-latest[data-shown]");
+        }, null, { timeout: 5000 })
+        .catch(() => {});
       const before = await view(page);
       assert(before.gap < 2 && !before.pill, `before leaving: ${JSON.stringify(before)}`);
       await openPath(page, other);

@@ -234,13 +234,21 @@
  },
  {
   "name": "agent_kill",
-  "description": "Stop one subagent, one run, or all live subagents. Waits for child termination.",
+  "description": "Stop subagents by id or a list of ids, one run, or all live subagents. Waits for child termination. Each listed id is reported (stopped, already finished, or unknown); an unknown id doesn't stop the others.",
   "parameters": {
    "type": "object",
    "properties": {
     "id": {
      "type": "string",
      "minLength": 1
+    },
+    "ids": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1
+     },
+     "minItems": 1
     },
     "group": {
      "type": "string",

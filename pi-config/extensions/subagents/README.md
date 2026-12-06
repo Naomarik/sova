@@ -31,7 +31,7 @@ the parent session so old references cannot target unrelated new workers.
 | `agent_list`       | Show workers grouped by run, including model, status, task outcome, and usage. |
 | `agent_transcript` | Read current-task output, whole, paged by `offset`/`limit`; while busy, bounded recent activity; `full: true` for retained history. |
 | `agent_steer`      | Send new instructions; wait for acceptance, not task completion.               |
-| `agent_kill`       | Stop one worker, a run, or all workers; await process termination.             |
+| `agent_kill`       | Stop one or more workers (`id`/`ids`), a run, or all workers; await termination. |
 | `agent_wait`       | Wait for selected tasks to settle; report failures and timeouts explicitly.    |
 | `agent_resume`     | Bring a restored worker back idle in its own backend session (see below).      |
 | `team_create`      | Create an explicit coordinated team with unique roles and advisory ownership.   |
@@ -256,7 +256,10 @@ reaches the chat, a team question or a message the user typed (a question queued
 wait started included; a `team-report`, or a member's question routed to its coordinator, does
 not): its result names who it came from and says to deal with it, then go back to waiting.
 The workers keep running, and what they finish later arrives as after a timeout. Use `agent_kill` with exactly one
-of `id`, `group`, or `all: true` to stop them. `all: true` targets published
+of `id` (or `ids`, a list), `group`, or `all: true` to stop them. `id` and `ids` merge; each named
+worker is reported as stopped, already finished, not running (restored), failed to stop, or unknown,
+and a bad one never keeps the others from stopping (the call fails only when none was stopped or found
+already finished, naming each with its reason). `all: true` targets published
 workers; unpublished workers from a failed spawn (whose IDs were never returned)
 are already being stopped and are only reported as a count.
 

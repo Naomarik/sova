@@ -42,6 +42,7 @@ import { fromPiTool } from "./tools";
 import { isSkillOff, loadoutOnBranch } from "../../session-loadout";
 import { offeredSkills } from "../../subfolder-skills";
 import { steerTicket } from "./steer-ticket";
+import { stopAntigravityTurn } from "./antigravity";
 import { watchUserMessages } from "./turns";
 import { v1Frame, writtenEntryId } from "./wire";
 
@@ -389,6 +390,8 @@ export class PiHarnessSession implements HarnessSession {
     };
   }
   abort(): Promise<void> {
+    // An Antigravity chat's agy turn is cancelled too, also while pi runs a tool and no model request is open.
+    stopAntigravityTurn(this.s.model, this.s.sessionId);
     return this.s.abort();
   }
   /** P40: pi's `!`, run as its RPC mode runs it (shell.ts). */

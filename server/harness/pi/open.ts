@@ -30,6 +30,7 @@ import { withSkillSources } from "./skill-sources";
 import { PiHarnessSession } from "./session";
 import { piSessionState } from "./state";
 import { currentTheme } from "./ui-bridge";
+import { noRetryOnAntigravity, syncAntigravityProvider } from "./antigravity";
 import { isLegacyClaudeId, resolveLegacyClaude } from "../../../pi-config/extensions/claude-code/catalog.ts";
 import { SLIM_TOOLS_FLAG, type SlimTools } from "../../../pi-config/extensions/mode/slim-tools.ts";
 
@@ -153,6 +154,16 @@ export async function reapplyClaudeModels(): Promise<void> {
   await runtime?.refresh({ allowNetwork: false, providers: ["claude-code-cli"] });
 }
 
+/**
+ * Register or remove the Antigravity provider on this process's shared runtime as the switch and the stored model
+ * list say now (after a switch flip or a fresh model list).
+ */
+export async function reapplyAntigravityModels(): Promise<boolean> {
+  if (!modelRuntimePromise) return false;
+  const runtime = await modelRuntimePromise.catch(() => undefined);
+  return runtime ? syncAntigravityProvider(runtime) : false;
+}
+
 /** Whether model metadata may be fetched (model levels, pi's built-in catalogs): the extension's own
     rule (core.ts), so the server's boot fetches and every hosted session's extension follow one switch. */
 export { modelFetchEnabled };
@@ -169,6 +180,12 @@ export function getModelRuntime(): Promise<ModelRuntime> {
       const fetch = modelFetchEnabled(process.env);
       sharedApply = levelsApplier(runtime, agentRoot(), fetch);
       sharedApply();
+      // Antigravity's models while Settings → Experimental's switch is on (§app/antigravity-provider).
+      try {
+        syncAntigravityProvider(runtime);
+      } catch (err) {
+        console.warn(`[chat] antigravity provider: ${err instanceof Error ? err.message : String(err)}`);
+      }
       // pi's own built-in catalogs, from pi.dev in the background, as pi's TUI does at its start
       // (its own 4-hour rule decides whether anything is fetched).
       if (fetch) void runtime.refresh().catch(() => {});
@@ -507,6 +524,8 @@ export async function openPiSession(path: string, cwdOverride: string | undefine
         ...(excluded.length ? { excludeTools: excluded } : {}),
       });
       if (plan.forkCacheRouting) applyForkCacheRouting(created.session);
+      // An Antigravity chat is never retried or compacted by pi itself (P54 no-retry-no-compaction).
+      noRetryOnAntigravity(services.settingsManager, () => created.session.model);
       if (plan.built) plan.built(new PiHarnessSession({ session: created.session, services }));
       return {
         ...created,

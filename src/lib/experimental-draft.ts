@@ -1,5 +1,6 @@
 import type { ExperimentalSettings, SlimTools } from "../../shared/protocol";
 import { putWebSettings } from "./api";
+import { loadModels } from "./models";
 import { createDraftStore } from "./settings-draft";
 
 /** What an older server, or a settings answer without them, reads as: Slim tools off, Antigravity off. */
@@ -24,8 +25,15 @@ const store = createDraftStore<ExperimentalSettings, ExperimentalSettings>({
   toDraft: (s) => ({ ...s }),
   same: (d, s) => d.slimTools === s.slimTools && d.antigravity === s.antigravity,
   write: async (d) => {
+    const before = store.saved()?.antigravity;
     const next = await putWebSettings({ experimental: { slimTools: d.slimTools, antigravity: d.antigravity } });
     const saved = { ...EXPERIMENTAL_DEFAULTS, ...d, ...next.experimental };
+    // Antigravity's models join or leave the model menu: off drops them at once; on lists them once agy has answered
+    // the server's check (a few seconds), so the list is read now and again shortly.
+    if (saved.antigravity !== before) {
+      void loadModels().catch(() => {});
+      if (saved.antigravity) setTimeout(() => void loadModels().catch(() => {}), 5_000);
+    }
     return { saved, result: saved };
   },
 });

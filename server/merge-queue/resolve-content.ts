@@ -4,13 +4,14 @@
  * project, at the target's head. A commit there moves no branch: the target, the main checkout and every branch stay
  * where they were; merge.resolve then pins the commit under its hidden ref.
  */
-import { closeSync, constants, lstatSync, mkdirSync, openSync, realpathSync, writeSync } from "node:fs";
+import { closeSync, constants, lstatSync, mkdirSync, openSync, realpathSync, writeFileSync, writeSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { MergeCopyTest } from "../../shared/merge-queue";
 import { NO_BACKGROUND_CLEANUP } from "../git-no-background";
 import { type Proc, runProc } from "./copy";
 import type { Git } from "./guard";
 import { scratchMarkOf } from "./scratch";
+import { draftsNeutral, gitPath, keepTargetDrafts } from "./drafts-out";
 import { inheritedEnv } from "../project-services/env-allow";
 
 /** How much merged text one resolution may carry, in all. */
@@ -103,7 +104,18 @@ export async function commitResolution(git: Git, o: { copy: string; entry: strin
   // From the target's head again, whatever was tried here before.
   await git(["merge", "--abort"], o.copy);
   await must(git, ["reset", "--quiet", "--hard", o.base], o.copy, "resetting the scratch copy");
-  const merged = await git([...NO_BACKGROUND_CLEANUP, "merge", "--no-ff", "--no-commit", o.commit], o.copy, { env: { ...process.env, ...IDENT, GIT_TERMINAL_PROMPT: "0" } });
+  // The branch's draft edits never enter the merge (drafts-out.ts draftsNeutral), as in the run's own merge.
+  const run = async (args: string[], cwd: string, env?: Record<string, string>) => {
+    const r = await git(args, cwd, env ? { env: { ...process.env, ...env } } : undefined);
+    return { code: r.code, out: `${r.stdout}${r.stderr}` };
+  };
+  let stand: string;
+  try {
+    stand = await draftsNeutral(run, o.copy, { base: o.base, commit: o.commit });
+  } catch (err) {
+    throw new ResolveRefused(err instanceof Error ? err.message : String(err));
+  }
+  const merged = await git([...NO_BACKGROUND_CLEANUP, "merge", "--no-ff", "--no-commit", stand], o.copy, { env: { ...process.env, ...IDENT, GIT_TERMINAL_PROMPT: "0" } });
   if (merged.code !== 0 && !/conflict/i.test(merged.stdout + merged.stderr)) throw new ResolveRefused(`git merge failed: ${(merged.stderr || merged.stdout).trim().split("\n")[0]}`);
   // After the merge: the branch may have made a symlink on a path's way (a tracked link to a folder outside the copy),
   // so each path is checked again here, its folder made one level at a time, and the file opened without following one.
@@ -116,6 +128,15 @@ export async function commitResolution(git: Git, o: { copy: string; entry: strin
     }
   }
   await must(git, ["add", "--", ...names], o.copy, "git add");
+  // The branch's spec drafts never land (drafts-out.ts): the drafts folder stays the target's, conflicted or not.
+  try {
+    await keepTargetDrafts(run, o.copy, o.base);
+    // The merge names the approved commit as its parent, never the stand-in.
+    writeFileSync(await gitPath(run, o.copy, "MERGE_HEAD"), `${o.commit}\n`);
+  } catch (err) {
+    await git(["merge", "--abort"], o.copy);
+    throw new ResolveRefused(err instanceof Error ? err.message : String(err));
+  }
   const left = (await must(git, ["diff", "--name-only", "--diff-filter=U"], o.copy, "listing conflicts")).split("\n").filter(Boolean);
   if (left.length) {
     await git(["merge", "--abort"], o.copy);

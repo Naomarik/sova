@@ -3,7 +3,7 @@ import { pendingWhileOff, viewWhileOff } from "../cleanup-switch";
 import { queueQuietWork } from "./card-port";
 import { copyShapeOf } from "./copy";
 import { hostProblem } from "./host-sendback";
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { dirname, join } from "node:path";
 import {
@@ -66,7 +66,11 @@ import { branchTips, countBetween, type Git, isAncestor, ownCommitsPast, realGit
 import { type BranchLeft, branchLanded, branchLeft, type LandingRecords, NO_LANDINGS, registerQueueReading } from "../nothing-left";
 import type { GitRunner } from "../worktrees";
 import { canLand, checkoutOf, dirtyWhy, firstParents, landTip, pushTip } from "./land";
-import { recordLandedDrafts } from "./landed-drafts";
+import { copyDraftForRun, recordLandedDrafts } from "./landed-drafts";
+import { ownDrafts } from "../../pi-config/extensions/worktrees/own-drafts.ts";
+import { type GitEnvRun, type SetAside, setAsideDrafts } from "../../pi-config/extensions/worktrees/set-aside.ts";
+import { editedOldDrafts } from "./drafts-out";
+import { settleDraftsSoon } from "../settle-drafts";
 import { allowedKeys, allowFileOf, allowMatches, factsOf, hitLines, namesListEmpty, openHits, scanPlanned } from "./names-step";
 import { scanPublication, thingsThatLook } from "./publish-scan";
 import { scanLevelOf, scanSetting, scans, scansNames, writeScanOverride } from "./scan-level";
@@ -588,6 +592,8 @@ export class ProjectQueue {
     // Host landings recorded before their pins were kept: read now, while their entries are still here to read.
     for (const e of [...this.q.entries].filter((x) => x.state === "landed" && x.landed?.via === "host").sort((a, b) => a.landed!.at.localeCompare(b.landed!.at))) {
       if (!this.q.hostPins?.[e.branch]?.includes(e.commit)) this.keepHostPin(e.branch, e.commit);
+      const published = e.request?.publishedHead;
+      if (published && !this.q.hostPins?.[e.branch]?.includes(published)) this.keepHostPin(e.branch, published);
     }
     // A dry run is running only while this server runs it: one the records still call running stopped with the last
     // server (§app.project-setup/trial), and so did its run.
@@ -1710,7 +1716,7 @@ export class ProjectQueue {
       if (branch === target || branch === "master" || branch === "main") throw new MergeFailure("invalid-request", `${branch} is the branch others land into: there is nothing to land`);
       const tip = await revParse(this.git, this.root, `refs/heads/${branch}`);
       if (!tip) throw new MergeFailure("not-found", `no branch ${branch} in ${this.root}`);
-      const commit = req.commit ? await revParse(this.git, this.root, req.commit) : tip;
+      let commit = req.commit ? await revParse(this.git, this.root, req.commit) : tip;
       if (!commit) throw new MergeFailure("not-found", `no commit ${req.commit} in ${this.root}`);
       if (commit !== tip && !(await isAncestor(this.git, this.root, commit, tip))) throw new MergeFailure("invalid-request", `${commit.slice(0, 7)} isn't on ${branch}`);
       const d = await this.declared();
@@ -1739,7 +1745,6 @@ export class ProjectQueue {
         const n = st.stdout.split("\n").filter(Boolean).length;
         if (st.code === 0 && n) throw new MergeFailure("invalid-request", `${branch} has ${n} uncommitted file${n === 1 ? "" : "s"} in ${wt}: Land is for a commit; commit or remove them first`);
       }
-      const drafts = !req.withoutSpecs && wt ? await this.branchDrafts(wt, commit) : undefined;
       // No chat named: the branch's owner, by the one rule the Ready rows show (owners.ts), an archived one included;
       // none, no card.
       if (!req.session) {
@@ -1751,7 +1756,6 @@ export class ProjectQueue {
         at: req.at ?? this.iso(),
         commit,
         ...(req.chat ? { chat: req.chat } : {}),
-        ...(drafts ? { drafts: { hash: drafts.hash, names: drafts.names } } : {}),
         ...(req.withoutSpecs ? { withoutSpecs: true as const } : {}),
         ...(req.withoutReview ? { withoutReview: true as const } : {}),
         // The user's one Land stands until the branch lands, they remove it, or it waits for their decision (al_3).
@@ -1776,6 +1780,21 @@ export class ProjectQueue {
         const a = await host.adapter.auth(host.repo);
         if (!a.ok) throw new MergeFailure("invalid-request", a.why);
       }
+      // The moment Land is pressed (al_1 q6), once nothing refuses it: the branch's own committed drafts are set aside on
+      // the branch (worktrees/set-aside.ts), and that commit is what lands, by every route (Land Without Its Specs too:
+      // the draft stays in the folder, not landed). Only for the branch's tip in its own folder (at rest: refused above
+      // with uncommitted files); a busy folder refuses the Land whole; anything else is left to the run's safety net.
+      if (wt && commit === tip) {
+        const s = await this.setAside(wt, head, commit);
+        if (s.kind === "busy") throw new MergeFailure("busy", s.why);
+        if (s.kind === "set-aside") {
+          commit = s.commit;
+          approval.commit = commit;
+          if (approval.standing) approval.userCommit = commit;
+        }
+      }
+      const drafts = !req.withoutSpecs && wt ? await this.branchDrafts(wt, commit) : undefined;
+      if (drafts) approval.drafts = { hash: drafts.hash, names: drafts.names };
       // Land Again on a branch whose request is published or waiting to be (al_3 b1): the same entry goes back in line,
       // its request kept, so the new work is added on top of what origin has.
       const onHost = this.q.entries.find((e) => e.branch === branch && (e.state === "requested" || e.state === "request-review" || e.state === "closed") && e.request);
@@ -3342,6 +3361,13 @@ export class ProjectQueue {
       this.armFixTimer();
       return;
     }
+    // Re-pinned at the branch's tip in its folder (at rest: fixBlocked refuses uncommitted files): drafts the fix
+    // committed are set aside first, as at Land (al_1 q6). Busy or failed: the run's safety net leaves them out.
+    if (wt && (await revParse(this.git, this.root, `refs/heads/${e.branch}`)) === commit) {
+      const head = await this.targetHead();
+      const s = head ? await this.setAside(wt, head, commit) : undefined;
+      if (s?.kind === "set-aside") commit = s.commit;
+    }
     this.reviewEvent(e, { kind: "checked" });
     const moved = commit !== e.commit;
     e.commit = commit;
@@ -4092,7 +4118,7 @@ export class ProjectQueue {
           draftsDir = join(runDir, "drafts");
           for (const n of drafts.names) {
             const from = join(wt, ".sova", "spec", "drafts", n);
-            if (existsSync(from)) cpSync(from, join(draftsDir, n), { recursive: true });
+            if (existsSync(from)) copyDraftForRun(from, join(draftsDir, n));
           }
         }
       } else draftsFromCommit = true;
@@ -4542,22 +4568,26 @@ export class ProjectQueue {
    * in Git is the branch's only when the branch adds or changes it (`target...commit` touches it). Drafts already on
    * the target and left alone are never hashed, named, landed or deleted. undefined: the branch has none.
    */
+  /**
+   * Set the branch's own committed spec drafts aside in its folder `wt` at `commit` (its tip), against the target at
+   * `targetHead` (worktrees/set-aside.ts). A project without a spec costs one existsSync. A git failure is logged and
+   * read as nothing done: the run's safety net still leaves the drafts out of the target.
+   */
+  private async setAside(wt: string, targetHead: string, commit: string): Promise<SetAside> {
+    const run: GitEnvRun = (args, cwd, env) => this.git(args, cwd, env ? { env: { ...process.env, GIT_TERMINAL_PROMPT: "0", ...env } } : undefined);
+    const s = await setAsideDrafts(run, wt, { target: targetHead, expect: commit }).catch((e: unknown) => ({ kind: "failed" as const, why: String((e as Error)?.message ?? e) }));
+    if (s.kind === "failed") this.log(`spec drafts not set aside in ${wt}: ${s.why}`);
+    return s;
+  }
+
   private async branchDrafts(wt: string, commit: string): Promise<{ hash: string; names: string[] } | undefined> {
     const all = this.deps.draftsHash?.(wt);
     if (!all) return undefined;
-    const dir = ".sova/spec/drafts/";
-    const nameOf = (path: string) => (path.startsWith(dir) ? path.slice(dir.length).split("/")[0] : undefined);
-    const tracked = new Set<string>();
-    for (const ref of [commit, `refs/heads/${this.q.target}`]) {
-      const r = await this.git(["ls-tree", "-r", "--name-only", ref, "--", dir], this.root);
-      if (r.code === 0) for (const l of r.stdout.split("\n")) { const n = nameOf(l.trim()); if (n) tracked.add(n); }
-    }
-    if (!all.names.some((n) => tracked.has(n))) return { hash: all.hash, names: all.names };
-    const changed = new Set<string>();
-    const d = await this.git(["diff", "--name-only", `refs/heads/${this.q.target}...${commit}`, "--", dir], this.root);
-    if (d.code !== 0) throw new MergeFailure("busy", `git diff of ${commit.slice(0, 7)}'s drafts failed: ${d.stderr.trim()}`);
-    for (const l of d.stdout.split("\n")) { const n = nameOf(l.trim()); if (n) changed.add(n); }
-    const names = all.names.filter((n) => !tracked.has(n) || changed.has(n));
+    // The one rule (worktrees/own-drafts.ts), as the run's docs step reads it.
+    // A git failure is never "none of them": a committed draft would silently drop out of the approval.
+    const names = await ownDrafts((args, cwd) => this.git(args, cwd), this.root, { target: `refs/heads/${this.q.target}`, commit, names: all.names }).catch((e: unknown) => {
+      throw new MergeFailure("busy", `${commit.slice(0, 7)}'s spec drafts couldn't be read: ${e instanceof Error ? e.message : String(e)}`);
+    });
     if (!names.length) return undefined;
     if (names.length === all.names.length) return { hash: all.hash, names };
     const hash = createHash("sha256").update(names.map((n) => `${n} ${all.each?.[n] ?? ""}`).join("\n")).digest("hex");
@@ -4649,7 +4679,7 @@ export class ProjectQueue {
       // A draft proved landed has landed: never tried again (§chat.worktrees/ready-to-land). An unread answer tries them all.
       for (const n of e.approval.drafts.names.filter((x) => !left || left.drafts.includes(x))) {
         const from = join(e.worktree, ".sova", "spec", "drafts", n);
-        if (existsSync(from)) cpSync(from, join(draftsDir, n), { recursive: true });
+        if (existsSync(from)) copyDraftForRun(from, join(draftsDir, n));
       }
     }
     const clean = cleanFor(this.q.clean, this.now(), e.branch);
@@ -5507,6 +5537,12 @@ export class ProjectQueue {
   /** Published: the docs commit is in the branch folder, so its drafts get what the landing wrote for them. */
   private async afterPublish(e: Entry, out: PublishOutcome, run: MergeRun | null): Promise<void> {
     if ((out.kind === "pushed" || out.kind === "requested") && run?.tip) await this.markDrafts(e, run, "in-folder", run.tip);
+    // An old draft's edit the publication left out (al_1 q8): named on the pushed or requested card, as on a landed one.
+    if ((out.kind === "pushed" || out.kind === "requested") && e.request && run?.base) {
+      const leftOut = await this.oldDraftsLeftOut(run.base, e.commit);
+      if (leftOut.length) e.request.draftsLeftOut = leftOut;
+      else delete e.request.draftsLeftOut;
+    }
   }
 
   /** What a publication came to, on the entry (then told). */
@@ -5615,13 +5651,20 @@ export class ProjectQueue {
         if (r.kind === "merged") {
           for (const c of r.parents) if (!this.q.landed.includes(c)) this.q.landed.push(c);
           this.keepHostPin(e.branch, e.commit);
+          // What the host merged is the head Sova pushed (the approved commit, its drafts set aside, plus the spec docs
+          // commit): pinned too, so a host's squash or rebase still reads that head as landed (al_1 a12).
+          const published = e.request.publishedHead;
+          if (published && published !== e.commit) this.keepHostPin(e.branch, published);
           e.request.mergeCommit = r.sha;
           e.state = "landed";
           this.reviewEvent(e, { kind: "landed" });
           delete e.reason;
           e.landed = { sha: r.sha, from: run?.base ?? from ?? "", at: this.iso(), pushed: "pushed", via: "host" };
+          const leftOut = run?.base ? await this.oldDraftsLeftOut(run.base, e.commit) : [];
+          if (leftOut.length) e.landed.draftsLeftOut = leftOut;
           this.save();
           this.log(`${e.branch}: request #${e.request.number} merged on the host at ${r.sha.slice(0, 7)}`);
+          settleDraftsSoon(e.worktree, { now: true, log: (l) => this.log(l) });
           this.deps.notify?.("landed", e, { ...(run ? { run } : {}), root: this.root });
           this.wake("landed", e, run?.id);
           branchLanded(this.root, e.branch);
@@ -5721,6 +5764,8 @@ export class ProjectQueue {
     this.reviewEvent(e, { kind: "landed" });
     delete e.reason;
     e.landed = { sha: tip, from: run.base, at: this.iso(), pushed: "pending" };
+    const leftOut = await this.oldDraftsLeftOut(run.base, e.commit);
+    if (leftOut.length) e.landed.draftsLeftOut = leftOut;
     // Landed as one commit (merge.squash): the pinned commit isn't on the target, so its pin is kept past the entry,
     // as a host's squash is (§chat.worktrees/nothing-left).
     if (tip !== e.commit && !(await isAncestor(this.git, this.root, e.commit, tip))) {
@@ -5734,6 +5779,8 @@ export class ProjectQueue {
     else delete e.newerCommits;
     // Before the intent goes: a stop here finishes the landing at the next start, and with it this (idempotent) write.
     await this.markDrafts(e, run, "on-target", tip);
+    // The safety net (al_1 a15): drafts the landed commit still carried in Git are set aside in the branch's folder.
+    settleDraftsSoon(e.worktree, { now: true, log: (l) => this.log(l) });
     delete this.q.intent;
     // The revert of an abandoned release lands: the release's hold is lifted with it (its push goes out as any).
     if (e.release && e.releaseKind === "revert" && this.q.release?.id === e.release) this.liftNow();
@@ -5756,6 +5803,19 @@ export class ProjectQueue {
     delete pins[branch];
     pins[branch] = [commit, ...had.filter((c) => c !== commit)].slice(0, 8);
     for (const k of Object.keys(pins).slice(0, Math.max(0, Object.keys(pins).length - 500))) delete pins[k];
+  }
+
+  /**
+   * The old drafts of the target at `base` that the branch edits at `commit`: every landing leaves that edit out (al_1
+   * q8), and its card names them. A project without a spec reads no git. Never throws (none, said in the log).
+   */
+  private async oldDraftsLeftOut(base: string, commit: string): Promise<string[]> {
+    if (!existsSync(join(this.root, ".sova", "spec"))) return [];
+    const run = (args: string[], cwd: string) => this.git(args, cwd).then((r) => ({ code: r.code, out: r.stdout }));
+    return editedOldDrafts(run, this.root, { base, commit }).catch((err: unknown) => {
+      this.log(`old spec drafts the branch edits couldn't be read: ${err instanceof Error ? err.message : String(err)}`);
+      return [];
+    });
   }
 
   /** The drafts a landing made official stay in the branch folder, marked landed (§chat.worktrees/readiness). */

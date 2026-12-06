@@ -534,7 +534,7 @@ test("land, where the merge queue doesn't serve the repo: the user's word is a p
 			assert.match(out.content[0].text, /No merge queue serves this repo/);
 			assert.doesNotMatch(out.content[0].text, /Queued/);
 			assert.equal(sh(r.main, "rev-parse", "master"), sh(tree, "rev-parse", "HEAD"));
-			assert.deepEqual(docsCalls, [{ path: tree, branch: "feat/u", target: "master" }], "drafts made official first");
+			assert.deepEqual(docsCalls, [{ path: tree, branch: "feat/u", target: "master", targetDrafts: true }], "drafts made official first");
 			assert.equal(f.messages.length, 1, "the merge card");
 			assert.equal(existsSync(join(state, "landing.json")), false, "no go-ahead recorded");
 			// "without its specs": the drafts step is skipped.

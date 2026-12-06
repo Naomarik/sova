@@ -32,9 +32,10 @@ test("the Claude helper may use only WebSearch and WebFetch, none of the user's 
 });
 
 test("both helpers are told to search before answering and to cite at least one source", async () => {
-  const { DEPTH_SYSTEM_PROMPT } = await import("./depth");
+  const { DEPTH_SYSTEM_PROMPT, OPENAI_INSTRUCTIONS } = await import("./depth");
   assert.match(DEPTH_SYSTEM_PROMPT, /Always search the web with WebSearch.*first, even when you think you know/);
-  assert.match(DEPTH_SYSTEM_PROMPT, /at least one/);
+  assert.match(OPENAI_INSTRUCTIONS, /Always search the web first, even when you think you know/);
+  for (const prompt of [DEPTH_SYSTEM_PROMPT, OPENAI_INSTRUCTIONS]) assert.match(prompt, /at least one/);
 });
 
 test("Claude's envelope gives its answer or its error", () => {

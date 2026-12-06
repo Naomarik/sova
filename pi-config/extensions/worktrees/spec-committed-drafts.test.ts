@@ -211,3 +211,35 @@ test("b1: a branch that merged draft D commits an edit to D and a code change: t
 	}
 });
 
+
+test("b1's limit: when another landing changed D's claim after D landed, the edited D is refused, nothing changed", async () => {
+	const r = repo();
+	try {
+		const { f, c } = await started(r);
+		const { t } = await branchCommittingDraft(f, c, r, "again");
+		const first = await f.call(c, { action: "merge", path: t });
+		assert.ok(first.ok, first.text);
+		const re = await f.call(c, { action: "attach", path: t });
+		assert.ok(re.ok, re.text);
+		// Meanwhile master's §b/again moves past what the draft made official.
+		put(r.main, ".sova/spec/claims/b/again.md", "# §b/again\n\nThe again feature, as another landing says it.\n");
+		sh(r.main, "commit", "-q", "-am", "master: §b/again changed by another landing");
+		const before = sh(r.main, "rev-parse", "master");
+
+		put(join(t, DRAFTS, "again", "spec"), "claims/b/again.md", "# §b/again\n\nThe again feature now does two things.\n");
+		assert.equal(draftTool(t, "evidence", "again", "--id", "§b/again", "--by", "s1", "--verification", "ran it again", "--note", "--write").exit, 0);
+		put(t, "lib/again.txt", "again v2\n");
+		sh(t, "add", "--", "lib/again.txt", DRAFTS);
+		sh(t, "commit", "-q", "-m", "again: a second thing");
+		const head = sh(t, "rev-parse", "HEAD");
+		const second = await f.call(c, { action: "merge", path: t });
+		assert.equal(second.ok, false, `refused: ${second.text}`);
+		assert.match(second.text, /§b\/again/, "names the claim");
+		assert.equal(sh(r.main, "rev-parse", "master"), before, "master unchanged");
+		assert.equal(sh(t, "rev-parse", "HEAD"), head, "the branch unchanged");
+		assert.equal(status(t), "", "the worktree clean");
+		assert.match(show(r.main, "master", ".sova/spec/claims/b/again.md") ?? "", /as another landing says it/);
+	} finally {
+		r.done();
+	}
+});

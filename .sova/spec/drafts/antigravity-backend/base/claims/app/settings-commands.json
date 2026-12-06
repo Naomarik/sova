@@ -1,0 +1,20 @@
+{
+  "§app/settings-commands": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "code": [
+      "shared/commands/other.ts",
+      "shared/commands-ids.json",
+      "server/commands-settings.test.ts"
+    ],
+    "requires": [
+      "§app.commands/catalogue"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-11-04T06:59Z",
+      "source": "pi-session:5b3349ca-a4e6-4bb7-8a78-16e639eb61df#40d50679"
+    }
+  }
+}

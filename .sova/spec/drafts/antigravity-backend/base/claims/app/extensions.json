@@ -1,0 +1,615 @@
+{
+  "§app.extensions/backend-key": {
+    "kind": "behavior",
+    "requires": [
+      "§app.extensions/manifest",
+      "§app.extensions/serving",
+      "§app.access/gate"
+    ],
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "server/extension-keys.ts",
+      "server/auth.ts",
+      "server/command-audit.ts",
+      "server/caller-keys.ts",
+      "server/extensions.ts",
+      "server/overseer-redact.ts",
+      "server/app.ts",
+      "server/index.ts",
+      "docs/customization.md",
+      "server/extension-keys.test.ts",
+      "server/extension-key-auth.integration.test.ts",
+      "server/extension-keys.integration.test.ts",
+      "server/command-audit.test.ts",
+      "scenarios/extension-key.json",
+      "server/extension-keys-idle.test.ts",
+      "server/extension-loader.integration.test.ts"
+    ],
+    "agreed": {
+      "by": "Omar (user)",
+      "at": "2026-11-06T21:56Z",
+      "source": "pi-session:01a1acdc-5fed-7735-96f5-96f6019e339d#537ac0e8"
+    }
+  },
+  "§app.extensions/card-status": {
+    "kind": "behavior",
+    "requires": [
+      "§app.extensions/cards",
+      "§app.extensions/page"
+    ],
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "src/lib/card-place.ts",
+      "src/components/ExtensionView.tsx",
+      "shared/extension-offers.ts",
+      "src/extensions.css",
+      "src/lib/card-place.browser.test.ts"
+    ]
+  },
+  "§app.extensions/cards": {
+    "kind": "behavior",
+    "requires": [
+      "§app.extensions/list",
+      "§chat.transcript/landing-page"
+    ],
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "src/App.tsx",
+      "src/components/ExtensionView.tsx",
+      "src/extensions.css"
+    ],
+    "agreed": {
+      "by": "Omar (user)",
+      "at": "2026-11-06T21:56Z",
+      "source": "pi-session:01a1acdc-5fed-7735-96f5-96f6019e339d#537ac0e8"
+    }
+  },
+  "§app.extensions/chat-usage": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "unreviewed",
+    "requires": [
+      "§app/extensions",
+      "§app.extensions/backend-key",
+      "§app.insights/usage-ledger",
+      "§app.subagents-pane/time-spent-record",
+      "§mesh.peers/grants"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-11-24T11:20Z",
+      "source": "pi-session:bba371e6-c04d-4cbe-88ff-2e14aab0de49#1a08fb1a"
+    },
+    "code": [
+      "server/chat-usage-routes.ts",
+      "server/usage-helper/chat.ts",
+      "server/usage-helper/query.ts",
+      "server/usage-helper/service.ts",
+      "shared/usage/wire.ts",
+      "server/time-spent-figures.ts",
+      "server/chat-host.ts",
+      "server/mesh/access.ts",
+      "shared/commands/other.ts",
+      "server/usage-helper/chat.test.ts",
+      "server/usage-helper/moved.ts",
+      "server/usage-helper/cut.ts",
+      "server/usage-export.ts",
+      "server/usage-export.test.ts"
+    ]
+  },
+  "§app.extensions/design-css": {
+    "kind": "behavior",
+    "requires": [
+      "§app.settings-dialog/themes"
+    ],
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "server/index.ts",
+      "server/app.ts",
+      "public/sw.js",
+      "vite.config.ts"
+    ]
+  },
+  "§app.extensions/folder": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "unreviewed",
+    "requires": [
+      "§app.extensions/manifest",
+      "§app.extensions/offers",
+      "§app.extensions/views",
+      "§design.copy-deck/settings-extensions"
+    ],
+    "code": [
+      "server/extension-description.ts",
+      "shared/extension-loader.ts",
+      "shared/extension-offers.ts",
+      "server/extension-views.ts",
+      "server/extension-loader.test.ts",
+      "docs/customization.md",
+      "pi-config/extensions/mode/create/extensions.md"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-11-24T11:20Z",
+      "source": "pi-session:bba371e6-c04d-4cbe-88ff-2e14aab0de49#1a08fb1a"
+    }
+  },
+  "§app.extensions/list": {
+    "kind": "behavior",
+    "requires": [
+      "§app.extensions/manifest"
+    ],
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "server/app.ts",
+      "server/extension-offers.integration.test.ts",
+      "server/extensions.ts",
+      "server/index.ts",
+      "shared/protocol.ts",
+      "src/lib/api.ts",
+      "server/extension-loader.test.ts"
+    ],
+    "agreed": {
+      "by": "Omar (user)",
+      "at": "2026-11-06T21:56Z",
+      "source": "pi-session:01a1acdc-5fed-7735-96f5-96f6019e339d#537ac0e8"
+    }
+  },
+  "§app.extensions/loader": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "requires": [
+      "§app.extensions/manifest",
+      "§app.extensions/folder",
+      "§app.extensions/backend-key",
+      "§app.access/your-click",
+      "§app.mcp/approval",
+      "§chat.transcript-cards/trust"
+    ],
+    "code": [
+      "server/extension-loader.ts",
+      "server/extension-gate.ts",
+      "server/extension-fingerprint.ts",
+      "server/extension-routes.ts",
+      "server/extensions.ts",
+      "server/extension-keys.ts",
+      "server/page-only.ts",
+      "server/commands-inventory/scan.ts",
+      "server/commands-inventory/baseline.json",
+      "server/mesh/access.ts",
+      "server/transcript-cards.ts",
+      "src/components/TranscriptCard.tsx",
+      "server/app.ts",
+      "server/index.ts",
+      "server/testing/hermetic-server.ts",
+      "server/extension-loader.test.ts",
+      "server/extension-loader.integration.test.ts",
+      "server/extension-doors.test.ts",
+      "docs/customization.md",
+      "docs/commands.md",
+      "server/extension-program-rules.integration.test.ts",
+      "server/extension-link-trust.ts",
+      "server/extension-link-trust.test.ts"
+    ],
+    "agreed": {
+      "by": "Omar (user)",
+      "at": "2026-11-06T21:55Z",
+      "source": "pi-session:01a1acdc-5fed-7735-96f5-96f6019e339d#537ac0e8"
+    }
+  },
+  "§app.extensions/manifest": {
+    "kind": "behavior",
+    "requires": [],
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "server/extensions.ts",
+      "server/extensions.test.ts",
+      "server/extensions.integration.test.ts",
+      "server/extension-views.ts",
+      "docs/customization.md",
+      "server/extension-loader.test.ts"
+    ],
+    "agreed": {
+      "by": "Omar (user)",
+      "at": "2026-11-06T21:56Z",
+      "source": "pi-session:01a1acdc-5fed-7735-96f5-96f6019e339d#537ac0e8"
+    }
+  },
+  "§app.extensions/maximize": {
+    "kind": "behavior",
+    "requires": [
+      "§app.extensions/page"
+    ],
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "src/components/ExtensionView.tsx",
+      "src/lib/ext-route.ts",
+      "src/lib/ext-route.test.ts",
+      "src/extensions.css",
+      "src/App.tsx"
+    ]
+  },
+  "§app.extensions/name-badge": {
+    "kind": "behavior",
+    "requires": [
+      "§app.extensions/backend-key",
+      "§app.extensions/manifest",
+      "§chat.profiles/delivery",
+      "§app.overseer/sent-marker",
+      "§chat.worktrees/land-own-word",
+      "§chat.alignment/session-mark",
+      "§chat.timeline/rows",
+      "§app.project-assistant/request-chat"
+    ],
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "server/app.ts",
+      "server/session-prompt.ts",
+      "shared/senders.ts",
+      "shared/profiles.ts",
+      "server/align-state.ts",
+      "src/components/BuiltinKinds.tsx",
+      "src/components/MessageRows.tsx",
+      "src/components/SessionTimeline.tsx",
+      "docs/customization.md",
+      "server/owner-request-chat.ts",
+      "server/transcript-cards.ts",
+      "server/extension-sender.ts",
+      "server/extension-doors.test.ts",
+      "server/extension-openings.integration.test.ts",
+      "server/owner-request-chat.test.ts",
+      "server/merge-queue-ui.integration.test.ts"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-11-06T21:52Z",
+      "source": "pi-session:01a1acdc-5fed-7735-96f5-96f6019e339d#c412bec1"
+    }
+  },
+  "§app.extensions/not-you": {
+    "kind": "behavior",
+    "requires": [
+      "§app.extensions/backend-key",
+      "§app.access/your-click",
+      "§app.access/callers",
+      "§app.overseer/standing-notes",
+      "§app.settings-dialog/overseer",
+      "§chat.transcript-cards/trust",
+      "§app.merge-queue/approve",
+      "§app/chat-actions",
+      "§app.session-list/needs-you"
+    ],
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "server/ws.ts",
+      "server/app.ts",
+      "docs/customization.md",
+      "agents/server/commands/overview.md",
+      "server/extension-doors.ts",
+      "server/page-only.ts",
+      "server/session-prompt.ts",
+      "server/transcript-cards.ts",
+      "server/transcript-cards-routes.ts",
+      "server/extension-doors.test.ts",
+      "server/extension-cards.test.ts",
+      "server/extension-openings.integration.test.ts",
+      "server/extension-routes.ts",
+      "server/extension-link-trust.test.ts"
+    ],
+    "agreed": {
+      "by": "omar",
+      "at": "2026-11-27T19:29Z",
+      "source": "pi-session:01a21e43-3887-76d0-807e-b8d7c390416a#0e50851f"
+    }
+  },
+  "§app.extensions/offers": {
+    "kind": "behavior",
+    "requires": [
+      "§app.extensions/manifest",
+      "§app.extensions/list",
+      "§app.commands/extension-commands"
+    ],
+    "code": [
+      "shared/extension-offers.ts",
+      "shared/protocol.ts",
+      "server/extensions.ts",
+      "shared/commands-ext.ts",
+      "server/extension-offers.test.ts",
+      "server/extension-offers.integration.test.ts",
+      "docs/customization.md",
+      "server/extension-views.ts",
+      "server/extension-offers-overseer.test.ts"
+    ],
+    "authority": "accepted",
+    "evidence": "verified",
+    "agreed": {
+      "by": "Omar (user)",
+      "at": "2026-10-28T13:24Z",
+      "source": "pi-session:01a18245-0e17-7289-9604-86d2cebcb150#f4852ec2"
+    }
+  },
+  "§app.extensions/page": {
+    "kind": "behavior",
+    "requires": [
+      "§app.extensions/list",
+      "§app.extensions/serving",
+      "§app/new-session-dialog",
+      "§app/shell"
+    ],
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "src/App.tsx",
+      "src/components/ExtensionView.tsx",
+      "src/extensions.css",
+      "src/lib/ext-route.test.ts",
+      "src/lib/ext-route.ts",
+      "src/lib/reply-place.ts"
+    ],
+    "agreed": {
+      "by": "Omar (user)",
+      "at": "2026-11-06T21:56Z",
+      "source": "pi-session:01a1acdc-5fed-7735-96f5-96f6019e339d#537ac0e8"
+    }
+  },
+  "§app.extensions/page-badge": {
+    "kind": "behavior",
+    "requires": [
+      "§app.extensions/name-badge",
+      "§app.extensions/trust",
+      "§app.extensions/serving"
+    ],
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "server/app.ts",
+      "server/session-prompt.ts",
+      "docs/customization.md",
+      "server/extension-sender.ts",
+      "server/extension-doors.ts",
+      "server/extension-openings.integration.test.ts"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-11-06T21:52Z",
+      "source": "pi-session:01a1acdc-5fed-7735-96f5-96f6019e339d#c412bec1"
+    }
+  },
+  "§app.extensions/program": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "unreviewed",
+    "requires": [
+      "§app.extensions/loader",
+      "§app.extensions/backend-key",
+      "§app.extensions/list",
+      "§app.project-services/supervisor"
+    ],
+    "code": [
+      "server/extension-program.ts",
+      "server/project-services/leftovers.ts",
+      "server/extension-loader.test.ts",
+      "server/extension-loader.integration.test.ts",
+      "docs/customization.md",
+      "server/extension-program-rules.integration.test.ts",
+      "server/extension-reads-chats.test.ts"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-11-24T11:20Z",
+      "source": "pi-session:bba371e6-c04d-4cbe-88ff-2e14aab0de49#1a08fb1a"
+    }
+  },
+  "§app.extensions/reads-chats": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "unreviewed",
+    "requires": [
+      "§app/extensions",
+      "§app.extensions/folder",
+      "§app.extensions/loader",
+      "§app.extensions/trust",
+      "§app.settings-dialog/extensions",
+      "§app.chat-homes/location",
+      "§app.chat-homes/sole-writer",
+      "§app.chat-homes/lifetime",
+      "§app.events/names",
+      "§app.transport/package"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-11-24T11:20Z",
+      "source": "pi-session:bba371e6-c04d-4cbe-88ff-2e14aab0de49#1a08fb1a"
+    },
+    "code": [
+      "server/extension-description.ts",
+      "shared/extension-loader.ts",
+      "server/extension-program.ts",
+      "server/extension-loader.ts",
+      "server/extension-chats.ts",
+      "server/extension-doors.ts",
+      "server/app.ts",
+      "server/ws.ts",
+      "src/components/ExtensionsSettings.tsx",
+      "src/lib/extensions-settings.ts",
+      "server/extension-reads-chats.test.ts",
+      "docs/customization.md"
+    ]
+  },
+  "§app.extensions/row-chips": {
+    "kind": "behavior",
+    "requires": [
+      "§app.extensions/list",
+      "§app.extensions/serving",
+      "§app.session-list/anatomy",
+      "§chat.worktrees/readiness"
+    ],
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "shared/extension-offers.ts",
+      "shared/protocol.ts",
+      "src/lib/row-place.ts",
+      "src/components/RowPlace.tsx",
+      "src/components/Sidebar.tsx",
+      "src/components/ExtensionView.tsx",
+      "src/lib/reply-slot.ts",
+      "src/extensions.css",
+      "docs/customization.md",
+      "src/lib/row-place.test.ts",
+      "src/lib/row-place.browser.test.ts",
+      "src/lib/row-place-rule.test.ts",
+      "src/lib/session-row.test.ts",
+      "src/lib/session-row.snapshot.json",
+      "server/extension-offers-row.test.ts",
+      "scenarios/row-place.json"
+    ],
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-12-01T21:27Z",
+      "source": "pi-session:01a22277-750f-709c-a46f-bdbbe368b4c2#cb40909b"
+    }
+  },
+  "§app.extensions/serving": {
+    "kind": "behavior",
+    "requires": [
+      "§app.extensions/manifest"
+    ],
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "server/extensions.ts",
+      "server/index.ts",
+      "server/app.ts",
+      "server/ws.ts",
+      "public/sw.js",
+      "vite.config.ts",
+      "server/extensions.test.ts",
+      "server/extensions.integration.test.ts",
+      "server/extension-keys.ts",
+      "server/extension-loader.integration.test.ts"
+    ],
+    "agreed": {
+      "by": "Omar (user)",
+      "at": "2026-11-06T21:56Z",
+      "source": "pi-session:01a1acdc-5fed-7735-96f5-96f6019e339d#537ac0e8"
+    }
+  },
+  "§app.extensions/session-menu": {
+    "kind": "behavior",
+    "requires": [
+      "§app.extensions/list",
+      "§app.extensions/serving",
+      "§app.insights/team-cards"
+    ],
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "shared/extension-offers.ts",
+      "shared/protocol.ts",
+      "server/extensions.ts",
+      "src/lib/menu-place.ts",
+      "src/components/MenuPlace.tsx",
+      "src/components/SessionRowMenu.tsx",
+      "docs/customization.md",
+      "server/extension-offers-menu.test.ts",
+      "src/lib/menu-place.test.ts",
+      "src/lib/menu-place-rule.test.ts",
+      "src/lib/session-row-menu.test.ts",
+      "src/lib/session-row-menu.snapshot.json",
+      "scenarios/session-menu.json"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-11-18T22:28Z",
+      "source": "pi-session:ef5674c8-a3ed-4137-8353-bc5db57a35a1#44aed81b"
+    }
+  },
+  "§app.extensions/trust": {
+    "kind": "behavior",
+    "requires": [
+      "§app.extensions/serving"
+    ],
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "src/components/ExtensionView.tsx",
+      "server/extension-keys.ts",
+      "docs/customization.md"
+    ],
+    "agreed": {
+      "by": "Omar (user)",
+      "at": "2026-11-06T21:56Z",
+      "source": "pi-session:01a1acdc-5fed-7735-96f5-96f6019e339d#537ac0e8"
+    }
+  },
+  "§app.extensions/views": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "requires": [
+      "§app.extensions/manifest",
+      "§app.extensions/serving",
+      "§app.extensions/offers"
+    ],
+    "agreed": {
+      "by": "Omar (user)",
+      "at": "2026-11-06T21:56Z",
+      "source": "pi-session:01a1acdc-5fed-7735-96f5-96f6019e339d#537ac0e8"
+    },
+    "evidence": "verified",
+    "code": [
+      "server/extension-views.ts",
+      "server/extensions.ts",
+      "shared/transcript-cards.ts",
+      "shared/drawing-kinds.ts",
+      "shared/protocol.ts",
+      "server/card-views.ts",
+      "server/transcript-cards.ts",
+      "server/transcript-cards-routes.ts",
+      "src/components/ExtensionView.tsx",
+      "docs/customization.md",
+      "server/card-views.integration.test.ts",
+      "server/transcript-drawings.test.ts",
+      "server/transcript-cards.test.ts",
+      "src/lib/card-controls.ts",
+      "src/components/TranscriptCard.tsx",
+      "server/extension-views-changed.integration.test.ts"
+    ]
+  },
+  "§app/extensions": {
+    "kind": "surface",
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "server/extensions.ts",
+      "src/components/ExtensionView.tsx",
+      "shared/extension-offers.ts",
+      "server/extension-keys.ts",
+      "shared/extension-contract.ts",
+      "server/extension-loader.ts",
+      "docs/customization.md",
+      "agents/extensions/overview.md"
+    ],
+    "notOwned": [
+      "§app.settings-dialog/themes",
+      "§chat.transcript/landing-page",
+      "§app/shell"
+    ],
+    "agreed": {
+      "by": "Omar (user)",
+      "at": "2026-11-06T21:56Z",
+      "source": "pi-session:01a1acdc-5fed-7735-96f5-96f6019e339d#537ac0e8"
+    }
+  }
+}

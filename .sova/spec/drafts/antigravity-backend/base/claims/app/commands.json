@@ -1,0 +1,177 @@
+{
+  "§app.commands/catalogue": {
+    "kind": "behavior",
+    "requires": [
+      "§mesh.peers/grants",
+      "§app.project-services/result",
+      "§app.access/your-click"
+    ],
+    "code": [
+      "shared/commands-catalog.ts",
+      "shared/commands-catalog.test.ts",
+      "shared/commands-ids.json",
+      "server/commands-catalog.test.ts",
+      "shared/commands-path-dots.test.ts",
+      "server/commands-routes.ts",
+      "server/commands-fuzz.test.ts",
+      "shared/commands-retired.test.ts",
+      "shared/commands/sessions.ts",
+      "shared/commands/projects.ts",
+      "docs/commands.md",
+      "shared/commands/other.ts",
+      "server/commands-inventory/scan.ts",
+      "server/commands-inventory/baseline.json",
+      "src/card-toolkit/commands.gen.ts",
+      "server/mesh/access.ts",
+      "server/topic-pairs.ts",
+      "server/create-guide-growth.json",
+      "shared/commands/design.ts",
+      "shared/commands/chats-folder.ts"
+    ],
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "agreed": {
+      "by": "omar",
+      "at": "2026-11-26T02:51Z",
+      "source": "pi-session:bba371e6-c04d-4cbe-88ff-2e14aab0de49#794f40ca"
+    }
+  },
+  "§app.commands/cli": {
+    "kind": "behavior",
+    "requires": [
+      "§app.commands/catalogue",
+      "§app.access/callers",
+      "§app.project-services/result"
+    ],
+    "code": [
+      "scripts/sova.mjs",
+      "scripts/sova.test.ts",
+      "server/sova-cli.integration.test.ts"
+    ],
+    "authority": "accepted",
+    "agreed": {
+      "by": "user",
+      "at": "2026-11-04T06:59Z",
+      "source": "pi-session:5b3349ca-a4e6-4bb7-8a78-16e639eb61df#40d50679"
+    },
+    "evidence": "verified"
+  },
+  "§app.commands/extension-commands": {
+    "kind": "behavior",
+    "requires": [
+      "§app.extensions/manifest",
+      "§app.extensions/serving",
+      "§app.commands/cli"
+    ],
+    "code": [
+      "shared/commands-ext.ts",
+      "shared/commands-ext.test.ts",
+      "scripts/sova.mjs",
+      "server/sova-cli.integration.test.ts",
+      "docs/customization.md",
+      "server/extension-offers-overseer.test.ts"
+    ],
+    "authority": "accepted",
+    "agreed": {
+      "by": "Omar (user)",
+      "at": "2026-11-06T21:56Z",
+      "source": "pi-session:01a1acdc-5fed-7735-96f5-96f6019e339d#537ac0e8"
+    },
+    "evidence": "verified"
+  },
+  "§app.commands/opted-out": {
+    "kind": "behavior",
+    "requires": [
+      "§app.commands/catalogue"
+    ],
+    "code": [
+      "server/commands-inventory/scan.ts",
+      "server/commands-inventory.test.ts",
+      "server/commands-inventory/baseline.json",
+      "docs/commands.md",
+      "agents/server/commands/overview.md",
+      "AGENTS.md"
+    ],
+    "authority": "accepted",
+    "evidence": "verified",
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-11-03T23:49Z",
+      "source": "pi-session:4441e428-24f6-4250-885d-3456497e0d92#e164e6ea"
+    }
+  },
+  "§app.commands/reply-place": {
+    "kind": "behavior",
+    "requires": [
+      "§chat.transcript/message-actions",
+      "§app.extensions/offers",
+      "§app.commands/reply-slot"
+    ],
+    "code": [
+      "src/lib/reply-place.ts",
+      "src/components/ReplyPlace.tsx",
+      "src/components/Thread.tsx",
+      "src/components/ChatView.tsx",
+      "src/components/WatchView.tsx",
+      "src/App.tsx",
+      "src/lib/reply-place.browser.test.ts",
+      "src/lib/reply-place-rule.test.ts"
+    ],
+    "authority": "accepted",
+    "evidence": "verified"
+  },
+  "§app.commands/reply-slot": {
+    "kind": "behavior",
+    "requires": [
+      "§chat.transcript/message-actions",
+      "§chat.markdown/visuals",
+      "§app.extensions/offers"
+    ],
+    "code": [
+      "src/lib/reply-slot.ts",
+      "src/lib/reply-slot.test.ts",
+      "src/lib/reply-slot-answers.test.ts",
+      "src/components/ReplySlot.tsx",
+      "src/extensions.css",
+      "docs/customization.md",
+      "src/lib/reply-place.ts",
+      "src/lib/reply-chip-timeout.browser.test.ts"
+    ],
+    "authority": "accepted",
+    "evidence": "verified"
+  },
+  "§app.commands/watch": {
+    "kind": "behavior",
+    "requires": [
+      "§app.commands/cli"
+    ],
+    "code": [
+      "shared/commands-watch.ts",
+      "shared/commands-watch.test.ts",
+      "scripts/sova.mjs",
+      "server/sova-cli.integration.test.ts"
+    ],
+    "authority": "accepted",
+    "agreed": {
+      "by": "user",
+      "at": "2026-10-17T17:59Z"
+    },
+    "evidence": "verified"
+  },
+  "§app/commands": {
+    "kind": "surface",
+    "code": [
+      "shared/commands-catalog.ts",
+      "scripts/sova.mjs",
+      "AGENTS.md",
+      "agents/server/commands/overview.md"
+    ],
+    "authority": "accepted",
+    "agreed": {
+      "by": "user",
+      "at": "2026-11-04T06:59Z",
+      "source": "pi-session:5b3349ca-a4e6-4bb7-8a78-16e639eb61df#40d50679"
+    },
+    "evidence": "verified"
+  }
+}

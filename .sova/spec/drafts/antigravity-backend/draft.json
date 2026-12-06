@@ -1,0 +1,3187 @@
+{
+  "format": "sova-spec-draft/1",
+  "name": "antigravity-backend",
+  "createdAt": "2026-12-06T15:28:51.980Z",
+  "purpose": "Antigravity (Google agy) model backend behind an Experimental switch (al_4)",
+  "base": {
+    "specExisted": true,
+    "claimsRoot": "claims",
+    "files": {
+      "manifest.json": "e3347d016b13f6d124302322b0080e158980517d56925cb845d476b355a024e5",
+      "claims/app/access.json": "df02e61af8cd305157bd15ad6728b80ab4e745ff7e72b125f09937ac3dae5823",
+      "claims/app/access.md": "ca880ca6daa7cf10534cda23f4f6a8d2ca221f201c96c32460e7926de936da5c",
+      "claims/app/background-jobs.json": "c5ed445886092e328a53a5daf12e598e0263f6dc8614c872dc52e0a4a9c01378",
+      "claims/app/background-jobs.md": "a9a279e497ea3458acad7a1c882c72d4d195e4daf4755f32021738285cf3effe",
+      "claims/app/baton.json": "7bd618c5d60f5e3f9a09bf0bd33726d578b2409643624e056b95bc81fb42a195",
+      "claims/app/baton.md": "3d770062d183622b3f042eca2298b948986f8bbfd65db15c94953aeceb74728f",
+      "claims/app/chat-actions.json": "6005db9af1b228ec96aeae6d7c81c0ea0be489583137836d985ce2550730fa96",
+      "claims/app/chat-actions.md": "6e607bc213163f22ec796b7a0c5beb0e9097515b6456abddaa232443ca20e5e4",
+      "claims/app/chat-homes.json": "e8c45e136e6a7602e96f9ec54ce6500e7af82f6f6479a2827153c42fef97c975",
+      "claims/app/chat-homes.md": "4b911e78fb066a99bc16ad78fbee07de1bc91e44bb112a0ed0f48be31440b56f",
+      "claims/app/chat-processes.json": "f1b2167ad513030a74c5e526d17654e38b5229f21b92fea2da47ac9b1e6ae44c",
+      "claims/app/chat-processes.md": "3586554d9b1737ff576f75b2cf1e0f673aea0a1e60e2c54f81bc2cd08d866112",
+      "claims/app/claude-code-provider.json": "013d6938c9b76e8f9d9b5ff47bdb405037af7ac0404e96c38e6a4f0bb9565b1b",
+      "claims/app/claude-code-provider.md": "338386c1370d73e6cd94bcb6095c587d921859c0b2fc781150dda1952c64a4ba",
+      "claims/app/claude-logins.json": "53aab0b4ef7719ef13c1e3d0f9e07f4851e21ef13c7f7090866ec24f7aadb7f0",
+      "claims/app/claude-logins.md": "96c577dc3fc7f896c06d00ee0a0c9220ff5defe93a9b3e9e69eef435421bdbae",
+      "claims/app/command-audit.json": "5929ed9f369fd8fe4f333e5fb3ef93358da710ae9d9724db88d37b59c9e0825d",
+      "claims/app/command-audit.md": "90771c7e60bd68ad7ab725a437db5cca946e57db1b4d05264f026847a56004b5",
+      "claims/app/command-palette.json": "5aacb9ae86c6c0c4a36a49115ca3a303ef32fbcef0f14699cb4d007199f2ea57",
+      "claims/app/command-palette.md": "a49563227e0232d4afc050787b78423a84d6c35f965f15058c7187f44ce16434",
+      "claims/app/commands.json": "341c0fde708ac7b48c6977b77a45d291e76a77694d6b385cd3455f827602b4e0",
+      "claims/app/commands.md": "de20e3ff10c7b88f11a7c608a1cf04646130b343a267d01fdbb962c3bec495a6",
+      "claims/app/decisions.json": "b1562551ef884a9828085c781f7bc326168decd3f75f942e8448a7d30db3aab5",
+      "claims/app/decisions.md": "786de857746700241cc18e16b15b9ee19b4011300e991644d054d07107d68b39",
+      "claims/app/events.json": "21b1f6ea87af7af655b76733aabe22173ab2257d5b26039bdbbdf0b4d3de193d",
+      "claims/app/events.md": "c954133a2fbf9e3aa5c7aa072c249739c23d4d2722809fc2f7949c7d4718655e",
+      "claims/app/extension-dialogs.json": "02127c6faebe2bba9900c2639aff7b2cdf86834ee891215635a91a7480d5f41d",
+      "claims/app/extension-dialogs.md": "1836b11645393ae8899a47e585ae467dfc74f71b84b435f485a3d2b984e220f9",
+      "claims/app/extensions.json": "8178e7b92783292fcefe547f532c6a5daae12f5ac5accc8bb0eefa9bb1da77b5",
+      "claims/app/extensions.md": "bd424d6863693ea363b1bd43fe00b88db3ebb2ed12f8aad755a4868aab66981c",
+      "claims/app/file-intake.json": "919cab18ef6a27baf3b59701cc653baf14fffa9e24692b8ad426c63b0cc21256",
+      "claims/app/file-intake.md": "ffe8928cc4193d246ecfca308cb8e7ac433ac622e82e803cd00bce65184a2f10",
+      "claims/app/folder-viewer.json": "ff52dae8662e88e0d24ddbd684fcde969891d5af71e4f0417190b07e3475e201",
+      "claims/app/folder-viewer.md": "0d2f107df6a9bf231abb58db5318b523d8b007450500582c2dbb1d3a213577f8",
+      "claims/app/git-cleanup.json": "872ad1147822acd8745583af6c7a968aa78b3f63983290df64e8736ef2293327",
+      "claims/app/git-cleanup.md": "f93fcbdde179cc7dcbc0e42b20f8509823e386202f60e0891d985f8fb95d9605",
+      "claims/app/harness.json": "a86e88ab94c92f6542823505d5534c5e1de36e93df0c673c5e72fe5193d26829",
+      "claims/app/harness.md": "f10012691a0ba9ac9abaeb6ef20765a1ab54fc38916efb2c2804114b901ab3cc",
+      "claims/app/idle-git-cache.json": "e2894fe248dd4f13d83b668e9092c16746e256fa9320c150946a0a29e7d39956",
+      "claims/app/idle-git-cache.md": "b4ed7738d387c604d2b9ec5cb6fd33c5b500b215a65705e43e6e310a5f31c7cb",
+      "claims/app/insights.json": "491144c589ae6c300271b742aca15cdc1f569647c24539c97fa40c515f0b8579",
+      "claims/app/insights.md": "3d3f5247bbb64d53d07b4b9e389a18661617c2deb20443bfaf62cbe179951a4f",
+      "claims/app/installer.json": "4154bd5188539f18c0a706b7f095c09f78600908bbb543736e3c14aa1c10109e",
+      "claims/app/installer.md": "416bd65806b0a9d5ea4aaf723b19f9a3a884f3d78b6c8c62713ea6b6f3a1932c",
+      "claims/app/load-priority.json": "75059a42632772916b36abdaed66903f7e0d8cdc3c34b651174b688d85de9be7",
+      "claims/app/load-priority.md": "d42837130bfc3b1145712d022498e77155142e2b75cb1c6de63fdbf08eb614ee",
+      "claims/app/markdown-viewer.json": "3bcd065f57374043b51af1ce96d15cb84ef8f881b7e01562bb8fc01376e24846",
+      "claims/app/markdown-viewer.md": "78b7649a6e52b7aa461936a9a77b7660dd9711e12b47d6f3ebfc14a92cfcbee8",
+      "claims/app/mcp.json": "44150a213dab3b407704226205fbd88d7c7e66e6acf8151f83980fdba6e1c7e3",
+      "claims/app/mcp.md": "14c3cdf9f9c8dc9b7fe61e7a0eaf86b3b3d0308c5e19a24b185bb1a361d580f4",
+      "claims/app/merge-queue.json": "17cb2ad1133349af0511bf2cd0dc2f3f4fbd012c72b909560a85706c38471b35",
+      "claims/app/merge-queue.md": "61d7250bc686b1279dc6d753501840c4bf900b58a9fbae4ff3a73c422fa92bbc",
+      "claims/app/message-labels.json": "bc27e3a309a87eab1e1b78f177b2593144f20c7d7013fa662878782bac78f419",
+      "claims/app/message-labels.md": "65d38528679f54f0a85f7cd3a061d11930866adf557ceec12ed01967f9f7fdd5",
+      "claims/app/model-levels.json": "e7a82f0ddc6aebc1883d4786f3331f1dcbf5afa0aa8863cbed3ca1a73e8d6a1a",
+      "claims/app/model-levels.md": "b913af1b191efbe353a5ab10bfbce2305300e2dbe5545f8951ccab3ec2029c79",
+      "claims/app/new-session-dialog.json": "a804c813536a88278f0e2768b83a2cd42838600fd65bb0988a96a59b86f95b92",
+      "claims/app/new-session-dialog.md": "d95deff3fca9e7a36db8f17f600a25cc9a6da484a161cee65134337c72a79704",
+      "claims/app/notifications.json": "813a54c7eab4896638a223ee1d319b1486b488aea73f825ef5a72a16b4e13d01",
+      "claims/app/notifications.md": "0334296a7651ba51114d9008608696323648779d22617a483dff087afdd32e88",
+      "claims/app/openai-login.json": "9d3abc3df131a68d0b91110fac32f183b239e5d48a0228e76f338ffc7791549c",
+      "claims/app/openai-login.md": "7cc622c092b71000c621593aaf2178469acb8a596f328733b5e966339f1d4721",
+      "claims/app/org-history.json": "432764683f5e8055078d1abff6d6c869fa76ae9bfbfeb3538bd140011dc7684f",
+      "claims/app/org-history.md": "bcae5dead800001a560d23cef7d22671be8f044aeacde87d4d39720d3fd03636",
+      "claims/app/organizations.json": "c10ddfda3bf67a897a206a9f7896340eaa92610d42fd8541c5a06dae58f99393",
+      "claims/app/organizations.md": "d9fb35fc4544dda1d92265d631c2d9b27b77d643531865af179efc85743eb10a",
+      "claims/app/outreach.json": "dfc4ba53e53a337c1f662a9490daa5d973be1ba55a2d27c95279e1e05a03e715",
+      "claims/app/outreach.md": "5e6d4976dda43df54960d0859d9185eea1bb65b4902dcda119dd85fa13543450",
+      "claims/app/outside-links.json": "4b653b0e09ffc8d14b7fb79ee705463845513dc1dbea0f8ade358603d16c1fb7",
+      "claims/app/outside-links.md": "060d8f867ebc1851da94d3efad23ae80f7aadcb61db509d355befca333569bcd",
+      "claims/app/overseer-commands.json": "c4e1e827ad62cad01190fcbb0717f4ba7fd8dfc413ef140b6a66c67c132cae97",
+      "claims/app/overseer-commands.md": "9f101f4b1fdf433ebf1e67405b7c7bda2c7f7bdb01af5ee4176f1b00cfde8a2a",
+      "claims/app/overseer.json": "d65b36549799ce89d2218dbce69a36c4f8070fa15ceed56ad625e3995d22f853",
+      "claims/app/overseer.md": "4d7d466ddae6995f25757ac518b24e98e1e88743a23b8b7add2450982b251325",
+      "claims/app/owner-page.json": "4b32cb6ad961beb2b504cd1dc65fa659117d6964f51749c32bfceb30e9153695",
+      "claims/app/owner-page.md": "919de5d2748989af3eaa1e15e025030e6a99828cccd5f1afd6568e350795cf96",
+      "claims/app/project-assistant.json": "0fc6194ae83adb5d0f64c2bcd569244cdf0a94698ecb1ba01cc1fffc020bec86",
+      "claims/app/project-assistant.md": "7ee88379f6cf9cfcc12054b1d6e5cfb38756fc16706aaba75c3eaf622f95f054",
+      "claims/app/project-commands.json": "e1e37940aecb171e4af0e4dffb9dbaaa69e3931ea90a8f178e55a3fb5267b106",
+      "claims/app/project-commands.md": "284ce0b744a183af3e671013b310d25a379d213fdb7d664a6a6e5419154093e4",
+      "claims/app/project-costs.json": "50d7f7ad67e4aa32fc2cdad0e07695eee18bbfc8bc9e5b294a6f5d94ef6040ff",
+      "claims/app/project-costs.md": "c0abe6d5719f06ce3ef1cd102406abc7f92a07338d28862ffa3cbb2c0eb20d24",
+      "claims/app/project-overseer.json": "a409079eab5dc54bdb2473ac111f112f12e455a5d7dde5440ef9a74dc7507673",
+      "claims/app/project-overseer.md": "04731e54717cf06adbe03350ea2c9fff766ca194af1da7a2365c62bcdeadf5de",
+      "claims/app/project-runtime.json": "90e688313c580cbbe6fce4ded765be85b1943612d3e8af88a0764d15cd379c7d",
+      "claims/app/project-runtime.md": "7ea6a666a700fbed3855a4c48e42ec907a3b324bfd6871b94d0a00535e067427",
+      "claims/app/project-services.json": "be12cf51b1ab5716d17b5fa1702d8d929b040ff069816b1964a660c04ffa5a63",
+      "claims/app/project-services.md": "7614fe90e7ad75e229db9ab0681cae32730c0517ee379c73cba73f49d6801c47",
+      "claims/app/project-setup.json": "834889c440eb435f8e93586b11bc27094dede86bbe2ee2440749fb11756f7200",
+      "claims/app/project-setup.md": "0c398dd4561f6a1ac69c58466b6eff032b8ccc669166ef6b4803b85b9b8fbb16",
+      "claims/app/projects.json": "f457cec163a1fc3efe5e2a941fb639a6bddd145bf764649e2ba0bb99bcd29772",
+      "claims/app/projects.md": "9c16f73261f13c75b779923efad49a0e851bcb9c16ebd211a8f8a496f83f3753",
+      "claims/app/provider-keys.json": "5d82a74e8215df5160ceae18c3991001ca23d0b4c53d07888643415f8cb847a4",
+      "claims/app/provider-keys.md": "a788fb82ad6dd729093360119b9f1aebdf9c571938e357eeec3be588d28feb8a",
+      "claims/app/provider-limits.json": "53d51e1bc4d487249c47f7390df6b7a8677321bada89d1a77e1fcd69446feef1",
+      "claims/app/provider-limits.md": "a04c83dd8cfe7c628118739d619d53b15a1ec943d5d3a6cdb4292beb326fc662",
+      "claims/app/release.json": "247a3441cd23a4b45f48c23c3a877228fc880e79e64d6cf37b44ae4c52cab60e",
+      "claims/app/release.md": "24d19cf0a63a98530bbbf353d8ed0d028295864403753b0d7514e7066ca9ca0f",
+      "claims/app/requirements.json": "650eb544e38c13a19f1ff2649234b57be7c0c187598b1857bcd40080d57ae0cf",
+      "claims/app/requirements.md": "da763c749e6add89a1a0a249de6d9a441bb8dc6e6d2b6819877b8ed711b85237",
+      "claims/app/resource-monitor.json": "bb05819ded41eacd84ecb8379df95f2df51d529257da25bad9fb277a03c4a530",
+      "claims/app/resource-monitor.md": "09846316b9441e5eba1dbda3a4c44c8e56fe1df0d06b8e3510703960137965a0",
+      "claims/app/served-commands.json": "7aba523547f43d3571a09b63c991209334dfa9bd199eccd5a6436b2501ffbedd",
+      "claims/app/served-commands.md": "4484c2ea5c21bee6bf8b739c4d9540926e6c017e849ae491a1ff3467424be103",
+      "claims/app/server-runtime.json": "28ea534685a4db0911038dcda705423069b0df75d5e9630fc6af42f0b1b4084b",
+      "claims/app/server-runtime.md": "39614901b036691ac3bb8afadfb87be759ba96a75b633d6d9b20ea9a6d7d87a9",
+      "claims/app/session-commands.json": "dfa62edd4e25966108d3df9ff3cf837d64d8487ecedf0d2c86d05e64bd4f7bf5",
+      "claims/app/session-commands.md": "2e3326aa486e7025564545529f18e49baee3f4f7c32a8addc7f330ac3c5db898",
+      "claims/app/session-list.json": "50156685cb5482dbd614cf962c89a2fce1ac9e27ed4a2e3912f13aca497f959e",
+      "claims/app/session-list.md": "a56daa4750bb484a64ad88504b2c175ed5c7b59da3a36fb448326a670cd8b063",
+      "claims/app/session-share.json": "c215167d1a1d262100ee7dad8ac6b4981eb247431f8a785d15f630e23d3fd67a",
+      "claims/app/session-share.md": "712fe578769dc27da8a1141e82f37ed329f1df6fed950f167d87fd7e00dcdb6c",
+      "claims/app/sessions-extension.json": "1608368e822a6ec6cb21f5ad3b849fb0667a8c88e51901c7c6d0ce822524a822",
+      "claims/app/sessions-extension.md": "55706b3f1d551d42904a2b7a389dcc56f6cdcf0b5617ff808ffaaef9a31557d6",
+      "claims/app/settings-commands.json": "e97bf0325522b445c7c934677e1ec846c887b9797e5236f9764e2c9af6c415ea",
+      "claims/app/settings-commands.md": "abc103851ae0472e815491e2af527353b53d66ea73f3e82a1644de053437a0f7",
+      "claims/app/settings-dialog.json": "d8dc3bd96d447ea4d3e81d31e7861d798e12bc8c6147dbee0dbb33be777da56a",
+      "claims/app/settings-dialog.md": "9007b65392c4553f30650079c8b9ff27f139ebc4f7fb7ca422f3d229a46bc74b",
+      "claims/app/shell.json": "f179a6380b50e0a220a529557bdc6db5ddd96563103381dc7d132a0bf85b988d",
+      "claims/app/shell.md": "c444eadb6f96db752e56dc9b686c2bdb9231211d371c683b2b2e912556eaea4c",
+      "claims/app/spec-lookup.json": "0009000ead931d25252083d4b1c006b07e7178f74d8a8d8f6562e02efb6702e8",
+      "claims/app/spec-lookup.md": "a1641da164e0967fcc797418204cacbbec24471f74cc9902281ea1701e9dc56b",
+      "claims/app/subagents-pane.json": "41680573ac913d489749b9a68ff876c8207631265009e439040f769cb0761d03",
+      "claims/app/subagents-pane.md": "6c5f4030ed0d13898945515f94d9a755fd4ae156eea06d2736d3c6303fab49a2",
+      "claims/app/teams.json": "8e7780f679429ddcc6c141e1b614f2d4abbe015f8d54a761f138243d7ec70a3f",
+      "claims/app/teams.md": "c17a615c7be89fc659fc2b16cdf58f486826211a1b23aa5ca7226270db2ffed6",
+      "claims/app/tours.json": "d838c9b2d0850536d19054df6e4f1de64e77023b52065a282a3a4871cfc07b6f",
+      "claims/app/tours.md": "51a1ad3f5eddfb6f2f1995a66c0870fe4c93c6ad6efaa9ed4fb7b98401a3baa7",
+      "claims/app/transport.json": "f3a35e836f70760b4d3049e197cee390816fec7127fa58e2ad64d75dffb32fae",
+      "claims/app/transport.md": "388a87b5f958ce9414c6f263f68432c6c57e6e78c910b8670ede89fa280acde1",
+      "claims/app/updates.json": "9c5d848085012980ed1de7f24e79d47c8b1634468824ce71efff624339241e32",
+      "claims/app/updates.md": "0360fcff28ddb6db027c3d15632cecc47012df674006e7b499186b10c7f9db58",
+      "claims/app/worker-restore.json": "d5cf80e6f81a76626b7d8b1ce30366040072f932ba7761c29b204c5ff92341fb",
+      "claims/app/worker-restore.md": "48afe8c5b25a7b7f3c4a41c96a469cb319a4896598b02b894700c1953d5d63b7",
+      "claims/chat/alignment-review.json": "87238e932e30b7ab6378e42b43515b907502a27a51bd01e91df1d751e0ee0f17",
+      "claims/chat/alignment-review.md": "4bc2b94c9d63b459ccccddc1e4a4844edd7d0cf10bbd2ed1ea229fd4bb5cfea9",
+      "claims/chat/alignment.json": "bc9e8b2968f899433ca862b39418ac5ea515207e02239754a5b72555dc7e58ff",
+      "claims/chat/alignment.md": "9cdf09edbd5e8c84bbeb76bdb7121043a5b0704eef529090f95e820f6da2c13c",
+      "claims/chat/changes.json": "6b588580fca99093a5726ec56982b7f1d5147c0bd5eec6661582bf0049fdd9eb",
+      "claims/chat/changes.md": "d6d0a36578fbccc026e0735a85f2f177b401595e2c3529270498252d7189af02",
+      "claims/chat/composer.json": "1300b08f3f8d72ae9c45f3bd05229c985be888fe89d0618e269c677055eae8f6",
+      "claims/chat/composer.md": "9c0c6667e20c94f282274ece23e487c06fc0230ce94d5147960479aef7f32394",
+      "claims/chat/context-approval.json": "744eec469b838df1093bc9d019c2db5c22af6ccab00a7849b21c3b14b07159f0",
+      "claims/chat/context-approval.md": "1e32220c5e39f0bd848e661a431006d8ec13f2c47e668b3a52082b4b48ef0a20",
+      "claims/chat/context-scope.json": "096d76b3872c3242b75e07a9afe6a4063413ff24ce7b2fa7be0c7e05d303466b",
+      "claims/chat/context-scope.md": "3f2665b7e6d2d25f066279d7318b24f92a5d3317296b7a05f28121339b4de383",
+      "claims/chat/context-window.json": "184e6df35b4fc7eee969f7c9e4ef51ca1ec0b473708421d08a24ccabdd81f682",
+      "claims/chat/context-window.md": "ce4378bb3315e19d3b039d5b6048f45499d0b33327432c98fddfa37e25ebc397",
+      "claims/chat/create-mode.json": "6e280a1dd46d9f41868786df11dcc71456e0f18f939a65b10817245327546509",
+      "claims/chat/create-mode.md": "75a997e45e6ef051d2b10937bfab35f861b49e7dc392e98a3899fe068d2ca818",
+      "claims/chat/design-mode.json": "02aca3bdc74a1ea0059352241a19e60d462b343c6a1477d791b47d5243f645ee",
+      "claims/chat/design-mode.md": "4d9659de3223ae7ec3c596d377147497b46ddf12386efc809edaffa921abdc62",
+      "claims/chat/images.json": "c4f9a8d5eaffce3a36a83530cb17876a5058259957334cae3b3268bbd1847f7f",
+      "claims/chat/images.md": "8a1e81563e92a1cb44142776d9bd071be8b79157b08289669bf7c650a91d4177",
+      "claims/chat/kill-guard.json": "4fd7ef508e344b64a332c5c0d3b274b014e472551301e36c9d75c6bf717c9b27",
+      "claims/chat/kill-guard.md": "f1854bb3751e21282b5425d8aaf209efbf40a3a60de690cefda0eb89806f0292",
+      "claims/chat/markdown.json": "8a7d4f433a0aa03c9f3787e4fafed4559a65e9da0ce663482925a0b40bcbf075",
+      "claims/chat/markdown.md": "81798b407996f02e858dd7d30c495782b7e3d783c77a61b7acb9c3e779851037",
+      "claims/chat/memory.json": "e1d28dc30b47dd64234a0b0f3ae13d41a1684f742b124cdf231fc5ede2c2048c",
+      "claims/chat/memory.md": "54404f91583d50ebd241c79b1bb01b86fc0fbe59a4061c70e364bb33913161c7",
+      "claims/chat/merge-queue.json": "dea1a0b01645ca74491037c8e5f25176827ea5452f0a70187b93f98208998f02",
+      "claims/chat/merge-queue.md": "36f90565ac0d201df5ac46d806e91ee073ff3f28919eca315934c019281dfafa",
+      "claims/chat/mode-menu.json": "e05b5ea0aa658194b0b38ab9a92589c191a75273889c7c3e24b89f00a9c17833",
+      "claims/chat/mode-menu.md": "110d0c3fc36f54e0b5db204afa47c0aad48c518e5c0fe806c1d2183cc98ac4a0",
+      "claims/chat/model-menu.json": "0d97e9dc1159c7a2f0659f42ba9bdf97fd773836b9b8b0c822278dc2c8736f97",
+      "claims/chat/model-menu.md": "2b88da67daef22bbb33b01e8f16922a33b1c16a69688b5b9791a45e0dc869279",
+      "claims/chat/offers.json": "2c280e482f55a67020f9c3def3641772c3101708da077dd457e3733819dcbf33",
+      "claims/chat/offers.md": "2335b26670da07754949b70d5a9820e1e460101d04290e3b12a14a01605261d4",
+      "claims/chat/playbooks.json": "8442505b1daf9498988c208cce23ca028e5964517f40f97ee7888e9ad19b4fb9",
+      "claims/chat/playbooks.md": "48221420e561868ca41dabb29ff56a0ed54a31ebcc1369e1c9eab352379b8632",
+      "claims/chat/profiles.json": "2c1b24bc71b8393dee99c3feac9e280498c10ae2ee12bbacf727402a0509d5a2",
+      "claims/chat/profiles.md": "602ebb51dd3034f855c21c7820392a72ee52885d6d6800a4f3c39ab917d6034b",
+      "claims/chat/sandbox.json": "d14ad2044d9256a1c473556d2b96574beb1e0d61a90ef211b5e0157509eb868e",
+      "claims/chat/sandbox.md": "72c5d5d7020cd5086d76fd4206e8fa26f43ab758e4d117f6670b025e56010466",
+      "claims/chat/schedules.json": "bbda0a383e68a0f0195b95eda9a882cf60efa3da273f4799dbb3abab666884a2",
+      "claims/chat/schedules.md": "c3aa2b61efe7202107468c1edd586ad5c3a95ad05316301ce32a90b4807b712d",
+      "claims/chat/session-fork.json": "462e7dce2875ec6bf53abea972456415c9c30b8a9b26cbdb884fbae2a15190f3",
+      "claims/chat/session-fork.md": "be0041cbd56c9292f520331786b986596d405403cd4fd3ea9536ba13ab748103",
+      "claims/chat/shell-mode.json": "5162eaa4da82461364a06c1e72aa38ff52d1b8b71b883cb7f59fc0375f6d44d5",
+      "claims/chat/shell-mode.md": "2f361966cadb85244146d6ea7d10fd215b2b43ad4150614f68b1fc8871c72ca3",
+      "claims/chat/skill-sources.json": "74254f3a3c8be4ac639b888def595fb995b921b853370eff7a337683da2a6b33",
+      "claims/chat/skill-sources.md": "6441782bf05568cbb7fff2a321ab97290f5e35a22333bcfe68112b217de66fa0",
+      "claims/chat/slash-commands.json": "b479c107a05251082b5353437f029534b30885d6d889ec02d64577d29102449f",
+      "claims/chat/slash-commands.md": "ecc6cfe1ed34463b959731658b819d0c0ea870f4cd965c06ab7a617c30d222e0",
+      "claims/chat/subagent-profiles.json": "768c37f97f5c40efd4968bbf78d726e92f75787578c8e84d2537d068460a7f07",
+      "claims/chat/subagent-profiles.md": "ac88db6ae530b8f3a25cdea6b51c2e76d8f98d58a95252e7b0dab3296cefd258",
+      "claims/chat/subfolder-instructions.json": "5f505597f0c98fd49cf9c4b8332acb2bcd7d9c321b6452d1a047d6a358452246",
+      "claims/chat/subfolder-instructions.md": "1c883900242ed411208e1a5ed4cb06b5799ad2c99839a232cb17c9402adcad8d",
+      "claims/chat/subfolder-skills.json": "a8a10832519a4c6d87120ea982fe7a54c2b3744051ee2ab464b4122feb76845d",
+      "claims/chat/subfolder-skills.md": "e309f42d9076ad92f88100651eb54003d0bee56587724348a2c2cd8a858aca83",
+      "claims/chat/timeline.json": "18a77636a2dacc2d2290740e65634b5a4b8b6413b90b348c8d09c325c0c5378f",
+      "claims/chat/timeline.md": "4ece067e32f267eebbd41e62c2166e7ec03347e040665789a6a065fbdc452256",
+      "claims/chat/topics.json": "2399decf07fb769dcdd0b56a92ea5eaa636ae08d6808518d7f13d8ddae2dd042",
+      "claims/chat/topics.md": "47a81b8f03dc95e164e3d8bfb4a114a33f1977028da791cb3d41eeb1823a61b9",
+      "claims/chat/transcript-cards.json": "3a67529d362c42155d5665c3258f5c78eaaace760cdc6ff815d48971b7ec41a2",
+      "claims/chat/transcript-cards.md": "ff2d9487fc09f42c37d428dd5bdfc4c5dd36d0e0b3ab88e14cd34ea5e05a4ca6",
+      "claims/chat/transcript.json": "069dfeaff0fb8bcb54be06fb637237c2afedab9c975aec57ed61604c58c5a51e",
+      "claims/chat/transcript.md": "ef5aa5e94cf24a264009135202e1335b7c3a2d72634e15d0b2a26f3d262b997d",
+      "claims/chat/voice.json": "ed0386736b4f400748675f46294d36960bdd881e7ff70654aad7c6a06c38440d",
+      "claims/chat/voice.md": "351d790f93754b7e30f8f8ab87040b4d6e638de28974b5834aa52fc27056c160",
+      "claims/chat/wake-nudges.json": "ff6448f35fe269ed2d3892c30123d1ceb8944a0614e0ccd30b46b86ae5bb083b",
+      "claims/chat/wake-nudges.md": "74301dd5f71fcfd8a7228da3a39c3dec35fcd92e6beed8339f957a982fda9eeb",
+      "claims/chat/work-chain-setting.json": "c5948b24373a3102a6c963e72572b704e49cf387813ccfca5575a246e64e5557",
+      "claims/chat/work-chain-setting.md": "054529b49d14829f0536b42e0a2f268c9a7dce62d9fa7f64030bec519d8c9aa7",
+      "claims/chat/worktrees.json": "03c9788accc69f2042f8b7eec5ef9baf1f2c9731e31a96055a4fac94c3237682",
+      "claims/chat/worktrees.md": "a9b772d72399d72c54cc2988c488d5eb0b57cb65d7278aecdf72e92d5e2bf166",
+      "claims/design/context-menus.json": "8e573e4a7b9c271595b3e1d31ed950fe6dc46228cd3ebcf5681d70a53baef0a9",
+      "claims/design/context-menus.md": "681fe01f0f5557b9b44ff72ca78e392064aadd4e2d99997c9676002bbc4d2846",
+      "claims/design/copy-deck.json": "df081b15b9b1cdd22df63042ccf6cd3370240a4a3e7664192f5eb5d1574fd76f",
+      "claims/design/copy-deck.md": "1441285d45efbf7605e1d6a0339de0a9da05dcd81bc571c7da929f8719b35798",
+      "claims/design/deviations.json": "c7444a44756f7f2cd41b1b05bda71670edf211d4943680df2c904f9c7c411350",
+      "claims/design/deviations.md": "cd5790cc624d118dbbe363c49e9aa54847ac262cd7c1b3ce079ed43d8563bf61",
+      "claims/design/forms.json": "130b82e48ebcee8a659214fc7ee74d874b3ac761799d8e286e4679a0e17376f9",
+      "claims/design/forms.md": "ef0c6c2494d13b69c07a13dbacdaa792d729bbf9c98c6f79542884e676778dc5",
+      "claims/design/ground-rules.json": "74d0034507c2c53898cbc7970e1ea89987b8f0f7420c3151b935dcf92c674795",
+      "claims/design/ground-rules.md": "8571773ee6413c1196081de2e5c4be2b8291610d8faa117e47278a8b9728e30f",
+      "claims/design/menu-rows.json": "7c4a18592f6fc3bfb3ba29c54a2110d33f5b86a4215c10a4b6eb7fffde244201",
+      "claims/design/menu-rows.md": "77608fb2758f81ac5df28bdba110476955f26029b7948e605cecc33e85986ff9",
+      "claims/design/overview.json": "fb15866954720c10f7d2db5feacfade899fde221f21cfc9f542fbe2f01a45172",
+      "claims/design/overview.md": "29828961f3df50e77957d6fd79dcf46229131df66b83f44722e485ac272c2a0f",
+      "claims/design/token-index.json": "5b09491876a56b48c8fb0877d09d6d08c69386d7d6565876870a3ff8f8fd69cb",
+      "claims/design/token-index.md": "605c1f4a4441e045dc60a49a7a31893f4c7a5f7db91e1fd673394ef0f09ecd85",
+      "claims/mesh/compatibility.json": "c4c20c18b9b70536c42004d0a73750e62b4e4026e5a1e1de5d6a4a2510014320",
+      "claims/mesh/compatibility.md": "75f53baa22266ea75c58ecd8f4fcbb70bb2ec0466fe58bd6d7d832e90f69e1d8",
+      "claims/mesh/details.json": "ddc62e7019bb6339ba38a6e5e97739f0b496b5c30cb9fd15dfc4ed01564f3d74",
+      "claims/mesh/details.md": "52b5275949ec71cff98c68fc55dc11238710922bbb4d9c0780b18cca20b16f3e",
+      "claims/mesh/front-door.json": "dd2eb623cb644125b790a370e707d75253d38c35f5565fe69fa5015dd2fe615e",
+      "claims/mesh/front-door.md": "0fdc00c1cf9f83821e872d0c2b38d4b08cf296c2c5f393069ac63c40f6e5fe26",
+      "claims/mesh/lan.json": "c232614bba5fa6cecd6bca40285bad4fe857b7f7700db0d37f5db6310d8f7816",
+      "claims/mesh/lan.md": "1597f58ada53dbccc96994a243309993fb48e8616c7642cba35a3d35b30ecbe5",
+      "claims/mesh/links.json": "16444f31ec9aa7cb276f00eaf49cd6a00b17a1db2a3a55aba3e825fbdbd1e54c",
+      "claims/mesh/links.md": "32c76356415cb51abd4596ce00bb117faef96ecf25e46019de1c812454310462",
+      "claims/mesh/peers.json": "6e65f196ef18216f2c9b0d613df2f41bff6b6434194946898c92bfe0c3e18ab8",
+      "claims/mesh/peers.md": "76401a7cf3debff6b0f99180ca0ce67e58ca6f6b8fb2f1e07c62d9fb6e6db8d3",
+      "claims/mesh/phone.json": "850e6cc205b5ea940b966336cfe98a663e248d32c7c41a17e9f8256c44d9945d",
+      "claims/mesh/phone.md": "a63f7b8d54e1bbd38cba4533122341d57c60648f331e81f989c35779f08f64ac",
+      "claims/mesh/public.json": "eeb9a673cc097162ede83cd2154aba69b9bd08407eec88a77ec1ac435133f5c5",
+      "claims/mesh/public.md": "5618b954f559f0ea47f23f1d2b760b938d4f52860bc0e44430621dd01d118977",
+      "claims/mesh/remote-sessions.json": "f1c6078dc435a9a784c54d607f092b332f503279d6bd2b69e9697ea127866797",
+      "claims/mesh/remote-sessions.md": "58ca7551b5bc626b47e4eeb653e4ea4f41fa968a335968520e81c4b2ed8a0c68",
+      "claims/mesh/sync.json": "39f7a45c33a73d3b9fd07259151b0a5af207c8d6435e9f48c36f1a8736580b88",
+      "claims/mesh/sync.md": "dafadc8727d21d78df23742ee7ef5559903d986ecab484ba614b6becb506376c",
+      "claims/mesh/tunnel.json": "ce7bcd81231bf62f33bb1b9f42955524f1702457bff9c2f545e02e37eac8ca4f",
+      "claims/mesh/tunnel.md": "6cfdaf75344b3521003441d6cea4e8fbc14da79a3658102941c459fcaf075c21",
+      "claims/mesh/ui.json": "9101bdb115b3d3b57464dae0a718c51b202282bf9232309a00049fb339f498d5",
+      "claims/mesh/ui.md": "26a0695c2f5840076c90ad622a11651271dafbb02ef86ef8d790d04831cda044",
+      "claims/mesh/vps.json": "4e1e0e5e8aaa41248d6a966fb17484775628fe33e8580f2433933c3eea592bca",
+      "claims/mesh/vps.md": "2b3661ab71edcbb58b172c29d53d4d5158dc4d630cb203f2e9766071ab61a49b",
+      "claims/site/docs.json": "a394f47ff7b9a815b94702d609647c683989ac349afb954061bed424fea3a778",
+      "claims/site/docs.md": "e69bd0a4f8ade3840c96cadf9a806f76199c85704b567f420d6bdfc55d3842d2",
+      "claims/site/landing.json": "511a32729993b9c7089d6dda930352acfb4972d17b07979c7195e1ba85da49eb",
+      "claims/site/landing.md": "3cdedd3b2da4865373fec252097d0b5057d789b01995d39feeade17391e815b8",
+      "claims/teams/defaults.json": "e023e105f2cdbaa288e1aa0bb7596fd3b45167de299aae34894d162861404c33",
+      "claims/teams/defaults.md": "dda1532994c7a98860b3bb42be3abf26e8d24f4c4edc8c4d2c803791124e58a1",
+      "claims/tools/spec.json": "faee8407108dca788f53e55e6e023365cfafd5eae80f48665ebc6614e77cf956",
+      "claims/tools/spec.md": "9b4ff931ea16a9eff5cca25f0021a9478a2ad91b537d99ed73f56b36ff2cdb78",
+      "claims/workspace/groups.json": "e626d350c479178511330c1d9776f160b362815cb76620647f64f2ababf7be3d",
+      "claims/workspace/groups.md": "d6d65d089dded60fb5ed9b1644203f32b55032fc23c120dc75b0c32c86e850ef"
+    },
+    "commit": "2f75464d6b0fbfa4fc082cfc1078ec378ef897ac"
+  },
+  "evidence": [
+    {
+      "recordedAt": "2026-12-06T15:30:42.873Z",
+      "by": "user",
+      "verification": "al_4 go-ahead",
+      "mode": "doc-only",
+      "ids": [
+        {
+          "id": "§app/antigravity-provider",
+          "kind": "surface",
+          "deleted": false,
+          "recordSha": "46d98b78c8c125d694b4efec589c92afc6841114f4b187a2ccf922a247872bf3",
+          "textSha256": "8c139c289de6c1b5f428b1740f3129cad5bd4f4abcd64d3ae4a12839904d5d95"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T15:30:49.412Z",
+      "by": "user",
+      "verification": "al_4 go-ahead",
+      "mode": "doc-only",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/switch",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "259025528b403944f1718ab483d23d24e49a337becf118fa58bb6a5c6c91c4b0",
+          "textSha256": "78dd0d1b8b3aff9a591ef3350ca276da7543af23a35dc85603707c4d74172729"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T15:30:56.774Z",
+      "by": "user",
+      "verification": "al_4 go-ahead",
+      "mode": "doc-only",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/continuous-run",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "8b0aa981cccec38cf81f48b2e4e07cc57cc614bd66020d10ed728736bea8390d",
+          "textSha256": "2c01de62f005a2cc5d882e60337d37c91986111a3dbfdb1144758ddc85c0eec2"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T15:31:05.485Z",
+      "by": "user",
+      "verification": "al_4 go-ahead",
+      "mode": "doc-only",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/built-ins-off",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "235e229e380980c7972d443f2e5c35bc564a178ec9267272505909af8d01773c",
+          "textSha256": "d733e1bb0f1fac0623b375e2548039bcdeb42df4047518e45f25a1080fa69be9"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T15:31:17.510Z",
+      "by": "user",
+      "verification": "al_4 go-ahead",
+      "mode": "doc-only",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/settings-folder",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "5eefd881e534d2f2b576efb0f04a300f3e7b438cc7ca063c84919342cb076d72",
+          "textSha256": "4d00e1cc65d6e0f8cad7e2f427901eb6c14a1ff143491d59d3c5bf6d96fe5f65"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T15:31:26.262Z",
+      "by": "user",
+      "verification": "al_4 go-ahead",
+      "mode": "doc-only",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/sign-in",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "5eefd881e534d2f2b576efb0f04a300f3e7b438cc7ca063c84919342cb076d72",
+          "textSha256": "ed7f0fc8f58cba6d62480b90c23967e2739b754464dc8c242d90ec2b07cf938c"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T15:31:38.230Z",
+      "by": "user",
+      "verification": "al_4 go-ahead",
+      "mode": "doc-only",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/old-names",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "5eefd881e534d2f2b576efb0f04a300f3e7b438cc7ca063c84919342cb076d72",
+          "textSha256": "e295ae6e2ce9bf14b96667f102abf1ce2a67bd707bc89697839314b21348a2c2"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T15:31:49.152Z",
+      "by": "user",
+      "verification": "al_4 go-ahead",
+      "mode": "doc-only",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/catalog",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "e7e410247cce01424830c90daf5c5fd3fd3dfec609b5e42171acf25e89c79829",
+          "textSha256": "8c4e174c10a87dec020a959f4b54b1508ae9936456d4bb2960a78991b654fd13"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T15:32:01.650Z",
+      "by": "user",
+      "verification": "al_4 go-ahead",
+      "mode": "doc-only",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/no-retry",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "30df7fbd077a76cb52ed463962690e8f965d21495a71b502e3fdbcb54b7c29c0",
+          "textSha256": "7ff6d1d693beddf2485e3e76fb0de0d23cc43d83762caf82f7e99d003748a4ec"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T15:32:16.571Z",
+      "by": "user",
+      "verification": "al_4 go-ahead",
+      "mode": "doc-only",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/lifetime",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "78fa2297f8e1ae20b3bde05eb56d7f850a407925f5ffa07f69ec9c99ba067cde",
+          "textSha256": "283992a495073150c85e45d6562742897890c7db7458a8bc53f440572944a42a"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T15:32:33.633Z",
+      "by": "user",
+      "verification": "al_4 go-ahead",
+      "mode": "doc-only",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/tool-budget",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "8ff191b34ea57a09b413931870967fb1b102d45b8c71e4e023b5a138a06dab28",
+          "textSha256": "3cf3667139bfd7427126335cb2e7c6536d56b81af54fcac375606470491ee7c9"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T15:32:48.176Z",
+      "by": "user",
+      "verification": "al_4 go-ahead",
+      "mode": "doc-only",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/workers",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "e38406d756fd449968b76a2d5102a18ce9fcb262f881017d7625adf23f440970",
+          "textSha256": "7e4068d14207a78aa682fc79aa8c5f1cb0c578fc0efe6659862c13cf5cc9d8b4"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T15:32:52.529Z",
+      "by": "user",
+      "verification": "al_4 go-ahead",
+      "mode": "doc-only",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/no-background-jobs",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "78fa2297f8e1ae20b3bde05eb56d7f850a407925f5ffa07f69ec9c99ba067cde",
+          "textSha256": "095813e756c8baa54cf1ad8223e8e1a78e36f13c3b0c70230823d30d0e2cec50"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T15:32:56.748Z",
+      "by": "user",
+      "verification": "al_4 go-ahead",
+      "mode": "doc-only",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/usage",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "af9c22d312c0798cb4b3ca042cca065aaaaf3bddb5621f19fbc1ef239f01cdc7",
+          "textSha256": "ba1bbd755cc8357a6e6b0a39faf88120b5a3fcd09279c70df02b0db942b87e77"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T15:34:46.389Z",
+      "by": "user",
+      "verification": "al_4 go-ahead; tool-budget per lazy-load check i_q",
+      "mode": "doc-only",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/settings-folder",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "5eefd881e534d2f2b576efb0f04a300f3e7b438cc7ca063c84919342cb076d72",
+          "textSha256": "f2e4dc5404e45b168a5eea01adc00b137065c560f3b50df7f77aff4352743192"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T15:34:49.607Z",
+      "by": "user",
+      "verification": "al_4 go-ahead; tool-budget per lazy-load check i_q",
+      "mode": "doc-only",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/lifetime",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "78fa2297f8e1ae20b3bde05eb56d7f850a407925f5ffa07f69ec9c99ba067cde",
+          "textSha256": "dcc8812f9185d7189f3ac65aa252cd1c9782e590cba626da970f3e475bf29f87"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T15:34:53.072Z",
+      "by": "user",
+      "verification": "al_4 go-ahead; tool-budget per lazy-load check i_q",
+      "mode": "doc-only",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/tool-budget",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "8ff191b34ea57a09b413931870967fb1b102d45b8c71e4e023b5a138a06dab28",
+          "textSha256": "7ec03a17151c95d54ad5541236e0baf87b3bfbd22c33d36a2acfa2fc5a08b419"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T15:34:56.629Z",
+      "by": "user",
+      "verification": "al_4 go-ahead; tool-budget per lazy-load check i_q",
+      "mode": "doc-only",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/no-background-jobs",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "78fa2297f8e1ae20b3bde05eb56d7f850a407925f5ffa07f69ec9c99ba067cde",
+          "textSha256": "0bfcd2d82311e308c7a6c26b1882fd61b8a088be2b6aefd854c56a137363b316"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T15:36:41.348Z",
+      "by": "user",
+      "verification": "al_4 go-ahead; UI copy per surfaces i_1a, memory per coordinator i_12",
+      "mode": "doc-only",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/sign-in",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "5eefd881e534d2f2b576efb0f04a300f3e7b438cc7ca063c84919342cb076d72",
+          "textSha256": "96ccb25592afa5a22db659c63f01867ce19e46e13758b59267ad52822e2543fa"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T15:36:44.440Z",
+      "by": "user",
+      "verification": "al_4 go-ahead; UI copy per surfaces i_1a, memory per coordinator i_12",
+      "mode": "doc-only",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/lifetime",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "78fa2297f8e1ae20b3bde05eb56d7f850a407925f5ffa07f69ec9c99ba067cde",
+          "textSha256": "27d7a23cebd458dd73d8b1529079f5b98ea3b9cafa53aa73811c83753d848d91"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T15:36:47.584Z",
+      "by": "user",
+      "verification": "al_4 go-ahead; UI copy per surfaces i_1a, memory per coordinator i_12",
+      "mode": "doc-only",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/no-background-jobs",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "78fa2297f8e1ae20b3bde05eb56d7f850a407925f5ffa07f69ec9c99ba067cde",
+          "textSha256": "dd6ff05370bbbd35794b181700cc85f66e44262bd3578a02d32480eb878b4ef7"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T15:36:50.639Z",
+      "by": "user",
+      "verification": "al_4 go-ahead; UI copy per surfaces i_1a, memory per coordinator i_12",
+      "mode": "doc-only",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/usage",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "629a3e5a60557fe9b4f44cc913e667a6e0a8c050fbc4e7de850ae63e0bed1082",
+          "textSha256": "b319c26ca9fe28c1b5db3e5767eec8f497a73cebdd6606c2ef5e7b64a6360de3"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:01:32.088Z",
+      "by": "coordinator",
+      "verification": "coordinator live check on real agy 1.5.25 (shared/agyx/live/live-check.out, live-check2.out), driving Sova's bridge directly: Gemini 4 Neon answered and called Sova's sova_echo through the relay; result returned as the call's reply. Stand-in: bridge.integration + chat.integration tests (link/tests).",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/continuous-run",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "4d17937fb7cb04ae5c6eff27c273d8616656bf565b83bbb3096afc0ed658722c",
+          "textSha256": "ab406d8da39631303bc63fa158f5e082ba081b2e57af618122e9143eba8b7030"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:01:33.768Z",
+      "by": "coordinator",
+      "verification": "coordinator live check on real agy 1.5.25 (shared/agyx/live/live-check.out, live-check2.out), driving Sova's bridge directly: under Sova's agent (tools: []) the remaining built-ins manage_task and list_resources were denied by Sova's pre-tool hook before running and recorded as refused. Stand-in: profile.integration (wrong --agent name: hook refuses read/write/run/search/subagent/edit), bridge.integration (refuses without Sova's agent).",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/built-ins-off",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "a6dd4af0d188361155c81a6d11e23810b02ff10f346110b32bf5dac69b72f5b3",
+          "textSha256": "db2546448867c1e233a75717e7b94e5849b574ca0d3c8583d3d0bba2872ccf35"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:01:35.545Z",
+      "by": "coordinator",
+      "verification": "coordinator live check on real agy 1.5.25 (shared/agyx/live/live-check.out, live-check2.out), driving Sova's bridge directly: probe found the user's normal sign-in from Sova's own --gemini-dir (signed in, plan Google AI Pro), clientInfo sova. Stand-in/unit: hard-lines.test.ts, launch.test.ts, launch.integration.test.ts, status.test.ts, antigravity-account.test.ts.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/sign-in",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "2a9bd3a07383c497d9db8cb96707b7ba15300c6315e4177cf78c7ebf43dee159",
+          "textSha256": "1bec8bbbd98e7e4c84b080c011378b41c8d93acfaca65823a9e3fd6e1b246302"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:01:37.682Z",
+      "by": "coordinator",
+      "verification": "coordinator live check on real agy 1.5.25 (shared/agyx/live/live-check.out, live-check2.out), driving Sova's bridge directly: a fresh bridge resumed the same agy conversation via session/load, set model + effort again and recalled 'echo: LIVE-7'. Stand-in: bridge.integration (reopen, refuses diverged/other-model history); message-actions.test.ts (Rewind/Regenerate/Fork hidden). Not verified: browser rendering of the hidden/disabled controls.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/lifetime",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "eeb528e42a5f91a993fee835f237ba1f120c31ecc6fc7c2fdcb6a7c17441b375",
+          "textSha256": "b655b8298b59e9a517b29d8251762c2b6c9bccc27a954d0c889d3e303d0ca7bb"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:02:06.161Z",
+      "by": "coordinator",
+      "verification": "coordinator live check on real agy 1.5.25 (shared/agyx/live/live-check*.out), Sova's bridge driven directly: Gemini 4 Neon answered and called Sova's sova_echo through the relay; result only as the call's reply. Stand-in: bridge.integration + chat.integration tests.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/continuous-run",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "471ce3063b7e4547340c042ae504da3286168de07f42ea28d2ca77faa8aab7c4",
+          "textSha256": "ab406d8da39631303bc63fa158f5e082ba081b2e57af618122e9143eba8b7030"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:02:07.728Z",
+      "by": "coordinator",
+      "verification": "coordinator live check on real agy 1.5.25 (shared/agyx/live/live-check*.out), Sova's bridge driven directly: manage_task and list_resources (left under tools: []) denied by Sova's pre-tool hook before running, recorded as refused. Stand-in: profile.integration (wrong --agent: hook refuses), bridge.integration (refuses without Sova's agent).",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/built-ins-off",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "bcc52e54bf74edac2c61c6312b5db541d6027de42fbc22ae67c4870a4290c846",
+          "textSha256": "db2546448867c1e233a75717e7b94e5849b574ca0d3c8583d3d0bba2872ccf35"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:02:09.424Z",
+      "by": "coordinator",
+      "verification": "coordinator live check on real agy 1.5.25 (shared/agyx/live/live-check*.out), Sova's bridge driven directly: normal sign-in found from Sova's own --gemini-dir (signed in, Google AI Pro), clientInfo sova. Unit/stand-in: hard-lines, launch, launch.integration, status, antigravity-account tests.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/sign-in",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "34bc844d0991ced29295301338b3fbbbec6b122b1a4d106a55c4d812c4aade9a",
+          "textSha256": "1bec8bbbd98e7e4c84b080c011378b41c8d93acfaca65823a9e3fd6e1b246302"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:02:11.395Z",
+      "by": "coordinator",
+      "verification": "coordinator live check on real agy 1.5.25 (shared/agyx/live/live-check*.out), Sova's bridge driven directly: a fresh bridge resumed the same conversation via session/load, re-set model + effort, recalled 'echo: LIVE-7'. Stand-in: bridge.integration (reopen, refusals); message-actions.test. Browser rendering not verified.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/lifetime",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "ae9174a0093a8e771a03e48579b9c4afe5134e4964d7d1a31fee022a436c0c16",
+          "textSha256": "b655b8298b59e9a517b29d8251762c2b6c9bccc27a954d0c889d3e303d0ca7bb"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:30:48.259Z",
+      "by": "spec-writer",
+      "verification": "Surface: children each verified below; code read at 5fa72de44 (shared/antigravity.ts, server/antigravity/*, server/harness/pi/antigravity.ts).",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app/antigravity-provider",
+          "kind": "surface",
+          "deleted": false,
+          "recordSha": "44f1fc30c640e6f2d441aa446e123b9f54c44ea0e46d26895e57f82582c34f09",
+          "textSha256": "8c139c289de6c1b5f428b1740f3129cad5bd4f4abcd64d3ae4a12839904d5d95"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:30:53.912Z",
+      "by": "surfaces",
+      "verification": "web-settings.test (switch off by default, saved), models.test (antigravity-cli listed only with the switch); ChatView/antigravity-switch composer reasons. Browser rendering not verified.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/switch",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "c64114347fda7dafdee70e0d326933f65d256e225d1932aee89ab97880bf5731",
+          "textSha256": "85f03ec3e91f61b81f8569e14d46fbedd7d0fafd1c0031e59e4be4ef6fc60e4e"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:30:59.877Z",
+      "by": "coordinator",
+      "verification": "live: real agy 1.5.25 via Sova's bridge (shared/agyx/live/live-check*.out): Neon answered, sova_echo via relay, result only as the call's reply; 119,455-char append, Stop, image, steer followed. Stand-in: bridge.integration, chat.integration, contract P54.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/continuous-run",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "471ce3063b7e4547340c042ae504da3286168de07f42ea28d2ca77faa8aab7c4",
+          "textSha256": "ab406d8da39631303bc63fa158f5e082ba081b2e57af618122e9143eba8b7030"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:31:06.926Z",
+      "by": "coordinator",
+      "verification": "live: real agy 1.5.25 via Sova's bridge (shared/agyx/live/live-check*.out): manage_task, list_resources denied by Sova's pre-tool hook before running, recorded refused. Stand-in: hook.integration (fails closed), profile.integration, bridge.integration (no Sova agent: refused).",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/built-ins-off",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "1557989cc9ffcda1d7e074808fccb2afee0321699a5210bf5d87a0da8ceceee5",
+          "textSha256": "80f03f2dcf1d749bc161249301100f489505fc2b352b7a86f3aa846825c90833"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:31:12.816Z",
+      "by": "link",
+      "verification": "Stand-in: profile.integration + launch.integration (own --gemini-dir, lazy mcp_config, per-copy on-disk TMPDIR removed). Live: sign-in found from Sova's folder. Not verified: day-long timeout (600 s proven).",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/settings-folder",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "41bf1128d6e91845e0f8baedc51f73516ffc87e2634c2d495ad31128022da214",
+          "textSha256": "f1178a554d652318fd370876373e5588c9c252dfb3c957792699c543f165fce0"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:31:18.874Z",
+      "by": "coordinator",
+      "verification": "live: real agy 1.5.25 via Sova's bridge (shared/agyx/live/live-check*.out): signed in (Google AI Pro) found from Sova's folder, clientInfo sova. Unit: hard-lines (no Google host, no keyring/token files), launch (env strip), status, antigravity-account, settings-nav tests.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/sign-in",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "34bc844d0991ced29295301338b3fbbbec6b122b1a4d106a55c4d812c4aade9a",
+          "textSha256": "6048a70021f19f928f61a4991764fabe90fedbe8c8323152e1711e12193ac6d0"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:31:25.129Z",
+      "by": "tests",
+      "verification": "models.test (google-antigravity/google-gemini-cli never listed, any case), shared/antigravity.test; findModel refusal in session.ts read (RETIRED_GOOGLE_REFUSAL).",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/old-names",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "357ca367dbc46a22cc9e9415461766f5d8ea8ffc565fe3650bdd5aaf7de427f7",
+          "textSha256": "e295ae6e2ce9bf14b96667f102abf1ce2a67bd707bc89697839314b21348a2c2"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:31:30.537Z",
+      "by": "link",
+      "verification": "live: real agy 1.5.25 via Sova's bridge (shared/agyx/live/live-check*.out): probe with no prompt listed 8 models (efforts per model, orchestrators none). Unit: same-id.test, cost-history.test, design setup.test (bare id never picks Antigravity).",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/catalog",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "6f5f5bfe6563766af83967bb2074b55dbe188147f7a6b37f0bf4351c2321d6ba",
+          "textSha256": "0532c2ec705392e6c4416f22afa6e972aec30e02b048df568a831bd81e2f31f7"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:31:36.161Z",
+      "by": "link",
+      "verification": "Stand-in: bridge.integration (agy killed mid-turn: error shown, no retry, no replay to a new conversation); contract.test P54 canary (pi auto-retry off for antigravity-cli).",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/no-retry",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "ae94d5813d7b3531d2f712becbf3f2547586674f644b53941993c66f62a8d2f4",
+          "textSha256": "7ff6d1d693beddf2485e3e76fb0de0d23cc43d83762caf82f7e99d003748a4ec"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:31:40.206Z",
+      "by": "coordinator",
+      "verification": "live: real agy 1.5.25 via Sova's bridge (shared/agyx/live/live-check*.out): fresh bridge resumed same conversation via session/load, model+effort re-set. Stand-in: bridge.integration (refusals); session-fork-routes.test (400), message-actions.test. Browser rendering not verified.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/lifetime",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "946be28bc0c375b219bd79c817d1e5e6d2f94fe9f9f2ea54a7ec5dc78a99e06c",
+          "textSha256": "efe488ca0d5355169f609dcef26ff6ee985f4bb8e743a576f5da628f2f643d33"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:31:42.013Z",
+      "by": "surfaces",
+      "verification": "tool-budget.test (warning computed from eager tools; none on lazy route), tool-budget.integration (first reply opens 'Sova: …' once, not on a picked-up one; stand-in agy). Live lazy check i_q: 62 tools, no cut.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/tool-budget",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "956abac2bab68b010dc6ad2d26ab05597e6eeb555f901a13a312406c54594117",
+          "textSha256": "c33d0d357c00daf8f7c9fe80d99a986095a5820d55560a8e57c02af75618e255"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:31:43.926Z",
+      "by": "spec-writer",
+      "verification": "Read: piModels (subagents/models.ts) lists antigravity-cli with the switch, no copy limit; launch.integration (two copies, own TMPDIRs). Not verified: a live worker/team member on real agy.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/workers",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "f1d6d74e9ed175e9232b47933f7f7eb18a60b3174fc6a59028f548b338367e97",
+          "textSha256": "7e4068d14207a78aa682fc79aa8c5f1cb0c578fc0efe6659862c13cf5cc9d8b4"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:31:45.796Z",
+      "by": "tests",
+      "verification": "shared/antigravity.test, decide-settings.test, memory/settings.test, topic-outline-settings.test, no-overseer.test: pickers drop and saves refuse Antigravity models; provider refuses one-shots (bridge.integration).",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/no-background-jobs",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "9cbb63fef490fed1b2110a1d95b5b560c9bd6a0005047b99070dc016e24a7757",
+          "textSha256": "dd6ff05370bbbd35794b181700cc85f66e44262bd3578a02d32480eb878b4ef7"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:31:47.629Z",
+      "by": "surfaces",
+      "verification": "status.test (20-min poller only while on, at Check Again), shared/antigravity.test (parseAgyUsage on the real envelope), antigravity-account.test. Browser rendering not verified.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/usage",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "903ea1cb0ff731602134c5fca5b76d13953702c0d54c99b3f75d540d3d36e52e",
+          "textSha256": "b319c26ca9fe28c1b5db3e5767eec8f497a73cebdd6606c2ef5e7b64a6360de3"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:31:49.805Z",
+      "by": "surfaces",
+      "verification": "web-settings.test: EXPERIMENTAL_KEYS = [antigravity], off unless stored true.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.claude-code-provider/always-on",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "3126ba2a12db4285f12d7731cd0208e66ec8af09fc09abe5d785cc21e747e969",
+          "textSha256": "c6719a1d11767662f593b71c13e3a79a7bed0d1d6c1da67344f69655692668da"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:31:51.667Z",
+      "by": "surfaces",
+      "verification": "settings-nav.test (antigravity tab + hash only while the switch is on). Browser rendering not verified.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.provider-keys/tabs",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "7da8293051464f92b3fa7850e6cb124840fde35b423f6e6a278c879c6df91c28",
+          "textSha256": "70c027b1fd733abddf447da5a170234269913c6dfa2e0ce820fe8adfc6d31422"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:31:53.444Z",
+      "by": "tests",
+      "verification": "run-tests.mjs puts the stand-in agy beside the stand-in claude at PATH's head; launch.integration resolves the stand-in.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.server-runtime/test-env",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "ee4f6203686576dbdfd4c9b8862906fd1799a7ec45fef73a25268f754aa2eeeb",
+          "textSha256": "aba4e8c672f73fe8775173cf1037feda50c09303c3dce01847be40e94896e3ab"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:31:55.299Z",
+      "by": "tests",
+      "verification": "run-tests.mjs writes scripts/fake-agy.mjs as agy first on every test PATH; launch.integration.test asserts agy from PATH is the stand-in.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.server-runtime/test-tiers",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "128d13a4510d81de422f3a5b098391a8a466e6e277fa0e11291ddcc1f4f6b168",
+          "textSha256": "c71eef6df7ac710dc3ad978443f5784ceb5d28a8a56890d10398d507e5208563"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:31:57.182Z",
+      "by": "tests",
+      "verification": "decide-settings.test: a fallback on an Antigravity model is refused; suggestions never list one.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.settings-dialog/decisions",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "c3a9bfb9c2cdb081a8b53a943479ada269b96421fbc3185a9290ac4264e50d1f",
+          "textSha256": "a5fb4a0e400e9d4f5786917513bb9d251caee66a6fce760e85cf05947c68df14"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:31:59.119Z",
+      "by": "tests",
+      "verification": "memory/settings.test + no-overseer.test: Overseer and project overseer refuse an Antigravity model with the quoted sentence.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.settings-dialog/overseer",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "2571a83bbea75acb2b1c30f28c66aec3bdb0d1d5ef676758d17a3fde41ee6d09",
+          "textSha256": "5cf5e20538a60d78c905d061db746921849b7b192cd1fe1e124c25c8252f7b66"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:32:00.994Z",
+      "by": "tests",
+      "verification": "topic-outline-settings.test (summarizer refuses Antigravity), session titles save refused (app.ts titleModelProblem); pickers filter via forBackgroundJobs.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.settings-dialog/summaries",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "dfa30ca8fe439817d463fa97f6dae62b96ff99bb4efcd2b62aef7252f7c98900",
+          "textSha256": "09f98e9635472d8f9698dc1122d1bf2a5ddac295c9c630a5a0bbea053d684d91"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:32:02.880Z",
+      "by": "surfaces",
+      "verification": "server/design/setup.test (19 pass): bare id never picks an Antigravity model; only-Antigravity bare id refused with the quoted sentence.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§chat.design-mode/model-picker",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "f4226177184009346b7a15aff783a1c96178f096f55c39151162f5af5b4b6059",
+          "textSha256": "a8bc3469c4b075e3c89993b61d105e0c419148260ea9d707710cf29bf8802fb0"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:32:04.740Z",
+      "by": "link",
+      "verification": "shared/design.ts NO_TOOL_STREAM_PROVIDERS includes antigravity-cli; live: tool_call arguments arrive whole (agy-experiments G).",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§chat.design-mode/reply-route",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "45cd0e660f1749e8e69224aa52c876adfd5611e85be8a8ef0eecb89732c6f3af",
+          "textSha256": "0c5637d77353ad733b30d52e89802134ab74b44214fd1328cb6901bd09977dd5"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:32:06.530Z",
+      "by": "tests",
+      "verification": "memory/settings.test: Antigravity summarizer refused; ModeMenu memory row disabled with reason (read). Browser rendering not verified.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§chat.memory/settings",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "33c6bfa97c947089bfcff9eccd84da9b8f9a14acb30927a3985a624af4ca094a",
+          "textSha256": "7949416117821ffec7bb72493177f675185dcb003266d33500186fdefe96e3e4"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:32:08.228Z",
+      "by": "surfaces",
+      "verification": "ModelMenu.tsx blocked banner read; canSwitchModel rules in shared/antigravity.ts tested (shared/antigravity.test). Browser rendering not verified.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§chat.model-menu/states",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "fa0b296d40c90e24a98aedd68859456e9cf881df02257cf183cd36671f1f9145",
+          "textSha256": "678d5afebd8762c9ad340081a6b46eb3f96d7f9ec9f5f9137048f20c2f150d92"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:32:13.360Z",
+      "by": "surfaces",
+      "verification": "message-actions.test (no Fork in Antigravity chats), session-fork-routes.test (400 refusal before writing).",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§chat.session-fork/from-reply",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "830a433c53c82a9ccf82a74ef863c532781b91e6dc735f08cecac2ce9bb497bd",
+          "textSha256": "81eab48f727a234fee010a1884ffdb51cf9d510446bb503162c5d7a5b95bd1d9"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:32:19.781Z",
+      "by": "surfaces",
+      "verification": "src/lib/inputs.ts RewindBlock 'not-offered' with the quoted reason (read); server refuses rewind in chat-manager.ts. Browser rendering not verified.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§chat.timeline/rewind",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "7b95f7e54c81f52e4050744abb4a13b59286314323ee0b7401af85f7f1ed20e3",
+          "textSha256": "161107f55143ba49922df2405be200c422abac2deaf39549ca735780c12dcbba"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:32:26.369Z",
+      "by": "surfaces",
+      "verification": "message-actions.test (30 pass): Rewind, Regenerate and Fork left out of the strip in Antigravity chats.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§chat.transcript/message-actions",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "424ae9a89d645a6dcea5a15975b7f94e0cf2f3c283d407cc24bd207cbf5dc245",
+          "textSha256": "a6052ea70c506a847a70b803f11533d498305800046545948952373fd364a545"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:32:32.264Z",
+      "by": "surfaces",
+      "verification": "Copy matches src/lib/experimental-draft.ts ANTIGRAVITY_HINT / ANTIGRAVITY_RISK.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§design.copy-deck/settings-experimental",
+          "kind": "note",
+          "deleted": false,
+          "recordSha": "8dd3c8bf12bbb997a5df1ffca1ab1efed1a620ed6a3aa09776ba0609d1cafe30",
+          "textSha256": "79a82d25ce45ec30ab7f75d3796b55876828127d8ff3d6d1c00cce4909b43827"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:32:56.026Z",
+      "by": "spec-writer",
+      "verification": "Surface: children each verified below; code read at 5fa72de44 (shared/antigravity.ts, server/antigravity/*, server/harness/pi/antigravity.ts).",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app/antigravity-provider",
+          "kind": "surface",
+          "deleted": false,
+          "recordSha": "44f1fc30c640e6f2d441aa446e123b9f54c44ea0e46d26895e57f82582c34f09",
+          "textSha256": "8c139c289de6c1b5f428b1740f3129cad5bd4f4abcd64d3ae4a12839904d5d95"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:33:13.778Z",
+      "by": "surfaces",
+      "verification": "web-settings.test (switch off by default, saved), models.test (antigravity-cli listed only with the switch); ChatView/antigravity-switch composer reasons. Browser rendering not verified.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/switch",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "c64114347fda7dafdee70e0d326933f65d256e225d1932aee89ab97880bf5731",
+          "textSha256": "85f03ec3e91f61b81f8569e14d46fbedd7d0fafd1c0031e59e4be4ef6fc60e4e"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:33:21.068Z",
+      "by": "coordinator",
+      "verification": "live: real agy 1.5.25 via Sova's bridge (shared/agyx/live/live-check*.out): Neon answered, sova_echo via relay, result only as the call's reply; 119,455-char append, Stop, image, steer followed. Stand-in: bridge.integration, chat.integration, contract P54.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/continuous-run",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "471ce3063b7e4547340c042ae504da3286168de07f42ea28d2ca77faa8aab7c4",
+          "textSha256": "ab406d8da39631303bc63fa158f5e082ba081b2e57af618122e9143eba8b7030"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:33:27.677Z",
+      "by": "coordinator",
+      "verification": "live: real agy 1.5.25 via Sova's bridge (shared/agyx/live/live-check*.out): manage_task, list_resources denied by Sova's pre-tool hook before running, recorded refused. Stand-in: hook.integration (fails closed), profile.integration, bridge.integration (no Sova agent: refused).",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/built-ins-off",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "1557989cc9ffcda1d7e074808fccb2afee0321699a5210bf5d87a0da8ceceee5",
+          "textSha256": "80f03f2dcf1d749bc161249301100f489505fc2b352b7a86f3aa846825c90833"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:33:33.491Z",
+      "by": "link",
+      "verification": "Stand-in: profile.integration + launch.integration (own --gemini-dir, lazy mcp_config, per-copy on-disk TMPDIR removed). Live: sign-in found from Sova's folder. Not verified: day-long timeout (600 s proven).",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/settings-folder",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "41bf1128d6e91845e0f8baedc51f73516ffc87e2634c2d495ad31128022da214",
+          "textSha256": "f1178a554d652318fd370876373e5588c9c252dfb3c957792699c543f165fce0"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:33:40.946Z",
+      "by": "coordinator",
+      "verification": "live: real agy 1.5.25 via Sova's bridge (shared/agyx/live/live-check*.out): signed in (Google AI Pro) found from Sova's folder, clientInfo sova. Unit: hard-lines (no Google host, no keyring/token files), launch (env strip), status, antigravity-account, settings-nav tests.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/sign-in",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "34bc844d0991ced29295301338b3fbbbec6b122b1a4d106a55c4d812c4aade9a",
+          "textSha256": "6048a70021f19f928f61a4991764fabe90fedbe8c8323152e1711e12193ac6d0"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:33:49.383Z",
+      "by": "tests",
+      "verification": "agent_models (subagents/models.ts piModels) drops them too; models.test (google-antigravity/google-gemini-cli never listed, any case), shared/antigravity.test; findModel refusal in session.ts read (RETIRED_GOOGLE_REFUSAL).",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/old-names",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "e57ad8a39547013c0843032fa4fd8c6da59d404ff3d5b4d803415520b0d175aa",
+          "textSha256": "e295ae6e2ce9bf14b96667f102abf1ce2a67bd707bc89697839314b21348a2c2"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:33:55.968Z",
+      "by": "link",
+      "verification": "live: real agy 1.5.25 via Sova's bridge (shared/agyx/live/live-check*.out): probe with no prompt listed 8 models (efforts per model, orchestrators none). Unit: same-id.test, cost-history.test, design setup.test (bare id never picks Antigravity).",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/catalog",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "6f5f5bfe6563766af83967bb2074b55dbe188147f7a6b37f0bf4351c2321d6ba",
+          "textSha256": "0532c2ec705392e6c4416f22afa6e972aec30e02b048df568a831bd81e2f31f7"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:34:02.080Z",
+      "by": "link",
+      "verification": "Stand-in: bridge.integration (agy killed mid-turn: error shown, no retry, no replay to a new conversation); contract.test P54 canary (pi auto-retry off for antigravity-cli).",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/no-retry",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "ae94d5813d7b3531d2f712becbf3f2547586674f644b53941993c66f62a8d2f4",
+          "textSha256": "7ff6d1d693beddf2485e3e76fb0de0d23cc43d83762caf82f7e99d003748a4ec"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:34:08.638Z",
+      "by": "coordinator",
+      "verification": "live: real agy 1.5.25 via Sova's bridge (shared/agyx/live/live-check*.out): fresh bridge resumed same conversation via session/load, model+effort re-set. Stand-in: bridge.integration (refusals); session-fork-routes.test (400), message-actions.test. Browser rendering not verified.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/lifetime",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "946be28bc0c375b219bd79c817d1e5e6d2f94fe9f9f2ea54a7ec5dc78a99e06c",
+          "textSha256": "efe488ca0d5355169f609dcef26ff6ee985f4bb8e743a576f5da628f2f643d33"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:34:14.829Z",
+      "by": "surfaces",
+      "verification": "tool-budget.test (warning computed from eager tools; none on lazy route), tool-budget.integration (first reply opens 'Sova: …' once, not on a picked-up one; stand-in agy). Live lazy check i_q: 62 tools, no cut.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/tool-budget",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "956abac2bab68b010dc6ad2d26ab05597e6eeb555f901a13a312406c54594117",
+          "textSha256": "c33d0d357c00daf8f7c9fe80d99a986095a5820d55560a8e57c02af75618e255"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:34:20.789Z",
+      "by": "spec-writer",
+      "verification": "Read: agent_models (subagents/models.ts piModels) lists every registered model, antigravity-cli only while the switch is on; no copy limit; launch.integration (two copies, own TMPDIRs). Not verified: a live worker/team member on real agy.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/workers",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "f1d6d74e9ed175e9232b47933f7f7eb18a60b3174fc6a59028f548b338367e97",
+          "textSha256": "7e4068d14207a78aa682fc79aa8c5f1cb0c578fc0efe6659862c13cf5cc9d8b4"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:34:26.330Z",
+      "by": "tests",
+      "verification": "shared/antigravity.test, decide-settings.test, memory/settings.test, topic-outline-settings.test, no-overseer.test: pickers drop and saves refuse Antigravity models; provider refuses one-shots (bridge.integration).",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/no-background-jobs",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "9cbb63fef490fed1b2110a1d95b5b560c9bd6a0005047b99070dc016e24a7757",
+          "textSha256": "dd6ff05370bbbd35794b181700cc85f66e44262bd3578a02d32480eb878b4ef7"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:34:32.671Z",
+      "by": "surfaces",
+      "verification": "status.test (20-min poller only while on, at Check Again), shared/antigravity.test (parseAgyUsage on the real envelope), antigravity-account.test. Browser rendering not verified.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/usage",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "903ea1cb0ff731602134c5fca5b76d13953702c0d54c99b3f75d540d3d36e52e",
+          "textSha256": "b319c26ca9fe28c1b5db3e5767eec8f497a73cebdd6606c2ef5e7b64a6360de3"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:34:37.799Z",
+      "by": "surfaces",
+      "verification": "web-settings.test: EXPERIMENTAL_KEYS = [antigravity], off unless stored true.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.claude-code-provider/always-on",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "3126ba2a12db4285f12d7731cd0208e66ec8af09fc09abe5d785cc21e747e969",
+          "textSha256": "c6719a1d11767662f593b71c13e3a79a7bed0d1d6c1da67344f69655692668da"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:34:44.257Z",
+      "by": "surfaces",
+      "verification": "settings-nav.test (antigravity tab + hash only while the switch is on). Browser rendering not verified.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.provider-keys/tabs",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "7da8293051464f92b3fa7850e6cb124840fde35b423f6e6a278c879c6df91c28",
+          "textSha256": "70c027b1fd733abddf447da5a170234269913c6dfa2e0ce820fe8adfc6d31422"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:34:50.109Z",
+      "by": "tests",
+      "verification": "run-tests.mjs puts the stand-in agy beside the stand-in claude at PATH's head; launch.integration resolves the stand-in.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.server-runtime/test-env",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "ee4f6203686576dbdfd4c9b8862906fd1799a7ec45fef73a25268f754aa2eeeb",
+          "textSha256": "aba4e8c672f73fe8775173cf1037feda50c09303c3dce01847be40e94896e3ab"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:34:56.282Z",
+      "by": "tests",
+      "verification": "run-tests.mjs writes scripts/fake-agy.mjs as agy first on every test PATH; launch.integration.test asserts agy from PATH is the stand-in.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.server-runtime/test-tiers",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "128d13a4510d81de422f3a5b098391a8a466e6e277fa0e11291ddcc1f4f6b168",
+          "textSha256": "c71eef6df7ac710dc3ad978443f5784ceb5d28a8a56890d10398d507e5208563"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:35:02.135Z",
+      "by": "tests",
+      "verification": "decide-settings.test: a fallback on an Antigravity model is refused; suggestions never list one.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.settings-dialog/decisions",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "c3a9bfb9c2cdb081a8b53a943479ada269b96421fbc3185a9290ac4264e50d1f",
+          "textSha256": "a5fb4a0e400e9d4f5786917513bb9d251caee66a6fce760e85cf05947c68df14"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:35:07.952Z",
+      "by": "tests",
+      "verification": "memory/settings.test + no-overseer.test: Overseer and project overseer refuse an Antigravity model with the quoted sentence.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.settings-dialog/overseer",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "2571a83bbea75acb2b1c30f28c66aec3bdb0d1d5ef676758d17a3fde41ee6d09",
+          "textSha256": "5cf5e20538a60d78c905d061db746921849b7b192cd1fe1e124c25c8252f7b66"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:35:12.053Z",
+      "by": "tests",
+      "verification": "topic-outline-settings.test (summarizer refuses Antigravity), session titles save refused (app.ts titleModelProblem); pickers filter via forBackgroundJobs.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.settings-dialog/summaries",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "dfa30ca8fe439817d463fa97f6dae62b96ff99bb4efcd2b62aef7252f7c98900",
+          "textSha256": "09f98e9635472d8f9698dc1122d1bf2a5ddac295c9c630a5a0bbea053d684d91"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:35:14.275Z",
+      "by": "surfaces",
+      "verification": "server/design/setup.test (19 pass): bare id never picks an Antigravity model; only-Antigravity bare id refused with the quoted sentence.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§chat.design-mode/model-picker",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "f4226177184009346b7a15aff783a1c96178f096f55c39151162f5af5b4b6059",
+          "textSha256": "a8bc3469c4b075e3c89993b61d105e0c419148260ea9d707710cf29bf8802fb0"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:35:16.593Z",
+      "by": "link",
+      "verification": "shared/design.ts NO_TOOL_STREAM_PROVIDERS includes antigravity-cli; live: tool_call arguments arrive whole (agy-experiments G).",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§chat.design-mode/reply-route",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "45cd0e660f1749e8e69224aa52c876adfd5611e85be8a8ef0eecb89732c6f3af",
+          "textSha256": "0c5637d77353ad733b30d52e89802134ab74b44214fd1328cb6901bd09977dd5"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:35:19.001Z",
+      "by": "tests",
+      "verification": "memory/settings.test: Antigravity summarizer refused; ModeMenu memory row disabled with reason (read). Browser rendering not verified.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§chat.memory/settings",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "33c6bfa97c947089bfcff9eccd84da9b8f9a14acb30927a3985a624af4ca094a",
+          "textSha256": "7949416117821ffec7bb72493177f675185dcb003266d33500186fdefe96e3e4"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:35:21.549Z",
+      "by": "surfaces",
+      "verification": "ModelMenu.tsx blocked banner read; canSwitchModel rules in shared/antigravity.ts tested (shared/antigravity.test). Browser rendering not verified.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§chat.model-menu/states",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "fa0b296d40c90e24a98aedd68859456e9cf881df02257cf183cd36671f1f9145",
+          "textSha256": "678d5afebd8762c9ad340081a6b46eb3f96d7f9ec9f5f9137048f20c2f150d92"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:35:23.965Z",
+      "by": "surfaces",
+      "verification": "message-actions.test (no Fork in Antigravity chats), session-fork-routes.test (400 refusal before writing).",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§chat.session-fork/from-reply",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "830a433c53c82a9ccf82a74ef863c532781b91e6dc735f08cecac2ce9bb497bd",
+          "textSha256": "81eab48f727a234fee010a1884ffdb51cf9d510446bb503162c5d7a5b95bd1d9"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:35:26.109Z",
+      "by": "surfaces",
+      "verification": "src/lib/inputs.ts RewindBlock 'not-offered' with the quoted reason (read); server refuses rewind in chat-manager.ts. Browser rendering not verified.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§chat.timeline/rewind",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "7b95f7e54c81f52e4050744abb4a13b59286314323ee0b7401af85f7f1ed20e3",
+          "textSha256": "161107f55143ba49922df2405be200c422abac2deaf39549ca735780c12dcbba"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:35:28.431Z",
+      "by": "surfaces",
+      "verification": "message-actions.test (30 pass): Rewind, Regenerate and Fork left out of the strip in Antigravity chats.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§chat.transcript/message-actions",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "424ae9a89d645a6dcea5a15975b7f94e0cf2f3c283d407cc24bd207cbf5dc245",
+          "textSha256": "a6052ea70c506a847a70b803f11533d498305800046545948952373fd364a545"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:35:30.528Z",
+      "by": "surfaces",
+      "verification": "Copy matches src/lib/experimental-draft.ts ANTIGRAVITY_HINT / ANTIGRAVITY_RISK.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§design.copy-deck/settings-experimental",
+          "kind": "note",
+          "deleted": false,
+          "recordSha": "8dd3c8bf12bbb997a5df1ffca1ab1efed1a620ed6a3aa09776ba0609d1cafe30",
+          "textSha256": "79a82d25ce45ec30ab7f75d3796b55876828127d8ff3d6d1c00cce4909b43827"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:35:52.650Z",
+      "by": "spec-writer",
+      "verification": "Surface: children each verified below; code read at 5fa72de44 (shared/antigravity.ts, server/antigravity/*, server/harness/pi/antigravity.ts).",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app/antigravity-provider",
+          "kind": "surface",
+          "deleted": false,
+          "recordSha": "44f1fc30c640e6f2d441aa446e123b9f54c44ea0e46d26895e57f82582c34f09",
+          "textSha256": "8c139c289de6c1b5f428b1740f3129cad5bd4f4abcd64d3ae4a12839904d5d95"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:35:56.730Z",
+      "by": "surfaces",
+      "verification": "web-settings.test (switch off by default, saved), models.test (antigravity-cli listed only with the switch); ChatView/antigravity-switch composer reasons. Browser rendering not verified.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/switch",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "c64114347fda7dafdee70e0d326933f65d256e225d1932aee89ab97880bf5731",
+          "textSha256": "85f03ec3e91f61b81f8569e14d46fbedd7d0fafd1c0031e59e4be4ef6fc60e4e"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:35:59.375Z",
+      "by": "coordinator",
+      "verification": "live: real agy 1.5.25 via Sova's bridge (shared/agyx/live/live-check*.out): Neon answered, sova_echo via relay, result only as the call's reply; 119,455-char append, Stop, image, steer followed. Stand-in: bridge.integration, chat.integration, contract P54.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/continuous-run",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "471ce3063b7e4547340c042ae504da3286168de07f42ea28d2ca77faa8aab7c4",
+          "textSha256": "ab406d8da39631303bc63fa158f5e082ba081b2e57af618122e9143eba8b7030"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:36:02.056Z",
+      "by": "coordinator",
+      "verification": "live: real agy 1.5.25 via Sova's bridge (shared/agyx/live/live-check*.out): manage_task, list_resources denied by Sova's pre-tool hook before running, recorded refused. Stand-in: hook.integration (fails closed), profile.integration, bridge.integration (no Sova agent: refused).",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/built-ins-off",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "1557989cc9ffcda1d7e074808fccb2afee0321699a5210bf5d87a0da8ceceee5",
+          "textSha256": "80f03f2dcf1d749bc161249301100f489505fc2b352b7a86f3aa846825c90833"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:36:04.117Z",
+      "by": "link",
+      "verification": "Stand-in: profile.integration + launch.integration (own --gemini-dir, lazy mcp_config, per-copy on-disk TMPDIR removed). Live: sign-in found from Sova's folder. Not verified: day-long timeout (600 s proven).",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/settings-folder",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "41bf1128d6e91845e0f8baedc51f73516ffc87e2634c2d495ad31128022da214",
+          "textSha256": "f1178a554d652318fd370876373e5588c9c252dfb3c957792699c543f165fce0"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:36:06.456Z",
+      "by": "coordinator",
+      "verification": "live: real agy 1.5.25 via Sova's bridge (shared/agyx/live/live-check*.out): signed in (Google AI Pro) found from Sova's folder, clientInfo sova. Unit: hard-lines (no Google host, no keyring/token files), launch (env strip), status, antigravity-account, settings-nav tests.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/sign-in",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "34bc844d0991ced29295301338b3fbbbec6b122b1a4d106a55c4d812c4aade9a",
+          "textSha256": "6048a70021f19f928f61a4991764fabe90fedbe8c8323152e1711e12193ac6d0"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:36:08.613Z",
+      "by": "tests",
+      "verification": "agent_models (subagents/models.ts piModels) drops them too; models.test (google-antigravity/google-gemini-cli never listed, any case), shared/antigravity.test; findModel refusal in session.ts read (RETIRED_GOOGLE_REFUSAL).",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/old-names",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "e57ad8a39547013c0843032fa4fd8c6da59d404ff3d5b4d803415520b0d175aa",
+          "textSha256": "e295ae6e2ce9bf14b96667f102abf1ce2a67bd707bc89697839314b21348a2c2"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:36:10.772Z",
+      "by": "link",
+      "verification": "live: real agy 1.5.25 via Sova's bridge (shared/agyx/live/live-check*.out): probe with no prompt listed 8 models (efforts per model, orchestrators none). Unit: same-id.test, cost-history.test, design setup.test (bare id never picks Antigravity).",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/catalog",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "6f5f5bfe6563766af83967bb2074b55dbe188147f7a6b37f0bf4351c2321d6ba",
+          "textSha256": "0532c2ec705392e6c4416f22afa6e972aec30e02b048df568a831bd81e2f31f7"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:36:13.135Z",
+      "by": "link",
+      "verification": "Stand-in: bridge.integration (agy killed mid-turn: error shown, no retry, no replay to a new conversation); contract.test P54 canary (pi auto-retry off for antigravity-cli).",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/no-retry",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "ae94d5813d7b3531d2f712becbf3f2547586674f644b53941993c66f62a8d2f4",
+          "textSha256": "7ff6d1d693beddf2485e3e76fb0de0d23cc43d83762caf82f7e99d003748a4ec"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:36:15.112Z",
+      "by": "coordinator",
+      "verification": "live: real agy 1.5.25 via Sova's bridge (shared/agyx/live/live-check*.out): fresh bridge resumed same conversation via session/load, model+effort re-set. Stand-in: bridge.integration (refusals); session-fork-routes.test (400), message-actions.test. Browser rendering not verified.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/lifetime",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "946be28bc0c375b219bd79c817d1e5e6d2f94fe9f9f2ea54a7ec5dc78a99e06c",
+          "textSha256": "efe488ca0d5355169f609dcef26ff6ee985f4bb8e743a576f5da628f2f643d33"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:36:17.070Z",
+      "by": "surfaces",
+      "verification": "tool-budget.test (warning computed from eager tools; none on lazy route), tool-budget.integration (first reply opens 'Sova: …' once, not on a picked-up one; stand-in agy). Live lazy check i_q: 62 tools, no cut.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/tool-budget",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "956abac2bab68b010dc6ad2d26ab05597e6eeb555f901a13a312406c54594117",
+          "textSha256": "c33d0d357c00daf8f7c9fe80d99a986095a5820d55560a8e57c02af75618e255"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:36:18.957Z",
+      "by": "spec-writer",
+      "verification": "Read: agent_models (subagents/models.ts piModels) lists every registered model, antigravity-cli only while the switch is on; no copy limit; launch.integration (two copies, own TMPDIRs). Not verified: a live worker/team member on real agy.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/workers",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "f1d6d74e9ed175e9232b47933f7f7eb18a60b3174fc6a59028f548b338367e97",
+          "textSha256": "7e4068d14207a78aa682fc79aa8c5f1cb0c578fc0efe6659862c13cf5cc9d8b4"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:36:20.921Z",
+      "by": "tests",
+      "verification": "shared/antigravity.test, decide-settings.test, memory/settings.test, topic-outline-settings.test, no-overseer.test: pickers drop and saves refuse Antigravity models; provider refuses one-shots (bridge.integration).",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/no-background-jobs",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "9cbb63fef490fed1b2110a1d95b5b560c9bd6a0005047b99070dc016e24a7757",
+          "textSha256": "dd6ff05370bbbd35794b181700cc85f66e44262bd3578a02d32480eb878b4ef7"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:36:23.157Z",
+      "by": "surfaces",
+      "verification": "status.test (20-min poller only while on, at Check Again), shared/antigravity.test (parseAgyUsage on the real envelope), antigravity-account.test. Browser rendering not verified.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/usage",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "903ea1cb0ff731602134c5fca5b76d13953702c0d54c99b3f75d540d3d36e52e",
+          "textSha256": "b319c26ca9fe28c1b5db3e5767eec8f497a73cebdd6606c2ef5e7b64a6360de3"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:36:25.072Z",
+      "by": "surfaces",
+      "verification": "web-settings.test: EXPERIMENTAL_KEYS = [antigravity], off unless stored true.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.claude-code-provider/always-on",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "3126ba2a12db4285f12d7731cd0208e66ec8af09fc09abe5d785cc21e747e969",
+          "textSha256": "c6719a1d11767662f593b71c13e3a79a7bed0d1d6c1da67344f69655692668da"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:36:27.099Z",
+      "by": "surfaces",
+      "verification": "settings-nav.test (antigravity tab + hash only while the switch is on). Browser rendering not verified.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.provider-keys/tabs",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "7da8293051464f92b3fa7850e6cb124840fde35b423f6e6a278c879c6df91c28",
+          "textSha256": "70c027b1fd733abddf447da5a170234269913c6dfa2e0ce820fe8adfc6d31422"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:36:28.864Z",
+      "by": "tests",
+      "verification": "run-tests.mjs puts the stand-in agy beside the stand-in claude at PATH's head; launch.integration resolves the stand-in.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.server-runtime/test-env",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "ee4f6203686576dbdfd4c9b8862906fd1799a7ec45fef73a25268f754aa2eeeb",
+          "textSha256": "aba4e8c672f73fe8775173cf1037feda50c09303c3dce01847be40e94896e3ab"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:36:30.850Z",
+      "by": "tests",
+      "verification": "run-tests.mjs writes scripts/fake-agy.mjs as agy first on every test PATH; launch.integration.test asserts agy from PATH is the stand-in.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.server-runtime/test-tiers",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "128d13a4510d81de422f3a5b098391a8a466e6e277fa0e11291ddcc1f4f6b168",
+          "textSha256": "c71eef6df7ac710dc3ad978443f5784ceb5d28a8a56890d10398d507e5208563"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:36:32.825Z",
+      "by": "tests",
+      "verification": "decide-settings.test: a fallback on an Antigravity model is refused; suggestions never list one.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.settings-dialog/decisions",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "c3a9bfb9c2cdb081a8b53a943479ada269b96421fbc3185a9290ac4264e50d1f",
+          "textSha256": "a5fb4a0e400e9d4f5786917513bb9d251caee66a6fce760e85cf05947c68df14"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:36:34.747Z",
+      "by": "tests",
+      "verification": "memory/settings.test + no-overseer.test: Overseer and project overseer refuse an Antigravity model with the quoted sentence.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.settings-dialog/overseer",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "2571a83bbea75acb2b1c30f28c66aec3bdb0d1d5ef676758d17a3fde41ee6d09",
+          "textSha256": "5cf5e20538a60d78c905d061db746921849b7b192cd1fe1e124c25c8252f7b66"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:36:36.535Z",
+      "by": "tests",
+      "verification": "topic-outline-settings.test (summarizer refuses Antigravity), session titles save refused (app.ts titleModelProblem); pickers filter via forBackgroundJobs.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.settings-dialog/summaries",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "dfa30ca8fe439817d463fa97f6dae62b96ff99bb4efcd2b62aef7252f7c98900",
+          "textSha256": "09f98e9635472d8f9698dc1122d1bf2a5ddac295c9c630a5a0bbea053d684d91"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:36:38.453Z",
+      "by": "surfaces",
+      "verification": "server/design/setup.test (19 pass): bare id never picks an Antigravity model; only-Antigravity bare id refused with the quoted sentence.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§chat.design-mode/model-picker",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "f4226177184009346b7a15aff783a1c96178f096f55c39151162f5af5b4b6059",
+          "textSha256": "a8bc3469c4b075e3c89993b61d105e0c419148260ea9d707710cf29bf8802fb0"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:36:40.206Z",
+      "by": "link",
+      "verification": "shared/design.ts NO_TOOL_STREAM_PROVIDERS includes antigravity-cli; live: tool_call arguments arrive whole (agy-experiments G).",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§chat.design-mode/reply-route",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "45cd0e660f1749e8e69224aa52c876adfd5611e85be8a8ef0eecb89732c6f3af",
+          "textSha256": "0c5637d77353ad733b30d52e89802134ab74b44214fd1328cb6901bd09977dd5"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:36:41.790Z",
+      "by": "tests",
+      "verification": "memory/settings.test: Antigravity summarizer refused; ModeMenu memory row disabled with reason (read). Browser rendering not verified.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§chat.memory/settings",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "33c6bfa97c947089bfcff9eccd84da9b8f9a14acb30927a3985a624af4ca094a",
+          "textSha256": "7949416117821ffec7bb72493177f675185dcb003266d33500186fdefe96e3e4"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:36:43.613Z",
+      "by": "surfaces",
+      "verification": "ModelMenu.tsx blocked banner read; canSwitchModel rules in shared/antigravity.ts tested (shared/antigravity.test). Browser rendering not verified.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§chat.model-menu/states",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "fa0b296d40c90e24a98aedd68859456e9cf881df02257cf183cd36671f1f9145",
+          "textSha256": "678d5afebd8762c9ad340081a6b46eb3f96d7f9ec9f5f9137048f20c2f150d92"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:36:45.632Z",
+      "by": "surfaces",
+      "verification": "message-actions.test (no Fork in Antigravity chats), session-fork-routes.test (400 refusal before writing).",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§chat.session-fork/from-reply",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "830a433c53c82a9ccf82a74ef863c532781b91e6dc735f08cecac2ce9bb497bd",
+          "textSha256": "81eab48f727a234fee010a1884ffdb51cf9d510446bb503162c5d7a5b95bd1d9"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:36:47.615Z",
+      "by": "surfaces",
+      "verification": "src/lib/inputs.ts RewindBlock 'not-offered' with the quoted reason (read); server refuses rewind in chat-manager.ts. Browser rendering not verified.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§chat.timeline/rewind",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "7b95f7e54c81f52e4050744abb4a13b59286314323ee0b7401af85f7f1ed20e3",
+          "textSha256": "161107f55143ba49922df2405be200c422abac2deaf39549ca735780c12dcbba"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:36:49.773Z",
+      "by": "surfaces",
+      "verification": "message-actions.test (30 pass): Rewind, Regenerate and Fork left out of the strip in Antigravity chats.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§chat.transcript/message-actions",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "424ae9a89d645a6dcea5a15975b7f94e0cf2f3c283d407cc24bd207cbf5dc245",
+          "textSha256": "a6052ea70c506a847a70b803f11533d498305800046545948952373fd364a545"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:36:51.805Z",
+      "by": "surfaces",
+      "verification": "Copy matches src/lib/experimental-draft.ts ANTIGRAVITY_HINT / ANTIGRAVITY_RISK.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§design.copy-deck/settings-experimental",
+          "kind": "note",
+          "deleted": false,
+          "recordSha": "8dd3c8bf12bbb997a5df1ffca1ab1efed1a620ed6a3aa09776ba0609d1cafe30",
+          "textSha256": "79a82d25ce45ec30ab7f75d3796b55876828127d8ff3d6d1c00cce4909b43827"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:36:53.634Z",
+      "by": "surfaces",
+      "verification": "settings-nav.test + ProviderKeys.tsx read: Antigravity tab between OpenAI and Ollama Cloud only while the switch is on, no key controls. Browser rendering not verified.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app/provider-keys",
+          "kind": "surface",
+          "deleted": false,
+          "recordSha": "2ee0d1b238bf2d3a8562a851a401ec89ef869ac9e272dc61178354177c300a99",
+          "textSha256": "1412fdae0d7812cff4a08d11a3aec6384f8cb94bb3777ff4090bec72aa8e1dd7"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:37:33.230Z",
+      "by": "spec-writer",
+      "verification": "Surface: children each verified below; code read at 5fa72de44 (shared/antigravity.ts, server/antigravity/*, server/harness/pi/antigravity.ts).",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app/antigravity-provider",
+          "kind": "surface",
+          "deleted": false,
+          "recordSha": "44f1fc30c640e6f2d441aa446e123b9f54c44ea0e46d26895e57f82582c34f09",
+          "textSha256": "8c139c289de6c1b5f428b1740f3129cad5bd4f4abcd64d3ae4a12839904d5d95"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:37:35.012Z",
+      "by": "surfaces",
+      "verification": "web-settings.test (switch off by default, saved), models.test (antigravity-cli listed only with the switch); ChatView/antigravity-switch composer reasons. Browser rendering not verified.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/switch",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "c64114347fda7dafdee70e0d326933f65d256e225d1932aee89ab97880bf5731",
+          "textSha256": "85f03ec3e91f61b81f8569e14d46fbedd7d0fafd1c0031e59e4be4ef6fc60e4e"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:37:36.846Z",
+      "by": "coordinator",
+      "verification": "live: real agy 1.5.25 via Sova's bridge (shared/agyx/live/live-check*.out): Neon answered, sova_echo via relay, result only as the call's reply; 119,455-char append, Stop, image, steer followed. Stand-in: bridge.integration, chat.integration, contract P54.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/continuous-run",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "471ce3063b7e4547340c042ae504da3286168de07f42ea28d2ca77faa8aab7c4",
+          "textSha256": "ab406d8da39631303bc63fa158f5e082ba081b2e57af618122e9143eba8b7030"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:37:38.587Z",
+      "by": "coordinator",
+      "verification": "live: real agy 1.5.25 via Sova's bridge (shared/agyx/live/live-check*.out): manage_task, list_resources denied by Sova's pre-tool hook before running, recorded refused. Stand-in: hook.integration (fails closed), profile.integration, bridge.integration (no Sova agent: refused).",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/built-ins-off",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "1557989cc9ffcda1d7e074808fccb2afee0321699a5210bf5d87a0da8ceceee5",
+          "textSha256": "80f03f2dcf1d749bc161249301100f489505fc2b352b7a86f3aa846825c90833"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:37:40.194Z",
+      "by": "link",
+      "verification": "Stand-in: profile.integration + launch.integration (own --gemini-dir, lazy mcp_config, per-copy on-disk TMPDIR removed). Live: sign-in found from Sova's folder. Not verified: day-long timeout (600 s proven).",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/settings-folder",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "41bf1128d6e91845e0f8baedc51f73516ffc87e2634c2d495ad31128022da214",
+          "textSha256": "f1178a554d652318fd370876373e5588c9c252dfb3c957792699c543f165fce0"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:37:41.824Z",
+      "by": "coordinator",
+      "verification": "live: real agy 1.5.25 via Sova's bridge (shared/agyx/live/live-check*.out): signed in (Google AI Pro) found from Sova's folder, clientInfo sova. Unit: hard-lines (no Google host, no keyring/token files), launch (env strip), status, antigravity-account, settings-nav tests.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/sign-in",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "34bc844d0991ced29295301338b3fbbbec6b122b1a4d106a55c4d812c4aade9a",
+          "textSha256": "6048a70021f19f928f61a4991764fabe90fedbe8c8323152e1711e12193ac6d0"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:37:43.443Z",
+      "by": "tests",
+      "verification": "agent_models (subagents/models.ts piModels) drops them too; models.test (google-antigravity/google-gemini-cli never listed, any case), shared/antigravity.test; findModel refusal in session.ts read (RETIRED_GOOGLE_REFUSAL).",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/old-names",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "e57ad8a39547013c0843032fa4fd8c6da59d404ff3d5b4d803415520b0d175aa",
+          "textSha256": "e295ae6e2ce9bf14b96667f102abf1ce2a67bd707bc89697839314b21348a2c2"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:37:45.085Z",
+      "by": "link",
+      "verification": "live: real agy 1.5.25 via Sova's bridge (shared/agyx/live/live-check*.out): probe with no prompt listed 8 models (efforts per model, orchestrators none). Unit: same-id.test, cost-history.test, design setup.test (bare id never picks Antigravity).",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/catalog",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "6f5f5bfe6563766af83967bb2074b55dbe188147f7a6b37f0bf4351c2321d6ba",
+          "textSha256": "0532c2ec705392e6c4416f22afa6e972aec30e02b048df568a831bd81e2f31f7"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:37:46.797Z",
+      "by": "link",
+      "verification": "Stand-in: bridge.integration (agy killed mid-turn: error shown, no retry, no replay to a new conversation); contract.test P54 canary (pi auto-retry off for antigravity-cli).",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/no-retry",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "ae94d5813d7b3531d2f712becbf3f2547586674f644b53941993c66f62a8d2f4",
+          "textSha256": "7ff6d1d693beddf2485e3e76fb0de0d23cc43d83762caf82f7e99d003748a4ec"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:37:48.524Z",
+      "by": "coordinator",
+      "verification": "live: real agy 1.5.25 via Sova's bridge (shared/agyx/live/live-check*.out): fresh bridge resumed same conversation via session/load, model+effort re-set. Stand-in: bridge.integration (refusals); session-fork-routes.test (400), message-actions.test. Browser rendering not verified.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/lifetime",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "946be28bc0c375b219bd79c817d1e5e6d2f94fe9f9f2ea54a7ec5dc78a99e06c",
+          "textSha256": "efe488ca0d5355169f609dcef26ff6ee985f4bb8e743a576f5da628f2f643d33"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:37:50.219Z",
+      "by": "surfaces",
+      "verification": "tool-budget.test (warning computed from eager tools; none on lazy route), tool-budget.integration (first reply opens 'Sova: …' once, not on a picked-up one; stand-in agy). Live lazy check i_q: 62 tools, no cut.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/tool-budget",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "956abac2bab68b010dc6ad2d26ab05597e6eeb555f901a13a312406c54594117",
+          "textSha256": "c33d0d357c00daf8f7c9fe80d99a986095a5820d55560a8e57c02af75618e255"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:37:51.768Z",
+      "by": "spec-writer",
+      "verification": "Read: agent_models (subagents/models.ts piModels) lists every registered model, antigravity-cli only while the switch is on; no copy limit; launch.integration (two copies, own TMPDIRs). Not verified: a live worker/team member on real agy.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/workers",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "f1d6d74e9ed175e9232b47933f7f7eb18a60b3174fc6a59028f548b338367e97",
+          "textSha256": "7e4068d14207a78aa682fc79aa8c5f1cb0c578fc0efe6659862c13cf5cc9d8b4"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:37:53.444Z",
+      "by": "tests",
+      "verification": "shared/antigravity.test, decide-settings.test, memory/settings.test, topic-outline-settings.test, no-overseer.test: pickers drop and saves refuse Antigravity models; provider refuses one-shots (bridge.integration).",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/no-background-jobs",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "9cbb63fef490fed1b2110a1d95b5b560c9bd6a0005047b99070dc016e24a7757",
+          "textSha256": "dd6ff05370bbbd35794b181700cc85f66e44262bd3578a02d32480eb878b4ef7"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:37:55.195Z",
+      "by": "surfaces",
+      "verification": "status.test (20-min poller only while on, at Check Again), shared/antigravity.test (parseAgyUsage on the real envelope), antigravity-account.test. Browser rendering not verified.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/usage",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "903ea1cb0ff731602134c5fca5b76d13953702c0d54c99b3f75d540d3d36e52e",
+          "textSha256": "b319c26ca9fe28c1b5db3e5767eec8f497a73cebdd6606c2ef5e7b64a6360de3"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:37:56.857Z",
+      "by": "surfaces",
+      "verification": "web-settings.test: EXPERIMENTAL_KEYS = [antigravity], off unless stored true.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.claude-code-provider/always-on",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "3126ba2a12db4285f12d7731cd0208e66ec8af09fc09abe5d785cc21e747e969",
+          "textSha256": "c6719a1d11767662f593b71c13e3a79a7bed0d1d6c1da67344f69655692668da"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:37:58.504Z",
+      "by": "surfaces",
+      "verification": "settings-nav.test (antigravity tab + hash only while the switch is on). Browser rendering not verified.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.provider-keys/tabs",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "7da8293051464f92b3fa7850e6cb124840fde35b423f6e6a278c879c6df91c28",
+          "textSha256": "70c027b1fd733abddf447da5a170234269913c6dfa2e0ce820fe8adfc6d31422"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:38:00.187Z",
+      "by": "tests",
+      "verification": "run-tests.mjs puts the stand-in agy beside the stand-in claude at PATH's head; launch.integration resolves the stand-in.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.server-runtime/test-env",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "ee4f6203686576dbdfd4c9b8862906fd1799a7ec45fef73a25268f754aa2eeeb",
+          "textSha256": "aba4e8c672f73fe8775173cf1037feda50c09303c3dce01847be40e94896e3ab"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:38:01.710Z",
+      "by": "tests",
+      "verification": "run-tests.mjs writes scripts/fake-agy.mjs as agy first on every test PATH; launch.integration.test asserts agy from PATH is the stand-in.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.server-runtime/test-tiers",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "128d13a4510d81de422f3a5b098391a8a466e6e277fa0e11291ddcc1f4f6b168",
+          "textSha256": "c71eef6df7ac710dc3ad978443f5784ceb5d28a8a56890d10398d507e5208563"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:38:03.329Z",
+      "by": "tests",
+      "verification": "decide-settings.test: a fallback on an Antigravity model is refused; suggestions never list one.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.settings-dialog/decisions",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "c3a9bfb9c2cdb081a8b53a943479ada269b96421fbc3185a9290ac4264e50d1f",
+          "textSha256": "a5fb4a0e400e9d4f5786917513bb9d251caee66a6fce760e85cf05947c68df14"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:38:04.930Z",
+      "by": "tests",
+      "verification": "memory/settings.test + no-overseer.test: Overseer and project overseer refuse an Antigravity model with the quoted sentence.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.settings-dialog/overseer",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "2571a83bbea75acb2b1c30f28c66aec3bdb0d1d5ef676758d17a3fde41ee6d09",
+          "textSha256": "5cf5e20538a60d78c905d061db746921849b7b192cd1fe1e124c25c8252f7b66"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:38:06.488Z",
+      "by": "tests",
+      "verification": "topic-outline-settings.test (summarizer refuses Antigravity), session titles save refused (app.ts titleModelProblem); pickers filter via forBackgroundJobs.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.settings-dialog/summaries",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "dfa30ca8fe439817d463fa97f6dae62b96ff99bb4efcd2b62aef7252f7c98900",
+          "textSha256": "09f98e9635472d8f9698dc1122d1bf2a5ddac295c9c630a5a0bbea053d684d91"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:38:08.022Z",
+      "by": "surfaces",
+      "verification": "server/design/setup.test (19 pass): bare id never picks an Antigravity model; only-Antigravity bare id refused with the quoted sentence.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§chat.design-mode/model-picker",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "f4226177184009346b7a15aff783a1c96178f096f55c39151162f5af5b4b6059",
+          "textSha256": "a8bc3469c4b075e3c89993b61d105e0c419148260ea9d707710cf29bf8802fb0"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:38:09.471Z",
+      "by": "link",
+      "verification": "shared/design.ts NO_TOOL_STREAM_PROVIDERS includes antigravity-cli; live: tool_call arguments arrive whole (agy-experiments G).",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§chat.design-mode/reply-route",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "45cd0e660f1749e8e69224aa52c876adfd5611e85be8a8ef0eecb89732c6f3af",
+          "textSha256": "0c5637d77353ad733b30d52e89802134ab74b44214fd1328cb6901bd09977dd5"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:38:10.880Z",
+      "by": "tests",
+      "verification": "memory/settings.test: Antigravity summarizer refused; ModeMenu memory row disabled with reason (read). Browser rendering not verified.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§chat.memory/settings",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "33c6bfa97c947089bfcff9eccd84da9b8f9a14acb30927a3985a624af4ca094a",
+          "textSha256": "7949416117821ffec7bb72493177f675185dcb003266d33500186fdefe96e3e4"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:38:12.349Z",
+      "by": "surfaces",
+      "verification": "ModelMenu.tsx blocked banner read; canSwitchModel rules in shared/antigravity.ts tested (shared/antigravity.test). Browser rendering not verified.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§chat.model-menu/states",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "fa0b296d40c90e24a98aedd68859456e9cf881df02257cf183cd36671f1f9145",
+          "textSha256": "678d5afebd8762c9ad340081a6b46eb3f96d7f9ec9f5f9137048f20c2f150d92"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:38:13.992Z",
+      "by": "surfaces",
+      "verification": "message-actions.test (no Fork in Antigravity chats), session-fork-routes.test (400 refusal before writing).",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§chat.session-fork/from-reply",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "830a433c53c82a9ccf82a74ef863c532781b91e6dc735f08cecac2ce9bb497bd",
+          "textSha256": "81eab48f727a234fee010a1884ffdb51cf9d510446bb503162c5d7a5b95bd1d9"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:38:15.543Z",
+      "by": "surfaces",
+      "verification": "src/lib/inputs.ts RewindBlock 'not-offered' with the quoted reason (read); server refuses rewind in chat-manager.ts. Browser rendering not verified.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§chat.timeline/rewind",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "7b95f7e54c81f52e4050744abb4a13b59286314323ee0b7401af85f7f1ed20e3",
+          "textSha256": "161107f55143ba49922df2405be200c422abac2deaf39549ca735780c12dcbba"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:38:17.295Z",
+      "by": "surfaces",
+      "verification": "message-actions.test (30 pass): Rewind, Regenerate and Fork left out of the strip in Antigravity chats.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§chat.transcript/message-actions",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "424ae9a89d645a6dcea5a15975b7f94e0cf2f3c283d407cc24bd207cbf5dc245",
+          "textSha256": "a6052ea70c506a847a70b803f11533d498305800046545948952373fd364a545"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:38:18.962Z",
+      "by": "surfaces",
+      "verification": "Copy matches src/lib/experimental-draft.ts ANTIGRAVITY_HINT / ANTIGRAVITY_RISK.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§design.copy-deck/settings-experimental",
+          "kind": "note",
+          "deleted": false,
+          "recordSha": "8dd3c8bf12bbb997a5df1ffca1ab1efed1a620ed6a3aa09776ba0609d1cafe30",
+          "textSha256": "79a82d25ce45ec30ab7f75d3796b55876828127d8ff3d6d1c00cce4909b43827"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:38:20.517Z",
+      "by": "surfaces",
+      "verification": "settings-nav.test + ProviderKeys.tsx read: Antigravity tab between OpenAI and Ollama Cloud only while the switch is on, no key controls. Browser rendering not verified.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app/provider-keys",
+          "kind": "surface",
+          "deleted": false,
+          "recordSha": "2ee0d1b238bf2d3a8562a851a401ec89ef869ac9e272dc61178354177c300a99",
+          "textSha256": "1412fdae0d7812cff4a08d11a3aec6384f8cb94bb3777ff4090bec72aa8e1dd7"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:38:22.230Z",
+      "by": "surfaces",
+      "verification": "ChatView.tsx composerReason read: attention icon, ANTIGRAVITY_SWITCHED_OFF / _KEPT on this computer's chats only (antigravity-switch.ts). Browser rendering not verified.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§chat.composer/disabled-states",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "858e4ba4b1d54530076aa6bf0afc8856e03cbd8f2b4241d840898df7fb2af6d6",
+          "textSha256": "f64c2e8824e95d2a8d758de205b0fcb0671c850015010a76776ab45c8a44b64e"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:38:23.836Z",
+      "by": "surfaces",
+      "verification": "ModeMenu.tsx read: memory row off with ANTIGRAVITY_MEMORY_REASON and no Memory type chevron when modelCapabilities().memory is false. Browser rendering not verified.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§chat.mode-menu/memory-panel",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "78275a6f5cab4c9bc4e5c09d72364b66108aae768b574e75a966f8b10b71ab0a",
+          "textSha256": "287bede788518a5c69fb7c7dbde49f02d1f87eb2e4b2b9dce6700c76145555e8"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:44:51.858Z",
+      "by": "spec-writer",
+      "verification": "Surface: children each verified below; code read at 5fa72de44 (shared/antigravity.ts, server/antigravity/*, server/harness/pi/antigravity.ts).",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app/antigravity-provider",
+          "kind": "surface",
+          "deleted": false,
+          "recordSha": "44f1fc30c640e6f2d441aa446e123b9f54c44ea0e46d26895e57f82582c34f09",
+          "textSha256": "8c139c289de6c1b5f428b1740f3129cad5bd4f4abcd64d3ae4a12839904d5d95"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:44:59.935Z",
+      "by": "surfaces",
+      "verification": "web-settings.test (switch off by default, saved), models.test (antigravity-cli listed only with the switch); ChatView/antigravity-switch composer reasons. Browser rendering not verified.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/switch",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "c64114347fda7dafdee70e0d326933f65d256e225d1932aee89ab97880bf5731",
+          "textSha256": "85f03ec3e91f61b81f8569e14d46fbedd7d0fafd1c0031e59e4be4ef6fc60e4e"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:45:07.441Z",
+      "by": "coordinator",
+      "verification": "live: real agy 1.5.25 via Sova's bridge (shared/agyx/live/live-check*.out): Neon answered, sova_echo via relay, result only as the call's reply; 119,455-char append, Stop, image, steer followed. Stand-in: bridge.integration, chat.integration, contract P54.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/continuous-run",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "471ce3063b7e4547340c042ae504da3286168de07f42ea28d2ca77faa8aab7c4",
+          "textSha256": "ab406d8da39631303bc63fa158f5e082ba081b2e57af618122e9143eba8b7030"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:45:14.574Z",
+      "by": "coordinator",
+      "verification": "live: real agy 1.5.25 via Sova's bridge (shared/agyx/live/live-check*.out): manage_task, list_resources denied by Sova's pre-tool hook before running, recorded refused. Stand-in: hook.integration (fails closed), profile.integration, bridge.integration (no Sova agent: refused).",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/built-ins-off",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "1557989cc9ffcda1d7e074808fccb2afee0321699a5210bf5d87a0da8ceceee5",
+          "textSha256": "80f03f2dcf1d749bc161249301100f489505fc2b352b7a86f3aa846825c90833"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:45:21.743Z",
+      "by": "link",
+      "verification": "Stand-in: profile.integration + launch.integration (own --gemini-dir, lazy mcp_config, per-copy on-disk TMPDIR removed). Live: sign-in found from Sova's folder. Not verified: day-long timeout (600 s proven).",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/settings-folder",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "41bf1128d6e91845e0f8baedc51f73516ffc87e2634c2d495ad31128022da214",
+          "textSha256": "f1178a554d652318fd370876373e5588c9c252dfb3c957792699c543f165fce0"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:45:30.137Z",
+      "by": "coordinator",
+      "verification": "live: real agy 1.5.25 via Sova's bridge (shared/agyx/live/live-check*.out): signed in (Google AI Pro) found from Sova's folder, clientInfo sova. Unit: hard-lines (no Google host, no keyring/token files), launch (env strip), status, antigravity-account, settings-nav tests.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/sign-in",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "34bc844d0991ced29295301338b3fbbbec6b122b1a4d106a55c4d812c4aade9a",
+          "textSha256": "6048a70021f19f928f61a4991764fabe90fedbe8c8323152e1711e12193ac6d0"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:45:39.732Z",
+      "by": "tests",
+      "verification": "agent_models (subagents/models.ts piModels) drops them too; models.test (google-antigravity/google-gemini-cli never listed, any case), shared/antigravity.test; findModel refusal in session.ts read (RETIRED_GOOGLE_REFUSAL).",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/old-names",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "e57ad8a39547013c0843032fa4fd8c6da59d404ff3d5b4d803415520b0d175aa",
+          "textSha256": "e295ae6e2ce9bf14b96667f102abf1ce2a67bd707bc89697839314b21348a2c2"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:45:46.608Z",
+      "by": "link",
+      "verification": "live: real agy 1.5.25 via Sova's bridge (shared/agyx/live/live-check*.out): probe with no prompt listed 8 models (efforts per model, orchestrators none). Unit: same-id.test, cost-history.test, design setup.test (bare id never picks Antigravity).",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/catalog",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "6f5f5bfe6563766af83967bb2074b55dbe188147f7a6b37f0bf4351c2321d6ba",
+          "textSha256": "0532c2ec705392e6c4416f22afa6e972aec30e02b048df568a831bd81e2f31f7"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:45:53.618Z",
+      "by": "link",
+      "verification": "Stand-in: bridge.integration (agy killed mid-turn: error shown, no retry, no replay to a new conversation); contract.test P54 canary (pi auto-retry off for antigravity-cli).",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/no-retry",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "ae94d5813d7b3531d2f712becbf3f2547586674f644b53941993c66f62a8d2f4",
+          "textSha256": "7ff6d1d693beddf2485e3e76fb0de0d23cc43d83762caf82f7e99d003748a4ec"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:45:57.556Z",
+      "by": "coordinator",
+      "verification": "live: real agy 1.5.25 via Sova's bridge (shared/agyx/live/live-check*.out): fresh bridge resumed same conversation via session/load, model+effort re-set. Stand-in: bridge.integration (refusals); session-fork-routes.test (400), message-actions.test. Browser rendering not verified.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/lifetime",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "946be28bc0c375b219bd79c817d1e5e6d2f94fe9f9f2ea54a7ec5dc78a99e06c",
+          "textSha256": "efe488ca0d5355169f609dcef26ff6ee985f4bb8e743a576f5da628f2f643d33"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:45:59.289Z",
+      "by": "surfaces",
+      "verification": "tool-budget.test (warning computed from eager tools; none on lazy route), tool-budget.integration (first reply opens 'Sova: …' once, not on a picked-up one; stand-in agy). Live lazy check i_q: 62 tools, no cut.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/tool-budget",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "956abac2bab68b010dc6ad2d26ab05597e6eeb555f901a13a312406c54594117",
+          "textSha256": "c33d0d357c00daf8f7c9fe80d99a986095a5820d55560a8e57c02af75618e255"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:46:03.592Z",
+      "by": "spec-writer",
+      "verification": "Read: agent_models (subagents/models.ts piModels) lists every registered model, antigravity-cli only while the switch is on; no copy limit; launch.integration (two copies, own TMPDIRs). Not verified: a live worker/team member on real agy.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/workers",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "f1d6d74e9ed175e9232b47933f7f7eb18a60b3174fc6a59028f548b338367e97",
+          "textSha256": "7e4068d14207a78aa682fc79aa8c5f1cb0c578fc0efe6659862c13cf5cc9d8b4"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:46:07.697Z",
+      "by": "tests",
+      "verification": "shared/antigravity.test, decide-settings.test, memory/settings.test, topic-outline-settings.test, no-overseer.test: pickers drop and saves refuse Antigravity models; provider refuses one-shots (bridge.integration).",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/no-background-jobs",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "9cbb63fef490fed1b2110a1d95b5b560c9bd6a0005047b99070dc016e24a7757",
+          "textSha256": "dd6ff05370bbbd35794b181700cc85f66e44262bd3578a02d32480eb878b4ef7"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:46:12.186Z",
+      "by": "surfaces",
+      "verification": "status.test (20-min poller only while on, at Check Again), shared/antigravity.test (parseAgyUsage on the real envelope), antigravity-account.test. Browser rendering not verified.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.antigravity-provider/usage",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "903ea1cb0ff731602134c5fca5b76d13953702c0d54c99b3f75d540d3d36e52e",
+          "textSha256": "b319c26ca9fe28c1b5db3e5767eec8f497a73cebdd6606c2ef5e7b64a6360de3"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:46:16.375Z",
+      "by": "surfaces",
+      "verification": "web-settings.test: EXPERIMENTAL_KEYS = [antigravity], off unless stored true.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.claude-code-provider/always-on",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "3126ba2a12db4285f12d7731cd0208e66ec8af09fc09abe5d785cc21e747e969",
+          "textSha256": "c6719a1d11767662f593b71c13e3a79a7bed0d1d6c1da67344f69655692668da"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:46:19.605Z",
+      "by": "surfaces",
+      "verification": "settings-nav.test (antigravity tab + hash only while the switch is on). Browser rendering not verified.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.provider-keys/tabs",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "7da8293051464f92b3fa7850e6cb124840fde35b423f6e6a278c879c6df91c28",
+          "textSha256": "70c027b1fd733abddf447da5a170234269913c6dfa2e0ce820fe8adfc6d31422"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:46:22.896Z",
+      "by": "tests",
+      "verification": "run-tests.mjs puts the stand-in agy beside the stand-in claude at PATH's head; launch.integration resolves the stand-in.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.server-runtime/test-env",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "ee4f6203686576dbdfd4c9b8862906fd1799a7ec45fef73a25268f754aa2eeeb",
+          "textSha256": "aba4e8c672f73fe8775173cf1037feda50c09303c3dce01847be40e94896e3ab"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:46:25.580Z",
+      "by": "tests",
+      "verification": "run-tests.mjs writes scripts/fake-agy.mjs as agy first on every test PATH; launch.integration.test asserts agy from PATH is the stand-in.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.server-runtime/test-tiers",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "128d13a4510d81de422f3a5b098391a8a466e6e277fa0e11291ddcc1f4f6b168",
+          "textSha256": "c71eef6df7ac710dc3ad978443f5784ceb5d28a8a56890d10398d507e5208563"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:46:27.756Z",
+      "by": "tests",
+      "verification": "decide-settings.test: a fallback on an Antigravity model is refused; suggestions never list one.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.settings-dialog/decisions",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "c3a9bfb9c2cdb081a8b53a943479ada269b96421fbc3185a9290ac4264e50d1f",
+          "textSha256": "a5fb4a0e400e9d4f5786917513bb9d251caee66a6fce760e85cf05947c68df14"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:46:30.519Z",
+      "by": "tests",
+      "verification": "memory/settings.test + no-overseer.test: Overseer and project overseer refuse an Antigravity model with the quoted sentence.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.settings-dialog/overseer",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "2571a83bbea75acb2b1c30f28c66aec3bdb0d1d5ef676758d17a3fde41ee6d09",
+          "textSha256": "5cf5e20538a60d78c905d061db746921849b7b192cd1fe1e124c25c8252f7b66"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:46:33.126Z",
+      "by": "tests",
+      "verification": "topic-outline-settings.test (summarizer refuses Antigravity), session titles save refused (app.ts titleModelProblem); pickers filter via forBackgroundJobs.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app.settings-dialog/summaries",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "dfa30ca8fe439817d463fa97f6dae62b96ff99bb4efcd2b62aef7252f7c98900",
+          "textSha256": "09f98e9635472d8f9698dc1122d1bf2a5ddac295c9c630a5a0bbea053d684d91"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:46:36.294Z",
+      "by": "surfaces",
+      "verification": "server/design/setup.test (19 pass): bare id never picks an Antigravity model; only-Antigravity bare id refused with the quoted sentence.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§chat.design-mode/model-picker",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "f4226177184009346b7a15aff783a1c96178f096f55c39151162f5af5b4b6059",
+          "textSha256": "a8bc3469c4b075e3c89993b61d105e0c419148260ea9d707710cf29bf8802fb0"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:46:39.289Z",
+      "by": "link",
+      "verification": "shared/design.ts NO_TOOL_STREAM_PROVIDERS includes antigravity-cli; live: tool_call arguments arrive whole (agy-experiments G).",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§chat.design-mode/reply-route",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "45cd0e660f1749e8e69224aa52c876adfd5611e85be8a8ef0eecb89732c6f3af",
+          "textSha256": "0c5637d77353ad733b30d52e89802134ab74b44214fd1328cb6901bd09977dd5"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:46:43.780Z",
+      "by": "tests",
+      "verification": "memory/settings.test: Antigravity summarizer refused; ModeMenu memory row disabled with reason (read). Browser rendering not verified.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§chat.memory/settings",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "33c6bfa97c947089bfcff9eccd84da9b8f9a14acb30927a3985a624af4ca094a",
+          "textSha256": "7949416117821ffec7bb72493177f675185dcb003266d33500186fdefe96e3e4"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:46:47.687Z",
+      "by": "surfaces",
+      "verification": "ModelMenu.tsx blocked banner read; canSwitchModel rules in shared/antigravity.ts tested (shared/antigravity.test). Browser rendering not verified.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§chat.model-menu/states",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "fa0b296d40c90e24a98aedd68859456e9cf881df02257cf183cd36671f1f9145",
+          "textSha256": "678d5afebd8762c9ad340081a6b46eb3f96d7f9ec9f5f9137048f20c2f150d92"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:46:53.170Z",
+      "by": "surfaces",
+      "verification": "message-actions.test (no Fork in Antigravity chats), session-fork-routes.test (400 refusal before writing).",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§chat.session-fork/from-reply",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "830a433c53c82a9ccf82a74ef863c532781b91e6dc735f08cecac2ce9bb497bd",
+          "textSha256": "81eab48f727a234fee010a1884ffdb51cf9d510446bb503162c5d7a5b95bd1d9"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:46:58.517Z",
+      "by": "surfaces",
+      "verification": "src/lib/inputs.ts RewindBlock 'not-offered' with the quoted reason (read); server refuses rewind in chat-manager.ts. Browser rendering not verified.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§chat.timeline/rewind",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "7b95f7e54c81f52e4050744abb4a13b59286314323ee0b7401af85f7f1ed20e3",
+          "textSha256": "161107f55143ba49922df2405be200c422abac2deaf39549ca735780c12dcbba"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:47:02.161Z",
+      "by": "surfaces",
+      "verification": "message-actions.test (30 pass): Rewind, Regenerate and Fork left out of the strip in Antigravity chats.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§chat.transcript/message-actions",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "424ae9a89d645a6dcea5a15975b7f94e0cf2f3c283d407cc24bd207cbf5dc245",
+          "textSha256": "a6052ea70c506a847a70b803f11533d498305800046545948952373fd364a545"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:47:05.343Z",
+      "by": "surfaces",
+      "verification": "Copy matches src/lib/experimental-draft.ts ANTIGRAVITY_HINT / ANTIGRAVITY_RISK.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§design.copy-deck/settings-experimental",
+          "kind": "note",
+          "deleted": false,
+          "recordSha": "8dd3c8bf12bbb997a5df1ffca1ab1efed1a620ed6a3aa09776ba0609d1cafe30",
+          "textSha256": "79a82d25ce45ec30ab7f75d3796b55876828127d8ff3d6d1c00cce4909b43827"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:47:09.859Z",
+      "by": "surfaces",
+      "verification": "settings-nav.test + ProviderKeys.tsx read: Antigravity tab between OpenAI and Ollama Cloud only while the switch is on, no key controls. Browser rendering not verified.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§app/provider-keys",
+          "kind": "surface",
+          "deleted": false,
+          "recordSha": "2ee0d1b238bf2d3a8562a851a401ec89ef869ac9e272dc61178354177c300a99",
+          "textSha256": "1412fdae0d7812cff4a08d11a3aec6384f8cb94bb3777ff4090bec72aa8e1dd7"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:47:13.750Z",
+      "by": "surfaces",
+      "verification": "ChatView.tsx composerReason read: attention icon, ANTIGRAVITY_SWITCHED_OFF / _KEPT on this computer's chats only (antigravity-switch.ts). Browser rendering not verified.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§chat.composer/disabled-states",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "858e4ba4b1d54530076aa6bf0afc8856e03cbd8f2b4241d840898df7fb2af6d6",
+          "textSha256": "f64c2e8824e95d2a8d758de205b0fcb0671c850015010a76776ab45c8a44b64e"
+        }
+      ],
+      "inputs": []
+    },
+    {
+      "recordedAt": "2026-12-06T16:47:17.164Z",
+      "by": "surfaces",
+      "verification": "ModeMenu.tsx read: memory row off with ANTIGRAVITY_MEMORY_REASON and no Memory type chevron when modelCapabilities().memory is false. Browser rendering not verified.",
+      "mode": "note",
+      "ids": [
+        {
+          "id": "§chat.mode-menu/memory-panel",
+          "kind": "behavior",
+          "deleted": false,
+          "recordSha": "78275a6f5cab4c9bc4e5c09d72364b66108aae768b574e75a966f8b10b71ab0a",
+          "textSha256": "287bede788518a5c69fb7c7dbde49f02d1f87eb2e4b2b9dce6700c76145555e8"
+        }
+      ],
+      "inputs": []
+    }
+  ],
+  "promotions": []
+}

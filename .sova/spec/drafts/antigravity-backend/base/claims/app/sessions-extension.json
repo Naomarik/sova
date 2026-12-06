@@ -1,0 +1,51 @@
+{
+  "§app.sessions-extension/agent-dir": {
+    "kind": "behavior",
+    "requires": [],
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "pi-config/extensions/sessions/agent-dir.ts",
+      "pi-config/extensions/sessions/feed.ts",
+      "pi-config/extensions/sessions/presence.ts",
+      "pi-config/extensions/sessions/index.ts",
+      "pi-config/extensions/sessions/bin/pi-sessions.ts",
+      "pi-config/extensions/sessions/README.md",
+      "pi-config/extensions/sessions/public/SCHEMA.md"
+    ]
+  },
+  "§app.sessions-extension/sova-reader": {
+    "kind": "behavior",
+    "requires": [],
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "server/live-record.ts",
+      "server/live.ts",
+      "server/live.test.ts",
+      "server/sessions-index-kept.test.ts",
+      "server/sessions-index-lookup.test.ts",
+      "server/sessions-workers.test.ts"
+    ],
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-11-29T01:51Z",
+      "source": "pi-session:bbe9f0e6-3a09-4812-859f-3934e669df3d#b1d07c6a"
+    }
+  },
+  "§app/sessions-extension": {
+    "kind": "surface",
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "pi-config/extensions/sessions/index.ts",
+      "pi-config/extensions/sessions/presence.ts",
+      "pi-config/extensions/sessions/public/SCHEMA.md"
+    ],
+    "notOwned": [
+      "§chat.transcript/live-watch",
+      "§app.harness/agent-root",
+      "§app/session-list"
+    ]
+  }
+}

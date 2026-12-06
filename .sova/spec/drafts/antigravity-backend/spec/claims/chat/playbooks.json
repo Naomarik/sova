@@ -1,0 +1,796 @@
+{
+  "§chat.playbooks/ab-cycle": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "unreviewed",
+    "requires": [
+      "§chat.playbooks/description-file",
+      "§chat.playbooks/bundles"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-02T15:28Z",
+      "source": "pi-session:01a2331a-2b84-749d-a49c-e8888b965ea4#421f2e62"
+    },
+    "code": [
+      "playbooks/ab-cycle/PLAYBOOK.md",
+      "playbooks/ab-cycle/phases/baseline.md",
+      "playbooks/ab-cycle/phases/bench.md",
+      "playbooks/ab-cycle/phases/confirm.md",
+      "playbooks/ab-cycle/phases/decide.md",
+      "playbooks/ab-cycle/phases/diagnose.md",
+      "playbooks/ab-cycle/phases/fix.md",
+      "playbooks/ab-cycle/phases/measure.md",
+      "playbooks/ab-cycle/phases/review.md",
+      "playbooks/ab-cycle/phases/run.md",
+      "playbooks/ab-cycle/phases/score.md",
+      "playbooks/ab-cycle/phases/stop-rule.md",
+      "playbooks/ab-cycle/playbook.json",
+      "playbooks/ab-cycle/references/arms.md",
+      "playbooks/ab-cycle/references/cost.md",
+      "playbooks/ab-cycle/references/ledger.md",
+      "playbooks/ab-cycle/references/noise.md",
+      "playbooks/ab-cycle/references/record.md",
+      "playbooks/ab-cycle/references/roles/bench.md",
+      "playbooks/ab-cycle/references/roles/builder.md",
+      "playbooks/ab-cycle/references/roles/consultant.md",
+      "playbooks/ab-cycle/references/roles/grader.md",
+      "playbooks/ab-cycle/references/roles/questions.md",
+      "playbooks/ab-cycle/references/roles/reviewer.md",
+      "playbooks/ab-cycle/references/roles/runner.md",
+      "playbooks/ab-cycle/scripts/chart.mjs",
+      "playbooks/ab-cycle/scripts/collage.mjs",
+      "playbooks/ab-cycle/scripts/lib.mjs",
+      "playbooks/ab-cycle/scripts/record-lib.mjs",
+      "playbooks/ab-cycle/scripts/record.mjs",
+      "playbooks/ab-cycle/scripts/runner.mjs",
+      "playbooks/ab-cycle/scripts/score.mjs",
+      "playbooks/ab-cycle/scripts/shoot.mjs",
+      "playbooks/ab-cycle/tests/scratch.mjs",
+      "playbooks/ab-cycle/tests/scripts.test.mjs",
+      "playbooks/ab-cycle/tests/commands.test.mjs"
+    ]
+  },
+  "§chat.playbooks/ab-cycle-runs": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "requires": [
+      "§chat.playbooks/ab-cycle"
+    ],
+    "code": [
+      "playbooks/ab-cycle/scripts/runner.mjs",
+      "playbooks/ab-cycle/scripts/checks.mjs",
+      "playbooks/ab-cycle/scripts/score.mjs",
+      "playbooks/ab-cycle/scripts/tokens.mjs",
+      "playbooks/ab-cycle/scripts/lib.mjs",
+      "playbooks/ab-cycle/tests/checks.test.mjs",
+      "playbooks/ab-cycle/tests/runner-sova.test.mjs",
+      "playbooks/ab-cycle/references/ledger.md",
+      "playbooks/ab-cycle/PLAYBOOK.md"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-02T15:28Z",
+      "source": "pi-session:01a2331a-2b84-749d-a49c-e8888b965ea4#421f2e62"
+    }
+  },
+  "§chat.playbooks/align-first": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "unreviewed",
+    "requires": [
+      "§chat.playbooks/description-file",
+      "§chat.playbooks/run-card",
+      "§chat/alignment"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-11-18T04:04Z",
+      "source": "pi-session:01a16fb8-66ef-7539-b91a-750e70105d42#d1428b4d"
+    },
+    "code": [
+      "shared/playbook-format.ts",
+      "shared/playbook-format.test.ts",
+      "playbooks/ab-cycle/playbook.json",
+      "pi-config/extensions/mode/create/playbooks/card.md",
+      "pi-config/extensions/mode/create/playbooks/choices.md",
+      "server/playbook-runs/align-first.ts",
+      "server/playbook-runs/align-first.test.ts",
+      "server/playbook-runs/routes.ts",
+      "server/playbook-runs/plan.ts",
+      "server/playbook-runs/store.ts",
+      "server/playbook-runs/note.ts",
+      "server/playbook-runs/start.ts",
+      "shared/playbook-run.ts",
+      "shared/wake.ts",
+      "shared/wire-areas.json",
+      "server/chat-manager.ts"
+    ]
+  },
+  "§chat.playbooks/brandmaker-install-needs-no-registration": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "unreviewed",
+    "code": [
+      "playbooks/brandmaker/phases/07-install.md",
+      "playbooks/brandmaker/PLAYBOOK.md"
+    ],
+    "requires": [],
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-11-09T09:48Z",
+      "source": "pi-session:d7335d74-d7e6-49a8-9fe8-943c422d56a4#3c08e5ce"
+    }
+  },
+  "§chat.playbooks/bundles": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "unreviewed",
+    "code": [
+      "server/playbooks.ts",
+      "shared/playbooks.ts",
+      "server/playbooks.test.ts"
+    ],
+    "requires": [
+      "§chat.playbooks/where-playbooks-come-from",
+      "§chat.playbooks/what-gets-sent"
+    ],
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-11-18T20:21Z",
+      "source": "pi-session:682ac9e0-ebd2-4ad7-8dad-6ccfdc7d16ce#aaa171b7"
+    }
+  },
+  "§chat.playbooks/card-setters": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "unreviewed",
+    "code": [
+      "server/playbook-runs/routes.ts",
+      "server/playbook-runs/routes.test.ts",
+      "shared/commands/other.ts",
+      "shared/commands-ids.json",
+      "server/mesh/access.ts",
+      "server/playbook-runs/note.ts",
+      "server/playbook-runs/plan.ts",
+      "server/playbook-runs/store.ts",
+      "shared/playbook-run.ts",
+      "src/card-toolkit/commands.gen.ts",
+      "src/components/PlaybookCard.tsx",
+      "src/components/PlaybookFromChat.tsx",
+      "src/lib/playbook-card.ts",
+      "src/lib/playbook-from-chat-dom.test.ts"
+    ],
+    "requires": [
+      "§chat.playbooks/run-card",
+      "§app.access/your-click"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-11-18T05:21Z",
+      "source": "pi-session:01a16fb8-66ef-7539-b91a-750e70105d42#d1428b4d"
+    }
+  },
+  "§chat.playbooks/classes": {
+    "kind": "note",
+    "authority": "accepted",
+    "evidence": "verified"
+  },
+  "§chat.playbooks/contents-page": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "unreviewed",
+    "requires": [
+      "§chat/create-mode",
+      "§app/commands"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-11-16T19:29Z",
+      "source": "pi-session:01a16fb8-66ef-7539-b91a-750e70105d42#d1428b4d"
+    },
+    "code": [
+      "pi-config/extensions/mode/create/guide.test.ts",
+      "pi-config/extensions/mode/create/guide.ts",
+      "pi-config/extensions/mode/create/playbooks.md",
+      "pi-config/extensions/mode/create/playbooks/card.md",
+      "pi-config/extensions/mode/create/playbooks/cast.md",
+      "pi-config/extensions/mode/create/playbooks/choices.md",
+      "pi-config/extensions/mode/create/playbooks/commands.md",
+      "pi-config/extensions/mode/create/playbooks/repeats.md",
+      "pi-config/extensions/mode/create/playbooks/saving.md",
+      "pi-config/extensions/mode/create/playbooks/steps.md",
+      "pi-config/extensions/mode/create/playbooks/what.md",
+      "server/playbook-runs/message.ts",
+      "server/playbook-runs/contents.ts",
+      "server/playbook-runs/plan.test.ts"
+    ]
+  },
+  "§chat.playbooks/context-audit": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "unreviewed",
+    "requires": [
+      "§chat.playbooks/description-file",
+      "§chat.playbooks/bundles",
+      "§chat.sandbox/shared-folder"
+    ],
+    "code": [
+      "playbooks/context-audit/PLAYBOOK.md",
+      "playbooks/context-audit/phases/decide.md",
+      "playbooks/context-audit/phases/fix.md",
+      "playbooks/context-audit/phases/inventory.md",
+      "playbooks/context-audit/phases/read.md",
+      "playbooks/context-audit/phases/recheck.md",
+      "playbooks/context-audit/phases/report.md",
+      "playbooks/context-audit/playbook.json",
+      "playbooks/context-audit/references/contradictions.md",
+      "playbooks/context-audit/references/layout.md",
+      "playbooks/context-audit/references/metrics.md",
+      "playbooks/context-audit/references/report.md",
+      "playbooks/context-audit/references/roles/challenger.md",
+      "playbooks/context-audit/references/roles/fixer.md",
+      "playbooks/context-audit/references/roles/investigator.md",
+      "playbooks/context-audit/references/roles/writer.md",
+      "playbooks/context-audit/references/what-loads.md",
+      "playbooks/context-audit/scripts/context-audit.mjs",
+      "server/playbooks.test.ts",
+      "playbooks/context-audit/tests/scratch.mjs",
+      "playbooks/context-audit/tests/scripts.test.mjs"
+    ],
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-11-23T09:39Z",
+      "source": "pi-session:63ccd4c0-6e9b-4732-adfd-8b1e928e89d7#fb5ff014"
+    }
+  },
+  "§chat.playbooks/description-file": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "unreviewed",
+    "requires": [
+      "§chat.playbooks/bundles"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-11-16T19:29Z",
+      "source": "pi-session:01a16fb8-66ef-7539-b91a-750e70105d42#d1428b4d"
+    },
+    "code": [
+      "shared/playbook-format.ts",
+      "shared/playbook-format.test.ts",
+      "server/playbooks.ts",
+      "server/playbooks.test.ts",
+      "shared/protocol.ts",
+      "shared/automations.ts",
+      "src/components/PlaybooksDialog.tsx"
+    ]
+  },
+  "§chat.playbooks/entry-point": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "src/components/ComposerMenu.tsx",
+      "src/components/ChatView.tsx",
+      "src/components/Composer.tsx",
+      "src/commands/composers.ts",
+      "src/lib/palette.ts",
+      "src/components/CommandPalette.tsx"
+    ],
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-10-22T15:11Z",
+      "source": "pi-session:613b2094-a178-4b88-86c9-c8c2460a3bad#049c9fe2"
+    }
+  },
+  "§chat.playbooks/flow": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "unreviewed",
+    "requires": [
+      "§chat.playbooks/description-file",
+      "§chat.playbooks/run-card"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-11-17T19:04Z",
+      "source": "pi-session:01a16fb8-66ef-7539-b91a-750e70105d42#d1428b4d"
+    },
+    "code": [
+      "shared/playbook-flow.ts",
+      "shared/playbook-flow.test.ts",
+      "server/playbook-runs/plan.ts",
+      "server/playbook-runs/plan.test.ts",
+      "shared/playbook-run.ts",
+      "server/playbook-runs/start.ts",
+      "server/playbook-runs/start.test.ts",
+      "src/components/PlaybookCard.tsx",
+      "src/lib/playbook-card.ts",
+      "src/lib/playbook-card.test.ts"
+    ]
+  },
+  "§chat.playbooks/later": {
+    "kind": "note",
+    "authority": "accepted",
+    "requires": [
+      "§chat.playbooks/run-card",
+      "§chat/schedules"
+    ]
+  },
+  "§chat.playbooks/model-order": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "unreviewed",
+    "requires": [
+      "§chat.playbooks/description-file"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-11-16T19:29Z",
+      "source": "pi-session:01a16fb8-66ef-7539-b91a-750e70105d42#d1428b4d"
+    },
+    "code": [
+      "shared/playbook-models.ts",
+      "shared/playbook-models.test.ts",
+      "server/playbook-runs/env.ts"
+    ]
+  },
+  "§chat.playbooks/pi-upgrade": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "unreviewed",
+    "requires": [
+      "§chat.playbooks/description-file"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-11-16T19:29Z",
+      "source": "pi-session:01a16fb8-66ef-7539-b91a-750e70105d42#d1428b4d"
+    },
+    "code": [
+      ".sova/playbooks/pi-upgrade/PLAYBOOK.md",
+      ".sova/playbooks/pi-upgrade/phases/after-landing.md",
+      ".sova/playbooks/pi-upgrade/phases/check.md",
+      ".sova/playbooks/pi-upgrade/phases/find.md",
+      ".sova/playbooks/pi-upgrade/phases/plan.md",
+      ".sova/playbooks/pi-upgrade/phases/report.md",
+      ".sova/playbooks/pi-upgrade/phases/research.md",
+      ".sova/playbooks/pi-upgrade/phases/upgrade.md",
+      ".sova/playbooks/pi-upgrade/playbook.json",
+      ".sova/playbooks/pi-upgrade/references/commands.md",
+      ".sova/playbooks/pi-upgrade/references/roles/boundary-keeper.md",
+      ".sova/playbooks/pi-upgrade/references/roles/changelog-reader.md",
+      ".sova/playbooks/pi-upgrade/references/roles/dep-mapper.md",
+      ".sova/playbooks/pi-upgrade/references/roles/implementer.md",
+      ".sova/playbooks/pi-upgrade/references/roles/judge.md",
+      ".sova/playbooks/pi-upgrade/references/roles/scratch-tester.md",
+      ".sova/playbooks/pi-upgrade/references/roles/verifier.md",
+      ".sova/playbooks/pi-upgrade/references/standing-concerns.md",
+      ".sova/playbooks/pi-upgrade/references/stop-and-ask.md",
+      ".sova/playbooks/pi-upgrade/references/worked-example-1.0.3-to-1.5.0.md"
+    ]
+  },
+  "§chat.playbooks/playbook-config": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "unreviewed",
+    "requires": [
+      "§chat.playbooks/where-playbooks-come-from"
+    ],
+    "code": [
+      "server/merge-queue/thread.ts",
+      "server/merge-queue/settings-edit.ts",
+      "src/components/settings/MergeQueueSettings.tsx",
+      "system-playbooks/release-maker/scripts/release-maker.mjs",
+      "system-playbooks/project-setup/PLAYBOOK.md",
+      ".sova/project.json",
+      "migrations/manifest.json",
+      "migrations/playbook-config-old-place/index.mjs",
+      "server/playbooks.ts",
+      "server/merge-queue/queue.ts",
+      "server/merge-queue/settings.ts",
+      "server/project-settings.ts",
+      "pi-config/extensions/worktrees/setup-rule.ts",
+      "system-playbooks/project-setup/scripts/project-setup.mjs",
+      "migrations/playbook-config-old-place/index.d.mts",
+      "server/merge-queue/settings-edit.test.ts",
+      "server/merge-queue/thread.test.ts",
+      "server/playbooks.test.ts",
+      "server/migrations.test.ts",
+      ".sova/playbook-config/merge-queue/references/picks.md"
+    ],
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-11-18T20:28Z",
+      "source": "pi-session:682ac9e0-ebd2-4ad7-8dad-6ccfdc7d16ce#aaa171b7"
+    }
+  },
+  "§chat.playbooks/rules": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "code": [
+      "server/playbooks.ts",
+      "src/lib/playbooks.ts",
+      "src/components/PlaybooksDialog.tsx",
+      "src/components/ChatView.tsx"
+    ],
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-11-18T20:28Z",
+      "source": "pi-session:682ac9e0-ebd2-4ad7-8dad-6ccfdc7d16ce#aaa171b7"
+    }
+  },
+  "§chat.playbooks/run-card": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "requires": [
+      "§chat.playbooks/description-file",
+      "§chat.playbooks/model-order"
+    ],
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-11-24T13:41Z",
+      "source": "pi-session:85046b90-411b-4ac3-8415-281a9614ae6e#6e0b0870"
+    },
+    "code": [
+      "server/playbook-runs/routes.ts",
+      "server/playbook-runs/routes.test.ts",
+      "server/playbook-runs/plan.ts",
+      "server/playbook-runs/plan.test.ts",
+      "server/playbook-runs/answers.ts",
+      "server/playbook-runs/env.ts",
+      "server/playbook-runs/view.ts",
+      "server/playbook-runs/news.ts",
+      "server/ws.ts",
+      "shared/harness-wire.ts",
+      "shared/playbook-run.ts",
+      "shared/commands/other.ts",
+      "shared/commands-ids.json",
+      "docs/commands.md",
+      "server/commands-fuzz.test.ts",
+      "server/commands-inventory/scan.ts",
+      "server/commands-inventory/baseline.json",
+      "server/create-guide-growth.json",
+      "server/mesh/access.ts",
+      "server/sessions-index.ts",
+      "server/playbook-runs/store.ts",
+      "src/components/PlaybookCard.tsx",
+      "src/components/PlaybookCard.css",
+      "src/lib/playbook-card.ts",
+      "src/lib/playbook-card.test.ts",
+      "src/lib/playbook-runs.ts",
+      "src/lib/api.ts",
+      "src/components/ChatView.tsx",
+      "src/components/PlaybookRunMessage.tsx",
+      "src/components/Composer.tsx",
+      "src/lib/playbook-card-css.test.ts",
+      "src/lib/playbook-choice-row-dom.test.ts",
+      "server/playbook-runs/note.ts",
+      "shared/chat-runtime-wire.ts",
+      "server/chat-runtime/host.ts",
+      "server/chat-handle.ts",
+      "server/chat-manager.ts",
+      "src/components/PlaybookInlineCard.tsx",
+      "src/components/BuiltinKinds.tsx",
+      "src/lib/playbook-card-rows.ts",
+      "src/lib/pinned-bar.ts",
+      "src/lib/transcript-kinds.ts",
+      "src/lib/playbook-inline-card-dom.test.ts",
+      "src/lib/playbook-inline-css.test.ts",
+      "src/lib/card-lander.ts",
+      "src/lib/card-lander.test.ts",
+      "src/lib/jump-cover.ts",
+      "src/lib/jump-cover.test.ts",
+      "server/default-profile-accounts.test.ts"
+    ]
+  },
+  "§chat.playbooks/run-record": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "unreviewed",
+    "code": [
+      "server/playbook-runs/routes.ts",
+      "server/playbook-runs/routes.test.ts",
+      "server/playbook-runs/view.ts",
+      "server/playbook-runs/news.ts",
+      "shared/playbook-run.ts",
+      "src/components/PlaybookCard.tsx",
+      "src/components/PlaybookCard.css",
+      "src/lib/playbook-card.ts",
+      "src/lib/playbook-card.test.ts",
+      "src/lib/playbook-runs.ts",
+      "src/lib/api.ts",
+      "src/components/ChatView.tsx",
+      "src/components/PlaybookRunMessage.tsx",
+      "src/components/Composer.tsx",
+      "server/playbook-runs/legacy-view.ts",
+      "server/playbook-runs/legacy-view.test.ts",
+      "src/components/PlaybookInlineCard.tsx",
+      "src/lib/playbook-inline-card-dom.test.ts",
+      "src/lib/playbook-inline-css.test.ts",
+      "src/lib/jump-cover.ts",
+      "src/lib/jump-cover.test.ts"
+    ],
+    "requires": [
+      "§chat.playbooks/run-card",
+      "§chat.playbooks/start"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-11-17T17:56Z",
+      "source": "pi-session:01a16fb8-66ef-7539-b91a-750e70105d42#d1428b4d"
+    }
+  },
+  "§chat.playbooks/run-strip": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "unreviewed",
+    "code": [
+      "src/components/PlaybookCard.tsx",
+      "src/components/PlaybookCard.css",
+      "src/lib/playbook-card.ts",
+      "src/lib/playbook-card.test.ts",
+      "src/lib/playbook-runs.ts",
+      "src/lib/api.ts",
+      "src/components/ChatView.tsx",
+      "src/components/PlaybookRunMessage.tsx",
+      "src/components/Composer.tsx",
+      "src/lib/playbook-card-css.test.ts"
+    ],
+    "requires": [
+      "§chat.playbooks/run-card",
+      "§chat.playbooks/run-record"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-11-18T04:03Z",
+      "source": "pi-session:01a16fb8-66ef-7539-b91a-750e70105d42#d1428b4d"
+    }
+  },
+  "§chat.playbooks/start": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "unreviewed",
+    "requires": [
+      "§chat.playbooks/run-card",
+      "§app.access/your-click"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-11-16T19:29Z",
+      "source": "pi-session:01a16fb8-66ef-7539-b91a-750e70105d42#d1428b4d"
+    },
+    "code": [
+      "server/playbook-runs/start.ts",
+      "server/playbook-runs/start.test.ts",
+      "server/playbook-runs/plan.ts",
+      "server/playbook-runs/plan.test.ts",
+      "server/playbook-runs/store.ts",
+      "server/playbook-runs/message.ts",
+      "server/playbook-runs/routes.ts",
+      "server/playbook-runs/routes.test.ts",
+      "server/page-only.ts",
+      "server/harness/state-kinds.ts",
+      "server/harness/state-kinds.test.ts",
+      "server/playbook-host.ts",
+      "shared/playbook-run.ts",
+      "src/lib/transcript-kinds.ts",
+      "src/components/PlaybookRunMessage.tsx",
+      "src/components/BuiltinKinds.tsx",
+      "src/components/LiveKinds.tsx",
+      "src/lib/transcript-kinds.test.ts",
+      "src/lib/playbook-card.ts",
+      "src/lib/playbook-card.test.ts",
+      "src/lib/playbook-runs.ts",
+      "src/lib/playbook-runs.browser.test.ts",
+      "src/components/PlaybookCard.tsx"
+    ]
+  },
+  "§chat.playbooks/states": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "code": [
+      "src/components/PlaybooksDialog.tsx"
+    ],
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-11-18T14:38Z",
+      "source": "pi-session:63ccd4c0-6e9b-4732-adfd-8b1e928e89d7#09a1410d"
+    }
+  },
+  "§chat.playbooks/system-playbooks": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "unreviewed",
+    "requires": [
+      "§chat.playbooks/where-playbooks-come-from"
+    ],
+    "code": [
+      "server/playbooks.ts",
+      "server/playbooks.test.ts",
+      "server/projects/onboard.ts",
+      "server/project-services/tools.ts",
+      "server/project-services/tool-offered.test.ts",
+      "server/merge-queue/thread.ts",
+      "server/project-services/release.ts",
+      "migrations/manifest.json",
+      "migrations/system-playbooks-old-paths/index.mjs",
+      "src/lib/folder-viewer.ts",
+      "server/projects/setup-chat.ts",
+      "server/projects/setup-chat-open.test.ts",
+      "server/projects/setup-lifecycle.test.ts",
+      "server/projects/onboard.test.ts",
+      "server/merge-queue/thread.test.ts",
+      "migrations/system-playbooks-old-paths/index.d.mts",
+      "server/migrations.test.ts"
+    ],
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-11-23T07:33Z",
+      "source": "pi-session:63ccd4c0-6e9b-4732-adfd-8b1e928e89d7#9293db4f"
+    }
+  },
+  "§chat.playbooks/the-modal": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "src/components/PlaybooksDialog.tsx",
+      "src/components/ChatView.tsx",
+      "src/components/ScheduleCard.tsx",
+      "src/app.css",
+      "src/lib/playbooks.ts",
+      "src/lib/playbooks.test.ts"
+    ],
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-11-18T14:38Z",
+      "source": "pi-session:63ccd4c0-6e9b-4732-adfd-8b1e928e89d7#09a1410d"
+    }
+  },
+  "§chat.playbooks/the-project-listing": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "server/playbooks.ts",
+      "src/lib/playbooks.ts",
+      "src/components/PlaybooksDialog.tsx",
+      "server/files.ts",
+      "server/project-root.ts",
+      "src/lib/playbooks.test.ts"
+    ],
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-11-18T14:38Z",
+      "source": "pi-session:63ccd4c0-6e9b-4732-adfd-8b1e928e89d7#09a1410d"
+    }
+  },
+  "§chat.playbooks/tokens": {
+    "kind": "note",
+    "authority": "accepted",
+    "evidence": "reviewed"
+  },
+  "§chat.playbooks/unlisted": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "unreviewed",
+    "requires": [
+      "§chat.playbooks/where-playbooks-come-from",
+      "§app/project-setup"
+    ],
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-11-18T20:29Z",
+      "source": "pi-session:682ac9e0-ebd2-4ad7-8dad-6ccfdc7d16ce#aaa171b7"
+    },
+    "code": [
+      "server/playbooks.ts",
+      "server/playbooks.test.ts",
+      "server/projects/onboard.ts",
+      "server/release-playbooks.test.ts",
+      "system-playbooks/merge-queue/playbook.json",
+      "system-playbooks/release/playbook.json",
+      "system-playbooks/release-maker/playbook.json",
+      "system-playbooks/project-deploy/playbook.json",
+      "system-playbooks/project-setup/playbook.json",
+      ".sova/playbook-config/merge-queue/playbook.json",
+      ".sova/playbook-config/release/playbook.json",
+      ".sova/playbook-config/review/playbook.json",
+      ".sova/playbook-config/request/playbook.json",
+      "server/projects/setup-lifecycle.test.ts",
+      "server/projects/onboard.test.ts"
+    ]
+  },
+  "§chat.playbooks/ways-in": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "unreviewed",
+    "requires": [
+      "§chat.playbooks/run-card",
+      "§chat/slash-commands"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-11-16T19:29Z",
+      "source": "pi-session:01a16fb8-66ef-7539-b91a-750e70105d42#d1428b4d"
+    },
+    "code": [
+      "server/playbook-runs/commands.ts",
+      "server/chat-manager.ts",
+      "shared/protocol.ts",
+      "src/components/ChatView.tsx",
+      "src/lib/playbook-card.ts",
+      "src/lib/playbook-card.test.ts",
+      "src/components/Composer.tsx",
+      "src/components/PlaybooksDialog.tsx",
+      "src/lib/playbook-runs.ts",
+      "src/lib/api.ts"
+    ]
+  },
+  "§chat.playbooks/what-gets-sent": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "code": [
+      "src/lib/playbooks.ts",
+      "src/components/PlaybooksDialog.tsx",
+      "src/components/ChatView.tsx",
+      "server/chat-manager.ts",
+      "shared/playbooks.ts",
+      "src/lib/playbooks.test.ts"
+    ]
+  },
+  "§chat.playbooks/when-sending-stops-being-possible": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "code": [
+      "src/components/PlaybooksDialog.tsx",
+      "src/components/ChatView.tsx"
+    ]
+  },
+  "§chat.playbooks/where-playbooks-come-from": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "server/playbooks.ts",
+      "src/lib/playbooks.ts",
+      "src/components/PlaybooksDialog.tsx",
+      "server/project-root.ts",
+      "server/playbooks.test.ts",
+      "server/projects/folded-playbooks.test.ts"
+    ],
+    "requires": [
+      "§app/project-setup"
+    ],
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-11-23T07:33Z",
+      "source": "pi-session:63ccd4c0-6e9b-4732-adfd-8b1e928e89d7#9293db4f"
+    }
+  },
+  "§chat/playbooks": {
+    "kind": "surface",
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "server/playbooks.ts",
+      "src/lib/playbooks.ts",
+      "src/components/PlaybooksDialog.tsx",
+      "src/components/ChatView.tsx",
+      "src/components/ComposerMenu.tsx"
+    ],
+    "notOwned": [
+      "§chat/schedules",
+      "§chat/slash-commands",
+      "§chat.profiles/projects"
+    ]
+  }
+}

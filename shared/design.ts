@@ -641,8 +641,9 @@ export const DESIGN_FIX_TRIES = 2;
 export const DESIGN_PAGE_OPEN = "<<<design-page>>>";
 export const DESIGN_PAGE_CLOSE = "<<<end-design-page>>>";
 
-/** Providers that deliver a tool's argument whole at the end (report E1, t8). */
-const NO_TOOL_STREAM_PROVIDERS = ["ollama-cloud", "google", "google-vertex", "google-gemini-cli", "google-antigravity"];
+/** Providers that deliver a tool's argument whole at the end (report E1, t8). `antigravity-cli`: agy sends a tool
+    call's arguments whole, in one notification, so a design page reaches the card through the reply. */
+const NO_TOOL_STREAM_PROVIDERS = ["ollama-cloud", "google", "google-vertex", "google-gemini-cli", "google-antigravity", "antigravity-cli"];
 
 /** The route a model's page takes to the card. */
 export function designRouteOf(ref: string): DesignStreamRoute {

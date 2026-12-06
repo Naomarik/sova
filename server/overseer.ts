@@ -1,4 +1,5 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { ANTIGRAVITY_OVERSEER_REFUSAL, modelCapabilities } from "../shared/antigravity";
 import { closeSync, mkdirSync, openSync, readFileSync, readSync, statSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
@@ -469,7 +470,8 @@ export function overseerSettingsInfo(): OverseerSettingsInfo {
 /** Why a save of `body` would be refused by its shape, or null. Writes nothing. */
 export const overseerSettingsProblem = (body: unknown): string | null => {
   const parsed = parseSettings(body, true);
-  return "error" in parsed ? parsed.error : null;
+  if ("error" in parsed) return parsed.error;
+  return parsed.model && !modelCapabilities(parsed.model).overseer ? ANTIGRAVITY_OVERSEER_REFUSAL : null;
 };
 
 export async function saveOverseerSettings(body: unknown): Promise<OverseerSaveResult | { error: string }> {
@@ -479,6 +481,7 @@ export async function saveOverseerSettings(body: unknown): Promise<OverseerSaveR
   if (parsed.model) {
     const denial = modelDenial(readModelPolicy(), parsed.model);
     if (denial) return { error: denial };
+    if (!modelCapabilities(parsed.model).overseer) return { error: ANTIGRAVITY_OVERSEER_REFUSAL };
     const known = (await listModels().catch(() => [])).some((m) => m.ref === parsed.model);
     if (!known) {
       if (parsed.model.startsWith("claude-code-cli/")) warnings.push(`${parsed.model} is not listed right now, so it could not be verified.`);

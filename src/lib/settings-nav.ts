@@ -9,7 +9,8 @@ export const SETTINGS_TABS = ["general", "models", "accounts", "mcp-servers", "e
 export type SettingsTab = (typeof SETTINGS_TABS)[number];
 
 /** Accounts' provider tabs, in order (§app.provider-keys/tabs): `#/settings/accounts/<tab>`. */
-export const ACCOUNT_TABS = ["claude", "openai", "ollama-cloud", "deepseek", "zai", "other"] as const;
+/** Accounts' provider tabs, in order. `antigravity` is listed only while Settings → Experimental's switch is on. */
+export const ACCOUNT_TABS = ["claude", "openai", "antigravity", "ollama-cloud", "deepseek", "zai", "other"] as const;
 export type AccountTab = (typeof ACCOUNT_TABS)[number];
 const [accountTab, setAccountTab] = createSignal<AccountTab | null>(null);
 /** The provider tab the last openSettings asked Accounts for; null = the one last open in this browser. */

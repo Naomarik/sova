@@ -6,6 +6,7 @@ import { cleanKey, deleteJevKey, readJevKey, writeJevKey } from "./decide-secret
 import { decisionDefaults, decisionsFile, decisionSuggestions, parseDecisionSettings, readDecisionSettings, writeDecisionSettings } from "./decide-settings";
 import { delegateOptions, verifySlots, type DelegateSources } from "./delegate";
 import { noteLabelSwitch } from "./message-labels";
+import { backgroundJobRefusal, forBackgroundJobs } from "../shared/antigravity";
 
 // Route handlers for Settings → Decisions (shared/protocol.ts DECISIONS block). Framework-free:
 // each returns { status, body } so server/index.ts wires them in a line each.
@@ -26,8 +27,8 @@ export function decisionsInfo(rt: DecisionRuntime = decisionRuntime()): Decision
   };
 }
 
-/** GET /api/settings/decisions/options: Delegate's discovery. */
-export const decisionsOptions = (sources: DelegateSources): Promise<DelegateOptions> => delegateOptions(sources);
+/** GET /api/settings/decisions/options: Delegate's discovery, without the models that take no background job (Antigravity's). */
+export const decisionsOptions = async (sources: DelegateSources): Promise<DelegateOptions> => forBackgroundJobs(await delegateOptions(sources));
 
 /** PUT /api/settings/decisions. A CHANGED fallback its backend can't run is refused (400); unverifiable or policy-denied saves with a warning. */
 export async function saveDecisions(body: unknown, sources: DelegateSources, rt: DecisionRuntime = decisionRuntime()): Promise<RouteResult<DecisionSaveResult>> {
@@ -35,8 +36,10 @@ export async function saveDecisions(body: unknown, sources: DelegateSources, rt:
   if ("error" in parsed) return { status: 400, body: { error: parsed.error } };
   const stored = readDecisionSettings();
   let warnings: string[] = [];
+  const refused = backgroundJobRefusal(parsed.fallback, "Fallback model");
+  if (refused) return { status: 400, body: { error: refused } };
   if (parsed.fallback && !sameChoice(parsed.fallback, stored.fallback)) {
-    const verdict = verifySlots([{ label: "Fallback model", choice: parsed.fallback, stored: stored.fallback }], await delegateOptions(sources), "Decisions");
+    const verdict = verifySlots([{ label: "Fallback model", choice: parsed.fallback, stored: stored.fallback }], forBackgroundJobs(await delegateOptions(sources)), "Decisions");
     if ("error" in verdict) return { status: 400, body: { error: verdict.error } };
     warnings = verdict.warnings;
   }

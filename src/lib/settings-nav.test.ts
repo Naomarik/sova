@@ -103,7 +103,7 @@ test("#/settings/<tab> names a tab (a Needs you row, a notification's tap); anyt
 });
 
 test("#/settings/accounts/<provider> opens Accounts on that provider tab; anything else names none", () => {
-  assert.deepEqual([...ACCOUNT_TABS], ["claude", "openai", "ollama-cloud", "deepseek", "zai", "other"]);
+  assert.deepEqual([...ACCOUNT_TABS], ["claude", "openai", "antigravity", "ollama-cloud", "deepseek", "zai", "other"]);
   for (const t of ACCOUNT_TABS) {
     assert.equal(settingsTabFromHash(`#/settings/accounts/${t}`), "accounts", t);
     assert.equal(settingsAccountFromHash(`#/settings/accounts/${t}`), t);

@@ -1177,6 +1177,10 @@ export interface ExperimentalSettings {
       extension flag, set only when not `off`), never mid-conversation; anything stored that is not one of these
       (the earlier experiment's `bare` and `rules` among them) reads `off`. */
   slimTools: SlimTools;
+  /** Antigravity (Google): chats, workers and team members may run on the models of Google's own `agy` program
+      (provider `antigravity-cli`, shared/antigravity.ts). Off by default; off, no Antigravity model is listed and
+      agy is never started. */
+  antigravity: boolean;
 }
 
 /** Settings → Alignment's switch stored in Sova's settings. */

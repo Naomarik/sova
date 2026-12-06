@@ -2,7 +2,7 @@
 // Uses a throwaway PI_CODING_AGENT_DIR in the OS temp dir; ~/.pi is never read or written.
 //
 // Sova's own settings store (server/web-settings.ts): Settings → Alignment's adversarial review switch
-// (`alignment.review`, and its one-time reviewer seeding) and Settings → Experimental's switches: none today.
+// (`alignment.review`, and its one-time reviewer seeding) and Settings → Experimental's switches: Antigravity (Google).
 // Review used to be Experimental's `adversarialReview`: a file with only that key reads it, and the first write
 // migrates it, once. The Claude Code provider and "Sova runs chat modes" (`sovaModes`) used to be switches and
 // are always on now, so an old file's `claudeCodeProvider` or `sovaModes` (false included) must be ignored —
@@ -27,10 +27,10 @@ const put = (text: string) => {
   writeFileSync(FILE, text);
 };
 const stored = () => JSON.parse(readFileSync(FILE, "utf8"));
-// "Nothing switched on" by the user: the defaults (Experimental's one setting, Slim tools, off).
+// "Nothing switched on" by the user: the defaults (Experimental's Slim tools and Antigravity, off).
 const STORAGE_ON = { chatHomes: true, autoCompress: true };
-const NOTHING_ON = { experimental: { slimTools: "off" }, alignment: { review: false }, storage: STORAGE_ON };
-const REVIEW_ON = { experimental: { slimTools: "off" }, alignment: { review: true }, storage: STORAGE_ON };
+const NOTHING_ON = { experimental: { slimTools: "off", antigravity: false }, alignment: { review: false }, storage: STORAGE_ON };
+const REVIEW_ON = { experimental: { slimTools: "off", antigravity: false }, alignment: { review: true }, storage: STORAGE_ON };
 
 test("a missing file reads as nothing switched on", () => {
   rmSync(FILE, { force: true });
@@ -212,4 +212,17 @@ test("the storage switches: on unless stored false; a write takes only booleans 
   assert.deepEqual(writeWebSettings({ storage: { chatHomes: "no" } }), { error: "Expected storage.chatHomes to be a boolean" });
   assert.equal("error" in writeWebSettings({ storage: [] }), true);
   assert.deepEqual(readWebSettings().storage, { chatHomes: false, autoCompress: false });
+});
+
+test("Antigravity (Google): off unless stored true; a write takes only a boolean and keeps Slim tools as it was", () => {
+  rmSync(FILE, { force: true });
+  assert.equal(readWebSettings().experimental.antigravity, false);
+  for (const value of ["yes", 1, null]) assert.deepEqual(writeWebSettings({ experimental: { antigravity: value } }), { error: "Expected experimental.antigravity to be a boolean" });
+  writeWebSettings({ experimental: { slimTools: "fold" } });
+  assert.deepEqual((writeWebSettings({ experimental: { antigravity: true } }) as WebSettings).experimental, { slimTools: "fold", antigravity: true });
+  assert.deepEqual(stored().experimental, { slimTools: "fold", antigravity: true });
+  assert.equal(readWebSettings().experimental.antigravity, true);
+  put('{"version":1,"experimental":{"antigravity":"true"}}');
+  assert.equal(readWebSettings().experimental.antigravity, false, "only a stored true turns it on");
+  assert.deepEqual((writeWebSettings({ experimental: { antigravity: false } }) as WebSettings).experimental, { slimTools: "off", antigravity: false });
 });

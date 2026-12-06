@@ -28,12 +28,12 @@ const FILE = join(stateRoot(), "settings.json");
 type ExperimentalKey = { [K in keyof ExperimentalSettings]: ExperimentalSettings[K] extends boolean ? K : never }[keyof ExperimentalSettings];
 
 /**
- * The experimental switches Sova knows, each a boolean, off unless stored `true`: none today. A new
+ * The experimental switches Sova knows, each a boolean, off unless stored `true`: Antigravity (Google). A new
  * switch is one key here and in ExperimentalSettings (shared/protocol.ts); reading, validating and the
  * merge-write all follow this list. Any other key in the file or in a request is ignored. Slim tools, the one
  * setting with values, is read and validated beside them (parseSlimTools: anything unknown stored reads `off`).
  */
-const EXPERIMENTAL_KEYS: readonly ExperimentalKey[] = [];
+const EXPERIMENTAL_KEYS: readonly ExperimentalKey[] = ["antigravity"];
 
 const isObject = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === "object" && !Array.isArray(v);
 
@@ -161,6 +161,10 @@ export const reviewSaved = (): AlignmentWebSettings["review"] => readWebSettings
     of a hosted chat (chat-manager.ts sessionFlags → the `slim-tools` flag) and wherever a chat's server-hosted
     tools are built for its start (their slim forms). Never recorded per chat: the next start reads it again. */
 export const slimToolsSaved = (): SlimTools => readWebSettings().experimental.slimTools;
+
+/** Settings → Experimental's Antigravity (Google) switch as saved now (off unless stored true): read wherever an
+    Antigravity model would be listed or agy started, so turning it off takes effect at once. */
+export const antigravityOn = (): boolean => readWebSettings().experimental.antigravity;
 
 /** Settings → General's Chat homes switch as saved now (ON unless stored false): read where a chat is born. */
 export const chatHomesOn = (): boolean => readWebSettings().storage.chatHomes;

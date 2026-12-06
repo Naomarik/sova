@@ -2,7 +2,19 @@ import { createEffect, createMemo, createResource, createSignal, For, on, onClea
 import type { ThemeInfo } from "../../shared/protocol";
 import type { ThemeBase } from "../../shared/theme";
 import { getClaudeCliStatus, getModelCheck, getProviderLimits, getThemes, getWebSettings, runModelCheck } from "../lib/api";
-import { EXPERIMENTAL_DEFAULTS, experimentalSaveError, experimentalSaving, setExperimentalSaved, setSlimToolsDraft, SLIM_TOOLS_HINT, slimToolsDraft } from "../lib/experimental-draft";
+import {
+  ANTIGRAVITY_HINT,
+  ANTIGRAVITY_RISK,
+  antigravityDraft,
+  EXPERIMENTAL_DEFAULTS,
+  experimentalSaveError,
+  experimentalSaving,
+  setAntigravityDraft,
+  setExperimentalSaved,
+  setSlimToolsDraft,
+  SLIM_TOOLS_HINT,
+  slimToolsDraft,
+} from "../lib/experimental-draft";
 import { clockTime, tildePath } from "../lib/format";
 import {
   CLAUDE_CODE_PROVIDER,
@@ -423,8 +435,8 @@ function ClaudeCliStatusLine() {
 }
 
 /**
- * Experimental: unfinished features. Today one, Slim tools: off (today's tools) by default, on for the folded form
- * (`fold`). Staged and saved by the dialog's footer like every server-backed form (experimental-draft.ts); a chat
+ * Experimental: unfinished features. Slim tools: off (today's tools) by default, on for the folded form
+ * (`fold`); Antigravity (Google), off by default, with its risk under it (shared/antigravity.ts). Staged and saved by the dialog's footer like every server-backed form (experimental-draft.ts); a chat
  * picks the saved value up at its next start or reload.
  */
 function ExperimentalPanel() {
@@ -460,6 +472,23 @@ function ExperimentalPanel() {
             onChange={(on) => setSlimToolsDraft(on ? "fold" : "off")}
           />
         )}
+      </Show>
+      <Show when={antigravityDraft() !== null}>
+        <Toggle
+          switch
+          class="settings-field"
+          label="Antigravity (Google)"
+          hint={
+            <>
+              {ANTIGRAVITY_HINT}
+              <br />
+              {ANTIGRAVITY_RISK}
+            </>
+          }
+          checked={antigravityDraft() === true}
+          disabled={experimentalSaving()}
+          onChange={(on) => setAntigravityDraft(on)}
+        />
       </Show>
       <Show when={experimentalSaveError()}>
         {(e) => <Banner tone="error" title="Couldn't save the experimental settings." body={`${e().message}. Your saved choice is unchanged.`} />}

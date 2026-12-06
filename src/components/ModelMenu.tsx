@@ -18,6 +18,8 @@ export interface ModelControl {
   /** Why changing is blocked right now (agent running, composer disabled), else null. */
   blocked: Accessor<{ title: string; body?: string } | null>;
   choose(ref: string): void;
+  /** Whether a model may be offered here at all (a chat with messages isn't offered a model it can't move to). */
+  offers?: (ref: string) => boolean;
 }
 
 const domSafe = (s: string) => s.replace(/[^a-zA-Z0-9_-]/g, "-");
@@ -81,7 +83,7 @@ export function ModelPicker(props: {
     }
   };
 
-  const usable = createMemo(() => usableModels(models() ?? [], host()));
+  const usable = createMemo(() => usableModels(models() ?? [], host()).filter((m) => props.control.offers?.(m.ref) ?? true));
   /** With exactly one provider to choose from, there is no Providers step. */
   const only = createMemo(() => onlyProvider(usable()));
   /** The step on screen: Providers, unless there's only one provider to open. */

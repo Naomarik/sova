@@ -42,7 +42,7 @@ and each merge becomes a card.
   branch, else `master`, else `main`); `plainMerge` and the merge report use it (`defaultTarget`, master else main,
   stays for the tool's other defaults, so a project without a spec behaves as before).
 - `git.ts` `mergeWorktree` into the main branch (`targetDrafts`), after `plainMerge` set the drafts aside: a branch
-  whose drafts still differ from the merge base's gets a merge commit keeping the target's `.sova/spec/drafts/`
+  whose drafts still differ from the merge base's gets a merge commit keeping the target's spec drafts folder
   (`mergeKeepingTargetDrafts`), less an old draft the branch removed whole (q8); an old draft it edited is left out and
   named (`draftsLeftOut`, `leftOutText`). A branch whose history carried drafts never fast-forwards the target.
 - `spec.ts`: when a merge is recorded, it adds the landing's spec warnings to the merge note (changed files no claim

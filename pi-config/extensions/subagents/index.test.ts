@@ -1806,7 +1806,8 @@ test("kill by ids stops a worker named by id and by name once, and a single id o
 		h.workers[1].status = "restored";
 		h.workers[1].isFinished = () => true;
 		const restored = await h.call("agent_kill", { id: "ag_02" });
-		assert.deepEqual(restored.details.killed, []); assert.deepEqual(restored.details.alreadyFinished, ["ag_02"]);
+		assert.deepEqual(restored.details.killed, []); assert.deepEqual(restored.details.notRunning, ["ag_02"]);
+		assert.equal(restored.details.alreadyFinished, undefined, "a restored worker is never listed as already finished");
 		assert.match(restored.content[0].text, /^ag_02 \(.*\) — not running \(restored\)$/);
 	} finally {
 		await h.close();

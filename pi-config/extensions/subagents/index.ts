@@ -2010,8 +2010,9 @@ export function registerSubagents(
 	/**
 	 * agent_kill by id or ids: each named worker is stopped as a single-id kill stops it, and reported (stopped,
 	 * already finished, not running (restored), unknown, or failed to stop). One that can't be found or stopped never
-	 * stops the others; the call fails only when none was stopped or found already finished, naming each with its
-	 * reason (a lone failure: its own error, as before).
+	 * stops the others; the call fails only when none was stopped, already finished or not running, naming each with
+	 * its reason as the result does (missedLines; a lone failure: its own error, as before). The result's details list
+	 * a restored worker under notRunning, never alreadyFinished.
 	 */
 	const killByIds = async (ids: readonly string[], reason: string) => {
 		const message = (error: unknown) => (error instanceof Error ? error.message : String(error)).trim();
@@ -2027,12 +2028,14 @@ export function registerSubagents(
 				unknownErrors.push(error);
 			}
 		}
-		// Nothing stopped or found already finished: the call failed, each named with its reason.
+		/** The lines for the ids that failed to stop and the unknown ones, as the result and a failed call both write them. */
+		const missedLines = (failed: readonly { id: string; error: string }[]): string[] => [...failed.map((f) => `${f.id} — failed to stop: ${f.error}`), ...unknown.map((u) => `${u.id} — unknown: ${u.error}`)];
+		// Nothing stopped, already finished or not running: the call failed, each named with its reason.
 		const fail = (failed: { id: string; error: string }[], failedErrors: unknown[]): never => {
 			const lone = [...failedErrors, ...unknownErrors];
 			if (lone.length === 1) throw lone[0] instanceof Error ? lone[0] : new Error(message(lone[0]));
 			if (!lone.length) throw new Error("No subagent named: give id or a non-empty ids.");
-			throw new Error([...failed.map((f) => `${f.id} — failed to stop: ${f.error}`), ...unknown.map((u) => `${u.id} — unknown: ${u.error}`)].join("\n"));
+			throw new Error(missedLines(failed).join("\n"));
 		};
 		if (!found.length) fail([], []);
 		const finished = found.filter((a) => a.isFinished());
@@ -2048,17 +2051,19 @@ export function registerSubagents(
 		});
 		refresh();
 		if (!killed.length && !finished.length) fail(failed, failedErrors);
+		// A restored worker has no process but isn't over (it can be resumed): not running, never already finished.
+		const restored = finished.filter((a) => a.status === "restored");
+		const over = finished.filter((a) => a.status !== "restored");
 		return result(
 			[
 				...killed.map((a) => `${a.id} (${a.name}) — ${a.status}`),
-				// A restored worker has no process but isn't over (it can be resumed): not running, not finished.
 				...finished.map((a) => `${a.id} (${a.name}) — ${a.status === "restored" ? "not running (restored)" : `already finished (${a.status})`}`),
-				...failed.map((f) => `${f.id} — failed to stop: ${f.error}`),
-				...unknown.map((u) => `${u.id} — unknown: ${u.error}`),
+				...missedLines(failed),
 			].join("\n"),
 			{
 				killed: killed.map((a) => a.id),
-				...(finished.length ? { alreadyFinished: finished.map((a) => a.id) } : {}),
+				...(over.length ? { alreadyFinished: over.map((a) => a.id) } : {}),
+				...(restored.length ? { notRunning: restored.map((a) => a.id) } : {}),
 				...(failed.length ? { failed } : {}),
 				...(unknown.length ? { unknown } : {}),
 			},
@@ -4056,7 +4061,7 @@ export function registerSubagents(
 		name: "agent_kill",
 		label: "Kill Subagent",
 		description:
-			"Stop subagents by id or a list of ids, one run, or all live subagents. Waits for child termination. Each listed id is reported (stopped, already finished, or unknown); an unknown id doesn't stop the others.",
+			"Stop subagents by id or a list of ids, one run, or all live subagents. Waits for child termination. Each listed id is reported (stopped, already finished, not running (restored), failed to stop, or unknown); one that is unknown or fails to stop doesn't stop the others.",
 		parameters: Type.Object({
 			id: Type.Optional(Nonempty),
 			ids: Type.Optional(Type.Array(Nonempty, { minItems: 1 })),

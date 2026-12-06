@@ -349,7 +349,7 @@
 	{
 		"name": "agent_kill",
 		"label": "Kill Subagent",
-		"description": "Stop subagents by id or a list of ids, one run, or all live subagents. Waits for child termination. Each listed id is reported (stopped, already finished, or unknown); an unknown id doesn't stop the others.",
+		"description": "Stop subagents by id or a list of ids, one run, or all live subagents. Waits for child termination. Each listed id is reported (stopped, already finished, not running (restored), failed to stop, or unknown); one that is unknown or fails to stop doesn't stop the others.",
 		"parameters": {
 			"type": "object",
 			"properties": {

@@ -788,7 +788,13 @@ export interface SessionsDirInfo {
 //                                  What it left out, counted (archivedGlance): X-Sova-Archived-Count: <archive>,
 //                                  X-Sova-Archived-Glance: <main>,<folders>.
 //                                  ?again=1: the caller already holds a list, so the list the server holds answers
-//                                  instead of a build of every row; without it a window's load reads it afresh)
+//                                  instead of a build of every row; without it a window's load reads it afresh.
+//                                  ?saved=1 (src/lib/summary-diff.ts LIST_SAVED_QUERY, a window's first read, never
+//                                  with again=1): from a server start until its first full check of every session
+//                                  file, the rows from its saved copy at once, marked `X-Sova-List-Saved: 1`
+//                                  (LIST_SAVED_HEADER) beside X-Sova-List-Version at the feed's seeded version; the
+//                                  check's differences follow on the rows socket as `rows`, then `rows_check`.
+//                                  Otherwise ignored; every read without it waits for that check)
 // POST /api/sessions { cwd }    -> SessionSummary   (creates a NEW empty webapp-owned session)
 // POST /api/sessions { target, remoteCwd } -> SessionSummary   (remote session: creates the local placeholder
 //                                  ~/.pi/agent/sova/targets/<target>/<remoteCwd> and a session there; 400 bad body/
@@ -5540,7 +5546,9 @@ export type SessionFeedMessage =
       stopping with its last listener, starts a new one); `version` counts its row changes. GET
       /api/sessions names the version its body is at in `X-Sova-List-Version: <epoch>:<version>`.
       A client that gets any other first frame is talking to a server without rows (it re-reads
-      on `list_changed`). Additive: a socket without `rows=1` never gets it. */
+      on `list_changed`). Additive: a socket without `rows=1` never gets it. After a server start,
+      until its first full check, it names the version of the saved copy's list (GET /api/sessions
+      ?saved=1); that check's differences are one `rows` frame (or `list_changed`), then `rows_check`. */
   | { type: "rows_hello"; epoch: string; version: number }
   /** On a rows socket instead of `list_changed`: the rows that changed between versions `from`
       and `to` (= from + 1), whole (`upsert`, new or changed on any field a row shows), and the

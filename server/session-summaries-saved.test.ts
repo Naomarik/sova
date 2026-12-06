@@ -1,0 +1,185 @@
+// Run: pnpm test server/session-summaries-saved.test.ts
+// The session list's saved copy (§app.session-list/saved-listing) across a restart, simulated in-process
+// (restartListForTest forgets every summary, scan and listing; the files and stores stay): a file whose stat matches
+// its record is never opened, a changed or new one is; a copy of another summary version still gives the rows at
+// once while every file is read again; a damaged or unknown copy loads nothing and leaves nothing aside; a delete
+// leaves the copy on disk as it finishes. And the one build slot (§app.session-list/list-builds): five page loads
+// during one held build cause at most two builds, the last with the file written mid-build.
+import assert from "node:assert/strict";
+import { appendFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, beforeEach, test } from "node:test";
+
+const agentDir = mkdtempSync(join(tmpdir(), "sova-saved-list-"));
+process.env.PI_CODING_AGENT_DIR = agentDir;
+const sessionsDir = join(agentDir, "sessions", "--tmp-saved-list--");
+mkdirSync(sessionsDir, { recursive: true });
+mkdirSync(join(agentDir, "sessions", "live"), { recursive: true });
+after(() => rmSync(agentDir, { recursive: true, force: true }));
+
+const idx = await import("./sessions-index");
+const { buildSlots, markArchived, cleanupSessions, listIo, listPhases, listSessions, listSessionsAfresh, listStats, restartListForTest, saveSummariesNow, savedListing, savedListingStands, startSavedListing } = idx;
+const { SAVED_FORMAT, SUMMARY_VERSION, summariesPath } = await import("./session-summaries-store");
+const { sessionsChanged } = await import("./list-generation");
+const { canonicalPath } = await import("./paths");
+
+let n = 0;
+function session(name: string): { id: string; path: string } {
+  const id = `01234567-89ab-7cde-8f01-${String(++n).padStart(12, "0")}`;
+  const path = canonicalPath(join(sessionsDir, `2026-10-01T00-00-${String(n).padStart(2, "0")}-000Z_${id}.jsonl`));
+  const header = { type: "session", version: 3, id, timestamp: "2026-10-01T00:00:00.000Z", cwd: "/tmp" };
+  const said = { type: "message", id: `m${n}`, parentId: null, message: { role: "user", content: `hello from ${name}` } };
+  writeFileSync(path, `${JSON.stringify(header)}\n${JSON.stringify(said)}\n`);
+  return { id, path };
+}
+const reply = (path: string, text: string) =>
+  appendFileSync(path, `${JSON.stringify({ type: "message", id: `r${++n}`, parentId: null, message: { role: "assistant", content: [{ type: "text", text }], stopReason: "stop" } })}\n`);
+const ids = (rows: readonly { id: string }[]) => rows.map((r) => r.id).sort();
+
+beforeEach(() => {
+  for (const f of readdirSync(sessionsDir)) rmSync(join(sessionsDir, f));
+  rmSync(summariesPath(), { force: true });
+  restartListForTest();
+});
+
+/** A server's life up to its stop: the copy loaded, a page's list, the copy saved. */
+async function firstLife(): Promise<void> {
+  await startSavedListing();
+  await listSessionsAfresh();
+  assert.equal(saveSummariesNow(), true);
+}
+
+test("a restart opens only the files that changed; the saved rows stand until the first full build", async () => {
+  const a = session("a");
+  const b = session("b");
+  const c = session("c");
+  await firstLife();
+  const st = statSync(summariesPath());
+  assert.equal(st.mode & 0o777, 0o600, "the copy is private");
+  const copy = JSON.parse(readFileSync(summariesPath(), "utf8"));
+  assert.equal(copy.v, SAVED_FORMAT);
+  assert.equal(copy.summaryVersion, SUMMARY_VERSION);
+  assert.deepEqual(Object.keys(copy.files).sort(), [a.path, b.path, c.path].sort());
+
+  // While the server is down: b grows, c is touched with the same size, d is new.
+  reply(b.path, "a reply written while Sova was stopped");
+  const later = new Date(Date.now() + 5_000);
+  utimesSync(c.path, later, later);
+  const d = session("d");
+
+  restartListForTest();
+  await startSavedListing();
+  assert.equal(savedListingStands(), true);
+  const opens = listIo.opens;
+  const saved = await savedListing();
+  assert.ok(saved);
+  assert.deepEqual(ids(saved), ids([a, b, c]), "the saved rows: what was saved, nothing read");
+  assert.equal(listIo.opens - opens, 0, "the saved rows open no file");
+
+  const rows = await listSessionsAfresh();
+  assert.deepEqual(ids(rows), ids([a, b, c, d]));
+  assert.equal(listIo.opens - opens, 3, "b (grown), c (another mtime) and d (new) are read; a is not");
+  assert.equal(savedListingStands(), false);
+  assert.equal(await savedListing(), null, "after the first full build the saved rows stand in no more");
+});
+
+test("a copy of another summary version gives its rows at once, and every file is read again", async () => {
+  const a = session("a");
+  const b = session("b");
+  await firstLife();
+  const copy = JSON.parse(readFileSync(summariesPath(), "utf8"));
+  writeFileSync(summariesPath(), JSON.stringify({ ...copy, summaryVersion: SUMMARY_VERSION + 1000 }));
+
+  restartListForTest();
+  await startSavedListing();
+  const saved = await savedListing();
+  assert.deepEqual(ids(saved ?? []), ids([a, b]));
+  const opens = listIo.opens;
+  await listSessionsAfresh();
+  assert.equal(listIo.opens - opens, 2, "nothing of an other version's copy is trusted");
+  saveSummariesNow();
+  assert.equal(JSON.parse(readFileSync(summariesPath(), "utf8")).summaryVersion, SUMMARY_VERSION, "the next save is this version's");
+});
+
+for (const [what, text] of [
+  ["not JSON", "{\"v\": 1, \"files\": {"],
+  ["an unknown format", JSON.stringify({ v: SAVED_FORMAT + 1, summaryVersion: SUMMARY_VERSION, files: {} })],
+  ["the wrong shape", JSON.stringify({ v: SAVED_FORMAT, summaryVersion: SUMMARY_VERSION, files: [] })],
+] as const) {
+  test(`a copy that is ${what} loads nothing, is kept nowhere and is overwritten`, async () => {
+    session("a");
+    session("b");
+    mkdirSync(join(agentDir, "sova"), { recursive: true });
+    writeFileSync(summariesPath(), text);
+    await startSavedListing();
+    assert.equal(savedListingStands(), false);
+    assert.equal(await savedListing(), null);
+    const opens = listIo.opens;
+    await listSessionsAfresh();
+    assert.equal(listIo.opens - opens, 2);
+    assert.deepEqual(readdirSync(join(agentDir, "sova")).filter((f) => f.startsWith("session-summaries.json.")), [], "no copy kept aside");
+    saveSummariesNow();
+    assert.equal(Object.keys(JSON.parse(readFileSync(summariesPath(), "utf8")).files).length, 2);
+  });
+}
+
+test("a damaged record is skipped, the rest load", async () => {
+  const a = session("a");
+  const b = session("b");
+  await firstLife();
+  const copy = JSON.parse(readFileSync(summariesPath(), "utf8"));
+  copy.files[a.path].e.summary.path = "/elsewhere.jsonl";
+  writeFileSync(summariesPath(), JSON.stringify(copy));
+  restartListForTest();
+  await startSavedListing();
+  assert.deepEqual(ids((await savedListing()) ?? []), ids([b]));
+  const opens = listIo.opens;
+  await listSessionsAfresh();
+  assert.equal(listIo.opens - opens, 1, "only the file whose record was damaged is read");
+});
+
+test("a deleted chat leaves the copy on disk as the delete finishes", async () => {
+  const a = session("a");
+  const b = session("b");
+  // Clean Up never deletes a file written in the last moments.
+  const old = new Date(Date.now() - 3_600_000);
+  utimesSync(a.path, old, old);
+  await firstLife();
+  await markArchived(a.id, a.path);
+  const res = await cleanupSessions({ mode: "paths", paths: [a.path], dryRun: false });
+  assert.deepEqual(res.deletedIds, [a.id], JSON.stringify(res));
+  const files = Object.keys(JSON.parse(readFileSync(summariesPath(), "utf8")).files);
+  assert.deepEqual(files, [b.path], "no record of the deleted chat stays on disk");
+});
+
+test("five page loads during one held build: at most two builds, the last with the file written mid-build", async () => {
+  session("a");
+  let release!: () => void;
+  const held = new Promise<void>((r) => (release = r));
+  let holds = 0;
+  listPhases.openRead = () => (holds++ === 0 ? held : undefined);
+  try {
+    const listed = listStats.listed;
+    const first = listSessionsAfresh();
+    await new Promise((r) => setTimeout(r, 20));
+    const mid = session("mid");
+    sessionsChanged();
+    // Each ask arrives after the one before it started (a hung-read resend 20 s on, a second device, the Overseer):
+    // none may share a build that started before it, so each would have started one of its own.
+    const asks: Promise<{ id: string }[]>[] = [];
+    for (let i = 1; i <= 5; i++) {
+      asks.push(i === 3 ? listSessions() : listSessionsAfresh(Date.now() + i));
+      assert.ok(buildSlots() <= 2, `builds at once: ${buildSlots()}`);
+    }
+    release();
+    await first;
+    const lists = await Promise.all(asks);
+    assert.ok(listStats.listed - listed <= 2, `${listStats.listed - listed} builds`);
+    for (const l of lists) assert.ok(l.some((r) => r.id === mid.id), "each ask after the write sees it");
+    assert.equal(buildSlots(), 0);
+  } finally {
+    listPhases.openRead = undefined;
+    release();
+  }
+});

@@ -51,7 +51,7 @@ import { usageHistory } from "./usage-history";
 import { readCache } from "../pi-config/extensions/usage-status/fetch.ts";
 import { startSharedUsageHelper, stopSharedUsageHelper } from "./usage-helper/client";
 import { wireRequestChats } from "./owner-request-chat";
-import { cachedTitleOf, getSessionSummary, idOf, indexedSessionPaths, lastListedRows, lastReplyOf, listSessions, listSessionsTracked, listStamps, monitorFixedOf, onSessionArchived, onSummaryLineChanged, trackSessionFiles } from "./sessions-index";
+import { cachedTitleOf, getSessionSummary, idOf, indexedSessionPaths, lastListedRows, lastReplyOf, listSessions, listSessionsTracked, listStamps, monitorFixedOf, onSessionArchived, onSummaryLineChanged, saveSummariesOnStop, savedListing, startSavedListing, trackSessionFiles } from "./sessions-index";
 import { hotFolders } from "./session-watch-scope";
 import { startArchiveCompression } from "./archive-compress/start";
 import { serverStart } from "./project-services/self-host";
@@ -391,7 +391,11 @@ const liveWatchScope = {
   },
 };
 onOrgChange(() => feedChanged?.());
+// The session list's saved copy (§app.session-list/saved-listing): loaded now, saved each minute it changed and at the stop.
+void startSavedListing();
 configureSessionFeed({
+  // After a start, the feed's first run starts from the saved copy's list, with one shared check after it.
+  saved: savedListing,
   // Re-reads only the session files the watch named since the last build (with a full sweep).
   list: (opts) => listSessionsTracked(opts).then(events.seeList),
   stamps: listStamps,
@@ -507,6 +511,12 @@ async function shutdown() {
   }
   void stopSharedUsageHelper();
   autoTitleSweep.stop();
+  // What the list read since the last save, so the next start reads only what changes meanwhile.
+  try {
+    saveSummariesOnStop();
+  } catch (err) {
+    console.warn("[sessions] saving the list on shutdown failed:", err instanceof Error ? err.message : String(err));
+  }
   stopResourceMonitor();
   meshLinks.stop();
   stopMesh();

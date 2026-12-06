@@ -2,7 +2,8 @@ import { PROFILE_ENTRY, type ProfileEntryData } from "../shared/profiles";
 import { removeOutputFiles } from "./shell-output";
 import { keptLabels, redactPreviewLinks, redactPreviewLinksDeep } from "./preview-kept";
 import { profileField, profileOnBranch } from "./session-profile";
-import { type Dirent, lstatSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { type Dirent, existsSync, lstatSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { readSavedCopy, type SavedRecord, SUMMARY_VERSION, writeSavedCopy } from "./session-summaries-store";
 import { type FileHandle, lstat, open, readdir, rm, stat, unlink } from "node:fs/promises";
 import { removeChatSharedFolder } from "../pi-config/extensions/sandbox/shared-folder.ts";
 import { runsOfChat } from "./playbook-runs/store";
@@ -49,12 +50,13 @@ import {
   tailModelIn,
   type TailWindow,
   type OutlineScan,
+  type TailOutline,
 } from "./session-scan";
 import { scanSessionFile } from "./session-scan-pool";
 
 export { ENDING_CLOSE, ENDING_EXCERPT, type LastReply, REPLY_ERROR_MAX, type TailEnding } from "./session-scan";
 import { isOldFile } from "./old-scans";
-import { type WorkerParents, WorkerSessions } from "./worker-sessions";
+import { type ScanEntry, type WorkerParents, WorkerSessions } from "./worker-sessions";
 import { isOverseerId, overseerDir, readOverseerState } from "./overseer-store";
 import { readDecisionSettings } from "./decide-settings";
 import { GUESS_IDLE_MS, readSignals, settleGoAsk, type SignalsFile, signalsOverlay } from "./signals-store";
@@ -342,19 +344,25 @@ const cache: ReadonlyMap<string, CacheEntry> = entries;
     is the last in `cache`'s order, which only a fresh pass knows. */
 let idIndex: ReadonlyMap<string, string> | null = null;
 
-function storeEntry(path: string, entry: CacheEntry): void {
+function storeEntry(path: string, entry: CacheEntry, opts: { unsaved?: boolean } = {}): void {
   if (entries.get(path)?.summary.id !== entry.summary.id) idIndex = null;
   entries.set(path, entry);
+  if (!opts.unsaved) saved.dirty = true;
 }
 
+/** A file's summary leaves the cache, and so its saved record: a delete is on disk again within moments
+    (savedDropped), never at the next minute's save. */
 function dropEntry(path: string): void {
-  if (entries.delete(path)) idIndex = null;
+  const had = entries.delete(path);
+  if (had) idIndex = null;
+  if (saved.stale.delete(path) || had) savedDropped();
 }
 
 /** Old files (old-scans.ts) let go of their align scan's stored entries; summaries, rows and every
     answer stay. Each listing runs it, so a file that ages past the mark while cached is caught too. */
 export function releaseOldScans(now: number = Date.now()): void {
-  for (const [path, e] of entries) if (e.align?.entries && isOldFile(e.mtimeMs, now)) storeEntry(path, { ...e, align: leanAlignScan(e.align) });
+  // The saved copy holds lean scans already: nothing to save again.
+  for (const [path, e] of entries) if (e.align?.entries && isOldFile(e.mtimeMs, now)) storeEntry(path, { ...e, align: leanAlignScan(e.align) }, { unsaved: true });
   releaseOldReadinessScans(now);
 }
 /** Tests: the align scan the cache holds for a file. */
@@ -601,6 +609,23 @@ async function summarize(path: string, resolveWindow?: WindowResolver): Promise<
   }
   const hit = cache.get(path);
   if (hit && hit.mtimeMs === st.mtimeMs && hit.size === st.size) return stamped(hit, resolveWindow);
+  // One read per file at a time: a caller that finds the same file (same stat) being read waits for that read.
+  const key = `${path}\0${statKey(st)}`;
+  let read = reading.get(key);
+  if (!read) {
+    read = readSummary(path, st, hit).finally(() => reading.delete(key));
+    reading.set(key, read);
+  }
+  const entry = await read;
+  return entry ? stamped(entry, resolveWindow) : null;
+}
+
+/** The reads of session files running now, by path and stat. */
+const reading = new Map<string, Promise<CacheEntry | null>>();
+
+/** One file read whole into its cache entry (stored), or null when it isn't a session. `hit`: what the cache held
+    before, which a file that only grew resumes from. */
+async function readSummary(path: string, st: { mtimeMs: number; size: number; birthtimeMs: number }, hit: CacheEntry | undefined): Promise<CacheEntry | null> {
   try {
     // One read of the file for the head, the tail window, the outline, the align and the worker marks
     // (server/session-scan.ts), each from where its last read stopped while the file only grew.
@@ -660,7 +685,7 @@ async function summarize(path: string, resolveWindow?: WindowResolver): Promise<
     };
     storeEntry(path, entry);
     if (summary.outlineGist && summary.outlineGist !== hit?.summary.outlineGist) gistChanged(path);
-    return stamped(entry, resolveWindow);
+    return entry;
   } catch {
     return null;
   }
@@ -856,6 +881,90 @@ let listing: Listing | null = null;
 /** One more per build started, of either kind: a higher stamp is a build that started later. */
 let listStamp = 0;
 
+/** What a build is asked for, weakest first: the feed's tracked build (only what a watch named), a listing (every
+    folder read and every file stat'ed, rows kept while their inputs stand), a page's afresh listing (every row built). */
+type BuildKind = "tracked" | "full" | "afresh";
+const KIND_RANK: Record<BuildKind, number> = { tracked: 0, full: 1, afresh: 2 };
+/** A build's answer: its listing (null for a tracked build, which never stands in for a listing), rows and file set. */
+type BuildOut = { listing: Listing | null; rows: SessionSummary[]; files: string[] | null };
+interface QueuedBuild {
+  kind: BuildKind;
+  out: Promise<BuildOut>;
+  resolve: (o: BuildOut) => void;
+  reject: (err: unknown) => void;
+}
+/**
+ * The one build slot (§app.session-list/listing-reuse): listings, page loads and the feed's tracked builds never run
+ * side by side. At most one runs, and every ask that can't share it waits for ONE follow-up, started when it ends
+ * and shared by them all, of the strongest kind any of them asked for. A slow start therefore costs at most two
+ * builds however many pages, retries and screens ask meanwhile.
+ */
+let buildRunning: Promise<BuildOut> | null = null;
+let buildNext: QueuedBuild | null = null;
+/** Builds running and waiting now (tests, measurement): never more than 2. */
+export const buildSlots = (): number => (buildRunning ? 1 : 0) + (buildNext ? 1 : 0);
+
+function requestBuild(kind: BuildKind): Promise<BuildOut> {
+  if (!buildRunning) return startBuild(kind);
+  const next = buildNext;
+  if (next) {
+    if (KIND_RANK[kind] > KIND_RANK[next.kind]) next.kind = kind;
+    return next.out;
+  }
+  let resolve!: QueuedBuild["resolve"];
+  let reject!: QueuedBuild["reject"];
+  const out = new Promise<BuildOut>((a, b) => {
+    resolve = a;
+    reject = b;
+  });
+  buildNext = { kind, out, resolve, reject };
+  return out;
+}
+
+function startBuild(kind: BuildKind): Promise<BuildOut> {
+  let run: Promise<BuildOut>;
+  try {
+    run = runBuild(kind);
+  } catch (err) {
+    run = Promise.reject(err);
+  }
+  buildRunning = run;
+  const settle = () => {
+    if (buildRunning === run) buildRunning = null;
+    const next = buildNext;
+    buildNext = null;
+    if (next) startBuild(next.kind).then(next.resolve, next.reject);
+  };
+  run.then(settle, settle);
+  return run;
+}
+
+function runBuild(kind: BuildKind): Promise<BuildOut> {
+  if (kind === "tracked" && tracker.active > 0) return buildTracked().then((rows) => ({ listing: null, rows, files: null }));
+  const mine = startListing(kind === "afresh");
+  return mine.built.then((b) => ({ listing: mine, rows: b.rows, files: b.files }));
+}
+
+/** A listing started now: what listSessions hands out while it stands. */
+function startListing(afresh: boolean): Listing {
+  const mine: Listing = {
+    generation: listGeneration(),
+    heard: heardGeneration(),
+    watch: tracker.run,
+    startedAt: Date.now(),
+    stamp: ++listStamp,
+    ...(afresh ? { afresh: true } : {}),
+    built: buildSessions(afresh ? { allRows: true } : undefined),
+  };
+  listing = mine;
+  listStats.listed++;
+  void mine.built.then((b) => void (mine.done = b.rows), () => {});
+  mine.built.catch(() => {
+    if (listing === mine) listing = null;
+  });
+  return mine;
+}
+
 /** All sessions, newest activity first, with fresh live presence merged in. Callers share a build
     that is running or started less than LIST_REUSE_MS ago, unless something in this process changed
     since it started (server/list-generation.ts). While the session folders are watched, a finished
@@ -875,45 +984,22 @@ export function listSessions(): Promise<SessionSummary[]> {
       else void l.built.then((b) => readinessDueKept(b.rows)).catch(() => {});
     }
   }
-  if (!l) {
-    const mine: Listing = { generation: listGeneration(), heard: heardGeneration(), watch: tracker.run, startedAt: now, stamp: ++listStamp, built: buildSessions() };
-    listing = l = mine;
-    listStats.listed++;
-    void mine.built.then((b) => void (mine.done = b.rows), () => {});
-    mine.built.catch(() => {
-      if (listing === mine) listing = null;
-    });
-  }
+  if (!l) return requestBuild("full").then((o) => [...o.rows]);
   return l.built.then((b) => [...b.rows]);
 }
 
 /**
  * The list a window loading reads (GET /api/sessions): always a build of its own, every folder and
  * file read, never a kept list nor a build started before it, so a refresh shows a change no watch
- * heard at once. Callers after it within the second share it, as any build.
+ * heard at once. Callers after it within the second share it, as any build. While another build
+ * runs it waits for the one follow-up every ask meanwhile shares, which starts after it arrived.
  */
 export function listSessionsAfresh(arrivedAt = Date.now()): Promise<SessionSummary[]> {
   // Another page's afresh build that started at or after this request arrived holds everything
   // this one would: shared, as callers within a second always shared one.
   const l = listing;
   if (l?.afresh && l.startedAt >= arrivedAt && l.generation === listGeneration()) return l.built.then((b) => [...b.rows]);
-  const now = Date.now();
-  const mine: Listing = {
-    generation: listGeneration(),
-    heard: heardGeneration(),
-    watch: tracker.run,
-    startedAt: now,
-    stamp: ++listStamp,
-    afresh: true,
-    built: buildSessions({ allRows: true }),
-  };
-  listing = mine;
-  listStats.listed++;
-  void mine.built.then((b) => void (mine.done = b.rows), () => {});
-  mine.built.catch(() => {
-    if (listing === mine) listing = null;
-  });
-  return mine.built.then((b) => [...b.rows]);
+  return requestBuild("afresh").then((o) => [...o.rows]);
 }
 
 /**
@@ -1144,7 +1230,7 @@ export const STAT_SWEEP_MS = 60_000;
  * file set and cached summaries and reads only the files named since its last build. `all`: the
  * watch could not say (or nothing is known yet), so the next build reads every folder.
  */
-const tracker = { run: 0, connects: 0, active: 0, all: true, dirty: new Set<string>(), files: null as string[] | null, sweptAt: 0, statAt: 0, listed: 0, chain: Promise.resolve() as Promise<unknown> };
+const tracker = { run: 0, connects: 0, active: 0, all: true, dirty: new Set<string>(), files: null as string[] | null, sweptAt: 0, statAt: 0, listed: 0 };
 
 /** Start tracking (the feed's watch starts it with itself); returns the note sink and its stop. */
 export function trackSessionFiles(): { note: (path: string | null) => void; stop: () => void } {
@@ -1205,10 +1291,16 @@ export function listSessionsTracked(opts: { join?: boolean } = {}): Promise<Sess
   return ownTrackedBuild();
 }
 
+/** A tracked build in the one build slot; when the follow-up it waited for came out a listing (a page or
+    listSessions asked for more meanwhile), that listing is joined instead: it read every file. */
 function ownTrackedBuild(): Promise<SessionSummary[]> {
-  const run = tracker.chain.then(buildTracked, buildTracked);
-  tracker.chain = run.catch(() => undefined);
-  return run.then((rows) => [...rows]);
+  return requestBuild("tracked").then((o) => {
+    if (!o.listing) return [...o.rows];
+    if (o.listing.stamp > tracker.listed) tracker.listed = o.listing.stamp;
+    trackedStats.joined++;
+    if (tracker.active > 0 && o.files) tracker.files = o.files;
+    return [...o.rows];
+  });
 }
 
 function joinableListing(now = Date.now()): Listing | null {
@@ -1636,7 +1728,287 @@ async function buildSessionsNow(track?: { files?: string[]; dirty?: ReadonlySet<
   const mark: BuildMark = { stores, rowSeq, outside, files: read, live, parents: reads.parents, workers, fullAt: keepRows ? prev!.fullAt : startedAt };
   lastMark = mark;
   out.sort(byActivity);
+  // Every folder read and every file stat'ed: the saved copy's rows are done standing in (savedListing).
+  if (!track?.files) savedVerified();
   return { rows: out, files, mark };
+}
+
+// ---- the saved copy (§app.session-list/saved-listing) ----------------------------------------------------------------
+
+/** How often the saved copy is written while something in it changed. */
+export const SAVE_EVERY_MS = 60_000;
+
+const saved = {
+  /** startSavedListing ran (the server): only then is anything loaded or saved. */
+  enabled: false,
+  started: null as Promise<void> | null,
+  /** The loaded copy's files, for the rows that stand in until the first full build; null: none loaded, or done. */
+  paths: null as string[] | null,
+  /** A copy saved under another summary version: its entries feed the standing-in rows only, never the cache, and
+      are what a save before the first full build writes back (minus what left). */
+  stale: new Map<string, { entry: CacheEntry; rec: SavedRecord }>(),
+  staleVersion: 0,
+  /** A full build has finished since the start. */
+  verified: false,
+  dirty: false,
+  /** An entry left since the last save: written within moments, not at the minute. */
+  removed: false,
+  soon: null as ReturnType<typeof setTimeout> | null,
+  timer: null as ReturnType<typeof setInterval> | null,
+  memo: null as { generation: number; at: number; rows: Promise<SessionSummary[]> } | null,
+};
+
+/** A cache entry as the saved copy holds it: JSON, its outline mark as base64, its align scan lean. */
+function encodeEntry(e: CacheEntry): unknown {
+  return {
+    ...e,
+    outline: e.outline ? { ...e.outline, mark: e.outline.mark.toString("base64") } : null,
+    align: e.align ? leanAlignScan(e.align) : null,
+  };
+}
+
+const isObj = (v: unknown): v is Record<string, any> => !!v && typeof v === "object" && !Array.isArray(v);
+const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+
+/** A saved record's cache entry for `path`, or null when it isn't one (any part of a damaged record drops it). */
+function decodeEntry(path: string, raw: unknown): CacheEntry | null {
+  if (!isObj(raw) || !isNum(raw.mtimeMs) || !isNum(raw.size) || typeof raw.zeroInput !== "boolean" || typeof raw.marked !== "boolean") return null;
+  const s = raw.summary;
+  if (!isObj(s) || typeof s.id !== "string" || s.path !== path || typeof s.title !== "string" || typeof s.lastActiveAt !== "string" || typeof s.createdAt !== "string" || typeof s.cwd !== "string") return null;
+  if (!isObj(raw.ending)) return null;
+  if (raw.lastReply !== null && !isObj(raw.lastReply)) return null;
+  if (raw.contextModel !== null && typeof raw.contextModel !== "string") return null;
+  let outline: OutlineScan | null = null;
+  if (raw.outline !== null) {
+    const o = raw.outline;
+    if (!isObj(o) || !isNum(o.size) || !isNum(o.resume) || typeof o.mark !== "string" || (o.found !== null && !isObj(o.found))) return null;
+    outline = { found: o.found as TailOutline | null, size: o.size, resume: o.resume, mark: Buffer.from(o.mark, "base64") };
+  }
+  let align: AlignScan | null = null;
+  if (raw.align !== null && raw.align !== undefined) {
+    const a = raw.align;
+    if (!isObj(a) || !isNum(a.size) || typeof a.found !== "boolean") return null;
+    align = { size: a.size, found: a.found, summary: a.summary as AlignScan["summary"] };
+  }
+  return {
+    mtimeMs: raw.mtimeMs,
+    size: raw.size,
+    summary: s as BaseSummary,
+    contextModel: raw.contextModel as string | null,
+    outline,
+    lastReply: raw.lastReply as LastReply | null,
+    ending: raw.ending as TailEnding,
+    marked: raw.marked,
+    align,
+    zeroInput: raw.zeroInput,
+  };
+}
+
+/** A saved worker scan, or null when it isn't one. */
+function decodeWorkerScan(raw: unknown): ScanEntry | null {
+  if (!isObj(raw) || !isNum(raw.scanned) || !isNum(raw.size) || typeof raw.self !== "boolean" || !Array.isArray(raw.refs) || !raw.refs.every((r) => typeof r === "string")) return null;
+  if (raw.names !== undefined && (!isObj(raw.names) || !Object.values(raw.names).every((n) => typeof n === "string"))) return null;
+  return { scanned: raw.scanned, size: raw.size, self: raw.self, refs: [...raw.refs], ...(raw.names ? { names: { ...raw.names } } : {}) };
+}
+
+/** The parent a saved summary names, checked again (a restart always did: a parent deleted meanwhile goes). */
+function withParentChecked(e: CacheEntry): CacheEntry {
+  const s = e.summary;
+  if (!s.parent || existsSync(s.parent)) return e;
+  const { parent: _p, parentId: _id, ...rest } = s;
+  return { ...e, summary: rest as BaseSummary };
+}
+
+/** A workspace session's cwd is this host's, resolved per read (cwdOverride): never saved. */
+const savable = (path: string, extra: ReadonlySet<string>): boolean => !extra.has(dirname(path));
+
+/**
+ * Loads the saved copy into the summary cache and starts saving it (the server, once, at its start). A file whose stat
+ * still matches its record is then never opened; one that only grew is read from where the record stopped. A copy
+ * saved under another summary version stands in for the rows only, and every file is read again. A missing, damaged
+ * or unknown copy loads nothing. Never throws.
+ */
+export function startSavedListing(): Promise<void> {
+  if (saved.started) return saved.started;
+  saved.enabled = true;
+  saved.timer = setInterval(() => {
+    if (saved.dirty) saveSummariesNow();
+  }, SAVE_EVERY_MS);
+  saved.timer.unref?.();
+  saved.started = loadSaved().catch((err) => console.warn("[sessions] the saved list couldn't be loaded:", err instanceof Error ? err.message : String(err)));
+  return saved.started;
+}
+
+async function loadSaved(): Promise<void> {
+  const copy = await readSavedCopy();
+  if (!copy || saved.verified) return;
+  const same = copy.summaryVersion === SUMMARY_VERSION;
+  const extra = new Set(extraSessionRoots());
+  const paths: string[] = [];
+  for (const [path, rec] of Object.entries(copy.files)) {
+    if (!isObj(rec) || !savable(path, extra)) continue;
+    const decoded = decodeEntry(path, rec.e);
+    if (!decoded) continue;
+    const entry = withParentChecked(decoded);
+    paths.push(path);
+    if (!same) {
+      saved.stale.set(path, { entry, rec });
+      continue;
+    }
+    // A file a build already read since the start keeps that read.
+    if (!entries.has(path)) storeEntry(path, entry, { unsaved: true });
+    const w = rec.w === undefined ? null : decodeWorkerScan(rec.w);
+    if (w && !workerSessions.entries.has(path)) workerSessions.adopt(path, w, null);
+  }
+  saved.staleVersion = copy.summaryVersion;
+  saved.paths = paths;
+}
+
+/** The first full build finished: the saved rows stand in no more, and the copy is brought up to it. */
+function savedVerified(): void {
+  if (saved.verified) return;
+  saved.verified = true;
+  saved.paths = null;
+  saved.memo = null;
+  const hadStale = saved.stale.size > 0;
+  saved.stale.clear();
+  if (hadStale) saved.dirty = true;
+}
+
+function savedDropped(): void {
+  saved.dirty = true;
+  saved.removed = true;
+  if (!saved.enabled || saved.soon) return;
+  saved.soon = setTimeout(() => {
+    saved.soon = null;
+    if (saved.removed) saveSummariesNow();
+  }, 50);
+}
+
+/** A delete finished: the saved copy no longer holds what it dropped, on disk (§app.session-list/saved-listing). */
+function flushSavedRemovals(): void {
+  if (saved.enabled && saved.removed) saveSummariesNow();
+}
+
+/** The records the copy saves now. */
+function savedRecords(): { files: Record<string, SavedRecord>; version: number } {
+  const files: Record<string, SavedRecord> = {};
+  // Before the first full build, a copy of another summary version is written back as it was, minus what left:
+  // what this Sova read since is in the next save after that build.
+  if (!saved.verified && saved.stale.size > 0) {
+    for (const [path, s] of saved.stale) files[path] = s.rec;
+    return { files, version: saved.staleVersion };
+  }
+  const extra = new Set(extraSessionRoots());
+  for (const [path, e] of entries) {
+    if (!savable(path, extra)) continue;
+    const w = workerSessions.entries.get(path);
+    files[path] = { e: encodeEntry(e), ...(w ? { w } : {}) };
+  }
+  return { files, version: SUMMARY_VERSION };
+}
+
+/** Writes the saved copy now (the minute's save, a delete, the server's stop). False when nothing was written. */
+export function saveSummariesNow(): boolean {
+  if (!saved.enabled) return false;
+  if (saved.soon) clearTimeout(saved.soon);
+  saved.soon = null;
+  try {
+    const { files, version } = savedRecords();
+    // Taken before the write: what changes during it is the next save's.
+    saved.dirty = saved.removed = false;
+    opTrack("saveSessionSummaries", () => writeSavedCopy(files, version));
+    return true;
+  } catch (err) {
+    saved.dirty = true;
+    console.warn("[sessions] the saved list couldn't be written:", err instanceof Error ? err.message : String(err));
+    return false;
+  }
+}
+
+/** The server stops: the copy is written when anything in it changed. */
+export function saveSummariesOnStop(): void {
+  if (saved.timer) clearInterval(saved.timer);
+  saved.timer = null;
+  if (saved.dirty) saveSummariesNow();
+}
+
+/** Whether the saved rows stand in now: a copy was loaded and no full build has finished since the start. */
+export function savedListingStands(): boolean {
+  return !saved.verified && saved.paths !== null;
+}
+
+/**
+ * The rows from the saved copy (§app.session-list/saved-listing "Rows at once"), or null once a full build finished
+ * since the start or when no copy was loaded. Built by the list's own row code from each file's saved summary, with
+ * no file read or stat'ed: live, archived, renamed, grouped and attention marks are current; what comes from a
+ * chat's own text is as last saved. Callers within LIST_REUSE_MS with nothing bumped share one.
+ */
+export async function savedListing(): Promise<SessionSummary[] | null> {
+  if (saved.started) await saved.started;
+  const paths = saved.paths;
+  if (saved.verified || !paths) return null;
+  const now = Date.now();
+  const generation = listGeneration();
+  const m = saved.memo;
+  if (m && m.generation === generation && now >= m.at && now - m.at < LIST_REUSE_MS) return [...(await m.rows)];
+  const rows = opTrack("savedListing", () => savedRows(paths), (r) => r.length);
+  saved.memo = { generation, at: now, rows };
+  rows.catch(() => {
+    if (saved.memo?.rows === rows) saved.memo = null;
+  });
+  return [...(await rows)];
+}
+
+/** Listings answered from the saved copy (tests, measurement). */
+export const savedListingStats = { built: 0 };
+
+async function savedRows(paths: readonly string[]): Promise<SessionSummary[]> {
+  savedListingStats.built++;
+  const resolveWindow = await windowResolver();
+  const jobs = runningJobCounts(undefined, Date.now());
+  const workers = workerSessions.flaggedAmong(paths);
+  const reads = rowReads((p) => workers.has(p), jobs.counts);
+  const out: SessionSummary[] = [];
+  for (const p of paths) {
+    // A newer read of the file (the check under way) wins; a file deleted since the start is gone.
+    const e = cache.get(p) ?? saved.stale.get(p)?.entry;
+    if (!e) continue;
+    const row = await rowFor(withWindow(e, resolveWindow), reads);
+    if (row) out.push(await withUnreadReplies(row));
+  }
+  const packed = compressedRows();
+  if (packed.size > 0) {
+    for (let i = out.length - 1; i >= 0; i--) if (packed.has(out[i]!.path) || compressedAt(out[i]!.path)) out.splice(i, 1);
+    for (const r of packed.values()) out.push(r);
+  }
+  if (Object.keys(allMoved()).length) for (let i = 0; i < out.length; i++) out[i] = withMoved(out[i]!);
+  out.sort(byActivity);
+  return out;
+}
+
+/** Tests: forget every summary, scan, listing and the saved copy's state, as a restarted server starts (its stores
+    and the files on disk stay). */
+export function restartListForTest(): void {
+  entries.clear();
+  idIndex = null;
+  workerSessions.entries.clear();
+  reading.clear();
+  lastRows = new Map();
+  lastMark = null;
+  listing = null;
+  tracker.all = true;
+  tracker.files = null;
+  tracker.dirty.clear();
+  resetSavedListingForTest();
+}
+
+/** Tests: forget the saved copy's state, as a fresh process would start. */
+export function resetSavedListingForTest(): void {
+  if (saved.timer) clearInterval(saved.timer);
+  if (saved.soon) clearTimeout(saved.soon);
+  Object.assign(saved, { enabled: false, started: null, paths: null, staleVersion: 0, verified: false, dirty: false, removed: false, soon: null, timer: null, memo: null });
+  saved.stale.clear();
 }
 
 const movedRows = new WeakMap<SessionSummary, SessionSummary>();
@@ -1828,6 +2200,7 @@ export async function archiveSession(path: string, archived: boolean): Promise<A
         removeSharedFolder(s.id);
         sessionArchived(s.id);
         await deletedChat(s.id, s.workerSession);
+        flushSavedRemovals();
         return { ok: true, summary: { ...s, archived: true, deleted: true } };
       }
     }
@@ -1881,6 +2254,7 @@ async function deletedChat(id: string, worker: boolean | undefined, keepUntil?: 
   forgetHome(id);
   forgetHomeRecords(id);
   emitChatNews({ name: "chat.removed", chat: id, home });
+  flushSavedRemovals();
 }
 
 // A full build also picks up homes this server did not make (server/chat-homes/records.ts).
@@ -2153,6 +2527,8 @@ export async function cleanupSessions(req: CleanupRequest, opts: { queueChats?: 
     }
   }
   dropGroupAssignments(forgotten);
+  // What this Clean Up deleted leaves the saved copy on disk now, not at the minute's save.
+  flushSavedRemovals();
   if (compress)
     return {
       deletedCount: 0,

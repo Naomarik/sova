@@ -162,6 +162,11 @@ export class WorkerSessions {
    * saved copy), as a scan of it would have set it. `from`: the entry that read started from (null: none);
    * if another scan set a different one meanwhile, that one stands and this is dropped.
    */
+  /** The worker-session paths among `files` from the entries held now: no file is read, nothing is dropped
+      (the saved copy's rows, sessions-index savedListing). */
+  flaggedAmong(files: readonly string[]): Set<string> {
+    return this.flagged(new Set(files));
+  }
 
   adopt(path: string, next: ScanEntry, from: ScanEntry | null): void {
     if ((this.entries.get(path) ?? null) !== from || this.inflight.has(path)) return;

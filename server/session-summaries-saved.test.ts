@@ -13,16 +13,20 @@ import { after, beforeEach, test } from "node:test";
 
 const agentDir = mkdtempSync(join(tmpdir(), "sova-saved-list-"));
 process.env.PI_CODING_AGENT_DIR = agentDir;
+process.env.SOVA_CHAT_HOMES = join(agentDir, "homes");
 const sessionsDir = join(agentDir, "sessions", "--tmp-saved-list--");
 mkdirSync(sessionsDir, { recursive: true });
 mkdirSync(join(agentDir, "sessions", "live"), { recursive: true });
 after(() => rmSync(agentDir, { recursive: true, force: true }));
 
 const idx = await import("./sessions-index");
-const { buildSlots, markArchived, cleanupSessions, listIo, listPhases, listSessions, listSessionsAfresh, listStats, restartListForTest, saveSummariesNow, savedListing, savedListingStands, startSavedListing } = idx;
-const { SAVED_FORMAT, SUMMARY_VERSION, summariesPath } = await import("./session-summaries-store");
+const { buildSlots, getSessionSummary, markArchived, saveSummariesOnStop, cleanupSessions, listIo, listPhases, listSessions, listSessionsAfresh, listStats, restartListForTest, saveSummariesNow, savedListing, savedListingStands, startSavedListing } = idx;
+const { SAVED_FORMAT, SUMMARY_VERSION, savedStats, summariesPath } = await import("./session-summaries-store");
+const { scanIo } = await import("./session-scan");
+const { largeSessionText } = await import("./harness/pi/golden/fixtures/large");
 const { sessionsChanged } = await import("./list-generation");
 const { canonicalPath } = await import("./paths");
+const { ensureChatHome } = await import("./chat-homes/root");
 
 let n = 0;
 function session(name: string): { id: string; path: string } {
@@ -87,6 +91,9 @@ test("a restart opens only the files that changed; the saved rows stand until th
 test("a copy of another summary version gives its rows at once, and every file is read again", async () => {
   const a = session("a");
   const b = session("b");
+  // A helper's own chat: its saved worker scan keeps it a worker's row (out of a first read's open scope) meanwhile.
+  const w = session("w");
+  appendFileSync(w.path, `${JSON.stringify({ type: "custom", customType: "subagents-worker-session", data: { v: 1 } })}\n`);
   await firstLife();
   const copy = JSON.parse(readFileSync(summariesPath(), "utf8"));
   writeFileSync(summariesPath(), JSON.stringify({ ...copy, summaryVersion: SUMMARY_VERSION + 1000 }));
@@ -94,10 +101,11 @@ test("a copy of another summary version gives its rows at once, and every file i
   restartListForTest();
   await startSavedListing();
   const saved = await savedListing();
-  assert.deepEqual(ids(saved ?? []), ids([a, b]));
+  assert.deepEqual(ids(saved ?? []), ids([a, b, w]));
+  assert.deepEqual(saved!.filter((r) => r.workerSession).map((r) => r.id), [w.id], "the worker's row stays a worker's");
   const opens = listIo.opens;
   await listSessionsAfresh();
-  assert.equal(listIo.opens - opens, 2, "nothing of an other version's copy is trusted");
+  assert.equal(listIo.opens - opens, 3, "nothing of an other version's copy is trusted");
   saveSummariesNow();
   assert.equal(JSON.parse(readFileSync(summariesPath(), "utf8")).summaryVersion, SUMMARY_VERSION, "the next save is this version's");
 });
@@ -182,4 +190,73 @@ test("five page loads during one held build: at most two builds, the last with t
     listPhases.openRead = undefined;
     release();
   }
+});
+
+test("a chat home's conversations are saved and listed from the copy like any other", async () => {
+  const id = "019a0000-0000-7000-8000-000000000777";
+  ensureChatHome(id);
+  const path = canonicalPath(join(agentDir, "homes", id, "sessions", `2026-10-01T00-00-00-000Z_${id}.jsonl`));
+  writeFileSync(path, `${JSON.stringify({ type: "session", version: 3, id, timestamp: "2026-10-01T00:00:00.000Z", cwd: "/tmp" })}\n${JSON.stringify({ type: "message", id: "m1", parentId: null, message: { role: "user", content: "hi from a home" } })}\n`);
+  const a = session("a");
+  await firstLife();
+  assert.deepEqual(Object.keys(JSON.parse(readFileSync(summariesPath(), "utf8")).files).sort(), [a.path, path].sort());
+  restartListForTest();
+  await startSavedListing();
+  assert.deepEqual(ids((await savedListing()) ?? []), [a.id, id].sort());
+  const opens = listIo.opens;
+  await listSessionsAfresh();
+  assert.equal(listIo.opens - opens, 0, "nothing changed: nothing opened");
+  rmSync(join(agentDir, "homes", id), { recursive: true, force: true });
+});
+
+test("a file with an alignment result that grew while Sova was stopped is read once from its start; one without, from the end", async () => {
+  const large = largeSessionText();
+  const marked = session("marked");
+  const align = readFileSync(new URL("./harness/pi/golden/fixtures/synthetic/align-merge.jsonl", import.meta.url), "utf8").split("\n").slice(1).join("\n");
+  writeFileSync(marked.path, large + align);
+  const plain = session("plain");
+  writeFileSync(plain.path, large);
+  await firstLife();
+  const before = (await getSessionSummary(marked.path))?.align;
+  assert.ok(before, "the fixture has an alignment result");
+  const rec = JSON.parse(readFileSync(summariesPath(), "utf8")).files[marked.path];
+  assert.equal(rec.e.align.found, true);
+  assert.equal(rec.e.align.entries, undefined, "the copy keeps no align entries");
+
+  // While stopped: both grow by a reply on their current branch.
+  const onBranch = (path: string, text: string) => {
+    const lines = readFileSync(path, "utf8").trimEnd().split("\n");
+    const last = JSON.parse(lines[lines.length - 1]!) as { id?: string };
+    appendFileSync(path, `${JSON.stringify({ type: "message", id: `g${++n}`, parentId: last.id ?? null, message: { role: "assistant", content: [{ type: "text", text }], stopReason: "stop" } })}\n`);
+  };
+  onBranch(marked.path, "grown while stopped");
+  onBranch(plain.path, "grown while stopped");
+  restartListForTest();
+  await startSavedListing();
+  const sizes = { marked: statSync(marked.path).size, plain: statSync(plain.path).size };
+  let bytes = scanIo.bytes;
+  await getSessionSummary(plain.path);
+  const plainRead = scanIo.bytes - bytes;
+  bytes = scanIo.bytes;
+  const after = (await getSessionSummary(marked.path))?.align;
+  const markedRead = scanIo.bytes - bytes;
+  assert.ok(plainRead < sizes.plain / 4, `the file without a result is read from where it stopped (${plainRead} of ${sizes.plain} bytes)`);
+  assert.ok(markedRead >= sizes.marked, `the file with a result is read from its start (${markedRead} of ${sizes.marked} bytes)`);
+  assert.deepEqual(after, before, "the same alignment mark as before");
+});
+
+test("the server's stop writes the copy when anything in it changed, and only then", async () => {
+  const a = session("a");
+  await firstLife();
+  const saves = savedStats.saves;
+  saveSummariesOnStop();
+  assert.equal(savedStats.saves, saves, "nothing changed: nothing written");
+  restartListForTest();
+  await startSavedListing();
+  reply(a.path, "after the last save");
+  await listSessionsAfresh();
+  saveSummariesOnStop();
+  assert.equal(savedStats.saves, saves + 1);
+  const rec = JSON.parse(readFileSync(summariesPath(), "utf8")).files[a.path];
+  assert.equal(rec.e.size, statSync(a.path).size, "the copy holds the file as last read");
 });

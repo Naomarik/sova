@@ -1494,7 +1494,7 @@ interface RowReads {
   jobs?: JobCounts["counts"];
 }
 
-function rowReads(isWorker: (path: string) => boolean, jobs?: JobCounts["counts"]): RowReads {
+function rowReads(isWorker: (path: string) => boolean, jobs?: JobCounts["counts"], scans: WorkerSessions = workerSessions): RowReads {
   // The stores are read once, when a row is first built: a build that keeps every row reads none.
   type Stores = Omit<RowReads, "live" | "own" | "isWorker" | "parents" | "jobs">;
   let stores: Stores | null = null;
@@ -1517,7 +1517,7 @@ function rowReads(isWorker: (path: string) => boolean, jobs?: JobCounts["counts"
     own: readOwnLiveRecords(),
     isWorker,
     jobs,
-    parents: workerSessions.parents(),
+    parents: scans.parents(),
     get drafts() { return read().drafts; },
     get titles() { return read().titles; },
     get sovaNames() { return read().sovaNames; },
@@ -1748,6 +1748,9 @@ const saved = {
       are what a save before the first full build writes back (minus what left). */
   stale: new Map<string, { entry: CacheEntry; rec: SavedRecord }>(),
   staleVersion: 0,
+  /** That copy's worker scans, apart from the live ones (which read every file again): who is a worker and whose,
+      for the standing-in rows, so a helper's chat never shows as a top-level row meanwhile. */
+  staleWorkers: null as WorkerSessions | null,
   /** A full build has finished since the start. */
   verified: false,
   dirty: false,
@@ -1853,6 +1856,8 @@ async function loadSaved(): Promise<void> {
     paths.push(path);
     if (!same) {
       saved.stale.set(path, { entry, rec });
+      const w = rec.w === undefined ? null : decodeWorkerScan(rec.w);
+      if (w) (saved.staleWorkers ??= new WorkerSessions({ idOf: (p) => idOf(p) })).adopt(path, w, null);
       continue;
     }
     // A file a build already read since the start keeps that read.
@@ -1861,7 +1866,8 @@ async function loadSaved(): Promise<void> {
     if (w && !workerSessions.entries.has(path)) workerSessions.adopt(path, w, null);
   }
   saved.staleVersion = copy.summaryVersion;
-  saved.paths = paths;
+  // A copy with no row is no copy: an empty list never stands in for one still being read (Still loading shows).
+  saved.paths = paths.length > 0 ? paths : null;
 }
 
 /** The first full build finished: the saved rows stand in no more, and the copy is brought up to it. */
@@ -1872,6 +1878,7 @@ function savedVerified(): void {
   saved.memo = null;
   const hadStale = saved.stale.size > 0;
   saved.stale.clear();
+  saved.staleWorkers = null;
   if (hadStale) saved.dirty = true;
 }
 
@@ -1967,8 +1974,10 @@ async function savedRows(paths: readonly string[]): Promise<SessionSummary[]> {
   savedListingStats.built++;
   const resolveWindow = await windowResolver();
   const jobs = runningJobCounts(undefined, Date.now());
-  const workers = workerSessions.flaggedAmong(paths);
-  const reads = rowReads((p) => workers.has(p), jobs.counts);
+  // A copy of another summary version: its own worker scans say who is a worker (the live ones are being read again).
+  const scans = saved.staleWorkers ?? workerSessions;
+  const workers = scans.flaggedAmong(paths);
+  const reads = rowReads((p) => workers.has(p), jobs.counts, scans);
   const out: SessionSummary[] = [];
   for (const p of paths) {
     // A newer read of the file (the check under way) wins; a file deleted since the start is gone.
@@ -2007,7 +2016,7 @@ export function restartListForTest(): void {
 export function resetSavedListingForTest(): void {
   if (saved.timer) clearInterval(saved.timer);
   if (saved.soon) clearTimeout(saved.soon);
-  Object.assign(saved, { enabled: false, started: null, paths: null, staleVersion: 0, verified: false, dirty: false, removed: false, soon: null, timer: null, memo: null });
+  Object.assign(saved, { enabled: false, started: null, paths: null, staleVersion: 0, staleWorkers: null, verified: false, dirty: false, removed: false, soon: null, timer: null, memo: null });
   saved.stale.clear();
 }
 

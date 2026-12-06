@@ -97,15 +97,17 @@ async function identity(git: GitEnvRun, cwd: string, head: string): Promise<Reco
  * revision: the main branch) does not track, never an old draft the target has. `expect`: the head the caller read
  * (Land's pinned commit); HEAD elsewhere is busy. The caller has checked the folder is at rest (no uncommitted files),
  * or passes `force` to take the folders out of the index whatever they hold there (an uncommitted draft edit the
- * worktree merge lands too); the files on disk are never touched either way.
+ * worktree merge lands too); the files on disk are never touched either way. `only`: of those folders, only these
+ * (the safety net sets aside only drafts proved landed).
  */
-export async function setAsideDrafts(git: GitEnvRun, cwd: string, o: { target: string; expect?: string; force?: boolean }): Promise<SetAside> {
+export async function setAsideDrafts(git: GitEnvRun, cwd: string, o: { target: string; expect?: string; force?: boolean; only?: readonly string[] }): Promise<SetAside> {
 	if (!existsSync(join(cwd, ".sova/spec"))) return { kind: "none" };
 	const head = (await git(["rev-parse", "--verify", "-q", "HEAD"], cwd)).stdout.trim();
 	if (!head) return { kind: "failed", why: `${cwd} has no commit checked out` };
 	let names: string[];
 	try {
 		names = await draftsToSetAside(git, cwd, { target: o.target, commit: head });
+		if (o.only) names = names.filter((n) => o.only!.includes(n));
 	} catch (e) {
 		return { kind: "failed", why: (e as Error).message };
 	}

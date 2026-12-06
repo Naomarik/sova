@@ -25,9 +25,10 @@ import { StringEnum } from "@earendil-works/pi-ai";
 import type { ExtensionAPI, ExtensionContext, ToolDefinition } from "@earendil-works/pi-coding-agent";
 import { Text } from "@earendil-works/pi-tui";
 import { Type, type TSchema } from "typebox";
-import { statSync } from "node:fs";
+import { existsSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { createWorktree, defaultTarget, forkPoint, GitError, type Git, inspectWorktree, landedStats, leftOutText, listWorktrees, mainBranch, mergeWorktree, type MergeProbe, probeMerge, runGit } from "./git.ts";
+import { settleLandedDrafts } from "./safety-net.ts";
 import { setAsideDrafts } from "./set-aside.ts";
 import { landingFile, newestUserMessage, recordGoAhead, typedGoAhead } from "./landing.ts";
 import { cleanUnchecked, type MarkAnswer, type MarkRequest, postMark, UNCHECKED_MAX } from "./mark.ts";
@@ -345,6 +346,14 @@ export default function worktrees(pi: ExtensionAPI, options: WorktreesOptions = 
 	pi.on("agent_settled", async () => {
 		const before = turnStart;
 		turnStart = undefined;
+		// The safety net (safety-net.ts): a landed draft still in Git, or one a catch-up deleted, settled once the
+		// folder is at rest. Best-effort; a folder without a spec costs one existsSync.
+		if (!remote)
+			for (const t of (set?.trees ?? []).filter((x) => x.status !== "dropped")) {
+				if (!existsSync(join(t.path, ".sova", "spec"))) continue;
+				const main = await mainBranch(git, t.path).catch(() => undefined);
+				if (main && main !== t.branch) await settleLandedDrafts(git, t.path, { target: `refs/heads/${main}` }).catch(() => undefined);
+			}
 		if (!before?.size) return;
 		for (const t of activeTrees(set)) {
 			const was = before.get(t.path);

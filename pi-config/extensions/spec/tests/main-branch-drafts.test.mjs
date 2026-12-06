@@ -154,3 +154,25 @@ test("drafts the main branch already tracks stay tracked, and an edit to one sti
   assert.deepEqual(draftLines(main), [`M  ${DRAFTS}/old/spec/claims/b/old.md`], "staged");
   assert.ok(git(main, "ls-files", "--", `${DRAFTS}/old`).split("\n").includes(`${DRAFTS}/old/draft.json`), "still tracked");
 });
+
+test("a kept draft (set aside: untracked, its own `*` ignore file) put back in Git with `git add -f` loses the ignore file at its next write, so its new files show", () => {
+  const { root, main } = project();
+  const wt = join(root, "wt");
+  git(main, "worktree", "add", "-q", "-b", "feat/kept", wt);
+  draft(wt, "kept");
+  put(wt, `${DRAFTS}/kept/.gitignore`, "*\n"); // as the set-aside at Land leaves it
+  assert.deepEqual(draftLines(wt), [], "kept out of Git");
+  // Before any re-add, a write keeps it.
+  const ev = tool(wt, "evidence", "kept", "--id", "§b/kept", "--by", "chat", "--verification", "again", "--note", "--write");
+  assert.equal(ev.exit, 0, JSON.stringify(ev));
+  assert.ok(existsSync(join(wt, DRAFTS, "kept", ".gitignore")), "untracked: the ignore file stays");
+  git(wt, "add", "-f", "--", `${DRAFTS}/kept`);
+  const re = tool(wt, "evidence", "kept", "--id", "§b/kept", "--by", "chat", "--verification", "re-added", "--note", "--write");
+  assert.equal(re.exit, 0, JSON.stringify(re));
+  assert.ok(re.findings.some((f) => f.code === "kept-draft-tracked"), JSON.stringify(re.findings));
+  assert.ok(!existsSync(join(wt, DRAFTS, "kept", ".gitignore")), "tracked again: the ignore file is gone");
+  put(wt, `${DRAFTS}/kept/spec/claims/b/more.md`, "# §b/more\n\nMore.\n");
+  assert.ok(draftLines(wt).some((l) => l.endsWith("claims/b/more.md")), "a new file in it shows to Git");
+  git(wt, "add", "-A");
+  assert.ok(!git(wt, "ls-files", "--", `${DRAFTS}/kept`).split("\n").includes(`${DRAFTS}/kept/.gitignore`), "the staged ignore file's deletion is staged with the rest");
+});

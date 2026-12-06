@@ -82,7 +82,12 @@ The machine can't tell which label is correct.
    uncommitted, and the rule ignores itself, so it is never committed either; draft folders that checkout already
    tracks (old drafts) are excepted by name when the rule is written, so `git add` of one still works (a folder
    committed there later needs `git add -f` once). It stays if that checkout later
-   switches branch. A linked worktree's drafts are untouched: they are ordinary files of its branch. `check NAME` runs the core over the
+   switches branch. A linked worktree's drafts are untouched: they are ordinary files of its branch, which may commit
+   them, until Land sets them aside (Sova's landing takes them out of Git in one commit on the branch and keeps the
+   files, each folder with an untracked `.gitignore` of `*`); the landing's receipt then goes in that draft's own
+   `draft.json`. A kept draft the branch puts back in Git (`git add -f`) loses that ignore file at its next `evidence`,
+   `agree`, `promote` or `refresh` with `--write` (a `kept-draft-tracked` note), so its new files show to Git again;
+   the next Land sets it aside again. `check NAME` runs the core over the
    draft graph (`sova-spec.mjs check --spec .sova/spec/drafts/NAME/spec`) and splits its findings:
    `introduced` lists those the draft's base does not have (and `coreFindings`/`frontier` hold only
    those), `preexisting` counts the base's own by code (`--all` lists them too; with no loadable

@@ -496,10 +496,10 @@ test("spec: the prompt names the trusted tools, their real flags, and the draft 
 	for (const gone of [["not permission", "to commit"], ["expected end", "state"], ["always on the", "default branch"]]) assert.ok(!spec.includes(gone.join(" ")), `the docs never wait on a second permission: ${gone.join(" ")}`);
 	assert.match(spec, /Your drafts become official when your branch lands: the landing runs `land` after its checks pass and commits the docs with the code\./);
 	assert.match(spec, /A branch isn't done or ready to land until each promise it changed has your note; say in your reply what you didn't verify\./);
-	assert.match(spec, /A draft whose branch already landed without it lands with a fresh branch from the default branch, never on the default branch itself\./, "after landing, never on the default branch");
+	assert.match(spec, /A draft its branch landed without lands with that branch's next Land\./, "left behind at a landing, it lands with the branch's next one");
 	assert.match(spec, /`cause: manifest-not-found` means no spec: start a draft\./, "a generic refusal is not permission to bootstrap a malformed spec");
 	assert.match(spec, /run `land --commit HEAD --by <who> --verification <text> --write` once before your last commit and commit the spec files it names\. A refusal is resolved, never forced\./, "where nothing lands branches, one land before the last commit");
-	assert.match(spec, /You may commit drafts on your branch; only the official spec reaches the default branch, never a draft\./, "drafts are files of their branch; only the official spec lands");
+	assert.match(spec, /You may commit drafts on your branch \(pull requests show them\); Land sets them aside as local files; the default branch gets only official spec\. Edit them there, uncommitted; merging it in is safe\./, "drafts are files of their branch until Land sets them aside; only the official spec lands");
 	assert.match(spec, /Where nothing lands branches \(no Git, or work on the default branch\), drafts stay uncommitted \(the main checkout's Git ignores them, even after a branch switch\); run `land --commit HEAD/, "on the default branch drafts stay uncommitted");
 	assert.match(spec, /Write `"requires": \[\]` only after investigating; otherwise omit the key/);
 	// Mandatory: every behavior change is spec'd, and only a declared no-behavior change is exempt.

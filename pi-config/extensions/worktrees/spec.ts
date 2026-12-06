@@ -107,7 +107,7 @@ export async function mergeSpecReport(git: Git, req: MergeSpecRequest, opts: { c
 			const what = !own
 				? `${lands} when that worktree's branch lands`
 				: req.onDefault
-					? `${they} didn't land with the code; the draft stays in ${d.worktree}/${DRAFTS}/${d.draft} until it lands with a fresh branch from the default branch (copy it into that worktree's ${DRAFTS}/), never on it directly`
+					? `${they} didn't land with the code; the draft stays in ${d.worktree}/${DRAFTS}/${d.draft}, out of Git, and lands with that branch's next merge (or, the branch gone, with a fresh branch from the default branch: copy it into that worktree's ${DRAFTS}/), never on the default branch directly`
 					: `${they} didn't land with the code; copy the draft into the worktree of the branch it merged into, so ${lands} with that branch`;
 			warnings.push({
 				text: `draft ${d.draft}${own ? "" : ` in ${d.worktree}`} has ${d.ids.length} unpromoted record${d.ids.length === 1 ? "" : "s"} (${d.ids.join(", ")}): ${what}`,

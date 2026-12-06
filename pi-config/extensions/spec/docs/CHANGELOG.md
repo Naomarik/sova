@@ -1310,14 +1310,26 @@ Numbers: on a copy of 70 real worktrees with drafts, the same 70 answers; every 
     draft.json put back, and `mergeSpecReport` warns of no draft the branch didn't make. `worktrees/git.ts` `mergeWorktree` into the main
     branch keeps the target's drafts folder exactly (`mergeKeepingTargetDrafts`); a draft-only conflict never
     stops it.
-  - `WRITING.md` (you may commit drafts on your branch; only the official spec reaches the default branch; on the
-    default branch drafts stay uncommitted, also after a branch switch), `PROMOTE.md`, `DRAFTS.md`, `MODE.md`, the
-    site page; `mode/modes.test.ts` pins the new sentences and the procedure's cap moves from 1030 to 1060 words
-    (1055 now). Tests: `tests/land.test.mjs` (`--draft`, land again after an edit), `tests/main-branch-drafts.test.mjs`,
+  - Revision 2 (al_1 q5/q6: drafts may be committed on a branch; Land sets them aside). The worktree tool's merge into
+    the main branch (`git.ts` `mainBranch`: the queue's target, else origin's HEAD branch, else `master`, else `main`)
+    sets the branch's own drafts aside first (`worktrees/set-aside.ts`, one guarded commit "Spec drafts set aside for
+    landing: <names>", files kept with an untracked `.gitignore` of `*`), lands them as they are on disk (an
+    uncommitted edit included), keeps the receipt in the untracked `draft.json`, never fast-forwards a branch whose
+    history carried drafts, lets a branch's removal of an old draft land and names an edit of one it leaves out.
+    `worktrees/safety-net.ts` `settleLandedDrafts`: a landed draft a plain catch-up deleted is put back as a local
+    file, and one still in Git after a one-commit landing is set aside, once the folder is at rest. The draft tool:
+    the own-promotion base is per declaration, not per file (another landing's change to a different § of the same
+    claim file no longer refuses Land Again); a kept draft put back in Git (`git add -f`) loses its `*` ignore file
+    at its next `--write` (note `kept-draft-tracked`).
+  - `WRITING.md` (you may commit drafts on your branch, a pull request shows them; Land sets them aside as local
+    files; edit them there uncommitted, merging the default branch in is safe; a draft its branch landed without
+    lands with that branch's next Land; on the default branch drafts stay uncommitted, also after a branch switch),
+    `PROMOTE.md`, `DRAFTS.md`, `MODE.md`, the site page; `mode/modes.test.ts` pins the new sentences and the
+    procedure's cap moves from 1030 to 1060 words (1060 now). Tests: `tests/land.test.mjs` (`--draft`, land again after an edit), `tests/main-branch-drafts.test.mjs`,
     `worktrees/own-drafts.test.ts`, `worktrees/spec-committed-drafts.test.ts`.
 - §: computed at landing with `sova-spec.mjs foreign`. Expected: §tools.spec/land, §tools.spec/mode-reading,
   §chat.worktrees/tool.
-- Numbers: none; no ranking or reading change. The procedure grows by 32 words.
+- Numbers: none; no ranking or reading change. The procedure grows by 37 words.
 
 ## Integration → master
 

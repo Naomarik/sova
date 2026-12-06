@@ -972,6 +972,23 @@ async function keepDraftsLocal(root, name) {
     tracked.map((n) => `!/${n}/\n!/${n}/**\n`).join(""), { flag: "wx" });
   return rule;
 }
+// The keep-local ignore file of draft `name` (exactly `*`) removed when Git tracks files of that draft again
+// (a chat's deliberate `git add -f`). → whether it was removed
+async function unkeepTracked(root, name) {
+  if (!NAME_RE.test(name)) return false;
+  const rule = join(root, DRAFTS, name, ".gitignore");
+  let text = null;
+  try { text = readFileSync(rule, "utf8"); } catch { return false; }
+  if (text !== "*\n") return false;
+  if (!(await gitInfo(root)).git) return false;
+  const ls = git(root, ["ls-files", "-z", "--", `${DRAFTS}/${name}`]);
+  const files = ls.status === 0 ? ls.out.split("\0").filter(Boolean) : [];
+  // `git add -f` of the folder stages the ignore file too: it goes from disk all the same (the tool writes no Git
+  // state), and Git shows it deleted for the chat's next commit.
+  if (!files.some((f) => f !== `${DRAFTS}/${name}/.gitignore`)) return false;
+  await rm(rule, { force: true });
+  return true;
+}
 async function cmdNew(root, o) {
   const rel = draftRel(o.name);
   const capture = async () => { const t = await readTree(root, SPEC, true); return { t, print: treePrint(t) }; };
@@ -2751,8 +2768,12 @@ async function evaluate(argv, readPolicy) {
     out.root = root;
     if (await ownDir(root, SPEC, false).catch(() => { throw new Fail(2, "symlink-refused", `${SPEC} or .sova is not a plain directory`); }) === null && o.cmd !== "new")
       throw new Fail(2, "draft-missing", `no ${SPEC} under ${root}`);
+    // A kept draft (set aside at Land: untracked, its own `.gitignore` of `*`) the chat put back in Git (`git add -f`):
+    // the ignore file goes at the draft's next write, so its new files show to Git; the next Land sets it aside again.
+    const unkept = o.write && o.name && ["evidence", "agree", "promote", "refresh"].includes(o.cmd) && (await unkeepTracked(root, o.name));
     const cmds = { new: cmdNew, status: cmdStatus, diff: cmdDiff, check: cmdCheck, evidence: cmdEvidence, agree: cmdAgree, promote: cmdPromote, land: cmdLand, refresh: cmdRefresh, recover: cmdRecover, drafts: cmdDrafts, prune: cmdPrune, "merge-manifest": cmdMergeManifest, "merge-claims": cmdMergeClaims, migrate: cmdMigrate };
     out = { ...out, ...(await cmds[o.cmd](root, o)) };
+    if (unkept) out.findings = [...(out.findings ?? []), { severity: "note", code: "kept-draft-tracked", message: `draft ${o.name} is in Git again, so its keep-local ${DRAFTS}/${o.name}/.gitignore was removed: its new files show to Git; the next Land sets it aside again` }];
   } catch (e) {
     if (!(e instanceof Fail)) e = new Fail(2, "internal", e.stack ?? String(e));
     out = { ...out, ...(e.out ?? {}), exit: e.exit };

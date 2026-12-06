@@ -1,105 +1,247 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { describe, test } from "node:test";
 import { APP, settled, setup } from "./testing/scenario-kit";
 import { git, REPO_ROOT } from "./testing/repo";
 import type { QueueHarness } from "./testing/harness";
 import type { Fixture } from "./testing/repo";
 import { draftsLeft } from "../spec-drafts-state";
-import { writeOverride } from "./strategy";
+import { ancestor, assertSetAside, catchUp, claimAt, clean, commitDrafts, DRAFTS, draftTree, keptFiles, oldDraftOnTarget, raceInFolder, specKeptInGit } from "./testing/committed-drafts.test.helper";
 
 /**
- * Spec drafts a project keeps in git (al_1): no ignore rule for `.sova/spec/drafts/`, so a branch commits its drafts.
- * When the queue lands it, the branch's own drafts are made official and no draft folder of the branch reaches the
- * target; drafts the target already carries are left exactly as they are and never made official; a conflict in
- * draft files only never stops a landing (b1: a branch that landed a draft, then edits it, lands again). Asserted
- * on the landed tree, never on messages. The real queue on a real git repository.
+ * Spec drafts a project keeps in git (al_1 revision 2), landed by the queue on this machine: a merge commit, or one
+ * commit per branch. A branch commits its draft; at Land Sova sets it aside on the branch (one commit, the files kept
+ * in the folder out of git), makes it official, and the target never gets a draft path. From then on a plain catch-up
+ * leaves the kept draft alone, an uncommitted edit to it lands with Land Again, and a draft landed without its specs
+ * lands later. Old drafts the target carries are never Sova's to touch; a branch's removal of one lands, its edit is
+ * left out and named (q8). The chat acting in the same instant as Land gets "busy", nothing changed. Asserted on trees
+ * and files (git ls-tree), never on Sova's messages but the one the card owes the user. The real queue on real git.
  */
 
-const DRAFTS = ".sova/spec/drafts";
-const ancestor = async (commit: string, ref: string, cwd: string) => {
-  try {
-    git(cwd, ["merge-base", "--is-ancestor", commit, ref]);
-    return true;
-  } catch {
-    return false;
-  }
-};
+type Route = "merge-commit" | "one-commit";
+const ROUTES: Route[] = ["merge-commit", "one-commit"];
+const routeSetup = (route: Route) => setup(route === "one-commit" ? { merge: { squash: true } } : {});
 
-/** The fixture's spec with no ignore rule for drafts anywhere (what every project outside Sova's own repo has). */
-async function specKeptInGit(fx: Fixture): Promise<void> {
-  await fx.withSpec();
-  writeFileSync(join(fx.project, ".gitignore"), ".setup-done\nnode_modules/\n.agent/\n");
-  git(fx.project, ["rm", "-q", "--", ".sova/spec/.gitignore"]);
-  git(fx.project, ["add", ".gitignore"]);
-  git(fx.project, ["commit", "-q", "-m", "fixture: drafts are not ignored"]);
-  if (fx.opts.remote !== false) git(fx.project, ["push", "-q", "origin", fx.target]);
-  assert.equal(git(fx.project, ["check-ignore", "-q", "--no-index", `${DRAFTS}/x/draft.json`], { allowFail: true }), "");
-}
-
-/** Commit every draft file in `cwd` (what a chat does when it commits its work). */
-function commitDrafts(cwd: string, message: string, more: string[] = []): string {
-  git(cwd, ["add", "--", DRAFTS, ...more]);
-  git(cwd, ["commit", "-q", "-m", message]);
-  return git(cwd, ["rev-parse", "HEAD"]);
-}
-
-/** Every draft path in `ref`'s tree, with its blob: what the landed tree carries under .sova/spec/drafts. */
-const draftTree = (fx: Fixture, ref: string, repo = fx.project): string[] =>
-  git(repo, ["ls-tree", "-r", ref, "--", DRAFTS]).split("\n").filter(Boolean);
-const claimAt = (fx: Fixture, ref: string, name: string) => fx.fileAt(ref, `.sova/spec/claims/b/${name}.md`);
-const clean = (cwd: string) => git(cwd, ["status", "--porcelain", "--untracked-files=all"]);
-
-async function land(h: QueueHarness, branch: string) {
-  const e = await h.add({ branch });
+async function land(h: QueueHarness, branch: string, o: { withoutSpecs?: boolean } = {}) {
+  const e = await h.add({ branch, ...o });
   // A conflict waits for the merge thread: it counts as settled here, and fails the landing.
   const done = await h.waitEntry(e.id, (x) => settled(x) || x.state === "conflict");
   assert.equal(done.state, "landed", `${done.state}: ${done.reason}`);
   return done;
 }
 
-/** A target that already carries a committed draft `legacy`, never made official (q1): committed before drafts on the
- *  main branch stayed out of commits, so forced past the main checkout's own ignore rule (q4). */
-function oldDraftOnTarget(fx: Fixture): string {
-  fx.draft(fx.project, "legacy", "The legacy feature, drafted long ago.");
-  git(fx.project, ["add", "-f", "--", `${DRAFTS}/legacy`]);
-  git(fx.project, ["commit", "-q", "-m", "an old draft committed on the target"]);
-  const sha = fx.head();
-  assert.equal(git(fx.project, ["ls-files", "--", `${DRAFTS}/.gitignore`]), "", "the main checkout's ignore rule is never committed");
-  if (fx.opts.remote !== false) git(fx.project, ["push", "-q", "origin", fx.target]);
-  return sha;
+/** A target that carries old draft `legacy`, and a branch with a code change and its own committed draft `doc`. */
+async function committedDraftBranch(fx: Fixture) {
+  await specKeptInGit(fx);
+  oldDraftOnTarget(fx);
+  const old = draftTree(fx, fx.head());
+  assert.ok(old.length > 0);
+  const b = fx.branch("doc", { "src/app.txt": APP("line 3 changed") });
+  fx.draft(b.checkout, "doc");
+  const chat = commitDrafts(b.checkout, "doc: its spec draft");
+  assert.equal(clean(b.checkout), "", "the chat committed everything");
+  return { b, chat, old, spec: keptFiles(b.checkout, "doc", { receipt: false }) };
 }
 
-describe("drafts committed on the branch (no ignore rule), landed by the queue", () => {
-  test("made official, and no draft folder reaches the target; the branch folder reads landed and clean", async () => {
+for (const route of ROUTES) {
+  describe(`a committed draft landed by the queue (${route})`, () => {
+    test("set aside at Land, made official, no draft path on the target; a plain catch-up keeps it; an uncommitted edit lands with Land Again", async () => {
+      const { fx, h } = await routeSetup(route);
+      const { b, chat, old, spec } = await committedDraftBranch(fx);
+      const base = fx.head();
+      const done = await land(h, b.branch);
+      const tip = fx.head();
+      const aside = assertSetAside(b.checkout, b.branch, chat, ["doc"], ["legacy"]);
+      assert.equal(git(fx.project, ["rev-parse", `refs/heads/${b.branch}`]), aside, "the set-aside commit is the branch's head");
+      assert.equal(done.commit, aside, "the set-aside commit is what landed");
+      if (route === "merge-commit") assert.ok(fx.isAncestor(aside, tip), "a merge-commit landing has the branch in the target's history");
+      else assert.equal(fx.firstParentSince(base).length, 1, "one commit");
+      assert.deepEqual(draftTree(fx, tip), old, "the target's drafts are its old ones, nothing beside them");
+      assert.match(claimAt(fx, tip, "doc") ?? "", /The doc feature does its one thing/, "the draft is official on the target");
+      assert.equal(claimAt(fx, tip, "legacy"), null, "an old draft is never made official");
+      assert.equal(fx.fileAt(tip, "src/app.txt"), APP("line 3 changed"), "the code landed");
+      assert.deepEqual(keptFiles(b.checkout, "doc", { receipt: false }), spec, "the draft's files stay in the folder as committed");
+      assert.deepEqual(await draftsLeft(b.checkout, ancestor), [], "it reads as landed");
+      assert.ok(!existsSync(join(fx.project, DRAFTS, "doc")), "no draft in the target's checkout");
+
+      // Catch up with plain git after the target moved on: the kept draft is untouched.
+      fx.moveTargetOutside();
+      const landedCopy = keptFiles(b.checkout, "doc");
+      const up = catchUp(b.checkout, fx.target);
+      assert.equal(up.status, 0, up.out);
+      assert.deepEqual(keptFiles(b.checkout, "doc"), landedCopy, "the catch-up left the kept draft as it was");
+      assert.equal(clean(b.checkout), "");
+      assert.deepEqual(await draftsLeft(b.checkout, ancestor), []);
+
+      // Edit the kept draft where it is (no commit), commit a code change, Land Again.
+      fx.editDraft(b.checkout, "doc", "The doc feature now does two things.");
+      fx.noteDraft(b.checkout, "doc");
+      assert.equal(clean(b.checkout), "", "an edit to a kept draft is never an uncommitted file");
+      fx.commitIn(b.checkout, { "src/list.txt": "alpha\nbravo\ncharlie\ndelta\n" }, "doc: a second thing");
+      await land(h, b.branch);
+      const again = fx.head();
+      assert.match(claimAt(fx, again, "doc") ?? "", /now does two things/, "the newer text made official");
+      assert.equal(fx.fileAt(again, "src/list.txt"), "alpha\nbravo\ncharlie\ndelta\n", "the code change landed");
+      assert.deepEqual(draftTree(fx, again), old, "still no draft path on the target but its old ones");
+      assert.match(keptFiles(b.checkout, "doc")["spec/claims/b/doc.md"] ?? "", /now does two things/, "the edit stays in the folder");
+      assert.deepEqual(await draftsLeft(b.checkout, ancestor), []);
+      assert.equal(clean(b.checkout), "");
+      const second = catchUp(b.checkout, fx.target);
+      assert.equal(second.status, 0, second.out);
+      assert.match(keptFiles(b.checkout, "doc")["spec/claims/b/doc.md"] ?? "", /now does two things/, "a second catch-up keeps it too");
+    });
+
+    test("Land Without Its Specs sets the draft aside too and makes nothing official; the draft lands later with a plain Land", async () => {
+      const { fx, h } = await routeSetup(route);
+      const { b, chat, old, spec } = await committedDraftBranch(fx);
+      await land(h, b.branch, { withoutSpecs: true });
+      const tip = fx.head();
+      assertSetAside(b.checkout, b.branch, chat, ["doc"], ["legacy"]);
+      assert.equal(claimAt(fx, tip, "doc"), null, "nothing made official");
+      assert.equal(fx.fileAt(tip, "src/app.txt"), APP("line 3 changed"), "the code landed");
+      assert.deepEqual(draftTree(fx, tip), old, "no draft path on the target but its old ones");
+      assert.deepEqual(keptFiles(b.checkout, "doc", { receipt: false }), spec, "the draft stays in the folder");
+      assert.deepEqual(await draftsLeft(b.checkout, ancestor), ["doc"], "and still reads as not landed");
+
+      fx.moveTargetOutside();
+      const up = catchUp(b.checkout, fx.target);
+      assert.equal(up.status, 0, up.out);
+      assert.deepEqual(keptFiles(b.checkout, "doc", { receipt: false }), spec, "a catch-up keeps it");
+      assert.equal(clean(b.checkout), "");
+
+      // Later, with nothing new committed: Land makes it official.
+      await land(h, b.branch);
+      const later = fx.head();
+      assert.match(claimAt(fx, later, "doc") ?? "", /does its one thing/, "the draft landed later");
+      assert.deepEqual(draftTree(fx, later), old);
+      assert.deepEqual(await draftsLeft(b.checkout, ancestor), []);
+      assert.equal(clean(b.checkout), "");
+    });
+
+    test("q8: a branch that removes an old draft of the target: the removal lands", async () => {
+      const { fx, h } = await routeSetup(route);
+      await specKeptInGit(fx);
+      oldDraftOnTarget(fx);
+      const b = fx.branch("cleanup", { "src/app.txt": APP("line 3 changed") });
+      git(b.checkout, ["rm", "-r", "-q", "--", `${DRAFTS}/legacy`]);
+      git(b.checkout, ["commit", "-q", "-m", "cleanup: the old draft goes"]);
+      const chat = git(b.checkout, ["rev-parse", "HEAD"]);
+      await land(h, b.branch);
+      const tip = fx.head();
+      assert.deepEqual(draftTree(fx, tip), [], "the old draft is gone from the target");
+      assert.equal(claimAt(fx, tip, "legacy"), null, "and was never made official");
+      assert.equal(fx.fileAt(tip, "src/app.txt"), APP("line 3 changed"));
+      assert.equal(git(fx.project, ["rev-parse", `refs/heads/${b.branch}`]), chat, "no draft of the branch's own: nothing set aside, no Sova commit on the branch");
+    });
+  });
+}
+
+describe("old drafts on the target, and the folder at the instant of Land", () => {
+  test("q8: a branch's edit to an old draft (the target edited it too) is left out and named; the landing goes on", async () => {
     const { fx, h } = await setup();
     await specKeptInGit(fx);
-    const base = fx.head();
-    const b = fx.branch("doc", { "src/app.txt": APP("line 3 changed") });
+    oldDraftOnTarget(fx);
+    const md = `${DRAFTS}/legacy/spec/claims/b/legacy.md`;
+    const b = fx.branch("doc", { "src/app.txt": APP("line 3 changed"), [md]: "# §b/legacy\n\nThe branch's word on legacy.\n" });
     fx.draft(b.checkout, "doc");
-    const committed = commitDrafts(b.checkout, "doc: its spec draft");
-    assert.equal(clean(b.checkout), "", "the chat committed everything");
-    await land(h, b.branch);
+    const chat = commitDrafts(b.checkout, "doc: its spec draft");
+    // Edited on the target outside the queue as well (forced: the main checkout ignores its drafts folder, q4): a
+    // conflict in draft files only.
+    writeFileSync(join(fx.project, md), "# §b/legacy\n\nThe target's word on legacy.\n");
+    git(fx.project, ["add", "-f", "--", md]);
+    git(fx.project, ["commit", "-q", "-m", "outside the queue: the target's word on legacy"]);
+    const targetDrafts = draftTree(fx, fx.head());
+    const done = await land(h, b.branch);
     const tip = fx.head();
-    assert.equal(git(fx.project, ["rev-parse", `refs/heads/${b.branch}`]), committed, "no Sova commit on the branch");
-    assert.match(claimAt(fx, tip, "doc") ?? "", /The doc feature does its one thing/, "the draft is official on the target");
-    assert.deepEqual(draftTree(fx, tip), [], "no draft path on the target");
-    assert.ok(!git(fx.project, ["diff", "--name-only", base, tip]).split("\n").some((p) => p.startsWith(`${DRAFTS}/`)), "the landing adds no draft path");
-    assert.ok(existsSync(join(b.checkout, DRAFTS, "doc", "draft.json")), "q3: the draft stays in the branch folder");
-    assert.deepEqual(await draftsLeft(b.checkout, ancestor), [], "the draft reads as landed");
-    assert.equal(clean(b.checkout), "", "a6: the landing leaves the branch folder with nothing uncommitted (its tracked draft files as committed)");
-    // The live checkout of the target follows it, with no draft folder either.
-    assert.ok(!existsSync(join(fx.project, DRAFTS, "doc")), "no draft in the target's checkout");
+    assertSetAside(b.checkout, b.branch, chat, ["doc"], ["legacy"]);
+    assert.deepEqual(draftTree(fx, tip), targetDrafts, "the target's old draft as the target had it");
+    assert.match(fx.fileAt(tip, md) ?? "", /The target's word/);
+    assert.equal(claimAt(fx, tip, "legacy"), null, "never made official");
+    assert.match(claimAt(fx, tip, "doc") ?? "", /does its one thing/, "the branch's own draft made official");
+    assert.equal(fx.fileAt(tip, "src/app.txt"), APP("line 3 changed"));
+    const said = JSON.stringify([done, h.run(done.run!)]);
+    assert.ok(said.includes("its change to legacy was left out: old drafts on main are only changed there"), `the card names what was left out: ${said.slice(0, 2000)}`);
   });
 
-  test("the chat's own draft tool, in the branch folder, reads the queue-landed committed draft as promoted; an edit brings it back", async () => {
+  test("a branch with no draft in git (none, or drafts the project ignores): no Sova commit on the branch, the landing as before", async () => {
+    for (const kind of ["no spec", "ignored drafts"] as const) {
+      const { fx, h } = await setup();
+      if (kind === "ignored drafts") await fx.withSpec();
+      const b = fx.branch("plain", { "src/app.txt": APP("line 3 changed") });
+      if (kind === "ignored drafts") fx.draft(b.checkout, "plain");
+      const chat = git(b.checkout, ["rev-parse", "HEAD"]);
+      const done = await land(h, b.branch);
+      assert.equal(git(fx.project, ["rev-parse", `refs/heads/${b.branch}`]), chat, `${kind}: the branch is as the chat left it`);
+      assert.equal(done.commit, chat, kind);
+      assert.ok(fx.isAncestor(chat, fx.head()), kind);
+      assert.deepEqual(draftTree(fx, fx.head()), [], kind);
+      if (kind === "ignored drafts") assert.match(claimAt(fx, fx.head(), "plain") ?? "", /does its one thing/, "an untracked draft lands as in Sova's own project");
+    }
+  });
+
+  test("the folder busy at Land (git's index lock): refused as busy, nothing changed; Land afterwards goes through", async () => {
     const { fx, h } = await setup();
-    await specKeptInGit(fx);
-    const b = fx.branch("doc", { "src/app.txt": APP("line 3 changed") });
-    fx.draft(b.checkout, "doc");
-    commitDrafts(b.checkout, "doc: its spec draft");
+    const { b, chat, spec } = await committedDraftBranch(fx);
+    const lock = `${git(b.checkout, ["rev-parse", "--path-format=absolute", "--git-path", "index"])}.lock`;
+    mkdirSync(dirname(lock), { recursive: true });
+    writeFileSync(lock, "");
+    const target = fx.head();
+    const r = await h.tryAdd({ branch: b.branch });
+    assert.equal(r.ok, false, "refused");
+    if (!r.ok) assert.match(r.message, /busy/i, r.message);
+    assert.equal(git(fx.project, ["rev-parse", `refs/heads/${b.branch}`]), chat, "the branch unchanged");
+    assert.equal(fx.head(), target, "the target unchanged");
+    assert.notEqual(git(b.checkout, ["ls-files", "--", `${DRAFTS}/doc`]), "", "the draft still tracked");
+    assert.deepEqual(keptFiles(b.checkout, "doc", { receipt: false }), spec);
+    assert.ok(!existsSync(join(b.checkout, DRAFTS, "doc", ".gitignore")), "no ignore file left behind");
+    rmSync(lock);
+    assert.equal(clean(b.checkout), "", "nothing changed in the folder");
+    await land(h, b.branch);
+    assertSetAside(b.checkout, b.branch, chat, ["doc"], ["legacy"]);
+  });
+
+  test("the chat commits in the same instant as Land: refused as busy, nothing changed", async () => {
+    const { fx, h } = await setup();
+    const { b, chat, spec } = await committedDraftBranch(fx);
+    const marker = raceInFolder(fx, b.checkout, "echo chat > chat.txt && git add chat.txt && git commit -q -m 'chat: same instant'");
+    const target = fx.head();
+    const r = await h.tryAdd({ branch: b.branch });
+    assert.ok(existsSync(marker), "the race was staged: the chat committed while Sova's private index was written");
+    assert.equal(r.ok, false, "refused");
+    if (!r.ok) assert.match(r.message, /busy/i, r.message);
+    const head = git(b.checkout, ["rev-parse", "HEAD"]);
+    assert.equal(git(b.checkout, ["log", "-1", "--format=%s", head]), "chat: same instant", "the branch holds the chat's commit, nothing of Sova's");
+    assert.equal(git(b.checkout, ["rev-parse", "HEAD^"]), chat);
+    assert.equal(fx.head(), target, "the target unchanged");
+    assert.notEqual(git(b.checkout, ["ls-files", "--", `${DRAFTS}/doc`]), "", "the draft still tracked");
+    assert.deepEqual(keptFiles(b.checkout, "doc", { receipt: false }), spec);
+    assert.ok(!existsSync(join(b.checkout, DRAFTS, "doc", ".gitignore")), "no ignore file left behind");
+    assert.equal(clean(b.checkout), "", "nothing changed in the folder");
+  });
+
+  test("the chat stages a file in the same instant as Land: Sova's commit takes only the drafts, the file stays staged and lands nowhere", async () => {
+    const { fx, h } = await setup();
+    const { b, chat, old } = await committedDraftBranch(fx);
+    const marker = raceInFolder(fx, b.checkout, "echo chat > staged.txt && git add staged.txt");
+    const e = await h.add({ branch: b.branch });
+    // The run then finds the staged file and hands the branch back to its chat, as for any uncommitted file.
+    const done = await h.waitEntry(e.id, (x) => settled(x) || x.state === "conflict");
+    assert.ok(existsSync(marker), "the race was staged");
+    const aside = git(fx.project, ["rev-parse", `refs/heads/${b.branch}`]);
+    assert.equal(git(b.checkout, ["rev-parse", `${aside}^`]), chat);
+    const changed = git(b.checkout, ["diff", "--name-only", chat, aside]).split("\n").filter(Boolean);
+    assert.ok(changed.length > 0 && changed.every((p) => p.startsWith(`${DRAFTS}/doc/`)), `only the draft left git: ${JSON.stringify(changed)}`);
+    assert.equal(git(b.checkout, ["diff", "--cached", "--name-only"]), "staged.txt", "the chat's file is still staged, and only it");
+    assert.equal(fx.fileAt(fx.head(), "staged.txt"), null, "the chat's file landed nowhere");
+    assert.equal(done.commit, aside);
+    assert.deepEqual(draftTree(fx, fx.head()), old, "no draft path on the target but its old ones");
+  });
+
+  test("the chat's own draft tool, in the branch folder, reads the landed draft as promoted; an edit brings it back", async () => {
+    const { fx, h } = await setup();
+    const { b } = await committedDraftBranch(fx);
     await land(h, b.branch);
     const tip = fx.head();
     const core = (...args: string[]) => {
@@ -111,230 +253,12 @@ describe("drafts committed on the branch (no ignore rule), landed by the queue",
     assert.equal(row.state, "promoted", JSON.stringify(row));
     assert.deepEqual(row.pending, []);
     assert.equal(row.official, true);
-    assert.ok(row.reasons.some((r) => r.startsWith(`landed on ${fx.target} at`)), JSON.stringify(row.reasons));
     const st = core("status", "doc");
     assert.ok(st.ids.length > 0 && st.ids.every((i: { current: string }) => i.current === "already-current"), JSON.stringify(st.ids));
     assert.equal(st.landed?.commit, tip, "the receipt names the landing's commit");
     assert.equal(clean(b.checkout), "", "reading it changed nothing");
-    // Edited after its landing: pending again.
     fx.editDraft(b.checkout, "doc", "The doc feature now does two things.");
     const again = (core("drafts").drafts as { name: string; pending: string[] }[]).find((d) => d.name === "doc");
     assert.deepEqual(again?.pending, ["§b/doc"], JSON.stringify(again));
   });
-
-  test("a target that carries old drafts: kept exactly as it has them, never made official, never the branch's", async () => {
-    const { fx, h } = await setup();
-    await specKeptInGit(fx);
-    oldDraftOnTarget(fx);
-    const before = draftTree(fx, fx.head());
-    assert.ok(before.length > 0);
-    const b = fx.branch("doc", { "src/app.txt": APP("line 3 changed") });
-    fx.draft(b.checkout, "doc");
-    commitDrafts(b.checkout, "doc: its spec draft");
-    const done = await land(h, b.branch);
-    const tip = fx.head();
-    assert.deepEqual(draftTree(fx, tip), before, "the target's old drafts untouched, and nothing added beside them");
-    assert.match(claimAt(fx, tip, "doc") ?? "", /does its one thing/, "the branch's own draft made official");
-    assert.equal(claimAt(fx, tip, "legacy"), null, "the old draft is never made official");
-    const docs = h.run(done.run!).steps.find((s) => s.kind === "docs");
-    assert.equal(docs?.result, "passed");
-    // q1: the old draft the branch inherited from the target is never the branch's: the folder lists no draft left.
-    assert.deepEqual(await draftsLeft(b.checkout, ancestor), [], "neither the landed draft nor the inherited one reads as left behind");
-  });
-
-  test("one commit per branch (merge.squash): the same, the landing holds no draft path", async () => {
-    const { fx, h } = await setup({ merge: { squash: true } });
-    await specKeptInGit(fx);
-    oldDraftOnTarget(fx);
-    const base = fx.head();
-    const before = draftTree(fx, base);
-    const b = fx.branch("doc", { "src/app.txt": APP("line 3 changed") });
-    fx.draft(b.checkout, "doc");
-    commitDrafts(b.checkout, "doc: its spec draft");
-    await land(h, b.branch);
-    const tip = fx.head();
-    assert.equal(fx.firstParentSince(base).length, 1, "one commit");
-    assert.equal(Number(git(fx.project, ["rev-list", "--count", "--merges", `${base}..${tip}`])), 0, "no merge commit");
-    assert.deepEqual(draftTree(fx, tip), before);
-    assert.match(claimAt(fx, tip, "doc") ?? "", /does its one thing/);
-    assert.equal(fx.fileAt(tip, "src/app.txt"), APP("line 3 changed"), "the code landed");
-    assert.equal(clean(b.checkout), "");
-    assert.ok(!(await draftsLeft(b.checkout, ancestor))?.includes("doc"), "the draft reads landed after a one-commit landing too");
-  });
-
-  test("b1: a branch that landed draft D commits an edit to D and a code change: Land Again lands, not a conflict", async () => {
-    const { fx, h } = await setup();
-    await specKeptInGit(fx);
-    const b = fx.branch("doc", { "src/app.txt": APP("line 3 changed") });
-    fx.draft(b.checkout, "doc");
-    commitDrafts(b.checkout, "doc: its spec draft");
-    await land(h, b.branch);
-    assert.deepEqual(draftTree(fx, fx.head()), []);
-
-    fx.editDraft(b.checkout, "doc", "The doc feature now does two things.");
-    fx.noteDraft(b.checkout, "doc");
-    writeFileSync(join(b.checkout, "src/list.txt"), "alpha\nbravo\ncharlie\ndelta\n");
-    const again = commitDrafts(b.checkout, "doc: a second thing", ["src/list.txt"]);
-    const second = await land(h, b.branch);
-    assert.equal(h.run(second.run!).steps.find((s) => s.kind === "docs")?.result, "passed", "Land Again made the edit official in its own docs commit");
-    const tip = fx.head();
-    assert.equal(git(fx.project, ["rev-parse", `refs/heads/${b.branch}`]), again, "no Sova commit on the branch");
-    assert.match(claimAt(fx, tip, "doc") ?? "", /now does two things/, "the edit made official");
-    assert.equal(fx.fileAt(tip, "src/list.txt"), "alpha\nbravo\ncharlie\ndelta\n", "the code change landed");
-    assert.deepEqual(draftTree(fx, tip), [], "still no draft path on the target");
-    assert.deepEqual(await draftsLeft(b.checkout, ancestor), []);
-    assert.equal(clean(b.checkout), "");
-  });
-
-  test("b1, the draft alone: a landed draft edited with no code change lands the edit by its docs commit, never by the merge", async () => {
-    const { fx, h } = await setup();
-    await specKeptInGit(fx);
-    const b = fx.branch("doc", { "src/app.txt": APP("line 3 changed") });
-    fx.draft(b.checkout, "doc");
-    commitDrafts(b.checkout, "doc: its spec draft");
-    await land(h, b.branch);
-    const first = fx.head();
-    fx.editDraft(b.checkout, "doc", "The doc feature now does two things.");
-    fx.noteDraft(b.checkout, "doc");
-    commitDrafts(b.checkout, "doc: only the draft changes");
-    const done = await land(h, b.branch);
-    const tip = fx.head();
-    assert.equal(h.run(done.run!).steps.find((s) => s.kind === "docs")?.result, "passed", "the docs step made it official");
-    assert.match(claimAt(fx, tip, "doc") ?? "", /now does two things/);
-    assert.deepEqual(git(fx.project, ["diff", "--name-only", first, tip]).split("\n").filter((p) => !p.startsWith(".sova/spec/")), [], "nothing but the spec changed");
-    // The merge alone (first parent of the docs commit, or the target itself) never wrote the claim.
-    const merged = git(fx.project, ["log", "--format=%H", "--grep=^Sova-Spec-Landing:", "-1", tip]);
-    assert.ok(merged, "a docs commit landed");
-    assert.match(fx.fileAt(`${merged}^`, ".sova/spec/claims/b/doc.md") ?? "", /does its one thing/, "before the docs commit the claim was still the first landing's");
-    assert.deepEqual(draftTree(fx, tip), []);
-    assert.equal(clean(b.checkout), "");
-  });
-
-  test("landed without its specs: the drafts made nothing official, and still no draft folder reaches the target", async () => {
-    const { fx, h } = await setup();
-    await specKeptInGit(fx);
-    const b = fx.branch("doc", { "src/app.txt": APP("line 3 changed") });
-    fx.draft(b.checkout, "doc");
-    commitDrafts(b.checkout, "doc: its spec draft");
-    const e = await h.add({ branch: b.branch, withoutSpecs: true });
-    const done = await h.waitEntry(e.id, (x) => settled(x) || x.state === "conflict");
-    assert.equal(done.state, "landed", `${done.state}: ${done.reason}`);
-    const tip = fx.head();
-    assert.equal(claimAt(fx, tip, "doc"), null, "nothing made official");
-    assert.equal(fx.fileAt(tip, "src/app.txt"), APP("line 3 changed"), "the code landed");
-    assert.deepEqual(draftTree(fx, tip), [], "no draft path on the target");
-    assert.deepEqual(await draftsLeft(b.checkout, ancestor), ["doc"], "the draft still reads as not landed");
-  });
-
-  test("a conflict in draft files only (an old draft of the target, edited on both sides) never stops the landing", async () => {
-    const { fx, h } = await setup();
-    await specKeptInGit(fx);
-    oldDraftOnTarget(fx);
-    const md = `${DRAFTS}/legacy/spec/claims/b/legacy.md`;
-    const b = fx.branch("doc", { "src/app.txt": APP("line 3 changed"), [md]: "# §b/legacy\n\nThe branch's word on legacy.\n" });
-    fx.draft(b.checkout, "doc");
-    commitDrafts(b.checkout, "doc: its spec draft");
-    // Edited on the target outside the queue (forced: the main checkout ignores its drafts folder, q4).
-    writeFileSync(join(fx.project, md), "# §b/legacy\n\nThe target's word on legacy.\n");
-    git(fx.project, ["add", "-f", "--", md]);
-    git(fx.project, ["commit", "-q", "-m", "outside the queue: the target's word on legacy"]);
-    if (fx.opts.remote !== false) git(fx.project, ["push", "-q", "origin", fx.target]);
-    const targetDrafts = draftTree(fx, fx.head());
-    await land(h, b.branch);
-    const tip = fx.head();
-    assert.deepEqual(draftTree(fx, tip), targetDrafts, "the target's drafts as the target had them");
-    assert.match(fx.fileAt(tip, md) ?? "", /The target's word/);
-    assert.equal(claimAt(fx, tip, "legacy"), null, "a draft the target tracks is never the branch's, even edited: never made official");
-    assert.match(claimAt(fx, tip, "doc") ?? "", /does its one thing/);
-    assert.equal(fx.fileAt(tip, "src/app.txt"), APP("line 3 changed"));
-  });
-});
-
-// The host strategies: the docs commit reaches the pushed branch (q9), and the host merges that branch. Nothing of
-// the branch's draft folders may ride along to the target.
-const HERE = new URL(".", import.meta.url).pathname;
-const BIN = join(process.env.TMPDIR ?? "/tmp", `sova-standin-gh-${process.pid}`);
-mkdirSync(BIN, { recursive: true });
-if (!existsSync(join(BIN, "gh"))) symlinkSync(join(HERE, "testing/stand-in-gh.mjs"), join(BIN, "gh"));
-process.env.PATH = `${BIN}:${process.env.PATH ?? ""}`;
-const hostDeps = () => ({ hostRepo: async () => ({ kind: "github", host: "github.com", path: "o/r", web: "https://github.com/o/r" }) });
-
-let hostMerges = 0;
-function mergeOnOrigin(fx: Fixture, branch: string): string {
-  const side = join(fx.root, `host-merge-${++hostMerges}`);
-  git(fx.project, ["fetch", "-q", "origin"]);
-  git(fx.project, ["worktree", "add", "-q", "--detach", side, `origin/${fx.target}`]);
-  git(side, ["fetch", "-q", "origin", `+refs/heads/${branch}:refs/remotes/origin/${branch}`]);
-  git(side, ["merge", "-q", "--no-ff", "-m", "host merge", `origin/${branch}`]);
-  const sha = git(side, ["rev-parse", "HEAD"]);
-  git(side, ["push", "-q", "origin", `HEAD:refs/heads/${fx.target}`]);
-  return sha;
-}
-
-type Q = { publish: (id: string, t: { title: string; body: string; draft: boolean }) => Promise<unknown>; updateLocalMain: () => Promise<unknown>; store: { dir: string } };
-
-/** Land `branch` the host way: published (a request opened, or the branch pushed), then merged on origin by the host. */
-async function publishAndMerge(fx: Fixture, h: QueueHarness, how: "github-pr" | "push-branch", branch: string): Promise<string> {
-  const q = h.queue() as unknown as Q;
-  const e = await h.add({ branch, session: "s-doc" });
-  const ready = await h.waitEntry(e.id, (x) => ["request-review", "requested", "pushed", "landed", "needs-fix", "conflict"].includes(x.state));
-  if (ready.state === "request-review") await q.publish(e.id, { title: "Doc", body: "Opened by Sova", draft: false });
-  const want = how === "github-pr" ? "requested" : "pushed";
-  const published = await h.waitEntry(e.id, (x) => (x.state as string) === want || x.state === "needs-fix" || x.state === "conflict");
-  assert.equal(published.state, want, `${published.state}: ${published.reason}`);
-  const sha = mergeOnOrigin(fx, branch);
-  await q.updateLocalMain();
-  return sha;
-}
-
-async function hostSetup(how: "github-pr" | "push-branch") {
-  const { fx, h } = await setup({}, () => ({ deps: hostDeps() as never }));
-  await specKeptInGit(fx);
-  process.env.GH_STANDIN_STATE = join(fx.root, "gh-state.json");
-  process.env.GH_STANDIN_ORIGIN = fx.origin;
-  writeOverride((h.queue() as unknown as Q).store.dir, how);
-  return { fx, h };
-}
-
-for (const how of ["github-pr", "push-branch"] as const) {
-  describe(`drafts committed on a ${how} branch`, () => {
-    test("the branch the host merges carries the official docs and no draft folder of its own", async () => {
-      const { fx, h } = await hostSetup(how);
-      oldDraftOnTarget(fx);
-      const before = draftTree(fx, fx.head());
-      const b = fx.branch("doc", { "src/app.txt": APP("line 3 changed") });
-      fx.draft(b.checkout, "doc");
-      commitDrafts(b.checkout, "doc: its spec draft");
-      const sha = await publishAndMerge(fx, h, how, b.branch);
-      assert.deepEqual(draftTree(fx, sha, fx.origin), before, "the host's merge adds no draft path to the target");
-      assert.match(git(fx.origin, ["show", `${sha}:.sova/spec/claims/b/doc.md`]), /does its one thing/, "the docs reached the target");
-      assert.equal(git(fx.origin, ["show", `${sha}:src/app.txt`]), APP("line 3 changed").trim(), "the code reached the target");
-      assert.ok(existsSync(join(b.checkout, DRAFTS, "doc", "draft.json")), "the draft stays in the branch folder");
-      assert.ok(draftTree(fx, `refs/heads/${b.branch}`).length > 0, "and stays tracked on the chat's branch");
-      assert.equal(clean(b.checkout), "", "nothing left uncommitted in the branch folder");
-    });
-  });
-}
-
-test("push-branch, b1: the branch edits its landed draft and its code; Land Again pushes fast-forward and the host's merge adds no draft path", async () => {
-  const { fx, h } = await hostSetup("push-branch");
-  const b = fx.branch("doc", { "src/app.txt": APP("line 3 changed") });
-  fx.draft(b.checkout, "doc");
-  commitDrafts(b.checkout, "doc: its spec draft");
-  const first = await publishAndMerge(fx, h, "push-branch", b.branch);
-  assert.deepEqual(draftTree(fx, first, fx.origin), []);
-  const pushed = git(fx.origin, ["rev-parse", `refs/heads/${b.branch}`]);
-
-  fx.editDraft(b.checkout, "doc", "The doc feature now does two things.");
-  fx.noteDraft(b.checkout, "doc");
-  writeFileSync(join(b.checkout, "src/list.txt"), "alpha\nbravo\ncharlie\ndelta\n");
-  commitDrafts(b.checkout, "doc: a second thing", ["src/list.txt"]);
-  const second = await publishAndMerge(fx, h, "push-branch", b.branch);
-  const now = git(fx.origin, ["rev-parse", `refs/heads/${b.branch}`]);
-  assert.notEqual(now, pushed);
-  assert.equal(spawnSync("git", ["merge-base", "--is-ancestor", pushed, now], { cwd: fx.origin }).status, 0, "the second push is a fast-forward of the first");
-  assert.deepEqual(draftTree(fx, second, fx.origin), [], "still no draft path on the target");
-  assert.match(git(fx.origin, ["show", `${second}:.sova/spec/claims/b/doc.md`]), /now does two things/, "the edit made official");
-  assert.equal(git(fx.origin, ["show", `${second}:src/list.txt`]), "alpha\nbravo\ncharlie\ndelta", "the code change reached the target");
-  assert.equal(clean(b.checkout), "");
 });

@@ -517,8 +517,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-02T15:46Z",
-      "source": "pi-session:01a2331a-2b84-749d-a49c-e8888b965ea4#421f2e62"
+      "at": "2026-12-06T15:12Z",
+      "source": "pi-session:9c064622-2e88-44e9-a73c-12dcfcc9791b#6996715a"
     }
   },
   "§app.settings-dialog/slim-tools": {
@@ -537,7 +537,6 @@
       "server/harness/pi/open.ts",
       "server/harness/pi/modes.ts",
       "shared/protocol.ts",
-      "src/lib/experimental-draft.ts",
       "src/components/SettingsDialog.tsx",
       "server/slim-tools-flag.test.ts",
       "server/web-settings.test.ts",
@@ -545,12 +544,15 @@
       "pi-config/extensions/mode/vis-guide-tool.ts",
       "server/vis-check.ts",
       "pi-config/extensions/worktrees/index.ts",
-      "pi-config/extensions/show-changes/index.ts"
+      "pi-config/extensions/show-changes/index.ts",
+      "server/harness/pi/quirks.ts",
+      "server/harness/pi/QUIRKS.md",
+      "pi-config/extensions/worktrees/index.test.ts"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-02T15:46Z",
-      "source": "pi-session:01a2331a-2b84-749d-a49c-e8888b965ea4#421f2e62"
+      "at": "2026-12-06T15:12Z",
+      "source": "pi-session:9c064622-2e88-44e9-a73c-12dcfcc9791b#6996715a"
     }
   },
   "§app.settings-dialog/summaries": {

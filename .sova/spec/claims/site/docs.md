@@ -94,7 +94,7 @@ member the chat names runs on its work kind's model, a planning or investigation
 and a member named with neither a kind nor a model is refused); the
 coordinator (sees every assignment and the roster, steers by role, answers members' questions, the
 one voice back to the user's chat with `team_report` and `team_ask`, its questions reaching a
-working chat after its current step and ending an `agent_wait`, its own result starting a turn only
+working chat after its current step and ending a wait on workers (`agent_ops` wait), its own result starting a turn only
 once no member works, successors and handover notes, a team with no live coordinator reporting to
 the chat directly); the monitor (context wrap-up, the
 usage pause and resume with an early resume refused, no checks while the team is idle); watching a

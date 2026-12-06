@@ -21,7 +21,8 @@
       "pi-config/extensions/subagents/index.ts",
       "server/feature-chat-align.ts",
       "site/src/content/docs/modes/delegate.md",
-      "site/src/content/docs/teams.md"
+      "site/src/content/docs/teams.md",
+      "pi-config/extensions/subagents/slim.ts"
     ],
     "agreed": {
       "by": "naomarik",

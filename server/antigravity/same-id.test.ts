@@ -52,8 +52,40 @@ test("the same id under two providers stays two models: refs, windows, capabilit
 // ---- the scan: no model list is searched by `.id` alone ----------------------------------------------------------
 
 const REPO = resolve(import.meta.dirname, "../..");
-/** A model list (the server's, pi's registry, the browser's cache) searched by a callback that compares only `.id`. */
-const BARE_LOOKUP = /(?:listModels|listRegistryModels|getAvailable|modelList|loadModels)\([^)]*\)[^;\n]*?\.(?:find|findIndex|some|filter)\(\s*\(?\s*(\w+)\s*\)?\s*=>\s*\1\.id\s*===/;
+/**
+ * A search of a list whose name says it holds models (…models, listed, available, registry), across lines: the
+ * callback's parameter and the text up to the call's end. It is a lookup by bare id when that text compares
+ * `<param>.id` (lower-cased or not) and says nothing of a provider or a ref, and doesn't keep Antigravity out.
+ */
+const SEARCH = /\b(\w*(?:[Mm]odels?|[Ll]isted|[Aa]vailable|[Rr]egistry)\w*)(?:\([^()]*\))?\)?\??\s*\.(?:find|findIndex|some|filter)\(\s*\(?\s*(\w+)\s*\)?\s*=>/g;
+function bareLookups(text: string): { line: number; code: string }[] {
+  const out: { line: number; code: string }[] = [];
+  for (const m of text.matchAll(SEARCH)) {
+    const x = m[2]!;
+    const body = text.slice(m.index! + m[0].length, m.index! + m[0].length + 300).split(/\)\s*[;,\n?]/)[0]!;
+    if (new RegExp(`\\b${x}\\.id(?:\\.toLowerCase\\(\\))?\\s*===`).test(body) && !/provider|isAntigravity|\.ref\b/.test(body))
+      out.push({ line: text.slice(0, m.index).split("\n").length, code: `${m[0]}${body}`.replace(/\s+/g, " ").slice(0, 80) });
+  }
+  return out;
+}
+
+/** Reviewed: each searches a list that holds one provider's models, or options whose pi ids are already full refs. */
+const REVIEWED: Record<string, string> = {
+  "server/claude-table.ts": "Claude Code's own table: Claude models only",
+  "server/delegate.ts": "one worker backend's options: a pi model's id is its provider/id ref",
+  "src/lib/delegate-form.ts": "one worker backend's options, as server/delegate.ts",
+  "src/lib/decision-form.ts": "one worker backend's options, as server/delegate.ts",
+  "src/lib/overseer-draft.ts": "one worker backend's options, as server/delegate.ts",
+  "pi-config/extensions/mode/routing.ts": "one worker backend's options, as server/delegate.ts",
+  "pi-config/extensions/claude-code/provider/index.ts": "Claude Code's provider registering its own models",
+  "pi-config/extensions/model-levels/core.ts": "one provider's overlay, searched within that provider",
+  "src/components/VoiceCalibration.tsx": "voice models, not chat models",
+  "src/components/VoiceModels.tsx": "voice models, not chat models",
+  "src/lib/voice/format.ts": "voice models, not chat models",
+  "src/lib/memory-ui.ts": "memory types, not models",
+  "server/link-reach/carry.ts": "link destinations, not models",
+  "server/projects/registry.ts": "project registry entries, not models",
+};
 
 function sources(dir: string, out: string[] = []): string[] {
   for (const name of readdirSync(dir)) {
@@ -65,21 +97,26 @@ function sources(dir: string, out: string[] = []): string[] {
   return out;
 }
 
-test("the scan catches a bare-id lookup over a model list, and passes one by ref", () => {
-  assert.match("const m = (await listModels()).find((m) => m.id === id);", BARE_LOOKUP);
-  assert.match("modelList()?.some((x) => x.id === want)", BARE_LOOKUP);
-  assert.doesNotMatch("(await models.getAvailable()).find((m) => `${m.provider}/${m.id}` === ref)", BARE_LOOKUP);
-  assert.doesNotMatch("modelList()?.find((m) => m.ref === ref)", BARE_LOOKUP);
+test("the scan catches a bare-id lookup over a model list, on one line or several, and passes one by ref", () => {
+  assert.equal(bareLookups("const m = (await listModels()).find((m) => m.id === id);").length, 1);
+  assert.equal(bareLookups("modelList()?.some((x) => x.id === want)").length, 1);
+  // The shape design/setup.ts had: the list a parameter, the comparison lower-cased, the call over several lines.
+  assert.equal(bareLookups("const known =\n    listed.find((m) => m.ref.toLowerCase() === want) ??\n    designModelOrder(listed.filter((m) =>\n      m.id.toLowerCase() === want))[0];").length, 1);
+  assert.equal(bareLookups("(await models.getAvailable()).find((m) => `${m.provider}/${m.id}` === ref)").length, 0);
+  assert.equal(bareLookups("modelList()?.find((m) => m.ref === ref)").length, 0);
+  assert.equal(bareLookups("available.filter((m) => !isAntigravityRef(m.ref) && m.id.toLowerCase() === n)").length, 0);
 });
 
-test("no Sova code looks a model up in a model list by its bare id", () => {
+test("no Sova code looks a model up in a model list by its bare id, outside the reviewed one-provider lists", () => {
   const hits: string[] = [];
+  const seen = new Set<string>();
   for (const root of ["server", "src", "shared", "pi-config/extensions"])
-    for (const file of sources(join(REPO, root)))
-      readFileSync(file, "utf8")
-        .split("\n")
-        .forEach((line, i) => {
-          if (BARE_LOOKUP.test(line)) hits.push(`${file.slice(REPO.length + 1)}:${i + 1}`);
-        });
-  assert.deepEqual(hits, [], "look a model up by its provider/id ref (ModelInfo.ref), never by id alone");
+    for (const file of sources(join(REPO, root))) {
+      const rel = file.slice(REPO.length + 1);
+      const found = bareLookups(readFileSync(file, "utf8"));
+      if (found.length && REVIEWED[rel]) seen.add(rel);
+      else for (const f of found) hits.push(`${rel}:${f.line}: ${f.code}`);
+    }
+  assert.deepEqual(hits, [], "look a model up by its provider/id ref (ModelInfo.ref), never by id alone; Antigravity only by its explicit ref");
+  assert.deepEqual(Object.keys(REVIEWED).filter((f) => !seen.has(f)), [], "a reviewed file no longer searches that way: drop its entry");
 });

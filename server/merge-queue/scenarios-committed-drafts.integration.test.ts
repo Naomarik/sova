@@ -188,6 +188,7 @@ describe("drafts committed on the branch (no ignore rule), landed by the queue",
     const tip = fx.head();
     assert.deepEqual(draftTree(fx, tip), targetDrafts, "the target's drafts as the target had them");
     assert.match(fx.fileAt(tip, md) ?? "", /The target's word/);
+    assert.equal(claimAt(fx, tip, "legacy"), null, "a draft the target tracks is never the branch's, even edited: never made official");
     assert.match(claimAt(fx, tip, "doc") ?? "", /does its one thing/);
     assert.equal(fx.fileAt(tip, "src/app.txt"), APP("line 3 changed"));
   });

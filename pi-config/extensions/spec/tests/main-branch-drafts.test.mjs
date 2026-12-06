@@ -140,12 +140,17 @@ test("the main checkout on another branch keeps its drafts visible", () => {
 
 test("drafts the main branch already tracks stay tracked, and an edit to one still shows", () => {
   const { main } = project();
+  // Committed on master before Sova kept main-branch drafts out of git: no rule existed yet.
   draft(main, "old");
-  git(main, "add", "-f", "--", `${DRAFTS}/old`);
+  rmSync(join(main, DRAFTS, ".gitignore"), { force: true });
+  git(main, "add", "--", `${DRAFTS}/old`);
   git(main, "commit", "-q", "-m", "an old draft committed on master");
   draft(main, "newer");
   assert.deepEqual(draftLines(main), [], "the new draft stays out of status");
   put(join(main, DRAFTS, "old", "spec"), "claims/b/old.md", "# §b/old\n\nThe old feature, edited.\n");
   assert.deepEqual(draftLines(main), [` M ${DRAFTS}/old/spec/claims/b/old.md`], "the tracked draft's edit shows");
+  const add = spawnSync("git", ["-C", main, "add", "--", `${DRAFTS}/old/spec/claims/b/old.md`], { encoding: "utf8", env: fixtureEnv(envRoot) });
+  assert.equal(add.status, 0, `git add of a tracked old draft file works as ever: ${add.stderr}`);
+  assert.deepEqual(draftLines(main), [`M  ${DRAFTS}/old/spec/claims/b/old.md`], "staged");
   assert.ok(git(main, "ls-files", "--", `${DRAFTS}/old`).split("\n").includes(`${DRAFTS}/old/draft.json`), "still tracked");
 });

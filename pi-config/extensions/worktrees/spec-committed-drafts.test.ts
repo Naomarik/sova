@@ -206,6 +206,14 @@ test("b1: a branch that merged draft D commits an edit to D and a code change: t
 		assert.ok(second.ok, second.text);
 		assert.deepEqual(sovaDraftPaths(t, mine), [], "a6: no receipt in any commit Sova made on the branch");
 		assert.doesNotMatch(second.text, /conflict/i);
+		assert.match(second.text, /made official first/, "the second merge made a docs commit");
+		const docs = sh(t, "rev-parse", "HEAD");
+		assert.notEqual(docs, mine, "the docs commit sits on the branch");
+		assert.equal(show(r.main, "master", ".sova/spec/claims/b/again.md"), show(t, docs, ".sova/spec/claims/b/again.md"), "master holds the docs commit's claim");
+		// a6: the receipt is kept in the worktree's own git dir, the tracked draft.json as committed.
+		const store = JSON.parse(readFileSync(join(sh(t, "rev-parse", "--absolute-git-dir"), "sova", "landed-drafts.json"), "utf8"));
+		assert.equal(store.drafts?.again?.promotions?.length, 2, `two landings recorded: ${JSON.stringify(store)}`);
+		assert.equal(spawnSync("git", ["diff", "--quiet", "HEAD", "--", `${DRAFTS}/again/draft.json`], { cwd: t, env: env() }).status, 0, "draft.json as committed");
 		assert.match(show(r.main, "master", ".sova/spec/claims/b/again.md") ?? "", /now does two things/, "the edit made official");
 		assert.equal(show(r.main, "master", "lib/again.txt"), "again v2\n", "the code change landed");
 		assert.deepEqual(draftTree(r.main, "master"), [], "still no draft path on master");
@@ -245,6 +253,24 @@ test("b1's limit: when another landing changed D's claim after D landed, the edi
 		assert.equal(sh(t, "rev-parse", "HEAD"), head, "the branch unchanged");
 		assert.equal(status(t), "", "the worktree clean");
 		assert.match(show(r.main, "master", ".sova/spec/claims/b/again.md") ?? "", /as another landing says it/);
+	} finally {
+		r.done();
+	}
+});
+
+test("withoutDocs into master: the code lands, the branch's committed drafts still don't, and nothing is made official", async () => {
+	const r = repo();
+	try {
+		const { f, c } = await started(r);
+		const { t } = await branchCommittingDraft(f, c, r, "skip");
+		const out = await f.call(c, { action: "merge", path: t, withoutDocs: true });
+		assert.ok(out.ok, out.text);
+		assert.equal(show(r.main, "master", "lib/skip.txt"), "skip v1\n", "the code landed");
+		assert.deepEqual(draftTree(r.main, "master"), [], "no draft path on master");
+		assert.equal(show(r.main, "master", ".sova/spec/claims/b/skip.md"), null, "nothing made official");
+		assert.deepEqual(pendingOf(t, "skip"), ["§b/skip"], "the draft still pending in its folder");
+		assert.equal(status(t), "");
+		assert.equal(status(r.main), "");
 	} finally {
 		r.done();
 	}

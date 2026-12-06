@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { formsBrowser, until } from "./forms-browser.test.helper";
 
-const h = formsBrowser("sova-message-labels-browser-");
+const h = formsBrowser();
 
 const api = async (method: string, path: string, body?: unknown) => {
   const r = await fetch(`${h.s.base}${path}`, { method, headers: { "x-sova-token": h.s.token, "content-type": "application/json" }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });

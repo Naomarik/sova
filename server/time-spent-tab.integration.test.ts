@@ -2,7 +2,6 @@
 // answered here, on a believable session whose figures add up. SPENT_TAB_SHOTS=<dir> also saves the
 // screenshots of the tab at both widths and of the Session tab it left. Chrome or Chromium must be installed.
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { join, normalize } from "node:path";
 import { after, before, test } from "node:test";
@@ -10,21 +9,16 @@ import type { Browser, Page, Route } from "playwright-core";
 import type { SessionSummary } from "../shared/protocol";
 import { TIME_SPENT_READ_ROUTE, TIME_SPENT_REPORT_ROUTE, type TimeSpentMessage, type TimeSpentRecord } from "../shared/time-spent";
 import { launchTourBrowser } from "./tours/browser";
-import { scratchRoot } from "./test-scratch";
+import { builtApp } from "./built-app.test.helper";
 
-const ROOT = join(import.meta.dirname, "..");
 const ORIGIN = "http://sova.test";
 const SHOTS = process.env.SPENT_TAB_SHOTS ?? "";
-let dist = "";
+// SOVA_TIME_SPENT_DIST=<dir>: drive a build made elsewhere.
+/** This tree's app, built once for every file that serves it (built-app.test.helper.ts). */
+const dist = process.env.SOVA_TIME_SPENT_DIST || (await builtApp());
 let browser: Browser;
 
 before(async () => {
-  // SOVA_TIME_SPENT_DIST=<dir>: drive a build made elsewhere.
-  dist = process.env.SOVA_TIME_SPENT_DIST || join(scratchRoot("sova-time-spent-tab-"), "dist");
-  if (!process.env.SOVA_TIME_SPENT_DIST) {
-    const r = spawnSync(process.execPath.includes("bun") ? "node" : process.execPath, [join(ROOT, "node_modules/vite/bin/vite.js"), "build", "--outDir", dist, "--emptyOutDir", "--logLevel", "error"], { cwd: ROOT, encoding: "utf8" });
-    assert.equal(r.status, 0, r.stderr);
-  }
   if (SHOTS) mkdirSync(SHOTS, { recursive: true });
   if (process.env.SPENT_FADE_SHOTS) mkdirSync(process.env.SPENT_FADE_SHOTS, { recursive: true });
   browser = await launchTourBrowser();

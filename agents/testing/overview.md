@@ -1,5 +1,5 @@
 ---
-watches: ["scripts/run-tests.mjs", "scripts/test-env.mjs", "scripts/test-cache.mjs", "scripts/test-groups.mjs", "scripts/test-tier-guard.mjs", "scripts/test-changed.mjs", "scripts/test-sentinel.mjs", "scripts/test-temp-root.mjs", "scripts/hermetic-agent-dir.mjs", "pi-config/extensions/claude-code/tests/hermetic-env.mjs", "server/test-scratch.ts", "scripts/sova-scenario.mjs", "server/testing/hermetic-server.ts"]
+watches: ["scripts/run-tests.mjs", "scripts/test-env.mjs", "scripts/test-cache.mjs", "scripts/test-groups.mjs", "scripts/test-tier-guard.mjs", "scripts/test-changed.mjs", "scripts/test-sentinel.mjs", "scripts/test-temp-root.mjs", "scripts/hermetic-agent-dir.mjs", "pi-config/extensions/claude-code/tests/hermetic-env.mjs", "server/test-scratch.ts", "scripts/sova-scenario.mjs", "server/testing/hermetic-server.ts", "server/built-app.test.helper.ts"]
 alsoUpdate: ["agents/testing/overview.md"]
 ---
 # Testing
@@ -257,6 +257,16 @@ environment every runner starts in, and the hermetic dev server.
 - The runner kills any one file after 300 s (`TEST_FILE_LIMIT_MS`), the per-file cap, under the
   integration tier's load too. Each browser launch costs seconds: split a growing Chrome file by
   scenario (as `runner-signin`, `-landed` and `-inplace` are) rather than raising its test timeouts.
+- **A test that serves this tree's frontend never runs `vite build` itself**: it awaits
+  `builtApp()` (`server/built-app.test.helper.ts`; `builtApp("share")` for the share page) at the
+  file's top level. One build per source state goes to `.cache/test-dist/<mode>-<hash>/` (gitignored)
+  and every file reuses it, built once while files running in parallel wait on its lock. The hash
+  covers every file the bundle read, plus `public/` and the installed packages, so an edit to any of
+  them builds again. `.cache/test-dist/builds.log` has one line per build. The folder is only read:
+  copy it to change files (as `merge-card-page` does). Awaiting it in `before()` won't do: Bun
+  ignores a hook's `timeout` option and stops every hook at the runner's 60 s, which a build on a
+  busy machine passes. A module's own load has no limit but the file's, and the build keeps its own
+  deadline (240 s, waiting included).
 - Shared stand-in sites and probes are `*.integration.fixture.ts` beside the tests (not test files, so
   no glob matches them). Test code shared by test files is a `*.test.helper.ts`: no glob runs it, the
   product line count leaves it out, and `server/test-helpers.test.ts` fails if a product file imports

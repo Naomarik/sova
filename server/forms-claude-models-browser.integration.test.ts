@@ -3,11 +3,11 @@
 // in a real Chrome: the one quiet line, and a learned model reaching the page's model selects with no
 // reload. A stand-in `claude` program holds real table rows; no real Claude Code or login is involved.
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import { chmodSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { chromium, type Browser, type Page } from "playwright-core";
+import { builtApp } from "./built-app.test.helper";
 import { chooseBrowserTemp } from "./settings-browser-temp.test.helper";
 import { until } from "./forms-browser.test.helper";
 import { scratchRoot } from "./test-scratch";
@@ -40,9 +40,8 @@ after(async () => {
 test("the quiet line comes and goes, and a learned model reaches the open page, with no reload", { skip, timeout: 180_000 }, async () => {
   process.env.TMPDIR = shortTmp;
   const scratch = scratchRoot("sova-claude-models-browser-");
-  const dist = join(scratch, "dist");
-  mkdirSync(dist, { recursive: true });
-  execFileSync("node", [join(ROOT, "node_modules", "vite", "bin", "vite.js"), "build", "--outDir", dist, "--emptyOutDir", "--logLevel", "error"], { cwd: ROOT, stdio: ["ignore", "ignore", "inherit"] });
+  // This tree's app, built once for every file that serves it (built-app.test.helper.ts); only read.
+  const dist = await builtApp();
 
   const bin = join(scratch, "bin");
   mkdirSync(bin, { recursive: true });

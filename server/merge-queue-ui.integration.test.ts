@@ -5,7 +5,6 @@
 // A guard: none of these screens says Restart, live or not live.
 // Chrome or Chromium must be installed (as the tour tests: nothing is downloaded).
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { join, normalize } from "node:path";
 import { after, before, describe, test } from "node:test";
@@ -15,21 +14,16 @@ import type { SessionSummary, SessionWorktreeInfo } from "../shared/protocol";
 import type { ProjectSummary } from "../shared/projects";
 import type { SetupProposal, SetupStatus } from "../shared/setup-chat";
 import { launchTourBrowser } from "./tours/browser";
-import { scratchRoot } from "./test-scratch";
+import { builtApp } from "./built-app.test.helper";
 import { formatHeldNote } from "../shared/topic-message";
 
-const ROOT = join(import.meta.dirname, "..");
 const ORIGIN = "http://sova.test";
-let dist = "";
+// SOVA_MQ_UI_DIST=<dir>: drive a build made elsewhere (by hand, to show a tree without the change fails).
+/** This tree's app, built once for every file that serves it (built-app.test.helper.ts). Only read. */
+const dist = process.env.SOVA_MQ_UI_DIST || (await builtApp());
 let browser: Browser;
 
 before(async () => {
-  // SOVA_MQ_UI_DIST=<dir>: drive a build made elsewhere (by hand, to show a tree without the change fails).
-  dist = process.env.SOVA_MQ_UI_DIST || join(scratchRoot("sova-mq-ui-"), "dist");
-  if (!process.env.SOVA_MQ_UI_DIST) {
-    const r = spawnSync(process.execPath.includes("bun") ? "node" : process.execPath, [join(ROOT, "node_modules/vite/bin/vite.js"), "build", "--outDir", dist, "--emptyOutDir", "--logLevel", "error"], { cwd: ROOT, encoding: "utf8" });
-    assert.equal(r.status, 0, r.stderr);
-  }
   browser = await launchTourBrowser();
 });
 after(async () => {
@@ -1405,7 +1399,7 @@ for (const width of [1280, 390]) {
       await noSideScroll(page);
       await noRestartOrLive(page, ".thread");
       await shot(page, `${width}-chat-cards`);
-      await landed.screenshot({ path: process.env.MQ_UI_SHOTS ? join(process.env.MQ_UI_SHOTS, `${width}-landed-card.png`) : join(dist, `${width}-landed-card.png`) });
+      await landed.screenshot(process.env.MQ_UI_SHOTS ? { path: join(process.env.MQ_UI_SHOTS, `${width}-landed-card.png`) } : {});
       await o.ctx.close();
     });
 

@@ -8,7 +8,6 @@
 //   node, never redrawn at its estimate for a frame, and the rows above it never move.
 // Chrome or Chromium must be installed (as the tour tests: nothing is downloaded).
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
 import { cpSync, existsSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { join, normalize } from "node:path";
 import { after, before, test } from "node:test";
@@ -16,24 +15,20 @@ import type { Browser, Page, WebSocketRoute } from "playwright-core";
 import type { SessionSummary } from "../shared/protocol";
 import type { MergeCard } from "../shared/merge-queue";
 import { launchTourBrowser } from "./tours/browser";
+import { builtApp } from "./built-app.test.helper";
 import { scratchRoot } from "./test-scratch";
 
-const ROOT = join(import.meta.dirname, "..");
 const ORIGIN = "http://sova.test";
-/** The build the tab opened on, and a rebuild of it whose card file has another name. */
-let older = "";
+/** The build the tab opened on (this tree's app, built once for every file that serves it: built-app.test.helper.ts;
+    SOVA_MERGE_CARD_DIST=<dir>: a build made elsewhere, by hand, to show a tree without a fix fails), and a rebuild of
+    it whose card file has another name: a copy, the shared build is only read. */
+const older = process.env.SOVA_MERGE_CARD_DIST || (await builtApp());
 let newer = "";
 let cardFile = "";
 let browser: Browser;
 
 before(async () => {
   const scratch = scratchRoot("sova-merge-card-page-");
-  // SOVA_MERGE_CARD_DIST=<dir>: drive a build made elsewhere (by hand, to show a tree without a fix fails).
-  older = process.env.SOVA_MERGE_CARD_DIST || join(scratch, "dist");
-  if (!process.env.SOVA_MERGE_CARD_DIST) {
-    const r = spawnSync(process.execPath.includes("bun") ? "node" : process.execPath, [join(ROOT, "node_modules/vite/bin/vite.js"), "build", "--outDir", older, "--emptyOutDir", "--logLevel", "error"], { cwd: ROOT, encoding: "utf8" });
-    assert.equal(r.status, 0, r.stderr);
-  }
   // The rebuild: the same files, the card's code file renamed (as a changed hash renames it) and
   // every file that names it changed with it. The older name is gone from it.
   newer = join(scratch, "dist-newer");

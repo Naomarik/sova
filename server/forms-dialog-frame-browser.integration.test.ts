@@ -16,7 +16,7 @@ import { before, describe, test } from "node:test";
 import type { Page } from "playwright-core";
 import { formsBrowser, until } from "./forms-browser.test.helper";
 
-const h = formsBrowser("sova-dialog-frame-", { width: 900, height: 500 });
+const h = formsBrowser({ width: 900, height: 500 });
 let page: Page;
 let s: typeof h.s;
 /** The stand-in's one model isn't a long list: a second stand-in provider with 40 models, on the same

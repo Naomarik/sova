@@ -275,3 +275,71 @@ describe("ListRows holding the open scope (scope=open)", () => {
     assert.deepEqual(t.published.at(-1)!.map((s) => s.id).sort(), ["a", "b", "z"], "holding every row, an archived upsert stays");
   });
 });
+
+describe("ListRows after a server start: the saved list first, then the check", () => {
+  test("a saved answer is held and followed: the check's rows frame updates only the changed rows, and its rows_check ends provisional", () => {
+    const a = row("a", 1);
+    const b = row("b", 2);
+    const t = make();
+    t.lr.fetchStarted();
+    t.lr.socketOpened();
+    t.lr.message(hello(5)); // the feed's base is the saved list, under the start's epoch
+    const shown = t.lr.snapshot([b, a], { epoch: E, version: 5 }, "all", true);
+    assert.deepEqual(shown.map((s) => s.id), ["b", "a"]);
+    assert.equal(t.lr.provisional, true);
+    assert.equal(t.refetches(), 0, "a saved answer at the feed's version needs no read");
+    // The check: "a" changed while Sova was down.
+    t.lr.message(delta(5, [row("a", 3)]));
+    assert.deepEqual(t.published.at(-1)!.map((s) => s.id), ["a", "b"]);
+    assert.equal(t.published.at(-1)![1], b, "an unchanged row keeps its identity");
+    assert.equal(t.lr.provisional, true);
+    const rows = t.published.at(-1)!;
+    t.lr.message({ type: "rows_check", epoch: E, version: 6, digest: rowsDigest(rows) });
+    assert.equal(t.lr.provisional, false);
+    assert.equal(t.refetches(), 0);
+  });
+
+  test("a check too big for a frame (list_changed) re-reads, and the read's answer (not saved) ends provisional", () => {
+    const t = make();
+    t.lr.fetchStarted();
+    t.lr.socketOpened();
+    t.lr.message(hello(5));
+    t.lr.snapshot([row("a", 1)], { epoch: E, version: 5 }, "all", true);
+    t.lr.message({ type: "list_changed" });
+    assert.equal(t.refetches(), 1);
+    assert.equal(t.lr.provisional, true);
+    t.lr.fetchStarted();
+    t.lr.snapshot([row("a", 1), row("z", 9)], { epoch: E, version: 6 });
+    assert.equal(t.lr.provisional, false);
+  });
+
+  test("no rows socket: a saved answer stays provisional until a later read lands (the caller's safety net)", () => {
+    const t = make();
+    t.lr.fetchStarted();
+    t.lr.snapshot([row("a", 1)], { epoch: E, version: 5 }, "all", true);
+    assert.equal(t.lr.provisional, true);
+    t.lr.message({ type: "list_changed" }); // legacy: left to the caller
+    assert.equal(t.lr.provisional, true);
+    t.lr.fetchStarted();
+    t.lr.snapshot([row("a", 1)], { epoch: E, version: 6 });
+    assert.equal(t.lr.provisional, false);
+  });
+});
+
+test("a window holding a list sees a server start as a hello of another epoch: restarted, until the next read lands", () => {
+  const t = synced([row("a", 1)]);
+  assert.equal(t.lr.restarted, false);
+  t.lr.socketClosed();
+  t.lr.socketOpened();
+  t.lr.message(hello(0)); // same epoch: a reconnect, not a start
+  assert.equal(t.lr.restarted, false);
+  t.lr.socketClosed();
+  t.lr.socketOpened();
+  t.lr.message(hello(7, "ep2"));
+  assert.equal(t.lr.restarted, true);
+  assert.equal(t.refetches(), 1);
+  t.lr.fetchStarted();
+  t.lr.snapshot([row("a", 1), row("b", 2)], { epoch: "ep2", version: 7 }, "all", true);
+  assert.equal(t.lr.restarted, false);
+  assert.equal(t.lr.provisional, true, "a saved answer after a start is provisional though rows were held");
+});

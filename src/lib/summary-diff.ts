@@ -145,6 +145,10 @@ export function byActivity(a: SessionSummary, b: SessionSummary): number {
 
 /** The list version header of GET /api/sessions: `<epoch>:<version>`. */
 export const LIST_VERSION_HEADER = "X-Sova-List-Version";
+/** On a list answered from the server's saved copy, right after its start: `1`. */
+export const LIST_SAVED_HEADER = "X-Sova-List-Saved";
+/** The query flag (`saved=1`) by which a window's first read says it may take that saved copy. */
+export const LIST_SAVED_QUERY = "saved";
 
 /**
  * Whether a row is in a window's first read (GET /api/sessions?scope=open): every live row (a live archived chat

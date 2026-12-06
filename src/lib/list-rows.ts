@@ -13,6 +13,13 @@
 // held (it was archived, or is an archived row that changed), a remove of a path not held is
 // nothing, `rows_check` is compared on its `open` digest (skipped from a server without one), and a
 // frame's `archived` count is how many rows the scope leaves out at its version.
+//
+// Right after a server start, the window's first read may be answered from the server's saved copy
+// (`saved`: `X-Sova-List-Saved`). It is held and followed like any other: the server's first check
+// sends what differs as `rows` from that version (or `list_changed`) and then a `rows_check`, which
+// ends `provisional`. A later read's answer that isn't saved ends it too. A window that already holds
+// a list sees the start as a `rows_hello` of another epoch: `restarted` says its next read may take the
+// saved copy too.
 
 import type { SessionFeedMessage, SessionSummary } from "../../shared/protocol";
 import { byActivity, inOpenScope, rowsDigest } from "./summary-diff";
@@ -58,6 +65,11 @@ export class ListRows {
   /** Legacy because reads carry no version (not for want of a hello): rows frames can't be followed. */
   private unversioned = false;
   private open = false;
+  /** The rows held came from the server's saved copy and no check has been seen since. */
+  private saved = false;
+  /** The epoch of the last read's answer, and whether the socket has since said another (a server start). */
+  private readEpoch: string | null = null;
+  private epochMoved = false;
   /** Full reads this asked for (tests, measurement). */
   refetches = 0;
 
@@ -71,6 +83,16 @@ export class ListRows {
   /** What the rows held cover: the open scope's, or every row. */
   get held(): ListScope {
     return this.scope;
+  }
+
+  /** The rows held are the server's saved copy, not checked yet: the caller re-reads if no check comes. */
+  get provisional(): boolean {
+    return this.saved;
+  }
+
+  /** The socket's hello named another epoch than the last read's: the server started again since. */
+  get restarted(): boolean {
+    return this.epochMoved;
   }
 
   /** The version held, for tests. */
@@ -114,8 +136,13 @@ export class ListRows {
    * the answer with every waiting delta after its version applied, or the rows already held when
    * this answer is older than them (two reads crossing).
    */
-  snapshot(rows: SessionSummary[], at: ListVersion | null, scope: ListScope = "all"): SessionSummary[] {
+  snapshot(rows: SessionSummary[], at: ListVersion | null, scope: ListScope = "all", saved = false): SessionSummary[] {
     this.inFlight = Math.max(0, this.inFlight - 1);
+    // A checked answer ends the provisional rows; a saved one crossing it doesn't bring them back.
+    if (!saved) this.saved = false;
+    else if (!this.rows || this.epochMoved) this.saved = true;
+    this.epochMoved = false;
+    if (at) this.readEpoch = at.epoch;
     if (at && this.at && this.rows && at.epoch === this.at.epoch && at.version < this.at.version) {
       // An older read crossing a newer one: the newer state stands. One that read every row while the
       // open scope is held still owes those rows: read again.
@@ -154,6 +181,7 @@ export class ListRows {
       if (msg.type === "rows_hello") {
         this.mode = "rows";
         this.hello = { epoch: msg.epoch, version: msg.version };
+        if (this.readEpoch !== null && msg.epoch !== this.readEpoch) this.epochMoved = true;
         // Held rows at another version or epoch can't be continued: re-read (a reconnect always
         // lands here, as does a first open whose read raced the socket).
         if (!this.inFlight && !(this.at && this.at.epoch === msg.epoch && this.at.version === msg.version)) {
@@ -203,6 +231,8 @@ export class ListRows {
       return true;
     }
     if (msg.type === "rows_check") {
+      // The server checked its list: what differed from the saved rows came before it.
+      this.saved = false;
       if (this.inFlight || !this.at || !this.rows || msg.epoch !== this.at.epoch) return true;
       const open = this.scope === "open";
       // A server that sends no open digest can't check a scoped list: nothing to compare.

@@ -107,7 +107,7 @@ import type {
 import type { MeshFrontDoor, MeshLocalSettings } from "../../shared/mesh-local";
 import { REACH_PATH, type LinkReachAnswer, type LinkReachBody } from "../../shared/link-reach";
 import { WIRE_PARAM, type ClaudeCatalogInfo, type ChatProfileState, type ProfileSwitchResult, type ShellOutputPage, type ModelCheckStatus, type ProviderKeyRow, type ProviderKeysInfo, type ProviderKeyWrite } from "../../shared/protocol";
-import { ARCHIVED_COUNT_HEADER, ARCHIVED_GLANCE_HEADER, LIST_VERSION_HEADER, parseListVersion } from "./summary-diff";
+import { ARCHIVED_COUNT_HEADER, ARCHIVED_GLANCE_HEADER, LIST_SAVED_HEADER, LIST_SAVED_QUERY, LIST_VERSION_HEADER, parseListVersion } from "./summary-diff";
 import { withLabels } from "./labels-ask";
 import type { ShellDraftMode } from "./draft-save";
 import type { LanPairingAdd, LanRelayPut, LanStatus } from "../../shared/mesh-lan";
@@ -266,6 +266,9 @@ export interface SessionListRead {
   scope: "open" | "all";
   /** This page already holds a list: the server may answer from the list it holds. */
   again: boolean;
+  /** The window's first read: right after a start the server may answer from its saved copy
+      (`saved=1`; never sent with `again`). */
+  saved?: boolean;
   signal: AbortSignal;
   /** Called on the headers and on each chunk of the body, with the bytes received so far. */
   progress(bytes: number): void;
@@ -279,6 +282,8 @@ export interface SessionListAnswer {
   at: { epoch: string; version: number } | null;
   heldBack: number | null;
   glance: [number, number] | null;
+  /** Answered from the server's saved copy (`X-Sova-List-Saved`): its first check comes on the feed. */
+  saved: boolean;
 }
 
 /** GET /api/sessions for App's list, read chunk by chunk so a slow link's progress shows (a hung
@@ -288,6 +293,7 @@ export async function readSessionList(r: SessionListRead): Promise<SessionListAn
   const q = new URLSearchParams();
   if (r.scope === "open") q.set("scope", "open");
   if (r.again) q.set("again", "1");
+  else if (r.saved) q.set(LIST_SAVED_QUERY, "1");
   const qs = q.toString();
   const url = withLabels("/api/sessions");
   let res: Response;
@@ -336,7 +342,8 @@ export async function readSessionList(r: SessionListRead): Promise<SessionListAn
   const heldBack = r.scope === "open" && held !== null && /^\d+$/.test(held) ? Number(held) : null;
   const g = heldBack === null ? null : /^(\d+),(\d+)$/.exec(res.headers.get(ARCHIVED_GLANCE_HEADER) ?? "");
   const glance: [number, number] | null = g ? [Number(g[1]), Number(g[2])] : null;
-  return { rows, at: parseListVersion(res.headers.get(LIST_VERSION_HEADER)), heldBack, glance };
+  const saved = res.headers.get(LIST_SAVED_HEADER) === "1";
+  return { rows, at: parseListVersion(res.headers.get(LIST_VERSION_HEADER)), heldBack, glance, saved };
 }
 /** The sessions folder and home folder of this host, or of the peer `host`. */
 export const sessionsDir = (host?: string | null) => request<SessionsDirInfo>(hostUrl(host, "/api/sessions/dir"));

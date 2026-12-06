@@ -2,7 +2,6 @@
 // and worker with the Web capability (§ web search). Harness-neutral ToolSpecs; who gets them is
 // server/web/offered.ts and the serving code's. Short descriptions; `help` returns the full guide.
 import type { ToolResult, ToolSpec } from "../../shared/harness";
-import { claudeLoginEnv } from "../claude-accounts";
 import { callDeadline, DeadlineError, subDeadline } from "./deadline";
 import { depthAnswer, type DepthDeps } from "./depth";
 import { BusyError, exaSearch, RateLimitedError, type SearchHit } from "./exa";
@@ -99,7 +98,7 @@ function defaultDeps(): WebDeps {
     local: () => (look().ok ? look().s : null),
     localDown: () => (look().on && !look().ok ? "is switched on but isn't running (see Settings → Search)" : null),
     which: helperPath,
-    depth: { claude: { env: claudeLoginEnv } },
+    depth: {},
     cache: sharedCache,
     searchMs: SEARCH_MS,
     readMs: READ_MS,

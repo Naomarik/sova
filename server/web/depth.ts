@@ -7,6 +7,9 @@ import { claudeRun, type Fail, type LlmProviderDeps } from "../decide-llm";
 import { DecisionError, failureMessage } from "../decide";
 import { fixedSettingsJson } from "../../pi-config/extensions/claude-code/fixed-settings.ts";
 import { withUsageContext } from "../../pi-config/extensions/llm-inflight/attribution.ts";
+import { ClaudeLogins, type ClaudeAccountFailure, type ClaudeLoginChoice } from "../../pi-config/extensions/claude-code/accounts.ts";
+import { classifyClaudeFailure } from "../../pi-config/extensions/claude-code/transport.ts";
+import { agentRoot } from "../state-root";
 import { abortError } from "./deadline";
 
 export const CLAUDE_DEPTH_MODEL = "sonnet";
@@ -34,8 +37,20 @@ export interface OpenAiAuth {
   accountId?: string;
 }
 
+/** This host's Claude logins, as a chat child gets them: a login to start on (borrowed from the pool when
+    none is held here), and the next one after a limit or sign-in failure. */
+export interface DepthLogins {
+  acquire(): Promise<ClaudeLoginChoice>;
+  failover(from: ClaudeLoginChoice, failure: ClaudeAccountFailure): Promise<ClaudeLoginChoice | undefined>;
+}
+
+/** The most logins one researched answer tries before it goes to OpenAI. */
+export const CLAUDE_LOGIN_TRIES = 3;
+
 export interface DepthDeps {
   claude?: LlmProviderDeps;
+  /** Default: this host's (ClaudeLogins on the server's agent dir). */
+  logins?: DepthLogins;
   /** The openai-codex login and the model to ask, or null when there is none. */
   openaiAuth?: () => Promise<OpenAiAuth | null>;
   fetch?: typeof fetch;
@@ -74,11 +89,48 @@ export function claudeAnswerText(stdout: string): string {
   return env.result.trim();
 }
 
+function hostLogins(): DepthLogins {
+  const logins = new ClaudeLogins({ agentDir: agentRoot() });
+  return { acquire: () => logins.acquire(), failover: (from, failure) => logins.failoverAsync(from, failure) };
+}
+
+/** The CLI's envelope's login failure (a limit, a sign-in), or undefined. Pure. */
+export function loginFailureOf(stdout: string): ClaudeAccountFailure | undefined {
+  try {
+    const env = JSON.parse(stdout) as Record<string, unknown>;
+    return classifyClaudeFailure([{ type: "result", ...env }]);
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The Claude helper on this host's logins, as chat children run: the login acquire() gives, and on a
+ * limit or sign-in failure the next one failover() gives (recorded, so chats skip it too), up to
+ * CLAUDE_LOGIN_TRIES logins, all within `ms`.
+ */
 async function askClaude(question: string, signal: AbortSignal, ms: number, deps: DepthDeps): Promise<string> {
   const fail: Fail = (failure, message) => new DecisionError(failure, message);
-  const run = () => claudeRun(depthClaudeArgs(), question, deps.claude ?? {}, ms, fail, signal, { systemPrompt: DEPTH_SYSTEM_PROMPT });
-  const stdout = await withUsageContext({ owner: deps.owner ?? null, ...(deps.cwd ? { cwd: deps.cwd } : {}), purpose: "web-search", kind: "oneshot" }, run);
-  return claudeAnswerText(stdout);
+  const logins = deps.logins ?? hostLogins();
+  const end = Date.now() + ms;
+  let login = await logins.acquire();
+  const tried = new Set<string>();
+  for (;;) {
+    tried.add(login.id);
+    const on = login;
+    const claude: LlmProviderDeps = { ...deps.claude, env: () => ({ ...(deps.claude?.env?.() ?? {}), ...on.env }) };
+    const run = () => claudeRun(depthClaudeArgs(), question, claude, Math.max(1, end - Date.now()), fail, signal, { systemPrompt: DEPTH_SYSTEM_PROMPT });
+    const stdout = await withUsageContext({ owner: deps.owner ?? null, ...(deps.cwd ? { cwd: deps.cwd } : {}), purpose: "web-search", kind: "oneshot" }, run);
+    try {
+      return claudeAnswerText(stdout);
+    } catch (err) {
+      const failure = loginFailureOf(stdout);
+      if (!failure || tried.size >= CLAUDE_LOGIN_TRIES || end - Date.now() < 3_000 || signal.aborted) throw err;
+      const next = await logins.failover(on, failure);
+      if (!next || tried.has(next.id)) throw err;
+      login = next;
+    }
+  }
 }
 
 /** The JWT's ChatGPT account id, or undefined. Pure. */

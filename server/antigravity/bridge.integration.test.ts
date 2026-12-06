@@ -1,0 +1,161 @@
+// A chat's link to agy (AgyBridge) against the stand-in agy (scripts/fake-agy.mjs), for the lines Google's terms draw
+// and only a running program can show:
+// - Sova says who it is (clientInfo "sova"), and every reply is one run of agy's own loop: one session/prompt per
+//   user turn, a tool result leaves Sova only as the answer to agy's tools/call, never as a new prompt.
+// - No retry and no replay: after agy dies mid-reply, a request that would continue the broken reply (the same input
+//   again, tool results no live turn waits for, a partial assistant message) is refused without starting agy or
+//   prompting it; the next new message picks the SAME agy conversation back up and sends only that message.
+// - After a restart the same conversation is reopened and the chat's model and thinking level set again.
+// - Built-ins: when Sova's agent did not take, the chat refuses to start (no prompt is ever sent).
+import { scratchAgentDir, dropScratchAgentDir } from "../testing/scratch-agent-dir";
+import { after, afterEach, test } from "node:test";
+import assert from "node:assert/strict";
+import { join } from "node:path";
+import { AgyBridge, AgyRefusal, type AgyEvent, type AgyMessage, type AgyTurnRequest, REFUSE } from "./bridge";
+import { fakeAgyEvents, type FakeAgyEvent } from "./fake-agy.test.helper";
+
+const bridges: AgyBridge[] = [];
+afterEach(async () => {
+  await Promise.all(bridges.splice(0).map((b) => b.dispose()));
+  delete process.env.FAKE_AGY_IGNORE_AGENT;
+  delete process.env.FAKE_AGY_SIGNED_OUT;
+});
+after(() => dropScratchAgentDir());
+
+const TOOLS = [{ name: "sova_echo", description: "Echo its text.", inputSchema: { type: "object", properties: { text: { type: "string" } } } }];
+let n = 0;
+/** A fresh chat: its own pi session id and its own record of what agy was started with and sent. */
+function chat() {
+  const id = `chat-${++n}`;
+  const record = join(scratchAgentDir, `${id}.jsonl`);
+  process.env.FAKE_AGY_RECORD = record;
+  const open = () => {
+    const b = new AgyBridge(id, { agentCheckMs: 2_000, cancelMs: 2_000, toolGraceMs: 20 });
+    bridges.push(b);
+    return b;
+  };
+  return { id, record, open, events: (kind?: FakeAgyEvent["kind"], method?: string) => fakeAgyEvents(record).filter((e) => (!kind || e.kind === kind) && (!method || e.method === method)) };
+}
+
+const req = (messages: AgyMessage[], over: Partial<AgyTurnRequest> = {}): AgyTurnRequest => ({ model: "gemini-4-hydrogen", effort: "low", systemPrompt: "You are Sova's test chat.", tools: TOOLS, messages, ...over });
+
+/** One pi message's worth of the turn: every event until its done or error; a refusal is returned, not thrown. */
+async function run(b: AgyBridge, r: AgyTurnRequest): Promise<AgyEvent[] | AgyRefusal> {
+  const out: AgyEvent[] = [];
+  try {
+    for await (const ev of b.runTurn(r)) out.push(ev);
+  } catch (e) {
+    if (e instanceof AgyRefusal) return e;
+    throw e;
+  }
+  return out;
+}
+const text = (evs: AgyEvent[] | AgyRefusal) => (Array.isArray(evs) ? evs.filter((e) => e.type === "text").map((e) => (e as { delta: string }).delta).join("") : "");
+const last = (evs: AgyEvent[] | AgyRefusal) => (Array.isArray(evs) ? evs[evs.length - 1] : evs);
+const user = (t: string): AgyMessage => ({ role: "user", content: t });
+const promptText = (e: FakeAgyEvent) => ((e.params?.prompt as { type: string; text?: string }[]) ?? []).map((b) => b.text ?? "").join("\n");
+
+test("Sova names itself, and a tool result goes back only as the answer to agy's call, inside the same prompt", async () => {
+  const c = chat();
+  const b = c.open();
+  const first = user(`look [fake-tool sova_echo {"text":"ping"}]`);
+  const r1 = await run(b, req([first]));
+  const call = (r1 as AgyEvent[]).find((e) => e.type === "toolCall") as Extract<AgyEvent, { type: "toolCall" }>;
+  assert.deepEqual([call?.name, call?.arguments], ["sova_echo", { text: "ping" }]);
+  assert.deepEqual(last(r1), { type: "done", stopReason: "toolUse" });
+  const r2 = await run(b, req([first, { role: "assistant", content: [{ type: "toolCall", id: call.id, name: call.name, arguments: call.arguments }] }, { role: "toolResult", toolCallId: call.id, content: [{ type: "text", text: "PONG-7" }] }]));
+  assert.match(text(r2), /Fake tool result: PONG-7/);
+  assert.equal((last(r2) as { stopReason?: string }).stopReason, "stop");
+
+  const init = c.events("request", "initialize");
+  assert.equal(init.length, 1);
+  assert.deepEqual((init[0]!.params as { clientInfo: unknown }).clientInfo, { name: "sova", title: "Sova", version: "1" });
+  const prompts = c.events("request", "session/prompt");
+  assert.equal(prompts.length, 1, "one prompt for the whole reply");
+  assert.ok(!prompts.some((p) => promptText(p).includes("PONG-7")), "the tool result never rode a prompt");
+  assert.equal(c.events("start").length, 1);
+});
+
+test("after agy dies mid-reply nothing is retried or replayed; the next message reopens the same conversation with only itself", async () => {
+  for (const crash of ["[fake-crash]", `[fake-tool sova_echo {"text":"a"}] [fake-crash-after-tool]`]) {
+    const c = chat();
+    const b = c.open();
+    const first = user(`work ${crash}`);
+    let history: AgyMessage[] = [first];
+    let r = await run(b, req(history));
+    const call = Array.isArray(r) ? (r.find((e) => e.type === "toolCall") as Extract<AgyEvent, { type: "toolCall" }> | undefined) : undefined;
+    if (call) {
+      history = [first, { role: "assistant", content: [{ type: "toolCall", id: call.id, name: call.name, arguments: call.arguments }] }, { role: "toolResult", toolCallId: call.id, content: [{ type: "text", text: "done" }] }];
+      r = await run(b, req(history));
+    }
+    assert.equal((last(r) as AgyEvent | undefined)?.type, "error", `${crash}: the reply ends with its error`);
+    assert.match((last(r) as { message: string }).message, /stopped in the middle of the reply.*doesn't retry/);
+    const agySession = (c.events("request", "session/prompt")[0]!.params as { sessionId: string }).sessionId;
+    const partial: AgyMessage = { role: "assistant", content: [{ type: "text", text: "Fake agy (gemini-4-hydrogen, low): " }], stopReason: "error" };
+
+    // Every shape a retry or a continuation could take, each in its own pi request: refused, and agy is neither
+    // started again nor prompted.
+    const attempts: Array<[string, AgyMessage[]]> = [
+      ["the same request again", history],
+      ["the broken reply's partial text last", [...history, partial]],
+      ...(call ? ([["the tool results again, after the partial", [...history, partial, history[2]!]]] as Array<[string, AgyMessage[]]>) : []),
+    ];
+    for (const [what, messages] of attempts) {
+      const refused = await run(b, req(messages));
+      assert.ok(refused instanceof AgyRefusal, `${crash}: ${what} was sent`);
+    }
+    assert.equal(c.events("start").length, 1, `${crash}: agy was started again for a retry`);
+    assert.equal(c.events("request", "session/prompt").length, 1, `${crash}: a retry reached agy`);
+
+    // The user's next message: the same agy conversation, reopened, with only the new text.
+    const next = user("carry on please");
+    const r3 = await run(b, req([...history, partial, next]));
+    assert.match(text(r3), /Answer to: carry on please/, `${crash}: ${JSON.stringify(r3 instanceof Error ? r3.message : r3)} ${JSON.stringify(fakeAgyEvents(c.record).map((e) => [e.pid, e.kind, e.method ?? e.why ?? ""]))}`);
+    assert.equal(c.events("start").length, 2);
+    const reopened = c.events("request").filter((e) => e.method === "session/load" || e.method === "session/resume");
+    assert.deepEqual(reopened.map((e) => (e.params as { sessionId: string }).sessionId), [agySession], `${crash}: the same conversation`);
+    assert.equal(c.events("request", "session/new").length, 1, `${crash}: no fresh conversation seeded with history`);
+    const prompts = c.events("request", "session/prompt");
+    assert.equal(prompts.length, 2);
+    assert.equal(promptText(prompts[1]!), "carry on please", `${crash}: only the new message`);
+  }
+});
+
+test("a restart reopens the same agy conversation and sets the chat's model and thinking level again", async () => {
+  const c = chat();
+  const first = user("remember PLUM-42");
+  const r1 = await run(c.open(), req([first]));
+  assert.match(text(r1), /\(gemini-4-hydrogen, low\)/);
+  await Promise.all(bridges.splice(0).map((b) => b.dispose()));
+  // A new process: a new bridge on the same pi session (the record on disk is all it has).
+  const r2 = await run(c.open(), req([first, { role: "assistant", content: [{ type: "text", text: text(r1) }] }, user("what was it?")]));
+  assert.match(text(r2), /\(gemini-4-hydrogen, low\).*Answer to: what was it\?/, "agy's defaults were not left in place");
+  const after = fakeAgyEvents(c.record).filter((e) => e.kind === "request" && e.pid === c.events("start")[1]!.pid).map((e) => e.method);
+  assert.deepEqual(after.filter((m) => m !== "initialize"), ["session/load", "session/set_config_option", "session/set_config_option", "session/prompt"]);
+  assert.equal(c.events("request", "session/new").length, 1);
+});
+
+test("a chat refuses to start when Sova's agent did not take, when agy is signed out, or when asked for a one-off answer", async () => {
+  process.env.FAKE_AGY_IGNORE_AGENT = "1";
+  const a = chat();
+  assert.equal((await run(a.open(), req([user("hi")])) as Error).message, REFUSE.agentMissing);
+  delete process.env.FAKE_AGY_IGNORE_AGENT;
+
+  process.env.FAKE_AGY_SIGNED_OUT = "1";
+  const s = chat();
+  assert.equal((await run(s.open(), req([user("hi")])) as Error).message, REFUSE.signedOut);
+  delete process.env.FAKE_AGY_SIGNED_OUT;
+
+  const o = chat();
+  assert.equal((await run(o.open(), req([user("summarise this")], { tools: [] })) as Error).message, REFUSE.oneShot);
+  assert.equal(o.events("start").length, 0, "a one-off request never starts agy");
+
+  for (const x of [a, s]) assert.equal(x.events("request", "session/prompt").length, 0, "no prompt was sent");
+});
+
+test("a chat that began on another model can't move onto Antigravity (that would replay its history)", async () => {
+  const c = chat();
+  const refused = await run(c.open(), req([user("hi"), { role: "assistant", content: [{ type: "text", text: "hello from claude" }] }, user("now on agy")]));
+  assert.equal((refused as Error).message, REFUSE.joined);
+  assert.equal(c.events("request", "session/prompt").length, 0);
+});

@@ -113,6 +113,9 @@ test("the body is validated strictly", () => {
     { primary: { backend: "pi", model: "a/b", timeoutMs: 5 }, fallback: null }, // not settable here
     { primary: { backend: "pi", model: "a/b" }, fallback: { backend: "pi" } },
     { primary: { backend: "pi", model: "a/b" }, fallback: { backend: "pi", model: "a/b" } }, // same as primary
+    // No background job on an Antigravity model (summary lines, outlines), in either slot.
+    { primary: { backend: "pi", model: "antigravity-cli/gemini-4-neon" }, fallback: null },
+    { primary: { backend: "pi", model: "a/b" }, fallback: { backend: "pi", model: "antigravity-cli/gemini-4-neon" } },
   ]) {
     assert.ok("error" in parseSummarizerSettings(body), JSON.stringify(body));
   }

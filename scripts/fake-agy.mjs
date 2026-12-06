@@ -29,6 +29,8 @@
 //       [fake-crash-after-tool]            exits 1 right after the turn's first tool result arrives
 //       [fake-slow <ms>]                   streams a first chunk, then waits <ms> before finishing (Stop/steer target)
 //       [fake-limit]                       fails the prompt with a quota error naming a reset time
+//       [fake-overloaded]                  streams a first chunk, then fails the prompt with a 503 "overloaded" error
+//                                          (one pi classes as worth an automatic retry)
 //       [fake-fill]                        reports the context as full (usage_update used = size)
 //     A second session/prompt during a turn is a steer: the first request answers end_turn at once and the second
 //     owns the rest of the turn. Answers name the model: "Fake agy (<model>, <thinking>): …".
@@ -300,7 +302,7 @@ const sleep = (ms, signal) => new Promise((resolve) => {
 /** Directives in the prompt's text, in order. */
 function directives(text) {
   const out = [];
-  const re = /\[fake-(tool|builtin|crash-after-tool|crash|slow|limit|fill|parallel)(?:\s+([^\s\]]+))?(?:\s+(\{.*?\}))?\]/g;
+  const re = /\[fake-(tool|builtin|crash-after-tool|crash|slow|limit|fill|parallel|overloaded)(?:\s+([^\s\]]+))?(?:\s+(\{.*?\}))?\]/g;
   for (let m; (m = re.exec(text));) out.push({ kind: m[1], name: m[2], json: m[3] });
   return out;
 }
@@ -410,6 +412,7 @@ async function runTurn(s, turn, text) {
     if (d.kind === "slow") await sleep(Number(d.name) || 1000, turn.abort.signal);
     if (d.kind === "limit") throw rpcError(-32603, "RESOURCE_EXHAUSTED: You have reached the quota for Gemini Models. It resets at 2026-12-08T18:53:39Z.");
     if (d.kind === "fill") s.used = CONTEXT_SIZE;
+    if (d.kind === "overloaded") throw rpcError(-32603, "503 Service Unavailable: the model is overloaded. Please try again later.");
     if (d.kind === "tool" || d.kind === "builtin") {
       const result = await callTool(s, turn, d);
       if (turn.abort.signal.aborted) return;

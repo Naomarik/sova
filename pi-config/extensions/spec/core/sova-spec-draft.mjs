@@ -1009,6 +1009,13 @@ async function statusOut(root, a) {
 }
 async function cmdStatus(root, o) {
   const s = await statusOut(root, await analyze(root, o.name));
+  // Landed by Sova's merge queue and unchanged since (landedAsIs, as `drafts` reads it): every id is current where it
+  // landed, whatever this folder's own spec says.
+  const landedAt = await landedAsIs(root, o.name, (await loadDraft(root, o.name)).d);
+  if (landedAt) {
+    for (const i of s.ids) i.current = "already-current";
+    s.landed = { target: typeof landedAt.target === "string" ? landedAt.target : null, commit: landedAt.commit };
+  }
   const conflicts = s.ids.filter((i) => i.current === "conflict").length + s.files.filter((f) => f.merge === "conflict").length;
   return { exit: conflicts || s.proposedGraph.exit === 2 ? 1 : 0, ...s };
 }

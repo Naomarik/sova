@@ -334,7 +334,7 @@ for (const layout of [1, 2]) {
     assert.deepEqual(pendingOf(root, "feat"), []);
   });
 
-  test(`${L} drafts: a draft the merge queue landed (its receipt in the worktree's store or draft.json), unchanged since, reads promoted; edited, pending again`, () => {
+  test(`${L} drafts and status: a draft the merge queue landed (its receipt in the worktree's store or draft.json), unchanged since, reads promoted; edited, pending again`, () => {
     const { root } = project(layout, ["feat", "loose"]);
     const id = featureDraft(root, layout, "feat");
     featureDraft(root, layout, "loose");
@@ -353,8 +353,13 @@ for (const layout of [1, 2]) {
       assert.deepEqual([row.state, row.pending, row.official], ["promoted", [], true], `${name}: ${JSON.stringify(row)}`);
       assert.ok(row.reasons.some((r) => r.startsWith("landed on main at aaaaaaaaaaaa")), JSON.stringify(row.reasons));
     }
+    const st = run(root, "status", "feat");
+    assert.deepEqual([st.ids.map((i) => i.current), st.landed], [["already-current"], { target: "main", commit: "a".repeat(40) }], "status reads it as drafts does");
     put(join(root, D("feat")), `claims/${areaPathOf(id)}.md`, `# ${id}\n\nThe feat feature now does two things.\n`);
     assert.deepEqual(stateOf("feat").pending, [id], "edited after landing: pending again");
+    assert.deepEqual([run(root, "status", "feat").ids.map((i) => i.current), run(root, "status", "feat").landed], [["pending"], undefined]);
+    assert.notEqual(run(root, "prune", "--official", "--write").exit, 2);
+    assert.ok(existsSync(join(root, D("loose"))) && existsSync(join(root, D("feat"))), "prune --official never deletes a draft only a receipt calls landed");
   });
 
   test(`${L} --draft NAME lands only the named drafts: another draft, even one that doesn't fit, is neither read nor written`, () => {

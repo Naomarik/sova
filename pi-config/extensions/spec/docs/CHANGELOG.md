@@ -1299,9 +1299,10 @@ Numbers: on a copy of 70 real worktrees with drafts, the same 70 answers; every 
     landing; a real change on current still refuses. Every reader of a draft's promotions (`analyze`, `status`,
     `drafts`, `prune --official`) also takes those kept in the worktree's receipt store
     (`<git-dir>/sova/landed-drafts.json`, written by Sova's merge queue and the worktree tool's merge for a draft whose
-    draft.json Git tracks). `drafts` reads a draft the merge queue landed (its `landed` receipt, in the store or
+    draft.json Git tracks). `drafts` and `status` read a draft the merge queue landed (its `landed` receipt, in the store or
     draft.json) whose hash is still the draft's own as promoted, never pending: the branch folder's own spec never
-    got that landing's docs commit. Usage line and header updated.
+    got that landing's docs commit (`status`: each id `already-current`, and `landed {target, commit}`); `prune
+    --official` stays as it was and never deletes on a receipt alone. Usage line and header updated.
   - `worktrees/own-drafts.ts` (new): the one rule of a branch's own drafts (`ownDrafts`) and of a draft-only
     conflict (`draftsOnly`, `nonDraftConflicts`), shared with Sova's merge queue; a draft the target already tracks
     is never the branch's, edited or not. `worktrees/spec.ts` `landDocs` lands only the branch's own drafts, keeps

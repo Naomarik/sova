@@ -755,7 +755,7 @@ function storedPromotions(top) {
   if (r.status === 0) {
     try {
       const j = JSON.parse(readFileSync(join(r.out.trim(), "sova", "landed-drafts.json"), "utf8"));
-      if (obj(j?.drafts)) for (const [n, v] of Object.entries(j.drafts)) if (Array.isArray(v?.promotions)) out.set(n, v.promotions);
+      if (obj(j?.drafts)) for (const [n, v] of Object.entries(j.drafts)) if (obj(v)) out.set(n, v);
     } catch { /* no store */ }
   }
   storeCache.set(top, out);
@@ -764,12 +764,21 @@ function storedPromotions(top) {
 // A draft's parsed draft.json with the store's promotions for it after its own. `draftDir`: <root>/.sova/spec/drafts/NAME.
 function withStored(draftDir, d) {
   if (!obj(d) || !existsSync(draftDir)) return d;
-  const more = storedPromotions(resolve(draftDir, "..", "..", "..", "..")).get(basename(draftDir)) ?? [];
+  const kept = storedPromotions(resolve(draftDir, "..", "..", "..", "..")).get(basename(draftDir));
+  const more = Array.isArray(kept?.promotions) ? kept.promotions : [];
   const had = Array.isArray(d.promotions) ? d.promotions : [], seen = new Set(had.map((x) => JSON.stringify(x)));
   const add = more.filter((x) => !seen.has(JSON.stringify(x)));
   return add.length ? { ...d, promotions: [...had, ...add] } : d;
 }
 const STORED_IO = { json: (dir, read) => withStored(dir, read(dir)) };
+// The landing a draft went out with, as Sova's merge queue records it (`landed` {commit, target, hash, …}: the store's
+// first, else draft.json's own), when it still holds: its hash is the draft's own spec hash now (draftsHashOf), so
+// the draft is unchanged since. The branch folder's own spec never got that landing's docs commit. → receipt | null
+async function landedAsIs(root, name, d) {
+  const kept = storedPromotions(root).get(name)?.landed, l = obj(kept) ? kept : obj(d?.landed) ? d.landed : null;
+  if (!l || typeof l.hash !== "string" || typeof l.commit !== "string") return null;
+  return (await draftsHashOf(root, [name]))?.hash === l.hash ? l : null;
+}
 async function analyze(root, name, readPolicy) {
   const draft = await loadDraft(root, name);
   const { d, rel, base } = draft;
@@ -2074,6 +2083,9 @@ async function draftReport(root, name, now, days, tip, branch) {
   const promoted = new Set(withStored(join(root, draftRel(name)), a.d).promotions.flatMap((p) => p.ids ?? []));
   // The one verdict (official.mjs), `official`, is what a reader that holds a branch reads; the lists sort its ids.
   const off = draftOfficial(join(root, SPEC), join(root, draftRel(name)), join(root, DRAFTS), STORED_IO) ?? { official: false, notOfficial: [] };
+  // Landed by Sova's merge queue and unchanged since: official where it landed, whatever this folder's own spec says.
+  const landedAt = await landedAsIs(root, name, a.d);
+  if (landedAt) Object.assign(off, { official: true, notOfficial: [] });
   const not = new Set(off.notOfficial), ids = (f) => s.ids.filter(f).map((i) => i.id);
   const pending = ids((i) => not.has(i.id) && i.current !== "conflict");
   const conflict = ids((i) => not.has(i.id) && i.current === "conflict" && !promoted.has(i.id));
@@ -2101,6 +2113,7 @@ async function draftReport(root, name, now, days, tip, branch) {
   const state = pending.length ? (landed ? "landed" : old ? "old" : "active")
     : conflict.length ? "superseded" : !off.official && !promotedConflict.length ? "active" : current.length ? "promoted" : old ? "empty" : "active";
   if (!off.official && !off.notOfficial.length) reasons.push("not official yet: a manifest key or lines outside any §");
+  if (landedAt) reasons.push(`landed on ${typeof landedAt.target === "string" ? landedAt.target : "its target"} at ${landedAt.commit.slice(0, 12)}, unchanged since`);
   if (state === "landed") {
     reasons.push(`pending: ${pending.join(", ")}`);
     const stale = s.ids.filter((i) => pending.includes(i.id) && i.evidence.state !== "valid").map((i) => `${i.id} (${i.evidence.state})`);

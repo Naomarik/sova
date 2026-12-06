@@ -334,6 +334,29 @@ for (const layout of [1, 2]) {
     assert.deepEqual(pendingOf(root, "feat"), []);
   });
 
+  test(`${L} drafts: a draft the merge queue landed (its receipt in the worktree's store or draft.json), unchanged since, reads promoted; edited, pending again`, () => {
+    const { root } = project(layout, ["feat", "loose"]);
+    const id = featureDraft(root, layout, "feat");
+    featureDraft(root, layout, "loose");
+    git(root, "add", "-A"); git(root, "commit", "-q", "--allow-empty", "-m", "code");
+    const stateOf = (name) => run(root, "drafts").drafts.find((x) => x.name === name);
+    assert.deepEqual(stateOf("feat").pending, [id], "the branch folder's own spec never got the landing's docs");
+    const hashOf = (name) => land(root, "HEAD", "--draft", name).draftsHash;
+    const receipt = (name) => ({ commit: "a".repeat(40), target: "main", hash: hashOf(name), at: "2026-12-06T00:00:00Z", by: "merge-queue mr_1" });
+    const store = join(git(root, "rev-parse", "--absolute-git-dir"), "sova", "landed-drafts.json");
+    mkdirSync(dirname(store), { recursive: true });
+    writeFileSync(store, JSON.stringify({ drafts: { feat: { landed: receipt("feat") } } }));
+    const dj = draftJson(root, "loose");
+    writeFileSync(join(root, ".sova/spec/drafts/loose/draft.json"), JSON.stringify({ ...dj, landed: receipt("loose") }, null, 2) + "\n");
+    for (const name of ["feat", "loose"]) {
+      const row = stateOf(name);
+      assert.deepEqual([row.state, row.pending, row.official], ["promoted", [], true], `${name}: ${JSON.stringify(row)}`);
+      assert.ok(row.reasons.some((r) => r.startsWith("landed on main at aaaaaaaaaaaa")), JSON.stringify(row.reasons));
+    }
+    put(join(root, D("feat")), `claims/${areaPathOf(id)}.md`, `# ${id}\n\nThe feat feature now does two things.\n`);
+    assert.deepEqual(stateOf("feat").pending, [id], "edited after landing: pending again");
+  });
+
   test(`${L} --draft NAME lands only the named drafts: another draft, even one that doesn't fit, is neither read nor written`, () => {
     const { root } = project(layout, ["own", "old"]);
     const own = featureDraft(root, layout, "own");

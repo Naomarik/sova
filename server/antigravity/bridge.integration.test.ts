@@ -219,14 +219,26 @@ test("Stop sends agy one session/cancel", async () => {
   assert.equal(fakeAgyEvents(c.record).filter((e) => e.kind === "request" && e.method === "session/cancel").length, 1, "one cancel per Stop");
 });
 
-test("a model reply that quotes an error line like agy's stays a normal reply: more follows it, or the model used tokens", async () => {
+test("a model reply that quotes an error line like agy's stays a normal reply: more follows it, or it is the whole reply and the model used tokens", async () => {
   for (const [directive, line] of [
     [`[fake-chunk x {"text": "⚠ INTERNAL (code 500): quoted from the log."}]`, "⚠ INTERNAL (code 500): quoted from the log."],
-    [`[fake-last-chunk x {"text": "⚠ RESOURCE_EXHAUSTED (code 429): the line the user asked about."}]`, "⚠ RESOURCE_EXHAUSTED (code 429): the line the user asked about."],
+    [`[fake-only-chunk x {"text": "⚠ RESOURCE_EXHAUSTED (code 429): the line the user asked about."}]`, "⚠ RESOURCE_EXHAUSTED (code 429): the line the user asked about."],
   ] as const) {
     const c = chat();
     const r = await run(c.open(), req([user(`explain ${directive}`)]));
     assert.equal((last(r) as { stopReason?: string }).stopReason, "stop", `${directive}: ${JSON.stringify(r)}`);
     assert.ok(text(r).includes(line), `${directive}: the line is the model's own text: ${text(r)}`);
   }
+});
+
+test("the model's level is set with one set_config_option when only the level changes", async () => {
+  const c = chat();
+  const b = c.open();
+  const first = user("one");
+  const r1 = await run(b, req([first]));
+  assert.equal((last(r1) as { stopReason?: string }).stopReason, "stop");
+  const before = c.events("request", "session/set_config_option").length;
+  await run(b, req([first, { role: "assistant", content: [{ type: "text", text: text(r1) }] }, user("two")], { effort: "high" }));
+  const sets = c.events("request", "session/set_config_option").slice(before).map((e) => (e.params as { configId: string }).configId);
+  assert.deepEqual(sets, ["thought_level"], "only the level, once");
 });

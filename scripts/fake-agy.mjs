@@ -34,10 +34,12 @@
 //       [fake-429]                         agy giving up on Google's 429 after its own retries: nothing for
 //                                          FAKE_AGY_429_MS (default 50), then the error as plain reply text
 //                                          ("⚠ RESOURCE_EXHAUSTED (code 429): …"), end_turn with zero usage
-//       [fake-429-mid]                     the same after a first sentence of reply (an error mid-reply)
+//       [fake-429-mid]                     the same after a first sentence of reply (an error mid-reply); usage counts
+//                                          that first step's tokens, as a give-up on a turn's later step would
 //       [fake-executor-error <CODE>]       the same shape with "⚠ <CODE> (code 500): …"
 //       [fake-chunk x {"text": "…"}]     one text chunk of exactly that text, in the reply's normal flow
 //       [fake-last-chunk x {"text": "…"}] the same as the reply's very last chunk (a normal reply, tokens used)
+//       [fake-only-chunk x {"text": "…"}] a reply that is only that one chunk, tokens used
 //       [fake-fill]                        reports the context as full (usage_update used = size)
 //     A second session/prompt during a turn is a steer: the first request answers end_turn at once and the second
 //     owns the rest of the turn. Answers name the model: "Fake agy (<model>, <thinking>): …".
@@ -311,7 +313,7 @@ const sleep = (ms, signal) => new Promise((resolve) => {
 /** Directives in the prompt's text, in order. */
 function directives(text) {
   const out = [];
-  const re = /\[fake-(tool|builtin|crash-after-tool|crash|slow|limit|fill|parallel|overloaded|429-mid|429|executor-error|last-chunk|chunk)(?:\s+([^\s\]]+))?(?:\s+(\{.*?\}))?\]/g;
+  const re = /\[fake-(tool|builtin|crash-after-tool|crash|slow|limit|fill|parallel|overloaded|429-mid|429|executor-error|last-chunk|only-chunk|chunk)(?:\s+([^\s\]]+))?(?:\s+(\{.*?\}))?\]/g;
   for (let m; (m = re.exec(text));) out.push({ kind: m[1], name: m[2], json: m[3] });
   return out;
 }
@@ -411,7 +413,14 @@ async function runTurn(s, turn, text) {
     if (turn.abort.signal.aborted) return;
     const code = giveUp.kind === "executor-error" ? (giveUp.name ?? "INTERNAL") : "RESOURCE_EXHAUSTED";
     say(code === "RESOURCE_EXHAUSTED" ? AGY_429_TEXT : `⚠ ${code} (code 500): The model request failed.`);
-    turn.zeroUsage = true;
+    // A give-up after a first step of the turn (the mid case) reports that step's tokens, as agy would.
+    turn.zeroUsage = giveUp.kind !== "429-mid";
+    return;
+  }
+  // [fake-only-chunk]: the turn's only content is one chunk of that text, and the model used tokens.
+  const only = directives(text).find((d) => d.kind === "only-chunk");
+  if (only) {
+    try { say(String(JSON.parse(only.json ?? "{}").text ?? "")); } catch { /* bad JSON: nothing */ }
     return;
   }
   update(s.id, { sessionUpdate: "agent_thought_chunk", content: { type: "text", text: "Considering the request." } });

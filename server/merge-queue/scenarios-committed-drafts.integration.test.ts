@@ -144,7 +144,8 @@ describe("drafts committed on the branch (no ignore rule), landed by the queue",
     fx.noteDraft(b.checkout, "doc");
     writeFileSync(join(b.checkout, "src/list.txt"), "alpha\nbravo\ncharlie\ndelta\n");
     const again = commitDrafts(b.checkout, "doc: a second thing", ["src/list.txt"]);
-    await land(h, b.branch);
+    const second = await land(h, b.branch);
+    assert.equal(h.run(second.run!).steps.find((s) => s.kind === "docs")?.result, "passed", "Land Again made the edit official in its own docs commit");
     const tip = fx.head();
     assert.equal(git(fx.project, ["rev-parse", `refs/heads/${b.branch}`]), again, "no Sova commit on the branch");
     assert.match(claimAt(fx, tip, "doc") ?? "", /now does two things/, "the edit made official");

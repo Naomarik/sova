@@ -831,8 +831,9 @@ export function registerSubagents(
 ): void {
 	// The host's launch flag for its own chats (also registered by its mode engine; pi keeps one value per name).
 	pi.registerFlag?.(NO_HELPER_PROFILE_FLAG, { description: "No built-in helper profile when no default is chosen (a host's own chats)", type: "boolean", default: false });
-	// Slim tools (../mode/slim-tools.ts): today's agent_* and team_* tools register below exactly as they are; a chat
-	// whose value is not off gets their slim forms at session_start (slim.ts), before its first request.
+	// The slim-tools flag (../mode/slim-tools.ts): the 13 agent_* and team_* tools register below exactly as they are; a
+	// chat with the flag (every main chat Sova hosts) gets their folded forms at session_start (slim.ts), before its
+	// first request.
 	// Test doubles may lack the flag API (as for NO_HELPER_PROFILE_FLAG above): no flag reads off.
 	if (typeof pi.registerFlag === "function") registerSlimToolsFlag(pi);
 	const familyTools: ToolDefinition<any, any>[] = [];
@@ -840,7 +841,7 @@ export function registerSubagents(
 		familyTools.push(def as ToolDefinition<any, any>);
 		pi.registerTool(def);
 	};
-	/** This chat's Slim tools form, read at session_start with its tools: what the chat is told names the same tools. */
+	/** This chat's form (the slim-tools flag), read at session_start with its tools: what the chat is told names the same tools. */
 	let slim: SlimTools = "off";
 	pi.on("session_start", () => {
 		slim = typeof pi.getFlag === "function" ? slimToolsOf(pi) : "off";

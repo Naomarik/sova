@@ -43,7 +43,7 @@ import { closePalette, paletteRequest } from "./commands/palette-open";
 import { isOverseerHash, OVERSEER_HASH, overseerHistoryId, overseerRedirect } from "./lib/overseer";
 import { followListRows, onFeedPush, requestListRead, sessionFeedOpen } from "./lib/session-feed";
 import { ListRows, ROW_STAMP_SLACK_MS } from "./lib/list-rows";
-import { ListReads, ListStallError, listStallMessage } from "./lib/list-reads";
+import { ListReads, listErrorOf, type ListError } from "./lib/list-reads";
 import { mainViewNeedsArchived, needArchivedRows, onArchivedRowsWanted, type MainView } from "./lib/archived-rows";
 import { onPageBack } from "./lib/page-back";
 import { sessionIdFromHash, setGroupLinkIndex, setSessionIndex } from "./lib/session-links";
@@ -283,7 +283,7 @@ export function App() {
   deliverStranded(chatCourier);
   // …and what this page holds as it goes is handed to the server then, not left for a next load.
   handOverWhenGoing(chatCourier);
-  const [listError, setListError] = createSignal<string | null>(null);
+  const [listError, setListError] = createSignal<ListError | null>(null);
   /** Bumped on every successful list load, so views can tell a fresh list from a stale one. */
   const [listVersion, setListVersion] = createSignal(0);
   /** Sessions we just created: shown before the list catches up, and — because a never-sent one
@@ -412,10 +412,12 @@ export function App() {
       }
       setListHeld(landList(rows, value, at));
     },
+    // Only with no list yet: once one landed, a failed or hung read is tried again quietly (`retrying`).
     fail: (err) => {
       setListBusy(false);
-      setListError(err instanceof ListStallError ? listStallMessage(err.tries) : (err as Error).message);
+      setListError(listErrorOf(err));
     },
+    retrying: () => setListBusy(false),
     onSlow: setListSlow,
   });
   onCleanup(() => listReads.dispose());
@@ -423,7 +425,7 @@ export function App() {
   const refresh = () => listReads.request();
   /** The reader came back to the page, or the feed reconnected: a read sent in the last RETURN_READ_MS covers it,
       so one return is one read whatever events it fires. */
-  const refreshOnReturn = () => listReads.request({ within: RETURN_READ_MS });
+  const refreshOnReturn = () => listReads.request({ within: RETURN_READ_MS, wake: true });
   // A place needs the held-back rows: the next read reads every row (a read of the open scope running is replaced,
   // unless it is the page's first, which lands first). None does any more: the reads after go back to the open scope.
   onCleanup(

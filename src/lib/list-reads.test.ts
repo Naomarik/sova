@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { ListReads, ListStallError, type ListReadIo, type ListReadTimers } from "./list-reads";
+import { ListReads, ListStallError, listErrorOf, type ListReadIo, type ListReadTimers } from "./list-reads";
 
 /** A fake clock: timers fire only when `advance` passes them. */
 function clock(): ListReadTimers & { advance(ms: number): void } {
@@ -36,12 +36,13 @@ interface Sent {
   reject(e: unknown): void;
 }
 
-function make(over: { stallMs?: number; maxStalls?: number; slowMs?: number } = {}) {
+function make(over: { stallMs?: number; maxStalls?: number; slowMs?: number; retryMs?: number; retryMaxMs?: number } = {}) {
   const t = clock();
   const sent: Sent[] = [];
   const landed: string[] = [];
   const failed: unknown[] = [];
   const slow: boolean[] = [];
+  const retries: number[] = [];
   const reads = new ListReads<string>({
     read: (io) =>
       new Promise<string>((resolve, reject) => {
@@ -50,12 +51,15 @@ function make(over: { stallMs?: number; maxStalls?: number; slowMs?: number } = 
     land: (v) => landed.push(v),
     fail: (e) => failed.push(e),
     onSlow: (s) => slow.push(s),
+    retrying: (_e, ms) => retries.push(ms),
     timers: t,
     stallMs: over.stallMs ?? 1000,
     maxStalls: over.maxStalls ?? 2,
     slowMs: over.slowMs ?? 500,
+    retryMs: over.retryMs ?? 2000,
+    retryMaxMs: over.retryMaxMs ?? 6000,
   });
-  return { t, sent, landed, failed, slow, reads };
+  return { t, sent, landed, failed, slow, retries, reads, settle };
 }
 
 const settle = () => new Promise<void>((r) => setImmediate(r));
@@ -164,35 +168,149 @@ describe("ListReads", () => {
     assert.deepEqual(landed, []);
   });
 
-  test("a retried read that answers lands, and the stall count starts over", async () => {
+  test("a retried read that answers lands", async () => {
     const { t, sent, landed, failed, reads } = make({ stallMs: 1000, maxStalls: 1 });
     reads.request();
     t.advance(1000);
     sent[1]!.resolve("second try");
     await settle();
     assert.deepEqual(landed, ["second try"]);
-    reads.request();
-    t.advance(1000); // one stall: retried, not failed
     assert.equal(failed.length, 0);
-    assert.equal(sent.length, 4);
   });
 
   test("slow: on after slowMs across retries, off when the read lands, never on for a quick read", async () => {
     const { t, sent, slow, reads } = make({ stallMs: 400, slowMs: 500, maxStalls: 5 });
-    reads.request();
-    sent[0]!.resolve("quick");
-    await settle();
-    t.advance(1000);
-    assert.deepEqual(slow, []);
     reads.request();
     t.advance(400); // hung once: retried, the slow clock keeps running
     assert.deepEqual(slow, []);
     t.advance(100);
     assert.deepEqual(slow, [true]);
     assert.equal(reads.slow, true);
-    sent[2]!.resolve("late");
+    sent[1]!.resolve("late");
     await settle();
     assert.deepEqual(slow, [true, false]);
+    reads.request();
+    sent[2]!.resolve("quick");
+    await settle();
+    t.advance(1000);
+    assert.deepEqual(slow, [true, false]);
+  });
+
+  /** A list landed: what the later tests start from. */
+  async function holding(over: Parameters<typeof make>[0] = {}) {
+    const m = make(over);
+    m.reads.request();
+    m.sent[0]!.resolve("held");
+    await m.settle();
+    return m;
+  }
+
+  test("with a list landed, a failed read never fails out loud: it is tried again quietly, 2 s, 4 s, then capped at 6 s", async () => {
+    const { t, sent, failed, retries, reads } = await holding({ retryMs: 2000, retryMaxMs: 6000 });
+    reads.request();
+    sent[1]!.reject(new Error("503 busy"));
+    await settle();
+    assert.equal(failed.length, 0);
+    assert.deepEqual(retries, [2000]);
+    assert.equal(reads.retryWaiting, true);
+    t.advance(1999);
+    assert.equal(sent.length, 2);
+    t.advance(1);
+    assert.equal(sent.length, 3);
+    sent[2]!.reject(new Error("503 busy"));
+    await settle();
+    t.advance(4000);
+    sent[3]!.reject(new Error("503 busy"));
+    await settle();
+    t.advance(6000);
+    sent[4]!.reject(new Error("503 busy"));
+    await settle();
+    assert.deepEqual(retries, [2000, 4000, 6000, 6000]);
+    assert.equal(failed.length, 0);
+  });
+
+  test("with a list landed, a read that hangs past its resends never fails: it waits its turn, and the wait doubles", async () => {
+    const { t, sent, failed, retries, reads } = await holding({ stallMs: 1000, maxStalls: 2, retryMs: 2000 });
+    reads.request();
+    t.advance(3000); // hung 3 times: sent again twice at once, then the quiet wait
+    assert.equal(sent.length, 4);
+    assert.equal(sent[3]!.io.signal.aborted, true);
+    assert.equal(failed.length, 0);
+    assert.deepEqual(retries, [2000]);
+    t.advance(1999);
+    assert.equal(sent.length, 4);
+    t.advance(1);
+    assert.equal(sent.length, 5);
+    t.advance(3000); // hangs 3 times again: 4 s now
+    assert.deepEqual(retries, [2000, 4000]);
+    assert.equal(failed.length, 0);
+  });
+
+  test("requests while a quiet retry waits are covered by it; one asked during the failing read isn't sent right after", async () => {
+    const { t, sent, reads } = await holding({ retryMs: 2000 });
+    reads.request();
+    reads.request(); // during the read that will fail
+    sent[1]!.reject(new Error("down"));
+    await settle();
+    assert.equal(sent.length, 2);
+    reads.request();
+    reads.request({ within: 10 });
+    assert.equal(sent.length, 2);
+    t.advance(2000);
+    assert.equal(sent.length, 3);
+  });
+
+  test("a landing starts the wait over", async () => {
+    const { t, sent, retries, reads } = await holding({ retryMs: 2000 });
+    reads.request();
+    sent[1]!.reject(new Error("down"));
+    await settle();
+    t.advance(2000);
+    sent[2]!.resolve("back");
+    await settle();
+    reads.request();
+    sent[3]!.reject(new Error("down again"));
+    await settle();
+    assert.deepEqual(retries, [2000, 2000]);
+  });
+
+  test("the reader coming back (wake) sends the waiting retry now and starts the wait over", async () => {
+    const { t, sent, retries, reads } = await holding({ retryMs: 2000 });
+    reads.request();
+    sent[1]!.reject(new Error("down"));
+    await settle();
+    t.advance(2000);
+    sent[2]!.reject(new Error("down"));
+    await settle(); // waiting 4 s now
+    t.advance(100);
+    reads.request({ within: 5000, wake: true }); // the last send was 100 ms ago, but a retry waits: it goes now
+    assert.equal(sent.length, 4);
+    assert.equal(reads.retryWaiting, false);
+    sent[3]!.reject(new Error("down"));
+    await settle();
+    assert.deepEqual(retries, [2000, 4000, 2000]);
+    t.advance(2000);
+    assert.equal(sent.length, 5);
+  });
+
+  test("with no list yet, failures still fail (the banner), and wake changes nothing", async () => {
+    const { sent, failed, retries, reads } = make();
+    reads.request({ wake: true });
+    sent[0]!.reject(new Error("down"));
+    await settle();
+    assert.equal(failed.length, 1);
+    assert.deepEqual(retries, []);
+    assert.equal(reads.retryWaiting, false);
+  });
+
+  test("dispose drops a waiting quiet retry", async () => {
+    const { t, sent, reads } = await holding({ retryMs: 2000 });
+    reads.request();
+    sent[1]!.reject(new Error("down"));
+    await settle();
+    reads.dispose();
+    t.advance(10_000);
+    assert.equal(sent.length, 2);
   });
 
   test("dispose aborts the running read and sends nothing after", async () => {
@@ -215,4 +333,9 @@ test("the still-loading note's live fact: bytes so far, or that nothing has answ
   assert.equal(stillLoadingDetail(300), "1 KB received so far.");
   assert.equal(stillLoadingDetail(312 * 1024), "312 KB received so far.");
   assert.equal(stillLoadingDetail(Math.round(2.5 * 1024 * 1024)), "2.5 MB received so far.");
+});
+
+test("the banner's error: a hung read is a timeout, anything else keeps its message", () => {
+  assert.deepEqual(listErrorOf(new ListStallError(3)), { message: "no answer after 3 tries", timedOut: true });
+  assert.deepEqual(listErrorOf(new Error("The Sova server isn't reachable.")), { message: "The Sova server isn't reachable.", timedOut: false });
 });

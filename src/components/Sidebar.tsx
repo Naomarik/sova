@@ -76,7 +76,7 @@ import { inLocalProjectsRegion, projectBlocks, projectOpenCount, PROJECTS_KEY } 
 import { projectHref, projectSessionHref, PROJECTS_HREF } from "../lib/projects-route";
 import { hasOverseerRows, overseerMenu, overseerMenuDot, overseerMenuLabel, rowEnd, rowLabel } from "../lib/overseer-menu";
 import { llmInflight, marksOverlay, openSessionFeed } from "../lib/session-feed";
-import { stillLoadingDetail } from "../lib/list-reads";
+import { stillLoadingDetail, type ListError } from "../lib/list-reads";
 import { needArchivedRows } from "../lib/archived-rows";
 import { reuseUnchanged } from "../lib/summary-diff";
 import { FOLDERS_KEY, readKey, removeKey, writeKey } from "../lib/storage-keys";
@@ -1240,7 +1240,9 @@ export function Sidebar(props: {
   loadedBytes?: number;
   /** Archived rows the list leaves out until something needs them (lib/archived-rows); null or absent: it holds every row. */
   archivedLeftOut?: number | null;
-  error: string | null;
+  /** Why the first list didn't come (lib/list-reads `ListError`): only while no list has landed; once one has, reads that
+      fail or hang are tried again quietly and this stays null. */
+  error: ListError | null;
   selected: string | null;
   now: number;
   onRefresh(): void;
@@ -2608,22 +2610,31 @@ export function Sidebar(props: {
           {/* The chats folder missing: said, never a list that only looks short (§app.chat-homes/chats-folder). */}
           <ChatsFolderMissing />
           <Show when={props.error}>
-            <div class="transcript-banner">
-              <Banner
-                tone="error"
-                title="Couldn't read your sessions."
-                body={
-                  <>
-                    Nothing in <code>~/.pi/agent/sessions</code> or your chats folder was changed. Check the server is running, then retry. <span class="text-muted">({props.error})</span>
-                  </>
-                }
-                action={
-                  <button type="button" class="button button-sm" onClick={() => props.onRefresh()}>
-                    Retry
-                  </button>
-                }
-              />
-            </div>
+            {(err) => (
+              <div class="transcript-banner">
+                <Banner
+                  tone="error"
+                  title="Couldn't read your sessions."
+                  body={
+                    <Show
+                      when={!err().timedOut}
+                      fallback={
+                        <>
+                          The server didn't answer in time. Check it's running, then retry. <span class="text-muted">({err().message})</span>
+                        </>
+                      }
+                    >
+                      Nothing in <code>~/.pi/agent/sessions</code> or your chats folder was changed. Check the server is running, then retry. <span class="text-muted">({err().message})</span>
+                    </Show>
+                  }
+                  action={
+                    <button type="button" class="button button-sm" onClick={() => props.onRefresh()}>
+                      Retry
+                    </button>
+                  }
+                />
+              </div>
+            )}
           </Show>
 
           <Show when={props.sessions === undefined && props.loading && showSkeleton()}>

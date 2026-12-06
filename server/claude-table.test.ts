@@ -14,7 +14,10 @@ import { createClaudeTableCheck, judgeProbe, type ClaudeProbeResult } from "./cl
 
 const DIR = join(import.meta.dirname, "..", "pi-config", "extensions", "claude-code", "tests", "fixtures", "claude-tables");
 interface Fixture { version: string; rows: string[]; latestPerFamily: string }
-const tables = readdirSync(DIR).map((f) => JSON.parse(readFileSync(join(DIR, f), "utf8")) as Fixture);
+// In version order, whatever order the disk lists the files in (tmpfs lists the newest first): the last is the newest.
+const tables = readdirSync(DIR)
+  .map((f) => JSON.parse(readFileSync(join(DIR, f), "utf8")) as Fixture)
+  .sort((a, b) => a.version.localeCompare(b.version, "en", { numeric: true }));
 const newest = tables.at(-1)!;
 const idOf = (row: string) => /id:"([^"]+)"/.exec(row)![1]!;
 const seedIds = new Set(CLAUDE_MODELS.map((m) => m.id));

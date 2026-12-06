@@ -42,7 +42,7 @@ import { fromPiTool } from "./tools";
 import { isSkillOff, loadoutOnBranch } from "../../session-loadout";
 import { offeredSkills } from "../../subfolder-skills";
 import { steerTicket } from "./steer-ticket";
-import { stopAntigravityTurn } from "./antigravity";
+import { antigravityPickRefusal, stopAntigravityTurn } from "./antigravity";
 import { ANTIGRAVITY_SWITCH_REASON, canSwitchModel, isRetiredGoogleProvider, providerOfRef, RETIRED_GOOGLE_REFUSAL } from "../../../shared/antigravity";
 import { watchUserMessages } from "./turns";
 import { v1Frame, writtenEntryId } from "./wire";
@@ -410,6 +410,9 @@ export class PiHarnessSession implements HarnessSession {
   async findModel(ref: string): Promise<{ ok: true; model: HarnessModel } | { ok: false; error: string }> {
     // Never a provider that reuses Antigravity's or the Gemini CLI's sign-in to call Google directly (§app/antigravity-provider).
     if (isRetiredGoogleProvider(providerOfRef(ref))) return { ok: false, error: RETIRED_GOOGLE_REFUSAL };
+    // Settings → Experimental's switch is off: no Antigravity model is picked (a chat already on one keeps it).
+    const off = antigravityPickRefusal(ref);
+    if (off) return { ok: false, error: off };
     // No replay in this version: an Antigravity chat with messages keeps its model, and a chat with messages can't move onto one.
     const current = this.s.model ? `${this.s.model.provider}/${this.s.model.id}` : null;
     if (!canSwitchModel(current, ref, this.s.messages.some((m) => m.role === "user"))) return { ok: false, error: ANTIGRAVITY_SWITCH_REASON };

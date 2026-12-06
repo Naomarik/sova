@@ -10,6 +10,7 @@
 import { scratchAgentDir, dropScratchAgentDir } from "../testing/scratch-agent-dir";
 import { after, afterEach, test } from "node:test";
 import assert from "node:assert/strict";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { AgyBridge, AgyRefusal, type AgyEvent, type AgyMessage, type AgyTurnRequest, REFUSE } from "./bridge";
 import { fakeAgyEvents, type FakeAgyEvent } from "./fake-agy.test.helper";
@@ -19,6 +20,7 @@ afterEach(async () => {
   await Promise.all(bridges.splice(0).map((b) => b.dispose()));
   delete process.env.FAKE_AGY_IGNORE_AGENT;
   delete process.env.FAKE_AGY_SIGNED_OUT;
+  delete process.env.FAKE_AGY_REJECT_PROMPT;
 });
 after(() => dropScratchAgentDir());
 
@@ -158,4 +160,22 @@ test("a chat that began on another model can't move onto Antigravity (that would
   const refused = await run(c.open(), req([user("hi"), { role: "assistant", content: [{ type: "text", text: "hello from claude" }] }, user("now on agy")]));
   assert.equal((refused as Error).message, REFUSE.joined);
   assert.equal(c.events("request", "session/prompt").length, 0);
+});
+
+test("a message agy refused before taking it is not counted as sent: the next request delivers it with the new one", async () => {
+  const c = chat();
+  const b = c.open();
+  const marker = join(scratchAgentDir, `${c.id}.reject`);
+  process.env.FAKE_AGY_REJECT_PROMPT = marker;
+  writeFileSync(marker, "");
+  const a = user("MESSAGE-A");
+  const r1 = await run(b, req([a]));
+  assert.equal((last(r1) as AgyEvent | undefined)?.type, "error", "the refused prompt ends the reply with its error");
+  assert.equal(c.events("prompt-rejected").length, 1, "agy refused the first prompt");
+  const r2 = await run(b, req([a, { role: "assistant", content: [], stopReason: "error" }, user("MESSAGE-B")]));
+  assert.equal((last(r2) as { stopReason?: string }).stopReason, "stop", JSON.stringify(r2));
+  const prompts = c.events("request", "session/prompt");
+  assert.equal(prompts.length, 2);
+  assert.match(promptText(prompts[1]!), /MESSAGE-A[^]*MESSAGE-B/, "agy's second prompt carries the message it never took, then the new one");
+  assert.equal(c.events("request", "session/new").length, 1, "the same conversation");
 });

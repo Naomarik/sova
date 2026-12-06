@@ -20,7 +20,7 @@ import {
   type TranscriptContext,
 } from "@earendil-works/pi-ai";
 import type { ModelRuntime } from "@earendil-works/pi-coding-agent";
-import { ANTIGRAVITY_CONTEXT_FULL, ANTIGRAVITY_PROVIDER, ANTIGRAVITY_SWITCHED_OFF, providerCapabilities } from "../../../shared/antigravity";
+import { ANTIGRAVITY_CONTEXT_FULL, ANTIGRAVITY_PROVIDER, ANTIGRAVITY_SWITCHED_OFF, isAntigravityRef, providerCapabilities } from "../../../shared/antigravity";
 import { type AgyBlock, type AgyMessage, AgyRefusal, getAgyBridge } from "../../antigravity/bridge";
 import { type AntigravityModel, DEFAULT_CONTEXT_WINDOW, loadAntigravityCatalog } from "../../antigravity/catalog";
 import type { McpTool } from "../../antigravity/mcp-server";
@@ -86,6 +86,39 @@ export function toPiModel(m: AntigravityModel, contextWindow: number): ChatModel
 export function antigravityPiModels(): ChatModelConfig[] {
   const catalog = loadAntigravityCatalog();
   return catalog.models.map((m) => toPiModel(m, catalog.contextWindow ?? DEFAULT_CONTEXT_WINDOW));
+}
+
+/**
+ * The Antigravity models chats opened in this process are recorded on (§app/antigravity-provider/switch). While the
+ * switch is off the provider keeps only these registered: such a chat must reopen on its own model, never be moved
+ * onto pi's default (which would hand its history to another model, and an Antigravity chat can never switch back),
+ * and its sends are refused with ANTIGRAVITY_SWITCHED_OFF (streamAntigravity). No other Antigravity model is
+ * registered while the switch is off, so nothing new is offered.
+ */
+const keptForChats = new Set<string>();
+
+/** The models registered while the switch is off: the kept ones, as the catalog knows them (else bare). */
+function keptPiModels(): ChatModelConfig[] {
+  const catalog = loadAntigravityCatalog();
+  const window = catalog.contextWindow ?? DEFAULT_CONTEXT_WINDOW;
+  // The catalog holds agy's models only, keyed here by agy's own id.
+  const known = new Map(catalog.models.map((m) => [m.id, m] as const));
+  return [...keptForChats].map((id) => toPiModel(known.get(id) ?? { id, name: id, efforts: [] }, window));
+}
+
+/**
+ * A session about to open whose file records an Antigravity model: keep that model registered on `runtime` whatever
+ * the switch says, so pi restores it (pi restores a recorded model only when its provider has it with credentials).
+ */
+export function keepRecordedAntigravityModel(runtime: Pick<ModelRuntime, "registerProvider" | "unregisterProvider">, recorded: { provider?: string; modelId?: string } | null | undefined): void {
+  if (!isAntigravityModel(recorded) || !recorded?.modelId || keptForChats.has(recorded.modelId)) return;
+  keptForChats.add(recorded.modelId);
+  syncAntigravityProvider(runtime);
+}
+
+/** Why a model pick on `ref` is refused now: Antigravity models can't be picked while the switch is off. */
+export function antigravityPickRefusal(ref: string): string | null {
+  return isAntigravityRef(ref) && !antigravityOn() ? ANTIGRAVITY_SWITCHED_OFF : null;
 }
 
 /** The agy thinking level for a request: the model's map, else (thinking off) its lowest level. */
@@ -242,25 +275,26 @@ export function streamAntigravity(model: Model<Api>, context: TranscriptContext,
 }
 
 /** The provider as pi registers it. */
-export function antigravityProviderConfig() {
+export function antigravityProviderConfig(models: ChatModelConfig[] = antigravityPiModels()) {
   return {
     name: "Antigravity (Google)",
     baseUrl: BASE_URL,
     apiKey: API_KEY,
     api: ANTIGRAVITY_PROVIDER as Api,
-    models: antigravityPiModels(),
-    refreshModels: async () => antigravityPiModels(),
+    models,
+    refreshModels: async () => (antigravityOn() ? antigravityPiModels() : keptPiModels()),
     streamSimple: streamAntigravity,
   };
 }
 
 /**
- * Register (switch on, with a known model list) or remove (switch off) the provider on `runtime`. Removing is safe
+ * Register (switch on, with a known model list; switch off, only the models chats here are recorded on) or remove
+ * the provider on `runtime`. Removing is safe
  * where nothing streams through this runtime on it; a chat process reads the switch again at each request.
  */
 export function syncAntigravityProvider(runtime: Pick<ModelRuntime, "registerProvider" | "unregisterProvider">, on: boolean = antigravityOn()): boolean {
-  const config = antigravityProviderConfig();
-  if (on && config.models.length > 0) {
+  const config = antigravityProviderConfig(on ? antigravityPiModels() : keptPiModels());
+  if (config.models.length > 0) {
     runtime.registerProvider(ANTIGRAVITY_PROVIDER, config as unknown as Parameters<ModelRuntime["registerProvider"]>[1]);
     return true;
   }

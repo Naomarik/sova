@@ -30,7 +30,7 @@ import { withSkillSources } from "./skill-sources";
 import { PiHarnessSession } from "./session";
 import { piSessionState } from "./state";
 import { currentTheme } from "./ui-bridge";
-import { noRetryOnAntigravity, syncAntigravityProvider } from "./antigravity";
+import { keepRecordedAntigravityModel, noRetryOnAntigravity, syncAntigravityProvider } from "./antigravity";
 import { isLegacyClaudeId, resolveLegacyClaude } from "../../../pi-config/extensions/claude-code/catalog.ts";
 import { SLIM_TOOLS_FLAG, type SlimTools } from "../../../pi-config/extensions/mode/slim-tools.ts";
 
@@ -508,6 +508,8 @@ export async function openPiSession(path: string, cwdOverride: string | undefine
       // configured auth, and lets the SDK clamp the stored level to the model's ladder. Anything stale
       // or unauthenticated is skipped, so a bad default degrades to pi's own default instead of failing
       // the open.
+      // A chat recorded on an Antigravity model reopens on it even with the switch off (its sends are refused then).
+      keepRecordedAntigravityModel(modelRuntime, sessionManager.buildSessionContext().model);
       let defaultModel: Awaited<ReturnType<typeof modelRuntime.getAvailable>>[number] | undefined;
       const opening = plan.opening();
       if (opening?.model) defaultModel = (await modelRuntime.getAvailable().catch(() => [])).find((m) => `${m.provider}/${m.id}` === opening.model);

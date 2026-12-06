@@ -203,6 +203,8 @@ export class AgyBridge {
   private idleTimer: ReturnType<typeof setTimeout> | null = null;
   private busy = false;
   private disposed = false;
+  /** How many of agy's updates about the conversation have arrived (a prompt answered with none was never taken). */
+  private heard = 0;
   /** Why the last turn nobody was reading ended (said with the refusal of its orphaned tool results). */
   private lastFailure: string | null = null;
 
@@ -260,11 +262,12 @@ export class AgyBridge {
         live.held.delete(r.toolCallId);
         call.answer(toMcpResult(r));
       }
+      const before = this.record?.inputs ?? [];
       this.commitInputs(hashes);
       if (users.length > 0) {
         // A steer: a second prompt during the turn takes it over (the first answers at once).
         await this.syncTools(req.tools);
-        this.sendPrompt(live, this.promptBlocks(req, users));
+        this.sendPrompt(live, this.promptBlocks(req, users), before);
       }
       yield* this.drain(live, signal);
       return;
@@ -285,8 +288,9 @@ export class AgyBridge {
     await this.applyModel(req);
     const blocks = this.promptBlocks(req, users, await this.syncTools(req.tools), this.instructionsUpdate(req.systemPrompt));
     this.live = turn;
+    const before = this.record?.inputs ?? [];
     this.commitInputs(hashes);
-    this.sendPrompt(turn, blocks);
+    this.sendPrompt(turn, blocks, before);
     yield* this.drain(turn, signal);
   }
 
@@ -369,10 +373,16 @@ export class AgyBridge {
     }
   }
 
-  private sendPrompt(turn: LiveTurn, blocks: unknown[]): void {
+  /**
+   * Send one prompt. Its inputs are recorded as given to agy before it is sent (`before`: the record until then); if
+   * agy refuses the prompt, or exits, before saying anything about it, it never took them, and the record goes back
+   * to `before`, so the next request delivers them again with its own.
+   */
+  private sendPrompt(turn: LiveTurn, blocks: unknown[], before: string[]): void {
     const client = this.client!;
     const id = ++this.promptSeq;
     turn.owner = id;
+    const heard = this.heard;
     client.prompt(this.agySessionId!, blocks).then(
       (result) => {
         // A prompt a steer took over answers at once; only the owner's answer ends the turn.
@@ -385,6 +395,7 @@ export class AgyBridge {
       },
       (err: unknown) => {
         if (turn.owner !== id) return;
+        if (this.heard === heard && this.record) this.commitInputs(before);
         this.push(turn, { type: "error", message: this.describeFailure(err) });
       },
     );
@@ -544,6 +555,9 @@ export class AgyBridge {
   private onUpdate(sid: string, update: AcpUpdate): void {
     if (this.agySessionId && sid && sid !== this.agySessionId) return;
     const kind = update.sessionUpdate;
+    // Anything about the conversation's content means agy took the prompt it answers (its command and option lists
+    // come with any session, prompted or not).
+    if (kind !== "available_commands_update" && kind !== "config_option_update") this.heard++;
     if (kind === "available_commands_update") {
       const list = (update as { availableCommands?: { name?: string }[] }).availableCommands;
       this.commands = Array.isArray(list) ? list.map((c) => String(c?.name ?? "")) : [];

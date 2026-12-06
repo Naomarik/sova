@@ -4,7 +4,7 @@
 // reload. A stand-in `claude` program holds real table rows; no real Claude Code or login is involved.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { chromium, type Browser, type Page } from "playwright-core";
@@ -12,6 +12,7 @@ import { chooseBrowserTemp } from "./settings-browser-temp.test.helper";
 import { until } from "./forms-browser.test.helper";
 import { scratchRoot } from "./test-scratch";
 import { startHermeticServer, type HermeticServer } from "./testing/hermetic-server";
+import { pathWithoutClaude } from "./testing/path-without-claude";
 import { discoverTourBrowser } from "./tours/browser";
 
 const ROOT = join(import.meta.dirname, "..");
@@ -54,7 +55,7 @@ test("the quiet line comes and goes, and a learned model reaches the open page, 
     renameSync(tmp, exe);
   };
   install("function R(){return 1}");
-  const PATH = [bin, ...(process.env.PATH ?? "").split(":").filter((d) => d && !existsSync(join(d, "claude")))].join(":");
+  const PATH = pathWithoutClaude({ standIn: bin, scratch });
   s = await startHermeticServer({ extensions: ["claude-code"], env: { SOVA_DIST: dist, PATH, SOVA_MODELS_FETCH: "on", SOVA_CLAUDE_TABLE: "on", SOVA_CLAUDE_TABLE_POLL_MS: "100" } });
 
   browser = await chromium.launch({ executablePath: discoverTourBrowser(), headless: true, env: { ...process.env, TMPDIR: shortTmp! } });

@@ -103,10 +103,15 @@ const repoRoot = join(import.meta.dirname, "..");
     is left out. What a stray write would make is still seen: a file named by a fuzz value (`fuzz`, `sentinel.jsonl`,
     `evil.txt`), a state or settings file (.sova/, .pi/, JSON), anything at the top or in another folder. */
 const EDITED_SOURCE = /^(?:src|server|shared|scripts|agents|docs|pi-config|site|notes)\/.+\.(?:tsx?|mts|mjs|js|css|md)$/;
+/** A path holding a value this file sends (BAD, the anchors, the fixtures): kept even where it looks like source. */
+const FUZZ_NAMED = /fuzz|sentinel|outside|passwd|proto|polluted|no-such|zzunknown|anchor|evil/i;
 const gitDirt = () =>
   execFileSync("git", ["status", "--porcelain", "--untracked-files=all"], { cwd: repoRoot, encoding: "utf8" })
     .split("\n")
-    .filter((l) => l && !EDITED_SOURCE.test(l.slice(3).replace(/^"|"$/g, "")))
+    .filter((l) => {
+      const p = l.slice(3).replace(/^"|"$/g, "");
+      return l && !(EDITED_SOURCE.test(p) && !FUZZ_NAMED.test(p));
+    })
     .join("\n");
 /** What lies outside the scratch root that a stray write could reach: the HOME and this checkout. */
 const outsideState = () => `${treeHash(homedir(), [root, join(homedir(), ".cache"), join(homedir(), ".bun")])}\n${gitDirt()}`;

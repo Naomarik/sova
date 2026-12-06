@@ -62,7 +62,7 @@ import { readDecisionSettings } from "./decide-settings";
 import { GUESS_IDLE_MS, readSignals, settleGoAsk, type SignalsFile, signalsOverlay } from "./signals-store";
 import { withOpenOffer } from "./session-offers";
 import { dropSessionTags, tagsFor, tagsReader } from "./session-tags";
-import { askTreesOf, branchesOverlay, pruneReadiness, readinessDue, readinessMarkers, readinessOverlay, releaseOldReadinessScans } from "./merge-readiness";
+import { askTreesOf, branchesOverlay, pruneReadiness, readingsStored, readinessDue, readinessMarkers, readinessOverlay, releaseOldReadinessScans, restoreReadiness, type SavedReadiness, savedReadinessOf } from "./merge-readiness";
 import { connectGeneration, heardGeneration, listGeneration, rowChangedSince, rowChangeSeq, storesGeneration } from "./list-generation";
 import { projectOf, projectOverseerOfPath, readPoState } from "./project-overseer-store";
 import { memoSovaChatNames, nameSovaChat, readSovaChatNames, type SovaChatName } from "./sova-chat-names";
@@ -373,6 +373,10 @@ export function releaseOldScans(now: number = Date.now()): void {
 export const cachedAlignScan = (path: string): AlignScan | null => cache.get(path)?.align ?? null;
 // Merge readiness asks the summary cache whether a file holds a worktrees entry before it searches the file itself.
 readinessMarkers.lookup = (path) => cache.get(path)?.readiness;
+// A new reading of a file holding the marker is the saved copy's to keep too (its parsed facts, saved-listing).
+readingsStored.notify = () => {
+  saved.dirty = true;
+};
 
 /** Worker-session detection (a subagent's / team member's own file). Kept apart from `cache` on
  *  purpose: the flag depends on OTHER files (owners append refs) and on the live registry, so it
@@ -1825,6 +1829,14 @@ function decodeWorkerScan(raw: unknown): ScanEntry | null {
   return { scanned: raw.scanned, size: raw.size, self: raw.self, refs: [...raw.refs], ...(raw.names ? { names: { ...raw.names } } : {}) };
 }
 
+/** A saved merge readiness reading, or null when it isn't one (a full read then, as with none). */
+function decodeReadiness(raw: unknown): SavedReadiness | null {
+  if (!isObj(raw) || typeof raw.file !== "string" || !isNum(raw.size) || !isObj(raw.facts)) return null;
+  const f = raw.facts;
+  if (!Array.isArray(f.trees) || !Array.isArray(f.merges)) return null;
+  return { file: raw.file, size: raw.size, facts: f as SavedReadiness["facts"] };
+}
+
 /** The parent a saved summary names, checked again (a restart always did: a parent deleted meanwhile goes). */
 function withParentChecked(e: CacheEntry): CacheEntry {
   const s = e.summary;
@@ -1875,6 +1887,8 @@ async function loadSaved(): Promise<void> {
     if (!entries.has(path)) storeEntry(path, entry, { unsaved: true });
     const w = rec.w === undefined ? null : decodeWorkerScan(rec.w);
     if (w && !workerSessions.entries.has(path)) workerSessions.adopt(path, w, null);
+    const r = rec.r === undefined ? null : decodeReadiness(rec.r);
+    if (r) restoreReadiness(path, r);
   }
   saved.staleVersion = copy.summaryVersion;
   // A copy with no row is no copy: an empty list never stands in for one still being read (Still loading shows).
@@ -1921,7 +1935,8 @@ function savedRecords(): { files: Record<string, SavedRecord>; version: number }
   for (const [path, e] of entries) {
     if (!savable(path, extra)) continue;
     const w = workerSessions.entries.get(path);
-    files[path] = { e: encodeEntry(e), ...(w ? { w } : {}) };
+    const r = savedReadinessOf(path);
+    files[path] = { e: encodeEntry(e), ...(w ? { w } : {}), ...(r ? { r } : {}) };
   }
   return { files, version: SUMMARY_VERSION };
 }

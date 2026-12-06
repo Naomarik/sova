@@ -14,7 +14,7 @@ import { stateRoot } from "./state-root";
  * number still shows its rows at a start, but every file is read again. session-summaries-store.test.ts fails with
  * "raise the summary version" when the fixtures' records change while it stays the same.
  */
-export const SUMMARY_VERSION = 2;
+export const SUMMARY_VERSION = 3;
 
 /** The file's own layout. A file with another `v` reads as no copy. */
 export const SAVED_FORMAT = 1;
@@ -23,10 +23,12 @@ export const SUMMARIES_FILE = "session-summaries.json";
 
 export const summariesPath = (): string => join(stateRoot(), SUMMARIES_FILE);
 
-/** One session file's saved record: its summary-cache entry (`e`) and its worker scan (`w`), each as the caller encoded it. */
+/** One session file's saved record: its summary-cache entry (`e`), its worker scan (`w`) and, for a file holding the
+    worktrees marker, merge readiness's reading of it (`r`), each as the caller encoded it. */
 export interface SavedRecord {
   e: unknown;
   w?: unknown;
+  r?: unknown;
 }
 
 export interface SavedCopy {

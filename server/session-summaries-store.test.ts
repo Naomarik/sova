@@ -22,6 +22,7 @@ mkdirSync(join(agentDir, "sessions", "live"), { recursive: true });
 after(() => rmSync(agentDir, { recursive: true, force: true }));
 
 const { listSessionsAfresh, saveSummariesNow, startSavedListing } = await import("./sessions-index");
+const { readinessIdle } = await import("./merge-readiness");
 const { SUMMARY_VERSION, summariesPath } = await import("./session-summaries-store");
 const { largeSessionText } = await import("./harness/pi/golden/fixtures/large");
 const { canonicalPath } = await import("./paths");
@@ -38,13 +39,17 @@ async function records(): Promise<Record<string, unknown>> {
   for (const name of readdirSync(sessionsDir)) utimesSync(join(sessionsDir, name), MTIME, MTIME);
   await startSavedListing();
   await listSessionsAfresh();
+  // Merge readiness reads each listed file in the background: its readings are in the copy once it is done.
+  await readinessIdle();
   assert.equal(saveSummariesNow(), true);
   const dir = canonicalPath(sessionsDir);
   const saved = JSON.parse(readFileSync(summariesPath(), "utf8")) as { files: Record<string, unknown> };
   const out: Record<string, unknown> = {};
   for (const [path, rec] of Object.entries(saved.files).sort(([a], [b]) => (a < b ? -1 : 1))) {
     const text = JSON.stringify(rec).split(dir).join("<dir>");
-    const r = JSON.parse(text) as { e: { summary: { createdAt: string } } };
+    const r = JSON.parse(text) as { e: { summary: { createdAt: string } }; r?: { file: string } };
+    // Merge readiness's stamp holds the file's device, inode and ctime: this copy's, never the same twice.
+    if (r.r) r.r.file = "<stamp>";
     // A header without a timestamp is dated by the file's birth, which no fixture fixes.
     const header = JSON.parse(readFileSync(path, "utf8").split("\n")[0] ?? "{}") as { timestamp?: unknown };
     if (typeof header.timestamp !== "string") r.e.summary.createdAt = "<birthtime>";

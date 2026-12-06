@@ -1,5 +1,5 @@
 {
- "summaryVersion": 2,
+ "summaryVersion": 3,
  "records": {
   "<dir>/align-merge.jsonl": {
    "e": {
@@ -76,6 +76,74 @@
     "size": 8303,
     "self": false,
     "refs": []
+   },
+   "r": {
+    "file": "<stamp>",
+    "size": 8303,
+    "facts": {
+     "trees": [
+      {
+       "path": "/wt/export",
+       "branch": "feat/export",
+       "base": "abc",
+       "baseBranch": "master",
+       "status": "active",
+       "session": "0190a000-0000-7000-8000-q00000000000",
+       "how": "created",
+       "at": 1788256800000
+      }
+     ],
+     "merges": [
+      {
+       "path": "/wt/export",
+       "branch": "feat/export",
+       "target": "master",
+       "sha": "def5678",
+       "commits": 4,
+       "added": 40,
+       "removed": 3,
+       "fastForward": true,
+       "id": "q0000010",
+       "at": 1788256816000,
+       "reply": {
+        "id": "q0000012",
+        "at": 1788256818000,
+        "text": "Merged. Restart the server to pick it up."
+       }
+      }
+     ],
+     "lastCheck": {
+      "at": 1788256815000,
+      "ok": true,
+      "what": "test run",
+      "kind": "test run"
+     },
+     "checks": [
+      {
+       "at": 1788256815000,
+       "ok": true,
+       "what": "test run",
+       "kind": "test run"
+      }
+     ],
+     "lastReply": {
+      "id": "q0000012",
+      "at": 1788256818000,
+      "text": "Merged. Restart the server to pick it up."
+     },
+     "replies": [
+      {
+       "id": "q000000a",
+       "at": 1788256810000,
+       "text": "Two questions are open on Export. Shall I go on?"
+      },
+      {
+       "id": "q0000012",
+       "at": 1788256818000,
+       "text": "Merged. Restart the server to pick it up."
+      }
+     ]
+    }
    }
   },
   "<dir>/all-types.jsonl": {
@@ -1121,6 +1189,37 @@
     "size": 4093,
     "self": false,
     "refs": []
+   },
+   "r": {
+    "file": "<stamp>",
+    "size": 4093,
+    "facts": {
+     "trees": [
+      {
+       "path": "/wt/golden-writer",
+       "branch": "feat/golden-writer",
+       "base": "abc",
+       "baseBranch": "master",
+       "status": "active",
+       "session": "0190a000-0000-7000-8000-o00000000000",
+       "how": "created",
+       "at": 1788256800000
+      }
+     ],
+     "merges": [],
+     "lastReply": {
+      "id": "o000000c",
+      "at": 1788256812000,
+      "text": "The team finished."
+     },
+     "replies": [
+      {
+       "id": "o000000c",
+       "at": 1788256812000,
+       "text": "The team finished."
+      }
+     ]
+    }
    }
   }
  }

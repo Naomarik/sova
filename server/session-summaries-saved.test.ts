@@ -23,7 +23,7 @@ const idx = await import("./sessions-index");
 const { buildSlots, getSessionSummary, markArchived, saveSummariesOnStop, cleanupSessions, listIo, listPhases, listSessions, listSessionsAfresh, listStats, restartListForTest, saveSummariesNow, savedListing, savedListingStands, startSavedListing } = idx;
 const { SAVED_FORMAT, SUMMARY_VERSION, savedStats, summariesPath } = await import("./session-summaries-store");
 const { scanIo } = await import("./session-scan");
-const { readReadinessScan, readinessScanWork } = await import("./merge-readiness");
+const { readReadinessScan, readinessIdle, readinessScanWork, resetReadiness, savedReadinessOf } = await import("./merge-readiness");
 const { largeSessionText } = await import("./harness/pi/golden/fixtures/large");
 const { sessionsChanged } = await import("./list-generation");
 const { canonicalPath } = await import("./paths");
@@ -52,6 +52,8 @@ beforeEach(() => {
 async function firstLife(): Promise<void> {
   await startSavedListing();
   await listSessionsAfresh();
+  // Merge readiness reads the listed files in the background; the copy keeps what it read.
+  await readinessIdle();
   assert.equal(saveSummariesNow(), true);
 }
 
@@ -312,4 +314,63 @@ test("a file that shrank or was rewritten while Sova was stopped is searched aga
   assert.ok(scanIo.bytes - bytes >= statSync(shrunk.path).size + statSync(rewritten.path).size, "both read whole by the list");
   assert.equal(await readiness(shrunk.path), false);
   assert.equal(await readiness(rewritten.path), false);
+});
+
+// Merge readiness's parsed reading of a file holding the marker is saved too (its facts, not its entries): after a
+// restart an unchanged file is neither parsed nor hashed, and one that changed while Sova was stopped is read whole,
+// giving what a full read gives.
+const assistantLine = (path: string, text: string) => {
+  const lines = readFileSync(path, "utf8").trimEnd().split("\n");
+  const last = JSON.parse(lines[lines.length - 1]!) as { id?: string };
+  return `${JSON.stringify({ type: "message", id: `a${++n}`, parentId: last.id ?? null, timestamp: "2026-10-01T00:00:09.000Z", message: { role: "assistant", content: [{ type: "text", text }], stopReason: "stop" } })}\n`;
+};
+/** A session with a worktrees entry and a reply after it. */
+function markedSession(name: string, reply: string): { id: string; path: string } {
+  const s = session(name);
+  appendFileSync(s.path, worktreesLine());
+  appendFileSync(s.path, assistantLine(s.path, reply));
+  return s;
+}
+/** What a full read of the file gives (master's read, with nothing carried). */
+const fullFacts = async (path: string) => (await readReadinessScan(path, statSync(path).size, null)).facts;
+async function restart(): Promise<void> {
+  restartListForTest();
+  resetReadiness();
+  await startSavedListing();
+  await listSessionsAfresh();
+  await readinessIdle();
+}
+
+test("after a restart with nothing changed, merge readiness neither parses nor hashes a file holding the marker", async () => {
+  const a = markedSession("a", "first reply");
+  await firstLife();
+  const before = savedReadinessOf(a.path);
+  assert.ok(before, "readiness read it");
+  assert.ok(JSON.parse(readFileSync(summariesPath(), "utf8")).files[a.path].r, "the copy keeps its reading");
+  const work = { ...readinessScanWork };
+  await restart();
+  assert.equal(readinessScanWork.reads - work.reads, 0, "no read of the file");
+  assert.equal(readinessScanWork.lines - work.lines, 0, "no line parsed");
+  assert.equal(readinessScanWork.hashed - work.hashed, 0, "no byte hashed");
+  assert.equal(readinessScanWork.restored - work.restored, 1);
+  assert.deepEqual(savedReadinessOf(a.path)?.facts, before.facts);
+});
+
+test("a file holding the marker that grew, or was rewritten, while Sova was stopped gives what a full read gives", async () => {
+  const grown = markedSession("grown", "before the stop");
+  const rewritten = markedSession("rewritten", "the old words");
+  await firstLife();
+  appendFileSync(grown.path, assistantLine(grown.path, "written while Sova was stopped"));
+  const head = readFileSync(rewritten.path, "utf8").split("\n").slice(0, 3).join("\n") + "\n";
+  writeFileSync(rewritten.path, head);
+  appendFileSync(rewritten.path, assistantLine(rewritten.path, "other words entirely, rewritten in place"));
+  const reads = readinessScanWork.reads;
+  await restart();
+  assert.ok(readinessScanWork.reads - reads >= 2, "both read again");
+  for (const p of [grown.path, rewritten.path]) {
+    const now = savedReadinessOf(p)?.facts;
+    assert.deepEqual(now, await fullFacts(p));
+  }
+  assert.equal(savedReadinessOf(grown.path)?.facts.lastReply?.text, "written while Sova was stopped");
+  assert.equal(savedReadinessOf(rewritten.path)?.facts.lastReply?.text, "other words entirely, rewritten in place");
 });

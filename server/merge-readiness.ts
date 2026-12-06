@@ -559,6 +559,7 @@ async function hashBytes(hash: Hash, path: string, from: number, to: number): Pr
     while (pos < to) {
       const { bytesRead } = await fh.read(buf, 0, Math.min(CHUNK, to - pos), pos);
       if (bytesRead <= 0) return false;
+      readinessScanWork.hashed += bytesRead;
       hash.update(buf.subarray(0, bytesRead));
       pos += bytesRead;
     }
@@ -569,7 +570,7 @@ async function hashBytes(hash: Hash, path: string, from: number, to: number): Pr
 }
 
 /** Tests: lines scanned; marker searches made, and those answered from the session list's read instead. */
-export const readinessScanWork = { lines: 0, searches: 0, hinted: 0 };
+export const readinessScanWork = { lines: 0, searches: 0, hinted: 0, reads: 0, hashed: 0, restored: 0 };
 
 /**
  * The session list's answer to the marker search (sessions-index.ts registers it): its one read of each file looks
@@ -595,6 +596,7 @@ async function listedMarker(path: string, size: number): Promise<boolean | null>
  * in place reads the file again from its start, however it grew. Never throws.
  */
 export async function readReadinessScan(path: string, size: number, prev: ReadinessScan | null, unchanged = false): Promise<{ scan: ReadinessScan; facts: FileFacts | null }> {
+  readinessScanWork.reads++;
   try {
     const grown = prev !== null && size >= prev.size;
     if (!(grown && prev.found)) {
@@ -1513,6 +1515,35 @@ export class Readings extends Map<string, Cached> {
 const cache = new Readings();
 
 /**
+ * A file's reading as the session list's saved copy keeps it across a restart (sessions-index.ts,
+ * §app.session-list/saved-listing): only for a file holding the marker, with its facts but not its compact entries
+ * (tens of MB): an unchanged file is then neither parsed nor hashed after a restart, and a grown one is read again
+ * from its start, as an old file's is (releaseOldReadinessScans). `file`: the reading's own stamp (fileInput).
+ */
+export interface SavedReadiness {
+  file: string;
+  size: number;
+  facts: FileFacts;
+}
+/** Readings restored from the saved copy, each taken once, by the first read of its file (refresh). */
+const restored = new Map<string, SavedReadiness>();
+
+/** What the saved copy keeps of a file's reading now, or undefined (no marker, no reading, or a missing file). */
+export function savedReadinessOf(path: string): SavedReadiness | undefined {
+  const c = cache.get(path);
+  if (!c?.scan?.found || !c.facts || c.file === "missing") return undefined;
+  return { file: c.file, size: c.scan.size, facts: c.facts };
+}
+
+/** A reading from the saved copy, used by the first read of the file while the file's stamp is still `saved.file`. */
+export function restoreReadiness(path: string, saved: SavedReadiness): void {
+  if (!cache.has(path)) restored.set(path, saved);
+}
+
+/** Told when a file's reading of the marker's facts is stored (the saved copy has something new to keep). */
+export const readingsStored: { notify: () => void } = { notify: () => {} };
+
+/**
  * Who tracks which worktree, from the background reads' own records (each read session's `worktrees`
  * entries, its file scanned incrementally as it grows): nothing is read here. `version` moves only when a
  * session's tracked set changes, so a reader keeps its own index until then (server/merge-queue/owners.ts).
@@ -1609,12 +1640,21 @@ async function refresh(input: RefreshInput): Promise<void> {
     return;
   }
   const prev = cache.get(s.path);
+  // A reading the session list's saved copy kept from before a restart: it stands only for the very same file.
+  const kept = prev ? undefined : restored.get(s.path);
+  restored.delete(s.path);
+  const seed = kept && kept.file === input.file ? kept : undefined;
+  if (seed) readinessScanWork.restored++;
   // A rewrite/replacement must not reuse compact entries just because the byte count grew: the same
   // file may carry on only past bytes its scan's hash proves (readReadinessScan), a new inode never.
   const unchanged = prev?.file === input.file;
   const previousScan = unchanged || (prev?.scan?.found && sameInode(prev.file, input.file)) ? prev!.scan : null;
   // The same bytes: their facts stand, and an aged read costs no file read (it is here for Git's sake).
-  const { scan, facts } = unchanged && prev.scan?.found && prev.facts ? { scan: prev.scan, facts: prev.facts } : await readReadinessScan(s.path, input.size, previousScan, unchanged);
+  const { scan, facts } = unchanged && prev.scan?.found && prev.facts
+    ? { scan: prev.scan, facts: prev.facts }
+    : seed
+      ? { scan: { size: seed.size, found: true }, facts: seed.facts }
+      : await readReadinessScan(s.path, input.size, previousScan, unchanged);
   if (!current()) return;
   const fresh = forced.delete(s.path) || !prev || prev.key !== input.key || prev.file !== input.file;
   const longDirty = !fresh && !!facts?.trees.some((t) => dirtyTtlFor(s, t.path, false) > DIRTY_TTL_MS);
@@ -1631,6 +1671,7 @@ async function refresh(input: RefreshInput): Promise<void> {
   if (!current()) return;
   const heard = replyHeads ? { replyHeads } : {};
   cache.set(s.path, { scan, facts, ...(value ? { value } : {}), ...(branches ? { branches } : {}), key: input.key, file: input.file, at: deps.now(), row: s, longDirty, ...(stamps ? { stamps } : {}), ...(watch ? { watch } : {}), ...heard });
+  if (scan?.found && facts && (!prev || prev.file !== input.file)) readingsStored.notify();
   if (value) await nudgeSpecs(s, value);
   if (facts && value && (await checkFollowUps(s, facts, value).catch(() => false))) {
     if (!current()) return;
@@ -1876,6 +1917,7 @@ export function readinessDue(rows: readonly SessionSummary[]): void {
 export function pruneReadiness(listed: readonly SessionSummary[]): void {
   const paths = new Set(listed.map((s) => s.path));
   for (const k of cache.keys()) if (!paths.has(k)) cache.delete(k);
+  for (const k of restored.keys()) if (!paths.has(k)) restored.delete(k);
   for (const k of queued.keys()) if (!paths.has(k)) queued.delete(k);
   for (const k of active.keys()) if (!paths.has(k)) active.delete(k);
   for (const k of forced) if (!paths.has(k)) forced.delete(k);
@@ -2004,6 +2046,7 @@ export async function worktreesRemoved(paths: readonly string[]): Promise<void> 
 export const readinessIdle = (): Promise<void> => draining ?? Promise.resolve();
 export function resetReadiness(): void {
   cache.clear();
+  restored.clear();
   queued.clear();
   active.clear();
   forced.clear();

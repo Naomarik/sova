@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 import { APP, settled, setup } from "./testing/scenario-kit";
-import { git } from "./testing/repo";
+import { git, REPO_ROOT } from "./testing/repo";
 import type { QueueHarness } from "./testing/harness";
 import type { Fixture } from "./testing/repo";
 import { draftsLeft } from "../spec-drafts-state";
@@ -92,6 +92,34 @@ describe("drafts committed on the branch (no ignore rule), landed by the queue",
     assert.equal(clean(b.checkout), "", "a6: the landing leaves the branch folder with nothing uncommitted (its tracked draft files as committed)");
     // The live checkout of the target follows it, with no draft folder either.
     assert.ok(!existsSync(join(fx.project, DRAFTS, "doc")), "no draft in the target's checkout");
+  });
+
+  test("the chat's own draft tool, in the branch folder, reads the queue-landed committed draft as promoted; an edit brings it back", async () => {
+    const { fx, h } = await setup();
+    await specKeptInGit(fx);
+    const b = fx.branch("doc", { "src/app.txt": APP("line 3 changed") });
+    fx.draft(b.checkout, "doc");
+    commitDrafts(b.checkout, "doc: its spec draft");
+    await land(h, b.branch);
+    const tip = fx.head();
+    const core = (...args: string[]) => {
+      const r = spawnSync(process.execPath, [join(REPO_ROOT, "pi-config/extensions/spec/core/sova-spec-draft.mjs"), ...args, "--root", b.checkout, "--json"], { cwd: b.checkout, encoding: "utf8" });
+      return JSON.parse(r.stdout) as Record<string, any>;
+    };
+    const row = (core("drafts").drafts as { name: string; state: string; pending: string[]; official: boolean; reasons: string[] }[]).find((d) => d.name === "doc");
+    assert.ok(row, "the draft is listed");
+    assert.equal(row.state, "promoted", JSON.stringify(row));
+    assert.deepEqual(row.pending, []);
+    assert.equal(row.official, true);
+    assert.ok(row.reasons.some((r) => r.startsWith(`landed on ${fx.target} at`)), JSON.stringify(row.reasons));
+    const st = core("status", "doc");
+    assert.ok(st.ids.length > 0 && st.ids.every((i: { current: string }) => i.current === "already-current"), JSON.stringify(st.ids));
+    assert.equal(st.landed?.commit, tip, "the receipt names the landing's commit");
+    assert.equal(clean(b.checkout), "", "reading it changed nothing");
+    // Edited after its landing: pending again.
+    fx.editDraft(b.checkout, "doc", "The doc feature now does two things.");
+    const again = (core("drafts").drafts as { name: string; pending: string[] }[]).find((d) => d.name === "doc");
+    assert.deepEqual(again?.pending, ["§b/doc"], JSON.stringify(again));
   });
 
   test("a target that carries old drafts: kept exactly as it has them, never made official, never the branch's", async () => {

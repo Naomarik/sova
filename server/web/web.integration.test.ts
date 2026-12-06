@@ -186,7 +186,7 @@ test("the plain reader reads a page, a PDF (pdftotext) and an image; a too-large
 
 test("Exa's 429 sends the search to the local service when it is on, and fails plainly when not", async () => {
   const local = { on: () => true, search: async () => [{ title: "Local", url: "https://l.example/", snippet: "" }], fetchPage: async () => ({ markdown: "", url: "" }) };
-  const run = (over: Partial<WebDeps>) => (searchTool(owner, deps({ exaUrl: `${base}/mcp`, ...over })).execute as (i: string, p: unknown) => Promise<{ content: { text?: string }[] }>)("t", { query: "q" });
+  const run = (over: Partial<WebDeps>) => (searchTool(owner, deps({ exaUrl: `${base}/mcp`, ...over })).execute as unknown as (i: string, p: unknown) => Promise<{ content: { text?: string }[] }>)("t", { query: "q" });
   assert.match(textOf(await run({ local: () => local })), /Exa was rate-limiting searches, so this came from the local search service\./);
   await assert.rejects(run({}), /rate-limiting \(too many requests\); try again shortly/);
   assert.equal(exaHits, 2);

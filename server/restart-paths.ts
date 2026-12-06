@@ -26,6 +26,7 @@ export const SERVER_SRC_IMPORTS: readonly string[] = [
   "src/lib/perf.ts",
   "src/lib/powers-view.ts",
   "src/lib/project-overseer-view.ts",
+  "src/lib/regions.ts",
   "src/lib/summary-diff.ts",
   "src/lib/time-spent-view.ts",
   "src/lib/time-totals.ts",

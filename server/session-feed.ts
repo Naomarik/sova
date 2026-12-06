@@ -1,8 +1,8 @@
 import type { SessionFeedMessage, SessionMarks, SessionSummary } from "../shared/protocol";
 import { randomBytes } from "node:crypto";
-import { rowEntry, rowsDigest } from "../src/lib/summary-diff";
+import { archivedGlance, inOpenScope, rowEntry, rowsDigest } from "../src/lib/summary-diff";
 import { attentionChanged } from "./attention-memo";
-import { feedConnected, feedHeard, listInputsMoved } from "./list-generation";
+import { feedConnected, feedHeard, listGeneration, listInputsMoved } from "./list-generation";
 
 /**
  * The session feed: WS /ws/watch?feed=sessions (shared/protocol.ts SessionFeedMessage). The server
@@ -240,7 +240,7 @@ export class SessionFeed {
   private heard = 0;
   /** `stamps.now()` at the last signal: a list stamped no higher started before that signal. */
   private signal = 0;
-  private last: { heard: number; at: number; list: SessionSummary[] } | null = null;
+  private last: { heard: number; at: number; generation: number; list: SessionSummary[] } | null = null;
   constructor(private readonly opts: SessionFeedOptions) {}
 
   get size(): number {
@@ -331,9 +331,10 @@ export class SessionFeed {
     this.pending.unref?.();
   }
 
-  /** The last re-diff's list while nothing has signalled a change since it started and it is younger
-      than two safety nets (one renews it every period), else null: a timer that wants the list (the merge board) reads this
-      instead of building one while nothing changes. Never while no client listens. */
+  /** The last re-diff's list while nothing has signalled a change since it started (nor bumped the list generation,
+      which the feed's watch hears as a signal too) and it is younger than two safety nets (one renews it every
+      period), else null: a timer that wants the list (the merge board) reads this instead of building one while
+      nothing changes, and so does a window's repeat read (GET /api/sessions?again=1). Never while no client listens. */
   cleanList(now = Date.now()): Promise<SessionSummary[]> | null {
     const rows = this.cleanRows(now);
     return rows ? Promise.resolve([...rows]) : null;
@@ -342,7 +343,7 @@ export class SessionFeed {
   /** cleanList's rows themselves (the same array while it stays clean, so a memo can match it). */
   cleanRows(now = Date.now()): readonly SessionSummary[] | null {
     const l = this.last;
-    if (!l || this.clients.size === 0 || this.pending || l.heard !== this.heard || now - l.at >= 2 * (this.opts.intervalMs ?? SAFETY_NET_MS)) return null;
+    if (!l || this.clients.size === 0 || this.pending || l.heard !== this.heard || l.generation !== listGeneration() || now - l.at >= 2 * (this.opts.intervalMs ?? SAFETY_NET_MS)) return null;
     return l.list;
   }
 
@@ -414,11 +415,17 @@ export class SessionFeed {
     const prev = this.base;
     const { upsert, remove, next } = diffRows(prev ?? new Map(), list);
     this.base = next;
+    // What a scope=open read counts of the rows it leaves out, at this version (labels never move a row in or out of it).
+    const held = (): { archived: number; glance: [number, number] } => {
+      const g = archivedGlance(next.values());
+      return { archived: g.archive, glance: [g.main, g.folders] };
+    };
     if (prev && (upsert.length || remove.length)) {
       const from = this.version++;
       if (this.rowClients.size) {
+        const counts = held();
         const frame = (rows: SessionSummary[]): SessionFeedMessage => {
-          const msg: SessionFeedMessage = { type: "rows", epoch: this.epochId, from, to: this.version, upsert: rows, remove };
+          const msg: SessionFeedMessage = { type: "rows", epoch: this.epochId, from, to: this.version, upsert: rows, remove, ...counts };
           const big = rows.length + remove.length > ROWS_MAX_ROWS || JSON.stringify(msg).length > ROWS_MAX_BYTES;
           return big ? { type: "list_changed" } : msg;
         };
@@ -439,9 +446,17 @@ export class SessionFeed {
     if (this.checkDue && prev) {
       this.checkDue = false;
       if (this.rowClients.size) {
-        const check = (rows: Iterable<SessionSummary>): SessionFeedMessage => ({ type: "rows_check", epoch: this.epochId, version: this.version, digest: rowsDigest(rows) });
+        const counts = held();
+        const check = (rows: SessionSummary[]): SessionFeedMessage => ({
+          type: "rows_check",
+          epoch: this.epochId,
+          version: this.version,
+          digest: rowsDigest(rows),
+          open: rowsDigest(rows.filter(inOpenScope)),
+          ...counts,
+        });
         if (!this.labelled) {
-          const msg = check(next.values());
+          const msg = check([...next.values()]);
           for (const send of this.rowClients) send(msg);
         } else this.sendCut((f) => check([...next.values()].map((r) => lab!.project(r, f))));
       }
@@ -473,13 +488,14 @@ export class SessionFeed {
     this.diffs++;
     const heard = this.heard;
     const signal = this.signal;
+    const generation = listGeneration();
     // A listener's snapshot is read fresh: no re-diff would follow it (nudge needs a client). With
     // no stamps to tell an early list by, nor is any other.
     const list = await this.opts.list({ join: !force && !!this.opts.stamps });
     // A shared list that started before the last signal hasn't told that change: compare again (a
     // nudge, so it isn't clean either). The next list is a newer one, so this ends, at the latest at
     // a build of the feed's own.
-    this.last = { heard, at: this.lastStart, list };
+    this.last = { heard, at: this.lastStart, generation, list };
     if (this.opts.stamps && this.opts.stamps.listed() <= signal) this.nudge(0);
     const { changes, next } = diffMarks(this.sent, list);
     this.sent = next;

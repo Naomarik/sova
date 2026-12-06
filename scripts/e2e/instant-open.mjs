@@ -86,7 +86,21 @@ async function makeCold() {
 
 /** Every frame from the open on: when Send (with text typed) is enabled, and the rows on screen. */
 const RECORDER = () => {
-  const R = (window.__open = { sendEnabledAt: null, sendDisabledSeen: false, rowsAt: null, typed: false });
+  const R = (window.__open = { sendEnabledAt: null, sendDisabledSeen: false, rowsAt: null, typed: false, readAsked: null, socketMade: null });
+  // On the page's own clock: when the view asked for the file's rows and when it made the chat's socket.
+  const fetch0 = window.fetch;
+  window.fetch = function (input, init) {
+    const url = String(input?.url ?? input);
+    if (R.readAsked === null && url.includes("/api/transcript") && url.includes("tail=1")) R.readAsked = performance.now();
+    return fetch0.call(this, input, init);
+  };
+  const WS = window.WebSocket;
+  window.WebSocket = class extends WS {
+    constructor(url, protocols) {
+      super(url, protocols);
+      if (R.socketMade === null && String(url).includes("/ws/chat")) R.socketMade = performance.now();
+    }
+  };
   const tick = () => {
     const box = document.querySelector("textarea.composer-input");
     if (box && !R.typed) {
@@ -163,8 +177,9 @@ try {
     const ws = answered.ws[0];
     assert(answered.readAt !== null && ws, `read ${answered.readAt}, sockets ${answered.ws.length}`);
     assert(ws.url.includes("&have="), `no have= in ${ws.url}`);
-    // Measured from the read, not the page load: a cold load of the app alone can take longer than the wait.
-    assert(ws.at - answered.readAt < WAIT_MS, `opened ${ws.at - answered.readAt} ms after the read was asked`);
+    // Measured from the read on the page's clock, not from the page load: a cold load of the app alone can take longer than the wait.
+    assert(answered.readAsked !== null && answered.socketMade !== null, `the page saw no read (${answered.readAsked}) or no socket (${answered.socketMade})`);
+    assert(answered.socketMade - answered.readAsked < WAIT_MS, `opened ${Math.round(answered.socketMade - answered.readAsked)} ms after the read was asked`);
     assert(ws.hello && ws.hello.after === "a11:0" && ws.hello.items === 0, `hello ${JSON.stringify(ws.hello)}`);
     assert(answered.rowsAt !== null && answered.rowsAt < ws.helloAt, "rows were on screen before the hello");
   });
@@ -174,9 +189,11 @@ try {
     const ws = held.ws[0];
     assert(held.readAt !== null, "the file read was never asked");
     assert(ws, "no /ws/chat socket within 30 s");
-    const after = ws.at - held.readAt;
-    // readAt is stamped when Node hears of the request, a little after the page started its wait.
-    assert(after >= WAIT_MS - 300 && after <= WAIT_MS + 1_000, `opened ${after} ms after the read was asked`);
+    // On the page's clock: the wait starts right after the read is asked, so the socket comes no sooner
+    // than WAIT_MS after it (a timer's rounding aside). Node's own stamps lag the page's by CDP's delivery.
+    assert(held.readAsked !== null && held.socketMade !== null, `the page saw no read (${held.readAsked}) or no socket (${held.socketMade})`);
+    const after = Math.round(held.socketMade - held.readAsked);
+    assert(after >= WAIT_MS - 20 && after <= WAIT_MS + 1_000, `opened ${after} ms after the read was asked`);
     assert(!ws.url.includes("have="), `named a row it never painted: ${ws.url}`);
   });
   await check("…its hello is the whole one, the rows come from it, and Send stays usable meanwhile (a chat this tab woke)", () => {

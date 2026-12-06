@@ -7,6 +7,7 @@ import { git } from "./testing/repo";
 import type { QueueHarness } from "./testing/harness";
 import type { Fixture } from "./testing/repo";
 import { draftsLeft } from "../spec-drafts-state";
+import { draftsLeftOutWords } from "../../shared/merge-queue";
 import { writeOverride } from "./strategy";
 import { ancestor, assertSetAside, catchUp, clean, commitDrafts, DRAFTS, draftTree, keptFiles, oldDraftOnTarget, specKeptInGit } from "./testing/committed-drafts.test.helper";
 
@@ -227,8 +228,9 @@ for (const how of ["github-pr", "push-branch"] as const) {
       assert.deepEqual(draftTree(fx2, tip2, fx2.origin), old, "the target's old draft unchanged");
       assert.equal(git(fx2.origin, ["show", `${tip2}:src/app.txt`]), APP("line 3 changed").trim());
       const entry = await h2.entry(edited.id);
-      const said = JSON.stringify([entry, ...(entry.runs ?? []).map((id) => h2.run(id))]);
-      assert.match(said, /[Ii]ts change to legacy was left out: old drafts on main are only changed there/, "the card names what was left out");
+      const left = entry.landed?.draftsLeftOut ?? (entry as { request?: { draftsLeftOut?: string[] } }).request?.draftsLeftOut;
+      assert.deepEqual(left, ["legacy"], `the landing records what was left out: ${JSON.stringify(entry)}`);
+      assert.equal(draftsLeftOutWords(left), "Its change to legacy was left out: old drafts on main are only changed there.", "and the card says so");
     });
   });
 }

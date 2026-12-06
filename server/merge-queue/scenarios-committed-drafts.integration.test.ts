@@ -8,6 +8,7 @@ import { git, REPO_ROOT } from "./testing/repo";
 import type { QueueHarness } from "./testing/harness";
 import type { Fixture } from "./testing/repo";
 import { draftsLeft } from "../spec-drafts-state";
+import { draftsLeftOutWords } from "../../shared/merge-queue";
 import { ancestor, assertSetAside, catchUp, claimAt, clean, commitDrafts, DRAFTS, draftTree, keptFiles, oldDraftOnTarget, raceInFolder, specKeptInGit } from "./testing/committed-drafts.test.helper";
 
 /**
@@ -161,8 +162,8 @@ describe("old drafts on the target, and the folder at the instant of Land", () =
     assert.equal(claimAt(fx, tip, "legacy"), null, "never made official");
     assert.match(claimAt(fx, tip, "doc") ?? "", /does its one thing/, "the branch's own draft made official");
     assert.equal(fx.fileAt(tip, "src/app.txt"), APP("line 3 changed"));
-    const said = JSON.stringify([done, h.run(done.run!)]);
-    assert.match(said, /[Ii]ts change to legacy was left out: old drafts on main are only changed there/, "the card names what was left out");
+    assert.deepEqual(done.landed?.draftsLeftOut, ["legacy"], "the landing records what was left out");
+    assert.equal(draftsLeftOutWords(done.landed?.draftsLeftOut), "Its change to legacy was left out: old drafts on main are only changed there.", "and the card says so");
   });
 
   test("a branch with no draft in git (none, or drafts the project ignores): no Sova commit on the branch, the landing as before", async () => {

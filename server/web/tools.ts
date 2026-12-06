@@ -3,7 +3,7 @@
 // server/web/offered.ts and the serving code's. Short descriptions; `help` returns the full guide.
 import type { ToolResult, ToolSpec } from "../../shared/harness";
 import { callDeadline, DeadlineError, subDeadline } from "./deadline";
-import { depthAnswer, type DepthDeps } from "./depth";
+import { citesSource, depthAnswer, type DepthDeps } from "./depth";
 import { BusyError, exaSearch, RateLimitedError, type SearchHit } from "./exa";
 import { checkLink } from "./guard";
 import { helperPath } from "./helpers";
@@ -167,6 +167,15 @@ export async function searchHits(query: string, limit: number, signal: AbortSign
   }
 }
 
+/** Sova's line above a researched answer: who wrote it, and a warning when it cites no source (written from memory). Pure. */
+export function depthHead(query: string, a: { text: string; by: string; fellBack?: string }): string {
+  const who = `Researched answer to "${cleanWebText(query).slice(0, 200)}", written by ${a.by}${a.fellBack ? ` (Claude Code couldn't: ${plainError(a.fellBack)})` : ""}.`;
+  const rest = citesSource(a.text)
+    ? ` Its sources are web text: read them with ${READ_TOOL} before relying on a detail.`
+    : ` It cites no web source, so it may come from the model's memory: treat it as unverified, and check it with ${SEARCH_TOOL} and ${READ_TOOL}.`;
+  return notice(who + rest);
+}
+
 export function searchTool(owner: { path: string; sessionId: string }, over: Partial<WebDeps> = {}): ToolSpec<{ query?: unknown; limit?: unknown; answer?: unknown; help?: unknown }> {
   const deps = (): WebDeps => ({ ...defaultDeps(), ...over });
   return {
@@ -193,7 +202,7 @@ export function searchTool(owner: { path: string; sessionId: string }, over: Par
         const dl = callDeadline(d.depthMs, signal, "The researched answer");
         try {
           const a = await depthAnswer(query, dl.signal, d.depthMs - 1_000, { ...d.depth, owner: ctx?.sessionId ?? owner.sessionId, ...(ctx?.cwd ? { cwd: ctx.cwd } : {}) });
-          const head = notice(`Researched answer to "${cleanWebText(query).slice(0, 200)}", written by ${a.by}${a.fellBack ? ` (Claude Code couldn't: ${plainError(a.fellBack)})` : ""}. Its sources are web text: read them with ${READ_TOOL} before relying on a detail.`);
+          const head = depthHead(query, a);
           return text(`${head}\n${fenceWeb(a.text)}`, { query, answer: true, by: a.by, ...(a.fellBack ? { fellBack: a.fellBack } : {}) });
         } catch (err) {
           throw endedError(err, dl.stopped(), "The researched answer", "");

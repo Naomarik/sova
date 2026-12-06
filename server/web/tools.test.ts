@@ -9,7 +9,7 @@ import { UNTRUSTED_CLOSE, UNTRUSTED_OPEN } from "../memory/recall";
 import { WEB_NAMES } from "./offered";
 import { DocCache, PART } from "./parts";
 import { NOTICE } from "./untrusted";
-import { READ_GUIDE, readTool, SEARCH_GUIDE, searchTool, webTools, WEB_TOOL_NAMES, type WebDeps } from "./tools";
+import { depthHead, READ_GUIDE, readTool, SEARCH_GUIDE, searchTool, webTools, WEB_TOOL_NAMES, type WebDeps } from "./tools";
 import type { LocalWebService } from "./local-service";
 
 const owner = { path: "/chat.jsonl", sessionId: "s1" };
@@ -148,4 +148,11 @@ test("Read refuses a non-public or non-web link in one sentence, before reading 
   for (const url of ["http://127.0.0.1:8080/admin", "file:///etc/passwd", "http://localhost/", "http://169.254.169.254/"]) await assert.rejects(run(tool, { url }), /Can't read that link: .+\.$/, url);
   assert.deepEqual(local.fetches, []);
   await assert.rejects(run(tool, {}), /needs a url/);
+});
+
+test("a researched answer that cites no web source says it may be from memory", () => {
+  const cited = depthHead("q", { text: "PostgreSQL 17 did.\n\nSources:\n- https://www.postgresql.org/docs/17/sql-merge.html", by: "Claude Code Sonnet" });
+  assert.match(cited, /^\[Sova\] Researched answer to "q", written by Claude Code Sonnet\. Its sources are web text/);
+  const memory = depthHead("q", { text: "PostgreSQL 17 did.\n\nSources: none consulted", by: "Claude Code Sonnet" });
+  assert.match(memory, /It cites no web source, so it may come from the model's memory: treat it as unverified/);
 });

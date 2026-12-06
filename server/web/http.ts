@@ -142,7 +142,7 @@ function oneGet(url: URL, opts: GetOptions): Promise<GetResult> {
     );
     opts.signal.addEventListener("abort", onAbort, { once: true });
     armStall();
-    req.on("error", (err: Error) => done(err.name === "BlockedAddressError" ? err : new Error(requestErrorText(err, url.host))));
+    req.on("error", (err: Error) => done(err.name === "BlockedAddressError" ? err : new Error(requestErrorText(err, url.host, url.protocol === "https:"))));
     req.end();
   });
 }
@@ -162,14 +162,16 @@ const CODE_WORDS: Record<string, string> = {
 };
 
 /**
- * A failed request's reason in plain words, never empty: its code's words when known, else its own
+ * A failed request's reason (before any answer came; `secure`: over https) in plain words, never empty: its code's words when known, else its own
  * message, else the first of an AggregateError's errors (Bun's happy-eyeballs connect failure has
  * message "" and a code), else the bare code. Pure.
  */
-export function requestErrorText(err: unknown, host: string): string {
+export function requestErrorText(err: unknown, host: string, secure = false): string {
   const e = err as { message?: unknown; code?: unknown; errors?: unknown[] } | null;
   const inner = Array.isArray(e?.errors) ? (e!.errors[0] as { message?: unknown; code?: unknown } | undefined) : undefined;
   const code = String(e?.code ?? inner?.code ?? "");
+  // An https host that hangs up before any answer: Bun reports a refused certificate this way.
+  if (secure && code === "ECONNRESET") return `${host} closed the connection before answering (often a certificate or TLS problem)`;
   if (CODE_WORDS[code]) return CODE_WORDS[code]!.replace("{host}", host);
   const msg = [e?.message, inner?.message].map((m) => (typeof m === "string" ? m.trim() : "")).find(Boolean);
   if (msg) return msg.startsWith(host) ? msg : `${host}: ${msg}`;

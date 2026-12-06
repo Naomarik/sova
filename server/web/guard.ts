@@ -135,7 +135,8 @@ export function guardedLookup(resolve: Resolve = systemResolve, allow?: (address
         if (all) callback(null, addresses);
         else callback(null, addresses[0]!.address, addresses[0]!.family);
       },
-      (err: Error) => callback(new Error(`can't find ${host}: ${err.message}`), "", 0),
+      // Its code kept, so the request's error reads "can't find <host>" (http.ts requestErrorText).
+      (err: NodeJS.ErrnoException) => callback(Object.assign(new Error(`can't find ${host}: ${err.message}`), { code: err.code ?? "ENOTFOUND" }), "", 0),
     );
   };
 }

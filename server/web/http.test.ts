@@ -16,5 +16,10 @@ test("a failed request names its reason, never just the host", () => {
   assert.equal(requestErrorText(err("odd failure"), host), "example.com:81: odd failure");
   assert.equal(requestErrorText(err("", { code: "EWEIRD" }), host), "couldn't reach example.com:81 (EWEIRD)");
   assert.equal(requestErrorText(err(""), host), "couldn't reach example.com:81");
+  // The guard's lookup failure keeps its code: the host is named once.
+  assert.equal(requestErrorText(err("can't find x.example: getaddrinfo ENOTFOUND x.example", { code: "ENOTFOUND" }), "x.example"), "can't find x.example");
+  // Over https, a hang-up before any answer is likely the certificate; over http just a hang-up.
+  assert.equal(requestErrorText(err("", { code: "ECONNRESET" }), host, true), "example.com:81 closed the connection before answering (often a certificate or TLS problem)");
+  assert.equal(requestErrorText(err("", { code: "ECONNRESET" }), host), "example.com:81 closed the connection");
   for (const e of [bun, err(""), {}, null, undefined]) assert.match(requestErrorText(e, host), /\S+ .*example\.com:81|example\.com:81\S* \S/);
 });

@@ -47,6 +47,9 @@ test("the connection's lookup refuses a name if any of its addresses is non-publ
     assert.ok(r.err instanceof Error, host);
     assert.match(r.err!.message, /not a public internet address|has no address/, host);
   }
+  // A name that doesn't resolve fails with its code kept.
+  const unknown = await ask(guardedLookup(async () => Promise.reject(Object.assign(new Error("getaddrinfo ENOTFOUND gone.example"), { code: "ENOTFOUND" }))), "gone.example", true);
+  assert.equal((unknown.err as NodeJS.ErrnoException).code, "ENOTFOUND");
   // An IP literal is judged as itself, with no resolving.
   assert.ok((await ask(lookup, "10.0.0.1", false)).err instanceof BlockedAddressError);
 });

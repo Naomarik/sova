@@ -80,7 +80,8 @@ The machine can't tell which label is correct.
    default branch (origin's HEAD branch, else `master`, else `main`) it also writes an untracked
    `drafts/.gitignore` of `*` (`localRule`), unless Git ignores the drafts already: drafts made there stay
    uncommitted, and the rule ignores itself, so it is never committed either; draft folders that checkout already
-   tracks (old drafts) are excepted by name, so `git add` of one still works. It stays if that checkout later
+   tracks (old drafts) are excepted by name when the rule is written, so `git add` of one still works (a folder
+   committed there later needs `git add -f` once). It stays if that checkout later
    switches branch. A linked worktree's drafts are untouched: they are ordinary files of its branch. `check NAME` runs the core over the
    draft graph (`sova-spec.mjs check --spec .sova/spec/drafts/NAME/spec`) and splits its findings:
    `introduced` lists those the draft's base does not have (and `coreFindings`/`frontier` hold only

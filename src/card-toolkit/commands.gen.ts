@@ -272,6 +272,9 @@ export type CommandId =
   | "settings.memory.get"
   | "settings.subagents.get"
   | "settings.align.set"
+  | "settings.search.get"
+  | "settings.search.set"
+  | "settings.search.local.start"
   | "settings.cards.get"
   | "settings.cards.withdraw"
   | "settings.assistant-default.set"
@@ -4787,6 +4790,15 @@ export interface CommandParams {
     /** The Eagerness: "careful", or omitted for Eager */
     "eagerness"?: unknown;
   };
+  /** Settings → Search: the local search service's switch and state (off, building, starting, running, can't start and why), the container engine found, which search sources are available and which helper programs were found. (only looks; needs the card's owner trusted) */
+  "settings.search.get": Record<string, never>;
+  /** Turn the local search service on (Sova builds its image when missing; it starts at the first search) or off (its container is removed). (changes something; needs the card's owner trusted) */
+  "settings.search.set": {
+    /** true turns it on, false off */
+    "localService": boolean;
+  };
+  /** Try starting the local search service now, after it couldn't start, without waiting for the next search. Refused while it is off. (changes something; needs the card's owner trusted) */
+  "settings.search.local.start": Record<string, never>;
   /** The Sova-wide settings cards a Create chat prepared: waiting, and recently applied or dismissed. (only looks; needs the card's owner trusted) */
   "settings.cards.get": Record<string, never>;
   /** Dismiss a Sova-wide settings card a Create chat prepared. Nothing changes. (changes something; needs the card's owner trusted) */
@@ -5461,6 +5473,9 @@ export const COMMAND_EFFECTS: Record<CommandId, "looks" | "changes"> = {
   "settings.memory.get": "looks",
   "settings.subagents.get": "looks",
   "settings.align.set": "changes",
+  "settings.search.get": "looks",
+  "settings.search.set": "changes",
+  "settings.search.local.start": "changes",
   "settings.cards.get": "looks",
   "settings.cards.withdraw": "changes",
   "settings.assistant-default.set": "changes",

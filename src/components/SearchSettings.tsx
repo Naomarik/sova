@@ -1,4 +1,4 @@
-import { createEffect, createSignal, For, onCleanup, Show } from "solid-js";
+import { createSignal, For, onCleanup, Show } from "solid-js";
 import type { SearchSettingsInfo } from "../../shared/protocol";
 import { getSearchSettings, setSearchLocalService, startSearchLocalService } from "../lib/api";
 import { createPoll } from "../lib/poll";
@@ -9,7 +9,7 @@ import { Banner } from "./ui";
 import "./SearchSettings.css";
 
 /** How often the tab reads again while nothing moves, and while Sova builds or starts the service. */
-const SEARCH_POLL_MS = 15_000;
+const SEARCH_POLL_MS = 5000;
 const SETTLING_MS = 1500;
 
 const chipClass = (tone: ChipTone) => `chip${tone === "neutral" ? "" : ` chip-${tone}`}`;
@@ -26,18 +26,18 @@ function Chip(props: { tone: ChipTone; word: string; testid?: string }) {
 /**
  * Settings → Search (§app.web-search/settings): the local search service's switch and state, the
  * container engine, the search sources and the helper programs Read uses. The switch saves at once.
- * The tab reads its standing when it opens, every 15 s, and every 1.5 s while the service builds or starts.
+ * The tab reads its standing when it opens, every 5 s, and every 1.5 s while the service builds or starts.
  */
 export function SearchSettingsSection() {
   const poll = createPoll<SearchSettingsInfo>(getSearchSettings, SEARCH_POLL_MS);
   const [saving, setSaving] = createSignal(false);
 
-  // Look again soon while Sova is working on the service.
-  createEffect(() => {
-    if (!settling(poll.data())) return;
-    const t = setTimeout(() => poll.refetch(), SETTLING_MS);
-    onCleanup(() => clearTimeout(t));
-  });
+  // Look again soon while Sova is working on the service. A timer, not an effect on the data: an
+  // answer that didn't change (still starting) changes no field, so an effect would never fire again.
+  const fast = setInterval(() => {
+    if (!document.hidden && settling(poll.data())) poll.refetch();
+  }, SETTLING_MS);
+  onCleanup(() => clearInterval(fast));
 
   const flip = (on: boolean, el: HTMLInputElement) => {
     if (saving()) {

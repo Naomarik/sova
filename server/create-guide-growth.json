@@ -108,6 +108,7 @@
   "SOVA_ROUNDUP_NOW",
   "SOVA_SCHEDULE_SPEED",
   "SOVA_SCHEDULE_TICK_MS",
+  "SOVA_SEARCH_ENGINES",
   "SOVA_SELF_DNS",
   "SOVA_SELF_NODE_ID",
   "SOVA_SHARED_BASE",
@@ -204,6 +205,7 @@
    "voice": "computers",
    "experimental": "computers",
    "mcp-servers": "tools",
+   "search": "tools",
    "extensions": "extensions"
   },
   "definition": {
@@ -700,6 +702,9 @@
    "settings.subagents.get": "computers",
    "settings.align.set": "computers",
    "settings.assistant-default.set": "computers",
+   "settings.search.get": "tools",
+   "settings.search.set": "tools",
+   "settings.search.local.start": "tools",
    "push.test": "attention",
    "audit.list": "scripts",
    "org.owner.request.chat": "overseers",

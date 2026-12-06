@@ -17,6 +17,8 @@ test("each state has its chip and its line", () => {
     [{ phase: "starting", busy: true }, "info", "Starting", /Starting its container/],
     [{ phase: "running" }, "success", "Running", /^Running as sova-sharp-search, on this computer only\.$/],
     [{ phase: "cant-start", why: "no container engine found: install Docker or podman" }, "error", "Can't start", /^No container engine found: install Docker or podman\. Search uses Exa only until it can\.$/],
+    [{ phase: "cant-start", why: "no container engine found: install Docker or podman", engine: null, engines: [{ kind: "docker", state: "missing" }] }, "error", "Can't start", /^It can't start without a container engine Sova can use\. Search uses Exa only until it can\.$/],
+    [{ phase: "cant-start", why: "building the image failed: no space left on device" }, "error", "Can't start", /^Building the image failed: no space left on device\. Search/],
   ];
   for (const [over, tone, word, line] of rows) {
     assert.deepEqual(localChip(st(over)), { tone, word }, JSON.stringify(over));

@@ -21,3 +21,5 @@
 .search-list .list-row { gap: var(--space-3); }
 .search-list .list-title,
 .search-list .list-meta { margin: 0; }
+/* A source's reason is the fact the row exists to tell: it wraps, never ellipsizes. */
+.search-list .list-meta { white-space: normal; overflow: visible; text-overflow: clip; }

@@ -122,5 +122,5 @@ test("no engine: on reads Can't start with the reason, and the local source says
   assert.equal(r.body.local.why, "no container engine found: install Docker or podman");
   assert.equal(r.body.local.engine, null);
   assert.deepEqual(r.body.local.engines!.map((e) => e.state), ["missing", "missing"]);
-  assert.equal(r.body.sources.find((s) => s.id === "local")!.why, "no container engine found: install Docker or podman");
+  assert.equal(r.body.sources.find((s) => s.id === "local")!.why, "can't start (the reason is above)");
 });

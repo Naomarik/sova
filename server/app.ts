@@ -209,6 +209,8 @@ import { localRequest } from "./mesh/proxy";
 import { notPage, pageOnlyRefusal, personWatching, yourClickBody, yourClickRefusal } from "./page-only";
 import { registerProjectSettingsRoutes } from "./project-settings-routes";
 import { registerSovaSettingsRoutes } from "./sova-settings-routes";
+import { registerSearchSettingsRoutes } from "./web/search-settings-routes";
+import { webHelpersFound } from "./web/helpers";
 import { registerAgentCpuRoutes } from "./agent-cpu";
 import { setSovaSettingsDeps } from "./sova-settings";
 import { setCreateSettingsRun } from "./create-settings-tool";
@@ -577,6 +579,8 @@ export function buildApp(deps: AppDeps) {
   registerProjectOverseerRoutes(app);
   registerProjectSettingsRoutes(app);
   registerSovaSettingsRoutes(app);
+  // Settings → Search: the local search service's switch and standing, engines, sources, helpers (§app.web-search/settings).
+  registerSearchSettingsRoutes(app, { found: () => webHelpersFound() });
   // Settings → General's Agents' CPU: the optional ceiling on sova.slice (server/agent-cpu.ts).
   registerAgentCpuRoutes(app);
   setCreateSettingsRun(runCreateSettings);

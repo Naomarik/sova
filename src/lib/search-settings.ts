@@ -42,6 +42,8 @@ export function localLine(s: LocalSearchState): string {
     case "running":
       return `Running as ${s.container}, on this computer only.`;
     case "cant-start":
+      // No engine: the engine line under it says why; don't say it twice.
+      if (!s.engine && s.engines) return "It can't start without a container engine Sova can use. Search uses Exa only until it can.";
       return `${capital(s.why ?? "it couldn't start")}. Search uses Exa only until it can.`;
     default:
       return s.busy ? "Checking the container engine." : "It starts at the first search or read that needs it, and keeps running.";

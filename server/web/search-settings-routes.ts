@@ -48,7 +48,7 @@ export async function searchSettingsInfo(deps: SearchSettingsDeps): Promise<Sear
   const claude = found ? answerSource(found.claude) : { available: false, why: "couldn't be checked" };
   const openai = found ? answerSource(found.openai) : { available: false, why: "couldn't be checked" };
   const localWhy =
-    !local.on ? "turned off" : local.phase === "cant-start" ? (local.why ?? "it can't start") : local.phase === "building" ? "its image is building" : undefined;
+    !local.on ? "turned off" : local.phase === "cant-start" ? "can't start (the reason is above)" : local.phase === "building" ? "its image is building" : undefined;
   const sources: SearchSourceInfo[] = [
     { id: "exa", label: "Exa", role: "search, by default", available: true },
     { id: "local", label: "Local search service", role: "search when Exa can't, and reading pages", available: !localWhy, ...(localWhy ? { why: localWhy } : {}) },

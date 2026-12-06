@@ -87,6 +87,15 @@ export default function (pi) {
 - Live: that worker, from its start.
 - Check: the worker's view in the Subagents pane.
 
+## Web search and reading links
+
+- Change: nothing to build. Every chat whose profile keeps Web already has Search and Read, served by Sova. The one choice is the local search service: a search engine Sova runs in a container on this computer, off by default. On, Search falls back to it when Exa is busy, and Read reads pages through it.
+- Lives: Settings → Search on this computer.
+- Approves: the person, with its switch: it runs a container (Docker or Podman) and uses about 150 to 300 MB of memory while it runs.
+- By: Screen: the switch in Settings → Search. Or `settings.search.set` through the named commands (`scripts`), when the person asks you to.
+- Live: at once for every chat with Web. Sova builds its image when it is turned on and starts it at the first search that needs it.
+- Check: `settings.search.get` reads its state (off, building, on, starting, running, or can't start and why), the container engine, the search sources and the helper programs Read uses (`pdftotext`, `yt-dlp`, `gh`).
+
 ## MCP server
 
 - Change: a server that gives chats more tools: an address the person already has, or a command server you build as a program of the project.

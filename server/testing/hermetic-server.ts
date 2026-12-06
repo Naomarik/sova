@@ -393,6 +393,10 @@ export async function startHermeticServer(opts: HermeticServerOptions = {}): Pro
       ...(process.env.SOVA_QUICK_TUNNEL ? { SOVA_QUICK_TUNNEL: process.env.SOVA_QUICK_TUNNEL } : {}),
       // And its SOVA_CLOUDFLARED=off: the server never finds an installed cloudflared; a tunnel test passes its fake.
       ...(process.env.SOVA_CLOUDFLARED ? { SOVA_CLOUDFLARED: process.env.SOVA_CLOUDFLARED } : {}),
+      // No container engine, ever (server/web/local-engine.ts): the runner's SOVA_SEARCH_ENGINES="" is dropped with every
+      // SOVA_* above, and a test server must never run the machine's docker or podman (podman writes ~/.local/share/containers
+      // into the sentinel home); a test that drives the local search service passes its stand-in engine in opts.env.
+      SOVA_SEARCH_ENGINES: process.env.SOVA_SEARCH_ENGINES ?? "",
       ...(opts.env ?? {}),
     };
     const bootTimeout = opts.bootTimeoutMs ?? 30_000;

@@ -9,6 +9,8 @@
    "write",
    "project_verbs",
    "queue_push",
+   "search_web",
+   "read_link",
    "spec",
    "agent_ops",
    "team_ops"
@@ -34,6 +36,7 @@
    "<inline:sova-tours>",
    "<inline:sova-create-settings>",
    "<inline:sova-transcript-cards>",
+   "<inline:sova-web>",
    "<inline:sova-spec>"
   ]
  },
@@ -47,6 +50,8 @@
    "write",
    "project_verbs",
    "queue_push",
+   "search_web",
+   "read_link",
    "spec",
    "agent_ops",
    "team_ops",
@@ -167,7 +172,7 @@
        "cwd": "<cwd>\n<ws:plain>\n</cwd>",
        "mode": "@c87ee868ca970fd9"
       },
-      "toolsAdded": "@0b61eedba945cb80"
+      "toolsAdded": "@7619c060a799d2cc"
      },
      {
       "role": "user",
@@ -201,6 +206,8 @@
    "write",
    "project_verbs",
    "queue_push",
+   "search_web",
+   "read_link",
    "spec",
    "agent_ops",
    "team_ops",
@@ -235,7 +242,7 @@
       "cwd": "<cwd>\n<ws:plain>\n</cwd>",
       "mode": "@c87ee868ca970fd9"
      },
-     "toolsAdded": "@dbbe1ed6e5add16b"
+     "toolsAdded": "@908aa9fc8e97ed2e"
     }
    }
   ],

@@ -169,6 +169,7 @@ try {
     ["Models", dialog.locator(".model-policy-list")],
     ["Accounts", dialog.locator("#settings-accounts-title")],
     ["MCP Servers", dialog.locator("#settings-mcp-title")],
+    ["Search", dialog.locator("#settings-search-title")],
     ["Extensions", dialog.locator("#settings-ext-title")],
     ["Alignment", panel.getByText("How the align mode plans with you.", { exact: true })],
     ["Profiles", firstMine],

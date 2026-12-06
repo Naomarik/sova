@@ -201,15 +201,29 @@ describe("removals hold in the runtime (excludeTools)", () => {
     assert.ok(shell.includes("bash"), "shell: bash");
     for (const t of ["edit", "write"]) assert.ok(!shell.includes(t), `shell: no ${t}`);
     for (const t of ["bash", "edit", "write"]) assert.ok(fix.includes(t), `fixer: ${t}`);
-    for (const active of [shell, fix]) for (const t of ["agent_spawn", "team_create", "web_search", "worktree", "wake_nudge"]) assert.ok(!active.includes(t), `no ${t}`);
+    for (const active of [shell, fix]) for (const t of ["agent_spawn", "team_create", "web_search", "search_web", "read_link", "worktree", "wake_nudge"]) assert.ok(!active.includes(t), `no ${t}`);
   });
 
   test("a Default session is exactly as before: every tool, and no session tools", async () => {
     const chat = await acquireChat(makeSession(), true);
     const active = piSession(chat).getActiveToolNames();
-    for (const t of ["bash", "edit", "write", "agent_spawn", "web_search"]) assert.ok(active.includes(t), t);
+    for (const t of ["bash", "edit", "write", "agent_spawn", "web_search", "search_web", "read_link"]) assert.ok(active.includes(t), t);
     assert.ok(!active.some((t) => t.startsWith("session_")));
     for (const t of ["grep", "find", "ls"]) assert.ok(!active.includes(t), `${t}: pi's own default set, unchanged`);
+  });
+
+  test("Search and Read: a new chat has both; a profile without Web has neither; a chat that started without them never gains them", async () => {
+    const fresh = piSession(await acquireChat(makeSession(), true)).getActiveToolNames();
+    for (const t of ["search_web", "read_link"]) assert.ok(fresh.includes(t), `new chat: ${t}`);
+    const noWeb = piSession(await acquireChat(makeSession({ ...(parseProfile({ id: "no-web", label: "No web", icon: "grid", remove: ["web"], grant: [] }) as object), source: "project", project: cwd, projectName: "cwd" }), true));
+    for (const t of ["search_web", "read_link", "web_search"]) {
+      assert.ok(!noWeb.getActiveToolNames().includes(t), `Web off: no ${t}`);
+      assert.ok(!noWeb.getAllTools().some((d) => d.name === t), `Web off: ${t} not even in the registry`);
+    }
+    // A chat already talking when Search and Read came (its transcript declared neither): its tool set stays as it was.
+    const old = piSession(await acquireChat(makeSession(undefined, cwd, true), true)).getActiveToolNames();
+    for (const t of ["search_web", "read_link"]) assert.ok(!old.includes(t), `old chat: no ${t}`);
+    assert.ok(old.includes("bash"), "the rest of its tools as before");
   });
 });
 

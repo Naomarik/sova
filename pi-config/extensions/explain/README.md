@@ -81,9 +81,10 @@ prefix: the child's provider resumes it with `--resume <parent> --fork-session`
 instead of folding the history into one text message. If the parent's CLI child
 is busy or gone, or the transcripts don't line up, it folds as before (no cache).
 
-Web search/fetch is there **only** when `pi-web-access` is already installed in
-`~/.pi/agent/npm/node_modules` — "trivially available", never an install on the
-critical path of a slash command — and the parent declared its tools. The first
+Web search and reading is there **only** when Sova hosts the run and the parent
+itself has Sova's Search and Read (`search_web`, `read_link`: its Web capability
+on, in a chat started with them); Sova serves them to the child. A plain pi
+terminal has no web for it. The first
 extension the child loads, with discovery off, is the subagents worker
 marker, `../subagents/worker-mark.ts`: at its own session_start the child writes one
 `subagents-worker-session` custom entry into its session, and Sova keeps sessions

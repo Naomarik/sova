@@ -286,6 +286,7 @@
     "GET /api/settings/models/check": {"need":"sessions","is":"command","ids":["settings.models.check.status"]},
     "GET /api/settings/overseer": {"need":"sessions","is":"command","ids":["settings.overseer.get"]},
     "GET /api/settings/provider-limits": {"need":"sessions","is":"command","ids":["settings.provider-limits.get"]},
+    "GET /api/settings/search": {"need":"sessions","is":"command","ids":["settings.search.get"]},
     "GET /api/settings/session-titles": {"need":"sessions","is":"opted-out"},
     "GET /api/settings/spec": {"need":"sessions","is":"command","ids":["settings.spec.get"]},
     "GET /api/settings/spec/options": {"need":"sessions","is":"opted-out"},
@@ -613,6 +614,7 @@
     "POST /api/settings/cards/:card/withdraw": {"need":"admin","is":"command","ids":["settings.cards.withdraw"]},
     "POST /api/settings/decisions/probe": {"need":"admin","is":"opted-out"},
     "POST /api/settings/models/check": {"need":"admin","is":"command","ids":["settings.models.check"]},
+    "POST /api/settings/search/local/start": {"need":"admin","is":"command","ids":["settings.search.local.start"]},
     "POST /api/settings/subagents/restore": {"need":"admin","is":"opted-out"},
     "POST /api/subagents": {"need":"sessions","is":"pending"},
     "POST /api/time-spent/report": {"need":"sessions","is":"page-plumbing"},
@@ -715,6 +717,7 @@
     "PUT /api/settings/overseer": {"need":"admin","is":"opted-out"},
     "PUT /api/settings/project-assistant": {"need":"admin","is":"command","ids":["settings.assistant-default.set"]},
     "PUT /api/settings/provider-limits": {"need":"admin","is":"opted-out"},
+    "PUT /api/settings/search": {"need":"admin","is":"command","ids":["settings.search.set"]},
     "PUT /api/settings/session-titles": {"need":"admin","is":"opted-out"},
     "PUT /api/settings/spec": {"need":"admin","is":"opted-out"},
     "PUT /api/settings/subagents": {"need":"admin","is":"opted-out"},
@@ -783,6 +786,7 @@
     "server/tours/tools.ts": ["<computed: RECORD_TOUR_TOOL>","<computed: SHOW_TOUR_TOOL>","<computed: SHOW_TOUR_TOOL>"],
     "server/transcript-cards-tool.ts": ["<computed: CARD_TOOL>"],
     "server/transport/agent-tool.ts": ["transport_setup"],
-    "server/vis-check.ts": ["vis_check"]
+    "server/vis-check.ts": ["vis_check"],
+    "server/web/tools.ts": ["search_web","read_link"]
   }
 }

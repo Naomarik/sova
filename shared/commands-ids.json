@@ -328,7 +328,10 @@
     "project.merge-queue.switch.set",
     "session.worktree.mark",
     "project.merge-queue.scan.set",
-    "project.merge-queue.scan.clear"
+    "project.merge-queue.scan.clear",
+    "settings.search.get",
+    "settings.search.set",
+    "settings.search.local.start"
   ],
   "retired": [
     "settings.agents.get",

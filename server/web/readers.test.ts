@@ -2,7 +2,7 @@
 // that need no socket: the local service's page, its routing of PDFs, and missing helper programs.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { linkKind, pickCaptions, readLink, routedType, sniffImage, threadText, vttToText, youtubeId, type ReadCtx } from "./readers";
+import { linkKind, pickCaptions, readLink, routedType, unavailableWhy, sniffImage, threadText, vttToText, youtubeId, type ReadCtx } from "./readers";
 
 test("each kind of link goes to its reader", () => {
   const cases: [string, string][] = [
@@ -73,6 +73,13 @@ test("a GitHub issue or pull request reads as its text, then its comments and re
   assert.match(out, /## Files changed\n\na\.ts \(\+2 −1\)/);
 });
 
+test("the local service's own can't-run refusal is told apart from a page's error", () => {
+  assert.equal(unavailableWhy("the local search service can't start: no container engine Sova can use: docker can't be used (permission denied). podman can't be used."), "no container engine Sova can use");
+  assert.equal(unavailableWhy("the local search service is still building its image"), "is still building its image");
+  assert.equal(unavailableWhy("HTTP 403"), null);
+  assert.equal(unavailableWhy("not a text page: application/pdf"), null);
+});
+
 test("the local service's refusal of a non-text page routes it to the PDF or image reader", () => {
   assert.equal(routedType("not a text page: application/pdf"), "pdf");
   assert.equal(routedType("not a text page: image/png"), "image");
@@ -84,7 +91,7 @@ const ctxOf = (over: Partial<ReadCtx> = {}): ReadCtx => ({ signal: new AbortCont
 test("a page goes through the local service when it is on, and keeps its final address and title", async () => {
   const asked: string[] = [];
   const local = {
-    on: () => true,
+    on: () => true, usable: () => true,
     search: async () => [],
     fetchPage: async (url: string) => (asked.push(url), { markdown: "# Hi\n\ntext", title: "Hi", url: "https://example.com/final", truncated: true as const }),
   };
@@ -100,7 +107,7 @@ test("a page goes through the local service when it is on, and keeps its final a
 
 test("a missing helper program fails in one sentence naming it, before anything is fetched", async () => {
   const fetched: string[] = [];
-  const local = { on: () => true, search: async () => [], fetchPage: async (u: string) => (fetched.push(u), { markdown: "", url: u }) };
+  const local = { on: () => true, usable: () => true, search: async () => [], fetchPage: async (u: string) => (fetched.push(u), { markdown: "", url: u }) };
   const cases: [string, RegExp][] = [
     ["https://example.com/a.pdf", /Reading PDFs needs pdftotext, which isn't installed on this computer\.$/],
     ["https://youtu.be/jNQXAC9IVRw", /Reading YouTube videos needs yt-dlp, which isn't installed on this computer\.$/],

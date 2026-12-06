@@ -192,8 +192,20 @@ test("the plain reader reads a page, a PDF (pdftotext) and an image; a too-large
   await assert.rejects(read({ url: `${base}/big.png` }), /image is too large \(it is 8 MB, over the 3\.3 MB limit\)/);
 });
 
+test("a local service switched on but unable to run reads pages with the plain reader, and says so", async () => {
+  const cant = { on: () => true, usable: () => true, search: async () => [], fetchPage: async () => Promise.reject(new Error("the local search service can't start: no container engine Sova can use: docker can't be used")) };
+  const failed = textOf(await read({ url: `${base}/page` }, { local: () => cant }));
+  assert.match(failed, /^\[Sova\] a web page, read by plain reader\. The local search service couldn't start \(no container engine Sova can use\), so Sova's plain reader read this page\./);
+  assert.match(failed, /# Fixture page/);
+  const down = textOf(await read({ url: `${base}/page` }, { local: () => null, localDown: () => "is switched on but isn't running (see Settings → Search)" }));
+  assert.match(down, /^\[Sova\] a web page, read by plain reader\. The local search service is switched on but isn't running \(see Settings → Search\), so Sova's plain reader read this page\./);
+  // A page's own error through the service is not that: it stays the page's error.
+  const refuses = { ...cant, fetchPage: async () => Promise.reject(new Error("HTTP 403")) };
+  await assert.rejects(read({ url: `${base}/page` }, { local: () => refuses }), /HTTP 403/);
+});
+
 test("Exa's 429 sends the search to the local service when it is on, and fails plainly when not", async () => {
-  const local = { on: () => true, search: async () => [{ title: "Local", url: "https://l.example/", snippet: "" }], fetchPage: async () => ({ markdown: "", url: "" }) };
+  const local = { on: () => true, usable: () => true, search: async () => [{ title: "Local", url: "https://l.example/", snippet: "" }], fetchPage: async () => ({ markdown: "", url: "" }) };
   const run = (over: Partial<WebDeps>) => (searchTool(owner, deps({ exaUrl: `${base}/mcp`, ...over })).execute as unknown as (i: string, p: unknown) => Promise<{ content: { text?: string }[] }>)("t", { query: "q" });
   assert.match(textOf(await run({ local: () => local })), /Exa was rate-limiting searches, so this came from the local search service\./);
   await assert.rejects(run({}), /rate-limiting \(too many requests\); try again shortly/);

@@ -385,3 +385,36 @@ test("fetchPage joins every part, and cuts a page past FETCH_MAX", async () => {
   assert.equal(cut.markdown.length, FETCH_MAX);
   assert.equal(cut.truncated, true);
 });
+
+test("usable: off, building and Can't start are not; a failed start's minute over, it tries again in the background", async () => {
+  let now = 5_000_000;
+  let open!: () => void;
+  const engine = fakeEngine({ buildGate: new Promise<void>((r) => (open = r)) });
+  const { svc } = service(engine, fakeRpc(), { now: () => now });
+  assert.equal(svc.usable(), false, "off");
+  await svc.setOn(true);
+  await settle(svc);
+  assert.equal(svc.stateNow().phase, "building");
+  assert.equal(svc.usable(), false, "building");
+  open();
+  await settle(svc);
+  assert.equal(svc.stateNow().phase, "ready");
+  assert.equal(svc.usable(), true, "built, starts at the call");
+
+  const broken = fakeEngine({ docker: "missing", podman: "missing" });
+  const b = service(broken, fakeRpc(), { now: () => now });
+  await b.svc.setOn(true);
+  await settle(b.svc);
+  assert.equal(b.svc.stateNow().phase, "cant-start");
+  const calls = broken.calls.length;
+  assert.equal(b.svc.usable(), false);
+  assert.equal(broken.calls.length, calls, "no new try inside the minute");
+  now += 61_000;
+  broken.docker = "works";
+  broken.image = true;
+  assert.equal(b.svc.usable(), false, "this call goes the other way");
+  await settle(b.svc);
+  assert.ok(broken.calls.length > calls, "a try started in the background");
+  assert.equal(b.svc.stateNow().phase, "running");
+  assert.equal(b.svc.usable(), true);
+});

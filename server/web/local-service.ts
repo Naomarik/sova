@@ -127,6 +127,12 @@ export interface FetchedPage {
 export interface LocalWebService {
   /** Turned on in Settings → Search (cheap: a cached settings read). */
   on(): boolean;
+  /**
+   * On, and worth a call now: not building its image and not in Can't start. A call that finds it unusable goes
+   * the way it goes with the switch off (Exa, the plain reader). Cheap; once a failed start's minute has passed
+   * it starts another try in the background, and answers false for this call.
+   */
+  usable(): boolean;
   /** One search; starts or adopts the container on first use, all within `signal`. Throws an Error with a plain one-line reason. */
   search(query: string, limit: number, signal: AbortSignal): Promise<SearchHit[]>;
   /** One page as Markdown, whole (up to FETCH_MAX characters), same rules. */
@@ -190,6 +196,17 @@ export class LocalService implements LocalWebService {
 
   on(): boolean {
     return this.loadSettings().localService;
+  }
+
+  usable(): boolean {
+    if (!this.on()) return false;
+    if (this.phase === "building") return false;
+    if (this.phase !== "cant-start") return true;
+    if (!this.job && this.now() - this.since >= this.retryAfterMs) {
+      this.setPhase("ready");
+      void this.kick("running");
+    }
+    return false;
   }
 
   private setPhase(phase: LocalSearchPhase, why?: string): void {

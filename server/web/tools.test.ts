@@ -27,6 +27,7 @@ function localOf(hits: { title: string; url: string; snippet: string }[] | Error
     searches,
     fetches,
     on: () => true,
+    usable: () => true,
     search: async (q) => {
       searches.push(q);
       if (hits instanceof Error) throw hits;
@@ -99,6 +100,8 @@ test("Exa busy, rate-limited or failing goes to the local service once when it i
     assert.deepEqual(local.searches, ["q"]);
     await assert.rejects(run(searchTool(owner, depsOf({ exaFetch: c.exa })), { query: "q" }), c.plain);
   }
+  // Switched on but not running: the reason says that, not "turn it on".
+  await assert.rejects(run(searchTool(owner, depsOf({ exaFetch: exaFetch(429), localDown: () => "is switched on but isn't running (see Settings → Search)" })), { query: "q" }), /Exa's search is rate-limiting \(too many requests\), and the local search service is switched on but isn't running \(see Settings → Search\)\.$/);
   // Both fail: one plain sentence naming both.
   await assert.rejects(run(searchTool(owner, depsOf({ exaFetch: exaFetch(429), local: () => localOf(new Error("no container engine found")) })), { query: "q" }), /Exa was rate-limiting searches, and the local search service failed too: no container engine found$/);
 });

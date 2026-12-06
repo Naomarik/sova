@@ -60,8 +60,10 @@ export interface ReadCtx {
   signal: AbortSignal;
   /** What the call is doing now, for a deadline's message ("downloading the PDF"). */
   step(what: string): void;
-  /** The local search service, when on. */
+  /** The local search service, when on and usable. */
   local: LocalWebService | null;
+  /** Why the local service, switched on, isn't used (a note for the reader's answer), or null. */
+  localDown?: string | null;
   /** A helper program's full path, or null when it isn't installed. */
   which(program: "pdftotext" | "yt-dlp" | "gh"): Promise<string | null>;
   /** Tests: the guarded fetch's resolver and allowed addresses, and the program runner. */
@@ -106,18 +108,36 @@ export const routedType = (message: string): "pdf" | "image" | null =>
 
 /** A web page: the local search service when it is on, else the plain reader. */
 export async function readPage(url: string, ctx: ReadCtx): Promise<ReadOut> {
+  const notes: string[] = ctx.localDown ? [`The local search service ${ctx.localDown}, so Sova's plain reader read this page.`] : [];
   if (ctx.local) {
     ctx.step("reading the page through the local search service");
     try {
       const page = await ctx.local.fetchPage(url, ctx.signal);
       return doc(url, page.url || url, page.title ?? "", "page", "local search service", page.markdown, page.truncated ? ["The page was cut at 1,000,000 characters."] : []);
     } catch (err) {
-      const routed = err instanceof Error ? routedType(err.message) : null;
+      if (ctx.signal.aborted) throw err;
+      const message = err instanceof Error ? err.message : String(err);
+      const routed = routedType(message);
       if (routed === "pdf") return readPdf(url, url, ctx);
       if (routed === "image") return readImage(url, ctx);
-      throw err;
+      // A service that is on but can't run (no engine, a failed start) reads as one that is off: the plain reader reads the page.
+      const down = unavailableWhy(message);
+      if (down === null) throw err;
+      notes.push(`The local search service couldn't start (${down}), so Sova's plain reader read this page.`);
     }
   }
+  return plainPage(url, ctx, notes);
+}
+
+/** The local service's own "can't run" refusal (switched on, but unable to start or still building), as a short reason; null for any other error (the page's own). Pure. */
+export function unavailableWhy(message: string): string | null {
+  const m = /^the local search service (?:can't start|is still building its image|isn't available)(?::\s*)?(.*)$/is.exec(message.trim());
+  if (!m) return null;
+  const why = (m[1] ?? "").split(/(?<=[.:;])\s/)[0]!.replace(/[.:;]$/, "").trim();
+  return (why || message.trim().replace(/^the local search service\s*/i, "")).slice(0, 160);
+}
+
+async function plainPage(url: string, ctx: ReadCtx, carried: string[]): Promise<ReadOut> {
   ctx.step("downloading the page");
   const res = await guardedGet(url, { signal: ctx.signal, maxBytes: PAGE_MAX_BYTES, overflow: "cut", ...ctx.net });
   if (res.status < 200 || res.status >= 300) throw new Error(`the site answered HTTP ${res.status}${res.status === 403 || res.status === 429 ? " (it refuses automated readers)" : ""}`);
@@ -134,7 +154,7 @@ export async function readPage(url: string, ctx: ReadCtx): Promise<ReadOut> {
     throw new Error(`it isn't a page Read can show as text (${type})`);
   ctx.step("extracting the page's text");
   const text = decodeBody(res.body, res.contentType);
-  const notes = res.truncated ? [`The page was cut at ${mb(PAGE_MAX_BYTES)}.`] : [];
+  const notes = [...carried, ...(res.truncated ? [`The page was cut at ${mb(PAGE_MAX_BYTES)}.`] : [])];
   const html = type.includes("html") || (!type && looksLikeHtml(text)) || (type === "text/plain" ? false : looksLikeHtml(text));
   if (!html) return doc(url, res.url, "", "text", "plain reader", text, notes);
   const body = htmlToText(text, res.url);

@@ -3,7 +3,8 @@
 // - a reply that breaks is never retried by pi (hard line 3), even with pi's auto-retry on in settings and an error
 //   pi would retry for any other model; the reply ends with its error, agy got exactly one prompt, and the next
 //   message the user sends is the next prompt;
-// - after a restart the chat, read back from its file, carries on in the same agy conversation. Workers may run on Antigravity, so the chat here is a worker on
+// - after a restart the chat, read back from its file, carries on in the same agy conversation;
+// - Edit from here (rewind), Regenerate and compaction are refused by the chat itself, with nothing written or sent. Workers may run on Antigravity, so the chat here is a worker on
 // `antigravity-cli/gemini-4-neon`. Seen failing in a scratch copy without noRetryOnAntigravity (open.ts): pi retried,
 // and the chat kept two failed replies.
 import assert from "node:assert/strict";
@@ -36,7 +37,8 @@ await import("../testing/in-process-chats");
 const { acquireChat, disposeAllChats, disposeHeldChat, setWorkerSpec, warmChatRuntime } = await import("../chat-manager");
 const { canonicalPath } = await import("../paths");
 const { disposeAllAgyBridges } = await import("./bridge");
-const { fakeAgyEvents } = await import("./fake-agy.test.helper");
+const { fakeAgyEvents, until } = await import("./fake-agy.test.helper");
+const { ANTIGRAVITY_COMPACT_REFUSAL, ANTIGRAVITY_REWIND_REASON } = await import("../../shared/antigravity");
 
 before(async () => {
   await warmChatRuntime();
@@ -112,4 +114,25 @@ test("a broken reply is never retried, the next message is the next prompt, and 
   const last = readFileSync(path, "utf8").trim().split("\n").map((l) => JSON.parse(l) as { message?: { role: string; stopReason?: string; content?: { type: string; text?: string }[] } }).filter((e) => e.message?.role === "assistant").pop()!.message!;
   assert.equal(last.stopReason, "stop");
   assert.match(last.content!.map((b) => b.text ?? "").join(""), /\(gemini-4-neon, low\).*Answer to: and now\?/, "the model and thinking level were set again");
+
+  // Going back in the conversation is refused by the chat itself, whoever asks (an old tab, a script, an agent's
+  // chat action): nothing is written, agy is sent nothing.
+  const file = readFileSync(path, "utf8");
+  const userEntry = file.trim().split("\n").map((l) => JSON.parse(l) as { id?: string; message?: { role: string } }).find((e) => e.message?.role === "user")!.id!;
+  const answers: Array<{ type: string; id?: string; message?: string }> = [];
+  const client = { send: (m: unknown) => void answers.push(m as never), sendRaw: (j: string) => void answers.push(JSON.parse(j)) } as never;
+  again.attach(client);
+  const asks: Array<[Record<string, unknown>, string, string]> = [
+    [{ type: "rewind", id: "r1", entryId: userEntry }, "rewind_refused", ANTIGRAVITY_REWIND_REASON],
+    [{ type: "regenerate", id: "g1", entryId: userEntry }, "regenerate_refused", ANTIGRAVITY_REWIND_REASON],
+    [{ type: "compact", id: "c1" }, "compact_refused", ANTIGRAVITY_COMPACT_REFUSAL],
+  ];
+  for (const [ask, refused, message] of asks) {
+    again.handle(client, ask as never);
+    await until(() => answers.some((a) => a.id === ask.id && /_refused$|^(rewound|regenerated|compacted)$/.test(a.type)), `${ask.type}'s answer`);
+    const answer = answers.find((a) => a.id === ask.id && a.type.endsWith("_refused"));
+    assert.deepEqual([answer?.type, answer?.message], [refused, message], `${ask.type}: ${JSON.stringify(answers.filter((a) => a.id === ask.id))}`);
+  }
+  assert.equal(readFileSync(path, "utf8"), file, "nothing was written");
+  assert.equal(prompts().length, 4, "agy was sent nothing");
 });

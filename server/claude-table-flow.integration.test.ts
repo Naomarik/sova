@@ -55,7 +55,6 @@ exec node ${JSON.stringify(FAKE)} "$@"
 const table = (rows: string[], latestValue: string) => `const T=[${rows.join(",")}];var c={latest_per_family:${latestValue}};`;
 const withModels = (...ids: string[]) => table([...fixture.rows, ...ids.map(rowFor)], latest(ids.at(-1)!));
 
-
 let s: HermeticServer | undefined;
 after(async () => {
   await s?.stop();

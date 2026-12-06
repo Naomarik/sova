@@ -27,11 +27,14 @@ export const draftsOnly = (files: readonly string[]): boolean => files.length > 
  * base (it carries it uncommitted), or one the branch adds or changes since that merge base (`git diff --name-only
  * <mb>..<commit> -- .sova/spec/drafts/<name>` lists a file: a draft that landed, its folder left out of the target,
  * then edited). `target` and `commit` are revisions; with no merge base the target stands in for it. → the own
- * names, in `names`' order
+ * names, in `names`' order. Throws when git fails (never read as "not the branch's": a committed draft would be dropped).
  */
 export async function ownDrafts(git: GitRun, cwd: string, o: { target: string; commit: string; names: readonly string[] }): Promise<string[]> {
 	if (!o.names.length) return [];
-	const mb = (await git(["merge-base", o.target, o.commit], cwd)).stdout.trim() || o.target;
+	const m = await git(["merge-base", o.target, o.commit], cwd);
+	// Exit 1 with nothing said: no common ancestor. Anything else unread is git's failure.
+	if (m.code !== 0 && !(m.code === 1 && !m.stdout.trim())) throw new Error(`git merge-base ${o.target} ${o.commit} failed (exit ${m.code})`);
+	const mb = m.stdout.trim() || o.target;
 	const tracked = async (rev: string, n: string) => (await git(["cat-file", "-e", `${rev}:${DRAFTS_DIR}/${n}`], cwd)).code === 0;
 	const out: string[] = [];
 	for (const n of o.names) {
@@ -42,6 +45,7 @@ export async function ownDrafts(git: GitRun, cwd: string, o: { target: string; c
 			continue;
 		}
 		const d = await git(["diff", "--name-only", `${mb}..${o.commit}`, "--", `${DRAFTS_DIR}/${n}`], cwd);
+		if (d.code !== 0) throw new Error(`git diff ${mb.slice(0, 12)}..${o.commit.slice(0, 12)} -- ${DRAFTS_DIR}/${n} failed (exit ${d.code})`);
 		if (d.stdout.trim()) out.push(n);
 	}
 	return out;

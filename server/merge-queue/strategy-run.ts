@@ -130,12 +130,13 @@ export async function publishEntry(ctx: PublishCtx, o: PublishInput, intent: (st
     if (!a.ok) return { kind: "refused", why: a.why, blame: "setup" };
   }
   if (o.tip !== o.mergeSha && o.chatIdle && !(await o.chatIdle())) return { kind: "wait", why: `the chat working on ${o.branch} is busy: the spec docs commit waits until it is idle` };
-  const p = await promoteDocs(ctx.git, ctx.root, { branch: o.branch, commit: o.commit, mergeSha: o.mergeSha, tip: o.tip, runId: o.runId, worktree: o.worktree });
+  const p = await promoteDocs(ctx.git, ctx.root, { branch: o.branch, commit: o.commit, mergeSha: o.mergeSha, tip: o.tip, runId: o.runId, worktree: o.worktree, base: o.base });
   if (p.kind === "wait") return p;
   if (p.kind === "refused") return { kind: "refused", why: p.why, blame: "branch" };
-  // The branch folder has the docs commit, its drafts as they are; what is pushed leaves them out (publish.ts).
-  const out = await pushedWithoutDrafts(ctx.git, ctx.root, { branch: o.branch, head: p.head, base: o.base, ...(ctx.remote ? { remote: ctx.remote } : {}) });
-  if ("why" in out) return { kind: "refused", why: out.why, blame: "setup" };
+  // The branch is pushed exactly as the chat's folder has it, its drafts set aside at Land (publish.ts): a head that
+  // would still bring drafts to the target is the branch's to fix, never pushed.
+  const out = await pushedWithoutDrafts(ctx.git, ctx.root, { branch: o.branch, head: p.head, base: o.base, target: ctx.target });
+  if ("why" in out) return { kind: "refused", why: out.why, blame: "branch" };
   const head = out.sha;
   intent("push", head);
   const texts = o.text ? [{ label: "the request's title", text: o.text.title }, { label: "the request's description", text: o.text.body }] : undefined;

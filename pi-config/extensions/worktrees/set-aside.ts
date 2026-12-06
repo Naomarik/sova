@@ -33,8 +33,9 @@ export type SetAside =
 /** The ignore file each set-aside folder keeps (untracked, ignoring itself too). */
 export const KEEP_LOCAL = "*\n";
 
-/** The set-aside commit's subject. */
-export const setAsideMessage = (names: readonly string[]): string => `Spec drafts set aside for landing: ${names.join(", ")}`;
+/** The set-aside commit's subject: this, a colon, and the names. */
+export const SET_ASIDE_SUBJECT = "Spec drafts set aside for landing";
+export const setAsideMessage = (names: readonly string[]): string => `${SET_ASIDE_SUBJECT}: ${names.join(", ")}`;
 
 /** The draft folders tracked at `rev` (`ls-tree -d`), sorted; none when it has no drafts folder. Throws on a git failure. */
 export async function trackedDraftFolders(git: GitEnvRun, cwd: string, rev: string): Promise<string[]> {
@@ -94,9 +95,11 @@ async function identity(git: GitEnvRun, cwd: string, head: string): Promise<Reco
 /**
  * Set aside the drafts of the branch checked out in `cwd` (al_1 q6): the draft folders tracked at HEAD that `target` (a
  * revision: the main branch) does not track, never an old draft the target has. `expect`: the head the caller read
- * (Land's pinned commit); HEAD elsewhere is busy. The caller has checked the folder is at rest (no uncommitted files).
+ * (Land's pinned commit); HEAD elsewhere is busy. The caller has checked the folder is at rest (no uncommitted files),
+ * or passes `force` to take the folders out of the index whatever they hold there (an uncommitted draft edit the
+ * worktree merge lands too); the files on disk are never touched either way.
  */
-export async function setAsideDrafts(git: GitEnvRun, cwd: string, o: { target: string; expect?: string }): Promise<SetAside> {
+export async function setAsideDrafts(git: GitEnvRun, cwd: string, o: { target: string; expect?: string; force?: boolean }): Promise<SetAside> {
 	if (!existsSync(join(cwd, ".sova/spec"))) return { kind: "none" };
 	const head = (await git(["rev-parse", "--verify", "-q", "HEAD"], cwd)).stdout.trim();
 	if (!head) return { kind: "failed", why: `${cwd} has no commit checked out` };
@@ -136,7 +139,7 @@ export async function setAsideDrafts(git: GitEnvRun, cwd: string, o: { target: s
 			undoIgnores();
 			return { kind: "busy", why: `${cwd} moved while its spec drafts were set aside: the folder is busy, try again` };
 		}
-		const rm = (await indexLocked(git, cwd)) ? { code: 1 } : await git(["rm", "-r", "-q", "--cached", "--", ...paths], cwd);
+		const rm = (await indexLocked(git, cwd)) ? { code: 1 } : await git(["rm", "-r", "-q", "--cached", ...(o.force ? ["-f"] : []), "--", ...paths], cwd);
 		if (rm.code !== 0) {
 			await git(["update-ref", "-m", "spec drafts set aside: undone", "HEAD", head, commit], cwd);
 			undoIgnores();

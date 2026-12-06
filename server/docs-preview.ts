@@ -2,7 +2,7 @@ import { execFile } from "node:child_process";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { DocsPreview } from "./ready-to-land";
-import { draftNamesIn, draftsFingerprint } from "./spec-drafts-state";
+import { DRAFT_NAME, draftNamesIn, draftsFingerprint } from "./spec-drafts-state";
 import { queueTargetOfTree } from "./worktrees";
 import { type GitRun, ownDrafts } from "../pi-config/extensions/worktrees/own-drafts.ts";
 
@@ -57,7 +57,8 @@ const git: GitRun = (args, cwd) =>
 /** The branch's own drafts in `dir` at `head`, by the one rule (own-drafts.ts), against the branch it lands on: the
  *  queue's target, else master, else main. No target branch: every draft (nothing to tell them apart by). */
 export async function ownDraftsOf(dir: string, head: string): Promise<string[]> {
-  const names = draftNamesIn(dir) ?? [];
+  // Only folders named as drafts are (the tool refuses any other name; draftsHash and the approval skip them too).
+  const names = (draftNamesIn(dir) ?? []).filter((n) => DRAFT_NAME.test(n));
   if (!names.length) return [];
   for (const t of [queueTargetOfTree(dir), "master", "main"]) {
     if (!t || (await git(["rev-parse", "--verify", "-q", `refs/heads/${t}`], dir)).code !== 0) continue;

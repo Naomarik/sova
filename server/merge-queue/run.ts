@@ -560,7 +560,9 @@ async function runOnce(input: RunInput, hooks: RunHooks, deps: RunDeps): Promise
     tip = docs.sha;
     const more = (await gitProc(copy, ["diff", "--name-only", `${mergeSha}..${tip}`])).out.split("\n").filter(Boolean);
     writeFileSync(changedFile, `${[...changed, ...more].join("\n")}\n`);
-    if (squash) {
+    // A merge that changed nothing went back to the target's head above: the docs commit is the one commit, with its
+    // own message (never the target's previous commit's).
+    if (squash && mergeSha !== base) {
       // One commit: the branch's changes and their docs together, on the target's head.
       const msg = (await gitOut(copy, ["log", "-1", "--format=%B", mergeSha])).trimEnd();
       const docsLog = steps.all.find((x) => x.id === "docs")?.log;
@@ -1420,7 +1422,8 @@ async function concludeMerge(copy: string, commit: string, env: Record<string, s
   } catch (err) {
     return { error: err instanceof Error ? err.message : String(err) };
   }
-  const c = await copyGit(copy, [...NO_BACKGROUND_CLEANUP, "commit", "--no-edit", "--no-verify", "--quiet"], { env, log, locks });
+  // --cleanup=strip: a settled draft-only conflict's "# Conflicts:" lines never reach the target's history.
+  const c = await copyGit(copy, [...NO_BACKGROUND_CLEANUP, "commit", "--no-edit", "--cleanup=strip", "--no-verify", "--quiet"], { env, log, locks });
   if (c.code !== 0) return { error: c.locked?.why ?? `committing the merge failed: ${tail(c.out)}` };
   return { sha: await gitOut(copy, ["rev-parse", "HEAD"]) };
 }
@@ -1448,7 +1451,14 @@ async function makeDocs(o: { input: RunInput; copy: string; steps: Steps; ident:
   // Only the branch's own drafts land: an untracked one it carries, or a tracked one it adds or changes. A tracked
   // draft the target already has (a project that commits its drafts) is never landed, changed or deleted here.
   // A dry run's base is the tried commit itself: the branch's own are told against the target's head, as at landing.
-  const names = await ownDrafts(o.copy, o.input.tryOnly ? (o.input.trialTarget?.head ?? o.input.base) : o.input.base, o.input.commit, snapshot);
+  let names: string[];
+  try {
+    names = await ownDrafts(o.copy, o.input.tryOnly ? (o.input.trialTarget?.head ?? o.input.base) : o.input.base, o.input.commit, snapshot);
+  } catch (err) {
+    const why = err instanceof Error ? err.message : String(err);
+    st.end("failed", { detail: why });
+    return { kind: "machine", why: `the branch's own spec drafts couldn't be told: ${why}` };
+  }
   const others = snapshot.filter((n) => !names.includes(n));
   if (others.length) st.log(`not the branch's (tracked, unchanged by it): ${others.length} draft${others.length === 1 ? "" : "s"}${others.length <= 10 ? ` (${others.join(", ")})` : ""}\n`);
   if (!names.length) {

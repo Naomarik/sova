@@ -588,7 +588,7 @@ export interface DraftsHash {
   each: Record<string, string>;
 }
 
-const DRAFT_NAME = /^[a-z0-9][a-z0-9_-]{0,63}$/;
+export const DRAFT_NAME = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 const sha = (buf: Buffer) => createHash("sha256").update(buf).digest("hex");
 const readOr = (path: string): Buffer | null => {
   try {

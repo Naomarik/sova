@@ -588,6 +588,8 @@ export class ProjectQueue {
     // Host landings recorded before their pins were kept: read now, while their entries are still here to read.
     for (const e of [...this.q.entries].filter((x) => x.state === "landed" && x.landed?.via === "host").sort((a, b) => a.landed!.at.localeCompare(b.landed!.at))) {
       if (!this.q.hostPins?.[e.branch]?.includes(e.commit)) this.keepHostPin(e.branch, e.commit);
+      const published = e.request?.publishedHead;
+      if (published && !this.q.hostPins?.[e.branch]?.includes(published)) this.keepHostPin(e.branch, published);
     }
     // A dry run is running only while this server runs it: one the records still call running stopped with the last
     // server (§app.project-setup/trial), and so did its run.
@@ -3344,6 +3346,13 @@ export class ProjectQueue {
       this.armFixTimer();
       return;
     }
+    // Re-pinned at the branch's tip in its folder (at rest: fixBlocked refuses uncommitted files): drafts the fix
+    // committed are set aside first, as at Land (al_1 q6). Busy or failed: the run's safety net leaves them out.
+    if (wt && (await revParse(this.git, this.root, `refs/heads/${e.branch}`)) === commit) {
+      const head = await this.targetHead();
+      const s = head ? await this.setAside(wt, head, commit) : undefined;
+      if (s?.kind === "set-aside") commit = s.commit;
+    }
     this.reviewEvent(e, { kind: "checked" });
     const moved = commit !== e.commit;
     e.commit = commit;
@@ -4556,7 +4565,10 @@ export class ProjectQueue {
     const all = this.deps.draftsHash?.(wt);
     if (!all) return undefined;
     // The one rule (worktrees/own-drafts.ts), as the run's docs step reads it.
-    const names = await ownDrafts((args, cwd) => this.git(args, cwd), this.root, { target: `refs/heads/${this.q.target}`, commit, names: all.names });
+    // A git failure is never "none of them": a committed draft would silently drop out of the approval.
+    const names = await ownDrafts((args, cwd) => this.git(args, cwd), this.root, { target: `refs/heads/${this.q.target}`, commit, names: all.names }).catch((e: unknown) => {
+      throw new MergeFailure("busy", `${commit.slice(0, 7)}'s spec drafts couldn't be read: ${e instanceof Error ? e.message : String(e)}`);
+    });
     if (!names.length) return undefined;
     if (names.length === all.names.length) return { hash: all.hash, names };
     const hash = createHash("sha256").update(names.map((n) => `${n} ${all.each?.[n] ?? ""}`).join("\n")).digest("hex");
@@ -5609,6 +5621,10 @@ export class ProjectQueue {
         if (r.kind === "merged") {
           for (const c of r.parents) if (!this.q.landed.includes(c)) this.q.landed.push(c);
           this.keepHostPin(e.branch, e.commit);
+          // What the host merged is the head Sova pushed (the approved commit, its drafts set aside, plus the spec docs
+          // commit): pinned too, so a host's squash or rebase still reads that head as landed (al_1 a12).
+          const published = e.request.publishedHead;
+          if (published && published !== e.commit) this.keepHostPin(e.branch, published);
           e.request.mergeCommit = r.sha;
           e.state = "landed";
           this.reviewEvent(e, { kind: "landed" });

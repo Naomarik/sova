@@ -1,5 +1,5 @@
 // GET /api/sessions's first read and repeat reads (§app.decisions/list-rows, §app.session-list/listing-reuse):
-// `scope=open` leaves the archive out and counts it; `again=1` answers from the list the server holds, never a
+// `scope=open` leaves the archive and workers' sessions out and counts the archive; `again=1` answers from the list the server holds, never a
 // rebuild of every row, yet never from before a change a request made. In-process, in a throwaway agent dir.
 import { dropScratchAgentDir, scratchAgentDir } from "./testing/scratch-agent-dir";
 import assert from "node:assert/strict";
@@ -21,14 +21,15 @@ const { ARCHIVED_COUNT_HEADER } = await import("../src/lib/summary-diff");
 
 after(() => dropScratchAgentDir());
 
-/** A web session last written an hour ago (past the just-written guard): its path. */
-function sessionFile(id: string): string {
+/** A session last written an hour ago (past the just-written guard): its path. A web session, or a worker's own. */
+function sessionFile(id: string, worker = false): string {
   const path = join(sessionsDir, `2026-10-17T00-00-00-000Z_${id}.jsonl`);
   writeFileSync(path, `${[
     JSON.stringify({ type: "session", version: 3, id, timestamp: "2026-10-17T00:00:00.000Z", cwd: "/tmp" }),
-    JSON.stringify({ type: "message", id: "m1", parentId: null, timestamp: "2026-10-17T00:00:01.000Z", message: { role: "user", content: "hi" } }),
+    ...(worker ? [JSON.stringify({ type: "custom", customType: "subagents-worker-session", id: "w0", parentId: null, timestamp: "2026-10-17T00:00:00.500Z", data: { v: 1 } })] : []),
+    JSON.stringify({ type: "message", id: "m1", parentId: worker ? "w0" : null, timestamp: "2026-10-17T00:00:01.000Z", message: { role: "user", content: "hi" } }),
   ].join("\n")}\n`);
-  addWebSession(id);
+  if (!worker) addWebSession(id);
   const then = new Date(Date.now() - 3_600_000);
   utimesSync(path, then, then);
   return canonicalPath(path);
@@ -49,9 +50,10 @@ const a = sessionFile("route-a");
 sessionFile("route-b");
 const c = sessionFile("route-c");
 await archive(c, true);
+sessionFile("route-w", true);
 
-test("scope=open: every row but the archived ones, and how many it left out; no scope: every row, no count", async () => {
-  assert.deepEqual(await get(), { ids: ["route-a", "route-b", "route-c"], held: null });
+test("scope=open: every row but the archived ones and workers' sessions, and how many archived it left out; no scope: every row, no count", async () => {
+  assert.deepEqual(await get(), { ids: ["route-a", "route-b", "route-c", "route-w"], held: null });
   assert.deepEqual(await get("?scope=open"), { ids: ["route-a", "route-b"], held: "1" });
 });
 
@@ -62,7 +64,7 @@ test("again=1 builds no row afresh, a window's first read does; both show a chan
   await archive(a, true);
   assert.deepEqual(await get("?again=1&scope=open"), { ids: ["route-b"], held: "2" });
   await archive(a, false);
-  assert.deepEqual(await get("?again=1"), { ids: ["route-a", "route-b", "route-c"], held: null });
+  assert.deepEqual(await get("?again=1"), { ids: ["route-a", "route-b", "route-c", "route-w"], held: null });
   assert.equal(afresh(), before, "repeat reads answer from the held list");
   await archive(a, true);
   assert.deepEqual(await get("?scope=open"), { ids: ["route-b"], held: "2" });

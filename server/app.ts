@@ -80,7 +80,7 @@ import { getAgentsInsight, getHiddenWorkers, getMemberInbox, getSessionInsight, 
 import { registerUsageRoutes } from "./usage-routes";
 import { registerChatUsageRoutes } from "./chat-usage-routes";
 import { sessionFeed } from "./session-feed";
-import { ARCHIVED_COUNT_HEADER, inOpenScope, LIST_VERSION_HEADER } from "../src/lib/summary-diff";
+import { ARCHIVED_COUNT_HEADER, heldBackArchived, inOpenScope, LIST_VERSION_HEADER } from "../src/lib/summary-diff";
 import { archiveSession, cleanupSessions, getSessionSummary, idOf, listCwds, listSessionFiles, listSessions, listSessionsAfresh, onSessionArchived } from "./sessions-index";
 import { QUEUE_CHAT_MODE_REFUSAL, queueChatRole } from "../shared/merge-queue";
 import { cleanSessionTitle, readSessionTitleRecords, SESSION_TITLE_MAX, setSessionTitle } from "./session-titles";
@@ -380,7 +380,7 @@ export function buildApp(deps: AppDeps) {
   // (§app.session-list/listing-reuse), so a refresh shows a change no watch heard. A window that already holds a
   // list says so (`again=1`: it came back to the tab, its feed reconnected or nudged it): the list the server holds
   // answers, the feed's last clean comparison or any listing listSessions would hand out, never a rebuild of every row.
-  // `scope=open` leaves out the archived rows that aren't live (inOpenScope) and counts them in a header
+  // `scope=open` leaves out the archived rows and workers' sessions that aren't live (inOpenScope), counting the archived ones in a header
   // (§app.decisions/list-rows): a window's first read; it reads the whole list when something needs those rows.
   app.get("/api/sessions", async (c) => {
     // Several at once (tabs, peers) share a build that started after the request arrived.
@@ -395,9 +395,8 @@ export function buildApp(deps: AppDeps) {
     const answer = (list: SessionSummary[]) => {
       const rows = pairs ? withLabels(list, pairs) : list;
       if (!open) return c.json(rows);
-      const kept = rows.filter(inOpenScope);
-      c.header(ARCHIVED_COUNT_HEADER, String(rows.length - kept.length));
-      return c.json(kept);
+      c.header(ARCHIVED_COUNT_HEADER, String(rows.filter(heldBackArchived).length));
+      return c.json(rows.filter(inOpenScope));
     };
     if (!feed) return answer(await read());
     const { body, epoch, version } = await feed.snapshot(read);

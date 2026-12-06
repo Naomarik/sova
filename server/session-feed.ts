@@ -1,6 +1,6 @@
 import type { SessionFeedMessage, SessionMarks, SessionSummary } from "../shared/protocol";
 import { randomBytes } from "node:crypto";
-import { inOpenScope, rowEntry, rowsDigest } from "../src/lib/summary-diff";
+import { heldBackArchived, inOpenScope, rowEntry, rowsDigest } from "../src/lib/summary-diff";
 import { attentionChanged } from "./attention-memo";
 import { feedConnected, feedHeard, listGeneration, listInputsMoved } from "./list-generation";
 
@@ -415,10 +415,10 @@ export class SessionFeed {
     const prev = this.base;
     const { upsert, remove, next } = diffRows(prev ?? new Map(), list);
     this.base = next;
-    // The rows a scope=open read leaves out, at this version (labels never move a row in or out of it).
+    // The archived rows a scope=open read leaves out, at this version (labels never move a row in or out of it).
     const archived = (): number => {
       let n = 0;
-      for (const r of next.values()) if (!inOpenScope(r)) n++;
+      for (const r of next.values()) if (heldBackArchived(r)) n++;
       return n;
     };
     if (prev && (upsert.length || remove.length)) {

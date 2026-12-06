@@ -146,14 +146,20 @@ export function byActivity(a: SessionSummary, b: SessionSummary): number {
 export const LIST_VERSION_HEADER = "X-Sova-List-Version";
 
 /**
- * Whether a row is in a window's first read (GET /api/sessions?scope=open): every row but an archived one
- * that isn't live (a live archived chat stays on top, §app.session-list/regions-top-and-archive). The held-back
- * rows come with a full read, when something needs them. The server's scope, its count and the feed's `open`
- * digest and `archived` count all read this, and so does the page following the feed's deltas.
+ * Whether a row is in a window's first read (GET /api/sessions?scope=open): every live row (a live archived chat
+ * stays on top, §app.session-list/regions-top-and-archive), and every other row that is neither archived nor a
+ * worker's own session (never a sidebar row, and most of the list). The held-back rows come with a full read, when
+ * something needs them. The server's scope, its count and the feed's `open` digest and `archived` count all read
+ * this, and so does the page following the feed's deltas.
  */
-export const inOpenScope = (s: Pick<SessionSummary, "archived" | "live">): boolean => s.archived !== true || s.live !== null;
+export const inOpenScope = (s: Pick<SessionSummary, "archived" | "live" | "workerSession">): boolean =>
+  s.live !== null || (s.archived !== true && s.workerSession !== true);
 
-/** GET /api/sessions?scope=open: how many rows it held back (`inOpenScope` false). */
+/** A held-back row the Archive counts: archived, not live, not a worker's session (`ARCHIVED_COUNT_HEADER`). */
+export const heldBackArchived = (s: Pick<SessionSummary, "archived" | "live" | "workerSession">): boolean =>
+  !inOpenScope(s) && s.workerSession !== true;
+
+/** GET /api/sessions?scope=open: how many archived rows it held back (`heldBackArchived`; held-back workers aren't counted). */
 export const ARCHIVED_COUNT_HEADER = "X-Sova-Archived-Count";
 
 export function parseListVersion(v: string | null | undefined): { epoch: string; version: number } | null {

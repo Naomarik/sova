@@ -119,9 +119,10 @@ describe("rows sockets beside old ones", () => {
   });
 
   test("rows_check with each safety-net re-diff: the digest of the list at its version, and of the open scope's rows with the count it leaves out", async () => {
-    // The open scope keeps a live archived chat (it stays on top) and leaves out only an archived one that isn't live.
+    // The open scope keeps every live row (a live archived chat stays on top) and leaves out archived rows and workers'
+    // sessions that aren't live; only the archived ones are counted.
     const live = { pid: 1, status: "idle" };
-    const list = [row("a"), row("b", { archived: true }), row("c", { archived: true, live }), row("d", { origin: "external" })];
+    const list = [row("a"), row("b", { archived: true }), row("c", { archived: true, live }), row("d", { origin: "external" }), row("w", { workerSession: true }), row("x", { workerSession: true, live })];
     const h = harness(list, 30);
     const rows: SessionFeedMessage[] = [];
     h.feed.add((m) => rows.push(m), { rows: true });
@@ -132,7 +133,7 @@ describe("rows sockets beside old ones", () => {
     assert.ok(check, "a rows_check was sent");
     assert.equal(check.version, h.feed.listVersion.version);
     assert.equal(check.digest, rowsDigest(list.map(clone)));
-    assert.equal(check.open, rowsDigest([list[0]!, list[2]!, list[3]!].map(clone)));
+    assert.equal(check.open, rowsDigest([list[0]!, list[2]!, list[3]!, list[5]!].map(clone)));
     assert.notEqual(check.open, check.digest);
     assert.equal(check.archived, 1);
     h.feed.stop();

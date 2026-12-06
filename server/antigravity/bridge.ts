@@ -17,7 +17,8 @@ import { DEFAULT_CONTEXT_WINDOW, loadAntigravityCatalog, saveAntigravityCatalog,
 import { RpcCallError, RpcClosedError } from "./jsonrpc";
 import { antigravityRoot } from "./launch";
 import { type HeldCall, type McpCallResult, type McpTool, SovaMcpServer } from "./mcp-server";
-import { ensureProfile, RELAY_SOCKET_ENV, RELAY_TOKEN_ENV, SOVA_MCP_SERVER } from "./profile";
+import { EAGER_TOOL_NAMES, ensureProfile, RELAY_SOCKET_ENV, RELAY_TOKEN_ENV, SOVA_MCP_SERVER } from "./profile";
+import { toolBudget, toolBudgetWarning } from "./tool-budget";
 
 // ---------------------------------------------------------------------------------------------------------------
 // Neutral shapes
@@ -183,6 +184,8 @@ export interface BridgeOptions {
   toolGraceMs?: number;
   /** A built-in tool agy tried and the hook refused (for the record). */
   onBuiltinRefused?(sessionId: string, name: string): void;
+  /** Which tools agy is told to load eagerly, and so counts against its tool budget (default: EAGER_TOOL_NAMES). */
+  eagerTools?(name: string): boolean;
 }
 
 export class AgyBridge {
@@ -268,9 +271,17 @@ export class AgyBridge {
     }
 
     // A new turn.
+    const opening = !this.record;
     await this.ensureSession(req);
     const turn: LiveTurn = { owner: 0, events: [], wake: null, held: new Map(), toolTimer: null, ended: false, draining: false };
     if (this.context && this.context.size > 0 && this.context.used >= this.context.size * 0.98) throw new AgyRefusal(ANTIGRAVITY_CONTEXT_FULL);
+    // A new conversation's first reply opens with the tools agy would leave out, by name (its eager-tool budget cuts
+    // silently, largest first). Sova's tools load lazily, so this says nothing unless some are made eager.
+    if (opening) {
+      const eager = this.o.eagerTools ?? ((name: string) => EAGER_TOOL_NAMES.includes(name));
+      const warning = toolBudgetWarning(toolBudget(req.tools, eager));
+      if (warning) yield { type: "text", delta: `Sova: ${warning}\n\n` };
+    }
     await this.applyModel(req);
     const blocks = this.promptBlocks(req, users, await this.syncTools(req.tools), this.instructionsUpdate(req.systemPrompt));
     this.live = turn;

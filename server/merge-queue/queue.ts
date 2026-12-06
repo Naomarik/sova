@@ -3,7 +3,7 @@ import { pendingWhileOff, viewWhileOff } from "../cleanup-switch";
 import { queueQuietWork } from "./card-port";
 import { copyShapeOf } from "./copy";
 import { hostProblem } from "./host-sendback";
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { dirname, join } from "node:path";
 import {
@@ -66,7 +66,8 @@ import { branchTips, countBetween, type Git, isAncestor, ownCommitsPast, realGit
 import { type BranchLeft, branchLanded, branchLeft, type LandingRecords, NO_LANDINGS, registerQueueReading } from "../nothing-left";
 import type { GitRunner } from "../worktrees";
 import { canLand, checkoutOf, dirtyWhy, firstParents, landTip, pushTip } from "./land";
-import { recordLandedDrafts } from "./landed-drafts";
+import { copyDraftForRun, recordLandedDrafts } from "./landed-drafts";
+import { ownDrafts } from "../../pi-config/extensions/worktrees/own-drafts.ts";
 import { allowedKeys, allowFileOf, allowMatches, factsOf, hitLines, namesListEmpty, openHits, scanPlanned } from "./names-step";
 import { scanPublication, thingsThatLook } from "./publish-scan";
 import { type MergeNoticeKind, nothingToLandWords } from "./notices";
@@ -4077,7 +4078,7 @@ export class ProjectQueue {
           draftsDir = join(runDir, "drafts");
           for (const n of drafts.names) {
             const from = join(wt, ".sova", "spec", "drafts", n);
-            if (existsSync(from)) cpSync(from, join(draftsDir, n), { recursive: true });
+            if (existsSync(from)) copyDraftForRun(from, join(draftsDir, n));
           }
         }
       } else draftsFromCommit = true;
@@ -4528,19 +4529,8 @@ export class ProjectQueue {
   private async branchDrafts(wt: string, commit: string): Promise<{ hash: string; names: string[] } | undefined> {
     const all = this.deps.draftsHash?.(wt);
     if (!all) return undefined;
-    const dir = ".sova/spec/drafts/";
-    const nameOf = (path: string) => (path.startsWith(dir) ? path.slice(dir.length).split("/")[0] : undefined);
-    const tracked = new Set<string>();
-    for (const ref of [commit, `refs/heads/${this.q.target}`]) {
-      const r = await this.git(["ls-tree", "-r", "--name-only", ref, "--", dir], this.root);
-      if (r.code === 0) for (const l of r.stdout.split("\n")) { const n = nameOf(l.trim()); if (n) tracked.add(n); }
-    }
-    if (!all.names.some((n) => tracked.has(n))) return { hash: all.hash, names: all.names };
-    const changed = new Set<string>();
-    const d = await this.git(["diff", "--name-only", `refs/heads/${this.q.target}...${commit}`, "--", dir], this.root);
-    if (d.code !== 0) throw new MergeFailure("busy", `git diff of ${commit.slice(0, 7)}'s drafts failed: ${d.stderr.trim()}`);
-    for (const l of d.stdout.split("\n")) { const n = nameOf(l.trim()); if (n) changed.add(n); }
-    const names = all.names.filter((n) => !tracked.has(n) || changed.has(n));
+    // The one rule (worktrees/own-drafts.ts), as the run's docs step reads it.
+    const names = await ownDrafts((args, cwd) => this.git(args, cwd), this.root, { target: `refs/heads/${this.q.target}`, commit, names: all.names });
     if (!names.length) return undefined;
     if (names.length === all.names.length) return { hash: all.hash, names };
     const hash = createHash("sha256").update(names.map((n) => `${n} ${all.each?.[n] ?? ""}`).join("\n")).digest("hex");
@@ -4630,7 +4620,7 @@ export class ProjectQueue {
       // A draft proved landed has landed: never tried again (§chat.worktrees/ready-to-land). An unread answer tries them all.
       for (const n of e.approval.drafts.names.filter((x) => !left || left.drafts.includes(x))) {
         const from = join(e.worktree, ".sova", "spec", "drafts", n);
-        if (existsSync(from)) cpSync(from, join(draftsDir, n), { recursive: true });
+        if (existsSync(from)) copyDraftForRun(from, join(draftsDir, n));
       }
     }
     const clean = cleanFor(this.q.clean, this.now(), e.branch);

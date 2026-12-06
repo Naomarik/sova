@@ -434,6 +434,9 @@ describe("a merge run", () => {
         }
         writeFileSync(join(dst, "draft.json"), readFileSync(join(dst, "draft.json"), "utf8").replaceAll(nm(0), name));
       }
+      // Drafts made in the main checkout on the default branch stay uncommitted there (q4): these old ones were
+      // committed before that rule, so its ignore file goes before they are.
+      rmSync(join(fx.project, ".sova/spec/drafts/.gitignore"), { force: true });
       git(fx.project, ["add", "-A", ".sova/spec", ".gitignore"]);
       git(fx.project, ["commit", "-q", "-m", `${n} tracked drafts`]);
       return fx;
@@ -455,7 +458,7 @@ describe("a merge run", () => {
       expect(git(r.out.copy!, ["status", "--porcelain"])).toBe("");
     });
 
-    test("a branch that changes one of hundreds of tracked drafts lands exactly that draft; the others stay as they were", async () => {
+    test("a branch that edits one of hundreds of tracked drafts the target carries: none is made official, and every one stays exactly as the target has it (al_1 q1)", async () => {
       const fx = await tracked(200);
       const before = fx.head();
       const br = fx.branch("one", { "src/app.txt": "changed\n" });
@@ -467,11 +470,12 @@ describe("a merge run", () => {
       const commit = git(br.checkout, ["rev-parse", "HEAD"]);
       const r = await run(fx, { ...br, commit }, { drafts: true });
       expect(r.out.verdict, r.out.why).toBe("passed");
-      expect(r.steps.get("docs")!.result).toBe("passed");
-      expect(claimsAt(fx, r.out.tip!).sort()).toEqual([`.sova/spec/claims/b/${nm(7)}.json`, `.sova/spec/claims/b/${nm(7)}.md`]);
-      expect(git(fx.project, ["show", `${r.out.tip}:.sova/spec/claims/b/${nm(7)}.md`])).toContain("Stale seven, now meant.");
-      // The docs commit touches no draft: the tracked drafts are the merge's, untouched.
-      expect(git(fx.project, ["diff", "--name-only", `${r.merged}..${r.out.tip}`, "--", ".sova/spec/drafts"])).toBe("");
+      // An old draft on the target is never the branch's own, edited or not: never re-promoted.
+      expect(r.steps.get("docs")).toMatchObject({ result: "skipped", detail: "no spec drafts of the branch's own" });
+      expect(claimsAt(fx, r.out.tip!)).toEqual([]);
+      // The branch's edit never reaches the target's draft either: the drafts folder is the target's, byte for byte.
+      expect(git(fx.project, ["ls-tree", "-r", r.out.tip!, "--", ".sova/spec/drafts"])).toBe(git(fx.project, ["ls-tree", "-r", before, "--", ".sova/spec/drafts"]));
+      expect(fx.fileAt(r.out.tip!, "src/app.txt")).toBe("changed\n");
       expect(draftsAt(fx, before).length).toBeTruthy();
       expect(git(r.out.copy!, ["status", "--porcelain"])).toBe("");
     });

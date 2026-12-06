@@ -1,9 +1,9 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { draftOfficial } from "../../pi-config/extensions/spec/core/official.mjs";
-import { draftSpecHash, landedReceiptOf, withDraftsLock, writeLandedReceipt } from "../spec-drafts-state";
+import { draftSpecHash, landedReceiptOf, receiptStoreOf, storedDraftJson, storedReceipts, storeLandedReceipt, withDraftsLock, writeLandedReceipt } from "../spec-drafts-state";
 import { type Git, isAncestor } from "./guard";
 
 /** The run folder's record of what its docs step made official: the spec commit and, per draft, its hash as landed
@@ -40,6 +40,13 @@ export async function recordLandedDrafts(o: { git: Git; root: string; runDir: st
   if (rec.commit !== o.tip && !(await isAncestor(o.git, o.root, rec.commit, o.tip))) return [];
   const draftsDir = join(o.worktree, ".sova", "spec", "drafts");
   if (!existsSync(draftsDir)) return [];
+  // A draft.json tracked in Git (a project that doesn't ignore its drafts, a branch that committed them) never gets the
+  // receipt written into it: it goes to the receipt store outside the tracked tree, so the folder stays as committed.
+  const tracked = new Set<string>();
+  for (const n of Object.keys(rec.drafts)) {
+    const t = await o.git(["ls-files", "--error-unmatch", "--", `.sova/spec/drafts/${n}/draft.json`], o.worktree).catch(() => ({ code: 1 }));
+    if (t.code === 0) tracked.add(n);
+  }
   const wrote: string[] = [];
   const r = await withDraftsLock(
     draftsDir,
@@ -48,7 +55,8 @@ export async function recordLandedDrafts(o: { git: Git; root: string; runDir: st
         try {
           if (!d || typeof d.hash !== "string" || draftSpecHash(draftsDir, n) !== d.hash) continue;
           const receipt = o.docs === "on-target" ? { commit: rec.commit, target: o.target, hash: d.hash, at: o.now, by: `merge-queue ${o.run}` } : null;
-          if (writeLandedReceipt(join(draftsDir, n), receipt, Array.isArray(d.promotions) ? d.promotions : [])) wrote.push(n);
+          const write = tracked.has(n) ? storeLandedReceipt : writeLandedReceipt;
+          if (write(join(draftsDir, n), receipt, Array.isArray(d.promotions) ? d.promotions : [])) wrote.push(n);
         } catch (err) {
           o.log?.(`${n}: the landing receipt couldn't be written: ${err instanceof Error ? err.message : String(err)}`);
         }
@@ -58,6 +66,15 @@ export async function recordLandedDrafts(o: { git: Git; root: string; runDir: st
   ).catch((err: unknown) => ({ busy: true as const, held: err instanceof Error ? err.message : String(err) }));
   if (r.busy) o.log?.(`the drafts in ${o.worktree} weren't marked landed: their lock is held (${r.held})`);
   return wrote;
+}
+
+/** A branch folder's draft copied for a run (the approval's snapshot, a dry run): whole, with what the receipt store
+ *  keeps for it written into the copy's draft.json, so the spec tool in the merge copy sees what already landed. */
+export function copyDraftForRun(from: string, to: string): void {
+  cpSync(from, to, { recursive: true });
+  if (!storedReceipts(receiptStoreOf(from)).drafts[basename(from)]) return;
+  const d = storedDraftJson(from);
+  if (d) writeFileSync(join(to, "draft.json"), JSON.stringify(d, null, 2) + "\n");
 }
 
 export interface BackfillRow {

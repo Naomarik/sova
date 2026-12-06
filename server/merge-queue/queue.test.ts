@@ -202,7 +202,7 @@ describe("approval", () => {
       }
     });
 
-    test("a branch that changes one tracked draft (and adds an untracked one) names exactly those; a later edit to a stale draft in its worktree changes nothing", async () => {
+    test("a branch that changes one of the target's tracked drafts (and adds an untracked one) names only the untracked one: a draft the target carries is never the branch's (al_1 q1); a later edit to a stale draft changes nothing", async () => {
       const k = makeKit({ deps: { draftsHash: (dir: string) => draftsHash(dir) } });
       try {
         k.repo.commitOn(k.repo.root, stale(20), "stale drafts");
@@ -214,7 +214,7 @@ describe("approval", () => {
         mkdirSync(join(b.path, ".sova/spec/drafts/fresh/spec"), { recursive: true });
         writeFileSync(join(b.path, ".sova/spec/drafts/fresh/spec/b.md"), "new\n");
         const { entry } = await q.add({ branch: "feat/one", by: "land-button" });
-        assert.deepEqual(entry.approval.drafts?.names, ["fresh", "old-3"]);
+        assert.deepEqual(entry.approval.drafts?.names, ["fresh"]);
         // Editing a draft the branch doesn't own (uncommitted, outside the approval) is not "drafts changed".
         writeFileSync(join(b.path, ".sova/spec/drafts/old-7/spec/claims/a.md"), "local edit\n");
         // What the run carried, read while it runs: the copy is deleted once the run is done with it.
@@ -227,7 +227,7 @@ describe("approval", () => {
         await landed(k, entry.id);
         const input = k.run.inputs[0]!;
         assert.ok(input.draftsDir);
-        assert.deepEqual(carried, ["fresh", "old-3"], "the branch's own drafts, not old-7");
+        assert.deepEqual(carried, ["fresh"], "the branch's own drafts, not the target's old-3 or old-7");
         assert.equal(existsSync(input.draftsDir!), false, "the run's drafts copy is gone once it ended");
         assert.ok(existsSync(join(input.runDir, "run.json")), "its record stays");
       } finally {
@@ -241,10 +241,11 @@ describe("approval", () => {
         k.repo.commitOn(k.repo.root, stale(5), "stale drafts");
         const q = await k.q();
         await q.pause("hold");
-        const b = k.repo.branch("feat/own", { ".sova/spec/drafts/old-1/spec/claims/a.md": "mine\n" });
+        // A draft the branch committed (the target hasn't it): the branch's own.
+        const b = k.repo.branch("feat/own", { ".sova/spec/drafts/mine/spec/claims/a.md": "mine\n" });
         const { entry } = await q.add({ branch: "feat/own", by: "land-button" });
-        assert.deepEqual(entry.approval.drafts?.names, ["old-1"]);
-        writeFileSync(join(b.path, ".sova/spec/drafts/old-1/spec/claims/a.md"), "mine, edited\n");
+        assert.deepEqual(entry.approval.drafts?.names, ["mine"]);
+        writeFileSync(join(b.path, ".sova/spec/drafts/mine/spec/claims/a.md"), "mine, edited\n");
         await q.resume();
         await until(async () => (await k.entry(entry.id)).decision?.kind === "drafts-changed", "a Drafts changed decision");
       } finally {

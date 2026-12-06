@@ -1,4 +1,7 @@
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { DRAFTS_DIR } from "../../pi-config/extensions/worktrees/own-drafts.ts";
 import { NO_BACKGROUND_CLEANUP, noBackgroundCleanupEnv } from "../git-no-background";
 import { countBetween, type Git, isAncestor, revParse, statusArgs, worktreesOf } from "./guard";
 import { firstParents, landTip } from "./land";
@@ -39,7 +42,8 @@ const trailerOf = (runId: string) => `Sova-Spec-Landing: merge-queue ${runId}`;
 /**
  * Put the run's docs commit on the chat's own branch (q9 = c): the same change the run made official in the copy
  * (`mergeSha..tip`), applied onto the approved commit, committed with the copy's message and author, then the branch
- * fast-forwarded to it in its worktree (`merge --ff-only`, so the chat's folder has the very commit that is pushed).
+ * fast-forwarded to it in its worktree (`merge --ff-only`, so the chat's folder has the commit that is pushed, or, when
+ * its spec drafts are left out of the push, its first parent: pushedWithoutDrafts).
  * Only while the worktree is clean and still at the approved commit; the caller checked the owning chat is idle.
  * Idempotent: a branch already one docs commit (this run's trailer) past the approved commit is taken as made.
  */
@@ -84,6 +88,56 @@ export async function promoteDocs(git: Git, root: string, o: { branch: string; c
     if (u.code !== 0) return { kind: "wait", why: `${o.branch} moved while its spec docs commit was made` };
   }
   return (await revParse(git, root, `refs/heads/${o.branch}`)) === docs ? { kind: "made", head: docs } : { kind: "wait", why: `${o.branch} moved while its spec docs commit was made` };
+}
+
+/** The trailer of the commit pushed in place of the branch's head when that head carries spec drafts. */
+export const DRAFTS_OUT_TRAILER = "Sova-Drafts-Left-Out:";
+
+/**
+ * What is pushed for the branch's `head` (al_1 a3): its spec drafts never reach the target through a host's merge, so
+ * the pushed commit's `.sova/spec/drafts/` is exactly the target's (`base`). `head` itself when it already is; else a
+ * commit of head's tree with that folder set to base's, parents `head` and, when the remote's branch is the one Sova
+ * pushed for an earlier landing (this trailer, its first parent in head's history), that one too, so the push stays a
+ * fast-forward (Land Again). Made by plumbing in a private index: nothing is checked out, the chat's folder keeps its
+ * drafts. Its author and dates are head's, so a retry makes the same commit.
+ */
+export async function pushedWithoutDrafts(git: Git, root: string, o: { branch: string; head: string; base: string; remote?: string }): Promise<{ sha: string } | { why: string }> {
+  const dir = DRAFTS_DIR;
+  const subtree = async (rev: string) => (await git(["rev-parse", "--verify", "-q", `${rev}:${dir}`], root)).stdout.trim();
+  const [mine, theirs] = await Promise.all([subtree(o.head), subtree(o.base)]);
+  const rb = await remoteBranch(git, root, o.branch, o.remote);
+  if ("why" in rb) return rb;
+  let earlier: string | null = null;
+  if (rb.sha && rb.sha !== o.head && (await revParse(git, root, rb.sha)) && !(await isAncestor(git, root, rb.sha, o.head))) {
+    const body = (await git(["log", "-1", "--format=%B", rb.sha], root)).stdout;
+    const first = await revParse(git, root, `${rb.sha}^1`);
+    if (body.includes(DRAFTS_OUT_TRAILER) && first && (await isAncestor(git, root, first, o.head))) earlier = rb.sha;
+  }
+  if (mine === theirs && !earlier) return { sha: o.head };
+  const tmp = mkdtempSync(join(tmpdir(), "sova-drafts-out-"));
+  try {
+    const env = { ...process.env, GIT_INDEX_FILE: join(tmp, "index") };
+    const step = async (args: string[]) => {
+      const r = await git(args, root, { env });
+      if (r.code !== 0) throw new Error(`git ${args[0]}: ${firstLine(r.stderr || r.stdout)}`);
+      return r.stdout.trim();
+    };
+    await step(["read-tree", o.head]);
+    await step(["rm", "-r", "-q", "-f", "--cached", "--ignore-unmatch", "--", dir]);
+    if (theirs) await step(["read-tree", `--prefix=${dir}/`, theirs]);
+    const tree = await step(["write-tree"]);
+    const meta = (await git(["log", "-1", "--format=%an%x00%ae%x00%aI%x00%cn%x00%ce%x00%cI", o.head], root)).stdout.trim().split("\0");
+    const [an, ae, ad, cn, ce, cd] = meta;
+    const who = { ...process.env, ...(an ? { GIT_AUTHOR_NAME: an } : {}), ...(ae ? { GIT_AUTHOR_EMAIL: ae } : {}), ...(ad ? { GIT_AUTHOR_DATE: ad } : {}), ...(cn ? { GIT_COMMITTER_NAME: cn } : {}), ...(ce ? { GIT_COMMITTER_EMAIL: ce } : {}), ...(cd ? { GIT_COMMITTER_DATE: cd } : {}) };
+    const c = await git(["commit-tree", tree, "-p", o.head, ...(earlier ? ["-p", earlier] : []), "-m", `Leave ${o.branch}'s spec drafts out of what lands`, "-m", `The drafts stay on the branch; only the official spec they made lands.\n\n${DRAFTS_OUT_TRAILER} ${o.head}`], root, { env: who });
+    const sha = c.stdout.trim();
+    if (c.code !== 0 || !sha) return { why: `leaving the spec drafts out of the push failed: ${firstLine(c.stderr)}` };
+    return { sha };
+  } catch (err) {
+    return { why: `leaving the spec drafts out of the push failed: ${err instanceof Error ? err.message : String(err)}` };
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
 }
 
 export type BranchPushResult = { state: "pushed"; sha: string; from: string | null } | { state: "refused"; why: string; hits?: string[] };

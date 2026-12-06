@@ -5,7 +5,7 @@ import { type Git, isAncestor, revParse } from "./guard";
 import { checkRequestText, draftRequest, type Drafter, loadRequestKit, type RequestInput, signed } from "./hosts/request-kit";
 import { HOST_NAME, type HostAdapter, NO_HOST_WORDS, NO_ORIGIN_WORDS, type HostKind, type HostRepo, hostOfHow, type RequestFacts, wireFacts } from "./hosts/types";
 import { firstParents } from "./land";
-import { fetchTarget, promoteDocs, pushBranch } from "./publish";
+import { fetchTarget, promoteDocs, pushBranch, pushedWithoutDrafts } from "./publish";
 import type { RequestHow } from "./strategy";
 
 /**
@@ -133,7 +133,10 @@ export async function publishEntry(ctx: PublishCtx, o: PublishInput, intent: (st
   const p = await promoteDocs(ctx.git, ctx.root, { branch: o.branch, commit: o.commit, mergeSha: o.mergeSha, tip: o.tip, runId: o.runId, worktree: o.worktree });
   if (p.kind === "wait") return p;
   if (p.kind === "refused") return { kind: "refused", why: p.why, blame: "branch" };
-  const head = p.head;
+  // The branch folder has the docs commit, its drafts as they are; what is pushed leaves them out (publish.ts).
+  const out = await pushedWithoutDrafts(ctx.git, ctx.root, { branch: o.branch, head: p.head, base: o.base, ...(ctx.remote ? { remote: ctx.remote } : {}) });
+  if ("why" in out) return { kind: "refused", why: out.why, blame: "setup" };
+  const head = out.sha;
   intent("push", head);
   const texts = o.text ? [{ label: "the request's title", text: o.text.title }, { label: "the request's description", text: o.text.body }] : undefined;
   const pushed = await pushBranch(ctx.git, ctx.root, { branch: o.branch, tip: head, base: o.base, namesFile: ctx.namesFile, ...(ctx.allowFile ? { allowFile: ctx.allowFile } : {}), ...(ctx.holdFile ? { holdFile: ctx.holdFile } : {}), ...(texts ? { texts } : {}), ...(ctx.remote ? { remote: ctx.remote } : {}) });

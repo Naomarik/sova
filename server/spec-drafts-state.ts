@@ -2,7 +2,7 @@ import { execFile } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { hostname, tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, dirname, isAbsolute, join } from "node:path";
 import { draftOfficial } from "../pi-config/extensions/spec/core/official.mjs";
 
 /**
@@ -137,7 +137,13 @@ function draftPass(seen: Set<string>) {
     json<T>(dir: string, parse: (dir: string) => T): T {
       const path = join(dir, "draft.json");
       seen.add(path);
-      if (!metas.has(path)) metas.set(path, parse(dir));
+      // With what the receipt store keeps for it (a landing's promotions, when its draft.json is tracked).
+      const store = receiptStoreOf(dir);
+      if (store) seen.add(store);
+      if (!metas.has(path)) {
+        const d = parse(dir);
+        metas.set(path, d === null || d === undefined ? d : (storedDraftJson(dir, d) as T));
+      }
       return metas.get(path) as T;
     },
   };
@@ -215,6 +221,9 @@ const REF_NAME = /^(?!-)(?!.*\.\.)[A-Za-z0-9._/-]{1,200}$/;
 
 /** A draft's landing receipt, when it is well formed. */
 export function landedReceiptOf(draftDir: string): LandedReceipt | null {
+  // The receipt store's first (a tracked draft.json's landing), then draft.json's own.
+  const kept = validReceipt(storedReceipts(receiptStoreOf(draftDir)).drafts[basename(draftDir)]?.landed);
+  if (kept) return kept;
   const file = join(draftDir, "draft.json");
   let st;
   try {
@@ -242,7 +251,9 @@ function receiptIn(file: string): LandedReceipt | null {
   } catch {
     return null;
   }
-  const l = (d as { landed?: Partial<LandedReceipt> } | null)?.landed;
+  return validReceipt((d as { landed?: Partial<LandedReceipt> } | null)?.landed);
+}
+function validReceipt(l: Partial<LandedReceipt> | undefined | null): LandedReceipt | null {
   if (!l || typeof l !== "object") return null;
   if (typeof l.commit !== "string" || !HEX_SHA.test(l.commit) || typeof l.hash !== "string" || !HEX256.test(l.hash) || typeof l.target !== "string" || !REF_NAME.test(l.target)) return null;
   return { commit: l.commit, target: l.target, hash: l.hash, at: typeof l.at === "string" ? l.at : "", by: typeof l.by === "string" ? l.by : "" };
@@ -296,6 +307,109 @@ export function writeLandedReceipt(draftDir: string, receipt: LandedReceipt | nu
   const next = { ...d, ...(more.length ? { promotions: [...had, ...more] } : {}), ...(same ? {} : { landed: receipt }) };
   const tmp = join(draftDir, `.draft.json.${process.pid}.${Date.now()}.tmp`);
   writeFileSync(tmp, JSON.stringify(next, null, 2) + "\n");
+  renameSync(tmp, file);
+  return true;
+}
+
+/**
+ * The receipt store (al_1 a6): a landing's receipt for a draft whose `draft.json` is tracked in Git is kept outside the
+ * tracked tree, so the branch folder doesn't read as changed by it: in the folder's own Git dir (`<git-dir>/sova/
+ * landed-drafts.json`, one per worktree, never seen by `git status` nor by any other worktree), by draft name, the same
+ * `landed` and `promotions` that draft.json would carry. Every reader here reads a draft's draft.json with it merged
+ * (storedDraftJson); an untracked draft.json carries its receipt itself, as before.
+ */
+export interface StoredReceipts {
+  drafts: Record<string, { landed?: LandedReceipt; promotions?: unknown[] }>;
+}
+
+/** The store's file for the worktree holding `draftDir` (`<root>/.sova/spec/drafts/<name>`); null: it isn't in a Git
+ *  worktree. A `.git` folder is the main checkout's own; a `.git` file names the worktree's Git dir. */
+export function receiptStoreOf(draftDir: string): string | null {
+  const root = join(draftDir, "..", "..", "..", "..");
+  const dotGit = join(root, ".git");
+  const at = stamp(dotGit);
+  const hit = storeFiles.get(root);
+  if (hit && hit.stamp === at) return hit.file;
+  const file = storeFileAt(root, dotGit);
+  if (storeFiles.size > 500) storeFiles.clear();
+  storeFiles.set(root, { stamp: at, file });
+  return file;
+}
+const storeFiles = new Map<string, { stamp: string; file: string | null }>();
+function storeFileAt(root: string, dotGit: string): string | null {
+  let gitDir: string | null = null;
+  try {
+    const st = statSync(dotGit);
+    if (st.isDirectory()) gitDir = dotGit;
+    else {
+      const m = /^gitdir:\s*(.+?)\s*$/m.exec(readFileSync(dotGit, "utf8"));
+      if (m) gitDir = isAbsolute(m[1]!) ? m[1]! : join(root, m[1]!);
+    }
+  } catch {
+    return null;
+  }
+  return gitDir ? join(gitDir, "sova", "landed-drafts.json") : null;
+}
+
+const storeReads = new Map<string, { stamp: string; value: StoredReceipts }>();
+/** The store's receipts (empty when it has none or can't be read), kept while its stat stands. */
+export function storedReceipts(file: string | null): StoredReceipts {
+  if (!file) return { drafts: {} };
+  const now = stamp(file);
+  const hit = storeReads.get(file);
+  if (hit?.stamp === now) return hit.value;
+  let value: StoredReceipts = { drafts: {} };
+  try {
+    const j = JSON.parse(readFileSync(file, "utf8")) as Partial<StoredReceipts>;
+    if (j && typeof j.drafts === "object" && j.drafts && !Array.isArray(j.drafts)) value = { drafts: j.drafts };
+  } catch {
+    /* none yet */
+  }
+  if (storeReads.size > 500) storeReads.clear();
+  storeReads.set(file, { stamp: now, value });
+  return value;
+}
+
+/** A draft's draft.json (parsed) with what the store keeps for it merged in: its promotions after the file's own (each
+ *  once), and its `landed` when the store has one. null: no readable draft.json. */
+export function storedDraftJson(draftDir: string, parsed?: unknown): Record<string, unknown> | null {
+  let d: unknown = parsed;
+  if (parsed === undefined) {
+    try {
+      d = JSON.parse(readFileSync(join(draftDir, "draft.json"), "utf8"));
+    } catch {
+      return null;
+    }
+  }
+  if (!d || typeof d !== "object" || Array.isArray(d)) return null;
+  const kept = storedReceipts(receiptStoreOf(draftDir)).drafts[basename(draftDir)];
+  if (!kept) return d as Record<string, unknown>;
+  const own = d as Record<string, unknown>;
+  const had = Array.isArray(own.promotions) ? (own.promotions as unknown[]) : [];
+  const seen = new Set(had.map((x) => JSON.stringify(x)));
+  const more = (Array.isArray(kept.promotions) ? kept.promotions : []).filter((x) => !seen.has(JSON.stringify(x)));
+  return { ...own, ...(more.length ? { promotions: [...had, ...more] } : {}), ...(kept.landed ? { landed: kept.landed } : {}) };
+}
+
+/** Write a landing's receipt for the draft in `draftDir` into the store (as writeLandedReceipt does into draft.json;
+ *  the caller holds withDraftsLock). → whether the store changed. */
+export function storeLandedReceipt(draftDir: string, receipt: LandedReceipt | null, promotions: readonly unknown[] = []): boolean {
+  const file = receiptStoreOf(draftDir);
+  if (!file || !existsSync(join(draftDir, "draft.json"))) return false;
+  const all = structuredClone(storedReceipts(file));
+  const name = basename(draftDir);
+  const was = all.drafts[name] ?? {};
+  const own = storedDraftJson(draftDir);
+  const had = Array.isArray(own?.promotions) ? (own.promotions as unknown[]) : [];
+  const seen = new Set(had.map((x) => JSON.stringify(x)));
+  const more = promotions.filter((x) => !seen.has(JSON.stringify(x)));
+  const l = landedReceiptOf(draftDir);
+  const same = !receipt || (!!l && l.commit === receipt.commit && l.target === receipt.target && l.hash === receipt.hash);
+  if (same && !more.length) return false;
+  all.drafts[name] = { ...was, ...(more.length ? { promotions: [...(was.promotions ?? []), ...more] } : {}), ...(same ? {} : { landed: receipt! }) };
+  mkdirSync(dirname(file), { recursive: true });
+  const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
+  writeFileSync(tmp, JSON.stringify(all, null, 2) + "\n");
   renameSync(tmp, file);
   return true;
 }

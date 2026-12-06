@@ -142,9 +142,38 @@ function oneGet(url: URL, opts: GetOptions): Promise<GetResult> {
     );
     opts.signal.addEventListener("abort", onAbort, { once: true });
     armStall();
-    req.on("error", (err: Error) => done(err.name === "BlockedAddressError" ? err : new Error(`${url.host}: ${err.message}`)));
+    req.on("error", (err: Error) => done(err.name === "BlockedAddressError" ? err : new Error(requestErrorText(err, url.host))));
     req.end();
   });
+}
+
+const CODE_WORDS: Record<string, string> = {
+  ECONNREFUSED: "couldn't connect to {host} (connection refused)",
+  ETIMEDOUT: "couldn't connect to {host} (timed out)",
+  ECONNRESET: "{host} closed the connection",
+  EHOSTUNREACH: "couldn't connect to {host} (host unreachable)",
+  ENETUNREACH: "couldn't connect to {host} (network unreachable)",
+  ENOTFOUND: "can't find {host}",
+  EAI_AGAIN: "can't find {host} (name lookup failed)",
+  CERT_HAS_EXPIRED: "{host}'s certificate has expired",
+  DEPTH_ZERO_SELF_SIGNED_CERT: "{host}'s certificate isn't trusted (self-signed)",
+  UNABLE_TO_VERIFY_LEAF_SIGNATURE: "{host}'s certificate isn't trusted",
+  ERR_TLS_CERT_ALTNAME_INVALID: "{host}'s certificate is for another name",
+};
+
+/**
+ * A failed request's reason in plain words, never empty: its code's words when known, else its own
+ * message, else the first of an AggregateError's errors (Bun's happy-eyeballs connect failure has
+ * message "" and a code), else the bare code. Pure.
+ */
+export function requestErrorText(err: unknown, host: string): string {
+  const e = err as { message?: unknown; code?: unknown; errors?: unknown[] } | null;
+  const inner = Array.isArray(e?.errors) ? (e!.errors[0] as { message?: unknown; code?: unknown } | undefined) : undefined;
+  const code = String(e?.code ?? inner?.code ?? "");
+  if (CODE_WORDS[code]) return CODE_WORDS[code]!.replace("{host}", host);
+  const msg = [e?.message, inner?.message].map((m) => (typeof m === "string" ? m.trim() : "")).find(Boolean);
+  if (msg) return msg.startsWith(host) ? msg : `${host}: ${msg}`;
+  return `couldn't reach ${host}${code ? ` (${code})` : ""}`;
 }
 
 /** The charset a response names (Content-Type, else a <meta> in its first bytes), as a TextDecoder label. Pure. */

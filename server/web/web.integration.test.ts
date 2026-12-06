@@ -146,6 +146,14 @@ test("a host that never answers ends at the call's deadline, saying which step i
   assert.ok((await timed(read({ url: `http://127.0.0.1:${hangPort}/y` }, { readMs: 300 }))) < 1_500);
 });
 
+test("a refused connection says so plainly", async () => {
+  const closed = net.createServer();
+  await new Promise<void>((r) => closed.listen(0, "127.0.0.1", r));
+  const port = (closed.address() as net.AddressInfo).port;
+  await new Promise((r) => closed.close(r));
+  await assert.rejects(read({ url: `http://127.0.0.1:${port}/` }), new RegExp(`couldn't connect to 127\\.0\\.0\\.1:${port} \\(connection refused\\)$`));
+});
+
 test("a trickling host ends at the deadline; a stalled one at the stall limit", async () => {
   await assert.rejects(read({ url: `${base}/trickle` }, { readMs: 400 }), /ran out of time \(0\.4 s\)/);
   await assert.rejects(guardedGet(`${base}/stall`, { signal: new AbortController().signal, maxBytes: 1e6, overflow: "cut", stallMs: 200, allow: LOOPBACK }), /stopped sending/);

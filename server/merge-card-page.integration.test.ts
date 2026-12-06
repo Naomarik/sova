@@ -103,10 +103,20 @@ interface Served {
   cardLoads: string[];
 }
 
-/** The card files asked for, a request repeated back to back counted once: a browser may ask again for
-    a file that failed (a newer Chrome retries a failed import an older one kept failed), and the
-    requests' count is the browser's, not Sova's. At least one of each is still required. */
-const asked = (loads: string[]) => loads.filter((load, i) => load !== loads[i - 1]);
+/** The card files asked for, a request repeated back to back counted once, and no request made more
+    than twice in a row. The card file is asked for by its preload and by its import: an older Chrome
+    kept the preload's failure and asked once, a newer one (about 156 on) asks again for the import, so
+    2 is the browser's own ceiling. A third ask in a row would be Sova retrying the file itself. */
+function asked(loads: string[]): string[] {
+  const runs: { load: string; n: number }[] = [];
+  for (const load of loads) {
+    const last = runs.at(-1);
+    if (last?.load === load) last.n++;
+    else runs.push({ load, n: 1 });
+  }
+  for (const r of runs) assert.ok(r.n <= 2, `${r.load} asked for ${r.n} times in a row: ${JSON.stringify(loads)}`);
+  return runs.map((r) => r.load);
+}
 
 /** The chat open, every request answered from `served`; resolves with the page and its session feed (once open). */
 async function open(served: Served, items: unknown[]): Promise<{ page: Page; feed: () => WebSocketRoute }> {

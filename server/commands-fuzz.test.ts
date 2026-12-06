@@ -99,7 +99,15 @@ function changedFiles(before: Map<string, string>, now: Map<string, string>): st
 }
 const repoRoot = join(import.meta.dirname, "..");
 /** This checkout's changed and untracked files (git is allowed in the unit tier). */
-const gitDirt = () => execFileSync("git", ["status", "--porcelain", "--untracked-files=all"], { cwd: repoRoot, encoding: "utf8" });
+/** Source a person edits while the suite runs (a test, a page, a note): never what a route writes, so a change to it
+    is left out. What a stray write would make is still seen: a file named by a fuzz value (`fuzz`, `sentinel.jsonl`,
+    `evil.txt`), a state or settings file (.sova/, .pi/, JSON), anything at the top or in another folder. */
+const EDITED_SOURCE = /^(?:src|server|shared|scripts|agents|docs|pi-config|site|notes)\/.+\.(?:tsx?|mts|mjs|js|css|md)$/;
+const gitDirt = () =>
+  execFileSync("git", ["status", "--porcelain", "--untracked-files=all"], { cwd: repoRoot, encoding: "utf8" })
+    .split("\n")
+    .filter((l) => l && !EDITED_SOURCE.test(l.slice(3).replace(/^"|"$/g, "")))
+    .join("\n");
 /** What lies outside the scratch root that a stray write could reach: the HOME and this checkout. */
 const outsideState = () => `${treeHash(homedir(), [root, join(homedir(), ".cache"), join(homedir(), ".bun")])}\n${gitDirt()}`;
 

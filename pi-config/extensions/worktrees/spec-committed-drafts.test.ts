@@ -188,6 +188,9 @@ test("b1: a branch that merged draft D commits an edit to D and a code change: t
 		const first = await f.call(c, { action: "merge", path: t });
 		assert.ok(first.ok, first.text);
 		assert.deepEqual(draftTree(r.main, "master"), []);
+		// The merged worktree is tracked again for the next merge (the tool merges only an active one).
+		const re = await f.call(c, { action: "attach", path: t });
+		assert.ok(re.ok, re.text);
 
 		put(join(t, DRAFTS, "again", "spec"), "claims/b/again.md", "# §b/again\n\nThe again feature now does two things.\n");
 		assert.equal(draftTool(t, "evidence", "again", "--id", "§b/again", "--by", "s1", "--verification", "ran it again", "--note", "--write").exit, 0);

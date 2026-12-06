@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 import { APP, settled, setup } from "./testing/scenario-kit";
@@ -78,16 +79,17 @@ describe("drafts committed on the branch (no ignore rule), landed by the queue",
     const base = fx.head();
     const b = fx.branch("doc", { "src/app.txt": APP("line 3 changed") });
     fx.draft(b.checkout, "doc");
-    commitDrafts(b.checkout, "doc: its spec draft");
+    const committed = commitDrafts(b.checkout, "doc: its spec draft");
     assert.equal(clean(b.checkout), "", "the chat committed everything");
     await land(h, b.branch);
     const tip = fx.head();
+    assert.equal(git(fx.project, ["rev-parse", `refs/heads/${b.branch}`]), committed, "no Sova commit on the branch");
     assert.match(claimAt(fx, tip, "doc") ?? "", /The doc feature does its one thing/, "the draft is official on the target");
     assert.deepEqual(draftTree(fx, tip), [], "no draft path on the target");
     assert.ok(!git(fx.project, ["diff", "--name-only", base, tip]).split("\n").some((p) => p.startsWith(`${DRAFTS}/`)), "the landing adds no draft path");
     assert.ok(existsSync(join(b.checkout, DRAFTS, "doc", "draft.json")), "q3: the draft stays in the branch folder");
     assert.deepEqual(await draftsLeft(b.checkout, ancestor), [], "the draft reads as landed");
-    assert.equal(clean(b.checkout), "", "a6: the landing leaves the branch folder with nothing uncommitted");
+    assert.equal(clean(b.checkout), "", "a6: the landing leaves the branch folder with nothing uncommitted (its tracked draft files as committed)");
     // The live checkout of the target follows it, with no draft folder either.
     assert.ok(!existsSync(join(fx.project, DRAFTS, "doc")), "no draft in the target's checkout");
   });
@@ -141,9 +143,10 @@ describe("drafts committed on the branch (no ignore rule), landed by the queue",
     fx.editDraft(b.checkout, "doc", "The doc feature now does two things.");
     fx.noteDraft(b.checkout, "doc");
     writeFileSync(join(b.checkout, "src/list.txt"), "alpha\nbravo\ncharlie\ndelta\n");
-    commitDrafts(b.checkout, "doc: a second thing", ["src/list.txt"]);
+    const again = commitDrafts(b.checkout, "doc: a second thing", ["src/list.txt"]);
     await land(h, b.branch);
     const tip = fx.head();
+    assert.equal(git(fx.project, ["rev-parse", `refs/heads/${b.branch}`]), again, "no Sova commit on the branch");
     assert.match(claimAt(fx, tip, "doc") ?? "", /now does two things/, "the edit made official");
     assert.equal(fx.fileAt(tip, "src/list.txt"), "alpha\nbravo\ncharlie\ndelta\n", "the code change landed");
     assert.deepEqual(draftTree(fx, tip), [], "still no draft path on the target");
@@ -196,9 +199,9 @@ if (!existsSync(join(BIN, "gh"))) symlinkSync(join(HERE, "testing/stand-in-gh.mj
 process.env.PATH = `${BIN}:${process.env.PATH ?? ""}`;
 const hostDeps = () => ({ hostRepo: async () => ({ kind: "github", host: "github.com", path: "o/r", web: "https://github.com/o/r" }) });
 
+let hostMerges = 0;
 function mergeOnOrigin(fx: Fixture, branch: string): string {
-  const side = join(fx.root, `host-merge-${branch.replace(/\W/g, "-")}`);
-  rmSync(side, { recursive: true, force: true });
+  const side = join(fx.root, `host-merge-${++hostMerges}`);
   git(fx.project, ["fetch", "-q", "origin"]);
   git(fx.project, ["worktree", "add", "-q", "--detach", side, `origin/${fx.target}`]);
   git(side, ["fetch", "-q", "origin", `+refs/heads/${branch}:refs/remotes/origin/${branch}`]);
@@ -208,34 +211,70 @@ function mergeOnOrigin(fx: Fixture, branch: string): string {
   return sha;
 }
 
+type Q = { publish: (id: string, t: { title: string; body: string; draft: boolean }) => Promise<unknown>; updateLocalMain: () => Promise<unknown>; store: { dir: string } };
+
+/** Land `branch` the host way: published (a request opened, or the branch pushed), then merged on origin by the host. */
+async function publishAndMerge(fx: Fixture, h: QueueHarness, how: "github-pr" | "push-branch", branch: string): Promise<string> {
+  const q = h.queue() as unknown as Q;
+  const e = await h.add({ branch, session: "s-doc" });
+  const ready = await h.waitEntry(e.id, (x) => ["request-review", "requested", "pushed", "landed", "needs-fix", "conflict"].includes(x.state));
+  if (ready.state === "request-review") await q.publish(e.id, { title: "Doc", body: "Opened by Sova", draft: false });
+  const want = how === "github-pr" ? "requested" : "pushed";
+  const published = await h.waitEntry(e.id, (x) => (x.state as string) === want || x.state === "needs-fix" || x.state === "conflict");
+  assert.equal(published.state, want, `${published.state}: ${published.reason}`);
+  const sha = mergeOnOrigin(fx, branch);
+  await q.updateLocalMain();
+  return sha;
+}
+
+async function hostSetup(how: "github-pr" | "push-branch") {
+  const { fx, h } = await setup({}, () => ({ deps: hostDeps() as never }));
+  await specKeptInGit(fx);
+  process.env.GH_STANDIN_STATE = join(fx.root, "gh-state.json");
+  process.env.GH_STANDIN_ORIGIN = fx.origin;
+  writeOverride((h.queue() as unknown as Q).store.dir, how);
+  return { fx, h };
+}
+
 for (const how of ["github-pr", "push-branch"] as const) {
   describe(`drafts committed on a ${how} branch`, () => {
     test("the branch the host merges carries the official docs and no draft folder of its own", async () => {
-      const { fx, h } = await setup({}, () => ({ deps: hostDeps() as never }));
-      await specKeptInGit(fx);
+      const { fx, h } = await hostSetup(how);
       oldDraftOnTarget(fx);
       const before = draftTree(fx, fx.head());
-      process.env.GH_STANDIN_STATE = join(fx.root, "gh-state.json");
-      process.env.GH_STANDIN_ORIGIN = fx.origin;
-      const q = h.queue();
-      writeOverride(q.store.dir, how);
       const b = fx.branch("doc", { "src/app.txt": APP("line 3 changed") });
       fx.draft(b.checkout, "doc");
       commitDrafts(b.checkout, "doc: its spec draft");
-      const e = await h.add({ branch: b.branch, session: "s-doc" });
-      const ready = await h.waitEntry(e.id, (x) => ["request-review", "requested", "pushed", "landed", "needs-fix"].includes(x.state));
-      if (ready.state === "request-review") {
-        const qq = q as unknown as { publish: (id: string, t: { title: string; body: string; draft: boolean }) => Promise<unknown> };
-        await qq.publish(e.id, { title: "Doc", body: "Opened by Sova", draft: false });
-      }
-      const want = how === "github-pr" ? "requested" : "pushed";
-      const published = await h.waitEntry(e.id, (x) => (x.state as string) === want || x.state === "needs-fix");
-      assert.equal(published.state, want, `${published.state}: ${published.reason}`);
-      const sha = mergeOnOrigin(fx, b.branch);
+      const sha = await publishAndMerge(fx, h, how, b.branch);
       assert.deepEqual(draftTree(fx, sha, fx.origin), before, "the host's merge adds no draft path to the target");
       assert.match(git(fx.origin, ["show", `${sha}:.sova/spec/claims/b/doc.md`]), /does its one thing/, "the docs reached the target");
+      assert.equal(git(fx.origin, ["show", `${sha}:src/app.txt`]), APP("line 3 changed").trim(), "the code reached the target");
       assert.ok(existsSync(join(b.checkout, DRAFTS, "doc", "draft.json")), "the draft stays in the branch folder");
+      assert.ok(draftTree(fx, `refs/heads/${b.branch}`).length > 0, "and stays tracked on the chat's branch");
       assert.equal(clean(b.checkout), "", "nothing left uncommitted in the branch folder");
     });
   });
 }
+
+test("push-branch, b1: the branch edits its landed draft and its code; Land Again pushes fast-forward and the host's merge adds no draft path", async () => {
+  const { fx, h } = await hostSetup("push-branch");
+  const b = fx.branch("doc", { "src/app.txt": APP("line 3 changed") });
+  fx.draft(b.checkout, "doc");
+  commitDrafts(b.checkout, "doc: its spec draft");
+  const first = await publishAndMerge(fx, h, "push-branch", b.branch);
+  assert.deepEqual(draftTree(fx, first, fx.origin), []);
+  const pushed = git(fx.origin, ["rev-parse", `refs/heads/${b.branch}`]);
+
+  fx.editDraft(b.checkout, "doc", "The doc feature now does two things.");
+  fx.noteDraft(b.checkout, "doc");
+  writeFileSync(join(b.checkout, "src/list.txt"), "alpha\nbravo\ncharlie\ndelta\n");
+  commitDrafts(b.checkout, "doc: a second thing", ["src/list.txt"]);
+  const second = await publishAndMerge(fx, h, "push-branch", b.branch);
+  const now = git(fx.origin, ["rev-parse", `refs/heads/${b.branch}`]);
+  assert.notEqual(now, pushed);
+  assert.equal(spawnSync("git", ["merge-base", "--is-ancestor", pushed, now], { cwd: fx.origin }).status, 0, "the second push is a fast-forward of the first");
+  assert.deepEqual(draftTree(fx, second, fx.origin), [], "still no draft path on the target");
+  assert.match(git(fx.origin, ["show", `${second}:.sova/spec/claims/b/doc.md`]), /now does two things/, "the edit made official");
+  assert.equal(git(fx.origin, ["show", `${second}:src/list.txt`]), "alpha\nbravo\ncharlie\ndelta", "the code change reached the target");
+  assert.equal(clean(b.checkout), "");
+});

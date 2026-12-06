@@ -299,6 +299,21 @@ describe("one pass over a session file gives the separate passes' record", () =>
     }
   });
 
+  test("scanIo counts the bytes read: a whole file cold, only the tail window and what grew after", async () => {
+    const { scanIo } = await import("./session-scan");
+    const f = files.find((p) => p.includes("_outline-deep.jsonl"))!;
+    const size = statSync(f).size;
+    let at = scanIo.bytes;
+    const first = await scanFile({ path: f, size, prev: EMPTY, labels });
+    const cold = scanIo.bytes - at;
+    assert.ok(cold >= size && cold < size + 64 * 1024, `cold: ${cold} for ${size}`);
+    appendFileSync(f, jsonl([assistant("grown a little")]));
+    at = scanIo.bytes;
+    await scanFile({ path: f, size: statSync(f).size, prev: nextPrev(first, EMPTY), labels });
+    const grown = scanIo.bytes - at;
+    assert.ok(grown < size / 4, `grown: ${grown} of ${statSync(f).size}`);
+  });
+
   test("an old file's align scan comes back lean (no stored entries), as summarize stored it", async () => {
     const f = files.find((p) => p.includes("_align-waiting.jsonl"))!;
     const scan = await scanFile({ path: f, size: statSync(f).size, prev: EMPTY, labels, leanAlign: true });
@@ -313,8 +328,12 @@ describe("the thread pool gives the same records as the main thread", () => {
     configureScanPool({ size: 2, smallFile: 0 });
     try {
       const before = scanPoolStats.threaded;
+      const bytesBefore = (await import("./session-scan")).scanIo.bytes;
       const results = await Promise.all(files.map(async (f) => ({ f, threaded: await outcome(() => scanSessionFile({ path: f, size: statSync(f).size, prev: EMPTY, labels })) })));
       assert.equal(scanPoolStats.threaded - before, files.length, "every read went to a thread");
+      const { scanIo } = await import("./session-scan");
+      const total = files.reduce((n, f) => n + statSync(f).size, 0);
+      assert.ok(scanIo.bytes - bytesBefore >= total, "the threads' bytes are counted here");
       for (const { f, threaded } of results) {
         const here = await outcome(() => scanFile({ path: f, size: statSync(f).size, prev: EMPTY, labels }));
         assert.deepEqual({ ...threaded, scan: plain(threaded.scan) }, { ...here, scan: plain(here.scan) }, f);

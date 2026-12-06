@@ -8,7 +8,9 @@
 // imports) restarts nothing; restart the dev server by hand.
 import { availableParallelism } from "node:os";
 import { Worker } from "node:worker_threads";
-import { type FileScan, type ScanJob, scanFile } from "./session-scan";
+import { type FileScan, type ScanJob, scanFile, scanIo } from "./session-scan";
+
+export { scanIo };
 
 /** Files smaller than this are read on the main thread: a hop to a thread costs more than the read. */
 const SMALL_FILE = 64 * 1024;
@@ -34,9 +36,11 @@ interface Thread {
   idle: ReturnType<typeof setTimeout> | null;
   /** It has answered a job: it started. */
   answered: boolean;
+  /** The thread's own byte count at its last answer: what it adds to scanIo. */
+  bytes: number;
 }
 
-type Reply = { id: number; ok: true; scan: FileScan | null } | { id: number; ok: false; name: string; message: string };
+type Reply = ({ id: number; ok: true; scan: FileScan | null } | { id: number; ok: false; name: string; message: string }) & { bytes: number };
 
 /** Counts for tests and measurement: jobs each way, and threads that failed. */
 export const scanPoolStats = { threaded: 0, inline: 0, failed: 0, started: 0 };
@@ -67,10 +71,14 @@ function onThreadGone(t: Thread, slot: number): void {
 function startThread(slot: number): Thread | null {
   try {
     const worker = new Worker(settings.url, { smol: true } as ConstructorParameters<typeof Worker>[1]);
-    const t: Thread = { worker, jobs: new Map(), idle: null, answered: false };
+    const t: Thread = { worker, jobs: new Map(), idle: null, answered: false, bytes: 0 };
     worker.unref();
     worker.on("message", (msg: Reply) => {
       t.answered = true;
+      if (msg.bytes > t.bytes) {
+        scanIo.bytes += msg.bytes - t.bytes;
+        t.bytes = msg.bytes;
+      }
       const p = t.jobs.get(msg.id);
       if (!p) return;
       t.jobs.delete(msg.id);

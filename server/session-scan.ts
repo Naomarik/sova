@@ -31,6 +31,16 @@ const NL = 0x0a;
 /** How much the one pass reads at a time: a multiple of CHUNK, so the head sees readHead's own pieces. */
 const PASS_CHUNK = 1024 * 1024;
 
+/** Bytes this thread's reads of session files got (tests, measurement); the pool adds its threads' (session-scan-pool.ts). */
+export const scanIo = { bytes: 0 };
+
+/** fh.read, counted in scanIo. */
+async function readAt(fh: FileHandle, buf: Uint8Array, off: number, len: number, pos: number): Promise<number> {
+  const { bytesRead } = await fh.read(buf, off, len, pos);
+  scanIo.bytes += bytesRead;
+  return bytesRead;
+}
+
 /** Kept preview links' labels (preview-kept.ts keptLabels), read once per job by its caller. */
 export type Labels = readonly string[];
 
@@ -201,7 +211,7 @@ export async function readHeadFrom(fh: FileHandle, labels: Labels, size = Infini
   const head = new HeadParser(labels);
   const buf = Buffer.alloc(CHUNK);
   while (!head.done && head.pos < size) {
-    const { bytesRead } = await fh.read(buf, 0, Math.min(CHUNK, size - head.pos), head.pos);
+    const bytesRead = await readAt(fh, buf, 0, Math.min(CHUNK, size - head.pos), head.pos);
     if (bytesRead === 0) break;
     head.feed(buf.subarray(0, bytesRead));
   }
@@ -226,7 +236,7 @@ export async function readTailWindow(fh: FileHandle, size: number): Promise<Tail
   const buf = Buffer.alloc(size - floor);
   let got = 0;
   while (got < buf.length) {
-    const { bytesRead } = await fh.read(buf, got, buf.length - got, floor + got);
+    const bytesRead = await readAt(fh, buf, got, buf.length - got, floor + got);
     if (bytesRead === 0) return null; // truncated under us: the next request retries
     got += bytesRead;
   }
@@ -464,7 +474,7 @@ export function outlineOfLine(line: Buffer, labels: Labels): TailOutline | null 
 export async function bytesBefore(fh: FileHandle, offset: number): Promise<Buffer> {
   const from = Math.max(0, offset - MARK_BYTES);
   const buf = Buffer.alloc(offset - from);
-  const { bytesRead } = await fh.read(buf, 0, buf.length, from);
+  const bytesRead = await readAt(fh, buf, 0, buf.length, from);
   return buf.subarray(0, bytesRead);
 }
 
@@ -504,7 +514,7 @@ export interface FileScan {
 async function atLineStart(fh: FileHandle, offset: number): Promise<boolean> {
   if (offset === 0) return true;
   const b = Buffer.alloc(1);
-  const { bytesRead } = await fh.read(b, 0, 1, offset - 1);
+  const bytesRead = await readAt(fh, b, 0, 1, offset - 1);
   return bytesRead === 1 && b[0] === NL;
 }
 
@@ -512,7 +522,7 @@ async function atLineStart(fh: FileHandle, offset: number): Promise<boolean> {
 async function readFull(fh: FileHandle, buf: Buffer, len: number, pos: number): Promise<number> {
   let got = 0;
   while (got < len) {
-    const { bytesRead } = await fh.read(buf, got, len - got, pos + got);
+    const bytesRead = await readAt(fh, buf, got, len - got, pos + got);
     if (bytesRead <= 0) break;
     got += bytesRead;
   }
@@ -537,8 +547,9 @@ export async function scanFile(job: ScanJob): Promise<FileScan | null> {
  *   every line; the LAST that reads wins, as the first met walking back did;
  * - align: once a file has a marker, its compact entries from where the last read stopped (from the
  *   start when it no longer ends at a line start); before that, only a search for the marker over the
- *   bytes the marker search covered. A file whose marker this search finds first is read once more
- *   from its start for its entries (readAlignScan), as before;
+ *   bytes the marker search covered. When this search finds the file's first marker, entries are kept
+ *   from that line on and only the lines before it are read once more (the whole file, readAlignScan,
+ *   when the pass didn't start at the first byte);
  * - worker marks: complete lines from the last scan's `scanned`, unless the file is no bigger than then.
  * The read starts at the lowest of these and each part skips what lies before its own.
  */
@@ -737,6 +748,7 @@ async function scanOn(fh: FileHandle, job: ScanJob): Promise<FileScan | null> {
     // The lines before the first marker's: read once more, from the first byte (a few percent of a cold listing's bytes).
     if (align.prefix > 0) {
       const before: AlignItem[] = [];
+      scanIo.bytes += align.prefix;
       await appendLines(fh, 0, align.prefix, (line) => {
         const it = compactLine(line);
         if (it) before.push(it);
@@ -744,7 +756,10 @@ async function scanOn(fh: FileHandle, job: ScanJob): Promise<FileScan | null> {
       align.items = before.concat(align.items);
     }
     alignScan = alignOf(align.items, align.consumed, size);
-  } else if (align.found) alignScan = await readAlignScan(path, size, { size, found: true, summary: undefined });
+  } else if (align.found) {
+    scanIo.bytes += size;
+    alignScan = await readAlignScan(path, size, { size, found: true, summary: undefined });
+  }
   else alignScan = { size, found: false, summary: undefined };
   if (job.leanAlign) alignScan = leanAlignScan(alignScan);
 

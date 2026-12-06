@@ -2074,8 +2074,9 @@ export interface LocalSearchState {
   why?: string;
   /** The engine it runs on, or null when none works (or none was probed yet). */
   engine: { kind: ContainerEngineKind; version: string } | null;
-  /** Each engine as probed, in the order tried; null before the first probe. */
-  engines: { kind: ContainerEngineKind; state: "works" | "missing" | "no-access"; version?: string; why?: string }[] | null;
+  /** Each engine in the order tried; null before the first look. `found`: the program is there and wasn't asked (the
+      service is off: no engine runs then); `works`/`no-access`: it was asked. */
+  engines: { kind: ContainerEngineKind; state: "works" | "found" | "missing" | "no-access"; version?: string; why?: string }[] | null;
   /** The container's fixed name. */
   container: string;
   /** Sova is working on it now (checking the engine, building, starting, or stopping a build). */

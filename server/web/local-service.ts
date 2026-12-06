@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { readStore, writeJsonStore, type StoreParse } from "../state-file";
 import { stateRoot } from "../state-root";
 import type { LocalSearchPhase, LocalSearchState, SearchSettings } from "../../shared/protocol";
-import { configuredEngines, detectEngine, lastLine, noEngineReason, runEngine, type EngineCandidate, type EngineProbe, type EngineRunner } from "./local-engine";
+import { configuredEngines, detectEngine, lastLine, lookEngines, noEngineReason, runEngine, type EngineCandidate, type EngineProbe, type EngineRunner } from "./local-engine";
 
 /**
  * The local search service (Settings → Search's switch): sharp-search (services/sharp-search, the
@@ -198,10 +198,14 @@ export class LocalService implements LocalWebService {
     this.why = why;
   }
 
-  /** What Settings → Search shows. Probes the engines when no probe is fresh (the probe is kept a minute). */
+  /**
+   * What Settings → Search shows. On: the engines are asked when no answer is fresh (kept a minute). Off: no
+   * engine runs; each is only looked up (an executable on PATH), unless an answer from when it was on is kept.
+   */
   async state(): Promise<LocalSearchState> {
     const on = this.on();
-    const probe = await this.engineProbe();
+    if (!on && !this.probe) return this.snapshot(on, { at: this.now(), engine: null, probes: lookEngines(this.engines) });
+    const probe = on ? await this.engineProbe() : this.probe;
     return this.snapshot(on, probe);
   }
 
@@ -239,6 +243,7 @@ export class LocalService implements LocalWebService {
    * from the write reaches the caller and nothing changes.
    */
   async setOn(on: boolean): Promise<void> {
+    const was = this.on();
     const next: SearchSettings = { version: 1, localService: on };
     writeJsonStore(this.settingsFile(), next, { pretty: true });
     this.settings = next;
@@ -253,6 +258,8 @@ export class LocalService implements LocalWebService {
     } else {
       this.setPhase("off");
       await pending?.catch(() => {});
+      // Already off: nothing of Sova's runs, and no engine is asked.
+      if (!was) return;
       const probe = this.probe ?? (await this.engineProbe().catch(() => null));
       if (probe?.engine && !this.on()) await this.runner(probe.engine.bin, ["rm", "-f", CONTAINER_NAME], { timeoutMs: ENGINE_CMD_MS });
     }

@@ -1,4 +1,6 @@
 import { spawn } from "node:child_process";
+import { accessSync, constants } from "node:fs";
+import { delimiter, isAbsolute, join } from "node:path";
 
 /**
  * The container engine the local search service runs on (server/web/local-service.ts): Docker when
@@ -11,8 +13,9 @@ export type EngineKind = "docker" | "podman";
 /** One engine as this process found it. */
 export interface EngineProbe {
   kind: EngineKind;
-  /** works: it answered; missing: no program; no-access: the program is there but can't serve this process. */
-  state: "works" | "missing" | "no-access";
+  /** works: it answered; found: the program is there, not asked (the service is off); missing: no program;
+      no-access: the program is there but can't serve this process. */
+  state: "works" | "found" | "missing" | "no-access";
   version?: string;
   why?: string;
 }
@@ -126,6 +129,25 @@ export async function probeEngine(c: EngineCandidate, signal?: AbortSignal, run:
   if (r.code === 0 && r.stdout.trim()) return { kind: c.kind, state: "works", version: r.stdout.trim().split("\n")[0]! };
   const why = r.stopped === "timeout" ? "it didn't answer in time" : lastLine(r.stderr) || lastLine(r.stdout) || `exit ${r.code}`;
   return { kind: c.kind, state: "no-access", why };
+}
+
+/** Whether a program is there to run: an absolute path that is executable, or a name on PATH. Starts nothing. */
+export function programFound(bin: string, path = process.env.PATH ?? ""): boolean {
+  const ok = (file: string) => {
+    try {
+      accessSync(file, constants.X_OK);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  if (isAbsolute(bin)) return ok(bin);
+  return path.split(delimiter).some((dir) => dir !== "" && ok(join(dir, bin)));
+}
+
+/** The candidates as found on disk, with no engine asked anything: what Settings shows while the service is off. */
+export function lookEngines(candidates: readonly EngineCandidate[]): EngineProbe[] {
+  return candidates.map((c) => ({ kind: c.kind, state: programFound(c.bin) ? "found" : "missing" }));
 }
 
 /** Probe each candidate in order; the first that works is the engine. */

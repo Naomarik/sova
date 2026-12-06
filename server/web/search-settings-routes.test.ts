@@ -2,7 +2,7 @@
 // local service on a stand-in engine (a function) and stand-in helper findings. No program runs.
 import { dropScratchAgentDir, scratchAgentDir } from "../testing/scratch-agent-dir";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { Hono } from "hono";
@@ -19,7 +19,8 @@ function setup(opts: { engine?: "works" | "none"; found?: Partial<WebFound> | "t
   const calls: string[] = [];
   let image = false;
   let running = false;
-  const runner: EngineRunner = async (bin, args) => {
+  const runner: EngineRunner = async (path, args) => {
+    const bin = path.split("/").pop()!;
     calls.push(`${bin} ${args.join(" ")}`);
     const ok = (stdout = "") => ({ code: 0, stdout, stderr: "" });
     if (opts.engine === "none") return { code: null, stdout: "", stderr: "", missing: true as const };
@@ -32,7 +33,12 @@ function setup(opts: { engine?: "works" | "none"; found?: Partial<WebFound> | "t
     if (args[0] === "rm") return (running = false), ok();
     return ok();
   };
-  const service = new LocalService({ engines: [{ kind: "docker", bin: "docker" }, { kind: "podman", bin: "podman" }], runner, rpc: async () => ({}), settingsFile: () => file, healthWaitMs: 0 });
+  // Docker is a file on disk (never run: the runner stands in); podman isn't there.
+  const docker = join(scratchAgentDir, `r${n}`, "docker");
+  mkdirSync(join(scratchAgentDir, `r${n}`), { recursive: true });
+  writeFileSync(docker, "#!/bin/sh\nexit 1\n");
+  chmodSync(docker, 0o755);
+  const service = new LocalService({ engines: [{ kind: "docker", bin: opts.engine === "none" ? "/nonexistent/docker" : docker }, { kind: "podman", bin: "/nonexistent/podman" }], runner, rpc: async () => ({}), settingsFile: () => file, healthWaitMs: 0 });
   const found: WebFound = { pdftotext: true, "yt-dlp": false, gh: true, claude: true, openai: false, ...(opts.found === "throws" ? {} : opts.found) };
   const app = new Hono();
   registerSearchSettingsRoutes(app, { service: () => service, found: async () => (opts.found === "throws" ? Promise.reject(new Error("boom")) : found), file: () => file });
@@ -43,15 +49,20 @@ function setup(opts: { engine?: "works" | "none"; found?: Partial<WebFound> | "t
   return { req, calls, file, service };
 }
 
-test("GET: off by default, the engine found, every source and helper with why not", async () => {
-  const { req } = setup();
+test("GET while off: no engine runs, each is only looked up; every source and helper with why not", async () => {
+  const { req, calls } = setup();
   const r = await req("GET", "/api/settings/search");
   assert.equal(r.status, 200);
   assert.equal(r.cache, "no-store");
   assert.deepEqual(r.body.settings, { version: 1, localService: false });
   assert.equal(r.body.local.phase, "off");
   assert.equal(r.body.local.container, "sova-sharp-search");
-  assert.deepEqual(r.body.local.engine, { kind: "docker", version: "27.1.0" });
+  assert.deepEqual(calls, [], "no engine command while off");
+  assert.equal(r.body.local.engine, null);
+  assert.deepEqual(r.body.local.engines, [{ kind: "docker", state: "found" }, { kind: "podman", state: "missing" }]);
+  // Turning it off again while off asks no engine either.
+  await req("PUT", "/api/settings/search", { localService: false });
+  assert.deepEqual(calls, []);
   assert.deepEqual(
     r.body.sources.map((s) => [s.id, s.available, s.why ?? null]),
     [
@@ -94,6 +105,7 @@ test("PUT: strict body; on saves, builds, and reads on; off removes the containe
   assert.ok(calls.some((c) => c.startsWith("docker build ")));
   const got = await req("GET", "/api/settings/search");
   assert.equal(got.body.local.phase, "ready");
+  assert.deepEqual(got.body.local.engine, { kind: "docker", version: "27.1.0" });
   assert.equal(got.body.sources.find((s) => s.id === "local")!.available, true);
   const off = await req("PUT", "/api/settings/search", { localService: false });
   assert.equal(off.body.local.phase, "off");

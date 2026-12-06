@@ -55,6 +55,8 @@ export function engineLine(s: LocalSearchState): string {
   if (s.engine) return `${engineName(s.engine.kind)} ${s.engine.version}`.trim();
   if (!s.engines) return "Not checked yet";
   if (s.engines.every((e) => e.state === "missing")) return "None found. Install Docker or Podman.";
+  const found = s.engines.filter((e) => e.state === "found");
+  if (found.length && s.engines.every((e) => e.state === "found" || e.state === "missing")) return `${found.map((e) => engineName(e.kind)).join(" and ")} found. Sova tries ${found.length > 1 ? "them" : "it"} when you turn this on.`;
   return s.engines.map((e) => (e.state === "missing" ? `${engineName(e.kind)} isn't installed` : `${engineName(e.kind)} can't be used (${e.why ?? "no answer"})`)).join(" · ");
 }
 

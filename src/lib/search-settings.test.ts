@@ -29,6 +29,8 @@ test("each state has its chip and its line", () => {
 test("the engine line: the one in use, none installed, or why each can't be used", () => {
   assert.equal(engineLine(base), "Podman 6.1.4");
   assert.equal(engineLine(st({ engine: null })), "Not checked yet");
+  assert.equal(engineLine(st({ engine: null, engines: [{ kind: "docker", state: "missing" }, { kind: "podman", state: "found" }] })), "Podman found. Sova tries it when you turn this on.");
+  assert.equal(engineLine(st({ engine: null, engines: [{ kind: "docker", state: "found" }, { kind: "podman", state: "found" }] })), "Docker and Podman found. Sova tries them when you turn this on.");
   assert.equal(engineLine(st({ engine: null, engines: [{ kind: "docker", state: "missing" }, { kind: "podman", state: "missing" }] })), "None found. Install Docker or Podman.");
   assert.equal(
     engineLine(st({ engine: null, engines: [{ kind: "docker", state: "no-access", why: "permission denied" }, { kind: "podman", state: "missing" }] })),

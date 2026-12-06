@@ -96,6 +96,13 @@ export const ANTIGRAVITY_COMPACT_REFUSAL = "Antigravity chats aren't compacted: 
 /** The Timeline pane's Rewind in an Antigravity chat: off, with this reason (the message strip offers none). */
 export const ANTIGRAVITY_REWIND_REASON = "Antigravity chats can't go back to an earlier message: agy keeps the conversation itself.";
 
+/** The composer's line in an Antigravity chat that has messages while the switch is off: it keeps its model, so
+    turning the switch back on is the one way to send in it. */
+export const ANTIGRAVITY_SWITCHED_OFF_KEPT = "Antigravity is off. Turn it on in Settings → Experimental to send in this chat, or start a new chat on another model.";
+
+/** Fork from here on an Antigravity chat (the fork route): the fork's first reply would need the chat replayed. */
+export const ANTIGRAVITY_FORK_REFUSAL = "Antigravity chats can't be forked: agy keeps the conversation itself, and a fork would need it replayed.";
+
 /** The memory row's reason in an Antigravity chat (the mode menu): memory rewrites the model's history, which agy keeps itself. */
 export const ANTIGRAVITY_MEMORY_REASON = "Not in Antigravity chats: memory rewrites what the model is sent, and agy keeps the conversation itself.";
 

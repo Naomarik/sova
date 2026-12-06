@@ -214,6 +214,19 @@ test("fork route: boundary refusals answer 400 with the server's sentence", asyn
   assert.match((await mid.json() as { error: string }).error, /tool result/);
 });
 
+test("fork route: an Antigravity chat is never forked, since a fork would need its conversation replayed", async () => {
+  const path = source([
+    line({ type: "session", version: 3, id: "src-agy", timestamp: ts(0), cwd: dir }),
+    line({ type: "message", id: "u1", parentId: null, timestamp: ts(1), message: { role: "user", content: [{ type: "text", text: "hello" }], timestamp: 0 } }),
+    line({ type: "message", id: "a1", parentId: "u1", timestamp: ts(2), message: { role: "assistant", content: [{ type: "text", text: "hi" }], provider: "antigravity-cli", model: "gemini-4-neon", api: "antigravity-cli", stopReason: "stop", timestamp: 0 } }),
+  ]);
+  const before = readFileSync(path, "utf8");
+  const res = await post({ path, entryId: "a1" });
+  assert.equal(res.status, 400);
+  assert.match(((await res.json()) as { error: string }).error, /^Antigravity chats can't be forked/);
+  assert.equal(readFileSync(path, "utf8"), before, "the source is untouched");
+});
+
 test("fork route: a torn tail line refuses instead of forking a partial file", async () => {
   const path = join(sessionsDir, `src-torn-${n++}.jsonl`);
   writeFileSync(path, `${conversation("src-torn").join("\n")}\n{"type":"mess`);

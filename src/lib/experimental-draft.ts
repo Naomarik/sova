@@ -1,6 +1,7 @@
 import type { ExperimentalSettings, SlimTools } from "../../shared/protocol";
 import { putWebSettings } from "./api";
 import { loadModels } from "./models";
+import { noteAntigravitySwitch } from "./antigravity-switch";
 import { createDraftStore } from "./settings-draft";
 
 /** What an older server, or a settings answer without them, reads as: Slim tools off, Antigravity off. */
@@ -30,6 +31,7 @@ const store = createDraftStore<ExperimentalSettings, ExperimentalSettings>({
     const saved = { ...EXPERIMENTAL_DEFAULTS, ...d, ...next.experimental };
     // Antigravity's models join or leave the model menu: off drops them at once; on lists them once agy has answered
     // the server's check (a few seconds), so the list is read now and again shortly.
+    noteAntigravitySwitch(saved.antigravity);
     if (saved.antigravity !== before) {
       void loadModels().catch(() => {});
       if (saved.antigravity) setTimeout(() => void loadModels().catch(() => {}), 5_000);

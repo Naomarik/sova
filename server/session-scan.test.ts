@@ -63,6 +63,7 @@ const complete = (ref: string, name = "worker") => chained({ type: "custom_messa
 const compaction = () => chained({ type: "compaction", summary: "s", tokensBefore: 10, firstKeptEntryId: "e1" });
 const overseerMark = () => chained({ type: "custom", customType: "sova-overseer", data: { v: 1 } });
 const profile = (id: string) => chained({ type: "custom", customType: "sova-profile", data: { v: 1, profile: { id, label: id, icon: "star", custom: true } } });
+const worktrees = () => chained({ type: "custom", customType: "worktrees", data: { v: 1, trees: [] } });
 const modeOff = () => chained({ type: "custom", customType: "mode", data: { active: { mode: "code", minorModes: [] } } });
 
 const alignEnv = { now: NOW, readFile: () => "" };
@@ -107,6 +108,7 @@ function randomEntry(r: () => number, big: boolean, owner: string): Record<strin
   if (k < 0.85) return compaction();
   if (k < 0.88) return modelChange("openai", `m${Math.floor(r() * 3)}`);
   if (k < 0.9) return modeOff();
+  if (k < 0.92) return worktrees();
   return user(`Wake up: ${text(r, 30)}`);
 }
 
@@ -190,6 +192,11 @@ function buildFixtures(): void {
   reset();
   fixture("align-answered", jsonl([header("a2"), user("align"), alignResult({ ops: [{ op: "create", title: "X", summary: "s", questions: [Q("q")] }] }), user("my answer"), assistant("ok")]));
   reset();
+  reset();
+  fixture("worktrees-late", jsonl([header("m1"), user("tree"), ...Array.from({ length: 30 }, (_, i) => toolResult(`filler ${i} `.repeat(3_000))), worktrees(), assistant("ok")]));
+  reset();
+  fixture("worktrees-in-text-only", jsonl([header("m2"), user('says "customType":"worktrees" in text')]));
+  reset();
   fixture("marker-in-text-only", jsonl([header("a3"), user('mentions "toolName":"align" in text'), assistant("no tool")]));
   for (let seed = 1; seed <= 24; seed++) {
     reset();
@@ -221,13 +228,14 @@ function clonePrev(p: ScanPrev): ScanPrev {
     outline: p.outline ? { ...structuredClone({ ...p.outline, mark: null }), mark: Buffer.from(p.outline.mark) } : null,
     align: p.align ? structuredClone(p.align) : null,
     worker: p.worker ? structuredClone(p.worker) : null,
+    readiness: p.readiness ? { ...p.readiness } : null,
   };
 }
 
 const EMPTY: ScanPrev = { outline: null, align: null, worker: null };
 
 /** The next read's prev, from a record (the worker entry stays the last one when nothing was read). */
-const nextPrev = (scan: FileScan | null, prev: ScanPrev): ScanPrev => (scan ? { outline: scan.outline, align: scan.align, worker: scan.worker ?? prev.worker } : prev);
+const nextPrev = (scan: FileScan | null, prev: ScanPrev): ScanPrev => (scan ? { outline: scan.outline, align: scan.align, worker: scan.worker ?? prev.worker, readiness: scan.readiness } : prev);
 
 /** A read's record, or what it threw (summarize lists neither). */
 async function outcome(read: () => Promise<FileScan | null>): Promise<{ scan: FileScan | null; threw?: string }> {
@@ -284,7 +292,7 @@ describe("one pass over a session file gives the separate passes' record", () =>
   });
 
   test("a file rewritten under the last read: shorter, or as long with other bytes before the resume point", async () => {
-    for (const name of ["outline-deep", "align-waiting", "worker-owner", "random-3", "random-8"]) {
+    for (const name of ["outline-deep", "align-waiting", "worker-owner", "random-3", "random-8", "worktrees-late"]) {
       const f = files.find((p) => p.includes(`_${name}.jsonl`))!;
       const body = readFileText(f);
       const first = (await same(f, EMPTY, "before the rewrite")).newScan;
@@ -292,6 +300,16 @@ describe("one pass over a session file gives the separate passes' record", () =>
       // As long or longer, but the bytes before the outline's resume point differ.
       writeFileSync(f, body.replace(/"cwd":"\/tmp\/scan"/, '"cwd":"/tmp/scan-other"') + jsonl([assistant("more")]));
       await same(f, prev, "rewritten, longer");
+      // Rewritten in place with the worktrees marker gone, and back again; the last line read is rewritten too, so the
+      // append check (the bytes before the last resume point) sees it. A rewrite that keeps those bytes and doesn't
+      // shrink the file passes for an append, for every part of the record alike (outline, align, worker and worktrees
+      // marks): only a whole read could tell, and SessionManager's in-place migrations never add or drop an entry.
+      const lastLineChanged = (text: string) => text.replace(/\}\n$/, ',"rewritten":true}\n');
+      writeFileSync(f, lastLineChanged(body.replaceAll('"customType":"worktrees"', '"customType":"worktreez"')) + jsonl([assistant("more")]));
+      await same(f, prev, "rewritten without the worktrees marker");
+      const unmarked = nextPrev((await same(f, EMPTY, "unmarked, cold")).newScan, EMPTY);
+      writeFileSync(f, lastLineChanged(lastLineChanged(body)) + jsonl([assistant("more"), assistant("and more")]));
+      await same(f, unmarked, "rewritten with the worktrees marker back");
       // Shorter than the last read.
       truncateSync(f, Math.floor(statSync(f).size / 2));
       await same(f, prev, "rewritten, shorter");

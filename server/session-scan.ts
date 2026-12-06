@@ -15,7 +15,8 @@ import { OVERSEER_ENTRY } from "../shared/protocol";
 import { isTopicBatch } from "../shared/topic-message";
 import { parseWakeNudge } from "../shared/wake";
 import { ALIGN_MARKER, type AlignScan, compactLine, leanAlignScan, readAlignScan, type ScanEntry as AlignItem, waitingAlignOf } from "./align-state";
-import { appendLines, BranchScan, firstText, headerOf, joinedText, lineEntry, lineMay, toHEntry } from "./harness/pi/reader";
+import { WORKTREES_ENTRY_TYPE } from "../pi-config/extensions/worktrees/state.ts";
+import { appendLines, BranchScan, firstText, headerOf, joinedText, lineEntry, lineMay, lineNeedle, toHEntry } from "./harness/pi/reader";
 import { stateViewOf } from "./harness/pi/state-view-of";
 import { contextStep } from "./harness/pi/usage";
 import { PROFILE } from "./harness/state-kinds";
@@ -483,6 +484,8 @@ export async function bytesBefore(fh: FileHandle, offset: number): Promise<Buffe
 /** What the cache knew of the file from its last read, each part's own resume point. */
 export interface ScanPrev {
   outline: OutlineScan | null;
+  /** The last read's worktrees-marker answer (MarkerScan); absent: none known, the file is searched whole. */
+  readiness?: MarkerScan | null;
   align: AlignScan | null;
   /** The worker scan's entry (worker-sessions.ts); null: none yet. */
   worker: WorkerScan | null;
@@ -498,6 +501,16 @@ export interface ScanJob {
   leanAlign?: boolean;
 }
 
+/** Whether the file's first `size` bytes hold a `worktrees` state entry's bytes: merge readiness's marker search
+    (server/merge-readiness.ts hasMarker), answered here so that search needn't read the file again. */
+export interface MarkerScan {
+  size: number;
+  found: boolean;
+}
+
+/** The bytes merge readiness searches a file for (merge-readiness.ts MARKER). */
+export const READINESS_MARKER = lineNeedle({ state: WORKTREES_ENTRY_TYPE });
+
 /** Everything the list reads of one file. */
 export interface FileScan {
   head: HeadFacts;
@@ -508,6 +521,8 @@ export interface FileScan {
   align: AlignScan;
   /** The worker scan's new entry; null when the file's size is what the last one read (nothing to read). */
   worker: WorkerScan | null;
+  /** The worktrees marker in [0, size); null when the file was truncated under the read. */
+  readiness: MarkerScan | null;
 }
 
 /** Whether `offset` is a line start in the file (the byte before it is a newline). */
@@ -562,6 +577,12 @@ async function scanOn(fh: FileHandle, job: ScanJob): Promise<FileScan | null> {
   const outlineFloor = grownO ? Math.max(0, po.resume - 1) : 0;
   const outlineFrom = grownO ? po.resume : 0;
 
+  // The worktrees marker: carried while the file only grew (the outline's own check), searched from where the last
+  // search stopped; else searched over the whole file. Already found: nothing to search.
+  const pr = grownO && prev.readiness && size >= prev.readiness.size ? prev.readiness : null;
+  const ready = { found: pr?.found ?? false, from: pr ? Math.max(0, pr.size - READINESS_MARKER.length) : 0 };
+  const readyFrom = ready.found ? Infinity : ready.from;
+
   // Align: readAlignScan's modes.
   const pa = prev.align;
   const grownA = pa !== null && size >= pa.size;
@@ -595,7 +616,7 @@ async function scanOn(fh: FileHandle, job: ScanJob): Promise<FileScan | null> {
   const workerFrom = worker ? worker.scanned : Infinity;
 
   const tailFloor = Math.max(0, size - MAX_TAIL);
-  const mainFrom = Math.min(tailFloor, outlineFloor, align.compact ? align.from : align.searchFrom, workerFrom);
+  const mainFrom = Math.min(tailFloor, outlineFloor, align.compact ? align.from : align.searchFrom, workerFrom, readyFrom);
   /** The marker search found the first marker at `at` (its line starts at `lineAt`): keep entries from that line on,
       when every line before it is a whole line this pass can read again (the pass started at the first byte). */
   const markerFound = (lineAt: number) => {
@@ -634,6 +655,7 @@ async function scanOn(fh: FileHandle, job: ScanJob): Promise<FileScan | null> {
       }
     }
     // Align.
+    if (!ready.found && at + r.length > readyFrom && r.indexOf(READINESS_MARKER, Math.max(0, readyFrom - at)) >= 0) ready.found = true;
     if (!align.compact && !align.found && at + r.length > align.searchFrom) {
       const i = r.indexOf(ALIGN_MARKER, Math.max(0, align.searchFrom - at));
       if (i >= 0) markerFound(at + r.lastIndexOf(NL, i) + 1);
@@ -722,6 +744,7 @@ async function scanOn(fh: FileHandle, job: ScanJob): Promise<FileScan | null> {
         if (o) seen.outline = o;
       }
       if (!align.compact && !align.found && t.indexOf(ALIGN_MARKER, Math.max(0, align.searchFrom - tAt)) >= 0) markerFound(tAt);
+      if (!ready.found && t.indexOf(READINESS_MARKER, Math.max(0, readyFrom - tAt)) >= 0) ready.found = true;
     }
   }
 
@@ -767,7 +790,7 @@ async function scanOn(fh: FileHandle, job: ScanJob): Promise<FileScan | null> {
     worker.refs = [...workerSeen!];
     worker.size = size;
   }
-  return { head: facts, tail: tailAnswers, outline, align: alignScan, worker };
+  return { head: facts, tail: tailAnswers, outline, align: alignScan, worker, readiness: truncated ? null : { size, found: ready.found } };
 }
 
 const [WORKER_A, WORKER_B] = WORKER_NEEDLES as [Buffer, Buffer];

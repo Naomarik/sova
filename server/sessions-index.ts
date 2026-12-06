@@ -62,7 +62,7 @@ import { readDecisionSettings } from "./decide-settings";
 import { GUESS_IDLE_MS, readSignals, settleGoAsk, type SignalsFile, signalsOverlay } from "./signals-store";
 import { withOpenOffer } from "./session-offers";
 import { dropSessionTags, tagsFor, tagsReader } from "./session-tags";
-import { askTreesOf, branchesOverlay, pruneReadiness, readinessDue, readinessOverlay, releaseOldReadinessScans } from "./merge-readiness";
+import { askTreesOf, branchesOverlay, pruneReadiness, readinessDue, readinessMarkers, readinessOverlay, releaseOldReadinessScans } from "./merge-readiness";
 import { connectGeneration, heardGeneration, listGeneration, rowChangedSince, rowChangeSeq, storesGeneration } from "./list-generation";
 import { projectOf, projectOverseerOfPath, readPoState } from "./project-overseer-store";
 import { memoSovaChatNames, nameSovaChat, readSovaChatNames, type SovaChatName } from "./sova-chat-names";
@@ -333,6 +333,10 @@ interface CacheEntry {
   /** isZeroInput's answer for this (mtime, size): the head read already says it, so the list's
       husk check never reads the file again while it is unchanged. */
   zeroInput: boolean;
+  /** Whether the file holds a `worktrees` state entry, found by the same read, for this (size, mtime): merge
+      readiness skips its own search of the file while the file is unchanged (server/merge-readiness.ts). Absent: not
+      known (a saved copy from before it), searched there as before. */
+  readiness?: { size: number; mtimeMs: number; found: boolean };
 }
 
 const entries = new Map<string, CacheEntry>();
@@ -367,6 +371,8 @@ export function releaseOldScans(now: number = Date.now()): void {
 }
 /** Tests: the align scan the cache holds for a file. */
 export const cachedAlignScan = (path: string): AlignScan | null => cache.get(path)?.align ?? null;
+// Merge readiness asks the summary cache whether a file holds a worktrees entry before it searches the file itself.
+readinessMarkers.lookup = (path) => cache.get(path)?.readiness;
 
 /** Worker-session detection (a subagent's / team member's own file). Kept apart from `cache` on
  *  purpose: the flag depends on OTHER files (owners append refs) and on the live registry, so it
@@ -634,7 +640,7 @@ async function readSummary(path: string, st: { mtimeMs: number; size: number; bi
     const scanned: FileScan | null = await scanSessionFile({
       path,
       size: st.size,
-      prev: { outline: hit?.outline ?? null, align: hit?.align ?? null, worker: workerPrev },
+      prev: { outline: hit?.outline ?? null, align: hit?.align ?? null, worker: workerPrev, readiness: hit?.readiness ?? null },
       labels: keptLabels(),
       leanAlign: isOldFile(st.mtimeMs),
     });
@@ -682,6 +688,7 @@ async function readSummary(path: string, st: { mtimeMs: number; size: number; bi
       marked: head.overseer,
       align: isOldFile(st.mtimeMs) ? leanAlignScan(align) : align,
       zeroInput: st.size <= MAX_HEAD && !head.input,
+      ...(scanned.readiness ? { readiness: { size: scanned.readiness.size, mtimeMs: st.mtimeMs, found: scanned.readiness.found } } : {}),
     };
     storeEntry(path, entry);
     if (summary.outlineGist && summary.outlineGist !== hit?.summary.outlineGist) gistChanged(path);

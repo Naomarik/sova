@@ -1,6 +1,6 @@
 import { createHash, type Hash } from "node:crypto";
 import { existsSync, statSync } from "node:fs";
-import { open } from "node:fs/promises";
+import { open, stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { HBlock } from "../shared/harness";
@@ -22,7 +22,8 @@ export { previewOf };
 import { branchBlockers, cautionWords, checkHolds, markAnswerText, checkFailureOf, checkKindOf, checkKindsOf, filedKindsOf, heldMarkText, type DocsPreview, docsNudgeText, doneReason, factsHold, type LastCheck, lastCheckWords, fileLandingStore, type LandingBlocker, type LandingDocs, landingOf, landingReason, type LandingStore, markReminderText, notReadyWords, tellsToLand } from "./ready-to-land";
 import { isWithin } from "../pi-config/extensions/worktrees/state.ts";
 import { isAbsolute, resolve as resolvePath } from "node:path";
-import { atLineStart, BranchScan, lineHead, lineMay, lineNeedle, toHEntry } from "./harness/pi/reader";
+import { atLineStart, BranchScan, lineHead, lineMay, toHEntry } from "./harness/pi/reader";
+import { READINESS_MARKER } from "./session-scan";
 import { stateViewOf } from "./harness/pi/state";
 import { WORKTREES } from "./harness/state-kinds";
 import { settleDraftsSoon } from "./settle-drafts";
@@ -525,7 +526,8 @@ export interface ReadinessScan {
 /** A scan's hash of the file's first `size` bytes: what lets a grown file carry on from it. */
 const scanDigests = new WeakMap<ReadinessScan, string>();
 
-const MARKER = lineNeedle({ state: WORKTREES_ENTRY_TYPE });
+/** The same bytes the session list's one read looks for (session-scan.ts), so its answer stands for this search. */
+const MARKER = READINESS_MARKER;
 const CHUNK = 256 * 1024;
 
 async function hasMarker(path: string, from: number, size: number): Promise<boolean> {
@@ -566,8 +568,24 @@ async function hashBytes(hash: Hash, path: string, from: number, to: number): Pr
   }
 }
 
-/** Tests: lines scanned. */
-export const readinessScanWork = { lines: 0 };
+/** Tests: lines scanned; marker searches made, and those answered from the session list's read instead. */
+export const readinessScanWork = { lines: 0, searches: 0, hinted: 0 };
+
+/**
+ * The session list's answer to the marker search (sessions-index.ts registers it): its one read of each file looks
+ * for the same bytes (session-scan.ts READINESS_MARKER), and the list keeps the answer with the file's size and
+ * mtime, saved across a restart. undefined: the list holds none for the file.
+ */
+export const readinessMarkers: { lookup: (path: string) => { size: number; mtimeMs: number; found: boolean } | undefined } = { lookup: () => undefined };
+
+/** Whether [0, size) of the file holds the marker, from the list's answer when it was made for the file as it is now
+    (the same size and mtime); null when it can't say. */
+async function listedMarker(path: string, size: number): Promise<boolean | null> {
+  const hint = readinessMarkers.lookup(path);
+  if (!hint || hint.size !== size) return null;
+  const st = await stat(path).catch(() => null);
+  return st && st.size === hint.size && st.mtimeMs === hint.mtimeMs ? hint.found : null;
+}
 
 /**
  * A session file's readiness facts, read incrementally like the align read (server/align-state.ts):
@@ -580,7 +598,12 @@ export async function readReadinessScan(path: string, size: number, prev: Readin
   try {
     const grown = prev !== null && size >= prev.size;
     if (!(grown && prev.found)) {
-      const found = await hasMarker(path, grown ? prev.size : 0, size);
+      // The list's read of this very file answers it (the same size and mtime): no search of the file. Else searched as
+      // before: from the start, or from where the last search stopped while the file only grew.
+      const listed = await listedMarker(path, size);
+      if (listed === null) readinessScanWork.searches++;
+      else readinessScanWork.hinted++;
+      const found = listed ?? (await hasMarker(path, grown ? prev.size : 0, size));
       if (!found) return { scan: { size, found: false }, facts: null };
     }
     // Carried on from a copy of the last read while it still ends at a line start and its bytes are the

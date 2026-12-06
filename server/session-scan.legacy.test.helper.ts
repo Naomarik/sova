@@ -9,7 +9,7 @@ import { OVERSEER_ENTRY } from "../shared/protocol";
 import { type AlignScan, readAlignScan } from "./align-state";
 import { firstText, headerOf, lineEntry, lineMay, toHEntry } from "./harness/pi/reader";
 import { profileOnBranch } from "./session-profile";
-import { type FileScan, type HeadFacts, type Labels, type OutlineScan, type ScanPrev, type TailOutline, notTitle, oneLine, readTailWindow, summaryLine, tailContextIn, tailEndingIn, tailModelIn } from "./session-scan";
+import { type FileScan, type HeadFacts, type Labels, type OutlineScan, READINESS_MARKER, type ScanPrev, type TailOutline, notTitle, oneLine, readTailWindow, summaryLine, tailContextIn, tailEndingIn, tailModelIn } from "./session-scan";
 import { type ScanEntry, WorkerSessions } from "./worker-sessions";
 
 const CHUNK = 16 * 1024;
@@ -173,6 +173,27 @@ async function readHeadFrom(fh: FileHandle, labels: Labels): Promise<HeadFacts |
   return header ? { header, title, model, overseer, input, profile } : null;
 }
 
+/** merge-readiness.ts hasMarker as it was: the raw bytes of [from, size) searched in 256 KB reads that overlap by the marker. */
+async function hasMarker(path: string, from: number, size: number): Promise<boolean> {
+  const MARKER = READINESS_MARKER;
+  const fh = await open(path, "r");
+  try {
+    let pos = Math.max(0, from - MARKER.length);
+    const buf = Buffer.alloc(256 * 1024 + MARKER.length);
+    while (pos < size) {
+      const want = Math.min(buf.length, size - pos);
+      const { bytesRead } = await fh.read(buf, 0, want, pos);
+      if (bytesRead <= 0) return false;
+      if (buf.subarray(0, bytesRead).includes(MARKER)) return true;
+      if (pos + bytesRead >= size || bytesRead < want) return false;
+      pos += bytesRead - MARKER.length;
+    }
+    return false;
+  } finally {
+    await fh.close();
+  }
+}
+
 /** The record the separate passes gave for `path` at `size`, from the last read `prev` (summarize's order). */
 export async function legacyScan(path: string, size: number, prev: ScanPrev, labels: Labels): Promise<FileScan | null> {
   const fh = await open(path, "r");
@@ -193,5 +214,7 @@ export async function legacyScan(path: string, size: number, prev: ScanPrev, lab
   if (prev.worker) workers.entries.set(path, structuredClone(prev.worker));
   const scanned = await workers.scan(path);
   const worker: ScanEntry | null = scanned && !(prev.worker && scanned.size === prev.worker.size) ? scanned : null;
-  return { head, tail, outline, align, worker };
+  // Merge readiness searched each file whole after a start (no scan in memory): the answer the pass must give.
+  const readiness = { size, found: await hasMarker(path, 0, size) };
+  return { head, tail, outline, align, worker, readiness };
 }

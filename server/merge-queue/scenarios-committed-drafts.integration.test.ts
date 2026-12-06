@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { describe, test } from "node:test";
 import { APP, LIST_PLUS, resolution, settled, setup } from "./testing/scenario-kit";
-import { git, REPO_ROOT } from "./testing/repo";
+import { git, REPO_ROOT, until } from "./testing/repo";
 import type { QueueHarness } from "./testing/harness";
 import type { Fixture } from "./testing/repo";
 import { draftsLeft } from "../spec-drafts-state";
@@ -234,6 +234,24 @@ describe("old drafts on the target, and the folder at the instant of Land", () =
     assert.deepEqual(draftTree(fx, tip), old, "no draft path on the target but its old ones");
     assert.match(claimAt(fx, tip, "doc") ?? "", /does its one thing/, "the draft made official");
     assert.equal(fx.fileAt(tip, "src/list.txt"), "alpha\nbravo\ncharlie\n", "only what Land named");
+  });
+
+  test("a15: a one-commit Land below the tip leaves the draft in the branch's git; once the folder is at rest after the landing, Sova sets it aside", async () => {
+    const { fx, h } = await setup({ merge: { squash: true } });
+    const { b, chat, old } = await committedDraftBranch(fx);
+    const later = fx.commitIn(b.checkout, { "src/list.txt": "alpha\nbravo\ncharlie\nlater\n" }, "doc: later work");
+    const e = await h.add({ branch: b.branch, commit: chat });
+    const done = await h.waitEntry(e.id, (x) => settled(x) || x.state === "conflict");
+    assert.equal(done.state, "landed", `${done.state}: ${done.reason}`);
+    assert.deepEqual(draftTree(fx, fx.head()), old);
+    // The after-landing pass (server/settle-drafts.ts) runs in the background: wait for its commit.
+    await until("the safety net set the draft aside", () => git(b.checkout, ["ls-files", "--", `${DRAFTS}/doc`]) === "" || null, 30_000);
+    assertSetAside(b.checkout, b.branch, later, ["doc"], ["legacy"]);
+    assert.deepEqual(await draftsLeft(b.checkout, ancestor), [], "it reads as landed");
+    fx.moveTargetOutside();
+    const up = catchUp(b.checkout, fx.target);
+    assert.equal(up.status, 0, up.out);
+    assert.ok(existsSync(join(b.checkout, DRAFTS, "doc", "spec/claims/b/doc.md")), "a catch-up keeps it from then on");
   });
 
   test("the chat's typed go-ahead (worktree land) sets the drafts aside as the Land button does", async () => {

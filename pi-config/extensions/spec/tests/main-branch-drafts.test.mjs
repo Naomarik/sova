@@ -27,7 +27,8 @@ function git(cwd, ...a) {
   return r.stdout.trim();
 }
 const ignored = (cwd, rel) => spawnSync("git", ["-C", cwd, "check-ignore", "-q", rel], { env: fixtureEnv(envRoot) }).status === 0;
-const status = (cwd) => git(cwd, "status", "--porcelain", "--untracked-files=all");
+/** Porcelain status, its leading status columns intact. */
+const status = (cwd) => spawnSync("git", ["-C", cwd, "status", "--porcelain", "--untracked-files=all"], { encoding: "utf8", env: fixtureEnv(envRoot) }).stdout.trimEnd();
 const draftLines = (cwd) => status(cwd).split("\n").filter((l) => l.includes(DRAFTS));
 const draftTree = (cwd, ref) => git(cwd, "ls-tree", "-r", "--name-only", ref, "--", DRAFTS).split("\n").filter(Boolean);
 function tool(cwd, ...args) {
@@ -52,8 +53,8 @@ function project(branch = "master") {
 }
 
 /** Draft `name` adding §b/<name> (mapping lib/<name>.txt), with its chat's note. */
-function draft(cwd, name) {
-  assert.equal(tool(cwd, "new", name, "--write").exit, 0);
+function draft(cwd, name, { made = false } = {}) {
+  if (!made) assert.equal(tool(cwd, "new", name, "--write").exit, 0);
   const spec = join(cwd, DRAFTS, name, "spec");
   const m = JSON.parse(readFileSync(join(spec, "manifest.json"), "utf8"));
   m.claims[`§b/${name}`] = { kind: "behavior", authority: "accepted", requires: [], code: [`lib/${name}.txt`] };
@@ -65,16 +66,22 @@ function draft(cwd, name) {
 }
 
 for (const branch of ["master", "main"]) {
-  test(`a draft made in the main checkout on ${branch} stays out of git status and out of a commit; land makes it official`, () => {
+  test(`a draft made in the main checkout on ${branch} stays out of git status and out of every commit; land makes it official before the last one`, () => {
     const { main } = project(branch);
-    draft(main, "mainline");
+    const made = tool(main, "new", "mainline", "--write");
+    assert.equal(made.exit, 0, JSON.stringify(made));
+    draft(main, "mainline", { made: true });
     assert.deepEqual(draftLines(main), [], "no draft path in git status, the rule's own file included");
     assert.ok(ignored(main, `${DRAFTS}/mainline/draft.json`), "git ignores the draft there");
+    // The chat's work: the code committed (add -A), then the drafts made official at it, then the spec files.
+    git(main, "add", "-A");
+    git(main, "commit", "-q", "-m", "mainline: the feature");
+    assert.deepEqual(draftTree(main, "HEAD"), [], "the code commit holds no draft path");
     const land = tool(main, "land", "--commit", "HEAD", "--by", "chat", "--verification", `made official on ${branch}`, "--write");
     assert.equal(land.exit, 0, JSON.stringify(land));
     git(main, "add", "-A");
-    git(main, "commit", "-q", "-m", "mainline: the feature, its docs official");
-    assert.deepEqual(draftTree(main, "HEAD"), [], "the commit holds no draft path");
+    git(main, "commit", "-q", "-m", "mainline: its docs official");
+    assert.deepEqual(draftTree(main, "HEAD"), [], "the docs commit holds no draft path");
     assert.equal(git(main, "ls-files", "--", ".gitignore", ".sova/spec/.gitignore", `${DRAFTS}/.gitignore`), "", "no ignore file added to the project");
     assert.match(git(main, "show", "HEAD:.sova/spec/claims/b/mainline.md"), /does its one thing/, "the docs are committed");
     assert.equal(git(main, "show", "HEAD:lib/mainline.txt"), "mainline v1");
@@ -82,6 +89,29 @@ for (const branch of ["master", "main"]) {
     assert.equal(status(main), "");
   });
 }
+
+test("the rule is written once: a second draft in the main checkout writes none again", () => {
+  const { main } = project();
+  const first = tool(main, "new", "one", "--write");
+  assert.equal(first.exit, 0, JSON.stringify(first));
+  assert.equal(first.localRule, `${DRAFTS}/.gitignore`, "the first new says it wrote the rule");
+  const second = tool(main, "new", "two", "--write");
+  assert.equal(second.exit, 0, JSON.stringify(second));
+  assert.equal(second.localRule, undefined, "the second writes none");
+  assert.deepEqual(draftLines(main), []);
+});
+
+test("no rule where Git already ignores the drafts (.sova/spec/.gitignore /drafts/)", () => {
+  const { main } = project();
+  put(main, ".sova/spec/.gitignore", "/drafts/\n");
+  git(main, "add", ".sova/spec/.gitignore");
+  git(main, "commit", "-q", "-m", "drafts ignored by the project");
+  const made = tool(main, "new", "one", "--write");
+  assert.equal(made.exit, 0, JSON.stringify(made));
+  assert.equal(made.localRule, undefined);
+  assert.ok(!existsSync(join(main, DRAFTS, ".gitignore")), "no rule of its own");
+  assert.deepEqual(draftLines(main), []);
+});
 
 test("a linked worktree's draft is still visible and committable; the main checkout's rule reaches no other worktree", () => {
   const { root, main } = project();

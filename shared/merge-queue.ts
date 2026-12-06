@@ -238,6 +238,8 @@ export interface MergeRequestInfo {
   url?: string;
   /** The last tip pushed to origin's `branch`: Land Again adds on top of it (fast-forward, never forced). */
   publishedHead?: string;
+  /** Old spec drafts of the target the branch edited: what was published leaves that edit out (al_1 q8). */
+  draftsLeftOut?: string[];
   /** What the host last said, and when. */
   facts?: import("./merge-queue-hosts").HostFactsWire;
   checkedAt?: string;

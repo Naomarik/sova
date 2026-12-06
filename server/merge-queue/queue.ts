@@ -5514,6 +5514,12 @@ export class ProjectQueue {
   /** Published: the docs commit is in the branch folder, so its drafts get what the landing wrote for them. */
   private async afterPublish(e: Entry, out: PublishOutcome, run: MergeRun | null): Promise<void> {
     if ((out.kind === "pushed" || out.kind === "requested") && run?.tip) await this.markDrafts(e, run, "in-folder", run.tip);
+    // An old draft's edit the publication left out (al_1 q8): named on the pushed or requested card, as on a landed one.
+    if ((out.kind === "pushed" || out.kind === "requested") && e.request && run?.base) {
+      const leftOut = await this.oldDraftsLeftOut(run.base, e.commit);
+      if (leftOut.length) e.request.draftsLeftOut = leftOut;
+      else delete e.request.draftsLeftOut;
+    }
   }
 
   /** What a publication came to, on the entry (then told). */

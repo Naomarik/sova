@@ -118,8 +118,11 @@ async function branchCommittingDraft(f: ReturnType<typeof fakePi>, c: unknown, r
 	sh(t, "commit", "-q", "-m", `${name}: the feature and its draft`);
 	assert.equal(status(t), "", "everything committed");
 	assert.ok(draftTree(t, "HEAD").length > 0, "the draft is in the branch's tree");
-	return { t, id };
+	return { t, id, head: sh(t, "rev-parse", "HEAD") };
 }
+
+/** Draft paths in the commits Sova added on the branch since the chat's own `head` (its docs commit): none, a6. */
+const sovaDraftPaths = (t: string, head: string) => sh(t, "diff", "--name-only", head, "HEAD", "--", DRAFTS).split("\n").filter(Boolean);
 
 async function started(r: ReturnType<typeof repo>) {
 	const f = fakePi();
@@ -133,7 +136,7 @@ test("drafts committed on the branch: made official by the merge, no draft path 
 	const r = repo();
 	try {
 		const { f, c } = await started(r);
-		const { t, id } = await branchCommittingDraft(f, c, r, "kept");
+		const { t, id, head } = await branchCommittingDraft(f, c, r, "kept");
 		const before = sh(r.main, "rev-parse", "master");
 		const out = await f.call(c, { action: "merge", path: t });
 		assert.ok(out.ok, out.text);
@@ -144,6 +147,7 @@ test("drafts committed on the branch: made official by the merge, no draft path 
 		assert.ok(existsSync(join(t, DRAFTS, "kept", "draft.json")), "q3: the draft stays in the branch folder");
 		assert.deepEqual(pendingOf(t, "kept"), [], "it reads landed there");
 		assert.equal(status(t), "", "the worktree is left with nothing uncommitted");
+		assert.deepEqual(sovaDraftPaths(t, head), [], "a6: no receipt in any commit Sova made on the branch");
 		assert.equal(status(r.main), "", "master's checkout clean, no draft in it");
 	} finally {
 		r.done();
@@ -197,8 +201,10 @@ test("b1: a branch that merged draft D commits an edit to D and a code change: t
 		put(t, "lib/again.txt", "again v2\n");
 		sh(t, "add", "--", "lib/again.txt", DRAFTS);
 		sh(t, "commit", "-q", "-m", "again: a second thing");
+		const mine = sh(t, "rev-parse", "HEAD");
 		const second = await f.call(c, { action: "merge", path: t });
 		assert.ok(second.ok, second.text);
+		assert.deepEqual(sovaDraftPaths(t, mine), [], "a6: no receipt in any commit Sova made on the branch");
 		assert.doesNotMatch(second.text, /conflict/i);
 		assert.match(show(r.main, "master", ".sova/spec/claims/b/again.md") ?? "", /now does two things/, "the edit made official");
 		assert.equal(show(r.main, "master", "lib/again.txt"), "again v2\n", "the code change landed");

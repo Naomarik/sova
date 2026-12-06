@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from "node:fs";
 export interface FakeAgyEvent {
   at: string;
   pid: number;
-  kind: "start" | "request" | "mcp" | "builtin-ran" | "builtin-denied" | "exit";
+  kind: "start" | "request" | "mcp" | "builtin-ran" | "builtin-denied" | "prompt-rejected" | "exit";
   argv?: string[];
   cwd?: string;
   envKeys?: string[];

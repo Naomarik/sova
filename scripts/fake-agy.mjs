@@ -41,11 +41,13 @@
 //     {<name>: {PreToolUse: [{matcher, hooks: [{type: "command", command, timeout}]}]}} are read as the real one does.
 //     Session tools past FAKE_AGY_BUDGET_CHARS (default 57000) of {name, description, inputSchema} JSON are dropped
 //     silently, largest first, and cannot be called.
+//   With FAKE_AGY_REJECT_PROMPT=<file>, while <file> exists the next session/prompt is refused (-32603) before agy
+//   takes it into the conversation, and <file> is removed: a prompt agy never accepted.
 //   With FAKE_AGY_RECORD=<file>, every run appends one JSON line per event: {kind:"start", argv, cwd, envKeys}
 //   (the environment's NAMES only, never a value), {kind:"request", method, params}, {kind:"mcp", server, method},
-//   {kind:"builtin-ran"|"builtin-denied", name}, {kind:"exit"}.
+//   {kind:"builtin-ran"|"builtin-denied", name}, {kind:"prompt-rejected"}, {kind:"exit"}.
 import { spawn } from "node:child_process";
-import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
@@ -433,6 +435,14 @@ const usageOf = () => ({ inputTokens: 1200, outputTokens: 80, cachedReadTokens: 
 
 async function prompt(params) {
   const s = sessionOf(params);
+  // FAKE_AGY_REJECT_PROMPT=<file>: while that file exists, the next prompt is refused before agy takes it (nothing
+  // enters the conversation, nothing streams) and the file is removed, so the same text sent again is accepted.
+  const reject = process.env.FAKE_AGY_REJECT_PROMPT;
+  if (reject && existsSync(reject)) {
+    rmSync(reject, { force: true });
+    record({ kind: "prompt-rejected" });
+    throw rpcError(-32603, "Internal error: the prompt could not be accepted");
+  }
   const text = textOf(params.prompt);
   s.history.push({ role: "user", text });
   if (s.turn) {

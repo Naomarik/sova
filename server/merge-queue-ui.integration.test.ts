@@ -613,6 +613,27 @@ const stripAtTop = (strip: Locator, toTop = false) =>
     if (toTop) pane.scrollTop += el.getBoundingClientRect().top - top();
     return { gap: el.getBoundingClientRect().top - top(), y: el.getBoundingClientRect().top, scroll: pane.scrollTop, atEnd: pane.scrollTop + pane.clientHeight >= pane.scrollHeight - 1 };
   }, toTop);
+/** The strip's top where it rests: read at animation frames (what is painted), once two frames in a row agree. A read
+    in a task of its own can land inside a pick's re-render, where the pane is clamped for a moment and put back before
+    the next frame is painted. (Checked against a scratch build without the panel's kept height in QueueTabs: the strip
+    rests about 270 px and 400 px lower, and this fails.) */
+const stripSettled = (strip: Locator) =>
+  strip.evaluate(
+    (el) =>
+      new Promise<number>((done) => {
+        let last = Number.NaN;
+        let frames = 0;
+        const read = () => {
+          const y = el.getBoundingClientRect().top;
+          if (Math.abs(y - last) < 0.5 || ++frames > 300) done(y);
+          else {
+            last = y;
+            requestAnimationFrame(read);
+          }
+        };
+        requestAnimationFrame(read);
+      }),
+  );
 
 for (const width of [1280, 390]) {
   describe(`${width}px`, () => {
@@ -1016,8 +1037,9 @@ for (const width of [1280, 390]) {
       assert.ok(atTop.scroll > 0 && (Math.abs(atTop.gap) < 1 || atTop.atEnd), `the pane scrolled to the strip: ${JSON.stringify(atTop)}`);
       // With its chat, Landed, and an empty tab saying so in one line.
       await showTab(page, "With its chat");
-      const after = await stripAtTop(strip);
-      assert.ok(Math.abs(after.y - atTop.y) < 1, `the strip stays put: ${atTop.y} → ${after.y}`);
+      await until("With its chat's line", async () => /Your Land stands/.test(await words(panel)));
+      const after = await stripSettled(strip);
+      assert.ok(Math.abs(after - atTop.y) < 1, `the strip stays put: ${atTop.y} → ${after}`);
       assert.equal(await hashOf(page), `#/projects/${PID}/merge-queue/with-its-chat`);
       assert.match(await words(panel), /Your Land stands: it goes back in line by itself once its chat's fix is checked\./);
       await showTab(page, "Landed");

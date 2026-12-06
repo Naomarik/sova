@@ -11,7 +11,7 @@ and each merge becomes a card.
 ## What lives here
 
 - [`README.md`](../../../pi-config/extensions/worktrees/README.md).
-- Tests: `cd pi-config/extensions/worktrees && node --test state.test.ts git.test.ts spec.test.ts landing.test.ts served.test.ts mark.test.ts own-drafts.test.ts set-aside.test.ts && node tests/run.mjs`.
+- Tests: `cd pi-config/extensions/worktrees && node --test state.test.ts git.test.ts spec.test.ts landing.test.ts served.test.ts mark.test.ts own-drafts.test.ts set-aside.test.ts safety-net.test.ts && node tests/run.mjs`.
 
 ## What Sova relies on
 

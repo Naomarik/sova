@@ -109,6 +109,6 @@ untracked-file read caps both sides apply. Change either only with both callers;
 ## Tests
 
 ```sh
-node --test state.test.ts git.test.ts spec.test.ts landing.test.ts served.test.ts mark.test.ts own-drafts.test.ts set-aside.test.ts   # the fold, the cwd rule; git, the spec report, go-aheads, the served file, the done mark's client, a branch's own drafts
+node --test state.test.ts git.test.ts spec.test.ts landing.test.ts served.test.ts mark.test.ts own-drafts.test.ts set-aside.test.ts safety-net.test.ts   # the fold, the cwd rule; git, the spec report, go-aheads, the served file, the done mark's client, a branch's own drafts, setting them aside, the safety net
 node tests/run.mjs                      # the extension against a fake pi: tool, approval, merge detection
 ```

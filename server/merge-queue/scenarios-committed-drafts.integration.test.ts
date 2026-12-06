@@ -110,6 +110,8 @@ describe("drafts committed on the branch (no ignore rule), landed by the queue",
     assert.equal(claimAt(fx, tip, "legacy"), null, "the old draft is never made official");
     const docs = h.run(done.run!).steps.find((s) => s.kind === "docs");
     assert.equal(docs?.result, "passed");
+    // q1: the old draft the branch inherited from the target is never the branch's: the folder lists no draft left.
+    assert.deepEqual(await draftsLeft(b.checkout, ancestor), [], "neither the landed draft nor the inherited one reads as left behind");
   });
 
   test("one commit per branch (merge.squash): the same, the landing holds no draft path", async () => {
@@ -129,6 +131,7 @@ describe("drafts committed on the branch (no ignore rule), landed by the queue",
     assert.match(claimAt(fx, tip, "doc") ?? "", /does its one thing/);
     assert.equal(fx.fileAt(tip, "src/app.txt"), APP("line 3 changed"), "the code landed");
     assert.equal(clean(b.checkout), "");
+    assert.ok(!(await draftsLeft(b.checkout, ancestor))?.includes("doc"), "the draft reads landed after a one-commit landing too");
   });
 
   test("b1: a branch that landed draft D commits an edit to D and a code change: Land Again lands, not a conflict", async () => {
@@ -152,6 +155,30 @@ describe("drafts committed on the branch (no ignore rule), landed by the queue",
     assert.equal(fx.fileAt(tip, "src/list.txt"), "alpha\nbravo\ncharlie\ndelta\n", "the code change landed");
     assert.deepEqual(draftTree(fx, tip), [], "still no draft path on the target");
     assert.deepEqual(await draftsLeft(b.checkout, ancestor), []);
+    assert.equal(clean(b.checkout), "");
+  });
+
+  test("b1, the draft alone: a landed draft edited with no code change lands the edit by its docs commit, never by the merge", async () => {
+    const { fx, h } = await setup();
+    await specKeptInGit(fx);
+    const b = fx.branch("doc", { "src/app.txt": APP("line 3 changed") });
+    fx.draft(b.checkout, "doc");
+    commitDrafts(b.checkout, "doc: its spec draft");
+    await land(h, b.branch);
+    const first = fx.head();
+    fx.editDraft(b.checkout, "doc", "The doc feature now does two things.");
+    fx.noteDraft(b.checkout, "doc");
+    commitDrafts(b.checkout, "doc: only the draft changes");
+    const done = await land(h, b.branch);
+    const tip = fx.head();
+    assert.equal(h.run(done.run!).steps.find((s) => s.kind === "docs")?.result, "passed", "the docs step made it official");
+    assert.match(claimAt(fx, tip, "doc") ?? "", /now does two things/);
+    assert.deepEqual(git(fx.project, ["diff", "--name-only", first, tip]).split("\n").filter((p) => !p.startsWith(".sova/spec/")), [], "nothing but the spec changed");
+    // The merge alone (first parent of the docs commit, or the target itself) never wrote the claim.
+    const merged = git(fx.project, ["log", "--format=%H", "--grep=^Sova-Spec-Landing:", "-1", tip]);
+    assert.ok(merged, "a docs commit landed");
+    assert.match(fx.fileAt(`${merged}^`, ".sova/spec/claims/b/doc.md") ?? "", /does its one thing/, "before the docs commit the claim was still the first landing's");
+    assert.deepEqual(draftTree(fx, tip), []);
     assert.equal(clean(b.checkout), "");
   });
 

@@ -1,30 +1,28 @@
 /**
- * The "Slim tools" setting (Settings → Experimental, a toggle): which form a chat's tools take. One value per
- * chat start (a reload reads it again), never changed mid-conversation.
+ * Which form a chat's tools take, one value per chat start (a reload reads it again), never changed mid-conversation.
  *
- * - `off` (the default): today's tools, byte-for-byte.
- * - `fold` (the toggle on): the agent and team tools folded into two tools with an `op`; Align's compact form;
- *   vis_guide and vis_check in one line; project_verbs split by role; and each rule said once: the mode section,
- *   worktree, show_changes and pi's docs section in fewer words, what they leave out in a lookup, a refusal or a
- *   started review's result.
+ * - `fold`: every main chat Sova hosts (the merge thread, its reviewers and the release chat among them): the agent and
+ *   team tools folded into agent_ops and team_ops, each taking an `op`; vis_guide and vis_check in one line; and each
+ *   rule said once: worktree, show_changes and pi's docs section in fewer words, what they leave out in a lookup, a
+ *   refusal or a started review's result. Sova passes it as the extension flag `slim-tools` at every start and reload
+ *   (server/chat-manager.ts sessionFlags, server/harness/pi/open.ts); there is no setting.
+ * - `off` (no flag): the long forms, which a worker, a team member and the user's pi terminal get.
  *
- * A value this build doesn't know (the earlier experiment's `bare` and `rules` among them) reads `off`.
- *
- * Sova passes it to a hosted chat as the extension flag `slim-tools` (a string), set only when the value is
- * not `off`, so an `off` chat starts with exactly the flags it had before. The user's TUI never sets it: `off`.
+ * A main chat's mode section, its align tool and its project_verbs never read the flag: Sova's mode engine and
+ * project tools give a main chat their one form and a worker its own.
  *
  * Pure: no imports. pi-config extensions import it as a sibling (`../mode/slim-tools.ts`, as `../mode/` is),
- * and the server imports it too (server/web-settings.ts slimToolsSaved, server/harness/pi/open.ts).
+ * and the server imports it too.
  */
 
 /** The extension flag's name. */
 export const SLIM_TOOLS_FLAG = "slim-tools";
 
-/** The setting's values, the default first. */
+/** The flag's values, the default (no flag) first. */
 export const SLIM_TOOLS_VALUES = ["off", "fold"] as const;
 export type SlimTools = (typeof SLIM_TOOLS_VALUES)[number];
 
-/** Any stored or passed value as the setting: one of SLIM_TOOLS_VALUES, anything else `off`. */
+/** Any passed value as the form: one of SLIM_TOOLS_VALUES, anything else `off`. */
 export function parseSlimTools(value: unknown): SlimTools {
 	return typeof value === "string" && (SLIM_TOOLS_VALUES as readonly string[]).includes(value) ? (value as SlimTools) : "off";
 }
@@ -49,8 +47,8 @@ export function slimToolsOf(pi: { getFlag(name: string): boolean | string | unde
 
 /**
  * The `fold` form's tool names in text: agent_X is `agent_ops X`, team_X is `team_ops X` (the folded tools take an
- * `op`; pi-config/extensions/subagents/slim.ts folds them). Pure, so the mode section's text (which the server imports)
- * names the tools the chat has: `fold` only, every other form keeps every name.
+ * `op`; pi-config/extensions/subagents/slim.ts folds them). Pure, so a main chat's mode section (which the server
+ * imports) names the tools the chat has; a worker's keeps every name.
  */
 export function foldToolNames(text: string): string {
 	return text.replace(/\b(agent|team)_(spawn|models|list|transcript|steer|kill|wait|resume|create|add|eject|succeed)\b/g, (_m, family: string, op: string) => `${family === "team" ? "team_ops" : "agent_ops"} ${op}`);

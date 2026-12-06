@@ -7,22 +7,11 @@
    "bash",
    "edit",
    "write",
-   "agent_resume",
-   "agent_models",
-   "agent_spawn",
-   "agent_list",
-   "agent_transcript",
-   "agent_steer",
-   "agent_kill",
-   "agent_wait",
-   "team_create",
-   "team_add",
-   "team_eject",
-   "team_succeed",
-   "team_list",
    "project_verbs",
    "queue_push",
-   "spec"
+   "spec",
+   "agent_ops",
+   "team_ops"
   ],
   "entries": [],
   "extensions": [
@@ -56,22 +45,11 @@
    "bash",
    "edit",
    "write",
-   "agent_resume",
-   "agent_models",
-   "agent_spawn",
-   "agent_list",
-   "agent_transcript",
-   "agent_steer",
-   "agent_kill",
-   "agent_wait",
-   "team_create",
-   "team_add",
-   "team_eject",
-   "team_succeed",
-   "team_list",
    "project_verbs",
    "queue_push",
    "spec",
+   "agent_ops",
+   "team_ops",
    "rel__status"
   ],
   "entries": [
@@ -157,13 +135,13 @@
       "content": "",
       "sections": {
        "preamble": "You are a coding assistant running inside pi, a coding agent harness. Help users inspect files, run commands, and modify code.",
-       "tools": "@2f06d59823f3b405",
-       "rules": "@3ee213eb68463154",
-       "docs": "@7ac29a1ce1499f33",
+       "tools": "@1352f4279038e813",
+       "rules": "@e389a39a8404dc13",
+       "docs": "@a965f7b6e539e683",
        "cwd": "<cwd>\n<ws:project>\n</cwd>",
-       "mode": "@2ded1eb16871af6b"
+       "mode": "@67659816d4649da2"
       },
-      "toolsAdded": "@518a5bc748bf1fd9"
+      "toolsAdded": "@78c018a68efc9a41"
      },
      {
       "role": "user",
@@ -241,22 +219,11 @@
    "bash",
    "edit",
    "write",
-   "agent_resume",
-   "agent_models",
-   "agent_spawn",
-   "agent_list",
-   "agent_transcript",
-   "agent_steer",
-   "agent_kill",
-   "agent_wait",
-   "team_create",
-   "team_add",
-   "team_eject",
-   "team_succeed",
-   "team_list",
    "project_verbs",
    "queue_push",
    "spec",
+   "agent_ops",
+   "team_ops",
    "rel__status"
   ],
   "entries": [
@@ -267,13 +234,13 @@
      "content": "",
      "sections": {
       "preamble": "You are a coding assistant running inside pi, a coding agent harness. Help users inspect files, run commands, and modify code.",
-      "tools": "@2f06d59823f3b405",
-      "rules": "@3ee213eb68463154",
-      "docs": "@7ac29a1ce1499f33",
+      "tools": "@1352f4279038e813",
+      "rules": "@e389a39a8404dc13",
+      "docs": "@a965f7b6e539e683",
       "cwd": "<cwd>\n<ws:project>\n</cwd>",
-      "mode": "@2ded1eb16871af6b"
+      "mode": "@67659816d4649da2"
      },
-     "toolsAdded": "@cdcaad7b5bc944d1"
+     "toolsAdded": "@090f37050a46f0ba"
     }
    }
   ],

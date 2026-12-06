@@ -91,7 +91,8 @@ const SOVA_MJS = new RegExp(`${COMMAND_POS}${RUNNER}sova\\.mjs(?:\\s+([a-z]+))?(
 const LAUNCHER = new RegExp(`${COMMAND_POS}sova\\s+([a-z][\\w-]*)`, "g");
 /** Something in the call that makes a request (a grep for an address is not one). */
 const REQUESTER = /\b(?:curl|wget|xh|https?(?=\s)|websocat|fetch|WebSocket|request|urllib|requests|playwright|pw\.sh|goto|page\.|chromium|open)\b/;
-const REQUESTING_TOOLS = new Set(["fetch_content", "get_search_content"]);
+/** Tools whose call makes a request: Sova's read_link, and the retired pi-web-access add-on's, which older transcripts hold. */
+const REQUESTING_TOOLS = new Set(["read_link", "fetch_content", "get_search_content"]);
 
 /** A shell line with the insides of its quoted strings blanked, so a quoted word is never a command. */
 export function unquoted(command) {

@@ -4,8 +4,8 @@
 // (playbooks/ab-cycle/scripts/tokens.mjs over a copy's GET /api/sessions/context-view, server/context-tab.ts):
 // characters / 3 of each tool as JSON {name, description, parameters}, plus characters / 3 of the mode text and the
 // prompt's other sections (preamble, tool list, rules, docs, working folder; the instruction files and the skills
-// listing are reported beside, never added), plus WEB_ACCESS_TOKENS for the web-access extension's four tools, which a
-// real chat carries and this process doesn't load. Each count rounded as tokens.mjs rounds it.
+// listing are reported beside, never added); Search and Read (server/web/tools.ts) are this process's own, counted as
+// they are. Each count rounded as tokens.mjs rounds it.
 // Read from a real chat in this process (the modes recorder's harness: the chat manager, the real pi runtime, a
 // scripted model) with the extensions a default install links beside subagents (worktrees, show-changes, wake-nudge);
 // lookbook and background_job, which a chat in its own process gets from the server (server/chat-handle.ts
@@ -33,8 +33,6 @@ after(async () => {
 
 /** The most a default chat with Slim tools on may carry, by the campaign's count. Raise it only on the user's word. */
 const SLIM_TOOLS_BUDGET = 20_000;
-/** web_search, fetch_content, get_search_content and source_check in a real default chat's context view. */
-const WEB_ACCESS_TOKENS = 2_700;
 /** The campaign's test model, which its copies' subagent profile gives every helper and the spec writer (the mode text names them). */
 const CAMPAIGN_MODEL = { primary: { backend: "pi", model: "ollama-cloud/deepseek-v4.1-flash:1017", effort: "high" }, fallback: null };
 /** The lengths of the campaign copy's paths, which differ by checkout: its working folder (<worktrees>/sova-ab-slim-tools-fold),
@@ -100,12 +98,12 @@ async function firstRequest(slimTools: "off" | "fold"): Promise<{ tools: Map<str
 /** The sections the context view lists on their own, which tokens.mjs leaves out (server/context-tab.ts LISTED, less the mode). */
 const BESIDE = new Set(["project_context", "skills"]);
 
-/** The campaign's count of one request (tokens.mjs: total = round((tool chars + system chars) / 3), plus the web constant). */
+/** The campaign's count of one request (tokens.mjs: total = round((tool chars + system chars) / 3)). */
 function count({ tools, sections }: Awaited<ReturnType<typeof firstRequest>>) {
   const toolChars = [...tools.values()].reduce((n, t) => n + JSON.stringify({ name: t.name, description: t.description ?? "", parameters: t.parameters ?? {} }).length, 0);
   const systemChars = Object.entries(sections).reduce((n, [k, v]) => n + (BESIDE.has(k) ? 0 : v.length), 0);
   const by = Object.fromEntries(Object.entries(sections).filter(([k]) => !BESIDE.has(k)).map(([k, v]) => [k, Math.round(v.length / 3)]));
-  return { tools: Math.round(toolChars / 3), system: Math.round(systemChars / 3), by, total: Math.round((toolChars + systemChars) / 3) + WEB_ACCESS_TOKENS };
+  return { tools: Math.round(toolChars / 3), system: Math.round(systemChars / 3), by, total: Math.round((toolChars + systemChars) / 3) };
 }
 
 test(`a default chat with Slim tools on carries at most ${SLIM_TOOLS_BUDGET} tokens by the campaign's count`, async () => {
@@ -123,7 +121,7 @@ test(`a default chat with Slim tools on carries at most ${SLIM_TOOLS_BUDGET} tok
   assert.match(fold.tools.get("align")!.description ?? "", /Decide by one rule, at two points/);
   const n = count(fold);
   const off = count(await firstRequest("off"));
-  console.log(`Slim tools budget: fold tools ${n.tools} + system ${n.system} (${JSON.stringify(n.by)}) + web ${WEB_ACCESS_TOKENS} = ${n.total} of ${SLIM_TOOLS_BUDGET} (off: ${off.total})`);
-  assert.ok(n.total <= SLIM_TOOLS_BUDGET, `fold carries ${n.total} tokens (tools ${n.tools}, system ${n.system}, web ${WEB_ACCESS_TOKENS}), over the ${SLIM_TOOLS_BUDGET} budget`);
+  console.log(`Slim tools budget: fold tools ${n.tools} + system ${n.system} (${JSON.stringify(n.by)}) = ${n.total} of ${SLIM_TOOLS_BUDGET} (off: ${off.total})`);
+  assert.ok(n.total <= SLIM_TOOLS_BUDGET, `fold carries ${n.total} tokens (tools ${n.tools}, system ${n.system}), over the ${SLIM_TOOLS_BUDGET} budget`);
   assert.ok(off.total > n.total, "off, today's tools, carries more");
 });

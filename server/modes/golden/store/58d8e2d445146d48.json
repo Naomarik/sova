@@ -126,13 +126,7 @@
    "required": [
     "id"
    ],
-   "properties": {
-    "id": {
-     "type": "string",
-     "pattern": "^ag_\\d+$",
-     "description": "Exact worker ID (ag_NN)."
-    }
-   },
+   "properties": {},
    "additionalProperties": false
   }
  },
@@ -162,7 +156,7 @@
   "description": "@0d908603ee9b8814",
   "parameters": {
    "type": "object",
-   "properties": "@caf874e0ec57c6c3",
+   "properties": "@b39821305d1f7f5d",
    "additionalProperties": false
   }
  },
@@ -183,10 +177,6 @@
     "id"
    ],
    "properties": {
-    "id": {
-     "type": "string",
-     "minLength": 1
-    },
     "full": {
      "type": "boolean"
     },
@@ -214,10 +204,6 @@
     "message"
    ],
    "properties": {
-    "id": {
-     "type": "string",
-     "minLength": 1
-    },
     "message": {
      "type": "string",
      "minLength": 1
@@ -238,10 +224,6 @@
   "parameters": {
    "type": "object",
    "properties": {
-    "id": {
-     "type": "string",
-     "minLength": 1
-    },
     "group": {
      "type": "string",
      "minLength": 1
@@ -284,7 +266,7 @@
  },
  {
   "name": "team_create",
-  "description": "@2f4eff6664fc04a2",
+  "description": "@a1bac741570d792f",
   "parameters": {
    "type": "object",
    "required": [
@@ -345,7 +327,7 @@
          "role",
          "prompt"
         ],
-        "properties": "@90da50fff887dd4a"
+        "properties": "@aa6274f0d330ae6e"
        },
        "minItems": 1
       },
@@ -361,7 +343,7 @@
  },
  {
   "name": "team_add",
-  "description": "@dc983542311e0b32",
+  "description": "@b8a01a97810c28af",
   "parameters": {
    "type": "object",
    "required": [
@@ -384,7 +366,7 @@
          "role",
          "prompt"
         ],
-        "properties": "@90da50fff887dd4a"
+        "properties": "@aa6274f0d330ae6e"
        },
        "minItems": 1
       },
@@ -496,6 +478,56 @@
   }
  },
  {
+  "name": "search_web",
+  "description": "Search the web for pages: titles, links and snippets. answer:true writes a researched answer with sources instead (slower). help:true gives the full guide.",
+  "parameters": {
+   "type": "object",
+   "properties": {
+    "query": {
+     "type": "string",
+     "description": "What to search for"
+    },
+    "limit": {
+     "type": "integer",
+     "description": "Results, 1-15 (default 6)"
+    },
+    "answer": {
+     "type": "boolean",
+     "description": "Write a researched answer"
+    },
+    "help": {
+     "type": "boolean",
+     "description": "Return the guide"
+    }
+   }
+  }
+ },
+ {
+  "name": "read_link",
+  "description": "Read one link: a web page, PDF, YouTube transcript, GitHub repo, file or issue, or an image. Long text comes in parts; the footer gives the next offset. help:true gives the full guide.",
+  "parameters": {
+   "type": "object",
+   "properties": {
+    "url": {
+     "type": "string",
+     "description": "The http(s) link"
+    },
+    "offset": {
+     "type": "integer",
+     "description": "Character to start at"
+    },
+    "find": {
+     "type": "string",
+     "description": "Text to find: returns matching passages"
+    },
+    "help": {
+     "type": "boolean",
+     "description": "Return the guide"
+    }
+   }
+  }
+ },
+ {
   "name": "spec",
   "description": "@c7d79fc694bf9ff4",
   "parameters": {
@@ -514,10 +546,6 @@
     "query": {
      "type": "string",
      "description": "where: the words, path or name; map: a namespace"
-    },
-    "id": {
-     "type": "string",
-     "description": "A §id (toc, read, impact, map)"
     },
     "dir": {
      "type": "string",
@@ -557,196 +585,6 @@
    },
    "required": [
     "op"
-   ],
-   "additionalProperties": false
-  }
- },
- {
-  "name": "vis_guide",
-  "description": "@b90c146a99d490af",
-  "parameters": {
-   "type": "object",
-   "required": [
-    "kind"
-   ],
-   "properties": {
-    "kind": {
-     "type": "string",
-     "enum": [
-      "flow",
-      "sequence",
-      "state",
-      "layers",
-      "tree",
-      "chart",
-      "timeline",
-      "steps",
-      "wireframe",
-      "matrix",
-      "code",
-      "html",
-      "svg",
-      "tour",
-      "lookbook",
-      "tour-signin",
-      "tour-sites",
-      "tour-sova",
-      "tour-sharing",
-      "lookbook-setup",
-      "lookbook-directions",
-      "lookbook-passing-on"
-     ],
-     "description": "The drawing kind or tool-backed entry (tour, lookbook), as the vis minor mode lists it, or a part its guide names"
-    }
-   },
-   "additionalProperties": false
-  }
- },
- {
-  "name": "vis_check",
-  "description": "@2327d56265ca0751",
-  "parameters": {
-   "type": "object",
-   "properties": {
-    "kind": {
-     "type": "string",
-     "enum": [
-      "html",
-      "svg",
-      "wireframe"
-     ],
-     "description": "The fence's kind: html, svg or wireframe"
-    },
-    "source": {
-     "type": "string",
-     "description": "The fence body, without the ``` lines"
-    }
-   },
-   "required": [
-    "kind",
-    "source"
-   ],
-   "additionalProperties": false
-  }
- },
- {
-  "name": "record_tour",
-  "description": "@07f380afe95faf0c",
-  "parameters": {
-   "type": "object",
-   "properties": {
-    "op": {
-     "type": "string",
-     "enum": [
-      "look",
-      "dry-run",
-      "record",
-      "status",
-      "cancel",
-      "inspect",
-      "check"
-     ]
-    },
-    "script": {
-     "type": "object"
-    },
-    "tourId": {
-     "type": "string",
-     "minLength": 1,
-     "maxLength": 100
-    },
-    "source": {
-     "type": "object"
-    },
-    "sites": {
-     "type": "array",
-     "items": {
-      "type": "string"
-     }
-    },
-    "signIn": {
-     "type": "object"
-    },
-    "signInRoute": {
-     "type": "string"
-    },
-    "pages": {
-     "type": "array",
-     "maxItems": 10,
-     "items": {
-      "type": "object"
-     }
-    },
-    "credentials": {
-     "type": "object"
-    },
-    "dryRunId": {
-     "type": "string",
-     "minLength": 1,
-     "maxLength": 100
-    },
-    "jobId": {
-     "type": "string",
-     "minLength": 1,
-     "maxLength": 100
-    },
-    "capture": {
-     "type": "string",
-     "maxLength": 124
-    },
-    "verification": {
-     "type": "object",
-     "properties": {
-      "overviewReviewed": {
-       "type": "boolean"
-      },
-      "suspiciousCapturesReviewed": {
-       "type": "array",
-       "maxItems": 672,
-       "items": {
-        "type": "string",
-        "maxLength": 124
-       }
-      },
-      "notes": {
-       "type": "string",
-       "minLength": 1,
-       "maxLength": 2000
-      }
-     },
-     "required": [
-      "overviewReviewed",
-      "suspiciousCapturesReviewed",
-      "notes"
-     ],
-     "additionalProperties": false
-    }
-   },
-   "required": [
-    "op"
-   ],
-   "additionalProperties": false
-  }
- },
- {
-  "name": "show_tour",
-  "description": "Show one of this chat's checked tour editions (tourId, editionId?), only after record_tour's check; it never records. See vis_guide with kind \"tour\".",
-  "parameters": {
-   "type": "object",
-   "properties": {
-    "tourId": {
-     "type": "string",
-     "minLength": 1,
-     "maxLength": 100
-    },
-    "editionId": {
-     "type": "string",
-     "minLength": 1,
-     "maxLength": 100
-    }
-   },
-   "required": [
-    "tourId"
    ],
    "additionalProperties": false
   }

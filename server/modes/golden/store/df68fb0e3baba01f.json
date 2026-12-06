@@ -52,73 +52,6 @@
   }
  },
  {
-  "name": "edit",
-  "description": "@b5267b50ea0f1f04",
-  "parameters": {
-   "type": "object",
-   "required": [
-    "path",
-    "edits"
-   ],
-   "properties": {
-    "path": {
-     "type": "string",
-     "description": "Path to the file to edit (relative or absolute)"
-    },
-    "edits": {
-     "type": "array",
-     "items": {
-      "type": "object",
-      "required": [
-       "oldText",
-       "newText"
-      ],
-      "properties": {
-       "oldText": {
-        "type": "string",
-        "description": "Exact text for one targeted replacement. It must be unique in the original file and must not overlap with any other edits[].oldText in the same call."
-       },
-       "newText": {
-        "type": "string",
-        "description": "Replacement text for this targeted edit."
-       }
-      }
-     },
-     "description": "One or more targeted replacements. Each edit is matched against the original file, not incrementally. Do not include overlapping or nested edits. If two changes touch the same block or nearby lines, merge them into one edit instead."
-    }
-   }
-  },
-  "constrainedSampling": {
-   "type": "json_schema",
-   "strict": "prefer"
-  }
- },
- {
-  "name": "write",
-  "description": "Write content to a file. Creates the file if it doesn't exist, overwrites if it does. Automatically creates parent directories.",
-  "parameters": {
-   "type": "object",
-   "required": [
-    "path",
-    "content"
-   ],
-   "properties": {
-    "path": {
-     "type": "string",
-     "description": "Path to the file to write (relative or absolute)"
-    },
-    "content": {
-     "type": "string",
-     "description": "Content to write to the file"
-    }
-   }
-  },
-  "constrainedSampling": {
-   "type": "json_schema",
-   "strict": "prefer"
-  }
- },
- {
   "name": "agent_resume",
   "description": "@9b561521c66f37e1",
   "parameters": {
@@ -156,7 +89,7 @@
   "description": "@0d908603ee9b8814",
   "parameters": {
    "type": "object",
-   "properties": "@caf874e0ec57c6c3",
+   "properties": "@b39821305d1f7f5d",
    "additionalProperties": false
   }
  },
@@ -266,7 +199,7 @@
  },
  {
   "name": "team_create",
-  "description": "@2f4eff6664fc04a2",
+  "description": "@a1bac741570d792f",
   "parameters": {
    "type": "object",
    "required": [
@@ -327,7 +260,7 @@
          "role",
          "prompt"
         ],
-        "properties": "@90da50fff887dd4a"
+        "properties": "@aa6274f0d330ae6e"
        },
        "minItems": 1
       },
@@ -343,7 +276,7 @@
  },
  {
   "name": "team_add",
-  "description": "@dc983542311e0b32",
+  "description": "@b8a01a97810c28af",
   "parameters": {
    "type": "object",
    "required": [
@@ -366,7 +299,7 @@
          "role",
          "prompt"
         ],
-        "properties": "@90da50fff887dd4a"
+        "properties": "@aa6274f0d330ae6e"
        },
        "minItems": 1
       },
@@ -478,6 +411,56 @@
   }
  },
  {
+  "name": "search_web",
+  "description": "Search the web for pages: titles, links and snippets. answer:true writes a researched answer with sources instead (slower). help:true gives the full guide.",
+  "parameters": {
+   "type": "object",
+   "properties": {
+    "query": {
+     "type": "string",
+     "description": "What to search for"
+    },
+    "limit": {
+     "type": "integer",
+     "description": "Results, 1-15 (default 6)"
+    },
+    "answer": {
+     "type": "boolean",
+     "description": "Write a researched answer"
+    },
+    "help": {
+     "type": "boolean",
+     "description": "Return the guide"
+    }
+   }
+  }
+ },
+ {
+  "name": "read_link",
+  "description": "Read one link: a web page, PDF, YouTube transcript, GitHub repo, file or issue, or an image. Long text comes in parts; the footer gives the next offset. help:true gives the full guide.",
+  "parameters": {
+   "type": "object",
+   "properties": {
+    "url": {
+     "type": "string",
+     "description": "The http(s) link"
+    },
+    "offset": {
+     "type": "integer",
+     "description": "Character to start at"
+    },
+    "find": {
+     "type": "string",
+     "description": "Text to find: returns matching passages"
+    },
+    "help": {
+     "type": "boolean",
+     "description": "Return the guide"
+    }
+   }
+  }
+ },
+ {
   "name": "spec",
   "description": "@c7d79fc694bf9ff4",
   "parameters": {
@@ -533,99 +516,6 @@
      "description": "A draft's name, read instead of the current spec"
     }
    },
-   "required": [
-    "op"
-   ],
-   "additionalProperties": false
-  }
- },
- {
-  "name": "align",
-  "description": "@826a670b3a0e2ef3",
-  "parameters": {
-   "type": "object",
-   "required": [
-    "ops"
-   ],
-   "properties": {
-    "doc": {
-     "type": "string",
-     "minLength": 1,
-     "description": "The alignment to change, e.g. \"al_2\". Required while more than one alignment is open; omit for create, import, exempt and change_request.",
-     "pattern": "^al_[1-9][0-9]*$"
-    },
-    "ops": {
-     "type": "array",
-     "items": {
-      "anyOf": "@4bb3cfba8ed2e75b"
-     },
-     "description": "Operations, applied in order. change_request, when given, comes before every other op; create or import comes next (else first) and appears once.",
-     "minItems": 1
-    }
-   },
-   "additionalProperties": false
-  }
- },
- {
-  "name": "create_guide",
-  "description": "@f71802cf827cb044",
-  "parameters": {
-   "type": "object",
-   "required": [
-    "topic"
-   ],
-   "properties": {
-    "topic": {
-     "type": "string",
-     "enum": [
-      "appearance",
-      "models",
-      "workers",
-      "instructions",
-      "skills",
-      "modes",
-      "profiles",
-      "tools",
-      "extensions",
-      "pi-extensions",
-      "scripts",
-      "safety",
-      "project",
-      "landing",
-      "releases",
-      "playbooks",
-      "automation",
-      "cards",
-      "overseers",
-      "attention",
-      "computers"
-     ],
-     "description": "The topic, as Create's table of contents lists it"
-    },
-    "section": {
-     "type": "string",
-     "enum": [
-      "what",
-      "cast",
-      "choices",
-      "steps",
-      "card",
-      "repeats",
-      "commands",
-      "saving"
-     ],
-     "description": "With topic playbooks: one section of its contents page"
-    }
-   },
-   "additionalProperties": false
-  }
- },
- {
-  "name": "sova_settings",
-  "description": "@33a84d06d908f213",
-  "parameters": {
-   "type": "object",
-   "properties": "@be448c466ea88631",
    "required": [
     "op"
    ],

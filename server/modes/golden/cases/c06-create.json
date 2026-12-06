@@ -22,6 +22,8 @@
    "team_list",
    "project_verbs",
    "queue_push",
+   "search_web",
+   "read_link",
    "spec"
   ],
   "entries": [],
@@ -45,6 +47,7 @@
    "<inline:sova-tours>",
    "<inline:sova-create-settings>",
    "<inline:sova-transcript-cards>",
+   "<inline:sova-web>",
    "<inline:sova-spec>"
   ]
  },
@@ -71,6 +74,8 @@
    "team_list",
    "project_verbs",
    "queue_push",
+   "search_web",
+   "read_link",
    "spec",
    "align",
    "create_guide"
@@ -122,12 +127,12 @@
       "sections": {
        "preamble": "You are a coding assistant running inside pi, a coding agent harness. Help users inspect files, run commands, and modify code.",
        "tools": "@a6f9456fc8598ae7",
-       "rules": "@2432150a760672fd",
+       "rules": "@e27b005e48c01b10",
        "docs": "@7ac29a1ce1499f33",
        "cwd": "<cwd>\n<ws:plain>\n</cwd>",
        "mode": "@804a0fcd77dcac55"
       },
-      "toolsAdded": "@5f47755766b6ebf5"
+      "toolsAdded": "@059f73af07abdc50"
      },
      {
       "role": "user",
@@ -161,6 +166,8 @@
    "team_list",
    "project_verbs",
    "queue_push",
+   "search_web",
+   "read_link",
    "spec",
    "align",
    "create_guide",
@@ -183,12 +190,12 @@
      "sections": {
       "preamble": "You are a coding assistant running inside pi, a coding agent harness. Help users inspect files, run commands, and modify code.",
       "tools": "@a6f9456fc8598ae7",
-      "rules": "@2432150a760672fd",
+      "rules": "@e27b005e48c01b10",
       "docs": "@7ac29a1ce1499f33",
       "cwd": "<cwd>\n<ws:plain>\n</cwd>",
       "mode": "@804a0fcd77dcac55"
      },
-     "toolsAdded": "@e13270dae05fde82"
+     "toolsAdded": "@42fc7121dc6eb4da"
     }
    }
   ],

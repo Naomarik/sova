@@ -80,7 +80,7 @@
    "type": "string",
    "minLength": 1
   },
-  "description": "Extension sources the child loads (path, or an installed npm:name or git:host/repo; nothing is installed at spawn), e.g. [\"npm:pi-web-access\"] for web tools. Children load no extensions otherwise; this extension itself is refused."
+  "description": "Extension sources the child loads (path, or an installed npm:name or git:host/repo; nothing is installed at spawn). Children load no extensions otherwise; this extension itself is refused."
  },
  "kind": {
   "type": "string",

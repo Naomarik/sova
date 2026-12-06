@@ -156,7 +156,7 @@
   "description": "@0d908603ee9b8814",
   "parameters": {
    "type": "object",
-   "properties": "@caf874e0ec57c6c3",
+   "properties": "@b39821305d1f7f5d",
    "additionalProperties": false
   }
  },
@@ -266,7 +266,7 @@
  },
  {
   "name": "team_create",
-  "description": "@2f4eff6664fc04a2",
+  "description": "@a1bac741570d792f",
   "parameters": {
    "type": "object",
    "required": [
@@ -327,7 +327,7 @@
          "role",
          "prompt"
         ],
-        "properties": "@90da50fff887dd4a"
+        "properties": "@aa6274f0d330ae6e"
        },
        "minItems": 1
       },
@@ -343,7 +343,7 @@
  },
  {
   "name": "team_add",
-  "description": "@dc983542311e0b32",
+  "description": "@b8a01a97810c28af",
   "parameters": {
    "type": "object",
    "required": [
@@ -366,7 +366,7 @@
          "role",
          "prompt"
         ],
-        "properties": "@90da50fff887dd4a"
+        "properties": "@aa6274f0d330ae6e"
        },
        "minItems": 1
       },
@@ -478,6 +478,56 @@
   }
  },
  {
+  "name": "search_web",
+  "description": "Search the web for pages: titles, links and snippets. answer:true writes a researched answer with sources instead (slower). help:true gives the full guide.",
+  "parameters": {
+   "type": "object",
+   "properties": {
+    "query": {
+     "type": "string",
+     "description": "What to search for"
+    },
+    "limit": {
+     "type": "integer",
+     "description": "Results, 1-15 (default 6)"
+    },
+    "answer": {
+     "type": "boolean",
+     "description": "Write a researched answer"
+    },
+    "help": {
+     "type": "boolean",
+     "description": "Return the guide"
+    }
+   }
+  }
+ },
+ {
+  "name": "read_link",
+  "description": "Read one link: a web page, PDF, YouTube transcript, GitHub repo, file or issue, or an image. Long text comes in parts; the footer gives the next offset. help:true gives the full guide.",
+  "parameters": {
+   "type": "object",
+   "properties": {
+    "url": {
+     "type": "string",
+     "description": "The http(s) link"
+    },
+    "offset": {
+     "type": "integer",
+     "description": "Character to start at"
+    },
+    "find": {
+     "type": "string",
+     "description": "Text to find: returns matching passages"
+    },
+    "help": {
+     "type": "boolean",
+     "description": "Return the guide"
+    }
+   }
+  }
+ },
+ {
   "name": "spec",
   "description": "@c7d79fc694bf9ff4",
   "parameters": {
@@ -535,6 +585,59 @@
    },
    "required": [
     "op"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
+  "name": "zoom",
+  "description": "@9fb1f34e406e16f8",
+  "parameters": {
+   "type": "object",
+   "properties": {
+    "n": {
+     "type": "integer",
+     "minimum": 1,
+     "description": "How many messages the line covers (a power of 2)"
+    }
+   },
+   "required": [
+    "id",
+    "n"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
+  "name": "date",
+  "description": "The date and time of message id in the memory view.",
+  "parameters": {
+   "type": "object",
+   "properties": {},
+   "required": [
+    "id"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
+  "name": "recall",
+  "description": "@477e826208c0f88b",
+  "parameters": {
+   "type": "object",
+   "properties": {
+    "words": {
+     "type": "string",
+     "description": "Space-separated; all in one message."
+    },
+    "before": {
+     "type": "integer",
+     "minimum": 1,
+     "description": "Only messages below this id, to look at older ones."
+    }
+   },
+   "required": [
+    "words"
    ],
    "additionalProperties": false
   }

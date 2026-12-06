@@ -102,6 +102,7 @@ test("quoted words are never commands; requests need a requester", () => {
   assert.deepEqual(classify("bash", { command: "ls http://127.0.0.1:4800/api/x" }), []);
   assert.deepEqual(classify("bash", { command: "wget -qO- http://127.0.0.1:$SOVA_PORT/api/sessions" }), [{ kind: "http other", what: "GET /api/sessions (port $var)" }]);
   assert.deepEqual(classify("fetch_content", { url: "http://localhost:4800/api/health" }), [{ kind: "http live", what: "GET /api/health" }]);
+  assert.deepEqual(classify("read_link", { url: "http://localhost:4800/api/health" }), [{ kind: "http live", what: "GET /api/health" }]);
   assert.deepEqual(classify("bash", { command: "websocat ws://127.0.0.1:4800/ws/events" }), [{ kind: "http live", what: "WS /ws/events" }]);
   for (const c of ["curl -X SECRETWORD http://127.0.0.1:4800/api/health", "node -e 'fetch(\"http://127.0.0.1:4800/api/models\", { method: \"secretword\" })'"])
     assert.ok(!JSON.stringify(classify("bash", { command: c })).toLowerCase().includes("secretword"), c);

@@ -2,15 +2,15 @@
 // Each arm's prompt size, from its live test copy: a fresh default chat (the arm's mode and minor modes, the first test
 // model) is sent one short prompt so its copy holds it, then its context view (GET /api/sessions/context-view) gives
 // the tool definitions it declared and its system prompt by section. Counted as characters / 3:
-//   tools   each tool as JSON {name, description, parameters}; web-access tools (web_search, fetch_content,
-//           get_search_content, source_check) also shown on their own
+//   tools   each tool as JSON {name, description, parameters}; web tools (Sova's search_web and read_link, or the
+//           older web-access extension's web_search, fetch_content, get_search_content, source_check) also shown on their own
 //   system  the mode text plus the prompt's other sections (preamble, tool list, rules, docs, working folder)
 //   total   tools + system. Instruction files (AGENTS.md) and the skills listing are reported beside, never added.
 // Web-access constant: the test copies don't load the web-access extension (web_search, fetch_content,
 // get_search_content, source_check), which a real default chat carries and the campaign's bar counts. The operator chose
 // to add a constant for it, not to install it: when an arm's copy declared no web-access tool, `webAccessConst` (2,700
 // tokens, those four tools in a real chat's context view) is added and `totalWithWeb` includes it; `total` stays what
-// the copy carried. A copy that does declare them gets 0.
+// the copy carried. A copy that declares any web tool (a copy of Sova with its own Search and Read does) gets 0.
 // Writes <campaign>/tokens.json (one entry per arm, merged with what is there).
 //
 //   node tokens.mjs <campaign> --round <n> [--arms B,C] [--timeout 120] [--no-measure]
@@ -18,7 +18,7 @@
 import { join } from "node:path";
 import { args, campaign, die, readJson, sleep, sovaClient, writeJson } from "./lib.mjs";
 
-const WEB = new Set(["web_search", "fetch_content", "get_search_content", "source_check"]);
+const WEB = new Set(["search_web", "read_link", "web_search", "fetch_content", "get_search_content", "source_check"]);
 const { pos, opt } = args();
 if (!pos[0] || opt.round === undefined) die("usage: tokens.mjs <campaign> --round <n> [--arms B,C] [--timeout 120]", 3);
 const K = campaign(pos[0]);

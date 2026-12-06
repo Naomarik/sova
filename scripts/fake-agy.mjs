@@ -31,6 +31,11 @@
 //       [fake-limit]                       fails the prompt with a quota error naming a reset time
 //       [fake-overloaded]                  streams a first chunk, then fails the prompt with a 503 "overloaded" error
 //                                          (one pi classes as worth an automatic retry)
+//       [fake-429]                         agy giving up on Google's 429 after its own retries: nothing for
+//                                          FAKE_AGY_429_MS (default 50), then the error as plain reply text
+//                                          ("⚠ RESOURCE_EXHAUSTED (code 429): …"), end_turn with zero usage
+//       [fake-429-mid]                     the same after a first sentence of reply (an error mid-reply)
+//       [fake-executor-error <CODE>]       the same shape with "⚠ <CODE> (code 500): …"
 //       [fake-fill]                        reports the context as full (usage_update used = size)
 //     A second session/prompt during a turn is a steer: the first request answers end_turn at once and the second
 //     owns the rest of the turn. Answers name the model: "Fake agy (<model>, <thinking>): …".
@@ -304,7 +309,7 @@ const sleep = (ms, signal) => new Promise((resolve) => {
 /** Directives in the prompt's text, in order. */
 function directives(text) {
   const out = [];
-  const re = /\[fake-(tool|builtin|crash-after-tool|crash|slow|limit|fill|parallel|overloaded)(?:\s+([^\s\]]+))?(?:\s+(\{.*?\}))?\]/g;
+  const re = /\[fake-(tool|builtin|crash-after-tool|crash|slow|limit|fill|parallel|overloaded|429-mid|429|executor-error)(?:\s+([^\s\]]+))?(?:\s+(\{.*?\}))?\]/g;
   for (let m; (m = re.exec(text));) out.push({ kind: m[1], name: m[2], json: m[3] });
   return out;
 }
@@ -395,6 +400,18 @@ async function runTurn(s, turn, text) {
     turn.reply += t;
     update(s.id, { sessionUpdate: "agent_message_chunk", content: { type: "text", text: t } });
   };
+  // agy giving up after its own retries (a 429 from Google, measured in the UI check): no thought, no text for a
+  // while, then the error as ordinary reply text, and the prompt ends end_turn with zero usage.
+  const giveUp = directives(text).find((d) => d.kind === "429" || d.kind === "429-mid" || d.kind === "executor-error");
+  if (giveUp) {
+    if (giveUp.kind === "429-mid") say("Let me look at the repository first. ");
+    await sleep(Number(process.env.FAKE_AGY_429_MS ?? 50), turn.abort.signal).catch(() => {});
+    if (turn.abort.signal.aborted) return;
+    const code = giveUp.kind === "executor-error" ? (giveUp.name ?? "INTERNAL") : "RESOURCE_EXHAUSTED";
+    say(code === "RESOURCE_EXHAUSTED" ? AGY_429_TEXT : `⚠ ${code} (code 500): The model request failed.`);
+    turn.zeroUsage = true;
+    return;
+  }
   update(s.id, { sessionUpdate: "agent_thought_chunk", content: { type: "text", text: "Considering the request." } });
   if (!s.title) {
     s.title = text.slice(0, 40) || "Untitled";
@@ -430,6 +447,9 @@ async function runTurn(s, turn, text) {
   update(s.id, { sessionUpdate: "usage_update", used: (s.used = Math.min(CONTEXT_SIZE, s.used + 200)), size: CONTEXT_SIZE });
 }
 
+/** What agy 1.5.25 left as the reply when it gave up on Google's 429 (the UI check, 2026-12-06). */
+const AGY_429_TEXT = "⚠ RESOURCE_EXHAUSTED (code 429): Resource has been exhausted (e.g. check quota).";
+const ZERO_USAGE = { inputTokens: 0, outputTokens: 0, cachedReadTokens: 0, cachedWriteTokens: 0, thoughtTokens: 0, totalTokens: 0 };
 const textOf = (prompt) => (prompt ?? []).filter((b) => b.type === "text").map((b) => b.text).join("\n");
 const usageOf = () => ({ inputTokens: 1200, outputTokens: 80, cachedReadTokens: 0, cachedWriteTokens: 0, thoughtTokens: 20, totalTokens: 1300 });
 
@@ -462,7 +482,7 @@ async function prompt(params) {
     s.turn = null;
     s.history.push({ role: "agent", text: turn.reply });
     saveConv(s);
-    turn.respond?.(turn.abort.signal.aborted ? { stopReason: "cancelled", usage: usageOf() } : { stopReason: "end_turn", usage: usageOf() });
+    turn.respond?.(turn.abort.signal.aborted ? { stopReason: "cancelled", usage: usageOf() } : { stopReason: "end_turn", usage: turn.zeroUsage ? ZERO_USAGE : usageOf() });
   }, (e) => {
     if (s.turn !== turn) return;
     s.turn = null;

@@ -461,13 +461,29 @@ it to read the whole list on each change.
   `rows_hello` (taken as the hello: the window follows from its next read), a list read with no
   version header or from another epoch than the socket's (read again up to 3 times, then the
   window takes `list_changed` as an older one does), a `list_changed`, and a failed check. A socket
-  whose first frame is anything else (an older server, or a peer running one) is read as an older
-  window's, with `list_changed`. With each once-a-minute safety-net comparison the server
+  whose first list frame (a snapshot of marks, `list_changed`, `rows` or `rows_check`) comes before
+  any `rows_hello` (an older server, or a peer running one) is read as an older window's, with
+  `list_changed`; other frames sent on connect, such as `llm_inflight`, leave that open until
+  `rows_hello`. With each once-a-minute safety-net comparison the server
   sends every window that asked for rows `rows_check` (`epoch`, `version`, `digest`: a hash of every row's path
   and compared fields, in no order); a window whose version differs, or whose own rows hash
   differently, reads the list again. So a lost frame leaves the list stale for at most about a
   minute. Every full read is paced like `list_changed`'s: at once if the last one was at least a
   second ago, otherwise once, a second after it, however many more are asked for meanwhile.
+- **Saved rows after a start.** From a server's start until its first full check of every session
+  file has finished (§app.session-list/saved-listing), a read that says it may take saved rows
+  (`saved=1`) is answered at once from the saved copy, with `X-Sova-List-Saved: 1`, and at the version
+  the feed numbers that copy under its new epoch. A feed opened meanwhile takes its snapshot of marks
+  (§app.decisions/push) and its `rows_hello`, at that same version, from that copy at once, and never
+  starts a build of its own: every feed connecting then shares the one check. When the check finishes, the rows it finds different go out as one `rows`
+  frame (or `list_changed` past the limits above, after which the window reads again with
+  `again=1`), followed by a `rows_check` at the new version, which tells the window its list is
+  checked. A read that doesn't say it waits for that check and answers as above. A window holding
+  saved rows that sees no check within 30 seconds (no `rows_check`, no later read) reads again with
+  `again=1`. A window whose socket gets a `rows_hello` of another epoch than that socket's previous
+  `rows_hello` (the server started again) sends its next read as a first read, `saved=1` without
+  `again=1`, so it may take the saved copy too; a read with `again=1` already out then is aborted
+  and sent again that way.
 
 ## §app.decisions/align-triage — Triage on an alignment card
 

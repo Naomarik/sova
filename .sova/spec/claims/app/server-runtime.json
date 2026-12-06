@@ -209,12 +209,15 @@
       "server/transport/agent-wire.ts",
       "server/sessions-index.ts",
       "server/chat-runtime/inflight.test.ts",
-      "server/chat-workers.test.ts"
+      "server/chat-workers.test.ts",
+      "server/session-summaries-store.ts",
+      "server/session-summaries-saved.test.ts",
+      "server/session-scan.ts"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-11-29T01:51Z",
-      "source": "pi-session:bbe9f0e6-3a09-4812-859f-3934e669df3d#b1d07c6a"
+      "by": "user",
+      "at": "2026-12-06T16:31Z",
+      "source": "pi-session:01a24af8-c3bd-72ab-84b0-b278df71e813#28206eba"
     }
   },
   "§app.server-runtime/test-agent-fence": {

@@ -119,7 +119,8 @@
       "src/lib/known-before-mount.test.ts",
       "src/lib/explanations-feed.ts",
       "src/App.tsx",
-      "server/sessions-index.ts"
+      "server/sessions-index.ts",
+      "server/session-scan.ts"
     ],
     "agreed": {
       "by": "naomarik",

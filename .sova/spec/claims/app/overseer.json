@@ -1354,7 +1354,8 @@
       "server/project-overseer.ts",
       "server/project-overseer-unread.integration.test.ts",
       "server/chat-actions.test.ts",
-      "server/state-stores.test.ts"
+      "server/state-stores.test.ts",
+      "server/session-scan.ts"
     ],
     "requires": [],
     "agreed": {

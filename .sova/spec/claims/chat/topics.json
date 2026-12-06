@@ -100,7 +100,8 @@
       "server/topic-pairs.test.ts",
       "src/lib/merge-queue-card.ts",
       "src/lib/merge-queue-card.test.ts",
-      "src/lib/branch-place.ts"
+      "src/lib/branch-place.ts",
+      "server/session-scan.ts"
     ],
     "requires": [
       "§chat.topics/delivery",

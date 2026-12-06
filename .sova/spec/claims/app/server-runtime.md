@@ -547,5 +547,10 @@ the records under each chat home's `chat/` (§app.chat-homes/layout). When Sova 
   (`pi-config/extensions/state-file/`, no extension, so neither installer links it,
   §app.installer/pi-extensions),
   whose behaviour one case list checks against the server's copy.
+- **The saved session list is a cache.** `session-summaries.json` (§app.session-list/saved-listing)
+  holds nothing Sova can't read again from the chats, so it is the one file here never kept aside: a
+  damaged copy, or one of a version this Sova doesn't know, is ignored where it lies, the list is
+  built from the chats, and the next save writes over it, with no `.damaged-<ms>` copy and no refused save.
+  Its saves are whole, like the others', and private to you.
 - **As fast as before.** Saves are not flushed to the disk: a power cut moments after a save can lose
   that save. A new session file is linked into place whole (§app.harness/state).

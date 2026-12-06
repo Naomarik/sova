@@ -203,7 +203,9 @@
       "shared/transcript-cards.ts",
       "server/session-offers.ts",
       "server/transcript-cards.ts",
-      "server/extension-openings.integration.test.ts"
+      "server/extension-openings.integration.test.ts",
+      "server/session-scan.ts",
+      "server/session-summaries-saved.test.ts"
     ],
     "requires": [
       "§chat.alignment/state",
@@ -213,8 +215,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-11-11T01:35Z",
-      "source": "pi-session:01a1c5d6-77b4-7248-87d0-5225867cac4b#b6ce9470"
+      "at": "2026-12-06T16:31Z",
+      "source": "pi-session:01a24af8-c3bd-72ab-84b0-b278df71e813#28206eba"
     }
   },
   "§chat.alignment/settings-file": {

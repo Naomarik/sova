@@ -166,12 +166,13 @@
       "server/session-list-consumers.parity.test.ts",
       "server/sessions-list-route.test.ts",
       "src/lib/summary-diff.test.ts",
-      "server/restart-paths.ts"
+      "server/restart-paths.ts",
+      "server/session-feed-saved.test.ts"
     ],
     "agreed": {
-      "by": "omar",
-      "at": "2026-11-02T12:59Z",
-      "source": "pi-session:01a18cb0-f0e4-7660-9a5a-04c677298d6a#b28c43e2"
+      "by": "user",
+      "at": "2026-12-06T16:31Z",
+      "source": "pi-session:01a24af8-c3bd-72ab-84b0-b278df71e813#28206eba"
     },
     "requires": [
       "§app.session-list/listing-reuse"

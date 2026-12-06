@@ -187,7 +187,8 @@
       "server/merge-queue/asks.test.ts",
       "server/merge-queue/review-record.ts",
       "server/merge-queue/ingest-typed.test.ts",
-      "server/worktree-queue.integration.test.ts"
+      "server/worktree-queue.integration.test.ts",
+      "server/session-scan.ts"
     ],
     "agreed": {
       "by": "user",

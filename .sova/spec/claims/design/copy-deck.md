@@ -90,7 +90,7 @@ words, in the composer, the session pane, the chat's queue cards and the project
 | Archive cleanup toasts | "Deleted {n} sessions." (+ " {skipped}.") · "Couldn't check what to delete. Nothing was deleted. {server message}" · "Couldn't delete sessions. Some may be gone; the list is refreshed. {server message}" |
 | Empty Folders note | No sessions outside your projects. The archive below has the rest. |
 | Loading | skeleton only, no text |
-| Error banner | **Couldn't read your sessions.** Nothing in `~/.pi/agent/sessions` or your chats folder was changed. Check the server is running, then retry. · button: `Retry` |
+| Error banner (only while no list was ever shown) | **Couldn't read your sessions.** Nothing in `~/.pi/agent/sessions` or your chats folder was changed. Check the server is running, then retry. (only when the server answered with its own error, a 401 or a 500) · no answer (hung three times, not reachable, or a 502/503/504): **Couldn't read your sessions.** The server didn't answer in time. Check it's running, then retry. · either body ends in the reason, muted: ({reason}: no answer after 3 tries, or the error) · button: `Retry` |
 | Empty (0 on disk) | **0 sessions in `{the server's sessions folder}`.** (`~/.pi/agent/sessions` on a default host; once the chats folder exists: **0 sessions in `{sessions folder}` or `{chats folder}`.**; before the server says: **0 sessions yet.**) Start one here, or run `pi` in a terminal. It'll show up in this list. · button: `New Session` |
 | No matches | **0 of {total} match “{query}”.** We search titles, folders, models, and tags. · button: `Clear Search` |
 

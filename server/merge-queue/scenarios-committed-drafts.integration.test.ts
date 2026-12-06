@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { describe, test } from "node:test";
-import { APP, settled, setup } from "./testing/scenario-kit";
+import { APP, LIST_PLUS, resolution, settled, setup } from "./testing/scenario-kit";
 import { git, REPO_ROOT } from "./testing/repo";
 import type { QueueHarness } from "./testing/harness";
 import type { Fixture } from "./testing/repo";
@@ -180,6 +180,45 @@ describe("old drafts on the target, and the folder at the instant of Land", () =
       assert.deepEqual(draftTree(fx, fx.head()), [], kind);
       if (kind === "ignored drafts") assert.match(claimAt(fx, fx.head(), "plain") ?? "", /does its one thing/, "an untracked draft lands as in Sova's own project");
     }
+  });
+
+  test("a code conflict the merge thread resolves: the resolution of the set-aside commit lands, no draft path on the target", async () => {
+    let called = 0;
+    const { fx, h } = await setup({}, {
+      thread: {
+        conflict: async (h, e, ev) => {
+          called++;
+          assert.deepEqual(ev.files, ["src/list.txt"], "only the code conflicts, never a draft");
+          const c = resolution(h.fx, e.commit, "src/list.txt", LIST_PLUS("delta\necho"));
+          await h.resolve(e.id, { verdict: "no-behaviour-change", files: ["src/list.txt"], ours: "master adds delta", theirs: "the branch adds echo", proposal: "keep both", commit: c });
+        },
+      },
+    });
+    await specKeptInGit(fx);
+    oldDraftOnTarget(fx);
+    const old = draftTree(fx, fx.head());
+    const a = fx.branch("a", { "src/list.txt": LIST_PLUS("delta") });
+    const b = fx.branch("doc", { "src/list.txt": LIST_PLUS("echo") });
+    fx.draft(b.checkout, "doc");
+    const chat = commitDrafts(b.checkout, "doc: its spec draft");
+    const ea = await h.add({ branch: a.branch });
+    await h.pause("doc waits until a landed");
+    const eb = await h.add({ branch: b.branch });
+    assertSetAside(b.checkout, b.branch, chat, ["doc"], ["legacy"]);
+    assert.equal((await h.waitEntry(ea.id, settled)).state, "landed");
+    await h.resume();
+    const done = await h.waitEntry(eb.id, settled);
+    assert.equal(done.state, "landed", `${done.state}: ${done.reason}`);
+    assert.equal(called, 1);
+    const tip = fx.head();
+    assert.equal(fx.fileAt(tip, "src/list.txt"), LIST_PLUS("delta\necho"));
+    assert.deepEqual(draftTree(fx, tip), old, "no draft path on the target but its old ones");
+    assert.match(claimAt(fx, tip, "doc") ?? "", /does its one thing/, "the draft made official");
+    assert.equal(claimAt(fx, tip, "legacy"), null);
+    assert.deepEqual(await draftsLeft(b.checkout, ancestor), []);
+    const up = catchUp(b.checkout, fx.target);
+    assert.equal(up.status, 0, up.out);
+    assert.ok(existsSync(join(b.checkout, DRAFTS, "doc", "draft.json")), "a catch-up keeps the kept draft");
   });
 
   test("the chat's typed go-ahead (worktree land) sets the drafts aside as the Land button does", async () => {

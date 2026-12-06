@@ -17,7 +17,7 @@ import { isLinkMessage } from "../shared/link-message";
 import { isTopicBatch } from "../shared/topic-message";
 import { parseWakeNudge } from "../shared/wake";
 import { BranchScan, lineHead, lineMay, toHEntry } from "./harness/pi/reader";
-import { stateViewOf } from "./harness/pi/state";
+import { stateViewOf } from "./harness/pi/state-view-of";
 import { isSessionlessSender } from "../shared/senders";
 import { isCardPicksOnly } from "../shared/transcript-cards";
 import { MODE, OVERSEER_SENT, SESSION_SENT } from "./harness/state-kinds";
@@ -118,7 +118,8 @@ export function alignmentText(entries: readonly unknown[], opts: { doc?: string;
 }
 
 /** The bytes every `align` tool result carries (JSON.stringify writes no space after the colon). */
-const MARKER = Buffer.from('"toolName":"align"');
+export const ALIGN_MARKER = Buffer.from('"toolName":"align"');
+const MARKER = ALIGN_MARKER;
 const CHUNK = 256 * 1024;
 
 /**
@@ -126,7 +127,7 @@ const CHUNK = 256 * 1024;
  * fold and the "waiting" rule read (an align result's details, an align-doc or mode entry's data,
  * whether it is the user's own prompt). Everything else is its type and ids.
  */
-interface ScanEntry {
+export interface ScanEntry {
   type: string;
   id?: string;
   parentId?: string | null;
@@ -195,7 +196,7 @@ const blockText = (b: HBlock): string => {
 
 /** A line as a ScanEntry, or null for a blank or malformed one. Most lines need only their place in
     the tree (lineHead), so most are never JSON-parsed. */
-function compactLine(line: string): ScanEntry | null {
+export function compactLine(line: string): ScanEntry | null {
   const head = lineHead(line);
   const wanted =
     lineMay(line, { tool: "align" }) || lineMay(line, { state: "align-doc" }) || lineMay(line, { state: "mode" }) || lineMay(line, { state: OVERSEER_SENT.type }) || lineMay(line, { state: SESSION_SENT.type }) || lineMay(line, "user");

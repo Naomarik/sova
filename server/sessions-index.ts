@@ -1800,7 +1800,11 @@ function decodeEntry(path: string, raw: unknown): CacheEntry | null {
     if (!isObj(a) || !isNum(a.size) || typeof a.found !== "boolean") return null;
     align = { size: a.size, found: a.found, summary: a.summary as AlignScan["summary"] };
   }
+  // Merge readiness's marker answer: absent or unreadable is unknown (readiness searches the file as before).
+  const r = raw.readiness;
+  const readiness = isObj(r) && isNum(r.size) && isNum(r.mtimeMs) && typeof r.found === "boolean" ? { size: r.size, mtimeMs: r.mtimeMs, found: r.found } : undefined;
   return {
+    ...(readiness ? { readiness } : {}),
     mtimeMs: raw.mtimeMs,
     size: raw.size,
     summary: s as BaseSummary,

@@ -1,5 +1,5 @@
 {
- "summaryVersion": 1,
+ "summaryVersion": 2,
  "records": {
   "<dir>/align-merge.jsonl": {
    "e": {
@@ -64,7 +64,12 @@
       }
      }
     },
-    "zeroInput": false
+    "zeroInput": false,
+    "readiness": {
+     "size": 8303,
+     "mtimeMs": 1793534400000,
+     "found": true
+    }
    },
    "w": {
     "scanned": 8303,
@@ -152,7 +157,12 @@
       }
      }
     },
-    "zeroInput": false
+    "zeroInput": false,
+    "readiness": {
+     "size": 22680,
+     "mtimeMs": 1793534400000,
+     "found": false
+    }
    },
    "w": {
     "scanned": 22680,
@@ -206,7 +216,12 @@
      "size": 5846,
      "found": false
     },
-    "zeroInput": false
+    "zeroInput": false,
+    "readiness": {
+     "size": 5846,
+     "mtimeMs": 1793534400000,
+     "found": false
+    }
    },
    "w": {
     "scanned": 5846,
@@ -260,7 +275,12 @@
      "size": 988,
      "found": false
     },
-    "zeroInput": false
+    "zeroInput": false,
+    "readiness": {
+     "size": 988,
+     "mtimeMs": 1793534400000,
+     "found": false
+    }
    },
    "w": {
     "scanned": 988,
@@ -314,7 +334,12 @@
      "size": 1460,
      "found": false
     },
-    "zeroInput": false
+    "zeroInput": false,
+    "readiness": {
+     "size": 1460,
+     "mtimeMs": 1793534400000,
+     "found": false
+    }
    },
    "w": {
     "scanned": 1460,
@@ -368,7 +393,12 @@
      "size": 1265,
      "found": false
     },
-    "zeroInput": false
+    "zeroInput": false,
+    "readiness": {
+     "size": 1265,
+     "mtimeMs": 1793534400000,
+     "found": false
+    }
    },
    "w": {
     "scanned": 1265,
@@ -418,7 +448,12 @@
      "size": 1175,
      "found": false
     },
-    "zeroInput": false
+    "zeroInput": false,
+    "readiness": {
+     "size": 1175,
+     "mtimeMs": 1793534400000,
+     "found": false
+    }
    },
    "w": {
     "scanned": 1175,
@@ -475,7 +510,12 @@
      "size": 2367,
      "found": false
     },
-    "zeroInput": false
+    "zeroInput": false,
+    "readiness": {
+     "size": 2367,
+     "mtimeMs": 1793534400000,
+     "found": false
+    }
    },
    "w": {
     "scanned": 2367,
@@ -529,7 +569,12 @@
      "size": 3211,
      "found": false
     },
-    "zeroInput": false
+    "zeroInput": false,
+    "readiness": {
+     "size": 3211,
+     "mtimeMs": 1793534400000,
+     "found": false
+    }
    },
    "w": {
     "scanned": 3211,
@@ -592,7 +637,12 @@
      "size": 10131638,
      "found": false
     },
-    "zeroInput": false
+    "zeroInput": false,
+    "readiness": {
+     "size": 10131638,
+     "mtimeMs": 1793534400000,
+     "found": false
+    }
    },
    "w": {
     "scanned": 10131638,
@@ -646,7 +696,12 @@
      "size": 799,
      "found": false
     },
-    "zeroInput": false
+    "zeroInput": false,
+    "readiness": {
+     "size": 799,
+     "mtimeMs": 1793534400000,
+     "found": false
+    }
    },
    "w": {
     "scanned": 799,
@@ -700,7 +755,12 @@
      "size": 2782,
      "found": false
     },
-    "zeroInput": false
+    "zeroInput": false,
+    "readiness": {
+     "size": 2782,
+     "mtimeMs": 1793534400000,
+     "found": false
+    }
    },
    "w": {
     "scanned": 2782,
@@ -754,7 +814,12 @@
      "size": 3068,
      "found": false
     },
-    "zeroInput": false
+    "zeroInput": false,
+    "readiness": {
+     "size": 3068,
+     "mtimeMs": 1793534400000,
+     "found": false
+    }
    },
    "w": {
     "scanned": 3068,
@@ -808,7 +873,12 @@
      "size": 1230,
      "found": false
     },
-    "zeroInput": false
+    "zeroInput": false,
+    "readiness": {
+     "size": 1230,
+     "mtimeMs": 1793534400000,
+     "found": false
+    }
    },
    "w": {
     "scanned": 1230,
@@ -862,7 +932,12 @@
      "size": 1745,
      "found": false
     },
-    "zeroInput": false
+    "zeroInput": false,
+    "readiness": {
+     "size": 1745,
+     "mtimeMs": 1793534400000,
+     "found": false
+    }
    },
    "w": {
     "scanned": 1745,
@@ -916,7 +991,12 @@
      "size": 1270,
      "found": false
     },
-    "zeroInput": false
+    "zeroInput": false,
+    "readiness": {
+     "size": 1270,
+     "mtimeMs": 1793534400000,
+     "found": false
+    }
    },
    "w": {
     "scanned": 1270,
@@ -970,7 +1050,12 @@
      "size": 6306,
      "found": false
     },
-    "zeroInput": false
+    "zeroInput": false,
+    "readiness": {
+     "size": 6306,
+     "mtimeMs": 1793534400000,
+     "found": false
+    }
    },
    "w": {
     "scanned": 6306,
@@ -1024,7 +1109,12 @@
      "size": 4093,
      "found": false
     },
-    "zeroInput": false
+    "zeroInput": false,
+    "readiness": {
+     "size": 4093,
+     "mtimeMs": 1793534400000,
+     "found": true
+    }
    },
    "w": {
     "scanned": 4093,

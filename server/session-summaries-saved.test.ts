@@ -23,6 +23,7 @@ const idx = await import("./sessions-index");
 const { buildSlots, getSessionSummary, markArchived, saveSummariesOnStop, cleanupSessions, listIo, listPhases, listSessions, listSessionsAfresh, listStats, restartListForTest, saveSummariesNow, savedListing, savedListingStands, startSavedListing } = idx;
 const { SAVED_FORMAT, SUMMARY_VERSION, savedStats, summariesPath } = await import("./session-summaries-store");
 const { scanIo } = await import("./session-scan");
+const { readReadinessScan, readinessScanWork } = await import("./merge-readiness");
 const { largeSessionText } = await import("./harness/pi/golden/fixtures/large");
 const { sessionsChanged } = await import("./list-generation");
 const { canonicalPath } = await import("./paths");
@@ -259,4 +260,56 @@ test("the server's stop writes the copy when anything in it changed, and only th
   assert.equal(savedStats.saves, saves + 1);
   const rec = JSON.parse(readFileSync(summariesPath(), "utf8")).files[a.path];
   assert.equal(rec.e.size, statSync(a.path).size, "the copy holds the file as last read");
+});
+
+// Merge readiness asks whether a file holds a worktrees entry (§chat.worktrees/readiness): the list's one read answers
+// it, and the answer is saved with the rest, so a restart searches no unchanged file again.
+const worktreesLine = () => `${JSON.stringify({ type: "custom", customType: "worktrees", data: { version: 1, trees: [] }, timestamp: "2026-10-01T00:00:05.000Z", id: `w${++n}`, parentId: null })}\n`;
+const readiness = async (path: string) => (await readReadinessScan(path, statSync(path).size, null)).scan.found;
+
+test("after a restart with nothing changed, merge readiness searches no file for its marker", async () => {
+  const marked = session("marked");
+  appendFileSync(marked.path, worktreesLine());
+  const plain = session("plain");
+  await firstLife();
+  assert.ok(JSON.parse(readFileSync(summariesPath(), "utf8")).files[marked.path].e.readiness, "the copy keeps the answer");
+  restartListForTest();
+  await startSavedListing();
+  const opens = listIo.opens;
+  await listSessionsAfresh();
+  assert.equal(listIo.opens - opens, 0);
+  const searches = readinessScanWork.searches;
+  assert.equal(await readiness(marked.path), true);
+  assert.equal(await readiness(plain.path), false);
+  assert.equal(readinessScanWork.searches - searches, 0, "both answered from the saved copy, no search of either file");
+});
+
+test("a worktrees entry written while Sova was stopped is found after the restart", async () => {
+  const a = session("a");
+  await firstLife();
+  appendFileSync(a.path, worktreesLine());
+  restartListForTest();
+  await startSavedListing();
+  await listSessionsAfresh();
+  assert.equal(await readiness(a.path), true);
+});
+
+test("a file that shrank or was rewritten while Sova was stopped is searched again from its start", async () => {
+  const shrunk = session("shrunk");
+  appendFileSync(shrunk.path, worktreesLine());
+  const rewritten = session("rewritten");
+  appendFileSync(rewritten.path, worktreesLine());
+  await firstLife();
+  // shrunk: back to its first two lines; rewritten: other bytes where the marker was, and longer than before.
+  const head = readFileSync(shrunk.path, "utf8").split("\n").slice(0, 2).join("\n") + "\n";
+  writeFileSync(shrunk.path, head);
+  const lines = readFileSync(rewritten.path, "utf8").split("\n").slice(0, 2).join("\n") + "\n";
+  writeFileSync(rewritten.path, lines + `${JSON.stringify({ type: "message", id: "x1", parentId: null, message: { role: "user", content: "x".repeat(4_000) } })}\n`);
+  restartListForTest();
+  await startSavedListing();
+  const bytes = scanIo.bytes;
+  await listSessionsAfresh();
+  assert.ok(scanIo.bytes - bytes >= statSync(shrunk.path).size + statSync(rewritten.path).size, "both read whole by the list");
+  assert.equal(await readiness(shrunk.path), false);
+  assert.equal(await readiness(rewritten.path), false);
 });

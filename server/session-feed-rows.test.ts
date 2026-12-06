@@ -118,8 +118,11 @@ describe("rows sockets beside old ones", () => {
     assert.ok(!rows.some((m) => m.type === "rows" && m.upsert.length > ROWS_MAX_ROWS));
   });
 
-  test("rows_check with each safety-net re-diff: the digest of the list at its version", async () => {
-    const h = harness([row("a"), row("b")], 30);
+  test("rows_check with each safety-net re-diff: the digest of the list at its version, and of the open scope's rows with the count it leaves out", async () => {
+    // The open scope keeps a live archived chat (it stays on top) and leaves out only an archived one that isn't live.
+    const live = { pid: 1, status: "idle" };
+    const list = [row("a"), row("b", { archived: true }), row("c", { archived: true, live }), row("d", { origin: "external" })];
+    const h = harness(list, 30);
     const rows: SessionFeedMessage[] = [];
     h.feed.add((m) => rows.push(m), { rows: true });
     await h.feed.idle();
@@ -128,7 +131,25 @@ describe("rows sockets beside old ones", () => {
     const check = rows.find((m) => m.type === "rows_check") as Extract<SessionFeedMessage, { type: "rows_check" }> | undefined;
     assert.ok(check, "a rows_check was sent");
     assert.equal(check.version, h.feed.listVersion.version);
-    assert.equal(check.digest, rowsDigest([row("a"), row("b")].map(clone)));
+    assert.equal(check.digest, rowsDigest(list.map(clone)));
+    assert.equal(check.open, rowsDigest([list[0]!, list[2]!, list[3]!].map(clone)));
+    assert.notEqual(check.open, check.digest);
+    assert.equal(check.archived, 1);
+    h.feed.stop();
+  });
+
+  test("a rows frame says how many rows the open scope leaves out at its `to` version", async () => {
+    const h = harness([row("a"), row("b"), row("c", { archived: true })]);
+    const rows: SessionFeedMessage[] = [];
+    h.feed.add((m) => rows.push(m), { rows: true });
+    await h.feed.idle();
+    const last = () => rows.at(-1) as Extract<SessionFeedMessage, { type: "rows" }>;
+    // Archived: the row is upserted whole (a client holding only the open scope drops it), and the count moves.
+    await h.step([row("a"), row("b", { archived: true }), row("c", { archived: true })]);
+    assert.deepEqual([last().upsert.map((s) => s.id), last().archived], [["b"], 2]);
+    // An archived row deleted (Clean Up): only a remove, and the count says it.
+    await h.step([row("a"), row("b", { archived: true })]);
+    assert.deepEqual([last().remove, last().archived], [["/s/c.jsonl"], 1]);
     h.feed.stop();
   });
 

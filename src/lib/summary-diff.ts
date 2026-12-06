@@ -145,6 +145,17 @@ export function byActivity(a: SessionSummary, b: SessionSummary): number {
 /** The list version header of GET /api/sessions: `<epoch>:<version>`. */
 export const LIST_VERSION_HEADER = "X-Sova-List-Version";
 
+/**
+ * Whether a row is in a window's first read (GET /api/sessions?scope=open): every row but an archived one
+ * that isn't live (a live archived chat stays on top, §app.session-list/regions-top-and-archive). The held-back
+ * rows come with a full read, when something needs them. The server's scope, its count and the feed's `open`
+ * digest and `archived` count all read this, and so does the page following the feed's deltas.
+ */
+export const inOpenScope = (s: Pick<SessionSummary, "archived" | "live">): boolean => s.archived !== true || s.live !== null;
+
+/** GET /api/sessions?scope=open: how many rows it held back (`inOpenScope` false). */
+export const ARCHIVED_COUNT_HEADER = "X-Sova-Archived-Count";
+
 export function parseListVersion(v: string | null | undefined): { epoch: string; version: number } | null {
   const m = v ? /^([A-Za-z0-9_-]+):(\d+)$/.exec(v) : null;
   return m ? { epoch: m[1]!, version: Number(m[2]) } : null;

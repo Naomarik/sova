@@ -782,7 +782,11 @@ export interface SessionsDirInfo {
 // REST (JSON)
 //
 // GET  /api/sessions/dir        -> SessionsDirInfo
-// GET  /api/sessions            -> SessionSummary[]
+// GET  /api/sessions            -> SessionSummary[]   (every session; X-Sova-List-Version while the feed runs.
+//                                  ?scope=open: without archived rows that aren't live (src/lib/summary-diff.ts
+//                                  inOpenScope), their count in X-Sova-Archived-Count, a window's first read.
+//                                  ?again=1: the caller already holds a list, so the list the server holds answers
+//                                  instead of a build of every row; without it a window's load reads it afresh)
 // POST /api/sessions { cwd }    -> SessionSummary   (creates a NEW empty webapp-owned session)
 // POST /api/sessions { target, remoteCwd } -> SessionSummary   (remote session: creates the local placeholder
 //                                  ~/.pi/agent/sova/targets/<target>/<remoteCwd> and a session there; 400 bad body/
@@ -5540,11 +5544,17 @@ export type SessionFeedMessage =
       and `to` (= from + 1), whole (`upsert`, new or changed on any field a row shows), and the
       paths that left the list (`remove`). The client applies it only at version `from`, sorts by
       lastActiveAt, and re-reads the list on a gap or an epoch it doesn't hold. A change too big for
-      one frame (over ROWS_MAX_ROWS rows or ROWS_MAX_BYTES) comes as `list_changed` instead. */
-  | { type: "rows"; epoch: string; from: number; to: number; upsert: SessionSummary[]; remove: string[] }
+      one frame (over ROWS_MAX_ROWS rows or ROWS_MAX_BYTES) comes as `list_changed` instead.
+      Versions number the whole list, whichever scope a client read (GET /api/sessions?scope=open):
+      a client holding only the open scope (src/lib/summary-diff.ts inOpenScope) drops an upserted row
+      outside it. `archived`: how many rows outside the open scope the list holds at `to` (the
+      X-Sova-Archived-Count of a scope=open read at that version); absent from older servers. */
+  | { type: "rows"; epoch: string; from: number; to: number; upsert: SessionSummary[]; remove: string[]; archived?: number }
   /** On a rows socket once a minute: the digest (src/lib/summary-diff.ts rowsDigest) of the list at
-      `version`. A client at that version whose own digest differs re-reads the list. */
-  | { type: "rows_check"; epoch: string; version: number; digest: string }
+      `version`. A client at that version whose own digest differs re-reads the list. `open`: the
+      same digest over the open scope's rows only (inOpenScope), which a client holding only those
+      compares; `archived` as on `rows`. Both absent from older servers. */
+  | { type: "rows_check"; epoch: string; version: number; digest: string; open?: string; archived?: number }
   /** The session groups changed (a group made, renamed, reordered or deleted, or a session put into
       or taken out of one, by any client or the Overseer: server/session-groups.ts writes it). No
       payload: the client re-reads GET /api/session-groups and the list. Never on connect. Additive:

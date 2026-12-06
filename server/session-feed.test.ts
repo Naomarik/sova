@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import type { SessionFeedMessage, SessionSignals, SessionSummary } from "../shared/protocol";
+import { sessionsChanged } from "./list-generation";
 import { diffMarks, listChanged, marksOf, rowSignature, SessionFeed } from "./session-feed";
 
 const row = (id: string, over: Partial<SessionSummary> = {}): SessionSummary => ({
@@ -281,6 +282,10 @@ test("cleanList: the last list while nothing changed since; null once a change i
   await feed.idle();
   assert.deepEqual((await feed.cleanList())!.map((r) => r.id), ["r2"]);
   assert.equal(feed.cleanList(Date.now() + 121_000), null, "older than two safety nets");
+  // A change this server made (a write request, a store write) bumps the generation: never served across it, even
+  // before the watch tells the feed.
+  sessionsChanged();
+  assert.equal(feed.cleanList(), null, "the list generation moved");
   off();
   assert.equal(feed.cleanList(), null);
 });

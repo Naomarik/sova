@@ -163,6 +163,13 @@ import {
 } from "./lib.mjs";
 import { alive, ancestors, cgroupDirOf, cgroupOf, cmdOf, darwin, info, niceOf, tree, withEnv } from "./procs.mjs";
 
+/** A code root of the trial's own (SOVA_CHAT_CODE_ROOT), in the checkout's gitignored .cache: on the checkout's
+ *  filesystem, so a copy's node_modules is hardlinked, and visible to sandboxed chats (never /tmp, private under
+ *  bwrap). Never under node_modules: a code copy (the product's, extension-deps.integration.test.ts's) walks all
+ *  of node_modules, and met a trial's root there being made or removed in parallel (ENOENT). A copy's modules
+ *  resolve through its own node_modules link, wherever the root is. */
+const trialCodeRoot = (name) => join(ROOT, ".cache", `sova-chat-code-${name}`);
+
 const argv = process.argv.slice(2);
 const opt = (name, fallback) => {
   const i = argv.indexOf(`--${name}`);
@@ -2671,10 +2678,9 @@ async function t25() {
   relink(rootReal, clone);
   try {
     // The copies go on the checkout's filesystem (hardlinked node_modules, cloned files), never in the
-    // scratch on tmpfs (~350 MB a copy there): in the worktree's node_modules, which Git ignores, bun
-    // test never walks and the sandbox can write (the copy of node_modules skips it). This server's
-    // alone, so it collects there (SOVA_CHAT_CODE_GC=on); removed at the end.
-    const codeDir = join(ROOT, "node_modules", ".cache", `sova-chat-code-${tag}`);
+    // scratch on tmpfs (~350 MB a copy there): in trialCodeRoot. This server's alone, so it collects
+    // there (SOVA_CHAT_CODE_GC=on); removed at the end.
+    const codeDir = trialCodeRoot(tag);
     rmSync(codeDir, { recursive: true, force: true });
     const codes = () => {
       try {
@@ -2902,7 +2908,7 @@ async function t25() {
     await teardown();
   } finally {
     relink(clone, rootReal);
-    rmSync(join(ROOT, "node_modules", ".cache", `sova-chat-code-${tag}`), { recursive: true, force: true });
+    rmSync(trialCodeRoot(tag), { recursive: true, force: true });
   }
   // Torn down above (before the links went back); a server again only for a check after this one.
   if (anotherCheck) await boot();
@@ -2920,7 +2926,7 @@ async function t27() {
   const src = existsSync(join(ROOT, ".trial-repo")) ? readFileSync(join(ROOT, ".trial-repo"), "utf8").trim() : ROOT;
   const rev = existsSync(join(ROOT, ".trial-rev")) ? readFileSync(join(ROOT, ".trial-rev"), "utf8").trim() : execFileSync("git", ["-C", ROOT, "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
   const clone = join(scratch, "t27-clone");
-  const codeDir = join(ROOT, "node_modules", ".cache", `sova-chat-code-t27-${tag}`);
+  const codeDir = trialCodeRoot(`t27-${tag}`);
   rmSync(clone, { recursive: true, force: true });
   rmSync(codeDir, { recursive: true, force: true });
   const git = (...a) => execFileSync("git", ["-C", clone, "-c", "user.name=trial", "-c", "user.email=trial@example.invalid", ...a], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();

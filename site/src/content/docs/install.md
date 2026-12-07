@@ -29,7 +29,7 @@ curl -fsSL https://raw.githubusercontent.com/Naomarik/sova/stable/scripts/instal
 
 This installs Sova's newest stable release (the `stable` tag, which each release moves to itself); running it again updates to the newest stable release then.
 
-The whole script is one function that runs only after bash has read its last line, so a download cut short runs nothing. To install another tag, branch or commit, end the command with `| SOVA_REF=<ref> bash` instead (`SOVA_REF=v0.19.0` stays on that release, `SOVA_REF=master` follows the latest commit); one that doesn't exist stops it before it changes anything. It builds Sova in a staging folder and only replaces your install once the build has succeeded; if anything fails, the previous install stays.
+The whole script is one function that runs only after bash has read its last line, so a download cut short runs nothing. To install another tag, branch or commit, end the command with `| SOVA_REF=<ref> bash` instead (`SOVA_REF=v0.20.0` stays on that release, `SOVA_REF=master` follows the latest commit); one that doesn't exist stops it before it changes anything. It builds Sova in a staging folder and only replaces your install once the build has succeeded; if anything fails, the previous install stays.
 
 What it puts on your machine:
 
@@ -52,7 +52,7 @@ sova open
 
 Either one starts the server in the background if it isn't running (through the login service, if you installed one), waits for it, and opens Sova already signed in, in a window of its own with no tabs or address bar. Sessions you already have in `~/.pi/agent` show up right away. The server keeps running after you close the window.
 
-The window is Chrome, Chromium, Brave, Edge, Vivaldi or Helium (your default browser if it's one of them), with a browser profile kept for Sova alone: `~/.config/sova-browser` on Linux, `~/Library/Application Support/sova-browser` on macOS. Without any of them, Sova opens as a tab of your default browser instead, and the installer tells you so. A browser installed only as a Flatpak isn't found.
+The window is Chrome, Chromium, Brave, Edge, Vivaldi or Helium (your default browser if it's one of them), with a browser profile kept for Sova alone: `~/.config/sova-browser` on Linux, `~/Library/Application Support/sova-browser` on macOS. Without any of them, Sova opens as a tab of your default browser instead, and the installer tells you so. A browser installed only as a Flatpak isn't found. A link you click in Sova's window opens in your own browser, signed in as you are; a link's menu offers Open in Sova's Profile for the rare one you want there.
 
 On macOS that window is Sova's installed app, with no browser title bar: Sova draws a slim band of its own across the top, in its own colours, holding the window buttons at the top left and the browser's title-bar toggle and ⋮ menu at the top right. Drag the band to move the window; the toggle brings the browser's title bar back. The installer opens and closes the browser once to install it; on a later run it finds the app already there and leaves the browser alone, and a run whose app install was skipped or failed tries again. If Sova's window is open, it closes it first when you run the installer in a terminal; an upgrade from Settings leaves it open, and `sova open` finishes the install the next time it opens Sova. The app the Dock shows is the browser's own launcher for it: pinned, it opens Sova without starting the server, so pin it if you run the login service, and use **Sova** otherwise. If the install fails, Sova opens in a bare browser window instead, and `sova app --install` tries again.
 
@@ -108,7 +108,7 @@ It needs launchd or systemd. Where there's neither (a container, say), the insta
 
 Running the install command again updates to the newest stable release (or the latest of the `SOVA_REF` you set); pass the same options as before, since a run without `--port` goes back to 4800 and a run without `--no-app-entry` writes the app entry. Running it with the same inputs changes nothing. An install already at the requested version isn't rebuilt (`--reinstall` rebuilds it anyway), files are rewritten only when they'd change, and a service is reloaded only when its definition changed and restarted only when the code did. A second copy is never started.
 
-Once Sova runs, it can also update itself: the **Updates · this machine** section at the bottom of Settings → General checks for a newer stable release (or the branch you choose there) and upgrades when you say so, or by itself if you turn on Upgrade automatically. The version that runs keeps running until the new one answers; if it doesn't start within a minute, the previous one is put back. See [Updates](/docs/updates/).
+Once Sova runs, it can also update itself: the **Updates · this machine** section at the bottom of Settings → General checks for a newer stable release (or the branch or the release you choose there) and upgrades when you say so, or by itself if you turn on Upgrade automatically. The version that runs keeps running until the new one answers; if it doesn't start within a minute, the previous one is put back. See [Updates](/docs/updates/).
 
 ## Remove it
 

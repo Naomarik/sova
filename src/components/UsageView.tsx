@@ -31,6 +31,7 @@ import {
   windowPace,
 } from "../lib/insights";
 import type { Poll } from "../lib/poll";
+import { openSettings } from "../lib/settings-nav";
 import { InsightsPage, iso } from "./InsightsPage";
 import { Banner, Chip, CountChip, Icon } from "./ui";
 import { BurnChart, BurnLines, BurnStrip, Track } from "./UsageHistory";
@@ -253,6 +254,16 @@ function LoginChips(props: { l: UsageClaudeLogin; now: number; reading: UsagePro
       <Chip tone={standing().tone} title={standing().title}>
         {standing().text}
       </Chip>
+      <Show when={props.l.standing.state === "auth" && (props.l.signedIn || props.l.id === "default")}>
+        <button
+          type="button"
+          class="button button-sm button-ghost"
+          title="Opens Settings → Accounts → Claude, where this login signs in again or is cleared."
+          onClick={() => openSettings("accounts", null, { account: "claude" })}
+        >
+          Sign In Again
+        </button>
+      </Show>
       <Show when={claudeLoginHolder(props.l)}>
         {(h) => (
           <Chip tone={h().tone} title="Where this login is">

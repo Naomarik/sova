@@ -681,11 +681,12 @@ describe("a Mac's keychain-only login (§app.claude-logins/macos-keychain)", () 
     const clock = { now: 1_000_000 };
     const items = new Set<string>();
     const queries: string[][] = [];
+    const item = { mdat: "20261004130350Z" };
     const execSync = (_file: string, args: string[]) => {
       queries.push(args);
       if (args.includes("-w")) throw new Error("the pool never reads the secret");
       if (!items.has(args[2]!)) throw new Error("exit 44");
-      return `    "mdat"<timedate>=0x00  "20261004130350Z\\000"\n`;
+      return `    "mdat"<timedate>=0x00  "${item.mdat}\\000"\n`;
     };
     const w = makeWorld(["k", "m"], clock, undefined, [], { m: { platform, env: { USER: "someone" }, home: "/fixture/home", userHome: "/fixture/home", execSync } });
     const k = w.dev("k");
@@ -704,7 +705,7 @@ describe("a Mac's keychain-only login (§app.claude-logins/macos-keychain)", () 
       assert.ok(!readLeaving(m.agentDir, L3), "not leaving: spawns here still pick it");
       assert.deepEqual(readJournal(m.stateDir).ops, {});
     };
-    return { w, k, m, clock, queries, stays };
+    return { w, k, m, clock, queries, stays, item };
   }
 
   test("it never leaves the Mac: not when idle, limited, pinned elsewhere, asked to return, or mid-move", async () => {
@@ -731,6 +732,21 @@ describe("a Mac's keychain-only login (§app.claude-logins/macos-keychain)", () 
     assert.equal(row.returnAsked, undefined, "a Return asked elsewhere is not shown as pending here");
     await w.syncAll();
     assert.equal(k.agent.view().logins.find((l) => l.id === L3)?.staysHere, undefined, "only the Mac knows");
+  });
+
+  test("a sign-in mark here shows in its view, though the pool never learns it, until its item changes", async () => {
+    const { w, k, m, clock, stays, item } = await macWorld();
+    const written = Date.UTC(2026, 9, 4, 13, 3, 50);
+    writeFileSync(join(m.agentDir, "claude-accounts-state.json"), JSON.stringify({ version: 1, logins: { [L3]: { kind: "auth", at: clock.now, credentialsMtime: written } } }));
+    await m.agent.tick();
+    stays();
+    assert.equal(m.agent.doc().logins[L3]!.standing.value, null, "the pool's standing is unchanged: it never left");
+    assert.deepEqual(m.agent.view().logins.find((l) => l.id === L3)!.standing, { state: "auth" }, "Accounts shows this device's standing, as Usage does");
+    await w.syncAll();
+    assert.deepEqual(k.agent.view().logins.find((l) => l.id === L3)!.standing, { state: "ready" }, "another device shows the pool's");
+    item.mdat = "20261004140000Z"; // Claude Code signed it in again: the item was rewritten
+    resetKeychainMtimes();
+    assert.deepEqual(m.agent.view().logins.find((l) => l.id === L3)!.standing, { state: "ready" });
   });
 
   test("one kept free here (as the keeper's) is taken back and used here", async () => {

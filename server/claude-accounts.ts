@@ -98,6 +98,14 @@ export function wireIdentity(identity: ClaudeLoginIdentity | null): WireIdentity
 
 export type ServiceResult = { status: 200; body: ClaudeAccountsInfo | ClaudeLoginFlowState } | { status: 400 | 404 | 409; body: { error: string } };
 
+/**
+ * The sign-in URL `claude auth login` printed: after "visit:", on the same line (older CLIs) or
+ * the next (2.1 and later), once whitespace ends it (a URL cut by a chunk boundary is not yet out).
+ */
+export function signInUrl(stdout: string): string | undefined {
+  return /visit:\s+(https:\/\/\S+)\s/.exec(stdout)?.[1];
+}
+
 export class ClaudeAccountsService {
   private readonly agentDir: string;
   private readonly env: NodeJS.ProcessEnv;
@@ -381,14 +389,14 @@ export class ClaudeAccountsService {
     child.stdin?.on("error", () => { /* the process is gone; close reports it */ });
     child.stdout?.on("data", (chunk: Buffer) => {
       if (flow.stdout.length < 16_384) flow.stdout += chunk.toString();
-      const url = /visit: (https:\/\/\S+)/.exec(flow.stdout)?.[1];
+      const url = signInUrl(flow.stdout);
       if (url && flow.state.state === "starting") this.setFlow(flow, { state: "waiting", url });
     });
     child.stderr?.on("data", (chunk: Buffer) => {
       if (flow.stderr.length < 16_384) flow.stderr += chunk.toString();
       // A code in the wrong shape: the CLI says so and keeps waiting for another.
       if (/Invalid code/i.test(chunk.toString()) && (flow.state.state === "finishing" || flow.state.state === "waiting")) {
-        const url = /visit: (https:\/\/\S+)/.exec(flow.stdout)?.[1] ?? "";
+        const url = signInUrl(flow.stdout) ?? "";
         this.setFlow(flow, { state: "waiting", url, error: "Claude Code did not accept that code. Copy the whole code the page shows and try again." });
       }
     });

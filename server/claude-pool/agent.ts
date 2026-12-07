@@ -20,6 +20,7 @@ import {
   readLoginPicks,
   readLoginUse,
   readWants,
+  readiness,
   updateAccounts,
   type ClaudeLoginIdentity,
   type LeavingReason,
@@ -940,6 +941,16 @@ export class PoolAgent {
     this.log(`${id} is free again (${reason})`);
   }
 
+  /**
+   * A login this device holds, as its spawns read it: this host's own standing (an auth mark lasts
+   * until its credentials, file or keychain item, change), not the pool's, which only learns it when
+   * the login is handed on. Accounts shows it, as the Usage page does (§app.claude-logins/accounts-tab).
+   */
+  private heldStanding(id: string, state: ReturnType<typeof readAccountsState>, now: number): PoolStanding | null {
+    const r = readiness(state.logins[id], loginDir(this.o.agentDir, id), now, this.o.keychain);
+    return r.state === "auth" ? { kind: "auth" } : r.state === "limited" ? { kind: "limit", until: r.until, ...(r.window ? { window: r.window } : {}) } : null;
+  }
+
   /** What this device knows of a login's standing, to hand on with it: undefined = nothing to say. */
   private localStanding(id: string): PoolStanding | null | undefined {
     const s = readAccountsState(this.o.agentDir).logins[id];
@@ -1165,9 +1176,10 @@ export class PoolAgent {
     const label = (id: string): string => id === this.self ? (this.o.selfLabel?.() ?? id) : peers.find((p) => p.id === id)?.label ?? id;
     const up = (id: string): boolean => id === this.self || (peers.find((p) => p.id === id)?.up ?? false);
     const journal = readJournal(this.o.stateDir);
+    const state = readAccountsState(this.o.agentDir);
     const logins: ClaudePoolLogin[] = poolOrder(doc).map((id) => {
       const l = doc.logins[id]!;
-      const standing = standingNow(doc, id, now);
+      const standing = l.holder.device === this.self && !l.holder.free ? this.heldStanding(id, state, now) : standingNow(doc, id, now);
       const op = journal.ops[id];
       const staysHere = l.holder.device === this.self && this.keychainOnly(id);
       return {

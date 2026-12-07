@@ -644,13 +644,13 @@ export type ClaudeLoginReadiness =
 	| { state: "ready" }
 	| { state: "limited"; until: number; window?: string; message?: string }
 	| { state: "auth"; message?: string };
-export function readiness(standing: ClaudeLoginStanding | undefined, dir: string, now = Date.now()): ClaudeLoginReadiness {
+export function readiness(standing: ClaudeLoginStanding | undefined, dir: string, now = Date.now(), keychain: KeychainOptions = {}): ClaudeLoginReadiness {
 	if (!standing) return { state: "ready" };
 	if (standing.kind === "limit") {
 		const until = standing.until ?? standing.at + DEFAULT_LIMIT_COOLDOWN_MS;
 		return until > now ? { state: "limited", until, ...(standing.window ? { window: standing.window } : {}), ...(standing.message ? { message: standing.message } : {}) } : { state: "ready" };
 	}
-	const mtime = credentialsMtime(dir);
+	const mtime = credentialsMtime(dir, keychain);
 	if (mtime !== undefined && standing.credentialsMtime !== undefined && mtime > standing.credentialsMtime) return { state: "ready" };
 	if (mtime !== undefined && standing.credentialsMtime === undefined && mtime > standing.at) return { state: "ready" };
 	return { state: "auth", ...(standing.message ? { message: standing.message } : {}) };

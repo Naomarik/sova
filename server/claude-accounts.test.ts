@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { after, describe, test } from "node:test";
-import { ClaudeAccountsService } from "./claude-accounts";
+import { ClaudeAccountsService, signInUrl } from "./claude-accounts";
 import { normalizeEntry } from "./transcript";
 import { setNoteLogins } from "./claude-login-names";
 import { ClaudeLogins, writeAccounts } from "../pi-config/extensions/claude-code/accounts.ts";
@@ -52,6 +52,14 @@ describe("Settings → Accounts service", () => {
     assert.equal(svc.patch("default", { enabled: false }).status, 409);
     assert.equal(readFileSync(join(agentDir, "claude-accounts.json"), "utf8"), "{nope");
   });
+});
+
+test("the sign-in URL is read after \"visit:\" on the same line or the next, once it is whole", () => {
+  const url = "https://claude.example.invalid/oauth/authorize?code=true&x=1";
+  assert.equal(signInUrl(`Opening browser to sign in…\nIf the browser didn't open, visit: ${url}\nPaste code here if prompted > `), url, "older CLIs: one line");
+  assert.equal(signInUrl(`Opening browser to sign in…\nIf the browser didn't open, visit:\n${url}\nPaste code here if prompted > `), url, "Claude Code 2.1: the next line");
+  assert.equal(signInUrl(`If the browser didn't open, visit:\n${url.slice(0, 30)}`), undefined, "a URL cut by a chunk boundary is not taken");
+  assert.equal(signInUrl("Opening browser to sign in…\n"), undefined);
 });
 
 describe("claude-login entries in the transcript", () => {

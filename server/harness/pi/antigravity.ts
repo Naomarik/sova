@@ -48,16 +48,28 @@ function dropPreamble(text: string): string {
   return text;
 }
 
-/** Sova's instructions as agy gets them: pi's current system prompt, rendered as pi renders it, minus the preamble. */
+/**
+ * pi's prompt sections an Antigravity chat leaves out (the user's decision, q7): pi's documentation pointer (`docs`,
+ * about pi itself, its node_modules paths) and its tools list (`tools`: agy gets Sova's tools from Sova's MCP server,
+ * with the tool reference the bridge appends). Google refused requests carrying them on Gemini 4 Neon (the bisect of
+ * 2026-12-06). Everything else stays: Sova's rules, the project context, skills, cwd, mode and Sova's own sections.
+ */
+export const ANTIGRAVITY_DROPPED_SECTIONS: readonly string[] = ["docs", "tools"];
+
+/**
+ * Sova's instructions as agy gets them: pi's current system prompt, rendered as pi renders it, minus the preamble and
+ * the sections an Antigravity chat leaves out. A selection of whole sections: no section's text is rewritten.
+ */
 export function antigravitySystemPrompt(messages: TranscriptContext["messages"]): string {
   const message = getCurrentSystemMessage(messages);
   if (!message) return "";
-  const preamble = message.sections?.preamble;
-  return getSystemMessageText({
-    ...message,
-    content: dropPreamble(contentText(message.content)),
-    ...(typeof preamble === "string" ? { sections: { ...message.sections, preamble: dropPreamble(preamble) } } : {}),
-  });
+  if (!message.sections) return getSystemMessageText({ ...message, content: dropPreamble(contentText(message.content)) });
+  const sections: Record<string, string | null> = {};
+  for (const [name, value] of Object.entries(message.sections)) {
+    if (ANTIGRAVITY_DROPPED_SECTIONS.includes(name)) continue;
+    sections[name] = name === "preamble" && typeof value === "string" ? dropPreamble(value) : value;
+  }
+  return getSystemMessageText({ ...message, content: dropPreamble(contentText(message.content)), sections });
 }
 
 type ChatModelConfig = { id: string; name: string; reasoning: boolean; thinkingLevelMap?: Record<string, string | null>; input: ("text" | "image")[]; cost: { input: number; output: number; cacheRead: number; cacheWrite: number }; contextWindow: number; maxTokens: number };

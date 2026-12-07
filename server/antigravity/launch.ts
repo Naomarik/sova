@@ -3,8 +3,9 @@
 // itself (the system keyring), and Sova only hides API keys so the user's plan, never a key, is used.
 import { type ChildProcess, spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { mkdirSync, rmSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, lstatSync, mkdirSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 import { chatStateRoot } from "../state-root";
 
 /** The program to start: SOVA_AGY_BIN when set (an absolute path the user chose), else `agy` found on PATH. */
@@ -15,6 +16,42 @@ export function agyBinary(env: NodeJS.ProcessEnv = process.env): string {
 
 /** Sova's own state for Antigravity: its settings folder, the chats' empty working folders, its temp folders. */
 export const antigravityRoot = (): string => join(chatStateRoot(), "antigravity");
+
+/** The files agy reads as rules from its working folder and every folder above it. */
+const RULES_FILES = ["AGENTS.md", "GEMINI.md"];
+
+/** Whether `dir`, or any folder above it, holds a file agy would read as rules. */
+export function hasRulesFileAbove(dir: string): boolean {
+  for (let d = dir; ; d = dirname(d)) {
+    if (RULES_FILES.some((name) => existsSync(join(d, name)))) return true;
+    if (dirname(d) === d) return false;
+  }
+}
+
+/**
+ * Where agy works for Sova's chats: a folder of this user's under the system temp folder, never under Sova's state
+ * root or a project. agy reads an AGENTS.md or GEMINI.md in its working folder or above it as its own rules: Sova's
+ * state root can sit inside a project (a worktree's own .agent) or under the home folder (where a user may keep an
+ * AGENTS.md), and the chat's project rules already reach agy in Sova's instructions. A temp folder with such a file
+ * above it is skipped. agy writes nothing in it; a folder the system cleared is made again at the next start.
+ */
+export function agyWorkRoot(): string {
+  const uid = typeof process.getuid === "function" ? process.getuid() : "user";
+  const bases = [tmpdir(), "/tmp", "/var/tmp"].filter((b, i, all) => b && all.indexOf(b) === i);
+  const base = bases.find((b) => existsSync(b) && !hasRulesFileAbove(b)) ?? tmpdir();
+  const own = join(base, `sova-agy-${uid}`);
+  // A shared temp folder: the folder must be this user's own (a link or someone else's folder is never used).
+  try {
+    const st = lstatSync(own);
+    if (!st.isDirectory() || (typeof process.getuid === "function" && st.uid !== process.getuid())) return join(base, `sova-agy-${uid}-${process.pid}`);
+  } catch {
+    /* not there yet: made by the caller */
+  }
+  return own;
+}
+
+/** One chat's agy working folder (an empty folder of its own). */
+export const agyWorkFolder = (chatKey: string): string => join(agyWorkRoot(), chatKey.replace(/[^A-Za-z0-9._-]/g, "_"));
 
 /** Sova's own agy settings folder (`--gemini-dir`): only files Sova wrote, never the user's ~/.gemini. */
 export const agyProfileDir = (): string => join(antigravityRoot(), "profile");

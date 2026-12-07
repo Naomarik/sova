@@ -10,12 +10,12 @@
 // same agy conversation is picked back up (session/load) and its model and thinking level set again.
 import { createHash, randomBytes } from "node:crypto";
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { ANTIGRAVITY_MIN_VERSION, ANTIGRAVITY_CONTEXT_FULL, versionAtLeast } from "../../shared/antigravity";
 import { type AcpPromptResult, type AcpSession, type AcpUpdate, AgyClient, canAppendSystemPrompt, isSignInRequired, type PermissionRequest } from "./acp";
 import { DEFAULT_CONTEXT_WINDOW, loadAntigravityCatalog, saveAntigravityCatalog, selectOption } from "./catalog";
 import { RpcCallError, RpcClosedError } from "./jsonrpc";
-import { antigravityRoot } from "./launch";
+import { agyWorkFolder, antigravityRoot } from "./launch";
 import { type HeldCall, type McpCallResult, type McpTool, SovaMcpServer } from "./mcp-server";
 import { EAGER_TOOL_NAMES, ensureProfile, RELAY_SOCKET_ENV, RELAY_TOKEN_ENV, SOVA_MCP_SERVER } from "./profile";
 import { toolBudget, toolBudgetWarning } from "./tool-budget";
@@ -102,8 +102,11 @@ interface AgyRecord {
 const sessionsDir = () => join(antigravityRoot(), "sessions");
 const safeId = (id: string) => id.replace(/[^A-Za-z0-9._-]/g, "_");
 const recordFile = (sessionId: string) => join(sessionsDir(), `${safeId(sessionId)}.json`);
-/** agy's working folder for a chat: empty and Sova's own, never the project (Sova's tools run in the chat's folder). */
-export const workFolder = (sessionId: string) => join(sessionsDir(), safeId(sessionId));
+/**
+ * agy's working folder for a chat: empty and Sova's own, never the project (Sova's tools run in the chat's folder),
+ * and outside any folder with a rules file agy would read (launch.ts agyWorkRoot).
+ */
+export const workFolder = (sessionId: string) => agyWorkFolder(safeId(sessionId));
 
 function readRecord(sessionId: string): AgyRecord | null {
   try {
@@ -522,6 +525,7 @@ export class AgyBridge {
     await this.stopClient();
     const files = ensureProfile();
     const cwd = workFolder(this.sessionId);
+    mkdirSync(dirname(cwd), { recursive: true, mode: 0o700 });
     mkdirSync(cwd, { recursive: true, mode: 0o700 });
     const mcp = new SovaMcpServer({
       tools: () => this.tools,

@@ -490,7 +490,10 @@ waiting for its Claude processes to finish", "Returning after the current turn",
 chip, and the controls: a pin select (**No pin** / **Pin to** each device), **Return** (a held login
 not already leaving), **Sign In Again** (stuck, or needing sign-in), Up / Down inside its account
 (with more than one login), **Use**, **Clear** and **Remove** (which says it leaves the pool on
-every device). Under it,
+every device). A login this device holds shows this device's own standing, the one its spawns obey
+and the Usage page shows (a sign-in mark here lasts until its credentials change or it is cleared,
+§app.claude-logins/failover), so **Sign In Again** and **Clear** are offered whenever it needs
+sign-in here; every other login shows the pool's standing. Under it,
 **This device's own login** lists `default` with its standing and **Use**. **Add a login** says the
 new login starts on this device and joins the pool. The Mesh page names, on each host's line, the
 login it holds ("Claude: {email}", "+N" for more) or "No Claude login", as a link that opens this
@@ -677,7 +680,8 @@ holds whose credentials are only in its keychain (no file, an item) **stays on t
 never returned, lent or kept free — not after a limit or a failed sign-in, not after 30 minutes
 idle, not when **Return** is asked or it is pinned to another device, not for a new keeper — and
 a move already under way for it is called off, leaving it held and used here (its limit or sign-in
-standing still keeps it unused until that clears). It is never deleted for having no file. While
+standing still keeps it unused until that clears, and Accounts → Claude shows that standing, with
+**Sign In Again** and **Clear**, §app.claude-logins/accounts-tab). It is never deleted for having no file. While
 the mesh is on, Accounts → Claude shows it on this Mac with "Stays on this Mac: its sign-in is in
 the macOS keychain, which the pool can't move." in place of **Return** and the pin select. Other
 devices are not told: the pool still shows it held by this Mac, and a **Return** asked there is

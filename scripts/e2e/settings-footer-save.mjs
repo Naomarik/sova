@@ -165,7 +165,7 @@ try {
     ["Public links", dialog.locator("#settings-public-links-title")],
     ["Outreach", dialog.locator("#outreach-heading")],
     ["Voice", dialog.locator("#voice-settings-title")],
-    ["Experimental", panel.getByText("No experimental features right now.", { exact: true })],
+    ["Experimental", panel.getByText("Unfinished features, off until you turn them on.", { exact: true })],
   ];
 
   await check("the rail's tabs are exactly the tabs this script visits, in the same order", async () => {

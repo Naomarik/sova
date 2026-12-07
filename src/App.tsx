@@ -187,9 +187,9 @@ function ScreenArriving() {
 
 /**
  * A screen the main column never got, in the column's own failure shape (the `.empty` a session that
- * is gone uses): its code file could not be fetched. Try Again loads the page again — the browser
- * keeps a failed import for the page's life (lib/module-load), so asking for that file a second time
- * can't work, while a page fetched afresh can.
+ * is gone uses): its code file could not be fetched. Try Again loads the page again: `screen` asks
+ * for each file once per page, and an older browser keeps a failed import for the page's life (a
+ * newer one asks again by itself; lib/module-load), while a page fetched afresh works in any browser.
  */
 function ScreenLoadFailure() {
   return (

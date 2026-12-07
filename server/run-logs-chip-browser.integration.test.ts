@@ -13,7 +13,7 @@ import { join } from "node:path";
 import { describe, test } from "node:test";
 import { formsBrowser, until } from "./forms-browser.test.helper";
 
-const h = formsBrowser("sova-run-logs-chip-browser-", { width: 390, height: 844 });
+const h = formsBrowser({ width: 390, height: 844 });
 
 const api = async (method: string, path: string, body?: unknown) => {
   const r = await fetch(`${h.s.base}${path}`, { method, headers: { "x-sova-token": h.s.token, "content-type": "application/json" }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });

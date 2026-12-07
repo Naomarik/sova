@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { after, before, test } from "node:test";
 import type { Browser, Page } from "playwright-core";
 import { launchTourBrowser } from "../../../../server/tours/browser";
+import { appFontsReady, withAppFonts } from "../../app-fonts.test.helper";
 import { parseVis } from "../../parse";
 import { frameWidth, screenLayout } from "./layout";
 import type { WireframeSpec } from "./parse";
@@ -19,7 +20,8 @@ const { renderToString } = await import("solid-js/web");
 const { default: WireframeView } = await importSsr(new URL("./View.tsx", import.meta.url), (s: string) => import.meta.resolve(s));
 
 const SRC = join(import.meta.dirname, "../../..");
-const CSS = ["design/tokens.css", "design/base.css", "vis/vis.css", "vis/kinds/wireframe/wireframe.css"].map((f) => readFileSync(join(SRC, f), "utf8")).join("\n");
+/** The app's CSS, its fonts inlined: the words are measured in Sova's own font, on any computer. */
+const CSS = withAppFonts(["design/tokens.css", "design/base.css", "vis/vis.css", "vis/kinds/wireframe/wireframe.css"].map((f) => readFileSync(join(SRC, f), "utf8")).join("\n"));
 
 /** Four stats in a row, in the first column of a desktop `row 1:4`: each stat about 30px wide, its label about 8px inside. */
 const BODY = `device: desktop
@@ -46,6 +48,7 @@ async function page(body = BODY): Promise<Page> {
   const html = renderToString(() => solid.createComponent(WireframeView, { spec: r.spec as WireframeSpec, label: "Stats" }));
   const p = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   await p.setContent(`<!doctype html><html data-theme="light"><head><style>${CSS}</style></head><body><figure class="vis vis-kind-wireframe" style="width: 702px"><div class="vis-body">${html}</div></figure></body></html>`);
+  await appFontsReady(p);
   return p;
 }
 

@@ -1,5 +1,5 @@
 ---
-watches: ["scripts/run-tests.mjs", "scripts/test-env.mjs", "scripts/test-cache.mjs", "scripts/test-groups.mjs", "scripts/test-tier-guard.mjs", "scripts/test-changed.mjs", "scripts/test-sentinel.mjs", "scripts/test-temp-root.mjs", "scripts/hermetic-agent-dir.mjs", "pi-config/extensions/claude-code/tests/hermetic-env.mjs", "server/test-scratch.ts", "scripts/sova-scenario.mjs", "server/testing/hermetic-server.ts"]
+watches: ["scripts/run-tests.mjs", "scripts/test-env.mjs", "scripts/test-cache.mjs", "scripts/test-groups.mjs", "scripts/test-tier-guard.mjs", "scripts/test-changed.mjs", "scripts/test-sentinel.mjs", "scripts/test-temp-root.mjs", "scripts/hermetic-agent-dir.mjs", "pi-config/extensions/claude-code/tests/hermetic-env.mjs", "server/test-scratch.ts", "scripts/sova-scenario.mjs", "server/testing/hermetic-server.ts", "server/built-app.test.helper.ts"]
 alsoUpdate: ["agents/testing/overview.md"]
 ---
 # Testing
@@ -257,6 +257,16 @@ environment every runner starts in, and the hermetic dev server.
 - The runner kills any one file after 300 s (`TEST_FILE_LIMIT_MS`), the per-file cap, under the
   integration tier's load too. Each browser launch costs seconds: split a growing Chrome file by
   scenario (as `runner-signin`, `-landed` and `-inplace` are) rather than raising its test timeouts.
+- **A test that serves this tree's frontend never runs `vite build` itself**: it awaits
+  `builtApp()` (`server/built-app.test.helper.ts`; `builtApp("share")` for the share page) at the
+  file's top level. One build per source state goes to `.cache/test-dist/<mode>-<hash>/` (gitignored)
+  and every file reuses it, built once while files running in parallel wait on its lock. The hash
+  covers every file the bundle read, plus `public/` and the installed packages, so an edit to any of
+  them builds again. `.cache/test-dist/builds.log` has one line per build. The folder is only read:
+  copy it to change files (as `merge-card-page` does). Awaiting it in `before()` won't do: Bun
+  ignores a hook's `timeout` option and stops every hook at the runner's 60 s, which a build on a
+  busy machine passes. A module's own load has no limit but the file's, and the build keeps its own
+  deadline (240 s, waiting included).
 - Shared stand-in sites and probes are `*.integration.fixture.ts` beside the tests (not test files, so
   no glob matches them). Test code shared by test files is a `*.test.helper.ts`: no glob runs it, the
   product line count leaves it out, and `server/test-helpers.test.ts` fails if a product file imports
@@ -280,6 +290,26 @@ environment every runner starts in, and the hermetic dev server.
   login assigned to another device is skipped (`assignedHere`, `pi-config/extensions/claude-code/accounts.ts`):
   every login is skipped and only the agent dir's own default login is used, often expired. Set each login's
   `"device"` to `"local"` in the copy.
+
+### Browser walkthroughs (`scripts/e2e/*.mjs`)
+
+- Scripts that drive the built app in a real browser, run by hand (`pnpm run build && node
+  scripts/e2e/<name>.mjs`, or its `pnpm run e2e:<name>`) and by the merge queue's optional `e2e` check
+  (`scripts/merge-checks/e2e.mjs`: one `pnpm run build`, then each walkthrough a `merge.rules` entry in
+  `.sova/project.json` selects). They are no test files: the runner never starts them.
+- **One starter**, `scripts/e2e/start.mjs` (`startWalkthrough`): each walkthrough gets a private
+  hermetic server of its own (`scripts/e2e/self-hosted.mjs`: scratch agent dir, free port, removed at
+  the end, its chats stopped) and a browser launched directly through this checkout's `playwright-core`.
+  The browser is the computer's Chrome or Chromium, found as the tours find theirs
+  (`discoverTourBrowser`: `SOVA_TOUR_BROWSER`, then PATH), or `SOVA_E2E_CHROMIUM`. Nothing comes from
+  the playwright skill's `node_modules`, `start-browser.sh`, port 4810 or a server started by hand: a
+  fresh copy with only `pnpm install` done runs them. `SOVA_E2E_PORT` (+ `SOVA_E2E_AGENT`) points one at
+  a server already running, and `SOVA_E2E_CDP` at a browser already running. A setup failure exits 2.
+- The page signs in as Sova's own page does: no `x-sova-token` header on the browser context (a loopback
+  navigation is handed the cookie). A page that sends the token is a script's to the server, and every
+  page-only act (a shell command, Approve Schedule) is refused. Node-side fixture calls send the token.
+- Set aside: `scripts/e2e/SET-ASIDE.md` lists each walkthrough that fails at a cause beyond a small
+  repair, with why. No landing rule should select one.
 
 ### Ratchets and scenarios (the commands work)
 
@@ -357,6 +387,7 @@ A change that adds no behaviour needs no new test.
 | a test reads a new environment switch | add it to `TEST_SWITCHES` in `scripts/test-env.mjs` (`RECORDS_NOTHING` if it names files outside the tree) |
 | a test reads the checkout's own spec documents (`.sova/spec/claims/**`, `manifest.json`) | take that path off `SPEC_EXCLUDED` in `scripts/test-cache.mjs`, or the test's pass is reused across a landing's spec commit |
 | a test reads this checkout's git history through a child program or a shell | run git directly from the test, so the tier guard sees it and the file always runs |
+| add a browser walkthrough (`scripts/e2e/*.mjs`) | bring it up through `startWalkthrough` (`scripts/e2e/start.mjs`); select it in `.sova/project.json` `merge.rules`; a set-aside one goes in `scripts/e2e/SET-ASIDE.md` |
 
 While working: `pnpm test` constantly, `pnpm test:int --changed` before asking to land. Landing (the
 merge queue) runs `pnpm test`, then `pnpm test:int -- --landing` (the everyday set plus the slow

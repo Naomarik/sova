@@ -19,7 +19,7 @@ import { before, describe, test } from "node:test";
 import type { Page } from "playwright-core";
 import { assertOwnRepo, formsBrowser, isRed, keepsFocus, typeInto, until as untilSeen } from "./forms-browser.test.helper";
 
-const h = formsBrowser("sova-settings-browser-");
+const h = formsBrowser();
 const skip = h.skip;
 let page: Page;
 let s: typeof h.s;

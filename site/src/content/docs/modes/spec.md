@@ -97,8 +97,8 @@ branch since) hold the branch and go back to its chat, which fixes them without 
 merge queue makes them official in its merge copy before its checks run, so the docs that land were
 tested; pressing Land never records you as agreeing to them. Where nothing lands branches, the agent runs that one step
 itself before its last commit; drafts made on the default branch in the project's main folder stay
-uncommitted there (Git ignores them in that folder only). A draft whose branch already landed without it lands with a fresh
-branch from the default branch, never on the default branch itself.
+uncommitted there (Git ignores them in that folder only). A draft whose branch already landed without it lands with that
+branch's next Land.
 
 A turn with spec on ends when the model stops, as one with spec off does. Nothing re-prompts it,
 and the "Also updates" line is the only spec line a reply carries; nothing checks it.

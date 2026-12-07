@@ -263,6 +263,19 @@ list; a folder the environment sets can't be changed; only your own click; old a
 compressed after 60 days, kept in the Archive marked Compressed, never opened, the switch that turns
 the pass off and Clean Up's Compress; the change log keeping a long list cheap.
 
+## §site.docs/web-search — Web search (`/docs/web-search/`)
+
+A Features page: Search and Read, the two tools Sova serves itself in place of the old add-on, for
+every chat and worker whose profile keeps Web, outside the chat's sandbox; Search's list, Exa first
+and the local search service when Exa can't, the plain reason when neither can; a researched answer
+on request, sources required, Claude on this computer's logins then OpenAI on the ChatGPT sign-in;
+Read by what a link points at (a page, a PDF, a YouTube video's captions, GitHub, an image, anything
+else refused), missing helpers named, long pages in parts and find, public addresses only; web text
+fenced as untrusted and Sova's own lines unforgeable; one deadline per call and Stop; the local
+search service (off until turned on, built here, started on first use, never in the way, local and
+locked down); Settings → Search's switch, state, engine, sources and helpers; chats from before
+keeping their tools.
+
 ## §site.docs/transport — Transport a chat to another device (`/docs/transport/`)
 
 A Features page: Transport… sending a whole chat (home, code with unfinished changes, team) to

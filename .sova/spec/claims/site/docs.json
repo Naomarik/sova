@@ -1117,6 +1117,31 @@
       "source": "pi-session:db608be6-c8e2-491a-8c10-d6e779b04b00#7992844d"
     }
   },
+  "§site.docs/web-search": {
+    "kind": "behavior",
+    "requires": [
+      "§app/web-search",
+      "§app.web-search/search",
+      "§app.web-search/depth",
+      "§app.web-search/read",
+      "§app.web-search/read-parts",
+      "§app.web-search/public-only",
+      "§app.web-search/untrusted",
+      "§app.web-search/deadlines",
+      "§app.web-search/local-service",
+      "§app.web-search/settings",
+      "§app.web-search/outside-sandbox",
+      "§app.web-search/who-gets",
+      "§app.web-search/changeover",
+      "§site.docs/frame"
+    ],
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "code": [
+      "site/src/content/docs/web-search.md",
+      "site/src/data/docs.ts"
+    ]
+  },
   "§site.docs/worktrees-and-changes": {
     "kind": "behavior",
     "requires": [

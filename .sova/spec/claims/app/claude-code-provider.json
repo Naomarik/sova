@@ -267,7 +267,8 @@
       "pi-config/extensions/claude-code/catalog.test.ts",
       "pi-config/extensions/claude-code/catalog-name-rule.test.ts",
       "src/lib/delegate-form.ts",
-      "src/lib/summarizer-form.ts"
+      "src/lib/summarizer-form.ts",
+      "src/lib/model-picker.ts"
     ],
     "agreed": {
       "by": "user",

@@ -288,7 +288,9 @@ missing file, or one naming no usable summarizer, reads as the extension's built
 pi `ollama-cloud/deepseek-v4.1-flash`, then Claude Code `claude-sonnet-5-5` (Sonnet 5.5) — and, while nothing is staged,
 the section heading says those are the built-in models, beside its Reset to Defaults.
 
-- **Choices, not free text.** Model lists are Delegate's (`GET /api/settings/delegate/options`).
+- **Choices, not free text.** Model lists are Delegate's (`GET /api/settings/delegate/options`),
+  without Antigravity models, which never take background jobs; the server refuses a save naming one
+  (§app.antigravity-provider/no-background-jobs). This holds for Session titles' rows below too.
   A stored pick the list omits stays in the select, "— not verified" (the backend couldn't
   answer; a Claude Code id not in Sova's catalog; a pi provider whose models exist per session) or
   "— not offered" (a pi model the registry doesn't list).
@@ -706,7 +708,8 @@ titles' resets are). Switch labels are in sentence case, like every other Settin
 
 - **Proactivity**: Off / List Only / Brief Me, the same setting the Overseer page cycles.
 - **Model and thinking**: **Model** (provider/model) and **Thinking**, clamped to the model's
-  ladder. A save applies them at once when the Overseer is idle, otherwise at the end of its turn.
+  ladder. Antigravity models are not offered, and a save naming one is refused: "The Overseer
+  doesn't run on Antigravity models. Pick another model." (§app.antigravity-provider/no-background-jobs). A save applies them at once when the Overseer is idle, otherwise at the end of its turn.
   They never become the default for new sessions.
 - **Limits** (§app.overseer/caps), all nine, each a whole number from 0 to 1,000: its lede reads "Before acting, the Overseer checks
   these. When one is reached it stops and asks you instead. "Per message" counts restart each time
@@ -847,7 +850,8 @@ In this order:
 - **Fallback model.** A choice of **None** (the default) or **A model**; A model shows one
   backend/model/effort row (§app.settings-dialog/modes's picker rules: choices, not free text;
   nothing picked for you; a stored pick is always shown). The server's suggestions appear as
-  "Suggested:" buttons that apply one only when clicked — only those this machine can run (the
+  "Suggested:" buttons that apply one only when clicked (never an Antigravity model, whose save is
+  refused, §app.antigravity-provider/no-background-jobs) — only those this machine can run (the
   backend offers the model at that effort and the policy allows it); a backend that couldn't list
   its models keeps its suggestions, a failed check shows them all, and none show while it runs. Its hint says when it answers (Jev off,
   or Jev can't) and that its provider bills it. A model row holds Save Changes until backend, model
@@ -959,8 +963,8 @@ Discard button of its own: saving is the dialog's. Merge Queue (below), MCP Serv
   (§app.settings-dialog/alignment); Save Changes writes the review switch to Sova's settings and the
   eagerness, style and visuals to `mode-align.json`, each a write of its own, and the status line names the form
   "Alignment" whichever of the two failed.
-- **Experimental** has nothing to save today: it shows only "No experimental features right now."
-  (§design.copy-deck/settings-experimental). Its switches are gone: **Slim tools**, because every main chat
+- **Experimental** stages its one switch, **Antigravity (Google)** (§app.antigravity-provider/switch,
+  §design.copy-deck/settings-experimental), and Save Changes writes it to Sova's settings. Its earlier switches are gone: **Slim tools**, because every main chat
   Sova hosts now gets the slim tool forms (§app.settings-dialog/slim-tools), and **Sova runs chat modes**,
   because Sova runs every chat's modes (§chat.mode-menu/sova-runs-modes). An experiment added later stages
   its switch and saves with the footer like the other forms. Adversarial

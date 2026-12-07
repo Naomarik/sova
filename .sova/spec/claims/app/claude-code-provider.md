@@ -160,8 +160,9 @@ Settings → Accounts' status line says the CLI could not be run (§app.claude-l
 
 Sova's own `<agent dir>/sova/settings.json` no longer holds a provider switch: a stored
 `experimental.claudeCodeProvider` is ignored, never written and never required. Its `experimental`
-object is a set of named boolean switches Sova knows (none right now: adversarial review moved to
-`alignment.review`, §chat.alignment-review/flag), each off unless stored `true`.
+object is a set of named boolean switches Sova knows (today one, `antigravity`, Antigravity (Google),
+§app.antigravity-provider/switch; adversarial review moved to `alignment.review`,
+§chat.alignment-review/flag), each off unless stored `true`.
 `PUT /api/settings` takes `{experimental?: {...}, alignment?: {review?}}`: each part present must be
 an object and a known key a boolean (else 400), an unknown key is ignored, and a body that is not an
 object is a 400. The write re-reads the file and replaces only the known keys the request carries,
@@ -283,7 +284,8 @@ first usable login (§app.claude-logins/spawn-selection). The call is a one-shot
 ## §app.claude-code-provider/model-names — One name for each Claude model
 
 Wherever Sova shows a Claude model (under any provider: `claude-code-cli`, `claude-code`,
-`anthropic`), it shows its name: "Opus 5.5", "Sonnet 5.5", "Fable 5.2", "Haiku 4.5". That
+`anthropic`; not `antigravity-cli`, whose models show the Antigravity program's own names,
+§app.antigravity-provider/catalog), it shows its name: "Opus 5.5", "Sonnet 5.5", "Fable 5.2", "Haiku 4.5". That
 holds for the chat model picker and the composer's model chip, Settings' model selects, the session
 header, the session list's rows and the assistant's author line, worker rows and their transcripts
 in the session pane, the Agents page, the Usage and Costs tables, the subagent profile footprint and

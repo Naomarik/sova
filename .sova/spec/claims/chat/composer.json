@@ -102,7 +102,9 @@
       "src/components/EffortRing.tsx",
       "src/components/ModelPickButton.tsx",
       "src/design/base.css",
-      "src/lib/effort.test.ts"
+      "src/lib/effort.test.ts",
+      "src/lib/model-panel.ts",
+      "src/lib/model-panel.test.ts"
     ],
     "agreed": {
       "by": "user",

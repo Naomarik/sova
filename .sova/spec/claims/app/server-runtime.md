@@ -160,7 +160,7 @@ The suite has two tiers, told apart by file name alone, so a file's tier can't d
   `pnpm test:all`, and the project's `test` verb and the merge queue's checks, which start it.
   `AGENTS.md` and the testing guide say so as one rule, with its reason: a bare `bun test` or
   `node --test` on a test file gets none of what the runner sets up (the throwaway home, the one
-  list of settings, the stand-in `claude`, the tier guard, the temp-root refusal), so it runs
+  list of settings, the stand-in `claude` and `agy`, the tier guard, the temp-root refusal), so it runs
   against the caller's real home and agent dir. Nothing refuses a bare run: it is a rule, not a
   wall, and a test run bare anyway still writes nothing into the real agent dir
   (§app.server-runtime/test-agent-fence). The one exception is a playbook's own `tests/` folder
@@ -248,6 +248,10 @@ The suite has two tiers, told apart by file name alone, so a file's tier can't d
   them through `server/testing/agent-dir.ts`, whose topic-outline settings run the outline's check
   at once after each turn and never call a summarizer model on their own: a summary is a model
   call, and the unit tier starts no program.
+- **No real Antigravity program.** A stand-in `agy` (`scripts/fake-agy.mjs`) sits in the same
+  folder at the head of every test process's `PATH`, ahead of the folders `mise` pins (which can
+  hold the user's real, signed-in `agy`), so no test runs Google's Antigravity program or spends the
+  user's Google plan (§app/antigravity-provider).
 
 ## §app.server-runtime/test-coverage — Every test runs somewhere, on a throwaway home
 
@@ -435,7 +439,7 @@ merge queue:
 - the switches test files read, each named there (browsers, snapshot and golden recording, extra
   output files, debug marks);
 - `XDG_RUNTIME_DIR`, to integration files only;
-- a `PATH` the runner builds: the stand-in `claude`, Node's own folder, the tools `mise` pins, then
+- a `PATH` the runner builds: the stand-in `claude` and `agy`, Node's own folder, the tools `mise` pins, then
   the system folders (on macOS, Homebrew's first).
 
 No name that reads as a credential (a token, secret, key, password or login) is ever passed.

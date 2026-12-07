@@ -391,7 +391,9 @@
       "scripts/test-report.test.ts",
       "scripts/run-tests.integration.test.ts",
       "scripts/run-tests-picked-groups.integration.test.ts",
-      "scripts/runner-copy.test.helper.ts"
+      "scripts/runner-copy.test.helper.ts",
+      "scripts/fake-agy.mjs",
+      "server/antigravity/launch.integration.test.ts"
     ],
     "requires": [
       "§app.server-runtime/choice",

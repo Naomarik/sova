@@ -286,7 +286,11 @@ checkbox on every row.
   under a provider the same request names (another model given with its provider, or a group), else
   the one under the provider of the model the chat itself runs on, else the first in the picker's
   order. So a chat on Z.ai asking for `glm-5.3-flash` ticks Z.ai's and not Ollama Cloud's. The
-  Creative Director's name resolves the same way.
+  Creative Director's name resolves the same way. A bare id never ticks or picks an Antigravity
+  model, even in a chat on Antigravity: only its full ref (`antigravity-cli/<id>`) does, so a
+  design's model, a tick or the Creative Director lands on the user's Google plan only when named
+  so. A bare id only Antigravity offers is refused: "{id} is an Antigravity model here: name it by
+  its full ref, antigravity-cli/{id}, to run a design on it." (§app.antigravity-provider/catalog).
 - **Only providers that can run now.** As the user decided, a provider is left off the card when
   Sova knows it can't run right now: its sign-in has stopped working, its key is refused, it has no key or
   sign-in, or it is Ollama on this computer and that isn't running (checked when the card's list is
@@ -567,7 +571,9 @@ Ollama Cloud models deliver a tool's whole content in one piece at the end, afte
 minutes, but they do stream ordinary reply text. As the user decided: "Stream them through their
 reply". Their pages grow live like every other model's.
 
-A design session on a model marked as not streaming tool content (today Ollama Cloud's and Google's)
+A design session on a model marked as not streaming tool content (today Ollama Cloud's, Google's and
+Antigravity's, `antigravity-cli`, whose program hands a tool call's arguments over whole,
+§app/antigravity-provider)
 writes its page between markers in
 its reply, and that page reaches the tile the same way a tool's does. It still finishes with
 `design_hand_in`. The reply text carrying the page is kept out of what's shown as its transcript.

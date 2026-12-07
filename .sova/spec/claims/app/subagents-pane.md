@@ -443,7 +443,8 @@ and memory is on. Nothing in it changes memory.
   while memory is off), its line count and the view's size against the chat's ("UniiChat · 312
   lines · 96 KB of 128 KB").
 - **States.** Off: "Memory is off, so the model sees the whole chat. These lines are kept for
-  when it's back on." Preparing: "Preparing memory: 120 of 480 messages. Until it's ready the
+  when it's back on." (in a chat on an Antigravity model: "Not in Antigravity chats: memory
+  rewrites what the model is sent, and agy keeps the conversation itself.") Preparing: "Preparing memory: 120 of 480 messages. Until it's ready the
   model sees the chat as usual." Zoomable compaction with no compaction yet: "{n} messages
   summarized so far. Nothing has compacted yet, so the model sees the chat as usual." No messages
   yet: "No messages yet." UniiChat with messages but no lines yet: "No lines yet." A status

@@ -1000,7 +1000,12 @@ en-US separators ("from 0 to 1,000", "at most 8,000 characters").
 
 | Where | Copy |
 |---|---|
-| Empty state (the tab has no switch today, so this line is all it shows; Slim tools, its last switch, is gone: every main chat gets the slim forms, §app.settings-dialog/slim-tools) | No experimental features right now. |
+| Intro | Unfinished features, off until you turn them on. |
+| Antigravity switch (§app.antigravity-provider/switch; the tab's one switch: Slim tools, its earlier switch, is gone and every main chat gets the slim forms, §app.settings-dialog/slim-tools) | Antigravity (Google) |
+| Antigravity hint | Run chats, workers and team members on your Google AI plan through Google's Antigravity program (agy), installed and signed in on this computer. Sova never reads the sign-in. |
+| Antigravity risk line (on its own line under the hint) | Google can suspend Antigravity access for uses its terms forbid. Sova keeps to them as it reads them, which Google hasn't confirmed: agy runs every reply itself and never retries one, and no background job runs on it. |
+| Load failed (banner-error) | **Couldn't read the experimental settings.** Nothing was changed. [Try Again] |
+| Save failed (banner-error at the end of the tab) | **Couldn't save the experimental settings.** {reason}. Your saved choice is unchanged. |
 | Buttons | none in the tab — the dialog footer's Save Changes · Cancel (§design.copy-deck/settings-modes-delegate) |
 
 ## §design.copy-deck/settings-alignment — Settings · Alignment (§app.settings-dialog/alignment)

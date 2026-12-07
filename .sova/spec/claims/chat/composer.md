@@ -412,6 +412,7 @@ one of the rows below: a notice takes the composer's place, Stop included
 | Chat socket dropped, or its chat failed to start for now (until the next `hello`) | enabled | Send `aria-disabled` until the `hello`, Stop until the socket is open | `clock` — "Reconnecting. Your draft is kept." (hidden; shown as the floating note) |
 | New chat whose setup card has a flip made here whose save hasn't settled (before its first message; §chat.context-approval/at-once) | enabled (typing and the draft kept) | Send `aria-disabled` until the server has answered every such save and a read of the card started after the answer has come back, or the save fails or times out (then its items go back as they were); a New item never holds it (§chat.context-approval/held-send) | `clock` — "Saving…" |
 | Model switch pending (§chat/model-menu) | enabled | Send `aria-disabled` until `{type:"model"}` or an error | `clock` — "Switching model…" |
+| A chat on an Antigravity model on this computer while Settings → Experimental's Antigravity (Google) switch is off (§app.antigravity-provider/switch) | enabled | Send `aria-disabled`; the model picker stays usable | `attention` — "Antigravity is off. Turn it on in Settings → Experimental, or pick another model for this chat.", once the chat has messages "Antigravity is off. Turn it on in Settings → Experimental to send in this chat, or start a new chat on another model." |
 | Session is archived (§chat.transcript/instant-open, "An archived chat"; no socket is held) | enabled (typing and the draft kept) | `Unarchive` in place of Send; the model, mode, sandbox and login controls wait | `archive` — "This session is archived. Unarchive it to send." |
 | Server `error` with `code:"busy"` (the session reopens read only) | `disabled` | Send hidden | `attention` — "Read only while this session is open in the TUI." |
 
@@ -571,7 +572,9 @@ it.
   Hide tool calls and Hide thinking are the Commands dialog's rows
   (§app.command-palette/rows), not the flyout's.
   - **Model** is the model panel's first row: the current id in mono with its provider, and a
-    chevron. It's the picker's trigger: `aria-haspopup="true"`, and while a switch is pending it's `aria-busy` with a
+    chevron (in an Antigravity chat with messages, whose model is kept, neither the chevron nor
+    `aria-haspopup`: the row still opens to show the picker's reason, which is also its accessible
+    description through `aria-describedby`, §chat.model-menu/states). It's the picker's trigger: `aria-haspopup="true"`, and while a switch is pending it's `aria-busy` with a
     `.live-dot` before the target id, and `aria-disabled` (§chat/model-menu "Pending"). Choosing applies
     immediately, closes the flyout, and focus returns to the textarea.
   - **Thinking** follows the Model row on the same panel: one `menuitemradio` per level of the **current model's** `thinkingLevels`,

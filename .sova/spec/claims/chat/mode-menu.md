@@ -831,7 +831,10 @@ every chat that offers project modes offers them too, in every project.
 
 The `memory` row is in a chat's minor modes only while that chat's `mode` message carries `memory`
 (its type, and the size Settings gives that type, which a chat whose runtime can run memory sends, §chat.memory/where);
-a chat whose message has none lists the other minor modes and no memory row. It is the last minor
+a chat whose message has none lists the other minor modes and no memory row. Where it is listed in a chat on
+an Antigravity model, the row is shown `aria-disabled`, its description "Not in Antigravity chats:
+memory rewrites what the model is sent, and agy keeps the conversation itself.", with no chevron
+(§app.antigravity-provider/lifetime). It is the last minor
 row, after `vis`, a checkbox like the others: clicking it turns memory on or off and keeps the
 menu open. Its description is the chosen type's row description and, while memory is on, its detail
 line names the type ("UniiChat — by Victor Taelin", "Zoomable compaction — Sova").

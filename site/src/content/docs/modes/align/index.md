@@ -43,7 +43,8 @@ Each alignment has an id (`al_1`, `al_2`…), a title and a one-line summary of 
 - **Rejected** (`x1`, `x2`…): alternatives it turned down, each with why.
 - **Questions** (`q1`, `q2`…): what it needs you to decide. A question has a topic, the ask,
   optional context, optional options lettered a, b, c…, each with a one-line consequence of picking it, and a
-  **recommendation** with its reason.
+  **recommendation** with its reason. A question can name the findings it rests on and the approach
+  steps its answer shapes.
 - **Technical notes** (`t1`, `t2`…): the files, code and technical detail that a plan written for
   someone who doesn't read code leaves out of the other fields.
 
@@ -108,7 +109,9 @@ decided and dropped ones fold to one line with their outcome. **Technical notes*
 the Approach; **Findings** and **Rejected** start folded at the bottom. Past Aligning, a chip shows
 the status. A visual is drawn under its question's context, or the alignment's under the summary,
 and each alignment names its writing style in its header ("Project manager style"; an
-older one may name none).
+older one may name none). A question with links has one quiet line under it that opens to the
+findings and steps it names, each a link to its place on the card; an approach step that waits on
+open questions shows a muted "waits on q2" pill whose popover links to them.
 When the agent decides a request needs no alignment, it shows one line instead:
 "No alignment needed", with why.
 

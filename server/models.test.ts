@@ -1,7 +1,7 @@
 // Run: npx tsx --test server/models.test.ts
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { contextWindow, supportedThinkingLevels, toModelInfo } from "./models";
+import { contextWindow, isOffered, supportedThinkingLevels, toModelInfo } from "./models";
 
 test("non-reasoning models support only off", () => {
   assert.deepEqual(supportedThinkingLevels({ reasoning: false }), ["off"]);
@@ -74,4 +74,24 @@ test("an old Claude Code id is its catalog model's window (a session from before
   const runtime = { getModel: (p: string, id: string) => (p === "claude-code-cli" && id === "claude-opus-5-5" ? { contextWindow: 1_000_000 } : undefined) } as never;
   assert.equal(contextWindow("claude-code-cli/opus[1m]", runtime), 1_000_000);
   assert.equal(contextWindow("claude-code-cli/claude-opus-5-5", runtime), 1_000_000);
+});
+
+test("a provider that reuses Google's sign-in is never listed; Antigravity's own models only while its switch is on", () => {
+  // Hard line: only the unmodified agy program talks to Google, so pi's old google-antigravity / google-gemini-cli
+  // (or a models.json provider or extension under those names) never reach a picker, whatever the switch says.
+  for (const on of [false, true]) {
+    for (const provider of ["google-antigravity", "google-gemini-cli", "Google-Antigravity", " google-gemini-cli "]) {
+      assert.equal(isOffered({ provider, id: "gemini-4-neon" }, () => on), false, `${provider}, switch ${on}`);
+    }
+    assert.equal(isOffered({ provider: "antigravity-cli", id: "gemini-4-neon" }, () => on), on, `antigravity-cli, switch ${on}`);
+    assert.equal(isOffered({ provider: "google", id: "gemini-2.5-pro" }, () => on), true, "an API-key provider is the user's own");
+  }
+});
+
+test("an Antigravity model carries agy's own display name; no other provider's model gains a name here", () => {
+  const favorites = () => false;
+  assert.equal(toModelInfo({ provider: "antigravity-cli", id: "gemini-4-neon", name: "Gemini 4 Neon" }, favorites).name, "Gemini 4 Neon");
+  assert.equal(toModelInfo({ provider: "antigravity-cli", id: "claude-opus-5-5", name: "Claude Opus 5.5" }, favorites).ref, "antigravity-cli/claude-opus-5-5", "the ref is unchanged");
+  assert.ok(!("name" in toModelInfo({ provider: "antigravity-cli", id: "gemini-4-neon", name: "gemini-4-neon" }, favorites)), "a name that is only the id is left out");
+  assert.ok(!("name" in toModelInfo({ provider: "claude-code-cli", id: "claude-opus-5-5", name: "Opus 5.5" }, favorites)));
 });

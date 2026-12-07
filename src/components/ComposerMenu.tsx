@@ -316,10 +316,10 @@ export function ComposerMenu(props: {
       id={paneId(`composer-flyout-${p.r.id}`)}
       tabindex={active() === p.index ? 0 : -1}
       aria-checked={p.r.role !== "menuitem" ? (p.r.checked ? "true" : "false") : undefined}
-      aria-haspopup={p.r.chevron ? "true" : undefined}
+      aria-haspopup={p.r.popup ? "true" : undefined}
       aria-disabled={p.r.disabled ? "true" : undefined}
       aria-busy={p.r.busy ? "true" : undefined}
-      aria-describedby={p.r.describe ? paneId("composer-reason") : undefined}
+      aria-describedby={[p.r.describe ? paneId("composer-reason") : "", p.r.reason ? paneId(`composer-flyout-${p.r.id}-reason`) : ""].filter(Boolean).join(" ") || undefined}
       title={p.r.title}
       onClick={() => {
         setActive(p.index);
@@ -343,6 +343,13 @@ export function ComposerMenu(props: {
       </Show>
       <Show when={p.r.chevron}>
         <Icon name="chevron-right" small />
+      </Show>
+      <Show when={p.r.reason}>
+        {(why) => (
+          <span class="visually-hidden" id={paneId(`composer-flyout-${p.r.id}-reason`)}>
+            {why()}
+          </span>
+        )}
       </Show>
     </div>
   );

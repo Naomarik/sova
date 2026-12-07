@@ -1,5 +1,7 @@
 import { createEffect, createResource, createSignal, For, type JSX, on, onCleanup, onMount, Show } from "solid-js";
-import { getProviderKeys, removeProviderKey, revealProviderKey, saveProviderKey, testProviderKey } from "../lib/api";
+import { getAntigravity, getProviderKeys, removeProviderKey, revealProviderKey, saveProviderKey, testProviderKey } from "../lib/api";
+import { antigravityChip } from "../lib/antigravity-account";
+import type { AntigravityInfo } from "../../shared/antigravity";
 import { loadModels } from "../lib/models";
 import {
   ACCOUNT_TAB_LABELS,
@@ -18,6 +20,7 @@ import {
 } from "../lib/provider-keys";
 import { ACCOUNT_TABS, type AccountTab, accountTabRequest, openSettings } from "../lib/settings-nav";
 import { AccountsSettingsSection } from "./AccountsSettings";
+import { AntigravityAccountSection } from "./AntigravityAccount";
 import { OpenAiAccountSection } from "./OpenAiAccount";
 import { Banner, Chip } from "./ui";
 import { RetryButton, sentence } from "./WorkerSlotRow";
@@ -46,6 +49,19 @@ export function AccountsPanel(props: { claudeCli: () => JSX.Element }) {
   const loaded = () => (info.error ? undefined : info());
   const [tab, setTab] = createSignal<AccountTab>(initialAccountTab(accountTabRequest(), storedTab()));
   createEffect(on(accountTabRequest, (asked) => asked && setTab(asked), { defer: true }));
+  // Antigravity's tab is listed only while Settings → Experimental's switch is on (its section reads it again when open).
+  const [antigravity, setAntigravity] = createSignal<AntigravityInfo | null>(null);
+  void getAntigravity().then(setAntigravity, () => setAntigravity(null));
+  const tabs = () => ACCOUNT_TABS.filter((t) => t !== "antigravity" || antigravity()?.enabled === true);
+  // A stored or asked-for Antigravity tab with the switch off opens on Claude.
+  createEffect(() => {
+    if (tab() === "antigravity" && antigravity() !== null && !antigravity()!.enabled) setTab("claude");
+  });
+  const markOf = (t: AccountTab): { tone: ReturnType<typeof tabMark>["tone"]; words: string } => {
+    if (t !== "antigravity") return tabMark(t, loaded());
+    const c = antigravityChip(antigravity()?.status);
+    return { tone: c.tone === "info" ? undefined : c.tone, words: c.text };
+  };
   const choose = (t: AccountTab) => {
     setTab(t);
     try {
@@ -62,8 +78,9 @@ export function AccountsPanel(props: { claudeCli: () => JSX.Element }) {
   });
   const buttons = new Map<AccountTab, HTMLButtonElement>();
   const step = (delta: number) => {
-    const i = ACCOUNT_TABS.indexOf(tab());
-    const next = ACCOUNT_TABS[(i + delta + ACCOUNT_TABS.length) % ACCOUNT_TABS.length]!;
+    const list = tabs();
+    const i = list.indexOf(tab());
+    const next = list[(i + delta + list.length) % list.length]!;
     choose(next);
     buttons.get(next)?.focus();
   };
@@ -81,9 +98,9 @@ export function AccountsPanel(props: { claudeCli: () => JSX.Element }) {
   return (
     <div class="accounts-panel" data-testid="accounts-panel">
       <div class="tabs accounts-tabs" role="tablist" aria-label="Providers">
-        <For each={ACCOUNT_TABS}>
+        <For each={tabs()}>
           {(t) => {
-            const mark = () => tabMark(t, loaded());
+            const mark = () => markOf(t);
             return (
               <button
                 type="button"
@@ -130,6 +147,9 @@ export function AccountsPanel(props: { claudeCli: () => JSX.Element }) {
           <div class="accounts-tab-panel" hidden={tab() !== "openai"}>
             <OpenAiAccountSection />
           </div>
+        </Show>
+        <Show when={tab() === "antigravity" && antigravity()?.enabled}>
+          <AntigravityAccountSection onInfo={setAntigravity} />
         </Show>
         <Show when={tab() === "openai" && rowOf("openai")}>
           {(row) => <KeyRow row={row()} info={loaded()!} onRow={onRow} title="OpenAI API key" lead="Pay-as-you-go: billed per token by OpenAI, apart from your ChatGPT subscription." />}

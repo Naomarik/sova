@@ -7,6 +7,8 @@ import { readFavorites } from "./model-favorites";
 import { agentRoot } from "./state-root";
 import type { BranchContext } from "./harness/pi/usage";
 import { canonicalClaudeId, claudeModel, claudeOffer } from "../pi-config/extensions/claude-code/catalog.ts";
+import { ANTIGRAVITY_PROVIDER, isRetiredGoogleProvider } from "../shared/antigravity";
+import { antigravityOn } from "./web-settings";
 
 /** pi's cached remote catalogs (READ-ONLY): {[provider]: {models: [{id, contextWindow}]}}. */
 const MODELS_STORE_FILE = join(agentRoot(), "models-store.json");
@@ -31,8 +33,15 @@ export function forgetModelCaches(): void {
   providerCache.clear();
 }
 
-/** A Claude model Claude Code no longer offers: old chats still open on it, new choices can't pick it. */
-function isOffered(m: { provider: string; id: string }): boolean {
+/**
+ * Whether a model is listed for new choices. Never a provider that reuses Antigravity's or the Gemini CLI's sign-in
+ * to call Google directly (shared/antigravity.ts RETIRED_GOOGLE_PROVIDERS); Antigravity's own models only while
+ * Settings → Experimental's switch is on; and a Claude model Claude Code no longer offers: old chats still open
+ * on it, new choices can't pick it.
+ */
+export function isOffered(m: { provider: string; id: string }, antigravity: () => boolean = antigravityOn): boolean {
+  if (isRetiredGoogleProvider(m.provider)) return false;
+  if (m.provider === ANTIGRAVITY_PROVIDER) return antigravity();
   if (m.provider !== CLAUDE_CODE_PROVIDER || !claudeModel(m.id)) return true;
   return claudeOffer().some((o) => o.id === claudeModel(m.id)!.id);
 }
@@ -122,7 +131,7 @@ export async function listModels(): Promise<ModelInfo[]> {
   const runtime = await getModelRuntime();
   const models = await runtime.getAvailable();
   return models
-    .filter(isOffered)
+    .filter((m) => isOffered(m))
     // Claude Code's models are offered like any other (§app.claude-code-provider/always-on): the
     // claude-code extension registers them into the shared ModelRuntime at startup.
     // The window comes from the same cached resolver ContextInfo.window uses, so a model's window
@@ -139,7 +148,7 @@ export async function listModels(): Promise<ModelInfo[]> {
 export async function listRegistryModels(): Promise<ModelInfo[]> {
   const favorites = readFavorites();
   const runtime = await getModelRuntime();
-  return (await runtime.getAvailable()).filter(isOffered).map((m) => toModelInfo(m, favorites, contextWindow(`${m.provider}/${m.id}`, runtime)));
+  return (await runtime.getAvailable()).filter((m) => isOffered(m)).map((m) => toModelInfo(m, favorites, contextWindow(`${m.provider}/${m.id}`, runtime)));
 }
 
 /** Provider id the claude-code extension registers under (provider/index.ts CLAUDE_PROVIDER_ID). */
@@ -158,7 +167,7 @@ export async function claudeCodeModelCount(): Promise<number> {
  * models.json provider may omit it, and absent means unknown, not text-only.
  */
 export function toModelInfo(
-  m: { provider: string; id: string; reasoning?: boolean; thinkingLevelMap?: Record<string, string | null>; input?: ("text" | "image")[] },
+  m: { provider: string; id: string; name?: unknown; reasoning?: boolean; thinkingLevelMap?: Record<string, string | null>; input?: ("text" | "image")[] },
   /** The command-palette's favorites (`readFavorites` in model-favorites.ts). */
   isFavorite: (provider: string, id: string) => boolean,
   /** Tokens, from the cached resolver; null/undefined when neither source knows the model. */
@@ -174,6 +183,8 @@ export function toModelInfo(
   };
   if (Array.isArray(m.input)) info.input = m.input;
   if (typeof window === "number" && window > 0) info.contextWindow = window;
+  // Antigravity's models by agy's own names (§app.antigravity-provider/catalog); the ref stays agy's id.
+  if (m.provider === ANTIGRAVITY_PROVIDER && typeof m.name === "string" && m.name.trim() && m.name.trim() !== m.id) info.name = m.name.trim();
   return info;
 }
 

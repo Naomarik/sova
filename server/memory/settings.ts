@@ -3,6 +3,7 @@
 // Overseer's: no chat has a size of its own) and the memory type new chats start from. Only Sova reads
 // it: the engine is the server's. A missing or malformed file reads as the defaults; a slot that doesn't
 // parse takes its default alone. Written atomically.
+import { backgroundJobRefusal, forBackgroundJobs } from "../../shared/antigravity";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { CLAUDE_EFFORTS, DELEGATE_BACKENDS, parseChoice, PI_EFFORTS, statCachedReader, writeJsonAtomic } from "../../pi-config/extensions/mode/delegate.ts";
@@ -209,12 +210,15 @@ export async function putMemorySettings(body: unknown, sources: DelegateSources,
   const parsed = parseMemorySettings(body);
   if ("error" in parsed) return parsed;
   const stored = loadMemorySettings(file);
+  const refused =
+    backgroundJobRefusal(parsed.summarizer.primary, "Memory summarizer primary") ?? backgroundJobRefusal(parsed.summarizer.fallback, "Memory summarizer fallback");
+  if (refused) return { error: refused };
   const verdict = verifySlots(
     [
       { label: "Memory summarizer primary", choice: parsed.summarizer.primary, stored: stored.summarizer.primary },
       { label: "Memory summarizer fallback", choice: parsed.summarizer.fallback, stored: stored.summarizer.fallback },
     ],
-    await delegateOptions(sources),
+    forBackgroundJobs(await delegateOptions(sources)),
     "memory summaries",
   );
   if ("error" in verdict) return verdict;

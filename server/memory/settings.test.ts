@@ -120,6 +120,14 @@ describe("the routes", () => {
     assert.equal(settings.loadMemorySettings().sizes?.uniichat, 256, "a PUT without sizes keeps them");
     assert.equal((await req("PUT", "/api/settings/memory", { ...body, sizes: { zoomable: 4 } })).status, 400, "under 8 KB");
     assert.equal((await req("PUT", "/api/settings/memory", { version: 1 })).status, 400);
+    // No background job on an Antigravity model (agy is never asked for a bare one-off answer), in either slot.
+    const agy: WorkerChoice = { backend: "pi", model: "antigravity-cli/gemini-4-neon", effort: "low" };
+    for (const summarizer of [{ primary: agy, fallback: haiku }, { primary: glm, fallback: agy }]) {
+      const refused = await req("PUT", "/api/settings/memory", { version: 1, summarizer });
+      assert.equal(refused.status, 400, JSON.stringify(summarizer));
+      assert.match((await refused.json()).error, /Antigravity models don't take background jobs/);
+    }
+    assert.deepEqual(settings.loadMemorySettings().summarizer, { primary: glm, fallback: haiku }, "a refused save changes nothing");
     assert.equal((await app.request("/api/settings/memory", { method: "PUT", body: "nope" })).status, 400);
   });
 
@@ -171,6 +179,17 @@ describe("the routes", () => {
     assert.ok(!("error" in out), JSON.stringify(out));
     assert.equal(readOverseerSettings().proactivity, "off");
     assert.deepEqual(readOverseerSettings().memory, { on: false, type: "zoomable", size: 32 });
+  });
+
+  test("the Overseer's settings refuse an Antigravity model and keep the one saved (the Overseer never runs on agy)", async () => {
+    const { readOverseerSettings } = await import("../overseer-store");
+    const { saveOverseerSettings } = await import("../overseer");
+    const before = readOverseerSettings().model;
+    for (const model of ["antigravity-cli/gemini-4-neon", " antigravity-cli/claude-sonnet-5-5 "]) {
+      const out = await saveOverseerSettings({ ...readOverseerSettings(), model });
+      assert.ok("error" in out && /doesn't run on Antigravity models/.test(out.error), `${model}: ${JSON.stringify(out)}`);
+    }
+    assert.equal(readOverseerSettings().model, before);
   });
 
   test("the outline and open: 400 on a bad path or id/n, 404 when it isn't a session", async () => {

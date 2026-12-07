@@ -1,7 +1,17 @@
 import { createEffect, createMemo, createResource, createSignal, For, on, onCleanup, onMount, Show } from "solid-js";
 import type { ThemeInfo } from "../../shared/protocol";
 import type { ThemeBase } from "../../shared/theme";
-import { getClaudeCliStatus, getModelCheck, getProviderLimits, getThemes, runModelCheck } from "../lib/api";
+import { getClaudeCliStatus, getModelCheck, getProviderLimits, getThemes, getWebSettings, runModelCheck } from "../lib/api";
+import {
+  ANTIGRAVITY_HINT,
+  ANTIGRAVITY_RISK,
+  antigravityDraft,
+  EXPERIMENTAL_DEFAULTS,
+  experimentalSaveError,
+  experimentalSaving,
+  setAntigravityDraft,
+  setExperimentalSaved,
+} from "../lib/experimental-draft";
 import { clockTime, tildePath } from "../lib/format";
 import {
   CLAUDE_CODE_PROVIDER,
@@ -430,12 +440,53 @@ function ClaudeCliStatusLine() {
 }
 
 /**
- * Experimental: unfinished features. None right now, so the tab says only that (Slim tools, its last setting,
- * retired: every main chat Sova hosts gets the slim tools). The next experiment brings back its switch,
- * staged and saved like every server-backed form.
+ * Experimental: unfinished features. Today one, Antigravity (Google), off by default, with its risk under it
+ * (shared/antigravity.ts). Slim tools, the earlier setting, is retired: every main chat Sova hosts gets the slim tools.
+ * Staged and saved by the dialog's footer like every server-backed form (experimental-draft.ts).
  */
 function ExperimentalPanel() {
-  return <p class="settings-intro">No experimental features right now.</p>;
+  const [settings, { refetch }] = createResource(async () => ({ ...EXPERIMENTAL_DEFAULTS, ...(await getWebSettings()).experimental }));
+  createEffect(() => {
+    const s = settings.error ? undefined : settings();
+    if (s) setExperimentalSaved(s);
+  });
+  return (
+    <>
+      <p class="settings-intro">Unfinished features, off until you turn them on.</p>
+      <Show when={settings.error}>
+        <Banner
+          tone="error"
+          title="Couldn't read the experimental settings."
+          body="Nothing was changed."
+          action={
+            <button type="button" class="button button-sm" onClick={() => void refetch()}>
+              Try Again
+            </button>
+          }
+        />
+      </Show>
+      <Show when={antigravityDraft() !== null}>
+        <Toggle
+          switch
+          class="settings-field"
+          label="Antigravity (Google)"
+          hint={
+            <>
+              {ANTIGRAVITY_HINT}
+              <br />
+              {ANTIGRAVITY_RISK}
+            </>
+          }
+          checked={antigravityDraft() === true}
+          disabled={experimentalSaving()}
+          onChange={(on) => setAntigravityDraft(on)}
+        />
+      </Show>
+      <Show when={experimentalSaveError()}>
+        {(e) => <Banner tone="error" title="Couldn't save the experimental settings." body={`${e().message}. Your saved choice is unchanged.`} />}
+      </Show>
+    </>
+  );
 }
 
 /**

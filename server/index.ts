@@ -47,6 +47,7 @@ import { noteStallHead, noteStallShutdown, stallGauge } from "./stall-recorder";
 import { cappedWebSocket } from "./runtime-quirks";
 import { decodeWorkers, teamDuties, invalidateUsageMemo, recordUsage, usageRefreshBusy } from "./insights";
 import { startUsagePoller } from "./usage-poll";
+import { startAntigravityUsagePoller } from "./antigravity/status";
 import { usageHistory } from "./usage-history";
 import { readCache } from "../pi-config/extensions/usage-status/fetch.ts";
 import { startSharedUsageHelper, stopSharedUsageHelper } from "./usage-helper/client";
@@ -491,6 +492,8 @@ configureReadiness({
 void warmChatRuntime();
 
 // Keeps the shared usage cache fresh without an open TUI (SOVA_USAGE_POLL=off switches it off).
+// Antigravity's plan usage, from agy's own usage command, about every 20 minutes while its switch is on (never otherwise).
+const stopAntigravityUsage = startAntigravityUsagePoller();
 const usagePoller = startUsagePoller({ busy: usageRefreshBusy, onFetched: invalidateUsageMemo, onCache: recordUsage });
 // The usage history also takes the cache as it is at start: a reading taken while this server was
 // down still counts (§app.insights/usage-burn).
@@ -524,6 +527,7 @@ async function shutdown() {
   // (§app.chat-processes/survives-restart). Each chat process is told goodbye and let go of, never stopped.
   detachChatHost();
   usagePoller.stop();
+  stopAntigravityUsage();
   // A cleanup pass already running finishes (bounded); none starts.
   await Promise.race([tourSweep.stop(), new Promise((r) => setTimeout(r, 5_000))]);
   // A plateau's held-back last reading is written, so the next start knows how long it lasted.

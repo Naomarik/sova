@@ -4,6 +4,7 @@ import { liveDelegateOptions } from "../lib/claude-catalog";
 import { getDelegateSettings, getOverseerAutonomy, getOverseerNotes, getOverseerSettings } from "../lib/api";
 import { tildePath } from "../lib/format";
 import { loadModelPolicy, usableModels } from "../lib/model-policy";
+import { modelCapabilities } from "../../shared/antigravity";
 import { loadModels, modelList, thinkingLevelsFor } from "../lib/models";
 import { PROACTIVITY, PROACTIVITY_HINT, PROACTIVITY_LABEL } from "../lib/overseer";
 import {
@@ -160,7 +161,7 @@ export function OverseerSettingsSection() {
   /** Models grouped by provider, as the picker lists them. The saved model stays listed even if the
       policy has since turned it off, so the select never silently shows another one. */
   const groups = createMemo(() => {
-    const list = usableModels(modelList() ?? []);
+    const list = usableModels(modelList() ?? []).filter((m) => modelCapabilities(m.ref).overseer);
     const byProvider = new Map<string, string[]>();
     for (const m of list) byProvider.set(m.provider, [...(byProvider.get(m.provider) ?? []), m.ref]);
     return [...byProvider.entries()].sort((a, b) => a[0].localeCompare(b[0]));

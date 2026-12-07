@@ -1,6 +1,7 @@
 import { createEffect, createMemo, createSignal, For, on, Show, type Accessor } from "solid-js";
 import type { ChatMemoryChoice, ChatProjectModes, ChatServerMessage, MemoryType, ModeApplies, ModeInfo, ProjectMinorInfo, ProjectModeApprovalNeeded } from "../../shared/protocol";
 import { memoryRowText, sameMemoryChoice } from "../lib/memory-ui";
+import { ANTIGRAVITY_MEMORY_REASON, modelCapabilities } from "../../shared/antigravity";
 import { focusPanel, MemoryTypePanel, panelKeys } from "./MemoryTypePanel";
 import { ApiError, fetchProfiles, getChatMode, getMode, pickProfile, postMode, saveCurrentProfile, switchProfile, updateProfileFromChat } from "../lib/api";
 import type { ChatProfileState } from "../../shared/protocol";
@@ -228,6 +229,8 @@ export function ModeMenu(props: { control: ModeControl }) {
   );
   const projectOn = () => current()?.projectModes ?? [];
   const projectInfo = (id: string) => projectMinors().find((m) => m.id === id);
+  /** This chat's model takes no memory (an Antigravity chat): its row is off, with the reason. */
+  const memoryOff = () => !modelCapabilities(props.control.model?.()).memory;
   const items = createMemo<Item[]>(() => {
     const i = info();
     if (!i) return [PROFILE];
@@ -243,9 +246,12 @@ export function ModeMenu(props: { control: ModeControl }) {
         m.id === "spec"
           ? [{ kind: "check" as const, ...m }, CONFIGURE_SPEC]
           : m.id === "memory"
-            ? // Only where this chat's mode message carries a memory choice: its runtime can run memory.
+            ? // Only where this chat's mode message carries a memory choice: its runtime can run memory. A chat on a
+              // model that takes no memory (Antigravity, shared/antigravity.ts) shows the row off, with its reason, and no gear.
               memChoice()
-              ? [{ kind: "check" as const, ...m }, MEMORY_TYPE]
+              ? memoryOff()
+                ? [{ kind: "check" as const, ...m }]
+                : [{ kind: "check" as const, ...m }, MEMORY_TYPE]
               : []
             : [{ kind: "check" as const, ...m }],
       ),
@@ -442,6 +448,7 @@ export function ModeMenu(props: { control: ModeControl }) {
     }
     const c = current();
     if (!c || busy()) return;
+    if (it.id === "memory" && memoryOff()) return;
     if (it.kind === "project") {
       const m = projectInfo(it.id);
       const on = checked(it);
@@ -739,7 +746,7 @@ export function ModeMenu(props: { control: ModeControl }) {
       id={itemId(p.it)}
       tabindex={active() === p.index ? 0 : -1}
       aria-checked={checked(p.it) ? "true" : "false"}
-      aria-disabled={busy() || projectState(p.it)?.canToggle === false ? "true" : undefined}
+      aria-disabled={busy() || projectState(p.it)?.canToggle === false || (p.it.id === "memory" && memoryOff()) ? "true" : undefined}
       aria-haspopup={projectState(p.it)?.kind === "approval" ? "true" : undefined}
       data-project-state={projectState(p.it)?.kind}
       onClick={() => {
@@ -759,8 +766,8 @@ export function ModeMenu(props: { control: ModeControl }) {
       <span class="popover-item-text">
         <span class="popover-item-label">{p.it.label ?? p.it.id}</span>
         <Show
-          when={p.it.id === "memory"}
-          fallback={<span class="popover-item-desc">{p.it.id === "delegate" && canSaveCurrent() ? `Profile: ${shownProfile()}` : p.it.description}</span>}
+          when={p.it.id === "memory" && !memoryOff()}
+          fallback={<span class="popover-item-desc">{p.it.id === "memory" ? ANTIGRAVITY_MEMORY_REASON : p.it.id === "delegate" && canSaveCurrent() ? `Profile: ${shownProfile()}` : p.it.description}</span>}
         >
           <span class="popover-item-desc">{memoryRowText(info()?.memory?.types, memChoice() ?? undefined, checked(p.it)).description}</span>
           <Show when={memoryRowText(info()?.memory?.types, memChoice() ?? undefined, checked(p.it)).detail}>

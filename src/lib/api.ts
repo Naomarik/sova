@@ -1,3 +1,4 @@
+import type { AntigravityInfo } from "../../shared/antigravity";
 import type { ChatsFolderInfo, ChatsFolderMove, ChatsFolderPreview } from "../../shared/chats-folder";
 import type { AssistantInfo, AssistantOlder, AssistantView, PricedPick, VersionSummaryRow } from "../../shared/project-assistant";
 import type { OrgClaudeLogin, ProjectClaudeLogin } from "../../shared/projects";
@@ -621,6 +622,10 @@ export const getThemes = () => request<ThemeList>("/api/themes");
 export const getWebSettings = () => request<WebSettings>("/api/settings");
 
 /** Save part of Sova's own settings; the server keeps every key the body doesn't name. */
+/** Settings → Accounts → Antigravity: what agy last answered about itself, and its plan usage (server/antigravity/status.ts). */
+export const getAntigravity = () => request<AntigravityInfo>("/api/settings/accounts/antigravity", { cache: "no-store" });
+/** Check Again: start agy and ask it now (no model call), then read its usage. */
+export const checkAntigravity = () => request<AntigravityInfo>("/api/settings/accounts/antigravity/check", { method: "POST" });
 export const putWebSettings = (settings: Partial<WebSettings>) =>
   request<WebSettings>("/api/settings", { method: "PUT", body: JSON.stringify(settings) });
 

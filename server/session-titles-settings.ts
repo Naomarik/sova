@@ -6,6 +6,7 @@ import type { SessionTitleSettings, SessionTitleSettingsInfo, WorkerChoice } fro
 import { problemOf } from "../shared/form-rules";
 import { TITLE_RULES } from "../shared/session-title-limits";
 import { stateRoot } from "./state-root";
+import { backgroundJobRefusal } from "../shared/antigravity";
 
 // Settings → Summaries → Session titles (§app.settings-dialog/summaries, §app.session-list/auto-titles):
 // `<stateRoot>/session-titles-settings.json`, Sova's own file — nothing outside Sova reads it, and
@@ -46,12 +47,16 @@ export function parseSessionTitleSettings(value: unknown): SessionTitleSettings 
   if (bad) return { error: bad };
   const primary = parseChoice(value.primary);
   if ("error" in primary) return { error: `primary: ${primary.error}` };
+  const primaryRefused = backgroundJobRefusal(primary, "Primary");
+  if (primaryRefused) return { error: primaryRefused };
   if (!("fallback" in value)) return { error: "fallback is required (null for none)" };
   let fallback: WorkerChoice | null = null;
   if (value.fallback !== null) {
     const parsed = parseChoice(value.fallback);
     if ("error" in parsed) return { error: `fallback: ${parsed.error} (or null for none)` };
     if (sameChoice(parsed, primary)) return { error: "The fallback is the same as the primary. Choose another model, or no fallback." };
+    const fallbackRefused = backgroundJobRefusal(parsed, "Fallback");
+    if (fallbackRefused) return { error: fallbackRefused };
     fallback = parsed;
   }
   return { version: 1, enabled: value.enabled, intervalMinutes: value.intervalMinutes as number, quietMinutes: value.quietMinutes as number, primary, fallback };

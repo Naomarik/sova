@@ -1,4 +1,5 @@
 import { CREATE_SETTINGS_TOOL, createSettingsTool } from "./create-settings-tool";
+import { ANTIGRAVITY_COMPACT_REFUSAL, ANTIGRAVITY_REWIND_REASON, modelCapabilities } from "../shared/antigravity";
 import { randomUUID } from "node:crypto";
 import { closeSync, existsSync, openSync, readFileSync, readSync } from "node:fs";
 import { homedir } from "node:os";
@@ -4350,6 +4351,11 @@ class ChatSession {
    * pane by the hello that describes the branch before it.
    */
   private async compact(client: ChatClient, id: string, instructions: string | undefined): Promise<void> {
+    // A chat whose model is never compacted (an Antigravity chat: agy keeps the conversation, shared/antigravity.ts).
+    if (!modelCapabilities(this.harness.model()?.ref).compact) {
+      client.send({ type: "compact_refused", id, reason: "cancelled", message: ANTIGRAVITY_COMPACT_REFUSAL });
+      return;
+    }
     const memory = this.memoryAvailable() ? this.memory.choice() : undefined;
     if (memory?.on && memory.type === "uniichat") {
       client.send({ type: "compact_refused", id, reason: "cancelled", message: MEMORY_COMPACTION_REFUSAL });
@@ -4397,6 +4403,11 @@ class ChatSession {
    * session_tree too), with the workers snapshot between them. Only the requester gets the text back.
    */
   private async rewind(client: ChatClient, id: string, entryId: string): Promise<void> {
+    // A chat whose model can't go back in its conversation (Antigravity): refused before anything is written.
+    if (!modelCapabilities(this.harness.model()?.ref).editFrom) {
+      client.send({ type: "rewind_refused", id, entryId, reason: "internal", message: ANTIGRAVITY_REWIND_REASON });
+      return;
+    }
     const outcome = await this.harness.rewindTo(entryId, {
       guard: () => {
         assertNotLive(this.path);
@@ -4431,6 +4442,7 @@ class ChatSession {
   private async regenerate(client: ChatClient, id: string, entryId: string): Promise<void> {
     const refuse = (reason: RegenerateRefusal, message: string) =>
       client.send({ type: "regenerate_refused", id, entryId, reason, message });
+    if (!modelCapabilities(this.harness.model()?.ref).editFrom) return refuse("internal", ANTIGRAVITY_REWIND_REASON);
     const target = resolveRegenerate(this.harness.branch(), entryId);
     if (!target.ok) return refuse(target.reason, target.message);
     try {

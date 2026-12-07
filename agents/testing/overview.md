@@ -172,6 +172,12 @@ environment every runner starts in, and the hermetic dev server.
   model on its own. A bare link left topic-outline's 3 s debounce, so a file still running 3 s after
   a turn spawned `claude` (a tier-guard failure only on slow runs). `server/outline-no-claude.test.ts`
   proves both.
+- **No real Antigravity.** The same folder holds a stand-in `agy` (`scripts/fake-agy.mjs`, agy 1.5.21–1.5.25's
+  ACP as measured on the real program; its header lists the prompt directives that drive it: a tool
+  call, a built-in attempt, a crash mid-turn, a slow or limited turn). mise's tool paths, which every
+  test's PATH carries, hold the user's real, signed-in `agy`: a test that found it would spend the
+  user's Google plan. `FAKE_AGY_RECORD=<file>` logs each run's argv, environment names (never values)
+  and every request, so a test reads what Google's program would have been sent.
 
 ### Passes already proven aren't run again (§app.server-runtime/test-reuse)
 

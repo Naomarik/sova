@@ -17,7 +17,7 @@ const DRAWER = "(max-width: 1279px)";
  * now, oldest first, each opening onto the two lines under it down to the original messages, and
  * each jumping to its first message in the transcript. Read-only.
  */
-export function MemoryOutlineSection(props: { path: string; now: number; onClose?: () => void }) {
+export function MemoryOutlineSection(props: { path: string; now: number; onClose?: () => void; /** The chat's model, for why memory is off. */ model?: string | null }) {
   const path = createMemo(() => props.path);
   const [open, setOpen] = createSignal(false);
   const [outline, { refetch }] = createResource(path, async (p): Promise<MemoryOutline | null> => {
@@ -74,7 +74,7 @@ export function MemoryOutlineSection(props: { path: string; now: number; onClose
               <Show when={o().status.state !== "off" && o().status.problem}>
                 {(p) => <Banner tone="warn" title="Memory can't write summaries right now." body={p()} />}
               </Show>
-              <Show when={outlineNote(o())}>{(note) => <p class="list-meta memory-outline-note">{note()}</p>}</Show>
+              <Show when={outlineNote(o(), props.model)}>{(note) => <p class="list-meta memory-outline-note">{note()}</p>}</Show>
               <Show when={o().lines.length > 0}>
                 <ul class="memory-lines" aria-label="Memory lines, oldest first">
                   <For each={o().lines}>{(line) => <LineRow line={line} path={props.path} now={props.now} onJump={jump} />}</For>

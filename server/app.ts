@@ -1,6 +1,7 @@
 // The server's Hono app and its routes (buildApp), with nothing started: no listener, no
 // usage-helper child, no timers or loops. server/index.ts builds it, listens and boots everything
 // else; tests build it to drive routes through app.request() (no socket).
+import { modelCapabilities } from "../shared/antigravity";
 import { createNewChatFile } from "./chat-homes/place";
 import { registerJobRoutes } from "./background-jobs-routes";
 import { chatHostHealth } from "./chat-host";
@@ -137,6 +138,7 @@ import { alignSettingsInfo, saveAlignSettingsBody } from "./align-settings";
 import { readSummarizerSettings, writeSummarizerSettings } from "./topic-outline-settings";
 import { setBranchBulletWriter, summaryLineWriter } from "./merge-queue/branch-summaries";
 import { claudeCliStatus } from "./claude-status";
+import { antigravityInfoChecked, antigravitySwitched, checkAntigravity } from "./antigravity/status";
 import { AutoTitleSweep, autoTitlePaths, nameSession, shortenPicks, traceToFile, type NameDeps } from "./session-autotitle";
 import { setSummaryWriter, summaryFromChain } from "./version-summaries";
 import { parseSessionTitleSettings, readSessionTitleSettings, sessionTitleSettingsInfo, writeSessionTitleSettings } from "./session-titles-settings";
@@ -806,6 +808,7 @@ export function buildApp(deps: AppDeps) {
   async function titleModelProblem(choice: WorkerChoice): Promise<string | null> {
     const denied = modelDenial(readModelPolicy(), choice.backend === "pi" ? choice.model : `claude-code/${choice.model}`);
     if (denied) return "turned off in Settings → Models";
+    if (choice.backend === "pi" && !modelCapabilities(choice.model).backgroundJobs) return "Antigravity models don't take background jobs";
     if (choice.backend === "pi") {
       const slash = choice.model.indexOf("/");
       try {
@@ -1299,10 +1302,19 @@ export function buildApp(deps: AppDeps) {
     } catch {
       return c.json({ error: "Expected JSON body { experimental?: { ... }, alignment?: { ... } }" }, 400);
     }
+    const wasAntigravity = readWebSettings().experimental.antigravity;
     const result = writeWebSettings(body);
     if ("error" in result) return c.json({ error: result.error }, 400);
+    // Antigravity (Google) turned on asks agy at once (and lists its models); turned off drops them from every list.
+    if (result.experimental.antigravity !== wasAntigravity) void antigravitySwitched(result.experimental.antigravity);
     return c.json(result);
   });
+
+  // Settings → Accounts → Antigravity (server/antigravity/status.ts): what agy answers about itself and the plan's
+  // usage limits from agy's own usage command. GET gives the last answers (asking agy once, when the switch is on and
+  // it was never asked); POST check is Check Again. Nothing is asked while the switch is off.
+  app.get("/api/settings/accounts/antigravity", async (c) => c.json(await antigravityInfoChecked()));
+  app.post("/api/settings/accounts/antigravity/check", async (c) => c.json(await checkAntigravity()));
 
   // The align mode's writing style and Visuals (mode-align.json, server/align-settings.ts): Settings →
   // Alignment's other half. The file is the mode extension's; the style reaches open chats at their

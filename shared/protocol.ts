@@ -1178,12 +1178,16 @@ export interface StorageWebSettings {
   autoCompress: boolean;
 }
 
-/** Settings → Experimental's switches, each a boolean, off unless stored `true`. None today (the tab says so).
-    Adversarial review moved to `alignment.review`, the Claude Code provider is always on, Sova always runs chat
-    modes and every main chat it hosts gets the slim tools: an old file's `claudeCodeProvider`, `adversarialReview`,
-    `sovaModes` and `slimTools` are ignored here. A new switch is a key here and in server/web-settings.ts
-    EXPERIMENTAL_KEYS. */
-export type ExperimentalSettings = Record<never, boolean>;
+/** Settings → Experimental's switches, each a boolean, off unless stored `true`. Adversarial review moved to
+    `alignment.review`, the Claude Code provider is always on, Sova always runs chat modes and every main chat it hosts
+    gets the slim tools: an old file's `claudeCodeProvider`, `adversarialReview`, `sovaModes` and `slimTools` are
+    ignored here. A new switch is a key here and in server/web-settings.ts EXPERIMENTAL_KEYS. */
+export interface ExperimentalSettings {
+  /** Antigravity (Google): chats, workers and team members may run on the models of Google's own `agy` program
+      (provider `antigravity-cli`, shared/antigravity.ts). Off by default; off, no Antigravity model is listed and
+      agy is never started. */
+  antigravity: boolean;
+}
 
 /** Settings → Alignment's switch stored in Sova's settings. */
 export interface AlignmentWebSettings {
@@ -1493,6 +1497,9 @@ export interface ModelInfo {
       independent of any session, so two models can be compared by it;
       ContextInfo.window cannot, because it describes one session's current model. */
   contextWindow?: number;
+  /** The provider's own display name for it, when that says more than its id: today only Antigravity's models, by
+      the names agy reports ("Gemini 4 Neon"). Absent everywhere else (Claude Code's names come from its catalog). */
+  name?: string;
 }
 
 // GET  /api/settings/models/check -> ModelCheckStatus (Settings → Models' line under Ollama Cloud)

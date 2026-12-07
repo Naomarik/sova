@@ -1,4 +1,6 @@
 import { archivedDropToast, archivedProjectOf, unarchivedProjectOf } from "../lib/drag-archive";
+import { ANTIGRAVITY_COMPACT_REFUSAL, ANTIGRAVITY_REWIND_REASON, ANTIGRAVITY_SWITCH_REASON, ANTIGRAVITY_SWITCHED_OFF, ANTIGRAVITY_SWITCHED_OFF_KEPT, canSwitchModel, isAntigravityRef, modelCapabilities, modelLocked } from "../../shared/antigravity";
+import { antigravityEnabled } from "../lib/antigravity-switch";
 import { archiveSession } from "../lib/session-actions";
 import { createPressTracker, notePress, refocusAfterSend, type SendPress } from "../lib/input-mode";
 import { batch, createEffect, createMemo, createResource, createSignal, For, Match, on, onCleanup, Show, Switch, untrack, type JSX } from "solid-js";
@@ -1734,7 +1736,8 @@ export function ChatView(props: {
     ];
     return known.find((k) => k === reason) ?? "internal";
   };
-  const rewindBlocked = (): "streaming" | "compacting" | null => (compacting() ? "compacting" : live.running ? "streaming" : null);
+  const rewindBlocked = (): "streaming" | "compacting" | "not-offered" | null =>
+    !modelCapabilities(model()).editFrom ? "not-offered" : compacting() ? "compacting" : live.running ? "streaming" : null;
   const rewind = async (entryId: string): Promise<RewindResult> => {
     // The server refuses these too; answering here saves the round trip. Never auto-abort.
     const block = rewindBlocked();
@@ -1744,6 +1747,10 @@ export function ChatView(props: {
     };
     if (block === "streaming") return refuse(block, "Stop the turn first, then rewind.");
     if (block === "compacting") return refuse(block, "Wait for compaction to finish, then rewind.");
+    if (block === "not-offered") {
+      announce(ANTIGRAVITY_REWIND_REASON);
+      return { ok: false, reason: "internal", message: ANTIGRAVITY_REWIND_REASON };
+    }
     const result = await ask("rewind", { type: "rewind", entryId });
     return result.ok ? { ok: true, text: result.text ?? "" } : { ok: false, reason: asRewindRefusal(result.reason), message: result.message };
   };
@@ -1856,7 +1863,7 @@ export function ChatView(props: {
   const chatActions: ReplyPlace = {
     builtIns: [{ id: "sova.message-actions", items(strip) {
       // Sharing off on the session's host (§mesh.public/sharing-off): no Share on a message.
-      return actionsFor(strip.role, { copyable: copyable(strip) }).filter((kind) => kind !== "share" || !sharingOffHere(hostOf(props.path))).map((kind): MessageActionItem => {
+      return actionsFor(strip.role, { copyable: copyable(strip), caps: modelCapabilities(model()) }).filter((kind) => kind !== "share" || !sharingOffHere(hostOf(props.path))).map((kind): MessageActionItem => {
         switch (kind) {
           case "copy":
             return { kind, reason: null, run: async () => void (await copyText(strip.text, COPIED)) };
@@ -1983,6 +1990,8 @@ export function ChatView(props: {
     if (el) el.scrollIntoView({ block: "center", behavior: "smooth" });
     else toast("That card isn't in the transcript on screen.");
   };
+  /** The chat has a conversation: a message or reply on screen, or one under way. */
+  const started = () => live.entries.length > 0 || !!items()?.some((it) => it.kind === "user" || it.kind === "assistant-text");
   const blocked = (): ComposerReason | null => {
     if (hostGate()) return { icon: "attention", text: "This page can't send to that host." };
     if (archivedPane()) return { icon: "archive", text: "This session is archived. Unarchive it to send." };
@@ -2005,8 +2014,14 @@ export function ChatView(props: {
     // Any compaction: this chat's /compact (asked, or already running), pi's automatic one, or an
     // extension's. The server would hold a send meanwhile; saying so is better than a queue row.
     if (compacting() || pending().compact > 0) return { icon: "clock", text: COMPACTING_REASON };
+    // A chat on Antigravity while its switch is off (this computer's chats only): it stays readable, and says how
+    // to send again. The model picker stays open for it (modelControl), since another model is one way on.
+    if (antigravityOff()) return { icon: "attention", text: started() ? ANTIGRAVITY_SWITCHED_OFF_KEPT : ANTIGRAVITY_SWITCHED_OFF };
     return null;
   };
+
+  /** This chat is on an Antigravity model and Settings → Experimental's switch is off here. */
+  const antigravityOff = () => !hostOf(props.path) && isAntigravityRef(model()) && antigravityEnabled() === false;
 
   /** What the note over the transcript's end says while the chat connects or starts, or null. */
   const waitNote = (): ComposerReason | null => {
@@ -2203,11 +2218,15 @@ export function ChatView(props: {
     model,
     pending: pendingModel,
     blocked: () => {
+      // An Antigravity chat with messages keeps its model (shared/antigravity.ts): a switch would need a replay.
+      if (modelLocked(model(), started())) return { title: ANTIGRAVITY_SWITCH_REASON };
       if (live.running) return { title: "Model changes wait until this turn finishes.", body: "Stop or wait, then pick one." };
       const reason = blocked();
-      return reason && !pendingModel() ? { title: reason.text } : null;
+      return reason && !pendingModel() && reason.text !== ANTIGRAVITY_SWITCHED_OFF && reason.text !== ANTIGRAVITY_SWITCHED_OFF_KEPT ? { title: reason.text } : null;
     },
     choose: chooseModel,
+    offers: (ref) => canSwitchModel(model(), ref, started()),
+    locked: () => modelLocked(model(), started()),
   };
   /** The login label's panel (§app.claude-logins/switch-login): the server keeps the waiting pick. */
   let loginRead = 0;
@@ -2410,7 +2429,7 @@ export function ChatView(props: {
    */
   const sendCompact = (text: string, instructions: string | undefined, streaming: boolean, images: boolean): boolean => {
     const label = text.length > 61 ? `${text.slice(0, 60)}…` : text;
-    const localRefusal = images ? COMPACT_IMAGES_REFUSAL : streaming || live.running ? COMPACT_STREAMING_REASON : null;
+    const localRefusal = !modelCapabilities(model()).compact ? ANTIGRAVITY_COMPACT_REFUSAL : images ? COMPACT_IMAGES_REFUSAL : streaming || live.running ? COMPACT_STREAMING_REASON : null;
     if (localRefusal) {
       setCommandRows((rows) => [...rows, { label, tui: false, note: localRefusal }]);
       announce(localRefusal);

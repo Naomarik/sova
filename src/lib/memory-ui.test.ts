@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { ANTIGRAVITY_MEMORY_REASON } from "../../shared/antigravity";
 import { test } from "node:test";
 import type { MemoryOutline, MemoryStatus } from "../../shared/protocol";
 import { MEMORY_TYPE_INFO } from "../../shared/memory";
@@ -147,4 +148,11 @@ test("Settings → Memory's sizes: in the draft and the PUT, each half with its 
   assert.equal(sameSummarizer(bigger, saved), true);
   assert.equal(sameSizes(bigger, saved), false);
   assert.deepEqual(toMemorySettings(bigger).sizes, { uniichat: 128, zoomable: 256 });
+});
+
+test("memory that is off in an Antigravity chat says why with the mode menu's reason, from the same capability", () => {
+  const off = outline({ on: false, lines: [line(0, 1)] });
+  assert.equal(outlineNote(off, "antigravity-cli/gemini-4-neon"), ANTIGRAVITY_MEMORY_REASON);
+  assert.match(outlineNote(off, "claude-code-cli/claude-opus-5-5")!, /^Memory is off/);
+  assert.match(outlineNote(off)!, /^Memory is off/, "a chat whose model isn't known yet keeps the usual sentence");
 });

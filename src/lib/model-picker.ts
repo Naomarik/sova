@@ -1,4 +1,18 @@
+import { ANTIGRAVITY_PROVIDER } from "../../shared/antigravity";
 import type { ModelInfo } from "../../shared/protocol";
+import { claudeModelName } from "./format";
+
+/** A provider as the picker names it: Antigravity by its name, every other by its id, as before. */
+export const providerLabel = (provider: string): string => (provider === ANTIGRAVITY_PROVIDER ? "Antigravity" : provider);
+
+/**
+ * A model's name in the picker, shown before its id, or null for the id alone: an Antigravity model by agy's own
+ * name, a Claude Code model by its catalog name (§app.claude-code-provider/model-names).
+ */
+export function pickerModelName(m: Pick<ModelInfo, "provider" | "ref" | "name">): string | null {
+  if (m.provider === ANTIGRAVITY_PROVIDER) return m.name ?? null;
+  return claudeModelName(m.ref) ?? null;
+}
 
 /**
  * The model picker's rows: which groups and rows each step
@@ -26,7 +40,7 @@ export const providerKey = (provider: string) => `p:${provider}`;
 /** Every query token must appear in provider/id, case-insensitively. */
 export function matchModels(models: ModelInfo[], query: string): ModelInfo[] {
   const tokens = query.toLowerCase().split(/\s+/).filter(Boolean);
-  return models.filter((m) => tokens.every((t) => m.ref.toLowerCase().includes(t)));
+  return models.filter((m) => tokens.every((t) => m.ref.toLowerCase().includes(t) || !!m.name?.toLowerCase().includes(t)));
 }
 
 const byProviderThenId = (a: ModelInfo, b: ModelInfo) => a.provider.localeCompare(b.provider) || a.id.localeCompare(b.id);
@@ -65,8 +79,8 @@ export function pickerGroups(models: ModelInfo[], step: PickerStep, query: strin
     const groups: PickerGroup[] = [];
     for (const m of matchModels(models, query).sort(byProviderThenId)) {
       const last = groups[groups.length - 1];
-      if (last?.label === m.provider) last.items.push(model(m, false));
-      else groups.push({ key: `provider-${m.provider}`, label: m.provider, items: [model(m, false)] });
+      if (last?.key === `provider-${m.provider}`) last.items.push(model(m, false));
+      else groups.push({ key: `provider-${m.provider}`, label: providerLabel(m.provider), items: [model(m, false)] });
     }
     return groups;
   }

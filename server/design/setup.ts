@@ -1,4 +1,5 @@
 // A Setup card's contents: what the main chat filled in, against the models the user allows for workers.
+import { isAntigravityRef } from "../../shared/antigravity";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -73,11 +74,20 @@ export function designModelOptions(listed: readonly ModelInfo[], policy: ModelPo
 export function resolveDesignModel(listed: readonly ModelInfo[], policy: ModelPolicy, retired: ReadonlySet<string>, setup: Pick<DesignSetup, "models">, asked: string, effort?: string): { ref: string; name: string; vision: boolean; route: DesignModelChoice["route"]; effort?: string | null } | string {
   const want = asked.trim().toLowerCase();
   const ticked = setup.models.filter((m) => m.design);
-  // A bare id goes to a model the Setup card ticked first, then to the first in the picker's order.
-  const known = listed.find((m) => m.ref.toLowerCase() === want) ?? (want.includes("/") ? undefined : (listed.find((m) => m.id.toLowerCase() === want && ticked.some((t) => t.ref === m.ref)) ?? designModelOrder(listed.filter((m) => m.id.toLowerCase() === want))[0]));
+  // A bare id goes to a model the Setup card ticked first, then to the first in the picker's order. Never to an
+  // Antigravity model: agy serves ids other providers have too (claude-opus-5-5), and only its explicit
+  // `antigravity-cli/<id>` ref puts a design on the user's Google plan.
+  const bare = (ref: string) => !isAntigravityRef(ref);
+  const known =
+    listed.find((m) => m.ref.toLowerCase() === want) ??
+    (want.includes("/") ? undefined : (listed.find((m) => bare(m.ref) && m.id.toLowerCase() === want && ticked.some((t) => t.ref === m.ref)) ?? designModelOrder(listed.filter((m) => bare(m.ref) && m.id.toLowerCase() === want))[0]));
   if (!known) {
-    const onCard = ticked.find((m) => m.ref.toLowerCase() === want || m.name.toLowerCase() === want);
-    if (!onCard) return `there is no model ${asked} on this computer. design_models lists the ones you can use.`;
+    const onCard = ticked.find((m) => m.ref.toLowerCase() === want || (bare(m.ref) && m.name.toLowerCase() === want));
+    if (!onCard) {
+      const agy = want.includes("/") ? undefined : listed.find((m) => isAntigravityRef(m.ref) && m.id.toLowerCase() === want);
+      if (agy) return `${asked} is an Antigravity model here: name it by its full ref, ${agy.ref}, to run a design on it.`;
+      return `there is no model ${asked} on this computer. design_models lists the ones you can use.`;
+    }
     // On the card but no longer listed (its provider is offline): the card's own record still names it.
     const refusal = designModelRefusal(policy, onCard.ref, retired);
     if (refusal) return refusal;
@@ -122,7 +132,8 @@ const providerOf = (ref: string): string => ref.slice(0, ref.indexOf("/")).toLow
 /**
  * The one model each name means. A provider/id names exactly that model. A bare id that more than one provider
  * offers goes to a provider the same request names (another model's provider/id, or a group), else to the chat's
- * own model's provider, else to the first in the picker's order: never to two models.
+ * own model's provider, else to the first in the picker's order: never to two models, and never to an Antigravity
+ * model, which only its explicit antigravity-cli/<id> names.
  */
 function resolveNames(available: readonly ModelInfo[], names: readonly string[], groups: readonly string[], context: SetupContext): string[] {
   const exact = names.filter((n) => n.includes("/")).map((n) => available.find((m) => m.ref.toLowerCase() === n.toLowerCase())?.ref).filter((r): r is string => !!r);
@@ -131,7 +142,8 @@ function resolveNames(available: readonly ModelInfo[], names: readonly string[],
   const chat = context.chatModel?.includes("/") ? providerOf(context.chatModel) : null;
   const out = [...exact];
   for (const n of names.filter((x) => !x.includes("/"))) {
-    const candidates = available.filter((m) => m.id.toLowerCase() === n.toLowerCase());
+    // Never an Antigravity model by its bare id: only its explicit antigravity-cli/<id> ref picks one.
+    const candidates = available.filter((m) => !isAntigravityRef(m.ref) && m.id.toLowerCase() === n.toLowerCase());
     const pick = candidates.find((m) => out.includes(m.ref)) ?? candidates.find((m) => named.has(providerOf(m.ref))) ?? candidates.find((m) => inGroup(m.ref)) ?? candidates.find((m) => providerOf(m.ref) === chat) ?? candidates[0];
     if (pick && !out.includes(pick.ref)) out.push(pick.ref);
   }

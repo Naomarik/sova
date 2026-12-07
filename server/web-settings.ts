@@ -7,7 +7,7 @@ import type { AlignmentWebSettings, ExperimentalSettings, StorageWebSettings, We
 /**
  * Sova's own settings — the ones that belong to the webapp rather than to pi or to an
  * extension's shared file. Today that is Settings → Alignment's Adversarial review switch
- * (`alignment.review`, §chat.alignment-review/flag) and Settings → Experimental's switches, none today.
+ * (`alignment.review`, §chat.alignment-review/flag) and Settings → Experimental's switches: Antigravity (Google), `experimental.antigravity`, off unless stored `true`.
  * Adversarial review used to be Experimental's `adversarialReview`: a file
  * that has no `alignment.review` reads that value instead, and the first write stores it as
  * `alignment.review` (the old key is left as it was, never read again). The Claude Code provider used
@@ -27,11 +27,11 @@ const FILE = join(stateRoot(), "settings.json");
 type ExperimentalKey = keyof ExperimentalSettings;
 
 /**
- * The experimental switches Sova knows, each a boolean, off unless stored `true`: none today. A new
+ * The experimental switches Sova knows, each a boolean, off unless stored `true`: Antigravity (Google). A new
  * switch is one key here and in ExperimentalSettings (shared/protocol.ts); reading, validating and the
  * merge-write all follow this list. Any other key in the file or in a request is ignored.
  */
-const EXPERIMENTAL_KEYS: readonly ExperimentalKey[] = [];
+const EXPERIMENTAL_KEYS: readonly ExperimentalKey[] = ["antigravity"];
 
 const isObject = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === "object" && !Array.isArray(v);
 
@@ -149,6 +149,10 @@ export function writeWebSettings(raw: unknown): WebSettings | { error: string } 
 
 /** The review switch as saved now, for a chat's first start (chat-manager.ts sessionFlags). */
 export const reviewSaved = (): AlignmentWebSettings["review"] => readWebSettings().alignment.review;
+
+/** Settings → Experimental's Antigravity (Google) switch as saved now (off unless stored true): read wherever an
+    Antigravity model would be listed or agy started, so turning it off takes effect at once. */
+export const antigravityOn = (): boolean => readWebSettings().experimental.antigravity;
 
 /** Settings → General's Chat homes switch as saved now (ON unless stored false): read where a chat is born. */
 export const chatHomesOn = (): boolean => readWebSettings().storage.chatHomes;

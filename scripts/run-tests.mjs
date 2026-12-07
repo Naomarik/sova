@@ -92,9 +92,10 @@
 // (a missing Public links setting reads as off, never a Cloudflare Free tunnel; a tunnel test opts in). SOVA_CLOUDFLARED=off
 // (no installed cloudflared is found on PATH; a tunnel test names its fake). SOVA_SEARCH_ENGINES="" (no docker or
 // podman is ever run for the local search service; a test that drives it names its stand-in engine). bun test itself sets TZ=UTC and
-// NODE_ENV=test. Both runtimes: a stand-in `claude` (scripts/fake-claude.mjs) leads every test
-// process's PATH, so no test runs the installed Claude CLI, or a paid model through it; a test that
-// needs another `claude` sets its own PATH.
+// NODE_ENV=test. Both runtimes: a stand-in `claude` (scripts/fake-claude.mjs) and a stand-in `agy`
+// (scripts/fake-agy.mjs) lead every test process's PATH, so no test runs the installed Claude CLI or
+// Google's Antigravity CLI (mise's tool paths hold it), or a paid model through either; a test that
+// needs another `claude` or `agy` sets its own PATH.
 // Bun's queue runs longest first: each file's wall time is recorded in its tier's durations file
 // (gitignored, in the worktree itself, which a sandboxed session can write) and the next run sorts by
 // it; a file never timed
@@ -174,6 +175,7 @@ const GLOBS = [
   "server/claude-pool/*.test.ts",
   "server/voice/*.test.ts",
   "server/usage-helper/*.test.ts",
+  "server/antigravity/*.test.ts",
   "server/memory/*.test.ts",
   "server/web/*.test.ts",
   "server/modes/**/*.test.ts",
@@ -620,12 +622,15 @@ if (!isTestSlice(process.env.SOVA_CHAT_SLICE)) {
 // scripts/fake-claude.mjs first on its PATH as `claude` (§app.server-runtime/test-tiers). Code under
 // test resolves the Claude program from PATH (claude-code/claude-executable.ts), and the inherited
 // PATH holds the real one (/usr/local/bin, …): an in-process chat's topic-outline summary once ran
-// it from a unit file. A test that needs another `claude` sets its own PATH. Returns the directory.
+// it from a unit file. A test that needs another `claude` sets its own PATH. The same folder holds
+// scripts/fake-agy.mjs as `agy`: the Antigravity backend resolves Google's program from PATH, and
+// mise's tool paths (put on every test's PATH below) hold the user's real, signed-in one. Returns the directory.
 function fakeClaudeDir(parent) {
   const dir = path.join(parent, "fake-claude-bin");
   fs.mkdirSync(dir, { recursive: true });
   const q = (s) => `'${s.replaceAll("'", `'\\''`)}'`;
   fs.writeFileSync(path.join(dir, "claude"), `#!/bin/sh\nexec ${q(process.execPath)} ${q(path.join(ROOT, "scripts", "fake-claude.mjs"))} "$@"\n`, { mode: 0o755 });
+  fs.writeFileSync(path.join(dir, "agy"), `#!/bin/sh\nexec ${q(process.execPath)} ${q(path.join(ROOT, "scripts", "fake-agy.mjs"))} "$@"\n`, { mode: 0o755 });
   return dir;
 }
 

@@ -147,7 +147,7 @@ export function passesToTests(name, tier) {
 export const matchesRecordsNothing = (name) => !CREDENTIAL.test(name) && matches(name, RECORDS_NOTHING);
 
 /** The directories PATH ends with in every test process, whatever the shell's PATH: the system's. The runner puts the
- *  stand-in `claude`, the real node's directory and mise's tool paths ahead of them (testPath). */
+ *  stand-in `claude` and `agy`, the real node's directory and mise's tool paths ahead of them (testPath). */
 export const SYSTEM_PATH = [
   ...(process.platform === "darwin" ? ["/opt/homebrew/bin", "/opt/homebrew/sbin"] : []),
   "/usr/local/sbin", "/usr/local/bin", "/usr/sbin", "/usr/bin", "/sbin", "/bin",

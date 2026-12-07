@@ -25,7 +25,7 @@ A static site is one service:
 |---|---|---|
 | `services` | What runs: each is a command or a static folder, with ports, what it requires, how Sova knows it's ready, and how it builds and reloads | Conformance, once it's on main. A running copy picks it up at its next `apply` or `up` |
 | `setup` | Steps run when a copy is created | Conformance. A step runs again at a copy's next `create` when its command or `inputs` changed |
-| `data` | Folders or hooks each copy gets its own of. `sensitive: true` means a copy holds data derived from production, and it is never shared | Conformance |
+| `data` | Folders or hooks each copy gets its own of. `sensitive: true` means a copy holds data derived from production, and it is never shared or opened from your other devices | Conformance |
 | `test` | The project's test command, what it needs running, and a small `smoke` selection that passes on main | Conformance runs the `smoke` selection |
 | `hooks` | `probe`, an optional check that one copy can't see another's data | Conformance |
 | `slots` | `cap`: how many copies may run at once by default. This computer's own limit, on the Branches tab, overrides it | Nothing: read from the main checkout |

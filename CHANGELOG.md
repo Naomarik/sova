@@ -4,6 +4,55 @@ What changed in each Sova release, newest first: the highlights, written by hand
 list. The install command installs the newest release (the `stable` tag); `SOVA_REF=vX.Y.Z` installs
 or keeps one release. How a release is cut: [CONTRIBUTING.md](CONTRIBUTING.md#releases).
 
+## v0.20.0 — 2026-12-07
+
+Sova's own web search, chats on your Google AI plan through Antigravity (experimental), a link menu
+that opens a running copy's ports from your other devices, holding or going back to a chosen
+release, and a merge queue you can switch off per project. 77 commits on the main line since
+v0.19.0 (40 merged branches). The highlights:
+
+- **Web search is Sova's own.** Chats search the web and read links with two tools Sova serves
+  itself, **Search** and **Read**, in place of the `pi-web-access` add-on, which Sova no longer
+  installs. Search needs no key or install. Read takes web pages, PDFs, YouTube videos, GitHub and
+  images. A researched answer runs on this computer's Claude logins, or on your ChatGPT sign-in when
+  Claude can't. A new **Settings → Search** tab shows where results come from and has one switch:
+  a **local search service** Sova builds and runs in a Docker or Podman container (off by default),
+  which takes over when the public search is busy. Chats started before the upgrade keep their old
+  tool set without web tools; only new chats get Search and Read.
+- **Antigravity (experimental).** With **Settings → Experimental → Antigravity (Google)** on, chats,
+  workers and team members can run on your Google AI plan through Google's `agy` program (1.5.1 or
+  later), installed and signed in by you. Off, the default, nothing changes and `agy` never runs.
+  The **Slim tools** switch is gone from Experimental: every main chat now has the short
+  `agent_ops` and `team_ops` tools.
+- **Links.** Links in a chat open in your own browser from Sova's app window, and a link menu
+  (right-click, or hold on a phone) offers Open Link and Copy Link. A running copy's **Open**
+  buttons and port links open from another device too: Sova carries the port over Tailscale or a
+  network you trust, and the menu offers one row per network.
+- **Updates: hold a release.** **Settings → Updates → Update from** has **A specific release**: pick
+  one of the 10 newest from a list, and Sova holds it (automatic upgrades stay off). You can move
+  forward to it or, on an installed copy, go back to it behind a strong confirm that copies your
+  settings files to `updates/before-<job>/` first.
+- **Merge queue.** A project's queue can be turned off; it then lands nothing and offers no Land.
+  The private names and secrets scan has its own setting. A branch is ready to land on its chat's
+  done mark and exact git facts; a failing check reading in the chat is now a caution, not a hold.
+  A typed "land it" counts only when the chat's saved conversation shows you typed it. A leftover
+  git lock in the merge copy no longer stalls a run.
+- **Lists and rows.** The session list loads faster on a cold start and after a restart. Rows on
+  the Agents board and a project's Sessions tab share one look, with a context ring before the
+  title and no model or worker line; the spend moves to the Activity column. **Needs you** starts
+  collapsed, with one-line rows. Alignment cards link each question to its findings and steps.
+- **Sturdier.** Sova's state files survive a crash or damage: a damaged one is set aside and
+  reported, never read as empty. Dropped live connections on a phone reconnect when you come back
+  to the page. Chat messages are capped at 16 MiB, and the composer keeps an oversized draft. The
+  first page load is smaller. Making or widening a public link or session share needs your own
+  click. The agents' CPU limit, when off, runs none of its parts, and on macOS it is offered on
+  desktop installs only. Pairings take their note limit from Settings (80 each way by default).
+
+**Going back to v0.19.0:** v0.19.0 installs `pi-web-access` again. Chats started on v0.20.0 have no
+web tools there, and Antigravity chats can't send. The held release and the Search tab's switch are
+ignored. Nothing in your chats or chat homes changes format. Back up `~/.pi/agent/sova/` first to
+keep v0.20.0's settings as they were.
+
 ## v0.19.0 — 2026-11-27
 
 Chat homes, Transport to another device, compression of old archived chats, extensions that can

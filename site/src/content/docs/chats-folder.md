@@ -53,7 +53,13 @@ folder, and an old path still opens the chat there. The old folder is kept: remo
 
 If the Chats folder goes missing (a backup disk not mounted, say), Settings and the top of the chat
 list say so instead of showing a shorter list, and new chats are made as before homes until it is
-back. A server whose environment sets the folder (`SOVA_CHAT_HOMES`, as a test copy does) can't
+back. If the small file that says where the Chats folder is gets damaged, Sova never guesses: the
+Chats folder row reads **Not known** with no **Change…**, Settings and the chat list name that file
+and what's wrong with it, and chats in homes stay unlisted until you fix or remove the file and
+restart Sova. A damaged record inside a chat's home is kept aside beside it, never written over, and
+a change Sova can't save there (a title, an archive mark) says so and keeps the value it had.
+
+A server whose environment sets the folder (`SOVA_CHAT_HOMES`, as a test copy does) can't
 change it in Settings.
 
 Only your own click in Sova's page moves the Chats folder or cancels a move; a chat, a script, an

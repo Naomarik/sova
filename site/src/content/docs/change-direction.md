@@ -26,6 +26,8 @@ It asks first: the first press shows "This message and every reply after it leav
 
 Rewind won't stop a running turn for you. It's off while a turn or a compaction runs, while the session is open in a terminal, and in a session you're only watching.
 
+A chat on an Antigravity model offers no Rewind, Regenerate or Fork: Google's program keeps that conversation itself, so it can't go back to an earlier message or replay its history into a new chat.
+
 To undo your last turn, or go further back, use the session pane's **Timeline**: it lists every message sent to the session, each with its own Rewind. A message from another session, the Overseer or a teammate has a line above it naming the sender, such as "From the Overseer". Type `/tree` in the composer to open it with **Inputs Only** on, which keeps only the messages you typed. That filter and the composer's "{n} inputs" count leave out messages from others and scheduled wake-ups.
 
 ## Regenerate

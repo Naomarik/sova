@@ -5,7 +5,6 @@
 // A guard: none of these screens says Restart, live or not live.
 // Chrome or Chromium must be installed (as the tour tests: nothing is downloaded).
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { join, normalize } from "node:path";
 import { after, before, describe, test } from "node:test";
@@ -15,21 +14,16 @@ import type { SessionSummary, SessionWorktreeInfo } from "../shared/protocol";
 import type { ProjectSummary } from "../shared/projects";
 import type { SetupProposal, SetupStatus } from "../shared/setup-chat";
 import { launchTourBrowser } from "./tours/browser";
-import { scratchRoot } from "./test-scratch";
+import { builtApp } from "./built-app.test.helper";
 import { formatHeldNote } from "../shared/topic-message";
 
-const ROOT = join(import.meta.dirname, "..");
 const ORIGIN = "http://sova.test";
-let dist = "";
+// SOVA_MQ_UI_DIST=<dir>: drive a build made elsewhere (by hand, to show a tree without the change fails).
+/** This tree's app, built once for every file that serves it (built-app.test.helper.ts). Only read. */
+const dist = process.env.SOVA_MQ_UI_DIST || (await builtApp());
 let browser: Browser;
 
 before(async () => {
-  // SOVA_MQ_UI_DIST=<dir>: drive a build made elsewhere (by hand, to show a tree without the change fails).
-  dist = process.env.SOVA_MQ_UI_DIST || join(scratchRoot("sova-mq-ui-"), "dist");
-  if (!process.env.SOVA_MQ_UI_DIST) {
-    const r = spawnSync(process.execPath.includes("bun") ? "node" : process.execPath, [join(ROOT, "node_modules/vite/bin/vite.js"), "build", "--outDir", dist, "--emptyOutDir", "--logLevel", "error"], { cwd: ROOT, encoding: "utf8" });
-    assert.equal(r.status, 0, r.stderr);
-  }
   browser = await launchTourBrowser();
 });
 after(async () => {
@@ -613,6 +607,27 @@ const stripAtTop = (strip: Locator, toTop = false) =>
     if (toTop) pane.scrollTop += el.getBoundingClientRect().top - top();
     return { gap: el.getBoundingClientRect().top - top(), y: el.getBoundingClientRect().top, scroll: pane.scrollTop, atEnd: pane.scrollTop + pane.clientHeight >= pane.scrollHeight - 1 };
   }, toTop);
+/** The strip's top where it rests: read at animation frames (what is painted), once two frames in a row agree. A read
+    in a task of its own can land inside a pick's re-render, where the pane is clamped for a moment and put back before
+    the next frame is painted. (Checked against a scratch build without the panel's kept height in QueueTabs: the strip
+    rests about 270 px and 400 px lower, and this fails.) */
+const stripSettled = (strip: Locator) =>
+  strip.evaluate(
+    (el) =>
+      new Promise<number>((done) => {
+        let last = Number.NaN;
+        let frames = 0;
+        const read = () => {
+          const y = el.getBoundingClientRect().top;
+          if (Math.abs(y - last) < 0.5 || ++frames > 300) done(y);
+          else {
+            last = y;
+            requestAnimationFrame(read);
+          }
+        };
+        requestAnimationFrame(read);
+      }),
+  );
 
 for (const width of [1280, 390]) {
   describe(`${width}px`, () => {
@@ -1016,8 +1031,9 @@ for (const width of [1280, 390]) {
       assert.ok(atTop.scroll > 0 && (Math.abs(atTop.gap) < 1 || atTop.atEnd), `the pane scrolled to the strip: ${JSON.stringify(atTop)}`);
       // With its chat, Landed, and an empty tab saying so in one line.
       await showTab(page, "With its chat");
-      const after = await stripAtTop(strip);
-      assert.ok(Math.abs(after.y - atTop.y) < 1, `the strip stays put: ${atTop.y} → ${after.y}`);
+      await until("With its chat's line", async () => /Your Land stands/.test(await words(panel)));
+      const after = await stripSettled(strip);
+      assert.ok(Math.abs(after - atTop.y) < 1, `the strip stays put: ${atTop.y} → ${after}`);
       assert.equal(await hashOf(page), `#/projects/${PID}/merge-queue/with-its-chat`);
       assert.match(await words(panel), /Your Land stands: it goes back in line by itself once its chat's fix is checked\./);
       await showTab(page, "Landed");
@@ -1383,7 +1399,7 @@ for (const width of [1280, 390]) {
       await noSideScroll(page);
       await noRestartOrLive(page, ".thread");
       await shot(page, `${width}-chat-cards`);
-      await landed.screenshot({ path: process.env.MQ_UI_SHOTS ? join(process.env.MQ_UI_SHOTS, `${width}-landed-card.png`) : join(dist, `${width}-landed-card.png`) });
+      await landed.screenshot(process.env.MQ_UI_SHOTS ? { path: join(process.env.MQ_UI_SHOTS, `${width}-landed-card.png`) } : {});
       await o.ctx.close();
     });
 

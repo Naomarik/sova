@@ -447,7 +447,7 @@ starts each from the loadout its parent computed (model, effort, tools, MCP serv
 system prompt, sandbox, remote target, modes, team identity, agent dir), with nothing of an ordinary chat
 added (no profile, mode menu, memory, topics, links or session powers, and of the Sova-served tools
 only `project_verbs` with its instance note, on the rule of §app.project-services/tool-offered, never
-for a hidden chat; each, hidden or not, gets the kill guard, §chat/kill-guard), and
+for a hidden chat, and Search and Read by §app.web-search/who-gets; each, hidden or not, gets the kill guard, §chat/kill-guard), and
 opens it the way it opens any chat. A worker chat has exactly the built-in tools its loadout lists:
 the rest are excluded and the listed ones are on (no list keeps pi's default set). The parent never starts a worker's process and never talks to
 it directly: the server passes it the parent's task, steers, follow-ups, aborts and stops, and
@@ -512,7 +512,7 @@ passes its events back. A worker never runs inside the server's process.
   and is kept across reloads and restarts: a reattached or resumed member keeps its inbox, requests a
   member wrote while its parent was away are handled once the parent is back, and pending wake
   nudges are kept, held or not, and armed again when the parent starts (§teams.defaults/wake-nudge).
-- **Extension sources.** Each worker loads its usual extensions plus those `agent_spawn`'s `extensions` names. Every extension Sova ships, and every local path, loads with no install step. An outside `npm:` or `git:` source that isn't installed (or whose installed copy doesn't match its pinned version) is refused at spawn with one line: "<source> isn't installed: install it first (`pi install <source>`)".
+- **Extension sources.** Each worker loads its usual extensions plus those `agent_spawn`'s `extensions` names. Every extension Sova ships, and every local path, loads with no install step. An outside `npm:` or `git:` source that isn't installed (or whose installed copy doesn't match its pinned version) is refused at spawn with one line: "<source> isn't installed: install it first (`pi install <source>`)". `npm:pi-web-access` is never refused: it is left out with a note, and the worker has Search and Read when its chat does (§app.web-search/who-gets).
 - **Hidden chats.** An `/explain` or hand-off fork still running when its parent reloads is
   reattached and settles when it finishes; it reads interrupted only when its chat is gone (the
   server stopped it, or it died for good). `/btw`'s side thread survives a parent reload.

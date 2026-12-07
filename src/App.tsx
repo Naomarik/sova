@@ -7,7 +7,7 @@ import { sharingOffHere } from "./lib/public-links";
 import { createStore, reconcile } from "solid-js/store";
 import { Portal } from "solid-js/web";
 import type { ChatClaudeLogin, SessionSummary, WorkerInfo } from "../shared/protocol";
-import { reuseUnchanged } from "./lib/summary-diff";
+import { inOpenScope, reuseUnchanged } from "./lib/summary-diff";
 import { stampListRows } from "./lib/composer-known";
 import { OptimisticArchive, type ArchiveMutation } from "./lib/optimistic-archive";
 import { agentsTokensWanted, setAgentsFeedSource } from "./lib/agents-feed";
@@ -26,7 +26,8 @@ import {
   getOverseer,
   getSessionSummaryById,
   getThemes,
-  listSessionsVersioned,
+  readSessionList,
+  type SessionListAnswer,
   setSessionArchived,
 } from "./lib/api";
 import { socketReconnects } from "./lib/socket";
@@ -42,6 +43,9 @@ import { closePalette, paletteRequest } from "./commands/palette-open";
 import { isOverseerHash, OVERSEER_HASH, overseerHistoryId, overseerRedirect } from "./lib/overseer";
 import { followListRows, onFeedPush, requestListRead, sessionFeedOpen } from "./lib/session-feed";
 import { ListRows, ROW_STAMP_SLACK_MS } from "./lib/list-rows";
+import { ListReads, listErrorOf, type ListError } from "./lib/list-reads";
+import { mainViewNeedsArchived, needArchivedRows, onArchivedRowsWanted, type MainView } from "./lib/archived-rows";
+import { onPageBack } from "./lib/page-back";
 import { sessionIdFromHash, setGroupLinkIndex, setSessionIndex } from "./lib/session-links";
 import type { CostsQuery } from "./lib/cost-history";
 import type { PerfQuery } from "./lib/perf";
@@ -143,6 +147,11 @@ function openSettingsFromHash() {
     Busy chip clears itself when the run settles in a session nobody is looking at. Idle costs
     nothing: the interval only exists while something is busy with no feed. */
 const BUSY_POLL_MS = 5_000;
+/** One return to the page (focus, the tab shown, the feed socket reopening) is one list read: a read sent this
+    recently covers the rest of its events. */
+const RETURN_READ_MS = 5_000;
+/** A list from the server's saved copy (right after its start) that no check has followed this long is read again. */
+const SAVED_CHECK_MS = 30_000;
 
 /** Insights polling (paused while the tab is hidden). The usage file itself changes ≤ every 3 min. */
 const USAGE_POLL_MS = 60_000;
@@ -178,9 +187,9 @@ function ScreenArriving() {
 
 /**
  * A screen the main column never got, in the column's own failure shape (the `.empty` a session that
- * is gone uses): its code file could not be fetched. Try Again loads the page again — the browser
- * keeps a failed import for the page's life (lib/module-load), so asking for that file a second time
- * can't work, while a page fetched afresh can.
+ * is gone uses): its code file could not be fetched. Try Again loads the page again: `screen` asks
+ * for each file once per page, and an older browser keeps a failed import for the page's life (a
+ * newer one asks again by itself; lib/module-load), while a page fetched afresh works in any browser.
  */
 function ScreenLoadFailure() {
   return (
@@ -276,7 +285,7 @@ export function App() {
   deliverStranded(chatCourier);
   // …and what this page holds as it goes is handed to the server then, not left for a next load.
   handOverWhenGoing(chatCourier);
-  const [listError, setListError] = createSignal<string | null>(null);
+  const [listError, setListError] = createSignal<ListError | null>(null);
   /** Bumped on every successful list load, so views can tell a fresh list from a stale one. */
   const [listVersion, setListVersion] = createSignal(0);
   /** Sessions we just created: shown before the list catches up, and — because a never-sent one
@@ -316,42 +325,140 @@ export function App() {
     setListVersion((v) => v + 1);
     return next;
   };
+  /** The list as the server last gave it (the archive overlay is `list`'s). Undefined until the first read lands. */
+  const [listHeld, setListHeld] = createSignal<SessionSummary[] | undefined>(undefined);
+  /** A list read is running (lib/list-reads): with no list yet, the sidebar shows its placeholder rows. */
+  const [listBusy, setListBusy] = createSignal(false);
+  /** A read has gone LIST_SLOW_MS with no list: the sidebar says it is still loading instead. */
+  const [listSlow, setListSlow] = createSignal(false);
+  /** Bytes the running read has received so far (the still-loading note's live fact). */
+  const [listBytes, setListBytes] = createSignal(0);
+  /** How many rows the Archive counts that the list held leaves out (the open scope, lib/summary-diff `inOpenScope`),
+      or null while it holds every row. */
+  const [archivedLeftOut, setArchivedLeftOut] = createSignal<number | null>(null);
+  /** The main threads and folders the open scope leaves out (lib/summary-diff `archivedGlance`), for the overview's
+      counts; null while every row is held, or when the server doesn't say. */
+  const [glanceLeftOut, setGlanceLeftOut] = createSignal<[number, number] | null>(null);
+  /** A place on screen needs the rows the first read leaves out (lib/archived-rows): while it does, every read reads
+      every row; once none does, reads go back to the open scope. */
+  const [archivedWanted, setArchivedWanted] = createSignal(false);
   /** The list kept current from the session feed's changed rows (lib/list-rows.ts): a full read
       only when it can't follow them. */
   const listRows = new ListRows({
-    refetch: () => requestListRead(() => void refetch()),
+    refetch: () => requestListRead(() => listReads.request()),
     publish: (rows) => {
-      const value = sessions.latest;
+      const value = listHeld();
       const next = landList(rows, value, Date.now() - ROW_STAMP_SLACK_MS);
-      if (next !== value) mutate(next);
+      if (next !== value) setListHeld(next);
+    },
+    heldBack: (n, glance) => {
+      setArchivedLeftOut(n);
+      if (glance) setGlanceLeftOut(glance);
+    },
+    // The reconnect's read went out before the hello said the server started again: send it as a first read.
+    restartedDuringRead: () => {
+      if (listReads.busy) listReads.replace();
     },
   });
   onCleanup(followListRows(listRows));
-  const [sessions, { refetch, mutate }] = createResource<SessionSummary[] | undefined>(async (_, { value }): Promise<SessionSummary[] | undefined> => {
-    const revision = archiveChanges.revision;
-    const at = Date.now();
-    listRows.fetchStarted();
-    try {
-      // Home rides with the list's read (lib/home-folder), so its first paint already shows `~/…`;
-      // each later read asks again while it is still unknown.
-      const [answer] = await Promise.all([listSessionsVersioned(), ensureHome()]);
-      if (revision !== archiveChanges.revision) {
-        // Dropped, as always; what the feed sent meanwhile still lands.
+  /** The re-read a saved list gets when no check follows it (SAVED_CHECK_MS). */
+  let savedCheck: ReturnType<typeof setTimeout> | undefined;
+  /** What a read brings back to `land`: its answer, and what it was sent against. */
+  type ListLanding = { answer: SessionListAnswer; revision: number; at: number };
+  /** The list's reads, one at a time (lib/list-reads): asked for again while one runs, one more goes after it;
+      a finished one always lands; a hung one is sent again. */
+  const listReads = new ListReads<ListLanding>({
+    read: async (io) => {
+      const revision = archiveChanges.revision;
+      const at = Date.now();
+      setListBusy(true);
+      setListBytes(0);
+      listRows.fetchStarted();
+      try {
+        // Home rides with the list's read (lib/home-folder), so its first paint already shows `~/…`;
+        // each later read asks again while it is still unknown.
+        const [answer] = await Promise.all([
+          readSessionList({
+            scope: untrack(archivedWanted) ? "all" : "open",
+            // After a server start (the feed's new epoch) the read may take its saved copy, as a first read does.
+            again: untrack(listHeld) !== undefined && !listRows.restarted,
+            saved: true,
+            signal: io.signal,
+            progress: (bytes) => {
+              io.progress();
+              setListBytes(bytes);
+            },
+          }),
+          ensureHome(),
+        ]);
+        io.signal.throwIfAborted();
+        return { answer, revision, at };
+      } catch (err) {
+        // Failed or aborted: what the feed sent meanwhile still lands on the rows held.
         const moved = listRows.fetchFailed();
-        return moved ? landList(moved, sessions.latest, Date.now() - ROW_STAMP_SLACK_MS) : sessions.latest;
+        if (moved) setListHeld(landList(moved, listHeld(), Date.now() - ROW_STAMP_SLACK_MS));
+        throw err;
       }
-      return landList(listRows.snapshot(answer.rows, answer.at), value, at);
-    } catch (err) {
-      const moved = listRows.fetchFailed();
-      if (revision !== archiveChanges.revision) return moved ? landList(moved, sessions.latest, Date.now() - ROW_STAMP_SLACK_MS) : sessions.latest;
-      const kept = moved ? landList(moved, value, Date.now() - ROW_STAMP_SLACK_MS) : value;
-      setListError((err as Error).message);
-      return kept;
-    }
+    },
+    land: ({ answer, revision, at }) => {
+      setListBusy(false);
+      const value = listHeld();
+      if (value && revision !== archiveChanges.revision) {
+        // An archive change made it stale: dropped, as always, and read again; what the feed sent meanwhile still lands.
+        const moved = listRows.fetchFailed();
+        if (moved) setListHeld(landList(moved, value, Date.now() - ROW_STAMP_SLACK_MS));
+        listReads.request();
+        return;
+      }
+      // A server that sends every row whatever the scope says no count: it holds them all.
+      if (answer.heldBack !== null) {
+        setArchivedLeftOut(answer.heldBack);
+        setGlanceLeftOut(answer.glance);
+      }
+      const rows = listRows.snapshot(answer.rows, answer.at, answer.heldBack === null ? "all" : "open", answer.saved);
+      // The server's saved copy, right after its start: its check comes on the feed (rows, then rows_check).
+      // Should none come (no rows socket, a lost frame), read again: by then the server answers checked.
+      if (listRows.provisional) {
+        clearTimeout(savedCheck);
+        savedCheck = setTimeout(() => listRows.provisional && listReads.request(), SAVED_CHECK_MS);
+      }
+      if (listRows.held === "all") {
+        setArchivedLeftOut(null);
+        setGlanceLeftOut(null);
+      }
+      setListHeld(landList(rows, value, at));
+    },
+    // Only with no list yet: once one landed, a failed or hung read is tried again quietly (`retrying`).
+    fail: (err) => {
+      setListBusy(false);
+      setListError(listErrorOf(err));
+    },
+    retrying: () => setListBusy(false),
+    onSlow: setListSlow,
   });
+  onCleanup(() => {
+    listReads.dispose();
+    clearTimeout(savedCheck);
+  });
+  /** Read the list now, or once after the read running. */
+  const refresh = () => listReads.request();
+  /** The reader came back to the page, or the feed reconnected: a read sent in the last RETURN_READ_MS covers it,
+      so one return is one read whatever events it fires. */
+  const refreshOnReturn = () => listReads.request({ within: RETURN_READ_MS, wake: true });
+  // A place needs the held-back rows: the next read reads every row (a read of the open scope running is replaced,
+  // unless it is the page's first, which lands first). None does any more: the reads after go back to the open scope.
+  onCleanup(
+    onArchivedRowsWanted((wanted) => {
+      setArchivedWanted(wanted);
+      if (!wanted || (listRows.held === "all" && untrack(listHeld))) return;
+      if (listReads.busy && untrack(listHeld)) listReads.replace();
+      else listReads.request();
+    }),
+  );
+  listReads.request();
   const list = createMemo<SessionSummary[] | undefined>((previous) => {
     archiveVersion();
-    return archiveChanges.apply(sessions.latest, previous);
+    return archiveChanges.apply(listHeld(), previous);
   }); // keeps the old list on screen while refreshing
 
   // ---- The peer mesh: dormant unless GET /api/mesh names a peer ------------------------------
@@ -640,7 +747,6 @@ export function App() {
     setRewound((prev) => ({ path: info.path, entryId: info.entryId, changed: (prev?.changed ?? 0) + 1 }));
   const [now, setNow] = createSignal(Date.now());
 
-  const refresh = () => void refetch();
   /** The sessions pane as the 64px spine (lib/spine.ts): the user's choice, on a wide viewport. */
   const unfolded = createMediaQuery("(min-width: 768px)");
   /** Session details sits beside the chat (not over its message box) from this width. */
@@ -654,7 +760,6 @@ export function App() {
   });
   const onFocus = () => {
     setNow(Date.now());
-    refresh();
     void loadPeerSessions();
     overseer.refetch();
     attention.refetch();
@@ -739,6 +844,8 @@ export function App() {
   });
   window.addEventListener("focus", onFocus);
   window.addEventListener("hashchange", onHash);
+  // Every way back to the page (focus, the tab shown, Back's restore, the network back): one list read for them all.
+  onCleanup(onPageBack(refreshOnReturn));
   // A view that changed a session's list fields (a baton strip's hand-off, take back, approve) asks
   // for the list and the Needs you digest now rather than at the next poll (lib/list-refresh.ts).
   const offListRefresh = onListRefresh(window, { list: refresh, attention: () => attention.refetch() });
@@ -888,6 +995,23 @@ export function App() {
   const openGroup = createMemo(() => {
     const id = groupRoute()?.id;
     return id ? (sessionGroups().find((g) => g.id === id) ?? null) : null;
+  });
+  // The rows the first read left out (lib/archived-rows) are read while a page that shows or counts them is on
+  // screen, never before the first list lands: a page listing sessions, or a chat route to one of those rows. A route
+  // the whole list doesn't carry either is gone, and says so (below) without asking again.
+  const goneAfterWhole = new Set<string>();
+  createEffect(() => {
+    const held = listHeld();
+    const path = route();
+    const row = path && !hostOf(path) ? summaryOf(path) : undefined;
+    const whole = archivedLeftOut() === null;
+    if (path && held && whole && !row) goneAfterWhole.add(path);
+    const view: MainView = {
+      listsSessions:
+        !!groupRoute() || !!projectsRoute() || !!orgsRoute() || !!overseerRoute() || insightsRoute()?.page === "agents" || insightsRoute()?.page === "explanations" || monitorOpen(),
+      missingSession: !!path && !hostOf(path) && (row ? !inOpenScope(row) : !goneAfterWhole.has(path)),
+    };
+    needArchivedRows("main", held !== undefined && mainViewNeedsArchived(view));
   });
   /** The group's sessions, in the list's order (newest first): exactly the sidebar group's members (regions' `groupMembersOf`). */
   const groupMembers = createMemo(() => {
@@ -1324,7 +1448,11 @@ export function App() {
         <Sidebar
           unfolded={unfolded()}
           sessions={sidebarSessions()}
-          loading={sessions.loading}
+          loading={listBusy()}
+          slow={listSlow()}
+          loadedBytes={listBytes()}
+          archivedLeftOut={archivedLeftOut()}
+          onReturnRefresh={refreshOnReturn}
           error={listError()}
           selected={route()}
           now={now()}
@@ -1472,6 +1600,10 @@ export function App() {
                   );
                 }}
               </Match>
+              {/* This host's session the list held leaves out (archived, or a helper's): the whole list is on its way. */}
+              <Match when={route() && list() && !summary() && !hostOf(route()!) && archivedLeftOut() !== null && !goneAfterWhole.has(route()!)}>
+                <ScreenArriving />
+              </Match>
               {/* A route naming a session the list doesn't have (deleted, or renamed on disk). */}
               {/* A peer's session waits for that peer's list before it is called missing. */}
               <Match when={route() && list() && !summary() && !peerListPending(route()!)}>
@@ -1555,7 +1687,7 @@ export function App() {
                   />
                   {/* Ways to start something. */}
                   <OverviewActions onNewSession={() => setCreating(true)} />
-                  <HomeSessionsCard glance={sessionsGlance(list() ?? [], attention.data(), overseer.data()?.proactivity)} now={now()} onOpenList={openSessionList} />
+                  <HomeSessionsCard glance={sessionsGlance(list() ?? [], attention.data(), overseer.data()?.proactivity, glanceLeftOut())} now={now()} onOpenList={openSessionList} />
                   <MeshCard />
                   <Show when={installed()}>{(list) => <ExtensionCards extensions={list()} />}</Show>
                   <ExplanationsCard explanations={explanations.data()} now={now()} />

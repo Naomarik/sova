@@ -10,35 +10,19 @@
 //
 //   pnpm run build && pnpm run e2e:focus-view
 //
-// By default it hosts its own server (scripts/e2e/self-hosted.mjs). Against one already running
-// (say `pnpm run dev:hermetic`): SOVA_E2E_PORT=<its port>, SOVA_E2E_AGENT its agent dir when it
-// isn't this worktree's .agent. SOVA_E2E_SHOTS=<dir> also writes after-{cover,unfolded}-{off,on}-
-// {dark,light}.png there. SOVA_E2E_CDP, a browser already running (CDP URL); SOVA_E2E_CHROMIUM, a
-// Chromium binary to launch directly instead of the skill's start-browser.sh.
+// Its own server and browser come from scripts/e2e/start.mjs (SOVA_E2E_PORT, SOVA_E2E_AGENT,
+// SOVA_E2E_CHROMIUM, SOVA_E2E_CDP there). SOVA_E2E_SHOTS=<dir> also writes
+// after-{cover,unfolded}-{off,on}-{dark,light}.png there.
 
-import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, utimesSync, writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
+import { mkdirSync, utimesSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { tokenHeaders } from "../sova-token.mjs";
 import { whenListed } from "./listed.mjs";
-import { selfHosted } from "./self-hosted.mjs";
+import { startWalkthrough } from "./start.mjs";
 
-const ROOT = resolve(import.meta.dirname, "../..");
-const SELF = process.env.SOVA_E2E_PORT ? null : await selfHosted({ label: "e2e-focus" }).catch((err) => {
-  console.error(`self-hosted server: ${err.message}`);
-  process.exit(2);
-});
-if (SELF) delete process.env.SOVA_TOKEN;
-const AGENT = SELF ? SELF.agent : resolve(process.env.SOVA_E2E_AGENT ?? join(ROOT, ".agent"));
-const PORT = SELF ? SELF.port : Number(process.env.SOVA_E2E_PORT);
-const BASE = `http://127.0.0.1:${PORT}`;
+const RUN = await startWalkthrough({ label: "e2e-focus" });
+const { agent: AGENT, port: PORT, base: BASE, browser } = RUN;
 const SHOTS = process.env.SOVA_E2E_SHOTS ? resolve(process.env.SOVA_E2E_SHOTS) : null;
-const SKILL = join(ROOT, ".agents/skills/playwright/scripts");
-const exit = async (code) => {
-  await SELF?.stop();
-  process.exit(code);
-};
 
 let passed = 0;
 const failures = [];
@@ -66,18 +50,6 @@ const api = async (path) => {
   if (!r.ok) throw new Error(`GET ${path}: ${r.status}`);
   return r.json();
 };
-
-try {
-  const d = await api("/api/settings/decisions");
-  assert(d.file.startsWith(AGENT + "/"), `the server on ${PORT} writes ${d.file}, not into ${AGENT}`);
-} catch (err) {
-  console.error(`preflight: ${err.message}`);
-  await exit(2);
-}
-if (!existsSync(join(SKILL, "node_modules", "playwright"))) {
-  console.error(`preflight: no playwright in ${SKILL}/node_modules — run npm ci there, or symlink another checkout's`);
-  await exit(2);
-}
 
 // ---- fixtures: two plain sessions, long enough to scroll ----
 const cwd = join(AGENT, "e2e-focus-cwd");
@@ -113,27 +85,6 @@ const C = writeSession("01a0e2e0-0000-7000-8000-00000000f0c3", 3, "A session ano
 const paths = new Map();
 for (const [id, s] of await whenListed(api, [A, B, C])) paths.set(id, s.path);
 const hashOf = (id) => `#/s/${encodeURIComponent(paths.get(id))}`;
-
-// ---- the browser ----
-const { chromium } = createRequire(join(SKILL, "package.json"))("playwright");
-let cdpPort = null;
-let browser;
-try {
-  if (process.env.SOVA_E2E_CHROMIUM) browser = await chromium.launch({ executablePath: process.env.SOVA_E2E_CHROMIUM, args: ["--no-sandbox"] });
-  else {
-    let cdp = process.env.SOVA_E2E_CDP;
-    if (!cdp) {
-      const started = execFileSync(join(SKILL, "start-browser.sh"), ["--headless"], { cwd: SKILL, stdio: ["ignore", "pipe", "pipe"] }).toString();
-      cdpPort = /PW_PORT=(\d+)/.exec(started)?.[1];
-      if (!cdpPort) throw new Error(`start-browser.sh printed no PW_PORT:\n${started}`);
-      cdp = `http://127.0.0.1:${cdpPort}`;
-    }
-    browser = await chromium.connectOverCDP(cdp);
-  }
-} catch (err) {
-  console.error(`browser: ${err?.message ?? err}`);
-  await exit(2);
-}
 
 const COVER = { viewport: { width: 475, height: 670 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2.625 };
 const UNFOLDED = { viewport: { width: 933, height: 620 }, hasTouch: true, deviceScaleFactor: 1 };
@@ -470,13 +421,7 @@ try {
     console.log(`  shots in ${SHOTS}`);
   }
 } finally {
-  await browser.close().catch(() => {});
-  if (cdpPort) {
-    try {
-      execFileSync(join(SKILL, "stop-browser.sh"), [], { cwd: SKILL, env: { ...process.env, PW_PORT: cdpPort }, stdio: "ignore" });
-    } catch {}
-  }
-  await SELF?.stop();
+  await RUN.stop();
 }
 
 console.log(`\n${passed} passed, ${failures.length} failed${skipped.length ? `, ${skipped.length} skipped (not passed)` : ""}`);

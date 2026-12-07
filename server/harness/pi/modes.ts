@@ -34,7 +34,7 @@ import { ownSpecCore } from "./own-code";
 import { runPrompt } from "./run-start";
 
 /**
- * The Slim tools `fold` form's `docs` section (a prompt section, replacing pi's): where pi's docs, topic docs and examples
+ * A main chat's `docs` section (a prompt section, replacing pi's; the `slim-tools` flag, which Sova sets on every main chat it hosts): where pi's docs, topic docs and examples
  * are, from pi's own path getters, without pi's per-topic index (the docs folder lists its topics, one file each).
  */
 export function foldPiDocs(): string {
@@ -171,7 +171,7 @@ export function modesExtension(pi: PiExtensionAPI, options: ModesExtensionOption
     specCore: () => engineSpecCore(agentDir),
     ...(options.modes?.() ? { modes: options.modes()! } : {}),
   });
-  // The Slim tools `fold` form's own `docs` section, in the base options (with the engine's `mode`) and in each run's.
+  // A main chat's own `docs` section (the slim-tools flag), in the base options (with the engine's `mode`) and in each run's.
   const foldSections = () => (slimToolsOf(pi) === "fold" ? { docs: foldPiDocs() } : undefined);
   const ctxOf = (ctx: unknown) => modeCtx(ctx as ExtensionContext, probe, foldSections);
 
@@ -181,8 +181,8 @@ export function modesExtension(pi: PiExtensionAPI, options: ModesExtensionOption
   pi.registerFlag(VISUALS_FLAG, { description: "Align visuals for this session: on | off (default: mode-align.json)", type: "string" });
   pi.registerFlag(REPLY_SHAPE_OFF_FLAG, { description: "No reply shape in the mode section (Sova's merge thread, merge reviewers and release thread)", type: "boolean", default: false });
   pi.registerFlag(NO_HELPER_PROFILE_FLAG, { description: "No built-in helper profile when no default is chosen (Sova's own chats)", type: "boolean", default: false });
-  // The Slim tools setting's form (Sova sets it on a hosted chat only when not `off`): declared here so the flag
-  // is never unknown in an ordinary chat, and so the engine's port can read it.
+  // The slim tools flag (Sova sets it on every main chat it hosts, never on a worker): declared here so the flag is
+  // never unknown in an ordinary chat.
   registerSlimToolsFlag(pi);
   pi.registerFlag("minor", { description: `Start with minor modes on (comma-separated): ${MINOR_MODES.join(" | ")}, or none`, type: "string" });
   engine.listen();

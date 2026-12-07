@@ -10,7 +10,6 @@
 // browser that can't wall a running page), the same design is a still with its scripts off.
 // Chrome or Chromium must be installed (as the tour tests: nothing is downloaded).
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
@@ -21,12 +20,14 @@ import type { Browser, BrowserContext, Frame, Page } from "playwright-core";
 import { DESIGN_FRAME_LEFT, DESIGN_NOTE_TAG, designScriptsDropped } from "../src/lib/design-frame";
 import { STILL_LINE } from "../src/share/lookbook-model";
 import { bigPage, hostilePages, LB_RUN, LB_SESSION_ID, LB_SHOWN, writeLookbookChat } from "./session-share-lookbook.test.helper";
+import { builtApp } from "./built-app.test.helper";
 import { scratchRoot } from "./test-scratch";
 
 const ROOT = join(import.meta.dirname, "..");
 const root = scratchRoot("sova-lb-wall-");
 process.env.PI_CODING_AGENT_DIR = join(root, "agent");
-process.env.SOVA_SHARE_DIST = join(root, "dist-share");
+// This tree's share page, built once for every file that serves it (built-app.test.helper.ts); only read.
+process.env.SOVA_SHARE_DIST = await builtApp("share");
 mkdirSync(join(root, "agent", "sessions"), { recursive: true });
 
 const { launchTourBrowser } = await import("./tours/browser");
@@ -89,8 +90,6 @@ const fonts: string[] = [];
 const offHost: string[] = [];
 
 before(async () => {
-  const r = spawnSync(process.execPath.includes("bun") ? "node" : process.execPath, [join(ROOT, "node_modules/vite/bin/vite.js"), "build", "--mode", "share", "--outDir", process.env.SOVA_SHARE_DIST!, "--emptyOutDir", "--logLevel", "error"], { cwd: ROOT, encoding: "utf8" });
-  assert.equal(r.status, 0, r.stderr);
   browser = await launchTourBrowser();
 });
 after(async () => {

@@ -13,7 +13,8 @@ import type { Argv, MergeCheckDecl, ProjectDef } from "../../shared/project-cont
 import { portsFor, render } from "../../shared/project-contract";
 import { inheritedEnv } from "../project-services/env-allow";
 import { SPEC_CORE } from "../spec-runner";
-import { runProc, STOP_GRACE_MS, type Proc } from "./copy";
+import { STOP_GRACE_MS, type Proc } from "./copy";
+import { limitWords, type LimitedProc, runInLimit } from "./cpu-limit";
 import { looksLikeTap, parseTap, readDeclaredReport, type ReportDecl, reportOfCases, rootPathOf } from "./test-reports";
 
 /** What the project declares for its checks. */
@@ -156,6 +157,8 @@ export interface CopyScope {
   /** The project's "Scan for private names and secrets" setting on this computer (SOVA_LEAK_SCAN): a project's own
    *  leak check skips itself when "off" and matches no names when "secrets-only". Absent: names and secrets. */
   leakScan?: import("../../shared/merge-queue-settings").ScanLevel;
+  /** The run's id, naming each step's scope under the agents' CPU limit (cpu-limit.ts). */
+  run?: string;
 }
 
 export function templateVarsOf(def: ProjectDef, s: CopyScope): Record<string, string> {
@@ -368,7 +371,8 @@ export function failingFilesIn(output: string): string[] {
 // ---- running one ----------------------------------------------------------------------------------
 
 export interface CheckRun {
-  proc: Proc;
+  /** Its `limit`: how it ran under the agents' CPU limit (cpu-limit.ts); absent with the limit off. */
+  proc: LimitedProc;
   report: CheckReport | null;
   /** The files it names as failing (SOVA_OUT, else its output). */
   failingFiles: string[];
@@ -453,10 +457,11 @@ export async function runCheck(o: {
   const env = envOf(o.def, o.scope, { step: o.stepId, out, picked: !!o.check.picked, fresh: o.fresh });
   for (const [k, v] of Object.entries(o.check.env ?? {})) env[k] = render(v, vars);
   const started = Date.now();
-  const proc = existsSync(cwd)
-    ? await runProc(argv, { cwd, env, timeoutMs: o.check.timeoutSec * 1000, graceMs: STOP_GRACE_MS, ...(o.signal ? { signal: o.signal } : {}), log })
+  const proc: LimitedProc = existsSync(cwd)
+    ? await runInLimit(argv, { cwd, env, timeoutMs: o.check.timeoutSec * 1000, graceMs: STOP_GRACE_MS, ...(o.signal ? { signal: o.signal } : {}), log, label: o.scope.run ?? "check" })
     : missingFolder(cwdRel, log);
   log(`\n[exit ${proc.code}${proc.timedOut ? `, timed out after ${o.check.timeoutSec} s` : ""}${proc.aborted ? ", aborted" : ""}, ${Math.round(proc.ms / 1000)} s]\n`);
+  if (proc.limit?.placed) log(`[ran under the agents' CPU limit (${proc.limit.cores} cores)${proc.limit.window ? `: ${limitWords(proc.limit.window)}` : ""}]\n`);
   const report = reportOf({ out, check: o.check, copy: o.scope.copy, cwd: cwdRel, since: started, output: proc.out });
   if (report && report.notes[0]?.startsWith("read from the ")) log(`[${report.notes[0]}: ${report.passed ?? 0} passed, ${report.failed ?? 0} failed${report.failingFiles.length ? `, failing files ${report.failingFiles.slice(0, 5).join(", ")}` : ""}]\n`);
   const failingFiles = report?.failingFiles.length ? report.failingFiles : proc.code !== 0 ? failingFilesIn(proc.out).map((f) => (cwdRel === "." ? f : rootPathOf(f, cwdRel, o.scope.copy) ?? f)) : [];

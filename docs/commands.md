@@ -13,9 +13,9 @@ up here. `server/commands-inventory.test.ts` holds all of it, exact both ways. T
 
 | What | Count |
 | --- | ---: |
-| Routes registered | 727 |
-| Routes a catalogue entry points at | 254 |
-| Catalogue entries | 328 |
+| Routes registered | 730 |
+| Routes a catalogue entry points at | 257 |
+| Catalogue entries | 331 |
 | Class: Peer protocol | 54 |
 | Class: Auth | 8 |
 | Class: Share pages | 0 |
@@ -35,7 +35,7 @@ up here. `server/commands-inventory.test.ts` holds all of it, exact both ways. T
 | Pending (not yet a command) | 22 |
 | Chat socket frame types | 14 |
 | Document/window keydown listeners | 13 |
-| Hand-written tool specs | 157 |
+| Hand-written tool specs | 159 |
 
 ## Catalogue entries
 
@@ -312,6 +312,9 @@ up here. `server/commands-inventory.test.ts` holds all of it, exact both ways. T
 | `settings.memory.get` | Memory Settings | looks | `GET /api/settings/memory` | sessions |
 | `settings.subagents.get` | Subagent Profiles | looks | `GET /api/settings/subagents` | sessions |
 | `settings.align.set` | Save Alignment Settings | changes | `PUT /api/settings/align` | admin |
+| `settings.search.get` | Search Settings | looks | `GET /api/settings/search` | sessions |
+| `settings.search.set` | Turn the Local Search Service On or Off | changes | `PUT /api/settings/search` | admin |
+| `settings.search.local.start` | Start the Local Search Service | changes | `POST /api/settings/search/local/start` | admin |
 | `settings.cards.get` | Sova-wide Settings Cards | looks | `GET /api/settings/cards` | sessions |
 | `settings.cards.withdraw` | Dismiss Sova-wide Settings Card | changes | `POST /api/settings/cards/:card/withdraw` | admin |
 | `settings.assistant-default.set` | Set the Project Assistant's Default Model | changes | `PUT /api/settings/project-assistant` | admin |
@@ -1185,6 +1188,9 @@ Approving a schedule or a draft spec, the Overseer's permits and their revoke: a
 | `GET /api/settings/overseer` | sessions | `settings.overseer.get` |
 | `PUT /api/settings/project-assistant` | admin | `settings.assistant-default.set` |
 | `GET /api/settings/provider-limits` | sessions | `settings.provider-limits.get` |
+| `GET /api/settings/search` | sessions | `settings.search.get` |
+| `PUT /api/settings/search` | admin | `settings.search.set` |
+| `POST /api/settings/search/local/start` | admin | `settings.search.local.start` |
 | `GET /api/settings/spec` | sessions | `settings.spec.get` |
 | `GET /api/settings/subagents` | sessions | `settings.subagents.get` |
 | `GET /api/settings/summarizer` | sessions | `settings.summarizer.get` |
@@ -1295,3 +1301,4 @@ Per file, the tool names its object literals declare (`<computed: …>` where th
 | `server/transcript-cards-tool.ts` | 1 | `<computed: CARD_TOOL>` |
 | `server/transport/agent-tool.ts` | 1 | `transport_setup` |
 | `server/vis-check.ts` | 1 | `vis_check` |
+| `server/web/tools.ts` | 2 | `search_web`, `read_link` |

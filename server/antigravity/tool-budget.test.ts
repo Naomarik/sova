@@ -18,7 +18,7 @@ test("a declaration is measured as agy is sent it: name, description and schema"
 });
 
 test("Sova's lazy tools are never cut and never warned about, however large", () => {
-  const huge = Array.from({ length: 80 }, (_, i) => tool(`t${i}`, 3_000)); // 240k chars, slimming off and big tool servers
+  const huge = Array.from({ length: 80 }, (_, i) => tool(`t${i}`, 3_000)); // 240k chars: big tool servers
   const b = toolBudget(huge, (n) => EAGER_TOOL_NAMES.includes(n));
   assert.deepEqual(b, { chars: 0, budget: ANTIGRAVITY_TOOL_BUDGET_CHARS, cut: [] });
   assert.equal(toolBudgetWarning(b), null);
@@ -31,7 +31,7 @@ test("eager tools past the budget are cut largest first, until the rest fits, an
   assert.deepEqual(b.cut, ["biggest"], "65k − 30k fits under 57k");
   const w = toolBudgetWarning(b)!;
   assert.match(w, /^1 of this chat's tools won't reach Antigravity's model: `biggest`\./);
-  assert.match(w, /Slim tools/);
+  assert.match(w, /Remove a tool server/);
   const tight = toolBudget(tools, (n) => n !== "lazy", 12_000);
   assert.deepEqual(tight.cut, ["biggest", "big", "mid"]);
   assert.match(toolBudgetWarning(tight)!, /^3 of this chat's tools .*`biggest`, `big`, `mid`\./);

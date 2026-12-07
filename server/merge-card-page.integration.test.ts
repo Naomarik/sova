@@ -8,7 +8,6 @@
 //   node, never redrawn at its estimate for a frame, and the rows above it never move.
 // Chrome or Chromium must be installed (as the tour tests: nothing is downloaded).
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
 import { cpSync, existsSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { join, normalize } from "node:path";
 import { after, before, test } from "node:test";
@@ -16,24 +15,20 @@ import type { Browser, Page, WebSocketRoute } from "playwright-core";
 import type { SessionSummary } from "../shared/protocol";
 import type { MergeCard } from "../shared/merge-queue";
 import { launchTourBrowser } from "./tours/browser";
+import { builtApp } from "./built-app.test.helper";
 import { scratchRoot } from "./test-scratch";
 
-const ROOT = join(import.meta.dirname, "..");
 const ORIGIN = "http://sova.test";
-/** The build the tab opened on, and a rebuild of it whose card file has another name. */
-let older = "";
+/** The build the tab opened on (this tree's app, built once for every file that serves it: built-app.test.helper.ts;
+    SOVA_MERGE_CARD_DIST=<dir>: a build made elsewhere, by hand, to show a tree without a fix fails), and a rebuild of
+    it whose card file has another name: a copy, the shared build is only read. */
+const older = process.env.SOVA_MERGE_CARD_DIST || (await builtApp());
 let newer = "";
 let cardFile = "";
 let browser: Browser;
 
 before(async () => {
   const scratch = scratchRoot("sova-merge-card-page-");
-  // SOVA_MERGE_CARD_DIST=<dir>: drive a build made elsewhere (by hand, to show a tree without a fix fails).
-  older = process.env.SOVA_MERGE_CARD_DIST || join(scratch, "dist");
-  if (!process.env.SOVA_MERGE_CARD_DIST) {
-    const r = spawnSync(process.execPath.includes("bun") ? "node" : process.execPath, [join(ROOT, "node_modules/vite/bin/vite.js"), "build", "--outDir", older, "--emptyOutDir", "--logLevel", "error"], { cwd: ROOT, encoding: "utf8" });
-    assert.equal(r.status, 0, r.stderr);
-  }
   // The rebuild: the same files, the card's code file renamed (as a changed hash renames it) and
   // every file that names it changed with it. The older name is gone from it.
   newer = join(scratch, "dist-newer");
@@ -101,6 +96,21 @@ interface Served {
   hellos: number;
   /** Every card code file asked for: its name and the answer's status. */
   cardLoads: string[];
+}
+
+/** The card files asked for, a request repeated back to back counted once, and no request made more
+    than twice in a row. The card file is asked for by its preload and by its import: an older Chrome
+    kept the preload's failure and asked once, a newer one (about 156 on) asks again for the import, so
+    2 is the browser's own ceiling. A third ask in a row would be Sova retrying the file itself. */
+function asked(loads: string[]): string[] {
+  const runs: { load: string; n: number }[] = [];
+  for (const load of loads) {
+    const last = runs.at(-1);
+    if (last?.load === load) last.n++;
+    else runs.push({ load, n: 1 });
+  }
+  for (const r of runs) assert.ok(r.n <= 2, `${r.load} asked for ${r.n} times in a row: ${JSON.stringify(loads)}`);
+  return runs.map((r) => r.load);
 }
 
 /** The chat open, every request answered from `served`; resolves with the page and its session feed (once open). */
@@ -185,7 +195,7 @@ test("a card whose code file a rebuild removed says Sova was updated, and Reload
     feed().send(JSON.stringify({ type: "merge_cards", session: "s1", cards: served.cards }));
     const box = page.locator(".card-error");
     await box.waitFor({ timeout: 10_000 });
-    assert.deepEqual(served.cardLoads, [`${cardFile} 404`]);
+    assert.deepEqual(asked(served.cardLoads), [`${cardFile} 404`]);
     const title = () => box.locator(".banner-title").innerText();
     await until("the box to say what is wrong", async () => (await title()) !== "");
     assert.equal(await title(), "This card needs the newer Sova. Reload the page to draw it.");
@@ -197,7 +207,7 @@ test("a card whose code file a rebuild removed says Sova was updated, and Reload
     await navigated;
     await page.locator(".mq-chat-card").waitFor({ timeout: 20_000 });
     assert.equal(await page.locator(".card-error").count(), 0);
-    assert.deepEqual(served.cardLoads, [`${cardFile} 404`, "TranscriptCard-NEWERBLD.js 200"]);
+    assert.deepEqual(asked(served.cardLoads), [`${cardFile} 404`, "TranscriptCard-NEWERBLD.js 200"]);
   } finally {
     await page.context().close();
   }

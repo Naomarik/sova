@@ -33,7 +33,7 @@ watcher, the price seed and the share listener. The pi harness boundary has its 
 - `sova-runtime.service` lives in `~/.config/systemd/user/` (`Restart=always`). Its ExecStart is
   `scripts/start-server.sh` (Bun); `node --import tsx server/index.ts` on a unit not yet switched.
   Without a watcher, the process keeps the code it loaded at start.
-- Chats, workers (pi or claude-code, from agent_spawn/team_create), team members and hidden chats run
+- Chats, workers (pi or claude-code, from the spawn and team-create ops), team members and hidden chats run
   in processes of their own (§app/chat-processes) and keep running through a restart; the webapp
   reconnects. A permanent stop of the server doesn't stop them either: each exits on its own once it
   has been idle with no server for its idle time. To stop them for good (a teardown, a removed install),
@@ -157,6 +157,18 @@ nothing heavy) and writes `<state root>/stalls/stalls.jsonl`, 1 MiB then rotated
 - `SOVA_STALL_RECORDER=off` turns it off, `SOVA_STALL_STACKS=off` keeps it without the sampler.
 - The watcher follows imports, and `stall-recorder-worker.ts` is loaded by URL: the dev watcher
   doesn't restart on an edit to it alone.
+
+### The list's read threads (`server/session-scan*.ts`)
+
+The session list reads each changed file in one pass (`session-scan.ts` `scanFile`: head, tail window,
+outline, align and worker marks), on a small pool of threads (`session-scan-pool.ts`; half the cores, 1
+to 4; `SOVA_LIST_SCAN_WORKERS=<n>`, `0` keeps every read on the main thread). Files under 64 KB, and
+grown files whose align scan holds stored entries, are read on the main thread; a thread that can't
+start or fails hands its reads to the main thread. `session-scan.ts` and what it imports stay pure (no
+state root, no stores: kept preview labels come in with the job). Its records must stay the old passes'
+byte for byte: `session-scan.test.ts` holds it to `session-scan.legacy.test.helper.ts`.
+- `session-scan-worker.ts` is loaded by URL, like the stall recorder's: restart the dev server by hand
+  after an edit to it alone.
 
 ### State files (`server/state-file.ts`)
 

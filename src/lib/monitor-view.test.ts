@@ -525,3 +525,20 @@ test("Open Session: the Overseer's chat opens on the Overseer page (an earlier o
   assert.equal(monitorOpenHref(at.find((r) => r.sessionPath === old)!), "#/overseer/h/0190aaaa-0000-7000-8000-000000000002");
   assert.equal(monitorOpenHref({}), null, "no session, no link");
 });
+
+test("the merge queue's checks under the agents' CPU limit: their own group, now and on the chart", () => {
+  const checks = { cpuPct: 150, rssBytes: GB, privBytes: 800 * MB, swapBytes: 0, procCount: 2, procs: [proc(700, "pnpm test", 150, GB)] };
+  const rows = liveRows(snapshot({ checks }));
+  const row = rows.find((r) => r.kind === "checks")!;
+  assert.deepEqual([row.label, row.caption, row.cpuPct, row.rssBytes, row.procCount], ["Merge queue checks", "under the agents' CPU limit", 150, 800 * MB, 2]);
+  assert.equal(rows.indexOf(row), rows.findIndex((r) => r.kind === "escaped") - 1, "after the sessions, before escaped processes");
+  assert.ok(livePids(snapshot({ checks })).has(700));
+  // An empty slice, or a server that places no checks there, shows no row.
+  assert.ok(!liveRows(snapshot({ checks: { ...checks, procCount: 0, procs: [] } })).some((r) => r.kind === "checks"));
+  assert.ok(!liveRows(snapshot()).some((r) => r.kind === "checks"));
+  // The chart's group reads the same words, and a scrubbed moment orders it the same way.
+  assert.equal(groupLabel("checks", {}), "Merge queue checks");
+  const at = rowsAt(point(1, { "/s/a.jsonl": [5, MB], checks: [90, GB], unattributed: [1, MB], server: [2, MB] }), {}, undefined);
+  assert.deepEqual(at.map((r) => r.kind), ["server", "session", "checks", "unattributed"]);
+  assert.equal(chargedTo({ group: "checks" }, {}), "Merge queue checks");
+});

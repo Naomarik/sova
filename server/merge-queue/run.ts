@@ -31,7 +31,8 @@ import type { RunHooks, RunInput, RunMerge, RunOutcome } from "./contract";
 import type { FlakySeen } from "./flaky";
 import { copyGit, type CopyLockOpts, MERGE_UNDO, unheeded } from "./copy";
 import type { LockBlock, LockDeps } from "./copy-lock";
-import { assertCopyOutsideState, CopyRefused, fillLfs, fillSubmodules, gitOut, gitProc, mergeCopyPath, modulesOf, moveCopy, prepareCopy, runProc, STOP_GRACE_MS } from "./copy";
+import { assertCopyOutsideState, CopyRefused, fillLfs, fillSubmodules, gitOut, gitProc, mergeCopyPath, modulesOf, moveCopy, prepareCopy, STOP_GRACE_MS } from "./copy";
+import { contended, limitWords, runInLimit } from "./cpu-limit";
 import { reviewStep, type ReviewDeps } from "./review-step";
 import { kitChangedBy, kitDeclAt, kitDiff, kitHashAt, ownFolder, ownReviewWords, readKitDecl, reviewerFixIn, reviewerProfileOf } from "./review-kit";
 import { dropReviewCopy, makeScratchCopy, REVIEW_FIX_REFS } from "./scratch";
@@ -239,7 +240,7 @@ async function runSetup(o: {
       continue;
     }
     st.log(`$ ${argv.join(" ")}\n`);
-    const p = await runProc(argv, { cwd: o.scope.copy, env: envOf(o.def, o.scope, { step: `setup:${decl.id}` }), timeoutMs: decl.timeout * 1000, graceMs: STOP_GRACE_MS, signal: o.signal, log: st.log });
+    const p = await runInLimit(argv, { cwd: o.scope.copy, env: envOf(o.def, o.scope, { step: `setup:${decl.id}` }), timeoutMs: decl.timeout * 1000, graceMs: STOP_GRACE_MS, signal: o.signal, log: st.log, label: o.scope.run ?? "setup" });
     if (p.code === 0) {
       cache[decl.id] = fp;
       writeFileSync(file, JSON.stringify(cache));
@@ -494,7 +495,7 @@ async function runOnce(input: RunInput, hooks: RunHooks, deps: RunDeps): Promise
   const changed = (await gitProc(copy, ["diff", "--name-only", `${base}...${mergeSha}`])).out.split("\n").filter(Boolean);
   const changedFile = join(input.runDir, "changed.txt");
   const names = input.namesFile ?? deps.leakNames?.({ id: project.id, root: project.root }) ?? null;
-  const scope: CopyScope = { project: project.root, projectId: project.id, copy, slot: mergeSlotOf(def), data: join(input.runDir, "data"), target, base, tip: mergeSha, changedFile, ...(names ? { leakNames: names } : {}), ...(input.scanLevel ? { leakScan: input.scanLevel } : {}) };
+  const scope: CopyScope = { project: project.root, projectId: project.id, copy, slot: mergeSlotOf(def), data: join(input.runDir, "data"), target, base, tip: mergeSha, changedFile, run: input.runId, ...(names ? { leakNames: names } : {}), ...(input.scanLevel ? { leakScan: input.scanLevel } : {}) };
   mkdirSync(scope.data, { recursive: true });
   writeFileSync(changedFile, `${changed.join("\n")}\n`);
 
@@ -553,7 +554,7 @@ async function runOnce(input: RunInput, hooks: RunHooks, deps: RunDeps): Promise
     const argv = inst.run.map((a) => render(a, templateVarsOf(def, scope)));
     is.log(`$ ${argv.join(" ")}\n`);
     await forgetSetup(copy);
-    const p = await runProc(argv, { cwd: copy, env: envOf(def, scope, { step: "install" }), timeoutMs: inst.timeout * 1000, graceMs: STOP_GRACE_MS, signal, log: is.log });
+    const p = await runInLimit(argv, { cwd: copy, env: envOf(def, scope, { step: "install" }), timeoutMs: inst.timeout * 1000, graceMs: STOP_GRACE_MS, signal, log: is.log, label: input.runId });
     if (p.aborted) return (is.end("failed", { detail: "aborted" }), voided("aborted"));
     if (p.timedOut) return (is.end("failed", { detail: `timed out after ${inst.timeout} s` }), out({ verdict: "machine", why: `the install ran past its time limit (${inst.timeout} s)`, copy, mergeSha }));
     if (p.code !== 0) {
@@ -646,6 +647,17 @@ async function runOnce(input: RunInput, hooks: RunHooks, deps: RunDeps): Promise
     await review?.cancel();
     return o;
   };
+  // §app.merge-queue/time-limit: a check cut at its time limit while the other work under the agents' CPU limit held
+  // it back and it wanted the CPU itself (cpu-limit.ts slowedByLimit) is still timed on the target alone; then, rather
+  // than blamed or pausing the queue, it is excused (`limited`): the run goes back in line once (a machine outcome),
+  // never to the branch's chat. One slowed only by its own demand, or hanging, keeps today's rules.
+  const slowedOf = (r: CheckRun) => (r.proc.timedOut && r.proc.limit?.placed && r.proc.limit.slowed ? r.proc.limit : null);
+  const limited: { check: PlannedCheck; words: string }[] = [];
+  const excuse = (check: PlannedCheck, lim: NonNullable<ReturnType<typeof slowedOf>>): void => {
+    const words = lim.window ? limitWords(lim.window) : "";
+    limited.push({ check, words });
+    hookEvent(hooks, { kind: "note", by: "queue", note: "cpu-limit", step: `check:${baseOf(check.id)}`, why: `${check.label} ran past its ${check.timeoutSec} s time limit, slowed by the agents' CPU limit${words ? ` (${words})` : ""}: not the branch's` });
+  };
   if (declared === "none" && !list.length) {
     const r = review ? await review.result : null;
     return reviewed(r, out({ verdict: "passed", tip, mergeSha, copy, noChecks: true, notes: [{ kind: "no-checks", text: "No checks declared: landed after a clean merge", at: now() }] }));
@@ -677,7 +689,7 @@ async function runOnce(input: RunInput, hooks: RunHooks, deps: RunDeps): Promise
     const broken: NonNullable<RunOutcome["broken"]> = [];
     // §app.merge-queue/time-limit: a check cut at its time limit (on the merge, or on its rerun there) is timed on the
     // target alone below; `overTime` the ones that run past it there too.
-    const slow: { check: PlannedCheck; log: string }[] = [];
+    const slow: { check: PlannedCheck; log: string; limited?: NonNullable<ReturnType<typeof slowedOf>> }[] = [];
     const overTime: { check: PlannedCheck; log: string }[] = [];
     const slowMine: { check: PlannedCheck; log: string; ms: number }[] = [];
     // The run's last look for late picks: once every check has run and the review has answered (polled meanwhile). A
@@ -708,8 +720,9 @@ async function runOnce(input: RunInput, hooks: RunHooks, deps: RunDeps): Promise
       const r = await runCheck({ def, scope, check, stepId: check.id, logFile: st.file, fresh: fresh({ release }), signal });
       if (r.proc.aborted || signal.aborted) return finish((st.end("failed", { detail: "aborted" }), voided("aborted")));
       if (r.proc.timedOut) {
-        st.end("failed", { detail: `ran past its time limit (${check.timeoutSec} s): timed on ${target} alone next` });
-        slow.push({ check, log: st.s.log });
+        const lim = slowedOf(r);
+        st.end("failed", { detail: `ran past its time limit (${check.timeoutSec} s)${lim ? ", slowed by the agents' CPU limit" : ""}: timed on ${target} alone next` });
+        slow.push({ check, log: st.s.log, ...(lim ? { limited: lim } : {}) });
         continue;
       }
       const counts = countsOf(r.report);
@@ -753,8 +766,9 @@ async function runOnce(input: RunInput, hooks: RunHooks, deps: RunDeps): Promise
       const r2 = await runCheck({ def, scope, check, stepId: `rerun-tip:${check.id}`, logFile: again.file, ...(files.length ? { files } : {}), ...(tests.length ? { tests } : {}), fresh: fresh({ rerun: true }), signal });
       if (r2.proc.aborted || signal.aborted) return finish((again.end("failed", { detail: "aborted" }), voided("aborted")));
       if (r2.proc.timedOut) {
-        again.end("failed", { detail: `ran past its time limit (${check.timeoutSec} s): timed on ${target} alone next` });
-        slow.push({ check, log: again.s.log });
+        const lim = slowedOf(r2);
+        again.end("failed", { detail: `ran past its time limit (${check.timeoutSec} s)${lim ? ", slowed by the agents' CPU limit" : ""}: timed on ${target} alone next` });
+        slow.push({ check, log: again.s.log, ...(lim ? { limited: lim } : {}) });
         continue;
       }
       // Never a pass on a guess: the rerun counts for a file only when it shows it ran it (`ranFiles`, or for a runner that
@@ -842,6 +856,12 @@ async function runOnce(input: RunInput, hooks: RunHooks, deps: RunDeps): Promise
         const r = await runCheck({ def, scope: baseScope, check, stepId: `rerun-master:${check.id}`, logFile: st.file, ...(files.length ? { files: onBase } : {}), ...(tests?.length ? { tests } : {}), fresh: fresh({ rerun: true }), signal });
         if (r.proc.aborted || signal.aborted) return finish((st.end("failed", { detail: "aborted" }), voided("aborted")));
         if (r.proc.timedOut) {
+          const lim = slowedOf(r);
+          if (lim) {
+            st.end("failed", { detail: `ran past its ${check.timeoutSec} s limit on ${target} alone, slowed by the agents' CPU limit` });
+            excuse(check, lim);
+            continue;
+          }
           // Red with the branch, and past the limit on the target alone: whose can't be told in time; the user decides.
           st.end("failed", { detail: `runs past its ${check.timeoutSec} s limit on ${target} alone: whose failure can't be told` });
           overTime.push({ check, log: st.s.log });
@@ -923,8 +943,23 @@ async function runOnce(input: RunInput, hooks: RunHooks, deps: RunDeps): Promise
         const r = await runCheck({ def, scope: baseScope, check, stepId: `rerun-master:${check.id}`, logFile: st.file, fresh: true, signal });
         if (r.proc.aborted || signal.aborted) return finish((st.end("failed", { detail: "aborted" }), voided("aborted")));
         if (r.proc.timedOut) {
+          // Past it on the target alone too: the limit's doing when either run was slowed by it, else not the branch's.
+          const lim = slowedOf(r) ?? s.limited;
+          if (lim) {
+            st.end("failed", { detail: `runs past its ${check.timeoutSec} s limit on ${target} alone too, slowed by the agents' CPU limit` });
+            excuse(check, lim);
+            continue;
+          }
           st.end("failed", { detail: `runs past its ${check.timeoutSec} s limit on ${target} alone too: not the branch's` });
           overTime.push({ check, log: st.s.log });
+          continue;
+        }
+        const masterWindow = r.proc.limit?.placed ? r.proc.limit.window : null;
+        if (s.limited && !(masterWindow && contended(masterWindow))) {
+          // In time on the target alone, but with the branch it was slowed by the other work under the limit: excused.
+          // (Had the target's run been held back just as much and still finished in time, the branch is the slow one.)
+          st.end(r.proc.code === 0 ? "passed" : "failed", { detail: `finishes on ${target} alone in ${secsOf(r.proc.ms)} (limit ${check.timeoutSec} s); with the branch it was slowed by the agents' CPU limit` });
+          excuse(check, s.limited);
           continue;
         }
         st.end(r.proc.code === 0 ? "passed" : "failed", { detail: `finishes on ${target} alone in ${secsOf(r.proc.ms)} (limit ${check.timeoutSec} s${r.proc.code === 0 ? "" : `, exit ${r.proc.code}`}): the time-out is the branch's` });
@@ -941,6 +976,12 @@ async function runOnce(input: RunInput, hooks: RunHooks, deps: RunDeps): Promise
       return finish(out({ verdict: "failed", blame: a.verdict === "failed" ? a.blame! : input.resolution ? "resolution" : "branch", why: a.verdict === "failed" ? `${a.why}; ${slowWhy}` : slowWhy, notes: attributed, copy, mergeSha, tip, ...(a.targetRed.length ? { targetRed: a.targetRed } : {}), ...flagged }));
     }
     if (a.verdict === "failed") return finish(out({ verdict: "failed", blame: a.blame!, why: a.why!, notes: attributed, copy, mergeSha, tip, ...(a.targetRed.length ? { targetRed: a.targetRed } : {}), ...flagged }));
+    // Slowed by the other work under the agents' CPU limit: nobody blamed; the queue runs it again once, then the entry
+    // waits for the user.
+    if (limited.length) {
+      const why = limited.map((l) => `${l.check.label} ran past its ${l.check.timeoutSec} s time limit, slowed by the agents' CPU limit${l.words ? ` (${l.words})` : ""}`).join("; ");
+      return finish(out({ verdict: "machine", blame: "machine", why, slowedByLimit: limited.map((l) => ({ check: baseOf(l.check.id), label: l.check.label, limitSec: l.check.timeoutSec })), notes: attributed, copy, mergeSha, tip }));
+    }
     // Past the limit on the target alone too: not the branch's. The queue pauses at once and asks the user.
     if (overTime.length) {
       const why = overTime.map((o) => `${o.check.label} runs past its ${o.check.timeoutSec} s time limit on ${target} alone too (log: ${o.log})`).join("; ");
@@ -1000,7 +1041,7 @@ async function tryOnce(input: RunInput, hooks: RunHooks, deps: RunDeps): Promise
   // A trial runs every check in full: every tracked file of the commit reads as changed, and each check as picked.
   writeFileSync(changedFile, input.trialOf ? `${(await gitOut(copy, ["ls-tree", "-r", "--name-only", "HEAD"]).catch(() => "")).trim()}\n` : "\n");
   const names = input.namesFile ?? deps.leakNames?.({ id: project.id, root: project.root }) ?? null;
-  const scope: CopyScope = { project: project.root, projectId: project.id, copy, slot: mergeSlotOf(def), data: join(input.runDir, "data"), target, base, tip: base, changedFile, ...(names ? { leakNames: names } : {}), ...(input.scanLevel ? { leakScan: input.scanLevel } : {}) };
+  const scope: CopyScope = { project: project.root, projectId: project.id, copy, slot: mergeSlotOf(def), data: join(input.runDir, "data"), target, base, tip: base, changedFile, run: input.runId, ...(names ? { leakNames: names } : {}), ...(input.scanLevel ? { leakScan: input.scanLevel } : {}) };
   mkdirSync(scope.data, { recursive: true });
   const failed = await runSetup({ def, scope, steps, idPrefix: "setup:", labelPrefix: "Setup: ", kind: "setup", signal });
   if (signal.aborted) return voided("aborted");
@@ -1068,6 +1109,9 @@ async function tryOnce(input: RunInput, hooks: RunHooks, deps: RunDeps): Promise
       const st = steps.start(`check:${check.id}`, "check", check.label, { source: check.source });
       const r = await runCheck({ def, scope, check, stepId: check.id, logFile: st.file, fresh: freshOf(def, { release: isReleaseRun(input) }), signal });
       if (r.proc.aborted || signal.aborted) return (st.end("failed", { detail: "aborted" }), voided("aborted"));
+      // Slowed by the other work under the agents' CPU limit: the dry run couldn't run, nobody blamed (run.ts excused).
+      const lim = r.proc.timedOut && r.proc.limit?.placed && r.proc.limit.slowed ? r.proc.limit : null;
+      if (lim) return (st.end("failed", { detail: `ran past its time limit (${check.timeoutSec} s), slowed by the agents' CPU limit` }), out({ verdict: "machine", why: `${check.label} ran past its ${check.timeoutSec} s time limit on ${where}, slowed by the agents' CPU limit${lim.window ? ` (${limitWords(lim.window)})` : ""}`, copy }));
       if (r.proc.timedOut) return (st.end("failed", { detail: `timed out after ${check.timeoutSec} s` }), out({ verdict: "failed", why: `${check.label} timed out after ${check.timeoutSec} s on ${where}`, copy }));
       logReused(st, r);
       if (r.proc.code === 0) {
@@ -1539,7 +1583,7 @@ async function landDrafts(o: { input: RunInput; copy: string; ident: Record<stri
     : `Made official by the merge queue: ${o.input.entry.branch} at ${short(o.input.commit)}, approved ${a.at.slice(0, 16).replace("T", " ")}; committed before the run's checks (run ${o.input.runId})`;
   const argv = [process.execPath, tool, "land", "--commit", "HEAD", "--by", by, "--verification", verification, "--write", "--root", o.copy, "--json"];
   st.log(`$ ${argv.slice(1).join(" ")}\n`);
-  const p = await runProc(argv, { cwd: o.copy, env: { ...process.env as Record<string, string> }, timeoutMs: 300_000, signal: o.signal, log: st.log });
+  const p = await runInLimit(argv, { cwd: o.copy, env: { ...process.env as Record<string, string> }, timeoutMs: 300_000, signal: o.signal, log: st.log, label: o.input.runId });
   if (p.aborted) return (st.end("failed", { detail: "aborted" }), { kind: "machine", why: "aborted" });
   let j: { exit?: number; written?: boolean; nothingToLand?: boolean; paths?: unknown[]; findings?: { id?: string; draft?: string; code?: string; message?: string }[]; commitMessage?: { subject?: string; body?: string } } | null = null;
   try {

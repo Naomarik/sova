@@ -8,7 +8,7 @@ order: 9
 ## Get a team
 
 Ask for one. In [Delegate](/docs/modes/delegate/), "have a team build it" is enough: when you ask
-for a team, the agent always starts a real one (with its `team_create` tool), never separate
+for a team, the agent always starts a real one (its `team_ops` tool's `create`), never separate
 workers it calls a team. Without being asked, it starts a team when parts change the same files or
 interfaces, stack on each other, feed each other findings, or have a checker sending findings
 straight to builders. Focused jobs that don't depend on each other go to separate workers instead.
@@ -86,7 +86,8 @@ none (the built-in OpenAI profile, for one), the coordinator runs on your chat's
 - **It's the one voice back to your chat.** Members' results go to the coordinator, not to you.
   It sends milestones and concerns with `team_report`, which ask nothing of you and start no turn,
   and asks your chat with `team_ask` when the team needs something only it can decide. A question
-  reaches your chat after its current step, even while it's busy, and ends an `agent_wait`, so it
+  reaches your chat after its current step, even while it's busy, and ends a wait on workers
+  (`agent_ops` `wait`), so it
   never waits for your chat's final answer. Its own result reaches your chat too, and starts a turn
   there only once no member is still working.
 - **It hands members over.** When a member is running out of context before its work is done, the

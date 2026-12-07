@@ -2727,7 +2727,8 @@ field and the Overseer split button (§app.session-list/search).
 | State | What renders |
 |---|---|
 | Loading (first fetch, after 300ms) | 6 × `<div class="skeleton skeleton-row">` inside `.sidebar-list`, separated by `--space-2`. Put `aria-busy="true"` on the `nav`. Nothing appears before 300ms |
-| Error | `.banner.banner-error` at `--space-3` inset, with `alert-circle`. Title: "Couldn't read your sessions." Body: "Nothing in `~/.pi/agent/sessions` or your chats folder was changed. Check the server is running, then retry." `.banner-action`: `<button class="button button-sm">Retry</button>`. If rows loaded earlier, keep them visible below the banner |
+| Still loading (no list yet, a read running for 8 s) | The placeholder rows give way to `<div class="empty sidebar-still-loading" role="status">`: title "Still loading…", body the live fact: "{n} KB received so far." (MB past 1024 KB, one decimal) while the answer arrives, "Waiting for the server to answer." before its first byte. `aria-busy` stays on the `nav`. It leaves when the list lands, or for Error when the read fails (§app.session-list/list-reads) |
+| Error (no list yet) | Only while this window has never held a list: once rows are on screen, a failed or hung read never shows it, and the window tries again quietly (§app.session-list/list-reads). `.banner.banner-error` at `--space-3` inset, with `alert-circle`. Title: "Couldn't read your sessions." Body: when the server didn't answer (the read hung three times, the connection failed, or a gateway answered 502, 503 or 504 for it), "The server didn't answer in time. Check it's running, then retry." when the server answered with an error of its own (a 401, a 500), "Nothing in `~/.pi/agent/sessions` or your chats folder was changed. Check the server is running, then retry." Either way the reason follows, muted: "(no answer after 3 tries)", "(The Sova server isn't reachable.)", "(503 Service Unavailable)", or the server's own error. `.banner-action`: `<button class="button button-sm">Retry</button>` |
 | Empty (0 sessions on disk) | `.empty`. Title: "0 sessions in `{dir}`.", `{dir}` the sessions folder of the server's own agent dir (`GET /api/sessions/dir`), with the home folder as `~` (`~/.pi/agent/sessions` on a default host); once the chats folder exists (`GET /api/chats-folder`), "0 sessions in `{dir}` or `{chats folder}`.", the chats folder written the same way, since the chats made since chat homes are kept there; until the server has said, "0 sessions yet." Body: "Start one here, or run `pi` in a terminal. It'll show up in this list." One `.empty-action`: `New Session` (secondary) |
 | No matches | `.empty`. Title: "0 of 48 match “{query}”." Body: "We search titles, folders, models, and tags." Action: `<button class="button">Clear Search</button>` |
 
@@ -2919,7 +2920,13 @@ the session feed compare (§app.decisions/push) drops it too, its once-a-minute 
 included. So a change no watch hears (another server's stores, a program writing outside the
 watched folders) reaches a kept list within about a minute, at that safety net. Loading or
 refreshing a window never reads a kept list: its feed's new connection drops it, so the window's
-first list read builds the list afresh and shows a change made outside Sova at once. That needs the session folders and live records watched, as they are while a feed is
+first list read builds the list afresh and shows a change made outside Sova at once, except right
+after a start, when it shows the saved list first (§app.session-list/saved-listing). Every later
+read of that window (it comes back to the tab, its feed reconnects, the feed tells it the list
+changed) says it already holds a list (`again=1`) and is answered from the list the server holds:
+the session feed's last comparison while nothing has signalled a change since it ran, otherwise
+any listing as above. None of those builds every row afresh, and none answers from before a
+change this server made or heard: a request that changed something drops both first. That needs the session folders and live records watched, as they are while a feed is
 connected, Sova's event stream has a subscriber or the Overseer's loop reads the digest; while
 nothing watches them, a change made outside this server (a TUI writing a session, another server's
 stores) can't be heard, so a finished list serves further callers for up to **1 second** after its
@@ -2974,6 +2981,100 @@ above, which the further one then follows. So a caller that archives,
 renames, creates a session or gives one a One at a time profile sees that change in the very next
 listing it asks for, and so does the One at a time check that follows it.
 
+## §app.session-list/list-builds — At most two list builds at a time
+
+However many callers ask for the session list at once, the server runs one build of it and keeps
+at most one more waiting. Every caller that asks while a build runs shares that waiting build, or
+the running one where it may use it (§app.session-list/listing-reuse): a window's read and its
+hung-read resend (§app.session-list/list-reads), a second device, the session feed's comparison,
+the Overseer and its attention count, schedules and the merge queue. The waiting build starts when
+the running one ends, so it started after each of its callers asked and reads every change made
+up to then, a file written while the running build read it included. A file is read by one build
+at a time: a build that needs a file another is still reading waits for that read and uses it. So
+a slow start never piles builds on itself: five reads of the list while one build runs cause at
+most two builds in all.
+
+## §app.session-list/saved-listing — After a start, the list shows from a saved copy
+
+The server keeps a copy of what it read from each session file, so that a restart or a reboot
+doesn't read every chat again before the list shows.
+
+- **The saved copy.** `session-summaries.json` in Sova's state folder (`~/.pi/agent/sova/`),
+  readable only by you: for each session file its size and modification time, what its row reads
+  from the file (title, times, model, goal line, marks), where Sova's reads of it stopped, and the
+  opening of its last message and reply and the end of its last reply (about 1,600 characters a
+  chat; about 12 MB for 5,500 chats). It is saved whole, at most once a minute while something in
+  it changed, and when the server stops.
+- **Only changed chats are read again.** At a start the server loads the copy and checks each
+  file's size and modification time against it. A file that matches is not opened; a file that only
+  grew is read from where Sova stopped (§chat.alignment/session-mark says when its alignment mark is
+  read again from the start); a new file, or one that changed otherwise, is read whole.
+- **Rows at once.** From a start until the first full check of every file has finished, a window's
+  first read (§app.session-list/list-reads) and its session feed are answered at once from the saved
+  copy. Live, archived, renamed, grouped and attention marks on those rows are current; what comes
+  from a chat's own text (its last activity, goal line, last-message preview, unread dot) is as Sova
+  last saved it. A chat deleted while Sova was stopped still shows until the check (opening it says
+  "Couldn't find this session."), and one made meanwhile appears with the check. Nothing on screen
+  says a check is running: when it finishes, the rows that differ update in place
+  (§app.decisions/list-rows). From then on every read works as §app.session-list/listing-reuse
+  says. Every other caller (a peer, an older window, the Overseer, the attention count, schedules,
+  the merge queue) waits for the check, as before.
+- **When the copy can't be used as is.** A copy saved by a Sova whose rows read differently still
+  shows at once, while every file is read again. A missing or damaged copy, or one of a version this
+  Sova doesn't know, is ignored: the start reads every file, with Still loading
+  (§app.session-list/states), as before, and a new copy is saved. None of these shows an error.
+- **A deleted chat leaves at once.** Every session Sova deletes (§app.session-list/archive-cleanup) removes
+  its entry from the copy, on disk too, as the delete finishes, so no text of a deleted chat stays
+  there.
+
+## §app.session-list/list-reads — How a window reads the list
+
+A window reads `GET /api/sessions` (§app.decisions/list-rows, §app.session-list/listing-reuse) so that a slow
+link still gets its list:
+
+- **One read at a time.** Whatever asks while a read runs (a return to the page, the session feed's
+  nudges and resyncs, this window's own actions, Retry) gets one more read after it, however many
+  asked. A read that finishes always lands, whoever asked since: an answer is never dropped for a
+  newer question. The one exception stays as it was: an answer read before this window's own archive
+  or unarchive settled is dropped, and read again. A read that is replaced (it asks for the rows a
+  place no longer needs, or more) or hangs is aborted, never left running beside the next.
+- **One read per return.** Coming back to the page fires several events at once (the window
+  focused, the tab shown, a page restored from Back, the network back) and often reopens the
+  session feed's socket. A read sent within the last 5 seconds, running or landed, answers all of
+  them: one return is one read. A reopened socket whose version the read can't continue still reads
+  again (§app.decisions/list-rows "Safety net").
+- **The first read is the open scope.** The window's reads ask for `scope=open`: every row but a
+  worker's own session and an archived chat that isn't live, unless an organization or a project owns
+  it (`inOpenScope` in `src/lib/summary-diff.ts`). The Archive's count adds the archived rows the
+  server says it left out (`X-Sova-Archived-Count`, then each frame's `archived`), so "Archive · {n}"
+  counts every archived session before they are read; the overview's "{n} sessions across {f}
+  folders" adds the main threads and folders it left out (`X-Sova-Archived-Glance`, each frame's
+  `glance`). Every read after the first says `again=1`. The first read also says it may take the
+  saved list (`saved=1`), which the server gives only right after a start
+  (§app.session-list/saved-listing, §app.decisions/list-rows); so does the next read after the feed
+  says the server started again.
+- **The rest when a place shows them.** While a place that shows or lists those rows is on screen,
+  every read reads every row (no `scope`); a read of the open scope running is aborted for it, unless
+  no list has landed yet, which lands first. Those places: the Archive open, a search, the Groups
+  region open; a group's workspace, the projects and organizations pages, the Overseer page, the
+  Agents board, the explanations, the resource monitor; and a chat route to one of those rows (an
+  archived chat or a helper's own session opened by link or reload), whose column shows the loading
+  block until the whole list lands, never "Couldn't find this session." unless the whole list lacks it
+  too. Once no such place is on screen, the next read is the open scope again. The overview, the list
+  and a chat the open scope carries never read every row.
+- **A hung read is sent again.** A read that receives no byte for 20 seconds (from its send, its
+  headers or its last chunk; a big list still arriving is never cut) is aborted and sent again, twice
+  at most; the server joins the resend to the build already running (§app.session-list/list-builds).
+  With no list yet, the third hang ends it as a failure and the sidebar shows Error, saying the
+  server didn't answer in time, "(no answer after 3 tries)"; a read (with its retries) running 8 seconds shows Still loading
+  (§app.session-list/states).
+- **A list on screen is never replaced by an error.** Once the window holds a list, a read that
+  fails, or hangs past its two resends, shows nothing: the window keeps its rows and tries again
+  quietly, after 20 seconds, then 40, doubling up to every 2 minutes; whatever asks for a read
+  meanwhile is answered by that retry. A read that lands starts that over at 20 seconds; the reader
+  coming back to the page, or the feed reopening, sends the read at once and starts it over too.
+  These retries are reads like any other: one at a time, never two running.
+
 ## §app.session-list/first-listing — A cold listing reads a few files at a time
 
 A listing that has session files to read (the first one after a start, a full build, a file the
@@ -2984,6 +3085,15 @@ archived first: an archived session's file is opened only once every other sessi
 read, and the worker-mark scan follows the same order. A listing still answers once, with every
 session, archived ones included, once all are read: no caller ever gets a list with the archived
 ones missing.
+
+A file read from its start (a first read, or one that changed other than by growing) is read in
+one forward pass that finds everything its row needs (its head, its outline, its alignment and
+worker marks, and its last 256 KB for the model, context and ending), never once per mark; only
+when that pass meets a file's first alignment result are the lines before it read once more. Those
+passes run on a pool of worker threads (half the cores, 1 to 4), so a listing uses the machine's
+other cores and the rest of Sova keeps answering while every file is read. A file under 64 KB, and
+a grown file whose alignment lines Sova still holds, is read on the main thread, and if the
+threads can't start, every file is, with the same rows.
 
 ## §app.session-list/live-watch-scope — Only open, running and recent chats are watched live
 

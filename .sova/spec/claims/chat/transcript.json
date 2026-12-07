@@ -202,7 +202,8 @@
       "pi-config/extensions/wake-nudge.ts",
       "src/lib/first-connect-send.browser.test.ts",
       "src/lib/page-back.ts",
-      "src/lib/page-back.test.ts"
+      "src/lib/page-back.test.ts",
+      "server/session-scan.ts"
     ],
     "agreed": {
       "by": "naomarik",

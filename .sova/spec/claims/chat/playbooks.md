@@ -846,7 +846,9 @@ scorer judges the reply by the case's checks.
   `team_create`), and a lookup of a tool's rules is set aside, so one case judges both forms alike.
 - **Each arm's size.** A script counts each arm's tool definitions and system text, at
   characters / 3, from a fresh chat in the arm's modes on its test copy, and adds a fixed 2,700 tokens for
-  the web-access tools when the copy declares none, since a real chat carries them.
+  web tools only when the copy's chat declares none, since a real chat carries them; a copy whose chat
+  declares Sova's own Search and Read (§app.web-search/descriptions) counts them as they are and adds
+  nothing.
 
 ## §chat.playbooks/pi-upgrade — The pi upgrade playbook
 

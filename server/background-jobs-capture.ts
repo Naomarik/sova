@@ -49,10 +49,15 @@ export interface ProcView {
   self: number;
 }
 
+/** The cgroup v2 path in a `/proc/<pid>/cgroup` text (its unified `0::` line), or null. Pure. */
+export const unifiedCgroupPath = (text: string): string | null => {
+  const line = text.split("\n").find((l) => l.startsWith("0::"));
+  return line ? line.slice(3).trim() : null;
+};
+
 const procCgroup = (pid: number | "self"): string | null => {
   try {
-    const line = readFileSync(`/proc/${pid}/cgroup`, "utf8").split("\n").find((l) => l.startsWith("0::"));
-    return line ? line.slice(3).trim() : null;
+    return unifiedCgroupPath(readFileSync(`/proc/${pid}/cgroup`, "utf8"));
   } catch {
     return null;
   }

@@ -133,7 +133,7 @@
 import { execFileSync } from "node:child_process";
 import { appendFileSync, chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, readlinkSync, realpathSync, rmSync, statSync, symlinkSync, unlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import {
   CRASH_RESUME_TEXT,
   KNOBS,
@@ -161,7 +161,14 @@ import {
   tokenOf,
   userBus,
 } from "./lib.mjs";
-import { alive, ancestors, cgroupOf, cmdOf, darwin, info, niceOf, tree, withEnv } from "./procs.mjs";
+import { alive, ancestors, cgroupDirOf, cgroupOf, cmdOf, darwin, info, niceOf, tree, withEnv } from "./procs.mjs";
+
+/** A code root of the trial's own (SOVA_CHAT_CODE_ROOT), in the checkout's gitignored .cache: on the checkout's
+ *  filesystem, so a copy's node_modules is hardlinked, and visible to sandboxed chats (never /tmp, private under
+ *  bwrap). Never under node_modules: a code copy (the product's, extension-deps.integration.test.ts's) walks all
+ *  of node_modules, and met a trial's root there being made or removed in parallel (ENOENT). A copy's modules
+ *  resolve through its own node_modules link, wherever the root is. */
+const trialCodeRoot = (name) => join(ROOT, ".cache", `sova-chat-code-${name}`);
 
 const argv = process.argv.slice(2);
 const opt = (name, fallback) => {
@@ -2671,10 +2678,9 @@ async function t25() {
   relink(rootReal, clone);
   try {
     // The copies go on the checkout's filesystem (hardlinked node_modules, cloned files), never in the
-    // scratch on tmpfs (~350 MB a copy there): in the worktree's node_modules, which Git ignores, bun
-    // test never walks and the sandbox can write (the copy of node_modules skips it). This server's
-    // alone, so it collects there (SOVA_CHAT_CODE_GC=on); removed at the end.
-    const codeDir = join(ROOT, "node_modules", ".cache", `sova-chat-code-${tag}`);
+    // scratch on tmpfs (~350 MB a copy there): in trialCodeRoot. This server's alone, so it collects
+    // there (SOVA_CHAT_CODE_GC=on); removed at the end.
+    const codeDir = trialCodeRoot(tag);
     rmSync(codeDir, { recursive: true, force: true });
     const codes = () => {
       try {
@@ -2902,7 +2908,7 @@ async function t25() {
     await teardown();
   } finally {
     relink(clone, rootReal);
-    rmSync(join(ROOT, "node_modules", ".cache", `sova-chat-code-${tag}`), { recursive: true, force: true });
+    rmSync(trialCodeRoot(tag), { recursive: true, force: true });
   }
   // Torn down above (before the links went back); a server again only for a check after this one.
   if (anotherCheck) await boot();
@@ -2920,7 +2926,7 @@ async function t27() {
   const src = existsSync(join(ROOT, ".trial-repo")) ? readFileSync(join(ROOT, ".trial-repo"), "utf8").trim() : ROOT;
   const rev = existsSync(join(ROOT, ".trial-rev")) ? readFileSync(join(ROOT, ".trial-rev"), "utf8").trim() : execFileSync("git", ["-C", ROOT, "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
   const clone = join(scratch, "t27-clone");
-  const codeDir = join(ROOT, "node_modules", ".cache", `sova-chat-code-t27-${tag}`);
+  const codeDir = trialCodeRoot(`t27-${tag}`);
   rmSync(clone, { recursive: true, force: true });
   rmSync(codeDir, { recursive: true, force: true });
   const git = (...a) => execFileSync("git", ["-C", clone, "-c", "user.name=trial", "-c", "user.email=trial@example.invalid", ...a], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
@@ -3806,8 +3812,7 @@ async function tj1() {
   const failed = await turn(a, `[call bash ${JSON.stringify({ command: `sleep 300 > ${f2} 2>&1 & false` })}]`);
   const unitProcs = () => {
     try {
-      const cg = readFileSync(`/proc/${chatPid(a.path)}/cgroup`, "utf8").trim().slice(3);
-      return readFileSync(join("/sys/fs/cgroup", cg, "cgroup.procs"), "utf8").split("\n").filter(Boolean).map((p) => {
+      return readFileSync(join(cgroupDirOf(chatPid(a.path)), "cgroup.procs"), "utf8").split("\n").filter(Boolean).map((p) => {
         let env = "";
         try {
           env = readFileSync(`/proc/${p}/environ`, "utf8").split("\0").find((l) => l.startsWith("SOVA_JOB_CALL=")) ?? "-";
@@ -3881,8 +3886,9 @@ async function tj2() {
   const over = await turn(a, `[call bash ${JSON.stringify({ command: `SOVA_TJ2=over sleep 300 > ${f1}.2 2>&1 &` })}]`);
   R.check(/already keeps 1 background jobs, so it wasn't kept/.test(fullText(over[0])), `tj2: past the limit the result says so (${fullText(over[0]).slice(-220)})`);
   R.check(jobsOf(a.path).length === 1, "tj2: no record for it");
-  const unit = readFileSync(`/proc/${chatPid(a.path)}/cgroup`, "utf8").trim().split("/").pop();
-  const overPid = Number(readFileSync(join("/sys/fs/cgroup", readFileSync(`/proc/${chatPid(a.path)}/cgroup`, "utf8").trim().slice(3), "cgroup.procs"), "utf8").split("\n").filter(Boolean).find((p) => { try { return readFileSync(`/proc/${p}/environ`, "utf8").includes("SOVA_TJ2=over"); } catch { return false; } }));
+  const unitDir = cgroupDirOf(chatPid(a.path));
+  const unit = basename(unitDir);
+  const overPid = Number(readFileSync(join(unitDir, "cgroup.procs"), "utf8").split("\n").filter(Boolean).find((p) => { try { return readFileSync(`/proc/${p}/environ`, "utf8").includes("SOVA_TJ2=over"); } catch { return false; } }));
   R.check(overPid > 0, "tj2: it stays in the chat's unit");
   // A crash: the chat's own process killed.
   const pid = chatPid(a.path);
@@ -4064,8 +4070,7 @@ async function tj5() {
     const pid = chatPid(w.path);
     if (!pid) return 0;
     try {
-      const cg = readFileSync(`/proc/${pid}/cgroup`, "utf8").trim().slice(3);
-      return Number(readFileSync(join("/sys/fs/cgroup", cg, "cgroup.procs"), "utf8").split("\n").filter(Boolean).find((p) => { try { return readFileSync(`/proc/${p}/environ`, "utf8").includes("SOVA_TJ5=inflight"); } catch { return false; } }) ?? 0);
+      return Number(readFileSync(join(cgroupDirOf(pid), "cgroup.procs"), "utf8").split("\n").filter(Boolean).find((p) => { try { return readFileSync(`/proc/${p}/environ`, "utf8").includes("SOVA_TJ5=inflight"); } catch { return false; } }) ?? 0);
     } catch {
       return 0;
     }

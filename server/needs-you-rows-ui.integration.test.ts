@@ -4,7 +4,6 @@
 // stand. The app's own build, served from a scratch build with every request answered here (no server, no network).
 // Chrome or Chromium must be installed (as the tour tests: nothing is downloaded).
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { join, normalize } from "node:path";
 import { after, before, describe, test } from "node:test";
@@ -13,19 +12,15 @@ import type { AttentionItem, SessionSummary } from "../shared/protocol";
 import type { ProjectSummary } from "../shared/projects";
 import type { SetupStatus, SetupTrial } from "../shared/setup-chat";
 import { launchTourBrowser } from "./tours/browser";
-import { scratchRoot } from "./test-scratch";
+import { builtApp } from "./built-app.test.helper";
 
-const ROOT = join(import.meta.dirname, "..");
 const ORIGIN = "http://sova.test";
-let dist = "";
+// SOVA_NY_UI_DIST=<dir>: drive a build made elsewhere.
+/** This tree's app, built once for every file that serves it (built-app.test.helper.ts). */
+const dist = process.env.SOVA_NY_UI_DIST || (await builtApp());
 let browser: Browser;
 
 before(async () => {
-  dist = process.env.SOVA_NY_UI_DIST || join(scratchRoot("sova-ny-ui-"), "dist");
-  if (!process.env.SOVA_NY_UI_DIST) {
-    const r = spawnSync(process.execPath.includes("bun") ? "node" : process.execPath, [join(ROOT, "node_modules/vite/bin/vite.js"), "build", "--outDir", dist, "--emptyOutDir", "--logLevel", "error"], { cwd: ROOT, encoding: "utf8" });
-    assert.equal(r.status, 0, r.stderr);
-  }
   browser = await launchTourBrowser();
 });
 after(async () => {

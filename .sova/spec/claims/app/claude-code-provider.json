@@ -87,6 +87,26 @@
       "source": "pi-session:11c2d12a-bd23-4062-86b0-4bda053a8931#e9d77662"
     }
   },
+  "§app.claude-code-provider/concurrent-requests": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "requires": [
+      "§app.claude-code-provider/continuity",
+      "§app.claude-code-provider/oneshot-uncached"
+    ],
+    "code": [
+      "pi-config/extensions/claude-code/provider/session-bridge.ts",
+      "pi-config/extensions/claude-code/provider/bridge.test.ts",
+      "pi-config/extensions/claude-code/provider/DESIGN-bridge.md",
+      "pi-config/extensions/claude-code/README.md"
+    ],
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-12-06T10:08Z",
+      "source": "pi-session:058d103b-4826-4ec8-9797-223599cfeab5#2006f2fb"
+    }
+  },
   "§app.claude-code-provider/continuity": {
     "kind": "behavior",
     "requires": [
@@ -413,7 +433,8 @@
       "pi-config/extensions/claude-code/provider/stream.ts",
       "pi-config/extensions/claude-code/provider/session-bridge.ts",
       "pi-config/extensions/claude-code/provider/mcp-host.ts",
-      "pi-config/extensions/claude-code/provider/DESIGN-bridge.md"
+      "pi-config/extensions/claude-code/provider/DESIGN-bridge.md",
+      "pi-config/extensions/claude-code/README.md"
     ],
     "agreed": {
       "by": "user",

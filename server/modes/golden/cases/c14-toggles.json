@@ -7,22 +7,13 @@
    "bash",
    "edit",
    "write",
-   "agent_resume",
-   "agent_models",
-   "agent_spawn",
-   "agent_list",
-   "agent_transcript",
-   "agent_steer",
-   "agent_kill",
-   "agent_wait",
-   "team_create",
-   "team_add",
-   "team_eject",
-   "team_succeed",
-   "team_list",
    "project_verbs",
    "queue_push",
-   "spec"
+   "search_web",
+   "read_link",
+   "spec",
+   "agent_ops",
+   "team_ops"
   ],
   "entries": [],
   "extensions": [
@@ -45,6 +36,7 @@
    "<inline:sova-tours>",
    "<inline:sova-create-settings>",
    "<inline:sova-transcript-cards>",
+   "<inline:sova-web>",
    "<inline:sova-spec>"
   ]
  },
@@ -59,13 +51,13 @@
       "content": "",
       "sections": {
        "preamble": "You are a coding assistant running inside pi, a coding agent harness. Help users inspect files, run commands, and modify code.",
-       "tools": "@2f06d59823f3b405",
-       "rules": "@3ee213eb68463154",
-       "docs": "@7ac29a1ce1499f33",
+       "tools": "@1352f4279038e813",
+       "rules": "@e389a39a8404dc13",
+       "docs": "@a965f7b6e539e683",
        "cwd": "<cwd>\n<ws:plain>\n</cwd>",
        "mode": "@2a933c3c3baab15d"
       },
-      "toolsAdded": "@df22ef8ed992ef04"
+      "toolsAdded": "@24b402a1946698bb"
      },
      {
       "role": "user",
@@ -84,22 +76,13 @@
    "bash",
    "edit",
    "write",
-   "agent_resume",
-   "agent_models",
-   "agent_spawn",
-   "agent_list",
-   "agent_transcript",
-   "agent_steer",
-   "agent_kill",
-   "agent_wait",
-   "team_create",
-   "team_add",
-   "team_eject",
-   "team_succeed",
-   "team_list",
    "project_verbs",
    "queue_push",
-   "spec"
+   "search_web",
+   "read_link",
+   "spec",
+   "agent_ops",
+   "team_ops"
   ],
   "entries": [
    {
@@ -109,13 +92,13 @@
      "content": "",
      "sections": {
       "preamble": "You are a coding assistant running inside pi, a coding agent harness. Help users inspect files, run commands, and modify code.",
-      "tools": "@2f06d59823f3b405",
-      "rules": "@3ee213eb68463154",
-      "docs": "@7ac29a1ce1499f33",
+      "tools": "@1352f4279038e813",
+      "rules": "@e389a39a8404dc13",
+      "docs": "@a965f7b6e539e683",
       "cwd": "<cwd>\n<ws:plain>\n</cwd>",
       "mode": "@2a933c3c3baab15d"
      },
-     "toolsAdded": "@a0aa26fbe41763ef"
+     "toolsAdded": "@43fceb64b35ee3de"
     }
    }
   ],
@@ -129,22 +112,13 @@
    "bash",
    "edit",
    "write",
-   "agent_resume",
-   "agent_models",
-   "agent_spawn",
-   "agent_list",
-   "agent_transcript",
-   "agent_steer",
-   "agent_kill",
-   "agent_wait",
-   "team_create",
-   "team_add",
-   "team_eject",
-   "team_succeed",
-   "team_list",
    "project_verbs",
    "queue_push",
+   "search_web",
+   "read_link",
    "spec",
+   "agent_ops",
+   "team_ops",
    "vis_guide",
    "vis_check",
    "record_tour",
@@ -208,9 +182,9 @@
       "role": "system",
       "content": "",
       "sections": {
-       "tools": "@801824119c80bf34"
+       "tools": "@03a64ce6c04cdd8c"
       },
-      "toolsAdded": "@073ff1893727a688"
+      "toolsAdded": "@87df016a2c11bd53"
      },
      {
       "role": "user",
@@ -226,7 +200,7 @@
       "content": [
        {
         "type": "text",
-        "text": "@3c2bf3c1f67c2e8e"
+        "text": "@802350e5abed649d"
        }
       ]
      }
@@ -238,22 +212,13 @@
    "bash",
    "edit",
    "write",
-   "agent_resume",
-   "agent_models",
-   "agent_spawn",
-   "agent_list",
-   "agent_transcript",
-   "agent_steer",
-   "agent_kill",
-   "agent_wait",
-   "team_create",
-   "team_add",
-   "team_eject",
-   "team_succeed",
-   "team_list",
    "project_verbs",
    "queue_push",
+   "search_web",
+   "read_link",
    "spec",
+   "agent_ops",
+   "team_ops",
    "vis_guide",
    "vis_check",
    "record_tour",
@@ -266,15 +231,15 @@
      "role": "system",
      "content": "",
      "sections": {
-      "tools": "@801824119c80bf34"
+      "tools": "@03a64ce6c04cdd8c"
      },
-     "toolsAdded": "@073ff1893727a688"
+     "toolsAdded": "@87df016a2c11bd53"
     }
    },
    {
     "type": "custom_message",
     "customType": "mode-note",
-    "content": "@3c2bf3c1f67c2e8e",
+    "content": "@802350e5abed649d",
     "display": false,
     "details": {
      "v": 1,
@@ -297,22 +262,13 @@
    "bash",
    "edit",
    "write",
-   "agent_resume",
-   "agent_models",
-   "agent_spawn",
-   "agent_list",
-   "agent_transcript",
-   "agent_steer",
-   "agent_kill",
-   "agent_wait",
-   "team_create",
-   "team_add",
-   "team_eject",
-   "team_succeed",
-   "team_list",
    "project_verbs",
    "queue_push",
-   "spec"
+   "search_web",
+   "read_link",
+   "spec",
+   "agent_ops",
+   "team_ops"
   ],
   "entries": [
    {
@@ -390,7 +346,7 @@
       "role": "system",
       "content": "",
       "sections": {
-       "tools": "@2f06d59823f3b405"
+       "tools": "@1352f4279038e813"
       },
       "toolsRemoved": [
        {
@@ -421,7 +377,7 @@
       "content": [
        {
         "type": "text",
-        "text": "@e99da773c9afe9a8"
+        "text": "@fdc94134edd8aaf7"
        }
       ]
      }
@@ -433,22 +389,13 @@
    "bash",
    "edit",
    "write",
-   "agent_resume",
-   "agent_models",
-   "agent_spawn",
-   "agent_list",
-   "agent_transcript",
-   "agent_steer",
-   "agent_kill",
-   "agent_wait",
-   "team_create",
-   "team_add",
-   "team_eject",
-   "team_succeed",
-   "team_list",
    "project_verbs",
    "queue_push",
-   "spec"
+   "search_web",
+   "read_link",
+   "spec",
+   "agent_ops",
+   "team_ops"
   ],
   "entries": [
    {
@@ -457,7 +404,7 @@
      "role": "system",
      "content": "",
      "sections": {
-      "tools": "@2f06d59823f3b405"
+      "tools": "@1352f4279038e813"
      },
      "toolsRemoved": [
       {
@@ -478,7 +425,7 @@
    {
     "type": "custom_message",
     "customType": "mode-note",
-    "content": "@e99da773c9afe9a8",
+    "content": "@fdc94134edd8aaf7",
     "display": false,
     "details": {
      "v": 1,
@@ -501,22 +448,13 @@
    "bash",
    "edit",
    "write",
-   "agent_resume",
-   "agent_models",
-   "agent_spawn",
-   "agent_list",
-   "agent_transcript",
-   "agent_steer",
-   "agent_kill",
-   "agent_wait",
-   "team_create",
-   "team_add",
-   "team_eject",
-   "team_succeed",
-   "team_list",
    "project_verbs",
    "queue_push",
-   "spec"
+   "search_web",
+   "read_link",
+   "spec",
+   "agent_ops",
+   "team_ops"
   ],
   "entries": [
    {
@@ -575,7 +513,7 @@
       "role": "system",
       "content": "",
       "sections": {
-       "mode": "@c31971f8c2a1446a"
+       "mode": "@242e302e8e5e75f4"
       }
      },
      {
@@ -595,22 +533,13 @@
    "bash",
    "edit",
    "write",
-   "agent_resume",
-   "agent_models",
-   "agent_spawn",
-   "agent_list",
-   "agent_transcript",
-   "agent_steer",
-   "agent_kill",
-   "agent_wait",
-   "team_create",
-   "team_add",
-   "team_eject",
-   "team_succeed",
-   "team_list",
    "project_verbs",
    "queue_push",
-   "spec"
+   "search_web",
+   "read_link",
+   "spec",
+   "agent_ops",
+   "team_ops"
   ],
   "entries": [
    {
@@ -619,7 +548,7 @@
      "role": "system",
      "content": "",
      "sections": {
-      "mode": "@c31971f8c2a1446a"
+      "mode": "@242e302e8e5e75f4"
      }
     }
    }
@@ -636,22 +565,13 @@
    "bash",
    "edit",
    "write",
-   "agent_resume",
-   "agent_models",
-   "agent_spawn",
-   "agent_list",
-   "agent_transcript",
-   "agent_steer",
-   "agent_kill",
-   "agent_wait",
-   "team_create",
-   "team_add",
-   "team_eject",
-   "team_succeed",
-   "team_list",
    "project_verbs",
    "queue_push",
+   "search_web",
+   "read_link",
    "spec",
+   "agent_ops",
+   "team_ops",
    "align"
   ],
   "entries": [
@@ -713,14 +633,13 @@
       "role": "system",
       "content": "",
       "sections": {
-       "tools": "@fd0a4437da3b242b",
-       "rules": "@2432150a760672fd",
-       "mode": "@4bb2ac398af3283a"
+       "tools": "@0bcd720c63875ca0",
+       "mode": "@b57eb693964121e3"
       },
       "toolsAdded": [
        {
         "name": "align",
-        "description": "@826a670b3a0e2ef3",
+        "description": "@04d6d37a78c31eba",
         "parameters": {
          "type": "object",
          "required": [
@@ -728,17 +647,18 @@
          ],
          "properties": {
           "doc": {
-           "type": "string",
-           "minLength": 1,
-           "description": "The alignment to change, e.g. \"al_2\". Required while more than one alignment is open; omit for create, import, exempt and change_request.",
-           "pattern": "^al_[1-9][0-9]*$"
+           "type": "string"
           },
           "ops": {
            "type": "array",
            "items": {
-            "anyOf": "@c5faef2ace036020"
+            "type": "object",
+            "required": [
+             "op"
+            ],
+            "properties": "@a462c86abb2307ae",
+            "additionalProperties": false
            },
-           "description": "Operations, applied in order. change_request, when given, comes before every other op; create or import comes next (else first) and appears once.",
            "minItems": 1
           }
          },
@@ -761,7 +681,7 @@
       "content": [
        {
         "type": "text",
-        "text": "@cb5cde20e6fc7906"
+        "text": "@4f5e33f77bb23c03"
        }
       ]
      }
@@ -773,22 +693,13 @@
    "bash",
    "edit",
    "write",
-   "agent_resume",
-   "agent_models",
-   "agent_spawn",
-   "agent_list",
-   "agent_transcript",
-   "agent_steer",
-   "agent_kill",
-   "agent_wait",
-   "team_create",
-   "team_add",
-   "team_eject",
-   "team_succeed",
-   "team_list",
    "project_verbs",
    "queue_push",
+   "search_web",
+   "read_link",
    "spec",
+   "agent_ops",
+   "team_ops",
    "align"
   ],
   "entries": [
@@ -798,14 +709,13 @@
      "role": "system",
      "content": "",
      "sections": {
-      "tools": "@fd0a4437da3b242b",
-      "rules": "@2432150a760672fd",
-      "mode": "@4bb2ac398af3283a"
+      "tools": "@0bcd720c63875ca0",
+      "mode": "@b57eb693964121e3"
      },
      "toolsAdded": [
       {
        "name": "align",
-       "description": "@826a670b3a0e2ef3",
+       "description": "@04d6d37a78c31eba",
        "parameters": {
         "type": "object",
         "required": [
@@ -813,17 +723,18 @@
         ],
         "properties": {
          "doc": {
-          "type": "string",
-          "minLength": 1,
-          "description": "The alignment to change, e.g. \"al_2\". Required while more than one alignment is open; omit for create, import, exempt and change_request.",
-          "pattern": "^al_[1-9][0-9]*$"
+          "type": "string"
          },
          "ops": {
           "type": "array",
           "items": {
-           "anyOf": "@4bb3cfba8ed2e75b"
+           "type": "object",
+           "required": [
+            "op"
+           ],
+           "properties": "@0d56fa1697f9ebe6",
+           "additionalProperties": false
           },
-          "description": "Operations, applied in order. change_request, when given, comes before every other op; create or import comes next (else first) and appears once.",
           "minItems": 1
          }
         },
@@ -836,7 +747,7 @@
    {
     "type": "custom_message",
     "customType": "mode-note",
-    "content": "@cb5cde20e6fc7906",
+    "content": "@4f5e33f77bb23c03",
     "display": false,
     "details": {
      "v": 1,
@@ -866,22 +777,13 @@
    "bash",
    "edit",
    "write",
-   "agent_resume",
-   "agent_models",
-   "agent_spawn",
-   "agent_list",
-   "agent_transcript",
-   "agent_steer",
-   "agent_kill",
-   "agent_wait",
-   "team_create",
-   "team_add",
-   "team_eject",
-   "team_succeed",
-   "team_list",
    "project_verbs",
    "queue_push",
+   "search_web",
+   "read_link",
    "spec",
+   "agent_ops",
+   "team_ops",
    "align"
   ],
   "entries": [
@@ -962,22 +864,13 @@
    "bash",
    "edit",
    "write",
-   "agent_resume",
-   "agent_models",
-   "agent_spawn",
-   "agent_list",
-   "agent_transcript",
-   "agent_steer",
-   "agent_kill",
-   "agent_wait",
-   "team_create",
-   "team_add",
-   "team_eject",
-   "team_succeed",
-   "team_list",
    "project_verbs",
    "queue_push",
+   "search_web",
+   "read_link",
    "spec",
+   "agent_ops",
+   "team_ops",
    "align"
   ],
   "entries": [
@@ -1002,22 +895,13 @@
    "bash",
    "edit",
    "write",
-   "agent_resume",
-   "agent_models",
-   "agent_spawn",
-   "agent_list",
-   "agent_transcript",
-   "agent_steer",
-   "agent_kill",
-   "agent_wait",
-   "team_create",
-   "team_add",
-   "team_eject",
-   "team_succeed",
-   "team_list",
    "project_verbs",
    "queue_push",
+   "search_web",
+   "read_link",
    "spec",
+   "agent_ops",
+   "team_ops",
    "align"
   ],
   "entries": [
@@ -1091,22 +975,13 @@
    "bash",
    "edit",
    "write",
-   "agent_resume",
-   "agent_models",
-   "agent_spawn",
-   "agent_list",
-   "agent_transcript",
-   "agent_steer",
-   "agent_kill",
-   "agent_wait",
-   "team_create",
-   "team_add",
-   "team_eject",
-   "team_succeed",
-   "team_list",
    "project_verbs",
    "queue_push",
+   "search_web",
+   "read_link",
    "spec",
+   "agent_ops",
+   "team_ops",
    "align"
   ],
   "entries": [],

@@ -734,7 +734,13 @@
       "server/ready-to-land.mark.test.ts",
       "server/settle-drafts.ts",
       "pi-config/extensions/worktrees/safety-net.ts",
-      "pi-config/extensions/worktrees/safety-net.test.ts"
+      "pi-config/extensions/worktrees/safety-net.test.ts",
+      "server/session-scan.ts",
+      "server/session-scan.test.ts",
+      "server/session-summaries-saved.test.ts",
+      "server/session-summaries-store.ts",
+      "server/session-summaries-store.test.ts",
+      "server/session-summaries.snapshot.json"
     ],
     "requires": [
       "§chat.worktrees/entry",

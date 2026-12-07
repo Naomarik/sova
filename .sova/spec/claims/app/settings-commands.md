@@ -28,6 +28,12 @@ for word. The entries are:
 - **Settings, written:** `settings.align.set`, sending version 1 with the style and Visuals, and
   `settings.assistant-default.set`, the Project Assistant's default model and thinking, or `null`
   to clear it (§app.project-assistant/models; mesh `admin`).
+- **Search:** `settings.search.get` reads Settings → Search's standing (the local service's switch
+  and state, the container engine, the sources available and the helper programs found),
+  `settings.search.set` turns the local search service on or off, as the tab's switch does, and
+  `settings.search.local.start` tries starting it now after it couldn't start, as the tab's Try
+  Again does, refused while it is off (§app.web-search/settings; mesh `admin` to change, `sessions`
+  to read).
   `settings.delegate.get` and `settings.spec.get` read the legacy files (`mode-delegate.json`,
   `mode-spec.json`) that seed the subagent profile library and are its fallback, not what
   Settings → Profiles shows (that is the library `settings.subagents.get` reads, the one an older Sova's Settings → Subagents shows); nothing on the

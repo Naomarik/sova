@@ -134,12 +134,13 @@
       "src/components/AgentCpuSettings.tsx",
       "src/lib/approvals.ts",
       "src/components/ChatStorageSetting.tsx",
-      "src/components/ChatsFolderSetting.tsx"
+      "src/components/ChatsFolderSetting.tsx",
+      "server/agent-cpu.ts"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-11-29T03:12Z",
-      "source": "pi-session:bbe9f0e6-3a09-4812-859f-3934e669df3d#b1d07c6a"
+      "by": "user",
+      "at": "2026-12-03T23:07Z",
+      "source": "pi-session:7e70fd23-ffdc-4a93-8f81-e3340dca0581#8d4deb47"
     },
     "requires": [
       "§app.updates/source"
@@ -516,8 +517,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-02T15:46Z",
-      "source": "pi-session:01a2331a-2b84-749d-a49c-e8888b965ea4#421f2e62"
+      "at": "2026-12-06T15:12Z",
+      "source": "pi-session:9c064622-2e88-44e9-a73c-12dcfcc9791b#6996715a"
     }
   },
   "§app.settings-dialog/slim-tools": {
@@ -536,7 +537,6 @@
       "server/harness/pi/open.ts",
       "server/harness/pi/modes.ts",
       "shared/protocol.ts",
-      "src/lib/experimental-draft.ts",
       "src/components/SettingsDialog.tsx",
       "server/slim-tools-flag.test.ts",
       "server/web-settings.test.ts",
@@ -544,12 +544,15 @@
       "pi-config/extensions/mode/vis-guide-tool.ts",
       "server/vis-check.ts",
       "pi-config/extensions/worktrees/index.ts",
-      "pi-config/extensions/show-changes/index.ts"
+      "pi-config/extensions/show-changes/index.ts",
+      "server/harness/pi/quirks.ts",
+      "server/harness/pi/QUIRKS.md",
+      "pi-config/extensions/worktrees/index.test.ts"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-02T15:46Z",
-      "source": "pi-session:01a2331a-2b84-749d-a49c-e8888b965ea4#421f2e62"
+      "at": "2026-12-06T15:12Z",
+      "source": "pi-session:9c064622-2e88-44e9-a73c-12dcfcc9791b#6996715a"
     }
   },
   "§app.settings-dialog/summaries": {
@@ -738,7 +741,8 @@
     "code": [
       "src/components/SettingsDialog.tsx",
       "src/lib/settings-nav.ts",
-      "src/lib/settings-nav.test.ts"
+      "src/lib/settings-nav.test.ts",
+      "src/components/SearchSettings.tsx"
     ],
     "agreed": {
       "by": "Omar (user)",

@@ -11,6 +11,7 @@ import { after, before, test } from "node:test";
 import { build } from "esbuild";
 import type { Browser, Page } from "playwright-core";
 import { launchTourBrowser } from "../../server/tours/browser";
+import { appFontsReady, withAppFonts } from "./app-fonts.test.helper";
 import { parseVis } from "./parse";
 // @ts-expect-error the shared SSR test compiler is an untyped .mjs helper
 const { importSsr } = await import("../lib/align-card-ssr.mjs");
@@ -24,9 +25,12 @@ const VIEWS: Record<string, unknown> = {
 };
 
 const SRC = join(import.meta.dirname, "..");
-const CSS = ["design/tokens.css", "design/base.css", "vis/vis.css", "vis/kinds/matrix/matrix.css", "vis/kinds/wireframe/wireframe.css"]
-  .map((f) => readFileSync(join(SRC, f), "utf8"))
-  .join("\n");
+/** The app's CSS, its fonts inlined: the lines measured are the ones Sova's own font breaks, on any computer. */
+const CSS = withAppFonts(
+  ["design/tokens.css", "design/base.css", "vis/vis.css", "vis/kinds/matrix/matrix.css", "vis/kinds/wireframe/wireframe.css"]
+    .map((f) => readFileSync(join(SRC, f), "utf8"))
+    .join("\n"),
+);
 /** snapshot.ts for the page: `window.snap.pictureClone`. */
 const BUNDLE = (await build({ entryPoints: [join(SRC, "vis/snapshot.ts")], bundle: true, write: false, format: "iife", globalName: "snap", platform: "browser", target: "es2022" })).outputFiles[0]!.text;
 
@@ -71,6 +75,7 @@ async function page(html: string): Promise<Page> {
   const p = await browser.newPage({ viewport: { width: 1280, height: 1200 } });
   await p.setContent(`<!doctype html><html data-theme="light"><head><style>${CSS}</style></head><body>${html}</body></html>`);
   await p.addScriptTag({ content: BUNDLE });
+  await appFontsReady(p);
   return p;
 }
 

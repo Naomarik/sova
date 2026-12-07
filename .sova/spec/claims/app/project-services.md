@@ -1390,11 +1390,11 @@ Each verbs tool's own description says who ships through it: the project oversee
 `deploy.rollback` is the operator's; a coding session's, that it never ships or asks; the global Overseer's,
 that shipping is the operator's and `deploy.request` raises it.
 
-## §app.project-services/slim-tools — `project_verbs` with Slim tools on
+## §app.project-services/slim-tools — An ordinary main chat's `project_verbs`: only what it may call
 
-With Settings → Experimental's Slim tools on, as the chat started (§app.settings-dialog/slim-tools), an ordinary main
+Every main chat Sova hosts takes the slim forms (§app.settings-dialog/slim-tools), so an ordinary main
 chat's `project_verbs` lists only the verbs it may call (the instance verbs but share, the deploy reads, the merge
 reads, merge.try, merge.stop-try, merge.respond, the release reads) and the params they take, in plain words, with a
 description naming only those. Sova's own chats (the merge thread, its reviewers, the release chat, by their Sova
-profile) keep the whole tool whatever the setting, and so do workers. The server still declares and runs the whole
-tool; the chat's own process, which knows its profile, narrows the declaration. Off is today's tool, byte for byte.
+profile) keep the whole tool, and so do workers and team members, word for word as before. The server still declares
+and runs the whole tool; the chat's own process, which knows its profile, narrows the declaration.

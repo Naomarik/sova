@@ -78,6 +78,9 @@ no state confines the main thread and leaves its workers loose.
 - **MCP servers.** Under On a chat's command servers run inside its sandbox and its address
   servers stay off. A change to or from On keeps the chat's tool list, stops its running copies
   and applies from the next call (§app.mcp/sandbox).
+- **Search and Read.** Sova's web tools run in the server, outside the sandbox, in every state: the
+  network allowlist doesn't limit them, and they touch no file of the chat's
+  (§app.web-search/outside-sandbox). The profile's Web capability is what removes them.
 - **Off unconfines writes too.** Under Off a worker in a worktree can write wherever the user
   can: the main checkout, sibling worktrees, the agent dir, other branches' refs. The worktree
   start gate (§chat.worktrees/workers) still decides where a worker may start, not where it

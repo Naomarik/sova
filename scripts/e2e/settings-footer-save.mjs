@@ -1,32 +1,22 @@
 #!/usr/bin/env node
 // E2E: Settings saves from the dialog's footer (§app.settings-dialog/save-bar).
 //
-// Drives a hermetic server — `pnpm run dev:hermetic` in THIS worktree, which serves the built app
-// (`pnpm run build` first) on 4810 with PI_CODING_AGENT_DIR=<worktree>/.agent — through the
-// playwright skill's own browser (start-browser.sh: an isolated Chromium on a freshly claimed CDP
-// port, stopped at the end). Every write is checked on disk in that .agent, so the script refuses
-// a server whose files live anywhere else (the real ~/.pi, another worktree's .agent).
+// Drives its own hermetic server in a browser, both from scripts/e2e/start.mjs (SOVA_E2E_PORT,
+// SOVA_E2E_AGENT, SOVA_E2E_CHROMIUM, SOVA_E2E_CDP there). Every write is checked on disk in that
+// server's agent dir, so the starter refuses a server whose files live anywhere else.
 //
-//   pnpm run build && pnpm run dev:hermetic        # in one terminal
-//   pnpm run e2e:settings-footer-save              # in another
+//   pnpm run build && pnpm run e2e:settings-footer-save
 //
-// Env: SOVA_E2E_PORT (default 4810) when 4810 is held by another worktree's server and this one
-// runs the same command on another port; SOVA_E2E_SHOTS, a folder for the footer screenshots.
-// The playwright skill needs its node_modules (`npm ci` in .agents/skills/playwright/scripts, or a
-// symlink to another checkout's).
+// Env: SOVA_E2E_SHOTS, a folder for the footer screenshots.
 
-import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
-import { createRequire } from "node:module";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { tokenHeaders } from "../sova-token.mjs";
+import { startWalkthrough } from "./start.mjs";
 
-const ROOT = resolve(import.meta.dirname, "../..");
-const AGENT = join(ROOT, ".agent");
-const PORT = Number(process.env.SOVA_E2E_PORT ?? 4810);
-const BASE = `http://127.0.0.1:${PORT}`;
+const RUN = await startWalkthrough({ label: "e2e-settings-footer" });
+const { agent: AGENT, port: PORT, base: BASE, browser } = RUN;
 const SHOTS = process.env.SOVA_E2E_SHOTS ?? null;
-const SKILL = join(ROOT, ".agents/skills/playwright/scripts");
 
 let passed = 0;
 const failures = [];
@@ -61,25 +51,15 @@ const meshFile = join(AGENT, "sova", "peers.json");
 /** This host's name as peers.json stores it (`self.label`). */
 const meshLabelOnDisk = () => (existsSync(meshFile) ? (readJson(meshFile).self?.label ?? null) : null);
 
-// ---- preflight: the server is this worktree's hermetic one ----
-try {
-  const d = await api("/api/settings/decisions");
-  assert(d.file.startsWith(AGENT + "/"), `the server on ${PORT} writes ${d.file}, not into ${AGENT}: start this worktree's hermetic server (pnpm run dev:hermetic)`);
-} catch (err) {
-  console.error(`preflight: ${err.message}`);
-  process.exit(2);
+// A profile of yours for the Profiles tab: a fresh agent dir has none.
+{
+  const r = await fetch(`${BASE}/api/profiles/mine`, { method: "POST", headers: { ...tokenHeaders(AGENT), "content-type": "application/json" }, body: JSON.stringify({ name: "Footer walkthrough" }) });
+  if (!r.ok) {
+    console.error(`fixture: POST /api/profiles/mine: ${r.status} ${await r.text().catch(() => "")}`);
+    await RUN.stop();
+    process.exit(2);
+  }
 }
-if (!existsSync(join(SKILL, "node_modules", "playwright"))) {
-  console.error(`preflight: no playwright in ${SKILL}/node_modules — run npm ci there, or symlink another checkout's`);
-  process.exit(2);
-}
-
-const skillRequire = createRequire(join(SKILL, "package.json"));
-const { chromium } = skillRequire("playwright");
-const started = execFileSync(join(SKILL, "start-browser.sh"), ["--headless"], { cwd: SKILL, stdio: ["ignore", "pipe", "pipe"] }).toString();
-const cdpPort = /PW_PORT=(\d+)/.exec(started)?.[1];
-if (!cdpPort) throw new Error(`start-browser.sh printed no PW_PORT:\n${started}`);
-const browser = await chromium.connectOverCDP(`http://127.0.0.1:${cdpPort}`);
 
 try {
   // The token on every request the page makes (the gate's header): no unlock screen to pass.
@@ -169,6 +149,7 @@ try {
     ["Models", dialog.locator(".model-policy-list")],
     ["Accounts", dialog.locator("#settings-accounts-title")],
     ["MCP Servers", dialog.locator("#settings-mcp-title")],
+    ["Search", dialog.locator("#settings-search-title")],
     ["Extensions", dialog.locator("#settings-ext-title")],
     ["Alignment", panel.getByText("How the align mode plans with you.", { exact: true })],
     ["Profiles", firstMine],
@@ -429,12 +410,7 @@ try {
     eq(meshLabelOnDisk(), saved, "Cancel wrote nothing");
   });
 } finally {
-  try {
-    await browser.close();
-  } catch {}
-  try {
-    execFileSync(join(SKILL, "stop-browser.sh"), [], { cwd: SKILL, env: { ...process.env, PW_PORT: cdpPort }, stdio: "ignore" });
-  } catch {}
+  await RUN.stop();
 }
 
 console.log(`\n${passed} passed, ${failures.length} failed`);

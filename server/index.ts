@@ -52,7 +52,7 @@ import { usageHistory } from "./usage-history";
 import { readCache } from "../pi-config/extensions/usage-status/fetch.ts";
 import { startSharedUsageHelper, stopSharedUsageHelper } from "./usage-helper/client";
 import { wireRequestChats } from "./owner-request-chat";
-import { cachedTitleOf, getSessionSummary, idOf, indexedSessionPaths, lastListedRows, lastReplyOf, listSessions, listSessionsTracked, listStamps, monitorFixedOf, onSessionArchived, onSummaryLineChanged, trackSessionFiles } from "./sessions-index";
+import { cachedTitleOf, getSessionSummary, idOf, indexedSessionPaths, lastListedRows, lastReplyOf, listSessions, listSessionsTracked, listStamps, monitorFixedOf, onSessionArchived, onSummaryLineChanged, saveSummariesOnStop, savedListing, startSavedListing, trackSessionFiles } from "./sessions-index";
 import { hotFolders } from "./session-watch-scope";
 import { startArchiveCompression } from "./archive-compress/start";
 import { serverStart } from "./project-services/self-host";
@@ -68,7 +68,8 @@ import { startTrustedListeners, stopTrustedListeners } from "./networks/listener
 import { startLinkReach, stopLinkReach } from "./link-reach/carry";
 import { setTailscaleAsk } from "./networks/probe";
 import { detachChatHost, startChatHost, stopWorkersOf, wakeOwnerOf, workerChatsOf } from "./chat-host";
-import { agentCpu } from "./agent-cpu";
+import { agentCpu, CHECKS_SLICE } from "./agent-cpu";
+import { macCpu } from "./agent-cpu-mac";
 import { expectChatRouter } from "./chat-handle";
 import { meshApi, meshProposalJoinFrames, startMesh, stopMesh } from "./mesh";
 import { captureBootBuild } from "./mesh/build-id";
@@ -278,6 +279,10 @@ server.on("error", (err) => {
   console.error("[server] listen failed:", err.message);
   process.exit(1);
 });
+// macOS: what a server before this one left paused under the agents' CPU limit (it was killed, or crashed) runs again
+// first (server/agent-cpu-mac/). Only with the limit saved on: turning it off continues everything before it saves
+// "off", so an off setting never has anything left paused.
+if (process.platform === "darwin" && agentCpu().saved() !== null) macCpu().resumeLeftover();
 // Where ordinary chats run, and the chats a previous server left running taken back: a browser's
 // connect waits for that (bounded) rather than open a chat its process still holds (§app/chat-processes).
 startChatHost();
@@ -315,8 +320,21 @@ startWakeKeeper();
 startJobKeeper();
 noteStallHead(SERVER_HEAD);
 stallGauge("chat processes", () => chatHandles().length);
+// The merge queue's checks run in sova-checks.slice only while the agents' CPU limit is on and can apply here: only
+// then does the monitor measure that slice (its "Merge queue checks" group). Off asks nothing (Linux only).
+let checksApply: boolean | null = null;
+const checksSlice = (): string | null => {
+  // The setting as this server knows it (no file read per tick).
+  if (process.platform !== "linux" || agentCpu().savedKnown() === null) return null;
+  if (checksApply === null) {
+    checksApply = false;
+    void agentCpu().obstacle().then((why) => void (checksApply = !why), () => {});
+  }
+  return checksApply ? CHECKS_SLICE : null;
+};
 // Samples CPU and memory in the background from startup, open modal or not (§app.resource-monitor/sampling-and-history).
 startResourceMonitor({
+  checksSlice,
   logDir: join(stateRoot(), "monitor"),
   held: () => chatHandles().map((c) => ({ path: c.path, sessionId: c.mirror.sessionId, cwd: c.mirror.cwd })),
   titleOf: cachedTitleOf,
@@ -392,7 +410,11 @@ const liveWatchScope = {
   },
 };
 onOrgChange(() => feedChanged?.());
+// The session list's saved copy (§app.session-list/saved-listing): loaded now, saved each minute it changed and at the stop.
+void startSavedListing();
 configureSessionFeed({
+  // After a start, the feed's first run starts from the saved copy's list, with one shared check after it.
+  saved: savedListing,
   // Re-reads only the session files the watch named since the last build (with a full sweep).
   list: (opts) => listSessionsTracked(opts).then(events.seeList),
   stamps: listStamps,
@@ -496,6 +518,11 @@ async function shutdown() {
   markShutdown();
   // A merge run in flight is voided (rerun from its start at the next start; a landing intent is reconciled then).
   await Promise.race([stopMergeQueue().catch(() => {}), new Promise((r) => setTimeout(r, 5_000))]);
+  // Its steps stop with the server (their scopes are bound to it): the agents, which run on, are no longer held back.
+  await Promise.race([agentCpu().releaseAgents().catch(() => {}), new Promise((r) => setTimeout(r, 5_000))]);
+  // macOS: everything the throttler paused runs again, and nothing is paused after (server/agent-cpu-mac/); a no-op
+  // when it never came on.
+  if (process.platform === "darwin") macCpu().letGo();
   // Every chat runs in a process of its own and runs on, its reply included
   // (§app.chat-processes/survives-restart). Each chat process is told goodbye and let go of, never stopped.
   detachChatHost();
@@ -511,6 +538,12 @@ async function shutdown() {
   }
   void stopSharedUsageHelper();
   autoTitleSweep.stop();
+  // What the list read since the last save, so the next start reads only what changes meanwhile.
+  try {
+    saveSummariesOnStop();
+  } catch (err) {
+    console.warn("[sessions] saving the list on shutdown failed:", err instanceof Error ? err.message : String(err));
+  }
   stopResourceMonitor();
   meshLinks.stop();
   stopMesh();

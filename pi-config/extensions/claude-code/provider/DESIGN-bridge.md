@@ -471,6 +471,16 @@ on its own child, which is disposed after; the conversation restarts once".
   disposes its child as soon as the answer is read, instead of leaving it idle until `reapIdle`. pi's
   compaction and branch summaries both arrive this way. Net cost of a compaction: one throwaway child for the
   summary, then one restart of the conversation's child onto summary + kept messages (its prefix changed).
+- **One turn per child, and no shared key.** A request with no session id is always a one-shot under a key of
+  its own (`oneshot-<uuid>`). It used to share the key `"default"`: two concurrent nested completions (pi-web-access's
+  per-URL page answers on a claude-code chat) then ran on one `CliSession`, the second overwrote `this.turn`, the
+  first's queue was never ended and it waited until Stop, while the answer it did get could be the other prompt's
+  and a restart folded both prompts into one. `CliSession.runTurn` also holds a per-session gate (`turnGate`) from
+  a turn's start to its end: a second turn on the same session waits for it (an abort while waiting ends it at
+  once, starting nothing), and a session the bridge disposed while a turn waited answers that turn with an error.
+- **Every turn has a deadline.** `turnIdleTimeoutMs` (10 min): a turn whose child sends nothing at all (any
+  stdout event resets it) for that long ends with an error result, its resume record is cleared and the child is
+  torn down; the next turn restarts. Streaming never trips it.
 - **Never hang on a message the child did not get.** `ClaudeTransport.send` refuses a line over `maxLineBytes`
   (4 MiB) and returns false. The bridge used to ignore that, so an oversized summary prompt (pi serializes the
   whole to-be-summarized history into it, with no input budget) waited forever. A refused send now ends the

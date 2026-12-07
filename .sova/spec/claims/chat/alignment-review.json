@@ -137,7 +137,8 @@
     "authority": "accepted",
     "evidence": "verified",
     "code": [
-      "pi-config/extensions/mode/align-tool.ts"
+      "pi-config/extensions/mode/align-tool.ts",
+      "pi-config/extensions/mode/align-slim.ts"
     ],
     "requires": [
       "§chat.alignment-review/op"

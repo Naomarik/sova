@@ -821,7 +821,8 @@ shows its steps instead, and says so.
 rerun from the start for the same entry, which keeps its place, and is never blamed. Each restart
 is recorded with why (§app.merge-queue/activity), and the entry's row shows how many times its run
 was restarted. A check that runs past its time limit doesn't void the run: it is settled once, on
-the target alone (§app.merge-queue/time-limit).
+the target alone, and run once more only when the agents' CPU limit slowed it; slowed again, only
+that entry waits for the user and the queue never pauses for it (§app.merge-queue/time-limit).
 
 **Pausing.** The user may pause the queue and resume it at any time. The queue also pauses itself,
 with the reason shown, when:
@@ -1044,10 +1045,35 @@ check on the target alone, in the same copy, fresh, with the same limit, to lear
   with "{check} runs past its {limit} limit on {target} alone too", and asks the user. The entry keeps
   its place and nobody is blamed. The same holds when a red check's rerun on the target alone, to
   place the blame, runs over its limit.
+- **Slowed by the agents' CPU limit.** A check that ran inside the agents' CPU limit
+  (§app.load-priority/checks) is slowed by it when, over the time it ran, from systemd's own CPU
+  counters (on a Mac, from Sova's own count, where held back means the step itself was paused, never
+  the agents kept to their quarter, §app.load-priority/mac), all three hold: other work under the
+  limit (the chats', jobs' and services' slices) used at least 15% of the limit's cores (so other
+  work that fully uses the quarter it is held to while the queue checks counts), `sova.slice` was
+  held back (throttled) at least a tenth of that time, and the check itself used at least a tenth of
+  a core on average, whatever the limit (so a check starved to a small part of the limit is still
+  excused, and one that hangs never is). A slowed check cut off at its time limit is still timed on
+  the target alone, as above; then, instead of the rules above, it is nobody's when the limit slowed
+  it on the branch's merge and it finishes in time on the target with no such contention there (had
+  the other work held the agents back just as much during that timing and it still finished in time,
+  the branch is the slow one, and it is the branch's as above), or when it runs over on the target
+  too and either run was slowed. The same holds when a red check's rerun on the target alone was
+  slowed past its limit. The step says "slowed by the agents' CPU limit", and, unless another
+  failure of the run is the branch's, the run ends as a machine failure with "{check} ran past its
+  {N} s time limit, slowed by the agents' CPU limit" and the numbers: nobody is blamed and the
+  branch's chat isn't told. The queue runs the entry again by itself, once, a minute later. Slowed
+  again, only that entry waits for the user (§app.merge-queue/needs-user), with "Slowed by the
+  agents' CPU limit twice: {why}. Raise the limit in Settings → General, or Land it again once the
+  other agents' work is done.", offering Land and Remove from Queue; the queue never pauses for it
+  and goes on to the next entry. A dry run's check slowed past its limit is the machine's, not the
+  branch's. A check slowed only by its own demand, or one that hangs, is never excused: it is
+  settled by the rules above.
 
 A setup or install step that runs past its limit is a machine failure: retried once, then the queue
-pauses (§app.merge-queue/blame). A run cut off by a time limit is never voided and started again by
-itself: it is settled once, by these rules, so a check that always runs over never loops.
+pauses (§app.merge-queue/blame). Apart from the one rerun of a check the CPU limit slowed, a run cut
+off by a time limit is never voided and started again by itself: it is settled once, by these
+rules, so a check that always runs over never loops.
 
 **Stopping a step politely.** A check, setup or install step the queue stops (at its time limit, when
 its entry is cancelled or taken back, or when the queue is turned off) gets SIGTERM, with its whole
@@ -2310,7 +2336,9 @@ branch summary's Try Again over the queue's own routes, which the merge thread c
 Restore over `session.worktree.restore` (§app.session-commands/sessions-sweep). Queue
 Settings and Open on GitHub only
 open a place. The view follows the queue live,
-from the session feed's merge-queue frames, at desktop and phone widths. The same frames, every
+from the session feed's merge-queue frames, at desktop and phone widths. Each frame is the
+project's whole view, sent only when it says something the last one sent didn't: a view read again
+with nothing changed but its read time isn't sent. The same frames, every
 served
 project's, also drive the sidebar's landing bar, which answers a waiting decision in place after one
 confirmation and opens this tab only through its links (§app.merge-queue/landing-bar,

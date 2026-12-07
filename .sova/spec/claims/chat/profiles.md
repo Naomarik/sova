@@ -23,8 +23,10 @@ list or by the Overseer). The UI says "profile"; "abilities" is the baton's word
 
 - **Capabilities, not tool names.** A profile names groups (`shared/profiles.ts`, one map for server
   and client). Removable: **Shell** (`bash`, `background_job`), **Edit files** (`edit`, `write`), **Workers & teams**
-  (`agent_*`, `team_*`), **Web** (`web_search`, `fetch_content`, `get_search_content`,
-  `source_check`), **Worktrees** (`worktree`), **Timers** (`wake_nudge`), **MCP Servers** (every
+  (`agent_*`, `team_*`), **Web** (`search_web`, `read_link`: Sova's own Search and Read,
+  §app.web-search/who-gets; also the retired add-on's `web_search`, `fetch_content`,
+  `get_search_content` and `source_check`, so a chat from before the change keeps Web off where its
+  profile says so), **Worktrees** (`worktree`), **Timers** (`wake_nudge`), **MCP Servers** (every
   tool of the chat's MCP servers, §app.mcp/who-gets). The link tools are no
   capability: a session has them only as a link member, born or joined (§mesh.links/tools), so
   no profile or board lists, keeps or removes them. A profile file that still names the old

@@ -807,14 +807,16 @@ live commit too.
   and restarts nothing. The release's hold lifting at Publish or Cancel Release sends Idle again, and the
   thread catches up then. A release's own commit is never a reason to restart: trying a release
   live stays the operator's Apply (§app.release/sova).
-- **Page files only:** it runs `pnpm run build` in the main checkout and restarts nothing; on a
+- **Page files only:** it runs `pnpm run build` in the main checkout (inside the agents' CPU limit
+  while it is on, §app.load-priority/checks) and restarts nothing; on a
   failure the note says "The page build failed after landing {branch}: {first error line}." When a
   page build passes after an earlier one failed, the failure line goes from the landing's note and
   nothing is added, so the note carries no stale outcome. Open tabs offer the newer page.
 - **A restart, in order:**
   1. It holds the queue's new starts (`merge.hold`, §app.merge-queue/empty).
   2. In the main checkout it runs `pnpm install --frozen-lockfile` when an install file changed,
-     then `pnpm run build`. If either fails, nothing restarts, the hold is cleared, and the answer
+     then `pnpm run build` (both inside the agents' CPU limit while it is on,
+     §app.load-priority/checks). If either fails, nothing restarts, the hold is cleared, and the answer
      and the note say "Not restarted: {install|build} failed after landing {branch}: {first error
      line}."
   3. Otherwise it renews the hold, so it still holds new starts when the restart is scheduled,

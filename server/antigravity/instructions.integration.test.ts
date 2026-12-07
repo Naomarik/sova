@@ -25,7 +25,7 @@ if (process.env.XDG_RUNTIME_DIR && !existsSync(process.env.XDG_RUNTIME_DIR)) pro
 const sessionsDir = join(agentDir, "sessions", "--agy-instr--");
 mkdirSync(sessionsDir, { recursive: true });
 mkdirSync(join(agentDir, "sova"), { recursive: true });
-writeFileSync(join(agentDir, "sova", "settings.json"), JSON.stringify({ version: 1, experimental: { antigravity: true, slimTools: "off" } }));
+writeFileSync(join(agentDir, "sova", "settings.json"), JSON.stringify({ version: 1, experimental: { antigravity: true } }));
 writeFileSync(join(agentDir, "sova", "antigravity-models.json"), JSON.stringify({ models: [{ id: "gemini-4-neon", name: "Gemini 4 Neon", efforts: ["low", "medium", "high"] }], contextWindow: 1048576, at: Date.now() }));
 // The chat's project: its own AGENTS.md (pi's project context) and one project skill.
 const project = join(root, "project");

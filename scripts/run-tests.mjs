@@ -90,7 +90,8 @@
 // timer; server/git-maintenance.ts's own tests drive it with their own deps), SOVA_AGENT_CPU=off (it sets no
 // CPU weight or ceiling on systemd's sova.slice; server/agent-cpu.test.ts drives that with a stand-in systemctl), and SOVA_QUICK_TUNNEL=off
 // (a missing Public links setting reads as off, never a Cloudflare Free tunnel; a tunnel test opts in). SOVA_CLOUDFLARED=off
-// (no installed cloudflared is found on PATH; a tunnel test names its fake). bun test itself sets TZ=UTC and
+// (no installed cloudflared is found on PATH; a tunnel test names its fake). SOVA_SEARCH_ENGINES="" (no docker or
+// podman is ever run for the local search service; a test that drives it names its stand-in engine). bun test itself sets TZ=UTC and
 // NODE_ENV=test. Both runtimes: a stand-in `claude` (scripts/fake-claude.mjs) and a stand-in `agy`
 // (scripts/fake-agy.mjs) lead every test process's PATH, so no test runs the installed Claude CLI or
 // Google's Antigravity CLI (mise's tool paths hold it), or a paid model through either; a test that
@@ -128,7 +129,7 @@ import { affected, changedSince } from "./test-changed.mjs";
 import { GROUPS, groupOf, selectFiles } from "./test-groups.mjs";
 import { makeTestRoot, testRootBase } from "./test-temp-root.mjs";
 import { bunReport } from "./test-report.mjs";
-import { dropChatEnv, matchesRecordsNothing, testEnv, testPath } from "./test-env.mjs";
+import { agentCpuFile, agentCpuLimitOn, dropChatEnv, isTestSlice, matchesRecordsNothing, testEnv, testPath, testSliceName } from "./test-env.mjs";
 import {
   contextHash, createTreeWatch, dropRuns, hitWording, lookup, newRunId, packagesHash, prune, record, reuseRefusal, runBy, sample,
   sourceOf, storeDir, systemdReachable, toolVersions, treeFingerprint,
@@ -136,6 +137,8 @@ import {
 
 // Started from inside a chat, the shell carries that chat process's own variables (SOVA_CHAT_UNIT, the session's ids):
 // a test would then act as that chat (an org engine refuses to open "in a chat process"). None reaches a test.
+// Its server's agents' CPU setting is found first, while SOVA_CHAT_STATE_ROOT still names that server's state root.
+const AGENT_CPU_FILE = agentCpuFile(process.env);
 dropChatEnv(process.env);
 
 const ROOT = path.join(import.meta.dirname, "..");
@@ -174,6 +177,7 @@ const GLOBS = [
   "server/usage-helper/*.test.ts",
   "server/antigravity/*.test.ts",
   "server/memory/*.test.ts",
+  "server/web/*.test.ts",
   "server/modes/**/*.test.ts",
   "server/updates/*.test.ts",
   "server/harness/**/*.test.ts",
@@ -591,10 +595,22 @@ process.env.SOVA_TEST_SHARED_TMP ||= os.tmpdir();
 // The chat processes a test's server starts (§app/chat-processes) run as units in a slice of this run's
 // own, never the live sova-chats.slice, and the slice is stopped when the run ends (its exit, which the
 // signal handlers reach too): a server stop leaves its chats running, by design, so nothing else would.
-// An outer run's test slice is kept (a run inside a test); any other inherited slice is not. No dash in
-// its name: systemd nests a dashed slice under parents (sova.slice, …) that would stay behind.
-if (!/^sova_test_[A-Za-z0-9_]+\.slice$/.test(process.env.SOVA_CHAT_SLICE ?? "")) {
-  const slice = `sova_test_${process.pid}_${randomBytes(3).toString("hex")}.slice`;
+// An outer run's test slice is kept (a run inside a test); any other inherited slice is not. Its name
+// (scripts/test-env.mjs testSliceName): while the agents' CPU limit is on (its server's agent-cpu.json), a
+// runner that itself runs inside sova.slice (a job, a project service, the merge queue's checks) names it
+// `sova-test_…`, which systemd nests in sova.slice, so the chats its tests start stay under the limit with
+// it; with the limit off, or outside sova.slice, it keeps `sova_test_…` with no dash, at the top level, as
+// systemd would otherwise start parents (sova.slice) that stay behind.
+if (!isTestSlice(process.env.SOVA_CHAT_SLICE)) {
+  const limitOn = agentCpuLimitOn(AGENT_CPU_FILE);
+  let cgroup = null;
+  if (limitOn)
+    try {
+      cgroup = fs.readFileSync("/proc/self/cgroup", "utf8");
+    } catch {
+      // not Linux: the top-level name, which nothing starts anyway
+    }
+  const slice = testSliceName(cgroup, process.pid, randomBytes(3).toString("hex"), limitOn);
   process.env.SOVA_CHAT_SLICE = slice;
   process.on("exit", () => {
     // No user manager (macOS, a container): nothing to stop.
@@ -826,6 +842,9 @@ function hermeticEnv(tier) {
     // No installed cloudflared is ever run (server/share/tunnel/binary.ts): PATH is skipped; a tunnel test names
     // its fake, and a test that wants "none" gets it on every machine.
     SOVA_CLOUDFLARED: process.env.SOVA_CLOUDFLARED || "off",
+    // No container engine is ever run (server/web/local-engine.ts): the machine's docker and podman are skipped, so no
+    // test probes them or starts the local search service; a test that drives the service names its stand-in engine.
+    SOVA_SEARCH_ENGINES: process.env.SOVA_SEARCH_ENGINES ?? "",
     // No per-server copy of the code (§app.chat-processes/code-generations): a server a test starts has
     // its state root here, on another filesystem than the checkout, where each copy is ~350 MB.
     SOVA_CHAT_CODE: "live",

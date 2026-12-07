@@ -1,0 +1,1226 @@
+{
+ "summaryVersion": 3,
+ "records": {
+  "<dir>/align-merge.jsonl": {
+   "e": {
+    "mtimeMs": 1793534400000,
+    "size": 8303,
+    "summary": {
+     "id": "0190a000-0000-7000-8000-q00000000000",
+     "path": "<dir>/align-merge.jsonl",
+     "cwd": "/home/user/golden",
+     "title": "Align on the export, then build it",
+     "createdAt": "2026-09-01T10:00:00.000Z",
+     "lastActiveAt": "2026-11-01T12:00:00.000Z",
+     "model": "zai/glm-5.3",
+     "context": {
+      "tokens": 1600,
+      "window": null
+     },
+     "align": {
+      "openDocs": 1,
+      "openQuestions": 1,
+      "questionDocs": 1,
+      "lead": {
+       "id": "al_1",
+       "title": "Export"
+      }
+     }
+    },
+    "contextModel": "zai/glm-5.3",
+    "outline": {
+     "found": null,
+     "size": 8303,
+     "resume": 8303,
+     "mark": "IiwicGFyZW50SWQiOiJxMDAwMDAxMSIsInRpbWVzdGFtcCI6IjIwMjYtMDktMDFUMTA6MDA6MTguMDAwWiJ9Cg=="
+    },
+    "lastReply": {
+     "at": 1788256818000,
+     "stopReason": "stop"
+    },
+    "ending": {
+     "reply": {
+      "at": 1788256818000,
+      "text": "Merged. Restart the server to pick it up. Also changes: none",
+      "stop": "stop",
+      "close": "Merged. Restart the server to pick it up. Also changes: none"
+     },
+     "user": {
+      "at": 1788256811000,
+      "text": "Yes, build it"
+     }
+    },
+    "marked": false,
+    "align": {
+     "size": 8303,
+     "found": true,
+     "summary": {
+      "openDocs": 1,
+      "openQuestions": 1,
+      "questionDocs": 1,
+      "lead": {
+       "id": "al_1",
+       "title": "Export"
+      }
+     }
+    },
+    "zeroInput": false,
+    "readiness": {
+     "size": 8303,
+     "mtimeMs": 1793534400000,
+     "found": true
+    }
+   },
+   "w": {
+    "scanned": 8303,
+    "size": 8303,
+    "self": false,
+    "refs": []
+   },
+   "r": {
+    "file": "<stamp>",
+    "size": 8303,
+    "facts": {
+     "trees": [
+      {
+       "path": "/wt/export",
+       "branch": "feat/export",
+       "base": "abc",
+       "baseBranch": "master",
+       "status": "active",
+       "session": "0190a000-0000-7000-8000-q00000000000",
+       "how": "created",
+       "at": 1788256800000
+      }
+     ],
+     "merges": [
+      {
+       "path": "/wt/export",
+       "branch": "feat/export",
+       "target": "master",
+       "sha": "def5678",
+       "commits": 4,
+       "added": 40,
+       "removed": 3,
+       "fastForward": true,
+       "id": "q0000010",
+       "at": 1788256816000,
+       "reply": {
+        "id": "q0000012",
+        "at": 1788256818000,
+        "text": "Merged. Restart the server to pick it up."
+       }
+      }
+     ],
+     "lastCheck": {
+      "at": 1788256815000,
+      "ok": true,
+      "what": "test run",
+      "kind": "test run"
+     },
+     "checks": [
+      {
+       "at": 1788256815000,
+       "ok": true,
+       "what": "test run",
+       "kind": "test run"
+      }
+     ],
+     "lastReply": {
+      "id": "q0000012",
+      "at": 1788256818000,
+      "text": "Merged. Restart the server to pick it up."
+     },
+     "replies": [
+      {
+       "id": "q000000a",
+       "at": 1788256810000,
+       "text": "Two questions are open on Export. Shall I go on?"
+      },
+      {
+       "id": "q0000012",
+       "at": 1788256818000,
+       "text": "Merged. Restart the server to pick it up."
+      }
+     ]
+    }
+   }
+  },
+  "<dir>/all-types.jsonl": {
+   "e": {
+    "mtimeMs": 1793534400000,
+    "size": 22680,
+    "summary": {
+     "id": "0190a000-0000-7000-8000-a00000000000",
+     "path": "<dir>/all-types.jsonl",
+     "cwd": "/home/user/golden",
+     "title": "Plain question about the parser",
+     "createdAt": "2026-09-01T10:00:00.000Z",
+     "lastActiveAt": "2026-11-01T12:00:00.000Z",
+     "model": "zai/glm-5.3",
+     "outlineNow": "Working on the parser",
+     "outlineAt": 1788256920000,
+     "outlineTopics": 2,
+     "outlineGist": "Golden fixture session",
+     "context": {
+      "tokens": 62500,
+      "window": null
+     },
+     "align": {
+      "openDocs": 1,
+      "openQuestions": 2,
+      "questionDocs": 1,
+      "lead": {
+       "id": "al_1",
+       "title": "Export"
+      }
+     },
+     "profile": {
+      "id": "reviewer",
+      "label": "Reviewer",
+      "icon": "user",
+      "singleton": true,
+      "source": "sova"
+     }
+    },
+    "contextModel": "zai/glm-5.3",
+    "outline": {
+     "found": {
+      "now": "Working on the parser",
+      "gist": "Golden fixture session",
+      "generatedAt": 1788256920000,
+      "topics": 2
+     },
+     "size": 22680,
+     "resume": 22680,
+     "mark": "IiwicGFyZW50SWQiOiJhMDAwMDA0NyIsInRpbWVzdGFtcCI6IjIwMjYtMDktMDFUMTA6MDE6MTIuMDAwWiJ9Cg=="
+    },
+    "lastReply": {
+     "at": 1788256872000,
+     "stopReason": "stop"
+    },
+    "ending": {
+     "reply": {
+      "at": 1788256872000,
+      "text": "Final reply after everything.",
+      "stop": "stop",
+      "close": "Final reply after everything."
+     },
+     "user": {
+      "at": 1788256810000,
+      "text": "Two screenshots attached /tmp/pi-clipboard-golden-0001.png [Image: original 2560x1600, displayed at 2000x1250. Multiply coordinates by 1.28 to map to original image.] [Image: original 4000x3000, disp…"
+     }
+    },
+    "marked": false,
+    "align": {
+     "size": 22680,
+     "found": true,
+     "summary": {
+      "openDocs": 1,
+      "openQuestions": 2,
+      "questionDocs": 1,
+      "lead": {
+       "id": "al_1",
+       "title": "Export"
+      }
+     }
+    },
+    "zeroInput": false,
+    "readiness": {
+     "size": 22680,
+     "mtimeMs": 1793534400000,
+     "found": false
+    }
+   },
+   "w": {
+    "scanned": 22680,
+    "size": 22680,
+    "self": false,
+    "refs": []
+   }
+  },
+  "<dir>/baton.jsonl": {
+   "e": {
+    "mtimeMs": 1793534400000,
+    "size": 5846,
+    "summary": {
+     "id": "0190a000-0000-7000-8000-p00000000000",
+     "path": "<dir>/baton.jsonl",
+     "cwd": "/home/user/workspace/golden-org",
+     "title": "Alice asks about the launch date",
+     "createdAt": "2026-09-01T10:00:00.000Z",
+     "lastActiveAt": "2026-11-01T12:00:00.000Z",
+     "model": "zai/glm-5.3",
+     "context": {
+      "tokens": 1600,
+      "window": null
+     }
+    },
+    "contextModel": "zai/glm-5.3",
+    "outline": {
+     "found": null,
+     "size": 5846,
+     "resume": 5846,
+     "mark": "IiwicGFyZW50SWQiOiJwMDAwMDAxNSIsInRpbWVzdGFtcCI6IjIwMjYtMDktMDFUMTA6MDA6MjIuMDAwWiJ9Cg=="
+    },
+    "lastReply": {
+     "at": 1788256820000,
+     "stopReason": "stop"
+    },
+    "ending": {
+     "user": {
+      "at": 1788256822000,
+      "text": "Message after the wrap-up"
+     },
+     "reply": {
+      "at": 1788256820000,
+      "text": "Wrap-up: updated two profiles.",
+      "stop": "stop",
+      "close": "Wrap-up: updated two profiles."
+     }
+    },
+    "marked": false,
+    "align": {
+     "size": 5846,
+     "found": false
+    },
+    "zeroInput": false,
+    "readiness": {
+     "size": 5846,
+     "mtimeMs": 1793534400000,
+     "found": false
+    }
+   },
+   "w": {
+    "scanned": 5846,
+    "size": 5846,
+    "self": false,
+    "refs": []
+   }
+  },
+  "<dir>/broken-cycle.jsonl": {
+   "e": {
+    "mtimeMs": 1793534400000,
+    "size": 988,
+    "summary": {
+     "id": "0190a000-0000-7000-8000-k00000000000",
+     "path": "<dir>/broken-cycle.jsonl",
+     "cwd": "/home/user/golden",
+     "title": "Root",
+     "createdAt": "2026-09-01T10:00:00.000Z",
+     "lastActiveAt": "2026-11-01T12:00:00.000Z",
+     "model": "zai/glm-5.3",
+     "context": {
+      "tokens": 1600,
+      "window": null
+     }
+    },
+    "contextModel": "zai/glm-5.3",
+    "outline": {
+     "found": null,
+     "size": 988,
+     "resume": 988,
+     "mark": "IiwicGFyZW50SWQiOiJrMDAwMDAwMiIsInRpbWVzdGFtcCI6IjIwMjYtMDktMDFUMTA6MDA6MDMuMDAwWiJ9Cg=="
+    },
+    "lastReply": {
+     "at": 1788256802000,
+     "stopReason": "stop"
+    },
+    "ending": {
+     "user": {
+      "at": 1788256803000,
+      "text": "Leaf closes the cycle"
+     },
+     "reply": {
+      "at": 1788256802000,
+      "text": "Middle",
+      "stop": "stop",
+      "close": "Middle"
+     }
+    },
+    "marked": false,
+    "align": {
+     "size": 988,
+     "found": false
+    },
+    "zeroInput": false,
+    "readiness": {
+     "size": 988,
+     "mtimeMs": 1793534400000,
+     "found": false
+    }
+   },
+   "w": {
+    "scanned": 988,
+    "size": 988,
+    "self": false,
+    "refs": []
+   }
+  },
+  "<dir>/broken-dangling.jsonl": {
+   "e": {
+    "mtimeMs": 1793534400000,
+    "size": 1460,
+    "summary": {
+     "id": "0190a000-0000-7000-8000-l00000000000",
+     "path": "<dir>/broken-dangling.jsonl",
+     "cwd": "/home/user/golden",
+     "title": "Orphaned root",
+     "createdAt": "2026-09-01T10:00:00.000Z",
+     "lastActiveAt": "2026-11-01T12:00:00.000Z",
+     "model": "zai/glm-5.3",
+     "context": {
+      "tokens": 1600,
+      "window": null
+     }
+    },
+    "contextModel": "zai/glm-5.3",
+    "outline": {
+     "found": null,
+     "size": 1460,
+     "resume": 1460,
+     "mark": "IiwicGFyZW50SWQiOiJsMDAwMDAwMyIsInRpbWVzdGFtcCI6IjIwMjYtMDktMDFUMTA6MDA6MDQuMDAwWiJ9Cg=="
+    },
+    "lastReply": {
+     "at": 1788256804000,
+     "stopReason": "stop"
+    },
+    "ending": {
+     "reply": {
+      "at": 1788256804000,
+      "text": "Reply on the dangling branch",
+      "stop": "stop",
+      "close": "Reply on the dangling branch"
+     },
+     "user": {
+      "at": 1788256803000,
+      "text": "Parent is missing"
+     }
+    },
+    "marked": false,
+    "align": {
+     "size": 1460,
+     "found": false
+    },
+    "zeroInput": false,
+    "readiness": {
+     "size": 1460,
+     "mtimeMs": 1793534400000,
+     "found": false
+    }
+   },
+   "w": {
+    "scanned": 1460,
+    "size": 1460,
+    "self": false,
+    "refs": []
+   }
+  },
+  "<dir>/broken-dup.jsonl": {
+   "e": {
+    "mtimeMs": 1793534400000,
+    "size": 1265,
+    "summary": {
+     "id": "0190a000-0000-7000-8000-m00000000000",
+     "path": "<dir>/broken-dup.jsonl",
+     "cwd": "/home/user/golden",
+     "title": "Root",
+     "createdAt": "2026-09-01T10:00:00.000Z",
+     "lastActiveAt": "2026-11-01T12:00:00.000Z",
+     "model": "zai/glm-5.3",
+     "context": {
+      "tokens": 1600,
+      "window": null
+     }
+    },
+    "contextModel": "zai/glm-5.3",
+    "outline": {
+     "found": null,
+     "size": 1265,
+     "resume": 1265,
+     "mark": "IiwicGFyZW50SWQiOiJtMDAwMDAwMiIsInRpbWVzdGFtcCI6IjIwMjYtMDktMDFUMTA6MDA6MDQuMDAwWiJ9Cg=="
+    },
+    "lastReply": {
+     "at": 1788256809000,
+     "stopReason": "stop"
+    },
+    "ending": {
+     "user": {
+      "at": 1788256804000,
+      "text": "After the duplicate"
+     },
+     "reply": {
+      "at": 1788256809000,
+      "text": "Second copy of m0000002",
+      "stop": "stop",
+      "close": "Second copy of m0000002"
+     }
+    },
+    "marked": false,
+    "align": {
+     "size": 1265,
+     "found": false
+    },
+    "zeroInput": false,
+    "readiness": {
+     "size": 1265,
+     "mtimeMs": 1793534400000,
+     "found": false
+    }
+   },
+   "w": {
+    "scanned": 1265,
+    "size": 1265,
+    "self": false,
+    "refs": []
+   }
+  },
+  "<dir>/compaction-end.jsonl": {
+   "e": {
+    "mtimeMs": 1793534400000,
+    "size": 1175,
+    "summary": {
+     "id": "0190a000-0000-7000-8000-f00000000000",
+     "path": "<dir>/compaction-end.jsonl",
+     "cwd": "/home/user/golden",
+     "title": "Long work",
+     "createdAt": "2026-09-01T10:00:00.000Z",
+     "lastActiveAt": "2026-11-01T12:00:00.000Z",
+     "model": "zai/glm-5.3"
+    },
+    "contextModel": null,
+    "outline": {
+     "found": null,
+     "size": 1175,
+     "resume": 1175,
+     "mark": "IiwicGFyZW50SWQiOiJmMDAwMDAwMyIsInRpbWVzdGFtcCI6IjIwMjYtMDktMDFUMTA6MDA6MDQuMDAwWiJ9Cg=="
+    },
+    "lastReply": {
+     "at": 1788256803000,
+     "stopReason": "stop"
+    },
+    "ending": {
+     "reply": {
+      "at": 1788256803000,
+      "text": "Done with step one",
+      "stop": "stop",
+      "close": "Done with step one"
+     },
+     "user": {
+      "at": 1788256802000,
+      "text": "Long work"
+     }
+    },
+    "marked": false,
+    "align": {
+     "size": 1175,
+     "found": false
+    },
+    "zeroInput": false,
+    "readiness": {
+     "size": 1175,
+     "mtimeMs": 1793534400000,
+     "found": false
+    }
+   },
+   "w": {
+    "scanned": 1175,
+    "size": 1175,
+    "self": false,
+    "refs": []
+   }
+  },
+  "<dir>/compaction-mid.jsonl": {
+   "e": {
+    "mtimeMs": 1793534400000,
+    "size": 2367,
+    "summary": {
+     "id": "0190a000-0000-7000-8000-g00000000000",
+     "path": "<dir>/compaction-mid.jsonl",
+     "cwd": "/home/user/golden",
+     "title": "Long work",
+     "createdAt": "2026-09-01T10:00:00.000Z",
+     "lastActiveAt": "2026-11-01T12:00:00.000Z",
+     "model": "zai/glm-5.3",
+     "context": {
+      "tokens": 5000,
+      "window": null
+     }
+    },
+    "contextModel": null,
+    "outline": {
+     "found": null,
+     "size": 2367,
+     "resume": 2367,
+     "mark": "IiwicGFyZW50SWQiOiJnMDAwMDAwNyIsInRpbWVzdGFtcCI6IjIwMjYtMDktMDFUMTA6MDA6MDguMDAwWiJ9Cg=="
+    },
+    "lastReply": {
+     "at": 1788256808000,
+     "stopReason": "error",
+     "error": "overloaded",
+     "provider": "zai"
+    },
+    "ending": {
+     "reply": {
+      "at": 1788256808000,
+      "text": "errored",
+      "stop": "error",
+      "error": "overloaded",
+      "close": "errored"
+     },
+     "user": {
+      "at": 1788256806000,
+      "text": "Continue"
+     }
+    },
+    "marked": false,
+    "align": {
+     "size": 2367,
+     "found": false
+    },
+    "zeroInput": false,
+    "readiness": {
+     "size": 2367,
+     "mtimeMs": 1793534400000,
+     "found": false
+    }
+   },
+   "w": {
+    "scanned": 2367,
+    "size": 2367,
+    "self": false,
+    "refs": []
+   }
+  },
+  "<dir>/fork.jsonl": {
+   "e": {
+    "mtimeMs": 1793534400000,
+    "size": 3211,
+    "summary": {
+     "id": "0190a000-0000-7000-8000-e00000000000",
+     "path": "<dir>/fork.jsonl",
+     "cwd": "/home/user/golden",
+     "title": "Fork from here please",
+     "createdAt": "2026-09-01T10:00:00.000Z",
+     "lastActiveAt": "2026-11-01T12:00:00.000Z",
+     "model": "zai/glm-5.3",
+     "context": {
+      "tokens": 1600,
+      "window": null
+     }
+    },
+    "contextModel": "zai/glm-5.3",
+    "outline": {
+     "found": null,
+     "size": 3211,
+     "resume": 3211,
+     "mark": "IiwicGFyZW50SWQiOiJlMDAwMDAwOSIsInRpbWVzdGFtcCI6IjIwMjYtMDktMDFUMTA6MDA6MTAuMDAwWiJ9Cg=="
+    },
+    "lastReply": {
+     "at": 1788256810000,
+     "stopReason": "stop"
+    },
+    "ending": {
+     "reply": {
+      "at": 1788256810000,
+      "text": "I will check back in five minutes.",
+      "stop": "stop",
+      "close": "I will check back in five minutes."
+     },
+     "user": {
+      "at": 1788256807000,
+      "text": "Fork from here please"
+     }
+    },
+    "marked": false,
+    "align": {
+     "size": 3211,
+     "found": false
+    },
+    "zeroInput": false,
+    "readiness": {
+     "size": 3211,
+     "mtimeMs": 1793534400000,
+     "found": false
+    }
+   },
+   "w": {
+    "scanned": 3211,
+    "size": 3211,
+    "self": false,
+    "refs": []
+   }
+  },
+  "<dir>/large.jsonl": {
+   "e": {
+    "mtimeMs": 1793534400000,
+    "size": 10131638,
+    "summary": {
+     "id": "0190a000-0000-7000-8000-1a7ge0000000",
+     "path": "<dir>/large.jsonl",
+     "cwd": "/home/user/large",
+     "title": "Turn 0: parser parser model usage fork token window reader fork usage golden en…",
+     "createdAt": "2026-09-04T09:00:00.000Z",
+     "lastActiveAt": "2026-11-01T12:00:00.000Z",
+     "model": "zai/glm-5.3",
+     "outlineNow": "Working on turn 860",
+     "outlineAt": 1788515885000,
+     "outlineTopics": 1,
+     "outlineGist": "A large golden session",
+     "context": {
+      "tokens": 31511,
+      "window": null
+     }
+    },
+    "contextModel": "zai/glm-5.3",
+    "outline": {
+     "found": {
+      "now": "Working on turn 860",
+      "gist": "A large golden session",
+      "generatedAt": 1788515885000,
+      "topics": 1
+     },
+     "size": 10131638,
+     "resume": 10131638,
+     "mark": "IiwicGFyZW50SWQiOiIwMDAwMGU0MCIsInRpbWVzdGFtcCI6IjIwMjYtMDktMDRUMTA6MDA6NDkuMDAwWiJ9Cg=="
+    },
+    "lastReply": {
+     "at": 1788516049000,
+     "stopReason": "stop"
+    },
+    "ending": {
+     "reply": {
+      "at": 1788516049000,
+      "text": "watch session golden window golden tool token fork parser parser golden golden result usage branch parser branch fork reader fork entry fork usage golden result window parser parser window result tok…",
+      "stop": "stop",
+      "close": "watch session golden window golden tool token fork parser parser golden golden result usage branch parser branch fork reader fork entry fork usage golden result window parser parser window result token context session model reader reader model tool watch branch parser usage rows model context session reader token result context"
+     },
+     "user": {
+      "at": 1788516048000,
+      "text": "After the rewind 1: golden token fork usage branch token result context fork rows session golden model fork rows context rows usage fork context"
+     }
+    },
+    "marked": false,
+    "align": {
+     "size": 10131638,
+     "found": false
+    },
+    "zeroInput": false,
+    "readiness": {
+     "size": 10131638,
+     "mtimeMs": 1793534400000,
+     "found": false
+    }
+   },
+   "w": {
+    "scanned": 10131638,
+    "size": 10131638,
+    "self": false,
+    "refs": []
+   }
+  },
+  "<dir>/legacy-v1.jsonl": {
+   "e": {
+    "mtimeMs": 1793534400000,
+    "size": 799,
+    "summary": {
+     "id": "legacy-0001",
+     "path": "<dir>/legacy-v1.jsonl",
+     "cwd": "/home/user/legacy",
+     "title": "A string-content legacy question",
+     "createdAt": "2025-01-01T00:00:00.000Z",
+     "lastActiveAt": "2026-11-01T12:00:00.000Z",
+     "model": "anthropic/claude-3",
+     "context": {
+      "tokens": 10,
+      "window": null
+     }
+    },
+    "contextModel": "anthropic/claude-3",
+    "outline": {
+     "found": null,
+     "size": 799,
+     "resume": 799,
+     "mark": "LCJjb250ZW50IjoiU2Vjb25kIGxlZ2FjeSBxdWVzdGlvbiIsInRpbWVzdGFtcCI6MTczNTY4OTYwNDAwMH19Cg=="
+    },
+    "lastReply": {
+     "at": 1735689603000,
+     "stopReason": "stop"
+    },
+    "ending": {
+     "user": {
+      "at": 1735689604000,
+      "text": "Second legacy question"
+     },
+     "reply": {
+      "at": 1735689603000,
+      "text": "Legacy answer",
+      "stop": "stop",
+      "close": "Legacy answer"
+     }
+    },
+    "marked": false,
+    "align": {
+     "size": 799,
+     "found": false
+    },
+    "zeroInput": false,
+    "readiness": {
+     "size": 799,
+     "mtimeMs": 1793534400000,
+     "found": false
+    }
+   },
+   "w": {
+    "scanned": 799,
+    "size": 799,
+    "self": false,
+    "refs": []
+   }
+  },
+  "<dir>/rewind.jsonl": {
+   "e": {
+    "mtimeMs": 1793534400000,
+    "size": 2782,
+    "summary": {
+     "id": "0190a000-0000-7000-8000-d00000000000",
+     "path": "<dir>/rewind.jsonl",
+     "cwd": "/home/user/golden",
+     "title": "First question",
+     "createdAt": "2026-09-01T10:00:00.000Z",
+     "lastActiveAt": "2026-11-01T12:00:00.000Z",
+     "model": "zai/glm-5.3",
+     "context": {
+      "tokens": 1600,
+      "window": null
+     }
+    },
+    "contextModel": "zai/glm-5.3",
+    "outline": {
+     "found": null,
+     "size": 2782,
+     "resume": 2782,
+     "mark": "IiwicGFyZW50SWQiOiJkMDAwMDAwOSIsInRpbWVzdGFtcCI6IjIwMjYtMDktMDFUMTA6MDA6MTAuMDAwWiJ9Cg=="
+    },
+    "lastReply": {
+     "at": 1788256808000,
+     "stopReason": "stop"
+    },
+    "ending": {
+     "reply": {
+      "at": 1788256808000,
+      "text": "Second answer, kept for a while",
+      "stop": "stop",
+      "close": "Second answer, kept for a while"
+     },
+     "user": {
+      "at": 1788256807000,
+      "text": "Second question, retyped"
+     }
+    },
+    "marked": false,
+    "align": {
+     "size": 2782,
+     "found": false
+    },
+    "zeroInput": false,
+    "readiness": {
+     "size": 2782,
+     "mtimeMs": 1793534400000,
+     "found": false
+    }
+   },
+   "w": {
+    "scanned": 2782,
+    "size": 2782,
+    "self": false,
+    "refs": []
+   }
+  },
+  "<dir>/tail-0.86-0.87.jsonl": {
+   "e": {
+    "mtimeMs": 1793534400000,
+    "size": 3068,
+    "summary": {
+     "id": "0190a000-0000-7000-8000-h00000000000",
+     "path": "<dir>/tail-0.86-0.87.jsonl",
+     "cwd": "/home/user/golden",
+     "title": "Do the thing",
+     "createdAt": "2026-09-01T10:00:00.000Z",
+     "lastActiveAt": "2026-11-01T12:00:00.000Z",
+     "model": "anthropic/claude-sonnet-5",
+     "context": {
+      "tokens": 54700,
+      "window": null
+     }
+    },
+    "contextModel": "anthropic/claude-sonnet-5",
+    "outline": {
+     "found": null,
+     "size": 3068,
+     "resume": 3068,
+     "mark": "IiwicGFyZW50SWQiOiJoMDAwMDAwOSIsInRpbWVzdGFtcCI6IjIwMjYtMDktMDFUMTA6MDA6MTAuMDAwWiJ9Cg=="
+    },
+    "lastReply": {
+     "at": 1788256806000,
+     "stopReason": "stop"
+    },
+    "ending": {
+     "reply": {
+      "at": 1788256806000,
+      "text": "The thing is done.",
+      "stop": "stop",
+      "close": "The thing is done."
+     },
+     "user": {
+      "at": 1788256803000,
+      "text": "Do the thing"
+     }
+    },
+    "marked": false,
+    "align": {
+     "size": 3068,
+     "found": false
+    },
+    "zeroInput": false,
+    "readiness": {
+     "size": 3068,
+     "mtimeMs": 1793534400000,
+     "found": false
+    }
+   },
+   "w": {
+    "scanned": 3068,
+    "size": 3068,
+    "self": false,
+    "refs": []
+   }
+  },
+  "<dir>/torn.jsonl": {
+   "e": {
+    "mtimeMs": 1793534400000,
+    "size": 1230,
+    "summary": {
+     "id": "0190a000-0000-7000-8000-j00000000000",
+     "path": "<dir>/torn.jsonl",
+     "cwd": "/home/user/golden",
+     "title": "Before the damage",
+     "createdAt": "2026-09-01T10:00:00.000Z",
+     "lastActiveAt": "2026-11-01T12:00:00.000Z",
+     "model": "zai/glm-5.3",
+     "context": {
+      "tokens": 1600,
+      "window": null
+     }
+    },
+    "contextModel": "zai/glm-5.3",
+    "outline": {
+     "found": null,
+     "size": 1230,
+     "resume": 1230,
+     "mark": "YWdlIjp7InJvbGUiOiJhc3Npc3RhbnQiLCJjb250ZW50IjpbeyJ0eXBlIjoidGV4dCIsInRleHQiOiJ0b3JuCg=="
+    },
+    "lastReply": {
+     "at": 1788256802000,
+     "stopReason": "stop"
+    },
+    "ending": {
+     "user": {
+      "at": 1788256803000,
+      "text": "Last whole line"
+     },
+     "reply": {
+      "at": 1788256802000,
+      "text": "After the malformed line",
+      "stop": "stop",
+      "close": "After the malformed line"
+     }
+    },
+    "marked": false,
+    "align": {
+     "size": 1230,
+     "found": false
+    },
+    "zeroInput": false,
+    "readiness": {
+     "size": 1230,
+     "mtimeMs": 1793534400000,
+     "found": false
+    }
+   },
+   "w": {
+    "scanned": 1230,
+    "size": 1230,
+    "self": false,
+    "refs": []
+   }
+  },
+  "<dir>/unknown-noid.jsonl": {
+   "e": {
+    "mtimeMs": 1793534400000,
+    "size": 1745,
+    "summary": {
+     "id": "0190a000-0000-7000-8000-c00000000000",
+     "path": "<dir>/unknown-noid.jsonl",
+     "cwd": "/home/user/golden",
+     "title": "Root question",
+     "createdAt": "2026-09-01T10:00:00.000Z",
+     "lastActiveAt": "2026-11-01T12:00:00.000Z",
+     "model": "zai/glm-5.3",
+     "context": {
+      "tokens": 1600,
+      "window": null
+     }
+    },
+    "contextModel": "zai/glm-5.3",
+    "outline": {
+     "found": null,
+     "size": 1745,
+     "resume": 1745,
+     "mark": "IiwicGFyZW50SWQiOiJjMDAwMDAwNCIsInRpbWVzdGFtcCI6IjIwMjYtMDktMDFUMTA6MDA6MDUuMDAwWiJ9Cg=="
+    },
+    "lastReply": {
+     "at": 1788256804000,
+     "stopReason": "stop"
+    },
+    "ending": {
+     "user": {
+      "at": 1788256805000,
+      "text": "After the id-less entry"
+     },
+     "reply": {
+      "at": 1788256804000,
+      "text": "Kept answer",
+      "stop": "stop",
+      "close": "Kept answer"
+     }
+    },
+    "marked": false,
+    "align": {
+     "size": 1745,
+     "found": false
+    },
+    "zeroInput": false,
+    "readiness": {
+     "size": 1745,
+     "mtimeMs": 1793534400000,
+     "found": false
+    }
+   },
+   "w": {
+    "scanned": 1745,
+    "size": 1745,
+    "self": false,
+    "refs": []
+   }
+  },
+  "<dir>/unknown.jsonl": {
+   "e": {
+    "mtimeMs": 1793534400000,
+    "size": 1270,
+    "summary": {
+     "id": "0190a000-0000-7000-8000-b00000000000",
+     "path": "<dir>/unknown.jsonl",
+     "cwd": "/home/user/golden",
+     "title": "Before the unknown entry",
+     "createdAt": "2026-09-01T10:00:00.000Z",
+     "lastActiveAt": "2026-11-01T12:00:00.000Z",
+     "model": "zai/glm-5.3",
+     "context": {
+      "tokens": 1600,
+      "window": null
+     }
+    },
+    "contextModel": "zai/glm-5.3",
+    "outline": {
+     "found": null,
+     "size": 1270,
+     "resume": 1270,
+     "mark": "IiwicGFyZW50SWQiOiJiMDAwMDAwNCIsInRpbWVzdGFtcCI6IjIwMjYtMDktMDFUMTA6MDA6MDUuMDAwWiJ9Cg=="
+    },
+    "lastReply": {
+     "at": 1788256803000,
+     "stopReason": "stop"
+    },
+    "ending": {
+     "reply": {
+      "at": 1788256803000,
+      "text": "Reply after the unknown entry",
+      "stop": "stop",
+      "close": "Reply after the unknown entry"
+     },
+     "user": {
+      "at": 1788256801000,
+      "text": "Before the unknown entry"
+     }
+    },
+    "marked": false,
+    "align": {
+     "size": 1270,
+     "found": false
+    },
+    "zeroInput": false,
+    "readiness": {
+     "size": 1270,
+     "mtimeMs": 1793534400000,
+     "found": false
+    }
+   },
+   "w": {
+    "scanned": 1270,
+    "size": 1270,
+    "self": false,
+    "refs": []
+   }
+  },
+  "<dir>/user-kinds.jsonl": {
+   "e": {
+    "mtimeMs": 1793534400000,
+    "size": 6306,
+    "summary": {
+     "id": "0190a000-0000-7000-8000-n00000000000",
+     "path": "<dir>/user-kinds.jsonl",
+     "cwd": "/home/user/golden",
+     "title": "<skill name=\"golden-skill\" location=\"/home/user/.pi/skills/golden-skill/SKILL.m…",
+     "createdAt": "2026-09-01T10:00:00.000Z",
+     "lastActiveAt": "2026-11-01T12:00:00.000Z",
+     "model": "zai/glm-5.3",
+     "context": {
+      "tokens": 1600,
+      "window": null
+     }
+    },
+    "contextModel": "zai/glm-5.3",
+    "outline": {
+     "found": null,
+     "size": 6306,
+     "resume": 6306,
+     "mark": "IiwicGFyZW50SWQiOiJuMDAwMDAwZiIsInRpbWVzdGFtcCI6IjIwMjYtMDktMDFUMTA6MDA6MTYuMDAwWiJ9Cg=="
+    },
+    "lastReply": {
+     "at": 1788256816000,
+     "stopReason": "stop"
+    },
+    "ending": {
+     "reply": {
+      "at": 1788256816000,
+      "text": "Done; anything else?",
+      "stop": "stop",
+      "close": "Done; anything else?"
+     },
+     "user": {
+      "at": 1788256810000,
+      "text": "<skill name=\"golden-skill\" location=\"/home/user/.pi/skills/golden-skill/SKILL.md\"> Skill body </skill> Use the golden skill please"
+     }
+    },
+    "marked": false,
+    "align": {
+     "size": 6306,
+     "found": false
+    },
+    "zeroInput": false,
+    "readiness": {
+     "size": 6306,
+     "mtimeMs": 1793534400000,
+     "found": false
+    }
+   },
+   "w": {
+    "scanned": 6306,
+    "size": 6306,
+    "self": false,
+    "refs": []
+   }
+  },
+  "<dir>/workers.jsonl": {
+   "e": {
+    "mtimeMs": 1793534400000,
+    "size": 4093,
+    "summary": {
+     "id": "0190a000-0000-7000-8000-o00000000000",
+     "path": "<dir>/workers.jsonl",
+     "cwd": "/home/user/golden",
+     "title": "Start a team",
+     "createdAt": "2026-09-01T10:00:00.000Z",
+     "lastActiveAt": "2026-11-01T12:00:00.000Z",
+     "model": "zai/glm-5.3",
+     "context": {
+      "tokens": 39000,
+      "window": null
+     }
+    },
+    "contextModel": "zai/glm-5.3",
+    "outline": {
+     "found": null,
+     "size": 4093,
+     "resume": 4093,
+     "mark": "IiwicGFyZW50SWQiOiJvMDAwMDAwYiIsInRpbWVzdGFtcCI6IjIwMjYtMDktMDFUMTA6MDA6MTIuMDAwWiJ9Cg=="
+    },
+    "lastReply": {
+     "at": 1788256812000,
+     "stopReason": "stop"
+    },
+    "ending": {
+     "reply": {
+      "at": 1788256812000,
+      "text": "The team finished.",
+      "stop": "stop",
+      "close": "The team finished."
+     },
+     "user": {
+      "at": 1788256802000,
+      "text": "Start a team"
+     }
+    },
+    "marked": false,
+    "align": {
+     "size": 4093,
+     "found": false
+    },
+    "zeroInput": false,
+    "readiness": {
+     "size": 4093,
+     "mtimeMs": 1793534400000,
+     "found": true
+    }
+   },
+   "w": {
+    "scanned": 4093,
+    "size": 4093,
+    "self": false,
+    "refs": []
+   },
+   "r": {
+    "file": "<stamp>",
+    "size": 4093,
+    "facts": {
+     "trees": [
+      {
+       "path": "/wt/golden-writer",
+       "branch": "feat/golden-writer",
+       "base": "abc",
+       "baseBranch": "master",
+       "status": "active",
+       "session": "0190a000-0000-7000-8000-o00000000000",
+       "how": "created",
+       "at": 1788256800000
+      }
+     ],
+     "merges": [],
+     "lastReply": {
+      "id": "o000000c",
+      "at": 1788256812000,
+      "text": "The team finished."
+     },
+     "replies": [
+      {
+       "id": "o000000c",
+       "at": 1788256812000,
+       "text": "The team finished."
+      }
+     ]
+    }
+   }
+  }
+ }
+}

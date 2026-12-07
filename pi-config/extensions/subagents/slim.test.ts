@@ -1,5 +1,7 @@
-// The Slim tools setting's forms of the agent_* and team_* tools (slim.ts): off is today's tools byte for byte;
-// fold declares less, accepts exactly what today's tools accept, and carries the full rules in its guide op.
+// The agent_* and team_* tools' two forms (slim.ts): without the slim-tools flag (a worker, a team member, the pi
+// terminal) the 13 definitions, byte for byte as pinned (tests/agent-team-tools.json); fold, every main chat Sova hosts,
+// declares less, accepts exactly what the 13 accept, and carries their full rules in its guide op (the 13 stay
+// registered, hidden, and run each op).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -12,9 +14,9 @@ import { AGENT_TOOLS, FOLD_AGENT_TOOL, FOLD_TEAM_TOOL, SLIM_ADDED_TOOLS, TEAM_TO
 import { SLIM_TOOLS_FLAG } from "../mode/slim-tools.ts";
 import { KNOWN_REMOVABLE_TOOLS } from "../../../shared/profiles.ts";
 
-const FIXTURE = fileURLToPath(new URL("./tests/agent-team-tools-off.json", import.meta.url));
+const FIXTURE = fileURLToPath(new URL("./tests/agent-team-tools.json", import.meta.url));
 const FAMILY = [...AGENT_TOOLS, ...TEAM_TOOLS] as string[];
-/** What a tool declares, as the fixture records it (today's definitions, captured before Slim tools). */
+/** What a tool declares, as the fixture records it (the 13 definitions, first captured before Slim tools). */
 const declared = (t: any) => JSON.parse(JSON.stringify({ name: t.name, label: t.label, description: t.description, promptSnippet: t.promptSnippet, promptGuidelines: t.promptGuidelines, parameters: t.parameters, exposure: t.exposure, prepareArguments: typeof t.prepareArguments === "function" }));
 
 /** The extension on a fake pi whose `slim-tools` flag reads `flag`; `start` runs the slim session_start step. */
@@ -83,7 +85,7 @@ const CASES: Record<string, unknown[]> = {
 	team_list: [{}, { team: "t" }, { team: "t", extra: 1 }],
 };
 
-test("off: today's 13 agent and team tools, byte for byte; session_start registers nothing new", () => {
+test("no flag: the 13 agent and team tools, byte for byte as pinned; session_start registers nothing new", () => {
 	for (const flag of [undefined, "off", "bogus", "bare", "rules"]) {
 		const h = load(flag);
 		try {

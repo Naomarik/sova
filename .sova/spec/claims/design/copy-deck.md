@@ -90,7 +90,7 @@ words, in the composer, the session pane, the chat's queue cards and the project
 | Archive cleanup toasts | "Deleted {n} sessions." (+ " {skipped}.") · "Couldn't check what to delete. Nothing was deleted. {server message}" · "Couldn't delete sessions. Some may be gone; the list is refreshed. {server message}" |
 | Empty Folders note | No sessions outside your projects. The archive below has the rest. |
 | Loading | skeleton only, no text |
-| Error banner | **Couldn't read your sessions.** Nothing in `~/.pi/agent/sessions` or your chats folder was changed. Check the server is running, then retry. · button: `Retry` |
+| Error banner (only while no list was ever shown) | **Couldn't read your sessions.** Nothing in `~/.pi/agent/sessions` or your chats folder was changed. Check the server is running, then retry. (only when the server answered with its own error, a 401 or a 500) · no answer (hung three times, not reachable, or a 502/503/504): **Couldn't read your sessions.** The server didn't answer in time. Check it's running, then retry. · either body ends in the reason, muted: ({reason}: no answer after 3 tries, or the error) · button: `Retry` |
 | Empty (0 on disk) | **0 sessions in `{the server's sessions folder}`.** (`~/.pi/agent/sessions` on a default host; once the chats folder exists: **0 sessions in `{sessions folder}` or `{chats folder}`.**; before the server says: **0 sessions yet.**) Start one here, or run `pi` in a terminal. It'll show up in this list. · button: `New Session` |
 | No matches | **0 of {total} match “{query}”.** We search titles, folders, models, and tags. · button: `Clear Search` |
 
@@ -1000,11 +1000,7 @@ en-US separators ("from 0 to 1,000", "at most 8,000 characters").
 
 | Where | Copy |
 |---|---|
-| Intro | Unfinished features, off until you turn them on. |
-| Slim tools switch (§app.settings-dialog/slim-tools) | Slim tools |
-| Slim tools hint | Chats get shorter tool descriptions, with rarely needed rules a lookup away. Applies to each chat at its next start or reload. |
-| Load failed (banner-error) | **Couldn't read the experimental settings.** Nothing was changed. [Try Again] |
-| Save failed (banner-error at the end of the tab) | **Couldn't save the experimental settings.** {reason}. Your saved choice is unchanged. |
+| Empty state (the tab has no switch today, so this line is all it shows; Slim tools, its last switch, is gone: every main chat gets the slim forms, §app.settings-dialog/slim-tools) | No experimental features right now. |
 | Buttons | none in the tab — the dialog footer's Save Changes · Cancel (§design.copy-deck/settings-modes-delegate) |
 
 ## §design.copy-deck/settings-alignment — Settings · Alignment (§app.settings-dialog/alignment)

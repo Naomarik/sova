@@ -1,22 +1,24 @@
 // The Forms in a browser group's shared harness (scripts/test-groups.mjs, group "forms"): one Chrome per
 // area file against a throwaway server (server/testing/hermetic-server.ts) serving this tree's frontend,
-// built fresh into the scratch root (a stale dist/ would test old code), signed in by the server's
+// built from this tree's sources (a stale dist/ would test old code; built-app.test.helper.ts), signed in by the server's
 // cookie as the operator's browser is (some saves refuse a script header). Chrome's sockets need a
 // short temp dir: it picks its own (settings-browser-temp.test.helper.ts); with no short writable one it skips.
 // Not a test file: each area's *browser.integration.test.ts imports it.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, realpathSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve, sep } from "node:path";
+import { join, sep } from "node:path";
 import { after, before } from "node:test";
 import { chromium, type Browser, type Locator, type Page } from "playwright-core";
+import { builtApp } from "./built-app.test.helper";
 import { startHermeticServer, type HermeticServer } from "./testing/hermetic-server";
 import { discoverTourBrowser } from "./tours/browser";
 import { chooseBrowserTemp } from "./settings-browser-temp.test.helper";
-import { scratchRoot } from "./test-scratch";
 
-const ROOT = resolve(import.meta.dirname, "..");
+/** This tree's frontend, built once for every file that serves it (built-app.test.helper.ts), at load: a hook stops at
+    the runner's 60 s, which a build on a busy machine passes. Only read. */
+const APP = await builtApp();
 
 export interface FormsBrowser {
   /** Why the file skips (no short writable temp dir), else undefined. */
@@ -25,8 +27,8 @@ export interface FormsBrowser {
   page: Page;
 }
 
-/** Registers before/after for one area file: build, server, Chrome, a signed-in page. */
-export function formsBrowser(prefix: string, viewport = { width: 1440, height: 1000 }): FormsBrowser {
+/** Registers before/after for one area file: server (on the build made at load), Chrome, a signed-in page. */
+export function formsBrowser(viewport = { width: 1440, height: 1000 }): FormsBrowser {
   const temp = chooseBrowserTemp();
   const skip = "skip" in temp ? temp.skip : undefined;
   const shortTmp = "dir" in temp ? temp.dir : undefined;
@@ -37,10 +39,7 @@ export function formsBrowser(prefix: string, viewport = { width: 1440, height: 1
     if (skip) return;
     // Chrome (and Playwright's profile for it) put their sockets under TMPDIR: the short one chosen.
     process.env.TMPDIR = shortTmp;
-    const dist = join(scratchRoot(prefix), "dist");
-    mkdirSync(dist, { recursive: true });
-    execFileSync("node", [join(ROOT, "node_modules", "vite", "bin", "vite.js"), "build", "--outDir", dist, "--emptyOutDir", "--logLevel", "error"], { cwd: ROOT, stdio: ["ignore", "ignore", "inherit"] });
-    h.s = await startHermeticServer({ env: { SOVA_DIST: dist } });
+    h.s = await startHermeticServer({ env: { SOVA_DIST: APP } });
     browser = await chromium.launch({ executablePath: discoverTourBrowser(), headless: true, env: { ...process.env, TMPDIR: shortTmp! } });
     const ctx = await browser.newContext({ viewport, serviceWorkers: "block" });
     const { authCookieName } = await import("./auth");

@@ -270,7 +270,8 @@
       "src/lib/branch-place.ts",
       "src/lib/row-place.ts",
       "src/lib/row-context.ts",
-      "src/lib/context.ts"
+      "src/lib/context.ts",
+      "server/session-scan.ts"
     ],
     "agreed": {
       "by": "user",
@@ -315,16 +316,22 @@
       "§app.session-list/listing-reuse"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-11-07T15:22Z",
-      "source": "pi-session:a08b61c6-6f44-4ae1-ace0-ced83f26f0b0#40313700"
+      "by": "user",
+      "at": "2026-12-06T16:31Z",
+      "source": "pi-session:01a24af8-c3bd-72ab-84b0-b278df71e813#28206eba"
     },
     "code": [
       "server/sessions-index.ts",
       "server/worker-sessions.ts",
       "server/map-limit.ts",
       "server/map-limit.test.ts",
-      "server/sessions-index-order.test.ts"
+      "server/sessions-index-order.test.ts",
+      "server/session-scan.ts",
+      "server/session-scan-pool.ts",
+      "server/session-scan-worker.ts",
+      "server/worker-marks.ts",
+      "server/session-scan.test.ts",
+      "server/session-scan.legacy.test.helper.ts"
     ],
     "evidence": "verified"
   },
@@ -368,7 +375,8 @@
       "src/lib/summary-diff.test.ts",
       "src/lib/overseer.ts",
       "src/lib/overseer.test.ts",
-      "server/state-stores.test.ts"
+      "server/state-stores.test.ts",
+      "server/session-scan.ts"
     ],
     "agreed": {
       "by": "naomarik",
@@ -456,10 +464,57 @@
       "source": "pi-session:01a1735d-d92b-70d4-a656-e4521f0fd84f#d9c4dc3f"
     }
   },
+  "§app.session-list/list-builds": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "code": [
+      "server/sessions-index.ts",
+      "server/session-summaries-saved.test.ts"
+    ],
+    "requires": [
+      "§app.session-list/listing-reuse"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-06T16:31Z",
+      "source": "pi-session:01a24af8-c3bd-72ab-84b0-b278df71e813#28206eba"
+    },
+    "evidence": "verified"
+  },
+  "§app.session-list/list-reads": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "src/App.tsx",
+      "src/lib/list-reads.ts",
+      "src/lib/list-reads.test.ts",
+      "src/lib/archived-rows.ts",
+      "src/lib/archived-rows.test.ts",
+      "src/lib/list-rows.ts",
+      "src/lib/list-rows.test.ts",
+      "src/lib/api.ts",
+      "src/lib/session-feed.ts",
+      "src/components/Sidebar.tsx",
+      "src/lib/home-sessions.ts",
+      "src/lib/home-sessions.test.ts",
+      "src/lib/summary-diff.ts"
+    ],
+    "requires": [
+      "§app.decisions/list-rows",
+      "§app.session-list/listing-reuse",
+      "§app.session-list/states"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-06T16:31Z",
+      "source": "pi-session:01a24af8-c3bd-72ab-84b0-b278df71e813#28206eba"
+    }
+  },
   "§app.session-list/listing-reuse": {
     "kind": "behavior",
     "authority": "accepted",
-    "evidence": "reviewed",
+    "evidence": "verified",
     "code": [
       "server/sessions-index.ts",
       "server/list-generation.ts",
@@ -500,7 +555,10 @@
       "server/sessions-index-real.parity.test.ts",
       "server/sessions-index-real-source.test.helper.ts",
       "server/sessions-index-real-source.test.ts",
-      "server/session-feed-join.test.ts"
+      "server/session-feed-join.test.ts",
+      "server/sessions-list-route.test.ts",
+      "server/session-summaries-saved.test.ts",
+      "server/session-scan.ts"
     ],
     "requires": [
       "§app/session-list",
@@ -508,8 +566,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-11-24T11:20Z",
-      "source": "pi-session:bba371e6-c04d-4cbe-88ff-2e14aab0de49#1a08fb1a"
+      "at": "2026-12-06T16:31Z",
+      "source": "pi-session:01a24af8-c3bd-72ab-84b0-b278df71e813#28206eba"
     }
   },
   "§app.session-list/live-watch-scope": {
@@ -741,7 +799,8 @@
       "src/components/Composer.tsx",
       "server/archived-sessions.ts",
       "server/archived-sessions.test.ts",
-      "server/state-stores.test.ts"
+      "server/state-stores.test.ts",
+      "server/session-scan.ts"
     ],
     "agreed": {
       "by": "naomarik",
@@ -776,6 +835,35 @@
       "at": "2026-11-26T02:17Z",
       "source": "pi-session:bba371e6-c04d-4cbe-88ff-2e14aab0de49#794f40ca"
     }
+  },
+  "§app.session-list/saved-listing": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "code": [
+      "server/sessions-index.ts",
+      "server/session-summaries-store.ts",
+      "server/session-summaries-store.test.ts",
+      "server/session-summaries.snapshot.json",
+      "server/session-summaries-saved.test.ts",
+      "server/index.ts",
+      "server/app.ts",
+      "server/session-feed.ts",
+      "server/session-feed-saved.test.ts",
+      "server/worker-sessions.ts",
+      "shared/protocol.ts",
+      "server/merge-readiness.ts"
+    ],
+    "requires": [
+      "§app.session-list/listing-reuse",
+      "§app.decisions/list-rows",
+      "§app.server-runtime/state-files"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-06T16:31Z",
+      "source": "pi-session:01a24af8-c3bd-72ab-84b0-b278df71e813#28206eba"
+    },
+    "evidence": "verified"
   },
   "§app.session-list/search": {
     "kind": "behavior",
@@ -849,8 +937,15 @@
       "server/index.ts",
       "server/app.ts",
       "shared/protocol.ts",
-      "src/lib/api.ts"
-    ]
+      "src/lib/api.ts",
+      "src/lib/list-reads.ts",
+      "src/lib/list-reads.test.ts"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-06T16:31Z",
+      "source": "pi-session:01a24af8-c3bd-72ab-84b0-b278df71e813#28206eba"
+    }
   },
   "§app.session-list/tokens": {
     "kind": "note",

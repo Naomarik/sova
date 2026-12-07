@@ -336,6 +336,23 @@ belongs to.
 and offers, the worker registry, and the seen, archive, title and signal stores, the test setup and
 the groups module.
 
+## §app.server-runtime/test-chat-slice — A test run's chats run in a slice of its own
+
+The chats a test's server starts (§app/chat-processes) run as units in a slice of the test run's
+own, never the live `sova-chats.slice`, and the slice is stopped when the run ends.
+
+- **Where the slice sits.** A runner whose own cgroup (`/proc/self/cgroup`) lies inside the agents'
+  slice `sova.slice` (a project's test run, a merge queue check, a background job) names it
+  `sova-test_<pid>_<hex>.slice`, which systemd nests in `sova.slice`, so the agents' CPU ceiling
+  (§app.load-priority/ceiling) holds its chats too, but only while the ceiling is on: the runner
+  reads the saved setting (`agent-cpu.json`) of the server that started it (its state root, else the
+  agent dir's), on only for a whole number of cores of at least 1, as the server reads it. With the
+  ceiling off, with no such file or one it can't read, and for any runner outside `sova.slice`, it
+  names it `sova_test_<pid>_<hex>.slice`, at the manager's top, as before the ceiling existed, so
+  nothing stays behind under a parent slice; then it doesn't read its cgroup at all.
+- **Either name is a test run's own.** A run inside a test reuses its outer run's slice, and the
+  tier guard (§app.server-runtime/test-tiers) stops either one left by a runner that was killed.
+
 ## §app.server-runtime/test-reuse — A test file that already passed on identical code isn't run again
 
 One rule wherever Sova's runner runs (a chat, a worker, the project's test verb, a merge check): a
@@ -530,5 +547,10 @@ the records under each chat home's `chat/` (§app.chat-homes/layout). When Sova 
   (`pi-config/extensions/state-file/`, no extension, so neither installer links it,
   §app.installer/pi-extensions),
   whose behaviour one case list checks against the server's copy.
+- **The saved session list is a cache.** `session-summaries.json` (§app.session-list/saved-listing)
+  holds nothing Sova can't read again from the chats, so it is the one file here never kept aside: a
+  damaged copy, or one of a version this Sova doesn't know, is ignored where it lies, the list is
+  built from the chats, and the next save writes over it, with no `.damaged-<ms>` copy and no refused save.
+  Its saves are whole, like the others', and private to you.
 - **As fast as before.** Saves are not flushed to the disk: a power cut moments after a save can lose
   that save. A new session file is linked into place whole (§app.harness/state).

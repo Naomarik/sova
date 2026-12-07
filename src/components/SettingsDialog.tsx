@@ -11,9 +11,6 @@ import {
   experimentalSaving,
   setAntigravityDraft,
   setExperimentalSaved,
-  setSlimToolsDraft,
-  SLIM_TOOLS_HINT,
-  slimToolsDraft,
 } from "../lib/experimental-draft";
 import { clockTime, tildePath } from "../lib/format";
 import {
@@ -74,6 +71,7 @@ import { MeshSettingsSection } from "./MeshSettings";
 import { AccountsPanel } from "./ProviderKeys";
 import { ExtensionsSettingsSection } from "./ExtensionsSettings";
 import { McpSettingsSection } from "./McpSettings";
+import { SearchSettingsSection } from "./SearchSettings";
 import { OverseerSettingsSection } from "./OverseerSettings";
 import { PublicLinksSettingsSection } from "./PublicLinksSettings";
 import { OutreachSettingsSection } from "./OutreachSettings";
@@ -94,7 +92,7 @@ import { VoiceSettingsSection } from "./VoiceSetup";
 import { Banner, Icon, trapFocus } from "./ui";
 import { sentence } from "./WorkerSlotRow";
 
-/** The tab rail. Twenty screens; the rail is the structure further settings slot into. General is
+/** The tab rail. Twenty-one screens; the rail is the structure further settings slot into. General is
     first because it is the one screen about this browser's own behaviour rather than a subsystem.
     Same ids, same order as `SETTINGS_TABS` (lib/settings-nav.ts), which is what opens it. */
 export const TABS = [
@@ -102,6 +100,7 @@ export const TABS = [
   { id: "models", label: "Models", icon: "sliders" as const },
   { id: "accounts", label: "Accounts", icon: "refresh" as const },
   { id: "mcp-servers", label: "MCP Servers", icon: "grid" as const },
+  { id: "search", label: "Search", icon: "search" as const },
   { id: "extensions", label: "Extensions", icon: "sliders" as const },
   { id: "alignment", label: "Alignment", icon: "check" as const },
   { id: "profiles", label: "Profiles", icon: "wrench" as const },
@@ -266,6 +265,12 @@ export function SettingsDialog(props: {
           <Show when={tab() === "mcp-servers"}>
             <div class="settings-panel" role="tabpanel" id="settings-panel-mcp-servers" aria-labelledby="settings-tab-mcp-servers">
               <McpSettingsSection />
+            </div>
+          </Show>
+          {/* Mounted only while its tab is: it reads the search standing while it shows, and saves on its own. */}
+          <Show when={tab() === "search"}>
+            <div class="settings-panel" role="tabpanel" id="settings-panel-search" aria-labelledby="settings-tab-search">
+              <SearchSettingsSection />
             </div>
           </Show>
           {/* The same: it reads its list while it shows, and saves on its own. */}
@@ -435,9 +440,9 @@ function ClaudeCliStatusLine() {
 }
 
 /**
- * Experimental: unfinished features. Slim tools: off (today's tools) by default, on for the folded form
- * (`fold`); Antigravity (Google), off by default, with its risk under it (shared/antigravity.ts). Staged and saved by the dialog's footer like every server-backed form (experimental-draft.ts); a chat
- * picks the saved value up at its next start or reload.
+ * Experimental: unfinished features. Today one, Antigravity (Google), off by default, with its risk under it
+ * (shared/antigravity.ts). Slim tools, the earlier setting, is retired: every main chat Sova hosts gets the slim tools.
+ * Staged and saved by the dialog's footer like every server-backed form (experimental-draft.ts).
  */
 function ExperimentalPanel() {
   const [settings, { refetch }] = createResource(async () => ({ ...EXPERIMENTAL_DEFAULTS, ...(await getWebSettings()).experimental }));
@@ -459,19 +464,6 @@ function ExperimentalPanel() {
             </button>
           }
         />
-      </Show>
-      <Show when={slimToolsDraft()}>
-        {(value) => (
-          <Toggle
-            switch
-            class="settings-field"
-            label="Slim tools"
-            hint={SLIM_TOOLS_HINT}
-            checked={value() === "fold"}
-            disabled={experimentalSaving()}
-            onChange={(on) => setSlimToolsDraft(on ? "fold" : "off")}
-          />
-        )}
       </Show>
       <Show when={antigravityDraft() !== null}>
         <Toggle

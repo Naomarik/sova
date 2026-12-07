@@ -8,7 +8,6 @@
 // in view: brought to the top when it had scrolled out, left where it was when it hadn't. At desktop and at 320px.
 // Chrome or Chromium must be installed (as the tour tests: nothing is downloaded).
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join, normalize } from "node:path";
 import { after, before, test } from "node:test";
@@ -16,19 +15,15 @@ import type { Browser, Page, WebSocketRoute } from "playwright-core";
 import type { ProjectSummary } from "../shared/projects";
 import type { SessionGroup, SessionSummary } from "../shared/protocol";
 import { launchTourBrowser } from "./tours/browser";
-import { scratchRoot } from "./test-scratch";
+import { builtApp } from "./built-app.test.helper";
 
-const ROOT = join(import.meta.dirname, "..");
 const ORIGIN = "http://sova.test";
-let dist = "";
+// SOVA_GUIDE_DIST=<dir>: drive a build made elsewhere.
+/** This tree's app, built once for every file that serves it (built-app.test.helper.ts). */
+const dist = process.env.SOVA_GUIDE_DIST || (await builtApp());
 let browser: Browser;
 
 before(async () => {
-  dist = process.env.SOVA_GUIDE_DIST || join(scratchRoot("sova-guide-lines-"), "dist");
-  if (!process.env.SOVA_GUIDE_DIST) {
-    const r = spawnSync(process.execPath.includes("bun") ? "node" : process.execPath, [join(ROOT, "node_modules/vite/bin/vite.js"), "build", "--outDir", dist, "--emptyOutDir", "--logLevel", "error"], { cwd: ROOT, encoding: "utf8" });
-    assert.equal(r.status, 0, r.stderr);
-  }
   browser = await launchTourBrowser();
 });
 after(async () => {
@@ -154,9 +149,9 @@ async function open(w: World, width: number): Promise<Page> {
   return page;
 }
 
-/** The list re-read, as when the window comes back into focus, and given time to land. */
+/** The list re-read, as a view's own list refresh asks (lib/list-refresh; a focus right after a read is that same return, lib/list-reads), and given time to land. */
 async function refresh(page: Page) {
-  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await page.evaluate(() => window.dispatchEvent(new Event("sova:list-refresh")));
   await page.waitForTimeout(700);
 }
 

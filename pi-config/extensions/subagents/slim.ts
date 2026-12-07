@@ -1,5 +1,6 @@
 /**
- * The Slim tools setting (../mode/slim-tools.ts) for this extension's 13 agent_* and team_* tools.
+ * The slim-tools flag (../mode/slim-tools.ts), which Sova sets on every main chat it hosts, for this extension's 13
+ * agent_* and team_* tools (a worker, a team member and the pi terminal have no flag: the 13 as they are).
  *
  * `fold` is built from today's full definitions, which stay registered at factory time exactly as they are
  * (`off`): it replaces them at session_start, before the chat's first request, and only when the chat's value is

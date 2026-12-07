@@ -209,12 +209,15 @@
       "server/transport/agent-wire.ts",
       "server/sessions-index.ts",
       "server/chat-runtime/inflight.test.ts",
-      "server/chat-workers.test.ts"
+      "server/chat-workers.test.ts",
+      "server/session-summaries-store.ts",
+      "server/session-summaries-saved.test.ts",
+      "server/session-scan.ts"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-11-29T01:51Z",
-      "source": "pi-session:bbe9f0e6-3a09-4812-859f-3934e669df3d#b1d07c6a"
+      "by": "user",
+      "at": "2026-12-06T16:31Z",
+      "source": "pi-session:01a24af8-c3bd-72ab-84b0-b278df71e813#28206eba"
     }
   },
   "§app.server-runtime/test-agent-fence": {
@@ -233,6 +236,29 @@
       "by": "user",
       "at": "2026-11-24T11:20Z",
       "source": "pi-session:bba371e6-c04d-4cbe-88ff-2e14aab0de49#1a08fb1a"
+    }
+  },
+  "§app.server-runtime/test-chat-slice": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "requires": [
+      "§app.server-runtime/test-tiers",
+      "§app.load-priority/ceiling",
+      "§app/chat-processes"
+    ],
+    "code": [
+      "scripts/run-tests.mjs",
+      "scripts/test-env.mjs",
+      "scripts/test-env.d.mts",
+      "scripts/test-tier-guard.mjs",
+      "server/test-env.test.ts",
+      "scripts/run-tests.integration.test.ts"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-04T11:16Z",
+      "source": "pi-session:7e70fd23-ffdc-4a93-8f81-e3340dca0581#8d4deb47"
     }
   },
   "§app.server-runtime/test-coverage": {

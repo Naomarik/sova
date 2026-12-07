@@ -51,5 +51,5 @@ export function toolBudgetWarning(b: ToolBudget): string | null {
   if (b.cut.length === 0) return null;
   const n = b.cut.length;
   const names = b.cut.map((t) => `\`${t}\``).join(", ");
-  return `${n} of this chat's tools won't reach Antigravity's model: ${names}. Antigravity leaves out tools past about 15,000 tokens of tool descriptions, largest first, and can't call one it left out. Turn on Slim tools in Settings → Experimental or remove a tool server, then reload the chat.`;
+  return `${n} of this chat's tools won't reach Antigravity's model: ${names}. Antigravity leaves out tools past about 15,000 tokens of tool descriptions, largest first, and can't call one it left out. Remove a tool server in Settings → MCP Servers, then reload the chat.`;
 }

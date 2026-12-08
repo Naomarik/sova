@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { appendFileSync, copyFileSync, existsSync, type FSWatcher, mkdirSync, readFileSync, renameSync, statSync, watch, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { permissionsOfProfile, pin2Source, type Automation } from "../shared/automations";
 import { deliveryInstruction, type BundleRef, type Load } from "../shared/playbook-delivery";
@@ -303,6 +303,34 @@ export class ScheduleKeeper {
   private refusedSaid = "";
   constructor(readonly deps: KeeperDeps) {}
 
+  /** When the next tick has something to do (keeper time), after the last store step; null: nothing is due by time. */
+  private due: number | null = null;
+  /** An approved schedule whose files read as broken at the last tick (invalid, not a project): ticks keep their old
+      pace while one does, since what brings it back is an edit no event here names. */
+  private waiting = false;
+  private readonly stepListeners = new Set<() => void>();
+  /** Told after every store step (a tick, an approval, a discovery): the due time may have moved. */
+  onStep(fn: () => void): () => void {
+    this.stepListeners.add(fn);
+    return () => this.stepListeners.delete(fn);
+  }
+  /** The keeper time the next tick is due at: the earliest approved schedule's next fire, the earliest end of a login's
+      limit (a limit reset), or `now + tickMs` while an approved schedule waits; null when nothing is due by time. */
+  nextDue(tickMs: number): number | null {
+    const at = this.waiting ? this.deps.now() + tickMs : null;
+    return this.due === null ? at : at === null ? this.due : Math.min(at, this.due);
+  }
+  private noteDue(store: ScheduleStore): void {
+    let due: number | null = null;
+    const take = (t: number | undefined) => {
+      if (typeof t === "number" && Number.isFinite(t) && (due === null || t < due)) due = t;
+    };
+    for (const s of store.schedules) if (s.approved) take(s.next?.at);
+    // A limit's end is real time; the keeper's clock may run faster (SOVA_SCHEDULE_SPEED): taken as keeper time.
+    for (const l of Object.values(store.logins)) if (l.state === "limited") take(l.until !== undefined ? this.deps.now() + Math.max(0, l.until - this.deps.realNow()) : undefined);
+    this.due = due;
+  }
+
   /** Every store change runs here, one at a time: a tick's awaits never interleave with an approve.
       A store that can't be read refuses the whole step: nothing runs, nothing is written. */
   private locked<T>(fn: (store: ScheduleStore) => Promise<T>): Promise<T> {
@@ -324,6 +352,8 @@ export class ScheduleKeeper {
       const out = await fn(store);
       const after = JSON.stringify(store);
       if (after !== before && (before !== null || after !== EMPTY_STORE)) writeStore(this.deps.file, store);
+      this.noteDue(store);
+      for (const fn of this.stepListeners) fn();
       return out;
     });
     this.chain = run.catch(() => undefined);
@@ -902,11 +932,17 @@ export class ScheduleKeeper {
     return this.locked(async (store) => {
       for (const reset of this.resets(store)) await this.continueAfterReset(store, reset);
       const now = this.deps.now();
+      this.waiting = false;
       for (const s of store.schedules) {
         if (!s.approved) continue;
         const ev = await this.evaluate(s);
         const triggers = ev.triggers;
-        if (ev.view.state !== "active" || !triggers) continue;
+        if (ev.view.state !== "active" || !triggers) {
+          // Broken or unreadable files come back by an edit no event here names; a pause, another device's row or an
+          // approval waiting for the user change only through a store step.
+          if (ev.view.state === "invalid" || ev.view.state === "not-project" || ev.view.state === "active") this.waiting = true;
+          continue;
+        }
         const tz = this.zone(ev);
         if (!s.next) {
           const n = nextFire(triggers, now, tz);
@@ -928,6 +964,66 @@ export class ScheduleKeeper {
       }
     });
   }
+}
+
+/** How long a change to a watched file waits before its tick (a write's events come in bursts). */
+const FILE_SETTLE_MS = 200;
+/** setTimeout's longest delay; a due time further off is re-armed then. */
+const MAX_DELAY_MS = 2 ** 31 - 1;
+
+/**
+ * Ticks `keeper` once at its next due time, re-armed after every store step, and at once (after FILE_SETTLE_MS) when one
+ * of `files` changes. A folder that can't be watched yet (no logins' standing written) is tried again at each arm.
+ */
+export function followDue(keeper: ScheduleKeeper, tick: () => void, tickMs: number, speed: number, files: readonly string[]): () => void {
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let soon: ReturnType<typeof setTimeout> | null = null;
+  const watchers = new Map<string, FSWatcher>();
+  const changed = (): void => {
+    if (soon) return;
+    soon = setTimeout(() => {
+      soon = null;
+      tick();
+    }, FILE_SETTLE_MS);
+    soon.unref?.();
+  };
+  const follow = (): void => {
+    for (const file of files) {
+      const dir = dirname(file);
+      if (watchers.has(dir)) continue;
+      try {
+        const w = watch(dir, { persistent: false }, (_e, name) => {
+          if (name === null || files.some((f) => dirname(f) === dir && basename(f) === String(name))) changed();
+        });
+        w.on("error", () => {
+          w.close();
+          if (watchers.get(dir) === w) watchers.delete(dir);
+        });
+        watchers.set(dir, w);
+      } catch {
+        // not there yet: the next arm tries again
+      }
+    }
+  };
+  const arm = (): void => {
+    follow();
+    if (timer) clearTimeout(timer);
+    timer = null;
+    const at = keeper.nextDue(tickMs);
+    if (at === null) return;
+    // Keeper time runs `speed` times as fast as real time (SOVA_SCHEDULE_SPEED). A due time already past after a step
+    // (a paused schedule's old next fire, a limit whose end the tick couldn't read) waits the old tick, never spins.
+    const ahead = at - keeper.deps.now();
+    timer = setTimeout(tick, ahead > 0 ? Math.min(MAX_DELAY_MS, Math.ceil(ahead / speed)) : tickMs);
+    timer.unref?.();
+  };
+  const off = keeper.onStep(arm);
+  return () => {
+    off();
+    if (timer) clearTimeout(timer);
+    if (soon) clearTimeout(soon);
+    for (const w of watchers.values()) w.close();
+  };
 }
 
 // ── The process's keeper ────────────────────────────────────────────────────────────────────────

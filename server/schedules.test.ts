@@ -515,3 +515,51 @@ test("the store is read and parsed again only when its file changed; each caller
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("the keeper's next due time: none while nothing is approved, the next fire once one is, a limit's end while a login is limited", async () => {
+  const h = harness();
+  await tickAt(h, "2026-10-05T09:00:00Z");
+  assert.equal(h.keeper.nextDue(30_000), null, "nothing approved: nothing due, no tick");
+  await approve(h);
+  assert.equal(h.keeper.nextDue(30_000), Date.parse("2026-10-05T09:30:00Z"), "approved: its next fire");
+  await tickAt(h, "2026-10-05T09:30:00Z");
+  assert.equal(h.created.length, 1);
+  assert.equal(h.keeper.nextDue(30_000), Date.parse("2026-10-05T10:00:00Z"), "after a fire: the one after");
+  h.logins.push({ id: "default", name: "Claude", state: "limited", since: h.now.t, until: h.now.t + 5 * MIN });
+  await tickAt(h, "2026-10-05T09:31:00Z");
+  assert.equal(h.keeper.nextDue(30_000), Date.parse("2026-10-05T09:35:00Z"), "a limited login: when its limit ends, if sooner");
+});
+
+test("the driver ticks once at the due time, not before; a step re-arms it; a change to a watched file ticks at once", async () => {
+  const { followDue } = await import("./schedules");
+  const h = harness();
+  const dir = mkdtempSync(join(tmpdir(), "sched-due-"));
+  const watched = join(dir, "accounts.json");
+  let ticks = 0;
+  h.now.t = Date.now();
+  const stop = followDue(h.keeper, () => void ((ticks++), h.keeper.tick()), 30_000, 1, [watched]);
+  try {
+    await h.keeper.tick(); // a step: arms (nothing due)
+    await new Promise((r) => setTimeout(r, 300));
+    assert.equal(ticks, 0, "nothing due: no tick");
+    writeFileSync(watched, "{}");
+    await new Promise((r) => setTimeout(r, 500));
+    assert.equal(ticks, 1, "the logins' standing changed: one tick");
+    // A schedule due 300 ms from now (keeper time = real time here).
+    const at = h.keeper.nextDue(30_000);
+    assert.equal(at, null);
+    await approve(h);
+    const due = h.keeper.nextDue(30_000)!;
+    h.now.t = due - 300;
+    await h.keeper.tick(); // re-arms at 300 ms ahead
+    const before = ticks;
+    await new Promise((r) => setTimeout(r, 150));
+    assert.equal(ticks, before, "not before it is due");
+    h.now.t = due;
+    await new Promise((r) => setTimeout(r, 400));
+    assert.equal(ticks, before + 1, "once at the due time");
+  } finally {
+    stop();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

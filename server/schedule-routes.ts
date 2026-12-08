@@ -5,7 +5,7 @@ import type { Hono } from "hono";
 import { join } from "node:path";
 import { agentRoot, stateRoot } from "./state-root";
 // The claude-code extension's login standing (node built-ins only). See agents/extensions/claude-code/overview.md.
-import { defaultClaudeDir, loginDir, readAccountsState, readiness } from "../pi-config/extensions/claude-code/accounts.ts";
+import { accountsStatePath, defaultClaudeDir, loginDir, readAccountsState, readiness } from "../pi-config/extensions/claude-code/accounts.ts";
 import { chatHandle } from "./chat-handle";
 import { chatClaudeLogin, loginName } from "./claude-login-state";
 import { briefOverseer, countStarted, freeRunSlots } from "./overseer";
@@ -13,7 +13,7 @@ import { promptSession } from "./session-prompt";
 import { listPlaybooks, listProjectPlaybooks, readProjectPlaybook } from "./playbooks";
 import { findProfile, profileRefusedWhy } from "./profile-sources";
 import { projectRootOf } from "./project-root";
-import { DEFAULT_TICK_MS, ScheduleKeeper, scheduleKeeper, scheduleRunsFile, schedulesFile, setScheduleKeeper, type LoginNow } from "./schedules";
+import { DEFAULT_TICK_MS, followDue, ScheduleKeeper, scheduleKeeper, scheduleRunsFile, schedulesFile, setScheduleKeeper, type LoginNow } from "./schedules";
 import { readSeen } from "./seen";
 import { titleNewChat } from "./session-titles";
 import { lastListedRows, listSessions } from "./sessions-index";
@@ -164,9 +164,11 @@ export function startScheduleKeeper(request: AppRequest): ScheduleKeeper {
   const find = () => void discover().catch((err) => console.warn("[schedules] discovery failed:", err instanceof Error ? err.message : String(err)));
   setTimeout(find, 3000).unref();
   setInterval(find, DISCOVER_MS).unref();
-  // The first tick after the server is up, so a fire missed while it was down goes out (or is skipped) once.
+  // The first tick after the server is up, so a fire missed while it was down goes out (or is skipped) once. After it,
+  // one timer at the next due time (keeper.nextDue), re-armed by every store step and by a change to the store or to
+  // the logins' standing written by another process (a chat hitting a limit): no tick while nothing is due.
   setTimeout(tick, 5000).unref();
-  setInterval(tick, tickMs).unref();
+  followDue(keeper, tick, tickMs, speed, [schedulesFile(), accountsStatePath(agentRoot())]);
   return keeper;
 }
 

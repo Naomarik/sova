@@ -244,6 +244,9 @@ export interface QueueDeps {
   /** Why the branch's newest commit `tip` isn't Ready to land, from its chat's readiness reading (read only, never a
    *  fresh read): words, null when it is, undefined when no reading can say (the queue's own checks then answer). */
   newestReading?: (worktree: string, tip: string) => Promise<string | null | undefined>;
+  /** Land read uncommitted files in a branch's folder and refused it: every chat tracking that folder reads its readiness
+   *  again, so its row says so too (a hand edit shows when someone looks; Land is a look). */
+  uncommittedSeen?: (worktree: string) => void;
   /** A test check was found broken on the target (heads.targetBroken): one notification for the user, so a session
    *  can be started to fix the target. Called once per check until a later run lifts it. */
   flagBroken?: (b: import("../../shared/merge-queue").TargetBroken, root: string) => void;
@@ -1743,7 +1746,10 @@ export class ProjectQueue {
       if (wt && commit === tip) {
         const st = await this.git(statusArgs("--porcelain"), wt);
         const n = st.stdout.split("\n").filter(Boolean).length;
-        if (st.code === 0 && n) throw new MergeFailure("invalid-request", `${branch} has ${n} uncommitted file${n === 1 ? "" : "s"} in ${wt}: Land is for a commit; commit or remove them first`);
+        if (st.code === 0 && n) {
+          this.deps.uncommittedSeen?.(wt);
+          throw new MergeFailure("invalid-request", `${branch} has ${n} uncommitted file${n === 1 ? "" : "s"} in ${wt}: Land is for a commit; commit or remove them first`);
+        }
       }
       // No chat named: the branch's owner, by the one rule the Ready rows show (owners.ts), an archived one included;
       // none, no card.

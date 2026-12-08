@@ -85,7 +85,8 @@ describe("approval", () => {
   });
 
   test("refused: the target itself, nothing ahead, a TEMP head, uncommitted files, an unknown branch", async () => {
-    const k = makeKit();
+    const seen: string[] = [];
+    const k = makeKit({ deps: { uncommittedSeen: (wt) => seen.push(wt) } });
     try {
       const q = await k.q();
       await assert.rejects(q.add({ branch: "master", by: "land-button" }), /the branch others land into/);
@@ -97,7 +98,9 @@ describe("approval", () => {
       void t;
       const d = k.repo.branch("feat/dirty", { "d.txt": "d\n" });
       writeFileSync(join(d.path, "d.txt"), "changed\n");
+      assert.deepEqual(seen, [], "nothing uncommitted seen before");
       await assert.rejects(q.add({ branch: "feat/dirty", by: "land-button" }), /1 uncommitted file/);
+      assert.deepEqual(seen, [d.path], "Land is a look: the chats tracking the folder read it again");
       assert.equal(q.entries().length, 0);
     } finally {
       await k.done();

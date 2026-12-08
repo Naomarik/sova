@@ -26,7 +26,12 @@ export function WorktreesControl(props: { rows: QueueWorktree[]; title: string; 
             aria-expanded={open() ? "true" : "false"}
             aria-label={`Worktrees: ${summary()}`}
             title={`This chat's worktrees: ${summary()}`}
-            onClick={() => setOpen(true)}
+            onClick={() => {
+              setOpen(true);
+              // Opening the window is a look (§chat.worktrees/dirty-freshness): the rows are read again, and the server
+              // re-reads an idle chat's trees, hand edits included, whose answer is 10 s old; that shows when it lands.
+              props.onChanged?.();
+            }}
           >
             <Icon name="branch" small />
             <Show when={c().dot}>{(d) => <span class={`wt-dot wt-dot-${d()}`} aria-hidden="true" />}</Show>

@@ -1062,6 +1062,7 @@ export async function startMergeQueue(
       const t = reading?.known ? reading.value?.trees.find((x) => x.path === canonical(worktree)) : undefined;
       return t ? { ...(t.mark ? { mark: t.mark } : {}), ...(t.notReady ? { notReady: t.notReady } : {}), ...(t.landing ? { landingCommit: t.landing.commit } : {}) } : undefined;
     },
+    uncommittedSeen: (worktree) => void import("../merge-readiness").then((m) => m.rereadTree(worktree)).catch(() => {}),
     newestReading: async (worktree, tip) => {
       const [{ listedSession }, { readinessReading }, { newestReadingOf }] = await Promise.all([import("../sessions-index"), import("../merge-readiness"), import("../ready-to-land")]);
       return newestReadingOf(worktree, tip, { owner: worktreeOwnerOf, pathOf: async (id) => (await listedSession(id))?.path, reading: readinessReading, canonical });

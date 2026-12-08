@@ -42,9 +42,10 @@ import { isOldFile } from "./old-scans";
  *
  * Git is read in the background (a listing never waits on it): `readinessOverlay` returns the last
  * answer for a row and queues a fresh read when the file or the row's state moved, or the answer is
- * older than READINESS_TTL_MS (IDLE_TTL_MS for an idle session whose trees' stamps read, re-read at
- * once when one moves) — except for an archived session nothing runs in and no TUI holds, whose
- * answer ages only on an inspection (`treeReadinessOf`, `readinessChecksOf`). Only files that ever
+ * older than READINESS_TTL_MS. An idle session whose trees' stamps read never ages: it is re-read at once when one
+ * of them (or its newest merge's remote-tracking ref) moves, and on an inspection (`treeReadinessOf`,
+ * `readinessChecksOf`), which is when a hand edit in its tree shows. An archived session nothing runs in and no TUI
+ * holds ages only on an inspection too. Only files that ever
  * wrote a `worktrees` entry are read past a marker search. Unchanged file scans are retained; changed files are rescanned conservatively so a
  * rewrite cannot inherit compact entries from an older file generation.
  */
@@ -53,10 +54,6 @@ import { isOldFile } from "./old-scans";
 export const READINESS_TTL_MS = 20_000;
 /** An idle session's merged, clean tree: its dirty reading stands this long (§chat.worktrees/dirty-freshness). */
 export const IDLE_DIRTY_TTL_MS = 5 * 60_000;
-/** An idle session (nothing running) whose trees' stamps read is re-read this often (§app/idle-git-cache). */
-export const IDLE_TTL_MS = 5 * 60_000;
-/** The same lifetime under its older name: settled sessions are idle sessions. */
-export const SETTLED_TTL_MS = IDLE_TTL_MS;
 /** The reply tail the merge-ask fallback reads. */
 export const ASK_TAIL = 600;
 /** The reply tail kept for the follow-up check, after its closing spec lines are cut. */
@@ -1474,6 +1471,9 @@ interface Cached {
   /** Its own trees' Git inputs (inputsStamp) as read before this answer's Git read: a commit there,
       with no session-file write, re-reads this row (checkReadinessInputs). */
   watch?: string;
+  /** Its newest merge's remote-tracking ref as read before this answer's Git read (pushStampOf): a push or fetch
+      moves it, and the row is read again (its "pushed" answer). Absent: no merge, or nothing pins it. */
+  push?: string;
   /** Per tree, the branch's head when the session's go-ahead ask was written (headsAtReply). */
   replyHeads?: { turnId: string; heads: Record<string, string> };
 }
@@ -1572,7 +1572,7 @@ function stampsOf(paths: readonly string[], together?: Map<string, unknown>): st
   return parts.some((p) => p === null) ? undefined : parts.join("\n");
 }
 
-/** Nothing running: re-read every IDLE_TTL_MS while the trees' stamps hold (§app/idle-git-cache).
+/** Nothing running: its answer stands while the trees' stamps hold (§app/idle-git-cache), with no re-read by age.
     A gone folder has no stamp that moves with its branch, so a session with one keeps the 20 s
     cadence unless every tree is merged (settled). */
 function idleStamps(s: SessionSummary, value: SessionReadiness | undefined, stamps: string | undefined): string | undefined {
@@ -1661,22 +1661,25 @@ async function refresh(input: RefreshInput): Promise<void> {
   // Taken before Git is read: a commit landing during the read is never certified as seen.
   const before = facts ? stampsOf(facts.trees.filter((t) => t.status !== "dropped" && t.session === s.id).map((t) => t.path)) : undefined;
   const watch = facts ? watchStamp(facts, s.id) : undefined;
+  const pushAt = facts ? pushStampOf(s, facts) : null;
   // Readiness only for the sessions it covers; the others' reads are for their branches alone.
   const value = facts && !excluded(s) ? await computeReadiness(s, facts, current, fresh) : undefined;
   if (!current()) return;
   const branches = facts ? await computeBranches(s, facts) : undefined;
   if (!current()) return;
-  const stamps = idleStamps(s, value, before);
+  // A push answer nothing pins can only age: such a session keeps the 20 s cadence while its push is pending.
+  const stamps = pushAt === null && value?.pushPending ? undefined : idleStamps(s, value, before);
+  const push = pushAt ?? undefined;
   const replyHeads = facts ? await headsAtReply(s, facts, prev?.replyHeads) : undefined;
   if (!current()) return;
   const heard = replyHeads ? { replyHeads } : {};
-  cache.set(s.path, { scan, facts, ...(value ? { value } : {}), ...(branches ? { branches } : {}), key: input.key, file: input.file, at: deps.now(), row: s, longDirty, ...(stamps ? { stamps } : {}), ...(watch ? { watch } : {}), ...heard });
+  cache.set(s.path, { scan, facts, ...(value ? { value } : {}), ...(branches ? { branches } : {}), key: input.key, file: input.file, at: deps.now(), row: s, longDirty, ...(stamps ? { stamps } : {}), ...(watch ? { watch } : {}), ...(push !== undefined ? { push } : {}), ...heard });
   if (scan?.found && facts && (!prev || prev.file !== input.file)) readingsStored.notify();
   if (value) await nudgeSpecs(s, value);
   if (facts && value && (await checkFollowUps(s, facts, value).catch(() => false))) {
     if (!current()) return;
     const again = await computeReadiness(s, facts, current);
-    if (current()) cache.set(s.path, { scan, facts, ...(again ? { value: again } : {}), ...(branches ? { branches } : {}), key: input.key, file: input.file, at: deps.now(), row: s, longDirty, ...(stamps ? { stamps } : {}), ...(watch ? { watch } : {}), ...heard });
+    if (current()) cache.set(s.path, { scan, facts, ...(again ? { value: again } : {}), ...(branches ? { branches } : {}), key: input.key, file: input.file, at: deps.now(), row: s, longDirty, ...(stamps ? { stamps } : {}), ...(watch ? { watch } : {}), ...(push !== undefined ? { push } : {}), ...heard });
   }
   // A new answer shows on the next listing: the session feed compares at once (§app.decisions/push)
   // instead of waiting for a listing that happens to come.
@@ -1744,6 +1747,17 @@ function watchStamp(facts: FileFacts, sessionId: string): string | undefined {
   return parts.join("\n");
 }
 
+/** What a session's "pushed" answer rests on (mergePushed): its newest merge's `refs/remotes/origin/<target>`, with
+    packed-refs and HEAD, as stat stamps (no Git). "" with no merge; null when nothing pins it (a reftable store, a
+    folder gone, a target that isn't a plain ref name). */
+function pushStampOf(s: SessionSummary, facts: FileFacts): string | null {
+  const newest = facts.merges.at(-1);
+  if (!newest) return "";
+  if (!/^[\w./-]+$/.test(newest.target) || newest.target.includes("..")) return null;
+  const own = facts.trees.some((t) => t.path === newest.path && t.status !== "dropped" && t.session === s.id && !isMainCheckout(t.path));
+  return deps.refsStamp?.(own ? newest.path : s.cwd, [`refs/remotes/origin/${newest.target}`]) ?? null;
+}
+
 /**
  * The session feed's readiness watch (§app.decisions/push), every few seconds while the feed runs:
  * per row readiness tracks, its trees' Git inputs as stat stamps (no Git spawned). A row whose
@@ -1754,9 +1768,14 @@ function watchStamp(facts: FileFacts, sessionId: string): string | undefined {
 export function checkReadinessInputs(): number {
   let n = 0;
   for (const [path, hit] of cache) {
-    if (!hit.watch || !hit.facts || active.has(path) || queued.has(path) || parked(hit.row)) continue;
-    if (hit.value?.trees.length && hit.value.trees.every((t) => t.state === "merged" || t.state === "removed")) continue;
-    if (watchStamp(hit.facts, hit.row.id) === hit.watch) continue;
+    if (!hit.facts || active.has(path) || queued.has(path) || parked(hit.row)) continue;
+    // A merge waiting for its push: its remote-tracking ref moving (a push, a fetch) reads it again, merged or not.
+    const pushed = !!hit.value?.pushPending && hit.push !== undefined && pushStampOf(hit.row, hit.facts) !== hit.push;
+    if (!pushed) {
+      if (!hit.watch) continue;
+      if (hit.value?.trees.length && hit.value.trees.every((t) => t.state === "merged" || t.state === "removed")) continue;
+      if (watchStamp(hit.facts, hit.row.id) === hit.watch) continue;
+    }
     forced.add(path);
     queued.set(path, fileInput(hit.row));
     n++;
@@ -1818,6 +1837,19 @@ export function rereadRepo(root: string): number {
   for (const [path, c] of cache) {
     if (!c.facts?.trees.some((t) => t.path === root || linkedCheckoutOf(t.path) === root)) continue;
     requeue(path);
+    n++;
+  }
+  return n;
+}
+
+/** Something read a worktree's uncommitted state at a look (Land, refused for its files): every chat tracking it reads
+ * its readiness again now, dirty state included. How many were asked. */
+export function rereadTree(path: string): number {
+  const key = canonical(path);
+  let n = 0;
+  for (const [session, c] of cache) {
+    if (!c.facts?.trees.some((t) => canonical(t.path) === key)) continue;
+    requeue(session);
     n++;
   }
   return n;
@@ -1887,12 +1919,12 @@ export function readinessOverlay(s: SessionSummary): SessionReadiness | undefine
     else queued.set(s.path, input);
     return shown(hit?.value);
   }
-  // An idle answer stands IDLE_TTL_MS while its trees' stamps stay put.
+  // An idle answer stands while its trees' stamps and its push ref stay put: no re-read by age (§app/idle-git-cache).
   const idleHit = !!hit?.stamps && !runningNow(s);
-  const treesMoved = idleHit && stampsOf(hit!.value?.trees.map((t) => t.path) ?? [], listingStats()) !== hit!.stamps;
+  const treesMoved = idleHit && (stampsOf(hit!.value?.trees.map((t) => t.path) ?? [], listingStats()) !== hit!.stamps || (hit!.push !== undefined && !!hit!.facts && pushStampOf(s, hit!.facts) !== hit!.push));
   if (treesMoved) forced.add(s.path);
   const moved = !hit || hit.key !== input.key || hit.file !== input.file || treesMoved;
-  const aged = !parked(s) && !!hit?.scan?.found && deps.now() - hit.at >= (idleHit ? IDLE_TTL_MS : READINESS_TTL_MS);
+  const aged = !parked(s) && !idleHit && !!hit?.scan?.found && deps.now() - hit.at >= READINESS_TTL_MS;
   if (moved || aged) {
     queued.set(s.path, input);
     void drain();

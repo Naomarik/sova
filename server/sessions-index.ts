@@ -896,6 +896,15 @@ type Listing = {
   dueAt?: number;
 };
 let listing: Listing | null = null;
+/** The rows of the newest listing that finished, however old: for a reader that needs only what rarely changes. */
+let lastListed: SessionSummary[] | null = null;
+
+/** The newest finished listing's rows, with no build started (null before the first one finishes). For a reader that
+    needs only what rarely changes and is told otherwise when it does (the merge queue's own chats, owners.ts
+    queueMadeNow): never for anything a row's freshness matters to. */
+export function lastListedSessions(): readonly SessionSummary[] | null {
+  return lastListed;
+}
 /** One more per build started, of either kind: a higher stamp is a build that started later. */
 let listStamp = 0;
 
@@ -976,7 +985,10 @@ function startListing(afresh: boolean): Listing {
   };
   listing = mine;
   listStats.listed++;
-  void mine.built.then((b) => void (mine.done = b.rows), () => {});
+  void mine.built.then((b) => {
+    mine.done = b.rows;
+    lastListed = b.rows;
+  }, () => {});
   mine.built.catch(() => {
     if (listing === mine) listing = null;
   });
@@ -1415,6 +1427,7 @@ export function forgetHomedSessions(oldRoot: string): number {
     }
   for (const path of [...lastRows.keys()]) if (path.startsWith(oldRoot + "/")) lastRows.delete(path);
   listing = null;
+  lastListed = null;
   tracker.all = true;
   tracker.files = null;
   tracker.dirty.clear();
@@ -2091,6 +2104,7 @@ export function restartListForTest(): void {
   lastRows = new Map();
   lastMark = null;
   listing = null;
+  lastListed = null;
   tracker.all = true;
   tracker.files = null;
   tracker.dirty.clear();

@@ -116,8 +116,8 @@ says that it isn't.
 - **A background job** (§app/background-jobs) has left its chat's unit, so it is measured with its
   job unit's whole cgroup and charged through the job's record (`descendant`) to the chat that left
   it, as that worker of its parent session when a worker did, whether or not that chat is running.
-  It is never counted as escaped or unattributed, and it falls under Tools and work. The list of
-  running jobs is re-read at most every 10 s; a job's processes, every tick.
+  It is never counted as escaped or unattributed, and it falls under Tools and work. Running jobs
+  are listed from what Sova follows (else re-read at most every 10 s); a job's processes, every tick.
 - **The merge queue's checks** (§app.load-priority/checks) run outside the server's unit while the
   agents' CPU ceiling is on, in `sova-checks.slice`. While the ceiling is on, on a server that can
   place them there, that slice's whole cgroup, the scopes under it included, is measured every
@@ -347,3 +347,26 @@ those modules load is recorded too, and can have no stacks: the sampler starts a
   figures come from the monitor's last tick, so during a stall they are as old as that tick; the
   record says how old. A received SIGTERM isn't seen, only the handler starting. A main thread that never
   comes back leaves the sampler's buffer growing, slowly and unemptied, with no measured figure.
+
+## §app.resource-monitor/idle-readout — What the server does while idle, as counts
+
+The server counts the background work it does, so that when its idle use creeps up the cause can be
+read off rather than hunted for. `GET /api/monitor/idle` answers the counts since the server's
+process started, never reset (read it twice and take the difference), with that process's own
+processor time:
+
+- **Session list:** how many times the list was built and handed out, how many listings a kept list
+  answered, how many rows were kept and how many built again, each build that kept no row by its
+  cause, and the session feed's comparisons and checks; which changes started a listing afresh, and
+  where in Sova's code each one that keeps no row came from.
+- **Helper programs:** every child process the server started, by program, by `git` and
+  `systemctl` subcommand, and by the line of Sova's code that started it.
+- **Re-reads:** bytes read by each named reader, and how many reads.
+- **Timers:** for each of the server's named periodic passes, how many times it did work.
+
+It reports **counts only**. Every name in it is fixed text from Sova's code or a place in Sova's own
+source, never a chat's title, path or content, a command line's arguments or a user's file name. It
+answers only on this machine: never to a linked machine (§mesh/peers), whatever it is granted.
+Reading it changes nothing and starts no list build. The counting is in memory: it adds no timer
+and no file, and starts again from zero when the server restarts. Nothing in the interface shows it,
+and it is no command in the catalogue: it is for you, and for an agent looking into a slow server.

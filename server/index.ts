@@ -62,7 +62,7 @@ import { homeIdOfPath, homeSessionsDirs, isHomeSessionsDir } from "./chat-homes/
 import { viewedIds } from "./seen";
 import { startScheduleKeeper } from "./schedule-routes";
 import { cancelChatWakes, startWakeKeeper } from "./wake-keeper-live";
-import { monitorJobs, startJobKeeper, stopJobsOf, sweepJobs } from "./background-jobs";
+import { monitorJobs, startJobKeeper, stopJobKeeper, stopJobsOf, sweepJobs } from "./background-jobs";
 import { onWorkerKilled } from "./chat-workers";
 import { attachWebSockets, mainListenerUpgrade, upgradeSovaSocket, upgradeSovaStreamSocket } from "./ws";
 import { startTrustedListeners, stopTrustedListeners } from "./networks/listeners";
@@ -603,6 +603,8 @@ async function shutdown() {
     console.warn("[sessions] saving the list on shutdown failed:", err instanceof Error ? err.message : String(err));
   }
   stopResourceMonitor();
+  // The running jobs were alive until now: a job that ends while Sova is off is dated from here.
+  stopJobKeeper();
   meshLinks.stop();
   stopMesh();
   stopTrustedListeners();

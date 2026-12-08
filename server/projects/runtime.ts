@@ -1,3 +1,4 @@
+import { statSync } from "node:fs";
 import { basename } from "node:path";
 import type { InstanceSummary, ServiceView, VerbResult } from "../../shared/project-contract";
 import type { ProjectRuntimeView, RuntimeOrphan, RuntimePlaybook, RuntimePlaybookState, RuntimeProof, RuntimeService, RuntimeStanding } from "../../shared/project-runtime";
@@ -14,12 +15,14 @@ import { landThroughQueue, mergeCodingWorktree, startOnboardSession, type Starte
 import { projectRootOf } from "../project-root";
 import { realGit } from "../project-services/engine";
 import { readWorktree } from "../project-worktrees";
+import { gitRefsStamp } from "../worktrees";
+import { conformStampsFile } from "../project-services/conform";
 import { ONBOARD_PLAYBOOK_ID, onboardRefusalCached, onboardRunMode, onboardStart } from "./onboard";
 import { branchReview, DEFAULT_PLAYBOOK_LABEL, memoryIn, playbookReviewOf, proposesOf, runLive } from "./playbook-review";
 import { runtimeFeed, type FeedRow } from "./runtime-feed";
 import { ALREADY_RUNNING, carryPathOf, verbsChatPathOfRun, verbsCurrentOf, type VerbsCurrent } from "./verbs-chat";
 import { engineOf, engineOrThrow, listProjects, operatorEnvelopeOf, projectArchivedWhy, readProject, runtimeSid } from "./spaces";
-import { idlePeriod } from "../idle-readout";
+import { fsWork, idlePeriod, noteTimerWork } from "../idle-readout";
 
 /**
  * The host side of the software registry (§app/project-runtime): `runtime/<p>`, a host-local project-layer
@@ -98,8 +101,12 @@ export function observe(projectId: string): Promise<void> {
   const p = (async () => {
     const at = runtimeOf(projectId);
     if (!at) return;
-    const root = readProject(projectId).root;
+    const root = readProject(projectId, { icons: false }).root;
     if (!root) return;
+    // What this read rests on, taken before it and kept once it succeeded: the tick reads the project again only once
+    // that moved (a failed read is read again at the next pass).
+    const stamp = tickStamp(root);
+    tickSeen.delete(projectId);
     const payload = observedPayload(await observeRuntime(root));
     const d = obj(at.host.data(at.sid));
     const pb = obj(d.playbook);
@@ -108,9 +115,11 @@ export function observe(projectId: string): Promise<void> {
       if (branch) payload.branchFacts = branchPayload(await branchFacts(root, branch));
     }
     const key = JSON.stringify(payload);
-    if (sent.get(projectId) === key) return;
-    await at.host.act(at.sid, "runtime/observed", payload, SYSTEM);
-    sent.set(projectId, key);
+    if (sent.get(projectId) !== key) {
+      await at.host.act(at.sid, "runtime/observed", payload, SYSTEM);
+      sent.set(projectId, key);
+    }
+    if (stamp !== null) tickSeen.set(projectId, stamp);
   })()
     .catch((err) => console.warn(`[runtime] ${projectId}: not observed: ${err instanceof Error ? err.message : String(err)}`))
     .finally(() => inflight.delete(projectId));
@@ -166,7 +175,7 @@ function registerRuntimeEffects(host: OrgHostApi): void {
   // runtime: entering conforming: the full conformance on main.
   host.effects.register("conform", async (e: Effect) => {
     const projectId = str(host.data(e.sessionId)?.projectId);
-    const root = readProject(projectId).root;
+    const root = readProject(projectId, { icons: false }).root;
     const r = await projectEngine().run("conform", { project: root }, { kind: "operator" });
     observeSoon(projectId);
     return conformResult(r, str(e.hash));
@@ -223,17 +232,64 @@ export function setupSoon(projectId: string): void {
   setupTimers.set(projectId, t);
 }
 
+/** What a project's tick reading rests on, read without Git: its main checkout's HEAD and the branch it names, master,
+    main and packed-refs (worktrees.ts gitRefsStamp), and the conformance stamps (its proof). null: nothing pins it. */
+function tickStamp(root: string): string | null {
+  const refs = root ? gitRefsStamp(root, ["refs/heads/master", "refs/heads/main"]) : null;
+  if (refs === null) return null;
+  try {
+    const st = statSync(conformStampsFile(), { bigint: true });
+    return `${refs}\0${st.ino}:${st.size}:${st.mtimeNs}`;
+  } catch {
+    return `${refs}\0absent`;
+  }
+}
+const tickSeen = new Map<string, string>();
+
+/** A project the tick must read whatever its main's refs say: a playbook run is live (its build branch moves by itself)
+    or a Setup chat is open (its proposal is read from its branch). */
+async function tickAlways(projectId: string): Promise<boolean> {
+  const at = runtimeOf(projectId);
+  if (at && LIVE_RUN.has(str(obj(at.host.data(at.sid)).playbookState))) return true;
+  return (await import("./setup-chat")).setupChatOpen(projectId);
+}
+
+/** One pass of the 5-minute tick (observe records what each read rested on): each project whose main moved (or that can't be stamped, or that tickAlways names) is
+    observed and its Setup proposal read again; the others cost a few stats and no Git (idle CPU a8). The stamp is taken
+    before the read, so a move during it is read on the next pass. How many projects were read. */
+export async function runtimeTickPass(): Promise<number> {
+  // The tick's file-system calls, as an upper bound (it awaits a project's observe when its stamps moved), over its projects.
+  const done = fsWork();
+  let projects = 0;
+  try {
+    return await tickPass(() => projects++);
+  } finally {
+    done("project tick", projects);
+  }
+}
+
+async function tickPass(counted: () => void): Promise<number> {
+  let n = 0;
+  for (const p of listProjects({ icons: false })) {
+    counted();
+    const stamp = tickStamp(p.root);
+    if (stamp !== null && tickSeen.get(p.id) === stamp && !(await tickAlways(p.id).catch(() => true))) continue;
+    if (stamp === null) tickSeen.delete(p.id);
+    if (tickSeen.size > 1000) tickSeen.delete(tickSeen.keys().next().value!);
+    void observe(p.id);
+    setupSoon(p.id);
+    n++;
+  }
+  if (n) noteTimerWork("project runtime tick");
+  return n;
+}
+
 let tick: ReturnType<typeof setInterval> | null = null;
-/** Every 5 minutes, every project's facts again (main's HEAD may have moved), and onMerge's HEAD check (§app.project-services/on-merge). */
+/** Every 5 minutes, the facts of every project whose main moved (§app.project-services/on-merge's HEAD check too). */
 export function startRuntimeTick(): void {
   if (tick) return;
   startOnMergeTick();
-  tick = setInterval(() => {
-    for (const p of listProjects()) {
-      void observe(p.id);
-      setupSoon(p.id);
-    }
-  }, OBSERVE_EVERY_MS);
+  tick = setInterval(() => void runtimeTickPass().catch(() => undefined), OBSERVE_EVERY_MS);
   tick.unref?.();
 }
 
@@ -605,7 +661,7 @@ export async function startOnboard(projectId: string, input: OnboardInput, envel
 export async function projectByPath(path: string): Promise<string> {
   if (!path) throw new OrgError("Name the project (project: an absolute path inside it).", 400);
   const root = (await projectRootOf(path)) ?? path;
-  const hit = listProjects().find((p) => p.root === root);
+  const hit = listProjects({ icons: false }).find((p) => p.root === root);
   if (!hit) throw new OrgError(`${root} is not a registered project: the playbook runs only on a project.`, 404);
   return hit.id;
 }

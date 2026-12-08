@@ -64,7 +64,7 @@ import { HOOK_TIMEOUT_MAX, parseDefinition, type ProjectDef, remoteOf } from "..
 import type { ChecksOf, EstimateRun, RunInput, RunMerge, RunOutcome, ThreadEvent, WakeThread } from "./contract";
 import { branchTips, countBetween, type Git, isAncestor, ownCommitsPast, realGit, revParse, statusArgs, worktreesNow, worktreesOf } from "./guard";
 import { type BranchLeft, branchLanded, branchLeft, type LandingRecords, NO_LANDINGS, registerQueueReading } from "../nothing-left";
-import type { GitRunner } from "../worktrees";
+import { gitRefsStamp, type GitRunner } from "../worktrees";
 import { canLand, checkoutOf, dirtyWhy, firstParents, landTip, pushTip } from "./land";
 import { copyDraftForRun, recordLandedDrafts } from "./landed-drafts";
 import { ownDrafts } from "../../pi-config/extensions/worktrees/own-drafts.ts";
@@ -244,6 +244,9 @@ export interface QueueDeps {
   /** Why the branch's newest commit `tip` isn't Ready to land, from its chat's readiness reading (read only, never a
    *  fresh read): words, null when it is, undefined when no reading can say (the queue's own checks then answer). */
   newestReading?: (worktree: string, tip: string) => Promise<string | null | undefined>;
+  /** Land read uncommitted files in a branch's folder and refused it: every chat tracking that folder reads its readiness
+   *  again, so its row says so too (a hand edit shows when someone looks; Land is a look). */
+  uncommittedSeen?: (worktree: string) => void;
   /** A test check was found broken on the target (heads.targetBroken): one notification for the user, so a session
    *  can be started to fix the target. Called once per check until a later run lifts it. */
   flagBroken?: (b: import("../../shared/merge-queue").TargetBroken, root: string) => void;
@@ -646,6 +649,27 @@ export class ProjectQueue {
     return revParse(this.git, this.root, `refs/heads/${this.q.target}`);
   }
 
+  private headKept: { stamp: string; head: Promise<string | null> } | null = null;
+  /** The target's head as declared() reads it: Git only when the target's ref (or packed-refs, or HEAD) moved, as stat
+   *  stamps taken before the read (worktrees.ts gitRefsStamp); where they can't be read, Git every time. Views, the
+   *  list and the settings ask declared() often while nothing moves (idle CPU a8). */
+  private targetHeadKept(): Promise<string | null> {
+    let stamp: string | null = null;
+    try {
+      stamp = gitRefsStamp(this.root, [`refs/heads/${this.q.target}`]);
+    } catch {
+      stamp = null;
+    }
+    if (stamp !== null && this.headKept?.stamp === `${this.q.target}\0${stamp}`) return this.headKept.head;
+    const head = this.targetHead();
+    if (stamp !== null) {
+      const kept = { stamp: `${this.q.target}\0${stamp}`, head };
+      this.headKept = kept;
+      head.catch(() => this.headKept === kept && (this.headKept = null));
+    } else this.headKept = null;
+    return head;
+  }
+
   /** Serialize every change: verbs, outcomes and kicks never interleave. */
   serial<T>(fn: () => Promise<T>): Promise<T> {
     const p = this.chain.then(fn, fn);
@@ -655,6 +679,7 @@ export class ProjectQueue {
 
   save(): void {
     this.viewCache = null;
+    this.fullPending = true;
     this.sayWaiting();
     const settled = this.settledCache || this.swept.size ? new Set(this.settled().keys()) : undefined;
     this.store.write(this.q, { ...(settled ? { settled } : {}), now: this.iso() });
@@ -740,14 +765,39 @@ export class ProjectQueue {
     return (await this.deps.queueMade?.().catch(() => null)) ?? (() => false);
   }
 
-  private schedulePublish(): void {
+  /** The view this queue last published, and whether anything but its branch summaries changed since. */
+  private lastPublished: MergeQueueView | null = null;
+  private fullPending = true;
+
+  /** Publish the view again soon. `summariesOnly`: only branch summaries moved (one was started, written or failed), so
+   *  the last published view is published again with them re-attached, and Git isn't read (idle CPU a8); any other
+   *  change since, or none published yet, reads the whole view. */
+  private schedulePublish(summariesOnly = false): void {
+    if (!summariesOnly) this.fullPending = true;
     if (!this.deps.publish || this.publishTimer) return;
     this.publishTimer = setTimeout(() => {
       this.publishTimer = null;
-      void this.view()
-        .then((v) => this.deps.publish?.(v))
-        .catch((err) => this.log(`view failed: ${err instanceof Error ? err.message : err}`));
+      const last = this.lastPublished;
+      const full = this.fullPending || !last;
+      this.fullPending = false;
+      const v = full ? this.view() : Promise.resolve(this.withSummaries(last));
+      void v
+        .then((v) => {
+          this.lastPublished = v;
+          this.deps.publish?.(v);
+        })
+        .catch((err) => {
+          this.fullPending = true;
+          this.log(`view failed: ${err instanceof Error ? err.message : err}`);
+        });
     }, 150);
+  }
+
+  /** A published view with each row's and entry's branch summary read again (no Git: the summaries' own records). */
+  private withSummaries(last: MergeQueueView): MergeQueueView {
+    const v = structuredClone(last);
+    const ready = this.attachSummaries(v, v.ready ?? []);
+    return { ...v, ...(ready.length ? { ready } : {}) };
   }
 
   // ---- reading ----------------------------------------------------------------------------------
@@ -787,7 +837,8 @@ export class ProjectQueue {
    * follows files it in the history and trims it from the working list like any other. Never on the save path.
    */
   async refreshSettled(): Promise<void> {
-    const head = await this.targetHead();
+    // The target's head from its ref stamp (no Git while it stands): the sweep runs on a timer, idle or not.
+    const head = await this.targetHeadKept();
     if (!head) return;
     await this.settledFacts(head);
     const r = await sweepSettled(this.git, this.root, head, this.q.entries, { after: this.sweepAfter });
@@ -808,7 +859,7 @@ export class ProjectQueue {
 
   /** The target's definition and what it declares, cached per target head. */
   async declared(): Promise<{ head: string | null; def: ProjectDef | null; checks: ChecksDeclared; review: boolean; invalid?: string }> {
-    const head = await this.targetHead();
+    const head = await this.targetHeadKept();
     if (head && this.checksCache?.head === head) return this.checksCache;
     const at = head ? await this.deps.definitionAt(this.root, head) : { def: null, error: "no target" };
     const checks = this.deps.checksOf(at.def);
@@ -1134,10 +1185,17 @@ export class ProjectQueue {
     return { kind: "landing", run: run.id, commit: e.commit, whose, line: `${lead.label} fails at ${e.commit.slice(0, 7)}${checks.length > 1 ? ` (and ${checks.length - 1} more)` : ""}: ${fails}. ${words}`, checks };
   }
 
-  /** The view is read again and published (a branch summary started, was written or failed). */
+  /** The view is read again and published (a chat's mark, or what keeps its branch, moved). */
   republish(): void {
     this.viewCache = null;
+    this.fullPending = true;
     this.schedulePublish();
+  }
+
+  /** A branch summary started, was written or failed: the last view is published again with it (no Git). */
+  summariesChanged(): void {
+    this.viewCache = null;
+    this.schedulePublish(true);
   }
 
   private summariesPrunedAt = 0;
@@ -1244,6 +1302,7 @@ export class ProjectQueue {
   settingsChanged(): void {
     this.settingsCache = null;
     this.viewCache = null;
+    this.fullPending = true;
     this.schedulePublish();
   }
 
@@ -1640,6 +1699,7 @@ export class ProjectQueue {
     if (key !== this.redraftedKey) {
       this.redraftedKey = key;
       this.viewCache = null;
+      this.fullPending = true;
       this.schedulePublish();
     }
     return out;
@@ -1647,6 +1707,7 @@ export class ProjectQueue {
   /** A docs check ended: the view is read again, and published when what it found moves an entry. */
   private docsChecked(): void {
     this.viewCache = null;
+    this.fullPending = true;
     void this.redraftedFacts().catch((err) => this.log(`docs check: ${err instanceof Error ? err.message : err}`));
   }
 
@@ -1743,7 +1804,10 @@ export class ProjectQueue {
       if (wt && commit === tip) {
         const st = await this.git(statusArgs("--porcelain"), wt);
         const n = st.stdout.split("\n").filter(Boolean).length;
-        if (st.code === 0 && n) throw new MergeFailure("invalid-request", `${branch} has ${n} uncommitted file${n === 1 ? "" : "s"} in ${wt}: Land is for a commit; commit or remove them first`);
+        if (st.code === 0 && n) {
+          this.deps.uncommittedSeen?.(wt);
+          throw new MergeFailure("invalid-request", `${branch} has ${n} uncommitted file${n === 1 ? "" : "s"} in ${wt}: Land is for a commit; commit or remove them first`);
+        }
       }
       // No chat named: the branch's owner, by the one rule the Ready rows show (owners.ts), an archived one included;
       // none, no card.

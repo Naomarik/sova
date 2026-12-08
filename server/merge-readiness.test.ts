@@ -1,9 +1,9 @@
 // Merge readiness with git faked; the case that runs a real merge driver is merge-readiness.integration.test.ts.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { test } from "node:test";
 
 const agentDir = mkdtempSync(join(tmpdir(), "sova-readiness-"));
@@ -20,7 +20,9 @@ const { MergeFollowUps } = await import("./merge-followup");
 // each reset keeps that.
 const servedReset = () => {
   r.resetReadiness();
-  r.configureReadiness({ served: async () => true });
+  // The fixtures' tree paths ("/wt/…") don't exist, so they read as gone folders: here a gone folder can't be pinned
+  // (the 20 s cadence), as the cadence tests below assume; the gone-folder test turns goneStamps on.
+  r.configureReadiness({ served: async () => true, goneStamps: false });
 };
 servedReset();
 
@@ -984,7 +986,7 @@ test("dirty lifetimes (§chat.worktrees/dirty-freshness): an idle session's merg
   } finally { await r.readinessIdle(); servedReset(); }
 });
 
-test("settled sessions (§app/idle-git-cache): idle with every tree merged and clean, re-read every 5 minutes; a moved tree, a turn or a look re-read at once", async () => {
+test("idle sessions (§app/idle-git-cache): never re-read by age, merged or not; a moved tree, a turn or a look re-read at once", async () => {
   servedReset();
   const path = sessionFile(chain([worktrees([tracked()], "2026-09-29T15:36:00.000Z")]));
   const row = summary(path);
@@ -1001,53 +1003,194 @@ test("settled sessions (§app/idle-git-cache): idle with every tree merged and c
     assert.equal(reads, 1);
     for (let i = 0; i < 10; i++) await tick(r.READINESS_TTL_MS);
     assert.equal(reads, 1, "settled: no 20 s re-reads");
-    await tick(r.SETTLED_TTL_MS - 10 * r.READINESS_TTL_MS);
-    assert.equal(reads, 2, "re-read once 5 minutes passed");
+    await tick(60 * 60_000);
+    assert.equal(reads, 1, "an hour later: still no re-read by age");
     stamp = "s2"; // a commit, checkout or branch switch in the tree
     await tick(1);
-    assert.equal(reads, 3, "a moved tree re-reads at once");
+    assert.equal(reads, 2, "a moved tree re-reads at once");
     assert.equal(asked.at(-1), 0, "dirty state included");
     await tick(r.READINESS_TTL_MS);
-    assert.equal(reads, 3);
+    assert.equal(reads, 2);
     now += DIRTY_TTL_MS;
     assert.equal(r.treeReadinessOf(path, tracked().path)?.state, "merged", "opening it answers from cache at once");
     await r.readinessIdle();
-    assert.equal(reads, 4, "and re-reads it");
+    assert.equal(reads, 3, "and re-reads it");
+    assert.equal(asked.at(-1), 0, "dirty state included: a look is when a hand edit shows");
     r.treeReadinessOf(path, tracked().path); await r.readinessIdle();
-    assert.equal(reads, 4, "a second look within 10 s reads nothing more");
+    assert.equal(reads, 3, "a second look within 10 s reads nothing more");
     await tick(1, { busy: true });
-    assert.equal(reads, 5, "a turn starting re-reads at once");
+    assert.equal(reads, 4, "a turn starting re-reads at once");
     await tick(r.READINESS_TTL_MS, { busy: true });
-    assert.equal(reads, 6, "running: the 20 s cadence");
+    assert.equal(reads, 5, "running: the 20 s cadence");
     merged = false;
     await tick(1);
     assert.equal(r.readinessOverlay(row)?.trees[0]?.state, "ready");
     const before = reads;
     for (let i = 0; i < 10; i++) await tick(r.READINESS_TTL_MS);
     assert.equal(reads, before, "idle and not merged: no 20 s re-reads either");
-    await tick(r.IDLE_TTL_MS - 10 * r.READINESS_TTL_MS);
-    assert.equal(reads, before + 1, "re-read once 5 minutes passed");
+    await tick(60 * 60_000);
+    assert.equal(reads, before, "idle and not merged: no re-read by age either");
     stamp = "s3";
     await tick(1);
-    assert.equal(reads, before + 2, "a moved tree re-reads at once");
+    assert.equal(reads, before + 1, "a moved tree re-reads at once");
   } finally { await r.readinessIdle(); servedReset(); }
 });
 
-test("idle sessions with a gone folder: settled ones keep 5 minutes, unmerged ones keep 20 seconds", async () => {
-  const path = sessionFile(chain([worktrees([tracked(), tracked({ path: "/wt/gone-one", branch: "feat/gone" })], "2026-09-29T15:36:00.000Z")]));
+test("an idle merge waiting for its push (§app/idle-git-cache): its remote-tracking ref moving re-reads it, at a listing and at the feed's watch; nothing else does, and an unpinned ref keeps the 20 s cadence", async () => {
+  const card = { type: "custom_message", customType: "worktree-merge", content: "Merged", display: true, timestamp: "2026-09-29T15:37:00.000Z", details: { version: 1, path: tracked().path, branch: tracked().branch, target: "master", sha: "m".repeat(40), commits: 1, added: 1, removed: 0, fastForward: true, how: "tool" } };
+  const path = sessionFile(chain([worktrees([tracked()], "2026-09-29T15:36:00.000Z"), card]));
   const row = summary(path);
-  for (const [gone, reread] of [["merged", false], ["unmerged", true]] as const) {
+  for (const pinned of [true, false]) {
+    servedReset();
+    let now = 0, reads = 0, origin = "o1", pushed = false;
+    const asked: string[][] = [];
+    r.configureReadiness({ now: () => now, asksUser: () => undefined, treeStamp: () => "s1", inputsStamp: () => "i1",
+      refsStamp: (dir, refs) => { asked.push([dir, ...refs]); return pinned ? origin : null; },
+      insights: { treeStatus: async () => { reads++; return { ...readyStatus(), merged: "ancestor" as const, ahead: 0 }; }, pushed: async () => pushed } });
+    const tick = async (ms: number) => { now += ms; r.readinessOverlay(row); await r.readinessIdle(); };
+    try {
+      await tick(0);
+      assert.equal(r.readinessOverlay(row)?.pushPending, true);
+      assert.deepEqual(asked[0], [tracked().path, "refs/remotes/origin/master"], "the merge's own target, in its tree");
+      await tick(r.READINESS_TTL_MS);
+      if (!pinned) {
+        assert.equal(reads, 2, "unpinned: the 20 s cadence");
+        continue;
+      }
+      for (let i = 0; i < 10; i++) await tick(r.READINESS_TTL_MS);
+      assert.equal(reads, 1, "idle, its ref unmoved: no re-read");
+      pushed = true;
+      origin = "o2"; // a push (or a fetch) moves origin/master
+      assert.equal(r.checkReadinessInputs(), 1, "the feed's watch sees it, though every tree is merged");
+      await r.readinessIdle();
+      assert.equal(reads, 2);
+      assert.equal(r.readinessOverlay(row)?.pushPending, undefined, "pushed now");
+      assert.equal(r.checkReadinessInputs(), 0, "and then nothing");
+      origin = "o3";
+      await tick(1);
+      assert.equal(reads, 3, "a listing sees a move too");
+    } finally { await r.readinessIdle(); servedReset(); }
+  }
+});
+
+test("a row whose file the list found no worktrees entry in, and readiness read as having none, costs no stat (idle CPU a8)", async () => {
+  servedReset();
+  const path = sessionFile(chain([{ type: "message", message: { role: "user", content: "hi" }, timestamp: "2026-09-29T15:36:00.000Z" }]));
+  const row = summary(path);
+  const size = statSync(path).size;
+  const was = r.readinessMarkers.lookup;
+  try {
+    r.readinessOverlay(row); await r.readinessIdle();
+    assert.equal(r.readinessReading(path).known, true, "read once: no worktrees");
+    r.readinessMarkers.lookup = (p) => (p === path ? { size, mtimeMs: 0, found: false } : undefined);
+    // The file goes: a stat would see it and drop the reading. The list's read says nothing changed, so none is made.
+    rmSync(path);
+    r.readinessOverlay(row); await r.readinessIdle();
+    assert.equal(r.readinessReading(path).known, true, "no stat: the reading stands as the list's read says");
+    // The list's read moves (a new size): read as before.
+    r.readinessMarkers.lookup = (p) => (p === path ? { size: size + 1, mtimeMs: 0, found: false } : undefined);
+    r.readinessOverlay(row); await r.readinessIdle();
+    assert.equal(r.readinessReading(path).known, false, "the list moved: the file is read (gone now)");
+  } finally { r.readinessMarkers.lookup = was; await r.readinessIdle(); servedReset(); }
+});
+
+test("a row that tracks a worktree: while the list's stamp of its file stands where a stat agreed with it, a listing stats nothing; a write the list sees re-reads it", async () => {
+  servedReset();
+  const path = sessionFile(chain([worktrees([tracked()], "2026-09-29T15:36:00.000Z")]));
+  const row = summary(path);
+  let reads = 0;
+  r.configureReadiness({ now: () => 0, asksUser: () => undefined, treeStamp: () => "s1", insights: { treeStatus: async () => { reads++; return readyStatus(); } } });
+  const was = r.readinessMarkers.lookup;
+  const stampOf = () => { const st = statSync(path); return { size: st.size, mtimeMs: st.mtimeMs, found: true }; };
+  let listed = stampOf();
+  r.readinessMarkers.lookup = (p) => (p === path ? listed : undefined);
+  try {
+    r.readinessOverlay(row); await r.readinessIdle();
+    assert.equal(reads, 1);
+    const before = { ...r.overlayStatWork };
+    for (let i = 0; i < 5; i++) r.readinessOverlay(row);
+    await r.readinessIdle();
+    assert.equal(r.overlayStatWork.stats - before.stats, 0, "the list's stamp stands: no stat");
+    assert.equal(r.overlayStatWork.listed - before.listed, 5);
+    assert.equal(reads, 1, "nothing moved: no re-read");
+    // A write the list has not seen yet: still its old stamp, so the row stands (the list keeps it as it was too).
+    appendFileSync(path, `${JSON.stringify({ type: "message", message: { role: "user", content: "more" }, timestamp: "2026-09-29T15:38:00.000Z" })}\n`);
+    r.readinessOverlay(row); await r.readinessIdle();
+    assert.equal(reads, 1);
+    // The list reads the file (its stamp moves): the stat is taken and the row read again.
+    listed = stampOf();
+    r.readinessOverlay(row); await r.readinessIdle();
+    assert.equal(r.overlayStatWork.stats - before.stats, 1);
+    assert.equal(reads, 2, "the write re-reads the row");
+    // A list that holds no stamp for the file: a stat every time, as before.
+    r.readinessMarkers.lookup = () => undefined;
+    r.readinessOverlay(row); r.readinessOverlay(row); await r.readinessIdle();
+    assert.equal(r.overlayStatWork.stats - before.stats, 3);
+  } finally { r.readinessMarkers.lookup = was; await r.readinessIdle(); servedReset(); }
+});
+
+test("rereadTree (a Land refused for uncommitted files): every chat tracking that folder reads again, dirty state included; others don't", async () => {
+  servedReset();
+  const path = sessionFile(chain([worktrees([tracked()], "2026-09-29T15:36:00.000Z")]));
+  const row = summary(path);
+  let reads = 0;
+  const asked: number[] = [];
+  r.configureReadiness({ now: () => 0, asksUser: () => undefined, treeStamp: () => "s1", insights: { treeStatus: async () => { reads++; return readyStatus(); }, dirtyLifetime: (_d, ms) => { asked.push(ms); } } });
+  try {
+    r.readinessOverlay(row); await r.readinessIdle();
+    assert.equal(reads, 1);
+    assert.equal(r.rereadTree("/wt/elsewhere"), 0);
+    assert.equal(r.rereadTree(`${tracked().path}/`), 1, "the same folder, however written");
+    await r.readinessIdle();
+    assert.equal(reads, 2);
+    assert.equal(asked.at(-1), 0, "its uncommitted files read now");
+  } finally { await r.readinessIdle(); servedReset(); }
+});
+
+test("idle sessions with a gone folder: no re-read by age; a ref move in the repository its answer looks in, or the removal ledger, re-reads; refs that can't be read keep 20 s", async () => {
+  const { ledgerFile } = await import("./removed-worktrees");
+  const root = realpathSync(mkdtempSync(join(agentDir, "gone-")));
+  const main = join(root, "repo");
+  mkdirSync(main);
+  git(main, "init", "-q", "-b", "master");
+  commit(main, "a.txt", "one");
+  const wt = join(root, "wt");
+  git(main, "worktree", "add", "-q", "-b", "feat/wt", wt);
+  mkdirSync(join(root, "plain")); // a sibling that isn't a checkout: stamped by being there
+  // A sibling whose refs can't be read without Git (its .git names nothing): the 20 s cadence.
+  const other = join(root, "elsewhere");
+  mkdirSync(join(other, "broken"), { recursive: true });
+  writeFileSync(join(other, "broken", ".git"), "gitdir: /nonexistent\n");
+  for (const [gonePath, pinned] of [[join(root, "gone-one"), true], [join(other, "gone-two"), false]] as const) {
+    const path = sessionFile(chain([worktrees([tracked({ path: wt }), tracked({ path: gonePath, branch: "feat/gone" })], "2026-09-29T15:36:00.000Z")]));
+    const row = summary(path);
     servedReset();
     let now = 0, reads = 0;
-    r.configureReadiness({ now: () => now, asksUser: () => undefined, treeStamp: (d) => (d === "/wt/gone-one" ? "gone" : "s1"), gone: async () => gone, insights: {
-      treeStatus: async (d) => { if (d === "/wt/gone-one") return null; reads++; return { ...readyStatus(), merged: "ancestor" as const, ahead: 0 }; },
+    r.configureReadiness({ now: () => now, asksUser: () => undefined, goneStamps: true, treeStamp: (d) => (d === gonePath ? "gone" : "s1"), gone: async () => "unmerged", insights: {
+      treeStatus: async (d) => { if (d === gonePath) return null; reads++; return { ...readyStatus(), path: d, merged: "no" as const, ahead: 1 }; },
     } });
+    const tick = async (ms: number) => { now += ms; r.readinessOverlay(row); await r.readinessIdle(); };
     try {
-      r.readinessOverlay(row); await r.readinessIdle();
-      now += r.READINESS_TTL_MS;
-      r.readinessOverlay(row); await r.readinessIdle();
-      assert.equal(reads, reread ? 2 : 1, gone);
-    } finally { await r.readinessIdle(); servedReset(); }
+      await tick(0);
+      const one = reads; // a read asks a tree's status for its readiness and its branches
+      if (!pinned) {
+        assert.ok(one > 0);
+        await tick(r.READINESS_TTL_MS);
+        assert.equal(reads, one * 2, "a folder its answer looks in has refs that can't be read: the 20 s cadence");
+        continue;
+      }
+      for (let i = 0; i < 10; i++) await tick(r.READINESS_TTL_MS);
+      assert.equal(reads, one, "pinned: no re-read by age");
+      git(main, "branch", "feat/gone"); // its branch appears where its answer looks
+      await tick(1);
+      assert.equal(reads, one * 2, "a ref move re-reads");
+      await tick(r.READINESS_TTL_MS);
+      assert.equal(reads, one * 2);
+      mkdirSync(dirname(ledgerFile()), { recursive: true });
+      writeFileSync(ledgerFile(), `{"v":1,"entries":[]}\n`);
+      await tick(1);
+      assert.equal(reads, one * 3, "the removal ledger moving re-reads");
+    } finally { await r.readinessIdle(); servedReset(); rmSync(ledgerFile(), { force: true }); }
   }
 });
 
@@ -1155,17 +1298,18 @@ test("idle unmerged sessions (§app/idle-git-cache): no Git between 5-minute rea
     const settledAt = now;
     calls.length = 0;
     for (let i = 0; i < 10; i++) await tick(r.READINESS_TTL_MS);
-    assert.deepEqual(calls, [], "an idle, unchanged session runs no Git between its 5-minute reads");
+    await tick(60 * 60_000);
+    assert.deepEqual(calls, [], "an idle, unchanged session runs no Git at all, however long it stays so");
+    assert.ok(now > settledAt);
 
     for (const f of ["x1", "x2", "x3"]) writeFileSync(join(wt, `${f}.txt`), "hand edit\n");
-    let shownAt = 0;
-    while (!shownAt && now - settledAt < r.IDLE_TTL_MS + r.READINESS_TTL_MS) {
-      await tick(r.READINESS_TTL_MS);
-      if (reason()?.includes("uncommitted")) shownAt = now;
-    }
-    assert.ok(shownAt, "a hand edit shows");
-    assert.ok(shownAt - settledAt <= r.IDLE_TTL_MS + r.READINESS_TTL_MS, "within 5 minutes (and the listing that follows)");
-    assert.equal(reason(), "In progress · 3 uncommitted files: x1.txt and 2 more");
+    for (let i = 0; i < 10; i++) await tick(r.READINESS_TTL_MS);
+    assert.equal(reason(), "Conflicts with master · 1 file", "a hand edit alone moves nothing: no Git until someone looks");
+    assert.deepEqual(calls, []);
+    // Someone looks (the chat's Worktrees section, its Worktrees window, sova_session's Merge facts): read now.
+    r.treeReadinessOf(row.path, wt);
+    await r.readinessIdle();
+    assert.equal(reason(), "In progress · 3 uncommitted files: x1.txt and 2 more", "the look shows it");
 
     git(wt, "add", ".");
     git(wt, "commit", "-q", "-m", "commit the edits");

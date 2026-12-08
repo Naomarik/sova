@@ -22,7 +22,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync,
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { randomBytes } from "node:crypto";
-import type { MergeEntry, MergeThreadAsk } from "../../shared/merge-queue";
+import { type MergeEntry, type MergeThreadAsk, QUEUE_CHAT_PROFILES } from "../../shared/merge-queue";
 import { mergeThreadTitle } from "../../shared/fixed-names";
 import { NEEDS_USER_RULE } from "./rulings";
 import { serverStart } from "../project-services/self-host";
@@ -776,6 +776,8 @@ export async function createChat(request: AppRequest, cwd: string, profile: stri
   });
   const json = (await res.json().catch(() => null)) as { id?: string; path?: string; error?: string } | null;
   if (res.status !== 201 || !json?.id || !json.path) return { ok: false, error: json?.error ?? `HTTP ${res.status}` };
+  // One of the queue's own chats from now on: its worktrees are never anyone's to land, listing or no listing (owners.ts).
+  if (QUEUE_CHAT_PROFILES[profile]) (await import("./owners")).noteQueueChatStarted(json.path);
   // The name Sova gives it, in its own store: no rename (the user's, the Overseer's, the namer's) reaches it.
   const [{ nameSovaChat }, { sovaNamedKind }] = await Promise.all([import("../sova-chat-names"), import("../../shared/fixed-names")]);
   const kind = sovaNamedKind({ source: "sova", id: profile });

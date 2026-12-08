@@ -545,9 +545,10 @@ check a session in one call instead of trusting a brief, a card or a summary lin
   session ran): passed or failed, how long ago, and whether it ran after the worktree's newest
   commit or before it; with none, "no check run seen". It is the readiness answer as last read:
   - about 20 seconds old at most while the session runs;
-  - for an idle session, read again at once when its worktrees' commits, branches, base or merge
-    setup move, and otherwise every five minutes (§app/idle-git-cache), so its uncommitted changes
-    can be that old;
+  - for an idle session, read again at once when its worktrees' commits, branches, base, merge
+    setup or push state move, and otherwise when someone looks (§app/idle-git-cache), an
+    inspection like this one included, so uncommitted changes made outside any chat can be older
+    until then;
   - for an archived session that is idle and not open in a TUI, as last read when it changed or
     was inspected.
 

@@ -1900,7 +1900,7 @@ export function buildApp(deps: AppDeps) {
 
   // The idle read-out (server/idle-readout-view.ts): what the server did while nobody asked, in counts
   // since its start (list builds and their causes, feed diffs, child processes, bytes read, timers
-  // that did work). Read-only, counts only, no chat content; this machine's own (classifyRequest: full).
+  // that did work). Read-only, counts only, no chat content; this machine's own door only (classifyRequest: never).
   app.get("/api/monitor/idle", (c) => c.json(idleReadout(), 200, { "Cache-Control": "no-store" }));
 
   app.get("/api/monitor/history", async (c) => {

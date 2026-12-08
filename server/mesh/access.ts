@@ -314,7 +314,7 @@ const FULL_PREFIXES = [
 // A project mode's command (§chat.mode-menu/project-mode-commands) runs one of the project's own programs: `full`,
 // whatever method, though it sits under `mode`, which stays `sessions`.
 const MODE_COMMAND_PATH = "/api/mode/command";
-/** The idle read-out: `full`, ahead of the `monitor` read rule. */
+/** The idle read-out: `never` (no peer), ahead of the `monitor` read rule. */
 const IDLE_READOUT_PATH = "/api/monitor/idle";
 /** A project's conversation drafts (approve, build): `full`, ahead of the `projects` read rule. */
 const PROJECT_DRAFT_SPECS_RE = /^\/api\/projects\/[^/]+\/draft-specs(?:\/|$)/;
@@ -402,8 +402,8 @@ export function classifyRequest(method: string, pathname: string): Classified {
   if (path === "/api/playbook-runs" || path.startsWith("/api/playbook-runs/")) return { need: "full", rule: "full:playbook-runs" };
   const read = method === "GET" || method === "HEAD";
   if (PROJECT_DRAFT_SPECS_RE.test(path)) return { need: "full", rule: "full:project-draft-specs" };
-  // The idle read-out (server/idle-readout-view.ts): this machine's own, never a peer's read, though the rest of /api/monitor is.
-  if (path === IDLE_READOUT_PATH) return { need: "full", rule: "full:idle-readout" };
+  // The idle read-out (server/idle-readout-view.ts): this machine's own door only, never a peer's, though the rest of /api/monitor is a read.
+  if (path === IDLE_READOUT_PATH) return { need: "never", rule: "never:idle-readout" };
   let m = SESSION_RE.exec(path);
   if (m) return { need: "sessions", rule: `sessions:${m[1]}` };
   m = READ_RE.exec(path);

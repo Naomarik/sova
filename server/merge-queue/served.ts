@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
-import { SERVED_FILE_NAME, type ServedData, servedKey } from "../../pi-config/extensions/worktrees/served.ts";
+import { SERVED_FILE_NAME, type ServedData } from "../../pi-config/extensions/worktrees/served.ts";
+import { servedKey } from "./served-key";
 import type { ChecksDeclared, MergeQueueView } from "../../shared/merge-queue";
 import type { ProjectDef } from "../../shared/project-contract";
 import { isTestCheck } from "./checks";

@@ -73,14 +73,17 @@ export interface FeedWatchOptions {
  * it again from "now" (Bun's fs_events.zig): what is written while it is remade is never reported, to
  * the new watch or to any older one, not even late (measured on a loaded Mac: 6 of 12 writes made as
  * a watch began lost, none from 50 ms on). So before this feed starts a watch it notes what each
- * watched folder holds, and at these times after the last watch of a burst started it looks at every
- * folder again: an entry added, written or removed since that no watch reported is handled as its
- * event would be. The stream's edges are loose the other way too: in that while it may report an
+ * watched folder holds, and at these times after (the last no sooner than the first time after any later
+ * watch, nor past GAP_MAX_MS) it looks at every folder again: an entry added, written or removed since
+ * that no watch reported is handled as its event would be. The notes and looks only read the disk; what
+ * they find goes to the folder's own handler, as its event would. The stream's edges are loose the other way too: in that while it may report an
  * entry no different from before, or from what a look handled; neither is handled again. Write times
  * are only compared with write times, never the clock. Linux's inotify watches are each their own,
  * with no such gap: nothing is noted or looked at again there, and every event is handled.
  */
 export const START_CHECKS_MS = [250, 1_500] as const;
+/** The longest a gap stays open (its notes held, its last look put off) however many watches start in it. */
+export const GAP_MAX_MS = 5_000;
 
 /** What of the live records a row, a mark, the digest or the Overseer's state reads; a heartbeat
     alone leaves it unchanged. */
@@ -190,8 +193,20 @@ export function watchFeedInputs(changed: () => void, opts: FeedWatchOptions = {}
   /** While the stream may have been remade by a watch this feed started: each watched folder's entries as they
       were before (no clock: a write time is only ever compared with one read from the disk), and each entry as
       an event or a look last handled it (its write time; null: gone). */
-  let gap: { before: Map<string, Map<string, number>>; handled: Map<string, Map<string, number | null>> } | null = null;
-  const gapTimers = new Set<ReturnType<typeof setTimeout>>();
+  let gap: { openedAt: number; finalAt: number; before: Map<string, Map<string, number>>; handled: Map<string, Map<string, number | null>> } | null = null;
+  /** The gap's first look (once, at its opening's first time) and its last (moved only later, never past GAP_MAX_MS). */
+  let firstLook: ReturnType<typeof setTimeout> | null = null;
+  let finalLook: ReturnType<typeof setTimeout> | null = null;
+  const later = (ms: number, fn: () => void): ReturnType<typeof setTimeout> => {
+    const t = setTimeout(fn, ms);
+    t.unref?.();
+    return t;
+  };
+  const clearLooks = (): void => {
+    if (firstLook) clearTimeout(firstLook);
+    if (finalLook) clearTimeout(finalLook);
+    firstLook = finalLook = null;
+  };
   /** Each watched folder's handler, for a look to handle what its watch didn't report. */
   const handlers = new Map<string, (name: string | Buffer | null) => void>();
   /** The entry as last handled in the gap, else as it was before it (undefined: unknown then). */
@@ -227,24 +242,38 @@ export function watchFeedInputs(changed: () => void, opts: FeedWatchOptions = {}
       }
     }
   };
-  /** A watch of `dir` is about to start, remaking the stream: what each watched folder holds now is the gap's
-      before, and every folder is looked at again after the last watch of a burst started. */
+  /** A watch of `dir` is about to start, remaking the stream. Opening a gap notes what each watched folder holds;
+      its first look comes START_CHECKS_MS[0] after, its last START_CHECKS_MS[1] after, or later if a watch started
+      since, so that one too is looked at no sooner than START_CHECKS_MS[0] after it. A gap lasts at most
+      GAP_MAX_MS (a monotonic clock): a watch started past that has the gap's last look now, then opens a new one,
+      so a stream of new watches never puts the looks off, nor keeps the notes, for longer. */
   const watchStarting = (dir: string): void => {
+    const now = performance.now();
+    if (gap && now - gap.openedAt >= GAP_MAX_MS) {
+      clearLooks();
+      lookAgain(true);
+    }
     if (!gap) {
-      gap = { before: new Map(), handled: new Map() };
+      gap = { openedAt: now, finalAt: now + START_CHECKS_MS[1], before: new Map(), handled: new Map() };
       for (const d of handlers.keys()) if (watchers.has(d)) gap.before.set(d, entriesOf(d));
+      firstLook = later(START_CHECKS_MS[0], () => {
+        firstLook = null;
+        lookAgain(false);
+      });
+      finalLook = later(START_CHECKS_MS[1], () => {
+        finalLook = null;
+        lookAgain(true);
+      });
     }
     if (!gap.before.has(dir)) gap.before.set(dir, entriesOf(dir));
-    for (const t of gapTimers) clearTimeout(t);
-    gapTimers.clear();
-    START_CHECKS_MS.forEach((ms, i) => {
-      const t = setTimeout(() => {
-        gapTimers.delete(t);
-        lookAgain(i === START_CHECKS_MS.length - 1);
-      }, ms);
-      t.unref?.();
-      gapTimers.add(t);
-    });
+    if (gap.finalAt < now + START_CHECKS_MS[0]) {
+      gap.finalAt = now + START_CHECKS_MS[0];
+      if (finalLook) clearTimeout(finalLook);
+      finalLook = later(START_CHECKS_MS[0], () => {
+        finalLook = null;
+        lookAgain(true);
+      });
+    }
   };
   const add = (dir: string, on: (name: string | Buffer | null) => void): void => {
     if (watchers.has(dir)) return;
@@ -470,8 +499,7 @@ export function watchFeedInputs(changed: () => void, opts: FeedWatchOptions = {}
     clearInterval(resync);
     if (liveTimer) clearTimeout(liveTimer);
     if (syncTimer) clearTimeout(syncTimer);
-    for (const t of gapTimers) clearTimeout(t);
-    gapTimers.clear();
+    clearLooks();
     gap = null;
     handlers.clear();
     for (const w of watchers.values()) w.close();

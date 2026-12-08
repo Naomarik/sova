@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, test } from "node:test";
 import { sessionsChanged } from "./list-generation";
-import { watchFeedInputs } from "./session-feed-watch";
+import { GAP_MAX_MS, START_CHECKS_MS, watchFeedInputs } from "./session-feed-watch";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const dirs: string[] = [];
@@ -267,6 +267,42 @@ describe("watchFeedInputs with a scope (§app.session-list/live-watch-scope)", (
       writeFileSync(late, "{}\n"); // to an old watch's folder, never reported
       assert.ok(await until(() => heard.includes(late), 1_000), "found by the look after the new watch started");
       assert.equal(heard.filter((p) => p === a).length, 1, "what was handled before isn't again");
+    } finally {
+      stop();
+    }
+  });
+
+  test("watches starting all the time never put the look off past GAP_MAX_MS", async () => {
+    const f = fixture();
+    const heard: (string | null)[] = [];
+    const reports = new Map<string, (event: string, name: string) => void>();
+    const stop = watchFeedInputs(() => {}, {
+      sessionsDir: f.sessionsDir,
+      liveDir: f.liveDir,
+      roots: () => [f.extra],
+      liveSignature: () => "same",
+      files: (p) => heard.push(p),
+      startGap: true,
+      watch: ((dir: string, _o: unknown, cb: (event: string, name: string) => void) => {
+        reports.set(dir, cb);
+        return Object.assign(new EventEmitter(), { close: () => reports.delete(dir) }) as unknown as FSWatcher;
+      }) as typeof watch,
+    });
+    try {
+      const late = join(f.extra, "late.jsonl");
+      const t0 = Date.now();
+      let k = 0;
+      // A new folder every 50 ms: a sync (so new watches) every 200 ms, faster than START_CHECKS_MS[0]; the
+      // write comes after the first look, so only a last look can find it.
+      while (!heard.includes(late) && Date.now() - t0 < GAP_MAX_MS + 2_000) {
+        mkdirSync(join(f.sessionsDir, `--n${++k}--`));
+        reports.get(f.sessionsDir)!("rename", `--n${k}--`);
+        if (k === 12) writeFileSync(late, "{}\n"); // never reported
+        await sleep(50);
+      }
+      assert.ok(heard.includes(late), "found while watches kept starting");
+      assert.ok(Date.now() - t0 <= GAP_MAX_MS + 1_000, `found by ${Date.now() - t0} ms, within GAP_MAX_MS of the first watch`);
+      assert.ok(Date.now() - t0 >= START_CHECKS_MS[1], "not before watches kept starting for a while");
     } finally {
       stop();
     }

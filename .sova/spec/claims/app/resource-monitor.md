@@ -263,7 +263,11 @@ button, focus returning to the opener. Under 768px the same markup is a sheet wi
 - **The event loop never waits long:** `stat`, `statm` and `status` reads are synchronous into one reused
   buffer, in batches of 48 that yield between them. Reads that can hang on a stuck process (argv,
   environment, `cwd`) are asynchronous. The event-loop delay is sampled at 200 ms resolution: by the runtime's histogram where it measures
-  whole timer intervals, else by a timer-drift sampler (§app.server-runtime/quirks).
+  whole timer intervals, else by a timer-drift sampler (§app.server-runtime/quirks). Which one is
+  decided once, at start: a 10 ms histogram's first 20 samples, waited for up to 10 s, measure whole
+  intervals only if the quickest of them is at least half the interval, so a busy machine at start
+  can't pass a histogram that measures only lateness, which would read every delay under 200 ms as
+  0. Until it answers, and where it has no answer by then, the drift sampler is used.
 - **The stall recorder runs under this budget too** (§app.resource-monitor/stall-recorder). On the
   main thread it costs a beat a second and a JS sampler at 10 Hz, emptied every 30 s; its log and
   `/proc` reads are on a thread of its own, but for the one `exit` line, and it reads no `smaps` or

@@ -58,13 +58,15 @@ default. The agent dir is `$PI_CODING_AGENT_DIR` when set (a leading `~` expande
   run and named ("removed <link> (mode is no pi extension in this version)", the other copy's
   saying it links to another Sova copy); anything else there is left as it is. The same holds for
   `state-file` (`pi-config/extensions/state-file/`, the atomic-save module the extensions import as
-  a sibling, §app.server-runtime/state-files): never linked, and a link of ours to it is removed and
-  named ("removed <link> (state-file is no pi extension in this version)").
+  a sibling, §app.server-runtime/state-files) and `process-facts`
+  (`pi-config/extensions/process-facts/`, the module the server and the Claude Code extension read
+  running processes' facts through): never linked, and a link of ours to one is removed and named
+  ("removed <link> (state-file is no pi extension in this version)", and the same for process-facts).
   `pi-config/install.sh` links no `mode` either: its full run and `--links` remove a `mode` link
   into its own folder, and `--check` changes nothing and fails on one ("stale link, mode is not an
-  extension: <link>"). It links no `state-file` either: its link into its own folder is removed
-  the same way ("removed <link> (state-file is not an extension)") and
-  `--check` fails on one ("stale link, state-file is not an extension: <link>"). A hermetic test
+  extension: <link>"). It links no `state-file` or `process-facts` either: its link into its own
+  folder is removed the same way ("removed <link> (state-file is not an extension)", and the same for
+  process-facts) and `--check` fails on one ("stale link, state-file is not an extension: <link>"). A hermetic test
   server's agent dir links only what pi would load, so it has
   no `mode` link, and one left from before is removed as stale.
 - **No `/extensions`.** Sova ships no extension-toggle extension (the old `/extensions` command):

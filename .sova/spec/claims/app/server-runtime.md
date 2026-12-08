@@ -176,6 +176,15 @@ The suite has two tiers, told apart by file name alone, so a file's tier can't d
   `server/index.ts`. `pnpm test` runs this tier; it is the everyday run. Each unit file starts
   with `SOVA_PROJECT_NO_SYSTEMD=1` unless the environment already sets it, so a project engine it
   builds takes the detached driver without probing systemd; integration files keep the real probe.
+  Likewise each unit file starts with `SOVA_PROCESS_FACTS=in-process`: where `/proc` can't be read
+  (macOS), what Sova reads about processes (a start time, memory, session, program name, environment,
+  which process holds a port) comes from the file's own process for itself and is unknown for every
+  other process, so no `ps` or `lsof` runs and a unit file passes or fails the same on a Mac as on
+  Linux, which keeps reading `/proc`. Every such read goes through one module
+  (`pi-config/extensions/process-facts/process-facts.ts`); `scripts/process-probes.test.ts` fails, on
+  either system, when another place in Sova's code starts a macOS system tool (`ps`, `lsof`, `pmset`,
+  `sysctl`, `launchctl`, …) without being listed with the stand-in its unit tests use. The mesh route
+  tests' app reads a blank stand-in computer, so no unit file reads the host's battery or model.
 - **The integration tier** is `*.integration.test.ts`, a sibling beside the unit file it splits
   from: real processes, ports, the whole server, and time measured. `pnpm test:int` runs it, at a
   quarter of the cores (`TEST_INT_JOBS=<n>` sets the width; the unit tier's is `TEST_BUN_JOBS`),
@@ -441,6 +450,11 @@ merge queue:
 - `XDG_RUNTIME_DIR`, to integration files only;
 - a `PATH` the runner builds: the stand-in `claude` and `agy`, Node's own folder, the tools `mise` pins, then
   the system folders (on macOS, Homebrew's first).
+
+Each test file's throwaway root, which is its `TMPDIR` and holds its `HOME`, is spelled with its links
+resolved on macOS (`/private/tmp/…`, `/private/var/…`; `/tmp` and `/var` are links there), as Linux's
+already is, so a path a test made and the one Sova resolved are spelled alike (`scripts/test-temp-root.mjs`).
+A test of how Sova treats a linked folder makes one itself.
 
 No name that reads as a credential (a token, secret, key, password or login) is ever passed.
 Everything else the caller carries is held back: a chat process's variables, credentials such as

@@ -340,7 +340,10 @@ Sova's own extensions load from the chat's copy: every extension Sova ships (eac
 other copy of Sova (an older install, a developer checkout), or no link at all. One with no link
 loads among the agent dir's own extensions where its name sorts, as a link of that name would,
 unless the agent dir's settings turn it off, by pi's own rule for a link of that name, or the project has its own extension of that
-name. So a chat, its
+name. The agent dir's own extensions load in the order of their names in its `extensions/` folder, on
+every disk: pi finds them in the order the disk lists the folder, which most disks (macOS's, Linux's
+ext4) don't keep by name, so the same extensions loaded in a different order from one computer to
+another; the entries of one folder keep their own order. So a chat, its
 workers and the start-up warm-up never run another Sova's code because of a leftover link, and the
 pi terminal, which follows the links, is not changed by it. An extension switched off in the agent
 dir's settings (its `settings.json` `extensions` patterns, as `pi config` writes them) stays off,

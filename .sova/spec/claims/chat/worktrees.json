@@ -839,6 +839,9 @@
       "server/worktree-retire-notes.ts",
       "server/worktree-retire-summary.test.ts",
       "server/worktree-retire-safety.integration.test.ts",
+      "server/worktree-retire-safety-2.integration.test.ts",
+      "server/worktree-retire-safety-3.integration.test.ts",
+      "server/worktree-retire-safety.integration.fixture.ts",
       "server/worktree-retire-chat.integration.test.ts",
       "server/worktree-retire-deps.integration.fixture.ts",
       "server/worktree-retire-kill.integration.fixture.ts",
@@ -851,9 +854,14 @@
       "src/components/RetirementLists.tsx",
       "server/worktree-retire-branches.test.ts",
       "server/worktree-retire-oracle.test.ts",
+      "server/worktree-retire-oracle-stops.test.ts",
+      "server/worktree-retire-oracle-stops-2.test.ts",
+      "server/tests/worktree-retire-oracle.fixture.ts",
       "server/cleanup-switch.ts",
       "server/cleanup-switch.test.ts",
-      "server/index.ts"
+      "server/index.ts",
+      "server/worktree-cleanup.ts",
+      "server/worktree-cleanup.integration.test.ts"
     ]
   },
   "§chat.worktrees/sandbox": {

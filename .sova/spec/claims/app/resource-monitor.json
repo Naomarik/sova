@@ -95,8 +95,9 @@
       "server/stall-recorder-worker.ts"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-10-14T08:11Z"
+      "by": "user (al_1 go-ahead)",
+      "at": "2026-12-08T13:01Z",
+      "source": "pi-session:01a25398-31f1-70e4-8deb-c5e70f5827f9#bdf485a6"
     }
   },
   "§app.resource-monitor/platform-fallback": {

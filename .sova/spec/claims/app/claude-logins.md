@@ -641,8 +641,10 @@ without `$CLAUDE_CONFIG_DIR`, and `Claude Code-credentials-<h>` for a directory 
 `$CLAUDE_CONFIG_DIR` (an added login's `claude-accounts/<id>/`, or `default`'s own
 `$CLAUDE_CONFIG_DIR`), `<h>` being the first 8 hex digits of the SHA-256 of that exact path. So when
 this host is macOS, `HOME` is the user's own home (a test's throwaway home never reaches the
-user's keychain), `$CLAUDE_SECURESTORAGE_CONFIG_DIR` is unset (it renames every item), and a
-login's directory holds no `.credentials.json`, Sova reads that login's item instead, for every
+user's keychain: the user's own home is the one the system's user database records, learned
+without running a program and never from `HOME` itself, on Node and Bun alike),
+`$CLAUDE_SECURESTORAGE_CONFIG_DIR` is unset (it renames every item), and a login's directory holds
+no `.credentials.json`, Sova reads that login's item instead, for every
 login on this device, `default` and added ones alike:
 
 - **Whether it is signed in** — Accounts → Claude's **Not signed in**, the check that finishes

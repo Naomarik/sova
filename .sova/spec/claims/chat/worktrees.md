@@ -1624,7 +1624,10 @@ is removed:
 - no process is running in it: no live process's working directory or open file is inside it, this
   server's own direct git children aside (a git with any other parent counts), no live
   record under its own `.agent/sessions/live` names a process still alive, and a process list that
-  can't be read counts against it;
+  can't be read counts against it. The same holds are read on both systems: on Linux each process's
+  folder and open files from `/proc`; on macOS one `lsof` of this user's processes asking for the same
+  (each one's folder and open files, never the program file it runs or the libraries it loads, which
+  `/proc` doesn't list as open files either), with no check of each file on disk;
 - it isn't locked, it has no uncommitted change or untracked file (a skip-worktree or assume-unchanged
   file counts, so a sparse-checkout worktree holds until someone clears it), and no other registered
   worktree, nor the main checkout, is inside its folder;

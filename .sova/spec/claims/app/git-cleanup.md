@@ -76,9 +76,13 @@ scheduled maintenance of projects. Not here: how the sandbox adds that config to
   `gc.pid` (or a multi-pack-index or commit-graph lock) behind, and every later run then skips
   with "lock file exists" and still exits 0. At each sweep, for each repository it holds, Sova
   removes any of those four locks older than 1 hour, but only when it can tell no git process is
-  working in that repository (on Linux, from `/proc`: no git process whose working folder or
-  `GIT_DIR` is in the repository, its git folder or one of its worktrees). When it can't tell (no
-  `/proc`, a git process it can't read), it removes nothing. Each removal is logged. It never
+  working in that repository: no git process whose working folder or `GIT_DIR` (or `GIT_COMMON_DIR`,
+  `GIT_WORK_TREE`) is in the repository, its git folder or one of its worktrees. On Linux it reads
+  them from `/proc`; on macOS from the process table (`ps`), one `lsof` scoped to the git processes
+  for their working folders, and `ps -E` for their git variables. When it can't tell (no process
+  table, a git process of another user's or one it can't read, an environment macOS doesn't show,
+  as for Apple's own `/usr/bin/git`, or a git variable naming a place that isn't there), it removes
+  nothing. Each removal is logged. It never
   touches `index.lock` or a ref's lock: the merge queue clears a leftover one in its own merge copy,
   by its own rules (§app.merge-queue/leftover-lock).
 - **Off.** `SOVA_GIT_MAINTENANCE=off` turns all of it off. The hermetic dev server and the test

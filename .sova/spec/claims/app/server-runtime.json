@@ -303,7 +303,9 @@
       "scripts/test-env.mjs",
       "scripts/run-tests.mjs",
       "server/test-cache-guard.test.ts",
-      "agents/testing/overview.md"
+      "agents/testing/overview.md",
+      "scripts/test-temp-root.mjs",
+      "scripts/test-temp-root.test.ts"
     ],
     "requires": [
       "§app.server-runtime/test-tiers"
@@ -393,7 +395,11 @@
       "scripts/run-tests-picked-groups.integration.test.ts",
       "scripts/runner-copy.test.helper.ts",
       "scripts/fake-agy.mjs",
-      "server/antigravity/launch.integration.test.ts"
+      "server/antigravity/launch.integration.test.ts",
+      "pi-config/extensions/process-facts/process-facts.ts",
+      "pi-config/extensions/process-facts/process-facts.test.ts",
+      "scripts/process-probes.test.ts",
+      "server/mesh/app-test-fixtures.ts"
     ],
     "requires": [
       "§app.server-runtime/choice",

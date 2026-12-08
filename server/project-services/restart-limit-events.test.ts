@@ -29,8 +29,12 @@ const systemd = new FakeSystemd(() => host.clock.now());
 const events = new SimUnitWatch(systemd, host.clock);
 /** When each of the watch's looks read its state root's loaded units (`systemctl list-units`, once a look). */
 const lookTimes: number[] = [];
+/** How the state read (`systemctl show`) fails now, if it does: it answers an error, or the call itself throws. */
+let showFails: "answers" | "throws" | null = null;
 const exec: Exec = (file, args, opts) => {
   if (file === "systemctl" && args[1] === "list-units") lookTimes.push(host.clock.now());
+  if (file === "systemctl" && args[1] === "show" && showFails === "answers") return Promise.resolve({ code: 1, stdout: "", stderr: "Failed to connect to bus" });
+  if (file === "systemctl" && args[1] === "show" && showFails === "throws") return Promise.reject(new Error("spawn systemctl EAGAIN"));
   return systemd.exec(file, args, opts);
 };
 const newEngine = (watched = true) => new ProjectEngine(host.deps({ driver: new SystemdDriver(exec), ...(watched ? { unitWatch: events.factory } : {}) }));
@@ -73,6 +77,7 @@ afterEach(() => {
   engine = null;
   events.armed = true;
   events.covers = () => true;
+  showFails = null;
 });
 
 /** A server start's watch over a web service up for good, past its start's busy looks. */
@@ -111,6 +116,26 @@ test("a service that runs on for an hour, then fails at each start: its first en
   assert.equal(lookTimes[before], failedAt + UNIT_LOOK_DELAY_MS);
   // Given up and stopped: quiet again.
   assert.equal(await looksOver(10 * MIN), 0);
+});
+
+test("a look that can't read its units' state, events armed: the watch looks on the tick until it can, then is quiet", async () => {
+  for (const how of ["answers", "throws"] as const) {
+    await settled();
+    const { warn, error } = console;
+    console.warn = console.error = () => {};
+    try {
+      showFails = how;
+      events.rearm(); // an event: a look, which fails to read
+      assert.equal(await looksOver(MIN), MIN / LIMIT_TICK_MS, `show ${how}: a look every tick, none waits for an event`);
+      showFails = null;
+      assert.equal(await looksOver(LIMIT_TICK_MS), 1, `show ${how}: the next tick reads again`);
+      assert.equal(await looksOver(10 * MIN), 0, `show ${how}: then quiet`);
+    } finally {
+      console.warn = warn;
+      console.error = error;
+      engine!.stopLimitWatch();
+    }
+  }
 });
 
 test("the events lost: the watch looks every 10 s until they are back, says so once each way, then is quiet again", async () => {

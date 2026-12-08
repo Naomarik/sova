@@ -647,9 +647,9 @@ export async function worktreeOwnerOf(worktree: string): Promise<Owner | null> {
 }
 async function ownersNow(): Promise<WorktreeOwners> {
   if (!owners) {
-    const [{ listSessions }, { trackedWorktrees }] = await Promise.all([import("../sessions-index"), import("../merge-readiness")]);
+    const [{ listSessions, lastListedSessions }, { trackedWorktrees }] = await Promise.all([import("../sessions-index"), import("../merge-readiness")]);
     const { createdByChats } = await import("../worktree-cleanup");
-    owners = new WorktreeOwners({ sessions: () => listSessions(), tracked: trackedWorktrees, canonical, createdBy: createdByChats });
+    owners = new WorktreeOwners({ sessions: () => listSessions(), listedNow: lastListedSessions, tracked: trackedWorktrees, canonical, createdBy: createdByChats });
   }
   return owners;
 }

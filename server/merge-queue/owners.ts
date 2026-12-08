@@ -27,6 +27,9 @@ export interface Owner {
 
 export interface OwnerDeps {
   sessions: () => Promise<readonly SessionSummary[]>;
+  /** The newest listing's rows with no build (sessions-index.ts lastListedSessions); null or absent: none yet, so
+      queueMadeNow asks `sessions`. Which chats are the queue's own changes only when one starts, and a start lists. */
+  listedNow?: () => readonly SessionSummary[] | null;
   tracked: () => { version: number; each(): Iterable<[string, readonly TrackedWorktree[]]> };
   /** A path's canonical form (symlinks resolved), as tracked paths are recorded. */
   canonical: (path: string) => string;
@@ -86,7 +89,8 @@ export class WorktreeOwners {
   /** The answer to queueMade for any number of worktrees, from one look: a list asks this once, then each row. The set
       is built again only when a queue chat's file, the queue chats or the index changed; else the remembered one. */
   async queueMadeNow(): Promise<(worktree: string) => boolean> {
-    const sessions = await this.deps.sessions();
+    // The queue's own chats, from the last listing when there is one: no list is built for this (idle CPU a8).
+    const sessions = this.deps.listedNow?.() ?? (await this.deps.sessions());
     const queue = sessions.filter((s) => s.queueChat).map((s) => s.path);
     const byTree = this.byTree();
     const files = this.deps.createdBy ? await this.deps.createdBy(queue).catch(() => null) : null;

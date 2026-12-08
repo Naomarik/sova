@@ -130,6 +130,28 @@ describe("a worktree one of the merge queue's own chats made", () => {
     // And it owns no branch, as before: the scratch copy reads as no one's.
     assert.equal(await owners.ownerOf(OLD), null);
   });
+
+  test("queueMadeNow reads the last listing when there is one: no list is built for it (idle CPU a8); before any, it lists", async () => {
+    const OLD = "/w/.worktrees/proj-resolve-mq_2";
+    const trees: [string, TrackedWorktree[]][] = [["/s/T.jsonl", [{ path: OLD, status: "active", how: "created" } as TrackedWorktree]]];
+    let builds = 0;
+    let listed: SessionSummary[] | null = null;
+    const owners = new WorktreeOwners({
+      sessions: async () => (builds++, [row("T", "/w/proj", 5, { queueChat: { role: "thread" } })]),
+      listedNow: () => listed,
+      tracked: () => ({ version: 1, each: () => trees }),
+      canonical: (p) => p,
+    });
+    assert.equal((await owners.queueMadeNow())(OLD), true);
+    assert.equal(builds, 1, "no listing yet: one list");
+    listed = [row("T", "/w/proj", 5, { queueChat: { role: "thread" } })];
+    for (let i = 0; i < 10; i++) assert.equal((await owners.queueMadeNow())(OLD), true);
+    assert.equal(builds, 1, "a listing there: no list built, however often asked");
+    // A listing where that chat is no longer the queue's: the answer follows it.
+    listed = [row("T", "/w/proj", 5)];
+    assert.equal((await owners.queueMadeNow())(OLD), false);
+    assert.equal(builds, 1);
+  });
 });
 
 describe("a merge thread's own old branch, as the live server sees it", () => {

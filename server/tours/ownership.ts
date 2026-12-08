@@ -7,7 +7,7 @@ import type { HHeader } from "../../shared/harness";
 import { lineHeader } from "../harness/pi/reader";
 import { indexedSessionPaths, idOf } from "../sessions-index";
 import { extraSessionRoots, resolveSessionPath, SESSIONS_DIR } from "../paths";
-import { homeSessionsDir, listHomeIds } from "../chat-homes/root";
+import { homeSessionsDir, homesRoot, listHomeIds } from "../chat-homes/root";
 import { stateRoot } from "../state-root";
 import { isTourSession } from "./store";
 import { isTourSessionDeleted } from "./deleted";
@@ -27,6 +27,8 @@ export interface TourOwnerScanOptions {
   readDirectory?(path: string): Promise<readonly TourOwnerDirectoryEntry[]>;
 }
 const ownerFiles = new Map<string, string>();
+/** A recorded owner file's header id by its stat stamp, so an unchanged file's header is read once. */
+const ownerHeaderIds = new Map<string, { stamp: string; id: string }>();
 export interface KnownTourOwner { v: 1; sessionId: string; file: string; parentRoot: string; scopeRoot: TourOwnerRoot }
 export type KnownTourOwnerRead = { status: "known"; owner: KnownTourOwner } | { status: "absent" | "unknown" };
 const ownerRecordPath = (root: string, id: string) => { if (!isTourSession(id)) throw new Error("Invalid tour owner scope."); return join(root, "tour-owners", `${digest(id)}.json`); };
@@ -71,14 +73,20 @@ export async function knownTourOwnerState(owner: KnownTourOwner, roots: readonly
   try {
     containedPath(owner.scopeRoot.path, owner.parentRoot);
     if (!(await lstat(owner.parentRoot)).isDirectory()) return "unknown";
-    try { if (!(await lstat(owner.file)).isFile()) return "unknown"; }
+    let stat: Awaited<ReturnType<typeof lstat>>;
+    try { stat = await lstat(owner.file); if (!stat.isFile()) return "unknown"; }
     catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "ENOENT") return "unknown";
       await readdir(owner.parentRoot); // A folder that can't be listed never proves the file is gone.
       return "missing";
     }
     containedPath(owner.scopeRoot.path, owner.file);
-    return (await tourOwnerHeader(owner.file))?.id === owner.sessionId ? "present" : "unknown";
+    // The header is read again only when the file's identity, size or times moved (ctime can't be set back by hand).
+    const stamp = `${stat.dev}:${stat.ino}:${stat.size}:${stat.mtimeMs}:${stat.ctimeMs}`, seen = ownerHeaderIds.get(owner.file);
+    const id = seen?.stamp === stamp ? seen.id : (await tourOwnerHeader(owner.file))?.id;
+    ownerHeaderIds.delete(owner.file);
+    if (id) { ownerHeaderIds.set(owner.file, { stamp, id }); if (ownerHeaderIds.size > 2000) { const oldest = ownerHeaderIds.keys().next().value; if (oldest) ownerHeaderIds.delete(oldest); } }
+    return id === owner.sessionId ? "present" : "unknown";
   } catch { return "unknown"; }
 }
 export function tourOwnerIndexesKnown(root = stateRoot()): boolean {
@@ -112,6 +120,16 @@ export function knownTourOwnerSessions(root = stateRoot()): { sessions: string[]
     `sessions/` is a flat root of its own (§app.chat-homes/new-chats); no homes adds none. */
 export function captureTourOwnerRoots(roots: readonly TourOwnerRoot[] = [{ path: SESSIONS_DIR, flat: false }, ...extraSessionRoots().map(path => ({ path, flat: true })), ...listHomeIds().map(id => ({ path: homeSessionsDir(id), flat: true }))]): readonly TourOwnerRoot[] {
   return Object.freeze(roots.map(root => Object.freeze({ path: root.path, flat: root.flat })));
+}
+/** Which of the visible folders a full scan would list, and whether each is there now; chat homes are left
+    out (each new chat adds one, and a chat's tours never move into another chat's home). A change here can
+    settle what an earlier scan could not. */
+export function tourOwnerRootsStamp(roots: readonly TourOwnerRoot[]): string {
+  let homes: string | undefined; try { homes = homesRoot() + sep; } catch { /* No homes root: every root counts. */ }
+  return JSON.stringify(roots.filter(root => !homes || !root.path.startsWith(homes)).map(root => {
+    try { return `${root.path}:${root.flat}:${lstatSync(root.path).isDirectory() ? "dir" : "other"}`; }
+    catch (error) { return `${root.path}:${root.flat}:${(error as NodeJS.ErrnoException).code ?? "error"}`; }
+  }));
 }
 /** Unlike sidebar listing, includes zero-input chats; uncertainty must never authorize cleanup. */
 export async function scanTourOwnerFiles(roots: readonly TourOwnerRoot[] = captureTourOwnerRoots(), options: TourOwnerScanOptions = {}): Promise<TourOwnerScan> {

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
+import { appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { tourEditionAssetsFixture, tourEditionFixture } from "../../shared/tour-fixtures";
@@ -15,6 +15,7 @@ import { extraSessionRoots, setExtraSessionRoots, SESSIONS_DIR } from "../paths"
 import { digest } from "./assets";
 import { randomUUID } from "node:crypto";
 import { stateRoot } from "../state-root";
+import { idleCounters } from "../idle-readout";
 
 const at = "2026-01-02T03:04:05.000Z";
 function setup() {
@@ -384,4 +385,36 @@ test("a recorded owner file is read without listing its folder; only an absence 
     chmodSync(f.sessions, 0o700);
     assert.equal(await knownTourOwnerState(owner.owner, f.options.sessionRoots), "missing", "positive control: a listable folder does");
   } finally { if (existsSync(f.sessions)) chmodSync(f.sessions, 0o700); f.close(); }
+});
+test("an unchanged recorded owner file has its header read once; a change to the file reads it again", async () => {
+  const f = setup(); try {
+    const roots = [{ path: f.sessions, flat: true }];
+    for (const id of ["read-a", "read-b"]) { f.publish(id); f.header(id); assert.equal(await rememberTourOwner(id, join(f.sessions, `fixture_${id}.jsonl`), { root: f.state, sessionRoots: roots }), true); }
+    const headers = () => idleCounters().reads["tour owner headers"]?.count ?? 0;
+    let clock = Date.parse(at);
+    const control = startTourSweep({ ...f.options, now: () => clock, schedule: () => () => {}, cleanup: async () => { assert.fail("nothing is cleaned"); } });
+    await control.first; const start = headers();
+    for (let pass = 0; pass < 3; pass++) { clock += 60_000; assert.equal((await control.run()).unknown, 0); }
+    assert.equal(headers() - start, 0, "three passes over two unchanged files read no header");
+    appendFileSync(join(f.sessions, "fixture_read-a.jsonl"), JSON.stringify({ type: "message" }) + "\n");
+    clock += 60_000; await control.run();
+    assert.equal(headers() - start, 1, "the file that grew is read again, the other is not");
+    writeFileSync(join(f.sessions, "fixture_read-b.jsonl"), JSON.stringify({ type: "session", version: 3, id: "someone-else", timestamp: at, cwd: f.root }) + "\n");
+    clock += 60_000; assert.equal((await control.run()).unknown, 1, "a header rewritten in place is read and no longer proves the owner");
+    await control.stop();
+  } finally { f.close(); }
+});
+test("a settled chat is searched again when a session folder appears or comes back", async () => {
+  const f = setup(); try {
+    const missing = join(f.root, "project-sessions"), roots = [{ path: f.sessions, flat: true }, { path: missing, flat: true }];
+    f.publish("waits"); await f.knownAbsent("waits");
+    let clock = Date.parse(at), removed = 0; const scans = () => tourSweepCounters().fullScans, start = scans();
+    const control = startTourSweep({ ...f.options, sessionRoots: roots, now: () => clock, schedule: () => () => {}, orphaned: () => {}, removedAbsent: () => {}, cleanup: async id => { removed++; await f.cleanup(id); } });
+    await control.first; clock += 60_000; await control.run();
+    assert.equal(scans() - start, 1, "a missing folder leaves the scan incomplete: settled after one");
+    mkdirSync(missing);
+    clock += 60_000; await control.run(); assert.equal(removed, 0, "the folder is back: searched again, a first sighting");
+    clock += 60_000; await control.run(); assert.equal(removed, 1, "confirmed a minute later, as before the ledger");
+    await control.stop();
+  } finally { f.close(); }
 });

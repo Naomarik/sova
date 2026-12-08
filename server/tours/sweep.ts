@@ -7,7 +7,7 @@ import { isTourSession } from "./store";
 import { TourShares } from "./shares";
 import { TourJobStore } from "./job";
 import { tourSessionDeletionStatus } from "./deleted";
-import { captureTourOwnerRoots, knownTourOwnerSessions, knownTourOwnerState, readKnownTourOwner, rememberTourOwner, scanTourOwnerFiles, tourOwnerHeader, tourOwnerIndexesKnown, type TourOwnerRoot } from "./ownership";
+import { captureTourOwnerRoots, knownTourOwnerSessions, knownTourOwnerState, readKnownTourOwner, rememberTourOwner, scanTourOwnerFiles, tourOwnerHeader, tourOwnerIndexesKnown, tourOwnerRootsStamp, type TourOwnerRoot } from "./ownership";
 import { noteTimerWork } from "../idle-readout";
 
 export type TourOwnerState = "present" | "missing" | "unknown";
@@ -34,11 +34,12 @@ export interface TourSweepOptions {
       Without one (direct calls) every pass scans, as before. */
   scans?: TourScanLedger;
   /** Told, with nothing else, once for each chat whose tours a full scan could neither match nor confirm
-      deleted: they are kept, and that chat is not searched for again while its recorded state holds. */
+      deleted: they are kept, and that chat is not searched for again while its recorded state and the
+      session folders hold. */
   orphaned?(): void;
 }
 export interface TourAbsenceLedger { seen: Map<string, { at: number; roots: string }>; minMs: number }
-/** Per chat: the cheap reading (owner record and recorded file) a full scan ran under, and what it settled. A
+/** Per chat: the cheap reading (owner record, recorded file, and which non-home folders are visible) a full scan ran under, and what it settled. A
     scan that proved absence is never kept: absence is always confirmed by a fresh one. */
 export interface TourScanLedger { settled: Map<string, { reading: string; state: TourOwnerState }> }
 /** Counts for the idle read-out: passes run, full scans of every transcript, headers read by them. */
@@ -46,7 +47,7 @@ const tourSweepCounts = { passes: 0, fullScans: 0, headersRead: 0 };
 export const tourSweepCounters = (): Readonly<typeof tourSweepCounts> => ({ ...tourSweepCounts });
 const warning = () => console.error("[tours] Deleted-chat cleanup is still pending; it will be retried.");
 const removedAbsent = () => console.warn("[tours] Removed the recorded tours of a chat that is no longer in Sova's session folders.");
-const orphaned = () => console.warn("[tours] Kept the tours of a chat Sova can neither find nor confirm deleted; it won't search all chats for it again unless its recorded chat file changes or Sova restarts.");
+const orphaned = () => console.warn("[tours] Kept the tours of a chat Sova can neither find nor confirm deleted; it won't search all chats for it again unless its recorded chat file or Sova's session folders change, or Sova restarts.");
 async function candidates(root: string): Promise<{ sessions: string[]; failed: boolean }> {
   const sessions = new Set<string>(); let failed = false;
   for (const name of ["tours", "tour-private"]) {
@@ -76,12 +77,13 @@ async function cheapReading(id: string, roots: readonly TourOwnerRoot[], root: s
 export async function tourOwnerStates(sessions: readonly string[], suppliedRoots?: readonly TourOwnerRoot[], root = stateRoot(), scanOwners: typeof scanTourOwnerFiles = scanTourOwnerFiles, scans?: TourScanLedger): Promise<ReadonlyMap<string, TourOwnerState>> {
   const roots = suppliedRoots ?? captureTourOwnerRoots(), found = new Map<string, TourOwnerState>();
   const rest: string[] = [], readings = new Map<string, string>();
+  let rootsStamp: string | undefined;
   for (const id of new Set(sessions)) {
     const cheap = await cheapReading(id, roots, root);
     if (cheap.present) { scans?.settled.delete(id); found.set(id, "present"); continue; }
-    const settled = scans?.settled.get(id);
-    if (settled?.reading === cheap.reading) { found.set(id, settled.state); continue; }
-    rest.push(id); readings.set(id, cheap.reading);
+    const reading = `${cheap.reading}|${rootsStamp ??= tourOwnerRootsStamp(roots)}`, settled = scans?.settled.get(id);
+    if (settled?.reading === reading) { found.set(id, settled.state); continue; }
+    rest.push(id); readings.set(id, reading);
   }
   if (!rest.length) return found;
   const scan = await scanOwners(roots), wanted = new Set(rest);
@@ -124,7 +126,6 @@ export async function sweepMissingTourOwners(options: TourSweepOptions = {}): Pr
   const ownerStates = (ids: readonly string[]) => options.owners?.(ids, roots) ?? tourOwnerStates(ids, roots, root, scanTourOwnerFiles, scans);
   try { if (unmarked.length) owners = await ownerStates(unmarked); }
   catch { result.failed++; }
-  if (scans) for (const [id, settled] of scans.settled) if (!alreadySettled.has(id) && settled.state === "unknown") (options.orphaned ?? orphaned)();
   const absence = options.absence, now = options.now ?? Date.now, rootsKey = JSON.stringify(roots);
   if (absence) for (const id of absence.seen.keys()) if (!sessions.includes(id)) absence.seen.delete(id);
   const cleanup = options.cleanup ?? (async (id: string) => { const { removeSessionTours } = await import("./lifecycle"); await removeSessionTours(id); });
@@ -154,6 +155,7 @@ export async function sweepMissingTourOwners(options: TourSweepOptions = {}): Pr
       if (marker !== "deleted") { absence?.seen.delete(session); (options.removedAbsent ?? removedAbsent)(); }
     } catch { absence?.seen.delete(session); result.failed++; }
   }
+  if (scans) for (const [id, settled] of scans.settled) if (!alreadySettled.has(id) && settled.state === "unknown") (options.orphaned ?? orphaned)();
   if (result.failed || result.unknown) warn();
   return result;
 }

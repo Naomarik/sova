@@ -58,3 +58,52 @@ test("projectOf: past its brief bound, an unmoved folder asks no Git; a new nest
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("projectOf: an answer Git didn't give (a timeout, a failed spawn) never stands on the stamp; Git's own 'not a repository' does", async () => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "sova-project-root-")));
+  try {
+    const main = join(root, "repo");
+    mkdirSync(main);
+    git(main, "init", "-q", "-b", "master");
+    const plain = join(root, "plain");
+    mkdirSync(plain);
+    clearProjectCache();
+    let now = 0;
+    let failNext = true;
+    let calls = 0;
+    const real = (args: string[], cwd: string) =>
+      new Promise<{ code: number; stdout: string; stderr: string }>((done) => {
+        try {
+          done({ code: 0, stdout: execFileSync("git", args, { cwd, env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }), stderr: "" });
+        } catch (err) {
+          const e = err as { status?: number; stderr?: string };
+          done({ code: e.status ?? -1, stdout: "", stderr: String(e.stderr ?? "") });
+        }
+      });
+    const flaky = (args: string[], cwd: string) => {
+      calls++;
+      if (failNext) {
+        failNext = false;
+        return Promise.resolve({ code: -1, stdout: "", stderr: "" }); // timed out
+      }
+      return real(args, cwd);
+    };
+    const of = (p: string) => projectOf(p, { now: () => now, git: flaky });
+    assert.deepEqual(await of(main), { state: "ok", root: main, name: "repo", git: false }, "the timeout's answer, for now");
+    now += 60_000;
+    const again = await of(main);
+    assert.deepEqual(again, { state: "ok", root: main, name: "repo", git: true }, "past the bound, Git is asked again: not kept on the stamp");
+    const n = calls;
+    now += 60_000;
+    await of(main);
+    assert.equal(calls, n, "Git's own answer stands on the stamp");
+    // Git's own "not a git repository" stands too (the folder sits outside every repository: the scratch dir).
+    await of(plain);
+    const m = calls;
+    now += 60_000;
+    assert.equal(((await of(plain)) as { git: boolean }).git, false);
+    assert.equal(calls, m, "a definitive 'not a repository' stands");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

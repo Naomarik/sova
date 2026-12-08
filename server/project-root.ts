@@ -22,6 +22,8 @@ export interface ProjectDeps {
   remoteOf?: (path: string) => RemoteCwd | null;
   /** The clock (tests). */
   now?: () => number;
+  /** Git (tests). */
+  git?: ProjectGit;
 }
 
 /** Answers found by asking Git (idle read-out and tests): a kept answer whose stamp stands asks nothing. */
@@ -58,17 +60,25 @@ export function clearProjectCache(): void {
   cache.clear();
 }
 
-function git(args: string[], cwd: string): Promise<{ code: number; stdout: string }> {
+export type ProjectGit = (args: string[], cwd: string) => Promise<{ code: number; stdout: string; stderr?: string }>;
+
+function git(args: string[], cwd: string): Promise<{ code: number; stdout: string; stderr: string }> {
   return new Promise((done) => {
-    execFile("git", args, { cwd, timeout: GIT_TIMEOUT_MS, maxBuffer: 64 * 1024 }, (err, stdout) => {
-      done({ code: err ? 1 : 0, stdout: String(stdout) });
+    execFile("git", args, { cwd, timeout: GIT_TIMEOUT_MS, maxBuffer: 64 * 1024 }, (err, stdout, stderr) => {
+      // A timeout, a spawn failure or a signal is not Git's answer: -1.
+      const code = !err ? 0 : typeof (err as { code?: unknown }).code === "number" ? ((err as { code: number }).code) : -1;
+      done({ code, stdout: String(stdout), stderr: String(stderr) });
     });
   });
 }
 
+/** Git's own answer: a checkout found, or "not a git repository". Anything else (a timeout, a spawn failure) may be
+    wrong, so it is never kept past TTL_MS. */
+const definitive = (r: { code: number; stderr?: string }): boolean => r.code === 0 || (r.code === 128 && /not a git repository/i.test(r.stderr ?? ""));
+
 const canonical = (p: string) => realpath(p).catch(() => resolve(p));
 
-async function find(path: string): Promise<ProjectOf> {
+async function find(path: string, run: ProjectGit = git, sure?: { definitive: boolean }): Promise<ProjectOf> {
   projectRootWork.finds++;
   try {
     if (!(await stat(path)).isDirectory()) return { state: "missing", message: `${path} is not a folder` };
@@ -77,7 +87,8 @@ async function find(path: string): Promise<ProjectOf> {
     const message = code === "ENOENT" || code === "ENOTDIR" ? `${path} doesn't exist` : `Sova can't read ${path} (${code ?? "unknown error"})`;
     return { state: "missing", message };
   }
-  const r = await git(["rev-parse", "--path-format=absolute", "--show-toplevel", "--git-common-dir"], path);
+  const r = await run(["rev-parse", "--path-format=absolute", "--show-toplevel", "--git-common-dir"], path);
+  if (sure) sure.definitive = definitive(r);
   const [top, common] = r.code === 0 ? r.stdout.split("\n").map((l) => l.trim()) : [];
   if (!top || !common) {
     const root = await canonical(path);
@@ -102,13 +113,19 @@ export function projectOf(rawCwd: string | undefined | null, deps: ProjectDeps =
   if (hit && now - hit.at < TTL_MS) return hit.value;
   // Taken before Git is asked: a move during the read is read again next time.
   const stamp = lookStamp(path);
-  if (hit && hit.stamp === stamp) {
+  if (hit && hit.stamp !== "" && hit.stamp === stamp) {
     hit.at = now;
     return hit.value;
   }
-  const value = find(path);
+  // A folder that isn't there answers without Git: definitive too.
+  const sure = { definitive: true };
+  const value = find(path, deps.git ?? git, sure);
   const entry = { at: now, stamp, value };
   cache.set(path, entry);
+  // Only Git's own answer stands on the stamp; a timeout's or a failed spawn's lives TTL_MS at most.
+  void value.then(() => {
+    if (!sure.definitive) entry.stamp = "";
+  });
   value.catch(() => cache.get(path) === entry && cache.delete(path));
   if (cache.size > 5000) cache.delete(cache.keys().next().value!);
   return value;

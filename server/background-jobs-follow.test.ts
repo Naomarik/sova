@@ -10,6 +10,7 @@ import { describe, it } from "node:test";
 import { JOB_TIME_LIMIT_MS, readSessionJobs, writeJob, type JobRecord } from "../pi-config/extensions/subagents/job-store.ts";
 import { readWakeRecords } from "../pi-config/extensions/subagents/wake-store.ts";
 import { JOB_SAFETY_MS, JobKeeper, realWatch, stopJob, type WatchFn } from "./background-jobs";
+import { idleCounters } from "./idle-readout";
 import { scratchRoot } from "./test-scratch";
 
 const job = (o: Partial<JobRecord> = {}): JobRecord => ({ v: 1, id: "j1", sessionId: "S", path: "/s.jsonl", kind: "kept", command: "make lab > lab.log &", cwd: "/w", unit: "u.scope", driver: "systemd", startedAt: Date.now(), bootId: "boot-a", output: "/w/lab.log", ...o });
@@ -74,15 +75,18 @@ describe("background jobs: followed by events", () => {
     // A history of finished jobs across many chats, as a long-used store has.
     for (let c = 0; c < 20; c++) for (let i = 1; i <= 5; i++) writeJob(r.dir, job({ sessionId: `C${c}`, path: `/c${c}.jsonl`, id: `j${i}`, ended: { at: 1, how: "exited", card: "wake" } }));
     await r.keeper.start();
-    assert.deepEqual(r.keeper.stats, { storePasses: 1, recordReads: 0, sweeps: 1, stateWrites: 0 });
-    assert.deepEqual(r.keeper.following(), { jobs: 0, folders: 20, checkMs: 0 }, "every chat's folder watched; no check pending");
+    const counted = idleCounters();
+    assert.deepEqual(r.keeper.stats, { storePasses: 1, recordReads: 0, sweeps: 1, stateWrites: 0, watchFailures: 0 });
+    assert.deepEqual(r.keeper.following(), { jobs: 0, folders: 20, polled: 0, safetyMs: 0, pollMs: 0 }, "every chat's folder watched; no timer");
     // Checks asked for by hand (a Stop's) read no record and write no `.keeper`.
     for (let i = 0; i < 5; i++) await r.keeper.tick();
-    assert.deepEqual(r.keeper.stats, { storePasses: 1, recordReads: 0, sweeps: 6, stateWrites: 0 });
+    assert.deepEqual(r.keeper.stats, { storePasses: 1, recordReads: 0, sweeps: 6, stateWrites: 0, watchFailures: 0 });
     // A wake card another process marks delivered (`j1.card`) is not a record: nothing is read.
     writeFileSync(join(r.dir, "C3", "j1.card"), "sent\n");
     await new Promise((res) => setTimeout(res, 100)); // after the write that would set off a read
     assert.equal(r.keeper.stats.recordReads, 0);
+    const now = idleCounters();
+    assert.deepEqual([now.timers["jobs keeper"], now.reads["job records"]], [counted.timers["jobs keeper"], counted.reads["job records"]], "the idle read-out's counts stay flat");
     r.keeper.stop();
   });
 
@@ -95,7 +99,7 @@ describe("background jobs: followed by events", () => {
     writeJob(r.dir, job({ id: "j2", cgroup: cg }));
     await until(() => r.keeper.following().jobs === 1, "the new job followed");
     assert.deepEqual(r.changed, ["/s.jsonl"], "its chat's row moves");
-    assert.equal(r.keeper.following().checkMs, JOB_SAFETY_MS, "its end is an event: only the slow safety check besides");
+    assert.deepEqual([r.keeper.following().safetyMs, r.keeper.following().pollMs], [JOB_SAFETY_MS, 0], "its end is an event: only the slow safety check besides");
     const before = r.keeper.stats.sweeps;
     r.empty(cg);
     await until(() => r.ended("S", "j2") !== undefined, "the end recorded");
@@ -103,7 +107,7 @@ describe("background jobs: followed by events", () => {
     assert.deepEqual(r.items(), ["jobs:j2"], "a jobs wake item is published");
     assert.ok(r.keeper.stats.sweeps - before <= 2, "one check per end, however many events it made");
     await until(() => r.changed.length === 2, "the row told again");
-    assert.deepEqual(r.keeper.following(), { jobs: 0, folders: 1, checkMs: 0 }, "nothing left to check");
+    assert.deepEqual(r.keeper.following(), { jobs: 0, folders: 1, polled: 0, safetyMs: 0, pollMs: 0 }, "nothing left to check");
     r.keeper.stop();
   });
 
@@ -133,10 +137,10 @@ describe("background jobs: followed by events", () => {
     const r = rig();
     writeJob(r.dir, job({ cgroup: undefined }));
     await r.keeper.start();
-    assert.equal(r.keeper.following().checkMs, 60_000, "tickMs");
+    assert.equal(r.keeper.following().pollMs, 60_000, "tickMs");
     writeJob(r.dir, job({ ended: { at: Date.now(), how: "stopped", card: "note" } }));
     await until(() => r.keeper.following().jobs === 0, "its end, written elsewhere, heard");
-    assert.equal(r.keeper.following().checkMs, 0);
+    assert.deepEqual([r.keeper.following().safetyMs, r.keeper.following().pollMs], [0, 0]);
     r.keeper.stop();
   });
 
@@ -147,7 +151,7 @@ describe("background jobs: followed by events", () => {
     assert.equal(r.keeper.following().jobs, 1);
     rmSync(join(r.dir, "S"), { recursive: true, force: true });
     await until(() => r.keeper.following().jobs === 0 && r.keeper.following().folders === 0, "the folder forgotten");
-    assert.equal(r.keeper.following().checkMs, 0);
+    assert.deepEqual([r.keeper.following().safetyMs, r.keeper.following().pollMs], [0, 0]);
     r.keeper.stop();
   });
 
@@ -176,14 +180,80 @@ describe("background jobs: followed by events", () => {
     assert.ok(Number(readFileSync(join(s.dir, ".keeper"), "utf8")) >= t, "the stop's time");
   });
 
-  it("where the store can't be watched, each check reads it whole, as before", async () => {
-    const r = rig({ watch: () => null });
+  it("a folder whose watch can't be set is polled, it alone, until a watch is set again; its jobs are still heard", async () => {
+    const refuse = new Set<string>();
+    const watch: WatchFn = (path, on, lost) => (refuse.has(path) ? null : realWatch(path, on, lost));
+    const r = rig({ watch });
+    writeJob(r.dir, job({ sessionId: "A", path: "/a.jsonl", ended: { at: 1, how: "exited", card: "none" } }));
+    writeJob(r.dir, job({ sessionId: "B", path: "/b.jsonl", ended: { at: 1, how: "exited", card: "none" } }));
+    refuse.add(join(r.dir, "A"));
     await r.keeper.start();
-    writeJob(r.dir, job({ id: "j1", cgroup: "/gone/cg" }));
-    await r.keeper.tick();
-    assert.equal(r.ended("S", "j1")?.how, "exited", "a record written after the start is still read and its end recorded");
-    assert.equal(r.keeper.stats.storePasses, 2);
-    assert.equal(r.keeper.following().checkMs, 60_000, "checked at the old tick, job or not");
+    assert.deepEqual(r.keeper.following(), { jobs: 0, folders: 1, polled: 1, safetyMs: 0, pollMs: 60_000 });
+    assert.equal(r.keeper.stats.watchFailures, 1);
+    // A job kept in it is found by the poll.
+    writeJob(r.dir, job({ sessionId: "A", path: "/a.jsonl", id: "j2", cgroup: r.cgroup("a2") }));
+    const reads = r.keeper.stats.recordReads;
+    await r.keeper.pollNow();
+    assert.equal(r.keeper.following().jobs, 1);
+    assert.equal(r.keeper.stats.recordReads - reads, 2, "the polled folder alone is read");
+    // The watch can be set again: no more polling.
+    refuse.clear();
+    await r.keeper.pollNow();
+    assert.deepEqual(r.keeper.following(), { jobs: 1, folders: 2, polled: 0, safetyMs: JOB_SAFETY_MS, pollMs: 0 });
     r.keeper.stop();
+  });
+
+  it("a watch that fails later: its folder is polled from then on, and watched again when it can be", async () => {
+    const losers = new Map<string, () => void>();
+    const watch: WatchFn = (path, on, lost) => {
+      losers.set(path, lost);
+      return realWatch(path, on, lost);
+    };
+    const r = rig({ watch });
+    writeJob(r.dir, job({ ended: { at: 1, how: "exited", card: "none" } }));
+    await r.keeper.start();
+    losers.get(join(r.dir, "S"))!();
+    assert.deepEqual([r.keeper.following().polled, r.keeper.following().pollMs], [1, 60_000]);
+    await r.keeper.pollNow();
+    assert.deepEqual([r.keeper.following().folders, r.keeper.following().polled, r.keeper.following().pollMs], [1, 0, 0]);
+    // The store's own watch lost: its listing is polled, and a new chat's folder found by it.
+    losers.get(r.dir)!();
+    assert.equal(r.keeper.following().pollMs, 60_000);
+    writeJob(r.dir, job({ sessionId: "N", path: "/n.jsonl", cgroup: r.cgroup("n2") }));
+    await r.keeper.pollNow();
+    assert.equal(r.keeper.following().jobs, 1);
+    r.keeper.stop();
+  });
+
+  it("a job whose cgroup can't be watched is checked at the old tick, it alone; the others only by their events", async () => {
+    const refuse = new Set<string>();
+    const watch: WatchFn = (path, on, lost) => (refuse.has(path) ? null : realWatch(path, on, lost));
+    const r = rig({ watch });
+    const a = r.cgroup("w1");
+    const b = r.cgroup("w2");
+    refuse.add(join(b, "cgroup.events"));
+    writeJob(r.dir, job({ id: "j1", cgroup: a }));
+    writeJob(r.dir, job({ id: "j2", cgroup: b }));
+    await r.keeper.start();
+    assert.equal(r.keeper.following().pollMs, 60_000);
+    r.alive.length = 0;
+    await r.keeper.pollNow();
+    assert.deepEqual(r.alive.map((j) => j.id), ["j2"], "the poll checks only the job no event follows");
+    r.empty(b);
+    await r.keeper.pollNow();
+    assert.equal(r.ended("S", "j2")?.how, "exited");
+    assert.deepEqual([r.keeper.following().jobs, r.keeper.following().pollMs], [1, 0], "polling stops with its job");
+    r.keeper.stop();
+  });
+
+  it("a keeper with no watches (checked by hand) reads the store whole at each check, as before", async () => {
+    const root = scratchRoot("bgjobs-nowatch-");
+    const dir = join(root, "jobs");
+    const k = new JobKeeper({ dir, wakeDir: null, now: Date.now, bootId: () => "boot-a", alive: async () => false, exit: () => null, stopUnit: async () => {}, stateFile: join(root, "k"), log: () => {} });
+    await k.start();
+    writeJob(dir, job());
+    await k.tick();
+    assert.equal(readSessionJobs(dir, "S")[0]!.ended?.how, "exited", "a record written after the start is read and its end recorded");
+    assert.equal(k.stats.storePasses, 2);
   });
 });

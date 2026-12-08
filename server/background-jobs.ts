@@ -20,6 +20,7 @@ import {
 } from "../pi-config/extensions/subagents/job-store.ts";
 import { publishWakes } from "../pi-config/extensions/subagents/wake-store.ts";
 import { cgroupProcs, JOBS_UNIT_PREFIX_ENV, realProc } from "./background-jobs-capture";
+import { noteRead, noteTimerWork } from "./idle-readout";
 import { sessionRowChanged } from "./list-generation";
 import { canonicalPath } from "./paths";
 import { stateHash } from "./project-services/store";
@@ -137,10 +138,14 @@ export function cleanUpAfter(dir: string, j: JobRecord): void {
 export interface Watching {
   close(): void;
 }
-/** Watch a file or folder: `on` hears each change (the name in a folder, or null), and once more when it is gone. Null: it can't be watched. */
-export type WatchFn = (path: string, on: (name: string | null) => void) => Watching | null;
+/**
+ * Watch a file or folder: `on` hears each change (the name in a folder, or null), `lost` once if the
+ * watch fails later (it is closed then). Null: it can't be watched (no such path, or no watch left:
+ * ENOSPC, EMFILE).
+ */
+export type WatchFn = (path: string, on: (name: string | null) => void, lost: () => void) => Watching | null;
 
-export const realWatch: WatchFn = (path, on) => {
+export const realWatch: WatchFn = (path, on, lost) => {
   try {
     const w = watch(path, { persistent: false }, (_ev, name) => on(name ? String(name) : null));
     w.on("error", () => {
@@ -149,7 +154,7 @@ export const realWatch: WatchFn = (path, on) => {
       } catch {
         /* closed */
       }
-      on(null);
+      lost();
     });
     return w;
   } catch {
@@ -157,7 +162,7 @@ export const realWatch: WatchFn = (path, on) => {
   }
 };
 
-/** While a job is followed by its cgroup's events, a slow check besides, in case an event was never heard. */
+/** While jobs run, a slow check of them all besides their events, in case an event was never heard. */
 export const JOB_SAFETY_MS = 60_000;
 /** Events that come together (a cgroup emptying, then going) make one check. */
 const SOON_MS = 50;
@@ -165,37 +170,44 @@ const SOON_MS = 50;
 const MAX_TIMER_MS = 2 ** 31 - 1;
 const JOB_FILE_RE = /^(j\d+)\.json$/;
 const EXIT_FILE_RE = /^j\d+\.exit$/;
+const recordBytes = (j: JobRecord) => JSON.stringify(j).length + 1;
 
 /** What the keeper did, counted (the idle read-out; tests). */
 export interface JobKeeperStats {
-  /** Passes over the whole store: one at start, and one per folder the watch lost track of. */
+  /** Passes over the whole store: one at start (more only where it can't be watched). */
   storePasses: number;
-  /** Records read one by one after the start, as their folder's watch named them. */
+  /** Records read after the start, as their folder's watch named them (or a folder read whole). */
   recordReads: number;
-  /** Checks of the running jobs (each asks every running job whether it is alive). */
+  /** Checks of running jobs (each asks the jobs it checks whether they are alive). */
   sweeps: number;
   /** Writes of the `.keeper` time. */
   stateWrites: number;
+  /** Watches that couldn't be set or failed later: their folder or job is polled until one is set again. */
+  watchFailures: number;
 }
 
 export class JobKeeper {
   private sweeping: Promise<void> | null = null;
-  private again = false;
+  private again: "all" | Set<string> | null = null;
   private lastSweep: number;
   private first = true;
   /** Every job not yet ended, by `<folder>/<job id>`: what the keeper follows. Null until its one pass over the store. */
   private running: Map<string, JobRecord> | null = null;
-  private folders = new Map<string, Watching | null>();
+  /** The store's own watch (new chat folders); false once it couldn't be set: its listing is polled then. */
   private top: Watching | null = null;
-  private ends = new Map<string, Watching | null>();
+  private topPolled = false;
+  /** Each chat folder's watch (a record written); a folder whose watch couldn't be set is polled instead. */
+  private folders = new Map<string, Watching>();
+  private polledFolders = new Set<string>();
+  /** Each running job's cgroup watch (its end); a job with none is polled at the old tick. */
+  private ends = new Map<string, Watching>();
   private limits = new Map<string, ReturnType<typeof setTimeout>>();
-  private check: { timer: ReturnType<typeof setInterval>; ms: number } | null = null;
+  private safety: ReturnType<typeof setInterval> | null = null;
+  private poll: { timer: ReturnType<typeof setInterval>; ms: number } | null = null;
   private soonTimer: ReturnType<typeof setTimeout> | null = null;
   private stopped = false;
-  /** The store's folders are all watched: no pass over it is needed again. False without watches,
-      or once one couldn't be set: each check then reads the whole store, as before. */
-  private watching = false;
-  readonly stats: JobKeeperStats = { storePasses: 0, recordReads: 0, sweeps: 0, stateWrites: 0 };
+  private warned = false;
+  readonly stats: JobKeeperStats = { storePasses: 0, recordReads: 0, sweeps: 0, stateWrites: 0, watchFailures: 0 };
   constructor(private readonly d: JobKeeperDeps) {
     this.lastSweep = this.readLast();
   }
@@ -217,15 +229,24 @@ export class JobKeeper {
       /* the next sweep writes again */
     }
   }
-
-  /** Whether this keeper answers for the store at `dir` from what it follows (it has read the store, and watches it). */
-  serves(dir: string): boolean {
-    return !!this.running && this.watching && !this.stopped && this.d.dir === dir;
+  private fail(what: string): void {
+    this.stats.watchFailures++;
+    if (this.warned) return;
+    this.warned = true;
+    this.d.log(`${what} can't be watched: polling it every ${(this.d.tickMs ?? 5_000) / 1000} s until a watch can be set (logged once)`);
+  }
+  private report(err: unknown): void {
+    this.d.log(`check failed: ${err instanceof Error ? err.message : String(err)}`);
   }
 
-  /** What the keeper follows now (tests, the read-out): the jobs, the folders watched, and the check's pace (0: none). */
-  following(): { jobs: number; folders: number; checkMs: number } {
-    return { jobs: this.running?.size ?? 0, folders: this.folders.size, checkMs: this.check?.ms ?? 0 };
+  /** Whether this keeper answers for the store at `dir` from what it follows. */
+  serves(dir: string): boolean {
+    return !!this.running && !!this.d.watch && !this.stopped && this.d.dir === dir;
+  }
+
+  /** What the keeper follows now (tests, the read-out): jobs, watched and polled folders, and the checks' pace (0: none). */
+  following(): { jobs: number; folders: number; polled: number; safetyMs: number; pollMs: number } {
+    return { jobs: this.running?.size ?? 0, folders: this.folders.size, polled: this.polledFolders.size + (this.topPolled ? 1 : 0), safetyMs: this.safety ? JOB_SAFETY_MS : 0, pollMs: this.poll?.ms ?? 0 };
   }
 
   /** The jobs not yet ended, as the keeper follows them. */
@@ -233,18 +254,25 @@ export class JobKeeper {
     return [...(this.running?.values() ?? [])];
   }
 
-  /** Check every running job now; a check under way runs once more after it, so nothing heard is lost. */
-  async tick(): Promise<void> {
+  /**
+   * Check running jobs now (`only`: these keys; default every one). A check under way runs once more
+   * after it, so nothing heard is lost.
+   */
+  async tick(only?: Set<string>): Promise<void> {
     if (this.sweeping) {
-      this.again = true;
+      if (!only || this.again === "all") this.again = "all";
+      else this.again = new Set([...(this.again ?? []), ...only]);
       return this.sweeping;
     }
     this.sweeping = (async () => {
       try {
-        do {
-          this.again = false;
-          await this.sweep();
-        } while (this.again);
+        let next: "all" | Set<string> = only ?? "all";
+        for (;;) {
+          await this.sweep(next === "all" ? undefined : next);
+          if (!this.again) break;
+          next = this.again;
+          this.again = null;
+        }
       } finally {
         this.sweeping = null;
       }
@@ -252,20 +280,20 @@ export class JobKeeper {
     return this.sweeping;
   }
 
-  /** A check soon: a job may have ended. */
+  /** A check of every running job soon: one may have ended. */
   private soon(): void {
     if (this.soonTimer || this.stopped) return;
     this.soonTimer = setTimeout(() => {
       this.soonTimer = null;
-      void this.tick().catch((err) => this.d.log(`check failed: ${err instanceof Error ? err.message : String(err)}`));
+      void this.tick().catch((err) => this.report(err));
     }, SOON_MS);
     this.soonTimer.unref?.();
   }
 
   /**
-   * The one pass over the store: every chat's folder watched first (a record written meanwhile is
-   * heard), then every record read once, and the jobs not ended followed. Ended ones are never read
-   * again.
+   * The one pass over the store: the store and every chat's folder watched first (a record written
+   * meanwhile is heard), then every record read once, and the jobs not ended followed. Ended ones are
+   * never read again.
    */
   private load(): void {
     const d = this.d;
@@ -277,26 +305,50 @@ export class JobKeeper {
       } catch {
         /* watched below if it can be */
       }
-      this.top = d.watch(d.dir, (name) => (name ? this.folderSeen(name) : this.rescanTop()));
-      this.watching = !!this.top;
-      this.rescanTop(false);
-      if (!this.watching) d.log("the job store can't be watched: reading it at every check");
+      this.armTop();
+      this.listTop(false);
     }
-    for (const j of runningJobs(readAllJobs(d.dir))) this.follow(j);
+    const all = readAllJobs(d.dir);
+    noteRead("job records", all.reduce((n, j) => n + recordBytes(j), 0));
+    // The check this pass belongs to asks each of them next.
+    for (const j of runningJobs(all)) this.follow(j, undefined, false);
     this.pace();
   }
 
-  /** Without watches: the whole store read again, each running job followed as it is now. */
+  /** Without watches (a keeper checked by hand): the whole store read again, each running job followed as it is now. */
   private reread(): void {
     this.stats.storePasses++;
-    const now = new Map(runningJobs(readAllJobs(this.d.dir)).map((j) => [`${encodeURIComponent(j.sessionId)}/${j.id}`, j]));
+    const all = readAllJobs(this.d.dir);
+    noteRead("job records", all.reduce((n, j) => n + recordBytes(j), 0));
+    const now = new Map(runningJobs(all).map((j) => [`${encodeURIComponent(j.sessionId)}/${j.id}`, j]));
     for (const [key] of this.running!) if (!now.has(key)) this.forget(key);
     for (const [key, j] of now) if (this.running!.has(key)) this.running!.set(key, j);
     else this.follow(j, key);
   }
 
+  private armTop(): void {
+    const w = this.d.watch!(
+      this.d.dir,
+      (name) => (name ? this.folderSeen(name) : this.listTop()),
+      () => {
+        this.top = null;
+        this.lose("the job store");
+      },
+    );
+    if (w) {
+      this.top = w;
+      this.topPolled = false;
+    } else this.lose("the job store");
+  }
+  private lose(what: string): void {
+    if (this.stopped) return;
+    this.topPolled = true;
+    this.fail(what);
+    this.pace();
+  }
+
   /** Every chat folder in the store, each watched (a new one read whole). */
-  private rescanTop(read = true): void {
+  private listTop(read = true): void {
     let names: Dirent[];
     try {
       names = readdirSync(this.d.dir, { withFileTypes: true });
@@ -306,23 +358,39 @@ export class JobKeeper {
     for (const n of names) if (n.isDirectory()) this.folderSeen(n.name, read);
   }
 
-  /** A chat folder appeared (or the top's watch named it): watch it, and read what it already holds. */
+  /** A chat folder appeared (or the store's watch named it): watch it, then read what it already holds. */
   private folderSeen(name: string, read = true): void {
-    if (!this.d.watch || this.stopped || this.folders.has(name)) return;
-    const path = join(this.d.dir, name);
+    if (!this.d.watch || this.stopped || this.folders.has(name) || this.polledFolders.has(name)) return;
     try {
-      if (!statSync(path).isDirectory()) return;
+      if (!statSync(join(this.d.dir, name)).isDirectory()) return;
     } catch {
       return;
     }
-    const w = this.d.watch(path, (file) => this.folderChanged(name, file));
-    this.folders.set(name, w);
-    if (!w && this.watching) {
-      this.watching = false;
-      this.d.log(`${name}: its job folder can't be watched: reading the store at every check`);
+    this.armFolder(name);
+    if (read) this.readFolder(name);
+  }
+
+  private armFolder(name: string): void {
+    const w = this.d.watch!(
+      join(this.d.dir, name),
+      (file) => this.folderChanged(name, file),
+      () => {
+        this.folders.delete(name);
+        if (this.stopped) return;
+        if (!existsSync(join(this.d.dir, name))) return this.dropFolder(name);
+        this.polledFolders.add(name);
+        this.fail(`the job folder ${name}`);
+        this.pace();
+      },
+    );
+    if (w) {
+      this.folders.set(name, w);
+      this.polledFolders.delete(name);
+    } else {
+      this.polledFolders.add(name);
+      this.fail(`the job folder ${name}`);
       this.pace();
     }
-    if (read) this.readFolder(name);
   }
 
   private sessionOf(name: string): string | null {
@@ -333,28 +401,39 @@ export class JobKeeper {
     }
   }
 
-  /** A folder's records read whole: when it is new, or its watch couldn't say which file moved. */
+  /** A folder's records read whole: when it is new, polled, or its watch couldn't say which file moved. */
   private readFolder(name: string): void {
     const sid = this.sessionOf(name);
     if (sid === null || !this.running) return;
-    this.stats.recordReads++;
+    if (!existsSync(join(this.d.dir, name))) return this.dropFolder(name);
+    const all = readSessionJobs(this.d.dir, sid);
+    this.stats.recordReads += all.length;
+    noteRead("job records", all.reduce((n, j) => n + recordBytes(j), 0));
     const seen = new Set<string>();
-    for (const j of runningJobs(readSessionJobs(this.d.dir, sid))) {
+    for (const j of runningJobs(all)) {
       seen.add(j.id);
       this.note(name, j);
     }
-    for (const [key] of this.running) if (key.startsWith(`${name}/`) && !seen.has(key.slice(name.length + 1))) this.forget(key);
+    for (const [key, j] of this.running) {
+      if (key.startsWith(`${name}/`) && !seen.has(key.slice(name.length + 1))) {
+        this.forget(key);
+        this.d.changed?.(j.path);
+      }
+    }
+  }
+
+  /** The chat was deleted, its jobs stopped and its folder dropped: nothing left there to follow. */
+  private dropFolder(name: string): void {
+    this.folders.get(name)?.close();
+    this.folders.delete(name);
+    this.polledFolders.delete(name);
+    for (const [key] of this.running ?? []) if (key.startsWith(`${name}/`)) this.forget(key);
+    this.pace();
   }
 
   private folderChanged(name: string, file: string | null): void {
     if (this.stopped || !this.running) return;
-    if (!existsSync(join(this.d.dir, name))) {
-      // The chat was deleted, its jobs stopped and its folder dropped: nothing left to follow.
-      this.folders.get(name)?.close();
-      this.folders.delete(name);
-      for (const [key] of this.running) if (key.startsWith(`${name}/`)) this.forget(key);
-      return;
-    }
+    if (!existsSync(join(this.d.dir, name))) return this.dropFolder(name);
     if (file === null) return this.readFolder(name);
     if (EXIT_FILE_RE.test(file)) return this.soon();
     const m = JOB_FILE_RE.exec(file);
@@ -363,10 +442,11 @@ export class JobKeeper {
     if (sid === null) return;
     this.stats.recordReads++;
     const j = readJob(this.d.dir, sid, m[1]!);
+    if (j) noteRead("job records", recordBytes(j));
     const key = `${name}/${m[1]}`;
     if (!j || j.ended) {
-      if (this.running.has(key)) {
-        const had = this.running.get(key)!;
+      const had = this.running.get(key);
+      if (had) {
         this.forget(key);
         this.d.changed?.(had.path);
       }
@@ -378,8 +458,7 @@ export class JobKeeper {
   /** A record not ended: followed if new (its chat's row moves), kept current if known (a stop asked). */
   private note(name: string, j: JobRecord): void {
     const key = `${name}/${j.id}`;
-    const had = this.running!.get(key);
-    if (had) {
+    if (this.running!.has(key)) {
       this.running!.set(key, j);
       return;
     }
@@ -390,22 +469,38 @@ export class JobKeeper {
   }
 
   /** Follow a job: its cgroup's events say when it empties, and a timer stops it at its time limit. */
-  private follow(j: JobRecord, key = `${encodeURIComponent(j.sessionId)}/${j.id}`): void {
+  private follow(j: JobRecord, key = `${encodeURIComponent(j.sessionId)}/${j.id}`, checkIfGone = true): void {
     const d = this.d;
     this.running!.set(key, j);
-    if (d.watch && j.cgroup) {
-      const w = d.watch(`${j.cgroup}/cgroup.events`, () => this.soon());
-      this.ends.set(key, w);
-      // Gone already: it has ended.
-      if (!w) this.soon();
-    }
     if (d.watch) {
+      this.armEnd(key, j, checkIfGone);
       const wait = Math.min(MAX_TIMER_MS, Math.max(0, j.startedAt + JOB_TIME_LIMIT_MS - d.now()));
-      const t = setTimeout(() => this.soon(), wait);
+      const t = setTimeout(() => {
+        noteTimerWork("jobs keeper");
+        this.soon();
+      }, wait);
       t.unref?.();
       this.limits.set(key, t);
     }
     this.pace();
+  }
+
+  /** Watch a running job's cgroup for its end; one without a cgroup, or whose watch can't be set, is polled. */
+  private armEnd(key: string, j: JobRecord, checkIfGone = true): void {
+    if (!j.cgroup || this.ends.has(key)) return;
+    const w = this.d.watch!(
+      `${j.cgroup}/cgroup.events`,
+      () => this.soon(),
+      () => {
+        this.ends.delete(key);
+        // Lost with its cgroup, most likely: check it now; still running, it is polled.
+        this.soon();
+        this.pace();
+      },
+    );
+    if (w) this.ends.set(key, w);
+    // Gone already (it ended), or no watch left: checked now (a poll checks it itself), then polled while it runs.
+    else if (checkIfGone) this.soon();
   }
 
   private forget(key: string): void {
@@ -418,35 +513,72 @@ export class JobKeeper {
     this.pace();
   }
 
+  /** Running jobs whose end no event tells: polled at the old tick. */
+  private unfollowed(): Set<string> {
+    return new Set([...(this.running?.keys() ?? [])].filter((key) => !this.ends.has(key)));
+  }
+
   /**
-   * The check's pace while jobs run: none with no job running; the old tick for a job whose end no
-   * event tells (no cgroup, or no watch); else the slow safety check.
+   * The checks' pace. While jobs run, the slow safety check of them all. At the old tick, a poll of
+   * only what no watch follows: a folder or the store whose watch failed (and a try to watch it
+   * again), a job whose end no event tells. Neither with nothing to check. A keeper with no watches
+   * (checked by hand) sets no timer.
    */
   private pace(): void {
     if (!this.d.watch || this.stopped || !this.running) return;
-    const tick = this.d.tickMs ?? 5_000;
-    const running = [...this.running.keys()];
-    const ms = !this.watching ? tick : !running.length ? 0 : running.some((key) => !this.ends.get(key)) ? tick : JOB_SAFETY_MS;
-    if (this.check?.ms === ms) return;
-    if (this.check) clearInterval(this.check.timer);
-    this.check = null;
+    const jobs = this.running.size > 0;
+    if (jobs && !this.safety) {
+      this.safety = setInterval(() => {
+        noteTimerWork("jobs keeper");
+        void this.tick().catch((err) => this.report(err));
+      }, JOB_SAFETY_MS);
+      this.safety.unref?.();
+    } else if (!jobs && this.safety) {
+      clearInterval(this.safety);
+      this.safety = null;
+    }
+    const ms = this.topPolled || this.polledFolders.size > 0 || this.unfollowed().size > 0 ? this.d.tickMs ?? 5_000 : 0;
+    if ((this.poll?.ms ?? 0) === ms) return;
+    if (this.poll) clearInterval(this.poll.timer);
+    this.poll = null;
     if (!ms) return;
-    const timer = setInterval(() => void this.tick().catch((err) => this.d.log(`tick failed: ${err instanceof Error ? err.message : String(err)}`)), ms);
+    const timer = setInterval(() => {
+      noteTimerWork("jobs keeper");
+      void this.pollNow().catch((err) => this.report(err));
+    }, ms);
     timer.unref?.();
-    this.check = { timer, ms };
+    this.poll = { timer, ms };
   }
 
-  private async sweep(): Promise<void> {
+  /** One poll: what no watch follows, read again, each watch tried again; then the jobs no event follows, checked. */
+  async pollNow(): Promise<void> {
+    if (this.stopped || !this.running) return;
+    if (this.topPolled) {
+      this.armTop();
+      this.listTop();
+    }
+    for (const name of [...this.polledFolders]) {
+      this.polledFolders.delete(name);
+      this.armFolder(name);
+      this.readFolder(name);
+    }
+    for (const [key, j] of this.running) this.armEnd(key, j, false);
+    const only = this.unfollowed();
+    if (only.size) await this.tick(only);
+    this.pace();
+  }
+
+  private async sweep(only?: Set<string>): Promise<void> {
     const d = this.d;
     if (!this.running) this.load();
-    else if (!this.watching) this.reread();
+    else if (!d.watch) this.reread();
     this.stats.sweeps++;
     const now = d.now();
     const boot = d.bootId();
     // A job that ended while no server ran ended some time after the last sweep of the one before.
     const since = this.first ? this.lastSweep : 0;
     this.first = false;
-    const jobs = [...this.running!.entries()];
+    const jobs = [...this.running!.entries()].filter(([key]) => !only || only.has(key));
     for (const [key, j] of jobs) {
       const restarted = !!j.bootId && !!boot && j.bootId !== boot;
       if (!restarted && (await d.alive(j))) {
@@ -476,8 +608,8 @@ export class JobKeeper {
         }
       }
     }
-    // The time every job still followed was last known alive: what a late end is put down to. With
-    // none running there is nothing to date, so nothing is written.
+    // When the jobs still followed were last known alive: what a late end is put down to. With none
+    // checked there is nothing to date, so nothing is written.
     if (jobs.length) this.saveLast(now);
   }
 
@@ -488,11 +620,13 @@ export class JobKeeper {
 
   /** The server is stopping: every job followed was alive until now (a late end is put down to it). */
   stop(): void {
+    if (this.stopped) return;
     if (this.running?.size) this.saveLast(this.d.now());
     this.stopped = true;
-    if (this.check) clearInterval(this.check.timer);
-    this.check = null;
+    if (this.safety) clearInterval(this.safety);
+    if (this.poll) clearInterval(this.poll.timer);
     if (this.soonTimer) clearTimeout(this.soonTimer);
+    this.safety = this.poll = this.soonTimer = null;
     for (const t of this.limits.values()) clearTimeout(t);
     for (const w of [...this.ends.values(), ...this.folders.values(), this.top]) w?.close();
     this.limits.clear();

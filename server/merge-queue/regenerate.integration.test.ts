@@ -29,9 +29,10 @@ const fixtures: Fixture[] = [];
 after(() => {
   for (const f of fixtures) f.dispose();
 });
-const fixture = () => {
+const REGENERATE = { paths: ["gen/**"], run: ["node", "regen.mjs"] };
+const fixture = (o: { declared?: boolean } = {}) => {
   const f = new Fixture({
-    merge: { install: { run: ["node", "inst.mjs"], inputs: ["deps.lock"] }, regenerate: { paths: ["gen/**"], run: ["node", "regen.mjs"] } },
+    merge: { install: { run: ["node", "inst.mjs"], inputs: ["deps.lock"] }, ...(o.declared === false ? {} : { regenerate: REGENERATE }) },
     files: {
       ".gitignore": ".setup-done\n.sova/spec/drafts/\nnode_modules/\n.agent/\n.deps/\n",
       "inst.mjs": INSTALL,
@@ -128,6 +129,18 @@ describe("the regenerate step", () => {
     expect(r.out.why).toContain(r.steps.get("regenerate")!.log);
     expect(r.order).not.toContain("check:build");
     expect(r.events.some((e) => e.kind === "note" && e.note === "regenerate-fell-back")).toBe(true);
+  });
+
+  test("read from the target's definition only: a branch that declares it for itself gets no regenerate step", async () => {
+    const fx = fixture({ declared: false });
+    const def = fx.definition() as { merge: Record<string, unknown> };
+    def.merge = { ...def.merge, regenerate: REGENERATE };
+    const br = fx.branch("own-key", { ".sova/project.json": JSON.stringify(def, null, 2) + "\n", "deps.lock": "v2\n", "gen/out.txt": "built from v2 with none\n" });
+    moveTarget(fx);
+    const r = await run(fx, br);
+    expect(r.out).toMatchObject({ verdict: "conflict", conflict: { files: ["gen/out.txt"] } });
+    expect(r.steps.has("regenerate")).toBe(false);
+    expect(r.regen).toBeNull();
   });
 
   test("a dry run rehearses it after setup and the install: on an up-to-date copy the command must change nothing", async () => {

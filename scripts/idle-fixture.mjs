@@ -16,13 +16,14 @@
 //                branches were merged into master and not pushed: each one's chat holds the tool's merge card.
 //   tours      1 orphan tour job: its chat has no owner record and no transcript anywhere.
 //   settings   decisions.json with attention marks, tags and message labels on, as a long-used install has them.
+//   live       none written here: startHeartbeats keeps chats "open in a terminal" (result `liveCandidates`).
 // Projects are not registered here: registering opens a project's engine, which the server does (POST
 // /api/projects {root}); the result's `repos` are the roots to register.
 //
 // Node built-ins only. As a program: node scripts/idle-fixture.mjs --agent <dir> --homes <dir> --work <dir>
 // [--sessions N] [--jobs N] [--worktrees N] [--big N] [--big-bytes N] [--seed N]. It refuses any path inside ~/.pi.
 import { execFileSync } from "node:child_process";
-import { mkdirSync, realpathSync, writeFileSync } from "node:fs";
+import { mkdirSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -189,6 +190,8 @@ export function buildIdleFixture(opts) {
 
   // Conversations.
   const ids = [];
+  /** Plain chats not archived, in chat homes: the ones startHeartbeats keeps "open in a terminal". */
+  const liveCandidates = [];
   let homed = 0;
   let legacy = 0;
   let bytes = 0;
@@ -232,6 +235,7 @@ export function buildIdleFixture(opts) {
       writeFileSync(join(home, "chat", "seen.json"), JSON.stringify({ version: 1, id, "seen.json": { [id]: end + 1000 } }));
       writeFileSync(join(home, "sessions", name), text);
       homed++;
+      if (!archived && !tree && !big && liveCandidates.length < 20) liveCandidates.push({ id, file: join(home, "sessions", name), cwd });
     }
   }
 
@@ -282,7 +286,80 @@ export function buildIdleFixture(opts) {
     { mode: 0o600 },
   );
 
-  return { repos, worktrees: trees.length, mergedUnpushed: merged.length, sessions: ids.length, homed, legacy, transcriptBytes: bytes, jobs, tourOrphans: 1, chatHomes, stateRoot };
+  return { repos, liveCandidates, worktrees: trees.length, mergedUnpushed: merged.length, sessions: ids.length, homed, legacy, transcriptBytes: bytes, jobs, tourOrphans: 1, chatHomes, stateRoot };
+}
+
+/**
+ * After the server is up and the projects registered: `count` coding sessions of the project that adopt a worktree
+ * their session made (the report's Z1 path: build-merged finds an adopted build's worktree by reading its transcript).
+ * Each is a `worktree: "later"` coding session started over the server's API, padded to about `padBytes`, then given
+ * a user message and the worktree tool's entry for a fresh `git worktree add`; one read of the project's worktrees
+ * adopts them. `api(method, path, body)` calls the server with its token and returns the parsed JSON.
+ */
+export async function seedAdoptedBuilds({ api, root, projectId, count = 10, padBytes = 1_500_000, seed = 7 }) {
+  const rand = rng(seed);
+  const { appendFileSync, readFileSync } = await import("node:fs");
+  const { basename, dirname } = await import("node:path");
+  const made = [];
+  for (let n = 0; n < count; n++) {
+    const s = await api("POST", `/api/projects/${projectId}/overseer/coding`, { worktree: "later" });
+    const branch = `feat/adopted-${n}`;
+    const wt = join(dirname(root), ".worktrees", `${basename(root)}-adopted-${n}`);
+    git(root, ["worktree", "add", "-q", "-b", branch, "--", wt, "HEAD"]);
+    const tree = { path: realpathSync(wt), branch, base: git(root, ["rev-parse", "HEAD"]).trim(), baseBranch: "master", status: "active", session: s.sessionId, how: "created", at: Date.now() };
+    let parent = JSON.parse(readFileSync(s.path, "utf8").trim().split("\n").at(-1)).id ?? null;
+    const lines = [];
+    const at = () => new Date().toISOString();
+    const push = (entry, id) => {
+      lines.push(JSON.stringify({ ...entry, id, parentId: parent, timestamp: at() }));
+      parent = id;
+    };
+    // A message first (a session nobody wrote in is no row of the list), the padding, then the tool's entry.
+    push({ type: "message", message: { role: "user", content: [{ type: "text", text: "Make the change in a worktree." }], timestamp: Date.now() } }, `ask${n}`);
+    let size = 0;
+    for (let i = 0; size < padBytes; i++) {
+      const text = words(rand, 600);
+      size += text.length;
+      push({ type: "message", message: { role: "assistant", content: [{ type: "text", text }], api: "openai-completions", provider: "mock", model: "m1", usage: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0, totalTokens: 2, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } }, stopReason: "stop", timestamp: Date.now() } }, `pad${n}x${i}`);
+    }
+    push({ type: "custom", customType: "worktrees", data: { version: 1, trees: [tree] } }, `adopt${n}`);
+    appendFileSync(s.path, `${lines.join("\n")}\n`);
+    made.push({ sessionId: s.sessionId, branch });
+  }
+  const rows = (await api("GET", `/api/projects/${projectId}/overseer/worktrees`)).sessions ?? [];
+  const adopted = made.filter((m) => rows.some((r) => r.sessionId === m.sessionId && r.branch === m.branch)).length;
+  return { started: made.length, adopted };
+}
+
+/**
+ * Chats "open in a terminal": each of `sessions` gets a live record in `<agentDir>/sessions/live/` rewritten every
+ * `everyMs` (3 s, as pi's presence heartbeat does: a temp file renamed over it), naming this process's pid so
+ * nothing takes it for dead. Returns stop(), which removes the records.
+ */
+export function startHeartbeats({ agentDir, sessions, everyMs = 3000 }) {
+  refuseRealPi(agentDir);
+  const dir = join(agentDir, "sessions", "live");
+  mkdirSync(dir, { recursive: true });
+  const startedAt = Date.now();
+  const recs = sessions.map((s, n) => ({ rid: `p${process.pid}-${(0x1d1e0000 + n).toString(16)}`, s }));
+  const beat = () => {
+    const now = Date.now();
+    for (const { rid, s } of recs) {
+      const record = { v: 1, schemaVersion: 2, session: { id: rid, name: "Fixture terminal chat", cwd: s.cwd, model: "mock/m1", pid: process.pid, startedAt, lastActivity: now, status: "Idle", sessionId: s.id, sessionFile: s.file, mode: "tui" }, heartbeat: now };
+      const tmp = join(dir, `.${rid}.${now}.tmp`);
+      writeFileSync(tmp, JSON.stringify(record));
+      renameSync(tmp, join(dir, `${rid}.json`));
+    }
+  };
+  beat();
+  const timer = setInterval(beat, everyMs);
+  timer.unref?.();
+  return {
+    stop() {
+      clearInterval(timer);
+      for (const { rid } of recs) rmSync(join(dir, `${rid}.json`), { force: true });
+    },
+  };
 }
 
 // As a program.

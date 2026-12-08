@@ -140,7 +140,10 @@ function world(fo: ConstructorParameters<typeof Fixture>[0] = {}): World {
   const targetOf = async (main: string) => ({ name: fx.target, oid: git(main, ["rev-parse", fx.target]) });
   const w = {
     fx, chats, records, entries, writes, hooks, copies, ledgerFile, pendingPath, firstPassPath, asideDir, realChats, queueMade, now, platform: "linux",
-    procs: () => scanProcesses(),
+    // The real process scan while a process this file started (startIn) runs, where a process is the point; otherwise
+    // none can hold a tree in this test's own temp folder, so none is read: a whole-host scan, twice a pass, was most
+    // of a test's time on macOS (lsof), and the file outran the runner's 300 s there.
+    procs: () => (children.some((c) => c.exitCode === null && c.signalCode === null) ? scanProcesses() : Promise.resolve([])),
     ledger: () => readLedger(ledgerFile),
     pass: () => retirePass(w.deps),
     record: (path: string, branch: string) => void records.push({ path, branch, base: git(fx.project, ["rev-list", "--max-parents=0", fx.target]), session: "s" }),

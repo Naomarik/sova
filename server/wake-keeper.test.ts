@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { test } from "node:test";
 import { publishWakes, readWakeRecords, wakesCancelledBefore } from "../pi-config/extensions/subagents/wake-store.ts";
 import { cancelChatWakes } from "./wake-keeper-live";
-import { CONFIRM_MS, LEAD_MS, TRY_GAPS_MS, WAKE_HOMES_PASS_MS, WakeHomes, WakeKeeper, wakeRecordsOf, type WakeKeeperDeps, type WakeWorker } from "./wake-keeper";
+import { chatEndedUntold, CONFIRM_MS, LEAD_MS, onChatEndedUntold, TRY_GAPS_MS, WAKE_HOMES_PASS_MS, WakeHomes, WakeKeeper, wakeRecordsOf, type WakeKeeperDeps, type WakeWorker } from "./wake-keeper";
 import { idleCounters } from "./idle-readout";
 
 const PATH = "/sessions/chat.jsonl";
@@ -358,7 +358,17 @@ test("homes with no wakes cost nothing per tick: one counted pass, then only fol
   t.r.now += 1000;
   await keeper.tick();
   assert.deepEqual(t.r.calls, [`open ${path}`], "its wake fires on time");
-  // One no event told of (a chat that crashed): found by the next full pass, which is counted.
+  // A chat whose process died: the death tells of its home (chat-host's died → chatEndedUntold), no pass.
+  const crashed = homes[99]!;
+  const crashedPath = join(crashed, "sessions", "x.jsonl");
+  put(join(crashed, "wakes"), [{ id: "nx", at: t.r.now + 1000 }], { path: crashedPath, id: "c99" });
+  const off = onChatEndedUntold((p) => index.note(p));
+  chatEndedUntold(crashedPath);
+  off();
+  t.r.now += 1000;
+  await keeper.tick();
+  assert.ok(t.r.calls.includes(`open ${crashedPath}`), "a crashed chat's wake fires on time");
+  // One nothing told of: found by the next full pass, which is counted.
   const other = homes[42]!;
   put(join(other, "wakes"), [{ id: "n2", at: t.r.now + WAKE_HOMES_PASS_MS }], { path: join(other, "sessions", "d.jsonl"), id: "c42" });
   const passes = () => idleCounters().timers["wake keeper sweep"] ?? 0;

@@ -83,13 +83,26 @@ export function wakesWritten(dir: string): void {
   for (const fn of writtenHooks) fn(dir);
 }
 
-/** How often the followed homes are checked against every home (a wakes folder no event told of): counted. */
-export const WAKE_HOMES_PASS_MS = 10 * 60_000;
+/** Told when a chat's process ended without a close of its own (a crash, a process lost): its home may hold wakes
+    it wrote and never told of by a settled run. */
+const endedHooks = new Set<(sessionPath: string) => void>();
+export function onChatEndedUntold(fn: (sessionPath: string) => void): () => void {
+  endedHooks.add(fn);
+  return () => endedHooks.delete(fn);
+}
+export function chatEndedUntold(sessionPath: string): void {
+  for (const fn of endedHooks) fn(sessionPath);
+}
+
+/** How often the followed homes are checked against every home (a wakes folder nothing told of): counted. Every
+    way a chat's process ends or starts tells of its home, so this only catches what none of them could. */
+export const WAKE_HOMES_PASS_MS = 60 * 60_000;
 
 /**
  * The wakes folders the keeper sweeps, without walking every home each tick: the state root's always, and each home's
  * once it is known to hold one. A home becomes known by a full pass (at the start, then every WAKE_HOMES_PASS_MS, counted
- * as "wake keeper sweep") or when its chat says something happened (a run settled, the chat closed: `note`); a followed
+ * as "wake keeper sweep") or when its chat says something happened (it started, a run settled, it closed, its process
+ * died: `note`); a followed
  * folder found gone is dropped at the next full pass. So an idle tick stats only the folders that hold wakes.
  */
 export class WakeHomes {
@@ -125,7 +138,8 @@ export class WakeHomes {
     }
     noteTimerWork("wake keeper sweep");
   }
-  /** A chat's session file had news (a run settled, the chat closed): its home's wakes folder is followed if it has one. */
+  /** A chat's session file had news (it started, a run settled, it closed, its process died): its home's wakes folder
+      is followed if it has one. */
   note(sessionPath: string): void {
     const home = this.o.homeOf(sessionPath);
     if (!home) return;

@@ -5,7 +5,7 @@ import { chatHome, homeOfSessionFile, listHomeIds } from "./chat-homes/root";
 import { reopenWorkerChat, wakeOwnerOf, workerChatsOf } from "./chat-host";
 import { moveHold } from "./chat-homes/move-root";
 import { getSessionSummary } from "./sessions-index";
-import { LEAD_MS, onWakesWritten, TICK_MS, wakeDir, wakeDirFor, WakeHomes, WakeKeeper, wakesOn, type WakeWorker } from "./wake-keeper";
+import { LEAD_MS, onChatEndedUntold, onWakesWritten, TICK_MS, wakeDir, wakeDirFor, WakeHomes, WakeKeeper, wakesOn, type WakeWorker } from "./wake-keeper";
 
 const RESUME_WAIT_MS = 20_000;
 const num = (v: string | undefined, fallback: number) => (Number(v) > 0 ? Number(v) : fallback);
@@ -29,11 +29,14 @@ async function resumeWorker(sessionId: string, w: WakeWorker): Promise<void> {
 export function startWakeKeeper(env: NodeJS.ProcessEnv = process.env): WakeKeeper | null {
   if (!wakesOn()) return null;
   const dir = wakeDir();
-  // Only the homes known to hold wakes are swept each tick (WakeHomes); a chat's settled run or close tells of its home.
+  // Only the homes known to hold wakes are swept each tick (WakeHomes); a chat's start, settled run, close or death
+  // tells of its home.
   const homes = new WakeHomes({ stateDir: wakeDir, homes: () => listHomeIds().map(chatHome), homeOf: homeOfSessionFile });
   onChatEvent((e) => {
-    if (e.type === "settled" || e.type === "closed") homes.note(e.chatId);
+    if (e.type === "started" || e.type === "settled" || e.type === "closed") homes.note(e.chatId);
   });
+  // A process that died wrote no close: its home is looked at then, not at the next full pass.
+  onChatEndedUntold((p) => homes.note(p));
   onWakesWritten((d) => homes.follow(d));
   const keeper = new WakeKeeper({
     dir,

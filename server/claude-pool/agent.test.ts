@@ -482,15 +482,17 @@ describe("accounts.ts in the pool", () => {
     const logins = new ClaudeLogins({ agentDir: d.agentDir, env, wantPollMs: 20, wantWaitMs: 5_000, now: () => clock.now });
     // The agent heartbeat (this process) and a ticking agent.
     await d.agent.tick();
+    // Every tick the interval starts, chained: a tick started while one runs is a no-op that ends at once, so the
+    // newest call alone may not be the tick still running.
     let inflight = Promise.resolve();
-    const ticking = setInterval(() => (inflight = d.agent.tick()), 30);
+    const ticking = setInterval(() => (inflight = Promise.all([inflight, d.agent.tick()]).then(() => {})), 30);
     try {
       const first = await logins.acquire();
       assert.equal(first.id, L1);
       assert.equal(first.env.CLAUDE_CONFIG_DIR, join(d.agentDir, "claude-accounts", L1));
       const next = await logins.failoverAsync(first, { kind: "limit", resetsAt: clock.now + 60 * MIN, window: "five_hour" });
       assert.equal(next?.id, L2, "the next login of another account, borrowed");
-      // A tick already running makes another a no-op: stop the ticking, let the last one end, then tick.
+      // A tick already running makes another a no-op: stop the ticking, let every one it started end, then tick.
       clearInterval(ticking);
       await inflight;
       await d.agent.tick();

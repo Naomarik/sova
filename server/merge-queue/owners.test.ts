@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import type { SessionSummary } from "../../shared/protocol";
 import type { TrackedWorktree } from "../../pi-config/extensions/worktrees/state.ts";
-import { pickOwner, WorktreeOwners } from "./owners";
+import { forgetStartedQueueChats, noteQueueChatStarted, pickOwner, WorktreeOwners } from "./owners";
 
 const WT = "/w/.worktrees/proj-feat";
 const row = (id: string, cwd: string, minAgo: number, x: Partial<SessionSummary> = {}) =>
@@ -151,6 +151,28 @@ describe("a worktree one of the merge queue's own chats made", () => {
     listed = [row("T", "/w/proj", 5)];
     assert.equal((await owners.queueMadeNow())(OLD), false);
     assert.equal(builds, 1);
+  });
+
+  test("a queue chat Sova starts with no client (no listing comes): its worktree is the queue's at once, with no list built", async () => {
+    const NEW = "/w/.worktrees/proj-resolve-mq_3";
+    forgetStartedQueueChats();
+    let builds = 0;
+    const listed: SessionSummary[] = [row("A", "/w/proj", 60)]; // the last listing, from before the start
+    const trees = new Map<string, readonly string[]>();
+    const owners = new WorktreeOwners({
+      sessions: async () => (builds++, listed),
+      listedNow: () => listed,
+      tracked: () => ({ version: 1, each: () => [] }),
+      canonical: (p) => p,
+      createdBy: async (paths) => ({ key: JSON.stringify([...paths].map((p) => [p, trees.get(p) ?? []])), trees: paths.flatMap((p) => trees.get(p) ?? []) }),
+    });
+    assert.equal((await owners.queueMadeNow())(NEW), false);
+    // The merge thread starts (thread.ts createChat notes it) and makes its scratch copy; no listing follows.
+    noteQueueChatStarted("/s/T2.jsonl");
+    trees.set("/s/T2.jsonl", [NEW]);
+    assert.equal((await owners.queueMadeNow())(NEW), true, "known at once");
+    assert.equal(builds, 0, "no list built");
+    forgetStartedQueueChats();
   });
 });
 

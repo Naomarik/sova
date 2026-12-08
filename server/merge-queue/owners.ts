@@ -39,6 +39,20 @@ export interface OwnerDeps {
   createdBy?: (sessionPaths: readonly string[]) => Promise<{ key: string; trees: readonly string[] }>;
 }
 
+/** The chats Sova started as the queue's own (thread.ts createChat), by path, since this process started: known at once,
+    with no listing (a listing may not come while nothing asks for one). Bounded; the oldest go first. */
+const startedQueueChats = new Set<string>();
+const STARTED_MAX = 500;
+export function noteQueueChatStarted(path: string): void {
+  startedQueueChats.delete(path);
+  startedQueueChats.add(path);
+  if (startedQueueChats.size > STARTED_MAX) startedQueueChats.delete(startedQueueChats.values().next().value!);
+}
+/** Tests: forget them. */
+export function forgetStartedQueueChats(): void {
+  startedQueueChats.clear();
+}
+
 interface Tracker {
   sessionPath: string;
 }
@@ -91,7 +105,8 @@ export class WorktreeOwners {
   async queueMadeNow(): Promise<(worktree: string) => boolean> {
     // The queue's own chats, from the last listing when there is one: no list is built for this (idle CPU a8).
     const sessions = this.deps.listedNow?.() ?? (await this.deps.sessions());
-    const queue = sessions.filter((s) => s.queueChat).map((s) => s.path);
+    // Plus every queue chat Sova started since: one started after that listing counts at once.
+    const queue = [...new Set([...sessions.filter((s) => s.queueChat).map((s) => s.path), ...startedQueueChats])];
     const byTree = this.byTree();
     const files = this.deps.createdBy ? await this.deps.createdBy(queue).catch(() => null) : null;
     const key = `${this.index!.version}\0${files?.key ?? "-"}\0${queue.join("\0")}`;

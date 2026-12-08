@@ -2788,8 +2788,11 @@ registered project gets no bullets.
   the chat that owns it (§app.merge-queue/owner) is idle; a branch with no known chat, or whose chat
   is archived, counts as idle. Not at every commit: while its chat works, the row keeps the bullets
   it has. A sweep in the background does it, whether or not anyone is looking: about 30 seconds
-  after Sova starts, then at least every 5 minutes, and within about a minute of the target moving
-  or of a branch's chat being read idle. Its first run after Sova starts writes every branch already
+  after Sova starts, then within about a minute of any of the project's refs moving (a branch made,
+  moved or deleted, the target included), of a branch's chat being read idle, or of a summary's
+  automatic retry coming due. Between those it looks at the refs' files only and asks Git nothing;
+  a project whose refs can't be read that way (a reftable) gets the old sweep, at least every 5
+  minutes and within about a minute of the target moving. Its first run after Sova starts writes every branch already
   on the list, those with no chat included. A branch that reads Ready to land
   (§chat.worktrees/ready-to-land) or is approved at a commit gets bullets for that commit too.
   Writes go one at a time on this computer, whatever started them and across every project; an

@@ -91,7 +91,8 @@ async function treeDiff(copy: string, a: string, b: string): Promise<string[]> {
 }
 
 export type RegenerateResult =
-  /** Kept: `sha` the merge commit with the regenerated files folded in, `changed` what the command changed. */
+  /** Kept: `sha` the merge commit with the regenerated files folded in; `changed` the declared files that differed from
+   *  the merge commit and went into it (as the checks see them). */
   | { kind: "kept"; sha: string; changed: string[] }
   /** Not kept: the run ends at the conflict as before; `why` says what went wrong (the step's detail). */
   | { kind: "fell-back"; why: string }
@@ -116,10 +117,13 @@ export async function regenerate(o: { def: ProjectDef; scope: CopyScope; files: 
     const unmerged = (await gitProc(copy, ["diff", "--name-only", "--diff-filter=U"])).out.split("\n").filter(Boolean);
     if (unmerged.length) return { kind: "fell-back", why: `unmerged paths remain: ${filesWords(unmerged)}` };
     const after = await workTree(copy, index);
-    const changed = await treeDiff(copy, before, after);
-    const stray = changed.filter((f) => !globMatches(decl.paths, f));
+    // The guard is the command's own doing: against the tree after setup and the install, nothing outside the paths.
+    const stray = (await treeDiff(copy, before, after)).filter((f) => !globMatches(decl.paths, f));
     if (stray.length) return { kind: "fell-back", why: `it changed files outside the regenerated paths: ${filesWords(stray)}` };
-    o.log(changed.length ? `changed: ${changed.join(", ")}\n` : "it changed nothing: the target's side stands\n");
+    // What is committed is what the checks will see: every declared file that differs from the merge commit, whether the
+    // command rebuilt it or setup and the install already had (a codegen postinstall). Never only the command's own change.
+    const changed = (await treeDiff(copy, await gitOut(copy, ["rev-parse", "HEAD^{tree}"]), after)).filter((f) => globMatches(decl.paths, f));
+    o.log(changed.length ? `regenerated, as the checks will see them: ${changed.join(", ")}\n` : "the declared files are as the merge commit has them: the target's side stands\n");
     if (changed.length) {
       const add = await copyGit(copy, ["add", "-A", "--", ...changed], { log: o.log, locks: o.locks });
       if (add.code !== 0) return { kind: "fell-back", why: add.locked?.why ?? `staging the regenerated files failed: ${add.out.trim().split("\n")[0] ?? ""}` };
@@ -135,8 +139,9 @@ export async function regenerate(o: { def: ProjectDef; scope: CopyScope; files: 
 }
 
 /**
- * A dry run's rehearsal (§app.project-setup/trial): on an up-to-date copy (after setup), the command over every
- * tracked file matching the declared paths must exit 0 and change nothing. → null when it holds, else the words.
+ * A dry run's rehearsal (§app.project-setup/trial): on an up-to-date copy (after setup and the install), the command
+ * over every tracked file matching the declared paths must exit 0 and change nothing, and the declared files must be
+ * the committed ones. → ok, else the words.
  */
 export async function rehearse(o: { def: ProjectDef; scope: CopyScope; runDir: string; log: (s: string) => void; signal: AbortSignal; label: string }): Promise<{ ok: true } | { ok: false; why: string } | { aborted: true }> {
   const decl = o.def.merge!.regenerate!;
@@ -152,8 +157,13 @@ export async function rehearse(o: { def: ProjectDef; scope: CopyScope; runDir: s
     if (p.aborted || o.signal.aborted) return { aborted: true };
     if (p.timedOut) return { ok: false, why: `The regenerate command ran past its time limit (${decl.timeout} s)` };
     if (p.code !== 0) return { ok: false, why: `The regenerate command fails (exit ${p.code})` };
-    const changed = await treeDiff(copy, before, await workTree(copy, index));
+    const after = await workTree(copy, index);
+    const changed = await treeDiff(copy, before, after);
     if (changed.length) return { ok: false, why: `The regenerate command changes ${filesWords(changed)} on an up-to-date copy` };
+    // As a landing commits it: the declared files as built after setup, the install and the command must be the
+    // committed ones (setup may rebuild them itself, a codegen postinstall).
+    const stale = (await treeDiff(copy, await gitOut(copy, ["rev-parse", "HEAD^{tree}"]), after)).filter((f) => globMatches(decl.paths, f));
+    if (stale.length) return { ok: false, why: `${filesWords(stale)} as committed differ${stale.length === 1 ? "s" : ""} from what setup, the install and the regenerate command build` };
     return { ok: true };
   } catch (err) {
     return { ok: false, why: `The regenerate command couldn't be checked: ${err instanceof Error ? err.message : String(err)}` };

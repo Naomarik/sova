@@ -143,6 +143,40 @@ describe("the regenerate step", () => {
     expect(r.regen).toBeNull();
   });
 
+  // Setup (or the install) may rebuild a declared file itself, e.g. a codegen postinstall: the command then changes
+  // nothing on top of it, and what is committed must still be what the checks see, the branch's entry included.
+  test("a generated file setup already rebuilt is committed as the checks see it; a dry run whose committed file setup rewrites fails", async () => {
+    const GEN = `import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
+mkdirSync("gen", { recursive: true });
+writeFileSync("gen/index.txt", readdirSync("src/entries").sort().map((f) => f.replace(/\\.txt$/, "")).join("\\n") + "\\n");
+`;
+    // Setup's own step "gen" runs the generator too (fresh copy per fixture: setup really runs, nothing cached).
+    const setupBuilds = () => {
+      const f = new Fixture({ merge: { regenerate: { paths: ["gen/**"], run: ["node", "gen.mjs"] } }, files: { "gen.mjs": GEN, "src/entries/a.txt": "a\n", "gen/index.txt": "a\n" } });
+      fixtures.push(f);
+      const def = f.definition() as { setup: unknown[] };
+      def.setup = [...def.setup, { id: "gen", run: ["node", "gen.mjs"] }];
+      f.commitIn(f.project, { ".sova/project.json": JSON.stringify(def, null, 2) + "\n" }, "setup builds the index");
+      return f;
+    };
+    const fx = setupBuilds();
+    const br = fx.branch("entry-b", { "src/entries/b.txt": "b\n", "gen/index.txt": "a\nb\n" });
+    fx.commitIn(fx.project, { "src/entries/c.txt": "c\n", "gen/index.txt": "a\nc\n" }, "master: entry c");
+    const r = await run(fx, br);
+    expect(r.out.verdict).toBe("passed");
+    expect(r.steps.get("regenerate")).toMatchObject({ result: "passed" });
+    // What lands is what the checks ran on: the branch's entry and the target's, never the target's side alone.
+    expect(git(fx.project, ["show", `${r.out.mergeSha}:gen/index.txt`])).toBe("a\nb\nc");
+    expect(git(fx.project, ["show", `${r.out.tip}:gen/index.txt`])).toBe("a\nb\nc");
+    // The dry run is held to the same: a committed generated file that setup rewrites isn't up to date.
+    const stale = setupBuilds();
+    stale.commitIn(stale.project, { "src/entries/d.txt": "d\n" }, "master: entry d, index not rebuilt");
+    const dry = await run(stale, { branch: stale.target, commit: stale.head() }, { tryOnly: true });
+    expect(dry.steps.get("setup:gen")).toMatchObject({ result: "passed" });
+    expect(dry.out.verdict).toBe("failed");
+    expect(dry.out.why).toContain("gen/index.txt as committed differs from what setup, the install and the regenerate command build");
+  });
+
   test("a dry run rehearses it after setup and the install: on an up-to-date copy the command must change nothing", async () => {
     const fx = fixture();
     const ok = await run(fx, { branch: fx.target, commit: fx.head() }, { tryOnly: true });

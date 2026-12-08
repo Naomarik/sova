@@ -309,7 +309,8 @@ export class ClaudeAccountsService {
   private childEnv(dir: string): NodeJS.ProcessEnv {
     // FORCE_HYPERLINK=0: Claude Code prints its sign-in URL as a clickable terminal link (OSC 8)
     // when the inherited environment looks like such a terminal (TERM_PROGRAM, kitty, WT_SESSION…),
-    // even into a pipe; a plain URL is what signInUrl reads.
+    // even into a pipe. A Claude settings `hyperlinks` value outranks the variable, so signInUrl
+    // also strips the link: that strip is the guard, this only keeps the output plain.
     const env: NodeJS.ProcessEnv = { ...this.env, CLAUDE_CONFIG_DIR: dir, BROWSER: "true", FORCE_HYPERLINK: "0" };
     for (const name of OVERRIDES) delete env[name];
     return env;

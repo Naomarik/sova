@@ -26,6 +26,9 @@ interface Known {
   why: string;
   /** The fixture doesn't set this source off (yet): it matches nothing before or after its fix. */
   unexercised?: true;
+  /** Explains a key only in a window where a counter matching this moved too (a sampled chain cut short before the
+      frame that names its owner, taken as that owner's only while the owner's own pass ran). */
+  onlyWith?: RegExp;
 }
 
 // prettier-ignore
@@ -45,6 +48,9 @@ const KNOWN: Known[] = [
   // Before the session list's entry, so a chain through the tour sweep (its owner roots: chat-homes/root.ts, orgs.ts)
   // is the tours' own.
   { match: /^fs\.sampledCallers\..*server\/tours\//, branch: "feat/idle-tours", why: "the sweep's owner roots and headers" },
+  // The tour sweep's owner roots (tours/ownership.ts → paths.ts extraSessionRoots → the org index's stat), sampled
+  // with the chain cut before server/tours/: the tours' own only in a window where a tour sweep pass ran.
+  { match: /^fs\.sampledCallers\.statSync server\/orgs\.ts:\d+ < server\/orgs\.ts:\d+ < server\/orgs\.ts:\d+ < server\/paths\.ts:\d+$/, branch: "feat/idle-tours", why: "the sweep's owner roots, the chain cut before server/tours/", onlyWith: /^(timers\.tour owner sweep|calls\.tour sweep pass)$/ },
   // listProjects (projects/spaces.ts:84 → contributions.ts spaceOf) checks the org index's stat once per project per call;
   // at idle its callers are the merge queue's 5 s served pass (merge-queue/served.ts:113) and setup-chat's loop.
   { match: /^fs\.sampledCallers\.statSync server\/orgs\.ts:\d+ < server\/orgs\.ts:\d+ < server\/orgs\.ts:\d+ < server\/projects\/contributions\.ts:\d+/, branch: "feat/idle-git", why: "the served pass's listProjects: one org-index stat per project per pass" },
@@ -89,6 +95,9 @@ const KNOWN: Known[] = [
   { match: /^(list\.(builds|rowsKept|tracked\.(builds|full|statSweeps|joined))|feed\.diffs|reads\.ws frame\.(count|bytes)|calls\.list build( server\/sessions-index\.ts:\d+ < server\/sessions-index\.ts:\d+.*)?)$/, branch: "(kept: what the safety check sets off: a build keeping every row, its comparison, its rows_check frame)", why: "with a client only (asserted); list.rowsBuilt and any bump stay unexplained" },
   // Kept by design: behind its watch the live folder is listed again at most once a minute (VIEW_MAX_AGE_MS, a missed
   // event), and then only when a heartbeat asks for the records. Asserted below: at most once a window.
+  // Kept, bounded: a reader in the same turn as a heartbeat's write, before its event, lists the folder to see it (and once
+  // more when the folder's stamp was too young to keep): asserted below, at most two per write.
+  { match: /^list\.liveCatchUps$/, branch: "(kept: a reader's catch-up with a write before its event)", why: "asserted below: at most two per heartbeat written" },
   { match: /^list\.liveListings$/, branch: "(kept: the live folder's once-a-minute listing behind its watch)", why: "asserted below: at most once a window" },
   // Kept while a window listens (§app.decisions/push): the feed watch's 5 s live check and its 60 s folder re-sync.
   // Asserted below: never without a client (the watch stays armed, its clock doesn't run).
@@ -161,12 +170,17 @@ function totals(c: Record<string, number>, childTicks: number): Record<string, n
   };
 }
 
+/** The entry that explains a moved key in this window: the first whose match fits (and whose `onlyWith` moved too). */
+function ownerOf(key: string, counters: Record<string, number>): Known | undefined {
+  return KNOWN.find((e) => e.match.test(key) && (!e.onlyWith || Object.keys(counters).some((m) => e.onlyWith!.test(m))));
+}
+
 const used = new Set<Known>();
 /** The moved keys no entry explains (and, strict, those only a branch-named entry explains). */
 function unexplained(counters: Record<string, number>): string[] {
   const out: string[] = [];
   for (const [k, v] of Object.entries(counters)) {
-    const hit = KNOWN.find((e) => e.match.test(k));
+    const hit = ownerOf(k, counters);
     if (hit) used.add(hit);
     if (!hit) out.push(`${k}: +${v}`);
     else if (STRICT && !hit.branch.startsWith("(")) out.push(`${k}: +${v} (still allowed for ${hit.branch})`);
@@ -200,7 +214,8 @@ function judge(label: string, w: { counters: Record<string, number>; childTicks:
   // chat the setup started, as pi's presence does every 3 s).
   const beats = 2 * Math.max(BEATING, w.writers ?? 0) * (Math.ceil(WINDOW_MS / BEAT_MS) + 1);
   assert.ok((w.counters["reads.live records.count"] ?? 0) <= beats, `at most two reads per heartbeat (${label}): ${w.counters["reads.live records.count"]} > ${beats}`);
-  assert.ok((w.counters["list.liveListings"] ?? 0) <= Math.ceil(WINDOW_MS / 60_000), `the live folder listed at most once a minute (${label})`);
+  assert.ok((w.counters["list.liveListings"] ?? 0) <= Math.ceil(WINDOW_MS / 60_000), `the live folder listed at most once a minute (${label}): ${w.counters["list.liveListings"]}`);
+  assert.ok((w.counters["list.liveCatchUps"] ?? 0) <= beats, `at most two catch-up listings per heartbeat (${label}): ${w.counters["list.liveCatchUps"]} > ${beats}`);
   // The kept wake-keeper checks: one stat per followed folder (the homes holding wakes, here the job chats') and the
   // state root's, per tick; never a walk of every home.
   const checks = (JOB_CHATS + 1) * (Math.ceil(WINDOW_MS / WAKE_TICK_MS) + 1);
@@ -257,7 +272,7 @@ describe("an idle server does no work", { skip: process.platform !== "linux" && 
     assert.equal(w.counters["feed.diffs"] ?? 0, 0, "no window, no comparison");
     assert.equal(w.counters["list.builds"] ?? 0, 0, "no window, no list build");
     const withClient = KNOWN.find((e) => e.branch.startsWith("(kept with a client:"))!;
-    assert.deepEqual(Object.keys(w.counters).filter((k) => KNOWN.find((e) => e.match.test(k)) === withClient), [], "no window, none of what the safety check reads");
+    assert.deepEqual(Object.keys(w.counters).filter((k) => ownerOf(k, w.counters) === withClient), [], "no window, none of what the safety check reads");
     judge("no client", w);
   });
 
@@ -277,7 +292,7 @@ describe("an idle server does no work", { skip: process.platform !== "linux" && 
       // Capped at 2.2 per row plus 50 per run: a loop stat'ing every session file each second (or each scaled period,
       // idlePeriod) fails here (measured 10,560); one at an unscaled 5 s is within the sampling noise of this window.
       const withClient = KNOWN.find((e) => e.branch.startsWith("(kept with a client:"))!;
-      const sampled = Object.entries(w.counters).filter(([k]) => KNOWN.find((e) => e.match.test(k)) === withClient).reduce((n, [, v]) => n + v, 0);
+      const sampled = Object.entries(w.counters).filter(([k]) => ownerOf(k, w.counters) === withClient).reduce((n, [, v]) => n + v, 0);
       const runs = w.counters["timers.feed safety net"] ?? 0;
       const rows = Math.ceil((w.counters["list.rowsKept"] ?? 0) / Math.max(1, w.counters["list.builds"] ?? 0));
       const cap = runs * (rows * 2.2 + 50);

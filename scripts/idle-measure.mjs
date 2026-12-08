@@ -5,13 +5,15 @@
 // service runs it, a stand-in model, a sentinel home), removed at the end.
 //
 //   node scripts/idle-measure.mjs [--seconds 600] [--warmup 90] [--phases none,ws,browser] [--out <file.json>]
-//                                 [--sessions 6000] [--jobs 1500] [--worktrees 60] [--adopted 10] [--live 5] [--env KEY=VALUE ...] [--keep]
+//                                 [--strict] [--sessions 6000] [--jobs 1500] [--worktrees 60] [--adopted 10] [--live 5] [--env KEY=VALUE ...] [--keep]
 //
 // Phases, one after another on the same server:
 //   none     no client at all.
 //   ws       one idle session-feed client (WS /ws/watch?feed=sessions&rows=1), as a window's list holds open.
 //   browser  one idle Sova tab in a headless Chrome or Chromium (SOVA_TOUR_BROWSER, else chromium /
 //            google-chrome-stable on PATH), opened on the chat list and left there: the page's own polls included.
+// --strict fails (exit 1) on any counter of the no-client or feed-socket phase that isn't kept by decision (KEPT):
+// the check for sources slower than the standing test's 20 s windows.
 // For each: the server's own CPU (utime+stime), the CPU of the children it started and reaped (cutime+cstime), the
 // CPU of its live descendants, all as % of one core averaged over the phase, the peak 10 s window, and the read-out's
 // counters that moved (list builds and causes, store bumps by line, feed diffs, child processes by program, command
@@ -33,6 +35,7 @@ const seconds = Number(val("--seconds", "600"));
 const warmup = Number(val("--warmup", "90"));
 const phases = String(val("--phases", "none,ws")).split(",").filter(Boolean);
 const out = val("--out");
+const strict = args.includes("--strict");
 const fixture = { sessions: Number(val("--sessions", "6000")), jobs: Number(val("--jobs", "1500")), worktrees: Number(val("--worktrees", "60")) };
 const adoptedBuilds = Number(val("--adopted", "10"));
 const liveChats = Number(val("--live", "5"));
@@ -213,6 +216,36 @@ async function phase(server, name) {
   return result;
 }
 
+/**
+ * --strict: what an idle server may still do over a whole phase, and nothing else. The standing test
+ * (server/idle-zero.integration.test.ts) sees 20 s windows; this sees sources slower than that (a sweep every few
+ * minutes, a read every few seconds a short window misses). Judged on name-free totals of the no-client and
+ * feed-socket phases (the tab's own requests are someone looking): no child process, no row built, no store bump,
+ * no named read, no timer work, except what is kept by decision.
+ */
+const KEPT = [
+  // The window's once-a-minute safety check (q1) and what it sets off: a build keeping every row, its comparison and frame.
+  /^timers\.feed safety net$/,
+  /^(list\.(builds|listed|kept|rowsKept|tracked\.(builds|full|statSweeps|joined))|feed\.diffs|reads\.ws frame\.(count|bytes))$/,
+  // The feed watch's own clocks while a window listens (its live check and folder re-sync).
+  /^timers\.feed watch (live check|re-sync)$/,
+  // The supervisor's /proc poll of running chats under the detached driver only (no unit events): checked below.
+  /^timers\.chat supervisor watch$/,
+];
+function strictVerdict(results, serverLog) {
+  const detached = /\[chat-host\][^\n]*detached sessions/.test(serverLog);
+  const out = [];
+  for (const r of results) {
+    if (r.phase === "browser") continue;
+    for (const [k, v] of Object.entries(r.counters)) {
+      if (k === "timers.chat supervisor watch" && !detached) out.push(`${r.phase}: ${k} +${v} (systemd driver: the watch must make no pass)`);
+      else if (!KEPT.some((re) => re.test(k)) && !k.startsWith("changes.storeCallers.")) out.push(`${r.phase}: ${k} +${v}`);
+    }
+    if (r.cpu.reapedChildren > 0 && !(r.counters["spawns.total"] > 0) && !(meta.adopted?.started > 0)) out.push(`${r.phase}: children used ${r.cpu.reapedChildren}% with no child counted`);
+  }
+  return out;
+}
+
 function summary(results, meta) {
   const lines = [`Idle measurement: ${meta.fixture.sessions} sessions, ${meta.fixture.jobs} ended jobs, ${meta.fixture.worktrees} worktrees, adopted builds ${JSON.stringify(meta.adopted ?? null)}, ${meta.live ?? 0} terminal chats heartbeating; ${seconds} s per phase after ${warmup} s warm-up; boot ${meta.bootMs} ms`];
   for (const r of results) {
@@ -264,6 +297,13 @@ try {
   const report = { meta, results };
   if (out) writeFileSync(out, `${JSON.stringify(report, null, 2)}\n`);
   console.log(summary(results, meta));
+  if (strict) {
+    const bad = strictVerdict(results, server.log());
+    report.strict = bad;
+    if (out) writeFileSync(out, `${JSON.stringify(report, null, 2)}\n`);
+    console.log(bad.length ? `\nSTRICT: ${bad.length} idle source(s) left\n${bad.map((b) => `  ${b}`).join("\n")}` : "\nSTRICT: nothing left");
+    if (bad.length) process.exitCode = 1;
+  }
 } finally {
   const changes = await server.stop();
   if (changes.length) console.error(`[idle-measure] the sentinel home changed: ${changes.join(", ")}`);

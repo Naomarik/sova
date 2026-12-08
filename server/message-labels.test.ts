@@ -612,6 +612,34 @@ describe("what sets a pass off: an event or a due time, never a clock (§app.mes
   });
 });
 
+describe("one session that can't be read", () => {
+  test("is skipped: the pass labels the rest, and the skipped one is read at its next pass", async () => {
+    const now = T0 + 2000;
+    const gone = sessionFile([user("m1", null, "make the header smaller", T0 + 1000)]);
+    const kept = readFileSync(gone.path, "utf8");
+    rmSync(gone.path); // moved or deleted between the listing and its read
+    const s = sessionFile([user("m1", null, "and the footer", T0 + 1000)]);
+    const provider = createFakeProvider({ id: "jev", reply: answer("asking") });
+    const store = freshStore();
+    store.noteSwitch(true, T0);
+    const l = new MessageLabeller({
+      settings: () => settings(),
+      provider: () => provider,
+      list: async () => [row(gone, now), row(s, now)],
+      held: () => true,
+      read: sessionOwnMessages,
+      store: () => store,
+      now: () => now,
+      home: "/nonexistent",
+    });
+    assert.equal(await l.tick(), 1, "the readable session is labelled");
+    assert.equal(store.read(s.id).labels.get("m1")?.label, "asking");
+    writeFileSync(gone.path, kept);
+    assert.equal(await l.tick(), 1, "back again, it is read");
+    assert.equal(store.read(gone.id).labels.get("m1")?.label, "asking");
+  });
+});
+
 describe("a provider becoming available restarts what waited on one (§app.message-labels/labelling)", () => {
   test("no provider at the start's pass; providersChanged (a key, a sign-in, the settings) labels the waiting message, with no session event", async () => {
     const set: { fn: () => void; ms: number; live: boolean }[] = [];

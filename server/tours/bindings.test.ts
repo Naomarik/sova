@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { test } from "node:test";
@@ -61,6 +61,21 @@ test("portable inventory validates exact public bytes and refuses symlinks, corr
     const oversize = presentation(); oversize.assets = Array.from({ length: 18 }, (_, i) => ({ ...oversize.assets[0]!, file: `picture-${i}.png`, bytes: TOUR_LIMITS.assetBytes }));
     assert.equal(tourSnapshotFits(oversize), false);
     assert.throws(() => bindings.publish("conversation-two", oversize, pictures()), /every reviewed picture/);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+// macOS: /var is /private/var and /tmp is /private/tmp, so a workspace's own folders often sit below a link.
+test("a workspace below a linked folder backs up its checked tour; a link inside the workspace is still refused", () => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "sova-tour-linked-")));
+  try {
+    mkdirSync(join(root, "real")); symlinkSync(join(root, "real"), join(root, "linked"));
+    const workspace = join(root, "linked", "workspace"), bindings = new TourBindings(workspace), attachment = bindings.publish("conversation-one", presentation(), pictures());
+    const inventory = bindings.backupFiles(workspace, "conversation-one", attachment);
+    assert.equal(inventory.length, attachment.files.length + 1);
+    assert.ok(inventory.every(file => file.path.startsWith(`tours/conversation-one/${attachment.handle}/${attachment.edition}/`)));
+    const image = join(workspace, "tours", "conversation-one", attachment.handle, attachment.edition, attachment.files[0]!), outside = join(root, "outside.png");
+    writeFileSync(outside, readFileSync(image)); rmSync(image); symlinkSync(outside, image);
+    assert.throws(() => bindings.backupFiles(workspace, "conversation-one", attachment), /backup is incomplete/);
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
 

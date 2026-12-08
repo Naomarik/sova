@@ -77,7 +77,7 @@ export interface HomeManifest {
 }
 
 /** A path made canonical through its nearest existing ancestor, so a root that doesn't exist yet keeps one spelling. */
-function canonicalDeep(p: string): string {
+export function canonicalDeep(p: string): string {
   const abs = resolve(p);
   const rest: string[] = [];
   let at = abs;

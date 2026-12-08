@@ -525,7 +525,9 @@ export function resolveDest(dest: string, o: { cwd: string; home: string }): str
  * (a link already in dest, left by an earlier offer, is only caught member by member).
  */
 export function checkDest(o: { resolvedDest: string; rootNames: readonly string[]; protectedRoots: readonly string[]; sandbox: SandboxWrite | null }): { scan: true } {
-  const dest = o.resolvedDest;
+  // Resolved again here, as the protected roots are: this is the check that keeps a transfer out of Sova's own
+  // state, so a dest spelled through a link (macOS: /var is /private/var) must never slip past it.
+  const dest = canonical(o.resolvedDest);
   // Root names come from the sender: each must be one plain path component.
   for (const n of o.rootNames)
     if (!n || n === "." || n === ".." || n.includes("/") || n.includes("\0")) throw new TransferError("bad-dest", `The offer names a root ${JSON.stringify(n)} that is not a plain name; nothing was pulled.`);

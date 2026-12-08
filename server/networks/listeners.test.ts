@@ -5,8 +5,10 @@ import assert from "node:assert/strict";
 import { after, test } from "node:test";
 
 const { setProbeForTest } = await import("./probe");
-const { addTrusted, removeTrusted } = await import("./store");
-const { refreshTrustedListeners, startTrustedListeners, stopTrustedListeners, trustedPollArmed } = await import("./listeners");
+const { addTrusted, removeTrusted, trustedFile } = await import("./store");
+const { refreshTrustedListeners, startTrustedListeners, stopTrustedListeners, trustedNetworks, trustedPollArmed } = await import("./listeners");
+const { mkdirSync, renameSync, writeFileSync } = await import("node:fs");
+const { dirname } = await import("node:path");
 after(() => {
   stopTrustedListeners();
   setProbeForTest(null);
@@ -28,4 +30,31 @@ test("nothing trusted: no poll; a range trusted arms it (a network that comes la
   assert.equal(trustedPollArmed(), false, "untrusted again: the poll stops");
   stopTrustedListeners();
   assert.equal(trustedPollArmed(), false);
+});
+
+test("a hand edit of the store is followed at once, with no poll: a range trusted, then untrusted", async () => {
+  const until = async (ok: () => boolean, what: string) => {
+    for (let i = 0; i < 300 && !ok(); i++) await new Promise((r) => setTimeout(r, 10));
+    assert.ok(ok(), what);
+  };
+  /** As an editor or another process saves it: a temp file renamed over it. */
+  const handWrite = (networks: { range: string }[]) => {
+    mkdirSync(dirname(trustedFile()), { recursive: true });
+    writeFileSync(`${trustedFile()}.edit`, JSON.stringify({ networks }));
+    renameSync(`${trustedFile()}.edit`, trustedFile());
+  };
+  handWrite([]);
+  startTrustedListeners(deps);
+  try {
+    await refreshTrustedListeners();
+    assert.equal(trustedPollArmed(), false);
+    handWrite([{ range: "10.98.0.0/24" }]);
+    await until(() => trustedNetworks().some((n) => n.range === "10.98.0.0/24"), "a range trusted by hand is followed");
+    assert.equal(trustedPollArmed(), true);
+    handWrite([]);
+    await until(() => trustedNetworks().length === 0, "an untrust by hand is followed at once");
+    assert.equal(trustedPollArmed(), false);
+  } finally {
+    stopTrustedListeners();
+  }
 });

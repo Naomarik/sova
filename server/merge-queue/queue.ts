@@ -3262,20 +3262,25 @@ export class ProjectQueue {
    */
   private async coveredFix(e: Entry, under?: string): Promise<{ commit: string; drafts: { hash: string; names: string[] } | undefined; at?: string; request?: string }> {
     const pinned = new Set((e.approval.fixes ?? []).map((f) => f.request));
-    let drafts: { hash: string; names: string[] } | undefined | null = null;
+    // The checked fixes since the pin last moved, newest first: a fix already re-pinned (it went back in line) is the
+    // approval itself from there down.
+    const since: { x: MergeChatRequest; a: Extract<MergeChatAnswer, { kind: "fixed" }> }[] = [];
     for (const x of [...(e.requests ?? [])].reverse()) {
-      // A fix already re-pinned (it went back in line) is the approval itself from here down.
       if (pinned.has(x.id)) break;
-      const a = x.checkedAt && x.answer?.kind === "fixed" ? x.answer : undefined;
-      if (!a) continue;
-      if (drafts === null && a.changed !== "commit") drafts = a.drafts;
+      if (x.checkedAt && x.answer?.kind === "fixed") since.push({ x, a: x.answer });
+    }
+    // The drafts: the newest checked fix that changed them, whichever fix gives the commit (a commit-only fix after a
+    // held drafts fix keeps that fix's drafts), else the approval's.
+    const withDrafts = since.find(({ a }) => a.changed !== "commit");
+    const drafts = withDrafts ? withDrafts.a.drafts : e.approval.drafts;
+    for (const { x, a } of since) {
       const c = a.commit;
       if (!c || c === e.commit) continue;
       if (under && c !== under && !(await isAncestor(this.git, this.root, c, under))) continue;
       if (!(await isAncestor(this.git, this.root, e.commit, c))) continue;
-      return { commit: c, drafts: drafts === null ? (a.changed === "commit" ? e.approval.drafts : a.drafts) : drafts, at: x.checkedAt!, request: x.id };
+      return { commit: c, drafts, at: x.checkedAt!, request: x.id };
     }
-    return { commit: e.commit, drafts: drafts === null ? e.approval.drafts : drafts };
+    return { commit: e.commit, drafts };
   }
 
   /** The newest commit the standing Land covers (coveredFix). */

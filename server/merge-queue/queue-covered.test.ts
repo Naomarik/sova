@@ -151,6 +151,32 @@ describe("after a checked fix, the queue takes its commit, never the first Land'
       await k.done();
     }
   });
+  test("a merge commit fixed with its drafts (checked, held), then a commit-only fix (checked, held): once the hold clears it goes back in line with the first fix's drafts", async () => {
+    const { k, d } = coveredKit();
+    try {
+      const { q, b, entry, rq, merged } = await conflictFixed(k, "feat/two-holds");
+      d.hash = "h2";
+      await q.respond(rq.id, "s1", { answer: "fixed", commit: merged });
+      writeFileSync(join(b.path, "scratch.txt"), "left\n");
+      const held = await q.fixRuling(entry.id, rq.id, true, "");
+      assert.equal(held.standing?.phase, "waiting-fix");
+      const rq2 = lastRequest(held);
+      rmSync(join(b.path, "scratch.txt"));
+      const c2 = k.repo.commitOn(b.path, { "z.txt": "z\n" }, "fix two");
+      await q.respond(rq2.id, "s1", { answer: "fixed", commit: c2 });
+      writeFileSync(join(b.path, "scratch2.txt"), "left\n");
+      const held2 = await q.fixRuling(entry.id, rq2.id, true, "");
+      assert.equal(held2.standing?.phase, "waiting-fix");
+      rmSync(join(b.path, "scratch2.txt"));
+      await q.recheckNow();
+      await landed(k, entry.id);
+      const e = await k.entry(entry.id);
+      assert.equal(e.commit, c2);
+      assert.equal(e.approval.drafts?.hash, "h2");
+    } finally {
+      await k.done();
+    }
+  });
 });
 
 describe("one round after a conflict (t4, a2)", () => {

@@ -159,10 +159,10 @@ export function sendBackText(e: Pick<MergeEntry, "branch" | "target" | "commit">
       const files = f.files ?? [];
       lines.push(`${e.branch} conflicts with ${e.target}${files.length ? ` in ${files.join(", ")}` : ""}, as ${e.target} is now${tryWords}.`);
       lines.push(`Merge ${e.target} into ${e.branch}, resolve the conflicts and commit.`);
+      if (mergeDraftsLine(e)) lines.push(mergeDraftsLine(e));
       break;
     }
     case "review":
-      if (mergeDraftsLine(e)) lines.push(mergeDraftsLine(e));
       // The reviewer's own words, every finding as written; the thread's note after them, never in their place.
       lines.push(`The merge queue's review found problems in ${e.branch} at ${e.commit.slice(0, 7)}${tryWords}:`);
       if (f.review?.trim()) lines.push(f.review.trim());

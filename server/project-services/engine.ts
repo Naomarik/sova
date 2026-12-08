@@ -77,6 +77,7 @@ import {
   type SharedRecord,
 } from "./store";
 import { defHashOf } from "./def-hash";
+import { noteTimerWork } from "../idle-readout";
 
 /**
  * The verbs (§app/project-services): one engine in the server implements every verb from the
@@ -2561,6 +2562,7 @@ export class ProjectEngine {
     let busy = false;
     let unwatched = false;
     this.limitLooking = true;
+    noteTimerWork("services restart-limit watch");
     try {
       const t = await this.limitTick();
       busy = t.busy;

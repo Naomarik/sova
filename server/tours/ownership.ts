@@ -12,6 +12,7 @@ import { stateRoot } from "../state-root";
 import { isTourSession } from "./store";
 import { isTourSessionDeleted } from "./deleted";
 import { containedPath, digest, readBounded, writePrivate } from "./assets";
+import { noteRead } from "../idle-readout";
 
 export interface TourOwnerRoot { path: string; flat: boolean }
 export interface TourOwnerScan { files: string[]; complete: boolean }
@@ -136,6 +137,7 @@ function tourOwnerHeaderSync(file: string): HHeader | null {
   try {
     fd = openSync(file, constants.O_RDONLY | constants.O_NOFOLLOW); if (!fstatSync(fd).isFile()) return null;
     const buffer = Buffer.alloc(16 * 1024), count = readSync(fd, buffer, 0, buffer.length, 0), end = buffer.subarray(0, count).indexOf(10);
+    noteRead("tour owner headers", count);
     return lineHeader(buffer.subarray(0, end < 0 ? count : end));
   } catch { return null; }
   finally { if (fd !== undefined) closeSync(fd); }
@@ -147,6 +149,7 @@ export async function tourOwnerHeader(file: string): Promise<HHeader | null> {
     handle = await open(file, constants.O_RDONLY | constants.O_NOFOLLOW);
     if (!(await handle.stat()).isFile()) return null;
     const buffer = Buffer.alloc(16 * 1024), { bytesRead } = await handle.read(buffer, 0, buffer.length, 0);
+    noteRead("tour owner headers", bytesRead);
     const end = buffer.subarray(0, bytesRead).indexOf(10);
     return lineHeader(buffer.subarray(0, end < 0 ? bytesRead : end));
   } catch { return null; }

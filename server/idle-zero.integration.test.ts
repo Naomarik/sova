@@ -108,6 +108,10 @@ const KNOWN: Known[] = [
   // Kept, bounded: a reader in the same turn as a heartbeat's write, before its event, lists the folder to see it (and once
   // more when the folder's stamp was too young to keep): asserted below, at most two per write.
   { match: /^list\.liveCatchUps$/, branch: "(kept: a reader's catch-up with a write before its event)", why: "asserted below: at most two per heartbeat written" },
+  // Kept, bounded: a heartbeat's rename moves the folder's stamp as a record added or removed does (whose event the watch
+  // may drop), so reading a named heartbeat also looks at the folder's names (no stat), and once more after its settle
+  // window when that look came too early. Asserted below: at most two per heartbeat written.
+  { match: /^list\.liveNameChecks$/, branch: "(kept: a look at the live folder's names when its stamp moved under a heartbeat)", why: "asserted below: at most two per heartbeat written" },
   { match: /^list\.liveListings$/, branch: "(kept: the live folder's once-a-minute listing behind its watch)", why: "asserted below: at most once a window" },
   // Kept while a window listens (§app.decisions/push): the feed watch's 5 s live check and its 60 s folder re-sync.
   // Asserted below: never without a client (the watch stays armed, its clock doesn't run).
@@ -229,6 +233,7 @@ function judge(label: string, w: { counters: Record<string, number>; childTicks:
   assert.ok((w.counters["list.liveListings"] ?? 0) <= Math.ceil(WINDOW_MS / 60_000), `the live folder listed at most once a minute (${label}): ${w.counters["list.liveListings"]}`);
   const outreach = w.counters["reads.outreach settings.count"] ?? 0;
   assert.ok(outreach <= Math.ceil(WINDOW_MS / 60_000) + 1, `the outreach settings read at most once a minute (${label}): ${outreach}`);
+  assert.ok((w.counters["list.liveNameChecks"] ?? 0) <= beats, `at most two looks at the live folder's names per heartbeat (${label}): ${w.counters["list.liveNameChecks"]} > ${beats}`);
   assert.ok((w.counters["list.liveCatchUps"] ?? 0) <= beats, `at most two catch-up listings per heartbeat (${label}): ${w.counters["list.liveCatchUps"]} > ${beats}`);
   // The kept wake-keeper checks: one stat per followed folder (the homes holding wakes, here the job chats') and the
   // state root's, per tick; never a walk of every home.

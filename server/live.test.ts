@@ -320,3 +320,40 @@ test("a read in a write's own turn catches up with it: counted as a catch-up (at
   rmSync(join(liveDir, "p23-c.json"));
   await settle();
 });
+
+test("a record added while another heartbeats is seen at once, even when the watch drops its event", async () => {
+  const live = await import("./live");
+  const beating = join(agentDir, "sessions", "beat.jsonl");
+  const opened = join(agentDir, "sessions", "opened.jsonl");
+  const beat = (status: string) => {
+    writeFileSync(join(liveDir, ".p30-beat.json.tmp"), record(beating, status));
+    renameSync(join(liveDir, ".p30-beat.json.tmp"), join(liveDir, "p30-beat.json"));
+  };
+  beat("idle");
+  await settle();
+  assert.equal(readLive().get(beating)?.status, "idle");
+  const l0 = live.liveListings;
+  const n0 = live.liveNameChecks;
+  // A terminal opens a session just after the other chat's heartbeat; the watch names the heartbeat but drops the
+  // new record's event (Bun can drop an event that follows another by a few ms).
+  live.dropLiveEventsForTest((name) => name === "p30-opened.json");
+  try {
+    beat("busy");
+    writeFileSync(join(liveDir, "p30-opened.json"), record(opened, "idle"));
+    await settle(); // the heartbeat's event has named it; the new record's never comes
+    assert.equal(readLive().get(beating)?.status, "busy", "the heartbeat the watch named is read");
+    assert.equal(readLive().get(opened)?.status, "idle", "the new record is seen by the same call, not when the view ages out");
+    assert.equal(live.liveListings, l0, "no listing of the folder, periodic or full");
+    assert.equal(live.liveNameChecks, n0 + 1, "one look at the folder's names, counted apart");
+    // Removed, its event dropped too, while the other beats again: gone at once.
+    rmSync(join(liveDir, "p30-opened.json"));
+    beat("idle");
+    await settle();
+    assert.equal(readLive().get(beating)?.status, "idle");
+    assert.equal(readLive().get(opened), undefined, "a removal whose event was dropped is gone at once");
+  } finally {
+    live.dropLiveEventsForTest(null);
+  }
+  rmSync(join(liveDir, "p30-beat.json"));
+  await settle();
+});

@@ -256,6 +256,8 @@ const KEPT = [
 const BOUNDED = [
   // The live folder is listed again behind its watch at most once a minute.
   { match: /^list\.liveListings$/, bound: (r) => Math.ceil(r.seconds / 60), why: "at most once a minute" },
+  // A heartbeat's rename moves the folder's stamp, so its read also looks at the folder's names (live.ts liveNameChecks).
+  { match: /^list\.liveNameChecks$/, bound: (r, w) => 2 * w * (Math.ceil(r.seconds / 3) + 1), why: "at most two looks at the names per heartbeat" },
   // A heartbeat's own record is read when the watch names it and once more after its settle window (live.ts).
   { match: /^reads\.live records\.count$/, bound: (r, w) => 2 * w * (Math.ceil(r.seconds / 3) + 1), why: "at most two reads per heartbeat" },
   { match: /^reads\.live records\.bytes$/, bound: () => Infinity, why: "judged by the count" },

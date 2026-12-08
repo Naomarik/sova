@@ -13,10 +13,10 @@ import type { Duplex } from "node:stream";
 import { WebSocket, WebSocketServer, type ClientOptions, type ServerOptions } from "ws";
 
 // ─── WebSocket size cap ─────────────────────────────────────────────────────────────────────────
-// Bun replaces the `ws` package with its own shim, which ignores `maxPayload`. The check below is
-// applied on every runtime instead of being probed for: where ws enforces the cap itself, an
-// oversized message is dropped before it is emitted, so the check costs one size read per message
-// and never fires.
+// Bun up to 1.4.2 replaced the `ws` package with its own shim, which ignored `maxPayload`; from
+// 1.4.4 ws enforces it on both runtimes. The check below is applied on every runtime instead of
+// being probed for: where ws enforces the cap itself, an oversized message is dropped before it is
+// emitted, so the check costs one size read per message and never fires.
 
 /** The close code for a message over the cap, as ws sends it itself (RFC 6455 "message too big"). */
 export const MESSAGE_TOO_BIG = 1009;
@@ -79,54 +79,24 @@ export interface CappedClientOptions extends ClientOptions {
   onOversize?: (ws: WebSocket) => void;
 }
 
-/** How long after ws's own handshake timer ours fires: where ws keeps its timeout, its error comes first. */
-const HANDSHAKE_GRACE_MS = 50;
-
 /**
- * A client WebSocket that holds `maxPayload` (default ws's 100 MiB) and `handshakeTimeout` on any
- * runtime. Bun's ws shim ignores `handshakeTimeout`: a peer that accepts the TCP connection and never
- * answers the upgrade would leave the socket connecting forever. Our own timer, a little after ws's,
- * emits the error ws emits ("Opening handshake has timed out") and terminates the socket, unless the
- * handshake got an answer (open, upgrade, unexpected-response) or ended first.
+ * A client WebSocket that holds `maxPayload` (default ws's 100 MiB) on any runtime. Its
+ * `handshakeTimeout` is ws's own: a peer that never answers the upgrade errors ("Opening handshake
+ * has timed out") and closes once, on both runtimes (Bun's shim ignored it up to 1.4.2).
  */
 export function cappedWebSocket(url: string, protocols: string | string[] | undefined, opts: CappedClientOptions = {}): WebSocket {
   const { onOversize, ...rest } = opts;
   const max = rest.maxPayload ?? DEFAULT_MAX_PAYLOAD;
   const ws = protocols === undefined ? new WebSocket(url, { ...rest, maxPayload: max }) : new WebSocket(url, protocols, { ...rest, maxPayload: max });
-  // Once ours timed out, the terminate's own errors are noise; and a socket closes once (Bun's can
-  // report a terminated handshake's close twice).
-  let timedOut = false;
-  let closed = false;
-  const timeoutError = new Error("Opening handshake has timed out");
-  const emit = ws.emit;
-  ws.emit = function (this: WebSocket, event: string | symbol, ...args: unknown[]): boolean {
-    if (event === "error" && timedOut && args[0] !== timeoutError) return false;
-    if (event === "close") {
-      if (closed) return false;
-      closed = true;
-    }
-    return emit.call(this, event, ...args);
-  } as WebSocket["emit"];
-  if (rest.handshakeTimeout && rest.handshakeTimeout > 0) {
-    const timer = setTimeout(() => {
-      if (ws.readyState !== ws.CONNECTING) return;
-      timedOut = true;
-      ws.emit("error", timeoutError);
-      ws.terminate();
-    }, rest.handshakeTimeout + HANDSHAKE_GRACE_MS);
-    timer.unref?.();
-    const answered = () => clearTimeout(timer);
-    for (const ev of ["open", "upgrade", "unexpected-response", "error", "close"]) ws.once(ev, answered);
-  }
   return enforceMaxPayload(ws, max, onOversize);
 }
 
 // ─── WebSockets over a stream ───────────────────────────────────────────────────────────────────
 // A LAN host's sockets run inside HTTP/2 CONNECT streams (§mesh.lan/reverse-channel), not on a
-// socket the runtime accepted or dialed. Bun's ws shim can't do that: its server's handleUpgrade
-// needs Bun's own server socket (it throws on any other stream), and its client ignores
-// `createConnection`. The pure-JS implementation inside the ws package does both, on every runtime,
-// so stream sockets always use it (by design, no probe: on Node it is what `ws` is anyway). It
+// socket the runtime accepted or dialed. Bun's ws shim (up to 1.4.2) couldn't do that: its server's
+// handleUpgrade needed Bun's own server socket, and its client ignored `createConnection`. The
+// pure-JS implementation inside the ws package does both, on every runtime, so stream sockets
+// always use it (by design, no probe: on Node it is what `ws` is anyway). It
 // enforces maxPayload and handshakeTimeout itself; the capped checks are kept for uniformity.
 
 type WsClasses = { WebSocket: typeof WebSocket; WebSocketServer: typeof WebSocketServer };
@@ -164,7 +134,7 @@ export function streamWebSocket(url: string, stream: Duplex, protocols: string |
 }
 
 // ─── Event-loop delay ───────────────────────────────────────────────────────────────────────────
-// Node's monitorEventLoopDelay records each timer interval (resolution + lateness). Bun 1.4.2's
+// Node's monitorEventLoopDelay records each timer interval (resolution + lateness). Bun's (1.4.4)
 // records only the lateness, so `sample - resolution` reads 0 there. Probe once: where the
 // histogram doesn't measure what Node's does, a timer-drift sampler measures it instead.
 // The probe judges by the quickest sample, never the median: on a busy machine lateness alone
@@ -273,44 +243,10 @@ export function loopDelaySampler(resolutionMs: number): LoopDelaySampler {
   };
 }
 
-// ─── permessage-deflate ─────────────────────────────────────────────────────────────────────────
-// Bun 1.4.2's ws server never negotiates permessage-deflate, whatever its options: messages go
-// uncompressed (correct, just bigger). No workaround; this probe tells the compression tests which
-// behaviour to expect.
-
-let deflateWorks: Promise<boolean> | null = null;
-
-/** Does a ws server here negotiate permessage-deflate with a client that offers it? Probed once. */
-export function wsNegotiatesDeflate(): Promise<boolean> {
-  deflateWorks ??= new Promise((resolve) => {
-    const wss = new WebSocketServer({ port: 0, host: "127.0.0.1", perMessageDeflate: true });
-    const done = (ok: boolean) => {
-      // ws's close() leaves accepted sockets open, and an open one keeps the process alive.
-      for (const s of wss.clients) s.terminate();
-      wss.close();
-      resolve(ok);
-    };
-    wss.on("error", () => done(false));
-    wss.on("listening", () => {
-      const { port } = wss.address() as { port: number };
-      const c = new WebSocket(`ws://127.0.0.1:${port}`, { perMessageDeflate: true });
-      c.on("open", () => {
-        const ok = /permessage-deflate/.test(c.extensions);
-        c.terminate();
-        done(ok);
-      });
-      c.on("error", () => done(false));
-    });
-  });
-  return deflateWorks;
-}
-
 // ─── Connection errors ──────────────────────────────────────────────────────────────────────────
 // A refused connection reaches fetch's caller as `cause.code: "ECONNREFUSED"` on Node (undici wraps
-// the socket error) and as `code: "ConnectionRefused"` on Bun 1.4.2, with other wording all round.
+// the socket error) and as its own `code: "ECONNREFUSED"` on Bun, with other wording all round.
 // Classify by code, never by message.
-
-const REFUSED_CODES = new Set(["ECONNREFUSED", "ConnectionRefused"]);
 
 /** The error's code: its own, else its cause's (fetch wraps the socket error; ws hands it over as is). */
 export function errorCode(err: unknown): string | undefined {
@@ -320,10 +256,10 @@ export function errorCode(err: unknown): string | undefined {
 }
 
 /** Was this a refused connection (nothing listening), on any runtime? */
-export const connectionRefused = (err: unknown): boolean => REFUSED_CODES.has(errorCode(err) ?? "");
+export const connectionRefused = (err: unknown): boolean => errorCode(err) === "ECONNREFUSED";
 
 // ─── Provider response reads ────────────────────────────────────────────────────────────────────
-// Bun 1.4.2's fetch hands a streamed body over in reads of 128–256 KiB where Node's are 64 KiB. pi-ai
+// Bun's fetch (1.4.4) hands a streamed body over in reads of 128–256 KiB where Node's are 64 KiB. pi-ai
 // handles every SSE event of a read before it looks at the abort signal again, and re-parses a tool
 // call's whole argument string on each delta (O(n) per delta). So after the stream guard stops a
 // runaway tool call, Bun kept parsing ~670 more deltas where Node parsed ~75: ~4x the stall. This

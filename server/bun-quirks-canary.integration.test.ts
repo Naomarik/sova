@@ -6,12 +6,11 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createServer as createHttpServer } from "node:http";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { createServer as createNetServer, type AddressInfo } from "node:net";
+import type { AddressInfo } from "node:net";
 import os from "node:os";
 import { join } from "node:path";
 import { monitorEventLoopDelay } from "node:perf_hooks";
 import { after, describe, test } from "node:test";
-import { WebSocket, WebSocketServer } from "ws";
 import { LOOP_PROBE_SAMPLES, samplesSpanIntervals } from "./runtime-quirks";
 
 // A canary is about Bun by definition: the one place outside the launcher that names it.
@@ -30,83 +29,6 @@ describe("Bun quirk canaries (docs/bun-quirks.md)", { skip }, () => {
     // The control: without the case twin, the same import loads parts.ts.
     rmSync(join(dir, "Parts.tsx"));
     assert.equal(run().stdout.trim(), "parts.ts");
-  });
-
-  test("ws-max-payload: a WebSocketServer's maxPayload is not enforced", async () => {
-    const wss = new WebSocketServer({ port: 0, host: "127.0.0.1", maxPayload: 1024 });
-    await new Promise<void>((r) => wss.on("listening", () => r()));
-    const got = new Promise<number>((resolve) => wss.on("connection", (s) => s.on("message", (m: Buffer) => resolve(m.length))));
-    const c = new WebSocket(`ws://127.0.0.1:${(wss.address() as AddressInfo).port}`);
-    c.on("error", () => {});
-    await new Promise<void>((r) => c.on("open", () => r()));
-    c.send(Buffer.alloc(4096));
-    const len = await Promise.race([got, new Promise<number>((r) => setTimeout(() => r(-1), 1000))]);
-    c.terminate();
-    wss.close();
-    assert.equal(len, 4096, "fixed: maxPayload is enforced; enforceMaxPayload in server/runtime-quirks.ts may go");
-  });
-
-  test("ws-max-payload: the shim server drops a message over 16 MiB with 1006, whatever its maxPayload", async () => {
-    const http = createHttpServer();
-    const wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 * 1024 });
-    const seen: number[] = [];
-    http.on("upgrade", (req, sock, head) => wss.handleUpgrade(req, sock, head, (s) => s.on("message", (m: Buffer) => seen.push(m.length))));
-    await new Promise<void>((r) => http.listen(0, "127.0.0.1", r));
-    const c = new WebSocket(`ws://127.0.0.1:${(http.address() as AddressInfo).port}`);
-    c.on("error", () => {});
-    await new Promise<void>((r) => c.on("open", () => r()));
-    const code = new Promise<number>((r) => c.on("close", (n: number) => r(n)));
-    c.send(Buffer.alloc(16 * 1024 * 1024 + 1));
-    const closed = await code;
-    http.close();
-    assert.deepEqual([closed, seen], [1006, []], "fixed: Bun takes a message over 16 MiB; CHAT_FRAME_MAX_BYTES (shared/chat-frame.ts) may rise");
-  });
-
-  test("ws-socket: a ws WebSocket has no _socket", async () => {
-    const wss = new WebSocketServer({ port: 0, host: "127.0.0.1" });
-    await new Promise<void>((r) => wss.on("listening", () => r()));
-    const c = new WebSocket(`ws://127.0.0.1:${(wss.address() as AddressInfo).port}`);
-    await new Promise<void>((r) => c.on("open", () => r()));
-    const socket = (c as unknown as { _socket?: unknown })._socket;
-    c.terminate();
-    wss.close();
-    assert.equal(socket, undefined, "fixed: _socket exists; server/compression.test.ts may read it again");
-  });
-
-  test("ws-deflate: a ws server never negotiates permessage-deflate", async () => {
-    const wss = new WebSocketServer({ port: 0, host: "127.0.0.1", perMessageDeflate: true });
-    await new Promise<void>((r) => wss.on("listening", () => r()));
-    const c = new WebSocket(`ws://127.0.0.1:${(wss.address() as AddressInfo).port}`, { perMessageDeflate: true });
-    await new Promise<void>((r) => c.on("open", () => r()));
-    const ext = c.extensions;
-    c.terminate();
-    wss.close();
-    assert.equal(ext, "", "fixed: permessage-deflate is negotiated; compression.test.ts's deflate tests run again, drop the probe's skip");
-  });
-
-  test("fetch-refused: a refused fetch carries code ConnectionRefused, not cause.code ECONNREFUSED", async () => {
-    const s = createNetServer();
-    await new Promise<void>((r) => s.listen(0, "127.0.0.1", () => r()));
-    const { port } = s.address() as AddressInfo;
-    await new Promise((r) => s.close(r));
-    const err = await fetch(`http://127.0.0.1:${port}/`).then(() => null, (e: unknown) => e as { code?: string; cause?: { code?: string } });
-    assert.ok(err, "the fetch was refused");
-    assert.equal(err.cause?.code, undefined, "fixed: the cause carries ECONNREFUSED as on Node; REFUSED_CODES in server/runtime-quirks.ts may drop ConnectionRefused");
-    assert.equal(err.code, "ConnectionRefused");
-  });
-
-  test("ws-handshake-timeout: a ws client's handshakeTimeout never fires", async () => {
-    const wedged = createNetServer(() => {}); // accepts, never answers the upgrade
-    await new Promise<void>((r) => wedged.listen(0, "127.0.0.1", () => r()));
-    const c = new WebSocket(`ws://127.0.0.1:${(wedged.address() as AddressInfo).port}/`, { handshakeTimeout: 200 });
-    const ended = await new Promise<boolean>((resolve) => {
-      c.on("error", () => resolve(true));
-      c.on("close", () => resolve(true));
-      setTimeout(() => resolve(false), 800);
-    });
-    c.terminate();
-    wedged.close();
-    assert.equal(ended, false, "fixed: handshakeTimeout fires; the timer in cappedWebSocket (server/runtime-quirks.ts) may go");
   });
 
   test("fetch-read-size: a streamed fetch body arrives in reads bigger than Node's 64 KiB", async () => {

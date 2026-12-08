@@ -106,6 +106,8 @@ export function sliceUnitWatch(opts: SliceWatchOptions, h: UnitWatchHandlers): U
   /** Bumped at each (re)arm: an event of an older watch is dropped. */
   let gen = 0;
   let armed = false;
+  /** The watch sits on the slice's own folder, so its units' starts and ends are told (not only the slice's coming). */
+  let onSliceNow = false;
   let closed = false;
   let started = false;
   let retry: (() => void) | null = null;
@@ -117,6 +119,7 @@ export function sliceUnitWatch(opts: SliceWatchOptions, h: UnitWatchHandlers): U
   };
   const drop = () => {
     gen++;
+    onSliceNow = false;
     const old = w;
     w = null;
     try {
@@ -180,7 +183,10 @@ export function sliceUnitWatch(opts: SliceWatchOptions, h: UnitWatchHandlers): U
     } catch (err) {
       return lose(`can't watch ${dir}: ${err instanceof Error ? err.message : String(err)}`);
     }
+    onSliceNow = onSlice;
     setArmed(true, why);
+    // The slice's next folder made between the look above and the watch: no event will tell it, so move down now.
+    if (!onSlice && exists(join(dir, parts[depth]!))) moved("the slice's folder appeared while arming");
   }
 
   arm("armed");
@@ -189,7 +195,7 @@ export function sliceUnitWatch(opts: SliceWatchOptions, h: UnitWatchHandlers): U
     get armed() {
       return armed;
     },
-    covers: (unit) => !!target && unit.startsWith(prefix()) && exists(join(target, `${unit}.service`)),
+    covers: (unit) => onSliceNow && !!target && unit.startsWith(prefix()) && exists(join(target, `${unit}.service`)),
     close() {
       closed = true;
       retry?.();

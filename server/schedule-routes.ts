@@ -13,7 +13,7 @@ import { promptSession } from "./session-prompt";
 import { listPlaybooks, listProjectPlaybooks, readProjectPlaybook } from "./playbooks";
 import { findProfile, profileRefusedWhy } from "./profile-sources";
 import { projectRootOf } from "./project-root";
-import { DEFAULT_TICK_MS, followDue, ScheduleKeeper, scheduleKeeper, scheduleRunsFile, schedulesFile, setScheduleKeeper, type LoginNow } from "./schedules";
+import { DEFAULT_TICK_MS, followDue, ScheduleKeeper, scheduleKeeper, scheduleRunsFile, schedulesFile, setScheduleKeeper, standingFiles, type LoginNow } from "./schedules";
 import { readSeen } from "./seen";
 import { titleNewChat } from "./session-titles";
 import { lastListedRows, listSessions } from "./sessions-index";
@@ -22,7 +22,7 @@ import { readinessCovers, readinessIdle, readinessReading } from "./merge-readin
 import type { HEntry } from "../shared/harness";
 import { readBranch } from "./harness/pi/reader";
 import { configureAutomationSession, createAutomationSession } from "./automation-session";
-import { hostIdentity } from "./org-holder";
+import { hostFile, hostIdentity } from "./org-holder";
 import { playbookPayload } from "./playbook-payload";
 import { getSessionSummary } from "./sessions-index";
 import { readAutomations } from "./automation-files";
@@ -166,9 +166,11 @@ export function startScheduleKeeper(request: AppRequest): ScheduleKeeper {
   setInterval(find, DISCOVER_MS).unref();
   // The first tick after the server is up, so a fire missed while it was down goes out (or is skipped) once. After it,
   // one timer at the next due time (keeper.nextDue), re-armed by every store step and by a change to the store or to
-  // the logins' standing written by another process (a chat hitting a limit): no tick while nothing is due.
+  // the logins' standing written by another process (a chat hitting a limit): no tick while nothing is due. A parked
+  // schedule (paused, another device's) is looked at again when what paused it changes: a profile approved or edited,
+  // this host's id, or its project's playbook, automation or profile folders (followDue).
   setTimeout(tick, 5000).unref();
-  followDue(keeper, tick, tickMs, speed, [schedulesFile(), accountsStatePath(agentRoot())]);
+  followDue(keeper, tick, tickMs, speed, [schedulesFile(), accountsStatePath(agentRoot()), ...standingFiles(), hostFile()]);
   return keeper;
 }
 

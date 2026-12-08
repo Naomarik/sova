@@ -3,12 +3,12 @@
 // the promotion commit (only the spec files the promotion changed, skipped with the reason otherwise).
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, test } from "node:test";
 import { LOCAL_ONLY_IGNORE } from "./project-worktrees";
-import { gitRootStats, readWorktreeRefs, refReadingStats } from "./project-worktrees";
+import { gitRootStats, keepGitRootAnswersForTest, readWorktreeRefs, refReadingStats } from "./project-worktrees";
 import type { Git } from "../pi-config/extensions/worktrees/git.ts";
 import { runGit } from "../pi-config/extensions/worktrees/git.ts";
 import { commitSpec, cutWorktree, DETACHED, gitRootOf, mergeBack, NO_COMMITS, NOT_GIT, readWorktree, removeWorktree, specSnapshot, worktreeSlug, type GitRoot } from "./project-worktrees";
@@ -118,6 +118,38 @@ describe("a coding session's worktree", () => {
     assert.equal((await rootOf(root)).head, git(root, "rev-parse", "HEAD"), "a packed branch's move");
     git(root, "checkout", "-q", "--detach");
     assert.deepEqual(await gitRootOf(root), { reason: DETACHED }, "detached");
+  });
+
+  test("a commit landing while the root is read is never kept under the new commit's stamp", async () => {
+    const root = repo();
+    let landed = false;
+    // The real runner, except that a commit lands on the branch right after Git answers the HEAD read.
+    const racing: Git = async (args, cwd) => {
+      const r = await runGit(args, cwd);
+      if (!landed && args.includes("HEAD^{commit}")) {
+        landed = true;
+        commitIn(root, "race.txt", "race\n");
+      }
+      return r;
+    };
+    keepGitRootAnswersForTest(racing);
+    try {
+      await gitRootOf(root, racing);
+      assert.ok(landed);
+      assert.equal((await rootOf(root)).head, git(root, "rev-parse", "HEAD"), "the next read names the landed commit");
+    } finally {
+      keepGitRootAnswersForTest(null);
+    }
+  });
+
+  test("a root reached through a link keeps its answer like its real path", async () => {
+    const root = repo();
+    const link = join(tmp, `link${n}`);
+    symlinkSync(root, link);
+    await rootOf(link);
+    const runs = gitRootStats.git;
+    assert.equal((await rootOf(link)).head, git(root, "rev-parse", "HEAD"));
+    assert.equal(gitRootStats.git, runs, "answered from the kept reading");
   });
 
   test("the refs-only reading runs no git status and answers merged from the refs; unmoved refs run no Git", async () => {

@@ -530,6 +530,31 @@ test("the keeper's next due time: none while nothing is approved, the next fire 
   assert.equal(h.keeper.nextDue(30_000), Date.parse("2026-10-05T09:35:00Z"), "a limited login: when its limit ends, if sooner");
 });
 
+test("a paused schedule's past fire is no due time: no tick until a store step, which looks once more", async () => {
+  // Every pause the files or Settings bring (the store step that undoes each is not a tick).
+  const pauses: { name: string; pause(h: Harness): void; resume(h: Harness): void }[] = [
+    { name: "its profile needs approval", pause: (h) => (h.profile.approval = "needed"), resume: (h) => (h.profile.approval = "approved") },
+    { name: "its playbook is gone", pause: (h) => h.playbooks.delete("merge-round"), resume: (h) => h.playbooks.set("merge-round", { title: "Merge round", when: "every 30m", profile: "merge-captain", tz: "UTC" }) },
+  ];
+  for (const p of pauses) {
+    const h = harness();
+    await tickAt(h, "2026-10-05T09:00:00Z");
+    await approve(h);
+    p.pause(h);
+    await tickAt(h, "2026-10-05T09:31:00Z");
+    assert.equal(h.created.length, 0, `${p.name}: paused, nothing fired`);
+    assert.equal(h.keeper.nextDue(30_000), null, `${p.name}: its past fire is no due time`);
+    await tickAt(h, "2026-10-05T09:32:00Z");
+    assert.equal(h.keeper.nextDue(30_000), null, `${p.name}: nor after the next tick`);
+    p.resume(h);
+    await h.keeper.list(); // a store step that isn't a tick (a discovery, a listing)
+    assert.equal(h.keeper.nextDue(30_000), Date.parse("2026-10-05T09:30:00Z"), `${p.name}: after a store step the next tick looks again`);
+    await tickAt(h, "2026-10-05T09:33:00Z");
+    assert.equal(h.created.length, 1, `${p.name}: resumed, the missed fire goes out late`);
+    assert.equal(h.keeper.nextDue(30_000), Date.parse("2026-10-05T10:00:00Z"), `${p.name}: then its next fire`);
+  }
+});
+
 test("the driver ticks once at the due time, not before; a step re-arms it; a change to a watched file ticks at once", async () => {
   const { followDue } = await import("./schedules");
   const h = harness();

@@ -289,7 +289,15 @@ export class MessageLabeller {
             left.push(s.path);
             continue;
           }
-          seen = { stamp: s.lastActiveAt, pending: pendingMessages(await this.d.read(s.path), store.read(s.id), periods) };
+          let own: Awaited<ReturnType<LabellerDeps["read"]>>;
+          try {
+            own = await this.d.read(s.path);
+          } catch {
+            // Moved or deleted since it was listed: the rest of the pass goes on; nothing is kept, so it is read again
+            // at the next pass that names it.
+            continue;
+          }
+          seen = { stamp: s.lastActiveAt, pending: pendingMessages(own, store.read(s.id), periods) };
           this.seen.set(s.path, seen);
         }
         let waiting = Infinity;

@@ -2562,6 +2562,9 @@ export class ProjectEngine {
     this.limitDue = null;
     let busy = false;
     let unwatched = false;
+    // A look that failed or couldn't read its units' state counted nothing: the next waits for no event, it comes at
+    // the idle tick.
+    let failed = false;
     this.limitLooking = true;
     try {
       const t = await this.limitTick();
@@ -2570,6 +2573,7 @@ export class ProjectEngine {
       for (const d of t.did) console.log(`[project-services] restart limit: ${d}`);
       for (const s of t.said) console.warn(`[project-services] restart limit watch: ${s}`);
     } catch (err) {
+      failed = true;
       console.error("[project-services] restart limit watch:", err instanceof Error ? err.message : err);
     } finally {
       this.limitLooking = false;
@@ -2582,7 +2586,7 @@ export class ProjectEngine {
     this.limitAgain = false;
     if (busy || this.limitPoked) this.limitSchedule(LIMIT_BUSY_TICK_MS);
     else if (again) this.limitSchedule(UNIT_LOOK_DELAY_MS);
-    else if (this.limitEvents?.armed && !unwatched) this.limitQuiet();
+    else if (this.limitEvents?.armed && !unwatched && !failed && !this.limitBlind) this.limitQuiet();
     else this.limitSchedule(LIMIT_TICK_MS);
     this.limitPoked = false;
   }

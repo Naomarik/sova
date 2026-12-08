@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, rmdirSync } from "node:fs";
+import { watch as fsWatch, mkdirSync, mkdtempSync, rmSync, rmdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -99,6 +99,36 @@ test("a slice with no folder yet is waited for above it, and its units are told 
     mkdirSync(join(slice, `${PREFIX}i2-api.service`));
     assert.deepEqual(await next(), [`${PREFIX}i2-api`]);
     assert.equal(w.armed, true);
+  } finally {
+    w.close();
+  }
+});
+
+test("a slice made while the watch arms above it: nothing in it counts as covered until the watch moves onto it, which it does at once", async () => {
+  const mgr = scratch();
+  const above = join(mgr, "sova.slice");
+  mkdirSync(join(above, "sova-chats.slice"), { recursive: true });
+  const slice = join(above, SLICE);
+  const unit = `${PREFIX}i1-web`;
+  let raced = false;
+  const { w, next } = told(mgr, {
+    // systemd makes the slice, with a unit in it, after the watch found it missing and before inotify watches its parent.
+    watch: (dir, listener) => {
+      if (!raced && dir === above) {
+        raced = true;
+        mkdirSync(join(slice, `${unit}.service`), { recursive: true });
+      }
+      return fsWatch(dir, { persistent: false }, listener);
+    },
+  });
+  try {
+    assert.ok(raced);
+    assert.equal(w.covers(unit), false, "watched only above its slice: not covered");
+    // The move onto the slice: every unit is looked at ([]).
+    assert.deepEqual(await next(), []);
+    assert.equal(w.covers(unit), true);
+    rmdirSync(join(slice, `${unit}.service`));
+    assert.deepEqual(await next(), [unit], "its end is told");
   } finally {
     w.close();
   }

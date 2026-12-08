@@ -63,6 +63,10 @@ const KNOWN: Known[] = [
   { match: /^spawns\.byCaller\.server\/project-services\/drivers\.ts:/, branch: "feat/idle-services", why: "systemctl list-units of the project units" },
   // Kept by design (q1): the feed's once-a-minute safety check while a window is open. It stays; what it may set
   // off (a list build, a bump, a diff) is the session list's entries above, and goes when they do.
+  // Kept by design (§app.projects/icon: a new or changed icon file is noticed within about 30 s): a found icon's folder
+  // rescan, at most once per project per 30 s and only when a project list is asked for. It stats the ~25 candidate
+  // places and reads none that is unchanged (projects/icon.ts keeps them by path, size and mtime).
+  { match: /^fs\.sampledCallers\.(lstatSync|realpathSync|statSync)[^<]*server\/projects\/icon\.ts:/, branch: "(kept: the found icon's 30 s folder rescan)", why: "stats only, once per project per 30 s" },
   { match: /^timers\.feed safety net$/, branch: "(kept: the window's once-a-minute safety check)", why: "asserted below: fires with a client, never without" },
   // Summaries of the per-caller rows above: covered while any caller is.
   { match: /^spawns\.(total|byProgram\.|byCommand\.)/, branch: "(each spawns.byCaller entry above)", why: "totals of the callers" },

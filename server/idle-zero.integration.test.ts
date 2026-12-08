@@ -172,7 +172,7 @@ async function adoptedBuild(root: string, projectId: string): Promise<void> {
   // The control: the session list located it and asked Git once (build-merged), so a window where neither moves
   // means its merged mark stood on stamps, not that the list never reached it.
   const timers = async () => ((await readout()) as { timers: Record<string, number> }).timers;
-  for (const t = Date.now(); !((await timers())["build merged read"] >= 1); await sleep(200))
+  for (const t = Date.now(); ((await timers())["build merged read"] ?? 0) < 1; await sleep(200))
     if (Date.now() - t > 30_000) assert.fail("the session list never read the adopted build's merged mark");
 }
 

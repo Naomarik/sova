@@ -66,8 +66,8 @@ export interface ProcessFacts {
 	cwdOf(pids: number[]): Map<number, string> | null;
 	/** `pid`'s environment; null when it can't be read (another user's process, gone, or no way to read it). */
 	envOf(pid: number): Record<string, string> | null;
-	/** The environment of every process whose environment can be read (this user's), in one look; null when the
-	    table can't be read. */
+	/** The environment of every process whose environment can be read (this user's; on macOS not a program the
+	    system protects, such as /bin/sh), in one look; null when the table can't be read. */
 	environments(): Map<number, Record<string, string>> | null;
 }
 
@@ -464,14 +464,16 @@ export function parseLsofNames(text: string): Map<number, string> {
 /**
  * The environment `ps -E` prints after a process's command line (macOS and the BSDs, for this user's own
  * processes): the command line alone (`plain`) is cut off the front, and what is left is split before each
- * `NAME=` (pure, for tests). Null when `withEnv` doesn't start with `plain`: not one process's two readings.
+ * `NAME=` (pure, for tests). Null when `withEnv` doesn't start with `plain` (not one process's two readings), or
+ * when it shows nothing more: macOS prints no environment for a program it protects (Apple's own, /bin/sh and
+ * /usr/bin/git among them), and no running process has an empty one, so nothing shown is unreadable.
  */
 export function parsePsEnv(plain: string, withEnv: string): Record<string, string> | null {
 	const cmd = plain.replace(/\n+$/, "");
 	const all = withEnv.replace(/\n+$/, "");
 	if (!cmd || !all.startsWith(cmd)) return null;
 	const rest = all.slice(cmd.length).trim();
-	return envOfPairs(rest ? rest.split(/ (?=[A-Za-z_][A-Za-z0-9_]*=)/) : []);
+	return rest ? envOfPairs(rest.split(/ (?=[A-Za-z_][A-Za-z0-9_]*=)/)) : null;
 }
 
 /** `ps -o pid=,command=` lines → each pid's line after its pid (pure, for tests). */
@@ -485,7 +487,8 @@ function commandsByPid(text: string): Map<number, string> {
 }
 
 /** Every process's environment from two whole-table readings, `ps -A -o pid=,command=` without and with `-E`
-    (pure, for tests): a process whose two lines don't match (it changed between them) or that shows none is left out. */
+    (pure, for tests): a process whose two lines don't match (it changed between them) or that shows none (one macOS
+    protects) is left out. */
 export function parsePsEnvironments(plain: string, withEnv: string): Map<number, Record<string, string>> {
 	const before = commandsByPid(plain);
 	const out = new Map<number, Record<string, string>>();

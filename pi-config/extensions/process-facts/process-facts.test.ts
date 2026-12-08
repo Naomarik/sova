@@ -32,7 +32,8 @@ test("ps readings: etime, rss, the program table (a name may hold spaces)", () =
 test("ps -E: the environment is what follows the plain command line; a mismatch reads nothing", () => {
 	// As macOS prints it: the command line, then each NAME=value, space-separated, nothing marking where one ends.
 	assert.deepEqual(parsePsEnv("git cat-file --batch\n", "git cat-file --batch GIT_DIR=/r/.git HOME=/Users/a b PATH=/bin\n"), { GIT_DIR: "/r/.git", HOME: "/Users/a b", PATH: "/bin" });
-	assert.deepEqual(parsePsEnv("git x=1\n", "git x=1\n"), {}, "an argument shaped like NAME=value is the command's, not the environment's");
+	assert.deepEqual(parsePsEnv("git x=1\n", "git x=1 HOME=/h\n"), { HOME: "/h" }, "an argument shaped like NAME=value is the command's, not the environment's");
+	assert.equal(parsePsEnv("/bin/sh -c x\n", "/bin/sh -c x\n"), null, "none shown (a program macOS protects): unreadable, never an empty environment");
 	assert.equal(parsePsEnv("git status\n", "zsh HOME=/h\n"), null);
 	assert.equal(parsePsEnv("", "x"), null);
 	const plain = "  10 git cat-file --batch\n  11 /bin/zsh -l\n  12 (other)\n";
@@ -40,7 +41,7 @@ test("ps -E: the environment is what follows the plain command line; a mismatch 
 	assert.deepEqual([...parsePsEnvironments(plain, withEnv)], [
 		[10, { GIT_DIR: "/r/.git" }],
 		[11, { PI_CODING_AGENT_DIR: "/a", SOVA_CHAT_ID: "c" }],
-	], "another user's process shows no environment, and one that started between the two readings is left out");
+	], "another user's process (or one macOS protects) shows no environment, and one that started between the two readings is left out");
 });
 
 test("the ps reader asks ps and lsof scoped to the pids it needs, and keeps this process's own start time", () => {

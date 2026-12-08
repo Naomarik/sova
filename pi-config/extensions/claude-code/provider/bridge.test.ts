@@ -375,6 +375,26 @@ test("the bridge frames a new session's multi-message history as joined", { time
 	await bridge.disposeAll();
 });
 
+test("a chat's hidden note before its first message (the Setup chat's instructions) reaches a new CLI child in its first message, ahead of the user's words", { timeout: 8000 }, async () => {
+	// pi hands the provider a custom note as a user message (convertToLlm); Sova's Setup chat starts with one, then
+	// the user's first message (§app.project-setup/context).
+	const note = "Playbook: Project setup — /opt/sova/system-playbooks/project-setup\nRead /opt/sova/system-playbooks/project-setup/PLAYBOOK.md now and follow it.\n---\n\n## This project\n- Name: Shop";
+	const first = "Review how landing has gone over the last 30 days.";
+	const { bridge, children } = harness();
+	await collectAfter(bridge.runTurn(request([user(note), user(first)])), async () => {
+		const cli = await child(children, 1);
+		await cli.waitFor((f) => f.request?.subtype === "initialize");
+		await cli.handshake();
+		const sent = await cli.waitFor((f) => f.type === "user");
+		const text: string = sent.message.content[0].text;
+		assert.ok(text.includes("## This project\n- Name: Shop"), "the note, whole");
+		assert.ok(text.includes(first), "the user's words");
+		assert.ok(text.indexOf("PLAYBOOK.md now and follow it") < text.indexOf(first), "the note first");
+		cli.emitFrame({ type: "result", subtype: "success", is_error: false, result: "ok" });
+	});
+	await bridge.disposeAll();
+});
+
 test("folded history is labelled lossy and carries images out of band", () => {
 	const messages: Message[] = [
 		user("hello"),

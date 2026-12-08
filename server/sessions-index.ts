@@ -85,7 +85,7 @@ import { stateRoot } from "./state-root";
 import { compressedAt, compressedRows } from "./archive-compress/store";
 import { allMoved, movedOf } from "./transport/moved";
 import { compressChat, deleteCompressed } from "./archive-compress/compress";
-import { idlePeriod } from "./idle-readout";
+import { idlePeriod, noteCall } from "./idle-readout";
 
 /**
  * What another layer adds to the list (organizations: a baton session's `baton`, an org session's `org`), and
@@ -1507,6 +1507,7 @@ export const listStats = { builds: 0, listed: 0 };
     every file is stat'ed). Returns the rows, the file set they came from and what the build read. */
 function buildSessions(track?: { files?: string[]; dirty?: ReadonlySet<string>; allRows?: boolean }): Promise<{ rows: SessionSummary[]; files: string[]; mark: BuildMark }> {
   listStats.builds++;
+  noteCall("list build");
   return opTrack("buildSessions", () => buildSessionsNow(track), (b) => b.rows.length);
 }
 

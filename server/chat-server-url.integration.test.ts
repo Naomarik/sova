@@ -3,25 +3,18 @@
 // holds that server's SOVA_URL and no PORT or SOVA_PORT, and `scripts/sova.mjs` run with the chat's env reaches it.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { readdirSync, readFileSync, realpathSync } from "node:fs";
+import { realpathSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
+import { chatProcessEnvs } from "./testing/chat-process-env";
 import { startHermeticServer } from "./testing/hermetic-server";
 
 const CLI = resolve(import.meta.dirname, "..", "scripts", "sova.mjs");
 
-/** The environment of a chat process of this agent dir, once one runs. */
+/** The environment of a chat process of this agent dir, once one runs (testing/chat-process-env.ts). */
 function chatEnvOf(agentDir: string, serverPid: number): Map<string, string> | null {
-  const want = `PI_CODING_AGENT_DIR=${agentDir}`;
-  for (const d of readdirSync("/proc").filter((n) => /^\d+$/.test(n) && Number(n) !== serverPid && Number(n) !== process.pid)) {
-    try {
-      const vars = readFileSync(`/proc/${d}/environ`, "utf8").split("\0");
-      if (vars.includes(want) && vars.some((v) => v.startsWith("SOVA_CHAT_ID="))) return new Map(vars.map((v) => [v.slice(0, v.indexOf("=")), v.slice(v.indexOf("=") + 1)]));
-    } catch {
-      // A process that ended, or isn't ours.
-    }
-  }
-  return null;
+  const [env] = chatProcessEnvs(agentDir, serverPid).values();
+  return env ? new Map(Object.entries(env)) : null;
 }
 
 test("a chat's env names its own server, and the command line finds it there", { timeout: 120_000 }, async () => {

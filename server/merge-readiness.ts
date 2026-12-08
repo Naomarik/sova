@@ -670,8 +670,8 @@ export interface ReadinessDeps {
       run at `commit`, §chat.worktrees/newest-commit). */
   passedAfter?: (dir: string, branch: string, commit: string, kind: string) => Promise<boolean>;
   /** The Git inputs a tree's readiness reads, as stat stamps (worktrees.ts gitInputsStamp): the
-      session feed's readiness watch compares them (checkReadinessInputs). */
-  inputsStamp?: (dir: string, baseBranch?: string) => string | null;
+      session feed's readiness watch compares them (checkReadinessInputs). `together`: one pass's shared reads. */
+  inputsStamp?: (dir: string, baseBranch?: string, together?: Map<string, unknown>) => string | null;
   /** How many commits of real work a branch has past `from` up to `to` (its first-parent line, merges not counted, so
       a catch-up merge of its target is none); null when `from` isn't on `to`'s history (rewritten) or git can't say. A
       mark holds across a head reached with none (§chat.worktrees/ready-to-land). Absent: asked of `git`. */
@@ -1779,10 +1779,10 @@ export function askTreesOf(s: Pick<SessionSummary, "id" | "path" | "readiness" |
 }
 
 /** A session's own trees' Git inputs, or undefined when none can be read. */
-function watchStamp(facts: FileFacts, sessionId: string): string | undefined {
+function watchStamp(facts: FileFacts, sessionId: string, together?: Map<string, unknown>): string | undefined {
   const trees = facts.trees.filter((t) => t.status !== "dropped" && t.session === sessionId);
   if (!trees.length || !deps.inputsStamp) return undefined;
-  const parts = trees.map((t) => deps.inputsStamp!(t.path, t.baseBranch) ?? "unreadable");
+  const parts = trees.map((t) => deps.inputsStamp!(t.path, t.baseBranch, together) ?? "unreadable");
   return parts.join("\n");
 }
 
@@ -1806,6 +1806,8 @@ function pushStampOf(s: SessionSummary, facts: FileFacts): string | null {
  */
 export function checkReadinessInputs(): number {
   let n = 0;
+  // One pass, one synchronous run: what its rows' trees share (a repository's refs, its queue's target) is read once.
+  const together = new Map<string, unknown>();
   for (const [path, hit] of cache) {
     if (!hit.facts || active.has(path) || queued.has(path) || parked(hit.row)) continue;
     // A merge waiting for its push: its remote-tracking ref moving (a push, a fetch) reads it again, merged or not.
@@ -1813,7 +1815,7 @@ export function checkReadinessInputs(): number {
     if (!pushed) {
       if (!hit.watch) continue;
       if (hit.value?.trees.length && hit.value.trees.every((t) => t.state === "merged" || t.state === "removed")) continue;
-      if (watchStamp(hit.facts, hit.row.id) === hit.watch) continue;
+      if (watchStamp(hit.facts, hit.row.id, together) === hit.watch) continue;
     }
     forced.add(path);
     queued.set(path, fileInput(hit.row));

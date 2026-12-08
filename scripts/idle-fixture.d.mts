@@ -31,3 +31,12 @@ export interface IdleFixture {
 }
 
 export function buildIdleFixture(opts: IdleFixtureOptions): IdleFixture;
+
+export function seedAdoptedBuilds(o: {
+  api: (method: string, path: string, body?: unknown) => Promise<any>;
+  root: string;
+  projectId: string;
+  count?: number;
+  padBytes?: number;
+  seed?: number;
+}): Promise<{ started: number; adopted: number }>;

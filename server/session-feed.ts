@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto";
 import { archivedGlance, inOpenScope, rowEntry, rowsDigest } from "../src/lib/summary-diff";
 import { attentionChanged } from "./attention-memo";
 import { feedConnected, feedHeard, listGeneration, listInputsMoved } from "./list-generation";
+import { noteTimerWork } from "./idle-readout";
 
 /**
  * The session feed: WS /ws/watch?feed=sessions (shared/protocol.ts SessionFeedMessage). The server
@@ -277,6 +278,7 @@ export class SessionFeed {
       if (!this.seeded) this.epochId = newEpoch();
       this.timer = setInterval(() => {
         this.checkDue = true;
+        noteTimerWork("feed safety net");
         // The safety net is for a change no source tells of: no kept list stands past it (nudge), and its build stats
         // what a row reads from outside (session files, row stores), building again only the rows those moved.
         this.nudge(0);

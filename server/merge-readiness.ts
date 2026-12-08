@@ -33,6 +33,7 @@ import { sessionRowChanged, sessionsChanged } from "./list-generation";
 import { opTrack } from "./stall-recorder";
 import { needsRestart } from "./restart-paths";
 import { isOldFile } from "./old-scans";
+import { noteTimerWork } from "./idle-readout";
 
 /**
  * Merge readiness (§chat.worktrees/readiness): for each worktree a session tracks and owns, whether
@@ -1907,6 +1908,7 @@ export function readinessOverlay(s: SessionSummary): SessionReadiness | undefine
   const moved = !hit || hit.key !== input.key || hit.file !== input.file || treesMoved;
   const aged = !parked(s) && !!hit?.scan?.found && deps.now() - hit.at >= (idleHit ? IDLE_TTL_MS : READINESS_TTL_MS);
   if (moved || aged) {
+    if (!moved) noteTimerWork("readiness re-read by age");
     queued.set(s.path, input);
     void drain();
   }

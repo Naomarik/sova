@@ -413,7 +413,15 @@ export interface MergeDecl {
 }
 
 /** One folder rule: a changed path matching one of `paths` (globs relative to the repository root: `**` any depth,
+  /** Files the project regenerates (§app.merge-queue/regenerate): when EVERY file a merge conflicts in (spec drafts
+   *  aside) matches `paths`, the run takes the target's side of them, finishes the merge, runs setup and the install as
+   *  usual, then `run` with the conflicted paths (appended, and in SOVA_REGENERATE_PATHS), and keeps the result only
+   *  when nothing outside `paths` changed. Read from the target's definition only. Absent: every conflict goes the
+   *  usual way. */
+  regenerate?: { paths: string[]; run: Argv; timeout: number };
  *  `*` within a folder, `?` one character) adds the merge check `check` to the run, narrowed by `select` (appended to
+/** At most this many globs in `merge.regenerate.paths`. */
+export const REGENERATE_PATHS_MAX = 50;
  *  its command), with `why` shown beside it. A check that declares `needsSelect` must be given a `select`. */
 export interface MergeRuleDecl {
   paths: string[];
@@ -563,7 +571,7 @@ export const DEFINITION_KEYS = {
   rollback: [["steps"], ["none"]],
   credential: ["name", "kind", "check"],
   requires: ["tests"],
-  merge: ["target", "push", "checks", "install", "review", "land", "request", "reuse", "deleteBranches", "rules", "remote", "squash", "reviewFixes", "scan"],
+  merge: ["target", "push", "checks", "install", "review", "land", "request", "reuse", "deleteBranches", "rules", "remote", "squash", "reviewFixes", "scan", "regenerate"],
   mergeCheck: ["id", "label", "run", "timeout", "rerun", "requires", "optional", "needsSelect", "perSelector", "cwd", "env", "report", "rerunTest", "leakScan"],
   mergeReport: [["junit"], ["tap"]],
   mergeRule: ["paths", "check", "select", "why"],
@@ -571,6 +579,7 @@ export const DEFINITION_KEYS = {
   release: ["playbook", "tag", "scheme", "channels", "commit", "checks", "quietMin"],
   releaseCheck: ["id", "label", "run", "timeout", "rerun", "requires", "leakScan"],
 } as const;
+  mergeRegenerate: ["paths", "run", "timeout"],
 const K = DEFINITION_KEYS;
 
 function keysOnly(o: Obj, allowed: readonly string[], path: string): void {
@@ -1051,6 +1060,7 @@ function mergeDecl(v: unknown, services: readonly ServiceDecl[]): MergeDecl {
   if (o.review !== undefined) out.review = relPath(o.review, "$.merge.review", true);
   if (o.land !== undefined) {
     if (typeof o.land !== "string" || !(MERGE_LAND_HOWS as readonly string[]).includes(o.land)) throw new DefinitionError("$.merge.land", `must be one of ${MERGE_LAND_HOWS.map((h) => `"${h}"`).join(", ")}`);
+  if (o.regenerate !== undefined) out.regenerate = regenerateDecl(o.regenerate, out.install);
     out.land = o.land as (typeof MERGE_LAND_HOWS)[number];
   }
   if (o.request !== undefined) out.request = relPath(o.request, "$.merge.request", true);
@@ -1086,6 +1096,46 @@ function mergeDecl(v: unknown, services: readonly ServiceDecl[]): MergeDecl {
 /** A folder rule's path glob: relative to the repository root, inside it, no empty segment. */
 function ruleGlob(v: unknown, path: string): string {
   if (typeof v !== "string" || !v.trim() || v.length > 300) throw new DefinitionError(path, "must be a path glob (1 to 300 characters)");
+/** A repository path glob as a RegExp: `**` any depth (including none), `*` within one folder, `?` one character.
+ *  The one reading of the merge section's path globs (folder rules, regenerated files). Pure. */
+export function globRe(glob: string): RegExp {
+  let re = "";
+  for (let i = 0; i < glob.length; i++) {
+    const c = glob[i]!;
+    if (c === "*") {
+      if (glob[i + 1] === "*") {
+        i++;
+        if (glob[i + 1] === "/") {
+          i++;
+          re += "(?:.*/)?";
+        } else re += ".*";
+      } else re += "[^/]*";
+    } else if (c === "?") re += "[^/]";
+    else re += c.replace(/[.+^${}()|[\]\\]/g, "\\$&");
+  }
+  return new RegExp(`^${re}$`);
+}
+
+/** Whether `path` matches one of `globs`. */
+export const globMatches = (globs: readonly string[], path: string): boolean => globs.some((g) => globRe(g).test(path));
+
+/** `merge.regenerate`: globs of generated files and the one command that rebuilds them. A lockfile (an install input)
+ *  is never one (the install runs offline, from what the target has), nor the definition itself. */
+function regenerateDecl(v: unknown, install: MergeDecl["install"]): NonNullable<MergeDecl["regenerate"]> {
+  const x = obj(v, "$.merge.regenerate");
+  keysOnly(x, K.mergeRegenerate, "$.merge.regenerate");
+  if (!Array.isArray(x.paths) || !x.paths.length) throw new DefinitionError("$.merge.regenerate.paths", "must be a non-empty list of path globs");
+  if (x.paths.length > REGENERATE_PATHS_MAX) throw new DefinitionError("$.merge.regenerate.paths", `at most ${REGENERATE_PATHS_MAX} globs`);
+  const paths = x.paths.map((p, i) => ruleGlob(p, `$.merge.regenerate.paths[${i}]`));
+  for (const [i, g] of paths.entries()) {
+    const re = globRe(g);
+    const input = (install?.inputs ?? []).find((f) => re.test(f));
+    if (input) throw new DefinitionError(`$.merge.regenerate.paths[${i}]`, `"${g}" matches ${input}, an install input: a lockfile is never regenerated (the install runs offline)`);
+    if (re.test(CONTRACT_FILE)) throw new DefinitionError(`$.merge.regenerate.paths[${i}]`, `"${g}" matches the project definition (${CONTRACT_FILE}): name only the generated files`);
+  }
+  return { paths, run: argv(x.run, "$.merge.regenerate.run"), timeout: timeout(x.timeout, "$.merge.regenerate.timeout", HOOK_TIMEOUT_DEFAULT, HOOK_TIMEOUT_MAX) };
+}
+
   if (v.startsWith("/") || v.includes("\\") || v.includes("\0")) throw new DefinitionError(path, "must be relative to the repository root");
   if (v.split("/").some((s) => s === ".." || s === "")) throw new DefinitionError(path, "must stay inside the repository (no .., no empty folder)");
   return v;
@@ -1336,6 +1386,10 @@ export function parseDefinition(text: string): ProjectDef {
   }
   if (def.deploy) {
     const dv = deployVars(def);
+    for (const [j, a] of (def.merge.regenerate?.run ?? []).entries()) {
+      const bad = unknownVars(a, mv);
+      if (bad) throw new DefinitionError(`$.merge.regenerate.run[${j}]`, bad);
+    }
     for (const [t, where] of deployTemplates(def.deploy)) {
       const bad = unknownVars(t, dv);
       if (bad) throw new DefinitionError(`$.${where}`, bad);

@@ -57,6 +57,7 @@ import {
 import { historyWords } from "./history";
 import { mergedTree, planOf, reuseOf, settingsOf, toolsOf, toolVersion, treeShapes, withLatePicks, type PlanFacts } from "./plan";
 import { planRulesFor } from "./rules";
+import { regenerableBetween } from "./regenerate";
 import { kitChangedBy, kitHashAt } from "./review-kit";
 import { squashes } from "./run";
 import { countRestart, decisionAnsweredEvent, noticeEvent, pauseEvent, restartCauseOf, runEndedEvent, stepEnded, stepEvent } from "./activity";
@@ -1954,7 +1955,8 @@ export class ProjectQueue {
       const blocked = approval.standing && wt ? await this.fixBlocked(e, commit, approval.drafts, false) : null;
       // Already conflicting at the Land: it goes in line for the merge thread to judge, and sending it back for that
       // conflict counts no try (it is the wait Land on a blocked branch is, not a failed try).
-      if (approval.standing && (await this.git(["merge-tree", "--write-tree", "--name-only", "--no-messages", head, commit], this.root)).code === 1) e.approval.conflictAtLand = true;
+      // A conflict confined to the files the target regenerates settles itself in the run (regenerate.ts): not one.
+      if (approval.standing && (await this.git(["merge-tree", "--write-tree", "--name-only", "--no-messages", head, commit], this.root)).code === 1 && !(await this.settlesItself(head, commit))) e.approval.conflictAtLand = true;
       if (blocked) {
         e.state = "with-chat";
         e.approval.blocked = true;
@@ -4643,6 +4645,13 @@ export class ProjectQueue {
 
   /** The definition at `commit` when it parses and declares checks (a branch that fixes an invalid one); else null. */
   private async fixesDefinition(commit: string): Promise<ProjectDef | null> {
+  /** Whether merging `commit` onto the target's `head` conflicts only in files the target's definition regenerates
+   *  (§app.merge-queue/regenerate): such a conflict settles itself in the run. */
+  private async settlesItself(head: string, commit: string): Promise<boolean> {
+    const def = (await this.deps.definitionAt(this.root, head).catch(() => ({ def: null }))).def ?? null;
+    return !!(await regenerableBetween(this.root, def, head, commit).catch(() => null));
+  }
+
     const at = await this.deps.definitionAt(this.root, commit).catch(() => ({ def: null, error: "unreadable" }));
     return at.def && this.deps.checksOf(at.def) !== "unset" ? at.def : null;
   }
@@ -4715,6 +4724,8 @@ export class ProjectQueue {
       const releaseChecks = e.release && e.releaseKind === "release" && this.q.release?.id === e.release && this.q.release.checks?.length ? structuredClone(this.q.release.checks) : undefined;
       const facts: PlanFacts = {
         def,
+      // A conflict confined to the files the target regenerates: the plan shows the step that settles it.
+      const regen = !resolution && !e.release ? await regenerableBetween(this.root, def, base, e.commit) : null;
         target: this.q.target,
         base,
         commit: e.commit,
@@ -4737,6 +4748,7 @@ export class ProjectQueue {
         ...(shapes.lfs ? { lfs: true } : {}),
       };
       const { plan, planned } = planOf(facts, this.iso());
+        ...(regen ? { regenerate: { files: regen } } : {}),
       // Visibly the same plan: the entry's last run worked out the same fingerprint.
       const prev = e.runs.length ? this.store.readRun(e.runs[e.runs.length - 1]!) : null;
       if (prev?.plan?.fingerprint === plan.fingerprint) plan.sameAs = prev.id;

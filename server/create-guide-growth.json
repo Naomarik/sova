@@ -110,6 +110,7 @@
   "SOVA_RELAY_HANDOFF",
   "SOVA_RELEASE_QUIET_MS",
   "SOVA_RELEASE_STALL_POLL_MS",
+  "SOVA_REGENERATE_PATHS",
   "SOVA_REUSE_SAMPLE",
   "SOVA_REPLAY_DEBUG",
   "SOVA_REPO",
@@ -343,6 +344,7 @@
    "merge.squash": "landing",
    "merge.reviewFixes": "landing",
    "merge.scan": "landing",
+   "merge.regenerate": "landing",
    "mergeCheck.id": "landing",
    "mergeCheck.label": "landing",
    "mergeCheck.run": "landing",
@@ -365,7 +367,10 @@
    "mergeRule.why": "landing",
    "mergeInstall.run": "landing",
    "mergeInstall.inputs": "landing",
-   "mergeInstall.timeout": "landing"
+   "mergeInstall.timeout": "landing",
+   "mergeRegenerate.paths": "landing",
+   "mergeRegenerate.run": "landing",
+   "mergeRegenerate.timeout": "landing"
   },
   "setting": {
    "overseer.watch": "overseers",

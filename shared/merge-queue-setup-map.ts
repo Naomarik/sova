@@ -75,6 +75,9 @@ export interface SetupMap {
   rules: MergeRuleDecl[];
   setup: string[];
   install: { inputs: string[] } | null;
+  /** `merge.regenerate`: the files a conflict may be wholly in to settle itself, and the command (one line) that
+   *  rebuilds them. Absent: not declared (so a project that never set it keeps its setup version). */
+  regenerate?: { paths: string[]; run: string };
   review: SetupReview | null;
   land: { how: LandHow; squash: boolean };
   push: { on: boolean; remote: string | null; names: NamesState | null };
@@ -186,6 +189,7 @@ export function setupMapOf(def: ProjectDef | null, facts: SetupFacts): SetupMap 
     rules,
     setup: (def?.setup ?? []).map((s) => s.id),
     install: m?.install ? { inputs: [...m.install.inputs] } : null,
+    ...(m?.regenerate ? { regenerate: { paths: [...m.regenerate.paths], run: m.regenerate.run.join(" ") } } : {}),
     review,
     land: { how: m?.land ?? "local", squash: !!decl?.squash },
     push: { on: pushOn, remote: facts.remote, names: pushOn ? facts.names : null },
@@ -206,7 +210,7 @@ export function setupHash(m: Omit<SetupMap, "hash">): string {
 export interface SetupChange {
   tag: "add" | "change" | "remove";
   /** What part of the pipeline it touches (the diagram marks that stage). */
-  stage: "checks" | "rules" | "review" | "land" | "push" | "copy" | "release";
+  stage: "checks" | "rules" | "review" | "land" | "push" | "copy" | "merge" | "release";
   /** The thing, named ("Check e2e · Browser tests", "Rule src/** → e2e"). */
   name: string;
   /** One line: what is different. */
@@ -282,6 +286,9 @@ export function setupChanges(a: SetupMap, b: SetupMap): SetupChange[] {
     if (a.reuse !== b.reuse) d.push(b.reuse ? "passes on identical code are reused" : "every check runs in full");
     out.push({ tag: "change", stage: "copy", name: "Merge copy", detail: d.join("; ") });
   }
+  if (!a.regenerate !== !b.regenerate) out.push({ tag: b.regenerate ? "add" : "remove", stage: "merge", name: "Regenerated files", detail: b.regenerate ? `A conflict only in ${b.regenerate.paths.join(", ")} settles itself: ${b.regenerate.run} rebuilds them` : "Every conflict goes to the merge thread" });
+  else if (a.regenerate && b.regenerate && (words(a.regenerate.paths) !== words(b.regenerate.paths) || a.regenerate.run !== b.regenerate.run))
+    out.push({ tag: "change", stage: "merge", name: "Regenerated files", detail: [...(words(a.regenerate.paths) !== words(b.regenerate.paths) ? [`${a.regenerate.paths.join(", ")} → ${b.regenerate.paths.join(", ")}`] : []), ...(a.regenerate.run !== b.regenerate.run ? [`${a.regenerate.run} → ${b.regenerate.run}`] : [])].join("; ") });
   if (!a.release !== !b.release) out.push({ tag: b.release ? "add" : "remove", stage: "release", name: "Releases", detail: b.release ? `Tagged ${b.release.tag}` : "No release setup" });
   else if (a.release && b.release) {
     const d: string[] = [];

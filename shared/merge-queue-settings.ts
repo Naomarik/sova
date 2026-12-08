@@ -125,6 +125,9 @@ export interface MergeQueueSettings {
   squash?: boolean;
   setup: { steps: { id: string; label?: string }[] };
   install?: { inputs: string[]; timeoutSec: number };
+  /** The files a conflict may be wholly in to settle itself (`merge.regenerate`): their globs, the command as one line,
+   *  its time limit. Absent: not declared (every conflict goes the usual way). */
+  regenerate?: { paths: string[]; run: string; timeoutSec: number };
   review: {
     on: boolean;
     /** The kit's folder, when declared. */

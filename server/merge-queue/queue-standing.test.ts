@@ -885,3 +885,24 @@ describe("a fix that rewrote the branch (rebase)", () => {
     }
   });
 });
+
+test("a conflict at Land wholly in the files the target regenerates isn't one already there: it settles itself in the run (§app.merge-queue/regenerate)", async () => {
+  const check = { id: "unit", label: "unit", run: ["./run-tests.sh"], timeout: 60, rerun: false, requires: [] };
+  const def = { version: 1, merge: { checks: [check], regenerate: { paths: ["a.txt"], run: ["./regen.sh"], timeout: 120 } } } as unknown as ProjectDef;
+  const kit = makeKit({ checks: "declared", deps: { draftsHash: () => undefined, definitionAt: async () => ({ def, error: null }) } });
+  try {
+    kit.run.set(() => ({ verdict: "passed" }));
+    const q = await kit.q();
+    kit.repo.branch("feat/regen", { "a.txt": "ONE\ntwo\nthree\n" });
+    kit.repo.commitOn(kit.repo.root, { "a.txt": "uno\ntwo\nthree\n" }, "master moves");
+    const { entry } = await q.add({ branch: "feat/regen", by: "land-button", session: "s1" });
+    assert.equal(entry.approval.conflictAtLand, undefined);
+    // The same Land with a hand-written file in the conflict: one already there, as ever.
+    kit.repo.branch("feat/mixed", { "a.txt": "UNO\ntwo\nthree\n", "b.txt": "side\n" });
+    kit.repo.commitOn(kit.repo.root, { "b.txt": "main\n" }, "master adds b");
+    const mixed = await q.add({ branch: "feat/mixed", by: "land-button", session: "s2" });
+    assert.equal(mixed.entry.approval.conflictAtLand, true);
+  } finally {
+    await kit.done();
+  }
+});

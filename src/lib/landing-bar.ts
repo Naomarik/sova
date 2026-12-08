@@ -193,7 +193,8 @@ export function runSegments(run: Pick<MergeRun, "steps" | "checks">, o: { landsL
 
 const PRE_KINDS = ["copy", "merge", "setup", "install", "docs"] as const;
 const POST_KINDS = ["land", "main-checkout", "push"] as const;
-const PRE_RANK: Partial<Record<string, number>> = { copy: 0, merge: 1, setup: 2, install: 3, docs: 4 };
+// The regenerate step (merge.regenerate) is ranked but never a placeholder: it is a segment only in a run that used it.
+const PRE_RANK: Partial<Record<string, number>> = { copy: 0, merge: 1, setup: 2, install: 3, regenerate: 3.5, docs: 4 };
 const FIXED_LABEL: Record<(typeof PRE_KINDS)[number] | (typeof POST_KINDS)[number], string> = { copy: "Merge copy", merge: "Merge", setup: "Setup", install: "Install dependencies", docs: "Spec docs", land: "Land", "main-checkout": "Main checkout", push: "Push" };
 /** A segment's step kind: the recorded step's, else the fixed step it stands for. */
 const kindOf = (run: Pick<MergeRun, "steps">, id: string): string => run.steps.find((s) => s.id === id)?.kind ?? (id.startsWith("check:") ? "check" : id);

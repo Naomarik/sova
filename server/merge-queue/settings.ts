@@ -103,6 +103,7 @@ export function buildSettings(a: SettingsInput): MergeQueueSettings {
     squash: m?.squash === true,
     setup: { steps: (a.def?.setup ?? []).map((s) => ({ id: s.id })) },
     ...(m?.install ? { install: { inputs: [...m.install.inputs], timeoutSec: m.install.timeout } } : {}),
+    ...(m?.regenerate ? { regenerate: { paths: [...m.regenerate.paths], run: m.regenerate.run.join(" "), timeoutSec: m.regenerate.timeout } } : {}),
     review: {
       on: !!kit,
       ...(kit ? { kit } : {}),

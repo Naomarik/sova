@@ -658,6 +658,10 @@ export interface ReadinessDeps {
   /** A gone tree's stamp is read from the folders its answer looks in (goneStamp); absent or false: a gone tree can't be
       pinned, and its session keeps the 20 s cadence. */
   goneStamps?: boolean;
+  /** A served tree's conflict with its target, at `head`, is one the merge queue's regenerate step settles: every
+      conflicted file (spec drafts aside) is one the target's definition regenerates (merge-queue/regenerate.ts). Such a
+      tree reads as not conflicting (§app.merge-queue/regenerate). Absent: every conflict counts. */
+  conflictSettles?: (dir: string, head: string) => Promise<boolean>;
   /** A served tree's branch at `head` that changes the project's setup without a passing dry run of that commit: why it
       can't land yet (server/merge-queue/setup-branch.ts); null when it isn't a setup branch or its trial passed. */
   setupUntried?: (dir: string, head: string) => Promise<string | null>;
@@ -797,6 +801,7 @@ const defaultDeps = (): ReadinessDeps => ({
     async (root) => (await import("./merge-queue/served")).servedByQueue(root),
   ),
   mergedInto: async (t) => (await import("./worktrees-state")).mergedInto(t, Date.now(), true),
+  conflictSettles: (dir, head) => conflictSettlesAt(dir, head),
   refsStamp: gitRefsStamp,
   branchFields: async (path, branch) => (await import("./merge-queue/wire")).branchQueueFields(path, branch),
   branchPlace: async (path) => (await import("./merge-queue/wire")).branchPlaceRead(path),
@@ -811,6 +816,42 @@ const defaultDeps = (): ReadinessDeps => ({
     return t && !t.settled && isGoAsk(t) ? { turnId: t.turnId, replyAt: t.replyAt } : undefined;
   },
 });
+
+/** Kept answers of conflictSettlesAt, per main checkout, target head and branch head (each is settled for those). */
+const settlesKept = new Map<string, Promise<boolean>>();
+const SETTLES_KEPT_MAX = 500;
+
+/** Whether a linked worktree's conflict with its queue's target, at `head`, is one the regenerate step settles: read
+    from the target's own definition and one `git merge-tree` in the main checkout (merge-queue/regenerate.ts). */
+async function conflictSettlesAt(dir: string, head: string): Promise<boolean> {
+  const root = linkedCheckoutOf(dir);
+  const target = root ? queueTargetOfTree(dir) : null;
+  if (!root || !target) return false;
+  const oid = await execGit(["rev-parse", "--verify", "-q", `refs/heads/${target}^{commit}`], { cwd: root });
+  if (oid.code !== 0) return false;
+  const at = oid.stdout.trim();
+  const key = `${root}\0${at}\0${head}`;
+  let kept = settlesKept.get(key);
+  if (!kept) {
+    kept = (async () => {
+      const text = await execGit(["show", `${at}:.sova/project.json`], { cwd: root });
+      if (text.code !== 0) return false;
+      const { parseDefinition } = await import("../shared/project-contract");
+      let def: import("../shared/project-contract").ProjectDef;
+      try {
+        def = parseDefinition(text.stdout);
+      } catch {
+        return false;
+      }
+      if (!def.merge?.regenerate) return false;
+      const { regenerableBetween } = await import("./merge-queue/regenerate");
+      return !!(await regenerableBetween(root, def, at, head).catch(() => null));
+    })();
+    if (settlesKept.size >= SETTLES_KEPT_MAX) settlesKept.delete(settlesKept.keys().next().value!);
+    settlesKept.set(key, kept);
+  }
+  return kept;
+}
 
 /** How long one repository's served answer stands: the served rule keeps its merge setup this long, and Ready to land
     reads at most every READINESS_TTL_MS whatever this says. */
@@ -1054,7 +1095,7 @@ async function computeReadinessNow(s: SessionSummary, facts: FileFacts, publishC
   const placeable = facts.trees.filter((t) => t.status !== "dropped").map((t) => t.path);
   const runs = (facts.checks ?? (facts.lastCheck ? [facts.lastCheck] : [])).map((c: LastCheck & { cd?: string | null }) => ({ c, place: placeOfCheck(c.cd, s.cwd, placeable) }));
   for (const t of own) {
-    const tf = await treeFacts(t, [s.cwd, ...own.map((o) => o.path).filter((p) => p !== t.path)]);
+    let tf = await treeFacts(t, [s.cwd, ...own.map((o) => o.path).filter((p) => p !== t.path)]);
     if (tf.headAt) heads[t.path] = tf.headAt;
     // The branch's check runs: those that ran in its tree, and those Sova couldn't place; the newest of each kind
     // stands. A failing one keeps blocking until newer evidence: a newer run of the same kind here, or a passing dry
@@ -1094,6 +1135,11 @@ async function computeReadinessNow(s: SessionSummary, facts: FileFacts, publishC
     if (blocking) blockingByTree[t.path] = blocking;
     // Only where the merge queue serves the repo: elsewhere a marked branch reads Done and is merged by its chat (al_1).
     const servedHere = landingOn && (deps.served ? await deps.served(t.path).catch(() => false) : true);
+    // A conflict confined to the files the target regenerates settles itself in the queue's run: not a conflict here.
+    if (servedHere && tf.conflicts && tf.head && deps.conflictSettles && (await deps.conflictSettles(t.path, tf.head).catch(() => false))) {
+      const { conflicts: _settles, ...rest } = tf;
+      tf = rest;
+    }
     // Where the queue's own checks run tests, they judge after Land: the chat's check reading is a caution, never a hold
     // (al_1 q1). Elsewhere a failing reading holds the branch as before.
     const checkCaution = servedHere && (deps.queueTests ? await deps.queueTests(t.path).catch(() => false) : true);

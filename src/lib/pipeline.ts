@@ -145,6 +145,7 @@ export function queueStages(m: SetupMap, health?: MergeQueueHealth | null, scan:
     facts: [
       { label: "If it conflicts", value: "The merge thread judges it. A change of behaviour goes back to the branch’s chat or waits for you." },
       { label: "Spec drafts", value: "Made official in the copy before any check runs." },
+      ...(m.regenerate ? [{ label: "Generated files", value: `A conflict only in ${m.regenerate.paths.join(", ")} settles itself: ${target}’s side is taken, then ${m.regenerate.run} rebuilds them after setup and the install.` }] : []),
     ],
   });
   if (m.checksFrom === "none" || m.checksFrom === "unset") {

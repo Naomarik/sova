@@ -272,7 +272,9 @@ export type MergeNoteKind =
   /** The thread resolved a conflict judged to change no behaviour: what it resolved and why that is safe. */
   | "resolved"
   /** The project declares no automated tests: it landed after a clean merge alone. */
-  | "no-checks";
+  | "no-checks"
+  /** A conflict confined to the files the project regenerates was settled by its regenerate command (regenerate.ts). */
+  | "regenerated";
 export interface MergeNote {
   kind: MergeNoteKind;
   text: string;
@@ -571,6 +573,7 @@ export type RunStepKind =
   | "copy" // the merge copy reset to the target's head (git reset/clean)
   | "setup" // the project's setup steps in the copy
   | "install" // an offline dependency install when the branch changes a lockfile
+  | "regenerate" // a conflict confined to the project's regenerated files, rebuilt by its command (merge.regenerate)
   | "merge" // the pinned commit merged onto the target's head (or the thread's resolution taken)
   | "docs" // the spec drafts made official in the copy, before any check
   | "check" // one check (required, trigger or picked)

@@ -156,6 +156,7 @@ import { meshApi, meshRoutes } from "./mesh";
 import { registerCommandsRoutes } from "./commands-routes";
 import { auditStart, registerAuditRoutes } from "./command-audit";
 import { mountDetails } from "./mesh/details";
+import type { Machine } from "./mesh/details-collect";
 import { mountResync } from "./mesh/resync";
 import { areasForbid, probePeer } from "./mesh/hello";
 import { LINK_LIVE, meshLinks } from "./mesh/links";
@@ -252,6 +253,9 @@ export interface AppDeps {
   /** A session's raw custom entries (its held runtime's branch, else its file's): the links
       sandbox reads its `sandbox` and `worktrees` entries from them (server/link-sandbox.ts). */
   extensionEntriesOf(path: string): Promise<readonly unknown[]>;
+  /** The computer the mesh's per-host details read (battery, model, memory; server/mesh/details-collect.ts).
+      Absent: this one. Route tests pass a stand-in, so no test reads the host's or starts its tools. */
+  machine?: Machine;
 }
 
 let built = false;
@@ -2235,7 +2239,7 @@ export function buildApp(deps: AppDeps) {
       if (!entries) return null;
       return { count: entries.filter((e) => e.state === "live" || e.state === "expired").length, conflicts: entries.filter((e) => e.conflictWith?.length).length };
     },
-  });
+  }, deps.machine);
   // Linked sessions across hosts (server/mesh/links-routes.ts): /api/peer/links*, the local acts
   // under /api/mesh/links*, the page reads under /api/links/*; OFF, 404 and nothing runs.
   const sessionById = async (id: string) => {

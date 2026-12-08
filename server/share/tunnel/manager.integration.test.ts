@@ -36,10 +36,14 @@ function scratch() {
   return { root, agent, log, tunnels: join(agent, "sova", "tunnels") };
 }
 
+/** Running and not a zombie: /proc on Linux; where there is none (macOS), ps's state letter. */
 const alive = (pid: number) => {
   try {
     process.kill(pid, 0);
-    return !readFileSync(`/proc/${pid}/stat`, "utf8").split(") ")[1]!.startsWith("Z");
+    const state = existsSync("/proc/self/stat")
+      ? readFileSync(`/proc/${pid}/stat`, "utf8").split(") ")[1]!
+      : execFileSync("ps", ["-o", "stat=", "-p", String(pid)], { encoding: "utf8" }).trim();
+    return state !== "" && !state.startsWith("Z");
   } catch {
     return false;
   }

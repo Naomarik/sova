@@ -158,7 +158,8 @@ async function run(input: TourAttemptInput): Promise<void> {
       // Every request says it is a tour recorder, so no Sova it reaches hands it an install's identity.
       await context.setExtraHTTPHeaders({ [TOUR_RECORDER_HEADER]: "1" });
       // A verified managed Sova copy signs in only by its own cookie, before the first navigation.
-      // Its recorder marker rides beside it: a socket handshake carries no added header.
+      // Its recorder marker rides beside it: a socket handshake may carry no added header (some Chrome builds
+      // send setExtraHTTPHeaders there, Mac's chrome-headless-shell doesn't).
       if (input.sova) await context.addCookies([{ name: input.sova.name, value: input.sova.value, url: input.sova.origin, httpOnly: true, sameSite: "Strict" }, { name: input.sova.marker, value: "1", url: input.sova.origin, httpOnly: true, sameSite: "Strict" }]);
       let blocked: TourFailure | undefined;
       let localDraftOnly = false;

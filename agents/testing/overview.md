@@ -253,7 +253,10 @@ environment every runner starts in, and the hermetic dev server.
   session's long `TMPDIR` fails them. On macOS the runner does this itself: when `TMPDIR` is too long
   for those sockets (the default is), each file's root goes under `/tmp` (`scripts/test-temp-root.mjs`),
   with its group set to the runner's own (a folder under `/tmp` otherwise takes its group, wheel, and
-  `server/mesh/lan-handoff.ts` refuses it), removed when the file ends or the runner stops. A runner killed by SIGKILL leaves its roots
+  `server/mesh/lan-handoff.ts` refuses it), removed when the file ends or the runner stops. On macOS
+  every root, `/tmp` or `TMPDIR`, is spelled with its links resolved (`/private/tmp/…`, `/private/var/…`),
+  as on Linux, so a path a test made and the one Sova resolved are spelled alike. That hides no Sova bug
+  about links: a test of a path check makes a folder reached through a link itself (`symlinkSync`). A runner killed by SIGKILL leaves its roots
   (`/tmp/sova-test-home-*`) until macOS clears `/tmp`. If `/tmp` can't be written, the long `TMPDIR`
   stays, and those tests are refused.
 - `scripts/mac-mic-launch-check.ts` is in no tier and matches no glob: it starts the Mac's real Chrome

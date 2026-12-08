@@ -187,11 +187,12 @@ printf 'start-server stub ran: SOVA_BUN=%s args=%s PORT=%s\n' "${SOVA_BUN:-}" "$
 STUB
 printf '// placeholder: the stub bun answers for it\n' > "$seed/scripts/mac-app.ts"
 chmod 755 "$seed/scripts/fetch-bun.sh" "$seed/scripts/start-server.sh"
-# pi-config: two extensions (a directory and a single file), a non-extension file, the mode and state-file folders
-# (Sova's mode texts and a helper module, never linked), and the personal config the installer must not install.
+# pi-config: two extensions (a directory and a single file), a non-extension file, the mode, state-file and
+# process-facts folders (Sova's mode texts and two helper modules, never linked), and the personal config the installer must not install.
 mkdir -p "$seed/pi-config/extensions/alpha" "$seed/pi-config/extensions/gamma" "$seed/pi-config/extensions/mode"
-mkdir -p "$seed/pi-config/extensions/state-file"
+mkdir -p "$seed/pi-config/extensions/state-file" "$seed/pi-config/extensions/process-facts"
 printf 'export const y = 1;\n' > "$seed/pi-config/extensions/state-file/state-file.ts"
+printf 'export const z = 1;\n' > "$seed/pi-config/extensions/process-facts/process-facts.ts"
 printf 'export const x = 1;\n' > "$seed/pi-config/extensions/mode/state.ts"
 printf 'export default function () {}\n' > "$seed/pi-config/extensions/alpha/index.ts"
 printf 'export default function () {}\n' > "$seed/pi-config/extensions/gamma/index.ts"
@@ -428,6 +429,7 @@ check "$(yes_if [ -f "$ext/gamma/index.ts" ])" "extensions: the links resolve"
 check "$(yes_if [ ! -e "$ext/NOTES.md" ])" "extensions: a file that is not an extension is not linked"
 check "$(yes_if [ ! -e "$ext/mode" ] && [ ! -L "$ext/mode" ])" "extensions: the mode folder is not linked"
 check "$(yes_if [ ! -e "$ext/state-file" ] && [ ! -L "$ext/state-file" ])" "extensions: the state-file folder (a helper module) is not linked"
+check "$(yes_if [ ! -e "$ext/process-facts" ] && [ ! -L "$ext/process-facts" ])" "extensions: the process-facts folder (a helper module) is not linked"
 check "$(yes_if pi_untouched)" "extensions: pi's settings.json untouched, no other file written"
 for f in models.json keybindings.json vision-delegate.json; do
 	check "$(yes_if [ ! -e "$home/.pi/agent/$f" ])" "extensions: no personal $f"
@@ -477,8 +479,9 @@ printf '#!/bin/sh\n' > "$home/notsova/pi-config/install.sh"
 ln -s "$old/pi-config/extensions/alpha" "$ext/alpha"
 ln -s "../../../webapps/sova/pi-config/extensions/beta.ts" "$ext/beta.ts"
 ln -s "$home/notsova/pi-config/extensions/gamma" "$ext/gamma"
-mkdir -p "$old/pi-config/extensions/mode" "$old/pi-config/extensions/extension-toggle"
+mkdir -p "$old/pi-config/extensions/mode" "$old/pi-config/extensions/extension-toggle" "$old/pi-config/extensions/process-facts"
 ln -s "$old/pi-config/extensions/mode" "$ext/mode"
+ln -s "$old/pi-config/extensions/process-facts" "$ext/process-facts"
 ln -s "$old/pi-config/extensions/extension-toggle" "$ext/extension-toggle"
 inst
 src=$home/.local/share/sova/pi-config/extensions
@@ -493,6 +496,7 @@ check "$(yes_if said 'skipped the gamma extension')" "other Sova copy: names the
 check "$(yes_if [ "$(cat "$old/pi-config/extensions/alpha/index.ts")" = old ])" "other Sova copy: the other copy itself is untouched"
 check "$(yes_if [ ! -e "$ext/mode" ] && [ ! -L "$ext/mode" ])" "other Sova copy: its mode link is removed, never relinked"
 check "$(yes_if said "removed $ext/mode (links to another Sova copy")" "other Sova copy: says it removed the mode link"
+check "$(yes_if [ ! -e "$ext/process-facts" ] && [ ! -L "$ext/process-facts" ])" "other Sova copy: its process-facts link (a helper module) is removed, never relinked"
 check "$(yes_if [ ! -e "$ext/extension-toggle" ] && [ ! -L "$ext/extension-toggle" ])" \
 	"other Sova copy: its link to a removed extension (extension-toggle) is removed"
 check "$(yes_if said "removed $ext/extension-toggle (links to another Sova copy; this version has no extension-toggle extension)")" \

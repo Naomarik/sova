@@ -95,7 +95,7 @@ import { macCpu } from "./agent-cpu-mac";
 import { CPU_NOTES_ENV } from "./agent-cpu-mac/sessions";
 import { agentRoot, stateRoot } from "./state-root";
 import { loginContextEnv, withoutLoginContext } from "./claude-login-context";
-import { markOwned, recentForeignWriteAgeSec } from "./write-guard";
+import { markOwned, ownedWriteReading, recentForeignWriteAgeSec } from "./write-guard";
 import { inProjectForSession } from "./skill-descent";
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -812,7 +812,10 @@ export class ChatHostRouter {
     assertOpenConfig(path);
     if (!force) {
       const age = recentForeignWriteAgeSec(path);
-      if (age !== null) throw new BusyError(`modified ${age}s ago by a process we can't identify`, "recent");
+      if (age !== null) {
+        log(`${path}: refused as modified ${age}s ago by a process we can't identify (${ownedWriteReading(path)})`);
+        throw new BusyError(`modified ${age}s ago by a process we can't identify`, "recent");
+      }
     }
     // A refusal (busy, recent, config) is the caller's; the process exits by itself.
     const refused = (err: unknown) => err instanceof BusyError || err instanceof ConfigError || err instanceof RefusedError;

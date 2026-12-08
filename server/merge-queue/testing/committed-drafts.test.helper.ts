@@ -114,8 +114,11 @@ export function raceInFolder(fx: Fixture, checkout: string, chat: string): strin
     join(hooks, "post-index-change"),
     `#!/bin/sh
 case "$GIT_INDEX_FILE" in *sova-set-aside-*) ;; *) exit 0 ;; esac
-[ "$(realpath -m "$(git rev-parse --show-toplevel 2>/dev/null)")" = "$(realpath -m "${checkout}")" ] || exit 0
-[ "$(realpath -m "$GIT_INDEX_FILE")" = "$(realpath -m "${real}")" ] && exit 0
+# A path with its folder's symlinks resolved (/var -> /private/var on a Mac); POSIX only: BSD realpath has no -m.
+canon() { d=$(cd "$(dirname -- "$1")" 2>/dev/null && pwd -P) && printf '%s/%s\n' "$d" "$(basename -- "$1")" || printf '%s\n' "$1"; }
+top=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
+[ "$(canon "$top")" = "$(canon "${checkout}")" ] || exit 0
+[ "$(canon "$GIT_INDEX_FILE")" = "$(canon "${real}")" ] && exit 0
 [ -e "${marker}" ] && exit 0
 : > "${marker}"
 (unset GIT_INDEX_FILE; cd "${checkout}" && export GIT_AUTHOR_NAME=chat GIT_AUTHOR_EMAIL=chat@example.invalid GIT_COMMITTER_NAME=chat GIT_COMMITTER_EMAIL=chat@example.invalid && ${chat}) >/dev/null 2>&1

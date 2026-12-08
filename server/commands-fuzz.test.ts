@@ -113,8 +113,10 @@ const gitDirt = () =>
       return l && !(EDITED_SOURCE.test(p) && !FUZZ_NAMED.test(p));
     })
     .join("\n");
-/** What lies outside the scratch root that a stray write could reach: the HOME and this checkout. */
-const outsideState = () => `${treeHash(homedir(), [root, join(homedir(), ".cache"), join(homedir(), ".bun")])}\n${gitDirt()}`;
+/** What lies outside the scratch root that a stray write could reach: the HOME and this checkout. Left out: the
+    caches Bun writes as it loads code (~/.cache and ~/.bun; macOS: ~/Library/Caches, its transpiler cache). */
+const runtimeCaches = [join(homedir(), ".cache"), join(homedir(), ".bun"), ...(process.platform === "darwin" ? [join(homedir(), "Library", "Caches")] : [])];
+const outsideState = () => `${treeHash(homedir(), [root, ...runtimeCaches])}\n${gitDirt()}`;
 
 // ---- requests -------------------------------------------------------------------------------------
 

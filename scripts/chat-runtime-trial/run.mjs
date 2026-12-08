@@ -3151,8 +3151,9 @@ async function tmcp() {
     const t0 = Date.now();
     const s = await chat(c, path, 40000);
     const openMs = Date.now() - t0;
-    // The chat's start is the rest of it: well under the 10 s the unanswered ask held it for.
-    R.check(openMs < 9000, `tmcp: the new chat opened in ${(openMs / 1000).toFixed(1)} s, under the 10 s an unanswered ask takes`);
+    // How long it took is only noted: a busy machine's chat start can pass any fixed bound. Whether the
+    // open waited on the list is the log check below (an unanswered ask writes that line).
+    R.note(`tmcp: the new chat opened in ${(openMs / 1000).toFixed(1)} s`);
     const said = procLogOf(path, { unit: record(path)?.unit, pid: chatPid(path) });
     R.check(!/ask mcp\.list unanswered/.test(said), `tmcp: its log has no unanswered MCP list ask`, said.split("\n").filter((l) => /unanswered/.test(l)).join("; ").slice(0, 300));
     const tools = await c.api(`/api/sessions/tools?path=${encodeURIComponent(path)}`);

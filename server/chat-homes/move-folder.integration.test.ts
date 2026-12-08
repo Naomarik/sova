@@ -9,6 +9,7 @@ import { existsSync, readdirSync, readFileSync, rmSync, statSync, utimesSync } f
 import { join } from "node:path";
 import { test } from "node:test";
 import { authCookieName } from "../auth";
+import { chatProcessEnvs } from "../testing/chat-process-env";
 import { startHermeticServer, type HermeticServer } from "../testing/hermetic-server";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -38,23 +39,15 @@ function client(s: HermeticServer) {
   return { call, page };
 }
 
-/** The chat processes of this server (their SOVA_CHAT_HOMES_ROOT), read from /proc. */
+/** The chat processes of this server: the SOVA_CHAT_HOMES_ROOT each runs with (testing/chat-process-env.ts). */
 function chatProcessRoots(agentDir: string, serverPid: number): string[] {
-  const out: string[] = [];
-  for (const d of readdirSync("/proc").filter((n) => /^\d+$/.test(n) && Number(n) !== serverPid && Number(n) !== process.pid)) {
-    try {
-      const vars = readFileSync(`/proc/${d}/environ`, "utf8").split("\0");
-      if (!vars.includes(`PI_CODING_AGENT_DIR=${agentDir}`) || !vars.some((v) => v.startsWith("SOVA_CHAT_ID="))) continue;
-      out.push(vars.find((v) => v.startsWith("SOVA_CHAT_HOMES_ROOT="))?.slice("SOVA_CHAT_HOMES_ROOT=".length) ?? "");
-    } catch {
-      // ended, or not ours
-    }
-  }
-  return out;
+  return [...chatProcessEnvs(agentDir, serverPid).values()].map((env) => env.SOVA_CHAT_HOMES_ROOT ?? "");
 }
 
 const replies = async (call: ReturnType<typeof client>["call"], path: string) =>
   ((await call("GET", `/api/transcript?path=${encodeURIComponent(path)}`)).body.items as { kind: string }[]).filter((i) => i.kind === "assistant-text").length;
+/** The reply is in the transcript before its turn ends: the chat counts as working until then. */
+const turnEnded = async (call: ReturnType<typeof client>["call"], id: string) => (await call("GET", `/api/sessions/summary?id=${id}`)).body.busy === false;
 
 test("an idle open chat and a compressed chat move with the whole folder; afterwards everything is read and written there", { timeout: 240_000 }, async () => {
   // No override: the homes folder comes from the state root (the default, then its marker), as on a real computer.
@@ -65,9 +58,11 @@ test("an idle open chat and a compressed chat move with the whole folder; afterw
     const b = (await call("POST", "/api/sessions", { cwd: s.work })).body as { id: string; path: string };
     assert.equal((await call("POST", "/api/sessions/prompt", { path: b.path, text: "First." })).status < 300, true);
     await until("b's reply", async () => (await replies(call, b.path)) >= 1);
+    await until("b's turn ended", () => turnEnded(call, b.id));
     const a = (await call("POST", "/api/sessions", { cwd: s.work })).body as { id: string; path: string };
     assert.equal((await call("POST", "/api/sessions/prompt", { path: a.path, text: "Hello." })).status < 300, true);
     await until("a's reply", async () => (await replies(call, a.path)) >= 1);
+    await until("a's turn ended", () => turnEnded(call, a.id));
     const before = (await call("GET", "/api/chats-folder")).body;
     const from = before.path as string;
     assert.equal(before.source, "marker", "the first home wrote the marker");
@@ -137,11 +132,15 @@ test("an idle open chat and a compressed chat move with the whole folder; afterw
 
     // Nothing in the state folder names the old folder any more, but the write guard's stamps of the old files (they
     // guard only those) and the move's own records (the marker's movedFrom, the move's state).
+    // The Resource Monitor's dated history (sova/monitor/: 30 s rollups naming running chats' session
+    // paths, rotated after 3 days) rightly names the old folder: it records where the chats were, and
+    // the old paths resolve through the move.
     const naming: string[] = [];
+    const monitor = join(s.agentDir, "sova", "monitor");
     const scan = (d: string) => {
       for (const n of readdirSync(d, { withFileTypes: true })) {
         const p = join(d, n.name);
-        if (p === from || p === to || p.includes("/chats/code/")) continue;
+        if (p === from || p === to || p === monitor || p.includes("/chats/code/")) continue;
         if (n.isDirectory()) scan(p);
         else if (n.isFile() && statSync(p).size < 5e6 && readFileSync(p, "utf8").includes(from)) naming.push(p.slice(s.agentDir.length + 1));
       }

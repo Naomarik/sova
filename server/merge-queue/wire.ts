@@ -1016,11 +1016,11 @@ export async function startMergeQueue(
     projectIdOf,
     listed: (root) => served.isListed(root),
     switchedOn: (root) => switches.isOn(root),
-    publish: (view: MergeQueueView) => {
+    publish: (view: MergeQueueView, seq?: number) => {
       noteQueueView(view);
       // An unchanged view (but its `at`) isn't sent again: each frame is the whole view (view-repeat.ts).
       if (!sentViews.repeats(view)) publishFeed({ type: "merge_queue", project: view.project, view });
-      cardsDo(mc.sync(view));
+      cardsDo(mc.sync(view, seq));
     },
     // A dry run's end reaches the chat that started it, and the branch's chat when a Land waits on it, as a note on its
     // merge queue chat queue (between turns).
@@ -1124,6 +1124,8 @@ export async function startMergeQueue(
       if (r && !r.ok) console.warn(`[merge-queue] ${root}: answer to ${ask} not passed on: ${r.error}`);
     },
     notify: (kind, e, extra) => {
+      // What it brings is newer than every view taken before it (queue.ts viewSeq): those never overwrite its card.
+      mc.noteNotice(e.id, extra.seq);
       // An approved branch was Ready to land at its commit: its summary is written if it has none yet.
       // An approval's goes to the front of the line.
       if (kind === "approved") summaryFor(extra.root, e.branch, e.commit, true);

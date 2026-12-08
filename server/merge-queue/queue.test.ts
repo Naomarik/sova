@@ -106,8 +106,9 @@ describe("approval", () => {
   test("a branch summary that moves publishes the last view again with it, reading no Git (idle CPU a8); any other change reads the whole view", async () => {
     let spawned = 0;
     const published: import("../../shared/merge-queue").MergeQueueView[] = [];
+    const seqs: (number | undefined)[] = [];
     let summary: "writing" | "failed" = "writing";
-    const k = makeKit({ deps: { git: (args, cwd, o) => (spawned++, realGit(args, cwd, o)), publish: (v) => published.push(v), summaryOf: (_root, _branch, commit) => ({ commit, state: summary }) } });
+    const k = makeKit({ deps: { git: (args, cwd, o) => (spawned++, realGit(args, cwd, o)), publish: (v, seq) => (published.push(v), seqs.push(seq)), summaryOf: (_root, _branch, commit) => ({ commit, state: summary }) } });
     try {
       const q = await k.q();
       k.repo.branch("feat/a", { "a.txt": "a\n" });
@@ -120,9 +121,13 @@ describe("approval", () => {
       assert.equal(spawned, n, "summaries only: no Git");
       const before = JSON.stringify({ ...published[0], at: 0 }).replace(/"state":"writing"/g, '"state":"failed"');
       assert.equal(JSON.stringify({ ...published[1], at: 0 }), before, "the same view, its summaries as they are now");
+      // Its card data is the cloned view's: it carries that view's number, so cards.ts sync can still tell it is older.
+      assert.equal(typeof seqs[0], "number");
+      assert.equal(seqs[1], seqs[0], "a summaries-only copy carries the number of the view it was cloned from");
       q.republish();
       await until(() => published.length === 3, "publish 3");
       assert.ok(spawned > n, "a mark or anything else: the whole view, read from Git");
+      assert.ok(seqs[2]! > seqs[0]!, "a whole view read again takes a newer number");
       // A full change pending wins over a summaries-only one made after it.
       q.republish();
       q.summariesChanged();

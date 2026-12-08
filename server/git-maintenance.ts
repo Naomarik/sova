@@ -12,7 +12,8 @@
  *   (maintenance.gc.enabled=true, maintenance.gc.schedule=weekly; no expiry shortened). A key added
  *   since a repository was registered is set at the next sweep.
  * - Each sweep removes cleanup locks a killed run left (older than an hour), only when no git process
- *   works in that repository (recoverStaleLocks): otherwise every later run skips and exits 0.
+ *   works in that repository (recoverStaleLocks; /proc on Linux, ps and lsof on macOS; unsure: kept):
+ *   otherwise every later run skips and exits 0.
  * - What Sova did is recorded in <state root>/git-maintenance.json: whether it added the
  *   registration (a repository already in the user's maintenance.repo is left as it was) and each
  *   key's earlier value. A repository no project holds any longer is unregistered only when Sova
@@ -27,6 +28,7 @@
 import { execFile } from "node:child_process";
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
+import { processFacts, type ProcessFacts } from "../pi-config/extensions/process-facts/process-facts.ts";
 import { CLEANUP_LOCKS, STUCK_LOCK_MS } from "./git-folder";
 import { NO_BACKGROUND_CLEANUP } from "./git-no-background";
 import { stateRoot } from "./state-root";
@@ -54,6 +56,9 @@ export interface MaintenanceDeps {
   log: (line: string) => void;
   /** Where the process table is read (default /proc); tests point it elsewhere. */
   procRoot?: string;
+  /** The git processes running now, null when that can't be told (default: this host's, hostGitProcesses); tests
+      stand in for it. */
+  gits?: () => GitProcess[] | null;
   now?: () => number;
 }
 
@@ -219,14 +224,60 @@ export function gitProcesses(procRoot = "/proc"): GitProcess[] | null {
   return out;
 }
 
+/**
+ * The same from a process-facts reader, where there is no /proc (macOS): every git in the table (`ps`), each one's
+ * cwd (one `lsof` scoped to those pids) and its git variables (`ps -E`, which shows this user's own processes'
+ * environments). Null, unsure, when the table can't be read, a git is another user's, or a git still running can't
+ * be read; a variable naming a place that isn't there (as a path cut at a space would) is unsure too. A git that
+ * ends while being read is left out.
+ */
+export function gitProcessesFrom(facts: Pick<ProcessFacts, "programs" | "cwdOf" | "envOf">, uid: number = process.getuid?.() ?? -1, alive: (pid: number) => boolean = pidAlive): GitProcess[] | null {
+  const rows = facts.programs();
+  if (!rows) return null;
+  const gits = rows.filter((r) => GIT_PROGRAM.test(basename(r.comm)));
+  if (!gits.length) return [];
+  if (gits.some((g) => g.uid !== uid)) return null;
+  const cwds = facts.cwdOf(gits.map((g) => g.pid));
+  if (!cwds) return null;
+  const out: GitProcess[] = [];
+  for (const g of gits) {
+    const cwd = cwds.get(g.pid);
+    const env = cwd === undefined ? null : facts.envOf(g.pid);
+    if (cwd === undefined || env === null) {
+      if (!alive(g.pid)) continue; // it ended meanwhile
+      return null;
+    }
+    const gitDirs = Object.entries(env)
+      .filter(([k]) => k === "GIT_DIR" || k === "GIT_COMMON_DIR" || k === "GIT_WORK_TREE")
+      .map(([, v]) => resolve(cwd, v));
+    if (gitDirs.some((d) => !existsSync(d))) return null;
+    out.push({ pid: g.pid, cwd, gitDirs });
+  }
+  return out;
+}
+
+function pidAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (err) {
+    return (err as NodeJS.ErrnoException).code === "EPERM";
+  }
+}
+
+/** This host's git processes: /proc on Linux (gitProcesses), else its process facts (gitProcessesFrom). */
+export function hostGitProcesses(platform: NodeJS.Platform = process.platform, facts: () => ProcessFacts = processFacts): GitProcess[] | null {
+  return platform === "linux" ? gitProcesses() : gitProcessesFrom(facts());
+}
+
 const within = (p: string, root: string) => p === root || p.startsWith(root.endsWith("/") ? root : `${root}/`);
 
 /**
  * Remove the cleanup locks (git-folder.ts CLEANUP_LOCKS: maintenance.lock, gc.pid, the
  * multi-pack-index and commit-graph locks) older than STUCK_LOCK_MS in `repo`'s git folder, which a
  * killed run left: while maintenance.lock or gc.pid stays, every scheduled run skips and exits 0.
- * Only when the process table says no git works in the repository, its git folder or one of its
- * worktrees; when it can't say, nothing. Never index.lock or a ref's lock. Returns what it removed.
+ * Only when the process table (hostGitProcesses) says no git works in the repository, its git folder or
+ * one of its worktrees; when it can't say, nothing. Never index.lock or a ref's lock. Returns what it removed.
  */
 export async function recoverStaleLocks(repo: string, deps: MaintenanceDeps): Promise<string[]> {
   const gitDir = join(repo, ".git");
@@ -242,7 +293,7 @@ export async function recoverStaleLocks(repo: string, deps: MaintenanceDeps): Pr
   const list = await deps.git(["worktree", "list", "--porcelain"], repo);
   if (list.code !== 0) return [];
   const places = [repo, gitDir, ...list.stdout.split("\n").filter((l) => l.startsWith("worktree ")).map((l) => l.slice(9))].map(real);
-  const procs = gitProcesses(deps.procRoot);
+  const procs = deps.gits ? deps.gits() : deps.procRoot !== undefined ? gitProcesses(deps.procRoot) : hostGitProcesses();
   if (!procs) {
     deps.log(`${repo}: left ${stale.length} stale lock(s): can't tell whether a git is working there`);
     return [];

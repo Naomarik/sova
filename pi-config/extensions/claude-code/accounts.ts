@@ -32,6 +32,7 @@ import { randomBytes } from "node:crypto";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import { parseEtime, processFacts } from "../process-facts/process-facts.ts";
 import { writeJsonStore } from "../state-file/state-file.ts";
 import { keychainItemMtime, type KeychainOptions } from "./keychain.ts";
 import { FIXED_CLAUDE_ENV } from "./fixed-settings.ts";
@@ -765,24 +766,15 @@ export interface LoginUse {
 	/** Live `claude` pids on the login (orphans of a dead owner included). */
 	children: number[];
 }
-/** `ps -o etime=` (`[[dd-]hh:]mm:ss`) in seconds, or null (pure, for tests). */
-export function parseEtime(v: string): number | null {
-	const m = /^\s*(?:(?:(\d+)-)?(\d+):)?(\d+):(\d+)\s*$/.exec(v);
-	return m ? ((Number(m[1] ?? 0) * 24 + Number(m[2] ?? 0)) * 60 + Number(m[3])) * 60 + Number(m[4]) : null;
-}
+export { parseEtime };
 
-/** A process's age in seconds and command name, from `ps` (null: no such process). */
+/** A process's age in seconds and command name, from `ps` (this host's process facts; null: no such process). */
 export type PsRead = (pid: number) => { ageSec: number; comm: string } | null;
-const psRead: PsRead = (pid) => {
-	const r = spawnSync("ps", ["-o", "etime=,comm=", "-p", String(pid)], { encoding: "utf8", timeout: 5_000, env: { ...process.env, LC_ALL: "C" } });
-	const m = r.status === 0 ? /^\s*(\S+)\s+(.+?)\s*$/m.exec(r.stdout) : null;
-	const age = m ? parseEtime(m[1]!) : null;
-	return m && age !== null ? { ageSec: age, comm: m[2]! } : null;
-};
+const psRead: PsRead = (pid) => processFacts().program(pid);
 
 /**
- * Whether `pid` is still a process on the login directory `dir`: alive, and (Linux) its environment
- * names `dir` as CLAUDE_CONFIG_DIR — a lease's child pid that has been reused by an unrelated
+ * Whether `pid` is still a process on the login directory `dir` (read through this host's process facts,
+ * ../process-facts/process-facts.ts): alive, and (Linux) its environment names `dir` as CLAUDE_CONFIG_DIR — a lease's child pid that has been reused by an unrelated
  * process is not, so it neither holds the login nor gets stopped at a drain's cut. Elsewhere (macOS
  * reads no other process's environment): a process named `claude` that started no later than
  * `since`, when the lease listing it was written (a pid reused after that started later), `now` on
@@ -796,9 +788,7 @@ export function claudeRunsOn(pid: number, dir: string, since?: number, now = Dat
 		// ps counts whole seconds: a start up to 2 s past the write is the same process.
 		return since === undefined || now - p.ageSec * 1000 <= since + 2_000;
 	}
-	let env: string;
-	try { env = fs.readFileSync(`/proc/${pid}/environ`, "latin1"); } catch { return false; }
-	return `\0${env}\0`.includes(`\0CLAUDE_CONFIG_DIR=${dir}\0`);
+	return processFacts().envOf(pid)?.CLAUDE_CONFIG_DIR === dir;
 }
 export function readLoginUse(
 	agentDir: string, id: string, alive: (pid: number) => boolean = pidAlive, now = Date.now(),

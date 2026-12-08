@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import { zstdCompressSync } from "node:zlib";
-import { checkDest, listOffer, type OfferListing, type PullDeps, Pulls, partFile, serveTar, Spools, spoolFile, TransferError } from "./links-transfer";
+import { checkDest, listOffer, type OfferListing, type PullDeps, Pulls, partFile, serveTar, Spools, spoolFile, tarEnv, TransferError } from "./links-transfer";
 import { type ResolvedPolicy, writeDenial } from "../../pi-config/extensions/sandbox/policy.ts";
 import { prescan } from "../link-sandbox";
 import { makeTree, refusal, snapshotTree, spoolMembers } from "./links-transfer-test-fixtures";
@@ -269,7 +269,7 @@ describe("sandbox off, with the host's tar: a link an earlier offer left never c
   // Offer 1: proj/ and proj/l -> the state root. Offer 2: proj/l/mesh-access.json alone, no directory members.
   const archive = (name: string, src: string, members: string[]) => {
     const tar = join(base, `${name}.tar`);
-    execFileSync("tar", ["-C", src, "--no-recursion", "-cf", tar, ...members]);
+    execFileSync("tar", ["-C", src, "--no-recursion", "-cf", tar, ...members], { env: tarEnv() });
     return tar;
   };
   let one: string;
@@ -293,10 +293,19 @@ describe("sandbox off, with the host's tar: a link an earlier offer left never c
     mkdirSync(join(base, "src3", "proj"), { recursive: true });
     symlinkSync(outside, join(base, "src3", "proj", "l"));
     extractRaw(archive("three", join(base, "src3"), ["proj", "proj/l"]), dest);
-    extractRaw(two, dest);
+    const bsdtar = /bsdtar/.test(execFileSync("tar", ["--version"], { encoding: "utf8" }));
+    let refused = false;
+    try {
+      extractRaw(two, dest);
+    } catch (e) {
+      // bsdtar refuses on its own ("Cannot extract through symlink", exit 1); GNU tar never does.
+      if (!bsdtar) throw e;
+      refused = true;
+    }
     const through = existsSync(join(outside, "mesh-access.json"));
-    t.diagnostic(`${execFileSync("tar", ["--version"], { encoding: "utf8" }).split("\n")[0]} ${through ? "writes through" : "does not write through"} a link already on disk`);
-    if (!/bsdtar/.test(execFileSync("tar", ["--version"], { encoding: "utf8" }))) assert.ok(through, "GNU tar follows a link in a member's parent path");
+    t.diagnostic(`${execFileSync("tar", ["--version"], { encoding: "utf8" }).split("\n")[0]} ${through ? "writes through" : refused ? "refuses to write through" : "does not write through"} a link already on disk`);
+    if (bsdtar) assert.equal(through, false, "bsdtar never writes through a link already on disk");
+    else assert.ok(through, "GNU tar follows a link in a member's parent path");
   });
 
   test("a pull of each, with the pre-scan checkDest asks for: the first lands, the second is refused, the state root is untouched", async () => {

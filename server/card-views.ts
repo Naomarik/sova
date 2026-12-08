@@ -152,14 +152,16 @@ export interface BuildLimits {
  * kind's `view.tsx`; an extension's `dist`: its built view module) with the same fixed settings,
  * everything it imports inside `rootDir`, Sova's toolkit or Solid.
  */
-export async function buildViewAt(rootDir: string, entryRel: string, limits: BuildLimits = {}): Promise<{ build: ViewBuild; inputs: string[] }> {
+export async function buildViewAt(rootDir: string, entryRel: string, limits: BuildLimits = {}): Promise<{ build: ViewBuild; inputs: string[]; read: Map<string, string> }> {
   const root = real(rootDir);
   const entry = join(root, entryRel);
   const inputs = new Set<string>([entry]);
+  /** Each input as the build read it (its text's digest): what a save after the read is told from. */
+  const read = new Map<string, string>();
   const rel = (p: string) => (inside(root, p) ? relative(root, p) : p);
   const fail = (error: string) => {
     const hash = createHash("sha256").update(`error\0${error}`).digest("hex").slice(0, 16);
-    return { build: { ok: false as const, hash, error }, inputs: [...inputs] };
+    return { build: { ok: false as const, hash, error }, inputs: [...inputs], read };
   };
   if (!inside(root, entry) || !isFile(entry)) return fail(`${entryRel} is missing.`);
   const eb = await esbuild();
@@ -208,8 +210,10 @@ export async function buildViewAt(rootDir: string, entryRel: string, limits: Bui
               build.onLoad({ filter: /.*/, namespace: NS }, async (args) => {
                 const file = args.path;
                 if (limits.refuse?.(file)) throw new Refused(`${rel(file)} can't be read by a view.`);
-                if (inside(root, file) && !file.includes(`${sep}node_modules${sep}`)) inputs.add(file);
+                const own = inside(root, file) && !file.includes(`${sep}node_modules${sep}`);
+                if (own) inputs.add(file);
                 const text = readFileSync(file, "utf8");
+                if (own) read.set(file, digestOf(text));
                 const ext = extname(file);
                 const resolveDir = dirname(file);
                 if (ext === ".json") return { contents: text, loader: "json", resolveDir };
@@ -231,7 +235,7 @@ export async function buildViewAt(rootDir: string, entryRel: string, limits: Bui
     const code = (result.outputFiles?.[0]?.text ?? "").replace(new RegExp(`^\\s*// ${NS}:.*\\n`, "gm"), "");
     if (code.length > VIEW_CODE_MAX) return fail(`The built view is over ${VIEW_CODE_MAX / 1024 / 1024} MB.`);
     const hash = createHash("sha256").update(code).digest("hex").slice(0, 16);
-    return { build: { ok: true, hash, code }, inputs: [...inputs] };
+    return { build: { ok: true, hash, code }, inputs: [...inputs], read };
   } catch (err) {
     return fail(buildErrorText(err, rel));
   }
@@ -259,6 +263,10 @@ interface Entry {
   build: ViewBuild | null;
   building: Promise<ViewBuild> | null;
   inputs: string[];
+  /** The inputs as the current build read them (see buildViewAt). */
+  read: Map<string, string>;
+  /** The checks that a save between the build's read and its watchers going live is still heard. */
+  checks: ReturnType<typeof setTimeout>[];
   watchers: FSWatcher[];
   waiters: Set<() => void>;
   timer: ReturnType<typeof setTimeout> | null;
@@ -273,6 +281,35 @@ const DEBOUNCE_MS = 40;
 const IDLE_MS = 10 * 60_000;
 
 const keyOf = (root: string, entryRel: string) => `${real(root)}\0${entryRel}`;
+
+const digestOf = (text: string) => createHash("sha256").update(text).digest("hex");
+
+/**
+ * After a build's watchers start, when its inputs are compared with what the build read. A save
+ * made after the build read a file and before its watcher is live is never reported: a first build
+ * has no watcher yet, and on macOS a new watch (FSEvents) misses writes in its first moments. The
+ * comparison hears it instead, well within the redraw's second.
+ */
+const SETTLE_CHECKS_MS = [DEBOUNCE_MS, 500];
+
+/** Whether an input differs from what the build read (changed, gone, or a missing one now there). */
+function changedSinceRead(e: Entry): boolean {
+  for (const f of e.inputs) {
+    let now: string | null;
+    try {
+      now = digestOf(readFileSync(f, "utf8"));
+    } catch {
+      now = null;
+    }
+    if (now !== (e.read.get(f) ?? null)) return true;
+  }
+  return false;
+}
+
+function clearChecks(e: Entry): void {
+  for (const t of e.checks) clearTimeout(t);
+  e.checks = [];
+}
 
 function rewatch(e: Entry, onChange: () => void): void {
   for (const w of e.watchers) w.close();
@@ -304,12 +341,21 @@ export interface Source {
 
 function startBuild(key: string, src: Source, e: Entry): Promise<ViewBuild> {
   e.dirty = false;
-  const p = buildViewAt(src.root, src.entry, src.limits).then(({ build, inputs }) => {
+  const p = buildViewAt(src.root, src.entry, src.limits).then(({ build, inputs, read }) => {
     const changed = e.build?.hash !== build.hash;
     e.build = build;
     e.inputs = inputs;
+    e.read = read;
     e.building = null;
     rewatch(e, () => scheduleRebuild(key, src));
+    clearChecks(e);
+    for (const ms of SETTLE_CHECKS_MS) {
+      const t = setTimeout(() => {
+        if (views.get(key) === e && !e.building && !e.timer && changedSinceRead(e)) scheduleRebuild(key, src);
+      }, ms);
+      t.unref?.();
+      e.checks.push(t);
+    }
     if (e.dirty) scheduleRebuild(key, src);
     if (changed) wake(e);
     return build;
@@ -344,6 +390,7 @@ function drop(key: string): void {
   if (!e) return;
   for (const w of e.watchers) w.close();
   if (e.timer) clearTimeout(e.timer);
+  clearChecks(e);
   wake(e);
   views.delete(key);
 }
@@ -361,7 +408,7 @@ export async function viewCodeAt(src: Source, have?: string | null, waitMs = 0, 
   const key = keyOf(src.root, src.entry);
   let e = views.get(key);
   if (!e) {
-    e = { build: null, building: null, inputs: [], watchers: [], waiters: new Set(), timer: null, dirty: false, usedAt: Date.now() };
+    e = { build: null, building: null, inputs: [], read: new Map(), checks: [], watchers: [], waiters: new Set(), timer: null, dirty: false, usedAt: Date.now() };
     views.set(key, e);
   }
   e.usedAt = Date.now();

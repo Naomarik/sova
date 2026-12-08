@@ -7,6 +7,7 @@ import { copyFileSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
+import { tarEnv } from "./links-transfer";
 import { checkFormat, checkHardLink, FIXTURES, longDir, longFile } from "./tar-list-test-fixtures";
 
 const tmp = mkdtempSync(join(tmpdir(), "sova-tar-list-test-"));
@@ -27,7 +28,7 @@ const bsdtar = /bsdtar/.test(execFileSync("tar", ["--version"], { encoding: "utf
 function pack(name: string, format: string, ...members: string[]): string {
   const out = join(tmp, name);
   const fixed = bsdtar ? [] : ["--mtime=@0", "--owner=0", "--group=0", "--numeric-owner", "--sort=name"];
-  execFileSync("tar", ["-C", src, `--format=${bsdtar && format === "gnu" ? "gnutar" : format}`, ...fixed, "-cf", out, ...members], { env: { ...process.env, LC_ALL: "C" } });
+  execFileSync("tar", ["-C", src, `--format=${bsdtar && format === "gnu" ? "gnutar" : format}`, ...fixed, "-cf", out, ...members], { env: tarEnv() });
   if (process.env.SOVA_TAR_FIXTURES_WRITE === "1") {
     mkdirSync(FIXTURES, { recursive: true });
     copyFileSync(out, join(FIXTURES, name));

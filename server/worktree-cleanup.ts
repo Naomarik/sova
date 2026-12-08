@@ -159,7 +159,9 @@ const realProc: ProcReads = { readdir: (p) => readdir(p), readlink: (p) => readl
 
 /**
  * The live processes and the paths they hold: /proc/<pid>/cwd and /proc/<pid>/fd/* of every process
- * this user can read on Linux; elsewhere (macOS) `lsof` of this user's processes. This server and its
+ * this user can read on Linux; elsewhere (macOS) `lsof` of this user's processes, the same holds: each one's
+ * cwd and open files, never its program text (`-d ^txt`: the executable and libraries, which /proc/<pid>/fd
+ * doesn't list either and which are most of lsof's output), with no stat of each file (`-b`). This server and its
  * own git children (`ownGitChild`) are left out. When `lsof` can't answer, one `unreadable` entry: a
  * tree is kept, never assumed free.
  */
@@ -204,7 +206,7 @@ export async function scanProcesses(platform: NodeJS.Platform = process.platform
 
 const runLsof = () =>
   new Promise<{ code: number; stdout: string; stderr: string }>((done) =>
-    execFile("lsof", ["-nP", "-w", "-u", String(process.getuid?.() ?? ""), "-FpRcn"], { timeout: 30_000, maxBuffer: 256 * 1024 * 1024, env: { ...process.env, LC_ALL: "C" } }, (err, stdout, stderr) =>
+    execFile("lsof", ["-nP", "-w", "-b", "-a", "-u", String(process.getuid?.() ?? ""), "-d", "^txt", "-FpRcn"], { timeout: 30_000, maxBuffer: 256 * 1024 * 1024, env: { ...process.env, LC_ALL: "C" } }, (err, stdout, stderr) =>
       done({ code: err ? (typeof err.code === "number" ? err.code : 127) : 0, stdout: String(stdout ?? ""), stderr: String(stderr ?? "") || (err && typeof err.code !== "number" ? err.message : "") }),
     ),
   );

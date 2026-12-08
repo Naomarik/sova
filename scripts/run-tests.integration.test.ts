@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { after, test } from "node:test";
 import { resolveBun } from "../server/runtime-choice";
@@ -223,9 +223,11 @@ test("says its temp dir", { timeout: 60_000 }, async () => {
   const env: NodeJS.ProcessEnv = { ...process.env, SOVA_BUN: bun.path, TMPDIR: long };
   delete env.SOVA_RUNTIME;
   const run = (file: string) => spawn("node", [join(ROOT, "scripts", "run-tests.mjs"), "--runtime", "bun", file], { cwd: ROOT, env, stdio: "ignore" });
+  // The root is spelled with links resolved (scripts/test-temp-root.mjs): /private/tmp on a Mac.
+  const ownRoot = new RegExp(`^${realpathSync("/tmp").replace(/[/.]/g, "\\$&")}/sova-test-home-[^/]+$`);
   const rootSeen = () => {
     const root = readFileSync(seen, "utf8");
-    assert.match(root, /^\/tmp\/sova-test-home-[^/]+$/, "a file's temp dir is its own root under /tmp, not the long one");
+    assert.match(root, ownRoot, "a file's temp dir is its own root under /tmp, not the long one");
     return root;
   };
 
@@ -247,7 +249,7 @@ test("says its temp dir", { timeout: 60_000 }, async () => {
     hangs.kill("SIGKILL");
     // Only when the assertion above failed: the runner never got to remove it.
     const left = existsSync(seen) ? readFileSync(seen, "utf8") : "";
-    if (/^\/tmp\/sova-test-home-[^/]+$/.test(left)) rmSync(left, { recursive: true, force: true });
+    if (ownRoot.test(left)) rmSync(left, { recursive: true, force: true });
   }
 });
 

@@ -78,7 +78,7 @@ import { attachStreamGuard, capsFor, type StreamTrip } from "./stream-guard";
 import { targetOfCwd } from "./targets";
 import { cwdFallbackNote, inHeldPartialFolder, probeFolder, retiredFallbackFacts, type CwdFallback } from "./session-cwd";
 import { sovaToken } from "./auth";
-import { ForeignWriteGuard, markOwned, markOwnedStat, recentForeignWriteAgeSec } from "./write-guard";
+import { ForeignWriteGuard, markOwned, markOwnedStat, ownedWriteReading, recentForeignWriteAgeSec } from "./write-guard";
 import { monitorExtension } from "./resource-monitor";
 import { SHELL_GUARD_FACTORY } from "./shell-guard-extension";
 import { forkCacheExtension } from "../pi-config/extensions/subagents/fork/cache.ts";
@@ -5511,7 +5511,10 @@ export async function acquireChat(path: string, force = false, onStep: (step: st
   if (!force) {
     // Shared constant with the frontend: RECENT_WRITE_MS (120s) in server/write-guard.ts.
     const age = recentForeignWriteAgeSec(path);
-    if (age !== null) throw new BusyError(`modified ${age}s ago by a process we can't identify`, "recent");
+    if (age !== null) {
+      console.warn(`[chat] ${path}: refused as modified ${age}s ago by a process we can't identify (${ownedWriteReading(path)})`);
+      throw new BusyError(`modified ${age}s ago by a process we can't identify`, "recent");
+    }
   }
   const forget = () => {
     if (sessions.get(path) === p) sessions.delete(path);

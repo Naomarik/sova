@@ -12,7 +12,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { after, describe, test } from "node:test";
 // @ts-expect-error: plain JS, no types
-import { sweep } from "./lib.mjs";
+import { sweep, userBus } from "./lib.mjs";
 
 const RUN = resolve(import.meta.dirname, "run.mjs");
 
@@ -27,8 +27,11 @@ export function trialSuite(title: string, checks: [string, string][], { spawnMs 
     await sweep(root);
     rmSync(root, { recursive: true, force: true });
   });
+  // The systemd driver needs a systemd user manager: where none answers (macOS, a sandboxed shell) each
+  // check is skipped with that reason, never run to a refusal and never passed silently.
+  const skip = driver === "systemd" && !userBus() ? "no systemd user manager answers here (systemctl --user): the systemd driver can't run" : false;
   describe(title, () => {
-    for (const [check, name] of checks) test(name, { timeout: spawnMs + 10_000 }, () => trial(root, check, spawnMs, driver));
+    for (const [check, name] of checks) test(name, { timeout: spawnMs + 10_000, skip }, () => trial(root, check, spawnMs, driver));
   });
 }
 

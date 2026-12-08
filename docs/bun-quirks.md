@@ -166,8 +166,11 @@ what `ws` is anyway. The capped checks still apply.
 `perf_hooks.monitorEventLoopDelay` on Node records each timer interval: the resolution plus the
 lateness. Bun's records only the lateness. The resource monitor subtracts the resolution, as
 Node's documentation implies, so on Bun every reading came out 0. `loopDelaySampler(resolution)`
-runs a one-time probe of about 60 ms: does a 10 ms histogram's median include the interval? Where
-it does, the sampler uses the histogram. Elsewhere it uses a timer-drift sampler that records each
+runs a one-time probe: a 10 ms histogram gathers 20 samples (about 200 ms; it gives up after 10 s
+and answers no), and the probe asks whether even the quickest of them includes the interval, at
+least 5 ms. Not the median: on a busy machine lateness alone lifts Bun's median past 5 ms, while its
+quickest sample stays under 0.1 ms and Node's stays near 10 ms. Where it does, the sampler uses the
+histogram. Elsewhere it uses a timer-drift sampler that records each
 interval in Node's form. Until the probe answers, the drift sampler is used, so the first readings
 are never empty.
 

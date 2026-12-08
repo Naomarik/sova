@@ -7,9 +7,10 @@
 // seen mark while a chat socket does; and a chat or server restart mid-wait is exit 5, never a retry.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { after, before, test } from "node:test";
+import { chatProcessEnvs } from "./testing/chat-process-env";
 import { startHermeticServer, type HermeticServer } from "./testing/hermetic-server";
 
 const CLI = join(import.meta.dirname, "..", "scripts", "sova.mjs");
@@ -92,19 +93,10 @@ async function chatSocket(ses: Session) {
   await until("the socket's hello", async () => frames.some((f) => f.type === "hello"));
   return { frames, send: (m: unknown) => ws.send(JSON.stringify(m)), close: () => ws.close() };
 }
-/** Processes that run with this server's agent dir, but the server's own: its chats. */
+/** This server's chat processes (testing/chat-process-env.ts: the detached driver's records, each read live; /proc on
+    Linux, ps on macOS). */
 function chatPids(): number[] {
-  const want = `PI_CODING_AGENT_DIR=${s.agentDir}`;
-  return readdirSync("/proc")
-    .filter((d) => /^\d+$/.test(d) && Number(d) !== s.pid && Number(d) !== process.pid)
-    .filter((d) => {
-      try {
-        return readFileSync(`/proc/${d}/environ`, "utf8").split("\0").includes(want) && !readFileSync(`/proc/${d}/cmdline`, "utf8").includes("sova.mjs");
-      } catch {
-        return false;
-      }
-    })
-    .map(Number);
+  return [...chatProcessEnvs(s.agentDir, s.pid).keys()];
 }
 /** Entries of a type in the session file. */
 const entries = (ses: Session, pred: (e: any) => boolean) => readFileSync(ses.path, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l)).filter(pred);

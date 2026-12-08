@@ -13,7 +13,7 @@ import { withMergeCardNote, setMergeCardNoteSource } from "./card-note";
 import { MergeCards } from "./cards";
 import { noticeText } from "./notices";
 import { sh } from "./testing/queue-kit";
-import type { QueueDeps } from "./queue";
+import { viewSeqOf, type QueueDeps } from "./queue";
 import { makeKit, until, untilAborted } from "./testing/queue-kit";
 import { typedGoAhead } from "../../pi-config/extensions/worktrees/landing.ts";
 
@@ -41,14 +41,15 @@ function cardKit(o: { placed?: () => string; deps?: Partial<QueueDeps>; threadAn
     ...(o.threadAnswers !== undefined ? { threadAnswers: o.threadAnswers } : {}),
     deps: {
       notify: (kind, e, extra) => {
+        cards.noteNotice(e.id, extra.seq);
         k.notices.push({ kind, branch: e.branch, ...(e.session ? { session: e.session } : {}) });
         // As wire.ts: a request that is no outcome of its own goes to the chat as itself.
         if (extra.request && kind !== "needs-fix" && kind !== "sent-back") return track(cards.request(e, extra.request, extra.run));
         track(kind === "approved" ? cards.approved(e, extra.root) : cards.outcome(kind as never, e, { ...(extra.run ? { run: extra.run } : {}), root: extra.root, ...(extra.request ? { request: extra.request } : {}) }));
       },
-      publish: (v: MergeQueueView) => {
+      publish: (v: MergeQueueView, seq?: number) => {
         k.views.push(v);
-        track(cards.sync(v));
+        track(cards.sync(v, seq));
       },
       ...o.deps,
     },
@@ -117,6 +118,36 @@ describe("a branch's card in its own chat", () => {
       assert.equal(t.cards.cardsOf("s1").find((c) => c.entry === old.entry.id)!.place, undefined);
       await t.cards.request(old.entry, { id: "rq_aaaaaaaaaaaa", kind: "blocked", entry: old.entry.id, branch: "feat/old", text: "x", at: "" });
       assert.equal(t.wakes.at(-1)!.info && (t.wakes.at(-1)!.info as { place?: string }).place, "Renamed", "the request still names it");
+    } finally {
+      await t.k.done();
+    }
+  });
+
+  test("a view taken before a change never overwrites the card after it, whether it arrives after the change's notice or after a newer view", async () => {
+    const t = cardKit();
+    try {
+      const q = await t.k.q();
+      await q.pause("hold");
+      t.k.repo.branch("feat/a", { "a.txt": "a\n" });
+      const { entry } = await q.add({ branch: "feat/a", by: "land-button", session: "s1" });
+      await t.settle();
+      // Taken while it waits in line; delivered late, as a view built slowly (or a sync slowed by git) is.
+      const before = await q.view({ fresh: true });
+      assert.equal(before.waiting[0]?.id, entry.id);
+      await q.cancel(entry.id);
+      await until(async () => (await t.settle(), t.cards.cardsOf("s1")[0]!.revisions.some((r) => r.kind === "removed")), "removed revision");
+      const removed = () => t.cards.cardsOf("s1")[0]!;
+      assert.equal(removed().state, "cancelled");
+      // After the notice: the older view leaves the card as the notice left it.
+      await t.cards.sync(before, viewSeqOf(before));
+      assert.equal(removed().state, "cancelled", "not back to queued after the notice");
+      assert.equal(removed().position, undefined);
+      // After a newer view: the same.
+      const after = await q.view({ fresh: true });
+      await t.cards.sync(after, viewSeqOf(after));
+      await t.cards.sync(before, viewSeqOf(before));
+      assert.equal(removed().state, "cancelled", "not back to queued after a newer view");
+      assert.deepEqual(removed().revisions.map((r) => r.kind), ["approved", "removed"]);
     } finally {
       await t.k.done();
     }

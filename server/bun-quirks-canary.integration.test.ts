@@ -12,6 +12,7 @@ import { join } from "node:path";
 import { monitorEventLoopDelay } from "node:perf_hooks";
 import { after, describe, test } from "node:test";
 import { WebSocket, WebSocketServer } from "ws";
+import { LOOP_PROBE_SAMPLES, samplesSpanIntervals } from "./runtime-quirks";
 
 // A canary is about Bun by definition: the one place outside the launcher that names it.
 const skip = typeof (process.versions as Record<string, string | undefined>).bun === "string" ? false : "a Bun canary (pnpm test runs Bun)";
@@ -124,10 +125,12 @@ describe("Bun quirk canaries (docs/bun-quirks.md)", { skip }, () => {
   test("event-loop-delay: monitorEventLoopDelay samples exclude the resolution interval", async () => {
     const h = monitorEventLoopDelay({ resolution: 10 });
     h.enable();
-    await new Promise((r) => setTimeout(r, 80));
+    const started = performance.now();
+    while (h.count < LOOP_PROBE_SAMPLES && performance.now() - started < 10_000) await new Promise((r) => setTimeout(r, 10));
     h.disable();
-    assert.ok(h.count > 0, "the histogram recorded nothing at all");
-    // Node counts the 10 ms interval in every sample; just under it leaves a loaded machine room.
-    assert.ok(h.percentile(50) < 9e6, `fixed: p50 ${h.percentile(50) / 1e6} ms includes the interval; the drift sampler in server/runtime-quirks.ts may go`);
+    assert.ok(h.count >= LOOP_PROBE_SAMPLES, `the histogram recorded only ${h.count} samples in 10 s`);
+    // The probe's own judgement, by the quickest sample: a busy machine's lateness alone can lift
+    // the median past the interval, never the quickest of 20.
+    assert.equal(samplesSpanIntervals({ count: h.count, min: h.min }, 10), false, `fixed: the quickest sample, ${h.min / 1e6} ms, includes the interval; the drift sampler in server/runtime-quirks.ts may go`);
   });
 });

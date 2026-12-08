@@ -4,9 +4,12 @@
  */
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
+import { mkdtempSync, rmSync } from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
 import { test } from "node:test";
 import {
-	KEYCHAIN_MTIME_TTL_MS, KEYCHAIN_SERVICE, KEYCHAIN_TIMEOUT_MS, keychainAccount, keychainApplies, keychainItemMtime, keychainService, readKeychainCredentials, resetKeychainMtimes,
+	KEYCHAIN_MTIME_TTL_MS, KEYCHAIN_SERVICE, KEYCHAIN_TIMEOUT_MS, keychainAccount, keychainApplies, keychainItemMtime, keychainService, keychainUserHome, readKeychainCredentials, resetKeychainMtimes,
 	type KeychainExec, type KeychainExecSync, type KeychainOptions,
 } from "./keychain.ts";
 
@@ -55,6 +58,26 @@ test("no other platform, no CLAUDE_SECURESTORAGE_CONFIG_DIR and no throwaway HOM
 	assert.equal(await readKeychainCredentials(undefined, mac({ exec: f.exec, userHome: "/real/home" })), undefined, "a test's HOME never reads the user's keychain");
 	assert.equal(f.calls.length, 0);
 	assert.equal(keychainApplies(mac()), true);
+});
+
+test("a throwaway HOME is never taken for the user's own: the real home comes from the user database, and nothing runs", async () => {
+	const dir = mkdtempSync(path.join(os.tmpdir(), "keychain-home-"));
+	try {
+		const f = fakeExec(ITEM);
+		const sync: KeychainExecSync = () => assert.fail("no query");
+		// No userHome given: the module learns it itself (Bun's os.userInfo() would answer HOME).
+		const o = { platform: "darwin" as const, env: { USER: "someone" }, home: dir };
+		assert.equal(keychainApplies(o), false);
+		assert.equal(await readKeychainCredentials(undefined, { ...o, exec: f.exec }), undefined);
+		assert.equal(keychainItemMtime(LOGIN, { ...o, execSync: sync, fresh: true }), undefined);
+		assert.equal(f.calls.length, 0);
+		// The test runner's own throwaway HOME is no different.
+		assert.equal(keychainApplies({ platform: "darwin", env: { USER: "someone" }, exec: f.exec }), keychainUserHome() === os.homedir());
+		if (process.env.SOVA_TEST_HOME) assert.notEqual(keychainUserHome(), os.homedir(), "the runner's HOME is not the user's");
+		if (process.platform === "darwin") assert.match(keychainUserHome() ?? "", /^\//, "macOS: the user's home is known, without HOME");
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
 });
 
 test("every token-read failure is quiet: no item, a locked keychain, a timeout, unparsable output", async () => {

@@ -167,6 +167,9 @@ export function streamWebSocket(url: string, stream: Duplex, protocols: string |
 // Node's monitorEventLoopDelay records each timer interval (resolution + lateness). Bun 1.4.2's
 // records only the lateness, so `sample - resolution` reads 0 there. Probe once: where the
 // histogram doesn't measure what Node's does, a timer-drift sampler measures it instead.
+// The probe judges by the quickest sample, never the median: on a busy machine lateness alone
+// puts Bun's median past half the interval, while even its quickest of 20 stays near 0, and
+// Node's quickest is never below the interval by more than timer jitter.
 
 /** Event-loop delay readings, in nanoseconds, in Node's histogram form (each sample includes the resolution). */
 export interface LoopDelaySampler {
@@ -176,12 +179,31 @@ export interface LoopDelaySampler {
   disable(): void;
 }
 
+/** The probe's histogram resolution, ms. */
+export const LOOP_PROBE_RESOLUTION_MS = 10;
+/** How many samples the probe judges by. */
+export const LOOP_PROBE_SAMPLES = 20;
+/** How long the probe waits for them before it answers no. */
+const LOOP_PROBE_DEADLINE_MS = 10_000;
+
+/**
+ * Do these samples (a monitorEventLoopDelay histogram's count and quickest sample, ns, taken at
+ * `resolutionMs`) span whole timer intervals? Yes only with enough samples and the quickest at
+ * least half the interval: a lateness-only sample sits near 0 however busy the machine is.
+ */
+export function samplesSpanIntervals(h: { count: number; min: number }, resolutionMs = LOOP_PROBE_RESOLUTION_MS): boolean {
+  return h.count >= LOOP_PROBE_SAMPLES && h.min >= (resolutionMs / 2) * 1e6;
+}
+
 let histogramWorks: Promise<boolean> | null = null;
 
-/** Does monitorEventLoopDelay record whole timer intervals? Probed once (~60 ms), then cached. */
+/**
+ * Does monitorEventLoopDelay record whole timer intervals? Probed once, then cached: it waits for
+ * LOOP_PROBE_SAMPLES samples (about 200 ms; up to 10 s on a stalled machine, then no).
+ */
 export function loopHistogramMeasuresIntervals(): Promise<boolean> {
   histogramWorks ??= new Promise((resolve) => {
-    const RES = 10;
+    const RES = LOOP_PROBE_RESOLUTION_MS;
     let h: ReturnType<typeof monitorEventLoopDelay>;
     try {
       h = monitorEventLoopDelay({ resolution: RES });
@@ -189,12 +211,16 @@ export function loopHistogramMeasuresIntervals(): Promise<boolean> {
     } catch {
       return resolve(false);
     }
-    const t = setTimeout(() => {
+    const started = performance.now();
+    const check = () => {
+      if (h.count < LOOP_PROBE_SAMPLES && performance.now() - started < LOOP_PROBE_DEADLINE_MS) {
+        setTimeout(check, RES * 2).unref?.();
+        return;
+      }
       h.disable();
-      // Node: every sample is ≥ the 10 ms interval. Lateness-only samples sit near 0.
-      resolve(h.count > 0 && h.percentile(50) >= (RES / 2) * 1e6);
-    }, RES * 6);
-    t.unref?.();
+      resolve(samplesSpanIntervals({ count: h.count, min: h.min }, RES));
+    };
+    setTimeout(check, RES * LOOP_PROBE_SAMPLES).unref?.();
   });
   return histogramWorks;
 }

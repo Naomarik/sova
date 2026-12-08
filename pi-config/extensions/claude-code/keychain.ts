@@ -13,10 +13,12 @@
  * (and since when) is read from its attributes alone, never the secret. No platform but darwin
  * ever runs `security`.
  *
- * Node builtins only, and nothing from ./accounts.ts (which imports this).
+ * Node builtins only (and Bun's own `bun:ffi` when running on Bun), and nothing from ./accounts.ts
+ * (which imports this).
  */
 import { createHash } from "node:crypto";
 import { execFile, execFileSync } from "node:child_process";
+import { createRequire } from "node:module";
 import * as os from "node:os";
 
 export const KEYCHAIN_SERVICE = "Claude Code-credentials";
@@ -57,8 +59,61 @@ const execSecuritySync: KeychainExecSync = (file, args, options) => {
 	}
 };
 
-function userHome(): string | undefined {
-	try { return os.userInfo().homedir; } catch { return undefined; }
+/** The part of `bun:ffi` used here (no Bun types in this repository). */
+interface BunFfi {
+	dlopen<K extends string>(path: string, symbols: Record<K, { args: unknown[]; returns: unknown }>): { symbols: Record<K, (...a: unknown[]) => number> };
+	FFIType: Record<"ptr" | "u32" | "u64" | "i32", unknown>;
+	ptr(view: ArrayBufferView): number;
+}
+/** darwin's `struct passwd` (pwd.h, LP64): pw_dir is its 7th 8-byte word, pw_uid the low half of its 3rd. */
+const PW_WORDS = 9;
+const PW_DIR_WORD = 6;
+const PW_UID_WORD = 2;
+
+/**
+ * The user's own home from macOS's user database (`getpwuid_r(getuid())` in libSystem, through
+ * `bun:ffi`), never from HOME and without running a program; undefined on failure. Bun only: Bun's
+ * os.userInfo().homedir is HOME itself, so a test's throwaway HOME would pass for the user's own.
+ */
+function darwinPasswdHome(): string | undefined {
+	try {
+		// A variable, so Node's loader never resolves it.
+		const name = "bun:ffi";
+		const { dlopen, FFIType, ptr } = createRequire(import.meta.url)(name) as BunFfi;
+		const { symbols: s } = dlopen("/usr/lib/libSystem.B.dylib", {
+			getuid: { args: [], returns: FFIType.u32 },
+			getpwuid_r: { args: [FFIType.u32, FFIType.ptr, FFIType.ptr, FFIType.u64, FFIType.ptr], returns: FFIType.i32 },
+		});
+		const pw = new BigUint64Array(PW_WORDS);
+		const buf = new Uint8Array(16 * 1024);
+		const found = new BigUint64Array(1);
+		const uid = s.getuid();
+		if (s.getpwuid_r(uid, ptr(pw), ptr(buf), buf.byteLength, ptr(found)) !== 0 || found[0] === 0n) return undefined;
+		if (Number(pw[PW_UID_WORD]! & 0xffffffffn) !== uid) return undefined;
+		// pw_dir points into buf: read it there, never through a raw pointer.
+		const at = Number(pw[PW_DIR_WORD]!) - ptr(buf);
+		if (!(at >= 0 && at < buf.byteLength)) return undefined;
+		const end = buf.indexOf(0, at);
+		const dir = new TextDecoder().decode(buf.subarray(at, end < 0 ? buf.byteLength : end));
+		return dir.startsWith("/") ? dir : undefined;
+	} catch {
+		return undefined;
+	}
+}
+
+let ownHome: { home: string | undefined } | undefined;
+/**
+ * The user's own home as the system records it, learned once: Node's os.userInfo() reads the user
+ * database; on Bun (whose os.userInfo() answers HOME) macOS's is read directly. Undefined when
+ * unknown, which keeps the keychain unasked.
+ */
+export function keychainUserHome(): string | undefined {
+	if (ownHome) return ownHome.home;
+	let home: string | undefined;
+	if (process.versions.bun) home = process.platform === "darwin" ? darwinPasswdHome() : undefined;
+	else try { home = os.userInfo().homedir; } catch { home = undefined; }
+	ownHome = { home };
+	return home;
 }
 
 /** The account Claude Code files an item under: $USER, else the login name; "claude-code-user" for anything unusual. */
@@ -74,14 +129,15 @@ export function keychainService(configDir: string | undefined): string {
 }
 
 /**
- * Whether the keychain may be asked at all: darwin, HOME the user's own, and no
- * CLAUDE_SECURESTORAGE_CONFIG_DIR (which renames every item).
+ * Whether the keychain may be asked at all: darwin, HOME the user's own (as the user database
+ * records it, never HOME itself), and no CLAUDE_SECURESTORAGE_CONFIG_DIR (which renames every item).
+ * Runs no program.
  */
 export function keychainApplies(o: KeychainOptions = {}): boolean {
 	if ((o.platform ?? process.platform) !== "darwin") return false;
 	const env = o.env ?? process.env;
 	if (env.CLAUDE_SECURESTORAGE_CONFIG_DIR !== undefined) return false;
-	return (o.home ?? os.homedir()) === (o.userHome ?? userHome());
+	return (o.home ?? os.homedir()) === (o.userHome ?? keychainUserHome());
 }
 
 /** A login's credentials JSON from its item, parsed, or undefined (not applicable, or any failure). Read afresh on every call. */

@@ -19,8 +19,10 @@ const alive = (pid: number) => {
 test("stop(): a process naming the server's agent dir gets SIGTERM first, and may clean up before it goes", { timeout: 90_000 }, async () => {
   const hs = await startHermeticServer();
   const marker = join(hs.scratch, "termed");
-  // Stands in for a git the server started: it names the agent dir, as the server's children do, and says when SIGTERM reaches it.
-  const left = spawn("sh", ["-c", `trap 'echo term > ${JSON.stringify(marker)}; exit 0' TERM; while :; do sleep 0.05; done`], {
+  // Stands in for a git the server started: it names the agent dir, as the server's children do, and says when SIGTERM
+  // reaches it. This runtime, not sh: macOS shows no other process the environment of a program it protects (/bin/sh).
+  const onTerm = `process.on("SIGTERM", () => { require("node:fs").writeFileSync(${JSON.stringify(marker)}, "term\\n"); process.exit(0); }); setInterval(() => {}, 50);`;
+  const left = spawn(process.execPath, ["-e", onTerm], {
     env: { PATH: process.env.PATH ?? "", PI_CODING_AGENT_DIR: hs.agentDir },
     detached: true,
     stdio: "ignore",
@@ -30,7 +32,8 @@ test("stop(): a process naming the server's agent dir gets SIGTERM first, and ma
     await hs.stop();
     // stop() removes the scratch root when the sentinel home is unchanged: the marker went with it, so the
     // process's own end says it: it exited 0 from its trap (SIGTERM), not by SIGKILL.
-    const [code, sig] = left.exitCode !== null || left.signalCode !== null ? [left.exitCode, left.signalCode] : await new Promise<[number | null, string | null]>((r) => left.once("exit", (c, s) => r([c, s])));
+    // Bounded: a stop that never found it fails here, saying so, rather than at the test's timeout.
+    const [code, sig] = left.exitCode !== null || left.signalCode !== null ? [left.exitCode, left.signalCode] : await Promise.race([new Promise<[number | null, string | null]>((r) => left.once("exit", (c, s) => r([c, s]))), new Promise<[null, string]>((r) => setTimeout(() => r([null, "still running 10 s after stop(): never signalled"]), 10_000).unref())]);
     assert.equal(sig, null, "not killed by a signal");
     assert.equal(code, 0, "it ran its SIGTERM trap");
   } finally {

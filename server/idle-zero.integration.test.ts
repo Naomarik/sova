@@ -35,6 +35,7 @@ const KNOWN: Known[] = [
   { match: /^timers\.(attention signals tick|message labels tick)$/, branch: "feat/idle-session-list", why: "a3: 10 s ticks over the whole list" },
   { match: /^spawns\.byCaller\.server\/project-root\.ts:/, branch: "feat/idle-session-list", why: "project rows read Git's root on each list build" },
   { match: /^spawns\.byCaller\.server\/networks\/probe\.ts:/, branch: "feat/idle-session-list", why: "a10: the network probe's `ip` every few seconds" },
+  { match: /^reads\.live records\./, branch: "feat/idle-session-list", why: "a10: each terminal chat's 3 s heartbeat makes the next live listing re-read its record" },
   { match: /^spawns\.byCaller\..*(server\/decide-llm\.ts|server\/claude-status\.ts):/, branch: "feat/idle-session-list", why: "a3: the decision features' model calls (the stand-in `claude`) and their retries, set off by the 10 s ticks" },
   // a5: coding sessions.
   { match: /^timers\.build merged read$/, branch: "feat/idle-coding-sessions", why: "build-merged's 30 s re-read of each build", unexercised: true },

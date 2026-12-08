@@ -14,6 +14,7 @@
 //                (its `worktrees` entry, as the worktree tool writes it), with its cwd in the worktree. The first
 //                repository has a remote (a bare repository) its master was pushed to, then `mergedUnpushed` (1) more
 //                branches were merged into master and not pushed: each one's chat holds the tool's merge card.
+//   tours      1 orphan tour job: its chat has no owner record and no transcript anywhere.
 //   settings   decisions.json with attention marks, tags and message labels on, as a long-used install has them.
 // Projects are not registered here: registering opens a project's engine, which the server does (POST
 // /api/projects {root}); the result's `repos` are the roots to register.
@@ -269,7 +270,19 @@ export function buildIdleFixture(opts) {
     }
   }
 
-  return { repos, worktrees: trees.length, mergedUnpushed: merged.length, sessions: ids.length, homed, legacy, transcriptBytes: bytes, jobs, chatHomes, stateRoot };
+  // An orphan tour: a recording job whose chat has no owner record and no transcript in any session folder, as
+  // a long-used install has one. The deleted-chat tour sweep can never settle it; a sweep that searches every
+  // transcript for it on each pass shows as "tour owner sweep" work and "tour owner headers" reads.
+  const tourJobs = join(state, "tour-jobs");
+  mkdirSync(tourJobs, { recursive: true, mode: 0o700 });
+  const tourAt = new Date(o.now - 40 * DAY).toISOString();
+  writeFileSync(
+    join(tourJobs, "idle-orphan-job.json"),
+    JSON.stringify({ v: 1, id: "idle-orphan-job", tourId: "tour-idle-orphan", sessionId: "idle-orphan-chat", title: "Recording", phase: "interrupted", completed: 0, total: 2, createdAt: tourAt, updatedAt: tourAt }),
+    { mode: 0o600 },
+  );
+
+  return { repos, worktrees: trees.length, mergedUnpushed: merged.length, sessions: ids.length, homed, legacy, transcriptBytes: bytes, jobs, tourOrphans: 1, chatHomes, stateRoot };
 }
 
 // As a program.

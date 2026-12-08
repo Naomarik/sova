@@ -39,9 +39,6 @@ const KNOWN: Known[] = [
   // a5: coding sessions.
   { match: /^timers\.build merged read$/, branch: "feat/idle-coding-sessions", why: "build-merged's 30 s re-read of each build", unexercised: true },
   { match: /^reads\.transcript whole read\./, branch: "feat/idle-coding-sessions", why: "adopted builds' whole transcripts re-read for their worktree", unexercised: true },
-  // a6: tours.
-  { match: /^timers\.tour owner sweep$/, branch: "feat/idle-tours", why: "the 60 s owner sweep" },
-  { match: /^reads\.tour owner headers\./, branch: "feat/idle-tours", why: "the sweep's header read of every transcript (the fixture has no orphan tour)", unexercised: true },
   // a7: background jobs.
   { match: /^(timers\.jobs keeper|reads\.job records\.)/, branch: "feat/idle-jobs", why: "the 5 s keeper re-reads every job record" },
   // a8: Git.

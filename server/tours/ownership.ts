@@ -29,6 +29,9 @@ export interface TourOwnerScanOptions {
 const ownerFiles = new Map<string, string>();
 /** A recorded owner file's header id by its stat stamp, so an unchanged file's header is read once. */
 const ownerHeaderIds = new Map<string, { stamp: string; id: string }>();
+let headerReads = 0;
+/** How many transcript headers tourOwnerHeader has read in this process (the sweep's "did work" test). */
+export const tourOwnerHeaderReads = (): number => headerReads;
 export interface KnownTourOwner { v: 1; sessionId: string; file: string; parentRoot: string; scopeRoot: TourOwnerRoot }
 export type KnownTourOwnerRead = { status: "known"; owner: KnownTourOwner } | { status: "absent" | "unknown" };
 const ownerRecordPath = (root: string, id: string) => { if (!isTourSession(id)) throw new Error("Invalid tour owner scope."); return join(root, "tour-owners", `${digest(id)}.json`); };
@@ -172,6 +175,7 @@ export async function tourOwnerHeader(file: string): Promise<HHeader | null> {
     if (!(await handle.stat()).isFile()) return null;
     const buffer = Buffer.alloc(16 * 1024), { bytesRead } = await handle.read(buffer, 0, buffer.length, 0);
     noteRead("tour owner headers", bytesRead);
+    headerReads++;
     const end = buffer.subarray(0, bytesRead).indexOf(10);
     return lineHeader(buffer.subarray(0, end < 0 ? bytesRead : end));
   } catch { return null; }

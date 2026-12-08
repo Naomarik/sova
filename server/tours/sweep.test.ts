@@ -393,12 +393,15 @@ test("an unchanged recorded owner file has its header read once; a change to the
     const headers = () => idleCounters().reads["tour owner headers"]?.count ?? 0;
     let clock = Date.parse(at);
     const control = startTourSweep({ ...f.options, now: () => clock, schedule: () => () => {}, cleanup: async () => { assert.fail("nothing is cleaned"); } });
-    await control.first; const start = headers();
+    const work = () => idleCounters().timers["tour owner sweep"] ?? 0;
+    await control.first; const start = headers(), worked = work();
     for (let pass = 0; pass < 3; pass++) { clock += 60_000; assert.equal((await control.run()).unknown, 0); }
     assert.equal(headers() - start, 0, "three passes over two unchanged files read no header");
+    assert.equal(work() - worked, 0, "a pass that only stats recorded files is not counted as work");
     appendFileSync(join(f.sessions, "fixture_read-a.jsonl"), JSON.stringify({ type: "message" }) + "\n");
     clock += 60_000; await control.run();
     assert.equal(headers() - start, 1, "the file that grew is read again, the other is not");
+    assert.equal(work() - worked, 1, "positive control: the pass that read a header is");
     writeFileSync(join(f.sessions, "fixture_read-b.jsonl"), JSON.stringify({ type: "session", version: 3, id: "someone-else", timestamp: at, cwd: f.root }) + "\n");
     clock += 60_000; assert.equal((await control.run()).unknown, 1, "a header rewritten in place is read and no longer proves the owner");
     await control.stop();

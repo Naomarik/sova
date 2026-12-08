@@ -56,10 +56,12 @@ async function upstream(mode: { current: Mode }, delayMs = 300) {
   const wss = new WebSocketServer({ noServer: true, maxPayload: 64 << 20 });
   const live = new Set<Socket>();
   let upgrades = 0;
+  let connections = 0;
   const received: string[] = [];
   /** The host's side of each accepted hop, newest last: a test closes it as the origin would. */
   const hosts: WebSocket[] = [];
   const server = createServer((_q, r) => r.writeHead(404).end());
+  server.on("connection", () => connections++);
   server.on("upgrade", (req, socket: Socket, head) => {
     upgrades++;
     live.add(socket);
@@ -91,6 +93,10 @@ async function upstream(mode: { current: Mode }, delayMs = 300) {
     hosts,
     get upgrades() {
       return upgrades;
+    },
+    /** TCP connections accepted, upgraded or not: one per dial that reached the host. */
+    get connections() {
+      return connections;
     },
     close: () => {
       for (const s of live) s.destroy();
@@ -250,8 +256,12 @@ test("B2: a page that half-closes before acceptance (handleUpgrade never calls b
   const gw = await gateway(up.port);
   try {
     for (let i = 0; i < 5; i++) await rawUpgrade(gw.port, VALID, { leave: true });
-    // Every one was dialed: the upstream saw five upgrades (accepted after its delay or not at all).
-    await until(() => up.upgrades === 5, 10_000, "five dials reached the upstream");
+    // Every one was dialed: the upstream saw five connections. Where the page's EOF shows decides
+    // the rest: read before the upgrade is dispatched (Linux), the dial goes on, the upstream sees
+    // the upgrade and handleUpgrade never calls back; read during the dial (macOS), the hop ends
+    // at once and the upgrade request is never sent. Either way everything is released.
+    await until(() => up.connections === 5, 10_000, "five dials reached the upstream");
+    assert.ok(up.upgrades <= 5);
     await recovers(gw, up, mode);
   } finally {
     gw.close();

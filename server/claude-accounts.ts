@@ -98,12 +98,17 @@ export function wireIdentity(identity: ClaudeLoginIdentity | null): WireIdentity
 
 export type ServiceResult = { status: 200; body: ClaudeAccountsInfo | ClaudeLoginFlowState } | { status: 400 | 404 | 409; body: { error: string } };
 
+/** Terminal escapes a CLI may print around its text: OSC sequences (an OSC 8 hyperlink among them), ended by BEL or ESC \\, and CSI sequences (colours). */
+const TERMINAL_ESCAPES = /\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b\[[0-?]*[ -/]*[@-~]/g;
+
 /**
  * The sign-in URL `claude auth login` printed: after "visit:", on the same line (older CLIs) or
  * the next (2.1 and later), once whitespace ends it (a URL cut by a chunk boundary is not yet out).
+ * Terminal escapes are dropped first, so a URL printed as a clickable terminal link (OSC 8) reads as
+ * its plain text; the login child is also asked for plain links (FORCE_HYPERLINK=0, `childEnv`).
  */
 export function signInUrl(stdout: string): string | undefined {
-  return /visit:\s+(https:\/\/\S+)\s/.exec(stdout)?.[1];
+  return /visit:\s+(https:\/\/\S+)\s/.exec(stdout.replace(TERMINAL_ESCAPES, ""))?.[1];
 }
 
 export class ClaudeAccountsService {
@@ -302,7 +307,10 @@ export class ClaudeAccountsService {
   }
 
   private childEnv(dir: string): NodeJS.ProcessEnv {
-    const env: NodeJS.ProcessEnv = { ...this.env, CLAUDE_CONFIG_DIR: dir, BROWSER: "true" };
+    // FORCE_HYPERLINK=0: Claude Code prints its sign-in URL as a clickable terminal link (OSC 8)
+    // when the inherited environment looks like such a terminal (TERM_PROGRAM, kitty, WT_SESSION…),
+    // even into a pipe; a plain URL is what signInUrl reads.
+    const env: NodeJS.ProcessEnv = { ...this.env, CLAUDE_CONFIG_DIR: dir, BROWSER: "true", FORCE_HYPERLINK: "0" };
     for (const name of OVERRIDES) delete env[name];
     return env;
   }

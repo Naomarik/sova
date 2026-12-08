@@ -62,6 +62,16 @@ test("the sign-in URL is read after \"visit:\" on the same line or the next, onc
   assert.equal(signInUrl("Opening browser to sign in…\n"), undefined);
 });
 
+test("a sign-in URL printed as a clickable terminal link (OSC 8) or in colour reads as its plain text", () => {
+  const url = "https://claude.example.invalid/oauth/authorize?code=true&x=1";
+  const link = (end: string) => `\x1b]8;;${url}${end}${url}\x1b]8;;${end}`;
+  assert.equal(signInUrl(`If the browser didn't open, visit: ${link("\x07")}\nPaste code here if prompted > `), url, "OSC 8 ended by BEL, as Claude Code 2.1 prints it");
+  assert.equal(signInUrl(`If the browser didn't open, visit:\n${link("\x1b\\")}\n`), url, "OSC 8 ended by ESC \\, on the next line");
+  assert.equal(signInUrl(`If the browser didn't open, visit: \x1b[36m${url}\x1b[39m\n`), url, "colour codes around the URL");
+  assert.equal(signInUrl(`If the browser didn't open, visit: \x1b]8;;${url}\x07${url.slice(0, 30)}`), undefined, "a link cut by a chunk boundary is not taken");
+  assert.equal(signInUrl(`If the browser didn't open, visit: \x1b]8;;${url}\x07${url}\x1b]8;`), undefined, "nor one whose closing sequence is not yet out");
+});
+
 describe("claude-login entries in the transcript", () => {
   test("a switch is one info row with its notice, marked loginNote on both wires; the plain record renders nothing", () => {
     const text = "Claude: switched a@example.com → b@example.com (5h limit, resets 15:00)";

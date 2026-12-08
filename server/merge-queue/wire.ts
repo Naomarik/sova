@@ -1377,16 +1377,11 @@ export async function startMergeQueue(
     },
     projectIdOf: (root) => served.projectIdOf(root),
     isOff: (root) => served.isOff(root),
-    setupOf: (root) => {
-      served.forget(root);
-      return served.setupOf(root);
-    },
+    // The rule's setup answer stands only while its refs do (ServedRule.setupOf's stamps): no need to forget it first.
+    setupOf: (root) => served.setupOf(root),
     stamp: gitRefsStamp,
-    // Uncached: a view from before a move must not be kept as the view after it.
-    view: async (root) => {
-      served.forget(root);
-      return (await served.served(root)) ? (await q.get(root)).view({ fresh: true }) : null;
-    },
+    // Uncached: a view from before a move must not be kept as the view after it (the setup it asks is checked by stamps).
+    view: async (root) => ((await served.served(root)) ? (await q.get(root)).view({ fresh: true }) : null),
     exists: existsSync,
     draftsStamp: (worktree) => draftsStamp(worktree),
     now: Date.now,

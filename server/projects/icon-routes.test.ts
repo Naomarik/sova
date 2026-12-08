@@ -95,3 +95,24 @@ test("the Overseer's own calls can't change an icon", async () => {
   assert.equal((await call("DELETE", `/api/projects/${pid}/icon`, undefined, h)).status, 403);
   assert.equal((await summary()).icon?.source, "found", "nothing changed");
 });
+
+test("listProjects({ icons: false }), the server's own loops' list: the same summaries without `icon`, never looking for one", async () => {
+  const { listProjects } = await import("./spaces");
+  const icon = await import("./icon");
+  icon.resetIconMemoForTest();
+  const full = listProjects();
+  const bare = listProjects({ icons: false });
+  assert.ok(full.find((p) => p.id === pid)?.icon, "the full list carries the icon");
+  assert.deepEqual(bare, full.map(({ icon: _i, ...p }) => p));
+  // Had the bare list looked in the folder, the full list would now answer from its 30 s memo.
+  icon.resetIconMemoForTest();
+  listProjects({ icons: false });
+  const file = join(root, "public", "apple-touch-icon.png");
+  rmSync(file);
+  try {
+    assert.equal(listProjects().find((p) => p.id === pid)?.icon, undefined, "the folder was first looked at now");
+  } finally {
+    writeFileSync(file, png(180, 180));
+    icon.resetIconMemoForTest();
+  }
+});

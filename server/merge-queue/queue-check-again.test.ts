@@ -3,7 +3,7 @@
 // puts the entry back in line as it is, at the newest commit its Land covers. Its run counts one try, and failing the
 // same way again stops it. Real git underneath (queue-kit.ts); the run is a stand-in whose verdict each test scripts.
 import assert from "node:assert/strict";
-import { writeFileSync } from "node:fs";
+import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 import { checkAgainOffered, type MergeEntry } from "../../shared/merge-queue";
@@ -110,7 +110,7 @@ describe("the merge thread's check-again", () => {
     }
   });
 
-  test("a checked fix the pin never moved to (held by an uncommitted file): checked again at that fix, never the old commit", async () => {
+  test("a checked fix the pin never moved to (held by an uncommitted file, cleared since): checked again at that fix, never the old commit", async () => {
     const { k } = kit({ thread: (ev) => ev.kind === "fix" || ev.kind === "chat-answer" });
     try {
       const seen: string[] = [];
@@ -129,14 +129,83 @@ describe("the merge thread's check-again", () => {
       assert.equal(held.state, "with-chat", "held out of line by the uncommitted file");
       const blocked = lastRequest(held);
       assert.equal(blocked.kind, "blocked");
-      await q.respond(blocked.id, "s1", { answer: "cant", text: "the scratch file is the user's: nothing on the branch to fix" });
-      const e = await q.rule(entry.id, { ruling: "check-again", text: "the fix was checked; the file isn't committed" });
+      await q.respond(blocked.id, "s1", { answer: "cant", text: "nothing on the branch to fix: the scratch file is gone now" });
+      // Still there, it holds the fix as it held it before (the same holds as any requeued checked fix).
+      const still = await q.rule(entry.id, { ruling: "check-again", text: "the fix was checked" });
+      assert.equal(still.state, "with-chat", "the uncommitted file still holds it");
+      assert.match(still.reason ?? "", /uncommitted file/);
+      const blocked2 = lastRequest(still);
+      assert.equal(blocked2.kind, "blocked", "the chat is told what still holds it");
+      // Can't first (the timer's re-check waits while a Can't waits for the thread), then the file goes.
+      await q.respond(blocked2.id, "s1", { answer: "cant", text: "nothing on the branch to fix: the scratch file is gone now" });
+      rmSync(join(b.path, "scratch.txt"));
+      const e = await q.rule(entry.id, { ruling: "check-again", text: "the fix was checked; the file is gone" });
       assert.equal(e.state, "queued");
       assert.equal(e.commit, fix, "the newest commit the Land covers: the checked fix");
       assert.equal(e.approval.commit, fix);
       assert.deepEqual(e.approval.fixes?.map((f) => [f.request, f.commit]), [[fixRq, fix]], "the Land carries the checked fix, once");
       await until(async () => (await k.entry(entry.id)).state === "landed", "landed");
       assert.equal(seen.at(-1), fix, "the run checked the fix");
+    } finally {
+      await k.done();
+    }
+  });
+});
+
+/** A failed run sent back, a fix commit `subject` that the thread checked, and the requeue held by its temporary subject:
+ *  the chat then answers the blocked request Can't. */
+async function heldTempFix(k: ReturnType<typeof makeKit>, branch: string) {
+  let runs = 0;
+  k.run.set(() => (++runs === 1 ? { verdict: "failed", blame: "branch", why: "unit tests failed" } : {}));
+  const q = await k.q();
+  const b = k.repo.branch(branch, { "t.txt": "t\n" });
+  const { entry } = await q.add({ branch, by: "land-button", session: "s1" });
+  const back = await withChat(k, entry.id);
+  const fixRq = lastRequest(back).id;
+  const fix = k.repo.commitOn(b.path, { "t.txt": "t fixed\n" }, "temp: wip");
+  await q.respond(fixRq, "s1", { answer: "fixed", commit: fix });
+  await q.fixRuling(entry.id, fixRq, true, "");
+  const held = await k.entry(entry.id);
+  assert.equal(held.state, "with-chat");
+  assert.match(held.reason ?? "", /its commit is a temporary commit/);
+  assert.equal(held.commit, b.head, "the pin never moved to the held fix");
+  await q.respond(lastRequest(held).id, "s1", { answer: "cant", text: "nothing on the branch to fix" });
+  return { q, entry, old: b.head, fix, runs: () => runs };
+}
+
+describe("a held checked fix stays held", () => {
+  test("the thread's check-again over a fix held by its temporary commit subject: still with its chat, never queued or landed", async () => {
+    const { k } = kit({ thread: (ev) => ev.kind === "fix" || ev.kind === "chat-answer" });
+    try {
+      const h = await heldTempFix(k, "feat/temp-thread");
+      const e = await h.q.rule(h.entry.id, { ruling: "check-again", text: "looks flaky" });
+      assert.equal(e.state, "with-chat");
+      assert.match(e.reason ?? "", /its commit is a temporary commit/);
+      assert.equal(e.standing?.phase, "waiting-fix");
+      assert.equal(e.commit, h.old, "never pinned at the held fix");
+      assert.equal(e.approval.fixes, undefined, "the Land carries no held fix");
+      assert.equal(checkAgainOffered(e), false, "the Can't is settled: it waits for a fix");
+      await new Promise((r) => setTimeout(r, 50));
+      assert.equal((await k.entry(h.entry.id)).state, "with-chat");
+      assert.equal(h.runs(), 1, "no run of the held fix");
+    } finally {
+      await k.done();
+    }
+  });
+
+  test("the user's Check Again on \"can't be settled without you\" over the same held fix: still with its chat", async () => {
+    const { k } = kit({ thread: (ev) => ev.kind === "fix" });
+    try {
+      const h = await heldTempFix(k, "feat/temp-user");
+      assert.equal((await k.entry(h.entry.id)).decision?.cantSettle, true);
+      const e = await h.q.answer(h.entry.id, "check-again");
+      assert.equal(e.decision?.answered?.how, "check-again");
+      assert.equal(e.state, "with-chat");
+      assert.match(e.reason ?? "", /its commit is a temporary commit/);
+      assert.equal(e.commit, h.old);
+      await new Promise((r) => setTimeout(r, 50));
+      assert.equal((await k.entry(h.entry.id)).state, "with-chat");
+      assert.equal(h.runs(), 1);
     } finally {
       await k.done();
     }

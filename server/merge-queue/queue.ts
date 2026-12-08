@@ -2466,19 +2466,25 @@ export class ProjectQueue {
    */
   private async checkAgain(e: Entry, by: "thread" | "user", why?: string): Promise<void> {
     this.clearRulingTimer(e.id);
+    const who = by === "user" ? "You" : "The merge thread";
+    const reason = why ? ` (${why.split("\n")[0]!.slice(0, 200)})` : "";
+    const of = e.tries?.max ?? MERGE_TRIES;
+    const n = Math.min((e.tries?.used ?? 0) + 1, of);
     const covered = await this.coveredFix(e);
     if (covered.commit !== e.commit) {
-      // A checked fix the pin never moved to: the run checks that fix, never the older commit.
-      e.commit = covered.commit;
-      e.approval.commit = covered.commit;
-      if (covered.drafts) e.approval.drafts = covered.drafts;
-      // The Land carries it: listed with the fixes that land with the user's Land, as a requeued checked fix is.
-      if (covered.request && !e.approval.fixes?.some((f) => f.request === covered.request))
-        e.approval.fixes = [...(e.approval.fixes ?? []), { request: covered.request, commit: covered.commit, ...(covered.drafts ? { drafts: covered.drafts.hash } : {}), checkedAt: covered.at ?? this.iso() }];
-      delete e.conflict;
-      delete e.conflictFiles;
-      e.notes = e.notes.filter((n) => n.kind !== "resolved");
-    } else if (e.conflict?.commit && (await this.git(["cat-file", "-e", `${e.conflict.commit}^{commit}`], this.root)).code !== 0) {
+      // A checked fix the pin never moved to (it was held): it goes back exactly as a requeued checked fix does, through
+      // the same holds (a temporary commit, drafts that don't fit, a failed dry run, nothing to land, uncommitted files)
+      // and the drafts set-aside, at the front of the line. Still held: it waits for a fix with that reason.
+      delete e.ruling;
+      delete e.fix;
+      delete e.pausedFrom;
+      await this.requeueFix(e, covered.commit, covered.request, undefined, true);
+      const held = e.state !== "queued";
+      this.record({ kind: "note", note: "check-again", by: by === "user" ? "user" : "thread", entry: e.id, branch: e.branch, why: held ? `${who} checked it again at its checked fix ${covered.commit.slice(0, 7)}, but it is still held: ${e.reason ?? "something blocks it"}.` : `${who} put it back in line at its checked fix ${e.commit.slice(0, 7)}: nothing on the branch to fix${reason}. Checking again · try ${n} of ${of}.` });
+      this.save();
+      return;
+    }
+    if (e.conflict?.commit && (await this.git(["cat-file", "-e", `${e.conflict.commit}^{commit}`], this.root)).code !== 0) {
       // Its resolution's pin is gone from git: the next run judges the conflict afresh.
       delete e.conflict;
       e.notes = e.notes.filter((n) => n.kind !== "resolved");
@@ -2490,9 +2496,7 @@ export class ProjectQueue {
     delete e.sentBackDrafts;
     delete e.fix;
     delete e.pausedFrom;
-    const n = (e.tries?.used ?? 0) + 1;
-    const of = e.tries?.max ?? MERGE_TRIES;
-    this.record({ kind: "note", note: "check-again", by: by === "user" ? "user" : "thread", entry: e.id, branch: e.branch, why: `${by === "user" ? "You" : "The merge thread"} put it back in line as it is at ${e.commit.slice(0, 7)}: nothing on the branch to fix${why ? ` (${why.split("\n")[0]!.slice(0, 200)})` : ""}. Checking again · try ${Math.min(n, of)} of ${of}.` });
+    this.record({ kind: "note", note: "check-again", by: by === "user" ? "user" : "thread", entry: e.id, branch: e.branch, why: `${who} put it back in line as it is at ${e.commit.slice(0, 7)}: nothing on the branch to fix${reason}. Checking again · try ${n} of ${of}.` });
     this.toFront(e);
     e.updatedAt = this.iso();
     this.save();
@@ -3552,7 +3556,8 @@ export class ProjectQueue {
    * the line. Still blocked: it stays with the chat, told what blocks it. The caller is inside serial.
    */
   /** `press`: the user's Land on a decision put it back (its time), else an automatic re-queue of a checked fix. */
-  private async requeueFix(e: Entry, commit: string, request?: string, press?: string): Promise<void> {
+  /** `front`: first in line (Check Again), not at the end. */
+  private async requeueFix(e: Entry, commit: string, request?: string, press?: string, front = false): Promise<void> {
     const wt = e.worktree && existsSync(e.worktree) ? e.worktree : undefined;
     const drafts = !e.approval.withoutSpecs && wt ? await this.branchDrafts(wt, commit) : undefined;
     const blocked = await this.fixBlocked(e, commit, drafts);
@@ -3597,8 +3602,11 @@ export class ProjectQueue {
     delete e.newerCommits;
     delete e.ruling;
     this.clearRulingTimer(e.id);
-    e.state = "queued";
-    e.seq = ++this.q.seq;
+    if (front) this.toFront(e);
+    else {
+      e.state = "queued";
+      e.seq = ++this.q.seq;
+    }
     e.updatedAt = this.iso();
     if (!this.current && !this.q.entries.some((x) => x !== e && (x.state === "queued" || x.state === "checking"))) this.q.knownTarget = (await this.targetHead()) ?? this.q.knownTarget;
     this.save();

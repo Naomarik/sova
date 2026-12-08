@@ -6,6 +6,7 @@ import type { Envelope } from "../org-envelope";
 import type { ProjectOverseerPaths } from "../project-overseer-store";
 import type { Hold } from "../statecharts";
 import type { ActResult } from "../org-host";
+import { noteCall } from "../idle-readout";
 
 /**
  * What another layer adds to a project (design: "What crosses the seam"). The project layer reads
@@ -218,6 +219,8 @@ export function inOneProjectsRead<T>(fn: () => T): T {
 export function sharedInProjectsRead<T>(key: string, read: () => T): T {
   if (!oneRead) return read();
   if (oneRead.has(key)) return oneRead.get(key) as T;
+  // Counted exactly (the idle read-out): one a key a list read, never one a project.
+  noteCall("projects list shared read");
   const v = read();
   oneRead.set(key, v);
   return v;

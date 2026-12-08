@@ -1,5 +1,5 @@
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { existsSync, type FSWatcher, mkdirSync, readFileSync, renameSync, watch, writeFileSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
 import { type GoAhead, readLanding } from "../../pi-config/extensions/worktrees/landing.ts";
 import { readStore, writeJsonStore } from "../state-file";
 import { type Git, realGit, revParse } from "./guard";
@@ -124,7 +124,8 @@ async function projectOfGoAhead(git: Git, roots: string[], g: GoAhead): Promise<
 }
 
 /** One pass: queue every new typed go-ahead the chat's conversation bears out. Answers what it did, one line each. */
-export async function ingestOnce(deps: IngestDeps): Promise<string[]> {
+export async function ingestOnce(deps: IngestDeps, report: { waiting: number } = { waiting: 0 }): Promise<string[]> {
+  report.waiting = 0;
   const git = deps.git ?? realGit;
   const now = deps.now ?? Date.now;
   const usedFile = deps.usedFile ?? join(dirname(deps.seenFile), "typed-steps.json");
@@ -161,6 +162,9 @@ export async function ingestOnce(deps: IngestDeps): Promise<string[]> {
   } finally {
     flush();
   }
+  // What is still unmarked waits for something outside landing.json (its chat's tool result, its step).
+  const marked = new Set(seen.keys);
+  report.waiting = fresh.filter((g) => !marked.has(keyOf(g))).length;
   return did;
 
   async function one(g: GoAhead): Promise<void> {
@@ -232,31 +236,70 @@ export async function ingestOnce(deps: IngestDeps): Promise<string[]> {
   }
 }
 
-/** Read landing.json every `everyMs` (and when asked): the queue's door for typed go-aheads. */
-export function startIngest(deps: IngestDeps, everyMs = 2000): { poke(): void; stop(): void } {
+/**
+ * The queue's door for typed go-aheads: landing.json is read when it is written (its folder is watched for its name)
+ * and when asked; every `everyMs` only while a go-ahead it read still waits (for its chat's tool result or its step).
+ * Where the folder can't be watched, every `everyMs` as before.
+ */
+export function startIngest(deps: IngestDeps, everyMs = 2000): { poke(): void; stop(): void; polling(): boolean } {
   let busy = false;
   let again = false;
+  let stopped = false;
+  let t: ReturnType<typeof setInterval> | null = null;
+  let watcher: FSWatcher | null = null;
+  const report = { waiting: 0 };
+  const arm = (wanted: boolean) => {
+    if (wanted && !t && !stopped) {
+      t = setInterval(pass, everyMs);
+      t.unref?.();
+    } else if (!wanted && t) {
+      clearInterval(t);
+      t = null;
+    }
+  };
   const pass = () => {
     if (busy) {
       again = true;
       return;
     }
     busy = true;
-    void ingestOnce(deps)
+    void ingestOnce(deps, report)
       .then((did) => {
         for (const d of did) (deps.log ?? console.log)(`[merge-queue] ${d}`);
       })
       .catch((err) => (deps.log ?? console.warn)(`[merge-queue] ingest failed: ${err instanceof Error ? err.message : err}`))
       .finally(() => {
         busy = false;
+        arm(!watcher || report.waiting > 0);
         if (again) {
           again = false;
           pass();
         }
       });
   };
+  try {
+    const name = basename(deps.file);
+    mkdirSync(dirname(deps.file), { recursive: true });
+    watcher = watch(dirname(deps.file), { persistent: false }, (_e, n) => {
+      if (n === null || String(n) === name) pass();
+    });
+    watcher.on("error", () => {
+      watcher?.close();
+      watcher = null;
+      arm(true);
+    });
+  } catch {
+    watcher = null;
+  }
   pass();
-  const t = setInterval(pass, everyMs);
-  t.unref?.();
-  return { poke: pass, stop: () => clearInterval(t) };
+  return {
+    poke: pass,
+    stop: () => {
+      stopped = true;
+      watcher?.close();
+      watcher = null;
+      arm(false);
+    },
+    polling: () => t !== null,
+  };
 }

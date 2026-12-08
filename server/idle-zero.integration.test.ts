@@ -64,9 +64,9 @@ const KNOWN: Known[] = [
   // Kept, bounded: the schedules keeper's 30 s tick checks its store's stat (schedules.ts readStore), reading and parsing
   // it only when it changed.
   { match: /^fs\.sampledCallers\.statSync server\/schedules\.ts:\d+ < server\/schedules\.ts:\d+/, branch: "(kept: the schedules tick checks its store's stat)", why: "one stat per 30 s tick" },
-  // Kept, bounded: the outreach sender watch (outreach/core.ts, every 60 s, unscaled) reads its settings file to know
-  // which senders are in use: one small read a minute, seen only when the sample lands on it.
-  { match: /^fs\.sampledCallers\.\S+ server\/outreach\/settings\.ts:\d+ < server\/outreach\/settings\.ts:\d+ < server\/outreach\/targets\.ts:\d+ < server\/outreach\/core\.ts:\d+$/, branch: "(kept: the outreach sender watch reads its settings once a minute)", why: "one read per 60 s pass" },
+  // Kept, bounded: the outreach sender watch (outreach/core.ts, every 60 s, unscaled, even with no sender configured)
+  // reads its settings file to know which senders are in use. Asserted below: at most one read a minute (+1).
+  { match: /^(reads\.outreach settings\.|fs\.sampledCallers\.\S+ server\/outreach\/settings\.ts:\d+ < server\/outreach\/settings\.ts:\d+ < server\/outreach\/targets\.ts:\d+ < server\/outreach\/core\.ts:\d+$)/, branch: "(kept: the outreach sender watch reads its settings once a minute)", why: "asserted below: at most one read a minute, plus one" },
   // Kept with a client only (asserted in the no-client test below).
   { match: /^fs\.sampledCallers\..*(server\/sessions-index\.ts|server\/worker-sessions\.ts|server\/session-groups\.ts|server\/session-tags\.ts|server\/message-label|server\/decide-|server\/live\.ts|server\/project-folder\.ts|server\/project-sessions\.ts|server\/orgs\.ts|server\/projects\/contributions\.ts|server\/overseer\.ts|server\/owner-attention\.ts|server\/outreach\/log\.ts|server\/spec-drafts-state\.ts|server\/session-shares\.ts|server\/share\/session-live\.ts|server\/project-services\/(release|deploy)|server\/sova-chat-names\.ts|server\/session-titles\.ts|server\/archive-compress\/|server\/signals-store\.ts|server\/attention-signals\.ts|server\/seen\.ts|server\/session-archive|server\/drafts|server\/preview-kept|server\/public-links\.ts|server\/share\/ingress\.ts)/, branch: "(kept with a client: what the safety check's build and comparison read)", why: "rows' stats and reads, project rows' folders, the Overseer's digest at each comparison (orgs, owner, outreach, release and deploy items), tags, labels, decision secrets, live and home lookups; asserted below: none with no client" },
   { match: /^fs\.sampledCallers\..*(job-store\.ts|server\/background-jobs\.ts)/, branch: "feat/idle-jobs", why: "the keeper's job-record reads (and the monitor's running-job count)" },
@@ -218,6 +218,8 @@ function judge(label: string, w: { counters: Record<string, number>; childTicks:
   const beats = 2 * Math.max(BEATING, w.writers ?? 0) * (Math.ceil(WINDOW_MS / BEAT_MS) + 1);
   assert.ok((w.counters["reads.live records.count"] ?? 0) <= beats, `at most two reads per heartbeat (${label}): ${w.counters["reads.live records.count"]} > ${beats}`);
   assert.ok((w.counters["list.liveListings"] ?? 0) <= Math.ceil(WINDOW_MS / 60_000), `the live folder listed at most once a minute (${label}): ${w.counters["list.liveListings"]}`);
+  const outreach = w.counters["reads.outreach settings.count"] ?? 0;
+  assert.ok(outreach <= Math.ceil(WINDOW_MS / 60_000) + 1, `the outreach settings read at most once a minute (${label}): ${outreach}`);
   assert.ok((w.counters["list.liveCatchUps"] ?? 0) <= beats, `at most two catch-up listings per heartbeat (${label}): ${w.counters["list.liveCatchUps"]} > ${beats}`);
   // The kept wake-keeper checks: one stat per followed folder (the homes holding wakes, here the job chats') and the
   // state root's, per tick; never a walk of every home.

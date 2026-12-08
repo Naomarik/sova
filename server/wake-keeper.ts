@@ -46,6 +46,7 @@ const wakeMemo = new Map<string, { stamp: string; records: WakeRecord[] }>();
 export function wakeRecordsOf(dir: string): WakeRecord[] {
   let stamp: string;
   let changedMs: number;
+  noteRead("wake folders checked", 0); // one stat per followed folder per tick: bounded by the folders that hold wakes
   try {
     const st = statSync(dir, { bigint: true });
     stamp = `${st.ino}:${st.size}:${st.mtimeNs}:${st.ctimeNs}`;

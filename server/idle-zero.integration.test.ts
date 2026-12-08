@@ -32,6 +32,9 @@ const KNOWN: Known[] = [
   // Kept by design: a terminal chat's heartbeat (a write from outside, every 3 s) is read alone: its own record, never
   // the folder (live.ts), and once more after its settle window. Asserted below: at most two reads per heartbeat written.
   { match: /^reads\.live records\./, branch: "(kept: each heartbeat's own record, read alone)", why: "asserted below: at most two reads per heartbeat" },
+  // Kept, bounded (asserted below): the wake keeper's tick stats the state root's wakes folder and each home known to hold
+  // wakes (server/wake-keeper.ts WakeHomes), here the fixture's job chats' end cards; no walk of every home.
+  { match: /^(reads\.wake folders checked\.count|fs\.sampledCallers\.statSync server\/wake-keeper\.ts:\d+ < server\/wake-keeper\.ts:.*)$/, branch: "(kept: the wake keeper's check of the folders holding wakes)", why: "asserted below: at most one stat per such folder per tick" },
   // File-system calls outside /proc and /sys: judged by their sampled callers (fs.sampledCallers.*), each named
   // below like a spawn's; the totals are summaries of those.
   { match: /^fs\.(total|byFunction\.|counting|sampleEvery)/, branch: "(each fs.sampledCallers entry)", why: "totals of the sampled callers" },
@@ -160,6 +163,11 @@ const liveWriters = (): number => {
   }
 };
 
+/** Chats with ended jobs in the fixture: each job's end card is a wake in its chat's home, which the wake keeper follows. */
+const JOB_CHATS = 20;
+/** The wake keeper's tick (server/wake-keeper.ts TICK_MS, not scaled). */
+const WAKE_TICK_MS = 10_000;
+
 /** Heartbeating chats (startHeartbeats below) and their period. */
 const BEATING = 5;
 const BEAT_MS = 3000;
@@ -173,6 +181,10 @@ function judge(label: string, w: { counters: Record<string, number>; childTicks:
   const beats = 2 * Math.max(BEATING, w.writers ?? 0) * (Math.ceil(WINDOW_MS / BEAT_MS) + 1);
   assert.ok((w.counters["reads.live records.count"] ?? 0) <= beats, `at most two reads per heartbeat (${label}): ${w.counters["reads.live records.count"]} > ${beats}`);
   assert.ok((w.counters["list.liveListings"] ?? 0) <= Math.ceil(WINDOW_MS / 60_000), `the live folder listed at most once a minute (${label})`);
+  // The kept wake-keeper checks: one stat per followed folder (the homes holding wakes, here the job chats') and the
+  // state root's, per tick; never a walk of every home.
+  const checks = (JOB_CHATS + 1) * (Math.ceil(WINDOW_MS / WAKE_TICK_MS) + 1);
+  assert.ok((w.counters["reads.wake folders checked.count"] ?? 0) <= checks, `the wake keeper checks only the folders holding wakes (${label}): ${w.counters["reads.wake folders checked.count"]} > ${checks}`);
   console.log(`[idle-zero] ${label}: totals ${JSON.stringify(t)}\n  moved ${JSON.stringify(w.counters)}`);
   assert.deepEqual(unexplained(w.counters), [], `new idle work (${label})`);
   if (t.spawns === 0) assert.equal(t.childTicks, 0, `children ran that the read-out didn't count (${label})`);
@@ -185,7 +197,7 @@ describe("an idle server does no work", { skip: process.platform !== "linux" && 
       // The file-system counter wraps node:fs before the server's modules link (server/idle-fs-preload.ts).
       env: { SOVA_IDLE_TICK_SCALE: String(SCALE), BUN_OPTIONS: `--preload ${new URL("./idle-fs-preload.ts", import.meta.url).pathname}` },
       prepare: ({ agentDir, chatHomes, work }) => {
-        fixture = buildIdleFixture({ agentDir, chatHomes, work, sessions: 300, jobs: 60, jobChats: 20, repos: 2, worktrees: 6, bigSessions: 3, bigBytes: 200_000 });
+        fixture = buildIdleFixture({ agentDir, chatHomes, work, sessions: 300, jobs: 60, jobChats: JOB_CHATS, repos: 2, worktrees: 6, bigSessions: 3, bigBytes: 200_000 });
       },
     });
     for (const root of fixture.repos) {

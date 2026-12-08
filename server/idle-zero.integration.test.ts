@@ -30,6 +30,7 @@ interface Known {
 const KNOWN: Known[] = [
   // a10: small timers (the session list builder, after a2–a4, which removed the list builds, bumps, diffs and ticks).
   { match: /^spawns\.byCaller\.server\/networks\/probe\.ts:/, branch: "feat/idle-session-list", why: "a10: the network probe's `ip` every few seconds" },
+  { match: /^reads\.live records\./, branch: "feat/idle-session-list", why: "a10: each terminal chat's 3 s heartbeat makes the next live listing re-read its record" },
   // a5: coding sessions.
   { match: /^timers\.build merged read$/, branch: "feat/idle-coding-sessions", why: "build-merged's 30 s re-read of each build", unexercised: true },
   { match: /^reads\.transcript whole read\./, branch: "feat/idle-coding-sessions", why: "adopted builds' whole transcripts re-read for their worktree", unexercised: true },

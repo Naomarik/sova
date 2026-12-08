@@ -14,7 +14,7 @@
 // - timers: per named periodic pass, how many times it did work.
 import { idleCounters, type IdleCounters } from "./idle-readout";
 import { bumps, storeBumpCallers } from "./list-generation";
-import { liveCatchUps, liveListings } from "./live";
+import { liveCatchUps, liveListings, liveNameChecks } from "./live";
 import { sessionFeed } from "./session-feed";
 import { keptStats, listStats, trackedStats } from "./sessions-index";
 
@@ -35,6 +35,8 @@ export interface IdleReadout extends IdleCounters {
     liveListings: number;
     /** Listings a reader in the same turn as a write made before its event (live.ts): bounded by the writes. */
     liveCatchUps: number;
+    /** Looks at the folder's names (no stat) when its stamp moved while events named records (live.ts): one a heartbeat read. */
+    liveNameChecks: number;
   };
   changes: { sessionsChanged: number; listInputsMoved: number; sessionFileWritten: number; sessionRowChanged: number; storeCallers: Record<string, number> };
   feed: { diffs: number; checks: number; listeners: number } | null;
@@ -59,6 +61,7 @@ export function idleReadout(): IdleReadout {
       tracked: { builds: trackedStats.builds, full: trackedStats.full, statSweeps: trackedStats.statSweeps, joined: trackedStats.joined },
       liveListings,
       liveCatchUps,
+      liveNameChecks,
     },
     changes: { ...bumps, storeCallers: Object.fromEntries([...storeBumpCallers()].sort(([a], [b]) => a.localeCompare(b))) },
     feed: feed ? { diffs: feed.diffs, checks: feed.checks, listeners: feed.size } : null,

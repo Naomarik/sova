@@ -110,14 +110,20 @@ const parsed = new Map<string, { stamp: string; raw: string | null; record: RawL
  * before each listing, so whatever is written after one is named by an event), a record the watch names (a
  * heartbeat's rename, an in-place rewrite, a new record, a removal) is read again alone, once per event, with no
  * listing of the folder and no stat of the others: a chat's heartbeat costs one read of its own file. A write that
- * lands while the record is being read is named by its own event and read again then. The folder is listed again
+ * lands while the record is being read is named by its own event and read again then. The watch can drop an event (one
+ * that follows another by a few ms, an overflow), and a heartbeat's rename moves the folder's stamp just as a record
+ * added or removed does: so whenever the folder's stamp moved since the view, the named records are read together with
+ * a look at the folder's names (one listing of names, no stat, counted apart as liveNameChecks), and a record whose
+ * event was dropped is read or dropped then, never vouched for by the stamp. A look made while the folder's stamp is
+ * younger than SETTLE_MS (a change in the same clock tick keeps it) is repeated by each call until one finds it
+ * settled. The folder is listed again
  * when the watch can't name what changed (an event with no name, the folder replaced), and when the folder's stamp
  * moved before any event named what (a write in the same tick as the read). At most every VIEW_MAX_AGE_MS a caller
  * also compares the folder's names with the view's (one listing of names, no stat): a record added or removed whose
  * event was missed is read or dropped then. Without a watch (none could be set, or it errored) every call lists the
  * folder again, as before.
  */
-let view: { dirStamp: string; ino: bigint; at: number; records: RawLiveRecord[] } | null = null;
+let view: { dirStamp: string; ino: bigint; at: number; records: RawLiveRecord[]; unsettled?: true } | null = null;
 let watcher: { w: FSWatcher; ino: bigint } | null = null;
 /** How often, at most, the view's names are compared with the folder's (a missed add or removal). */
 export const VIEW_MAX_AGE_MS = 60_000;
@@ -133,12 +139,22 @@ export let liveListings = 0;
 /** Full listings made because a reader came in the same turn as a write, before its event (and the one after it, when
     that found the folder too young to keep): at most one or two per write a reader races, so bounded by the writes. */
 export let liveCatchUps = 0;
+/** Looks at the folder's names (no stat) because its stamp moved since the view while events named records (a
+    heartbeat's rename, or a record added or removed whose own event was dropped): one per heartbeat read, plus one per
+    reader within SETTLE_MS of a write. */
+export let liveNameChecks = 0;
 /** The last listing's view wasn't kept for the folder's young stamp. */
 let youngDrop = false;
 
 /** Tests: the view as old as VIEW_MAX_AGE_MS, without waiting it out. */
 export function ageLiveViewForTest(): void {
   if (view) view = { ...view, at: Date.now() - VIEW_MAX_AGE_MS };
+}
+
+/** Tests: the watch's events for which `drop` answers true never arrive (a lost event); null delivers them all again. */
+let dropEvent: ((name: string | null) => boolean) | null = null;
+export function dropLiveEventsForTest(drop: ((name: string | null) => boolean) | null): void {
+  dropEvent = drop;
 }
 
 function unwatch(): void {
@@ -155,6 +171,7 @@ function ensureWatch(ino: bigint): void {
   try {
     const w = watch(LIVE_DIR, { persistent: false }, (_event, name) => {
       const n = name === null ? null : String(name);
+      if (dropEvent?.(n)) return;
       // A writer's temp file (a dotfile) is followed by the rename that names the record.
       if (n !== null && n.startsWith(".")) return;
       if (n !== null && n.endsWith(".json")) named.names.add(n);
@@ -203,19 +220,29 @@ function liveView(): RawLiveRecord[] {
   const now = Date.now();
   if (view && watcher && watcher.ino === dir.ino && view.ino === dir.ino && !named.whole) {
     let at = view.at;
+    let looked = false;
     if (now - at >= VIEW_MAX_AGE_MS) {
       // A missed add or removal: the folder's names against the view's, no stat of a record already held.
       if (!nameMissed()) return list(dir.ino, dirStamp, changedMs, now);
       at = now;
+      looked = true;
     }
-    if (named.names.size) {
-      // Only the records the watch named are read again (a heartbeat: its own file), the folder never listed.
-      const records = refreshNamed();
-      view = { dirStamp, ino: dir.ino, at, records };
+    const young = now - changedMs < SETTLE_MS;
+    if (named.names.size || (view.unsettled && view.dirStamp === dirStamp)) {
+      // The folder's stamp moved (a heartbeat's rename moves it too) or was last looked at too young to vouch for: its
+      // names are looked at as well, so a record added or removed whose event was dropped isn't hidden behind it.
+      if (!looked && (view.dirStamp !== dirStamp || view.unsettled)) {
+        liveNameChecks++;
+        if (!nameMissed(false)) return list(dir.ino, dirStamp, changedMs, now);
+        looked = true;
+      }
+      // Only the records named are read again (a heartbeat: its own file), the folder never listed in full.
+      const records = named.names.size ? refreshNamed() : view.records;
+      view = { dirStamp, ino: dir.ino, at, records, ...(looked && young ? { unsettled: true as const } : {}) };
       return records;
     }
     if (view.dirStamp === dirStamp || at !== view.at) {
-      view = { ...view, dirStamp, at };
+      view = { dirStamp, ino: dir.ino, at, records: view.records };
       return view.records;
     }
     // The folder moved and no event has named what yet (a write in this very turn, its event due at the next): listed
@@ -246,8 +273,8 @@ function list(ino: bigint, dirStamp: string, dirChangedMs: number, now: number, 
 
 /** Names the records the folder holds that the view doesn't, and those it holds that the folder no longer does.
     False when the folder can't be listed. */
-function nameMissed(): boolean {
-  liveListings++;
+function nameMissed(periodic = true): boolean {
+  if (periodic) liveListings++;
   let names: string[];
   try {
     names = readdirSync(LIVE_DIR);

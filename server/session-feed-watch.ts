@@ -63,7 +63,24 @@ export interface FeedWatchOptions {
   /** Where the out-of-watches line goes, and the watch itself (tests). */
   log?: (line: string) => void;
   watch?: typeof watch;
+  /** Whether starting a watch can make the others miss writes for a moment, so every watched folder is looked
+      at again after one starts (START_CHECKS_MS); default: macOS (tests set it). */
+  startGap?: boolean;
 }
+
+/**
+ * On macOS, Bun runs every file watch of a process on one FSEvents stream, and starting a watch makes
+ * it again from "now" (Bun's fs_events.zig): what is written while it is remade is never reported, to
+ * the new watch or to any older one, not even late (measured on a loaded Mac: 6 of 12 writes made as
+ * a watch began lost, none from 50 ms on). So before this feed starts a watch it notes what each
+ * watched folder holds, and at these times after the last watch of a burst started it looks at every
+ * folder again: an entry added, written or removed since that no watch reported is handled as its
+ * event would be. The stream's edges are loose the other way too: in that while it may report an
+ * entry no different from before, or from what a look handled; neither is handled again. Write times
+ * are only compared with write times, never the clock. Linux's inotify watches are each their own,
+ * with no such gap: nothing is noted or looked at again there, and every event is handled.
+ */
+export const START_CHECKS_MS = [250, 1_500] as const;
 
 /** What of the live records a row, a mark, the digest or the Overseer's state reads; a heartbeat
     alone leaves it unchanged. */
@@ -146,6 +163,89 @@ export function watchFeedInputs(changed: () => void, opts: FeedWatchOptions = {}
       files(p);
     }
   };
+  const startGap = opts.startGap ?? process.platform === "darwin";
+  /** When an entry was last written (its mtime); null: gone. */
+  const changedAt = (dir: string, name: string): number | null => {
+    try {
+      return statSync(join(dir, name)).mtimeMs;
+    } catch {
+      return null;
+    }
+  };
+  /** A folder's entries and their write times now (empty when it can't be read). */
+  const entriesOf = (dir: string): Map<string, number> => {
+    const out = new Map<string, number>();
+    let names: string[];
+    try {
+      names = readdirSync(dir);
+    } catch {
+      return out;
+    }
+    for (const n of names) {
+      const at = changedAt(dir, n);
+      if (at !== null) out.set(n, at);
+    }
+    return out;
+  };
+  /** While the stream may have been remade by a watch this feed started: each watched folder's entries as they
+      were before (no clock: a write time is only ever compared with one read from the disk), and each entry as
+      an event or a look last handled it (its write time; null: gone). */
+  let gap: { before: Map<string, Map<string, number>>; handled: Map<string, Map<string, number | null>> } | null = null;
+  const gapTimers = new Set<ReturnType<typeof setTimeout>>();
+  /** Each watched folder's handler, for a look to handle what its watch didn't report. */
+  const handlers = new Map<string, (name: string | Buffer | null) => void>();
+  /** The entry as last handled in the gap, else as it was before it (undefined: unknown then). */
+  const lastSeen = (g: NonNullable<typeof gap>, dir: string, name: string): number | null | undefined => {
+    const handled = g.handled.get(dir);
+    return handled?.has(name) ? handled.get(name) : g.before.has(dir) ? (g.before.get(dir)!.get(name) ?? null) : undefined;
+  };
+  /** In that while, an event for an entry no different from before it began or from when it was last handled
+      (the stream reports one write twice, or one made before); any other is handled, and remembered. */
+  const stale = (dir: string, name: string): boolean => {
+    if (!gap) return false;
+    const at = changedAt(dir, name);
+    if (lastSeen(gap, dir, name) === at) return true;
+    const handled = gap.handled.get(dir) ?? new Map<string, number | null>();
+    gap.handled.set(dir, handled.set(name, at));
+    return false;
+  };
+  /** A look at every watched folder: each entry added, written or removed since the gap began that no watch reported. */
+  const lookAgain = (last: boolean): void => {
+    const g = gap;
+    if (!g || stopped) return;
+    if (last) gap = null;
+    for (const [dir, on] of handlers) {
+      const before = g.before.get(dir);
+      if (!watchers.has(dir) || !before) continue;
+      const now = entriesOf(dir);
+      for (const n of new Set([...before.keys(), ...(g.handled.get(dir)?.keys() ?? []), ...now.keys()])) {
+        const at = now.get(n) ?? null;
+        if (lastSeen(g, dir, n) === at) continue;
+        const handled = g.handled.get(dir) ?? new Map<string, number | null>();
+        g.handled.set(dir, handled.set(n, at));
+        on(n);
+      }
+    }
+  };
+  /** A watch of `dir` is about to start, remaking the stream: what each watched folder holds now is the gap's
+      before, and every folder is looked at again after the last watch of a burst started. */
+  const watchStarting = (dir: string): void => {
+    if (!gap) {
+      gap = { before: new Map(), handled: new Map() };
+      for (const d of handlers.keys()) if (watchers.has(d)) gap.before.set(d, entriesOf(d));
+    }
+    if (!gap.before.has(dir)) gap.before.set(dir, entriesOf(dir));
+    for (const t of gapTimers) clearTimeout(t);
+    gapTimers.clear();
+    START_CHECKS_MS.forEach((ms, i) => {
+      const t = setTimeout(() => {
+        gapTimers.delete(t);
+        lookAgain(i === START_CHECKS_MS.length - 1);
+      }, ms);
+      t.unref?.();
+      gapTimers.add(t);
+    });
+  };
   const add = (dir: string, on: (name: string | Buffer | null) => void): void => {
     if (watchers.has(dir)) return;
     if (limitErr !== null) {
@@ -154,14 +254,20 @@ export function watchFeedInputs(changed: () => void, opts: FeedWatchOptions = {}
       return;
     }
     try {
+      if (startGap) watchStarting(dir);
       const w = (opts.watch ?? watch)(dir, { persistent: false }, (_event, name) => {
+        if (name !== null && stale(dir, String(name))) return;
         if (!stopped) on(name);
       });
+      if (startGap) handlers.set(dir, on);
       w.on("error", (err) => {
         // Told with the next sync's one line, never a line per watcher.
         if (isWatchLimit(err)) lostToLimit = { err, n: lostToLimit.n + 1 };
         w.close();
-        if (watchers.get(dir) === w) watchers.delete(dir);
+        if (watchers.get(dir) === w) {
+          watchers.delete(dir);
+          handlers.delete(dir);
+        }
         dropped.delete(dir);
         // Events may have been lost before the error: the next listing reads everything.
         if (!stopped) files?.(null);
@@ -268,6 +374,7 @@ export function watchFeedInputs(changed: () => void, opts: FeedWatchOptions = {}
       if (want.has(dir)) continue;
       w.close();
       watchers.delete(dir);
+      handlers.delete(dir);
       // A folder gone (or moved away) may take its files with no event for each. One merely out of
       // scope keeps its files: the tracker's stat sweep and full build read them as before.
       if (!scope || !exists(dir)) files?.(null);
@@ -363,6 +470,10 @@ export function watchFeedInputs(changed: () => void, opts: FeedWatchOptions = {}
     clearInterval(resync);
     if (liveTimer) clearTimeout(liveTimer);
     if (syncTimer) clearTimeout(syncTimer);
+    for (const t of gapTimers) clearTimeout(t);
+    gapTimers.clear();
+    gap = null;
+    handlers.clear();
     for (const w of watchers.values()) w.close();
     watchers.clear();
   };

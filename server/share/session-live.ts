@@ -1,6 +1,6 @@
 import { existsSync, watch, type FSWatcher } from "node:fs";
 import { onDesignChanged } from "../design/store";
-import { closeLink, pushView, sweepViewers, viewerCount } from "../session-share-presence";
+import { closeLink, onViewersChanged, openViewerCount, pushView, sweepViewers, viewerCount } from "../session-share-presence";
 import { sessionShareView, sourceReadable } from "../session-share-view";
 import { getShare, linkByHash, linkState, listShares, type ShareRecord } from "../session-shares";
 import { sourceKey, sourceOf } from "./session-routes";
@@ -154,6 +154,25 @@ export function designsChanged(sessionId: string): void {
 
 let timers: NodeJS.Timeout[] = [];
 let offDesigns: (() => void) | null = null;
+let offViewers: (() => void) | null = null;
+
+/** The reconcile and the sweep run only while a page is open on some share: with none, a live share has nothing to
+    watch and no page to close. The first page arms them (and reconciles at once); the last one's close stops them. */
+function armTimers(): void {
+  const wanted = openViewerCount() > 0;
+  if (wanted && !timers.length) {
+    timers = [setInterval(reconcileLiveWatches, RECONCILE_MS), setInterval(() => void sweepSessionViewers().catch(() => 0), SWEEP_MS)];
+    for (const t of timers) t.unref();
+    reconcileLiveWatches();
+  } else if (!wanted && timers.length) {
+    for (const t of timers) clearInterval(t);
+    timers = [];
+    reconcileLiveWatches(); // no page left: every watch ends
+  }
+}
+
+/** Whether the reconcile and sweep timers are armed (tests). */
+export const sessionShareTimersArmed = (): boolean => timers.length > 0;
 
 /** Hear design changes (once): whatever serves share sockets in this process calls it. */
 export function ensureDesignPushes(): void {
@@ -161,13 +180,15 @@ export function ensureDesignPushes(): void {
 }
 
 export function startSessionShareLive(): void {
-  if (timers.length) return;
-  timers = [setInterval(reconcileLiveWatches, RECONCILE_MS), setInterval(() => void sweepSessionViewers().catch(() => 0), SWEEP_MS)];
-  for (const t of timers) t.unref();
+  if (offViewers) return;
+  offViewers = onViewersChanged(armTimers);
+  armTimers();
   ensureDesignPushes();
 }
 
 export function stopSessionShareLive(): void {
+  offViewers?.();
+  offViewers = null;
   for (const t of timers) clearInterval(t);
   timers = [];
   offDesigns?.();

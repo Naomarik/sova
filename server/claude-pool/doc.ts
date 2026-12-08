@@ -261,13 +261,20 @@ export function poolOrder(doc: PoolDoc): string[] {
   return groupByAccount([...listed, ...ids.filter((id) => !listed.includes(id))], (id) => doc.logins[id]?.identity?.accountUuid);
 }
 
-/** A login's standing now: a limit shared by its whole account (any login of it limited until later). */
+/** A login's standing now: its own, else a limit shared by its whole account (any login of it limited until later). */
 export function standingNow(doc: PoolDoc, id: string, now: number): PoolStanding | null {
   const login = doc.logins[id];
   if (!login) return null;
   const own = login.standing.value;
   if (own?.kind === "auth") return own;
   if (own?.kind === "limit" && (own.until ?? 0) > now) return own;
+  return accountLimitNow(doc, id, now);
+}
+
+/** The account-wide part only: a limit the pool knows for another login of the same account, until later; never the login's own. */
+export function accountLimitNow(doc: PoolDoc, id: string, now: number): PoolStanding | null {
+  const login = doc.logins[id];
+  if (!login) return null;
   const account = login.identity?.accountUuid;
   if (!account) return null;
   for (const other of Object.values(doc.logins)) {

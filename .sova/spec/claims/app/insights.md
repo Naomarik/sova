@@ -1307,7 +1307,9 @@ Ollama Cloud's monthly credit display reads authoritative included balance, allo
     reading has a window at 100% whose reset is still ahead reads **Limited until** that reset
     (the reading is the newer fact: the host only records a limit once a spawn has run into it). A
     window whose reset has passed counts for neither the head chip nor the standing: it describes a
-    window that is gone.
+    window that is gone. For a login on this device the standing is this device's own, the same
+    Settings → Accounts → Claude shows; **Sign in again** is followed by a **Sign In Again** button
+    that opens that tab, where the login is signed in again or cleared.
 - **Scoped and active windows (any provider).**
   - A window with a `scope` is labeled `{window} {scope}`, e.g. "7-day Fable", the same form as
     "7-day Opus". It stays in source order, so Claude reads 5-hour, 7-day, 7-day Fable.

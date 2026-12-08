@@ -25,7 +25,9 @@
       "server/settings-limits-parity.test.ts",
       "src/components/form/index.tsx",
       "src/components/ProviderKeys.tsx",
-      "pi-config/extensions/subagents/builtin-profiles.ts"
+      "pi-config/extensions/subagents/builtin-profiles.ts",
+      "server/claude-pool/agent.ts",
+      "server/claude-pool/agent.test.ts"
     ],
     "requires": [
       "§app.claude-logins/add-remove",

@@ -1302,7 +1302,9 @@ export interface ClaudePoolLogin {
   holder: ClaudePoolHolder;
   /** "Always give this login to" that device. */
   pin: string | null;
-  /** As the login's last holder reported it. */
+  /** Held here (not free): this device's own standing, as its spawns read it (an auth mark keeps its reason in
+      `message`), else a limit the pool knows for another login of its account. Otherwise as its last holder
+      reported it, or a limit shared by its account. */
   standing: ClaudeLoginStanding;
   usage?: { fiveHour?: number; fiveHourResetsAt?: number; sevenDay?: number; sevenDayResetsAt?: number; at: number };
   /** A move this device has under way for it (its own journal). */

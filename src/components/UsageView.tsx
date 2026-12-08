@@ -13,6 +13,7 @@ import {
   claudeLoginHolder,
   claudeLoginName,
   claudeLoginNote,
+  claudeLoginOpensSettings,
   claudePastNote,
   claudeLoginStanding,
   claudeLoginTitle,
@@ -254,14 +255,14 @@ function LoginChips(props: { l: UsageClaudeLogin; now: number; reading: UsagePro
       <Chip tone={standing().tone} title={standing().title}>
         {standing().text}
       </Chip>
-      <Show when={props.l.standing.state === "auth" && (props.l.signedIn || props.l.id === "default")}>
+      <Show when={claudeLoginOpensSettings(props.l)}>
         <button
           type="button"
           class="button button-sm button-ghost"
-          title="Opens Settings → Accounts → Claude, where this login signs in again or is cleared."
+          title="Opens Settings → Accounts → Claude."
           onClick={() => openSettings("accounts", null, { account: "claude" })}
         >
-          Sign In Again
+          Open Settings
         </button>
       </Show>
       <Show when={claudeLoginHolder(props.l)}>

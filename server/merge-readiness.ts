@@ -702,7 +702,7 @@ export interface ReadinessDeps {
   finishedAt?: (t: { path: string; branch: string; commit: string }) => void;
   /** A served tree read with its chat idle (each reading; the listener dedupes): the merge queue's summaries sweep
       looks at its project again (server/merge-queue/summary-sweep.ts). Absent: nothing is told. */
-  treeIdle?: (t: { path: string; branch: string }) => void;
+  treeIdle?: (t: { path: string; branch: string; commit?: string; dirty?: boolean }) => void;
   /** Sova's message to a session (the specs nudge); absent: never sent. */
   nudge?: (sessionPath: string, text: string, info?: { kind?: string; branch?: string; place?: string }) => Promise<unknown>;
   /** The branches the merge queue landed for a chat (its Landed cards), by session id. */
@@ -1158,7 +1158,7 @@ async function computeReadinessNow(s: SessionSummary, facts: FileFacts, publishC
       if (marked && !landing && blockers?.length && tf.head && !leaveAlone) held.push({ path: t.path, branch: tf.branch, commit: tf.head, blockers });
       if (writes) {
         if (landing?.state === "ready") deps.readyToLand?.({ path: t.path, branch: tf.branch, commit: landing.commit });
-        if (!running && tf.branch) deps.treeIdle?.({ path: t.path, branch: tf.branch });
+        if (!running && tf.branch) deps.treeIdle?.({ path: t.path, branch: tf.branch, ...(tf.head ? { commit: tf.head } : {}), ...(tf.dirty !== undefined ? { dirty: tf.dirty } : {}) });
       }
     }
     // No queue here (or switched off): the same mark reads Done, with no Land, and its branch is summarised (al_1 q5).

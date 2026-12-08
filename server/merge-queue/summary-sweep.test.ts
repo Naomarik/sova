@@ -122,6 +122,38 @@ test("a project whose refs read without Git (idle CPU a8): a look with nothing m
   assert.equal(heads, 0);
 });
 
+test("a poke passes only on news: the same branch read idle again at the same commit, as clean or dirty as before, is none; a busy row turning idle, a tree turning clean, a new commit, a bare poke are", async () => {
+  const k = kit("pokes", () => ({ bullets: ["Ok"], model: "prov/a" }));
+  const busy = new Set(["c2"]);
+  const rows = [row(1, { session: "c1" }), row(2, { session: "c2" })];
+  let ready = 0;
+  const sweep = new SummarySweep({ roots: () => ["/p"], readyOf: async () => (ready++, rows), targetHead: async () => "t1", stamp: () => "r1", chatIdle: async (s) => !busy.has(s), summaries: k.s, now: k.now });
+  await sweep.tick();
+  await idle(k.s, rows, "/p");
+  assert.equal(ready, 1, "the backfill");
+  const passes = async () => { await sweep.tick(); await idle(k.s, rows, "/p"); return ready; };
+  for (let i = 0; i < 5; i++) sweep.poke("/p", "feat/b1", sha(1), false);
+  assert.equal(await passes(), 1, "feat/b1 was asked at that commit, clean, its chat idle: no pass");
+  assert.equal(sweep.pokesKnown, 5);
+  busy.delete("c2");
+  sweep.poke("/p", "feat/b2", sha(2), false);
+  assert.equal(await passes(), 2, "feat/b2 was skipped busy: its chat turning idle passes");
+  assert.equal(k.asks.filter((c) => c === sha(2)).length, 1);
+  // A branch off the list (dirty): its first idle reading passes, the same reading again doesn't; turning clean does.
+  sweep.poke("/p", "feat/b3", sha(3), true);
+  assert.equal(await passes(), 3);
+  sweep.poke("/p", "feat/b3", sha(3), true);
+  assert.equal(await passes(), 3, "the same dirty reading again: no pass");
+  rows.push(row(3));
+  sweep.poke("/p", "feat/b3", sha(3), false);
+  assert.equal(await passes(), 4, "the tree turned clean: it passes, and the branch is asked");
+  assert.equal(k.asks.filter((c) => c === sha(3)).length, 1);
+  sweep.poke("/p", "feat/b1", sha(9), false);
+  assert.equal(await passes(), 5, "another commit of an asked branch passes");
+  sweep.poke("/p");
+  assert.equal(await passes(), 6, "a poke naming no branch passes");
+});
+
 test("a project whose refs can't be stamped is looked at as before: its target's head each look, a pass every FULL_EVERY_MS", async () => {
   const k = kit("unstamped", () => ({ bullets: ["Does it"], model: "prov/a" }));
   let heads = 0;

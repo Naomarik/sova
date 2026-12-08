@@ -45,6 +45,9 @@ export class SummarySweep {
   /** Per root, the idle rows its last pass asked for: a failure written since may have its automatic retry come due. */
   private readonly asked = new Map<string, { branch: string; commit: string }[]>();
   private readonly poked = new Set<string>();
+  /** Per root, what the sweep knows of each branch (poke): its commit, clean or dirty, and its chat idle or busy, as
+   *  its last pass saw it on the Ready list or the last poke that passed told it. */
+  private readonly known = new Map<string, Map<string, string>>();
   private timer: ReturnType<typeof setTimeout> | null = null;
   private passing: Promise<void> | null = null;
   private stopped = false;
@@ -70,10 +73,29 @@ export class SummarySweep {
     this.timer = null;
   }
 
-  /** A branch's chat was read idle, or something else the list rests on moved: the root's next look passes. */
-  poke(root: string): void {
+  /** A branch's chat was read idle, or something else the list rests on moved: the root's next look passes. A poke
+   *  naming the branch, its commit and whether its tree is dirty passes only when that is news: readiness tells of
+   *  every idle reading, not only a chat turning idle, so the same branch read idle again at the same commit, as
+   *  clean or as dirty as before, is not (idle CPU a8: start-up readings passed every project several times). What
+   *  the sweep knows of a branch is what its last pass saw (on the Ready list at a commit, asked or skipped busy) or
+   *  what the last poke that passed said; a branch turning clean, a new commit, a busy row turning idle all are news.
+   *  A poke naming no branch always passes. */
+  poke(root: string, branch?: string, commit?: string, dirty?: boolean): void {
+    if (branch && commit && dirty !== undefined) {
+      const key = `${commit}\0${dirty ? "dirty" : "clean"}\0idle`;
+      const known = this.known.get(root) ?? new Map<string, string>();
+      if (known.get(branch) === key) {
+        this.pokesKnown++;
+        return;
+      }
+      known.set(branch, key);
+      if (known.size > 4096) known.delete(known.keys().next().value!);
+      this.known.set(root, known);
+    }
     this.poked.add(root);
   }
+  /** Tests and the read-out: pokes that were no news (no pass). */
+  pokesKnown = 0;
 
   /** One look: a pass for each root whose target moved, that was poked, never passed, or passed FULL_EVERY_MS ago.
    *  One look at a time. */
@@ -123,6 +145,8 @@ export class SummarySweep {
     const asked: { branch: string; commit: string }[] = [];
     for (const row of await this.deps.readyOf(root)) {
       const idle = !row.session || !!row.sessionArchived || (await this.deps.chatIdle(row.session).catch(() => false));
+      // On the Ready list: clean at that commit (queue.ts readyList reads `git status`).
+      this.noteKnown(root, row.branch, `${row.commit}\0clean\0${idle ? "idle" : "busy"}`);
       if (!idle) continue;
       asked.push({ branch: row.branch, commit: row.commit });
       const r = this.deps.summaries.ensure(root, row.branch, row.commit);
@@ -131,6 +155,12 @@ export class SummarySweep {
     }
     this.asked.set(root, asked);
     return n;
+  }
+
+  private noteKnown(root: string, branch: string, key: string): void {
+    const known = this.known.get(root) ?? new Map<string, string>();
+    known.set(branch, key);
+    this.known.set(root, known);
   }
 
   /** Spend the due automatic retries of the rows the root's last pass asked for. How many it started. */

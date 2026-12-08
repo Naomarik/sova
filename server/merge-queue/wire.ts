@@ -1250,7 +1250,7 @@ export async function startMergeQueue(
     // A served tree's chat read idle: the sweep's next look passes over its project.
     treeIdle: (t) =>
       void projectOf(t.path)
-        .then((p) => (p.state === "ok" && p.git && servedNow.has(servedKey(p.root)) ? sweep?.poke(servedRootsNow.find((r) => servedKey(r) === servedKey(p.root)) ?? p.root) : undefined))
+        .then((p) => (p.state === "ok" && p.git && servedNow.has(servedKey(p.root)) ? sweep?.poke(servedRootsNow.find((r) => servedKey(r) === servedKey(p.root)) ?? p.root, t.branch, t.commit, t.dirty) : undefined))
         .catch(() => {}),
   });
   // A chat's mark (or what keeps its branch) moved: its served projects' Ready lists show it at once (§app.merge-queue/view).

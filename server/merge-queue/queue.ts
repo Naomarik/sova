@@ -4645,8 +4645,6 @@ export class ProjectQueue {
     if (invalid) this.pauseNow("definition-invalid", invalidWords(invalid));
   }
 
-  /** The definition at `commit` when it parses and declares checks (a branch that fixes an invalid one); else null. */
-  private async fixesDefinition(commit: string): Promise<ProjectDef | null> {
   /** Whether merging `commit` onto the target's `head` conflicts only in files the target's definition regenerates
    *  (§app.merge-queue/regenerate): such a conflict settles itself in the run. */
   private async settlesItself(head: string, commit: string): Promise<boolean> {
@@ -4654,6 +4652,8 @@ export class ProjectQueue {
     return !!(await regenerableBetween(this.root, def, head, commit).catch(() => null));
   }
 
+  /** The definition at `commit` when it parses and declares checks (a branch that fixes an invalid one); else null. */
+  private async fixesDefinition(commit: string): Promise<ProjectDef | null> {
     const at = await this.deps.definitionAt(this.root, commit).catch(() => ({ def: null, error: "unreadable" }));
     return at.def && this.deps.checksOf(at.def) !== "unset" ? at.def : null;
   }
@@ -4724,10 +4724,10 @@ export class ProjectQueue {
         : { will: "run" };
       const shapes = tree ? await treeShapes(this.root, tree) : { submodules: false, lfs: false };
       const releaseChecks = e.release && e.releaseKind === "release" && this.q.release?.id === e.release && this.q.release.checks?.length ? structuredClone(this.q.release.checks) : undefined;
-      const facts: PlanFacts = {
-        def,
       // A conflict confined to the files the target regenerates: the plan shows the step that settles it.
       const regen = !resolution && !e.release ? await regenerableBetween(this.root, def, base, e.commit) : null;
+      const facts: PlanFacts = {
+        def,
         target: this.q.target,
         base,
         commit: e.commit,
@@ -4748,9 +4748,9 @@ export class ProjectQueue {
         push,
         ...(shapes.submodules ? { submodules: true } : {}),
         ...(shapes.lfs ? { lfs: true } : {}),
+        ...(regen ? { regenerate: { files: regen } } : {}),
       };
       const { plan, planned } = planOf(facts, this.iso());
-        ...(regen ? { regenerate: { files: regen } } : {}),
       // Visibly the same plan: the entry's last run worked out the same fingerprint.
       const prev = e.runs.length ? this.store.readRun(e.runs[e.runs.length - 1]!) : null;
       if (prev?.plan?.fingerprint === plan.fingerprint) plan.sameAs = prev.id;

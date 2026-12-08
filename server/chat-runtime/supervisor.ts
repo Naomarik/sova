@@ -10,7 +10,7 @@ import { stateRoot } from "../state-root";
 import { GC_TIMER_OFF } from "./gc-timer";
 import { writeGitCleanupConfig } from "../../pi-config/extensions/sandbox/env.ts";
 import { gitCleanupConfigPath } from "../git-no-background";
-import { noteTimerWork } from "../idle-readout";
+import { idlePeriod, noteTimerWork } from "../idle-readout";
 
 /**
  * The chat supervisor (al_3 stage 2, design §3): starts an ordinary chat's process as a systemd
@@ -1205,7 +1205,7 @@ export class ChatSupervisor {
 
   private timer: NodeJS.Timeout | null = null;
   /** Run the watch every `ms` until `unwatch`. */
-  watch(ms = 2_000): void {
+  watch(ms = idlePeriod(2_000)): void {
     if (this.timer) return;
     this.timer = setInterval(() => void this.tick().catch((err) => this.log(`watch: ${(err as Error).message}`)), ms);
     this.timer.unref();

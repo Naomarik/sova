@@ -1,0 +1,232 @@
+#!/usr/bin/env node
+// The idle measurement: a hermetic Sova on the idle fixture (scripts/idle-fixture.mjs), left alone, with its
+// processor time read from /proc and its idle read-out (GET /api/monitor/idle) read before and after each phase.
+// Never the live server, never ~/.pi: the server is server/testing/hermetic-server.ts's throwaway one (Bun, as the
+// service runs it, a stand-in model, a sentinel home), removed at the end.
+//
+//   node scripts/idle-measure.mjs [--seconds 600] [--warmup 90] [--phases none,ws,browser] [--out <file.json>]
+//                                 [--sessions 6000] [--jobs 1500] [--worktrees 60] [--env KEY=VALUE ...] [--keep]
+//
+// Phases, one after another on the same server:
+//   none     no client at all.
+//   ws       one idle session-feed client (WS /ws/watch?feed=sessions&rows=1), as a window's list holds open.
+//   browser  one idle Sova tab in a headless Chrome or Chromium (SOVA_TOUR_BROWSER, else chromium /
+//            google-chrome-stable on PATH), opened on the chat list and left there: the page's own polls included.
+// For each: the server's own CPU (utime+stime), the CPU of the children it started and reaped (cutime+cstime), the
+// CPU of its live descendants, all as % of one core averaged over the phase, the peak 10 s window, and the read-out's
+// counters that moved (list builds and causes, store bumps by line, feed diffs, child processes by program, command
+// and line, named reads, timers that did work).
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { buildIdleFixture } from "./idle-fixture.mjs";
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const args = process.argv.slice(2);
+const val = (k, d) => {
+  const i = args.indexOf(k);
+  return i >= 0 ? args[i + 1] : d;
+};
+const all = (k) => args.flatMap((a, i) => (a === k ? [args[i + 1]] : []));
+const seconds = Number(val("--seconds", "600"));
+const warmup = Number(val("--warmup", "90"));
+const phases = String(val("--phases", "none,ws")).split(",").filter(Boolean);
+const out = val("--out");
+const fixture = { sessions: Number(val("--sessions", "6000")), jobs: Number(val("--jobs", "1500")), worktrees: Number(val("--worktrees", "60")) };
+const extraEnv = Object.fromEntries(all("--env").map((kv) => [kv.slice(0, kv.indexOf("=")), kv.slice(kv.indexOf("=") + 1)]));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const TCK = (() => {
+  try {
+    return Number(execFileSync("getconf", ["CLK_TCK"]).toString().trim()) || 100;
+  } catch {
+    return 100;
+  }
+})();
+
+/** utime, stime, cutime, cstime (ticks) and ppid of a pid, or null. */
+function statOf(pid) {
+  try {
+    const s = readFileSync(`/proc/${pid}/stat`, "utf8");
+    const f = s.slice(s.lastIndexOf(")") + 2).split(" ");
+    return { ppid: Number(f[1]), utime: Number(f[11]), stime: Number(f[12]), cutime: Number(f[13]), cstime: Number(f[14]) };
+  } catch {
+    return null;
+  }
+}
+
+/** Live descendants' own CPU (ticks), by pid. */
+function descendants(root) {
+  const kids = new Map();
+  for (const d of readdirSync("/proc")) {
+    if (!/^\d+$/.test(d)) continue;
+    const st = statOf(d);
+    if (st) kids.set(Number(d), st);
+  }
+  const want = new Set([root]);
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const [pid, st] of kids) if (!want.has(pid) && want.has(st.ppid)) (want.add(pid), (grew = true));
+  }
+  want.delete(root);
+  const cpu = new Map();
+  for (const pid of want) cpu.set(pid, kids.get(pid).utime + kids.get(pid).stime);
+  return cpu;
+}
+
+function sample(pid) {
+  const st = statOf(pid);
+  if (!st) throw new Error("the server is gone");
+  return { at: Date.now(), self: st.utime + st.stime, user: st.utime, sys: st.stime, reaped: st.cutime + st.cstime, live: descendants(pid) };
+}
+
+/** The numeric leaves that moved between two read-outs, by dotted path. */
+function moved(a, b, prefix = "", outMap = {}) {
+  for (const k of new Set([...Object.keys(a ?? {}), ...Object.keys(b ?? {})])) {
+    const x = a?.[k];
+    const y = b?.[k];
+    const key = prefix ? `${prefix}.${k}` : k;
+    if (["startedAt", "at", "cpuMicros"].includes(k) && !prefix) continue;
+    if (typeof y === "number" || typeof x === "number") {
+      const d = (y ?? 0) - (x ?? 0);
+      if (d !== 0 && k !== "listeners") outMap[key] = d;
+    } else if (y && typeof y === "object") moved(x, y, key, outMap);
+  }
+  return outMap;
+}
+
+async function readout(server) {
+  const r = await fetch(`${server.base}/api/monitor/idle`, { headers: { "x-sova-token": server.token } });
+  if (!r.ok) throw new Error(`/api/monitor/idle answered ${r.status}`);
+  return r.json();
+}
+
+async function wsClient(server) {
+  const { default: WebSocket } = await import("ws");
+  const url = `${server.base.replace(/^http/, "ws")}/ws/watch?feed=sessions&rows=1`;
+  const ws = new WebSocket(url, { headers: { "x-sova-token": server.token, host: new URL(server.base).host } });
+  let frames = 0;
+  let bytes = 0;
+  ws.on("message", (d) => {
+    frames++;
+    bytes += d.length ?? 0;
+  });
+  await new Promise((ok, fail) => (ws.once("open", ok), ws.once("error", fail)));
+  return { stats: () => ({ frames, bytes }), close: async () => ws.close() };
+}
+
+function findBrowser() {
+  if (process.env.SOVA_TOUR_BROWSER) return process.env.SOVA_TOUR_BROWSER;
+  for (const name of ["chromium", "google-chrome-stable", "chromium-browser", "google-chrome"]) {
+    try {
+      return execFileSync("which", [name]).toString().trim();
+    } catch {
+      // next
+    }
+  }
+  throw new Error("no Chrome or Chromium on PATH (set SOVA_TOUR_BROWSER)");
+}
+
+async function browserClient(server) {
+  const { chromium } = await import("playwright-core");
+  const browser = await chromium.launch({ executablePath: findBrowser(), headless: true, args: ["--no-sandbox"] });
+  const page = await browser.newPage();
+  let requests = 0;
+  const byPath = {};
+  page.on("request", (r) => {
+    requests++;
+    const u = new URL(r.url());
+    const key = `${r.method()} ${u.pathname.replace(/\/[0-9a-f-]{20,}/g, "/:id")}`;
+    byPath[key] = (byPath[key] ?? 0) + 1;
+  });
+  await page.goto(`${server.base}/`, { waitUntil: "load" });
+  await sleep(5000);
+  const settledAt = requests;
+  return { stats: () => ({ requests: requests - settledAt, byPath }), close: () => browser.close() };
+}
+
+const pct = (ticks, ms) => Math.round(((ticks / TCK) * 1000 * 10000) / ms) / 100;
+
+async function phase(server, name) {
+  const client = name === "ws" ? await wsClient(server) : name === "browser" ? await browserClient(server) : null;
+  // A client's own arrival (its first full list, the page's first reads) is no idle work.
+  if (client) await sleep(Math.min(60, warmup) * 1000);
+  const r0 = await readout(server);
+  const s0 = sample(server.pid);
+  const windows = [];
+  let prev = s0;
+  const end = s0.at + seconds * 1000;
+  while (Date.now() < end) {
+    await sleep(Math.min(10_000, end - Date.now()));
+    const s = sample(server.pid);
+    windows.push(pct(s.self - prev.self, s.at - prev.at));
+    prev = s;
+  }
+  const s1 = prev;
+  const r1 = await readout(server);
+  const ms = s1.at - s0.at;
+  let liveTicks = 0;
+  for (const [pid, t] of s1.live) liveTicks += t - (s0.live.get(pid) ?? 0);
+  const result = {
+    phase: name,
+    seconds: Math.round(ms / 1000),
+    cpu: {
+      server: pct(s1.self - s0.self, ms),
+      serverUser: pct(s1.user - s0.user, ms),
+      serverSys: pct(s1.sys - s0.sys, ms),
+      reapedChildren: pct(s1.reaped - s0.reaped, ms),
+      liveDescendants: pct(liveTicks, ms),
+      peak10s: Math.max(0, ...windows),
+    },
+    counters: moved(r0, r1),
+    client: client?.stats() ?? null,
+  };
+  await client?.close();
+  return result;
+}
+
+function summary(results, meta) {
+  const lines = [`Idle measurement: ${meta.fixture.sessions} sessions, ${meta.fixture.jobs} ended jobs, ${meta.fixture.worktrees} worktrees; ${seconds} s per phase after ${warmup} s warm-up; boot ${meta.bootMs} ms`];
+  for (const r of results) {
+    lines.push("", `## ${r.phase} (${r.seconds} s)`);
+    lines.push(`server ${r.cpu.server}% of a core (user ${r.cpu.serverUser}, sys ${r.cpu.serverSys}); reaped children ${r.cpu.reapedChildren}%; live descendants ${r.cpu.liveDescendants}%; peak 10 s ${r.cpu.peak10s}%`);
+    const c = Object.entries(r.counters).sort(([a], [b]) => a.localeCompare(b));
+    for (const [k, v] of c) lines.push(`  ${k}: ${v}`);
+    if (r.client) lines.push(`  client: ${JSON.stringify(r.client)}`);
+  }
+  return lines.join("\n");
+}
+
+const { startHermeticServer } = await import(join(ROOT, "server", "testing", "hermetic-server.ts"));
+let built = null;
+const t0 = Date.now();
+const server = await startHermeticServer({
+  bootTimeoutMs: 300_000,
+  keep: args.includes("--keep"),
+  env: { SOVA_GIT_MAINTENANCE: "off", ...extraEnv },
+  prepare: ({ agentDir, chatHomes, work }) => {
+    built = buildIdleFixture({ agentDir, chatHomes, work, ...fixture });
+  },
+});
+const meta = { fixture: { ...fixture, ...built, repos: built.repos.length }, bootMs: server.bootMs, setupMs: 0, scratch: server.scratch };
+try {
+  for (const root of built.repos) {
+    const r = await fetch(`${server.base}/api/projects`, { method: "POST", headers: { "x-sova-token": server.token, "content-type": "application/json" }, body: JSON.stringify({ root }) });
+    if (!r.ok) console.warn(`[idle-measure] registering ${root}: ${r.status} ${await r.text()}`);
+  }
+  meta.setupMs = Date.now() - t0;
+  console.error(`[idle-measure] server up (boot ${server.bootMs} ms), ${built.sessions} sessions; warming up ${warmup} s`);
+  await sleep(warmup * 1000);
+  const results = [];
+  for (const p of phases) {
+    console.error(`[idle-measure] phase ${p}: ${seconds} s`);
+    results.push(await phase(server, p));
+  }
+  const report = { meta, results };
+  if (out) writeFileSync(out, `${JSON.stringify(report, null, 2)}\n`);
+  console.log(summary(results, meta));
+} finally {
+  const changes = await server.stop();
+  if (changes.length) console.error(`[idle-measure] the sentinel home changed: ${changes.join(", ")}`);
+}

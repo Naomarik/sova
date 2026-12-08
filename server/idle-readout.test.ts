@@ -38,6 +38,8 @@ describe("idle read-out counters", () => {
     ].join("\n");
     assert.equal(callerOf(stack), "pi-config/extensions/worktrees/git.ts:31");
     assert.equal(callerOf(stack, `${root}/pi-config/extensions/worktrees/git.ts`), "server/worktrees.ts:74");
+    // Deeper: the shared runner, then who ran it.
+    assert.equal(callerOf(stack, undefined, 3), "pi-config/extensions/worktrees/git.ts:31 < server/worktrees.ts:74");
     assert.equal(callerOf("Error\n    at f (/elsewhere/a.ts:1:1)"), "other");
     assert.equal(callerOf(undefined), "unknown");
   });
@@ -58,10 +60,10 @@ describe("idle read-out counters", () => {
     assert.equal((after.byProgram.git ?? 0) - (before.byProgram.git ?? 0), 3);
     assert.equal((after.byCommand["git status"] ?? 0) - (before.byCommand["git status"] ?? 0), 1);
     assert.equal((after.byCommand["git rev-parse"] ?? 0) - (before.byCommand["git rev-parse"] ?? 0), 1);
-    // Each one is put on a source line of this checkout (this file's, or the tier guard's that wraps execFile here).
-    const inTree = (by: Record<string, number>) => Object.entries(by).filter(([k]) => /^(server|scripts|pi-config|shared)\/[^:]+:\d+$/.test(k)).reduce((n, [, v]) => n + v, 0);
+    // Each one is put on source lines of this checkout (this file's, or the tier guard's that wraps execFile here first).
+    const inTree = (by: Record<string, number>) => Object.entries(by).filter(([k]) => /^(server|scripts|pi-config|shared)\/[^:]+:\d+( < |$)/.test(k)).reduce((n, [, v]) => n + v, 0);
     assert.equal(inTree(after.byCaller) - inTree(before.byCaller), 3, JSON.stringify(after.byCaller));
-    assert.ok(Object.keys(after.byCaller).some((k) => k.startsWith(`${HERE}:`)));
+    assert.ok(Object.keys(after.byCaller).some((k) => k.startsWith(`${HERE}:`) || k.includes(` < ${HERE}:`)));
   });
 
   test("reads add up by name; timer work counts per name; a reading is a copy", () => {

@@ -33,7 +33,7 @@ import { sessionRowChanged, sessionsChanged } from "./list-generation";
 import { opTrack } from "./stall-recorder";
 import { needsRestart } from "./restart-paths";
 import { isOldFile } from "./old-scans";
-import { noteTimerWork } from "./idle-readout";
+import { idlePeriod, noteTimerWork } from "./idle-readout";
 
 /**
  * Merge readiness (§chat.worktrees/readiness): for each worktree a session tracks and owns, whether
@@ -55,7 +55,7 @@ export const READINESS_TTL_MS = 20_000;
 /** An idle session's merged, clean tree: its dirty reading stands this long (§chat.worktrees/dirty-freshness). */
 export const IDLE_DIRTY_TTL_MS = 5 * 60_000;
 /** An idle session (nothing running) whose trees' stamps read is re-read this often (§app/idle-git-cache). */
-export const IDLE_TTL_MS = 5 * 60_000;
+export const IDLE_TTL_MS = idlePeriod(5 * 60_000);
 /** The same lifetime under its older name: settled sessions are idle sessions. */
 export const SETTLED_TTL_MS = IDLE_TTL_MS;
 /** The reply tail the merge-ask fallback reads. */

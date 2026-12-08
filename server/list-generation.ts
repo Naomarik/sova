@@ -92,7 +92,7 @@ const HERE = fileURLToPath(import.meta.url);
 
 function noteBump(kind: "sessionsChanged" | "listInputsMoved"): void {
   bumps[kind]++;
-  const key = `${kind} ${callerOf(stackHere(), HERE)}`;
+  const key = `${kind} ${callerOf(stackHere(16), HERE, 2)}`;
   storeCallers.set(key, (storeCallers.get(key) ?? 0) + 1);
 }
 

@@ -10,7 +10,7 @@ import { readSignals, signalsFile, type StoredStall, updateSignals } from "./sig
 import { pruneTurnOutcomes, recordTurnOutcome } from "./turn-outcomes";
 import { joinedText, readTailBranch as readTail } from "./harness/pi/reader";
 import { withUsageContext } from "../pi-config/extensions/llm-inflight/attribution.ts";
-import { noteTimerWork } from "./idle-readout";
+import { idlePeriod, noteTimerWork } from "./idle-readout";
 
 /**
  * Attention signals (Settings → Decisions → "needs you" marks): every FINISHED turn of a main
@@ -41,7 +41,7 @@ import { noteTimerWork } from "./idle-readout";
  * redacted before it leaves the process.
  */
 
-export const TICK_MS = 10_000;
+export const TICK_MS = idlePeriod(10_000);
 /** A turn first seen by the ticker is classified only if it ended this recently: switching the
     feature on never classifies the whole archive. */
 export const FRESH_MS = 30 * 60_000;

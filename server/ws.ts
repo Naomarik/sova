@@ -21,10 +21,10 @@ import { onDesignNews } from "./design/live";
 import { onPlaybookRunNews } from "./playbook-runs/news";
 import { lookbookNormalize, lookbookSessionOf } from "./design/transcript";
 import { trackViewer } from "./seen";
-import { nudgeMarks, sessionFeed } from "./session-feed";
+import { sessionFeed } from "./session-feed";
 import { llmInflight } from "./llm-inflight";
 import { idOf } from "./sessions-index";
-import { sessionsChanged } from "./list-generation";
+import { sessionRowChanged } from "./list-generation";
 import { extensionSocketRoute, upgradeExtensionSocket } from "./extensions";
 import { setFrameMember } from "./member-frame";
 import { memberOfSocket } from "./session-senders";
@@ -331,7 +331,8 @@ export async function handleChat(ws: WebSocket, path: string, force: boolean, as
       sendJson(ws, refusal);
       return;
     }
-    sessionsChanged(); // a prompt, abort or rename: the next listing is built afresh
+    // A prompt, abort, model pick, rewind…: each is this chat's own, so the next listing builds its row again.
+    sessionRowChanged(path);
     // Who typed it, beside the frame, only while an active extension asks for senders (§app.extensions/senders): this
     // machine's page, or a linked computer's relayed through its peer. A program's socket names no one.
     if (msg.type === "prompt" || msg.type === "steer") {
@@ -361,8 +362,9 @@ export async function handleChat(ws: WebSocket, path: string, force: boolean, as
   // Seen: a pane is on screen while its socket is open (server/seen.ts). Stamped at attach and at
   // detach, whether or not the runtime opens — a refused chat is still a session the user looked at.
   if (viewer) {
+    // A mark clears once its session is on screen: trackViewer names its row, and the feed compares at once.
     trackViewer(id, 1);
-    nudgeMarks(); // a mark clears once its session is on screen (server/session-feed.ts)
+    sessionFeed()?.nudge();
   }
   // A pane on screen hears its chat's cards change at once (§chat.transcript-cards/answering); a script's socket doesn't ask.
   const offCards = viewer ? onCardNews((e) => e.id === id && client.send({ type: "cards_changed" })) : null;
@@ -569,7 +571,7 @@ function handleWatch(ws: WebSocket, path: string, ask: TailAsk, wire: WireVersio
   const id = format === "pi" ? idOf(path) : "";
   if (id) {
     trackViewer(id, 1);
-    nudgeMarks();
+    sessionFeed()?.nudge();
   }
   ws.on("close", () => {
     if (id) trackViewer(id, -1);

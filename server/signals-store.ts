@@ -4,7 +4,7 @@ import { ASK_KINDS, type AskKind, type DecisionProviderId, type SessionSignals, 
 import type { Answer } from "./decide";
 import { stateRoot } from "./state-root";
 import { homesGeneration, splitOut, withHome } from "./chat-homes/records";
-import { sessionsChanged } from "./list-generation";
+import { changedIds, ownStoreWrite, sessionIdsChanged } from "./list-generation";
 
 /**
  * The attention-signals store: `<stateRoot>/signals.json`, the RAW answers of every classified
@@ -163,6 +163,8 @@ export function readSignals(file = signalsFile()): SignalsFile {
     what is saved now, read again: the memo keeps what it held. */
 export function updateSignals(fn: (data: SignalsFile) => void, file = signalsFile()): SignalsFile {
   const data = load(file);
+  // What each session's record was, as text: `fn` may edit a record in place. A row reads only its own (sessions).
+  const before = textOf(data.sessions);
   fn(data);
   try {
     const out: SignalsFile = empty();
@@ -175,16 +177,25 @@ export function updateSignals(fn: (data: SignalsFile) => void, file = signalsFil
     if (legacyChanged) {
       mkdirSync(dirname(file), { recursive: true });
       const tmp = `${file}.${process.pid}.tmp`;
-      writeFileSync(tmp, JSON.stringify(out));
-      renameSync(tmp, file);
+      ownStoreWrite(file, () => {
+        writeFileSync(tmp, JSON.stringify(out));
+        renameSync(tmp, file);
+      });
     }
-    sessionsChanged();
+    // Workers' checks and team stalls are no row's: they still bump (the feed compares, its digest reads them).
+    sessionIdsChanged(changedIds(before, textOf(data.sessions)));
     cache = { file, at: Date.now(), gen: homesGeneration(), data };
   } catch (err) {
     console.warn("[signals] write failed:", err instanceof Error ? err.message : String(err));
     return load(file);
   }
   return data;
+}
+
+function textOf(records: Record<string, unknown>): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [id, v] of Object.entries(records)) out[id] = JSON.stringify(v);
+  return out;
 }
 
 // ---- thresholds ---------------------------------------------------------------------------------

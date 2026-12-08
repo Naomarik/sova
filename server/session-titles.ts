@@ -2,7 +2,7 @@ import { join } from "node:path";
 import { stateRoot } from "./state-root";
 import { readStore, writeJsonStore, type StoreParse } from "./state-file";
 import { SESSION_TITLE_MAX, type SessionTitleBy } from "../shared/protocol";
-import { sessionsChanged } from "./list-generation";
+import { changedIds, ownStoreWrite, sessionIdsChanged } from "./list-generation";
 import { homesGeneration, splitOut, withHome } from "./chat-homes/records";
 
 /**
@@ -136,9 +136,10 @@ function save(next: Record<string, StoredTitle>, only?: string): void {
   if (legacyChanged) {
     const out: Record<string, Written> = {};
     for (const [id, t] of Object.entries(legacy as Record<string, StoredTitle>)) out[id] = written(t);
-    writeJsonStore(file(), { version: TITLES_VERSION, titles: out });
+    ownStoreWrite(file(), () => writeJsonStore(file(), { version: TITLES_VERSION, titles: out }));
   }
-  sessionsChanged();
+  // Only the rows whose titles moved (against what this process held, so another process's change read with it too).
+  sessionIdsChanged(only !== undefined ? [only, ...changedIds(records, next)] : changedIds(records, next));
   records = next;
   titlesGen = homesGeneration();
   titles = plain(next);

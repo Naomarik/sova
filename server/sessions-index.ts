@@ -12,7 +12,7 @@ import { OVERSEER_ENTRY, type SessionSummary, type SessionTags } from "../shared
 import { activityOf, type LiveRecord, type RawLiveRecord, readLive, readOwnLiveRecords, workerCountsOf, workingSubagents } from "./live";
 import { extraSessionRoots, LIVE_DIR, resolveSessionPath, sessionPathShape, SESSIONS_DIR } from "./paths";
 import { chatHome, forgetHome, hasHome, homeIdOfPath, isHomeSessionFile } from "./chat-homes/root";
-import { forgetHomeRecords, helperRecords, refreshHomeRecords } from "./chat-homes/records";
+import { forgetHomeRecords, helperRecords, homesGeneration, refreshHomeRecords } from "./chat-homes/records";
 import { homeSessionFiles, noteHomeSessionPath } from "./chat-homes/session-files";
 import { emitChatNews } from "./chat-home-events";
 import { isWebSession, removeWebSession } from "./web-sessions";
@@ -63,7 +63,7 @@ import { GUESS_IDLE_MS, readSignals, settleGoAsk, type SignalsFile, signalsOverl
 import { withOpenOffer } from "./session-offers";
 import { dropSessionTags, tagsFor, tagsReader } from "./session-tags";
 import { askTreesOf, branchesOverlay, pruneReadiness, readingsStored, readinessDue, readinessMarkers, readinessOverlay, releaseOldReadinessScans, restoreReadiness, type SavedReadiness, savedReadinessOf } from "./merge-readiness";
-import { connectGeneration, heardGeneration, listGeneration, rowChangedSince, rowChangeSeq, storesGeneration } from "./list-generation";
+import { connectGeneration, heardGeneration, knownStoreStamp, listGeneration, rowChangedSince, rowChangeSeq, statStamp, storeStampSeen, storesGeneration } from "./list-generation";
 import { projectOf, projectOverseerOfPath, readPoState } from "./project-overseer-store";
 import { memoSovaChatNames, nameSovaChat, readSovaChatNames, type SovaChatName } from "./sova-chat-names";
 import { rebuildSovaName } from "./sova-chat-origin";
@@ -1014,16 +1014,16 @@ export function listSessionsAfresh(arrivedAt = Date.now()): Promise<SessionSumma
 }
 
 /**
- * The age limit for a change no watch hears (§app.session-list/listing-reuse): the longest a kept
- * list stands, and a row is kept, without anything telling of a change. Everything Sova hears drops
- * them at once; this bounds only what it can't hear (another server's stores, a write outside the
- * watched folders, a time-driven change). The one place it is set.
+ * How long a finished listing is handed out while the folders are watched and nothing was heard (handOut): the
+ * longest a caller other than the feed reads a list without a build of its own, which then keeps every row whose
+ * inputs stand (buildSessionsNow). It no longer ages rows: a change no event tells of is found by its stat (the row
+ * stores' files, the session files), never by building every row again on a clock.
  */
 export const KEEP_UNHEARD_MS = 60_000;
 
-/** Store files a row reads, by name under the state root: written by another process (another
-    server on the same stores), a change shows by its stat. This server's own writes bump the list
-    generation as well. */
+/** Store files a row reads, by name under the state root. This process's own writes name the rows they change
+    (list-generation sessionIdsChanged, ownStoreWrite) or bump every row (sessionsChanged); a stamp this process
+    doesn't know is another process's write, and every row is built again. */
 const ROW_STORES = [
   "archived-sessions.json",
   "session-titles.json",
@@ -1039,28 +1039,47 @@ const ROW_STORES = [
   "web-sessions.json",
   "preview-kept.json",
 ];
-/** A store read through a short read cache (seen, tags, signals: 1 s) may answer from before a
-    write this recent: a stamp taken then is never matched. */
+/** A store read through a short read cache (seen, tags, signals: 1 s) may answer from before another process's write
+    this recent: a stamp that young is never taken as known, and every row is built again until it settles. */
 const STORE_SETTLE_MS = 2_000;
 let unsettled = 0;
 
 /**
- * What a row reads from outside this process, besides session files and live records, as one
- * comparable string: each row store's stat, each chat's background-jobs folder (job records are
- * written whole, so a folder's mtime moves with each), and whether a model runtime answers context
- * windows. One taken while a store was just written matches nothing.
+ * Whether another process wrote a row store since this one last knew it (by its own write or a settled read), and the
+ * stamps to take as known once the build that read them is done (storeStampSeen). A store just written, by anyone, is
+ * read again until it settles.
+ *
+ * What no stat here can see, so a row reads it only through an event of this process: in-memory state (held chats,
+ * busy, dialogs, viewers, readiness and merge-queue answers, the model runtime's windows) and a store another process
+ * writes without moving its file's (mtime, size) (none known). A chat home's own records, written by another process,
+ * move homesGeneration (outsideRest).
  */
-function outsideStamp(runtime: boolean, jobs: JobCounts, now = Date.now()): string {
-  const parts: string[] = [runtime ? "rt" : "-"];
+function storesMoved(now = Date.now()): { moved: string | null; seen: [string, string][] } {
   const root = stateRoot();
+  const seen: [string, string][] = [];
+  let moved: string | null = null;
   for (const name of ROW_STORES) {
-    const st = statSafe(join(root, name));
-    if (st && now - st.mtimeMs < STORE_SETTLE_MS) return `unsettled ${++unsettled}`;
-    parts.push(st ? `${st.mtimeMs}:${st.size}` : "-");
+    const file = join(root, name);
+    const stamp = statStamp(file);
+    if (stamp === knownStoreStamp(file)) continue;
+    const mtime = stamp === "-" ? 0 : Number(stamp.slice(0, stamp.indexOf(":")));
+    if (stamp !== "-" && now - mtime < STORE_SETTLE_MS) {
+      moved = `unsettled ${++unsettled}`;
+      continue;
+    }
+    moved ??= name;
+    seen.push([file, stamp]);
   }
-  // Each chat's job folder, as the listing's one pass over them read it (runningJobCounts).
-  if (jobs.stamp) parts.push(jobs.stamp);
-  return parts.join("\n");
+  return { moved, seen };
+}
+
+/**
+ * What else a row reads from outside this process, as one comparable string: each chat's background-jobs folder (job
+ * records are written whole, so a folder's mtime moves with each), whether a model runtime answers context windows,
+ * and the chat homes' records as another process left them (homesGeneration).
+ */
+function outsideRest(runtime: boolean, jobs: JobCounts): string {
+  return [runtime ? "rt" : "-", `homes ${homesGeneration()}`, jobs.stamp ?? ""].join("\n");
 }
 
 function statSafe(p: string): { mtimeMs: number; size: number } | null {
@@ -1088,14 +1107,13 @@ interface BuildMark {
   /** storesGeneration() and rowChangeSeq() at the build's start. */
   stores: number;
   rowSeq: number;
+  /** outsideRest at the build's start. */
   outside: string;
   /** Each listed file's (mtime, size) as its row was read. */
   files: Map<string, string>;
   live: Map<string, string>;
   parents: WorkerParents;
   workers: ReadonlySet<string>;
-  /** When the build that last built every row started. */
-  fullAt: number;
 }
 let lastMark: BuildMark | null = null;
 
@@ -1632,7 +1650,8 @@ async function buildSessionsNow(track?: { files?: string[]; dirty?: ReadonlySet<
   const resolveWindow = await windowResolver();
   // Every chat's job folder in one pass: the outside stamp compares them, and each built row reads its count.
   const jobs = runningJobCounts(undefined, startedAt);
-  const outside = outsideStamp(!!resolveWindow, jobs, startedAt);
+  const outside = outsideRest(!!resolveWindow, jobs);
+  const storeStamps = storesMoved(startedAt);
   // A member whose file is gone KEEPS its assignment, on purpose: the workspace's "This
   // session's file is gone" pane IS that assignment rendered (spec 14-workspaces "Gone from
   // disk"), and pruning here — on every listing pass — would race the pane's own Remove From
@@ -1656,9 +1675,10 @@ async function buildSessionsNow(track?: { files?: string[]; dirty?: ReadonlySet<
     if (made) read.set(s.path, made);
   }
   // A row the last build made stands while nothing it reads has moved (§app.session-list/listing-reuse):
-  // no bump but this server's session file writes and other rows' own changes, the same row
-  // stores, job folders and worker parents, and its own file, live records and readiness as they were. Every row is built again at least
-  // every KEEP_UNHEARD_MS; a project overseer's or baton's row, whose stores aren't compared, always.
+  // no bump but this server's session file writes and rows' own changes (by path or session id), the row stores
+  // as this process knows them, the same job folders, chat homes and worker parents, and its own file, live records
+  // and readiness as they were. No clock rebuilds every row: what moves with no event is found by its stat.
+  // A project overseer's or baton's row, whose stores aren't compared, is built every time.
   // While nothing watches the folders no row is kept: every listing builds every row, as before.
   const prev = lastMark;
   const miss = !prev
@@ -1669,15 +1689,13 @@ async function buildSessionsNow(track?: { files?: string[]; dirty?: ReadonlySet<
       ? "unwatched"
     : prev.stores !== stores
       ? "stores"
-      : prev.outside !== outside
+      : storeStamps.moved !== null || prev.outside !== outside
         ? "outside"
         : prev.parents !== reads.parents
           ? "parents"
           : !sameSet(prev.workers, workers)
             ? "workers"
-            : startedAt < prev.fullAt || startedAt - prev.fullAt >= KEEP_UNHEARD_MS
-              ? "age"
-              : null;
+            : null;
   if (miss) keptStats.misses[miss] = (keptStats.misses[miss] ?? 0) + 1;
   const keepRows = !miss;
   const out: SessionSummary[] = [];
@@ -1689,7 +1707,7 @@ async function buildSessionsNow(track?: { files?: string[]; dirty?: ReadonlySet<
       old &&
       !old.projectOverseer &&
       !old.baton &&
-      !rowChangedSince(s.path, prev!.rowSeq) &&
+      !rowChangedSince(s.path, prev!.rowSeq, s.id) &&
       // A coding session's merged mark is git's, read in the background as its row is built
       // (build-merged.ts) and told by no event: its row is built every time, as before.
       old.project?.kind !== "coding" &&
@@ -1736,8 +1754,10 @@ async function buildSessionsNow(track?: { files?: string[]; dirty?: ReadonlySet<
   // Moved chats (§app.transport/moved-row): their row carries where they went. One object per unchanged row.
   if (Object.keys(allMoved()).length) for (let i = 0; i < out.length; i++) out[i] = withMoved(out[i]!);
   lastRows = new Map(out.map((r) => [r.path, r]));
-  const mark: BuildMark = { stores, rowSeq, outside, files: read, live, parents: reads.parents, workers, fullAt: keepRows ? prev!.fullAt : startedAt };
+  const mark: BuildMark = { stores, rowSeq, outside, files: read, live, parents: reads.parents, workers };
   lastMark = mark;
+  // Every row that reads them is built from these stamps now (no row was kept past a store that moved).
+  for (const [file, stamp] of storeStamps.seen) storeStampSeen(file, stamp);
   out.sort(byActivity);
   // Every folder read and every file stat'ed: the saved copy's rows are done standing in (savedListing).
   if (!track?.files) savedVerified();

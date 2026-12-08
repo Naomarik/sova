@@ -277,8 +277,8 @@ export class SessionFeed {
       if (!this.seeded) this.epochId = newEpoch();
       this.timer = setInterval(() => {
         this.checkDue = true;
-        // The safety net is for a change no source tells of: no list or row is kept past it.
-        listInputsMoved();
+        // The safety net is for a change no source tells of: no kept list stands past it (nudge), and its build stats
+        // what a row reads from outside (session files, row stores), building again only the rows those moved.
         this.nudge(0);
       }, this.opts.intervalMs ?? SAFETY_NET_MS);
       this.timer.unref?.();

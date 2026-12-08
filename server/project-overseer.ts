@@ -2044,7 +2044,7 @@ export function lookAppendix(projectId: string, max = 20): string {
   if (!engine) return "";
   const host = hostOf(engine);
   const held = heldActs(projectId).sort((a, b) => Number(!!b.reviewSince) - Number(!!a.reviewSince));
-  const prev = host.log.rows({ session: watchSid(projectId), newestFirst: true }).find((r) => r.event === "look/finished" || r.event === "look/stopped");
+  const prev = host.log.rows({ session: watchSid(projectId), newestFirst: true, events: ["look/finished", "look/stopped"] }).find((r) => r.event === "look/finished" || r.event === "look/stopped");
   const feed = host.feed(projectId, { since: prev ? prev.at + 1 : undefined, newestFirst: true }).filter((f) => !f.session?.startsWith("watch/"));
   const parts: string[] = [...contributedLookLines(engine, projectId)];
   if (held.length)

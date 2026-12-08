@@ -11,6 +11,7 @@ import { createHash } from "node:crypto";
 import { closeSync, existsSync, fstatSync, fsyncSync, ftruncateSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, writeSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { Json, Step } from "../statecharts";
+import { indexOf, keysOf, linesAt, NONE, type LineKeys } from "./log-index";
 
 export type RedactRule = "drop" | "contact" | "digest";
 
@@ -180,6 +181,12 @@ export interface RowFilter {
   until?: number;
   limit?: number;
   newestFirst?: boolean;
+  /** Only rows of this project (`row.project`). */
+  project?: string;
+  /** Only rows the project feed shows (`row.feed` is not "quiet"). */
+  feedOnly?: boolean;
+  /** Only rows of these events. */
+  events?: string[];
 }
 
 export interface LogProblem {
@@ -187,29 +194,51 @@ export interface LogProblem {
   why: string;
 }
 
-/** Rows of every segment under `dirs`, filtered; unparseable lines are reported, never thrown. */
+/** Rows of every segment under `dirs`, filtered; unparseable lines are reported, never thrown. Each file is read
+    through its line index (`log-index.ts`): only the lines the filter wants are parsed, each time afresh. */
 export function readRows(dirs: string[], filter: RowFilter = {}, problems: LogProblem[] = []): LogRow[] {
   const want = filter.sessions ? new Set(filter.sessions) : filter.session ? new Set([filter.session]) : null;
+  const events = filter.events ? new Set(filter.events) : null;
   const rows: LogRow[] = [];
+  const keep = (k: LineKeys): boolean =>
+    !(want && (k.session == null || !want.has(k.session))) &&
+    !(filter.since != null && k.at < filter.since) &&
+    !(filter.until != null && k.at > filter.until) &&
+    !(filter.project != null && k.project !== filter.project) &&
+    !(filter.feedOnly && k.quiet) &&
+    !(events && (k.event == null || !events.has(k.event)));
   for (const dir of dirs) {
     if (!existsSync(dir)) continue;
     for (const name of readdirSync(dir).filter((n) => n.endsWith(".jsonl")).sort()) {
       const file = join(dir, name);
-      const lines = readFileSync(file, "utf8").split("\n");
-      lines.forEach((line, i) => {
-        if (!line.trim()) return;
-        let row: LogRow;
-        try {
-          row = JSON.parse(line) as LogRow;
-        } catch {
-          problems.push({ file, why: `line ${i + 1} is not JSON` });
-          return;
+      const fd = openSync(file, "r");
+      try {
+        const { ix, tail, tailLine } = indexOf(file, fd);
+        for (const n of ix.problems) problems.push({ file, why: `line ${n} is not JSON` });
+        // a name this file never saw matches none of its lines (NONE marks a line without one)
+        const ids = (xs: Set<string> | null): Set<number> | null => (xs ? new Set([...xs].map((x) => ix.strings.has(x)).filter((i) => i !== NONE)) : null);
+        const sesIds = ids(want);
+        const evIds = ids(events);
+        const projId = filter.project != null ? ix.strings.has(filter.project) : 0;
+        const hit: number[] = [];
+        for (let i = 0; i < ix.n; i++) {
+          if (sesIds && !sesIds.has(ix.ses[i]!)) continue;
+          if (filter.since != null && ix.at[i]! < filter.since) continue;
+          if (filter.until != null && ix.at[i]! > filter.until) continue;
+          if (filter.project != null && (projId === NONE || ix.proj[i] !== projId)) continue;
+          if (filter.feedOnly && ix.quiet[i]) continue;
+          if (evIds && !evIds.has(ix.ev[i]!)) continue;
+          hit.push(i);
         }
-        if (want && !want.has(row.session ?? "")) return;
-        if (filter.since != null && row.at < filter.since) return;
-        if (filter.until != null && row.at > filter.until) return;
-        rows.push(row);
-      });
+        for (const line of linesAt(fd, ix, hit)) rows.push(JSON.parse(line) as LogRow);
+        if (tail.trim()) {
+          const k = keysOf(tail);
+          if (!k) problems.push({ file, why: `line ${tailLine} is not JSON` });
+          else if (keep(k.keys)) rows.push(k.row as LogRow);
+        }
+      } finally {
+        closeSync(fd);
+      }
     }
   }
   rows.sort((a, b) => a.at - b.at);

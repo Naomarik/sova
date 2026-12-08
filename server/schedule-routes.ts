@@ -16,7 +16,7 @@ import { projectRootOf } from "./project-root";
 import { DEFAULT_TICK_MS, ScheduleKeeper, scheduleKeeper, scheduleRunsFile, schedulesFile, setScheduleKeeper, type LoginNow } from "./schedules";
 import { readSeen } from "./seen";
 import { titleNewChat } from "./session-titles";
-import { listSessions } from "./sessions-index";
+import { lastListedRows, listSessions } from "./sessions-index";
 import { sessionFeed } from "./session-feed";
 import { readinessCovers, readinessIdle, readinessReading } from "./merge-readiness";
 import type { HEntry } from "../shared/harness";
@@ -149,7 +149,11 @@ export function startScheduleKeeper(request: AppRequest): ScheduleKeeper {
   setScheduleKeeper(keeper);
   const tick = () => void keeper.tick().catch((err) => console.warn("[schedules] tick failed:", err instanceof Error ? err.message : String(err)));
   const discover = async () => {
-    const cwds = new Set((await feedOrList()).filter((s) => !s.archived).map((s) => s.cwd));
+    // The rows the last listing built (a window's, the start's), with no listing of its own every 5 minutes: a chat in a
+    // new project is found by the next pass after any listing. Before the first listing, one is built.
+    const last = lastListedRows();
+    const rows = last.size ? [...last.values()] : await feedOrList();
+    const cwds = new Set(rows.filter((s) => !s.archived).map((s) => s.cwd));
     const roots: string[] = [];
     for (const cwd of cwds) {
       const root = await projectRootOf(cwd).catch(() => null);

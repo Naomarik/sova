@@ -92,7 +92,11 @@ export function setTarAvailableForTest(ok: boolean): void {
   tarProbe = Promise.resolve(ok);
 }
 
-const tarEnv = () => ({ ...process.env, LC_ALL: "C" });
+/**
+ * tar's environment: C locale, and COPYFILE_DISABLE=1 so macOS's bsdtar packs no AppleDouble `._*`
+ * member for a file's extended attributes (a spool holds exactly the listing; GNU tar ignores it).
+ */
+export const tarEnv = () => ({ ...process.env, LC_ALL: "C", COPYFILE_DISABLE: "1" });
 
 /** How tar runs with `args` (default: `tar` on this host). Tests: an in-process stand-in. */
 export type TarRunner = (args: string[], stdio: StdioOptions) => ChildProcess;

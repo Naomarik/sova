@@ -48,9 +48,9 @@ test("another playbook's first message is still the user's own row", () => {
 
 test("the opening: 3 setup lines, the health line, the 4 choices as buttons only where the chat can be written", async () => {
   const { SetupOpeningView } = await importSsr(new URL("../components/SetupStart.tsx", import.meta.url), (s: string) => import.meta.resolve(s));
-  const opening = { merge: { target: "main", checks: ["Unit tests", "Build"] }, release: null, deploy: { targets: ["site"] }, health: { line: "Last 30 days: 4 branches landed." } };
+  const opening = { project: "Shop", merge: { target: "main", checks: ["Unit tests", "Build"], review: false }, release: null, deploy: { targets: ["site"] }, health: { line: "Last 30 days: 4 branches landed" } };
   const html = renderToString(() => solid.createComponent(SetupOpeningView as never, { opening, fill: () => {} } as never));
-  for (const t of ["Merge queue on main: 2 checks (Unit tests, Build).", "Releases: not set up.", "Deploy: 1 target (site).", "Last 30 days: 4 branches landed."]) assert.ok(html.includes(t), t);
+  for (const t of ["Branches land on main after 2 checks (Unit tests, Build).", "Releases aren&#39;t set up.", "Deploy: 1 target (site).", "Last 30 days: 4 branches landed"]) assert.ok(html.includes(t) || html.includes(t.replace("&#39;", "'")), t);
   for (const b of ["Review How Landing Is Going", "Change the Merge Checks", "Change Releases or Deploy", "Draw the Current Setup"]) assert.match(html, new RegExp(`<button[^>]*>${b}</button>`), b);
   const readOnly = renderToString(() => solid.createComponent(SetupOpeningView as never, { opening } as never));
   assert.doesNotMatch(readOnly, /<button/, "a watched chat: listed, never offered");

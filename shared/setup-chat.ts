@@ -102,10 +102,12 @@ export interface SetupHistoryItem {
  * never the chat's words. Each part is null when it isn't set up.
  */
 export interface SetupOpening {
-  /** The merge queue serves the project: its target and its checks' labels, in order. */
-  merge: { target: string; checks: string[] } | null;
-  /** The release playbook's step count. */
-  release: { steps: number } | null;
+  /** The project's name (the choices' sentences name it). */
+  project: string;
+  /** The merge queue serves the project: its target, its checks' labels in order, and whether a review runs. */
+  merge: { target: string; checks: string[]; review: boolean } | null;
+  /** The release playbook's step count and its version scheme, when it names one. */
+  release: { steps: number; scheme?: string } | null;
   /** The deploy targets' names. */
   deploy: { targets: string[] } | null;
   /** One line of landing health over the last 30 days (server/merge-queue/digest-read.ts mergeHealth); absent: the

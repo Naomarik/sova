@@ -1,11 +1,11 @@
-import { For, Show, useContext } from "solid-js";
+import { createSignal, For, Show, useContext } from "solid-js";
 import type { SetupStart } from "../../shared/setup-start";
 import { getSetupChat } from "../lib/api";
 import { CardContext } from "../lib/card-controls";
 import { clockTime } from "../lib/format";
 import { paneScopedId, usePaneScope } from "../lib/pane-scope";
 import { createPoll } from "../lib/poll";
-import { openingHealth, openingLines, SETUP_CHOICES, SETUP_TOLD_LABEL, type SetupOpening } from "../lib/setup-chat";
+import { openingHealth, openingLines, setupChoices, setupToldLabel, type SetupOpening } from "../lib/setup-chat";
 import { announce } from "../lib/ui-state";
 import { useThreadRows } from "./thread-rows";
 import { Icon } from "./ui";
@@ -19,15 +19,16 @@ import "./SetupStart.css";
  */
 export function SetupStartRow(props: { start: SetupStart; text: string; time?: string }) {
   const rows = useThreadRows();
+  const [open, setOpen] = createSignal(false);
   return (
     <div class="setup-start stack-2">
       <div class="pb-mark">
-        <details class="toolcard">
+        <details class="toolcard" onToggle={(e) => setOpen(e.currentTarget.open)}>
           <summary class="toolcard-summary">
             <Icon name="chevron-right" small class="icon-twist" />
             <Icon name="chat" small />
             <span class="toolcard-name">{props.start.line}</span>
-            <span class="toolcard-arg">{SETUP_TOLD_LABEL}</span>
+            <span class="toolcard-arg">{setupToldLabel(open())}</span>
             <Show when={props.time}>{(t) => <span class="toolcard-wake-time">{clockTime(t())}</span>}</Show>
           </summary>
           <div class="toolcard-body">
@@ -69,13 +70,13 @@ export function SetupOpeningView(props: { opening: SetupOpening; fill?: (text: s
         when={props.fill}
         fallback={
           <ul class="text-caption setup-opening-choices-list">
-            <For each={SETUP_CHOICES}>{(c) => <li>{c.label}</li>}</For>
+            <For each={setupChoices(props.opening.project)}>{(c) => <li>{c.label}</li>}</For>
           </ul>
         }
       >
         {(fill) => (
           <div class="button-row setup-opening-choices" role="group" aria-label="Choices: each fills the message box">
-            <For each={SETUP_CHOICES}>
+            <For each={setupChoices(props.opening.project)}>
               {(c) => (
                 <button type="button" class="button button-sm" title="Puts these words in the message box; nothing is sent until you send" onClick={() => fill()(c.text)}>
                   {c.label}

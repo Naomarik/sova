@@ -122,6 +122,9 @@ describe("the opening line (shared/setup-start.ts)", () => {
       assert.deepEqual(parseSetupStart(note), { line, projectId: "p_9" }, `note from ${from}`);
       assert.deepEqual(parseSetupStart(older), { line, projectId: null }, `older from ${from}`);
     }
+    // A chat started before the Deploy tab was named so: its words were "the deploy panel".
+    const legacy = `${playbookTurnText({ title: "Project setup", dir, body: "# b\n" }, "")}\n---\n\n## This project\n- Name: R\n\nThey came from the deploy panel: start with deploys.\n`;
+    assert.equal(parseSetupStart(legacy)?.line, "Setup chat started from the Deploy tab");
     // Another playbook with the same facts' heading, the setup head with no facts, plain words: none is a Setup chat's.
     assert.equal(parseSetupStart(`${playbookTurnText({ title: "Release", dir: "/opt/sova/playbooks/release", body: "x" }, "")}\n---\n\n${setupContext(facts)}`), null);
     assert.equal(parseSetupStart(playbookTurnText({ title: "Project setup", dir, body: "x" }, "")), null);
@@ -133,14 +136,15 @@ describe("the opening line (shared/setup-start.ts)", () => {
 describe("the opening's facts", () => {
   test("each part as the target has it; health only when the digest has a line", () => {
     const definition = { merge: { checks: [{ id: "unit", label: "Unit tests", run: ["t"] }, { id: "lint", run: ["l"] }] }, release: { playbook: "r" }, deploy: { targets: { site: {}, api: {} } } };
-    assert.deepEqual(openingOf({ definition, served: true, target: "master", releaseSteps: ["a", "b", "c"] }, { line: "Last 30 days: 3 landed." }), {
-      merge: { target: "master", checks: ["Unit tests", "lint"] },
-      release: { steps: 3 },
+    assert.deepEqual(openingOf({ name: "Shop", definition: { ...definition, merge: { ...definition.merge, review: ".sova/playbook-config/review" }, release: { playbook: "r", scheme: "semver" } }, served: true, target: "master", releaseSteps: ["a", "b", "c"] }, { line: "Last 30 days: 3 landed." }), {
+      project: "Shop",
+      merge: { target: "master", checks: ["Unit tests", "lint"], review: true },
+      release: { steps: 3, scheme: "semver" },
       deploy: { targets: ["site", "api"] },
       health: { line: "Last 30 days: 3 landed." },
     });
-    assert.deepEqual(openingOf({ definition: null, served: false, target: "main", releaseSteps: [] }, null), { merge: null, release: null, deploy: null });
-    assert.deepEqual(openingOf({ definition: { merge: { checks: "none" } }, served: true, target: "main", releaseSteps: [] }, null).merge, { target: "main", checks: [] }, "no checks declared");
+    assert.deepEqual(openingOf({ name: "Shop", definition: null, served: false, target: "main", releaseSteps: [] }, null), { project: "Shop", merge: null, release: null, deploy: null });
+    assert.deepEqual(openingOf({ name: "Shop", definition: { merge: { checks: "none" } }, served: true, target: "main", releaseSteps: [] }, null).merge, { target: "main", checks: [], review: false }, "no checks declared");
   });
 
   test("the reread line names the manual and the project's own notes", () => {

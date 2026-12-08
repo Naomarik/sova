@@ -144,33 +144,32 @@ export const changesHead = (n: number): string => `Changes ${n} ${n === 1 ? "fil
 
 // ---- the empty Setup chat's opening (§app.project-setup/opening) ----------------------------------------------
 
-/** Under the opening line: Show What the Chat Was Told opens what Sova told the chat. */
-export const SETUP_TOLD_LABEL = "Show What the Chat Was Told";
+/** Under the opening line: what Sova told the chat, folded (Show) or open (Hide). */
+export const setupToldLabel = (open: boolean): string => `${open ? "Hide" : "Show"} What the Chat Was Told`;
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /** A list of names, the first 4 and a count of the rest. */
 const someOf = (names: readonly string[]): string => (names.length > 4 ? `${names.slice(0, 4).join(", ")} and ${names.length - 4} more` : names.join(", "));
 
-/** The current setup in 3 lines, one per part, from Sova's own count of the target's setup. Pure. */
+/** The current setup in 3 lines, one per part, from Sova's own count of the target's setup (§design.copy-deck/project-setup, The opening). Pure. */
 export function openingLines(o: SetupOpening): string[] {
-  const merge = !o.merge
-    ? "Merge queue: not set up."
-    : o.merge.checks.length
-      ? `Merge queue on ${o.merge.target}: ${plural(o.merge.checks.length, "check")} (${someOf(o.merge.checks)}).`
-      : `Merge queue on ${o.merge.target}: no checks declared, so a branch lands once it merges cleanly.`;
-  const release = !o.release ? "Releases: not set up." : o.release.steps ? `Releases: a release playbook of ${plural(o.release.steps, "step")}.` : "Releases: set up; its playbook names no steps yet.";
-  const deploy = !o.deploy ? "Deploy: not set up." : o.deploy.targets.length ? `Deploy: ${plural(o.deploy.targets.length, "target")} (${someOf(o.deploy.targets)}).` : "Deploy: no targets yet.";
+  const m = o.merge;
+  const review = m?.review ? ", with a review" : "";
+  const merge = !m ? "The merge queue isn't set up." : m.checks.length ? `Branches land on ${m.target} after ${plural(m.checks.length, "check")} (${someOf(m.checks)})${review}.` : `Branches land on ${m.target} once they merge cleanly, with no checks${review}.`;
+  const r = o.release;
+  const release = !r ? "Releases aren't set up." : `Releases: ${[r.scheme, r.steps ? plural(r.steps, "step") : ""].filter(Boolean).join(", ") || "set up"}.`;
+  const deploy = !o.deploy ? "Deploy isn't set up." : o.deploy.targets.length ? `Deploy: ${plural(o.deploy.targets.length, "target")} (${someOf(o.deploy.targets)}).` : "Deploy: no targets yet.";
   return [merge, release, deploy];
 }
 
-/** The landing health line: the queue's own count, or what is missing. Null when the queue doesn't serve the project. */
-export const openingHealth = (o: SetupOpening): string | null => (o.health?.line ? o.health.line : o.merge ? "No branches have landed through the queue yet." : null);
+/** The landing health line: the queue's own count (history summary), or that nothing is counted yet. Null when the queue doesn't serve the project. */
+export const openingHealth = (o: SetupOpening): string | null => (o.health?.line ? o.health.line : o.merge ? "Last 30 days: nothing landed." : null);
 
 /** The opening's choices: each puts its sentence in the message box, to edit before sending; nothing is sent. */
-export const SETUP_CHOICES: readonly { label: string; text: string }[] = [
-  { label: "Review How Landing Is Going", text: "Review how landing has gone over the last 30 days: what went wrong, and what setup could fix." },
+export const setupChoices = (project: string): readonly { label: string; text: string }[] => [
+  { label: "Review How Landing Is Going", text: "Review how landing has gone over the last 30 days: what slowed branches down and what setup could fix." },
   { label: "Change the Merge Checks", text: "I want to change the merge checks: " },
-  { label: "Change Releases or Deploy", text: "I want to change how releases or deploys work: " },
+  { label: "Change Releases or Deploy", text: `I want to change how ${project} releases or deploys: ` },
   { label: "Draw the Current Setup", text: "Draw the current setup." },
 ];

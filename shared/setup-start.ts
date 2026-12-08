@@ -20,7 +20,7 @@ export type SetupFrom = (typeof SETUP_FROM)[number];
 export const SETUP_PLACE: Readonly<Record<SetupFrom, string>> = {
   "merge-queue": "the Merge Queue tab",
   releases: "the Releases tab",
-  deploy: "the deploy panel",
+  deploy: "the Deploy tab",
   settings: "Settings → Merge Queue",
 };
 
@@ -28,7 +28,7 @@ export const SETUP_PLACE: Readonly<Record<SetupFrom, string>> = {
 export const SETUP_FROM_WORDS: Readonly<Record<SetupFrom, string>> = {
   "merge-queue": `${SETUP_PLACE["merge-queue"]}: start with how branches land (the merge checks)`,
   releases: `${SETUP_PLACE.releases}: start with releases`,
-  deploy: `${SETUP_PLACE.deploy}: start with deploys`,
+  deploy: `${SETUP_PLACE.deploy}'s deploy panel: start with deploys`,
   settings: `${SETUP_PLACE.settings}: start with how branches land (the merge checks)`,
 };
 
@@ -57,8 +57,9 @@ export function parseSetupStart(text: string | undefined | null): SetupStart | n
   const head = PLAYBOOK_HEAD.exec(text);
   if (!head || !/[\\/]project-setup[\\/]?$/.test(head[1]!.trim())) return null;
   if (!/\n## This project\r?\n/.test(text)) return null;
-  const came = /\nThey came from (.+?):/.exec(text)?.[1];
-  const from = (SETUP_FROM as readonly SetupFrom[]).find((f) => SETUP_PLACE[f] === came) ?? null;
+  const came = /\nThey came from (.+?)(?:'s deploy panel)?:/.exec(text)?.[1];
+  // Chats started before the opening line named the deploy panel so.
+  const from = came === "the deploy panel" ? "deploy" : ((SETUP_FROM as readonly SetupFrom[]).find((f) => SETUP_PLACE[f] === came) ?? null);
   const id = new RegExp(`\\n${SETUP_ID_LINE.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(\\S+)`).exec(text)?.[1] ?? null;
   return { line: setupStartLine(from), projectId: id };
 }

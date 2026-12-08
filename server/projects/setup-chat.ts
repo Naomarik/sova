@@ -403,13 +403,15 @@ export async function readSetup(projectId: string): Promise<SetupStatus> {
 }
 
 /** The opening's facts, from the target's setup (§app.project-setup/opening). Pure. */
-export function openingOf(f: Pick<SetupContextFacts, "definition" | "served" | "target" | "releaseSteps">, health: { line: string } | null): SetupOpening {
+export function openingOf(f: Pick<SetupContextFacts, "name" | "definition" | "served" | "target" | "releaseSteps">, health: { line: string } | null): SetupOpening {
   const d = f.definition && typeof f.definition === "object" ? f.definition : {};
   const checks = Array.isArray(obj(d.merge).checks) ? (obj(d.merge).checks as unknown[]).map((c) => String(obj(c).label ?? obj(c).id ?? "")).filter(Boolean) : [];
   const targets = Object.keys(obj(obj(d.deploy).targets));
+  const scheme = obj(d.release).scheme;
   return {
-    merge: f.served ? { target: f.target, checks } : null,
-    release: d.release ? { steps: f.releaseSteps.length } : null,
+    project: f.name,
+    merge: f.served ? { target: f.target, checks, review: typeof obj(d.merge).review === "string" } : null,
+    release: d.release ? { steps: f.releaseSteps.length, ...(typeof scheme === "string" && scheme ? { scheme } : {}) } : null,
     deploy: d.deploy ? { targets } : null,
     ...(health?.line ? { health: { line: health.line } } : {}),
   };

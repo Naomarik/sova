@@ -1,4 +1,7 @@
+import { type FSWatcher, watch as watchFolder } from "node:fs";
 import type { Server } from "node:http";
+import { basename, dirname } from "node:path";
+import { publicLinksFile } from "../public-links";
 import type { Socket } from "node:net";
 import type { Duplex } from "node:stream";
 import { SHARE_PORT_DEFAULT, type PublicLinksFile } from "../../shared/public-links";
@@ -231,6 +234,33 @@ function armRecheck(routed: boolean): void {
     watch = null;
   }
 }
+/** The setting's folder, watched for its name: a route written by hand (or by any other process) applies at once,
+    as one saved in Settings does through its change event. Nothing is read until it is written. */
+let settingWatch: FSWatcher | null = null;
+let settingSoon: ReturnType<typeof setTimeout> | null = null;
+function watchSetting(): void {
+  if (settingWatch) return;
+  const file = publicLinksFile();
+  const name = basename(file);
+  try {
+    const w = watchFolder(dirname(file), { persistent: false }, (_e, changed) => {
+      if ((changed !== null && String(changed) !== name) || settingSoon) return;
+      settingSoon = setTimeout(() => {
+        settingSoon = null;
+        if (unsubscribe) apply();
+      }, 100);
+      settingSoon.unref();
+    });
+    w.on("error", () => {
+      w.close();
+      if (settingWatch === w) settingWatch = null;
+    });
+    settingWatch = w;
+  } catch {
+    // no state folder: nothing to follow yet
+  }
+}
+
 /** Whether the 2 s recheck is armed (tests). */
 export const ingressRecheckArmed = (): boolean => watch !== null;
 
@@ -272,6 +302,7 @@ export async function startIngress(): Promise<void> {
     registryRouteChanged();
   });
   lastGateway = null;
+  watchSetting();
   startRegistryPush();
   apply();
 }
@@ -279,6 +310,10 @@ export async function startIngress(): Promise<void> {
 export function stopIngress(): void {
   unsubscribe?.();
   unsubscribe = null;
+  settingWatch?.close();
+  settingWatch = null;
+  if (settingSoon) clearTimeout(settingSoon);
+  settingSoon = null;
   if (watch) clearInterval(watch);
   watch = null;
   running?.ingress.close();

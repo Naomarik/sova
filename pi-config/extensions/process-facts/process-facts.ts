@@ -17,6 +17,7 @@
 //   the ps reader answers when `ps` can't run.
 import { execFileSync, execFile } from "node:child_process";
 import { readdirSync, readFileSync, readlinkSync } from "node:fs";
+import { readdir, readFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 
 export interface ProcEntry {
@@ -69,6 +70,9 @@ export interface ProcessFacts {
 	/** The environment of every process whose environment can be read (this user's; on macOS not a program the
 	    system protects, such as /bin/sh), in one look; null when the table can't be read. */
 	environments(): Map<number, Record<string, string>> | null;
+	/** The same, without blocking: async reads of /proc, or `ps` run asynchronously (a test helper that must not
+	    hold up the boots it awaits beside it, server/testing/hermetic-server.ts, reads with it). */
+	environmentsAsync(): Promise<Map<number, Record<string, string>> | null>;
 }
 
 /** One process of the whole table: its pid, owner (uid) and program name (a path on macOS). */
@@ -85,6 +89,17 @@ export type SyncExec = (file: string, args: string[]) => { code: number; stdout:
     processes that compare it, a chat process and its server, may run under different time zones or
     across a DST change). */
 export const procReadEnv = (env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv => ({ ...env, LC_ALL: "C", TZ: "UTC" });
+
+/** Run a program to completion by argv, asynchronously (tests fake it). */
+export type AsyncExec = (file: string, args: string[]) => Promise<{ code: number; stdout: string }>;
+
+export const realAsyncExec: AsyncExec = (file, args) =>
+	new Promise((done) =>
+		execFile(file, args, { encoding: "utf8", timeout: 5_000, maxBuffer: 64 * 1024 * 1024, env: procReadEnv() }, (err, stdout) => {
+			const code = !err ? 0 : typeof (err as { code?: unknown }).code === "number" ? ((err as { code: number }).code) : 127;
+			done({ code, stdout: String(stdout ?? "") });
+		}),
+	);
 
 export const realSyncExec: SyncExec = (file, args) => {
 	try {
@@ -234,6 +249,26 @@ function procfsEnvironments(): Map<number, Record<string, string>> | null {
 		const env = procfsEnv(Number(d));
 		if (env) out.set(Number(d), env);
 	}
+	return out;
+}
+
+async function procfsEnvironmentsAsync(): Promise<Map<number, Record<string, string>> | null> {
+	let dirs: string[];
+	try {
+		dirs = (await readdir("/proc")).filter((d) => /^\d+$/.test(d));
+	} catch {
+		return null;
+	}
+	const out = new Map<number, Record<string, string>>();
+	await Promise.all(
+		dirs.map(async (d) => {
+			try {
+				out.set(Number(d), envOfPairs((await readFile(`/proc/${d}/environ`, "utf8")).split("\0")));
+			} catch {
+				// gone, or another user's
+			}
+		}),
+	);
 	return out;
 }
 
@@ -522,9 +557,10 @@ export const procfsFacts = (): ProcessFacts => ({
 	cwdOf: (pids) => procfsCwds(pids),
 	envOf: procfsEnv,
 	environments: procfsEnvironments,
+	environmentsAsync: procfsEnvironmentsAsync,
 });
 
-export function psFacts(exec: SyncExec = realSyncExec, self: number = process.pid): ProcessFacts {
+export function psFacts(exec: SyncExec = realSyncExec, self: number = process.pid, execAsync: AsyncExec = realAsyncExec): ProcessFacts {
 	const table = psTable(exec, self);
 	return {
 		kind: "ps",
@@ -559,6 +595,12 @@ export function psFacts(exec: SyncExec = realSyncExec, self: number = process.pi
 			const withEnv = exec("ps", ["-A", "-E", "-ww", "-o", "pid=,command="]);
 			return withEnv.code === 0 ? parsePsEnvironments(plain.stdout, withEnv.stdout) : null;
 		},
+		async environmentsAsync() {
+			const plain = await execAsync("ps", ["-A", "-ww", "-o", "pid=,command="]);
+			if (plain.code !== 0) return null;
+			const withEnv = await execAsync("ps", ["-A", "-E", "-ww", "-o", "pid=,command="]);
+			return withEnv.code === 0 ? parsePsEnvironments(plain.stdout, withEnv.stdout) : null;
+		},
 	};
 }
 
@@ -589,6 +631,7 @@ export function inProcessFacts(self: number = process.pid): ProcessFacts {
 		cwdOf: (pids) => (pids.includes(self) ? new Map([[self, process.cwd()]]) : null),
 		envOf: (pid) => (pid === self ? { ...(process.env as Record<string, string>) } : null),
 		environments: () => null,
+		environmentsAsync: async () => null,
 	};
 }
 

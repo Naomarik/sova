@@ -12,6 +12,7 @@ import {
 	parsePsPrograms,
 	parsePsRss,
 	psFacts,
+	type AsyncExec,
 	type SyncExec,
 } from "./process-facts.ts";
 
@@ -66,7 +67,24 @@ test("the ps reader asks ps and lsof scoped to the pids it needs, and keeps this
 	assert.deepEqual([...f.cwdOf([])!], [], "no pids: nothing asked");
 });
 
-test("the in-process reader: this process from itself, every other one unknown, nothing started", () => {
+test("the ps reader's environments, blocking or not, are the same two whole-table readings", async () => {
+	const plain = "  10 git status\n  11 /bin/sh -c x\n";
+	const withEnv = "  10 git status PI_CODING_AGENT_DIR=/a\n  11 /bin/sh -c x\n";
+	const answer = (args: string[]) => ({ code: 0, stdout: args.includes("-E") ? withEnv : plain });
+	const asked: string[] = [];
+	const exec: SyncExec = (file, args) => (asked.push(`sync ${file} ${args.join(" ")}`), answer(args));
+	const execAsync: AsyncExec = async (file, args) => (asked.push(`async ${file} ${args.join(" ")}`), answer(args));
+	const f = psFacts(exec, 4242, execAsync);
+	const want = [[10, { PI_CODING_AGENT_DIR: "/a" }]];
+	assert.deepEqual([...f.environments()!], want);
+	assert.deepEqual([...(await f.environmentsAsync())!], want);
+	const ps = ["ps -A -ww -o pid=,command=", "ps -A -E -ww -o pid=,command="];
+	assert.deepEqual(asked, [...ps.map((c) => `sync ${c}`), ...ps.map((c) => `async ${c}`)], "the same commands; the async one runs nothing synchronously");
+	const failing = psFacts(exec, 4242, async () => ({ code: 1, stdout: "" }));
+	assert.equal(await failing.environmentsAsync(), null, "ps can't run: unknown, never an empty table");
+});
+
+test("the in-process reader: this process from itself, every other one unknown, nothing started", async () => {
 	const f = inProcessFacts(process.pid);
 	assert.equal(f.kind, "in-process");
 	assert.deepEqual(f.table.list().map((e) => e.pid), [process.pid]);
@@ -80,6 +98,7 @@ test("the in-process reader: this process from itself, every other one unknown, 
 	assert.equal(f.portOwner(80), "unknown");
 	assert.equal(f.programs(), null);
 	assert.equal(f.environments(), null);
+	assert.equal(await f.environmentsAsync(), null);
 	assert.equal(f.envOf(process.pid)?.PATH, process.env.PATH);
 });
 

@@ -9,8 +9,8 @@ import { TourShares } from "./shares";
 import { TourJobStore } from "./job";
 import { TourPrivateStore } from "./private";
 import { markTourSessionDeleted } from "./deleted";
-import { startTourSweep, sweepMissingTourOwners, tourOwnerStates } from "./sweep";
-import { forgetTourOwner, readKnownTourOwner, rememberTourOwner, scanTourOwnerFiles, tourOwnerPath } from "./ownership";
+import { startTourSweep, sweepMissingTourOwners, tourOwnerStates, tourSweepCounters } from "./sweep";
+import { forgetTourOwner, knownTourOwnerState, readKnownTourOwner, rememberTourOwner, scanTourOwnerFiles, tourOwnerPath } from "./ownership";
 import { extraSessionRoots, setExtraSessionRoots, SESSIONS_DIR } from "../paths";
 import { digest } from "./assets";
 import { randomUUID } from "node:crypto";
@@ -321,4 +321,67 @@ test("startup failure leaves durable route-denial authority; periodic retry remo
     assert.equal(JSON.stringify(warnings).includes(secret), false); assert.equal(warnings.length, 1); assert.deepEqual(warnings[0], [], "warning callback receives no exception, path, token or id");
     await control.stop(); assert.equal(canceled, true); tick(); await control.run(); assert.equal(attempts, 2);
   } finally { stop(); f.close(); }
+});
+test("the regular pass reads only recorded owner files: a full scan runs once per chat it can't settle, then stops until that chat's recorded state changes", async () => {
+  // Each case: what the chat's owner looks like, then [full scans, orphan notes, unknown] after 4 passes a minute apart.
+  const cases: { name: string; make(f: ReturnType<typeof setup>, roots: { path: string; flat: boolean }[]): Promise<void>; expect: [number, number, number] }[] = [
+    { name: "every owner recorded and in place", expect: [0, 0, 0], make: async (f, roots) => { f.publish("kept"); f.header("kept"); assert.equal(await rememberTourOwner("kept", join(f.sessions, "fixture_kept.jsonl"), { root: f.state, sessionRoots: roots }), true); } },
+    { name: "no owner record, transcript found by the scan", expect: [1, 0, 0], make: async f => { f.publish("found"); f.header("found"); } },
+    { name: "no owner record and no transcript anywhere (stuck since boot)", expect: [1, 1, 1], make: async f => { f.publish("orphan"); } },
+    { name: "owner recorded under a folder no longer visible (a detached organization)", expect: [1, 1, 1], make: async (f, roots) => {
+      const gone = join(f.root, "detached-org-sessions"); mkdirSync(gone); f.publish("detached");
+      const file = join(gone, "fixture_detached.jsonl"); writeFileSync(file, JSON.stringify({ type: "session", version: 3, id: "detached", timestamp: at, cwd: f.root }) + "\n");
+      assert.equal(await rememberTourOwner("detached", file, { root: f.state, sessionRoots: [...roots, { path: gone, flat: true }] }), true);
+    } },
+    { name: "recorded file gone while a visible folder is missing (the scan is never complete)", expect: [1, 1, 1], make: async (f, roots) => { f.publish("incomplete"); await f.knownAbsent("incomplete"); roots.push({ path: join(f.root, "missing-project-sessions"), flat: true }); } },
+  ];
+  for (const c of cases) {
+    const f = setup(); try {
+      const roots = [{ path: f.sessions, flat: true }];
+      await c.make(f, roots);
+      let clock = Date.parse(at), notes = 0, removed = 0; const unknown: number[] = [];
+      const before = tourSweepCounters().fullScans;
+      const control = startTourSweep({ ...f.options, sessionRoots: roots, now: () => clock, schedule: () => () => {}, orphaned: (...args: unknown[]) => { assert.deepEqual(args, []); notes++; }, cleanup: async () => { removed++; } });
+      unknown.push((await control.first).unknown);
+      for (let pass = 0; pass < 3; pass++) { clock += 60_000; unknown.push((await control.run()).unknown); }
+      await control.stop();
+      assert.deepEqual([tourSweepCounters().fullScans - before, notes, unknown.at(-1)], c.expect, c.name);
+      assert.equal(removed, 0, `${c.name}: nothing is cleaned without a confirmed absence`);
+      assert.ok(unknown.every(n => n === c.expect[2]), `${c.name}: every pass reads the same`);
+    } finally { f.close(); }
+  }
+});
+test("a settled chat is checked again when its recorded reading changes: back in view, or its file gone", async () => {
+  const f = setup(); try {
+    const roots = [{ path: f.sessions, flat: true }], hidden = join(f.root, "detached-org-sessions"); mkdirSync(hidden);
+    f.publish("returns"); const file = join(hidden, "fixture_returns.jsonl");
+    writeFileSync(file, JSON.stringify({ type: "session", version: 3, id: "returns", timestamp: at, cwd: f.root }) + "\n");
+    assert.equal(await rememberTourOwner("returns", file, { root: f.state, sessionRoots: [...roots, { path: hidden, flat: true }] }), true);
+    let clock = Date.parse(at), removed = 0; const scans = () => tourSweepCounters().fullScans, start = scans();
+    const control = startTourSweep({ ...f.options, sessionRoots: roots, now: () => clock, schedule: () => () => {}, orphaned: () => {}, removedAbsent: () => {}, cleanup: async id => { removed++; await f.cleanup(id); } });
+    assert.equal((await control.first).unknown, 1); assert.equal(scans() - start, 1, "one scan settles it");
+    clock += 60_000; await control.run(); assert.equal(scans() - start, 1, "settled: no second scan");
+    roots.push({ path: hidden, flat: true });
+    clock += 60_000; const back = await control.run();
+    assert.equal(back.unknown, 0, "its folder is visible again: present from its recorded file alone"); assert.equal(scans() - start, 1);
+    unlinkSync(file);
+    clock += 60_000; assert.equal((await control.run()).removed, 0, "first sighting of the absence");
+    clock += 60_000; assert.equal((await control.run()).removed, 1, "confirmed a minute later and cleaned");
+    assert.ok(scans() - start <= 4, `an absence is confirmed with fresh scans, a bounded few (${scans() - start})`);
+    const after = scans(); clock += 60_000; await control.run(); assert.equal(scans(), after, "nothing left to scan for"); assert.equal(removed, 1);
+    await control.stop();
+  } finally { f.close(); }
+});
+test("a recorded owner file is read without listing its folder; only an absence needs the folder listed", async () => {
+  const f = setup(); try {
+    f.publish("listed"); f.header("listed");
+    assert.equal(await rememberTourOwner("listed", join(f.sessions, "fixture_listed.jsonl"), { root: f.state, sessionRoots: f.options.sessionRoots }), true);
+    const owner = readKnownTourOwner("listed", f.state); assert.equal(owner.status, "known"); if (owner.status !== "known") return;
+    chmodSync(f.sessions, 0o300); // Searchable and writable, not listable.
+    assert.equal(await knownTourOwnerState(owner.owner, f.options.sessionRoots), "present", "present needs the file and its header, not a listing");
+    unlinkSync(owner.owner.file);
+    assert.equal(await knownTourOwnerState(owner.owner, f.options.sessionRoots), "unknown", "an unlistable folder never proves the file is gone");
+    chmodSync(f.sessions, 0o700);
+    assert.equal(await knownTourOwnerState(owner.owner, f.options.sessionRoots), "missing", "positive control: a listable folder does");
+  } finally { if (existsSync(f.sessions)) chmodSync(f.sessions, 0o700); f.close(); }
 });

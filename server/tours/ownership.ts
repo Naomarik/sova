@@ -64,14 +64,18 @@ export async function rememberTourOwner(id: string, file: string, options: { roo
   } catch { return false; }
   finally { if (temporary) try { containedPath(root, temporary, true); rmSync(temporary, { force: true }); } catch { /* A failed private write must never expose its path. */ } }
 }
+/** Stats the recorded file and reads its one header; the parent folder is listed only to prove an absence. */
 export async function knownTourOwnerState(owner: KnownTourOwner, roots: readonly TourOwnerRoot[]): Promise<"present" | "missing" | "unknown"> {
   if (!roots.some(root => root.path === owner.scopeRoot.path && containsOwner(root, owner.file))) return "unknown";
   try {
     containedPath(owner.scopeRoot.path, owner.parentRoot);
     if (!(await lstat(owner.parentRoot)).isDirectory()) return "unknown";
-    await readdir(owner.parentRoot);
     try { if (!(await lstat(owner.file)).isFile()) return "unknown"; }
-    catch (error) { return (error as NodeJS.ErrnoException).code === "ENOENT" ? "missing" : "unknown"; }
+    catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") return "unknown";
+      await readdir(owner.parentRoot); // A folder that can't be listed never proves the file is gone.
+      return "missing";
+    }
     containedPath(owner.scopeRoot.path, owner.file);
     return (await tourOwnerHeader(owner.file))?.id === owner.sessionId ? "present" : "unknown";
   } catch { return "unknown"; }

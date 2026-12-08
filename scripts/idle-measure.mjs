@@ -42,6 +42,8 @@ const liveChats = Number(val("--live", "5"));
 /** --projects 0: register none of the fixture's repositories (no merge queue, no project git), to isolate them. */
 const registerProjects = val("--projects", "all") !== "0";
 const extraEnv = Object.fromEntries(all("--env").map((kv) => [kv.slice(0, kv.indexOf("=")), kv.slice(kv.indexOf("=") + 1)]));
+// The file-system counter must wrap node:fs before the server's modules link (server/idle-fs-preload.ts).
+extraEnv.BUN_OPTIONS = `--preload ${join(ROOT, "server", "idle-fs-preload.ts")}${extraEnv.BUN_OPTIONS ? ` ${extraEnv.BUN_OPTIONS}` : ""}`;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const TCK = (() => {
   try {
@@ -236,6 +238,8 @@ const KEPT = [
   /^timers\.feed watch (live check|re-sync)$/,
   // The supervisor's /proc poll of running chats under the detached driver only (no unit events): checked below.
   /^timers\.chat supervisor watch$/,
+  // The counter's own state.
+  /^fs\.(counting|sampleEvery)$/,
 ];
 function strictVerdict(results, serverLog) {
   const detached = /\[chat-host\][^\n]*detached sessions/.test(serverLog);

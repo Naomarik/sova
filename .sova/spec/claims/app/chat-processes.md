@@ -56,6 +56,13 @@ answering and is stopped by the server) is reported once. A process stopped in o
 stopped from outside, which it answers by closing the chat as it would for an archive) is not a
 death: nothing is reported and nothing is resumed.
 
+- **Heard as it happens.** With systemd on Linux, the server hears a chat's unit start and end
+  (from the chats' slice's control-group folder) and notices a death about 250 ms after its unit
+  ends, where it used to take up to 2 s; otherwise it checks a chat only at that chat's own due
+  time (its idle close), so an idle chat costs it nothing. A chat it can't vouch for yet (no main
+  process known, or not checked since it began hearing them) is still checked every 2 s. If it
+  can't hear them, it says so in the server log, once each way, and checks every 2 s, as the
+  detached driver always does.
 - **In the pane.** Each pane attached to it gets the error "This chat's process stopped
   unexpectedly (exit N | signal S | it stopped answering). Your messages are saved; it reopens when you reconnect.",
   followed by "Last output: …" with up to its last 3 log lines (at most 300 characters) when there

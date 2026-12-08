@@ -139,16 +139,26 @@ appends (one line each).
 ## §app.decisions/attention-signals — Attention signals
 
 - **When.** Once per finished turn. A hosted chat is checked about 1.5 s after its turn settles;
-  every other session (open in a TUI, or hosted by another server) is found by a 10 s scan of the
-  session list for a newer reply on an idle session, at most 6 checks per scan. A turn the scan
-  first sees is checked only if it ended within the last 30 minutes: switching the feature on does
+  every other session (open in a TUI, or hosted by another server) is checked within about a
+  second of Sova hearing its file change with a newer reply on an idle session (the session feed's
+  watch, which runs with or without a window, §app.session-list/live-watch-scope, or a listing
+  that read the file again), at most 6 checks a pass and the next pass 10 s later while some wait;
+  nothing scans the list on a timer. A whole-list pass runs only at the server's start, when the
+  watch can't say what changed, and when the Decisions settings are written. With no window open,
+  a session written in a folder the watch leaves out by a
+  program with no live record is checked when a listing reads it, so a turn there older than 30
+  minutes by then is never checked. A turn first seen is checked only if it ended within the last 30 minutes: switching the feature on does
   not check old turns. A session is checked at most once per last-assistant entry on its active
   branch (the `turnId`); a rewind or a new turn changes it. A branch ending on a tool call is
   mid-turn and not checked. A turn whose last reply stopped with an error (`stopReason` error) is
   not checked either: whether a turn failed is a fact of the file (§app.overseer/seen), never a
   question; the stored answers of the turn before it are dropped, since a newer turn replaces them.
-  The scan skips such a turn on the list's cached `stopReason` alone, without reading the file.
-  A failed check stores nothing and is retried after 5 minutes, at most 3 times per turn (a
+  Such a turn is skipped on its row's cached `stopReason` alone, without reading the file.
+  A failed check stores nothing and is retried after 5 minutes (a timer set for that moment, not a
+  poll), and at once when what the providers' files say about the usable providers changes, by any
+  program (a key, a sign-in, a Decisions setting, a terminal's `/login` included; a refreshed
+  sign-in token is no change, but any write counts while a provider is held out by a failure),
+  which also runs one whole-list pass, at most 3 times per turn (a
   `bad-request` never).
 - **Which sessions.** Those the privacy gate lets through (§app.decisions/privacy), except the
   Overseer's, worker sessions, baton sessions (§app/baton: their Needs-you item comes from the
@@ -285,8 +295,9 @@ commits, and the turn card's stored kind says what counts as this ask. Every oth
 
 ## §app.decisions/team-stall — A team gone quiet
 
-- Counted in code, never asked of a model, by the attention signals' 10 s scan while the feature
-  is on: a session **waits on a stalled team** when all of these hold —
+- Counted in code, never asked of a model, by the attention signals while the feature is on,
+  looked at when the live records move and again at the moment the quietest team would reach 15
+  quiet minutes (one timer, no scan): a session **waits on a stalled team** when all of these hold —
   - it is idle (not running a turn), not archived, and not an Overseer, worker or baton session;
   - it has live subagents, none of them working, and at least one that **counts**: not killed,
     not a team member whose duty is `monitor` or `coordinator`, not one that has delivered a
@@ -301,7 +312,8 @@ commits, and the turn card's stored kind says what counts as this ask. Every oth
   - nothing has happened for 15 minutes: no counted subagent's last activity (monitors' and
     coordinators' check-ins never count).
 - It is stored in `<stateRoot>/signals.json` with the time the quiet began and the quiet
-  subagents' names, re-checked every scan, and dropped as soon as any condition fails.
+  subagents' names, re-checked each time the team is looked at, and dropped as soon as any
+  condition fails.
 - The attention digest shows it as a **decide** item of the session, kind `team-stalled`:
   "Waiting on {names}, quiet for {n} min.", dated by when the quiet began — unless the session
   already has an `open-questions` or `asks-you` item. Like `asks-you` it is a quiet row mark (a clock glyph in muted ink, never the accent,
@@ -363,11 +375,14 @@ commits, and the turn card's stored kind says what counts as this ask. Every oth
   no Git run, and only a row whose stamps moved is read again; rows whose worktrees are all merged
   or removed, and archived ones not open anywhere, are not compared); and a live record whose
   owner, status or activity changed, or whose process died (the live-record folder is watched, and
-  its records re-judged every 5 s; a heartbeat alone is no change). A burst of changes is one comparison, and comparisons run at most once a second, so a
+  its records re-judged every 5 s while a window is open; a heartbeat alone is no change). A burst of changes is one comparison, and comparisons run at most once a second, so a
   change reaches the feed within about 5 s, and a turn that starts in a TUI clears its mark. A
   safety-net comparison runs once a minute while a feed is connected, for a change none of these
-  tell of (a file written by another program outside the watched folders). With nothing
-  changing, no comparison runs and the list is not built between safety nets.
+  tell of (a file written by another program outside the watched folders): it compares the sizes
+  and dates of the files the list reads and builds again only the rows whose files moved
+  (§app.session-list/listing-reuse). The folder watch these comparisons hear from runs from the
+  server's start, with or without a feed (§app.session-list/live-watch-scope). With nothing
+  changing, no comparison runs between safety nets and no row of the list is built at all.
 - The same socket pushes the attention digest and the Overseer's state, so no window polls them:
   `attention` (the digest, as `GET /api/overseer/attention` returns it,
   §app.overseer/attention-digest) and `overseer` (as `GET /api/overseer` returns it: its unread

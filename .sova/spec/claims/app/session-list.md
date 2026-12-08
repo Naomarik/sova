@@ -2910,28 +2910,33 @@ word never does.
 
 The server builds the session list once for every caller that asks while a build is running, and
 keeps a finished list for further callers for as long as nothing its rows show has changed, however
-long ago it was built: the session feed's comparison, the attention scan, the Overseer, the profile,
-schedule and share routes and `GET /api/sessions` all read the same list then. The kept list is
-dropped, and the next listing is built afresh, when a chat is added, written, removed, archived or
-unarchived, or renamed, when a live mark changes (a chat opens or closes in a TUI, a turn starts or
-ends, its process dies), when a branch's state changes (merge readiness or a merge queue entry
-reads a new answer), and on everything below that starts the next listing afresh: whatever makes
-the session feed compare (§app.decisions/push) drops it too, its once-a-minute safety net
-included. So a change no watch hears (another server's stores, a program writing outside the
-watched folders) reaches a kept list within about a minute, at that safety net. Loading or
-refreshing a window never reads a kept list: its feed's new connection drops it, so the window's
-first list read builds the list afresh and shows a change made outside Sova at once, except right
-after a start, when it shows the saved list first (§app.session-list/saved-listing). Every later
+long ago it was built: the session feed's comparison, the attention count, the Overseer, the profile,
+schedule and share routes and `GET /api/sessions` all read the same list then. The next listing is built afresh when a chat is added, written, removed, archived or unarchived, or
+renamed, when a live mark changes (a chat opens or closes in a TUI, a turn starts or ends, its
+process dies), when a branch's state changes (merge readiness or a merge queue entry reads a new
+answer), and on everything below that starts the next listing afresh, whatever makes the session
+feed compare (§app.decisions/push) included. **A listing built afresh builds again only the rows the
+change can touch**: that chat's row, for a change Sova can tie to one chat (its file written, a
+store keyed by chat written by this server, a message its chat socket sends, its held chat's state);
+every row, for anything else (a request that changes something, a write to a store every row reads
+such as the Decisions settings or the organizations registry, a branch state read again, a store
+or a chat home written by another program). Every other row is kept as it was, and a listing that
+keeps rows reads exactly as one built from scratch would. No row is built again for its age, and
+the feed's once-a-minute safety net builds none on its own account: its listing compares each
+store a row reads with the stamp this server last knew it by and builds again only the rows whose
+inputs moved (below). So a change no watch hears (another server's stores, a program writing
+outside the watched folders) reaches the list within about a minute while a window is open, at
+that safety net, and with none at the next listing. Loading or refreshing a window never reads a
+kept list: its feed's new connection drops it, so the window's first list read is a new listing,
+which builds again the rows whose inputs moved and shows a change made outside Sova at once, except right after a start, when it shows the saved list first (§app.session-list/saved-listing). Every later
 read of that window (it comes back to the tab, its feed reconnects, the feed tells it the list
 changed) says it already holds a list (`again=1`) and is answered from the list the server holds:
 the session feed's last comparison while nothing has signalled a change since it ran, otherwise
 any listing as above. None of those builds every row afresh, and none answers from before a
-change this server made or heard: a request that changed something drops both first. That needs the session folders and live records watched, as they are while a feed is
-connected, Sova's event stream has a subscriber or the Overseer's loop reads the digest; while
-nothing watches them, a change made outside this server (a TUI writing a session, another server's
-stores) can't be heard, so a finished list serves further callers for up to **1 second** after its
-build started, as before, and such a change reaches a listing up to 1 second later. Either way the
-session list, its live marks and its branch states reach a window exactly as soon as before.
+change this server made or heard: a request that changed something drops both first. That needs the session folders and live records watched, as they are from the server's start,
+whether or not a window is open (§app.session-list/live-watch-scope); a folder the system refuses
+a watch for is read as that section says. The session list, its live marks and its branch states
+reach a window exactly as soon as before.
 
 **One chat is looked up alone.** A place that needs one chat's row, by its path or id (the merge
 queue finding a branch's chat or its title, a tour finding its chat, a worktree's removal finding
@@ -2942,7 +2947,8 @@ The schedule's discovery, which runs on a timer, reads the session
 feed's last list instead while a feed is connected and nothing it watches has changed since that
 list was built (§app.decisions/push), a list about two minutes old at most (the feed's safety net
 renews it every minute); otherwise it lists as above. So an idle
-server with windows open builds the list only for the feed's safety net.
+server, with windows open or none, builds no row of the list: the feed's safety net only compares
+files' sizes and dates.
 
 **Only what changed is read again.** The session feed's comparisons don't read every file. The
 folder watch (over the folders §app.session-list/live-watch-scope watches) names each session file
@@ -2970,7 +2976,11 @@ started, a further comparison follows, so that change never waits for the safety
 
 A change a caller makes through this server is never missed that way. Any request other than a
 read (a REST call that is not `GET` or `HEAD`, a peer's included, before it runs and again when it
-answers), any message a chat socket sends, every write this server makes to a session file, a
+answers; but for the requests that only read, which start nothing afresh: the project verbs'
+`status`, `logs` and `doctor`, the merge queue's `status`, `logs`, `events` and `live`, releases'
+`status` and `logs`, deploys' `status`, `logs` and `check`, and each window's once-a-minute time
+report; such a read whose answer says it changed something starts the next listing afresh once it
+answered), any message a chat socket sends, every write this server makes to a session file, a
 hosted chat's turn starting or settling and each of its tool calls ending (the Overseer's tools
 write in process), a chat being opened by this server and a held chat's model, thinking level or
 mode changing (its row carries the held chat's `chat` state), and every write to the stores a row reads (archived, titles, seen and the open
@@ -3098,7 +3108,10 @@ threads can't start, every file is, with the same rows.
 ## §app.session-list/live-watch-scope — Only open, running and recent chats are watched live
 
 The session feed watches folders so that a change reaches the list within seconds
-(§app.decisions/push). It watches only the chats that can change soon. The rest are read on a full
+(§app.decisions/push). It watches them from the server's start, whether or not a window is open,
+since attention signals and message labels hear chat changes from it too
+(§app.decisions/attention-signals); with nothing written, the watch does no work. It watches only
+the chats that can change soon. The rest are read on a full
 build.
 
 - **Always watched, as today:** pi's sessions folder itself, every organization's workspace
@@ -3111,7 +3124,9 @@ build.
 - **The rest reach the list on a full refresh.** A write to a chat outside these folders is read at
   the feed's once-a-minute check of the files it knows, or at its next full build, every 5 minutes
   (§app.session-list/listing-reuse). A new file there is read at the next full build.
-- **The set follows the chats.** It is worked out again at each re-sync, once a minute. A folder
+- **The set follows the chats.** It is worked out again at each re-sync, once a minute while a
+  window is open; with none, whenever a live record is written, so a chat that starts running is
+  watched at once and a folder that turned 8 days old is let go at the next re-sync. A folder
   whose last recent chat turns 8 days old stops being watched then, and one whose chat is opened or
   starts running is watched at once.
 - **Running out of watches is logged.** When the system refuses a watch because its file-watch

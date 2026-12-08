@@ -89,7 +89,10 @@ in this document is sent or shown, except the tab's own figures.
   then the fallback model if one is set. When Jev is out of quota and a model is set, the model answers
   and the label names it. The provider that answered is stored with each label.
 - **Not Labelled, and catching up.** With no provider, or when every provider fails, the message stays
-  Not Labelled and Sova asks again later, within the chain's backing off, for as long as it takes.
+  Not Labelled and Sova asks again later, within the chain's backing off, for as long as it takes:
+  at each retry's due time (1 minute, then 5, then every 15), with no timer that scans, and at once
+  when what the providers' files say about the usable providers changes, as attention signals'
+  retries do (§app.decisions/attention-signals): a refreshed sign-in token alone asks nothing.
   Sova finds these messages again from which have no stored label, so after an hour of failures and a
   restart the message still gets its label. No number of failures gives up on a message sent with the
   switch on. The one wait is a request Sova itself got wrong (`bad-request`, §app.decisions/interface):

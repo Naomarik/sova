@@ -13,6 +13,8 @@
 //   noteRead("tour owner headers", bytes);    // bytes a named reader read (or wrote) this time
 // Child processes need nothing: installSpawnCounter (server/index.ts) counts every one this process
 // starts, by program, git and systemctl subcommand, and the source lines that started it (up to three, innermost first).
+// Not counted: Bun's shell (`Bun.$`), which starts its programs without Bun.spawn. Nothing in server/ or pi-config/
+// uses it; a new use would go uncounted (the standing check still sees its processor time in /proc).
 import { dirname, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 

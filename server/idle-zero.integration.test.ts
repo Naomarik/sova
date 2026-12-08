@@ -26,7 +26,7 @@ const KNOWN: Known[] = [
   { match: /^(list|changes|feed)\./, branch: "feat/idle-session-list", why: "list builds, store bumps and feed diffs (feed safety net, keep expiry, unwatched builds of the 10 s ticks)" },
   { match: /^reads\.ws frame\./, branch: "feat/idle-session-list", why: "the feed's rows frames that follow its diffs" },
   { match: /^reads\.session summaries save\./, branch: "feat/idle-session-list", why: "the saved list rewritten whole when marked changed" },
-  { match: /^timers\.(feed safety net|attention signals tick|message labels tick)$/, branch: "feat/idle-session-list", why: "a3: 10 s ticks over the whole list; the 60 s safety net" },
+  { match: /^timers\.(attention signals tick|message labels tick)$/, branch: "feat/idle-session-list", why: "a3: 10 s ticks over the whole list" },
   { match: /^spawns\.byCaller\.server\/project-root\.ts:/, branch: "feat/idle-session-list", why: "project rows read Git's root on each list build" },
   { match: /^spawns\.byCaller\.server\/networks\/probe\.ts:/, branch: "feat/idle-session-list", why: "a10: the network probe's `ip` every few seconds" },
   // a5: coding sessions.
@@ -36,7 +36,7 @@ const KNOWN: Known[] = [
   { match: /^timers\.tour owner sweep$/, branch: "feat/idle-tours", why: "the 60 s owner sweep" },
   { match: /^reads\.tour owner headers\./, branch: "feat/idle-tours", why: "the sweep's header read of every transcript" },
   // a7: background jobs.
-  { match: /^timers\.jobs keeper$/, branch: "feat/idle-jobs", why: "the 5 s keeper re-reads every job record" },
+  { match: /^(timers\.jobs keeper|reads\.job records\.)/, branch: "feat/idle-jobs", why: "the 5 s keeper re-reads every job record" },
   // a8: Git.
   { match: /^timers\.(merge queue served pass|readiness re-read by age)$/, branch: "feat/idle-git", why: "the 5 s served-roots pass; idle readiness re-reads" },
   { match: /^spawns\.byCaller\.(server\/merge-queue\/guard\.ts:|server\/project-services\/engine\.ts:.* < server\/project-services\/deploy-recipe\.ts:|server\/worktrees\.ts:)/, branch: "feat/idle-git", why: "the served pass's git (symbolic-ref, rev-parse, show of the definition); readiness git" },
@@ -45,6 +45,9 @@ const KNOWN: Known[] = [
   { match: /^spawns\.byCaller\.server\/project-services\/drivers\.ts:/, branch: "feat/idle-services", why: "systemctl list-units of the project units" },
   // a11: the statecharts log.
   { match: /^reads\.statecharts log rows\./, branch: "feat/idle-project-log", why: "the whole log re-read per read" },
+  // Kept by design (q1): the feed's once-a-minute safety check while a window is open. It stays; what it may set
+  // off (a list build, a bump, a diff) is the session list's entries above, and goes when they do.
+  { match: /^timers\.feed safety net$/, branch: "(kept: the window's once-a-minute safety check)", why: "asserted below: fires with a client, never without" },
   // Summaries of the per-caller rows above: covered while any caller is.
   { match: /^spawns\.(total|byProgram\.|byCommand\.)/, branch: "(each spawns.byCaller entry above)", why: "totals of the callers" },
 ];
@@ -135,6 +138,7 @@ describe("an idle server does no work", { skip: process.platform !== "linux" && 
   test("with no client, nothing moves that no known entry names", async () => {
     const w = await window();
     console.log(`[idle-zero] no client: ${JSON.stringify(w)}`);
+    assert.equal(w.counters["timers.feed safety net"] ?? 0, 0, "no window, no safety check");
     assert.deepEqual(unexplained(w.counters), [], "new idle work with no client");
     if (!Object.keys(w.counters).some((k) => k.startsWith("spawns."))) assert.equal(w.childTicks, 0, "children ran that the read-out didn't count");
   });
@@ -147,6 +151,9 @@ describe("an idle server does no work", { skip: process.platform !== "linux" && 
       await sleep(3000); // the connection's own first full list, which is no idle work
       const w = await window();
       console.log(`[idle-zero] one feed client: ${JSON.stringify(w)}`);
+      // The control for this window: the client's safety check ran (twice a window at this scale), so the window
+      // really had a client and outlasted a scaled minute.
+      assert.ok((w.counters["timers.feed safety net"] ?? 0) >= 1, "the feed's safety check ran in the window");
       assert.deepEqual(unexplained(w.counters), [], "new idle work with one feed client");
       if (!Object.keys(w.counters).some((k) => k.startsWith("spawns."))) assert.equal(w.childTicks, 0, "children ran that the read-out didn't count");
     } finally {

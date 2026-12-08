@@ -9,6 +9,7 @@ export interface IdleFixtureOptions {
   jobChats?: number;
   repos?: number;
   worktrees?: number;
+  mergedUnpushed?: number;
   bigSessions?: number;
   bigBytes?: number;
   seed?: number;
@@ -19,6 +20,7 @@ export interface IdleFixture {
   /** The repositories' roots, to register as projects (POST /api/projects {root}). */
   repos: string[];
   worktrees: number;
+  mergedUnpushed: number;
   sessions: number;
   homed: number;
   legacy: number;

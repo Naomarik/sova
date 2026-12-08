@@ -11,7 +11,9 @@
 //   repos        3 git repositories in `<work>/repos/`, each with `.sova/project.json` declaring merge checks
 //                ("none": its queue set up), and 60 worktrees between them, one branch each with a commit of its
 //                own; every third worktree has an uncommitted edit. One coding conversation per worktree records it
-//                (its `worktrees` entry, as the worktree tool writes it), with its cwd in the worktree.
+//                (its `worktrees` entry, as the worktree tool writes it), with its cwd in the worktree. The first
+//                repository has a remote (a bare repository) its master was pushed to, then `mergedUnpushed` (1) more
+//                branches were merged into master and not pushed: each one's chat holds the tool's merge card.
 //   settings   decisions.json with attention marks, tags and message labels on, as a long-used install has them.
 // Projects are not registered here: registering opens a project's engine, which the server does (POST
 // /api/projects {root}); the result's `repos` are the roots to register.
@@ -74,6 +76,7 @@ function transcript(rand, o) {
   push({ type: "model_change", provider: "mock", modelId: "m1" });
   push({ type: "thinking_level_change", thinkingLevel: "medium" });
   if (o.worktree) push({ type: "custom", customType: "worktrees", data: { version: 1, trees: [o.worktree] } });
+  for (const e of o.extra ?? []) push(e);
   for (let i = 0; i < o.turns; i++) {
     t += Math.floor(rand() * 120_000) + 1000;
     push({ type: "message", message: { role: "user", content: [{ type: "text", text: words(rand, Math.max(3, Math.floor(o.turnChars / 60))) }], timestamp: t } });
@@ -117,6 +120,7 @@ export function buildIdleFixture(opts) {
     jobChats: 380,
     repos: 3,
     worktrees: 60,
+    mergedUnpushed: 1,
     bigSessions: 80,
     bigBytes: 1_500_000,
     seed: 1,
@@ -150,6 +154,12 @@ export function buildIdleFixture(opts) {
     repos.push(root);
   }
   const base = Object.fromEntries(repos.map((r) => [r, git(r, ["rev-parse", "HEAD"]).trim()]));
+  // The first repository has a remote (a bare repository beside it) that its master was pushed to.
+  const remote = join(work, "remotes", "project-0.git");
+  mkdirSync(remote, { recursive: true });
+  git(remote, ["init", "-q", "--bare"]);
+  git(repos[0], ["remote", "add", "origin", remote]);
+  git(repos[0], ["push", "-q", "-u", "origin", "master"]);
   for (let w = 0; w < o.worktrees; w++) {
     const root = repos[w % repos.length];
     const branch = `feat/idle-${w}`;
@@ -162,6 +172,20 @@ export function buildIdleFixture(opts) {
     trees.push({ root, path: realpathSync(path), branch, base: base[root] });
   }
 
+  // A branch merged into master by the worktree tool and not pushed yet: its chat holds the merge card.
+  const merged = [];
+  for (let m = 0; m < o.mergedUnpushed; m++) {
+    const root = repos[0];
+    const branch = `feat/idle-merged-${m}`;
+    const path = join(work, "repos", "project-0-wt", `idle-merged-${m}`);
+    git(root, ["worktree", "add", "-q", "-b", branch, path, "master"]);
+    writeFileSync(join(path, `merged-${m}.txt`), `${words(rand, 20)}\n`);
+    git(path, ["add", "-A"]);
+    git(path, ["commit", "-q", "-m", `Merged change ${m}`]);
+    git(root, ["merge", "-q", "--no-ff", "-m", `Merge ${branch}`, branch]);
+    merged.push({ root, path: realpathSync(path), branch, base: base[root], sha: git(root, ["rev-parse", "HEAD"]).trim() });
+  }
+
   // Conversations.
   const ids = [];
   let homed = 0;
@@ -171,16 +195,20 @@ export function buildIdleFixture(opts) {
   for (let i = 0; i < o.sessions; i++) {
     const id = uuid(i);
     ids.push(id);
-    const tree = i < trees.length ? trees[i] : null;
+    const done = i >= trees.length && i < trees.length + merged.length ? merged[i - trees.length] : null;
+    const tree = i < trees.length ? trees[i] : done;
     const big = i < o.bigSessions;
     const start = o.now - Math.floor(rand() * 180 * DAY) - DAY;
     const cwd = tree ? tree.path : join(work, "repos", `project-${i % o.repos}`);
     const worktree = tree
-      ? { path: tree.path, branch: tree.branch, base: tree.base, baseBranch: "master", status: "active", session: id, how: "created", at: start }
+      ? { path: tree.path, branch: tree.branch, base: tree.base, baseBranch: "master", status: done ? "merged" : "active", ...(done ? { merge: { target: "master", sha: done.sha, at: start + 60_000, how: "tool" } } : {}), session: id, how: "created", at: start }
       : undefined;
+    const extra = done
+      ? [{ type: "custom_message", customType: "worktree-merge", content: `Merged ${done.branch} into master`, display: true, details: { version: 1, path: done.path, branch: done.branch, target: "master", sha: done.sha, commits: 2, added: 1, removed: 0, fastForward: false, how: "tool" } }]
+      : [];
     const turnChars = big ? 4000 : 300 + Math.floor(rand() * 900);
     const turns = big ? Math.max(4, Math.floor(o.bigBytes / (turnChars * 1.35))) : 2 + Math.floor(rand() * 10);
-    const { text, end } = transcript(rand, { id, cwd, start, turns, turnChars, worktree });
+    const { text, end } = transcript(rand, { id, cwd, start, turns, turnChars, worktree, extra });
     bytes += text.length;
     const name = `${fileTs(start)}_${id}.jsonl`;
     // The coding sessions (the first ones) are never archived, and live in chat homes, as new chats do.
@@ -241,7 +269,7 @@ export function buildIdleFixture(opts) {
     }
   }
 
-  return { repos, worktrees: trees.length, sessions: ids.length, homed, legacy, transcriptBytes: bytes, jobs, chatHomes, stateRoot };
+  return { repos, worktrees: trees.length, mergedUnpushed: merged.length, sessions: ids.length, homed, legacy, transcriptBytes: bytes, jobs, chatHomes, stateRoot };
 }
 
 // As a program.

@@ -69,7 +69,9 @@ the target's side of them, finishes the merge, runs `setup` and the install as u
 command with the conflicted paths, and goes on to the checks with the step "Regenerate conflicted
 files" and a landing note ("Conflicts in {n} generated files settled by regenerating them: …"). It
 keeps the result only when the command exits 0, nothing is left unmerged and nothing outside `paths`
-changed. **A mixed conflict is never regenerated**: one hand-written file among the conflicted ones,
+changed since setup and the install; the merge commit then holds every declared file as built (one
+that setup or the install rebuilt too, a codegen postinstall, included), so it is what the checks
+see. **A mixed conflict is never regenerated**: one hand-written file among the conflicted ones,
 or any failure, and the run takes the usual conflict path (the merge thread's judgement), with the
 step's log on the run. The queue knows nothing about particular files: the project names them, and
 the command is the project's own (usually a `.sova/bin/` script). A lockfile is never a regenerated
@@ -124,9 +126,11 @@ trial and its run (`mr_…`) and goes on in the background.
 - With `merge.regenerate`, after the setup steps and the offline install (`merge.install`, when
   declared, so the command sees the packages the lockfile names, as on a landing) it runs the
   command on the up-to-date copy with every
-  tracked file matching `paths` as its paths: it must exit 0 and **change nothing** ("The regenerate
-  command changes {files} on an up-to-date copy", "… fails (exit n)" or "… ran past its time limit
-  (n s)" fails the trial). A command
+  tracked file matching `paths` as its paths: it must exit 0 and **change nothing**, and the declared
+  files as built after setup, the install and the command must be the committed ones ("The regenerate
+  command changes {files} on an up-to-date copy", "… fails (exit n)", "… ran past its time limit
+  (n s)" or "{files} as committed differ from what setup, the install and the regenerate command
+  build" fails the trial). A command
   that rewrites a file it was given differently each time (a timestamp, an unordered list) can't
   settle a conflict: fix the command, never the check.
 - So a setup that changes what a release check depends on without changing the check itself (its

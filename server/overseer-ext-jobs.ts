@@ -114,6 +114,13 @@ export function writeExtJobs(doc: ExtJobsDoc, file = extJobsFile()): void {
   renameSync(tmp, file);
 }
 
+/** Told after a job starts being watched (the Overseer's loop arms its watch then). */
+const watchedHooks = new Set<() => void>();
+export function onExtJobWatched(fn: () => void): () => void {
+  watchedHooks.add(fn);
+  return () => watchedHooks.delete(fn);
+}
+
 /** Start watching a job; its tag number, or null when EXT_JOBS_MAX are watched already. */
 export function watchExtJob(job: Omit<WatchedJob, "n">, file = extJobsFile()): number | null {
   const doc = readExtJobs(file);
@@ -122,6 +129,7 @@ export function watchExtJob(job: Omit<WatchedJob, "n">, file = extJobsFile()): n
   doc.next = n + 1;
   doc.jobs.push({ ...job, n });
   writeExtJobs(doc, file);
+  for (const fn of watchedHooks) fn();
   return n;
 }
 

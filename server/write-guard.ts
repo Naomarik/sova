@@ -42,14 +42,26 @@ function loadOwned(): Owned {
   }
 }
 
+/**
+ * Put this path's record into `owned`; false when nothing changes. A deletion always applies. A
+ * record with an older mtime than the one kept never replaces it: it is a stale reading (a stat a
+ * guard verified seconds ago, stamped now), and would later make the newer state read as foreign.
+ */
+function mergeOwned(owned: Owned, path: string, entry: Owned[string] | null): boolean {
+  const prev = owned[path];
+  if (!entry) {
+    if (!prev) return false;
+    delete owned[path];
+    return true;
+  }
+  if (prev && (prev.mtimeMs > entry.mtimeMs || (prev.size === entry.size && prev.mtimeMs === entry.mtimeMs))) return false;
+  owned[path] = entry;
+  return true;
+}
+
 /** Re-read, merge this one path, trim, write atomically (tmp + rename): several servers may share it. */
 function saveOwned(path: string, entry: Owned[string] | null): void {
-  const next = loadOwned();
-  const prev = next[path];
-  if (entry && prev && prev.size === entry.size && prev.mtimeMs === entry.mtimeMs) return; // unchanged: no write
-  if (entry) next[path] = entry;
-  else if (prev) delete next[path];
-  else return;
+  if (!mergeOwned(loadOwned(), path, entry)) return; // nothing would change: no write
   sessionFileWritten(); // this server wrote the session file: its row may read differently now
   const file = OWNED_FILE();
   let unlock: (() => void) | null = null;
@@ -57,10 +69,11 @@ function saveOwned(path: string, entry: Owned[string] | null): void {
     mkdirSync(dirname(file), { recursive: true });
     // The server and each of its chat processes record here: the read and the write are one step
     // under the lock, or two at once would each drop the other's record.
-    unlock = lockOwned(`${file}.lock`);
-    const merged = unlock ? loadOwned() : next;
-    if (entry) merged[path] = entry;
-    else delete merged[path];
+    unlock = takeOwnedLock(`${file}.lock`);
+    // Read again after the wait, locked or not: records made while it waited are kept (the
+    // unlocked write, after the wait gave up, can still race a writer, but no longer drops 2 s of them).
+    const merged = loadOwned();
+    if (!mergeOwned(merged, path, entry)) return;
     const kept = Object.entries(merged).sort((a, b) => b[1].at - a[1].at).slice(0, OWNED_MAX);
     const tmp = `${file}.${process.pid}.tmp`;
     writeFileSync(tmp, JSON.stringify(Object.fromEntries(kept)));
@@ -77,6 +90,12 @@ function saveOwned(path: string, entry: Owned[string] | null): void {
 const OWNED_LOCK_WAIT_MS = 2_000;
 const OWNED_LOCK_STALE_MS = 10_000;
 const pause = new Int32Array(new SharedArrayBuffer(4));
+
+let takeOwnedLock: (lock: string) => (() => void) | null = (lock) => lockOwned(lock);
+/** Tests: stand in for taking owned-writes.json's lock (null = the wait gave up), or restore it. */
+export function setOwnedLockForTest(take: ((lock: string) => (() => void) | null) | null): void {
+  takeOwnedLock = take ?? ((lock) => lockOwned(lock));
+}
 
 /** Take owned-writes.json's lock (O_EXCL), waiting up to 2 s; its release, or null when it stayed
     held (the record is then written unlocked, as before the lock existed). Any small state file the

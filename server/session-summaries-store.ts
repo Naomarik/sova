@@ -7,6 +7,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { writeStoreAtomic } from "./state-file";
 import { stateRoot } from "./state-root";
+import { noteRead } from "./idle-readout";
 
 /**
  * What a file's saved record reads like for the same bytes. Raise it with ANY change to what a session file's read
@@ -65,6 +66,7 @@ export function writeSavedCopy(files: Record<string, SavedRecord>, summaryVersio
   const started = performance.now();
   const text = JSON.stringify({ v: SAVED_FORMAT, summaryVersion, savedAt: Date.now(), files });
   writeStoreAtomic(file, text, { mode: 0o600 });
+  noteRead("session summaries save", text.length);
   savedStats.saves++;
   savedStats.bytes = text.length;
   savedStats.lastSaveMs = performance.now() - started;

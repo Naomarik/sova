@@ -12,7 +12,9 @@
 // merged) fails on any branch-named entry that still matches. An entry marked `unexercised` names a source the fixture
 // doesn't set off yet: it can't move here, so deleting it proves nothing.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { appendFileSync, readFileSync, realpathSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import { buildIdleFixture, type IdleFixture } from "../scripts/idle-fixture.mjs";
 import { type HermeticServer, startHermeticServer } from "./testing/hermetic-server";
@@ -36,9 +38,8 @@ const KNOWN: Known[] = [
   { match: /^spawns\.byCaller\.server\/project-root\.ts:/, branch: "feat/idle-session-list", why: "project rows read Git's root on each list build" },
   { match: /^spawns\.byCaller\.server\/networks\/probe\.ts:/, branch: "feat/idle-session-list", why: "a10: the network probe's `ip` every few seconds" },
   { match: /^spawns\.byCaller\..*(server\/decide-llm\.ts|server\/claude-status\.ts):/, branch: "feat/idle-session-list", why: "a3: the decision features' model calls (the stand-in `claude`) and their retries, set off by the 10 s ticks" },
-  // a5: coding sessions.
-  { match: /^timers\.build merged read$/, branch: "feat/idle-coding-sessions", why: "build-merged's 30 s re-read of each build", unexercised: true },
-  { match: /^reads\.transcript whole read\./, branch: "feat/idle-coding-sessions", why: "adopted builds' whole transcripts re-read for their worktree", unexercised: true },
+  // a5 (coding sessions: build-merged's 30 s re-read of each build, adopted builds' whole transcripts re-read for their
+  // worktree) is fixed on its branch; an adopted build below (adoptedBuild) exercises it.
   // a6: tours.
   { match: /^timers\.tour owner sweep$/, branch: "feat/idle-tours", why: "the 60 s owner sweep" },
   { match: /^reads\.tour owner headers\./, branch: "feat/idle-tours", why: "the sweep's header read of every transcript (the fixture has no orphan tour)", unexercised: true },
@@ -144,6 +145,37 @@ function judge(label: string, w: { counters: Record<string, number>; childTicks:
   if (t.spawns === 0) assert.equal(t.childTicks, 0, `children ran that the read-out didn't count (${label})`);
 }
 
+/** A project coding session that adopted a worktree its own session made (a5's source: its merged mark, and where its
+    worktree is, are read from Git and its conversation): started over the API with `worktree: "later"`, the `worktree`
+    tool's entry written into its conversation as a terminal pi would, and adopted by the Project page's read. */
+async function adoptedBuild(root: string, projectId: string): Promise<void> {
+  const h = { "x-sova-token": server.token, "content-type": "application/json" };
+  const r = await fetch(`${server.base}/api/projects/${projectId}/overseer/coding`, { method: "POST", headers: h, body: JSON.stringify({ worktree: "later" }) });
+  const text = await r.text();
+  assert.ok(r.ok, `a later coding session: ${r.status} ${text}`);
+  const made = JSON.parse(text) as { path: string; sessionId: string };
+  const git = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
+  const wt = join(dirname(root), ".worktrees", `${basename(root)}-adopted`);
+  git(root, "worktree", "add", "-q", "-b", "feat/adopted", "--", wt, "HEAD");
+  const tree = { path: realpathSync(wt), branch: "feat/adopted", base: git(root, "rev-parse", "HEAD"), baseBranch: "master", status: "active", session: made.sessionId, how: "created", at: Date.now() };
+  const last = JSON.parse(readFileSync(made.path, "utf8").trim().split("\n").at(-1)!) as { id?: string };
+  // A message first (a session nobody wrote in is no row of the list), then the tool's entry.
+  const at = new Date().toISOString();
+  appendFileSync(
+    made.path,
+    `${JSON.stringify({ type: "message", id: "idleask", parentId: last.id ?? null, timestamp: at, message: { role: "user", content: [{ type: "text", text: "Make the change in a worktree." }], timestamp: Date.now() } })}\n` +
+      `${JSON.stringify({ type: "custom", customType: "worktrees", id: "idleadopt", parentId: "idleask", timestamp: at, data: { version: 1, trees: [tree] } })}\n`,
+  );
+  const w = await fetch(`${server.base}/api/projects/${projectId}/overseer/worktrees`, { headers: h });
+  const rows = ((await w.json()) as { sessions: { sessionId: string; branch: string | null }[] }).sessions;
+  assert.equal(rows.find((s) => s.sessionId === made.sessionId)?.branch, "feat/adopted", "the build adopted its worktree");
+  // The control: the session list located it and asked Git once (build-merged), so a window where neither moves
+  // means its merged mark stood on stamps, not that the list never reached it.
+  const timers = async () => ((await readout()) as { timers: Record<string, number> }).timers;
+  for (const t = Date.now(); !((await timers())["build merged read"] >= 1); await sleep(200))
+    if (Date.now() - t > 30_000) assert.fail("the session list never read the adopted build's merged mark");
+}
+
 describe("an idle server does no work", { skip: process.platform !== "linux" && "reads /proc" }, () => {
   before(async () => {
     server = await startHermeticServer({
@@ -153,10 +185,14 @@ describe("an idle server does no work", { skip: process.platform !== "linux" && 
         fixture = buildIdleFixture({ agentDir, chatHomes, work, sessions: 300, jobs: 60, jobChats: 20, repos: 2, worktrees: 6, bigSessions: 3, bigBytes: 200_000 });
       },
     });
+    const projects: string[] = [];
     for (const root of fixture.repos) {
       const r = await fetch(`${server.base}/api/projects`, { method: "POST", headers: { "x-sova-token": server.token, "content-type": "application/json" }, body: JSON.stringify({ root }) });
-      assert.ok(r.ok, `registering a fixture project: ${r.status} ${await r.text()}`);
+      const text = await r.text();
+      assert.ok(r.ok, `registering a fixture project: ${r.status} ${text}`);
+      projects.push((JSON.parse(text) as { project: { id: string } }).project.id);
     }
+    await adoptedBuild(fixture.repos[0]!, projects[0]!);
     // The start's own work and the projects' first passes, which no idle window may count.
     await sleep(2 * scaled(5 * 60_000) + 2000); // waits out the start: every first pass runs within the longest scaled period
   });

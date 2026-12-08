@@ -427,15 +427,19 @@ configureSessionFeed({
     feedChanged = changed;
     const tracked = trackSessionFiles();
     // Armed from the start, window or not (watchAlways below): its notes also reach the background passes
-    // (server/session-events.ts). The Git-input and queue-view checks push to windows only, so they run while one listens.
+    // (server/session-events.ts). The Git-input and queue-view checks push to windows only: they run with the periodic
+    // live check, while one listens.
     const listening = (): boolean => (sessionFeed()?.size ?? 0) > 0;
     const offWatch = watchFeedInputs(changed, {
-      checks: [() => listening() && checkReadinessInputs(), () => listening() && checkQueueViews()],
+      checks: [checkReadinessInputs, checkQueueViews],
       files: (path) => {
         tracked.note(path);
         noteSessionFile(path);
       },
       live: noteLiveChanged,
+      // The clock-driven re-reads (live check, re-sync) only while a window listens; with none, a live record or a
+      // session file written is still heard at once.
+      periodicWhile: listening,
       scope: liveWatchScope,
     });
     const offAttention = onAttentionNotified(changed);

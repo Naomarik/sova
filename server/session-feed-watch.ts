@@ -2,6 +2,7 @@ import { readdirSync, statSync, watch, type FSWatcher } from "node:fs";
 import { join } from "node:path";
 import { activityOf, failedWorkersOf, isOwnPid, readLiveRecords, workerCountsOf, workerErrorTimesOf } from "./live";
 import { onSessionsChanged } from "./list-generation";
+import { noteTimerWork } from "./idle-readout";
 import { extraSessionRoots, LIVE_DIR, SESSIONS_DIR } from "./paths";
 import { isWatchLimit, recentlyChanged, watchLimitLine } from "./session-watch-scope";
 
@@ -63,6 +64,10 @@ export interface FeedWatchOptions {
   };
   /** Told when the live records' signature moved (a team's members, a turn in a TUI), with `changed`. */
   live?: () => void;
+  /** Whether the periodic checks run now (default always): the live check every LIVE_CHECK_MS, its `checks`, and the
+      folder re-sync every RESYNC_MS. Off (no window listens), the watches stay and a live record written still
+      checks the records and the open chats' folders at once; only the clock-driven re-reads wait. */
+  periodicWhile?: () => boolean;
   /** Where the out-of-watches line goes, and the watch itself (tests). */
   log?: (line: string) => void;
   watch?: typeof watch;
@@ -109,6 +114,7 @@ export function watchFeedInputs(changed: () => void, opts: FeedWatchOptions = {}
 
   const isSession = (name: string | Buffer | null) => name === null || String(name).endsWith(".jsonl");
   const files = opts.files;
+  const periodicOn = (): boolean => !opts.periodicWhile || opts.periodicWhile();
   /** A session file event in `dir`: tell the tracker which file (or that it can't say). */
   const noteFile = (dir: string, name: string | Buffer | null): void => {
     files?.(name === null ? null : join(dir, String(name)));
@@ -207,6 +213,8 @@ export function watchFeedInputs(changed: () => void, opts: FeedWatchOptions = {}
     liveTimer = setTimeout(() => {
       liveTimer = null;
       checkLive();
+      // With no window the periodic check doesn't run: a chat opened or started in a folder not watched is watched now.
+      if (!periodicOn()) checkActive();
     }, 200);
     liveTimer.unref?.();
   };
@@ -338,6 +346,8 @@ export function watchFeedInputs(changed: () => void, opts: FeedWatchOptions = {}
   checkLive();
   const offGeneration = onSessionsChanged(changed);
   const periodic = (): void => {
+    if (!periodicOn()) return;
+    noteTimerWork("feed watch live check");
     checkLive();
     checkActive();
     for (const check of opts.checks ?? []) {
@@ -351,6 +361,8 @@ export function watchFeedInputs(changed: () => void, opts: FeedWatchOptions = {}
   const liveInterval = setInterval(periodic, opts.liveCheckMs ?? LIVE_CHECK_MS);
   liveInterval.unref?.();
   const resync = setInterval(() => {
+    if (!periodicOn()) return;
+    noteTimerWork("feed watch re-sync");
     asked.clear();
     sync();
   }, opts.resyncMs ?? RESYNC_MS);

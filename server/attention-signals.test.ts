@@ -629,6 +629,25 @@ describe("what sets a pass off: an event or a due time, never a clock (§app.dec
     assert.equal(h.provider.calls.length, 2);
   });
 
+  test("a pass whose budget left sessions is followed TICK_MS later, never sooner", async () => {
+    const t = fakeTimers();
+    const paths = Array.from({ length: sig.TICK_BUDGET + 1 }, () => file(finishedTurn()));
+    const h = harness({ row: async (p) => summary(p), timer: t.timer });
+    h.s.start(0);
+    t.fire();
+    await h.s.idle();
+    for (const p of paths) {
+      h.replyAt.set(p, NOW - 60_000);
+      h.s.noteFile(p);
+    }
+    t.fire();
+    await h.s.idle();
+    assert.equal(h.provider.calls.length, sig.TICK_BUDGET, "a pass's budget");
+    assert.equal(t.fire(), sig.TICK_MS, "the rest TICK_MS later");
+    await h.s.idle();
+    assert.equal(h.provider.calls.length, sig.TICK_BUDGET + 1, "then the rest");
+  });
+
   test("a failed decision is asked again by one timer at RETRY_MS, never by a scan", async () => {
     const t = fakeTimers();
     const path = file(finishedTurn());

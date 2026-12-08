@@ -431,6 +431,8 @@ export class AttentionSignals {
   private stallsDue = false;
   /** Something came while a pass ran: another follows it. */
   private again = false;
+  /** The last whole-list pass's budget left sessions it didn't get to. */
+  private leftover = false;
   private passTimer: (() => void) | null = null;
   /** The pass a timer started last (idle). */
   private running: Promise<void> = Promise.resolve();
@@ -559,28 +561,38 @@ export class AttentionSignals {
       this.wholeDue = this.stallsDue = false;
       return;
     }
+    let left: boolean;
     if (this.wholeDue) {
       this.wholeDue = false;
       this.stallsDue = false;
       this.queued.clear();
       this.given.clear();
+      this.leftover = false;
       await this.tick();
+      left = this.leftover;
+      // What the budget left of the whole list: the whole list again at the next pass.
+      if (left) this.wholeDue = true;
     } else {
       this.ticking = true;
       try {
-        await this.namedPass();
+        left = await this.namedPass();
       } finally {
         this.ticking = false;
       }
     }
-    if (this.again || this.wholeDue) {
+    // Scheduled once no pass runs: a budget that left work waits TICK_MS (the rate the ticker had), anything that came
+    // meanwhile a moment.
+    if (left) {
+      this.again = false;
+      this.schedule(TICK_MS);
+    } else if (this.again || this.wholeDue) {
       this.again = false;
       this.schedule(PASS_DELAY_MS);
     }
   }
 
-  /** The sessions named since the last pass, within the budget; what is left waits for a pass TICK_MS later. */
-  private async namedPass(): Promise<void> {
+  /** The sessions named since the last pass, within the budget. True: the budget left some, queued again. */
+  private async namedPass(): Promise<boolean> {
     noteTimerWork("attention signals tick");
     const rowOf = async (path: string): Promise<SessionSummary | undefined> => {
       const given = this.given.get(path);
@@ -592,7 +604,7 @@ export class AttentionSignals {
       await this.scanStalls(rowOf);
     }
     // No provider: what came waits for the next event or settings write (counted stalls above need none).
-    if (!this.d.provider() || !this.queued.size) return;
+    if (!this.d.provider() || !this.queued.size) return false;
     const paths = [...this.queued];
     this.queued.clear();
     let budget = TICK_BUDGET;
@@ -600,13 +612,13 @@ export class AttentionSignals {
       const path = paths[i]!;
       if (budget <= 0) {
         for (const p of paths.slice(i)) this.queued.add(p);
-        this.schedule(TICK_MS);
-        return;
+        return true;
       }
       const s = await rowOf(path).catch(() => undefined);
       this.given.delete(path);
       if (s && (await this.classifySession(s, false))) budget--;
     }
+    return false;
   }
 
   /** A hosted chat's turn settled: classify it shortly. */
@@ -644,11 +656,8 @@ export class AttentionSignals {
         if (await this.classifySession(s, false)) budget--;
       }
       this.prune(list);
-      // The budget ran out: the rest at the next whole pass, as the ticker did.
-      if (left && this.started) {
-        this.wholeDue = true;
-        this.again = true;
-      }
+      // The budget ran out: the rest at the next whole pass, TICK_MS later, as the ticker did.
+      if (left) this.leftover = true;
       return TICK_BUDGET - budget;
     } finally {
       this.ticking = false;

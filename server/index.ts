@@ -524,11 +524,16 @@ onDecisionSettingsWritten(() => {
 });
 // A decision provider becoming available or changing (a key, a sign-in, a login, the provider settings, written by any
 // process) restarts what waited on one: no poll, the providers' files are watched (server/decide-availability.ts).
-const stopProviderWatch = watchDecisionProviders({ agentDir: agentRoot(), stateRoot: stateRoot() }, () => {
-  decisionRuntime().chain.resetBreakers();
-  attentionSignals.providersChanged();
-  messageLabeller.providersChanged();
-});
+// A token refresh that leaves the usable providers as they were restarts nothing, unless one is held out by a failure.
+const stopProviderWatch = watchDecisionProviders(
+  { agentDir: agentRoot(), stateRoot: stateRoot() },
+  () => {
+    decisionRuntime().chain.resetBreakers();
+    attentionSignals.providersChanged();
+    messageLabeller.providersChanged();
+  },
+  { held: () => decisionRuntime().chain.status().providers.some((p) => p.state === "skipped") },
+);
 onAgentSettled((path) => attentionSignals.turnSettled(path));
 onTagsChanged(() => nudgeMarks());
 // Merge readiness (§chat.worktrees/readiness) is git and the file; its one follow-up check per

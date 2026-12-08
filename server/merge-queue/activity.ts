@@ -110,7 +110,7 @@ const verdictWords: Record<string, string> = {
   cancelled: "was cancelled",
 };
 
-const ANSWER_WORDS: Record<string, string> = { accept: "Accept", "land-anyway": "Land Anyway", "try-again": "Try Again", land: "Land", remove: "Remove from Queue", allow: "Allow", "send-back": "Send Back", "ask-thread": "Ask the Merge Thread", message: "a message to its chat" };
+const ANSWER_WORDS: Record<string, string> = { accept: "Accept", "land-anyway": "Land Anyway", "try-again": "Try Again", land: "Land", remove: "Remove from Queue", allow: "Allow", "send-back": "Send Back", "ask-thread": "Ask the Merge Thread", "check-again": "Check Again", message: "a message to its chat" };
 
 /** The user's answer to a decision, kept with the question it answered. */
 export function decisionAnsweredEvent(e: MergeEntry, d: NonNullable<MergeEntry["decision"]>, how: MergeDecisionAction | "message"): MergeEventInput {

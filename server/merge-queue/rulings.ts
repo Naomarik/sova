@@ -25,10 +25,13 @@ export function resolveVerdict(v: unknown): ResolveVerdict | null {
  * - `chat-fixes`: the branch's chat fixes it; `text` is the diagnosis, sent with the request.
  * - `try-again`: put it back in line (a failure that wasn't the branch's, or after a machine pause); after a chat's
  *   "Can't", `text` is the other approach, sent to the chat as a new request (once).
+ * - `check-again`: after a chat's "Can't" that nothing on the branch needs fixing (a flaky test, a failure the target
+ *   has too), the thread agrees: back in line as it is, at the newest commit the Land covers; `text` is why. The run
+ *   counts one try, and failing the same way again stops it.
  * - `needs-user`: the user decides; `text` is the question, `choices` its options.
  * - `checked` / `beyond`: a fix (by its request id) changes only what was asked / changes more (`text` says what).
  */
-export const RULINGS = ["chat-fixes", "try-again", "needs-user", "checked", "beyond"] as const;
+export const RULINGS = ["chat-fixes", "try-again", "check-again", "needs-user", "checked", "beyond"] as const;
 export type Ruling = (typeof RULINGS)[number];
 export const isRuling = (v: unknown): v is Ruling => (RULINGS as readonly unknown[]).includes(v);
 

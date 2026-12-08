@@ -21,6 +21,7 @@ import {
   type MergeRequestKind,
   type MergeStanding,
   MERGE_TRIES,
+  checkAgainOffered,
   type MergeDecision,
   type MergeEntry,
   type MergeNote,
@@ -2325,7 +2326,7 @@ export class ProjectQueue {
    * `checked` / `beyond` rule on a chat's fix (the standing approval's, by its request).
    */
   async rule(entryId: string, r: { ruling: string; text?: string; choices?: string[]; request?: string; note?: string }): Promise<MergeEntry> {
-    if (!isRuling(r.ruling)) throw new MergeFailure("invalid-request", 'ruling is "chat-fixes", "try-again", "needs-user", "checked" or "beyond"');
+    if (!isRuling(r.ruling)) throw new MergeFailure("invalid-request", 'ruling is "chat-fixes", "try-again", "check-again", "needs-user", "checked" or "beyond"');
     const ruling: Ruling = r.ruling;
     if (ruling === "checked" || ruling === "beyond") {
       if (!r.request) throw new MergeFailure("invalid-request", "name the fix's request (rq_…) the ruling checks");
@@ -2406,6 +2407,13 @@ export class ProjectQueue {
           } else throw new MergeFailure("invalid-request", `${e.branch} is ${e.state}: nothing to try again`);
           break;
         }
+        case "check-again": {
+          // The chat answered Can't because nothing on the branch needs fixing, and the thread agrees (§app.merge-queue/back-in-line).
+          if (!(e.state === "with-chat" && e.ruling?.cant)) throw new MergeFailure("invalid-request", `check-again answers a chat's Can't that nothing on the branch needs fixing; ${e.branch} is ${e.state} with no Can't waiting for you`);
+          if (!text) throw new MergeFailure("invalid-request", "say why nothing on the branch needs fixing (text): a flaky test, a failure the target has too");
+          await this.checkAgain(e, "thread", text);
+          break;
+        }
         case "needs-user": {
           if (!text) throw new MergeFailure("invalid-request", "give the question for the user (text) and its choices");
           if (e.state === "unattributed" && e.ruling?.unattributed) {
@@ -2448,6 +2456,47 @@ export class ProjectQueue {
   private raiseUnattributed(e: Entry, run: string, question?: string): void {
     if (e.ruling) delete e.ruling.unattributed;
     this.raiseDecision(e, { kind: "unattributed", question: question || `Can't tell whose failure: ${e.reason}. Land it anyway, try again, or remove it from the queue?`, choices: [], raisedBy: question ? "merge-thread" : "queue", actions: ["land-anyway", "try-again"], run }, "unattributed", e.reason);
+  }
+
+  /**
+   * Nothing to fix (§app.merge-queue/back-in-line): the merge thread's check-again or the user's Check Again after the
+   * chat's Can't. Back in line as it is, at the newest commit its Land covers, every check from the start. No try is
+   * counted now: the run it starts counts one when it fails, and the failure fingerprints are kept, so failing the same
+   * way again stops it (same-twice). The Can't's request stays answered; nothing new goes to the chat. Inside serial.
+   */
+  private async checkAgain(e: Entry, by: "thread" | "user", why?: string): Promise<void> {
+    this.clearRulingTimer(e.id);
+    const covered = await this.coveredFix(e);
+    if (covered.commit !== e.commit) {
+      // A checked fix the pin never moved to: the run checks that fix, never the older commit.
+      e.commit = covered.commit;
+      e.approval.commit = covered.commit;
+      if (covered.drafts) e.approval.drafts = covered.drafts;
+      // The Land carries it: listed with the fixes that land with the user's Land, as a requeued checked fix is.
+      if (covered.request && !e.approval.fixes?.some((f) => f.request === covered.request))
+        e.approval.fixes = [...(e.approval.fixes ?? []), { request: covered.request, commit: covered.commit, ...(covered.drafts ? { drafts: covered.drafts.hash } : {}), checkedAt: covered.at ?? this.iso() }];
+      delete e.conflict;
+      delete e.conflictFiles;
+      e.notes = e.notes.filter((n) => n.kind !== "resolved");
+    } else if (e.conflict?.commit && (await this.git(["cat-file", "-e", `${e.conflict.commit}^{commit}`], this.root)).code !== 0) {
+      // Its resolution's pin is gone from git: the next run judges the conflict afresh.
+      delete e.conflict;
+      e.notes = e.notes.filter((n) => n.kind !== "resolved");
+    }
+    delete e.ruling;
+    delete e.standing;
+    delete e.reason;
+    delete e.sentBackFor;
+    delete e.sentBackDrafts;
+    delete e.fix;
+    delete e.pausedFrom;
+    const n = (e.tries?.used ?? 0) + 1;
+    const of = e.tries?.max ?? MERGE_TRIES;
+    this.record({ kind: "note", note: "check-again", by: by === "user" ? "user" : "thread", entry: e.id, branch: e.branch, why: `${by === "user" ? "You" : "The merge thread"} put it back in line as it is at ${e.commit.slice(0, 7)}: nothing on the branch to fix${why ? ` (${why.split("\n")[0]!.slice(0, 200)})` : ""}. Checking again · try ${Math.min(n, of)} of ${of}.` });
+    this.toFront(e);
+    e.updatedAt = this.iso();
+    this.save();
+    this.kickSoon();
   }
 
   /** The thread's try-again on an entry back with its chat: in line again at its commit (its try already counted). */
@@ -2857,7 +2906,8 @@ export class ProjectQueue {
       question: `${e.branch}'s chat can't fix it: ${why}. This can't be settled without you: how should it go?`,
       choices: [],
       raisedBy: "chat",
-      actions: [],
+      // Check Again: nothing on the branch to fix, back in line as it is (§app.merge-queue/needs-user).
+      actions: ["check-again"],
       cantSettle: true,
       heldNote: { request: newId("rq"), text: `The user's answer to what you couldn't do (request ${request}): it comes with this note. Do it their way, then answer this request Fixed (or Can't).` },
     });
@@ -2915,6 +2965,12 @@ export class ProjectQueue {
         this.toFront(e);
         this.save();
         this.kickSoon();
+        return e;
+      }
+      if (answer === "check-again") {
+        if (!checkAgainOffered(e)) throw new MergeFailure("invalid-request", `Check Again answers a chat's Can't while your Land stands; ${e.branch} is ${e.state}`);
+        this.answerDecision(e, "check-again");
+        await this.checkAgain(e, "user");
         return e;
       }
       if (answer === "land") return this.answerLand(e);

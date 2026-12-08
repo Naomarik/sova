@@ -117,7 +117,7 @@ export const VERB_PARAMS: readonly VerbParam[] = [
     type: "string",
     mergeOnly: true,
     tool: { name: "answer", description: "merge.respond (the branch's chat, answering a merge queue request by its id): fixed | needs-you | cant." },
-    cli: { flag: "answer", description: "merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread; merge.respond: fixed | needs-you | cant" },
+    cli: { flag: "answer", description: "merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread | check-again; merge.respond: fixed | needs-you | cant" },
   },
   { wire: "request", type: "string", mergeOnly: true, tool: { name: "request", description: "merge.respond / merge.rule: a merge queue request, by its id (rq_…, in the merge queue's note)." }, cli: { flag: "request", description: "A merge queue request id" } },
   { wire: "drafts", type: "boolean", mergeOnly: true, tool: { name: "drafts", description: "merge.respond with fixed: you changed the branch's spec drafts (that needs no commit)." }, cli: { flag: "drafts", description: "merge.respond: the fix changed spec drafts" } },
@@ -128,9 +128,9 @@ export const VERB_PARAMS: readonly VerbParam[] = [
     tool: {
       name: "ruling",
       description:
-        "merge.rule (the merge thread's): chat-fixes (text: your diagnosis, sent to the branch's chat) | try-again (back in line; after a chat's Can't, text: the other approach, once) | needs-user (text: the question, choices: its options; only for what is the user's) | checked | beyond (a chat's fix, by its request: only what was asked, or text: what more it changes).",
+        "merge.rule (the merge thread's): chat-fixes (text: your diagnosis, sent to the branch's chat) | try-again (back in line; after a chat's Can't, text: the other approach, once) | check-again (after a chat's Can't that nothing on the branch needs fixing, text: why you agree: back in line as it is, counting one try) | needs-user (text: the question, choices: its options; only for what is the user's) | checked | beyond (a chat's fix, by its request: only what was asked, or text: what more it changes).",
     },
-    cli: { flag: "ruling", description: "merge.rule: chat-fixes | try-again | needs-user | checked | beyond" },
+    cli: { flag: "ruling", description: "merge.rule: chat-fixes | try-again | check-again | needs-user | checked | beyond" },
   },
   { wire: "choices", type: "list", mergeOnly: true, tool: { name: "choices", description: "merge.rule / merge.resolve with needs-user, merge.respond with needs-you: the options for the user, short, at most 4 (each fills the chat's message box when picked)." }, cli: { flag: "choices", description: "Choices, comma-separated" } },
   { wire: "command", type: "string", mergeOnly: true, cli: { flag: "command", description: "merge.setup: the project's one test command" } },

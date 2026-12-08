@@ -7,6 +7,7 @@ import { ensureRendered, transcriptRoot } from "../lib/jump";
 import { leaveReviewJump } from "../lib/review-jump";
 import { outsideCardRowId } from "../lib/transcript-placement";
 import { HELD_NOTE_LINE, STANDING_LINE, standingWords } from "../lib/merge-standing";
+import { checkAgainTitle } from "../lib/merge-answers";
 import { CardContext } from "../lib/card-controls";
 import { pickDecision } from "../lib/merge-decision-pick";
 import { paneScopedId, usePaneScope } from "../lib/pane-scope";
@@ -136,7 +137,7 @@ function Body(props: { data: QueueCard; readOnly?: boolean }) {
         setError(no);
         announce(no);
       } else {
-        const done = cardActionDone(a, d().branch);
+        const done = cardActionDone(a, d().branch, d().tries);
         toast(done);
         announce(done);
         // Ask the Merge Thread: open its chat, where the queue's own view records it.
@@ -422,6 +423,7 @@ function Body(props: { data: QueueCard; readOnly?: boolean }) {
                 type="button"
                 class={`button button-sm${a === "accept" || a === "land-anyway" || a === "land" ? " button-primary" : ""}`}
                 aria-label={`${cardActionLabel(a)} ${d().branch}`}
+                title={a === "check-again" ? checkAgainTitle(d().branch) : undefined}
                 disabled={!!busy()}
                 aria-busy={busy() === a ? "true" : undefined}
                 onClick={() => void act(a)}

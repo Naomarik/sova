@@ -16,6 +16,7 @@ Sova's message names the request, what it asked, and what the chat changed: a co
 ## Can't
 The chat says it can't do what was asked, and why. It is yours first:
 - you see another way: `merge.rule {entry, ruling: "try-again", text}`, `text` the other approach for the chat (for a conflict you may instead resolve it yourself with `merge.resolve`). One other approach only;
+- the chat says nothing on the branch needs fixing (a flaky test, a failure the target has too), and the logs agree (`merge.logs`: the failure isn't in what the branch changed; it passes on a rerun or fails on the target alone too): `merge.rule {entry, ruling: "check-again", text}`, `text` why nothing needs fixing. Sova puts it back in line as it is, at the newest commit the user's Land covers, and runs every check again. Its run counts one of the 3 tries and failing the same way again stops it, so rule it only when you agree; when the failure is the branch's after all, rule `chat-fixes` with your diagnosis instead;
 - no other way, or it comes back Can't again: `merge.rule {entry, ruling: "needs-user", text, choices}`: it reaches the user as "can't be settled without you".
 
 ## Needs you

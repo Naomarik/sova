@@ -126,6 +126,37 @@ describe("watchFeedInputs", () => {
     }
   });
 
+  test("with no window (periodicWhile false) no clock reads the records; a record written still does, and `live` hears a move", async () => {
+    const f = fixture();
+    let sig = "alive";
+    let reads = 0;
+    let lives = 0;
+    let listening = false;
+    const stop = watchFeedInputs(() => {}, {
+      sessionsDir: f.sessionsDir,
+      liveDir: f.liveDir,
+      roots: () => [],
+      liveSignature: () => (reads++, sig),
+      liveCheckMs: 50,
+      live: () => void lives++,
+      periodicWhile: () => listening,
+    });
+    try {
+      const first = reads;
+      // Several periods pass (50 ms each): the event that would set a read off is the clock alone.
+      await sleep(300);
+      assert.equal(reads, first, "no read on the clock");
+      sig = "busy";
+      writeFileSync(join(f.liveDir, "1.json"), "{}");
+      assert.ok(await until(() => lives === 1), "a record written is read, and its move heard");
+      listening = true;
+      const now = reads;
+      assert.ok(await until(() => reads > now + 1), "a window listening: the periodic check runs again");
+    } finally {
+      stop();
+    }
+  });
+
   test("an in-process store write (the list generation) is a change; nothing after stop", async () => {
     const f = fixture();
     let n = 0;

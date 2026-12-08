@@ -37,6 +37,7 @@ import { registerPairRoutes } from "./topic-pairs";
 import { setFileCopyGuards } from "./project-files-tool";
 import { registerProjectRoutes } from "./projects/routes";
 import { registerProjectServiceRoutes } from "./project-services/routes";
+import { readOnlyRequest } from "./read-only-requests";
 import { registerMergeCardRoutes } from "./merge-queue/routes";
 import { registerFolderReadRoutes } from "./folder-read";
 import { registerServicesViewRoutes } from "./project-services/view-routes";
@@ -262,6 +263,7 @@ let built = false;
 
 /** Build the app and register its routes; starts nothing. Once per process: the routes register
     process-wide hooks (session archive, links source, Claude accounts). */
+
 export function buildApp(deps: AppDeps) {
   if (built) throw new Error("buildApp: the app is built once per process");
   built = true;
@@ -329,8 +331,9 @@ export function buildApp(deps: AppDeps) {
 
   // A request that may change something starts the next session listing afresh, before it runs and
   // again once it answered, so its caller's next listing shows the change (§app.session-list/listing-reuse).
+  // A POST that only reads (readOnlyRequest: a page's status polls, its time report) doesn't.
   app.use("*", async (c, next) => {
-    const writes = c.req.method !== "GET" && c.req.method !== "HEAD";
+    const writes = c.req.method !== "GET" && c.req.method !== "HEAD" && !readOnlyRequest(c.req.method, c.req.path);
     if (writes) sessionsChanged();
     try {
       await next();

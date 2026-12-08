@@ -68,25 +68,23 @@ const KNOWN: Known[] = [
   { match: /^fs\.sampledCallers\..*server\/tours\//, branch: "(kept: §app.tours/storage periodic sweep, stats recorded owner files only)", why: "the 60 s deleted-chat sweep's own reads: its state folders' times and each recorded owner file's stat; bounded per pass below" },
   { match: /^calls\.tour sweep pass( |$)/, branch: "(kept: the tour sweep's pass count, what its file calls are bounded by)", why: "counts every pass, cheap or not" },
   { match: /^fs\.sampledCallers\..*server\/wake-keeper\.ts/, branch: "feat/idle-session-list", why: "a10: the wake keeper's 10 s sweep stats every chat home's wakes folder" },
-  // a2–a4, a10: the session list and the feed.
-  { match: /^(list\.|changes\.|feed\.|calls\.list build( |$))/, branch: "feat/idle-session-list", why: "list builds, store bumps and feed diffs (feed safety net, keep expiry, unwatched builds of the 10 s ticks)" },
-  { match: /^reads\.ws frame\./, branch: "feat/idle-session-list", why: "the feed's rows frames that follow its diffs" },
-  { match: /^reads\.session summaries save\./, branch: "feat/idle-session-list", why: "the saved list rewritten whole when marked changed" },
-  { match: /^timers\.(attention signals tick|message labels tick)$/, branch: "feat/idle-session-list", why: "a3: 10 s ticks over the whole list" },
-  { match: /^spawns\.byCaller\.server\/project-root\.ts:/, branch: "feat/idle-session-list", why: "project rows read Git's root on each list build" },
+  // a10: small timers (still open on this branch).
   { match: /^spawns\.byCaller\.server\/networks\/probe\.ts:/, branch: "feat/idle-session-list", why: "a10: the network probe's `ip` every few seconds" },
   { match: /^reads\.live records\./, branch: "feat/idle-session-list", why: "a10: each terminal chat's 3 s heartbeat makes the next live listing re-read its record" },
-  { match: /^spawns\.byCaller\..*(server\/decide-llm\.ts|server\/claude-status\.ts):/, branch: "feat/idle-session-list", why: "a3: the decision features' model calls (the stand-in `claude`) and their retries, set off by the 10 s ticks" },
-  // Kept only under the detached chat driver (the hermetic server's default, which this test uses; macOS, no user
-  // manager): it has no unit events, so the supervisor polls /proc every 2 s while a chat runs (the adopted build's
-  // chat below), with no child process. Under systemd (a9) the watch makes no pass.
-  { match: /^timers\.chat supervisor watch$/, branch: "(kept: detached chat driver, no unit events; a9 covers systemd only)", why: "the 2 s /proc poll of detached chats, no child process" },
   // a5 (coding sessions: build-merged's 30 s re-read of each build, adopted builds' whole transcripts re-read for their
   // worktree) is fixed on its branch; an adopted build below (adoptedBuild) exercises it.
   // a8: Git.
   // Kept by design (q1): the feed's once-a-minute safety check while a window is open. It stays; what it may set
   // off (a list build, a bump, a diff) is the session list's entries above, and goes when they do.
   { match: /^timers\.feed safety net$/, branch: "(kept: the window's once-a-minute safety check)", why: "asserted below: fires with a client, never without" },
+  { match: /^(list\.(builds|rowsKept|tracked\.(builds|full|statSweeps|joined))|feed\.diffs|reads\.ws frame\.(count|bytes)|calls\.list build( server\/sessions-index\.ts:\d+ < server\/sessions-index\.ts:\d+.*)?)$/, branch: "(kept: what the safety check sets off: a build keeping every row, its comparison, its rows_check frame)", why: "with a client only (asserted); list.rowsBuilt and any bump stay unexplained" },
+  // a10: the feed watch stays armed with no window (§app.decisions/attention-signals' events): a live record written
+  // (each chat's heartbeat, every 3 s) reads every record again to tell a move from a heartbeat; a per-record memo in
+  // live.ts (re-read only the record whose file changed) removes it.
+  { match: /^list\.liveListings$/, branch: "feat/idle-session-list", why: "a10: heartbeats re-read every live record (live.ts memo per record)" },
+  // Kept while a window listens (§app.decisions/push): the feed watch's 5 s live check and its 60 s folder re-sync.
+  // Asserted below: never without a client (the watch stays armed, its clock doesn't run).
+  { match: /^timers\.feed watch (live check|re-sync)$/, branch: "(kept while a window listens: the feed watch's live check and re-sync)", why: "asserted below: never without a client" },
   // Summaries of the per-caller rows above: covered while any caller is.
   { match: /^spawns\.(total|byProgram\.|byCommand\.)/, branch: "(each spawns.byCaller entry above)", why: "totals of the callers" },
 ];
@@ -406,6 +404,9 @@ describe("an idle server does no work", { skip: process.platform !== "linux" && 
   test("with no client, nothing moves that no known entry names", async () => {
     const w = await window();
     assert.equal(w.counters["timers.feed safety net"] ?? 0, 0, "no window, no safety check");
+    assert.equal((w.counters["timers.feed watch live check"] ?? 0) + (w.counters["timers.feed watch re-sync"] ?? 0), 0, "no window, no watch clock");
+    assert.equal(w.counters["feed.diffs"] ?? 0, 0, "no window, no comparison");
+    assert.equal(w.counters["list.builds"] ?? 0, 0, "no window, no list build");
     judge("no client", w, false);
   });
 
@@ -419,6 +420,7 @@ describe("an idle server does no work", { skip: process.platform !== "linux" && 
       // The control for this window: the client's safety check ran (more than once a window at this scale), so the
       // window really had a client and outlasted a scaled minute.
       assert.ok((w.counters["timers.feed safety net"] ?? 0) >= 1, "the feed's safety check ran in the window");
+      assert.equal(w.counters["list.rowsBuilt"] ?? 0, 0, "the safety check's builds keep every row");
       judge("one feed client", w, true);
     } finally {
       ws.close();

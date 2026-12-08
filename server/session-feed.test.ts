@@ -167,6 +167,26 @@ describe("change-driven comparisons (§app.decisions/push)", () => {
     assert.equal(stopped, true, "the watch stops with the last listener");
   });
 
+  test("a feed told to watch always arms its watch with no listener, keeps it past the last one, and lists nothing for a change heard with none", async () => {
+    let listed = 0;
+    let watches = 0;
+    let stops = 0;
+    let changed: () => void = () => {};
+    const feed = new SessionFeed({ list: async () => (listed++, [row("a")]), debounceMs: 0, minGapMs: 0, watch: (fn) => ((changed = fn), watches++, () => void stops++) });
+    feed.watchAlways();
+    assert.equal(watches, 1, "armed with no listener");
+    changed();
+    await feed.idle();
+    assert.equal(listed, 0, "heard with no listener: nothing compared");
+    const off = feed.add(() => {});
+    await feed.idle();
+    assert.equal(watches, 1, "a listener reuses the armed watch");
+    off();
+    assert.equal(stops, 0, "kept past the last listener");
+    feed.dispose();
+    assert.equal(stops, 1, "disposed: stopped");
+  });
+
   test("a watched change compares; a burst is one comparison, at most one per min gap", async () => {
     let listed = 0;
     let changed: () => void = () => {};

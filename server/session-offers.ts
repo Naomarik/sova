@@ -33,7 +33,7 @@ import {
   snapshotOf,
   TITLE_COMMIT_LEN,
 } from "../shared/session-offers";
-import { sessionsChanged } from "./list-generation";
+import { sessionIdsChanged } from "./list-generation";
 import { recordActed } from "./message-labels";
 import { projectRootOf } from "./project-root";
 import { runFingerprint, runsApproved } from "./session-offers-trust";
@@ -284,7 +284,8 @@ function saveRecord(rec: SessionRecord): void {
   records.set(rec.sessionId, { dir: offersDir(), rec, gen: homeGeneration(rec.sessionId) });
   noteHomeFileWritten(rec.sessionId, "offers");
   openIndex.put(rec.sessionId, openEntryOf(rec), homeOf(rec.sessionId));
-  sessionsChanged();
+  // Only this chat's row reads its offers (an open card asks the user).
+  sessionIdsChanged([rec.sessionId]);
 }
 
 /** Tests: forget what was read. */

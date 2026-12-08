@@ -236,6 +236,8 @@ export class SessionFeed {
   private unwatch: (() => void) | null = null;
   /** When the last re-diff started (the min gap counts from it). */
   private lastStart = 0;
+  /** The watch stays armed with no listener (watchAlways): it starts with the server, not with a first window. */
+  private always = false;
   /** Set while the feed itself announces a change, so its own announcement is no new change. */
   private announcing = false;
   /** Re-diffs run (tests, measurement). */
@@ -279,16 +281,12 @@ export class SessionFeed {
       this.timer = setInterval(() => {
         this.checkDue = true;
         noteTimerWork("feed safety net");
-        // The safety net is for a change no source tells of: no list or row is kept past it.
-        listInputsMoved();
+        // The safety net is for a change no source tells of: no kept list stands past it (nudge), and its build stats
+        // what a row reads from outside (session files, row stores), building again only the rows those moved.
         this.nudge(0);
       }, this.opts.intervalMs ?? SAFETY_NET_MS);
       this.timer.unref?.();
-      try {
-        this.unwatch = this.opts.watch?.(() => this.nudge()) ?? null;
-      } catch (err) {
-        console.warn("[session-feed] watch failed:", err instanceof Error ? err.message : String(err));
-      }
+      this.arm();
     }
     const held: SessionFeedMessage[] = [];
     this.held.add(held);
@@ -478,12 +476,38 @@ export class SessionFeed {
     return this.checking ? this.checking.then(() => this.chain) : this.chain;
   }
 
+  /**
+   * Arms the watch now and keeps it armed when the last listener leaves (the server, at its start): what it hears
+   * still drops a kept list and keeps rows (sessions-index's tracker), and the background passes that read sessions
+   * hear it (server/session-events.ts), so nothing needs to scan the list on a clock with no window open. With no
+   * listener nothing is compared: a change is only heard.
+   */
+  watchAlways(): void {
+    this.always = true;
+    this.arm();
+  }
+
+  private arm(): void {
+    if (this.unwatch) return;
+    try {
+      this.unwatch = this.opts.watch?.(() => this.nudge()) ?? null;
+    } catch (err) {
+      console.warn("[session-feed] watch failed:", err instanceof Error ? err.message : String(err));
+    }
+  }
+
+  /** Stops everything, the watch an always-armed feed keeps included (a feed configured again replaces it). */
+  dispose(): void {
+    this.always = false;
+    this.stop();
+  }
+
   stop(): void {
     if (this.timer) clearInterval(this.timer);
     if (this.pending) clearTimeout(this.pending);
     this.timer = this.pending = null;
-    const unwatch = this.unwatch;
-    this.unwatch = null;
+    const unwatch = this.always ? null : this.unwatch;
+    if (!this.always) this.unwatch = null;
     try {
       unwatch?.();
     } catch {
@@ -638,7 +662,7 @@ let shared: SessionFeed | null = null;
 
 /** The server's one feed; `list` is bound once at startup (index.ts), so this module imports no store. */
 export function configureSessionFeed(opts: SessionFeedOptions): SessionFeed {
-  shared?.stop();
+  shared?.dispose();
   shared = new SessionFeed(opts);
   return shared;
 }

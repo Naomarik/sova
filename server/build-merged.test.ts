@@ -10,7 +10,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { buildMerged, buildMergedStats, noteBuildMerged, resetBuildMerged, setBuildReader, setBuildStamper, sweepBuildRefs, BUILD_TTL_MS } from "./build-merged";
 import { seedBuildEffectsForTest, type BuildRow } from "./build-loadout";
-import { rowChangeSeq, rowChangedSince } from "./list-generation";
+import { rowChangeSeq, rowChangedSince, rowsFollowed, runRowSweeps } from "./list-generation";
 import { refReadingStats } from "./project-worktrees";
 
 const tree = { path: "/w/proj-x", branch: "sova/x", base: "abc", target: "main" };
@@ -117,13 +117,16 @@ test("only an answer that changes what the list shows tells the build's row", as
   assert.equal(rowChangedSince(path, seq), false, "a note of what it shows already tells nothing");
   noteBuildMerged("s-row", false, 5);
   assert.equal(rowChangedSince(path, seq), true, "a note that changes it does");
-  // Merged outside Sova with no listing: the sweep alone sees the move and tells the row.
+  // Merged outside Sova with no listing in between: the next listing's start (runRowSweeps, what a listing that keeps
+  // rows runs first) sees the target's ref move and tells the row, so that listing builds it again. Removing
+  // build-merged's followRows("coding", …) leaves the sweep unregistered and fails this.
+  assert.equal(rowsFollowed("coding"), true, "coding rows are told by event");
   seq = rowChangeSeq();
   merged = true;
   stamp = "d";
-  sweepBuildRefs(6);
+  runRowSweeps();
   for (let i = 0; i < 50 && !rowChangedSince(path, seq); i++) await tick();
-  assert.equal(rowChangedSince(path, seq), true, "the sweep's reading tells the row");
+  assert.equal(rowChangedSince(path, seq), true, "the listing's sweep reads the moved refs and tells the row");
 });
 
 test("a sweep re-stamps every located build with no listing, and reads only a moved one", async () => {

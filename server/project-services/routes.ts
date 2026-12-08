@@ -10,6 +10,8 @@ import { attentionChanged } from "../attention-memo";
 import { Deployer } from "./deploy";
 import { SLICE } from "./drivers";
 import { ProjectEngine } from "./engine";
+import { sessionsChanged } from "../list-generation";
+import { READ_ONLY_VERBS } from "../read-only-requests";
 import { RESTART_PRUNES_SYSTEMD, sliceUnitWatch } from "./unit-watch";
 
 /**
@@ -67,6 +69,8 @@ export function registerProjectServiceRoutes(app: Hono<any>): void {
     // The merge queue's acts too: only the page takes them (§app.access/your-click), whatever the request says of itself.
     const notPage = (verb === "apply" || pageOnlyMergeVerb(verb)) && (await notPageNorProven(c, raw));
     const r = await projectEngine().run(verb, body, { kind: "operator", ...(fromChat ? { fromChat: true as const } : {}), ...(fromCard ? { fromCard: true as const } : {}), ...(notPage ? { notPage: true } : {}) });
+    // A read that changed something after all (its own word): the next listing is built afresh, as for any write.
+    if (READ_ONLY_VERBS.has(verb) && (r as { changed?: unknown }).changed === true) sessionsChanged();
     return c.json(r, httpStatusOf(r) as 200);
   });
 }

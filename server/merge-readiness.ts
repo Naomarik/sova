@@ -1574,6 +1574,17 @@ export function restoreReadiness(path: string, saved: SavedReadiness): void {
   if (!cache.has(path)) restored.set(path, saved);
 }
 
+/** What the saved copy keeps of one cached reading (savedReadinessOf's answer for it). */
+function savedOf(c: { scan?: { found: boolean; size: number } | null; facts?: SavedReadiness["facts"] | null; file: string }): SavedReadiness | undefined {
+  if (!c.scan?.found || !c.facts || c.file === "missing") return undefined;
+  return { file: c.file, size: c.scan.size, facts: c.facts };
+}
+
+function sameSaved(a: SavedReadiness | undefined, b: SavedReadiness | undefined): boolean {
+  if (!a || !b) return a === b;
+  return a.file === b.file && a.size === b.size && (a.facts === b.facts || JSON.stringify(a.facts) === JSON.stringify(b.facts));
+}
+
 /** Told when a file's reading of the marker's facts is stored (the saved copy has something new to keep). */
 export const readingsStored: { notify: () => void } = { notify: () => {} };
 
@@ -1742,7 +1753,9 @@ async function refresh(input: RefreshInput): Promise<void> {
   if (!current()) return;
   const heard = replyHeads ? { replyHeads } : {};
   cache.set(s.path, { scan, facts, ...(value ? { value } : {}), ...(branches ? { branches } : {}), key: input.key, file: input.file, at: deps.now(), row: s, longDirty, ...(stamps ? { stamps } : {}), ...(watch ? { watch } : {}), ...(push !== undefined ? { push } : {}), ...heard });
-  if (scan?.found && facts && (!prev || prev.file !== input.file)) readingsStored.notify();
+  // The saved copy keeps the reading of a file that holds the marker: told only when what it keeps of it moved (a
+  // first read that took its seed from that copy, or found the same facts again, leaves it as it was).
+  if (scan?.found && facts && (!prev || prev.file !== input.file) && !sameSaved(prev ? savedOf(prev) : kept, savedReadinessOf(s.path))) readingsStored.notify();
   if (value) await nudgeSpecs(s, value);
   if (facts && value && (await checkFollowUps(s, facts, value).catch(() => false))) {
     if (!current()) return;

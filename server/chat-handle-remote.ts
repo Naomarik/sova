@@ -22,7 +22,7 @@ import {
   specialHostOf,
 } from "./chat-handle";
 import { awaitFrame, type Link, type LinkEnd } from "./chat-runtime/link";
-import { sessionsChanged } from "./list-generation";
+import { sessionRowChanged, sessionsChanged } from "./list-generation";
 import { frameMember } from "./member-frame";
 
 /** The text a call gets when the chat's process can't be reached (design §2.5). */
@@ -226,11 +226,15 @@ export class RemoteChatHandle extends ChatHandle {
       const listed = mirrorListedKey(f.mirror);
       if (listed !== this.listedKey) {
         this.listedKey = listed;
-        sessionsChanged();
+        // The mirror is this chat's (busy, dialogs, its held state): only its row reads it.
+        sessionRowChanged(this.path);
       }
       this.hooks.state?.(this);
     });
-    on("touched", () => sessionsChanged());
+    // The chat's process bumped its own list generation (a turn, a tool's end, a store it wrote): its row is built
+    // again; a store file it wrote moves its stat, which a listing tells from this process's own writes
+    // (sessions-index storesMoved), and a chat home's records move homesGeneration.
+    on("touched", () => sessionRowChanged(this.path));
     on("event", (f) => {
       this.lastSeq = f.event.seq;
       emitChatEvent(this.chatId, f.event.type, f.event.batch);
@@ -627,6 +631,9 @@ export class RemoteChatHandle extends ChatHandle {
           }),
         },
       });
+      // A server-hosted tool ran in this process and may have written any store a row reads (the Overseer's tools do):
+      // no row is kept past it, as no row is past a tool's end in the chat's own process.
+      sessionsChanged();
       // A server action (a reserved @name) answers with its own result, as the loopback does (actionOutcome).
       const answer = call.name.startsWith("@") && outcome.ok ? ({ ok: true, result: outcome.result.details } as typeof outcome) : outcome;
       link.send({ t: "tool.result", effectId: call.effectId, outcome: answer });

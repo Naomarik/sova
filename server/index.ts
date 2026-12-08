@@ -43,7 +43,7 @@ import { pruneVisitorLogs } from "./visitor-identity";
 import { acquireChatHandle, chatHandle, chatHandles, chatsReady, disposeAllChats, onAgentSettled, onChatEvent, onCompacted, onReceiverIdle, warmChatRuntime } from "./chat-handle";
 import { receiverSpecial, startTopicDelivery } from "./topic-delivery";
 import { projectOverseerOfPath } from "./project-overseer-store";
-import { stateRoot } from "./state-root";
+import { agentRoot, stateRoot } from "./state-root";
 import { noteStallHead, noteStallShutdown, stallGauge } from "./stall-recorder";
 import { cappedWebSocket } from "./runtime-quirks";
 import { decodeWorkers, teamDuties, invalidateUsageMemo, recordUsage, usageRefreshBusy } from "./insights";
@@ -53,7 +53,7 @@ import { usageHistory } from "./usage-history";
 import { readCache } from "../pi-config/extensions/usage-status/fetch.ts";
 import { startSharedUsageHelper, stopSharedUsageHelper } from "./usage-helper/client";
 import { wireRequestChats } from "./owner-request-chat";
-import { cachedTitleOf, getSessionSummary, idOf, indexedSessionPaths, lastListedRows, lastReplyOf, listSessions, listSessionsTracked, listStamps, monitorFixedOf, onSessionArchived, onSummaryLineChanged, saveSummariesOnStop, savedListing, startSavedListing, trackSessionFiles } from "./sessions-index";
+import { cachedTitleOf, getSessionSummary, idOf, indexedSessionPaths, lastListedRows, lastReplyOf, listedSessionAt, listSessions, onRowsBuilt, listSessionsTracked, listStamps, monitorFixedOf, onSessionArchived, onSummaryLineChanged, saveSummariesOnStop, savedListing, startSavedListing, trackSessionFiles } from "./sessions-index";
 import { hotFolders } from "./session-watch-scope";
 import { startArchiveCompression } from "./archive-compress/start";
 import { serverStart } from "./project-services/self-host";
@@ -84,7 +84,8 @@ import { setSovaPort } from "./extensions";
 import { startExtensionKeys } from "./extension-keys";
 import { startExtensionLoader } from "./extension-loader";
 import { startUpdates } from "./updates/routes";
-import { decisions, decisionSettings, decisionsReady, redactForOutside } from "./decide-runtime";
+import { decisionRuntime, decisions, decisionSettings, decisionsReady, redactForOutside } from "./decide-runtime";
+import { watchDecisionProviders } from "./decide-availability";
 import { AttentionSignals } from "./attention-signals";
 import { sessionOwnMessages } from "./message-input";
 import { MessageLabeller } from "./message-labeller";
@@ -99,7 +100,8 @@ import { verifiedPeerSocket } from "./mesh/peer-address";
 import { peerUrl } from "./mesh/peers";
 import { onTagsChanged } from "./session-tags";
 import { onLabelled, projectLabels, unionPairs, withLabels } from "./session-labels";
-import { terminalSession } from "./decide-settings";
+import { onDecisionSettingsWritten, terminalSession } from "./decide-settings";
+import { noteLiveChanged, noteRowsBuilt, noteSessionFile, onSessionEvents } from "./session-events";
 import { MergeFollowUps } from "./merge-followup";
 import { checkReadinessInputs, configureReadiness } from "./merge-readiness";
 import { addOwnPid, readLiveRecords } from "./live";
@@ -425,7 +427,22 @@ configureSessionFeed({
   watch: (changed) => {
     feedChanged = changed;
     const tracked = trackSessionFiles();
-    const offWatch = watchFeedInputs(changed, { checks: [checkReadinessInputs, checkQueueViews], files: tracked.note, scope: liveWatchScope });
+    // Armed from the start, window or not (watchAlways below): its notes also reach the background passes
+    // (server/session-events.ts). The Git-input and queue-view checks push to windows only: they run with the periodic
+    // live check, while one listens.
+    const listening = (): boolean => (sessionFeed()?.size ?? 0) > 0;
+    const offWatch = watchFeedInputs(changed, {
+      checks: [checkReadinessInputs, checkQueueViews],
+      files: (path) => {
+        tracked.note(path);
+        noteSessionFile(path);
+      },
+      live: noteLiveChanged,
+      // The clock-driven re-reads (live check, re-sync) only while a window listens; with none, a live record or a
+      // session file written is still heard at once.
+      periodicWhile: listening,
+      scope: liveWatchScope,
+    });
     const offAttention = onAttentionNotified(changed);
     return () => {
       feedChanged = null;
@@ -440,6 +457,10 @@ configureSessionFeed({
   labels: { union: unionPairs, overlay: withLabels, project: projectLabels },
   joinFrames: meshProposalJoinFrames,
 });
+// The watch stays armed with no window open: a change is heard (a kept list drops, rows are kept), and the background
+// passes that read sessions hear it too, so none of them scans the list on a clock.
+sessionFeed()?.watchAlways();
+onRowsBuilt(noteRowsBuilt);
 // A label write is no listing change: the feed compares again, and only label sockets' rows move.
 onLabelled(() => sessionFeed()?.nudge());
 // The LLM calls in flight, pushed on the same feed (server/llm-inflight.ts): this process's own
@@ -462,6 +483,7 @@ const attentionSignals = new AttentionSignals({
   settings: decisionSettings,
   provider: () => (decisionsReady() ? decisions() : null),
   list: listSessions,
+  row: listedSessionAt,
   summary: (path) => getSessionSummary(path),
   lastReply: lastReplyOf,
   held: (path) => !!chatHandle(path),
@@ -473,14 +495,45 @@ const attentionSignals = new AttentionSignals({
 });
 attentionSignals.start();
 // Labelling each typed message (§app.message-labels/labelling): the same seam and privacy gate, its own switch.
-new MessageLabeller({
+const messageLabeller = new MessageLabeller({
   settings: decisionSettings,
   provider: () => (decisionsReady() ? decisions() : null),
   list: listSessions,
+  row: listedSessionAt,
   held: (path) => !!chatHandle(path),
   read: sessionOwnMessages,
   store: messageLabelStore,
-}).start();
+});
+messageLabeller.start();
+// Both read a session again only when something tells of a change (§app.decisions/attention-signals,
+// §app.message-labels/labelling): a file the watch named, a row a listing built again, the live records moving.
+onSessionEvents({
+  file: (path) => {
+    attentionSignals.noteFile(path);
+    messageLabeller.noteFile(path);
+  },
+  rows: (rows) => {
+    attentionSignals.noteRows(rows);
+    messageLabeller.noteRows(rows);
+  },
+  live: () => attentionSignals.noteLive(),
+});
+onDecisionSettingsWritten(() => {
+  attentionSignals.settingsChanged();
+  messageLabeller.settingsChanged();
+});
+// A decision provider becoming available or changing (a key, a sign-in, a login, the provider settings, written by any
+// process) restarts what waited on one: no poll, the providers' files are watched (server/decide-availability.ts).
+// A token refresh that leaves the usable providers as they were restarts nothing, unless one is held out by a failure.
+const stopProviderWatch = watchDecisionProviders(
+  { agentDir: agentRoot(), stateRoot: stateRoot() },
+  () => {
+    decisionRuntime().chain.resetBreakers();
+    attentionSignals.providersChanged();
+    messageLabeller.providersChanged();
+  },
+  { held: () => decisionRuntime().chain.status().providers.some((p) => p.state === "skipped") },
+);
 onAgentSettled((path) => attentionSignals.turnSettled(path));
 onTagsChanged(() => nudgeMarks());
 // Merge readiness (§chat.worktrees/readiness) is git and the file; its one follow-up check per
@@ -542,6 +595,7 @@ async function shutdown() {
   }
   void stopSharedUsageHelper();
   autoTitleSweep.stop();
+  stopProviderWatch();
   // What the list read since the last save, so the next start reads only what changes meanwhile.
   try {
     saveSummariesOnStop();

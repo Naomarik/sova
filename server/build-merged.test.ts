@@ -117,6 +117,13 @@ test("only an answer that changes what the list shows tells the build's row", as
   assert.equal(rowChangedSince(path, seq), false, "a note of what it shows already tells nothing");
   noteBuildMerged("s-row", false, 5);
   assert.equal(rowChangedSince(path, seq), true, "a note that changes it does");
+  // Merged outside Sova with no listing: the sweep alone sees the move and tells the row.
+  seq = rowChangeSeq();
+  merged = true;
+  stamp = "d";
+  sweepBuildRefs(6);
+  for (let i = 0; i < 50 && !rowChangedSince(path, seq); i++) await tick();
+  assert.equal(rowChangedSince(path, seq), true, "the sweep's reading tells the row");
 });
 
 test("a sweep re-stamps every located build with no listing, and reads only a moved one", async () => {

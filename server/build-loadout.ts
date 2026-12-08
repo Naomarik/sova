@@ -211,9 +211,12 @@ export async function withWorktreePath<Row extends StatechartBuildRow>(row: Row,
   if (row.worktree.path) return row as Row & { worktree: WorktreeRecord };
   if (row.adoptedAt) {
     // Read from its conversation once, then remembered on this host (build-worktree-paths.ts).
+    // A remembered folder that is gone is looked up again (its session may have made it again elsewhere), unless
+    // Remove Worktree removed it: a finished build's conversation is never read for it.
     const kept = rememberedBuildWorktree(row.sessionId, row.worktree.branch);
-    if (kept) return { ...row, worktree: { ...row.worktree, path: kept } };
+    if (kept && (row.removed || existsSync(kept))) return { ...row, worktree: { ...row.worktree, path: kept } };
     const own = await ownTreeOf(row.sessionId, row.worktree.branch);
+    if (!own && kept) return { ...row, worktree: { ...row.worktree, path: kept } };
     if (own) {
       rememberBuildWorktree(row.sessionId, row.worktree.branch, own.path);
       return { ...row, worktree: { ...row.worktree, path: own.path } };

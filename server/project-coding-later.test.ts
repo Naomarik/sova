@@ -170,6 +170,16 @@ describe("New Session's Project tab: a coding session in the root, adopting the 
     await withWorktreePath(row, client);
     await po.projectWorktrees(project.id);
     assert.equal(sessionTreesStats.reads, reads, "located and listed with no read of its conversation");
+
+    // Its session makes it again elsewhere (same branch): the remembered folder is gone, so it is looked up again.
+    const moved = `${mine.path}-moved`;
+    git(client, "worktree", "move", mine.path, moved);
+    await writeTrees(path, [{ ...mine, path: moved, baseBranch: "master", status: "active", session: sessionId, how: "created", at: 5 }]);
+    assert.equal((await withWorktreePath(row, client))?.worktree.path, moved, "the new folder");
+    assert.equal(rememberedBuildWorktree(sessionId, "feat/pay"), moved, "remembered in its place");
+    git(client, "worktree", "move", moved, mine.path);
+    await writeTrees(path, [{ ...mine, baseBranch: "master", status: "active", session: sessionId, how: "created", at: 5 }]);
+    assert.equal((await withWorktreePath(row, client))?.worktree.path, mine.path);
     assert.equal(sovaBranches(), "", "no sova/ branch, ever");
     const [note] = await noteIn(path);
     assert.equal(note?.content, po.codingWorktreeParagraph({ branch: "feat/pay", target: "master" }), "the commit paragraph names the adopted branch");
@@ -200,6 +210,13 @@ describe("New Session's Project tab: a coding session in the root, adopting the 
     await po.removeCodingWorktree(project.id, sessionId);
     assert.equal(existsSync(wt.path), false);
     assert.equal(git(client, "branch", "--list", "feat/pay"), "", "a merged branch goes with it");
+    forgetSessionTreesForTest(); // a restart
+    const reads = sessionTreesStats.reads;
+    const removed = readBuild(project.id, sessionId)!;
+    assert.ok(removed.removed);
+    assert.equal((await withWorktreePath(removed, client))?.worktree.path, wt.path, "the folder it had");
+    await po.projectWorktrees(project.id);
+    assert.equal(sessionTreesStats.reads, reads, "a removed build's conversation is never read to locate it");
   });
 
   test("with the project's merge queue set up, Merge Branch is Land: the branch is queued at its head, nothing merged in the root; not set up, it merges", async () => {

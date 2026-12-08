@@ -16,6 +16,7 @@ import { readFileSync } from "node:fs";
 import { after, before, describe, test } from "node:test";
 import { buildIdleFixture, type IdleFixture, startHeartbeats } from "../scripts/idle-fixture.mjs";
 import { type HermeticServer, startHermeticServer } from "./testing/hermetic-server";
+import { FS_SAMPLE } from "./idle-readout";
 
 interface Known {
   /** A moved counter's dotted key (as `moved` names it) this entry covers. */
@@ -30,6 +31,12 @@ interface Known {
 const KNOWN: Known[] = [
   // File-system calls outside /proc and /sys: judged by their sampled callers (fs.sampledCallers.*), each named
   // below like a spawn's; the totals are summaries of those.
+  // Kept, bounded (asserted below): one Projects list read stats the org index once (its stamp; projects/contributions.ts
+  // inOneProjectsRead), never once per project. With no client the merge queue's 5 s served pass reads the list once a
+  // pass; the list builds and the projects' 5-minute tick read it too, and a window's feed more.
+  { match: /^fs\.sampledCallers\.statSync server\/orgs\.ts:\d+ < server\/projects\/contributions\.ts:\d+ < server\/orgs\.ts:/, branch: "(kept: a Projects list read's org-index stamp, one stat a read)", why: "asserted below: at most one a list read" },
+  { match: /^calls\.merge queue served pass( |$)/, branch: "(kept: the served pass's count)", why: "counts every pass, cheap or not; one Projects list read a pass" },
+  { match: /^calls\.projects list read( |$)/, branch: "(kept: Projects list reads, what their org-index stats are bounded by)", why: "counts every read, by caller" },
   { match: /^fs\.(total|byFunction\.|counting|sampleEvery)/, branch: "(each fs.sampledCallers entry)", why: "totals of the sampled callers" },
   { match: /^fs\.sampledCallers\..*(server\/sessions-index\.ts|server\/worker-sessions\.ts|server\/session-groups\.ts|server\/session-tags\.ts|server\/message-label|server\/decide-|server\/live\.ts|server\/chat-homes\/|server\/project-folder\.ts|server\/project-sessions\.ts|server\/orgs\.ts|server\/projects\/contributions\.ts|server\/overseer\.ts|server\/owner-attention\.ts|server\/outreach\/log\.ts|server\/spec-drafts-state\.ts|server\/session-shares\.ts|server\/share\/session-live\.ts|server\/project-services\/(release|deploy)|server\/sova-chat-names\.ts|server\/session-titles\.ts|server\/archive-compress\/|server\/signals-store\.ts|server\/attention-signals\.ts|server\/seen\.ts|server\/session-archive|server\/drafts|server\/preview-kept|server\/public-links\.ts|server\/share\/ingress\.ts)/, branch: "feat/idle-session-list", why: "what rides each list build and the 10 s ticks: rows' stats and reads, project rows' folders, the attention digest (orgs, owner, outreach, release and deploy items), tags, labels, decision secrets, live and home lookups" },
   { match: /^fs\.sampledCallers\..*(job-store\.ts|server\/background-jobs\.ts)/, branch: "feat/idle-jobs", why: "the keeper's job-record reads (and the monitor's running-job count)" },
@@ -150,6 +157,19 @@ function judge(label: string, w: { counters: Record<string, number>; childTicks:
   console.log(`[idle-zero] ${label}: totals ${JSON.stringify(t)}\n  moved ${JSON.stringify(w.counters)}`);
   assert.deepEqual(unexplained(w.counters), [], `new idle work (${label})`);
   if (t.spawns === 0) assert.equal(t.childTicks, 0, `children ran that the read-out didn't count (${label})`);
+  judgeOrgIndexStats(label, w.counters);
+}
+
+/** The org index's kept stat, bounded: one per Projects list read (its stamp; the index is read again only when it
+    changed), never one per project. Sampled one in FS_SAMPLE, so one sample of slack. Holds with no read too (no stat). */
+function judgeOrgIndexStats(label: string, c: Record<string, number>): void {
+  const passes = c["calls.merge queue served pass"] ?? 0;
+  const reads = c["calls.projects list read"] ?? 0;
+  const sampled = Object.entries(c)
+    .filter(([k]) => /^fs\.sampledCallers\.statSync server\/orgs\.ts:\d+ < server\/projects\/contributions\.ts:\d+ < server\/orgs\.ts:/.test(k))
+    .reduce((n, [, v]) => n + v, 0);
+  console.log(`[idle-zero] ${label}: ${passes} served passes, ${reads} Projects list reads, ${sampled} sampled org-index stats (bound 1 a read)`);
+  assert.ok(sampled * FS_SAMPLE <= reads + FS_SAMPLE, `the org index's stats per Projects list read (${label}): about ${reads ? Math.round((sampled * FS_SAMPLE) / reads) : sampled * FS_SAMPLE} a read, bound 1`);
 }
 
 describe("an idle server does no work", { skip: process.platform !== "linux" && "reads /proc" }, () => {

@@ -9,7 +9,7 @@ import type { ChecksOf } from "./contract";
 import { type Git, realGit, revParse } from "./guard";
 import { buildView } from "./view";
 import { gitRefsStamp } from "../worktrees";
-import { idlePeriod, noteTimerWork } from "../idle-readout";
+import { idlePeriod, noteCall, noteTimerWork } from "../idle-readout";
 
 /**
  * Which repos the merge queue serves (al_1): a repo whose main checkout is the root of a project on Sova's
@@ -372,6 +372,8 @@ export function startServedWriter(
     running = (async () => {
       try {
         servedWork.passes++;
+        // Every pass, cheap or not: what its kept file calls (the org index's stamp in the Projects list) are bounded by.
+        noteCall("merge queue served pass");
         const reads = servedWork.setupReads;
         const roots = await rule.servedRoots();
         const key = JSON.stringify([...roots].sort((a, b) => a.root.localeCompare(b.root) || a.target.localeCompare(b.target)));

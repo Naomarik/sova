@@ -11,6 +11,7 @@ import { inOneProjectsRead, pausedSinceOf, reservedRoots, spaceOf } from "./cont
 import { addRegistryEntry, mintProjectId, prepareRegistration, readRegistry, removeRegistryEntry, RegistryError } from "./registry";
 import { requestGitMaintenanceSync } from "../git-maintenance";
 import { buildSid, projectSid, runtimeSid, watchSid } from "./sids";
+import { noteCall } from "../idle-readout";
 
 /**
  * Where each project lives (design §2 "Engines"): the engine that holds its `project/<p>` session. A
@@ -103,6 +104,7 @@ export function readProject(projectId: string): ProjectSummary {
 /** Every project on this host (every open engine's), oldest first. */
 export function listProjects(): ProjectSummary[] {
   // One read for the whole list: the org index is stat'ed once, not once per project (its space).
+  noteCall("projects list read");
   return inOneProjectsRead(() => {
     const out: ProjectSummary[] = [];
     for (const engine of openEngineIds()) for (const s of hostOf(engine).sessions("project")) if (typeof s.data.id === "string") out.push(summaryOf(engine, s.data, s.configuration));

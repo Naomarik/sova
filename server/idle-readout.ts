@@ -15,6 +15,7 @@
 // starts, by program, git and systemctl subcommand, and the source lines that started it (up to three, innermost first).
 // Not counted: Bun's shell (`Bun.$`), which starts its programs without Bun.spawn. Nothing in server/ or pi-config/
 // uses it; a new use would go uncounted (the standing check still sees its processor time in /proc).
+import { createRequire } from "node:module";
 import { dirname, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -228,11 +229,90 @@ export async function installSpawnCounter(): Promise<void> {
   (req("node:module") as { syncBuiltinESMExports?: () => void }).syncBuiltinESMExports?.();
 }
 
+// ---- file-system calls ----------------------------------------------------------------------------------------------
+
+/** Every file-system call this process makes outside /proc and /sys (the Resource monitor's own sampling), by
+    function; a stat-only sweep moves no named read, but it moves these. One call in FS_SAMPLE also records its
+    caller chain, so a sweep of thousands names itself at little cost. */
+const fsCalls = new Map<string, number>();
+const fsCallers = new Map<string, number>();
+let fsTotal = 0;
+export const FS_SAMPLE = 64;
+const FS_SYNC = ["statSync", "lstatSync", "existsSync", "readdirSync", "readFileSync", "openSync", "accessSync", "realpathSync"];
+const FS_ASYNC = ["stat", "lstat", "readdir", "readFile", "open", "access", "realpath"];
+
+function systemPath(a: unknown): boolean {
+  const p = typeof a === "string" ? a : a instanceof URL ? a.pathname : Buffer.isBuffer(a) ? a.toString() : null;
+  return p === null || p.startsWith("/proc/") || p.startsWith("/sys/") || p === "/proc" || p === "/sys";
+}
+
+function countFs(name: string, path: unknown): void {
+  try {
+    if (systemPath(path)) return;
+    fsTotal++;
+    bump(fsCalls, name);
+    if (fsTotal % FS_SAMPLE === 0) bump(fsCallers, `${name} ${callerOf(stackHere(24), undefined, 4)}`);
+  } catch {
+    // counting never breaks a call
+  }
+}
+
+let fsInstalled = false;
+
+/** Whether the file-system counter is on (installFsCounter ran before the server's modules linked). */
+export const fsCounting = (): boolean => fsInstalled;
+
+/**
+ * Count file-system calls from now on. On Bun a named import (`import { statSync } from "node:fs"`) keeps the
+ * function it was linked to, so this must run before the server's modules link: server/idle-fs-preload.ts, through
+ * `BUN_OPTIONS=--preload` (the standing idle check and scripts/idle-measure.mjs set it). The live server doesn't
+ * preload it and counts no file-system call (the read-out says `fs.counting: false`). Idempotent.
+ */
+export function installFsCounter(): void {
+  if (fsInstalled) return;
+  fsInstalled = true;
+  const req = createRequire(import.meta.url);
+  const wrap = (mod: Record<string, unknown>, key: string, name: string) => {
+    const orig = mod[key];
+    if (typeof orig !== "function") return;
+    const fn = function (this: unknown, ...args: unknown[]) {
+      countFs(name, args[0]);
+      return (orig as (...a: unknown[]) => unknown).apply(this, args);
+    };
+    Object.defineProperties(fn, Object.getOwnPropertyDescriptors(orig));
+    mod[key] = fn;
+  };
+  const fs = req("node:fs") as Record<string, unknown>;
+  for (const k of FS_SYNC) wrap(fs, k, k);
+  for (const k of FS_ASYNC) wrap(fs, k, k);
+  const fsp = req("node:fs/promises") as Record<string, unknown>;
+  for (const k of FS_ASYNC) wrap(fsp, k, `promises.${k}`);
+  (req("node:module") as { syncBuiltinESMExports?: () => void }).syncBuiltinESMExports?.();
+}
+
+// ---- named calls with their callers ------------------------------------------------------------------------------
+
+const calls = new Map<string, number>();
+
+/** A named event whose callers matter (a list build at idle: who asked for it). Counts `name` and `name <chain>`. */
+export function noteCall<N extends string>(name: FixedName<N>): void {
+  try {
+    bump(calls, name);
+    bump(calls, `${name} ${callerOf(stackHere(24), undefined, 6)}`);
+  } catch {
+    // counting never breaks a call
+  }
+}
+
 /** The counters as plain objects, sorted by name. */
 export interface IdleCounters {
   spawns: { total: number; byProgram: Record<string, number>; byCommand: Record<string, number>; byCaller: Record<string, number> };
   reads: Record<string, Read>;
   timers: Record<string, number>;
+  /** File-system calls outside /proc and /sys: by function, and one in `sampleEvery` by caller chain. */
+  fs: { counting: boolean; total: number; byFunction: Record<string, number>; sampleEvery: number; sampledCallers: Record<string, number> };
+  /** noteCall's names, and each with its caller chain. */
+  calls: Record<string, number>;
 }
 
 const sorted = <V>(m: Map<string, V>, copy: (v: V) => V = (v) => v): Record<string, V> =>
@@ -243,6 +323,8 @@ export function idleCounters(): IdleCounters {
     spawns: { total: spawnsTotal, byProgram: sorted(programs), byCommand: sorted(commands), byCaller: sorted(callers) },
     reads: sorted(reads, (r) => ({ ...r })),
     timers: sorted(timers),
+    fs: { counting: fsInstalled, total: fsTotal, byFunction: sorted(fsCalls), sampleEvery: FS_SAMPLE, sampledCallers: sorted(fsCallers) },
+    calls: sorted(calls),
   };
 }
 

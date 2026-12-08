@@ -2,6 +2,7 @@ import { type FSWatcher, readdirSync, readFileSync, statSync, watch } from "node
 import { join } from "node:path";
 import { type LiveJson, readLiveRecord } from "./live-record";
 import { canonicalPath, LIVE_DIR } from "./paths";
+import { noteRead } from "./idle-readout";
 
 export interface LiveRecord {
   pid: number;
@@ -212,7 +213,9 @@ function listLive(): RawLiveRecord[] | null {
       try {
         // No owner (unparseable, or no usable pid): skipped until it changes. An owner with details
         // that can't be trusted still counts: the file reads as live, with no details (fail closed).
-        const read = readLiveRecord(JSON.parse(readFileSync(path, "utf8")));
+        const text = readFileSync(path, "utf8");
+        noteRead("live records", text.length);
+        const read = readLiveRecord(JSON.parse(text));
         if (read) record = { sessionFile: read.owner.sessionFile !== null ? canonicalPath(read.owner.sessionFile) : null, pid: read.owner.pid, rec: read.rec };
       } catch {
         // partially written or unreadable presence file: skip until it changes

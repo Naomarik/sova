@@ -117,7 +117,14 @@ file, in the project.
   files read as broken, it ticks every 30 seconds. At each tick it re-reads each approved schedule's
   header, checks its pin, and fires the ones that are due, so an edit that pauses a schedule
   (§chat.schedules/approval) always stops a fire; any other edit to a known schedule's file is seen
-  at the next tick or the next discovery, within 5 minutes. A tick writes `schedules.json` only when
+  at the next tick or the next discovery, within 5 minutes. A paused approved schedule whose next
+  fire has passed is no due time: the keeper doesn't tick for it, and looks at it again (one tick,
+  within a second) as soon as what paused it may have cleared: a profile approval or your own
+  profiles written (Settings → Profiles, the picker), this device's identity, or a change in its
+  project's `.sova` folder, its playbook folders, its playbook's own folder, its automation files'
+  or its project profiles' folder (a playbook, automation file or profile coming back, fixed or
+  approved again); else at the next store step (an approval, a discovery). Once active again, the
+  missed fire goes out as any late one. A tick writes `schedules.json` only when
   it changed something. Its store and its log live under the state root:
   `schedules.json` and one line per fire or skip in `schedule-runs.jsonl` (`{at, id, playbook,
   trigger, outcome, why?, session?}`).

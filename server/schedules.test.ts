@@ -563,3 +563,22 @@ test("the driver ticks once at the due time, not before; a step re-arms it; a ch
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("a step that fails keeps the old tick's pace until one succeeds; then the due time again", async () => {
+  const h = harness();
+  await tickAt(h, "2026-10-05T09:00:00Z");
+  await approve(h);
+  const due = Date.parse("2026-10-05T09:30:00Z");
+  assert.equal(h.keeper.nextDue(30_000), due);
+  const told: number[] = [];
+  const off = h.keeper.onStep(() => told.push(h.keeper.nextDue(30_000) ?? -1));
+  writeFileSync(h.file, "{ broken");
+  h.now.t = Date.parse("2026-10-05T09:05:00Z");
+  await assert.rejects(h.keeper.tick());
+  assert.deepEqual(told, [h.now.t + 30_000], "a refused store: told, and the next tick at the old pace");
+  rmSync(h.file);
+  await approve(h);
+  await h.keeper.tick();
+  assert.equal(told.at(-1), due, "once a step succeeds: the due time");
+  off();
+});

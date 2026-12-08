@@ -308,16 +308,20 @@ export class ScheduleKeeper {
   /** An approved schedule whose files read as broken at the last tick (invalid, not a project): ticks keep their old
       pace while one does, since what brings it back is an edit no event here names. */
   private waiting = false;
+  /** The last store step failed: ticks keep the old pace until one succeeds. */
+  private failed = false;
   private readonly stepListeners = new Set<() => void>();
-  /** Told after every store step (a tick, an approval, a discovery): the due time may have moved. */
+  /** Told after every store step (a tick, an approval, a discovery), whether it succeeded or failed: the due time may
+      have moved. */
   onStep(fn: () => void): () => void {
     this.stepListeners.add(fn);
     return () => this.stepListeners.delete(fn);
   }
   /** The keeper time the next tick is due at: the earliest approved schedule's next fire, the earliest end of a login's
-      limit (a limit reset), or `now + tickMs` while an approved schedule waits; null when nothing is due by time. */
+      limit (a limit reset), or `now + tickMs` while an approved schedule waits or the last step failed; null when nothing is
+      due by time. */
   nextDue(tickMs: number): number | null {
-    const at = this.waiting ? this.deps.now() + tickMs : null;
+    const at = this.waiting || this.failed ? this.deps.now() + tickMs : null;
     return this.due === null ? at : at === null ? this.due : Math.min(at, this.due);
   }
   private noteDue(store: ScheduleStore): void {
@@ -335,6 +339,24 @@ export class ScheduleKeeper {
       A store that can't be read refuses the whole step: nothing runs, nothing is written. */
   private locked<T>(fn: (store: ScheduleStore) => Promise<T>): Promise<T> {
     const run = this.chain.then(async () => {
+      try {
+        const out = await this.step(fn);
+        this.failed = false;
+        return out;
+      } catch (err) {
+        // A step that failed (a refused store, a fire that threw, a write that failed) is tried again at the old pace.
+        this.failed = true;
+        throw err;
+      } finally {
+        for (const l of this.stepListeners) l();
+      }
+    });
+    this.chain = run.catch(() => undefined);
+    return run;
+  }
+
+  private async step<T>(fn: (store: ScheduleStore) => Promise<T>): Promise<T> {
+    {
       let store: ScheduleStore;
       try {
         store = readStore(this.deps.file);
@@ -353,11 +375,8 @@ export class ScheduleKeeper {
       const after = JSON.stringify(store);
       if (after !== before && (before !== null || after !== EMPTY_STORE)) writeStore(this.deps.file, store);
       this.noteDue(store);
-      for (const fn of this.stepListeners) fn();
       return out;
-    });
-    this.chain = run.catch(() => undefined);
-    return run;
+    }
   }
 
   private log(s: Pick<StoredSchedule, "id" | "root" | "playbook"> & { automation?: string }, trigger: string, outcome: string, extra: { why?: string; session?: string } = {}): void {

@@ -158,6 +158,25 @@ nothing heavy) and writes `<state root>/stalls/stalls.jsonl`, 1 MiB then rotated
 - The watcher follows imports, and `stall-recorder-worker.ts` is loaded by URL: the dev watcher
   doesn't restart on an edit to it alone.
 
+### The idle read-out (`server/idle-readout*.ts`)
+
+`GET /api/monitor/idle` answers what the server did while nobody asked, in counts since its start (never reset:
+read twice, take the difference): list builds and their causes, store bumps by kind and source line, the feed's
+diffs, every child process (by program, git/systemctl subcommand and the source lines that started it), bytes by
+named reader, and how often each named periodic pass did work. Read-only, counts only, no chat content; this
+machine's own door only (`classifyRequest`: `never`), no screen, no catalogue entry.
+
+- Child processes are counted with no help from the caller: `installSpawnCounter` (index.ts) wraps `Bun.spawn` and
+  `Bun.spawnSync`, which every `node:child_process` call reaches on Bun. `Bun.$` is not counted.
+- A periodic pass that did work calls `noteTimerWork("<name>")`; a named read `noteRead("<name>", bytes)`. Names are
+  string literals (`FixedName`), fixed text as on the stall recorder's board. pi-config code counts through
+  `globalThis[Symbol.for("sova.idle-readout.v1")]`, a no-op in a chat's process.
+- An idle timer's period goes through `idlePeriod(ms)`: the test knob `SOVA_IDLE_TICK_SCALE` shortens it for the
+  standing idle check (`server/idle-zero.integration.test.ts`, testing guide). Keep a new or reworked idle timer's
+  period through it.
+- Measuring: `node scripts/idle-measure.mjs` (a hermetic server on `scripts/idle-fixture.mjs`'s synthetic history;
+  CPU from /proc and the counters that moved, with no client, one feed client and one browser tab).
+
 ### The list's read threads (`server/session-scan*.ts`)
 
 The session list reads each changed file in one pass (`session-scan.ts` `scanFile`: head, tail window,

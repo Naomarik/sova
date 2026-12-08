@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { test } from "node:test";
 import { publishWakes, readWakeRecords, wakesCancelledBefore } from "../pi-config/extensions/subagents/wake-store.ts";
 import { cancelChatWakes } from "./wake-keeper-live";
-import { CONFIRM_MS, LEAD_MS, TRY_GAPS_MS, WakeKeeper, wakeRecordsOf, type WakeKeeperDeps, type WakeWorker } from "./wake-keeper";
+import { CONFIRM_MS, LEAD_MS, TRY_GAPS_MS, WAKE_HOMES_PASS_MS, WakeHomes, WakeKeeper, wakeRecordsOf, type WakeKeeperDeps, type WakeWorker } from "./wake-keeper";
 import { idleCounters } from "./idle-readout";
 
 const PATH = "/sessions/chat.jsonl";
@@ -326,4 +326,46 @@ test("a wakes folder is read again only when it changed: a record published, rep
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test("homes with no wakes cost nothing per tick: one counted pass, then only folders known to hold wakes; a wake written in any home still fires on time", async () => {
+  const { mkdirSync } = await import("node:fs");
+  const t = rig();
+  const homesRoot = join(t.root, "homes");
+  const homes = Array.from({ length: 200 }, (_, i) => join(homesRoot, `h${i}`));
+  for (const h of homes) mkdirSync(join(h, "sessions"), { recursive: true });
+  let stats = 0;
+  const exists = (dir: string) => {
+    stats++;
+    return existsSync(dir);
+  };
+  const index = new WakeHomes({ stateDir: () => t.dir, homes: () => homes, homeOf: (p) => (p.startsWith(homesRoot + "/") ? join(homesRoot, p.slice(homesRoot.length + 1).split("/")[0]!) : null), now: () => t.r.now, exists });
+  const keeper = new WakeKeeper({ ...t.deps, dirs: () => index.dirs() });
+  await keeper.tick();
+  assert.equal(stats, homes.length, "the first tick walks every home once");
+  stats = 0;
+  for (let i = 0; i < 5; i++) {
+    t.r.now += 10_000;
+    await keeper.tick();
+  }
+  assert.equal(stats, 0, "later ticks walk no home: the cost doesn't grow with the chats");
+  // A chat in home 137 schedules a nudge and settles: its event names its session file.
+  const home = homes[137]!;
+  const path = join(home, "sessions", "c.jsonl");
+  put(join(home, "wakes"), [{ id: "n1", at: t.r.now + 1000 }], { path, id: "c137" });
+  index.note(path);
+  assert.equal(stats, 1, "one stat for the chat that told");
+  t.r.now += 1000;
+  await keeper.tick();
+  assert.deepEqual(t.r.calls, [`open ${path}`], "its wake fires on time");
+  // One no event told of (a chat that crashed): found by the next full pass, which is counted.
+  const other = homes[42]!;
+  put(join(other, "wakes"), [{ id: "n2", at: t.r.now + WAKE_HOMES_PASS_MS }], { path: join(other, "sessions", "d.jsonl"), id: "c42" });
+  const passes = () => idleCounters().timers["wake keeper sweep"] ?? 0;
+  const p0 = passes();
+  t.r.now += WAKE_HOMES_PASS_MS;
+  await keeper.tick();
+  assert.equal(passes(), p0 + 1, "the safety pass is counted");
+  assert.ok(t.r.calls.includes(`open ${join(other, "sessions", "d.jsonl")}`), "and finds it");
+  t.cleanup();
 });

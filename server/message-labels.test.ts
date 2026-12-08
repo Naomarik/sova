@@ -555,6 +555,63 @@ describe("the chain and catching up", () => {
   });
 });
 
+describe("what sets a pass off: an event or a due time, never a clock (§app.message-labels/labelling)", () => {
+  test("after the start's one pass nothing is read; a failed ask is asked again by one timer at its due time; a file the watch names is read alone", async () => {
+    const set: { fn: () => void; ms: number; live: boolean }[] = [];
+    const timer = (fn: () => void, ms: number) => {
+      const t = { fn, ms, live: true };
+      set.push(t);
+      return () => void (t.live = false);
+    };
+    const fire = (): number => {
+      const live = set.filter((t) => t.live);
+      assert.equal(live.length, 1, `one timer stands (${live.map((t) => t.ms).join(", ")})`);
+      live[0]!.live = false;
+      live[0]!.fn();
+      return live[0]!.ms;
+    };
+    let now = T0 + 2000;
+    const s = sessionFile([user("m1", null, "make the header smaller", T0 + 1000)]);
+    let lists = 0;
+    const rows: string[] = [];
+    const provider = createFakeProvider({ id: "jev", reply: (_req, call) => (call === 0 ? { fail: "server" } : answer("asking")) });
+    const store = freshStore();
+    store.noteSwitch(true, T0);
+    const l = new MessageLabeller({
+      settings: () => settings(),
+      provider: () => provider,
+      list: async () => (lists++, [row(s, now)]),
+      row: async (p) => (rows.push(p), row(s, now)),
+      held: () => true,
+      read: sessionOwnMessages,
+      store: () => store,
+      now: () => now,
+      home: "/nonexistent",
+      timer,
+    });
+    l.start(0);
+    fire();
+    await l.idle();
+    assert.equal(lists, 1, "the whole list, once");
+    assert.equal(provider.calls.length, 1, "asked, and it failed");
+    assert.equal(fire(), 60_000, "its retry, due a minute later: the only timer");
+    now += 60_000;
+    fire(); // the pass the retry asked for
+    await l.idle();
+    assert.deepEqual([lists, rows], [1, [s.path]], "its row alone");
+    assert.equal(store.read(s.id).labels.get("m1")?.label, "asking");
+    assert.deepEqual(set.filter((t) => t.live), [], "nothing set after it: no clock");
+    // A new message: the watch names the file.
+    writeFileSync(s.path, `${readFileSync(s.path, "utf8")}${JSON.stringify(user("m2", "m1", "and the footer", now))}\n`);
+    now += 1000;
+    l.noteFile(s.path);
+    fire();
+    await l.idle();
+    assert.equal(lists, 1, "still no list built");
+    assert.equal(store.read(s.id).labels.get("m2")?.label, "asking");
+  });
+});
+
 describe("the read route", () => {
   const write = (features: Partial<DecisionSettings["features"]>) => writeFileSync(join(agentDir, "sova", "decisions.json"), JSON.stringify(settings(features)));
   const live = () => new MessageLabelStore(join(agentDir, "sova", "message-labels"));

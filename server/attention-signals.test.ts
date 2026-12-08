@@ -13,7 +13,7 @@ after(() => rmSync(agentDir, { recursive: true, force: true }));
 
 const sig = await import("./attention-signals");
 const store = await import("./signals-store");
-const { latestOutcome, turnOutcomesOf } = await import("./turn-outcomes");
+const { latestOutcome, recordTurnOutcome, turnOutcomesOf, turnOutcomesStats } = await import("./turn-outcomes");
 const { createFakeProvider } = await import("./decide-fake");
 const { decisionDefaults } = await import("./decide-settings");
 
@@ -574,6 +574,120 @@ describe("team stalls: a session waiting on subagents that all went quiet (count
     await h.s.tick();
     assert.deepEqual(h.stored().stalls, {});
   });
+});
+
+/** One-shot timers a test fires itself: what is set, for how long, and whether it still stands. */
+function fakeTimers() {
+  const set: { fn: () => void; ms: number; live: boolean }[] = [];
+  return {
+    timer: (fn: () => void, ms: number) => {
+      const t = { fn, ms, live: true };
+      set.push(t);
+      return () => void (t.live = false);
+    },
+    live: () => set.filter((t) => t.live),
+    /** Fires the one standing timer (there must be exactly one). */
+    fire(): number {
+      const live = set.filter((t) => t.live);
+      assert.equal(live.length, 1, `one timer stands (${live.map((t) => t.ms).join(", ")})`);
+      live[0]!.live = false;
+      live[0]!.fn();
+      return live[0]!.ms;
+    },
+  };
+}
+
+describe("what sets a pass off: an event or a due time, never a clock (§app.decisions/attention-signals)", () => {
+  test("after the start's one pass over the list nothing is read; a file the watch names is read alone, within a second", async () => {
+    const t = fakeTimers();
+    const path = file(finishedTurn());
+    let lists = 0;
+    const rows: string[] = [];
+    const h = harness({ list: async () => (lists++, [summary(path)]), row: async (p) => (rows.push(p), summary(p)), timer: t.timer });
+    h.s.start(sig.FIRST_PASS_MS);
+    assert.equal(t.fire(), sig.FIRST_PASS_MS, "the first pass");
+    await h.s.idle();
+    assert.equal(lists, 1, "the whole list, once");
+    assert.deepEqual(t.live(), [], "nothing more is set: no clock");
+    // The reply lands (the list's cached last reply moves) and the watch names the file.
+    h.replyAt.set(path, NOW - 60_000);
+    h.s.noteFile(path);
+    assert.equal(t.fire(), sig.PASS_DELAY_MS);
+    await h.s.idle();
+    assert.deepEqual(rows, [path], "its row alone");
+    assert.equal(lists, 1, "no list built for it");
+    assert.equal(h.provider.calls.length, 1);
+    assert.ok(h.stored().sessions[summary(path).id], "classified");
+    assert.deepEqual(t.live(), [], "and nothing set after it");
+    // A row a listing built again is read from what the listing handed (no read of its own).
+    const other = file(finishedTurn());
+    h.replyAt.set(other, NOW - 60_000);
+    h.s.noteRows([summary(other)]);
+    t.fire();
+    await h.s.idle();
+    assert.deepEqual(rows, [path], "the handed row, not read again");
+    assert.equal(h.provider.calls.length, 2);
+  });
+
+  test("a failed decision is asked again by one timer at RETRY_MS, never by a scan", async () => {
+    const t = fakeTimers();
+    const path = file(finishedTurn());
+    const h = harness({ row: async (p) => summary(p), timer: t.timer }, (_req: unknown, call: number) => (call === 0 ? { fail: "server" } : ANSWERS));
+    h.s.start(0);
+    t.fire();
+    await h.s.idle();
+    h.replyAt.set(path, NOW - 60_000);
+    h.s.noteFile(path);
+    t.fire();
+    await h.s.idle();
+    assert.equal(h.provider.calls.length, 1);
+    assert.equal(h.stored().sessions[summary(path).id], undefined, "failed: nothing stored");
+    h.setNow(NOW + sig.RETRY_MS);
+    assert.equal(t.fire(), sig.RETRY_MS, "its retry, due at RETRY_MS");
+    t.fire(); // the pass the retry asked for
+    await h.s.idle();
+    assert.equal(h.provider.calls.length, 2);
+    assert.ok(h.stored().sessions[summary(path).id], "asked again, and stored");
+  });
+
+  test("a team quiet for less than STALL_MS is looked at again at the moment it would be stalled", async () => {
+    const t = fakeTimers();
+    const path = file([user("u1", null, "run the team", NOW - 30 * 60_000), assistant("a1", "u1", NOW - 20 * 60_000, [{ type: "text", text: "After those, the lead will do three things: rerun the full suite; commit M0. I'll verify it when it arrives." }])]);
+    const quietSince = NOW - 10 * 60_000;
+    const h = harness({
+      row: async (p) => summary(p),
+      liveRecords: () => [{ sessionFile: path, pid: 1, rec: { presence: {} } }],
+      decodeWorkers: () => [{ id: "ag_1", name: "verifier", status: "waiting", working: false, lastActivity: quietSince } as WorkerInfo],
+      provider: () => null,
+      timer: t.timer,
+    });
+    h.replyAt.set(path, NOW - 20 * 60_000);
+    h.s.start(0);
+    t.fire();
+    await h.s.idle();
+    h.s.noteLive();
+    t.fire();
+    await h.s.idle();
+    assert.deepEqual(h.stored().stalls, {}, "quiet 10 min: no stall yet");
+    assert.equal(t.fire(), quietSince + sig.STALL_MS - NOW, "looked at again when it reaches STALL_MS");
+    h.setNow(quietSince + sig.STALL_MS);
+    t.fire();
+    await h.s.idle();
+    assert.equal(store.teamStallOf(summary(path).id, h.stored())?.since, quietSince, "stalled, at its moment");
+  });
+});
+
+test("turn outcomes are parsed once and held while the file stands; another process's write is read again", () => {
+  const f = join(agentDir, "sova", "outcomes-held.json");
+  const base = { replyAt: NOW, at: NOW, provider: "jev" as const, model: "m", answers: { outcome: { type: "choice" as const, choice: "did-what-was-asked", probabilities: {}, confidence: 1 } } };
+  recordTurnOutcome("held-1", { ...base, turnId: "t1" }, f);
+  const parsed = turnOutcomesStats.parsed;
+  for (let i = 0; i < 3; i++) assert.equal(turnOutcomesOf("held-1", f).length, 1);
+  assert.equal(turnOutcomesStats.parsed - parsed, 0, "held: no parse while the file stands");
+  // Another process rewrites it (a newer stamp: another size).
+  writeFileSync(f, JSON.stringify({ version: 1, sessions: { "held-2": [{ turnId: "t9", replyAt: NOW, at: NOW, provider: "jev", model: "m", outcome: "did-what-was-asked" }] } }));
+  assert.equal(turnOutcomesOf("held-1", f).length, 0);
+  assert.equal(turnOutcomesOf("held-2", f).length, 1, "the other process's write is read");
 });
 
 describe("b3: an errored turn makes no decision call and shows the code-derived Needs-you state", () => {

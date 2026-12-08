@@ -110,6 +110,27 @@ test("a signal going after GUESS_IDLE_MS shows at the next comparison", async ()
   assert.deepEqual(byId(rows, s.id), byId(await fresh(), s.id));
 });
 
+test("a signal going after GUESS_IDLE_MS names its row at that moment, with no listing and no clock rebuilding rows", async () => {
+  const { rowChangeSeq, rowChangedSince } = await import("./list-generation");
+  const s = session("asked just under a week ago");
+  const d = readDecisionSettings();
+  writeDecisionSettings({ ...d, features: { ...d.features, attention: true } });
+  // Its signal goes 300 ms from now (by this test's clock).
+  updateSignals((data) => {
+    data.sessions[s.id] = { turnId: "t1", replyAt: Date.now() - GUESS_IDLE_MS + 300, at: Date.now() - GUESS_IDLE_MS + 300, provider: "pi", model: "m", schema: 3, answers: { asks_user: { type: "boolean", p: 0.95 } } } as never;
+  });
+  settleStores();
+  await settle();
+  assert.ok(byId(await compare(), s.id)?.signals, "the signal shows");
+  const seq = rowChangeSeq();
+  const t = realNow();
+  while (!rowChangedSince(s.path, seq)) {
+    if (realNow() - t > 10_000) assert.fail("its row was never named at its expiry");
+    await new Promise((r) => setTimeout(r, 20));
+  }
+  assert.equal(byId(await compare(), s.id)?.signals, undefined, "gone at the next comparison");
+});
+
 test("a context window after the model list changed shows at the next comparison", async () => {
   const s = session("with a context", "/tmp", [
     { type: "message", id: `a${++n}`, parentId: `u${n}`, timestamp: "2026-09-27T00:01:00.000Z", message: { role: "assistant", provider: "p", model: "m1", content: [{ type: "text", text: "hi" }], stopReason: "stop", usage: { input: 1000, output: 5, cacheRead: 0, cacheWrite: 0, totalTokens: 1005 } } },

@@ -53,7 +53,7 @@ import { usageHistory } from "./usage-history";
 import { readCache } from "../pi-config/extensions/usage-status/fetch.ts";
 import { startSharedUsageHelper, stopSharedUsageHelper } from "./usage-helper/client";
 import { wireRequestChats } from "./owner-request-chat";
-import { cachedTitleOf, getSessionSummary, idOf, indexedSessionPaths, lastListedRows, lastReplyOf, listSessions, listSessionsTracked, listStamps, monitorFixedOf, onSessionArchived, onSummaryLineChanged, saveSummariesOnStop, savedListing, startSavedListing, trackSessionFiles } from "./sessions-index";
+import { cachedTitleOf, getSessionSummary, idOf, indexedSessionPaths, lastListedRows, lastReplyOf, listedSessionAt, listSessions, onRowsBuilt, listSessionsTracked, listStamps, monitorFixedOf, onSessionArchived, onSummaryLineChanged, saveSummariesOnStop, savedListing, startSavedListing, trackSessionFiles } from "./sessions-index";
 import { hotFolders } from "./session-watch-scope";
 import { startArchiveCompression } from "./archive-compress/start";
 import { serverStart } from "./project-services/self-host";
@@ -99,7 +99,8 @@ import { verifiedPeerSocket } from "./mesh/peer-address";
 import { peerUrl } from "./mesh/peers";
 import { onTagsChanged } from "./session-tags";
 import { onLabelled, projectLabels, unionPairs, withLabels } from "./session-labels";
-import { terminalSession } from "./decide-settings";
+import { onDecisionSettingsWritten, terminalSession } from "./decide-settings";
+import { noteLiveChanged, noteRowsBuilt, noteSessionFile, onSessionEvents } from "./session-events";
 import { MergeFollowUps } from "./merge-followup";
 import { checkReadinessInputs, configureReadiness } from "./merge-readiness";
 import { addOwnPid, readLiveRecords } from "./live";
@@ -425,7 +426,18 @@ configureSessionFeed({
   watch: (changed) => {
     feedChanged = changed;
     const tracked = trackSessionFiles();
-    const offWatch = watchFeedInputs(changed, { checks: [checkReadinessInputs, checkQueueViews], files: tracked.note, scope: liveWatchScope });
+    // Armed from the start, window or not (watchAlways below): its notes also reach the background passes
+    // (server/session-events.ts). The Git-input and queue-view checks push to windows only, so they run while one listens.
+    const listening = (): boolean => (sessionFeed()?.size ?? 0) > 0;
+    const offWatch = watchFeedInputs(changed, {
+      checks: [() => listening() && checkReadinessInputs(), () => listening() && checkQueueViews()],
+      files: (path) => {
+        tracked.note(path);
+        noteSessionFile(path);
+      },
+      live: noteLiveChanged,
+      scope: liveWatchScope,
+    });
     const offAttention = onAttentionNotified(changed);
     return () => {
       feedChanged = null;
@@ -440,6 +452,10 @@ configureSessionFeed({
   labels: { union: unionPairs, overlay: withLabels, project: projectLabels },
   joinFrames: meshProposalJoinFrames,
 });
+// The watch stays armed with no window open: a change is heard (a kept list drops, rows are kept), and the background
+// passes that read sessions hear it too, so none of them scans the list on a clock.
+sessionFeed()?.watchAlways();
+onRowsBuilt(noteRowsBuilt);
 // A label write is no listing change: the feed compares again, and only label sockets' rows move.
 onLabelled(() => sessionFeed()?.nudge());
 // The LLM calls in flight, pushed on the same feed (server/llm-inflight.ts): this process's own
@@ -462,6 +478,7 @@ const attentionSignals = new AttentionSignals({
   settings: decisionSettings,
   provider: () => (decisionsReady() ? decisions() : null),
   list: listSessions,
+  row: listedSessionAt,
   summary: (path) => getSessionSummary(path),
   lastReply: lastReplyOf,
   held: (path) => !!chatHandle(path),
@@ -473,14 +490,33 @@ const attentionSignals = new AttentionSignals({
 });
 attentionSignals.start();
 // Labelling each typed message (§app.message-labels/labelling): the same seam and privacy gate, its own switch.
-new MessageLabeller({
+const messageLabeller = new MessageLabeller({
   settings: decisionSettings,
   provider: () => (decisionsReady() ? decisions() : null),
   list: listSessions,
+  row: listedSessionAt,
   held: (path) => !!chatHandle(path),
   read: sessionOwnMessages,
   store: messageLabelStore,
-}).start();
+});
+messageLabeller.start();
+// Both read a session again only when something tells of a change (§app.decisions/attention-signals,
+// §app.message-labels/labelling): a file the watch named, a row a listing built again, the live records moving.
+onSessionEvents({
+  file: (path) => {
+    attentionSignals.noteFile(path);
+    messageLabeller.noteFile(path);
+  },
+  rows: (rows) => {
+    attentionSignals.noteRows(rows);
+    messageLabeller.noteRows(rows);
+  },
+  live: () => attentionSignals.noteLive(),
+});
+onDecisionSettingsWritten(() => {
+  attentionSignals.settingsChanged();
+  messageLabeller.settingsChanged();
+});
 onAgentSettled((path) => attentionSignals.turnSettled(path));
 onTagsChanged(() => nudgeMarks());
 // Merge readiness (§chat.worktrees/readiness) is git and the file; its one follow-up check per

@@ -21,7 +21,8 @@ import { isWatchLimit, recentlyChanged, watchLimitLine } from "./session-watch-s
  *   HEAD, branch and base refs) as stat stamps and re-reads only a row whose stamps moved, so a
  *   commit made with no session-file write still reaches the list within seconds.
  *
- * Everything is started with the feed's first listener and stopped with its last.
+ * The server keeps it armed from its start, listener or not (SessionFeed.watchAlways): with none, what it hears
+ * only drops a kept list and reaches the background passes (server/session-events.ts).
  */
 
 export const LIVE_CHECK_MS = 5_000;
@@ -60,6 +61,8 @@ export interface FeedWatchOptions {
     /** An active folder `folders()` didn't list that is still a session folder (a home just made). */
     accepts?: (dir: string) => boolean;
   };
+  /** Told when the live records' signature moved (a team's members, a turn in a TUI), with `changed`. */
+  live?: () => void;
   /** Where the out-of-watches line goes, and the watch itself (tests). */
   log?: (line: string) => void;
   watch?: typeof watch;
@@ -192,8 +195,12 @@ export function watchFeedInputs(changed: () => void, opts: FeedWatchOptions = {}
     } catch {
       return;
     }
-    if (lastLive !== null && sig !== lastLive) changed();
+    const moved = lastLive !== null && sig !== lastLive;
     lastLive = sig;
+    if (moved) {
+      opts.live?.();
+      changed();
+    }
   };
   const liveSoon = (): void => {
     if (liveTimer || stopped) return;

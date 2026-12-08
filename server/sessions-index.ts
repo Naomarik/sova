@@ -63,7 +63,7 @@ import { GUESS_IDLE_MS, readSignals, settleGoAsk, type SignalsFile, signalsOverl
 import { withOpenOffer } from "./session-offers";
 import { dropSessionTags, tagsFor, tagsReader } from "./session-tags";
 import { askTreesOf, branchesOverlay, pruneReadiness, readingsStored, readinessDue, readinessMarkers, readinessOverlay, releaseOldReadinessScans, restoreReadiness, type SavedReadiness, savedReadinessOf } from "./merge-readiness";
-import { connectGeneration, heardGeneration, knownStoreStamp, listGeneration, rowChangedSince, rowChangeSeq, rowsFollowed, runRowSweeps, statStamp, storeStampSeen, storesGeneration } from "./list-generation";
+import { connectGeneration, heardGeneration, knownStoreStamp, listGeneration, rowChangedSince, rowChangeSeq, rowsFollowed, runRowSweeps, sessionRowChanged, statStamp, storeStampSeen, storesGeneration } from "./list-generation";
 import { projectOf, projectOverseerOfPath, readPoState } from "./project-overseer-store";
 import { memoSovaChatNames, nameSovaChat, readSovaChatNames, type SovaChatName } from "./sova-chat-names";
 import { rebuildSovaName } from "./sova-chat-origin";
@@ -496,6 +496,12 @@ async function listHomeSessionFiles(files: string[]): Promise<void> {
 
 /** Told at each full build's walk (server start, a page connecting, the 5-minute sweep): a reader of the homes that
     re-checks them then (homes that arrived from outside). Each must be quick and never throw. */
+/** The rows each listing built again (new or changed), as it handed them out (server/session-events.ts). */
+let rowsBuiltSink: ((rows: readonly SessionSummary[]) => void) | null = null;
+export function onRowsBuilt(fn: ((rows: readonly SessionSummary[]) => void) | null): void {
+  rowsBuiltSink = fn;
+}
+
 const fullBuildListeners = new Set<() => void>();
 export function onFullListBuild(fn: () => void): () => void {
   fullBuildListeners.add(fn);
@@ -1569,6 +1575,28 @@ const readinessRows = new Map<string, SessionSummary>();
 /** When a row changes with no event at all (its signal going after GUESS_IDLE_MS): a build keeps it until then only. */
 const rowExpiry = new Map<string, number>();
 
+/** One timer, at the soonest row expiry still ahead: it names the rows due then, so a window's feed shows a signal
+    going at its time (a build keeps a row only until its expiry), with no clock rebuilding every row meanwhile. */
+let expiryTimer: { at: number; t: ReturnType<typeof setTimeout> } | null = null;
+/** setTimeout's longest delay; a later expiry is re-armed when this one fires. */
+const MAX_TIMER_MS = 2 ** 31 - 1;
+function armExpiry(now = Date.now()): void {
+  let next = Infinity;
+  for (const at of rowExpiry.values()) if (at > now && at < next) next = at;
+  if (expiryTimer && expiryTimer.at === next) return;
+  if (expiryTimer) clearTimeout(expiryTimer.t);
+  expiryTimer = null;
+  if (next === Infinity) return;
+  const t = setTimeout(() => {
+    expiryTimer = null;
+    const at = Date.now();
+    for (const [path, due] of rowExpiry) if (due <= at) sessionRowChanged(path);
+    armExpiry(at);
+  }, Math.min(next - now, MAX_TIMER_MS));
+  t.unref?.();
+  expiryTimer = { at: next, t };
+}
+
 /** readinessDue for rows a listing keeps, each as its build handed it to readiness. */
 function readinessDueKept(rows: readonly SessionSummary[]): void {
   readinessDue(rows.map((r) => readinessRows.get(r.path) ?? r));
@@ -1736,6 +1764,7 @@ async function buildSessionsNow(track?: { files?: string[]; dirty?: ReadonlySet<
   pruneReadiness(out);
   for (const p of readinessRows.keys()) if (!present.has(p)) readinessRows.delete(p);
   for (const p of rowExpiry.keys()) if (!present.has(p)) rowExpiry.delete(p);
+  armExpiry(startedAt);
   releaseOldScans();
   for (let i = 0; i < out.length; i++) if (built.has(out[i]!)) out[i] = await withUnreadReplies(out[i]!);
   // A row equal to the last listing's (same keys, in order, same values) is that object itself:
@@ -1755,7 +1784,13 @@ async function buildSessionsNow(track?: { files?: string[]; dirty?: ReadonlySet<
   }
   // Moved chats (§app.transport/moved-row): their row carries where they went. One object per unchanged row.
   if (Object.keys(allMoved()).length) for (let i = 0; i < out.length; i++) out[i] = withMoved(out[i]!);
+  const prevRows = lastRows;
   lastRows = new Map(out.map((r) => [r.path, r]));
+  // The rows that are new or changed since the last listing: what the background passes read again.
+  if (rowsBuiltSink) {
+    const changed = out.filter((r) => prevRows.get(r.path) !== r);
+    if (changed.length) rowsBuiltSink(changed);
+  }
   const mark: BuildMark = { stores, rowSeq, outside, files: read, live, parents: reads.parents, workers };
   lastMark = mark;
   // Every row that reads them is built from these stamps now (no row was kept past a store that moved).

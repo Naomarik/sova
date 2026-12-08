@@ -53,6 +53,10 @@ const KNOWN: Known[] = [
   { match: /^spawns\.byCaller\.server\/networks\/probe\.ts:/, branch: "feat/idle-session-list", why: "a10: the network probe's `ip` every few seconds" },
   { match: /^reads\.live records\./, branch: "feat/idle-session-list", why: "a10: each terminal chat's 3 s heartbeat makes the next live listing re-read its record" },
   { match: /^spawns\.byCaller\..*(server\/decide-llm\.ts|server\/claude-status\.ts):/, branch: "feat/idle-session-list", why: "a3: the decision features' model calls (the stand-in `claude`) and their retries, set off by the 10 s ticks" },
+  // Kept only under the detached chat driver (the hermetic server's default, which this test uses; macOS, no user
+  // manager): it has no unit events, so the supervisor polls /proc every 2 s while a chat runs (the adopted build's
+  // chat below), with no child process. Under systemd (a9) the watch makes no pass.
+  { match: /^timers\.chat supervisor watch$/, branch: "(kept: detached chat driver, no unit events; a9 covers systemd only)", why: "the 2 s /proc poll of detached chats, no child process" },
   // a5 (coding sessions: build-merged's 30 s re-read of each build, adopted builds' whole transcripts re-read for their
   // worktree) is fixed on its branch; an adopted build below (adoptedBuild) exercises it.
   // a8: Git.

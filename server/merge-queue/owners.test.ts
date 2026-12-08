@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import type { SessionSummary } from "../../shared/protocol";
 import type { TrackedWorktree } from "../../pi-config/extensions/worktrees/state.ts";
-import { forgetStartedQueueChats, noteQueueChatStarted, pickOwner, WorktreeOwners } from "./owners";
+import { forgetStartedQueueChats, noteQueueChatStarted, ownerIndexWork, pickOwner, WorktreeOwners } from "./owners";
 
 const WT = "/w/.worktrees/proj-feat";
 const row = (id: string, cwd: string, minAgo: number, x: Partial<SessionSummary> = {}) =>
@@ -212,4 +212,34 @@ describe("a merge thread's own old branch, as the live server sees it", () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+});
+
+test("pickOwner's session index answers as filtering every session by its cwd would, over each edge of the folder compare", () => {
+  // The rule before the index: a session is in the worktree when its cwd is a folder or starts with the folder and "/".
+  const reference = (folders: readonly string[], sessions: readonly SessionSummary[]) => {
+    const inTree = (s: SessionSummary) => !s.target && !s.queueChat && folders.some((f) => s.cwd === f || s.cwd.startsWith(`${f}/`));
+    const inside = sessions.filter(inTree).sort((a, b) => Date.parse(b.lastActiveAt) - Date.parse(a.lastActiveAt));
+    const pick = inside.find((s) => !s.archived && !s.workerSession) ?? null;
+    return pick ? { session: pick.id } : null;
+  };
+  const cwds = [WT, `${WT}/`, `${WT}/src`, `${WT}//deep`, `${WT}-other`, `${WT}x/y`, "/w/.worktrees", "/", "relative/dir", WT.toUpperCase()];
+  const folderSets = [[WT], [`${WT}/`], ["/w/.worktrees"], ["/"], [WT, "/w/.worktrees/proj-feat"], [`${WT}-other`, WT], ["/nowhere"]];
+  let n = 0;
+  for (const cwd of cwds)
+    for (const minAgo of [1, 5]) {
+      // Several sessions per cwd with equal activity times: list order decides among them, as the filter's stable sort keeps.
+      const sessions = cwds.flatMap((c, i) => [row(`m${n}-${i}`, c, c === cwd ? minAgo : 3), row(`t${n}-${i}`, c, 0, { target: "x" }), row(`q${n}-${i}`, c, 0, { queueChat: { role: "thread" } })]);
+      n++;
+      for (const folders of folderSets) assert.deepEqual(pickOwner(folders, sessions, []), reference(folders, sessions), `${folders.join(",")} with ${cwd} ${minAgo}m`);
+    }
+});
+
+test("pickOwner reads one listing's rows once, however many copies of its array ask; other rows are read again", () => {
+  const rows = [row("A", WT, 5), row("B", "/w/proj", 1)];
+  const before = ownerIndexWork.builds;
+  for (let i = 0; i < 10; i++) assert.deepEqual(pickOwner([WT], [...rows], []), { session: "A" });
+  assert.equal(ownerIndexWork.builds - before, 1, "copies of the same rows: one index");
+  const moved = [rows[0]!, row("B", `${WT}/sub`, 1)];
+  assert.deepEqual(pickOwner([WT], moved, []), { session: "B" }, "a new row object: read again, its cwd counts");
+  assert.equal(ownerIndexWork.builds - before, 2);
 });

@@ -136,10 +136,44 @@ export function topChat(s: SessionSummary, byPath: ReadonlyMap<string, SessionSu
   return cur && !cur.queueChat ? cur : null;
 }
 
+interface SessionIndex {
+  byPath: Map<string, SessionSummary>;
+  /** Each folder → the sessions (not queue chats, not targeted) whose cwd is it or below it, with their list position. */
+  under: Map<string, { s: SessionSummary; at: number }[]>;
+}
+/** The last session list's index: a pass asks the owner of every worktree from the same rows (listSessions hands each
+    caller its own copy of one listing's array), so it is read once, not once per worktree (idle CPU a8: the sweep's
+    ready list scanned every session per worktree). Reused only for the very same row objects, in the same order. */
+/** Tests: session indexes built. */
+export const ownerIndexWork = { builds: 0 };
+let lastIndex: { rows: readonly SessionSummary[]; index: SessionIndex } | null = null;
+const sameRows = (a: readonly SessionSummary[], b: readonly SessionSummary[]) => a === b || (a.length === b.length && a.every((s, i) => s === b[i]));
+function indexOf(sessions: readonly SessionSummary[]): SessionIndex {
+  if (lastIndex && sameRows(lastIndex.rows, sessions)) return lastIndex.index;
+  ownerIndexWork.builds++;
+  const byPath = new Map(sessions.map((s) => [s.path, s]));
+  const under = new Map<string, { s: SessionSummary; at: number }[]>();
+  sessions.forEach((s, at) => {
+    if (s.target || s.queueChat || !s.cwd.startsWith("/")) return;
+    // The cwd itself and every folder above it, as the plain string compare reads them (no resolving).
+    for (let f = s.cwd; ; ) {
+      const list = under.get(f) ?? [];
+      list.push({ s, at });
+      under.set(f, list);
+      const cut = f.lastIndexOf("/");
+      if (cut <= 0) break;
+      f = f.slice(0, cut);
+    }
+  });
+  const index = { byPath, under };
+  lastIndex = { rows: [...sessions], index };
+  return index;
+}
+
 /** The rule above, over a session list and the worktree's trackers. `folders`: the worktree's path as
     git lists it and canonical (a chat's cwd is compared to both, never resolved: no file system call per chat). */
 export function pickOwner(folders: readonly string[], sessions: readonly SessionSummary[], trackers: readonly Tracker[]): Owner | null {
-  const byPath = new Map(sessions.map((s) => [s.path, s]));
+  const { byPath, under } = indexOf(sessions);
   const up = (list: readonly SessionSummary[]) => list.map((s) => topChat(s, byPath)).filter((s): s is SessionSummary => !!s);
   const tracking = up(
     trackers
@@ -147,8 +181,10 @@ export function pickOwner(folders: readonly string[], sessions: readonly Session
       .filter((s): s is SessionSummary => !!s)
       .sort(newest),
   );
-  const inTree = (s: SessionSummary) => !s.target && !s.queueChat && folders.some((f) => s.cwd === f || s.cwd.startsWith(`${f}/`));
-  const inside = sessions.filter(inTree).sort(newest);
+  // The sessions in the worktree (cwd it or below it), in list order, then newest first: as filtering the list would.
+  const found = new Map<number, SessionSummary>();
+  for (const f of folders) for (const e of under.get(f) ?? []) found.set(e.at, e.s);
+  const inside = [...found.entries()].sort((a, b) => a[0] - b[0]).map((e) => e[1]).sort(newest);
   const mains = inside.filter((s) => !s.workerSession);
   const workersUp = up(inside.filter((s) => s.workerSession));
   const order = [...tracking, ...mains, ...workersUp];

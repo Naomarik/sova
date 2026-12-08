@@ -4,7 +4,7 @@ import type { MergeCheckDecl } from "../../shared/project-contract";
 import type { MergeTrial } from "../../shared/merge-queue";
 import type { Caller } from "../project-services/engine";
 import { merger } from "./routes";
-import { changedFilesOf, changedSections, dryRunMergeChecks, dryRunReasons, dryRunWhyLine, releaseFolders, trialEndedText, trialReleaseChecks, untriedWhy } from "./setup-branch";
+import { changedFilesOf, changedSections, ownSetupFile, dryRunMergeChecks, dryRunReasons, dryRunWhyLine, releaseFolders, trialEndedText, trialReleaseChecks, untriedWhy } from "./setup-branch";
 import type { ProjectDef } from "../../shared/project-contract";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { draftsHash } from "../spec-drafts-state";
@@ -23,6 +23,22 @@ describe("a setup branch (pure rules)", () => {
     assert.deepEqual(changedSections({ merge: { checks: "none" } }, { merge: { checks: "none" }, open: { endpoint: "x" } }), []);
     assert.deepEqual(changedSections({ merge: { target: "main", checks: "none" } }, { merge: { checks: "none", target: "main" } }), [], "key order is not a change");
     assert.deepEqual(changedSections({ release: { playbook: "a" } }, { release: { playbook: "b" }, deploy: { targets: [] } }), ["release", "deploy"]);
+  });
+
+  test("the setup's own files: its folders, the kits merge names and each file a pipeline command runs", () => {
+    const def = {
+      merge: { review: "./kits/review/", request: "kits/request", checks: [{ id: "site", run: ["node", "scripts/merge-checks/site.mjs"] }], regenerate: { paths: ["gen/**"], run: ["${checkout}/tools/regen"] } },
+      release: { checks: [{ id: "pack", run: ["./tools/pack.sh"] }] },
+      deploy: { targets: { prod: { steps: [{ id: "up", run: ["tools/deploy", "--to", "${host.PROD}"] }] } } },
+      setup: [{ id: "deps", run: ["tools/setup"] }],
+    };
+    const own = ownSetupFile(def);
+    const yes = [".sova/bin/regenerate", ".sova/bin/x/y", ".sova/playbook-config/merge-queue/PLAYBOOK.md", ".sova/playbook-config/project-setup/PLAYBOOK.md", "kits/review/PLAYBOOK.md", "kits/request/x.md", "scripts/merge-checks/site.mjs", "tools/regen", "tools/pack.sh", "tools/deploy"];
+    const no = [".sova/bin2/x", ".sova/playbooks/ab/PLAYBOOK.md", ".sova/spec/drafts/x.md", "kits/reviewer.md", "node", "scripts/merge-checks/other.mjs", "tools/setup", "src/a.ts"];
+    for (const p of yes) assert.equal(own(p), true, p);
+    for (const p of no) assert.equal(own(p), false, p);
+    assert.equal(ownSetupFile(null)(".sova/bin/x"), true, "the folders count with no definition");
+    assert.equal(ownSetupFile(null)("tools/pack.sh"), false);
   });
 
   test("services count only when a merge check requires the one changed, on either side", () => {
@@ -246,9 +262,11 @@ describe("merge.try and the land gate", () => {
   test("the proposal's files: every file the branch changes, sorted, setup marked by the gate's rule", async () => {
     const { k } = setup();
     try {
-      const b = k.repo.branch("setup/files", { ".sova/project.json": DEF_TEXT("true"), ".sova/playbooks/release/release.json": "{}\n", "scripts/check.sh": "true\n", ".sova/spec/drafts/x.md": "x\n" });
+      const b = k.repo.branch("setup/files", { ".sova/project.json": DEF_TEXT("true"), ".sova/playbooks/release/release.json": "{}\n", "scripts/check.sh": "true\n", ".sova/spec/drafts/x.md": "x\n", ".sova/bin/regenerate": "true\n", ".sova/playbook-config/merge-queue/PLAYBOOK.md": "# notes\n" });
       const files = await changedFilesOf(realGit, k.repo.root, k.repo.target, b.head);
       assert.deepEqual(files, [
+        { path: ".sova/bin/regenerate", status: "A", setup: true },
+        { path: ".sova/playbook-config/merge-queue/PLAYBOOK.md", status: "A", setup: true },
         { path: ".sova/playbooks/release/release.json", status: "A", setup: true },
         { path: ".sova/project.json", status: "A", setup: true },
         { path: ".sova/spec/drafts/x.md", status: "A", setup: false },
@@ -268,6 +286,10 @@ describe("merge.try and the land gate", () => {
       k.repo.branch("feat/plain", { "b.txt": "b\n" });
       const r = await call("merge.add", { project: k.repo.root, branch: "feat/plain" }, op);
       assert.equal(r.ok, true, r.error?.message);
+      // The setup's own scripts and notes are listed as the setup's, yet need no trial: the landing runs them itself.
+      k.repo.branch("setup/notes", { ".sova/playbook-config/merge-queue/PLAYBOOK.md": "# notes\n", ".sova/bin/regenerate": "true\n" });
+      const n = await call("merge.add", { project: k.repo.root, branch: "setup/notes" }, op);
+      assert.equal(n.ok, true, n.error?.message);
     } finally {
       await k.done();
     }

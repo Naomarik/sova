@@ -71,6 +71,7 @@ takes effect on its own landing (the run says "This branch changed its own rules
 | `push` | `true` / `false`: push the target to `origin` after each landing; default: push when an `origin` exists |
 | `checks` | 1 to 30 checks in run order, at least one not `optional`; or `"none"` (the project has no automated tests: every landing reads "No checks declared"). Absent: the queue falls back to `test.run` with its `requires`; with no `test` either, the project isn't served |
 | `install` | `{run, inputs, timeout?}`: run in the merge copy only when a branch changes one of `inputs` (the lockfiles); make it offline/frozen (`pnpm install --frozen-lockfile --offline`, `npm ci --offline`, `bundle install --local`, `poetry install --no-root --sync`, `cargo fetch --locked --offline`). `inputs` must exist; `timeout` default 120, at most 1800 |
+| `regenerate` | `{paths, run, timeout?}`: the files the project regenerates rather than writes by hand, and the one command that rebuilds them. Optional; absent, every conflict goes to the merge thread as today. Read from the target's definition only, never the branch's. `paths`: 1 to 50 globs as in `rules`; `run`: an argv with the same templates as `install`, run at the merge copy's root; `timeout` default 120, at most 1800. When a landing's merge conflicts **only** in files matching `paths` (spec drafts aside), the queue takes the target's side of those files, finishes the merge, runs `setup` and the install as any run does (so the command sees the branch's dependencies), then runs `run` with the conflicted paths appended as arguments and listed in `$SOVA_REGENERATE_PATHS` (one per line). It keeps the result only when the command exits 0, nothing is left unmerged and nothing outside `paths` changed; the run then goes on to the checks with a step "Regenerate conflicted files" and a landing note. Anything else (one hand-written file among the conflicted ones, a failure, a timeout, a change outside `paths`) takes the usual conflict path, with the step's log on the run. Refused: a glob that matches an `install` input (a lockfile is never regenerated: the install runs offline) or `.sova/project.json`. A trial runs the command on the up-to-date copy with every tracked file that matches `paths`: it must exit 0 and change nothing |
 | `review` | a review kit's folder (relative; holds `PLAYBOOK.md`): a read-only reviewer chat reads each branch with it, beside the checks. Absent: no review step |
 | `land` | `"local"` (default: the target fast-forwards to the tested commit), `"github-pr"`, `"gitlab-mr"` or `"push-branch"`. A choice saved on this computer wins over it. **Releases need `local`** |
 | `request` | the request kit's folder: how a pull/merge request's title and body are written. Only with a request `land` |
@@ -167,6 +168,20 @@ request:
   ],
   "install": {"run": ["uv", "sync", "--frozen", "--offline"], "inputs": ["uv.lock", "pyproject.toml"], "timeout": 600},
   "land": "github-pr"
+}
+```
+
+A project whose generated API client and schema docs conflict whenever two branches touch the API, rebuilt by one
+script of its own (`.sova/bin/regenerate`: offline, from the sources and the installed packages, writing only the
+files it is given):
+
+```json
+"merge": {
+  "checks": [
+    {"id": "unit", "label": "Unit tests", "run": ["npx", "vitest", "run"], "timeout": 900, "rerun": true}
+  ],
+  "install": {"run": ["npm", "ci", "--offline", "--no-audit"], "inputs": ["package-lock.json"], "timeout": 600},
+  "regenerate": {"paths": ["src/api/generated/**", "docs/api/schema.md"], "run": [".sova/bin/regenerate"], "timeout": 300}
 }
 ```
 

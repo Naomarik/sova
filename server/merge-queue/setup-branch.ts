@@ -103,7 +103,40 @@ export function dryRunReasons(branch: ProjectDef | null, target: ProjectDef | nu
 /** The reasons as one line: the first, then " and {n} more". Pure. */
 export const dryRunWhyLine = (reasons: readonly string[]): string => (reasons.length ? `${reasons[0]}${reasons.length > 1 ? ` and ${reasons.length - 1} more` : ""}` : "changes the project's setup");
 
-/** One file a branch changes, as the Setup chat's proposal lists it: `setup` by the land gate's own rule. */
+/** The folders whose files are the setup's own whatever the definition says: the scripts a check or step runs and
+    the config of Sova's own chats for the project (the merge thread's notes, the review and request kits, the setup
+    notes, the release playbook). */
+export const SETUP_OWN_FOLDERS = [".sova/bin", ".sova/playbook-config"] as const;
+
+const rec = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
+const bare = (p: string): string => p.replace(/^\$\{checkout\}\//, "").replace(/^\.\//, "").replace(/\/+$/, "");
+
+/**
+ * Whether a path is one of the setup's own files beyond what the land gate counts, by a raw definition (the branch's
+ * head): under `.sova/bin/` or `.sova/playbook-config/`, in the review or request kit `merge` names, or a file a
+ * pipeline command runs (a path, holding a `/`, in any `run` argv of `merge`, `release` or `deploy`, relative to the
+ * repository). These
+ * are what the Setup chat writes beside the sections (PLAYBOOK flow step 6); they need no trial of their own, since the
+ * landing run itself runs the branch's copy of them. Pure.
+ */
+export function ownSetupFile(def: Record<string, unknown> | null): (path: string) => boolean {
+  const merge = rec(def?.merge);
+  const folders: string[] = [...SETUP_OWN_FOLDERS, ...[merge.review, merge.request].filter((p): p is string => typeof p === "string" && !!bare(p)).map(bare)];
+  const runs = new Set<string>();
+  const walk = (v: unknown): void => {
+    if (Array.isArray(v)) for (const x of v) walk(x);
+    else if (v && typeof v === "object")
+      for (const [k, x] of Object.entries(v)) {
+        if (k === "run" && Array.isArray(x)) for (const s of x) if (typeof s === "string" && bare(s).includes("/") && !s.includes("${host.")) runs.add(bare(s));
+        walk(x);
+      }
+  };
+  walk([def?.merge, def?.release, def?.deploy]);
+  return (path) => runs.has(path) || folders.some((f) => path === f || path.startsWith(`${f}/`));
+}
+
+/** One file a branch changes, as the Setup chat's proposal lists it: `setup` by the land gate's own rule, or one of the
+ *  setup's own files (`ownSetupFile`). */
 export type FileChange = "A" | "M" | "D" | "R";
 export interface ChangedFile {
   path: string;
@@ -113,8 +146,9 @@ export interface ChangedFile {
 
 /**
  * Every file a branch changes against its target at `head` (from the merge base; renames as their new path), each
- * marked setup when the land gate counts it: `.sova/project.json` when its counted sections changed, and the release
- * playbook folder's files. Sorted by path; null when Git can't tell.
+ * marked setup when the land gate counts it (`.sova/project.json` when its counted sections changed, and the release
+ * playbook folder's files) or it is one of the setup's own files at `head` (`ownSetupFile`). Sorted by path; null when
+ * Git can't tell.
  */
 export async function changedFilesOf(git: Git, root: string, base: string, head: string): Promise<ChangedFile[] | null> {
   const mb = await git(["merge-base", base, head], root);
@@ -123,6 +157,14 @@ export async function changedFilesOf(git: Git, root: string, base: string, head:
   if (diff.code !== 0) return null;
   const change = await setupChangeOf(git, root, base, head);
   const setupFiles = new Set(change?.files ?? []);
+  const shown = await git(["show", `${head}:${CONTRACT_FILE}`], root);
+  let headDef: Record<string, unknown> | null = null;
+  try {
+    headDef = shown.code === 0 ? rec(JSON.parse(shown.stdout)) : null;
+  } catch {
+    headDef = null;
+  }
+  const own = ownSetupFile(headDef);
   const out: ChangedFile[] = [];
   for (const line of diff.stdout.split("\n")) {
     const parts = line.split("\t");
@@ -130,7 +172,7 @@ export async function changedFilesOf(git: Git, root: string, base: string, head:
     if (!code) continue;
     const path = (code.startsWith("R") ? parts[2] : parts[1]) ?? "";
     const status = (code[0] === "A" || code[0] === "D" || code[0] === "R" ? code[0] : "M") as FileChange;
-    const setup = path === CONTRACT_FILE ? !!change && change.sections.length > 0 : setupFiles.has(path) || (code.startsWith("R") && setupFiles.has(parts[1] ?? ""));
+    const setup = path === CONTRACT_FILE ? !!change && change.sections.length > 0 : setupFiles.has(path) || (code.startsWith("R") && setupFiles.has(parts[1] ?? "")) || own(path);
     out.push({ path, status, setup });
   }
   return out.sort((a, b) => a.path.localeCompare(b.path));

@@ -385,6 +385,7 @@ export function pipelineRows(def, extras = {}) {
   const s = [{ text: `Merge onto newest ${target} in the merge copy` }];
   if (def.setup?.length) s.push({ text: `Setup: ${def.setup.map((x) => x.id).join(", ")}` });
   if (def.merge?.install) s.push({ text: `Install when ${def.merge.install.inputs.join(", ")} change: ${short(argvText(def.merge.install.run), 50)}` });
+  if (def.merge?.regenerate) s.push({ text: `A conflict only in ${short(def.merge.regenerate.paths.join(", "), 40)}: regenerate with ${short(argvText(def.merge.regenerate.run), 40)}` });
   if (extras.spec) s.push({ text: "Spec drafts made official" });
   const checkText = (c) => `${c.label}: ${short(argvText(c.run))} (≤ ${mins(c.timeout)}${c.requires.length ? `, needs ${c.requires.join(", ")}` : ""})`;
   const required = Array.isArray(checks) ? checks.filter((x) => !x.optional) : [];
@@ -527,8 +528,9 @@ function onPath(prog, root) {
   return false;
 }
 
-/** Problems and notes about a merge section Sova's parser can't see. Pure but for file and PATH reads under `root`. */
-export function mergeProblems(raw, def, root) {
+/** Problems and notes about a merge section Sova's parser can't see. Pure but for file, PATH and Git reads under
+ *  `root`; `globMatches` is the contract's (the one reading of the merge section's globs). */
+export function mergeProblems(raw, def, root, globMatches = null) {
   const problems = [];
   const notes = [];
   const m = def.merge;
@@ -556,6 +558,14 @@ export function mergeProblems(raw, def, root) {
   if (m?.review && !existsSync(join(root, m.review, "PLAYBOOK.md"))) problems.push(`merge.review: ${m.review}/PLAYBOOK.md is missing: the review step would have no kit`);
   if (m?.request && !existsSync(join(root, m.request))) problems.push(`merge.request: ${m.request} is missing`);
   for (const f of m?.install?.inputs ?? []) if (!existsSync(join(root, f))) problems.push(`merge.install.inputs: ${f} is not in the checkout`);
+  // The regenerate step: its command as a check's would be read, and globs that name no file (a typo regenerates nothing).
+  const rg = m?.regenerate;
+  if (rg) {
+    if (SHELLS.has(rg.run[0]) && rg.run.some((a) => a === "-c" || a === "-lc")) problems.push("merge.regenerate.run: a shell string inside an argv; put the command in a script under .sova/bin/ and run that");
+    if (!/\$\{/.test(rg.run[0]) && !onPath(rg.run[0], root)) notes.push(`merge.regenerate.run: ${rg.run[0]} is not in this checkout or on this chat's PATH; the merge copy must have it (a trial proves it)`);
+    const tracked = (git(root, "ls-files") ?? "").split("\n").filter(Boolean);
+    if (globMatches && tracked.length) for (const g of rg.paths) if (!tracked.some((f) => globMatches([g], f))) notes.push(`merge.regenerate.paths: ${g} matches no tracked file: nothing would be regenerated for it`);
+  }
   if (def.release && m?.land && m.land !== "local") problems.push(`merge.land is "${m.land}": a release lands its commit on the target and pushes it itself, so Start Release is refused until it lands locally`);
   const remotes = (git(root, "remote") ?? "").split("\n").filter(Boolean);
   if (m?.push === true && !remotes.includes("origin")) notes.push("merge.push is true but there is no origin remote: nothing is pushed");
@@ -587,7 +597,7 @@ export async function check(root, { base } = {}) {
   try {
     if (formatText(text) !== text) problems.push(`${CONTRACT_FILE}: not in canonical form: run fmt`);
   } catch {}
-  const mp = mergeProblems(raw, def, root);
+  const mp = mergeProblems(raw, def, root, typeof c.globMatches === "function" ? c.globMatches : null);
   problems.push(...mp.problems);
   notes.push(...mp.notes);
   if (def.release) {

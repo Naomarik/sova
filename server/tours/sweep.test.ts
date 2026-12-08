@@ -10,12 +10,13 @@ import { TourJobStore } from "./job";
 import { TourPrivateStore } from "./private";
 import { markTourSessionDeleted } from "./deleted";
 import { startTourSweep, sweepMissingTourOwners, tourOwnerStates, tourSweepCounters } from "./sweep";
-import { forgetTourOwner, knownTourOwnerState, readKnownTourOwner, rememberTourOwner, scanTourOwnerFiles, tourOwnerPath } from "./ownership";
+import { captureTourOwnerRoots, currentTourOwnerRoot, forgetTourOwner, knownTourOwnerState, readKnownTourOwner, rememberTourOwner, scanTourOwnerFiles, tourOwnerPath } from "./ownership";
 import { extraSessionRoots, setExtraSessionRoots, SESSIONS_DIR } from "../paths";
 import { digest } from "./assets";
 import { randomUUID } from "node:crypto";
 import { stateRoot } from "../state-root";
 import { idleCounters } from "../idle-readout";
+import { chatHome, ensureChatHome, homeSessionsDir, homesRoot } from "../chat-homes/root";
 
 const at = "2026-01-02T03:04:05.000Z";
 function setup() {
@@ -420,4 +421,22 @@ test("a settled chat is searched again when a session folder appears or comes ba
     clock += 60_000; await control.run(); assert.equal(removed, 1, "confirmed a minute later, as before the ledger");
     await control.stop();
   } finally { f.close(); }
+});
+test("the server's own pass sees a chat home's owner by asking that one home, the same answer the full root list gives", async () => {
+  const f = setup(), original = extraSessionRoots(), id = `home-owner-${randomUUID()}`, gone = `gone-home-${randomUUID()}`;
+  try {
+    mkdirSync(SESSIONS_DIR, { recursive: true }); setExtraSessionRoots(() => [f.sessions]);
+    ensureChatHome(id); ensureChatHome(gone); rmSync(chatHome(gone), { recursive: true, force: true });
+    const file = join(homeSessionsDir(id), `fixture_${id}.jsonl`); mkdirSync(homeSessionsDir(id), { recursive: true });
+    writeFileSync(file, JSON.stringify({ type: "session", version: 3, id, timestamp: at, cwd: f.root }) + "\n");
+    // The rule: for each kind of folder, the one-folder answer is the full list's.
+    const listed = captureTourOwnerRoots();
+    for (const path of [SESSIONS_DIR, f.sessions, homeSessionsDir(id), homeSessionsDir(gone), chatHome(id), join(f.root, "elsewhere")])
+      assert.deepEqual(currentTourOwnerRoot(path), listed.find(root => root.path === path), path);
+    f.publish(id); assert.equal(await rememberTourOwner(id, file, { root: f.state }), true);
+    chmodSync(homesRoot(), 0o100); // Homes can be entered, not listed: a pass that listed them could not see this owner.
+    assert.equal(captureTourOwnerRoots().some(root => root.path === homeSessionsDir(id)), false, "positive control: the listing misses the home");
+    const result = await sweepMissingTourOwners({ root: f.state, warning: () => {}, cleanup: async () => { assert.fail("nothing is cleaned"); } });
+    assert.deepEqual([result.checked, result.unknown], [1, 0], "present from its own home, without listing the homes");
+  } finally { chmodSync(homesRoot(), 0o700); setExtraSessionRoots(() => original); rmSync(chatHome(id), { recursive: true, force: true }); f.close(); }
 });

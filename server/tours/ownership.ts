@@ -2,12 +2,12 @@ import { constants, existsSync, lstatSync, readdirSync, renameSync, rmSync } fro
 import { randomUUID } from "node:crypto";
 import { closeSync, fstatSync, openSync, readSync } from "node:fs";
 import { lstat, open, readdir } from "node:fs/promises";
-import { dirname, isAbsolute, join, relative, sep } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, sep } from "node:path";
 import type { HHeader } from "../../shared/harness";
 import { lineHeader } from "../harness/pi/reader";
 import { indexedSessionPaths, idOf } from "../sessions-index";
 import { extraSessionRoots, resolveSessionPath, SESSIONS_DIR } from "../paths";
-import { homeSessionsDir, homesRoot, listHomeIds } from "../chat-homes/root";
+import { hasHome, homeSessionsDir, homesRoot, listHomeIds } from "../chat-homes/root";
 import { stateRoot } from "../state-root";
 import { isTourSession } from "./store";
 import { isTourSessionDeleted } from "./deleted";
@@ -71,8 +71,9 @@ export async function rememberTourOwner(id: string, file: string, options: { roo
   finally { if (temporary) try { containedPath(root, temporary, true); rmSync(temporary, { force: true }); } catch { /* A failed private write must never expose its path. */ } }
 }
 /** Stats the recorded file and reads its one header; the parent folder is listed only to prove an absence. */
-export async function knownTourOwnerState(owner: KnownTourOwner, roots: readonly TourOwnerRoot[]): Promise<"present" | "missing" | "unknown"> {
-  if (!roots.some(root => root.path === owner.scopeRoot.path && containsOwner(root, owner.file))) return "unknown";
+export async function knownTourOwnerState(owner: KnownTourOwner, roots: readonly TourOwnerRoot[] | TourOwnerRootLookup): Promise<"present" | "missing" | "unknown"> {
+  const visible = typeof roots === "function" ? roots(owner.scopeRoot.path) : roots.find(root => root.path === owner.scopeRoot.path && containsOwner(root, owner.file));
+  if (!visible || !containsOwner(visible, owner.file)) return "unknown";
   try {
     containedPath(owner.scopeRoot.path, owner.parentRoot);
     if (!(await lstat(owner.parentRoot)).isDirectory()) return "unknown";
@@ -118,6 +119,21 @@ export function knownTourOwnerSessions(root = stateRoot()): { sessions: string[]
     }
   } catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") unknown = true; }
   return { sessions, unknown };
+}
+/** Answers whether one folder is among the visible session roots, and how, without listing every chat home. */
+export type TourOwnerRootLookup = (path: string) => TourOwnerRoot | undefined;
+/** The root captureTourOwnerRoots() would list at `path` now, the same in each case: the agent dir's sessions,
+    an organization's or project's sessions, or a chat home's (asked of that one home, not of a home listing). */
+export function currentTourOwnerRoot(path: string): TourOwnerRoot | undefined {
+  if (path === SESSIONS_DIR) return { path, flat: false };
+  if (extraSessionRoots().includes(path)) return { path, flat: true };
+  let homes: string; try { homes = homesRoot(); } catch { return undefined; }
+  const home = dirname(path), id = basename(home);
+  return basename(path) === "sessions" && dirname(home) === homes && homeSessionsDir(id) === path && hasHome(id) && existsSync(home) ? { path, flat: true } : undefined;
+}
+/** The visible roots other than chat homes (what tourOwnerRootsStamp keeps), without listing the homes. */
+export function currentTourOwnerRootsWithoutHomes(): readonly TourOwnerRoot[] {
+  return captureTourOwnerRoots([{ path: SESSIONS_DIR, flat: false }, ...extraSessionRoots().map(path => ({ path, flat: true }))]);
 }
 /** A recovery pass must use this same immutable visibility snapshot for both confirmations. Each chat home's
     `sessions/` is a flat root of its own (§app.chat-homes/new-chats); no homes adds none. */

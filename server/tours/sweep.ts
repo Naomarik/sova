@@ -7,7 +7,7 @@ import { isTourSession } from "./store";
 import { TourShares } from "./shares";
 import { TourJobStore } from "./job";
 import { tourSessionDeletionStatus } from "./deleted";
-import { captureTourOwnerRoots, knownTourOwnerSessions, knownTourOwnerState, readKnownTourOwner, rememberTourOwner, scanTourOwnerFiles, tourOwnerHeader, tourOwnerHeaderReads, tourOwnerIndexesKnown, tourOwnerRootsStamp, type TourOwnerRoot } from "./ownership";
+import { captureTourOwnerRoots, currentTourOwnerRoot, currentTourOwnerRootsWithoutHomes, knownTourOwnerSessions, knownTourOwnerState, readKnownTourOwner, rememberTourOwner, scanTourOwnerFiles, tourOwnerHeader, tourOwnerHeaderReads, tourOwnerIndexesKnown, tourOwnerRootsStamp, type TourOwnerRoot, type TourOwnerRootLookup } from "./ownership";
 import { idlePeriod, noteTimerWork } from "../idle-readout";
 
 export type TourOwnerState = "present" | "missing" | "unknown";
@@ -66,27 +66,39 @@ async function candidates(root: string): Promise<{ sessions: string[]; failed: b
   const known = knownTourOwnerSessions(root); for (const id of known.sessions) sessions.add(id); failed ||= known.unknown;
   return { sessions: [...sessions], failed }; 
 }
+/** A pass's view of the visible session roots. The full list (every chat home's folder among them) is built
+    only when the pass needs it, a full scan or an absence, then kept for the rest of the pass; the cheap
+    reading asks only about each recorded owner's own folder. */
+interface TourRootsView { list(): readonly TourOwnerRoot[]; lookup: readonly TourOwnerRoot[] | TourOwnerRootLookup; stamp(): string }
+const listedView = (roots: readonly TourOwnerRoot[]): TourRootsView => ({ list: () => roots, lookup: roots, stamp: () => tourOwnerRootsStamp(roots) });
+function currentView(): TourRootsView {
+  let roots: readonly TourOwnerRoot[] | undefined;
+  return { list: () => roots ??= captureTourOwnerRoots(), lookup: currentTourOwnerRoot, stamp: () => tourOwnerRootsStamp(currentTourOwnerRootsWithoutHomes()) };
+}
 /** Cheap per-tick reading: only the owner record and the one file it names, never a listing of any root.
     "present" when that exact file is still a plain transcript with its own header under a visible root. */
-async function cheapReading(id: string, roots: readonly TourOwnerRoot[], root: string): Promise<{ present: boolean; reading: string }> {
+async function cheapReading(id: string, roots: TourRootsView, root: string): Promise<{ present: boolean; reading: string }> {
   const birth = readKnownTourOwner(id, root);
   if (birth.status !== "known") return { present: false, reading: `record:${birth.status}` };
-  const state = await knownTourOwnerState(birth.owner, roots);
+  const state = await knownTourOwnerState(birth.owner, roots.lookup);
   return { present: state === "present", reading: `${state}:${birth.owner.file}` };
 }
-export async function tourOwnerStates(sessions: readonly string[], suppliedRoots?: readonly TourOwnerRoot[], root = stateRoot(), scanOwners: typeof scanTourOwnerFiles = scanTourOwnerFiles, scans?: TourScanLedger): Promise<ReadonlyMap<string, TourOwnerState>> {
-  const roots = suppliedRoots ?? captureTourOwnerRoots(), found = new Map<string, TourOwnerState>();
+export function tourOwnerStates(sessions: readonly string[], suppliedRoots?: readonly TourOwnerRoot[], root = stateRoot(), scanOwners: typeof scanTourOwnerFiles = scanTourOwnerFiles, scans?: TourScanLedger): Promise<ReadonlyMap<string, TourOwnerState>> {
+  return ownerStatesIn(sessions, suppliedRoots ? listedView(suppliedRoots) : currentView(), root, scanOwners, scans);
+}
+async function ownerStatesIn(sessions: readonly string[], view: TourRootsView, root: string, scanOwners: typeof scanTourOwnerFiles, scans?: TourScanLedger): Promise<ReadonlyMap<string, TourOwnerState>> {
+  const found = new Map<string, TourOwnerState>();
   const rest: string[] = [], readings = new Map<string, string>();
   let rootsStamp: string | undefined;
   for (const id of new Set(sessions)) {
-    const cheap = await cheapReading(id, roots, root);
+    const cheap = await cheapReading(id, view, root);
     if (cheap.present) { scans?.settled.delete(id); found.set(id, "present"); continue; }
-    const reading = `${cheap.reading}|${rootsStamp ??= tourOwnerRootsStamp(roots)}`, settled = scans?.settled.get(id);
+    const reading = `${cheap.reading}|${rootsStamp ??= view.stamp()}`, settled = scans?.settled.get(id);
     if (settled?.reading === reading) { found.set(id, settled.state); continue; }
     rest.push(id); readings.set(id, reading);
   }
   if (!rest.length) return found;
-  const scan = await scanOwners(roots), wanted = new Set(rest);
+  const roots = view.list(), scan = await scanOwners(roots), wanted = new Set(rest);
   tourSweepCounts.fullScans++;
   let headersComplete = true;
   for (const file of scan.files) {
@@ -112,8 +124,10 @@ export async function sweepMissingTourOwners(options: TourSweepOptions = {}): Pr
   const root = options.root ?? stateRoot(), result: TourSweepResult = { checked: 0, removed: 0, unknown: 0, failed: 0 };
   const warn = options.warning ?? warning;
   let sessions: readonly string[], owners: ReadonlyMap<string, TourOwnerState> = new Map();
-  let roots: readonly TourOwnerRoot[];
-  try { roots = captureTourOwnerRoots(options.sessionRoots); } catch { result.failed++; warn(); return result; }
+  let view: TourRootsView;
+  // Supplied roots (or a supplied owner check) get one listed snapshot up front, as before; the server's own
+  // sweep lists every chat home only when a pass needs the full list.
+  try { view = options.sessionRoots || options.owners ? listedView(captureTourOwnerRoots(options.sessionRoots)) : currentView(); } catch { result.failed++; warn(); return result; }
   try {
     const collected = options.candidates ? { sessions: await options.candidates(), failed: false } : await candidates(root);
     sessions = [...new Set(collected.sessions)].filter(isTourSession);
@@ -123,10 +137,11 @@ export async function sweepMissingTourOwners(options: TourSweepOptions = {}): Pr
   const unmarked = sessions.filter(id => tourSessionDeletionStatus(root, id) === "not-deleted");
   const scans = options.scans, alreadySettled = new Set(scans?.settled.keys());
   if (scans) for (const id of scans.settled.keys()) if (!unmarked.includes(id)) scans.settled.delete(id);
-  const ownerStates = (ids: readonly string[]) => options.owners?.(ids, roots) ?? tourOwnerStates(ids, roots, root, scanTourOwnerFiles, scans);
+  const ownerStates = (ids: readonly string[]) => options.owners?.(ids, view.list()) ?? ownerStatesIn(ids, view, root, scanTourOwnerFiles, scans);
   try { if (unmarked.length) owners = await ownerStates(unmarked); }
   catch { result.failed++; }
-  const absence = options.absence, now = options.now ?? Date.now, rootsKey = JSON.stringify(roots);
+  const absence = options.absence, now = options.now ?? Date.now;
+  let rootsKeyed: string | undefined; const rootsKey = () => rootsKeyed ??= JSON.stringify(view.list());
   if (absence) for (const id of absence.seen.keys()) if (!sessions.includes(id)) absence.seen.delete(id);
   const cleanup = options.cleanup ?? (async (id: string) => { const { removeSessionTours } = await import("./lifecycle"); await removeSessionTours(id); });
   for (const session of sessions) {
@@ -142,7 +157,7 @@ export async function sweepMissingTourOwners(options: TourSweepOptions = {}): Pr
         // Absence alone: a second sighting at least a minute later, over the same folders, confirms it. A
         // first sighting rests on this pass's reading; only the confirming one checks again before cleaning.
         const first = absence.seen.get(session), at = now();
-        if (!first || first.roots !== rootsKey) { absence.seen.set(session, { at, roots: rootsKey }); result.unknown++; continue; }
+        if (!first || first.roots !== rootsKey()) { absence.seen.set(session, { at, roots: rootsKey() }); result.unknown++; continue; }
         if (at - first.at < absence.minMs) { result.unknown++; continue; }
       }
       if (marker === "not-deleted") {
@@ -150,7 +165,7 @@ export async function sweepMissingTourOwners(options: TourSweepOptions = {}): Pr
         if (current.get(session) === "present") { absence?.seen.delete(session); continue; }
         if (current.get(session) !== "missing") { absence?.seen.delete(session); result.unknown++; continue; }
       }
-      if (marker !== "deleted" && JSON.stringify(captureTourOwnerRoots(options.sessionRoots)) !== rootsKey) { absence?.seen.delete(session); result.unknown++; continue; }
+      if (marker !== "deleted" && JSON.stringify(captureTourOwnerRoots(options.sessionRoots)) !== rootsKey()) { absence?.seen.delete(session); result.unknown++; continue; }
       await cleanup(session); result.removed++;
       if (marker !== "deleted") { absence?.seen.delete(session); (options.removedAbsent ?? removedAbsent)(); }
     } catch { absence?.seen.delete(session); result.failed++; }

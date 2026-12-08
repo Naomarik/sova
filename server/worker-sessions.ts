@@ -87,6 +87,9 @@ const sameNames = (a: ScanEntry["names"], b: ScanEntry["names"]): boolean => {
 };
 
 /** What `parents` reads of the live records, and nothing else: their previews and clocks move all the time. */
+/** Live records by session file, then pid: the folder's own order is no fact about them. */
+const byOwner = (a: RawLiveRecord, b: RawLiveRecord): number => (a.sessionFile ?? "").localeCompare(b.sessionFile ?? "") || a.pid - b.pid;
+
 function liveWorkersKey(live: readonly RawLiveRecord[]): string {
   return JSON.stringify(
     live.map((r) => {
@@ -245,7 +248,9 @@ export class WorkerSessions {
       } catch {
         // unreadable live dir: the files' own records still stand
       }
-      const key = `${this.version}\0${liveWorkersKey(live)}`;
+      // Keyed in a fixed order: a heartbeat's rename reorders the folder's listing, and the same records in another
+      // order keep the answer (a new one here builds every row of the list again).
+      const key = `${this.version}\0${liveWorkersKey([...live].sort(byOwner))}`;
       if (this.parentsMemo?.key === key) return this.parentsMemo.out;
       const out = this.readParents(live);
       this.parentsMemo = { key, out };
@@ -337,7 +342,7 @@ export class WorkerSessions {
     }
     const liveRefs = liveWorkerRefs(live);
     // Resolving every ref costs a roots lookup per ref: with the same inputs, the same answer.
-    const key = `${this.version}\0${[...listed].join("\n")}\0${liveRefs.join("\n")}`;
+    const key = `${this.version}\0${[...listed].join("\n")}\0${[...liveRefs].sort().join("\n")}`;
     if (this.memo?.key === key) return new Set(this.memo.out);
     const out = this.resolve(listed, liveRefs);
     this.memo = { key, out };

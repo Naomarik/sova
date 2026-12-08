@@ -181,6 +181,30 @@ test("an in-place rewrite of a settled folder is seen once its watch reports it"
   rmSync(join(liveDir, "p8-f.json"));
 });
 
+test("a heartbeat the watch names is read alone: no listing of the folder, one read of its own record", async () => {
+  const live = await import("./live");
+  const h = join(agentDir, "sessions", "h.jsonl");
+  const other = join(agentDir, "sessions", "h2.jsonl");
+  writeFileSync(join(liveDir, "p12-h.json"), record(h, "idle"));
+  writeFileSync(join(liveDir, "p13-h2.json"), record(other, "idle"));
+  await settle();
+  readLiveRecords();
+  const before = live.liveListings;
+  for (const status of ["busy", "idle", "waiting-for-you"]) {
+    writeFileSync(join(liveDir, ".p12-h.json.tmp"), record(h, status));
+    renameSync(join(liveDir, ".p12-h.json.tmp"), join(liveDir, "p12-h.json"));
+    // Past the record's settle window, so the event (the trigger every reader waits on) has named it.
+    await settle();
+    assert.equal(readLive().get(h)?.status, status, `the ${status} heartbeat is read`);
+    assert.equal(readLive().get(other)?.status, "idle", "the other record stands");
+  }
+  assert.equal(live.liveListings, before, "three heartbeats list the folder no more");
+  rmSync(join(liveDir, "p12-h.json"));
+  rmSync(join(liveDir, "p13-h2.json"));
+  await settle();
+  assert.equal(readLive().get(h), undefined, "a removal the watch names is gone");
+});
+
 test("the own-pid filter applies on each call to a shared listing", async () => {
   const g = join(agentDir, "sessions", "g.jsonl");
   writeFileSync(join(liveDir, "p9-g.json"), record(g, "idle"));

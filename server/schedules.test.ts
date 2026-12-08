@@ -181,6 +181,22 @@ test("nothing fires before the user approves it, and an approve for a stale pin 
   assert.equal(r.schedule.next, "2026-10-05T10:00:00.000Z");
 });
 
+test("a tick writes the store only when it changed it: none for a missing store, none for an idle tick, one for a due fire", async () => {
+  const { existsSync: exists, statSync: stat } = await import("node:fs");
+  const h = harness();
+  await tickAt(h, "2026-10-05T09:00:00Z");
+  assert.equal(exists(h.file), false, "nothing approved, nothing due: no store written");
+  await approve(h);
+  const stamp = () => `${stat(h.file).ino}:${stat(h.file).mtimeMs}`;
+  const approved = stamp();
+  await tickAt(h, "2026-10-05T09:10:00Z");
+  await tickAt(h, "2026-10-05T09:20:00Z");
+  assert.equal(stamp(), approved, "ticks with nothing due leave the file as it was");
+  await tickAt(h, "2026-10-05T10:00:00Z");
+  assert.equal(h.created.length, 1, "the due fire");
+  assert.notEqual(stamp(), approved, "and its record written");
+});
+
 test("a fire on a profile that isn't One at a time starts a new session each time, with the tagged playbook turn", async () => {
   const h = harness();
   await approve(h);

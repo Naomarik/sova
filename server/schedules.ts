@@ -121,6 +121,9 @@ export const scheduleRunsFile = () => join(stateRoot(), "schedule-runs.jsonl");
 /** The one copy of the store as it was before its first automation write (§chat.schedules/store). */
 export const backupFileOf = (file: string) => `${file}.bak-automations`;
 
+/** A missing store as it reads (readStore): nothing to write while a step leaves it so. */
+const EMPTY_STORE = JSON.stringify({ version: 1, seq: 0, schedules: [], logins: {} });
+
 /** A store that exists but can't be read as version 1: refused, never read as empty. */
 export class StoreRefused extends Error {}
 
@@ -288,9 +291,12 @@ export class ScheduleKeeper {
         }
         throw err;
       }
+      // Written only when the step changed it: an idle tick (nothing due, no login's standing moved) writes nothing.
+      const before = existsSync(this.deps.file) ? JSON.stringify(store) : null;
       await this.syncAutomations(store);
       const out = await fn(store);
-      writeStore(this.deps.file, store);
+      const after = JSON.stringify(store);
+      if (after !== before && (before !== null || after !== EMPTY_STORE)) writeStore(this.deps.file, store);
       return out;
     });
     this.chain = run.catch(() => undefined);

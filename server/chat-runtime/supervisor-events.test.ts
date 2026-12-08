@@ -230,3 +230,22 @@ test("a chat in a unit the events don't cover is polled every 2 s, and asked abo
   assert.equal(driver.asks - asks, (10 * MIN) / RECONCILE_MS);
   sup.detach();
 });
+
+test("on the poll (no unit events), the watch runs only while a chat is tracked: none, no timer and no pass; a start brings it back, the last chat's end stops it", async () => {
+  const { sup, driver } = make({}, false);
+  sup.watch(2 * S);
+  await run(10 * MIN);
+  assert.equal(timers.length, 0, "no chat: nothing planned");
+  assert.equal(driver.asks, 0);
+  await sup.start(chats[0]!);
+  sup.noteConnected("c1");
+  const asks = driver.asks;
+  await run(MIN);
+  assert.equal(driver.asks - asks, MIN / RECONCILE_MS, "polled while it runs: one ask every 30 s");
+  await sup.stop("c1");
+  assert.equal(timers.length, 0, "its end stops the poll");
+  const after = driver.asks;
+  await run(10 * MIN);
+  assert.equal(driver.asks, after);
+  sup.detach();
+});

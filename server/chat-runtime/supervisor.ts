@@ -562,6 +562,7 @@ export class ChatSupervisor {
     const t: Tracked = { rec, releasePid, idleSince: null, draining: false, claude: "none", claudeIdleSince: 0, reaping: null, connected, lostDetail: null };
     this.chats.set(rec.chatId, t);
     this.plan();
+    this.pollIfNeeded();
     return t;
   }
 
@@ -743,6 +744,7 @@ export class ChatSupervisor {
     const ended = t?.rec.unit ?? unit;
     if (ended) this.dropEnv(ended);
     this.plan();
+    this.pollIfNeeded();
   }
 
   /** Whether `unit` may still run, or start, a process of ours: tracked, starting, or a replacement not yet
@@ -1262,9 +1264,9 @@ export class ChatSupervisor {
         this.soon(0);
         return;
       }
-      this.log(`watch: no chat unit events here; it looks every ${ms / 1000} s`);
+      this.log(`watch: no chat unit events here; it looks every ${ms / 1000} s while a chat runs`);
     }
-    this.poll();
+    this.pollIfNeeded();
   }
   unwatch(): void {
     this.watching = false;
@@ -1274,6 +1276,12 @@ export class ChatSupervisor {
     this.events?.close();
     this.events = null;
     this.armedSince = null;
+  }
+  /** The poll runs while the watch polls (no unit events) and a chat is tracked: with none, nothing to look at, so no
+      timer; the next chat tracked (a start, an adoption, a reload's repoint) starts it again. */
+  private pollIfNeeded(): void {
+    if (this.watching && !this.told() && this.chats.size > 0) this.poll();
+    else this.stopPoll();
   }
   private poll(): void {
     if (this.timer) return;
@@ -1311,7 +1319,7 @@ export class ChatSupervisor {
       this.armedSince = null;
       this.due?.cancel();
       this.due = null;
-      this.poll();
+      this.pollIfNeeded();
     }
   }
   /** The watch runs on the units' events now. */

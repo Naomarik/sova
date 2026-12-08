@@ -904,6 +904,8 @@ describe("pi contract", () => {
     put("repo/sub/CLAUDE.md");
     put("repo/sub/AGENTS.override.md");
     symlinkSync(join(at, "repo"), join(at, "link"));
+    // A disk that ignores case (macOS's default) finds repo's AGENTS.MD under pi's first-listed name, AGENTS.md.
+    const upper = existsSync(join(at, "repo", "AGENTS.md")) ? "AGENTS.md" : "AGENTS.MD";
     const listed = async (cwd: string) => {
       const seen: string[][] = [];
       const loader = new DefaultResourceLoader({ cwd, agentDir: join(at, "agent"), noExtensions: true, noSkills: true, agentsFilesOverride: (base: { agentsFiles: { path: string }[] }) => (seen.push(base.agentsFiles.map((f) => f.path)), base) } as never);
@@ -916,12 +918,12 @@ describe("pi contract", () => {
     };
     assert.deepEqual(
       await listed(join(at, "repo", "sub")),
-      [join(at, "agent", "AGENTS.md"), join(at, "AGENTS.md"), join(at, "repo", "AGENTS.MD"), join(at, "repo", "sub", "AGENTS.override.md")],
+      [join(at, "agent", "AGENTS.md"), join(at, "AGENTS.md"), join(at, "repo", upper), join(at, "repo", "sub", "AGENTS.override.md")],
       "the agent dir's first, then every folder up to the root, outermost first, each its first name",
     );
     assert.deepEqual(
       await listed(join(at, "link", "sub")),
-      [join(at, "agent", "AGENTS.md"), join(at, "AGENTS.md"), join(at, "link", "AGENTS.MD"), join(at, "link", "sub", "AGENTS.override.md")],
+      [join(at, "agent", "AGENTS.md"), join(at, "AGENTS.md"), join(at, "link", upper), join(at, "link", "sub", "AGENTS.override.md")],
       "a linked cwd is walked as typed, never by its real path",
     );
     // A nested linked worktree, as git writes it: its .git file names a git dir whose commondir is the main checkout's.

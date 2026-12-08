@@ -98,7 +98,7 @@ export function observe(projectId: string): Promise<void> {
   const p = (async () => {
     const at = runtimeOf(projectId);
     if (!at) return;
-    const root = readProject(projectId).root;
+    const root = readProject(projectId, { icons: false }).root;
     if (!root) return;
     const payload = observedPayload(await observeRuntime(root));
     const d = obj(at.host.data(at.sid));
@@ -166,7 +166,7 @@ function registerRuntimeEffects(host: OrgHostApi): void {
   // runtime: entering conforming: the full conformance on main.
   host.effects.register("conform", async (e: Effect) => {
     const projectId = str(host.data(e.sessionId)?.projectId);
-    const root = readProject(projectId).root;
+    const root = readProject(projectId, { icons: false }).root;
     const r = await projectEngine().run("conform", { project: root }, { kind: "operator" });
     observeSoon(projectId);
     return conformResult(r, str(e.hash));
@@ -229,7 +229,7 @@ export function startRuntimeTick(): void {
   if (tick) return;
   startOnMergeTick();
   tick = setInterval(() => {
-    for (const p of listProjects()) {
+    for (const p of listProjects({ icons: false })) {
       void observe(p.id);
       setupSoon(p.id);
     }
@@ -605,7 +605,7 @@ export async function startOnboard(projectId: string, input: OnboardInput, envel
 export async function projectByPath(path: string): Promise<string> {
   if (!path) throw new OrgError("Name the project (project: an absolute path inside it).", 400);
   const root = (await projectRootOf(path)) ?? path;
-  const hit = listProjects().find((p) => p.root === root);
+  const hit = listProjects({ icons: false }).find((p) => p.root === root);
   if (!hit) throw new OrgError(`${root} is not a registered project: the playbook runs only on a project.`, 404);
   return hit.id;
 }

@@ -1230,7 +1230,7 @@ async function settleHeldCards(projectId: string): Promise<void> {
 }
 
 setQueueQuietWork(async (root) => {
-  const project = listProjects().find((p) => p.root === root);
+  const project = listProjects({ icons: false }).find((p) => p.root === root);
   if (project) await applyHeldCards(project.id);
 });
 

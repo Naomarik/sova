@@ -505,7 +505,7 @@ export class ProjectEngine {
       deps.projectIdOf ??
       (async (root) => {
         const { listProjects } = await import("../projects/spaces");
-        return listProjects().find((p) => p.root === root)?.id ?? null;
+        return listProjects({ icons: false }).find((p) => p.root === root)?.id ?? null;
       });
     this.sovaPorts = deps.sovaPorts ?? (async () => (await import("../project-previews")).sovaPorts());
     this.adoptedStatus = deps.adoptedStatus ?? ((unit) => adoptedStatus(unit));
@@ -515,7 +515,7 @@ export class ProjectEngine {
       (async (root) => {
         try {
           const { listProjects } = await import("../projects/spaces");
-          return !!listProjects().find((p) => p.root === root)?.archived;
+          return !!listProjects({ icons: false }).find((p) => p.root === root)?.archived;
         } catch {
           return false;
         }

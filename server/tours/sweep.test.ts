@@ -440,3 +440,27 @@ test("the server's own pass sees a chat home's owner by asking that one home, th
     assert.deepEqual([result.checked, result.unknown], [1, 0], "present from its own home, without listing the homes");
   } finally { chmodSync(homesRoot(), 0o700); setExtraSessionRoots(() => original); rmSync(chatHome(id), { recursive: true, force: true }); f.close(); }
 });
+test("a pass keeps its state folders' readings only while each folder holds still; every kind of change shows on the next pass", async () => {
+  // Each change, made after a pass that kept the readings, against what the next pass must see.
+  const changes: { name: string; change(f: ReturnType<typeof setup>): Promise<void> | void; sees(r: { checked: number; removed: number }, removed: string[]): void }[] = [
+    { name: "a new job's chat", change: f => { f.jobs.save({ v: 1, id: "new-job", tourId: "tour-new", sessionId: "job-chat", title: "Recording", phase: "queued", completed: 0, total: 2, createdAt: at, updatedAt: at }); }, sees: r => assert.equal(r.checked, 2) },
+    { name: "a new tour folder's chat", change: f => { f.publish("published-chat"); }, sees: r => assert.equal(r.checked, 2) },
+    { name: "a new owner record", change: async f => { f.header("recorded-chat"); assert.equal(await rememberTourOwner("recorded-chat", join(f.sessions, "fixture_recorded-chat.jsonl"), { root: f.state, sessionRoots: f.options.sessionRoots }), true); }, sees: r => assert.equal(r.checked, 2) },
+    { name: "an owner record removed", change: f => { forgetTourOwner("kept", f.state); }, sees: r => assert.equal(r.checked, 0) },
+    { name: "a deletion marker", change: f => { markTourSessionDeleted(f.state, "kept"); }, sees: (r, removed) => { assert.equal(r.removed, 1); assert.deepEqual(removed, ["kept"]); } },
+  ];
+  const original = extraSessionRoots();
+  for (const c of changes) {
+    const f = setup(); try {
+      setExtraSessionRoots(() => [f.sessions]);
+      f.header("kept"); assert.equal(await rememberTourOwner("kept", join(f.sessions, "fixture_kept.jsonl"), { root: f.state, sessionRoots: f.options.sessionRoots }), true);
+      for (const name of ["tours", "tour-jobs", "tour-deleted"]) mkdirSync(join(f.state, name), { recursive: true });
+      const removed: string[] = [];
+      const pass = () => sweepMissingTourOwners({ root: f.state, scans: { settled: new Map() }, warning: () => {}, orphaned: () => {}, cleanup: async id => { removed.push(id); await f.cleanup(id); } });
+      await new Promise(r => setTimeout(r, 2100)); // Every folder still for 2 s: this pass's readings are kept.
+      assert.deepEqual(await pass(), { checked: 1, removed: 0, unknown: 0, failed: 0 }, `${c.name}: the kept pass`);
+      await c.change(f);
+      c.sees(await pass(), removed);
+    } finally { setExtraSessionRoots(() => original); f.close(); }
+  }
+});

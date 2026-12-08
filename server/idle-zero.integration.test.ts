@@ -34,7 +34,8 @@ const KNOWN: Known[] = [
   { match: /^fs\.sampledCallers\..*(server\/sessions-index\.ts|server\/worker-sessions\.ts|server\/session-groups\.ts|server\/session-tags\.ts|server\/message-label|server\/decide-|server\/live\.ts|server\/chat-homes\/|server\/project-folder\.ts|server\/project-sessions\.ts|server\/orgs\.ts|server\/projects\/contributions\.ts|server\/overseer\.ts|server\/owner-attention\.ts|server\/outreach\/log\.ts|server\/spec-drafts-state\.ts|server\/session-shares\.ts|server\/share\/session-live\.ts|server\/project-services\/(release|deploy)|server\/sova-chat-names\.ts|server\/session-titles\.ts|server\/archive-compress\/|server\/signals-store\.ts|server\/attention-signals\.ts|server\/seen\.ts|server\/session-archive|server\/drafts|server\/preview-kept|server\/public-links\.ts|server\/share\/ingress\.ts)/, branch: "feat/idle-session-list", why: "what rides each list build and the 10 s ticks: rows' stats and reads, project rows' folders, the attention digest (orgs, owner, outreach, release and deploy items), tags, labels, decision secrets, live and home lookups" },
   { match: /^fs\.sampledCallers\..*(job-store\.ts|server\/background-jobs\.ts)/, branch: "feat/idle-jobs", why: "the keeper's job-record reads (and the monitor's running-job count)" },
   { match: /^fs\.sampledCallers\..*(server\/worktrees\.ts|server\/merge-readiness\.ts|server\/merge-queue\/|server\/project-worktrees\.ts|pi-config\/extensions\/worktrees\/|server\/worktree-retire|server\/cleanup-switch\.ts|server\/project-root\.ts|server\/projects\/(setup-chat|runtime|chat-record)\.ts|server\/project-services\/(on-merge|observe)\.ts)/, branch: "feat/idle-git", why: "readiness and worktree stamps, the queue's reads" },
-  { match: /^fs\.sampledCallers\..*server\/tours\//, branch: "(kept: the tour sweep's required cheap pass; stats of recorded owner files, ~0.4 calls/s)", why: "the 60 s deleted-chat sweep's own reads (§app.tours/storage keeps a cheap periodic sweep): its tour state and each recorded owner file's stat; never zero while the sweep runs" },
+  { match: /^fs\.sampledCallers\..*server\/tours\//, branch: "(kept: §app.tours/storage periodic sweep, stats recorded owner files only)", why: "the 60 s deleted-chat sweep's own reads: its state folders' times and each recorded owner file's stat; bounded per pass below" },
+  { match: /^calls\.tour sweep pass( |$)/, branch: "(kept: the tour sweep's pass count, what its file calls are bounded by)", why: "counts every pass, cheap or not" },
   { match: /^fs\.sampledCallers\..*server\/wake-keeper\.ts/, branch: "feat/idle-session-list", why: "a10: the wake keeper's 10 s sweep stats every chat home's wakes folder" },
   { match: /^fs\.sampledCallers\..*server\/projects\/icon\.ts/, branch: "unassigned", why: "listProjects (projects/spaces.ts:91) reads each project's icon on every call" },
   // a2–a4, a10: the session list and the feed.
@@ -74,6 +75,8 @@ const scaled = (ms: number) => Math.max(Math.min(ms, 1000), Math.round(ms * SCAL
 /** Each window outlasts the longest scaled idle period (5 minutes → 9 s) twice, and so every shorter one. */
 const WINDOW_MS = 20_000;
 const STRICT = process.env.SOVA_IDLE_STRICT === "1";
+/** The read-out samples one file-system call's callers in this many (read from it in the control test). */
+let SAMPLE_EVERY = 64;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 function moved(a: unknown, b: unknown, prefix = "", out: Record<string, number> = {}): Record<string, number> {
@@ -151,6 +154,21 @@ function judge(label: string, w: { counters: Record<string, number>; childTicks:
   console.log(`[idle-zero] ${label}: totals ${JSON.stringify(t)}\n  moved ${JSON.stringify(w.counters)}`);
   assert.deepEqual(unexplained(w.counters), [], `new idle work (${label})`);
   if (t.spawns === 0) assert.equal(t.childTicks, 0, `children ran that the read-out didn't count (${label})`);
+  judgeTourSweep(label, w.counters);
+}
+
+/** The tour sweep's kept file calls, bounded: a pass stats its state folders and each recorded owner's file (3 calls
+    an owner at most), never every transcript or every chat home. Sampled one in `sampleEvery`, so the bound is loose:
+    a pass that read each owner's record again (about 35 calls an owner) or walked the homes is far above it. */
+const TOUR_PASS_CALLS = (owners: number) => 3 * owners + 50;
+function judgeTourSweep(label: string, c: Record<string, number>): void {
+  const passes = c["calls.tour sweep pass"] ?? 0;
+  const sampled = Object.entries(c).filter(([k]) => k.startsWith("fs.sampledCallers.") && k.includes("server/tours/")).reduce((n, [, v]) => n + v, 0);
+  const owners = fixture.tourOwners + fixture.tourOrphans;
+  console.log(`[idle-zero] ${label}: tour sweep ${passes} passes, ${sampled} sampled file calls (bound ${passes} × ${TOUR_PASS_CALLS(owners)} / ${SAMPLE_EVERY})`);
+  assert.ok(passes >= 1, `the tour sweep ran in the window (${label}): the control for its bound`);
+  assert.ok(sampled * SAMPLE_EVERY <= passes * TOUR_PASS_CALLS(owners), `the tour sweep's file calls per pass (${label}): about ${Math.round((sampled * SAMPLE_EVERY) / passes)}, bound ${TOUR_PASS_CALLS(owners)}`);
+  assert.equal(c["calls.tour owner roots listed"] ?? 0, 0, `an idle tour pass never lists every session folder (${label})`);
 }
 
 describe("an idle server does no work", { skip: process.platform !== "linux" && "reads /proc" }, () => {
@@ -187,7 +205,8 @@ describe("an idle server does no work", { skip: process.platform !== "linux" && 
   });
 
   test("the read-out counts in this server (the control: the start spawned and built)", async () => {
-    const r = (await readout()) as { spawns: { total: number }; list: { builds: number }; fs: { counting: boolean; total: number } };
+    const r = (await readout()) as { spawns: { total: number }; list: { builds: number }; fs: { counting: boolean; total: number; sampleEvery: number } };
+    SAMPLE_EVERY = r.fs.sampleEvery;
     assert.ok(r.spawns.total > 0, "the start ran git: a read-out that counts nothing proves nothing");
     assert.ok(r.fs.counting && r.fs.total > 0, "the file-system counter is on and counted the start's reads");
     assert.ok(r.list.builds > 0);

@@ -30,6 +30,8 @@ export interface IdleFixture {
   jobs: number;
   /** Tour jobs whose chat has no owner record and no transcript (the deleted-chat tour sweep's stuck case). */
   tourOrphans: number;
+  /** Chats with a recorded tour owner (each a transcript the sweep's pass reads the record of). */
+  tourOwners: number;
   chatHomes: string;
   stateRoot: string;
 }

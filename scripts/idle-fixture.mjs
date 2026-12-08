@@ -14,7 +14,8 @@
 //                (its `worktrees` entry, as the worktree tool writes it), with its cwd in the worktree. The first
 //                repository has a remote (a bare repository) its master was pushed to, then `mergedUnpushed` (1) more
 //                branches were merged into master and not pushed: each one's chat holds the tool's merge card.
-//   tours      1 orphan tour job: its chat has no owner record and no transcript anywhere.
+//   tours      owner records for 6 chats' tours (4 in the agent dir's folders, 2 in homes), and 1 orphan tour job:
+//                its chat has no owner record and no transcript anywhere.
 //   settings   decisions.json with attention marks, tags and message labels on, as a long-used install has them.
 //   live       none written here: startHeartbeats keeps chats "open in a terminal" (result `liveCandidates`).
 // Projects are not registered here: registering opens a project's engine, which the server does (POST
@@ -23,9 +24,10 @@
 // Node built-ins only. As a program: node scripts/idle-fixture.mjs --agent <dir> --homes <dir> --work <dir>
 // [--sessions N] [--jobs N] [--worktrees N] [--big N] [--big-bytes N] [--seed N]. It refuses any path inside ~/.pi.
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { mkdirSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 
 const DAY = 86_400_000;
 
@@ -194,6 +196,9 @@ export function buildIdleFixture(opts) {
   const liveCandidates = [];
   let homed = 0;
   let legacy = 0;
+  /** Chats that made a tour: each one's owner record names its transcript (4 in the agent dir's folders, 2 in homes). */
+  const tourOwners = [];
+  const agentSessions = realpathSync(join(o.agentDir, "sessions"));
   let bytes = 0;
   const legacyCount = Math.floor(o.sessions * o.legacyShare);
   for (let i = 0; i < o.sessions; i++) {
@@ -223,6 +228,7 @@ export function buildIdleFixture(opts) {
       mkdirSync(dir, { recursive: true });
       writeFileSync(join(dir, name), text);
       legacy++;
+      if (tourOwners.filter((t) => !t.flat).length < 4) tourOwners.push({ id, file: join(agentSessions, legacyFolder(cwd), name), scope: agentSessions, flat: false });
     } else {
       const home = join(chatHomes, id);
       mkdirSync(join(home, "sessions"), { recursive: true });
@@ -235,6 +241,7 @@ export function buildIdleFixture(opts) {
       writeFileSync(join(home, "chat", "seen.json"), JSON.stringify({ version: 1, id, "seen.json": { [id]: end + 1000 } }));
       writeFileSync(join(home, "sessions", name), text);
       homed++;
+      if (!tree && !big && tourOwners.filter((t) => t.flat).length < 2) tourOwners.push({ id, file: join(home, "sessions", name), scope: join(home, "sessions"), flat: true });
       if (!archived && !tree && !big && liveCandidates.length < 20) liveCandidates.push({ id, file: join(home, "sessions", name), cwd });
     }
   }
@@ -274,6 +281,14 @@ export function buildIdleFixture(opts) {
     }
   }
 
+  // Their tours' owner records, as recording writes them: the sweep's regular pass reads each recorded file.
+  const ownersDir = join(state, "tour-owners");
+  mkdirSync(ownersDir, { recursive: true, mode: 0o700 });
+  for (const t of tourOwners) {
+    const record = { v: 1, sessionId: t.id, file: t.file, parentRoot: dirname(t.file), scopeRoot: { path: t.scope, flat: t.flat } };
+    writeFileSync(join(ownersDir, `${createHash("sha256").update(t.id).digest("hex")}.json`), JSON.stringify(record), { mode: 0o600 });
+  }
+
   // An orphan tour: a recording job whose chat has no owner record and no transcript in any session folder, as
   // a long-used install has one. The deleted-chat tour sweep can never settle it; a sweep that searches every
   // transcript for it on each pass shows as "tour owner sweep" work and "tour owner headers" reads.
@@ -286,7 +301,7 @@ export function buildIdleFixture(opts) {
     { mode: 0o600 },
   );
 
-  return { repos, liveCandidates, worktrees: trees.length, mergedUnpushed: merged.length, sessions: ids.length, homed, legacy, transcriptBytes: bytes, jobs, tourOrphans: 1, chatHomes, stateRoot };
+  return { repos, liveCandidates, worktrees: trees.length, mergedUnpushed: merged.length, sessions: ids.length, homed, legacy, transcriptBytes: bytes, jobs, tourOrphans: 1, tourOwners: tourOwners.length, chatHomes, stateRoot };
 }
 
 /**

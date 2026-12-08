@@ -42,7 +42,8 @@ export function readPrivateTourJson(root: string, file: string): unknown {
 
 /** Only the strict public job shape is persisted: no runner context, browser state or credentials. */
 export class TourJobStore {
-  constructor(readonly root: string) { privateTourDirectory(root); }
+  /** `prepare: false` only reads: it neither makes the folder nor resets its mode (a read-only lister, the sweep). */
+  constructor(readonly root: string, prepare = true) { if (prepare) privateTourDirectory(root); }
   save(job: TourJob): TourJob {
     const checked = normalizeTourJob(job);
     if (!checked) throw new Error("Invalid tour job.");

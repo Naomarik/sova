@@ -14,7 +14,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { after, before, describe, test } from "node:test";
-import { buildIdleFixture, type IdleFixture } from "../scripts/idle-fixture.mjs";
+import { buildIdleFixture, type IdleFixture, startHeartbeats } from "../scripts/idle-fixture.mjs";
 import { type HermeticServer, startHermeticServer } from "./testing/hermetic-server";
 
 interface Known {
@@ -28,13 +28,23 @@ interface Known {
 
 // prettier-ignore
 const KNOWN: Known[] = [
+  // File-system calls outside /proc and /sys: judged by their sampled callers (fs.sampledCallers.*), each named
+  // below like a spawn's; the totals are summaries of those.
+  { match: /^fs\.(total|byFunction\.|counting|sampleEvery)/, branch: "(each fs.sampledCallers entry)", why: "totals of the sampled callers" },
+  { match: /^fs\.sampledCallers\..*(server\/sessions-index\.ts|server\/worker-sessions\.ts|server\/session-groups\.ts|server\/session-tags\.ts|server\/message-label|server\/decide-|server\/live\.ts|server\/chat-homes\/|server\/project-folder\.ts|server\/project-sessions\.ts|server\/orgs\.ts|server\/projects\/contributions\.ts|server\/overseer\.ts|server\/owner-attention\.ts|server\/outreach\/log\.ts|server\/spec-drafts-state\.ts|server\/session-shares\.ts|server\/share\/session-live\.ts|server\/project-services\/(release|deploy)|server\/sova-chat-names\.ts|server\/session-titles\.ts|server\/archive-compress\/|server\/signals-store\.ts|server\/attention-signals\.ts|server\/seen\.ts|server\/session-archive|server\/drafts|server\/preview-kept|server\/public-links\.ts|server\/share\/ingress\.ts)/, branch: "feat/idle-session-list", why: "what rides each list build and the 10 s ticks: rows' stats and reads, project rows' folders, the attention digest (orgs, owner, outreach, release and deploy items), tags, labels, decision secrets, live and home lookups" },
+  { match: /^fs\.sampledCallers\..*(job-store\.ts|server\/background-jobs\.ts)/, branch: "feat/idle-jobs", why: "the keeper's job-record reads (and the monitor's running-job count)" },
+  { match: /^fs\.sampledCallers\..*(server\/worktrees\.ts|server\/merge-readiness\.ts|server\/merge-queue\/|server\/project-worktrees\.ts|pi-config\/extensions\/worktrees\/|server\/worktree-retire|server\/cleanup-switch\.ts|server\/project-root\.ts|server\/projects\/(setup-chat|runtime|chat-record)\.ts|server\/project-services\/(on-merge|observe)\.ts)/, branch: "feat/idle-git", why: "readiness and worktree stamps, the queue's reads" },
+  { match: /^fs\.sampledCallers\..*server\/tours\//, branch: "feat/idle-tours", why: "the sweep's owner roots and headers" },
+  { match: /^fs\.sampledCallers\..*server\/wake-keeper\.ts/, branch: "feat/idle-session-list", why: "a10: the wake keeper's 10 s sweep stats every chat home's wakes folder" },
+  { match: /^fs\.sampledCallers\..*server\/projects\/icon\.ts/, branch: "unassigned", why: "listProjects (projects/spaces.ts:91) reads each project's icon on every call" },
   // a2–a4, a10: the session list and the feed.
-  { match: /^(list|changes|feed)\./, branch: "feat/idle-session-list", why: "list builds, store bumps and feed diffs (feed safety net, keep expiry, unwatched builds of the 10 s ticks)" },
+  { match: /^(list\.|changes\.|feed\.|calls\.list build( |$))/, branch: "feat/idle-session-list", why: "list builds, store bumps and feed diffs (feed safety net, keep expiry, unwatched builds of the 10 s ticks)" },
   { match: /^reads\.ws frame\./, branch: "feat/idle-session-list", why: "the feed's rows frames that follow its diffs" },
   { match: /^reads\.session summaries save\./, branch: "feat/idle-session-list", why: "the saved list rewritten whole when marked changed" },
   { match: /^timers\.(attention signals tick|message labels tick)$/, branch: "feat/idle-session-list", why: "a3: 10 s ticks over the whole list" },
   { match: /^spawns\.byCaller\.server\/project-root\.ts:/, branch: "feat/idle-session-list", why: "project rows read Git's root on each list build" },
   { match: /^spawns\.byCaller\.server\/networks\/probe\.ts:/, branch: "feat/idle-session-list", why: "a10: the network probe's `ip` every few seconds" },
+  { match: /^reads\.live records\./, branch: "feat/idle-session-list", why: "a10: each terminal chat's 3 s heartbeat makes the next live listing re-read its record" },
   { match: /^spawns\.byCaller\..*(server\/decide-llm\.ts|server\/claude-status\.ts):/, branch: "feat/idle-session-list", why: "a3: the decision features' model calls (the stand-in `claude`) and their retries, set off by the 10 s ticks" },
   // a5: coding sessions.
   { match: /^timers\.build merged read$/, branch: "feat/idle-coding-sessions", why: "build-merged's 30 s re-read of each build", unexercised: true },
@@ -91,6 +101,7 @@ function childTicks(pid: number): number {
 
 let server: HermeticServer;
 let fixture: IdleFixture;
+let beats: { stop(): void } | null = null;
 const readout = async (): Promise<Record<string, unknown>> => {
   const r = await fetch(`${server.base}/api/monitor/idle`, { headers: { "x-sova-token": server.token } });
   assert.equal(r.status, 200);
@@ -117,6 +128,7 @@ function totals(c: Record<string, number>, childTicks: number): Record<string, n
     feedDiffs: c["feed.diffs"] ?? 0,
     timerWork: sum(/^timers\.(?!feed safety net$)/),
     readBytes: sum(/^reads\..*\.bytes$/),
+    fsCalls: c["fs.total"] ?? 0,
     childTicks,
   };
 }
@@ -146,7 +158,8 @@ describe("an idle server does no work", { skip: process.platform !== "linux" && 
   before(async () => {
     server = await startHermeticServer({
       bootTimeoutMs: 120_000,
-      env: { SOVA_IDLE_TICK_SCALE: String(SCALE) },
+      // The file-system counter wraps node:fs before the server's modules link (server/idle-fs-preload.ts).
+      env: { SOVA_IDLE_TICK_SCALE: String(SCALE), BUN_OPTIONS: `--preload ${new URL("./idle-fs-preload.ts", import.meta.url).pathname}` },
       prepare: ({ agentDir, chatHomes, work }) => {
         fixture = buildIdleFixture({ agentDir, chatHomes, work, sessions: 300, jobs: 60, jobChats: 20, repos: 2, worktrees: 6, bigSessions: 3, bigBytes: 200_000 });
       },
@@ -155,10 +168,14 @@ describe("an idle server does no work", { skip: process.platform !== "linux" && 
       const r = await fetch(`${server.base}/api/projects`, { method: "POST", headers: { "x-sova-token": server.token, "content-type": "application/json" }, body: JSON.stringify({ root }) });
       assert.ok(r.ok, `registering a fixture project: ${r.status} ${await r.text()}`);
     }
-    // The start's own work and the projects' first passes, which no idle window may count.
-    await sleep(2 * scaled(5 * 60_000) + 2000); // waits out the start: every first pass runs within the longest scaled period
+    // Chats open in a terminal: their live records' 3 s heartbeats run through both windows.
+    beats = startHeartbeats({ agentDir: server.agentDir, sessions: fixture.liveCandidates.slice(0, 5) });
+    // The start's own work and the projects' first passes, which no idle window may count: every scaled period
+    // twice, and the merge queue's first view of each project (unscaled, about 28 s after the start).
+    await sleep(Math.max(2 * scaled(5 * 60_000) + 2000, 40_000)); // waits out the start's one-time work
   });
   after(async () => {
+    beats?.stop();
     await server?.stop();
     const stale = KNOWN.filter((e) => !used.has(e) && !e.branch.startsWith("(") && !e.unexercised);
     if (stale.length) console.log(`[idle-zero] allowlist entries that matched nothing (remove them if your branch fixed them):\n${stale.map((e) => `  ${e.match} (${e.branch})`).join("\n")}`);
@@ -171,8 +188,9 @@ describe("an idle server does no work", { skip: process.platform !== "linux" && 
   });
 
   test("the read-out counts in this server (the control: the start spawned and built)", async () => {
-    const r = (await readout()) as { spawns: { total: number }; list: { builds: number } };
+    const r = (await readout()) as { spawns: { total: number }; list: { builds: number }; fs: { counting: boolean; total: number } };
     assert.ok(r.spawns.total > 0, "the start ran git: a read-out that counts nothing proves nothing");
+    assert.ok(r.fs.counting && r.fs.total > 0, "the file-system counter is on and counted the start's reads");
     assert.ok(r.list.builds > 0);
   });
 

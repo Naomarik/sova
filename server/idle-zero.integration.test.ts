@@ -15,6 +15,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { after, before, describe, test } from "node:test";
 import { buildIdleFixture, type IdleFixture, startHeartbeats } from "../scripts/idle-fixture.mjs";
+import { FS_SAMPLE } from "./idle-readout";
 import { type HermeticServer, startHermeticServer } from "./testing/hermetic-server";
 
 interface Known {
@@ -25,6 +26,11 @@ interface Known {
   /** The fixture doesn't set this source off (yet): it matches nothing before or after its fix. */
   unexercised?: true;
 }
+
+/** The standing server's environment: the chat driver it names (hermetic-server's default is detached) decides
+    whether the supervisor's poll is expected. */
+const STANDING_ENV: Record<string, string> = { SOVA_IDLE_TICK_SCALE: "0.03" };
+const chatsDetached = (STANDING_ENV.SOVA_CHAT_DRIVER ?? "detached") === "detached";
 
 // prettier-ignore
 const KNOWN: Known[] = [
@@ -46,12 +52,20 @@ const KNOWN: Known[] = [
   // Passes that measure their own file-system calls (idle-readout.ts fsWork): each bounded below by what it went over.
   { match: /^work\./, branch: "(kept: measured passes, each bounded below)", why: "a pass's count, units and file-system calls" },
   { match: /^fs\.(total|byFunction\.|counting|sampleEvery)/, branch: "(each fs.sampledCallers entry)", why: "totals of the sampled callers" },
+  // Kept, bounded (asserted below): the chat supervisor's look at each chat under the detached driver (no unit events)
+  // stats the chat's unit record; the record itself is read again only when it changed (reads.detached unit records
+  // stays unexplained: an unchanged record re-read fails).
+  // Kept only under the detached chat driver (macOS, no user manager, the test override): it has no unit events, so
+  // the supervisor polls /proc every 2 s while a chat runs (no child process). Under systemd (a9) the watch makes
+  // no pass: there this entry is absent and a tick fails. Capped below at one a scaled 2 s period.
+  ...(chatsDetached ? [{ match: /^timers\.chat supervisor watch$/, branch: "(kept: detached chat driver, no unit events; a9 covers systemd only)", why: "the 2 s /proc poll of detached chats, no child process" }] : []),
+  { match: /^calls\.chat supervisor chat look( |$)/, branch: "(kept: the supervisor's looks at its chats, what the record stats are bounded by)", why: "counts every chat each pass looks at" },
+  { match: /^fs\.sampledCallers\.statSync server\/project-services\/drivers\.ts:\d+ < .*server\/chat-runtime\/supervisor\.ts:/, branch: "(kept: a detached chat's record stamp, one stat a look)", why: "asserted below: at most 2 stats a look" },
   { match: /^fs\.sampledCallers\..*(server\/sessions-index\.ts|server\/worker-sessions\.ts|server\/session-groups\.ts|server\/session-tags\.ts|server\/message-label|server\/decide-|server\/live\.ts|server\/chat-homes\/|server\/project-folder\.ts|server\/project-sessions\.ts|server\/orgs\.ts|server\/projects\/contributions\.ts|server\/overseer\.ts|server\/owner-attention\.ts|server\/outreach\/log\.ts|server\/spec-drafts-state\.ts|server\/session-shares\.ts|server\/share\/session-live\.ts|server\/project-services\/(release|deploy)|server\/sova-chat-names\.ts|server\/session-titles\.ts|server\/archive-compress\/|server\/signals-store\.ts|server\/attention-signals\.ts|server\/seen\.ts|server\/session-archive|server\/drafts|server\/preview-kept|server\/public-links\.ts|server\/share\/ingress\.ts)/, branch: "feat/idle-session-list", why: "what rides each list build and the 10 s ticks: rows' stats and reads, project rows' folders, the attention digest (orgs, owner, outreach, release and deploy items), tags, labels, decision secrets, live and home lookups" },
-  { match: /^fs\.sampledCallers\..*(job-store\.ts|server\/background-jobs\.ts)/, branch: "feat/idle-jobs", why: "the keeper's job-record reads (and the monitor's running-job count)" },
   { match: /^fs\.sampledCallers\..*(server\/worktrees\.ts|server\/merge-readiness\.ts|server\/merge-queue\/|server\/project-worktrees\.ts|pi-config\/extensions\/worktrees\/|server\/worktree-retire|server\/cleanup-switch\.ts|server\/project-root\.ts|server\/projects\/(setup-chat|runtime|chat-record)\.ts|server\/project-services\/(on-merge|observe)\.ts)/, branch: "(kept: readiness and worktree stamps, the queue's passes, the project tick)", why: "asserted below: each measured pass within its bound, and every sampled call in these files covered by them" },
-  { match: /^fs\.sampledCallers\..*server\/tours\//, branch: "feat/idle-tours", why: "the sweep's owner roots and headers" },
+  { match: /^fs\.sampledCallers\..*server\/tours\//, branch: "(kept: §app.tours/storage periodic sweep, stats recorded owner files only)", why: "the 60 s deleted-chat sweep's own reads: its state folders' times and each recorded owner file's stat; bounded per pass below" },
+  { match: /^calls\.tour sweep pass( |$)/, branch: "(kept: the tour sweep's pass count, what its file calls are bounded by)", why: "counts every pass, cheap or not" },
   { match: /^fs\.sampledCallers\..*server\/wake-keeper\.ts/, branch: "feat/idle-session-list", why: "a10: the wake keeper's 10 s sweep stats every chat home's wakes folder" },
-  { match: /^fs\.sampledCallers\..*server\/projects\/icon\.ts/, branch: "unassigned", why: "listProjects (projects/spaces.ts:91) reads each project's icon on every call" },
   // a2–a4, a10: the session list and the feed.
   { match: /^(list\.|changes\.|feed\.|calls\.list build( |$))/, branch: "feat/idle-session-list", why: "list builds, store bumps and feed diffs (feed safety net, keep expiry, unwatched builds of the 10 s ticks)" },
   { match: /^reads\.ws frame\./, branch: "feat/idle-session-list", why: "the feed's rows frames that follow its diffs" },
@@ -64,17 +78,7 @@ const KNOWN: Known[] = [
   // a5: coding sessions.
   { match: /^timers\.build merged read$/, branch: "feat/idle-coding-sessions", why: "build-merged's 30 s re-read of each build", unexercised: true },
   { match: /^reads\.transcript whole read\./, branch: "feat/idle-coding-sessions", why: "adopted builds' whole transcripts re-read for their worktree", unexercised: true },
-  // a6: tours.
-  { match: /^timers\.tour owner sweep$/, branch: "feat/idle-tours", why: "the 60 s owner sweep" },
-  { match: /^reads\.tour owner headers\./, branch: "feat/idle-tours", why: "the sweep's header read of every transcript (the fixture has no orphan tour)", unexercised: true },
-  // a7: background jobs.
-  { match: /^(timers\.jobs keeper|reads\.job records\.)/, branch: "feat/idle-jobs", why: "the 5 s keeper re-reads every job record" },
   // a8: Git.
-  // a9: services.
-  { match: /^timers\.(services restart-limit watch|chat supervisor watch)$/, branch: "feat/idle-services", why: "systemctl polls every 10 s and 2 s" },
-  { match: /^spawns\.byCaller\.server\/project-services\/drivers\.ts:/, branch: "feat/idle-services", why: "systemctl list-units of the project units" },
-  // a11: the statecharts log.
-  { match: /^reads\.statecharts log rows\./, branch: "feat/idle-project-log", why: "the whole log re-read per read (a Project page's poll: no page here)", unexercised: true },
   // Kept by design (q1): the feed's once-a-minute safety check while a window is open. It stays; what it may set
   // off (a list build, a bump, a diff) is the session list's entries above, and goes when they do.
   { match: /^timers\.feed safety net$/, branch: "(kept: the window's once-a-minute safety check)", why: "asserted below: fires with a client, never without" },
@@ -88,6 +92,8 @@ const scaled = (ms: number) => Math.max(Math.min(ms, 1000), Math.round(ms * SCAL
 /** Each window outlasts the longest scaled idle period (5 minutes → 9 s) twice, and so every shorter one. */
 const WINDOW_MS = 20_000;
 const STRICT = process.env.SOVA_IDLE_STRICT === "1";
+/** The read-out samples one file-system call's callers in this many (read from it in the control test). */
+let SAMPLE_EVERY = 64;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 function moved(a: unknown, b: unknown, prefix = "", out: Record<string, number> = {}): Record<string, number> {
@@ -165,6 +171,11 @@ function judge(label: string, w: { counters: Record<string, number>; childTicks:
   console.log(`[idle-zero] ${label}: totals ${JSON.stringify(t)}\n  moved ${JSON.stringify(w.counters)}`);
   assert.deepEqual(unexplained(w.counters), [], `new idle work (${label})`);
   if (t.spawns === 0) assert.equal(t.childTicks, 0, `children ran that the read-out didn't count (${label})`);
+  judgeTourSweep(label, w.counters);
+  judgeChatLooks(label, w.counters);
+  // The detached driver's 2 s poll (kept above): at most once a scaled period a window.
+  const watches = w.counters["timers.chat supervisor watch"] ?? 0;
+  assert.ok(watches <= firesIn(scaledPeriod(2_000)), `the chat supervisor's watch (${label}): ${watches} passes, bound ${firesIn(scaledPeriod(2_000))} a window`);
   judgeOrgIndexStats(label, w.counters);
   judgeProjectListReads(label, w.counters);
   judgeGitWork(label, w.counters, client);
@@ -277,12 +288,40 @@ function judgeProjectListReads(label: string, c: Record<string, number>): void {
   }
 }
 
+/** The tour sweep's kept file calls, bounded: a pass stats its state folders and each recorded owner's file (3 calls
+    an owner at most), never every transcript or every chat home. Sampled one in `sampleEvery`, so the bound is loose:
+    a pass that read each owner's record again (about 35 calls an owner) or walked the homes is far above it. */
+const TOUR_PASS_CALLS = (owners: number) => 3 * owners + 50;
+function judgeTourSweep(label: string, c: Record<string, number>): void {
+  const passes = c["calls.tour sweep pass"] ?? 0;
+  const sampled = Object.entries(c).filter(([k]) => k.startsWith("fs.sampledCallers.") && k.includes("server/tours/")).reduce((n, [, v]) => n + v, 0);
+  const owners = fixture.tourOwners + fixture.tourOrphans;
+  console.log(`[idle-zero] ${label}: tour sweep ${passes} passes, ${sampled} sampled file calls (bound ${passes} × ${TOUR_PASS_CALLS(owners)} / ${SAMPLE_EVERY})`);
+  assert.ok(passes >= 1, `the tour sweep ran in the window (${label}): the control for its bound`);
+  assert.ok(sampled * SAMPLE_EVERY <= passes * TOUR_PASS_CALLS(owners), `the tour sweep's file calls per pass (${label}): about ${Math.round((sampled * SAMPLE_EVERY) / passes)}, bound ${TOUR_PASS_CALLS(owners)}`);
+  assert.equal(c["calls.tour owner roots listed"] ?? 0, 0, `an idle tour pass never lists every session folder (${label})`);
+}
+
+/** The detached supervisor's kept file calls, bounded: a look at a chat stats its unit record (owns), and the driver's
+    status every 30 s stats it once more; never a read of an unchanged record. Sampled one in `fs.sampleEvery`, so one
+    sample of slack. Holds with no chat too (no look, no stat). */
+const STATS_A_LOOK = 2;
+function judgeChatLooks(label: string, c: Record<string, number>): void {
+  const looks = c["calls.chat supervisor chat look"] ?? 0;
+  const every = FS_SAMPLE;
+  const sampled = Object.entries(c)
+    .filter(([k]) => /^fs\.sampledCallers\.statSync server\/project-services\/drivers\.ts:\d+ < .*server\/chat-runtime\/supervisor\.ts:/.test(k))
+    .reduce((n, [, v]) => n + v, 0);
+  console.log(`[idle-zero] ${label}: chat supervisor ${looks} looks, ${sampled} sampled record stats (bound ${STATS_A_LOOK} a look)`);
+  assert.ok(sampled * every <= STATS_A_LOOK * looks + every, `a chat look's record stats (${label}): about ${looks ? Math.round((sampled * every) / looks) : sampled * every} a look, bound ${STATS_A_LOOK}`);
+}
+
 describe("an idle server does no work", { skip: process.platform !== "linux" && "reads /proc" }, () => {
   before(async () => {
     server = await startHermeticServer({
       bootTimeoutMs: 120_000,
       // The file-system counter wraps node:fs before the server's modules link (server/idle-fs-preload.ts).
-      env: { SOVA_IDLE_TICK_SCALE: String(SCALE), BUN_OPTIONS: `--preload ${new URL("./idle-fs-preload.ts", import.meta.url).pathname}` },
+      env: { ...STANDING_ENV, SOVA_IDLE_TICK_SCALE: String(SCALE), BUN_OPTIONS: `--preload ${new URL("./idle-fs-preload.ts", import.meta.url).pathname}` },
       prepare: ({ agentDir, chatHomes, work }) => {
         fixture = buildIdleFixture({ agentDir, chatHomes, work, sessions: 300, jobs: 60, jobChats: 20, repos: 2, worktrees: 6, bigSessions: 3, bigBytes: 200_000 });
       },
@@ -310,8 +349,15 @@ describe("an idle server does no work", { skip: process.platform !== "linux" && 
     assert.ok(WINDOW_MS >= 2 * scaled(5 * 60_000), `${WINDOW_MS} ms against ${scaled(5 * 60_000)} ms`);
   });
 
+  test("the server runs the chat driver the allowlist assumes", () => {
+    // The supervisor's poll is only expected under the detached driver: the server's own start line says which it chose.
+    if (chatsDetached) assert.match(server.log(), /\[chat-host\][^\n]*detached sessions/);
+    else assert.doesNotMatch(server.log(), /\[chat-host\][^\n]*detached sessions/);
+  });
+
   test("the read-out counts in this server (the control: the start spawned and built)", async () => {
-    const r = (await readout()) as { spawns: { total: number }; list: { builds: number }; fs: { counting: boolean; total: number } };
+    const r = (await readout()) as { spawns: { total: number }; list: { builds: number }; fs: { counting: boolean; total: number; sampleEvery: number } };
+    SAMPLE_EVERY = r.fs.sampleEvery;
     assert.ok(r.spawns.total > 0, "the start ran git: a read-out that counts nothing proves nothing");
     assert.ok(r.fs.counting && r.fs.total > 0, "the file-system counter is on and counted the start's reads");
     assert.ok(r.list.builds > 0);

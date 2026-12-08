@@ -13,6 +13,9 @@ import { writeOnlyScope } from "../pi-config/extensions/sandbox/policy.ts";
 import { readSessionJobs, runningJobs } from "../pi-config/extensions/subagents/job-store.ts";
 import { cgroupProcs } from "./background-jobs-capture";
 import { realRequestDeps, requestJob } from "./background-jobs-request";
+import { jobAlive, JobKeeper, realWatch, stopUnitReal } from "./background-jobs";
+import { readWakeRecords } from "../pi-config/extensions/subagents/wake-store.ts";
+import { realProc } from "./background-jobs-capture";
 import { scratchRoot } from "./test-scratch";
 
 const can = (file: string, args: string[]) => {
@@ -85,5 +88,44 @@ describe("background_job on the service manager", { skip: !ready && "needs the s
     await until(() => existsSync(r.job.exitFile!), 20_000, "its exit file");
     assert.equal(readFileSync(r.job.exitFile!, "utf8").trim(), "3");
     assert.equal(readFileSync(join(outside, "free.txt"), "utf8").trim(), "free");
+  });
+
+  // §app.background-jobs/end-card: the keeper hears a job's end from its cgroup (cgroup.events), with no
+  // check of its own pending: a job kept while it follows the store is heard by its folder's watch.
+  test("the keeper hears a running job's record and its end from the service manager's cgroup, with no periodic check", async () => {
+    const wakes = join(root, "wakes");
+    const keeper = new JobKeeper({
+      dir: deps.dir!,
+      wakeDir: wakes,
+      now: Date.now,
+      bootId: () => realProc.bootId(),
+      alive: (j) => jobAlive(j),
+      exit: (j) => (j.exitFile && existsSync(j.exitFile) ? Number(readFileSync(j.exitFile, "utf8").trim()) : null),
+      stopUnit: (j) => stopUnitReal(j),
+      stateFile: join(root, "keeper"),
+      log: () => {},
+      watch: realWatch,
+      // Long enough that no poll runs within this test: whatever ends the job here is an event.
+      tickMs: 600_000,
+    });
+    try {
+      await keeper.start();
+      // The first test's worker job still runs: followed from the start.
+      const base = keeper.following().jobs;
+      const r = await requestJob({ sessionId: "chat-2", path: join(root, "c2.jsonl"), command: "sleep 2; exit 4", cwd: root, confinement: { kind: "none" } }, deps);
+      assert.ok(r.ok, r.ok ? "" : r.error);
+      units.push(r.job.unit);
+      assert.ok(r.job.cgroup, "a cgroup to follow");
+      await until(() => keeper.following().jobs === base + 1, 5_000, "the job's record heard");
+      assert.equal(keeper.following().pollMs, 0, "its end is an event: nothing polled");
+      await until(() => !!readSessionJobs(deps.dir!, "chat-2")[0]?.ended, 20_000, "its end recorded");
+      const ended = readSessionJobs(deps.dir!, "chat-2")[0]!.ended!;
+      assert.deepEqual([ended.how, ended.exit, ended.card], ["exited", 4, "wake"]);
+      assert.ok(Date.now() - ended.at < 5_000, "recorded as it ended");
+      assert.deepEqual(readWakeRecords(wakes).filter((w) => w.sessionId === "chat-2").flatMap((w) => w.items.map((i) => i.id)), ["j1"], "its chat is woken");
+      assert.equal(keeper.following().jobs, base);
+    } finally {
+      keeper.stop();
+    }
   });
 });

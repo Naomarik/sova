@@ -11,6 +11,7 @@ import { FakeHost } from "./fake-host";
 import { assess, freshRecord, LIMIT_BUSY_TICK_MS, LIMIT_TICK_MS, limitsDir, readLimit, restartingOf, watchBusy, type LimitRecord, type Reached } from "./restart-limit";
 import { readRegistry } from "./store";
 import { FakeSystemd, referenceCount, SimUnit, type SimLimits } from "./systemd-sim.test.helper";
+import { UNIT_LOOK_DELAY_MS } from "./unit-watch";
 
 /**
  * The restart limit (§app.project-services/supervisor) as Sova's server holds a systemd unit to it: the count
@@ -69,9 +70,11 @@ const SCENARIOS: Scenario[] = [
 ];
 const PHASES = [0, 250, 500, 1_000, 1_700, 3_300, 9_900];
 
-/** The watch over one unit, a look a tick apart (sooner while it is failing or in a try), until a give-up or 3 hours:
-    where the count first differs from the reference's, and the give-up with the reference's at that look. */
-function watch(sc: Scenario, phase: number, counter: Counter = assess) {
+/** The watch over one unit, until a give-up or 3 hours: a look every LIMIT_BUSY_TICK_MS while it is failing or in a
+    try; otherwise a tick later (`looks: "tick"`, no unit events), or UNIT_LOOK_DELAY_MS after the unit's next end or
+    restart (`"events"`, the services slice's events armed: nothing else wakes it). Where the count first differs from
+    the reference's, and the give-up with the reference's at that look. */
+function watch(sc: Scenario, phase: number, counter: Counter = assess, looks: "tick" | "events" = "tick") {
   const u = new SimUnit(T0, sc.run, sc.limits);
   let rec: LimitRecord | null = sc.record === "none" ? null : freshRecord(T0);
   let t = T0 + (sc.firstLook ?? 0) + phase;
@@ -91,24 +94,32 @@ function watch(sc: Scenario, phase: number, counter: Counter = assess) {
       rec = a.rec;
       busy = watchBusy(a.rec, u.facts(t), t);
     }
-    t += busy ? LIMIT_BUSY_TICK_MS : LIMIT_TICK_MS;
+    if (busy || looks === "tick") t += busy ? LIMIT_BUSY_TICK_MS : LIMIT_TICK_MS;
+    else {
+      const next = u.nextChange(t);
+      if (next === null) break;
+      t = Math.max(next, t) + UNIT_LOOK_DELAY_MS;
+    }
+    // The server down: its first look is its start's.
+    if (sc.gap && t >= T0 + sc.gap[0] && t < T0 + sc.gap[1]) t = T0 + sc.gap[1];
   }
   return { at: "never", got: null, want: null };
 }
 
-test("the count follows the rule exactly, from systemd's facts, whatever happens between two looks", () => {
-  for (const sc of SCENARIOS)
-    for (const phase of PHASES) {
-      const w = watch(sc, phase);
-      const where = `${sc.name} (first look +${phase} ms), at ${w.at}`;
-      assert.equal(w.differs, undefined, `${where}: the count differs from the rule's: ${JSON.stringify(w.differs)}`);
-      assert.equal(w.got?.rule ?? null, w.want?.rule ?? null, `${where}: gave up as the rule says`);
-      assert.equal(w.got?.rule ?? null, sc.expect?.rule ?? null, `${where}: the scenario's give-up`);
-      if (!w.got || !w.want) continue;
-      const refTries = w.want.rule === "system-limit" ? 5 : w.want.rule === "in-a-row" ? w.want.inRow : w.want.recent;
-      assert.equal(w.got.tries, refTries, `${where}: tries`);
-      if (sc.expect?.tries !== undefined) assert.equal(w.got.tries, sc.expect.tries, `${where}: counted exactly to the limit`);
-    }
+test("the count follows the rule exactly, from systemd's facts, whatever happens between two looks, looking on the tick or on each unit event", () => {
+  for (const looks of ["tick", "events"] as const)
+    for (const sc of SCENARIOS)
+      for (const phase of PHASES) {
+        const w = watch(sc, phase, assess, looks);
+        const where = `${sc.name} (first look +${phase} ms, looks on ${looks}), at ${w.at}`;
+        assert.equal(w.differs, undefined, `${where}: the count differs from the rule's: ${JSON.stringify(w.differs)}`);
+        assert.equal(w.got?.rule ?? null, w.want?.rule ?? null, `${where}: gave up as the rule says`);
+        assert.equal(w.got?.rule ?? null, sc.expect?.rule ?? null, `${where}: the scenario's give-up`);
+        if (!w.got || !w.want) continue;
+        const refTries = w.want.rule === "system-limit" ? 5 : w.want.rule === "in-a-row" ? w.want.inRow : w.want.recent;
+        assert.equal(w.got.tries, refTries, `${where}: tries`);
+        if (sc.expect?.tries !== undefined) assert.equal(w.got.tries, sc.expect.tries, `${where}: counted exactly to the limit`);
+      }
 });
 
 test("a counter that samples the unit's state instead misses failures between its looks", () => {

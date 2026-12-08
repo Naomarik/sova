@@ -135,18 +135,23 @@
       "server/chat-runtime/inflight.ts",
       "server/chat-runtime/crash.ts",
       "server/background-jobs-capture.ts",
-      "server/chat-runtime/trial-jobs-tj2.integration.test.ts"
+      "server/chat-runtime/trial-jobs-tj2.integration.test.ts",
+      "server/chat-runtime/supervisor.ts",
+      "server/chat-runtime/supervisor-events.test.ts",
+      "server/project-services/unit-watch.ts"
     ],
     "requires": [
       "§app/chat-processes",
       "§app.overseer/auto-resume",
-      "§chat.transcript/own-writes-across-restart"
+      "§chat.transcript/own-writes-across-restart",
+      "§app.chat-processes/supervision"
     ],
     "agreed": {
-      "by": "omar",
-      "at": "2026-11-04T10:59Z",
-      "source": "pi-session:05fd96dc-df16-4b9a-83b9-6ddf700c2ffc#8ffa61c9"
-    }
+      "by": "user",
+      "at": "2026-12-08T02:47Z",
+      "source": "pi-session:2336cfe9-1781-4aaf-9e21-56d6c36df1d5#40f01816"
+    },
+    "evidence": "verified"
   },
   "§app.chat-processes/extension-loading": {
     "kind": "behavior",

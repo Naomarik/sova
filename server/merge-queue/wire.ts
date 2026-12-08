@@ -603,7 +603,7 @@ async function threadVerbDeps(served: { projectIdOf(root: string): string | null
       const [{ askUser }, { listSessions }, { notifyOnce }, { listProjects }] = await Promise.all([import("./asks"), import("../sessions-index"), import("../push"), import("../projects/spaces")]);
       let projects: { id: string; name: string }[] = [];
       try {
-        projects = listProjects();
+        projects = listProjects({ icons: false });
       } catch {
         projects = [];
       }
@@ -687,7 +687,7 @@ async function ownerRowOf(o: Owner): Promise<SessionWorktreeInfo["mergeOwner"]> 
 async function projectRootOf(id: string): Promise<string | null> {
   const { listProjects } = await import("../projects/spaces");
   try {
-    return listProjects().find((p) => p.id === id)?.root ?? null;
+    return listProjects({ icons: false }).find((p) => p.id === id)?.root ?? null;
   } catch {
     return null;
   }
@@ -746,7 +746,7 @@ export async function landingTargetOf(dir: string): Promise<string | null> {
   const { listProjects } = await import("../projects/spaces");
   let known = false;
   try {
-    known = listProjects().some((x) => x.root === p.root);
+    known = listProjects({ icons: false }).some((x) => x.root === p.root);
   } catch {}
   if (!known) return null;
   // The queue's target rule, read from Git: asking never makes a queue for a project it doesn't serve (a4). Switched
@@ -810,7 +810,7 @@ export async function startMergeQueue(
   const [{ queueSwitch }, { QueueStore }] = await Promise.all([import("./switch"), import("./store")]);
   const switches = queueSwitch(base);
   const served = new ServedRule({
-    listed: opts.listed ?? (() => listProjects()),
+    listed: opts.listed ?? (() => listProjects({ icons: false })),
     definitionAt: (root, ref) => definitionAt(root, ref),
     checksOf: checks.checksOf,
     switchedOn: (root) => switches.isOn(root),
@@ -840,7 +840,7 @@ export async function startMergeQueue(
   const runMerge: RunMerge = makeRunMerge({ state: stateRoot(), services: engineServices(projectEngine()) });
   const projectIdOf = (root: string): string | null => {
     try {
-      return listProjects().find((p) => p.root === root)?.id ?? null;
+      return listProjects({ icons: false }).find((p) => p.root === root)?.id ?? null;
     } catch {
       return null;
     }

@@ -130,7 +130,7 @@ export function setupContext(f: SetupContextFacts): string {
 }
 
 async function contextFacts(projectId: string, extra: Pick<SetupContextFacts, "carryOn" | "why" | "from">): Promise<SetupContextFacts> {
-  const p = readProject(projectId);
+  const p = readProject(projectId, { icons: false });
   const { servedByQueue, servedRule } = await import("../merge-queue/served");
   const served = await servedByQueue(p.root).catch(() => false);
   const off = await servedRule().then((r) => r.isOff(p.root)).catch(() => false);
@@ -315,7 +315,7 @@ export async function refreshSetupReview(projectId: string): Promise<void> {
 
 /** The Setup chat as the tabs read it (GET /api/projects/:pid/setup). */
 export async function readSetup(projectId: string): Promise<SetupStatus> {
-  const p = readProject(projectId);
+  const p = readProject(projectId, { icons: false });
   const facts = await contextFacts(projectId, {});
   const rec = setupRecordOf(projectId);
   const setUp = setUpOf(facts.definition, facts.served);

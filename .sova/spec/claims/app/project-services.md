@@ -320,7 +320,13 @@ Sova's server enforces it itself: from its start (once it knows its supervisor, 
 pass, §app.project-services/reconcile) for as long as it runs, it watches every service unit of its
 own copies (its own state hash only; never a unit another Sova started) and stops the unit that
 reached the limit, whatever start limit the unit was started with, so a service is held to it from
-its first failure. With systemd, a look that cannot read its units' state says so in the server
+its first failure. With systemd 254 or later on Linux it hears each of its own units start and end (from its
+services slice's control-group folder, with no helper program) and looks 250 ms after, at a start
+by hand, and every second while a unit fails or is in a try; with nothing failing it makes no look.
+Where it can't hear them (systemd before 254 or a version it can't read, a unit running outside
+that slice, or the watch failing), it says so in the server log, once, and looks every 10 s (every
+second while a unit fails or is in a try), as before; when it hears them again it says so once and
+looks once. With the detached driver the count comes from the unit's own record, with no look. With systemd, a look that cannot read its units' state says so in the server
 log, once, and again once it can. A unit started under older settings (before
 Nov 12 systemd units carried `StartLimitIntervalSec=10s` and `StartLimitBurst=5`, which a service
 that crashes in 0.4 s and waits 2 s never trips) is held to the same rule. It counts failures from

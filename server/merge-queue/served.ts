@@ -427,7 +427,7 @@ async function defaultRule(): Promise<ServedRule> {
   if (current) return current;
   const [{ listProjects }, { definitionAt }, { checksOf }] = await Promise.all([import("../projects/spaces"), import("../project-services/deploy-recipe"), import("./checks")]);
   const { queueSwitch } = await import("./switch");
-  current ??= new ServedRule({ listed: () => listProjects(), definitionAt: (root, ref) => definitionAt(root, ref), checksOf, switchedOn: (root) => queueSwitch().isOn(root) });
+  current ??= new ServedRule({ listed: () => listProjects({ icons: false }), definitionAt: (root, ref) => definitionAt(root, ref), checksOf, switchedOn: (root) => queueSwitch().isOn(root) });
   return current;
 }
 

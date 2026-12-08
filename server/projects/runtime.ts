@@ -17,12 +17,12 @@ import { realGit } from "../project-services/engine";
 import { readWorktree } from "../project-worktrees";
 import { gitRefsStamp } from "../worktrees";
 import { conformStampsFile } from "../project-services/conform";
-import { noteTimerWork } from "../idle-readout";
 import { ONBOARD_PLAYBOOK_ID, onboardRefusalCached, onboardRunMode, onboardStart } from "./onboard";
 import { branchReview, DEFAULT_PLAYBOOK_LABEL, memoryIn, playbookReviewOf, proposesOf, runLive } from "./playbook-review";
 import { runtimeFeed, type FeedRow } from "./runtime-feed";
 import { ALREADY_RUNNING, carryPathOf, verbsChatPathOfRun, verbsCurrentOf, type VerbsCurrent } from "./verbs-chat";
 import { engineOf, engineOrThrow, listProjects, operatorEnvelopeOf, projectArchivedWhy, readProject, runtimeSid } from "./spaces";
+import { idlePeriod, noteTimerWork } from "../idle-readout";
 
 /**
  * The host side of the software registry (§app/project-runtime): `runtime/<p>`, a host-local project-layer
@@ -35,7 +35,7 @@ import { engineOf, engineOrThrow, listProjects, operatorEnvelopeOf, projectArchi
 const SYSTEM = { by: "system" } as unknown as Envelope;
 /** The playbook region's states while a run is live (its build watched, a new run refused). */
 const LIVE_RUN = new Set(["running", "waiting", "proposed"]);
-const OBSERVE_EVERY_MS = 5 * 60_000;
+const OBSERVE_EVERY_MS = idlePeriod(5 * 60_000);
 const SETTLE_MS = 500;
 
 const obj = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});

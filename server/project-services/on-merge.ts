@@ -6,7 +6,7 @@ import type { Caller } from "./engine";
 import { serverCheckout } from "./self-host";
 import { readRegistry, servicesRoot, type InstanceRecord } from "./store";
 import { gitRefsStamp } from "../worktrees";
-import { noteTimerWork } from "../idle-readout";
+import { idlePeriod, noteTimerWork } from "../idle-readout";
 
 /**
  * onMerge (§app.project-services/on-merge): a service that declares `onMerge: "reload"` is reloaded
@@ -20,7 +20,7 @@ import { noteTimerWork } from "../idle-readout";
  * notes, which the project's software feed shows (server/projects/runtime.ts).
  */
 
-export const ON_MERGE_EVERY_MS = 5 * 60_000;
+export const ON_MERGE_EVERY_MS = idlePeriod(5 * 60_000);
 const NOTES_MAX = 10;
 export const SYSTEM_ON_MERGE: Caller = { kind: "system", id: "on-merge" };
 

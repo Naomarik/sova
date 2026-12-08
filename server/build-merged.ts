@@ -1,6 +1,6 @@
 import { withWorktreePath, type StatechartBuildRow } from "./build-loadout";
 import { readWorktree, type WorktreeRecord } from "./project-worktrees";
-import { noteTimerWork } from "./idle-readout";
+import { idlePeriod, noteTimerWork } from "./idle-readout";
 
 /**
  * Whether a project's coding session (a build) is merged, for the session list's `org.finished`
@@ -9,7 +9,7 @@ import { noteTimerWork } from "./idle-readout";
  * every BUILD_TTL_MS per session, so a listing never waits on git. Until git has answered once, the
  * list says what the build's statechart recorded; a Merge Branch here updates it at once.
  */
-export const BUILD_TTL_MS = 30_000;
+export const BUILD_TTL_MS = idlePeriod(30_000);
 
 type Reading = { merged: boolean; branch: boolean; error?: string };
 type Reader = (row: StatechartBuildRow & { worktree: WorktreeRecord }, root: string) => Promise<Reading>;

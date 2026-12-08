@@ -1617,6 +1617,15 @@ function readinessDueKept(rows: readonly SessionSummary[]): void {
   readinessDue(rows.map((r) => readinessRows.get(r.path) ?? r));
 }
 
+/** Whether the file is a project's Setup chat, current or replaced (read only for an empty session). */
+async function isSetupChat(path: string): Promise<boolean> {
+  try {
+    return (await import("./projects/setup-chat")).setupChatPaths().has(path);
+  } catch {
+    return false;
+  }
+}
+
 /** One file's row as the list shows it, or null when the list leaves it out (an empty husk). */
 async function rowFor(s: BaseSummary, r: RowReads): Promise<SessionSummary | null> {
   // Empty husks — no user message anywhere in the file — are never listed, so abandoned
@@ -1638,7 +1647,8 @@ async function rowFor(s: BaseSummary, r: RowReads): Promise<SessionSummary | nul
       // session holding it must be somewhere the user can find it (§chat.profiles/singleton).
       // So is one showing a playbook's card: the card is where the user starts the chat's work.
       const card = runsOfChat(s.id)[0];
-      if (!hasDraft && !card && pendingDialogCount(s.path) === 0 && !special.baton && !special.projectOverseer && !s.profile) return null;
+      // So is a project's Setup chat that opened quietly: its opening is where the user starts (§app.project-setup/opening).
+      if (!hasDraft && !card && pendingDialogCount(s.path) === 0 && !special.baton && !special.projectOverseer && !s.profile && !(await isSetupChat(s.path))) return null;
       if (hasDraft) preview = draftPreview(redactPreviewLinks(draft.text), draft.attachments);
       else if (card) preview = `Playbook: ${card.playbook.title}`;
     }
@@ -2535,6 +2545,8 @@ export async function cleanupSessions(req: CleanupRequest, opts: { queueChats?: 
     // A project's coding session is empty until the operator's first message (New Coding Session):
     // its build statechart names it, so it is never swept as a husk.
     if (req.mode === "husks" && (codingIds ??= projectCodingIds()).has(idOf(path))) continue;
+    // So is a Setup chat that opened quietly (a carry-on chat is no build): it waits for the user's first message.
+    if (req.mode === "husks" && (await isSetupChat(path))) continue;
     // Overseer files (current and history) are never swept by age or as husks: a fresh Overseer
     // is a husk by definition, and its history is pruned by /clear itself (paths mode).
     if (req.mode !== "paths" && (await summarize(path))?.overseer) continue;

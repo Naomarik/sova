@@ -6,6 +6,7 @@ import type { HookCtx, ToolCtx, ToolSpec } from "../../shared/harness";
 import type { ClickChoice } from "../../shared/overseer-card";
 import { parseBlockTags } from "../../shared/playbook-delivery";
 import { playbookDirsIn } from "../../shared/playbooks";
+import { SETUP_NOTE } from "../../shared/setup-start";
 import { readServed, SERVED_FILE_NAME, servedKey } from "../../pi-config/extensions/worktrees/served.ts";
 import { CONTRACT_FILE, DEPLOY_READ_VERBS, DEPLOY_VERBS, exitOf, MERGE_READ_VERBS, MERGE_VERBS, READ_VERBS, RELEASE_READ_VERBS, RELEASE_VERBS, VERB_PARAMS, VERBS, type VerbParam, type VerbResult } from "../../shared/project-contract";
 import { redactingTool, serverRedactor, type Redactor } from "../overseer-redact";
@@ -428,6 +429,8 @@ export async function projectVerbsOffered(ctx: HookCtx, prompt?: string): Promis
   if (prompt && (await startsSetupPlaybook(prompt))) return true;
   for (const h of ctx.branch()) {
     if (h.kind === "user" && (await startsSetupPlaybook(h.blocks.map((b) => (b.type === "text" ? b.text : "")).join("")))) return true;
+    // A Setup chat's instructions come as its hidden note, not its first message (§app.project-setup/context).
+    if (h.kind === "note" && h.noteType === SETUP_NOTE && typeof h.content === "string" && (await startsSetupPlaybook(h.content))) return true;
   }
   return false;
 }

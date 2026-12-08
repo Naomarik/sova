@@ -1,10 +1,10 @@
 // A project's Setup chat as the pages draw it: the one standing chat per project that investigates it, asks what it
 // can't find, draws the merge, release and deploy plan, proves the proposed checks with a dry run on its own branch, and proposes
 // the whole pipeline there for you to land. The words each surface says, and whether Land is offered. Pure.
-import type { SetupChatView, SetupProposal, SetupProposalFile, SetupStatus, SetupTrial, SetupTrialCheck } from "../../shared/setup-chat";
+import type { SetupChatView, SetupOpening, SetupProposal, SetupProposalFile, SetupStatus, SetupTrial, SetupTrialCheck } from "../../shared/setup-chat";
 import type { NeedsTone } from "./needs-you-row";
 
-export type { SetupChatView, SetupProposal, SetupProposalFile, SetupStatus, SetupTrial, SetupTrialCheck };
+export type { SetupChatView, SetupOpening, SetupProposal, SetupProposalFile, SetupStatus, SetupTrial, SetupTrialCheck };
 
 /** A setup proposal's line on a project whose merge queue is switched off. */
 export const OFF_SETUP_LAND_LINE = "Turn the merge queue on to land its setup.";
@@ -141,3 +141,36 @@ export function changedFiles(files: readonly SetupProposalFile[]): { setup: stri
 
 /** The heading's count: "Changes 3 files". */
 export const changesHead = (n: number): string => `Changes ${n} ${n === 1 ? "file" : "files"}`;
+
+// ---- the empty Setup chat's opening (§app.project-setup/opening) ----------------------------------------------
+
+/** Under the opening line: Show What the Chat Was Told opens what Sova told the chat. */
+export const SETUP_TOLD_LABEL = "Show What the Chat Was Told";
+
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/** A list of names, the first 4 and a count of the rest. */
+const someOf = (names: readonly string[]): string => (names.length > 4 ? `${names.slice(0, 4).join(", ")} and ${names.length - 4} more` : names.join(", "));
+
+/** The current setup in 3 lines, one per part, from Sova's own count of the target's setup. Pure. */
+export function openingLines(o: SetupOpening): string[] {
+  const merge = !o.merge
+    ? "Merge queue: not set up."
+    : o.merge.checks.length
+      ? `Merge queue on ${o.merge.target}: ${plural(o.merge.checks.length, "check")} (${someOf(o.merge.checks)}).`
+      : `Merge queue on ${o.merge.target}: no checks declared, so a branch lands once it merges cleanly.`;
+  const release = !o.release ? "Releases: not set up." : o.release.steps ? `Releases: a release playbook of ${plural(o.release.steps, "step")}.` : "Releases: set up; its playbook names no steps yet.";
+  const deploy = !o.deploy ? "Deploy: not set up." : o.deploy.targets.length ? `Deploy: ${plural(o.deploy.targets.length, "target")} (${someOf(o.deploy.targets)}).` : "Deploy: no targets yet.";
+  return [merge, release, deploy];
+}
+
+/** The landing health line: the queue's own count, or what is missing. Null when the queue doesn't serve the project. */
+export const openingHealth = (o: SetupOpening): string | null => (o.health?.line ? o.health.line : o.merge ? "No branches have landed through the queue yet." : null);
+
+/** The opening's choices: each puts its sentence in the message box, to edit before sending; nothing is sent. */
+export const SETUP_CHOICES: readonly { label: string; text: string }[] = [
+  { label: "Review How Landing Is Going", text: "Review how landing has gone over the last 30 days: what went wrong, and what setup could fix." },
+  { label: "Change the Merge Checks", text: "I want to change the merge checks: " },
+  { label: "Change Releases or Deploy", text: "I want to change how releases or deploys work: " },
+  { label: "Draw the Current Setup", text: "Draw the current setup." },
+];

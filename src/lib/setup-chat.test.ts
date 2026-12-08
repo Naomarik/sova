@@ -177,3 +177,17 @@ test("what it brings in: every changed file, the host's setup ones first, the re
   assert.equal(changesHead(1), "Changes 1 file");
   assert.equal(changesHead(4), "Changes 4 files");
 });
+
+test("the empty Setup chat's opening (§app.project-setup/opening): one line per part, its count first; long lists cut to 4 and a count; health said even with none counted", async () => {
+  const { openingLines, openingHealth, SETUP_CHOICES } = await import("./setup-chat");
+    const none = { merge: null, release: null, deploy: null };
+    assert.deepEqual(openingLines(none), ["Merge queue: not set up.", "Releases: not set up.", "Deploy: not set up."]);
+    assert.equal(openingHealth(none), null, "no queue: no health line");
+    const all = { merge: { target: "master", checks: ["A", "B", "C", "D", "E", "F"] }, release: { steps: 1 }, deploy: { targets: [] } };
+    assert.deepEqual(openingLines(all), ["Merge queue on master: 6 checks (A, B, C, D and 2 more).", "Releases: a release playbook of 1 step.", "Deploy: no targets yet."]);
+    assert.equal(openingHealth(all), "No branches have landed through the queue yet.");
+    assert.equal(openingHealth({ ...all, health: { line: "Last 30 days: 9 branches landed." } }), "Last 30 days: 9 branches landed.");
+    assert.match(openingLines({ ...none, merge: { target: "main", checks: [] } })[0]!, /no checks declared/);
+  assert.equal(openingLines({ ...none, release: { steps: 0 } })[1], "Releases: set up; its playbook names no steps yet.");
+    assert.deepEqual(SETUP_CHOICES.map((c) => c.label), ["Review How Landing Is Going", "Change the Merge Checks", "Change Releases or Deploy", "Draw the Current Setup"]);
+});

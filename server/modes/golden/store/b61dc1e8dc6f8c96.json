@@ -123,7 +123,7 @@
   "description": "@d841dffcb8811793",
   "parameters": {
    "type": "object",
-   "properties": "@272c84d92b3b1b8f",
+   "properties": "@24ed768ece2d665a",
    "required": [
     "verb"
    ],
@@ -294,7 +294,7 @@
  },
  {
   "name": "align",
-  "description": "@1234c8a0e32eb81b",
+  "description": "@04d6d37a78c31eba",
   "parameters": {
    "type": "object",
    "required": [
@@ -311,77 +311,12 @@
       "required": [
        "op"
       ],
-      "properties": "@e69b945dd89c2508",
+      "properties": "@a462c86abb2307ae",
       "additionalProperties": false
      },
      "minItems": 1
     }
    },
-   "additionalProperties": false
-  }
- },
- {
-  "name": "vis_guide",
-  "description": "Look up one vis entry before using it: a drawing kind's syntax, or the tour or lookbook workflow, or a part their guide names.",
-  "parameters": {
-   "type": "object",
-   "required": [
-    "kind"
-   ],
-   "properties": {
-    "kind": {
-     "type": "string",
-     "enum": [
-      "flow",
-      "sequence",
-      "state",
-      "layers",
-      "tree",
-      "chart",
-      "timeline",
-      "steps",
-      "wireframe",
-      "matrix",
-      "code",
-      "html",
-      "svg",
-      "tour",
-      "lookbook",
-      "tour-signin",
-      "tour-sites",
-      "tour-sova",
-      "tour-sharing",
-      "lookbook-setup",
-      "lookbook-directions",
-      "lookbook-passing-on"
-     ]
-    }
-   },
-   "additionalProperties": false
-  }
- },
- {
-  "name": "vis_check",
-  "description": "Check a draft vis html, svg or wireframe fence body (title:/caption: lines included) before you post it: whether it draws, its size (aim under 8192 chars; over 16384 won't draw), cramped wireframe text.",
-  "parameters": {
-   "type": "object",
-   "properties": {
-    "kind": {
-     "type": "string",
-     "enum": [
-      "html",
-      "svg",
-      "wireframe"
-     ]
-    },
-    "source": {
-     "type": "string"
-    }
-   },
-   "required": [
-    "kind",
-    "source"
-   ],
    "additionalProperties": false
   }
  }

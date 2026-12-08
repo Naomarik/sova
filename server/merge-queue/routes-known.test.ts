@@ -21,9 +21,10 @@ describe("the known-state routes", () => {
       flaky: { list: () => tests, get: (k) => tests.find((t) => t.key === k) },
       historyPage: (p) => (calls.push(`history ${JSON.stringify(p)}`), { rows: [] }),
       health: (d) => (calls.push(`health ${d}`), { since: "", until: "" }) as never,
+      digest: (p) => (calls.push(`digest ${p.since} ${p.until}${p.runs ? " runs" : ""}`), { since: p.since, until: p.until }) as never,
     };
     const app = new Hono();
-    registerMergeKnownRoutes(app, { queueOf: async (id) => (id === "prj_1" ? q : null), notPage: () => o.notPage ?? null, fixFlaky: async (_p, key) => (calls.push(`fix ${key === tests[0]!.key}`), { session: "s", path: "/p" }) });
+    registerMergeKnownRoutes(app, { now: () => Date.parse("2026-12-09T12:00:00.000Z"), queueOf: async (id) => (id === "prj_1" ? q : null), notPage: () => o.notPage ?? null, fixFlaky: async (_p, key) => (calls.push(`fix ${key === tests[0]!.key}`), { session: "s", path: "/p" }) });
     const call = async (method: string, path: string, body?: unknown) => {
       const r = await app.request(path, { method, ...(body !== undefined ? { body: JSON.stringify(body), headers: { "content-type": "application/json" } } : {}) });
       return { status: r.status, body: (await r.json()) as Record<string, unknown> };
@@ -46,7 +47,21 @@ describe("the known-state routes", () => {
     for (const bad of ["limit=0", "limit=101", "limit=x", "before=nonsense"]) assert.equal((await t.call("GET", `/api/merge-queue/projects/prj_1/history?${bad}`)).status, 400, bad);
     assert.equal((await t.call("GET", "/api/merge-queue/projects/prj_1/health")).status, 200);
     for (const bad of ["0", "367", "1.5"]) assert.equal((await t.call("GET", `/api/merge-queue/projects/prj_1/health?days=${bad}`)).status, 400, bad);
-    assert.deepEqual(t.calls, ["clean next", "clean mq_1", "fix true", `history ${JSON.stringify({ branch: "feat", before: "2026-11-01T00:00:00.000Z|mq_1", limit: 5 })}`, "health 30"]);
+    // The history summary: the last 30 days by default, the last `days`, or a period; never the runs' failures.
+    for (const q of ["", "?days=7", "?since=2026-12-01&until=2026-12-08", "?days=1&until=2026-12-08"]) assert.equal((await t.call("GET", `/api/merge-queue/projects/prj_1/history-summary${q}`)).status, 200, q);
+    for (const bad of ["days=0", "days=367", "since=yesterday", "until=x", "since=2026-12-08&until=2026-12-01", "since=2025-01-01&until=2026-12-01"]) assert.equal((await t.call("GET", `/api/merge-queue/projects/prj_1/history-summary?${bad}`)).status, 400, bad);
+    assert.equal((await t.call("GET", "/api/merge-queue/projects/nope/history-summary")).status, 404);
+    assert.deepEqual(t.calls, [
+      "clean next",
+      "clean mq_1",
+      "fix true",
+      `history ${JSON.stringify({ branch: "feat", before: "2026-11-01T00:00:00.000Z|mq_1", limit: 5 })}`,
+      "health 30",
+      "digest 2026-11-09T12:00:00.000Z 2026-12-09T12:00:00.000Z",
+      "digest 2026-12-02T12:00:00.000Z 2026-12-09T12:00:00.000Z",
+      "digest 2026-12-01T00:00:00.000Z 2026-12-08T00:00:00.000Z",
+      "digest 2026-12-07T00:00:00.000Z 2026-12-08T00:00:00.000Z",
+    ]);
   });
 
   test("Clean Run and Fix in New Chat pass only from the user's own page; the reads stay open", async () => {

@@ -14,6 +14,7 @@ import { LandedHistory } from "./pipeline/LandedHistory";
 import { LocalBehind, RequestRow, type RequestEntry } from "./MergeQueueRequests";
 import { HOST_NAME, introWords, isRequestState } from "../lib/merge-queue-requests";
 import { QueueSettingsButton, QueueSummaryLine } from "./settings/MergeQueueSummary";
+import { MergeQueueWeek } from "./MergeQueueWeek";
 import { notSetUp } from "../lib/merge-queue";
 import { offParts } from "../lib/queue-switch";
 import { TurnOnButton } from "./settings/QueueSwitch";
@@ -308,6 +309,7 @@ function QueueBody(props: { projectId: string; view: MergeQueueView; tab?: Queue
         </div>
       </div>
       <QueueSummaryLine view={v()} />
+      <MergeQueueWeek projectId={props.projectId} />
       <MergeThreadCard projectId={props.projectId} view={v()} chatOf={props.chatOf} onChanged={props.onChanged} />
       <SetupChatState projectId={props.projectId} poll={props.setup} fresh />
       <p class="text-caption text-muted mq-intro">

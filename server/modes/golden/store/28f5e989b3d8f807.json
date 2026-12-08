@@ -123,7 +123,7 @@
   "description": "@d841dffcb8811793",
   "parameters": {
    "type": "object",
-   "properties": "@272c84d92b3b1b8f",
+   "properties": "@24ed768ece2d665a",
    "required": [
     "verb"
    ],
@@ -222,6 +222,10 @@
      "type": "string",
      "description": "where: the words, path or name; map: a namespace"
     },
+    "id": {
+     "type": "string",
+     "description": "A §id (toc, read, impact, map)"
+    },
     "dir": {
      "type": "string",
      "enum": [
@@ -272,7 +276,7 @@
    "required": [
     "op"
    ],
-   "properties": "@04c425cc0b6da7f6",
+   "properties": "@2d90132759038d56",
    "additionalProperties": false
   }
  },
@@ -289,95 +293,65 @@
   }
  },
  {
-  "name": "align",
-  "description": "@04d6d37a78c31eba",
+  "name": "zoom",
+  "description": "@9fb1f34e406e16f8",
   "parameters": {
    "type": "object",
-   "required": [
-    "ops"
-   ],
    "properties": {
-    "doc": {
-     "type": "string"
+    "id": {
+     "type": "integer",
+     "minimum": 0,
+     "description": "The line's first message id"
     },
-    "ops": {
-     "type": "array",
-     "items": {
-      "type": "object",
-      "required": [
-       "op"
-      ],
-      "properties": "@0d56fa1697f9ebe6",
-      "additionalProperties": false
-     },
-     "minItems": 1
+    "n": {
+     "type": "integer",
+     "minimum": 1,
+     "description": "How many messages the line covers (a power of 2)"
     }
    },
+   "required": [
+    "id",
+    "n"
+   ],
    "additionalProperties": false
   }
  },
  {
-  "name": "create_guide",
-  "description": "@f71802cf827cb044",
+  "name": "date",
+  "description": "The date and time of message id in the memory view.",
   "parameters": {
    "type": "object",
-   "required": [
-    "topic"
-   ],
    "properties": {
-    "topic": {
-     "type": "string",
-     "enum": [
-      "appearance",
-      "models",
-      "workers",
-      "instructions",
-      "skills",
-      "modes",
-      "profiles",
-      "tools",
-      "extensions",
-      "pi-extensions",
-      "scripts",
-      "safety",
-      "project",
-      "landing",
-      "releases",
-      "playbooks",
-      "automation",
-      "cards",
-      "overseers",
-      "attention",
-      "computers"
-     ],
-     "description": "The topic, as Create's table of contents lists it"
-    },
-    "section": {
-     "type": "string",
-     "enum": [
-      "what",
-      "cast",
-      "choices",
-      "steps",
-      "card",
-      "repeats",
-      "commands",
-      "saving"
-     ],
-     "description": "With topic playbooks: one section of its contents page"
+    "id": {
+     "type": "integer",
+     "minimum": 0,
+     "description": "The message id"
     }
    },
+   "required": [
+    "id"
+   ],
    "additionalProperties": false
   }
  },
  {
-  "name": "sova_settings",
-  "description": "@33a84d06d908f213",
+  "name": "recall",
+  "description": "@477e826208c0f88b",
   "parameters": {
    "type": "object",
-   "properties": "@be448c466ea88631",
+   "properties": {
+    "words": {
+     "type": "string",
+     "description": "Space-separated; all in one message."
+    },
+    "before": {
+     "type": "integer",
+     "minimum": 1,
+     "description": "Only messages below this id, to look at older ones."
+    }
+   },
    "required": [
-    "op"
+    "words"
    ],
    "additionalProperties": false
   }

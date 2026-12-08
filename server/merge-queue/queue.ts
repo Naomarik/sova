@@ -83,6 +83,8 @@ import { estimateFromRuns } from "./estimate";
 import { afterRun, cleanFor, cleanInfo, dropAsk } from "./clean-run";
 import { FlakyStore } from "./flaky";
 import { healthOf, historyPage } from "./health";
+import { DIGEST_LOOKBACK_DAYS, mergeDigest } from "./digest";
+import { DIGEST_DAYS, digestHealth, type MergeDigest, type MergeHealth } from "../../shared/merge-digest";
 import type { MergeHistoryPage, MergeQueueHealth } from "../../shared/merge-queue-health";
 import { deliverReview } from "./review-step";
 import { applyReviewEvent, openReview, reportText, reviewerFixText, reviewNoteText, reviewRecord, type ReviewEvent } from "./review-record";
@@ -4998,6 +5000,41 @@ export class ProjectQueue {
     return healthOf({ rows, runs, flaky: this.flaky.list(), now, days });
   }
 
+  /**
+   * The counted summary over [since, until) (§app.merge-queue/history-summary): the event memory from a little before
+   * `since` (a landing's earlier Lands), the history's rows and the open entries (a conflict's files when its event
+   * lacks them), and with `runs` each run's record (its failures; merge.history reads them, the readout doesn't).
+   */
+  digest(o: { since: string; until: string; runs?: boolean }): MergeDigest {
+    const from = new Date(Date.parse(o.since) - DIGEST_LOOKBACK_DAYS * 86_400_000).toISOString().slice(0, 7);
+    const log = this.store.events;
+    const h = this.store.history;
+    const rows = h.months().filter((m) => m >= from).flatMap((m) => h.readMonth(m));
+    const first = log.first();
+    return mergeDigest({
+      events: log.readFrom(from),
+      rows,
+      entries: this.q.entries,
+      ...(o.runs ? { run: (id: string) => (this.current?.run.id === id ? this.current.run : this.store.readRun(id)) } : {}),
+      since: o.since,
+      until: o.until,
+      ...(first ? { eventsFrom: first.at } : {}),
+    });
+  }
+
+  private healthMemo: { key: string; health: MergeHealth } | null = null;
+  /** The one line of landing health over the last `days` (the Setup chat's opening): counted again only when an event
+   *  was recorded or a minute passed. */
+  landingHealth(days = DIGEST_DAYS): MergeHealth {
+    const now = this.now();
+    const key = `${days}|${this.store.events.newest()[0]?.seq ?? 0}|${Math.floor(now / 60_000)}`;
+    if (this.healthMemo?.key === key) return this.healthMemo.health;
+    const until = new Date(now).toISOString();
+    const health = digestHealth(this.digest({ since: new Date(now - days * 86_400_000).toISOString(), until }), days);
+    this.healthMemo = { key, health };
+    return health;
+  }
+
   /** A run's end: "run ended" is recorded first, then what came of it (sent back, landed, restarted…). */
   private async finish(cur: Current, out: RunOutcome): Promise<void> {
     // What the run reused, as its steps say; the copy fresh when the run says it started from an empty one.
@@ -5014,7 +5051,7 @@ export class ProjectQueue {
         if (this.heldEvents !== held) return;
         this.heldEvents = null;
         const e = this.entry(cur.entry);
-        this.record(runEndedEvent(e ?? { id: cur.entry, branch: cur.run.branch }, cur.run));
+        this.record(runEndedEvent(e ?? { id: cur.entry, branch: cur.run.branch }, cur.run, out.conflict?.files));
         for (const ev of held.list) this.record(ev);
       },
     };

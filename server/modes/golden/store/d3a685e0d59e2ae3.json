@@ -52,78 +52,11 @@
   }
  },
  {
-  "name": "edit",
-  "description": "@b5267b50ea0f1f04",
-  "parameters": {
-   "type": "object",
-   "required": [
-    "path",
-    "edits"
-   ],
-   "properties": {
-    "path": {
-     "type": "string",
-     "description": "Path to the file to edit (relative or absolute)"
-    },
-    "edits": {
-     "type": "array",
-     "items": {
-      "type": "object",
-      "required": [
-       "oldText",
-       "newText"
-      ],
-      "properties": {
-       "oldText": {
-        "type": "string",
-        "description": "Exact text for one targeted replacement. It must be unique in the original file and must not overlap with any other edits[].oldText in the same call."
-       },
-       "newText": {
-        "type": "string",
-        "description": "Replacement text for this targeted edit."
-       }
-      }
-     },
-     "description": "One or more targeted replacements. Each edit is matched against the original file, not incrementally. Do not include overlapping or nested edits. If two changes touch the same block or nearby lines, merge them into one edit instead."
-    }
-   }
-  },
-  "constrainedSampling": {
-   "type": "json_schema",
-   "strict": "prefer"
-  }
- },
- {
-  "name": "write",
-  "description": "Write content to a file. Creates the file if it doesn't exist, overwrites if it does. Automatically creates parent directories.",
-  "parameters": {
-   "type": "object",
-   "required": [
-    "path",
-    "content"
-   ],
-   "properties": {
-    "path": {
-     "type": "string",
-     "description": "Path to the file to write (relative or absolute)"
-    },
-    "content": {
-     "type": "string",
-     "description": "Content to write to the file"
-    }
-   }
-  },
-  "constrainedSampling": {
-   "type": "json_schema",
-   "strict": "prefer"
-  }
- },
- {
   "name": "project_verbs",
   "description": "@d841dffcb8811793",
   "parameters": {
    "type": "object",
-   "properties": "@272c84d92b3b1b8f",
+   "properties": "@24ed768ece2d665a",
    "required": [
     "verb"
    ],
@@ -222,10 +155,6 @@
      "type": "string",
      "description": "where: the words, path or name; map: a namespace"
     },
-    "id": {
-     "type": "string",
-     "description": "A §id (toc, read, impact, map)"
-    },
     "dir": {
      "type": "string",
      "enum": [
@@ -276,7 +205,7 @@
    "required": [
     "op"
    ],
-   "properties": "@2d90132759038d56",
+   "properties": "@04c425cc0b6da7f6",
    "additionalProperties": false
   }
  },
@@ -289,70 +218,6 @@
     "op"
    ],
    "properties": "@ac250b5e2e511c68",
-   "additionalProperties": false
-  }
- },
- {
-  "name": "zoom",
-  "description": "@9fb1f34e406e16f8",
-  "parameters": {
-   "type": "object",
-   "properties": {
-    "id": {
-     "type": "integer",
-     "minimum": 0,
-     "description": "The line's first message id"
-    },
-    "n": {
-     "type": "integer",
-     "minimum": 1,
-     "description": "How many messages the line covers (a power of 2)"
-    }
-   },
-   "required": [
-    "id",
-    "n"
-   ],
-   "additionalProperties": false
-  }
- },
- {
-  "name": "date",
-  "description": "The date and time of message id in the memory view.",
-  "parameters": {
-   "type": "object",
-   "properties": {
-    "id": {
-     "type": "integer",
-     "minimum": 0,
-     "description": "The message id"
-    }
-   },
-   "required": [
-    "id"
-   ],
-   "additionalProperties": false
-  }
- },
- {
-  "name": "recall",
-  "description": "@477e826208c0f88b",
-  "parameters": {
-   "type": "object",
-   "properties": {
-    "words": {
-     "type": "string",
-     "description": "Space-separated; all in one message."
-    },
-    "before": {
-     "type": "integer",
-     "minimum": 1,
-     "description": "Only messages below this id, to look at older ones."
-    }
-   },
-   "required": [
-    "words"
-   ],
    "additionalProperties": false
   }
  }

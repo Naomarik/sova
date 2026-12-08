@@ -123,7 +123,7 @@
   "description": "@d841dffcb8811793",
   "parameters": {
    "type": "object",
-   "properties": "@272c84d92b3b1b8f",
+   "properties": "@24ed768ece2d665a",
    "required": [
     "verb"
    ],
@@ -222,6 +222,10 @@
      "type": "string",
      "description": "where: the words, path or name; map: a namespace"
     },
+    "id": {
+     "type": "string",
+     "description": "A §id (toc, read, impact, map)"
+    },
     "dir": {
      "type": "string",
      "enum": [
@@ -272,7 +276,7 @@
    "required": [
     "op"
    ],
-   "properties": "@04c425cc0b6da7f6",
+   "properties": "@2d90132759038d56",
    "additionalProperties": false
   }
  },
@@ -285,6 +289,34 @@
     "op"
    ],
    "properties": "@ac250b5e2e511c68",
+   "additionalProperties": false
+  }
+ },
+ {
+  "name": "align",
+  "description": "@04d6d37a78c31eba",
+  "parameters": {
+   "type": "object",
+   "required": [
+    "ops"
+   ],
+   "properties": {
+    "doc": {
+     "type": "string"
+    },
+    "ops": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": [
+       "op"
+      ],
+      "properties": "@a462c86abb2307ae",
+      "additionalProperties": false
+     },
+     "minItems": 1
+    }
+   },
    "additionalProperties": false
   }
  },
@@ -471,6 +503,70 @@
    },
    "required": [
     "tourId"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
+  "name": "zoom",
+  "description": "@9fb1f34e406e16f8",
+  "parameters": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "type": "integer",
+     "minimum": 0,
+     "description": "The line's first message id"
+    },
+    "n": {
+     "type": "integer",
+     "minimum": 1,
+     "description": "How many messages the line covers (a power of 2)"
+    }
+   },
+   "required": [
+    "id",
+    "n"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
+  "name": "date",
+  "description": "The date and time of message id in the memory view.",
+  "parameters": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "type": "integer",
+     "minimum": 0,
+     "description": "The message id"
+    }
+   },
+   "required": [
+    "id"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
+  "name": "recall",
+  "description": "@477e826208c0f88b",
+  "parameters": {
+   "type": "object",
+   "properties": {
+    "words": {
+     "type": "string",
+     "description": "Space-separated; all in one message."
+    },
+    "before": {
+     "type": "integer",
+     "minimum": 1,
+     "description": "Only messages below this id, to look at older ones."
+    }
+   },
+   "required": [
+    "words"
    ],
    "additionalProperties": false
   }

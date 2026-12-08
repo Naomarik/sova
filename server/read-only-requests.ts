@@ -15,6 +15,7 @@ export const READ_ONLY_VERBS: ReadonlySet<string> = new Set([
   "merge.status",
   "merge.logs",
   "merge.events",
+  "merge.history",
   "merge.live",
   "release.status",
   "release.logs",

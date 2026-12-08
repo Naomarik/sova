@@ -877,6 +877,8 @@ describe("conflicts", () => {
       const e = await k.entry(c.entry.id);
       assert.equal(e.state, "conflict");
       assert.match(e.reason!, /conflicts with master in 1 file: a\.txt/);
+      const ended = q.events({ entry: c.entry.id, kind: "run-ended" }).events[0];
+      assert.deepEqual(ended?.kind === "run-ended" ? [ended.verdict, ended.files] : null, ["conflict", ["a.txt"]], "the conflict's files, whole, on its event");
       assert.equal(e.requests, undefined, "nothing to the chat");
       assert.ok(!k.notices.some((n) => n.kind === "needs-fix"), "no send-back");
       up = true;

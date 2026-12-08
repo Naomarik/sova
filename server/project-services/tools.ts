@@ -508,7 +508,7 @@ export const ORDINARY_CHAT_VERBS: readonly string[] = [
 ];
 
 /** The params those verbs take (tool names), in the contract table's order. */
-const ORDINARY_CHAT_ROWS = new Set("project instance checkout branch from services restart lines keep_data resources ref select endpoint link target commit deploy entry run step checks answer request drafts choices text release".split(" "));
+const ORDINARY_CHAT_ROWS = new Set("project instance checkout branch from services restart lines keep_data resources ref select endpoint link target commit deploy entry run step before since until checks answer request drafts choices text release".split(" "));
 
 /** `fold`'s description: what an ordinary chat may do, each verb once, nothing it would only be refused; the merge,
     release and deploy verbs in one line (a merge queue request's note says how to answer it with merge.respond; their

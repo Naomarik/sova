@@ -12,10 +12,10 @@ export type Verb = (typeof VERBS)[number];
 export const DEPLOY_VERBS = ["deploy.check", "deploy.plan", "deploy.run", "deploy.status", "deploy.logs", "deploy.rollback", "deploy.request"] as const;
 export type DeployVerb = (typeof DEPLOY_VERBS)[number];
 /** The merge queue's verbs (shared/merge-queue.ts): a project's queue, its entries and runs, never an instance. */
-export const MERGE_VERBS = ["merge.status", "merge.logs", "merge.add", "merge.cancel", "merge.pause", "merge.resume", "merge.note", "merge.extend", "merge.resolve", "merge.answer", "merge.review", "merge.retry", "merge.setup", "merge.ask", "merge.reply", "merge.fresh", "merge.clear", "merge.hold", "merge.try", "merge.restart", "merge.live", "merge.test", "merge.names", "merge.rule", "merge.respond", "merge.stop-try", "merge.events"] as const;
+export const MERGE_VERBS = ["merge.status", "merge.logs", "merge.add", "merge.cancel", "merge.pause", "merge.resume", "merge.note", "merge.extend", "merge.resolve", "merge.answer", "merge.review", "merge.retry", "merge.setup", "merge.ask", "merge.reply", "merge.fresh", "merge.clear", "merge.hold", "merge.try", "merge.restart", "merge.live", "merge.test", "merge.names", "merge.rule", "merge.respond", "merge.stop-try", "merge.events", "merge.history"] as const;
 export type MergeVerb = (typeof MERGE_VERBS)[number];
 /** The merge verbs that change nothing. */
-export const MERGE_READ_VERBS: readonly MergeVerb[] = ["merge.status", "merge.logs", "merge.live", "merge.events"];
+export const MERGE_READ_VERBS: readonly MergeVerb[] = ["merge.status", "merge.logs", "merge.live", "merge.events", "merge.history"];
 /** The release verbs (shared/release.ts): a project's release in progress and its history, never an instance. */
 export const RELEASE_VERBS = ["release.status", "release.logs", "release.request", "release.start", "release.step", "release.notes", "release.continue", "release.retry", "release.publish", "release.abandon", "release.withdraw", "release.note"] as const;
 export type ReleaseVerb = (typeof RELEASE_VERBS)[number];
@@ -100,6 +100,9 @@ export const VERB_PARAMS: readonly VerbParam[] = [
   // The merge verbs' own keys (shared/merge-queue.ts). On no generic tool: the merge thread's tool lists them.
   { wire: "entry", type: "string", mergeOnly: true, tool: { name: "entry", description: "merge.*: a queue entry, by its id (mq_…; merge.status lists them)." }, cli: { flag: "entry", description: "A merge queue entry id" } },
   { wire: "run", type: "string", mergeOnly: true, tool: { name: "run", description: "merge.logs/merge.review: a run, by its id (mr_…)." }, cli: { flag: "run", description: "A merge run id" } },
+  { wire: "before", type: "integer", mergeOnly: true, tool: { name: "before", description: "merge.events: only events older than this seq (page back: the previous page's last seq).", minimum: 1 }, cli: { flag: "before", description: "merge.events: events older than this seq" } },
+  { wire: "since", type: "string", mergeOnly: true, tool: { name: "since", description: "merge.history: the period's start, an ISO date (2026-12-01) or date-time (default 30 days before until)." }, cli: { flag: "since", description: "merge.history: the period's start (ISO date)" } },
+  { wire: "until", type: "string", mergeOnly: true, tool: { name: "until", description: "merge.history: the period's end, an ISO date or date-time, not included (default now)." }, cli: { flag: "until", description: "merge.history: the period's end (ISO date)" } },
   { wire: "step", type: "string", mergeOnly: true, tool: { name: "step", description: "merge.logs: one step of the run, by its id (default every step's tail)." }, cli: { flag: "step", description: "A run step id" } },
   { wire: "note", type: "string", mergeOnly: true, tool: { name: "note", description: "merge.note (and every merge verb the merge thread calls): the entry's note, short free text shown on its row (at most 300 characters; empty clears it)." }, cli: { flag: "note", description: "A note on the entry" } },
   { wire: "withoutSpecs", type: "boolean", mergeOnly: true, cli: { flag: "without-specs", description: "Land without its spec drafts" } },
@@ -169,7 +172,7 @@ export const VERB_FLAGS: { readonly instance: readonly string[]; readonly deploy
   release: ["project", "release", "tag", "step", "state", "summary", "detail", "facts", "text", "commit", "why", "lines", "confirm", "dismiss"],
   instance: ["project", "instance", "checkout", "branch", "from", "slot", "services", "restart", "lines", "keep-data", "resources", "ref", "select", "endpoint", "days", "link", "confirm"],
   deploy: ["project", "target", "commit", "ref", "plan", "deploy", "why", "lines", "override-tests", "override-dirty", "confirm", "dismiss"],
-  merge: ["project", "branch", "checkout", "commit", "entry", "run", "step", "lines", "note", "without-specs", "without-review", "chat", "via", "checks", "select", "why", "verdict", "files", "ours", "theirs", "proposal", "answer", "text", "command", "commands", "none", "takes-min", "requires", "dry-run", "ask", "action", "request", "drafts", "ruling", "choices", "matches"],
+  merge: ["project", "branch", "checkout", "commit", "entry", "run", "step", "lines", "before", "since", "until", "note", "without-specs", "without-review", "chat", "via", "checks", "select", "why", "verdict", "files", "ours", "theirs", "proposal", "answer", "text", "command", "commands", "none", "takes-min", "requires", "dry-run", "ask", "action", "request", "drafts", "ruling", "choices", "matches"],
 };
 
 export const ERROR_CODES = [

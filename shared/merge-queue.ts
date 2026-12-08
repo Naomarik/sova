@@ -849,7 +849,8 @@ export type MergeEvent =
   | (MergeEventBase<"run-started"> & { fingerprint: string; base: string; commit: string; sameAs?: string })
   /** A run voided and the entry put back in line; `count`: that cause's count on the entry now. */
   | (MergeEventBase<"run-restarted"> & { cause: RestartCause; count: number })
-  | (MergeEventBase<"run-ended"> & { verdict: RunVerdict; blame?: Blame })
+  /** `files`: a conflict's files, whole (absent on conflicts recorded before they were kept: the `why` lists a few). */
+  | (MergeEventBase<"run-ended"> & { verdict: RunVerdict; blame?: Blame; files?: string[] })
   /** A run step ended (`step` its plan step, `runStep` its own id). */
   | (MergeEventBase<"step-ended"> & { runStep: string; result: StepResult; ms: number })
   /** The merge thread's pick (beside its `ruled` event, act extend); `late`: after the run started (q9). */
@@ -1449,6 +1450,8 @@ export interface MergeHistoryRow {
 export interface MergeReport {
   /** merge.events: a page of recorded changes. */
   events?: MergeEventsPage;
+  /** merge.history: the queue's counted summary over a period (§app.merge-queue/history-summary). */
+  digest?: import("./merge-digest").MergeDigest;
   view?: MergeQueueView;
   entry?: MergeEntry;
   /** merge.status {entry} of an entry only the history holds (read-only). */

@@ -2102,6 +2102,8 @@ export const getMergeHistory = (projectId: string, q: { before?: string; branch?
   request<import("../../shared/merge-queue-health").MergeHistoryPage>(mqProject(projectId, `history${query(q)}`), { cache: "no-store" });
 /** The health summary over the last `days`. */
 export const getMergeHealth = (projectId: string, days = 30) => request<import("../../shared/merge-queue-health").MergeQueueHealth>(mqProject(projectId, `health${query({ days })}`), { cache: "no-store" });
+/** The queue counted over the last `days` (§app.merge-queue/history-summary): the Merge Queue tab's week. */
+export const getMergeHistorySummary = (projectId: string, days = 7) => request<import("../../shared/merge-digest").MergeDigest>(mqProject(projectId, `history-summary${query({ days })}`), { cache: "no-store" });
 /** Every flaky test the queue has counted. */
 export const getFlakyTests = (projectId: string) => request<{ tests: import("../../shared/merge-queue-health").MergeFlakyTest[] }>(mqProject(projectId, "flaky"), { cache: "no-store" });
 /** Fix in New Chat on a flaky test: a fresh chat on a new branch, told the test and every run that saw it. */

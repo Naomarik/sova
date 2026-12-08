@@ -8,6 +8,8 @@
 //     [--branch <name>] [--from <ref>] [--slot <n>] [--services a,b] [--restart] [--lines <n>]
 //     [--keep-data] [--resources a,b] [--ref <ref>] [--select a,b] [--endpoint <service.port>] [--days <n>]
 //     [--link <pv_…>] [--confirm] [--url <http://127.0.0.1:4800>]
+//   merge (shared/merge-queue.ts): merge.events [--entry <mq_…>] [--lines <n>] [--before <seq>]; merge.history [--since <date>]
+//     [--until <date>] (the queue counted over a period, default the last 30 days)
 //   e.g. share --instance <id> --endpoint web.http --days 3 --confirm; revoke --link <pv_…> | --instance <id> [--endpoint …]
 //   release (shared/release.ts): release.status; release.logs [--release <rl_…>] [--step <id>]; release.request --why <text>;
 //     release.start [--commit <sha>]; release.continue|retry --release <rl_…> --step <id>; release.publish --release <rl_…>
@@ -28,7 +30,7 @@ import { resolve } from "node:path";
 import { exitOf } from "../shared/project-contract.ts";
 import { tokenHeaders } from "./sova-token.mjs";
 
-const VALUE = new Set(["project", "ask", "instance", "checkout", "branch", "from", "slot", "services", "lines", "resources", "ref", "select", "endpoint", "days", "link", "url", "target", "commit", "plan", "deploy", "why", "override-tests", "override-dirty", "entry", "run", "step", "note", "chat", "via", "checks", "verdict", "files", "ours", "theirs", "proposal", "answer", "text", "command", "commands", "takes-min", "requires", "action", "request", "ruling", "choices", "release", "tag", "state", "summary", "detail", "facts", "matches"]);
+const VALUE = new Set(["project", "ask", "instance", "checkout", "branch", "from", "slot", "services", "lines", "resources", "ref", "select", "endpoint", "days", "link", "url", "target", "commit", "plan", "deploy", "why", "override-tests", "override-dirty", "entry", "run", "step", "note", "chat", "via", "checks", "verdict", "files", "ours", "theirs", "proposal", "answer", "text", "command", "commands", "takes-min", "requires", "action", "request", "ruling", "choices", "release", "tag", "state", "summary", "detail", "facts", "matches", "before", "since", "until"]);
 const FLAG = new Set(["restart", "keep-data", "confirm", "dismiss", "without-specs", "without-review", "none", "dry-run", "drafts"]);
 const PATHS = new Set(["project", "checkout"]);
 
@@ -76,6 +78,9 @@ if (verb.startsWith("merge.")) {
     run: opts.run,
     step: opts.step,
     lines: num("lines"),
+    before: num("before"),
+    since: opts.since,
+    until: opts.until,
     note: opts.note,
     withoutSpecs: opts["without-specs"],
     withoutReview: opts["without-review"],

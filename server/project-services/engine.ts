@@ -2615,7 +2615,7 @@ export class ProjectEngine {
         }
       },
     });
-    if (!this.limitEvents.armed) console.warn(`[project-services] restart limit watch: no service unit events here; it looks every ${LIMIT_TICK_MS / 1000} s`);
+    if (!this.limitEvents.armed) console.warn(`[project-services] restart limit watch: no service unit events here${this.limitEvents.why ? ` (${this.limitEvents.why})` : ""}; it looks every ${LIMIT_TICK_MS / 1000} s`);
     return true;
   }
   /** A unit started or ended: a look UNIT_LOOK_DELAY_MS later (one planned sooner stands; one under way is followed by another). */

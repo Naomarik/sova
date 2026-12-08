@@ -104,6 +104,17 @@ test("a slice with no folder yet is waited for above it, and its units are told 
   }
 });
 
+test("a systemd that keeps a restarting unit's cgroup folder (before 254), or whose version can't be read: never armed, and why", () => {
+  const mgr = scratch();
+  mkdirSync(join(mgr, "sova.slice", SLICE), { recursive: true });
+  for (const [v, armed] of [[253, false], [null, false], [254, true]] as const) {
+    const { w } = told(mgr, { minSystemd: 254, systemd: () => v });
+    assert.equal(w.armed, armed, `systemd ${v}`);
+    if (!armed) assert.match(w.why ?? "", v === null ? /can't be read/ : /systemd 253 keeps/);
+    w.close();
+  }
+});
+
 test("no user manager cgroup: never armed, and its users go on polling", () => {
   const { w, armed } = told(null);
   assert.equal(w.armed, false);

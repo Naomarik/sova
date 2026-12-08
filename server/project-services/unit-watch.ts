@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { existsSync, watch as fsWatch, type FSWatcher } from "node:fs";
 import { basename, join } from "node:path";
 import { sliceCgroupPath, userManagerCgroup } from "./drivers";
@@ -21,6 +22,8 @@ export const UNIT_LOOK_DELAY_MS = 250;
 export interface UnitWatch {
   /** Events arrive: every start and end of a unit of the slice is told. */
   readonly armed: boolean;
+  /** Why it is not armed, when it never can be here (for the log). */
+  readonly why?: string;
   /** Whether unit `unit` (no `.service`) is told: of its prefix, its cgroup in the watched slice now (a running unit
       elsewhere is never told). */
   covers(unit: string): boolean;
@@ -48,10 +51,30 @@ export interface SliceWatchOptions {
   exists?: (path: string) => boolean;
   /** How long after the watch is lost it is armed again (default 30 s). */
   rearmMs?: number;
+  /** The least systemd version whose units this watch can follow (a unit restarted with `Restart=` needs 254, which
+      removes its cgroup folder between two runs; before it the folder stays and its failures are never told). Below
+      it, or when the version can't be read, the watch is never armed. */
+  minSystemd?: number;
+  /** Tests: systemd's version (default systemdVersion()). */
+  systemd?: () => number | null;
   timer?: (ms: number, fn: () => void) => () => void;
 }
 
 export const UNIT_WATCH_REARM_MS = 30_000;
+/** The systemd that removes a restarting unit's cgroup folder between its runs (its auto-restart passes through dead). */
+export const RESTART_PRUNES_SYSTEMD = 254;
+
+let version: number | null | undefined;
+/** systemd's version, from `systemctl --version`, read once per server; null when it can't be read. */
+export function systemdVersion(): number | null {
+  if (version === undefined)
+    try {
+      version = Number(/^systemd (\d+)/m.exec(execFileSync("systemctl", ["--version"], { encoding: "utf8", timeout: 5_000 }))?.[1]) || null;
+    } catch {
+      version = null;
+    }
+  return version;
+}
 
 const realTimer = (ms: number, fn: () => void) => {
   const t = setTimeout(fn, ms);
@@ -63,6 +86,13 @@ const realWatch: NonNullable<SliceWatchOptions["watch"]> = (dir, listener) => fs
 
 /** A watch on `opts.slice`'s units (see the module's comment); `h.onChange` is told of every unit start and end. */
 export function sliceUnitWatch(opts: SliceWatchOptions, h: UnitWatchHandlers): UnitWatch {
+  if (opts.minSystemd !== undefined) {
+    const v = (opts.systemd ?? systemdVersion)();
+    if (v === null || v < opts.minSystemd) {
+      const why = v === null ? "systemd's version can't be read" : `systemd ${v} keeps a restarting unit's cgroup folder (its failures are told from ${opts.minSystemd} on)`;
+      return { armed: false, why, covers: () => false, close: () => {} };
+    }
+  }
   const watchDir = opts.watch ?? realWatch;
   const exists = opts.exists ?? existsSync;
   const timer = opts.timer ?? realTimer;

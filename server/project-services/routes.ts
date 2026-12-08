@@ -10,7 +10,7 @@ import { attentionChanged } from "../attention-memo";
 import { Deployer } from "./deploy";
 import { SLICE } from "./drivers";
 import { ProjectEngine } from "./engine";
-import { sliceUnitWatch } from "./unit-watch";
+import { RESTART_PRUNES_SYSTEMD, sliceUnitWatch } from "./unit-watch";
 
 /**
  * The verbs' routes (§app.project-services/callers): `POST /api/project-services/<verb>` runs one
@@ -25,7 +25,7 @@ let deployer: Deployer | null = null;
 export function projectEngine(): ProjectEngine {
   if (!engine) {
     // The restart-limit watch looks at each service unit's start and end, told by its slice's cgroup folder (Linux).
-    engine = new ProjectEngine({ driver: new SelectedDriver(), unitWatch: (h) => sliceUnitWatch({ slice: SLICE, prefix: () => engine!.unitPrefix() }, h) });
+    engine = new ProjectEngine({ driver: new SelectedDriver(), unitWatch: (h) => sliceUnitWatch({ slice: SLICE, prefix: () => engine!.unitPrefix(), minSystemd: RESTART_PRUNES_SYSTEMD }, h) });
     engine.conformer = conformer(engine);
     const d = (deployer = new Deployer(engine));
     // A deploy that ended may be the digest's to list (§app.project-services/deploy-status).

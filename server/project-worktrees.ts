@@ -1,6 +1,7 @@
 import { longGit, removeTree, retireBranch } from "./worktree-remove";
 import { createHash, randomBytes } from "node:crypto";
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { refStamp } from "./git-ref-stamp";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import type { PromoteCommit } from "../shared/decisions";
 import { type Git, probeMerge, runGit } from "../pi-config/extensions/worktrees/git.ts";
@@ -150,30 +151,9 @@ const REF_READINGS_MAX = 512;
 
 /** What the refs part of a reading depends on: the branch and target refs (loose and packed) and the
     fixed base. null when they can't be named (a reftable store, an unreadable `.git`): Git answers. */
-function refsToken(cwd: string, w: WorktreeRecord): string | null {
-  const stamp = (path: string): string => {
-    try {
-      const st = statSync(path, { bigint: true });
-      return `${st.ino}:${st.size}:${st.mtimeNs}:${st.ctimeNs}`;
-    } catch (err) {
-      if ((err as NodeJS.ErrnoException).code === "ENOENT") return "absent";
-      throw err;
-    }
-  };
-  try {
-    const dotGit = join(cwd, ".git");
-    let common = dotGit;
-    if (!statSync(dotGit).isDirectory()) {
-      const gitDir = /^gitdir: (.+?)\s*$/m.exec(readFileSync(dotGit, "utf8"))?.[1];
-      if (!gitDir) return null;
-      const abs = resolve(cwd, gitDir);
-      common = existsSync(join(abs, "commondir")) ? resolve(abs, readFileSync(join(abs, "commondir"), "utf8").trim()) : abs;
-    }
-    if (existsSync(join(common, "reftable"))) return null;
-    return [cwd, common, w.base, w.branch, w.target, stamp(join(common, "packed-refs")), stamp(join(common, "refs", "heads", w.branch)), stamp(join(common, "refs", "heads", w.target))].join("\0");
-  } catch {
-    return null;
-  }
+export function refsToken(cwd: string, w: Pick<WorktreeRecord, "base" | "branch" | "target">): string | null {
+  const refs = refStamp(cwd, [`refs/heads/${w.branch}`, `refs/heads/${w.target}`]);
+  return refs === null ? null : [cwd, w.base, w.branch, w.target, refs].join("\0");
 }
 
 async function readRefsPart(w: WorktreeRecord, cwd: string, git: Git): Promise<RefsPart> {

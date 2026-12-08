@@ -38,10 +38,29 @@ const KNOWN: Known[] = [
   // File-system calls outside /proc and /sys: judged by their sampled callers (fs.sampledCallers.*), each named
   // below like a spawn's; the totals are summaries of those.
   { match: /^fs\.(total|byFunction\.|counting|sampleEvery)/, branch: "(each fs.sampledCallers entry)", why: "totals of the sampled callers" },
-  { match: /^fs\.sampledCallers\..*(server\/sessions-index\.ts|server\/worker-sessions\.ts|server\/session-groups\.ts|server\/session-tags\.ts|server\/message-label|server\/decide-|server\/live\.ts|server\/chat-homes\/|server\/project-folder\.ts|server\/project-sessions\.ts|server\/orgs\.ts|server\/projects\/contributions\.ts|server\/overseer\.ts|server\/owner-attention\.ts|server\/outreach\/log\.ts|server\/spec-drafts-state\.ts|server\/session-shares\.ts|server\/share\/session-live\.ts|server\/project-services\/(release|deploy)|server\/sova-chat-names\.ts|server\/session-titles\.ts|server\/archive-compress\/|server\/signals-store\.ts|server\/attention-signals\.ts|server\/seen\.ts|server\/session-archive|server\/drafts|server\/preview-kept|server\/public-links\.ts|server\/share\/ingress\.ts)/, branch: "feat/idle-session-list", why: "what rides each list build and the 10 s ticks: rows' stats and reads, project rows' folders, the attention digest (orgs, owner, outreach, release and deploy items), tags, labels, decision secrets, live and home lookups" },
+  // Kept by design: a heartbeat's own record (live.ts: one open and read of it) and the folder's stat each reader takes,
+  // from the feed watch's live check 200 ms after the event. Bounded by the heartbeat reads asserted below.
+  { match: /^fs\.sampledCallers\.\S+ server\/live\.ts:\d+ < server\/live\.ts:\d+ < (server\/live\.ts|server\/session-feed-watch\.ts|server\/index\.ts):\d+/, branch: "(kept: each heartbeat's own record and the live folder's stat)", why: "bounded with the heartbeat reads asserted below" },
+  // Before the session list's entry, so a chain through the tour sweep (its owner roots: chat-homes/root.ts, orgs.ts)
+  // is the tours' own.
+  { match: /^fs\.sampledCallers\..*server\/tours\//, branch: "feat/idle-tours", why: "the sweep's owner roots and headers" },
+  // listProjects (projects/spaces.ts:84 → contributions.ts spaceOf) checks the org index's stat once per project per call;
+  // at idle its callers are the merge queue's 5 s served pass (merge-queue/served.ts:113) and setup-chat's loop.
+  { match: /^fs\.sampledCallers\.statSync server\/orgs\.ts:\d+ < server\/orgs\.ts:\d+ < server\/orgs\.ts:\d+ < server\/projects\/contributions\.ts:\d+/, branch: "feat/idle-git", why: "the served pass's listProjects: one org-index stat per project per pass" },
+  // The homes' change log, polled at most once a second while something reads the homes' records (chat-homes/records.ts
+  // CHECK_MS), and the backstop's stat of every active home's chat/ folder every 5 minutes (BACKSTOP_MS, unscaled):
+  // seen with a client (the safety check's build reads seen, titles, signals). The backstop is the open question.
+  { match: /^fs\.sampledCallers\..*server\/chat-homes\//, branch: "feat/idle-session-list", why: "the homes' change-log poll (1 s) and the records backstop's stat of every active home (5 min)" },
+  // Kept, bounded: the Overseer's 20 s tick checks its settings and state by their stat (stamp-memo.ts), reading neither
+  // unless one changed: a stat or two per tick, whatever the chats.
+  { match: /^fs\.sampledCallers\.statSync server\/stamp-memo\.ts:\d+ < server\/overseer-store\.ts:\d+ < server\/overseer\.ts:\d+/, branch: "(kept: the Overseer's tick checks its own state's stat)", why: "a stat or two per 20 s tick" },
+  // Kept, bounded: the schedules keeper's 30 s tick checks its store's stat (schedules.ts readStore), reading and parsing
+  // it only when it changed.
+  { match: /^fs\.sampledCallers\.statSync server\/schedules\.ts:\d+ < server\/schedules\.ts:\d+/, branch: "(kept: the schedules tick checks its store's stat)", why: "one stat per 30 s tick" },
+  // Kept with a client only (asserted in the no-client test below).
+  { match: /^fs\.sampledCallers\..*(server\/sessions-index\.ts|server\/worker-sessions\.ts|server\/session-groups\.ts|server\/session-tags\.ts|server\/message-label|server\/decide-|server\/live\.ts|server\/project-folder\.ts|server\/project-sessions\.ts|server\/orgs\.ts|server\/projects\/contributions\.ts|server\/overseer\.ts|server\/owner-attention\.ts|server\/outreach\/log\.ts|server\/spec-drafts-state\.ts|server\/session-shares\.ts|server\/share\/session-live\.ts|server\/project-services\/(release|deploy)|server\/sova-chat-names\.ts|server\/session-titles\.ts|server\/archive-compress\/|server\/signals-store\.ts|server\/attention-signals\.ts|server\/seen\.ts|server\/session-archive|server\/drafts|server\/preview-kept|server\/public-links\.ts|server\/share\/ingress\.ts)/, branch: "(kept with a client: what the safety check's build and comparison read)", why: "rows' stats and reads, project rows' folders, the Overseer's digest at each comparison (orgs, owner, outreach, release and deploy items), tags, labels, decision secrets, live and home lookups; asserted below: none with no client" },
   { match: /^fs\.sampledCallers\..*(job-store\.ts|server\/background-jobs\.ts)/, branch: "feat/idle-jobs", why: "the keeper's job-record reads (and the monitor's running-job count)" },
   { match: /^fs\.sampledCallers\..*(server\/worktrees\.ts|server\/merge-readiness\.ts|server\/merge-queue\/|server\/project-worktrees\.ts|pi-config\/extensions\/worktrees\/|server\/worktree-retire|server\/cleanup-switch\.ts|server\/project-root\.ts|server\/projects\/(setup-chat|runtime|chat-record)\.ts|server\/project-services\/(on-merge|observe)\.ts)/, branch: "feat/idle-git", why: "readiness and worktree stamps, the queue's reads" },
-  { match: /^fs\.sampledCallers\..*server\/tours\//, branch: "feat/idle-tours", why: "the sweep's owner roots and headers" },
   { match: /^fs\.sampledCallers\..*server\/projects\/icon\.ts/, branch: "unassigned", why: "listProjects (projects/spaces.ts:91) reads each project's icon on every call" },
   // a5: coding sessions.
   { match: /^timers\.build merged read$/, branch: "feat/idle-coding-sessions", why: "build-merged's 30 s re-read of each build", unexercised: true },
@@ -236,6 +255,8 @@ describe("an idle server does no work", { skip: process.platform !== "linux" && 
     assert.equal((w.counters["timers.feed watch live check"] ?? 0) + (w.counters["timers.feed watch re-sync"] ?? 0), 0, "no window, no watch clock");
     assert.equal(w.counters["feed.diffs"] ?? 0, 0, "no window, no comparison");
     assert.equal(w.counters["list.builds"] ?? 0, 0, "no window, no list build");
+    const withClient = KNOWN.find((e) => e.branch.startsWith("(kept with a client:"))!;
+    assert.deepEqual(Object.keys(w.counters).filter((k) => KNOWN.find((e) => e.match.test(k)) === withClient), [], "no window, none of what the safety check reads");
     judge("no client", w);
   });
 

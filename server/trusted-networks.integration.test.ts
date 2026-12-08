@@ -12,10 +12,22 @@
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { request, Agent, type IncomingHttpHeaders } from "node:http";
-import { connect, type Socket } from "node:net";
+import { connect, createServer, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
+
+/** Whether this host can bind `address` (Linux answers on all of 127/8; macOS only on 127.0.0.1 unless aliased). */
+const bindable = (address: string) =>
+  new Promise<boolean>((done) => {
+    const s = createServer();
+    s.once("error", () => done(false));
+    s.listen(0, address, () => s.close(() => done(true)));
+  });
+const missing: string[] = [];
+for (const a of ["127.0.0.2", "127.0.0.3", "127.0.0.4"]) if (!(await bindable(a))) missing.push(a);
+/** The stand-in network needs those loopback addresses: where they can't be bound, every case is skipped with that reason. */
+const skip = missing.length ? `this host can't bind ${missing.join(", ")} (macOS: sudo ifconfig lo0 alias <address> up), which the stand-in network needs` : false;
 
 const tmp = mkdtempSync(join(tmpdir(), "sova-trusted-net-test-"));
 process.env.PI_CODING_AGENT_DIR = join(tmp, "agent");
@@ -143,14 +155,17 @@ const within = <T>(p: Promise<T>, what: string): Promise<T> =>
 const GET = (path: string, host = at, extra: Record<string, string> = {}) =>
   `GET ${path} HTTP/1.1\r\n${Object.entries({ Host: host, ...extra, Connection: "close" }).map(([k, v]) => `${k}: ${v}`).join("\r\n")}\r\n\r\n`;
 
-describe("before any network is trusted", () => {
+// Bun counts nothing for a skipped describe: this one test carries the reason into the run's skips.
+if (skip) test("the stand-in trusted network over loopback addresses", { skip }, () => {});
+
+describe("before any network is trusted", { skip }, () => {
   test("the rig really has the token off (so the trusted cases below aren't vacuous), and nothing answers at the network's address", async () => {
     assert.equal((await send("127.0.0.1", "127.0.0.1", "GET", SESSIONS)).status, 200, "SOVA_AUTH=off on a loopback bind asks no token");
     assert.equal((await rawExchange(IN, ADDR, GET(SESSIONS))).closed, "refused");
   });
 });
 
-describe("a trusted network (HOST=127.0.0.1, SOVA_AUTH=off)", () => {
+describe("a trusted network (HOST=127.0.0.1, SOVA_AUTH=off)", { skip }, () => {
   before(() => trustStandIn([RANGE]));
 
   test("a device on it gets the sign-in: 401 without the token, 200 with it (header or cookie)", async () => {
@@ -263,7 +278,7 @@ describe("a trusted network (HOST=127.0.0.1, SOVA_AUTH=off)", () => {
   });
 });
 
-describe("Stop Trusting", () => {
+describe("Stop Trusting", { skip }, () => {
   test("closes the listener and every open connection at once; SOVA_AUTH=off is the rig's again", async () => {
     await trustStandIn([RANGE]);
     const open = await openConnections(IN);

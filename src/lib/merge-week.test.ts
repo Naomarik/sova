@@ -8,13 +8,13 @@ import { causeWords, weekFigures } from "./merge-week";
 const H = 3_600_000;
 const wait = (landings: number, typicalMs: number | null, longest?: { branch: string; ms: number }) => ({ landings, totalMs: typicalMs ?? 0, typicalMs, ...(longest ? { longest: { ...longest, entry: "mq_1" } } : {}) });
 /** Only the parts the week reads. */
-const digest = (o: { landed: number; repeat: number; typical: number | null; youMs: number; eventsFrom?: string }): MergeDigest =>
+const digest = (o: { landed: number; repeat: number; waiting?: number; typical: number | null; youMs: number; eventsFrom?: string }): MergeDigest =>
   ({
     since: "2026-12-02T00:00:00.000Z",
     until: "2026-12-09T00:00:00.000Z",
     ...(o.eventsFrom ? { eventsFrom: o.eventsFrom } : {}),
     landed: { branches: o.landed, landings: o.landed, releases: 0, list: { items: [], more: 0 } },
-    repeatLands: { branches: o.repeat, extra: o.repeat, byCause: { decision: o.repeat, removed: 0, "sent-back": 0, other: 0 }, list: { items: [], more: 0 } },
+    repeatLands: { branches: o.repeat, waiting: o.waiting ?? 0, extra: o.repeat, byCause: { decision: o.repeat, removed: 0, "sent-back": 0, other: 0 }, list: { items: [], more: 0 } },
     landTime: {
       count: o.landed,
       typicalMs: o.typical,
@@ -32,6 +32,10 @@ describe("the week's words", () => {
       { kind: "line", line: "In line · typically 4 min, longest 2 h (feat/a)" },
       { kind: "you", line: "You · typically 25 min" },
     ]);
+  });
+
+  test("repeat Lands still waiting at the week's end are said beside the count", () => {
+    assert.equal(weekFigures(digest({ landed: 3, repeat: 2, waiting: 1, typical: 60_000, youMs: 0 })).repeat, "2 needed more than one Land (1 still waiting)");
   });
 
   test("nothing landed says so; records that start inside the week say from when", () => {

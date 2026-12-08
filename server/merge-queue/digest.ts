@@ -375,7 +375,7 @@ export function mergeDigest(input: DigestInput): MergeDigest {
         cap,
       ),
     },
-    repeatLands: { branches: repeats.length, extra: repeats.reduce((s, r) => s + r.extra.length, 0), byCause, list: capped(repeats, cap) },
+    repeatLands: { branches: repeats.length, waiting: repeats.filter((r) => !r.landed).length, extra: repeats.reduce((s, r) => s + r.extra.length, 0), byCause, list: capped(repeats, cap) },
     conflicts: { runs: conflictRuns.length, byEnd, byFile: capped(byFile.map((f) => ({ ...f, runs: f.runs.slice(0, cap) })), cap), partial },
     failures: { byBlame, tests: capped(testList.map((t) => ({ ...t, runs: t.runs.slice(-cap), branches: t.branches.slice(0, cap) })), cap), runsMissing, ...(input.run ? {} : { unread: true as const }) },
     picks: capped(pickList, cap),

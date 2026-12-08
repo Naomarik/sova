@@ -229,6 +229,7 @@ function check(d: MergeDigest, stories: readonly Story[], starts: readonly numbe
   got("landed list names each landing", d.landed.list.items.length + d.landed.list.more, x.landings);
   got("repeat branches", d.repeatLands.branches, x.repeat);
   got("extra Lands", d.repeatLands.extra, x.extra);
+  got("repeats still waiting", d.repeatLands.waiting, 0); // every story with two Lands lands inside the period
   got("what came before each extra Land", d.repeatLands.list.items.flatMap((r) => r.extra.map((e) => `${e.after}:${e.detail ?? ""}`)).sort(), x.causes);
   got("byCause adds up", sum(Object.values(d.repeatLands.byCause)), x.extra);
   got("conflict runs", d.conflicts.runs, x.conflicts.length);
@@ -271,7 +272,7 @@ describe("the history summary", () => {
     ] as const) {
       const start = (landAt - T0) / MIN - 70;
       const d = mergeDigest({ events: logOf([story], [start]), since: SINCE, until: UNTIL });
-      expect({ landAt, landed: d.landed.branches, repeat: d.repeatLands.branches, open: d.repeatLands.list.items.map((r) => r.landed) }).toEqual({ landAt, landed, repeat, open: repeat ? [!!landed] : [] });
+      expect({ landAt, landed: d.landed.branches, repeat: d.repeatLands.branches, waiting: d.repeatLands.waiting, open: d.repeatLands.list.items.map((r) => r.landed) }).toEqual({ landAt, landed, repeat, waiting: repeat && !landed ? 1 : 0, open: repeat ? [!!landed] : [] });
     }
   });
 

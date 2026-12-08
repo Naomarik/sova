@@ -61,6 +61,8 @@ export interface MergeDigest {
    *  or a decision answered Land. A branch's Lands since its previous landing count together. */
   repeatLands: {
     branches: number;
+    /** Of those, how many hadn't landed by the period's end (their Lands still wait). */
+    waiting: number;
     /** Lands beyond the first. */
     extra: number;
     byCause: Record<RepeatCause, number>;
@@ -142,6 +144,10 @@ export function hoursWords(ms: number): string {
 
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 
+/** "3 needed more than one Land", with how many of them still wait: "3 needed more than one Land (1 still waiting)". */
+export const repeatWords = (d: Pick<MergeDigest, "repeatLands">): string =>
+  `${d.repeatLands.branches} needed more than one Land${d.repeatLands.waiting ? ` (${d.repeatLands.waiting} still waiting)` : ""}`;
+
 /** The period in words: "Last 30 days", "Last 7 days", or "Since Nov 22" when the event memory starts inside it. */
 export function periodWords(d: Pick<MergeDigest, "since" | "until" | "eventsFrom">, days: number): string {
   if (d.eventsFrom && d.eventsFrom > d.since) return `Since ${dayWords(d.eventsFrom)}`;
@@ -157,7 +163,7 @@ export function digestHealth(d: MergeDigest, days: number): MergeHealth {
   if (!d.landed.branches) return { ...base, line: `${period}: nothing landed.` };
   const parts = [
     `${period}: ${plural(d.landed.branches, "branch", "branches")} landed`,
-    `${d.repeatLands.branches} needed more than one Land`,
+    repeatWords(d),
     ...(typical !== null ? [`typical Land to landed ${spanWords(typical)}`] : []),
     `cards waited on you ${hoursWords(d.waitedOnYou.totalMs)}`,
   ];

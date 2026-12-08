@@ -3,7 +3,7 @@
  * queue's counted history (shared/merge-digest.ts), never counted here. Pure.
  */
 import type { MergeDecisionKind, SentBackFor } from "../../shared/merge-queue";
-import { hoursWords, type MergeDigest, periodWords, type RepeatCause, spanWords, WAIT_KINDS, type WaitKind } from "../../shared/merge-digest";
+import { hoursWords, type MergeDigest, periodWords, type RepeatCause, repeatWords, spanWords, WAIT_KINDS, type WaitKind } from "../../shared/merge-digest";
 
 export const WEEK_DAYS = 7;
 
@@ -60,7 +60,7 @@ export function weekFigures(d: MergeDigest): WeekFigures {
     heading,
     empty: d.landed.branches ? null : `Nothing landed in the last ${WEEK_DAYS} days.`,
     landed: `${d.landed.branches} ${d.landed.branches === 1 ? "branch" : "branches"} landed`,
-    repeat: `${d.repeatLands.branches} needed more than one Land`,
+    repeat: repeatWords(d),
     landTime: lt.typicalMs === null ? null : `Land to landed: typically ${spanWords(lt.typicalMs)}${lt.longest ? `, longest ${spanWords(lt.longest.ms)} (${lt.longest.branch})` : ""}`,
     waited: `Cards waited on you ${hoursWords(d.waitedOnYou.totalMs)}`,
     waits: WAIT_KINDS.flatMap((k) => {

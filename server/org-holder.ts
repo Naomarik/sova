@@ -32,7 +32,8 @@ export interface HolderRecord {
 /** The longest attach waits on the remote before it trusts the clone's record alone. */
 export const REMOTE_CHECK_MS = 15_000;
 
-const hostFile = () => join(stateRoot(), "host.json");
+/** Where this host's id is kept (a schedule's keeper follows it: a row runs only on its own device). */
+export const hostFile = () => join(stateRoot(), "host.json");
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
 function writeJson(file: string, value: unknown): void {

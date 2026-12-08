@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { appendFileSync, copyFileSync, existsSync, type FSWatcher, mkdirSync, readFileSync, renameSync, statSync, watch, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
-import { permissionsOfProfile, pin2Source, type Automation } from "../shared/automations";
+import { AUTOMATIONS_DIR, permissionsOfProfile, pin2Source, type Automation } from "../shared/automations";
 import { deliveryInstruction, type BundleRef, type Load } from "../shared/playbook-delivery";
 import { playbookTurnText } from "../shared/playbooks";
 import { keyOf, type ListedProfile } from "../shared/profiles";
@@ -25,6 +25,10 @@ import {
   type Trigger,
 } from "../shared/schedules";
 import { noteTimerWork } from "./idle-readout";
+import { PROJECT_PLAYBOOK_DIRS } from "./playbooks";
+import { PROJECT_PROFILES } from "./profile-sources";
+import { trustFile } from "./profile-trust";
+import { profilesFile } from "./profiles-store";
 import { singletonHolder } from "./session-profile";
 import { stateRoot } from "./state-root";
 
@@ -315,6 +319,11 @@ export class ScheduleKeeper {
       fire already past, by id, with that fire's time: no due time while it stands, since only a store step changes them.
       Any other step (an approval, a discovery, a listing) forgets them, so the tick after it looks again. */
   private readonly parked = new Map<string, number>();
+  /** The same as the last tick left it, which no other step forgets: whose folders are watched (parkedDirs). */
+  private readonly parkedAtTick = new Map<string, number>();
+  /** The project folders whose change may bring a parked schedule back (its playbook, automation file or project
+      profile coming back, changing or being fixed), as of the last store step. */
+  private parkedDirList: string[] = [];
   private readonly stepListeners = new Set<() => void>();
   /** Told after every store step (a tick, an approval, a discovery), whether it succeeded or failed: the due time may
       have moved. */
@@ -329,12 +338,22 @@ export class ScheduleKeeper {
     const at = this.waiting || this.failed ? this.deps.now() + tickMs : null;
     return this.due === null ? at : at === null ? this.due : Math.min(at, this.due);
   }
+  /** The folders to watch while a schedule stays parked: a change in one is a reason to look at it again. */
+  parkedDirs(): readonly string[] {
+    return this.parkedDirList;
+  }
   private noteDue(store: ScheduleStore): void {
     let due: number | null = null;
     const take = (t: number | undefined) => {
       if (typeof t === "number" && Number.isFinite(t) && (due === null || t < due)) due = t;
     };
-    for (const s of store.schedules) if (s.approved && this.parked.get(s.id) !== s.next?.at) take(s.next?.at);
+    const dirs = new Set<string>();
+    for (const s of store.schedules) {
+      if (!s.approved) continue;
+      if (this.parked.get(s.id) !== s.next?.at) take(s.next?.at);
+      if (this.parkedAtTick.has(s.id) && this.parkedAtTick.get(s.id) === s.next?.at) for (const d of standingDirs(s.root, s.playbook)) dirs.add(d);
+    }
+    this.parkedDirList = [...dirs];
     // A limit's end is real time; the keeper's clock may run faster (SOVA_SCHEDULE_SPEED): taken as keeper time.
     for (const l of Object.values(store.logins)) if (l.state === "limited") take(l.until !== undefined ? this.deps.now() + Math.max(0, l.until - this.deps.realNow()) : undefined);
     this.due = due;
@@ -960,6 +979,7 @@ export class ScheduleKeeper {
       const now = this.deps.now();
       this.waiting = false;
       this.parked.clear();
+      this.parkedAtTick.clear();
       for (const s of store.schedules) {
         if (!s.approved) continue;
         const ev = await this.evaluate(s);
@@ -968,7 +988,10 @@ export class ScheduleKeeper {
           // Broken or unreadable files come back by an edit no event here names; a pause, another device's row or an
           // approval waiting for the user change only through a store step: its old next fire is no due time.
           if (ev.view.state === "invalid" || ev.view.state === "not-project" || ev.view.state === "active") this.waiting = true;
-          else if (s.next && s.next.at <= now) this.parked.set(s.id, s.next.at);
+          else if (s.next && s.next.at <= now) {
+            this.parked.set(s.id, s.next.at);
+            this.parkedAtTick.set(s.id, s.next.at);
+          }
           continue;
         }
         const tz = this.zone(ev);
@@ -992,6 +1015,22 @@ export class ScheduleKeeper {
       }
     }, true);
   }
+}
+
+/** The state root's files a schedule's standing reads besides its store: the profile approvals (Settings → Profiles,
+    the picker) and your own profiles. A change to one may bring a parked schedule back. */
+export const standingFiles = (): string[] => [trustFile(), profilesFile()];
+
+/** A project's folders a schedule's standing reads: its playbook's folder in each playbook folder (and those folders and
+    their parents, so its coming back is heard), its automation files' and its project profiles' folders. Only the ones
+    there now: a deeper one is watched once its parent's change was heard and looked at. With no `.sova` folder at all,
+    the project root itself. */
+function standingDirs(root: string, playbook: string): string[] {
+  const sova = join(root, ".sova");
+  if (!existsSync(sova)) return existsSync(root) ? [root] : [];
+  const dirs = [sova, join(root, AUTOMATIONS_DIR), join(root, PROJECT_PROFILES)];
+  for (const rel of PROJECT_PLAYBOOK_DIRS) dirs.push(dirname(join(root, rel)), join(root, rel), join(root, rel, playbook));
+  return [...new Set(dirs)].filter((d) => existsSync(d));
 }
 
 /** How long a change to a watched file waits before its tick (a write's events come in bursts). */
@@ -1033,8 +1072,37 @@ export function followDue(keeper: ScheduleKeeper, tick: () => void, tickMs: numb
       }
     }
   };
+  /** The parked schedules' folders (keeper.parkedDirs): any change in one ticks, a look at whether it is back. A folder
+      newly watched ticks once too: what changed in it before its watch armed is seen. */
+  const parkedWatchers = new Map<string, FSWatcher>();
+  const followParked = (): void => {
+    const want = new Set(keeper.parkedDirs());
+    for (const [dir, w] of parkedWatchers)
+      if (!want.has(dir)) {
+        w.close();
+        parkedWatchers.delete(dir);
+      }
+    let added = false;
+    for (const dir of want) {
+      if (parkedWatchers.has(dir)) continue;
+      try {
+        const w = watch(dir, { persistent: false }, () => changed());
+        w.on("error", () => {
+          w.close();
+          if (parkedWatchers.get(dir) === w) parkedWatchers.delete(dir);
+          changed();
+        });
+        parkedWatchers.set(dir, w);
+        added = true;
+      } catch {
+        // gone meanwhile: the next step's list won't name it
+      }
+    }
+    if (added) changed();
+  };
   const arm = (): void => {
     follow();
+    followParked();
     if (timer) clearTimeout(timer);
     timer = null;
     const at = keeper.nextDue(tickMs);
@@ -1052,6 +1120,7 @@ export function followDue(keeper: ScheduleKeeper, tick: () => void, tickMs: numb
     if (timer) clearTimeout(timer);
     if (soon) clearTimeout(soon);
     for (const w of watchers.values()) w.close();
+    for (const w of parkedWatchers.values()) w.close();
   };
 }
 

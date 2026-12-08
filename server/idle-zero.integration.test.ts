@@ -28,9 +28,9 @@ interface Known {
 
 // prettier-ignore
 const KNOWN: Known[] = [
-  // a10: small timers (the session list builder, after a2–a4, which removed the list builds, bumps, diffs and ticks).
-  { match: /^spawns\.byCaller\.server\/networks\/probe\.ts:/, branch: "feat/idle-session-list", why: "a10: the network probe's `ip` every few seconds" },
-  { match: /^reads\.live records\./, branch: "feat/idle-session-list", why: "a10: each terminal chat's 3 s heartbeat makes the next live listing re-read its record" },
+  // Kept by design: a terminal chat's heartbeat (a write from outside, every 3 s) is read once, alone: its own record,
+  // never the folder (live.ts). Asserted below: at most one read per heartbeat written.
+  { match: /^reads\.live records\./, branch: "(kept: each heartbeat's own record, read once)", why: "asserted below: at most one read per heartbeat" },
   // a5: coding sessions.
   { match: /^timers\.build merged read$/, branch: "feat/idle-coding-sessions", why: "build-merged's 30 s re-read of each build", unexercised: true },
   { match: /^reads\.transcript whole read\./, branch: "feat/idle-coding-sessions", why: "adopted builds' whole transcripts re-read for their worktree", unexercised: true },
@@ -55,10 +55,9 @@ const KNOWN: Known[] = [
   // that keeps every row (no row built, no bump: those stay unexplained), its comparison and its rows_check frame.
   { match: /^timers\.feed safety net$/, branch: "(kept: the window's once-a-minute safety check)", why: "asserted below: fires with a client, never without" },
   { match: /^(list\.(builds|rowsKept|tracked\.(builds|full|statSweeps|joined))|feed\.diffs|reads\.ws frame\.(count|bytes))$/, branch: "(kept: what the safety check sets off: a build keeping every row, its comparison, its rows_check frame)", why: "with a client only (asserted); list.rowsBuilt and any bump stay unexplained" },
-  // a10: the feed watch stays armed with no window (§app.decisions/attention-signals' events): a live record written
-  // (each chat's heartbeat, every 3 s) reads every record again to tell a move from a heartbeat; a per-record memo in
-  // live.ts (re-read only the record whose file changed) removes it.
-  { match: /^list\.liveListings$/, branch: "feat/idle-session-list", why: "a10: heartbeats re-read every live record (live.ts memo per record)" },
+  // Kept by design: behind its watch the live folder is listed again at most once a minute (VIEW_MAX_AGE_MS, a missed
+  // event), and then only when a heartbeat asks for the records. Asserted below: at most once a window.
+  { match: /^list\.liveListings$/, branch: "(kept: the live folder's once-a-minute listing behind its watch)", why: "asserted below: at most once a window" },
   // Kept while a window listens (§app.decisions/push): the feed watch's 5 s live check and its 60 s folder re-sync.
   // Asserted below: never without a client (the watch stays armed, its clock doesn't run).
   { match: /^timers\.feed watch (live check|re-sync)$/, branch: "(kept while a window listens: the feed watch's live check and re-sync)", why: "asserted below: never without a client" },
@@ -142,9 +141,17 @@ function unexplained(counters: Record<string, number>): string[] {
   return out;
 }
 
+/** Heartbeating chats (startHeartbeats below) and their period. */
+const BEATING = 5;
+const BEAT_MS = 3000;
+
 /** One window's verdict: every moved key explained; children's time only where a child was counted. */
 function judge(label: string, w: { counters: Record<string, number>; childTicks: number }): void {
   const t = totals(w.counters, w.childTicks);
+  // The kept heartbeat reads: one per record written, never a listing per heartbeat.
+  const beats = BEATING * (Math.ceil(WINDOW_MS / BEAT_MS) + 1);
+  assert.ok((w.counters["reads.live records.count"] ?? 0) <= beats, `at most one read per heartbeat (${label}): ${w.counters["reads.live records.count"]} > ${beats}`);
+  assert.ok((w.counters["list.liveListings"] ?? 0) <= Math.ceil(WINDOW_MS / 60_000), `the live folder listed at most once a minute (${label})`);
   console.log(`[idle-zero] ${label}: totals ${JSON.stringify(t)}\n  moved ${JSON.stringify(w.counters)}`);
   assert.deepEqual(unexplained(w.counters), [], `new idle work (${label})`);
   if (t.spawns === 0) assert.equal(t.childTicks, 0, `children ran that the read-out didn't count (${label})`);
@@ -164,7 +171,7 @@ describe("an idle server does no work", { skip: process.platform !== "linux" && 
       assert.ok(r.ok, `registering a fixture project: ${r.status} ${await r.text()}`);
     }
     // Chats open in a terminal: their live records' 3 s heartbeats run through both windows.
-    beats = startHeartbeats({ agentDir: server.agentDir, sessions: fixture.liveCandidates.slice(0, 5) });
+    beats = startHeartbeats({ agentDir: server.agentDir, sessions: fixture.liveCandidates.slice(0, BEATING), everyMs: BEAT_MS });
     // The start's own work and the projects' first passes, which no idle window may count: every scaled period
     // twice, and the merge queue's first view of each project (unscaled, about 28 s after the start).
     await sleep(Math.max(2 * scaled(5 * 60_000) + 2000, 40_000)); // waits out the start's one-time work

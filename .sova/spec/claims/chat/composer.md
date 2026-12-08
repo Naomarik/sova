@@ -452,9 +452,7 @@ read-only live case.
 One message may carry at most 16 MiB (16,777,216 bytes): the message as it goes to the chat, its
 text and every attached image together, measured as the UTF-8 bytes of the whole frame. The limit
 is one number, the same on every road into a chat (§app.access/other-roads) and for what the server
-holds while a chat starts (§chat.transcript/send-while-starting). It matches the runtime's own
-ceiling: Sova's server runtime (Bun) drops a socket message over 16 MiB on its own listeners, so no
-road into a chat promises more than every road can carry.
+holds while a chat starts (§chat.transcript/send-while-starting).
 
 - **The composer stops it.** Send or Steer on a message over the limit sends nothing: no
   `Sending…` row, nothing held for the chat, nothing kept for a later page. The text and its
@@ -469,13 +467,10 @@ road into a chat promises more than every road can carry.
   carry over the limit, it doesn't send.
 - **The page never sends one over the limit.** The composer measures exactly what the chat's socket
   writes (the JSON frame, in UTF-8) against the same constant the server holds, so on every runtime
-  no message from this page reaches a server over the limit. Bun, the runtime Sova runs on, is
-  covered by that alone: its listeners drop a message over 16 MiB with close 1006 before Sova sees
-  it, and the page reads 1006 as any dropped connection (§chat.transcript/instant-open), with no
-  hand-back of its own.
+  no message from this page reaches a server over the limit.
 - **Where the server says it was too big, the message comes back.** A server that closes the
-  chat's socket with 1009 for a message over the limit (a Node server, or the dial-out stream server
-  that carries a chat on a linked computer) has every message that connection carried and the chat
+  chat's socket with 1009 for a message over the limit (Sova's own listeners, on Bun or Node, and the
+  dial-out stream server that carries a chat on a linked computer) has every message that connection carried and the chat
   hasn't acknowledged leave the thread instead of staying as `Sending…`, its text back in the
   composer, and the same sentence shown. One the chat has acknowledged never comes back, so nothing
   goes twice. This holds after the connection's `hello` too. Nothing sends it again on its own. The

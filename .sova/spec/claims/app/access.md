@@ -367,8 +367,7 @@ roads, and the written exceptions.
   (§chat.composer/message-limit), whoever sends it. A `/ws/chat` socket, the page's, a script's
   or a chat's, and one reached from a linked computer that dialled in (§mesh/lan), takes a message
   of exactly that size; the first message over it ends the socket, and nothing it carried from
-  then on reaches the chat. The close is 1009, except on a Bun listener (this computer's own, or its
-  peer listener), where Bun's own 16 MiB ceiling drops it first with 1006.
+  then on reaches the chat. The close is 1009.
   `POST /api/chat/frames`, `POST /api/chat/action`, `POST /api/sessions` (a first message),
   `POST /api/sessions/prompt` and `POST /api/session-groups/:id/prompt` answer a body over the limit
   plus 64 KiB of room for the request around the message with 413 "That message is too big to send

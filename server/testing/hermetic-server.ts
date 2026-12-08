@@ -21,6 +21,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
+import { processFacts } from "../../pi-config/extensions/process-facts/process-facts.ts";
 import { builtinHelpers } from "../../pi-config/extensions/subagents/builtin-profiles.ts";
 
 const ROOT = resolve(import.meta.dirname, "..", "..");
@@ -201,19 +202,11 @@ async function killAndWait(child: ChildProcess, ms: number): Promise<void> {
   }
 }
 
-/** Linux: pids whose environment names this agent dir (chats that outlived stop-chats). */
+/** Pids whose environment names this agent dir (chats that outlived stop-chats, a git the server started), from one
+    look at this user's processes' environments (process-facts.ts: /proc on Linux, `ps -E` on macOS). */
 function pidsNaming(agent: string): number[] {
-  if (process.platform !== "linux") return [];
-  const want = `PI_CODING_AGENT_DIR=${agent}`;
   const out: number[] = [];
-  for (const d of readdirSync("/proc")) {
-    if (!/^\d+$/.test(d) || Number(d) === process.pid) continue;
-    try {
-      if (readFileSync(`/proc/${d}/environ`, "utf8").split("\0").includes(want)) out.push(Number(d));
-    } catch {
-      // gone, or not ours to read
-    }
-  }
+  for (const [pid, env] of processFacts().environments() ?? []) if (pid !== process.pid && env.PI_CODING_AGENT_DIR === agent) out.push(pid);
   return out;
 }
 

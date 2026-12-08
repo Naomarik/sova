@@ -66,6 +66,9 @@ export interface ProcessFacts {
 	cwdOf(pids: number[]): Map<number, string> | null;
 	/** `pid`'s environment; null when it can't be read (another user's process, gone, or no way to read it). */
 	envOf(pid: number): Record<string, string> | null;
+	/** The environment of every process whose environment can be read (this user's), in one look; null when the
+	    table can't be read. */
+	environments(): Map<number, Record<string, string>> | null;
 }
 
 /** One process of the whole table: its pid, owner (uid) and program name (a path on macOS). */
@@ -85,7 +88,7 @@ export const procReadEnv = (env: NodeJS.ProcessEnv = process.env): NodeJS.Proces
 
 export const realSyncExec: SyncExec = (file, args) => {
 	try {
-		const stdout = execFileSync(file, args, { encoding: "utf8", timeout: 5_000, stdio: ["ignore", "pipe", "ignore"], env: procReadEnv() });
+		const stdout = execFileSync(file, args, { encoding: "utf8", timeout: 5_000, maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "ignore"], env: procReadEnv() });
 		return { code: 0, stdout };
 	} catch (err) {
 		const e = err as { status?: number | null; stdout?: string };
@@ -217,6 +220,21 @@ function procfsEnv(pid: number): Record<string, string> | null {
 	} catch {
 		return null;
 	}
+}
+
+function procfsEnvironments(): Map<number, Record<string, string>> | null {
+	let dirs: string[];
+	try {
+		dirs = readdirSync("/proc").filter((d) => /^\d+$/.test(d));
+	} catch {
+		return null;
+	}
+	const out = new Map<number, Record<string, string>>();
+	for (const d of dirs) {
+		const env = procfsEnv(Number(d));
+		if (env) out.set(Number(d), env);
+	}
+	return out;
 }
 
 // ---- who listens on a port, from /proc ----------------------------------------------------------
@@ -456,6 +474,30 @@ export function parsePsEnv(plain: string, withEnv: string): Record<string, strin
 	return envOfPairs(rest ? rest.split(/ (?=[A-Za-z_][A-Za-z0-9_]*=)/) : []);
 }
 
+/** `ps -o pid=,command=` lines → each pid's line after its pid (pure, for tests). */
+function commandsByPid(text: string): Map<number, string> {
+	const out = new Map<number, string>();
+	for (const line of text.split("\n")) {
+		const m = /^\s*(\d+) (.*)$/.exec(line);
+		if (m) out.set(Number(m[1]), m[2]!);
+	}
+	return out;
+}
+
+/** Every process's environment from two whole-table readings, `ps -A -o pid=,command=` without and with `-E`
+    (pure, for tests): a process whose two lines don't match (it changed between them) or that shows none is left out. */
+export function parsePsEnvironments(plain: string, withEnv: string): Map<number, Record<string, string>> {
+	const before = commandsByPid(plain);
+	const out = new Map<number, Record<string, string>>();
+	for (const [pid, line] of commandsByPid(withEnv)) {
+		const cmd = before.get(pid);
+		if (cmd === undefined || line === cmd) continue;
+		const env = parsePsEnv(cmd, line);
+		if (env) out.set(pid, env);
+	}
+	return out;
+}
+
 /** The ps reader's environment of `pid`: `ps -E` against plain `ps`, both scoped to that pid. */
 export function psEnv(pid: number, exec: SyncExec = realSyncExec): Record<string, string> | null {
 	const plain = exec("ps", ["-ww", "-o", "command=", "-p", String(pid)]);
@@ -476,6 +518,7 @@ export const procfsFacts = (): ProcessFacts => ({
 	programs: procfsPrograms,
 	cwdOf: (pids) => procfsCwds(pids),
 	envOf: procfsEnv,
+	environments: procfsEnvironments,
 });
 
 export function psFacts(exec: SyncExec = realSyncExec, self: number = process.pid): ProcessFacts {
@@ -507,6 +550,12 @@ export function psFacts(exec: SyncExec = realSyncExec, self: number = process.pi
 			return r.code === 0 || r.code === 1 ? parseLsofNames(r.stdout) : null;
 		},
 		envOf: (pid) => psEnv(pid, exec),
+		environments() {
+			const plain = exec("ps", ["-A", "-ww", "-o", "pid=,command="]);
+			if (plain.code !== 0) return null;
+			const withEnv = exec("ps", ["-A", "-E", "-ww", "-o", "pid=,command="]);
+			return withEnv.code === 0 ? parsePsEnvironments(plain.stdout, withEnv.stdout) : null;
+		},
 	};
 }
 
@@ -536,6 +585,7 @@ export function inProcessFacts(self: number = process.pid): ProcessFacts {
 		programs: () => null,
 		cwdOf: (pids) => (pids.includes(self) ? new Map([[self, process.cwd()]]) : null),
 		envOf: (pid) => (pid === self ? { ...(process.env as Record<string, string>) } : null),
+		environments: () => null,
 	};
 }
 

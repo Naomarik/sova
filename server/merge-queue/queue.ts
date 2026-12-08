@@ -679,6 +679,7 @@ export class ProjectQueue {
 
   save(): void {
     this.viewCache = null;
+    this.fullPending = true;
     this.sayWaiting();
     const settled = this.settledCache || this.swept.size ? new Set(this.settled().keys()) : undefined;
     this.store.write(this.q, { ...(settled ? { settled } : {}), now: this.iso() });
@@ -764,14 +765,39 @@ export class ProjectQueue {
     return (await this.deps.queueMade?.().catch(() => null)) ?? (() => false);
   }
 
-  private schedulePublish(): void {
+  /** The view this queue last published, and whether anything but its branch summaries changed since. */
+  private lastPublished: MergeQueueView | null = null;
+  private fullPending = true;
+
+  /** Publish the view again soon. `summariesOnly`: only branch summaries moved (one was started, written or failed), so
+   *  the last published view is published again with them re-attached, and Git isn't read (idle CPU a8); any other
+   *  change since, or none published yet, reads the whole view. */
+  private schedulePublish(summariesOnly = false): void {
+    if (!summariesOnly) this.fullPending = true;
     if (!this.deps.publish || this.publishTimer) return;
     this.publishTimer = setTimeout(() => {
       this.publishTimer = null;
-      void this.view()
-        .then((v) => this.deps.publish?.(v))
-        .catch((err) => this.log(`view failed: ${err instanceof Error ? err.message : err}`));
+      const last = this.lastPublished;
+      const full = this.fullPending || !last;
+      this.fullPending = false;
+      const v = full ? this.view() : Promise.resolve(this.withSummaries(last));
+      void v
+        .then((v) => {
+          this.lastPublished = v;
+          this.deps.publish?.(v);
+        })
+        .catch((err) => {
+          this.fullPending = true;
+          this.log(`view failed: ${err instanceof Error ? err.message : err}`);
+        });
     }, 150);
+  }
+
+  /** A published view with each row's and entry's branch summary read again (no Git: the summaries' own records). */
+  private withSummaries(last: MergeQueueView): MergeQueueView {
+    const v = structuredClone(last);
+    const ready = this.attachSummaries(v, v.ready ?? []);
+    return { ...v, ...(ready.length ? { ready } : {}) };
   }
 
   // ---- reading ----------------------------------------------------------------------------------
@@ -1159,10 +1185,17 @@ export class ProjectQueue {
     return { kind: "landing", run: run.id, commit: e.commit, whose, line: `${lead.label} fails at ${e.commit.slice(0, 7)}${checks.length > 1 ? ` (and ${checks.length - 1} more)` : ""}: ${fails}. ${words}`, checks };
   }
 
-  /** The view is read again and published (a branch summary started, was written or failed). */
+  /** The view is read again and published (a chat's mark, or what keeps its branch, moved). */
   republish(): void {
     this.viewCache = null;
+    this.fullPending = true;
     this.schedulePublish();
+  }
+
+  /** A branch summary started, was written or failed: the last view is published again with it (no Git). */
+  summariesChanged(): void {
+    this.viewCache = null;
+    this.schedulePublish(true);
   }
 
   private summariesPrunedAt = 0;
@@ -1269,6 +1302,7 @@ export class ProjectQueue {
   settingsChanged(): void {
     this.settingsCache = null;
     this.viewCache = null;
+    this.fullPending = true;
     this.schedulePublish();
   }
 
@@ -1665,6 +1699,7 @@ export class ProjectQueue {
     if (key !== this.redraftedKey) {
       this.redraftedKey = key;
       this.viewCache = null;
+      this.fullPending = true;
       this.schedulePublish();
     }
     return out;
@@ -1672,6 +1707,7 @@ export class ProjectQueue {
   /** A docs check ended: the view is read again, and published when what it found moves an entry. */
   private docsChecked(): void {
     this.viewCache = null;
+    this.fullPending = true;
     void this.redraftedFacts().catch((err) => this.log(`docs check: ${err instanceof Error ? err.message : err}`));
   }
 

@@ -975,7 +975,7 @@ export async function startMergeQueue(
     // A served root's rows are its queue's view; any other's are the session rows, re-read (rowsOf below).
     changed: (root) => {
       const pq = queues?.peek(root);
-      if (pq) void pq.then((x) => x.republish()).catch(() => {});
+      if (pq) void pq.then((x) => x.summariesChanged()).catch(() => {});
       else sessionsChanged();
     },
     log: (line) => console.warn(line),

@@ -103,6 +103,37 @@ describe("approval", () => {
     }
   });
 
+  test("a branch summary that moves publishes the last view again with it, reading no Git (idle CPU a8); any other change reads the whole view", async () => {
+    let spawned = 0;
+    const published: import("../../shared/merge-queue").MergeQueueView[] = [];
+    let summary: "writing" | "failed" = "writing";
+    const k = makeKit({ deps: { git: (args, cwd, o) => (spawned++, realGit(args, cwd, o)), publish: (v) => published.push(v), summaryOf: (_root, _branch, commit) => ({ commit, state: summary }) } });
+    try {
+      const q = await k.q();
+      k.repo.branch("feat/a", { "a.txt": "a\n" });
+      q.republish();
+      await until(() => published.length === 1, "publish 1");
+      const n = spawned;
+      summary = "failed";
+      q.summariesChanged();
+      await until(() => published.length === 2, "publish 2");
+      assert.equal(spawned, n, "summaries only: no Git");
+      const before = JSON.stringify({ ...published[0], at: 0 }).replace(/"state":"writing"/g, '"state":"failed"');
+      assert.equal(JSON.stringify({ ...published[1], at: 0 }), before, "the same view, its summaries as they are now");
+      q.republish();
+      await until(() => published.length === 3, "publish 3");
+      assert.ok(spawned > n, "a mark or anything else: the whole view, read from Git");
+      // A full change pending wins over a summaries-only one made after it.
+      q.republish();
+      q.summariesChanged();
+      const m = spawned;
+      await until(() => published.length === 4, "publish 4");
+      assert.ok(spawned > m);
+    } finally {
+      await k.done();
+    }
+  });
+
   test("refused: the target itself, nothing ahead, a TEMP head, uncommitted files, an unknown branch", async () => {
     const seen: string[] = [];
     const k = makeKit({ deps: { uncommittedSeen: (wt) => seen.push(wt) } });

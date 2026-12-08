@@ -1,5 +1,5 @@
 import { buildSessionPath, withWorktreePath, type StatechartBuildRow } from "./build-loadout";
-import { sessionRowChanged } from "./list-generation";
+import { followRows, sessionRowChanged } from "./list-generation";
 import { readWorktreeRefs, worktreeRefsToken, type WorktreeRecord } from "./project-worktrees";
 import { idlePeriod, noteTimerWork } from "./idle-readout";
 
@@ -114,6 +114,10 @@ export function buildMerged(row: StatechartBuildRow, root: string | null, now = 
 export function sweepBuildRefs(now = Date.now()): void {
   for (const [id, loc] of located) if (!reading.has(id)) check(loc.row, loc.root, now);
 }
+
+// Coding rows are told by event from here on: a listing that keeps rows runs this sweep at its start (stats only while
+// nothing moved), so a build merged outside Sova with no listing in between still rebuilds its row.
+followRows("coding", () => sweepBuildRefs());
 
 /** Merge Branch just ran (or git was read elsewhere): the list knows now. `token`: the ref stamp taken before that
     read (worktreeRefsToken), so the list asks again only once the refs move; without one it asks once more. */

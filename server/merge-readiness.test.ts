@@ -1,7 +1,7 @@
 // Merge readiness with git faked; the case that runs a real merge driver is merge-readiness.integration.test.ts.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
@@ -1091,6 +1091,41 @@ test("a row whose file the list found no worktrees entry in, and readiness read 
     r.readinessMarkers.lookup = (p) => (p === path ? { size: size + 1, mtimeMs: 0, found: false } : undefined);
     r.readinessOverlay(row); await r.readinessIdle();
     assert.equal(r.readinessReading(path).known, false, "the list moved: the file is read (gone now)");
+  } finally { r.readinessMarkers.lookup = was; await r.readinessIdle(); servedReset(); }
+});
+
+test("a row that tracks a worktree: while the list's stamp of its file stands where a stat agreed with it, a listing stats nothing; a write the list sees re-reads it", async () => {
+  servedReset();
+  const path = sessionFile(chain([worktrees([tracked()], "2026-09-29T15:36:00.000Z")]));
+  const row = summary(path);
+  let reads = 0;
+  r.configureReadiness({ now: () => 0, asksUser: () => undefined, treeStamp: () => "s1", insights: { treeStatus: async () => { reads++; return readyStatus(); } } });
+  const was = r.readinessMarkers.lookup;
+  const stampOf = () => { const st = statSync(path); return { size: st.size, mtimeMs: st.mtimeMs, found: true }; };
+  let listed = stampOf();
+  r.readinessMarkers.lookup = (p) => (p === path ? listed : undefined);
+  try {
+    r.readinessOverlay(row); await r.readinessIdle();
+    assert.equal(reads, 1);
+    const before = { ...r.overlayStatWork };
+    for (let i = 0; i < 5; i++) r.readinessOverlay(row);
+    await r.readinessIdle();
+    assert.equal(r.overlayStatWork.stats - before.stats, 0, "the list's stamp stands: no stat");
+    assert.equal(r.overlayStatWork.listed - before.listed, 5);
+    assert.equal(reads, 1, "nothing moved: no re-read");
+    // A write the list has not seen yet: still its old stamp, so the row stands (the list keeps it as it was too).
+    appendFileSync(path, `${JSON.stringify({ type: "message", message: { role: "user", content: "more" }, timestamp: "2026-09-29T15:38:00.000Z" })}\n`);
+    r.readinessOverlay(row); await r.readinessIdle();
+    assert.equal(reads, 1);
+    // The list reads the file (its stamp moves): the stat is taken and the row read again.
+    listed = stampOf();
+    r.readinessOverlay(row); await r.readinessIdle();
+    assert.equal(r.overlayStatWork.stats - before.stats, 1);
+    assert.equal(reads, 2, "the write re-reads the row");
+    // A list that holds no stamp for the file: a stat every time, as before.
+    r.readinessMarkers.lookup = () => undefined;
+    r.readinessOverlay(row); r.readinessOverlay(row); await r.readinessIdle();
+    assert.equal(r.overlayStatWork.stats - before.stats, 3);
   } finally { r.readinessMarkers.lookup = was; await r.readinessIdle(); servedReset(); }
 });
 

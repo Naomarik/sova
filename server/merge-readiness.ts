@@ -1493,6 +1493,35 @@ const fileInput = (s: SessionSummary): RefreshInput => {
   }
 };
 const sameInput = (a: RefreshInput, b: RefreshInput) => a.key === b.key && a.file === b.file;
+
+/** Tests: session files readinessOverlay stat'ed (fileInput), and those answered from the list's own stamp instead. */
+export const overlayStatWork = { stats: 0, listed: 0 };
+/** Per session file: its last stat, kept while the session list's own stamp of the file (readinessMarkers) is the one
+    that stat agreed with. */
+const listedInputs = new Map<string, { size: number; mtimeMs: number; file: string; fileSize: number }>();
+/** A row's input for readinessOverlay: its file's stat, or, while the session list's stamp of the file (its size and
+    mtime, from its own read of it) stands where an earlier stat agreed with it, that stat with no new one: a list
+    that keeps the row has found the file unchanged (idle CPU a8: a listing no longer stats every row that tracks a
+    worktree). */
+function overlayInput(s: SessionSummary): RefreshInput {
+  const listed = readinessMarkers.lookup(s.path);
+  const kept = listedInputs.get(s.path);
+  if (listed && kept && kept.size === listed.size && kept.mtimeMs === listed.mtimeMs) {
+    overlayStatWork.listed++;
+    return { row: s, key: rowKey(s), file: kept.file, size: kept.fileSize };
+  }
+  overlayStatWork.stats++;
+  try {
+    const st = statSync(s.path);
+    const input = { row: s, key: rowKey(s), file: JSON.stringify([st.dev, st.ino, st.size, st.mtimeMs, st.ctimeMs]), size: st.size };
+    if (listed && listed.size === st.size && listed.mtimeMs === st.mtimeMs) listedInputs.set(s.path, { size: st.size, mtimeMs: st.mtimeMs, file: input.file, fileSize: st.size });
+    else listedInputs.delete(s.path);
+    return input;
+  } catch {
+    listedInputs.delete(s.path);
+    return { row: s, key: rowKey(s), file: "missing", size: 0 };
+  }
+}
 const sameInode = (a: string, b: string): boolean => {
   if (a === "missing" || b === "missing") return false;
   const [x, y] = [JSON.parse(a) as number[], JSON.parse(b) as number[]];
@@ -1957,7 +1986,7 @@ export function readinessOverlay(s: SessionSummary): SessionReadiness | undefine
   // nothing to read and nothing to stat (idle CPU a8: most rows of a big list never tracked a worktree).
   const listed = readinessMarkers.lookup(s.path);
   if (listed && !listed.found && hit?.scan && !hit.scan.found && listed.size === hit.scan.size && !active.has(s.path) && !queued.has(s.path)) return shown(hit.value);
-  const input = fileInput(s);
+  const input = overlayInput(s);
   const flight = active.get(s.path);
   if (flight) {
     if (sameInput(flight, input)) queued.delete(s.path);
@@ -1996,6 +2025,7 @@ export function pruneReadiness(listed: readonly SessionSummary[]): void {
   const paths = new Set(listed.map((s) => s.path));
   for (const k of cache.keys()) if (!paths.has(k)) cache.delete(k);
   for (const k of restored.keys()) if (!paths.has(k)) restored.delete(k);
+  for (const k of listedInputs.keys()) if (!paths.has(k)) listedInputs.delete(k);
   for (const k of queued.keys()) if (!paths.has(k)) queued.delete(k);
   for (const k of active.keys()) if (!paths.has(k)) active.delete(k);
   for (const k of forced) if (!paths.has(k)) forced.delete(k);
@@ -2125,6 +2155,7 @@ export const readinessIdle = (): Promise<void> => draining ?? Promise.resolve();
 export function resetReadiness(): void {
   cache.clear();
   restored.clear();
+  listedInputs.clear();
   queued.clear();
   active.clear();
   forced.clear();

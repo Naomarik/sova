@@ -14,7 +14,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { after, before, describe, test } from "node:test";
-import { buildIdleFixture, type IdleFixture } from "../scripts/idle-fixture.mjs";
+import { buildIdleFixture, type IdleFixture, startHeartbeats } from "../scripts/idle-fixture.mjs";
 import { type HermeticServer, startHermeticServer } from "./testing/hermetic-server";
 
 interface Known {
@@ -93,6 +93,7 @@ function childTicks(pid: number): number {
 
 let server: HermeticServer;
 let fixture: IdleFixture;
+let beats: { stop(): void } | null = null;
 const readout = async (): Promise<Record<string, unknown>> => {
   const r = await fetch(`${server.base}/api/monitor/idle`, { headers: { "x-sova-token": server.token } });
   assert.equal(r.status, 200);
@@ -157,10 +158,14 @@ describe("an idle server does no work", { skip: process.platform !== "linux" && 
       const r = await fetch(`${server.base}/api/projects`, { method: "POST", headers: { "x-sova-token": server.token, "content-type": "application/json" }, body: JSON.stringify({ root }) });
       assert.ok(r.ok, `registering a fixture project: ${r.status} ${await r.text()}`);
     }
-    // The start's own work and the projects' first passes, which no idle window may count.
-    await sleep(2 * scaled(5 * 60_000) + 2000); // waits out the start: every first pass runs within the longest scaled period
+    // Chats open in a terminal: their live records' 3 s heartbeats run through both windows.
+    beats = startHeartbeats({ agentDir: server.agentDir, sessions: fixture.liveCandidates.slice(0, 5) });
+    // The start's own work and the projects' first passes, which no idle window may count: every scaled period
+    // twice, and the merge queue's first view of each project (unscaled, about 28 s after the start).
+    await sleep(Math.max(2 * scaled(5 * 60_000) + 2000, 40_000)); // waits out the start's one-time work
   });
   after(async () => {
+    beats?.stop();
     await server?.stop();
     const stale = KNOWN.filter((e) => !used.has(e) && !e.branch.startsWith("(") && !e.unexercised);
     if (stale.length) console.log(`[idle-zero] allowlist entries that matched nothing (remove them if your branch fixed them):\n${stale.map((e) => `  ${e.match} (${e.branch})`).join("\n")}`);

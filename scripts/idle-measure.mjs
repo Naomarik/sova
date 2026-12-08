@@ -5,7 +5,7 @@
 // service runs it, a stand-in model, a sentinel home), removed at the end.
 //
 //   node scripts/idle-measure.mjs [--seconds 600] [--warmup 90] [--phases none,ws,browser] [--out <file.json>]
-//                                 [--sessions 6000] [--jobs 1500] [--worktrees 60] [--adopted 10] [--env KEY=VALUE ...] [--keep]
+//                                 [--sessions 6000] [--jobs 1500] [--worktrees 60] [--adopted 10] [--live 5] [--env KEY=VALUE ...] [--keep]
 //
 // Phases, one after another on the same server:
 //   none     no client at all.
@@ -20,7 +20,7 @@ import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildIdleFixture, seedAdoptedBuilds } from "./idle-fixture.mjs";
+import { buildIdleFixture, seedAdoptedBuilds, startHeartbeats } from "./idle-fixture.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const args = process.argv.slice(2);
@@ -35,6 +35,7 @@ const phases = String(val("--phases", "none,ws")).split(",").filter(Boolean);
 const out = val("--out");
 const fixture = { sessions: Number(val("--sessions", "6000")), jobs: Number(val("--jobs", "1500")), worktrees: Number(val("--worktrees", "60")) };
 const adoptedBuilds = Number(val("--adopted", "10"));
+const liveChats = Number(val("--live", "5"));
 const extraEnv = Object.fromEntries(all("--env").map((kv) => [kv.slice(0, kv.indexOf("=")), kv.slice(kv.indexOf("=") + 1)]));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const TCK = (() => {
@@ -188,7 +189,7 @@ async function phase(server, name) {
 }
 
 function summary(results, meta) {
-  const lines = [`Idle measurement: ${meta.fixture.sessions} sessions, ${meta.fixture.jobs} ended jobs, ${meta.fixture.worktrees} worktrees, adopted builds ${JSON.stringify(meta.adopted ?? null)}; ${seconds} s per phase after ${warmup} s warm-up; boot ${meta.bootMs} ms`];
+  const lines = [`Idle measurement: ${meta.fixture.sessions} sessions, ${meta.fixture.jobs} ended jobs, ${meta.fixture.worktrees} worktrees, adopted builds ${JSON.stringify(meta.adopted ?? null)}, ${meta.live ?? 0} terminal chats heartbeating; ${seconds} s per phase after ${warmup} s warm-up; boot ${meta.bootMs} ms`];
   for (const r of results) {
     lines.push("", `## ${r.phase} (${r.seconds} s)`);
     lines.push(`server ${r.cpu.server}% of a core (user ${r.cpu.serverUser}, sys ${r.cpu.serverSys}); reaped children ${r.cpu.reapedChildren}%; live descendants ${r.cpu.liveDescendants}%; peak 10 s ${r.cpu.peak10s}%`);
@@ -222,6 +223,9 @@ try {
   for (const root of built.repos) projects.push((await api("POST", "/api/projects", { root })).project.id);
   // Adopted builds (the report's Z1): coding sessions that adopted a worktree their session made.
   if (adoptedBuilds > 0) meta.adopted = await seedAdoptedBuilds({ api, root: built.repos[0], projectId: projects[0], count: adoptedBuilds });
+  // Chats open in a terminal: their live records' 3 s heartbeats, for the whole run.
+  const beats = liveChats > 0 ? startHeartbeats({ agentDir: server.agentDir, sessions: built.liveCandidates.slice(0, liveChats) }) : null;
+  meta.live = liveChats;
   meta.setupMs = Date.now() - t0;
   console.error(`[idle-measure] server up (boot ${server.bootMs} ms), ${built.sessions} sessions; warming up ${warmup} s`);
   await sleep(warmup * 1000);
@@ -230,6 +234,7 @@ try {
     console.error(`[idle-measure] phase ${p}: ${seconds} s`);
     results.push(await phase(server, p));
   }
+  beats?.stop();
   const report = { meta, results };
   if (out) writeFileSync(out, `${JSON.stringify(report, null, 2)}\n`);
   console.log(summary(results, meta));

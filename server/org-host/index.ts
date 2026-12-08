@@ -374,7 +374,7 @@ export class OrgHost {
   /** q12/r8a: a project's feed, the transitions of its sessions as the log holds them (redacted by the
       same rules), feed-class rows only unless `includeQuiet`. It raises nothing: the overseer reads it. */
   feed(projectId: string, opts: { since?: number; limit?: number; includeQuiet?: boolean; newestFirst?: boolean } = {}): FeedEntry[] {
-    const rows = readRows([this.paths.portableLog, this.paths.localLog], { since: opts.since, newestFirst: opts.newestFirst }, this.logProblems)
+    const rows = readRows([this.paths.portableLog, this.paths.localLog], { since: opts.since, newestFirst: opts.newestFirst, project: projectId, feedOnly: !opts.includeQuiet }, this.logProblems)
       .filter((r) => r.project === projectId && (opts.includeQuiet || r.feed !== "quiet"));
     return (opts.limit != null ? rows.slice(0, opts.limit) : rows).map((r) => ({
       at: r.at,

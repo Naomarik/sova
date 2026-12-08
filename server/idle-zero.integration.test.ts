@@ -77,7 +77,7 @@ const KNOWN: Known[] = [
   // Kept by design (q1): the feed's once-a-minute safety check while a window is open. It stays; what it may set
   // off (a list build, a bump, a diff) is the session list's entries above, and goes when they do.
   { match: /^timers\.feed safety net$/, branch: "(kept: the window's once-a-minute safety check)", why: "asserted below: fires with a client, never without" },
-  { match: /^(list\.(builds|rowsKept|tracked\.(builds|full|statSweeps|joined))|feed\.diffs|reads\.ws frame\.(count|bytes))$/, branch: "(kept: what the safety check sets off: a build keeping every row, its comparison, its rows_check frame)", why: "with a client only (asserted); list.rowsBuilt and any bump stay unexplained" },
+  { match: /^(list\.(builds|rowsKept|tracked\.(builds|full|statSweeps|joined))|feed\.diffs|reads\.ws frame\.(count|bytes)|calls\.list build( server\/sessions-index\.ts:\d+ < server\/sessions-index\.ts:\d+.*)?)$/, branch: "(kept: what the safety check sets off: a build keeping every row, its comparison, its rows_check frame)", why: "with a client only (asserted); list.rowsBuilt and any bump stay unexplained" },
   // a10: the feed watch stays armed with no window (§app.decisions/attention-signals' events): a live record written
   // (each chat's heartbeat, every 3 s) reads every record again to tell a move from a heartbeat; a per-record memo in
   // live.ts (re-read only the record whose file changed) removes it.

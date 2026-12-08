@@ -17,7 +17,7 @@ const { setProbeForTest } = await import("../networks/probe");
 const { registryFile } = await import("../project-services/store");
 type Registry = import("../project-services/store").Registry;
 const { copyPorts, PRODUCTION_REFUSAL } = await import("./ports");
-const { carryPort, hereOf, linkNetworks, linkNetworksView, readReachRecord, reachState, reconcileReach, resetReachForTest, setForwarderStartForTest, setHostProbeForTest, startLinkReach, stopLinkReach, reachFile } = await import("./carry");
+const { carryPort, hereOf, linkNetworks, linkNetworksView, readReachRecord, reachState, reconcileReach, resetReachForTest, linkReachPassArmed, setForwarderStartForTest, setHostProbeForTest, startLinkReach, stopLinkReach, reachFile } = await import("./carry");
 const { setServeWriterForTest, withEntry, ServeWriteError } = await import("./serve");
 const { portsStopped } = await import("./stopped");
 const { registerLinkReachRoutes } = await import("./routes");
@@ -319,6 +319,29 @@ test("at start a reading is taken, so the first read already has Tailscale; the 
   } finally {
     stopLinkReach();
   }
+});
+
+test("the 30 s pass runs only while something is carried: none at start with nothing carried, armed by a carry, stopped when it ends", async () => {
+  const until = async (ok: () => boolean, what: string) => {
+    for (let i = 0; i < 200 && !ok(); i++) await new Promise((r) => setTimeout(r, 10));
+    assert.ok(ok(), what);
+  };
+  startLinkReach();
+  try {
+    await new Promise((r) => setTimeout(r, 50));
+    assert.equal(linkReachPassArmed(), false, "nothing carried: no pass on a clock");
+    assert.equal((await carryPort("tailscale", 5173)).ok, true);
+    assert.equal(linkReachPassArmed(), true, "a carry arms it");
+    writeRegistry("stopped");
+    portsStopped([5173]);
+    await until(() => !readReachRecord().length, "the stopped copy's carry ends");
+    await until(() => !linkReachPassArmed(), "nothing carried again: the pass stops");
+    assert.equal((await carryPort("wg0 10.8.0.2", 5174)).ok, true);
+    assert.equal(linkReachPassArmed(), true, "a trusted network's forwarder arms it");
+  } finally {
+    stopLinkReach();
+  }
+  assert.equal(linkReachPassArmed(), false, "stopped with the rest");
 });
 
 // ---- the routes ------------------------------------------------------------------------------------------------

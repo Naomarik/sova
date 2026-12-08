@@ -107,6 +107,7 @@ async function plan(look: boolean): Promise<PlannedListener[]> {
   }
   // Nothing trusted and the page isn't asking: nothing to listen at, and nothing of the system is read.
   const entries = readTrusted();
+  trustedCount = entries.length;
   if (!entries.length && !look) {
     resolved = [];
     return [];
@@ -235,6 +236,7 @@ async function apply(look: boolean): Promise<void> {
     }
   }
   setOpenTrusted([...running.values()].map((r): OpenTrusted => ({ address: r.address, port: r.port, ranges: r.ranges, ...(r.label ? { label: r.label } : {}) })));
+  armPoll();
   if (failures.size && !retry && deps) {
     retry = setTimeout(() => {
       retry = null;
@@ -254,13 +256,28 @@ export function refreshTrustedListeners(opts: { look?: boolean } = {}): Promise<
   return run;
 }
 
+/** Whether the network poll is armed (tests). */
+export const trustedPollArmed = (): boolean => poll !== null;
+
+/** Trusted entries the last plan read. */
+let trustedCount = 0;
+
+/** The poll (a network that came or went moves a listener) runs only while something is trusted or listening: with
+    nothing trusted it has nothing to follow, and a trust or untrust refreshes at once (networks/routes.ts). */
+function armPoll(): void {
+  const wanted = !!deps && (trustedCount > 0 || running.size > 0);
+  if (wanted && !poll) {
+    poll = setInterval(() => void refreshTrustedListeners(), POLL_MS);
+    poll.unref();
+  } else if (!wanted && poll) {
+    clearInterval(poll);
+    poll = null;
+  }
+}
+
 export function startTrustedListeners(d: TrustedListenerDeps): void {
   deps = d;
   void refreshTrustedListeners();
-  if (!poll) {
-    poll = setInterval(() => void refreshTrustedListeners(), POLL_MS);
-    poll.unref();
-  }
 }
 
 export function stopTrustedListeners(): void {

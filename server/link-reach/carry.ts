@@ -57,6 +57,7 @@ export function readReachRecord(): ReachEntry[] {
 
 function writeRecord(entries: ReachEntry[]): void {
   writeJsonStore(reachFile(), { version: 1, entries }, { mode: 0o600, pretty: true });
+  armPass();
 }
 
 const sameEntry = (a: ReachEntry, b: ReachEntry): boolean =>
@@ -464,8 +465,27 @@ const pass = (): Promise<void> => (passing = passing.then(reconcileReach, reconc
 
 let soon: NodeJS.Timeout | null = null;
 
-/** At startup: a pass and a reading of the networks now, then every 30 s. A service's stop calls in at once: a pass a moment later, once the
-    engine has recorded it stopped (a restart, which keeps it wanted running, keeps its carries). */
+/** The 30 s pass runs only while something is carried (a record entry or a forwarder): with nothing carried it has
+    nothing to bring in line, and a carry made or let go arms or stops it (writeRecord). */
+function armPass(): void {
+  if (!started) return;
+  const wanted = forwarders.size > 0 || readReachRecord().length > 0;
+  if (wanted && !timer) {
+    timer = setInterval(() => void pass().then(armPass), 30_000);
+    timer.unref();
+  } else if (!wanted && timer) {
+    clearInterval(timer);
+    timer = null;
+  }
+}
+let started = false;
+/** Whether the 30 s pass is armed (tests). */
+export const linkReachPassArmed = (): boolean => timer !== null;
+
+/** At startup: a pass and a reading of the networks now; then the pass every 30 s while something is carried (armPass).
+    The menu's networks are read again when a page asks (linkNetworksNow: older than 5 s, in the background), never on a
+    clock. A service's stop calls in at once: a pass a moment later, once the engine has recorded it stopped (a
+    restart, which keeps it wanted running, keeps its carries). */
 export function startLinkReach(): void {
   setPortsStoppedHook(() => {
     if (soon) return;
@@ -475,20 +495,15 @@ export function startLinkReach(): void {
     }, 250);
     soon.unref();
   });
-  void pass();
-  // The page's read answers from the last reading: one taken now (in the background, never awaited) and kept fresh
-  // with each pass, so the first menu after a start already offers every network.
+  // The page's read answers from the last reading: one taken now (in the background, never awaited), so the first menu
+  // after a start already offers every network.
   void refreshBase();
-  if (!timer) {
-    timer = setInterval(() => {
-      void pass();
-      void refreshBase();
-    }, 30_000);
-    timer.unref();
-  }
+  started = true;
+  void pass().then(armPass);
 }
 
 export function stopLinkReach(): void {
+  started = false;
   if (timer) clearInterval(timer);
   timer = null;
   if (soon) clearTimeout(soon);

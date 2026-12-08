@@ -77,9 +77,9 @@ test("a dev server's socket opens and receives on both sizes; every frame the pa
     assert.equal(s.upgrades(), 2, "one socket per size");
     assert.equal(s.frames(), 0, "no page frame reached the server");
     assert.deepEqual(s.reasons, [], "nor the page's close reason");
-    // A browser socket handshake carries no added header (setExtraHTTPHeaders doesn't reach it), so the
-    // recorder header is absent here; a Sova's /ws/chat is refused by path instead (last test).
-    assert.ok(s.headers.every(h => h["x-sova-tour-recorder"] === undefined), "the handshake carries no added header");
+    // Whether the handshake carries the recorder header depends on the browser (Chrome 158 on Linux sends
+    // setExtraHTTPHeaders there, Mac's chrome-headless-shell doesn't), so it isn't asserted; a Sova's
+    // /ws/chat is refused by path instead (last test).
     const r = result as TourAttemptResult;
     assert.equal(r.quietAborts, 8, "4 frames per size, counted");
     assert.ok(!JSON.stringify(r).includes(FRAME) && !JSON.stringify(r).includes(SECRET_QUERY), "the report carries a count only");

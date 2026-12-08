@@ -64,7 +64,8 @@ export type ProjectGit = (args: string[], cwd: string) => Promise<{ code: number
 
 function git(args: string[], cwd: string): Promise<{ code: number; stdout: string; stderr: string }> {
   return new Promise((done) => {
-    execFile("git", args, { cwd, timeout: GIT_TIMEOUT_MS, maxBuffer: 64 * 1024 }, (err, stdout, stderr) => {
+    // LC_ALL=C: Git's "not a git repository" in one language, whatever the user's locale (definitive reads it).
+    execFile("git", args, { cwd, timeout: GIT_TIMEOUT_MS, maxBuffer: 64 * 1024, env: { ...process.env, LC_ALL: "C" } }, (err, stdout, stderr) => {
       // A timeout, a spawn failure or a signal is not Git's answer: -1.
       const code = !err ? 0 : typeof (err as { code?: unknown }).code === "number" ? ((err as { code: number }).code) : -1;
       done({ code, stdout: String(stdout), stderr: String(stderr) });

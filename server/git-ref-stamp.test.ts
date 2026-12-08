@@ -31,6 +31,8 @@ test("a linked worktree resolves to its own git dir and the repository's common 
   assert.equal(main.gitDir, main.common);
   assert.equal(linked.common, main.common);
   assert.notEqual(linked.gitDir, main.gitDir);
+  mkdirSync(join(repo, "sub", "deeper"), { recursive: true });
+  assert.deepEqual(gitDirsOf(join(repo, "sub", "deeper")), main, "a folder inside the checkout: the checkout's");
   assert.equal(gitDirsOf(tmp), null, "no .git: null");
   assert.equal(refStamp(tmp, REFS), null);
 });

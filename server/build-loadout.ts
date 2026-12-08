@@ -28,6 +28,8 @@ import { getSessionSummary, indexedSessionPaths } from "./sessions-index";
 import { validateNewSessionCwd } from "./targets";
 import { addWebSession } from "./web-sessions";
 import { worktreesOf } from "./worktrees-state";
+import { rememberBuildWorktree, rememberedBuildWorktree } from "./build-worktree-paths";
+import { statStamp } from "./git-ref-stamp";
 import { markOwned } from "./write-guard";
 import { asksToConfirmBrief } from "./project-coding-mode";
 
@@ -209,8 +211,14 @@ export async function withWorktreePath<Row extends StatechartBuildRow>(row: Row,
   if (!row.worktree) return null;
   if (row.worktree.path) return row as Row & { worktree: WorktreeRecord };
   if (row.adoptedAt) {
+    // Read from its conversation once, then remembered on this host (build-worktree-paths.ts).
+    const kept = rememberedBuildWorktree(row.sessionId, row.worktree.branch);
+    if (kept) return { ...row, worktree: { ...row.worktree, path: kept } };
     const own = await ownTreeOf(row.sessionId, row.worktree.branch);
-    if (own) return { ...row, worktree: { ...row.worktree, path: own.path } };
+    if (own) {
+      rememberBuildWorktree(row.sessionId, row.worktree.branch, own.path);
+      return { ...row, worktree: { ...row.worktree, path: own.path } };
+    }
   }
   if (top === undefined) {
     const repo = await gitRootOf(root);
@@ -642,15 +650,38 @@ async function commonDirOf(dir: string): Promise<string | null> {
   return r.code === 0 && r.stdout.trim() ? canonicalPath(r.stdout.trim()) : null;
 }
 
+/** Each build session's last reading of its `worktrees` entry, with the file's stamp then: a conversation is read
+    whole, so it is read again only once its file changed (a `later` build waiting to adopt is asked on each page read). */
+const treesRead = new Map<string, { stamp: string; trees: WorktreesActive | undefined }>();
+const TREES_READ_MAX = 512;
+export const sessionTreesStats = { reads: 0, kept: 0 };
+
 /** A build's session's tracked worktrees (its `worktrees` entry), read from its file on this host. */
 async function sessionTrees(sessionId: string): Promise<WorktreesActive | undefined> {
   const path = buildSessionPath(sessionId);
   if (!path) return undefined;
+  let stamp: string;
   try {
-    return worktreesOf(await readBranch(path));
+    stamp = statStamp(path);
   } catch {
     return undefined;
   }
+  const hit = treesRead.get(path);
+  if (hit && hit.stamp === stamp) {
+    sessionTreesStats.kept++;
+    return hit.trees;
+  }
+  sessionTreesStats.reads++;
+  let trees: WorktreesActive | undefined;
+  try {
+    trees = worktreesOf(await readBranch(path));
+  } catch {
+    return undefined;
+  }
+  treesRead.delete(path);
+  treesRead.set(path, { stamp, trees });
+  if (treesRead.size > TREES_READ_MAX) treesRead.delete(treesRead.keys().next().value!);
+  return trees;
 }
 
 /** The tree its session recorded for `branch` (whatever its status since: a detach after adoption changes nothing). */
@@ -694,7 +725,9 @@ export async function adoptWorktree(projectId: string, sid: string, sessionId: s
       if ("reason" in repo) return false;
       target = repo.branch;
     }
-    return (await host.act(sid, "worktree/adopted", { branch: tree.branch, base: tree.base, target }, SYSTEM)).taken;
+    const taken = (await host.act(sid, "worktree/adopted", { branch: tree.branch, base: tree.base, target }, SYSTEM)).taken;
+    if (taken) rememberBuildWorktree(sessionId, tree.branch, tree.path);
+    return taken;
   } catch (err) {
     console.warn(`[build] ${sessionId}: its worktree was not adopted: ${err instanceof Error ? err.message : String(err)}`);
     return false;
@@ -747,9 +780,15 @@ export async function probeBuild(projectId: string, sid: string, row: BuildRow, 
   await host.act(sid, "git/probe", payload, SYSTEM);
 }
 
+/** Tests: forget every reading of a conversation's worktrees (a restart's memory). */
+export function forgetSessionTreesForTest(): void {
+  treesRead.clear();
+}
+
 /** Tests: forget the session files made here. */
 export function resetBuildsForTest(): void {
   fresh.clear();
+  treesRead.clear();
   seeded.clear();
   waiters.clear();
 }

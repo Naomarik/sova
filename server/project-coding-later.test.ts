@@ -29,7 +29,8 @@ const po = await import("./project-overseer");
 const { acquireChat, disposeAllChats, disposeHeldChat } = await import("./chat-manager");
 const { WORKTREES } = await import("./harness/state-kinds");
 const { settled } = await import("./workspace-git");
-const { adoptableTree, noteBuildSettled, readBuild, withWorktreePath } = await import("./build-loadout");
+const { adoptableTree, noteBuildSettled, readBuild, sessionTreesStats, forgetSessionTreesForTest, withWorktreePath } = await import("./build-loadout");
+const { buildWorktreesFile, rememberedBuildWorktree, resetBuildWorktreesForTest } = await import("./build-worktree-paths");
 const { offersMerge } = await import("../src/lib/coding-worktrees");
 const { Hono } = await import("hono");
 const { registerProjectOverseerRoutes } = await import("./project-overseer-routes");
@@ -114,6 +115,9 @@ describe("New Session's Project tab: a coding session in the root, adopting the 
     const listed = info.sessions.find((s) => s.sessionId === made.sessionId)!;
     assert.deepEqual([listed.state, listed.later, listed.branch, listed.inRoot], ["root", true, null, undefined]);
     assert.equal(offersMerge(listed), false);
+    const reads = sessionTreesStats.reads;
+    await po.projectWorktrees(project.id);
+    assert.equal(sessionTreesStats.reads, reads, "the page's next read: its unchanged conversation isn't read again");
     // The overseer's listing says the same.
     const list = po.toolsForTest(project.id).find((t) => t.name === "sova_list_sessions")!;
     const out = ((await list.execute("t", {}, undefined, undefined, undefined as never)).content[0] as { text: string }).text;
@@ -156,6 +160,16 @@ describe("New Session's Project tab: a coding session in the root, adopting the 
     assert.ok(row.adoptedAt);
     assert.equal(row.later, undefined);
     assert.equal((await withWorktreePath(row, client))?.worktree.path, mine.path, "the tool's own path, never a derived sova/ one");
+    // Remembered on this host when adopted, across a restart: the conversation is never read again to find it.
+    resetBuildWorktreesForTest();
+    assert.equal(rememberedBuildWorktree(sessionId, "feat/pay"), mine.path);
+    assert.ok(readFileSync(buildWorktreesFile(), "utf8").includes(mine.path));
+    assert.equal(rememberedBuildWorktree(sessionId, "feat/other"), undefined, "for its branch only");
+    forgetSessionTreesForTest(); // a restart: no reading of its conversation in memory
+    const reads = sessionTreesStats.reads;
+    await withWorktreePath(row, client);
+    await po.projectWorktrees(project.id);
+    assert.equal(sessionTreesStats.reads, reads, "located and listed with no read of its conversation");
     assert.equal(sovaBranches(), "", "no sova/ branch, ever");
     const [note] = await noteIn(path);
     assert.equal(note?.content, po.codingWorktreeParagraph({ branch: "feat/pay", target: "master" }), "the commit paragraph names the adopted branch");

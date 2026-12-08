@@ -40,16 +40,37 @@ export interface GitRoot {
   head: string;
 }
 
-/** The root's repository, when a coding session can have a worktree there; else the reason (a tail). */
+/** The last answer for each root, kept while its HEAD and branch ref files stand (the project page asks on every read). */
+const rootReadings = new Map<string, { stamp: string; value: GitRoot }>();
+/** Counters for the idle read-out and tests: roots read from Git, and answered while their refs stood. */
+export const gitRootStats = { git: 0, kept: 0 };
+
+/** The root's repository, when a coding session can have a worktree there; else the reason (a tail). With the real
+    runner, a repository answer is reused while the root's HEAD and its branch's ref stand (no Git run). */
 export async function gitRootOf(root: string, git: Git = runGit): Promise<GitRoot | { reason: string }> {
   if (!existsSync(root)) return { reason: NOT_GIT };
+  const hit = git === runGit ? rootReadings.get(root) : undefined;
+  if (hit && refStamp(root, ["HEAD", `refs/heads/${hit.value.branch}`]) === hit.stamp) {
+    gitRootStats.kept++;
+    return hit.value;
+  }
+  if (git === runGit) gitRootStats.git++;
   const top = await git(["rev-parse", "--show-toplevel"], root);
   if (top.code !== 0 || !top.stdout.trim()) return { reason: NOT_GIT };
   const head = await git(["rev-parse", "--verify", "--quiet", "HEAD^{commit}"], root);
   if (head.code !== 0 || !head.stdout.trim()) return { reason: NO_COMMITS };
   const br = await git(["symbolic-ref", "--quiet", "--short", "HEAD"], root);
   if (br.code !== 0 || !br.stdout.trim()) return { reason: DETACHED };
-  return { top: canonical(top.stdout.trim()), branch: br.stdout.trim(), head: head.stdout.trim() };
+  const value = { top: canonical(top.stdout.trim()), branch: br.stdout.trim(), head: head.stdout.trim() };
+  if (git === runGit) {
+    // Stamped after the read: a move during it leaves a stamp the next read won't match.
+    const stamp = refStamp(root, ["HEAD", `refs/heads/${value.branch}`]);
+    if (stamp !== null) {
+      rootReadings.set(root, { stamp, value });
+      if (rootReadings.size > 256) rootReadings.delete(rootReadings.keys().next().value!);
+    } else rootReadings.delete(root);
+  }
+  return value;
 }
 
 /** A branch-safe slug of a title: lowercase letters, digits and hyphens, at most 40. */
@@ -148,6 +169,8 @@ type RefsPart = Pick<WorktreeReading, "branch" | "ahead" | "unmerged" | "merged"
     the project page re-reads every coding session's worktree on each poll. Dirty is read every time. */
 const refReadings = new Map<string, { token: string; value: RefsPart }>();
 const REF_READINGS_MAX = 512;
+/** Counters for the idle read-out: refs parts read from Git, and answered from a reading whose ref files stand. */
+export const refReadingStats = { git: 0, kept: 0 };
 
 /** What the refs part of a reading depends on: the branch and target refs (loose and packed) and the
     fixed base. null when they can't be named (a reftable store, an unreadable `.git`): Git answers. */
@@ -160,7 +183,11 @@ async function readRefsPart(w: WorktreeRecord, cwd: string, git: Git): Promise<R
   // Only the real runner reads real refs; an injected one is asked every time.
   const token = git === runGit ? refsToken(cwd, w) : null;
   const hit = token ? refReadings.get(w.path) : undefined;
-  if (hit && hit.token === token) return hit.value;
+  if (hit && hit.token === token) {
+    refReadingStats.kept++;
+    return hit.value;
+  }
+  refReadingStats.git++;
   const sha = await branchSha(git, cwd, w.branch);
   const branch = sha !== null;
   const count = async (range: string) => {
@@ -178,6 +205,25 @@ async function readRefsPart(w: WorktreeRecord, cwd: string, git: Git): Promise<R
     if (refReadings.size > REF_READINGS_MAX) refReadings.delete(refReadings.keys().next().value!);
   }
   return value;
+}
+
+/** The folder a worktree's refs are read in: its own while it is here, else the project root. */
+const refsCwd = (w: WorktreeRecord, root: string): string => (existsSync(w.path) ? w.path : root);
+
+/** The stamp of everything a refs-only reading (`readWorktreeRefs`) depends on; null when it can't be pinned down. */
+export const worktreeRefsToken = (w: WorktreeRecord, root: string): string | null => refsToken(refsCwd(w, root), w);
+
+/** Only what the branch's refs say (merged, whether it exists): no `git status`, and no Git at all while the ref
+    files stand since the last reading (the session list's merged mark, server/build-merged.ts). */
+export async function readWorktreeRefs(w: WorktreeRecord, root: string, git: Git = runGit): Promise<Pick<WorktreeReading, "merged" | "branch" | "error">> {
+  const cwd = refsCwd(w, root);
+  try {
+    if (!existsSync(cwd)) return { merged: false, branch: false };
+    const { merged, branch } = await readRefsPart(w, cwd, git);
+    return { merged, branch };
+  } catch (err) {
+    return { merged: false, branch: true, error: err instanceof Error ? err.message : String(err) };
+  }
 }
 
 /** What the project page shows of one session's worktree, read from git on this host (from the root when its folder is gone). */

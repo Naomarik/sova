@@ -1,4 +1,4 @@
-// The oracle's world for worktree-retire-oracle.test.ts and worktree-retire-oracle-stops.test.ts (one test split
+// The oracle's world for server/worktree-retire-oracle.test.ts and server/worktree-retire-oracle-stops.test.ts (one test split
 // across two files so each fits the runner's limits on a busy Mac): the world, a run of real passes, the inventory and
 // the judge. Each test file calls `after(disposeWorlds)`. See worktree-retire-oracle.test.ts for what the oracle asserts.
 import assert from "node:assert/strict";
@@ -6,15 +6,15 @@ import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, readlinkSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, relative } from "node:path";
 import { type ChildProcess, spawn } from "node:child_process";
-import { canonical, isWithin } from "../pi-config/extensions/worktrees/state.ts";
-import type { Git } from "../pi-config/extensions/worktrees/git.ts";
-import { Fixture, git } from "./merge-queue/testing/repo";
-import { branchLeft } from "./nothing-left";
-import { appendLedger, markLedger, readLedger, type RemovedWorktree } from "./removed-worktrees";
-import { classifyRepo, pidAlive, type ChatUse, type ProcFacts, scanProcesses } from "./worktree-cleanup";
-import { NEW_TREE_GRACE_MS, retirePass, type RetireDeps } from "./worktree-retire";
-import { removeTree } from "./worktree-remove";
-import { execGit } from "./worktrees";
+import { canonical, isWithin } from "../../pi-config/extensions/worktrees/state.ts";
+import type { Git } from "../../pi-config/extensions/worktrees/git.ts";
+import { Fixture, git } from "../merge-queue/testing/repo";
+import { branchLeft } from "../nothing-left";
+import { appendLedger, markLedger, readLedger, type RemovedWorktree } from "../removed-worktrees";
+import { classifyRepo, pidAlive, type ChatUse, type ProcFacts, scanProcesses } from "../worktree-cleanup";
+import { NEW_TREE_GRACE_MS, retirePass, type RetireDeps } from "../worktree-retire";
+import { removeTree } from "../worktree-remove";
+import { execGit } from "../worktrees";
 
 export const MIN = 60_000;
 /** How long before the first pass the brand-new folders were made. */

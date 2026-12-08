@@ -1,8 +1,8 @@
 // §chat.worktrees/retirement, the rehearsal's oracle: the world test's second half (the remaining stops at each
 // removal). What the oracle asserts, and its first half, are in worktree-retire-oracle.test.ts; the world is
-// worktree-retire-oracle.fixture.ts.
+// tests/worktree-retire-oracle.fixture.ts.
 import { after, test } from "node:test";
-import { disposeWorlds, runWorld } from "./worktree-retire-oracle.fixture";
+import { disposeWorlds, runWorld } from "./tests/worktree-retire-oracle.fixture";
 
 after(disposeWorlds);
 

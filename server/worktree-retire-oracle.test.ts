@@ -11,7 +11,7 @@
 //   7. a removal cut off with git still listing it is finished under the proof when Sova's intent names it, and is left alone when not;
 //   8. only this process's own git children are looked through when asking what is running in a folder.
 // The kinds in `letGo` are this file's own reading of §chat.worktrees/leftovers, written from the spec, not from the code.
-// The world test runs in two halves (worktree-retire-oracle.fixture.ts runWorld): the first stops and the kills inside
+// The world test runs in two halves (tests/worktree-retire-oracle.fixture.ts runWorld): the first stops and the kills inside
 // git here, the remaining stops in worktree-retire-oracle-stops.test.ts.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
@@ -73,7 +73,7 @@ import {
   walkFiles,
   WorldData,
   worlds,
-} from "./worktree-retire-oracle.fixture";
+} from "./tests/worktree-retire-oracle.fixture";
 
 after(disposeWorlds);
 

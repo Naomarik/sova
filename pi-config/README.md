@@ -31,6 +31,7 @@ installs with `install.sh` alone, without the web app.
 | `extensions/mode/` | Not a pi extension (no `index.ts`; pi skips it, `install.sh` doesn't link it): the texts, rules and settings files of Sova's per-session modes, which Sova's own engine runs (a plain pi terminal has no modes): normal, delegate and create, plus minor modes. Delegate orchestrates workers by four profiles — planning, investigation, routine and complex implementation — each a configurable backend/model/effort with an optional fallback (`mode-delegate.json`); the `spec` minor mode can hand its spec writing to one such worker (`mode-spec.json`); the `align` minor mode's Eagerness, writing style and Visuals live in `mode-align.json` |
 | `extensions/spec/` | Not a pi extension (no `index.ts`; pi skips it): standalone `.sova/spec` tools that the `spec` minor mode in `extensions/mode/` tells the agent to run. `core/sova-spec.mjs` is read-only; `core/sova-spec-draft.mjs` keeps proposed documentation in full-copy drafts and promotes the implemented, verified part, plus decisions (notes, sections, agreed records not built yet) and `embeds`/`core`/`notOwned`-only changes (not on an agreed record that maps code) on doc-only evidence, writing only with `--write`; `core/sova-spec-review.mjs` records review evidence, and writes only under `.sova/spec/reviews/` and only with `--write` or `record` |
 | `extensions/state-file/` | Not a pi extension (no `index.ts`; pi skips it, `install.sh` doesn't link it): `state-file.ts` (node built-ins only), the atomic writer the extensions' state files go through, which they import as a sibling. A write goes to a temp file `<file>.<pid>.<8 hex>.tmp` beside the target, then a rename, so a reader sees the old file or the new one; no fsync unless asked (`durable`). Sova's server keeps its own copy; `parity-cases.json` is the behaviour both share, run by `parity.ts` from each copy's tests |
+| `extensions/process-facts/` | Not a pi extension (no `index.ts`; pi skips it, `install.sh` doesn't link it): `process-facts.ts` (node built-ins only), what Sova reads about running processes (start time, memory, session, program name, environment, cwd, which process holds a port): `/proc` on Linux, `ps` and `lsof` elsewhere, and an in-process stand-in in Sova's unit tests on macOS. The server and `claude-code/accounts.ts` import it as a sibling |
 | `extensions/sessions/` | Live pi sessions on this machine find each other through a filesystem presence registry; ships the `pi-sessions` CLI (`bin/pi-sessions.ts`) and the record schema (`public/SCHEMA.md`) |
 | `extensions/link/` | The tools of a session Sova has linked with sessions on other mesh hosts (`link_members`, `link_send`, `link_inbox`, and the file tools `link_offer`, `link_accept`, `link_decline`, `link_offers`): registered in a link member session the Overseer creates (Sova's `sova-link-tools` flag `member`) from its first request, and in any other session Sova hosts once Sova's `sova:link-live` hook says it is in a live link (at its next request, mid-run included; withdrawn at a compaction in no live link); none in a TUI, a worker or a session in no link; every call goes to the session's own Sova host, which moves the files |
 | `extensions/remote/` | `--target <name>`: runs the session's tools on an ssh / AWS-SSM / docker / incus target from `targets.json`; inert without the flag. Its `argv.ts` is imported by Sova |
@@ -45,7 +46,7 @@ installs with `install.sh` alone, without the web app.
 | `extensions/wake-nudge.ts` | Lets the model schedule one-shot wakeups |
 | `extensions/working-subagent-count.ts` | Busy subagent and team-member counts on the "Working" line and in an idle widget |
 | `sandbox-policy/` | Templates of the sandbox policy (`<platform>/policy.json` + `CLAUDE.md`), copied (never linked) into the agent dir by `install.sh` |
-| `install.sh` | Merges `settings.json` into `~/.pi/agent/settings.json`, symlinks the other config files and every `extensions/*` directory but `mode` and `state-file`, and every single-file `extensions/*.ts` extension into `~/.pi/agent`, and `pi-sessions` into `~/.local/bin` |
+| `install.sh` | Merges `settings.json` into `~/.pi/agent/settings.json`, symlinks the other config files and every `extensions/*` directory but `mode`, `state-file` and `process-facts`, and every single-file `extensions/*.ts` extension into `~/.pi/agent`, and `pi-sessions` into `~/.local/bin` |
 
 Each extension directory has its own README with usage and verification steps.
 `claude-code` only works alongside `subagents` and needs an installed,
@@ -96,9 +97,9 @@ A copy of this directory can live anywhere. `install.sh` resolves its own
 location, and the links it creates point at the real path of the copy.
 
 For each of `keybindings.json`, `models.json`, `vision-delegate.json`, every
-`extensions/*/` directory but `mode` and `state-file`, and every `extensions/*.ts` file, `install.sh`
-creates a symlink in the agent directory. `extensions/mode` and `extensions/state-file` are
-no pi extensions, and `extension-toggle` (the old `/extensions` command) is gone: a link to any
+`extensions/*/` directory but `mode`, `state-file` and `process-facts`, and every `extensions/*.ts` file,
+`install.sh` creates a symlink in the agent directory. `extensions/mode`, `extensions/state-file` and
+`extensions/process-facts` are no pi extensions, and `extension-toggle` (the old `/extensions` command) is gone: a link to any
 of them an older version made is removed (`--links` too), and `--check` fails on one.
 It also links
 `extensions/sessions/bin/pi-sessions.ts` to `~/.local/bin/pi-sessions`. An
@@ -108,7 +109,7 @@ touched. The agent directory is `$PI_AGENT_DIR`, else `$PI_CODING_AGENT_DIR`,
 else `~/.pi/agent`.
 
 A new extension is not loaded until it is linked. Its imports of siblings
-(`../worktrees/state.ts`, `../mode/`, `../state-file/state-file.ts`) resolve inside
+(`../worktrees/state.ts`, `../mode/`, `../state-file/state-file.ts`, `../process-facts/process-facts.ts`) resolve inside
 this directory, linked or not: pi loads each extension from its real path, not the
 link's.
 `install.sh --links` refreshes only the extension links: it links what is

@@ -100,6 +100,7 @@ test("a Sova tree is recognised by its package.json name and pi-config/install.s
   assert.equal(isSovaTree(join(t, "not-sova")), false);
   assert.ok(shippedExtensions(REPO).some((s) => s.name === "subagents"), "subagents is shipped");
   assert.ok(!shippedExtensions(REPO).some((s) => s.name === "mode" || s.name === "spec"), "the mode folder has its own rule; spec is tools, not an extension");
+  assert.ok(!shippedExtensions(REPO).some((s) => s.name === "state-file" || s.name === "process-facts"), "state-file and process-facts are modules the extensions import, not extensions");
 });
 
 test("a pi folder linked into an older Sova tree: exactly one mode owner (Sova's engine), this copy's code for each shipped one, the old tree never", async () => {

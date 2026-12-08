@@ -9,6 +9,7 @@ import { existsSync, readdirSync, readFileSync, rmSync, statSync, utimesSync } f
 import { join } from "node:path";
 import { test } from "node:test";
 import { authCookieName } from "../auth";
+import { chatProcessEnvs } from "../testing/chat-process-env";
 import { startHermeticServer, type HermeticServer } from "../testing/hermetic-server";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -38,19 +39,9 @@ function client(s: HermeticServer) {
   return { call, page };
 }
 
-/** The chat processes of this server (their SOVA_CHAT_HOMES_ROOT), read from /proc. */
+/** The chat processes of this server: the SOVA_CHAT_HOMES_ROOT each runs with (testing/chat-process-env.ts). */
 function chatProcessRoots(agentDir: string, serverPid: number): string[] {
-  const out: string[] = [];
-  for (const d of readdirSync("/proc").filter((n) => /^\d+$/.test(n) && Number(n) !== serverPid && Number(n) !== process.pid)) {
-    try {
-      const vars = readFileSync(`/proc/${d}/environ`, "utf8").split("\0");
-      if (!vars.includes(`PI_CODING_AGENT_DIR=${agentDir}`) || !vars.some((v) => v.startsWith("SOVA_CHAT_ID="))) continue;
-      out.push(vars.find((v) => v.startsWith("SOVA_CHAT_HOMES_ROOT="))?.slice("SOVA_CHAT_HOMES_ROOT=".length) ?? "");
-    } catch {
-      // ended, or not ours
-    }
-  }
-  return out;
+  return [...chatProcessEnvs(agentDir, serverPid).values()].map((env) => env.SOVA_CHAT_HOMES_ROOT ?? "");
 }
 
 const replies = async (call: ReturnType<typeof client>["call"], path: string) =>

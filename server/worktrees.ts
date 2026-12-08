@@ -979,10 +979,10 @@ export class WorktreeInsights {
     if (tree === null || tree === "gone" || !layout || layout === "gone") return tree === "gone" ? "gone" : null;
     try {
       const known = this.driverCommands.get(realpathSync(layout.gitDir));
-      if (!known || existsSync(join(layout.commonDir, "reftable"))) return null;
+      if (!known || sharedToken(`reftable:${layout.commonDir}`, () => existsSync(join(layout.commonDir, "reftable")))) return null;
       const landsOn = landTarget(layout.commonDir);
       const refs = ["refs/heads/master", "refs/heads/main", "refs/remotes/origin/HEAD", "packed-refs", ...(landsOn ? [`refs/heads/${landsOn}`] : [])].map((p) => join(layout.commonDir, p));
-      const origin = /^ref: (refs\/[^\r\n]+)/.exec(existsSync(refs[2]!) ? readFileSync(refs[2]!, "utf8") : "")?.[1];
+      const origin = sharedToken(`origin-head-quiet:${layout.commonDir}`, () => /^ref: (refs\/[^\r\n]+)/.exec(existsSync(refs[2]!) ? readFileSync(refs[2]!, "utf8") : "")?.[1]);
       if (origin) refs.push(join(layout.commonDir, origin));
       const setup = [join(layout.commonDir, "config"), join(layout.gitDir, "config.worktree"), ...globalConfigs(), join(layout.commonDir, "info/attributes"), join(layout.commonDir, "info/grafts"), join(layout.commonDir, "shallow"), join(layout.commonDir, "refs/replace"), xdgAttributes(), "/etc/gitattributes"];
       const drivers = driverStamp(known.commands, layout.top, this.execPath);

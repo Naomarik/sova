@@ -108,6 +108,10 @@ export class MergeCards {
   private readonly homes = new Map<string, { id: string; path?: string }>();
   /** Recent readings of whether a reviewed commit is kept. */
   private readonly kept = new Map<string, { kept: boolean; at: number }>();
+  /** Per queue (its root): the newest view applied (the queue's view number, queue.ts viewSeq). */
+  private readonly appliedSeq = new Map<string, number>();
+  /** Per entry: the view number its newest notice came after; a view numbered no higher holds it as it was before. */
+  private readonly noticeSeq = new Map<string, number>();
 
   constructor(private readonly deps: CardsDeps) {
     this.git = deps.git ?? realGit;
@@ -348,7 +352,7 @@ export class MergeCards {
   }
 
   /** An outcome: a new revision at the chat's end, then its hidden line or its wake. Once per (entry, kind, run). */
-  async outcome(kind: MergeCardOutcome | "explained" | "switched-off", e: MergeEntry, extra: { run?: MergeRun; root?: string; request?: MergeChatRequest } = {}): Promise<void> {
+  async outcome(kind: MergeCardOutcome | "explained" | "switched-off", e: MergeEntry, extra: { run?: MergeRun; root?: string; request?: MergeChatRequest; stale?: () => boolean } = {}): Promise<void> {
     if (!e.session) return;
     const session = e.session;
     // Its review card first: the request's folded row comes below it (§chat.merge-queue/review-card).
@@ -370,9 +374,9 @@ export class MergeCards {
     const reqId = extra.request?.id ?? (WAKE_KINDS.includes(kind as MergeCardOutcome) && e.state === "with-chat" ? e.requests?.at(-1)?.id : undefined);
     const run = kind === "decision" && e.decision ? e.decision.id : reqId ? reqId : (extra.run?.id ?? e.run ?? "");
     const key = `${e.id}:${kind}:${run}`;
-    if (this.pending.has(key) || this.read(session).done[key]) return this.refresh(e, extra.run);
+    if (this.pending.has(key) || this.read(session).done[key]) return extra.stale?.() ? undefined : this.refresh(e, extra.run);
     // A Send Back is also a needs-fix entry: one revision for it.
-    if (kind === "needs-fix" && (this.read(session).done[`${e.id}:sent-back:${run}`] || this.pending.has(`${e.id}:sent-back:${run}`))) return this.refresh(e, extra.run);
+    if (kind === "needs-fix" && (this.read(session).done[`${e.id}:sent-back:${run}`] || this.pending.has(`${e.id}:sent-back:${run}`))) return extra.stale?.() ? undefined : this.refresh(e, extra.run);
     this.pending.add(key);
     try {
       const after = await this.place(session);
@@ -383,8 +387,11 @@ export class MergeCards {
       if (rec.done[key]) return;
       const card = rec.cards.find((c) => c.entry === e.id);
       if (!card) return; // gone meanwhile (its records were cleared while this waited)
-      this.fill(card, e, extra.run);
-      setOpt(card, "head", head);
+      // From a view that newer data overtook meanwhile: the revision still, the card's live data left as it is.
+      if (!extra.stale?.()) {
+        this.fill(card, e, extra.run);
+        setOpt(card, "head", head);
+      }
       if (stats) card.stats = stats;
       // The checked fixes that went in on the user's one Land (al_3 q6), frozen at landing.
       if (kind === "landed") {
@@ -510,11 +517,25 @@ export class MergeCards {
   }
 
   /**
+   * A notice about entry `entryId` arrived (wire.ts notify), after the queue's view number `seq`: views numbered no higher
+   * were taken before it and never overwrite what the notice brought (the newest revision is the full card, as the entry
+   * is now). Undefined: not known, nothing held back.
+   */
+  noteNotice(entryId: string, seq?: number): void {
+    if (seq !== undefined && seq > (this.noticeSeq.get(entryId) ?? -1)) this.noticeSeq.set(entryId, seq);
+  }
+
+  /**
    * A queue's view changed: every card whose entry it shows takes its live data in place (place in line, estimate,
    * "4 of 7 steps"); an outcome the queue reached without a notice of its own (conflict, behaviour differs, review
    * flagged) raises its revision here, keyed like the rest.
    */
-  async sync(view: MergeQueueView): Promise<void> {
+  async sync(view: MergeQueueView, seq?: number): Promise<void> {
+    // Views are built asynchronously and this reads git before it writes: a view older than one already applied (or,
+    // for one entry, than that entry's newest notice) is never written over newer data.
+    const staleView = () => seq !== undefined && seq < (this.appliedSeq.get(view.root) ?? -1);
+    const staleFor = (id: string) => staleView() || (seq !== undefined && seq <= (this.noticeSeq.get(id) ?? -1));
+    if (staleView()) return;
     const entries = [...view.checking, ...view.waiting, ...view.needsYou, ...view.needsFix, ...view.recent.map((r) => r.entry)];
     const seen = new Set<string>();
     const bySession = new Map<string, MergeEntry[]>();
@@ -528,10 +549,14 @@ export class MergeCards {
       for (const e of list) if (e.reviews?.length) await this.reviews(e, view.root).catch((err) => this.deps.log?.(`[merge-queue] review cards of ${e.id}: ${err instanceof Error ? err.message : err}`));
       const heads = new Map<string, string | undefined>();
       for (const e of list) if (!heads.has(e.branch)) heads.set(e.branch, await this.headOf(view.root, e.branch));
+      if (staleView()) return;
+      if (seq !== undefined) this.appliedSeq.set(view.root, seq);
       const rec = this.read(session);
       let changed = false;
       const outcomes: MergeEntry[] = [];
       for (const e of list) {
+        if (staleFor(e.id)) continue;
+        if (seq !== undefined) this.noticeSeq.delete(e.id); // this view is newer than its notice
         const card = rec.cards.find((c) => c.entry === e.id);
         if (!card) continue;
         if (card.head !== heads.get(e.branch)) {
@@ -550,7 +575,7 @@ export class MergeCards {
         this.write(rec);
         this.publish(rec);
       }
-      for (const e of outcomes) await this.outcome(OUTCOME_OF_STATE[e.state]!, e, { root: view.root });
+      for (const e of outcomes) await this.outcome(OUTCOME_OF_STATE[e.state]!, e, { root: view.root, stale: () => staleFor(e.id) });
     }
   }
 

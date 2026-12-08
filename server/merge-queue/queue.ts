@@ -239,8 +239,8 @@ export interface QueueDeps {
   listed?: (root: string) => boolean;
   /** The project's queue is switched on on this computer (switch.ts). Default: on. */
   switchedOn?: (root: string) => boolean;
-  /** A queue's view changed. */
-  publish?: (view: MergeQueueView) => void;
+  /** A queue's view changed. `seq` orders it among every view and notice this process made (viewSeq). */
+  publish?: (view: MergeQueueView, seq?: number) => void;
   /** Why the branch's newest commit `tip` isn't Ready to land, from its chat's readiness reading (read only, never a
    *  fresh read): words, null when it is, undefined when no reading can say (the queue's own checks then answer). */
   newestReading?: (worktree: string, tip: string) => Promise<string | null | undefined>;
@@ -249,7 +249,9 @@ export interface QueueDeps {
   flagBroken?: (b: import("../../shared/merge-queue").TargetBroken, root: string) => void;
   /** Tell the branch's chat (server/merge-queue/notices.ts). */
   /** `press`: the time of the user's own Land press this notice reports (add, a decision's Land); never on an automatic re-queue. */
-  notify?: (kind: MergeNoticeKind, entry: MergeEntry, extra: { run?: MergeRun; root: string; logDir?: string; request?: MergeChatRequest; press?: string }) => void;
+  /** `seq`: the newest view snapshot taken before this notice (viewSeq): that view and older ones hold this entry as it
+   *  was before, at best. */
+  notify?: (kind: MergeNoticeKind, entry: MergeEntry, extra: { run?: MergeRun; root: string; logDir?: string; request?: MergeChatRequest; press?: string; seq?: number }) => void;
   /** The user's answer to a merge thread question, sent from the branch's chat with its decision: the question is
    *  closed and the answer goes to the thread (thread.ts MergeThread.answer). */
   answerAsk?: (root: string, ask: string, text: string, session?: string) => void;
@@ -407,6 +409,16 @@ export function optionalPicks(def: ProjectDef): CheckPick[] {
   return Array.isArray(checks) ? checks.filter((c) => c.optional).map((c) => ({ id: c.id, label: c.label, source: "picked" as const, why: "a dry run runs every check it keeps" })) : [];
 }
 
+/**
+ * Views are built asynchronously and may overlap, so one taken earlier can be published later. Each view's snapshot (the
+ * moment buildView copies the entries) takes the next number of this process-wide count, and each notice carries the
+ * count as it stands, so a reader (cards.ts) can tell a view older than one it already applied, or older than a notice.
+ */
+let viewSeq = 0;
+const seqOfView = new WeakMap<MergeQueueView, number>();
+/** A view's number (viewSeq), as publish passes it; undefined for a view this process didn't build. */
+export const viewSeqOf = (v: MergeQueueView): number | undefined => seqOfView.get(v);
+
 export class ProjectQueue {
   readonly store: QueueStore;
   /** The flaky tests this project's runs have seen, across landings (flaky.ts). */
@@ -443,7 +455,7 @@ export class ProjectQueue {
     readonly id: string,
   ) {
     // Every notice to a branch's chat is a recorded change too (activity.ts noticeEvent): approved, landed, sent back…
-    this.deps = { ...deps, notify: (kind, e, extra) => (this.recordNotice(kind, e, extra), deps.notify?.(kind, e, extra)) };
+    this.deps = { ...deps, notify: (kind, e, extra) => (this.recordNotice(kind, e, extra), deps.notify?.(kind, e, { ...extra, seq: viewSeq })) };
     this.git = deps.git ?? realGit;
     this.store = new QueueStore(deps.base, root);
     this.flaky = new FlakyStore(this.store.dir);
@@ -745,7 +757,7 @@ export class ProjectQueue {
     this.publishTimer = setTimeout(() => {
       this.publishTimer = null;
       void this.view()
-        .then((v) => this.deps.publish?.(v))
+        .then((v) => this.deps.publish?.(v, seqOfView.get(v)))
         .catch((err) => this.log(`view failed: ${err instanceof Error ? err.message : err}`));
     }, 150);
   }
@@ -893,6 +905,7 @@ export class ProjectQueue {
     const tryRun = this.trying?.run ?? (this.lastTry ? this.store.readRun(this.lastTry) : null);
     const origin = await this.originFacts();
     const settled = await this.settledFacts(head);
+    const seq = ++viewSeq;
     const v = buildView({
       q: this.q,
       root: this.root,
@@ -952,7 +965,9 @@ export class ProjectQueue {
     // What retirement did here, as it last wrote it: no git (§chat.worktrees/retirement).
     // Switched off (../cleanup-switch.ts): the ledger only, never the saved list.
     const retirement = viewWhileOff(retirementViewOf(this.root, pendingWhileOff()));
-    return { ...v, served, ...(off ? { off: true as const } : {}), ...(hold ? { release: structuredClone(hold) } : {}), ...(d.invalid ? { invalid: d.invalid } : {}), ...(readyRows.length ? { ready: readyRows } : {}), ...(thread ? { thread } : {}), ...chats, ...(tryRun ? { tryRun: structuredClone(tryRun) } : {}), ...(this.q.trials?.length ? { trials: structuredClone(this.q.trials) } : {}), ...this.trialFields(), ...(settings ? { settings } : {}), ...(retirement ? { retirement } : {}), ...this.knownFields(), ...this.eventFields(), ...(await this.publishFields(v, thread, d.def)) };
+    const out: MergeQueueView = { ...v, served, ...(off ? { off: true as const } : {}), ...(hold ? { release: structuredClone(hold) } : {}), ...(d.invalid ? { invalid: d.invalid } : {}), ...(readyRows.length ? { ready: readyRows } : {}), ...(thread ? { thread } : {}), ...chats, ...(tryRun ? { tryRun: structuredClone(tryRun) } : {}), ...(this.q.trials?.length ? { trials: structuredClone(this.q.trials) } : {}), ...this.trialFields(), ...(settings ? { settings } : {}), ...(retirement ? { retirement } : {}), ...this.knownFields(), ...this.eventFields(), ...(await this.publishFields(v, thread, d.def)) };
+    seqOfView.set(out, seq);
+    return out;
   }
 
   /** §chat.merge-queue/thread-health and §app.merge-queue/names-step on the view: what waits on the merge thread and

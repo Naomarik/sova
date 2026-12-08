@@ -125,7 +125,8 @@ trial and its run (`mr_…`) and goes on in the background.
   declared, so the command sees the packages the lockfile names, as on a landing) it runs the
   command on the up-to-date copy with every
   tracked file matching `paths` as its paths: it must exit 0 and **change nothing** ("The regenerate
-  command changes {files} on an up-to-date copy" or "… fails (exit n)" fails the trial). A command
+  command changes {files} on an up-to-date copy", "… fails (exit n)" or "… ran past its time limit
+  (n s)" fails the trial). A command
   that rewrites a file it was given differently each time (a timestamp, an unordered list) can't
   settle a conflict: fix the command, never the check.
 - So a setup that changes what a release check depends on without changing the check itself (its

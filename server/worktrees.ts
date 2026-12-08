@@ -537,6 +537,15 @@ export function gitInputsStamp(dir: string, baseBranch?: string): string | null 
   return [tree, ...[...refs].map((r) => `${r}=${stat(join(layout.commonDir, r))}`)].join("\0");
 }
 
+/** Every ref of the repository at `dir` (HEAD, its loose refs, packed-refs) as one token read without Git: a branch
+ * created, moved or deleted changes it. null when refs can't be proven that way (a reftable, included configuration,
+ * an inventory too large, a folder gone or not a checkout): ask Git. */
+export function repoRefsToken(dir: string): string | null {
+  const layout = plainLayout(dir);
+  if (!layout || layout === "gone") return null;
+  return refsToken(layout, true);
+}
+
 /** A ref file's change stamp ("absent" for none). */
 function refStat(path: string): string {
   try {

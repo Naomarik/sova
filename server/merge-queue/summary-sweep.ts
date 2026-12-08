@@ -1,19 +1,23 @@
 import type { MergeReady } from "../../shared/merge-queue";
 import { AUTO_RETRY_AFTER_MS, type BranchSummaries } from "./branch-summaries";
+import { idlePeriod, noteTimerWork } from "../idle-readout";
 
 /**
  * The branch summaries' sweep: every branch on a served project's "Ready to land, not approved" list gets its bullets
  * once its chat is idle (no chat, or an archived one, counts as idle), in the background, never from a page read. Its
- * first pass is the backfill of what is already on the list. A pass runs FIRST_MS after start, when a project's target
- * moves, when a branch's chat is read idle (`poke`), and every FULL_EVERY_MS otherwise; each asks BranchSummaries
- * (which writes one at a time) and spends the one automatic retry of a summary the model service didn't answer.
+ * first pass is the backfill of what is already on the list. A pass runs FIRST_MS after start, when a project's refs
+ * move (a branch made, moved or deleted, its target included), when a branch's chat is read idle (`poke`), and when a
+ * summary's one automatic retry comes due; each asks BranchSummaries (which writes one at a time) and spends that retry
+ * of a summary the model service didn't answer. A look at a project whose refs read without Git (`stamp`) runs no Git
+ * while nothing moved (idle CPU a8); one that can't be stamped is looked at as before: its target's head every look, a
+ * pass every FULL_EVERY_MS.
  */
 
-export const FIRST_MS = 30_000;
+export const FIRST_MS = idlePeriod(30_000);
 /** How often the sweep looks whether anything moved (one rev-parse per served project). */
-export const TICK_MS = 60_000;
-/** A pass with nothing moved, at most this far apart: the retry's cool-down and anything no trigger sees. */
-export const FULL_EVERY_MS = 5 * 60_000;
+export const TICK_MS = idlePeriod(60_000);
+/** A project with refs that can't be stamped: a pass with nothing moved, at most this far apart. */
+export const FULL_EVERY_MS = idlePeriod(5 * 60_000);
 
 export interface SummarySweepDeps {
   /** The served projects' roots now. */
@@ -22,9 +26,12 @@ export interface SummarySweepDeps {
   readyOf: (root: string) => Promise<MergeReady[]>;
   /** The project's target head now. */
   targetHead: (root: string) => Promise<string | null>;
+  /** Every ref of the project's repository as one token read without Git (worktrees.ts repoRefsToken); null: can't be
+   *  told that way. Absent: never (the target's head is asked each look). */
+  stamp?: (root: string) => string | null;
   /** Whether a chat is idle (an unknown chat is). */
   chatIdle: (session: string) => Promise<boolean>;
-  summaries: Pick<BranchSummaries, "ensure" | "autoRetry">;
+  summaries: Pick<BranchSummaries, "ensure" | "autoRetry"> & Partial<Pick<BranchSummaries, "retryAt">>;
   now?: () => number;
   retryAfterMs?: number;
   log?: (line: string) => void;
@@ -33,6 +40,10 @@ export interface SummarySweepDeps {
 export class SummarySweep {
   private readonly heads = new Map<string, string | null>();
   private readonly lastPass = new Map<string, number>();
+  /** Per root, the refs token its last pass was taken at (null: none could be read). */
+  private readonly stamps = new Map<string, string | null>();
+  /** Per root, the idle rows its last pass asked for: a failure written since may have its automatic retry come due. */
+  private readonly asked = new Map<string, { branch: string; commit: string }[]>();
   private readonly poked = new Set<string>();
   private timer: ReturnType<typeof setTimeout> | null = null;
   private passing: Promise<void> | null = null;
@@ -76,13 +87,23 @@ export class SummarySweep {
     for (const root of [...this.deps.roots()]) {
       if (this.stopped) return;
       try {
-        const head = await this.deps.targetHead(root);
-        const moved = !this.heads.has(root) || this.heads.get(root) !== head;
-        const due = this.now() - (this.lastPass.get(root) ?? -Infinity) >= FULL_EVERY_MS;
-        if (!moved && !due && !this.poked.has(root)) continue;
+        // Taken before anything is read: a move during the pass is passed again at the next look.
+        const stamp = this.deps.stamp?.(root) ?? null;
+        const retryDue = this.retryDue(root);
+        let moved: boolean;
+        let head: string | null = null;
+        if (stamp !== null) moved = !this.stamps.has(root) || this.stamps.get(root) !== stamp;
+        else {
+          head = await this.deps.targetHead(root);
+          moved = !this.heads.has(root) || this.heads.get(root) !== head || this.now() - (this.lastPass.get(root) ?? -Infinity) >= FULL_EVERY_MS;
+        }
+        if (!moved && !retryDue && !this.poked.has(root)) continue;
         this.poked.delete(root);
-        this.heads.set(root, head);
+        this.stamps.set(root, stamp);
+        if (stamp === null) this.heads.set(root, head);
+        else this.heads.delete(root);
         this.lastPass.set(root, this.now());
+        noteTimerWork("branch summary sweep pass");
         await this.pass(root);
       } catch (err) {
         this.deps.log?.(`[summary-sweep] ${root}: ${err instanceof Error ? err.message : String(err)}`);
@@ -94,13 +115,29 @@ export class SummarySweep {
    *  writes it queued. */
   async pass(root: string): Promise<number> {
     let n = 0;
+    const asked: { branch: string; commit: string }[] = [];
     for (const row of await this.deps.readyOf(root)) {
       const idle = !row.session || !!row.sessionArchived || (await this.deps.chatIdle(row.session).catch(() => false));
       if (!idle) continue;
+      asked.push({ branch: row.branch, commit: row.commit });
       const r = this.deps.summaries.ensure(root, row.branch, row.commit);
       if (r.result === "started") n++;
       else if (r.result === "known" && this.deps.summaries.autoRetry(root, row.branch, row.commit, this.deps.retryAfterMs ?? AUTO_RETRY_AFTER_MS).result === "started") n++;
     }
+    this.asked.set(root, asked);
     return n;
+  }
+
+  /** A row of the root's last pass has its one automatic retry due now (read from the summaries' records, no Git). With
+   *  no `retryAt` to ask, a stamped root's retries wait for its next pass. */
+  private retryDue(root: string): boolean {
+    const at = this.deps.summaries.retryAt;
+    if (!at) return false;
+    const afterMs = this.deps.retryAfterMs ?? AUTO_RETRY_AFTER_MS;
+    const now = this.now();
+    return (this.asked.get(root) ?? []).some((r) => {
+      const t = at.call(this.deps.summaries, root, r.branch, r.commit, afterMs);
+      return t !== null && now >= t;
+    });
   }
 }

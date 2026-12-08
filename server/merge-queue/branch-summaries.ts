@@ -420,6 +420,15 @@ export class BranchSummaries {
     return this.enqueue(root, branch, commit, { retried: true });
   }
 
+  /** When `autoRetry` of this commit would start (its failure's time plus `afterMs`); null when it never will by itself
+   *  (no failure, not for an unreachable model, already retried, or another branch's). Reads no Git. */
+  retryAt(root: string, branch: string, commit: string, afterMs = AUTO_RETRY_AFTER_MS): number | null {
+    const rec = this.records(root)[commit];
+    if (!rec || !("failed" in rec) || rec.branch !== branch || rec.cause !== "unavailable" || rec.retried) return null;
+    const at = Date.parse(rec.at);
+    return Number.isFinite(at) ? at + afterMs : null;
+  }
+
   /** Try Again: only for a commit whose summary failed. */
   retry(root: string, branch: string, commit: string): { ok: true; done: Promise<void> } | { ok: false; code: "not-found" | "invalid-request" | "busy"; message: string } {
     if (this.isWriting(root, commit)) return { ok: false, code: "busy", message: "This branch's summary is being written now." };

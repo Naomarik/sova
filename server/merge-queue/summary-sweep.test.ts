@@ -85,3 +85,52 @@ test("a busy chat's branch is skipped; a moved target or a poke passes again at 
   await idle(k.s, rows, "/p");
   assert.equal(k.asks.length, 2, "a poke: a pass");
 });
+
+test("a project whose refs read without Git (idle CPU a8): a look with nothing moved reads no Git at all; a ref move, a poke or a retry falling due passes once", async () => {
+  const k = kit("stamped", (c, n) => (n === 1 ? null : { bullets: [`Does ${c.slice(-1)}`], model: "prov/a" }));
+  const rows = [row(1), row(2)];
+  let stamp = "r1";
+  let heads = 0;
+  let ready = 0;
+  const sweep = new SummarySweep({ roots: () => ["/p"], readyOf: async () => (ready++, rows), targetHead: async () => (heads++, "t1"), stamp: () => stamp, chatIdle: async () => true, summaries: k.s, now: k.now });
+  await sweep.tick();
+  await idle(k.s, rows, "/p");
+  assert.equal(ready, 1, "the backfill");
+  for (let i = 0; i < 10; i++) {
+    k.tick(FULL_EVERY_MS / 2);
+    if (k.now() - Date.parse("2026-11-01T00:00:00Z") >= AUTO_RETRY_AFTER_MS) break;
+    await sweep.tick();
+  }
+  assert.equal(heads, 0, "the target's head is never asked: the stamp says it");
+  assert.equal(ready, 1, "nothing moved, no retry due yet: no pass, however long");
+  // The one automatic retry comes due: one pass spends it.
+  await sweep.tick();
+  await idle(k.s, rows, "/p");
+  assert.equal(ready, 2, "the retry's pass");
+  for (const r of rows) assert.equal(k.s.summaryOf("/p", r.branch, r.commit)?.state, "ready");
+  k.tick(FULL_EVERY_MS * 3);
+  await sweep.tick();
+  assert.equal(ready, 2, "retries spent, nothing moved: no pass");
+  stamp = "r2"; // a branch made, moved or deleted
+  await sweep.tick();
+  assert.equal(ready, 3, "a ref move passes");
+  sweep.poke("/p");
+  await sweep.tick();
+  assert.equal(ready, 4, "a poke passes");
+  await sweep.tick();
+  assert.equal(ready, 4);
+  assert.equal(heads, 0);
+});
+
+test("a project whose refs can't be stamped is looked at as before: its target's head each look, a pass every FULL_EVERY_MS", async () => {
+  const k = kit("unstamped", () => ({ bullets: ["Does it"], model: "prov/a" }));
+  let heads = 0;
+  let ready = 0;
+  const sweep = new SummarySweep({ roots: () => ["/p"], readyOf: async () => (ready++, []), targetHead: async () => (heads++, "t1"), stamp: () => null, chatIdle: async () => true, summaries: k.s, now: k.now });
+  await sweep.tick();
+  await sweep.tick();
+  assert.deepEqual([heads, ready], [2, 1]);
+  k.tick(FULL_EVERY_MS);
+  await sweep.tick();
+  assert.deepEqual([heads, ready], [3, 2]);
+});

@@ -30,7 +30,7 @@ import { projectKey } from "./store";
 import { sessionsChanged } from "../list-generation";
 import { LandingNotes, SERVED_FILE_NAME, ServedRule, servedKey, servedRule, setServedRule, type SetupOf, startServedWriter } from "./served";
 import type { ProjectOf } from "../project-root";
-import { gitRefsStamp } from "../worktrees";
+import { gitRefsStamp, repoRefsToken } from "../worktrees";
 import { ViewRepeats } from "./view-repeat";
 
 /**
@@ -1277,6 +1277,7 @@ export async function startMergeQueue(
     roots: () => servedRootsNow,
     readyOf: async (root) => (await q.get(root)).readyRows(),
     targetHead: async (root) => (await (await q.get(root)).declared()).head || null,
+    stamp: repoRefsToken,
     chatIdle,
     summaries: bs,
     log: (line) => console.warn(line),

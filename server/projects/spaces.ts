@@ -7,7 +7,7 @@ import type { StampWho } from "../org-stamp";
 import { OrgError } from "../org-error";
 import { canonicalPath, setProjectSessionRoots } from "../paths";
 import { stateRoot } from "../state-root";
-import { pausedSinceOf, reservedRoots, spaceOf } from "./contributions";
+import { inOneProjectsRead, pausedSinceOf, reservedRoots, spaceOf } from "./contributions";
 import { addRegistryEntry, mintProjectId, prepareRegistration, readRegistry, removeRegistryEntry, RegistryError } from "./registry";
 import { requestGitMaintenanceSync } from "../git-maintenance";
 import { buildSid, projectSid, runtimeSid, watchSid } from "./sids";
@@ -102,9 +102,12 @@ export function readProject(projectId: string): ProjectSummary {
 
 /** Every project on this host (every open engine's), oldest first. */
 export function listProjects(): ProjectSummary[] {
-  const out: ProjectSummary[] = [];
-  for (const engine of openEngineIds()) for (const s of hostOf(engine).sessions("project")) if (typeof s.data.id === "string") out.push(summaryOf(engine, s.data, s.configuration));
-  return out.sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
+  // One read for the whole list: the org index is stat'ed once, not once per project (its space).
+  return inOneProjectsRead(() => {
+    const out: ProjectSummary[] = [];
+    for (const engine of openEngineIds()) for (const s of hostOf(engine).sessions("project")) if (typeof s.data.id === "string") out.push(summaryOf(engine, s.data, s.configuration));
+    return out.sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
+  });
 }
 
 /** The engine's projects (an engine may hold several). */

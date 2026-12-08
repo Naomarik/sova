@@ -33,7 +33,7 @@ import type { Envelope, EnvelopeCard } from "./org-envelope";
 import { hostIdentity } from "./org-holder";
 import { OrgHost, OrgWorkspaceError } from "./org-host";
 import { setExtraSessionRoots } from "./paths";
-import { contributeProjectPart, watchFactsChanged } from "./projects/contributions";
+import { contributeProjectPart, sharedInProjectsRead, watchFactsChanged } from "./projects/contributions";
 import { RegistryError } from "./projects/registry";
 import { projectSid, watchSid } from "./projects/sids";
 import { engineOf, listProjects, registerProjectIn } from "./projects/spaces";
@@ -123,12 +123,20 @@ function canonicalDir(p: string): string {
   }
 }
 
+/** Tests: the index file's stats taken (readIndex). */
+export const orgIndexWork = { stats: 0 };
+
 /** The index, re-read when the file changed (another server on this host may write it). */
 export function readIndex(): OrgIndex {
-  let mtimeMs = -1;
-  try {
-    mtimeMs = statSync(indexFile()).mtimeMs;
-  } catch {}
+  // Within one Projects list read, stat'ed once for all its projects (each asks its space).
+  const mtimeMs = sharedInProjectsRead("org-index-mtime", () => {
+    orgIndexWork.stats++;
+    try {
+      return statSync(indexFile()).mtimeMs;
+    } catch {
+      return -1;
+    }
+  });
   if (!indexCache || indexCache.mtimeMs !== mtimeMs) {
     const index = loadIndex();
     indexCache = { mtimeMs, index, roots: index.orgs.map((o) => join(canonicalDir(o.dir), "sessions")) };

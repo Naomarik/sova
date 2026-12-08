@@ -128,26 +128,42 @@ export class ServedRule {
     return this.deps.now?.() ?? Date.now();
   }
 
-  private rows(): { root: string; id?: string }[] {
+  /** Tests: the Projects list read (deps.listed), not reused within a run. */
+  listReads = 0;
+  /** The Projects list for one synchronous run: a pass asks it for every root (listed, off, standing), so it is read once
+      per run, not once per question. Gone at the end of the run (a microtask). */
+  private listThisRun: { all: ReturnType<ServedDeps["listed"]>; rows: { root: string; id?: string }[]; roots: string[] } | null = null;
+  /** The list a pass (servedRoots) holds while it runs: its questions after each await read the list it started with. */
+  private listPinned: ServedRule["listThisRun"] = null;
+  private listNow(): NonNullable<ServedRule["listThisRun"]> {
+    if (this.listPinned) return this.listPinned;
+    if (this.listThisRun) return this.listThisRun;
+    this.listReads++;
+    let all: ReturnType<ServedDeps["listed"]> = [];
     try {
-      return this.deps.listed().filter((r) => !r.archived && typeof r.root === "string" && r.root);
+      all = this.deps.listed();
     } catch {
-      return [];
+      // unreadable: none listed this run
     }
+    const rows = all.filter((r) => !r.archived && typeof r.root === "string" && r.root);
+    const mine = { all, rows, roots: [...new Set(rows.map((r) => servedKey(r.root)))].sort() };
+    this.listThisRun = mine;
+    queueMicrotask(() => { if (this.listThisRun === mine) this.listThisRun = null; });
+    return mine;
+  }
+
+  private rows(): { root: string; id?: string }[] {
+    return this.listNow().rows;
   }
 
   /** Every project on the list as it stands, archived ones and all: a branch's place reads names here. */
   everyProject(): { root: string; name?: string; archived?: unknown }[] {
-    try {
-      return this.deps.listed();
-    } catch {
-      return [];
-    }
+    return this.listNow().all;
   }
 
   /** The listed roots (archived projects left out), as the file compares them. */
   listedRoots(): string[] {
-    return [...new Set(this.rows().map((r) => servedKey(r.root)))].sort();
+    return [...this.listNow().roots];
   }
 
   /** The listed project's id at `root`; null: not listed. */
@@ -259,9 +275,18 @@ export class ServedRule {
   /** Every served root with its target, sorted (the file's content). */
   async servedRoots(): Promise<{ root: string; target: string }[]> {
     const out: { root: string; target: string }[] = [];
-    for (const root of this.listedRoots()) {
-      const target = await this.servedTarget(root);
-      if (target) out.push({ root, target });
+    // One Projects list for the whole pass, however many awaits it takes (each root's setup may read Git): as old as the
+    // pass, as its answer is.
+    const outer = this.listPinned;
+    const list = this.listNow();
+    this.listPinned = list;
+    try {
+      for (const root of list.roots) {
+        const target = await this.servedTarget(root);
+        if (target) out.push({ root, target });
+      }
+    } finally {
+      if (this.listPinned === list) this.listPinned = outer;
     }
     return out;
   }
@@ -293,6 +318,9 @@ export class ServedRule {
   forget(root?: string): void {
     if (root) this.cache.delete(servedKey(root));
     else this.cache.clear();
+    // The Projects list may have moved too (a project added, archived): the next question reads it again.
+    this.listThisRun = null;
+    this.listPinned = null;
   }
 }
 

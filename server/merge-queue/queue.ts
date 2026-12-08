@@ -2261,6 +2261,10 @@ export class ProjectQueue {
         if (!s.ok) verdict = "needs-user";
       } else if (verdict === "no-behaviour-change") throw new MergeFailure("invalid-request", "a resolution judged to change no behaviour gives its contents: each conflicted file's whole merged text by its path");
       this.clearConflictTimer(e.id);
+      // A Behaviour differs the queue raised on the thread's earlier resolution (the mechanical check turned it down) is
+      // replaced by this ruling, never left open beside it: an open one would refuse every later ruling on the entry
+      // (mustNotOverrule), the thread's check of the chat's fix included. A new needs-user raises its own.
+      if (e.decision && !e.decision.answered && e.decision.raisedBy === "queue" && e.decision.kind === "behaviour-differs") delete e.decision;
       // The resolution stays reachable under a hidden ref until the run uses it (or the attempt ends).
       if (commit) {
         this.scratchIds.add(e.id);

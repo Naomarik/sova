@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { describe, test } from "node:test";
 import type { MergeEntry } from "../../shared/merge-queue";
 import type { ThreadEvent } from "./contract";
+import type { QueueDeps } from "./queue";
 import { makeKit, sh, until } from "./testing/queue-kit";
 
 const lastRequest = (e: MergeEntry) => e.requests![e.requests!.length - 1]!;
@@ -16,11 +17,12 @@ const landed = async (k: ReturnType<typeof makeKit>, id: string) => until(async 
 const withChat = async (k: ReturnType<typeof makeKit>, id: string) => until(async () => ((await k.entry(id)).state === "with-chat" ? k.entry(id) : null), `${id} back with its chat`);
 
 /** A kit whose merge thread takes fixes and conflicts, with drafts and a docs check the test moves by hand. */
-function coveredKit() {
+function coveredKit(o: { sanity?: QueueDeps["sanity"] } = {}) {
   const d = { hash: "h1", check: { problems: [] as string[] } as { problems: string[] } | "pending" };
   const events: ThreadEvent[] = [];
   const k = makeKit({
     deps: {
+      ...(o.sanity ? { sanity: o.sanity } : {}),
       draftsHash: () => ({ hash: d.hash, names: ["x"] }),
       draftsFingerprint: () => d.hash,
       docsCheck: () => d.check,
@@ -166,6 +168,44 @@ describe("one round after a conflict (t4, a2)", () => {
       assert.equal(e.approval.drafts?.hash, "h2");
       await landed(k, entry.id);
       assert.equal((await k.entry(entry.id)).requests?.length, 1, "one request, one answer");
+    } finally {
+      await k.done();
+    }
+  });
+});
+
+describe("a resolution Sova's mechanical check turned down, then ruled the chat's to fix (t10)", () => {
+  // Recorded (feat/link-menu): the thread's no-behaviour-change resolution failed the mechanical check, so the queue
+  // raised Behaviour differs; the thread then ruled chat-fixes, the chat's fix checked out, and the thread's checked
+  // ruling was refused for that queue-raised decision, still open, until the user removed the branch.
+  test("the thread's new ruling replaces the queue's decision: the chat's fix is checked and lands", async () => {
+    const { k } = coveredKit({ sanity: async () => ({ ok: false, why: "it changes b.txt, which didn't conflict", files: ["a.txt"] }) });
+    try {
+      const q = await k.q();
+      const b = k.repo.branch("feat/turned", { "a.txt": "ONE\ntwo\nthree\n" });
+      k.repo.commitOn(k.repo.root, { "a.txt": "uno\ntwo\nthree\n" }, "master moves");
+      const { entry } = await q.add({ branch: "feat/turned", by: "land-button", session: "s1" });
+      await until(async () => (await k.entry(entry.id)).state === "conflict", "the run finds the conflict");
+      // The thread's resolution (a merge commit made by hand): the mechanical check turns it down.
+      const tree = sh(k.repo.root, "rev-parse", `${k.repo.head()}^{tree}`);
+      const resolution = sh(k.repo.root, "commit-tree", tree, "-p", k.repo.head(), "-p", b.head, "-m", "resolve");
+      const turned = await q.resolve(entry.id, { verdict: "no-behaviour-change", ours: "uno", theirs: "ONE", proposal: "keep uno", commit: resolution });
+      assert.equal(turned.state, "behaviour-differs");
+      assert.equal(turned.decision?.raisedBy, "queue");
+      await q.resolve(entry.id, { verdict: "chat-fixes", ours: "uno", theirs: "ONE", proposal: "merge master in, keep uno" });
+      const back = await withChat(k, entry.id);
+      assert.ok(!back.decision || back.decision.answered, "the queue's decision no longer waits for the user");
+      const rq = lastRequest(back);
+      try {
+        sh(b.path, "merge", "-q", "--no-edit", "master");
+      } catch {
+        /* the conflict: resolved and committed below */
+      }
+      const merged = k.repo.commitOn(b.path, { "a.txt": "UNO\ntwo\nthree\n" }, "merge master in");
+      await q.respond(rq.id, "s1", { answer: "fixed", commit: merged });
+      const e = await q.rule(entry.id, { ruling: "checked", request: rq.id });
+      assert.equal(e.commit, merged);
+      await landed(k, entry.id);
     } finally {
       await k.done();
     }

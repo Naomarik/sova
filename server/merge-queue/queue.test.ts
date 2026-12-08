@@ -84,6 +84,23 @@ describe("approval", () => {
     }
   });
 
+  test("declared() asks Git for the target's head only when its ref moved (idle CPU a8); a commit on the target is read at once", async () => {
+    const asked: string[] = [];
+    const k = makeKit({ deps: { git: (args, cwd, o) => (args[0] === "rev-parse" && args.some((a) => a.startsWith("refs/heads/master")) && asked.push(args.join(" ")), realGit(args, cwd, o)) } });
+    try {
+      const q = await k.q();
+      const first = (await q.declared()).head;
+      const n = asked.length;
+      for (let i = 0; i < 5; i++) assert.equal((await q.declared()).head, first);
+      assert.equal(asked.length, n, "the target unmoved: no Git");
+      const moved = k.repo.commitOn(k.repo.root, { "moved.txt": "m\n" }, "the target moves");
+      assert.equal((await q.declared()).head, moved, "the new head, at once");
+      assert.equal(asked.length, n + 1);
+    } finally {
+      await k.done();
+    }
+  });
+
   test("refused: the target itself, nothing ahead, a TEMP head, uncommitted files, an unknown branch", async () => {
     const seen: string[] = [];
     const k = makeKit({ deps: { uncommittedSeen: (wt) => seen.push(wt) } });

@@ -64,7 +64,7 @@ import { HOOK_TIMEOUT_MAX, parseDefinition, type ProjectDef, remoteOf } from "..
 import type { ChecksOf, EstimateRun, RunInput, RunMerge, RunOutcome, ThreadEvent, WakeThread } from "./contract";
 import { branchTips, countBetween, type Git, isAncestor, ownCommitsPast, realGit, revParse, statusArgs, worktreesNow, worktreesOf } from "./guard";
 import { type BranchLeft, branchLanded, branchLeft, type LandingRecords, NO_LANDINGS, registerQueueReading } from "../nothing-left";
-import type { GitRunner } from "../worktrees";
+import { gitRefsStamp, type GitRunner } from "../worktrees";
 import { canLand, checkoutOf, dirtyWhy, firstParents, landTip, pushTip } from "./land";
 import { copyDraftForRun, recordLandedDrafts } from "./landed-drafts";
 import { ownDrafts } from "../../pi-config/extensions/worktrees/own-drafts.ts";
@@ -649,6 +649,27 @@ export class ProjectQueue {
     return revParse(this.git, this.root, `refs/heads/${this.q.target}`);
   }
 
+  private headKept: { stamp: string; head: Promise<string | null> } | null = null;
+  /** The target's head as declared() reads it: Git only when the target's ref (or packed-refs, or HEAD) moved, as stat
+   *  stamps taken before the read (worktrees.ts gitRefsStamp); where they can't be read, Git every time. Views, the
+   *  list and the settings ask declared() often while nothing moves (idle CPU a8). */
+  private targetHeadKept(): Promise<string | null> {
+    let stamp: string | null = null;
+    try {
+      stamp = gitRefsStamp(this.root, [`refs/heads/${this.q.target}`]);
+    } catch {
+      stamp = null;
+    }
+    if (stamp !== null && this.headKept?.stamp === `${this.q.target}\0${stamp}`) return this.headKept.head;
+    const head = this.targetHead();
+    if (stamp !== null) {
+      const kept = { stamp: `${this.q.target}\0${stamp}`, head };
+      this.headKept = kept;
+      head.catch(() => this.headKept === kept && (this.headKept = null));
+    } else this.headKept = null;
+    return head;
+  }
+
   /** Serialize every change: verbs, outcomes and kicks never interleave. */
   serial<T>(fn: () => Promise<T>): Promise<T> {
     const p = this.chain.then(fn, fn);
@@ -811,7 +832,7 @@ export class ProjectQueue {
 
   /** The target's definition and what it declares, cached per target head. */
   async declared(): Promise<{ head: string | null; def: ProjectDef | null; checks: ChecksDeclared; review: boolean; invalid?: string }> {
-    const head = await this.targetHead();
+    const head = await this.targetHeadKept();
     if (head && this.checksCache?.head === head) return this.checksCache;
     const at = head ? await this.deps.definitionAt(this.root, head) : { def: null, error: "no target" };
     const checks = this.deps.checksOf(at.def);

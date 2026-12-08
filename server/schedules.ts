@@ -24,6 +24,7 @@ import {
   type ScheduleHeader,
   type Trigger,
 } from "../shared/schedules";
+import { noteTimerWork } from "./idle-readout";
 import { singletonHolder } from "./session-profile";
 import { stateRoot } from "./state-root";
 
@@ -954,6 +955,7 @@ export class ScheduleKeeper {
   /** One tick: limit resets first, then every approved schedule that is due. */
   tick(): Promise<void> {
     return this.locked(async (store) => {
+      noteTimerWork("schedules tick");
       for (const reset of this.resets(store)) await this.continueAfterReset(store, reset);
       const now = this.deps.now();
       this.waiting = false;

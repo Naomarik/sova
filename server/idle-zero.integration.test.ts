@@ -13,7 +13,7 @@
 // doesn't set off yet: it can't move here, so deleting it proves nothing.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { appendFileSync, readdirSync, readFileSync, realpathSync } from "node:fs";
+import { appendFileSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import { buildIdleFixture, type IdleFixture, startHeartbeats } from "../scripts/idle-fixture.mjs";
@@ -32,10 +32,20 @@ interface Known {
   onlyWith?: RegExp;
 }
 
+/** The schedules keeper's old pace (SOVA_SCHEDULE_TICK_MS, default 30 s), shortened so a tick it keeps re-running at
+    idle (a paused schedule's past fire taken for a due time) shows many times a window. */
+const SCHEDULE_TICK_MS = 1000;
+
 /** The standing server's environment: the chat driver it names (hermetic-server's default is detached) decides
     whether the supervisor's poll is expected. */
-const STANDING_ENV: Record<string, string> = { SOVA_IDLE_TICK_SCALE: "0.03" };
+const STANDING_ENV: Record<string, string> = { SOVA_IDLE_TICK_SCALE: "0.03", SOVA_SCHEDULE_TICK_MS: String(SCHEDULE_TICK_MS) };
 const chatsDetached = (STANDING_ENV.SOVA_CHAT_DRIVER ?? "detached") === "detached";
+
+/** The Overseer's tick (server/overseer.ts TICK_MS, not scaled) and its kept stats of its own state. */
+const OVERSEER_TICK_MS = 20_000;
+const OVERSEER_STATS = /^fs\.sampledCallers\.statSync server\/stamp-memo\.ts:\d+ < server\/overseer-store\.ts:\d+ < server\/overseer\.ts:\d+/;
+/** A schedules step's stat of its store. */
+const SCHEDULE_STATS = /^fs\.sampledCallers\.statSync server\/schedules\.ts:\d+ < server\/schedules\.ts:\d+/;
 
 // prettier-ignore
 const KNOWN: Known[] = [
@@ -75,26 +85,30 @@ const KNOWN: Known[] = [
   ...(chatsDetached ? [{ match: /^timers\.chat supervisor watch$/, branch: "(kept: detached chat driver, no unit events; a9 covers systemd only)", why: "the 2 s /proc poll of detached chats, no child process" }] : []),
   { match: /^calls\.chat supervisor chat look( |$)/, branch: "(kept: the supervisor's looks at its chats, what the record stats are bounded by)", why: "counts every chat each pass looks at" },
   { match: /^fs\.sampledCallers\.statSync server\/project-services\/drivers\.ts:\d+ < .*server\/chat-runtime\/supervisor\.ts:/, branch: "(kept: a detached chat's record stamp, one stat a look)", why: "asserted below: at most 2 stats a look" },
-  // The homes' change log, polled at most once a second while something reads the homes' records (chat-homes/records.ts
-  // CHECK_MS), and the backstop's stat of every active home's chat/ folder every 5 minutes (BACKSTOP_MS, unscaled):
-  // seen with a client (the safety check's build reads seen, titles, signals). The backstop is the open question.
-  { match: /^fs\.sampledCallers\..*server\/chat-homes\//, branch: "feat/idle-session-list", why: "the homes' change-log poll (1 s) and the records backstop's stat of every active home (5 min)" },
-  // Kept, bounded: the Overseer's 20 s tick checks its settings and state by their stat (stamp-memo.ts), reading neither
-  // unless one changed: a stat or two per tick, whatever the chats.
-  { match: /^fs\.sampledCallers\.statSync server\/stamp-memo\.ts:\d+ < server\/overseer-store\.ts:\d+ < server\/overseer\.ts:\d+/, branch: "(kept: the Overseer's tick checks its own state's stat)", why: "a stat or two per 20 s tick" },
-  // Kept, bounded: the schedules keeper's 30 s tick checks its store's stat (schedules.ts readStore), reading and parsing
-  // it only when it changed.
-  { match: /^fs\.sampledCallers\.statSync server\/schedules\.ts:\d+ < server\/schedules\.ts:\d+/, branch: "(kept: the schedules tick checks its store's stat)", why: "one stat per 30 s tick" },
+  // Kept, bounded (asserted below): the homes' change log, polled at most once a second while something reads the homes'
+  // records (chat-homes/records.ts CHECK_MS) and at each list build (session-files.ts), and the backstop's stat of every
+  // active home every 5 minutes (BACKSTOP_MS, unscaled): seen with a client (the safety check's build reads seen,
+  // titles, signals).
+  { match: /^fs\.sampledCallers\..*server\/chat-homes\//, branch: "(kept: the homes' change-log poll and the backstop's stat of every active home)", why: "asserted below: a poll's calls a second and a list build, one backstop a window" },
+  // Kept, bounded (asserted below): the Overseer's 20 s tick checks its settings and state by their stat (stamp-memo.ts),
+  // reading neither unless one changed: a stat or two per tick, whatever the chats.
+  { match: OVERSEER_STATS, branch: "(kept: the Overseer's tick checks its own state's stat)", why: "asserted below: at most two stats per 20 s tick" },
+  // Kept, bounded (asserted below): a schedules keeper's tick, due only at a schedule's next fire or a limit's end (none
+  // at idle here: the fixture's one approved schedule is paused, its next fire long past), and a store step's stat of
+  // its store (schedules.ts readStore), reading and parsing it only when it changed.
+  { match: /^timers\.schedules tick$/, branch: "(kept: a schedules tick, at a due time only)", why: "asserted below: at most one a window" },
+  { match: SCHEDULE_STATS, branch: "(kept: a schedules tick checks its store's stat)", why: "asserted below: one stat per tick" },
   // Kept, bounded: the outreach sender watch (outreach/core.ts, every 60 s, unscaled, even with no sender configured)
   // reads its settings file to know which senders are in use. Asserted below: at most one read a minute (+1).
   { match: /^(reads\.outreach settings\.|fs\.sampledCallers\.\S+ server\/outreach\/settings\.ts:\d+ < server\/outreach\/settings\.ts:\d+ < server\/outreach\/targets\.ts:\d+ < server\/outreach\/core\.ts:\d+$)/, branch: "(kept: the outreach sender watch reads its settings once a minute)", why: "asserted below: at most one read a minute, plus one" },
+  // The tour sweep's owner roots (tours/ownership.ts → paths.ts extraSessionRoots → the org index's stat), sampled
+  // with the chain cut before server/tours/: the tours' own only in a window where a tour sweep pass ran. Ahead of the
+  // client-only entry below, which matches the org index's files too: listed after it, it never explained this chain.
+  { match: /^fs\.sampledCallers\.statSync server\/orgs\.ts:\d+ < server\/orgs\.ts:\d+ < server\/orgs\.ts:\d+ < server\/paths\.ts:\d+$/, branch: "(kept: §app.tours/storage periodic sweep, stats recorded owner files only)", why: "the sweep's owner roots, the chain cut before server/tours/", onlyWith: /^(timers\.tour owner sweep|calls\.tour sweep pass)$/ },
   // Kept with a client only (asserted in the no-client test below).
   { match: /^fs\.sampledCallers\..*(server\/sessions-index\.ts|server\/worker-sessions\.ts|server\/session-groups\.ts|server\/session-tags\.ts|server\/message-label|server\/decide-|server\/live\.ts|server\/project-folder\.ts|server\/project-sessions\.ts|server\/orgs\.ts|server\/projects\/contributions\.ts|server\/overseer\.ts|server\/owner-attention\.ts|server\/outreach\/log\.ts|server\/spec-drafts-state\.ts|server\/session-shares\.ts|server\/share\/session-live\.ts|server\/project-services\/(release|deploy)|server\/sova-chat-names\.ts|server\/session-titles\.ts|server\/archive-compress\/|server\/signals-store\.ts|server\/attention-signals\.ts|server\/seen\.ts|server\/session-archive|server\/drafts|server\/preview-kept|server\/public-links\.ts|server\/share\/ingress\.ts)/, branch: "(kept with a client: what the safety check's build and comparison read)", why: "rows' stats and reads, project rows' folders, the Overseer's digest at each comparison (orgs, owner, outreach, release and deploy items), tags, labels, decision secrets, live and home lookups; asserted below: none with no client" },
   { match: /^fs\.sampledCallers\..*(server\/worktrees\.ts|server\/merge-readiness\.ts|server\/merge-queue\/|server\/project-worktrees\.ts|pi-config\/extensions\/worktrees\/|server\/worktree-retire|server\/cleanup-switch\.ts|server\/project-root\.ts|server\/projects\/(setup-chat|runtime|chat-record)\.ts|server\/project-services\/(on-merge|observe)\.ts)/, branch: "(kept: readiness and worktree stamps, the queue's passes, the project tick)", why: "asserted below: each measured pass within its bound, and every sampled call in these files covered by them" },
   { match: /^fs\.sampledCallers\..*server\/tours\//, branch: "(kept: §app.tours/storage periodic sweep, stats recorded owner files only)", why: "the 60 s deleted-chat sweep's own reads: its state folders' times and each recorded owner file's stat; bounded per pass below" },
-  // The tour sweep's owner roots (tours/ownership.ts → paths.ts extraSessionRoots → the org index's stat), sampled
-  // with the chain cut before server/tours/: the tours' own only in a window where a tour sweep pass ran.
-  { match: /^fs\.sampledCallers\.statSync server\/orgs\.ts:\d+ < server\/orgs\.ts:\d+ < server\/orgs\.ts:\d+ < server\/paths\.ts:\d+$/, branch: "(kept: §app.tours/storage periodic sweep, stats recorded owner files only)", why: "the sweep's owner roots, the chain cut before server/tours/", onlyWith: /^(timers\.tour owner sweep|calls\.tour sweep pass)$/ },
   { match: /^calls\.tour sweep pass( |$)/, branch: "(kept: the tour sweep's pass count, what its file calls are bounded by)", why: "counts every pass, cheap or not" },
   // a5 (coding sessions: build-merged's 30 s re-read of each build, adopted builds' whole transcripts re-read for their
   // worktree) is fixed on its branch; an adopted build below (adoptedBuild) exercises it.
@@ -235,6 +249,7 @@ function judge(label: string, w: { counters: Record<string, number>; childTicks:
   const checks = (JOB_CHATS + 1) * (Math.ceil(WINDOW_MS / WAKE_TICK_MS) + 1);
   assert.ok((w.counters["reads.wake folders checked.count"] ?? 0) <= checks, `the wake keeper checks only the folders holding wakes (${label}): ${w.counters["reads.wake folders checked.count"]} > ${checks}`);
   console.log(`[idle-zero] ${label}: totals ${JSON.stringify(t)}\n  moved ${JSON.stringify(w.counters)}`);
+  judgeKeptPolls(label, w.counters); // before the keys: its counts are exact, a stray key's sample is chance
   assert.deepEqual(unexplained(w.counters), [], `new idle work (${label})`);
   if (t.spawns === 0) assert.equal(t.childTicks, 0, `children ran that the read-out didn't count (${label})`);
   judgeTourSweep(label, w.counters);
@@ -245,6 +260,32 @@ function judge(label: string, w: { counters: Record<string, number>; childTicks:
   judgeOrgIndexStats(label, w.counters);
   judgeProjectListReads(label, w.counters);
   judgeGitWork(label, w.counters, client);
+}
+
+/** How many sampled calls (FS_SAMPLE) a key family made in the window. */
+const sampledOf = (c: Record<string, number>, re: RegExp) => Object.entries(c).filter(([k]) => re.test(k)).reduce((n, [, v]) => n + v, 0);
+
+/** Chat homes in the fixture: the backstop stats each active one once. */
+let homes = 0;
+/** A change-log poll's file calls (the log's stat, open, read, close, a stat of each home a line names), with room. */
+const POLL_CALLS = 10;
+
+/** The kept polls, each within its period: the Overseer's tick (two stats a tick), the schedules keeper (no tick at idle
+    but one a store step in the window can cause, one stat a tick), and the homes' change log (a poll a second and one
+    a list build, plus one backstop of every home). Sampled one in FS_SAMPLE: one sample of slack each. A schedule's past
+    fire taken for a due time (a tick each SCHEDULE_TICK_MS), or a stat loop in any of them, fails here. */
+function judgeKeptPolls(label: string, c: Record<string, number>): void {
+  const overseer = sampledOf(c, OVERSEER_STATS) * FS_SAMPLE;
+  const overseerMost = 2 * firesIn(OVERSEER_TICK_MS) + FS_SAMPLE;
+  const ticks = c["timers.schedules tick"] ?? 0;
+  const scheduleStats = sampledOf(c, SCHEDULE_STATS) * FS_SAMPLE;
+  const homeCalls = sampledOf(c, /^fs\.sampledCallers\..*server\/chat-homes\//) * FS_SAMPLE;
+  const homesMost = POLL_CALLS * (firesIn(1000) + (c["list.builds"] ?? 0)) + homes + FS_SAMPLE;
+  console.log(`[idle-zero] ${label}: Overseer stats about ${overseer} (bound ${overseerMost}); ${ticks} schedules ticks, store stats about ${scheduleStats}; chat homes' calls about ${homeCalls} (bound ${homesMost})`);
+  assert.ok(overseer <= overseerMost, `the Overseer's stats of its state (${label}): about ${overseer}, bound ${overseerMost} a window`);
+  assert.ok(ticks <= 1, `schedules ticks with nothing due (${label}): ${ticks}, bound 1 a window`);
+  assert.ok(scheduleStats <= ticks + FS_SAMPLE, `the schedules store's stats (${label}): about ${scheduleStats} for ${ticks} ticks`);
+  assert.ok(homeCalls <= homesMost, `the chat homes' change-log polls and backstop (${label}): about ${homeCalls}, bound ${homesMost} a window`);
 }
 
 /** The org index's kept stat, bounded by exact counts: a Projects list read shares one read of its stamp
@@ -421,6 +462,10 @@ describe("an idle server does no work", { skip: process.platform !== "linux" && 
       env: { ...STANDING_ENV, SOVA_IDLE_TICK_SCALE: String(SCALE), BUN_OPTIONS: `--preload ${new URL("./idle-fs-preload.ts", import.meta.url).pathname}` },
       prepare: ({ agentDir, chatHomes, work }) => {
         fixture = buildIdleFixture({ agentDir, chatHomes, work, sessions: 300, jobs: 60, jobChats: JOB_CHATS, repos: 2, worktrees: 6, bigSessions: 3, bigBytes: 200_000 });
+        homes = readdirSync(chatHomes).length;
+        // An approved schedule that is paused (its playbook is gone), its next fire long past: no due time at idle.
+        mkdirSync(join(agentDir, "sova"), { recursive: true });
+        writeFileSync(join(agentDir, "sova", "schedules.json"), JSON.stringify({ version: 1, seq: 1, logins: {}, schedules: [{ id: "s1", root: fixture.repos[0], playbook: "gone-round", approved: { pin: "0000000000000000", at: 1 }, next: { at: 2, trigger: "every 30m" }, fires: [] }] }));
       },
     });
     const projects: string[] = [];

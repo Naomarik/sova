@@ -211,6 +211,32 @@ test("what is added goes among the agent dir's own extensions where its name sor
   assert.deepEqual(bare, [join(t, "pkg", "p.ts"), ENGINE]);
 });
 
+// pi lists the agent dir's folder in the disk's order: APFS gave subagents, then sandbox; tmpfs gives the newest first.
+test("the agent dir's own extensions load by name, whatever order the disk listed them in; one folder's entries keep theirs", () => {
+  const dir = join(t, "disk-order-agent");
+  const user = { source: "auto", scope: "user", origin: "top-level", baseDir: dir };
+  const pkg = { source: "npm", scope: "user", origin: "package" };
+  const list = [
+    { path: join(t, "pkg", "p.ts"), enabled: true, metadata: pkg },
+    { path: join(dir, "extensions", "zzz", "b.ts"), enabled: true, metadata: user },
+    { path: join(dir, "extensions", "zzz", "a.ts"), enabled: true, metadata: user },
+    { path: join(dir, "extensions", "nnn.ts"), enabled: true, metadata: user },
+    { path: join(dir, "extensions", "aaa.ts"), enabled: true, metadata: user },
+  ];
+  const env = { [TEST_OWN_EXTENSIONS_ENV]: "linked" };
+  const out = ownExtensions(list, { agentDir: dir }, null, { own: REPO, env, log: () => {} }).map((r) => r.path);
+  assert.deepEqual(out, [
+    join(t, "pkg", "p.ts"),
+    join(dir, "extensions", "aaa.ts"),
+    ENGINE,
+    join(dir, "extensions", "nnn.ts"),
+    join(dir, "extensions", "zzz", "b.ts"),
+    join(dir, "extensions", "zzz", "a.ts"),
+  ]);
+  const again = ownExtensions([list[0]!, list[4]!, list[3]!, list[1]!, list[2]!], { agentDir: dir }, null, { own: REPO, env, log: () => {} }).map((r) => r.path);
+  assert.deepEqual(again, out, "listed in another order, loaded in the same");
+});
+
 test("a project's own extension of a shipped name keeps Sova's from being added beside it", () => {
   const dir = join(t, "proj-agent");
   const proj = { source: "auto", scope: "project", origin: "top-level" };

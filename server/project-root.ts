@@ -1,6 +1,7 @@
 import { execFile } from "node:child_process";
+import { statSync } from "node:fs";
 import { realpath, stat } from "node:fs/promises";
-import { basename, dirname, isAbsolute, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { defaultRemoteOf, type RemoteCwd } from "./files";
 
 /**
@@ -19,11 +20,38 @@ export type ProjectOf =
 export interface ProjectDeps {
   /** The remote reading of a cwd (default: server/files.ts's, lexical). */
   remoteOf?: (path: string) => RemoteCwd | null;
+  /** The clock (tests). */
+  now?: () => number;
 }
+
+/** Answers found by asking Git (idle read-out and tests): a kept answer whose stamp stands asks nothing. */
+export const projectRootWork = { finds: 0 };
 
 const TTL_MS = 5_000;
 const GIT_TIMEOUT_MS = 5_000;
-const cache = new Map<string, { at: number; value: Promise<ProjectOf> }>();
+const cache = new Map<string, { at: number; stamp: string; value: Promise<ProjectOf> }>();
+
+/** What a folder's answer rests on, read without Git: the folder and each folder above it (which exist, by identity) and
+    each one's `.git` entry (a directory by identity; a file, which names a linked worktree's git dir, by its change
+    stamp). A repository made, removed or moved anywhere on the way up changes it. */
+function lookStamp(path: string): string {
+  const parts: string[] = [];
+  const of = (p: string, file: boolean): string => {
+    try {
+      const st = statSync(p, { bigint: true });
+      return st.isDirectory() ? `d${st.dev}:${st.ino}` : file ? `f${st.dev}:${st.ino}:${st.size}:${st.mtimeNs}:${st.ctimeNs}` : `x${st.ino}`;
+    } catch {
+      return "-";
+    }
+  };
+  for (let dir = path; ; ) {
+    parts.push(of(dir, false), of(join(dir, ".git"), true));
+    const up = dirname(dir);
+    if (up === dir) break;
+    dir = up;
+  }
+  return parts.join("|");
+}
 
 /** Tests only. */
 export function clearProjectCache(): void {
@@ -41,6 +69,7 @@ function git(args: string[], cwd: string): Promise<{ code: number; stdout: strin
 const canonical = (p: string) => realpath(p).catch(() => resolve(p));
 
 async function find(path: string): Promise<ProjectOf> {
+  projectRootWork.finds++;
   try {
     if (!(await stat(path)).isDirectory()) return { state: "missing", message: `${path} is not a folder` };
   } catch (err) {
@@ -60,7 +89,8 @@ async function find(path: string): Promise<ProjectOf> {
   return { state: "ok", root, name: basename(root) || root, git: true };
 }
 
-/** The project of `rawCwd`, cached briefly per cwd. */
+/** The project of `rawCwd`, kept per cwd: reused for TTL_MS as is, then while its folders' stamps stand (lookStamp,
+    stats only), so a folder that stays put asks Git once (idle CPU a8). */
 export function projectOf(rawCwd: string | undefined | null, deps: ProjectDeps = {}): Promise<ProjectOf> {
   if (rawCwd === undefined || rawCwd === null || rawCwd === "") return Promise.resolve({ state: "none" });
   if (!isAbsolute(rawCwd)) return Promise.resolve({ state: "missing", message: "cwd must be an absolute path" });
@@ -68,10 +98,19 @@ export function projectOf(rawCwd: string | undefined | null, deps: ProjectDeps =
   const remote = (deps.remoteOf ?? defaultRemoteOf)(path);
   if (remote) return Promise.resolve({ state: "remote", message: `This session's files live on ${remote.target}. Project profiles and playbooks are read from local folders only` });
   const hit = cache.get(path);
-  const now = Date.now();
+  const now = (deps.now ?? Date.now)();
   if (hit && now - hit.at < TTL_MS) return hit.value;
+  // Taken before Git is asked: a move during the read is read again next time.
+  const stamp = lookStamp(path);
+  if (hit && hit.stamp === stamp) {
+    hit.at = now;
+    return hit.value;
+  }
   const value = find(path);
-  cache.set(path, { at: now, value });
+  const entry = { at: now, stamp, value };
+  cache.set(path, entry);
+  value.catch(() => cache.get(path) === entry && cache.delete(path));
+  if (cache.size > 5000) cache.delete(cache.keys().next().value!);
   return value;
 }
 

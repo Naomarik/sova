@@ -303,6 +303,8 @@ export class DocSync {
   private watchers: FSWatcher[] = [];
   private themesWatcher: FSWatcher | null = null;
   private settles: NodeJS.Timeout[] = [];
+  /** The themes folder's current appearance has had its settle scans (see watchThemes). */
+  private themesSettled = false;
   private debounce: NodeJS.Timeout | undefined;
   private syncTimer: NodeJS.Timeout | undefined;
   private started = false;
@@ -383,14 +385,24 @@ export class DocSync {
   private watchThemes(): void {
     if (!this.started || this.themesWatcher) return;
     this.themesWatcher = this.watchDir(this.themesDir, (f) => f.endsWith(".json"));
-    if (!this.themesWatcher) return;
+    if (!this.themesWatcher) {
+      this.themesSettled = false; // no folder (yet): its next appearance settles again
+      return;
+    }
     this.themesWatcher.on("close", () => (this.themesWatcher = null));
-    this.settle();
+    // Once per appearance of the folder: a watch that keeps closing (and is made again at each scan)
+    // never schedules more scans of its own.
+    if (!this.themesSettled) {
+      this.themesSettled = true;
+      this.settle();
+    }
   }
 
   /** A new watch isn't live at once (on macOS, FSEvents misses changes in its first moments): a
-      document saved or deleted meanwhile is found by a scan once it is. */
+      document saved or deleted meanwhile is found by a scan once it is. Two scans at most are
+      pending: a later call replaces the earlier ones. */
   private settle(): void {
+    for (const t of this.settles.splice(0)) clearTimeout(t);
     for (const ms of SETTLE_CHECKS_MS) {
       const t = setTimeout(() => this.scheduleObserve(), ms);
       t.unref?.();
@@ -402,6 +414,7 @@ export class DocSync {
     this.started = false;
     this.themesWatcher?.close();
     this.themesWatcher = null;
+    this.themesSettled = false;
     for (const t of this.settles.splice(0)) clearTimeout(t);
     for (const w of this.watchers.splice(0)) w.close();
     clearTimeout(this.debounce);

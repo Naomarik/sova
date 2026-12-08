@@ -1308,8 +1308,13 @@ Ollama Cloud's monthly credit display reads authoritative included balance, allo
     (the reading is the newer fact: the host only records a limit once a spawn has run into it). A
     window whose reset has passed counts for neither the head chip nor the standing: it describes a
     window that is gone. For a login on this device the standing is this device's own, the same
-    Settings → Accounts → Claude shows; **Sign in again** is followed by a **Sign In Again** button
-    that opens that tab, where the login is signed in again or cleared.
+    Settings → Accounts → Claude shows, and a **Sign in again** chip's hover gives the reason the
+    sign-in failed when one was recorded. A **Sign in again** chip (a signed-in login, or Claude
+    Code's own, whose standing says sign in again; never **Not signed in**) is followed by an
+    **Open Settings** button (tooltip "Opens Settings → Accounts → Claude.") that opens that tab.
+    The button signs nothing in itself: the tab offers **Sign In Again** and **Clear** for a login
+    of the pool (mesh on), and only **Clear** with the mesh off and for Claude Code's own login
+    (§app.claude-logins/accounts-tab).
 - **Scoped and active windows (any provider).**
   - A window with a `scope` is labeled `{window} {scope}`, e.g. "7-day Fable", the same form as
     "7-day Opus". It stays in source order, so Claude reads 5-hour, 7-day, 7-day Fable.

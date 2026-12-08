@@ -2,7 +2,7 @@
   "§app.claude-logins/accounts-tab": {
     "kind": "behavior",
     "authority": "accepted",
-    "evidence": "reviewed",
+    "evidence": "verified",
     "code": [
       "src/components/AccountsSettings.tsx",
       "src/components/SettingsDialog.tsx",
@@ -27,16 +27,17 @@
       "src/components/ProviderKeys.tsx",
       "pi-config/extensions/subagents/builtin-profiles.ts",
       "server/claude-pool/agent.ts",
-      "server/claude-pool/agent.test.ts"
+      "server/claude-pool/agent.test.ts",
+      "server/claude-pool/doc.ts"
     ],
     "requires": [
       "§app.claude-logins/add-remove",
       "§app.claude-logins/device-order"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-11-24T13:41Z",
-      "source": "pi-session:85046b90-411b-4ac3-8415-281a9614ae6e#6e0b0870"
+      "by": "user",
+      "at": "2026-12-08T03:54Z",
+      "source": "pi-session:922ec1cd-d402-4228-afba-7a88c582c064#3af1c479"
     }
   },
   "§app.claude-logins/active-login": {
@@ -85,7 +86,12 @@
       "scripts/fake-claude.mjs",
       "server/claude-pool/agent.ts",
       "server/app.ts"
-    ]
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-08T03:54Z",
+      "source": "pi-session:922ec1cd-d402-4228-afba-7a88c582c064#3af1c479"
+    }
   },
   "§app.claude-logins/borrow-return": {
     "kind": "behavior",

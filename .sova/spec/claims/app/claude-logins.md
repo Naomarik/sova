@@ -96,7 +96,13 @@ Settings → Accounts → **Add login** starts `claude auth login --claudeai` fo
 directory, with no terminal: its standard input is a pipe, `BROWSER` does nothing, and the
 variables that would override a login (`ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`,
 `CLAUDE_CODE_OAUTH_TOKEN`) are removed. The dialog shows the authorize URL Claude Code prints
-(to open in any browser, on any device) and a field for the code the page shows afterwards. The
+(to open in any browser, on any device) and a field for the code the page shows afterwards. The URL
+is found whether Claude Code prints it on the same line as "visit:", on the next line, or as a
+terminal hyperlink: terminal escape codes (hyperlinks, colours) are removed before the URL is
+read, so how Sova's server was started (from a terminal that supports links, or not) never
+matters, and the process also runs with `FORCE_HYPERLINK=0`, which asks for the plain form (a
+Claude settings `hyperlinks` value outranks it); a URL is taken only once its line has ended,
+never half-received. The
 code is written to the process as one line; a code Claude Code refuses as malformed ("Invalid
 code") keeps the flow waiting for another. Once Claude Code exits successfully and the directory
 holds `.credentials.json`, the login is added to the registry, assigned to this host,
@@ -490,10 +496,14 @@ waiting for its Claude processes to finish", "Returning after the current turn",
 chip, and the controls: a pin select (**No pin** / **Pin to** each device), **Return** (a held login
 not already leaving), **Sign In Again** (stuck, or needing sign-in), Up / Down inside its account
 (with more than one login), **Use**, **Clear** and **Remove** (which says it leaves the pool on
-every device). A login this device holds shows this device's own standing, the one its spawns obey
-and the Usage page shows (a sign-in mark here lasts until its credentials change or it is cleared,
-§app.claude-logins/failover), so **Sign In Again** and **Clear** are offered whenever it needs
-sign-in here; every other login shows the pool's standing. Under it,
+every device). A login this device holds shows this device's own standing when it has one, the one
+its spawns obey and the Usage page shows (a sign-in mark here lasts until its credentials change or
+it is cleared, §app.claude-logins/failover), so **Sign In Again** and **Clear** are offered whenever
+it needs sign-in here; when this device records it ready, it still shows a limit the pool knows for
+another login of the same Claude account (they share one quota), so it never reads **Ready** while
+the Usage page says **Limited**. Every other login shows the pool's standing. A **Sign in again**
+chip's hover gives the reason the sign-in failed when one was recorded, as in the mesh-off list.
+Under it,
 **This device's own login** lists `default` with its standing and **Use**. **Add a login** says the
 new login starts on this device and joins the pool. The Mesh page names, on each host's line, the
 login it holds ("Claude: {email}", "+N" for more) or "No Claude login", as a link that opens this

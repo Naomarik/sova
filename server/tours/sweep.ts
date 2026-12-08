@@ -8,6 +8,7 @@ import { TourShares } from "./shares";
 import { TourJobStore } from "./job";
 import { tourSessionDeletionStatus } from "./deleted";
 import { captureTourOwnerRoots, knownTourOwnerSessions, knownTourOwnerState, readKnownTourOwner, rememberTourOwner, scanTourOwnerFiles, tourOwnerHeader, tourOwnerIndexesKnown, type TourOwnerRoot } from "./ownership";
+import { noteTimerWork } from "../idle-readout";
 
 export type TourOwnerState = "present" | "missing" | "unknown";
 export interface TourSweepResult { checked: number; removed: number; unknown: number; failed: number }
@@ -139,6 +140,7 @@ export function startTourSweep(options: TourSweepOptions = {}): TourSweepControl
   const run = (): Promise<TourSweepResult> => {
     if (inFlight) return inFlight;
     if (stopped) return Promise.resolve({ checked: 0, removed: 0, unknown: 0, failed: 0 });
+    noteTimerWork("tour owner sweep");
     const work = sweepMissingTourOwners(once).then(result => { if (!result.failed && !result.unknown) warned = false; return result; })
       .finally(() => { if (inFlight === work) inFlight = undefined; });
     inFlight = work; return work;

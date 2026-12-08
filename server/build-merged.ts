@@ -1,5 +1,6 @@
 import { withWorktreePath, type StatechartBuildRow } from "./build-loadout";
 import { readWorktree, type WorktreeRecord } from "./project-worktrees";
+import { noteTimerWork } from "./idle-readout";
 
 /**
  * Whether a project's coding session (a build) is merged, for the session list's `org.finished`
@@ -25,6 +26,7 @@ export function buildMerged(row: StatechartBuildRow, root: string | null, now = 
   const had = known.get(row.sessionId);
   if (root && (!had || now - had.at >= BUILD_TTL_MS) && !reading.has(row.sessionId)) {
     reading.add(row.sessionId);
+    noteTimerWork("build merged read");
     void withWorktreePath(row, root)
       .then((r) => (r ? reader(r, root) : Promise.reject(new Error("no worktree"))))
       .then(

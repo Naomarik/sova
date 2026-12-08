@@ -4,7 +4,7 @@
 // - list: session list builds (`builds`), listings handed out (`listed`), listings answered by a kept
 //   list (`kept`), rows kept or built again, and each build that kept no row by its cause (`misses`:
 //   first, afresh, unwatched, stores, outside, parents, workers, age); the tracked build's counts
-//   (`tracked`); the live-record folder's listings (`liveListings`).
+//   (`tracked`); the live-record folder's listings (`liveListings`) and its catch-ups with a write (`liveCatchUps`).
 // - changes: the list-generation bumps by kind, and where each bump that keeps no row came from
 //   (`storeCallers`: "<kind> <source file>:<line>").
 // - feed: the session feed's re-diffs, checks of a seeded base, and listeners.
@@ -14,7 +14,7 @@
 // - timers: per named periodic pass, how many times it did work.
 import { idleCounters, type IdleCounters } from "./idle-readout";
 import { bumps, storeBumpCallers } from "./list-generation";
-import { liveListings } from "./live";
+import { liveCatchUps, liveListings } from "./live";
 import { sessionFeed } from "./session-feed";
 import { keptStats, listStats, trackedStats } from "./sessions-index";
 
@@ -33,6 +33,8 @@ export interface IdleReadout extends IdleCounters {
     misses: Record<string, number>;
     tracked: { builds: number; full: number; statSweeps: number; joined: number };
     liveListings: number;
+    /** Listings a reader in the same turn as a write made before its event (live.ts): bounded by the writes. */
+    liveCatchUps: number;
   };
   changes: { sessionsChanged: number; listInputsMoved: number; sessionFileWritten: number; sessionRowChanged: number; storeCallers: Record<string, number> };
   feed: { diffs: number; checks: number; listeners: number } | null;
@@ -56,6 +58,7 @@ export function idleReadout(): IdleReadout {
       misses: Object.fromEntries(Object.entries(keptStats.misses).sort(([a], [b]) => a.localeCompare(b))),
       tracked: { builds: trackedStats.builds, full: trackedStats.full, statSweeps: trackedStats.statSweeps, joined: trackedStats.joined },
       liveListings,
+      liveCatchUps,
     },
     changes: { ...bumps, storeCallers: Object.fromEntries([...storeBumpCallers()].sort(([a], [b]) => a.localeCompare(b))) },
     feed: feed ? { diffs: feed.diffs, checks: feed.checks, listeners: feed.size } : null,

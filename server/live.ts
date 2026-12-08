@@ -127,8 +127,14 @@ const named = { names: new Set<string>(), whole: false };
 /** File times are coarse (a clock tick of a few ms): a record a listing finds younger than this is read again, alone,
     by the next call. */
 const SETTLE_MS = 50;
-/** How many times the folder was listed, names only or in full (tests and measurement). */
+/** How many times the folder was listed, names only or in full (tests and measurement): the periodic names check and
+    the listings no event could spare (the first, a watch lost or replaced, an event with no name). */
 export let liveListings = 0;
+/** Full listings made because a reader came in the same turn as a write, before its event (and the one after it, when
+    that found the folder too young to keep): at most one or two per write a reader races, so bounded by the writes. */
+export let liveCatchUps = 0;
+/** The last listing's view wasn't kept for the folder's young stamp. */
+let youngDrop = false;
 
 /** Tests: the view as old as VIEW_MAX_AGE_MS, without waiting it out. */
 export function ageLiveViewForTest(): void {
@@ -212,23 +218,29 @@ function liveView(): RawLiveRecord[] {
       view = { ...view, dirStamp, at };
       return view.records;
     }
-    // The folder moved and no event has named what yet (the same tick as the write): listed, as before.
+    // The folder moved and no event has named what yet (a write in this very turn, its event due at the next): listed
+    // now, so a reader sees the write in its own turn. A catch-up with that write, not the folder's periodic listing.
+    return list(dir.ino, dirStamp, changedMs, now, true);
   }
-  return list(dir.ino, dirStamp, changedMs, now);
+  // No view because the last catch-up found the folder too young to keep: this listing is that catch-up's second half.
+  return list(dir.ino, dirStamp, changedMs, now, !view && youngDrop && watcher !== null);
 }
 
 /** A full listing (every record stat'ed, read again when its stamp moved), kept as the view when a watch was armed
     before it: an event after it names what changed. */
-function list(ino: bigint, dirStamp: string, dirChangedMs: number, now: number): RawLiveRecord[] {
+function list(ino: bigint, dirStamp: string, dirChangedMs: number, now: number, catchUp = false): RawLiveRecord[] {
   ensureWatch(ino);
   named.names.clear();
   named.whole = false;
   const young: string[] = [];
+  if (catchUp) liveCatchUps++;
+  else liveListings++;
   const records = listLive(young);
   for (const name of young) named.names.add(name);
   // A listing made while the folder's own stamp is younger than SETTLE_MS isn't kept: a record added or removed in
   // the same clock tick would leave that stamp as it is, and its event may not have reached this process yet.
   view = watcher && records && now - dirChangedMs >= SETTLE_MS ? { dirStamp, ino, at: now, records } : null;
+  youngDrop = view === null && watcher !== null && records !== null;
   return records ?? [];
 }
 
@@ -306,7 +318,6 @@ function readRecord(name: string, path: string, stamp: string | null): void {
 
 /** Every parseable record in the folder, dead pids included; null when it can't be listed. */
 function listLive(young: string[]): RawLiveRecord[] | null {
-  liveListings++;
   const out: RawLiveRecord[] = [];
   let names: string[];
   try {

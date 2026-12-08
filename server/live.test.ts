@@ -297,3 +297,26 @@ test("an aged view compares the folder's names only: the records it holds are no
   await settle();
   assert.equal(readLive().get(a), undefined);
 });
+
+test("a read in a write's own turn catches up with it: counted as a catch-up (at most two), never as the folder's listing", async () => {
+  const live = await import("./live");
+  const f = join(agentDir, "sessions", "catch.jsonl");
+  const beat = (status: string) => {
+    writeFileSync(join(liveDir, ".p23-c.json.tmp"), record(f, status));
+    renameSync(join(liveDir, ".p23-c.json.tmp"), join(liveDir, "p23-c.json"));
+  };
+  beat("idle");
+  await settle();
+  readLive();
+  const l0 = live.liveListings;
+  const c0 = live.liveCatchUps;
+  beat("busy");
+  assert.equal(readLive().get(f)?.status, "busy", "seen in the write's own turn");
+  await settle();
+  assert.equal(readLive().get(f)?.status, "busy");
+  assert.equal(live.liveListings, l0, "not the folder's listing");
+  const n = live.liveCatchUps - c0;
+  assert.ok(n >= 1 && n <= 2, `one catch-up, or two when the folder was too young to keep (${n})`);
+  rmSync(join(liveDir, "p23-c.json"));
+  await settle();
+});

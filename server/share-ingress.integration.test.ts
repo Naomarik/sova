@@ -311,6 +311,7 @@ test("startIngress: not routed binds nothing; routed never binds loopback or a w
   setting = { version: 1, route: "off" };
   await ingress.startIngress();
   assert.equal(ingress.ingressInfo(), null);
+  assert.equal(ingress.ingressRecheckArmed(), false, "not routed: no peers poll");
   ingress.stopIngress();
   const prev = process.env.SOVA_PEER_HOST;
   setting = VIA;
@@ -319,6 +320,7 @@ test("startIngress: not routed binds nothing; routed never binds loopback or a w
   console.warn = () => {};
   try {
     await ingress.startIngress();
+    assert.equal(ingress.ingressRecheckArmed(), true, "routed: the peers poll runs");
     const info = ingress.ingressInfo();
     for (const a of info?.addresses ?? []) assert.ok(!/^(127\.|::1$|0\.0\.0\.0$|::$)/.test(a), `bound ${a}`);
   } finally {

@@ -219,6 +219,21 @@ let lastGateway: string | null = null;
 let unsubscribe: (() => void) | null = null;
 let watch: NodeJS.Timeout | null = null;
 
+/** peers.json has no change event here: while this host is routed through a gateway, a removed gateway or a newly
+    paired one is noticed by this poll, and the gate itself refuses a removed gateway's next request at once. Not
+    routed, there is nothing to bind or re-judge: no poll (a route set in Settings applies through its change event). */
+function armRecheck(routed: boolean): void {
+  if (routed && !watch && unsubscribe) {
+    watch = setInterval(() => apply(), RECHECK_MS);
+    watch.unref();
+  } else if (!routed && watch) {
+    clearInterval(watch);
+    watch = null;
+  }
+}
+/** Whether the 2 s recheck is armed (tests). */
+export const ingressRecheckArmed = (): boolean => watch !== null;
+
 function routedPort(file: PublicLinksFile | null): number | null {
   const route = file?.route;
   return typeof route === "object" && route !== null ? (file!.ingressPort ?? SHARE_PORT_DEFAULT) : null;
@@ -227,6 +242,7 @@ function routedPort(file: PublicLinksFile | null): number | null {
 /** Bind, rebind, re-judge or unbind to match the setting and peers.json now. */
 function apply(file: PublicLinksFile | null = routeSetting()): void {
   const port = routedPort(file);
+  armRecheck(port !== null);
   const gateway = port !== null ? (viaGatewayPeer()?.nodeId ?? null) : null;
   if (gateway !== lastGateway) {
     lastGateway = gateway;
@@ -256,10 +272,6 @@ export async function startIngress(): Promise<void> {
     registryRouteChanged();
   });
   lastGateway = null;
-  // peers.json has no change event here: a removed gateway or a newly paired one is noticed by
-  // this poll (one stat), and the gate itself refuses a removed gateway's next request at once.
-  watch = setInterval(() => apply(), RECHECK_MS);
-  watch.unref();
   startRegistryPush();
   apply();
 }

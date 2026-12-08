@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
+import { appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, unlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { tourEditionAssetsFixture, tourEditionFixture } from "../../shared/tour-fixtures";
@@ -454,10 +454,13 @@ test("a pass keeps its state folders' readings only while each folder holds stil
     const f = setup(); try {
       setExtraSessionRoots(() => [f.sessions]);
       f.header("kept"); assert.equal(await rememberTourOwner("kept", join(f.sessions, "fixture_kept.jsonl"), { root: f.state, sessionRoots: f.options.sessionRoots }), true);
-      for (const name of ["tours", "tour-jobs", "tour-deleted"]) mkdirSync(join(f.state, name), { recursive: true });
+      const folders = ["tours", "tour-jobs", "tour-deleted", "tour-owners"].map(name => join(f.state, name));
+      for (const path of folders) mkdirSync(path, { recursive: true });
+      // Every folder last changed well before: a change now moves its time even on a coarse clock. The pass's
+      // clock runs 3 s ahead, so each folder has held still for 2 s (its change time can't be set back).
+      const past = new Date(Date.now() - 60_000); for (const path of folders) utimesSync(path, past, past);
       const removed: string[] = [];
-      const pass = () => sweepMissingTourOwners({ root: f.state, scans: { settled: new Map() }, warning: () => {}, orphaned: () => {}, cleanup: async id => { removed.push(id); await f.cleanup(id); } });
-      await new Promise(r => setTimeout(r, 2100)); // Every folder still for 2 s: this pass's readings are kept.
+      const pass = () => sweepMissingTourOwners({ root: f.state, now: () => Date.now() + 3000, scans: { settled: new Map() }, warning: () => {}, orphaned: () => {}, cleanup: async id => { removed.push(id); await f.cleanup(id); } });
       assert.deepEqual(await pass(), { checked: 1, removed: 0, unknown: 0, failed: 0 }, `${c.name}: the kept pass`);
       await c.change(f);
       c.sees(await pass(), removed);

@@ -4,6 +4,7 @@ import { stateRoot } from "../state-root";
 import { idOf } from "../sessions-index";
 import { containedPath } from "./assets";
 import { extraSessionRoots } from "../paths";
+import { StampMemo } from "./stamp-memo";
 import { isTourSession } from "./store";
 import { TourShares } from "./shares";
 import { TourJobStore } from "./job";
@@ -43,8 +44,8 @@ export interface TourAbsenceLedger { seen: Map<string, { at: number; roots: stri
 /** Per chat: the cheap reading (owner record, recorded file, and which non-home folders are visible) a full scan ran under, and what it settled. A
     scan that proved absence is never kept: absence is always confirmed by a fresh one. */
 export interface TourScanLedger { settled: Map<string, { reading: string; state: TourOwnerState }> }
-/** Counts for the idle read-out: passes run, full scans of every transcript, headers read by them. */
-const tourSweepCounts = { passes: 0, fullScans: 0, headersRead: 0 };
+/** Full scans of every transcript: how startTourSweep tells a pass that did work, and what tests count. */
+const tourSweepCounts = { fullScans: 0 };
 export const tourSweepCounters = (): Readonly<typeof tourSweepCounts> => ({ ...tourSweepCounts });
 const warning = () => console.error("[tours] Deleted-chat cleanup is still pending; it will be retried.");
 const removedAbsent = () => console.warn("[tours] Removed the recorded tours of a chat that is no longer in Sova's session folders.");
@@ -53,27 +54,26 @@ const orphaned = () => console.warn("[tours] Kept the tours of a chat Sova can n
     write in these folders adds, renames or removes a file, which moves the folder's times), and only once the
     folder has been still for 2 s, so a change in the same clock tick as a reading can't hide behind it. */
 type FolderReading = { stamp: string; still: boolean } | "missing" | "unsafe";
-function readFolder(path: string): FolderReading {
+function readFolder(path: string, now: () => number): FolderReading {
   let stat: Stats;
   try { stat = lstatSync(path); } catch (error) { return (error as NodeJS.ErrnoException).code === "ENOENT" ? "missing" : "unsafe"; }
   if (!stat.isDirectory()) return "unsafe"; // lstat: a link is never a directory
-  return { stamp: `${stat.dev}:${stat.ino}:${stat.mtimeMs}:${stat.ctimeMs}`, still: Date.now() - Math.max(stat.mtimeMs, stat.ctimeMs) > 2000 };
+  return { stamp: `${stat.dev}:${stat.ino}:${stat.mtimeMs}:${stat.ctimeMs}`, still: now() - Math.max(stat.mtimeMs, stat.ctimeMs) > 2000 };
 }
-const folderMemo = new Map<string, { stamp: string; value: unknown }>();
+const folderMemo = new StampMemo<unknown>(64);
 function byFolder<T>(path: string, reading: { stamp: string; still: boolean }, read: () => T): T {
-  const kept = folderMemo.get(path);
-  if (kept && reading.still && kept.stamp === reading.stamp) return kept.value as T;
+  const kept = reading.still ? folderMemo.get(path, reading.stamp) : undefined;
+  if (kept) return kept.value as T;
   const value = read();
-  folderMemo.delete(path);
-  if (reading.still) { folderMemo.set(path, { stamp: reading.stamp, value }); if (folderMemo.size > 64) folderMemo.delete(folderMemo.keys().next().value!); }
+  folderMemo.set(path, reading.stamp, value, reading.still);
   return value;
 }
 interface KnownOwners { owners: ReadonlyMap<string, KnownTourOwner>; complete: boolean }
-async function candidates(root: string): Promise<{ sessions: string[]; failed: boolean; known: KnownOwners }> {
+async function candidates(root: string, now: () => number): Promise<{ sessions: string[]; failed: boolean; known: KnownOwners }> {
   const sessions = new Set<string>(); let failed = false, rootChecked: boolean | undefined;
   const rootSafe = () => rootChecked ??= (() => { try { return !lstatSync(root).isSymbolicLink(); } catch { return false; } })();
   const folder = <T>(name: string, read: (path: string) => T): T | undefined => {
-    const path = join(root, name), reading = readFolder(path);
+    const path = join(root, name), reading = readFolder(path, now);
     if (reading === "missing") return undefined;
     if (reading === "unsafe" || !rootSafe()) throw new Error("Unsafe tour state folder.");
     return byFolder(path, reading, () => read(path));
@@ -82,7 +82,7 @@ async function candidates(root: string): Promise<{ sessions: string[]; failed: b
     try { for (const id of folder(name, path => readdirSync(path, { withFileTypes: true }).filter(entry => entry.isDirectory() && isTourSession(entry.name)).map(entry => entry.name)) ?? []) sessions.add(id); }
     catch { failed = true; }
   }
-  try { for (const id of folder("tour-jobs", path => new TourJobStore(path, false).list().map(job => job.sessionId)) ?? []) sessions.add(id); }
+  try { for (const id of folder("tour-jobs", path => new TourJobStore(path, { prepare: false }).list().map(job => job.sessionId)) ?? []) sessions.add(id); }
   catch { failed = true; }
   try { for (const session of new TourShares(root).sessions()) sessions.add(session); } catch { failed = true; }
   let known: ReturnType<typeof knownTourOwnerSessions>;
@@ -93,21 +93,16 @@ async function candidates(root: string): Promise<{ sessions: string[]; failed: b
 }
 /** The pass's deletion markers: the marker folder is checked once, each chat's marker read once while the folder
     holds still. The cleanup itself always reads its chat's marker afresh. */
-const deletionMemo = new Map<string, { stamp: string; statuses: Map<string, TourSessionDeletionStatus> }>();
-function deletionStatuses(root: string): (id: string) => TourSessionDeletionStatus {
+const deletionMemo = new StampMemo<Map<string, TourSessionDeletionStatus>>(64);
+function deletionStatuses(root: string, now: () => number): (id: string) => TourSessionDeletionStatus {
   const path = join(root, "tour-deleted");
   let reading: FolderReading;
-  try { containedPath(root, path, true); reading = readFolder(path); } catch { reading = "unsafe"; }
+  try { containedPath(root, path, true); reading = readFolder(path, now); } catch { reading = "unsafe"; }
   if (reading === "missing") return () => "not-deleted";
   if (reading === "unsafe") return id => tourSessionDeletionStatus(root, id);
-  let kept = deletionMemo.get(path);
-  if (!kept || kept.stamp !== reading.stamp || !reading.still) {
-    kept = { stamp: reading.stamp, statuses: new Map() };
-    deletionMemo.delete(path);
-    if (reading.still) { deletionMemo.set(path, kept); if (deletionMemo.size > 64) deletionMemo.delete(deletionMemo.keys().next().value!); }
-  }
-  const statuses = kept.statuses;
-  return id => { let status = statuses.get(id); if (!status) { status = tourSessionDeletionStatus(root, id); statuses.set(id, status); } return status; };
+  let statuses = reading.still ? deletionMemo.get(path, reading.stamp)?.value : undefined;
+  if (!statuses) { statuses = new Map(); deletionMemo.set(path, reading.stamp, statuses, reading.still); }
+  return id => { let status = statuses!.get(id); if (!status) { status = tourSessionDeletionStatus(root, id); statuses!.set(id, status); } return status; };
 }
 /** A pass's view of the visible session roots. The full list (every chat home's folder among them) is built
     only when the pass needs it, a full scan or an absence, then kept for the rest of the pass; the cheap
@@ -148,7 +143,6 @@ async function ownerStatesIn(sessions: readonly string[], view: TourRootsView, r
   let headersComplete = true;
   for (const file of scan.files) {
     const header = await tourOwnerHeader(file), named = idOf(file);
-    tourSweepCounts.headersRead++;
     if (!header?.id) { headersComplete = false; if (wanted.has(named)) found.set(named, "unknown"); continue; }
     if (wanted.has(header.id)) { found.set(header.id, "present"); await rememberTourOwner(header.id, file, { root, sessionRoots: roots }); }
     else if (wanted.has(named) && found.get(named) !== "present") found.set(named, "unknown");
@@ -167,31 +161,30 @@ async function ownerStatesIn(sessions: readonly string[], view: TourRootsView, r
 /** Filesystem-only recovery. Never equates an unreadable listing or a filtered-out husk with absence. */
 export async function sweepMissingTourOwners(options: TourSweepOptions = {}): Promise<TourSweepResult> {
   const root = options.root ?? stateRoot(), result: TourSweepResult = { checked: 0, removed: 0, unknown: 0, failed: 0 };
-  const warn = options.warning ?? warning;
+  const warn = options.warning ?? warning, now = options.now ?? Date.now;
   let sessions: readonly string[], owners: ReadonlyMap<string, TourOwnerState> = new Map(), known: KnownOwners | undefined;
   let view: TourRootsView;
   // Supplied roots (or a supplied owner check) get one listed snapshot up front, as before; the server's own
   // sweep lists every chat home only when a pass needs the full list.
   try { view = options.sessionRoots || options.owners ? listedView(captureTourOwnerRoots(options.sessionRoots)) : currentView(); } catch { result.failed++; warn(); return result; }
   try {
-    const collected = options.candidates ? { sessions: await options.candidates(), failed: false, known: undefined } : await candidates(root);
+    const collected = options.candidates ? { sessions: await options.candidates(), failed: false, known: undefined } : await candidates(root, now);
     known = collected.known;
     sessions = [...new Set(collected.sessions)].filter(isTourSession);
     if (collected.failed) result.failed++;
   } catch { result.failed++; warn(); return result; }
-  tourSweepCounts.passes++;
-  const markedBefore = deletionStatuses(root), unmarked = sessions.filter(id => markedBefore(id) === "not-deleted");
+  const markedBefore = deletionStatuses(root, now), unmarked = sessions.filter(id => markedBefore(id) === "not-deleted");
   const scans = options.scans, alreadySettled = new Set(scans?.settled.keys());
   if (scans) for (const id of scans.settled.keys()) if (!unmarked.includes(id)) scans.settled.delete(id);
   // The pass-wide reading may use the records this pass listed; the confirming check reads them afresh.
   const ownerStates = (ids: readonly string[], listed?: KnownOwners) => options.owners?.(ids, view.list()) ?? ownerStatesIn(ids, view, root, scanTourOwnerFiles, scans, listed);
   try { if (unmarked.length) owners = await ownerStates(unmarked, known); }
   catch { result.failed++; }
-  const absence = options.absence, now = options.now ?? Date.now;
+  const absence = options.absence;
   let rootsKeyed: string | undefined; const rootsKey = () => rootsKeyed ??= JSON.stringify(view.list());
   if (absence) for (const id of absence.seen.keys()) if (!sessions.includes(id)) absence.seen.delete(id);
   const cleanup = options.cleanup ?? (async (id: string) => { const { removeSessionTours } = await import("./lifecycle"); await removeSessionTours(id); });
-  const markedAfter = deletionStatuses(root); // Again after the owner checks' awaits: a marker made meanwhile counts.
+  const markedAfter = deletionStatuses(root, now); // Again after the owner checks' awaits: a marker made meanwhile counts.
   for (const session of sessions) {
     result.checked++;
     const deletion = markedAfter(session);

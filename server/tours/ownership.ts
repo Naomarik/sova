@@ -13,6 +13,7 @@ import { isTourSession } from "./store";
 import { isTourSessionDeleted } from "./deleted";
 import { containedPath, digest, readBounded, writePrivate } from "./assets";
 import { noteRead } from "../idle-readout";
+import { StampMemo } from "./stamp-memo";
 
 export interface TourOwnerRoot { path: string; flat: boolean }
 export interface TourOwnerScan { files: string[]; complete: boolean }
@@ -28,7 +29,7 @@ export interface TourOwnerScanOptions {
 }
 const ownerFiles = new Map<string, string>();
 /** A recorded owner file's header id by its stat stamp, so an unchanged file's header is read once. */
-const ownerHeaderIds = new Map<string, { stamp: string; id: string }>();
+const ownerHeaderIds = new StampMemo<string>(2000);
 let headerReads = 0;
 /** How many transcript headers tourOwnerHeader has read in this process (the sweep's "did work" test). */
 export const tourOwnerHeaderReads = (): number => headerReads;
@@ -96,10 +97,9 @@ export async function knownTourOwnerState(owner: KnownTourOwner, roots: readonly
     // The folders above the file were walked just now and lstat says the file itself is a plain file; the header
     // read refuses a link at the last step (O_NOFOLLOW).
     // The header is read again only when the file's identity, size or times moved (ctime can't be set back by hand).
-    const stamp = `${stat.dev}:${stat.ino}:${stat.size}:${stat.mtimeMs}:${stat.ctimeMs}`, seen = ownerHeaderIds.get(owner.file);
-    const id = seen?.stamp === stamp ? seen.id : (await tourOwnerHeader(owner.file))?.id;
-    ownerHeaderIds.delete(owner.file);
-    if (id) { ownerHeaderIds.set(owner.file, { stamp, id }); if (ownerHeaderIds.size > 2000) { const oldest = ownerHeaderIds.keys().next().value; if (oldest) ownerHeaderIds.delete(oldest); } }
+    const stamp = `${stat.dev}:${stat.ino}:${stat.size}:${stat.mtimeMs}:${stat.ctimeMs}`;
+    const id = ownerHeaderIds.get(owner.file, stamp)?.value ?? (await tourOwnerHeader(owner.file))?.id;
+    ownerHeaderIds.set(owner.file, stamp, id ?? "", !!id);
     return id === owner.sessionId ? "present" : "unknown";
   } catch { return "unknown"; }
 }

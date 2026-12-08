@@ -93,28 +93,42 @@ export const START_CHECKS_MS = [250, 1_500] as const;
 /** The longest a gap stays open (its notes held, its last look put off) however many watches start in it. */
 export const GAP_MAX_MS = 5_000;
 
+/** Each record's part of the signature, by the record as read (server/live.ts keeps the same object until the record
+    is read again): a heartbeat signs only its own record, never the others. */
+const parts = new WeakMap<object, { part: string; beat: number }>();
+/** How many record parts were signed (tests). */
+export let livePartsSigned = 0;
+
 /** What of the live records a row, a mark, the digest or the Overseer's state reads; a heartbeat
     alone leaves it unchanged. */
 export function liveSignature(now = Date.now()): string {
-  const out: unknown[] = [];
+  const out: string[] = [];
   for (const r of readLiveRecords({ includeOwn: true })) {
     const rec = r.rec as any;
-    const act = activityOf(rec);
-    const beat = typeof rec?.heartbeat === "number" ? rec.heartbeat : 0;
-    out.push([
-      r.sessionFile,
-      r.pid,
-      String(rec?.presence?.status ?? rec?.session?.status ?? ""),
-      typeof rec?.session?.mode === "string" ? rec.session.mode : null,
-      act?.state ?? null,
-      act?.since ?? null,
-      workerCountsOf(rec) ?? null,
-      failedWorkersOf(rec),
-      workerErrorTimesOf(rec),
-      isOwnPid(r.pid) && now - beat > OWN_FRESH_MS,
-    ]);
+    let hit = parts.get(r.rec);
+    if (!hit) {
+      livePartsSigned++;
+      const act = activityOf(rec);
+      hit = {
+        part: JSON.stringify([
+          r.sessionFile,
+          r.pid,
+          String(rec?.presence?.status ?? rec?.session?.status ?? ""),
+          typeof rec?.session?.mode === "string" ? rec.session.mode : null,
+          act?.state ?? null,
+          act?.since ?? null,
+          workerCountsOf(rec) ?? null,
+          failedWorkersOf(rec),
+          workerErrorTimesOf(rec),
+        ]),
+        beat: typeof rec?.heartbeat === "number" ? rec.heartbeat : 0,
+      };
+      parts.set(r.rec, hit);
+    }
+    // Whether this server's own chat went stale moves with the clock, not the record: taken on every call.
+    out.push(`${hit.part}${isOwnPid(r.pid) && now - hit.beat > OWN_FRESH_MS ? "!" : ""}`);
   }
-  return JSON.stringify(out.map((x) => JSON.stringify(x)).sort());
+  return out.sort().join("\n");
 }
 
 /** Each running watch's re-sync, for a change of the folders it may watch that no event says (a Chats folder move). */
@@ -329,12 +343,13 @@ export function watchFeedInputs(changed: () => void, opts: FeedWatchOptions = {}
 
   let lastLive: string | null = null;
   let liveTimer: ReturnType<typeof setTimeout> | null = null;
-  const checkLive = (): void => {
+  /** Whether the records' signature moved. */
+  const checkLive = (): boolean => {
     let sig: string;
     try {
       sig = signature();
     } catch {
-      return;
+      return false;
     }
     const moved = lastLive !== null && sig !== lastLive;
     lastLive = sig;
@@ -342,14 +357,16 @@ export function watchFeedInputs(changed: () => void, opts: FeedWatchOptions = {}
       opts.live?.();
       changed();
     }
+    return moved;
   };
   const liveSoon = (): void => {
     if (liveTimer || stopped) return;
     liveTimer = setTimeout(() => {
       liveTimer = null;
-      checkLive();
       // With no window the periodic check doesn't run: a chat opened or started in a folder not watched is watched now.
-      if (!periodicOn()) checkActive();
+      // Only when the records moved: a chat becomes active by writing its record or changing it (a heartbeat alone
+      // leaves the signature, and the active folders, as they were).
+      if (checkLive() && !periodicOn()) checkActive();
     }, 200);
     liveTimer.unref?.();
   };

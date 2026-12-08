@@ -1,4 +1,5 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { readJsonByStamp } from "./stamp-memo";
 import { dirname, join } from "node:path";
 import { EXT_JOB_TAG } from "../shared/wake";
 import { stateRoot } from "./state-root";
@@ -78,12 +79,9 @@ const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object
 
 /** Tolerant: a missing or corrupt file is none; a malformed job or row is dropped alone. */
 export function readExtJobs(file = extJobsFile()): ExtJobsDoc {
-  let raw: unknown;
-  try {
-    raw = JSON.parse(readFileSync(file, "utf8"));
-  } catch {
-    return empty();
-  }
+  // Read again only when the file changed (server/stamp-memo.ts): the watch asks every 5 s.
+  const raw: unknown = readJsonByStamp(file);
+  if (raw === undefined) return empty();
   if (!isObj(raw)) return empty();
   const out = empty();
   if (typeof raw.next === "number" && Number.isInteger(raw.next) && raw.next > 0) out.next = raw.next;
@@ -116,6 +114,13 @@ export function writeExtJobs(doc: ExtJobsDoc, file = extJobsFile()): void {
   renameSync(tmp, file);
 }
 
+/** Told after a job starts being watched (the Overseer's loop arms its watch then). */
+const watchedHooks = new Set<() => void>();
+export function onExtJobWatched(fn: () => void): () => void {
+  watchedHooks.add(fn);
+  return () => watchedHooks.delete(fn);
+}
+
 /** Start watching a job; its tag number, or null when EXT_JOBS_MAX are watched already. */
 export function watchExtJob(job: Omit<WatchedJob, "n">, file = extJobsFile()): number | null {
   const doc = readExtJobs(file);
@@ -124,6 +129,7 @@ export function watchExtJob(job: Omit<WatchedJob, "n">, file = extJobsFile()): n
   doc.next = n + 1;
   doc.jobs.push({ ...job, n });
   writeExtJobs(doc, file);
+  for (const fn of watchedHooks) fn();
   return n;
 }
 

@@ -10,7 +10,7 @@ import { ENTRY_FINAL } from "../../shared/merge-queue";
 import { canonical } from "../../pi-config/extensions/worktrees/state.ts";
 import { readBranch } from "../harness/pi/reader";
 import { realGit } from "./guard";
-import { type IngestDeps, ingestOnce, notTypedWords, PENDING_MS } from "./ingest";
+import { type IngestDeps, ingestOnce, notTypedWords, PENDING_MS, startIngest } from "./ingest";
 import { makeKit } from "./testing/queue-kit";
 import { type CheckedChat, typedCheck, worktreeOfBranch } from "./typed-check";
 import { Convo } from "./typed-word.test.helper";
@@ -52,7 +52,7 @@ async function setup() {
     writeFileSync(file, JSON.stringify(d));
   };
   const open = (branch: string) => q.entries().filter((e) => e.branch === branch && !ENTRY_FINAL.includes(e.state));
-  return { k, q, file, chats, chat, record, told, clock, open, pass: () => ingestOnce(deps()) };
+  return { k, q, file, chats, chat, record, told, clock, open, deps, pass: () => ingestOnce(deps()) };
 }
 
 describe("typed go-aheads the chat's conversation bears out", () => {
@@ -192,6 +192,35 @@ describe("typed go-aheads the chat's conversation bears out", () => {
       assert.match((await t.pass()).join("\n"), /queued feat\/b/);
       assert.equal(t.open("feat/b").length, 1);
     } finally {
+      await t.k.done();
+    }
+  });
+});
+
+describe("the door's timing", () => {
+  test("landing.json is read when written, with no poll; the poll runs only while a go-ahead waits for its chat's result", async () => {
+    const t = await setup();
+    const until = async (ok: () => boolean, what: string) => {
+      for (let i = 0; i < 300 && !ok(); i++) await new Promise((r) => setTimeout(r, 10));
+      assert.ok(ok(), what);
+    };
+    const door = startIngest({ ...t.deps(), log: () => {} }, 50);
+    try {
+      await new Promise((r) => setTimeout(r, 100));
+      assert.equal(door.polling(), false, "nothing waits: no poll");
+      const b = t.k.repo.branch("feat/w", { "w.txt": "w\n" });
+      const c = new Convo(b.path);
+      c.user("land it");
+      t.chat("sw", c);
+      t.record({ branch: "feat/w", commit: b.head, session: "sw" });
+      await until(() => door.polling(), "the write is read at once and its go-ahead waits for the tool's result: polled");
+      assert.equal(t.open("feat/w").length, 0);
+      c.land("feat/w", b.head);
+      t.chat("sw", c);
+      await until(() => t.open("feat/w").length === 1, "the poll queues it once the result is there");
+      await until(() => !door.polling(), "nothing waits again: the poll stops");
+    } finally {
+      door.stop();
       await t.k.done();
     }
   });

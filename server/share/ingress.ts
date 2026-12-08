@@ -1,4 +1,7 @@
+import { type FSWatcher, watch as watchFolder } from "node:fs";
 import type { Server } from "node:http";
+import { basename, dirname } from "node:path";
+import { publicLinksFile } from "../public-links";
 import type { Socket } from "node:net";
 import type { Duplex } from "node:stream";
 import { SHARE_PORT_DEFAULT, type PublicLinksFile } from "../../shared/public-links";
@@ -219,14 +222,69 @@ let lastGateway: string | null = null;
 let unsubscribe: (() => void) | null = null;
 let watch: NodeJS.Timeout | null = null;
 
+/** peers.json has no change event here: while this host is routed through a gateway, a removed gateway or a newly
+    paired one is noticed by this poll, and the gate itself refuses a removed gateway's next request at once. Not
+    routed, there is nothing to bind or re-judge: no poll (a route set in Settings applies through its change event). */
+function armRecheck(routed: boolean): void {
+  if (routed && !watch && unsubscribe) {
+    watch = setInterval(() => apply(), RECHECK_MS);
+    watch.unref();
+  } else if (!routed && watch) {
+    clearInterval(watch);
+    watch = null;
+  }
+}
+/** The setting's folder, watched for its name: a route written by hand (or by any other process) applies at once,
+    as one saved in Settings does through its change event. Nothing is read until it is written. */
+let settingWatch: FSWatcher | null = null;
+let settingSoon: ReturnType<typeof setTimeout> | null = null;
+function watchSetting(): void {
+  if (settingWatch) return;
+  const file = publicLinksFile();
+  const name = basename(file);
+  try {
+    const w = watchFolder(dirname(file), { persistent: false }, (_e, changed) => {
+      if ((changed !== null && String(changed) !== name) || settingSoon) return;
+      settingSoon = setTimeout(() => {
+        settingSoon = null;
+        if (!unsubscribe) return;
+        // Only a change of what the ingress follows re-applies: Sova's own writes to the file (a verified time, the last
+        // known address) leave the route as it was, so none of them sets off another.
+        const file = routeSetting();
+        if (routeKey(file) !== appliedKey) apply(file);
+      }, 100);
+      settingSoon.unref();
+    });
+    w.on("error", () => {
+      w.close();
+      if (settingWatch === w) settingWatch = null;
+    });
+    settingWatch = w;
+  } catch {
+    // no state folder: nothing to follow yet
+  }
+}
+
+/** Whether the 2 s recheck is armed (tests). */
+export const ingressRecheckArmed = (): boolean => watch !== null;
+
 function routedPort(file: PublicLinksFile | null): number | null {
   const route = file?.route;
   return typeof route === "object" && route !== null ? (file!.ingressPort ?? SHARE_PORT_DEFAULT) : null;
 }
 
 /** Bind, rebind, re-judge or unbind to match the setting and peers.json now. */
+/** What of the setting the ingress follows: the route and its port. */
+const routeKey = (file: PublicLinksFile | null): string => JSON.stringify([file?.route ?? null, file?.ingressPort ?? null]);
+let appliedKey: string | null = null;
+/** How many times the ingress was applied (tests). */
+export let ingressApplies = 0;
+
 function apply(file: PublicLinksFile | null = routeSetting()): void {
+  ingressApplies++;
+  appliedKey = routeKey(file);
   const port = routedPort(file);
+  armRecheck(port !== null);
   const gateway = port !== null ? (viaGatewayPeer()?.nodeId ?? null) : null;
   if (gateway !== lastGateway) {
     lastGateway = gateway;
@@ -256,10 +314,7 @@ export async function startIngress(): Promise<void> {
     registryRouteChanged();
   });
   lastGateway = null;
-  // peers.json has no change event here: a removed gateway or a newly paired one is noticed by
-  // this poll (one stat), and the gate itself refuses a removed gateway's next request at once.
-  watch = setInterval(() => apply(), RECHECK_MS);
-  watch.unref();
+  watchSetting();
   startRegistryPush();
   apply();
 }
@@ -267,6 +322,10 @@ export async function startIngress(): Promise<void> {
 export function stopIngress(): void {
   unsubscribe?.();
   unsubscribe = null;
+  settingWatch?.close();
+  settingWatch = null;
+  if (settingSoon) clearTimeout(settingSoon);
+  settingSoon = null;
   if (watch) clearInterval(watch);
   watch = null;
   running?.ingress.close();

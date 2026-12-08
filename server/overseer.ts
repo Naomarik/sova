@@ -124,7 +124,7 @@ import { tourSignInWaits } from "./tours/sign-in-notice";
 import { deployAttentionItems } from "./project-services/deploy-attention";
 import { extensionHealth, overseerExtCommands } from "./extensions";
 import { abilitiesInfo, extAbilities } from "./overseer-abilities";
-import { extJobTick, nameLine, noteReported, reportedRecently, type StatusAnswer, statusAnswerOf, watchedJobs, watchExtJob, type WatchedJob } from "./overseer-ext-jobs";
+import { extJobTick, nameLine, noteReported, onExtJobWatched, readExtJobs, reportedRecently, type StatusAnswer, statusAnswerOf, watchedJobs, watchExtJob, type WatchedJob } from "./overseer-ext-jobs";
 
 /**
  * The Overseer: ONE special Sova session that watches every other session and acts on them
@@ -1549,16 +1549,34 @@ export function startOverseerLoop(): void {
   }, TICK_MS);
   timer.unref();
   // The extension jobs it started (§app.overseer/extension-commands): each asked every 15 s, told once when it ends.
-  const jobs = setInterval(() => {
+  // The watch runs only while a job is on file: a job watched arms it, and it stops once the last one was told.
+  onExtJobWatched(armExtJobWatch);
+  armExtJobWatch();
+}
+
+let extWatch: NodeJS.Timeout | null = null;
+/** Whether the extension jobs' watch is armed (tests). */
+export const extJobWatchArmed = (): boolean => extWatch !== null;
+export function armExtJobWatch(): void {
+  if (extWatch || !readExtJobs().jobs.length) return;
+  extWatch = setInterval(() => {
     if (extTicking) return;
     extTicking = true;
     extJobTick(extJobDeps())
       .catch((err) => console.warn("[overseer] extension job watch failed:", err instanceof Error ? err.message : String(err)))
       .finally(() => {
         extTicking = false;
+        stopExtJobWatchIfDone();
       });
   }, EXT_TICK_MS);
-  jobs.unref();
+  extWatch.unref();
+}
+/** The last job was told (and dropped from the file): the watch stops until the next one. */
+export function stopExtJobWatchIfDone(): void {
+  if (extWatch && !readExtJobs().jobs.length) {
+    clearInterval(extWatch);
+    extWatch = null;
+  }
 }
 
 // ---- extension commands and their jobs (§app.overseer/extension-commands) ---------------------------

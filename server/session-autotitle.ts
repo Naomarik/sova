@@ -486,6 +486,9 @@ export function sweepEligible(s: SessionSummary, now: number, quietMs: number): 
 export interface SweepDeps {
   settings: () => SessionTitleSettings;
   list: () => Promise<SessionSummary[]>;
+  /** The session's row read again on its own (a stat, and the file's new lines): a pick from a listing that may be old is
+      named only if it is still quiet and untitled now. Absent: the listing's row is taken as it is. */
+  fresh?: (s: SessionSummary) => Promise<SessionSummary | null>;
   name: (s: SessionSummary) => Promise<NameResult>;
   now?: () => number;
   log?: (line: string) => void;
@@ -571,8 +574,10 @@ export class AutoTitleSweep {
       .slice(0, SWEEP_MAX_PER_RUN);
     let named = 0;
     let stop = false;
-    await mapLimit(picks, SWEEP_CONCURRENCY, async (s) => {
+    await mapLimit(picks, SWEEP_CONCURRENCY, async (pick) => {
       if (stop || this.stopped || !this.deps.settings().enabled) return;
+      const s = this.deps.fresh ? await this.deps.fresh(pick).catch(() => null) : pick;
+      if (!s || !sweepEligible(s, this.now(), quietMs) || this.declined.get(s.id) === s.outlineGist) return;
       let r: NameResult;
       try {
         r = await this.deps.name(s);

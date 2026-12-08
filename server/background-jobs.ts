@@ -25,7 +25,7 @@ import { sessionRowChanged } from "./list-generation";
 import { canonicalPath } from "./paths";
 import { stateHash } from "./project-services/store";
 import { stateRoot } from "./state-root";
-import { wakeDirFor, wakesOn } from "./wake-keeper";
+import { wakeDirFor, wakesOn, wakesWritten } from "./wake-keeper";
 
 /**
  * Background jobs, the server's half (§app/background-jobs): the records a chat writes when it keeps a
@@ -122,6 +122,7 @@ export function publishJobWakes(dir: string, wakes: string | null, sessionId: st
     .filter((j) => j.ended!.card === "wake")
     .map((j) => ({ id: j.id, at: j.ended!.at }));
   publishWakes({ dir: wakes, sessionId, path }, JOBS_WAKE_SOURCE, items, now);
+  wakesWritten(wakes);
 }
 
 /** What a requested job leaves once it ended: its env file, and its own sandbox tmp. */

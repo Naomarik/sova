@@ -84,7 +84,7 @@ import { registerChatUsageRoutes } from "./chat-usage-routes";
 import { sessionFeed } from "./session-feed";
 import { idleReadout } from "./idle-readout-view";
 import { ARCHIVED_COUNT_HEADER, ARCHIVED_GLANCE_HEADER, archivedGlance, inOpenScope, LIST_SAVED_HEADER, LIST_SAVED_QUERY, LIST_VERSION_HEADER } from "../src/lib/summary-diff";
-import { archiveSession, cleanupSessions, getSessionSummary, idOf, listCwds, listSessionFiles, listSessions, listSessionsAfresh, onSessionArchived, savedListing } from "./sessions-index";
+import { archiveSession, cleanupSessions, getSessionSummary, idOf, lastListedRows, listCwds, listSessionFiles, listSessions, listSessionsAfresh, onSessionArchived, savedListing } from "./sessions-index";
 import { QUEUE_CHAT_MODE_REFUSAL, queueChatRole } from "../shared/merge-queue";
 import { cleanSessionTitle, readSessionTitleRecords, SESSION_TITLE_MAX, setSessionTitle } from "./session-titles";
 import { fixedNameRefusal } from "../shared/fixed-names";
@@ -847,7 +847,13 @@ export function buildApp(deps: AppDeps) {
   setBranchBulletWriter(summaryLineWriter(titleDeps));
   const autoTitleSweep = new AutoTitleSweep({
     settings: () => readSessionTitleSettings(),
-    list: listSessions,
+    // The last listing's rows (a window's, or the start's): the sweep builds no list of its own; each pick is read again
+    // on its own before it is named. Before any listing, one is built.
+    list: async () => {
+      const last = lastListedRows();
+      return last.size ? [...last.values()] : listSessions();
+    },
+    fresh: (s) => getSessionSummary(s.path),
     name: (s) => nameSession(s.path, "sweep", titleDeps()),
     log: (line) => console.log(line),
   });

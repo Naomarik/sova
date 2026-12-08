@@ -723,6 +723,29 @@ describe("the sweep", () => {
     sweep.stop();
   });
 
+  test("picks from an old listing are read again first: one active since, or titled since, is left alone", async () => {
+    const asked: string[] = [];
+    const stale = [row(1), row(2), row(3)];
+    const nowRows: Record<string, SessionSummary> = {
+      s1: row(1),
+      s2: row(2, { lastActiveAt: new Date(now).toISOString() }), // active again since the listing
+      s3: row(3, { titleBy: "user" as SessionSummary["titleBy"], originalTitle: "Mine" }), // titled since
+    };
+    const sweep = new at.AutoTitleSweep({
+      settings: () => settings(),
+      list: async () => stale,
+      fresh: async (s) => nowRows[s.id] ?? null,
+      now: () => now,
+      name: async (s) => {
+        asked.push(s.id);
+        return { outcome: "named", title: "A title" };
+      },
+    });
+    assert.equal(await sweep.run(), 1);
+    assert.deepEqual(asked, ["s1"], "only the one still quiet and untitled now");
+    sweep.stop();
+  });
+
   test("a member of a group an older build made is named like any session", async () => {
     // The sweep is given no groups at all: nothing it reads can single out an old group's members.
     const asked: string[] = [];

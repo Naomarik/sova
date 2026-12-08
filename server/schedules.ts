@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { appendFileSync, copyFileSync, existsSync, type FSWatcher, mkdirSync, readFileSync, renameSync, statSync, watch, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { permissionsOfProfile, pin2Source, type Automation } from "../shared/automations";
 import { deliveryInstruction, type BundleRef, type Load } from "../shared/playbook-delivery";
@@ -121,11 +121,41 @@ export const scheduleRunsFile = () => join(stateRoot(), "schedule-runs.jsonl");
 /** The one copy of the store as it was before its first automation write (§chat.schedules/store). */
 export const backupFileOf = (file: string) => `${file}.bak-automations`;
 
+/** A missing store as it reads (readStore): nothing to write while a step leaves it so. */
+const EMPTY_STORE = JSON.stringify({ version: 1, seq: 0, schedules: [], logins: {} });
+
 /** A store that exists but can't be read as version 1: refused, never read as empty. */
 export class StoreRefused extends Error {}
 
-/** The store: missing is empty; unparseable or another version is refused (§chat.schedules/store). */
+/** The store's last read, by its file's stat: a tick that finds the file as it was reads and parses nothing. Every
+    write replaces the file (tmp + rename: a new inode); a read whose file changed within STORE_SETTLE_MS isn't kept,
+    since a second write in the same clock tick could leave its stat as it was. */
+const storeMemo = new Map<string, { stamp: string; store: ScheduleStore }>();
+const STORE_SETTLE_MS = 50;
+/** How many times the store was read and parsed (tests). */
+export let storeReads = 0;
+
+/** The store: missing is empty; unparseable or another version is refused (§chat.schedules/store). Each call gets its
+    own copy: callers change it in place. */
 export function readStore(file: string): ScheduleStore {
+  let st;
+  try {
+    st = statSync(file, { bigint: true });
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") return { version: 1, seq: 0, schedules: [], logins: {} };
+    st = null; // unreadable: the read below says why
+  }
+  const stamp = st ? `${st.ino}:${st.size}:${st.mtimeNs}:${st.ctimeNs}` : null;
+  const hit = stamp ? storeMemo.get(file) : undefined;
+  if (hit && hit.stamp === stamp) return structuredClone(hit.store);
+  storeMemo.delete(file);
+  const store = readStoreNow(file);
+  if (st && stamp && Date.now() - Number((st.mtimeNs > st.ctimeNs ? st.mtimeNs : st.ctimeNs) / 1_000_000n) >= STORE_SETTLE_MS) storeMemo.set(file, { stamp, store: structuredClone(store) });
+  return store;
+}
+
+function readStoreNow(file: string): ScheduleStore {
+  storeReads++;
   let text: string;
   try {
     text = readFileSync(file, "utf8");
@@ -273,10 +303,60 @@ export class ScheduleKeeper {
   private refusedSaid = "";
   constructor(readonly deps: KeeperDeps) {}
 
+  /** When the next tick has something to do (keeper time), after the last store step; null: nothing is due by time. */
+  private due: number | null = null;
+  /** An approved schedule whose files read as broken at the last tick (invalid, not a project): ticks keep their old
+      pace while one does, since what brings it back is an edit no event here names. */
+  private waiting = false;
+  /** The last store step failed: ticks keep the old pace until one succeeds. */
+  private failed = false;
+  private readonly stepListeners = new Set<() => void>();
+  /** Told after every store step (a tick, an approval, a discovery), whether it succeeded or failed: the due time may
+      have moved. */
+  onStep(fn: () => void): () => void {
+    this.stepListeners.add(fn);
+    return () => this.stepListeners.delete(fn);
+  }
+  /** The keeper time the next tick is due at: the earliest approved schedule's next fire, the earliest end of a login's
+      limit (a limit reset), or `now + tickMs` while an approved schedule waits or the last step failed; null when nothing is
+      due by time. */
+  nextDue(tickMs: number): number | null {
+    const at = this.waiting || this.failed ? this.deps.now() + tickMs : null;
+    return this.due === null ? at : at === null ? this.due : Math.min(at, this.due);
+  }
+  private noteDue(store: ScheduleStore): void {
+    let due: number | null = null;
+    const take = (t: number | undefined) => {
+      if (typeof t === "number" && Number.isFinite(t) && (due === null || t < due)) due = t;
+    };
+    for (const s of store.schedules) if (s.approved) take(s.next?.at);
+    // A limit's end is real time; the keeper's clock may run faster (SOVA_SCHEDULE_SPEED): taken as keeper time.
+    for (const l of Object.values(store.logins)) if (l.state === "limited") take(l.until !== undefined ? this.deps.now() + Math.max(0, l.until - this.deps.realNow()) : undefined);
+    this.due = due;
+  }
+
   /** Every store change runs here, one at a time: a tick's awaits never interleave with an approve.
       A store that can't be read refuses the whole step: nothing runs, nothing is written. */
   private locked<T>(fn: (store: ScheduleStore) => Promise<T>): Promise<T> {
     const run = this.chain.then(async () => {
+      try {
+        const out = await this.step(fn);
+        this.failed = false;
+        return out;
+      } catch (err) {
+        // A step that failed (a refused store, a fire that threw, a write that failed) is tried again at the old pace.
+        this.failed = true;
+        throw err;
+      } finally {
+        for (const l of this.stepListeners) l();
+      }
+    });
+    this.chain = run.catch(() => undefined);
+    return run;
+  }
+
+  private async step<T>(fn: (store: ScheduleStore) => Promise<T>): Promise<T> {
+    {
       let store: ScheduleStore;
       try {
         store = readStore(this.deps.file);
@@ -288,13 +368,15 @@ export class ScheduleKeeper {
         }
         throw err;
       }
+      // Written only when the step changed it: an idle tick (nothing due, no login's standing moved) writes nothing.
+      const before = existsSync(this.deps.file) ? JSON.stringify(store) : null;
       await this.syncAutomations(store);
       const out = await fn(store);
-      writeStore(this.deps.file, store);
+      const after = JSON.stringify(store);
+      if (after !== before && (before !== null || after !== EMPTY_STORE)) writeStore(this.deps.file, store);
+      this.noteDue(store);
       return out;
-    });
-    this.chain = run.catch(() => undefined);
-    return run;
+    }
   }
 
   private log(s: Pick<StoredSchedule, "id" | "root" | "playbook"> & { automation?: string }, trigger: string, outcome: string, extra: { why?: string; session?: string } = {}): void {
@@ -869,11 +951,17 @@ export class ScheduleKeeper {
     return this.locked(async (store) => {
       for (const reset of this.resets(store)) await this.continueAfterReset(store, reset);
       const now = this.deps.now();
+      this.waiting = false;
       for (const s of store.schedules) {
         if (!s.approved) continue;
         const ev = await this.evaluate(s);
         const triggers = ev.triggers;
-        if (ev.view.state !== "active" || !triggers) continue;
+        if (ev.view.state !== "active" || !triggers) {
+          // Broken or unreadable files come back by an edit no event here names; a pause, another device's row or an
+          // approval waiting for the user change only through a store step.
+          if (ev.view.state === "invalid" || ev.view.state === "not-project" || ev.view.state === "active") this.waiting = true;
+          continue;
+        }
         const tz = this.zone(ev);
         if (!s.next) {
           const n = nextFire(triggers, now, tz);
@@ -895,6 +983,66 @@ export class ScheduleKeeper {
       }
     });
   }
+}
+
+/** How long a change to a watched file waits before its tick (a write's events come in bursts). */
+const FILE_SETTLE_MS = 200;
+/** setTimeout's longest delay; a due time further off is re-armed then. */
+const MAX_DELAY_MS = 2 ** 31 - 1;
+
+/**
+ * Ticks `keeper` once at its next due time, re-armed after every store step, and at once (after FILE_SETTLE_MS) when one
+ * of `files` changes. A folder that can't be watched yet (no logins' standing written) is tried again at each arm.
+ */
+export function followDue(keeper: ScheduleKeeper, tick: () => void, tickMs: number, speed: number, files: readonly string[]): () => void {
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let soon: ReturnType<typeof setTimeout> | null = null;
+  const watchers = new Map<string, FSWatcher>();
+  const changed = (): void => {
+    if (soon) return;
+    soon = setTimeout(() => {
+      soon = null;
+      tick();
+    }, FILE_SETTLE_MS);
+    soon.unref?.();
+  };
+  const follow = (): void => {
+    for (const file of files) {
+      const dir = dirname(file);
+      if (watchers.has(dir)) continue;
+      try {
+        const w = watch(dir, { persistent: false }, (_e, name) => {
+          if (name === null || files.some((f) => dirname(f) === dir && basename(f) === String(name))) changed();
+        });
+        w.on("error", () => {
+          w.close();
+          if (watchers.get(dir) === w) watchers.delete(dir);
+        });
+        watchers.set(dir, w);
+      } catch {
+        // not there yet: the next arm tries again
+      }
+    }
+  };
+  const arm = (): void => {
+    follow();
+    if (timer) clearTimeout(timer);
+    timer = null;
+    const at = keeper.nextDue(tickMs);
+    if (at === null) return;
+    // Keeper time runs `speed` times as fast as real time (SOVA_SCHEDULE_SPEED). A due time already past after a step
+    // (a paused schedule's old next fire, a limit whose end the tick couldn't read) waits the old tick, never spins.
+    const ahead = at - keeper.deps.now();
+    timer = setTimeout(tick, ahead > 0 ? Math.min(MAX_DELAY_MS, Math.ceil(ahead / speed)) : tickMs);
+    timer.unref?.();
+  };
+  const off = keeper.onStep(arm);
+  return () => {
+    off();
+    if (timer) clearTimeout(timer);
+    if (soon) clearTimeout(soon);
+    for (const w of watchers.values()) w.close();
+  };
 }
 
 // ── The process's keeper ────────────────────────────────────────────────────────────────────────

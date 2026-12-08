@@ -1,4 +1,6 @@
+import { type FSWatcher, watch } from "node:fs";
 import { createServer, type IncomingMessage, type Server } from "node:http";
+import { basename, dirname } from "node:path";
 import type { Socket } from "node:net";
 import type { Duplex } from "node:stream";
 import { getRequestListener } from "@hono/node-server";
@@ -7,7 +9,7 @@ import { networkLabel } from "./detect";
 import { markTrusted, setOpenTrusted, type OpenTrusted } from "./live";
 import { detectNetworks, routedFrom } from "./probe";
 import { cidrContains, firstHost, parseCidr, sourceCheck, type SourceCheck } from "./ranges";
-import { readTrusted, type TrustedEntry } from "./store";
+import { readTrusted, trustedFile, type TrustedEntry } from "./store";
 
 // A trusted network's listener (§app.access/networks, §app.access/gate): Sova listens at this
 // computer's address on that network, on the main listener's port, through the same node-server
@@ -15,8 +17,9 @@ import { readTrusted, type TrustedEntry } from "./store";
 // and the same upgrade dispatch. Only a source inside the network's ranges gets anything: judged by
 // the socket's own address at accept, again per request and per upgrade, and every open socket,
 // upgraded ones included, is re-judged when the list changes, closed when it no longer passes.
-// The listeners follow the store and the system: every 30 s, on each read of the page's list and
-// after each change; a bind that fails is tried again in 15 s.
+// The listeners follow the store and the system: the store's file is watched (a hand edit, a trust or untrust
+// from anywhere, is followed at once), the system every 30 s while something is trusted or listening, on each read
+// of the page's list and after each change; a bind that fails is tried again in 15 s.
 
 const POLL_MS = 30_000;
 const RETRY_MS = 15_000;
@@ -107,6 +110,7 @@ async function plan(look: boolean): Promise<PlannedListener[]> {
   }
   // Nothing trusted and the page isn't asking: nothing to listen at, and nothing of the system is read.
   const entries = readTrusted();
+  trustedCount = entries.length;
   if (!entries.length && !look) {
     resolved = [];
     return [];
@@ -235,6 +239,7 @@ async function apply(look: boolean): Promise<void> {
     }
   }
   setOpenTrusted([...running.values()].map((r): OpenTrusted => ({ address: r.address, port: r.port, ranges: r.ranges, ...(r.label ? { label: r.label } : {}) })));
+  armPoll();
   if (failures.size && !retry && deps) {
     retry = setTimeout(() => {
       retry = null;
@@ -254,16 +259,66 @@ export function refreshTrustedListeners(opts: { look?: boolean } = {}): Promise<
   return run;
 }
 
-export function startTrustedListeners(d: TrustedListenerDeps): void {
-  deps = d;
-  void refreshTrustedListeners();
-  if (!poll) {
+/** Whether the network poll is armed (tests). */
+export const trustedPollArmed = (): boolean => poll !== null;
+
+/** Trusted entries the last plan read. */
+let trustedCount = 0;
+
+/** The poll (a network that came or went moves a listener) runs only while something is trusted or listening: with
+    nothing trusted it has nothing to follow, and a trust or untrust refreshes at once (networks/routes.ts). */
+function armPoll(): void {
+  const wanted = !!deps && (trustedCount > 0 || running.size > 0);
+  if (wanted && !poll) {
     poll = setInterval(() => void refreshTrustedListeners(), POLL_MS);
     poll.unref();
+  } else if (!wanted && poll) {
+    clearInterval(poll);
+    poll = null;
   }
 }
 
+/** The store's folder, watched for the store's own name: no poll, nothing read until it is written. */
+let storeWatch: FSWatcher | null = null;
+let storeSoon: NodeJS.Timeout | null = null;
+/** How long writes to the store gather before one refresh (a write is a temp file and a rename). */
+const STORE_SETTLE_MS = 100;
+
+function watchStore(): void {
+  if (storeWatch) return;
+  const file = trustedFile();
+  const name = basename(file);
+  try {
+    const w = watch(dirname(file), { persistent: false }, (_event, changed) => {
+      if (changed !== null && String(changed) !== name) return;
+      if (storeSoon) return;
+      storeSoon = setTimeout(() => {
+        storeSoon = null;
+        void refreshTrustedListeners();
+      }, STORE_SETTLE_MS);
+      storeSoon.unref();
+    });
+    w.on("error", () => {
+      w.close();
+      if (storeWatch === w) storeWatch = null;
+    });
+    storeWatch = w;
+  } catch {
+    // no state folder yet: the page's trust makes it, and refreshes at once
+  }
+}
+
+export function startTrustedListeners(d: TrustedListenerDeps): void {
+  deps = d;
+  watchStore();
+  void refreshTrustedListeners();
+}
+
 export function stopTrustedListeners(): void {
+  storeWatch?.close();
+  storeWatch = null;
+  if (storeSoon) clearTimeout(storeSoon);
+  storeSoon = null;
   if (poll) clearInterval(poll);
   poll = null;
   if (retry) clearTimeout(retry);

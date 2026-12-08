@@ -78,7 +78,7 @@ import { reattachDescribers } from "./design/describe";
 import { type WakeOwner, type WorkerProcesses, type WorkerRecord, WorkerRegistry } from "./chat-workers";
 import { installCoordinatorRegistry, reattachCoordinators } from "./design/coordinator";
 import { WAKE_DIR_ENV, WAKE_WORKER_ENV } from "../pi-config/extensions/subagents/wake-store.ts";
-import { wakeDir, wakeDirFor, wakesOn } from "./wake-keeper";
+import { chatEndedUntold, wakeDir, wakeDirFor, wakesOn } from "./wake-keeper";
 import { jobCardsEnv, jobsEnv } from "./background-jobs";
 import { readWorkerNice } from "./process-priority";
 import type { Driver } from "./project-services/drivers";
@@ -1018,6 +1018,8 @@ export class ChatHostRouter {
       h?.endPanes(`This chat's process stopped unexpectedly (${how}). Your messages are saved; it reopens when you reconnect.${tail ? `\nLast output: ${tail}` : ""}`);
     }
     this.forget(path);
+    // Wakes it wrote and never told of by a settled run are followed now (server/wake-keeper.ts WakeHomes).
+    chatEndedUntold(path);
     // Step 0 (design §4.5): the dead process held the lock and nobody wrote since it ended.
     const lock = readLock(path);
     if (lock && pid !== null && lock.pid === pid && !holderAlive(lock)) {

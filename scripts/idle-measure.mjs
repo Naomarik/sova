@@ -5,7 +5,7 @@
 // service runs it, a stand-in model, a sentinel home), removed at the end.
 //
 //   node scripts/idle-measure.mjs [--seconds 600] [--warmup 90] [--phases none,ws,browser] [--out <file.json>]
-//                                 [--strict] [--sessions 6000] [--jobs 1500] [--worktrees 60] [--adopted 10] [--live 5] [--env KEY=VALUE ...] [--keep]
+//                                 [--strict] [--sessions 6000] [--jobs 1500] [--worktrees 60] [--adopted 10] [--live 5] [--projects 0] [--env KEY=VALUE ...] [--keep]
 //
 // Phases, one after another on the same server:
 //   none     no client at all.
@@ -39,6 +39,8 @@ const strict = args.includes("--strict");
 const fixture = { sessions: Number(val("--sessions", "6000")), jobs: Number(val("--jobs", "1500")), worktrees: Number(val("--worktrees", "60")) };
 const adoptedBuilds = Number(val("--adopted", "10"));
 const liveChats = Number(val("--live", "5"));
+/** --projects 0: register none of the fixture's repositories (no merge queue, no project git), to isolate them. */
+const registerProjects = val("--projects", "all") !== "0";
 const extraEnv = Object.fromEntries(all("--env").map((kv) => [kv.slice(0, kv.indexOf("=")), kv.slice(kv.indexOf("=") + 1)]));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const TCK = (() => {
@@ -197,9 +199,12 @@ async function phase(server, name) {
     const d = v - (s0.threads[k] ?? 0);
     if (d > 0) byThread[k] = pct(d, ms);
   }
+  // The Resource monitor's own sampler (its ticks and their cost), as it reports itself.
+  const monitor = await fetch(`${server.base}/api/monitor`, { headers: { "x-sova-token": server.token } }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
   const result = {
     phase: name,
     threads: byThread,
+    monitorSampler: monitor?.sampler ?? null,
     seconds: Math.round(ms / 1000),
     cpu: {
       server: pct(s1.self - s0.self, ms),
@@ -252,6 +257,7 @@ function summary(results, meta) {
     lines.push("", `## ${r.phase} (${r.seconds} s)`);
     lines.push(`server ${r.cpu.server}% of a core (user ${r.cpu.serverUser}, sys ${r.cpu.serverSys}); reaped children ${r.cpu.reapedChildren}%; live descendants ${r.cpu.liveDescendants}%; peak 10 s ${r.cpu.peak10s}%`);
     lines.push(`  threads: ${Object.entries(r.threads ?? {}).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}%`).join(", ")}`);
+    if (r.monitorSampler) lines.push(`  resource monitor: every ${r.monitorSampler.intervalMs} ms, avg tick ${r.monitorSampler.avgTickMs} ms, last ${r.monitorSampler.lastTickMs} ms`);
     const c = Object.entries(r.counters).sort(([a], [b]) => a.localeCompare(b));
     for (const [k, v] of c) lines.push(`  ${k}: ${v}`);
     if (r.client) lines.push(`  client: ${JSON.stringify(r.client)}`);
@@ -279,9 +285,9 @@ try {
     return JSON.parse(text);
   };
   const projects = [];
-  for (const root of built.repos) projects.push((await api("POST", "/api/projects", { root })).project.id);
+  if (registerProjects) for (const root of built.repos) projects.push((await api("POST", "/api/projects", { root })).project.id);
   // Adopted builds (the report's Z1): coding sessions that adopted a worktree their session made.
-  if (adoptedBuilds > 0) meta.adopted = await seedAdoptedBuilds({ api, root: built.repos[0], projectId: projects[0], count: adoptedBuilds });
+  if (adoptedBuilds > 0 && projects.length) meta.adopted = await seedAdoptedBuilds({ api, root: built.repos[0], projectId: projects[0], count: adoptedBuilds });
   // Chats open in a terminal: their live records' 3 s heartbeats, for the whole run.
   const beats = liveChats > 0 ? startHeartbeats({ agentDir: server.agentDir, sessions: built.liveCandidates.slice(0, liveChats) }) : null;
   meta.live = liveChats;

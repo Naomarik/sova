@@ -118,9 +118,12 @@ trial and its run (`mr_…`) and goes on in the background.
   or changed** against the target's release section, or **named** in the trial's `checks`
   (`merge.try {checks: ["release-site"]}`); every other one is listed in the wake as "not run
   (unchanged release check; name it in checks to run it)". A
-  failed check is rerun once: a pass then is noted flaky. No install step, no spec land, no review,
+  failed check is rerun once: a pass then is noted flaky. No install step (but the one before the
+  regenerate command's rehearsal, below), no spec land, no review,
   no blame.
-- With `merge.regenerate`, after the setup steps it runs the command on the up-to-date copy with every
+- With `merge.regenerate`, after the setup steps and the offline install (`merge.install`, when
+  declared, so the command sees the packages the lockfile names, as on a landing) it runs the
+  command on the up-to-date copy with every
   tracked file matching `paths` as its paths: it must exit 0 and **change nothing** ("The regenerate
   command changes {files} on an up-to-date copy" or "… fails (exit n)" fails the trial). A command
   that rewrites a file it was given differently each time (a timestamp, an unordered list) can't

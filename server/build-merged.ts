@@ -1,6 +1,7 @@
 import { buildSessionPath, withWorktreePath, type StatechartBuildRow } from "./build-loadout";
 import { sessionRowChanged } from "./list-generation";
 import { readWorktreeRefs, worktreeRefsToken, type WorktreeRecord } from "./project-worktrees";
+import { noteTimerWork } from "./idle-readout";
 
 /**
  * Whether a project's coding session (a build) is merged, for the session list's `org.finished`
@@ -58,6 +59,7 @@ function readNow(loc: Located, root: string, token: string | null, now: number):
   if (reading.has(id)) return;
   reading.add(id);
   buildMergedStats.reads++;
+  noteTimerWork("build merged read");
   const rec = recorded(loc);
   void reader(loc, root)
     .then(
@@ -90,6 +92,7 @@ export function buildMerged(row: StatechartBuildRow, root: string | null, now = 
     } else {
       reading.add(row.sessionId);
       buildMergedStats.locates++;
+      noteTimerWork("build merged locate");
       void withWorktreePath(row, root)
         .then((r) => {
           reading.delete(row.sessionId);

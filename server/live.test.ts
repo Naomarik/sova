@@ -238,3 +238,62 @@ test("the own-pid filter applies on each call to a shared listing", async () => 
   remove();
   rmSync(join(liveDir, "p9-g.json"));
 });
+
+test("each heartbeat is read once, alone; the signature signs only its own record and moves only when what it signs does", async () => {
+  const live = await import("./live");
+  const feed = await import("./session-feed-watch");
+  const { idleCounters } = await import("./idle-readout");
+  const reads = () => idleCounters().reads["live records"]?.count ?? 0;
+  const files = [0, 1, 2, 3, 4].map((n) => join(agentDir, "sessions", `sig-${n}.jsonl`));
+  files.forEach((f, n) => writeFileSync(join(liveDir, `p20-${n}.json`), record(f, "idle")));
+  await settle();
+  readLiveRecords();
+  let sig = feed.liveSignature();
+  const listed = live.liveListings;
+  const beat = async (status: string) => {
+    writeFileSync(join(liveDir, ".p20-0.json.tmp"), record(files[0]!, status));
+    renameSync(join(liveDir, ".p20-0.json.tmp"), join(liveDir, "p20-0.json"));
+    await settle(); // the event has named it, as for the feed watch's check 200 ms after it
+    const r0 = reads();
+    const s0 = feed.livePartsSigned;
+    const next = feed.liveSignature();
+    // Every reader after it shares that read.
+    readLive();
+    readOwnLiveRecords();
+    assert.equal(feed.liveSignature(), next, "unchanged without a write");
+    return { reads: reads() - r0, signed: feed.livePartsSigned - s0, moved: next !== sig, next };
+  };
+  for (const status of ["idle", "idle", "busy", "busy", "idle"]) {
+    const was = readLive().get(files[0]!)?.status;
+    const b = await beat(status);
+    assert.equal(b.reads, 1, `a ${status} heartbeat is read once`);
+    assert.equal(b.signed, 1, "only the written record is signed again");
+    assert.equal(b.moved, was !== status, `the signature moves only when the status does (${was} → ${status})`);
+    sig = b.next;
+  }
+  assert.equal(live.liveListings, listed, "heartbeats list the folder no more");
+  for (let n = 0; n < files.length; n++) rmSync(join(liveDir, `p20-${n}.json`));
+  await settle();
+  assert.equal(readLiveRecords().filter((r) => files.includes(r.sessionFile ?? "")).length, 0, "removals the watch names are gone");
+});
+
+test("an aged view compares the folder's names only: the records it holds are not read again", async () => {
+  const live = await import("./live");
+  const { idleCounters } = await import("./idle-readout");
+  const reads = () => idleCounters().reads["live records"]?.count ?? 0;
+  const a = join(agentDir, "sessions", "age-a.jsonl");
+  writeFileSync(join(liveDir, "p21-a.json"), record(a, "idle"));
+  await settle();
+  assert.equal(readLive().get(a)?.status, "idle");
+  const r0 = reads();
+  const l0 = live.liveListings;
+  live.ageLiveViewForTest();
+  assert.equal(readLive().get(a)?.status, "idle");
+  assert.equal(live.liveListings, l0 + 1, "one look at the names");
+  assert.equal(reads(), r0, "no record read again");
+  assert.equal(readLive().get(a)?.status, "idle");
+  assert.equal(live.liveListings, l0 + 1, "and the view stands again for a while");
+  rmSync(join(liveDir, "p21-a.json"));
+  await settle();
+  assert.equal(readLive().get(a), undefined);
+});

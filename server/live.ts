@@ -1,4 +1,4 @@
-import { type FSWatcher, readdirSync, readFileSync, statSync, watch } from "node:fs";
+import { closeSync, fstatSync, type FSWatcher, openSync, readdirSync, readFileSync, statSync, watch } from "node:fs";
 import { join } from "node:path";
 import { type LiveJson, readLiveRecord } from "./live-record";
 import { canonicalPath, LIVE_DIR } from "./paths";
@@ -101,32 +101,39 @@ export function addOwnPid(pid: number): () => void {
 
 const count = (v: unknown) => (typeof v === "number" && Number.isInteger(v) && v >= 0 ? v : null);
 
-/** Each live file's parse, by name, kept while its stat stamp holds: writers replace a record by
-    rename (a new inode) on every heartbeat, so an unchanged stamp is an unchanged record. */
-const parsed = new Map<string, { stamp: string; record: RawLiveRecord | null }>();
+/** Each live file's parse, by name, with the stamp of the file it was read from and the owner's session file as
+    written (its canonical form is taken again only when that changes). */
+const parsed = new Map<string, { stamp: string; raw: string | null; record: RawLiveRecord | null }>();
 
 /**
- * The last listing's records, shared by every caller while it holds. While the folder's watch is armed, a record it
- * names (a heartbeat's rename, an in-place rewrite, a new record, a removal) is stat'ed and read again alone, with no
- * listing of the folder: a chat's heartbeat costs one stat and one read of its own file. The folder is listed again
- * when the watch can't name what changed, when the folder's stamp moved before any event named it (a write in the
- * same tick as the read), and at least every VIEW_MAX_AGE_MS (a missed event). Without a watch (none could be set,
- * or it errored) every call lists the folder again, as before.
- *
- * File times are coarse (a clock tick of a few ms): a listing made while the folder's stamp is younger than
- * SETTLE_MS is never kept, and a named record read while its own stamp is that young is read again at the next call:
- * once it is older, any later change gets a newer stamp.
+ * The last listing's records, shared by every caller while it holds. While the folder's watch is armed (it is armed
+ * before each listing, so whatever is written after one is named by an event), a record the watch names (a
+ * heartbeat's rename, an in-place rewrite, a new record, a removal) is read again alone, once per event, with no
+ * listing of the folder and no stat of the others: a chat's heartbeat costs one read of its own file. A write that
+ * lands while the record is being read is named by its own event and read again then. The folder is listed again
+ * when the watch can't name what changed (an event with no name, the folder replaced), and when the folder's stamp
+ * moved before any event named what (a write in the same tick as the read). At most every VIEW_MAX_AGE_MS a caller
+ * also compares the folder's names with the view's (one listing of names, no stat): a record added or removed whose
+ * event was missed is read or dropped then. Without a watch (none could be set, or it errored) every call lists the
+ * folder again, as before.
  */
-let view: { dirStamp: string; at: number; records: RawLiveRecord[] } | null = null;
+let view: { dirStamp: string; ino: bigint; at: number; records: RawLiveRecord[] } | null = null;
 let watcher: { w: FSWatcher; ino: bigint } | null = null;
-/** How long a view stands with no full listing while the watch names each record written (a missed event). */
+/** How often, at most, the view's names are compared with the folder's (a missed add or removal). */
 export const VIEW_MAX_AGE_MS = 60_000;
-/** Records the watch named since the view was made (a heartbeat's rename, an in-place rewrite, an add or removal):
-    only these are stat'ed and read again, never the folder listed. `whole`: an event with no usable name. */
+/** Records the watch named since the view was made: only these are read again, never the folder listed.
+    `whole`: an event with no usable name. */
 const named = { names: new Set<string>(), whole: false };
+/** File times are coarse (a clock tick of a few ms): a record a listing finds younger than this is read again, alone,
+    by the next call. */
 const SETTLE_MS = 50;
-/** How many times the folder was listed (tests and measurement). */
+/** How many times the folder was listed, names only or in full (tests and measurement). */
 export let liveListings = 0;
+
+/** Tests: the view as old as VIEW_MAX_AGE_MS, without waiting it out. */
+export function ageLiveViewForTest(): void {
+  if (view) view = { ...view, at: Date.now() - VIEW_MAX_AGE_MS };
+}
 
 function unwatch(): void {
   watcher?.w.close();
@@ -160,10 +167,10 @@ function ensureWatch(ino: bigint): void {
 /**
  * All live files (~/.pi/agent/sessions/live/*.json) with an alive pid. The folder is listed and
  * each file stat'ed only when the shared view no longer holds (see `view`); a file is read and
- * parsed again only when its stamp moved. Pids are checked on every call (a process that dies
- * writes nothing). Contract: pi-config/extensions/sessions/public/SCHEMA.md. Read-only: never
+ * parsed again when the watch names it, or, at a listing, when its stamp moved. Pids are checked on every call (a
+ * process that dies writes nothing). Contract: pi-config/extensions/sessions/public/SCHEMA.md. Read-only: never
  * delete or rewrite anything there, not even dead records (pi writers clean those up). `rec` is
- * shared between calls: consumers never mutate it.
+ * shared between calls (the same object while the record isn't read again): consumers never mutate it.
  */
 export function readLiveRecords(opts: { includeOwn?: boolean } = {}): RawLiveRecord[] {
   const out: RawLiveRecord[] = [];
@@ -174,6 +181,8 @@ export function readLiveRecords(opts: { includeOwn?: boolean } = {}): RawLiveRec
   return out;
 }
 
+const stampOf = (st: { ino: bigint; size: bigint; mtimeNs: bigint; ctimeNs: bigint }): string => `${st.ino}:${st.size}:${st.mtimeNs}:${st.ctimeNs}`;
+
 function liveView(): RawLiveRecord[] {
   let dir;
   try {
@@ -183,82 +192,120 @@ function liveView(): RawLiveRecord[] {
     unwatch();
     return [];
   }
-  const dirStamp = `${dir.ino}:${dir.size}:${dir.mtimeNs}:${dir.ctimeNs}`;
+  const dirStamp = stampOf(dir);
+  const changedMs = Number((dir.mtimeNs > dir.ctimeNs ? dir.mtimeNs : dir.ctimeNs) / 1_000_000n);
   const now = Date.now();
-  if (view && watcher && !named.whole && now - view.at < VIEW_MAX_AGE_MS) {
+  if (view && watcher && watcher.ino === dir.ino && view.ino === dir.ino && !named.whole) {
+    let at = view.at;
+    if (now - at >= VIEW_MAX_AGE_MS) {
+      // A missed add or removal: the folder's names against the view's, no stat of a record already held.
+      if (!nameMissed()) return list(dir.ino, dirStamp, changedMs, now);
+      at = now;
+    }
     if (named.names.size) {
       // Only the records the watch named are read again (a heartbeat: its own file), the folder never listed.
       const records = refreshNamed();
-      view = { dirStamp, at: view.at, records };
+      view = { dirStamp, ino: dir.ino, at, records };
       return records;
-    } else if (view.dirStamp === dirStamp) return view.records;
+    }
+    if (view.dirStamp === dirStamp || at !== view.at) {
+      view = { ...view, dirStamp, at };
+      return view.records;
+    }
     // The folder moved and no event has named what yet (the same tick as the write): listed, as before.
   }
-  ensureWatch(dir.ino);
+  return list(dir.ino, dirStamp, changedMs, now);
+}
+
+/** A full listing (every record stat'ed, read again when its stamp moved), kept as the view when a watch was armed
+    before it: an event after it names what changed. */
+function list(ino: bigint, dirStamp: string, dirChangedMs: number, now: number): RawLiveRecord[] {
+  ensureWatch(ino);
   named.names.clear();
   named.whole = false;
   const young: string[] = [];
   const records = listLive(young);
-  // Kept only with a watch armed before the listing: an event after it names what changed. A record whose stamp is
-  // too young to trust is named for the next call to read again (alone).
   for (const name of young) named.names.add(name);
-  const changedMs = Number((dir.mtimeNs > dir.ctimeNs ? dir.mtimeNs : dir.ctimeNs) / 1_000_000n);
-  view = watcher && records && now - changedMs >= SETTLE_MS ? { dirStamp, at: now, records } : null;
+  // A listing made while the folder's own stamp is younger than SETTLE_MS isn't kept: a record added or removed in
+  // the same clock tick would leave that stamp as it is, and its event may not have reached this process yet.
+  view = watcher && records && now - dirChangedMs >= SETTLE_MS ? { dirStamp, ino, at: now, records } : null;
   return records ?? [];
 }
 
-/** The view with each named record stat'ed and, when its stamp moved, read again (gone: dropped). A record written
-    within SETTLE_MS (a stamp that a second write in the same clock tick would leave as it is) is read now and stays
-    named, so the next call reads it again until its stamp is old enough to trust: never a listing of the folder. */
-function refreshNamed(): RawLiveRecord[] {
-  const now = Date.now();
-  const young: string[] = [];
-  for (const name of named.names) {
-    const path = join(LIVE_DIR, name);
-    let st;
-    try {
-      st = statSync(path, { bigint: true });
-    } catch {
-      parsed.delete(name);
-      continue;
-    }
-    const changedMs = Number((st.mtimeNs > st.ctimeNs ? st.mtimeNs : st.ctimeNs) / 1_000_000n);
-    const stamp = `${st.ino}:${st.size}:${st.mtimeNs}:${st.ctimeNs}`;
-    if (now - changedMs < SETTLE_MS) {
-      parsed.delete(name); // read whatever its stamp says
-      young.push(name);
-    }
-    readRecord(name, path, stamp);
+/** Names the records the folder holds that the view doesn't, and those it holds that the folder no longer does.
+    False when the folder can't be listed. */
+function nameMissed(): boolean {
+  liveListings++;
+  let names: string[];
+  try {
+    names = readdirSync(LIVE_DIR);
+  } catch {
+    return false;
   }
+  const seen = new Set<string>();
+  for (const name of names) {
+    if (!name.endsWith(".json") || name.startsWith(".")) continue;
+    seen.add(name);
+    if (!parsed.has(name)) named.names.add(name);
+  }
+  for (const name of parsed.keys()) if (!seen.has(name)) named.names.add(name);
+  return true;
+}
+
+/** The view with each named record read again (gone: dropped); the others stand as read. */
+function refreshNamed(): RawLiveRecord[] {
+  for (const name of named.names) readRecord(name, join(LIVE_DIR, name), null);
   named.names.clear();
-  for (const name of young) named.names.add(name);
   const out: RawLiveRecord[] = [];
   for (const hit of parsed.values()) if (hit.record) out.push(hit.record);
   return out;
 }
 
-/** One record's parse, read again only when its stamp moved. */
-function readRecord(name: string, path: string, stamp: string): { stamp: string; record: RawLiveRecord | null } {
-  let hit = parsed.get(name);
-  if (hit?.stamp === stamp) return hit;
-  let record: RawLiveRecord | null = null;
+/**
+ * One record's parse. With a listing's `stamp`, read again only when its stamp moved; with null (the watch named
+ * it), read now, the stamp taken from the file read. Gone: dropped. No owner (unparseable, or no usable pid):
+ * skipped until it changes. An owner with details that can't be trusted still counts: the file reads as live, with
+ * no details (fail closed).
+ */
+function readRecord(name: string, path: string, stamp: string | null): void {
+  const prev = parsed.get(name);
+  if (stamp !== null && prev?.stamp === stamp) return;
+  let text: string;
+  let at = stamp ?? "";
   try {
-    // No owner (unparseable, or no usable pid): skipped until it changes. An owner with details
-    // that can't be trusted still counts: the file reads as live, with no details (fail closed).
-    const text = readFileSync(path, "utf8");
-    noteRead("live records", text.length);
-    const read = readLiveRecord(JSON.parse(text));
-    if (read) record = { sessionFile: read.owner.sessionFile !== null ? canonicalPath(read.owner.sessionFile) : null, pid: read.owner.pid, rec: read.rec };
+    if (stamp !== null) text = readFileSync(path, "utf8");
+    else {
+      const fd = openSync(path, "r");
+      try {
+        at = stampOf(fstatSync(fd, { bigint: true }));
+        text = readFileSync(fd, "utf8");
+      } finally {
+        closeSync(fd);
+      }
+    }
   } catch {
-    // partially written or unreadable presence file: skip until it changes
+    parsed.delete(name); // removed (or unreadable) since it was named or listed
+    return;
   }
-  hit = { stamp, record };
-  parsed.set(name, hit);
-  return hit;
+  noteRead("live records", text.length);
+  let record: RawLiveRecord | null = null;
+  let raw: string | null = null;
+  try {
+    const read = readLiveRecord(JSON.parse(text));
+    if (read) {
+      raw = read.owner.sessionFile;
+      // The same session file as the last read of this record: its canonical form stands (one realpath per change).
+      const sessionFile = raw === null ? null : prev && prev.raw === raw && prev.record ? prev.record.sessionFile : canonicalPath(raw);
+      record = { sessionFile, pid: read.owner.pid, rec: read.rec };
+    }
+  } catch {
+    // partially written presence file: skipped until it changes (its next write is named, or its stamp moves)
+  }
+  parsed.set(name, { stamp: at, raw, record });
 }
 
 /** Every parseable record in the folder, dead pids included; null when it can't be listed. */
-function listLive(young: string[] = []): RawLiveRecord[] | null {
+function listLive(young: string[]): RawLiveRecord[] | null {
   liveListings++;
   const out: RawLiveRecord[] = [];
   let names: string[];
@@ -276,18 +323,17 @@ function listLive(young: string[] = []): RawLiveRecord[] | null {
     let stamp: string;
     try {
       const st = statSync(path, { bigint: true });
-      stamp = `${st.ino}:${st.size}:${st.mtimeNs}:${st.ctimeNs}`;
-      // Written within SETTLE_MS: a second write in the same clock tick could keep this stamp, so it is read now
-      // whatever its memo says and read again by the next call (the caller names it).
-      if (Date.now() - Number((st.mtimeNs > st.ctimeNs ? st.mtimeNs : st.ctimeNs) / 1_000_000n) < SETTLE_MS) {
-        parsed.delete(name);
-        young.push(name);
-      }
+      stamp = stampOf(st);
+      // Written within SETTLE_MS: a second write in the same clock tick (in place, before its event reaches this
+      // process) could keep this stamp, so it is named: the next call reads it again, alone.
+      if (Date.now() - Number((st.mtimeNs > st.ctimeNs ? st.mtimeNs : st.ctimeNs) / 1_000_000n) < SETTLE_MS) young.push(name);
     } catch {
+      parsed.delete(name);
       continue; // removed since the listing
     }
-    const hit = readRecord(name, path, stamp);
-    if (hit.record) out.push(hit.record);
+    readRecord(name, path, stamp);
+    const hit = parsed.get(name);
+    if (hit?.record) out.push(hit.record);
   }
   for (const name of parsed.keys()) if (!seen.has(name)) parsed.delete(name);
   return out;

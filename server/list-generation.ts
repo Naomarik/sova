@@ -4,8 +4,10 @@
 // older generation is never joined, shared or kept again. A build may still keep a row of the last
 // one (sessions-index.ts): most bumps also move the stores generation, which keeps none; a session
 // file this server wrote and one row's own change move only the generation, and the build tells
-// those by the file's stat and by the row's change number. Imports nothing, so every store can bump
-// it without an import cycle through sessions-index.ts.
+// those by the file's stat and by the row's change number. Imports nothing of Sova's but the idle read-out's counters, so every store can bump
+// it without an import cycle through sessions-index.ts (idle-readout.ts imports only node built-ins).
+import { fileURLToPath } from "node:url";
+import { callerOf, stackHere } from "./idle-readout";
 
 let generation = 0;
 /** Moves with every bump but sessionFileWritten's and sessionRowChanged's: a build keeps no row past it. */
@@ -16,12 +18,14 @@ const listeners = new Set<() => void>();
     session feed compares soon (server/session-feed.ts). */
 export function sessionsChanged(): void {
   stores++;
+  noteBump("sessionsChanged");
   bump();
 }
 
 /** This server wrote a session file: the same bump (no list is kept past it), except that a build
     tells the write by the file's own stat, so it still keeps the rows every other file gives. */
 export function sessionFileWritten(): void {
+  bumps.sessionFileWritten++;
   bump();
 }
 
@@ -29,6 +33,7 @@ export function sessionFileWritten(): void {
     mark nudge, the feed's safety net, a new feed connection), not by a bump: no row is kept past it. */
 export function listInputsMoved(): void {
   stores++;
+  noteBump("listInputsMoved");
 }
 
 /** One more each time the session feed is told to compare (any of its triggers, its safety net and
@@ -65,6 +70,7 @@ const rowChanges = new Map<string, number>();
     builds only this one again. */
 export function sessionRowChanged(path: string): void {
   rowChanges.set(path, ++rowSeq);
+  bumps.sessionRowChanged++;
   bump();
 }
 
@@ -76,6 +82,23 @@ export function rowChangeSeq(): number {
 /** Whether the row of `path` changed after `seq` (a rowChangeSeq taken earlier). */
 export function rowChangedSince(path: string, seq: number): boolean {
   return (rowChanges.get(path) ?? 0) > seq;
+}
+
+/** How many of each bump this process made, and where the two that keep no row came from (the idle
+    read-out, server/idle-readout-view.ts): by source file and line, fixed text from the code. */
+export const bumps = { sessionsChanged: 0, listInputsMoved: 0, sessionFileWritten: 0, sessionRowChanged: 0 };
+const storeCallers = new Map<string, number>();
+const HERE = fileURLToPath(import.meta.url);
+
+function noteBump(kind: "sessionsChanged" | "listInputsMoved"): void {
+  bumps[kind]++;
+  const key = `${kind} ${callerOf(stackHere(), HERE)}`;
+  storeCallers.set(key, (storeCallers.get(key) ?? 0) + 1);
+}
+
+/** "<kind> <file>:<line>" → count. */
+export function storeBumpCallers(): ReadonlyMap<string, number> {
+  return storeCallers;
 }
 
 function bump(): void {

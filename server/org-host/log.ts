@@ -11,7 +11,8 @@ import { createHash } from "node:crypto";
 import { closeSync, existsSync, fstatSync, fsyncSync, ftruncateSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, writeSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { Json, Step } from "../statecharts";
-import { indexOf, keysOf, linesAt, NONE, type LineKeys } from "./log-index";
+import { noteRead } from "../idle-readout";
+import { indexOf, indexStats, keysOf, linesAt, NONE, type LineKeys } from "./log-index";
 
 export type RedactRule = "drop" | "contact" | "digest";
 
@@ -200,6 +201,7 @@ export function readRows(dirs: string[], filter: RowFilter = {}, problems: LogPr
   const want = filter.sessions ? new Set(filter.sessions) : filter.session ? new Set([filter.session]) : null;
   const events = filter.events ? new Set(filter.events) : null;
   const rows: LogRow[] = [];
+  const read0 = indexStats.bytesRead;
   const keep = (k: LineKeys): boolean =>
     !(want && (k.session == null || !want.has(k.session))) &&
     !(filter.since != null && k.at < filter.since) &&
@@ -241,6 +243,7 @@ export function readRows(dirs: string[], filter: RowFilter = {}, problems: LogPr
       }
     }
   }
+  if (indexStats.bytesRead > read0) noteRead("statecharts log rows", indexStats.bytesRead - read0);
   rows.sort((a, b) => a.at - b.at);
   if (filter.newestFirst) rows.reverse();
   return filter.limit != null ? rows.slice(0, filter.limit) : rows;

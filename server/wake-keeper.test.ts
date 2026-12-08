@@ -367,5 +367,13 @@ test("homes with no wakes cost nothing per tick: one counted pass, then only fol
   await keeper.tick();
   assert.equal(passes(), p0 + 1, "the safety pass is counted");
   assert.ok(t.r.calls.includes(`open ${join(other, "sessions", "d.jsonl")}`), "and finds it");
+  // One this process wrote (a background job's end card for a closed chat): followed at once, no pass, no event.
+  const third = homes[7]!;
+  const thirdPath = join(third, "sessions", "e.jsonl");
+  put(join(third, "wakes"), [{ id: "n3", at: t.r.now + 1000 }], { path: thirdPath, id: "c7" });
+  index.follow(join(third, "wakes"));
+  t.r.now += 1000;
+  await keeper.tick();
+  assert.ok(t.r.calls.includes(`open ${thirdPath}`), "a folder this process wrote fires on time");
   t.cleanup();
 });

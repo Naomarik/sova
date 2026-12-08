@@ -5,7 +5,7 @@ import { chatHome, homeOfSessionFile, listHomeIds } from "./chat-homes/root";
 import { reopenWorkerChat, wakeOwnerOf, workerChatsOf } from "./chat-host";
 import { moveHold } from "./chat-homes/move-root";
 import { getSessionSummary } from "./sessions-index";
-import { LEAD_MS, TICK_MS, wakeDir, wakeDirFor, WakeHomes, WakeKeeper, wakesOn, type WakeWorker } from "./wake-keeper";
+import { LEAD_MS, onWakesWritten, TICK_MS, wakeDir, wakeDirFor, WakeHomes, WakeKeeper, wakesOn, type WakeWorker } from "./wake-keeper";
 
 const RESUME_WAIT_MS = 20_000;
 const num = (v: string | undefined, fallback: number) => (Number(v) > 0 ? Number(v) : fallback);
@@ -34,6 +34,7 @@ export function startWakeKeeper(env: NodeJS.ProcessEnv = process.env): WakeKeepe
   onChatEvent((e) => {
     if (e.type === "settled" || e.type === "closed") homes.note(e.chatId);
   });
+  onWakesWritten((d) => homes.follow(d));
   const keeper = new WakeKeeper({
     dir,
     dirs: () => homes.dirs(),

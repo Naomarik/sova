@@ -71,6 +71,17 @@ export const wakeDirFor = (sessionId: string): string => {
 };
 /** Every folder the keeper sweeps: the state root's and each home's. */
 export const wakeDirs = (): string[] => [wakeDir(), ...listHomeIds().map((id) => join(chatHome(id), HOME_WAKES))];
+/** Told when this process wrote wake records into a folder (background jobs' end cards for a chat that may be
+    closed): the keeper follows that folder at once, as it does a home whose chat told of it. */
+const writtenHooks = new Set<(dir: string) => void>();
+export function onWakesWritten(fn: (dir: string) => void): () => void {
+  writtenHooks.add(fn);
+  return () => writtenHooks.delete(fn);
+}
+export function wakesWritten(dir: string): void {
+  for (const fn of writtenHooks) fn(dir);
+}
+
 /** How often the followed homes are checked against every home (a wakes folder no event told of): counted. */
 export const WAKE_HOMES_PASS_MS = 10 * 60_000;
 
@@ -119,6 +130,10 @@ export class WakeHomes {
     if (!home) return;
     const dir = join(home, HOME_WAKES);
     if (!this.followed.has(dir) && this.exists(dir)) this.followed.add(dir);
+  }
+  /** This process wrote records into `dir` (a home's wakes folder): followed from now on. */
+  follow(dir: string): void {
+    if (dir !== this.o.stateDir()) this.followed.add(dir);
   }
   /** The folders to sweep now; a full pass first when one is due. */
   dirs(): string[] {

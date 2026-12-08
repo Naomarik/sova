@@ -22,7 +22,7 @@ import { publishWakes } from "../pi-config/extensions/subagents/wake-store.ts";
 import { cgroupProcs, JOBS_UNIT_PREFIX_ENV, realProc } from "./background-jobs-capture";
 import { stateHash } from "./project-services/store";
 import { stateRoot } from "./state-root";
-import { wakeDirFor, wakesOn } from "./wake-keeper";
+import { wakeDirFor, wakesOn, wakesWritten } from "./wake-keeper";
 import { idlePeriod, noteTimerWork } from "./idle-readout";
 
 /**
@@ -110,6 +110,7 @@ export function publishJobWakes(dir: string, wakes: string | null, sessionId: st
     .filter((j) => j.ended!.card === "wake")
     .map((j) => ({ id: j.id, at: j.ended!.at }));
   publishWakes({ dir: wakes, sessionId, path }, JOBS_WAKE_SOURCE, items, now);
+  wakesWritten(wakes);
 }
 
 /** What a requested job leaves once it ended: its env file, and its own sandbox tmp. */

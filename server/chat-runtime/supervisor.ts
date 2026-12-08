@@ -10,7 +10,7 @@ import { stateRoot } from "../state-root";
 import { GC_TIMER_OFF } from "./gc-timer";
 import { writeGitCleanupConfig } from "../../pi-config/extensions/sandbox/env.ts";
 import { gitCleanupConfigPath } from "../git-no-background";
-import { idlePeriod, noteTimerWork } from "../idle-readout";
+import { idlePeriod, noteCall, noteTimerWork } from "../idle-readout";
 import { UNIT_LOOK_DELAY_MS, type UnitWatch, type UnitWatchFactory } from "../project-services/unit-watch";
 
 /**
@@ -1144,6 +1144,8 @@ export class ChatSupervisor {
           await this.lost(id, t.lostDetail);
           continue;
         }
+        // Each chat this pass looks at (the read-out bounds the driver's reads by it).
+        noteCall("chat supervisor chat look");
         if (t.draining || (!this.looksUp(id, t) && (await this.check(id)) !== "up")) continue;
         if (t.reaping !== null && this.now() - t.reaping >= REAP_WAIT_MS) {
           t.reaping = null;

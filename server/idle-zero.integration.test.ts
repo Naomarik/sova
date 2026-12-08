@@ -15,6 +15,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { after, before, describe, test } from "node:test";
 import { buildIdleFixture, type IdleFixture, startHeartbeats } from "../scripts/idle-fixture.mjs";
+import { FS_SAMPLE } from "./idle-readout";
 import { type HermeticServer, startHermeticServer } from "./testing/hermetic-server";
 
 interface Known {
@@ -31,6 +32,11 @@ const KNOWN: Known[] = [
   // File-system calls outside /proc and /sys: judged by their sampled callers (fs.sampledCallers.*), each named
   // below like a spawn's; the totals are summaries of those.
   { match: /^fs\.(total|byFunction\.|counting|sampleEvery)/, branch: "(each fs.sampledCallers entry)", why: "totals of the sampled callers" },
+  // Kept, bounded (asserted below): the chat supervisor's look at each chat under the detached driver (no unit events)
+  // stats the chat's unit record; the record itself is read again only when it changed (reads.detached unit records
+  // stays unexplained: an unchanged record re-read fails).
+  { match: /^calls\.chat supervisor chat look( |$)/, branch: "(kept: the supervisor's looks at its chats, what the record stats are bounded by)", why: "counts every chat each pass looks at" },
+  { match: /^fs\.sampledCallers\.statSync server\/project-services\/drivers\.ts:\d+ < .*server\/chat-runtime\/supervisor\.ts:/, branch: "(kept: a detached chat's record stamp, one stat a look)", why: "asserted below: at most 2 stats a look" },
   { match: /^fs\.sampledCallers\..*(server\/sessions-index\.ts|server\/worker-sessions\.ts|server\/session-groups\.ts|server\/session-tags\.ts|server\/message-label|server\/decide-|server\/live\.ts|server\/chat-homes\/|server\/project-folder\.ts|server\/project-sessions\.ts|server\/orgs\.ts|server\/projects\/contributions\.ts|server\/overseer\.ts|server\/owner-attention\.ts|server\/outreach\/log\.ts|server\/spec-drafts-state\.ts|server\/session-shares\.ts|server\/share\/session-live\.ts|server\/project-services\/(release|deploy)|server\/sova-chat-names\.ts|server\/session-titles\.ts|server\/archive-compress\/|server\/signals-store\.ts|server\/attention-signals\.ts|server\/seen\.ts|server\/session-archive|server\/drafts|server\/preview-kept|server\/public-links\.ts|server\/share\/ingress\.ts)/, branch: "feat/idle-session-list", why: "what rides each list build and the 10 s ticks: rows' stats and reads, project rows' folders, the attention digest (orgs, owner, outreach, release and deploy items), tags, labels, decision secrets, live and home lookups" },
   { match: /^fs\.sampledCallers\..*(job-store\.ts|server\/background-jobs\.ts)/, branch: "feat/idle-jobs", why: "the keeper's job-record reads (and the monitor's running-job count)" },
   { match: /^fs\.sampledCallers\..*(server\/worktrees\.ts|server\/merge-readiness\.ts|server\/merge-queue\/|server\/project-worktrees\.ts|pi-config\/extensions\/worktrees\/|server\/worktree-retire|server\/cleanup-switch\.ts|server\/project-root\.ts|server\/projects\/(setup-chat|runtime|chat-record)\.ts|server\/project-services\/(on-merge|observe)\.ts)/, branch: "feat/idle-git", why: "readiness and worktree stamps, the queue's reads" },
@@ -151,6 +157,21 @@ function judge(label: string, w: { counters: Record<string, number>; childTicks:
   console.log(`[idle-zero] ${label}: totals ${JSON.stringify(t)}\n  moved ${JSON.stringify(w.counters)}`);
   assert.deepEqual(unexplained(w.counters), [], `new idle work (${label})`);
   if (t.spawns === 0) assert.equal(t.childTicks, 0, `children ran that the read-out didn't count (${label})`);
+  judgeChatLooks(label, w.counters);
+}
+
+/** The detached supervisor's kept file calls, bounded: a look at a chat stats its unit record (owns), and the driver's
+    status every 30 s stats it once more; never a read of an unchanged record. Sampled one in `fs.sampleEvery`, so one
+    sample of slack. Holds with no chat too (no look, no stat). */
+const STATS_A_LOOK = 2;
+function judgeChatLooks(label: string, c: Record<string, number>): void {
+  const looks = c["calls.chat supervisor chat look"] ?? 0;
+  const every = FS_SAMPLE;
+  const sampled = Object.entries(c)
+    .filter(([k]) => /^fs\.sampledCallers\.statSync server\/project-services\/drivers\.ts:\d+ < .*server\/chat-runtime\/supervisor\.ts:/.test(k))
+    .reduce((n, [, v]) => n + v, 0);
+  console.log(`[idle-zero] ${label}: chat supervisor ${looks} looks, ${sampled} sampled record stats (bound ${STATS_A_LOOK} a look)`);
+  assert.ok(sampled * every <= STATS_A_LOOK * looks + every, `a chat look's record stats (${label}): about ${looks ? Math.round((sampled * every) / looks) : sampled * every} a look, bound ${STATS_A_LOOK}`);
 }
 
 describe("an idle server does no work", { skip: process.platform !== "linux" && "reads /proc" }, () => {

@@ -26,7 +26,7 @@ import {
   type LeavingReason,
 } from "../../pi-config/extensions/claude-code/accounts.ts";
 import type { KeychainOptions } from "../../pi-config/extensions/claude-code/keychain.ts";
-import type { ClaudePoolInfo, ClaudePoolLogin } from "../../shared/protocol";
+import type { ClaudeLoginStanding, ClaudePoolInfo, ClaudePoolLogin } from "../../shared/protocol";
 import { writeFileAtomic } from "../sync/logins-stores";
 import {
   activateStaged,
@@ -43,7 +43,7 @@ import {
   INCOMING_DIR_NAME,
   type LoginFiles,
 } from "./creds";
-import { emptyDoc, mergeDocs, newPoolLogin, parseDoc, plausible, poolOrder, reg, sameDoc, standingNow, type PoolDoc, type PoolLogin, type PoolStanding, type PoolUsage } from "./doc";
+import { accountLimitNow, emptyDoc, mergeDocs, newPoolLogin, parseDoc, plausible, poolOrder, reg, sameDoc, standingNow, type PoolDoc, type PoolLogin, type PoolStanding, type PoolUsage } from "./doc";
 import { readJournal, setOp, type JournalOp } from "./journal";
 
 /**
@@ -185,6 +185,12 @@ export function clearPicksOf(agentDir: string, sessionId: string): void {
   let names: string[] = [];
   try { names = readdirSync(join(agentDir, ACCOUNTS_DIR_NAME)); } catch { return; }
   for (const id of names) if (isLoginId(id)) clearLoginPick(agentDir, id, sessionId);
+}
+
+/** A pool standing as the wire shows it. */
+function wireStanding(s: PoolStanding | null, now: number): ClaudeLoginStanding {
+  if (s?.kind === "limit") return { state: "limited", until: s.until ?? now, ...(s.window ? { window: s.window } : {}) };
+  return s?.kind === "auth" ? { state: "auth" } : { state: "ready" };
 }
 
 export class PoolAgent {
@@ -943,12 +949,16 @@ export class PoolAgent {
 
   /**
    * A login this device holds, as its spawns read it: this host's own standing (an auth mark lasts
-   * until its credentials, file or keychain item, change), not the pool's, which only learns it when
-   * the login is handed on. Accounts shows it, as the Usage page does (§app.claude-logins/accounts-tab).
+   * until its credentials, file or keychain item, change; its reason kept for the chip's hover), not
+   * the login's own pool standing, which only learns it when the login is handed on and can be stale
+   * for one taken back from free. Ready here still shows a limit the pool knows for another login of
+   * the same account. Accounts shows it, as the Usage page does (§app.claude-logins/accounts-tab).
    */
-  private heldStanding(id: string, state: ReturnType<typeof readAccountsState>, now: number): PoolStanding | null {
+  private heldStanding(doc: PoolDoc, id: string, state: ReturnType<typeof readAccountsState>, now: number): ClaudeLoginStanding {
     const r = readiness(state.logins[id], loginDir(this.o.agentDir, id), now, this.o.keychain);
-    return r.state === "auth" ? { kind: "auth" } : r.state === "limited" ? { kind: "limit", until: r.until, ...(r.window ? { window: r.window } : {}) } : null;
+    if (r.state === "auth") return { state: "auth", ...(r.message ? { message: r.message } : {}) };
+    if (r.state === "limited") return { state: "limited", until: r.until, ...(r.window ? { window: r.window } : {}) };
+    return wireStanding(accountLimitNow(doc, id, now), now);
   }
 
   /** What this device knows of a login's standing, to hand on with it: undefined = nothing to say. */
@@ -1179,7 +1189,7 @@ export class PoolAgent {
     const state = readAccountsState(this.o.agentDir);
     const logins: ClaudePoolLogin[] = poolOrder(doc).map((id) => {
       const l = doc.logins[id]!;
-      const standing = l.holder.device === this.self && !l.holder.free ? this.heldStanding(id, state, now) : standingNow(doc, id, now);
+      const standing = l.holder.device === this.self && !l.holder.free ? this.heldStanding(doc, id, state, now) : wireStanding(standingNow(doc, id, now), now);
       const op = journal.ops[id];
       const staysHere = l.holder.device === this.self && this.keychainOnly(id);
       return {
@@ -1190,7 +1200,7 @@ export class PoolAgent {
         enabled: l.enabled.value,
         holder: { device: l.holder.device, label: label(l.holder.device), free: l.holder.free, stuck: !l.holder.free && !up(l.holder.device), since: l.holder.at },
         pin: l.pin.value,
-        standing: standing?.kind === "limit" ? { state: "limited", until: standing.until ?? now, ...(standing.window ? { window: standing.window } : {}) } : standing?.kind === "auth" ? { state: "auth" } : { state: "ready" },
+        standing,
         ...(l.usage.value ? { usage: { ...l.usage.value, at: l.usage.at } } : {}),
         ...(op ? { moving: { op: op.op, state: op.state, ...(op.op === "leave" ? { reason: op.reason } : {}), ...("peer" in op && op.peer ? { peer: op.peer } : {}) } } : {}),
         ...(staysHere ? { staysHere: true as const } : !l.holder.free && l.returnAsk.value !== null && l.returnAsk.value >= l.holder.seq ? { returnAsked: true } : {}),

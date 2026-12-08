@@ -4,7 +4,7 @@
 // that throws at a named step and is replaced by a fresh one over the same directories (which replays
 // the journal). Processes on a login are faked pids here; with real ones: agent.integration.test.ts.
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { isAbsolute, join, relative } from "node:path";
 import { after, describe, test } from "node:test";
@@ -674,6 +674,71 @@ describe("the keeper, removal, and a device that holds no subscription login", (
   });
 });
 
+describe("what Accounts shows of a login's standing (§app.claude-logins/accounts-tab; Linux: the sign-in is a file)", () => {
+  const stateFile = (d: Device) => join(d.agentDir, "claude-accounts-state.json");
+  const writeState = (d: Device, logins: Record<string, unknown>) => writeFileSync(stateFile(d), JSON.stringify({ version: 1, logins }));
+
+  test("a login held here shows this device's own mark, reason included; one kept free here or held elsewhere shows the pool's", async () => {
+    // d holds L1, the keeper k keeps L2 free, e holds L3; three accounts, so no limit is shared.
+    const { w, k, clock } = await pool(["k", "d", "e"], [[L1, "acct-one"], [L2, "acct-two"], [L3, "acct-three"]]);
+    const d = w.dev("d");
+    const e = w.dev("e");
+    want(d);
+    await d.agent.tick();
+    want(e, { excludeLogins: [L1, L2] });
+    await e.agent.tick();
+    await w.syncAll();
+    assert.deepEqual([holder(d, L1), holder(d, L2), holder(d, L3)].map((h) => h && { device: h.device, free: h.free }), [{ device: "d", free: false }, { device: "k", free: true }, { device: "e", free: false }]);
+    const until = clock.now + 60 * MIN;
+    const marks = {
+      auth: (dev: Device, id: string) => ({ kind: "auth", at: clock.now, message: "OAuth token has expired", ...(existsSync(credsPath(dev, id)) ? { credentialsMtime: statSync(credsPath(dev, id)).mtimeMs } : {}) }),
+      limit: () => ({ kind: "limit", at: clock.now, until, window: "five_hour" }),
+      none: () => undefined,
+    };
+    const places = { "held here": { viewer: d, id: L1 }, "kept free here": { viewer: k, id: L2 }, "held elsewhere": { viewer: d, id: L3 } };
+    const expected: Record<keyof typeof places, Record<keyof typeof marks, unknown>> = {
+      "held here": { auth: { state: "auth", message: "OAuth token has expired" }, limit: { state: "limited", until, window: "five_hour" }, none: { state: "ready" } },
+      // This device's own record is read only for a login it holds; otherwise the pool's standing, which knows nothing here.
+      "kept free here": { auth: { state: "ready" }, limit: { state: "ready" }, none: { state: "ready" } },
+      "held elsewhere": { auth: { state: "ready" }, limit: { state: "ready" }, none: { state: "ready" } },
+    };
+    for (const [place, { viewer, id }] of Object.entries(places) as Array<[keyof typeof places, (typeof places)[keyof typeof places]]>) {
+      for (const [mark, make] of Object.entries(marks) as Array<[keyof typeof marks, (dev: Device, id: string) => unknown]>) {
+        const s = make(viewer, id);
+        writeState(viewer, s ? { [id]: s } : {});
+        assert.deepEqual(viewer.agent.view().logins.find((l) => l.id === id)!.standing, expected[place][mark], `${mark} mark, ${place}`);
+      }
+    }
+    // Signed in again here: the file rewritten after the mark ends it, though the mark is still recorded.
+    writeState(d, { [L1]: marks.auth(d, L1) });
+    const later = new Date(statSync(credsPath(d, L1)).mtimeMs + 60_000);
+    utimesSync(credsPath(d, L1), later, later);
+    assert.deepEqual(d.agent.view().logins.find((l) => l.id === L1)!.standing, { state: "ready" });
+  });
+
+  test("held here and ready here, it still shows a limit its account hit on another device", async () => {
+    // L1 and L3 share acct-one: d holds L1; e borrows L3, hits the limit, and L3 goes back to the keeper with it.
+    const { w, k, clock } = await pool(["k", "d", "e"], [[L1, "acct-one"], [L2, "acct-two"], [L3, "acct-one"]]);
+    const d = w.dev("d");
+    const e = w.dev("e");
+    want(d);
+    await d.agent.tick();
+    want(e, { excludeLogins: [L1, L2] });
+    await e.agent.tick();
+    assert.equal(holder(e, L3)?.device, "e");
+    const until = clock.now + 60 * MIN;
+    writeState(e, { [L3]: { kind: "limit", at: clock.now, until, window: "five_hour" } });
+    markLeaving(e.agentDir, L3, "limit", clock.now);
+    await e.agent.tick();
+    await w.syncAll();
+    assert.deepEqual({ device: holder(k, L3)!.device, free: holder(k, L3)!.free, standing: k.agent.doc().logins[L3]!.standing.value?.kind }, { device: "k", free: true, standing: "limit" });
+    assert.equal(existsSync(stateFile(d)), false, "d recorded nothing: the limit was hit elsewhere");
+    assert.deepEqual(d.agent.view().logins.find((l) => l.id === L1)!.standing, { state: "limited", until, window: "five_hour" });
+    clock.now = until + 1;
+    assert.deepEqual(d.agent.view().logins.find((l) => l.id === L1)!.standing, { state: "ready" }, "until its reset");
+  });
+});
+
 describe("a Mac's keychain-only login (§app.claude-logins/macos-keychain)", () => {
   /** Keeper `k`; Mac `m` holds L3, whose sign-in is only a keychain item (its directory has no file). */
   async function macWorld(platform: NodeJS.Platform = "darwin") {
@@ -749,11 +814,15 @@ describe("a Mac's keychain-only login (§app.claude-logins/macos-keychain)", () 
     assert.deepEqual(m.agent.view().logins.find((l) => l.id === L3)!.standing, { state: "ready" });
   });
 
-  test("one kept free here (as the keeper's) is taken back and used here", async () => {
-    const { m, stays } = await macWorld();
+  test("one kept free here (as the keeper's) is taken back and used here; Accounts then shows this device's standing, not the pool's stale one", async () => {
+    const { m, clock, stays } = await macWorld();
+    // Kept free with a sign-in mark (keepHere hands the standing to the pool), then signed in again here: no mark left.
+    m.agent.updateDoc((doc) => { doc.logins[L3]!.standing = reg({ kind: "auth" }, clock.now, "m"); });
     updateAccountsFor(m.agentDir, L3, null);
     await m.agent.tick();
     stays();
+    assert.deepEqual(m.agent.doc().logins[L3]!.standing.value, { kind: "auth" }, "taking it back leaves the pool's standing as it was");
+    assert.deepEqual(m.agent.view().logins.find((l) => l.id === L3)!.standing, { state: "ready" });
   });
 
   test("not macOS: nothing is asked of a keychain", async () => {

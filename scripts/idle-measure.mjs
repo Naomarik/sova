@@ -5,15 +5,16 @@
 // service runs it, a stand-in model, a sentinel home), removed at the end.
 //
 //   node scripts/idle-measure.mjs [--seconds 600] [--warmup 90] [--phases none,ws,browser] [--out <file.json>]
-//                                 [--strict] [--sessions 6000] [--jobs 1500] [--worktrees 60] [--adopted 10] [--live 5] [--projects 0] [--env KEY=VALUE ...] [--keep]
+//                                 [--strict] [--fs-budget 50] [--sessions 6000] [--jobs 1500] [--worktrees 60] [--adopted 10] [--live 5] [--projects 0] [--env KEY=VALUE ...] [--keep]
 //
 // Phases, one after another on the same server:
 //   none     no client at all.
 //   ws       one idle session-feed client (WS /ws/watch?feed=sessions&rows=1), as a window's list holds open.
 //   browser  one idle Sova tab in a headless Chrome or Chromium (SOVA_TOUR_BROWSER, else chromium /
 //            google-chrome-stable on PATH), opened on the chat list and left there: the page's own polls included.
-// --strict fails (exit 1) on any counter of the no-client or feed-socket phase that isn't kept by decision (KEPT):
-// the check for sources slower than the standing test's 20 s windows.
+// --strict fails (exit 1) on any counter of the no-client or feed-socket phase that isn't kept by decision (KEPT),
+// and on file-system calls above --fs-budget per second (default 50; needs the preload, which this script sets):
+// the check for sources slower than the standing test's 20 s windows and for stat-only sweeps.
 // For each: the server's own CPU (utime+stime), the CPU of the children it started and reaped (cutime+cstime), the
 // CPU of its live descendants, all as % of one core averaged over the phase, the peak 10 s window, and the read-out's
 // counters that moved (list builds and causes, store bumps by line, feed diffs, child processes by program, command
@@ -36,6 +37,9 @@ const warmup = Number(val("--warmup", "90"));
 const phases = String(val("--phases", "none,ws")).split(",").filter(Boolean);
 const out = val("--out");
 const strict = args.includes("--strict");
+/** --strict's budget of file-system calls per second (outside /proc, /sys). A stamp check by stat is fine at idle;
+    a sweep that stats every chat or session file is not, and it is what this catches. */
+const fsBudget = Number(val("--fs-budget", "50"));
 const fixture = { sessions: Number(val("--sessions", "6000")), jobs: Number(val("--jobs", "1500")), worktrees: Number(val("--worktrees", "60")) };
 const adoptedBuilds = Number(val("--adopted", "10"));
 const liveChats = Number(val("--live", "5"));
@@ -238,9 +242,21 @@ const KEPT = [
   /^timers\.feed watch (live check|re-sync)$/,
   // The supervisor's /proc poll of running chats under the detached driver only (no unit events): checked below.
   /^timers\.chat supervisor watch$/,
-  // The counter's own state.
-  /^fs\.(counting|sampleEvery)$/,
+  // File-system calls are judged by their rate against --fs-budget (below), not one by one.
+  /^fs\./,
 ];
+
+/** The file-system calls of a phase by the deepest in-tree file of each sampled caller chain, estimated (× sampleEvery). */
+function fsByFile(counters) {
+  const by = new Map();
+  for (const [k, v] of Object.entries(counters)) {
+    if (!k.startsWith("fs.sampledCallers.")) continue;
+    const chain = k.slice("fs.sampledCallers.".length).split(" ").slice(1).join(" ").split(" < ");
+    const file = (chain.at(-1) ?? "?").replace(/:\d+$/, "");
+    by.set(file, (by.get(file) ?? 0) + v * 64);
+  }
+  return [...by].sort((a, b) => b[1] - a[1]);
+}
 function strictVerdict(results, serverLog) {
   const detached = /\[chat-host\][^\n]*detached sessions/.test(serverLog);
   const out = [];
@@ -251,6 +267,9 @@ function strictVerdict(results, serverLog) {
       else if (!KEPT.some((re) => re.test(k)) && !k.startsWith("changes.storeCallers.")) out.push(`${r.phase}: ${k} +${v}`);
     }
     if (r.cpu.reapedChildren > 0 && !(r.counters["spawns.total"] > 0) && !(meta.adopted?.started > 0)) out.push(`${r.phase}: children used ${r.cpu.reapedChildren}% with no child counted`);
+    const fsRate = (r.counters["fs.total"] ?? 0) / Math.max(1, r.seconds);
+    if (fsRate > fsBudget)
+      out.push(`${r.phase}: ${fsRate.toFixed(0)} file-system calls/s (budget ${fsBudget}): ${fsByFile(r.counters).slice(0, 6).map(([f, n]) => `${f} ~${Math.round(n / r.seconds)}/s`).join(", ")}`);
   }
   return out;
 }
@@ -261,6 +280,7 @@ function summary(results, meta) {
     lines.push("", `## ${r.phase} (${r.seconds} s)`);
     lines.push(`server ${r.cpu.server}% of a core (user ${r.cpu.serverUser}, sys ${r.cpu.serverSys}); reaped children ${r.cpu.reapedChildren}%; live descendants ${r.cpu.liveDescendants}%; peak 10 s ${r.cpu.peak10s}%`);
     lines.push(`  threads: ${Object.entries(r.threads ?? {}).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}%`).join(", ")}`);
+    if (r.counters["fs.total"]) lines.push(`  file-system calls: ${Math.round(r.counters["fs.total"] / Math.max(1, r.seconds))}/s; by file: ${fsByFile(r.counters).slice(0, 6).map(([f, n]) => `${f} ~${Math.round(n / r.seconds)}/s`).join(", ")}`);
     if (r.monitorSampler) lines.push(`  resource monitor: every ${r.monitorSampler.intervalMs} ms, avg tick ${r.monitorSampler.avgTickMs} ms, last ${r.monitorSampler.lastTickMs} ms`);
     const c = Object.entries(r.counters).sort(([a], [b]) => a.localeCompare(b));
     for (const [k, v] of c) lines.push(`  ${k}: ${v}`);

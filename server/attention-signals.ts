@@ -501,6 +501,22 @@ export class AttentionSignals {
     this.schedule(PASS_DELAY_MS);
   }
 
+  /**
+   * A decision provider may have become available, or changed (a key added or changed, a sign-in, the provider
+   * settings: server/decide-availability.ts): what waited on one runs now. Failed decisions are asked again at once
+   * instead of at their retry time, and one whole-list pass looks for every turn left unclassified meanwhile.
+   */
+  providersChanged(): void {
+    if (!this.started) return;
+    for (const [key, a] of this.attempts) if (!a.final) this.attempts.delete(key);
+    for (const [path, r] of this.retryTimers) {
+      r.t();
+      this.queued.add(path);
+    }
+    this.retryTimers.clear();
+    this.settingsChanged();
+  }
+
   /** The Decisions settings were written (the feature switched on, a folder excluded): one whole-list pass. */
   settingsChanged(): void {
     if (!this.started) return;

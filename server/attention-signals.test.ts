@@ -648,6 +648,41 @@ describe("what sets a pass off: an event or a due time, never a clock (§app.dec
     assert.equal(h.provider.calls.length, sig.TICK_BUDGET + 1, "then the rest");
   });
 
+  test("no provider, a turn waiting: a key added restarts it, with no session event and no poll", async () => {
+    const { watchDecisionProviders } = await import("./decide-availability");
+    const { deleteJevKey, readJevKey, writeJevKey } = await import("./decide-secret");
+    const t = fakeTimers();
+    const path = file(finishedTurn());
+    const fake = createFakeProvider({ reply: ANSWERS });
+    // A provider exists exactly while a Jev key is stored, as the decision chain reads it.
+    const h = harness({ list: async () => [summary(path)], row: async (p) => summary(p), provider: () => (readJevKey({}) ? fake : null), timer: t.timer });
+    h.s.start(0);
+    t.fire();
+    await h.s.idle();
+    h.replyAt.set(path, NOW - 60_000);
+    h.s.noteFile(path);
+    t.fire();
+    await h.s.idle();
+    assert.equal(fake.calls.length, 0, "no provider: nothing asked");
+    assert.deepEqual(t.live(), [], "and nothing polls for one");
+    const stop = watchDecisionProviders({ agentDir, stateRoot: join(agentDir, "sova") }, () => h.s.providersChanged(), { settleMs: 20 });
+    try {
+      writeJevKey("jev-test-key-0123456789abcdef");
+      const at = Date.now();
+      while (!t.live().length) {
+        assert.ok(Date.now() - at < 10_000, "the key's write is heard");
+        await new Promise((r) => setTimeout(r, 10));
+      }
+      t.fire();
+      await h.s.idle();
+      assert.equal(fake.calls.length, 1, "the waiting turn is asked once the key is there");
+      assert.ok(h.stored().sessions[summary(path).id], "and stored");
+    } finally {
+      stop();
+      deleteJevKey();
+    }
+  });
+
   test("a failed decision is asked again by one timer at RETRY_MS, never by a scan", async () => {
     const t = fakeTimers();
     const path = file(finishedTurn());

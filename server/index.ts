@@ -43,7 +43,7 @@ import { pruneVisitorLogs } from "./visitor-identity";
 import { acquireChatHandle, chatHandle, chatHandles, chatsReady, disposeAllChats, onAgentSettled, onChatEvent, onCompacted, onReceiverIdle, warmChatRuntime } from "./chat-handle";
 import { receiverSpecial, startTopicDelivery } from "./topic-delivery";
 import { projectOverseerOfPath } from "./project-overseer-store";
-import { stateRoot } from "./state-root";
+import { agentRoot, stateRoot } from "./state-root";
 import { noteStallHead, noteStallShutdown, stallGauge } from "./stall-recorder";
 import { cappedWebSocket } from "./runtime-quirks";
 import { decodeWorkers, teamDuties, invalidateUsageMemo, recordUsage, usageRefreshBusy } from "./insights";
@@ -84,7 +84,8 @@ import { setSovaPort } from "./extensions";
 import { startExtensionKeys } from "./extension-keys";
 import { startExtensionLoader } from "./extension-loader";
 import { startUpdates } from "./updates/routes";
-import { decisions, decisionSettings, decisionsReady, redactForOutside } from "./decide-runtime";
+import { decisionRuntime, decisions, decisionSettings, decisionsReady, redactForOutside } from "./decide-runtime";
+import { watchDecisionProviders } from "./decide-availability";
 import { AttentionSignals } from "./attention-signals";
 import { sessionOwnMessages } from "./message-input";
 import { MessageLabeller } from "./message-labeller";
@@ -521,6 +522,13 @@ onDecisionSettingsWritten(() => {
   attentionSignals.settingsChanged();
   messageLabeller.settingsChanged();
 });
+// A decision provider becoming available or changing (a key, a sign-in, a login, the provider settings, written by any
+// process) restarts what waited on one: no poll, the providers' files are watched (server/decide-availability.ts).
+const stopProviderWatch = watchDecisionProviders({ agentDir: agentRoot(), stateRoot: stateRoot() }, () => {
+  decisionRuntime().chain.resetBreakers();
+  attentionSignals.providersChanged();
+  messageLabeller.providersChanged();
+});
 onAgentSettled((path) => attentionSignals.turnSettled(path));
 onTagsChanged(() => nudgeMarks());
 // Merge readiness (§chat.worktrees/readiness) is git and the file; its one follow-up check per
@@ -582,6 +590,7 @@ async function shutdown() {
   }
   void stopSharedUsageHelper();
   autoTitleSweep.stop();
+  stopProviderWatch();
   // What the list read since the last save, so the next start reads only what changes meanwhile.
   try {
     saveSummariesOnStop();

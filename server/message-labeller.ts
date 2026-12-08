@@ -166,6 +166,16 @@ export class MessageLabeller {
     this.schedule(PASS_DELAY_MS);
   }
 
+  /** A decision provider may have become available, or changed (server/decide-availability.ts): every message waiting
+      on a retry is asked again now, in one whole-list pass. A request Sova itself got wrong still waits for a restart. */
+  providersChanged(): void {
+    if (!this.started) return;
+    for (const [key, r] of this.retry) if (r.at !== Infinity) this.retry.delete(key);
+    for (const r of this.retryTimers.values()) r.t();
+    this.retryTimers.clear();
+    this.settingsChanged();
+  }
+
   /** The Decisions settings were written (the switch, a folder excluded): one whole-list pass. */
   settingsChanged(): void {
     if (!this.started) return;

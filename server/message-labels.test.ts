@@ -612,6 +612,48 @@ describe("what sets a pass off: an event or a due time, never a clock (§app.mes
   });
 });
 
+describe("a provider becoming available restarts what waited on one (§app.message-labels/labelling)", () => {
+  test("no provider at the start's pass; providersChanged (a key, a sign-in, the settings) labels the waiting message, with no session event", async () => {
+    const set: { fn: () => void; ms: number; live: boolean }[] = [];
+    const timer = (fn: () => void, ms: number) => {
+      const t = { fn, ms, live: true };
+      set.push(t);
+      return () => void (t.live = false);
+    };
+    const fire = () => {
+      const live = set.filter((t) => t.live);
+      assert.equal(live.length, 1, "one timer stands");
+      live[0]!.live = false;
+      live[0]!.fn();
+    };
+    const s = sessionFile([user("m1", null, "make the header smaller", T0 + 1000)]);
+    const fake = createFakeProvider({ id: "jev", reply: answer("asking") });
+    let provider: typeof fake | null = null;
+    const store = freshStore();
+    store.noteSwitch(true, T0);
+    const l = new MessageLabeller({
+      settings: () => settings(),
+      provider: () => provider,
+      list: async () => [row(s, T0 + 2000)],
+      held: () => true,
+      read: sessionOwnMessages,
+      store: () => store,
+      now: () => T0 + 2000,
+      home: "/nonexistent",
+      timer,
+    });
+    l.start(0);
+    fire();
+    await l.idle();
+    assert.deepEqual(set.filter((t) => t.live), [], "no provider: nothing asked, nothing polls");
+    provider = fake;
+    l.providersChanged();
+    fire();
+    await l.idle();
+    assert.equal(store.read(s.id).labels.get("m1")?.label, "asking");
+  });
+});
+
 describe("the read route", () => {
   const write = (features: Partial<DecisionSettings["features"]>) => writeFileSync(join(agentDir, "sova", "decisions.json"), JSON.stringify(settings(features)));
   const live = () => new MessageLabelStore(join(agentDir, "sova", "message-labels"));

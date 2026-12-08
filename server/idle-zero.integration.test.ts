@@ -42,7 +42,6 @@ const KNOWN: Known[] = [
   { match: /^timers\.(merge queue served pass|readiness re-read by age)$/, branch: "feat/idle-git", why: "the 5 s served-roots pass; idle readiness re-reads" },
   { match: /^spawns\.byCaller\.server\/project-root\.ts:/, branch: "feat/idle-git", why: "readiness reads ask the queue for a tree's project root (merge-queue/wire.ts projectOf, 5 s memo): git rev-parse" },
   { match: /^spawns\.byCaller\..*(server\/decide-llm\.ts|server\/claude-status\.ts):/, branch: "feat/idle-git", why: "branch summaries written for the queue's trees at its first view after the start (merge-queue/branch-summaries.ts, purpose git-branch-summary), with the Claude CLI check" },
-  { match: /^list\.(builds|listed|rowsBuilt|misses\.stores|liveListings)$/, branch: "feat/idle-git", why: "no client: the queue's first view after its start bumps every row (merge-queue/wire.ts noteQueueView, ~28 s after boot here) and a listing builds them" },
   { match: /^spawns\.byCaller\.(server\/merge-queue\/guard\.ts:|server\/project-services\/engine\.ts:.* < server\/project-services\/deploy-recipe\.ts:|server\/worktrees\.ts:)/, branch: "feat/idle-git", why: "the served pass's git (symbolic-ref, rev-parse, show of the definition); readiness git" },
   { match: /^spawns\.byCaller\..*(server\/merge-queue\/served\.ts|server\/project-services\/observe\.ts|server\/projects\/setup-chat\.ts|server\/projects\/runtime\.ts|server\/project-services\/on-merge\.ts):/, branch: "feat/idle-git", why: "the 5-minute project loops (observe, setupSoon, the on-merge HEAD check) and the served pass's definition reads" },
   { match: /^spawns\.byCaller\..*(server\/merge-queue\/copy\.ts:\d+ < server\/merge-queue\/copy\.ts|server\/merge-queue\/strategy\.ts):/, branch: "feat/idle-git", why: "the queue's reads of a served root (modulesOf, the landing suggestion's `git remote`): seen once in the first window" },
@@ -54,7 +53,11 @@ const KNOWN: Known[] = [
   // Kept by design (q1): the feed's once-a-minute safety check while a window is open, and what it sets off: one build
   // that keeps every row (no row built, no bump: those stay unexplained), its comparison and its rows_check frame.
   { match: /^timers\.feed safety net$/, branch: "(kept: the window's once-a-minute safety check)", why: "asserted below: fires with a client, never without" },
-  { match: /^(list\.(builds|rowsKept|tracked\.(builds|full|statSweeps|joined)|liveListings)|feed\.diffs|reads\.ws frame\.(count|bytes))$/, branch: "(kept: what the safety check sets off: a build keeping every row, its comparison, its rows_check frame)", why: "with a client only; list.rowsBuilt and any bump stay unexplained" },
+  { match: /^(list\.(builds|rowsKept|tracked\.(builds|full|statSweeps|joined))|feed\.diffs|reads\.ws frame\.(count|bytes))$/, branch: "(kept: what the safety check sets off: a build keeping every row, its comparison, its rows_check frame)", why: "with a client only (asserted); list.rowsBuilt and any bump stay unexplained" },
+  // The feed watch stays armed with no window (§app.decisions/attention-signals' events): a live record written (each
+  // chat's heartbeat, every 3 s) reads the records again to tell a move from a heartbeat. Small; a10 may read only the
+  // record written.
+  { match: /^list\.liveListings$/, branch: "(kept: the armed watch reads the live records when one is written)", why: "heartbeats; a build reads them too" },
   // Kept while a window listens (§app.decisions/push): the feed watch's 5 s live check and its 60 s folder re-sync.
   // Asserted below: never without a client (the watch stays armed, its clock doesn't run).
   { match: /^timers\.feed watch (live check|re-sync)$/, branch: "(kept while a window listens: the feed watch's live check and re-sync)", why: "asserted below: never without a client" },
@@ -189,6 +192,7 @@ describe("an idle server does no work", { skip: process.platform !== "linux" && 
     assert.equal(w.counters["timers.feed safety net"] ?? 0, 0, "no window, no safety check");
     assert.equal((w.counters["timers.feed watch live check"] ?? 0) + (w.counters["timers.feed watch re-sync"] ?? 0), 0, "no window, no watch clock");
     assert.equal(w.counters["feed.diffs"] ?? 0, 0, "no window, no comparison");
+    assert.equal(w.counters["list.builds"] ?? 0, 0, "no window, no list build");
     judge("no client", w);
   });
 

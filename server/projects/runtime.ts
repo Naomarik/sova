@@ -103,9 +103,10 @@ export function observe(projectId: string): Promise<void> {
     if (!at) return;
     const root = readProject(projectId).root;
     if (!root) return;
-    // What this read rests on, taken before it: the tick reads the project again only once that moved.
+    // What this read rests on, taken before it and kept once it succeeded: the tick reads the project again only once
+    // that moved (a failed read is read again at the next pass).
     const stamp = tickStamp(root);
-    if (stamp !== null) tickSeen.set(projectId, stamp);
+    tickSeen.delete(projectId);
     const payload = observedPayload(await observeRuntime(root));
     const d = obj(at.host.data(at.sid));
     const pb = obj(d.playbook);
@@ -114,9 +115,11 @@ export function observe(projectId: string): Promise<void> {
       if (branch) payload.branchFacts = branchPayload(await branchFacts(root, branch));
     }
     const key = JSON.stringify(payload);
-    if (sent.get(projectId) === key) return;
-    await at.host.act(at.sid, "runtime/observed", payload, SYSTEM);
-    sent.set(projectId, key);
+    if (sent.get(projectId) !== key) {
+      await at.host.act(at.sid, "runtime/observed", payload, SYSTEM);
+      sent.set(projectId, key);
+    }
+    if (stamp !== null) tickSeen.set(projectId, stamp);
   })()
     .catch((err) => console.warn(`[runtime] ${projectId}: not observed: ${err instanceof Error ? err.message : String(err)}`))
     .finally(() => inflight.delete(projectId));

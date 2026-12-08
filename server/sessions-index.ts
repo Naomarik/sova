@@ -63,7 +63,7 @@ import { GUESS_IDLE_MS, readSignals, settleGoAsk, type SignalsFile, signalsOverl
 import { withOpenOffer } from "./session-offers";
 import { dropSessionTags, tagsFor, tagsReader } from "./session-tags";
 import { askTreesOf, branchesOverlay, pruneReadiness, readingsStored, readinessDue, readinessMarkers, readinessOverlay, releaseOldReadinessScans, restoreReadiness, type SavedReadiness, savedReadinessOf } from "./merge-readiness";
-import { connectGeneration, heardGeneration, knownStoreStamp, listGeneration, rowChangedSince, rowChangeSeq, statStamp, storeStampSeen, storesGeneration } from "./list-generation";
+import { connectGeneration, heardGeneration, knownStoreStamp, listGeneration, rowChangedSince, rowChangeSeq, rowsFollowed, runRowSweeps, statStamp, storeStampSeen, storesGeneration } from "./list-generation";
 import { projectOf, projectOverseerOfPath, readPoState } from "./project-overseer-store";
 import { memoSovaChatNames, nameSovaChat, readSovaChatNames, type SovaChatName } from "./sova-chat-names";
 import { rebuildSovaName } from "./sova-chat-origin";
@@ -1642,6 +1642,8 @@ async function rowFor(s: BaseSummary, r: RowReads): Promise<SessionSummary | nul
 
 async function buildSessionsNow(track?: { files?: string[]; dirty?: ReadonlySet<string>; allRows?: boolean }): Promise<{ rows: SessionSummary[]; files: string[]; mark: BuildMark }> {
   const startedAt = Date.now();
+  // Rows told by event look for what moved with none first (a coding build's refs): what they find is this build's.
+  if (tracker.active > 0) runRowSweeps();
   // Taken before anything is read: a change after it shows in the next build's comparison.
   const stores = storesGeneration();
   const rowSeq = rowChangeSeq();
@@ -1708,9 +1710,9 @@ async function buildSessionsNow(track?: { files?: string[]; dirty?: ReadonlySet<
       !old.projectOverseer &&
       !old.baton &&
       !rowChangedSince(s.path, prev!.rowSeq, s.id) &&
-      // A coding session's merged mark is git's, read in the background as its row is built
-      // (build-merged.ts) and told by no event: its row is built every time, as before.
-      old.project?.kind !== "coding" &&
+      // A coding session's merged mark is git's, read in the background as its row is built (build-merged.ts):
+      // kept only once build-merged tells its changes by event (followRows), else built every time, as before.
+      (old.project?.kind !== "coding" || rowsFollowed("coding")) &&
       startedAt < (rowExpiry.get(s.path) ?? Infinity) &&
       // A model list change moves a context window with no event: the file's summary has it now.
       (old.context?.window ?? null) === (s.context?.window ?? null) &&

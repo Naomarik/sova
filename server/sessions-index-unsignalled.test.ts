@@ -4,7 +4,8 @@
 // as a build of every row did. Each case: the change, then a comparison set off by another file's
 // write (the feed's tracked build), which must show it, equal to a fresh build of every row:
 // - a signal going after GUESS_IDLE_MS (a time-driven mark);
-// - a coding session's merged mark, git's answer read in the background (build-merged.ts);
+// - a coding session's merged mark, git's answer read in the background (build-merged.ts); once its source tells
+//   each change by event (followRows), its row is kept like any other and its sweep runs at each build;
 // - a context window after the model list changed.
 // Time is moved by Date.now.
 import assert from "node:assert/strict";
@@ -30,8 +31,8 @@ await import("./org-sessions");
 const { closeAllOrgHosts } = await import("./org-engine");
 const { seedBuild } = await import("./org-test-fixtures");
 const { BUILD_TTL_MS, setBuildReader } = await import("./build-merged");
-const { listPhases, listSessions, listSessionsTracked, trackSessionFiles } = await import("./sessions-index");
-const { sessionsChanged } = await import("./list-generation");
+const { keptStats, listPhases, listSessions, listSessionsTracked, trackSessionFiles } = await import("./sessions-index");
+const { followRows, forgetFollowedRowsForTest, sessionRowChanged, sessionsChanged } = await import("./list-generation");
 const { GUESS_IDLE_MS, updateSignals } = await import("./signals-store");
 const { readDecisionSettings, writeDecisionSettings } = await import("./decide-settings");
 const { canonicalPath } = await import("./paths");
@@ -161,4 +162,59 @@ test("a coding session's merged mark, git's answer, shows at the next comparison
   const rows = await compare();
   assert.equal(byId(rows, s.id)?.project?.finished, true, "merged at the next comparison");
   assert.deepEqual(byId(rows, s.id), byId(await fresh(), s.id));
+});
+
+test("a coding row whose source tells by event is kept while nothing moves, and follows a merge its sweep finds", async () => {
+  const org = await orgs.createOrg({ name: "Followed Co", dir: join(root, "ws2") });
+  const rootDir = join(root, "proj2");
+  mkdirSync(rootDir, { recursive: true });
+  const project = await orgs.addProject(org.id, { name: "Proj2", root: rootDir });
+  const s = session("coding, followed", rootDir);
+  await seedBuild(org.id, project.id, { sessionId: s.id, kind: "coding", worktree: { path: join(root, "wt2"), branch: "feat/y", base: "b0", target: "master" } });
+  let merged = false;
+  let reads = 0;
+  // The source as build-merged tells it: an answer that changed names its row (here: every merged answer, once read).
+  setBuildReader(async () => {
+    reads++;
+    const answer = { merged, branch: true };
+    if (merged) setTimeout(() => sessionRowChanged(s.path), 0);
+    return answer;
+  });
+  // Its sweep: the cheap look at each build that finds a merge done outside Sova and tells the row.
+  let sweeps = 0;
+  let told = false;
+  followRows("coding", () => {
+    sweeps++;
+    if (merged && !told) {
+      told = true;
+      sessionRowChanged(s.path);
+    }
+  });
+  try {
+    settleStores();
+    sessionsChanged();
+    await settle();
+    await compare();
+    const built = keptStats.rowsBuilt;
+    const sweeps0 = sweeps;
+    assert.equal(byId(await compare(), s.id)?.project?.finished, undefined, "not merged yet");
+    assert.equal(keptStats.rowsBuilt - built, 1, "only the written chat's row is built: the coding row is kept");
+    assert.ok(sweeps > sweeps0, "its sweep ran at the build");
+
+    merged = true; // merged outside Sova: only the sweep finds it
+    skew += BUILD_TTL_MS + 1;
+    const before = reads;
+    await compare();
+    const t = realNow();
+    while (reads === before) {
+      if (realNow() - t > 10_000) assert.fail("timed out waiting for git's answer");
+      await new Promise((r) => setTimeout(r, 10));
+    }
+    await new Promise((r) => setTimeout(r, 20));
+    const rows = await compare();
+    assert.equal(byId(rows, s.id)?.project?.finished, true, "merged at the next comparison");
+    assert.deepEqual(byId(rows, s.id), byId(await fresh(), s.id));
+  } finally {
+    forgetFollowedRowsForTest();
+  }
 });

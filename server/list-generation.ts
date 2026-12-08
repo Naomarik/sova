@@ -118,6 +118,40 @@ export function changedIds(before: Readonly<Record<string, unknown>> | ReadonlyS
   return out;
 }
 
+// ---- rows told by event, with a sweep -------------------------------------------------------------------------------
+
+/** A kind of row a listing builds every time unless its source tells each change by event (sessionRowChanged). */
+export type FollowedRows = "coding";
+const sweeps = new Map<FollowedRows, () => void>();
+
+/**
+ * `kind`'s rows are told by event from now on (build-merged tells a coding session's merged mark), with `sweep`, the
+ * cheap look (stats, no Git) that finds what moved with no event and tells those rows: a listing that keeps rows runs
+ * it at the start of each build, and so keeps that kind's rows too.
+ */
+export function followRows(kind: FollowedRows, sweep: () => void): void {
+  sweeps.set(kind, sweep);
+}
+
+/** Whether `kind`'s rows are told by event (followRows). */
+export const rowsFollowed = (kind: FollowedRows): boolean => sweeps.has(kind);
+
+/** Each followed kind's sweep (a listing's start). One that throws is logged, never the listing's failure. */
+export function runRowSweeps(): void {
+  for (const [kind, fn] of sweeps) {
+    try {
+      fn();
+    } catch (err) {
+      console.error(`[list-generation] the ${kind} rows' sweep failed`, err);
+    }
+  }
+}
+
+/** Tests: forget every followed kind. */
+export function forgetFollowedRowsForTest(): void {
+  sweeps.clear();
+}
+
 // ---- store files this process writes -----------------------------------------------------------------------------
 
 /** A file's (mtime, size), "-" when it can't be stat'ed. */

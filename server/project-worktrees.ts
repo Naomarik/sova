@@ -58,35 +58,47 @@ function rootStamp(root: string, top: string, branch: string): string | null {
 /** The repository top a root's last answer named, when its refs still stand (no Git): where a removed worktree's
     refs are stamped from when the root sits below its top. */
 function knownTop(root: string): string | null {
-  const hit = rootReadings.get(root);
-  return hit && rootStamp(root, hit.value.top, hit.value.branch) === hit.stamp ? hit.value.top : null;
+  const canon = canonical(root);
+  const hit = rootReadings.get(canon);
+  return hit && rootStamp(canon, hit.value.top, hit.value.branch) === hit.stamp ? hit.value.top : null;
+}
+
+/** A runner a test lets keep answers as the real one does (it reads real refs, and acts between Git's calls). */
+let keepsAnswers: Git | null = null;
+export function keepGitRootAnswersForTest(git: Git | null): void {
+  keepsAnswers = git;
 }
 
 /** The root's repository, when a coding session can have a worktree there; else the reason (a tail). With the real
     runner, a repository answer is reused while the root's HEAD and its branch's ref stand (no Git run). */
 export async function gitRootOf(root: string, git: Git = runGit): Promise<GitRoot | { reason: string }> {
   if (!existsSync(root)) return { reason: NOT_GIT };
-  const hit = git === runGit ? rootReadings.get(root) : undefined;
-  if (hit && rootStamp(root, hit.value.top, hit.value.branch) === hit.stamp) {
+  const keeps = git === runGit || git === keepsAnswers;
+  const canon = canonical(root);
+  const hit = keeps ? rootReadings.get(canon) : undefined;
+  if (hit && rootStamp(canon, hit.value.top, hit.value.branch) === hit.stamp) {
     gitRootStats.kept++;
     return hit.value;
   }
-  if (git === runGit) gitRootStats.git++;
+  if (keeps) gitRootStats.git++;
   const top = await git(["rev-parse", "--show-toplevel"], root);
   if (top.code !== 0 || !top.stdout.trim()) return { reason: NOT_GIT };
+  const br = await git(["symbolic-ref", "--quiet", "--short", "HEAD"], root);
+  const branch = br.code === 0 ? br.stdout.trim() : "";
+  const topDir = canonical(top.stdout.trim());
+  // Stamped before and after the HEAD read: a commit landing between them leaves two stamps that differ, and
+  // nothing is kept (a stamp taken only after would keep the old head under the new commit's stamp).
+  const before = keeps && branch ? rootStamp(canon, topDir, branch) : null;
   const head = await git(["rev-parse", "--verify", "--quiet", "HEAD^{commit}"], root);
   if (head.code !== 0 || !head.stdout.trim()) return { reason: NO_COMMITS };
-  const br = await git(["symbolic-ref", "--quiet", "--short", "HEAD"], root);
-  if (br.code !== 0 || !br.stdout.trim()) return { reason: DETACHED };
-  const value = { top: canonical(top.stdout.trim()), branch: br.stdout.trim(), head: head.stdout.trim() };
-  if (git === runGit) {
-    // Stamped after the read: a move during it leaves a stamp the next read won't match.
-    const stamp = rootStamp(canonical(root), value.top, value.branch);
-    if (stamp !== null) {
-      rootReadings.delete(root);
-      rootReadings.set(root, { stamp, value });
+  if (!branch) return { reason: DETACHED };
+  const value = { top: topDir, branch, head: head.stdout.trim() };
+  if (keeps) {
+    rootReadings.delete(canon);
+    if (before !== null && rootStamp(canon, topDir, branch) === before) {
+      rootReadings.set(canon, { stamp: before, value });
       if (rootReadings.size > 256) rootReadings.delete(rootReadings.keys().next().value!);
-    } else rootReadings.delete(root);
+    }
   }
   return value;
 }

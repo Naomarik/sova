@@ -1,4 +1,5 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { readJsonByStamp } from "./stamp-memo";
 import { dirname, join } from "node:path";
 import { EXT_JOB_TAG } from "../shared/wake";
 import { stateRoot } from "./state-root";
@@ -78,12 +79,9 @@ const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object
 
 /** Tolerant: a missing or corrupt file is none; a malformed job or row is dropped alone. */
 export function readExtJobs(file = extJobsFile()): ExtJobsDoc {
-  let raw: unknown;
-  try {
-    raw = JSON.parse(readFileSync(file, "utf8"));
-  } catch {
-    return empty();
-  }
+  // Read again only when the file changed (server/stamp-memo.ts): the watch asks every 5 s.
+  const raw: unknown = readJsonByStamp(file);
+  if (raw === undefined) return empty();
   if (!isObj(raw)) return empty();
   const out = empty();
   if (typeof raw.next === "number" && Number.isInteger(raw.next) && raw.next > 0) out.next = raw.next;

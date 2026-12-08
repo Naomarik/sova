@@ -77,10 +77,29 @@ function descendants(root) {
   return cpu;
 }
 
+/** Each thread's own CPU (ticks), by thread name (Bun's main, GC helpers, the allocator's scavenger, pools…). */
+function threads(pid) {
+  const out = {};
+  try {
+    for (const t of readdirSync(`/proc/${pid}/task`)) {
+      try {
+        const name = readFileSync(`/proc/${pid}/task/${t}/comm`, "utf8").trim().replace(/\d+$/, "#") || "?";
+        const st = statOf(`${pid}/task/${t}`);
+        if (st) out[name] = (out[name] ?? 0) + st.utime + st.stime;
+      } catch {
+        // gone
+      }
+    }
+  } catch {
+    // gone
+  }
+  return out;
+}
+
 function sample(pid) {
   const st = statOf(pid);
   if (!st) throw new Error("the server is gone");
-  return { at: Date.now(), self: st.utime + st.stime, user: st.utime, sys: st.stime, reaped: st.cutime + st.cstime, live: descendants(pid) };
+  return { at: Date.now(), self: st.utime + st.stime, user: st.utime, sys: st.stime, reaped: st.cutime + st.cstime, live: descendants(pid), threads: threads(pid) };
 }
 
 /** The numeric leaves that moved between two read-outs, by dotted path. */
@@ -170,8 +189,14 @@ async function phase(server, name) {
   const ms = s1.at - s0.at;
   let liveTicks = 0;
   for (const [pid, t] of s1.live) liveTicks += t - (s0.live.get(pid) ?? 0);
+  const byThread = {};
+  for (const [k, v] of Object.entries(s1.threads)) {
+    const d = v - (s0.threads[k] ?? 0);
+    if (d > 0) byThread[k] = pct(d, ms);
+  }
   const result = {
     phase: name,
+    threads: byThread,
     seconds: Math.round(ms / 1000),
     cpu: {
       server: pct(s1.self - s0.self, ms),
@@ -193,6 +218,7 @@ function summary(results, meta) {
   for (const r of results) {
     lines.push("", `## ${r.phase} (${r.seconds} s)`);
     lines.push(`server ${r.cpu.server}% of a core (user ${r.cpu.serverUser}, sys ${r.cpu.serverSys}); reaped children ${r.cpu.reapedChildren}%; live descendants ${r.cpu.liveDescendants}%; peak 10 s ${r.cpu.peak10s}%`);
+    lines.push(`  threads: ${Object.entries(r.threads ?? {}).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}%`).join(", ")}`);
     const c = Object.entries(r.counters).sort(([a], [b]) => a.localeCompare(b));
     for (const [k, v] of c) lines.push(`  ${k}: ${v}`);
     if (r.client) lines.push(`  client: ${JSON.stringify(r.client)}`);

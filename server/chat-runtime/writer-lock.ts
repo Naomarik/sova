@@ -4,13 +4,13 @@
 // The lock is `<state root>/chats/locks/<sha256(path)[0..16]>.lock`, published whole by a hard link
 // (EEXIST: held), holding
 // `{pid, start, at, unit, path}`; `start` is the process's start time (field 22 of /proc/<pid>/stat
-// on Linux, `ps -o lstart=` elsewhere: the clock the detached driver records), so a reused pid never
-// reads as the holder. A lock whose process is gone is
+// on Linux, `ps -o lstart=` elsewhere: the clock the detached driver records; this process's own read
+// once, as process-facts.ts keeps it), so a reused pid never reads as the holder. A lock whose process is gone is
 // stale: it is taken over.
 import { createHash } from "node:crypto";
 import { existsSync, linkSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { psTable, realSyncExec, type SyncExec } from "../project-services/proctable";
+import { processFacts, psTable, type SyncExec } from "../../pi-config/extensions/process-facts/process-facts.ts";
 import { chatStateRoot } from "../state-root";
 
 export interface WriterLockInfo {
@@ -32,14 +32,15 @@ export class WriterLockHeld extends Error {
 export const locksDir = () => join(chatStateRoot(), "chats", "locks");
 export const lockFileOf = (path: string, dir = locksDir()) => join(dir, `${createHash("sha256").update(path).digest("hex").slice(0, 16)}.lock`);
 
-/** A process's start time (clock ticks since boot on Linux, `ps`'s lstart elsewhere), or null: no such process. */
+/** A process's start time (clock ticks since boot on Linux, `ps`'s lstart elsewhere: this host's process facts,
+    or `exec`'s ps when given), or null: no such process. */
 export function procStart(
   pid: number,
   platform: NodeJS.Platform = process.platform,
-  exec: SyncExec = realSyncExec,
+  exec?: SyncExec,
   readStat: (pid: number) => string = (p) => readFileSync(`/proc/${p}/stat`, "utf8"),
 ): number | string | null {
-  if (platform !== "linux") return psTable(exec).startOf(pid);
+  if (platform !== "linux") return exec ? psTable(exec).startOf(pid) : processFacts().table.startOf(pid);
   try {
     const s = readStat(pid);
     const f = s.slice(s.lastIndexOf(")") + 2).split(" ");

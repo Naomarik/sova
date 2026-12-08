@@ -1,4 +1,4 @@
-import { execFile, execFileSync, spawn } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, renameSync, rmSync, statSync, writeFileSync, writeSync } from "node:fs";
 import { setPriority } from "node:os";
 import { dirname, isAbsolute, join, resolve } from "node:path";
@@ -7,6 +7,7 @@ import { macCpu } from "../agent-cpu-mac";
 import { qosArgv, qosOn } from "../agent-cpu-mac/qos";
 import { closeNotes, forgetSession, openNotes, readSessions, sessionsDirOf } from "../agent-cpu-mac/sessions";
 import type { UnitReg } from "../agent-cpu-mac/throttler";
+import { processFacts } from "../../pi-config/extensions/process-facts/process-facts.ts";
 import { hostProcTable, procfsTable, unitMembers, type ProcTable } from "./proctable";
 import { logsDir, procsDir } from "./store";
 
@@ -285,36 +286,10 @@ export function parseMemoryPeak(text: string): number | null {
   return Math.round(n * 1024 ** "BKMGTP".indexOf(m[2] || "B"));
 }
 
-/** The resident memory of `pids` now, in bytes: /proc on Linux, else `ps`; null when none could be read. */
+/** The resident memory of `pids` now, in bytes: /proc on Linux, else `ps` (this host's process facts); null when none
+ *  could be read. */
 export function rssOf(pids: number[]): number | null {
-  if (!pids.length) return null;
-  let total = 0;
-  let read = false;
-  if (process.platform === "linux") {
-    for (const pid of pids) {
-      try {
-        const m = /VmRSS:\s*(\d+)\s*kB/.exec(readFileSync(`/proc/${pid}/status`, "utf8"));
-        if (m) {
-          total += Number(m[1]) * 1024;
-          read = true;
-        }
-      } catch {
-        // gone
-      }
-    }
-    return read ? total : null;
-  }
-  try {
-    const out = execFileSync("ps", ["-o", "rss=", "-p", pids.join(",")], { encoding: "utf8", timeout: 5_000, stdio: ["ignore", "pipe", "ignore"] });
-    for (const line of out.split("\n"))
-      if (line.trim()) {
-        total += Number(line.trim()) * 1024;
-        read = true;
-      }
-  } catch {
-    // ps failed
-  }
-  return read ? total : null;
+  return processFacts().rssOf(pids);
 }
 
 /** The page size /proc's statm counts in: VmRSS (kB) against statm's resident pages for this process, rounded to a

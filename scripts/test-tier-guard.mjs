@@ -62,6 +62,10 @@ if (runner > 0 && process.ppid === runner)
 // A unit file's project engine takes the detached driver rather than probing systemd (a
 // `systemctl` child); integration files keep the real probe. Set whatever the guard's mode.
 if (file && !isIntegration(file)) process.env.SOVA_PROJECT_NO_SYSTEMD ??= "1";
+// Likewise its process facts (pi-config/extensions/process-facts/process-facts.ts): where /proc can't be read
+// (macOS), the in-process reader answers for this process from itself, rather than a `ps` or `lsof` child.
+// Linux keeps /proc. Integration files keep the real readers.
+if (file && !isIntegration(file)) process.env.SOVA_PROCESS_FACTS ??= "in-process";
 if (file && mode !== "off") install(file);
 
 // ─── Git commands that read this repository's history ──────────────────────────────────────────────────────────────

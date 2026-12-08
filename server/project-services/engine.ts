@@ -2483,6 +2483,7 @@ export class ProjectEngine {
     const said: string[] = [];
     let busy = false;
     if (this.driver.id !== "systemd" || !this.driver.restartFacts) return { did, busy, said };
+    noteTimerWork("services restart-limit watch");
     const prefix = this.unitPrefix();
     const loaded = (await this.driver.units(prefix)).filter((u) => u.startsWith(prefix));
     const epochs = new Map(loaded.map((u) => [u, this.limitEpoch.get(u) ?? 0]));
@@ -2562,7 +2563,6 @@ export class ProjectEngine {
     let busy = false;
     let unwatched = false;
     this.limitLooking = true;
-    noteTimerWork("services restart-limit watch");
     try {
       const t = await this.limitTick();
       busy = t.busy;
@@ -2575,6 +2575,8 @@ export class ProjectEngine {
       this.limitLooking = false;
     }
     if (!this.limitOn) return;
+    // Another supervisor chosen (the detached driver keeps its own count): nothing to look at, ever.
+    if (this.driver.id !== "systemd" && this.driver.id !== "none") return this.limitQuiet();
     // Events made only now (the driver is known after the first look): a look under them, which sees what they cover.
     const again = this.limitEventsOn() || this.limitAgain;
     this.limitAgain = false;

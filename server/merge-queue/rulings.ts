@@ -140,7 +140,17 @@ export interface SendBackFacts {
  * The request a send-back puts on the branch's chat queue: what failed, where its log is, the merge thread's
  * diagnosis, and what to answer. Never more than this send-back is about.
  */
-export function sendBackText(e: Pick<MergeEntry, "branch" | "target" | "commit">, f: SendBackFacts): string {
+/**
+ * One request, one answer (§app.merge-queue/conflicts): a request that asks the chat to merge the target in also asks
+ * it to make its spec drafts fit the target as merged, in the same fix, so drafts that no longer fit after the merge
+ * never come back as a second round. Empty for a branch with no drafts pinned or landing without its specs.
+ */
+export function mergeDraftsLine(e: { target: string; approval?: { drafts?: unknown; withoutSpecs?: boolean } }): string {
+  if (!e.approval?.drafts || e.approval.withoutSpecs) return "";
+  return `In the same fix, make its spec drafts fit ${e.target}'s spec as merged (that needs no commit; on a clash, refresh the draft and rewrite what it marks): one Fixed answer, the commit with drafts: true, covers both.`;
+}
+
+export function sendBackText(e: Pick<MergeEntry, "branch" | "target" | "commit"> & { approval?: { drafts?: unknown; withoutSpecs?: boolean } }, f: SendBackFacts): string {
   const lines: string[] = [];
   // try 0: the conflict already there at the Land, which counts no try (queue.ts countTry): no try is named.
   const tryWords = f.attempt && f.attempt.try > 0 ? ` (try ${f.attempt.try} of ${f.attempt.of})` : "";
@@ -152,6 +162,7 @@ export function sendBackText(e: Pick<MergeEntry, "branch" | "target" | "commit">
       break;
     }
     case "review":
+      if (mergeDraftsLine(e)) lines.push(mergeDraftsLine(e));
       // The reviewer's own words, every finding as written; the thread's note after them, never in their place.
       lines.push(`The merge queue's review found problems in ${e.branch} at ${e.commit.slice(0, 7)}${tryWords}:`);
       if (f.review?.trim()) lines.push(f.review.trim());

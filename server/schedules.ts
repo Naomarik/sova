@@ -310,6 +310,10 @@ export class ScheduleKeeper {
   private waiting = false;
   /** The last store step failed: ticks keep the old pace until one succeeds. */
   private failed = false;
+  /** Approved schedules the last tick found not active (paused, another device's, waiting for approval) with their next
+      fire already past, by id, with that fire's time: no due time while it stands, since only a store step changes them.
+      Any other step (an approval, a discovery, a listing) forgets them, so the tick after it looks again. */
+  private readonly parked = new Map<string, number>();
   private readonly stepListeners = new Set<() => void>();
   /** Told after every store step (a tick, an approval, a discovery), whether it succeeded or failed: the due time may
       have moved. */
@@ -329,7 +333,7 @@ export class ScheduleKeeper {
     const take = (t: number | undefined) => {
       if (typeof t === "number" && Number.isFinite(t) && (due === null || t < due)) due = t;
     };
-    for (const s of store.schedules) if (s.approved) take(s.next?.at);
+    for (const s of store.schedules) if (s.approved && this.parked.get(s.id) !== s.next?.at) take(s.next?.at);
     // A limit's end is real time; the keeper's clock may run faster (SOVA_SCHEDULE_SPEED): taken as keeper time.
     for (const l of Object.values(store.logins)) if (l.state === "limited") take(l.until !== undefined ? this.deps.now() + Math.max(0, l.until - this.deps.realNow()) : undefined);
     this.due = due;
@@ -337,8 +341,9 @@ export class ScheduleKeeper {
 
   /** Every store change runs here, one at a time: a tick's awaits never interleave with an approve.
       A store that can't be read refuses the whole step: nothing runs, nothing is written. */
-  private locked<T>(fn: (store: ScheduleStore) => Promise<T>): Promise<T> {
+  private locked<T>(fn: (store: ScheduleStore) => Promise<T>, ticking = false): Promise<T> {
     const run = this.chain.then(async () => {
+      if (!ticking) this.parked.clear();
       try {
         const out = await this.step(fn);
         this.failed = false;
@@ -952,14 +957,16 @@ export class ScheduleKeeper {
       for (const reset of this.resets(store)) await this.continueAfterReset(store, reset);
       const now = this.deps.now();
       this.waiting = false;
+      this.parked.clear();
       for (const s of store.schedules) {
         if (!s.approved) continue;
         const ev = await this.evaluate(s);
         const triggers = ev.triggers;
         if (ev.view.state !== "active" || !triggers) {
           // Broken or unreadable files come back by an edit no event here names; a pause, another device's row or an
-          // approval waiting for the user change only through a store step.
+          // approval waiting for the user change only through a store step: its old next fire is no due time.
           if (ev.view.state === "invalid" || ev.view.state === "not-project" || ev.view.state === "active") this.waiting = true;
+          else if (s.next && s.next.at <= now) this.parked.set(s.id, s.next.at);
           continue;
         }
         const tz = this.zone(ev);
@@ -981,7 +988,7 @@ export class ScheduleKeeper {
         }
         await this.fire(s, ev, due.trigger, late >= this.deps.lateAfterMs ? late : undefined);
       }
-    });
+    }, true);
   }
 }
 
@@ -1031,7 +1038,8 @@ export function followDue(keeper: ScheduleKeeper, tick: () => void, tickMs: numb
     const at = keeper.nextDue(tickMs);
     if (at === null) return;
     // Keeper time runs `speed` times as fast as real time (SOVA_SCHEDULE_SPEED). A due time already past after a step
-    // (a paused schedule's old next fire, a limit whose end the tick couldn't read) waits the old tick, never spins.
+    // (a paused schedule's old next fire before a tick looked at it, a limit whose end the tick couldn't read) waits the
+    // old tick, never spins.
     const ahead = at - keeper.deps.now();
     timer = setTimeout(tick, ahead > 0 ? Math.min(MAX_DELAY_MS, Math.ceil(ahead / speed)) : tickMs);
     timer.unref?.();

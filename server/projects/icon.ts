@@ -101,12 +101,14 @@ function manifestIcons(realRoot: string, relManifest: string): string[] | null {
   const abs = join(realRoot, relManifest);
   const f = plainFileInside(realRoot, abs);
   if (!f || f.size > MANIFEST_MAX_BYTES) return null;
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(readFileSync(f.real, "utf8"));
-  } catch {
-    return null;
-  }
+  const parsed = byStamp(f, () => {
+    try {
+      return JSON.parse(readFileSync(f.real, "utf8")) as unknown;
+    } catch {
+      return undefined;
+    }
+  });
+  if (parsed === undefined) return null;
   if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return null;
   const icons = (parsed as { icons?: unknown }).icons;
   if (!Array.isArray(icons)) return [];
@@ -157,13 +159,13 @@ export interface FoundIcon {
 function check(realRoot: string, rel: string): FoundIcon | null {
   const f = plainFileInside(realRoot, join(realRoot, rel));
   if (!f || f.size > FOUND_MAX_BYTES || f.size < 24) return null;
-  let bytes: Buffer;
-  try {
-    bytes = readFileSync(f.real);
-  } catch {
-    return null;
-  }
-  const dim = pngSize(bytes);
+  const dim = byStamp(f, () => {
+    try {
+      return pngSize(readFileSync(f.real));
+    } catch {
+      return null;
+    }
+  });
   if (!dim) return null;
   const lo = Math.min(dim.w, dim.h);
   const hi = Math.max(dim.w, dim.h);
@@ -171,6 +173,19 @@ function check(realRoot: string, rel: string): FoundIcon | null {
   const path = rel.split(sep).join("/");
   const v = createHash("sha1").update(`${path}\0${f.mtimeMs}\0${f.size}`).digest("hex").slice(0, 10);
   return { path, abs: f.real, v, w: dim.w, h: dim.h };
+}
+
+/** What a file's bytes gave (a manifest parsed, a PNG's size), by its real path while its size and mtime stand: a
+    rescan of an unchanged folder stats its candidates but reads none of them again. At most STAMPED entries. */
+const stamped = new Map<string, { size: number; mtimeMs: number; value: unknown }>();
+const STAMPED = 1000;
+function byStamp<T>(f: { real: string; size: number; mtimeMs: number }, read: () => T): T {
+  const hit = stamped.get(f.real);
+  if (hit && hit.size === f.size && hit.mtimeMs === f.mtimeMs) return hit.value as T;
+  const value = read();
+  if (stamped.size >= STAMPED) stamped.clear();
+  stamped.set(f.real, { size: f.size, mtimeMs: f.mtimeMs, value });
+  return value;
 }
 
 const foundMemo = new Map<string, { at: number; icon: FoundIcon | null }>();
@@ -219,11 +234,38 @@ function uploadStat(pid: string): { v: string; at: string; size: number } | null
   }
 }
 
+/**
+ * A project's letters switch and upload, remembered per project. Only this module writes them, each write by a rename
+ * into `iconsDir()` (which moves the folder's mtime) and each dropping the project's entry; the folder's stamp is
+ * looked at once per FOUND_MEMO_MS, so a change made from outside is noticed within that, as a found icon's is.
+ */
+const hostMemo = new Map<string, { letters: boolean; up: ReturnType<typeof uploadStat> }>();
+let hostStamp = { dir: "", key: "", at: -Infinity };
+function hostState(pid: string): { letters: boolean; up: ReturnType<typeof uploadStat> } {
+  const dir = iconsDir();
+  const now = clock();
+  if (dir !== hostStamp.dir || now - hostStamp.at >= FOUND_MEMO_MS) {
+    let key = "absent";
+    try {
+      const st = statSync(dir);
+      key = `${st.ino}:${st.mtimeMs}`;
+    } catch {}
+    if (dir !== hostStamp.dir || key !== hostStamp.key) hostMemo.clear();
+    hostStamp = { dir, key, at: now };
+  }
+  let s = hostMemo.get(pid);
+  if (!s) {
+    s = { letters: readFlags(pid).letters, up: uploadStat(pid) };
+    hostMemo.set(pid, s);
+  }
+  return s;
+}
+
 /** The picture a project's summary carries, or undefined: letters. */
 export function iconRefOf(pid: string, root: string): ProjectIconRef | undefined {
   if (!PID_RE.test(pid)) return undefined;
-  if (readFlags(pid).letters) return undefined;
-  const up = uploadStat(pid);
+  const { letters, up } = hostState(pid);
+  if (letters) return undefined;
   if (up) return { kind: "image", source: "upload", v: up.v };
   const found = findIcon(root);
   return found ? { kind: "image", source: "found", v: found.v } : undefined;
@@ -231,8 +273,8 @@ export function iconRefOf(pid: string, root: string): ProjectIconRef | undefined
 
 /** The Icon card's facts (rescans the folder). */
 export function iconInfo(pid: string, root: string): ProjectIconInfo {
-  const letters = readFlags(pid).letters;
-  const up = uploadStat(pid);
+  hostMemo.delete(pid);
+  const { letters, up } = hostState(pid);
   const found = findIcon(root, true);
   return {
     use: letters ? "letters" : up ? "upload" : found ? "found" : "letters",
@@ -287,6 +329,7 @@ function writeAtomic(dest: string, bytes: Uint8Array): void {
 }
 
 const dropMemo = (root: string): void => void foundMemo.delete(root);
+const dropHost = (pid: string): void => void hostMemo.delete(pid);
 
 /** Keep an uploaded picture: a square PNG of 64..1024 px, at most 1 MB. Turns letters off. */
 export function saveUpload(pid: string, root: string, b64: unknown): ProjectIconInfo {
@@ -301,6 +344,7 @@ export function saveUpload(pid: string, root: string, b64: unknown): ProjectIcon
   if (dim.w !== dim.h || dim.w < MIN_SIDE || dim.w > UPLOAD_MAX_SIDE) throw new IconError(`The image must be square, ${MIN_SIDE} to ${UPLOAD_MAX_SIDE} px.`, 400);
   writeAtomic(uploadPath(pid), bytes);
   if (readFlags(pid).letters) writeAtomic(flagsPath(pid), Buffer.from(JSON.stringify({ v: 1 })));
+  dropHost(pid);
   dropMemo(root);
   return iconInfo(pid, root);
 }
@@ -310,6 +354,7 @@ export function setLetters(pid: string, root: string, on: unknown): ProjectIconI
   if (!PID_RE.test(pid)) throw new IconError("Unknown project", 404);
   if (typeof on !== "boolean") throw new IconError("Expected { letters: true | false }", 400);
   writeAtomic(flagsPath(pid), Buffer.from(JSON.stringify(on ? { v: 1, letters: true } : { v: 1 })));
+  dropHost(pid);
   dropMemo(root);
   return iconInfo(pid, root);
 }
@@ -318,6 +363,7 @@ export function setLetters(pid: string, root: string, on: unknown): ProjectIconI
 export function removeUpload(pid: string, root: string): ProjectIconInfo {
   if (!PID_RE.test(pid)) throw new IconError("Unknown project", 404);
   rmSync(uploadPath(pid), { force: true });
+  dropHost(pid);
   dropMemo(root);
   return iconInfo(pid, root);
 }
@@ -325,5 +371,8 @@ export function removeUpload(pid: string, root: string): ProjectIconInfo {
 /** Tests only: forget every found icon, and move the clock. */
 export function resetIconMemoForTest(now?: () => number): void {
   foundMemo.clear();
+  stamped.clear();
+  hostMemo.clear();
+  hostStamp = { dir: "", key: "", at: -Infinity };
   clock = now ?? (() => Date.now());
 }

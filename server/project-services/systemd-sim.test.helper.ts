@@ -1,4 +1,5 @@
 import { HOUR_MS, RESTART_BURST, RESTART_SEC, STABLE_RUN_SEC, startLimitIntervalSec, type Exec, type RestartFacts } from "./drivers";
+import type { UnitWatch, UnitWatchFactory, UnitWatchHandlers } from "./unit-watch";
 
 /**
  * Tests only: a systemd user manager in memory on a clock the test steps. Each unit is a transient service with
@@ -76,6 +77,13 @@ export class SimUnit {
       } else return;
     }
   }
+  /** When its state next changes after `now` (a run's end, or its restart), the moment systemd removes or makes its
+      cgroup folder; null: never (up for good, or stopped by its start limit). */
+  nextChange(now: number): number | null {
+    this.advance(now);
+    if (this.phase === "running") return this.runs.at(-1)!.end;
+    return this.phase === "waiting" ? this.nextStart : null;
+  }
   facts(now: number): RestartFacts {
     this.advance(now);
     const last = this.runs.at(-1)!;
@@ -119,6 +127,8 @@ export function usUtc(ms: number | null): string {
 export class FakeSystemd {
   readonly units = new Map<string, SimUnit>();
   readonly calls: string[][] = [];
+  /** Told the units a `systemd-run`, stop or reset-failed loaded or unloaded (SimUnitWatch). */
+  changed: (units: string[]) => void = () => undefined;
   lengthOf: (unit: string) => (n: number) => number | null = () => () => null;
   constructor(private readonly now: () => number) {}
   /** Load a unit as if started outside this test's engine (an older Sova, another state root). */
@@ -155,6 +165,7 @@ export class FakeSystemd {
       if (this.units.has(name)) return { code: 1, stdout: "", stderr: `Unit ${name}.service was already loaded or has a fragment file.` };
       const prop = (k: string) => args.find((a) => a.startsWith(`--property=${k}=`))?.split("=")[2];
       this.units.set(name, new SimUnit(this.now(), this.lengthOf(name), { restartMs: Number(prop("RestartSec") ?? RESTART_SEC) * 1000, burst: Number(prop("StartLimitBurst") ?? RESTART_BURST), intervalMs: Number(prop("StartLimitIntervalSec") ?? startLimitIntervalSec()) * 1000 }));
+      this.changed([name]);
       return ok();
     }
     if (file === "journalctl") {
@@ -167,11 +178,13 @@ export class FakeSystemd {
     const verb = args[1];
     if (verb === "show") return names.length ? ok(names.map((n) => this.block(n)).join("\n")) : ok("Version=260\n");
     if (verb === "stop") {
-      for (const n of names) this.units.delete(n);
+      const gone = names.filter((n) => this.units.delete(n));
+      if (gone.length) this.changed(gone);
       return ok();
     }
     if (verb === "reset-failed") {
-      for (const n of names) if (this.units.get(n)?.phase === "failed") this.units.delete(n);
+      const gone = names.filter((n) => this.units.get(n)?.phase === "failed" && this.units.delete(n));
+      if (gone.length) this.changed(gone);
       return ok();
     }
     if (verb === "list-units") {
@@ -180,4 +193,82 @@ export class FakeSystemd {
     }
     return ok();
   };
+}
+
+/**
+ * The services slice's unit events over a FakeSystemd (unit-watch.ts's stand-in): each unit's start, end and restart
+ * is told at its own time on the clock (a timer at the next one), and each load or unload by a `systemd-run` or stop
+ * at once. `lose()` and `rearm()` as the real watch's loss and re-arm; `covers` says whose cgroup is in the slice.
+ */
+export class SimUnitWatch {
+  private h: UnitWatchHandlers | null = null;
+  private cancel: (() => void) | null = null;
+  armed = true;
+  covers: (unit: string) => boolean = () => true;
+  /** Every batch told, with when. */
+  readonly told: { at: number; units: string[] }[] = [];
+  constructor(
+    private readonly systemd: FakeSystemd,
+    private readonly clock: { now(): number; timer(ms: number, fn: () => unknown): () => void },
+  ) {
+    systemd.changed = (units) => this.tell(units);
+  }
+  readonly factory: UnitWatchFactory = (h) => {
+    this.h = h;
+    this.plan();
+    const self = this;
+    const w: UnitWatch = {
+      get armed() {
+        return self.armed;
+      },
+      covers: (u) => self.covers(u),
+      close: () => {
+        self.h = null;
+        self.cancel?.();
+        self.cancel = null;
+      },
+    };
+    return w;
+  };
+  lose(why = "inotify gone"): void {
+    this.armed = false;
+    this.h?.onArmed?.(false, why);
+  }
+  rearm(): void {
+    this.armed = true;
+    this.h?.onArmed?.(true, "armed again");
+    this.plan();
+  }
+  private tell(units: string[]): void {
+    if (this.armed && this.h && units.length) {
+      this.told.push({ at: this.clock.now(), units });
+      this.h.onChange(units);
+    }
+    this.plan();
+  }
+  /** After a unit's behaviour changed by hand (SimUnit.behave): its next change is planned anew. */
+  replan(): void {
+    this.plan();
+  }
+  private plan(): void {
+    this.cancel?.();
+    this.cancel = null;
+    if (!this.h) return;
+    const now = this.clock.now();
+    let next = Number.POSITIVE_INFINITY;
+    let due: string[] = [];
+    for (const [name, u] of this.systemd.units) {
+      const c = u.nextChange(now);
+      if (c === null || c <= now || c > next) continue;
+      if (c < next) due = [];
+      next = c;
+      due.push(name);
+    }
+    if (!due.length) return;
+    this.cancel = this.clock.timer(next - now, () => {
+      this.cancel = null;
+      // Each unit whose state changed at this moment (its facts advance to it as it is looked at).
+      this.tell(due.filter((n) => this.systemd.units.has(n)));
+    });
+  }
 }

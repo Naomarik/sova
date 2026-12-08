@@ -159,6 +159,8 @@ export interface Stamp {
 }
 
 const stampsFile = () => join(conformDir(), "stamps.json");
+/** Where the conformance stamps (a project's proof) are kept: the runtime tick stats it to see a new proof. */
+export const conformStampsFile = (): string => stampsFile();
 
 /** `stamps.json`: `{version: 1, stamps}`, `{<project root>: {<defHash>: Stamp}}`: the newest run of each hash. */
 type StampFile = { stamps: Record<string, Record<string, Stamp>> };

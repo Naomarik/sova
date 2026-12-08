@@ -7,10 +7,11 @@ import type { StampWho } from "../org-stamp";
 import { OrgError } from "../org-error";
 import { canonicalPath, setProjectSessionRoots } from "../paths";
 import { stateRoot } from "../state-root";
-import { pausedSinceOf, reservedRoots, spaceOf } from "./contributions";
+import { inOneProjectsRead, pausedSinceOf, reservedRoots, spaceOf } from "./contributions";
 import { addRegistryEntry, mintProjectId, prepareRegistration, readRegistry, removeRegistryEntry, RegistryError } from "./registry";
 import { requestGitMaintenanceSync } from "../git-maintenance";
 import { buildSid, projectSid, runtimeSid, watchSid } from "./sids";
+import { noteCall } from "../idle-readout";
 
 /**
  * Where each project lives (design §2 "Engines"): the engine that holds its `project/<p>` session. A
@@ -70,7 +71,7 @@ export const isStandalone = (projectId: string): boolean => engineOf(projectId) 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const isoOf = (v: unknown): string => (typeof v === "number" && Number.isFinite(v) ? new Date(v).toISOString() : typeof v === "string" ? v : "");
 
-function summaryOf(engine: string, d: Record<string, unknown>, configuration: readonly string[]): ProjectSummary {
+function summaryOf(engine: string, d: Record<string, unknown>, configuration: readonly string[], icons = true): ProjectSummary {
   const id = String(d.id);
   const archived = d.archived;
   return {
@@ -82,7 +83,7 @@ function summaryOf(engine: string, d: Record<string, unknown>, configuration: re
     createdAt: isoOf(d.createdAt),
     ...(configuration.includes("archived") && isObj(archived) ? { archived: { at: isoOf(archived.at), ...(archived.via === "overseer" ? { via: "overseer" as const } : {}) } } : {}),
     space: spaceOf(engine, id),
-    ...iconPart(id, String(d.root ?? "")),
+    ...(icons ? iconPart(id, String(d.root ?? "")) : {}),
   };
 }
 
@@ -92,19 +93,25 @@ function iconPart(id: string, root: string): { icon?: ProjectIconRef } {
   return icon ? { icon } : {};
 }
 
-/** The project as its statechart holds it, or a 404. */
-export function readProject(projectId: string): ProjectSummary {
+/** The project as its statechart holds it, or a 404. `icons: false` as in listProjects. */
+export function readProject(projectId: string, opts: { icons?: boolean } = {}): ProjectSummary {
   const engine = engineOrThrow(projectId);
   const host = hostOf(engine);
   const sid = projectSid(projectId);
-  return summaryOf(engine, host.data(sid) ?? {}, host.configuration(sid) ?? []);
+  return summaryOf(engine, host.data(sid) ?? {}, host.configuration(sid) ?? [], opts.icons !== false);
 }
 
-/** Every project on this host (every open engine's), oldest first. */
-export function listProjects(): ProjectSummary[] {
-  const out: ProjectSummary[] = [];
-  for (const engine of openEngineIds()) for (const s of hostOf(engine).sessions("project")) if (typeof s.data.id === "string") out.push(summaryOf(engine, s.data, s.configuration));
-  return out.sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
+/** Every project on this host (every open engine's), oldest first. `icons: false` leaves out `icon` (its look in the
+    project's folder), for the server's own loops that never show it (the merge queue's served pass, the session list's
+    project lookup): those run with no page open, and the icon is the only part read from disk. */
+export function listProjects(opts: { icons?: boolean } = {}): ProjectSummary[] {
+  // One read for the whole list: the org index is stat'ed once, not once per project (its space).
+  noteCall("projects list read");
+  return inOneProjectsRead(() => {
+    const out: ProjectSummary[] = [];
+    for (const engine of openEngineIds()) for (const s of hostOf(engine).sessions("project")) if (typeof s.data.id === "string") out.push(summaryOf(engine, s.data, s.configuration, opts.icons !== false));
+    return out.sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
+  });
 }
 
 /** The engine's projects (an engine may hold several). */
@@ -174,7 +181,7 @@ export async function editProject(projectId: string, patch: { name?: unknown; ro
     edit.name = (patch.name as string).trim();
   }
   if (patch.root !== undefined) {
-    const prepared = await prepareRegistration(patch.root, { rootsInUse: () => listProjects().filter((p) => p.id !== projectId), reservedRoots });
+    const prepared = await prepareRegistration(patch.root, { rootsInUse: () => listProjects({ icons: false }).filter((p) => p.id !== projectId), reservedRoots });
     if (prepared.root !== before.root) edit.root = prepared.root;
   }
   if (Object.keys(edit).length) await actOrThrow(engineOrThrow(projectId), projectSid(projectId), "project/edit", edit, operatorEnvelopeOf(projectId, by));
@@ -262,7 +269,7 @@ export interface RegisterInput {
 }
 
 /** Every id a new project must not take: registered ones and every open engine's. */
-const idsInUse = (): string[] => [...readRegistry().map((e) => e.id), ...listProjects().map((p) => p.id)];
+const idsInUse = (): string[] => [...readRegistry().map((e) => e.id), ...listProjects({ icons: false }).map((p) => p.id)];
 
 /**
  * Register `rawRoot` as a project (§app/projects): normalized to its checkout root, refused when it is
@@ -270,7 +277,7 @@ const idsInUse = (): string[] => [...readRegistry().map((e) => e.id), ...listPro
  * open engine that will hold it. Starts `project/<p>`, which starts its watch.
  */
 export async function registerProjectIn(engine: string, rawRoot: unknown, input: RegisterInput, by: OperatorBy = OPERATOR_BY): Promise<{ project: ProjectSummary; normalizedFrom?: string }> {
-  const prepared = await prepareRegistration(rawRoot, { rootsInUse: () => listProjects(), reservedRoots });
+  const prepared = await prepareRegistration(rawRoot, { rootsInUse: () => listProjects({ icons: false }), reservedRoots });
   const name = typeof input.name === "string" && input.name.trim() ? input.name.trim() : prepared.name;
   // The global Overseer's add for the user is marked in its data and its start row (§app.overseer/org-project-add).
   const via = by.via ? { via: by.via } : {};

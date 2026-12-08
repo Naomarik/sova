@@ -733,9 +733,18 @@ apply the same rule, as the Overseer's flag does (§app.overseer/identity-and-cl
   §app.project-overseer/page); or a coding session whose worktree branch is **merged** into its
   target per git (the same answer as the project page's, §app.project-overseer/coding-worktrees:
   git's while the branch exists and can be read, else the recorded merge or the branch's removal).
-  The listing reads git for it at most every 30 s per session, in the background: until git has
-  answered once it says what the coding session's statechart recorded, and a Merge Branch updates it at
-  once.
+  Each listing checks, with no Git run, whether the branch's or its target's refs moved since git
+  last answered (`HEAD`, the ref it names, the branch's and the target's refs, the packed refs);
+  only a move starts one read of the refs in the background (never `git status`), and a changed
+  answer reaches the row as soon as it comes, so the merged mark follows a merge at the next listing
+  instead of within 30 s, and a session whose branch and target stand still starts no Git. Refs that
+  can't be checked that way (a reftable, an unreadable `.git`) are read at most every 30 s, as
+  before. Until git has answered once it says what the coding session's statechart recorded, and a
+  Merge Branch updates it at once. Where an adopted session's worktree is, Sova remembers on this
+  host once it has found it (`<state root>/build-worktrees.json`), across restarts too, and never
+  reads that conversation again to find it, unless the folder is gone and the session wasn't
+  removed; a session still waiting to adopt has its conversation read again only once its file
+  changed.
 - **What the list says of a baton session**, beside its holder and state (`SessionSummary.baton`,
   shared/baton.ts): `written` once someone it was sent to has sent a message (the operator, for one
   sent to the operator), from the statechart's `wroteAt`; `opened` once a person (not a link

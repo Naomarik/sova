@@ -201,3 +201,28 @@ describe("the chat's landing lines (per turn, per repo)", () => {
   });
 });
 
+
+test("a pass reads the Projects list once, however many roots and awaits it takes; every other question reads it as it stands", async () => {
+  const a = makeRepo({ prefix: "mq-served-" });
+  const b = makeRepo({ prefix: "mq-served-" });
+  try {
+    declare(a, JSON.stringify({ version: 1, merge: { checks: "none" } }));
+    declare(b, JSON.stringify({ version: 1, merge: { checks: "none" } }));
+    let listed = [a.root, b.root];
+    let reads = 0;
+    const off = new Set<string>();
+    const rule = new ServedRule({ listed: () => (reads++, listed.map((root) => ({ root }))), definitionAt: (r, ref) => definitionAt(r, ref), checksOf, ttlMs: 0, switchedOn: (r) => !off.has(r) });
+    assert.equal((await rule.servedRoots()).length, 2);
+    assert.equal(reads, 1, "one read for the pass (each root's setup awaits Git)");
+    off.add(servedKey(b.root));
+    assert.deepEqual((await rule.servedRoots()).map((r) => r.root), [servedKey(a.root)], "a switched-off root is left out of the pass");
+    assert.equal(reads, 2);
+    listed = [a.root];
+    assert.equal(rule.isListed(b.root), false, "a question reads the list as it stands, in the same run as a change");
+    listed = [a.root, b.root];
+    assert.equal(rule.isListed(b.root), true);
+  } finally {
+    a.done();
+    b.done();
+  }
+});

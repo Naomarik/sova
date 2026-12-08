@@ -85,3 +85,84 @@ test("a busy chat's branch is skipped; a moved target or a poke passes again at 
   await idle(k.s, rows, "/p");
   assert.equal(k.asks.length, 2, "a poke: a pass");
 });
+
+test("a project whose refs read without Git (idle CPU a8): a look with nothing moved reads no Git at all; a ref move or a poke passes once; a retry falling due is spent on the last pass's rows, with no pass", async () => {
+  const k = kit("stamped", (c, n) => (n === 1 ? null : { bullets: [`Does ${c.slice(-1)}`], model: "prov/a" }));
+  const rows = [row(1), row(2)];
+  let stamp = "r1";
+  let heads = 0;
+  let ready = 0;
+  const sweep = new SummarySweep({ roots: () => ["/p"], readyOf: async () => (ready++, rows), targetHead: async () => (heads++, "t1"), stamp: () => stamp, chatIdle: async () => true, summaries: k.s, now: k.now });
+  await sweep.tick();
+  await idle(k.s, rows, "/p");
+  assert.equal(ready, 1, "the backfill");
+  for (let i = 0; i < 10; i++) {
+    k.tick(FULL_EVERY_MS / 2);
+    if (k.now() - Date.parse("2026-11-01T00:00:00Z") >= AUTO_RETRY_AFTER_MS) break;
+    await sweep.tick();
+  }
+  assert.equal(heads, 0, "the target's head is never asked: the stamp says it");
+  assert.equal(ready, 1, "nothing moved, no retry due yet: no pass, however long");
+  // The one automatic retry comes due: spent on the last pass's rows, with no pass (no branch read again).
+  await sweep.tick();
+  await idle(k.s, rows, "/p");
+  assert.equal(ready, 1, "the retry reads no branch list");
+  for (const r of rows) assert.equal(k.s.summaryOf("/p", r.branch, r.commit)?.state, "ready", "the retry wrote them");
+  k.tick(FULL_EVERY_MS * 3);
+  await sweep.tick();
+  assert.equal(ready, 1, "retries spent, nothing moved: no pass");
+  stamp = "r2"; // a branch made, moved or deleted
+  await sweep.tick();
+  assert.equal(ready, 2, "a ref move passes");
+  sweep.poke("/p");
+  await sweep.tick();
+  assert.equal(ready, 3, "a poke passes");
+  await sweep.tick();
+  assert.equal(ready, 3);
+  assert.equal(heads, 0);
+});
+
+test("a poke passes only on news: the same branch read idle again at the same commit, as clean or dirty as before, is none; a busy row turning idle, a tree turning clean, a new commit, a bare poke are", async () => {
+  const k = kit("pokes", () => ({ bullets: ["Ok"], model: "prov/a" }));
+  const busy = new Set(["c2"]);
+  const rows = [row(1, { session: "c1" }), row(2, { session: "c2" })];
+  let ready = 0;
+  const sweep = new SummarySweep({ roots: () => ["/p"], readyOf: async () => (ready++, rows), targetHead: async () => "t1", stamp: () => "r1", chatIdle: async (s) => !busy.has(s), summaries: k.s, now: k.now });
+  await sweep.tick();
+  await idle(k.s, rows, "/p");
+  assert.equal(ready, 1, "the backfill");
+  const passes = async () => { await sweep.tick(); await idle(k.s, rows, "/p"); return ready; };
+  for (let i = 0; i < 5; i++) sweep.poke("/p", "feat/b1", sha(1), false);
+  assert.equal(await passes(), 1, "feat/b1 was asked at that commit, clean, its chat idle: no pass");
+  assert.equal(sweep.pokesKnown, 5);
+  busy.delete("c2");
+  sweep.poke("/p", "feat/b2", sha(2), false);
+  assert.equal(await passes(), 2, "feat/b2 was skipped busy: its chat turning idle passes");
+  assert.equal(k.asks.filter((c) => c === sha(2)).length, 1);
+  // A branch off the list (dirty): its first idle reading passes, the same reading again doesn't; turning clean does.
+  sweep.poke("/p", "feat/b3", sha(3), true);
+  assert.equal(await passes(), 3);
+  sweep.poke("/p", "feat/b3", sha(3), true);
+  assert.equal(await passes(), 3, "the same dirty reading again: no pass");
+  rows.push(row(3));
+  sweep.poke("/p", "feat/b3", sha(3), false);
+  assert.equal(await passes(), 4, "the tree turned clean: it passes, and the branch is asked");
+  assert.equal(k.asks.filter((c) => c === sha(3)).length, 1);
+  sweep.poke("/p", "feat/b1", sha(9), false);
+  assert.equal(await passes(), 5, "another commit of an asked branch passes");
+  sweep.poke("/p");
+  assert.equal(await passes(), 6, "a poke naming no branch passes");
+});
+
+test("a project whose refs can't be stamped is looked at as before: its target's head each look, a pass every FULL_EVERY_MS", async () => {
+  const k = kit("unstamped", () => ({ bullets: ["Does it"], model: "prov/a" }));
+  let heads = 0;
+  let ready = 0;
+  const sweep = new SummarySweep({ roots: () => ["/p"], readyOf: async () => (ready++, []), targetHead: async () => (heads++, "t1"), stamp: () => null, chatIdle: async () => true, summaries: k.s, now: k.now });
+  await sweep.tick();
+  await sweep.tick();
+  assert.deepEqual([heads, ready], [2, 1]);
+  k.tick(FULL_EVERY_MS);
+  await sweep.tick();
+  assert.deepEqual([heads, ready], [3, 2]);
+});

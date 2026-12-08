@@ -6,8 +6,9 @@ readers do not repeat the same validated metadata reads. This changes neither th
 response shapes nor the polling cadence or readiness rules of §app.insights/worktrees-endpoint
 and §chat.worktrees/readiness; the Merge facts consumed by §app.overseer/session-truth retain
 their check-versus-newest-commit meaning, with the archived-idle cached-first inspection
-exception described below. No numerical CPU reduction or
-absence of all Git processes is promised: periodic dirty reads remain necessary.
+exception described below. No numerical CPU reduction is promised here, and no periodic dirty
+read is made: an idle session starts no Git until something its answer rests on moves or someone
+looks at it (**Idle sessions**, below).
 
 **Validate before reuse.** Git remains authoritative for discovery, HEAD, branch and base
 selection. Successful metadata observations may be reused while checked filesystem dependencies
@@ -50,8 +51,8 @@ attribute environment settings.
 
 **Independent dirty lifetime.** Dirty status stands for only ten seconds per worktree,
 including unstaged and untracked changes that leave HEAD and index unchanged, except where
-merge readiness asks for longer: an idle session's merged, clean tree, for up to five minutes
-(§chat.worktrees/dirty-freshness). A change of the worktree's index or HEAD ends a dirty reading
+merge readiness asks for longer: an idle session's trees, until something they rest on moves or
+someone looks (§chat.worktrees/dirty-freshness). A change of the worktree's index or HEAD ends a dirty reading
 at once. Longer-lived metadata or commit facts never extend that lifetime. The read-only
 execution protections, five-second Git limit, four-at-a-time bound, scratch merge object store and successful partial
 fields on Git errors are preserved.
@@ -75,30 +76,40 @@ receive Git readiness reads. Ownership, checks,
 questions, follow-up judgments and derived readiness remain per session, never shared merely
 because sessions name the same tree.
 
-**Idle sessions.** A session with nothing running (no turn and no working subagents) is re-read
-every five minutes instead of every twenty seconds, merged or not. Each listing still checks,
+**Idle sessions.** A session with nothing running (no turn and no working subagents) is not
+re-read on a timer, merged or not. Each listing still checks,
 without Git, what each of its worktrees' answers rests on besides the session:
 
 - the worktree's index, HEAD and branch ref;
 - the base branch's refs (`master`, `main`, `origin/HEAD` and its target, the packed refs);
+- the remote-tracking ref of its newest merge's target (`origin/<target>`), so a push or fetch
+  shows whether that merge is pushed at the next listing, or within 5 s while a window is open
+  (§app.decisions/push), with nothing fetched;
 - the configuration and attribute files;
 - the code of the merge drivers its last read found.
 
 A commit, checkout, branch switch or `git add` there, the base branch moving, or a change to the
 merge setup or a driver's code re-reads the session at once. So does any change of its file or row
 (the session starting a turn included), and opening it: an explicit look at its worktrees in the
-Session tab or `sova_session`'s Merge facts, once its answer is ten seconds old.
+Session tab or `sova_session`'s Merge facts, opening the chat, or opening its Worktrees window
+(§chat.composer/worktrees-control), once its answer is ten seconds old.
 
-Only what moves none of these can be up to five minutes old:
+Only what moves none of these waits until someone looks, as above, or presses Land, which reads the
+tree again before it approves (§chat.worktrees/dirty-freshness):
 
 - uncommitted edits in a worktree, including a hand-edited `.gitattributes` or a worktree's own
   driver copy;
-- what readiness reads elsewhere, such as whether its merge is pushed yet.
+- what readiness reads elsewhere that none of the files above records, such as spec drafts edited
+  in the tree by another program.
 
 A session keeps the twenty-second cadence while one of its worktrees can't be checked this way:
 the folder isn't a worktree, its refs are in a reftable, or no read has found its drivers yet (the
-first read after a start). It keeps that cadence too while a worktree's folder is gone and another
-of its worktrees is not merged.
+first read after a start), and while its newest merge waits to be pushed and that remote-tracking
+ref can't be checked this way. A worktree whose folder is gone is checked by what its answer reads:
+the folders it looks in, whether each is there and has a `.git`, each checkout's refs and the
+record of removed worktrees. The session is read again when one of them moves (a ref, that record,
+the folder coming back); only where a checkout's refs can't be checked this way does it keep the
+twenty-second cadence.
 
 **Archived-idle exception.** An archived session that is not open in a TUI and has nothing
 running (no turn and no working subagents) keeps its last readiness answer without the

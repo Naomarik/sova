@@ -7,10 +7,11 @@ import type { StampWho } from "../org-stamp";
 import { OrgError } from "../org-error";
 import { canonicalPath, setProjectSessionRoots } from "../paths";
 import { stateRoot } from "../state-root";
-import { pausedSinceOf, reservedRoots, spaceOf } from "./contributions";
+import { inOneProjectsRead, pausedSinceOf, reservedRoots, spaceOf } from "./contributions";
 import { addRegistryEntry, mintProjectId, prepareRegistration, readRegistry, removeRegistryEntry, RegistryError } from "./registry";
 import { requestGitMaintenanceSync } from "../git-maintenance";
 import { buildSid, projectSid, runtimeSid, watchSid } from "./sids";
+import { noteCall } from "../idle-readout";
 
 /**
  * Where each project lives (design §2 "Engines"): the engine that holds its `project/<p>` session. A
@@ -104,9 +105,13 @@ export function readProject(projectId: string, opts: { icons?: boolean } = {}): 
     project's folder), for the server's own loops that never show it (the merge queue's served pass, the session list's
     project lookup): those run with no page open, and the icon is the only part read from disk. */
 export function listProjects(opts: { icons?: boolean } = {}): ProjectSummary[] {
-  const out: ProjectSummary[] = [];
-  for (const engine of openEngineIds()) for (const s of hostOf(engine).sessions("project")) if (typeof s.data.id === "string") out.push(summaryOf(engine, s.data, s.configuration, opts.icons !== false));
-  return out.sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
+  // One read for the whole list: the org index is stat'ed once, not once per project (its space).
+  noteCall("projects list read");
+  return inOneProjectsRead(() => {
+    const out: ProjectSummary[] = [];
+    for (const engine of openEngineIds()) for (const s of hostOf(engine).sessions("project")) if (typeof s.data.id === "string") out.push(summaryOf(engine, s.data, s.configuration, opts.icons !== false));
+    return out.sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
+  });
 }
 
 /** The engine's projects (an engine may hold several). */

@@ -58,8 +58,30 @@ export interface BranchFacts {
 const RS = "\u001e";
 const US = "\u001f";
 
-/** The facts from git: `git log --no-merges target..commit` (newest first) and `git diff --numstat target...commit`. */
+/** Facts read, by repository and the two commits they compare (both full shas, so the answer never changes): a retry of
+ *  a summary whose model failed reuses them and runs no Git (idle CPU a8). */
+const factsKept = new Map<string, BranchFacts>();
+const FACTS_KEPT_MAX = 500;
+/** Git reads of branch facts (tests, the idle read-out). */
+export const branchFactsWork = { reads: 0 };
+
+/** The facts from git: `git log --no-merges target..commit` (newest first) and `git diff --numstat target...commit`,
+ *  kept per commit pair once read. */
 export async function readBranchFacts(git: Git, root: string, a: { branch: string; commit: string; target: string; targetHead: string }): Promise<BranchFacts | null> {
+  const pinned = /^[0-9a-f]{40,64}$/.test(a.commit) && /^[0-9a-f]{40,64}$/.test(a.targetHead);
+  const key = `${root}\0${a.commit}\0${a.targetHead}`;
+  const kept = pinned ? factsKept.get(key) : undefined;
+  if (kept) return { ...kept, branch: a.branch, target: a.target };
+  branchFactsWork.reads++;
+  const read = await readBranchFactsNow(git, root, a);
+  if (read && pinned) {
+    factsKept.set(key, read);
+    if (factsKept.size > FACTS_KEPT_MAX) factsKept.delete(factsKept.keys().next().value!);
+  }
+  return read;
+}
+
+async function readBranchFactsNow(git: Git, root: string, a: { branch: string; commit: string; target: string; targetHead: string }): Promise<BranchFacts | null> {
   const log = await git(["log", "--no-merges", `--format=%s${US}%b${RS}`, "-n", String(SUBJECTS_MAX), `${a.targetHead}..${a.commit}`], root);
   const diff = await git(["diff", "--numstat", "--no-renames", `${a.targetHead}...${a.commit}`], root);
   const count = await git(["rev-list", "--count", "--no-merges", `${a.targetHead}..${a.commit}`], root);
@@ -418,6 +440,15 @@ export class BranchSummaries {
     delete next[commit];
     this.save(root, next);
     return this.enqueue(root, branch, commit, { retried: true });
+  }
+
+  /** When `autoRetry` of this commit would start (its failure's time plus `afterMs`); null when it never will by itself
+   *  (no failure, not for an unreachable model, already retried, or another branch's). Reads no Git. */
+  retryAt(root: string, branch: string, commit: string, afterMs = AUTO_RETRY_AFTER_MS): number | null {
+    const rec = this.records(root)[commit];
+    if (!rec || !("failed" in rec) || rec.branch !== branch || rec.cause !== "unavailable" || rec.retried) return null;
+    const at = Date.parse(rec.at);
+    return Number.isFinite(at) ? at + afterMs : null;
   }
 
   /** Try Again: only for a commit whose summary failed. */

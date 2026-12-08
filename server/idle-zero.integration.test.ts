@@ -28,14 +28,8 @@ interface Known {
 
 // prettier-ignore
 const KNOWN: Known[] = [
-  // a2–a4, a10: the session list and the feed.
-  { match: /^(list|changes|feed)\./, branch: "feat/idle-session-list", why: "list builds, store bumps and feed diffs (feed safety net, keep expiry, unwatched builds of the 10 s ticks)" },
-  { match: /^reads\.ws frame\./, branch: "feat/idle-session-list", why: "the feed's rows frames that follow its diffs" },
-  { match: /^reads\.session summaries save\./, branch: "feat/idle-session-list", why: "the saved list rewritten whole when marked changed" },
-  { match: /^timers\.(attention signals tick|message labels tick)$/, branch: "feat/idle-session-list", why: "a3: 10 s ticks over the whole list" },
-  { match: /^spawns\.byCaller\.server\/project-root\.ts:/, branch: "feat/idle-session-list", why: "project rows read Git's root on each list build" },
+  // a10: small timers (the session list builder, after a2–a4, which removed the list builds, bumps, diffs and ticks).
   { match: /^spawns\.byCaller\.server\/networks\/probe\.ts:/, branch: "feat/idle-session-list", why: "a10: the network probe's `ip` every few seconds" },
-  { match: /^spawns\.byCaller\..*(server\/decide-llm\.ts|server\/claude-status\.ts):/, branch: "feat/idle-session-list", why: "a3: the decision features' model calls (the stand-in `claude`) and their retries, set off by the 10 s ticks" },
   // a5: coding sessions.
   { match: /^timers\.build merged read$/, branch: "feat/idle-coding-sessions", why: "build-merged's 30 s re-read of each build", unexercised: true },
   { match: /^reads\.transcript whole read\./, branch: "feat/idle-coding-sessions", why: "adopted builds' whole transcripts re-read for their worktree", unexercised: true },
@@ -46,6 +40,9 @@ const KNOWN: Known[] = [
   { match: /^(timers\.jobs keeper|reads\.job records\.)/, branch: "feat/idle-jobs", why: "the 5 s keeper re-reads every job record" },
   // a8: Git.
   { match: /^timers\.(merge queue served pass|readiness re-read by age)$/, branch: "feat/idle-git", why: "the 5 s served-roots pass; idle readiness re-reads" },
+  { match: /^spawns\.byCaller\.server\/project-root\.ts:/, branch: "feat/idle-git", why: "readiness reads ask the queue for a tree's project root (merge-queue/wire.ts projectOf, 5 s memo): git rev-parse" },
+  { match: /^spawns\.byCaller\..*(server\/decide-llm\.ts|server\/claude-status\.ts):/, branch: "feat/idle-git", why: "branch summaries written for the queue's trees at its first view after the start (merge-queue/branch-summaries.ts, purpose git-branch-summary), with the Claude CLI check" },
+  { match: /^list\.(builds|listed|rowsBuilt|misses\.stores|liveListings)$/, branch: "feat/idle-git", why: "no client: the queue's first view after its start bumps every row (merge-queue/wire.ts noteQueueView, ~28 s after boot here) and a listing builds them" },
   { match: /^spawns\.byCaller\.(server\/merge-queue\/guard\.ts:|server\/project-services\/engine\.ts:.* < server\/project-services\/deploy-recipe\.ts:|server\/worktrees\.ts:)/, branch: "feat/idle-git", why: "the served pass's git (symbolic-ref, rev-parse, show of the definition); readiness git" },
   { match: /^spawns\.byCaller\..*(server\/merge-queue\/served\.ts|server\/project-services\/observe\.ts|server\/projects\/setup-chat\.ts|server\/projects\/runtime\.ts|server\/project-services\/on-merge\.ts):/, branch: "feat/idle-git", why: "the 5-minute project loops (observe, setupSoon, the on-merge HEAD check) and the served pass's definition reads" },
   { match: /^spawns\.byCaller\..*(server\/merge-queue\/copy\.ts:\d+ < server\/merge-queue\/copy\.ts|server\/merge-queue\/strategy\.ts):/, branch: "feat/idle-git", why: "the queue's reads of a served root (modulesOf, the landing suggestion's `git remote`): seen once in the first window" },
@@ -54,9 +51,13 @@ const KNOWN: Known[] = [
   { match: /^spawns\.byCaller\.server\/project-services\/drivers\.ts:/, branch: "feat/idle-services", why: "systemctl list-units of the project units" },
   // a11: the statecharts log.
   { match: /^reads\.statecharts log rows\./, branch: "feat/idle-project-log", why: "the whole log re-read per read (a Project page's poll: no page here)", unexercised: true },
-  // Kept by design (q1): the feed's once-a-minute safety check while a window is open. It stays; what it may set
-  // off (a list build, a bump, a diff) is the session list's entries above, and goes when they do.
+  // Kept by design (q1): the feed's once-a-minute safety check while a window is open, and what it sets off: one build
+  // that keeps every row (no row built, no bump: those stay unexplained), its comparison and its rows_check frame.
   { match: /^timers\.feed safety net$/, branch: "(kept: the window's once-a-minute safety check)", why: "asserted below: fires with a client, never without" },
+  { match: /^(list\.(builds|rowsKept|tracked\.(builds|full|statSweeps|joined)|liveListings)|feed\.diffs|reads\.ws frame\.(count|bytes))$/, branch: "(kept: what the safety check sets off: a build keeping every row, its comparison, its rows_check frame)", why: "with a client only; list.rowsBuilt and any bump stay unexplained" },
+  // Kept while a window listens (§app.decisions/push): the feed watch's 5 s live check and its 60 s folder re-sync.
+  // Asserted below: never without a client (the watch stays armed, its clock doesn't run).
+  { match: /^timers\.feed watch (live check|re-sync)$/, branch: "(kept while a window listens: the feed watch's live check and re-sync)", why: "asserted below: never without a client" },
   // Summaries of the per-caller rows above: covered while any caller is.
   { match: /^spawns\.(total|byProgram\.|byCommand\.)/, branch: "(each spawns.byCaller entry above)", why: "totals of the callers" },
 ];
@@ -181,6 +182,8 @@ describe("an idle server does no work", { skip: process.platform !== "linux" && 
   test("with no client, nothing moves that no known entry names", async () => {
     const w = await window();
     assert.equal(w.counters["timers.feed safety net"] ?? 0, 0, "no window, no safety check");
+    assert.equal((w.counters["timers.feed watch live check"] ?? 0) + (w.counters["timers.feed watch re-sync"] ?? 0), 0, "no window, no watch clock");
+    assert.equal(w.counters["feed.diffs"] ?? 0, 0, "no window, no comparison");
     judge("no client", w);
   });
 
@@ -194,6 +197,7 @@ describe("an idle server does no work", { skip: process.platform !== "linux" && 
       // The control for this window: the client's safety check ran (more than once a window at this scale), so the
       // window really had a client and outlasted a scaled minute.
       assert.ok((w.counters["timers.feed safety net"] ?? 0) >= 1, "the feed's safety check ran in the window");
+      assert.equal(w.counters["list.rowsBuilt"] ?? 0, 0, "the safety check's builds keep every row");
       judge("one feed client", w);
     } finally {
       ws.close();

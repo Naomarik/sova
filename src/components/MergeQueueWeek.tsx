@@ -1,5 +1,5 @@
 import { createEffect, createResource, For, on, Show, type JSX } from "solid-js";
-import { hoursWords } from "../../shared/merge-digest";
+import { spanWords } from "../../shared/merge-digest";
 import { getMergeHistorySummary } from "../lib/api";
 import { relativeTime } from "../lib/format";
 import { mergeChanged } from "../lib/merge-queue-client";
@@ -78,7 +78,7 @@ export function MergeQueueWeek(props: { projectId: string }) {
                             <a class="text-mono" href={branchHref(w.branch)}>
                               {w.branch}
                             </a>{" "}
-                            · {decisionWords(w.kind)} · {hoursWords(w.ms)}
+                            · {decisionWords(w.kind)} · {spanWords(w.ms)}
                             {w.open ? " · still waiting" : ""}
                           </li>
                         )}

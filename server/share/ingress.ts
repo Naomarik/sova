@@ -247,7 +247,11 @@ function watchSetting(): void {
       if ((changed !== null && String(changed) !== name) || settingSoon) return;
       settingSoon = setTimeout(() => {
         settingSoon = null;
-        if (unsubscribe) apply();
+        if (!unsubscribe) return;
+        // Only a change of what the ingress follows re-applies: Sova's own writes to the file (a verified time, the last
+        // known address) leave the route as it was, so none of them sets off another.
+        const file = routeSetting();
+        if (routeKey(file) !== appliedKey) apply(file);
       }, 100);
       settingSoon.unref();
     });
@@ -270,7 +274,15 @@ function routedPort(file: PublicLinksFile | null): number | null {
 }
 
 /** Bind, rebind, re-judge or unbind to match the setting and peers.json now. */
+/** What of the setting the ingress follows: the route and its port. */
+const routeKey = (file: PublicLinksFile | null): string => JSON.stringify([file?.route ?? null, file?.ingressPort ?? null]);
+let appliedKey: string | null = null;
+/** How many times the ingress was applied (tests). */
+export let ingressApplies = 0;
+
 function apply(file: PublicLinksFile | null = routeSetting()): void {
+  ingressApplies++;
+  appliedKey = routeKey(file);
   const port = routedPort(file);
   armRecheck(port !== null);
   const gateway = port !== null ? (viaGatewayPeer()?.nodeId ?? null) : null;

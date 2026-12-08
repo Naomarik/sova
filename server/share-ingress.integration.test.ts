@@ -347,6 +347,14 @@ test("startIngress: a route written to the setting file by hand applies at once,
     wf(publicLinksFile(), JSON.stringify({ version: 1 }));
     for (let i = 0; i < 300 && !ingress.ingressRecheckArmed(); i++) await new Promise((r) => setTimeout(r, 10));
     assert.equal(ingress.ingressRecheckArmed(), true, "the hand-written route is applied: routed, the peers poll runs");
+    // Sova's own writes (a verified time, the last known address) leave the route as it was: no re-apply, no loop.
+    const applied = ingress.ingressApplies;
+    for (let i = 0; i < 3; i++) {
+      wf(publicLinksFile(), JSON.stringify({ version: 1, verifiedAt: i }));
+      await new Promise((r) => setTimeout(r, 150));
+    }
+    await new Promise((r) => setTimeout(r, 500));
+    assert.equal(ingress.ingressApplies, applied, "writes that keep the route re-apply nothing");
     setting = { version: 1, route: "off" };
     wf(publicLinksFile(), JSON.stringify({ version: 1, route: "off" }));
     for (let i = 0; i < 300 && ingress.ingressRecheckArmed(); i++) await new Promise((r) => setTimeout(r, 10));

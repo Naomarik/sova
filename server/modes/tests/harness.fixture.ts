@@ -159,6 +159,12 @@ place(join(REPO, "node_modules"), "<repo>/node_modules");
 place(sharedBase, "<shared>");
 place(agentDir, "<agent>");
 place(homedir(), "<home>");
+// The sandbox's note says what /tmp is on this computer's platform (server/sandbox-note.ts): macOS's sandbox leaves it
+// read-only. Recorded in Linux's words, where the recordings were taken; macOS's own are sandbox-note.test.ts's.
+if (process.platform === "darwin") {
+  PLACES.push(["/tmp is read-only and ~/.cache is private to you", "/tmp and ~/.cache are private to you"]);
+  PLACES.sort((a, b) => b[0].length - a[0].length);
+}
 
 const DROP_KEYS = new Set(["timestamp", "id", "parentId", "durationMs"]);
 const MSG_DROP = new Set(["timestamp", "durationMs"]);

@@ -37,7 +37,6 @@ const KNOWN: Known[] = [
   { match: /^fs\.sampledCallers\..*server\/tours\//, branch: "(kept: §app.tours/storage periodic sweep, stats recorded owner files only)", why: "the 60 s deleted-chat sweep's own reads: its state folders' times and each recorded owner file's stat; bounded per pass below" },
   { match: /^calls\.tour sweep pass( |$)/, branch: "(kept: the tour sweep's pass count, what its file calls are bounded by)", why: "counts every pass, cheap or not" },
   { match: /^fs\.sampledCallers\..*server\/wake-keeper\.ts/, branch: "feat/idle-session-list", why: "a10: the wake keeper's 10 s sweep stats every chat home's wakes folder" },
-  { match: /^fs\.sampledCallers\..*server\/projects\/icon\.ts/, branch: "unassigned", why: "listProjects (projects/spaces.ts:91) reads each project's icon on every call" },
   // a2–a4, a10: the session list and the feed.
   { match: /^(list\.|changes\.|feed\.|calls\.list build( |$))/, branch: "feat/idle-session-list", why: "list builds, store bumps and feed diffs (feed safety net, keep expiry, unwatched builds of the 10 s ticks)" },
   { match: /^reads\.ws frame\./, branch: "feat/idle-session-list", why: "the feed's rows frames that follow its diffs" },
@@ -60,8 +59,6 @@ const KNOWN: Known[] = [
   // a9: services.
   { match: /^timers\.(services restart-limit watch|chat supervisor watch)$/, branch: "feat/idle-services", why: "systemctl polls every 10 s and 2 s" },
   { match: /^spawns\.byCaller\.server\/project-services\/drivers\.ts:/, branch: "feat/idle-services", why: "systemctl list-units of the project units" },
-  // a11: the statecharts log.
-  { match: /^reads\.statecharts log rows\./, branch: "feat/idle-project-log", why: "the whole log re-read per read (a Project page's poll: no page here)", unexercised: true },
   // Kept by design (q1): the feed's once-a-minute safety check while a window is open. It stays; what it may set
   // off (a list build, a bump, a diff) is the session list's entries above, and goes when they do.
   { match: /^timers\.feed safety net$/, branch: "(kept: the window's once-a-minute safety check)", why: "asserted below: fires with a client, never without" },

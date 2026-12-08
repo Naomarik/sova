@@ -128,28 +128,19 @@ export class ServedRule {
     return this.deps.now?.() ?? Date.now();
   }
 
-  /** Tests: the Projects list read (deps.listed), not reused within a run. */
+  /** Tests: the Projects list read (deps.listed). */
   listReads = 0;
-  /** The Projects list for one synchronous run: a pass asks it for every root (listed, off, standing), so it is read once
-      per run, not once per question. Gone at the end of the run (a microtask). */
-  private listThisRun: { all: ReturnType<ServedDeps["listed"]>; rows: { root: string; id?: string }[]; roots: string[] } | null = null;
-  /** The list a pass (servedRoots) holds while it runs: its questions after each await read the list it started with. */
-  private listPinned: ServedRule["listThisRun"] = null;
-  private listNow(): NonNullable<ServedRule["listThisRun"]> {
-    if (this.listPinned) return this.listPinned;
-    if (this.listThisRun) return this.listThisRun;
+  /** The Projects list as it stands now: every project, the listed (not archived) rows, and their roots as compared. */
+  private listNow(): { all: ReturnType<ServedDeps["listed"]>; rows: { root: string; id?: string }[]; roots: string[] } {
     this.listReads++;
     let all: ReturnType<ServedDeps["listed"]> = [];
     try {
       all = this.deps.listed();
     } catch {
-      // unreadable: none listed this run
+      // unreadable: none listed
     }
     const rows = all.filter((r) => !r.archived && typeof r.root === "string" && r.root);
-    const mine = { all, rows, roots: [...new Set(rows.map((r) => servedKey(r.root)))].sort() };
-    this.listThisRun = mine;
-    queueMicrotask(() => { if (this.listThisRun === mine) this.listThisRun = null; });
-    return mine;
+    return { all, rows, roots: [...new Set(rows.map((r) => servedKey(r.root)))].sort() };
   }
 
   private rows(): { root: string; id?: string }[] {
@@ -163,7 +154,7 @@ export class ServedRule {
 
   /** The listed roots (archived projects left out), as the file compares them. */
   listedRoots(): string[] {
-    return [...this.listNow().roots];
+    return this.listNow().roots;
   }
 
   /** The listed project's id at `root`; null: not listed. */
@@ -181,6 +172,11 @@ export class ServedRule {
   /** `root` is a listed project whose queue is switched off on this computer (its setup whatever it is). */
   isOff(root: string): boolean {
     if (!root || !this.isListed(root)) return false;
+    return this.switchedOff(root);
+  }
+
+  /** A listed root's queue is switched off on this computer. */
+  private switchedOff(root: string): boolean {
     try {
       return this.deps.switchedOn ? !this.deps.switchedOn(servedKey(root)) : false;
     } catch {
@@ -250,6 +246,11 @@ export class ServedRule {
   /** The target the queue lands `root` into when it serves `root`; null: not served. */
   async servedTarget(root: string): Promise<string | null> {
     if (!root || !this.isListed(root) || this.isOff(root)) return null;
+    return this.setUpTarget(root);
+  }
+
+  /** A listed, switched-on root's target when its merge setup is done; null when it isn't. */
+  private async setUpTarget(root: string): Promise<string | null> {
     try {
       const s = await this.setupOf(root);
       return s.setUp ? s.target : null;
@@ -275,18 +276,12 @@ export class ServedRule {
   /** Every served root with its target, sorted (the file's content). */
   async servedRoots(): Promise<{ root: string; target: string }[]> {
     const out: { root: string; target: string }[] = [];
-    // One Projects list for the whole pass, however many awaits it takes (each root's setup may read Git): as old as the
-    // pass, as its answer is.
-    const outer = this.listPinned;
-    const list = this.listNow();
-    this.listPinned = list;
-    try {
-      for (const root of list.roots) {
-        const target = await this.servedTarget(root);
-        if (target) out.push({ root, target });
-      }
-    } finally {
-      if (this.listPinned === list) this.listPinned = outer;
+    // One Projects list for the whole pass, however many awaits it takes (each root's setup may read Git): its roots are
+    // listed by construction, so only each one's switch is asked. Its answer is as old as the pass, as before.
+    for (const root of this.listNow().roots) {
+      if (this.switchedOff(root)) continue;
+      const target = await this.setUpTarget(root);
+      if (target) out.push({ root, target });
     }
     return out;
   }
@@ -318,9 +313,6 @@ export class ServedRule {
   forget(root?: string): void {
     if (root) this.cache.delete(servedKey(root));
     else this.cache.clear();
-    // The Projects list may have moved too (a project added, archived): the next question reads it again.
-    this.listThisRun = null;
-    this.listPinned = null;
   }
 }
 

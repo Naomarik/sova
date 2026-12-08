@@ -54,10 +54,10 @@ const KNOWN: Known[] = [
   // that keeps every row (no row built, no bump: those stay unexplained), its comparison and its rows_check frame.
   { match: /^timers\.feed safety net$/, branch: "(kept: the window's once-a-minute safety check)", why: "asserted below: fires with a client, never without" },
   { match: /^(list\.(builds|rowsKept|tracked\.(builds|full|statSweeps|joined))|feed\.diffs|reads\.ws frame\.(count|bytes))$/, branch: "(kept: what the safety check sets off: a build keeping every row, its comparison, its rows_check frame)", why: "with a client only (asserted); list.rowsBuilt and any bump stay unexplained" },
-  // The feed watch stays armed with no window (§app.decisions/attention-signals' events): a live record written (each
-  // chat's heartbeat, every 3 s) reads the records again to tell a move from a heartbeat. Small; a10 may read only the
-  // record written.
-  { match: /^list\.liveListings$/, branch: "(kept: the armed watch reads the live records when one is written)", why: "heartbeats; a build reads them too" },
+  // a10: the feed watch stays armed with no window (§app.decisions/attention-signals' events): a live record written
+  // (each chat's heartbeat, every 3 s) reads every record again to tell a move from a heartbeat; a per-record memo in
+  // live.ts (re-read only the record whose file changed) removes it.
+  { match: /^list\.liveListings$/, branch: "feat/idle-session-list", why: "a10: heartbeats re-read every live record (live.ts memo per record)" },
   // Kept while a window listens (§app.decisions/push): the feed watch's 5 s live check and its 60 s folder re-sync.
   // Asserted below: never without a client (the watch stays armed, its clock doesn't run).
   { match: /^timers\.feed watch (live check|re-sync)$/, branch: "(kept while a window listens: the feed watch's live check and re-sync)", why: "asserted below: never without a client" },

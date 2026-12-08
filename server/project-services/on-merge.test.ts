@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { ProjectEngine, type Caller } from "./engine";
 import { FakeHost } from "./fake-host";
-import { mainMoved, onMergeNotes, SYSTEM_ON_MERGE, withOnMerge, type OnMergeDeps } from "./on-merge";
+import { checkAllHeads, mainMoved, onMergeNotes, SYSTEM_ON_MERGE, withOnMerge, type OnMergeDeps } from "./on-merge";
 import { readRegistry } from "./store";
 
 /**
@@ -160,4 +160,26 @@ test("the project's software feed shows the notes among its own lines, newest fi
   assert.deepEqual(withOnMerge(feed, notes).map((l) => l.line), ["registered", notes[0]!.line, "conforming"]);
   assert.equal(withOnMerge(feed, []), feed);
   assert.equal(withOnMerge(feed, notes, 2).length, 2);
+});
+
+test("the tick asks Git only for a root whose HEAD may have moved (idle CPU a8): a commit or a branch switch asks again", async () => {
+  let asked = 0;
+  const counting = (): Partial<OnMergeDeps> => ({ ...deps(), head: async (root) => { asked++; return execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim(); } });
+  assert.ok(readRegistry().instances.some((i) => i.slot === 0), "a main checkout copy to check");
+  await checkAllHeads(counting());
+  const first = asked;
+  assert.ok(first >= 1);
+  for (let i = 0; i < 5; i++) await checkAllHeads(counting());
+  assert.equal(asked, first, "nothing moved: no Git");
+  commit("tick.txt");
+  await checkAllHeads(counting());
+  assert.equal(asked, first + 1, "a commit: asked once");
+  await checkAllHeads(counting());
+  assert.equal(asked, first + 1);
+  git(["checkout", "-q", "-b", "tick-side"]);
+  await checkAllHeads(counting());
+  assert.equal(asked, first + 2, "a branch switch: asked");
+  git(["checkout", "-q", "main"]);
+  git(["branch", "-q", "-D", "tick-side"]);
+  await checkAllHeads(counting());
 });

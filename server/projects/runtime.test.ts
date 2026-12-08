@@ -269,3 +269,31 @@ test("an onboard build still open (working, waiting on questions, proposing, or 
   assert.equal(openOnboardRun([b({ sessionId: "s1", turn: "working" }, undefined, false)], "p", none), null);
   assert.equal(openOnboardRun([b({ sessionId: "s1", questions: 3 })], "p", (id) => id === "s1"), null, "an archived chat holds nothing");
 });
+
+test("the 5-minute tick reads a project only when its main moved or its proof changed (idle CPU a8): otherwise stats, no Git", async () => {
+  const { runtimeTickPass } = await import("./runtime");
+  const { conformStampsFile } = await import("../project-services/conform");
+  await runtimeTickPass(); // the first pass reads every project once (nothing seen yet)
+  assert.equal(await runtimeTickPass(), 0, "nothing moved: no project read");
+  assert.equal(await runtimeTickPass(), 0);
+  commit(root, { "tick.txt": "t\n" }, "main moves");
+  assert.equal(await runtimeTickPass(), 1, "main moved: that project read again");
+  assert.equal(await runtimeTickPass(), 0);
+  git(root, "checkout", "-q", "-b", "tick-side");
+  assert.equal(await runtimeTickPass(), 1, "a branch switch on the main checkout: read again");
+  git(root, "checkout", "-q", "main");
+  await runtimeTickPass();
+  const file = conformStampsFile();
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, `${readStampsText(file)}`);
+  assert.equal(await runtimeTickPass(), 1, "a new conformance stamp (its proof): read again");
+  assert.equal(await runtimeTickPass(), 0);
+});
+
+function readStampsText(file: string): string {
+  try {
+    return readFileSync(file, "utf8");
+  } catch {
+    return `{"version":1,"stamps":{}}\n`;
+  }
+}

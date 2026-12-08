@@ -1,3 +1,4 @@
+import { statSync } from "node:fs";
 import { basename } from "node:path";
 import type { InstanceSummary, ServiceView, VerbResult } from "../../shared/project-contract";
 import type { ProjectRuntimeView, RuntimeOrphan, RuntimePlaybook, RuntimePlaybookState, RuntimeProof, RuntimeService, RuntimeStanding } from "../../shared/project-runtime";
@@ -14,6 +15,9 @@ import { landThroughQueue, mergeCodingWorktree, startOnboardSession, type Starte
 import { projectRootOf } from "../project-root";
 import { realGit } from "../project-services/engine";
 import { readWorktree } from "../project-worktrees";
+import { gitRefsStamp } from "../worktrees";
+import { conformStampsFile } from "../project-services/conform";
+import { noteTimerWork } from "../idle-readout";
 import { ONBOARD_PLAYBOOK_ID, onboardRefusalCached, onboardRunMode, onboardStart } from "./onboard";
 import { branchReview, DEFAULT_PLAYBOOK_LABEL, memoryIn, playbookReviewOf, proposesOf, runLive } from "./playbook-review";
 import { runtimeFeed, type FeedRow } from "./runtime-feed";
@@ -222,17 +226,53 @@ export function setupSoon(projectId: string): void {
   setupTimers.set(projectId, t);
 }
 
+/** What a project's tick reading rests on, read without Git: its main checkout's HEAD and the branch it names, master,
+    main and packed-refs (worktrees.ts gitRefsStamp), and the conformance stamps (its proof). null: nothing pins it. */
+function tickStamp(root: string): string | null {
+  const refs = root ? gitRefsStamp(root, ["refs/heads/master", "refs/heads/main"]) : null;
+  if (refs === null) return null;
+  try {
+    const st = statSync(conformStampsFile(), { bigint: true });
+    return `${refs}\0${st.ino}:${st.size}:${st.mtimeNs}`;
+  } catch {
+    return `${refs}\0absent`;
+  }
+}
+const tickSeen = new Map<string, string>();
+
+/** A project the tick must read whatever its main's refs say: a playbook run is live (its build branch moves by itself)
+    or a Setup chat is open (its proposal is read from its branch). */
+async function tickAlways(projectId: string): Promise<boolean> {
+  const at = runtimeOf(projectId);
+  if (at && LIVE_RUN.has(str(obj(at.host.data(at.sid)).playbookState))) return true;
+  return (await import("./setup-chat")).setupChatOpen(projectId);
+}
+
+/** One pass of the 5-minute tick: each project whose main moved (or that can't be stamped, or that tickAlways names) is
+    observed and its Setup proposal read again; the others cost a few stats and no Git (idle CPU a8). The stamp is taken
+    before the read, so a move during it is read on the next pass. How many projects were read. */
+export async function runtimeTickPass(): Promise<number> {
+  let n = 0;
+  for (const p of listProjects()) {
+    const stamp = tickStamp(p.root);
+    if (stamp !== null && tickSeen.get(p.id) === stamp && !(await tickAlways(p.id).catch(() => true))) continue;
+    if (stamp !== null) tickSeen.set(p.id, stamp);
+    else tickSeen.delete(p.id);
+    if (tickSeen.size > 1000) tickSeen.delete(tickSeen.keys().next().value!);
+    void observe(p.id);
+    setupSoon(p.id);
+    n++;
+  }
+  if (n) noteTimerWork("project runtime tick");
+  return n;
+}
+
 let tick: ReturnType<typeof setInterval> | null = null;
-/** Every 5 minutes, every project's facts again (main's HEAD may have moved), and onMerge's HEAD check (§app.project-services/on-merge). */
+/** Every 5 minutes, the facts of every project whose main moved (§app.project-services/on-merge's HEAD check too). */
 export function startRuntimeTick(): void {
   if (tick) return;
   startOnMergeTick();
-  tick = setInterval(() => {
-    for (const p of listProjects()) {
-      void observe(p.id);
-      setupSoon(p.id);
-    }
-  }, OBSERVE_EVERY_MS);
+  tick = setInterval(() => void runtimeTickPass().catch(() => undefined), OBSERVE_EVERY_MS);
   tick.unref?.();
 }
 

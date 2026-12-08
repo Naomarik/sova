@@ -7,6 +7,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { CONFLICT_ENDS, REPEAT_CAUSES, WAIT_KINDS } from "../../shared/merge-digest";
 import { DEFINITION_KEYS, globMatches, parseDefinition } from "../../shared/project-contract";
 import { parseFlow } from "../../src/vis/kinds/flow/parse";
 import { parseSteps } from "../../src/vis/kinds/steps/parse";
@@ -115,4 +116,9 @@ test("every merge, release and deploy key the parser accepts is named in referen
   const doc = readFileSync(join(PLAYBOOK, "references", "definition.md"), "utf8");
   const groups = ["merge", "mergeCheck", "mergeInstall", "mergeRule", "mergeRegenerate", "release", "releaseCheck", "deploy", "target", "deployStep", "verify", "credential", "requires"] as const;
   for (const g of groups) for (const k of (DEFINITION_KEYS[g] as readonly unknown[]).flat() as string[]) assert.ok(doc.includes(`\`${k}\``), `definition.md never names \`${k}\` (${g})`);
+});
+
+test("the landing review guide names every cause, ending and wait the queue's summary counts by", () => {
+  const doc = readFileSync(join(PLAYBOOK, "references", "review.md"), "utf8");
+  for (const [what, list] of [["repeat cause", REPEAT_CAUSES], ["conflict end", CONFLICT_ENDS], ["wait", WAIT_KINDS]] as const) for (const k of list) assert.ok(doc.includes(`\`${k}\``), `review.md never names the ${what} \`${k}\``);
 });

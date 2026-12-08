@@ -18,12 +18,12 @@ event memory and history. Its sections:
 | Key | What it counts |
 |---|---|
 | `landed` | branches landed (`branches`), releases apart (`releases`), each with entry, run, commit, time |
-| `repeatLands` | branches given more than one Land, the extra Lands, and what came just before each extra one (`byCause`: `landed` newer work, `decision` answered with Land, `removed`, `sent-back`, `other`) |
-| `conflicts` | conflict runs, how each ended (`byEnd`: the thread resolved it, the chat fixed it, sent back, the user decided, removed, out of tries, still open) and the conflicted files (`byFile`, each with its runs) |
-| `failures` | failing tests by blame (`byBlame`: the branch's, the target's, flaky, the machine's, …), each test with its check, first and last seen, runs and branches |
+| `repeatLands` | branches given more than one Land before one landing, the extra Lands, and what came just before each extra one (`byCause`: `decision` answered with Land, its kind in `detail`; `removed`; `sent-back`, its cause in `detail`; `other`). A Land Again for newer work after a landing is a new landing, never a repeat |
+| `conflicts` | conflict runs, how each ended (`byEnd`: `thread-resolved`, `chat-fixed`, `sent-back`, `user-decided`, `removed`, `out-of-tries`, `open`), the conflicted files (`byFile`, each with its runs) and `partial`: conflicts recorded before Sova kept their files whole, whose files are only those their one-line reason named |
+| `failures` | failing tests by blame (`byBlame`: `branch`, `master` (the target's), `flaky`, `machine`, `resolution`, `reviewer`, `unclear`), each test with its check, first and last seen, runs and branches |
 | `picks` | checks the merge thread added by hand (`merge.extend`), how often, with its reasons, which name the files that called for it |
 | `sendBacks` | requests sent to a branch's chat by cause, and how the chat answered (fixed, needs you, can't, none yet) |
-| `landTime` | Land to landed: typical and longest, split by what it waited on (`line`, `checks`, `thread`, `chat`, `you`, `out`) |
+| `landTime` | Land to landed: typical and longest, split by what it waited on (`byWait`: `line`, `checks`, `thread`, `chat`, `you`, `out`, each with its landings, total, typical and longest) |
 | `waitedOnYou` | how long cards waited on the user, card by card |
 | `pauses`, `restarts` | queue pauses and run restarts by cause |
 | `checks` | each check's runs, failures, typical and slowest time (naming the slowest run) |
@@ -33,7 +33,8 @@ Rules for reading it:
   never count from `items` alone: the totals are the section's own numbers.
 - `eventsFrom` later than `since`: the event memory starts there, so nothing before it is counted.
   Say so in the headline ("counted from {eventsFrom}"); never guess what came before.
-- A conflict row marked `partial` names only the files its words named: say "at least".
+- `conflicts.partial` above 0: some conflicts name only the files their reason listed, so the file
+  counts are "at least"; say so.
 - The numbers are Sova's: quote them, never recount them by hand from the events.
 
 ## 2. Open the worst cases

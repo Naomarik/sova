@@ -26,7 +26,11 @@ running. Nobody has to do anything.
   with Sova at once, so Sova still knows about it after the chat shuts down or crashes, or the
   machine restarts.
 - **Sova brings the chat back.** The server checks that list about every 10 s and starts a shut-down
-  chat about 15 s before its nudge is due. Only one start of a chat runs at a time, however many of
+  chat about 15 s before its nudge is due. It learns of a chat's nudges when that chat's run starts
+  or settles, when its process starts or dies, and when Sova itself writes one (a job's end card),
+  and checks only the chats it learned of; a look over every chat runs at its start and every hour
+  for a nudge none of these told of, so such a nudge can fire up to an hour late, marked late
+  (§chat.wake-nudges/late). Only one start of a chat runs at a time, however many of
   its nudges are due.
 - **The chat fires it.** The chat sends its own nudge, so a nudge has one sender and fires once. The
   card and the message are the ones it always had (§chat.transcript/transcript-items).
@@ -48,7 +52,8 @@ running. Nobody has to do anything.
 
 If Sova or the machine was off when a nudge came due, the nudge still fires, once, however late it
 is. There is no cut-off: unlike a playbook schedule, a nudge is never skipped for being late. When
-Sova next starts, it catches up one chat at a time. A nudge more than 60 s late says so: its message
+Sova next starts, it catches up one chat at a time, and a nudge Sova learned of only at its hourly
+look (§chat.wake-nudges/on-time) fires then. A nudge more than 60 s late says so: its message
 has the line `Overdue by {late} (pi was not running).` and its card shows `· {late} late`, so the
 chat sees how late it is and decides what to do. Each late nudge starts a reply, so after a long
 time away several chats may each run one.

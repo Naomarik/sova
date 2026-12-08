@@ -550,8 +550,8 @@ network lets its devices connect; it never signs them in: each still pairs once 
   has no range of its own is listed with the range its routes cover, or as "range unknown: add it
   below" when none can be read. Sova finds all of this from the operating system's own interface
   tables and routes, and Tailscale's own local API when it answers, on Linux and macOS, with nothing
-  installed and no other VPN program asked; it looks again every 30 seconds, so the list follows
-  networks as they come up and go down.
+  installed and no other VPN program asked. It looks again when a page asks and its last look is
+  over 5 s old (waiting up to 1 s), and every 30 s while a range is trusted.
 - **Trusting one.** **Trust…** on a listed network, or **Trust Range…** after typing one in **Add a
   range** (such as `10.224.0.0/22`), opens a confirmation naming the range, how many addresses it
   holds and what a device there may then do: reach this Sova's unlock screen and pair with a code.
@@ -579,7 +579,8 @@ network lets its devices connect; it never signs them in: each still pairs once 
   trusted ranges and asks for this Sova's sign-in. It closes a moment after the copy stops, and at
   once, with Sova's own listener there, on Stop Trusting or when the network goes down; a change of
   the network's ranges applies to it at once too.
-- **Until Stop Trusting.** Trust is kept in `<state root>/trusted-networks.json` (mode 0600) and lasts
+- **Until Stop Trusting.** Trust is kept in `<state root>/trusted-networks.json` (mode 0600; a hand
+  edit applies within about 100 ms) and lasts
   across restarts until **Stop Trusting**. It follows the network: while its VPN is down Sova does
   not listen there and the row reads **Trusted · waiting** with why, and when it comes back Sova
   listens again on its own, retrying a listener it couldn't open every 15 seconds.

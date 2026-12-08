@@ -1678,7 +1678,10 @@ refused for length.
 
 - **When.** Every *interval* (default 5 minutes), and also shortly after a session's summary line
   changes (a nudge, scheduled for when that session will have been quiet long enough). Turning the
-  switch on starts a run at once.
+  switch on starts a run at once. A run builds no session list of its own: it picks from the rows of
+  the last listing (a window's, or the one at Sova's start) and reads each pick again before naming
+  it, so a chat active or titled since is left alone, and with no window open a chat no listing has
+  shown yet is named after the next listing.
 - **Which.** A session with no stored title at all, with a summary line, quiet for the *quiet
   period* (default 5 minutes, by its file's modification time), and none of: archived by hand, an
   empty husk, a subagent's or team member's own session, an Overseer file or other fixed-name chat (§app.session-list/fixed-names). A

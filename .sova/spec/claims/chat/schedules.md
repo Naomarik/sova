@@ -111,8 +111,14 @@ file, in the project.
 
 ## §chat.schedules/fire — What a fire does
 
-- **The keeper** ticks every 30 seconds. At each tick it re-reads each approved schedule's header,
-  checks its pin, and fires the ones that are due. Its store and its log live under the state root:
+- **The keeper** ticks once at its next due time (a schedule's next fire, or the end of a limited
+  login's limit, §chat.schedules/limit-reset), and at once when `schedules.json` or the logins'
+  standing is written by any program; after a tick that failed, and while an approved schedule's
+  files read as broken, it ticks every 30 seconds. At each tick it re-reads each approved schedule's
+  header, checks its pin, and fires the ones that are due, so an edit that pauses a schedule
+  (§chat.schedules/approval) always stops a fire; any other edit to a known schedule's file is seen
+  at the next tick or the next discovery, within 5 minutes. A tick writes `schedules.json` only when
+  it changed something. Its store and its log live under the state root:
   `schedules.json` and one line per fire or skip in `schedule-runs.jsonl` (`{at, id, playbook,
   trigger, outcome, why?, session?}`).
 - **One at a time profile**: a fire wakes the profile's live session in the playbook's project
@@ -146,7 +152,7 @@ file, in the project.
 - **The trigger.** `claude-limit-reset` fires when a Claude login on this host goes from limited to
   ready (its standing in `claude-accounts-state.json`, §app/claude-logins): its limit's time has
   passed or the standing was cleared. An unreadable standing skips this check for that tick, never
-  the time fires. The keeper checks every tick and keeps the standing it last
+  the time fires. The keeper checks at every tick (§chat.schedules/fire) and keeps the standing it last
   saw in its store, so a reset that happened while Sova was down is seen at start (under the same
   one-hour rule, counted from the reset).
 - **Only sessions that stopped at that limit.** It sends one continue to each session this schedule

@@ -329,6 +329,9 @@ Reviewed expiring standalone tour links use kind `t`. A routed host includes `t`
   tailnet addresses (`SOVA_PEER_HOST` when set), never loopback or a wildcard, at `ingressPort`
   (4802 by default). It serves exactly the share listener's paths and sockets, with the same strict edge
   (§app.baton/share-listener), never the gateway's forward-only shapes (§mesh.public/share-protocol), and retries every 15 seconds when it can't bind.
+  A route set or cleared in `public-links.json` by hand, or by another program, takes effect about
+  100 ms after the write; a write of Sova's own that keeps the route changes nothing. Not routed,
+  the host reads nothing for the ingress on a clock.
 - Every request and upgrade must come from the via gateway: its StableID by Tailscale `whois`, and
   in address-identity mode (§mesh.peers/address-identity) also one of its pinned addresses. Anyone
   else gets 403 with the refused marker. A missing, ambiguous or non-matching identity fails

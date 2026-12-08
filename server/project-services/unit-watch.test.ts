@@ -67,6 +67,7 @@ test("every start and end of a unit of its own prefix in the slice is told, by n
     assert.deepEqual(await next(), [`${PREFIX}i1-web`]);
     assert.equal(w.covers(`${PREFIX}i1-web`), true);
     assert.equal(w.covers(`${PREFIX}i2-web`), false);
+    assert.equal(w.covers("sova-hook-abc-x"), false, "another prefix's unit is never told, so never covered");
     rmdirSync(join(slice, "sova-hook-abc-x.service"));
     rmdirSync(join(slice, `${PREFIX}i1-web.service`));
     assert.deepEqual(await next(), [`${PREFIX}i1-web`]);

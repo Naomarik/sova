@@ -21,7 +21,8 @@ export const UNIT_LOOK_DELAY_MS = 250;
 export interface UnitWatch {
   /** Events arrive: every start and end of a unit of the slice is told. */
   readonly armed: boolean;
-  /** Whether unit `unit`'s (no `.service`) cgroup is in the watched slice now: a running unit elsewhere is never told. */
+  /** Whether unit `unit` (no `.service`) is told: of its prefix, its cgroup in the watched slice now (a running unit
+      elsewhere is never told). */
   covers(unit: string): boolean;
   close(): void;
 }
@@ -158,7 +159,7 @@ export function sliceUnitWatch(opts: SliceWatchOptions, h: UnitWatchHandlers): U
     get armed() {
       return armed;
     },
-    covers: (unit) => !!target && exists(join(target, `${unit}.service`)),
+    covers: (unit) => !!target && unit.startsWith(prefix()) && exists(join(target, `${unit}.service`)),
     close() {
       closed = true;
       retry?.();

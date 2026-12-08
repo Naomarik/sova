@@ -1,8 +1,10 @@
 import "./testing/scratch-agent-dir.ts";
 import assert from "node:assert/strict";
 import { execFile, execFileSync, spawnSync } from "node:child_process";
+import fs from "node:fs";
+import fsp from "node:fs/promises";
 import { describe, test } from "node:test";
-import { callerOf, commandName, idleCounters, installSpawnCounter, noteRead, noteTimerWork, programName } from "./idle-readout";
+import { callerOf, commandName, FS_SAMPLE, idleCounters, installFsCounter, installSpawnCounter, noteCall, noteRead, noteTimerWork, programName } from "./idle-readout";
 import { bumps, sessionsChanged, storeBumpCallers } from "./list-generation";
 
 const HERE = "server/idle-readout.test.ts";
@@ -92,5 +94,34 @@ describe("idle read-out counters", () => {
     assert.equal(bumps.sessionsChanged, before + 1);
     const keys = [...storeBumpCallers().keys()].filter((k) => k.startsWith(`sessionsChanged ${HERE}:`));
     assert.equal(keys.length, 1, [...storeBumpCallers().keys()].join(", "));
+  });
+
+  // On Bun, named and namespace imports linked before the wrap keep the old function (hence the server's preload);
+  // a default import is the module object itself, as a preloaded server's named imports are.
+  test("every file-system call outside /proc and /sys is counted, one in FS_SAMPLE with its caller", async () => {
+    installFsCounter();
+    installFsCounter(); // idempotent
+    assert.equal(idleCounters().fs.counting, true);
+    const before = idleCounters().fs;
+    for (let i = 0; i < FS_SAMPLE; i++) fs.statSync("/");
+    fs.readdirSync("/");
+    fs.existsSync("/no/such/path");
+    await fsp.stat("/");
+    fs.statSync("/proc/self/stat"); // the Resource monitor's kind of read: not counted
+    fs.readdirSync("/sys");
+    const after = idleCounters().fs;
+    assert.equal(after.total - before.total, FS_SAMPLE + 3);
+    assert.equal((after.byFunction.statSync ?? 0) - (before.byFunction.statSync ?? 0), FS_SAMPLE);
+    assert.equal((after.byFunction["promises.stat"] ?? 0) - (before.byFunction["promises.stat"] ?? 0), 1);
+    const sampled = (c: Record<string, number>) => Object.values(c).reduce((n, v) => n + v, 0);
+    assert.ok(sampled(after.sampledCallers) - sampled(before.sampledCallers) >= 1, "a sweep of FS_SAMPLE calls names a caller");
+  });
+
+  test("a named call counts itself and its caller chain", () => {
+    noteCall("test call");
+    noteCall("test call");
+    const c = idleCounters().calls;
+    assert.equal(c["test call"], 2);
+    assert.ok(Object.keys(c).some((k) => k.startsWith(`test call ${HERE}:`)), Object.keys(c).join(", "));
   });
 });

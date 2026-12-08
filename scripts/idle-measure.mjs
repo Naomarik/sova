@@ -5,13 +5,16 @@
 // service runs it, a stand-in model, a sentinel home), removed at the end.
 //
 //   node scripts/idle-measure.mjs [--seconds 600] [--warmup 90] [--phases none,ws,browser] [--out <file.json>]
-//                                 [--sessions 6000] [--jobs 1500] [--worktrees 60] [--env KEY=VALUE ...] [--keep]
+//                                 [--strict] [--fs-budget 50] [--sessions 6000] [--jobs 1500] [--worktrees 60] [--adopted 10] [--live 5] [--projects 0] [--env KEY=VALUE ...] [--keep]
 //
 // Phases, one after another on the same server:
 //   none     no client at all.
 //   ws       one idle session-feed client (WS /ws/watch?feed=sessions&rows=1), as a window's list holds open.
 //   browser  one idle Sova tab in a headless Chrome or Chromium (SOVA_TOUR_BROWSER, else chromium /
 //            google-chrome-stable on PATH), opened on the chat list and left there: the page's own polls included.
+// --strict fails (exit 1) on any counter of the no-client or feed-socket phase that isn't kept by decision (KEPT),
+// and on file-system calls above --fs-budget per second (default 50; needs the preload, which this script sets):
+// the check for sources slower than the standing test's 20 s windows and for stat-only sweeps.
 // For each: the server's own CPU (utime+stime), the CPU of the children it started and reaped (cutime+cstime), the
 // CPU of its live descendants, all as % of one core averaged over the phase, the peak 10 s window, and the read-out's
 // counters that moved (list builds and causes, store bumps by line, feed diffs, child processes by program, command
@@ -20,7 +23,7 @@ import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildIdleFixture } from "./idle-fixture.mjs";
+import { buildIdleFixture, seedAdoptedBuilds, startHeartbeats } from "./idle-fixture.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const args = process.argv.slice(2);
@@ -33,8 +36,18 @@ const seconds = Number(val("--seconds", "600"));
 const warmup = Number(val("--warmup", "90"));
 const phases = String(val("--phases", "none,ws")).split(",").filter(Boolean);
 const out = val("--out");
+const strict = args.includes("--strict");
+/** --strict's budget of file-system calls per second (outside /proc, /sys). A stamp check by stat is fine at idle;
+    a sweep that stats every chat or session file is not, and it is what this catches. */
+const fsBudget = Number(val("--fs-budget", "50"));
 const fixture = { sessions: Number(val("--sessions", "6000")), jobs: Number(val("--jobs", "1500")), worktrees: Number(val("--worktrees", "60")) };
+const adoptedBuilds = Number(val("--adopted", "10"));
+const liveChats = Number(val("--live", "5"));
+/** --projects 0: register none of the fixture's repositories (no merge queue, no project git), to isolate them. */
+const registerProjects = val("--projects", "all") !== "0";
 const extraEnv = Object.fromEntries(all("--env").map((kv) => [kv.slice(0, kv.indexOf("=")), kv.slice(kv.indexOf("=") + 1)]));
+// The file-system counter must wrap node:fs before the server's modules link (server/idle-fs-preload.ts).
+extraEnv.BUN_OPTIONS = `--preload ${join(ROOT, "server", "idle-fs-preload.ts")}${extraEnv.BUN_OPTIONS ? ` ${extraEnv.BUN_OPTIONS}` : ""}`;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const TCK = (() => {
   try {
@@ -75,10 +88,29 @@ function descendants(root) {
   return cpu;
 }
 
+/** Each thread's own CPU (ticks), by thread name (Bun's main, GC helpers, the allocator's scavenger, pools…). */
+function threads(pid) {
+  const out = {};
+  try {
+    for (const t of readdirSync(`/proc/${pid}/task`)) {
+      try {
+        const name = readFileSync(`/proc/${pid}/task/${t}/comm`, "utf8").trim().replace(/\d+$/, "#") || "?";
+        const st = statOf(`${pid}/task/${t}`);
+        if (st) out[name] = (out[name] ?? 0) + st.utime + st.stime;
+      } catch {
+        // gone
+      }
+    }
+  } catch {
+    // gone
+  }
+  return out;
+}
+
 function sample(pid) {
   const st = statOf(pid);
   if (!st) throw new Error("the server is gone");
-  return { at: Date.now(), self: st.utime + st.stime, user: st.utime, sys: st.stime, reaped: st.cutime + st.cstime, live: descendants(pid) };
+  return { at: Date.now(), self: st.utime + st.stime, user: st.utime, sys: st.stime, reaped: st.cutime + st.cstime, live: descendants(pid), threads: threads(pid) };
 }
 
 /** The numeric leaves that moved between two read-outs, by dotted path. */
@@ -168,8 +200,17 @@ async function phase(server, name) {
   const ms = s1.at - s0.at;
   let liveTicks = 0;
   for (const [pid, t] of s1.live) liveTicks += t - (s0.live.get(pid) ?? 0);
+  const byThread = {};
+  for (const [k, v] of Object.entries(s1.threads)) {
+    const d = v - (s0.threads[k] ?? 0);
+    if (d > 0) byThread[k] = pct(d, ms);
+  }
+  // The Resource monitor's own sampler (its ticks and their cost), as it reports itself.
+  const monitor = await fetch(`${server.base}/api/monitor`, { headers: { "x-sova-token": server.token } }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
   const result = {
     phase: name,
+    threads: byThread,
+    monitorSampler: monitor?.sampler ?? null,
     seconds: Math.round(ms / 1000),
     cpu: {
       server: pct(s1.self - s0.self, ms),
@@ -186,11 +227,61 @@ async function phase(server, name) {
   return result;
 }
 
+/**
+ * --strict: what an idle server may still do over a whole phase, and nothing else. The standing test
+ * (server/idle-zero.integration.test.ts) sees 20 s windows; this sees sources slower than that (a sweep every few
+ * minutes, a read every few seconds a short window misses). Judged on name-free totals of the no-client and
+ * feed-socket phases (the tab's own requests are someone looking): no child process, no row built, no store bump,
+ * no named read, no timer work, except what is kept by decision.
+ */
+const KEPT = [
+  // The window's once-a-minute safety check (q1) and what it sets off: a build keeping every row, its comparison and frame.
+  /^timers\.feed safety net$/,
+  /^(list\.(builds|listed|kept|rowsKept|tracked\.(builds|full|statSweeps|joined))|feed\.diffs|reads\.ws frame\.(count|bytes))$/,
+  // The feed watch's own clocks while a window listens (its live check and folder re-sync).
+  /^timers\.feed watch (live check|re-sync)$/,
+  // The supervisor's /proc poll of running chats under the detached driver only (no unit events): checked below.
+  /^timers\.chat supervisor watch$/,
+  // File-system calls are judged by their rate against --fs-budget (below), not one by one.
+  /^fs\./,
+];
+
+/** The file-system calls of a phase by the deepest in-tree file of each sampled caller chain, estimated (× sampleEvery). */
+function fsByFile(counters) {
+  const by = new Map();
+  for (const [k, v] of Object.entries(counters)) {
+    if (!k.startsWith("fs.sampledCallers.")) continue;
+    const chain = k.slice("fs.sampledCallers.".length).split(" ").slice(1).join(" ").split(" < ");
+    const file = (chain.at(-1) ?? "?").replace(/:\d+$/, "");
+    by.set(file, (by.get(file) ?? 0) + v * 64);
+  }
+  return [...by].sort((a, b) => b[1] - a[1]);
+}
+function strictVerdict(results, serverLog) {
+  const detached = /\[chat-host\][^\n]*detached sessions/.test(serverLog);
+  const out = [];
+  for (const r of results) {
+    if (r.phase === "browser") continue;
+    for (const [k, v] of Object.entries(r.counters)) {
+      if (k === "timers.chat supervisor watch" && !detached) out.push(`${r.phase}: ${k} +${v} (systemd driver: the watch must make no pass)`);
+      else if (!KEPT.some((re) => re.test(k)) && !k.startsWith("changes.storeCallers.")) out.push(`${r.phase}: ${k} +${v}`);
+    }
+    if (r.cpu.reapedChildren > 0 && !(r.counters["spawns.total"] > 0) && !(meta.adopted?.started > 0)) out.push(`${r.phase}: children used ${r.cpu.reapedChildren}% with no child counted`);
+    const fsRate = (r.counters["fs.total"] ?? 0) / Math.max(1, r.seconds);
+    if (fsRate > fsBudget)
+      out.push(`${r.phase}: ${fsRate.toFixed(0)} file-system calls/s (budget ${fsBudget}): ${fsByFile(r.counters).slice(0, 6).map(([f, n]) => `${f} ~${Math.round(n / r.seconds)}/s`).join(", ")}`);
+  }
+  return out;
+}
+
 function summary(results, meta) {
-  const lines = [`Idle measurement: ${meta.fixture.sessions} sessions, ${meta.fixture.jobs} ended jobs, ${meta.fixture.worktrees} worktrees; ${seconds} s per phase after ${warmup} s warm-up; boot ${meta.bootMs} ms`];
+  const lines = [`Idle measurement: ${meta.fixture.sessions} sessions, ${meta.fixture.jobs} ended jobs, ${meta.fixture.worktrees} worktrees, adopted builds ${JSON.stringify(meta.adopted ?? null)}, ${meta.live ?? 0} terminal chats heartbeating; ${seconds} s per phase after ${warmup} s warm-up; boot ${meta.bootMs} ms`];
   for (const r of results) {
     lines.push("", `## ${r.phase} (${r.seconds} s)`);
     lines.push(`server ${r.cpu.server}% of a core (user ${r.cpu.serverUser}, sys ${r.cpu.serverSys}); reaped children ${r.cpu.reapedChildren}%; live descendants ${r.cpu.liveDescendants}%; peak 10 s ${r.cpu.peak10s}%`);
+    lines.push(`  threads: ${Object.entries(r.threads ?? {}).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}%`).join(", ")}`);
+    if (r.counters["fs.total"]) lines.push(`  file-system calls: ${Math.round(r.counters["fs.total"] / Math.max(1, r.seconds))}/s; by file: ${fsByFile(r.counters).slice(0, 6).map(([f, n]) => `${f} ~${Math.round(n / r.seconds)}/s`).join(", ")}`);
+    if (r.monitorSampler) lines.push(`  resource monitor: every ${r.monitorSampler.intervalMs} ms, avg tick ${r.monitorSampler.avgTickMs} ms, last ${r.monitorSampler.lastTickMs} ms`);
     const c = Object.entries(r.counters).sort(([a], [b]) => a.localeCompare(b));
     for (const [k, v] of c) lines.push(`  ${k}: ${v}`);
     if (r.client) lines.push(`  client: ${JSON.stringify(r.client)}`);
@@ -211,10 +302,19 @@ const server = await startHermeticServer({
 });
 const meta = { fixture: { ...fixture, ...built, repos: built.repos.length }, bootMs: server.bootMs, setupMs: 0, scratch: server.scratch };
 try {
-  for (const root of built.repos) {
-    const r = await fetch(`${server.base}/api/projects`, { method: "POST", headers: { "x-sova-token": server.token, "content-type": "application/json" }, body: JSON.stringify({ root }) });
-    if (!r.ok) console.warn(`[idle-measure] registering ${root}: ${r.status} ${await r.text()}`);
-  }
+  const api = async (method, path, body) => {
+    const r = await fetch(`${server.base}${path}`, { method, headers: { "x-sova-token": server.token, "content-type": "application/json" }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+    const text = await r.text();
+    if (!r.ok) throw new Error(`${method} ${path}: ${r.status} ${text}`);
+    return JSON.parse(text);
+  };
+  const projects = [];
+  if (registerProjects) for (const root of built.repos) projects.push((await api("POST", "/api/projects", { root })).project.id);
+  // Adopted builds (the report's Z1): coding sessions that adopted a worktree their session made.
+  if (adoptedBuilds > 0 && projects.length) meta.adopted = await seedAdoptedBuilds({ api, root: built.repos[0], projectId: projects[0], count: adoptedBuilds });
+  // Chats open in a terminal: their live records' 3 s heartbeats, for the whole run.
+  const beats = liveChats > 0 ? startHeartbeats({ agentDir: server.agentDir, sessions: built.liveCandidates.slice(0, liveChats) }) : null;
+  meta.live = liveChats;
   meta.setupMs = Date.now() - t0;
   console.error(`[idle-measure] server up (boot ${server.bootMs} ms), ${built.sessions} sessions; warming up ${warmup} s`);
   await sleep(warmup * 1000);
@@ -223,9 +323,17 @@ try {
     console.error(`[idle-measure] phase ${p}: ${seconds} s`);
     results.push(await phase(server, p));
   }
+  beats?.stop();
   const report = { meta, results };
   if (out) writeFileSync(out, `${JSON.stringify(report, null, 2)}\n`);
   console.log(summary(results, meta));
+  if (strict) {
+    const bad = strictVerdict(results, server.log());
+    report.strict = bad;
+    if (out) writeFileSync(out, `${JSON.stringify(report, null, 2)}\n`);
+    console.log(bad.length ? `\nSTRICT: ${bad.length} idle source(s) left\n${bad.map((b) => `  ${b}`).join("\n")}` : "\nSTRICT: nothing left");
+    if (bad.length) process.exitCode = 1;
+  }
 } finally {
   const changes = await server.stop();
   if (changes.length) console.error(`[idle-measure] the sentinel home changed: ${changes.join(", ")}`);

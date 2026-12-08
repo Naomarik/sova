@@ -12,7 +12,8 @@
 // merged) fails on any branch-named entry that still matches. An entry marked `unexercised` names a source the fixture
 // doesn't set off yet: it can't move here, so deleting it proves nothing.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import { buildIdleFixture, type IdleFixture, startHeartbeats } from "../scripts/idle-fixture.mjs";
 import { type HermeticServer, startHermeticServer } from "./testing/hermetic-server";
@@ -28,9 +29,9 @@ interface Known {
 
 // prettier-ignore
 const KNOWN: Known[] = [
-  // Kept by design: a terminal chat's heartbeat (a write from outside, every 3 s) is read once, alone: its own record,
-  // never the folder (live.ts). Asserted below: at most one read per heartbeat written.
-  { match: /^reads\.live records\./, branch: "(kept: each heartbeat's own record, read once)", why: "asserted below: at most one read per heartbeat" },
+  // Kept by design: a terminal chat's heartbeat (a write from outside, every 3 s) is read alone: its own record, never
+  // the folder (live.ts), and once more after its settle window. Asserted below: at most two reads per heartbeat written.
+  { match: /^reads\.live records\./, branch: "(kept: each heartbeat's own record, read alone)", why: "asserted below: at most two reads per heartbeat" },
   // a5: coding sessions.
   { match: /^timers\.build merged read$/, branch: "feat/idle-coding-sessions", why: "build-merged's 30 s re-read of each build", unexercised: true },
   { match: /^reads\.transcript whole read\./, branch: "feat/idle-coding-sessions", why: "adopted builds' whole transcripts re-read for their worktree", unexercised: true },
@@ -105,12 +106,12 @@ const readout = async (): Promise<Record<string, unknown>> => {
 };
 
 /** What one idle window moved: the read-out's counters, and children's processor time. */
-async function window(): Promise<{ counters: Record<string, number>; childTicks: number }> {
+async function window(): Promise<{ counters: Record<string, number>; childTicks: number; writers: number }> {
   const r0 = await readout();
   const c0 = childTicks(server.pid);
   await sleep(WINDOW_MS); // proves nothing happens: the window outlasts every scaled idle period
   const r1 = await readout();
-  return { counters: moved(r0, r1), childTicks: childTicks(server.pid) - c0 };
+  return { counters: moved(r0, r1), childTicks: childTicks(server.pid) - c0, writers: liveWriters() };
 }
 
 /** The name-free totals of a window: what the rule rests on. */
@@ -141,16 +142,27 @@ function unexplained(counters: Record<string, number>): string[] {
   return out;
 }
 
+/** How many live records the folder holds now: each one is rewritten every few seconds by its writer. */
+const liveWriters = (): number => {
+  try {
+    return readdirSync(join(server.agentDir, "sessions", "live")).filter((n) => n.endsWith(".json") && !n.startsWith(".")).length;
+  } catch {
+    return 0;
+  }
+};
+
 /** Heartbeating chats (startHeartbeats below) and their period. */
 const BEATING = 5;
 const BEAT_MS = 3000;
 
 /** One window's verdict: every moved key explained; children's time only where a child was counted. */
-function judge(label: string, w: { counters: Record<string, number>; childTicks: number }): void {
+function judge(label: string, w: { counters: Record<string, number>; childTicks: number; writers?: number }): void {
   const t = totals(w.counters, w.childTicks);
-  // The kept heartbeat reads: one per record written, never a listing per heartbeat.
-  const beats = BEATING * (Math.ceil(WINDOW_MS / BEAT_MS) + 1);
-  assert.ok((w.counters["reads.live records.count"] ?? 0) <= beats, `at most one read per heartbeat (${label}): ${w.counters["reads.live records.count"]} > ${beats}`);
+  // The kept heartbeat reads: the record written, read when the watch names it and once more after its settle window
+  // (live.ts), never a listing per heartbeat. Every live record heartbeats (the fixture's terminal chats, and any real
+  // chat the setup started, as pi's presence does every 3 s).
+  const beats = 2 * Math.max(BEATING, w.writers ?? 0) * (Math.ceil(WINDOW_MS / BEAT_MS) + 1);
+  assert.ok((w.counters["reads.live records.count"] ?? 0) <= beats, `at most two reads per heartbeat (${label}): ${w.counters["reads.live records.count"]} > ${beats}`);
   assert.ok((w.counters["list.liveListings"] ?? 0) <= Math.ceil(WINDOW_MS / 60_000), `the live folder listed at most once a minute (${label})`);
   console.log(`[idle-zero] ${label}: totals ${JSON.stringify(t)}\n  moved ${JSON.stringify(w.counters)}`);
   assert.deepEqual(unexplained(w.counters), [], `new idle work (${label})`);

@@ -3270,6 +3270,16 @@ export class ProjectQueue {
       // Drafts that moved since the Land covered them go with this fix, named or not: the thread judges them with it.
       const draftsMoved = !!wt && !e.approval.withoutSpecs && (drafts?.hash ?? null) !== (covered.drafts?.hash ?? null);
       const draftsFix = !!a.drafts || draftsMoved;
+      // A checked fix held out of line (an uncommitted file, say), and the chat says it cleared the hold with nothing new:
+      // nothing for the thread to check. The answer stands for that checked commit, and it goes back in line now if
+      // nothing blocks it any more (requeueFix; still blocked, the chat is told what still does).
+      if (!commit && !draftsFix && covered.at && e.state === "with-chat") {
+        r.answer = { kind: "fixed", changed: "commit", commit: covered.commit, summary: `${covered.commit.slice(0, 7)} is checked already: it goes back in line by itself once nothing blocks it${text ? ` (${clip(text)})` : ""}`, at: this.iso() };
+        r.checkedAt = covered.at;
+        e.updatedAt = this.iso();
+        await this.requeueFix(e, covered.commit, covered.request);
+        return { entry: this.withPosition(e), request: structuredClone(r) };
+      }
       if (!commit && !draftsFix) throw new MergeFailure("invalid-request", `nothing changed on ${e.branch} since the request: name the commit you made (commit), or say drafts: true once you changed its spec drafts`);
       const answer: MergeChatAnswer = {
         kind: "fixed",

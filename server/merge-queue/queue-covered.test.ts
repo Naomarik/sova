@@ -179,6 +179,32 @@ describe("after a checked fix, the queue takes its commit, never the first Land'
   });
 });
 
+describe("a checked fix held out of line, answered Fixed with nothing new (checker's finding 3)", () => {
+  // The hold clears by the chat's hand and it says so, naming the checked commit or nothing: never "nothing changed
+  // since the request"; it goes back in line at once.
+  for (const named of [true, false])
+    test(`the blocked request answered Fixed ${named ? "naming the checked commit" : "naming no commit"}: accepted, and back in line at that commit`, async () => {
+      const { k } = coveredKit();
+      try {
+        const { q, b, entry, rq, merged } = await conflictFixed(k, `feat/held-answer-${named}`);
+        await q.respond(rq.id, "s1", { answer: "fixed", commit: merged });
+        writeFileSync(join(b.path, "scratch.txt"), "left\n");
+        const held = await q.fixRuling(entry.id, rq.id, true, "");
+        const rq2 = lastRequest(held);
+        assert.equal(rq2.kind, "blocked");
+        rmSync(join(b.path, "scratch.txt"));
+        const r = await q.respond(rq2.id, "s1", { answer: "fixed", text: "removed the stray file", ...(named ? { commit: merged } : {}) });
+        assert.equal(r.request.answer?.kind, "fixed");
+        assert.match(r.request.answer?.kind === "fixed" ? r.request.answer.summary : "", /checked already/);
+        assert.notEqual(r.entry.standing?.phase, "waiting-thread", "nothing new for the thread to check");
+        await landed(k, entry.id);
+        assert.equal((await k.entry(entry.id)).commit, merged);
+      } finally {
+        await k.done();
+      }
+    });
+});
+
 describe("one round after a conflict (t4, a2)", () => {
   test("the request asks for the merge and the drafts together; one Fixed with a commit whose drafts moved, undeclared, goes to the thread as both and lands with no second round", async () => {
     const { k, d, events } = coveredKit();

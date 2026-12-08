@@ -7,7 +7,7 @@ import { after, describe, test } from "node:test";
 import { WebSocket, WebSocketServer } from "ws";
 import { createServer } from "node:http";
 import { createServer as createNetServer } from "node:net";
-import { cappedWebSocket, cappedWebSocketServer, enforceMaxPayload, loopDelaySampler, MESSAGE_TOO_BIG, messageBytes, slicingFetch } from "./runtime-quirks";
+import { cappedWebSocket, cappedWebSocketServer, enforceMaxPayload, loopDelaySampler, loopHistogramMeasuresIntervals, MESSAGE_TOO_BIG, messageBytes, slicingFetch } from "./runtime-quirks";
 
 // The cap is ours, not ws's: each server here is built WITHOUT maxPayload, so on Node too it is
 // enforceMaxPayload, never ws, that closes (the same position Bun's shim puts every socket in).
@@ -103,7 +103,7 @@ describe("cappedWebSocketServer / cappedWebSocket", () => {
 describe("loopDelaySampler", () => {
   test("a stall shows in max, in Node's form (resolution included), on any runtime", async () => {
     const s = loopDelaySampler(20);
-    await new Promise((r) => setTimeout(r, 120)); // the probe answers meanwhile
+    await loopHistogramMeasuresIntervals(); // the probe has answered; the sampler's own handler, registered first, has run
     s.reset();
     await new Promise<void>((r) => setTimeout(() => {
       const t = Date.now();

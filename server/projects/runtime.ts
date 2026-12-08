@@ -103,6 +103,9 @@ export function observe(projectId: string): Promise<void> {
     if (!at) return;
     const root = readProject(projectId).root;
     if (!root) return;
+    // What this read rests on, taken before it: the tick reads the project again only once that moved.
+    const stamp = tickStamp(root);
+    if (stamp !== null) tickSeen.set(projectId, stamp);
     const payload = observedPayload(await observeRuntime(root));
     const d = obj(at.host.data(at.sid));
     const pb = obj(d.playbook);
@@ -248,7 +251,7 @@ async function tickAlways(projectId: string): Promise<boolean> {
   return (await import("./setup-chat")).setupChatOpen(projectId);
 }
 
-/** One pass of the 5-minute tick: each project whose main moved (or that can't be stamped, or that tickAlways names) is
+/** One pass of the 5-minute tick (observe records what each read rested on): each project whose main moved (or that can't be stamped, or that tickAlways names) is
     observed and its Setup proposal read again; the others cost a few stats and no Git (idle CPU a8). The stamp is taken
     before the read, so a move during it is read on the next pass. How many projects were read. */
 export async function runtimeTickPass(): Promise<number> {
@@ -256,8 +259,7 @@ export async function runtimeTickPass(): Promise<number> {
   for (const p of listProjects()) {
     const stamp = tickStamp(p.root);
     if (stamp !== null && tickSeen.get(p.id) === stamp && !(await tickAlways(p.id).catch(() => true))) continue;
-    if (stamp !== null) tickSeen.set(p.id, stamp);
-    else tickSeen.delete(p.id);
+    if (stamp === null) tickSeen.delete(p.id);
     if (tickSeen.size > 1000) tickSeen.delete(tickSeen.keys().next().value!);
     void observe(p.id);
     setupSoon(p.id);

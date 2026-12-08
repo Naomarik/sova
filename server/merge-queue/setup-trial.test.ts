@@ -25,16 +25,16 @@ describe("a setup branch (pure rules)", () => {
     assert.deepEqual(changedSections({ release: { playbook: "a" } }, { release: { playbook: "b" }, deploy: { targets: [] } }), ["release", "deploy"]);
   });
 
-  test("the setup's own files: its folders, the kits merge names and each file a pipeline command runs", () => {
+  test("the setup's own files: its folders, the kits merge names and the program each pipeline command runs, never its arguments", () => {
     const def = {
-      merge: { review: "./kits/review/", request: "kits/request", checks: [{ id: "site", run: ["node", "scripts/merge-checks/site.mjs"] }], regenerate: { paths: ["gen/**"], run: ["${checkout}/tools/regen"] } },
+      merge: { review: "./kits/review/", request: "kits/request", checks: [{ id: "site", run: ["node", "scripts/merge-checks/site.mjs"] }, { id: "unit", run: ["pnpm", "test", "server/x.test.ts"] }, { id: "nice", run: ["node", "scripts/nice.mjs", "node", "scripts/run-tests.mjs"] }], regenerate: { paths: ["gen/**"], run: ["${checkout}/tools/regen"] } },
       release: { checks: [{ id: "pack", run: ["./tools/pack.sh"] }] },
       deploy: { targets: { prod: { steps: [{ id: "up", run: ["tools/deploy", "--to", "${host.PROD}"] }] } } },
       setup: [{ id: "deps", run: ["tools/setup"] }],
     };
     const own = ownSetupFile(def);
-    const yes = [".sova/bin/regenerate", ".sova/bin/x/y", ".sova/playbook-config/merge-queue/PLAYBOOK.md", ".sova/playbook-config/project-setup/PLAYBOOK.md", "kits/review/PLAYBOOK.md", "kits/request/x.md", "scripts/merge-checks/site.mjs", "tools/regen", "tools/pack.sh", "tools/deploy"];
-    const no = [".sova/bin2/x", ".sova/playbooks/ab/PLAYBOOK.md", ".sova/spec/drafts/x.md", "kits/reviewer.md", "node", "scripts/merge-checks/other.mjs", "tools/setup", "src/a.ts"];
+    const yes = [".sova/bin/regenerate", ".sova/bin/x/y", ".sova/playbook-config/merge-queue/PLAYBOOK.md", ".sova/playbook-config/project-setup/PLAYBOOK.md", "kits/review/PLAYBOOK.md", "kits/request/x.md", "scripts/merge-checks/site.mjs", "scripts/nice.mjs", "tools/regen", "tools/pack.sh", "tools/deploy"];
+    const no = [".sova/bin2/x", ".sova/playbooks/ab/PLAYBOOK.md", ".sova/spec/drafts/x.md", "kits/reviewer.md", "node", "scripts/merge-checks/other.mjs", "tools/setup", "src/a.ts", "server/x.test.ts", "scripts/run-tests.mjs"];
     for (const p of yes) assert.equal(own(p), true, p);
     for (const p of no) assert.equal(own(p), false, p);
     assert.equal(ownSetupFile(null)(".sova/bin/x"), true, "the folders count with no definition");

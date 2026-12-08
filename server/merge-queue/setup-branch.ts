@@ -111,11 +111,27 @@ export const SETUP_OWN_FOLDERS = [".sova/bin", ".sova/playbook-config"] as const
 const rec = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 const bare = (p: string): string => p.replace(/^\$\{checkout\}\//, "").replace(/^\.\//, "").replace(/\/+$/, "");
 
+/** Interpreters whose first argument is the script they run (`node scripts/x.mjs`, `sh .sova/bin/x`). */
+const INTERPRETERS = new Set(["node", "bun", "deno", "tsx", "python", "python3", "ruby", "perl", "php", "sh", "bash", "zsh", "dash", "bb", "nix-shell"]);
+
+/** The repository file an argv runs: its program when that is a path (holding a `/`), else an interpreter's script
+ *  argument; null for a program on PATH with no script (`pnpm test server/x.test.ts` names no setup file). Pure. */
+function programOf(argv: readonly unknown[]): string | null {
+  const at = (i: number): string | null => {
+    const s = argv[i];
+    if (typeof s !== "string" || s.includes("${host.")) return null;
+    const b = bare(s);
+    return b.includes("/") && !b.startsWith("-") ? b : null;
+  };
+  const head = typeof argv[0] === "string" ? argv[0].split("/").pop()! : "";
+  return at(0) ?? (INTERPRETERS.has(head) ? at(1) : null);
+}
+
 /**
  * Whether a path is one of the setup's own files beyond what the land gate counts, by a raw definition (the branch's
  * head): under `.sova/bin/` or `.sova/playbook-config/`, in the review or request kit `merge` names, or a file a
- * pipeline command runs (a path, holding a `/`, in any `run` argv of `merge`, `release` or `deploy`, relative to the
- * repository). These
+ * pipeline command runs (the program of any `run` argv of `merge`, `release` or `deploy`, or an interpreter's
+ * script: `programOf`; never its other arguments, so a check naming test files makes none of them setup). These
  * are what the Setup chat writes beside the sections (PLAYBOOK flow step 6); they need no trial of their own, since the
  * landing run itself runs the branch's copy of them. Pure.
  */
@@ -127,7 +143,10 @@ export function ownSetupFile(def: Record<string, unknown> | null): (path: string
     if (Array.isArray(v)) for (const x of v) walk(x);
     else if (v && typeof v === "object")
       for (const [k, x] of Object.entries(v)) {
-        if (k === "run" && Array.isArray(x)) for (const s of x) if (typeof s === "string" && bare(s).includes("/") && !s.includes("${host.")) runs.add(bare(s));
+        if (k === "run" && Array.isArray(x)) {
+          const prog = programOf(x);
+          if (prog) runs.add(prog);
+        }
         walk(x);
       }
   };

@@ -132,11 +132,15 @@ test("an idle open chat and a compressed chat move with the whole folder; afterw
 
     // Nothing in the state folder names the old folder any more, but the write guard's stamps of the old files (they
     // guard only those) and the move's own records (the marker's movedFrom, the move's state).
+    // The Resource Monitor's dated history (sova/monitor/: 30 s rollups naming running chats' session
+    // paths, rotated after 3 days) rightly names the old folder: it records where the chats were, and
+    // the old paths resolve through the move.
     const naming: string[] = [];
+    const monitor = join(s.agentDir, "sova", "monitor");
     const scan = (d: string) => {
       for (const n of readdirSync(d, { withFileTypes: true })) {
         const p = join(d, n.name);
-        if (p === from || p === to || p.includes("/chats/code/")) continue;
+        if (p === from || p === to || p === monitor || p.includes("/chats/code/")) continue;
         if (n.isDirectory()) scan(p);
         else if (n.isFile() && statSync(p).size < 5e6 && readFileSync(p, "utf8").includes(from)) naming.push(p.slice(s.agentDir.length + 1));
       }

@@ -25,9 +25,10 @@ const TICK_SCALE = (() => {
   return Number.isFinite(n) && n > 0 && n < 1 ? Math.max(0.01, n) : 1;
 })();
 
-/** An idle timer's period: `ms` itself, or shortened under SOVA_IDLE_TICK_SCALE (a test server only). */
+/** An idle timer's period: `ms` itself, or shortened under SOVA_IDLE_TICK_SCALE (a test server only), never below
+    1 s (nor above `ms`): the 5-minute periods come within one short window, the seconds ones don't spin. */
 export function idlePeriod(ms: number): number {
-  return TICK_SCALE === 1 ? ms : Math.max(50, Math.round(ms * TICK_SCALE));
+  return TICK_SCALE === 1 ? ms : Math.max(Math.min(ms, 1000), Math.round(ms * TICK_SCALE));
 }
 
 /** A name written in the code: a string literal type, never a value computed at run time. */

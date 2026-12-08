@@ -264,6 +264,13 @@ describe("the route classifier", () => {
     for (const node of ["reader", "operator"]) for (const [method, path] of [["GET", base], ["PUT", `${base}/progress`], ["POST", `${base}/shares`]]) assert.equal(check(node, method!, path!), false, "malformed grant state never grants tour authority");
   });
 
+  test("the idle read-out is refused to every peer, a full grant included, and its spellings need the same", () => {
+    put({ version: 1, peers: { operator: { preset: "full" }, reader: { preset: "sessions" } } });
+    for (const path of ["/api/monitor/idle", "/API/Monitor/idle", "/api//monitor/idle", "/api/%6donitor/idle"])
+      for (const node of ["operator", "reader"]) assert.equal(allows(node, classifyRequest("GET", path).need), false, `${node} ${path}`);
+    assert.equal(allows("operator", classifyRequest("GET", "/api/monitor").need), true, "the monitor beside it stays a read");
+  });
+
   test("judged as the router routes it: spelling never lowers what a path needs", () => {
     assert.equal(need("GET", "/api/%70eer/rename"), "admin");
     assert.equal(need("POST", "/API/Peer/Rename"), "admin");

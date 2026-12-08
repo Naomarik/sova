@@ -1,12 +1,16 @@
 // The standing idle check: a hermetic server on the idle fixture (scripts/idle-fixture.mjs), left alone with no
 // client and then with one idle session-feed client, must do no work: no list build, no store bump, no feed diff,
 // no child process, no named read, no timer that did work (the idle read-out, GET /api/monitor/idle), and no child
-// processor time (/proc). Timer periods are shortened (SOVA_IDLE_TICK_SCALE) so each window outlasts the minute
-// timers' periods.
+// processor time (/proc). Timer periods are shortened (SOVA_IDLE_TICK_SCALE, server/idle-readout.ts idlePeriod) so
+// each window outlasts twice the longest idle period (5 minutes, scaled) and every shorter one.
 //
-// KNOWN lists the idle work today's code still does, each with the branch that removes it. When your branch removes
-// a source, delete its entry here in the same change: the run prints entries that matched nothing, and the checker
-// holds them to it. Anything that moves and no entry names fails the test: new idle work.
+// The rule rests on name-free totals (child processes, list builds, rows built, store bumps, feed diffs, timer work,
+// bytes read, children's processor time): each one that moved must be explained, key by key, by a KNOWN entry; a
+// renamed timer, a new reader or a new spawning line is a key no entry names, and fails. KNOWN lists the idle work
+// today's code still does, each with the branch that removes it: when your branch removes a source, delete its entry
+// in the same change (the run prints entries that matched nothing). SOVA_IDLE_STRICT=1 (the final run, all branches
+// merged) fails on any branch-named entry that still matches. An entry marked `unexercised` names a source the fixture
+// doesn't set off yet: it can't move here, so deleting it proves nothing.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { after, before, describe, test } from "node:test";
@@ -18,6 +22,8 @@ interface Known {
   match: RegExp;
   branch: string;
   why: string;
+  /** The fixture doesn't set this source off (yet): it matches nothing before or after its fix. */
+  unexercised?: true;
 }
 
 // prettier-ignore
@@ -29,19 +35,22 @@ const KNOWN: Known[] = [
   { match: /^timers\.(attention signals tick|message labels tick)$/, branch: "feat/idle-session-list", why: "a3: 10 s ticks over the whole list" },
   { match: /^spawns\.byCaller\.server\/project-root\.ts:/, branch: "feat/idle-session-list", why: "project rows read Git's root on each list build" },
   { match: /^spawns\.byCaller\.server\/networks\/probe\.ts:/, branch: "feat/idle-session-list", why: "a10: the network probe's `ip` every few seconds" },
+  { match: /^spawns\.byCaller\..*(server\/decide-llm\.ts|server\/claude-status\.ts):/, branch: "feat/idle-session-list", why: "a3: the decision features' model calls (the stand-in `claude`) and their retries, set off by the 10 s ticks" },
   // a5: coding sessions.
-  { match: /^timers\.build merged read$/, branch: "feat/idle-coding-sessions", why: "build-merged's 30 s re-read of each build" },
-  { match: /^reads\.transcript whole read\./, branch: "feat/idle-coding-sessions", why: "adopted builds' whole transcripts re-read for their worktree" },
+  { match: /^timers\.build merged read$/, branch: "feat/idle-coding-sessions", why: "build-merged's 30 s re-read of each build", unexercised: true },
+  { match: /^reads\.transcript whole read\./, branch: "feat/idle-coding-sessions", why: "adopted builds' whole transcripts re-read for their worktree", unexercised: true },
   // a6: tours.
   { match: /^timers\.tour owner sweep$/, branch: "feat/idle-tours", why: "the 60 s owner sweep" },
-  { match: /^reads\.tour owner headers\./, branch: "feat/idle-tours", why: "the sweep's header read of every transcript" },
+  { match: /^reads\.tour owner headers\./, branch: "feat/idle-tours", why: "the sweep's header read of every transcript (the fixture has no orphan tour)", unexercised: true },
   // a7: background jobs.
   { match: /^(timers\.jobs keeper|reads\.job records\.)/, branch: "feat/idle-jobs", why: "the 5 s keeper re-reads every job record" },
   // a8: Git.
   { match: /^timers\.(merge queue served pass|readiness re-read by age)$/, branch: "feat/idle-git", why: "the 5 s served-roots pass; idle readiness re-reads" },
   { match: /^spawns\.byCaller\.(server\/merge-queue\/guard\.ts:|server\/project-services\/engine\.ts:.* < server\/project-services\/deploy-recipe\.ts:|server\/worktrees\.ts:)/, branch: "feat/idle-git", why: "the served pass's git (symbolic-ref, rev-parse, show of the definition); readiness git" },
+  { match: /^spawns\.byCaller\..*(server\/merge-queue\/served\.ts|server\/project-services\/observe\.ts|server\/projects\/setup-chat\.ts|server\/projects\/runtime\.ts|server\/project-services\/on-merge\.ts):/, branch: "feat/idle-git", why: "the 5-minute project loops (observe, setupSoon, the on-merge HEAD check) and the served pass's definition reads" },
+  { match: /^spawns\.byCaller\..*(server\/merge-queue\/copy\.ts:\d+ < server\/merge-queue\/copy\.ts|server\/merge-queue\/strategy\.ts):/, branch: "feat/idle-git", why: "the queue's reads of a served root (modulesOf, the landing suggestion's `git remote`): seen once in the first window" },
   // a11: the statecharts log.
-  { match: /^reads\.statecharts log rows\./, branch: "feat/idle-project-log", why: "the whole log re-read per read" },
+  { match: /^reads\.statecharts log rows\./, branch: "feat/idle-project-log", why: "the whole log re-read per read (a Project page's poll: no page here)", unexercised: true },
   // Kept by design (q1): the feed's once-a-minute safety check while a window is open. It stays; what it may set
   // off (a list build, a bump, a diff) is the session list's entries above, and goes when they do.
   { match: /^timers\.feed safety net$/, branch: "(kept: the window's once-a-minute safety check)", why: "asserted below: fires with a client, never without" },
@@ -49,9 +58,12 @@ const KNOWN: Known[] = [
   { match: /^spawns\.(total|byProgram\.|byCommand\.)/, branch: "(each spawns.byCaller entry above)", why: "totals of the callers" },
 ];
 
-const SCALE = "0.1";
-/** Each window outlasts the scaled minute timers (60 s × 0.1 = 6 s) twice. */
-const WINDOW_MS = 13_000;
+const SCALE = 0.03;
+/** idlePeriod under SCALE (server/idle-readout.ts): never below 1 s nor above the period itself. */
+const scaled = (ms: number) => Math.max(Math.min(ms, 1000), Math.round(ms * SCALE));
+/** Each window outlasts the longest scaled idle period (5 minutes → 9 s) twice, and so every shorter one. */
+const WINDOW_MS = 20_000;
+const STRICT = process.env.SOVA_IDLE_STRICT === "1";
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 function moved(a: unknown, b: unknown, prefix = "", out: Record<string, number> = {}): Record<string, number> {
@@ -93,22 +105,47 @@ async function window(): Promise<{ counters: Record<string, number>; childTicks:
   return { counters: moved(r0, r1), childTicks: childTicks(server.pid) - c0 };
 }
 
+/** The name-free totals of a window: what the rule rests on. */
+function totals(c: Record<string, number>, childTicks: number): Record<string, number> {
+  const sum = (re: RegExp) => Object.entries(c).filter(([k]) => re.test(k)).reduce((n, [, v]) => n + v, 0);
+  return {
+    spawns: c["spawns.total"] ?? 0,
+    listBuilds: c["list.builds"] ?? 0,
+    rowsBuilt: c["list.rowsBuilt"] ?? 0,
+    storeBumps: (c["changes.sessionsChanged"] ?? 0) + (c["changes.listInputsMoved"] ?? 0),
+    feedDiffs: c["feed.diffs"] ?? 0,
+    timerWork: sum(/^timers\.(?!feed safety net$)/),
+    readBytes: sum(/^reads\..*\.bytes$/),
+    childTicks,
+  };
+}
+
 const used = new Set<Known>();
+/** The moved keys no entry explains (and, strict, those only a branch-named entry explains). */
 function unexplained(counters: Record<string, number>): string[] {
   const out: string[] = [];
   for (const [k, v] of Object.entries(counters)) {
     const hit = KNOWN.find((e) => e.match.test(k));
     if (hit) used.add(hit);
-    else out.push(`${k}: +${v}`);
+    if (!hit) out.push(`${k}: +${v}`);
+    else if (STRICT && !hit.branch.startsWith("(")) out.push(`${k}: +${v} (still allowed for ${hit.branch})`);
   }
   return out;
+}
+
+/** One window's verdict: every moved key explained; children's time only where a child was counted. */
+function judge(label: string, w: { counters: Record<string, number>; childTicks: number }): void {
+  const t = totals(w.counters, w.childTicks);
+  console.log(`[idle-zero] ${label}: totals ${JSON.stringify(t)}\n  moved ${JSON.stringify(w.counters)}`);
+  assert.deepEqual(unexplained(w.counters), [], `new idle work (${label})`);
+  if (t.spawns === 0) assert.equal(t.childTicks, 0, `children ran that the read-out didn't count (${label})`);
 }
 
 describe("an idle server does no work", { skip: process.platform !== "linux" && "reads /proc" }, () => {
   before(async () => {
     server = await startHermeticServer({
       bootTimeoutMs: 120_000,
-      env: { SOVA_IDLE_TICK_SCALE: SCALE },
+      env: { SOVA_IDLE_TICK_SCALE: String(SCALE) },
       prepare: ({ agentDir, chatHomes, work }) => {
         fixture = buildIdleFixture({ agentDir, chatHomes, work, sessions: 300, jobs: 60, jobChats: 20, repos: 2, worktrees: 6, bigSessions: 3, bigBytes: 200_000 });
       },
@@ -118,12 +155,18 @@ describe("an idle server does no work", { skip: process.platform !== "linux" && 
       assert.ok(r.ok, `registering a fixture project: ${r.status} ${await r.text()}`);
     }
     // The start's own work and the projects' first passes, which no idle window may count.
-    await sleep(15_000); // waits out the start: its first passes run within a scaled minute
+    await sleep(2 * scaled(5 * 60_000) + 2000); // waits out the start: every first pass runs within the longest scaled period
   });
   after(async () => {
     await server?.stop();
-    const stale = KNOWN.filter((e) => !used.has(e) && !e.branch.startsWith("("));
+    const stale = KNOWN.filter((e) => !used.has(e) && !e.branch.startsWith("(") && !e.unexercised);
     if (stale.length) console.log(`[idle-zero] allowlist entries that matched nothing (remove them if your branch fixed them):\n${stale.map((e) => `  ${e.match} (${e.branch})`).join("\n")}`);
+    const open = KNOWN.filter((e) => e.unexercised);
+    if (open.length) console.log(`[idle-zero] not exercised by the fixture (unverified either way):\n${open.map((e) => `  ${e.match} (${e.branch})`).join("\n")}`);
+  });
+
+  test("each window outlasts twice the longest scaled idle period", () => {
+    assert.ok(WINDOW_MS >= 2 * scaled(5 * 60_000), `${WINDOW_MS} ms against ${scaled(5 * 60_000)} ms`);
   });
 
   test("the read-out counts in this server (the control: the start spawned and built)", async () => {
@@ -134,10 +177,8 @@ describe("an idle server does no work", { skip: process.platform !== "linux" && 
 
   test("with no client, nothing moves that no known entry names", async () => {
     const w = await window();
-    console.log(`[idle-zero] no client: ${JSON.stringify(w)}`);
     assert.equal(w.counters["timers.feed safety net"] ?? 0, 0, "no window, no safety check");
-    assert.deepEqual(unexplained(w.counters), [], "new idle work with no client");
-    if (!Object.keys(w.counters).some((k) => k.startsWith("spawns."))) assert.equal(w.childTicks, 0, "children ran that the read-out didn't count");
+    judge("no client", w);
   });
 
   test("with one idle feed client, nothing moves that no known entry names", async () => {
@@ -147,12 +188,10 @@ describe("an idle server does no work", { skip: process.platform !== "linux" && 
     try {
       await sleep(3000); // the connection's own first full list, which is no idle work
       const w = await window();
-      console.log(`[idle-zero] one feed client: ${JSON.stringify(w)}`);
-      // The control for this window: the client's safety check ran (twice a window at this scale), so the window
-      // really had a client and outlasted a scaled minute.
+      // The control for this window: the client's safety check ran (more than once a window at this scale), so the
+      // window really had a client and outlasted a scaled minute.
       assert.ok((w.counters["timers.feed safety net"] ?? 0) >= 1, "the feed's safety check ran in the window");
-      assert.deepEqual(unexplained(w.counters), [], "new idle work with one feed client");
-      if (!Object.keys(w.counters).some((k) => k.startsWith("spawns."))) assert.equal(w.childTicks, 0, "children ran that the read-out didn't count");
+      judge("one feed client", w);
     } finally {
       ws.close();
     }

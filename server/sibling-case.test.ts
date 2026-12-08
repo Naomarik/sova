@@ -1,6 +1,6 @@
 // No two siblings an extensionless import can reach (modules and directories) may differ only by
 // case once their extensions are dropped (`parts.ts` beside `Parts.tsx`). An import (`./parts`)
-// then means one file on every runtime and file system: Bun 1.4.2's resolver matches such names
+// then means one file on every runtime and file system: Bun's resolver (1.4.2–1.4.4) matches such names
 // case-insensitively (docs/bun-quirks.md), and macOS's default file system can't hold both.
 // Stylesheets and other assets are always imported with their extension, so `app.css` beside
 // `App.tsx` is fine.

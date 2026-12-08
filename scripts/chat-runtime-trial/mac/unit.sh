@@ -8,7 +8,7 @@
 # time is ps's on darwin) and the test runner's cleanup when it is killed (#11b: process groups).
 #   zsh -lc 'cd <scratch checkout> && scripts/chat-runtime-trial/mac/unit.sh [more test files…]'
 # From a scratch checkout with its node_modules installed, never the Mac's live Sova. It runs the files
-# through the repo's runner (a throwaway home per file, the tier guard) on bun 1.4.2, with a short temp
+# through the repo's runner (a throwaway home per file, the tier guard) on bun 1.4.4, with a short temp
 # dir under /private/tmp (socket paths stay short; os.tmpdir() on darwin is a deep /var/folders path),
 # removed at the end. Nothing here names the machine. Exit status: the runner's.
 set -eu
@@ -40,7 +40,7 @@ echo "mac/unit.sh: $(uname -sm), $(sw_vers -productVersion 2>/dev/null || echo '
 # mise is not always on a login PATH: its usual install place, then its shims.
 command -v mise >/dev/null 2>&1 || export PATH="$HOME/.local/bin:$HOME/.local/share/mise/shims:$PATH"
 if command -v mise >/dev/null 2>&1; then
-  run=(mise exec bun@1.4.2 -- node scripts/run-tests.mjs --runtime bun "${files[@]}")
+  run=(mise exec bun@1.4.4 -- node scripts/run-tests.mjs --runtime bun "${files[@]}")
 else
   run=(node scripts/run-tests.mjs --runtime bun "${files[@]}")
 fi

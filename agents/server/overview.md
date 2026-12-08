@@ -57,13 +57,13 @@ its restart): [agents/extensions/overview.md](../extensions/overview.md).
 
 ### Runtime: Bun; Node on request
 
-The server runs on Bun (`bun server/index.ts`, Bun 1.4.2, pinned in `mise.toml`), and on Node
+The server runs on Bun (`bun server/index.ts`, Bun 1.4.4, pinned in `mise.toml`), and on Node
 (`node --import tsx server/index.ts`) only when asked for. One module decides,
 `server/runtime-choice.ts` (node builtins only, run as a plain `node` script by the launcher).
 
 - **See what runs:** `GET /api/health` → `runtime: {name, version, chosen}`: `name` is this process
   (`process.versions.bun`), `chosen` what the environment asked for at its start. The start log line
-  names it too (`sova server on http://… (bun 1.4.2)`).
+  names it too (`sova server on http://… (bun 1.4.4)`).
 - **Asking for Node:** `SOVA_RUNTIME=node` in the environment, or `--node` as the launcher's first
   argument (it then sets `SOVA_RUNTIME=node`). Anything else = Bun. No setting file and no Settings
   picker: a `runtime.json` in the state root is ignored.
@@ -92,8 +92,8 @@ The server runs on Bun (`bun server/index.ts`, Bun 1.4.2, pinned in `mise.toml`)
 - **Bun quirks:** the registry is `docs/bun-quirks.md` (each quirk's Bun version, upstream issue,
   workaround, canary and repro). Workarounds live only in `server/runtime-quirks.ts`, probe the
   behaviour and never name a runtime. Every WebSocket in `server/` is built with its
-  `cappedWebSocketServer` / `cappedWebSocket` (ws `maxPayload` and `handshakeTimeout` aren't enforced
-  on Bun; Sova enforces both itself). How tests run on Bun: [agents/testing/overview.md](../testing/overview.md).
+  `cappedWebSocketServer` / `cappedWebSocket` (each socket holds its `maxPayload` itself, whatever
+  ws does). How tests run on Bun: [agents/testing/overview.md](../testing/overview.md).
   A `mise.toml` change needs `mise trust <worktree>` again.
 - **Chat processes run without Bun's GC timer:** `chatEnv` puts `BUN_GC_TIMER_DISABLE=1` in each
   chat's environment (`server/chat-runtime/gc-timer.ts`; an idle chat spent most of its CPU on that

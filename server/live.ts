@@ -114,7 +114,7 @@ const parsed = new Map<string, { stamp: string; record: RawLiveRecord | null }>(
  * or it errored) every call lists the folder again, as before.
  *
  * File times are coarse (a clock tick of a few ms): a listing made while the folder's stamp is younger than
- * SETTLE_MS is never kept, nor a named record read while its own stamp is that young (the folder is listed then):
+ * SETTLE_MS is never kept, and a named record read while its own stamp is that young is read again at the next call:
  * once it is older, any later change gets a newer stamp.
  */
 let view: { dirStamp: string; at: number; records: RawLiveRecord[] } | null = null;
@@ -189,27 +189,30 @@ function liveView(): RawLiveRecord[] {
     if (named.names.size) {
       // Only the records the watch named are read again (a heartbeat: its own file), the folder never listed.
       const records = refreshNamed();
-      if (records) {
-        view = { dirStamp, at: view.at, records };
-        return records;
-      }
+      view = { dirStamp, at: view.at, records };
+      return records;
     } else if (view.dirStamp === dirStamp) return view.records;
     // The folder moved and no event has named what yet (the same tick as the write): listed, as before.
   }
   ensureWatch(dir.ino);
   named.names.clear();
   named.whole = false;
-  const records = listLive();
-  // Kept only with a watch armed before the listing: an event after it names what changed.
+  const young: string[] = [];
+  const records = listLive(young);
+  // Kept only with a watch armed before the listing: an event after it names what changed. A record whose stamp is
+  // too young to trust is named for the next call to read again (alone).
+  for (const name of young) named.names.add(name);
   const changedMs = Number((dir.mtimeNs > dir.ctimeNs ? dir.mtimeNs : dir.ctimeNs) / 1_000_000n);
   view = watcher && records && now - changedMs >= SETTLE_MS ? { dirStamp, at: now, records } : null;
   return records ?? [];
 }
 
-/** The view with each named record stat'ed and, when its stamp moved, read again (gone: dropped); null when one can't
-    be told apart from a write still in progress (a stamp this young), so the caller lists the folder instead. */
-function refreshNamed(): RawLiveRecord[] | null {
+/** The view with each named record stat'ed and, when its stamp moved, read again (gone: dropped). A record written
+    within SETTLE_MS (a stamp that a second write in the same clock tick would leave as it is) is read now and stays
+    named, so the next call reads it again until its stamp is old enough to trust: never a listing of the folder. */
+function refreshNamed(): RawLiveRecord[] {
   const now = Date.now();
+  const young: string[] = [];
   for (const name of named.names) {
     const path = join(LIVE_DIR, name);
     let st;
@@ -220,10 +223,15 @@ function refreshNamed(): RawLiveRecord[] | null {
       continue;
     }
     const changedMs = Number((st.mtimeNs > st.ctimeNs ? st.mtimeNs : st.ctimeNs) / 1_000_000n);
-    if (now - changedMs < SETTLE_MS) return null;
-    readRecord(name, path, `${st.ino}:${st.size}:${st.mtimeNs}:${st.ctimeNs}`);
+    const stamp = `${st.ino}:${st.size}:${st.mtimeNs}:${st.ctimeNs}`;
+    if (now - changedMs < SETTLE_MS) {
+      parsed.delete(name); // read whatever its stamp says
+      young.push(name);
+    }
+    readRecord(name, path, stamp);
   }
   named.names.clear();
+  for (const name of young) named.names.add(name);
   const out: RawLiveRecord[] = [];
   for (const hit of parsed.values()) if (hit.record) out.push(hit.record);
   return out;
@@ -250,7 +258,7 @@ function readRecord(name: string, path: string, stamp: string): { stamp: string;
 }
 
 /** Every parseable record in the folder, dead pids included; null when it can't be listed. */
-function listLive(): RawLiveRecord[] | null {
+function listLive(young: string[] = []): RawLiveRecord[] | null {
   liveListings++;
   const out: RawLiveRecord[] = [];
   let names: string[];
@@ -269,6 +277,12 @@ function listLive(): RawLiveRecord[] | null {
     try {
       const st = statSync(path, { bigint: true });
       stamp = `${st.ino}:${st.size}:${st.mtimeNs}:${st.ctimeNs}`;
+      // Written within SETTLE_MS: a second write in the same clock tick could keep this stamp, so it is read now
+      // whatever its memo says and read again by the next call (the caller names it).
+      if (Date.now() - Number((st.mtimeNs > st.ctimeNs ? st.mtimeNs : st.ctimeNs) / 1_000_000n) < SETTLE_MS) {
+        parsed.delete(name);
+        young.push(name);
+      }
     } catch {
       continue; // removed since the listing
     }

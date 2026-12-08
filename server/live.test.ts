@@ -205,6 +205,28 @@ test("a heartbeat the watch names is read alone: no listing of the folder, one r
   assert.equal(readLive().get(h), undefined, "a removal the watch names is gone");
 });
 
+test("a heartbeat read the moment the watch names it is read alone, and again once its stamp can be trusted", async () => {
+  const live = await import("./live");
+  const h = join(agentDir, "sessions", "y.jsonl");
+  writeFileSync(join(liveDir, "p14-y.json"), record(h, "idle"));
+  await settle();
+  readLiveRecords();
+  const before = live.liveListings;
+  for (const status of ["busy", "idle"]) {
+    writeFileSync(join(liveDir, ".p14-y.json.tmp"), record(h, status));
+    renameSync(join(liveDir, ".p14-y.json.tmp"), join(liveDir, "p14-y.json"));
+    // As soon as the watch names it (the trigger every reader waits on): well inside the record's settle window.
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(readLive().get(h)?.status, status, `the ${status} heartbeat is read at once`);
+    assert.equal(readLive().get(h)?.status, status, "and read again while its stamp is young");
+    await settle();
+    assert.equal(readLive().get(h)?.status, status, "and still, once settled");
+  }
+  assert.equal(live.liveListings, before, "a young record is never a reason to list the folder");
+  rmSync(join(liveDir, "p14-y.json"));
+  await settle();
+});
+
 test("the own-pid filter applies on each call to a shared listing", async () => {
   const g = join(agentDir, "sessions", "g.jsonl");
   writeFileSync(join(liveDir, "p9-g.json"), record(g, "idle"));

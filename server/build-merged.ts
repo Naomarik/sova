@@ -7,7 +7,7 @@ import { readWorktreeRefs, worktreeRefsToken, type WorktreeRecord } from "./proj
  * (§app.organizations/org-sessions): the project page's own answer — git's while the branch exists
  * and can be read, else the recorded merge or the branch's removal — read in the background, so a
  * listing never waits on git. Git is asked only when the branch's or its target's ref files moved
- * since the last answer (a stat of Git's own ref files, server/git-ref-stamp.ts), so an unmoved branch
+ * since the last answer (a stat of Git's own ref files, worktrees.ts gitRefsStamp), so an unmoved branch
  * costs a few stats and no Git run; refs that can't be stamped (a reftable store) are asked at most
  * every BUILD_TTL_MS. Until git has answered once, the list says what the build's statechart recorded;
  * a Merge Branch here updates it at once. When an answer changes what the list shows, the build's row

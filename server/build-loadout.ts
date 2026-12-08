@@ -29,7 +29,6 @@ import { validateNewSessionCwd } from "./targets";
 import { addWebSession } from "./web-sessions";
 import { worktreesOf } from "./worktrees-state";
 import { rememberBuildWorktree, rememberedBuildWorktree } from "./build-worktree-paths";
-import { statStamp } from "./git-ref-stamp";
 import { markOwned } from "./write-guard";
 import { asksToConfirmBrief } from "./project-coding-mode";
 
@@ -662,7 +661,8 @@ async function sessionTrees(sessionId: string): Promise<WorktreesActive | undefi
   if (!path) return undefined;
   let stamp: string;
   try {
-    stamp = statStamp(path);
+    const st = statSync(path, { bigint: true });
+    stamp = `${st.ino}:${st.size}:${st.mtimeNs}`;
   } catch {
     return undefined;
   }

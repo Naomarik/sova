@@ -1,7 +1,7 @@
 import { longGit, removeTree, retireBranch } from "./worktree-remove";
 import { createHash, randomBytes } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
-import { refStamp } from "./git-ref-stamp";
+import { gitRefsStamp } from "./worktrees";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import type { PromoteCommit } from "../shared/decisions";
 import { type Git, probeMerge, runGit } from "../pi-config/extensions/worktrees/git.ts";
@@ -45,12 +45,29 @@ const rootReadings = new Map<string, { stamp: string; value: GitRoot }>();
 /** Counters for the idle read-out and tests: roots read from Git, and answered while their refs stood. */
 export const gitRootStats = { git: 0, kept: 0 };
 
+/** The ref stamp a root's answer rests on (worktrees.ts gitRefsStamp of its top: HEAD, the branch HEAD names,
+    packed-refs), with no `.git` between the root and that top (one there would make the root a repository of its
+    own). Null when it can't be pinned down: Git answers every time. */
+function rootStamp(root: string, top: string, branch: string): string | null {
+  const r = resolve(root);
+  if (r !== top && !r.startsWith(top + sep)) return null;
+  for (let dir = r; dir !== top; dir = dirname(dir)) if (existsSync(join(dir, ".git"))) return null;
+  return gitRefsStamp(top, [`refs/heads/${branch}`]);
+}
+
+/** The repository top a root's last answer named, when its refs still stand (no Git): where a removed worktree's
+    refs are stamped from when the root sits below its top. */
+function knownTop(root: string): string | null {
+  const hit = rootReadings.get(root);
+  return hit && rootStamp(root, hit.value.top, hit.value.branch) === hit.stamp ? hit.value.top : null;
+}
+
 /** The root's repository, when a coding session can have a worktree there; else the reason (a tail). With the real
     runner, a repository answer is reused while the root's HEAD and its branch's ref stand (no Git run). */
 export async function gitRootOf(root: string, git: Git = runGit): Promise<GitRoot | { reason: string }> {
   if (!existsSync(root)) return { reason: NOT_GIT };
   const hit = git === runGit ? rootReadings.get(root) : undefined;
-  if (hit && refStamp(root, ["HEAD", `refs/heads/${hit.value.branch}`]) === hit.stamp) {
+  if (hit && rootStamp(root, hit.value.top, hit.value.branch) === hit.stamp) {
     gitRootStats.kept++;
     return hit.value;
   }
@@ -64,8 +81,9 @@ export async function gitRootOf(root: string, git: Git = runGit): Promise<GitRoo
   const value = { top: canonical(top.stdout.trim()), branch: br.stdout.trim(), head: head.stdout.trim() };
   if (git === runGit) {
     // Stamped after the read: a move during it leaves a stamp the next read won't match.
-    const stamp = refStamp(root, ["HEAD", `refs/heads/${value.branch}`]);
+    const stamp = rootStamp(canonical(root), value.top, value.branch);
     if (stamp !== null) {
+      rootReadings.delete(root);
       rootReadings.set(root, { stamp, value });
       if (rootReadings.size > 256) rootReadings.delete(rootReadings.keys().next().value!);
     } else rootReadings.delete(root);
@@ -175,13 +193,17 @@ export const refReadingStats = { git: 0, kept: 0 };
 /** What the refs part of a reading depends on: the branch and target refs (loose and packed) and the
     fixed base. null when they can't be named (a reftable store, an unreadable `.git`): Git answers. */
 export function refsToken(cwd: string, w: Pick<WorktreeRecord, "base" | "branch" | "target">): string | null {
-  const refs = refStamp(cwd, [`refs/heads/${w.branch}`, `refs/heads/${w.target}`]);
+  const refs = gitRefsStamp(cwd, [`refs/heads/${w.branch}`, `refs/heads/${w.target}`]);
   return refs === null ? null : [cwd, w.base, w.branch, w.target, refs].join("\0");
 }
 
+/** Where refs read in `cwd` are stamped: a project root below its repository's top is stamped at that top (the
+    same refs; gitRefsStamp needs the folder holding `.git`). */
+const stampAt = (cwd: string): string => knownTop(cwd) ?? cwd;
+
 async function readRefsPart(w: WorktreeRecord, cwd: string, git: Git): Promise<RefsPart> {
   // Only the real runner reads real refs; an injected one is asked every time.
-  const token = git === runGit ? refsToken(cwd, w) : null;
+  const token = git === runGit ? refsToken(stampAt(cwd), w) : null;
   const hit = token ? refReadings.get(w.path) : undefined;
   if (hit && hit.token === token) {
     refReadingStats.kept++;
@@ -199,7 +221,7 @@ async function readRefsPart(w: WorktreeRecord, cwd: string, git: Git): Promise<R
   const merged = await mergedInto(git, cwd, w);
   const value = { branch, ahead, unmerged, merged, ...(sha ? { head: sha } : {}) };
   // A ref that moved during the read leaves nothing behind: the next read asks Git again.
-  if (token && refsToken(cwd, w) === token) {
+  if (token && refsToken(stampAt(cwd), w) === token) {
     refReadings.delete(w.path);
     refReadings.set(w.path, { token, value });
     if (refReadings.size > REF_READINGS_MAX) refReadings.delete(refReadings.keys().next().value!);
@@ -211,7 +233,7 @@ async function readRefsPart(w: WorktreeRecord, cwd: string, git: Git): Promise<R
 const refsCwd = (w: WorktreeRecord, root: string): string => (existsSync(w.path) ? w.path : root);
 
 /** The stamp of everything a refs-only reading (`readWorktreeRefs`) depends on; null when it can't be pinned down. */
-export const worktreeRefsToken = (w: WorktreeRecord, root: string): string | null => refsToken(refsCwd(w, root), w);
+export const worktreeRefsToken = (w: WorktreeRecord, root: string): string | null => refsToken(stampAt(refsCwd(w, root)), w);
 
 /** Only what the branch's refs say (merged, whether it exists): no `git status`, and no Git at all while the ref
     files stand since the last reading (the session list's merged mark, server/build-merged.ts). */

@@ -136,6 +136,17 @@ describe("a coding session's worktree", () => {
     git(root, "merge", "-q", "--ff-only", cut.worktree.branch);
     assert.deepEqual(await readWorktreeRefs(cut.worktree, root), { merged: true, branch: true });
     assert.equal(refReadingStats.git, runs + 1);
+    // Its folder gone, read from a project root below the repository's top: stamped at that top all the same.
+    git(root, "worktree", "remove", "--force", cut.worktree.path);
+    const sub = join(root, ".sova");
+    await rootOf(sub);
+    await readWorktreeRefs(cut.worktree, sub);
+    const again = refReadingStats.git;
+    assert.deepEqual(await readWorktreeRefs(cut.worktree, sub), { merged: true, branch: true });
+    assert.equal(refReadingStats.git, again, "a root below the top: no Git while the refs stand");
+    commitIn(root, "after.txt", "x\n");
+    await readWorktreeRefs(cut.worktree, sub);
+    assert.equal(refReadingStats.git, again + 1, "and read again once the target moved");
   });
 
   test("Merge Branch: only into the root's checked-out target, clean and idle; fast-forward, else a merge commit", async () => {

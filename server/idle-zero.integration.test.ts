@@ -17,6 +17,7 @@ import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import { buildIdleFixture, type IdleFixture, startHeartbeats } from "../scripts/idle-fixture.mjs";
 import { type HermeticServer, startHermeticServer } from "./testing/hermetic-server";
+import { FS_SAMPLE } from "./idle-readout";
 
 interface Known {
   /** A moved counter's dotted key (as `moved` names it) this entry covers. */
@@ -271,6 +272,17 @@ describe("an idle server does no work", { skip: process.platform !== "linux" && 
       // window really had a client and outlasted a scaled minute.
       assert.ok((w.counters["timers.feed safety net"] ?? 0) >= 1, "the feed's safety check ran in the window");
       assert.equal(w.counters["list.rowsBuilt"] ?? 0, 0, "the safety check's builds keep every row");
+      // What the safety check reads is kept, but bounded per run: about 1.5 file-system calls per listed row today (a
+      // stat of each session file, its worker scan, the digest; measured 4,480–4,608 of 7,810 in 11 runs of 300 rows).
+      // Capped at 2.2 per row plus 50 per run: a loop stat'ing every session file each second (or each scaled period,
+      // idlePeriod) fails here (measured 10,560); one at an unscaled 5 s is within the sampling noise of this window.
+      const withClient = KNOWN.find((e) => e.branch.startsWith("(kept with a client:"))!;
+      const sampled = Object.entries(w.counters).filter(([k]) => KNOWN.find((e) => e.match.test(k)) === withClient).reduce((n, [, v]) => n + v, 0);
+      const runs = w.counters["timers.feed safety net"] ?? 0;
+      const rows = Math.ceil((w.counters["list.rowsKept"] ?? 0) / Math.max(1, w.counters["list.builds"] ?? 0));
+      const cap = runs * (rows * 2.2 + 50);
+      console.log(`[idle-zero] safety check reads: ${sampled * FS_SAMPLE} of ${cap} (${runs} runs, ${rows} rows)`);
+      assert.ok(sampled * FS_SAMPLE <= cap, `what the safety check reads, per run (${sampled} sampled × ${FS_SAMPLE} > ${runs} runs × (${rows} rows × 2.2 + 50))`);
       judge("one feed client", w);
     } finally {
       ws.close();

@@ -52,6 +52,7 @@ import { projectOf } from "../project-root";
 import { copyContentsArgv } from "./copy-tree";
 import { adoptedLogs, adoptedPids, adoptedStatus, DriverError, giveUpDetail, ownMemoryOf, RESTART_BURST, type AdoptedStatus, type Driver, type OnceSpec, type UnitSpec, type UnitStatus } from "./drivers";
 import { assess, forgetLimit, freshRecord, LIMIT_BUSY_TICK_MS, LIMIT_TICK_MS, limitUnits, readLimit, restartingOf, sameCount, watchBusy, writeLimit } from "./restart-limit";
+import { UNIT_LOOK_DELAY_MS, type UnitWatch, type UnitWatchFactory } from "./unit-watch";
 import type { GiveUpView, RestartingView } from "../../shared/project-contract";
 import type { ArchiveCopy, ArchiveCopyService } from "../../shared/projects";
 import { hostPortOwner } from "./proctable";
@@ -384,6 +385,11 @@ export interface EngineDeps {
   scheduleRestart?: (unit: string) => Promise<string | null>;
   /** Whether the registered project at this root is archived (§app.organizations/archive); tests fake it. */
   projectArchived?: (root: string) => Promise<boolean>;
+  /** Every start and end of this state root's service units, told as it happens (unit-watch.ts, the services slice's
+      cgroup folder): made when the restart-limit watch starts under systemd. While it is armed the watch looks only on
+      an event, a start by hand, and every LIMIT_BUSY_TICK_MS while a unit fails or is in a try; never at the idle tick.
+      None (tests, the routes' engine off Linux), or lost: a look every LIMIT_TICK_MS, as before. */
+  unitWatch?: UnitWatchFactory;
 }
 
 /** The verbs an archived project refuses on its copies (§app.organizations/archive): nothing new starts in it (reset
@@ -468,6 +474,13 @@ export class ProjectEngine {
   private limitBlind = false;
   private limitLooking = false;
   private limitPoked = false;
+  /** When the watch's next look is due (ms on the engine's clock), while one is planned. */
+  private limitDue: number | null = null;
+  /** A unit started or ended during a look: another look follows it. */
+  private limitAgain = false;
+  private readonly unitWatchOf: UnitWatchFactory | undefined;
+  /** The service units' events, once the watch runs under systemd. */
+  private limitEvents: UnitWatch | null = null;
   /** The conformance runner (server/project-services/conform.ts), wired at startup. */
   conformer: ((body: unknown, caller: Caller) => Promise<VerbResult>) | null = null;
   /** The deploy verbs (server/project-services/deploy.ts), wired at startup. */
@@ -498,6 +511,7 @@ export class ProjectEngine {
     this.pollMs = deps.pollMs ?? 250;
     this.readiness = deps.readiness ?? hostReadiness;
     this.clock = deps.clock ?? wallClock;
+    this.unitWatchOf = deps.unitWatch;
     this.dial = deps.dial;
     this.selfCheckout = deps.selfCheckout ?? serverCheckout;
     this.projectIdOf =
@@ -2463,7 +2477,7 @@ export class ProjectEngine {
    * driver's own watch holds its units to the same limit. `said`: for the server log, when the watch can't read its
    * units' state (`systemctl show` failed) and when it can again, once per change.
    */
-  async limitTick(): Promise<{ did: string[]; busy: boolean; said: string[] }> {
+  async limitTick(): Promise<{ did: string[]; busy: boolean; said: string[]; unwatched?: boolean }> {
     const did: string[] = [];
     const said: string[] = [];
     let busy = false;
@@ -2479,6 +2493,9 @@ export class ProjectEngine {
     }
     if (this.limitBlind) said.push("reads its service units' state again");
     this.limitBlind = false;
+    // A unit running outside the watched slice (started elsewhere, by an older Sova) is never told: looked at on the tick.
+    const events = this.limitEvents;
+    const unwatched = !!events && loaded.some((u) => facts.get(u)?.pid != null && !events.covers(u));
     const untouched = (unit: string) => (this.limitEpoch.get(unit) ?? 0) === epochs.get(unit);
     const now = this.clock.now();
     for (const unit of loaded) {
@@ -2517,7 +2534,7 @@ export class ProjectEngine {
       const r = readLimit(unit);
       if (r && !r.giveUp && now - r.at > 60_000) forgetLimit(unit);
     }
-    return { did, busy, said };
+    return { did, busy, said, ...(unwatched ? { unwatched } : {}) };
   }
 
   /**
@@ -2530,8 +2547,9 @@ export class ProjectEngine {
     return this.reconcile();
   }
 
-  /** Start the restart-limit watch (at a server start, before reconcile): a look now, then every LIMIT_TICK_MS, every
-      LIMIT_BUSY_TICK_MS while a unit is failing or in a try; on the engine's clock. */
+  /** Start the restart-limit watch (at a server start, before reconcile): a look now, then every LIMIT_BUSY_TICK_MS
+      while a unit is failing or in a try; otherwise, with the units' events armed, at each unit's start or end
+      (UNIT_LOOK_DELAY_MS after it), else every LIMIT_TICK_MS; on the engine's clock. */
   startLimitWatch(): void {
     if (this.limitOn) return;
     this.limitOn = true;
@@ -2539,11 +2557,14 @@ export class ProjectEngine {
   }
   private async limitLoop(): Promise<void> {
     this.limitTimer = null;
+    this.limitDue = null;
     let busy = false;
+    let unwatched = false;
     this.limitLooking = true;
     try {
       const t = await this.limitTick();
       busy = t.busy;
+      unwatched = !!t.unwatched;
       for (const d of t.did) console.log(`[project-services] restart limit: ${d}`);
       for (const s of t.said) console.warn(`[project-services] restart limit watch: ${s}`);
     } catch (err) {
@@ -2552,24 +2573,74 @@ export class ProjectEngine {
       this.limitLooking = false;
     }
     if (!this.limitOn) return;
-    this.limitSchedule(busy || this.limitPoked ? LIMIT_BUSY_TICK_MS : LIMIT_TICK_MS);
+    // Events made only now (the driver is known after the first look): a look under them, which sees what they cover.
+    const again = this.limitEventsOn() || this.limitAgain;
+    this.limitAgain = false;
+    if (busy || this.limitPoked) this.limitSchedule(LIMIT_BUSY_TICK_MS);
+    else if (again) this.limitSchedule(UNIT_LOOK_DELAY_MS);
+    else if (this.limitEvents?.armed && !unwatched) this.limitQuiet();
+    else this.limitSchedule(LIMIT_TICK_MS);
     this.limitPoked = false;
   }
   private limitSchedule(ms: number): void {
     this.limitTimer?.();
     const look = () => this.limitLoop();
+    this.limitDue = this.clock.now() + ms;
     this.limitTimer = this.clock.timer ? this.clock.timer(ms, look) : realTimer(ms, look);
+  }
+  /** No look planned: the next comes with a unit's start or end, or a start by hand. */
+  private limitQuiet(): void {
+    this.limitTimer?.();
+    this.limitTimer = null;
+    this.limitDue = null;
+  }
+  /** The units' events, made once the watch runs under systemd (the driver is known after the first look): whether
+      they were made now. */
+  private limitEventsOn(): boolean {
+    if (this.limitEvents || !this.unitWatchOf || this.driver.id !== "systemd") return false;
+    this.limitEvents = this.unitWatchOf({
+      onChange: () => this.limitEvent(),
+      onArmed: (armed, why) => {
+        if (!this.limitOn) return;
+        if (armed) {
+          console.log(`[project-services] restart limit watch: service unit events are back (${why}); it looks at each start and end again`);
+          this.limitEvent();
+        } else {
+          console.warn(`[project-services] restart limit watch: service unit events stopped (${why}); it looks every ${LIMIT_TICK_MS / 1000} s until they are back`);
+          if (!this.limitLooking && this.limitTimer === null) this.limitSchedule(LIMIT_TICK_MS);
+        }
+      },
+    });
+    if (!this.limitEvents.armed) console.warn(`[project-services] restart limit watch: no service unit events here; it looks every ${LIMIT_TICK_MS / 1000} s`);
+    return true;
+  }
+  /** A unit started or ended: a look UNIT_LOOK_DELAY_MS later (one planned sooner stands; one under way is followed by another). */
+  private limitEvent(): void {
+    if (!this.limitOn) return;
+    if (this.limitLooking) {
+      this.limitAgain = true;
+      return;
+    }
+    this.limitWithin(UNIT_LOOK_DELAY_MS);
+  }
+  /** A look within `ms`: one already planned sooner stands. */
+  private limitWithin(ms: number): void {
+    if (this.limitDue !== null && this.limitDue - this.clock.now() <= ms) return;
+    this.limitSchedule(ms);
   }
   /** A start: the next look comes within LIMIT_BUSY_TICK_MS, not at the idle tick (watchBusy keeps it so for a while). */
   private limitSoon(): void {
     if (!this.limitOn) return;
     if (this.limitLooking) this.limitPoked = true;
-    else this.limitSchedule(LIMIT_BUSY_TICK_MS);
+    else this.limitWithin(LIMIT_BUSY_TICK_MS);
   }
   stopLimitWatch(): void {
     this.limitOn = false;
     this.limitTimer?.();
     this.limitTimer = null;
+    this.limitDue = null;
+    this.limitEvents?.close();
+    this.limitEvents = null;
   }
 
   // ---- reconcile (§app.project-services/reconcile) ------------------------------------------------------

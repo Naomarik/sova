@@ -78,7 +78,7 @@ test("every macOS system tool Sova's code runs is the process-facts module or a 
       if (found.length) seen[relative(ROOT, f)] = found;
     }
   // keychain.ts runs `security` only when keychainApplies() (the user's own home on a Mac); its own tests inject exec.
-  const known = { ...Object.fromEntries(Object.entries(KNOWN).map(([f, k]) => [f, k.programs])), "pi-config/extensions/claude-code/keychain.ts": ["security"] };
+  const known: Record<string, string[]> = { ...Object.fromEntries(Object.entries(KNOWN).map(([f, k]) => [f, k.programs])), "pi-config/extensions/claude-code/keychain.ts": ["security"] };
   const added = Object.keys(seen).filter((f) => JSON.stringify(seen[f]) !== JSON.stringify(known[f]));
   assert.deepEqual(
     added.map((f) => `${f}: ${seen[f]!.join(", ")}`),

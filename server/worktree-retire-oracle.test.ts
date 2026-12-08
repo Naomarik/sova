@@ -11,8 +11,8 @@
 //   7. a removal cut off with git still listing it is finished under the proof when Sova's intent names it, and is left alone when not;
 //   8. only this process's own git children are looked through when asking what is running in a folder.
 // The kinds in `letGo` are this file's own reading of §chat.worktrees/leftovers, written from the spec, not from the code.
-// The world test runs in two halves (tests/worktree-retire-oracle.fixture.ts runWorld): the first stops and the kills inside
-// git here, the remaining stops in worktree-retire-oracle-stops.test.ts.
+// The world test runs in three parts (tests/worktree-retire-oracle.fixture.ts runWorld): the kills inside git and the
+// first stops here, the later stops in worktree-retire-oracle-stops.test.ts and worktree-retire-oracle-stops-2.test.ts.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, readlinkSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
@@ -77,7 +77,7 @@ import {
 
 after(disposeWorlds);
 
-// A hang guard, not a speed check: about half of the world's ~80 passes of real git (~95 git processes each), so its
+// A hang guard, not a speed check: about a third of the world's ~80 passes of real git (~95 git processes each), so its
 // time is the machine's load. run-tests kills a file at 300 s (TEST_FILE_LIMIT_MS).
 test("the world, run to quiet, stopped at every removal: nothing lost, everything reported, one group each, the same result (first stops, and killed inside git)", { timeout: 270_000 }, () => runWorld(1));
 

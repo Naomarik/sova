@@ -1,5 +1,5 @@
-// The oracle's world for server/worktree-retire-oracle.test.ts and server/worktree-retire-oracle-stops.test.ts (one test split
-// across two files so each fits the runner's limits on a busy Mac): the world, a run of real passes, the inventory and
+// The oracle's world for server/worktree-retire-oracle.test.ts, -stops.test.ts and -stops-2.test.ts (one test split
+// across three files so each fits the runner's limits on a busy Mac): the world, a run of real passes, the inventory and
 // the judge. Each test file calls `after(disposeWorlds)`. See worktree-retire-oracle.test.ts for what the oracle asserts.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
@@ -558,19 +558,22 @@ export function restorable(w: WorldData): () => void {
   };
 }
 
-/** The removals half `half` stops at, so both halves run about as many runs (half 1 also has 3 kills inside git). */
-export function stopsOf(half: 1 | 2, removals: number): [number, number] {
-  const first = Math.max(0, Math.floor((removals + 3) / 2) - 3);
-  return half === 1 ? [1, first] : [first + 1, removals];
+/** The removals part `part` of 3 stops at. The 3 kills inside git are part 1's first runs and stop k is run k + 3,
+    so the parts take consecutive thirds of all the runs: about as many runs each, and every stop in exactly one. */
+export function stopsOf(part: 1 | 2 | 3, removals: number): [number, number] {
+  const runs = removals + 3;
+  const lo = Math.floor(((part - 1) * runs) / 3);
+  const hi = Math.floor((part * runs) / 3);
+  return [Math.max(1, lo - 2), hi - 3];
 }
 
 /**
- * The world test, run to quiet and then stopped at each removal in turn and killed inside git, split in two halves so
- * each fits the runner's limits on a busy Mac (a pass there is ~95 git processes, 1.6-2.3 s): both halves build the
- * world and make the unbroken run every stopped run is compared with; half 1 then takes the first stops and the
- * three kills inside git, half 2 the remaining stops. Together they run every case the single test ran.
+ * The world test, run to quiet and then stopped at each removal in turn and killed inside git, split in three parts
+ * so each fits the runner's limits on a busy Mac (a pass there is ~95 git processes, 1.6-2.3 s): each part builds the
+ * world and makes the unbroken run every stopped run is compared with; part 1 then takes the three kills inside git
+ * and the first stops, parts 2 and 3 the stops after them (stopsOf). Together they run every case the single test ran.
  */
-export async function runWorld(half: 1 | 2): Promise<void> {
+export async function runWorld(part: 1 | 2 | 3): Promise<void> {
   const w = build();
   worlds.push(w);
   const records = leftovers(w);
@@ -609,8 +612,8 @@ export async function runWorld(half: 1 | 2): Promise<void> {
   await retirePass(depsOf(w, records, clock, null));
   assert.deepEqual({ files: [...inventory(w)].map(([p, f]) => [p, f.sha]).sort(), report: readFileSync(join(w.fx.state, "retire-first-pass.json"), "utf8"), refs: refsOf(w) }, before, "a pass after quiet changes nothing");
 
-  // Stopped at each removal in turn: this half's share of them (see runWorld).
-  const [from, to] = stopsOf(half, removals);
+  // Stopped at each removal in turn: this part's share of them (see runWorld).
+  const [from, to] = stopsOf(part, removals);
   for (let k = from; k <= to; k++) {
     restore();
     const c = { t: w.start };
@@ -628,7 +631,7 @@ export async function runWorld(half: 1 | 2): Promise<void> {
   }
 
   // Killed inside git, at each point its own delete can stop, in the tree that has the most kinds of file: the same end as no stop at all.
-  for (const point of half === 1 ? (["before any file", ".git gone", "half the files gone"] as CutPoint[]) : []) {
+  for (const point of part === 1 ? (["before any file", ".git gone", "half the files gone"] as CutPoint[]) : []) {
     restore();
     const c = { t: w.start };
     const stop: Stop = { at: -1, seen: 0, dead: false, cut: { tree: "demo-testcopy", point } };

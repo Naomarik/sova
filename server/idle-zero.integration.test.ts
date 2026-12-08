@@ -44,9 +44,7 @@ const KNOWN: Known[] = [
   { match: /^reads\.tour owner headers\./, branch: "feat/idle-tours", why: "the sweep's header read of every transcript (the fixture has no orphan tour)", unexercised: true },
   // a7: background jobs.
   { match: /^(timers\.jobs keeper|reads\.job records\.)/, branch: "feat/idle-jobs", why: "the 5 s keeper re-reads every job record" },
-  // a8: Git. Open: two bare revParse calls (no in-tree caller frame) in the feed-client window, absent over a 120 s
-  // feed phase of idle-measure; one-off settling after the queues' first views, not a timer. Exactly this key, no wider.
-  { match: /^spawns\.byCaller\.server\/merge-queue\/guard\.ts:13 < server\/merge-queue\/guard\.ts:12 < server\/merge-queue\/guard\.ts:27$/, branch: "feat/idle-git", why: "two bare revParse calls once after start (caller not traced yet)" },
+  // a8: Git.
   // a9: services.
   { match: /^timers\.(services restart-limit watch|chat supervisor watch)$/, branch: "feat/idle-services", why: "systemctl polls every 10 s and 2 s" },
   { match: /^spawns\.byCaller\.server\/project-services\/drivers\.ts:/, branch: "feat/idle-services", why: "systemctl list-units of the project units" },

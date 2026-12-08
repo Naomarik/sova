@@ -811,7 +811,8 @@ export class ProjectQueue {
    * follows files it in the history and trims it from the working list like any other. Never on the save path.
    */
   async refreshSettled(): Promise<void> {
-    const head = await this.targetHead();
+    // The target's head from its ref stamp (no Git while it stands): the sweep runs on a timer, idle or not.
+    const head = await this.targetHeadKept();
     if (!head) return;
     await this.settledFacts(head);
     const r = await sweepSettled(this.git, this.root, head, this.q.entries, { after: this.sweepAfter });

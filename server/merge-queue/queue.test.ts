@@ -84,7 +84,7 @@ describe("approval", () => {
     }
   });
 
-  test("declared() asks Git for the target's head only when its ref moved (idle CPU a8); a commit on the target is read at once", async () => {
+  test("declared() and the run-log sweep's refreshSettled ask Git for the target's head only when its ref moved (idle CPU a8); a commit on the target is read at once", async () => {
     const asked: string[] = [];
     const k = makeKit({ deps: { git: (args, cwd, o) => (args[0] === "rev-parse" && args.some((a) => a.startsWith("refs/heads/master")) && asked.push(args.join(" ")), realGit(args, cwd, o)) } });
     try {
@@ -93,6 +93,8 @@ describe("approval", () => {
       const n = asked.length;
       for (let i = 0; i < 5; i++) assert.equal((await q.declared()).head, first);
       assert.equal(asked.length, n, "the target unmoved: no Git");
+      for (let i = 0; i < 3; i++) await q.refreshSettled();
+      assert.equal(asked.length, n, "the run-log sweep's settled refresh: no Git either");
       const moved = k.repo.commitOn(k.repo.root, { "moved.txt": "m\n" }, "the target moves");
       assert.equal((await q.declared()).head, moved, "the new head, at once");
       assert.equal(asked.length, n + 1);

@@ -219,6 +219,9 @@ describe("the route classifier", () => {
     assert.equal(need("GET", "/api/draft-specs"), "full");
     assert.equal(need("POST", "/api/projects/p/draft-specs/s/approve"), "full");
     assert.equal(need("POST", "/api/projects/p/draft-specs/s/build"), "full");
+    // The idle read-out is this machine's own, though the monitor beside it is a read.
+    assert.equal(need("GET", "/api/monitor/idle"), "full");
+    assert.equal(need("GET", "/api/monitor"), "sessions");
     assert.equal(need("GET", "/api/projects/p"), "sessions");
     assert.equal(need("PUT", "/api/claude/pool/keeper"), "admin");
     assert.equal(need("GET", "/api/auth/token"), "full");

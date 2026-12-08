@@ -8,6 +8,7 @@ import type { ChecksOf } from "./contract";
 import { type Git, realGit, revParse } from "./guard";
 import { buildView } from "./view";
 import { gitRefsStamp } from "../worktrees";
+import { noteTimerWork } from "../idle-readout";
 
 /**
  * Which repos the merge queue serves (al_1): a repo whose main checkout is the root of a project on Sova's
@@ -350,12 +351,15 @@ export function startServedWriter(
     running = (async () => {
       try {
         servedWork.passes++;
+        const reads = servedWork.setupReads;
         const roots = await rule.servedRoots();
         const key = JSON.stringify([...roots].sort((a, b) => a.root.localeCompare(b.root) || a.target.localeCompare(b.target)));
         // Written whether or not anyone listens (an optional call would skip its arguments).
         const written = known?.roots === key && known.file === fileStamp() ? false : writeServedFile(file, roots);
         if (written) servedWork.fileWrites++;
         known = { roots: key, file: fileStamp() };
+        // The idle read-out counts a pass that did work: Git read for a moved root, or the file written.
+        if (written || servedWork.setupReads !== reads) noteTimerWork("merge queue served pass");
         opts.onRoots?.(roots, written);
       } catch (err) {
         (opts.log ?? console.warn)(`[merge-queue] served roots: ${err instanceof Error ? err.message : err}`);

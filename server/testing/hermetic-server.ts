@@ -43,6 +43,9 @@ export interface HermeticServerOptions {
       stops there, so a folder inside a checkout (its gitignored .cache) never makes the root a repository. A
       sandboxed command on Linux needs one off /tmp: bwrap gives it a private /tmp, hiding a root there. */
   root?: string;
+  /** Called once the agent dir is written and before the server first boots: seed it (the idle fixture,
+      scripts/idle-fixture.mjs). `chatHomes` is the server's SOVA_CHAT_HOMES (not made yet). */
+  prepare?: (dirs: { scratch: string; agentDir: string; chatHomes: string; work: string; home: string }) => unknown;
 }
 
 export interface HermeticServer {
@@ -416,6 +419,7 @@ export async function startHermeticServer(opts: HermeticServerOptions = {}): Pro
       SOVA_SEARCH_ENGINES: process.env.SOVA_SEARCH_ENGINES ?? "",
       ...(opts.env ?? {}),
     };
+    await opts.prepare?.({ scratch, agentDir: agent, chatHomes: join(scratch, "chat-homes"), work, home });
     const bootTimeout = opts.bootTimeoutMs ?? 30_000;
     /** Spawn the server on `port` (0: a free one) and wait for its first healthy answer. */
     const boot = async (port: number): Promise<{ base: string; bootMs: number }> => {

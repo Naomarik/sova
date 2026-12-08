@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { DetachedDriver, parseShow, parseShowMany, parseUsUtc, RESTART_BURST, RESTART_SEC, SLICE, STABLE_RUN_SEC, startLimitIntervalSec, sliceCgroupPath, SystemdDriver, systemdRunArgv, unitCgroupPids, userManagerCgroup, type Exec } from "./drivers";
 import type { ProcEntry, ProcTable } from "./proctable";
+import { idleCounters } from "../idle-readout";
 
 process.env.PI_CODING_AGENT_DIR = mkdtempSync(join(tmpdir(), "sova-drivers-"));
 after(() => rmSync(process.env.PI_CODING_AGENT_DIR!, { recursive: true, force: true }));
@@ -211,6 +212,40 @@ test("detached, with session ids: a process in the session of a recorded pid now
   assert.equal(d.owns("u", 7001), false, "a later session leader's member");
   start = "S0";
   assert.equal(d.owns("u", 7001), true, "the unit's own");
+});
+
+test("detached: a unit's record unchanged since the last read is never read again (one stat a look); a rewrite or removal is seen at the next look", async () => {
+  const root = mkdtempSync(join(tmpdir(), "sova-detached-memo-"));
+  after(() => rmSync(root, { recursive: true, force: true }));
+  const procs = join(root, "procs");
+  mkdirSync(procs, { recursive: true });
+  const file = join(procs, "u.json");
+  // Written whole by a rename, as the driver writes it.
+  const write = (pid: number) => {
+    writeFileSync(`${file}.tmp`, JSON.stringify({ pid, start: "S0", clock: "procfs", argv: ["true"], cwd: root, env: { BIG: "x".repeat(4000) }, at: "" }));
+    renameSync(`${file}.tmp`, file);
+  };
+  write(7000);
+  const entries: ProcEntry[] = [7000, 7100].map((pid) => ({ pid, ppid: 1, pgid: pid, sid: pid, zombie: false }));
+  const table: ProcTable = { kind: "procfs", sessions: true, list: () => entries, get: (pid) => entries.find((e) => e.pid === pid) ?? null, startOf: () => "S0" };
+  const d = new DetachedDriver(200, { table, procsDir: () => procs, logsDir: () => join(root, "logs") });
+  const reads = () => idleCounters().reads["detached unit records"]?.count ?? 0;
+  const r0 = reads();
+  // A supervisor's 30 passes over the chat (its own look, and the driver's status every 15th).
+  for (let i = 0; i < 30; i++) {
+    assert.equal(d.owns("u", 7000), true);
+    if (i % 15 === 0) assert.equal((await d.status("u")).pid, 7000);
+  }
+  assert.equal(reads() - r0, 1, "read once");
+  write(7100);
+  assert.equal(d.owns("u", 7000), false, "the rewrite is seen at once");
+  assert.equal((await d.status("u")).pid, 7100);
+  assert.equal(reads() - r0, 2);
+  rmSync(file);
+  assert.equal((await d.status("u")).state, "missing", "a removed record is gone at once");
+  write(7000);
+  assert.equal(d.owns("u", 7000), true);
+  assert.equal(reads() - r0, 3);
 });
 
 test("sliceCgroupPath: a dash in a slice's name is a level, as systemd nests it", () => {

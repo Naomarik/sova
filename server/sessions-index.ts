@@ -85,6 +85,7 @@ import { stateRoot } from "./state-root";
 import { compressedAt, compressedRows } from "./archive-compress/store";
 import { allMoved, movedOf } from "./transport/moved";
 import { compressChat, deleteCompressed } from "./archive-compress/compress";
+import { idlePeriod, noteCall } from "./idle-readout";
 
 /**
  * What another layer adds to the list (organizations: a baton session's `baton`, an org session's `org`), and
@@ -889,6 +890,15 @@ type Listing = {
   dueAt?: number;
 };
 let listing: Listing | null = null;
+/** The rows of the newest listing that finished, however old: for a reader that needs only what rarely changes. */
+let lastListed: SessionSummary[] | null = null;
+
+/** The newest finished listing's rows, with no build started (null before the first one finishes). For a reader that
+    needs only what rarely changes and is told otherwise when it does (the merge queue's own chats, owners.ts
+    queueMadeNow): never for anything a row's freshness matters to. */
+export function lastListedSessions(): readonly SessionSummary[] | null {
+  return lastListed;
+}
 /** One more per build started, of either kind: a higher stamp is a build that started later. */
 let listStamp = 0;
 
@@ -969,7 +979,10 @@ function startListing(afresh: boolean): Listing {
   };
   listing = mine;
   listStats.listed++;
-  void mine.built.then((b) => void (mine.done = b.rows), () => {});
+  void mine.built.then((b) => {
+    mine.done = b.rows;
+    lastListed = b.rows;
+  }, () => {});
   mine.built.catch(() => {
     if (listing === mine) listing = null;
   });
@@ -1019,7 +1032,7 @@ export function listSessionsAfresh(arrivedAt = Date.now()): Promise<SessionSumma
  * them at once; this bounds only what it can't hear (another server's stores, a write outside the
  * watched folders, a time-driven change). The one place it is set.
  */
-export const KEEP_UNHEARD_MS = 60_000;
+export const KEEP_UNHEARD_MS = idlePeriod(60_000);
 
 /** Store files a row reads, by name under the state root: written by another process (another
     server on the same stores), a change shows by its stat. This server's own writes bump the list
@@ -1229,11 +1242,11 @@ function sameValue(a: unknown, b: unknown): boolean {
 
 /** How often the tracked listing reads every folder and stats every file anyway: the net for a
     change no watch event told of. */
-export const SWEEP_MS = 5 * 60_000;
+export const SWEEP_MS = idlePeriod(5 * 60_000);
 /** How often the tracked listing stats every file it knows (no folder read) and re-reads those whose
     mtime or size moved: the net for a write whose watch event was lost (Bun's watch drops a second
     event that follows the first within a few ms), at the feed's safety-net pace. */
-export const STAT_SWEEP_MS = 60_000;
+export const STAT_SWEEP_MS = idlePeriod(60_000);
 
 /**
  * The session feed's file tracker: while a watch reports which session files changed
@@ -1390,6 +1403,7 @@ export function forgetHomedSessions(oldRoot: string): number {
     }
   for (const path of [...lastRows.keys()]) if (path.startsWith(oldRoot + "/")) lastRows.delete(path);
   listing = null;
+  lastListed = null;
   tracker.all = true;
   tracker.files = null;
   tracker.dirty.clear();
@@ -1482,6 +1496,7 @@ export const listStats = { builds: 0, listed: 0 };
     every file is stat'ed). Returns the rows, the file set they came from and what the build read. */
 function buildSessions(track?: { files?: string[]; dirty?: ReadonlySet<string>; allRows?: boolean }): Promise<{ rows: SessionSummary[]; files: string[]; mark: BuildMark }> {
   listStats.builds++;
+  noteCall("list build");
   return opTrack("buildSessions", () => buildSessionsNow(track), (b) => b.rows.length);
 }
 
@@ -1747,7 +1762,7 @@ async function buildSessionsNow(track?: { files?: string[]; dirty?: ReadonlySet<
 // ---- the saved copy (§app.session-list/saved-listing) ----------------------------------------------------------------
 
 /** How often the saved copy is written while something in it changed. */
-export const SAVE_EVERY_MS = 60_000;
+export const SAVE_EVERY_MS = idlePeriod(60_000);
 
 const saved = {
   /** startSavedListing ran (the server): only then is anything loaded or saved. */
@@ -2032,6 +2047,7 @@ export function restartListForTest(): void {
   lastRows = new Map();
   lastMark = null;
   listing = null;
+  lastListed = null;
   tracker.all = true;
   tracker.files = null;
   tracker.dirty.clear();

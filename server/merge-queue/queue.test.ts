@@ -84,8 +84,64 @@ describe("approval", () => {
     }
   });
 
+  test("declared() and the run-log sweep's refreshSettled ask Git for the target's head only when its ref moved (idle CPU a8); a commit on the target is read at once", async () => {
+    const asked: string[] = [];
+    const k = makeKit({ deps: { git: (args, cwd, o) => (args[0] === "rev-parse" && args.some((a) => a.startsWith("refs/heads/master")) && asked.push(args.join(" ")), realGit(args, cwd, o)) } });
+    try {
+      const q = await k.q();
+      const first = (await q.declared()).head;
+      const n = asked.length;
+      for (let i = 0; i < 5; i++) assert.equal((await q.declared()).head, first);
+      assert.equal(asked.length, n, "the target unmoved: no Git");
+      for (let i = 0; i < 3; i++) await q.refreshSettled();
+      assert.equal(asked.length, n, "the run-log sweep's settled refresh: no Git either");
+      const moved = k.repo.commitOn(k.repo.root, { "moved.txt": "m\n" }, "the target moves");
+      assert.equal((await q.declared()).head, moved, "the new head, at once");
+      assert.equal(asked.length, n + 1);
+    } finally {
+      await k.done();
+    }
+  });
+
+  test("a branch summary that moves publishes the last view again with it, reading no Git (idle CPU a8); any other change reads the whole view", async () => {
+    let spawned = 0;
+    const published: import("../../shared/merge-queue").MergeQueueView[] = [];
+    const seqs: (number | undefined)[] = [];
+    let summary: "writing" | "failed" = "writing";
+    const k = makeKit({ deps: { git: (args, cwd, o) => (spawned++, realGit(args, cwd, o)), publish: (v, seq) => (published.push(v), seqs.push(seq)), summaryOf: (_root, _branch, commit) => ({ commit, state: summary }) } });
+    try {
+      const q = await k.q();
+      k.repo.branch("feat/a", { "a.txt": "a\n" });
+      q.republish();
+      await until(() => published.length === 1, "publish 1");
+      const n = spawned;
+      summary = "failed";
+      q.summariesChanged();
+      await until(() => published.length === 2, "publish 2");
+      assert.equal(spawned, n, "summaries only: no Git");
+      const before = JSON.stringify({ ...published[0], at: 0 }).replace(/"state":"writing"/g, '"state":"failed"');
+      assert.equal(JSON.stringify({ ...published[1], at: 0 }), before, "the same view, its summaries as they are now");
+      // Its card data is the cloned view's: it carries that view's number, so cards.ts sync can still tell it is older.
+      assert.equal(typeof seqs[0], "number");
+      assert.equal(seqs[1], seqs[0], "a summaries-only copy carries the number of the view it was cloned from");
+      q.republish();
+      await until(() => published.length === 3, "publish 3");
+      assert.ok(spawned > n, "a mark or anything else: the whole view, read from Git");
+      assert.ok(seqs[2]! > seqs[0]!, "a whole view read again takes a newer number");
+      // A full change pending wins over a summaries-only one made after it.
+      q.republish();
+      q.summariesChanged();
+      const m = spawned;
+      await until(() => published.length === 4, "publish 4");
+      assert.ok(spawned > m);
+    } finally {
+      await k.done();
+    }
+  });
+
   test("refused: the target itself, nothing ahead, a TEMP head, uncommitted files, an unknown branch", async () => {
-    const k = makeKit();
+    const seen: string[] = [];
+    const k = makeKit({ deps: { uncommittedSeen: (wt) => seen.push(wt) } });
     try {
       const q = await k.q();
       await assert.rejects(q.add({ branch: "master", by: "land-button" }), /the branch others land into/);
@@ -97,7 +153,9 @@ describe("approval", () => {
       void t;
       const d = k.repo.branch("feat/dirty", { "d.txt": "d\n" });
       writeFileSync(join(d.path, "d.txt"), "changed\n");
+      assert.deepEqual(seen, [], "nothing uncommitted seen before");
       await assert.rejects(q.add({ branch: "feat/dirty", by: "land-button" }), /1 uncommitted file/);
+      assert.deepEqual(seen, [d.path], "Land is a look: the chats tracking the folder read it again");
       assert.equal(q.entries().length, 0);
     } finally {
       await k.done();

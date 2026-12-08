@@ -122,6 +122,8 @@ export const TEST_SWITCHES = [
   "SOVA_CLOUDFLARED", "SOVA_TUNNEL_DRIVER", "SOVA_TUNNEL_VERIFY",
   // The local search service's container engines (server/web/local-engine.ts): a test's stand-in.
   "SOVA_SEARCH_ENGINES",
+  // The standing idle check (server/idle-zero.integration.test.ts): any branch-named allowlist entry that matches fails.
+  "SOVA_IDLE_STRICT",
 ];
 
 /** Switches that point a test at files outside the work tree (a build made elsewhere, another checkout's server):

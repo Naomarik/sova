@@ -81,6 +81,7 @@ import { getAgentsInsight, getHiddenWorkers, getMemberInbox, getSessionInsight, 
 import { registerUsageRoutes } from "./usage-routes";
 import { registerChatUsageRoutes } from "./chat-usage-routes";
 import { sessionFeed } from "./session-feed";
+import { idleReadout } from "./idle-readout-view";
 import { ARCHIVED_COUNT_HEADER, ARCHIVED_GLANCE_HEADER, archivedGlance, inOpenScope, LIST_SAVED_HEADER, LIST_SAVED_QUERY, LIST_VERSION_HEADER } from "../src/lib/summary-diff";
 import { archiveSession, cleanupSessions, getSessionSummary, idOf, listCwds, listSessionFiles, listSessions, listSessionsAfresh, onSessionArchived, savedListing } from "./sessions-index";
 import { QUEUE_CHAT_MODE_REFUSAL, queueChatRole } from "../shared/merge-queue";
@@ -1897,6 +1898,11 @@ export function buildApp(deps: AppDeps) {
     const snap = resourceMonitor()?.snapshot();
     return snap ? c.json(snap, 200, { "Cache-Control": "no-store" }) : c.json({ error: "No sample yet" }, 503);
   });
+
+  // The idle read-out (server/idle-readout-view.ts): what the server did while nobody asked, in counts
+  // since its start (list builds and their causes, feed diffs, child processes, bytes read, timers
+  // that did work). Read-only, counts only, no chat content; this machine's own door only (classifyRequest: never).
+  app.get("/api/monitor/idle", (c) => c.json(idleReadout(), 200, { "Cache-Control": "no-store" }));
 
   app.get("/api/monitor/history", async (c) => {
     const res = c.req.query("res") ?? "5s";

@@ -245,6 +245,10 @@ export function SessionView(props: {
   // A merge-queue action or event (Land, Cancel, a landing) changes the worktree rows the composer's
   // control and the pane draw: read them again.
   createEffect(on(mergeChanged, () => void loadInsight(), { defer: true }));
+  // A new readiness answer for this chat (a look's re-read, a commit the feed's watch saw): the worktree rows read it.
+  // A memo, so only a changed answer reloads (the row object is rebuilt on every list frame).
+  const readinessSeen = createMemo(() => JSON.stringify(s()?.readiness ?? null));
+  createEffect(on(readinessSeen, () => void loadInsight(), { defer: true }));
 
   const working = () => sessionWorking(s());
   /** What's working, by kind: team members and plain subagents are different things. */

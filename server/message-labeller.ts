@@ -10,6 +10,7 @@ import { MESSAGE_HEAD_CHARS, REPLY_TAIL_CHARS, type OwnMessage } from "./message
 import { pendingMessages } from "./time-spent-messages";
 import { MESSAGE_LABELS, REAL_LABELS, type MessageLabel, type MessageLabelStore } from "./message-labels";
 import type { DecisionSettings, SessionSummary } from "../shared/protocol";
+import { idlePeriod, noteTimerWork } from "./idle-readout";
 
 /** The labels as the classifier gets them: the words of the tuned variant n4-rule, the user's own meanings. */
 export const LABEL_OPTIONS: Record<MessageLabel, string> = {
@@ -67,7 +68,7 @@ export function storedLabel(answer: Extract<Answer, { type: "choice" }>): { labe
   return { label: best, confidence: Math.max(0, (n * peak - 1) / (n - 1)) };
 }
 
-const TICK_MS = 10_000;
+const TICK_MS = idlePeriod(10_000);
 /** Decisions per pass, and files read: a long-off switch turned on catches up over a few passes, not at once. */
 const TICK_BUDGET = 6;
 const READ_BUDGET = 8;
@@ -130,6 +131,7 @@ export class MessageLabeller {
       let reads = READ_BUDGET;
       let budget = TICK_BUDGET;
       let done = 0;
+      noteTimerWork("message labels tick");
       for (const s of await this.d.list()) {
         if (budget <= 0) break;
         const active = Date.parse(s.lastActiveAt);

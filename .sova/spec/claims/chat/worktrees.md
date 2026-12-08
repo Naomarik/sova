@@ -1758,13 +1758,17 @@ Readiness (§chat.worktrees/readiness) reads each worktree's uncommitted changes
 and a reading stands for a while before it is read again:
 
 - **10 seconds** while the session is running: a turn, or working subagents.
-- **5 minutes** while the session is idle and the tree's last answer was **merged** (merged and
-  clean). A hand edit in an idle merged tree can therefore take up to 5 minutes to read "Stale ·
-  merged, with uncommitted changes".
-- An idle session's other trees are read again with the session, every 5 minutes
-  (§app/idle-git-cache, "Idle sessions"). A hand edit in an idle tree that isn't merged can
-  therefore also take up to 5 minutes to show, as "In progress · 3 uncommitted files" or as a
-  caveat on ready.
+- **Until something moves or someone looks** while the session is idle, merged or not: nothing
+  reads an idle session's trees again on a timer (§app/idle-git-cache, "Idle sessions"). An edit
+  made through a chat shows at once (below). A hand edit made outside any chat in an idle tree
+  shows when someone looks: opening the chat, opening its Worktrees window
+  (§chat.composer/worktrees-control), its Session tab's Worktrees section or `sova_session`'s Merge
+  facts, then reads "Stale · merged, with uncommitted changes", "In progress · 3 uncommitted
+  files" or a caveat on ready. Until then its row may still read as it did.
+- **Land reads the tree again when it is pressed**, before it approves, never from a stored
+  reading, so a hand edit nobody has looked at yet is found then and Land refuses the uncommitted
+  files as it always does (§app.merge-queue/approve): nothing lands on an old reading. A Land refused
+  that way reads that tree again for every session that tracks it, so their rows say so too.
 - Whatever the lifetime, a commit, `git add`, a checkout or a branch switch in the tree ends the
   reading at once: the tree's index and HEAD are part of what it was read from. While the session
   feed runs (§app.decisions/push), such a change, or its base branch moving, is noticed within
@@ -1775,8 +1779,9 @@ and a reading stands for a while before it is read again:
   look, the Session tab's or the session list's, reads the tree as removed ("Landed · cleaned up").
 - A change of the session's file or of its row (its running state, last activity, TUI presence,
   archived flag, open questions or attention answer) reads every tree's changes again at once.
-- An explicit look at the session's worktrees (the Session tab's Worktrees section, or
-  `sova_session`'s Merge facts) re-reads every tree's changes when one of its readings may have
-  stood the 5 minutes, or when the session is idle with its trees checked without Git
-  (§app/idle-git-cache) and its answer is 10 seconds old: that look returns the answer it has at once, and the re-read shows on the next one. A look at an archived, idle session re-reads them under its own rule
+- An explicit look at the session's worktrees (the Session tab's Worktrees section,
+  `sova_session`'s Merge facts, opening the chat or its Worktrees window) re-reads every tree's
+  changes when the session is idle and its answer is 10 seconds old: that look returns the answer
+  it has at once, and the re-read reaches the row and the open window when it answers
+  (§app.decisions/push). A look at an archived, idle session re-reads them under its own rule
   (§app/idle-git-cache, "Archived-idle exception").

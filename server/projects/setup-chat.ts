@@ -15,6 +15,7 @@ import { SETUP_PLAYBOOK_ID } from "./onboard";
 import { playbookDirsIn } from "../../shared/playbooks";
 import { PLAYBOOK_ENTRIES } from "../../shared/protocol";
 import { projectArchived, readProject } from "./spaces";
+import { fsWork } from "../idle-readout";
 
 /**
  * The Setup chat (§app.project-setup/chat, /start): one standing chat per project, title "Setup · {folder}". It is a
@@ -48,12 +49,22 @@ const saveRecord = store.save;
 /** Every session file that is or was a project's Setup chat (the current one, and each one Start Fresh or an end
  *  replaced): Needs you never brings one back once it is archived. */
 export function setupChatPaths(): Set<string> {
+  // The store's read (its stamp; the file read again only when it changed), measured for the idle read-out.
+  const done = fsWork();
   const out = new Set<string>();
+  try {
+    collectSetupPaths(out);
+  } finally {
+    done("project setup chats read", 1);
+  }
+  return out;
+}
+
+function collectSetupPaths(out: Set<string>): void {
   for (const r of Object.values(store.all())) {
     if (r?.current?.path) out.add(r.current.path);
     for (const h of Array.isArray(r?.history) ? r.history : []) if (h?.path) out.add(h.path);
   }
-  return out;
 }
 
 export const setupTitle = (root: string, name: string): string => `Setup · ${basename(root) || name}`;
@@ -119,7 +130,7 @@ export function setupContext(f: SetupContextFacts): string {
 }
 
 async function contextFacts(projectId: string, extra: Pick<SetupContextFacts, "carryOn" | "why" | "from">): Promise<SetupContextFacts> {
-  const p = readProject(projectId);
+  const p = readProject(projectId, { icons: false });
   const { servedByQueue, servedRule } = await import("../merge-queue/served");
   const served = await servedByQueue(p.root).catch(() => false);
   const off = await servedRule().then((r) => r.isOff(p.root)).catch(() => false);
@@ -209,6 +220,18 @@ function setUpOf(definition: SetupContextFacts["definition"], served: boolean): 
   return { merge: served, release: !!d.release, deploy: !!d.deploy };
 }
 
+/** The project has an open Setup chat (its proposal is read from a branch that can move by itself). */
+export function setupChatOpen(projectId: string): boolean {
+  const done = fsWork();
+  try {
+    return stillOpen(setupRecordOf(projectId).current);
+  } catch {
+    return true;
+  } finally {
+    done("project setup chats read", 1);
+  }
+}
+
 /** Whether the recorded chat is still the project's open one: its file here, not archived. */
 function stillOpen(c: SetupCurrent | undefined): c is SetupCurrent {
   return !!c && !!c.path && existsSync(c.path) && !isArchived(c.sessionId);
@@ -292,7 +315,7 @@ export async function refreshSetupReview(projectId: string): Promise<void> {
 
 /** The Setup chat as the tabs read it (GET /api/projects/:pid/setup). */
 export async function readSetup(projectId: string): Promise<SetupStatus> {
-  const p = readProject(projectId);
+  const p = readProject(projectId, { icons: false });
   const facts = await contextFacts(projectId, {});
   const rec = setupRecordOf(projectId);
   const setUp = setUpOf(facts.definition, facts.served);

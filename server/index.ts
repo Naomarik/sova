@@ -2,6 +2,7 @@
 // in the background (mesh, share listener, loops, the usage helper child). `bun server/index.ts`.
 import "./stall-recorder-boot"; // first, so it sees the rest load
 import "./own-folder-guard-boot";
+import { installSpawnCounter } from "./idle-readout";
 import { rmSync } from "node:fs";
 import type { Server } from "node:http";
 import { join } from "node:path";
@@ -61,7 +62,7 @@ import { homeIdOfPath, homeSessionsDirs, isHomeSessionsDir } from "./chat-homes/
 import { viewedIds } from "./seen";
 import { startScheduleKeeper } from "./schedule-routes";
 import { cancelChatWakes, startWakeKeeper } from "./wake-keeper-live";
-import { monitorJobs, startJobKeeper, stopJobsOf, sweepJobs } from "./background-jobs";
+import { monitorJobs, startJobKeeper, stopJobKeeper, stopJobsOf, sweepJobs } from "./background-jobs";
 import { onWorkerKilled } from "./chat-workers";
 import { attachWebSockets, mainListenerUpgrade, upgradeSovaSocket, upgradeSovaStreamSocket } from "./ws";
 import { startTrustedListeners, stopTrustedListeners } from "./networks/listeners";
@@ -105,6 +106,9 @@ import { addOwnPid, readLiveRecords } from "./live";
 import { claimRecordedChats, scrubChatProcessEnv } from "./chat-runtime/supervisor";
 import { startResourceMonitor, stopResourceMonitor } from "./resource-monitor";
 import { authListenPort, serverAuthEnabled, setAuthHosts, setAuthPort, initAuthToken } from "./auth";
+
+// Every child process from here on is counted for the idle read-out (server/idle-readout.ts).
+await installSpawnCounter();
 
 // A server started from a chat's own tools (a hermetic server in a worktree) inherits that chat
 // process's own variables: never this server's (§app.chat-processes/supervision).
@@ -545,6 +549,8 @@ async function shutdown() {
     console.warn("[sessions] saving the list on shutdown failed:", err instanceof Error ? err.message : String(err));
   }
   stopResourceMonitor();
+  // The running jobs were alive until now: a job that ends while Sova is off is dated from here.
+  stopJobKeeper();
   meshLinks.stop();
   stopMesh();
   stopTrustedListeners();

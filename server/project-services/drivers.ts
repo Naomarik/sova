@@ -10,6 +10,7 @@ import type { UnitReg } from "../agent-cpu-mac/throttler";
 import { processFacts } from "../../pi-config/extensions/process-facts/process-facts.ts";
 import { hostProcTable, procfsTable, unitMembers, type ProcTable } from "./proctable";
 import { logsDir, procsDir } from "./store";
+import { noteRead } from "../idle-readout";
 
 /**
  * Who runs a service's processes (§app.project-services/supervisor). Exactly one driver owns each
@@ -755,12 +756,33 @@ export class DetachedDriver implements Driver {
   private logsDir = () => (this.opts.logsDir ?? logsDir)();
   private recFile = (unit: string) => join(this.procsDir(), `${unit}.json`);
   private logFile = (unit: string) => join(this.logsDir(), `${unit}.log`);
+  /** Each unit's record as last read, by its file's stamp. */
+  private recs = new Map<string, { stamp: string; rec: ProcRecord | null }>();
+  /** A unit's record: read again only when its file's stamp (inode, size, time) moved. Every write of it is whole, by
+      a rename, so a record unchanged since the last read keeps its stamp and costs one stat (the chat supervisor asks
+      for each chat's every 2 s). Callers never change the record they get. */
   private rec(unit: string): ProcRecord | null {
+    const file = this.recFile(unit);
+    let stamp: string;
     try {
-      return JSON.parse(readFileSync(this.recFile(unit), "utf8")) as ProcRecord;
+      const st = statSync(file);
+      stamp = `${st.ino}:${st.size}:${st.mtimeMs}`;
     } catch {
+      this.recs.delete(unit);
       return null;
     }
+    const known = this.recs.get(unit);
+    if (known?.stamp === stamp) return known.rec;
+    let rec: ProcRecord | null = null;
+    try {
+      const text = readFileSync(file, "utf8");
+      noteRead("detached unit records", text.length);
+      rec = JSON.parse(text) as ProcRecord;
+    } catch {
+      rec = null;
+    }
+    this.recs.set(unit, { stamp, rec });
+    return rec;
   }
   /** The recorded process is alive, is the one recorded (not a reuse of its pid), and still leads its unit. */
   private live(r: ProcRecord | null): boolean {

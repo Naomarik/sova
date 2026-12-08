@@ -342,6 +342,11 @@ Each is data a change may regenerate only on purpose, never to hide a regression
   model, sentinel HOME) and drives it only through `scripts/sova.mjs`. The step format is in
   `scripts/sova-scenario.mjs`'s header; `pnpm run scenario [<file>…]` runs them by hand. A new
   scenario file is picked up with no other change.
+- **The standing idle check** (`server/idle-zero.integration.test.ts`, integration): a hermetic server on the idle
+  fixture (`scripts/idle-fixture.mjs`), timer periods scaled by `SOVA_IDLE_TICK_SCALE`, two idle windows (no
+  client, one feed client); every counter of the idle read-out that moves must be named by a `KNOWN` entry, each
+  naming the branch that removes it. Remove your entry when your change removes the work; `SOVA_IDLE_STRICT=1`
+  fails on any branch-named entry that still matches. New idle work is the bug, not a reason for a new entry.
 - **A sandboxed command on a hermetic server, on Linux.** `startHermeticServer` puts its scratch root
   (home, agent dir, work folder) in the OS temp dir, and bwrap gives a confined command a private
   `/tmp`: there the sandbox's probe refuses ("wrote outside the policy"). A test that runs a command

@@ -109,3 +109,40 @@ test("runningJobCounts: one pass over every chat's folder, read again only when 
   rmSync(xDir, { recursive: true, force: true });
   assert.deepEqual([...runningJobCounts(dir, settled).counts], [], "a dropped chat's folder counts nothing");
 });
+
+// While the keeper follows the store (the server), the listing's counts are what it follows: no job
+// folder is read per listing, and a job kept or ended moves its chat's row by itself (sessionRowChanged),
+// with no other change to set off a listing.
+test("with the keeper following the store, a job kept or ended shows on the list with nothing else changing, and no folder is read", async () => {
+  const { startJobKeeper, stopJobKeeper, runningJobCounts } = await import("./background-jobs");
+  const { rowChangeSeq, rowChangedSince } = await import("./list-generation");
+  const ID_E = "01234567-89ab-7cde-8f01-234567890aae";
+  const e = session(ID_E, "Followed jobs");
+  const keeper = startJobKeeper({}, { alive: async (j) => !j.ended, stopUnit: async () => {}, bootId: () => "b", wakeDir: null, log: () => {} })!;
+  try {
+    await keeper.start();
+    const count = async () => (await listSessions()).find((s) => s.id === ID_E)?.jobsRunning;
+    assert.equal(await count(), undefined);
+    const reads = keeper.stats.recordReads;
+    let seq = rowChangeSeq();
+    writeJob(jobsDir(), job(ID_E, e, "j1"));
+    const deadline = Date.now() + 5_000;
+    while ((await count()) !== 1) {
+      assert.ok(Date.now() < deadline, "the kept job shows on its row");
+      await new Promise((r) => setTimeout(r, 20));
+    }
+    assert.equal(keeper.stats.recordReads - reads, 1, "one record read, as its folder's watch named it");
+    assert.ok(rowChangedSince(e, seq), "its row is told it changed");
+    assert.equal(runningJobCounts().stamp, "", "nothing for a listing to compare: the row is told");
+    seq = rowChangeSeq();
+    // Its end, recorded elsewhere (a Stop's, another server's): the row moves again.
+    writeJob(jobsDir(), job(ID_E, e, "j1", { ended: { at: 3, how: "stopped", card: "note" } }));
+    while ((await count()) !== undefined) {
+      assert.ok(Date.now() < deadline, "the ended job leaves its row");
+      await new Promise((r) => setTimeout(r, 20));
+    }
+    assert.ok(rowChangedSince(e, seq), "its row is told again");
+  } finally {
+    stopJobKeeper();
+  }
+});

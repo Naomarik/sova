@@ -61,6 +61,7 @@ import {
   ChatSupervisor,
   chatDriver,
   chatEnv,
+  chatUnitPrefix,
   SPEC_CORE_ENV,
   specCoreOf,
   chooseChatHost,
@@ -81,6 +82,7 @@ import { wakeDir, wakeDirFor, wakesOn } from "./wake-keeper";
 import { jobCardsEnv, jobsEnv } from "./background-jobs";
 import { readWorkerNice } from "./process-priority";
 import type { Driver } from "./project-services/drivers";
+import { sliceUnitWatch, type UnitWatchFactory } from "./project-services/unit-watch";
 import { addOwnPid } from "./live";
 import { meshLinks } from "./mesh/links";
 import { resumeCrashedChat } from "./overseer";
@@ -324,7 +326,9 @@ export class ChatHostRouter {
       ownPid: addOwnPid,
     } satisfies Omit<SupervisorDeps, "driver">;
     // The units' supervisor first: it takes over the pids claimed at start (claimRecordedChats).
-    this.sup = new ChatSupervisor({ ...common, driver: deps.driver ?? chatDriver({ ...cfg, driver: host?.driver ?? cfg.driver }), ...deps.supervisor });
+    // Its watch runs on the chat units' events, told by the chats' slice's cgroup folder (systemd on Linux).
+    const unitWatch: UnitWatchFactory | undefined = deps.driver ? undefined : (h) => sliceUnitWatch({ slice: cfg.slice, prefix: chatUnitPrefix() }, h);
+    this.sup = new ChatSupervisor({ ...common, driver: deps.driver ?? chatDriver({ ...cfg, driver: host?.driver ?? cfg.driver }), ...(unitWatch ? { unitWatch } : {}), ...deps.supervisor });
     const procs: WorkerProcesses = {
       start: (rec) => this.startWorker(rec),
       stop: (rec) => this.stopWorker(rec),

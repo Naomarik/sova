@@ -5,6 +5,8 @@ import { CONTRACT_FILE, parseDefinition, type ProjectDef, type VerbResult } from
 import type { Caller } from "./engine";
 import { serverCheckout } from "./self-host";
 import { readRegistry, servicesRoot, type InstanceRecord } from "./store";
+import { gitRefsStamp } from "../worktrees";
+import { idlePeriod, noteTimerWork } from "../idle-readout";
 
 /**
  * onMerge (§app.project-services/on-merge): a service that declares `onMerge: "reload"` is reloaded
@@ -18,7 +20,7 @@ import { readRegistry, servicesRoot, type InstanceRecord } from "./store";
  * notes, which the project's software feed shows (server/projects/runtime.ts).
  */
 
-export const ON_MERGE_EVERY_MS = 5 * 60_000;
+export const ON_MERGE_EVERY_MS = idlePeriod(5 * 60_000);
 const NOTES_MAX = 10;
 export const SYSTEM_ON_MERGE: Caller = { kind: "system", id: "on-merge" };
 
@@ -171,10 +173,29 @@ export function withOnMerge<T extends OnMergeNote>(feed: T[], notes: readonly T[
   return [...feed, ...notes].sort((a, b) => b.at.localeCompare(a.at)).slice(0, max);
 }
 
-/** Every project with a main checkout copy, checked once. */
+/** Each root's HEAD (and the branch it names, packed-refs) as stat stamps when the tick last asked Git: the tick asks
+    again only when they moved (idle CPU a8). Merge Branch's own check (mainMoved) always asks. */
+const headsSeen = new Map<string, string>();
+
+/** Every project with a main checkout copy, checked once: Git only for a root whose HEAD may have moved. */
 export async function checkAllHeads(deps?: Partial<OnMergeDeps>): Promise<void> {
   const roots = new Set(readRegistry().instances.filter((i) => i.slot === 0).map((i) => canonical(i.project)));
-  for (const root of roots) await mainMoved(root, deps).catch((err) => console.warn(`[on-merge] ${root}: ${err instanceof Error ? err.message : String(err)}`));
+  let asked = 0;
+  for (const root of roots) {
+    const stamp = gitRefsStamp(root, []);
+    if (stamp !== null && headsSeen.get(root) === stamp) continue;
+    asked++;
+    const ok = await mainMoved(root, deps).then(
+      () => true,
+      (err) => {
+        console.warn(`[on-merge] ${root}: ${err instanceof Error ? err.message : String(err)}`);
+        return false;
+      },
+    );
+    if (ok && stamp !== null) headsSeen.set(root, stamp);
+    else headsSeen.delete(root);
+  }
+  if (asked) noteTimerWork("onMerge head check");
 }
 
 let tick: ReturnType<typeof setInterval> | null = null;

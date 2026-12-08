@@ -246,6 +246,26 @@ const KEPT = [
   /^fs\./,
 ];
 
+/**
+ * Kept by decision within a bound, as in the standing test: over the bound a key is listed with its bound.
+ * `writers` counts the live records that heartbeat every 3 s (the fixture's terminal chats and the adopted builds' chats).
+ */
+const BOUNDED = [
+  // The live folder is listed again behind its watch at most once a minute.
+  { match: /^list\.liveListings$/, bound: (r) => Math.ceil(r.seconds / 60), why: "at most once a minute" },
+  // A heartbeat's own record is read when the watch names it and once more after its settle window (live.ts).
+  { match: /^reads\.live records\.count$/, bound: (r, w) => 2 * w * (Math.ceil(r.seconds / 3) + 1), why: "at most two reads per heartbeat" },
+  { match: /^reads\.live records\.bytes$/, bound: () => Infinity, why: "judged by the count" },
+  // The tour sweep's 60 s pass (§app.tours/storage keeps a cheap periodic sweep); its file calls are in the fs budget.
+  { match: /^calls\.tour sweep pass( |$)/, bound: (r) => Math.ceil(r.seconds / 60) + 1, why: "one pass a minute" },
+  // The wake keeper's full pass over every home, every 10 minutes (wake-keeper.ts WAKE_HOMES_PASS_MS), and its tick's
+  // checks of the folders known to hold wakes (in the fs budget).
+  { match: /^timers\.wake keeper sweep$/, bound: (r) => Math.ceil(r.seconds / 600) + 1, why: "one full pass per 10 minutes" },
+  { match: /^reads\.wake folders checked\./, bound: () => Infinity, why: "stats only, in the fs budget" },
+  // With a client only: the safety check's build, asked by the list itself (no other caller in its chain).
+  { match: /^calls\.list build( server\/sessions-index\.ts:\d+( < server\/sessions-index\.ts:\d+)*( < server\/index\.ts:\d+)?)?$/, bound: (r) => (r.phase === "none" ? 0 : Infinity), why: "the safety check's build, with a client only" },
+];
+
 /** The file-system calls of a phase by the deepest in-tree file of each sampled caller chain, estimated (× sampleEvery). */
 function fsByFile(counters) {
   const by = new Map();
@@ -259,12 +279,19 @@ function fsByFile(counters) {
 }
 function strictVerdict(results, serverLog) {
   const detached = /\[chat-host\][^\n]*detached sessions/.test(serverLog);
+  const writers = (meta.live ?? 0) + (meta.adopted?.started ?? 0);
   const out = [];
   for (const r of results) {
     if (r.phase === "browser") continue;
     for (const [k, v] of Object.entries(r.counters)) {
       if (k === "timers.chat supervisor watch" && !detached) out.push(`${r.phase}: ${k} +${v} (systemd driver: the watch must make no pass)`);
-      else if (!KEPT.some((re) => re.test(k)) && !k.startsWith("changes.storeCallers.")) out.push(`${r.phase}: ${k} +${v}`);
+      else if (KEPT.some((re) => re.test(k)) || k.startsWith("changes.storeCallers.")) continue;
+      else {
+        const b = BOUNDED.find((e) => e.match.test(k));
+        const limit = b?.bound(r, writers);
+        if (b && v <= limit) continue;
+        out.push(b ? `${r.phase}: ${k} +${v} (over its bound ${limit}: ${b.why})` : `${r.phase}: ${k} +${v}`);
+      }
     }
     if (r.cpu.reapedChildren > 0 && !(r.counters["spawns.total"] > 0) && !(meta.adopted?.started > 0)) out.push(`${r.phase}: children used ${r.cpu.reapedChildren}% with no child counted`);
     const fsRate = (r.counters["fs.total"] ?? 0) / Math.max(1, r.seconds);

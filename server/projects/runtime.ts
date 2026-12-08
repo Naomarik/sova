@@ -22,7 +22,7 @@ import { branchReview, DEFAULT_PLAYBOOK_LABEL, memoryIn, playbookReviewOf, propo
 import { runtimeFeed, type FeedRow } from "./runtime-feed";
 import { ALREADY_RUNNING, carryPathOf, verbsChatPathOfRun, verbsCurrentOf, type VerbsCurrent } from "./verbs-chat";
 import { engineOf, engineOrThrow, listProjects, operatorEnvelopeOf, projectArchivedWhy, readProject, runtimeSid } from "./spaces";
-import { idlePeriod, noteTimerWork } from "../idle-readout";
+import { fsWork, idlePeriod, noteTimerWork } from "../idle-readout";
 
 /**
  * The host side of the software registry (§app/project-runtime): `runtime/<p>`, a host-local project-layer
@@ -258,8 +258,20 @@ async function tickAlways(projectId: string): Promise<boolean> {
     observed and its Setup proposal read again; the others cost a few stats and no Git (idle CPU a8). The stamp is taken
     before the read, so a move during it is read on the next pass. How many projects were read. */
 export async function runtimeTickPass(): Promise<number> {
+  // The tick's file-system calls, as an upper bound (it awaits a project's observe when its stamps moved), over its projects.
+  const done = fsWork();
+  let projects = 0;
+  try {
+    return await tickPass(() => projects++);
+  } finally {
+    done("project tick", projects);
+  }
+}
+
+async function tickPass(counted: () => void): Promise<number> {
   let n = 0;
   for (const p of listProjects()) {
+    counted();
     const stamp = tickStamp(p.root);
     if (stamp !== null && tickSeen.get(p.id) === stamp && !(await tickAlways(p.id).catch(() => true))) continue;
     if (stamp === null) tickSeen.delete(p.id);

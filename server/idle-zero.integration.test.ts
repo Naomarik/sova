@@ -43,10 +43,12 @@ const KNOWN: Known[] = [
   // settings' project id, once a queue after start or on a change); the 5-minute project tick.
   { match: /^calls\.projects list read$/, branch: "(kept: Projects list reads, total; each caller judged below)", why: "the sum of its callers" },
   { match: /^calls\.projects list read server\/projects\/spaces\.ts:\d+ < server\/(merge-queue\/served|merge-queue\/wire|project-sessions|project-holds|projects\/playbook-review|project-services\/deploy-attention|project-services\/release-wire|projects\/runtime)\.ts:/, branch: "(kept: a Projects list read by a known caller, one org-index stat each)", why: "the served pass, list builds, the feed's comparison, the project tick" },
+  // Passes that measure their own file-system calls (idle-readout.ts fsWork): each bounded below by what it went over.
+  { match: /^work\./, branch: "(kept: measured passes, each bounded below)", why: "a pass's count, units and file-system calls" },
   { match: /^fs\.(total|byFunction\.|counting|sampleEvery)/, branch: "(each fs.sampledCallers entry)", why: "totals of the sampled callers" },
   { match: /^fs\.sampledCallers\..*(server\/sessions-index\.ts|server\/worker-sessions\.ts|server\/session-groups\.ts|server\/session-tags\.ts|server\/message-label|server\/decide-|server\/live\.ts|server\/chat-homes\/|server\/project-folder\.ts|server\/project-sessions\.ts|server\/orgs\.ts|server\/projects\/contributions\.ts|server\/overseer\.ts|server\/owner-attention\.ts|server\/outreach\/log\.ts|server\/spec-drafts-state\.ts|server\/session-shares\.ts|server\/share\/session-live\.ts|server\/project-services\/(release|deploy)|server\/sova-chat-names\.ts|server\/session-titles\.ts|server\/archive-compress\/|server\/signals-store\.ts|server\/attention-signals\.ts|server\/seen\.ts|server\/session-archive|server\/drafts|server\/preview-kept|server\/public-links\.ts|server\/share\/ingress\.ts)/, branch: "feat/idle-session-list", why: "what rides each list build and the 10 s ticks: rows' stats and reads, project rows' folders, the attention digest (orgs, owner, outreach, release and deploy items), tags, labels, decision secrets, live and home lookups" },
   { match: /^fs\.sampledCallers\..*(job-store\.ts|server\/background-jobs\.ts)/, branch: "feat/idle-jobs", why: "the keeper's job-record reads (and the monitor's running-job count)" },
-  { match: /^fs\.sampledCallers\..*(server\/worktrees\.ts|server\/merge-readiness\.ts|server\/merge-queue\/|server\/project-worktrees\.ts|pi-config\/extensions\/worktrees\/|server\/worktree-retire|server\/cleanup-switch\.ts|server\/project-root\.ts|server\/projects\/(setup-chat|runtime|chat-record)\.ts|server\/project-services\/(on-merge|observe)\.ts)/, branch: "feat/idle-git", why: "readiness and worktree stamps, the queue's reads" },
+  { match: /^fs\.sampledCallers\..*(server\/worktrees\.ts|server\/merge-readiness\.ts|server\/merge-queue\/|server\/project-worktrees\.ts|pi-config\/extensions\/worktrees\/|server\/worktree-retire|server\/cleanup-switch\.ts|server\/project-root\.ts|server\/projects\/(setup-chat|runtime|chat-record)\.ts|server\/project-services\/(on-merge|observe)\.ts)/, branch: "(kept: readiness and worktree stamps, the queue's passes, the project tick)", why: "asserted below: each measured pass within its bound, and every sampled call in these files covered by them" },
   { match: /^fs\.sampledCallers\..*server\/tours\//, branch: "feat/idle-tours", why: "the sweep's owner roots and headers" },
   { match: /^fs\.sampledCallers\..*server\/wake-keeper\.ts/, branch: "feat/idle-session-list", why: "a10: the wake keeper's 10 s sweep stats every chat home's wakes folder" },
   { match: /^fs\.sampledCallers\..*server\/projects\/icon\.ts/, branch: "unassigned", why: "listProjects (projects/spaces.ts:91) reads each project's icon on every call" },
@@ -158,13 +160,14 @@ function unexplained(counters: Record<string, number>): string[] {
 }
 
 /** One window's verdict: every moved key explained; children's time only where a child was counted. */
-function judge(label: string, w: { counters: Record<string, number>; childTicks: number }): void {
+function judge(label: string, w: { counters: Record<string, number>; childTicks: number }, client: boolean): void {
   const t = totals(w.counters, w.childTicks);
   console.log(`[idle-zero] ${label}: totals ${JSON.stringify(t)}\n  moved ${JSON.stringify(w.counters)}`);
   assert.deepEqual(unexplained(w.counters), [], `new idle work (${label})`);
   if (t.spawns === 0) assert.equal(t.childTicks, 0, `children ran that the read-out didn't count (${label})`);
   judgeOrgIndexStats(label, w.counters);
   judgeProjectListReads(label, w.counters);
+  judgeGitWork(label, w.counters, client);
 }
 
 /** The org index's kept stat, bounded by exact counts: a Projects list read shares one read of its stamp
@@ -176,6 +179,58 @@ function judgeOrgIndexStats(label: string, c: Record<string, number>): void {
   const shared = c["calls.projects list shared read"] ?? 0;
   console.log(`[idle-zero] ${label}: ${passes} served passes, ${reads} Projects list reads, ${shared} shared reads (bound 1 a list read)`);
   assert.ok(shared <= reads, `the org index's stamp reads per Projects list read (${label}): ${shared} for ${reads} list reads, bound 1 a read`);
+}
+
+/** feat/idle-git's files: the readiness and worktree stamps, the merge queue's passes, the project tick. */
+const GIT_FILES = /(server\/worktrees\.ts|server\/merge-readiness\.ts|server\/merge-queue\/|server\/project-worktrees\.ts|pi-config\/extensions\/worktrees\/|server\/worktree-retire|server\/cleanup-switch\.ts|server\/project-root\.ts|server\/projects\/(setup-chat|runtime|chat-record)\.ts|server\/project-services\/(on-merge|observe)\.ts)/;
+
+/** Each pass that measures its own file-system calls (idle-readout.ts fsWork), with its bound: `perUnit` calls for each
+    thing it went over (a tree, a row, a root, a project) plus `perPass` for the pass itself, about twice what the fixture
+    shows today. A synchronous pass's count is exact; an awaited one's is an upper bound (whatever ran meanwhile). The
+    readiness watch runs only while a window listens. A pass not named here fails. */
+const GIT_PASSES: Record<string, { perUnit: number; perPass: number; clientOnly?: boolean }> = {
+  // checkReadinessInputs, every 5 s with a window: each tracked tree's .git, index, HEAD and branch ref (≈8 a tree).
+  "readiness watch": { perUnit: 15, perPass: 20, clientOnly: true },
+  // A listing's look at a row: its stamps, at most a tree's whole quietStamp (≈25) when nothing is shared.
+  "readiness listing": { perUnit: 30, perPass: 0 },
+  // A readiness read (awaited): the session file's facts and each tree's Git stamps.
+  "readiness read": { perUnit: 0, perPass: 400 },
+  // The served pass, every 5 s: each served root's ref stamps (≈14), the Projects list and the served file's stat.
+  "merge queue served pass": { perUnit: 30, perPass: 30 },
+  // The summaries sweep's look at a root, every minute: its refs token (≈41 for the fixture's refs).
+  "branch summary sweep look": { perUnit: 100, perPass: 0 },
+  // A sweep pass (awaited Git and chats' states), only when a root's refs moved or a chat turned idle.
+  "branch summary sweep pass": { perUnit: 0, perPass: 2000 },
+  // The feed's 5 s check of each kept queue view: its refs, worktrees and drafts stamps (≈12 a view).
+  "merge queue view check": { perUnit: 30, perPass: 10 },
+  // A queue view read (awaited Git), when a view's stamps moved.
+  "merge queue view read": { perUnit: 0, perPass: 2000 },
+  // The projects' 5-minute tick: each project's stamps (≈21 a project, awaited).
+  "project tick": { perUnit: 50, perPass: 20 },
+  // The setup chats' records, by their stamp.
+  "project setup chats read": { perUnit: 5, perPass: 0 },
+};
+
+/** feat/idle-git's file-system calls, kept and bounded: each measured pass within its bound (the watch not at all with
+    no client), and every sampled call in its files covered by the measured passes, within sampling's noise (half as
+    much again, and 4 samples), so a loop of its own in those files (say every tree stamped each second) fails. */
+function judgeGitWork(label: string, c: Record<string, number>, client: boolean): void {
+  const names = [...new Set(Object.keys(c).filter((k) => k.startsWith("work.")).map((k) => k.slice(5, k.lastIndexOf("."))))];
+  let measured = 0;
+  for (const name of names) {
+    const [passes, units, fs] = [c[`work.${name}.passes`] ?? 0, c[`work.${name}.units`] ?? 0, c[`work.${name}.fs`] ?? 0];
+    const bound = GIT_PASSES[name];
+    assert.ok(bound, `a measured pass with no bound (${label}): ${name}`);
+    if (bound.clientOnly && !client) assert.equal(passes, 0, `${name} runs only while a window listens (${label})`);
+    const most = bound.perUnit * units + bound.perPass * passes;
+    console.log(`[idle-zero] ${label}: ${name}: ${passes} passes over ${units}, ${fs} file-system calls (bound ${most})`);
+    assert.ok(fs <= most, `${name}'s file-system calls (${label}): ${fs} over ${units} in ${passes} passes, bound ${most}`);
+    measured += fs;
+  }
+  const sampled = Object.entries(c).filter(([k]) => k.startsWith("fs.sampledCallers.") && GIT_FILES.test(k)).reduce((n, [, v]) => n + v, 0);
+  const every = 64; // idle-readout.ts FS_SAMPLE
+  console.log(`[idle-zero] ${label}: feat/idle-git's files: ${sampled} sampled file-system calls (about ${sampled * every}), ${measured} measured`);
+  assert.ok(sampled * every <= 1.5 * measured + 4 * every, `file-system calls in feat/idle-git's files that no measured pass made (${label}): about ${sampled * every}, measured ${measured}`);
 }
 
 /** An idle period as the server scales it under SOVA_IDLE_TICK_SCALE (idle-readout.ts idlePeriod). */
@@ -190,9 +245,10 @@ const PROJECT_LIST_CALLERS: { name: string; match: RegExp; bound: (c: Record<str
   // The served pass (every 5 s, scaled): one read a pass.
   { name: "the served pass", match: /< server\/merge-queue\/served\.ts:\d+(?!.*wire\.ts)/, bound: () => firesIn(scaledPeriod(5_000)) },
   // The feed's 5 s live check (unscaled, session-feed-watch.ts LIVE_CHECK_MS): each served project's queue view.
-  { name: "the feed's queue-view check", match: /< server\/merge-queue\/wire\.ts:\d+ < server\/session-feed-watch\.ts:/, bound: () => firesIn(5_000) * fixture.repos.length },
+  { name: "the feed's queue-view check", match: /< server\/merge-queue\/served\.ts:\d+ < server\/merge-queue\/wire\.ts:/, bound: () => firesIn(5_000) * fixture.repos.length },
   // A list build's project rows: one read a build.
-  { name: "a list build", match: /< server\/project-sessions\.ts:/, bound: (c) => c["list.builds"] ?? 0 },
+  // (+1: a build that started before the window can read the list inside it.)
+  { name: "a list build", match: /< server\/project-sessions\.ts:/, bound: (c) => (c["list.builds"] ?? 0) + 1 },
   // The feed's comparison (the Overseer's holds and playbook reviews, deploy and release attention): one read each a comparison.
   { name: "the Overseer's holds", match: /< server\/project-holds\.ts:/, bound: (c) => (c["feed.diffs"] ?? 0) + 1 },
   { name: "the Overseer's playbook reviews", match: /< server\/projects\/playbook-review\.ts:/, bound: (c) => (c["feed.diffs"] ?? 0) + 1 },
@@ -264,7 +320,7 @@ describe("an idle server does no work", { skip: process.platform !== "linux" && 
   test("with no client, nothing moves that no known entry names", async () => {
     const w = await window();
     assert.equal(w.counters["timers.feed safety net"] ?? 0, 0, "no window, no safety check");
-    judge("no client", w);
+    judge("no client", w, false);
   });
 
   test("with one idle feed client, nothing moves that no known entry names", async () => {
@@ -277,7 +333,7 @@ describe("an idle server does no work", { skip: process.platform !== "linux" && 
       // The control for this window: the client's safety check ran (more than once a window at this scale), so the
       // window really had a client and outlasted a scaled minute.
       assert.ok((w.counters["timers.feed safety net"] ?? 0) >= 1, "the feed's safety check ran in the window");
-      judge("one feed client", w);
+      judge("one feed client", w, true);
     } finally {
       ws.close();
     }

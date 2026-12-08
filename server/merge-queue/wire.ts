@@ -26,6 +26,7 @@ import type { ProjectGlanceQueue } from "../../shared/projects";
 import type { SessionBranchQueue, SessionBranchRow, SessionWorktreeInfo } from "../../shared/protocol";
 import { BranchSummaries, branchBulletWriter, readBranchFacts } from "./branch-summaries";
 import { SummarySweep } from "./summary-sweep";
+import { fsWork } from "../idle-readout";
 import { projectKey } from "./store";
 import { sessionsChanged } from "../list-generation";
 import { LandingNotes, SERVED_FILE_NAME, ServedRule, servedKey, servedRule, setServedRule, type SetupOf, startServedWriter } from "./served";
@@ -256,8 +257,11 @@ function readView(d: QueueListDeps, key: string, seen: NonNullable<KeptView["see
   const flight = viewing.get(key);
   if (flight) return flight;
   const flips = flipsOf(key);
+  // The view's file-system calls, as an upper bound (it awaits Git).
+  const done = fsWork();
   const p = d
     .view(key)
+    .finally(() => done("merge queue view read", 1))
     .then((v) => {
       // The switch flipped while this read: its answer is the old one's (t16), and the next read asks again.
       if (flipsOf(key) !== flips) return latestViews.get(key);
@@ -320,6 +324,15 @@ export function noteQueueView(view: Pick<MergeQueueView, "root" | "at" | "projec
  * the last look), has its view read once; VIEW_BACKSTOP_MS bounds what no stamp sees. Returns how many views it started.
  */
 export function checkQueueViews(): number {
+  const done = fsWork();
+  try {
+    return checkViews();
+  } finally {
+    done("merge queue view check", latestViews.size);
+  }
+}
+
+function checkViews(): number {
   const d = listDeps;
   if (!d) return 0;
   let n = 0;

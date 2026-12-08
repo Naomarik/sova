@@ -1,6 +1,6 @@
 import type { MergeReady } from "../../shared/merge-queue";
 import { AUTO_RETRY_AFTER_MS, type BranchSummaries } from "./branch-summaries";
-import { idlePeriod, noteTimerWork } from "../idle-readout";
+import { fsWork, idlePeriod, noteTimerWork } from "../idle-readout";
 
 /**
  * The branch summaries' sweep: every branch on a served project's "Ready to land, not approved" list gets its bullets
@@ -110,7 +110,9 @@ export class SummarySweep {
       if (this.stopped) return;
       try {
         // Taken before anything is read: a move during the pass is passed again at the next look.
+        const looked = fsWork();
         const stamp = this.deps.stamp?.(root) ?? null;
+        looked("branch summary sweep look", 1);
         const retryDue = this.retryDue(root);
         let moved: boolean;
         let head: string | null = null;
@@ -131,7 +133,13 @@ export class SummarySweep {
         else this.heads.delete(root);
         this.lastPass.set(root, this.now());
         noteTimerWork("branch summary sweep pass");
-        await this.pass(root);
+        // A pass's file-system calls, as an upper bound (it awaits Git and the chats' states).
+        const passed = fsWork();
+        try {
+          await this.pass(root);
+        } finally {
+          passed("branch summary sweep pass", 1);
+        }
       } catch (err) {
         this.deps.log?.(`[summary-sweep] ${root}: ${err instanceof Error ? err.message : String(err)}`);
       }

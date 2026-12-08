@@ -304,6 +304,28 @@ export function noteCall<N extends string>(name: FixedName<N>): void {
   }
 }
 
+// ---- a pass's own file-system calls ------------------------------------------------------------------------------
+
+const work = new Map<string, { passes: number; units: number; fs: number }>();
+
+/** Start measuring one pass's file-system calls: exact for a synchronous pass while the counter is on (0 while it is
+    off); an asynchronous pass counts everything the process did meanwhile, an upper bound. Its end names the pass and
+    how many things it went over (trees, rows, roots), what a standing check bounds its calls by. */
+export function fsWork(): <N extends string>(name: FixedName<N>, units: number) => void {
+  const start = fsTotal;
+  return (name, units) => {
+    try {
+      const w = work.get(name) ?? { passes: 0, units: 0, fs: 0 };
+      w.passes++;
+      w.units += units;
+      w.fs += fsTotal - start;
+      work.set(name, w);
+    } catch {
+      // counting never breaks a call
+    }
+  };
+}
+
 /** The counters as plain objects, sorted by name. */
 export interface IdleCounters {
   spawns: { total: number; byProgram: Record<string, number>; byCommand: Record<string, number>; byCaller: Record<string, number> };
@@ -313,6 +335,8 @@ export interface IdleCounters {
   fs: { counting: boolean; total: number; byFunction: Record<string, number>; sampleEvery: number; sampledCallers: Record<string, number> };
   /** noteCall's names, and each with its caller chain. */
   calls: Record<string, number>;
+  /** fsWork's passes: how many, what they went over, and their file-system calls. */
+  work: Record<string, { passes: number; units: number; fs: number }>;
 }
 
 const sorted = <V>(m: Map<string, V>, copy: (v: V) => V = (v) => v): Record<string, V> =>
@@ -325,6 +349,7 @@ export function idleCounters(): IdleCounters {
     timers: sorted(timers),
     fs: { counting: fsInstalled, total: fsTotal, byFunction: sorted(fsCalls), sampleEvery: FS_SAMPLE, sampledCallers: sorted(fsCallers) },
     calls: sorted(calls),
+    work: sorted(work, (w) => ({ ...w })),
   };
 }
 

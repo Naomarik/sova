@@ -9,7 +9,7 @@ import type { ChecksOf } from "./contract";
 import { type Git, realGit, revParse } from "./guard";
 import { buildView } from "./view";
 import { gitRefsStamp } from "../worktrees";
-import { idlePeriod, noteCall, noteTimerWork } from "../idle-readout";
+import { fsWork, idlePeriod, noteCall, noteTimerWork } from "../idle-readout";
 
 /**
  * Which repos the merge queue serves (al_1): a repo whose main checkout is the root of a project on Sova's
@@ -369,25 +369,30 @@ export function startServedWriter(
       again = true;
       return running;
     }
+    // The pass's file-system calls, as an upper bound (it awaits a root's Git when its refs moved), over the roots it serves.
+    const done = fsWork();
+    let roots = 0;
     running = (async () => {
       try {
         servedWork.passes++;
         // Every pass, cheap or not: what its kept file calls (the org index's stamp in the Projects list) are bounded by.
         noteCall("merge queue served pass");
         const reads = servedWork.setupReads;
-        const roots = await rule.servedRoots();
-        const key = JSON.stringify([...roots].sort((a, b) => a.root.localeCompare(b.root) || a.target.localeCompare(b.target)));
+        const served = await rule.servedRoots();
+        roots = served.length;
+        const key = JSON.stringify([...served].sort((a, b) => a.root.localeCompare(b.root) || a.target.localeCompare(b.target)));
         // Written whether or not anyone listens (an optional call would skip its arguments).
-        const written = known?.roots === key && known.file === fileStamp() ? false : writeServedFile(file, roots);
+        const written = known?.roots === key && known.file === fileStamp() ? false : writeServedFile(file, served);
         if (written) servedWork.fileWrites++;
         known = { roots: key, file: fileStamp() };
         // The idle read-out counts a pass that did work: Git read for a moved root, or the file written.
         if (written || servedWork.setupReads !== reads) noteTimerWork("merge queue served pass");
-        opts.onRoots?.(roots, written);
+        opts.onRoots?.(served, written);
       } catch (err) {
         (opts.log ?? console.warn)(`[merge-queue] served roots: ${err instanceof Error ? err.message : err}`);
       }
     })().finally(() => {
+      done("merge queue served pass", roots);
       running = null;
       if (again) {
         again = false;

@@ -33,7 +33,7 @@ import { sessionRowChanged, sessionsChanged } from "./list-generation";
 import { opTrack } from "./stall-recorder";
 import { needsRestart } from "./restart-paths";
 import { isOldFile } from "./old-scans";
-import { idlePeriod, noteTimerWork } from "./idle-readout";
+import { fsWork, idlePeriod, noteTimerWork } from "./idle-readout";
 
 /**
  * Merge readiness (§chat.worktrees/readiness): for each worktree a session tracks and owns, whether
@@ -1807,10 +1807,14 @@ export function askTreesOf(s: Pick<SessionSummary, "id" | "path" | "readiness" |
   });
 }
 
+/** Trees whose Git inputs were stamped (the idle read-out's bound for the watch's file-system calls). */
+let watchTrees = 0;
+
 /** A session's own trees' Git inputs, or undefined when none can be read. */
 function watchStamp(facts: FileFacts, sessionId: string, together?: Map<string, unknown>): string | undefined {
   const trees = facts.trees.filter((t) => t.status !== "dropped" && t.session === sessionId);
   if (!trees.length || !deps.inputsStamp) return undefined;
+  watchTrees += trees.length;
   const parts = trees.map((t) => deps.inputsStamp!(t.path, t.baseBranch, together) ?? "unreadable");
   return parts.join("\n");
 }
@@ -1834,6 +1838,16 @@ function pushStampOf(s: SessionSummary, facts: FileFacts): string | null {
  * merged, and rows already being read are skipped. Returns how many rows it queued.
  */
 export function checkReadinessInputs(): number {
+  const done = fsWork();
+  const trees = watchTrees;
+  try {
+    return checkInputs();
+  } finally {
+    done("readiness watch", watchTrees - trees);
+  }
+}
+
+function checkInputs(): number {
   let n = 0;
   // One pass, one synchronous run: what its rows' trees share (a repository's refs, its queue's target) is read once.
   const together = new Map<string, unknown>();
@@ -1950,7 +1964,10 @@ function drain(): Promise<void> {
       queued.delete(path);
       active.set(path, input);
       try {
+        // Its file-system calls, as an upper bound (an awaited read: whatever ran meanwhile counts too).
+        const done = fsWork();
         await refresh(input).catch((err) => console.warn(`[readiness] ${path}: ${(err as Error).message}`));
+        done("readiness read", 1);
       } finally {
         if (active.get(path) === input) active.delete(path);
       }
@@ -1978,6 +1995,16 @@ function listingStats(): Map<string, unknown> {
  * its own. A file that never wrote a `worktrees` entry is searched again only when it changed.
  */
 export function readinessOverlay(s: SessionSummary): SessionReadiness | undefined {
+  const done = fsWork();
+  try {
+    return overlayOf(s);
+  } finally {
+    // What a listing's look at the row went over: the row, and each tree its answer holds.
+    done("readiness listing", 1 + (cache.get(s.path)?.value?.trees.length ?? 0));
+  }
+}
+
+function overlayOf(s: SessionSummary): SessionReadiness | undefined {
   // A session readiness doesn't cover still has its branches read (branchesOverlay), never its readiness.
   if (!branchesCovered(s)) return undefined;
   const shown = (v: SessionReadiness | undefined) => (excluded(s) ? undefined : v);

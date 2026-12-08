@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { test } from "node:test";
 
 const agentDir = mkdtempSync(join(tmpdir(), "sova-readiness-"));
@@ -20,7 +20,9 @@ const { MergeFollowUps } = await import("./merge-followup");
 // each reset keeps that.
 const servedReset = () => {
   r.resetReadiness();
-  r.configureReadiness({ served: async () => true });
+  // The fixtures' tree paths ("/wt/…") don't exist, so they read as gone folders: here a gone folder can't be pinned
+  // (the 20 s cadence), as the cadence tests below assume; the gone-folder test turns goneStamps on.
+  r.configureReadiness({ served: async () => true, goneStamps: false });
 };
 servedReset();
 
@@ -1089,21 +1091,50 @@ test("rereadTree (a Land refused for uncommitted files): every chat tracking tha
   } finally { await r.readinessIdle(); servedReset(); }
 });
 
-test("idle sessions with a gone folder: settled ones keep their answer, unmerged ones keep 20 seconds", async () => {
-  const path = sessionFile(chain([worktrees([tracked(), tracked({ path: "/wt/gone-one", branch: "feat/gone" })], "2026-09-29T15:36:00.000Z")]));
-  const row = summary(path);
-  for (const [gone, reread] of [["merged", false], ["unmerged", true]] as const) {
+test("idle sessions with a gone folder: no re-read by age; a ref move in the repository its answer looks in, or the removal ledger, re-reads; refs that can't be read keep 20 s", async () => {
+  const { ledgerFile } = await import("./removed-worktrees");
+  const root = realpathSync(mkdtempSync(join(agentDir, "gone-")));
+  const main = join(root, "repo");
+  mkdirSync(main);
+  git(main, "init", "-q", "-b", "master");
+  commit(main, "a.txt", "one");
+  const wt = join(root, "wt");
+  git(main, "worktree", "add", "-q", "-b", "feat/wt", wt);
+  mkdirSync(join(root, "plain")); // a sibling that isn't a checkout: stamped by being there
+  // A sibling whose refs can't be read without Git (its .git names nothing): the 20 s cadence.
+  const other = join(root, "elsewhere");
+  mkdirSync(join(other, "broken"), { recursive: true });
+  writeFileSync(join(other, "broken", ".git"), "gitdir: /nonexistent\n");
+  for (const [gonePath, pinned] of [[join(root, "gone-one"), true], [join(other, "gone-two"), false]] as const) {
+    const path = sessionFile(chain([worktrees([tracked({ path: wt }), tracked({ path: gonePath, branch: "feat/gone" })], "2026-09-29T15:36:00.000Z")]));
+    const row = summary(path);
     servedReset();
     let now = 0, reads = 0;
-    r.configureReadiness({ now: () => now, asksUser: () => undefined, treeStamp: (d) => (d === "/wt/gone-one" ? "gone" : "s1"), gone: async () => gone, insights: {
-      treeStatus: async (d) => { if (d === "/wt/gone-one") return null; reads++; return { ...readyStatus(), merged: "ancestor" as const, ahead: 0 }; },
+    r.configureReadiness({ now: () => now, asksUser: () => undefined, goneStamps: true, treeStamp: (d) => (d === gonePath ? "gone" : "s1"), gone: async () => "unmerged", insights: {
+      treeStatus: async (d) => { if (d === gonePath) return null; reads++; return { ...readyStatus(), path: d, merged: "no" as const, ahead: 1 }; },
     } });
+    const tick = async (ms: number) => { now += ms; r.readinessOverlay(row); await r.readinessIdle(); };
     try {
-      r.readinessOverlay(row); await r.readinessIdle();
-      now += r.READINESS_TTL_MS;
-      r.readinessOverlay(row); await r.readinessIdle();
-      assert.equal(reads, reread ? 2 : 1, gone);
-    } finally { await r.readinessIdle(); servedReset(); }
+      await tick(0);
+      const one = reads; // a read asks a tree's status for its readiness and its branches
+      if (!pinned) {
+        assert.ok(one > 0);
+        await tick(r.READINESS_TTL_MS);
+        assert.equal(reads, one * 2, "a folder its answer looks in has refs that can't be read: the 20 s cadence");
+        continue;
+      }
+      for (let i = 0; i < 10; i++) await tick(r.READINESS_TTL_MS);
+      assert.equal(reads, one, "pinned: no re-read by age");
+      git(main, "branch", "feat/gone"); // its branch appears where its answer looks
+      await tick(1);
+      assert.equal(reads, one * 2, "a ref move re-reads");
+      await tick(r.READINESS_TTL_MS);
+      assert.equal(reads, one * 2);
+      mkdirSync(dirname(ledgerFile()), { recursive: true });
+      writeFileSync(ledgerFile(), `{"v":1,"entries":[]}\n`);
+      await tick(1);
+      assert.equal(reads, one * 3, "the removal ledger moving re-reads");
+    } finally { await r.readinessIdle(); servedReset(); rmSync(ledgerFile(), { force: true }); }
   }
 });
 

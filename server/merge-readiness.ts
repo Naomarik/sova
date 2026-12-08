@@ -27,8 +27,8 @@ import { READINESS_MARKER } from "./session-scan";
 import { stateViewOf } from "./harness/pi/state";
 import { WORKTREES } from "./harness/state-kinds";
 import { settleDraftsSoon } from "./settle-drafts";
-import { DIRTY_TTL_MS, execGit, gitInputsStamp, gitRefsStamp, type GitRunner, linkedCheckoutOf, queueTargetOfTree, worktreeInsights, type WorktreeInsights } from "./worktrees";
-import { goneTreeState, type GoneState } from "./removed-worktrees";
+import { DIRTY_TTL_MS, execGit, gitInputsStamp, gitRefsStamp, type GitRunner, linkedCheckoutOf, queueTargetOfTree, repoRefsToken, worktreeInsights, type WorktreeInsights } from "./worktrees";
+import { besideGone, goneTreeState, ledgerFile, type GoneState } from "./removed-worktrees";
 import { sessionRowChanged, sessionsChanged } from "./list-generation";
 import { opTrack } from "./stall-recorder";
 import { needsRestart } from "./restart-paths";
@@ -655,6 +655,9 @@ export interface ReadinessDeps {
   /** What a tree's readiness rests on besides the session, read without Git (WorktreeInsights.quietStamp):
       "gone" for a missing folder, null when it can't be read. */
   treeStamp?: (dir: string, together?: Map<string, unknown>) => string | null;
+  /** A gone tree's stamp is read from the folders its answer looks in (goneStamp); absent or false: a gone tree can't be
+      pinned, and its session keeps the 20 s cadence. */
+  goneStamps?: boolean;
   /** A served tree's branch at `head` that changes the project's setup without a passing dry run of that commit: why it
       can't land yet (server/merge-queue/setup-branch.ts); null when it isn't a setup branch or its trial passed. */
   setupUntried?: (dir: string, head: string) => Promise<string | null>;
@@ -768,6 +771,7 @@ const defaultDeps = (): ReadinessDeps => ({
   asksUser: (id) => asksUserOf(id),
   gone: (t, dirs) => goneTreeState(t, dirs),
   treeStamp: (dir, together) => worktreeInsights.quietStamp(dir, together),
+  goneStamps: true,
   inputsStamp: gitInputsStamp,
   drafts: (dir) => draftsLeft(dir, ancestorVia(execGit), draftProofVia(execGit, queueTargetOfTree), queueTargetOfTree),
   approvedAt: (path, branch, head) => {
@@ -1567,10 +1571,43 @@ let draining: Promise<void> | null = null;
 /** How long a tree's dirty reading may stand in this refresh (§chat.worktrees/dirty-freshness):
     0 when the file or row moved or someone looked, 5 minutes for an idle session's merged, clean
     tree, else DIRTY_TTL_MS. */
-/** The trees' stamps, or undefined when one can't be read: that session keeps the 20 s cadence. */
+/** The trees' stamps, or undefined when one can't be read: that session keeps the 20 s cadence. A gone folder's stamp is
+    what its answer (goneTreeState) is read from: the folders it looks in (the session's other trees and the checkouts
+    beside it), whether each is there and its repository's refs, and the removal ledger. */
 function stampsOf(paths: readonly string[], together?: Map<string, unknown>): string | undefined {
-  const parts = paths.map((p) => deps.treeStamp?.(p, together) ?? null);
+  const parts = paths.map((p) => {
+    const st = deps.treeStamp?.(p, together) ?? null;
+    return st === "gone" ? goneStamp(p, paths.filter((x) => x !== p)) : st;
+  });
   return parts.some((p) => p === null) ? undefined : parts.join("\n");
+}
+
+/** What a gone tree's answer rests on, read without Git; null when a folder it looks in has refs that can't be read
+    that way (the 20 s cadence then). The folder coming back changes its own stamp. */
+function goneStamp(path: string, others: readonly string[]): string | null {
+  if (!deps.goneStamps) return null;
+  const parts = ["gone"];
+  try {
+    const st = statSync(ledgerFile(), { bigint: true });
+    parts.push(`${st.ino}:${st.size}:${st.mtimeNs}`);
+  } catch {
+    parts.push("absent");
+  }
+  for (const cwd of [...new Set([...others, ...besideGone(path)])]) {
+    if (!cwd || !existsSync(cwd)) {
+      parts.push(`${cwd}=absent`);
+      continue;
+    }
+    // Not a checkout: the read skips it (no base there) until a `.git` appears.
+    if (!existsSync(join(cwd, ".git"))) {
+      parts.push(`${cwd}=no-git`);
+      continue;
+    }
+    const refs = repoRefsToken(cwd);
+    if (refs === null) return null;
+    parts.push(`${cwd}=${refs}`);
+  }
+  return parts.join("\0");
 }
 
 /** Nothing running: its answer stands while the trees' stamps hold (§app/idle-git-cache), with no re-read by age.
@@ -1579,6 +1616,7 @@ function stampsOf(paths: readonly string[], together?: Map<string, unknown>): st
 function idleStamps(s: SessionSummary, value: SessionReadiness | undefined, stamps: string | undefined): string | undefined {
   if (!stamps || runningNow(s) || !value?.trees.length) return undefined;
   if (value.trees.every((t) => t.state === "merged")) return stamps;
+  // A gone folder whose answer can't be pinned (no goneStamp): the 20 s cadence.
   return stamps.split("\n").includes("gone") ? undefined : stamps;
 }
 

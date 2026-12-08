@@ -46,7 +46,7 @@ import { subagentProfilesInfo } from "./subagent-profiles";
 import { codingDefaultProfile, codingTakesOf, type CodingTakes } from "./coding-default-profile";
 import { joinedProfiles } from "./joined-profiles";
 import { baseAbilities } from "./gathering-abilities";
-import { gitRootOf, readWorktree, removalHold, withRemoveAnyway } from "./project-worktrees";
+import { gitRootOf, readWorktree, removalHold, withRemoveAnyway, worktreeRefsToken } from "./project-worktrees";
 import { removeAnywayOf } from "./worktree-leftovers";
 import { readCodingPass } from "./project-coding-read";
 import { hostOf, isOrgHostOpen, onOrgChange, onOrgHostOpened, setOrgClockForTest, type InvocationReport } from "./org-engine";
@@ -394,7 +394,8 @@ async function codingWorktrees(projectId: string, root: string, repo?: Awaited<R
     // A `later` build adopts the worktree its session made on this read too (one run in a terminal never tells Sova its turn ended).
     adopt: async (b) => (b.later && (await adoptWorktree(projectId, buildSid(projectId, b.sessionId), b.sessionId)) ? (readBuild(projectId, b.sessionId) ?? b) : b),
     locate: (r) => withWorktreePath(r, root, top),
-    read: (row) => worktreeReader(row.worktree, root),
+    // The ref stamp before the read: the session list's merged mark (build-merged.ts) takes this answer as of it.
+    read: async (row) => ({ token: worktreeRefsToken(row.worktree, root), ...(await worktreeReader(row.worktree, root)) }),
     finish: async (r, row, w): Promise<CodingWorktree> => {
       const common = await codingRow(r, titles);
       if (!row || !w) {
@@ -403,7 +404,7 @@ async function codingWorktrees(projectId: string, root: string, repo?: Awaited<R
       }
       const merged = w.branch && !w.error ? w.merged : w.merged || !!r.merged || !!r.branchDeleted;
       // The session list's Builds read the same answer (build-merged.ts): a fresh one is shared.
-      noteBuildMerged(r.sessionId, merged);
+      noteBuildMerged(r.sessionId, merged, Date.now(), w.token);
       // Git's facts reach the statechart (its tree and branch states) as the page reads them.
       await probeBuild(projectId, buildSid(projectId, r.sessionId), r, w).catch(() => {});
       return {

@@ -665,7 +665,7 @@ Areas the user chose not to make scriptable (`OPTED_OUT` in `server/commands-inv
 | `PUT /api/mesh/settings` | full |
 | `GET /api/monitor` | sessions |
 | `GET /api/monitor/history` | sessions |
-| `GET /api/monitor/idle` | full |
+| `GET /api/monitor/idle` | never |
 | `GET /api/orgs` | sessions |
 | `POST /api/orgs` | admin |
 | `DELETE /api/orgs/:id` | admin |

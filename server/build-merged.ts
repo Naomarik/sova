@@ -1,7 +1,7 @@
 import { buildSessionPath, withWorktreePath, type StatechartBuildRow } from "./build-loadout";
 import { sessionRowChanged } from "./list-generation";
 import { readWorktreeRefs, worktreeRefsToken, type WorktreeRecord } from "./project-worktrees";
-import { noteTimerWork } from "./idle-readout";
+import { idlePeriod, noteTimerWork } from "./idle-readout";
 
 /**
  * Whether a project's coding session (a build) is merged, for the session list's `org.finished`
@@ -17,7 +17,7 @@ import { noteTimerWork } from "./idle-readout";
  * What is seen: each call (a listing building the row) and each `sweepBuildRefs` (the list's own stat
  * sweep) compares the stamps; a move starts one refs-only read (no `git status`).
  */
-export const BUILD_TTL_MS = 30_000;
+export const BUILD_TTL_MS = idlePeriod(30_000);
 
 type Reading = { merged: boolean; branch: boolean; error?: string };
 type Located = StatechartBuildRow & { worktree: WorktreeRecord };

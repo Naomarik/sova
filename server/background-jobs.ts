@@ -23,6 +23,7 @@ import { cgroupProcs, JOBS_UNIT_PREFIX_ENV, realProc } from "./background-jobs-c
 import { stateHash } from "./project-services/store";
 import { stateRoot } from "./state-root";
 import { wakeDirFor, wakesOn } from "./wake-keeper";
+import { idlePeriod, noteTimerWork } from "./idle-readout";
 
 /**
  * Background jobs, the server's half (§app/background-jobs): the records a chat writes when it keeps a
@@ -149,6 +150,7 @@ export class JobKeeper {
   async tick(): Promise<void> {
     if (this.sweeping) return;
     this.sweeping = true;
+    noteTimerWork("jobs keeper");
     try {
       await this.sweep();
     } finally {
@@ -220,7 +222,7 @@ export function startJobKeeper(env: NodeJS.ProcessEnv = process.env): JobKeeper 
     log: (line) => console.log(`[background-jobs] ${line}`),
   });
   void keeper.tick();
-  keeper.start(n > 0 ? n : 5_000);
+  keeper.start(n > 0 ? n : idlePeriod(5_000));
   return keeper;
 }
 

@@ -11,6 +11,7 @@ import { createHash } from "node:crypto";
 import { closeSync, existsSync, fstatSync, fsyncSync, ftruncateSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, writeSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { Json, Step } from "../statecharts";
+import { noteRead } from "../idle-readout";
 
 export type RedactRule = "drop" | "contact" | "digest";
 
@@ -195,7 +196,9 @@ export function readRows(dirs: string[], filter: RowFilter = {}, problems: LogPr
     if (!existsSync(dir)) continue;
     for (const name of readdirSync(dir).filter((n) => n.endsWith(".jsonl")).sort()) {
       const file = join(dir, name);
-      const lines = readFileSync(file, "utf8").split("\n");
+      const text = readFileSync(file, "utf8");
+      noteRead("statecharts log rows", text.length);
+      const lines = text.split("\n");
       lines.forEach((line, i) => {
         if (!line.trim()) return;
         let row: LogRow;

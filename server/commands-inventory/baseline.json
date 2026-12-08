@@ -141,6 +141,7 @@
     "GET /api/models": {"need":"sessions","is":"command","ids":["models.list"]},
     "GET /api/monitor": {"need":"sessions","is":"opted-out"},
     "GET /api/monitor/history": {"need":"sessions","is":"opted-out"},
+    "GET /api/monitor/idle": {"need":"never","is":"opted-out"},
     "GET /api/orgs": {"need":"sessions","is":"opted-out"},
     "GET /api/orgs/:id": {"need":"sessions","is":"opted-out"},
     "GET /api/orgs/:id/changes": {"need":"sessions","is":"opted-out"},

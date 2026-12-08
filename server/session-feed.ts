@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto";
 import { archivedGlance, inOpenScope, rowEntry, rowsDigest } from "../src/lib/summary-diff";
 import { attentionChanged } from "./attention-memo";
 import { feedConnected, feedHeard, listGeneration, listInputsMoved } from "./list-generation";
+import { idlePeriod, noteTimerWork } from "./idle-readout";
 
 /**
  * The session feed: WS /ws/watch?feed=sessions (shared/protocol.ts SessionFeedMessage). The server
@@ -201,7 +202,7 @@ export interface SessionFeedOptions {
 }
 
 /** Once a minute: re-diffs are change-driven, this only catches what no source tells of. */
-export const SAFETY_NET_MS = 60_000;
+export const SAFETY_NET_MS = idlePeriod(60_000);
 
 export class SessionFeed {
   private readonly clients = new Set<Send>();
@@ -277,6 +278,7 @@ export class SessionFeed {
       if (!this.seeded) this.epochId = newEpoch();
       this.timer = setInterval(() => {
         this.checkDue = true;
+        noteTimerWork("feed safety net");
         // The safety net is for a change no source tells of: no list or row is kept past it.
         listInputsMoved();
         this.nudge(0);

@@ -8,6 +8,7 @@ import { TourShares } from "./shares";
 import { TourJobStore } from "./job";
 import { tourSessionDeletionStatus } from "./deleted";
 import { captureTourOwnerRoots, knownTourOwnerSessions, knownTourOwnerState, readKnownTourOwner, rememberTourOwner, scanTourOwnerFiles, tourOwnerHeader, tourOwnerIndexesKnown, type TourOwnerRoot } from "./ownership";
+import { idlePeriod, noteTimerWork } from "../idle-readout";
 
 export type TourOwnerState = "present" | "missing" | "unknown";
 export interface TourSweepResult { checked: number; removed: number; unknown: number; failed: number }
@@ -139,12 +140,13 @@ export function startTourSweep(options: TourSweepOptions = {}): TourSweepControl
   const run = (): Promise<TourSweepResult> => {
     if (inFlight) return inFlight;
     if (stopped) return Promise.resolve({ checked: 0, removed: 0, unknown: 0, failed: 0 });
+    noteTimerWork("tour owner sweep");
     const work = sweepMissingTourOwners(once).then(result => { if (!result.failed && !result.unknown) warned = false; return result; })
       .finally(() => { if (inFlight === work) inFlight = undefined; });
     inFlight = work; return work;
   };
   const schedule = options.schedule ?? ((tick: () => void, ms: number) => { const timer = setInterval(tick, ms); timer.unref(); return () => clearInterval(timer); });
-  const cancel = schedule(() => { if (!stopped) void run(); }, options.intervalMs ?? 60_000);
+  const cancel = schedule(() => { if (!stopped) void run(); }, options.intervalMs ?? idlePeriod(60_000));
   const first = run(); first.catch(() => {}); // Startup never fails on cleanup; the next tick retries.
   return { first, run, async stop() { stopped = true; cancel(); await inFlight?.catch(() => {}); } };
 }

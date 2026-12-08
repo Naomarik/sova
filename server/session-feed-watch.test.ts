@@ -156,6 +156,35 @@ describe("watchFeedInputs", () => {
     }
   });
 
+  test("with no window, a heartbeat that moves nothing asks for no active folders; a record that moves does", async () => {
+    const f = fixture();
+    let sig = "a";
+    let asked = 0;
+    let lives = 0;
+    const stop = watchFeedInputs(() => {}, {
+      sessionsDir: f.sessionsDir,
+      liveDir: f.liveDir,
+      roots: () => [],
+      liveSignature: () => sig,
+      live: () => void lives++,
+      periodicWhile: () => false,
+      scope: { hot: () => null, active: () => (asked++, new Set<string>()) },
+    });
+    try {
+      const a0 = asked;
+      for (let i = 0; i < 3; i++) {
+        writeFileSync(join(f.liveDir, "1.json"), `{"beat":${i}}`); // a heartbeat: the signature stands
+        await sleep(300);
+      }
+      assert.equal(asked, a0, "three heartbeats, no look at the active folders");
+      sig = "b"; // a chat opened or started: its record moved
+      writeFileSync(join(f.liveDir, "1.json"), "{}");
+      assert.ok(await until(() => lives === 1 && asked === a0 + 1), "a moved record: one look");
+    } finally {
+      stop();
+    }
+  });
+
   test("an in-process store write (the list generation) is a change; nothing after stop", async () => {
     const f = fixture();
     let n = 0;

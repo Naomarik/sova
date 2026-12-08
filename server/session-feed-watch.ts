@@ -208,12 +208,13 @@ export function watchFeedInputs(changed: () => void, opts: FeedWatchOptions = {}
 
   let lastLive: string | null = null;
   let liveTimer: ReturnType<typeof setTimeout> | null = null;
-  const checkLive = (): void => {
+  /** Whether the records' signature moved. */
+  const checkLive = (): boolean => {
     let sig: string;
     try {
       sig = signature();
     } catch {
-      return;
+      return false;
     }
     const moved = lastLive !== null && sig !== lastLive;
     lastLive = sig;
@@ -221,14 +222,16 @@ export function watchFeedInputs(changed: () => void, opts: FeedWatchOptions = {}
       opts.live?.();
       changed();
     }
+    return moved;
   };
   const liveSoon = (): void => {
     if (liveTimer || stopped) return;
     liveTimer = setTimeout(() => {
       liveTimer = null;
-      checkLive();
       // With no window the periodic check doesn't run: a chat opened or started in a folder not watched is watched now.
-      if (!periodicOn()) checkActive();
+      // Only when the records moved: a chat becomes active by writing its record or changing it (a heartbeat alone
+      // leaves the signature, and the active folders, as they were).
+      if (checkLive() && !periodicOn()) checkActive();
     }, 200);
     liveTimer.unref?.();
   };

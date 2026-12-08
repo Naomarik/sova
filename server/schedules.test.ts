@@ -484,3 +484,34 @@ test("the first sight of a schedule tells the Overseer once; an invalid one or a
   await h.keeper.decorate({ playbooks: [row("merge-round", "needs-approval")], project: { state: "ok" } }, ROOT);
   assert.deepEqual(briefs, ["The playbook Merge round in sova wants to run on a schedule (Every 30 min). It fires only once the user approves it in the Playbooks dialog or on your permits chip."]);
 });
+
+test("the store is read and parsed again only when its file changed; each caller gets its own copy", async () => {
+  const { mkdtempSync, writeFileSync, renameSync, rmSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const sched = await import("./schedules");
+  const dir = mkdtempSync(join(tmpdir(), "sched-memo-"));
+  const file = join(dir, "schedules.json");
+  const write = (seq: number) => {
+    writeFileSync(`${file}.tmp`, JSON.stringify({ version: 1, seq, schedules: [], logins: {} }));
+    renameSync(`${file}.tmp`, file);
+  };
+  try {
+    const r0 = sched.storeReads;
+    assert.equal(sched.readStore(file).seq, 0, "missing reads as empty");
+    assert.equal(sched.storeReads, r0, "a missing store is never read");
+    write(1);
+    await new Promise((r) => setTimeout(r, 80)); // past the settle window
+    const a = sched.readStore(file);
+    for (let i = 0; i < 5; i++) assert.equal(sched.readStore(file).seq, 1);
+    assert.equal(sched.storeReads, r0 + 1, "six ticks on an unchanged file read it once");
+    a.seq = 99;
+    assert.equal(sched.readStore(file).seq, 1, "a caller's change to its copy is never another's");
+    write(2);
+    assert.equal(sched.readStore(file).seq, 2, "a write is read at once");
+    rmSync(file);
+    assert.equal(sched.readStore(file).seq, 0, "and a removal");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

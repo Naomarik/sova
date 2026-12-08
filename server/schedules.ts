@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { permissionsOfProfile, pin2Source, type Automation } from "../shared/automations";
 import { deliveryInstruction, type BundleRef, type Load } from "../shared/playbook-delivery";
@@ -127,8 +127,35 @@ const EMPTY_STORE = JSON.stringify({ version: 1, seq: 0, schedules: [], logins: 
 /** A store that exists but can't be read as version 1: refused, never read as empty. */
 export class StoreRefused extends Error {}
 
-/** The store: missing is empty; unparseable or another version is refused (§chat.schedules/store). */
+/** The store's last read, by its file's stat: a tick that finds the file as it was reads and parses nothing. Every
+    write replaces the file (tmp + rename: a new inode); a read whose file changed within STORE_SETTLE_MS isn't kept,
+    since a second write in the same clock tick could leave its stat as it was. */
+const storeMemo = new Map<string, { stamp: string; store: ScheduleStore }>();
+const STORE_SETTLE_MS = 50;
+/** How many times the store was read and parsed (tests). */
+export let storeReads = 0;
+
+/** The store: missing is empty; unparseable or another version is refused (§chat.schedules/store). Each call gets its
+    own copy: callers change it in place. */
 export function readStore(file: string): ScheduleStore {
+  let st;
+  try {
+    st = statSync(file, { bigint: true });
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") return { version: 1, seq: 0, schedules: [], logins: {} };
+    st = null; // unreadable: the read below says why
+  }
+  const stamp = st ? `${st.ino}:${st.size}:${st.mtimeNs}:${st.ctimeNs}` : null;
+  const hit = stamp ? storeMemo.get(file) : undefined;
+  if (hit && hit.stamp === stamp) return structuredClone(hit.store);
+  storeMemo.delete(file);
+  const store = readStoreNow(file);
+  if (st && stamp && Date.now() - Number((st.mtimeNs > st.ctimeNs ? st.mtimeNs : st.ctimeNs) / 1_000_000n) >= STORE_SETTLE_MS) storeMemo.set(file, { stamp, store: structuredClone(store) });
+  return store;
+}
+
+function readStoreNow(file: string): ScheduleStore {
+  storeReads++;
   let text: string;
   try {
     text = readFileSync(file, "utf8");

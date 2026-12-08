@@ -133,6 +133,18 @@ describe("background jobs: followed by events", () => {
     r.keeper.stop();
   });
 
+  it("a job's end recorded by another writer while its cgroup is still watched leaves the count by its folder's watch, with no check", async () => {
+    const r = rig();
+    writeJob(r.dir, job({ cgroup: r.cgroup("o1") }));
+    await r.keeper.start();
+    const sweeps = r.keeper.stats.sweeps;
+    writeJob(r.dir, job({ cgroup: join(r.root, "cg", "o1"), ended: { at: Date.now(), how: "exited", card: "wake" } }));
+    await until(() => r.keeper.following().jobs === 0, "the ended record heard");
+    assert.equal(r.keeper.stats.sweeps, sweeps, "no check ran");
+    assert.deepEqual(r.changed, ["/s.jsonl"], "its row moves");
+    r.keeper.stop();
+  });
+
   it("a job whose end no event tells (no cgroup) is checked at the old tick; the check stops with its last such job", async () => {
     const r = rig();
     writeJob(r.dir, job({ cgroup: undefined }));

@@ -12,9 +12,24 @@
 //   noteTimerWork("jobs keeper");             // a periodic pass that did work this time (read, built, spawned)
 //   noteRead("tour owner headers", bytes);    // bytes a named reader read (or wrote) this time
 // Child processes need nothing: installSpawnCounter (server/index.ts) counts every one this process
-// starts, by program, git and systemctl subcommand, and the source line that started it.
+// starts, by program, git and systemctl subcommand, and the source lines that started it (up to three, innermost first).
+// Not counted: Bun's shell (`Bun.$`), which starts its programs without Bun.spawn. Nothing in server/ or pi-config/
+// uses it; a new use would go uncounted (the standing check still sees its processor time in /proc).
 import { dirname, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+
+/** Test knob for the standing idle check (server/idle-zero.integration.test.ts): SOVA_IDLE_TICK_SCALE (0.01–1)
+    shortens the idle timers' periods that pass through idlePeriod, so one short window sees each fire. Unset: 1. */
+const TICK_SCALE = (() => {
+  const n = Number(process.env.SOVA_IDLE_TICK_SCALE);
+  return Number.isFinite(n) && n > 0 && n < 1 ? Math.max(0.01, n) : 1;
+})();
+
+/** An idle timer's period: `ms` itself, or shortened under SOVA_IDLE_TICK_SCALE (a test server only), never below
+    1 s (nor above `ms`): the 5-minute periods come within one short window, the seconds ones don't spin. */
+export function idlePeriod(ms: number): number {
+  return TICK_SCALE === 1 ? ms : Math.max(Math.min(ms, 1000), Math.round(ms * TICK_SCALE));
+}
 
 /** A name written in the code: a string literal type, never a value computed at run time. */
 export type FixedName<N extends string> = string extends N ? never : N;
@@ -121,9 +136,11 @@ export function commandName(argv: readonly string[]): string {
   return program;
 }
 
-/** "server/worktrees.ts:74": the first frame of this checkout's own code that isn't this file, from a stack. */
-export function callerOf(stack: string | undefined, skip?: string): string {
+/** "server/worktrees.ts:74": the first frame of this checkout's own code that isn't this file (nor `skip`), from a
+    stack; with `depth` > 1 the next in-tree callers too, "a.ts:13 < b.ts:200" (a shared runner, then who ran it). */
+export function callerOf(stack: string | undefined, skip?: string, depth = 1): string {
   if (!stack) return "unknown";
+  const found: string[] = [];
   for (const line of stack.split("\n")) {
     const m = /(?:\(|at )((?:file:\/\/)?\/[^():]+):(\d+)(?::\d+)?\)?\s*$/.exec(line);
     if (!m) continue;
@@ -131,9 +148,10 @@ export function callerOf(stack: string | undefined, skip?: string): string {
     if (file === SELF || file === skip || !file.startsWith(ROOT + sep)) continue;
     const rel = file.slice(ROOT.length + 1);
     if (rel.includes("node_modules")) continue;
-    return `${rel}:${m[2]}`;
+    found.push(`${rel}:${m[2]}`);
+    if (found.length >= depth) break;
   }
-  return "other";
+  return found.length ? found.join(" < ") : "other";
 }
 
 /** The current stack, deep enough to pass node:child_process's own frames. Never throws. */
@@ -154,7 +172,7 @@ function countSpawn(argv: readonly string[]): void {
     spawnsTotal++;
     bump(programs, programName(String(argv[0] ?? "")));
     bump(commands, commandName(argv));
-    bump(callers, callerOf(stackHere()));
+    bump(callers, callerOf(stackHere(), undefined, 3));
   } catch {
     // counting never breaks a spawn
   }

@@ -20,7 +20,7 @@ import {
 } from "../pi-config/extensions/subagents/job-store.ts";
 import { publishWakes } from "../pi-config/extensions/subagents/wake-store.ts";
 import { cgroupProcs, JOBS_UNIT_PREFIX_ENV, realProc } from "./background-jobs-capture";
-import { noteRead, noteTimerWork } from "./idle-readout";
+import { idlePeriod, noteRead, noteTimerWork } from "./idle-readout";
 import { sessionRowChanged } from "./list-generation";
 import { canonicalPath } from "./paths";
 import { stateHash } from "./project-services/store";
@@ -202,7 +202,7 @@ export class JobKeeper {
   /** Each running job's cgroup watch (its end); a job with none is polled at the old tick. */
   private ends = new Map<string, Watching>();
   private limits = new Map<string, ReturnType<typeof setTimeout>>();
-  private safety: ReturnType<typeof setInterval> | null = null;
+  private safety: { timer: ReturnType<typeof setInterval>; ms: number } | null = null;
   private poll: { timer: ReturnType<typeof setInterval>; ms: number } | null = null;
   private soonTimer: ReturnType<typeof setTimeout> | null = null;
   private stopped = false;
@@ -246,7 +246,7 @@ export class JobKeeper {
 
   /** What the keeper follows now (tests, the read-out): jobs, watched and polled folders, and the checks' pace (0: none). */
   following(): { jobs: number; folders: number; polled: number; safetyMs: number; pollMs: number } {
-    return { jobs: this.running?.size ?? 0, folders: this.folders.size, polled: this.polledFolders.size + (this.topPolled ? 1 : 0), safetyMs: this.safety ? JOB_SAFETY_MS : 0, pollMs: this.poll?.ms ?? 0 };
+    return { jobs: this.running?.size ?? 0, folders: this.folders.size, polled: this.polledFolders.size + (this.topPolled ? 1 : 0), safetyMs: this.safety?.ms ?? 0, pollMs: this.poll?.ms ?? 0 };
   }
 
   /** The jobs not yet ended, as the keeper follows them. */
@@ -528,13 +528,16 @@ export class JobKeeper {
     if (!this.d.watch || this.stopped || !this.running) return;
     const jobs = this.running.size > 0;
     if (jobs && !this.safety) {
-      this.safety = setInterval(() => {
+      // The test servers' knob (SOVA_IDLE_TICK_SCALE) shortens it, so the standing idle test sees it.
+      const ms = idlePeriod(JOB_SAFETY_MS);
+      const timer = setInterval(() => {
         noteTimerWork("jobs keeper");
         void this.tick().catch((err) => this.report(err));
-      }, JOB_SAFETY_MS);
-      this.safety.unref?.();
+      }, ms);
+      timer.unref?.();
+      this.safety = { timer, ms };
     } else if (!jobs && this.safety) {
-      clearInterval(this.safety);
+      clearInterval(this.safety.timer);
       this.safety = null;
     }
     const ms = this.topPolled || this.polledFolders.size > 0 || this.unfollowed().size > 0 ? this.d.tickMs ?? 5_000 : 0;
@@ -623,7 +626,7 @@ export class JobKeeper {
     if (this.stopped) return;
     if (this.running?.size) this.saveLast(this.d.now());
     this.stopped = true;
-    if (this.safety) clearInterval(this.safety);
+    if (this.safety) clearInterval(this.safety.timer);
     if (this.poll) clearInterval(this.poll.timer);
     if (this.soonTimer) clearTimeout(this.soonTimer);
     this.safety = this.poll = this.soonTimer = null;
@@ -659,7 +662,7 @@ export function startJobKeeper(env: NodeJS.ProcessEnv = process.env, over: Parti
     log: (line) => console.log(`[background-jobs] ${line}`),
     watch: realWatch,
     changed: (path) => sessionRowChanged(canonicalPath(path)),
-    tickMs: n > 0 ? n : 5_000,
+    tickMs: n > 0 ? n : idlePeriod(5_000),
     ...over,
   });
   void keeper.start().catch((err) => console.log(`[background-jobs] start failed: ${err instanceof Error ? err.message : String(err)}`));

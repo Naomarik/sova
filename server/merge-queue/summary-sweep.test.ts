@@ -86,7 +86,7 @@ test("a busy chat's branch is skipped; a moved target or a poke passes again at 
   assert.equal(k.asks.length, 2, "a poke: a pass");
 });
 
-test("a project whose refs read without Git (idle CPU a8): a look with nothing moved reads no Git at all; a ref move, a poke or a retry falling due passes once", async () => {
+test("a project whose refs read without Git (idle CPU a8): a look with nothing moved reads no Git at all; a ref move or a poke passes once; a retry falling due is spent on the last pass's rows, with no pass", async () => {
   const k = kit("stamped", (c, n) => (n === 1 ? null : { bullets: [`Does ${c.slice(-1)}`], model: "prov/a" }));
   const rows = [row(1), row(2)];
   let stamp = "r1";
@@ -103,22 +103,22 @@ test("a project whose refs read without Git (idle CPU a8): a look with nothing m
   }
   assert.equal(heads, 0, "the target's head is never asked: the stamp says it");
   assert.equal(ready, 1, "nothing moved, no retry due yet: no pass, however long");
-  // The one automatic retry comes due: one pass spends it.
+  // The one automatic retry comes due: spent on the last pass's rows, with no pass (no branch read again).
   await sweep.tick();
   await idle(k.s, rows, "/p");
-  assert.equal(ready, 2, "the retry's pass");
-  for (const r of rows) assert.equal(k.s.summaryOf("/p", r.branch, r.commit)?.state, "ready");
+  assert.equal(ready, 1, "the retry reads no branch list");
+  for (const r of rows) assert.equal(k.s.summaryOf("/p", r.branch, r.commit)?.state, "ready", "the retry wrote them");
   k.tick(FULL_EVERY_MS * 3);
   await sweep.tick();
-  assert.equal(ready, 2, "retries spent, nothing moved: no pass");
+  assert.equal(ready, 1, "retries spent, nothing moved: no pass");
   stamp = "r2"; // a branch made, moved or deleted
   await sweep.tick();
-  assert.equal(ready, 3, "a ref move passes");
+  assert.equal(ready, 2, "a ref move passes");
   sweep.poke("/p");
   await sweep.tick();
-  assert.equal(ready, 4, "a poke passes");
+  assert.equal(ready, 3, "a poke passes");
   await sweep.tick();
-  assert.equal(ready, 4);
+  assert.equal(ready, 3);
   assert.equal(heads, 0);
 });
 

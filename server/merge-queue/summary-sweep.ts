@@ -6,9 +6,9 @@ import { idlePeriod, noteTimerWork } from "../idle-readout";
  * The branch summaries' sweep: every branch on a served project's "Ready to land, not approved" list gets its bullets
  * once its chat is idle (no chat, or an archived one, counts as idle), in the background, never from a page read. Its
  * first pass is the backfill of what is already on the list. A pass runs FIRST_MS after start, when a project's refs
- * move (a branch made, moved or deleted, its target included), when a branch's chat is read idle (`poke`), and when a
- * summary's one automatic retry comes due; each asks BranchSummaries (which writes one at a time) and spends that retry
- * of a summary the model service didn't answer. A look at a project whose refs read without Git (`stamp`) runs no Git
+ * move (a branch made, moved or deleted, its target included) and when a branch's chat is read idle (`poke`); each asks
+ * BranchSummaries (which writes one at a time) and spends the one automatic retry of a summary the model service didn't
+ * answer. A retry that falls due with nothing moved is spent on the last pass's rows, with no pass. A look at a project whose refs read without Git (`stamp`) runs no Git
  * while nothing moved (idle CPU a8); one that can't be stamped is looked at as before: its target's head every look, a
  * pass every FULL_EVERY_MS.
  */
@@ -97,7 +97,12 @@ export class SummarySweep {
           head = await this.deps.targetHead(root);
           moved = !this.heads.has(root) || this.heads.get(root) !== head || this.now() - (this.lastPass.get(root) ?? -Infinity) >= FULL_EVERY_MS;
         }
-        if (!moved && !retryDue && !this.poked.has(root)) continue;
+        if (!moved && !this.poked.has(root)) {
+          // Only a retry fell due, nothing moved: the rows the last pass asked for are the rows, so the retry is made
+          // without reading every branch again (no Git; the summary's own write reads its branch).
+          if (retryDue) this.retryAsked(root);
+          continue;
+        }
         this.poked.delete(root);
         this.stamps.set(root, stamp);
         if (stamp === null) this.heads.set(root, head);
@@ -125,6 +130,14 @@ export class SummarySweep {
       else if (r.result === "known" && this.deps.summaries.autoRetry(root, row.branch, row.commit, this.deps.retryAfterMs ?? AUTO_RETRY_AFTER_MS).result === "started") n++;
     }
     this.asked.set(root, asked);
+    return n;
+  }
+
+  /** Spend the due automatic retries of the rows the root's last pass asked for. How many it started. */
+  retryAsked(root: string): number {
+    let n = 0;
+    for (const r of this.asked.get(root) ?? []) if (this.deps.summaries.autoRetry(root, r.branch, r.commit, this.deps.retryAfterMs ?? AUTO_RETRY_AFTER_MS).result === "started") n++;
+    if (n) noteTimerWork("branch summary retry");
     return n;
   }
 

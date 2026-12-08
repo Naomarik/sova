@@ -1,7 +1,8 @@
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { dropWakeRecords, readWakeRecords, WAKE_DIR_NAME, type WakeRecord } from "../pi-config/extensions/subagents/wake-store.ts";
 import { agentRoot, stateRoot } from "./state-root";
+import { noteRead } from "./idle-readout";
 import { homeDirOf } from "./chat-homes/records";
 import { chatHome, listHomeIds } from "./chat-homes/root";
 
@@ -31,6 +32,36 @@ export const MAX_TRIES = 3;
 export const TRY_GAPS_MS = [60_000, 5 * 60_000];
 
 export const wakeDir = () => join(stateRoot(), WAKE_DIR_NAME);
+
+/** How young a folder's stamp is when it is not kept: a second write in the same clock tick could leave it as it is. */
+const WAKE_SETTLE_MS = 50;
+/** Each folder's records as last read, by the folder's stamp. */
+const wakeMemo = new Map<string, { stamp: string; records: WakeRecord[] }>();
+
+/**
+ * A wakes folder's records, read again only when the folder changed: a writer replaces a record by renaming a temp
+ * file over it and removes one outright (wake-store.ts publishWakes), and each moves the folder's stamp. A missing
+ * folder costs one stat. A folder changed within WAKE_SETTLE_MS is read and not kept.
+ */
+export function wakeRecordsOf(dir: string): WakeRecord[] {
+  let stamp: string;
+  let changedMs: number;
+  try {
+    const st = statSync(dir, { bigint: true });
+    stamp = `${st.ino}:${st.size}:${st.mtimeNs}:${st.ctimeNs}`;
+    changedMs = Number((st.mtimeNs > st.ctimeNs ? st.mtimeNs : st.ctimeNs) / 1_000_000n);
+  } catch {
+    wakeMemo.delete(dir);
+    return [];
+  }
+  const hit = wakeMemo.get(dir);
+  if (hit?.stamp === stamp) return hit.records;
+  const records = readWakeRecords(dir);
+  noteRead("wake records", records.reduce((n, r) => n + JSON.stringify(r).length, 0));
+  if (Date.now() - changedMs >= WAKE_SETTLE_MS) wakeMemo.set(dir, { stamp, records });
+  else wakeMemo.delete(dir);
+  return records;
+}
 /** Where one chat's wake records go: `<home>/wakes/` for a chat with a home (and each worker under it), else wakeDir(). */
 export const wakeDirFor = (sessionId: string): string => {
   const home = homeDirOf(sessionId);
@@ -146,7 +177,7 @@ export class WakeKeeper {
     const chats = new Map<string, WakeRecord[]>();
     this.dirOf.clear();
     for (const dir of this.d.dirs?.() ?? [this.d.dir])
-      for (const r of readWakeRecords(dir)) {
+      for (const r of wakeRecordsOf(dir)) {
         this.dirOf.set(r.sessionId, dir);
         const list = chats.get(r.sessionId);
         if (list) list.push(r);

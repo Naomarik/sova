@@ -5,7 +5,8 @@ import { tmpdir } from "node:os";
 import { test } from "node:test";
 import { publishWakes, readWakeRecords, wakesCancelledBefore } from "../pi-config/extensions/subagents/wake-store.ts";
 import { cancelChatWakes } from "./wake-keeper-live";
-import { CONFIRM_MS, LEAD_MS, TRY_GAPS_MS, WakeKeeper, type WakeKeeperDeps, type WakeWorker } from "./wake-keeper";
+import { CONFIRM_MS, LEAD_MS, TRY_GAPS_MS, WakeKeeper, wakeRecordsOf, type WakeKeeperDeps, type WakeWorker } from "./wake-keeper";
+import { idleCounters } from "./idle-readout";
 
 const PATH = "/sessions/chat.jsonl";
 
@@ -296,4 +297,33 @@ test("archiving cancels for good, its workers' nudges with it, ended workers inc
   assert.equal(wakesCancelledBefore(t.dir, "w1"), 777);
   assert.equal(wakesCancelledBefore(t.dir, "other"), 0);
   t.cleanup();
+});
+
+test("a wakes folder is read again only when it changed: a record published, replaced or removed; a missing one costs nothing to parse", async () => {
+  const root = mkdtempSync(join(tmpdir(), "sova-wake-memo-"));
+  try {
+    const dir = join(root, "wakes");
+    const reads = () => idleCounters().reads["wake records"]?.count ?? 0;
+    const settle = () => new Promise((r) => setTimeout(r, 80));
+    const r0 = reads();
+    assert.deepEqual(wakeRecordsOf(dir), [], "missing: none");
+    assert.equal(reads(), r0, "and nothing read");
+    const store = { dir, sessionId: "chat", path: PATH };
+    publishWakes(store, "nudges", [{ id: "a", at: 1 }], 0);
+    await settle();
+    assert.deepEqual(wakeRecordsOf(dir).map((r) => r.items.map((i) => i.id)), [["a"]]);
+    const r1 = reads();
+    for (let i = 0; i < 3; i++) assert.deepEqual(wakeRecordsOf(dir), readWakeRecords(dir), "unchanged: the same records");
+    assert.equal(reads(), r1, "an unchanged folder is not read again");
+    publishWakes(store, "nudges", [{ id: "b", at: 2 }], 0);
+    await settle();
+    assert.deepEqual(wakeRecordsOf(dir).map((r) => r.items.map((i) => i.id)), [["b"]], "a replaced record is read");
+    publishWakes(store, "nudges", [], 0);
+    await settle();
+    assert.deepEqual(wakeRecordsOf(dir), [], "a removed one is gone");
+    publishWakes(store, "nudges", [{ id: "c", at: 3 }], 0);
+    assert.deepEqual(wakeRecordsOf(dir).map((r) => r.items.map((i) => i.id)), [["c"]], "read at once after its write");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });

@@ -733,7 +733,12 @@ describe("what Accounts shows of a login's standing (§app.claude-logins/account
     await w.syncAll();
     assert.deepEqual({ device: holder(k, L3)!.device, free: holder(k, L3)!.free, standing: k.agent.doc().logins[L3]!.standing.value?.kind }, { device: "k", free: true, standing: "limit" });
     assert.equal(existsSync(stateFile(d)), false, "d recorded nothing: the limit was hit elsewhere");
+    assert.equal(holder(d, L1)?.device, "d");
     assert.deepEqual(d.agent.view().logins.find((l) => l.id === L1)!.standing, { state: "limited", until, window: "five_hour" });
+    // Its own sign-in mark comes first: signing in again is what it needs, whatever the account's limit.
+    writeState(d, { [L1]: { kind: "auth", at: clock.now, credentialsMtime: statSync(credsPath(d, L1)).mtimeMs } });
+    assert.deepEqual(d.agent.view().logins.find((l) => l.id === L1)!.standing, { state: "auth" });
+    rmSync(stateFile(d));
     clock.now = until + 1;
     assert.deepEqual(d.agent.view().logins.find((l) => l.id === L1)!.standing, { state: "ready" }, "until its reset");
   });

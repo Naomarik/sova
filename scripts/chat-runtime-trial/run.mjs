@@ -3759,7 +3759,7 @@ async function tw8() {
 
 
 // Background jobs (§app/background-jobs, the plan's a11): systemd only (a chat's unit and the jobs slice),
-// a short idle stop, the job keeper ticking each second.
+// a short idle stop, the job keeper polling what no watch follows each second.
 const JOB_KNOBS = { ...WAKE_KNOBS, SOVA_JOBS_TICK_MS: "1000" };
 const jobsRoot = () => join(agent, "sova", "background-jobs");
 const jobsOf = (path) => {

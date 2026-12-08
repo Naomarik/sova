@@ -44,7 +44,9 @@ Read on demand, when the step needs it:
 
 Sova starts you with a note the user never sees: this playbook's folder, the instruction to read this
 file (you are reading it from disk), then blocks you read before anything else:
-- `## This project`: its name, folder, target branch, and whether the queue serves it yet;
+- `## This project`: its name, id, folder, target branch, and whether the queue serves it yet;
+- `## Where you work` (a new run): your worktree and branch, and how you commit there; it adds to
+  "Where you work" below;
 - `## Current setup` (on a set-up project): the target's `merge`, `release` and `deploy` sections as
   they are, and the release playbook's steps;
 - `## Earlier setup chats`: the session files of this project's earlier setup chats, newest first:
@@ -65,8 +67,9 @@ You are one standing chat per project: the user comes back to you for every chan
 Fresh with a proposal still open, you start in the same worktree, and Sova's note has a
 `## Carrying on` block (the branch, the folder, the earlier chat's session file): read that chat and
 the branch's diff, say where it stands, and ask whether to carry it on or leave it. When Sova
-changes this playbook while you stand, it tells you so in another unseen note: read this file and
-the references again before your next change. Keep your memory
+changes this playbook while you stand, it says so at the start of your next turn ("From Sova (not
+the user's words; nothing to answer): The setup manual changed since you read it: …"): read this
+file, the references and the project's own setup notes again before your next change. Keep your memory
 for history (a check that was flaky, why a target has no rollback); read the repository, the queue,
 the releases and the deploys **fresh** each time you start a change.
 

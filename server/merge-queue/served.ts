@@ -7,7 +7,7 @@ import { isTestCheck } from "./checks";
 import type { ChecksOf } from "./contract";
 import { type Git, realGit, revParse } from "./guard";
 import { buildView } from "./view";
-import { noteTimerWork } from "../idle-readout";
+import { idlePeriod, noteTimerWork } from "../idle-readout";
 
 /**
  * Which repos the merge queue serves (al_1): a repo whose main checkout is the root of a project on Sova's
@@ -311,7 +311,7 @@ export function startServedWriter(
   const t = setInterval(() => {
     noteTimerWork("merge queue served pass");
     void pass();
-  }, opts.everyMs ?? 5000);
+  }, opts.everyMs ?? idlePeriod(5000));
   t.unref?.();
   return {
     first,

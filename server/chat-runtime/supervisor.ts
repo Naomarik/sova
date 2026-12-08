@@ -10,7 +10,7 @@ import { stateRoot } from "../state-root";
 import { GC_TIMER_OFF } from "./gc-timer";
 import { writeGitCleanupConfig } from "../../pi-config/extensions/sandbox/env.ts";
 import { gitCleanupConfigPath } from "../git-no-background";
-import { noteTimerWork } from "../idle-readout";
+import { idlePeriod, noteTimerWork } from "../idle-readout";
 import { UNIT_LOOK_DELAY_MS, type UnitWatch, type UnitWatchFactory } from "../project-services/unit-watch";
 
 /**
@@ -1242,7 +1242,7 @@ export class ChatSupervisor {
    * Run the watch until `unwatch`: on the chat units' events where they are armed (see SupervisorDeps.unitWatch),
    * else every `ms`.
    */
-  watch(ms = 2_000): void {
+  watch(ms = idlePeriod(2_000)): void {
     if (this.watching) return;
     this.watching = true;
     this.watchMs = ms;

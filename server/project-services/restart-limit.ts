@@ -3,6 +3,7 @@ import { join } from "node:path";
 import type { GiveUpRule, GiveUpView, RestartingView } from "../../shared/project-contract";
 import { HOUR_MS, HOURLY_LIMIT, RESTART_BURST, RESTART_SEC, STABLE_RUN_SEC, type RestartFacts } from "./drivers";
 import { servicesRoot } from "./store";
+import { idlePeriod } from "../idle-readout";
 
 /**
  * The restart limit, as Sova's server holds a systemd unit to it (§app.project-services/supervisor): 5 failures
@@ -17,7 +18,7 @@ import { servicesRoot } from "./store";
  */
 
 /** The watch's tick, and its tick while a unit fails or is in a try: each failure then seen on its own (RestartSec is 2 s). */
-export const LIMIT_TICK_MS = 10_000;
+export const LIMIT_TICK_MS = idlePeriod(10_000);
 export const LIMIT_BUSY_TICK_MS = 1_000;
 
 export interface LimitRecord {

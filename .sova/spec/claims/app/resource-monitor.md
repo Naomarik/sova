@@ -116,8 +116,8 @@ says that it isn't.
 - **A background job** (§app/background-jobs) has left its chat's unit, so it is measured with its
   job unit's whole cgroup and charged through the job's record (`descendant`) to the chat that left
   it, as that worker of its parent session when a worker did, whether or not that chat is running.
-  It is never counted as escaped or unattributed, and it falls under Tools and work. The list of
-  running jobs is re-read at most every 10 s; a job's processes, every tick.
+  It is never counted as escaped or unattributed, and it falls under Tools and work. Running jobs
+  are listed from what Sova follows (else re-read at most every 10 s); a job's processes, every tick.
 - **The merge queue's checks** (§app.load-priority/checks) run outside the server's unit while the
   agents' CPU ceiling is on, in `sova-checks.slice`. While the ceiling is on, on a server that can
   place them there, that slice's whole cgroup, the scopes under it included, is measured every

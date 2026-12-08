@@ -1951,6 +1951,10 @@ export function readinessOverlay(s: SessionSummary): SessionReadiness | undefine
   if (!branchesCovered(s)) return undefined;
   const shown = (v: SessionReadiness | undefined) => (excluded(s) ? undefined : v);
   const hit = cache.get(s.path);
+  // A file the list's own read of it (its stamp now) found no `worktrees` entry in, already read here as having none:
+  // nothing to read and nothing to stat (idle CPU a8: most rows of a big list never tracked a worktree).
+  const listed = readinessMarkers.lookup(s.path);
+  if (listed && !listed.found && hit?.scan && !hit.scan.found && listed.size === hit.scan.size && !active.has(s.path) && !queued.has(s.path)) return shown(hit.value);
   const input = fileInput(s);
   const flight = active.get(s.path);
   if (flight) {

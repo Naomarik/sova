@@ -1,7 +1,7 @@
 // Merge readiness with git faked; the case that runs a real merge driver is merge-readiness.integration.test.ts.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
@@ -1071,6 +1071,27 @@ test("an idle merge waiting for its push (§app/idle-git-cache): its remote-trac
       assert.equal(reads, 3, "a listing sees a move too");
     } finally { await r.readinessIdle(); servedReset(); }
   }
+});
+
+test("a row whose file the list found no worktrees entry in, and readiness read as having none, costs no stat (idle CPU a8)", async () => {
+  servedReset();
+  const path = sessionFile(chain([{ type: "message", message: { role: "user", content: "hi" }, timestamp: "2026-09-29T15:36:00.000Z" }]));
+  const row = summary(path);
+  const size = statSync(path).size;
+  const was = r.readinessMarkers.lookup;
+  try {
+    r.readinessOverlay(row); await r.readinessIdle();
+    assert.equal(r.readinessReading(path).known, true, "read once: no worktrees");
+    r.readinessMarkers.lookup = (p) => (p === path ? { size, mtimeMs: 0, found: false } : undefined);
+    // The file goes: a stat would see it and drop the reading. The list's read says nothing changed, so none is made.
+    rmSync(path);
+    r.readinessOverlay(row); await r.readinessIdle();
+    assert.equal(r.readinessReading(path).known, true, "no stat: the reading stands as the list's read says");
+    // The list's read moves (a new size): read as before.
+    r.readinessMarkers.lookup = (p) => (p === path ? { size: size + 1, mtimeMs: 0, found: false } : undefined);
+    r.readinessOverlay(row); await r.readinessIdle();
+    assert.equal(r.readinessReading(path).known, false, "the list moved: the file is read (gone now)");
+  } finally { r.readinessMarkers.lookup = was; await r.readinessIdle(); servedReset(); }
 });
 
 test("rereadTree (a Land refused for uncommitted files): every chat tracking that folder reads again, dirty state included; others don't", async () => {

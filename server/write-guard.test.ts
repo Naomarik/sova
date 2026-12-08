@@ -18,7 +18,7 @@ const liveDir = join(agentDir, "sessions", "live");
 mkdirSync(sessionsDir, { recursive: true });
 mkdirSync(liveDir, { recursive: true });
 
-const { ForeignWriteGuard, markOwned, markOwnedStat, recentForeignWriteAgeSec, setOwnedLockForTest } = await import("./write-guard");
+const { ForeignWriteGuard, markOwned, markOwnedStat, ownedWriteReading, recentForeignWriteAgeSec, setOwnedLockForTest } = await import("./write-guard");
 const { canonicalPath } = await import("./paths");
 const { acquireChat, BusyError } = await import("./chat-manager");
 
@@ -185,4 +185,13 @@ test("when the lock wait gives up, the unlocked write keeps the records made whi
     setOwnedLockForTest(null);
   }
   assert.equal(readOwned()[a]?.size, 100);
+});
+
+test("the refusal's log reading names the recorded stat and the file's stat now", () => {
+  const path = session();
+  markOwnedStat(path, { size: 7, mtimeMs: 70 });
+  const st = statSync(path);
+  const reading = ownedWriteReading(path);
+  assert.match(reading, /recorded \{"size":7,"mtimeMs":70,"at":\d+\}/);
+  assert.ok(reading.includes(`file now ${JSON.stringify({ size: st.size, mtimeMs: st.mtimeMs })}`), reading);
 });

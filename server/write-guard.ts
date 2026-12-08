@@ -149,6 +149,20 @@ export function recentForeignWriteAgeSec(path: string): number | null {
   return age < RECENT_WRITE_MS ? Math.max(0, Math.round(age / 1000)) : null;
 }
 
+/** For the server log beside a "recently modified" refusal: this server's record of the file and
+    the file's stat now (sizes and times only), so a wrong refusal can be told from a right one. */
+export function ownedWriteReading(path: string): string {
+  const own = loadOwned()[path];
+  let now: string;
+  try {
+    const st = statSync(path);
+    now = JSON.stringify({ size: st.size, mtimeMs: st.mtimeMs });
+  } catch (err) {
+    now = `unreadable (${(err as NodeJS.ErrnoException).code ?? "error"})`;
+  }
+  return `recorded ${own ? JSON.stringify(own) : "none"}; file now ${now}; checked at ${Date.now()}`;
+}
+
 /**
  * Detects writes to a session file that did not come from our runtime: every complete line
  * appended after `offset` must be an entry whose id our SessionManager already knows

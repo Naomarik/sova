@@ -46,6 +46,8 @@ function chatProcessRoots(agentDir: string, serverPid: number): string[] {
 
 const replies = async (call: ReturnType<typeof client>["call"], path: string) =>
   ((await call("GET", `/api/transcript?path=${encodeURIComponent(path)}`)).body.items as { kind: string }[]).filter((i) => i.kind === "assistant-text").length;
+/** The reply is in the transcript before its turn ends: the chat counts as working until then. */
+const turnEnded = async (call: ReturnType<typeof client>["call"], id: string) => (await call("GET", `/api/sessions/summary?id=${id}`)).body.busy === false;
 
 test("an idle open chat and a compressed chat move with the whole folder; afterwards everything is read and written there", { timeout: 240_000 }, async () => {
   // No override: the homes folder comes from the state root (the default, then its marker), as on a real computer.
@@ -56,9 +58,11 @@ test("an idle open chat and a compressed chat move with the whole folder; afterw
     const b = (await call("POST", "/api/sessions", { cwd: s.work })).body as { id: string; path: string };
     assert.equal((await call("POST", "/api/sessions/prompt", { path: b.path, text: "First." })).status < 300, true);
     await until("b's reply", async () => (await replies(call, b.path)) >= 1);
+    await until("b's turn ended", () => turnEnded(call, b.id));
     const a = (await call("POST", "/api/sessions", { cwd: s.work })).body as { id: string; path: string };
     assert.equal((await call("POST", "/api/sessions/prompt", { path: a.path, text: "Hello." })).status < 300, true);
     await until("a's reply", async () => (await replies(call, a.path)) >= 1);
+    await until("a's turn ended", () => turnEnded(call, a.id));
     const before = (await call("GET", "/api/chats-folder")).body;
     const from = before.path as string;
     assert.equal(before.source, "marker", "the first home wrote the marker");

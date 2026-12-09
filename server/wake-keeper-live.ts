@@ -2,10 +2,20 @@ import { join } from "node:path";
 import { dropWakeRecords, cancelWakesBefore } from "../pi-config/extensions/subagents/wake-store.ts";
 import { acquireChatHandle, chatHandle, chatsReady, onChatEvent } from "./chat-handle";
 import { chatHome, homeOfSessionFile, listHomeIds } from "./chat-homes/root";
-import { reopenWorkerChat, wakeOwnerOf, workerChatsOf } from "./chat-host";
+import { processChats, reopenWorkerChat, wakeOwnerOf, workerChatsOf } from "./chat-host";
 import { moveHold } from "./chat-homes/move-root";
 import { getSessionSummary } from "./sessions-index";
-import { LEAD_MS, onChatEndedUntold, onWakesWritten, TICK_MS, wakeDir, wakeDirFor, WakeHomes, WakeKeeper, wakesOn, type WakeWorker } from "./wake-keeper";
+import { homeWakesDir, LEAD_MS, onChatEndedUntold, onWakesWritten, TICK_MS, wakeDir, wakeDirFor, WakeHomes, WakeKeeper, wakesOn, type WakeWorker } from "./wake-keeper";
+
+/** The wakes folders of every chat and worker with a process now (WakeHomes busy): its file's home, else its id's. */
+function busyWakeDirs(): Set<string> {
+  const out = new Set<string>();
+  for (const c of processChats()) {
+    const home = homeOfSessionFile(c.path);
+    out.add(home ? homeWakesDir(home) : wakeDirFor(c.id));
+  }
+  return out;
+}
 
 const RESUME_WAIT_MS = 20_000;
 const num = (v: string | undefined, fallback: number) => (Number(v) > 0 ? Number(v) : fallback);
@@ -31,7 +41,8 @@ export function startWakeKeeper(env: NodeJS.ProcessEnv = process.env): WakeKeepe
   const dir = wakeDir();
   // Only the homes known to hold wakes are swept each tick (WakeHomes); a chat's start, settled run, close or death
   // tells of its home, and so does every wake record it writes or removes (its host's "wakes" event, wake-store.ts).
-  const homes = new WakeHomes({ stateDir: wakeDir, homes: () => listHomeIds().map(chatHome), homeOf: homeOfSessionFile });
+  // A home's folder found empty while none of its chats runs is skipped until one tells of it or runs again.
+  const homes = new WakeHomes({ stateDir: wakeDir, homes: () => listHomeIds().map(chatHome), homeOf: homeOfSessionFile, busy: busyWakeDirs });
   onChatEvent((e) => {
     if (e.type === "started" || e.type === "settled" || e.type === "closed" || e.type === "wakes") homes.note(e.chatId);
   });
@@ -41,6 +52,7 @@ export function startWakeKeeper(env: NodeJS.ProcessEnv = process.env): WakeKeepe
   const keeper = new WakeKeeper({
     dir,
     dirs: () => homes.dirs(),
+    swept: (d, n) => homes.swept(d, n),
     triesFile: join(dir, "keeper", "tries.json"),
     now: Date.now,
     summary: async (path) => {

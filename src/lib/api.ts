@@ -1045,8 +1045,8 @@ function noteAttachmentsHost(path: string, items: TranscriptItem[]): TranscriptI
 
 /** The whole branch with each row light (`view=light`): what the session pane reads of every row,
     without the replies' text, tools' output and image bytes that only the thread draws. */
-export const fetchTranscriptLight = (path: string) =>
-  request<{ items: TranscriptItem[] }>(`/api/transcript?path=${encodeURIComponent(path)}&view=light&${WIRE}`).then((r) => noteAttachmentsHost(path, r.items));
+export const fetchTranscriptLight = (path: string, signal?: AbortSignal) =>
+  request<{ items: TranscriptItem[] }>(`/api/transcript?path=${encodeURIComponent(path)}&view=light&${WIRE}`, { signal }).then((r) => noteAttachmentsHost(path, r.items));
 
 /** The transcript plus its context-window fill (null when unknown or stale). */
 export const fetchTranscriptWithContext = (path: string) =>
@@ -1199,8 +1199,8 @@ export const fetchExtensions = () => request<ExtensionInfo[]>("/api/extensions")
 /** Every /explain artifact in the store, newest first (they're kept forever). */
 export const fetchExplanations = () => request<ExplanationInfo[]>("/api/explanations");
 
-export const fetchSessionInsight = (path: string) =>
-  request<SessionInsight>(`/api/insights/session?path=${encodeURIComponent(path)}`);
+export const fetchSessionInsight = (path: string, signal?: AbortSignal) =>
+  request<SessionInsight>(`/api/insights/session?path=${encodeURIComponent(path)}`, { signal });
 
 /** The workers the session's live record doesn't list, read from its file on request. */
 export const fetchHiddenWorkers = (path: string) =>

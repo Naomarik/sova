@@ -39,6 +39,8 @@ helps:
 - it judges conflicts (§app.merge-queue/conflicts), in a scratch copy Sova makes for it and removes
   (§app.merge-queue/resolve-copy);
 - it explains failures, in the entry's note;
+- it checks each fix the branch's chat makes, and may put a branch whose chat found nothing to fix
+  back in line as it is (§app.merge-queue/back-in-line);
 - it hands a blocking review's report on to the branch's chat, which Sova keeps whole, one record
   per review, and sends in the reviewer's own words (§app.merge-queue/review-report,
   §app.merge-queue/send-back).
@@ -367,7 +369,10 @@ merge thread confirms each changes only what was asked; nothing else.
 - **Drafts edited after approval** (the branch's own drafts no longer match the pinned hash; an edit
   to any other draft in its worktree doesn't count): when the chat only made them fit, answering
   Fixed to the queue's request, and the merge thread confirms it, Sova re-pins the approval's drafts
-  as they are now and the entry goes on, with no new Land. A new or changed promise, an edit the
+  as they are now and the entry goes on, with no new Land. Drafts that changed together with a fix,
+  between the request and the chat's Fixed answer, go to the merge thread with that fix and are
+  judged as only made fit, whether or not the answer named them (§app.merge-queue/standing-approval).
+  Only drafts changed after that answer, a new or changed promise, an edit the
   user made, or any drafts change not answered Fixed to a request of the queue's, stops the entry
   before its run starts, or voids a run already started, and waits for the user's decision as
   "Drafts changed since you approved" (§chat.merge-queue/decision), with Land (the drafts as they
@@ -412,7 +417,13 @@ diff from the approved commit; one that does decide something of theirs waits fo
 - when a fix sits on top of such work (commits of the branch's own, not on the target, authored
   before the request, by author date so a rebase keeps them, counted from the newest commit the Land
   already covers: the approved commit or an earlier fix the thread checked; merging the target in
-  isn't such work), the card asks the user once (§chat.merge-queue/decision): **Land** takes the
+  isn't such work, and neither is a commit the queue itself asked for: a request that follows up an
+  earlier one of the same Land (a blocked return, a decision's held note, the thread's other
+  approach after a Can't) counts from the request that started that work, back to the first one
+  whose fix hasn't already gone back in line, never from before the newest covered fix was checked;
+  a checked fix offered again for a follow-up covers its own commit. So a commit made for that work
+  and answered again for its follow-up never reads as "a commit the merge queue didn't ask for";
+  work the user asked for before it still does), the card asks the user once (§chat.merge-queue/decision): **Land** takes the
   branch at the fix's commit, that work included; **Remove from Queue** ends it;
 - a fix that rewrote the branch's history (a rebase or an amend, so the approved commit isn't under
   it) is never carried, with or without other work on it: the card asks the user once, "The fix
@@ -433,26 +444,19 @@ diff from the approved commit; one that does decide something of theirs waits fo
 
 **Drafts-only fixes make no commit.** When the chat only changes spec drafts to make them fit, its
 answer says so (§chat.merge-queue/answers), and once the merge thread confirms them, Sova re-pins
-the approval's drafts to exactly the drafts the thread checked. Drafts edited after the answer wait
+the approval's drafts to exactly the drafts the thread checked. **Drafts that change with a fix go
+with it.** Drafts the chat changed between the request and its Fixed answer belong to that fix, also
+when the answer names only a commit: Sova records the fix as a commit and drafts, with the drafts'
+hash at the answer, and the merge thread judges them with the commit as only made fit; once it
+confirms them they are re-pinned the same way, and never read as "Spec drafts changed after its
+chat answered Fixed". Only drafts edited after the answer wait
 for the user as Drafts changed (Land takes them as they are now, or Remove from Queue). A new or
 changed promise, or an edit the user made, is never a fix: it waits for the user
 (§app.merge-queue/after-approval, "Drafts edited after approval").
 
-**Back in line by itself.** Once a checked fix arrives, Sova re-reads the branch before it puts the
-entry back: its newest commit must be free of the things Land refuses (uncommitted files, a
-temporary commit subject, nothing to land) and of what Ready to land checks itself that the queue
-can't settle (drafts that don't fit, and the chat's own failing check run only where the project's
-merge checks include no test check; §chat.worktrees/ready-to-land). Where they include one, the
-queue never waits on what Sova reads from the chat's own check runs: its own checks judge the fix in
-its run. A conflict with the target never holds a fix out of line: its run's
-conflict path takes it (§app.merge-queue/conflicts). When it is, the entry goes back in line at that
-commit, keeping its options (without review, without its specs) and its tries
-(§app.merge-queue/tries), and runs every check from the start. When it isn't, it stays with the chat
-and the chat is told what still blocks it. A fix that arrives while the entry's run is checking
-waits until that run ends: the run is never voided for it, and if the run lands, the fix is later
-work, landed only by Land Again; if the run ends any other way, the merge thread checks the fix
-next. A fix that arrives while the entry waits in line takes it out of the line until the fix is
-checked.
+**Back in line by itself.** A checked fix goes back in line by itself, at the newest commit the
+Land covers, and a chat that finds nothing to fix can have the branch checked again as it is
+(§app.merge-queue/back-in-line).
 
 **The Landed card says what it took.** When a branch lands, its Landed card and row list the checked
 fix commits that landed after the user's Land (never a rewritten one) (§chat.merge-queue/chat-card),
@@ -461,6 +465,45 @@ so the user sees everything that went in on their one Land.
 **Never started by a chat.** The merge thread and the branch's chat can fix, answer and raise
 questions; neither can approve, re-approve, start or move on a landing the user didn't approve. A
 standing approval the user ended is never revived by a fix.
+
+## §app.merge-queue/back-in-line — Back in line at the newest checked commit, and nothing to fix
+
+**Back in line by itself.** Once a checked fix arrives, Sova re-reads the branch before it puts the
+entry back: its newest commit must be free of the things Land refuses (uncommitted files, a
+temporary commit subject, nothing to land) and of what Ready to land checks itself that the queue
+can't settle (drafts that don't fit, and the chat's own failing check run only where the project's
+merge checks include no test check; §chat.worktrees/ready-to-land). Where they include one, the
+queue never waits on what Sova reads from the chat's own check runs: its own checks judge the fix in
+its run. A conflict with the target never holds a fix out of line: its run's
+conflict path takes it (§app.merge-queue/conflicts). When it is, the entry goes back in line at the
+**newest commit its Land covers**: the newest fix commit the thread checked, else the approved
+commit; a drafts-only fix keeps the newest checked commit, never the commit of the first Land. Sova
+works that commit out once, from the entry's checked fixes, and the same commit serves every place
+that records a fix, puts the entry back in line or waits for a fix. When a checked fix was held out
+of line (an uncommitted file, drafts that don't fit) and what held it later clears by itself, with
+no new answer, Sova puts the entry back in line by itself at that checked fix, never leaving it
+"waiting for a fix"; a chat that answers Fixed with nothing new over it is taken, never told
+"nothing changed", and puts it back at once. The drafts that go back in line with it are those of
+the newest checked fix that changed them since the approval's drafts were last re-pinned. Back in line, it keeps its options (without review, without its specs) and its tries
+(§app.merge-queue/tries), and runs every check from the start. When it isn't, it stays with the chat
+and the chat is told what still blocks it. A fix that arrives while the entry's run is checking
+waits until that run ends: the run is never voided for it, and if the run lands, the fix is later
+work, landed only by Land Again; if the run ends any other way, the merge thread checks the fix
+next. A fix that arrives while the entry waits in line takes it out of the line until the fix is
+checked.
+
+**Nothing to fix.** When the branch's chat answers a request that nothing on the branch needs
+fixing (a flaky test, a failure the target has too), it answers Can't with why
+(§chat.merge-queue/answers), and the merge thread judges it. When the thread agrees, it puts the
+entry back in line as it is, at the newest commit its Land covers, to run every check from the
+start; the user's **Check Again** does the same (§app.merge-queue/needs-user). Either puts it at the
+front of the line, as Try Again does; its run counts as one of the entry's tries if it fails, and
+the same failure twice still stops it (§app.merge-queue/tries), so a
+wrong call costs at most one more run. When that commit is a checked fix that was held out of line,
+it goes back only once nothing holds it (the same holds as above: a temporary commit subject, drafts
+that don't fit, a failed dry run, nothing to land, uncommitted files), and is then listed with the
+Land's fixes; still held, it waits as "Approved · waiting for a fix" with that reason, its chat is
+told what holds it, and Check Again is no longer offered.
 
 ## §app.merge-queue/send-back — The queue sends a branch back by itself
 
@@ -520,7 +563,9 @@ that was already there when the user pressed Land (once).
 - **The same failure twice** stops early: when a run fails the same way as the run before it (the
   same check and the same failing tests or files, or the same conflicting files, or the same review
   findings), the queue stops at that run, whatever tries are left. The merge thread's try-again or
-  retry over a failure already counted uses no second try. Known limit: when the first run after the
+  retry over a failure already counted uses no second try. A run the merge thread or the user's Check
+  Again started after a chat answered that nothing needs fixing (§app.merge-queue/standing-approval)
+  counts one try when it fails, and failing the same way again stops it here. Known limit: when the first run after the
   Land is voided, a conflict that was already there at the Land uses a try on the rerun.
 - **Out of tries**, the entry waits for the user: its card moves down as **Out of tries** with the
   reason ("Tried 3 times: Unit tests failed each time", "Failed the same way twice: …"), **Land**
@@ -552,10 +597,26 @@ raise it, by answering a request "Needs you" (§chat.merge-queue/answers). Neith
 other's raise: once either raises it, it waits for the user.
 
 **"Can't".** A chat that answers "Can't: <why>" goes to the merge thread first, which may try one
-other approach (a request to the chat with a different way, or a resolution of its own). When that
+other approach (a request to the chat with a different way, or a resolution of its own), or, when
+the chat says nothing on the branch needs fixing (a flaky test, a failure the target has too) and
+the thread agrees, put the entry back in line as it is, at the newest commit its Land covers
+(§app.merge-queue/standing-approval, "Nothing to fix"). When that
 too comes back "Can't", or the thread has no other approach, or it hasn't ruled within 5 minutes (a
 wait a restart doesn't cut short), it is raised to the user as "can't be settled without you". A
 second "Can't" after the other approach goes straight to the user.
+
+**Check Again.** On an entry whose Land stands while its chat's Can't waits for the merge thread,
+or that waits for the user as "can't be settled without you", the user has **Check Again**: it
+puts the entry back in line as it is, at the front, at the newest commit its Land covers (a checked
+fix there is listed with the Land's fixes), to run every check from the start, the run counting one
+try if it fails (over a checked fix that was held, only once nothing holds it,
+§app.merge-queue/back-in-line); the same failure twice still stops it (§app.merge-queue/tries). It
+shows on the branch's queue card (§chat.merge-queue/card-states), on its row in the Merge Queue
+tab (§app.merge-queue/view), and, for the decision, on the run page and in the landing bar with its
+one confirm, "Check {branch} again at {sha}?" (§app.merge-queue/landing-bar-detail); nothing new
+goes to the chat, and the queue records who checked it again and why (§app.merge-queue/activity), is a catalogue command over the merge verbs
+(§app.project-services/merge-verbs), and counts only as the user's own click in Sova's page
+(§app.access/your-click): never a chat's, the merge thread's or a script's.
 
 **A check that also fails on the target.** When whose failure it is can't be told because the check
 also fails on the target alone (§app.merge-queue/blame), the merge thread rules first, within the
@@ -647,8 +708,8 @@ own folder, so a failure at any step, the first included, has its log.
    commit as it is. A draft of the branch's own that doesn't fit sends the entry back to its chat by itself
    (§app.merge-queue/send-back): a request saying what doesn't fit and that fixing it in the drafts
    needs no commit. Once the chat answers Fixed with drafts only and the merge thread confirms they
-   only fit now, Sova re-pins the approval's drafts and puts the entry back in line at the same
-   commit, with no new Land (§app.merge-queue/standing-approval). What it made official (the spec
+   only fit now, Sova re-pins the approval's drafts and puts the entry back in line at the newest
+   commit its Land covers (the newest checked fix, never the first Land's commit), with no new Land (§app.merge-queue/standing-approval). What it made official (the spec
    commit, each draft's hash and the spec tool's promotion entries) is kept with the run, for the
    landing to mark the branch's drafts with (§app.merge-queue/land, §app.merge-queue/publish);
    nothing reaches the branch's folder here. The step is skipped, with its reason, for a project
@@ -761,6 +822,8 @@ event, with when it happened and why:
 - paused and resumed, by whom and why;
 - a leftover git lock cleared in the merge copy, with its file and how old it was
   (§app.merge-queue/leftover-lock);
+- checked again after a chat found nothing to fix, by the user's Check Again or the merge thread,
+  with why and the try its run counts (§app.merge-queue/back-in-line);
 - landed; pushed, or not pushed and why.
 
 Each event of a run names the step of the run's plan it belongs to (§app.merge-queue/plan). Events
@@ -1702,7 +1765,14 @@ Anything outside that counts as behaviour that differs.
 
 **The chat fixes it.** A conflict the thread can't resolve safely but that needs no decision of the
 user's goes back to the branch's chat by itself (§app.merge-queue/send-back), with the conflicting
-files and the thread's diagnosis, as they are on the newest target. The user's Land stands, and the
+files and the thread's diagnosis, as they are on the newest target. **One request, one answer.** The
+request that asks the chat to merge the target in (the thread's ruling that the chat fixes it, and a
+Behaviour differs decision's held note alike) also asks it, in the same request and whenever the
+Land carries the branch's drafts (not one without its specs), to bring its spec
+drafts up to date with the target's spec so they fit, which needs no commit
+(§chat.worktrees/landing-specs), and one Fixed answer, a commit and drafts, covers both, the merge
+thread judging those drafts as only made fit: the drafts that don't fit after the merge never come back as a
+second round. The user's Land stands, and the
 chat's checked fix goes back in line by itself (§app.merge-queue/standing-approval).
 
 **The two sides want different behaviour.** The entry waits for the user as **Behaviour differs**,
@@ -1720,7 +1790,9 @@ one: its contents, each conflicted file's whole merged text, which Sova commits 
 contents (refused with them), so a question the thread raises has no Accept. A no-behaviour-change
 resolution that fails the mechanical check counts as behaviour that differs: it waits for the user
 as Behaviour differs, raised by the queue, with Accept on that resolution, and the thread may still
-bring a resolution that passes.
+bring a resolution that passes or rule again: a new ruling of the thread's replaces that decision
+the queue raised (a needs-user raises its own question), so the chat's fix it asks for is checked
+as any other.
 
 **A safe resolution that then fails a check** is never the branch's: the branch is not blamed and
 nothing goes to its chat. The conflict is held again, in a fresh scratch copy, and the thread is
@@ -2129,7 +2201,8 @@ The tabs' rows:
     thread's question and proposal, Accept when it proposed a resolution, and **Answer in Chat**;
   - **Needs you · {branch}**, a question the merge thread or the chat raised, with its choices
     ("Choices: a · b"), "The merge queue's note to the chat isn't sent yet: it goes with your
-    answer." and **Answer in Chat** ("can't be settled without you" when it came from a chat's "Can't");
+    answer." and **Answer in Chat** ("can't be settled without you" when it came from a chat's "Can't",
+    with **Check Again** beside it, §app.merge-queue/needs-user);
   - **Can't tell whose failure · waiting for you**, with the check that failed on both sides, its
     log, Land Anyway, Try Again and Fix in New Chat (§app.merge-queue/blame, §app.merge-queue/fix); a
     dry run that can't tell waits here the same way, and so does a Land's dry run that fails on
@@ -2162,7 +2235,8 @@ The tabs' rows:
   (§app.merge-queue/standing-approval), and branches **Approved · waiting for a fix**
   (§app.merge-queue/approve), each with its state in the card's words ("Back with the chat · try 2
   of 3 · Unit tests failed", "Waiting for the merge thread", "Paused: you stopped the chat"), **See
-  Why** and **Remove from Queue**,
+  Why** and **Remove from Queue**, with **Check Again** while its chat's Can't waits for the merge thread
+  (§app.merge-queue/needs-user),
   and never Land, a re-land or a send-back button. The row reads "Your Land stands: it goes back in
   line by itself once its chat's fix is checked." An entry leaves this list once it goes back in
   line, lands, waits for the user (it moves to Needs you), is removed, or its branch is deleted or
@@ -3001,7 +3075,7 @@ Publish isn't offered yet, **Release Chat** and **Releases**.
 **Links and buttons.** In the floating panel, the phone sheet and the collapsed popover alike, the
 places to go (Branch Chat, Checks, Queue, Release Chat, Releases, On GitHub or On GitLab) are plain
 links on one row, which never runs past the panel's edge. The things that do something (Land Anyway,
-Accept, Try Again, Land, Allow, Send Back, Ask the Merge Thread, Answer in Chat, Resume Queue,
+Accept, Try Again, Check Again, Land, Allow, Send Back, Ask the Merge Thread, Answer in Chat, Resume Queue,
 Continue, Retry Step) are buttons on their own row above the links, drawn only when there are any.
 Remove from Queue is never in the bar: it stays on the Needs you row and the run page. The only
 Send Back is a Private names decision's own answer: there is no Send Back of a failure, and no
@@ -3017,8 +3091,8 @@ listed as needing you.
 **Actions in place.** Resume Queue, Retry Step and Continue act right there, through the
 same catalogue commands the tabs use (the verbs `merge.resume`, `release.retry` and `release.continue`,
 §app.project-services/merge-verbs, §app.release/verbs). A decision's answers (Land, Accept, Land
-Anyway, Try Again, and a Private names decision's Allow, Send Back and Ask the Merge Thread) act
-right there too, after **one confirmation in the card**, never by opening the Merge Queue tab, in
+Anyway, Try Again, Check Again on a "can't be settled without you", and a Private names decision's
+Allow, Send Back and Ask the Merge Thread) act right there too, after **one confirmation in the card**, never by opening the Merge Queue tab, in
 the floating panel, the phone sheet and the spine's popover alike: pressing one puts, in place of
 the card's buttons, a question naming the answer and the branch, with its commit where it matters
 ("Land feat/x at 20e78aa?"), one line saying what it does, the answer's own word as its button and

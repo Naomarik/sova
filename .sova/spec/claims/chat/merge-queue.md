@@ -87,7 +87,11 @@ approval, when:
   merge base, it rules whether the fix changes only what was asked and decides nothing of the user's
   (§app.merge-queue/standing-approval).
 - **a chat answered "Can't" or "Needs you".** On "Can't" it may try one other approach before it
-  raises it to the user (§app.merge-queue/needs-user); a "Needs you" it can't overrule.
+  raises it to the user (§app.merge-queue/needs-user); when the chat says nothing on the branch
+  needs fixing (a flaky test, a failure the target has too) and the thread agrees, it may instead
+  put the entry back in line as it is, at the front (`merge.rule` `check-again`, with why), its run
+  counting one try if it fails, the same failure twice still stopping it (§app.merge-queue/standing-approval, "Nothing to fix"); a
+  "Needs you" it can't overrule.
 - **the queue paused.**
 - **the queue has nothing left to check** (§app.merge-queue/empty).
 - **a project that pushes has no private names**, while its scan matches names
@@ -420,7 +424,9 @@ Beside Queued, Checking and Landed (§chat.merge-queue/chat-card), the card read
   (§app.merge-queue/conflicts), or a Can't tell whose failure it is still ruling on before any
   question reaches the user (§app.merge-queue/needs-user: "Can't tell whose failure: the merge thread
   is judging it; it asks you if it can't tell.", never Land Anyway or Try Again): the chat's answer,
-  and Remove from Queue only. Once the thread is
+  and Remove from Queue only; while it is the chat's Can't the thread is judging, also **Check
+  Again** (§app.merge-queue/needs-user), which puts the entry back in line as it is, at the front,
+  and says "Checking again · try {n} of 3" in place, moving on to Queued. Once the thread is
   back and has checked the fix it reads "Fix checked · back in line".
 - **Approved · waiting for a fix** (in place), for a finished branch the user landed while blocked
   (§app.merge-queue/approve): what blocks it, and Remove from Queue.
@@ -444,7 +450,8 @@ Land on the card approves the commit the card shows; Land Again and Out of tries
 branch's head.
 - **Decisions** (§chat.merge-queue/decision), each a new revision at the bottom: **Behaviour
   differs** shows both sides, the question, its choices and the proposal, with **Accept** when there
-  is a proposal; **Needs you** shows the question and its choices; **Can't tell whose failure**
+  is a proposal; **Needs you** shows the question and its choices, and, when it came from a chat's
+  Can't ("can't be settled without you"), **Check Again** (§app.merge-queue/needs-user); **Can't tell whose failure**
   names the check that failed on the merge and on the target alone, with its log, and offers **Land
   Anyway** and **Try Again** (§app.merge-queue/blame); **Out of tries** gives the reason with
   **Land** (§app.merge-queue/tries); a fix that needs your OK says why, with **Land**
@@ -453,8 +460,8 @@ branch's head.
   a decision answered in words is answered from the chat's message box.
 
 Apart from a Private names decision's Send Back, there is no Send Back, Send Back to Chat, Land This
-Commit Again or Land Newest Commit on any card. Land, Land Again, Accept, Land Anyway, Try Again and
-Remove from Queue are the same actions as the composer's modal and the pane, kept in sync with them;
+Commit Again or Land Newest Commit on any card. Land, Land Again, Accept, Land Anyway, Try Again, Check
+Again and Remove from Queue are the same actions as the composer's modal and the pane, kept in sync with them;
 Allow, Send Back and Ask the Merge Thread are the same answers as the Merge Queue tab's run view. They are catalogue commands over the merge
 verbs (§app.project-services/merge-verbs): they act on the queue directly, never type into the chat,
 and count only as the user's own click in Sova's page (§app.access/your-click).
@@ -712,17 +719,27 @@ answers that, §chat.merge-queue/asks). The answer shows on the branch's card, i
 
 - **Fixed**, with what changed: a commit (its id), drafts, or both. The merge thread checks the fix
   (§app.merge-queue/standing-approval); a drafts-only fix makes no commit, and Sova re-pins the
-  approval's drafts once the fix is checked. A checked fix goes back in line by itself.
+  approval's drafts once the fix is checked. Drafts the chat changed between the request and its
+  answer count as part of the fix even when the answer names only a commit: Sova records it as a
+  commit and drafts and tells the merge thread so, which judges them as only made fit. A checked
+  fix goes back in line by itself. A conflict's request asks for the merge and for drafts that fit
+  in one go, and one Fixed answer covers both (§app.merge-queue/conflicts).
 - **Needs you: <question, options>**: something only the user can decide
   (§app.merge-queue/needs-user). It becomes a decision on the card (§chat.merge-queue/decision); the
   merge thread can't overrule it.
 - **Can't: <why>**: goes to the merge thread first, which may try one other approach, then raises it
-  to the user as "can't be settled without you" (§app.merge-queue/needs-user).
+  to the user as "can't be settled without you" (§app.merge-queue/needs-user). A chat that finds
+  nothing on the branch to fix (a flaky test, a failure the target has too) answers Can't and says
+  so, never Fixed with no change: the merge thread may then put the entry back in line as it is, and
+  the user has Check Again (§app.merge-queue/standing-approval, "Nothing to fix").
 
 A chat that ends its turn without answering a request it was sent leaves the entry back with the
 chat; a new commit it makes is not a fix until it answers. Sova reads what a Fixed answer changed
 itself (the commit it names, else the branch's head, and the drafts by their hash), and refuses one
-when nothing changed since the request. An entry that landed, was removed or waits for the user's
+when nothing changed since the request, except over a checked fix held out of line: a Fixed with
+nothing new is then taken ("{sha} is checked already: it goes back in line by itself once nothing
+blocks it") and the entry goes back in line at once when nothing blocks it any more
+(§app.merge-queue/back-in-line). An entry that landed, was removed or waits for the user's
 decision takes no answer. Before Land, the requests that say what still blocks a finished branch or
 that its drafts don't fit (§chat.worktrees/blocks-landing, §chat.worktrees/landing-specs) are
 answered the same way; a Can't on the drafts one shows on the chip ("can't land them: <why>").
@@ -756,7 +773,7 @@ Merge Queue tab's Needs you (§app.merge-queue/view) and in the landing bar
   words; the held note folds under it, "Merge queue · {branch} · sent with your answer". The
   decision is then answered: the card moves back to in-place updates ("Back with the chat") and the
   tab's and landing bar's Needs you drop it.
-- **Queue answers act at once.** Accept, Land Anyway, Try Again, Land and Remove from Queue on a
+- **Queue answers act at once.** Accept, Land Anyway, Try Again, Check Again, Land and Remove from Queue on a
   decision, and **Allow**, **Send Back** and **Ask the Merge Thread** on a Private names decision
   (§app.merge-queue/names-step), act on the queue directly, like the other card actions and as the
   Merge Queue tab's run view does (in the landing bar, after one confirmation in its card,

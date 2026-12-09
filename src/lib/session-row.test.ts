@@ -19,6 +19,8 @@ const mesh = await import("./mesh");
 const { RowPlaceContext } = await import("./row-place");
 const { setShowSummaries } = await import("./summary-line");
 const { noteProfilesListing } = await import("./row-profile");
+const { setRowHoverCard, noteHoverDevice } = await import("./row-hover-card");
+const { RowCardScope } = await import("./row-card-scope");
 type RowChip = import("./row-place").RowChip;
 type SessionSummary = import("../../shared/protocol").SessionSummary;
 type SessionReadiness = import("../../shared/protocol").SessionReadiness;
@@ -374,4 +376,30 @@ test("no profile name while the row's host's default is unknown: a peer's row by
   noteProfilesListing({ defaultProfile: { key: "user:reviewer", id: "reviewer", name: "Reviewer", chosen: true }, joined: [] }, "peer-2");
   assert.doesNotMatch(drawRow(row), /session-profile/, "on peer-2's default");
   assert.match(drawRow({ ...row, profile: CLAUDE }), /<span class="session-profile-name">Claude<\/span>/, "this computer's default is not peer-2's");
+});
+
+test("Session details on hover: a sidebar row's small tooltips give way to the card only while it is on, with a mouse", () => {
+  const inList = (children: () => unknown) => solid.createComponent(RowCardScope.Provider as never, { value: true, get children() { return children(); } } as never);
+  const titles = (html: string) => html.match(/ title="/g)?.length ?? 0;
+  // Every row with at least one title: each kind of mark, the summary, the sigil, the worktrees, the profile, a chip.
+  const rows = Object.entries(ROWS).filter(([, s]) => titles(drawRow(s)) > 0);
+  assert.ok(rows.length > 20);
+  const draw = (card: boolean, hover: boolean, scoped: boolean) => {
+    setRowHoverCard(card);
+    noteHoverDevice(hover);
+    try {
+      return rows.map(([name, s]) => [name, drawRow(s, scoped ? inList : undefined)] as const);
+    } finally {
+      setRowHoverCard(false);
+      noteHoverDevice(false);
+    }
+  };
+  // Off (the default), on a touch-only device, or outside the sidebar's list: every title stays, the markup unchanged.
+  const off = draw(false, true, true);
+  for (const [card, hover, scoped] of [[true, false, true], [true, true, false]] as const) assert.deepEqual(draw(card, hover, scoped), off, `card ${card}, hover ${hover}, in the list ${scoped}`);
+  // On, with a mouse, in the list: none left on any row, and nothing else changed.
+  for (const [name, html] of draw(true, true, true)) {
+    assert.equal(titles(html), 0, name);
+    assert.equal(html, off.find(([n]) => n === name)![1].replace(/ title="[^"]*"/g, ""), name);
+  }
 });

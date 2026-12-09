@@ -44,6 +44,7 @@ import {
   setRecentCount,
 } from "../lib/recent";
 import { setShowSummaries, showSummaries } from "../lib/summary-line";
+import { rowHoverCard, setRowHoverCard } from "../lib/row-hover-card";
 import { LIMIT_RULE } from "../../shared/provider-limits";
 import { Choice, NumberField, SearchField, Toggle } from "./form";
 import { compressWork, setCompressWork } from "../lib/work-compression";
@@ -553,6 +554,14 @@ function GeneralPanel() {
         hint="Under each title in the sidebar, what the session is for. Off, a row is its title and when it was last active. A draft's first line still shows."
         checked={showSummaries()}
         onChange={setShowSummaries}
+      />
+      <Toggle
+        switch
+        class="settings-field"
+        label="Session details on hover"
+        hint="Rest the pointer on a session in the sidebar, or Tab to it, and a card beside the list shows its full title, summary, status and facts. Needs a mouse or a keyboard."
+        checked={rowHoverCard()}
+        onChange={setRowHoverCard}
       />
       <ContextApprovalSection />
       <ChatStorageSection />

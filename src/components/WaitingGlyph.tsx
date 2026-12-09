@@ -22,6 +22,7 @@ import {
   type WaitingCounts,
   type WaitingLook,
 } from "../lib/waiting";
+import { useRowTip } from "../lib/row-card-scope";
 import "../waiting-glyph.css";
 
 /**
@@ -117,9 +118,10 @@ function RowGlyphSvg(props: { context: ContextInfo | null; questions: number; ri
 export function SessionSigil(props: { context: ContextInfo | null | undefined; questions: number; alignments: number }) {
   const ctx = () => (props.context && props.context.window ? props.context : null);
   const label = () => rowGlyphLabel(ctx(), props.questions, props.alignments);
+  const tip = useRowTip();
   return (
     <Show when={label()} fallback={<span class="row-glyph row-glyph-empty session-sigil" aria-hidden="true" />}>
-      <span class="row-glyph session-sigil" aria-hidden="true" title={label()}>
+      <span class="row-glyph session-sigil" aria-hidden="true" title={tip(label())}>
         <RowGlyphSvg context={ctx()} questions={props.questions} ring={!!ctx()} dots={props.alignments} />
       </span>
     </Show>

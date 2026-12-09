@@ -125,6 +125,9 @@ In a chat Sova runs with align on, the newest card of an open alignment can be a
 - **Go With Recommendations** sends one message: take every open recommendation, and go ahead. It
   waits while a turn runs, and while the composer holds a draft ("Send or clear your draft
   first.").
+- **Begin** takes its place once nothing is left to answer (or there never was a question) and
+  building hasn't started: it sends `al_N: go ahead.` as your message. It waits on the same things,
+  and it's gone once the alignment is implementing. To change something instead, type it below.
 
 None of these change the alignment directly. They write an ordinary message for the agent to
 record, exactly as if you had typed it.

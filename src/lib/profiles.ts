@@ -371,28 +371,31 @@ export const isDefaultProfile = (l: DefaultListing | undefined, ownKey: string, 
 export const isDefaultCard = (l: DefaultListing | undefined, p: Pick<ListedProfile, "key">): boolean => isDefaultProfile(l, p.key, (p as JoinedCard).joined);
 
 /**
- * The joined row a chat's recorded profile stands for (the picker's cards resolve the same way): the
- * row of that key or whose session half has it, else the row of yours that takes that built-in
- * profile's place. None for a custom pick (a board edit), or a profile the listing doesn't have.
+ * The joined row a chat's recorded profile stands for, over the rows the picker draws (no hidden or
+ * Off row), matched as the picker matches a pick to its card (inEffectCard): the row of that key or
+ * whose session half has it. Then, where the picker has no card at all (a built-in profile a row of
+ * yours now takes the place of), that row. None for a custom pick (a board edit), or a profile the
+ * listing doesn't have.
  */
 export function joinedRowOf(l: DefaultListing | undefined, p: { id: string; source?: ListedProfile["source"]; project?: string; custom?: boolean }): JoinedProfile | undefined {
   if (p.custom || !l?.joined) return undefined;
   const k = keyOf(p);
-  return l.joined.find((r) => r.key === k || r.session?.key === k) ?? l.joined.find((r) => r.replaces === k);
+  const shown = l.joined.filter((r) => r.kind !== "off" && !r.hidden);
+  return shown.find((r) => r.key === k || r.session?.key === k) ?? shown.find((r) => r.replaces === k);
 }
 
 /**
  * Whether a session row names the profile its chat started on (§app.session-list/content-rules): only
  * when it isn't this computer's default, decided as the picker decides its Default chip. Never while
  * the default is unknown (`l` undefined: not read yet, or the read failed), never for no profile (or
- * the old Default's); with no default at all, every profile shows. A custom pick (a board edit, which
- * the summary sends with no `source`) is never the default.
+ * the old Default's); with no default at all, every profile shows. A custom pick (a board edit) is never
+ * the default; a profile with no `source` otherwise reads as the picker keys it (keyOf).
  */
 export function rowProfileShown(l: DefaultListing | undefined, p: { id: string; source?: ListedProfile["source"]; project?: string; custom?: boolean } | null | undefined): boolean {
   if (!p || !l) return false;
   if (!p.custom && p.source === "sova" && p.id === DEFAULT_PROFILE_ID) return false;
   if (!hasDefaultProfile(l)) return true;
-  if (p.custom || !p.source) return true;
+  if (p.custom) return true;
   return !isDefaultProfile(l, keyOf(p), joinedRowOf(l, p));
 }
 

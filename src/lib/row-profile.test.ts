@@ -58,9 +58,16 @@ test("no default at all: every chat with a profile names it", () => {
   }
 });
 
-test("a custom pick (no source) is never the default", () => {
+test("a custom pick is never the default; a profile with no source reads as the picker keys it", () => {
   assert.equal(rowProfileShown(ON_CLAUDE, prof("claude", { custom: true, source: undefined })), true);
-  assert.equal(rowProfileShown(ON_CLAUDE, prof("claude", { source: undefined })), true);
+  assert.equal(rowProfileShown(ON_CLAUDE, prof("claude", { source: undefined })), false, "keyOf: user:claude");
+  assert.equal(rowProfileShown(ON_CLAUDE, prof("reviewer", { source: undefined })), true);
+});
+
+test("a hidden row is no match, as the picker draws no card for it: the profile's own key decides", () => {
+  const pair = row("user:pair", { name: "Pair", hidden: true, session: listed("solo", { key: "user:solo", label: "Pair" }) });
+  assert.equal(rowProfileShown(joinedListing([pair], def("user:pair")), prof("solo")), true);
+  assert.equal(rowProfileShown(joinedListing([{ ...REVIEWER, hidden: true }], def("user:reviewer")), prof("reviewer")), false);
 });
 
 test("decided as the picker decides: by the joined row the profile stands for, not by its own key", () => {

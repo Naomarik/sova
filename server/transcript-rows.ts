@@ -97,6 +97,14 @@ const digestOf = (h: HEntry, span: LineSpan): EntryDigest => ({
 });
 
 /** One file's rows and how they were made. */
+/** A wire's light rows, joined by "," into what an answer sends: `starts[i]` is where row i begins in
+    `json`, and `starts[count]` is its end, so a slice [from, end) is cut out without encoding a row again. */
+interface LightCache {
+  count: number;
+  json: string;
+  starts: number[];
+}
+
 export interface Rows {
   path: string;
   /** Size and mtime the file had when it was read: a different one reads it again. */
@@ -114,6 +122,10 @@ export interface Rows {
   state: BuildState;
   /** Above PAGE_ABOVE: rows are not kept, only the index and the light rows. */
   paged: boolean;
+  /** This row set's version (LightTranscript.set): the light answer sends it, and an `after=` ask carries it
+      back. An append keeps it; a set built again (a rebuild, a first read) has another one, so a page's copy
+      that outlived it is answered the whole branch. */
+  set: string;
   /** Every row; above the limit none (see `window`). */
   items: TranscriptItem[];
   /** Each row's JSON on wire 1, whose lengths (`sizes`) every cut is made by; above the limit empty, and a
@@ -131,9 +143,10 @@ export interface Rows {
   lightShell: Map<number, string>;
   /** Above the limit: the rows summarize must read whole (a card's details are not in a light row). */
   summaryRows: Map<number, TranscriptItem>;
-  /** The light view's items part on each wire, made once per row set. */
-  lightV1?: string;
-  lightV2?: { v: string; json: string };
+  /** The light view's rows on wire 1, encoded once per row set and kept per row. */
+  lightV1?: LightCache;
+  /** Wire 2's: the same rows mapped by server/wire-rows.ts, a function of the row set alone. */
+  lightV2?: LightCache;
   /** Each row's JSON on wire 2, made on its first ask (a hole until then). */
   json2?: string[];
   /** The measured replies' version (ReplyTimings.v) json2 was made with: another one makes it again. */
@@ -163,6 +176,12 @@ export function pageAboveForTests(bytes: number): void {
   pageAbove = bytes;
 }
 const cache = new Map<string, Rows>();
+
+/** A row set's version (`Rows.set`): one build's own. It must not repeat within a process, nor across a
+    restart a page's copy outlives (the page compares it), so a random prefix per process and a counter. */
+const SET_RUN = Math.random().toString(36).slice(2, 10);
+let sets = 0;
+const newSet = (): string => `${SET_RUN}-${++sets}`;
 
 /** Above PAGE_ABOVE bytes a whole-list read (allRows) builds every row; it keeps what it built while the
     file does not change, so a reader that asks again (the Overseer's) reads and builds nothing, and at most
@@ -214,6 +233,7 @@ function newRows(path: string, paged: boolean): Rows {
     key: factsKey(NO_FACTS),
     state: {},
     paged,
+    set: newSet(),
     items: [],
     json: [],
     sizes: [],
@@ -347,8 +367,8 @@ function grow(rows: Rows, view: PiFoldView<EntryDigest>): boolean {
   const first = rows.metas.length;
   rowsWithFacts(hs, facts, (i) => i, had, rows.state, (entry, items) => addEntry(rows, entry, items));
   if (rows.metas.length !== first) {
+    // The light rows kept per wire stay: an append adds rows, it never re-reads the ones before it.
     rows.json2 = undefined;
-    rows.lightV1 = rows.lightV2 = undefined;
     rows.at = undefined;
   }
   // As a rebuild leaves them above the limit: the entries are read from the file again when a window needs one.
@@ -764,44 +784,72 @@ export function lightRow(it: TranscriptItem): TranscriptItem {
   return out;
 }
 
-/** Each light row's JSON on `wire`, in row order (the light view's items): made once per row set. */
-async function lightJson(rows: Rows, wire: WireVersion, replies: ReplyTimings | null): Promise<string> {
-  if (wire === 1) {
-    if (rows.lightV1 === undefined) {
-      const parts: string[] = [];
-      let since = performance.now();
-      const items = rows.paged ? rows.lightItems : null;
-      for (let i = 0; i < rows.metas.length; i++) {
-        parts.push(rows.paged ? (rows.lightShell.get(i) ?? JSON.stringify(items![i]!)) : JSON.stringify(lightRow(legacyShell(rows.items[i]!))));
-        if (performance.now() - since >= sliceMs) {
-          await sliceYield();
-          since = performance.now();
-        }
-      }
-      rows.lightV1 = parts.join(",");
-    }
-    return rows.lightV1;
-  }
-  const v = replies?.v ?? "";
-  if (rows.lightV2?.v !== v) {
-    const parts: string[] = [];
-    for (let i = 0; i < rows.metas.length; i++) {
-      const it = rows.paged ? rows.lightItems[i]! : lightRow(rows.items[i]!);
-      parts.push(JSON.stringify(rowFor(it, 2, replies?.get)));
-    }
-    rows.lightV2 = { v, json: parts.join(",") };
-  }
-  return rows.lightV2.json;
+/** Tests: light rows encoded since the server started (one per row per wire), to see an append encode only
+    the rows it added. */
+let lightEncodes = 0;
+export const lightEncodesForTests = (): number => lightEncodes;
+
+/** Row `i`'s light JSON on `wire`: the light row the pane reads, encoded on the wire the answer sends — and a
+    function of the row set alone. No measured reply timing (`facts.reply`, server/wire-rows.ts): the pane draws
+    none, and it is the one row fact that can arrive for an entry whose row the row set already has
+    (server/reply-facts.ts), which would leave a held copy behind. */
+function lightPart(rows: Rows, wire: WireVersion, i: number): string {
+  lightEncodes++;
+  if (wire === 1) return rows.paged ? (rows.lightShell.get(i) ?? JSON.stringify(rows.lightItems[i]!)) : JSON.stringify(lightRow(legacyShell(rows.items[i]!)));
+  return JSON.stringify(rowFor(rows.paged ? rows.lightItems[i]! : lightRow(rows.items[i]!), 2));
 }
 
-/** The whole branch, each row light (`view=light`), on `wire`, with the fill: `{ items, context }`. */
+/**
+ * Each light row's JSON on `wire` for rows [from, end), encoded once per row: an append encodes only the rows
+ * it added, and a slice re-sends rows already encoded without encoding them again. A whole-list answer is the
+ * kept string itself; an append during a slice only extends the cache, so it never leaves a short string
+ * standing as the whole list.
+ */
+async function lightJson(rows: Rows, wire: WireVersion, from = 0, end = rows.metas.length): Promise<string> {
+  const cache = wire === 1 ? (rows.lightV1 ??= { count: 0, json: "", starts: [0] }) : (rows.lightV2 ??= { count: 0, json: "", starts: [0] });
+  let since = performance.now();
+  while (cache.count < end) {
+    const part = lightPart(rows, wire, cache.count);
+    if (cache.count > 0) cache.json += ",";
+    cache.starts[cache.count] = cache.json.length;
+    cache.json += part;
+    cache.count++;
+    cache.starts[cache.count] = cache.json.length;
+    if (performance.now() - since >= sliceMs) {
+      await sliceYield();
+      since = performance.now();
+    }
+  }
+  if (from === 0 && end === cache.count) return cache.json;
+  const stop = end < cache.count ? cache.starts[end]! - 1 : cache.starts[cache.count]!;
+  return cache.json.slice(cache.starts[from], stop);
+}
+
+/** What an `after=` ask names: the page's last row, and the row set (`Rows.set`) its copy came from. */
+export interface LightAsk {
+  after?: string;
+  set?: string;
+}
+
+/**
+ * The light view's answer for `path` (`GET /api/transcript?view=light`): `{ items, context, set, whole }`
+ * (LightTranscript in shared/protocol.ts). `items` is the whole branch; with `ask.after` it is only the rows
+ * after that one, when the ask names this row set — then the rows the page already holds still read as they
+ * did. The whole branch comes back when the row set was built again since (a rewind, a fork, a fact that makes
+ * earlier rows read differently) or the id isn't on the branch, and `whole` says which of the two it is.
+ */
 export async function transcriptLight(
   path: string,
   context: (branch: readonly ContextEntry[]) => Promise<ContextInfo | null>,
   wire: WireVersion = 1,
-  replies: ReplyTimings | null = null,
+  ask: LightAsk = {},
 ): Promise<string> {
   const rows = await rowsOf(path);
-  const items = await lightJson(rows, wire, replies);
-  return `{"items":[${items}],"context":${JSON.stringify(await context(contextEntries(rows)))}}`;
+  // The FIRST row with that id: a row set could hold a repeated one (a file with a repeated entry id), and
+  // then the answer may only add rows the page already holds — its merge drops them — never skip the rows
+  // between two of them.
+  const at = ask.after === undefined || ask.set !== rows.set ? -1 : rows.metas.findIndex((m) => m.id === ask.after);
+  const whole = at < 0;
+  const items = await lightJson(rows, wire, whole ? 0 : at + 1);
+  return `{"items":[${items}],"context":${JSON.stringify(await context(contextEntries(rows)))},"set":${JSON.stringify(rows.set)},"whole":${whole}}`;
 }

@@ -1,9 +1,9 @@
 // A session row's branch status in the sessions pane: the very headline its chat's composer status row says
-// (WorktreesControl: needs you > needs a fix > ready > checking > queued > "N worktrees"), from the same rule
+// (WorktreesControl: needs you > needs a fix > ready > checking > queued > "N landed" when all have > "N worktrees"), from the same rule
 // (merge-queue.ts rowKeyOf, queueRow, headline) over the same rows. Pure: no Solid, no DOM.
 import type { SessionBranchRow, SessionSummary } from "../../shared/protocol";
 import { branchInPlace, placeOf } from "./branch-place";
-import { HEADLINE_KEYS, headline, queueRow, type HeadlineKind, type QueueRow, type QueueRowInput } from "./merge-queue";
+import { HEADLINE_KEYS, headline, LANDED_KEYS, queueRow, type HeadlineKind, type QueueRow, type QueueRowInput } from "./merge-queue";
 import { afterMergeLines, branchStatusLine } from "./readiness";
 
 /** A row's branches as its chat's rows: each with its readiness, joined by path as the chat joins it (an inherited
@@ -16,7 +16,7 @@ export function chatRowsOf(s: Pick<SessionSummary, "branches" | "readiness">): Q
 }
 
 /** How each fact is marked: a symbol of its own (colour is never the only signal) and a tone. */
-export const STATUS_MARK: Record<HeadlineKind, { icon: "alert-triangle" | "alert-circle" | "chat" | "check-circle" | "check" | "progress" | "clock" | "branch"; tone: "error" | "warn" | "success" | "accent" | "info" | "muted" }> = {
+export const STATUS_MARK: Record<HeadlineKind, { icon: "alert-triangle" | "alert-circle" | "chat" | "check-circle" | "check" | "check-double" | "progress" | "clock" | "branch"; tone: "error" | "warn" | "success" | "accent" | "info" | "muted" }> = {
   fix: { icon: "alert-triangle", tone: "error" },
   you: { icon: "alert-circle", tone: "warn" },
   thread: { icon: "chat", tone: "info" },
@@ -24,6 +24,7 @@ export const STATUS_MARK: Record<HeadlineKind, { icon: "alert-triangle" | "alert
   done: { icon: "check", tone: "success" },
   checking: { icon: "progress", tone: "accent" },
   queued: { icon: "clock", tone: "info" },
+  landed: { icon: "check-double", tone: "success" },
   worktrees: { icon: "branch", tone: "muted" },
 };
 
@@ -62,7 +63,7 @@ const detailLines = (s: Pick<SessionSummary, "branches" | "readiness">, inputs: 
   return [...inputs.map((w, i) => branchLine(branchInPlace(w.branch, placeOf(s.branches?.[i] ?? {})), rows[i]!)), ...(status ? [status] : []), ...afterMergeLines(s.readiness)];
 };
 
-/** A branch state the row marks: every headline fact but the bare worktree count. */
+/** A branch state the row marks: every headline fact but the bare worktree count, landed among them. */
 export type BranchMarkKind = Exclude<HeadlineKind, "worktrees">;
 
 /** A mark's hover words, one branch and many: "1 branch needs a fix", "2 branches need a fix". */
@@ -74,6 +75,7 @@ const MARK_WORDS: Record<BranchMarkKind, [one: string, many: string]> = {
   done: ["done", "done"],
   checking: ["checking", "checking"],
   queued: ["queued", "queued"],
+  landed: ["landed", "landed"],
 };
 
 /** "1 branch needs a fix", "2 branches queued". */
@@ -88,31 +90,39 @@ export interface BranchMark {
   words: string;
 }
 
-/** A row's worktrees as line 3 shows them: how many, a mark per branch state in the headline's order, and the
-    lines its title gives (each branch, then what follows a merge). */
+/** A row's worktrees as line 3 shows them: how many are still open, a mark per branch state in the headline's order
+    with landed last, and the lines its title gives (each branch, then what follows a merge). */
 export interface RowBranchMarks {
+  /** Every worktree the chat tracks (dropped ones left out), landed ones included: the hover card's figure and the
+      rule for a mark's number (shown past one worktree). */
   worktrees: number;
+  /** The worktrees that haven't landed: the ⑂ count, hidden at 0. */
+  open: number;
   marks: BranchMark[];
-  /** "2 worktrees". */
+  /** "2 worktrees": the open count's words, empty when every one has landed. */
   words: string;
   lines: string[];
 }
 
 /**
- * Line 3's worktrees (design G): the count, then one mark per state that holds, each with how many branches are in
- * it, counted over the very keys the chat's headline counts (merge-queue.ts HEADLINE_KEYS), so a mark and the
- * chat's control never disagree. A row whose branches are in none of the states shows the count alone. Null when
- * the session tracks no branch.
+ * Line 3's worktrees (design G): the count of those that haven't landed, then one mark per state that holds, each
+ * with how many branches are in it, counted over the very keys the chat's headline counts (merge-queue.ts
+ * HEADLINE_KEYS), so a mark and the chat's control never disagree; then the landed mark, counted over the keys the
+ * Agents board groups as Landed (LANDED_KEYS). A row whose branches are in none of the states shows the count
+ * alone; one whose branches have all landed shows the landed mark alone. Null when the session tracks no branch.
  */
 export function rowBranchMarks(s: Pick<SessionSummary, "branches" | "readiness">): RowBranchMarks | null {
   const inputs = chatRowsOf(s);
   if (inputs.length === 0) return null;
   const rows = inputs.map((w) => queueRow(w));
   const marks: BranchMark[] = [];
-  for (const kind of Object.keys(HEADLINE_KEYS) as BranchMarkKind[]) {
+  for (const kind of Object.keys(HEADLINE_KEYS) as (keyof typeof HEADLINE_KEYS)[]) {
     const n = rows.filter((r) => HEADLINE_KEYS[kind].includes(r.key)).length;
     if (n > 0) marks.push({ kind, n, icon: STATUS_MARK[kind].icon, words: branchMarkWords(kind, n) });
   }
+  const landed = rows.filter((r) => LANDED_KEYS.includes(r.key)).length;
+  if (landed > 0) marks.push({ kind: "landed", n: landed, icon: STATUS_MARK.landed.icon, words: branchMarkWords("landed", landed) });
   const worktrees = inputs.length;
-  return { worktrees, marks, words: `${worktrees} ${worktrees === 1 ? "worktree" : "worktrees"}`, lines: detailLines(s, inputs, rows) };
+  const open = worktrees - landed;
+  return { worktrees, open, marks, words: open > 0 ? `${open} ${open === 1 ? "worktree" : "worktrees"}` : "", lines: detailLines(s, inputs, rows) };
 }

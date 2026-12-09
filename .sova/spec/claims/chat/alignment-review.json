@@ -13,7 +13,12 @@
     "requires": [
       "§chat.alignment/card",
       "§chat.alignment-review/record"
-    ]
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-09T20:15Z",
+      "source": "pi-session:af97b588-cc58-4cbb-a9d9-03a449b07715#9c887b49"
+    }
   },
   "§chat.alignment-review/flag": {
     "kind": "behavior",

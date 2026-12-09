@@ -28,8 +28,9 @@ interface Option {
  * one host the pane is unchanged. A host on another build, in any state, says under its name where
  * its build sits against this host's, and one that is behind has Resync beside it (§mesh.peers/resync):
  * /api/mesh/resync is read when the menu opens with a host that answers, and again while a job runs.
+ * `bar`: the same menu on a page's own bar (the Agents board's), its trigger a button that sizes to its words.
  */
-export function MeshHostMenu(props: { value: string | null; onChange(value: string | null): void }) {
+export function MeshHostMenu(props: { value: string | null; onChange(value: string | null): void; bar?: boolean }) {
   let trigger!: HTMLButtonElement;
   let menu!: HTMLDivElement;
 
@@ -86,11 +87,11 @@ export function MeshHostMenu(props: { value: string | null; onChange(value: stri
 
   return (
     // The row is one button; the panel is its sibling, since a button can't hold interactive content.
-    <div class="host-menu">
+    <div class="host-menu" classList={{ "host-menu-on-bar": !!props.bar }}>
       <button
         ref={trigger}
         type="button"
-        class="list-row list-row-interactive insights-row host-menu-trigger"
+        class={props.bar ? "button host-menu-trigger host-menu-bar" : "list-row list-row-interactive insights-row host-menu-trigger"}
         aria-haspopup="menu"
         aria-expanded={open() ? "true" : "false"}
         aria-label={`Host filter: ${current().label}. ${count().up} of ${count().total} hosts connected`}
@@ -98,7 +99,7 @@ export function MeshHostMenu(props: { value: string | null; onChange(value: stri
         onClick={() => (open() ? closeMenu() : openMenu())}
       >
         <Icon name="network" />
-        <span class="insights-row-text host-menu-text">
+        <span class={props.bar ? "host-menu-text" : "insights-row-text host-menu-text"}>
           <Show when={current().state}>{(st) => <span class={`chip-dot host-filter-${hostTone(st()).tone}`} />}</Show>
           <span class="host-menu-label">{current().label}</span>
           <Icon name="chevron-down" small />

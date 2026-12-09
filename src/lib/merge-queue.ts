@@ -771,9 +771,9 @@ export function rowsSummary(rows: Pick<QueueRow, "key">[]): string {
     .join(" · ");
 }
 
-/** Which fact the headline states, the first that holds: needs you, needs a fix, waiting for the merge thread, ready, checking, queued, else how
-    many worktrees. */
-export type HeadlineKind = "you" | "fix" | "thread" | "ready" | "done" | "checking" | "queued" | "worktrees";
+/** Which fact the headline states, the first that holds: needs you, needs a fix, waiting for the merge thread, ready, checking, queued, else
+    how many landed when every one has, else how many worktrees. */
+export type HeadlineKind = "you" | "fix" | "thread" | "ready" | "done" | "checking" | "queued" | "landed" | "worktrees";
 
 /** The headline's words per fact, the one table the composer control, the session list's row status and the words
     extensions may not take on a row (src/lib/row-place.ts) all read. */
@@ -787,10 +787,12 @@ export const HEADLINE_WORDS: Record<HeadlineKind, (n: number) => string> = {
   // Said as one, as the control always has.
   checking: () => "1 checking",
   queued: (n) => `${n} queued`,
+  // Every tracked branch has landed (LANDED_KEYS); a mixed set says how many worktrees.
+  landed: (n) => `${n} landed`,
   worktrees: (n) => `${n} ${n === 1 ? "worktree" : "worktrees"}`,
 };
 
-const HEADLINE_DOT: Record<HeadlineKind, "ok" | "warn" | "err" | null> = { you: "warn", fix: "err", thread: null, ready: "ok", done: "ok", checking: null, queued: null, worktrees: null };
+const HEADLINE_DOT: Record<HeadlineKind, "ok" | "warn" | "err" | null> = { you: "warn", fix: "err", thread: null, ready: "ok", done: "ok", checking: null, queued: null, landed: null, worktrees: null };
 
 /** The rows' keys that need you (the headline's first fact). */
 export const NEEDS_YOU_KEYS: readonly RowKey[] = ["behaviour-differs", "needs-you", "unattributed", "drafts-changed", "request-review"];
@@ -800,7 +802,7 @@ export const FIX_KEYS: readonly RowKey[] = ["needs-fix", "with-chat", "review-fl
 
 /** The rows' keys each fact counts, in the headline's order: the one table the headline and the session row's
     per-state marks (src/lib/branch-status.ts) both count over, so the row and the chat's control can't disagree. */
-export const HEADLINE_KEYS: Readonly<Record<Exclude<HeadlineKind, "worktrees">, readonly RowKey[]>> = {
+export const HEADLINE_KEYS: Readonly<Record<Exclude<HeadlineKind, "landed" | "worktrees">, readonly RowKey[]>> = {
   you: NEEDS_YOU_KEYS,
   fix: FIX_KEYS,
   thread: ["waiting-ruling"],
@@ -810,25 +812,32 @@ export const HEADLINE_KEYS: Readonly<Record<Exclude<HeadlineKind, "worktrees">, 
   queued: ["queued"],
 };
 
+/** The rows' keys that have landed: finished and on their target (through the queue, merged as git finds it, or landed and
+    their folder since removed). The Agents board's and Sessions tab's Landed group (project-sessions.ts) and the session
+    row's landed mark (branch-status.ts) both read it, so the two can't drift. Stale, drafts to land, removed and a host's
+    open request are not landed. */
+export const LANDED_KEYS: readonly RowKey[] = ["landed", "cleaned-up", "merged"];
+
 /** The one most useful fact about a set of rows: which, its words, its number and its dot. Null with no rows. */
 export function headline(rows: Pick<QueueRow, "key">[]): { kind: HeadlineKind; text: string; n: number; dot: "ok" | "warn" | "err" | null } | null {
   const kind = headlineKind(rows);
   if (!kind) return null;
   const count = (k: readonly RowKey[]) => rows.filter((r) => k.includes(r.key)).length;
-  const n = kind === "worktrees" ? rows.length : kind === "checking" ? 1 : count(HEADLINE_KEYS[kind]);
+  const n = kind === "worktrees" || kind === "landed" ? rows.length : kind === "checking" ? 1 : count(HEADLINE_KEYS[kind]);
   const text = HEADLINE_WORDS[kind](n);
   return { kind, text, n: Number(/^\d+/.exec(text)?.[0] ?? rows.length), dot: HEADLINE_DOT[kind] };
 }
 function headlineKind(rows: Pick<QueueRow, "key">[]): HeadlineKind | null {
   if (rows.length === 0) return null;
   for (const kind of Object.keys(HEADLINE_KEYS) as (keyof typeof HEADLINE_KEYS)[]) if (rows.some((r) => HEADLINE_KEYS[kind].includes(r.key))) return kind;
-  return "worktrees";
+  return rows.every((r) => LANDED_KEYS.includes(r.key)) ? "landed" : "worktrees";
 }
 
-/** The composer control's words and dot: the one most useful fact. Null with no worktrees (it hides). */
-export function controlWords(rows: Pick<QueueRow, "key">[]): { text: string; n: number; dot: "ok" | "warn" | "err" | null } | null {
+/** The composer control's words and dot: the one most useful fact; `landed` when every branch has landed (the control
+    then shows the double check in place of the branch glyph). Null with no worktrees (it hides). */
+export function controlWords(rows: Pick<QueueRow, "key">[]): { text: string; n: number; dot: "ok" | "warn" | "err" | null; landed?: true } | null {
   const h = headline(rows);
-  return h && { text: h.text, n: h.n, dot: h.dot };
+  return h && { text: h.text, n: h.n, dot: h.dot, ...(h.kind === "landed" ? { landed: true as const } : {}) };
 }
 
 // ---- the Merge Queue tab ----------------------------------------------------------------------

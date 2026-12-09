@@ -11,29 +11,96 @@
  *    `server/claude-transcript.ts` resolves inside `~/.claude/projects`.
  *
  * Cost matters: `SessionInsight` is polled every 3 seconds while the pane is open, and a worker's
- * transcript is megabytes. So a file is parsed once per change — mtime + size keyed — and never
- * again until it moves. A settled worker's file does not move at all.
+ * transcript is megabytes. So a file is folded once and then, while it grows, only the bytes appended
+ * since the last look are parsed and folded into what was kept (server/appended-file.ts); a file that
+ * shrank, was replaced or lost its checksums is read whole again. The fold keeps per entry only what
+ * `collectSkills` reads — the same reduction as sessionFacts' factDigest — so a settled worker's file
+ * costs no parse at all.
  *
  * Read-only throughout: nothing here writes to a session, and the SDK's `SessionManager.open` is
  * never used (it rewrites files; see agents/server/harness/overview.md).
  */
 
-import { readFile, stat } from "node:fs/promises";
+import { stat } from "node:fs/promises";
 import { isAbsolute } from "node:path";
 import type { SessionSkills, WorkerInfo } from "../shared/protocol";
+import { AppendedFile } from "./appended-file";
 import { resolveClaudeSession } from "./claude-transcript";
-import { branchOf, headerOf, historyOf } from "./harness/pi/reader";
-import { parseJsonl } from "./jsonl";
-import { claudeSkillLines, collectSkills, hasSkills, type SkillLine, skillLinesOf } from "./skills";
+import { headerOf, toHEntry } from "./harness/pi/reader";
+import { PARSE_SLICE_MS, parseJsonl } from "./jsonl";
+import { claudeSkillLines, collectSkills, compactSkillLine, hasSkills, skillLinesOf, type SkillLine } from "./skills";
 
-/** Parsed skills kept per file, least recently used dropped first. A parse is a few loads, so this holds
+/** Folded files kept, least recently used dropped first. A fold is a fraction of its file, so this holds
     several big sessions' worth of workers at once; and a call never drops a file it touched itself, so a
     session with more workers than this still parses each unchanged file once, not on every poll. */
 const CACHE_MAX = 1024;
+/** A bound on the entries kept across all files (a fold keeps one item per transcript entry): past it the
+    least recently used files go, as transcript-rows bounds its cache by weight. */
+const ITEMS_MAX = 250_000;
+/** Tests: a small cap, to see the least recently used file go. */
+let itemsMax = ITEMS_MAX;
+export function itemsMaxForTests(n: number): void {
+  itemsMax = n;
+}
+/** Tests: the entries the cache holds now (the bound's own count). */
+export const workerSkillsKeptItems = (): number => keptItems;
+/** Tests: empty the cache, so a count is the test's own files. */
+export function clearWorkerSkillsCacheForTests(): void {
+  cache.clear();
+  keptItems = 0;
+}
+
+/** One entry's place on a pi branch, and the reduced line collectSkills reads for it (null for the
+    entries skills don't read). A Claude Code file has no branch: only the lines are kept. */
+interface FoldItem {
+  id: string | null;
+  parentId: string | null;
+  line: SkillLine | null;
+}
+
+/** What one file's fold keeps between polls. */
+interface Cached {
+  file: AppendedFile;
+  /** Every entry in file order: a pi branch is picked over these again after every append, as branchOf
+      picks it over the whole file. */
+  items: FoldItem[];
+  /** A session header was seen: a pi session file, read on its active branch. Without one a Claude Code
+      transcript, whose every line counts. */
+  pi: boolean;
+  /** The last cwd a Claude Code line carried: a later line without one resolves against it. */
+  cwd?: string;
+  /** What the kept fold gives, until the next append. */
+  skills: SessionSkills;
+  /** The stat this fold was last read against: size, mtime and inode unchanged means there is nothing to
+      read, so a settled worker's poll costs a stat and nothing else. */
+  stamp: { dev: number; ino: number; size: number; mtimeMs: number };
+  /** The entries this fold had when the cache last counted them (a read appends to `items` in place). */
+  counted: number;
+}
+
+const EMPTY_SKILLS: SessionSkills = { offered: [], used: [] };
 
 /** Insertion order is use order: a hit moves its file to the end, so the first key is the least recent. */
-const cache = new Map<string, { key: string; skills: SessionSkills }>();
-/** Files read and parsed since the server started: tests read it to see a poll re-read nothing. */
+const cache = new Map<string, Cached>();
+/** Entries held across the cache: kept in step with it by remember/forget. */
+let keptItems = 0;
+const sameStat = (a: Cached["stamp"], b: Cached["stamp"]): boolean => a.dev === b.dev && a.ino === b.ino && a.size === b.size && a.mtimeMs === b.mtimeMs;
+function remember(file: string, fold: Cached): void {
+  const old = cache.get(file);
+  // `fold` is the cached object itself after the first read, and a read appends to its items in place:
+  // count the difference from what was counted before, never the whole array twice.
+  if (old) keptItems -= old.counted;
+  cache.delete(file);
+  cache.set(file, fold);
+  fold.counted = fold.items.length;
+  keptItems += fold.counted;
+}
+function forget(file: string): void {
+  const old = cache.get(file);
+  if (old) keptItems -= old.counted;
+  cache.delete(file);
+}
+/** Files parsed since the server started: tests read it to see a poll parse no unchanged file. */
 let parses = 0;
 export const workerSkillsParses = (): number => parses;
 
@@ -47,17 +114,75 @@ const defaultWorkerFile: WorkerFile = (w) => {
 };
 
 /** Nested agents' lines live in the parent's file too. They are their own agent's work, not this
-    worker's, and attributing them here would credit a load to the wrong agent. */
+    worker's, and attributing them here would credit a load to the wrong agent. Claude Code files only:
+    a pi file's branch walk already leaves a nested agent's custom records out of the skill lines. */
 const isNested = (entry: unknown): boolean => !!entry && typeof entry === "object" && (entry as { isSidechain?: unknown }).isSidechain === true;
 
-/**
- * A worker transcript's skill lines. A pi session file (it has a header) is read on its active branch;
- * a Claude Code file has no branch links, so every line counts, in order, except a nested agent's.
- */
-function skillLinesOfText(text: string): SkillLine[] {
-  const lines = parseJsonl(text);
-  if (lines.some((l) => headerOf(l) !== null)) return skillLinesOf(branchOf(historyOf(lines)));
-  return claudeSkillLines(lines.filter((e) => !isNested(e)));
+/** One entry, reduced to what collectSkills reads. A pi entry keeps its branch place; a Claude Code
+    entry keeps no place (no branch links) and the cwd of the line, as claudeSkillLines reads it. */
+function itemOf(pi: boolean, raw: unknown, cwd: { cwd?: string }): FoldItem | null {
+  if (pi) {
+    const h = toHEntry(raw);
+    if (!h) return null;
+    const line = skillLinesOf([h])[0];
+    return { id: h.id, parentId: h.parentId, line: line ? compactSkillLine(line) : null };
+  }
+  if (isNested(raw)) return null;
+  const line = claudeSkillLines([raw])[0];
+  if (!line) return null;
+  if (line.cwd) cwd.cwd = line.cwd;
+  // A line without its own cwd resolves against the one before it, as collectSkills replays it.
+  const effective = line.cwd ?? cwd.cwd;
+  const skill = compactSkillLine(effective ? { ...line, cwd: effective } : line);
+  return skill ? { id: null, parentId: null, line: skill } : null;
+}
+
+/** Fold one complete line into the kept fold. A header line says the file is a pi session. */
+function addLine(fold: Cached, line: string): void {
+  for (const raw of parseJsonl(line)) {
+    if (headerOf(raw)) {
+      fold.pi = true;
+      continue;
+    }
+    const item = itemOf(fold.pi, raw, fold);
+    if (item) fold.items.push(item);
+  }
+}
+
+/** branchOf's rule (server/harness/pi/reader.ts) over folded items: the leaf's parent chain, root first;
+    entries without ids keep the file's order. */
+function activeItems(items: readonly FoldItem[]): readonly FoldItem[] {
+  if (items.length === 0) return items;
+  if (items.some((it) => it.id === null)) return items;
+  const byId = new Map<string, FoldItem>();
+  for (const it of items) byId.set(it.id!, it);
+  const path: FoldItem[] = [];
+  const seen = new Set<string>();
+  let cur: FoldItem | undefined = items[items.length - 1];
+  while (cur && !seen.has(cur.id!)) {
+    seen.add(cur.id!);
+    path.push(cur);
+    cur = cur.parentId ? byId.get(cur.parentId) : undefined;
+  }
+  return path.reverse();
+}
+
+/** What the kept fold says, with an unterminated last line applied for this answer only. */
+function skillsOfFold(fold: Cached, tail: string): SessionSkills {
+  const extra: FoldItem[] = [];
+  if (tail.trim()) {
+    const cwd = { cwd: fold.cwd };
+    for (const raw of parseJsonl(tail)) {
+      if (headerOf(raw)) continue;
+      const item = itemOf(fold.pi, raw, cwd);
+      if (item) extra.push(item);
+    }
+  }
+  const items = extra.length > 0 ? [...fold.items, ...extra] : fold.items;
+  const kept = fold.pi ? activeItems(items) : items;
+  const lines: SkillLine[] = [];
+  for (const it of kept) if (it.line) lines.push(it.line);
+  return collectSkills(lines);
 }
 
 /**
@@ -65,40 +190,61 @@ function skillLinesOfText(text: string): SkillLine[] {
  * is a worker we say nothing about, never an error the whole pane inherits.
  */
 async function skillsOfFile(file: string): Promise<SessionSkills | null> {
-  let key: string;
+  let st;
   try {
-    const st = await stat(file);
+    st = await stat(file);
     if (!st.isFile()) return null;
-    key = `${st.mtimeMs}:${st.size}`;
   } catch {
     return null;
   }
   const hit = cache.get(file);
-  if (hit && hit.key === key) {
-    cache.delete(file);
-    cache.set(file, hit);
+  // Nothing about the file moved: answer what the last read made, without opening it.
+  if (hit && sameStat(hit.stamp, st)) {
+    remember(file, hit);
     return hit.skills;
   }
-
-  let text: string;
+  const fold: Cached = hit ?? {
+    file: new AppendedFile(),
+    items: [],
+    pi: false,
+    skills: EMPTY_SKILLS,
+    stamp: { dev: st.dev, ino: st.ino, size: st.size, mtimeMs: st.mtimeMs },
+    counted: 0,
+  };
+  let read;
   try {
-    text = await readFile(file, "utf8");
+    read = await fold.file.read(file, (line) => addLine(fold, line), {
+      sliceMs: PARSE_SLICE_MS,
+      onReset: () => {
+        fold.items = [];
+        fold.pi = false;
+        fold.cwd = undefined;
+        fold.skills = EMPTY_SKILLS;
+      },
+    });
   } catch {
+    // Keep nothing from a failed read: the next one starts over.
+    forget(file);
     return null;
   }
-  parses++;
-  const skills = collectSkills(skillLinesOfText(text));
-  cache.delete(file);
-  cache.set(file, { key, skills });
-  return skills;
+  if (read.lines > 0 || read.tail !== "") {
+    parses++;
+    fold.skills = skillsOfFold(fold, read.tail);
+  }
+  fold.stamp = { dev: st.dev, ino: st.ino, size: st.size, mtimeMs: st.mtimeMs };
+  remember(file, fold);
+  return fold.skills;
 }
 
-/** Drop the least recently used files past the cap, but never one of the `keep` newest (this call's own). */
+/** Drop the least recently used files past the cap (files or entries), but never one of the `keep` newest
+    (this call's own). */
 function trim(keep: number): void {
   const cap = Math.max(CACHE_MAX, keep);
-  for (const file of cache.keys()) {
-    if (cache.size <= cap) break;
-    cache.delete(file);
+  let evictable = cache.size - Math.min(keep, cache.size);
+  for (const [file, fold] of cache) {
+    if ((cache.size <= cap && keptItems <= itemsMax) || evictable <= 0) break;
+    forget(file);
+    evictable--;
   }
 }
 
@@ -122,5 +268,5 @@ export async function workerSkills(workers: readonly WorkerInfo[], file: WorkerF
 
 /** Drop one file's cached parse: exported for tests, and after a worker's transcript is rewritten. */
 export function forgetWorkerSkills(file: string): void {
-  cache.delete(file);
+  forget(file);
 }

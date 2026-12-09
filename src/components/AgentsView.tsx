@@ -15,8 +15,10 @@ import {
   inDefaultScope,
   latestLanded,
   pageGroups,
+  hereRows,
   rateReader,
   sortRows,
+  spendIdsKey,
   teamForLink,
   totalsLine,
   visibleRows,
@@ -29,6 +31,7 @@ import { landedFoldWords } from "../lib/project-sessions";
 import { relativeTime, tildePath } from "../lib/format";
 import { browserZone, costsHref, type CostsQuery, DEFAULT_COSTS_QUERY } from "../lib/cost-history";
 import { agentsHref, teamKey } from "../lib/insights";
+import { activeHostFilter, chooseHostFilter, hostFilterLabel, hostFilterShown, hostOf, SELF_FILTER, selfLabel } from "../lib/mesh";
 import { createPoll, type Poll } from "../lib/poll";
 import { quoted } from "../lib/session-groups";
 import { home } from "../lib/ui-state";
@@ -41,7 +44,11 @@ import { DEFAULT_PERF_QUERY, type PerfQuery, perfHref } from "../lib/perf";
 import { InsightsPage, ListSkeleton } from "./InsightsPage";
 import { createSessionListState, LandedGroup, SessionGroup, SessionRows } from "./SessionList";
 import { type BoardRowCtx, busyOf, SessionBoardRow } from "./SessionBoardRow";
+import { MeshHostMenu } from "./MeshHostMenu";
 import { Icon } from "./ui";
+
+/** A session on another host: this host reads no worktrees, spend or tokens for it. */
+const remote = (path: string) => hostOf(path) !== null;
 
 /** Spend moves with every call, but a minute is fresh enough for a head figure and a row's spend line. */
 const USAGE_POLL_MS = 60_000;
@@ -111,12 +118,17 @@ function AgentsTabs(props: { tab: AgentsTab }) {
 /** `#/agents`: every session on one board; what it's about, where it stands and its worktrees folded inside. */
 export function AgentsView(props: {
   agents: Poll<AgentsAnswer>;
+  /** The board's sessions: this host's and every connected host's, under the host filter (App). */
   sessions: SessionSummary[] | undefined;
+  /** This host's sessions only: what the Costs and Time Spent tabs name their rows from (this host's ledger). */
+  hereSessions: SessionSummary[] | undefined;
   now: number;
   /** Team a `#/agents/<teamKey>` link names: its session stays on the board and its pane opens on Agents. */
   focusTeam: string | null;
   titleRef?(el: HTMLHeadingElement): void;
   onRefresh(): void;
+  /** Read the other hosts' session lists again now, not at the next poll. */
+  onReadPeers(): void;
   onArchiveChanged(path: string, archived: boolean): void;
   onOpenSubagents(path: string): void;
   detailsPath: string | null;
@@ -176,7 +188,7 @@ export function AgentsView(props: {
    * A string, so the poll below restarts only when the SET changes, never on a fresh list.
    */
   const treesKey = createMemo(() =>
-    onCosts() ? "" : worktreePathsKey(filter() === "unmerged" ? sortRows(rows().filter(inDefaultScope)).slice(0, limit()) : drawn()),
+    onCosts() ? "" : worktreePathsKey(filter() === "unmerged" ? sortRows(hereRows(rows().filter(inDefaultScope), remote)).slice(0, limit()) : drawn(), remote),
   );
   const readTrees = async (key: string) => {
     if (!key || document.hidden) return;
@@ -204,7 +216,7 @@ export function AgentsView(props: {
   const today = createPoll(() => getUsageToday(browserZone()), USAGE_POLL_MS);
   const [spends, setSpends] = createSignal<ReadonlyMap<string, number>>(new Map());
   /** The rendered rows' session ids, as one string: the poll restarts only when the SET changes. */
-  const spendKey = createMemo(() => (onCosts() ? "" : drawn().map((r) => r.session.id).join(",")));
+  const spendKey = createMemo(() => (onCosts() ? "" : spendIdsKey(drawn(), remote)));
   const readSpends = async (key: string) => {
     if (!key || document.hidden) return;
     try {
@@ -287,7 +299,10 @@ export function AgentsView(props: {
     treesOf,
     renaming: (p) => renaming() === p,
     setRenaming,
-    onRefresh: () => props.onRefresh(),
+    onRefresh: (p) => {
+      props.onRefresh();
+      if (p && remote(p)) props.onReadPeers();
+    },
     onArchiveChanged: (p, a) => props.onArchiveChanged(p, a),
     onOpenSubagents: (p) => props.onOpenSubagents(p),
     get detailsPath() {
@@ -307,9 +322,23 @@ export function AgentsView(props: {
   /** Where a session belongs, its row's third line. */
   const where = (s: SessionSummary) => whereLine(s, (p) => tildePath(p, home()));
 
-  const meta = () => (props.sessions ? totalsLine(totals()) : undefined);
+  /** The host the host filter narrows the board (and the session list) to, by name; null for All. */
+  const narrowedTo = createMemo(() => {
+    const f = activeHostFilter();
+    return f === null ? null : hostFilterLabel(f);
+  });
+  /** Whose spend and unmerged the totals name: this host's alone as ever, named beside other hosts' rows under All
+      hosts, none when the board is narrowed to another host. */
+  const totalsHere = (): string | false | undefined => {
+    if (!hostFilterShown()) return undefined;
+    const f = activeHostFilter();
+    return f === null ? selfLabel() : f === SELF_FILTER ? undefined : false;
+  };
+  const meta = () => (props.sessions ? totalsLine(totals(), totalsHere()) : undefined);
   const metaTitle = () =>
-    "Sessions working, sessions live, what this device has spent since midnight at API prices (every call, subscriptions included), and unmerged branches in the worktrees read so far.";
+    hostFilterShown()
+      ? `Sessions working and sessions live on the board, whichever host they're on; what ${selfLabel()} has spent since midnight at API prices (every call, subscriptions included); and unmerged branches in ${selfLabel()}'s worktrees read so far.`
+      : "Sessions working, sessions live, what this device has spent since midnight at API prices (every call, subscriptions included), and unmerged branches in the worktrees read so far.";
 
   const emptyLine = () => {
     const t = totals();
@@ -329,6 +358,7 @@ export function AgentsView(props: {
       onRefresh={() => {
         props.agents.refetch();
         props.onRefresh();
+        props.onReadPeers();
         today.refetch();
         if (onCosts()) setCostsTick((n) => n + 1);
         else {
@@ -343,29 +373,35 @@ export function AgentsView(props: {
       class="agents-page"
     >
       <AgentsTabs tab={tab()} />
-      <Show when={props.costs}>{(q) => <CostsTab query={q()} sessions={props.sessions} now={props.now} tick={costsTick()} />}</Show>
+      <Show when={props.costs}>{(q) => <CostsTab query={q()} sessions={props.hereSessions} now={props.now} tick={costsTick()} />}</Show>
       <Show when={props.performance}>{(q) => <PerformanceTab query={q()} now={props.now} tick={costsTick()} />}</Show>
-      <Show when={props.time}>{(q) => <TimeTab query={q()} sessions={props.sessions} now={props.now} tick={costsTick()} />}</Show>
+      <Show when={props.time}>{(q) => <TimeTab query={q()} sessions={props.hereSessions} now={props.now} tick={costsTick()} />}</Show>
       <Show when={!onCosts()}>
       <div class="agents-tabpanel" id="agents-tabpanel" role="tabpanel" aria-labelledby="agents-tab-board">
       <Show when={props.sessions} fallback={<ListSkeleton groups={1} rows={3} />}>
         <div class="board-bar">
-          <label class="search board-search">
-            <Icon name="search" small />
-            <span class="visually-hidden">Search sessions</span>
-            <input
-              class="input"
-              type="search"
-              placeholder="Search title, gist, path, branch"
-              value={query()}
-              onInput={(e) => setQuery(e.currentTarget.value)}
-              onKeyDown={(e) => {
-                if (e.key !== "Escape" || !query()) return;
-                e.preventDefault();
-                setQuery("");
-              }}
-            />
-          </label>
+          <div class="board-bar-top">
+            <label class="search board-search">
+              <Icon name="search" small />
+              <span class="visually-hidden">Search sessions</span>
+              <input
+                class="input"
+                type="search"
+                placeholder="Search title, gist, path, branch"
+                value={query()}
+                onInput={(e) => setQuery(e.currentTarget.value)}
+                onKeyDown={(e) => {
+                  if (e.key !== "Escape" || !query()) return;
+                  e.preventDefault();
+                  setQuery("");
+                }}
+              />
+            </label>
+            {/* The session list's host menu, the same choice: it narrows both lists, and shows here at every width. */}
+            <Show when={hostFilterShown()}>
+              <MeshHostMenu value={activeHostFilter()} onChange={chooseHostFilter} bar />
+            </Show>
+          </div>
           <div class="board-filters" role="group" aria-label="Filter sessions">
             <For each={BOARD_FILTERS}>
               {(f) => (
@@ -373,6 +409,7 @@ export function AgentsView(props: {
                   type="button"
                   class="board-filter"
                   aria-pressed={filter() === f.id ? "true" : "false"}
+                  title={f.id === "unmerged" && hostFilterShown() ? "This host's worktrees only" : undefined}
                   onClick={() => setFilter((cur) => (cur === f.id ? null : f.id))}
                 >
                   <Show when={filter() === f.id}>
@@ -388,7 +425,8 @@ export function AgentsView(props: {
           <div class="board-caption">
             <p class="board-count-line" aria-live="polite">
               {shown().length} {shown().length === 1 ? "session" : "sessions"}
-              {filter() ? "" : query().trim() ? " across every session" : " live or open in Sova"}
+              {narrowedTo() ? ` on ${narrowedTo()}` : ""}
+              {filter() ? "" : query().trim() ? (narrowedTo() ? "" : " across every session") : " live or open in Sova"}
             </p>
             <Show when={meta()}>
               <p class="board-totals" title={metaTitle()}>

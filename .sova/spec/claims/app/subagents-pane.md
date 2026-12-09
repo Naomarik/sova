@@ -271,6 +271,28 @@ pane's (§design/deviations): drawn from the strip's own scroll where the browse
 browser that can't (Firefox) from one shared script that marks which edges have tabs past them, so
 it fades the same, and only then, everywhere.
 
+## §app.subagents-pane/session-rows — The Session and Timeline tabs read only the new rows
+
+The Session and Timeline tabs draw from the pane's own copy of the chat's rows, read from its saved
+file as light rows (`GET /api/transcript?view=light`), never from the open thread. The pane reads it
+when it opens and again after each change to the file (a reply's end in a hosted chat, an append in
+a watched one) and after a rewind.
+
+- **Only the new rows.** After the first read the pane asks only for the rows after the last one it
+  holds (`after=<row id>`, with `set=<row set>`, the row set its copy came from), and adds them to
+  its copy: a reply costs the pane its new rows, never the whole branch again.
+- **The whole branch when earlier rows changed.** When the server's rows were built again since
+  that copy (a rewind, a fork, or a fact that makes earlier rows read differently: a connected tool
+  server's list renaming earlier tool rows, a new alignment document, a shell command stopped or
+  timed), or the row the pane names isn't on the branch, the answer is the whole branch (`whole:
+  true`) and the pane replaces its copy with it. A row the pane already holds never reads
+  differently from the same row in a whole answer.
+- **One read at a time.** A change that comes while a read is on its way is read once, after it,
+  never as a second read at once; closing the pane stops the read in flight.
+- **Older servers and pages.** A server that predates the ask answers the whole branch, which the
+  pane takes as a whole replacement; a page that doesn't ask gets the whole branch, as before.
+  Nothing on screen differs between the two.
+
 ## §app.subagents-pane/time-spent — Time Spent: what the tab shows
 
 Time Spent says how long you have been with this session and how long its agent has worked. It is
@@ -643,9 +665,14 @@ read** counts the skills opened by this chat and every one of its workers.
   counted worker whose name none of them opened, each once: its name, its description under it and
   its ≈ size, the same estimate. Its rows don't open. With none, the section isn't shown.
 - **Live.** The list follows the pane's insight, read every 3 s while the pane is open: it updates
-  as this chat or a worker opens more, and as a worker joins, with no reload. The server keeps each
-  worker's parsed record per file until the file changes, so a poll of a chat with many workers
-  reads again only the files that changed.
+  as this chat or a worker opens more, and as a worker joins, with no reload. A read never starts
+  while the one before it is still on its way: on a server slower than 3 s the next starts as soon
+  as that one answers, so reads never pile up; closing the pane stops the poll, and a read already
+  on its way finishes. Tabs
+  asking for the same chat's insight at once share one read on the server. The server keeps each
+  worker's parsed record per file and, when the file grew, reads only what was added since its
+  last look; a file that shrank, was replaced or was rewritten in place is read whole again. So a
+  poll of a chat with many workers reads only the new lines of the files that changed.
 - **Rejected.** A grid of workers by skills, a Skills tab of its own, and counts across the whole
   project.
 

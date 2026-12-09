@@ -180,6 +180,11 @@ a.psess-link, a.psess-link:hover { color: var(--color-ink); text-decoration: non
 
 /* The where line is one line at every width: a long folder is cut, whole on hover. */
 .psess-row .board-where { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
+/* Another host's row: its host's mark (mesh.css `.session-host`, the session list's) before where it belongs. The
+   mark keeps its own width cap; the place takes the rest and is the part that cuts. */
+.psess-row .board-where-host { display: flex; align-items: center; gap: var(--space-1); }
+.board-where-host .board-where-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.board-where-host .board-where-text::before { content: "·"; margin-right: var(--space-1); }
 
 /* The activity cell's third line, under the age: what the session and its workers have spent, muted; cut if ever too
    long for the column (the figure whole in its title). */

@@ -23,7 +23,7 @@ const { inputActionOf, sessionOwnMessages } = await import("./message-input");
 const { MessageLabeller, labelRequest } = await import("./message-labeller");
 const { MessageLabelStore, UNSORTED_BELOW } = await import("./message-labels");
 const { attributeMessages, pendingMessages, showsMessages } = await import("./time-spent-messages");
-const { acceptAllMessage, composeWithPicks } = await import("../src/lib/align-picks");
+const { acceptAllMessage, composeWithPicks, goAheadMessage } = await import("../src/lib/align-picks");
 const { reviewRequestMessage } = await import("../src/lib/align-review");
 
 after(() => rmSync(agentDir, { recursive: true, force: true }));
@@ -191,6 +191,7 @@ describe("a reload tells a button from typing", () => {
     assert.equal(inputActionOf(playbook), "playbook");
     assert.equal(inputActionOf(playbookTurnText({ title: "B", dir: "/p/b", body: "Do.\n" }, "Brand is Acme")), "playbook");
     assert.equal(inputActionOf(acceptAllMessage("al_3")), "picks");
+    assert.equal(inputActionOf(goAheadMessage("al_3")), "picks");
     assert.equal(inputActionOf(reviewRequestMessage("al_3", "plan")), "review");
     assert.equal(inputActionOf(reviewRequestMessage("al_3", "diff")), "review");
     assert.equal(inputActionOf(composeWithPicks({ al_3: [{ q: "q1" }, { q: "q3" }] } as never, "")), "picks");
@@ -201,6 +202,7 @@ describe("a reload tells a button from typing", () => {
   test("picks with words of the user's own, and plain words, are typed", () => {
     assert.equal(inputActionOf(composeWithPicks({ al_3: [{ q: "q1" }] } as never, "and make it blue")), null);
     assert.equal(inputActionOf("al_3 looks fine, go with your recommendations"), null);
+    assert.equal(inputActionOf("al_3 go ahead"), null);
     assert.equal(inputActionOf("Playbook: what do you think of it?"), null);
     assert.equal(inputActionOf("/home/me/file.ts is wrong"), null);
   });

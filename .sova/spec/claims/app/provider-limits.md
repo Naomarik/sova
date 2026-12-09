@@ -58,7 +58,7 @@ and every process on the device reads and writes them the same way.
   While the limit is lowered (§app.provider-limits/rate-limit) it adds `(lowered after a rate limit)`.
 - In Sova the chat's status line shows it while that session's turn runs, in place of Working, and
   the session's row in the list gives it as its replying mark's `title` and in the row's accessible
-  name, instead of "pi is replying in this session"; the row's time column still shows its time. A running worker waiting on its provider reads **Queued** in its
+  name, instead of "pi is replying in this session"; the row's facts line still shows its time. A running worker waiting on its provider reads **Queued** in its
   row (§app.subagents-pane/worker-rows): a plain `.chip` with a dot, never pulsing, with the waiting
   text as the chip's `title`. The TUI shows the same text in its status bar, and clears it when
   the request is sent.

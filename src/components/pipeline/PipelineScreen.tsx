@@ -204,7 +204,7 @@ export function PipelineScreen(props: { projectId: string; root: string; name: s
             >
               {label(w)}
               <Show when={w === "runs" && v()}>
-                <span class="pl-tab-count">{(v()?.checking.length ?? 0) + (v()?.waiting.length ?? 0) + (v()?.recent.length ?? 0)}</span>
+                <span class="chip chip-count pl-tab-count">{(v()?.checking.length ?? 0) + (v()?.waiting.length ?? 0) + (v()?.recent.length ?? 0)}</span>
               </Show>
               <Show when={w === "proposal" && prop().state !== "none"}>
                 <span class={`chip chip-solid${prop().state === "ready" ? " chip-accent" : ""}`}>

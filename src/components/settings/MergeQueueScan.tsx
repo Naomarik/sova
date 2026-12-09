@@ -75,7 +75,7 @@ export function MergeQueueScan(props: { project: string; target: string; scan: S
         <span class="mqs-value" data-testid="scan-in-effect">
           {scanInEffectWords(s())}
         </span>
-        <Show when={s().from === "computer" && !props.readOnly} fallback={<span class="mqs-tag">{s().from === "computer" ? "This computer" : "Project file"}</span>}>
+        <Show when={s().from === "computer" && !props.readOnly} fallback={<span class="chip mqs-tag">{s().from === "computer" ? "This computer" : "Project file"}</span>}>
           <button type="button" class="button button-sm button-ghost" disabled={busy()} aria-busy={busy() ? "true" : undefined} onClick={() => void clear()}>
             Clear Override
           </button>

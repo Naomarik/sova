@@ -76,7 +76,8 @@
       "server/cleanup-dry-run.test.ts",
       "server/chat-handle.ts",
       "server/sessions-shell-only.test.ts",
-      "server/cleanup-moved-guard.test.ts"
+      "server/cleanup-moved-guard.test.ts",
+      "server/sessions-index-tracked.test.ts"
     ],
     "agreed": {
       "by": "omar",
@@ -271,7 +272,8 @@
       "src/lib/row-place.ts",
       "src/lib/row-context.ts",
       "src/lib/context.ts",
-      "server/session-scan.ts"
+      "server/session-scan.ts",
+      "server/sessions-index-tracked.test.ts"
     ],
     "agreed": {
       "by": "user",

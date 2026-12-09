@@ -507,7 +507,10 @@
       "src/lib/setup-chat.ts",
       "src/components/SetupChat.tsx",
       "server/projects/runtime-routes.ts",
-      "shared/playbook-review.ts"
+      "shared/playbook-review.ts",
+      "shared/setup-start.ts",
+      "src/components/SetupStart.tsx",
+      "server/projects/setup-chat.ts"
     ]
   },
   "§design.copy-deck/project-stakeholder": {

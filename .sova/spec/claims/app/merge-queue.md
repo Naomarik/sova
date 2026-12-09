@@ -28,8 +28,11 @@ A failure goes to the branch's chat only once the same check passed on the targe
 The project's folder rules, read from the branch, add the checks its changes call for, applied by
 Sova at the start of every run (§app.merge-queue/rules). Each run is planned before it starts, with a
 fingerprint of its inputs (§app.merge-queue/plan), and everything that happens to an entry or the
-queue is recorded, with when and why (§app.merge-queue/activity). One screen explains the whole
+queue is recorded, with when and why (§app.merge-queue/activity), and counted over any period
+(§app.merge-queue/history-summary). One screen explains the whole
 queue, its runs and its history, and the project's releases (§app.merge-queue/explainer).
+A project may name the files it regenerates, so a conflict only in them settles itself
+(§app.merge-queue/regenerate).
 
 A chat working the project's merge playbook, the **merge thread** (§chat.merge-queue/thread),
 helps:
@@ -675,7 +678,9 @@ own folder, so a failure at any step, the first included, has its log.
    thread's resolution is used. Git's recorded resolutions (rerere) are never used here, whatever
    the user's git config says. A conflict goes to the merge thread's judgement
    (§app.merge-queue/conflicts), except one only in files under `.sova/spec/drafts/`, which the
-   queue settles itself, keeping the target's side, and goes on (§chat.worktrees/drafts-never-land).
+   queue settles itself, keeping the target's side, and goes on (§chat.worktrees/drafts-never-land),
+   and one whose every other conflicted file is a file the project regenerates, which takes the
+   regenerate step instead (§app.merge-queue/regenerate).
    Except for a release's entry, what is merged is a stand-in of the approved commit whose drafts
    are their merge base's, less the old drafts of the target it removed whole, so none of the
    branch's draft edits enters the merge (Git's rename detection can't carry one onto an official
@@ -822,6 +827,10 @@ event, with when it happened and why:
 - paused and resumed, by whom and why;
 - a leftover git lock cleared in the merge copy, with its file and how old it was
   (§app.merge-queue/leftover-lock);
+- a conflict, with every conflicted file whole (never only the newest conflict's), so the history
+  summary counts conflicts by file (§app.merge-queue/history-summary);
+- the regenerate step: regenerated, with its files, or fell back to the conflict path, with why
+  (§app.merge-queue/regenerate);
 - checked again after a chat found nothing to fix, by the user's Check Again or the merge thread,
   with why and the try its run counts (§app.merge-queue/back-in-line);
 - landed; pushed, or not pushed and why.
@@ -845,7 +854,8 @@ in its history (§app.merge-queue/history).
 ## §app.merge-queue/plan — Each run's plan, worked out before it starts
 
 **Planned first.** Before a run starts, Sova works out its plan: every step it will take (copy,
-merge, setup, install, docs, each check with its tag, selection and reason, the review, the private
+merge, setup, install, "Regenerate conflicted files" only when the merge's conflict is confined to
+the project's regenerated files (§app.merge-queue/regenerate), docs, each check with its tag, selection and reason, the review, the private
 names and secrets step unless the project's scan is off, the land and the push or publish) and every
 optional step it won't take, each with its reason. A scan turned off leaves its step out of the plan
 altogether, never listed as skipped (§app.merge-queue/scan-setting). The plan is saved with the run, with a fingerprint of its inputs: the approved
@@ -1548,6 +1558,8 @@ Sova restarts itself once the queue is idle", or "regenerated the lockfile". Sov
 - tests already failing on the target;
 - a test check broken on the target, with its flag line (§app.merge-queue/blame);
 - what a conflict resolution did;
+- what the regenerate step regenerated ("Regenerated {files} with {command}",
+  §app.merge-queue/regenerate);
 - "No checks declared".
 
 A landing whose branch changes the project's scan for private names and secrets in its project file
@@ -1736,6 +1748,12 @@ no merge thread, chat or user hears of it as a conflict (§chat.worktrees/drafts
 merge that also conflicts elsewhere, the draft files are settled the same way and only the others
 go to the thread.
 
+**Conflicts only in regenerated files settle by themselves.** On a project that declares the files
+it regenerates, a merge whose every conflicted file outside the drafts is one of them takes the
+regenerate step (§app.merge-queue/regenerate) before anyone hears of it; only when that step falls
+back does it go to the merge thread as below. A merge that also conflicts in any file a person
+wrote goes to the thread exactly as before, nothing regenerated.
+
 **Before Land.** A finished branch that only conflicts with the target reads Ready to land
 (§chat.worktrees/ready-to-land), and its chat is never asked to resolve the conflict itself: a note
 sent before Land for other blockers says not to (§chat.worktrees/blocks-landing). After Land the
@@ -1808,6 +1826,49 @@ or every minute), and it never goes to the chat unjudged; it waits as long as th
 notification and no question to the user. The queue moves on to the next entry meanwhile. An
 approval from before the standing Land keeps the old way: the conflict goes back to the branch's
 chat by itself, with the conflicting files named.
+
+## §app.merge-queue/regenerate — Regenerating conflicted files the project builds
+
+**Optional, and the project's.** A project may name the files it regenerates and the one command
+that rebuilds them, in its definition's `merge` section: `regenerate`, with `paths` (globs, at most
+50), `run` (the command, as an argv like setup's) and an optional `timeout` (seconds, default 120, at
+most 1800) (§app.project-services/contract). The queue knows nothing about particular files: which
+ones, and how they are rebuilt, is the project's, written by its Setup chat on a setup branch with
+the user's go-ahead (§app.project-setup/landing-review). It is always read from the target's
+definition, never the branch's. Validation refuses a glob that matches one of the install's inputs
+(a lockfile can't be regenerated: the install runs offline) or `.sova/project.json`.
+
+**Only when every conflict is in those files.** The step runs only when every conflicted file of the
+merge, drafts apart (§app.merge-queue/conflicts), matches `paths`. A conflict in any other file, a
+mixed one included, takes today's path unchanged and nothing is regenerated.
+
+**What it does, in order.** In the merge copy: it takes the target's side of each conflicted file and
+finishes the merge; runs the project's setup and dependency install exactly as a run does
+(§app.merge-queue/run), so the command sees the branch's dependencies; runs the command with the
+conflicted paths appended to its argv and in `SOVA_REGENERATE_PATHS` (one per line), within its time
+limit. It is accepted only when the command exits 0, no unmerged path remains, and the command
+changed nothing outside `paths` (against the tree after setup and the install); every declared file
+that then differs from the merge commit, whether the command rebuilt it or setup and the install
+already had, goes into the merge commit, so the commit holds exactly the files the checks see, and
+the run goes on to the docs and the checks, which judge the result as any merge.
+Any other outcome (a non-zero exit, the time limit, a change outside `paths`) falls back to today's
+conflict path (§app.merge-queue/conflicts), with the step's log on the run.
+
+**Shown where it ran.** The run shows a step **Regenerate conflicted files** with its log, only when
+it was used (§app.merge-queue/plan); its event says what it regenerated or why it fell back
+(§app.merge-queue/activity); the landing's note says so (§app.merge-queue/note); Settings → Merge
+Queue lists the setting (§app.merge-queue/settings), and so do the Setup proposal
+(§app.project-setup/proposal) and the queue screen's merge stage ("Generated files",
+§app.merge-queue/explainer).
+
+**Read before Land too.** A branch whose only conflict with the target is in regenerated files reads
+as settling by itself: Land doesn't count it as a conflict already there, and the branch's reading
+isn't Conflicts with {target} for it (§chat.worktrees/pane).
+
+**Proved by a dry run.** A dry run of a setup branch (§app.project-setup/trial) proves the step the
+same way, after setup and install: on an up-to-date copy, the command run over every tracked file
+matching `paths` must exit 0 and change nothing, and the declared files as built after setup, the
+install and the command must be the committed ones, else the dry run fails with the step's log.
 
 ## §app.merge-queue/resolve-copy — A conflict's scratch copy, made and removed by Sova
 
@@ -2039,6 +2100,8 @@ project it serves, it shows, top to bottom:
   described as "One branch
   at a time, in order. Each is merged onto {target} in a separate copy and checked there; {target}
   then moves to exactly that commit."
+- **The week**, under the summary line and above the Merge thread card: the readout of the last 7
+  days (§app.merge-queue/health).
 - **The Merge thread card**, under the head: the thread's state, a question waiting on the user,
   **Open Merge Thread** (the tab's only one) and **Start Fresh…**, or a line saying no thread runs
   now
@@ -2762,6 +2825,37 @@ list nor the history has. Each such row is marked partial: its branch, commit, r
 run's result, blame and failing tests, and its times are known; its fix rounds, review findings and
 requests are not. A refusal naming a partial row says "partial".
 
+## §app.merge-queue/history-summary — The queue's history, counted
+
+**One count, read-only.** `merge.history` (§app.project-services/merge-verbs) answers what the
+queue's own records say about a period, by default the last 30 days: Sova counts it from the
+history, the events and the run records (§app.merge-queue/history, §app.merge-queue/activity),
+changing nothing. It counts:
+- branches landed;
+- branches that needed more than one Land for one landing (every Land since the branch's previous
+  landing counts toward it, so a Land Again for newer work after a landing starts a new count), and
+  what came just before each extra Land (a decision answered Land, a removal, a send-back, or Land
+  pressed again while the earlier one still stood), and how many of those branches still wait at the
+  period's end;
+- conflicts by file, and how each ended (the merge thread resolved it, the chat fixed it, the user
+  decided, sent back and not answered before the entry moved on, removed, out of tries, still open);
+- failing tests by whose failure it was (the branch's, the target's, flaky, the machine's, a
+  resolution's, the reviewer's, or can't tell), each with when it was first and last seen;
+- the checks the merge thread added by hand, with its reasons;
+- send-backs by cause, and how the chats answered;
+- Land to landed, typical and longest, split by what it waited on (the line, the checks, the merge
+  thread, the chat, the user);
+- how long cards waited on the user, and each card's own wait;
+- pauses and restarts by cause;
+- each check's typical and slowest time.
+
+**Every number names its cases.** Each count names its branches, entries and runs, so a reader can
+open any of them; each list is capped, with how many it left out. Where the records start after the
+period does, it says from when it counted ("Since {date}"), never guessing before it. It is the one count: the
+Merge Queue tab's weekly readout (§app.merge-queue/health), the Setup chat's opening health line
+(§app.project-setup/opening) and its landing review (§app.project-setup/landing-review) all read
+it, so they never disagree.
+
 ## §app.merge-queue/health — The Landed history, searchable, with the queue's health
 
 **Every landing, not just the newest.** The Landed tab (§app.merge-queue/view) shows the newest 20
@@ -2775,6 +2869,13 @@ history and the runs' records: the usual time to land (from approval to landed),
 and the usual reasons a branch was sent back. A number shows only with at least 3 runs behind it;
 with fewer, the summary leaves it out rather than guess. The same summary and history show on the queue screen's Runs, Branch stories
 and Setup history views (§app.merge-queue/explainer).
+
+**The week, in a few lines.** The Merge Queue tab also shows, under its head's summary line, a small
+readout of the last 7 days, read
+from the queue's counted history (§app.merge-queue/history-summary), never counted apart: branches
+landed, how many needed more than one Land and why, the time from Land to landed, and the hours
+cards waited on the user. The reasons are one click away: each number opens to the branches and
+what happened to each.
 
 ## §app.merge-queue/explainer — The queue explained, on one screen
 
@@ -3267,8 +3368,10 @@ queue uses."
   on exactly this code isn't run again; a few are re-checked at each landing. Reruns and releases
   always run in full." while on and "Every check runs in full." while off
   (§app.server-runtime/test-reuse), and "Longest a check runs: 30 min" (Set by Sova).
-- **Before the checks**: Setup (its steps), Install (when it runs, offline, its time limit), and "A
-  failed setup: tried again once after 60 s" (Set by Sova).
+- **Before the checks**: Setup (its steps), Install (when it runs, offline, its time limit), "A
+  failed setup: tried again once after 60 s" (Set by Sova), and, when the project declares one,
+  **Regenerated files**: its paths, its command and its time limit (§app.merge-queue/regenerate),
+  read only like setup and install.
 - **Review**: Review each landing (on or off), Instructions (the kit's folder and file count,
   with **Open Folder**), Model with **Change** (§app.merge-queue/models), and Time limit ("20 min,
   tried twice, then the queue pauses", Set by Sova) (§app.merge-queue/review).

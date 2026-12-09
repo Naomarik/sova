@@ -209,7 +209,8 @@ from a hidden line in its turn, never from its tool's fixed wording: one line fo
 repository and one for each repository of the worktrees it tracks. The block starts "From Sova
 (not the user's words; nothing to answer):". It is said at the chat's first turn and again only
 when a repository's answer changes (§app.merge-queue/served), never at every turn; after Sova
-restarts, each chat hears its lines once more.
+restarts, each chat hears its lines once more. A Setup chat's block may also carry the line telling it
+to read its changed manual again (§app.project-setup/chat).
 - A repository the queue serves: "Landing note for {root}: branches reach {target} only through Sova's merge queue.
   Never merge into {target} yourself. When the user types "land it" or "merge it" here, commit
   what's left and call worktree land (it queues the branch; the queue checks and lands it). When a

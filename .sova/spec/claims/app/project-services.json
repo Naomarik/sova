@@ -180,9 +180,9 @@
       "server/merge-queue/check-shapes.integration.test.ts"
     ],
     "agreed": {
-      "by": "user",
-      "at": "2026-12-04T09:33Z",
-      "source": "pi-session:3596315a-0745-4ba3-9e09-6dacd36a2f34#5ff9b187"
+      "by": "naomarik",
+      "at": "2026-12-08T23:30Z",
+      "source": "pi-session:bbad43dd-05cf-4fcb-8c91-718c5bba6526#3ac8652b"
     }
   },
   "§app.project-services/create": {
@@ -536,7 +536,7 @@
     ],
     "agreed": {
       "by": "naomarik",
-      "at": "2026-12-08T23:20Z",
+      "at": "2026-12-08T23:30Z",
       "source": "pi-session:bbad43dd-05cf-4fcb-8c91-718c5bba6526#3ac8652b"
     },
     "code": [
@@ -570,6 +570,10 @@
       "server/merge-queue/review-verdict.ts",
       "server/merge-queue/history.ts",
       "server/merge-queue/routes-activity.test.ts",
+      "server/read-only-requests.ts",
+      "server/read-only-requests.test.ts",
+      "server/project-verb-params.test.ts",
+      "server/project-services/slim-tools-verbs.test.ts",
       "server/merge-queue/rulings.ts"
     ]
   },

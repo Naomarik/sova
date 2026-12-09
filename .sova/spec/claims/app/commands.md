@@ -79,7 +79,8 @@ terminal has the session open, `new` makes a new one) and a `meshNeed`.
   `project.verb.release.abandon`, `project.verb.release.withdraw`, `mcp.servers.list`,
   `mcp.server.status`, `project.verb.release.note`, `project.coding.start`, `project.icon.get`,
   `project.icon.upload`, `project.icon.letters`, `project.icon.remove`,
-  `project.merge-queue.landing-summary`, `project.glance`, `session.job.list`,
+  `project.merge-queue.landing-summary`, `project.merge-queue.history-summary` (the queue's counted
+  history, §app.merge-queue/history-summary), `project.glance`, `session.job.list`,
   `session.job.stop`, `session.pairs.list`, `session.pairs.unpair`, `session.pairs.resume`,
   `attention.dismiss`, `attention.undismiss`, `project.copies.running`, `usage.time`,
   `project.merge-queue.dry-run.start`, `project.merge-queue.dry-run.stop`, `project.merge-queue.fix`,

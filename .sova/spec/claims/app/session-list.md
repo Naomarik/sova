@@ -459,7 +459,8 @@ label a person reads says "sessions pane".
   and the empty-husk cleanup keeps it) — is never
   listed, except: **a husk with a stored draft is** (§chat.composer/behavior, Drafts), or showing a
   playbook's card, previewed `Playbook: {title}` (§chat.playbooks/run-card), and so is a husk that
-  carries a profile (§chat.profiles/singleton), as an ordinary `Untitled` row. The server sends it
+  carries a profile (§chat.profiles/singleton), as an ordinary `Untitled` row, and so is a project's
+  Setup chat waiting for its first message (§app.project-setup/opening), listed by its title. The server sends it
   with `SessionSummary.draftPreview`, the draft's first non-empty line cut to about 80 characters.
   A draft holding only images counts too, and its preview is the count: `1 image`, `2 images`.
   The row keeps its `Untitled` title in `--color-ink-muted`. Line 2 leads with the `pencil` icon,
@@ -2506,7 +2507,7 @@ sessions in bulk. It uses `POST /api/sessions/cleanup` (`cleanupSessions` in `sr
 - **Actions.** `{ mode: "age", minAgeDays: 7 }`, `{ mode: "age", minAgeDays: 30 }`, and
   `{ mode: "husks" }` (sessions nothing was ever sent in — drafted ones included, and deleting
   one drops its stored draft too; a chat holding or running a command from shell mode is none, and
-  is kept). The server decides what matches and
+  is kept, and so is a project's Setup chat waiting for its first message). The server decides what matches and
   what it protects. The UI shows its numbers and never counts on its own. None of them ever
   matches a session in an attached organization's workspace `sessions/` (baton transcripts,
   project-overseer conversations), however old or empty; those are left out silently and are not

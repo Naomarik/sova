@@ -362,7 +362,8 @@
       "server/merge-queue/card-note.ts",
       "server/merge-queue/served.ts",
       "server/merge-queue/wire.ts",
-      "server/merge-queue/served-rule.test.ts"
+      "server/merge-queue/served-rule.test.ts",
+      "server/merge-queue/cards.test.ts"
     ],
     "agreed": {
       "by": "naomarik",

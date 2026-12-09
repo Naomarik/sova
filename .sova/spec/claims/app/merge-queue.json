@@ -10,7 +10,7 @@
     ],
     "agreed": {
       "by": "naomarik",
-      "at": "2026-12-08T23:20Z",
+      "at": "2026-12-08T23:30Z",
       "source": "pi-session:bbad43dd-05cf-4fcb-8c91-718c5bba6526#3ac8652b"
     },
     "code": [
@@ -36,7 +36,8 @@
       "server/merge-queue/run.ts",
       "server/merge-queue/run-known.integration.test.ts",
       "server/merge-queue/copy-lock.ts",
-      "server/merge-queue/run.integration.test.ts"
+      "server/merge-queue/run.integration.test.ts",
+      "server/merge-queue/regenerate.ts"
     ],
     "evidence": "verified"
   },
@@ -432,11 +433,12 @@
     "evidence": "verified",
     "requires": [
       "§chat.merge-queue/thread",
-      "§app.merge-queue/run"
+      "§app.merge-queue/run",
+      "§app.merge-queue/regenerate"
     ],
     "agreed": {
       "by": "naomarik",
-      "at": "2026-12-08T23:20Z",
+      "at": "2026-12-08T23:30Z",
       "source": "pi-session:bbad43dd-05cf-4fcb-8c91-718c5bba6526#3ac8652b"
     },
     "code": [
@@ -462,6 +464,8 @@
       "server/merge-queue/resolve-content.ts",
       "server/merge-queue/scenarios-committed-drafts.integration.test.ts",
       "server/merge-queue/run.ts",
+      "server/merge-queue/regenerate.ts",
+      "server/merge-queue/regenerate.integration.test.ts",
       "server/merge-queue/queue-covered.test.ts"
     ]
   },
@@ -760,12 +764,13 @@
       "§app.merge-queue/view",
       "§app.merge-queue/history",
       "§app.merge-queue/flaky",
-      "§app.merge-queue/explainer"
+      "§app.merge-queue/explainer",
+      "§app.merge-queue/history-summary"
     ],
     "agreed": {
-      "by": "user",
-      "at": "2026-11-22T15:49Z",
-      "source": "pi-session:3c7c31a0-41b4-469e-8e92-be7b5d04e0df#f285ca2b"
+      "by": "naomarik",
+      "at": "2026-12-08T23:30Z",
+      "source": "pi-session:bbad43dd-05cf-4fcb-8c91-718c5bba6526#3ac8652b"
     },
     "code": [
       "shared/merge-queue-health.ts",
@@ -779,7 +784,12 @@
       "shared/commands-ids.json",
       "src/components/pipeline/LandedHistory.tsx",
       "src/components/MergeQueueTab.tsx",
-      "src/components/pipeline/PipelineRuns.tsx"
+      "src/components/pipeline/PipelineRuns.tsx",
+      "src/components/MergeQueueWeek.tsx",
+      "src/lib/merge-week.ts",
+      "src/lib/api.ts",
+      "src/app.css",
+      "src/lib/merge-week.test.ts"
     ],
     "evidence": "verified"
   },
@@ -809,6 +819,34 @@
       "by": "user",
       "at": "2026-11-22T15:50Z",
       "source": "pi-session:3c7c31a0-41b4-469e-8e92-be7b5d04e0df#f285ca2b"
+    }
+  },
+  "§app.merge-queue/history-summary": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "unreviewed",
+    "requires": [
+      "§app.merge-queue/history",
+      "§app.merge-queue/activity"
+    ],
+    "code": [
+      "server/merge-queue/digest.ts",
+      "server/merge-queue/digest-read.ts",
+      "shared/merge-digest.ts",
+      "server/merge-queue/digest.test.ts",
+      "server/merge-queue/queue.ts",
+      "server/merge-queue/events.ts",
+      "server/merge-queue/routes.ts",
+      "server/merge-queue/routes-known.ts",
+      "shared/commands/projects.ts",
+      "shared/commands-ids.json",
+      "server/merge-queue/routes-known.test.ts",
+      "server/merge-queue/routes-activity.test.ts"
+    ],
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-12-08T23:30Z",
+      "source": "pi-session:bbad43dd-05cf-4fcb-8c91-718c5bba6526#3ac8652b"
     }
   },
   "§app.merge-queue/hosts": {
@@ -1125,9 +1163,9 @@
       "§chat.merge-queue/thread"
     ],
     "agreed": {
-      "by": "user",
-      "at": "2026-11-08T16:24Z",
-      "source": "pi-session:01a1b862-ad81-7407-83a5-0f6d7690b353#e02f04cc"
+      "by": "naomarik",
+      "at": "2026-12-08T23:30Z",
+      "source": "pi-session:bbad43dd-05cf-4fcb-8c91-718c5bba6526#3ac8652b"
     },
     "code": [
       "server/merge-queue/queue.ts",
@@ -1145,7 +1183,9 @@
       "src/lib/merge-review-card.test.ts",
       "server/merge-queue/queue-review.test.ts",
       ".sova/playbook-config/merge-queue/references/noting.md",
-      "system-playbooks/merge-queue/PLAYBOOK.md"
+      "system-playbooks/merge-queue/PLAYBOOK.md",
+      "shared/merge-queue.ts",
+      "src/lib/merge-queue.ts"
     ]
   },
   "§app.merge-queue/owner": {
@@ -1251,9 +1291,9 @@
       "§app.merge-queue/clean-run"
     ],
     "agreed": {
-      "by": "user",
-      "at": "2026-12-04T13:11Z",
-      "source": "pi-session:01a2379a-4f12-766a-98ca-5e8d0414bcaf#a9782af4"
+      "by": "naomarik",
+      "at": "2026-12-08T23:30Z",
+      "source": "pi-session:bbad43dd-05cf-4fcb-8c91-718c5bba6526#3ac8652b"
     },
     "code": [
       "src/components/pipeline/PipelineRuns.tsx",
@@ -1380,6 +1420,32 @@
       "server/merge-queue/scenarios-shapes.integration.test.ts",
       "server/merge-queue/scan-level.ts"
     ]
+  },
+  "§app.merge-queue/regenerate": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "unreviewed",
+    "requires": [
+      "§app.merge-queue/run",
+      "§app.merge-queue/conflicts",
+      "§app.project-services/contract"
+    ],
+    "code": [
+      "server/merge-queue/run.ts",
+      "server/merge-queue/regenerate.ts",
+      "server/merge-queue/queue.ts",
+      "server/merge-readiness.ts",
+      "shared/project-contract.ts",
+      "server/merge-queue/regenerate.integration.test.ts",
+      "server/merge-queue/regenerate.test.ts",
+      "server/merge-readiness.test.ts",
+      "server/merge-queue/queue-standing.test.ts"
+    ],
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-12-08T23:30Z",
+      "source": "pi-session:bbad43dd-05cf-4fcb-8c91-718c5bba6526#3ac8652b"
+    }
   },
   "§app.merge-queue/request-kit": {
     "kind": "behavior",
@@ -1649,7 +1715,7 @@
     ],
     "agreed": {
       "by": "naomarik",
-      "at": "2026-12-08T23:20Z",
+      "at": "2026-12-08T23:30Z",
       "source": "pi-session:bbad43dd-05cf-4fcb-8c91-718c5bba6526#3ac8652b"
     },
     "code": [
@@ -1686,6 +1752,8 @@
       "server/merge-queue/scenarios-committed-drafts.integration.test.ts",
       "server/merge-queue/scenarios-committed-drafts-host.integration.test.ts",
       "server/merge-queue/cpu-limit.ts",
+      "server/merge-queue/regenerate.ts",
+      "server/merge-queue/regenerate.integration.test.ts",
       "server/merge-queue/queue-covered.test.ts"
     ]
   },
@@ -1907,9 +1975,9 @@
       "src/components/settings/MergeQueueLandHow.css"
     ],
     "agreed": {
-      "by": "user",
-      "at": "2026-12-04T13:11Z",
-      "source": "pi-session:01a2379a-4f12-766a-98ca-5e8d0414bcaf#a9782af4"
+      "by": "naomarik",
+      "at": "2026-12-08T23:30Z",
+      "source": "pi-session:bbad43dd-05cf-4fcb-8c91-718c5bba6526#3ac8652b"
     }
   },
   "§app.merge-queue/settings-save": {
@@ -2321,7 +2389,8 @@
       "src/lib/ready-mark.ts",
       "src/lib/ready-mark.test.ts",
       "server/merge-queue/view-repeat.ts",
-      "server/merge-queue/view-repeat.test.ts"
+      "server/merge-queue/view-repeat.test.ts",
+      "src/components/MergeQueueWeek.tsx"
     ]
   },
   "§app/merge-queue": {

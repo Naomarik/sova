@@ -129,7 +129,10 @@ shell string is accepted anywhere: every command is an argv array of non-empty s
   as `test.run` plus the files, §app.merge-queue/blame); `requires` the services started in the merge copy first), or `"none"` (the
   project has no automated tests; its landings say "No checks declared"); `install` (optional,
   `{run: argv, inputs: [checkout files], timeout?}`: run in the merge copy when a branch changes
-  one of its `inputs`, as an offline install); and `review` (optional): the folder of the project's
+  one of its `inputs`, as an offline install); `regenerate` (optional, `{paths: [globs], run: argv,
+  timeout?}`: the files the project rebuilds and the one command that rebuilds them, at most 50
+  globs, `timeout` in seconds, default 120, at most 1800; refused when a glob matches one of
+  `install.inputs` or `.sova/project.json`, §app.merge-queue/regenerate); and `review` (optional): the folder of the project's
   review kit, relative to the checkout (§app.merge-queue/review); `land` (optional: `local`,
   `github-pr`, `gitlab-mr` or `push-branch`; absent: `local`), the project's way of landing, which
   this computer's own choice overrides (§app.merge-queue/strategies); and `request` (optional): the
@@ -851,7 +854,8 @@ it, and the Overseers' `sova_project_verbs` is outside this rule.
   - a copy is registered for the project (§app.project-services/instances);
   - the chat is running a playbook that proposes setup, one whose frontmatter says `proposes:
     definition`, `deploy`, `release` or `pipeline` (§app.project-runtime/verb-playbooks), however it
-    was started, by hand included.
+    was started, by hand included, or a Setup chat, whose hidden note names Sova's setup playbook
+    (§app.project-setup/context).
 
   A chat whose folder is on another computer is not offered it, whatever that folder holds.
 - **With none of these.** A new chat opens without the tool, at no cost, and the tool count in its
@@ -886,7 +890,9 @@ answering the one result shape with its own `merge` key (§app.project-services/
   target) and `merge.logs` (a run, optionally one step and a line count), and `merge.events` (a
   project, optionally narrowed to an entry, a run or a branch, and how many: the queue's recorded
   events, newest first, the history's included, §app.merge-queue/activity; a read any chat on the
-  project may call). The page reads the same events by entry, run, branch, who acted or kind, paged
+  project may call; `before`, an event, pages back to the events older than it), and `merge.history`
+  (a project and optionally a period, `since` and `until`, by default the last 30 days: the queue's
+  counted history, §app.merge-queue/history-summary; a read any chat on the project may call). The page reads the same events by entry, run, branch, who acted or kind, paged
   back from an event (`GET /api/merge-queue/projects/<project>/events`).
 - **Setting it up**: `merge.setup` (a project's checks, one test command with its time and what
   starts first, or no automated tests; a test run tries them, called **Test run of the checks** on

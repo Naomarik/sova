@@ -11,8 +11,8 @@
     ],
     "agreed": {
       "by": "naomarik",
-      "at": "2026-11-18T20:28Z",
-      "source": "pi-session:682ac9e0-ebd2-4ad7-8dad-6ccfdc7d16ce#aaa171b7"
+      "at": "2026-12-08T23:30Z",
+      "source": "pi-session:bbad43dd-05cf-4fcb-8c91-718c5bba6526#3ac8652b"
     },
     "code": [
       "server/projects/setup-chat.ts",
@@ -27,7 +27,20 @@
       "server/project-overseer.ts",
       "server/projects/runtime-routes.ts",
       "server/projects/setup-lifecycle.test.ts",
-      "server/attention.ts"
+      "server/attention.ts",
+      "system-playbooks/project-setup/PLAYBOOK.md",
+      "shared/setup-start.ts",
+      "server/merge-queue/card-note.ts",
+      "server/transcript.ts",
+      "src/components/SetupStart.tsx",
+      "src/components/SetupStart.css",
+      "src/components/BuiltinKinds.tsx",
+      "src/lib/transcript-kinds.ts",
+      "server/transcript.test.ts",
+      "src/lib/setup-start-dom.test.ts",
+      "src/lib/transcript-kinds-rule.test.ts",
+      "server/merge-queue/cards.test.ts",
+      "server/project-coding-runtime.test.ts"
     ]
   },
   "§app.project-setup/context": {
@@ -40,8 +53,8 @@
     ],
     "agreed": {
       "by": "naomarik",
-      "at": "2026-11-18T20:28Z",
-      "source": "pi-session:682ac9e0-ebd2-4ad7-8dad-6ccfdc7d16ce#aaa171b7"
+      "at": "2026-12-08T23:30Z",
+      "source": "pi-session:bbad43dd-05cf-4fcb-8c91-718c5bba6526#3ac8652b"
     },
     "code": [
       "system-playbooks/project-setup/PLAYBOOK.md",
@@ -50,7 +63,17 @@
       "system-playbooks/project-setup/references/investigate.md",
       "system-playbooks/project-setup/references/targets.md",
       "server/projects/setup-chat.ts",
-      "server/projects/setup-playbook.test.ts"
+      "server/projects/setup-playbook.test.ts",
+      "server/projects/runtime-routes.ts",
+      "server/projects/onboard.ts",
+      "shared/playbooks.ts",
+      "shared/setup-start.ts",
+      "server/build-loadout.ts",
+      "server/projects/setup-chat.test.ts",
+      "server/projects/setup-chat-open.test.ts",
+      "server/projects/setup-lifecycle.test.ts",
+      "server/project-coding-runtime.test.ts",
+      "pi-config/extensions/claude-code/provider/bridge.test.ts"
     ]
   },
   "§app.project-setup/drawing": {
@@ -61,16 +84,17 @@
       "§chat.markdown/visuals"
     ],
     "agreed": {
-      "by": "user",
-      "at": "2026-11-22T16:27Z",
-      "source": "pi-session:3c7c31a0-41b4-469e-8e92-be7b5d04e0df#f285ca2b"
+      "by": "naomarik",
+      "at": "2026-12-08T23:30Z",
+      "source": "pi-session:bbad43dd-05cf-4fcb-8c91-718c5bba6526#3ac8652b"
     },
     "code": [
       "system-playbooks/project-setup/PLAYBOOK.md",
       "system-playbooks/project-setup/references/drawing.md",
       "system-playbooks/project-setup/scripts/project-setup.mjs",
       "system-playbooks/project-setup/references/examples/clojure-vps.md",
-      "server/projects/setup-playbook.test.ts"
+      "server/projects/setup-playbook.test.ts",
+      "server/projects/setup-chat.ts"
     ]
   },
   "§app.project-setup/investigate": {
@@ -83,9 +107,9 @@
       "§app.project-runtime/deploy-playbook"
     ],
     "agreed": {
-      "by": "user",
-      "at": "2026-11-05T04:36Z",
-      "source": "pi-session:3afd71cb-9954-48a8-837f-625d03a69b14#15ceea0f"
+      "by": "naomarik",
+      "at": "2026-12-08T23:30Z",
+      "source": "pi-session:bbad43dd-05cf-4fcb-8c91-718c5bba6526#3ac8652b"
     },
     "code": [
       "system-playbooks/project-setup/PLAYBOOK.md",
@@ -133,6 +157,53 @@
       "pi-config/extensions/worktrees/index.test.ts"
     ]
   },
+  "§app.project-setup/landing-review": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "unreviewed",
+    "requires": [
+      "§app.merge-queue/history-summary",
+      "§app.project-setup/trust",
+      "§app.project-setup/trial",
+      "§app.merge-queue/regenerate"
+    ],
+    "code": [
+      "system-playbooks/project-setup/PLAYBOOK.md",
+      "system-playbooks/project-setup/references/review.md",
+      "system-playbooks/project-setup/references/behaviour.md",
+      "server/projects/setup-playbook.test.ts"
+    ],
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-12-08T23:30Z",
+      "source": "pi-session:bbad43dd-05cf-4fcb-8c91-718c5bba6526#3ac8652b"
+    }
+  },
+  "§app.project-setup/opening": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "unreviewed",
+    "requires": [
+      "§app.project-setup/start",
+      "§app.merge-queue/history-summary",
+      "§chat.merge-queue/decision"
+    ],
+    "code": [
+      "server/projects/setup-chat.ts",
+      "shared/setup-chat.ts",
+      "src/components/SetupStart.tsx",
+      "src/components/SetupStart.css",
+      "src/lib/setup-chat.ts",
+      "src/lib/setup-chat.test.ts",
+      "src/lib/setup-start-dom.test.ts",
+      "server/projects/setup-chat.test.ts"
+    ],
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-12-08T23:30Z",
+      "source": "pi-session:bbad43dd-05cf-4fcb-8c91-718c5bba6526#3ac8652b"
+    }
+  },
   "§app.project-setup/proposal": {
     "kind": "behavior",
     "authority": "accepted",
@@ -177,7 +248,9 @@
       "src/components/pipeline/SetupOverviewLink.tsx",
       "src/components/pipeline/PipelineProposal.tsx",
       "src/components/PlaybookReview.tsx",
-      "server/merge-queue/card-port.ts"
+      "server/merge-queue/card-port.ts",
+      "server/merge-queue/setup-trial.test.ts",
+      "shared/merge-queue-setup-map.ts"
     ]
   },
   "§app.project-setup/sova": {
@@ -190,12 +263,14 @@
     ],
     "agreed": {
       "by": "naomarik",
-      "at": "2026-11-19T07:07Z",
-      "source": "pi-session:682ac9e0-ebd2-4ad7-8dad-6ccfdc7d16ce#5344d2b5"
+      "at": "2026-12-08T23:30Z",
+      "source": "pi-session:bbad43dd-05cf-4fcb-8c91-718c5bba6526#3ac8652b"
     },
     "code": [
       "system-playbooks/project-setup/references/examples/sova.md",
-      "src/components/SetupChat.tsx"
+      "src/components/SetupChat.tsx",
+      "system-playbooks/project-setup/PLAYBOOK.md",
+      "server/projects/setup-chat.ts"
     ]
   },
   "§app.project-setup/start": {
@@ -207,12 +282,13 @@
       "§app.merge-queue/settings",
       "§app.release/tab",
       "§app.project-runtime/deploy-panel",
-      "§app/commands"
+      "§app/commands",
+      "§app.project-setup/opening"
     ],
     "agreed": {
-      "by": "user",
-      "at": "2026-11-05T04:35Z",
-      "source": "pi-session:3afd71cb-9954-48a8-837f-625d03a69b14#15ceea0f"
+      "by": "naomarik",
+      "at": "2026-12-08T23:30Z",
+      "source": "pi-session:bbad43dd-05cf-4fcb-8c91-718c5bba6526#3ac8652b"
     },
     "code": [
       "server/projects/setup-chat.ts",
@@ -231,7 +307,11 @@
       "src/components/settings/MergeQueueSettings.tsx",
       "src/components/settings/MergeQueueSettings.css",
       "src/components/ProjectPage.tsx",
-      "src/lib/setup-chat.test.ts"
+      "src/lib/setup-chat.test.ts",
+      "system-playbooks/project-setup/PLAYBOOK.md",
+      "shared/setup-start.ts",
+      "server/projects/setup-lifecycle.test.ts",
+      "server/project-coding-runtime.test.ts"
     ]
   },
   "§app.project-setup/trial": {
@@ -251,8 +331,8 @@
     ],
     "agreed": {
       "by": "naomarik",
-      "at": "2026-11-19T13:10Z",
-      "source": "pi-session:682ac9e0-ebd2-4ad7-8dad-6ccfdc7d16ce#b79a3263"
+      "at": "2026-12-08T23:30Z",
+      "source": "pi-session:bbad43dd-05cf-4fcb-8c91-718c5bba6526#3ac8652b"
     },
     "code": [
       "system-playbooks/project-setup/PLAYBOOK.md",
@@ -270,7 +350,9 @@
       "server/merge-queue/trial-run.integration.test.ts",
       "src/lib/setup-chat.ts",
       "src/lib/merge-queue-client.ts",
-      "src/components/SetupChat.tsx"
+      "src/components/SetupChat.tsx",
+      "server/merge-queue/regenerate.ts",
+      "server/merge-queue/regenerate.integration.test.ts"
     ]
   },
   "§app.project-setup/trust": {
@@ -285,8 +367,8 @@
     ],
     "agreed": {
       "by": "naomarik",
-      "at": "2026-11-19T07:07Z",
-      "source": "pi-session:682ac9e0-ebd2-4ad7-8dad-6ccfdc7d16ce#5344d2b5"
+      "at": "2026-12-08T23:30Z",
+      "source": "pi-session:bbad43dd-05cf-4fcb-8c91-718c5bba6526#3ac8652b"
     },
     "code": [
       "system-playbooks/project-setup/PLAYBOOK.md",

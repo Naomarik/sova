@@ -798,25 +798,30 @@ export const NEEDS_YOU_KEYS: readonly RowKey[] = ["behaviour-differs", "needs-yo
     paused by Stop, review findings it was sent; nothing for the user to press. */
 export const FIX_KEYS: readonly RowKey[] = ["needs-fix", "with-chat", "review-flagged"];
 
+/** The rows' keys each fact counts, in the headline's order: the one table the headline and the session row's
+    per-state marks (src/lib/branch-status.ts) both count over, so the row and the chat's control can't disagree. */
+export const HEADLINE_KEYS: Readonly<Record<Exclude<HeadlineKind, "worktrees">, readonly RowKey[]>> = {
+  you: NEEDS_YOU_KEYS,
+  fix: FIX_KEYS,
+  thread: ["waiting-ruling"],
+  ready: ["ready"],
+  done: ["done"],
+  checking: ["checking"],
+  queued: ["queued"],
+};
+
 /** The one most useful fact about a set of rows: which, its words, its number and its dot. Null with no rows. */
 export function headline(rows: Pick<QueueRow, "key">[]): { kind: HeadlineKind; text: string; n: number; dot: "ok" | "warn" | "err" | null } | null {
   const kind = headlineKind(rows);
   if (!kind) return null;
-  const count = (...k: readonly RowKey[]) => rows.filter((r) => k.includes(r.key)).length;
-  const n = kind === "you" ? count(...NEEDS_YOU_KEYS) : kind === "fix" ? count(...FIX_KEYS) : kind === "thread" ? count("waiting-ruling") : kind === "ready" ? count("ready") : kind === "done" ? count("done") : kind === "checking" ? 1 : kind === "queued" ? count("queued") : rows.length;
+  const count = (k: readonly RowKey[]) => rows.filter((r) => k.includes(r.key)).length;
+  const n = kind === "worktrees" ? rows.length : kind === "checking" ? 1 : count(HEADLINE_KEYS[kind]);
   const text = HEADLINE_WORDS[kind](n);
   return { kind, text, n: Number(/^\d+/.exec(text)?.[0] ?? rows.length), dot: HEADLINE_DOT[kind] };
 }
 function headlineKind(rows: Pick<QueueRow, "key">[]): HeadlineKind | null {
   if (rows.length === 0) return null;
-  const has = (...k: readonly RowKey[]) => rows.some((r) => k.includes(r.key));
-  if (has(...NEEDS_YOU_KEYS)) return "you";
-  if (has(...FIX_KEYS)) return "fix";
-  if (has("waiting-ruling")) return "thread";
-  if (has("ready")) return "ready";
-  if (has("done")) return "done";
-  if (has("checking")) return "checking";
-  if (has("queued")) return "queued";
+  for (const kind of Object.keys(HEADLINE_KEYS) as (keyof typeof HEADLINE_KEYS)[]) if (rows.some((r) => HEADLINE_KEYS[kind].includes(r.key))) return kind;
   return "worktrees";
 }
 

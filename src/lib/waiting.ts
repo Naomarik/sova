@@ -77,13 +77,23 @@ export const ROW_ARC = ROW_CIRCUMFERENCE * 0.75;
     × ROW_R / RING_R), so both read alike: 9.2 for one digit, 7.56 for two, 6.05 for "99+". */
 export const rowCountSize = (n: number): number => Math.round((countSize(n) * ROW_R) / RING_R * 100) / 100;
 
-/** The row glyph's words, for its title and accessible name: "Context: 24% used, as of the last reply · 4 open questions"; "" with neither. */
-export function rowGlyphLabel(ctx: ContextInfo | null | undefined, questions: number): string {
+/** The row glyph's words, for its title and accessible name: "Context: 24% used, as of the last reply · 4 open questions"; "" with neither.
+    Given open alignments with nothing undecided (the sidebar's sigil, its dots alone): "1 alignment open, all decided". */
+export function rowGlyphLabel(ctx: ContextInfo | null | undefined, questions: number, alignments = 0): string {
   const parts: string[] = [];
   if (ctx) parts.push(contextClause(ctx));
   if (questions > 0) parts.push(plural(questions, "open question"));
+  else if (alignments > 0) parts.push(`${plural(alignments, "alignment")} open, all decided`);
   return parts.join(" · ");
 }
+
+/** The composer glyph's dots at the row ring's scale: the same place under the ring, the same spacing, one per open
+    alignment (the sidebar's sigil; the Agents board's glyph draws none). */
+const ROW_SCALE = ROW_R / RING_R;
+const hundredths = (n: number) => Math.round(n * 100) / 100;
+export const ROW_DOT_Y = hundredths(17 * ROW_SCALE);
+export const ROW_DOT_R = hundredths(2 * ROW_SCALE);
+export const rowDotXs = (n: number): number[] => dotXs(n).map((x) => hundredths(x * ROW_SCALE));
 
 /** A dash array as the SVG takes it, to two decimals. */
 export const dash = (len: number, circumference = RING_CIRCUMFERENCE): string => `${len.toFixed(2)} ${circumference.toFixed(2)}`;

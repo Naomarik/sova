@@ -3,7 +3,7 @@
 // (merge-queue.ts rowKeyOf, queueRow, headline) over the same rows. Pure: no Solid, no DOM.
 import type { SessionBranchRow, SessionSummary } from "../../shared/protocol";
 import { branchInPlace, placeOf } from "./branch-place";
-import { headline, queueRow, type HeadlineKind, type QueueRow, type QueueRowInput } from "./merge-queue";
+import { HEADLINE_KEYS, headline, queueRow, type HeadlineKind, type QueueRow, type QueueRowInput } from "./merge-queue";
 import { afterMergeLines, branchStatusLine } from "./readiness";
 
 /** A row's branches as its chat's rows: each with its readiness, joined by path as the chat joins it (an inherited
@@ -53,7 +53,66 @@ export function rowBranchStatus(s: Pick<SessionSummary, "branches" | "readiness"
   const rows = inputs.map((w) => queueRow(w));
   const h = headline(rows);
   if (!h) return null;
+  return { kind: h.kind, n: h.n, text: h.text, ...STATUS_MARK[h.kind], lines: [h.text, ...detailLines(s, inputs, rows)] };
+}
+
+/** Each branch in the Worktrees window's words, then the readiness status, then what follows a merge. */
+const detailLines = (s: Pick<SessionSummary, "branches" | "readiness">, inputs: QueueRowInput[], rows: QueueRow[]): string[] => {
   const status = branchStatusLine(s.readiness?.status);
-  const lines = [h.text, ...inputs.map((w, i) => branchLine(branchInPlace(w.branch, placeOf(s.branches?.[i] ?? {})), rows[i]!)), ...(status ? [status] : []), ...afterMergeLines(s.readiness)];
-  return { kind: h.kind, n: h.n, text: h.text, ...STATUS_MARK[h.kind], lines };
+  return [...inputs.map((w, i) => branchLine(branchInPlace(w.branch, placeOf(s.branches?.[i] ?? {})), rows[i]!)), ...(status ? [status] : []), ...afterMergeLines(s.readiness)];
+};
+
+/** A branch state the row marks: every headline fact but the bare worktree count. */
+export type BranchMarkKind = Exclude<HeadlineKind, "worktrees">;
+
+/** A mark's hover words, one branch and many: "1 branch needs a fix", "2 branches need a fix". */
+const MARK_WORDS: Record<BranchMarkKind, [one: string, many: string]> = {
+  you: ["needs you", "need you"],
+  fix: ["needs a fix", "need a fix"],
+  thread: ["waiting for the merge thread", "waiting for the merge thread"],
+  ready: ["ready", "ready"],
+  done: ["done", "done"],
+  checking: ["checking", "checking"],
+  queued: ["queued", "queued"],
+};
+
+/** "1 branch needs a fix", "2 branches queued". */
+export const branchMarkWords = (kind: BranchMarkKind, n: number): string => `${n} ${n === 1 ? "branch" : "branches"} ${MARK_WORDS[kind][n === 1 ? 0 : 1]}`;
+
+/** One state's mark on a row's line 3: its shape, how many branches are in it, its words. */
+export interface BranchMark {
+  kind: BranchMarkKind;
+  n: number;
+  icon: (typeof STATUS_MARK)[HeadlineKind]["icon"];
+  /** "2 branches need you". */
+  words: string;
+}
+
+/** A row's worktrees as line 3 shows them: how many, a mark per branch state in the headline's order, and the
+    lines its title gives (each branch, then what follows a merge). */
+export interface RowBranchMarks {
+  worktrees: number;
+  marks: BranchMark[];
+  /** "2 worktrees". */
+  words: string;
+  lines: string[];
+}
+
+/**
+ * Line 3's worktrees (design G): the count, then one mark per state that holds, each with how many branches are in
+ * it, counted over the very keys the chat's headline counts (merge-queue.ts HEADLINE_KEYS), so a mark and the
+ * chat's control never disagree. A row whose branches are in none of the states shows the count alone. Null when
+ * the session tracks no branch.
+ */
+export function rowBranchMarks(s: Pick<SessionSummary, "branches" | "readiness">): RowBranchMarks | null {
+  const inputs = chatRowsOf(s);
+  if (inputs.length === 0) return null;
+  const rows = inputs.map((w) => queueRow(w));
+  const marks: BranchMark[] = [];
+  for (const kind of Object.keys(HEADLINE_KEYS) as BranchMarkKind[]) {
+    const n = rows.filter((r) => HEADLINE_KEYS[kind].includes(r.key)).length;
+    if (n > 0) marks.push({ kind, n, icon: STATUS_MARK[kind].icon, words: branchMarkWords(kind, n) });
+  }
+  const worktrees = inputs.length;
+  return { worktrees, marks, words: `${worktrees} ${worktrees === 1 ? "worktree" : "worktrees"}`, lines: detailLines(s, inputs, rows) };
 }

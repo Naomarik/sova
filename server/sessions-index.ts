@@ -685,6 +685,7 @@ async function readSummary(path: string, st: { mtimeMs: number; size: number; bi
       ...(parent ?? {}),
       ...(remote ? { target: remote.target, remoteCwd: remote.remoteCwd } : {}),
       ...(align.summary ? { align: align.summary } : {}),
+      ...(align.open ? { alignOpen: align.open } : {}),
       ...(profileField(head.profile) ? { profile: profileField(head.profile) } : {}),
       ...queueChatField(profileField(head.profile)),
     };
@@ -1884,7 +1885,9 @@ function decodeEntry(path: string, raw: unknown): CacheEntry | null {
   if (raw.align !== null && raw.align !== undefined) {
     const a = raw.align;
     if (!isObj(a) || !isNum(a.size) || typeof a.found !== "boolean") return null;
-    align = { size: a.size, found: a.found, summary: a.summary as AlignScan["summary"] };
+    const o = a.open;
+    if (o !== undefined && !(isObj(o) && isNum(o.alignments) && isNum(o.questions))) return null;
+    align = { size: a.size, found: a.found, summary: a.summary as AlignScan["summary"], ...(o ? { open: { alignments: o.alignments, questions: o.questions } } : {}) };
   }
   // Merge readiness's marker answer: absent or unreadable is unknown (readiness searches the file as before).
   const r = raw.readiness;

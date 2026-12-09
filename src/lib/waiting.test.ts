@@ -25,6 +25,11 @@ import {
   ROW_CIRCUMFERENCE,
   rowCountSize,
   rowGlyphLabel,
+  rowDotXs,
+  ROW_DOT_R,
+  ROW_DOT_Y,
+  ROW_R,
+  RING_R,
   RING_CIRCUMFERENCE,
   waitingAlignments,
   waitingCounts,
@@ -258,6 +263,21 @@ describe("a session row's glyph", () => {
     assert.equal(rowGlyphLabel(ctx, 0), "Context: 24% used, as of the last reply");
     assert.equal(rowGlyphLabel(null, 1), "1 open question");
     assert.equal(rowGlyphLabel(null, 0), "");
+    // The sidebar's sigil: open alignments with nothing undecided say so, its dots alone otherwise unexplained.
+    assert.equal(rowGlyphLabel(ctx, 0, 2), "Context: 24% used, as of the last reply · 2 alignments open, all decided");
+    assert.equal(rowGlyphLabel(null, 3, 1), "3 open questions", "questions say it all");
+  });
+  test("the sidebar sigil's dots: the composer's, at the row ring's scale", () => {
+    const scale = ROW_R / RING_R;
+    assert.ok(Math.abs(ROW_DOT_Y - 17 * scale) < 0.01 && ROW_DOT_Y > ROW_R, `under the ring (${ROW_DOT_Y})`);
+    assert.ok(Math.abs(ROW_DOT_R - 2 * scale) < 0.01);
+    assert.deepEqual(rowDotXs(0), []);
+    assert.deepEqual(rowDotXs(1), [0]);
+    for (const n of [2, 3, 6, 11]) {
+      const xs = rowDotXs(n);
+      assert.equal(xs.length, n);
+      dotXs(n).forEach((x, i) => assert.ok(Math.abs(xs[i]! - x * scale) < 0.01, `${n} dots, dot ${i}`));
+    }
   });
   test("the clause floors the percentage, and says <1 under 1%", () => {
     assert.equal(contextClause({ tokens: 199_999, window: 200_000 }), "Context: 99% used, as of the last reply");

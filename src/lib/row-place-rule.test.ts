@@ -27,13 +27,13 @@ test("line 3's place is drawn once, in the row, and extension chips only by the 
   assert.ok(place.indexOf("builtIns") > 0 && place.indexOf("<RowAdded") > place.indexOf("builtIns"));
   // The built-ins are drawn by position: a badge whose words change keeps its span (a <For> over
   // fresh item objects would build a new one on every readiness change).
-  assert.match(place, /<Index each=\{props\.builtIns/);
-  assert.doesNotMatch(place, /<For each=\{props\.builtIns/);
+  assert.match(place, /const items = \(\) => \(props\.builtIns[^\n]*\n[^]*<Index each=\{items\(\)\}>/);
+  assert.doesNotMatch(place, /<For each=\{(props\.builtIns|items\(\))/);
 });
 
 test("the readiness badge is the place's built-in, not a span drawn beside it", () => {
   assert.match(src("lib/row-place.ts"), /ROW_BUILT_INS: readonly RowBuiltIn\[\] = \[\{ id: "sova\.readiness"/);
-  assert.match(src("components/Sidebar.tsx"), /<RowPlaceView session=\{s\(\)\} builtIns=\{ROW_BUILT_INS\} \/>/);
+  assert.match(src("components/Sidebar.tsx"), /<RowPlaceView session=\{s\(\)\} builtIns=\{ROW_BUILT_INS\}[ />]/);
   for (const x of files.filter((x) => x.f.endsWith(".tsx"))) assert.doesNotMatch(x.src, /session-readiness|readinessBadge\(/, x.f);
 });
 

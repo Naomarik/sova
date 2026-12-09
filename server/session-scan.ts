@@ -14,7 +14,7 @@ import { PROFILE_ENTRY, type ProfileEntryData } from "../shared/profiles";
 import { OVERSEER_ENTRY } from "../shared/protocol";
 import { isTopicBatch } from "../shared/topic-message";
 import { parseWakeNudge } from "../shared/wake";
-import { ALIGN_MARKER, type AlignScan, compactLine, leanAlignScan, readAlignScan, type ScanEntry as AlignItem, waitingAlignOf } from "./align-state";
+import { ALIGN_MARKER, alignAnswersOf, type AlignScan, compactLine, leanAlignScan, readAlignScan, type ScanEntry as AlignItem } from "./align-state";
 import { WORKTREES_ENTRY_TYPE } from "../pi-config/extensions/worktrees/state.ts";
 import { appendLines, BranchScan, firstText, headerOf, joinedText, lineEntry, lineMay, lineNeedle, toHEntry } from "./harness/pi/reader";
 import { stateViewOf } from "./harness/pi/state-view-of";
@@ -800,7 +800,7 @@ function alignOf(items: AlignItem[], consumed: number, size: number): AlignScan 
   try {
     const branch = new BranchScan<AlignItem>(compactLine);
     branch.items = items;
-    return { size: consumed, found: true, summary: waitingAlignOf(branch.branch()), entries: items };
+    return { size: consumed, found: true, ...alignAnswersOf(branch.branch()), entries: items };
   } catch {
     return { size, found: false, summary: undefined };
   }

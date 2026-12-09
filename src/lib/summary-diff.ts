@@ -37,6 +37,7 @@ const FIELDS: { [K in keyof Required<SessionSummary>]: "compare" | { exempt: str
   compressed: "compare",
   moved: "compare",
   align: "compare",
+  alignOpen: "compare",
   groupId: "compare",
   parent: "compare",
   parentId: "compare",

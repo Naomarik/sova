@@ -24,9 +24,9 @@ export function lightAsk(held: LightHeld): { after: string; set: string } | null
 /** The rows held after `answer`: appended when it is only the rows after the last one held
     (`whole: false`), and the answer's alone otherwise — the whole branch (a first read, a rewind, a
     fork, an older server's answer) replaces them. A row id already held is kept once: the server cuts
-    an answer after the row it is given (and answers the whole branch when that id repeats), so this
-    only guards against an answer overlapping what is held — a file whose own rows repeat an entry id
-    cannot be appended to exactly by id at all; this at least never doubles a row. */
+    an answer after the FIRST row with the id it was given, so an answer overlaps what is held only when
+    that id, or another, repeats in the file — a file whose rows repeat an entry id cannot be appended
+    to exactly by id at all; this at least never doubles a row. */
 export function mergeLight(held: LightHeld, answer: LightTranscript): LightHeld {
   if (answer.whole !== false || held.items === null) return { items: answer.items, set: answer.set };
   const have = new Set(held.items.map((it) => it.id));

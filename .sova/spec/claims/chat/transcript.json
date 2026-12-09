@@ -207,8 +207,8 @@
     ],
     "agreed": {
       "by": "naomarik",
-      "at": "2026-11-29T10:11Z",
-      "source": "pi-session:bbe9f0e6-3a09-4812-859f-3934e669df3d#b1f69c8e"
+      "at": "2026-12-09T20:11Z",
+      "source": "pi-session:01a25bff-ba49-73ab-9f11-56bd1e2fbb17#0be66457"
     },
     "evidence": "verified"
   },
@@ -484,6 +484,41 @@
       "server/stream-guard-runtime.integration.test.ts",
       "server/stream-stub.ts"
     ]
+  },
+  "§chat.transcript/send-on-a-dropped-link": {
+    "kind": "behavior",
+    "requires": [
+      "§chat.transcript/send-while-starting",
+      "§chat.transcript/instant-open",
+      "§app.chat-processes/server-messages",
+      "§design.copy-deck/composer",
+      "§chat.shell-mode/box",
+      "§chat.shell-mode/who",
+      "§app.overseer/confirm"
+    ],
+    "authority": "accepted",
+    "code": [
+      "server/chat-handle-remote.ts",
+      "server/chat-handle-remote.test.ts",
+      "server/chat-manager.ts",
+      "server/chat-queue-clients.test.ts",
+      "shared/chat-runtime.ts",
+      "shared/protocol.ts",
+      "shared/wire-areas.json",
+      "src/lib/unacked-sends.ts",
+      "src/lib/unacked-sends.test.ts",
+      "src/components/ChatView.tsx",
+      "server/chat-runtime/trial-lost-sends.integration.test.ts",
+      "scripts/chat-runtime-trial/run.mjs",
+      "server/chat-runtime/host.ts",
+      "server/chat-runtime/link.ts",
+      "server/chat-runtime/main.ts"
+    ],
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-12-09T20:11Z",
+      "source": "pi-session:01a25bff-ba49-73ab-9f11-56bd1e2fbb17#0be66457"
+    }
   },
   "§chat.transcript/send-while-starting": {
     "kind": "behavior",

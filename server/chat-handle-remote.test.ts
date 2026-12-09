@@ -17,7 +17,7 @@ process.env.PI_CODING_AGENT_DIR = agentDir;
 mkdirSync(join(agentDir, "sessions"), { recursive: true });
 after(() => {});
 
-const { RemoteChatHandle, UNREACHABLE, relinkWait } = await import("./chat-handle-remote");
+const { RemoteChatHandle, UNREACHABLE, relinkWait, OWED_SENDS_MAX } = await import("./chat-handle-remote");
 const { MAYBE_SENT_TEXT, UNREACHED_TEXT } = await import("../shared/chat-runtime");
 const { getDraft } = await import("./drafts");
 const { idOf } = await import("./sessions-index");
@@ -168,6 +168,36 @@ test("after a relink the sends go again in the order sent, those sent while it w
   const third = new FakeLink();
   h.repoint(third as never);
   assert.deepEqual(written(third), []);
+});
+
+test("past the cap of kept sends the oldest comes back to its pane once, by how far it got; nothing is let go in silence", async () => {
+  for (const down of [false, true]) {
+    const label = down ? "sent while the link is down" : "written";
+    const { h, link } = handle();
+    const pane = paneOn(h, link);
+    if (down) link.drop();
+    await tick();
+    const ids = Array.from({ length: OWED_SENDS_MAX + 2 }, (_, i) => `x${i}`);
+    for (const id of ids) h.clientMessage(pane.client, { type: "prompt", text: id, clientId: id });
+    for (const id of ids) {
+      const got = outcomes(pane.heard, id);
+      const evicted = id === "x0" || id === "x1";
+      assert.equal(got.length, evicted ? 1 : 0, `${label}: ${id}`);
+      if (evicted) assert.equal(got[0]!.message, down ? UNREACHED_TEXT : MAYBE_SENT_TEXT, `${label}: ${id}'s words`);
+    }
+    // The rest stay kept: after a relink they go again (link down) or wait for the chat's answer (link up).
+    if (down) {
+      const next = new FakeLink();
+      h.repoint(next as never);
+      assert.deepEqual(written(next), ids.slice(2), `${label}: the kept ones go once the link is back`);
+    } else {
+      link.drop();
+      await tick();
+      const next = new FakeLink();
+      h.repoint(next as never);
+      assert.deepEqual(written(next), ids.slice(2), `${label}: the kept ones go again after a drop, the evicted ones never`);
+    }
+  }
 });
 
 test("a command from shell mode is never written again: one written before the drop isn't, one sent while it is down goes back to its box", async () => {

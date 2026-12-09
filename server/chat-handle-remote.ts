@@ -38,7 +38,7 @@ export const relinkWait = { ms: RELINK_WAIT_MS };
 const FACTS = new Set(["run.start", "user.entered", "user.end", "run.settled"]);
 /** How often the ticks handled are acknowledged, at most. */
 const RUN_ACK_MS = 200;
-/** At most this many panes' sends kept unanswered (OwedSend); past it the oldest is let go, as the chat already has it. */
+/** At most this many panes' sends kept unanswered (OwedSend); past it the oldest comes back to its pane, never dropped. */
 export const OWED_SENDS_MAX = 200;
 
 /** A pane's prompt or steer, kept from the moment the handle takes it until the chat answers it (an
@@ -369,8 +369,12 @@ export class RemoteChatHandle extends ChatHandle {
   private owe(sendId: string, paneId: string, frame: FrameOf<"client.msg">, written: boolean): void {
     this.owed.delete(sendId);
     this.owed.set(sendId, { paneId, frame, written });
-    // A chat that never answers (it can't, on any code) must not grow this: the oldest was written long ago.
-    if (this.owed.size > OWED_SENDS_MAX) this.owed.delete(this.owed.keys().next().value!);
+    // A chat that never answers must not grow this: the oldest is handed back (refuseOwed), never let go in silence.
+    if (this.owed.size > OWED_SENDS_MAX) {
+      const [oldest, o] = this.owed.entries().next().value!;
+      this.owed.delete(oldest);
+      this.refuseOwed(o);
+    }
   }
 
   /** A chat's frame to pane `paneId`: the send it answers is no longer owed. */

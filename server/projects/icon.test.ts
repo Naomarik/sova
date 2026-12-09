@@ -242,3 +242,49 @@ test("a project's letters and upload are read once, until a write here or a chan
   assert.equal(icon.iconRefOf(pid, root)?.source, "found");
   icon.resetIconMemoForTest();
 });
+
+test("foundMemo is bounded at 1000 entries, evicting the oldest insertion key on overflow", () => {
+  const now = 11_000_000;
+  icon.resetIconMemoForTest(() => now);
+  try {
+    const rootA = folder({ "icon.png": png(128, 128) });
+    const rootB = folder({ "icon.png": png(128, 128) });
+    assert.ok(icon.findIcon(rootA));
+    assert.ok(icon.findIcon(rootB));
+    // Re-updating rootA moves it after rootB (delete-then-set keeps insertion order clean).
+    assert.ok(icon.findIcon(rootA, true));
+    rmSync(join(rootA, "icon.png"));
+    rmSync(join(rootB, "icon.png"));
+    // Fill to exact cap of 1000 (rootB, rootA, plus 998 distinct roots): neither is evicted yet.
+    for (let i = 0; i < 998; i++) icon.findIcon(join(tmp, `absent-found-${i}`));
+    assert.ok(icon.findIcon(rootB), "rootB still memoized at cap 1000");
+    assert.ok(icon.findIcon(rootA), "rootA still memoized at cap 1000");
+    // Entry 1001 evicts the oldest insertion key (rootB), while rootA survives.
+    icon.findIcon(join(tmp, "absent-found-overflow"));
+    assert.ok(icon.findIcon(rootA), "refreshed entry (rootA) still memoized");
+    assert.equal(icon.findIcon(rootB), null, "oldest entry (rootB) evicted past 1000");
+  } finally {
+    icon.resetIconMemoForTest();
+  }
+});
+
+test("hostMemo is bounded at 1000 entries, evicting the oldest insertion key on overflow", () => {
+  const now = 12_000_000;
+  icon.resetIconMemoForTest(() => now);
+  try {
+    const root = folder({ "icon.png": png(128, 128) });
+    const oldest = "prj_hostcap_0";
+    icon.setLetters(oldest, root, false);
+    assert.equal(icon.iconRefOf(oldest, root)?.source, "found");
+    // Mutate flags file in place so hostMemo's folder stamp stays unchanged; only eviction triggers a re-read.
+    writeFileSync(join(icon.iconsDir(), `${oldest}.json`), JSON.stringify({ v: 1, letters: true }));
+    // Fill to exact cap of 1000 (oldest + 999 distinct pids): oldest is still memoized.
+    for (let i = 1; i <= 999; i++) icon.iconRefOf(`prj_hostcap_${i}`, root);
+    assert.equal(icon.iconRefOf(oldest, root)?.source, "found", "oldest pid still memoized at cap 1000");
+    // Entry 1001 evicts the oldest pid, so the next lookup re-reads its flags file.
+    icon.iconRefOf("prj_hostcap_1000", root);
+    assert.equal(icon.iconRefOf(oldest, root), undefined, "oldest pid evicted past 1000 and re-read");
+  } finally {
+    icon.resetIconMemoForTest();
+  }
+});

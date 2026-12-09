@@ -3,8 +3,10 @@ import assert from "node:assert/strict";
 import { execFile, execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import fsp from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
 import { describe, test } from "node:test";
-import { callerOf, commandName, FS_SAMPLE, idleCounters, installFsCounter, installSpawnCounter, noteCall, noteRead, noteTimerWork, programName } from "./idle-readout";
+import { callerOf, commandName, FS_SAMPLE, idleCounters, installFsCounter, installSpawnCounter, noteCall, noteRead, noteTimerWork, parseFsSample, programName, readFsSampleEnv } from "./idle-readout";
 import { bumps, sessionsChanged, storeBumpCallers } from "./list-generation";
 
 const HERE = "server/idle-readout.test.ts";
@@ -115,6 +117,116 @@ describe("idle read-out counters", () => {
     assert.equal((after.byFunction["promises.stat"] ?? 0) - (before.byFunction["promises.stat"] ?? 0), 1);
     const sampled = (c: Record<string, number>) => Object.values(c).reduce((n, v) => n + v, 0);
     assert.ok(sampled(after.sampledCallers) - sampled(before.sampledCallers) >= 1, "a sweep of FS_SAMPLE calls names a caller");
+  });
+
+  test("write and mutation file-system calls (sync and promises) are counted; numeric fds are skipped", async () => {
+    installFsCounter();
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "sova-idle-readout-"));
+    try {
+      const before = idleCounters().fs;
+
+      const subDir = path.join(tmp, "sub");
+      const f1 = path.join(subDir, "a.txt");
+      const f2 = path.join(subDir, "b.txt");
+      const f3 = path.join(tmp, "c.txt");
+      fs.mkdirSync(subDir);
+      fs.writeFileSync(f1, "a");
+      fs.appendFileSync(f1, "b");
+      fs.renameSync(f1, f2);
+      fs.unlinkSync(f2);
+      fs.rmdirSync(subDir);
+      fs.writeFileSync(f3, "c");
+      fs.rmSync(f3);
+
+      // Numeric fd write is skipped by systemPath(args[0]).
+      const fdFile = path.join(tmp, "fd.txt");
+      const fd = fs.openSync(fdFile, "w");
+      fs.writeFileSync(fd, "via-fd");
+      fs.closeSync(fd);
+      fs.unlinkSync(fdFile);
+
+      const pDir = path.join(tmp, "psub");
+      const pf1 = path.join(pDir, "a.txt");
+      const pf2 = path.join(pDir, "b.txt");
+      const pf3 = path.join(tmp, "pc.txt");
+      await fsp.mkdir(pDir);
+      await fsp.writeFile(pf1, "x");
+      await fsp.appendFile(pf1, "y");
+      await fsp.rename(pf1, pf2);
+      await fsp.unlink(pf2);
+      await fsp.rmdir(pDir);
+      await fsp.writeFile(pf3, "z");
+      await fsp.rm(pf3);
+
+      const after = idleCounters().fs;
+      const delta = (fn: string) => (after.byFunction[fn] ?? 0) - (before.byFunction[fn] ?? 0);
+      assert.equal(delta("mkdirSync"), 1);
+      assert.equal(delta("writeFileSync"), 2); // f1 and f3; numeric fd write skipped
+      assert.equal(delta("appendFileSync"), 1);
+      assert.equal(delta("renameSync"), 1);
+      assert.equal(delta("unlinkSync"), 2); // f2 and fdFile
+      assert.equal(delta("rmdirSync"), 1);
+      assert.equal(delta("rmSync"), 1);
+      assert.equal(delta("openSync"), 1);
+      assert.equal(delta("promises.mkdir"), 1);
+      assert.equal(delta("promises.writeFile"), 2);
+      assert.equal(delta("promises.appendFile"), 1);
+      assert.equal(delta("promises.rename"), 1);
+      assert.equal(delta("promises.unlink"), 1);
+      assert.equal(delta("promises.rmdir"), 1);
+      assert.equal(delta("promises.rm"), 1);
+      assert.equal(after.total - before.total, 18);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  test("SOVA_IDLE_FS_SAMPLE configures fs.sampleEvery and caller sampling rate", () => {
+    assert.equal(parseFsSample(undefined), FS_SAMPLE);
+    assert.equal(parseFsSample(""), FS_SAMPLE);
+    assert.equal(parseFsSample("0"), FS_SAMPLE);
+    assert.equal(parseFsSample("-3"), FS_SAMPLE);
+    assert.equal(parseFsSample("1.5"), FS_SAMPLE);
+    assert.equal(parseFsSample("16px"), FS_SAMPLE);
+    assert.equal(parseFsSample("abc"), FS_SAMPLE);
+    assert.equal(parseFsSample("1"), 1);
+    assert.equal(parseFsSample(" 8 "), 8);
+
+    installFsCounter();
+    const sampled = (c: Record<string, number>) => Object.values(c).reduce((n, v) => n + v, 0);
+    const prevEnv = process.env.SOVA_IDLE_FS_SAMPLE;
+    try {
+      process.env.SOVA_IDLE_FS_SAMPLE = "1";
+      assert.equal(readFsSampleEnv(), 1);
+      assert.equal(idleCounters().fs.sampleEvery, 1);
+      const b1 = idleCounters().fs;
+      fs.statSync("/");
+      fs.statSync("/");
+      fs.statSync("/");
+      const a1 = idleCounters().fs;
+      assert.equal(a1.total - b1.total, 3);
+      assert.equal(sampled(a1.sampledCallers) - sampled(b1.sampledCallers), 3);
+
+      process.env.SOVA_IDLE_FS_SAMPLE = "2";
+      assert.equal(readFsSampleEnv(), 2);
+      assert.equal(idleCounters().fs.sampleEvery, 2);
+      const b2 = idleCounters().fs;
+      fs.statSync("/");
+      fs.statSync("/");
+      fs.statSync("/");
+      fs.statSync("/");
+      const a2 = idleCounters().fs;
+      assert.equal(a2.total - b2.total, 4);
+      assert.equal(sampled(a2.sampledCallers) - sampled(b2.sampledCallers), 2);
+
+      process.env.SOVA_IDLE_FS_SAMPLE = "0";
+      assert.equal(readFsSampleEnv(), FS_SAMPLE);
+      assert.equal(idleCounters().fs.sampleEvery, FS_SAMPLE);
+    } finally {
+      if (prevEnv === undefined) delete process.env.SOVA_IDLE_FS_SAMPLE;
+      else process.env.SOVA_IDLE_FS_SAMPLE = prevEnv;
+      readFsSampleEnv();
+    }
   });
 
   test("a named call counts itself and its caller chain", () => {

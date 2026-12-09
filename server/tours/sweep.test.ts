@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { tourEditionAssetsFixture, tourEditionFixture } from "../../shared/tour-fixtures";
 import { TourStore } from "./store";
-import { TourShares } from "./shares";
+import { TOUR_SHARES_FILE, TourShares } from "./shares";
 import { TourJobStore } from "./job";
 import { TourPrivateStore } from "./private";
 import { markTourSessionDeleted } from "./deleted";
@@ -465,5 +465,84 @@ test("a pass keeps its state folders' readings only while each folder holds stil
       await c.change(f);
       c.sees(await pass(), removed);
     } finally { setExtraSessionRoots(() => original); f.close(); }
+  }
+});
+test("tour-shares.json is memoized while unchanged and still, and invalidated on change", async () => {
+  const f = setup();
+  let shareReads = 0;
+  const origSessions = TourShares.prototype.sessions;
+  TourShares.prototype.sessions = function () { shareReads++; return origSessions.call(this); };
+  try {
+    const pass = (now: () => number) => sweepMissingTourOwners({ ...f.options, now, cleanup: async () => { assert.fail("nothing is cleaned"); } });
+    // Missing tour-shares.json returns [] from lstat ENOENT without reading TourShares.
+    assert.deepEqual(await pass(() => Date.now() + 3000), { checked: 0, removed: 0, unknown: 0, failed: 0 });
+    assert.equal(shareReads, 0, "ENOENT skips TourShares.sessions()");
+    const addShare = (id: string) => {
+      const e = f.publish(id), preview = f.shares.previewFor(e);
+      f.shares.create(e.sessionId, e.manifest.id, e.manifest.editionId, preview.previewId, new Date(Date.now() + 60_000).toISOString());
+      f.store.deleteSession(id); f.header(id);
+    };
+    addShare("share-kept");
+    // Within the 2 s stillness guard: not cached.
+    assert.equal((await pass(Date.now)).checked, 1);
+    assert.equal(shareReads, 1);
+    assert.equal((await pass(Date.now)).checked, 1);
+    assert.equal(shareReads, 2, "not cached while younger than 2 s");
+    // Past the 2 s stillness guard: first pass populates memo, second hits it.
+    assert.equal((await pass(() => Date.now() + 3000)).checked, 1);
+    assert.equal(shareReads, 3);
+    assert.equal((await pass(() => Date.now() + 3000)).checked, 1);
+    assert.equal(shareReads, 3, "unchanged tour-shares.json hits the memo");
+    // Modifying tour-shares.json invalidates the memo and surfaces the new session.
+    addShare("share-added");
+    const after = await pass(() => Date.now() + 3000);
+    assert.equal(after.checked, 2, "new share session seen after change");
+    assert.equal(after.failed, 0);
+    assert.equal(shareReads, 4, "changed tour-shares.json re-reads once");
+    assert.equal((await pass(() => Date.now() + 3000)).checked, 2);
+    assert.equal(shareReads, 4, "unchanged again hits the memo");
+  } finally { TourShares.prototype.sessions = origSessions; f.close(); }
+});
+test("tour-shares.json fails closed and is never cached when corrupt, unreadable, or symlinked", async () => {
+  const origSessions = TourShares.prototype.sessions;
+  // 1. Corrupt JSON
+  {
+    const f = setup(); let shareReads = 0;
+    TourShares.prototype.sessions = function () { shareReads++; return origSessions.call(this); };
+    try {
+      writeFileSync(join(f.state, TOUR_SHARES_FILE), "{ not json");
+      const pass = () => sweepMissingTourOwners({ ...f.options, now: () => Date.now() + 3000 });
+      assert.equal((await pass()).failed, 1, "corrupt tour-shares.json fails closed");
+      assert.equal((await pass()).failed, 1, "corrupt failure is never cached");
+      assert.equal(shareReads, 2, "throwing reads are re-attempted on every pass");
+    } finally { TourShares.prototype.sessions = origSessions; f.close(); }
+  }
+  // 2. Unreadable file (chmod 0o000 after a cached read)
+  {
+    const f = setup(); const sharesPath = join(f.state, TOUR_SHARES_FILE);
+    try {
+      const e = f.publish("share-chmod"), preview = f.shares.previewFor(e);
+      f.shares.create(e.sessionId, e.manifest.id, e.manifest.editionId, preview.previewId, new Date(Date.now() + 60_000).toISOString());
+      f.store.deleteSession("share-chmod"); f.header("share-chmod");
+      const pass = () => sweepMissingTourOwners({ ...f.options, now: () => Date.now() + 3000 });
+      assert.equal((await pass()).failed, 0, "initial valid read succeeds and caches");
+      chmodSync(sharesPath, 0o000);
+      assert.equal((await pass()).failed, 1, "chmod 0o000 invalidates memo and fails closed");
+      assert.equal((await pass()).failed, 1, "unreadable failure is never cached");
+    } finally { if (existsSync(sharesPath)) chmodSync(sharesPath, 0o600); f.close(); }
+  }
+  // 3. Symlinked tour-shares.json
+  {
+    const f = setup(); let shareReads = 0;
+    TourShares.prototype.sessions = function () { shareReads++; return origSessions.call(this); };
+    try {
+      const target = join(f.root, "outside-shares.json");
+      writeFileSync(target, JSON.stringify({ version: 1, links: [] }));
+      symlinkSync(target, join(f.state, TOUR_SHARES_FILE));
+      const pass = () => sweepMissingTourOwners({ ...f.options, now: () => Date.now() + 3000 });
+      assert.equal((await pass()).failed, 1, "symlinked tour-shares.json fails closed");
+      assert.equal((await pass()).failed, 1, "symlinked tour-shares.json is never cached");
+      assert.equal(shareReads, 2, "symlink falls through to TourShares.sessions() each pass");
+    } finally { TourShares.prototype.sessions = origSessions; f.close(); }
   }
 });

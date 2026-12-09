@@ -24,7 +24,7 @@ import type {
 import { createTurnOwner, goTo } from "../lib/overseer";
 import { batonComposerGate } from "../lib/baton-strip";
 import { tuiOnlyCommand } from "../lib/slash";
-import { UnackedSends } from "../lib/unacked-sends";
+import { keptAtHello, UnackedSends } from "../lib/unacked-sends";
 import { commandOf, UnlistedSends } from "../lib/command-wait";
 import { CardClicks, CLICK_NOT_DELIVERED, handBack, reopenCards, type Unsent } from "../lib/hand-back";
 import { courier, Outbox, sendsOf, sendsOnTheWay, takeBackHere, type Frame } from "../lib/chat-outbox";
@@ -1042,22 +1042,15 @@ export function ChatView(props: {
             setFeed(helloStep.feed);
             sayFeed(helloStep.says);
             setHellos((n) => n + 1);
-            // What this connection carried from before its hello (held while the chat started) is
-            // given to the chat after the hello, so the hello can't list it: its Sending… rows stay.
-            // Acknowledged or not: a chat starting holds its hello (reply timings) while it takes them,
-            // so its acks can come first. One the hello already lists (by its words) is its row now.
+            // What this connection carried from before its hello (held while the chat started), and what it sent
+            // that the chat hasn't acknowledged (the server sends it again after the chat's link dropped), keeps its
+            // Sending… row; one the hello already lists (by its words) is its row now (lib/unacked-sends keptAtHello).
             const listed = (msg.items as TranscriptItem[]).flatMap((it) => (it.kind === "user" && it.text ? [it.text] : []));
-            const kept = beforeHello.size
-              ? live.entries
-                  .filter((e) => e.kind === "user" && !e.started && e.state !== "delivered" && !!e.id && beforeHello.has(e.id))
-                  .filter((e) => {
-                    const i = e.kind === "user" ? listed.indexOf(e.text) : -1;
-                    if (i === -1) return true;
-                    listed.splice(i, 1);
-                    return false;
-                  })
-                  .map((e) => structuredClone(unwrap(e)))
-              : [];
+            const unackedHere = unacked.of(untrack(wait).conn);
+            const kept =
+              beforeHello.size || unackedHere.size
+                ? keptAtHello(live.entries, { listed, beforeHello, unacked: unackedHere }).map((e) => structuredClone(unwrap(e)))
+                : [];
             beforeHello.clear();
             // A client that connects mid-compaction shows it, as the compaction_start it missed would.
             setLive(reconcile({ ...emptyLive(), running: msg.isStreaming || kept.length > 0, activity: msg.isCompacting ? "Compacting context" : null }));
@@ -1418,9 +1411,10 @@ export function ChatView(props: {
               // A command it names makes no user row: its text comes back from here (a click: its card).
               const named = unacked.take(msg.clientId, handedBack);
               const taken = handBackSends(named ? [named] : []);
-              // Refused before the hello, the chat never had it: its row goes, as the text is back.
+              // Refused before the hello, the chat never had it: its row goes, as the text is back. So does the row of
+              // one the chat may have had (its link dropped and stayed down): the next hello shows it if it arrived.
               const unopened = errorHandsBack(untrack(wait)) !== null;
-              if (unopened && msg.clientId) {
+              if ((unopened || msg.maybeSent) && msg.clientId) {
                 const id = msg.clientId;
                 setLive(produce((s) => void (s.entries = s.entries.filter((e) => !(e.kind === "user" && e.id === id)))));
               }

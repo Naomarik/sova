@@ -13,16 +13,20 @@
       "scripts/chat-key-census.mjs",
       "scripts/chat-key-census.test.ts",
       "server/web/offered.test.ts",
-      "server/harness/pi/QUIRKS.md"
+      "server/harness/pi/QUIRKS.md",
+      "pi-config/extensions/claude-code/provider/DESIGN-bridge.md",
+      "playbooks/ab-cycle/scripts/tokens.mjs",
+      "playbooks/ab-cycle/references/ledger.md",
+      "site/src/content/docs/web-search.md"
     ],
     "requires": [
       "§app/web-search",
       "§app.web-search/who-gets"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-12-06T10:08Z",
-      "source": "pi-session:058d103b-4826-4ec8-9797-223599cfeab5#2006f2fb"
+      "by": "user",
+      "at": "2026-12-09T12:58Z",
+      "source": "pi-session:1e3afdb0-c87d-46fb-aea4-ee75e5614177#3605f52d"
     }
   },
   "§app.web-search/deadlines": {
@@ -178,7 +182,8 @@
       "server/web/readers.test.ts",
       "server/web/http.test.ts",
       "server/web/html.test.ts",
-      "server/web/web.integration.test.ts"
+      "server/web/web.integration.test.ts",
+      "server/web/tools.test.ts"
     ],
     "requires": [
       "§app/web-search",
@@ -187,9 +192,9 @@
       "§app.web-search/local-service"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-12-06T10:07Z",
-      "source": "pi-session:058d103b-4826-4ec8-9797-223599cfeab5#2006f2fb"
+      "by": "user",
+      "at": "2026-12-09T12:58Z",
+      "source": "pi-session:1e3afdb0-c87d-46fb-aea4-ee75e5614177#3605f52d"
     }
   },
   "§app.web-search/read-parts": {
@@ -200,15 +205,16 @@
       "server/web/parts.ts",
       "server/web/tools.ts",
       "server/web/parts.test.ts",
-      "server/web/tools.test.ts"
+      "server/web/tools.test.ts",
+      "server/web/web.integration.test.ts"
     ],
     "requires": [
       "§app.web-search/read"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-12-06T10:07Z",
-      "source": "pi-session:058d103b-4826-4ec8-9797-223599cfeab5#2006f2fb"
+      "by": "user",
+      "at": "2026-12-09T12:58Z",
+      "source": "pi-session:1e3afdb0-c87d-46fb-aea4-ee75e5614177#3605f52d"
     }
   },
   "§app.web-search/search": {
@@ -314,9 +320,9 @@
       "§app.chat-processes/workers"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-12-06T10:08Z",
-      "source": "pi-session:058d103b-4826-4ec8-9797-223599cfeab5#2006f2fb"
+      "by": "user",
+      "at": "2026-12-09T12:58Z",
+      "source": "pi-session:1e3afdb0-c87d-46fb-aea4-ee75e5614177#3605f52d"
     }
   },
   "§app/web-search": {
@@ -336,9 +342,9 @@
       "§app/mcp"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-12-06T10:07Z",
-      "source": "pi-session:058d103b-4826-4ec8-9797-223599cfeab5#2006f2fb"
+      "by": "user",
+      "at": "2026-12-09T12:58Z",
+      "source": "pi-session:1e3afdb0-c87d-46fb-aea4-ee75e5614177#3605f52d"
     }
   }
 }

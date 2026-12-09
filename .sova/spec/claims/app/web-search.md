@@ -4,7 +4,9 @@
 Sova's chats search the web and read what they find with two tools of Sova's own, **Search** and
 **Read** (the tools `search_web` and `read_link`), served by the Sova server the way `project_verbs`
 is (§app.project-services/tool-offered), not by a pi add-on and not by an MCP server. Neither takes a
-name the old add-on registers, so an agent dir that still has it never sees two tools under one name.
+name the old add-on registers, so an agent dir that still has it never sees two tools under one name,
+and a new chat is never given look-alike web tools from outside Sova beside them
+(§app.web-search/who-gets), so Read is the one way it has to read a link.
 Search finds pages and can write a researched answer on request; Read reads one link,
 whatever it points at: a web page, a PDF, a YouTube video, something on GitHub or an image. Every
 chat and worker whose profile keeps the **Web** capability has both (§chat.profiles/model), and
@@ -81,9 +83,22 @@ another, except a web page's own (local service or plain reader, by the switch).
 
 - **A web page** is read through the local search service when it is on and able to run, else by Sova's
   plain reader (a time-limited fetch, which runs no scripts, whose page is turned into readable
-  text; at most 5 MB of a page, more is cut and said). A page that answers HTTP 403 or 429 is said to
-  refuse automated readers; a page whose text is built by scripts gets a hint that the local service
-  can often read it. The text comes back as untrusted web text, in parts (§app.web-search/read-parts).
+  text; at most 5 MB of a page, more is cut and said). The text comes back as untrusted web text, in
+  parts (§app.web-search/read-parts).
+- **An empty or refused page is a failure.** A page that gives next to no readable text (its text
+  built by scripts, leaving at most a line such as "enable JavaScript") fails the call, never reads
+  as a success with nothing in it; so does a page that answers HTTP 403 or 429, said to refuse
+  automated readers. A short page with real text that also runs scripts is read, with a note that
+  it may build more of its text with scripts. When the local search service didn't read a failed
+  page, the failure tells the agent to stop and tell the user the fix rather than work around it:
+  with the service switched off, that the user can switch it on in Settings → Search (it needs
+  Docker or Podman), since it can usually read a page that refuses automated readers and may read a
+  textless one (it gets through pages that check for bots first, not pages built entirely by
+  scripts); with it switched on but not running or unable to start, that reason
+  (§app.web-search/local-service), never a claim that it could read the page. A page the local
+  service read and found empty fails plainly, with no fix to suggest.
+- **Read's guide** (its `help`, §app.web-search/descriptions) says which pages the local service gets
+  through that the plain reader can't.
 - **A PDF** (by its content type or its `.pdf` address) is downloaded, every redirect checked
   (§app.web-search/public-only), and its text taken out with `pdftotext`, marked page by page.
 - **A YouTube video** gives its transcript only: its captions through `yt-dlp`, with the video never
@@ -111,7 +126,8 @@ Read can also be given text to `find`: instead of a part, it returns the passage
 place the whole text appears, else the paragraphs holding most of its words), at most 8, each with
 its offset to read on from; when nothing matches it says so. A link's text is kept for a while (up to
 20 minutes), so a later offset or find on the same link, from any chat, reads it without fetching
-again, and says so.
+again, and says so. Only a read that gave text is kept: an empty page or a failed read isn't, so
+reading the link again (after switching the local service on, say) really fetches it again.
 
 ## §app.web-search/public-only — Only public addresses
 
@@ -227,11 +243,22 @@ and the local service. Claude Code chats get them the same way as their other to
   every worker of a chat that has them (its Web capability on)."); it is neither loaded nor refused.
 - **Not:** a profile that removes Web, the special chats (the merge thread, a release's chat, a
   project's overseer and the like), and a Lookbook's sessions.
+- **Never the look-alikes.** A new chat Sova hosts (an ordinary chat, a worker, a team member, a
+  hidden chat or a Lookbook's session) is never given web tools from outside Sova that look like
+  these, whatever its Web setting or profile, even when an extension it loads registers them: `web_search` and `web_fetch` (the operating system's
+  pack, as Omarchy installs it) and the retired add-on's `fetch_content`, `get_search_content` and
+  `source_check`. The user's own pi in a terminal is unaffected.
+- **Decided once per chat.** A chat's tool set never changes once it has started: a chat whose
+  transcript already declared any of those look-alikes keeps them through reloads, and a chat that
+  started without them never gets them. A chat from before Sova's chats recorded their tools keeps
+  what it has, since what it had can't be read; a forked chat answers as its parent did.
 
 ## §app.web-search/changeover — Moving off the old add-on
 
 - **The old add-on goes.** Sova no longer installs `pi-web-access` (`pi-config/settings.json`) and
-  no longer mentions it in anything a chat is told (tool descriptions, guides).
+  nothing of Sova's mentions it as present: not anything a chat is told (tool descriptions, guides),
+  nor Sova's docs and notes. It is named only as retired, where Sova leaves it out of a request
+  (§app.web-search/who-gets) and keeps its tools from new chats.
 - **Open chats keep running, without web.** A chat started before the change keeps its tool set: it
   loses the old tools and is not given Search and Read later, even after a reload or a profile
   change. Only chats started after the change have them. Nothing else about an open chat changes.

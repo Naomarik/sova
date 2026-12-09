@@ -142,6 +142,8 @@ const drawAll = (): Record<string, string> => {
 const snapshot = (): Record<string, string> => JSON.parse(readFileSync(SNAPSHOT, "utf8")) as Record<string, string>;
 
 /** The row's lines, in order: the title, then each line under it. */
+/** Line 3's lead, the time, as every row draws it ("2h ago" in this file's clock). */
+const TIME = '<span class="visually-hidden">, </span><span class="session-time">2h ago</span>';
 const lines = (html: string) => [...html.matchAll(/<p class="list-title[^"]*"|<div class="list-line (list-summary-row|list-meta-row)">/g)].map((m) => (m[0].startsWith("<p") ? "title" : m[1] === "list-summary-row" ? "summary" : "meta"));
 const leads = (html: string) => [...html.matchAll(/<span class="session-lead( [a-z-]+)*"/g)].map((m) => m[0]);
 
@@ -163,20 +165,24 @@ test("never on the row: the model, a profile's icon, the rail, the old question 
   assert.equal(snapshot().plain, snapshot()["no model"], "a model or none: the same row");
 });
 
-test("at most 3 lines: the summary on line 2, line 3 only with something on it; summary off, line 3's facts move up", () => {
+test("every row has its facts line, led by the time: under a summary it is line 3; summary off (or none), it is line 2", () => {
   const snap = snapshot();
   for (const [name, html] of Object.entries(snap)) {
     const l = lines(html);
-    assert.ok(l.length >= 2 && l.length <= 3, `${name}: ${l.join(", ")}`);
-    assert.doesNotMatch(html, /<div class="list-line list-meta-row"><p class="list-meta"><\/p><\/div>/, `${name}: no empty meta line`);
+    assert.equal(l.filter((x) => x === "meta").length, 1, `${name}: one facts line`);
+    assert.equal(l.at(-1), "meta", `${name}: the last line`);
+    // Three lines exactly when something takes line 2 (a summary, a draft, a reason), else two.
+    assert.equal(l.length, l.includes("summary") ? 3 : 2, `${name}: ${l.join(", ")}`);
+    if (name.startsWith("summary off: ")) assert.doesNotMatch(html, /<p class="list-summary" title="[^"]*">Fixing the CI build/, `${name}: no summary`);
   }
-  assert.deepEqual(lines(snap["summary, nothing else"]!), ["title", "summary"], "nothing for line 3: no line 3");
+  assert.deepEqual(lines(snap["summary, nothing else"]!), ["title", "summary", "meta"], "the time alone makes line 3");
+  assert.ok(snap["summary, nothing else"]!.includes(`<p class="list-meta">${TIME}</p>`));
   assert.deepEqual(lines(snap["needs a fix"]!), ["title", "summary", "meta"]);
   assert.deepEqual(lines(snap["summary off: needs a fix"]!), ["title", "meta"], "summary off: the facts take line 2");
   assert.deepEqual(lines(snap["summary off: summary, nothing else"]!), ["title", "meta"]);
-  assert.match(snap["summary off: summary, nothing else"]!, /<p class="list-meta"><span class="session-topics">3 topics<\/span><\/p>/, "nothing else: its topic count");
-  assert.match(snap["topics, no summary"]!, /<span class="session-topics">2 topics<\/span>/, "no summary to show: the same");
-  assert.doesNotMatch(snap["summary, nothing else"]!, /topics/, "with the summary on line 2, no topic count anywhere");
+  // The time is always there, so the old stand-in for an empty line, the topic count, is gone.
+  assert.ok(snap["topics, no summary"]!.includes(`<p class="list-meta">${TIME}</p>`), "no summary to show: the time on line 2");
+  for (const [name, html] of Object.entries(snap)) assert.doesNotMatch(html, /session-topics|\d topics?</, `${name}: no topic count`);
   // A draft keeps line 2 in both states, its facts under it.
   for (const k of ["draft", "summary off: draft"]) {
     assert.deepEqual(lines(snap[k]!), ["title", "summary", "meta"], k);
@@ -291,11 +297,15 @@ test("the left column: the replying dot, the number of subagents working, or the
   assert.match(snap["replying, subagents working"]!, /<span class="visually-hidden">, replying, <\/span><span class="session-time">2h ago<\/span>[^]*<span class="visually-hidden">, 3 subagents working now<\/span>/);
 });
 
-test("the time column: the time on every row, a time while it replies too (the dot says that), and the sigil under it", () => {
+test("the time leads the facts line on every row, a time while it replies too (the dot says that); on the right only the sigil", () => {
   const snap = snapshot();
   for (const [name, html] of Object.entries(snap)) {
-    assert.match(html, /<div class="session-aside"><span class="visually-hidden">, (?:replying, )?<\/span><span class="session-time">[^<]+<\/span><span class="row-glyph[^"]*session-sigil" style="--sigil:18px"/, name);
-    assert.doesNotMatch(html, /<span class="session-time">replying<|session-time-replying/, `${name}: the time column never reads "replying"`);
+    assert.match(html, /<p class="list-meta"><span class="visually-hidden">, (?:replying, )?<\/span><span class="session-time">[^<]+<\/span>/, `${name}: the time first`);
+    assert.equal(html.match(/session-time"/g)?.length, 1, `${name}: once`);
+    assert.doesNotMatch(html, /<span class="session-time">replying<|session-time-replying/, `${name}: the time never reads "replying"`);
+    // Right of the text, the sigil and nothing else: no time column.
+    assert.match(html, /<\/div><\/div><span class="row-glyph[^"]*session-sigil" style="--sigil:18px"/, `${name}: the sigil straight after the text`);
+    assert.doesNotMatch(html, /session-aside/, name);
   }
   assert.match(snap.plain!, /<span class="visually-hidden">, <\/span><span class="session-time">2h ago<\/span>/);
   assert.match(snap.replying!, /<span class="visually-hidden">, replying, <\/span><span class="session-time">2h ago<\/span>/, "the name says it");
@@ -332,7 +342,7 @@ test("the sigil: the composer's count on every row, open and replying too; dots 
   assert.equal(sigil(drawRow(session({ align: { openDocs: 1, openQuestions: 4, questionDocs: 1 } }))), null);
 });
 
-test("what extensions add stands after the readiness badge, as plain text; first on the line when nothing precedes it", () => {
+test("what extensions add stands after the readiness badge, as plain text; after the time when nothing else is there", () => {
   const chips: RowChip[] = [
     { extension: "ci", extensionTitle: "CI", label: "CI green", tone: "ok", title: "All 12 checks passed" },
     { extension: "pr", extensionTitle: "Reviews", label: "PR 12", tone: "muted" },
@@ -350,16 +360,16 @@ test("what extensions add stands after the readiness badge, as plain text; first
   assert.ok(html.includes(`restart pending</span> · ${chipsHtml}</p>`), html);
   // Everything else on the row is exactly the snapshot's.
   assert.equal(html.replace(` · ${chipsHtml}`, ""), snapshot()["restart pending"]);
-  // Chips alone make line 3 (here line 2: no summary), with no separator before the first.
+  // With no other facts, the chips follow the time (here on line 2: no summary).
   const alone = drawRow(ROWS.plain!, withChips);
-  assert.ok(alone.includes(`<p class="list-meta">${chipsHtml}</p>`), alone);
+  assert.ok(alone.includes(`<p class="list-meta">${TIME} · ${chipsHtml}</p>`), alone);
   // Another session in the same pane shows none.
   assert.equal(drawRow({ ...ROWS.plain!, id: "s-2" }, withChips), snapshot().plain);
 });
 
 test("a shut-down chat with a background job running shows `job running` on line 3; a running chat shows none", () => {
   const html = drawRow(session({ ...GIST, jobsRunning: 2 }));
-  assert.match(html, /<p class="list-meta"><span class="session-job-running">job running<\/span><\/p>/);
+  assert.ok(html.includes(`<p class="list-meta">${TIME} · <span class="session-job-running">job running</span></p>`), html);
   assert.equal(drawRow(session({ ...GIST, jobsRunning: 2, branches: [branch("feat/a")] })).match(/<\/span><\/span> · <span class="session-job-running">/)?.length, 1, "after the worktrees");
   // A chat with a process (its `chat` field) shows none, whatever the count says; so does an older server's row.
   const held = { model: "anthropic/claude-opus-5", thinking: "off", mode: "auto", minorModes: [], strict: false, applies: [] } as unknown as SessionSummary["chat"];
@@ -371,13 +381,12 @@ test("a profile that isn't the default: its name, muted, right after the worktre
   const snap = snapshot();
   const shown = (name: string) => `<span class="session-profile" title="Profile: ${name}"><span class="visually-hidden">Profile </span><span class="session-profile-name">`;
   const reviewer = `${shown("Reviewer")}Reviewer</span></span>`;
-  // With a summary it makes line 3; with the summary line off, or none yet, it moves up to line 2, and the topic count gives way.
+  // After the time: on line 3 under a summary; with the summary line off, or none yet, on line 2.
   assert.deepEqual(lines(snap["profile, not the default"]!), ["title", "summary", "meta"]);
-  assert.ok(snap["profile, not the default"]!.includes(`<p class="list-meta">${reviewer}</p>`));
+  assert.ok(snap["profile, not the default"]!.includes(`<p class="list-meta">${TIME} · ${reviewer}</p>`));
   assert.deepEqual(lines(snap["summary off: profile, not the default"]!), ["title", "meta"]);
-  assert.ok(snap["summary off: profile, not the default"]!.includes(`<p class="list-meta">${reviewer}</p>`));
+  assert.ok(snap["summary off: profile, not the default"]!.includes(`<p class="list-meta">${TIME} · ${reviewer}</p>`));
   assert.deepEqual(lines(snap["profile, no summary yet"]!), ["title", "meta"]);
-  assert.doesNotMatch(snap["profile, no summary yet"]!, /topic/, "the topic count only when nothing else is there");
   // The default's: the row a chat with no profile draws.
   assert.equal(snap["profile, the default"], snap["summary, nothing else"]);
   assert.equal(snap["summary off: profile, the default"], snap["summary off: summary, nothing else"]);

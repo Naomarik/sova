@@ -89,6 +89,9 @@ export const ROW_SOVA_WORDS: readonly string[] = [
   // Line 3's state words (design G). ("replying" left the row: its time column shows a time, its dot says it.)
   "job running",
   "Compressed",
+  // The time that leads line 3 (lib/format relativeTime): its words; its figures are below.
+  "just now",
+  "yesterday",
   ...(["merged", "stale", "in-progress", "blocked", "ready", "waiting-approval", "removed"] as const).map(readinessWord),
   // A tree's mark words in the badge's title, and the words it used before the mark.
   "ready to land",
@@ -110,9 +113,13 @@ const figureOf = (words: string): RegExp => new RegExp(`^\\d+${words.replace(/^\
     status says ("1 needs a fix", "2 queued", "8 landed", "3 worktrees"), one and many, from the headline's own word table. */
 const SOVA_FIGURES = [
   /^\d+ follow-ups?$/i,
-  // A row with nothing else for its meta line shows its topic count (design G).
+  // The topic count a row with no other facts showed (design G): no longer on Sova's own rows (the time is always
+  // there), still reserved while a connected host on an older version draws it.
   /^\d+ topics?$/i,
   /^\d+ of \d+$/i,
+  // The time that leads line 3: "5m ago", "2h ago", "3d ago", then a date ("Mar 4", "Mar 4, 2025").
+  /^\d+[mhd] ago$/i,
+  /^(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec) \d{1,2}(?:, \d{4})?$/i,
   ...[...new Set((Object.keys(HEADLINE_WORDS) as HeadlineKind[]).flatMap((k) => [HEADLINE_WORDS[k](1), HEADLINE_WORDS[k](2)]))].map(figureOf),
 ];
 

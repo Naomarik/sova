@@ -421,6 +421,7 @@
       "src/lib/older-rows-view.ts",
       "server/transcript-rows.ts",
       "server/transcript-rows.test.ts",
+      "server/transcript-rows-incremental.test.ts",
       "server/index.ts",
       "shared/row-counts.ts",
       "src/lib/api.ts",

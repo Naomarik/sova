@@ -102,6 +102,8 @@ export class MessageLabeller {
   private readonly seen = new Map<string, { stamp: string; pending: OwnMessage[] }>();
   /** Per message: when to ask again. `Infinity`: the request itself is wrong, Sova's own bug; not until a restart. */
   private readonly retry = new Map<string, { at: number; tries: number }>();
+  /** Session files whose read failed (not for being gone) and was said: said once until one reads again. */
+  private readonly readFailed = new Set<string>();
   private ticking = false;
   private started = false;
   /** Session files that may hold a new message since the last pass, and rows a listing handed with some of them. */
@@ -265,11 +267,16 @@ export class MessageLabeller {
           let own: Awaited<ReturnType<LabellerDeps["read"]>>;
           try {
             own = await this.d.read(s.path);
-          } catch {
-            // Moved or deleted since it was listed: the rest of the pass goes on; nothing is kept, so it is read again
-            // at the next pass that names it.
+          } catch (err) {
+            // Moved or deleted since it was listed (said nothing of), or unreadable (said once per file): the rest of
+            // the pass goes on; nothing is kept, so it is read again at the next pass that names it.
+            if ((err as NodeJS.ErrnoException).code !== "ENOENT" && !this.readFailed.has(s.path)) {
+              this.readFailed.add(s.path);
+              console.warn(`[message-labels] ${s.path} can't be read: ${err instanceof Error ? err.message : String(err)}`);
+            }
             continue;
           }
+          this.readFailed.delete(s.path);
           seen = { stamp: s.lastActiveAt, pending: pendingMessages(own, store.read(s.id), periods) };
           this.seen.set(s.path, seen);
         }

@@ -981,7 +981,7 @@ describe("a Mac's keychain-only login (§app.claude-logins/macos-keychain)", () 
   });
 
   test("a keeper Mac that can't read a login kept for a pull says why: the requester's pull fails with the reason, not after 20 minutes", async () => {
-    const { w, m, fail, secretReads } = await macWorld("darwin", { macKeeper: true, ids: ["k", "m", "e"] });
+    const { w, m, fail, secretReads, clock } = await macWorld("darwin", { macKeeper: true, ids: ["k", "m", "e"] });
     const e = w.dev("e");
     assert.deepEqual(e.agent.askPull(L3), { ok: true });
     await w.syncAll();
@@ -996,6 +996,10 @@ describe("a Mac's keychain-only login (§app.claude-logins/macos-keychain)", () 
     await e.agent.tick(); // its takePinned asks the keeper again
     assert.deepEqual(await m.agent.lend("e", { requestId: "r-again", only: L3 }), { none: "no free login" });
     assert.equal(secretReads(), reads, "the item is not read again until asked again");
+    clock.now += MIN;
+    m.agent.setPin(L3, "e"); // asked again (Settings → Accounts)
+    await w.syncAll();
+    assert.equal(e.agent.view().logins.find((l) => l.id === L3)!.cantHandOver, undefined, "a newer pin clears the report in the view, as the keeper will read it again");
   });
 
   test("a Mac that is the keeper keeps one pinned elsewhere free and lends it only to that device, from its item", async () => {

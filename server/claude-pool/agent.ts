@@ -1551,7 +1551,8 @@ export class PoolAgent {
         ...(ask ? { returnAskedAt: returnAskedAt(l) } : {}),
         ...(pullFor && !l.holder.free && ask === "live" ? { pullFor } : {}),
         ...(reserved ? { reservedFor: reserved } : {}),
-        ...(cant ? { cantHandOver: { reason: cant.reason, at: l.cantMove.at } } : {}),
+        // Kept free by a keeper Mac: a pin (or pull) newer than its report asks it again (as lendable reads it).
+        ...(cant && (!l.holder.free || l.cantMove.at >= Math.max(l.pin.at, l.pullFor.at)) ? { cantHandOver: { reason: cant.reason, at: l.cantMove.at } } : {}),
       };
     });
     const devices = [{ id: this.self, label: label(this.self), up: true, self: true }, ...peers.map((p) => ({ ...p, self: false }))].map((d) => ({

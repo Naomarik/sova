@@ -294,6 +294,17 @@ test("events: replayed from the server's last seq on a new control", async () =>
   assert.equal(none.length, 0, "a fresh server gets no replay");
 });
 
+test("a wake record the chat writes or removes (a team nudge, its own nudge, an owed end card) reaches the server at once, as a wakes event", async () => {
+  const t = await setup();
+  const events = collect(t.ctl.server, "event");
+  const { publishWakes } = await import("../../pi-config/extensions/subagents/wake-store.ts");
+  const store = { dir: join(agentDir, "home-wakes"), sessionId: t.id, path: t.path };
+  publishWakes(store, "team", [{ id: "w1:n1", at: Date.now() + 60_000 }]);
+  publishWakes(store, "team", []);
+  await settle();
+  assert.deepEqual(events.map((f) => [f.event.type, f.event.chatId]), [["wakes", t.path], ["wakes", t.path]], "one each, written and removed, naming its session file");
+});
+
 test("server-hosted tools: run by the server; unknown outcome after a drop; waiting for a server; not run without one", async () => {
   const t = await setup({ settings: { serverToolWaitMs: 300 } });
   const decl: ServerToolDecl = { name: "trial_tool", label: "Trial", description: "a served tool", parameters: { type: "object", properties: {} } };

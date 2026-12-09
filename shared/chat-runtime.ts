@@ -274,8 +274,9 @@ export interface ChatLifecycleEvent {
   /** started: a run began (agent_start). settled: a run settled. receiverIdle: a run settled or a
       compaction ended (a topic receiver may take its next batch). closed: the chat closed.
       topicEntered / topicGone: a topic batch handed over entered the transcript, or never will.
-      compacted: a compaction wrote its summary (a paired chat's reminder follows it). */
-  type: "started" | "settled" | "receiverIdle" | "closed" | "topicEntered" | "topicGone" | "compacted";
+      compacted: a compaction wrote its summary (a paired chat's reminder follows it). wakes: the chat wrote or
+      removed a wake record (a nudge, a team nudge, an end card owed: the server's wake keeper follows its folder). */
+  type: "started" | "settled" | "receiverIdle" | "closed" | "topicEntered" | "topicGone" | "compacted" | "wakes";
   at: number;
   /** The topic batch's id, on topicEntered and topicGone. */
   batch?: string;

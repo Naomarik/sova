@@ -30,10 +30,10 @@ export function startWakeKeeper(env: NodeJS.ProcessEnv = process.env): WakeKeepe
   if (!wakesOn()) return null;
   const dir = wakeDir();
   // Only the homes known to hold wakes are swept each tick (WakeHomes); a chat's start, settled run, close or death
-  // tells of its home.
+  // tells of its home, and so does every wake record it writes or removes (its host's "wakes" event, wake-store.ts).
   const homes = new WakeHomes({ stateDir: wakeDir, homes: () => listHomeIds().map(chatHome), homeOf: homeOfSessionFile });
   onChatEvent((e) => {
-    if (e.type === "started" || e.type === "settled" || e.type === "closed") homes.note(e.chatId);
+    if (e.type === "started" || e.type === "settled" || e.type === "closed" || e.type === "wakes") homes.note(e.chatId);
   });
   // A process that died wrote no close: its home is looked at then, not at the next full pass.
   onChatEndedUntold((p) => homes.note(p));

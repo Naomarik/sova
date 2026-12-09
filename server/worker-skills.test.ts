@@ -2,11 +2,12 @@
 // Creates real files in the temp dir (the reader stats and reads them) and removes them afterwards.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, test } from "node:test";
 import type { WorkerInfo } from "../shared/protocol";
+import { appendedBytesRead } from "./appended-file";
 import { forgetWorkerSkills, workerSkills, workerSkillsParses } from "./worker-skills";
 
 const dir = mkdtempSync(join(tmpdir(), "worker-skills-"));
@@ -34,6 +35,15 @@ const readCall = (id: string, at: string, path: string, parent: string | null = 
   timestamp: at,
   message: { role: "assistant", content: [{ type: "toolCall", id: "tc", name: "read", arguments: { path } }] },
 });
+
+/** A file holding exactly this text (the incremental rule compares every split of one). */
+function tmpText(name: string, text: string): string {
+  const p = join(dir, `${name}-${randomUUID().slice(0, 8)}.jsonl`);
+  writeFileSync(p, text);
+  forgetWorkerSkills(p);
+  return p;
+}
+const textOf = (...lines: unknown[]): string => lines.map((l) => JSON.stringify(l)).join("\n") + "\n";
 
 const worker = (id: string, file: string | null): WorkerInfo => ({ id, name: id, status: "waiting", working: false, ...(file ? { sessionFile: file } : {}) });
 /** Where a worker's transcript is: injectable, so a test never needs the live registry or ~/.claude. */
@@ -116,5 +126,114 @@ describe("workerSkills", () => {
       ["playwright", "read", "c2:1"],
     ]);
     assert.deepEqual(out!.ag_1!.offered, []);
+  });
+});
+
+/** A pi fixture with an offer, an invoked read, a shell read and a settled turn. */
+const piFixture = () =>
+  textOf(
+    header(),
+    system("s1", "2026-01-01T00:01:00.000Z", ["playwright", "omarchy"]),
+    readCall("e1", "2026-01-01T00:02:00.000Z", "/s/playwright/SKILL.md", "s1"),
+    { type: "message", id: "u1", parentId: "e1", timestamp: "2026-01-01T00:03:00.000Z", message: { role: "user", content: "hi" } },
+    { type: "message", id: "a1", parentId: "u1", timestamp: "2026-01-01T00:04:00.000Z", message: { role: "assistant", content: [{ type: "toolCall", id: "tc", name: "bash", arguments: { command: "sed -n 1,20p /s/omarchy/SKILL.md" } }] } },
+  );
+
+/** A Claude Code fixture: its own cwd on the user line, and a relative SKILL.md read after it. */
+const claudeFixture = () =>
+  textOf(
+    { type: "user", uuid: "c1", parentUuid: null, cwd: "/home/u/project", timestamp: "t1", message: { role: "user", content: "go" } },
+    { type: "assistant", uuid: "c2", parentUuid: "c1", timestamp: "t2", message: { role: "assistant", content: [{ type: "tool_use", name: "Read", input: { file_path: "skills/pdf/SKILL.md" } }] } },
+  );
+
+describe("workerSkills reads only what a transcript appended", () => {
+  test("a rule: for every split, read(prefix) then read(whole) equals a fresh read for both backends", async () => {
+    for (const fixture of [piFixture(), claudeFixture()]) {
+      const want = await (async () => {
+        const file = tmpText("fresh", fixture);
+        const out = await workerSkills([worker("ag_1", file)], at(file));
+        return out;
+      })();
+      for (let i = 0; i <= fixture.length; i++) {
+        const file = tmpText("split", fixture.slice(0, i));
+        await workerSkills([worker("ag_1", file)], at(file));
+        writeFileSync(file, fixture);
+        const got = await workerSkills([worker("ag_1", file)], at(file));
+        forgetWorkerSkills(file);
+        const fresh = await workerSkills([worker("ag_1", file)], at(file));
+        assert.deepEqual(got, fresh, `split at ${i}`);
+        assert.deepEqual(got, want, `split at ${i} against the first fresh read`);
+      }
+    }
+  });
+
+  test("a poll after an append reads and parses only the appended bytes; unchanged reads nothing", async () => {
+    const file = tmpText("bytes", piFixture());
+    await workerSkills([worker("ag_1", file)], at(file));
+    const extra = textOf(readCall("e2", "2026-01-01T00:05:00.000Z", "/s/omarchy/SKILL.md", "a1"));
+    const bytesBefore = appendedBytesRead();
+    const parsesBefore = workerSkillsParses();
+    appendFileSync(file, extra);
+    const grown = await workerSkills([worker("ag_1", file)], at(file));
+    assert.equal(appendedBytesRead() - bytesBefore, Buffer.byteLength(extra), "only the appended bytes");
+    assert.equal(workerSkillsParses() - parsesBefore, 1);
+    assert.deepEqual(grown!.ag_1!.used.map((u) => u.name), ["playwright", "omarchy", "omarchy"]);
+
+    const againBytes = appendedBytesRead();
+    const againParses = workerSkillsParses();
+    const again = await workerSkills([worker("ag_1", file)], at(file));
+    assert.equal(appendedBytesRead(), againBytes, "an unchanged file reads no content");
+    assert.equal(workerSkillsParses(), againParses, "and parses nothing");
+    assert.deepEqual(again, grown);
+  });
+
+  test("a torn last line counts for this read alone, and is not folded twice when it ends", async () => {
+    const whole = textOf(header(), readCall("e1", "t1", "/s/alpha/SKILL.md"));
+    const torn = whole.slice(0, whole.length - 12);
+    const file = tmpText("torn", torn);
+    assert.equal(await workerSkills([worker("ag_1", file)], at(file)), undefined, "a torn line is not an entry");
+    appendFileSync(file, whole.slice(torn.length));
+    const two = await workerSkills([worker("ag_1", file)], at(file));
+    assert.deepEqual(two!.ag_1!.used.map((u) => u.name), ["alpha"], "once when it ends");
+    assert.deepEqual(two!.ag_1!.offered, []);
+  });
+
+  test("a rewind appended to the file changes the branch the skills are counted on", async () => {
+    const file = tmpText("rewind", textOf(header(), readCall("e1", "t1", "/s/alpha/SKILL.md"), readCall("e2", "t2", "/s/beta/SKILL.md", "e1")));
+    assert.deepEqual((await workerSkills([worker("ag_1", file)], at(file)))!.ag_1!.used.map((u) => u.name), ["alpha", "beta"]);
+    // A new leaf off e1 is a sibling of e2: e2 is off the branch now, so beta goes.
+    appendFileSync(file, textOf(readCall("e3", "t3", "/s/gamma/SKILL.md", "e1")));
+    const out = await workerSkills([worker("ag_1", file)], at(file));
+    assert.deepEqual(out!.ag_1!.used.map((u) => u.name), ["alpha", "gamma"]);
+    // And a leaf off e3 keeps both.
+    appendFileSync(file, textOf(readCall("e4", "t4", "/s/delta/SKILL.md", "e3")));
+    const out2 = await workerSkills([worker("ag_1", file)], at(file));
+    assert.deepEqual(out2!.ag_1!.used.map((u) => u.name), ["alpha", "gamma", "delta"]);
+  });
+
+  test("a shrink, a same-size rewrite and a new inode are read whole and give the fresh answer", async () => {
+    const whole = piFixture();
+    const file = tmpText("rewrites", whole);
+    await workerSkills([worker("ag_1", file)], at(file));
+    const fresh = async (): Promise<unknown> => {
+      forgetWorkerSkills(file);
+      return workerSkills([worker("ag_1", file)], at(file));
+    };
+
+    writeFileSync(file, whole.slice(0, whole.length - 40));
+    assert.deepEqual(await workerSkills([worker("ag_1", file)], at(file)), await fresh(), "shrank");
+
+    // Put it back, then rewrite the same number of bytes with another skill name.
+    writeFileSync(file, whole);
+    await workerSkills([worker("ag_1", file)], at(file));
+    const sameSize = whole.replace("/s/playwright/SKILL.md", "/s/playwrigth/SKILL.md");
+    assert.equal(Buffer.byteLength(sameSize), Buffer.byteLength(whole));
+    writeFileSync(file, sameSize);
+    assert.deepEqual(await workerSkills([worker("ag_1", file)], at(file)), await fresh(), "same size, rewritten");
+
+    const replacement = join(dir, `replacement-${randomUUID().slice(0, 8)}.jsonl`);
+    writeFileSync(replacement, whole);
+    renameSync(replacement, file);
+    assert.deepEqual(await workerSkills([worker("ag_1", file)], at(file)), await fresh(), "a new inode");
   });
 });

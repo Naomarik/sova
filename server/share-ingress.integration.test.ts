@@ -365,6 +365,30 @@ test("startIngress: a route written to the setting file by hand applies at once,
   }
 });
 
+test("startIngress: a lost watch of the setting's folder comes back by itself; a route written meanwhile applies then", async () => {
+  const { publicLinksFile } = await import("./public-links");
+  const { failFolderWatchesForTest, setFolderRearmForTest } = await import("./folder-follow");
+  const { dirname: dn } = await import("node:path");
+  setting = { version: 1, route: "off" };
+  setFolderRearmForTest(50);
+  await ingress.startIngress();
+  const quiet = console.warn;
+  console.warn = () => {};
+  try {
+    assert.equal(ingress.ingressRecheckArmed(), false);
+    failFolderWatchesForTest(dn(publicLinksFile()));
+    setting = VIA;
+    mkdirSync(dn(publicLinksFile()), { recursive: true });
+    writeFileSync(publicLinksFile(), JSON.stringify({ version: 1 }));
+    for (let i = 0; i < 300 && !ingress.ingressRecheckArmed(); i++) await new Promise((r) => setTimeout(r, 10));
+    assert.equal(ingress.ingressRecheckArmed(), true, "the route written while the watch was lost applies once it stands again");
+  } finally {
+    ingress.stopIngress();
+    setFolderRearmForTest(null);
+    console.warn = quiet;
+  }
+});
+
 /** Resolves true when `p` settles within `ms`, false otherwise. */
 const settlesWithin = (p: Promise<unknown>, ms: number) => Promise.race([p.then(() => true), new Promise<boolean>((r) => setTimeout(() => r(false), ms))]);
 const tick = () => new Promise((r) => setImmediate(r));

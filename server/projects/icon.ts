@@ -188,6 +188,12 @@ function byStamp<T>(f: { real: string; size: number; mtimeMs: number }, read: ()
   return value;
 }
 
+function setBounded<K, V>(map: Map<K, V>, key: K, value: V, cap = STAMPED): void {
+  map.delete(key);
+  map.set(key, value);
+  if (map.size > cap) map.delete(map.keys().next().value!);
+}
+
 const foundMemo = new Map<string, { at: number; icon: FoundIcon | null }>();
 let clock = (): number => Date.now();
 
@@ -211,7 +217,7 @@ export function findIcon(root: string, fresh = false): FoundIcon | null {
   } catch {
     icon = null;
   }
-  foundMemo.set(root, { at: clock(), icon });
+  setBounded(foundMemo, root, { at: clock(), icon });
   return icon;
 }
 
@@ -256,7 +262,7 @@ function hostState(pid: string): { letters: boolean; up: ReturnType<typeof uploa
   let s = hostMemo.get(pid);
   if (!s) {
     s = { letters: readFlags(pid).letters, up: uploadStat(pid) };
-    hostMemo.set(pid, s);
+    setBounded(hostMemo, pid, s);
   }
   return s;
 }

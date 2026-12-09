@@ -145,9 +145,17 @@ test("a systemd that keeps a restarting unit's cgroup folder (before 254), or wh
   }
 });
 
-test("no user manager cgroup: never armed, and its users go on polling", () => {
-  const { w, armed } = told(null);
+test("no user manager cgroup: never armed, no re-arm timer, and why", () => {
+  const timers: (() => void)[] = [];
+  const { w, armed } = told(null, {
+    timer: (_ms, fn) => {
+      timers.push(fn);
+      return () => {};
+    },
+  });
   assert.equal(w.armed, false);
+  assert.match(w.why ?? "", /no user manager cgroup to watch/);
+  assert.equal(timers.length, 0, "no re-arm timer is scheduled when there is no user manager cgroup");
   assert.deepEqual(armed, [], "the state at the start is read from `armed`, never told");
   w.close();
 });

@@ -7,7 +7,7 @@
 // nothing, unless a provider is held out by a failure (a key replaced after a rejection). Node built-ins only.
 
 import { createHash } from "node:crypto";
-import { type FSWatcher, readFileSync, watch } from "node:fs";
+import { type FSWatcher, readFileSync, statSync, watch } from "node:fs";
 import { join } from "node:path";
 
 export interface ProviderFiles {
@@ -60,7 +60,7 @@ export function providerFingerprint(name: string, path: string): string {
  * Returns the stop. A folder that can't be watched yet (secrets/ before the first key) is watched once it appears.
  */
 export function watchDecisionProviders(files: ProviderFiles, changed: () => void, opts: { settleMs?: number; held?: () => boolean } = {}): () => void {
-  const watchers = new Map<string, FSWatcher>();
+  const watchers = new Map<string, { w: FSWatcher; id?: string }>();
   const secrets = join(files.stateRoot, "secrets");
   const tracked: [name: string, path: string][] = [
     ...[...AGENT_FILES].map((n): [string, string] => [n, join(files.agentDir, n)]),
@@ -83,8 +83,16 @@ export function watchDecisionProviders(files: ProviderFiles, changed: () => void
     }, opts.settleMs ?? PROVIDERS_SETTLE_MS);
     timer.unref?.();
   };
-  const add = (dir: string, names: ReadonlySet<string>, also?: (name: string) => void): void => {
-    if (watchers.has(dir)) return;
+  const dirId = (dir: string): string | null => {
+    try {
+      const s = statSync(dir);
+      return s.isDirectory() ? `${s.dev}:${s.ino}` : null;
+    } catch {
+      return null;
+    }
+  };
+  const add = (dir: string, names: ReadonlySet<string>, also?: (name: string) => void, id?: string): void => {
+    if (stopped || watchers.has(dir)) return;
     try {
       const w = watch(dir, { persistent: false }, (_event, name) => {
         const n = name === null ? null : String(name);
@@ -95,22 +103,40 @@ export function watchDecisionProviders(files: ProviderFiles, changed: () => void
       });
       w.on("error", () => {
         w.close();
-        watchers.delete(dir);
+        if (watchers.get(dir)?.w === w) watchers.delete(dir);
       });
-      watchers.set(dir, w);
+      watchers.set(dir, { w, id });
     } catch {
       // missing: secrets/ is armed when it appears (below); the other two exist while Sova runs
     }
   };
+  const reconcileSecrets = (): void => {
+    if (stopped) return;
+    const id = dirId(secrets);
+    const cur = watchers.get(secrets);
+    if (id === null) {
+      if (cur) {
+        cur.w.close();
+        watchers.delete(secrets);
+      }
+      return;
+    }
+    if (cur?.id === id) return;
+    if (cur) {
+      cur.w.close();
+      watchers.delete(secrets);
+    }
+    add(secrets, SECRET_FILES, undefined, id);
+  };
   add(files.agentDir, AGENT_FILES);
   add(files.stateRoot, STATE_FILES, (name) => {
-    if (name === "secrets" || name === "") add(secrets, SECRET_FILES);
+    if (name === "secrets" || name === "") reconcileSecrets();
   });
-  add(secrets, SECRET_FILES);
+  reconcileSecrets();
   return () => {
     stopped = true;
     if (timer) clearTimeout(timer);
-    for (const w of watchers.values()) w.close();
+    for (const { w } of watchers.values()) w.close();
     watchers.clear();
   };
 }

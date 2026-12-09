@@ -249,3 +249,30 @@ test("on the poll (no unit events), the watch runs only while a chat is tracked:
   assert.equal(driver.asks, after);
   sup.detach();
 });
+
+test("a 30-day idle timeout chunks its timer at 2^31 - 1 ms, does no work before 30 days, and drains cleanly at 30 days", async () => {
+  const MAX_TIMER_MS = 2 ** 31 - 1;
+  const idleMs = 30 * 24 * 60 * 60 * 1000;
+  const seenMs: number[] = [];
+  const { sup, driver, drains } = make({
+    idleMs,
+    timer: (ms, fn) => {
+      seenMs.push(ms);
+      return timer(ms, fn);
+    },
+  });
+  await sup.start(chats[0]!);
+  sup.watch(2 * S);
+  await run(MIN);
+  const asks = driver.asks;
+  sup.noteIdle("c1", true, clock);
+  await run(idleMs - 1);
+  assert.deepEqual(drains, [], "no drain before 30 days");
+  assert.equal(driver.asks, asks, "no extra driver asks before 30 days");
+  assert.ok(seenMs.includes(MAX_TIMER_MS), "chunked at MAX_TIMER_MS");
+  assert.ok(seenMs.every((ms) => ms <= MAX_TIMER_MS), `timer delays must stay <= ${MAX_TIMER_MS}: ${seenMs.join(", ")}`);
+  await run(1);
+  assert.deepEqual(drains, ["c1"], "idle drain fires cleanly at 30 days");
+  assert.ok(seenMs.every((ms) => ms <= MAX_TIMER_MS), `timer delays must stay <= ${MAX_TIMER_MS}: ${seenMs.join(", ")}`);
+  sup.detach();
+});

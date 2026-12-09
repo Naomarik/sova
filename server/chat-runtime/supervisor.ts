@@ -43,6 +43,8 @@ const JOURNAL_RETRIES = 4;
 const JOURNAL_RETRY_MS = 750;
 /** At most this long between two asks of the service manager about a chat whose process looks fine. */
 export const RECONCILE_MS = 30_000;
+/** Node/Bun `setTimeout` clamps delays above 2^31 - 1 ms (~24.85 days) to 1 ms. */
+const MAX_TIMER_MS = 2 ** 31 - 1;
 const REPO_ROOT = resolve(import.meta.dirname, "..", "..");
 
 export const chatsRoot = () => join(stateRoot(), "chats");
@@ -1264,7 +1266,7 @@ export class ChatSupervisor {
         this.soon(0);
         return;
       }
-      this.log(`watch: no chat unit events here; it looks every ${ms / 1000} s while a chat runs`);
+      this.log(`watch: no chat unit events here${this.events.why ? ` (${this.events.why})` : ""}; it looks every ${ms / 1000} s while a chat runs`);
     }
     this.pollIfNeeded();
   }
@@ -1350,10 +1352,17 @@ export class ChatSupervisor {
         h.unref();
         return () => clearTimeout(h);
       });
+    const now = this.now();
+    const wait = Math.min(MAX_TIMER_MS, Math.max(0, at - now));
+    const fireAt = now + wait;
     const due = {
-      at,
-      cancel: timer(Math.max(0, at - this.now()), () => {
+      at: fireAt,
+      cancel: timer(wait, () => {
         if (this.due === due) this.due = null;
+        if (fireAt < at && this.now() < at) {
+          this.plan();
+          return;
+        }
         void this.tick().catch((err) => this.log(`watch: ${(err as Error).message}`));
       }),
     };

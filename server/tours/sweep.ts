@@ -6,7 +6,7 @@ import { containedPath } from "./assets";
 import { extraSessionRoots } from "../paths";
 import { StampMemo } from "./stamp-memo";
 import { isTourSession } from "./store";
-import { TourShares } from "./shares";
+import { TOUR_SHARES_FILE, TourShares } from "./shares";
 import { TourJobStore } from "./job";
 import { tourSessionDeletionStatus, type TourSessionDeletionStatus } from "./deleted";
 import { captureTourOwnerRoots, currentTourOwnerRoot, currentTourOwnerRootsWithoutHomes, knownTourOwnerSessions, knownTourOwnerState, readKnownTourOwner, type KnownTourOwner, rememberTourOwner, scanTourOwnerFiles, tourOwnerHeader, tourOwnerHeaderReads, tourOwnerIndexesKnown, tourOwnerRootsStamp, type TourOwnerRoot, type TourOwnerRootLookup } from "./ownership";
@@ -60,6 +60,12 @@ function readFolder(path: string, now: () => number): FolderReading {
   if (!stat.isDirectory()) return "unsafe"; // lstat: a link is never a directory
   return { stamp: `${stat.dev}:${stat.ino}:${stat.mtimeMs}:${stat.ctimeMs}`, still: now() - Math.max(stat.mtimeMs, stat.ctimeMs) > 2000 };
 }
+function readRegularFile(path: string, now: () => number): FolderReading {
+  let stat: Stats;
+  try { stat = lstatSync(path); } catch (error) { return (error as NodeJS.ErrnoException).code === "ENOENT" ? "missing" : "unsafe"; }
+  if (!stat.isFile()) return "unsafe"; // lstat: a link is never a regular file
+  return { stamp: `${stat.dev}:${stat.ino}:${stat.size}:${stat.mtimeMs}:${stat.ctimeMs}`, still: now() - Math.max(stat.mtimeMs, stat.ctimeMs) > 2000 };
+}
 const folderMemo = new StampMemo<unknown>(64);
 function byFolder<T>(path: string, reading: { stamp: string; still: boolean }, read: () => T): T {
   const kept = reading.still ? folderMemo.get(path, reading.stamp) : undefined;
@@ -84,7 +90,15 @@ async function candidates(root: string, now: () => number): Promise<{ sessions: 
   }
   try { for (const id of folder("tour-jobs", path => new TourJobStore(path, { prepare: false }).list().map(job => job.sessionId)) ?? []) sessions.add(id); }
   catch { failed = true; }
-  try { for (const session of new TourShares(root).sessions()) sessions.add(session); } catch { failed = true; }
+  try {
+    const sharesPath = join(root, TOUR_SHARES_FILE), reading = readRegularFile(sharesPath, now);
+    const shareSessions = reading === "missing"
+      ? []
+      : reading === "unsafe" || !rootSafe()
+        ? new TourShares(root).sessions()
+        : byFolder(sharesPath, reading, () => new TourShares(root).sessions());
+    for (const session of shareSessions) sessions.add(session);
+  } catch { failed = true; }
   let known: ReturnType<typeof knownTourOwnerSessions>;
   try { known = folder("tour-owners", () => knownTourOwnerSessions(root)) ?? { sessions: [], unknown: false, owners: new Map() }; }
   catch { known = { sessions: [], unknown: true, owners: new Map() }; }

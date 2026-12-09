@@ -93,13 +93,15 @@ export function sliceUnitWatch(opts: SliceWatchOptions, h: UnitWatchHandlers): U
       return { armed: false, why, covers: () => false, close: () => {} };
     }
   }
+  const rawManager = opts.manager === undefined ? userManagerCgroup() : opts.manager;
+  if (!rawManager) return { armed: false, why: "no user manager cgroup to watch", covers: () => false, close: () => {} };
+  const manager: string = rawManager;
   const watchDir = opts.watch ?? realWatch;
   const exists = opts.exists ?? existsSync;
   const timer = opts.timer ?? realTimer;
   const rearmMs = opts.rearmMs ?? UNIT_WATCH_REARM_MS;
-  const manager = opts.manager === undefined ? userManagerCgroup() : opts.manager;
   const parts = sliceCgroupPath(opts.slice).split("/").filter(Boolean);
-  const target = manager ? join(manager, ...parts) : null;
+  const target = join(manager, ...parts);
   const prefix = () => (typeof opts.prefix === "function" ? opts.prefix() : opts.prefix);
 
   let w: Pick<FSWatcher, "close" | "on"> | null = null;
@@ -152,7 +154,6 @@ export function sliceUnitWatch(opts: SliceWatchOptions, h: UnitWatchHandlers): U
   function arm(why: string): void {
     if (closed) return;
     drop();
-    if (!manager || !target) return lose("no user manager cgroup to watch");
     // The deepest folder of the slice's path there is: the slice's own, else the one its next folder appears in.
     let dir = manager;
     let depth = 0;
@@ -195,7 +196,7 @@ export function sliceUnitWatch(opts: SliceWatchOptions, h: UnitWatchHandlers): U
     get armed() {
       return armed;
     },
-    covers: (unit) => onSliceNow && !!target && unit.startsWith(prefix()) && exists(join(target, `${unit}.service`)),
+    covers: (unit) => onSliceNow && unit.startsWith(prefix()) && exists(join(target, `${unit}.service`)),
     close() {
       closed = true;
       retry?.();

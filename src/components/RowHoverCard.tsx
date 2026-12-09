@@ -189,25 +189,30 @@ export function RowHoverCard() {
                       <dt>{f.label}</dt>
                       <dd>
                         <span class="text-num">{f.value}</span>
-                        <Show when={f.marks?.length}>
-                          <ul class="row-card-marks">
-                            <For each={f.marks}>
-                              {(m) => (
-                                <li class={`session-branch-mark-${m.kind}`}>
-                                  <Icon name={m.icon as IconName} small />
-                                  {m.words}
-                                </li>
-                              )}
-                            </For>
-                          </ul>
-                        </Show>
-                        <Show when={f.branches?.length}>
-                          <ul class="row-card-branches">
-                            <For each={f.branches}>{(b) => <li>{b}</li>}</For>
-                            <Show when={f.more}>{(n) => <li class="row-card-more">and {n()} more</li>}</Show>
-                          </ul>
-                        </Show>
                       </dd>
+                      {/* The worktrees' marks and branches, under the fact across the card's width. */}
+                      <Show when={f.marks?.length || f.branches?.length}>
+                        <dd class="row-card-fact-more">
+                          <Show when={f.marks?.length}>
+                            <ul class="row-card-marks">
+                              <For each={f.marks}>
+                                {(m) => (
+                                  <li class={`session-branch-mark-${m.kind}`}>
+                                    <Icon name={m.icon as IconName} small />
+                                    {m.words}
+                                  </li>
+                                )}
+                              </For>
+                            </ul>
+                          </Show>
+                          <Show when={f.branches?.length}>
+                            <ul class="row-card-branches">
+                              <For each={f.branches}>{(b) => <li>{b}</li>}</For>
+                              <Show when={f.more}>{(n) => <li class="row-card-more">and {n()} more</li>}</Show>
+                            </ul>
+                          </Show>
+                        </dd>
+                      </Show>
                     </div>
                   )}
                 </For>

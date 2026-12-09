@@ -84,12 +84,13 @@
   padding-top: var(--space-2);
   border-top: var(--stroke-thin) solid var(--color-border);
 }
-.row-card-fact { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-3); }
+.row-card-fact { display: grid; grid-template-columns: max-content minmax(0, 1fr); column-gap: var(--space-3); row-gap: var(--space-1); }
 .row-card-fact dt { color: var(--color-ink-muted); }
 .row-card-fact dd { margin: 0; min-width: 0; text-align: right; overflow-wrap: anywhere; }
 
+.row-card-fact .row-card-fact-more { grid-column: 1 / -1; display: grid; gap: var(--space-1); text-align: left; }
 .row-card-marks,
-.row-card-branches { display: grid; gap: 2px; margin-top: 2px; text-align: left; }
+.row-card-branches { display: grid; gap: 2px; }
 .row-card-marks > li > .icon { width: 12px; height: 12px; margin-right: var(--space-1); vertical-align: -2px; color: var(--color-ink-muted); }
 .row-card-branches { color: var(--color-ink-2); font-family: var(--font-mono); font-size: var(--fs-micro); line-height: var(--lh-micro); }
 .row-card-more { color: var(--color-ink-muted); font-family: var(--font-body); }

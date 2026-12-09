@@ -1,10 +1,11 @@
 // How big a repository's git folder is, and whether git's cleanup there looks stuck or overdue
 // (shared/protocol.ts GitFolderReading, the new session card's Repository group). Read by stat
-// alone, never `du` and never git: every file's size summed, one folder's entries stat'd a bounded
-// batch at a time, the walk stopped at GIT_FOLDER_ENTRY_CAP entries, the pack folder walked first so
-// the pack count is whole even when the cap cuts the rest. Cached GIT_FOLDER_TTL_MS per git folder (a
-// 25 GB folder is a few hundred pack files, but a folder with many loose objects is not), concurrent
-// callers sharing one walk.
+// alone, never `du` and never git: every file's size summed, the walk stopped at GIT_FOLDER_ENTRY_CAP
+// entries, the pack folder walked first so the pack count is whole even when the cap cuts the rest.
+// A round reads a batch of folders' listings and stats their entries together, so a main-thread freeze
+// stretches one turn per round, not one per entry. Cached GIT_FOLDER_TTL_MS per git folder (a 25 GB
+// folder is a few hundred pack files, but a folder with many loose objects is not), concurrent callers
+// sharing one walk.
 import { lstat, readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
 import type { Stats } from "node:fs";
@@ -13,8 +14,9 @@ import { mapLimit } from "./map-limit";
 
 export const GIT_FOLDER_TTL_MS = 5 * 60_000;
 export const GIT_FOLDER_ENTRY_CAP = 50_000;
-/** How many of one folder's entries are stat'd at once: a round of awaits per batch, not one per entry. */
+/** How many entries are stat'd at once, and how many folders one round reads at once. */
 export const GIT_FOLDER_STAT_BATCH = 32;
+export const GIT_FOLDER_FOLDER_BATCH = 32;
 /** A cleanup lock older than this means a cleanup that died holding it. */
 export const STUCK_LOCK_MS = 60 * 60_000;
 /** More pack files than this, or loose objects than OVERDUE_LOOSE (git's own gc.auto default): cleanup hasn't run for a long time. */
@@ -25,12 +27,16 @@ export const OVERDUE_LOOSE = 6_700;
     Never index.lock or a ref's lock: those belong to whatever git is writing. */
 export const CLEANUP_LOCKS = ["objects/maintenance.lock", "gc.pid", "objects/pack/multi-pack-index.lock", "objects/info/commit-graphs/commit-graph-chain.lock"] as const;
 
-/** Test seams: how many entries are stat'd at once, and the stat call itself. */
+/** Test seams: the batch sizes and the two file calls; defaults to the constants above and node's. */
 export interface MeasureGitFolderOptions {
   /** Entries stat'd at once; defaults to GIT_FOLDER_STAT_BATCH. */
   batch?: number;
+  /** Folders one round reads at once; defaults to GIT_FOLDER_FOLDER_BATCH. */
+  folders?: number;
   /** The stat call; defaults to node's lstat. */
   lstat?: (path: string) => Promise<Stats>;
+  /** The listing call; defaults to node's readdir. */
+  readdir?: (path: string) => Promise<string[]>;
 }
 
 /** Walk `dir` by stat; null when the folder can't be read at all. */
@@ -50,43 +56,55 @@ export async function measureGitFolder(dir: string, now: number, cap = GIT_FOLDE
   const queue: string[] = [pack, dir];
   const seen = new Set<string>();
   const statEntry = options.lstat ?? lstat;
-  const perBatch = Math.max(1, options.batch ?? GIT_FOLDER_STAT_BATCH);
+  const listDir = options.readdir ?? readdir;
+  const statBatch = Math.max(1, options.batch ?? GIT_FOLDER_STAT_BATCH);
+  const folderBatch = Math.max(1, options.folders ?? GIT_FOLDER_FOLDER_BATCH);
   while (queue.length && !partial) {
-    const d = queue.shift()!;
-    if (seen.has(d)) continue;
-    seen.add(d);
-    let names: string[];
-    try {
-      names = await readdir(d);
-    } catch {
-      continue;
+    // A round of folders: their listings read together and their entries stat'd together, then taken
+    // folder by folder in queue order, so the walk counts the entries one at a time did, and their
+    // subfolders join the queue in the same order.
+    const round: string[] = [];
+    while (queue.length && round.length < folderBatch) {
+      const d = queue.shift()!;
+      if (seen.has(d)) continue;
+      seen.add(d);
+      round.push(d);
     }
-    // One folder's entries are stat'd a bounded batch at a time and taken in readdir's order, so the
-    // walk counts the same entries as one at a time: one turn of the loop per batch, never one per
-    // entry (each of the walk's turns is one a frozen main thread stretches).
-    for (let at = 0; at < names.length && !partial; at += perBatch) {
-      // A chunk stops one name past what the cap still allows: that name is stat'd with its batch and
-      // never counted, the same cut one at a time made before stat'ing it.
-      const chunk = names.slice(at, at + Math.min(perBatch, cap + 1 - entries));
-      const paths = chunk.map((name) => join(d, name));
-      const stats = await mapLimit(paths, perBatch, (path) => statEntry(path).catch(() => null));
-      for (let i = 0; i < chunk.length; i++) {
+    const listings = await mapLimit(round, folderBatch, (d) => listDir(d).catch(() => null));
+    // Only what the cap still allows, one name past it: that name's own count is what makes the
+    // reading partial, the same cut one at a time made before stat'ing it.
+    let room = cap + 1 - entries;
+    const listed: { dir: string; names: string[] }[] = [];
+    const paths: string[] = [];
+    for (let i = 0; i < round.length; i++) {
+      const names = listings[i];
+      if (!names) continue;
+      const take = names.slice(0, Math.max(0, room));
+      listed.push({ dir: round[i]!, names: take });
+      for (const name of take) paths.push(join(round[i]!, name));
+      room -= take.length;
+    }
+    const stats = await mapLimit(paths, statBatch, (path) => statEntry(path).catch(() => null));
+    let at = 0;
+    for (const { dir: d, names } of listed) {
+      for (let i = 0; i < names.length; i++, at++) {
         if (++entries > cap) {
           partial = true;
           break;
         }
-        const st = stats[i];
+        const st = stats[at];
         if (!st) continue;
-        const p = paths[i]!;
+        const p = paths[at]!;
         if (st.isDirectory()) {
           queue.push(p);
           continue;
         }
         bytes += st.size;
-        const name = chunk[i]!;
+        const name = names[i]!;
         if (d === pack && name.endsWith(".pack")) packs++;
         else if (looseDir.test(d)) loose++;
       }
+      if (partial) break;
     }
   }
   let stuck: { lock: string; path: string; since: number } | null = null;

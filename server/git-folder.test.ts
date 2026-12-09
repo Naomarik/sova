@@ -3,11 +3,11 @@
 // shaped like a git folder (the summary that carries it: git-folder.integration.test.ts).
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, utimesSync, writeFileSync } from "node:fs";
-import { lstat } from "node:fs/promises";
+import { lstat, readdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, beforeEach, test } from "node:test";
-import { clearGitFolderCache, GIT_FOLDER_STAT_BATCH, GIT_FOLDER_TTL_MS, gitFolderReading, measureGitFolder, OVERDUE_LOOSE, OVERDUE_PACKS, STUCK_LOCK_MS } from "./git-folder";
+import { clearGitFolderCache, GIT_FOLDER_FOLDER_BATCH, GIT_FOLDER_STAT_BATCH, GIT_FOLDER_TTL_MS, gitFolderReading, measureGitFolder, OVERDUE_LOOSE, OVERDUE_PACKS, STUCK_LOCK_MS } from "./git-folder";
 
 const tmp = realpathSync(mkdtempSync(join(tmpdir(), "sova-gitfolder-")));
 after(() => rmSync(tmp, { recursive: true, force: true }));
@@ -73,48 +73,69 @@ test("the entry cap makes the size a lower bound, and the pack count stays whole
   assert.ok(r!.bytes < 4 * 1000 + 40 * 10 + 100);
 });
 
-/** The folders a `wide` git folder walks: the pack one, objects, its one fan folder, and the root. */
-const WIDE_FOLDERS = 4;
-/** A git folder with one 1,000-byte pack file, a 100-byte config and `flat` loose objects in one fan folder. */
-function wide(flat: number): string {
+/** A git folder with a 1,000-byte pack file, a 100-byte config, `loose` loose objects in one fan folder
+    and `folds` ref folders of `per` three-byte files each: 5 + folds folders, 4 + loose + folds × per entries. */
+function fan(folds: number, per: number, loose = 0): string {
   const dir = join(tmp, `g${n++}`, ".git");
   mkdirSync(join(dir, "objects", "pack"), { recursive: true });
   mkdirSync(join(dir, "objects", "aa"), { recursive: true });
   writeFileSync(join(dir, "config"), "x".repeat(100));
   writeFileSync(join(dir, "objects", "pack", "pack-0.pack"), "p".repeat(1000));
-  for (let i = 0; i < flat; i++) writeFileSync(join(dir, "objects", "aa", `obj${i}`), "l".repeat(10));
+  for (let i = 0; i < loose; i++) writeFileSync(join(dir, "objects", "aa", `obj${i}`), "l".repeat(10));
+  for (let f = 0; f < folds; f++) {
+    const d = join(dir, "refs", `b${f}`);
+    mkdirSync(d, { recursive: true });
+    for (let i = 0; i < per; i++) writeFileSync(join(d, `f${i}`), "r".repeat(3));
+  }
   return dir;
 }
 
-/** The walk with its stat call counted: how many ran at once, and how many awaited rounds it took (a
-    round starts when a stat starts with none in flight, so the walk waited for it). */
+/** The walk with its two file calls counted: how many ran at once for each, and how many awaited rounds
+    it took (a round starts when one starts with none of its kind in flight, so the walk waited for it). */
 async function counted(dir: string) {
   let running = 0;
   let peak = 0;
+  let listPeak = 0;
   let rounds = 0;
   const reading = await measureGitFolder(dir, NOW, undefined, {
     lstat: async (p) => {
       if (running === 0) rounds++;
-      running++;
-      peak = Math.max(peak, running);
+      peak = Math.max(peak, ++running);
       try {
         return await lstat(p);
       } finally {
         running--;
       }
     },
+    readdir: async (p) => {
+      if (running === 0) rounds++;
+      listPeak = Math.max(listPeak, ++running);
+      try {
+        return await readdir(p);
+      } finally {
+        running--;
+      }
+    },
   });
-  return { reading, peak, rounds };
+  return { reading, peak, listPeak, rounds };
 }
 
-test("a folder's entries are stat'd a bounded batch at a time: a round per batch, never one per entry", async () => {
-  for (const flat of [0, 1, GIT_FOLDER_STAT_BATCH - 1, GIT_FOLDER_STAT_BATCH, GIT_FOLDER_STAT_BATCH + 1, 200]) {
-    const dir = wide(flat);
-    const { reading, peak, rounds } = await counted(dir);
-    assert.deepEqual(reading, { path: dir, bytes: 1000 + 100 + 10 * flat, partial: false, packs: 1, loose: flat, warning: null, checkedAt: NOW }, `${flat}: the reading is every file's size`);
-    assert.ok(peak <= GIT_FOLDER_STAT_BATCH, `${flat} entries: ${peak} stat'd at once`);
-    if (flat >= GIT_FOLDER_STAT_BATCH) assert.equal(peak, GIT_FOLDER_STAT_BATCH, `${flat} entries in one folder fill the batch`);
-    assert.ok(rounds <= WIDE_FOLDERS + Math.ceil(flat / GIT_FOLDER_STAT_BATCH), `${flat} entries took ${rounds} awaited rounds: one at a time is one per entry, a batch is ${WIDE_FOLDERS + Math.ceil(flat / GIT_FOLDER_STAT_BATCH)} at most`);
+test("a round reads a batch of folders and stats their entries together: stat calls bounded, rounds by folders, not entries", async () => {
+  const FOLDS = 100;
+  const FOLDERS = 5 + FOLDS;
+  // A round is one awaited listing and one awaited batch of stats: two turns per GIT_FOLDER_FOLDER_BATCH
+  // folders, and the three folders the queue walks before it fans out (pack and the root, objects, then
+  // the fan folder and refs) take a round each.
+  const roundsBound = 2 * (Math.ceil(FOLDERS / GIT_FOLDER_FOLDER_BATCH) + 4);
+  for (const [folds, per, loose] of [[0, 0, 200], [FOLDS, 1, 0], [FOLDS, 5, 120], [FOLDS, 40, 120]] as const) {
+    const dir = fan(folds, per, loose);
+    const { reading, peak, listPeak, rounds } = await counted(dir);
+    const label = `${folds} ref folders of ${per}, ${loose} loose objects`;
+    assert.deepEqual(reading, { path: dir, bytes: 1000 + 100 + 10 * loose + 3 * per * folds, partial: false, packs: 1, loose, warning: null, checkedAt: NOW }, `${label}: the reading is every file's size`);
+    assert.ok(peak <= GIT_FOLDER_STAT_BATCH, `${label}: ${peak} stat'd at once`);
+    assert.ok(listPeak <= GIT_FOLDER_FOLDER_BATCH, `${label}: ${listPeak} listed at once`);
+    assert.equal(peak, GIT_FOLDER_STAT_BATCH, `${label}: the batch is filled`);
+    assert.ok(rounds <= roundsBound, `${label}: ${rounds} awaited rounds, never one per entry (${4 + loose + folds * per} entries, bound ${roundsBound})`);
   }
 });
 
@@ -122,7 +143,7 @@ test("a batch at a time reads the same folder as one at a time, wherever the cap
   // 89 entries: 4 packs, 1 config, 44 folders, 40 loose objects; the whole folder is 4,500 bytes.
   const dir = folder({ packs: 4, loose: 40 });
   for (let cap = 1; cap <= 100; cap++)
-    assert.deepEqual(await measureGitFolder(dir, NOW, cap), await measureGitFolder(dir, NOW, cap, { batch: 1 }), `cap ${cap}`);
+    assert.deepEqual(await measureGitFolder(dir, NOW, cap), await measureGitFolder(dir, NOW, cap, { batch: 1, folders: 1 }), `cap ${cap}`);
   assert.deepEqual(await measureGitFolder(dir, NOW, 89), { path: dir, bytes: 4500, partial: false, packs: 4, loose: 40, warning: null, checkedAt: NOW }, "89 entries is the whole folder");
   assert.deepEqual(await measureGitFolder(dir, NOW, 46), { path: dir, bytes: 4100, partial: true, packs: 4, loose: 0, warning: null, checkedAt: NOW }, "a cap of 46 stops in the folder names, before a loose object is counted");
 });

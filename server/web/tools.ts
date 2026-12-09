@@ -129,7 +129,8 @@ export function unreadableMessage(err: UnreadablePageError, localDown: string | 
   if (err.byLocal) return what;
   const down = err.localWhy ?? localDown;
   if (down) return `${what} The local search service ${down.replace(/\.$/, "")}, so it didn't read the page. Stop here and tell the user that, rather than working around it.`;
-  return `${what} The local search service can usually read such pages: stop here and tell the user they can switch it on in Settings → Search (it needs Docker or Podman), rather than working around it.`;
+  const can = err.why === "refused" ? "can usually read such pages" : "may read it (it gets through pages that check for bots first, such as Reddit's, though not pages built entirely by scripts)";
+  return `${what} The local search service ${can}: stop here and tell the user they can switch it on in Settings → Search (it needs Docker or Podman), rather than working around it.`;
 }
 
 /** What a call that ran out of time or was stopped says. */

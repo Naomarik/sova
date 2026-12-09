@@ -56,6 +56,14 @@ const server = http.createServer((req, res) => {
     res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
     return res.end(`<html><head><title>App</title><script src="/app.js"></script></head><body><div id="root"></div><script>window.boot()</script></body></html>`);
   }
+  if (path === "/short") {
+    res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+    return res.end(`<html><body><p>We moved: see https://example.org for the new docs.</p><script>ga()</script></body></html>`);
+  }
+  if (path === "/noscript") {
+    res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+    return res.end(`<html><body><noscript>You need to enable JavaScript to run this app.</noscript><div id="root"></div><script src="/app.js"></script></body></html>`);
+  }
   if (path === "/blocked") return res.writeHead(403, { "Content-Type": "text/html" }).end("<html><body>Blocked</body></html>");
   if (path === "/loop-a") return res.writeHead(302, { Location: "/loop-b" }).end();
   if (path === "/loop-b") return res.writeHead(302, { Location: "/loop-a" }).end();
@@ -212,11 +220,17 @@ test("a local service switched on but unable to run reads pages with the plain r
 test("a page the plain reader gets nothing from (script-only, or refused) is a failure naming the fix, and is never kept", async () => {
   const cache = new DocCache();
   hits.length = 0;
-  for (const path of ["/scripted", "/blocked"]) {
+  for (const [path, can] of [["/scripted", /may read it/], ["/blocked", /can usually read such pages/]] as const) {
     await assert.rejects(read({ url: `${base}${path}` }, { cache }), /stop here and tell the user they can switch it on in Settings → Search \(it needs Docker or Podman\)/, path);
-    await assert.rejects(read({ url: `${base}${path}` }, { cache }), /can usually read such pages/, path);
+    await assert.rejects(read({ url: `${base}${path}` }, { cache }), can, path);
   }
   assert.deepEqual(hits, ["/scripted", "/scripted", "/blocked", "/blocked"], "each call read the page again");
+  // An "enable JavaScript" shell is no readable text; a short page with a real sentence and a script is read.
+  await assert.rejects(read({ url: `${base}/noscript` }), /no readable text: it builds its text with scripts/);
+  const short = textOf(await read({ url: `${base}/short` }));
+  assert.match(short, /We moved: see https:\/\/example\.org for the new docs\./);
+  assert.match(short, /The page may build more of its text with scripts, which Sova's plain reader doesn't run\./);
+  assert.doesNotMatch(short, /local search service/);
   await assert.rejects(read({ url: `${base}/scripted` }), /: the page has no readable text: it builds its text with scripts, which Sova's plain reader doesn't run\./);
   await assert.rejects(read({ url: `${base}/blocked` }), /: the site answered HTTP 403 \(it refuses automated readers\)\./);
   // Switched on but unable to start: its reason, and no "switch it on".

@@ -159,13 +159,12 @@ test("a page Read can't read is a failure that tells the agent to stop and tell 
   const scripted = () => new UnreadablePageError("the page has no readable text: it builds its text with scripts, which Sova's plain reader doesn't run", "empty", null);
   const refused = (localWhy: string | null) => new UnreadablePageError("the site answered HTTP 403 (it refuses automated readers)", "refused", localWhy);
   const url = "https://www.reddit.com/r/x/comments/1/";
-  // Off: the service can usually read it, and the user switches it on.
-  for (const err of [scripted(), refused(null)]) {
-    await assert.rejects(run(readTool(owner, depsOf({ read: failing(err) })), { url }), (e: Error) => {
-      assert.match(e.message, /The local search service can usually read such pages: stop here and tell the user they can switch it on in Settings → Search \(it needs Docker or Podman\)/);
-      return true;
-    });
-  }
+  // Off: the service can usually read a refusing page, may read a textless one, and the user switches it on.
+  const off: [UnreadablePageError, RegExp][] = [
+    [refused(null), /The local search service can usually read such pages: stop here and tell the user they can switch it on in Settings → Search \(it needs Docker or Podman\)/],
+    [scripted(), /The local search service may read it \(it gets through pages that check for bots first, such as Reddit's, though not pages built entirely by scripts\): stop here and tell the user they can switch it on in Settings → Search \(it needs Docker or Podman\)/],
+  ];
+  for (const [err, says] of off) await assert.rejects(run(readTool(owner, depsOf({ read: failing(err) })), { url }), says);
   // On but not running (the deps say so), or couldn't start (the reader says so): that reason, never "switch it on" or "can read".
   const cases: [Partial<WebDeps>, UnreadablePageError, string][] = [
     [{ localDown: () => DOWN }, scripted(), DOWN],
@@ -175,7 +174,7 @@ test("a page Read can't read is a failure that tells the agent to stop and tell 
   for (const [over, err, why] of cases) {
     await assert.rejects(run(readTool(owner, depsOf({ ...over, read: failing(err) })), { url }), (e: Error) => {
       assert.ok(e.message.includes(`The local search service ${why}, so it didn't read the page. Stop here and tell the user that`), e.message);
-      assert.doesNotMatch(e.message, /switch it on|can usually read|can often read/);
+      assert.doesNotMatch(e.message, /switch it on|can usually read|can often read|may read it/);
       return true;
     });
   }

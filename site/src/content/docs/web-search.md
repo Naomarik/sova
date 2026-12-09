@@ -44,9 +44,11 @@ Read takes one `http` or `https` link and reads it by what it points at:
 - **A web page** is read through the local search service when it's on and running, else by Sova's
   plain reader, which runs no scripts. A page that refuses automated readers, or that has no
   readable text (one built by scripts), fails the call. The failure tells the chat what fixes it:
-  with the local service off, that it can usually read such pages (Reddit, X, many pages that check
-  for bots) and that you can switch it on in Settings → Search; with it switched on but not running,
-  why. The chat is told to stop and tell you, not to work around it.
+  with the local service off, that it can read many such pages (Reddit, X and other pages that check
+  for bots, though not pages built entirely by scripts) and that you can switch it on in Settings →
+  Search; with it switched on but not running, why. The chat is told to stop and tell you, not to
+  work around it. A short page with a little text is still read, with a note that scripts may build
+  more of it.
 - **A PDF** has its text taken out page by page, with `pdftotext`.
 - **A YouTube video** gives its captions, through `yt-dlp`. The video is never downloaded.
 - **GitHub**: a repository or folder gives an overview (its description, files and readme), and a

@@ -2,7 +2,7 @@
 // that need no socket: the local service's page, its routing of PDFs, and missing helper programs.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { linkKind, pickCaptions, readLink, routedType, unavailableWhy, sniffImage, threadText, vttToText, youtubeId, type ReadCtx } from "./readers";
+import { linkKind, pickCaptions, readLink, routedType, scriptOnly, unavailableWhy, sniffImage, threadText, vttToText, youtubeId, type ReadCtx } from "./readers";
 
 test("each kind of link goes to its reader", () => {
   const cases: [string, string][] = [
@@ -78,6 +78,11 @@ test("the local service's own can't-run refusal is told apart from a page's erro
   assert.equal(unavailableWhy("the local search service is still building its image"), "is still building its image");
   assert.equal(unavailableWhy("HTTP 403"), null);
   assert.equal(unavailableWhy("not a text page: application/pdf"), null);
+});
+
+test("a page with scripts has no readable text of its own when next to nothing or only an 'enable JavaScript' line is left", () => {
+  for (const t of ["", "  \n ", "Reddit", "Loading…", "You need to enable JavaScript to run this app.", "This site requires JavaScript. Please turn it on and reload.", "JavaScript is disabled in your browser, so this page can't be shown."]) assert.equal(scriptOnly(t), true, t);
+  for (const t of ["We moved: see https://example.org for the new docs.", "Status: all systems operational. Last checked 2 minutes ago.", `${"A long article sentence. ".repeat(10)}Enable JavaScript for comments.`]) assert.equal(scriptOnly(t), false, t);
 });
 
 test("the local service's refusal of a non-text page routes it to the PDF or image reader", () => {

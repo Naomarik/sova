@@ -180,9 +180,20 @@ async function plainPage(url: string, ctx: ReadCtx, carried: string[], localWhy:
   const html = type.includes("html") || (!type && looksLikeHtml(text)) || (type === "text/plain" ? false : looksLikeHtml(text));
   if (!html) return doc(url, res.url, "", "text", "plain reader", text, notes);
   const body = htmlToText(text, res.url);
-  if (body.trim().length < 200 && /<script/i.test(text)) throw new UnreadablePageError("the page has no readable text: it builds its text with scripts, which Sova's plain reader doesn't run", "empty", localWhy);
+  if (/<script/i.test(text) && scriptOnly(body)) throw new UnreadablePageError("the page has no readable text: it builds its text with scripts, which Sova's plain reader doesn't run", "empty", localWhy);
   if (!body.trim()) throw new UnreadablePageError("the page has no readable text", "empty", localWhy);
+  if (body.trim().length < 200 && /<script/i.test(text)) notes.push("The page may build more of its text with scripts, which Sova's plain reader doesn't run.");
   return doc(url, res.url, titleOf(text), "page", "plain reader", body, notes);
+}
+
+/**
+ * Whether a page with scripts left the plain reader no readable text of its own: next to nothing (under 40
+ * characters), or only a short "enable JavaScript" / "loading" line. A short page with a real sentence is read. Pure.
+ */
+export function scriptOnly(body: string): boolean {
+  const t = body.replace(/\s+/g, " ").trim();
+  if (t.length < 40) return true;
+  return t.length < 200 && /\b(?:enable|turn on|requires?|needs?|allow)\b[^.]{0,40}\bjavascript\b|\bjavascript\b[^.]{0,30}\b(?:is )?(?:required|disabled|off|needed)\b|^loading\b/i.test(t);
 }
 
 /** A PDF: downloaded (every hop guarded) and its text taken out by pdftotext. */

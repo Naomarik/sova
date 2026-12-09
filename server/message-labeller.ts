@@ -270,7 +270,8 @@ export class MessageLabeller {
           } catch (err) {
             // Moved or deleted since it was listed (said nothing of), or unreadable (said once per file): the rest of
             // the pass goes on; nothing is kept, so it is read again at the next pass that names it.
-            if ((err as NodeJS.ErrnoException).code !== "ENOENT" && !this.readFailed.has(s.path)) {
+            if ((err as NodeJS.ErrnoException).code === "ENOENT") this.readFailed.delete(s.path);
+            else if (!this.readFailed.has(s.path)) {
               this.readFailed.add(s.path);
               console.warn(`[message-labels] ${s.path} can't be read: ${err instanceof Error ? err.message : String(err)}`);
             }

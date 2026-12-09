@@ -257,15 +257,37 @@ test("a row with no branches shows nothing", () => {
   assert.equal(rowBranchStatus({ readiness: { trees: [{ path: "/w/a", branch: "a", state: "ready" }], since: 1 } }), null);
 });
 
-test("every branch mark is still and muted: told apart by shape, never by hue, never moving", () => {
-  const css = readFileSync(new URL("../design/base.css", import.meta.url), "utf8") + readFileSync(new URL("../app.css", import.meta.url), "utf8");
-  const rules = [...css.matchAll(/([^{}]*session-(?:branch-mark|worktrees)[^{}]*)\{([^}]*)\}/g)];
-  assert.ok(rules.length >= 3, "the mark rules are found");
-  for (const [, sel, body] of rules) {
-    assert.doesNotMatch(body!, /animation|transition/, sel!.trim());
-    assert.doesNotMatch(body!, /--status-|--color-accent/, `${sel!.trim()}: no tone`);
+test("each branch mark takes its state's tone on the row and the card's symbol, the worktree count stays muted, nothing moves", () => {
+  const strip = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, "");
+  const css = strip(readFileSync(new URL("../design/base.css", import.meta.url), "utf8") + readFileSync(new URL("../app.css", import.meta.url), "utf8"));
+  const card = strip(readFileSync(new URL("../components/row-hover-card.css", import.meta.url), "utf8"));
+  const TONE: Record<string, string> = { success: "var(--status-success)", warn: "var(--status-warn)", error: "var(--status-error)", info: "var(--status-info)", accent: "var(--color-accent)" };
+  const rulesOf = (text: string, re: RegExp) => [...text.matchAll(/([^{}]*)\{([^}]*)\}/g)].filter((m) => re.test(m[1]!)).map((m) => ({ sel: m[1]!.trim(), body: m[2]! }));
+  const colourOf = (rules: { sel: string; body: string }[], sel: string) => {
+    const hits = rules.filter((r) => r.sel.split(",").map((s) => s.trim()).includes(sel)).map((r) => /(?:^|;)\s*color:\s*([^;]+)/.exec(r.body)?.[1]?.trim()).filter(Boolean);
+    return hits.at(-1);
+  };
+  const row = rulesOf(css, /session-(?:branch-mark|worktrees)/);
+  const cardRules = rulesOf(card, /row-card-marks/);
+  assert.ok(row.length >= 3 && cardRules.length >= 1, "the mark rules are found");
+  for (const { sel, body } of [...row, ...cardRules]) assert.doesNotMatch(body, /animation|transition/, `${sel}: still`);
+  const kinds = (Object.keys(STATUS_MARK) as (keyof typeof STATUS_MARK)[]).filter((k) => k !== "worktrees");
+  for (const kind of kinds) {
+    const want = TONE[STATUS_MARK[kind].tone];
+    assert.ok(want, `${kind}: a tone the row can show`);
+    // The row's mark (the glyph and its number), scoped to the row's own mark class.
+    assert.equal(colourOf(row, `.session-branch-mark.session-branch-mark-${kind}`), want, `${kind}: the row's mark`);
+    // The card's symbol only: its words keep the card's ink.
+    assert.equal(colourOf(cardRules, `.row-card-marks > li.session-branch-mark-${kind} > .icon`), want, `${kind}: the card's symbol`);
   }
-  assert.doesNotMatch(css, /session-branch-status/, "the old toned headline mark is gone");
+  // No tone on a bare kind class (the card's <li> carries it: its words would take the colour), nor on the count.
+  for (const { sel, body } of [...rulesOf(css, /session-branch-mark-/), ...rulesOf(card, /session-branch-mark-/)]) {
+    for (const s of sel.split(",").map((x) => x.trim()).filter((x) => /session-branch-mark-/.test(x)))
+      if (/--status-|--color-accent/.test(body)) assert.match(s, /^\.session-branch-mark\.session-branch-mark-[a-z]+$|> \.icon$/, `${s}: the tone stays on the row's mark or the card's symbol`);
+  }
+  for (const { sel, body } of row.filter((r) => /session-worktrees/.test(r.sel))) assert.doesNotMatch(body, /--status-|--color-accent/, `${sel}: the count stays muted`);
+  assert.equal(STATUS_MARK.worktrees.tone, "muted");
+  assert.doesNotMatch(css, /session-branch-status/, "the old headline mark is gone");
 });
 
 test("the row's marks: one per state that holds, each counted over the headline's own keys, in its order", () => {

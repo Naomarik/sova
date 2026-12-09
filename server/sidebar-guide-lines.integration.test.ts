@@ -62,7 +62,7 @@ interface World {
 
 function world(): World {
   const sessions: SessionSummary[] = [];
-  // The first folder rows carry each moving lead mark: Busy with workers, TUI with workers, Busy alone.
+  // The first folder rows carry each moving mark: Busy with workers, TUI with workers, Busy alone.
   const rail: Partial<SessionSummary>[] = [
     { busy: true, workers: { working: 2, total: 2 } },
     { live: { pid: 4242, status: "idle", workers: { working: 3, total: 3 } } },
@@ -324,14 +324,14 @@ for (const width of [1280, 320]) {
       const i = await geometry(page, HOSTS[inner]);
       assert.ok(o.boxRight <= i.boxLeft + 0.01, `${outer}'s box (to ${o.boxRight}) ends before ${inner}'s (from ${i.boxLeft})`);
     }
-    // A folder's and a Projects-region project's titles start where they did with the rail, within a few pixels: the
-    // row lost its 34px gutter and moved in past the line instead.
+    // A folder's and a Projects-region project's titles start just past the line: the rows sit clear of its box (27px
+    // in), and the title starts after the row's 24px left column (51px), a few pixels either way.
     for (const sel of [HOSTS.folder, HOSTS.project]) {
       const titleLeft = await page.evaluate((sel) => {
         const host = document.querySelector<HTMLElement>(sel)!;
         return host.querySelector(".session-row-shell .list-title")!.getBoundingClientRect().left - document.querySelector(".sidebar-list")!.getBoundingClientRect().left;
       }, sel);
-      assert.ok(titleLeft >= 38 && titleLeft <= 46, `${sel}: its rows' titles start ${titleLeft}px in`);
+      assert.ok(titleLeft >= 47 && titleLeft <= 55, `${sel}: its rows' titles start ${titleLeft}px in`);
     }
     await page.context().close();
   });
@@ -503,8 +503,8 @@ for (const width of [1280, 320]) {
       const list = document.querySelector<HTMLElement>(".sidebar-list")!;
       list.scrollTop += document.querySelector(sel)!.getBoundingClientRect().top - list.getBoundingClientRect().top;
     }, HOSTS.folder);
-    /** Per row of the folder's first three: what is on the line beside its middle, whether the row clears the line's
-        box, and its lead mark (the rows carry Busy, TUI, Busy). */
+    /** Per row of the folder's first three: what is on the line beside its middle, whether the row (and its left
+        column's marks) clear the line's box, its lead mark and its left column (the rows carry Busy, TUI, Busy). */
     const read = () =>
       page.evaluate((sel) => {
         const host = document.querySelector<HTMLElement>(sel)!;
@@ -518,6 +518,8 @@ for (const width of [1280, 320]) {
             onLine: document.elementFromPoint(x, r.top + r.height / 2) === line,
             clear: r.left >= lb.right - 0.5,
             lead: shell.querySelector(".session-lead")?.className ?? "",
+            activity: [...shell.querySelectorAll<HTMLElement>(".session-activity > *")].map((m) => m.classList[0]!),
+            activityClear: [...shell.querySelectorAll<HTMLElement>(".session-activity > *")].every((m) => m.getBoundingClientRect().left >= lb.right - 0.5),
             ground: getComputedStyle(shell).backgroundColor,
           };
         });
@@ -527,11 +529,17 @@ for (const width of [1280, 320]) {
       const rows = await read();
       assert.deepEqual(
         rows.map((r) => r.lead.replace("session-lead ", "")),
-        ["session-lead-busy", "session-lead-tui", "session-lead-busy"],
-        `${state}: each row's lead mark is on its title line`,
+        ["", "session-lead-tui", ""],
+        `${state}: TUI is the lead mark on its title line; replying is not a lead mark`,
+      );
+      assert.deepEqual(
+        rows.map((r) => r.activity),
+        [["session-activity-dot", "session-activity-count"], ["session-activity-count"], ["session-activity-dot"]],
+        `${state}: replying and subagents working are in the left column, the dot over the number`,
       );
       for (const r of rows) {
         assert.ok(r.clear, `${state}: row ${r.row} starts clear of the line's box`);
+        assert.ok(r.activityClear, `${state}: row ${r.row}'s left column is clear of the line's box`);
         assert.ok(r.onLine, `${state}: beside row ${r.row}, the line is what is under the pointer`);
       }
       if (row !== undefined) assert.notEqual(rows[row]!.ground, rows.find((r) => r.row !== row)!.ground, `${state}: that row's ground is its own`);

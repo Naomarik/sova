@@ -40,7 +40,8 @@ describe("the built-in", () => {
     assert.deepEqual(ROW_BUILT_INS.map((b) => b.id), ["sova.readiness"]);
     assert.deepEqual(readinessItems(restart), [{ label: readinessBadge(restart)!, class: "session-readiness", title: readinessTitle(restart)! }]);
     assert.deepEqual(readinessItems(undefined), []);
-    assert.deepEqual(readinessItems({ ...restart, badge: "merged" }), [], "merged without follow-ups: no badge");
+    assert.deepEqual(readinessItems({ ...restart, badge: "merged" }), [], "merged: no badge");
+    assert.deepEqual(readinessItems({ ...restart, badge: "merged", followUps: 1, followUp: { weight: "small", cue: "tidy" } }), [], "merged with a follow-up: no badge either");
     // A badge with no worktree lines has no title attribute at all, as before.
     assert.deepEqual(readinessItems({ trees: [], badge: "restart", since: 0 }), [{ label: "restart pending", class: "session-readiness" }]);
   });
@@ -85,11 +86,12 @@ describe("a chip", () => {
   });
 
   test("a chip may not take one of Sova's own words on a row", () => {
-    for (const w of ["TUI", "tui", "Draft", "restart pending", "Restart Pending", "1 follow-up", "12 follow-ups", "merged", "stale", "in progress", "blocked", "ready to merge", "waiting for your OK", "not marked done", "Not Marked Done", "ready to land", "done", "Done", "1 done", "3 done", "removed", "down", "refused", "hidden", "read only", "Read Only", "display may be wrong", "update needed", "2 of 3", "0 of 1", "replying", "Replying", "1 topic", "2 topics", "job running", "Compressed"]) {
+    for (const w of ["TUI", "tui", "Draft", "restart pending", "Restart Pending", "1 follow-up", "12 follow-ups", "merged", "stale", "in progress", "blocked", "ready to merge", "waiting for your OK", "not marked done", "Not Marked Done", "ready to land", "done", "Done", "1 done", "3 done", "removed", "down", "refused", "hidden", "read only", "Read Only", "display may be wrong", "update needed", "2 of 3", "0 of 1", "1 topic", "2 topics", "job running", "Compressed"]) {
       assert.equal(isRowSovaWord(w), true, w);
       assert.equal(validRowChip({ label: w, tone: "ok" }, ext), null, w);
     }
     assert.equal(isRowSovaWord("CI green"), false);
+    assert.equal(isRowSovaWord("replying"), false, "no longer on the row: the time column shows a time while it replies");
     assert.equal(isRowSovaWord("2 of 3 checks"), false, "only the bare count is Sova's");
     assert.equal(isRowSovaWord("2 topics left"), false, "only the bare topic count is Sova's");
   });

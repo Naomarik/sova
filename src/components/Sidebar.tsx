@@ -64,7 +64,11 @@ import {
 import { announce, hasLocalDraft, home, localRunning, localWorking, toast } from "../lib/ui-state";
 import { rowContext } from "../lib/row-context";
 import { showsDraftMark } from "../lib/draft-mark";
-import { overlaid, rowLead, SIGNAL_CLASS, SIGNAL_ICON, signalTooltip, signalWords, stalledPaths, tagSearchText, turnErrorTitle } from "../lib/signals";
+import { defaultListingOf, ensureDefaultProfile, rowProfileOf, rowProfileTitle } from "../lib/row-profile";
+import { RowCardScope, useRowTip } from "../lib/row-card-scope";
+import { rowHoverCard } from "../lib/row-hover-card";
+import { registerRowCard, RowHoverCard, type RowCardRead } from "./RowHoverCard";
+import { overlaid, rowActivity, rowLead, SIGNAL_CLASS, SIGNAL_ICON, signalTooltip, signalWords, stalledPaths, tagSearchText, turnErrorTitle } from "../lib/signals";
 import { rowBranchMarks, type RowBranchMarks } from "../lib/branch-status";
 import { ROW_BUILT_INS, RowPlaceContext, useRowAdditions } from "../lib/row-place";
 import { RowPlaceView } from "./RowPlace";
@@ -216,11 +220,12 @@ function HostMark(props: { host: string }) {
   const peer = () => peerInfo(props.host);
   const why = () => (peer() ? peerUnavailable(peer()!) : null);
   const state = () => rowHostOf(props.host);
+  const tip = useRowTip();
   return (
     <span
       class="session-host"
       classList={{ "session-host-warn": state()?.tone === "warn", "session-host-error": state()?.tone === "error" }}
-      title={why() ?? `On ${hostLabel(props.host)}`}
+      title={tip(why() ?? `On ${hostLabel(props.host)}`)}
       data-testid={readingOf(props.host) ? "session-row-host" : undefined}
       data-host-state={readingOf(props.host) ?? undefined}
     >
@@ -305,6 +310,10 @@ export function SessionRow(props: {
   detail?: { text: string; title: string } | null;
 }) {
   const s = () => props.session;
+  /** In the sidebar's list, with Session details on hover on, the details card says what the row's small tooltips
+      would (components/RowHoverCard.tsx): they give way to it. */
+  const tip = useRowTip();
+  const inCardList = useContext(RowCardScope);
   /** Its owner mark (lib/list-place): the slot exists only under the pane's owner context, which is
       there only while an extension declares people. Without it nothing is made: no computation. */
   const owners = useContext(OwnerContext);
@@ -328,15 +337,13 @@ export function SessionRow(props: {
   };
   const tuiTitle = () => `Open in a TUI · pid ${s().live!.pid} · ${s().live!.status}`;
   const working = () => sessionWorking(s());
-  /** Line 1's ONE lead mark (src/lib/signals.ts rowLead): failed, TUI, replying, working, needs you, unread. */
-  const lead = createMemo(() => rowLead(s(), { selected: props.selected, busy: isBusy(), working: working(), stalled: stalled().has(s().path) }));
+  /** Line 1's ONE lead mark (src/lib/signals.ts rowLead): failed, TUI, needs you, unread. */
+  const lead = createMemo(() => rowLead(s(), { selected: props.selected, busy: isBusy(), stalled: stalled().has(s().path) }));
+  /** The left column: the replying dot, the subagents' number, or the dot over the number (src/lib/signals.ts rowActivity). */
+  const activity = createMemo(() => rowActivity(isBusy(), working()));
   const leadError = () => {
     const l = lead();
     return l?.kind === "error" ? l.error : undefined;
-  };
-  const leadWorking = () => {
-    const l = lead();
-    return l?.kind === "working" ? l.n : undefined;
   };
   const leadNeeds = () => {
     const l = lead();
@@ -349,14 +356,21 @@ export function SessionRow(props: {
   /** Line 3's worktrees: the count and a mark per branch state (src/lib/branch-status.ts). */
   const branches = createMemo(() => rowBranchMarks(s()));
   const jobRunning = () => !s().chat && (s().jobsRunning ?? 0) > 0;
+  /** The profile the chat started on, named only when it isn't its host's default, and only once that default is
+      known (lib/row-profile); a peer's row by its own host's default. */
+  createEffect(() => {
+    if (s().profile) ensureDefaultProfile(hostOf(s().path));
+  });
+  const profile = createMemo(() => rowProfileOf(s().profile, hostOf(s().path)));
   /** The extensions' chips for this row (lib/row-place), read for whether line 3 has anything on it. */
   const rowChips = useContext(RowPlaceContext);
-  /** Whether line 3's facts hold anything: who, where, worktrees, the readiness badge, a state word, chips. */
+  /** Whether line 3's facts hold anything: who, where, worktrees, a profile not the default, the readiness badge, a state word, chips. */
   const hasMeta = () =>
     !!(owners && owners(s())) ||
     !!hostOf(s().path) ||
     !!mark() ||
     !!branches() ||
+    !!profile() ||
     !!s().compressed ||
     !!s().moved ||
     jobRunning() ||
@@ -471,6 +485,27 @@ export function SessionRow(props: {
   };
   onMount(() => shell?.addEventListener("touchmove", holdStill, { passive: false }));
   onCleanup(() => shell?.removeEventListener("touchmove", holdStill));
+  /** What the details card reads: the session, and this row's own readings of it. */
+  const cardRead: RowCardRead = () => {
+    const h = hostOf(s().path);
+    const hs = h ? rowHostOf(h) : null;
+    return {
+      session: s(),
+      now: props.now,
+      selected: props.selected,
+      busy: isBusy(),
+      wait: isBusy() && providerWait(s().id) ? busyWords() : null,
+      working: working(),
+      stalled: stalled().has(s().path),
+      draft: showsDraftMark(s(), hasLocalDraft(s().path)),
+      context: rowContext(s()),
+      defaultListing: defaultListingOf(h),
+      host: h ? `${hostLabel(h)}${hs ? `, ${hs.word}` : ""}` : null,
+    };
+  };
+  onMount(() => {
+    if (inCardList && shell) registerRowCard(shell, cardRead);
+  });
   /** The rail's own controls (the state pills) are pressed, not held. */
   const onOwnControl = (e: PointerEvent) => e.target instanceof Element && !!e.target.closest("button, input, label");
 
@@ -519,16 +554,37 @@ export function SessionRow(props: {
           if (press.suppressed() || dragSuppressesClick(s().path)) e.preventDefault();
         }}
       >
+        {/* The left column, drawn only while the chat replies or its subagents work: the pulsing dot, the number of
+            subagents working, or the dot over the number, centred in the row's height. aria-hidden: the row's name
+            says both ("replying" before the time, the clauses below); each keeps its words on hover. */}
+        <Show when={activity()}>
+          {(a) => (
+            <span class="session-activity" aria-hidden="true">
+              <Show when={a().dot}>
+                <span class="session-activity-dot" title={tip(busyWords())}>
+                  <span class="session-rail-dot" />
+                </span>
+              </Show>
+              <Show when={a().count}>
+                {(c) => (
+                  <span class="session-activity-count text-num" classList={{ "session-activity-pulse": a().pulse === "count", "session-activity-count-wide": c().length > 2 }} title={tip(workingNow(working()))}>
+                    {c()}
+                  </span>
+                )}
+              </Show>
+            </span>
+          )}
+        </Show>
         <div class="list-main">
-          <p class="list-title" classList={{ "list-title-muted": s().title === "Untitled" }} title={s().title}>
-            {/* ONE lead mark before the title (design G), the first that holds (lib/signals rowLead): the last turn
-                failed, open in a TUI, replying, subagents working, what it needs from you, new activity. Each is a
-                shape of its own, aria-hidden; its words ride the row's name (the hidden text, or the clauses below). */}
+          <p class="list-title" classList={{ "list-title-muted": s().title === "Untitled" }} title={tip(s().title)}>
+            {/* ONE lead mark before the title, the first that holds (lib/signals rowLead): the last turn failed, open in
+                a TUI, what it needs from you, new activity. Each is a shape of its own, aria-hidden; its words ride the
+                row's name (the hidden text, or the clauses below). */}
             <Switch>
               <Match when={leadError()}>
                 {(e) => (
                   <>
-                    <span class="session-lead" title={turnErrorTitle(e())}>
+                    <span class="session-lead" title={tip(turnErrorTitle(e()))}>
                       <Icon name="alert-circle" small class="session-turn-error" />
                     </span>
                     <span class="visually-hidden">Turn failed. </span>
@@ -537,24 +593,12 @@ export function SessionRow(props: {
               </Match>
               <Match when={lead()?.kind === "tui"}>
                 {/* The word is drawn by the stylesheet, so the title's own text stays the title. */}
-                <span class="session-lead session-lead-tui" title={tuiTitle()} aria-hidden="true" />
-              </Match>
-              <Match when={lead()?.kind === "busy"}>
-                <span class="session-lead session-lead-busy" title={busyWords()} aria-hidden="true">
-                  <span class="session-rail-dot" />
-                </span>
-              </Match>
-              <Match when={leadWorking()}>
-                {(n) => (
-                  <span class="session-lead session-lead-working" title={workingNow(n())} aria-hidden="true">
-                    <Icon name="subagents" small />
-                  </span>
-                )}
+                <span class="session-lead session-lead-tui" title={tip(tuiTitle())} aria-hidden="true" />
               </Match>
               <Match when={leadNeeds()}>
                 {(m) => (
                   <>
-                    <span class="session-lead session-signal-wrap" title={signalTooltip(m())}>
+                    <span class="session-lead session-signal-wrap" title={tip(signalTooltip(m()))}>
                       <Icon name={SIGNAL_ICON[m().kind]} small class={SIGNAL_CLASS[m().kind]} />
                     </span>
                     <span class="visually-hidden">{signalWords(m())}</span>
@@ -598,7 +642,7 @@ export function SessionRow(props: {
               {(preview) => (
                 <div class="list-line list-summary-row">
                   <Icon name="pencil" small />
-                  <p class="list-summary" title={`Draft: ${preview()}`}>
+                  <p class="list-summary" title={tip(`Draft: ${preview()}`)}>
                     <span class="visually-hidden">Draft: </span>
                     {preview()}
                   </p>
@@ -608,7 +652,7 @@ export function SessionRow(props: {
             <Match when={line2() === "summary"}>
               {/* What the session is FOR (the outline's gist), the now line only as a fallback; the tooltip has both. */}
               <div class="list-line list-summary-row">
-                <p class="list-summary" title={summaryTitle()}>
+                <p class="list-summary" title={tip(summaryTitle())}>
                   {summaryText()}
                 </p>
               </div>
@@ -631,7 +675,7 @@ export function SessionRow(props: {
               <Show when={hostOf(s().path)}>{(h) => <HostMark host={h()} />}</Show>
               <Show when={mark()}>
                 {/* One dot: this runs on another host. Never a pulse. */}
-                <span class="session-remote-dot" title={markTitle()}>
+                <span class="session-remote-dot" title={tip(markTitle())}>
                   <span class="chip-dot" />
                 </span>
               </Show>
@@ -641,14 +685,14 @@ export function SessionRow(props: {
                     title, and all of them ride the row's name. */}
                 <Show when={branches()}>
                   {(b) => (
-                    <span class="session-worktrees" title={b().lines.join("\n")}>
+                    <span class="session-worktrees" title={tip(b().lines.join("\n"))}>
                       <span class="session-worktrees-count" aria-hidden="true">
                         <Icon name="branch" small />
                         <span class="text-num">{b().worktrees}</span>
                       </span>
                       <For each={b().marks}>
                         {(m) => (
-                          <span class={`session-branch-mark session-branch-mark-${m.kind}`} title={m.words} aria-hidden="true">
+                          <span class={`session-branch-mark session-branch-mark-${m.kind}`} title={tip(m.words)} aria-hidden="true">
                             <Icon name={m.icon} small />
                             <Show when={b().worktrees > 1}>
                               <span class="text-num">{m.n}</span>
@@ -660,16 +704,29 @@ export function SessionRow(props: {
                     </span>
                   )}
                 </Show>
+                {/* The profile the chat started on, only when it isn't the default: its name, muted, cut at about 16
+                    characters; the whole name (and a project's project) on hover. */}
+                <Show when={profile()}>
+                  {(p) => (
+                    <>
+                      {sep(!!branches())}
+                      <span class="session-profile" title={tip(rowProfileTitle(p()))}>
+                        <span class="visually-hidden">Profile </span>
+                        <span class="session-profile-name">{p().label}</span>
+                      </span>
+                    </>
+                  )}
+                </Show>
                 {/* §app.session-list/archive-compression: kept for the record, never opened. */}
                 <Show when={s().compressed}>
-                  {sep(!!branches())}
+                  {sep(!!branches() || !!profile())}
                   Compressed
                 </Show>
                 {/* §app.transport/moved-row: it runs on the other device now. */}
                 <Show when={s().moved}>
                   {(m) => (
                     <>
-                      {sep(!!branches() || !!s().compressed)}
+                      {sep(!!branches() || !!profile() || !!s().compressed)}
                       Moved to {m().to}
                     </>
                   )}
@@ -677,22 +734,21 @@ export function SessionRow(props: {
                 {/* A shut-down chat whose background job still runs (§app.background-jobs/pane): its end will wake
                     the chat. The server sends the count only while the chat has no process. */}
                 <Show when={jobRunning()}>
-                  {sep(!!branches() || !!s().compressed || !!s().moved)}
+                  {sep(!!branches() || !!profile() || !!s().compressed || !!s().moved)}
                   <span class="session-job-running">job running</span>
                 </Show>
-                {/* The row place (lib/row-place): its built-in, the follow-ups or "restart pending", then the chips
+                {/* The row place (lib/row-place): its built-in, "restart pending", then the chips
                     extensions add. */}
-                <RowPlaceView session={s()} builtIns={ROW_BUILT_INS} first={!branches() && !s().compressed && !s().moved && !jobRunning()} />
+                <RowPlaceView session={s()} builtIns={ROW_BUILT_INS} first={!branches() && !profile() && !s().compressed && !s().moved && !jobRunning()} />
               </p>
             </div>
           </Show>
         </div>
-        {/* The time column: when it last moved ("replying" while it does), and under it the sigil. */}
+        {/* The time column: when it last moved, and under it the sigil. While it replies the time stays a time: the
+            left column's dot is the row's one replying sign, and the name says "replying" before the time. */}
         <div class="session-aside">
-          <span class="visually-hidden">, </span>
-          <span class="session-time" classList={{ "session-time-replying": isBusy() }} title={isBusy() ? busyWords() : undefined}>
-            {isBusy() ? "replying" : relativeTime(s().lastActiveAt, props.now)}
-          </span>
+          <span class="visually-hidden">{isBusy() ? ", replying, " : ", "}</span>
+          <span class="session-time">{relativeTime(s().lastActiveAt, props.now)}</span>
           <SessionSigil context={rowContext(s())} questions={alignOpen()?.questions ?? 0} alignments={alignOpen()?.alignments ?? 0} />
         </div>
         {/* What the row's marks say without words, in the link's name. */}
@@ -3207,12 +3263,18 @@ export function Sidebar(props: {
         <nav ref={(el) => onCleanup(holdListScroll(el))} class="sidebar-list pane" aria-label="Session list" aria-busy={props.sessions === undefined && props.loading ? "true" : undefined}>
           {/* The rows take an owner slot only while an extension declares people (lib/list-place): the
               list is drawn again once when one appears or goes, so without one no row does any of it. */}
-          <Show when={hasDeclaration()} fallback={<ListBody />}>
-            <OwnerContext.Provider value={ownerOfRow}>
-              <ListBody />
-            </OwnerContext.Provider>
-          </Show>
+          <RowCardScope.Provider value={true}>
+            <Show when={hasDeclaration()} fallback={<ListBody />}>
+              <OwnerContext.Provider value={ownerOfRow}>
+                <ListBody />
+              </OwnerContext.Provider>
+            </Show>
+          </RowCardScope.Provider>
         </nav>
+        {/* Portalled too: the rows' details card, only while Settings → General's "Session details on hover" is on. */}
+        <Show when={rowHoverCard()}>
+          <RowHoverCard />
+        </Show>
         {/* Portalled: the full-screen overlay a dragged row opens, and its New group dialog. */}
         <DropOverlay groups={sessionGroups()} counts={groupCounts()} onDrop={onOverlayDrop} onCreate={(d, name) => void createAndMove(d, name)} />
         {/* Portalled too: a session row's own menu (right-click, or a finger's hold let go in place). */}

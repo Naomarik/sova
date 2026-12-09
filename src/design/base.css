@@ -2636,10 +2636,10 @@ a.group-picker-tile[aria-disabled="true"] { cursor: default; color: var(--color-
   overflow-wrap: anywhere;
 }
 
-/* ---- SESSION ROW (design G). No gutter: the title starts at the list's own 16px inset. Line 1 is one
-   lead mark and the title; line 2 the summary; line 3 only when it has something on it. On the right a
-   fixed column holds the time and, under it, the sigil, centred on one axis, so the sigils line up down
-   the list. `.session-row-shell` is the <li> around the link: it owns the divider, the hover and the
+/* ---- SESSION ROW. A slim 24px column on the left of every row (empty unless the chat replies or its subagents
+   work), so the text starts 24px in. Line 1 is one lead mark and the title; line 2 the summary; line 3 only when
+   it has something on it. On the right a column holds the time and, under it, the sigil, centred on one axis, so
+   the sigils line up down the list. `.session-row-shell` is the <li> around the link: it owns the divider, the hover and the
    current tint, and the press-and-hold gesture. --------------------- */
 
 .session-row-shell {
@@ -2661,7 +2661,7 @@ a.group-picker-tile[aria-disabled="true"] { cursor: default; color: var(--color-
 .session-row-shell-current:hover,
 .session-row-shell-current:focus-within { background: var(--color-accent-tint); }
 
-/* Busy's dot (the lead mark, a folder's head, the overseer's eye): a bare 7px dot in the info tone, pulsing. */
+/* Busy's dot (the row's left column, a folder's head, the overseer's eye): a bare 7px dot in the info tone, pulsing. */
 .session-rail-dot {
   width: 7px;
   height: 7px;
@@ -2683,44 +2683,90 @@ a.group-picker-tile[aria-disabled="true"] { cursor: default; color: var(--color-
 .session-title-field { width: 100%; }
 .session-title-field .input { flex: 1; min-width: 0; }
 
-/* The link is the whole row: one keyboard stop. Its text column flexes; the time column is fixed and
-   centred in the row's height. */
+/* The link is the whole row: one keyboard stop. Its text column flexes; the time column is centred in the row's
+   height. The left padding is the activity column's room. */
 .session-row {
+  position: relative;
   flex: 1;
   min-width: 0;
   align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-4);
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-5);
   border-bottom: 0;
 }
+/* The left column, drawn only while the chat replies or its subagents work: Busy's dot, the number of subagents
+   working as a small muted figure, or the dot over the number, centred both ways in the row's height (so it never
+   changes a row's height). Only one thing pulses: the dot, or the number when there is no dot. Inside the link's
+   box, so it clicks as the row does and stays clear of a folder's guide line. */
+.session-activity {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  pointer-events: none;
+}
+.session-activity > * { pointer-events: auto; }
+.session-activity-dot { display: inline-flex; color: var(--status-info); }
+.session-activity-dot > .session-rail-dot { animation: live-pulse 1.6s var(--ease-standard) infinite; }
+.session-activity-count {
+  font-family: var(--font-mono);
+  font-size: var(--fs-micro);
+  line-height: 1;
+  color: var(--color-ink-muted);
+}
+/* "99+": three mono characters drawn a little tighter, so they keep clear of the title at every text size. */
+.session-activity-count-wide { letter-spacing: -0.1em; }
+.session-activity-pulse { animation: live-pulse 1.6s var(--ease-standard) infinite; }
 .session-row.list-row-interactive:hover,
 .session-row[aria-current="page"] { background: none; }
 .session-row .list-title { font-size: var(--session-title-fs); line-height: var(--lh-body); }
 /* New activity since you last had it open: the title is bolder, as well as its dot. */
 .session-row-unread .list-title { font-weight: var(--fw-semibold); }
 
-/* The time column: the time ("replying" in Busy's info tone while it replies) and the sigil under it, one
-   width on every row (wide enough for "replying" and "12h ago" in micro mono), so the sigils stack on one
-   axis. The words are muted mono, the meta line's voice. */
+/* The time column: the time (a time even while it replies: the left column's dot says that) and the sigil under
+   it. Its width is 8 of the time's mono characters ("just now", "59m ago"), following Settings → Text size; a longer time
+   ("yesterday", a date from another year) widens its own row's column, the title giving up the difference. The
+   sigil keeps its place at the right, centred under the usual width, so the sigils stack on one axis down the
+   list whatever the time. The words are muted mono, the meta line's voice. */
 .session-aside {
+  /* The time's size: a step under micro (9.35px at Medium), so "just now" fits a ~45px column; follows Text size. */
+  --session-time-fs: calc(var(--fs-micro) * 0.85);
+  --session-aside-min: calc(var(--session-time-fs) * 4.8);
   flex: none;
   align-self: center;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
-  width: calc(var(--fs-micro) * 5.4);
+  justify-content: center;
+  gap: 4px;
+  min-width: var(--session-aside-min);
+  /* A whole-pixel column (14 + 4 + the 18px sigil, centred in 40), the height a 2-line row's text needs no more
+     of: a 2-line row stays 56px, a whole number, so a row arriving above the view moves the list by exactly its
+     height. */
+  min-height: 40px;
 }
+/* The sigil, drawn smaller than the 22px row glyph elsewhere (its size, --sigil, comes from WaitingGlyph.tsx). */
+.session-aside > .session-sigil {
+  width: var(--sigil);
+  height: var(--sigil);
+  align-self: flex-end;
+  margin-right: calc((var(--session-aside-min) - var(--sigil)) / 2);
+}
+.session-aside > .session-sigil svg { width: 100%; height: 100%; }
 .session-time {
   font-family: var(--font-mono);
-  font-size: var(--fs-micro);
-  /* A whole-pixel line, so the column (16 + 2 + the 22px sigil) is 40px and a 2-line row a whole number of
-     pixels tall: a row arriving above the view then moves the list by exactly its height. */
-  line-height: 16px;
+  font-size: var(--session-time-fs);
+  /* A whole-pixel line (see the column above). */
+  line-height: 14px;
   color: var(--color-ink-muted);
   white-space: nowrap;
 }
-.session-time-replying { color: var(--status-info); }
 
 /* The lead mark: one before the title, on the title's line, a fixed gap after it. Each is aria-hidden; a
    hidden word or the row's name says it. Every kind differs in shape, so hue is never alone. */
@@ -2741,13 +2787,6 @@ a.group-picker-tile[aria-disabled="true"] { cursor: default; color: var(--color-
   color: var(--color-accent);
 }
 .list-title > .session-lead-tui::before { content: "TUI"; }
-/* Replying: Busy's 7px info dot, pulsing (the row's one moving thing). */
-.list-title > .session-lead-busy { height: 1em; color: var(--status-info); }
-.session-lead-busy > .session-rail-dot { animation: live-pulse 1.6s var(--ease-standard) infinite; }
-/* Subagents working (and nothing above it): their glyph in muted ink, pulsing; the count is in its title and the
-   row's name. */
-.list-title > .session-lead-working { color: var(--color-ink-muted); }
-.session-lead-working > .icon { animation: live-pulse 1.6s var(--ease-standard) infinite; }
 /* The draft pencil on line 1: 1em square so it follows the title's own size (the Typography
    setting included), muted like every row icon, on the text's baseline-ish centre. Inline, so it
    takes title width — the title truncates a little earlier — and never adds a line. */
@@ -7006,12 +7045,28 @@ a.subagent-row { text-decoration: none; }
 .session-row .list-meta .session-readiness { white-space: nowrap; }
 /* The worktrees this session's chat tracks (design G), first on line 3: the branch glyph and the count, then a
    mark per branch state, each its own shape (lib/branch-status STATUS_MARK) with how many branches are in it
-   once there is more than one worktree. All muted: told apart by shape, never by hue, and never moving. The
-   12px glyphs drop 2px below the baseline to centre on the micro text. Each mark's words are its title. */
+   once there is more than one worktree. The count stays in the meta's muted ink; each mark and its number take
+   its state's tone (STATUS_MARK's tone: ready and done success, needs you warn, needs a fix error, waiting for
+   the merge thread and queued info, checking the accent), on plain, hovered and open rows alike. The shape still
+   tells the states apart, so the tone is never the only sign, and nothing moves. The 12px glyphs drop 2px below
+   the baseline to centre on the micro text. Each mark's words are its title. Scoped to the row's own mark: the
+   hover card's items carry the bare kind class and keep their words in the card's ink. */
 .session-row .list-meta .session-worktrees { white-space: nowrap; }
 .session-worktrees-count > .icon,
 .session-branch-mark > .icon { width: 12px; height: 12px; margin-right: 2px; vertical-align: -2px; }
 .session-branch-mark { margin-left: var(--space-2); color: var(--color-ink-muted); }
+.session-branch-mark.session-branch-mark-fix { color: var(--status-error); }
+.session-branch-mark.session-branch-mark-you { color: var(--status-warn); }
+.session-branch-mark.session-branch-mark-thread { color: var(--status-info); }
+.session-branch-mark.session-branch-mark-ready { color: var(--status-success); }
+.session-branch-mark.session-branch-mark-done { color: var(--status-success); }
+.session-branch-mark.session-branch-mark-checking { color: var(--color-accent); }
+.session-branch-mark.session-branch-mark-queued { color: var(--status-info); }
+/* The profile the chat started on, right after the worktrees, only when it isn't the default: its name in the
+   line's own muted ink (never the accent), cut at about 16 characters so a long name can't push the rest off
+   the line. The whole name is its title. */
+.session-row .list-meta .session-profile { white-space: nowrap; }
+.session-profile-name { display: inline-block; max-width: 16ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
 
 /* Settings → Decisions. Each provider is one line: a chip (dot and word) for its state, then
    the fact in caption ink ("Key ending 3f9a · checked 2h ago", "Rate-limited · retrying in 30 s"). */

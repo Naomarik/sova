@@ -18,6 +18,9 @@ const { SessionRow } = await importSsr(new URL("../components/Sidebar.tsx", impo
 const mesh = await import("./mesh");
 const { RowPlaceContext } = await import("./row-place");
 const { setShowSummaries } = await import("./summary-line");
+const { noteProfilesListing } = await import("./row-profile");
+const { setRowHoverCard, noteHoverDevice } = await import("./row-hover-card");
+const { RowCardScope } = await import("./row-card-scope");
 type RowChip = import("./row-place").RowChip;
 type SessionSummary = import("../../shared/protocol").SessionSummary;
 type SessionReadiness = import("../../shared/protocol").SessionReadiness;
@@ -46,6 +49,12 @@ const SHA = "a".repeat(40);
 const GIST = { outlineGist: "Fixing the CI build", outlineTopics: 3 };
 const LIVE = { pid: 4242, status: "idle" } as SessionSummary["live"];
 const SIG = { at: 100, turnId: "t1", provider: "jev", kinds: ["asks-you"] } as SessionSummary["signals"];
+type SessionProfileField = import("../../shared/protocol").SessionProfileField;
+const CLAUDE: SessionProfileField = { id: "claude", label: "Claude", icon: "wrench", source: "user" };
+const REVIEWER: SessionProfileField = { id: "reviewer", label: "Reviewer", icon: "eye", source: "user" };
+/** The longest name a profile may have: 48 characters. */
+const LONG: SessionProfileField = { id: "long", label: "Release manager for the quarterly train, big one", icon: "shield", source: "user" };
+const PROJECT: SessionProfileField = { id: "rel", label: "Release", icon: "shield", source: "project", project: "/work/a", projectName: "sova" };
 
 /** Every line-3 shape a row has, every lead mark, the sigil's looks. */
 const ROWS: Record<string, SessionSummary> = {
@@ -66,7 +75,7 @@ const ROWS: Record<string, SessionSummary> = {
     readiness: { trees: [tree("feat/a", "merged", true)], badge: "restart", since: 0, restartPending: true },
     branches: [branch("feat/a", { queue: { state: "landed", commit: SHA } })],
   }),
-  "2 follow-ups": session({
+  "merged, open work named": session({
     readiness: { trees: [tree("feat/a", "merged", true), tree("feat/c", "stale", true)], badge: "merged", since: 0, followUps: 2, followUp: { weight: "small", cue: "tidy the docs" } },
     branches: [branch("feat/a"), branch("feat/c")],
   }),
@@ -75,16 +84,33 @@ const ROWS: Record<string, SessionSummary> = {
   remote: session({ id: "s-r", path: "/peer/sessions/r.jsonl", readiness: { trees: [tree("feat/r", "merged", true)], badge: "restart", since: 0 }, branches: [branch("feat/r", { status: "merged" })] }),
   "failed turn": session({ ...GIST, turnError: { message: "overloaded" }, unread: true }),
   tui: session({ ...GIST, live: LIVE, unread: true }),
-  replying: session({ ...GIST, busy: true, unread: true }),
+  // Never also unread: the server doesn't mark a row unread while its chat replies.
+  replying: session({ ...GIST, busy: true }),
   "subagents working": session({ ...GIST, workers: { working: 2, total: 3 }, unread: true }),
+  "replying, subagents working": session({ ...GIST, busy: true, workers: { working: 3, total: 3 } }),
+  "subagents working, asks you": session({ ...GIST, workers: { working: 1, total: 2 }, signals: SIG }),
+  "tui, subagents working": session({ ...GIST, live: { ...LIVE!, workers: { working: 4, total: 4 } } as SessionSummary["live"] }),
   "asks you, with open questions": session({ ...GIST, signals: SIG, unread: true, align: { openDocs: 1, openQuestions: 3, questionDocs: 1 }, alignOpen: { questions: 3, alignments: 1 } }),
   unread: session({ ...GIST, unread: true }),
   "sigil: context and questions": session({ ...GIST, context: { tokens: 170_000, window: 200_000 }, alignOpen: { questions: 3, alignments: 2 } }),
   "sigil: questions, no reading": session({ ...GIST, alignOpen: { questions: 12, alignments: 1 } }),
   "sigil: all decided": session({ ...GIST, context: { tokens: 48_000, window: 200_000 }, alignOpen: { questions: 0, alignments: 1 } }),
   draft: session({ draftPreview: "Also check the lint step", branches: [branch("feat/a", { queue: { state: "queued", commit: SHA, position: 1 } })] }),
+  "profile, not the default": session({ ...GIST, profile: REVIEWER }),
+  "profile, the default": session({ ...GIST, profile: CLAUDE }),
+  "profile, no summary yet": session({ outlineTopics: 2, profile: REVIEWER }),
+  "profile, beside worktrees and restart pending": session({
+    ...GIST,
+    profile: REVIEWER,
+    readiness: { trees: [tree("feat/a", "merged", true)], badge: "restart", since: 0, restartPending: true },
+    branches: [branch("feat/a", { queue: { state: "landed", commit: SHA } })],
+  }),
+  "profile, a 48-character name": session({ ...GIST, profile: LONG }),
+  "profile, a project's": session({ ...GIST, profile: PROJECT }),
 };
 mesh.noteHost("/peer/sessions/r.jsonl", "peer-1");
+// This computer's default, as the rows' store holds it once read: Claude.
+noteProfilesListing({ defaultProfile: { key: "user:claude", id: "claude", name: "Claude", chosen: true }, joined: [] });
 
 /** The row's markup, without Solid's hydration keys and marker comments. */
 const drawRow = (s: SessionSummary, wrap?: (children: () => unknown) => unknown, selected: string | null = null): string =>
@@ -118,7 +144,7 @@ test("every row is exactly the snapshot's, the summary line on and off", () => {
   for (const name of Object.keys(snap)) assert.equal(drawn[name], snap[name], name);
 });
 
-test("never on the row: the model, the profile, the rail, the old question number, the 12px ring, a topic figure", () => {
+test("never on the row: the model, a profile's icon, the rail, the old question number, the 12px ring, a topic figure", () => {
   for (const [name, html] of Object.entries(snapshot())) {
     assert.doesNotMatch(html, /text-mono|Opus|claude-opus/, `${name}: no model`);
     assert.doesNotMatch(html, /session-rail"|session-rail-item|session-profile-badge|session-signal-count|context-ring|session-branch-status/, name);
@@ -149,7 +175,7 @@ test("at most 3 lines: the summary on line 2, line 3 only with something on it; 
   }
 });
 
-test("line 3: worktrees, a muted mark per branch state (its count past one worktree), the badge, then chips", () => {
+test("line 3: worktrees, a mark per branch state in its tone (its count past one worktree), the badge, then chips", () => {
   const snap = snapshot();
   const worktrees = (name: string) => {
     const html = snap[name]!;
@@ -167,7 +193,7 @@ test("line 3: worktrees, a muted mark per branch state (its count past one workt
     queued: ["2", [["queued", "clock", "2", "2 branches queued"]], "2 worktrees: 2 branches queued. "],
     "inherited, no reading": ["1", [], "1 worktree. "],
     "restart pending": ["1", [], "1 worktree. "],
-    "2 follow-ups": ["2", [], "2 worktrees. "],
+    "merged, open work named": ["2", [], "2 worktrees. "],
     "archived, sent back": ["1", [["fix", "alert-triangle", null, "1 branch needs a fix"]], "1 worktree: 1 branch needs a fix. "],
   };
   for (const [name, [n, marks, said]] of Object.entries(expect)) {
@@ -180,16 +206,20 @@ test("line 3: worktrees, a muted mark per branch state (its count past one workt
   assert.match(worktrees("restart pending").title!, /\nA merge changed the server since it started: restart it to run the new code\.$/, "then what follows a merge");
   // The facts' order: worktrees, then the badge.
   assert.match(snap["restart pending"]!, /<\/span><\/span> · <span class="session-readiness" title="[^"]*">restart pending<\/span><\/p>/);
-  assert.match(snap["2 follow-ups"]!, /<\/span><\/span> · <span class="session-readiness"[^>]*>2 follow-ups<\/span><\/p>/);
+  // A merge's follow-up is never a badge: no words on the row, the open work stays a line of the marks' title.
+  assert.match(worktrees("merged, open work named").title!, /\nOpen work \(small\): tidy the docs$/);
+  for (const [name, html] of Object.entries(snap)) assert.doesNotMatch(html, /follow-up/i, name);
+  assert.match(snap["merged, open work named"]!, /<\/span><\/span><\/p>/, "the worktrees end the line");
+  assert.doesNotMatch(snap["merged, open work named"]!, /session-readiness/);
+  assert.doesNotMatch(snap["merged, no follow-up"]!, /session-readiness/);
 });
 
-test("line 1: ONE lead mark, failed > TUI > replying > working > needs you > unread; the title bolder when unread", () => {
+test("line 1: ONE lead mark, failed > TUI > needs you > unread; replying and working leave it; the title bolder when unread", () => {
   const snap = snapshot();
   const expect: Record<string, string> = {
     "failed turn": '<span class="session-lead"',
     tui: '<span class="session-lead session-lead-tui"',
-    replying: '<span class="session-lead session-lead-busy"',
-    "subagents working": '<span class="session-lead session-lead-working"',
+    "subagents working": '<span class="session-lead session-unread"',
     "asks you, with open questions": '<span class="session-lead session-signal-wrap"',
     unread: '<span class="session-lead session-unread"',
   };
@@ -200,9 +230,14 @@ test("line 1: ONE lead mark, failed > TUI > replying > working > needs you > unr
   assert.match(snap["failed turn"]!, /alert-circle\.svg[^]*Turn failed\. <\/span>Fix the build/);
   assert.match(snap["asks you, with open questions"]!, /chat\.svg[^]*Asks you something\. <\/span><span class="visually-hidden">New activity\. <\/span>Fix the build/, "the ask, not the questions: the sigil counts those");
   // Unread under another lead mark: the bolder title says it, and so does the name (a failed turn says it already).
-  for (const name of ["tui", "replying", "subagents working", "asks you, with open questions", "unread"]) assert.equal(snap[name]!.match(/New activity\. /g)?.length, 1, name);
+  for (const name of ["tui", "subagents working", "asks you, with open questions", "unread"]) assert.equal(snap[name]!.match(/New activity\. /g)?.length, 1, name);
   assert.doesNotMatch(snap["failed turn"]!, /New activity/);
-  assert.match(snap["subagents working"]!, /title="2 subagents working now"[^]*, 2 subagents working now<\/span>/);
+  assert.doesNotMatch(Object.values(snap).join(""), /session-lead-busy|session-lead-working|subagents\.svg/, "no replying or working lead mark, no subagents icon");
+  // Subagents working beside the row's own lead mark: both show.
+  assert.deepEqual(leads(snap["subagents working, asks you"]!), ['<span class="session-lead session-signal-wrap"']);
+  assert.deepEqual(leads(snap["tui, subagents working"]!), ['<span class="session-lead session-lead-tui"']);
+  assert.deepEqual(leads(snap.replying!), [], "replying, nothing new: no lead mark");
+  assert.deepEqual(leads(snap["replying, subagents working"]!), []);
   assert.match(snap.tui!, /title="Open in a TUI · pid 4242 · idle" aria-hidden="true"><\/span><span class="visually-hidden">New activity\. <\/span>Fix the build<\/p>[^]*, open in a TUI<\/span>/, "the word is the stylesheet's: the title's text stays the title");
   assert.deepEqual(leads(snap.plain!), []);
   assert.doesNotMatch(snap.plain!, /session-row-unread/);
@@ -211,16 +246,50 @@ test("line 1: ONE lead mark, failed > TUI > replying > working > needs you > unr
   assert.deepEqual(leads(drawRow(ROWS["asks you, with open questions"]!, undefined, ROWS.unread!.path)), []);
 });
 
-test("the time column: the time, \"replying\" while it replies, and the sigil under it on every row", () => {
+test("the left column: the replying dot, the number of subagents working, or the dot over the number; nothing on an idle row", () => {
   const snap = snapshot();
-  for (const [name, html] of Object.entries(snap)) assert.match(html, /<div class="session-aside"><span class="visually-hidden">, <\/span><span class="session-time[ a-z-]*"[^>]*>[^<]+<\/span><span class="row-glyph[^"]*session-sigil"/, name);
-  assert.match(snap.plain!, /<span class="session-time ">2h ago<\/span>/);
-  assert.match(snap.replying!, /<span class="session-time session-time-replying" title="pi is replying in this session">replying<\/span>/);
+  /** The column's marks in order: "dot" (its words), then the number (its words, whether it pulses). */
+  const activity = (html: string) => {
+    const col = /<span class="session-activity" aria-hidden="true">([^]*?)<\/span><div class="list-main">/.exec(html);
+    if (!col) return null;
+    return [...col[1]!.matchAll(/<span class="session-activity-dot" title="([^"]*)"><span class="session-rail-dot"><\/span>|<span class="session-activity-count text-num ?(session-activity-pulse)? ?(?:session-activity-count-wide)?" title="([^"]*)">([^<]*)/g)].map((m) =>
+      m[1] !== undefined ? `dot: ${m[1]}` : `${m[4]}${m[2] ? " pulsing" : ""}: ${m[3]}`,
+    );
+  };
+  assert.deepEqual(activity(snap.replying!), ["dot: pi is replying in this session"]);
+  assert.deepEqual(activity(snap["subagents working"]!), ["2 pulsing: 2 subagents working now"], "the number alone pulses");
+  assert.deepEqual(activity(snap["replying, subagents working"]!), ["dot: pi is replying in this session", "3: 3 subagents working now"], "the dot over the number: only the dot pulses");
+  assert.deepEqual(activity(snap["subagents working, asks you"]!), ["1 pulsing: 1 subagent working now"]);
+  assert.deepEqual(activity(snap["tui, subagents working"]!), ["4 pulsing: 4 subagents working now"], "a TUI row: its number, never the dot");
+  // Before the text, inside the link, on every row that has it; drawn nowhere else.
+  const shown = new Set(["replying", "subagents working", "replying, subagents working", "subagents working, asks you", "tui, subagents working"]);
+  for (const [name, html] of Object.entries(snap)) {
+    const bare = name.replace(/^summary off: /, "");
+    assert.equal(activity(html) !== null, shown.has(bare), name);
+    assert.equal(html.match(/session-activity"/g)?.length ?? 0, shown.has(bare) ? 1 : 0, name);
+  }
+  // The open row shows it too: it is what the chat is doing.
+  assert.deepEqual(activity(drawRow(ROWS.replying!, undefined, ROWS.replying!.path)), ["dot: pi is replying in this session"]);
+  // Past 99 the figure is capped; the words keep the count.
+  assert.deepEqual(activity(drawRow(session({ workers: { working: 120, total: 120 } }))), ["99+ pulsing: 120 subagents working now"]);
+  // The row's spoken name still says "replying" (before the time), the count a clause at the end.
+  assert.match(snap["replying, subagents working"]!, /<span class="visually-hidden">, replying, <\/span><span class="session-time">2h ago<\/span>[^]*<span class="visually-hidden">, 3 subagents working now<\/span>/);
+});
+
+test("the time column: the time on every row, a time while it replies too (the dot says that), and the sigil under it", () => {
+  const snap = snapshot();
+  for (const [name, html] of Object.entries(snap)) {
+    assert.match(html, /<div class="session-aside"><span class="visually-hidden">, (?:replying, )?<\/span><span class="session-time">[^<]+<\/span><span class="row-glyph[^"]*session-sigil" style="--sigil:18px"/, name);
+    assert.doesNotMatch(html, /<span class="session-time">replying<|session-time-replying/, `${name}: the time column never reads "replying"`);
+  }
+  assert.match(snap.plain!, /<span class="visually-hidden">, <\/span><span class="session-time">2h ago<\/span>/);
+  assert.match(snap.replying!, /<span class="visually-hidden">, replying, <\/span><span class="session-time">2h ago<\/span>/, "the name says it");
+  assert.match(snap.replying!, /<span class="session-activity-dot" title="pi is replying in this session">/, "the dot's hover says it");
 });
 
 test("the sigil: the composer's count on every row, open and replying too; dots per alignment; no ring without a reading", () => {
   const snap = snapshot();
-  const sigil = (html: string) => /<span class="row-glyph session-sigil" aria-hidden="true" title="([^"]*)"><svg viewBox="-11 -11 22 22" aria-hidden="true">([^]*?)<\/svg><\/span>/.exec(html);
+  const sigil = (html: string) => /<span class="row-glyph session-sigil" style="--sigil:18px" aria-hidden="true" title="([^"]*)"><svg viewBox="-11 -11 22 22" aria-hidden="true">([^]*?)<\/svg><\/span>/.exec(html);
   const both = sigil(snap["sigil: context and questions"]!)!;
   assert.equal(both[1], "Context: 85% used, as of the last reply · 3 open questions");
   assert.match(both[2]!, /class="row-glyph-track"/);
@@ -236,7 +305,11 @@ test("the sigil: the composer's count on every row, open and replying too; dots 
   assert.equal(decided[1], "Context: 24% used, as of the last reply · 1 alignment open, all decided");
   assert.doesNotMatch(decided[2]!, /<text/);
   assert.equal(decided[2]!.match(/row-glyph-dot/g)?.length, 1);
-  assert.match(snap.plain!, /<span class="row-glyph row-glyph-empty session-sigil" aria-hidden="true"><\/span>/, "nothing to draw: its empty box");
+  assert.match(snap.plain!, /<span class="row-glyph row-glyph-empty session-sigil" style="--sigil:18px" aria-hidden="true"><\/span>/, "nothing to draw: its empty box");
+  // Drawn at 18px, its number at the 22px glyph's size: 9.2px for one digit, 7.56 for two (in the 22-unit box × 22/18).
+  const numberPx = (html: string) => Number(/<text class="row-glyph-count" y="[^"]*" style="font-size:([\d.]+)px">/.exec(sigil(html)![2]!)![1]) * (18 / 22);
+  assert.ok(Math.abs(numberPx(snap["sigil: context and questions"]!) - 9.2) < 0.01, "one digit: 9.2px drawn");
+  assert.ok(Math.abs(numberPx(snap["sigil: questions, no reading"]!) - 7.56) < 0.01, "two digits: 7.56px drawn");
   // On the open row and while it replies: still the count.
   for (const html of [drawRow(ROWS["sigil: context and questions"]!, undefined, ROWS.plain!.path), drawRow({ ...ROWS["sigil: context and questions"]!, busy: true })]) assert.match(sigil(html)![2]!, />3<\/text>/);
   // The sigil's count is `alignOpen`'s, never the gated `align`.
@@ -277,4 +350,64 @@ test("a shut-down chat with a background job running shows `job running` on line
   const held = { model: "anthropic/claude-opus-5", thinking: "off", mode: "auto", minorModes: [], strict: false, applies: [] } as unknown as SessionSummary["chat"];
   assert.doesNotMatch(drawRow(session({ jobsRunning: 1, chat: held })), /job running/);
   assert.equal(drawRow(session({ ...GIST, jobsRunning: 0 })), snapshot()["summary, nothing else"]);
+});
+
+test("a profile that isn't the default: its name, muted, right after the worktrees; the default's, none", () => {
+  const snap = snapshot();
+  const shown = (name: string) => `<span class="session-profile" title="Profile: ${name}"><span class="visually-hidden">Profile </span><span class="session-profile-name">`;
+  const reviewer = `${shown("Reviewer")}Reviewer</span></span>`;
+  // With a summary it makes line 3; with the summary line off, or none yet, it moves up to line 2, and the topic count gives way.
+  assert.deepEqual(lines(snap["profile, not the default"]!), ["title", "summary", "meta"]);
+  assert.ok(snap["profile, not the default"]!.includes(`<p class="list-meta">${reviewer}</p>`));
+  assert.deepEqual(lines(snap["summary off: profile, not the default"]!), ["title", "meta"]);
+  assert.ok(snap["summary off: profile, not the default"]!.includes(`<p class="list-meta">${reviewer}</p>`));
+  assert.deepEqual(lines(snap["profile, no summary yet"]!), ["title", "meta"]);
+  assert.doesNotMatch(snap["profile, no summary yet"]!, /topic/, "the topic count only when nothing else is there");
+  // The default's: the row a chat with no profile draws.
+  assert.equal(snap["profile, the default"], snap["summary, nothing else"]);
+  assert.equal(snap["summary off: profile, the default"], snap["summary off: summary, nothing else"]);
+  // Its place: after the worktrees, before the readiness badge.
+  assert.ok(snap["profile, beside worktrees and restart pending"]!.includes(`</span></span> · ${reviewer} · <span class="session-readiness"`));
+  // A long name whole in the markup (the stylesheet cuts it at about 16 characters), and on hover.
+  assert.equal(LONG.label.length, 48);
+  assert.ok(snap["profile, a 48-character name"]!.includes(`${shown(LONG.label)}${LONG.label}</span></span>`));
+  assert.ok(snap["profile, a project's"]!.includes(`${shown("Release · sova")}Release</span></span>`), "a project's names its project on hover");
+  // Nowhere else: no other row names a profile.
+  for (const [name, html] of Object.entries(snap)) if (!/profile, (not|no summary|beside|a 48|a project)/.test(name)) assert.doesNotMatch(html, /session-profile/, name);
+});
+
+test("no profile name while the row's host's default is unknown: a peer's row by its own host's default", () => {
+  const path = "/peer-2/sessions/p.jsonl";
+  mesh.noteHost(path, "peer-2");
+  const row = session({ ...GIST, id: "s-p", path, profile: REVIEWER });
+  assert.doesNotMatch(drawRow(row), /session-profile/, "peer-2's default never read: none");
+  noteProfilesListing({ defaultProfile: { key: "user:reviewer", id: "reviewer", name: "Reviewer", chosen: true }, joined: [] }, "peer-2");
+  assert.doesNotMatch(drawRow(row), /session-profile/, "on peer-2's default");
+  assert.match(drawRow({ ...row, profile: CLAUDE }), /<span class="session-profile-name">Claude<\/span>/, "this computer's default is not peer-2's");
+});
+
+test("Session details on hover: a sidebar row's small tooltips give way to the card only while it is on, with a mouse", () => {
+  const inList = (children: () => unknown) => solid.createComponent(RowCardScope.Provider as never, { value: true, get children() { return children(); } } as never);
+  const titles = (html: string) => html.match(/ title="/g)?.length ?? 0;
+  // Every row with at least one title: each kind of mark, the summary, the sigil, the worktrees, the profile, a chip.
+  const rows = Object.entries(ROWS).filter(([, s]) => titles(drawRow(s)) > 0);
+  assert.ok(rows.length > 20);
+  const draw = (card: boolean, hover: boolean, scoped: boolean) => {
+    setRowHoverCard(card);
+    noteHoverDevice(hover);
+    try {
+      return rows.map(([name, s]) => [name, drawRow(s, scoped ? inList : undefined)] as const);
+    } finally {
+      setRowHoverCard(false);
+      noteHoverDevice(false);
+    }
+  };
+  // Off (the default), on a touch-only device, or outside the sidebar's list: every title stays, the markup unchanged.
+  const off = draw(false, true, true);
+  for (const [card, hover, scoped] of [[true, false, true], [true, true, false]] as const) assert.deepEqual(draw(card, hover, scoped), off, `card ${card}, hover ${hover}, in the list ${scoped}`);
+  // On, with a mouse, in the list: none left on any row, and nothing else changed.
+  for (const [name, html] of draw(true, true, true)) {
+    assert.equal(titles(html), 0, name);
+    assert.equal(html, off.find(([n]) => n === name)![1].replace(/ title="[^"]*"/g, ""), name);
+  }
 });

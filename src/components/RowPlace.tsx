@@ -7,12 +7,14 @@
 import { For, Index, Show, useContext } from "solid-js";
 import type { SessionSummary } from "../../shared/protocol";
 import { RowPlaceContext, rowChipTitle, type RowBuiltIn, type RowChip } from "../lib/row-place";
+import { useRowTip } from "../lib/row-card-scope";
 import "../extensions.css";
 
 /** Line 3's place for one session: the built-ins' items, then the extensions' chips. `first`: nothing stands
     before it on the line, so its first item takes no " · ". */
 export function RowPlaceView(props: { session: SessionSummary; builtIns: readonly RowBuiltIn[]; first?: boolean }) {
   const chips = useContext(RowPlaceContext);
+  const tip = useRowTip();
   const items = () => (props.builtIns.length === 1 ? props.builtIns[0]!.items(props.session) : props.builtIns.flatMap((b) => b.items(props.session)));
   return (
     <>
@@ -22,7 +24,7 @@ export function RowPlaceView(props: { session: SessionSummary; builtIns: readonl
         {(item, i) => (
           <>
             {i > 0 || !props.first ? " · " : ""}
-            <span class={item().class} title={item().title}>
+            <span class={item().class} title={tip(item().title)}>
               {item().label}
             </span>
           </>
@@ -37,12 +39,13 @@ const TONE_CLASS: Record<RowChip["tone"], string> = { ok: " session-row-chip-ok"
 
 /** What extensions add to one row: each chip a tone dot and its words, naming its extension. */
 export function RowAdded(props: { chips: readonly RowChip[]; first?: boolean }) {
+  const tip = useRowTip();
   return (
     <For each={props.chips}>
       {(chip, i) => (
         <>
           {i() > 0 || !props.first ? " · " : ""}
-          <span class={`session-row-chip${TONE_CLASS[chip.tone]}`} title={rowChipTitle(chip)}>
+          <span class={`session-row-chip${TONE_CLASS[chip.tone]}`} title={tip(rowChipTitle(chip))}>
             <span class="chip-dot" aria-hidden="true" />
             {chip.label}
             <span class="visually-hidden">, from {chip.extensionTitle}</span>

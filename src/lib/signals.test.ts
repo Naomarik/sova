@@ -6,6 +6,8 @@ import {
   createNudgeThrottle,
   EMPTY_OVERLAY,
   overlaid,
+  ROW_ACTIVITY_CAP,
+  rowActivity,
   rowLead,
   rowLeadMark,
   rowLeadNeedsYou,
@@ -262,14 +264,14 @@ test("the sidebar row's lead needs-you kind skips open questions (the sigil coun
   const s = row({ align: align(1), alignOpen: { questions: 1, alignments: 1 }, signals: sig(["asks-you"]) });
   assert.equal(s.alignOpen?.questions, 1, "the sigil's count");
   assert.equal(rowLeadNeedsYou(s, open)?.kind, "asks-you");
-  assert.equal(rowLead(s, { ...open, working: 0 })?.kind, "needs");
+  assert.equal(rowLead(s, open)?.kind, "needs");
   assert.equal(rowNeedsYou(s, open)?.kind, "questions", "the board's mark keeps questions first");
   assert.equal(boardState(s, null, false).word, "Waiting on you: decision", "the Agents board's state word is unchanged");
   // Questions alone: no lead mark at all, where rowNeedsYou has one.
   const q = row({ align: align(2), alignOpen: { questions: 2, alignments: 1 } });
   assert.notEqual(rowNeedsYou(q, open), null);
   assert.equal(rowLeadNeedsYou(q, open), null);
-  assert.equal(rowLead(q, { ...open, working: 0 }), null);
+  assert.equal(rowLead(q, open), null);
   // The same guards as rowNeedsYou: never on the open row, never while this tab runs a turn there.
   assert.equal(rowLeadNeedsYou(s, { selected: s.path, busy: false }), null);
   assert.equal(rowLeadNeedsYou(s, { selected: null, busy: true }), null);
@@ -277,26 +279,38 @@ test("the sidebar row's lead needs-you kind skips open questions (the sigil coun
   assert.equal(rowLeadNeedsYou(row(), { ...open, stalled: true })?.kind, "team-stalled");
 });
 
-test("a row's ONE lead mark: failed > TUI > replying > working > needs you > unread, each dropped in turn", () => {
+test("a row's ONE lead mark: failed > TUI > needs you > unread, each dropped in turn; replying and working are never one", () => {
   const live = { pid: 1, status: "idle" } as SessionSummary["live"];
   let s = row({ turnError: { message: "x" }, live, unread: true, signals: sig(["asks-you"]) });
-  const at = (x: SessionSummary, o: { busy?: boolean; working?: number; selected?: string | null } = {}) => rowLead(x, { selected: o.selected ?? null, busy: o.busy ?? false, working: o.working ?? 0 })?.kind ?? null;
-  assert.equal(at(s, { busy: true, working: 2 }), "error");
+  const at = (x: SessionSummary, o: { busy?: boolean; selected?: string | null } = {}) => rowLead(x, { selected: o.selected ?? null, busy: o.busy ?? false })?.kind ?? null;
+  assert.equal(at(s, { busy: true }), "error");
   s = { ...s, turnError: undefined };
-  assert.equal(at(s, { busy: true, working: 2 }), "tui");
+  assert.equal(at(s, { busy: true }), "tui");
   s = { ...s, live: null };
-  assert.equal(at(s, { busy: true, working: 2 }), "busy");
-  assert.equal(at(s, { working: 2 }), "working");
-  assert.deepEqual(rowLead(s, { selected: null, busy: false, working: 2 }), { kind: "working", n: 2 });
   assert.equal(at(s), "needs");
+  // While this tab runs a turn there, a needs-you kind never shows: the unread dot does, if anything.
+  assert.equal(at(s, { busy: true }), "unread");
   s = { ...s, signals: undefined };
   assert.equal(at(s), "unread");
   s = { ...s, unread: undefined };
   assert.equal(at(s), null);
+  assert.equal(at(s, { busy: true }), null, "replying alone: no lead mark (the left column shows it)");
   // The open row: what it is doing still shows; what you'd learn by looking (failed, needs you, unread) doesn't.
   const both = row({ turnError: {}, unread: true, signals: sig(["asks-you"]) });
   assert.equal(at(both, { selected: both.path }), null);
   assert.equal(at({ ...both, live }, { selected: both.path }), "tui");
-  assert.equal(at(both, { selected: both.path, working: 1 }), "working");
-  assert.equal(at(both, { selected: both.path, busy: true }), "busy");
+  assert.equal(at(both, { selected: both.path, busy: true }), null);
+});
+
+test("a row's left column: the dot while it replies, the number of subagents working, the dot over the number; one pulse", () => {
+  assert.equal(rowActivity(false, 0), null, "idle: nothing drawn");
+  assert.deepEqual(rowActivity(true, 0), { dot: true, count: null, pulse: "dot" });
+  assert.deepEqual(rowActivity(false, 3), { dot: false, count: "3", pulse: "count" }, "the number alone pulses");
+  assert.deepEqual(rowActivity(true, 2), { dot: true, count: "2", pulse: "dot" }, "both: only the dot pulses");
+  // The figure fits the column: two digits, then capped.
+  assert.equal(rowActivity(false, ROW_ACTIVITY_CAP)?.count, "99");
+  assert.equal(rowActivity(false, ROW_ACTIVITY_CAP + 1)?.count, "99+");
+  // Nothing that isn't a working subagent counts.
+  assert.equal(rowActivity(false, -1), null);
+  assert.equal(rowActivity(false, 0.5), null);
 });

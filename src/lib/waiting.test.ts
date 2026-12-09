@@ -24,6 +24,8 @@ import {
   ROW_ARC,
   ROW_CIRCUMFERENCE,
   rowCountSize,
+  SIGIL_PX,
+  sigilCountSize,
   rowGlyphLabel,
   rowDotXs,
   ROW_DOT_R,
@@ -256,6 +258,10 @@ describe("a session row's glyph", () => {
   });
   test("its number: 12.5px for one digit, 10.5 for two, 8 for 99+", () => {
     assert.deepEqual([1, 9, 10, 99, 100].map(rowCountSize), [9.2, 9.2, 7.56, 7.56, 6.05]);
+  });
+  test("the sidebar's sigil: drawn at SIGIL_PX, its number drawn at the 22px glyph's size", () => {
+    assert.ok(SIGIL_PX < 22, "smaller than the row glyph elsewhere");
+    for (const n of [1, 9, 10, 99, 100]) assert.ok(Math.abs((sigilCountSize(n) * SIGIL_PX) / 22 - rowCountSize(n)) < 0.01, `${n}`);
   });
   test("its words: the context clause, then the open questions; empty with neither", () => {
     const ctx = { tokens: 48_000, window: 200_000 };

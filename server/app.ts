@@ -1760,10 +1760,18 @@ export function buildApp(deps: AppDeps) {
     };
     // `wire=2`: rows with `facts` in place of `meta` (server/wire-rows.ts); else as they always were.
     const wire = wireOf({ get: (name: string) => c.req.query(name) });
-    // Wire 2: an assistant reply's row carries its measured timing (server/reply-facts.ts).
-    const replies = wire === 2 ? await replyTimingsOf(sessionIdOfPath(path)) : null;
-    if (c.req.query("view") === "light") {
-      const body = await transcriptLight(path, (branch) => resolveContext(contextOfBranch(branch)), wire, replies);
+    const light = c.req.query("view") === "light";
+    // Wire 2: an assistant reply's row carries its measured timing (server/reply-facts.ts). The row answers'
+    // only: a light row is a function of its row set (LightTranscript), so the session pane's answer never
+    // waits on the timing store.
+    const replies = wire === 2 && !light ? await replyTimingsOf(sessionIdOfPath(path)) : null;
+    if (light) {
+      // Only with a version of the row set the page holds (LightTranscript): the rows after its last one, or
+      // the whole branch when that set was built again since (a rewind, a fork, a new fact) or the id is gone.
+      const after = c.req.query("after");
+      const set = c.req.query("set");
+      const ask = after ? { after, ...(set ? { set } : {}) } : {};
+      const body = await transcriptLight(path, (branch) => resolveContext(contextOfBranch(branch)), wire, ask);
       return c.body(body, 200, { "Content-Type": "application/json; charset=UTF-8" });
     }
     if (asksForRows(q)) {

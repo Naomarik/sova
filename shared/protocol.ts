@@ -3329,9 +3329,13 @@ export interface OlderSummary {
  *   entry's row (or the explanation's report row) up to that row, for a jump; the range starts
  *   earlier when that row is a tool result (its call comes with it) or inside a baton wrap-up;
  * - `from=…` alone: from that row to the end (a view refreshing the rows it holds).
- * `view=light` instead: the whole branch as `{ items, context }`, each row without what only the
- * thread draws (a reply's text, a tool's output, image bytes, a report's body), for the session
- * pane: every row stays, in order, with its kind, time and counts.
+ * `view=light` instead: the whole branch as `{ items, context }` (LightTranscript), each row without what
+ * only the thread draws (a reply's text, a tool's output, image bytes, a report's body), for the session
+ * pane: every row stays, in order, with its kind, time and counts. A light row never carries a measured
+ * reply's timing (`facts.reply`): the pane draws none, and it is the one row fact that can arrive after the
+ * row it belongs to, which would leave the rows a page holds behind a fresh answer. With
+ * `after=<row id>&set=<the row set its copy came from>`, only the rows after that one — unless the row set
+ * was built again since or the id isn't on the branch, and then the whole branch, `whole` saying which.
  * `leaf=<entry id>` is the last entry the client's list renders: an id the file holds that is no
  * longer on the active branch (a rewind) answers 409 `{ code: "moved" }`, as does a `before` row
  * that isn't in the list; the client then starts again from a fresh tail. A `from`/`explain`
@@ -3347,6 +3351,26 @@ export interface TranscriptRows {
   /** `tail=1` and `from` alone (the answers that reach the end): the context fill, as the
       whole-branch response carries it. */
   context?: ContextInfo | null;
+}
+
+/**
+ * GET /api/transcript?view=light[&after=<row id>&set=<row set's version>] — the light view of a session's
+ * active branch (`TranscriptRows`' comment), for the session pane: every row in order, without what only
+ * the thread draws. With `after`, only the rows after that one (`whole: false`), when `set` names the row
+ * set the page's copy came from: then the rows it holds still read as they did. The whole branch comes
+ * back (`whole: true`) when that row set was built again since (a rewind, a fork, a fact that makes
+ * earlier rows read differently) or the id isn't on the branch. An older page sends neither and gets the
+ * whole branch, as it always did, with a `set` it may carry back.
+ */
+export interface LightTranscript {
+  items: TranscriptItem[];
+  context: ContextInfo | null;
+  /** The row set these rows were built from: an opaque version of it, which an `after=` ask carries back.
+      Absent from an older host, whose answer is always the whole branch. */
+  set?: string;
+  /** Whether `items` is the whole branch (`true`) or only the rows after the ask's row (`false`). Absent
+      from an older host: its answer is the whole branch. */
+  whole?: boolean;
 }
 
 export interface HistoryMessage {

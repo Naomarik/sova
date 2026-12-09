@@ -502,3 +502,23 @@ describe("regenerate, seen by two tabs on one chat", () => {
     assert.ok(!types(mine).includes("hello"), "and no client was told the branch moved");
   });
 });
+
+describe("a send whose id comes again while the chat is still taking it", () => {
+  test("its one answer goes to the asker that came last (a pane linked anew), and it is taken once", async () => {
+    // The first asker stands for a pane whose link dropped: its answer would reach nobody, so the pane that sent the
+    // same id again must hear it, or its Sending… row would never settle (§chat.transcript/instant-open). A typed
+    // `/mode normal` is taken only once its switch has run, so the repeat lands while it is still being taken.
+    const { chat, me, them, mine, theirs } = await twoClients();
+    mine.length = 0;
+    theirs.length = 0;
+    const answers = (log: ChatServerMessage[]) => log.filter((m) => (m.type === "send_ack" || m.type === "error") && (m as { clientId?: string }).clientId === "m1");
+    chat.handle(me, { type: "prompt", text: "/mode normal", clientId: "m1" });
+    chat.handle(them, { type: "prompt", text: "/mode normal", clientId: "m1" });
+    await until(() => answers(theirs).length > 0);
+    assert.equal(answers(theirs).length, 1, `one answer to the last asker: ${JSON.stringify(answers(theirs))}`);
+    assert.equal(answers(mine).length, 0, "none to the first");
+    // Taken once: the id sent a third time is acknowledged at once, never switched or run again.
+    chat.handle(them, { type: "prompt", text: "/mode normal", clientId: "m1" });
+    assert.equal(answers(theirs).length, answers(theirs)[0]!.type === "send_ack" ? 2 : 1);
+  });
+});

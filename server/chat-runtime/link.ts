@@ -227,6 +227,9 @@ export interface ServeLinkOptions extends LinkOptions {
   onControl(link: Link, control: ControlFrame): void;
   /** How long a connection may take to send `control` before it is closed. */
   controlWithinMs?: number;
+  /** Whether a new connection is served now; false closes it before its hello, as a chat no server can reach. Test
+      only: the chat-runtime trial's unreachable chat (host.ts SOVA_CHAT_TEST_CUT_LINK_AT). Absent: always. */
+  accepting?(): boolean;
 }
 
 export interface LinkServer {
@@ -249,6 +252,10 @@ export async function serveLink(sockPath: string, opts: ServeLinkOptions): Promi
   let epoch = 0;
   const log = opts.log ?? ((l: string) => console.error(`[chat-link] ${l}`));
   const server: Server = createServer((socket) => {
+    if (opts.accepting && !opts.accepting()) {
+      socket.destroy();
+      return;
+    }
     const link = new Link(socket, opts);
     link.send({ t: "hello", proto: CHAT_WIRE_PROTO, minProto: CHAT_WIRE_MIN_PROTO, epoch, ...opts.hello() });
     const timer = setTimeout(() => link.close({ reason: "closed" }), opts.controlWithinMs ?? 10_000);

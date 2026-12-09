@@ -69,6 +69,18 @@ export function unsentRefusal(
   return { type: "error", code: "refused", message: "The chat was restarting; your message wasn't sent.", ...(msg.clientId ? { clientId: msg.clientId } : {}) };
 }
 
+/** What a pane hears for a prompt or steer the chat may already have: written to its process, whose link then
+    dropped and stayed down past the wait (or the process was replaced), with no answer for it
+    (§chat.transcript/instant-open). The text goes back to the composer, saying it may have arrived. */
+export const MAYBE_SENT_TEXT = "The chat couldn't be reached, so your message is back in the composer. It may have arrived already: check the thread before sending it again.";
+
+/** The refusal of a prompt or steer the chat may already have taken (MAYBE_SENT_TEXT), `maybeSent` set; null for
+    any other message (a command from shell mode is never written again, so it is never one of these). */
+export function maybeSentRefusal(msg: ChatClientMessage): { type: "error"; code: "refused"; message: string; clientId?: string; maybeSent: true } | null {
+  if (msg.type !== "prompt" && msg.type !== "steer") return null;
+  return { type: "error", code: "refused", message: MAYBE_SENT_TEXT, maybeSent: true, ...(msg.clientId ? { clientId: msg.clientId } : {}) };
+}
+
 /** The loadouts a chat may be opened with besides an ordinary one. */
 export type ChatSpecialKind = "overseer" | "baton" | "project-overseer" | "project-assistant";
 

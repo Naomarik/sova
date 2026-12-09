@@ -95,6 +95,7 @@ function exitNow(cause: ExitCause, link: Link | null): void {
 
 const server = await serveLink(sock, {
   hello: () => host?.hello() ?? { build, pid: process.pid, startedAt, unit, sessionId, path, state, seq: 0 },
+  accepting: () => host?.accepting() ?? true,
   onControl(link, control) {
     if (host) return host.onControl(link, control);
     early = { link, control };

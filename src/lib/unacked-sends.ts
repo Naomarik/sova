@@ -1,5 +1,36 @@
 import type { Unsent } from "./hand-back";
 
+/** A thread row as the hello keep-rule reads it (a LiveEntry: lib/live). */
+export interface HelloRow {
+  kind: string;
+  id?: string;
+  text?: string;
+  state?: string;
+  started?: boolean;
+}
+
+/**
+ * The Sending… rows a chat's `hello` keeps (its hello resets the live rows). One stays when it is a user row the
+ * chat hasn't started or delivered and either
+ * - it was written on this connection before its hello (held while the chat started, given to the chat after the
+ *   hello, so its acknowledgement can come first: kept acknowledged or not), or
+ * - it is still unacknowledged on this connection: the server sends it again after the chat's link dropped
+ *   (§chat.transcript/instant-open), and the row reads Sending… until the chat answers.
+ * One the hello already lists, by its words, is that row now and doesn't stay (each listed message accounts for one
+ * row, so two sends of the same words are two rows). Oldest first, as on screen.
+ */
+export function keptAtHello<R extends HelloRow>(rows: readonly R[], o: { listed: readonly string[]; beforeHello: ReadonlySet<string>; unacked: ReadonlyMap<string, unknown> }): R[] {
+  const listed = [...o.listed];
+  return rows.filter((e) => {
+    if (e.kind !== "user" || e.started || e.state === "delivered" || !e.id) return false;
+    if (!o.beforeHello.has(e.id) && !o.unacked.has(e.id)) return false;
+    const i = listed.indexOf(e.text ?? "");
+    if (i === -1) return true;
+    listed.splice(i, 1);
+    return false;
+  });
+}
+
 /**
  * The sends a pane made that the server has not acknowledged yet: prompts, steers and commands, by
  * client id. A chat that reloads or stops tells the pane to reconnect (`error` code reloaded), and

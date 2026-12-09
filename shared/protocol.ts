@@ -3065,6 +3065,13 @@ export type ChatCodeState = "current" | "older" | "reloading" | "failed";
     older bundle, which doesn't know `closed`, stays down too instead of reopening the chat. */
 export const CHAT_CLOSED_CLOSE_CODE = 4422;
 
+/**
+ * The close code of a chat socket whose start failed only for being slow (§app.chat-processes, §chat.transcript/states):
+ * the person's next send, or Reconnect, tries again — the socket never does, so one 60 s attempt is the budget and a
+ * tab does not bank a second. src/lib/socket.ts PERMANENT_CLOSE lists it, like 4422.
+ */
+export const CHAT_SLOW_START_CLOSE_CODE = 4423;
+
 export type ChatServerMessage =
   /** First message after connect: current transcript + live state + context fill.
       thinking = the session's active thinking level (one of off…max), clamped to its model. */

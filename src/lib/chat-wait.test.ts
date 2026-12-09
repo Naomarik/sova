@@ -32,7 +32,7 @@ test("a slow start says why in both the note and the composer's quiet reason, an
   assert.equal(slowStartReason(CONNECTING, { slow: true, ready: false }), STARTING_SLOW, "the note and the composer's reason swap together");
   assert.equal(slowStartReason(CONNECTING, { slow: false, ready: false }), CONNECTING);
   assert.equal(slowStartReason(CONNECTING, { slow: true, ready: true }), CONNECTING, "a hello lands: the slow start is over");
-  assert.equal(slowStartReason({ icon: "attention", text: "This page can't send to that host." }, { slow: true, ready: false }).text, "This page can't send to that host.", "a spoken reason is never covered");
+  assert.equal(slowStartReason({ icon: "attention", text: "This page can't send to that host." }, { slow: true, ready: false })?.text, "This page can't send to that host.", "a spoken reason is never covered");
   assert.equal(slowStartReason(null, { slow: true, ready: false }), null, "nothing to say once the chat is ready or asleep");
 });
 

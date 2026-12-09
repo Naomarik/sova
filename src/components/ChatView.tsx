@@ -51,7 +51,7 @@ import { ApiError, createSession, fetchPlaybooks, playbookRunsApi, approveSchedu
 import { adversarialReview, NO_REVIEWER, reviewRequestMessage } from "../lib/align-review";
 import type { MemoryStatus, OverseerAutonomy, ScheduleInfo, V1EventFrame, V2EventFrame } from "../../shared/protocol";
 import { memoryRowWords, memoryTurnWords } from "../lib/memory-ui";
-import { LOGIN_UNCHANGED } from "../../shared/protocol";
+import { CHAT_SLOW_START_CLOSE_CODE, LOGIN_UNCHANGED } from "../../shared/protocol";
 import { contextStateFor, windowOf } from "../lib/context";
 import {
   addPendingPrompt,
@@ -998,6 +998,13 @@ export function ChatView(props: {
     onClose(code) {
       // A new connection is a new start (§chat.transcript/instant-open): the slow line's reason was this one's.
       setStartSlow(false);
+      // A start that failed only for being slow (§app.chat-processes): the socket never starts it again. The chat
+      // reads asleep, as one closed for being quiet does, so the person's next send (or a model switch) is the retry
+      // that wakes it; the StartError banner keeps its reason until then.
+      if (code === CHAT_SLOW_START_CLOSE_CODE) {
+        setWait(waitOnSleep(untrack(wait)));
+        return;
+      }
       const conn = closeHandsBack(untrack(wait), code);
       if (conn !== null) handBackTooBig(conn);
     },

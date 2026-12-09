@@ -179,6 +179,30 @@ test("an older bundle, which doesn't know `closed`: the chat's quiet close comes
   s.dispose();
 });
 
+test("a start that failed only for being slow: the socket never starts it again, while 4500 still reconnects", async () => {
+  const { CHAT_SLOW_START_CLOSE_CODE } = await import("../../shared/protocol");
+  made.length = 0;
+  const slow = solid.createRoot((dispose) => ({ socket: createReconnectingSocket("ws://h/s", { onMessage() {} }), dispose }));
+  const first = made[0]!.sock;
+  first.readyState = 1;
+  first.onopen?.();
+  first.onclose?.({ code: CHAT_SLOW_START_CLOSE_CODE });
+  await new Promise((r) => setTimeout(r, 1_200)); // past the first retry's 1 s
+  assert.equal(made.length, 1, "no second 60 s start on its own");
+  assert.equal(slow.socket.status(), "closed", "the person's next send, or Reconnect, tries again");
+  slow.dispose();
+  // The control: an internal close is the retry it always was.
+  made.length = 0;
+  const transient = solid.createRoot((dispose) => ({ socket: createReconnectingSocket("ws://h/t", { onMessage() {} }), dispose }));
+  const a = made[0]!.sock;
+  a.readyState = 1;
+  a.onopen?.();
+  a.onclose?.({ code: 4500 });
+  await new Promise((r) => setTimeout(r, 1_200));
+  assert.equal(made.length, 2, "4500 is transient: the socket dials again");
+  transient.dispose();
+});
+
 // ---- Coming back to the page --------------------------------------------------------------------
 
 const BACKOFF = [1000, 2000, 5000, 5000, 5000];

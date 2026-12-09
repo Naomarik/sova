@@ -760,7 +760,7 @@ describe("a Mac's keychain-only login (§app.claude-logins/macos-keychain)", () 
     const items = new Map<string, string>();
     const queries: string[][] = [];
     const item = { mdat: "20261004130350Z" };
-    const fail = { read: [] as KeychainExecError[], delete: 0 };
+    const fail = { read: [] as KeychainExecError[], delete: 0, rewriteAfterRead: false };
     /** Per delete: whether the keeper already had the login's file then. */
     const deletes: Array<{ service: string; keeperHad: boolean }> = [];
     const execSync = (_file: string, args: string[]) => {
@@ -778,6 +778,7 @@ describe("a Mac's keychain-only login (§app.claude-logins/macos-keychain)", () 
         const f = fail.read.shift();
         if (f) throw f;
         if (!items.has(service)) throw new KeychainExecError(44);
+        if (fail.rewriteAfterRead) item.mdat = "20261004150000Z"; // Claude Code refreshed it just after
         return `${items.get(service)}\n`;
       }
       if (args[0] === "delete-generic-password") {
@@ -919,6 +920,21 @@ describe("a Mac's keychain-only login (§app.claude-logins/macos-keychain)", () 
     await m.agent.tick();
     assert.ok(!items.has(service(L3)), "gone at the third try");
     assert.deepEqual(readJournal(m.stateDir).ops, {});
+  });
+
+  test("its item was rewritten between the read and the delete (a refresh): the move stands, the item is kept, never the only live copy destroyed", async () => {
+    const { w, k, m, items, service, fail, deletes, expectMove } = await macWorld();
+    expectMove(L3);
+    fail.rewriteAfterRead = true;
+    k.agent.askReturn(L3);
+    await w.syncAll();
+    await m.agent.tick();
+    assert.equal(holder(k, L3)!.device, "k");
+    assert.ok(items.has(service(L3)), "not deleted");
+    assert.deepEqual(deletes, []);
+    assert.deepEqual(readJournal(m.stateDir).ops, {}, "the move is done");
+    assert.equal(readAccounts(m.agentDir).value.logins.some((l) => l.id === L3), false, "never used on the Mac again");
+    assert.ok(w.logs.some((l) => l.includes("rewritten after it was sent")));
   });
 
   test("a Mac that is the keeper keeps one pinned elsewhere free and lends it only to that device, from its item", async () => {

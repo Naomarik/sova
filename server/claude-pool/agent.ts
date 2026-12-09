@@ -1152,7 +1152,13 @@ export class PoolAgent {
     const sent = this.itemSentAt.get(id);
     if (sent !== undefined) {
       const now = keychainItemMtime(configDir, { ...this.o.keychain, fresh: true });
-      if (now !== undefined && now !== sent) this.log(`${id}: its keychain item was rewritten after it was sent; the copy that moved may need signing in again`);
+      if (now !== undefined && now !== sent) {
+        // Rewritten since it was read (a refresh here): the copy that moved may hold a spent token,
+        // so this one is never deleted (never the only live copy); the move itself stands.
+        this.itemSentAt.delete(id);
+        this.log(`${id}: its keychain item was rewritten after it was sent; kept on this Mac, the copy that moved may need signing in again`);
+        return true;
+      }
     }
     const gone = await deleteKeychainItem(configDir, this.o.keychain);
     if (!gone) {

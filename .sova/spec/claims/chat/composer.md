@@ -316,6 +316,8 @@ Stop is on screen and usable: during a reply and during a compaction. Stop's hov
   counting as `Enter`, §app.overseer/quick-actions), an alignment card's Go With Recommendations
   and Review Plan / Review Implementation, a send from the Overseer's Ideas panel, Send Playbook
   and Regenerate.
+- An alignment card's Begin (§chat.alignment/card) sends on your behalf too, and follows the
+  same rule.
 - Rewind and a tour's Ask About This Step still put focus in the textarea: they leave text there
   to edit and send nothing.
 - The mic never moves focus: its press keeps the textarea's focus and selection, and dictated text

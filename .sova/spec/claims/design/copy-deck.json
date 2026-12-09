@@ -198,7 +198,9 @@
       "shared/wake.ts",
       "src/lib/wake-card.test.ts",
       "src/components/SessionSetup.tsx",
-      "src/lib/session-setup.ts"
+      "src/lib/session-setup.ts",
+      "src/components/AlignDocCard.tsx",
+      "src/lib/align-picks.ts"
     ]
   },
   "§design.copy-deck/markdown-and-code": {

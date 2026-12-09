@@ -165,7 +165,7 @@ in this document is sent or shown, except the tab's own figures.
   of counted seconds since the last message or action into Before An Action, and is neither labelled nor
   sent to the classifier. Those presses are a quick action (§app.overseer/quick-actions), a playbook step
   (§chat/playbooks), a review button (§chat.alignment-review/card), a pick on an alignment or transcript
-  card, a button on an offer (§chat.offers/buttons) and a regenerate, the same words sent again from the same place
+  card (an alignment card's Go With Recommendations and Begin among them), a button on an offer (§chat.offers/buttons) and a regenerate, the same words sent again from the same place
   (§chat.transcript/message-actions). A slash command that leaves itself in the chat
   (§chat/slash-commands) and a message of images with no words count the same. So does Land
   (§app.merge-queue/approve), though it puts no message in the chat, once per press at the press's

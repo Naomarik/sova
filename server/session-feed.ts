@@ -4,6 +4,7 @@ import { archivedGlance, inOpenScope, rowEntry, rowsDigest } from "../src/lib/su
 import { attentionChanged } from "./attention-memo";
 import { feedConnected, feedHeard, listGeneration, listInputsMoved } from "./list-generation";
 import { idlePeriod, noteTimerWork } from "./idle-readout";
+import { opTrack } from "./stall-recorder";
 
 /**
  * The session feed: WS /ws/watch?feed=sessions (shared/protocol.ts SessionFeedMessage). The server
@@ -171,12 +172,17 @@ export interface SnapshotOptions {
       share that turn's one read; asks of different keys never do (a repeat read is never answered by a rebuild of
       every row). None: the same as every other keyless ask. */
   key?: string;
+  /** When the request arrived, stamped before the call (the route's stamp): the turn's read is made with the latest
+      arrival among the asks waiting for it, so it started after each of them asked. Default: now. */
+  arrived?: number;
 }
 
 /** A read waiting for the feed's next chain turn, which answers it from the turn's one read for its key. */
 interface PendingRead {
   key: string;
-  read: () => Promise<unknown>;
+  /** When its request arrived (or the call, without one): the turn reads with the latest of these. */
+  arrived: number;
+  read: (arrived: number) => Promise<unknown>;
   signal?: AbortSignal;
   answer(body: unknown, version: { epoch: string; version: number }): void;
   drop(): void;
@@ -325,7 +331,7 @@ export class SessionFeed {
     this.run(async () => {
       try {
         // After a start, a join takes the saved copy's list as it stands (one shared check follows), never a build of its own.
-        if (!(await this.seedFromSaved())) await this.diff(true);
+        if (!(await this.seedFromSaved())) await opTrack("feed diff", () => this.diff(true));
       } finally {
         this.joining--;
         this.held.delete(held);
@@ -366,7 +372,7 @@ export class SessionFeed {
     const gap = this.lastStart + (this.opts.minGapMs ?? 1000) - Date.now();
     this.pending = setTimeout(() => {
       this.pending = null;
-      this.run(() => this.diff());
+      this.run(() => opTrack("feed diff", () => this.diff()));
     }, Math.max(delayMs, gap, 0));
     this.pending.unref?.();
   }
@@ -407,21 +413,23 @@ export class SessionFeed {
    * Every read waiting when a turn starts is answered by ONE read of that turn, whatever asked
    * (§app.session-list/list-builds): a window's first read, a return to the page, another tab and a
    * page's resend arriving behind a slow one cost one build, never one build each. The read is the
-   * latest ask's, whose basis (its arrival) is the freshest, so the one answer started after every
-   * ask waiting for it arrived. An ask that arrives while that read runs is the next turn's.
+   * ask with the LATEST arrival, made with that arrival as its basis, so the one answer started after
+   * every ask waiting for it asked (the latest PUSHED is not that: a saved read waits a turn of its
+   * own before it asks). An ask that arrives while that read runs is the next turn's.
    *
    * A request the page has given up on (`signal` aborted) is dropped at its turn, never read for:
    * the page sent again instead (§app.session-list/list-reads, LIST_STALL_MS). Its promise resolves
    * null; every other ask of its turn still gets the turn's answer.
    */
-  snapshot<T>(read: () => Promise<T>): Promise<Snapshot<T>>;
-  snapshot<T>(read: () => Promise<T>, opts: SnapshotOptions): Promise<Snapshot<T> | null>;
-  snapshot<T>(read: () => Promise<T>, opts: SnapshotOptions = {}): Promise<Snapshot<T> | null> {
+  snapshot<T>(read: (arrived: number) => Promise<T>): Promise<Snapshot<T>>;
+  snapshot<T>(read: (arrived: number) => Promise<T>, opts: SnapshotOptions): Promise<Snapshot<T> | null>;
+  snapshot<T>(read: (arrived: number) => Promise<T>, opts: SnapshotOptions = {}): Promise<Snapshot<T> | null> {
     // A read that didn't ask for saved rows waits for the check of a seeded base, and is at its version or later.
     if (this.seeded && this.checking) return this.checking.then(() => this.snapshot(read, opts));
     return new Promise<Snapshot<T> | null>((resolve, reject) => {
       this.reads.push({
         key: opts.key ?? "",
+        arrived: opts.arrived ?? Date.now(),
         read,
         signal: opts.signal,
         answer: (body, version) => resolve({ body: body as T, ...version }),
@@ -430,13 +438,16 @@ export class SessionFeed {
       });
       if (this.readsScheduled) return;
       this.readsScheduled = true;
-      this.run(() => this.readsTurn());
+      this.run(async () => {
+        await opTrack("feed reads", () => this.readsTurn(), (n) => n);
+      });
     });
   }
 
-  /** One chain turn's reads, by key: the asks waiting when it started, one read each, and the version read before
-      them. Asks that arrive while these read are the next turn's, never part of a read that began before they did. */
-  private async readsTurn(): Promise<void> {
+  /** One chain turn's reads, by key: the asks waiting when it started, one read each, made with the latest arrival
+      among its live asks, and the version read before them. Asks that arrive while these read are the next turn's,
+      never part of a read that began before they did. Returns how many reads it ran. */
+  private async readsTurn(): Promise<number> {
     const reads = this.reads;
     this.reads = [];
     this.readsScheduled = false;
@@ -447,6 +458,7 @@ export class SessionFeed {
       if (group) group.push(r);
       else groups.set(r.key, [r]);
     }
+    let ran = 0;
     for (const group of groups.values()) {
       const live: PendingRead[] = [];
       for (const r of group) {
@@ -454,13 +466,18 @@ export class SessionFeed {
         else live.push(r);
       }
       if (!live.length) continue;
+      // The latest arrival (the later pushed on a tie): the one answer is no older than what any of them asked for.
+      let basis = live[0];
+      for (const r of live) if (r.arrived >= basis.arrived) basis = r;
       try {
-        const body = await live[live.length - 1].read();
+        const body = await basis.read(basis.arrived);
         for (const r of live) r.answer(body, version);
+        ran++;
       } catch (err) {
         for (const r of live) r.fail(err);
       }
     }
+    return ran;
   }
 
   /**

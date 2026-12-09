@@ -407,8 +407,9 @@ export function buildApp(deps: AppDeps) {
     const again = c.req.query("again") === "1";
     const feed = sessionFeed();
     // Read inside the feed's turn (snapshot): no comparison runs beside it, so a clean list is the one its version names.
-    // Reads waiting together are one read: `key` keeps a first read and a repeat read from sharing one build.
-    const read = (): Promise<SessionSummary[]> => (again ? (feed?.cleanList() ?? listSessions()) : listSessionsAfresh(arrived));
+    // Reads waiting together are one read: `key` keeps a first read and a repeat read from sharing one build, and the
+    // read is made with the latest `arrived` of those waiting, so it started after each of them asked.
+    const read = (at: number): Promise<SessionSummary[]> => (again ? (feed?.cleanList() ?? listSessions()) : listSessionsAfresh(at));
     const answer = (list: SessionSummary[]) => {
       const rows = pairs ? withLabels(list, pairs) : list;
       if (!open) return c.json(rows);
@@ -427,8 +428,8 @@ export function buildApp(deps: AppDeps) {
         return answer(saved.body);
       }
     }
-    if (!feed) return answer(await read());
-    const snap = await feed.snapshot(read, { signal: c.req.raw.signal, key: again ? "again" : "fresh" });
+    if (!feed) return answer(await read(arrived));
+    const snap = await feed.snapshot(read, { signal: c.req.raw.signal, key: again ? "again" : "fresh", arrived });
     // Its turn came after the page had gone: no read ran, and the response has nowhere to go.
     if (!snap) return c.body(null, 204);
     c.header(LIST_VERSION_HEADER, `${snap.epoch}:${snap.version}`);

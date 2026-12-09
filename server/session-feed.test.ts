@@ -88,6 +88,24 @@ function held() {
 /** Enough turns for the chain to start the next one (no clock is measured). */
 const settle = () => new Promise((r) => setTimeout(r, 20));
 
+/** A feed whose first (join) diff is held on a gate, so every read asked now waits behind one turn. */
+function heldFeed() {
+  const gate = held();
+  const reads: string[] = [];
+  const feed = new SessionFeed({
+    list: async () => {
+      await gate.promise;
+      return [row("a")];
+    },
+    intervalMs: 60_000,
+    debounceMs: 0,
+    minGapMs: 0,
+  });
+  const off = feed.add(() => {});
+  const read = (name: string) => async (): Promise<string> => (reads.push(name), name);
+  return { gate, reads, feed, off, read };
+}
+
 describe("snapshot: reads waiting together are one read (GET /api/sessions behind a slow turn)", () => {
   test("N reads waiting when a turn starts share one read and one version; a request already given up is never read for", async () => {
     const gate = held();
@@ -140,6 +158,47 @@ describe("snapshot: reads waiting together are one read (GET /api/sessions behin
     const [f, a] = await Promise.all([fresh, again]);
     assert.deepEqual(reads.sort(), ["again", "fresh"], "each kind reads for itself");
     assert.deepEqual([f!.body, a!.body], ["fresh", "again"]);
+    feed.stop();
+  });
+
+  test("a turn whose every ask was given up drops them all and reads nothing", async () => {
+    const h = heldFeed();
+    const [a, b] = [new AbortController(), new AbortController()];
+    const asks = [h.feed.snapshot(h.read("a"), { key: "fresh", signal: a.signal }), h.feed.snapshot(h.read("b"), { key: "fresh", signal: b.signal })];
+    a.abort();
+    b.abort();
+    h.gate.resolve();
+    assert.deepEqual(await Promise.all(asks), [null, null]);
+    assert.deepEqual(h.reads, [], "no read for a turn nobody waits for");
+    h.off();
+    h.feed.stop();
+  });
+
+  test("an ask given up while waiting never runs its read: the live earlier ask's does", async () => {
+    const h = heldFeed();
+    const gone = new AbortController();
+    const one = h.feed.snapshot(h.read("one"), { key: "fresh" });
+    const two = h.feed.snapshot(h.read("two"), { key: "fresh", signal: gone.signal });
+    gone.abort();
+    h.gate.resolve();
+    const [first, second] = await Promise.all([one, two]);
+    assert.deepEqual(h.reads, ["one"], "the ask whose page is gone is never read for");
+    assert.equal(first!.body, "one");
+    assert.equal(second, null);
+    h.off();
+    h.feed.stop();
+  });
+
+  test("the shared read is the latest ARRIVAL's, not the latest pushed (a saved read asks its turn later)", async () => {
+    const reads: string[] = [];
+    const feed = new SessionFeed({ list: async () => [row("a")], intervalMs: 60_000, debounceMs: 0, minGapMs: 0 });
+    const read = (name: string) => async (at: number): Promise<number> => (reads.push(`${name}@${at}`), at);
+    // Pushed last, but its request arrived before the other's: the older ask must not decide the one read.
+    const newer = feed.snapshot(read("newer"), { key: "fresh", arrived: 2_000 });
+    const older = feed.snapshot(read("older"), { key: "fresh", arrived: 1_000 });
+    const [n, o] = await Promise.all([newer, older]);
+    assert.deepEqual(reads, ["newer@2000"], "the read was made for the latest arrival, with its basis");
+    assert.deepEqual([n!.body, o!.body], [2_000, 2_000], "one answer for both, no older than the latest ask");
     feed.stop();
   });
 });

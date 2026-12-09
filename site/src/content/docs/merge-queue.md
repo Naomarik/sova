@@ -48,7 +48,11 @@ Branches run one at a time, in the order you approved them, and each row shows i
 
 1. **Merged in a copy.** Sova merges the branch onto the newest main branch in a separate copy
    beside the project, never in your folders. The branch's spec drafts become official there, so
-   the docs that land are the ones that were tested.
+   the docs that land are the ones that were tested. A project may name the files it regenerates
+   and the command that rebuilds them: when every conflict is in those files, the queue takes the
+   main branch's side, runs the command, and goes on, with a **Regenerate conflicted files** step
+   and its log on the run. A conflict in any other file, or a command that fails, goes to the merge
+   thread as any conflict does.
 2. **Checked.** The project's checks run on that merge: the ones it always runs, the ones the
    change's files call for (the project's folder rules, read from the branch, so a rule it adds
    counts on its own landing), and any the merge thread adds for this branch. A project may also
@@ -96,8 +100,14 @@ The chat answers each request in one of three ways:
   the fix changes only what was asked, and the branch goes back in line by itself, with the fix
   carried by your Land. A fix of the drafts alone needs no commit.
 - **Needs you**: something only you can decide. It becomes a decision (below).
-- **Can't**, with why. The merge thread may try one other approach; if that fails too, it comes to
-  you as "can't be settled without you".
+- **Can't**, with why. The merge thread may try one other approach, or, when the chat says nothing
+  on the branch needs fixing (a flaky test, a failure the main branch has too) and the thread
+  agrees, put the branch back in line as it is. If that fails too, it comes to you as "can't be
+  settled without you". There, and while a Can't waits for the merge thread, **Check Again** puts
+  the branch back in line at the front, as it is, to run every check from the start.
+
+A conflict comes back as one request: merge the main branch in and bring the spec drafts up to
+date with it, so one Fixed answer covers both.
 
 The card shows where it stands, in place: "Back with the chat · try 2 of 3 · Unit tests failed",
 the chat's answer ("Fixed: commit a1b2c3d"), "Waiting for the merge thread" while a fix waits to be
@@ -149,7 +159,9 @@ session. The queue's requests never count as "land it".
 The project page's **Merge Queue** tab shows the main branch at its commit and whether `origin` has
 it, the queue's state with **Queue Overview**, **Pause Queue** and **Queue Settings**, what is being checked now (the
 check, a meter and how long it takes), and **Waiting**, the line of waiting branches, which opens and
-closes. Under them a strip of tabs sorts the rest: **Ready to land**, **Needs you**, **With its
+closes. Under the summary line, **the week** counts the last 7 days: branches landed, how many needed more
+than one Land and why, the time from Land to landed, and the hours cards waited on you; each number
+opens to its branches and what happened to each. Under them a strip of tabs sorts the rest: **Ready to land**, **Needs you**, **With its
 chat**, **Waiting on GitHub** or **GitLab** (for a project that lands there), **Held**, **Landed**,
 with the queue's health on top (the usual time to land, the pass rate, the slowest checks, the
 flaky tests), each landing's notes, **Show Older** and a search by branch across the whole history,
@@ -217,7 +229,10 @@ reaches the main branch, its new checks get a [dry run](/docs/dry-runs/) on its 
 because the queue checks a branch with the main branch's checks, not its own. A project the queue
 doesn't serve yet offers **Run Dry Run** in Merge Branch's place until one passes. Once the checks
 are on the main branch, the project's branches land through the queue. **Change Setup** opens the
-same chat later.
+same chat later. On a project already set up, a new Setup chat does nothing until you write: it
+shows the current setup, one line of landing health for the last 30 days, and choices such as
+**Review How Landing Is Going**, which asks it for a landing review of what slowed branches down
+and what the setup could fix.
 
 ## Turn it off
 

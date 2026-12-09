@@ -405,3 +405,27 @@ test("a look at the folder's names made while its stamp is young is made again b
   rmSync(join(liveDir, name));
   await settle();
 });
+
+test("a record rewritten while the view ages, its event dropped, is read by the names check's call, not served stale", async () => {
+  const live = await import("./live");
+  const f = join(agentDir, "sessions", "aged.jsonl");
+  const name = "p32-aged.json";
+  const beat = (status: string) => {
+    writeFileSync(join(liveDir, `.${name}.tmp`), record(f, status));
+    renameSync(join(liveDir, `.${name}.tmp`), join(liveDir, name));
+  };
+  beat("idle");
+  await settle();
+  assert.equal(readLive().get(f)?.status, "idle");
+  live.dropLiveEventsForTest((n) => n === name);
+  try {
+    beat("busy");
+    await settle(); // its event never comes; the folder's stamp has moved
+    live.ageLiveViewForTest();
+    assert.equal(readLive().get(f)?.status, "busy", "the folder moved with nothing named: read, not vouched for by the names alone");
+  } finally {
+    live.dropLiveEventsForTest(null);
+  }
+  rmSync(join(liveDir, name));
+  await settle();
+});

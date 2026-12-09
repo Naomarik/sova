@@ -44,6 +44,7 @@ import { nonDraftConflicts, ownDrafts as sharedOwnDrafts } from "../../pi-config
 import { factsOf, runScan, SCAN_STEP_ID, SCAN_STEP_LABEL, scanDetail, scanResultOf } from "./names-step";
 import type { ScanResult } from "./publish-scan";
 import { branchRulesOf, ruleTriggers, rulesRefusal, withUnknown } from "./rules";
+import { filesWords, regenerable, regenerate, regeneratedWords, rehearse, REGENERATE_STEP_ID, REGENERATE_STEP_LABEL, takeTargetSide } from "./regenerate";
 
 export interface RunDeps extends ReviewDeps {
   /** The state root and home the copy must stay out of (tests move them). */
@@ -386,6 +387,8 @@ async function runOnce(input: RunInput, hooks: RunHooks, deps: RunDeps): Promise
     if (removed.length) ms.log(`old spec drafts the branch removes, removed with it: ${removed.join(", ")}\n`);
   }
   let mergeSha: string;
+  // The conflicted files the regenerate step rebuilds after setup and the install (§app.merge-queue/regenerate).
+  let regenFiles: string[] | null = null;
   if (input.resolution) {
     const r = await takeResolution(copy, base, input.resolution, ms.log, ident, signal, locks, removed);
     if ("conflict" in r) return (ms.end("failed", { detail: `conflicts in ${r.conflict.length} file(s)` }), out({ verdict: "conflict", why: `the resolution conflicts with ${target} in ${r.conflict.join(", ")}`, conflict: { files: r.conflict }, copy }));
@@ -424,7 +427,19 @@ async function runOnce(input: RunInput, hooks: RunHooks, deps: RunDeps): Promise
       const all = await conflictFiles(copy, base, stand);
       // A conflict in spec drafts alone is nobody's: the drafts stay the target's, and the merge goes on (drafts-out.ts).
       const files = nonDraftConflicts(all);
-      if (!all.length || files.length) {
+      // Every other conflicted file one the target's definition declares regenerated (§app.merge-queue/regenerate): the
+      // target's side is taken now and the files are rebuilt after setup and the install. Never a release's.
+      const regen = input.entry.release ? null : regenerable(def, files);
+      if (regen) {
+        ms.log(`every conflicted file is one ${target}'s definition regenerates (${filesWords(regen)}): ${target}'s side is taken now, and they are regenerated after setup and the install\n`);
+        const took = await takeTargetSide(copy, base, regen, ms.log, locks);
+        if (took) {
+          await gitProc(copy, ["merge", "--abort"], { log: ms.log });
+          return (ms.end("failed", { detail: took }), out({ verdict: "machine", why: took, copy }));
+        }
+        regenFiles = regen;
+      }
+      if (!regen && (!all.length || files.length)) {
         await gitProc(copy, ["merge", "--abort"], { log: ms.log });
         if (files.length) {
           ms.end("failed", { detail: `conflicts in ${files.length} file${files.length === 1 ? "" : "s"}: ${files.slice(0, 4).join(", ")}` });
@@ -440,7 +455,7 @@ async function runOnce(input: RunInput, hooks: RunHooks, deps: RunDeps): Promise
         const why = err instanceof Error ? err.message : String(err);
         return (ms.end("failed", { detail: why }), out({ verdict: "machine", why, copy }));
       }
-      ms.log("the conflict was in spec drafts alone: they stay as the target has them, and the branch's are left out\n");
+      if (!regen) ms.log("the conflict was in spec drafts alone: they stay as the target has them, and the branch's are left out\n");
     }
     // Here a merge that didn't commit is a stand-in's, or one whose conflict was in drafts alone and is settled.
     if (aside || m.code !== 0) {
@@ -563,6 +578,29 @@ async function runOnce(input: RunInput, hooks: RunHooks, deps: RunDeps): Promise
       return out({ verdict: "failed", blame: input.resolution ? "resolution" : "branch", why: `the offline install fails with your branch's dependency change (${instHits.join(", ")}); ${target} alone needs none. If a new package isn't in the store yet, install it once in the project (log: ${is.s.log})`, copy, mergeSha });
     }
     is.end("passed");
+  }
+
+  // 4b. regenerate: the conflicted generated files rebuilt by the project's command, kept only when nothing else changed
+  // (§app.merge-queue/regenerate). Anything else ends the run at the conflict, as a run without the step does.
+  if (regenFiles) {
+    const rs = steps.start(REGENERATE_STEP_ID, "regenerate", REGENERATE_STEP_LABEL, { why: `every conflicted file is a generated one: ${filesWords(regenFiles)}` });
+    const r = await regenerate({ def, scope, files: regenFiles, runDir: input.runDir, ident, log: rs.log, signal, locks, label: input.runId });
+    if (r.kind === "aborted" || signal.aborted) return (rs.end("failed", { detail: "aborted" }), voided("aborted"));
+    if (r.kind === "fell-back") {
+      rs.end("failed", { detail: r.why });
+      const files = regenFiles;
+      hookEvent(hooks, { kind: "note", by: "queue", note: "regenerate-fell-back", step: REGENERATE_STEP_ID, why: `Regenerating the conflicted files didn't settle the conflict (${r.why}): it goes the usual way (log: ${rs.s.log})` });
+      return out({ verdict: "conflict", why: `conflicts with ${target} in ${files.length} file${files.length === 1 ? "" : "s"}: ${files.slice(0, 4).join(", ")}${files.length > 4 ? ", …" : ""} (regenerating them didn't settle it: ${r.why}; log: ${rs.s.log})`, conflict: { files }, copy });
+    }
+    rs.end("passed", { detail: r.changed.length ? `regenerated ${filesWords(r.changed)}` : "the command changed nothing: the target's side stands" });
+    mergeSha = r.sha;
+    scope.tip = mergeSha;
+    const now2 = (await gitProc(copy, ["diff", "--name-only", `${base}...${mergeSha}`])).out.split("\n").filter(Boolean);
+    changed.splice(0, changed.length, ...now2);
+    writeFileSync(changedFile, `${changed.join("\n")}\n`);
+    notes.push({ kind: "regenerated", text: regeneratedWords(regenFiles), at: now() });
+    hookEvent(hooks, { kind: "note", by: "queue", note: "regenerated", step: REGENERATE_STEP_ID, why: regeneratedWords(regenFiles) });
+    hooks.merged?.(mergeSha);
   }
 
   // 5. docs
@@ -1068,6 +1106,34 @@ async function tryOnce(input: RunInput, hooks: RunHooks, deps: RunDeps): Promise
     }
     if (again) return out({ verdict: "failed", why: `setup (${again.failed.id}) fails on ${where} (log: ${again.step.log})`, copy });
     notes.push({ kind: "flaky", text: `setup (${failed.failed.id}) failed, then passed on a rerun`, at: now() });
+  }
+  // The regenerate step rehearsed where a landing runs it, after setup (§app.merge-queue/regenerate): on this up-to-date
+  // copy the command must succeed and change nothing.
+  if (def.merge?.regenerate) {
+    // As a landing runs it: after the install, so the command reads the dependencies the lockfile names.
+    const inst = def.merge.install;
+    if (inst) {
+      const is = steps.start("install", "install", "Install dependencies (offline)", { why: "before the regenerate step's rehearsal" });
+      const argv = inst.run.map((a) => render(a, templateVarsOf(def, scope)));
+      is.log(`$ ${argv.join(" ")}\n`);
+      const p = await runInLimit(argv, { cwd: copy, env: envOf(def, scope, { step: "install" }), timeoutMs: inst.timeout * 1000, graceMs: STOP_GRACE_MS, signal, log: is.log, label: input.runId });
+      if (p.aborted || signal.aborted) return (is.end("failed", { detail: "aborted" }), voided("aborted"));
+      if (p.timedOut || p.code !== 0) {
+        const why = p.timedOut ? `timed out after ${inst.timeout} s` : `exit ${p.code}: ${tail(p.out)}`;
+        is.end("failed", { detail: why });
+        return out({ verdict: "failed", why: `the offline install fails on ${where} (${why}; log: ${is.s.log})`, copy });
+      }
+      is.end("passed");
+    }
+    const rs = steps.start(REGENERATE_STEP_ID, "regenerate", REGENERATE_STEP_LABEL, { why: "rehearsed: on an up-to-date copy it must change nothing" });
+    const r = await rehearse({ def, scope, runDir: input.runDir, log: rs.log, signal, label: input.runId });
+    if ("aborted" in r || signal.aborted) return (rs.end("failed", { detail: "aborted" }), voided("aborted"));
+    if (!r.ok) {
+      rs.end("failed", { detail: r.why });
+      const line = input.trialOf ? `${r.why} at ${short(input.commit)}.` : `${r.why} on ${where}.`;
+      return out({ verdict: "failed", why: `${line} (log: ${rs.s.log})`, copy, ...(input.trialOf ? { trialFailure: { kind: "dry-run" as const, commit: input.commit, whose: "branch" as const, line, checks: [{ id: REGENERATE_STEP_ID, label: REGENERATE_STEP_LABEL, step: REGENERATE_STEP_ID, whose: "branch" as const }] } } : {}) });
+    }
+    rs.end("passed", { detail: "changes nothing on an up-to-date copy" });
   }
   // A dry run of a branch or commit (§app.project-setup/trial): the landing's own docs step, before any check, so the
   // checks judge the spec as it will be once the branch lands. The docs commit stays in the copy: nothing is kept.

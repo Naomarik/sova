@@ -45,11 +45,12 @@ export const ORDER = {
   rollback: ["steps", "none"],
   credential: ["name", "kind", "check"],
   requires: ["tests"],
-  merge: ["target", "push", "checks", "install", "land", "request", "reuse", "deleteBranches", "rules", "remote", "squash", "reviewFixes", "review", "scan"],
+  merge: ["target", "push", "checks", "install", "regenerate", "land", "request", "reuse", "deleteBranches", "rules", "remote", "squash", "reviewFixes", "review", "scan"],
   mergeCheck: ["id", "label", "run", "timeout", "rerun", "requires", "optional", "needsSelect", "perSelector", "cwd", "env", "report", "rerunTest", "leakScan"],
   mergeReport: ["junit", "tap"],
   mergeRule: ["paths", "check", "select", "why"],
   mergeInstall: ["run", "inputs", "timeout"],
+  mergeRegenerate: ["paths", "run", "timeout"],
   release: ["playbook", "tag", "scheme", "channels", "commit", "checks", "quietMin"],
   releaseCheck: ["id", "label", "run", "timeout", "rerun", "requires", "leakScan"],
 };
@@ -96,6 +97,7 @@ export function canonical(def) {
     d.merge = sortKeys(d.merge, ORDER.merge);
     if (Array.isArray(d.merge.checks)) d.merge.checks = d.merge.checks.map((c) => (isObj(c) ? sortKeys(c, ORDER.mergeCheck) : c));
     if (isObj(d.merge.install)) d.merge.install = sortKeys(d.merge.install, ORDER.mergeInstall);
+    if (isObj(d.merge.regenerate)) d.merge.regenerate = sortKeys(d.merge.regenerate, ORDER.mergeRegenerate);
   }
   if (isObj(d.release)) {
     d.release = sortKeys(d.release, ORDER.release);

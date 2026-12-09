@@ -399,6 +399,37 @@ test("merge: target, push, checks (a list or \"none\"), install and review, pars
   for (const k of ["target", "push", "checks", "install", "review"]) assert.ok(DEFINITION_KEYS.merge.includes(k as never));
 });
 
+test("merge.regenerate: globs of generated files and one command; a lockfile or the definition is never one", () => {
+  const services = { web: { cmd: ["x"], ports: { http: { base: 4000 } } } };
+  const m = (merge: unknown) => {
+    try {
+      parse({ version: 1, services, merge });
+      return null;
+    } catch (e) {
+      return (e as DefinitionError).path;
+    }
+  };
+  const install = { run: ["pnpm", "install", "--offline"], inputs: ["pnpm-lock.yaml"] };
+  assert.deepEqual(parse({ version: 1, services, merge: { install, regenerate: { paths: ["src/gen/**", "docs/*.md"], run: ["node", "gen.mjs", "${merge.target}"] } } }).merge?.regenerate, { paths: ["src/gen/**", "docs/*.md"], run: ["node", "gen.mjs", "${merge.target}"], timeout: 120 });
+  assert.equal(parse({ version: 1, services, merge: { regenerate: { paths: ["g/**"], run: ["x"], timeout: 1800 } } }).merge?.regenerate?.timeout, 1800);
+  // Each refusal, at its path. The lockfile and definition cases are the promise: a glob that would match one is refused.
+  const refused: [unknown, string][] = [
+    [{ regenerate: { run: ["x"] } }, "$.merge.regenerate.paths"],
+    [{ regenerate: { paths: [], run: ["x"] } }, "$.merge.regenerate.paths"],
+    [{ regenerate: { paths: Array.from({ length: 51 }, (_, i) => `g${i}/**`), run: ["x"] } }, "$.merge.regenerate.paths"],
+    [{ regenerate: { paths: ["../out/**"], run: ["x"] } }, "$.merge.regenerate.paths[0]"],
+    [{ regenerate: { paths: ["g/**"] } }, "$.merge.regenerate.run"],
+    [{ regenerate: { paths: ["g/**"], run: "node gen.mjs" } }, "$.merge.regenerate.run"],
+    [{ regenerate: { paths: ["g/**"], run: ["x", "${merge.nope}"] } }, "$.merge.regenerate.run[1]"],
+    [{ regenerate: { paths: ["g/**"], run: ["x"], timeout: 1801 } }, "$.merge.regenerate.timeout"],
+    [{ regenerate: { paths: ["g/**"], run: ["x"], when: "always" } }, "$.merge.regenerate.when"],
+    [{ install, regenerate: { paths: ["g/**", "*.yaml"], run: ["x"] } }, "$.merge.regenerate.paths[1]"],
+    [{ install, regenerate: { paths: ["**"], run: ["x"] } }, "$.merge.regenerate.paths[0]"],
+    [{ regenerate: { paths: ["**/*.json"], run: ["x"] } }, "$.merge.regenerate.paths[0]"],
+  ];
+  for (const [merge, path] of refused) assert.equal(m(merge), path, JSON.stringify(merge));
+});
+
 test("merge.land (how a branch lands) and merge.request (the request skill folder): optional, strict, outside the hash", async () => {
   const { defHashOf } = await import("../server/project-services/def-hash");
   const services = { web: { cmd: ["node", "web.js"], ports: { http: { base: 5100 } } } };

@@ -25,7 +25,7 @@ ports and env in declaration order.
 | `test` | `{run, requires?, timeout?, smoke}`, below |
 | `share` | `{endpoints, maxDays?, allow?}`, below: what a running copy may share as a preview link. Absent: never shared. Hashed |
 | `deploy` | `{targets}`, below: how the project ships. The Project deploy playbook writes it, never this one; keep it byte for byte as you found it. Outside this hash, under its own (`deployHash`) |
-| `merge` | `{target?, push?, checks?, install?, review?, land?, request?}`, below: how the merge queue lands branches. Outside this hash |
+| `merge` | `{target?, push?, checks?, install?, regenerate?, review?, land?, request?}`, below: how the merge queue lands branches. Outside this hash |
 | `release` | `{playbook, tag?, scheme?, channels?, commit?, checks?, quietMin?}`, below: how the project releases. The Release playbook maker writes it, never this one; keep it byte for byte as you found it. Absent: releases are not set up. Outside this hash |
 
 ## A step (`setup`, a service's `build`, `hooks.probe`)
@@ -106,6 +106,7 @@ How the merge queue lands a branch: it merges the approved commit onto the newes
 | `push` | `true` or `false`: push the target after each landing (default: when an `origin` remote exists) |
 | `checks` | `[{id, label?, run, timeout?, rerun?, requires?, optional?, needsSelect?, perSelector?, cwd?, env?, report?, rerunTest?, leakScan?}]` in order, 1 to 30, or `"none"` (the project has no automated tests: its landings say "No checks declared"). Absent: the `test` command, else the project isn't set up for the queue |
 | `install` | `{run, inputs, timeout?}`: run in the merge copy when a branch changes one of `inputs` (a lockfile): an offline install |
+| `regenerate` | `{paths, run, timeout?}`: the project's generated files (globs, at most 50, never an install input or `.sova/project.json`) and the one command that rebuilds them (timeout default 120 s, at most 1800). Read from the target's definition only. When every conflicted file (spec drafts aside) matches `paths`, the run takes the target's side, finishes the merge, runs setup and the install, then `run` with the conflicted paths (appended, and in `SOVA_REGENERATE_PATHS`), and keeps the result only on exit 0 with nothing changed outside `paths`; anything else goes the usual conflict way |
 | `review` | the review kit's folder (a relative path): a fresh read-only reviewer reads each branch with it while the checks run. Absent: no review step |
 | `land` | how a branch lands once its checks pass: `"local"` (the target fast-forwards to the tested commit, today's way), `"github-pr"` (a pull request on GitHub), `"gitlab-mr"` (a merge request on GitLab) or `"push-branch"` (the branch pushed, nothing more). Absent: `"local"`. A choice saved on this computer wins over it |
 | `request` | the request skill folder (a relative path): how a pull or merge request's title and description are written, with its own checks on that text. Absent: Sova's plain default |

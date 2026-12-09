@@ -408,6 +408,36 @@ const slugTitle = (sessionId: string, d: Record<string, unknown>): string => {
   return readSessionTitles()[sessionId] || given || prompt.split(/\s+/).slice(0, 8).join(" ") || str(d.title);
 };
 
+/** Starts whose worktree note is given another way (the Setup chat's hidden note carries the paragraph), by project and
+ *  title: each mark skips one note. */
+const noteGivenElsewhere = new Map<string, number>();
+const noteKey = (projectId: string, title: string) => `${projectId}\0${cleanSessionTitle(title)}`;
+
+/** The next promptless start of `projectId` titled `title` gets no visible worktree note: its caller gives the chat the
+ *  same paragraph out of view (§app.project-setup/context). Returns the undo, for a start that failed. */
+export function worktreeNoteElsewhere(projectId: string, title: string): () => void {
+  const k = noteKey(projectId, title);
+  noteGivenElsewhere.set(k, (noteGivenElsewhere.get(k) ?? 0) + 1);
+  let undone = false;
+  return () => {
+    if (undone) return;
+    undone = true;
+    const n = (noteGivenElsewhere.get(k) ?? 0) - 1;
+    if (n > 0) noteGivenElsewhere.set(k, n);
+    else noteGivenElsewhere.delete(k);
+  };
+}
+
+/** Takes one mark for this build: true when its note is given elsewhere. */
+function takeNoteElsewhere(projectId: string, title: string): boolean {
+  const k = noteKey(projectId, title);
+  const n = noteGivenElsewhere.get(k) ?? 0;
+  if (!n) return false;
+  if (n > 1) noteGivenElsewhere.set(k, n - 1);
+  else noteGivenElsewhere.delete(k);
+  return true;
+}
+
 /** A note goes in only between turns (a running turn refuses it): now, or when the session's running turn settles. */
 async function noteBetweenTurns(path: string, sessionId: string, text: string): Promise<void> {
   const chat = await acquireChatHandle(path);
@@ -484,8 +514,9 @@ export function registerBuildEffects(host: OrgHostApi, engine: string): void {
   // New Coding Session: nothing is sent (the operator writes the first message); the commit paragraph goes in first, as a note.
   // An adopted worktree's (worktree "later") may be adopted mid-turn, by the page's read: its note goes in once the turn ends.
   host.effects.register("worktree-note", async (e) => {
-    const { sessionId } = sessionOf(host, e);
+    const { d, projectId, sessionId } = sessionOf(host, e);
     if (seeded.has(sessionId)) return {};
+    if (str(d.title) && takeNoteElsewhere(projectId, str(d.title))) return {};
     await noteBetweenTurns(pathOrThrow(sessionId), sessionId, str(e.text));
     return {};
   });

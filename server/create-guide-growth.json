@@ -110,6 +110,7 @@
   "SOVA_RELAY_HANDOFF",
   "SOVA_RELEASE_QUIET_MS",
   "SOVA_RELEASE_STALL_POLL_MS",
+  "SOVA_REGENERATE_PATHS",
   "SOVA_REUSE_SAMPLE",
   "SOVA_REPLAY_DEBUG",
   "SOVA_REPO",
@@ -343,6 +344,7 @@
    "merge.squash": "landing",
    "merge.reviewFixes": "landing",
    "merge.scan": "landing",
+   "merge.regenerate": "landing",
    "mergeCheck.id": "landing",
    "mergeCheck.label": "landing",
    "mergeCheck.run": "landing",
@@ -365,7 +367,10 @@
    "mergeRule.why": "landing",
    "mergeInstall.run": "landing",
    "mergeInstall.inputs": "landing",
-   "mergeInstall.timeout": "landing"
+   "mergeInstall.timeout": "landing",
+   "mergeRegenerate.paths": "landing",
+   "mergeRegenerate.run": "landing",
+   "mergeRegenerate.timeout": "landing"
   },
   "setting": {
    "overseer.watch": "overseers",
@@ -564,6 +569,7 @@
    "project.verb.merge.restart": "scripts",
    "project.verb.merge.live": "scripts",
    "project.verb.merge.events": "scripts",
+   "project.verb.merge.history": "scripts",
    "project.verb.merge.test": "scripts",
    "project.verb.merge.names": "scripts",
    "project.setup.get": "scripts",
@@ -644,6 +650,7 @@
    "project.merge-queue.flaky.fix": "landing",
    "project.merge-queue.history": "landing",
    "project.merge-queue.health": "landing",
+   "project.merge-queue.history-summary": "landing",
    "project.merge-queue.scan.set": "landing",
    "project.merge-queue.scan.clear": "landing",
    "project.merge-queue.setup-map": "landing",

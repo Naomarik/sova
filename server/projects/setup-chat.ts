@@ -4,7 +4,9 @@ import type { MergeRun, MergeTrial } from "../../shared/merge-queue";
 import { CONTRACT_FILE } from "../../shared/project-contract";
 import type { RuntimeRunReview } from "../../shared/project-runtime";
 import type { PlaybookReviewFact } from "./playbook-review";
-import type { SetupChatView, SetupHistoryItem, SetupOpened, SetupProposal, SetupState, SetupStatus, SetupTrial, SetupTrialCheck } from "../../shared/setup-chat";
+import type { SetupChatView, SetupHistoryItem, SetupOpened, SetupOpening, SetupProposal, SetupState, SetupStatus, SetupTrial, SetupTrialCheck } from "../../shared/setup-chat";
+import { SETUP_FROM, SETUP_FROM_WORDS, SETUP_ID_LINE, SETUP_NOTE, setupStartLine, type SetupFrom } from "../../shared/setup-start";
+import { setSetupNoteSource } from "../merge-queue/card-note";
 import { isArchived } from "../archived-sessions";
 import { attentionChanged } from "../attention-memo";
 import { OrgError } from "../org-error";
@@ -12,7 +14,7 @@ import type { Envelope } from "../org-envelope";
 import { realGit } from "../project-services/engine";
 import { chatRecordStore, historyLine, type ChatRecord } from "./chat-record";
 import { SETUP_PLAYBOOK_ID } from "./onboard";
-import { playbookDirsIn } from "../../shared/playbooks";
+import { playbookDirsIn, playbookPointerText } from "../../shared/playbooks";
 import { PLAYBOOK_ENTRIES } from "../../shared/protocol";
 import { projectArchived, readProject } from "./spaces";
 import { fsWork } from "../idle-readout";
@@ -21,8 +23,11 @@ import { fsWork } from "../idle-readout";
  * The Setup chat (§app.project-setup/chat, /start): one standing chat per project, title "Setup · {folder}". It is a
  * verb playbook run of `project-setup` (proposes: pipeline): a coding session of kind onboard on its own worktree and
  * branch, whose proposal the tab reads from the branch (server/projects/runtime.ts) and the user lands. Set Up with a
- * Chat and Change Setup open the chat the project has; only when it has none open is a new one started, its first
- * message the playbook's turn plus the project, its current setup and its earlier setup chats (its memory).
+ * Chat and Change Setup open the chat the project has; only when it has none open is a new one started. Its instructions
+ * reach it out of view (§app.project-setup/context): a hidden note naming the playbook (read from its folder, never
+ * inlined) plus the project, its current setup and its earlier setup chats (its memory). On a part that isn't set up it
+ * starts at once with one short visible message; otherwise it opens quietly and waits for the user (§app.project-setup/start).
+ * When the manual changes, a standing chat is told out of view to read it again before its next turn.
  *
  * Start Fresh archives the open chat. While its run's proposal is still open, the new chat carries on in the same
  * worktree and branch (the proposal stays the old run's, so Land and Merge Branch still find it); once that run has
@@ -39,6 +44,10 @@ export interface SetupCurrent {
   run: string;
   branch?: string;
   worktree?: string;
+  /** The playbook folder its instructions name (recorded at its start; older chats: read from their first message). */
+  playbook?: string;
+  /** The manual's hash when the chat last read it (setupManualHash): a change tells it to read it again. */
+  playbookHash?: string;
 }
 
 const store = chatRecordStore<SetupCurrent, SetupHistoryItem>("setup-chats.json");
@@ -73,8 +82,10 @@ export const setupTitle = (root: string, name: string): string => `Setup · ${ba
 
 const obj = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 
-/** The facts the first message is made of. */
+/** The facts the hidden note is made of. */
 export interface SetupContextFacts {
+  /** The project's id: the opening view reads the project's setup by it. */
+  projectId?: string;
   name: string;
   root: string;
   target: string;
@@ -91,20 +102,52 @@ export interface SetupContextFacts {
   why?: string;
   /** Which part the user came from: the chat starts there. */
   from?: SetupFrom;
+  /** The chat's own worktree (a new run): where it commits. */
+  worktree?: { branch: string; target: string };
+  /** How the chat opens (startsAtOnce): with Sova's kickoff, or quietly, waiting for the user. */
+  opens?: "quiet" | "at-once";
 }
 
-export const SETUP_FROM = ["merge-queue", "releases", "deploy", "settings"] as const;
-export type SetupFrom = (typeof SETUP_FROM)[number];
-const FROM_WORDS: Record<SetupFrom, string> = {
-  "merge-queue": "the Merge Queue tab: start with how branches land (the merge checks)",
-  releases: "the Releases tab: start with releases",
-  deploy: "the deploy panel: start with deploys",
-  settings: "Settings → Merge Queue: start with how branches land (the merge checks)",
+export { SETUP_FROM, type SetupFrom };
+
+/** Which part of the setup each place is. */
+const PART_OF: Record<SetupFrom, keyof SetupState> = { "merge-queue": "merge", settings: "merge", releases: "release", deploy: "deploy" };
+
+/** The one short message a chat that starts at once is sent, by the part it starts with. */
+export const SETUP_KICKOFF: Readonly<Record<keyof SetupState | "all", string>> = {
+  merge: "Set up how branches land (the merge checks).",
+  release: "Set up releases.",
+  deploy: "Set up deploys.",
+  all: "Set up this project's pipeline.",
 };
 
-/** The host's block after the playbook's turn: `## This project`, `## Current setup`, `## Earlier setup chats`, `## The user's note`. Pure. */
+/**
+ * Whether a new Setup chat starts at once (§app.project-setup/start): the part the user came from isn't set up, nothing
+ * is set up yet, or a note says what to do; then its first message (the kickoff). Null: it opens quietly and does no
+ * work until the user writes. Pure.
+ */
+export function startsAtOnce(f: Pick<SetupContextFacts, "definition" | "served" | "from" | "why">): string | null {
+  const set = setUpOf(f.definition, f.served);
+  if (f.from && !set[PART_OF[f.from]]) return SETUP_KICKOFF[PART_OF[f.from]];
+  if (!set.merge && !set.release && !set.deploy) return SETUP_KICKOFF.all;
+  if (f.why?.trim()) return f.why.trim();
+  return null;
+}
+
+/** What the hidden note says the chat is, before the order to read the playbook. */
+export const SETUP_NOTE_WHO = "You are this project's Setup chat. The user never sees this note: their chat shows one line, \"Setup chat started\", that opens it.";
+
+/** The block that says how the chat opened. Pure. */
+function opensWords(opens: "quiet" | "at-once"): string {
+  return opens === "quiet"
+    ? "Sova showed the user the current setup in a few lines, one line of landing health over the last 30 days and four choices (Review How Landing Is Going, Change the Merge Checks, Change Releases or Deploy, Draw the Current Setup). Do nothing until they write; then start from what they ask."
+    : "Sova sent the first message for the user, after this note: start there.";
+}
+
+/** The host's block after the playbook's head: `## This project`, `## Current setup`, `## Earlier setup chats`, `## The user's note`, `## How this chat opens`. Pure. */
 export function setupContext(f: SetupContextFacts): string {
-  const out = ["## This project", `- Name: ${f.name}`, `- Folder: ${f.root}`, `- Target branch: ${f.target}`, `- Merge queue: ${f.served ? "serves it (branches land only through the queue; your proposal lands with Land)" : "not set up (your proposal is merged with Merge Branch)"}`, ""];
+  const out = ["## This project", `- Name: ${f.name}`, ...(f.projectId ? [`${SETUP_ID_LINE}${f.projectId}`] : []), `- Folder: ${f.root}`, `- Target branch: ${f.target}`, `- Merge queue: ${f.served ? "serves it (branches land only through the queue; your proposal lands with Land)" : "not set up (your proposal is merged with Merge Branch)"}`, ""];
+  if (f.worktree) out.push("## Where you work", setupWorktreeParagraph(f.worktree), "");
   out.push("## Current setup");
   if (f.definition === null) out.push(`Nothing is set up yet: ${f.target} has no ${CONTRACT_FILE}.`);
   else if (typeof f.definition === "string") out.push(`${CONTRACT_FILE} on ${f.target} is not valid JSON: ${f.definition}`);
@@ -114,7 +157,6 @@ export function setupContext(f: SetupContextFacts): string {
     out.push(Object.keys(pick).length ? `The pipeline sections of ${CONTRACT_FILE} on ${f.target}:` : `${CONTRACT_FILE} on ${f.target} declares no services, merge, release or deploy section yet.`);
     if (Object.keys(pick).length) out.push("```json", JSON.stringify(pick, null, 2), "```");
     if (f.releaseSteps.length) out.push(`Release playbook steps (${String(obj(d.release).playbook ?? "")}): ${f.releaseSteps.join(", ")}`);
-    out.push("Summarise this setup as a drawing before anything else.");
   }
   out.push("");
   if (f.carryOn) {
@@ -125,9 +167,16 @@ export function setupContext(f: SetupContextFacts): string {
   for (const h of [...f.history].reverse()) out.push(historyLine(h));
   out.push("");
   out.push("## The user's note", f.why?.trim() || "None.");
-  if (f.from) out.push("", `They came from ${FROM_WORDS[f.from]}.`);
+  if (f.from) out.push("", `They came from ${SETUP_FROM_WORDS[f.from]}.`);
+  if (f.opens) out.push("", "## How this chat opens", opensWords(f.opens));
   return out.join("\n");
 }
+
+/** The commit paragraph every coding chat in its own worktree is told, verbatim (project-overseer.ts
+ *  codingWorktreeParagraph; a test holds the two equal). The Setup chat gets it in its hidden note instead of the visible
+ *  worktree note a chat started with no message gets. Pure. */
+export const setupWorktreeParagraph = (w: { branch: string; target: string }): string =>
+  `You work in your own git worktree on the branch ${w.branch}. Commit your work on this branch before you end your turn: uncommitted changes can't be merged. Before you end your turn, also merge ${w.target} into your branch and resolve any conflicts.`;
 
 async function contextFacts(projectId: string, extra: Pick<SetupContextFacts, "carryOn" | "why" | "from">): Promise<SetupContextFacts> {
   const p = readProject(projectId, { icons: false });
@@ -146,7 +195,7 @@ async function contextFacts(projectId: string, extra: Pick<SetupContextFacts, "c
   }
   const { releaseSetupAt } = await import("./release-proposal");
   const rs = definition && typeof definition === "object" && definition.release ? await releaseSetupAt(p.root, target).catch(() => null) : null;
-  return { name: p.name || p.id, root: p.root, target, served, ...(off ? { off } : {}), definition, releaseSteps: rs?.steps.map((s) => s.id) ?? [], history: setupRecordOf(projectId).history, ...extra };
+  return { projectId, name: p.name || p.id, root: p.root, target, served, ...(off ? { off } : {}), definition, releaseSteps: rs?.steps.map((s) => s.id) ?? [], history: setupRecordOf(projectId).history, ...extra };
 }
 
 /** The project's target branch: the merge queue's rule (the definition's merge.target, else the checkout's branch). */
@@ -349,7 +398,34 @@ export async function readSetup(projectId: string): Promise<SetupStatus> {
   }
   noteReview(projectId, cur, proposal, Date.now());
   const can = !p.root ? "This project has no folder." : projectArchived(projectId) ? `${p.name || p.id} is archived. Unarchive it first.` : null;
-  return { chat, setUp, can: can ? { open: false, why: can } : { open: true }, history: rec.history };
+  const health = facts.served ? await landingHealth(p.root) : null;
+  return { chat, setUp, can: can ? { open: false, why: can } : { open: true }, history: rec.history, opening: openingOf(facts, health) };
+}
+
+/** The opening's facts, from the target's setup (§app.project-setup/opening). Pure. */
+export function openingOf(f: Pick<SetupContextFacts, "name" | "definition" | "served" | "target" | "releaseSteps">, health: { line: string } | null): SetupOpening {
+  const d = f.definition && typeof f.definition === "object" ? f.definition : {};
+  const checks = Array.isArray(obj(d.merge).checks) ? (obj(d.merge).checks as unknown[]).map((c) => String(obj(c).label ?? obj(c).id ?? "")).filter(Boolean) : [];
+  const targets = Object.keys(obj(obj(d.deploy).targets));
+  const scheme = obj(d.release).scheme;
+  return {
+    project: f.name,
+    merge: f.served ? { target: f.target, checks, review: typeof obj(d.merge).review === "string" } : null,
+    release: d.release ? { steps: f.releaseSteps.length, ...(typeof scheme === "string" && scheme ? { scheme } : {}) } : null,
+    deploy: d.deploy ? { targets } : null,
+    ...(health?.line ? { health: { line: health.line } } : {}),
+  };
+}
+
+/** The queue's 30-day landing health line (the history summary's, so the two never disagree); null when it has none. */
+async function landingHealth(root: string): Promise<{ line: string } | null> {
+  try {
+    const { mergeHealth } = await import("../merge-queue/digest-read");
+    const h = await mergeHealth(root);
+    return h?.line ? { line: h.line } : null;
+  } catch {
+    return null;
+  }
 }
 
 // ---- Merge Branch (POST /api/projects/:pid/setup/merge) --------------------------------------------------
@@ -404,10 +480,15 @@ export interface OpenSetupInput {
 
 /** What starting needs from the server (the live ones in runtime-routes.ts; tests stand them in). */
 export interface SetupDeps {
-  /** A coding build on its own worktree and branch, its first message and mode given (never a verb playbook run). */
-  startRun: (projectId: string, input: { prompt: string; title: string; model: string; thinking: string }, envelope?: Envelope) => Promise<{ sessionId: string; path: string; worktree?: { path: string; branch: string }; notPrompted?: string; held?: unknown }>;
-  /** A plain chat in `cwd` with its first message (carrying on in an earlier chat's folder). */
-  startChat: (cwd: string, text: string, title: string, model?: { model: string; thinking?: string }) => Promise<{ id: string; path: string }>;
+  /** A coding build on its own worktree and branch, its mode given and NO first message (never a verb playbook run),
+   *  nor the visible worktree note a chat started with none gets: the hidden note carries that paragraph. */
+  startRun: (projectId: string, input: { title: string; model: string; thinking: string }, envelope?: Envelope) => Promise<{ sessionId: string; path: string; worktree?: { path: string; branch: string }; notPrompted?: string; held?: unknown }>;
+  /** A plain chat in `cwd`, set up, with no message yet (carrying on in an earlier chat's folder). */
+  startChat: (cwd: string, title: string, model?: { model: string; thinking?: string }) => Promise<{ id: string; path: string }>;
+  /** Give the chat its hidden note (SETUP_NOTE) before anything else: false when it couldn't be written. */
+  note: (path: string, text: string) => Promise<boolean>;
+  /** Send the chat its first message (a start at once). */
+  send: (path: string, text: string) => Promise<void>;
   /** Archive a chat; a refusal says why. */
   archive: (path: string) => Promise<{ ok: true } | { ok: false; error: string }>;
   /** The chat's turn runs now. */
@@ -421,20 +502,71 @@ export interface SetupDeps {
 
 export const STILL_WORKING = "The Setup chat is working: wait for its turn to end (or stop it), then Start Fresh.";
 
+export const SETUP_NOTE_UNWRITTEN = "The Setup chat started, but its instructions couldn't be written. Start Fresh to try again.";
+
+/** The playbook folders an older chat's first message names (chats started before the folder was recorded). */
+async function firstMessageDirs(path: string): Promise<string[]> {
+  const { firstText, readBranch } = await import("../harness/pi/reader");
+  const first = (await readBranch(path)).find((h) => h.kind === "user");
+  return first ? playbookDirsIn(firstText(first) ?? "") : [];
+}
+
+const holdsPlaybook = (dir: string): boolean => PLAYBOOK_ENTRIES.some((e) => existsSync(join(dir, e)));
+
 /**
- * Whether the chat at `path` follows a playbook folder that no longer holds a playbook: every folder its first message
- * names has no entry file left (a Setup chat started before Sova's own playbooks moved to system-playbooks/). False
- * when the message names none or the chat can't be read.
+ * Whether the chat follows a playbook folder that no longer holds a playbook: the folder recorded at its start, else
+ * (an older chat) every folder its first message names, has no entry file left (a Setup chat started before Sova's own
+ * playbooks moved to system-playbooks/). False when none is known or the chat can't be read.
  */
-export async function playbookFolderGone(path: string): Promise<boolean> {
+export async function playbookFolderGone(path: string, recorded?: string): Promise<boolean> {
   try {
-    const { firstText, readBranch } = await import("../harness/pi/reader");
-    const first = (await readBranch(path)).find((h) => h.kind === "user");
-    const dirs = first ? playbookDirsIn(firstText(first) ?? "") : [];
-    return dirs.length > 0 && dirs.every((d) => !PLAYBOOK_ENTRIES.some((e) => existsSync(join(d, e))));
+    const dirs = recorded ? [recorded] : await firstMessageDirs(path);
+    return dirs.length > 0 && dirs.every((d) => !holdsPlaybook(d));
   } catch {
     return false;
   }
+}
+
+/** The project's own setup notes, which the manual has the chat read (§app.project-setup/context). */
+const ownNotesDir = (root: string): string => join(root, ".sova", "playbook-config", SETUP_PLAYBOOK_ID);
+
+/** One hash over what the chat follows: the manual's PLAYBOOK.md and references, and the project's own setup notes. */
+export async function setupManualHash(root: string, dir: string): Promise<string> {
+  const { playbookHash } = await import("../merge-queue/thread");
+  return playbookHash(ownNotesDir(root), dir);
+}
+
+/** The line a standing chat is told, out of view, when its manual changed since it read it (§app.project-setup/chat). */
+export const setupRereadLine = (dir: string, root: string): string =>
+  `The setup manual changed since you read it: read ${join(dir, "PLAYBOOK.md")} again, with the references it names (and this project's own setup notes, ${join(ownNotesDir(root), "PLAYBOOK.md")}, when it has them), before your next change.`;
+
+/**
+ * The reread line for chat `session` at its turn's start, or null: only a project's open Setup chat whose manual changed
+ * since it last read it (a chat from before hashes were kept reads it once). The new hash is recorded as the line is
+ * given, so it is said once. Registered with the turn-start note (merge-queue/card-note.ts).
+ */
+export async function setupRereadFor(session: string): Promise<string | null> {
+  if (!session) return null;
+  const hit = Object.entries(store.all()).find(([, r]) => r?.current?.sessionId === session);
+  if (!hit) return null;
+  const [projectId, r] = hit;
+  const cur = r.current!;
+  const root = readProject(projectId, { icons: false }).root;
+  const dir = cur.playbook ?? (await firstMessageDirs(cur.path).catch(() => [] as string[])).find(holdsPlaybook);
+  if (!root || !dir) return null;
+  const hash = await setupManualHash(root, dir);
+  if (cur.playbook && cur.playbookHash === hash) return null;
+  // Saved first: two turns starting together say it once.
+  const now = setupRecordOf(projectId);
+  if (now.current?.sessionId !== session) return null;
+  saveRecord(projectId, { ...now, current: { ...now.current, playbook: dir, playbookHash: hash } });
+  return cur.playbookHash === hash ? null : setupRereadLine(dir, root);
+}
+setSetupNoteSource(setupRereadFor);
+
+/** The hidden note: the playbook's head and the order to read it, then `---` and the facts. Pure. */
+export function setupNoteText(playbook: { title: string; dir: string }, facts: SetupContextFacts): string {
+  return `${playbookPointerText(playbook, SETUP_NOTE_WHO)}\n---\n\n${setupContext(facts)}\n`;
 }
 
 /**
@@ -450,7 +582,7 @@ export async function openSetup(projectId: string, input: OpenSetupInput, deps: 
   const iso = () => new Date(deps.now?.() ?? Date.now()).toISOString();
   const rec = setupRecordOf(projectId);
   const cur = stillOpen(rec.current) ? rec.current : undefined;
-  const fresh = !!input.fresh || (!!cur && (await (deps.playbookGone ?? playbookFolderGone)(cur.path)));
+  const fresh = !!input.fresh || (!!cur && (await (deps.playbookGone ?? ((path) => playbookFolderGone(path, cur.playbook)))(cur.path)));
   if (cur && !fresh) return { sessionId: cur.sessionId, path: cur.path, reopened: true, ...(cur.worktree && cur.branch ? { worktree: { path: cur.worktree, branch: cur.branch } } : {}) };
   const old = rec.current;
   if (cur && fresh) {
@@ -467,27 +599,35 @@ export async function openSetup(projectId: string, input: OpenSetupInput, deps: 
   const st = old?.branch ? await branchStateOf(p.root, old.branch, target) : null;
   const title = setupTitle(p.root, p.name);
   const { onboardStart } = await import("./onboard");
-  const startOf = async (carryOn?: SetupContextFacts["carryOn"]) => {
-    const facts = await contextFacts(projectId, { ...(carryOn ? { carryOn } : {}), ...(input.why ? { why: input.why } : {}), ...(input.from ? { from: input.from } : {}) });
-    const start = await onboardStart(projectId, { playbook: SETUP_PLAYBOOK_ID, context: setupContext(facts), title, ...(input.model ? { model: input.model } : {}), ...(input.thinking ? { thinking: input.thinking } : {}) });
-    if (start.invalid) throw new OrgError(start.invalid, 409);
-    return start;
+  // The model and the host's refusals first: nothing starts when it would be refused.
+  const start = await onboardStart(projectId, { playbook: SETUP_PLAYBOOK_ID, title, ...(input.model ? { model: input.model } : {}), ...(input.thinking ? { thinking: input.thinking } : {}) });
+  if (start.invalid) throw new OrgError(start.invalid, 409);
+  const playbook = { title: start.label, dir: start.dir ?? "" };
+  const base = await contextFacts(projectId, { ...(input.why ? { why: input.why } : {}), ...(input.from ? { from: input.from } : {}) });
+  const kickoff = startsAtOnce(base);
+  const opens = kickoff ? ("at-once" as const) : ("quiet" as const);
+  const hash = playbook.dir ? await setupManualHash(p.root, playbook.dir).catch(() => undefined) : undefined;
+  // The hidden note first, then (a start at once) the one short message: the chat never runs a turn before its note.
+  const brief = async (path: string, facts: SetupContextFacts) => {
+    if (!(await deps.note(path, setupNoteText(playbook, facts)).catch(() => false))) throw new OrgError(SETUP_NOTE_UNWRITTEN, 409);
+    if (kickoff) await deps.send(path, kickoff);
   };
+  const known = { ...(playbook.dir ? { playbook: playbook.dir } : {}), ...(hash ? { playbookHash: hash } : {}) };
   // The earlier chat's branch has commits and its folder is there: the new chat carries on in it; the proposal stays.
   if (old && st && st.ahead > 0 && old.worktree && existsSync(old.worktree)) {
-    const start = await startOf({ ...(old.branch ? { branch: old.branch } : {}), worktree: old.worktree, from: old.path });
-    const made = await deps.startChat(old.worktree, start.prompt, title, { model: start.model, thinking: start.thinking });
-    const next: SetupCurrent = { sessionId: made.id, path: made.path, startedAt: iso(), run: old.run, ...(old.branch ? { branch: old.branch } : {}), worktree: old.worktree };
+    const made = await deps.startChat(old.worktree, title, { model: start.model, thinking: start.thinking });
+    const next: SetupCurrent = { sessionId: made.id, path: made.path, startedAt: iso(), run: old.run, ...(old.branch ? { branch: old.branch } : {}), worktree: old.worktree, ...known };
     saveRecord(projectId, { current: next, history: setupRecordOf(projectId).history });
+    await brief(made.path, { ...base, carryOn: { ...(old.branch ? { branch: old.branch } : {}), worktree: old.worktree, from: old.path }, opens });
     return { sessionId: made.id, path: made.path, reopened: false, worktree: { path: old.worktree, branch: old.branch ?? "" } };
   }
   // No commits beyond the target: its empty worktree and branch go (nothing is lost), and a new chat starts.
   if (old?.branch && st && st.ahead === 0) await deps.removeEmpty(projectId, old.run, old.branch).catch(() => undefined);
-  const start = await startOf();
-  const made = await deps.startRun(projectId, { prompt: start.prompt, title, model: start.model, thinking: start.thinking }, envelope);
+  const made = await deps.startRun(projectId, { title, model: start.model, thinking: start.thinking }, envelope);
   if (made.held || !made.sessionId || !made.path) throw new OrgError("The Setup chat didn't start.", 409);
-  const next: SetupCurrent = { sessionId: made.sessionId, path: made.path, startedAt: iso(), run: made.sessionId, ...(made.worktree ? { branch: made.worktree.branch, worktree: made.worktree.path } : {}) };
+  const next: SetupCurrent = { sessionId: made.sessionId, path: made.path, startedAt: iso(), run: made.sessionId, ...(made.worktree ? { branch: made.worktree.branch, worktree: made.worktree.path } : {}), ...known };
   saveRecord(projectId, { current: next, history: setupRecordOf(projectId).history });
+  await brief(made.path, { ...base, ...(made.worktree ? { worktree: { branch: made.worktree.branch, target } } : {}), opens });
   return { sessionId: made.sessionId, path: made.path, reopened: false, ...(made.worktree ? { worktree: made.worktree } : {}) };
 }
 

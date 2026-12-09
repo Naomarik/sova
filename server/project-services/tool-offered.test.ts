@@ -20,7 +20,8 @@ delete process.env.SOVA_CHAT_STATE_ROOT;
 
 const { projectVerbsOffered } = await import("./tools");
 const { offeredToolExtension } = await import("../served-tools");
-const { playbookTurnText } = await import("../../shared/playbooks");
+const { playbookPointerText, playbookTurnText } = await import("../../shared/playbooks");
+const { SETUP_NOTE } = await import("../../shared/setup-start");
 const { renderBlock } = await import("../../shared/playbook-delivery");
 const { stateView } = await import("../harness/state-view");
 const { WORKTREES } = await import("../harness/state-kinds");
@@ -94,6 +95,7 @@ const offers: [string, () => HookCtx | Promise<HookCtx>][] = [
   ["a setup playbook with the user's own text after it", () => ctxOf(folder(), { branch: [user(playbookTurnText(playbook("proposes: definition\n"), "only the API"))] }) ],
   ["a setup playbook a schedule fired, plain", () => ctxOf(folder(), { branch: [user(`Scheduled run.\n\n${playbookTurnText(playbook("proposes: deploy\n"), "")}`)] }) ],
   ["a setup playbook a schedule fired, as a block", () => { const p = playbook("proposes: release\n"); return ctxOf(folder(), { branch: [user(`Scheduled run.\n\n${renderBlock({ id: "x", dir: p.dir, entry: "PLAYBOOK.md" }, "abc", { load: "full", body: p.body }, [])}`)] }); }],
+  ["a Setup chat's hidden note names the setup playbook (no message yet)", () => ctxOf(folder(), { branch: [{ kind: "note", noteType: SETUP_NOTE, content: `${playbookPointerText(playbook("proposes: pipeline\n"))}\n---\n\n## This project\n`, display: true, inMessage: false } as unknown as HEntry] })],
   ["a chat started before the move names the setup playbook's old folder", () => ctxOf(folder(), { branch: [user(playbookTurnText(movedPlaybook("project-setup"), ""))] })],
 ];
 for (const [name, ctx] of offers) test(`offered: ${name}`, async () => assert.equal(await projectVerbsOffered(await ctx()), true));
@@ -106,6 +108,7 @@ const refuses: [string, () => HookCtx | Promise<HookCtx>][] = [
   ["a playbook that proposes nothing", () => ctxOf(folder(), { branch: [user(playbookTurnText(playbook(""), ""))] })],
   ["a playbook whose proposes: isn't a known one", () => ctxOf(folder(), { branch: [user(playbookTurnText(playbook("proposes: everything\n"), ""))] })],
   ["a message that only mentions a setup playbook's folder", () => ctxOf(folder(), { branch: [user(`Playbook: T — ${playbook("proposes: pipeline\n").dir}`)] })],
+  ["another note naming a setup playbook (only the Setup chat's own note counts)", () => ctxOf(folder(), { branch: [{ kind: "note", noteType: "other", content: playbookPointerText(playbook("proposes: pipeline\n")), display: true, inMessage: false } as unknown as HEntry] })],
   ["a playbook's head in the model's words, not a user's", () => ctxOf(folder(), { branch: [{ kind: "assistant", blocks: [{ type: "text", text: playbookTurnText(playbook("proposes: pipeline\n"), "") }] } as unknown as HEntry] })],
   ["a folder that doesn't exist", () => ctxOf(join(base, "gone"))],
   ["an old folder of a playbook that never moved is not read at system-playbooks/", () => ctxOf(folder(), { branch: [user(playbookTurnText(movedPlaybook("brandmaker"), ""))] })],

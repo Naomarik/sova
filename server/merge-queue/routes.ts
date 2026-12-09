@@ -13,6 +13,7 @@ import { registerLiveMergeKnownRoutes } from "./routes-known";
 import { registerLiveRunLogsRoutes } from "./run-logs-routes";
 import { registerLiveSetupMapRoutes } from "./setup-map";
 import { registerLiveMergeEventsRoutes } from "./routes-events";
+import { periodOf } from "./digest";
 import { NOT_SERVED, QUEUE_OFF } from "./served";
 import type { MergeNamesReport } from "../../shared/merge-queue";
 import type { Proc } from "./copy";
@@ -75,7 +76,7 @@ export interface MergerDeps {
   now?: () => number;
 }
 
-const THREAD_VERBS: readonly MergeVerb[] = ["merge.status", "merge.logs", "merge.events", "merge.note", "merge.extend", "merge.resolve", "merge.retry", "merge.ask", "merge.hold", "merge.rule", "merge.restart", "merge.test", "merge.names"];
+const THREAD_VERBS: readonly MergeVerb[] = ["merge.status", "merge.logs", "merge.events", "merge.history", "merge.note", "merge.extend", "merge.resolve", "merge.retry", "merge.ask", "merge.hold", "merge.rule", "merge.restart", "merge.test", "merge.names"];
 const REVIEWER_VERBS: readonly MergeVerb[] = ["merge.status", "merge.logs", "merge.review"];
 
 interface Req {
@@ -87,6 +88,11 @@ interface Req {
   run?: string;
   step?: string;
   lines?: number;
+  /** merge.events: only events older than this seq (page back). */
+  before?: number;
+  /** merge.history: the period, ISO dates or date-times (default the last 30 days to now). */
+  since?: string;
+  until?: string;
   note?: string;
   withoutSpecs?: boolean;
   withoutReview?: boolean;
@@ -119,7 +125,7 @@ interface Req {
   matches?: string[];
 }
 
-const KEYS: Record<keyof Req, "string" | "boolean" | "number" | "strings" | "map"> = {
+const KEYS: Record<keyof Req, "string" | "boolean" | "number" | "seq" | "strings" | "map"> = {
   project: "string",
   ask: "string",
   branch: "string",
@@ -129,6 +135,9 @@ const KEYS: Record<keyof Req, "string" | "boolean" | "number" | "strings" | "map
   run: "string",
   step: "string",
   lines: "number",
+  before: "seq",
+  since: "string",
+  until: "string",
   note: "string",
   withoutSpecs: "boolean",
   withoutReview: "boolean",
@@ -179,10 +188,12 @@ function parse(body: unknown, verb = ""): Req {
         ? Array.isArray(v) && v.length <= 50 && v.every((x) => typeof x === "string" && x.length > 0 && x.length <= 500)
         : want === "number"
           ? typeof v === "number" && Number.isInteger(v) && v > 0 && v <= 5000
+          : want === "seq"
+          ? typeof v === "number" && Number.isSafeInteger(v) && v > 0
           : want === "string"
             ? typeof v === "string" && v.length <= stringMax(k)
             : typeof v === "boolean";
-    if (!ok) throw new MergeFailure("invalid-request", `"${k}" must be ${want === "map" ? `an object of file texts by path (at most ${CONTENTS_MAX_FILES})` : want === "strings" ? "a list of names" : want === "number" ? "a whole number (1–5000)" : typeof v === "string" ? `at most ${stringMax(k)} characters` : `a ${want}`}`);
+    if (!ok) throw new MergeFailure("invalid-request", `"${k}" must be ${want === "map" ? `an object of file texts by path (at most ${CONTENTS_MAX_FILES})` : want === "strings" ? "a list of names" : want === "number" ? "a whole number (1–5000)" : want === "seq" ? "an event's seq (a whole number from 1)" : typeof v === "string" ? `at most ${stringMax(k)} characters` : `a ${want}`}`);
     out[k] = v;
   }
   return out as Req;
@@ -411,6 +422,9 @@ function recordAct(deps: MergerDeps, verb: MergeVerb, req: Req, q: ProjectQueue,
       case "merge.events":
         if (thread) q.noteThreadRead(`events of ${req.entry ?? req.run ?? req.branch ?? "the queue"}`);
         return;
+      case "merge.history":
+        if (thread) q.noteThreadRead("the queue's history summary");
+        return;
       case "merge.logs":
         if (thread) q.noteThreadRead(`log of ${report.run?.id ?? req.run ?? req.entry ?? "a run"}${req.step ? ` step ${req.step}` : ""}`);
         return;
@@ -464,6 +478,7 @@ const historyRun = (h: import("../../shared/merge-queue").MergeHistoryRow | null
 
 async function dispatch(deps: MergerDeps, verb: MergeVerb, req: Req, q: ProjectQueue, caller: Caller): Promise<{ changed: boolean; report: MergeReport }> {
   const by = caller.kind === "operator" ? ("operator" as const) : ("thread" as const);
+  const now = deps.now ?? Date.now;
   const viewOf = async () => q.view();
   // An entry only the history holds is read-only: every verb that would change it refuses, naming the history.
   if (req.entry && !MERGE_READ_VERBS.includes(verb)) q.refuseHistory(req.entry);
@@ -488,8 +503,15 @@ async function dispatch(deps: MergerDeps, verb: MergeVerb, req: Req, q: ProjectQ
     }
     case "merge.events": {
       // The event memory (§app.merge-queue/activity): an entry's, a run's, a branch's or the queue's, newest first.
-      const events = q.events({ ...(req.entry ? { entry: req.entry } : {}), ...(req.run ? { run: req.run } : {}), ...(req.branch ? { branch: req.branch } : {}), limit: req.lines ?? 50 });
+      const events = q.events({ ...(req.entry ? { entry: req.entry } : {}), ...(req.run ? { run: req.run } : {}), ...(req.branch ? { branch: req.branch } : {}), ...(req.before ? { before: req.before } : {}), limit: req.lines ?? 50 });
       return { changed: false, report: { events } };
+    }
+    case "merge.history": {
+      // The queue's counted summary over a period (§app.merge-queue/history-summary): read-only, every number with its
+      // branches and runs.
+      const period = periodOf(req.since, req.until, now());
+      if (typeof period === "string") throw new MergeFailure("invalid-request", period);
+      return { changed: false, report: { digest: q.digest({ ...period, runs: true }) } };
     }
     case "merge.logs": {
       const runId = req.run ?? (req.entry ? (q.entry(req.entry)?.run ?? historyRun(q.historyEntry(req.entry))) : undefined);

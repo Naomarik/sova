@@ -2,8 +2,12 @@
 
 A different stack from Sova's, on a real repository's shape (names and addresses left out). It shows
 the method on a project whose **services and deploy are already declared** but whose landing and
-releases are not: the Setup chat's first message draws what is there, then it works as a first setup
-of the missing halves. Every number below is one the chat measures; this page gives none.
+releases are not. The queue already serves it through its `test` command, so Change Setup on the
+Merge Queue tab opens the chat quietly; the user picks Change the Merge Checks and writes "landing
+should check more than the tests; and tell me whether we need releases". The chat says in a sentence
+what it found declared and what it will look at, draws the current setup only if they ask, and works
+as a first setup of the missing halves. Every number below is one the chat measures; this
+page gives none.
 
 ## What the investigation finds
 

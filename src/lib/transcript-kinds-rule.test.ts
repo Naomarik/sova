@@ -67,6 +67,7 @@ const MOVED: Record<string, string[]> = {
   "profile-mark": [],
   "lookbook-item": ["LookbookHistoryItem"],
   lookbook: ["LookbookMessage"],
+  "setup-start": ["SetupStartRow"],
   brief: ["BriefRow"],
   "playbook-run": ["PlaybookRunMessage"],
   "playbook-card": ["PlaybookInlineCard"],

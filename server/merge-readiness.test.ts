@@ -1375,7 +1375,7 @@ test("checkReadinessInputs (§app.decisions/push): a tree's Git inputs moving re
 // ---- Ready to land (§chat.worktrees/ready-to-land) ------------------------------------------------
 
 /** A marked (or not) clean branch read once through computeReadiness: the mark and the served rule decide, nothing else. */
-async function markedReading(name: string, o: { marked?: boolean; profile?: string; served?: boolean; status?: Partial<WorktreeStatus & { head?: string }>; finishedAt?: (t: { branch: string; commit: string }) => void; readyToLand?: (t: { commit: string }) => void } = {}) {
+async function markedReading(name: string, o: { marked?: boolean; profile?: string; served?: boolean; status?: Partial<WorktreeStatus & { head?: string }>; finishedAt?: (t: { branch: string; commit: string }) => void; readyToLand?: (t: { commit: string }) => void; conflictSettles?: (dir: string, head: string) => Promise<boolean> } = {}) {
   const { fileLandingStore } = await import("./ready-to-land");
   const file = join(agentDir, `rtl-${name}.json`);
   const landing = fileLandingStore(() => file);
@@ -1385,16 +1385,30 @@ async function markedReading(name: string, o: { marked?: boolean; profile?: stri
   const HEAD = "e".repeat(40);
   const status: WorktreeStatus & { head?: string } = { path: "/wt/agents-row-dropdown", source: "session", exists: true, branch: "feat/agents-row-dropdown", base: "master", merged: "no", ahead: 1, behind: 0, dirty: false, head: HEAD, ...o.status };
   if (o.marked !== false) landing.setMark(SID, "/wt/agents-row-dropdown", { branch: "feat/agents-row-dropdown", commit: status.head ?? HEAD, at: 1 });
-  r.configureReadiness({ insights: { treeStatus: async () => status }, git: fakeGit({}), asksUser: () => undefined, now: () => 0, processStart: 0, landing, drafts: () => undefined, nudge: undefined, served: async () => o.served ?? true, ...(o.finishedAt ? { finishedAt: o.finishedAt } : {}), ...(o.readyToLand ? { readyToLand: o.readyToLand } : {}) });
+  r.configureReadiness({ insights: { treeStatus: async () => status }, git: fakeGit({}), asksUser: () => undefined, now: () => 0, processStart: 0, landing, drafts: () => undefined, nudge: undefined, served: async () => o.served ?? true, ...(o.finishedAt ? { finishedAt: o.finishedAt } : {}), ...(o.readyToLand ? { readyToLand: o.readyToLand } : {}), ...(o.conflictSettles ? { conflictSettles: o.conflictSettles } : {}) });
   try {
     const facts = { ...(await r.readReadinessScan(path, fs.statSync(path).size, null)).facts!, lastCheck: { at: 1, ok: true } };
     const out = await r.computeReadiness(summary(path, o.profile ? ({ profile: { id: o.profile, label: o.profile, icon: "branch", source: "sova" } } as never) : {}), facts);
     return { tree: out?.trees[0], HEAD, out, landing };
   } finally {
-    r.configureReadiness({ finishedAt: undefined, readyToLand: undefined });
+    r.configureReadiness({ finishedAt: undefined, readyToLand: undefined, conflictSettles: undefined });
     servedReset();
   }
 }
+
+test("a conflict wholly in the files the target regenerates reads as settling itself where the queue serves the repo (§app.merge-queue/regenerate)", async () => {
+  const asked: string[] = [];
+  const settles = async (_dir: string, head: string) => (asked.push(head), true);
+  const plain = await markedReading("regen-plain", { marked: false, status: { conflicts: 2 } });
+  assert.equal(plain.tree?.reason, "Conflicts with master · 2 files");
+  const settled = await markedReading("regen-settles", { marked: false, status: { conflicts: 2 }, conflictSettles: settles });
+  assert.doesNotMatch(settled.tree?.reason ?? "", /Conflicts/);
+  assert.equal(settled.tree?.conflicts, undefined);
+  assert.deepEqual(asked, [settled.HEAD], "asked of the branch's head");
+  // Unserved: no queue run will settle it, so the conflict stands.
+  const unserved = await markedReading("regen-unserved", { marked: false, served: false, status: { conflicts: 2 }, conflictSettles: settles });
+  assert.match(unserved.tree?.reason ?? "", /Conflicts with master/);
+});
 
 test("b1e: the merge queue's own chats (merge-thread, merge-reviewer) never own a branch: no Ready to land even marked; any other profile's does", async () => {
   for (const p of ["merge-thread", "merge-reviewer"]) assert.equal((await markedReading(`b1e-${p}`, { profile: p })).tree?.landing, undefined, p);

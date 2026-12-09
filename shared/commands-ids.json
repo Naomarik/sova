@@ -331,7 +331,9 @@
     "project.merge-queue.scan.clear",
     "settings.search.get",
     "settings.search.set",
-    "settings.search.local.start"
+    "settings.search.local.start",
+    "project.verb.merge.history",
+    "project.merge-queue.history-summary"
   ],
   "retired": [
     "settings.agents.get",

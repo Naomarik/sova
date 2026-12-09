@@ -1808,6 +1808,21 @@ html, body { overflow: clip; overscroll-behavior: none; }
 .mq-head { flex-wrap: wrap; gap: var(--space-2); }
 .mq-intro,
 .mq-queue-summary { margin: 0; }
+/* The week (§app.merge-queue/health): a heading and four figures in a row that wraps, each opening below to its
+   branches. The figures' summaries keep the disclosure's 36px row; on touch they take the 44px target. */
+.mq-week { display: flex; flex-direction: column; gap: var(--space-1); }
+.mq-week-title { margin: 0; font-size: var(--fs-caption); font-weight: var(--fw-semibold); color: var(--color-ink-2); }
+.mq-week-none { margin: 0; }
+.mq-week-figures { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0 var(--space-4); }
+.mq-week-item { max-width: 100%; }
+.mq-week-item[open] { flex-basis: 100%; }
+.mq-week-body { padding: var(--space-1) 0 var(--space-2) var(--space-5); font-size: var(--fs-caption); color: var(--color-ink-2); }
+.mq-week-body p { margin: 0; }
+.mq-week-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--space-1); }
+.mq-week-list a { overflow-wrap: anywhere; }
+@media (pointer: coarse) {
+  .mq-week-item > .disclosure-summary { min-height: var(--tap-min); }
+}
 /* Every group of buttons on the tab, the run page and the Merge thread card (base.css has no .button-row rule): one
    even gap, every button on one centre line, wrapping as a group. */
 .mq-tab .button-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; max-width: 100%; }

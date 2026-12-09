@@ -674,6 +674,22 @@ describe("the hidden line reaches the chat with its card note", () => {
       setMergeCardNoteSource(null);
     }
   });
+
+  test("the Setup chat's reread line goes with the landing lines, out of view; a failing source says nothing", async () => {
+    const { setSetupNoteSource } = await import("./card-note");
+    const { setupRereadFor } = await import("../projects/setup-chat");
+    try {
+      setSetupNoteSource(async (s) => (s === "s1" ? "The setup manual changed since you read it." : null));
+      assert.equal(await withMergeCardNote(null, "s1", null), "From Sova (not the user's words; nothing to answer):\nThe setup manual changed since you read it.");
+      assert.equal(await withMergeCardNote(null, "s2", null), null);
+      setSetupNoteSource(async () => {
+        throw new Error("x");
+      });
+      assert.equal(await withMergeCardNote("Card c1: chose A.", "s1", null), "Card c1: chose A.");
+    } finally {
+      setSetupNoteSource(setupRereadFor);
+    }
+  });
 });
 
 describe("no fake message is left", () => {

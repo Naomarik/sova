@@ -184,3 +184,22 @@ test("an unchanged row is the last listing's object; a changed one is new and eq
     t.stop();
   }
 });
+
+test("a Setup chat that opened quietly (no message yet) is listed, and Clean Up never sweeps it as a husk (§app.project-setup/opening)", async () => {
+  const { setupRecordFileForTest } = await import("./projects/setup-chat");
+  const { cleanupSessions } = await import("./sessions-index");
+  const quiet = session(null);
+  const plain = session(null);
+  mkdirSync(join(setupRecordFileForTest(), ".."), { recursive: true });
+  writeFileSync(setupRecordFileForTest(), JSON.stringify({ p_1: { current: { sessionId: "s", path: quiet, startedAt: "1", run: "s" }, history: [] } }));
+  try {
+    const rows = await fresh();
+    assert.equal(rows.some((r) => r.path === quiet), true, "the Setup chat");
+    assert.equal(rows.some((r) => r.path === plain), false, "an ordinary empty session is still a husk");
+    const swept = await cleanupSessions({ mode: "husks", dryRun: true });
+    assert.equal(swept.deletedIds.some((d) => quiet.includes(d)), false, "the Setup chat is kept");
+    assert.equal(swept.deletedIds.some((d) => plain.includes(d)), true, "the control husk is swept");
+  } finally {
+    rmSync(setupRecordFileForTest(), { force: true });
+  }
+});

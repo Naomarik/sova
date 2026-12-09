@@ -8,6 +8,7 @@ import { remoteOf } from "../../shared/project-contract";
 import { checksOf, type PlannedCheck, planChecks } from "./checks";
 import { gitProc } from "./copy";
 import type { RulesRefusal } from "./rules";
+import { filesWords, REGENERATE_STEP_ID, REGENERATE_STEP_LABEL } from "./regenerate";
 
 /**
  * A run's plan, worked out before it starts (§app.merge-queue/plan): every step it will take and every optional one it
@@ -81,6 +82,9 @@ export interface PlanFacts {
   scanLevel?: import("../../shared/merge-queue-settings").ScanLevel;
   /** The push: will it go, and why not. */
   push: { will: "run" | "skip" | "if"; why?: string };
+  /** The merge conflicts only in files the definition regenerates (regenerate.ts regenerable): the run's
+   *  "Regenerate conflicted files" step settles them. Absent: no such step. */
+  regenerate?: { files: string[] };
   /** The merged tree has submodules / LFS files (shapes' steps after the merge). */
   submodules?: boolean;
   lfs?: boolean;
@@ -103,6 +107,7 @@ export function planOf(f: PlanFacts, at: string): { plan: RunPlan; planned: Plan
     ...(f.tryOnly ? ["tag-only"] : []),
     ...(f.submodules ? ["submodules"] : []),
     ...(f.lfs ? ["lfs"] : []),
+    ...(f.regenerate ? [`regenerate:${f.regenerate.files.length}`] : []),
   ].sort();
   const inputs: RunPlanInputs = {
     commit: f.commit,
@@ -137,6 +142,7 @@ export function planOf(f: PlanFacts, at: string): { plan: RunPlan; planned: Plan
     const hits = f.changed.filter((p) => inst.inputs.includes(p));
     add({ id: "install", kind: "install", label: "Install dependencies (offline)", will: hits.length ? "run" : "skip", why: hits.length ? `${hits.join(", ")} changed` : `no change to ${inst.inputs.join(", ") || "its inputs"}` });
   }
+  if (f.regenerate) add({ id: REGENERATE_STEP_ID, kind: "regenerate", label: REGENERATE_STEP_LABEL, will: "run", why: `it conflicts only in generated files: ${filesWords(f.regenerate.files)}` });
   if (f.withoutSpecs) add({ id: "docs", kind: "docs", label: "Spec drafts made official", will: "skip", why: "landed without its specs" });
   else if (f.drafts?.names.length) add({ id: "docs", kind: "docs", label: "Spec drafts made official", will: "run", why: `${f.drafts.names.length} draft${f.drafts.names.length === 1 ? "" : "s"}: ${f.drafts.names.slice(0, 3).join(", ")}${f.drafts.names.length > 3 ? ", …" : ""}` });
   else add({ id: "docs", kind: "docs", label: "Spec drafts made official", will: "skip", why: "no spec drafts" });

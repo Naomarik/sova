@@ -185,7 +185,7 @@
         "cwd": "<cwd>\n<ws:project>\n</cwd>",
         "mode": "@49475b5e0f0e8588"
        },
-       "toolsAdded": "@8daa7ac6556e3249"
+       "toolsAdded": "@4d53e65cfab9c691"
       },
       {
        "role": "user",
@@ -297,7 +297,7 @@
        "cwd": "<cwd>\n<ws:project>\n</cwd>",
        "mode": "@49475b5e0f0e8588"
       },
-      "toolsAdded": "@f366871d782da55e"
+      "toolsAdded": "@abf4f577e83427bb"
      }
     }
    ],
@@ -370,7 +370,7 @@
         "addendum": "@6c8c8081fd747e03",
         "cwd": "<cwd>\n<ws:project>\n</cwd>"
        },
-       "toolsAdded": "@bbdf0391ed89e581"
+       "toolsAdded": "@302895ae6e9b7327"
       },
       {
        "role": "user",
@@ -407,7 +407,7 @@
        "addendum": "@6c8c8081fd747e03",
        "cwd": "<cwd>\n<ws:project>\n</cwd>"
       },
-      "toolsAdded": "@c11af270d9cadc42"
+      "toolsAdded": "@e816ce4b8f67d54e"
      }
     }
    ],

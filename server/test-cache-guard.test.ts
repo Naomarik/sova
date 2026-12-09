@@ -86,7 +86,7 @@ describe("the settings tests see: one list, covering every switch they read", ()
     GIT_ATTR_GLOBAL: "git's own, scrubbed", GIT_ATTR_SOURCE: "git's own, scrubbed", GIT_ATTR_SYSTEM: "git's own, scrubbed", GIT_CONFIG_PARAMETERS: "git's own, scrubbed", GIT_REPLACE_REF_BASE: "git's own, scrubbed", GIT_SHALLOW_FILE: "git's own, scrubbed",
     POSIXLY_CORRECT: "a shell setting, not a test switch", HTTP_PROXY: "the sandbox's proxy: never a test's", HTTPS_PROXY: "the sandbox's proxy: never a test's",
     // Given by the engine under test to the processes it starts, never by the runner.
-    SOVA_PORT_ADMIN: "engine-provided", SOVA_PORT_HTTP: "engine-provided", SOVA_PORT_NREPL: "engine-provided", SOVA_PORT_REPL_NREPL: "engine-provided", SOVA_PORT_SVC_TCP: "engine-provided", SOVA_PORT_TCP: "engine-provided",
+    SOVA_PORT_ADMIN: "engine-provided", SOVA_PORT_HTTP: "engine-provided", SOVA_PORT_NREPL: "engine-provided", SOVA_PORT_REPL_NREPL: "engine-provided", SOVA_PORT_SVC_TCP: "engine-provided", SOVA_PORT_TCP: "engine-provided", SOVA_REGENERATE_PATHS: "merge-queue-provided (a run gives it to the regenerate command)",
     // Standalone tools' own settings (scripts the tests import pieces of, never set by a run).
     ACCESS_TTL_S: "mesh-lab mock server", HTTP_PORT: "mesh-lab mock server", MOCK_HOST: "mesh-lab mock server", MOCK_TOKEN_URL: "mesh-lab mock server", TLS_CERT: "mesh-lab mock server", TLS_KEY: "mesh-lab mock server",
     SEARCH_AB_COPY: "bench tool", SEARCH_AB_PRIVATE: "bench tool", USAGE_HELPER_MAIN: "set by the helper's launcher",

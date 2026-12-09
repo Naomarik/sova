@@ -282,7 +282,9 @@ export type MergeNoteKind =
   /** The thread resolved a conflict judged to change no behaviour: what it resolved and why that is safe. */
   | "resolved"
   /** The project declares no automated tests: it landed after a clean merge alone. */
-  | "no-checks";
+  | "no-checks"
+  /** A conflict confined to the files the project regenerates was settled by its regenerate command (regenerate.ts). */
+  | "regenerated";
 export interface MergeNote {
   kind: MergeNoteKind;
   text: string;
@@ -581,6 +583,7 @@ export type RunStepKind =
   | "copy" // the merge copy reset to the target's head (git reset/clean)
   | "setup" // the project's setup steps in the copy
   | "install" // an offline dependency install when the branch changes a lockfile
+  | "regenerate" // a conflict confined to the project's regenerated files, rebuilt by its command (merge.regenerate)
   | "merge" // the pinned commit merged onto the target's head (or the thread's resolution taken)
   | "docs" // the spec drafts made official in the copy, before any check
   | "check" // one check (required, trigger or picked)
@@ -856,7 +859,8 @@ export type MergeEvent =
   | (MergeEventBase<"run-started"> & { fingerprint: string; base: string; commit: string; sameAs?: string })
   /** A run voided and the entry put back in line; `count`: that cause's count on the entry now. */
   | (MergeEventBase<"run-restarted"> & { cause: RestartCause; count: number })
-  | (MergeEventBase<"run-ended"> & { verdict: RunVerdict; blame?: Blame })
+  /** `files`: a conflict's files, whole (absent on conflicts recorded before they were kept: the `why` lists a few). */
+  | (MergeEventBase<"run-ended"> & { verdict: RunVerdict; blame?: Blame; files?: string[] })
   /** A run step ended (`step` its plan step, `runStep` its own id). */
   | (MergeEventBase<"step-ended"> & { runStep: string; result: StepResult; ms: number })
   /** The merge thread's pick (beside its `ruled` event, act extend); `late`: after the run started (q9). */
@@ -1456,6 +1460,8 @@ export interface MergeHistoryRow {
 export interface MergeReport {
   /** merge.events: a page of recorded changes. */
   events?: MergeEventsPage;
+  /** merge.history: the queue's counted summary over a period (§app.merge-queue/history-summary). */
+  digest?: import("./merge-digest").MergeDigest;
   view?: MergeQueueView;
   entry?: MergeEntry;
   /** merge.status {entry} of an entry only the history holds (read-only). */

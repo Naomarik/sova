@@ -133,6 +133,7 @@ export const NOTE_LABEL: Record<MergeNote["kind"], string> = {
   "master-red": "Red on the target too",
   resolved: "Conflict resolved",
   "no-checks": "No checks declared",
+  regenerated: "Regenerated",
 };
 
 /** The notes in reading order: the merge thread's (or yours) first, then the rest, newest kind once. */

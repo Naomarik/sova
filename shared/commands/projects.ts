@@ -616,6 +616,22 @@ const MERGE_KNOWN: CommandEntry[] = [
     sessionFile: "never",
     meshNeed: "sessions",
   },
+  {
+    id: "project.merge-queue.history-summary",
+    label: "Show Landing Summary",
+    summary: "The merge queue counted over a period (default the last 30 days; the Merge Queue tab's readout reads 7): branches landed, which needed more than one Land and what came before each, conflicts by file and how each ended, send-backs and their answers, Land to landed by what it waited on, how long cards waited on you, pauses, restarts and each check's time; every number names its branches and runs.",
+    effect: "looks",
+    params: {
+      project: mqProject,
+      days: { type: "integer", description: "How many days back from until (1–366)", in: "query" },
+      since: { type: "string", description: "The period's start, an ISO date or date-time (default 30 days before until)", in: "query" },
+      until: { type: "string", description: "The period's end, an ISO date or date-time, not included (default now)", in: "query" },
+    },
+    route: { method: "GET", path: "/api/merge-queue/projects/:project/history-summary" },
+    sessionKey: null,
+    sessionFile: "never",
+    meshNeed: "sessions",
+  },
 ];
 
 /** The queue screen's reads (§app.merge-queue/explainer): the setup in force beside the Setup chat's proposal, and the

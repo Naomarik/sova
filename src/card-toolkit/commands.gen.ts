@@ -115,6 +115,7 @@ export type CommandId =
   | "project.verb.merge.respond"
   | "project.verb.merge.stop-try"
   | "project.verb.merge.events"
+  | "project.verb.merge.history"
   | "project.verb.release.status"
   | "project.verb.release.logs"
   | "project.verb.release.request"
@@ -206,6 +207,7 @@ export type CommandId =
   | "project.merge-queue.flaky.fix"
   | "project.merge-queue.history"
   | "project.merge-queue.health"
+  | "project.merge-queue.history-summary"
   | "project.merge-queue.events"
   | "project.merge-queue.setup-map"
   | "project.merge-queue.setup-history"
@@ -1484,6 +1486,12 @@ export interface CommandParams {
     "step"?: string;
     /** How many log lines */
     "lines"?: number;
+    /** merge.events: events older than this seq */
+    "before"?: number;
+    /** merge.history: the period's start (ISO date) */
+    "since"?: string;
+    /** merge.history: the period's end (ISO date) */
+    "until"?: string;
     /** A note on the entry */
     "note"?: string;
     /** Land without its spec drafts */
@@ -1559,6 +1567,12 @@ export interface CommandParams {
     "step"?: string;
     /** How many log lines */
     "lines"?: number;
+    /** merge.events: events older than this seq */
+    "before"?: number;
+    /** merge.history: the period's start (ISO date) */
+    "since"?: string;
+    /** merge.history: the period's end (ISO date) */
+    "until"?: string;
     /** A note on the entry */
     "note"?: string;
     /** Land without its spec drafts */
@@ -1634,6 +1648,12 @@ export interface CommandParams {
     "step"?: string;
     /** How many log lines */
     "lines"?: number;
+    /** merge.events: events older than this seq */
+    "before"?: number;
+    /** merge.history: the period's start (ISO date) */
+    "since"?: string;
+    /** merge.history: the period's end (ISO date) */
+    "until"?: string;
     /** A note on the entry */
     "note"?: string;
     /** Land without its spec drafts */
@@ -1709,6 +1729,12 @@ export interface CommandParams {
     "step"?: string;
     /** How many log lines */
     "lines"?: number;
+    /** merge.events: events older than this seq */
+    "before"?: number;
+    /** merge.history: the period's start (ISO date) */
+    "since"?: string;
+    /** merge.history: the period's end (ISO date) */
+    "until"?: string;
     /** A note on the entry */
     "note"?: string;
     /** Land without its spec drafts */
@@ -1784,6 +1810,12 @@ export interface CommandParams {
     "step"?: string;
     /** How many log lines */
     "lines"?: number;
+    /** merge.events: events older than this seq */
+    "before"?: number;
+    /** merge.history: the period's start (ISO date) */
+    "since"?: string;
+    /** merge.history: the period's end (ISO date) */
+    "until"?: string;
     /** A note on the entry */
     "note"?: string;
     /** Land without its spec drafts */
@@ -1859,6 +1891,12 @@ export interface CommandParams {
     "step"?: string;
     /** How many log lines */
     "lines"?: number;
+    /** merge.events: events older than this seq */
+    "before"?: number;
+    /** merge.history: the period's start (ISO date) */
+    "since"?: string;
+    /** merge.history: the period's end (ISO date) */
+    "until"?: string;
     /** A note on the entry */
     "note"?: string;
     /** Land without its spec drafts */
@@ -1934,6 +1972,12 @@ export interface CommandParams {
     "step"?: string;
     /** How many log lines */
     "lines"?: number;
+    /** merge.events: events older than this seq */
+    "before"?: number;
+    /** merge.history: the period's start (ISO date) */
+    "since"?: string;
+    /** merge.history: the period's end (ISO date) */
+    "until"?: string;
     /** A note on the entry */
     "note"?: string;
     /** Land without its spec drafts */
@@ -2009,6 +2053,12 @@ export interface CommandParams {
     "step"?: string;
     /** How many log lines */
     "lines"?: number;
+    /** merge.events: events older than this seq */
+    "before"?: number;
+    /** merge.history: the period's start (ISO date) */
+    "since"?: string;
+    /** merge.history: the period's end (ISO date) */
+    "until"?: string;
     /** A note on the entry */
     "note"?: string;
     /** Land without its spec drafts */
@@ -2084,6 +2134,12 @@ export interface CommandParams {
     "step"?: string;
     /** How many log lines */
     "lines"?: number;
+    /** merge.events: events older than this seq */
+    "before"?: number;
+    /** merge.history: the period's start (ISO date) */
+    "since"?: string;
+    /** merge.history: the period's end (ISO date) */
+    "until"?: string;
     /** A note on the entry */
     "note"?: string;
     /** Land without its spec drafts */
@@ -2159,6 +2215,12 @@ export interface CommandParams {
     "step"?: string;
     /** How many log lines */
     "lines"?: number;
+    /** merge.events: events older than this seq */
+    "before"?: number;
+    /** merge.history: the period's start (ISO date) */
+    "since"?: string;
+    /** merge.history: the period's end (ISO date) */
+    "until"?: string;
     /** A note on the entry */
     "note"?: string;
     /** Land without its spec drafts */
@@ -2234,6 +2296,12 @@ export interface CommandParams {
     "step"?: string;
     /** How many log lines */
     "lines"?: number;
+    /** merge.events: events older than this seq */
+    "before"?: number;
+    /** merge.history: the period's start (ISO date) */
+    "since"?: string;
+    /** merge.history: the period's end (ISO date) */
+    "until"?: string;
     /** A note on the entry */
     "note"?: string;
     /** Land without its spec drafts */
@@ -2309,6 +2377,12 @@ export interface CommandParams {
     "step"?: string;
     /** How many log lines */
     "lines"?: number;
+    /** merge.events: events older than this seq */
+    "before"?: number;
+    /** merge.history: the period's start (ISO date) */
+    "since"?: string;
+    /** merge.history: the period's end (ISO date) */
+    "until"?: string;
     /** A note on the entry */
     "note"?: string;
     /** Land without its spec drafts */
@@ -2384,6 +2458,12 @@ export interface CommandParams {
     "step"?: string;
     /** How many log lines */
     "lines"?: number;
+    /** merge.events: events older than this seq */
+    "before"?: number;
+    /** merge.history: the period's start (ISO date) */
+    "since"?: string;
+    /** merge.history: the period's end (ISO date) */
+    "until"?: string;
     /** A note on the entry */
     "note"?: string;
     /** Land without its spec drafts */
@@ -2459,6 +2539,12 @@ export interface CommandParams {
     "step"?: string;
     /** How many log lines */
     "lines"?: number;
+    /** merge.events: events older than this seq */
+    "before"?: number;
+    /** merge.history: the period's start (ISO date) */
+    "since"?: string;
+    /** merge.history: the period's end (ISO date) */
+    "until"?: string;
     /** A note on the entry */
     "note"?: string;
     /** Land without its spec drafts */
@@ -2534,6 +2620,12 @@ export interface CommandParams {
     "step"?: string;
     /** How many log lines */
     "lines"?: number;
+    /** merge.events: events older than this seq */
+    "before"?: number;
+    /** merge.history: the period's start (ISO date) */
+    "since"?: string;
+    /** merge.history: the period's end (ISO date) */
+    "until"?: string;
     /** A note on the entry */
     "note"?: string;
     /** Land without its spec drafts */
@@ -2609,6 +2701,12 @@ export interface CommandParams {
     "step"?: string;
     /** How many log lines */
     "lines"?: number;
+    /** merge.events: events older than this seq */
+    "before"?: number;
+    /** merge.history: the period's start (ISO date) */
+    "since"?: string;
+    /** merge.history: the period's end (ISO date) */
+    "until"?: string;
     /** A note on the entry */
     "note"?: string;
     /** Land without its spec drafts */
@@ -2684,6 +2782,12 @@ export interface CommandParams {
     "step"?: string;
     /** How many log lines */
     "lines"?: number;
+    /** merge.events: events older than this seq */
+    "before"?: number;
+    /** merge.history: the period's start (ISO date) */
+    "since"?: string;
+    /** merge.history: the period's end (ISO date) */
+    "until"?: string;
     /** A note on the entry */
     "note"?: string;
     /** Land without its spec drafts */
@@ -2759,6 +2863,12 @@ export interface CommandParams {
     "step"?: string;
     /** How many log lines */
     "lines"?: number;
+    /** merge.events: events older than this seq */
+    "before"?: number;
+    /** merge.history: the period's start (ISO date) */
+    "since"?: string;
+    /** merge.history: the period's end (ISO date) */
+    "until"?: string;
     /** A note on the entry */
     "note"?: string;
     /** Land without its spec drafts */
@@ -2834,6 +2944,12 @@ export interface CommandParams {
     "step"?: string;
     /** How many log lines */
     "lines"?: number;
+    /** merge.events: events older than this seq */
+    "before"?: number;
+    /** merge.history: the period's start (ISO date) */
+    "since"?: string;
+    /** merge.history: the period's end (ISO date) */
+    "until"?: string;
     /** A note on the entry */
     "note"?: string;
     /** Land without its spec drafts */
@@ -2909,6 +3025,12 @@ export interface CommandParams {
     "step"?: string;
     /** How many log lines */
     "lines"?: number;
+    /** merge.events: events older than this seq */
+    "before"?: number;
+    /** merge.history: the period's start (ISO date) */
+    "since"?: string;
+    /** merge.history: the period's end (ISO date) */
+    "until"?: string;
     /** A note on the entry */
     "note"?: string;
     /** Land without its spec drafts */
@@ -2984,6 +3106,12 @@ export interface CommandParams {
     "step"?: string;
     /** How many log lines */
     "lines"?: number;
+    /** merge.events: events older than this seq */
+    "before"?: number;
+    /** merge.history: the period's start (ISO date) */
+    "since"?: string;
+    /** merge.history: the period's end (ISO date) */
+    "until"?: string;
     /** A note on the entry */
     "note"?: string;
     /** Land without its spec drafts */
@@ -3059,6 +3187,12 @@ export interface CommandParams {
     "step"?: string;
     /** How many log lines */
     "lines"?: number;
+    /** merge.events: events older than this seq */
+    "before"?: number;
+    /** merge.history: the period's start (ISO date) */
+    "since"?: string;
+    /** merge.history: the period's end (ISO date) */
+    "until"?: string;
     /** A note on the entry */
     "note"?: string;
     /** Land without its spec drafts */
@@ -3134,6 +3268,12 @@ export interface CommandParams {
     "step"?: string;
     /** How many log lines */
     "lines"?: number;
+    /** merge.events: events older than this seq */
+    "before"?: number;
+    /** merge.history: the period's start (ISO date) */
+    "since"?: string;
+    /** merge.history: the period's end (ISO date) */
+    "until"?: string;
     /** A note on the entry */
     "note"?: string;
     /** Land without its spec drafts */
@@ -3209,6 +3349,12 @@ export interface CommandParams {
     "step"?: string;
     /** How many log lines */
     "lines"?: number;
+    /** merge.events: events older than this seq */
+    "before"?: number;
+    /** merge.history: the period's start (ISO date) */
+    "since"?: string;
+    /** merge.history: the period's end (ISO date) */
+    "until"?: string;
     /** A note on the entry */
     "note"?: string;
     /** Land without its spec drafts */
@@ -3284,6 +3430,12 @@ export interface CommandParams {
     "step"?: string;
     /** How many log lines */
     "lines"?: number;
+    /** merge.events: events older than this seq */
+    "before"?: number;
+    /** merge.history: the period's start (ISO date) */
+    "since"?: string;
+    /** merge.history: the period's end (ISO date) */
+    "until"?: string;
     /** A note on the entry */
     "note"?: string;
     /** Land without its spec drafts */
@@ -3359,6 +3511,12 @@ export interface CommandParams {
     "step"?: string;
     /** How many log lines */
     "lines"?: number;
+    /** merge.events: events older than this seq */
+    "before"?: number;
+    /** merge.history: the period's start (ISO date) */
+    "since"?: string;
+    /** merge.history: the period's end (ISO date) */
+    "until"?: string;
     /** A note on the entry */
     "note"?: string;
     /** Land without its spec drafts */
@@ -3434,6 +3592,93 @@ export interface CommandParams {
     "step"?: string;
     /** How many log lines */
     "lines"?: number;
+    /** merge.events: events older than this seq */
+    "before"?: number;
+    /** merge.history: the period's start (ISO date) */
+    "since"?: string;
+    /** merge.history: the period's end (ISO date) */
+    "until"?: string;
+    /** A note on the entry */
+    "note"?: string;
+    /** Land without its spec drafts */
+    "without-specs"?: boolean;
+    /** Land without the review step */
+    "without-review"?: boolean;
+    /** The chat the approval was given in */
+    "chat"?: string;
+    /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
+    "via"?: string;
+    /** Check ids, comma-separated */
+    "checks"?: string[];
+    /** Test selectors, comma-separated */
+    "select"?: string[];
+    /** Why */
+    "why"?: string;
+    /** A verdict */
+    "verdict"?: string;
+    /** Files, comma-separated */
+    "files"?: string[];
+    /** The target's side, in plain words */
+    "ours"?: string;
+    /** The branch's side, in plain words */
+    "theirs"?: string;
+    /** The proposed resolution, in plain words */
+    "proposal"?: string;
+    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread | check-again; merge.respond: fixed | needs-you | cant */
+    "answer"?: string;
+    /** Text */
+    "text"?: string;
+    /** merge.setup: the project's one test command */
+    "command"?: string;
+    /** merge.setup: its checks, each "Label: command", comma-separated */
+    "commands"?: string[];
+    /** merge.setup: the project has no automated tests */
+    "none"?: boolean;
+    /** merge.setup: about how many minutes the tests take */
+    "takes-min"?: number;
+    /** merge.setup: services that must start first, comma-separated */
+    "requires"?: string[];
+    /** merge.setup: run the checks on the target in the merge copy, saving nothing */
+    "dry-run"?: boolean;
+    /** A merge thread question id */
+    "ask"?: string;
+    /** merge.hold: set | clear; merge.names: discover | add | show, or the user's none (No private names) | allow (the held push's matches) */
+    "action"?: string;
+    /** A merge queue request id */
+    "request"?: string;
+    /** merge.respond: the fix changed spec drafts */
+    "drafts"?: boolean;
+    /** merge.rule: chat-fixes | try-again | check-again | needs-user | checked | beyond */
+    "ruling"?: string;
+    /** Choices, comma-separated */
+    "choices"?: string[];
+    /** merge.answer allow / merge.names allow: the scan's matches to mark fine, by key (default every one shown) */
+    "matches"?: string[];
+  };
+  /** The project verb merge.history, as the operator (sova-project merge.history). (only looks; needs the card's owner trusted) */
+  "project.verb.merge.history": {
+    /** The project's root */
+    "project"?: string;
+    /** A branch name */
+    "branch"?: string;
+    /** A checkout's path */
+    "checkout"?: string;
+    /** A commit */
+    "commit"?: string;
+    /** A merge queue entry id */
+    "entry"?: string;
+    /** A merge run id */
+    "run"?: string;
+    /** A run step id */
+    "step"?: string;
+    /** How many log lines */
+    "lines"?: number;
+    /** merge.events: events older than this seq */
+    "before"?: number;
+    /** merge.history: the period's start (ISO date) */
+    "since"?: string;
+    /** merge.history: the period's end (ISO date) */
+    "until"?: string;
     /** A note on the entry */
     "note"?: string;
     /** Land without its spec drafts */
@@ -4473,6 +4718,17 @@ export interface CommandParams {
     /** How many days back (1–366, default 30) */
     "days"?: number;
   };
+  /** The merge queue counted over a period (default the last 30 days; the Merge Queue tab's readout reads 7): branches landed, which needed more than one Land and what came before each, conflicts by file and how each ended, send-backs and their answers, Land to landed by what it waited on, how long cards waited on you, pauses, restarts and each check's time; every number names its branches and runs. (only looks; needs the card's owner trusted) */
+  "project.merge-queue.history-summary": {
+    /** The project's id */
+    "project": string;
+    /** How many days back from until (1–366) */
+    "days"?: number;
+    /** The period's start, an ISO date or date-time (default 30 days before until) */
+    "since"?: string;
+    /** The period's end, an ISO date or date-time, not included (default now) */
+    "until"?: string;
+  };
   /** What happened in the merge queue, newest first, each with its time, who did it and why: approvals, runs started and restarted, steps, sends back and answers, the merge thread's decisions with what it read, pauses, landings and pushes. Narrowed to an entry, a run, a branch, an actor or a kind; pages back with before. (only looks; needs the card's owner trusted) */
   "project.merge-queue.events": {
     /** The project's id */
@@ -5332,6 +5588,7 @@ export const COMMAND_EFFECTS: Record<CommandId, "looks" | "changes"> = {
   "project.verb.merge.respond": "changes",
   "project.verb.merge.stop-try": "changes",
   "project.verb.merge.events": "looks",
+  "project.verb.merge.history": "looks",
   "project.verb.release.status": "looks",
   "project.verb.release.logs": "looks",
   "project.verb.release.request": "changes",
@@ -5423,6 +5680,7 @@ export const COMMAND_EFFECTS: Record<CommandId, "looks" | "changes"> = {
   "project.merge-queue.flaky.fix": "changes",
   "project.merge-queue.history": "looks",
   "project.merge-queue.health": "looks",
+  "project.merge-queue.history-summary": "looks",
   "project.merge-queue.events": "looks",
   "project.merge-queue.setup-map": "looks",
   "project.merge-queue.setup-history": "looks",

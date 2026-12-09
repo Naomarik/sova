@@ -53,7 +53,7 @@ A card lands on the main branch with no checks, so a change that fails one turns
 
 ## Check commands, install step and target
 
-- Change: what each check runs, adding or removing a check, the offline install, and the branch the queue lands into. Keys: `merge.checks`, `merge.install`, `merge.target`. A check is `{id, label, run, timeout?, rerun?, requires?, optional?, needsSelect?}`, 1 to 30 of them, or `"checks": "none"`; `needsSelect` true makes the merge thread's pick of it name what it runs (a group, files, walkthroughs), or the pick is refused.
+- Change: what each check runs, adding or removing a check, the offline install, and the branch the queue lands into. Keys: `merge.checks`, `merge.install`, `merge.target`. A check is `{id, label, run, timeout?, rerun?, requires?, optional?, needsSelect?}`, 1 to 30 of them, or `"checks": "none"`; `needsSelect` true makes the merge thread's pick of it name what it runs (a group, files, walkthroughs), or the pick is refused. The project's generated files may settle their own conflicts (key `regenerate`: `{paths, run, timeout?}`): when every conflicted file matches `paths`, the queue takes the target's side, runs setup and the install, then `run` with those files, and keeps the result only if nothing else changed; any other conflict goes the usual way. A lockfile is never one.
 - Lives: the `merge` section of `.sova/project.json`.
 - Approves: the person, by Land.
 - By: Land, through Change Setup. Never a card: the project's Setup chat changes the command on its own branch and runs a dry run of it; Land runs a dry run of that branch's head first if none passed, since the queue checks a branch with the target's checks, not its own.

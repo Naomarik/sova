@@ -12,10 +12,10 @@ export type Verb = (typeof VERBS)[number];
 export const DEPLOY_VERBS = ["deploy.check", "deploy.plan", "deploy.run", "deploy.status", "deploy.logs", "deploy.rollback", "deploy.request"] as const;
 export type DeployVerb = (typeof DEPLOY_VERBS)[number];
 /** The merge queue's verbs (shared/merge-queue.ts): a project's queue, its entries and runs, never an instance. */
-export const MERGE_VERBS = ["merge.status", "merge.logs", "merge.add", "merge.cancel", "merge.pause", "merge.resume", "merge.note", "merge.extend", "merge.resolve", "merge.answer", "merge.review", "merge.retry", "merge.setup", "merge.ask", "merge.reply", "merge.fresh", "merge.clear", "merge.hold", "merge.try", "merge.restart", "merge.live", "merge.test", "merge.names", "merge.rule", "merge.respond", "merge.stop-try", "merge.events"] as const;
+export const MERGE_VERBS = ["merge.status", "merge.logs", "merge.add", "merge.cancel", "merge.pause", "merge.resume", "merge.note", "merge.extend", "merge.resolve", "merge.answer", "merge.review", "merge.retry", "merge.setup", "merge.ask", "merge.reply", "merge.fresh", "merge.clear", "merge.hold", "merge.try", "merge.restart", "merge.live", "merge.test", "merge.names", "merge.rule", "merge.respond", "merge.stop-try", "merge.events", "merge.history"] as const;
 export type MergeVerb = (typeof MERGE_VERBS)[number];
 /** The merge verbs that change nothing. */
-export const MERGE_READ_VERBS: readonly MergeVerb[] = ["merge.status", "merge.logs", "merge.live", "merge.events"];
+export const MERGE_READ_VERBS: readonly MergeVerb[] = ["merge.status", "merge.logs", "merge.live", "merge.events", "merge.history"];
 /** The release verbs (shared/release.ts): a project's release in progress and its history, never an instance. */
 export const RELEASE_VERBS = ["release.status", "release.logs", "release.request", "release.start", "release.step", "release.notes", "release.continue", "release.retry", "release.publish", "release.abandon", "release.withdraw", "release.note"] as const;
 export type ReleaseVerb = (typeof RELEASE_VERBS)[number];
@@ -100,6 +100,9 @@ export const VERB_PARAMS: readonly VerbParam[] = [
   // The merge verbs' own keys (shared/merge-queue.ts). On no generic tool: the merge thread's tool lists them.
   { wire: "entry", type: "string", mergeOnly: true, tool: { name: "entry", description: "merge.*: a queue entry, by its id (mq_…; merge.status lists them)." }, cli: { flag: "entry", description: "A merge queue entry id" } },
   { wire: "run", type: "string", mergeOnly: true, tool: { name: "run", description: "merge.logs/merge.review: a run, by its id (mr_…)." }, cli: { flag: "run", description: "A merge run id" } },
+  { wire: "before", type: "integer", mergeOnly: true, tool: { name: "before", description: "merge.events: only events older than this seq (page back: the previous page's last seq).", minimum: 1 }, cli: { flag: "before", description: "merge.events: events older than this seq" } },
+  { wire: "since", type: "string", mergeOnly: true, tool: { name: "since", description: "merge.history: the period's start, an ISO date (2026-12-01) or date-time (default 30 days before until)." }, cli: { flag: "since", description: "merge.history: the period's start (ISO date)" } },
+  { wire: "until", type: "string", mergeOnly: true, tool: { name: "until", description: "merge.history: the period's end, an ISO date or date-time, not included (default now)." }, cli: { flag: "until", description: "merge.history: the period's end (ISO date)" } },
   { wire: "step", type: "string", mergeOnly: true, tool: { name: "step", description: "merge.logs: one step of the run, by its id (default every step's tail)." }, cli: { flag: "step", description: "A run step id" } },
   { wire: "note", type: "string", mergeOnly: true, tool: { name: "note", description: "merge.note (and every merge verb the merge thread calls): the entry's note, short free text shown on its row (at most 300 characters; empty clears it)." }, cli: { flag: "note", description: "A note on the entry" } },
   { wire: "withoutSpecs", type: "boolean", mergeOnly: true, cli: { flag: "without-specs", description: "Land without its spec drafts" } },
@@ -169,7 +172,7 @@ export const VERB_FLAGS: { readonly instance: readonly string[]; readonly deploy
   release: ["project", "release", "tag", "step", "state", "summary", "detail", "facts", "text", "commit", "why", "lines", "confirm", "dismiss"],
   instance: ["project", "instance", "checkout", "branch", "from", "slot", "services", "restart", "lines", "keep-data", "resources", "ref", "select", "endpoint", "days", "link", "confirm"],
   deploy: ["project", "target", "commit", "ref", "plan", "deploy", "why", "lines", "override-tests", "override-dirty", "confirm", "dismiss"],
-  merge: ["project", "branch", "checkout", "commit", "entry", "run", "step", "lines", "note", "without-specs", "without-review", "chat", "via", "checks", "select", "why", "verdict", "files", "ours", "theirs", "proposal", "answer", "text", "command", "commands", "none", "takes-min", "requires", "dry-run", "ask", "action", "request", "drafts", "ruling", "choices", "matches"],
+  merge: ["project", "branch", "checkout", "commit", "entry", "run", "step", "lines", "before", "since", "until", "note", "without-specs", "without-review", "chat", "via", "checks", "select", "why", "verdict", "files", "ours", "theirs", "proposal", "answer", "text", "command", "commands", "none", "takes-min", "requires", "dry-run", "ask", "action", "request", "drafts", "ruling", "choices", "matches"],
 };
 
 export const ERROR_CODES = [
@@ -410,7 +413,15 @@ export interface MergeDecl {
   remote?: string;
   /** Landing by merging locally: the branch lands as one commit on the target (a squash) instead of a merge commit. */
   squash?: boolean;
+  /** Files the project regenerates (§app.merge-queue/regenerate): when EVERY file a merge conflicts in (spec drafts
+   *  aside) matches `paths`, the run takes the target's side of them, finishes the merge, runs setup and the install as
+   *  usual, then `run` with the conflicted paths (appended, and in SOVA_REGENERATE_PATHS), and keeps the result only
+   *  when nothing outside `paths` changed. Read from the target's definition only. Absent: every conflict goes the
+   *  usual way. */
+  regenerate?: { paths: string[]; run: Argv; timeout: number };
 }
+/** At most this many globs in `merge.regenerate.paths`. */
+export const REGENERATE_PATHS_MAX = 50;
 
 /** One folder rule: a changed path matching one of `paths` (globs relative to the repository root: `**` any depth,
  *  `*` within a folder, `?` one character) adds the merge check `check` to the run, narrowed by `select` (appended to
@@ -563,11 +574,12 @@ export const DEFINITION_KEYS = {
   rollback: [["steps"], ["none"]],
   credential: ["name", "kind", "check"],
   requires: ["tests"],
-  merge: ["target", "push", "checks", "install", "review", "land", "request", "reuse", "deleteBranches", "rules", "remote", "squash", "reviewFixes", "scan"],
+  merge: ["target", "push", "checks", "install", "review", "land", "request", "reuse", "deleteBranches", "rules", "remote", "squash", "reviewFixes", "scan", "regenerate"],
   mergeCheck: ["id", "label", "run", "timeout", "rerun", "requires", "optional", "needsSelect", "perSelector", "cwd", "env", "report", "rerunTest", "leakScan"],
   mergeReport: [["junit"], ["tap"]],
   mergeRule: ["paths", "check", "select", "why"],
   mergeInstall: ["run", "inputs", "timeout"],
+  mergeRegenerate: ["paths", "run", "timeout"],
   release: ["playbook", "tag", "scheme", "channels", "commit", "checks", "quietMin"],
   releaseCheck: ["id", "label", "run", "timeout", "rerun", "requires", "leakScan"],
 } as const;
@@ -1048,6 +1060,7 @@ function mergeDecl(v: unknown, services: readonly ServiceDecl[]): MergeDecl {
     if (!inputs.length) throw new DefinitionError("$.merge.install.inputs", "name the files whose change needs the install (a lockfile)");
     out.install = { run: argv(x.run, "$.merge.install.run"), inputs, timeout: timeout(x.timeout, "$.merge.install.timeout", HOOK_TIMEOUT_DEFAULT, HOOK_TIMEOUT_MAX) };
   }
+  if (o.regenerate !== undefined) out.regenerate = regenerateDecl(o.regenerate, out.install);
   if (o.review !== undefined) out.review = relPath(o.review, "$.merge.review", true);
   if (o.land !== undefined) {
     if (typeof o.land !== "string" || !(MERGE_LAND_HOWS as readonly string[]).includes(o.land)) throw new DefinitionError("$.merge.land", `must be one of ${MERGE_LAND_HOWS.map((h) => `"${h}"`).join(", ")}`);
@@ -1081,6 +1094,46 @@ function mergeDecl(v: unknown, services: readonly ServiceDecl[]): MergeDecl {
     out.scan = o.scan as (typeof MERGE_SCAN_LEVELS)[number];
   }
   return out;
+}
+
+/** A repository path glob as a RegExp: `**` any depth (including none), `*` within one folder, `?` one character.
+ *  The one reading of the merge section's path globs (folder rules, regenerated files). Pure. */
+export function globRe(glob: string): RegExp {
+  let re = "";
+  for (let i = 0; i < glob.length; i++) {
+    const c = glob[i]!;
+    if (c === "*") {
+      if (glob[i + 1] === "*") {
+        i++;
+        if (glob[i + 1] === "/") {
+          i++;
+          re += "(?:.*/)?";
+        } else re += ".*";
+      } else re += "[^/]*";
+    } else if (c === "?") re += "[^/]";
+    else re += c.replace(/[.+^${}()|[\]\\]/g, "\\$&");
+  }
+  return new RegExp(`^${re}$`);
+}
+
+/** Whether `path` matches one of `globs`. */
+export const globMatches = (globs: readonly string[], path: string): boolean => globs.some((g) => globRe(g).test(path));
+
+/** `merge.regenerate`: globs of generated files and the one command that rebuilds them. A lockfile (an install input)
+ *  is never one (the install runs offline, from what the target has), nor the definition itself. */
+function regenerateDecl(v: unknown, install: MergeDecl["install"]): NonNullable<MergeDecl["regenerate"]> {
+  const x = obj(v, "$.merge.regenerate");
+  keysOnly(x, K.mergeRegenerate, "$.merge.regenerate");
+  if (!Array.isArray(x.paths) || !x.paths.length) throw new DefinitionError("$.merge.regenerate.paths", "must be a non-empty list of path globs");
+  if (x.paths.length > REGENERATE_PATHS_MAX) throw new DefinitionError("$.merge.regenerate.paths", `at most ${REGENERATE_PATHS_MAX} globs`);
+  const paths = x.paths.map((p, i) => ruleGlob(p, `$.merge.regenerate.paths[${i}]`));
+  for (const [i, g] of paths.entries()) {
+    const re = globRe(g);
+    const input = (install?.inputs ?? []).find((f) => re.test(f));
+    if (input) throw new DefinitionError(`$.merge.regenerate.paths[${i}]`, `"${g}" matches ${input}, an install input: a lockfile is never regenerated (the install runs offline)`);
+    if (re.test(CONTRACT_FILE)) throw new DefinitionError(`$.merge.regenerate.paths[${i}]`, `"${g}" matches the project definition (${CONTRACT_FILE}): name only the generated files`);
+  }
+  return { paths, run: argv(x.run, "$.merge.regenerate.run"), timeout: timeout(x.timeout, "$.merge.regenerate.timeout", HOOK_TIMEOUT_DEFAULT, HOOK_TIMEOUT_MAX) };
 }
 
 /** A folder rule's path glob: relative to the repository root, inside it, no empty segment. */
@@ -1332,6 +1385,10 @@ export function parseDefinition(text: string): ProjectDef {
     for (const [j, a] of (def.merge.install?.run ?? []).entries()) {
       const bad = unknownVars(a, vars);
       if (bad) throw new DefinitionError(`$.merge.install.run[${j}]`, bad);
+    }
+    for (const [j, a] of (def.merge.regenerate?.run ?? []).entries()) {
+      const bad = unknownVars(a, mv);
+      if (bad) throw new DefinitionError(`$.merge.regenerate.run[${j}]`, bad);
     }
   }
   if (def.deploy) {

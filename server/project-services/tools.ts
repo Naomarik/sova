@@ -6,6 +6,7 @@ import type { HookCtx, ToolCtx, ToolSpec } from "../../shared/harness";
 import type { ClickChoice } from "../../shared/overseer-card";
 import { parseBlockTags } from "../../shared/playbook-delivery";
 import { playbookDirsIn } from "../../shared/playbooks";
+import { SETUP_NOTE } from "../../shared/setup-start";
 import { readServed, SERVED_FILE_NAME, servedKey } from "../../pi-config/extensions/worktrees/served.ts";
 import { CONTRACT_FILE, DEPLOY_READ_VERBS, DEPLOY_VERBS, exitOf, MERGE_READ_VERBS, MERGE_VERBS, READ_VERBS, RELEASE_READ_VERBS, RELEASE_VERBS, VERB_PARAMS, VERBS, type VerbParam, type VerbResult } from "../../shared/project-contract";
 import { redactingTool, serverRedactor, type Redactor } from "../overseer-redact";
@@ -428,6 +429,8 @@ export async function projectVerbsOffered(ctx: HookCtx, prompt?: string): Promis
   if (prompt && (await startsSetupPlaybook(prompt))) return true;
   for (const h of ctx.branch()) {
     if (h.kind === "user" && (await startsSetupPlaybook(h.blocks.map((b) => (b.type === "text" ? b.text : "")).join("")))) return true;
+    // A Setup chat's instructions come as its hidden note, not its first message (§app.project-setup/context).
+    if (h.kind === "note" && h.noteType === SETUP_NOTE && typeof h.content === "string" && (await startsSetupPlaybook(h.content))) return true;
   }
   return false;
 }
@@ -508,7 +511,7 @@ export const ORDINARY_CHAT_VERBS: readonly string[] = [
 ];
 
 /** The params those verbs take (tool names), in the contract table's order. */
-const ORDINARY_CHAT_ROWS = new Set("project instance checkout branch from services restart lines keep_data resources ref select endpoint link target commit deploy entry run step checks answer request drafts choices text release".split(" "));
+const ORDINARY_CHAT_ROWS = new Set("project instance checkout branch from services restart lines keep_data resources ref select endpoint link target commit deploy entry run step before since until checks answer request drafts choices text release".split(" "));
 
 /** `fold`'s description: what an ordinary chat may do, each verb once, nothing it would only be refused; the merge,
     release and deploy verbs in one line (a merge queue request's note says how to answer it with merge.respond; their

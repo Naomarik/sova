@@ -5,7 +5,7 @@
 // (Archive/Start Fresh with no commits and the Project verbs run beside it: setup-lifecycle.test.ts.)
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, test } from "node:test";
@@ -18,7 +18,7 @@ mkdirSync(join(agentDir, "sessions"), { recursive: true });
 
 const { createOrg, addProject } = await import("../orgs");
 const { closeAllOrgHosts } = await import("../org-engine");
-const { openSetup, setupRecordOf, STILL_WORKING, mergeSetup, readSetup, SETUP_CHANGED_SINCE, SETUP_BRANCH_MOVED, NO_SETUP_PROPOSAL } = await import("./setup-chat");
+const { openSetup, setupRecordOf, setupRecordFileForTest, STILL_WORKING, mergeSetup, readSetup, SETUP_CHANGED_SINCE, SETUP_BRANCH_MOVED, NO_SETUP_PROPOSAL } = await import("./setup-chat");
 const { setMergeQueuesForTest, TRIAL_UNREADABLE } = await import("../merge-queue/wire");
 const { MergeQueues } = await import("../merge-queue/queue");
 const { standInRun } = await import("../merge-queue/testing/queue-kit");
@@ -47,7 +47,7 @@ async function project(): Promise<{ id: string; root: string; orgId: string }> {
 
 /** Stand-ins over real git: a run cuts a real worktree and branch; archive moves the chat's file away. */
 function stand(root: string) {
-  const calls = { runs: 0, chats: [] as { cwd: string; text: string }[], archived: [] as string[], removed: [] as string[] };
+  const calls = { runs: 0, chats: [] as { cwd: string }[], notes: [] as { path: string; text: string }[], sent: [] as { path: string; text: string }[], archived: [] as string[], removed: [] as string[] };
   const state = { working: false };
   let k = 0;
   const tag = root.split("/").pop();
@@ -61,8 +61,8 @@ function stand(root: string) {
       writeFileSync(path, "");
       return { sessionId, path, worktree: { path: wt, branch: `setup/${sessionId}` } };
     },
-    startChat: async (cwd: string, text: string) => {
-      calls.chats.push({ cwd, text });
+    startChat: async (cwd: string) => {
+      calls.chats.push({ cwd });
       const id = `chat-${tag}-${++k}`;
       const path = join(agentDir, "sessions", `${id}.jsonl`);
       writeFileSync(path, "");
@@ -75,6 +75,8 @@ function stand(root: string) {
     },
     working: async () => state.working,
     removeEmpty: async (_pid: string, _sid: string, branch: string) => void calls.removed.push(branch),
+    note: async (path: string, text: string) => (calls.notes.push({ path, text }), true),
+    send: async (path: string, text: string) => void calls.sent.push({ path, text }),
   };
   return { deps, calls, state };
 }
@@ -132,8 +134,9 @@ describe("Start Fresh", () => {
     assert.deepEqual(s.calls.removed, [], "a branch with commits is never removed");
     assert.equal(s.calls.runs, 1, "no new run (it would cut a new branch)");
     assert.equal(s.calls.chats.at(-1)?.cwd, first.worktree!.path);
-    assert.match(s.calls.chats.at(-1)!.text, /## Carrying on/);
-    assert.ok(s.calls.chats.at(-1)!.text.includes(first.worktree!.branch), "its first message names the branch");
+    assert.equal(s.calls.notes.at(-1)?.path, fresh.path, "the new chat's hidden note");
+    assert.match(s.calls.notes.at(-1)!.text, /## Carrying on/);
+    assert.ok(s.calls.notes.at(-1)!.text.includes(first.worktree!.branch), "its note names the branch");
     assert.deepEqual(fresh.worktree, first.worktree);
     const now = setupRecordOf(a.id);
     assert.equal(now.current?.run, first.sessionId, "the proposal stays the first run's");
@@ -151,10 +154,14 @@ describe("a Setup chat whose playbook folder is gone (started before Sova's own 
     writeFileSync(path, `${JSON.stringify(head)}\n${JSON.stringify(msg)}\n`);
   };
 
-  test("Change Setup takes Start Fresh's path by itself; one whose folder is there is reopened; refused while it works", async () => {
+  test("an older chat (no folder recorded): Change Setup takes Start Fresh's path by itself; one whose folder is there is reopened; refused while it works", async () => {
     const a = await project();
     const s = stand(a.root);
     const first = await openSetup(a.id, M, s.deps);
+    // A chat started before the folder was recorded: only its first message names it.
+    const all = JSON.parse(readFileSync(setupRecordFileForTest(), "utf8"));
+    delete all[a.id].current.playbook;
+    writeFileSync(setupRecordFileForTest(), JSON.stringify(all));
     const here = join(tmp, "install", "system-playbooks", "project-setup");
     mkdirSync(here, { recursive: true });
     writeFileSync(join(here, "PLAYBOOK.md"), "# b\n");
@@ -332,5 +339,59 @@ describe("setupChatPaths: every Setup chat, current or replaced", () => {
     assert.ok(paths.has(first.path), "the replaced chat");
     assert.ok(paths.has(fresh.path), "the current chat");
     assert.equal(paths.has(join(agentDir, "sessions", "other.jsonl")), false);
+  });
+});
+
+const { SETUP_KICKOFF, setupRereadFor } = await import("./setup-chat");
+describe("how a new Setup chat opens (§app.project-setup/start, /context)", () => {
+  test("a part that isn't set up starts at once: the hidden note, then the one short message; a set-up part opens quietly, nothing sent", async () => {
+    const a = await project();
+    const s = stand(a.root);
+    const sent: string[] = [];
+    const order: string[] = [];
+    const deps = { ...s.deps, note: async (path: string, text: string) => (order.push(`note ${path}`), s.deps.note(path, text)), send: async (path: string, text: string) => (order.push(`send ${path}`), sent.push(text), s.deps.send(path, text)) };
+    const first = await openSetup(a.id, { ...M, from: "merge-queue" }, deps);
+    assert.deepEqual(order, [`note ${first.path}`, `send ${first.path}`], "the note first, then the kickoff");
+    assert.deepEqual(sent, [SETUP_KICKOFF.merge]);
+    assert.match(s.calls.notes[0]!.text, /## How this chat opens\nSova sent the first message/);
+    assert.match(s.calls.notes[0]!.text, new RegExp(`- Project id: ${a.id}`));
+    assert.ok(s.calls.notes[0]!.text.includes(first.worktree!.branch), "its worktree paragraph names its branch");
+    const rec = setupRecordOf(a.id).current!;
+    assert.ok(rec.playbook && rec.playbookHash, "the folder and the manual's hash recorded with the chat");
+    // Releases set up on the target: from the Releases tab it opens quietly.
+    mkdirSync(join(a.root, ".sova"), { recursive: true });
+    writeFileSync(join(a.root, ".sova/project.json"), `${JSON.stringify({ version: 1, release: { playbook: ".sova/playbook-config/release" } })}\n`);
+    git(a.root, "add", ".sova/project.json");
+    git(a.root, "commit", "-q", "-m", "release");
+    const quiet = await openSetup(a.id, { ...M, fresh: true, from: "releases" }, deps);
+    assert.deepEqual(order.slice(2), [`note ${quiet.path}`], "quiet: the note only");
+    assert.match(s.calls.notes.at(-1)!.text, /Do nothing until they write/);
+    assert.deepEqual(sent, [SETUP_KICKOFF.merge], "nothing sent to the quiet chat");
+  });
+
+  test("a note that can't be written is said, never a chat left without its instructions", async () => {
+    const a = await project();
+    const s = stand(a.root);
+    const { SETUP_NOTE_UNWRITTEN } = await import("./setup-chat");
+    await assert.rejects(openSetup(a.id, M, { ...s.deps, note: async () => false }), (e: Error) => e.message === SETUP_NOTE_UNWRITTEN);
+    assert.deepEqual(s.calls.sent, [], "no kickoff after a note that failed");
+  });
+
+  test("a changed manual is told once, at the chat's next turn; an older chat with no hash, once; another chat, never", async () => {
+    const a = await project();
+    const s = stand(a.root);
+    const first = await openSetup(a.id, M, s.deps);
+    assert.equal(await setupRereadFor(first.sessionId), null, "just read: nothing to say");
+    mkdirSync(join(a.root, ".sova/playbook-config/project-setup"), { recursive: true });
+    writeFileSync(join(a.root, ".sova/playbook-config/project-setup/PLAYBOOK.md"), "# Our notes\n");
+    const line = await setupRereadFor(first.sessionId);
+    assert.match(line ?? "", /The setup manual changed since you read it/);
+    assert.equal(await setupRereadFor(first.sessionId), null, "said once");
+    const all = JSON.parse(readFileSync(setupRecordFileForTest(), "utf8"));
+    delete all[a.id].current.playbookHash;
+    writeFileSync(setupRecordFileForTest(), JSON.stringify(all));
+    assert.match((await setupRereadFor(first.sessionId)) ?? "", /changed since you read it/, "an older chat reads it once");
+    assert.equal(await setupRereadFor(first.sessionId), null);
+    assert.equal(await setupRereadFor("some-other-chat"), null);
   });
 });

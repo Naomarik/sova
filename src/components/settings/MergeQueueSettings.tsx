@@ -457,6 +457,15 @@ function SettingsBody(props: { projectId: string; settings: MergeQueueSettings; 
             {(i) => `When ${i().inputs.length ? i().inputs.join(", ") : "its inputs"} change${i().inputs.length === 1 ? "s" : ""} · ${minutes(i().timeoutSec)}`}
           </Show>
         </Row>
+        <Row label="Regenerated files" end={<Tag source="project" />} hint={s().regenerate ? "A conflict only in these files settles itself: the target's side is taken and this command rebuilds them." : undefined}>
+          <Show when={s().regenerate} fallback="None">
+            {(g) => (
+              <>
+                <span class="text-mono">{g().paths.join(", ")}</span> · <span class="text-mono">{g().run}</span> · {minutes(g().timeoutSec)}
+              </>
+            )}
+          </Show>
+        </Row>
         <Row label="A failed setup" end={<Tag source="sova" />}>
           Tried again once after {s().fixed.setupRetrySec} s
         </Row>

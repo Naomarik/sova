@@ -363,6 +363,15 @@ describe("the watchdog", () => {
     assert.equal("footprintBytes" in m!, false);
   });
 
+  test("the boot line names the figure the ladder weighs: the footprint where a reader exists, else RSS", () => {
+    assert.equal(rig().of("boot")[0]!.memoryFigure, "footprint");
+    const board = ActivityBoard.create();
+    const written: Record<string, any>[] = [];
+    const io = { mono: () => 0, wall: () => 0, rssBytes: () => 1, mainSample: () => null, detail: () => null, write: (r: Record<string, unknown>) => void written.push(r), toMain: () => {} };
+    new StallWatch(board, { beatMs: 1000, stallMs: 2000, tickMs: 1000, memoryFirstBytes: 1000, pid: 1, startedAt: 0 }, io);
+    assert.equal(written[0]!.memoryFigure, "rss");
+  });
+
   test("the hour line has the footprint's peak beside RSS's where one reads, and none where none does", () => {
     const r = rig();
     r.io.footprint = 900;

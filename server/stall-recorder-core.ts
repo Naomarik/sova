@@ -582,7 +582,8 @@ export class StallWatch {
     this.hourStartMono = now;
     this.hourLate = board.lateCounts();
     this.summaries = summariesOf(earlier, cfg.pid);
-    this.emit({ t: "boot" });
+    // Which figure the memory ladder weighs in this process: the footprint where a reader exists, else RSS.
+    this.emit({ t: "boot", memoryFigure: io.footprintBytes ? "footprint" : "rss" });
     if (this.summaries.length) this.io.toMain({ k: "summaries", list: this.summaries });
   }
 

@@ -120,11 +120,11 @@ const KNOWN: Known[] = [
   // 15 s (sessions-index.ts monitorFixedOf -> orgOfSessionPath -> orgs.ts statSync).
   { match: MONITOR_FIXED_ORG_STATS, branch: "(kept: the Resource monitor's 15 s fixed-name check)", why: "asserted below: at most one org-index stat per 15 s (+1)" },
   // Kept, bounded (asserted below): registry push's 60 s refresher checks the public-links route setting
-  // (server/share/registry-push.ts REFRESH_MS -> gateway-client.ts -> public-links.ts).
-  { match: REGISTRY_REFRESH_READS, branch: "(kept: registry push's 60 s route check)", why: "asserted below: at most one public-links read per 60 s (+1)" },
+  // (server/share/registry-push.ts REFRESH_MS -> gateway-client.ts -> public-links.ts), only while routed: none here.
+  { match: REGISTRY_REFRESH_READS, branch: "(kept: registry push's 60 s route check, only while routed)", why: "asserted below: none with no client (not routed), at most one public-links read per 60 s (+1) with one" },
   // Kept, bounded (asserted below): static previews' 60 s sweep checks preview-links.json for expired/sibling links
-  // (server/project-previews.ts startStaticPreviews -> preview-links.ts).
-  { match: PREVIEW_SWEEP_STATS, branch: "(kept: static previews' 60 s expiry sweep)", why: "asserted below: at most one preview-links stat per 60 s (+1)" },
+  // (server/project-previews.ts startStaticPreviews -> preview-links.ts), only while there is something to sweep.
+  { match: PREVIEW_SWEEP_STATS, branch: "(kept: static previews' 60 s expiry sweep, only while a preview may end)", why: "asserted below: its first pass only with no client (no preview), at most one preview-links stat per 60 s (+1) with one" },
   // Kept, bounded (asserted below): the release stall watch checks for quiet open releases every 60 s
   // (server/project-services/release.ts startWatch -> checkQuiet -> roots).
   { match: RELEASE_STALL_DIRS, branch: "(kept: the release stall watch's 60 s folder check)", why: "asserted below: at most one readdir per 60 s (+1)" },
@@ -137,9 +137,6 @@ const KNOWN: Known[] = [
   // its store (schedules.ts readStore), reading and parsing it only when it changed.
   { match: /^timers\.schedules tick$/, branch: "(kept: a schedules tick, at a due time only)", why: "asserted below: at most one a window" },
   { match: SCHEDULE_STATS, branch: "(kept: a schedules tick checks its store's stat)", why: "asserted below: one stat per tick" },
-  // Kept, bounded: the outreach sender watch (outreach/core.ts, every 60 s, unscaled, even with no sender configured)
-  // reads its settings file to know which senders are in use. Asserted below: at most one read a minute (+1).
-  { match: /^(reads\.outreach settings\.|fs\.sampledCallers\.\S+ server\/outreach\/settings\.ts:\d+ < server\/outreach\/settings\.ts:\d+ < server\/outreach\/targets\.ts:\d+ < server\/outreach\/core\.ts:\d+$)/, branch: "(kept: the outreach sender watch reads its settings once a minute)", why: "asserted below: at most one read a minute, plus one" },
   // The tour sweep's owner roots (tours/ownership.ts → paths.ts extraSessionRoots → the org index's stat), sampled
   // with the chain cut before server/tours/: the tours' own only in a window where a tour sweep pass ran. Ahead of the
   // client-only entry below, which matches the org index's files too: listed after it, it never explained this chain.
@@ -300,8 +297,6 @@ function judge(label: string, w: WindowResult, client: boolean): void {
   const beats = 2 * Math.max(BEATING, w.writers ?? 0) * (Math.ceil(WINDOW_MS / BEAT_MS) + 1);
   assert.ok((w.counters["reads.live records.count"] ?? 0) <= beats, `at most two reads per heartbeat (${label}): ${w.counters["reads.live records.count"]} > ${beats}`);
   assert.ok((w.counters["list.liveListings"] ?? 0) <= Math.ceil(WINDOW_MS / 60_000), `the live folder listed at most once a minute (${label}): ${w.counters["list.liveListings"]}`);
-  const outreach = w.counters["reads.outreach settings.count"] ?? 0;
-  assert.ok(outreach <= Math.ceil(WINDOW_MS / 60_000) + 1, `the outreach settings read at most once a minute (${label}): ${outreach}`);
   assert.ok((w.counters["list.liveNameChecks"] ?? 0) <= beats, `at most two looks at the live folder's names per heartbeat (${label}): ${w.counters["list.liveNameChecks"]} > ${beats}`);
   assert.ok((w.counters["list.liveCatchUps"] ?? 0) <= beats, `at most two catch-up listings per heartbeat (${label}): ${w.counters["list.liveCatchUps"]} > ${beats}`);
   // The kept wake-keeper checks: one stat per followed folder (the homes holding wakes, here the job chats') and the
@@ -370,8 +365,13 @@ function judgeKeptPolls(label: string, c: Record<string, number>, client: boolea
   assert.ok(overseerPush <= overseerPushMost, `the Overseer's push-settings reads (${label}): ${overseerPush}, bound ${overseerPushMost} a window`);
   assert.ok(monitorAppends <= monitorAppendsMost, `the Resource monitor's 30 s rollup appends (${label}): ${monitorAppends}, bound ${monitorAppendsMost} a window`);
   assert.ok(monitorFixed <= monitorFixedMost, `the Resource monitor's 15 s fixed-name org stats (${label}): ${monitorFixed}, bound ${monitorFixedMost} a window`);
-  assert.ok(registryRefresh <= minuteMost, `registry push's 60 s route checks (${label}): ${registryRefresh}, bound ${minuteMost} a window`);
-  assert.ok(previewSweep <= minuteMost, `static previews' 60 s expiry sweep stats (${label}): ${previewSweep}, bound ${minuteMost} a window`);
+  // The fixture is routed through no gateway and has no preview: with no client, the refresher never stands and the
+  // sweep makes only its first pass after start, two stats: its sweep and its look whether to go on (a client's own reads
+  // may share these chains).
+  const registryMost = client ? minuteMost : 0;
+  const previewMost = client ? minuteMost : 2 + sampleSlack;
+  assert.ok(registryRefresh <= registryMost, `registry push's 60 s route checks (${label}): ${registryRefresh}, bound ${registryMost} a window`);
+  assert.ok(previewSweep <= previewMost, `static previews' 60 s expiry sweep stats (${label}): ${previewSweep}, bound ${previewMost} a window`);
   assert.ok(releaseDirs <= minuteMost, `the release stall watch's 60 s folder checks (${label}): ${releaseDirs}, bound ${minuteMost} a window`);
   assert.ok(releaseReads <= releaseReadsMost, `the release stall watch's requests reads (${label}): ${releaseReads}, bound ${releaseReadsMost} a window`);
   assert.ok(compressedStats <= compressedMost, `the archive-compress store's stats (${label}): ${compressedStats}, bound ${compressedMost} a window`);

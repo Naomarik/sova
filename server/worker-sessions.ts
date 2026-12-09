@@ -86,10 +86,10 @@ const sameNames = (a: ScanEntry["names"], b: ScanEntry["names"]): boolean => {
   return x.length === Object.keys(b ?? {}).length && x.every(([ref, name]) => b?.[ref] === name);
 };
 
-/** What `parents` reads of the live records, and nothing else: their previews and clocks move all the time. */
 /** Live records by session file, then pid: the folder's own order is no fact about them. */
 const byOwner = (a: RawLiveRecord, b: RawLiveRecord): number => (a.sessionFile ?? "").localeCompare(b.sessionFile ?? "") || a.pid - b.pid;
 
+/** What `parents` reads of the live records, and nothing else: their previews and clocks move all the time. */
 function liveWorkersKey(live: readonly RawLiveRecord[]): string {
   return JSON.stringify(
     live.map((r) => {

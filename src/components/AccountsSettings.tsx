@@ -302,6 +302,10 @@ function PoolLogins(props: LoginActions & {
   onSignIn: (id: string) => void;
 }) {
   const deviceLabel = (id: string) => props.pool.devices.find((d) => d.id === id)?.label ?? id;
+  // A minute clock: a usage figure goes when its window resets, a return request when it expires, with the page left open.
+  const [now, setNow] = createSignal(Date.now());
+  const tick = setInterval(() => setNow(Date.now()), 60_000);
+  onCleanup(() => clearInterval(tick));
   const groups = (): AccountGroup<ClaudePoolLogin>[] => accountGroups(props.pool.logins, loginFacts);
   const order = (ids: string[] | null) => {
     if (ids) props.act("order", () => putClaudePoolOrder(ids));
@@ -356,7 +360,7 @@ function PoolLogins(props: LoginActions & {
                 index={gi()}
                 total={groups().length}
                 busy={props.busy}
-                usage={accountUsage(group.logins, Date.now())}
+                usage={accountUsage(group.logins, now())}
                 onMove={(by) => order(moveAccount(groups(), gi(), by, loginFacts))}
               >
                 <For each={group.logins}>

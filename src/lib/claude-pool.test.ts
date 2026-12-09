@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { ClaudePoolInfo, ClaudePoolLogin } from "../../shared/protocol";
-import { accountUsage, deviceLoginChip, holderChip, movingText, poolActions, usageText } from "./claude-pool";
+import { accountUsage, deviceLoginChip, heldBy, heldLoginsWarning, holderChip, movingText, poolActions, usageText } from "./claude-pool";
 
 const login = (over: Partial<ClaudePoolLogin> = {}): ClaudePoolLogin => ({
   id: "l-000000a1",
@@ -79,4 +79,22 @@ test("the Mesh page chip names what a device holds, or says it holds none", () =
   };
   assert.equal(deviceLoginChip(pool, "desk").text, "Claude: one@example.com");
   assert.equal(deviceLoginChip(pool, "phone").text, "No Claude login");
+});
+
+test("the Mesh page's Sync logins warning counts what a device holds, used or kept free", () => {
+  const at = (device: string, free = false) => ({ device, label: device, free, stuck: false, since: 1 });
+  const pool: ClaudePoolInfo = {
+    self: "desk",
+    keeper: { id: "mac", label: "Mac", up: true },
+    devices: [],
+    logins: [login({ id: "a", holder: at("mac") }), login({ id: "b", holder: at("mac", true) }), login({ id: "c", holder: at("desk") })],
+  };
+  assert.equal(heldBy(pool, "mac"), 2);
+  assert.equal(heldBy(pool, "phone"), 0);
+  assert.equal(heldLoginsWarning(0, "Mac"), undefined);
+  const one = heldLoginsWarning(1, "Mac")!;
+  const two = heldLoginsWarning(2, "Mac")!;
+  assert.match(one.switch, /^Mac holds 1 Claude login\. .*ask for it back\.$/);
+  assert.match(two.switch, /^Mac holds 2 Claude logins\. .*ask for them back\.$/);
+  assert.match(two.row, /Sync logins is off for Mac.*the 2 Claude logins it holds/);
 });

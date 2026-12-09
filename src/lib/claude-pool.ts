@@ -77,6 +77,27 @@ export function poolActions(l: ClaudePoolLogin): { returnable: boolean; pinnable
   };
 }
 
+/** How many of the pool's logins a device has: in use there, or kept free there as the keeper. */
+export function heldBy(pool: ClaudePoolInfo, device: string): number {
+  return pool.logins.filter((l) => l.holder.device === device).length;
+}
+
+const logins = (n: number) => `${n} Claude ${n === 1 ? "login" : "logins"}`;
+
+/**
+ * The Mesh page's words for a device holding pool logins, by the Sync logins switch this host gives
+ * it (§mesh.ui/page): `switch` under the switch, true whether it is on or off (the warning before
+ * turning it off); `row` on the host's row while it is off. Undefined when it holds none.
+ */
+export function heldLoginsWarning(n: number, name: string): { switch: string; row: string } | undefined {
+  if (n <= 0) return undefined;
+  const them = n === 1 ? "it" : "them";
+  return {
+    switch: `${name} holds ${logins(n)}. While this is off, this device can't ask for ${them} back.`,
+    row: `Sync logins is off for ${name}, so this device can't ask for the ${logins(n)} it holds.`,
+  };
+}
+
 /** The Mesh page's chip for a device: the login(s) it holds, else "No login". */
 export function deviceLoginChip(pool: ClaudePoolInfo, device: string): { text: string; title: string } {
   const d: ClaudePoolDevice | undefined = pool.devices.find((x) => x.id === device);

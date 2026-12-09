@@ -246,6 +246,7 @@
   line-height: var(--lh-caption);
   color: var(--color-ink-2);
 }
+.mesh-sync-meta.mesh-access-warn { color: var(--status-warn); }
 .mesh-access-theirs { display: flex; flex-direction: column; gap: 2px; padding-top: var(--space-2); border-top: 1px solid var(--color-border); }
 .mesh-access-preset,
 .mesh-add-preset { max-width: 360px; }

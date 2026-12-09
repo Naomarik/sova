@@ -3,7 +3,7 @@ import { ApiError, claimMeshLogin, fetchFrontDoor, fetchMesh, fetchMeshAccess, f
 import { MESH_PRESETS, PRESET_HINT, PRESET_LABEL, type MeshAccessView, type MeshPreset } from "../lib/mesh-access";
 import { PeerAccess } from "./MeshAccess";
 import { MeshPairings } from "./MeshPairings";
-import { deviceLoginChip } from "../lib/claude-pool";
+import { deviceLoginChip, heldBy, heldLoginsWarning } from "../lib/claude-pool";
 import type { ClaudePoolInfo } from "../../shared/protocol";
 import { copyText } from "../lib/ui-state";
 import { relativeTime } from "../lib/format";
@@ -371,6 +371,14 @@ export function MeshView(props: { now: number; titleRef?(el: HTMLHeadingElement)
                   {/* Where its build sits against this host's, in any state (§mesh.ui/page). */}
                   <Show when={buildLineOf(p.id)}>{(line) => <p class="list-meta" data-testid="mesh-host-build">{line()}</p>}</Show>
                   <Show when={pool()}>{(pl) => <ClaudeLoginChip pool={pl()} device={p.id} />}</Show>
+                  {/* Sync logins off for a host that holds pool logins: this host can't ask for them (§mesh.ui/page). */}
+                  <Show when={accessOf(p.id)?.effective["sync.logins"] === false && pool() && heldLoginsWarning(heldBy(pool()!, p.id), p.label || p.id)}>
+                    {(w) => (
+                      <p class="mesh-host-warn" data-testid="mesh-host-logins-off">
+                        {w().row}
+                      </p>
+                    )}
+                  </Show>
                 </div>
                 <PeerStateChip peer={p} />
                 <button
@@ -389,6 +397,7 @@ export function MeshView(props: { now: number; titleRef?(el: HTMLHeadingElement)
                       peer={a()}
                       others={(state()?.peers ?? []).filter((o) => o.id !== p.id).map((o) => o.label || o.id)}
                       logins={access()?.logins ?? []}
+                      heldLogins={pool() ? heldBy(pool()!, p.id) : 0}
                       locked={!!access()?.error}
                       onSaved={(v) => setAccess(v)}
                     />

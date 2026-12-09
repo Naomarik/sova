@@ -21,6 +21,7 @@ import {
   type MeshGrant,
   type MeshPreset,
 } from "../lib/mesh-access";
+import { heldLoginsWarning } from "../lib/claude-pool";
 import { announce } from "../lib/ui-state";
 
 // "What <peer> can see here" (§mesh.peers/grants): one peer's grant on this host, under its row on
@@ -32,6 +33,8 @@ export function PeerAccess(props: {
   /** Every other peer's label: who can still pass a synced category on. */
   others: string[];
   logins: MeshAccessView["logins"];
+  /** How many of the pool's Claude logins it holds (§app.claude-logins/pool): the Sync logins switch warns of them. */
+  heldLogins?: number;
   /** The file can't be read: nothing here can be changed until it's fixed. */
   locked: boolean;
   onSaved(view: MeshAccessView): void;
@@ -115,6 +118,10 @@ export function PeerAccess(props: {
                     {/* Sync replicates host to host: this host's "off" limits only its own exchange. */}
                     <Show when={SYNC_CAPS.includes(c) && !on(c) && props.others.length > 0}>
                       <span class="mesh-sync-meta mesh-access-transit">{transitLine(props.others, name())}</span>
+                    </Show>
+                    {/* Before it is turned off, and while it is: the Claude logins that device holds can't be asked back. */}
+                    <Show when={c === "sync.logins" && heldLoginsWarning(props.heldLogins ?? 0, name())}>
+                      {(w) => <span class={on(c) ? "mesh-sync-meta" : "mesh-sync-meta mesh-access-warn"}>{w().switch}</span>}
                     </Show>
                   </span>
                   <span class="toggle-box" />

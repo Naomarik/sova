@@ -3,7 +3,7 @@ import { getExtensionCardsTrust, setCardTrust } from "../lib/api";
 import { openSettings } from "../lib/settings-nav";
 import { toast } from "../lib/ui-state";
 import type { ExtensionInfo, SessionSummary } from "../../shared/protocol";
-import { extFrameSrc, extRouteFromHash, MAXIMIZED, parseExtMessage, subFromExtHash } from "../lib/ext-route";
+import { extFrameSrc, extRouteFromHash, MAXIMIZED, OPEN_SESSION, openSessionResult, parseExtMessage, subFromExtHash } from "../lib/ext-route";
 import { focusHeadingOnArrival } from "../lib/screen-focus";
 import { additionsMuted, additionsOff, slotPolicy } from "../lib/reply-place";
 import { rowAdditionsMuted, rowAdditionsOff, rowPolicy } from "../lib/row-place";
@@ -41,8 +41,11 @@ export function ExtensionView(props: {
   /** The list has loaded at least once, so a missing `info` means not installed. */
   loaded: boolean;
   titleRef?(el: HTMLHeadingElement): void;
-  /** Open a session the extension created, the way New Session opens its own (ext-contract §3.6). */
-  onOpenSession(session: SessionSummary): void;
+  /**
+   * Open a session the extension created, the way New Session opens its own (ext-contract §3.6).
+   * `host`: the mesh peer it lives on. Returns why it was refused (an unknown host), else null.
+   */
+  onOpenSession(session: SessionSummary, host?: string): string | null;
   /** The extension moved to its own route `sub` (null: its home): mirror it into the page URL. */
   onRoute(sub: string | null): void;
   /** Maximized or not, for the app root's `data-ext-maximized`. */
@@ -75,13 +78,18 @@ export function ExtensionView(props: {
     if (!r) return;
     if ("error" in r) {
       warnOnce(`[ext ${props.id}] ignored ${r.error}`);
+      if (r.error.startsWith(OPEN_SESSION + ":")) frame?.contentWindow?.postMessage(openSessionResult(r.error), location.origin);
       return;
     }
     switch (r.kind) {
       // A fresh session has no messages, so it isn't in the list yet, and a plain `#/s/<path>`
       // would find nothing: the extension hands the session over instead.
-      case "open-session":
-        return props.onOpenSession(r.session);
+      case "open-session": {
+        const error = props.onOpenSession(r.session, r.host);
+        if (error) warnOnce(`[ext ${props.id}] ignored ${error}`);
+        frame?.contentWindow?.postMessage(openSessionResult(error ?? undefined), location.origin);
+        return;
+      }
       case "maximize":
         return setMax(true);
       case "restore":

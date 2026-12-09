@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import type { SessionSummary } from "../../shared/protocol";
-import { extFrameSrc, extHref, extRouteFromHash, MAXIMIZE, OPEN_SESSION, parseExtMessage, RESTORE, ROUTE, subFromExtHash } from "./ext-route";
+import { extFrameSrc, extHref, extRouteFromHash, MAXIMIZE, OPEN_SESSION, OPEN_SESSION_RESULT, openSessionResult, parseExtMessage, RESTORE, ROUTE, subFromExtHash } from "./ext-route";
 
 test("extRouteFromHash reads #/ext/<id>, with or without a trailing slash, as the extension's home", () => {
   assert.deepEqual(extRouteFromHash("#/ext/acme"), { id: "acme", sub: null });
@@ -71,6 +71,23 @@ describe("parseExtMessage", () => {
     assert.deepEqual(parse({}), { kind: "open-session", session: real });
     const remote = { ...real, target: "box-1", remoteCwd: "/srv/app", live: { pid: 7, status: "idle" }, model: "zai/glm-5.3" };
     assert.deepEqual(withSession(remote), { kind: "open-session", session: remote });
+  });
+
+  test("an optional host names the mesh peer the session lives on", () => {
+    assert.deepEqual(parse({ data: { type: OPEN_SESSION, session: real, host: "peer-1" } }), { kind: "open-session", session: real, host: "peer-1" });
+    assert.deepEqual(parse({ data: { type: OPEN_SESSION, session: real, host: undefined } }), { kind: "open-session", session: real });
+  });
+
+  test("a host that is not a non-empty string is refused with the reason", () => {
+    for (const host of [null, 7, "", {}, ["peer-1"], true]) {
+      assert.deepEqual(parse({ data: { type: OPEN_SESSION, session: real, host } }), { error: "sova:open-session: host must be a non-empty string when present" }, JSON.stringify(host));
+    }
+  });
+
+  test("openSessionResult builds the answer: ok, or ok:false with why", () => {
+    assert.deepEqual(openSessionResult(), { type: OPEN_SESSION_RESULT, ok: true });
+    assert.deepEqual(openSessionResult("nope"), { type: "sova:open-session-result", ok: false, error: "nope" });
+    assert.equal(OPEN_SESSION_RESULT, "sova:open-session-result");
   });
 
   test("another origin or another window is ignored silently", () => {

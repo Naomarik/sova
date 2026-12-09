@@ -719,6 +719,23 @@ incomplete one is ignored, and the browser console logs why. Sova opens an accep
 way New Session does, with the composer focused. A session that is already in the list
 can still be opened with `window.parent.location.hash = "#/s/" + encodeURIComponent(path)`.
 
+To open a session the extension created on a mesh peer (`POST /peer/<peerId>/api/sessions`), add
+the peer's id as `host`:
+
+```js
+window.parent.postMessage({ type: "sova:open-session", session, host: peerId }, location.origin);
+```
+
+Sova checks that `host` is a configured mesh peer, records that the session lives there (as New
+Session does after creating on a host) and opens it. An unknown or non-string `host` opens
+nothing and logs why in the console.
+
+Sova answers every `sova:open-session` into the extension's frame with
+`{ type: "sova:open-session-result", ok: boolean, error?: string }`. A Sova that predates the
+answer never sends it, nor does it read `host` (it would open the session on the local host and
+fail), so an extension that needs `host` waits a moment for the answer and falls back when none
+comes.
+
 To match Sova's look, link `/design/tokens.css` and `/design/base.css`. To follow the theme the
 user picks, copy the parent page's theme when the page loads, and again whenever it changes:
 

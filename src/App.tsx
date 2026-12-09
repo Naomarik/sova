@@ -1678,7 +1678,16 @@ export function App() {
                     sub={extRoute()?.sub ?? null}
                     info={extensions.data()?.find((e) => e.id === id)}
                     loaded={!extensions.pending()}
-                    onOpenSession={adoptCreated}
+                    onOpenSession={(s, host) => {
+                      // A session created on a mesh peer: record its host first, as New Session does,
+                      // so the route reads it from the peer. An unknown host opens nothing.
+                      if (host) {
+                        if (!peerInfo(host)) return `sova:open-session: host "${host}" is not a configured mesh peer`;
+                        noteHost(s.path, host);
+                      }
+                      adoptCreated(s);
+                      return null;
+                    }}
                     onRoute={(sub) => {
                       // The extension navigated inside itself: the page URL follows, so a reload or
                       // a copied link comes back to the same place. replaceState: no history entry,

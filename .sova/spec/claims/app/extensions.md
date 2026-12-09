@@ -262,6 +262,16 @@ is a main-pane page like a session (`data-view="session"`), with the back link.
   the list, and the composer takes the focus. Setting `parent.location.hash` to `#/s/<path>`
   still opens a session the list already has. For a brand-new one it shows "Couldn't find this
   session", and that is why the message exists.
+- **Opening a session that lives on a mesh peer.** The message may carry `host: "<peerId>"` next to
+  `session`, for a session the extension created with `POST /peer/<peerId>/api/sessions`. `host`,
+  when present, must be a non-empty string, else the message is refused and logged like an
+  incomplete session. It must name a configured mesh peer: Sova then records that the session
+  lives there (as New Session does after creating on a host) and opens it as above. An unknown
+  host opens nothing and is logged once.
+- **The answer.** After handling or refusing a `sova:open-session`, Sova posts
+  `{type: "sova:open-session-result", ok: boolean, error?: string}` into the extension's frame
+  (`ok: false` carries the reason). A Sova without it never answers, which is how an extension
+  detects support and falls back.
 
 ## §app.extensions/cards — Landing-page cards
 

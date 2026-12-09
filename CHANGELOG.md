@@ -4,6 +4,38 @@ What changed in each Sova release, newest first: the highlights, written by hand
 list. The install command installs the newest release (the `stable` tag); `SOVA_REF=vX.Y.Z` installs
 or keeps one release. How a release is cut: [CONTRIBUTING.md](CONTRIBUTING.md#releases).
 
+## v0.20.1 — 2026-12-09
+
+A quieter server at rest, Bun 1.4.4, Claude sign-in fixes, and a merge queue week with a landing
+review. 30 commits on the main line since v0.20.0 (16 merged branches). The highlights:
+
+- **Quieter when idle.** With nothing happening, the server now does close to no work: background
+  jobs, project services, chat supervisors, schedules, tours, coding-session rows, project git and
+  the session list follow events instead of polling every few seconds, and re-read a file only when
+  it changed. Schedules run on one timer set to the next due time. A paused schedule comes back on
+  its own once what paused it clears.
+- **Bun 1.4.4.** Sova now runs on Bun 1.4.4; an update fetches it into the install's `.bun/`. A
+  chat message over the 16 MiB cap is refused the same way on every connection.
+- **Claude sign-in.** Sova reads the sign-in link newer Claude Code versions print (on its own
+  line or as a terminal hyperlink). Settings → Accounts shows this device's standing for a login it
+  holds, beside its account's limit from elsewhere, and the button beside a Sign in again chip says
+  Open Settings.
+- **Merge queue.** The Merge Queue tab has a week: branches landed, how many needed more than one
+  Land, Land to landed, and how long cards waited on you, each opening to its branches. Ask the
+  Setup chat how landing is going (**Review How Landing Is Going**) for a landing review built
+  from the queue's counted history. A project may name the files it regenerates and the command
+  that rebuilds them (Settings → Merge Queue shows them): a conflict only in those files then
+  settles itself. The Setup chat starts calmly, with its instructions out of view (Show What the
+  Chat Was Told). Fixes: no more false "Land again" cards, one request after a conflict, and
+  Check Again, or a fix answered Fixed with nothing new, puts the branch back in line.
+- **Sturdier.** One unreadable session no longer stops the message labeller's pass. A remembered
+  worktree folder that is gone is looked up again. Merge queue cards never show an older view over
+  a newer one.
+
+**Going back to v0.20.0:** nothing in your settings, chats or chat homes changes format; v0.20.0
+runs as before, on Bun 1.4.2. It ignores a project's regenerated files, so a conflict in them goes
+back to being the branch's to fix.
+
 ## v0.20.0 — 2026-12-07
 
 Sova's own web search, chats on your Google AI plan through Antigravity (experimental), a link menu

@@ -258,10 +258,11 @@ Spend `--color-accent` on only three things:
 Selected rows and user bubbles take `--color-accent-tint`. Anything else that "needs color" is a
 status (`--status-*`), and always pairs a dot or icon with a word.
 
-A session row's branch marks (§app.session-list/content-rules "Row line 3") take no tone at all:
-each status is a symbol of its own in the row's muted ink, with no word on the row, its words in
+A session row's branch marks (§app.session-list/content-rules "Row line 3") each take their
+state's tone: ready and done success, needs you warn, needs a fix error, waiting for the merge
+thread and queued info, and checking `--color-accent` (a small, still glyph). Each status is also a symbol of its own, with no word on the row, its words in
 its `title` and the row's accessible name, so neither colour nor a missing word is ever the only
-signal; its checking mark stays still (Motion).
+signal; its checking mark stays still (Motion). The worktree count beside them stays muted.
 
 The waiting glyph's context arc (§chat.composer/waiting-badge), on the composer's badge and on
 every row of the Agents board and a project's Sessions tab (§app.insights/team-cards,
@@ -274,9 +275,9 @@ State changes use `--dur-fast` and `--ease-standard`. The modal, scrim, toast, a
 fade in over `--dur-base`. Only two things loop:
 
 - The `live-pulse` on `.chip-live .chip-dot` and `.live-dot`. It means work is happening now.
-  In a sidebar session row it is the lead mark, and only while it is the replying mark (Busy's
-  dot) or the subagents-working mark (the `subagents` glyph): a row has one lead mark, so one
-  moving thing at most, and nothing else in the row moves. A
+  In a sidebar session row it is the activity column on the row's left: the replying mark (Busy's
+  dot), or, with no dot, the number of subagents working; one moving thing at most, and nothing
+  else in the row moves (no lead mark pulses). A
   folder head holding an agent at work pulses Busy's dot (`.session-group-active`). In the collapsed pane
   (the spine, §app/session-list) it is `.spine-dot-busy` and `.spine-dot-working`, one dot per tile, and nothing
   else in the spine moves.

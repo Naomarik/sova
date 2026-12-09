@@ -10,12 +10,15 @@
       "src/lib/session-row.snapshot.json",
       "src/lib/branch-status.ts",
       "src/components/WaitingGlyph.tsx",
-      "src/app.css"
+      "src/app.css",
+      "src/lib/row-card-scope.ts",
+      "src/components/RowHoverCard.tsx",
+      "src/lib/branch-status.test.ts"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-09T14:39Z",
-      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#1d4351f5"
+      "at": "2026-12-09T18:31Z",
+      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#c701fc55"
     }
   },
   "§app.session-list/anatomy": {
@@ -34,12 +37,13 @@
       "src/app.css",
       "src/components/WaitingGlyph.tsx",
       "src/lib/signals.ts",
-      "src/design/base.css"
+      "src/design/base.css",
+      "src/lib/branch-status.test.ts"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-09T14:39Z",
-      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#1d4351f5"
+      "at": "2026-12-09T18:31Z",
+      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#c701fc55"
     }
   },
   "§app.session-list/archive-by-date": {
@@ -293,12 +297,16 @@
       "src/lib/row-place.test.ts",
       "src/lib/row-place-rule.test.ts",
       "src/design/base.css",
-      "src/lib/list-place-row.test.ts"
+      "src/lib/list-place-row.test.ts",
+      "src/lib/row-profile.ts",
+      "src/lib/row-profile.test.ts",
+      "src/lib/profiles.ts",
+      "src/lib/row-card-scope.ts"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-09T14:39Z",
-      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#1d4351f5"
+      "at": "2026-12-09T18:31Z",
+      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#c701fc55"
     }
   },
   "§app.session-list/drop-overlay": {
@@ -323,12 +331,13 @@
       "src/lib/optimistic-archive.ts",
       "src/lib/optimistic-archive.test.ts",
       "src/lib/archive-block.ts",
-      "src/lib/archive-block.test.ts"
+      "src/lib/archive-block.test.ts",
+      "src/components/RowHoverCard.tsx"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-11-16T13:19Z",
-      "source": "pi-session:5068e8f9-2d24-48d8-abd8-090a2bcad97b#905b1a76"
+      "at": "2026-12-09T17:27Z",
+      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#e051157f"
     }
   },
   "§app.session-list/first-listing": {
@@ -482,8 +491,36 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-09T14:39Z",
-      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#1d4351f5"
+      "at": "2026-12-09T17:20Z",
+      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#e051157f"
+    }
+  },
+  "§app.session-list/hover-card": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "src/components/Sidebar.tsx",
+      "src/lib/row-hover-card.ts",
+      "src/components/SettingsDialog.tsx",
+      "src/lib/row-card.ts",
+      "src/lib/row-card-place.ts",
+      "src/lib/row-card-control.ts",
+      "src/components/RowHoverCard.tsx",
+      "src/components/row-hover-card.css",
+      "src/lib/row-card.test.ts",
+      "src/lib/row-card-scope.ts",
+      "src/lib/row-hover-card.test.ts",
+      "server/sidebar-row-card.integration.test.ts",
+      "src/components/RowPlace.tsx",
+      "src/components/WaitingGlyph.tsx",
+      "src/lib/session-row.test.ts",
+      "src/lib/branch-status.test.ts"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-09T18:31Z",
+      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#c701fc55"
     }
   },
   "§app.session-list/list-builds": {
@@ -778,8 +815,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-09T14:39Z",
-      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#1d4351f5"
+      "at": "2026-12-09T17:20Z",
+      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#e051157f"
     }
   },
   "§app.session-list/recent": {
@@ -866,12 +903,13 @@
       "src/components/Sidebar.tsx",
       "src/lib/auto-title.ts",
       "src/lib/session-actions.ts",
-      "src/lib/auto-title.test.ts"
+      "src/lib/auto-title.test.ts",
+      "src/components/RowHoverCard.tsx"
     ],
     "agreed": {
-      "by": "omar",
-      "at": "2026-11-26T02:17Z",
-      "source": "pi-session:bba371e6-c04d-4cbe-88ff-2e14aab0de49#794f40ca"
+      "by": "user",
+      "at": "2026-12-09T17:27Z",
+      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#e051157f"
     }
   },
   "§app.session-list/saved-listing": {
@@ -992,7 +1030,11 @@
     "code": [
       "src/design/base.css",
       "src/app.css",
-      "src/waiting-glyph.css"
+      "src/waiting-glyph.css",
+      "src/components/row-hover-card.css",
+      "src/components/WaitingGlyph.tsx",
+      "src/lib/waiting.ts",
+      "src/lib/branch-status.test.ts"
     ]
   },
   "§app.session-list/working-now": {

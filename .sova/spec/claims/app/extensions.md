@@ -692,9 +692,9 @@ is on an older host, and it maximizes inside its own iframe instead.
 
 Line 3 of a row in the sessions pane, its facts line (§app.session-list/content-rules "Row line
 3"; line 2 while the row has no summary), is a place that Sova's own badge and extensions both add
-to. Sova's merge-readiness badge (§chat.worktrees/readiness) is the place's built-in: Sova draws it
-through the place, after the row's worktree and branch marks, with the same words, title and
-markup as before. The chips that extensions add come after it, last on the line; the row shows no
+to. Sova's merge-readiness badge (§chat.worktrees/readiness), which now only ever says `restart
+pending`, is the place's built-in: Sova draws it through the place, after the row's worktree and
+branch marks and its other facts, with the same title and markup as before. The chips that extensions add come after it, last on the line; the row shows no
 model. A row with no other fact and no chip has no line 3. With no extension that adds to rows,
 every row is exactly the row it was, and the pane asks nothing.
 
@@ -713,8 +713,10 @@ every row is exactly the row it was, and the pane asks nothing.
   spaces and plain punctuation), a `tone` (`ok`, `warn`, `error`, `info` or `muted`), and an
   optional `title` of at most 120 plain characters. A row chip does nothing when pressed, because
   the row is the link to its session: a chip with an `href` or an `action` is dropped. A chip whose
-  label is one of Sova's own words on a row is dropped too, with case ignored: `TUI`, `Draft`,
-  `replying`, `job running`, `Compressed`, `{n} topic` or `{n} topics`, `restart pending`, `{n} follow-up` or `{n} follow-ups`, `{n} of {m}` (the merged count rows used to show), the
+  label is one of Sova's own words on a row is dropped too, with case ignored (`replying` is no
+  longer one: a row's time column never says it): `TUI`, `Draft`,
+  `job running`, `Compressed`, `{n} topic` or `{n} topics`, `restart pending`, `{n} follow-up` or `{n} follow-ups` (the count rows used to show, which a
+  connected host on an older version still draws), `{n} of {m}` (the merged count rows used to show), the
   branch status's words as a figure, any number then the words, built from the one word table the
   status and the chat's worktrees control read (§chat.composer/worktrees-control), one and many:
   `{n} needs you`, `{n} need you`, `{n} needs a fix`, `{n} need a fix`, `{n} ready`, `{n} checking`,

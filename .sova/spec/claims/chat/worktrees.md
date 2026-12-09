@@ -734,7 +734,8 @@ Routine follow-ups, also mechanical:
   only its version, still asks for one, though the merge thread doesn't restart for it. The next
   start clears it.
 - **not pushed** — the merge's commit is not yet on the target's `origin` branch. Said in the
-  badge's `title`, never counted as a follow-up.
+  `title` (the row's worktrees, and the badge's on a `restart pending` row), never counted as a
+  follow-up.
 - **cleanup** — merged worktrees still tracked active.
 
 Git is read in the background, at most every 20 seconds per session while the file doesn't change,
@@ -792,12 +793,17 @@ the first that holds: "ready" (a worktree reads Ready to land or Done; never one
 worktree is in progress or stale, "restart pending", the follow-up count ({n} = only the
 §app.decisions/merge-followup answer when it names small or significant work; leftover worktrees
 — cleanup — are said only in the `title`, never counted), and "merged". **The row writes only the
-two its branch status cannot**: "restart pending", and the follow-up count as "{n} follow-up(s)",
-after the status — never "merged", and never the ready phrase, which the status and its words
-carry. An **empty leftover
+one its branch status cannot**: "restart pending", after the branch status and the row's other facts (§app.session-list/content-rules
+"Row line 3") — never the
+follow-up count, never "merged", and never the ready phrase, which the status and its words carry.
+The follow-up check still runs and its answer still travels with the row (§app.decisions/merge-followup):
+what it finds is the "Open work ({weight}): {cue}" line in the `title` below and in the row's
+details card while that is on (§app.session-list/hover-card), and, when significant, the digest's "Merged with open work" item, never a count on the row; a row whose only
+fact was that count is a two-line row. An **empty leftover
 worktree** — no commit of its own, a clean tree, nothing running — never changes the badge. Its `title` names each worktree with its state ("feat/a: ready to land,
 19 commits ahead", or landing specs, done, not marked done) and every
-routine follow-up in words, one line each; a marked branch something holds reads "marked done ·
+routine follow-up in words, one line each (on the row: the worktrees' `title`, and the badge's own
+on a `restart pending` row); a marked branch something holds reads "marked done ·
 can't land yet" (or "marked done · checking its docs") there, never in progress or not marked done.
 The session's `readiness` travels with its row in the session list (`SessionSummary.readiness`),
 so the Overseer reads the same answer. An open offer card (§chat.offers/card) is no reply that
@@ -817,7 +823,8 @@ step reads too, when it is marked landed: it carries the receipt of a queue land
 is on the receipt's target, or when it matches the target at the commit that landed it
 (§chat.worktrees/nothing-left). A draft edited after its landing counts as not promoted again, as does
 one none of these proves, and a draft that rule can't read. The
-line is the first line of the badge's `title` (§app.session-list/anatomy) and travels with the
+line is the first line of the badge's `title` on a `restart pending` row, follows the branches in
+the row's worktrees `title` (§app.session-list/anatomy), and travels with the
 row (`SessionSummary.readiness.status`).
 
 Routine session-list and merge-readiness refreshes never run a spec tool, including for idle

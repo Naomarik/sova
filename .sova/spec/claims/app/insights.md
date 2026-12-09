@@ -1076,10 +1076,11 @@ can't disagree, and nothing is fetched, sent or stored.
   sessions and 5 subagents" (§app.session-list/working-now).
 - **Aggregates are neutral** `.chip.chip-count`, with no dot and no pulse, so each row has only
   one pulsing thing:
-  - **Session rows (§app/session-list):** no chip and no figure. While `live?.workers?.working ≥
-    1` the row's lead mark can be its muted subagents-working mark, the `subagents` glyph pulsing
-    (when nothing ahead of it holds; a Busy row's mark is the replying dot, so one thing moves), whose `title` and the row's accessible name give the count ("3 subagents working
-    now"); the number itself is in the chat.
+  - **Session rows (§app/session-list):** no chip. While `live?.workers?.working ≥ 1` the row's
+    activity column, on its left, shows the number of subagents working, a small muted figure that
+    pulses only when the chat itself isn't replying (a replying row's dot pulses instead, so one
+    thing moves); its `title` and the row's accessible name say it in words ("3 subagents working
+    now"). It never takes the lead mark's place before the title.
   - **Session head:** no chip at all, working or not, team or not. The count is in the chat's
     subagents trigger and the session pane, and the head's row goes to the title and
     the context readout (§chat.context-window/width-budget). The Agents page, the composer's

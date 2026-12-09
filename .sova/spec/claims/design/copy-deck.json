@@ -733,7 +733,11 @@
       "src/lib/session-row.test.ts",
       "src/lib/branch-place.ts",
       "src/lib/setup-chat.ts",
-      "src/lib/waiting.ts"
+      "src/lib/waiting.ts",
+      "src/lib/row-card.ts",
+      "src/components/SettingsDialog.tsx",
+      "src/design/base.css",
+      "src/lib/branch-status.test.ts"
     ]
   },
   "§design.copy-deck/slash-commands": {

@@ -82,9 +82,9 @@ places is a count that disagrees in one of them.
 - **Summary line** — a switch: whether session rows draw their summary line
   (§app.session-list/content-rules, "Row line 2"), the sidebar's and those of the Agents board
   and a project's Sessions tab (§app.insights/team-cards, §app.project-overseer/sessions-list). **On by default.** Off, a sidebar row is two lines: its
-  title, then what would have been its line 3 (worktrees, branch marks, follow-ups or `restart
-  pending`, chips and the row's other facts), beside the sigil; a row with none of those shows its
-  topic count there in words ("2 topics"), so the sigil always has its line
+  title, then what would have been its line 3 (worktrees, branch marks, a profile that isn't this
+  computer's default, `restart pending`, chips and the row's other facts), beside the sigil; a row
+  with none of those shows its topic count there in words ("2 topics"), so the sigil always has its line
   (§app.session-list/content-rules "A row with no summary line"). A board or Sessions tab row
   drops its summary line. A never-sent session's draft preview still shows, because it is what
   keeps that row recognizable, and a Needs you row and a project row keep their reason; those rows
@@ -95,6 +95,15 @@ places is a count that disagrees in one of them.
   It applies as you flip it, and persists in `localStorage["sova:show-summaries"]` for the same
   reason as the count: it is this browser's, not the machine's. Only the stored value `false` turns
   it off; a missing or unreadable value is on.
+
+- **Session details on hover** — a switch directly under Summary line. **Off by default.** Its
+  hint: "Rest the pointer on a session in the sidebar, or Tab to it, and a card beside the list
+  shows its full title, summary, status and facts. Needs a mouse or a keyboard." On, a sidebar
+  session row opens its details card (§app.session-list/hover-card); off, rows are as they are without it. It
+  shows on every device. It applies as you flip it, with no Save and in no form, and persists in
+  `localStorage["sova:row-hover-card"]`: this browser's, like its neighbours, so another browser
+  or device keeps its own. Only the stored value `true` turns it on; a missing or unreadable value
+  is off.
 
 - **Context files and skills · this computer** — after Summary line and before Server · this
   machine, under its own heading: one switch, **New context files and skills start on**, **on by

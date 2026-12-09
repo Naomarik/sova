@@ -205,9 +205,10 @@ appends (one line each).
   and it hasn't been seen since it was checked (the seen store, §app.overseer/seen); a newer turn
   replaces them. A look never clears `asks-you` or `unverified`. Switching
   the feature off hides every mark and keeps the stored answers. On the row each kind is a lead
-  mark before the title, after a failed turn, TUI, replying and subagents working and before the
-  unread dot, the first that holds of asks-you, team-stalled, unverified and looping
-  (§app.session-list/content-rules "The lead mark"); the Overseer's view is §app.overseer/attention-digest.
+  mark before the title, after a failed turn and TUI and before the unread dot, the first that
+  holds of asks-you, team-stalled, unverified and looping (§app.session-list/content-rules "The
+  lead mark"); a row's replying dot and subagents number sit apart, in its activity column, so a
+  kind shows while subagents work; the Overseer's view is §app.overseer/attention-digest.
 
 ## §app.decisions/asks-user — Does the reply ask the user?
 
@@ -570,5 +571,7 @@ it to read the whole list on each change.
 - **Reading it.** Follow-up work when `follow_up` P ≥ 0.5 and the weight's score is 0.5 or more:
   significant at 1.5 or more with confidence ≥ 0.5, else small. The cue shown is the reply's own
   first line naming open work, else its `Deferred:` line; with neither, nothing is shown (no
-  badge count, no title line, no digest item), whatever the answer. The model never writes
+  title line, no digest item), whatever the answer. The answer is never a count on the session's
+  row: it is the "Open work ({weight}): {cue}" line in the row's worktrees `title` and its details
+  card while that is on (§app.session-list/hover-card), and, when significant, the digest's "Merged with open work" item (§chat.worktrees/readiness). The model never writes
   the follow-up; it only says whether there is one and how much.

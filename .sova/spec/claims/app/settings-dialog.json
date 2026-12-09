@@ -138,12 +138,14 @@
       "server/agent-cpu.ts",
       "src/components/Sidebar.tsx",
       "src/lib/session-row.test.ts",
-      "src/lib/session-row.snapshot.json"
+      "src/lib/session-row.snapshot.json",
+      "src/lib/row-hover-card.ts",
+      "src/lib/row-hover-card.test.ts"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-09T14:39Z",
-      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#1d4351f5"
+      "at": "2026-12-09T17:20Z",
+      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#e051157f"
     },
     "requires": [
       "§app.updates/source"

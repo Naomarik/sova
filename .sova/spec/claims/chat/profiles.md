@@ -426,8 +426,16 @@ Enforced in the tool, never by the prompt; each has a default and is editable pe
 - **Info row.** A muted row where the entry sits, "Profile: {label}" (with "· One at a time"), once
   a message is on the branch. Before that, the entry draws nothing and doesn't count as a row,
   so the empty state stays.
-- **No list badge.** The session's row in the list shows no profile icon: the profile is in the
-  chat (its head chip and info row above). The list has no region of its own for profile sessions: each row stays where the session lives
+- **On the row, only off the default.** The session's row in the list names its profile only when
+  it isn't this computer's default (§chat.profiles/default): the profile's name, muted, on the
+  row's facts line, with no icon and nothing before the title (§app.session-list/content-rules "The
+  profile on the facts line"). Whether it is the default is decided by the same rule the picker's
+  Default chip uses (§chat.profiles/picker), so a chat on one half of the default's joined profile
+  is on the default. Like the head chip, the row goes by the profile the chat started on: a later
+  switch (§chat.profiles/switch) doesn't change it. A chat on the default, or with no profile, shows
+  nothing for it on the row; the profile is always in the chat (its head chip and info row above).
+  The row's details card, while it is on (§app.session-list/hover-card), names the started-on profile default or
+  not, with "your default" beside it when it is. The list has no region of its own for profile sessions: each row stays where the session lives
   (Folders, its groups, its project's block, the Archive) and, like any session, can be a Recent
   row (§app.session-list/recent).
 - **Run Again** makes a new session in this session's folder with this profile picked and opens it
@@ -679,6 +687,10 @@ modes, the new-session model and effort, and the default subagent profile.
   did. Saving into the chosen default from a chat's mode menu (Update {name},
   §chat.subagent-profiles/menu) writes them again the same way, so `mode.json` never says something
   other than the default profile it was written for.
+- **The session list reads it too.** A row names a chat's profile only when it isn't the default
+  (§chat.profiles/after-first-message); the list reads the default when it first shows a row with a
+  profile and takes in each change, at once in the window where Make Default was pressed and in
+  other windows the next time they come back into view (§app.session-list/content-rules "The profile on the facts line").
 - **Nothing else moves it.** A pick, a switch or a model change in a chat, a new chat's composer
   pick included (§chat.model-menu/saved-default), a profile's save and every Overseer call change
   only that chat or that profile (a save into the chosen default also rewrites the older files for

@@ -6,7 +6,9 @@
     "core": true,
     "code": [
       "src/design/base.css",
-      "src/app.css"
+      "src/app.css",
+      "src/components/row-hover-card.css",
+      "src/lib/branch-status.test.ts"
     ]
   },
   "§design.ground-rules/icons": {

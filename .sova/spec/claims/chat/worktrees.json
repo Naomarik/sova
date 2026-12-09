@@ -748,7 +748,9 @@
       "server/session-summaries-saved.test.ts",
       "server/session-summaries-store.ts",
       "server/session-summaries-store.test.ts",
-      "server/session-summaries.snapshot.json"
+      "server/session-summaries.snapshot.json",
+      "src/lib/row-place.ts",
+      "src/lib/row-card.ts"
     ],
     "requires": [
       "§chat.worktrees/entry",
@@ -759,8 +761,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-09T14:39Z",
-      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#1d4351f5"
+      "at": "2026-12-09T17:20Z",
+      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#e051157f"
     }
   },
   "§chat.worktrees/ready-to-land": {

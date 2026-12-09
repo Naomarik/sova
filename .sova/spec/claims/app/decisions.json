@@ -95,8 +95,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-09T14:38Z",
-      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#1d4351f5"
+      "at": "2026-12-09T17:19Z",
+      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#e051157f"
     }
   },
   "§app.decisions/backfill": {
@@ -198,7 +198,9 @@
       "server/index.ts",
       "server/app.ts",
       "server/merge-readiness.ts",
-      "server/harness/pi/golden/expected/synthetic/align-merge/readiness-scan.json"
+      "server/harness/pi/golden/expected/synthetic/align-merge/readiness-scan.json",
+      "src/lib/readiness.ts",
+      "src/lib/row-card.ts"
     ],
     "requires": [
       "§app.decisions/interface",
@@ -208,8 +210,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-11-02T22:41Z",
-      "source": "pi-session:01a18cc7-de77-77ee-b9d9-74931ef12371#107e6fc0"
+      "at": "2026-12-09T17:20Z",
+      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#e051157f"
     }
   },
   "§app.decisions/merge-go-asks": {

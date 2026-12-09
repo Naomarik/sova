@@ -538,7 +538,7 @@ export function SessionRow(props: {
               </Show>
               <Show when={a().count}>
                 {(c) => (
-                  <span class="session-activity-count text-num" classList={{ "session-activity-pulse": a().pulse === "count" }} title={workingNow(working())}>
+                  <span class="session-activity-count text-num" classList={{ "session-activity-pulse": a().pulse === "count", "session-activity-count-wide": c().length > 2 }} title={workingNow(working())}>
                     {c()}
                   </span>
                 )}

@@ -249,7 +249,7 @@ test("the left column: the replying dot, the number of subagents working, or the
   const activity = (html: string) => {
     const col = /<span class="session-activity" aria-hidden="true">([^]*?)<\/span><div class="list-main">/.exec(html);
     if (!col) return null;
-    return [...col[1]!.matchAll(/<span class="session-activity-dot" title="([^"]*)"><span class="session-rail-dot"><\/span>|<span class="session-activity-count text-num ?(session-activity-pulse)?" title="([^"]*)">([^<]*)/g)].map((m) =>
+    return [...col[1]!.matchAll(/<span class="session-activity-dot" title="([^"]*)"><span class="session-rail-dot"><\/span>|<span class="session-activity-count text-num ?(session-activity-pulse)? ?(?:session-activity-count-wide)?" title="([^"]*)">([^<]*)/g)].map((m) =>
       m[1] !== undefined ? `dot: ${m[1]}` : `${m[4]}${m[2] ? " pulsing" : ""}: ${m[3]}`,
     );
   };

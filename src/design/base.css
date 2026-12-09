@@ -2720,6 +2720,8 @@ a.group-picker-tile[aria-disabled="true"] { cursor: default; color: var(--color-
   line-height: 1;
   color: var(--color-ink-muted);
 }
+/* "99+": three mono characters drawn a little tighter, so they keep clear of the title at every text size. */
+.session-activity-count-wide { letter-spacing: -0.1em; }
 .session-activity-pulse { animation: live-pulse 1.6s var(--ease-standard) infinite; }
 .session-row.list-row-interactive:hover,
 .session-row[aria-current="page"] { background: none; }

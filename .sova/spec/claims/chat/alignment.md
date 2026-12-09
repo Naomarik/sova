@@ -675,8 +675,8 @@ more before the change, is read again from its start). After a restart Sova know
 (§app.session-list/saved-listing) whether a file has an `align` result and its open questions, but not its parsed
 lines: a file with one that changed while Sova was stopped is read once from its start, then as above.
 
-- **The row's sigil.** A session row shows its open questions as the number in its sigil, under
-  the time (§app.session-list/content-rules), by the composer's own rule rather than the waiting
+- **The row's sigil.** A session row shows its open questions as the number in its sigil, at the
+  row's right (§app.session-list/content-rules), by the composer's own rule rather than the waiting
   rule above: every open question of its open alignments on the active branch, for as long as the
   alignment is open, whether or not the session waits on them, with align on or off, on the open
   chat's own row and while the chat replies. Each open alignment adds a dot under the number. So

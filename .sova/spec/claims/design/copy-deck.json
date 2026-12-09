@@ -737,7 +737,8 @@
       "src/lib/row-card.ts",
       "src/components/SettingsDialog.tsx",
       "src/design/base.css",
-      "src/lib/branch-status.test.ts"
+      "src/lib/branch-status.test.ts",
+      "src/lib/row-place.ts"
     ]
   },
   "§design.copy-deck/slash-commands": {

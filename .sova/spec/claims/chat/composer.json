@@ -458,8 +458,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-09T14:39Z",
-      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#1d4351f5"
+      "at": "2026-12-09T19:31Z",
+      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#675dba38"
     },
     "code": [
       "src/components/WorktreesControl.tsx",
@@ -500,7 +500,9 @@
       "src/lib/ready-mark.ts",
       "src/lib/ready-mark.test.ts",
       "src/lib/ready-mark-row.test.ts",
-      "src/lib/worktrees.test.ts"
+      "src/lib/worktrees.test.ts",
+      "src/lib/worktrees-control.test.ts",
+      "public/icons/check-double.svg"
     ]
   },
   "§chat/composer": {

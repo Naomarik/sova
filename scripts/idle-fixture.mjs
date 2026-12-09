@@ -200,16 +200,21 @@ export function buildIdleFixture(opts) {
   mkdirSync(goneParent, { recursive: true });
   let gitDirs = [join(repos[0], ".git")];
   try {
-    gitDirs = readdirSync(join(repos[0], ".git", "worktrees")).map((n) => join(repos[0], ".git", "worktrees", n));
+    gitDirs = [...gitDirs, ...readdirSync(join(repos[0], ".git", "worktrees")).map((n) => join(repos[0], ".git", "worktrees", n))];
   } catch {
     // no linked worktrees made: the main checkout's own git dir stands in
   }
+  // Four distinct checkouts, so each beside folder reads its own refs; the fixture always makes worktrees for project-0
+  // (the idle check's 6 split across 2 repos), and the main checkout's own git dir joins them.
+  if (gitDirs.length < 4) throw new Error(`idle-fixture: the gone worktrees need 4 git dirs of ${repos[0]}, got ${gitDirs.length}`);
   for (let a = 0; a < 4; a++) {
     const dir = join(goneParent, `project-0-a${a}`);
     mkdirSync(dir);
-    writeFileSync(join(dir, ".git"), `gitdir: ${gitDirs[a % gitDirs.length]}\n`);
+    writeFileSync(join(dir, ".git"), `gitdir: ${gitDirs[a]}\n`);
   }
   for (let z = 0; z < 296; z++) mkdirSync(join(goneParent, `project-0-z${String(z).padStart(3, "0")}`));
+  // 40 gone worktrees is what the idle check's "readiness listing" bound needs: it is an average over every row a listing
+  // looks at, so growing `sessions` without growing this weakens the guard (rows without a gone tree dilute it).
   const gone = Array.from({ length: 40 }, (_, g) => ({ path: join(goneParent, `project-0-gone-${g}`), branch: `feat/idle-gone-${g}`, base: base[repos[0]] }));
 
   // Conversations.

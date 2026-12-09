@@ -126,7 +126,9 @@ provider's own reading of your plan: Claude, OpenAI, Ollama Cloud, Z.ai and Deep
   ("≈15%/day"), when it runs out at that pace ("used up Fri 3:06 PM, 7h before reset"), and where you
   were at this point last week. A chart draws this week against last.
 - **Claude accounts.** Every login of one account is listed under it with its standing, and which
-  one new chats start on.
+  one new chats start on. A login on this computer shows this computer's own standing, as Settings →
+  Accounts → Claude does. A **Sign in again** chip gives the reason on hover when one was recorded,
+  and is followed by **Open Settings**, which opens that tab: signing in again happens there.
 - **DeepSeek** reports a balance instead of windows: the money left.
 - **Ollama Cloud** reports its activity and credits: reported dollars, requests and tokens.
 

@@ -27,6 +27,10 @@ Only the new or changed checks and the setup steps run, so it's usually short. E
 shows as **Not run (unchanged)**: it runs again in the landing, on the branch merged with the newest
 main branch, so nothing goes unchecked. It uses the one merge copy, so landings wait while it runs.
 
+A branch that adds or changes the project's regenerated files has that step proved too: after setup
+and the install, its command run over every matching file must succeed and change nothing, and the
+files as built must be the ones committed.
+
 ## What you see
 
 The branch's row always says that it needs one and why, read from what the branch changes:

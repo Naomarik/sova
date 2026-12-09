@@ -643,9 +643,14 @@ read** counts the skills opened by this chat and every one of its workers.
   counted worker whose name none of them opened, each once: its name, its description under it and
   its ≈ size, the same estimate. Its rows don't open. With none, the section isn't shown.
 - **Live.** The list follows the pane's insight, read every 3 s while the pane is open: it updates
-  as this chat or a worker opens more, and as a worker joins, with no reload. The server keeps each
-  worker's parsed record per file until the file changes, so a poll of a chat with many workers
-  reads again only the files that changed.
+  as this chat or a worker opens more, and as a worker joins, with no reload. A read never starts
+  while the one before it is still on its way: on a server slower than 3 s the next starts as soon
+  as that one answers, so reads never pile up; closing the pane stops the poll, and a read already
+  on its way finishes. Tabs
+  asking for the same chat's insight at once share one read on the server. The server keeps each
+  worker's parsed record per file and, when the file grew, reads only what was added since its
+  last look; a file that shrank, was replaced or was rewritten in place is read whole again. So a
+  poll of a chat with many workers reads only the new lines of the files that changed.
 - **Rejected.** A grid of workers by skills, a Skills tab of its own, and counts across the whole
   project.
 

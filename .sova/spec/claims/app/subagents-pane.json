@@ -155,7 +155,16 @@
       "server/insights-hidden-workers.test.ts",
       "server/worker-skills.ts",
       "server/worker-skills.test.ts",
-      "shared/protocol.ts"
+      "shared/protocol.ts",
+      "src/lib/latest-only.ts",
+      "src/lib/latest-only.test.ts",
+      "src/lib/pane-insight.ts",
+      "src/lib/api.ts",
+      "server/appended-file.ts",
+      "server/insights-session-reads.test.ts",
+      "server/team-inbox.ts",
+      "server/team-inbox.test.ts",
+      "src/lib/pane-insight.browser.test.ts"
     ],
     "agreed": {
       "by": "user",

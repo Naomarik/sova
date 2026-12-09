@@ -28,7 +28,7 @@ import { stateViewOf } from "./harness/pi/state";
 import { WORKTREES } from "./harness/state-kinds";
 import { settleDraftsSoon } from "./settle-drafts";
 import { DIRTY_TTL_MS, execGit, gitInputsStamp, gitRefsStamp, type GitRunner, linkedCheckoutOf, passToken, queueTargetOfTree, repoRefsToken, withSharedTokens, worktreeInsights, type WorktreeInsights } from "./worktrees";
-import { besideGone, folderNames, goneTreeState, ledgerFile, type GoneState } from "./removed-worktrees";
+import { besideGone, goneTreeState, ledgerFile, siblingFolders, type GonePass, type GoneState } from "./removed-worktrees";
 import { sessionRowChanged, sessionsChanged } from "./list-generation";
 import { opTrack } from "./stall-recorder";
 import { needsRestart } from "./restart-paths";
@@ -1653,10 +1653,11 @@ const active = new Map<string, RefreshInput>();
 /** Sessions an explicit inspection asked to re-read every tree's dirty state for. */
 const forced = new Set<string>();
 let draining: Promise<void> | null = null;
-/** The drain's pass so far: what its reads have read once (§app/idle-git-cache, gone folders). Null between drains, and
-    from the moment a re-read is queued for something that moved: a session re-read must take its stamps after the move
-    the listing that queued it found, never a reading older than that, or its old stamp would be stored again and the next
-    listing would queue it again for as long as the drain lasts. */
+/** The drain's pass so far: what its reads have read once (§app/idle-git-cache). Every stamp the drain takes — a gone
+    folder's folders, refs and removal ledger, and a live tree's quietStamp — shares it, so a repository's refs are read
+    once for the whole drain. Null between drains, and from the moment a re-read is queued for something that moved: a
+    session re-read must take its stamps after the move the listing that queued it found, never a reading older than that,
+    or its old stamp would be stored again and the next listing would queue it again for as long as the drain lasts. */
 let drainPass: Map<string, unknown> | null = null;
 /** The pass a draining session's read shares: the drain's, or a new one after something moved. */
 const drainTokens = (): Map<string, unknown> => (drainPass ??= new Map());
@@ -1700,20 +1701,25 @@ function readGoneStamp(path: string, others: readonly string[]): string | null {
       return "absent";
     }
   }));
-  const listing = (parent: string) => passToken(`gone-listing:${parent}`, () => {
-    try {
-      return folderNames(parent);
-    } catch {
-      return [];
-    }
-  });
-  for (const cwd of [...new Set([...others, ...besideGone(path, 4, listing)])]) {
-    if (!cwd || !passToken(`gone-there:${cwd}`, () => existsSync(cwd))) {
+  const pass: GonePass = {
+    // A parent folder's names are joined and sorted once for the pass, however many gone trees sit under it, and a
+    // folder's presence is asked once.
+    siblings: (parent) => passToken(`gone-siblings:${parent}`, () => {
+      try {
+        return siblingFolders(parent);
+      } catch {
+        return [];
+      }
+    }),
+    there: (dir) => passToken(`gone-there:${dir}`, () => existsSync(dir)),
+  };
+  for (const cwd of [...new Set([...others, ...besideGone(path, 4, pass)])]) {
+    if (!cwd || !pass.there(cwd)) {
       parts.push(`${cwd}=absent`);
       continue;
     }
     // Not a checkout: the read skips it (no base there) until a `.git` appears.
-    if (!passToken(`gone-checkout:${cwd}`, () => existsSync(join(cwd, ".git")))) {
+    if (!pass.there(join(cwd, ".git"))) {
       parts.push(`${cwd}=no-git`);
       continue;
     }

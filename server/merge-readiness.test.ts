@@ -1204,9 +1204,10 @@ const commit = (cwd: string, file: string, msg: string) => {
 };
 
 /** §app/idle-git-cache (gone folders): a gone folder's answer is pinned by the folders it looks in and the removal
-    ledger. One readiness queue drain is one pass: each repository's branch list and each worktrees parent folder is read
-    once for every chat whose worktree was removed, never once per chat (the 8 Dec check: ~255 worktrees, 314 folders,
-    the list refreshed up to once a second). Fails at 100 branch-list reads and 20 parent listings before the sharing. */
+    ledger. One listing, and one readiness queue drain, is one pass: each repository's branch list and each worktrees
+    parent folder is read once — its names joined and sorted once — and each folder's presence asked once, for every chat
+    whose worktree was removed, never once per chat (the 8 Dec check: ~255 worktrees, 314 folders, the list refreshed up
+    to once a second). Fails at 100 branch-list reads, 20 parent listings and 20 × 300 names before the sharing. */
 test("gone folders beside 300 sibling folders: one branch list read per repository and one parent listing for a whole drain, not one per chat", async () => {
   const root = realpathSync(mkdtempSync(join(agentDir, "gone-many-")));
   const main = join(root, "repo");
@@ -1221,28 +1222,38 @@ test("gone folders beside 300 sibling folders: one branch list read per reposito
   for (let i = 0; i < 296; i++) mkdirSync(join(parent, `repo-z${String(i).padStart(3, "0")}`));
   const gone = Array.from({ length: 20 }, (_, i) => join(parent, `repo-gone-${i}`));
   const rows = gone.map((p, i) => summary(sessionFile(chain([worktrees([tracked({ path: p, branch: `feat/gone-${i}` })], "2026-09-29T15:36:00.000Z")]))));
+  let treeReads = 0;
   servedReset();
   r.configureReadiness({
     now: () => 0,
     asksUser: () => undefined,
     goneStamps: true,
     treeStamp: (d) => (gone.includes(d) ? "gone" : "s1"),
-    gone: async () => "unmerged",
-    insights: { treeStatus: async () => readyStatus() },
+    // Every tree's work came to nothing but merges: the rows settle, so a listing compares their stamps (stampsOf).
+    gone: async () => "merged",
+    insights: { treeStatus: async () => { treeReads++; return null; } },
   });
-  const was = { branchLists: dependencyWork.refWalks, parentListings: goneListingWork.listings, walks: dependencyWork.walks };
+  // What the pass may read for one parent: its names joined and sorted once (300), plus each gone tree's own scan of the
+  // first folders there (max 4, and its own folder). 20 × 300 without the sharing.
+  const namesMost = 300 + gone.length * 5;
+  const was = { branchLists: dependencyWork.refWalks, listings: goneListingWork.listings, names: goneListingWork.names, walks: dependencyWork.walks };
   try {
     // One drain: every chat is queued, then its read runs in the queue's one pass.
     for (const row of rows) r.readinessOverlay(row);
     await r.readinessIdle();
-    const walks = dependencyWork.walks - was.walks;
-    const branchLists = dependencyWork.refWalks - was.branchLists;
-    const parentListings = goneListingWork.listings - was.parentListings;
-    // Every walk the pass makes for that one repository: its history once, and the packed refs and HEAD of each of its
-    // 5 checkouts (7 here); about 300 before the sharing (20 chats × 5 folders × 3 walks).
-    assert.ok(walks <= 16, `${gone.length} chats with a removed worktree: ${walks} dependency walks, bound 16 (about 300 before the sharing)`);
-    assert.equal(branchLists, 1, `${gone.length} chats with a removed worktree: one branch list read of the repository for the drain (was ${gone.length * 5}); got ${branchLists}`);
-    assert.equal(parentListings, 1, `${gone.length} chats with a removed worktree: one listing of their parent folder for the drain (was ${gone.length}); got ${parentListings}`);
+    assert.equal(dependencyWork.walks - was.walks <= 16, true, `${gone.length} chats with a removed worktree: ${dependencyWork.walks - was.walks} dependency walks, bound 16 (about 300 before the sharing)`);
+    assert.equal(dependencyWork.refWalks - was.branchLists, 1, `${gone.length} chats with a removed worktree: one branch list read of the repository for the drain (was ${gone.length * 5}); got ${dependencyWork.refWalks - was.branchLists}`);
+    assert.equal(goneListingWork.listings - was.listings, 1, `${gone.length} chats with a removed worktree: one listing of their parent folder for the drain (was ${gone.length}); got ${goneListingWork.listings - was.listings}`);
+    assert.ok(goneListingWork.names - was.names <= namesMost, `${gone.length} chats with a removed worktree: ${goneListingWork.names - was.names} folder names joined and sorted for the drain, bound ${namesMost} (was ${gone.length * 300})`);
+
+    // Then one listing pass over the same rows: the same sharing, and it queues nothing (every stamp still stands).
+    const listed = { branchLists: dependencyWork.refWalks, listings: goneListingWork.listings, names: goneListingWork.names, treeReads };
+    r.readinessDue(rows);
+    assert.equal(dependencyWork.refWalks - listed.branchLists, 1, `one listing pass: one branch list read of the repository for its ${gone.length} gone folders (was ${gone.length * 5}); got ${dependencyWork.refWalks - listed.branchLists}`);
+    assert.equal(goneListingWork.listings - listed.listings, 1, `one listing pass: one listing of their parent folder (was ${gone.length}); got ${goneListingWork.listings - listed.listings}`);
+    assert.ok(goneListingWork.names - listed.names <= namesMost, `one listing pass: ${goneListingWork.names - listed.names} folder names joined and sorted, bound ${namesMost} (was ${gone.length * 300})`);
+    await r.readinessIdle();
+    assert.equal(treeReads, listed.treeReads, "and the listing queued no re-read: every stamp it compared still stood");
   } finally {
     await r.readinessIdle();
     servedReset();

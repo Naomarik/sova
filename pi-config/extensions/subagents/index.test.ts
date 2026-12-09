@@ -4758,6 +4758,24 @@ test("member kinds: a denial the model settings word as a sentence reads as one 
 	} finally { await h.cleanup(); fs.rmSync(policyDir, { recursive: true, force: true }); }
 });
 
+test("the /team planning text never names a model the user's settings turned off: a primary by its rule, a fallback as none", async () => {
+	const policyDir = fs.mkdtempSync(path.join(os.tmpdir(), "pi-subagents-plan-policy-"));
+	const policyFile = path.join(policyDir, "policy.json");
+	// Routine's primary and every test/model fallback off; the monitor's primary (no fallback) off.
+	fs.writeFileSync(policyFile, JSON.stringify({ version: 1, disabledProviders: [], disabledModels: ["test/fast", "test/model", "claude-code/claude-haiku-4-5"] }));
+	const h = await kindsHarness({}, policyFile);
+	try {
+		await h.commands.get("team").handler("ship the parser", h.ctx);
+		const text: string = h.messages.at(-1)[0].content;
+		assert.match(text, /the monitor "monitor" on this chat's own model \(its primary is turned off for subagents in the user's model settings, and no fallback is set\)/);
+		assert.match(text, /the coordinator "coordinator" on claude-code\/claude-opus-5-5\/medium and/, "an allowed primary is named as before");
+		assert.match(text, /^ {2}- routine \(Routine implementation\): its primary is turned off for subagents in the user's model settings, no fallback$/m);
+		assert.match(text, /^ {2}- investigation \(Investigation\): pi\/test\/look\/low, no fallback; told not to edit$/m, "a turned-off fallback reads as none");
+		assert.match(text, /^ {2}- complex \(Complex implementation\): pi\/test\/deep\/xhigh, no fallback$/m);
+		for (const off of ["test/fast", "test/model", "claude-haiku-4-5"]) assert.ok(!text.includes(off), `the planning text names ${off}`);
+	} finally { await h.cleanup(); fs.rmSync(policyDir, { recursive: true, force: true }); }
+});
+
 test("member kinds: under any helper profile a member with neither a kind nor a model is refused before anything starts; with none it runs on the chat's model", async () => {
 	const h = await kindsHarness();
 	try {

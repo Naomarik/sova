@@ -28,7 +28,7 @@ import { getSessionSummary, indexedSessionPaths } from "./sessions-index";
 import { validateNewSessionCwd } from "./targets";
 import { addWebSession } from "./web-sessions";
 import { worktreesOf } from "./worktrees-state";
-import { rememberBuildWorktree, rememberedBuildWorktree } from "./build-worktree-paths";
+import { forgetBuildWorktrees, rememberBuildWorktree, rememberedBuildWorktree } from "./build-worktree-paths";
 import { markOwned } from "./write-guard";
 import { asksToConfirmBrief } from "./project-coding-mode";
 
@@ -227,6 +227,18 @@ export async function withWorktreePath<Row extends StatechartBuildRow>(row: Row,
     top = "reason" in repo ? root : repo.top;
   }
   return { ...row, worktree: { ...row.worktree, path: worktreePathOf(top, row.worktree.branch) } };
+}
+
+/** At server start, once every engine that may hold a build is open (`engines`: each registered project's and
+    org's): the remembered worktrees of builds no engine holds any more (their project gone) are forgotten, so
+    build-worktrees.json never only grows. Nothing is forgotten unless the list of engines is known whole (`whole`:
+    the projects list and the org index each read cleanly, or are absent) and every one of them opened: a build of an
+    engine that is damaged, unlisted or didn't open is unknown, never gone. */
+export function pruneBuildWorktrees(engines: readonly string[], whole: boolean): string[] {
+  if (!whole || engines.some((e) => !isOrgHostOpen(e))) return [];
+  const held = new Set<string>();
+  for (const engine of openEngineIds()) for (const s of hostOf(engine).sessions("build")) held.add(str(s.data.sessionId));
+  return forgetBuildWorktrees((id) => held.has(id));
 }
 
 // ---- starting one ------------------------------------------------------------------------------------

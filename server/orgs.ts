@@ -104,9 +104,13 @@ export const isoOf = (v: unknown): string => (typeof v === "number" && Number.is
 // ---- the host index ------------------------------------------------------------------------------
 
 let indexCache: { mtimeMs: number; index: OrgIndex; roots: string[] } | null = null;
+/** Whether every load since this server started read the index whole (or found none): a garbled file reads as no
+    orgs, which is no proof of which exist. */
+let indexClean = true;
 
 function loadIndex(): OrgIndex {
   const raw = readJson(indexFile());
+  if (!(isObj(raw) ? Array.isArray(raw.orgs) : !existsSync(indexFile()))) indexClean = false;
   const orgs: IndexEntry[] = [];
   if (isObj(raw) && Array.isArray(raw.orgs))
     for (const o of raw.orgs)
@@ -142,6 +146,12 @@ export function readIndex(): OrgIndex {
     indexCache = { mtimeMs, index, roots: index.orgs.map((o) => join(canonicalDir(o.dir), "sessions")) };
   }
   return indexCache.index;
+}
+
+/** Whether the org index reads whole now (or there is none): its list of orgs can be trusted as complete. */
+export function orgIndexReadsWhole(): boolean {
+  readIndex();
+  return indexClean;
 }
 
 function writeIndex(index: OrgIndex): void {

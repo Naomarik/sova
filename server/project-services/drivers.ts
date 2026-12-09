@@ -706,6 +706,12 @@ export class DetachedDriver implements Driver {
   private stopping = new Set<string>();
   /** Per unit: when it first looked dead. */
   private down = new Map<string, number>();
+  /** Per unit: the pid of its run this process started and hasn't seen end. Such a run tells its own end (its child's
+      exit), so the restart watch needn't look for it; a run with no entry here (adopted from an earlier server) does. */
+  private own = new Map<string, number>();
+  /** Ends told since the restart watch's current pass began: a pass that saw nothing left to watch stands down only
+      when none came while it ran. */
+  private ended = 0;
   constructor(
     private readonly stopGraceMs = 15_000,
     private readonly opts: DetachedOptions = {},
@@ -847,9 +853,18 @@ export class DetachedDriver implements Driver {
         const rec: ProcRecord = { pid, start: this.table.startOf(pid) ?? "", clock: this.table.kind, argv: spec.argv, cwd: spec.cwd, env: spec.env, at: new Date().toISOString(), t: this.now() };
         this.exits.delete(spec.unit);
         this.signals.delete(spec.unit);
+        this.own.set(spec.unit, pid);
         child.once("exit", (code, sig) => {
           this.exits.set(spec.unit, code ?? (sig ? 128 : null));
           if (sig) this.signals.set(spec.unit, sig);
+          if (this.own.get(spec.unit) === pid) {
+            this.own.delete(spec.unit);
+            // Down from now, not from the watch's first look: a failure is started again restartMs after it ended.
+            if (this.opts.restart && code !== 0 && !this.down.has(spec.unit)) this.down.set(spec.unit, this.now());
+          }
+          // Its end is told here: the watch looks again.
+          this.ended++;
+          this.watchUnits();
         });
         child.unref();
         ok(rec);
@@ -865,34 +880,52 @@ export class DetachedDriver implements Driver {
   async start(spec: UnitSpec) {
     const old = this.rec(spec.unit);
     if (old && this.live(old)) return;
-    // A start by someone (up, apply) is a fresh count: its new record has no failures and no gave-up mark.
+    // A start by someone (up, apply) is a fresh count: its new record has no failures and no gave-up mark. Its run is
+    // this process's child, which tells its end: the watch starts then (its exit), not now.
     await this.spawnRecorded(spec);
-    this.watchUnits();
   }
-  /** With `restart`: every tick, start again each recorded unit that ended with a failure. */
+  /**
+   * With `restart`: every tick, start again each recorded unit that ended with a failure. The watch stands only while
+   * something could need it: a unit down awaiting its restart, or a live run that can't tell its own end (adopted from
+   * an earlier server: no child exit to hear). A run this process started tells its end and arms it again; with
+   * nothing left to watch, the pass that finds so stops it, and nothing is read until a run ends or a start adopts.
+   */
   private watchUnits(): void {
     if (!this.opts.restart || this.watch) return;
     this.watch = setInterval(() => void this.tick(), restartTickMs(this.restartMs));
     this.watch.unref();
   }
+  /** Whether the restart watch stands (tests). */
+  get watching(): boolean {
+    return this.watch !== null;
+  }
   /** One pass of the restart watch (public for tests). */
   async tick(): Promise<string[]> {
     if (this.ticking) return [];
     this.ticking = true;
+    const ended = this.ended;
     try {
-      return await this.restartFailed();
+      const { did, needed } = await this.restartFailed();
+      if (!needed && this.watch && this.ended === ended) {
+        clearInterval(this.watch);
+        this.watch = null;
+      }
+      return did;
     } finally {
       this.ticking = false;
     }
   }
-  private async restartFailed(): Promise<string[]> {
+  private async restartFailed(): Promise<{ did: string[]; needed: boolean }> {
     const did: string[] = [];
+    let needed = false;
     for (const unit of await this.units("")) {
       if (this.stopping.has(unit)) continue;
       const r = this.rec(unit);
       if (r?.gaveUp) continue;
       if (!r || this.live(r)) {
         this.down.delete(unit);
+        // A live run this process didn't start (or no longer knows) can end without telling: look again next tick.
+        if (r && this.own.get(unit) !== r.pid) needed = true;
         continue;
       }
       // A clean exit of its own is not a failure (systemd's on-failure); an unknown one is. A record
@@ -901,7 +934,10 @@ export class DetachedDriver implements Driver {
       const now = this.now();
       const since = this.down.get(unit) ?? now;
       this.down.set(unit, since);
-      if (now - since < this.restartMs) continue;
+      if (now - since < this.restartMs) {
+        needed = true;
+        continue;
+      }
       // This run's failure, after those before it in a row. A run that stayed up stableMs before it failed starts
       // the count afresh; one whose start time isn't recorded (an older record) counts as a quick failure.
       const ran = r.t !== undefined ? since - r.t : 0;
@@ -933,9 +969,10 @@ export class DetachedDriver implements Driver {
         did.push(`${unit}: started again`);
       } catch (err) {
         did.push(`${unit}: ${(err as Error).message}`);
+        needed = true; // still down: tried again next tick
       }
     }
-    return did;
+    return { did, needed };
   }
   /** Adopt the recorded units at a server start: the watch covers them too. */
   async adopt(): Promise<void> {
@@ -985,8 +1022,9 @@ export class DetachedDriver implements Driver {
       const giveUp: GiveUpView = r.giveUp ?? { rule: "in-a-row", tries: RESTART_BURST, at: r.gaveUp, exit: typeof exit === "number" ? exit : null, lines: tailLines(this.logFile(unit), 5).map((l) => l.text) };
       return { state: "failed", pid: null, ...(exit !== undefined ? { exit } : {}), gaveUp: true, giveUp, detail: giveUpDetail(giveUp) };
     }
-    // Waiting to be started again, as systemd's auto-restart: its failures in a row, this one included.
-    if (this.opts.restart && this.watch && r.env && exit !== 0) {
+    // Waiting to be started again, as systemd's auto-restart: its failures in a row, this one included. (A run this
+    // process started arms the watch at its exit; any other run is watched while it lives.)
+    if (this.opts.restart && r.env && exit !== 0) {
       const since = this.down.get(unit) ?? this.now();
       const failuresInRow = (r.t !== undefined && since - r.t >= this.stableMs ? 0 : (r.failed ?? 0)) + 1;
       return { state: "activating", pid: null, ...(exit !== undefined ? { exit } : {}), detail: "auto-restart", failuresInRow };

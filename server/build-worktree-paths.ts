@@ -61,6 +61,21 @@ export function rememberBuildWorktree(sessionId: string, branch: string, path: s
   }
 }
 
+/** Forget every build `keep` no longer knows (its session, or its project, is gone), in one write; what it forgot.
+    Nothing is written when nothing goes. */
+export function forgetBuildWorktrees(keep: (sessionId: string) => boolean): string[] {
+  const h = pathsNow();
+  const gone = Object.keys(h.paths).filter((id) => !keep(id));
+  if (!gone.length) return gone;
+  for (const id of gone) delete h.paths[id];
+  try {
+    writeJsonStore(h.file, { version: VERSION, paths: h.paths });
+  } catch (err) {
+    console.warn(`[build] the build worktrees file was not pruned: ${err instanceof Error ? err.message : String(err)}`);
+  }
+  return gone;
+}
+
 /** Tests: read the file again. */
 export function resetBuildWorktreesForTest(): void {
   held = null;

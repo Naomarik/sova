@@ -35,6 +35,7 @@ const {
   cachedRowsForTests,
   clearRowsCache,
   failLoadForTests,
+  lightEncodesForTests,
   lightRow,
   pageAboveForTests,
   rowsOf,
@@ -398,6 +399,46 @@ describe("above the limit a read keeps the index, not the encodings", () => {
     const again = await allRows(path);
     assert.equal(again, first, "the same rows, not a second build");
     assert.equal(await rowsOf(path), rows, "and the file is not read again");
+  });
+});
+
+describe("an append encodes only the light rows it added", () => {
+  test("each wire keeps its light rows; an append encodes only the new row and the whole answer is unchanged", async () => {
+    const { path, lines } = session("light-encodings");
+    pageAboveForTests(0);
+    clearRowsCache();
+    const first = await transcriptLight(path, context);
+    await transcriptLight(path, context, 2);
+    const before = lightEncodesForTests();
+
+    lines.push(entry("z1", leafOf(lines)));
+    write(path, lines);
+    const grown = await transcriptLight(path, context);
+    assert.equal(lightEncodesForTests() - before, 1, "wire 1 encoded only the appended row");
+
+    const before2 = lightEncodesForTests();
+    const grown2 = await transcriptLight(path, context, 2);
+    assert.equal(lightEncodesForTests() - before2, 1, "wire 2 encoded only the appended row");
+
+    // And both are byte for byte what a build from nothing answers.
+    clearRowsCache();
+    pageAboveForTests(0);
+    assert.equal(grown, await transcriptLight(path, context));
+    assert.equal(grown2, await transcriptLight(path, context, 2));
+    assert.notEqual(first, grown);
+  });
+
+  test("a slice re-sends kept rows without encoding them again", async () => {
+    const { path } = session("light-slice");
+    pageAboveForTests(0);
+    clearRowsCache();
+    const whole = await transcriptLight(path, context);
+    const rows = await rowsOf(path);
+    const before = lightEncodesForTests();
+    const json = await transcriptLight(path, context);
+    assert.equal(lightEncodesForTests(), before, "the whole answer is the kept string");
+    assert.equal(json, whole);
+    assert.ok(rows.lightV1 && rows.lightV1.count === rows.metas.length, "every row is kept");
   });
 });
 

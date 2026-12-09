@@ -44,8 +44,10 @@ file differs from the main branch's, a line says so.
   identical code**, on by default: a test file that already passed on exactly this code isn't run
   again, and a few are re-checked at each landing; reruns and releases always run in full. And the
   longest a check may run, 30 minutes.
-- **Before the checks**: the setup steps and the install step, and that a failed setup is tried
-  again once after 60 seconds.
+- **Before the checks**: the setup steps and the install step, that a failed setup is tried
+  again once after 60 seconds, and, when the project names them, its **Regenerated files**: their
+  paths, the command that rebuilds them and its time limit. A conflict only in those files settles
+  itself.
 - **Review**: whether each landing is reviewed, the review's instructions, its model, and its time
   limit (20 minutes, tried twice, then the queue pauses).
 - **Merge thread**: its model, its instructions (Sova's method first, then the project's own), and
@@ -87,7 +89,8 @@ branch, and opens a file to read. It only reads; nothing in it runs.
   cleanup, and the confirm says so.
 - **One commit per branch**, on or off, in the project's file, under Merge locally.
 
-Everything else only reads here: the check commands, setup, install and the instruction folders.
+Everything else only reads here: the check commands, setup, install, the regenerated files and the
+instruction folders.
 Change those in a branch, and Land it, so the queue tests the change.
 
 ## Saving a change

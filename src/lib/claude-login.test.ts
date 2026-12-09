@@ -160,6 +160,8 @@ test("mesh on: held logins, free ones at the keeper to borrow, and where every o
   const kept = { ...pool, logins: pool.logins.map((l) => (l.id === L(2) ? { ...l, cantHandOver: { reason: "keychain-locked" as const, at: 1 } } : l)) };
   const keptRow = loginMenu({ ...info, pool: kept }, null, false, NOW)[1]!.rows[0]!;
   assert.deepEqual([keptRow.meta, keptRow.borrow], ["Stays on Keeper", false]);
+  const askedAgain = { ...kept, logins: kept.logins.map((l) => (l.id === L(2) ? { ...l, returnAsked: true as const, returnAskedAt: 2 } : l)) };
+  assert.equal(loginMenu({ ...info, pool: askedAgain }, null, false, NOW)[1]!.rows[0]!.meta, "Borrow", "a newer ask after the report: the keeper tries again");
   const down = loginMenu({ ...info, pool: { ...pool, keeper: { ...pool.keeper, up: false } } }, null, false, NOW);
   assert.equal(down[1]!.rows[0]!.meta, "Keeper offline", "nothing can be borrowed while the keeper is offline");
   // A pick of the free one: borrowing while idle, after the reply while one runs.

@@ -138,7 +138,7 @@ export const PULL_EXPIRY_MS = 20 * 60_000;
  */
 export function pullSource(pool: ClaudePoolInfo | null, id: string, now = Date.now()): { pull: { device: string; from: string } } | { refused: string } | null {
   const l = pool?.logins.find((x) => x.id === id);
-  const kept = l ? keptBlock(l) : null;
+  const kept = l && pool ? keptBlock(l, pool) : null;
   if (kept) return { refused: kept };
   if (!pool || !l || l.holder.free || l.holder.device === pool.self) return null;
   const why = pullBlock(pool, l, now);

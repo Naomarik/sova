@@ -70,8 +70,9 @@ const execSecurity: KeychainExec = (file, args, options) =>
 const execSecuritySync: KeychainExecSync = (file, args, options) => {
 	try {
 		return execFileSync(file, args, { ...options, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], windowsHide: true });
-	} catch {
-		throw new Error("keychain query failed");
+	} catch (err) {
+		const e = err as { status?: unknown; code?: unknown; signal?: unknown };
+		throw new KeychainExecError(typeof e.status === "number" ? e.status : undefined, e.code === "ETIMEDOUT" || (e.status === null && !!e.signal));
 	}
 };
 
@@ -185,6 +186,7 @@ export async function readKeychainItemText(configDir: string | undefined, o: Key
 		if (err instanceof KeychainExecError && err.timedOut) return { failed: "timeout" };
 		return { failed: err instanceof KeychainExecError && err.exitCode === SECURITY_EXIT_LOCKED ? "locked" : "unreadable" };
 	}
+	// An item with non-printable bytes comes out hex-encoded: it fails the JSON check below (unreadable).
 	const text = out.endsWith("\n") ? out.slice(0, -1) : out;
 	try {
 		const parsed = JSON.parse(text) as unknown;
@@ -208,37 +210,51 @@ export async function deleteKeychainItem(configDir: string | undefined, o: Keych
 	} catch (err) {
 		if (!(err instanceof KeychainExecError && err.exitCode === SECURITY_EXIT_NOT_FOUND)) return false;
 	}
-	mtimes.delete(service);
+	items.delete(service);
 	return true;
 }
 
 const MDAT_RE = /"mdat"<timedate>=0x[0-9A-Fa-f]+\s+"(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})Z/;
-const mtimes = new Map<string, { at: number; mtime: number | undefined }>();
+/**
+ * What the keychain says of a login's item: `present` (with when it was last written, when its
+ * attributes say), `absent` (`security` answered "not found", or the keychain may not be asked
+ * here), or `unknown` (the query failed any other way: a timeout, a busy system). Never the secret.
+ */
+export type KeychainItemState = { state: "present"; mtime?: number } | { state: "absent" } | { state: "unknown" };
+const items = new Map<string, { at: number; item: KeychainItemState }>();
 
 /**
- * When a login's item was last written (ms), from its attributes only (`security
- * find-generic-password` without `-w`: no secret, no prompt, works while the keychain is locked);
- * undefined when there is none or the keychain may not be asked. Kept 2 s unless `fresh`.
+ * A login's item from its attributes only (`security find-generic-password` without `-w`: no
+ * secret, no prompt, works while the keychain is locked). Kept 2 s unless `fresh`.
  */
-export function keychainItemMtime(configDir: string | undefined, o: KeychainOptions & { fresh?: boolean; now?: number } = {}): number | undefined {
-	if (!keychainApplies(o)) return undefined;
+export function keychainItemState(configDir: string | undefined, o: KeychainOptions & { fresh?: boolean; now?: number } = {}): KeychainItemState {
+	if (!keychainApplies(o)) return { state: "absent" };
 	const service = keychainService(configDir);
 	const now = o.now ?? Date.now();
-	const kept = mtimes.get(service);
-	if (!o.fresh && kept && now >= kept.at && now - kept.at < KEYCHAIN_MTIME_TTL_MS) return kept.mtime;
-	let mtime: number | undefined;
+	const kept = items.get(service);
+	if (!o.fresh && kept && now >= kept.at && now - kept.at < KEYCHAIN_MTIME_TTL_MS) return kept.item;
+	let item: KeychainItemState;
 	try {
 		const out = (o.execSync ?? execSecuritySync)(SECURITY, ["find-generic-password", "-s", service, "-a", keychainAccount(o.env)], { timeout: KEYCHAIN_TIMEOUT_MS, maxBuffer: MAX_ITEM_BYTES });
 		const m = MDAT_RE.exec(out);
-		mtime = m ? Date.UTC(+m[1]!, +m[2]! - 1, +m[3]!, +m[4]!, +m[5]!, +m[6]!) : undefined;
-	} catch {
-		mtime = undefined;
+		item = m ? { state: "present", mtime: Date.UTC(+m[1]!, +m[2]! - 1, +m[3]!, +m[4]!, +m[5]!, +m[6]!) } : { state: "present" };
+	} catch (err) {
+		item = err instanceof KeychainExecError && err.exitCode === SECURITY_EXIT_NOT_FOUND && !err.timedOut ? { state: "absent" } : { state: "unknown" };
 	}
-	mtimes.set(service, { at: now, mtime });
-	return mtime;
+	items.set(service, { at: now, item });
+	return item;
+}
+
+/**
+ * When a login's item was last written (ms), from its attributes only; undefined when there is
+ * none, it can't be told, or the keychain may not be asked. Kept 2 s unless `fresh`.
+ */
+export function keychainItemMtime(configDir: string | undefined, o: KeychainOptions & { fresh?: boolean; now?: number } = {}): number | undefined {
+	const item = keychainItemState(configDir, o);
+	return item.state === "present" ? item.mtime : undefined;
 }
 
 /** Tests: forget the kept modification times. */
 export function resetKeychainMtimes(): void {
-	mtimes.clear();
+	items.clear();
 }

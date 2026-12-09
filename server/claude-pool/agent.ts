@@ -8,7 +8,6 @@ import {
   claudeConfigDirEnv,
   clearLeaving,
   clearLoginPick,
-  credentialsMtime,
   isLoginId,
   loginDir,
   markLeaving,
@@ -26,7 +25,7 @@ import {
   type ClaudeLoginIdentity,
   type LeavingReason,
 } from "../../pi-config/extensions/claude-code/accounts.ts";
-import { deleteKeychainItem, keychainApplies, keychainItemMtime, readKeychainItemText, type KeychainOptions } from "../../pi-config/extensions/claude-code/keychain.ts";
+import { deleteKeychainItem, keychainApplies, keychainItemMtime, keychainItemState, readKeychainItemText, type KeychainOptions } from "../../pi-config/extensions/claude-code/keychain.ts";
 import type { ClaudeLoginStanding, ClaudePoolInfo, ClaudePoolLogin } from "../../shared/protocol";
 import { writeFileAtomic } from "../sync/logins-stores";
 import {
@@ -51,6 +50,8 @@ import {
   emptyDoc,
   livePullFor,
   mergeDocs,
+  mergeReg,
+  MAX_POOL_SKEW_MS,
   newPoolLogin,
   parseDoc,
   plausible,
@@ -58,6 +59,8 @@ import {
   reg,
   reservedFor,
   returnAskState,
+  returnAskedAt,
+  expireReturnAsk,
   sameDoc,
   standingNow,
   RETURN_ASK_TTL_MS,
@@ -66,6 +69,7 @@ import {
   type PoolLogin,
   type PoolStanding,
   type PoolUsage,
+  type Reg,
 } from "./doc";
 import { readJournal, setOp, type JournalOp } from "./journal";
 
@@ -103,6 +107,8 @@ export interface ReturnRequest {
   standing: PoolStanding | null;
   identity: ClaudeLoginIdentity | null;
   addedAt: number;
+  /** The login's pull register as the sender has it (a chat's pull it is returning for), so the keeper keeps it for the requester even before gossip brings it. Older keepers ignore it. */
+  pullFor?: Reg<string | null>;
 }
 export type ReturnReply = { ok: true; doc: PoolDoc } | { refused: string; superseded?: boolean };
 
@@ -224,6 +230,17 @@ export function clearPicksOf(agentDir: string, sessionId: string): void {
   let names: string[] = [];
   try { names = readdirSync(join(agentDir, ACCOUNTS_DIR_NAME)); } catch { return; }
   for (const id of names) if (isLoginId(id)) clearLoginPick(agentDir, id, sessionId);
+}
+
+/** A pull register a returning holder sent, when it is one a real edit could have written (doc.ts bounds). */
+function sentPull(v: unknown, now: number): Reg<string | null> | null {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return null;
+  const r = v as Record<string, unknown>;
+  const value = r.value;
+  if (!(value === null || (typeof value === "string" && /^[a-z0-9][a-z0-9-]{0,63}$/.test(value)))) return null;
+  if (typeof r.at !== "number" || !Number.isFinite(r.at) || r.at < 0 || r.at > now + MAX_POOL_SKEW_MS) return null;
+  if (typeof r.by !== "string" || r.by.length > 64) return null;
+  return { value, at: r.at, by: r.by };
 }
 
 /** A pool standing as the wire shows it. */
@@ -473,6 +490,7 @@ export class PoolAgent {
       this.expireOffers();
       this.sweepIncoming();
       this.publishUsage();
+      this.expireAsks();
       this.followDoc();
     } catch (err) {
       this.log(`tick: ${(err as Error).message}`);
@@ -1010,8 +1028,18 @@ export class PoolAgent {
    * files only, so it can't leave (§app.claude-logins/macos-keychain). Never true elsewhere, where
    * nothing is asked.
    */
-  private keychainOnly(id: string): boolean {
-    return !hasCredentials(this.o.agentDir, id) && credentialsMtime(loginDir(this.o.agentDir, id), this.o.keychain) !== undefined;
+  private keychainOnly(id: string, fresh = false): boolean {
+    if (hasCredentials(this.o.agentDir, id)) return false;
+    // Only a positive "not found" says there is no item: a failed query (a timeout, a busy system)
+    // counts as keychain-only, so a blip never lets the login go by itself or be dropped as empty.
+    return this.keychainItem(id, fresh).state !== "absent";
+  }
+  private keychainItem(id: string, fresh = false) {
+    return keychainItemState(this.keychainDir(id), { ...this.o.keychain, fresh });
+  }
+  /** The CLAUDE_CONFIG_DIR a login here runs with: it names the login's keychain item. */
+  private keychainDir(id: string): string | undefined {
+    return claudeConfigDirEnv(loginDir(this.o.agentDir, id), this.o.keychain?.env ?? process.env);
   }
 
   /** Call off any move of a keychain-only login: held and used here again (its standing still counts). */
@@ -1084,7 +1112,7 @@ export class PoolAgent {
     const files = read.files;
     let reply: ReturnReply;
     try {
-      reply = await peer.giveBack({ id, seq: op.seq ?? l?.holder.seq ?? 0, files, standing: this.localStanding(id) ?? null, identity: l?.identity ?? null, addedAt: l?.addedAt ?? this.now() });
+      reply = await peer.giveBack({ id, seq: op.seq ?? l?.holder.seq ?? 0, files, standing: this.localStanding(id) ?? null, identity: l?.identity ?? null, addedAt: l?.addedAt ?? this.now(), ...(l && l.pullFor.at > 0 ? { pullFor: l.pullFor } : {}) });
     } catch {
       return; // the keeper is away: the login waits here, unused, and goes when it is back
     }
@@ -1124,9 +1152,11 @@ export class PoolAgent {
         if (hasCredentials(this.o.agentDir, id)) throw err;
       }
     }
-    if (!this.keychainOnly(id)) return { failed: "none" };
-    const configDir = claudeConfigDirEnv(dir, this.o.keychain?.env ?? process.env);
-    const writtenAt = keychainItemMtime(configDir, { ...this.o.keychain, fresh: true });
+    const found = this.keychainItem(id, true);
+    if (found.state === "absent") return { failed: "none" };
+    if (found.state === "unknown") return { failed: "keychain-unreadable" };
+    const configDir = this.keychainDir(id);
+    const writtenAt = found.mtime;
     const item = await readKeychainItemText(configDir, this.o.keychain);
     if ("failed" in item) return { failed: `keychain-${item.failed}` };
     if (writtenAt !== undefined) this.itemSentAt.set(id, writtenAt);
@@ -1137,7 +1167,7 @@ export class PoolAgent {
   private async credentialsNow(id: string): Promise<string | undefined> {
     const text = credentialsText(this.o.agentDir, id);
     if (text !== undefined || !this.keychainOnly(id)) return text;
-    const item = await readKeychainItemText(claudeConfigDirEnv(loginDir(this.o.agentDir, id), this.o.keychain?.env ?? process.env), this.o.keychain);
+    const item = await readKeychainItemText(this.keychainDir(id), this.o.keychain);
     return "text" in item ? item.text : undefined;
   }
 
@@ -1148,7 +1178,7 @@ export class PoolAgent {
    */
   private async dropKeychainItem(id: string): Promise<boolean> {
     if (!keychainApplies(this.o.keychain)) return true;
-    const configDir = claudeConfigDirEnv(loginDir(this.o.agentDir, id), this.o.keychain?.env ?? process.env);
+    const configDir = this.keychainDir(id);
     const sent = this.itemSentAt.get(id);
     if (sent !== undefined) {
       const now = keychainItemMtime(configDir, { ...this.o.keychain, fresh: true });
@@ -1204,6 +1234,8 @@ export class PoolAgent {
         const cur = d.logins[req.id] ?? newPoolLogin({ addedAt: req.addedAt, identity: req.identity, enabled: true, device: this.self, free: true, seq: req.seq, now });
         cur.holder = { device: this.self, free: true, seq: Math.max(cur.holder.seq, req.seq) + 1, at: now };
         cur.standing = reg(req.standing, now, from);
+        const pull = sentPull(req.pullFor, now);
+        if (pull) cur.pullFor = mergeReg(cur.pullFor, pull);
         d.logins[req.id] = cur;
       });
       this.log(`${req.id} returned by ${from}`);
@@ -1279,6 +1311,18 @@ export class PoolAgent {
       }
       if (reorder) next.devices[this.self] = { ...next.devices[this.self], order: wanted };
     });
+  }
+
+  /**
+   * Returns (and pulls) asked 20 minutes ago or more and never carried out are rewritten as expired
+   * (doc.ts expireReturnAsk), so a holder on an older build, which has no expiry, never carries one
+   * out later. Any device does it; they all write the same.
+   */
+  private expireAsks(): void {
+    const now = this.now();
+    const doc = this.doc();
+    if (!Object.values(doc.logins).some((l) => expireReturnAsk(structuredClone(l), now))) return;
+    this.updateDoc((d) => { for (const l of Object.values(d.logins)) expireReturnAsk(l, now); });
   }
 
   /** Staged copies with no journal op are leftovers of a cancelled borrow: delete them. */
@@ -1464,7 +1508,7 @@ export class PoolAgent {
       const access = reach === "not-shared" || reach === "denied" ? reach : undefined;
       const cant = cantMoveNow(l);
       // A request the holder answered with "can't hand it over" is spent: Return is offered again.
-      const ask = cant && l.cantMove.at >= l.returnAsk.at ? null : returnAskState(l, now);
+      const ask = cant && l.cantMove.at >= returnAskedAt(l) ? null : returnAskState(l, now);
       const pullFor = livePullFor(l, now);
       const reserved = reservedFor(doc, id, now);
       return {
@@ -1480,7 +1524,7 @@ export class PoolAgent {
         ...(op ? { moving: { op: op.op, state: op.state, ...(op.op === "leave" ? { reason: op.reason } : {}), ...("peer" in op && op.peer ? { peer: op.peer } : {}) } } : {}),
         ...(staysHere ? { staysHere: true as const } : {}),
         ...(ask === "live" ? { returnAsked: true } : ask === "expired" ? { returnExpired: true as const } : {}),
-        ...(ask ? { returnAskedAt: l.returnAsk.at } : {}),
+        ...(ask ? { returnAskedAt: returnAskedAt(l) } : {}),
         ...(pullFor && !l.holder.free && ask === "live" ? { pullFor } : {}),
         ...(reserved ? { reservedFor: reserved } : {}),
         ...(cant ? { cantHandOver: { reason: cant.reason, at: l.cantMove.at } } : {}),

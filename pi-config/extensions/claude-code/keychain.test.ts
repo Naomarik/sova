@@ -9,7 +9,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { test } from "node:test";
 import {
-	KEYCHAIN_MTIME_TTL_MS, KEYCHAIN_SERVICE, KEYCHAIN_TIMEOUT_MS, KeychainExecError, deleteKeychainItem, keychainAccount, keychainApplies, keychainItemMtime, keychainService, keychainUserHome, readKeychainCredentials, readKeychainItemText, resetKeychainMtimes,
+	KEYCHAIN_MTIME_TTL_MS, KEYCHAIN_SERVICE, KEYCHAIN_TIMEOUT_MS, KeychainExecError, deleteKeychainItem, keychainAccount, keychainApplies, keychainItemMtime, keychainItemState, keychainService, keychainUserHome, readKeychainCredentials, readKeychainItemText, resetKeychainMtimes,
 	type KeychainExec, type KeychainExecSync, type KeychainOptions,
 } from "./keychain.ts";
 
@@ -143,4 +143,17 @@ test("a failed security run's error carries its exit status, never its output", 
 	const err = new KeychainExecError(36);
 	assert.equal(err.message, "keychain read failed");
 	assert.deepEqual([err.exitCode, err.timedOut], [36, false]);
+});
+
+test("an item's state: present, absent only on security's \"not found\", unknown on any other failure", () => {
+	resetKeychainMtimes();
+	const sync = (answer: string | Error): KeychainExecSync => () => { if (answer instanceof Error) throw answer; return answer; };
+	assert.deepEqual(keychainItemState(LOGIN, mac({ execSync: sync(ATTRS), fresh: true })), { state: "present", mtime: Date.UTC(2026, 9, 4, 13, 3, 50) });
+	assert.deepEqual(keychainItemState(LOGIN, mac({ execSync: sync("no date here"), fresh: true })), { state: "present" });
+	assert.deepEqual(keychainItemState(LOGIN, mac({ execSync: sync(new KeychainExecError(44)), fresh: true })), { state: "absent" });
+	for (const err of [new KeychainExecError(undefined, true), new KeychainExecError(36), new Error("busy")]) {
+		assert.deepEqual(keychainItemState(LOGIN, mac({ execSync: sync(err), fresh: true })), { state: "unknown" }, String(err));
+	}
+	assert.equal(keychainItemMtime(LOGIN, mac({ execSync: sync(new Error("busy")), fresh: true })), undefined, "the mtime reading is unchanged");
+	assert.deepEqual(keychainItemState(LOGIN, mac({ platform: "linux", execSync: sync(ATTRS), fresh: true })), { state: "absent" }, "no keychain here");
 });

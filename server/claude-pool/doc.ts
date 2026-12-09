@@ -297,8 +297,29 @@ export const RETURN_ASK_TTL_MS = 20 * 60_000;
  * this hold (or it is free).
  */
 export function returnAskState(l: PoolLogin, now: number): "live" | "expired" | null {
-  if (l.holder.free || l.returnAsk.value === null || l.returnAsk.value < l.holder.seq) return null;
+  if (l.holder.free || l.returnAsk.value === null) return null;
+  if (l.returnAsk.by === EXPIRED_BY) return l.returnAsk.value + 1 === l.holder.seq ? "expired" : null;
+  if (l.returnAsk.value < l.holder.seq) return null;
   return now - l.returnAsk.at < RETURN_ASK_TTL_MS ? "live" : "expired";
+}
+
+/** When the Return of `returnAskState` was asked (an expired one keeps its ask time). */
+export const returnAskedAt = (l: PoolLogin): number => (l.returnAsk.by === EXPIRED_BY ? l.returnAsk.at - RETURN_ASK_TTL_MS : l.returnAsk.at);
+
+/**
+ * The `by` of a Return rewritten once expired. The rewrite is the same on every device (value one
+ * below the holder seq it asked, stamped exactly RETURN_ASK_TTL_MS after the ask), so any device may
+ * write it and they all agree; an older build, which has no expiry, never carries it out (it asks an
+ * earlier hold), and every device still reads it as expired at that hold.
+ */
+export const EXPIRED_BY = "expired";
+
+/** Rewrite an expired Return of the current hold as above; true when it changed. */
+export function expireReturnAsk(l: PoolLogin, now: number): boolean {
+  const ask = l.returnAsk;
+  if (l.holder.free || ask.value === null || ask.by === EXPIRED_BY || ask.value < l.holder.seq || now - ask.at < RETURN_ASK_TTL_MS) return false;
+  l.returnAsk = reg(Math.max(0, ask.value - 1), ask.at + RETURN_ASK_TTL_MS, EXPIRED_BY);
+  return true;
 }
 
 /** The device a live pull is for (asked under RETURN_ASK_TTL_MS ago), else null. */

@@ -121,32 +121,87 @@ function scope(entries: string[] | undefined, value: string): string {
 	return listed(entries, value) ? "everywhere" : "for subagents";
 }
 
-/** Denial message for a concrete worker model, or null when it is allowed. */
-export function policyDenial(policy: SubagentModelPolicy, backend: string, ref: string): string | null {
+/**
+ * Why the policy refuses a worker model, as data: which rule caught it (a provider, a whole backend, or the exact
+ * model), the provider and model it names, and whether the rule is global ("everywhere") or workers-only. One
+ * outcome, three wordings, each for its own reader:
+ * - policyDenial / backendDenial (`userDenial`): the full sentence with the model's name, for what the user reads
+ *   (Sova's notices when a chat moves to a fallback, Settings' warnings, a reviewer's status on the card).
+ * - `spawnRefusal`: the same sentence plus the look-it-up-again rule, for the agent whose spawn or team member was
+ *   refused: a model the user named resolves to the one allowed match, never to a turned-off copy it remembered.
+ * - `agentDenial`: no model name at all, for an agent's instructions and team texts, so a turned-off model is never
+ *   put in front of an agent as one it might use.
+ */
+export interface PolicyOutcome {
+	kind: "provider" | "backend" | "model";
+	/** The worker's backend ("pi" for pi refs). */
+	backend: string;
+	/** The provider the model belongs to (the backend id for a non-pi backend). */
+	provider: string;
+	/** The model as asked for; undefined for a model-less backend spawn. */
+	model?: string;
+	scope: "everywhere" | "subagents";
+}
+
+const scopeOf = (entries: string[] | undefined, value: string): PolicyOutcome["scope"] => (scope(entries, value) === "everywhere" ? "everywhere" : "subagents");
+
+/** The policy's outcome for a concrete worker model, or null when it is allowed. */
+export function policyOutcome(policy: SubagentModelPolicy, backend: string, ref: string): PolicyOutcome | null {
 	if (providerDisabled(policy, backend, ref)) {
 		const provider = providerOf(backend, ref);
-		const where = scope(policy.globalProviders, provider);
-		return backend === "pi"
-			? `Provider ${provider} is disabled ${where} by user settings. Choose a model from another provider; agent_models lists the allowed ones.`
-			: `Backend ${backend} is disabled ${where} by user settings. Spawn pi workers instead; agent_models lists the allowed models.`;
+		return { kind: backend === "pi" ? "provider" : "backend", backend, provider, model: ref, scope: scopeOf(policy.globalProviders, provider) };
 	}
 	if (modelDisabled(policy, backend, ref)) {
 		const candidates = backend === "pi" ? [ref.toLowerCase()] : [ref.toLowerCase(), `${backend.toLowerCase()}/${ref.toLowerCase()}`];
 		const global = candidates.some((c) => listed(policy.globalModels, c));
-		return global
-			? `${ref} is disabled everywhere by user settings. Choose another model; agent_models lists the allowed ones.`
-			: `${ref} is disabled as a subagent model by user settings. Choose another model; agent_models lists the allowed ones.`;
+		return { kind: "model", backend, provider: providerOf(backend, ref), model: ref, scope: global ? "everywhere" : "subagents" };
 	}
 	return null;
 }
 
-/** Denial message for a backend spawn that named no model (the backend's own default
- * would run), or null when the backend is allowed. Only the provider-wide rule can
- * apply here: which model the default resolves to is not known at spawn time. */
-export function backendDenial(policy: SubagentModelPolicy, backend: string): string | null {
+/** The policy's outcome for a backend spawn that named no model (the backend's own default would run), or null when
+ * the backend is allowed. Only the provider-wide rule can apply here: which model the default resolves to is not
+ * known at spawn time. */
+export function backendOutcome(policy: SubagentModelPolicy, backend: string): PolicyOutcome | null {
 	if (backend === "pi") return null; // a parentless pi spawn keeps the child's own default
 	const id = backend.toLowerCase();
-	if (listed(policy.disabledProviders, id))
-		return `Backend ${backend} is disabled ${scope(policy.globalProviders, id)} by user settings. Spawn pi workers instead; agent_models lists the allowed models.`;
+	if (listed(policy.disabledProviders, id)) return { kind: "backend", backend, provider: id, scope: scopeOf(policy.globalProviders, id) };
 	return null;
+}
+
+const where = (o: PolicyOutcome): string => (o.scope === "everywhere" ? "everywhere" : "for subagents");
+
+/** The user's reading: the full sentence, naming the model, the provider and the rule. */
+export function userDenial(o: PolicyOutcome): string {
+	if (o.kind === "provider") return `Provider ${o.provider} is disabled ${where(o)} by user settings. Choose a model from another provider; agent_models lists the allowed ones.`;
+	if (o.kind === "backend") return `Backend ${o.backend} is disabled ${where(o)} by user settings. Spawn pi workers instead; agent_models lists the allowed models.`;
+	return o.scope === "everywhere"
+		? `${o.model} is disabled everywhere by user settings. Choose another model; agent_models lists the allowed ones.`
+		: `${o.model} is disabled as a subagent model by user settings. Choose another model; agent_models lists the allowed ones.`;
+}
+
+/** What a refused spawn (or team member) says beside the user's reading: look the user's own words up again. */
+export const RELOOKUP_RULE =
+	"If the user named this model, it is turned off: search agent_models again with the name the user gave (it lists only allowed models). Exactly one allowed match: start on it and tell the user which copy you used. Several matches or none: ask the user, listing only allowed models. A model a subagent profile routed keeps its own rule: its listed fallback, else ask the user.";
+
+/** The refusal a spawn or team create throws: the user's reading plus the look-it-up-again rule. */
+export function spawnRefusal(o: PolicyOutcome): string {
+	return `${userDenial(o)} ${RELOOKUP_RULE}`;
+}
+
+/** An agent's reading, for its instructions and team texts: no model name, so the turned-off model is never offered. */
+export function agentDenial(o: PolicyOutcome): string {
+	return o.scope === "everywhere" ? "turned off in the user's model settings" : "turned off for subagents in the user's model settings";
+}
+
+/** Denial message for a concrete worker model (the user's reading), or null when it is allowed. */
+export function policyDenial(policy: SubagentModelPolicy, backend: string, ref: string): string | null {
+	const outcome = policyOutcome(policy, backend, ref);
+	return outcome ? userDenial(outcome) : null;
+}
+
+/** Denial message for a backend spawn that named no model (the user's reading), or null when the backend is allowed. */
+export function backendDenial(policy: SubagentModelPolicy, backend: string): string | null {
+	const outcome = backendOutcome(policy, backend);
+	return outcome ? userDenial(outcome) : null;
 }

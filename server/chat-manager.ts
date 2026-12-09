@@ -41,7 +41,8 @@ import { claudeSpawnModels, WorkerContextReader, withWorkerContext } from "./wor
 import { resumeWorker, type ResumeOutcome } from "./worker-resume";
 import { applySandbox, onSandboxAppend, sandboxInfo, sandboxMessage, type SandboxHost } from "./sandbox-state";
 import type { SandboxState } from "../pi-config/extensions/sandbox/state.ts";
-import { chatClaudeLogin, claudeLoginAfterHello, claudeLoginMessage, isClaudeLoginEntry, LoginPick, loginName } from "./claude-login-state";
+import { chatClaudeLogin, chooseLogin, claudeLoginAfterHello, claudeLoginMessage, hostLoginPool, isClaudeLoginEntry, LoginPick, loginName, pullStep, type LoginPool } from "./claude-login-state";
+
 import { rowsOfEntry } from "./transcript";
 import { encodedRows, rowsOfBranch } from "./transcript-rows";
 import { isShellMessage, onWire, onWire1, rowFor, withRows, type ReplyLookup } from "./wire-rows";
@@ -163,6 +164,9 @@ import { ARCHIVED_REFUSAL } from "./archived-sessions";
 import { SendKeys } from "./send-keys";
 import { UserTurns } from "./user-turns";
 import { markBackground } from "../pi-config/extensions/provider-limits/gate.ts";
+
+/** How often a chat's pull of a login from another device checks whether it has arrived. */
+const PULL_POLL_MS = 2_000;
 
 const GUARD_POLL_MS = 3000;
 const PERF_KINDS_SET: ReadonlySet<string> = new Set(["main", "worker", "overseer"]);
@@ -3254,14 +3258,14 @@ class ChatSession {
 
   /** This chat's Claude login with its waiting pick, as every tab is told it. */
   loginMessage(): ChatServerMessage {
-    const msg = claudeLoginMessage(this.harness.branch(), undefined, { pending: this.loginPending, cwd: this.harness.cwd || undefined });
+    const msg = claudeLoginMessage(this.harness.branch(), undefined, { pending: this.loginPending, pulling: this.loginPick.pulling, cwd: this.harness.cwd || undefined });
     this.noteLogin(msg.login);
     return msg;
   }
 
   /** The `claude_login` message every hello is followed by (claudeLoginAfterHello). */
   private loginAfterHello(): ChatServerMessage {
-    const msg = claudeLoginAfterHello(this.harness.branch(), undefined, { pending: this.loginPending, cwd: this.harness.cwd || undefined }); // the branch's newest entry
+    const msg = claudeLoginAfterHello(this.harness.branch(), undefined, { pending: this.loginPending, pulling: this.loginPick.pulling, cwd: this.harness.cwd || undefined }); // the branch's newest entry
     this.noteLogin(msg.login);
     return msg;
   }
@@ -3281,10 +3285,47 @@ class ChatSession {
       if (!this.claudeLoginCommand()) throw new Error("This chat's runtime has no /claude-login command. Turn on Claude Code models, then reopen the chat.");
     }
     const busy = this.harness.isRunning() || this.isCompacting() || !!this.starting;
-    const outcome = this.loginPick.choose(login === null ? null : { id: login, name: loginName(login) }, current, busy);
-    if (outcome === "landing") throw new Error("A switch of Claude login is already landing. Pick again once it has.");
-    if (outcome === "cancelled" || outcome === "queued") this.broadcast(this.loginMessage());
+    // A login another device holds is asked of it (§app.claude-logins/switch-login); one that can't be says why.
+    let outcome: ReturnType<typeof chooseLogin>;
+    try {
+      outcome = chooseLogin(this.loginPick, this.loginPool, login === null ? null : { id: login, name: loginName(login) }, current, busy);
+    } catch (err) {
+      if (!this.loginPick.pulling) this.stopPullWatch();
+      this.broadcast(this.loginMessage()); // a pull the refused pick replaced is gone
+      throw err;
+    }
+    if (this.loginPick.pulling) this.startPullWatch();
+    else this.stopPullWatch();
+    if (outcome === "cancelled" || outcome === "queued" || outcome === "pulling") this.broadcast(this.loginMessage());
     if (outcome === "apply") void this.applyLoginPick();
+  }
+
+  /** This chat's view of the pool for its pulls (tests put their own). */
+  loginPool: LoginPool = hostLoginPool;
+  private pullTimer?: ReturnType<typeof setInterval>;
+  private startPullWatch(): void {
+    if (this.pullTimer) return;
+    this.pullTimer = setInterval(() => this.checkPull(), PULL_POLL_MS);
+    this.pullTimer.unref?.();
+  }
+  private stopPullWatch(): void {
+    if (this.pullTimer) clearInterval(this.pullTimer);
+    this.pullTimer = undefined;
+  }
+
+  /**
+   * A pull under way, checked every PULL_POLL_MS (§app.claude-logins/switch-queue): once the login
+   * is here it becomes the waiting pick, applied now when idle, else when the reply ends; a failure
+   * drops it, leaves the chat on its login and says why in the banner.
+   */
+  checkPull(now = Date.now()): void {
+    if (this.disposed) return this.stopPullWatch();
+    const outcome = pullStep(this.loginPick, this.loginPool, now);
+    if (!this.loginPick.pulling) this.stopPullWatch();
+    if (outcome === null) return;
+    if (outcome !== "arrived") this.broadcast({ type: "error", code: "internal", message: `${LOGIN_UNCHANGED} ${outcome.failed}.` });
+    if (outcome === "arrived" && !(this.harness.isRunning() || this.isCompacting() || !!this.starting)) void this.applyLoginPick();
+    else this.broadcast(this.loginMessage());
   }
 
   /**
@@ -4644,6 +4685,10 @@ class ChatSession {
         .then(() => this.keepQueued((it) => !!it.baton))
         .catch((err) => console.warn(`[chat] queued messages not kept at close: ${err instanceof Error ? err.message : String(err)}`));
     this.disposed = true;
+    // A pull under way ends with the chat's runtime: withdrawn, so nothing moves for a chat no longer here.
+    const pull = this.loginPick.failed();
+    this.stopPullWatch();
+    if (pull) this.loginPool.cancel(pull.id);
     for (const t of this.helloHeld.values()) clearTimeout(t);
     this.helloHeld.clear();
     this.memoryRef?.dispose();

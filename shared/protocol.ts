@@ -1469,6 +1469,10 @@ export interface ChatClaudeLogin {
   /** A pick waiting for the running reply to end, or being applied (a borrow in flight)
       (§app.claude-logins/switch-queue). */
   pending?: { id: string; name: string };
+  /** A pick of a login another device holds (`from`, its name), while that device is asked for it: the
+      chat keeps running on its own login meanwhile; on arrival it becomes `pending`. Never with
+      `pending` (§app.claude-logins/switch-queue). Absent otherwise; an older client shows nothing. */
+  pulling?: { id: string; name: string; from: string };
   /** Not recorded yet, and the login shown is the chat's project's (`project`) or its organization's
       for its projects (`org`) (§app.claude-logins/project-login). Absent otherwise. */
   source?: "project" | "org";

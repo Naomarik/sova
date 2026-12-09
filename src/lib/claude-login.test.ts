@@ -148,12 +148,14 @@ test("mesh on: held logins, free ones at the keeper to borrow, and where every o
   const info: ClaudeAccountsInfo = { device: { id: "desk", label: "Desk" }, logins: [here(L(1), id("a", "acct-1")), OWN], elsewhere: [], flow: null, pool };
   const groups = loginMenu(info, login({ id: "default" }), false, NOW);
   assert.deepEqual(flat(groups), [
-    ["a@example.com", ["Login 1|Leaving this device|no|", "Login 2|On VPS|no|"]],
-    ["b@example.com", ["Login 1|Borrow|pick|", "Login 2|Stuck on VPS|no|"]],
+    ["a@example.com", ["Login 1|Leaving this device|no|", "Login 2|On VPS|pick|"]],
+    ["b@example.com", ["Login 1|Borrow|pick|", "Login 2|VPS is offline|no|"]],
     ["c@example.com", ["Login 1|Pinned to VPS|no|", `Login 2|Limited until ${stampTime(NOW + 60_000, NOW)}|no|`, "Login 3|Off|no|"]],
     ["This device", ["Claude Code's own login|own@example.com|pick|checked"]],
   ]);
   assert.equal(groups[1]!.rows[0]!.borrow, true);
+  assert.deepEqual([groups[0]!.rows[1]!.pull, groups[0]!.rows[1]!.borrow, groups[0]!.rows[1]!.hint], [true, false, "Asks VPS to hand it over after its current reply."], "another device's login is asked of it");
+  assert.equal(groups[1]!.rows[0]!.hint, "Borrows this login from the keeper, then moves the chat to it.");
   const down = loginMenu({ ...info, pool: { ...pool, keeper: { ...pool.keeper, up: false } } }, null, false, NOW);
   assert.equal(down[1]!.rows[0]!.meta, "Keeper offline", "nothing can be borrowed while the keeper is offline");
   // A pick of the free one: borrowing while idle, after the reply while one runs.
@@ -161,6 +163,48 @@ test("mesh on: held logins, free ones at the keeper to borrow, and where every o
   assert.equal(loginMenu(info, waiting, false, NOW)[1]!.rows[0]!.meta, "Borrowing…");
   assert.equal(loginMenu(info, waiting, true, NOW)[1]!.rows[0]!.meta, "After this reply");
   assert.equal(loginMenu(info, waiting, true, NOW)[1]!.rows[0]!.pending, true);
+});
+
+test("another device's login: pickable unless the holder, a pin, the keeper, Off or its standing says why, in that order; a pull under way", () => {
+  const held = (over: Partial<ClaudePoolLogin> = {}): ClaudePoolLogin => ({
+    id: L(3), identity: id("a", "acct-1"), addedAt: 3, enabled: true, pin: null, standing: { state: "ready" },
+    holder: { device: "mac", label: "MacBook", free: false, stuck: false, since: 1 }, ...over,
+  });
+  const poolOf = (l: ClaudePoolLogin, keeperUp = true): ClaudePoolInfo => ({
+    self: "desk",
+    keeper: { id: "desk", label: "Desk", up: keeperUp },
+    devices: [
+      { id: "desk", label: "Desk", self: true, up: true, logins: [] },
+      { id: "mac", label: "MacBook", self: false, up: true, logins: [l.id] },
+      { id: "vps", label: "VPS", self: false, up: true, logins: [] },
+    ],
+    logins: [l],
+  });
+  const meta = (l: ClaudePoolLogin, keeperUp = true, chat: ChatClaudeLogin | null = null) =>
+    loginMenu({ device: { id: "desk", label: "Desk" }, logins: [OWN], elsewhere: [], flow: null, pool: poolOf(l, keeperUp) }, chat, false, NOW)[0]!.rows[0]!;
+  const limited = { state: "limited" as const, until: NOW + 60_000 };
+  assert.deepEqual([meta(held()).meta, meta(held()).reason], ["On MacBook", null], "pickable");
+  assert.equal(meta(held({ pin: "desk" })).reason, null, "pinned to this device: still pickable");
+  assert.equal(meta(held({ holder: { device: "mac", label: "MacBook", free: false, stuck: true, since: 1 }, pin: "vps" })).reason, "MacBook is offline", "the holder's own reason first");
+  assert.equal(meta(held({ pin: "mac", enabled: false })).reason, "Pinned to MacBook", "a pin to another device, the holder's included, before the rest");
+  assert.equal(meta(held({ enabled: false }), false).reason, "Keeper offline");
+  assert.equal(meta(held({ enabled: false, standing: limited })).reason, "Off");
+  assert.equal(meta(held({ standing: limited })).reason, `Limited until ${stampTime(NOW + 60_000, NOW)}`);
+  assert.equal(meta(held({ standing: { state: "auth" } })).reason, "Sign in again");
+  // While it is pulled: a live row that says from where; the chat's own login stays checked.
+  const pulling = login({ id: "default", pulling: { id: L(3), name: "a@example.com", from: "MacBook" } });
+  const row = meta(held(), true, pulling);
+  assert.deepEqual([row.meta, row.pending, row.checked], ["Pulling from MacBook", true, false]);
+});
+
+test("while a login is pulled, the label says so and the chat runs on its own meanwhile", () => {
+  const pulling = login({ pulling: { id: "l-0000000b", name: "Backup", from: "MacBook" } });
+  for (const running of [false, true]) {
+    const shown = composerLogin(pulling, "claude-code-cli/opus", running)!;
+    assert.deepEqual([shown.text, shown.avatar, shown.pending], ["Pulling Backup from MacBook", "b", true]);
+    assert.equal(shown.title, "Pulling Backup from MacBook: this chat runs on a@example.com until it arrives. Open to cancel.");
+    assert.equal(shown.label, "Claude login: pulling Backup from MacBook");
+  }
 });
 
 test("the label shows a waiting pick after a live dot, and says it goes after the reply", () => {

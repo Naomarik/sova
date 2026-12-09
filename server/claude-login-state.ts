@@ -1,8 +1,11 @@
 import { agentRoot } from "./state-root";
 // The claude-code extension's own registry and its session entry (node built-ins only). See agents/extensions/claude-code/overview.md.
 import { ClaudeLogins, planLabel } from "../pi-config/extensions/claude-code/accounts.ts";
-import type { ChatClaudeLogin, ChatServerMessage } from "../shared/protocol";
+import type { ChatClaudeLogin, ChatServerMessage, ClaudePoolInfo } from "../shared/protocol";
+import { pullBlock } from "../src/lib/claude-login";
+import { handOverReason } from "../src/lib/claude-pool";
 import { poolAgent } from "./claude-pool/index";
+import type { PullStatus } from "./claude-pool/agent";
 import { stateViewOf } from "./harness/pi/state";
 import { CLAUDE_LOGIN } from "./harness/state-kinds";
 import { setPoolLoginName } from "./claude-login-names";
@@ -42,6 +45,8 @@ function othersInPool(order: readonly string[]): number {
 /** What the chat message adds to the registry's reading: a pick waiting for the reply to end. */
 export interface ChatLoginExtra {
   pending?: { id: string; name: string } | null;
+  /** A pick asked of the device that holds it. */
+  pulling?: { id: string; name: string; from: string } | null;
   /** How many logins the pool has besides this device's order (tests pass their own). */
   poolOthers?: (order: readonly string[]) => number;
   /** The chat's folder: before its first record, its project's login comes first (§app.claude-logins/project-login). */
@@ -76,6 +81,7 @@ export function chatClaudeLogin(branch: readonly unknown[], logins: ClaudeLogins
       // A device holding nothing but its own login still has the pool's to borrow from.
       several: order.length > 1 || (extra.poolOthers ?? othersInPool)(order) > 0,
       ...(extra.pending ? { pending: extra.pending } : {}),
+      ...(extra.pulling ? { pulling: { id: extra.pulling.id, name: extra.pulling.name, from: extra.pulling.from } } : {}),
       ...(source ? { source } : {}),
     };
   } catch {
@@ -112,6 +118,129 @@ export function loginName(id: string, logins: ClaudeLogins = (hostLogins ??= new
 
 export type LoginPickTarget = { id: string; name: string };
 
+/** A pick of a login another device holds, asked of that device (§app.claude-logins/switch-login). */
+export interface LoginPull extends LoginPickTarget {
+  /** The holder's id and its name, as the pick found it. */
+  device: string;
+  from: string;
+  /** When it was asked (this server's clock). */
+  at: number;
+}
+
+/** How long a pull may take before the chat gives up on it: the longest hand-over is 15 minutes. */
+export const PULL_EXPIRY_MS = 20 * 60_000;
+
+/**
+ * What a pick of `id` is, by the pool's view (null: the mesh is off): `null` an ordinary pick (held
+ * here, free at the keeper, or not in the pool); `pull` a login another device holds that can be
+ * asked of it; `refused` why it can't (the login panel's own words, pullBlock).
+ */
+export function pullSource(pool: ClaudePoolInfo | null, id: string, now = Date.now()): { pull: { device: string; from: string } } | { refused: string } | null {
+  const l = pool?.logins.find((x) => x.id === id);
+  if (!pool || !l || l.holder.free || l.holder.device === pool.self) return null;
+  const why = pullBlock(pool, l, now);
+  return why ? { refused: why } : { pull: { device: l.holder.device, from: l.holder.label } };
+}
+
+/**
+ * Where a pull stands: "arrived" once the login is held here (or free at the keeper with no pull
+ * of ours left on it: the pick then borrows it as any pick does), `failed` with the banner's
+ * reason, else null (still asked, or on its way). `status` is the pool's word on this device's
+ * pull (PoolAgent.pullStatus), `pool` its view, for names; the chat's own PULL_EXPIRY_MS clock
+ * is the backstop.
+ */
+export function pullOutcome(status: PullStatus | null, pool: ClaudePoolInfo | null, pull: LoginPull, now = Date.now()): "arrived" | { failed: string } | null {
+  if (!status || !pool) return { failed: `The mesh is off, so ${pull.from} can't hand over ${pull.name}` };
+  const l = pool.logins.find((x) => x.id === pull.id);
+  if (!l) return { failed: `${pull.name} was removed` };
+  if (status.state === "here") return "arrived";
+  if (status.state === "none" && (l.holder.free || l.holder.device === pool.self)) return "arrived";
+  if (status.state === "failed") {
+    if (status.why === "offline") return { failed: `${pull.from} went offline` };
+    if (status.why === "not-shared") return { failed: `This device no longer shares logins with ${pull.from}` };
+    if (status.why === "denied") return { failed: `${pull.from} doesn't share logins with this device` };
+    if (status.why === "cant-hand-over") return { failed: `${pull.from} couldn't hand it over: ${handOverReason(status.detail ?? "")}` };
+    if (status.why === "taken") return { failed: `${l.holder.label} has ${pull.name} now` };
+    return { failed: `${pull.from} didn't hand it over in 20 minutes` };
+  }
+  if (now - pull.at >= PULL_EXPIRY_MS) return { failed: `${pull.from} didn't hand it over in 20 minutes` };
+  return null;
+}
+
+/** What a chat's pull asks of this device's pool agent (PoolAgent's askPull, cancelPull, pullStatus, view). */
+export interface LoginPool {
+  view(): ClaudePoolInfo | null;
+  ask(id: string): { ok: true } | { refused: string };
+  cancel(id: string): void;
+  status(id: string): PullStatus | null;
+}
+
+/** This host's pool (null pieces while the mesh is off). */
+export const hostLoginPool: LoginPool = {
+  view: () => poolAgent()?.view() ?? null,
+  ask: (id) => poolAgent()?.askPull(id) ?? { refused: "mesh-off" },
+  cancel: (id) => void poolAgent()?.cancelPull(id),
+  status: (id) => poolAgent()?.pullStatus(id) ?? null,
+};
+
+/**
+ * A pick against the pool (§app.claude-logins/switch-login, /switch-queue): `target` (null: cancel)
+ * goes through `pick` as LoginPick.choose does, but a login another device holds is asked of it
+ * ("pulling"), and one that can't be throws the panel's reason with nothing changed. A pull this
+ * pick replaced or cancelled is withdrawn; an ask the pool refuses drops the new pull and throws.
+ */
+export function chooseLogin(pick: LoginPick, pool: LoginPool, target: LoginPickTarget | null, current: string | undefined, busy: boolean, now = Date.now()): ReturnType<LoginPick["choose"]> {
+  const source = target && target.id !== current && target.id !== pick.pulling?.id ? pullSource(pool.view(), target.id, now) : null;
+  if (source && "refused" in source) throw new Error(source.refused);
+  const before = pick.pulling;
+  const pull = source ? { ...source.pull, at: now } : undefined;
+  const outcome = pick.choose(target, current, busy, pull);
+  if (outcome === "landing") throw new Error("A switch of Claude login is already landing. Pick again once it has.");
+  if (before && pick.pulling !== before) pool.cancel(before.id);
+  if (outcome === "pulling") {
+    const asked = pool.ask(target!.id);
+    if ("refused" in asked) {
+      pick.failed();
+      throw new Error(pullRefusal(asked.refused, pull!.from));
+    }
+  }
+  return outcome;
+}
+
+/**
+ * One look at the pull under way: on arrival it becomes the waiting pick ("arrived": apply it now
+ * when idle, else at the reply's end); a failure drops it and withdraws it from the pool (`failed`,
+ * the banner's reason); null while it is still asked, or when there is none.
+ */
+export function pullStep(pick: LoginPick, pool: LoginPool, now = Date.now()): "arrived" | { failed: string } | null {
+  const pull = pick.pulling;
+  if (!pull) return null;
+  const outcome = pullOutcome(pool.status(pull.id), pool.view(), pull, now);
+  if (outcome === "arrived") pick.arrived();
+  else if (outcome) {
+    pick.failed();
+    pool.cancel(pull.id);
+  }
+  return outcome;
+}
+
+/** askPull's refusal in the banner's words, for one the panel's own reasons (pullSource) didn't catch first. */
+export function pullRefusal(code: string, from: string): string {
+  switch (code) {
+    case "offline": return `${from} is offline`;
+    case "not-shared": return `Not shared with ${from}`;
+    case "denied": return `${from} doesn't share logins with this device`;
+    case "cant-hand-over": return `Stays on ${from}`;
+    case "pinned": return "That Claude login is pinned to another device";
+    case "off": return "That Claude login is off in Settings → Accounts";
+    case "standing": return "That Claude login is limited or needs to be signed in again";
+    case "no-keeper": return "Keeper offline";
+    case "mesh-off": return "The mesh is off";
+    default: return "That Claude login isn't in the pool";
+  }
+}
+
+
 /**
  * A chat's pick of Claude login over its life (§app.claude-logins/switch-queue): made while a
  * reply runs it waits, a later pick replaces it, the chat's own login or a cancel drops it, and it
@@ -121,20 +250,52 @@ export type LoginPickTarget = { id: string; name: string };
 export class LoginPick {
   pending: LoginPickTarget | null = null;
   applying = false;
+  /**
+   * A pick of a login another device holds, while that device is asked for it: the chat keeps
+   * working on its own login meanwhile (it holds nothing: no queue, no Cancel refused). On arrival
+   * it becomes `pending`, applied like any pick. Never set together with `pending`.
+   */
+  pulling: LoginPull | null = null;
 
   /**
    * `pick` (null: cancel) against the chat's login `current`; `busy`: a reply (or a compaction)
-   * runs. "apply": call start() and switch now. "landing": refused, one is landing.
+   * runs; `pull`: the pick is held by another device, which is to be asked for it. "apply": call
+   * start() and switch now. "pulling": ask the holder. "landing": refused, one is landing. Any
+   * outcome but "unchanged" and "landing" drops a pull under way (the caller withdraws it).
    */
-  choose(pick: LoginPickTarget | null, current: string | undefined, busy: boolean): "cancelled" | "unchanged" | "queued" | "apply" | "landing" {
+  choose(pick: LoginPickTarget | null, current: string | undefined, busy: boolean, pull?: { device: string; from: string; at: number }): "cancelled" | "unchanged" | "queued" | "apply" | "landing" | "pulling" {
     if (pick === null || pick.id === current) {
-      if (!this.pending || this.applying) return "unchanged";
+      if (this.applying || (!this.pending && !this.pulling)) return "unchanged";
       this.pending = null;
+      this.pulling = null;
       return "cancelled";
     }
     if (this.applying) return "landing";
+    if (this.pulling?.id === pick.id) return "unchanged";
+    if (pull) {
+      this.pending = null;
+      this.pulling = { ...pick, ...pull };
+      return "pulling";
+    }
+    this.pulling = null;
     this.pending = pick;
     return busy ? "queued" : "apply";
+  }
+
+  /** The pulled login is on this device now: it becomes the waiting pick (applied now, or at the reply's end). */
+  arrived(): LoginPickTarget | null {
+    const p = this.pulling;
+    if (!p) return null;
+    this.pulling = null;
+    this.pending = { id: p.id, name: p.name };
+    return this.pending;
+  }
+
+  /** The pull failed or expired: the chat stays on its login. */
+  failed(): LoginPull | null {
+    const p = this.pulling;
+    this.pulling = null;
+    return p;
   }
 
   /** The reply ended (or an idle pick): the pick to apply now, marked landing; null when none. */

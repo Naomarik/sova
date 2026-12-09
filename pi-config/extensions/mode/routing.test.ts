@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { delegateDefaults, type DelegateSettings, type WorkerChoice } from "./delegate.ts";
-import { assess, fromBackendModels, backendsOf, routeAll, routeNotice, routeProfile, routeWriter, slotNotice, usable, type Discovery } from "./routing.ts";
+import { agentSlotReason, assess, fromBackendModels, backendsOf, routeAll, routeNotice, routeProfile, routeWriter, slotNotice, TURNED_OFF, usable, type Discovery } from "./routing.ts";
 
 const fable: WorkerChoice = { backend: "claude-code", model: "claude-fable-5-2", effort: "medium" };
 const opusHigh: WorkerChoice = { backend: "claude-code", model: "claude-opus-5-5", effort: "high" };
@@ -112,6 +112,30 @@ test("routeAll: policy reroutes to the configured fallback, disclosed, and never
 	assert.deepEqual(blocked.map((r) => r.via), ["none", "none", "none", "none"], "a denied provider is not routed around to another one");
 	assert.match(routeNotice(blocked[2]!) ?? "", /^Routine implementation: no available worker — Backend claude-code is disabled .*, and no fallback is set; the orchestrator will ask/);
 	assert.equal(routeNotice(routes.find((r) => r.profile === "routine")!), undefined, "nothing to say about a primary in use");
+	// On its primary with its fallback turned off: the user is told which fallback, by name (the agent reads "no fallback").
+	const denyOpus = (choice: WorkerChoice) => (choice.model === "claude-opus-5-5" ? "claude-opus-5-5 is disabled as a subagent model by user settings." : null);
+	const deadFallback = routeAll(settings, { "claude-code": claude("claude-fable-5-2", "claude-opus-5-5") }, denyOpus).find((r) => r.profile === "planning")!;
+	assert.equal(deadFallback.via, "primary");
+	assert.equal(routeNotice(deadFallback), "Planning & specs: its fallback claude-code · claude-opus-5-5 · high can't be used (claude-opus-5-5 is disabled as a subagent model by user settings.); if the primary fails, the orchestrator will ask");
+	// A fallback that can't run for another reason says nothing while the primary runs, as before.
+	const effortFallback = routeAll(settings, { "claude-code": { models: [{ id: "claude-fable-5-2", efforts: ["medium"] }, { id: "claude-opus-5-5", efforts: ["low"] }] } }, () => null).find((r) => r.profile === "planning")!;
+	assert.equal(effortFallback.via, "primary");
+	assert.equal(routeNotice(effortFallback), undefined);
+});
+
+test("agentSlotReason: the agent's reason for a slot off its primary never names a turned-off model; other reasons keep theirs", () => {
+	const settings = { version: 1 as const, writer: { primary: fable, fallback: glm } };
+	const off = (c: WorkerChoice) => `${c.model} is disabled everywhere by user settings.`;
+	const both = routeWriter(settings, { "claude-code": claude("claude-fable-5-2"), pi: { models: [{ id: "zai/glm-5.3", efforts: ["high"] }] } }, off)!;
+	assert.equal(agentSlotReason(both), `the primary is ${TURNED_OFF}; no fallback is set`);
+	const primaryOff = routeWriter(settings, { "claude-code": claude("claude-fable-5-2"), pi: { models: [{ id: "zai/glm-5.3", efforts: ["high"] }] } }, (c) => (c.backend === "claude-code" ? off(c) : null))!;
+	assert.equal(agentSlotReason(primaryOff), `the primary is ${TURNED_OFF}`);
+	const fallbackOff = routeWriter(settings, { "claude-code": { models: [{ id: "claude-fable-5-2", efforts: ["low"] }] }, pi: { models: [{ id: "zai/glm-5.3", efforts: ["high"] }] } }, (c) => (c.backend === "pi" ? off(c) : null))!;
+	assert.equal(fallbackOff.via, "none");
+	assert.equal(agentSlotReason(fallbackOff), `${fallbackOff.primary.reason}; no fallback is set`, "an effort reason keeps its name; the turned-off fallback reads as none");
+	assert.match(agentSlotReason(fallbackOff)!, /claude-fable-5-2/);
+	assert.doesNotMatch(agentSlotReason(fallbackOff)!, /glm/);
+	assert.equal(agentSlotReason(routeWriter(settings, { "claude-code": claude("claude-fable-5-2") }, () => null)!), undefined, "on its primary: nothing");
 });
 
 test("routeAll assesses each tuple against its own backend", () => {

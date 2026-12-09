@@ -130,14 +130,40 @@ export function backendsOf(settings: DelegateSettings): DelegateBackend[] {
 	return [...set];
 }
 
+/**
+ * An agent's words for a worker the user's model settings refuse. An agent's instructions and tool results never name
+ * such a model nor its spawn arguments, so a turned-off model is never put in front of it as one to use; what the user
+ * reads (routeNotice, slotNotice, Settings) keeps the name.
+ */
+export const TURNED_OFF = "turned off in the user's model settings";
+
+/**
+ * Why a routed slot is off its primary, as an agent reads it: slotNotice's reasons with every turned-off model left out
+ * (a turned-off primary by its rule alone, a turned-off fallback as none). Undefined while on the primary.
+ */
+export function agentSlotReason(route: SlotRoute): string | undefined {
+	if (route.via === "primary") return undefined;
+	const primary = route.primary.availability === "denied" ? `the primary is ${TURNED_OFF}` : (route.primary.reason ?? "primary unavailable");
+	if (route.via === "fallback") return primary;
+	const fallbackOff = route.fallback?.availability === "denied";
+	const reasons = [primary, fallbackOff ? undefined : route.fallback?.reason].filter(Boolean).join("; ");
+	return `${reasons}${route.fallback && !fallbackOff ? "" : "; no fallback is set"}`;
+}
+
 export const describeChoice = (choice: WorkerChoice): string => `${choice.backend} · ${choice.model} · ${choice.effort}`;
 
-/** One line per profile (or the spec writer) that is not on its primary, for notifications and /mode status. */
+/**
+ * One line per profile (or the spec writer) that is not on its primary, or whose fallback the user's model settings
+ * turned off, for notifications and /mode status. These are the user's words and keep every model's name; the agent's
+ * instructions say the same without naming a turned-off model (agentSlotReason, prompt.ts routeTarget).
+ */
 export function routeNotice(route: ProfileRoute): string | undefined {
 	return slotNotice(DELEGATE_PROFILE_INFO[route.profile].label, route);
 }
 
 export function slotNotice(label: string, route: SlotRoute, asker = "the orchestrator"): string | undefined {
+	if (route.via === "primary" && route.fallback?.availability === "denied")
+		return `${label}: its fallback ${describeChoice(route.fallback.choice)} can't be used (${route.fallback.reason ?? "turned off"}); if the primary fails, ${asker} will ask`;
 	if (route.via === "fallback") return `${label}: fallback ${describeChoice(route.use!)} (${route.primary.reason ?? "primary unavailable"})`;
 	if (route.via === "none") {
 		const why = [route.primary.reason, route.fallback?.reason].filter(Boolean).join("; ");

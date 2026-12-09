@@ -27,8 +27,13 @@ at its cheapest effort.
   that feeds a design is **Planning**, not Investigation; unsure between
   Routine and Complex, it picks Complex.
 - A user's explicit choice for a task (backend, model or effort) wins over the
-  profile. The model policy (`model-policy.json`) still applies at spawn, and a
-  spawn it refuses is reported, not rerouted.
+  profile. The model policy (`model-policy.json`) still applies at spawn: when
+  it refuses a model the user named, the orchestrator looks the user's words up
+  again in `agent_models` (which lists only allowed models); exactly one allowed
+  match runs and the user is told which copy, several or none are asked about.
+  A profile's own routing keeps its fallback-or-ask rule. A model the policy
+  refuses is never named in the agent's instructions: a turned-off fallback
+  reads as none, a turned-off primary as turned off in the user's settings.
 - The main thread stays the only voice to the user and **verifies every worker
   result** (reads diffs, runs tests) regardless of worker effort.
 

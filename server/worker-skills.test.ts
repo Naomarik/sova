@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { after, describe, test } from "node:test";
 import type { WorkerInfo } from "../shared/protocol";
 import { appendedBytesRead, appendedFileOpens } from "./appended-file";
-import { forgetWorkerSkills, workerSkills, workerSkillsParses } from "./worker-skills";
+import { clearWorkerSkillsCacheForTests, forgetWorkerSkills, itemsMaxForTests, workerSkills, workerSkillsKeptItems, workerSkillsParses } from "./worker-skills";
 
 const dir = mkdtempSync(join(tmpdir(), "worker-skills-"));
 function tmpSession(name: string, lines: unknown[]): string {
@@ -239,5 +239,38 @@ describe("workerSkills reads only what a transcript appended", () => {
     writeFileSync(replacement, whole);
     renameSync(replacement, file);
     assert.deepEqual(await workerSkills([worker("ag_1", file)], at(file)), await fresh(), "a new inode");
+  });
+});
+
+describe("the cache's bound", () => {
+  test("counts what each read appended, not the whole array again, and evicts the least recently used file", async () => {
+    const a = tmpSession("cap-a", [header(), readCall("e1", "t1", "/s/alpha/SKILL.md")]);
+    const b = tmpSession("cap-b", [header(), readCall("e2", "t2", "/s/beta/SKILL.md")]);
+    itemsMaxForTests(250_000);
+    clearWorkerSkillsCacheForTests();
+    try {
+      await workerSkills([worker("ag_1", a)], at(a));
+      await workerSkills([worker("ag_2", b)], at(b));
+      assert.equal(workerSkillsKeptItems(), 2, "one entry each");
+
+      appendFileSync(a, textOf(readCall("e2", "t2", "/s/omega/SKILL.md", "e1")));
+      await workerSkills([worker("ag_1", a)], at(a));
+      assert.equal(workerSkillsKeptItems(), 3, "the appended entry is counted once");
+
+      forgetWorkerSkills(b);
+      assert.equal(workerSkillsKeptItems(), 2, "forget subtracts what was counted for that file");
+
+      // A one-entry cap: reading a file the cache holds keeps only this call's own file, then another read
+      // evicts the least recently used one.
+      itemsMaxForTests(1);
+      const c = tmpSession("cap-c", [header()]);
+      await workerSkills([worker("ag_3", c)], at(c));
+      const before = workerSkillsParses();
+      await workerSkills([worker("ag_1", a)], at(a));
+      assert.equal(workerSkillsParses() - before, 1, "a was evicted past the entry bound");
+      assert.equal(workerSkillsKeptItems(), 2, "and is counted again when it is read");
+    } finally {
+      itemsMaxForTests(250_000);
+    }
   });
 });

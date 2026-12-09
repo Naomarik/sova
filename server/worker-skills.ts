@@ -37,6 +37,18 @@ const CACHE_MAX = 1024;
 /** A bound on the entries kept across all files (a fold keeps one item per transcript entry): past it the
     least recently used files go, as transcript-rows bounds its cache by weight. */
 const ITEMS_MAX = 250_000;
+/** Tests: a small cap, to see the least recently used file go. */
+let itemsMax = ITEMS_MAX;
+export function itemsMaxForTests(n: number): void {
+  itemsMax = n;
+}
+/** Tests: the entries the cache holds now (the bound's own count). */
+export const workerSkillsKeptItems = (): number => keptItems;
+/** Tests: empty the cache, so a count is the test's own files. */
+export function clearWorkerSkillsCacheForTests(): void {
+  cache.clear();
+  keptItems = 0;
+}
 
 /** One entry's place on a pi branch, and the reduced line collectSkills reads for it (null for the
     entries skills don't read). A Claude Code file has no branch: only the lines are kept. */
@@ -62,6 +74,8 @@ interface Cached {
   /** The stat this fold was last read against: size, mtime and inode unchanged means there is nothing to
       read, so a settled worker's poll costs a stat and nothing else. */
   stamp: { dev: number; ino: number; size: number; mtimeMs: number };
+  /** The entries this fold had when the cache last counted them (a read appends to `items` in place). */
+  counted: number;
 }
 
 const EMPTY_SKILLS: SessionSkills = { offered: [], used: [] };
@@ -73,14 +87,17 @@ let keptItems = 0;
 const sameStat = (a: Cached["stamp"], b: Cached["stamp"]): boolean => a.dev === b.dev && a.ino === b.ino && a.size === b.size && a.mtimeMs === b.mtimeMs;
 function remember(file: string, fold: Cached): void {
   const old = cache.get(file);
-  if (old) keptItems -= old.items.length;
+  // `fold` is the cached object itself after the first read, and a read appends to its items in place:
+  // count the difference from what was counted before, never the whole array twice.
+  if (old) keptItems -= old.counted;
   cache.delete(file);
   cache.set(file, fold);
-  keptItems += fold.items.length;
+  fold.counted = fold.items.length;
+  keptItems += fold.counted;
 }
 function forget(file: string): void {
   const old = cache.get(file);
-  if (old) keptItems -= old.items.length;
+  if (old) keptItems -= old.counted;
   cache.delete(file);
 }
 /** Files parsed since the server started: tests read it to see a poll parse no unchanged file. */
@@ -192,6 +209,7 @@ async function skillsOfFile(file: string): Promise<SessionSkills | null> {
     pi: false,
     skills: EMPTY_SKILLS,
     stamp: { dev: st.dev, ino: st.ino, size: st.size, mtimeMs: st.mtimeMs },
+    counted: 0,
   };
   let read;
   try {
@@ -224,7 +242,7 @@ function trim(keep: number): void {
   const cap = Math.max(CACHE_MAX, keep);
   let evictable = cache.size - Math.min(keep, cache.size);
   for (const [file, fold] of cache) {
-    if ((cache.size <= cap && keptItems <= ITEMS_MAX) || evictable <= 0) break;
+    if ((cache.size <= cap && keptItems <= itemsMax) || evictable <= 0) break;
     forget(file);
     evictable--;
   }

@@ -112,7 +112,7 @@ describe("a design session's prompt", () => {
 
   test("only a page to rebuild is called one: pictures for the page or its feel are never the page being rebuilt", () => {
     const prompt = (reference: "none" | "screenshot" | "description" | "pictures", layout?: string) => designSessionPrompt({ label: "A", direction: "Minimalist", reference, delivery: "tool", ...(layout ? { layout } : {}) });
-    const layout = DESIGN_LAYOUTS[0].name;
+    const layout = DESIGN_LAYOUTS[0]!.name;
     for (const l of [undefined, layout]) {
       assert.match(prompt("screenshot", l), /page you are rebuilding/);
       assert.doesNotMatch(prompt("pictures", l), /page you are rebuilding/);

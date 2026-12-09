@@ -15,6 +15,7 @@ import { chatClosedToKeys, EXTENSION_CHAT_DOOR, extensionFrameRefusal, withoutDr
 import { sandboxAfterRewind, sandboxCommand, sandboxLowers } from "./sandbox-state";
 import { isDirectLocal } from "./compression";
 import { acquireChatHandle, ArchivedError, BusyError, ConfigError, type ChatClient } from "./chat-handle";
+import { SlowStartError } from "./chat-runtime/start-budget";
 import { normalizeClaudeText, resolveClaudeSession } from "./claude-transcript";
 import { resolveSessionPath } from "./paths";
 import { onDesignNews } from "./design/live";
@@ -435,13 +436,15 @@ export const openRetry = { ms: 1000 };
  * holding what the pane sent meanwhile, so the messages then go through with nothing shown. This is
  * the one quiet retry: when it fails too, the pane is told at once and shows "This chat didn't
  * start." (src/lib/error-feed.ts), and its own reconnects add no second quiet round. A refusal no
- * retry can change (busy, config) is not retried; nor is one `giveUp` says nobody needs.
+ * retry can change (busy, config) is not retried; nor is one `giveUp` says nobody needs. A start that
+ * used its whole budget on a living, working process (SlowStartError) is not retried either: another
+ * whole budget helps nobody, and the person is told why (§app.chat-processes/supervision).
  */
 export async function acquireWithRetry<T>(acquire: () => Promise<T>, giveUp: () => boolean, onRetry?: (err: unknown) => void): Promise<T> {
   try {
     return await acquire();
   } catch (err) {
-    if (err instanceof BusyError || err instanceof ConfigError || err instanceof ArchivedError || giveUp()) throw err;
+    if (err instanceof BusyError || err instanceof ConfigError || err instanceof ArchivedError || err instanceof SlowStartError || giveUp()) throw err;
     onRetry?.(err);
     if (openRetry.ms > 0) await new Promise((r) => setTimeout(r, openRetry.ms));
     return acquire();

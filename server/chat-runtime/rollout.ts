@@ -1,4 +1,5 @@
 import { awaitFrame, connectLink, type ConnectLinkOptions, type Link } from "./link";
+import { START_BUDGET_MS } from "./start-budget";
 import type { ChatRecord } from "./supervisor";
 
 /**
@@ -23,6 +24,8 @@ export interface RolloutSupervisor {
   stop(chatId: string, cause: "reload"): Promise<void>;
   /** Wait (bounded) until no process holds the session's writer lock; whether it is free. */
   waitUnlocked(sessionPath: string): Promise<boolean>;
+  /** Whether `unit` still runs: a replacement that is only slow is no code failure (§app.chat-processes/code-pickup). */
+  alive(unit: string): Promise<boolean>;
 }
 
 export interface RolloutDeps<L = unknown> {
@@ -114,8 +117,28 @@ export class Rollout<L = unknown> {
     } catch (err) {
       return this.fail(chatId, null, (err as Error).message);
     }
-    const ready = await this.deps.waitReady(rep, this.deps.readyTimeoutMs ?? 30_000).catch((err) => ({ ok: false as const, error: (err as Error).message }));
-    if (!ready.ok) return this.fail(chatId, rep, ready.error);
+    const budget = this.deps.readyTimeoutMs ?? START_BUDGET_MS;
+    const death = this.watchDead(rep.unit);
+    let ready: { ok: true; link?: L } | { ok: false; error: string };
+    try {
+      ready = await Promise.race([
+        this.deps.waitReady(rep, budget).catch((err) => ({ ok: false as const, error: (err as Error).message })),
+        death.dead.then((why) => ({ ok: false as const, error: why })),
+      ]);
+    } finally {
+      death.stop();
+    }
+    if (!ready.ok) {
+      // Its process is still there, only slow (a start under load): that is no code failure. Its unit is stopped,
+      // the old process keeps running, and the next reload tries again rather than reading "reload failed".
+      if (await sup.alive(rep.unit).catch(() => true)) {
+        await sup.stopUnit(rep.unit).catch(() => {});
+        this.deps.setCode(chatId, "older");
+        this.log(`${chatId}: still starting on new code after ${this.deps.readyTimeoutMs ?? START_BUDGET_MS} ms (${ready.error}); it stays on the code it runs`);
+        return "refused";
+      }
+      return this.fail(chatId, rep, ready.error);
+    }
     sup.expectExit(chatId, "reload");
     const drained = await this.deps.drain(chatId).catch(() => ({ ok: false }));
     if (!drained.ok) {
@@ -149,6 +172,33 @@ export class Rollout<L = unknown> {
     }
     this.log(`${chatId}: reloaded into ${rep.unit}`);
     return "reloaded";
+  }
+
+  /** Race a replacement's boot against its process ending: a dead one fails the reload at once, never after its budget.
+      The first look is immediate; past 3 s it looks once a second. `stop()` ends the watch. */
+  private watchDead(unit: string): { dead: Promise<string>; stop(): void } {
+    let stopped = false;
+    let timer: NodeJS.Timeout | null = null;
+    let resolve!: (why: string) => void;
+    const dead = new Promise<string>((r) => (resolve = r));
+    const t0 = Date.now();
+    const look = async () => {
+      if (stopped) return;
+      if (!(await this.deps.supervisor.alive(unit).catch(() => true))) {
+        if (!stopped) resolve("its process ended before it answered");
+        return;
+      }
+      timer = setTimeout(() => void look(), Date.now() - t0 < 3_000 ? 250 : 1_000);
+      timer.unref?.();
+    };
+    void look();
+    return {
+      dead,
+      stop: () => {
+        stopped = true;
+        if (timer) clearTimeout(timer);
+      },
+    };
   }
 
   private async fail(chatId: string, rep: ChatRecord | null, error: string, shown = true): Promise<ReloadOutcome> {

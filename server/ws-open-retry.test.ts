@@ -19,6 +19,7 @@ mkdirSync(join(agentDir, "sessions", "live"), { recursive: true });
 const ws = await import("./ws");
 const { setChatRouter, BusyError } = await import("./chat-handle");
 const { getDraft } = await import("./drafts");
+const { SlowStartError } = await import("./chat-runtime/start-budget");
 
 ws.openRetry.ms = 0;
 
@@ -94,6 +95,15 @@ test("a refusal that no retry can change (busy) is not retried", async () => {
   ws.deliverFrames(path, [PROMPT]);
   await until(() => getDraft(id) !== null);
   assert.equal(r.calls(), 1);
+});
+
+test("a slow start that used its whole budget is not retried: another whole budget helps nobody", async () => {
+  const slow = new SlowStartError("Starting took longer than 60 s; its process was still running. Try again in a moment.", { chatId: "c", unit: "u", pid: 1, seconds: 60, answeredAfter: 0, stuck: null, holding: false, cores: null });
+  const r = routeTo([slow]);
+  ws.deliverFrames(path, [PROMPT]);
+  await until(() => getDraft(id) !== null);
+  assert.equal(r.calls(), 1, "asked once, never a second 60 s");
+  assert.equal(getDraft(id)?.text, "hello there");
 });
 
 test("acquireWithRetry: one retry, never two; nothing retried when nobody needs the chat", async () => {

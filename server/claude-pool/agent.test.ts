@@ -22,7 +22,7 @@ import {
 } from "../../pi-config/extensions/claude-code/accounts.ts";
 import { KeychainExecError, keychainService, resetKeychainMtimes, type KeychainOptions } from "../../pi-config/extensions/claude-code/keychain.ts";
 import { clearPicksOf } from "./agent";
-import { emptyDoc, mergeDocs, newPoolLogin, poolOrder, reg } from "./doc";
+import { emptyDoc, mergeDocs, newPoolLogin, poolOrder, reg, returnAskState } from "./doc";
 import { readJournal } from "./journal";
 import { copies, credentialsOf, credsPath, holder, invariant, L1, L2, L3, makeWorld, MIN, pool, root, seedLogin, usableOn, want, type Device, type ProcView } from "./pool-test-fixtures";
 
@@ -1055,12 +1055,33 @@ describe("Return and a chat's pull: who they reach, how long they live (§app.cl
     assert.ok(ask.value === null || ask.value < holder(k, L1)!.seq, "an older holder never fires it");
     await w.syncAll();
     const row = d.agent.view().logins.find((l) => l.id === L1)!;
-    assert.deepEqual([row.returnExpired, row.returnAsked, row.returnAskedAt], [true, undefined, 1_000_000]);
+    assert.deepEqual([row.returnExpired, row.returnAsked, row.returnAskedAt], [true, undefined, 1_000_000], "shown with its own ask time");
     clock.now += MIN;
     k.agent.askReturn(L1);
     await w.syncAll();
     await d.agent.tick();
     assert.equal(holder(k, L1)!.free, true, "a new Return works");
+  });
+
+  test("a device expiring an old Return it alone still has never overrides a Return asked since", async () => {
+    const { w, k, d, e, clock } = await held();
+    k.agent.askReturn(L1); // t0
+    await w.syncAll();
+    w.cut.add("e>k").add("e>d"); // e keeps only the t0 ask
+    clock.now += 5 * MIN;
+    k.agent.askReturn(L1); // asked again (as after "couldn't return it")
+    d.offline = true; // the holder hears of it only later
+    await k.agent.syncAll();
+    clock.now += 16 * MIN;
+    await e.agent.tick(); // e expires the t0 ask
+    assert.equal(e.agent.doc().logins[L1]!.returnAsk.by, "expired");
+    w.cut.clear();
+    d.offline = false;
+    await w.syncAll();
+    await w.syncAll();
+    assert.equal(returnAskState(k.agent.doc().logins[L1]!, clock.now), "live", "the later ask stands");
+    await d.agent.tick();
+    assert.equal(holder(k, L1)!.free, true, "and is carried out");
   });
 
   test("the keeper keeps a pulled login for its requester even before gossip told it: the returning holder carries the pull", async () => {

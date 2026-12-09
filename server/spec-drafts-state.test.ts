@@ -306,8 +306,9 @@ function drafted(): string {
 
 test("a few hundred folders keep their answers: past the old bound of 200 no folder is judged again", () => {
   // A machine holds ~300 worktree folders, and readiness asks for all of them after a restart. The cache used to drop
-  // every answer at 201, so the next pass read every folder again (1.5 MB each of the spec's files, 3 ms or so a folder).
-  const wts = Array.from({ length: 201 }, drafted);
+  // every answer once it held 201, so the next pass read every folder again (1.5 MB each of the spec's files, 3 ms or so
+  // a folder). 250: past the old bound by itself, whatever the cache held before this test.
+  const wts = Array.from({ length: 250 }, drafted);
   const start = draftWork.folders;
   for (const wt of wts) assert.deepEqual(unofficialDrafts(wt), ["feat"]);
   assert.equal(draftWork.folders - start, wts.length, "each folder judged once");
@@ -339,9 +340,11 @@ test("past its bound the cache drops the oldest folder's answer, never every fol
 
 test("cold folders asked together are judged one at a time, a macrotask apart: a timer runs between them", async () => {
   // After a restart every chat is re-checked at once: the folders' reads must take turns, or the loop is held for the
-  // whole pass (each read some milliseconds, 300 of them in a row).
+  // whole pass (each read some milliseconds, 300 of them in a row). A timer sees the folders judged so far each turn:
+  // one more per turn of the loop is a turn each, and several between two turns are the reads running back to back.
   const wts = Array.from({ length: 5 }, drafted);
   const start = draftWork.folders;
+  const turns = draftWork.turns;
   const seen: number[] = [];
   let done = false;
   const tick = () => {
@@ -353,17 +356,21 @@ test("cold folders asked together are judged one at a time, a macrotask apart: a
   done = true;
   assert.deepEqual(answers, wts.map(() => ["feat"]), "each folder answers as unofficialDrafts does");
   assert.equal(draftWork.folders - start, wts.length, "each folder judged once");
+  assert.equal(draftWork.turns - turns, wts.length, "a turn for each folder read");
   assert.ok(seen.length > 0, "the timer ran while the pass was under way");
-  assert.ok(seen[0]! < wts.length, `the first timer ran after ${seen[0]} of ${wts.length} folders: the pass yields between them`);
+  assert.ok(seen.every((n, i) => n - (i ? seen[i - 1]! : 0) <= 1), `a folder a turn, never back to back: ${seen.join(", ")} judged by each timer`);
+  assert.equal(seen.at(-1), wts.length, `and the timer ran until every one was judged: ${seen.join(", ")}`);
 });
 
 test("a folder with no drafts, or whose answer stands, waits behind no other folder", async () => {
-  // Nothing is read for either, so neither queues behind a turn: a chat with no drafts is never slowed by another's.
+  // Neither reads a file, so neither queues behind a turn: a chat with no drafts is never slowed by another's.
   const plain = tree();
   const warm = drafted();
   unofficialDrafts(warm);
   const start = draftWork.folders;
+  const turns = draftWork.turns;
   const answers = await Promise.all([draftsLeft(plain, async () => false), draftsLeft(warm, async () => false), draftsLeft(join(root, "nowhere"), async () => false)]);
   assert.deepEqual(answers, [undefined, ["feat"], undefined]);
   assert.equal(draftWork.folders, start, "no folder was judged");
+  assert.equal(draftWork.turns, turns, "and no folder took a turn");
 });

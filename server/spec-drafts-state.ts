@@ -150,8 +150,9 @@ function draftPass(seen: Set<string>) {
 }
 
 /** Tests: the work done, cumulative; a shared read or cut doesn't count. `files`: files read for a kept hash or
-    receipt; `listings`: folders listed again; `folders`: folders whose drafts were judged (a kept answer isn't). */
-export const draftWork = { reads: 0, cuts: 0, files: 0, listings: 0, folders: 0 };
+    receipt; `listings`: folders listed again; `folders`: folders whose drafts were judged (a kept answer isn't);
+    `turns`: cold reads that waited for a turn of their own (nextColdRead). */
+export const draftWork = { reads: 0, cuts: 0, files: 0, listings: 0, folders: 0, turns: 0 };
 
 /** One folder's answer: what it came to, and every path it rests on as that path's stamp stood. */
 type KeptDrafts = { stamps: [path: string, stamp: string][]; names: string[] };
@@ -171,7 +172,10 @@ function draftsKept(dir: string): boolean {
 function keepDrafts(dir: string, answer: KeptDrafts): void {
   cache.delete(dir);
   cache.set(dir, answer);
-  while (cache.size > draftCache.folders) cache.delete(cache.keys().next().value!);
+  for (const oldest of cache.keys()) {
+    if (cache.size <= draftCache.folders) break;
+    cache.delete(oldest);
+  }
 }
 
 /** A folder's kept answer, made the newest (asked again, so a full cache drops another folder's first); undefined: it has
@@ -231,6 +235,7 @@ const macrotask = (): Promise<void> => new Promise((done) => setTimeout(done, 0)
     pass over every worktree (all of them asked at once) never holds the loop for the seconds their reads add up to. */
 let coldReads: Promise<void> = Promise.resolve();
 function nextColdRead(): Promise<void> {
+  draftWork.turns++;
   const turn = coldReads.then(macrotask);
   coldReads = turn;
   return turn;

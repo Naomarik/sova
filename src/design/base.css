@@ -7040,6 +7040,11 @@ a.subagent-row { text-decoration: none; }
 .session-worktrees-count > .icon,
 .session-branch-mark > .icon { width: 12px; height: 12px; margin-right: 2px; vertical-align: -2px; }
 .session-branch-mark { margin-left: var(--space-2); color: var(--color-ink-muted); }
+/* The profile the chat started on, right after the worktrees, only when it isn't the default: its name in the
+   line's own muted ink (never the accent), cut at about 16 characters so a long name can't push the rest off
+   the line. The whole name is its title. */
+.session-row .list-meta .session-profile { white-space: nowrap; }
+.session-profile-name { display: inline-block; max-width: 16ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
 
 /* Settings → Decisions. Each provider is one line: a chip (dot and word) for its state, then
    the fact in caption ink ("Key ending 3f9a · checked 2h ago", "Rate-limited · retrying in 30 s"). */

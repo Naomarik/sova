@@ -64,6 +64,7 @@ import {
 import { announce, hasLocalDraft, home, localRunning, localWorking, toast } from "../lib/ui-state";
 import { rowContext } from "../lib/row-context";
 import { showsDraftMark } from "../lib/draft-mark";
+import { ensureDefaultProfile, rowProfileOf, rowProfileTitle } from "../lib/row-profile";
 import { overlaid, rowActivity, rowLead, SIGNAL_CLASS, SIGNAL_ICON, signalTooltip, signalWords, stalledPaths, tagSearchText, turnErrorTitle } from "../lib/signals";
 import { rowBranchMarks, type RowBranchMarks } from "../lib/branch-status";
 import { ROW_BUILT_INS, RowPlaceContext, useRowAdditions } from "../lib/row-place";
@@ -347,14 +348,21 @@ export function SessionRow(props: {
   /** Line 3's worktrees: the count and a mark per branch state (src/lib/branch-status.ts). */
   const branches = createMemo(() => rowBranchMarks(s()));
   const jobRunning = () => !s().chat && (s().jobsRunning ?? 0) > 0;
+  /** The profile the chat started on, named only when it isn't its host's default, and only once that default is
+      known (lib/row-profile); a peer's row by its own host's default. */
+  createEffect(() => {
+    if (s().profile) ensureDefaultProfile(hostOf(s().path));
+  });
+  const profile = createMemo(() => rowProfileOf(s().profile, hostOf(s().path)));
   /** The extensions' chips for this row (lib/row-place), read for whether line 3 has anything on it. */
   const rowChips = useContext(RowPlaceContext);
-  /** Whether line 3's facts hold anything: who, where, worktrees, the readiness badge, a state word, chips. */
+  /** Whether line 3's facts hold anything: who, where, worktrees, a profile not the default, the readiness badge, a state word, chips. */
   const hasMeta = () =>
     !!(owners && owners(s())) ||
     !!hostOf(s().path) ||
     !!mark() ||
     !!branches() ||
+    !!profile() ||
     !!s().compressed ||
     !!s().moved ||
     jobRunning() ||
@@ -667,16 +675,29 @@ export function SessionRow(props: {
                     </span>
                   )}
                 </Show>
+                {/* The profile the chat started on, only when it isn't the default: its name, muted, cut at about 16
+                    characters; the whole name (and a project's project) on hover. */}
+                <Show when={profile()}>
+                  {(p) => (
+                    <>
+                      {sep(!!branches())}
+                      <span class="session-profile" title={rowProfileTitle(p())}>
+                        <span class="visually-hidden">Profile </span>
+                        <span class="session-profile-name">{p().label}</span>
+                      </span>
+                    </>
+                  )}
+                </Show>
                 {/* §app.session-list/archive-compression: kept for the record, never opened. */}
                 <Show when={s().compressed}>
-                  {sep(!!branches())}
+                  {sep(!!branches() || !!profile())}
                   Compressed
                 </Show>
                 {/* §app.transport/moved-row: it runs on the other device now. */}
                 <Show when={s().moved}>
                   {(m) => (
                     <>
-                      {sep(!!branches() || !!s().compressed)}
+                      {sep(!!branches() || !!profile() || !!s().compressed)}
                       Moved to {m().to}
                     </>
                   )}
@@ -684,12 +705,12 @@ export function SessionRow(props: {
                 {/* A shut-down chat whose background job still runs (§app.background-jobs/pane): its end will wake
                     the chat. The server sends the count only while the chat has no process. */}
                 <Show when={jobRunning()}>
-                  {sep(!!branches() || !!s().compressed || !!s().moved)}
+                  {sep(!!branches() || !!profile() || !!s().compressed || !!s().moved)}
                   <span class="session-job-running">job running</span>
                 </Show>
                 {/* The row place (lib/row-place): its built-in, "restart pending", then the chips
                     extensions add. */}
-                <RowPlaceView session={s()} builtIns={ROW_BUILT_INS} first={!branches() && !s().compressed && !s().moved && !jobRunning()} />
+                <RowPlaceView session={s()} builtIns={ROW_BUILT_INS} first={!branches() && !profile() && !s().compressed && !s().moved && !jobRunning()} />
               </p>
             </div>
           </Show>

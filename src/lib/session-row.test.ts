@@ -18,6 +18,7 @@ const { SessionRow } = await importSsr(new URL("../components/Sidebar.tsx", impo
 const mesh = await import("./mesh");
 const { RowPlaceContext } = await import("./row-place");
 const { setShowSummaries } = await import("./summary-line");
+const { noteProfilesListing } = await import("./row-profile");
 type RowChip = import("./row-place").RowChip;
 type SessionSummary = import("../../shared/protocol").SessionSummary;
 type SessionReadiness = import("../../shared/protocol").SessionReadiness;
@@ -46,6 +47,12 @@ const SHA = "a".repeat(40);
 const GIST = { outlineGist: "Fixing the CI build", outlineTopics: 3 };
 const LIVE = { pid: 4242, status: "idle" } as SessionSummary["live"];
 const SIG = { at: 100, turnId: "t1", provider: "jev", kinds: ["asks-you"] } as SessionSummary["signals"];
+type SessionProfileField = import("../../shared/protocol").SessionProfileField;
+const CLAUDE: SessionProfileField = { id: "claude", label: "Claude", icon: "wrench", source: "user" };
+const REVIEWER: SessionProfileField = { id: "reviewer", label: "Reviewer", icon: "eye", source: "user" };
+/** The longest name a profile may have: 48 characters. */
+const LONG: SessionProfileField = { id: "long", label: "Release manager for the quarterly train, big one", icon: "shield", source: "user" };
+const PROJECT: SessionProfileField = { id: "rel", label: "Release", icon: "shield", source: "project", project: "/work/a", projectName: "sova" };
 
 /** Every line-3 shape a row has, every lead mark, the sigil's looks. */
 const ROWS: Record<string, SessionSummary> = {
@@ -86,8 +93,21 @@ const ROWS: Record<string, SessionSummary> = {
   "sigil: questions, no reading": session({ ...GIST, alignOpen: { questions: 12, alignments: 1 } }),
   "sigil: all decided": session({ ...GIST, context: { tokens: 48_000, window: 200_000 }, alignOpen: { questions: 0, alignments: 1 } }),
   draft: session({ draftPreview: "Also check the lint step", branches: [branch("feat/a", { queue: { state: "queued", commit: SHA, position: 1 } })] }),
+  "profile, not the default": session({ ...GIST, profile: REVIEWER }),
+  "profile, the default": session({ ...GIST, profile: CLAUDE }),
+  "profile, no summary yet": session({ outlineTopics: 2, profile: REVIEWER }),
+  "profile, beside worktrees and restart pending": session({
+    ...GIST,
+    profile: REVIEWER,
+    readiness: { trees: [tree("feat/a", "merged", true)], badge: "restart", since: 0, restartPending: true },
+    branches: [branch("feat/a", { queue: { state: "landed", commit: SHA } })],
+  }),
+  "profile, a 48-character name": session({ ...GIST, profile: LONG }),
+  "profile, a project's": session({ ...GIST, profile: PROJECT }),
 };
 mesh.noteHost("/peer/sessions/r.jsonl", "peer-1");
+// This computer's default, as the rows' store holds it once read: Claude.
+noteProfilesListing({ defaultProfile: { key: "user:claude", id: "claude", name: "Claude", chosen: true }, joined: [] });
 
 /** The row's markup, without Solid's hydration keys and marker comments. */
 const drawRow = (s: SessionSummary, wrap?: (children: () => unknown) => unknown, selected: string | null = null): string =>
@@ -121,7 +141,7 @@ test("every row is exactly the snapshot's, the summary line on and off", () => {
   for (const name of Object.keys(snap)) assert.equal(drawn[name], snap[name], name);
 });
 
-test("never on the row: the model, the profile, the rail, the old question number, the 12px ring, a topic figure", () => {
+test("never on the row: the model, a profile's icon, the rail, the old question number, the 12px ring, a topic figure", () => {
   for (const [name, html] of Object.entries(snapshot())) {
     assert.doesNotMatch(html, /text-mono|Opus|claude-opus/, `${name}: no model`);
     assert.doesNotMatch(html, /session-rail"|session-rail-item|session-profile-badge|session-signal-count|context-ring|session-branch-status/, name);
@@ -319,4 +339,38 @@ test("a shut-down chat with a background job running shows `job running` on line
   const held = { model: "anthropic/claude-opus-5", thinking: "off", mode: "auto", minorModes: [], strict: false, applies: [] } as unknown as SessionSummary["chat"];
   assert.doesNotMatch(drawRow(session({ jobsRunning: 1, chat: held })), /job running/);
   assert.equal(drawRow(session({ ...GIST, jobsRunning: 0 })), snapshot()["summary, nothing else"]);
+});
+
+test("a profile that isn't the default: its name, muted, right after the worktrees; the default's, none", () => {
+  const snap = snapshot();
+  const shown = (name: string) => `<span class="session-profile" title="Profile: ${name}"><span class="visually-hidden">Profile </span><span class="session-profile-name">`;
+  const reviewer = `${shown("Reviewer")}Reviewer</span></span>`;
+  // With a summary it makes line 3; with the summary line off, or none yet, it moves up to line 2, and the topic count gives way.
+  assert.deepEqual(lines(snap["profile, not the default"]!), ["title", "summary", "meta"]);
+  assert.ok(snap["profile, not the default"]!.includes(`<p class="list-meta">${reviewer}</p>`));
+  assert.deepEqual(lines(snap["summary off: profile, not the default"]!), ["title", "meta"]);
+  assert.ok(snap["summary off: profile, not the default"]!.includes(`<p class="list-meta">${reviewer}</p>`));
+  assert.deepEqual(lines(snap["profile, no summary yet"]!), ["title", "meta"]);
+  assert.doesNotMatch(snap["profile, no summary yet"]!, /topic/, "the topic count only when nothing else is there");
+  // The default's: the row a chat with no profile draws.
+  assert.equal(snap["profile, the default"], snap["summary, nothing else"]);
+  assert.equal(snap["summary off: profile, the default"], snap["summary off: summary, nothing else"]);
+  // Its place: after the worktrees, before the readiness badge.
+  assert.ok(snap["profile, beside worktrees and restart pending"]!.includes(`</span></span> · ${reviewer} · <span class="session-readiness"`));
+  // A long name whole in the markup (the stylesheet cuts it at about 16 characters), and on hover.
+  assert.equal(LONG.label.length, 48);
+  assert.ok(snap["profile, a 48-character name"]!.includes(`${shown(LONG.label)}${LONG.label}</span></span>`));
+  assert.ok(snap["profile, a project's"]!.includes(`${shown("Release · sova")}Release</span></span>`), "a project's names its project on hover");
+  // Nowhere else: no other row names a profile.
+  for (const [name, html] of Object.entries(snap)) if (!/profile, (not|no summary|beside|a 48|a project)/.test(name)) assert.doesNotMatch(html, /session-profile/, name);
+});
+
+test("no profile name while the row's host's default is unknown: a peer's row by its own host's default", () => {
+  const path = "/peer-2/sessions/p.jsonl";
+  mesh.noteHost(path, "peer-2");
+  const row = session({ ...GIST, id: "s-p", path, profile: REVIEWER });
+  assert.doesNotMatch(drawRow(row), /session-profile/, "peer-2's default never read: none");
+  noteProfilesListing({ defaultProfile: { key: "user:reviewer", id: "reviewer", name: "Reviewer", chosen: true }, joined: [] }, "peer-2");
+  assert.doesNotMatch(drawRow(row), /session-profile/, "on peer-2's default");
+  assert.match(drawRow({ ...row, profile: CLAUDE }), /<span class="session-profile-name">Claude<\/span>/, "this computer's default is not peer-2's");
 });

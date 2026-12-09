@@ -25,7 +25,7 @@
 // [--sessions N] [--jobs N] [--worktrees N] [--big N] [--big-bytes N] [--seed N]. It refuses any path inside ~/.pi.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdirSync, realpathSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 
@@ -190,32 +190,28 @@ export function buildIdleFixture(opts) {
     merged.push({ root, path: realpathSync(path), branch, base: base[root], sha: git(root, ["rev-parse", "HEAD"]).trim() });
   }
 
+  // A repository of its own for the removed worktrees, never registered as a project: their chats' trees are served by no
+  // merge queue, so the idle windows stay free of the queue's passes (the guard watches those too).
+  const goneRepo = join(work, "gone", "repo");
+  mkdirSync(goneRepo, { recursive: true });
+  git(goneRepo, ["init", "-q", "-b", "master"]);
+  writeFileSync(join(goneRepo, "a.txt"), "one\n");
+  git(goneRepo, ["add", "-A"]);
+  git(goneRepo, ["commit", "-q", "-m", "Initial commit"]);
+  const goneBase = git(goneRepo, ["rev-parse", "HEAD"]).trim();
   // A parent folder as today's ~/webapps/.worktrees: 300 folders beside a removed worktree, four of them checkouts of
-  // the same repository (a `.git` file naming one of its worktree folders, so the beside listings a gone folder's stamp
-  // reads are real checkouts while `git worktree list` gains nothing for the merge queue to serve). The conversations
-  // below that tracked a worktree here since removed (their entry stays, the folder and branch are gone, the removal
-  // ledger says what became of them) make the 8 Dec check's cost visible: one branch-list read and one listing of this
-  // folder for every such chat, per listing (merge-readiness.ts goneStamp).
-  const goneParent = join(work, "repos", ".worktrees");
+  // the same repository. The conversations below that tracked a worktree here since removed (their entry stays, the
+  // folder and branch are gone, the removal ledger says what became of them) make the 8 Dec check's cost visible: one
+  // branch-list read and one listing of this folder for every such chat, per listing (merge-readiness.ts goneStamp).
+  const goneParent = join(work, "gone", ".worktrees");
   mkdirSync(goneParent, { recursive: true });
-  let gitDirs = [join(repos[0], ".git")];
-  try {
-    gitDirs = [...gitDirs, ...readdirSync(join(repos[0], ".git", "worktrees")).map((n) => join(repos[0], ".git", "worktrees", n))];
-  } catch {
-    // no linked worktrees made: the main checkout's own git dir stands in
-  }
-  // Four distinct checkouts, so each beside folder reads its own refs; the fixture always makes worktrees for project-0
-  // (the idle check's 6 split across 2 repos), and the main checkout's own git dir joins them.
-  if (gitDirs.length < 4) throw new Error(`idle-fixture: the gone worktrees need 4 git dirs of ${repos[0]}, got ${gitDirs.length}`);
-  for (let a = 0; a < 4; a++) {
-    const dir = join(goneParent, `project-0-a${a}`);
-    mkdirSync(dir);
-    writeFileSync(join(dir, ".git"), `gitdir: ${gitDirs[a]}\n`);
-  }
-  for (let z = 0; z < 296; z++) mkdirSync(join(goneParent, `project-0-z${String(z).padStart(3, "0")}`));
-  // 40 gone worktrees is what the idle check's "readiness listing" bound needs: it is an average over every row a listing
-  // looks at, so growing `sessions` without growing this weakens the guard (rows without a gone tree dilute it).
-  const gone = Array.from({ length: 40 }, (_, g) => ({ path: join(goneParent, `project-0-gone-${g}`), branch: `feat/idle-gone-${g}`, base: base[repos[0]] }));
+  for (let a = 0; a < 4; a++) git(goneRepo, ["worktree", "add", "-q", "--detach", join(goneParent, `repo-a${a}`)]);
+  for (let z = 0; z < 296; z++) mkdirSync(join(goneParent, `zz-${String(z).padStart(3, "0")}`));
+  // 24 removed worktrees, between two bounds. Fewer would weaken the idle check's "readiness listing" bound, which is an
+  // average over every row a listing looks at (rows without a gone tree dilute it), so growing `sessions` without growing
+  // this weakens the guard. More would move the merge queue's first view of each project past the check's 40 s settle (the
+  // chats' first reads cost git) and the queue would then work inside a window the check calls idle.
+  const gone = Array.from({ length: 24 }, (_, g) => ({ path: join(goneParent, `repo-gone-${g}`), branch: `feat/idle-gone-${g}`, base: goneBase }));
 
   // Conversations.
   const ids = [];
@@ -282,7 +278,7 @@ export function buildIdleFixture(opts) {
   // folder's answer is known without Git (a removal entry, not an unknown one asked again every minute).
   writeFileSync(
     join(state, "removed-worktrees.json"),
-    `${JSON.stringify({ v: 1, entries: gone.slice(0, goneUsed).map((g) => ({ v: 1, path: g.path, branch: g.branch, commonDir: join(repos[0], ".git"), tip: g.base, merged: "ancestor", branchDeleted: true, at: o.now - 30 * DAY })) })}\n`,
+    `${JSON.stringify({ v: 1, entries: gone.slice(0, goneUsed).map((g) => ({ v: 1, path: g.path, branch: g.branch, commonDir: join(goneRepo, ".git"), tip: g.base, merged: "ancestor", branchDeleted: true, at: o.now - 30 * DAY })) })}\n`,
   );
 
   // The decision features a long-used install has on (attention marks, tags, message labels), as Settings saves them.

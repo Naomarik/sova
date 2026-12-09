@@ -102,6 +102,10 @@ export interface ScanDeps {
   /** Read pi's lists and walk the subfolders again now rather than answer from the checkout's last ones
       (server/folder-walk.ts): a save's scan, so it is judged against the folder as it is. */
   fresh?: boolean;
+  /** Read only these checkouts (the folder's main one is always read too): a new chat's card reads its own worktree
+      and the main folder, never the project's other worktrees (setupScanCheckouts). Such a scan is never complete,
+      drops no decision and never replaces the folder's kept scan, which a save resolves against. */
+  scope?: readonly string[];
   /** The clock the kept walks are aged by (tests). */
   now?: () => number;
 }
@@ -121,15 +125,27 @@ export function checkoutsOf(root: string): Promise<{ dirs: string[]; complete: b
 
 const CHECKOUTS_TTL_MS = 5_000;
 const checkoutsCache = new Map<string, { at: number; value: { dirs: string[]; complete: boolean } }>();
+/** The `git worktree list` calls running now: a scan that starts meanwhile joins one, never starts a second. */
+const checkoutsRunning = new Map<string, Promise<{ dirs: string[]; complete: boolean }>>();
 
 async function checkoutsFor(root: string, deps: ScanDeps): Promise<{ dirs: string[]; complete: boolean }> {
   const main = real(root);
   if (deps.checkouts) return deps.checkouts(root).catch(() => ({ dirs: [main], complete: false }));
   const hit = checkoutsCache.get(main);
   if (hit && Date.now() - hit.at < CHECKOUTS_TTL_MS) return hit.value;
-  const value = await checkoutsOf(root).catch(() => ({ dirs: [main], complete: false }));
-  checkoutsCache.set(main, { at: Date.now(), value });
-  return value;
+  const running = checkoutsRunning.get(main);
+  if (running) return running;
+  const run = checkoutsOf(root)
+    .catch(() => ({ dirs: [main], complete: false }))
+    .then((value) => {
+      checkoutsCache.set(main, { at: Date.now(), value });
+      return value;
+    })
+    .finally(() => {
+      if (checkoutsRunning.get(main) === run) checkoutsRunning.delete(main);
+    });
+  checkoutsRunning.set(main, run);
+  return run;
 }
 
 // ---- the scan ----------------------------------------------------------------------------------------
@@ -195,6 +211,13 @@ const homeShort = (dir: string) => {
   return dir === home ? "~" : (dir + sep).startsWith(home + sep) ? `~/${posix(relative(home, dir))}` : dir;
 };
 
+/** The scans running now, by folder, whether they read now, and the checkouts they may read. */
+const scansRunning = new Map<string, Promise<FolderScan>>();
+
+/** Checkouts a full scan reads per turn: it still covers every worktree, a few at a time, so other requests run in
+    between instead of waiting for the project's whole list. */
+const CHECKOUTS_PER_TURN = 4;
+
 /**
  * Everything a chat in the folder could load at its start or meet in its folders: for each checkout (the root
  * first), pi's own context files (pi's settings folder's, then the checkout's and those above it up to its repository's
@@ -204,16 +227,34 @@ const homeShort = (dir: string) => {
  * background (server/folder-walk.ts has the freshness rule; `deps.fresh` reads them now). No subfolder walk for a folder whose chats don't look below it (server/skill-descent.ts:
  * a plain folder, the home folder or above); a project's walks, a chat anywhere inside it may, unless its root is the
  * home folder or above it.
+ *
+ * A second read of the same folder (and scope) joins the scan already running: two cards open at once share one
+ * read. `deps.scope` reads only those checkouts (the main one always): a new chat's card, never the whole project.
  */
 export async function folderQuickScan(where: string | FolderRef, deps: ScanDeps = {}): Promise<FolderScan> {
   const folder = typeof where === "string" ? folderForCwd(where) : where;
+  const key = `${folder.key}\0${deps.fresh ? "fresh" : ""}\0${[...new Set(deps.scope ?? [])].sort().join("\0")}`;
+  const running = scansRunning.get(key);
+  if (running) return running;
+  const run = scanFolder(folder, deps).finally(() => {
+    if (scansRunning.get(key) === run) scansRunning.delete(key);
+  });
+  scansRunning.set(key, run);
+  return run;
+}
+
+async function scanFolder(folder: FolderRef, deps: ScanDeps): Promise<FolderScan> {
   const main = folder.root;
   // When what this scan read was found: its start, or the oldest kept read it took.
   let readFrom = walkMark();
   const listed = await checkoutsFor(main, deps);
   let complete = listed.complete;
-  const checkouts = listed.dirs.includes(main) ? listed.dirs : [main, ...listed.dirs];
-  const lookup = { checkouts };
+  const all = listed.dirs.includes(main) ? listed.dirs : [main, ...listed.dirs];
+  const scoped = !!deps.scope?.length;
+  // A scoped scan reads its own checkouts and the main one; a project's card reads every one, still a few per turn.
+  const checkouts = scoped ? all.filter((c) => c === main || deps.scope!.includes(c)) : all;
+  // Keys and groups are the whole folder's even when some checkouts aren't read: a row is known by where it sits.
+  const lookup = { checkouts: all };
   const out = new Map<string, ScanItem>();
   const descends = skillDescentAllowed(main, { home: homedir(), inProject: folder.kind === "project" });
   const add = (kind: ScanItem["kind"], abs: string, checkout: string, extra: { name?: string; description?: string; dir?: string; manualOnly?: boolean } = {}) => {
@@ -221,7 +262,7 @@ export async function folderQuickScan(where: string | FolderRef, deps: ScanDeps 
     const key = itemKey(lookup, path);
     const id = `${kind}\0${key}`;
     if (out.has(id)) return;
-    const holder = checkoutOf(checkouts, path) ?? checkout;
+    const holder = checkoutOf(all, path) ?? checkout;
     const group = groupOf(kind, path, placesFor(holder));
     let folderName: string | undefined;
     if (group === "subfolder") folderName = posix(relative(main, extra.dir ?? dirname(path)));
@@ -238,7 +279,10 @@ export async function folderQuickScan(where: string | FolderRef, deps: ScanDeps 
       : whole !== undefined ? { tokens: whole } : {};
     out.set(id, { kind, key, path, name, group, ...(folderName ? { folder: folderName } : {}), ...(description ? { description } : {}), sha256: fp.sha256, ...(fp.partial ? { partial: true as const } : {}), ...sizes });
   };
-  for (const checkout of checkouts) {
+  for (let i = 0; i < checkouts.length; i++) {
+    // A full scan steps aside between turns of checkouts: the project's list still covers every worktree.
+    if (i > 0 && i % CHECKOUTS_PER_TURN === 0) await new Promise<void>((go) => setTimeout(go, 0));
+    const checkout = checkouts[i]!;
     const top = checkout === main ? main : checkout;
     try {
       const agentDir = agentRoot();
@@ -259,10 +303,21 @@ export async function folderQuickScan(where: string | FolderRef, deps: ScanDeps 
     for (const f of walk.files) add("context", f.abs, checkout, { dir: join(top, f.dir) });
     for (const s of walk.skills) add("skill", s.filePath, checkout, { name: s.name, description: s.description, dir: join(top, s.dir), manualOnly: s.manualOnly });
   }
-  const scan: FolderScan = { folder, checkouts, items: [...out.values()], complete };
-  settleAfterScan(scan, readFrom);
-  keptScans.set(folder.key, scan);
+  // A scoped scan didn't read the folder's other checkouts: it is partial, so it neither settles decisions nor becomes
+  // the scan a save resolves against.
+  const scan: FolderScan = { folder, checkouts, items: [...out.values()], complete: scoped ? false : complete };
+  if (!scoped) {
+    settleAfterScan(scan, readFrom);
+    keptScans.set(folder.key, scan);
+  }
   return scan;
+}
+
+/** The checkouts a new chat's setup card reads: its own and the folder's main one, never the project's other worktrees.
+    Their decisions are the folder's one list; their rows could never load in this chat. */
+export function setupScanCheckouts(lookup: ApprovalLookup, cwd: string): string[] {
+  const own = checkoutOf(lookup.checkouts, real(resolve(cwd)));
+  return [...new Set([lookup.folder.root, ...(own ? [own] : [])])].filter((c) => lookup.checkouts.includes(c));
 }
 
 /** Each folder's latest scan, what a save resolves its keys against (scanForSave): no walk, no pi read. */

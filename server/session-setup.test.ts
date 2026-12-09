@@ -252,6 +252,38 @@ test("one folder is one read, and fresh=1 is the way past it", async () => {
   assert.equal(loaderCalls, 2);
 });
 
+test("two cards open at once in one folder share one approval read", async () => {
+  const dir = fresh({ "A.md": "a\n" });
+  let reads = 0;
+  let switched = 0;
+  let both!: () => void;
+  const bothSwitched = new Promise<void>((go) => (both = go));
+  let release!: () => void;
+  const gate = new Promise<void>((go) => (release = go));
+  const deps: SetupDeps = {
+    runtime: () => null,
+    loader: () => Promise.resolve(loadout()),
+    switches: () => {
+      if (++switched === 2) both();
+      return { off: null, toggleable: false };
+    },
+    mcp: () => Promise.resolve(undefined),
+    approvals: async () => {
+      reads++;
+      await gate;
+      return null;
+    },
+  };
+  const first = S.getSessionSetup(sessionFile(dir), {}, deps);
+  const second = S.getSessionSetup(sessionFile(dir), {}, deps);
+  await bothSwitched; // both are past the per-session reads and into the folder's
+  for (let i = 0; i < 3; i++) await new Promise((go) => setTimeout(go, 0));
+  release();
+  const [a, b] = await Promise.all([first, second]);
+  assert.equal(reads, 1, "one folder's approval read, not one per card");
+  assert.deepEqual(b, a);
+});
+
 test("a failure is never served from the cache", async () => {
   const dir = fresh({ "A.md": "a\n" });
   let exists = false;

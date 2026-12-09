@@ -66,7 +66,7 @@ const ROWS: Record<string, SessionSummary> = {
     readiness: { trees: [tree("feat/a", "merged", true)], badge: "restart", since: 0, restartPending: true },
     branches: [branch("feat/a", { queue: { state: "landed", commit: SHA } })],
   }),
-  "2 follow-ups": session({
+  "merged, open work named": session({
     readiness: { trees: [tree("feat/a", "merged", true), tree("feat/c", "stale", true)], badge: "merged", since: 0, followUps: 2, followUp: { weight: "small", cue: "tidy the docs" } },
     branches: [branch("feat/a"), branch("feat/c")],
   }),
@@ -77,6 +77,9 @@ const ROWS: Record<string, SessionSummary> = {
   tui: session({ ...GIST, live: LIVE, unread: true }),
   replying: session({ ...GIST, busy: true, unread: true }),
   "subagents working": session({ ...GIST, workers: { working: 2, total: 3 }, unread: true }),
+  "replying, subagents working": session({ ...GIST, busy: true, workers: { working: 3, total: 3 } }),
+  "subagents working, asks you": session({ ...GIST, workers: { working: 1, total: 2 }, signals: SIG }),
+  "tui, subagents working": session({ ...GIST, live: { ...LIVE!, workers: { working: 4, total: 4 } } as SessionSummary["live"] }),
   "asks you, with open questions": session({ ...GIST, signals: SIG, unread: true, align: { openDocs: 1, openQuestions: 3, questionDocs: 1 }, alignOpen: { questions: 3, alignments: 1 } }),
   unread: session({ ...GIST, unread: true }),
   "sigil: context and questions": session({ ...GIST, context: { tokens: 170_000, window: 200_000 }, alignOpen: { questions: 3, alignments: 2 } }),
@@ -167,7 +170,7 @@ test("line 3: worktrees, a muted mark per branch state (its count past one workt
     queued: ["2", [["queued", "clock", "2", "2 branches queued"]], "2 worktrees: 2 branches queued. "],
     "inherited, no reading": ["1", [], "1 worktree. "],
     "restart pending": ["1", [], "1 worktree. "],
-    "2 follow-ups": ["2", [], "2 worktrees. "],
+    "merged, open work named": ["2", [], "2 worktrees. "],
     "archived, sent back": ["1", [["fix", "alert-triangle", null, "1 branch needs a fix"]], "1 worktree: 1 branch needs a fix. "],
   };
   for (const [name, [n, marks, said]] of Object.entries(expect)) {
@@ -180,16 +183,21 @@ test("line 3: worktrees, a muted mark per branch state (its count past one workt
   assert.match(worktrees("restart pending").title!, /\nA merge changed the server since it started: restart it to run the new code\.$/, "then what follows a merge");
   // The facts' order: worktrees, then the badge.
   assert.match(snap["restart pending"]!, /<\/span><\/span> · <span class="session-readiness" title="[^"]*">restart pending<\/span><\/p>/);
-  assert.match(snap["2 follow-ups"]!, /<\/span><\/span> · <span class="session-readiness"[^>]*>2 follow-ups<\/span><\/p>/);
+  // A merge's follow-up is never a badge: no words on the row, the open work stays a line of the marks' title.
+  assert.match(worktrees("merged, open work named").title!, /\nOpen work \(small\): tidy the docs$/);
+  for (const [name, html] of Object.entries(snap)) assert.doesNotMatch(html, /follow-up/i, name);
+  assert.match(snap["merged, open work named"]!, /<\/span><\/span><\/p>/, "the worktrees end the line");
+  assert.doesNotMatch(snap["merged, open work named"]!, /session-readiness/);
+  assert.doesNotMatch(snap["merged, no follow-up"]!, /session-readiness/);
 });
 
-test("line 1: ONE lead mark, failed > TUI > replying > working > needs you > unread; the title bolder when unread", () => {
+test("line 1: ONE lead mark, failed > TUI > needs you > unread; replying and working leave it; the title bolder when unread", () => {
   const snap = snapshot();
   const expect: Record<string, string> = {
     "failed turn": '<span class="session-lead"',
     tui: '<span class="session-lead session-lead-tui"',
-    replying: '<span class="session-lead session-lead-busy"',
-    "subagents working": '<span class="session-lead session-lead-working"',
+    replying: '<span class="session-lead session-unread"',
+    "subagents working": '<span class="session-lead session-unread"',
     "asks you, with open questions": '<span class="session-lead session-signal-wrap"',
     unread: '<span class="session-lead session-unread"',
   };
@@ -202,13 +210,47 @@ test("line 1: ONE lead mark, failed > TUI > replying > working > needs you > unr
   // Unread under another lead mark: the bolder title says it, and so does the name (a failed turn says it already).
   for (const name of ["tui", "replying", "subagents working", "asks you, with open questions", "unread"]) assert.equal(snap[name]!.match(/New activity\. /g)?.length, 1, name);
   assert.doesNotMatch(snap["failed turn"]!, /New activity/);
-  assert.match(snap["subagents working"]!, /title="2 subagents working now"[^]*, 2 subagents working now<\/span>/);
+  assert.doesNotMatch(Object.values(snap).join(""), /session-lead-busy|session-lead-working|subagents\.svg/, "no replying or working lead mark, no subagents icon");
+  // Subagents working beside the row's own lead mark: both show.
+  assert.deepEqual(leads(snap["subagents working, asks you"]!), ['<span class="session-lead session-signal-wrap"']);
+  assert.deepEqual(leads(snap["tui, subagents working"]!), ['<span class="session-lead session-lead-tui"']);
+  assert.deepEqual(leads(snap["replying, subagents working"]!), [], "replying, nothing new: no lead mark");
   assert.match(snap.tui!, /title="Open in a TUI · pid 4242 · idle" aria-hidden="true"><\/span><span class="visually-hidden">New activity\. <\/span>Fix the build<\/p>[^]*, open in a TUI<\/span>/, "the word is the stylesheet's: the title's text stays the title");
   assert.deepEqual(leads(snap.plain!), []);
   assert.doesNotMatch(snap.plain!, /session-row-unread/);
   // The open row: no failed, no needs you, no unread mark (you are looking at it).
   assert.deepEqual(leads(drawRow(ROWS["failed turn"]!, undefined, ROWS["failed turn"]!.path)), []);
   assert.deepEqual(leads(drawRow(ROWS["asks you, with open questions"]!, undefined, ROWS.unread!.path)), []);
+});
+
+test("the left column: the replying dot, the number of subagents working, or the dot over the number; nothing on an idle row", () => {
+  const snap = snapshot();
+  /** The column's marks in order: "dot" (its words), then the number (its words, whether it pulses). */
+  const activity = (html: string) => {
+    const col = /<span class="session-activity" aria-hidden="true">([^]*?)<\/span><div class="list-main">/.exec(html);
+    if (!col) return null;
+    return [...col[1]!.matchAll(/<span class="session-activity-dot" title="([^"]*)"><span class="session-rail-dot"><\/span>|<span class="session-activity-count text-num ?(session-activity-pulse)?" title="([^"]*)">([^<]*)/g)].map((m) =>
+      m[1] !== undefined ? `dot: ${m[1]}` : `${m[4]}${m[2] ? " pulsing" : ""}: ${m[3]}`,
+    );
+  };
+  assert.deepEqual(activity(snap.replying!), ["dot: pi is replying in this session"]);
+  assert.deepEqual(activity(snap["subagents working"]!), ["2 pulsing: 2 subagents working now"], "the number alone pulses");
+  assert.deepEqual(activity(snap["replying, subagents working"]!), ["dot: pi is replying in this session", "3: 3 subagents working now"], "the dot over the number: only the dot pulses");
+  assert.deepEqual(activity(snap["subagents working, asks you"]!), ["1 pulsing: 1 subagent working now"]);
+  assert.deepEqual(activity(snap["tui, subagents working"]!), ["4 pulsing: 4 subagents working now"], "a TUI row: its number, never the dot");
+  // Before the text, inside the link, on every row that has it; drawn nowhere else.
+  const shown = new Set(["replying", "subagents working", "replying, subagents working", "subagents working, asks you", "tui, subagents working"]);
+  for (const [name, html] of Object.entries(snap)) {
+    const bare = name.replace(/^summary off: /, "");
+    assert.equal(activity(html) !== null, shown.has(bare), name);
+    assert.equal(html.match(/session-activity"/g)?.length ?? 0, shown.has(bare) ? 1 : 0, name);
+  }
+  // The open row shows it too: it is what the chat is doing.
+  assert.deepEqual(activity(drawRow(ROWS.replying!, undefined, ROWS.replying!.path)), ["dot: pi is replying in this session"]);
+  // Past 99 the figure is capped; the words keep the count.
+  assert.deepEqual(activity(drawRow(session({ workers: { working: 120, total: 120 } }))), ["99+ pulsing: 120 subagents working now"]);
+  // The row's spoken name is unchanged: "replying" is the time's word, the count is a clause at the end.
+  assert.match(snap["replying, subagents working"]!, />replying<\/span>[^]*<span class="visually-hidden">, 3 subagents working now<\/span>/);
 });
 
 test("the time column: the time, \"replying\" while it replies, and the sigil under it on every row", () => {

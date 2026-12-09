@@ -64,7 +64,7 @@ import {
 import { announce, hasLocalDraft, home, localRunning, localWorking, toast } from "../lib/ui-state";
 import { rowContext } from "../lib/row-context";
 import { showsDraftMark } from "../lib/draft-mark";
-import { overlaid, rowLead, SIGNAL_CLASS, SIGNAL_ICON, signalTooltip, signalWords, stalledPaths, tagSearchText, turnErrorTitle } from "../lib/signals";
+import { overlaid, rowActivity, rowLead, SIGNAL_CLASS, SIGNAL_ICON, signalTooltip, signalWords, stalledPaths, tagSearchText, turnErrorTitle } from "../lib/signals";
 import { rowBranchMarks, type RowBranchMarks } from "../lib/branch-status";
 import { ROW_BUILT_INS, RowPlaceContext, useRowAdditions } from "../lib/row-place";
 import { RowPlaceView } from "./RowPlace";
@@ -328,15 +328,13 @@ export function SessionRow(props: {
   };
   const tuiTitle = () => `Open in a TUI · pid ${s().live!.pid} · ${s().live!.status}`;
   const working = () => sessionWorking(s());
-  /** Line 1's ONE lead mark (src/lib/signals.ts rowLead): failed, TUI, replying, working, needs you, unread. */
-  const lead = createMemo(() => rowLead(s(), { selected: props.selected, busy: isBusy(), working: working(), stalled: stalled().has(s().path) }));
+  /** Line 1's ONE lead mark (src/lib/signals.ts rowLead): failed, TUI, needs you, unread. */
+  const lead = createMemo(() => rowLead(s(), { selected: props.selected, busy: isBusy(), stalled: stalled().has(s().path) }));
+  /** The left column: the replying dot, the subagents' number, or the dot over the number (src/lib/signals.ts rowActivity). */
+  const activity = createMemo(() => rowActivity(isBusy(), working()));
   const leadError = () => {
     const l = lead();
     return l?.kind === "error" ? l.error : undefined;
-  };
-  const leadWorking = () => {
-    const l = lead();
-    return l?.kind === "working" ? l.n : undefined;
   };
   const leadNeeds = () => {
     const l = lead();
@@ -519,11 +517,32 @@ export function SessionRow(props: {
           if (press.suppressed() || dragSuppressesClick(s().path)) e.preventDefault();
         }}
       >
+        {/* The left column, drawn only while the chat replies or its subagents work: the pulsing dot, the number of
+            subagents working, or the dot over the number, centred in the row's height. aria-hidden: the row's name
+            says both (the time's "replying", the clauses below); each keeps its words on hover. */}
+        <Show when={activity()}>
+          {(a) => (
+            <span class="session-activity" aria-hidden="true">
+              <Show when={a().dot}>
+                <span class="session-activity-dot" title={busyWords()}>
+                  <span class="session-rail-dot" />
+                </span>
+              </Show>
+              <Show when={a().count}>
+                {(c) => (
+                  <span class="session-activity-count text-num" classList={{ "session-activity-pulse": a().pulse === "count" }} title={workingNow(working())}>
+                    {c()}
+                  </span>
+                )}
+              </Show>
+            </span>
+          )}
+        </Show>
         <div class="list-main">
           <p class="list-title" classList={{ "list-title-muted": s().title === "Untitled" }} title={s().title}>
-            {/* ONE lead mark before the title (design G), the first that holds (lib/signals rowLead): the last turn
-                failed, open in a TUI, replying, subagents working, what it needs from you, new activity. Each is a
-                shape of its own, aria-hidden; its words ride the row's name (the hidden text, or the clauses below). */}
+            {/* ONE lead mark before the title, the first that holds (lib/signals rowLead): the last turn failed, open in
+                a TUI, what it needs from you, new activity. Each is a shape of its own, aria-hidden; its words ride the
+                row's name (the hidden text, or the clauses below). */}
             <Switch>
               <Match when={leadError()}>
                 {(e) => (
@@ -538,18 +557,6 @@ export function SessionRow(props: {
               <Match when={lead()?.kind === "tui"}>
                 {/* The word is drawn by the stylesheet, so the title's own text stays the title. */}
                 <span class="session-lead session-lead-tui" title={tuiTitle()} aria-hidden="true" />
-              </Match>
-              <Match when={lead()?.kind === "busy"}>
-                <span class="session-lead session-lead-busy" title={busyWords()} aria-hidden="true">
-                  <span class="session-rail-dot" />
-                </span>
-              </Match>
-              <Match when={leadWorking()}>
-                {(n) => (
-                  <span class="session-lead session-lead-working" title={workingNow(n())} aria-hidden="true">
-                    <Icon name="subagents" small />
-                  </span>
-                )}
               </Match>
               <Match when={leadNeeds()}>
                 {(m) => (
@@ -680,7 +687,7 @@ export function SessionRow(props: {
                   {sep(!!branches() || !!s().compressed || !!s().moved)}
                   <span class="session-job-running">job running</span>
                 </Show>
-                {/* The row place (lib/row-place): its built-in, the follow-ups or "restart pending", then the chips
+                {/* The row place (lib/row-place): its built-in, "restart pending", then the chips
                     extensions add. */}
                 <RowPlaceView session={s()} builtIns={ROW_BUILT_INS} first={!branches() && !s().compressed && !s().moved && !jobRunning()} />
               </p>

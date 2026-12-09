@@ -2636,10 +2636,10 @@ a.group-picker-tile[aria-disabled="true"] { cursor: default; color: var(--color-
   overflow-wrap: anywhere;
 }
 
-/* ---- SESSION ROW (design G). No gutter: the title starts at the list's own 16px inset. Line 1 is one
-   lead mark and the title; line 2 the summary; line 3 only when it has something on it. On the right a
-   fixed column holds the time and, under it, the sigil, centred on one axis, so the sigils line up down
-   the list. `.session-row-shell` is the <li> around the link: it owns the divider, the hover and the
+/* ---- SESSION ROW. A slim 24px column on the left of every row (empty unless the chat replies or its subagents
+   work), so the text starts 24px in. Line 1 is one lead mark and the title; line 2 the summary; line 3 only when
+   it has something on it. On the right a column holds the time and, under it, the sigil, centred on one axis, so
+   the sigils line up down the list. `.session-row-shell` is the <li> around the link: it owns the divider, the hover and the
    current tint, and the press-and-hold gesture. --------------------- */
 
 .session-row-shell {
@@ -2661,7 +2661,7 @@ a.group-picker-tile[aria-disabled="true"] { cursor: default; color: var(--color-
 .session-row-shell-current:hover,
 .session-row-shell-current:focus-within { background: var(--color-accent-tint); }
 
-/* Busy's dot (the lead mark, a folder's head, the overseer's eye): a bare 7px dot in the info tone, pulsing. */
+/* Busy's dot (the row's left column, a folder's head, the overseer's eye): a bare 7px dot in the info tone, pulsing. */
 .session-rail-dot {
   width: 7px;
   height: 7px;
@@ -2683,33 +2683,68 @@ a.group-picker-tile[aria-disabled="true"] { cursor: default; color: var(--color-
 .session-title-field { width: 100%; }
 .session-title-field .input { flex: 1; min-width: 0; }
 
-/* The link is the whole row: one keyboard stop. Its text column flexes; the time column is fixed and
-   centred in the row's height. */
+/* The link is the whole row: one keyboard stop. Its text column flexes; the time column is centred in the row's
+   height. The left padding is the activity column's room. */
 .session-row {
+  position: relative;
   flex: 1;
   min-width: 0;
   align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-4);
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-5);
   border-bottom: 0;
 }
+/* The left column, drawn only while the chat replies or its subagents work: Busy's dot, the number of subagents
+   working as a small muted figure, or the dot over the number, centred both ways in the row's height (so it never
+   changes a row's height). Only one thing pulses: the dot, or the number when there is no dot. Inside the link's
+   box, so it clicks as the row does and stays clear of a folder's guide line. */
+.session-activity {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  pointer-events: none;
+}
+.session-activity > * { pointer-events: auto; }
+.session-activity-dot { display: inline-flex; color: var(--status-info); }
+.session-activity-dot > .session-rail-dot { animation: live-pulse 1.6s var(--ease-standard) infinite; }
+.session-activity-count {
+  font-family: var(--font-mono);
+  font-size: var(--fs-micro);
+  line-height: 1;
+  color: var(--color-ink-muted);
+}
+.session-activity-pulse { animation: live-pulse 1.6s var(--ease-standard) infinite; }
 .session-row.list-row-interactive:hover,
 .session-row[aria-current="page"] { background: none; }
 .session-row .list-title { font-size: var(--session-title-fs); line-height: var(--lh-body); }
 /* New activity since you last had it open: the title is bolder, as well as its dot. */
 .session-row-unread .list-title { font-weight: var(--fw-semibold); }
 
-/* The time column: the time ("replying" in Busy's info tone while it replies) and the sigil under it, one
-   width on every row (wide enough for "replying" and "12h ago" in micro mono), so the sigils stack on one
-   axis. The words are muted mono, the meta line's voice. */
+/* The time column: the time ("replying" in Busy's info tone while it replies) and the sigil under it. Its
+   width is 8 micro mono characters ("replying", "12h ago"), following Settings → Text size; a longer time
+   ("yesterday", a date from another year) widens its own row's column, the title giving up the difference. The
+   sigil keeps its place at the right, centred under the usual width, so the sigils stack on one axis down the
+   list whatever the time. The words are muted mono, the meta line's voice. */
 .session-aside {
+  --session-aside-min: calc(var(--fs-micro) * 4.8);
   flex: none;
   align-self: center;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 2px;
-  width: calc(var(--fs-micro) * 5.4);
+  min-width: var(--session-aside-min);
+}
+.session-aside > .session-sigil {
+  align-self: flex-end;
+  margin-right: calc((var(--session-aside-min) - 22px) / 2);
 }
 .session-time {
   font-family: var(--font-mono);
@@ -2741,13 +2776,6 @@ a.group-picker-tile[aria-disabled="true"] { cursor: default; color: var(--color-
   color: var(--color-accent);
 }
 .list-title > .session-lead-tui::before { content: "TUI"; }
-/* Replying: Busy's 7px info dot, pulsing (the row's one moving thing). */
-.list-title > .session-lead-busy { height: 1em; color: var(--status-info); }
-.session-lead-busy > .session-rail-dot { animation: live-pulse 1.6s var(--ease-standard) infinite; }
-/* Subagents working (and nothing above it): their glyph in muted ink, pulsing; the count is in its title and the
-   row's name. */
-.list-title > .session-lead-working { color: var(--color-ink-muted); }
-.session-lead-working > .icon { animation: live-pulse 1.6s var(--ease-standard) infinite; }
 /* The draft pencil on line 1: 1em square so it follows the title's own size (the Typography
    setting included), muted like every row icon, on the text's baseline-ish centre. Inline, so it
    takes title width — the title truncates a little earlier — and never adds a line. */

@@ -2,7 +2,7 @@
 // rest in ask order, a click never queued, one abandoned while it waits never started, and a poll keeping its place.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { backgroundReads, pollReads, requestGate } from "./request-gate";
+import { backgroundReads, pollReads, requestGate, runWithin } from "./request-gate";
 
 const started = (log: string[], name: string) => {
   let release!: () => void;
@@ -263,5 +263,74 @@ test("a read asked with front takes the next free slot ahead of every read queue
   } finally {
     for (const go of held) go();
     await Promise.allSettled(slots);
+  }
+});
+
+/** A gate whose one slot is held by hand, and the release for it. */
+function heldGate(limit = 1) {
+  const gate = requestGate(limit);
+  const releases: (() => void)[] = [];
+  const slots = Array.from({ length: limit }, () => gate.run(() => new Promise<void>((go) => releases.push(go))));
+  return {
+    gate,
+    release() {
+      releases.shift()!();
+    },
+    async done() {
+      for (const go of releases) go();
+      await Promise.allSettled(slots);
+    },
+  };
+}
+
+test("runWithin: a read that waited too long is sent anyway, one read, and it left the queue", async () => {
+  const held = heldGate();
+  let asked = 0;
+  try {
+    const answer = await runWithin(() => (asked++, Promise.resolve("sent anyway")), undefined, 5, held.gate);
+    assert.equal(answer, "sent anyway");
+    assert.equal(asked, 1, "one read: the queued entry was withdrawn first");
+    assert.equal(held.gate.waiting, 0, "and it left the queue");
+    assert.equal(held.gate.running, 1, "the held read is still the only one in a slot");
+  } finally {
+    await held.done();
+  }
+});
+
+test("runWithin: a read whose turn came in time goes through the gate alone, nothing sent at the deadline", async () => {
+  const gate = requestGate(1);
+  const log: string[] = [];
+  const held = gate.run(() => (log.push("held"), Promise.resolve("held")));
+  const answer = runWithin(() => (log.push("after the held one"), Promise.resolve("gated")), undefined, 50, gate);
+  assert.deepEqual(log, ["held"], "still in line");
+  assert.equal(await held, "held");
+  assert.equal(await answer, "gated");
+  assert.deepEqual(log, ["held", "after the held one"], "one read, through the gate");
+});
+
+test("runWithin: the caller's abort while it waits is an AbortError, and nothing starts even after the deadline", async () => {
+  const held = heldGate();
+  let asked = 0;
+  try {
+    const controller = new AbortController();
+    const late = runWithin(() => (asked++, Promise.resolve("never")), controller.signal, 5, held.gate);
+    controller.abort();
+    await assert.rejects(late, (e: Error) => e.name === "AbortError");
+    await new Promise((r) => setTimeout(r, 20)); // past the deadline
+    assert.equal(asked, 0, "the read never started");
+    assert.equal(held.gate.waiting, 0);
+  } finally {
+    await held.done();
+  }
+});
+
+test("runWithin: a start that rejects after going anyway rejects, leaving nothing running or waiting", async () => {
+  const held = heldGate();
+  try {
+    const late = runWithin(() => Promise.reject(new Error("the server said no")), undefined, 5, held.gate);
+    await assert.rejects(late, /the server said no/);
+    assert.deepEqual([held.gate.running, held.gate.waiting], [1, 0], "only the held read is in a slot, nothing waits");
+  } finally {
+    await held.done();
   }
 });

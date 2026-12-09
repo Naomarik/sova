@@ -165,7 +165,7 @@ import { hostOf, hostUrl, meshReadInit, noteHost, peerBase, routeUrl } from "./m
 import { upgradeLegacyRows } from "./legacy-rows";
 import { COMPOSER_QUERY } from "./wire-stamp";
 import { onAuthorized, onUnauthorized } from "./auth";
-import { backgroundReads } from "./request-gate";
+import { backgroundReads, runWithin } from "./request-gate";
 import type { PreviewList, PreviewMint, PreviewMinted, PreviewView } from "../../shared/preview-links";
 import type { NetworksView, RangeCheck, TrustBody, UntrustBody } from "../../shared/networks";
 import type { PlaybookCardEdits, PlaybookRunOpenBody, PlaybookRunView } from "../../shared/playbook-run";
@@ -303,6 +303,12 @@ export interface SessionListAnswer {
   saved: boolean;
 }
 
+/** A reload's longest wait in line behind the page's background reads before it is sent anyway: the list is the
+    page, and four reads that never answer must not keep it off the screen. Five requests at most, never six: the
+    escape is this one reload, and ListReads (lib/list-reads.ts) sends one read at a time, aborting a stalled one
+    before it asks the next, so two escaped reloads are never open at once. */
+const LIST_GATE_WAIT_MS = 5_000;
+
 /** GET /api/sessions for App's list, read chunk by chunk so a slow link's progress shows (a hung
     read is told from a slow one by bytes arriving, not by time). An abort rejects with its own
     `AbortError`, never "not reachable". */
@@ -320,9 +326,9 @@ export async function readSessionList(r: SessionListRead): Promise<SessionListAn
   let res: Response;
   try {
     // A reload is a background refresh: it waits for a background slot, at the front of the line — the list is
-    // the page, so it is not queued behind every poll. It still never takes a fifth request. The page's first
-    // read is the page opening, never gated.
-    res = r.again ? await backgroundReads.run(read, r.signal, { front: true }) : await read();
+    // the page, so it is not queued behind every poll — and after LIST_GATE_WAIT_MS in line it is sent anyway
+    // rather than waiting behind four reads that never answer. The page's first read is the page opening.
+    res = r.again ? await runWithin(read, r.signal, LIST_GATE_WAIT_MS) : await read();
   } catch (err) {
     if (r.signal.aborted) throw err;
     throw new ApiError("The Sova server isn't reachable.", 0);

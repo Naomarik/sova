@@ -203,3 +203,45 @@ export function pollReads(): PollReads {
     },
   };
 }
+
+/** A background read with a bounded wait in line: through the gate — at the FRONT of the line, like the list's own
+    reads — but sent anyway after `ms` waiting. The page is its list: four reads that never answer must not keep it
+    off the screen. It is five requests at most, never six: the escape is this one read, and ListReads sends one read
+    at a time (a stalled one is aborted before the next is asked), so two escaped reloads are never open at once.
+    Withdrawing the gate entry before going anyway keeps it one read, never two; once its turn came, the gate's
+    answer is the only one. */
+export async function runWithin<T>(start: () => T | Promise<T>, signal: AbortSignal | undefined, ms: number, gate: RequestGate = backgroundReads): Promise<T> {
+  const held = new AbortController();
+  const forward = () => held.abort(signal?.reason);
+  signal?.addEventListener("abort", forward, { once: true });
+  let began = false;
+  let goingAnyway = false;
+  let deadline: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<T>((resolve, reject) => {
+    deadline = setTimeout(() => {
+      deadline = undefined;
+      if (began) return; // its turn came, so the gate's promise is the answer
+      goingAnyway = true;
+      held.abort(); // out of the queue first: one read, never two
+      try {
+        resolve(start());
+      } catch (err) {
+        reject(err);
+      }
+    }, ms);
+  });
+  const gated = gate
+    .run(() => {
+      began = true;
+      if (deadline !== undefined) clearTimeout(deadline); // started in time: nothing goes anyway
+      return start();
+    }, held.signal, { front: true })
+    // The AbortError of our own withdrawal is not an answer: the read sent anyway is.
+    .catch((err) => (goingAnyway ? late : Promise.reject(err)));
+  try {
+    return await Promise.race([gated, late]);
+  } finally {
+    if (deadline !== undefined) clearTimeout(deadline);
+    signal?.removeEventListener("abort", forward);
+  }
+}

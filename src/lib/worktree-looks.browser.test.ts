@@ -1,5 +1,5 @@
 // Run: pnpm test -- src/lib/worktree-looks.browser.test.ts (Solid's reactive build).
-// When a chat's worktree rows are read again (§chat.worktrees/dirty-freshness): opening its Worktrees window is a look
+// When a chat's worktree rows are read again: opening its Worktrees window is a look
 // (WorktreesControl), and each changed readiness answer reloads them (SessionView), never an unchanged one.
 import assert from "node:assert/strict";
 import { test } from "node:test";

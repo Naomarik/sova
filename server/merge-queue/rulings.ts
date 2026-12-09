@@ -25,10 +25,13 @@ export function resolveVerdict(v: unknown): ResolveVerdict | null {
  * - `chat-fixes`: the branch's chat fixes it; `text` is the diagnosis, sent with the request.
  * - `try-again`: put it back in line (a failure that wasn't the branch's, or after a machine pause); after a chat's
  *   "Can't", `text` is the other approach, sent to the chat as a new request (once).
+ * - `check-again`: after a chat's "Can't" that nothing on the branch needs fixing (a flaky test, a failure the target
+ *   has too), the thread agrees: back in line as it is, at the newest commit the Land covers; `text` is why. The run
+ *   counts one try, and failing the same way again stops it.
  * - `needs-user`: the user decides; `text` is the question, `choices` its options.
  * - `checked` / `beyond`: a fix (by its request id) changes only what was asked / changes more (`text` says what).
  */
-export const RULINGS = ["chat-fixes", "try-again", "needs-user", "checked", "beyond"] as const;
+export const RULINGS = ["chat-fixes", "try-again", "check-again", "needs-user", "checked", "beyond"] as const;
 export type Ruling = (typeof RULINGS)[number];
 export const isRuling = (v: unknown): v is Ruling => (RULINGS as readonly unknown[]).includes(v);
 
@@ -140,7 +143,17 @@ export interface SendBackFacts {
  * The request a send-back puts on the branch's chat queue: what failed, where its log is, the merge thread's
  * diagnosis, and what to answer. Never more than this send-back is about.
  */
-export function sendBackText(e: Pick<MergeEntry, "branch" | "target" | "commit">, f: SendBackFacts): string {
+/**
+ * One request, one answer (§app.merge-queue/conflicts): a request that asks the chat to merge the target in also asks
+ * it to make its spec drafts fit the target as merged, in the same fix, so drafts that no longer fit after the merge
+ * never come back as a second round. Empty for a branch with no drafts pinned or landing without its specs.
+ */
+export function mergeDraftsLine(e: { target: string; approval?: { drafts?: unknown; withoutSpecs?: boolean } }): string {
+  if (!e.approval?.drafts || e.approval.withoutSpecs) return "";
+  return `In the same fix, make its spec drafts fit ${e.target}'s spec as merged (that needs no commit; on a clash, refresh the draft and rewrite what it marks): one Fixed answer, the commit with drafts: true, covers both.`;
+}
+
+export function sendBackText(e: Pick<MergeEntry, "branch" | "target" | "commit"> & { approval?: { drafts?: unknown; withoutSpecs?: boolean } }, f: SendBackFacts): string {
   const lines: string[] = [];
   // try 0: the conflict already there at the Land, which counts no try (queue.ts countTry): no try is named.
   const tryWords = f.attempt && f.attempt.try > 0 ? ` (try ${f.attempt.try} of ${f.attempt.of})` : "";
@@ -149,6 +162,7 @@ export function sendBackText(e: Pick<MergeEntry, "branch" | "target" | "commit">
       const files = f.files ?? [];
       lines.push(`${e.branch} conflicts with ${e.target}${files.length ? ` in ${files.join(", ")}` : ""}, as ${e.target} is now${tryWords}.`);
       lines.push(`Merge ${e.target} into ${e.branch}, resolve the conflicts and commit.`);
+      if (mergeDraftsLine(e)) lines.push(mergeDraftsLine(e));
       break;
     }
     case "review":

@@ -43,7 +43,7 @@ Sova re-checks the mechanical rule. If it holds, the user's approval carries ove
 `merge.resolve {entry, verdict: "chat-fixes", files, ours, theirs, proposal}`:
 - `ours` / `theirs`: both sides in plain words, as below;
 - `proposal`: your diagnosis for the chat: what conflicts, what each side needs to keep, what to change ("Merge master, keep master's renamed `loadUser` and move the branch's new call to it; regenerate the lockfile").
-Sova sends it to the branch's chat by itself with the conflicting files as they are on the newest target. The user's Land stands; the chat's fix comes back to you to check (Fix). It carries no `contents`. End your turn.
+Sova sends it to the branch's chat by itself with the conflicting files as they are on the newest target, and the same request asks the chat to make its spec drafts fit the target as merged, so one Fixed answer brings the merge and the drafts together (no second round for drafts). The user's Land stands; the chat's fix comes back to you to check (Fix). It carries no `contents`. End your turn.
 
 ## 3c. Behaviour differs: the user decides
 `merge.resolve {entry, verdict: "needs-user", files, ours, theirs, proposal, text, choices}`:

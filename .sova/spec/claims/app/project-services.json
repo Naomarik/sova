@@ -536,8 +536,8 @@
     ],
     "agreed": {
       "by": "naomarik",
-      "at": "2026-11-29T00:28Z",
-      "source": "pi-session:c87ee21a-51ee-41ce-afd9-0fea2fb2ad3d#7cbfcb5b"
+      "at": "2026-12-08T23:20Z",
+      "source": "pi-session:bbad43dd-05cf-4fcb-8c91-718c5bba6526#3ac8652b"
     },
     "code": [
       "server/merge-queue/routes.ts",
@@ -569,7 +569,8 @@
       "server/merge-queue/queue-review.test.ts",
       "server/merge-queue/review-verdict.ts",
       "server/merge-queue/history.ts",
-      "server/merge-queue/routes-activity.test.ts"
+      "server/merge-queue/routes-activity.test.ts",
+      "server/merge-queue/rulings.ts"
     ]
   },
   "§app.project-services/on-merge": {

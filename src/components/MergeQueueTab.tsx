@@ -7,7 +7,7 @@ import { DECISION_LABEL, openDecision, STANDING_LINE, standingWords } from "../l
 import { answerEntry, cancelEntry, landBranch, type LandOptions, mergeChanged, mergeFeed, pauseQueue, readQueue, resumeQueue } from "../lib/merge-queue-client";
 import { createPoll } from "../lib/poll";
 import { chatHref, createEntryAnswers, DecisionButtons, DecisionLines, useAct } from "./EntryDecision";
-import { landDone } from "../lib/merge-answers";
+import { answerAria, answerDone, checkAgainTitle, landDone } from "../lib/merge-answers";
 import { mergeQueueTabHref, mergeRunHref, pipelineHref, projectTabHref, type QueueTab } from "../lib/projects-route";
 import { MergeRunView } from "./MergeRunView";
 import { LandedHistory } from "./pipeline/LandedHistory";
@@ -23,7 +23,7 @@ import { Banner, Icon } from "./ui";
 import { CautionLine, createLandConfirm, LandConfirms, LandSplit, MarkLinesView, QueueChip, UnclearChecks } from "./WorktreesModal";
 import { createDiscard } from "./DiscardBranch";
 import { discardMenuLine } from "../lib/discard-branch";
-import type { LandHow, MergeReady, TargetBroken } from "../../shared/merge-queue";
+import { checkAgainOffered, type LandHow, type MergeReady, type TargetBroken } from "../../shared/merge-queue";
 import { BranchSummaryView } from "./BranchSummary";
 import type { DiffScope, WorktreeReadiness } from "../../shared/protocol";
 import { ReviewChangesButton } from "./ReviewChanges";
@@ -1275,6 +1275,23 @@ function WithChatRow(props: { projectId: string; entry: MergeEntry; view: MergeQ
               See Why
             </a>
           )}
+        </Show>
+        {/* Its chat answered Can't: nothing on the branch to fix, back in line as it is (§app.merge-queue/needs-user). */}
+        <Show when={checkAgainOffered(e())}>
+          <button
+            type="button"
+            class="button button-sm"
+            aria-label={answerAria("check-again", e().branch)}
+            title={checkAgainTitle(e().branch)}
+            disabled={!!act.busy()}
+            aria-busy={act.busy() === "check-again" ? "true" : undefined}
+            onClick={(ev) => {
+              ev.stopPropagation();
+              void act.run("check-again", () => answerEntry(e(), "check-again"), (res) => answerDone("check-again", e().branch, res.merge?.entry));
+            }}
+          >
+            Check Again
+          </button>
         </Show>
         <button
           type="button"

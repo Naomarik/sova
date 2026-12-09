@@ -1518,7 +1518,7 @@ export interface CommandParams {
     "theirs"?: string;
     /** The proposed resolution, in plain words */
     "proposal"?: string;
-    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread; merge.respond: fixed | needs-you | cant */
+    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread | check-again; merge.respond: fixed | needs-you | cant */
     "answer"?: string;
     /** Text */
     "text"?: string;
@@ -1542,7 +1542,7 @@ export interface CommandParams {
     "request"?: string;
     /** merge.respond: the fix changed spec drafts */
     "drafts"?: boolean;
-    /** merge.rule: chat-fixes | try-again | needs-user | checked | beyond */
+    /** merge.rule: chat-fixes | try-again | check-again | needs-user | checked | beyond */
     "ruling"?: string;
     /** Choices, comma-separated */
     "choices"?: string[];
@@ -1599,7 +1599,7 @@ export interface CommandParams {
     "theirs"?: string;
     /** The proposed resolution, in plain words */
     "proposal"?: string;
-    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread; merge.respond: fixed | needs-you | cant */
+    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread | check-again; merge.respond: fixed | needs-you | cant */
     "answer"?: string;
     /** Text */
     "text"?: string;
@@ -1623,7 +1623,7 @@ export interface CommandParams {
     "request"?: string;
     /** merge.respond: the fix changed spec drafts */
     "drafts"?: boolean;
-    /** merge.rule: chat-fixes | try-again | needs-user | checked | beyond */
+    /** merge.rule: chat-fixes | try-again | check-again | needs-user | checked | beyond */
     "ruling"?: string;
     /** Choices, comma-separated */
     "choices"?: string[];
@@ -1680,7 +1680,7 @@ export interface CommandParams {
     "theirs"?: string;
     /** The proposed resolution, in plain words */
     "proposal"?: string;
-    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread; merge.respond: fixed | needs-you | cant */
+    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread | check-again; merge.respond: fixed | needs-you | cant */
     "answer"?: string;
     /** Text */
     "text"?: string;
@@ -1704,7 +1704,7 @@ export interface CommandParams {
     "request"?: string;
     /** merge.respond: the fix changed spec drafts */
     "drafts"?: boolean;
-    /** merge.rule: chat-fixes | try-again | needs-user | checked | beyond */
+    /** merge.rule: chat-fixes | try-again | check-again | needs-user | checked | beyond */
     "ruling"?: string;
     /** Choices, comma-separated */
     "choices"?: string[];
@@ -1761,7 +1761,7 @@ export interface CommandParams {
     "theirs"?: string;
     /** The proposed resolution, in plain words */
     "proposal"?: string;
-    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread; merge.respond: fixed | needs-you | cant */
+    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread | check-again; merge.respond: fixed | needs-you | cant */
     "answer"?: string;
     /** Text */
     "text"?: string;
@@ -1785,7 +1785,7 @@ export interface CommandParams {
     "request"?: string;
     /** merge.respond: the fix changed spec drafts */
     "drafts"?: boolean;
-    /** merge.rule: chat-fixes | try-again | needs-user | checked | beyond */
+    /** merge.rule: chat-fixes | try-again | check-again | needs-user | checked | beyond */
     "ruling"?: string;
     /** Choices, comma-separated */
     "choices"?: string[];
@@ -1842,7 +1842,7 @@ export interface CommandParams {
     "theirs"?: string;
     /** The proposed resolution, in plain words */
     "proposal"?: string;
-    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread; merge.respond: fixed | needs-you | cant */
+    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread | check-again; merge.respond: fixed | needs-you | cant */
     "answer"?: string;
     /** Text */
     "text"?: string;
@@ -1866,7 +1866,7 @@ export interface CommandParams {
     "request"?: string;
     /** merge.respond: the fix changed spec drafts */
     "drafts"?: boolean;
-    /** merge.rule: chat-fixes | try-again | needs-user | checked | beyond */
+    /** merge.rule: chat-fixes | try-again | check-again | needs-user | checked | beyond */
     "ruling"?: string;
     /** Choices, comma-separated */
     "choices"?: string[];
@@ -1923,7 +1923,7 @@ export interface CommandParams {
     "theirs"?: string;
     /** The proposed resolution, in plain words */
     "proposal"?: string;
-    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread; merge.respond: fixed | needs-you | cant */
+    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread | check-again; merge.respond: fixed | needs-you | cant */
     "answer"?: string;
     /** Text */
     "text"?: string;
@@ -1947,7 +1947,7 @@ export interface CommandParams {
     "request"?: string;
     /** merge.respond: the fix changed spec drafts */
     "drafts"?: boolean;
-    /** merge.rule: chat-fixes | try-again | needs-user | checked | beyond */
+    /** merge.rule: chat-fixes | try-again | check-again | needs-user | checked | beyond */
     "ruling"?: string;
     /** Choices, comma-separated */
     "choices"?: string[];
@@ -2004,7 +2004,7 @@ export interface CommandParams {
     "theirs"?: string;
     /** The proposed resolution, in plain words */
     "proposal"?: string;
-    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread; merge.respond: fixed | needs-you | cant */
+    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread | check-again; merge.respond: fixed | needs-you | cant */
     "answer"?: string;
     /** Text */
     "text"?: string;
@@ -2028,7 +2028,7 @@ export interface CommandParams {
     "request"?: string;
     /** merge.respond: the fix changed spec drafts */
     "drafts"?: boolean;
-    /** merge.rule: chat-fixes | try-again | needs-user | checked | beyond */
+    /** merge.rule: chat-fixes | try-again | check-again | needs-user | checked | beyond */
     "ruling"?: string;
     /** Choices, comma-separated */
     "choices"?: string[];
@@ -2085,7 +2085,7 @@ export interface CommandParams {
     "theirs"?: string;
     /** The proposed resolution, in plain words */
     "proposal"?: string;
-    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread; merge.respond: fixed | needs-you | cant */
+    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread | check-again; merge.respond: fixed | needs-you | cant */
     "answer"?: string;
     /** Text */
     "text"?: string;
@@ -2109,7 +2109,7 @@ export interface CommandParams {
     "request"?: string;
     /** merge.respond: the fix changed spec drafts */
     "drafts"?: boolean;
-    /** merge.rule: chat-fixes | try-again | needs-user | checked | beyond */
+    /** merge.rule: chat-fixes | try-again | check-again | needs-user | checked | beyond */
     "ruling"?: string;
     /** Choices, comma-separated */
     "choices"?: string[];
@@ -2166,7 +2166,7 @@ export interface CommandParams {
     "theirs"?: string;
     /** The proposed resolution, in plain words */
     "proposal"?: string;
-    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread; merge.respond: fixed | needs-you | cant */
+    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread | check-again; merge.respond: fixed | needs-you | cant */
     "answer"?: string;
     /** Text */
     "text"?: string;
@@ -2190,7 +2190,7 @@ export interface CommandParams {
     "request"?: string;
     /** merge.respond: the fix changed spec drafts */
     "drafts"?: boolean;
-    /** merge.rule: chat-fixes | try-again | needs-user | checked | beyond */
+    /** merge.rule: chat-fixes | try-again | check-again | needs-user | checked | beyond */
     "ruling"?: string;
     /** Choices, comma-separated */
     "choices"?: string[];
@@ -2247,7 +2247,7 @@ export interface CommandParams {
     "theirs"?: string;
     /** The proposed resolution, in plain words */
     "proposal"?: string;
-    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread; merge.respond: fixed | needs-you | cant */
+    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread | check-again; merge.respond: fixed | needs-you | cant */
     "answer"?: string;
     /** Text */
     "text"?: string;
@@ -2271,7 +2271,7 @@ export interface CommandParams {
     "request"?: string;
     /** merge.respond: the fix changed spec drafts */
     "drafts"?: boolean;
-    /** merge.rule: chat-fixes | try-again | needs-user | checked | beyond */
+    /** merge.rule: chat-fixes | try-again | check-again | needs-user | checked | beyond */
     "ruling"?: string;
     /** Choices, comma-separated */
     "choices"?: string[];
@@ -2328,7 +2328,7 @@ export interface CommandParams {
     "theirs"?: string;
     /** The proposed resolution, in plain words */
     "proposal"?: string;
-    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread; merge.respond: fixed | needs-you | cant */
+    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread | check-again; merge.respond: fixed | needs-you | cant */
     "answer"?: string;
     /** Text */
     "text"?: string;
@@ -2352,7 +2352,7 @@ export interface CommandParams {
     "request"?: string;
     /** merge.respond: the fix changed spec drafts */
     "drafts"?: boolean;
-    /** merge.rule: chat-fixes | try-again | needs-user | checked | beyond */
+    /** merge.rule: chat-fixes | try-again | check-again | needs-user | checked | beyond */
     "ruling"?: string;
     /** Choices, comma-separated */
     "choices"?: string[];
@@ -2409,7 +2409,7 @@ export interface CommandParams {
     "theirs"?: string;
     /** The proposed resolution, in plain words */
     "proposal"?: string;
-    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread; merge.respond: fixed | needs-you | cant */
+    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread | check-again; merge.respond: fixed | needs-you | cant */
     "answer"?: string;
     /** Text */
     "text"?: string;
@@ -2433,7 +2433,7 @@ export interface CommandParams {
     "request"?: string;
     /** merge.respond: the fix changed spec drafts */
     "drafts"?: boolean;
-    /** merge.rule: chat-fixes | try-again | needs-user | checked | beyond */
+    /** merge.rule: chat-fixes | try-again | check-again | needs-user | checked | beyond */
     "ruling"?: string;
     /** Choices, comma-separated */
     "choices"?: string[];
@@ -2490,7 +2490,7 @@ export interface CommandParams {
     "theirs"?: string;
     /** The proposed resolution, in plain words */
     "proposal"?: string;
-    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread; merge.respond: fixed | needs-you | cant */
+    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread | check-again; merge.respond: fixed | needs-you | cant */
     "answer"?: string;
     /** Text */
     "text"?: string;
@@ -2514,7 +2514,7 @@ export interface CommandParams {
     "request"?: string;
     /** merge.respond: the fix changed spec drafts */
     "drafts"?: boolean;
-    /** merge.rule: chat-fixes | try-again | needs-user | checked | beyond */
+    /** merge.rule: chat-fixes | try-again | check-again | needs-user | checked | beyond */
     "ruling"?: string;
     /** Choices, comma-separated */
     "choices"?: string[];
@@ -2571,7 +2571,7 @@ export interface CommandParams {
     "theirs"?: string;
     /** The proposed resolution, in plain words */
     "proposal"?: string;
-    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread; merge.respond: fixed | needs-you | cant */
+    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread | check-again; merge.respond: fixed | needs-you | cant */
     "answer"?: string;
     /** Text */
     "text"?: string;
@@ -2595,7 +2595,7 @@ export interface CommandParams {
     "request"?: string;
     /** merge.respond: the fix changed spec drafts */
     "drafts"?: boolean;
-    /** merge.rule: chat-fixes | try-again | needs-user | checked | beyond */
+    /** merge.rule: chat-fixes | try-again | check-again | needs-user | checked | beyond */
     "ruling"?: string;
     /** Choices, comma-separated */
     "choices"?: string[];
@@ -2652,7 +2652,7 @@ export interface CommandParams {
     "theirs"?: string;
     /** The proposed resolution, in plain words */
     "proposal"?: string;
-    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread; merge.respond: fixed | needs-you | cant */
+    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread | check-again; merge.respond: fixed | needs-you | cant */
     "answer"?: string;
     /** Text */
     "text"?: string;
@@ -2676,7 +2676,7 @@ export interface CommandParams {
     "request"?: string;
     /** merge.respond: the fix changed spec drafts */
     "drafts"?: boolean;
-    /** merge.rule: chat-fixes | try-again | needs-user | checked | beyond */
+    /** merge.rule: chat-fixes | try-again | check-again | needs-user | checked | beyond */
     "ruling"?: string;
     /** Choices, comma-separated */
     "choices"?: string[];
@@ -2733,7 +2733,7 @@ export interface CommandParams {
     "theirs"?: string;
     /** The proposed resolution, in plain words */
     "proposal"?: string;
-    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread; merge.respond: fixed | needs-you | cant */
+    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread | check-again; merge.respond: fixed | needs-you | cant */
     "answer"?: string;
     /** Text */
     "text"?: string;
@@ -2757,7 +2757,7 @@ export interface CommandParams {
     "request"?: string;
     /** merge.respond: the fix changed spec drafts */
     "drafts"?: boolean;
-    /** merge.rule: chat-fixes | try-again | needs-user | checked | beyond */
+    /** merge.rule: chat-fixes | try-again | check-again | needs-user | checked | beyond */
     "ruling"?: string;
     /** Choices, comma-separated */
     "choices"?: string[];
@@ -2814,7 +2814,7 @@ export interface CommandParams {
     "theirs"?: string;
     /** The proposed resolution, in plain words */
     "proposal"?: string;
-    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread; merge.respond: fixed | needs-you | cant */
+    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread | check-again; merge.respond: fixed | needs-you | cant */
     "answer"?: string;
     /** Text */
     "text"?: string;
@@ -2838,7 +2838,7 @@ export interface CommandParams {
     "request"?: string;
     /** merge.respond: the fix changed spec drafts */
     "drafts"?: boolean;
-    /** merge.rule: chat-fixes | try-again | needs-user | checked | beyond */
+    /** merge.rule: chat-fixes | try-again | check-again | needs-user | checked | beyond */
     "ruling"?: string;
     /** Choices, comma-separated */
     "choices"?: string[];
@@ -2895,7 +2895,7 @@ export interface CommandParams {
     "theirs"?: string;
     /** The proposed resolution, in plain words */
     "proposal"?: string;
-    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread; merge.respond: fixed | needs-you | cant */
+    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread | check-again; merge.respond: fixed | needs-you | cant */
     "answer"?: string;
     /** Text */
     "text"?: string;
@@ -2919,7 +2919,7 @@ export interface CommandParams {
     "request"?: string;
     /** merge.respond: the fix changed spec drafts */
     "drafts"?: boolean;
-    /** merge.rule: chat-fixes | try-again | needs-user | checked | beyond */
+    /** merge.rule: chat-fixes | try-again | check-again | needs-user | checked | beyond */
     "ruling"?: string;
     /** Choices, comma-separated */
     "choices"?: string[];
@@ -2976,7 +2976,7 @@ export interface CommandParams {
     "theirs"?: string;
     /** The proposed resolution, in plain words */
     "proposal"?: string;
-    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread; merge.respond: fixed | needs-you | cant */
+    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread | check-again; merge.respond: fixed | needs-you | cant */
     "answer"?: string;
     /** Text */
     "text"?: string;
@@ -3000,7 +3000,7 @@ export interface CommandParams {
     "request"?: string;
     /** merge.respond: the fix changed spec drafts */
     "drafts"?: boolean;
-    /** merge.rule: chat-fixes | try-again | needs-user | checked | beyond */
+    /** merge.rule: chat-fixes | try-again | check-again | needs-user | checked | beyond */
     "ruling"?: string;
     /** Choices, comma-separated */
     "choices"?: string[];
@@ -3057,7 +3057,7 @@ export interface CommandParams {
     "theirs"?: string;
     /** The proposed resolution, in plain words */
     "proposal"?: string;
-    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread; merge.respond: fixed | needs-you | cant */
+    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread | check-again; merge.respond: fixed | needs-you | cant */
     "answer"?: string;
     /** Text */
     "text"?: string;
@@ -3081,7 +3081,7 @@ export interface CommandParams {
     "request"?: string;
     /** merge.respond: the fix changed spec drafts */
     "drafts"?: boolean;
-    /** merge.rule: chat-fixes | try-again | needs-user | checked | beyond */
+    /** merge.rule: chat-fixes | try-again | check-again | needs-user | checked | beyond */
     "ruling"?: string;
     /** Choices, comma-separated */
     "choices"?: string[];
@@ -3138,7 +3138,7 @@ export interface CommandParams {
     "theirs"?: string;
     /** The proposed resolution, in plain words */
     "proposal"?: string;
-    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread; merge.respond: fixed | needs-you | cant */
+    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread | check-again; merge.respond: fixed | needs-you | cant */
     "answer"?: string;
     /** Text */
     "text"?: string;
@@ -3162,7 +3162,7 @@ export interface CommandParams {
     "request"?: string;
     /** merge.respond: the fix changed spec drafts */
     "drafts"?: boolean;
-    /** merge.rule: chat-fixes | try-again | needs-user | checked | beyond */
+    /** merge.rule: chat-fixes | try-again | check-again | needs-user | checked | beyond */
     "ruling"?: string;
     /** Choices, comma-separated */
     "choices"?: string[];
@@ -3219,7 +3219,7 @@ export interface CommandParams {
     "theirs"?: string;
     /** The proposed resolution, in plain words */
     "proposal"?: string;
-    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread; merge.respond: fixed | needs-you | cant */
+    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread | check-again; merge.respond: fixed | needs-you | cant */
     "answer"?: string;
     /** Text */
     "text"?: string;
@@ -3243,7 +3243,7 @@ export interface CommandParams {
     "request"?: string;
     /** merge.respond: the fix changed spec drafts */
     "drafts"?: boolean;
-    /** merge.rule: chat-fixes | try-again | needs-user | checked | beyond */
+    /** merge.rule: chat-fixes | try-again | check-again | needs-user | checked | beyond */
     "ruling"?: string;
     /** Choices, comma-separated */
     "choices"?: string[];
@@ -3300,7 +3300,7 @@ export interface CommandParams {
     "theirs"?: string;
     /** The proposed resolution, in plain words */
     "proposal"?: string;
-    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread; merge.respond: fixed | needs-you | cant */
+    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread | check-again; merge.respond: fixed | needs-you | cant */
     "answer"?: string;
     /** Text */
     "text"?: string;
@@ -3324,7 +3324,7 @@ export interface CommandParams {
     "request"?: string;
     /** merge.respond: the fix changed spec drafts */
     "drafts"?: boolean;
-    /** merge.rule: chat-fixes | try-again | needs-user | checked | beyond */
+    /** merge.rule: chat-fixes | try-again | check-again | needs-user | checked | beyond */
     "ruling"?: string;
     /** Choices, comma-separated */
     "choices"?: string[];
@@ -3381,7 +3381,7 @@ export interface CommandParams {
     "theirs"?: string;
     /** The proposed resolution, in plain words */
     "proposal"?: string;
-    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread; merge.respond: fixed | needs-you | cant */
+    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread | check-again; merge.respond: fixed | needs-you | cant */
     "answer"?: string;
     /** Text */
     "text"?: string;
@@ -3405,7 +3405,7 @@ export interface CommandParams {
     "request"?: string;
     /** merge.respond: the fix changed spec drafts */
     "drafts"?: boolean;
-    /** merge.rule: chat-fixes | try-again | needs-user | checked | beyond */
+    /** merge.rule: chat-fixes | try-again | check-again | needs-user | checked | beyond */
     "ruling"?: string;
     /** Choices, comma-separated */
     "choices"?: string[];
@@ -3462,7 +3462,7 @@ export interface CommandParams {
     "theirs"?: string;
     /** The proposed resolution, in plain words */
     "proposal"?: string;
-    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread; merge.respond: fixed | needs-you | cant */
+    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread | check-again; merge.respond: fixed | needs-you | cant */
     "answer"?: string;
     /** Text */
     "text"?: string;
@@ -3486,7 +3486,7 @@ export interface CommandParams {
     "request"?: string;
     /** merge.respond: the fix changed spec drafts */
     "drafts"?: boolean;
-    /** merge.rule: chat-fixes | try-again | needs-user | checked | beyond */
+    /** merge.rule: chat-fixes | try-again | check-again | needs-user | checked | beyond */
     "ruling"?: string;
     /** Choices, comma-separated */
     "choices"?: string[];
@@ -3543,7 +3543,7 @@ export interface CommandParams {
     "theirs"?: string;
     /** The proposed resolution, in plain words */
     "proposal"?: string;
-    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread; merge.respond: fixed | needs-you | cant */
+    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread | check-again; merge.respond: fixed | needs-you | cant */
     "answer"?: string;
     /** Text */
     "text"?: string;
@@ -3567,7 +3567,7 @@ export interface CommandParams {
     "request"?: string;
     /** merge.respond: the fix changed spec drafts */
     "drafts"?: boolean;
-    /** merge.rule: chat-fixes | try-again | needs-user | checked | beyond */
+    /** merge.rule: chat-fixes | try-again | check-again | needs-user | checked | beyond */
     "ruling"?: string;
     /** Choices, comma-separated */
     "choices"?: string[];
@@ -3624,7 +3624,7 @@ export interface CommandParams {
     "theirs"?: string;
     /** The proposed resolution, in plain words */
     "proposal"?: string;
-    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread; merge.respond: fixed | needs-you | cant */
+    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread | check-again; merge.respond: fixed | needs-you | cant */
     "answer"?: string;
     /** Text */
     "text"?: string;
@@ -3648,7 +3648,7 @@ export interface CommandParams {
     "request"?: string;
     /** merge.respond: the fix changed spec drafts */
     "drafts"?: boolean;
-    /** merge.rule: chat-fixes | try-again | needs-user | checked | beyond */
+    /** merge.rule: chat-fixes | try-again | check-again | needs-user | checked | beyond */
     "ruling"?: string;
     /** Choices, comma-separated */
     "choices"?: string[];
@@ -3705,7 +3705,7 @@ export interface CommandParams {
     "theirs"?: string;
     /** The proposed resolution, in plain words */
     "proposal"?: string;
-    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread; merge.respond: fixed | needs-you | cant */
+    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread | check-again; merge.respond: fixed | needs-you | cant */
     "answer"?: string;
     /** Text */
     "text"?: string;
@@ -3729,7 +3729,7 @@ export interface CommandParams {
     "request"?: string;
     /** merge.respond: the fix changed spec drafts */
     "drafts"?: boolean;
-    /** merge.rule: chat-fixes | try-again | needs-user | checked | beyond */
+    /** merge.rule: chat-fixes | try-again | check-again | needs-user | checked | beyond */
     "ruling"?: string;
     /** Choices, comma-separated */
     "choices"?: string[];

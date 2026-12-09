@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { MergeEntry, MergeEntryState } from "../../shared/merge-queue";
-import { answerDone, answersAtRun, answersRun, entryAnswers, landDone, nowWords, waitsForYou } from "./merge-answers";
+import { answerConfirm, answerDone, answersAtRun, answersRun, BAR_ANSWERS, checkAgainTitle, checkingAgainWords, entryAnswers, landDone, nowWords, waitsForYou } from "./merge-answers";
 
 type After = Pick<MergeEntry, "state"> & Partial<Pick<MergeEntry, "position" | "standing" | "reason">>;
 const STATES: MergeEntryState[] = ["queued", "checking", "conflict", "behaviour-differs", "review-flagged", "unattributed", "drafts-changed", "needs-fix", "with-chat", "needs-user", "landed", "cancelled", "request-review", "requested", "pushed", "closed"];
@@ -68,4 +68,17 @@ test("the answers an entry offers: Remove from Queue last and once; only Remove 
   assert.deepEqual(entryAnswers({ state: "unattributed" }), ["land-anyway", "try-again", "remove"]);
   assert.deepEqual(entryAnswers({ state: "behaviour-differs" }), ["remove"], "Accept only with the thread's proposal");
   assert.deepEqual(entryAnswers({ state: "needs-user", decision: { id: "d", kind: "private-names", question: "q", choices: [], raisedBy: "queue", actions: ["allow", "send-back", "remove", "ask-thread"], at: "" } }), ["allow", "send-back", "ask-thread", "remove"]);
+});
+
+test("Check Again's words: the try its run counts, then where it stands; offered on the Can't-raised decision, secondary to nothing else", () => {
+  assert.equal(answerDone("check-again", "feat/x", { state: "queued", position: 1, tries: { used: 1, max: 3, fingerprints: [] } }), "feat/x · Checking again · try 2 of 3 · next in line.");
+  assert.equal(answerDone("check-again", "feat/x", { state: "checking", tries: { used: 2, max: 3, fingerprints: [] } }), "feat/x · Checking again · try 3 of 3 · checking now.");
+  assert.equal(answerDone("check-again", "feat/x"), "feat/x · Checking again · try 1 of 3.");
+  assert.equal(checkingAgainWords({ used: 3, max: 3 }), "Checking again · try 3 of 3", "never past its tries");
+  assert.equal(checkAgainTitle("feat/x"), "Put feat/x back in line as it is: counts one try");
+  const decision = { id: "dc_1", kind: "needs-you" as const, question: "q", choices: [], raisedBy: "chat" as const, cantSettle: true as const, actions: ["check-again" as const], at: "2026-11-02T10:00:00Z" };
+  assert.deepEqual(entryAnswers({ state: "needs-user", decision }), ["check-again", "remove"]);
+  assert.equal(BAR_ANSWERS["check-again"], true, "the landing bar answers it in place, after one confirm");
+  const c = answerConfirm("check-again", { state: "needs-user", decision, branch: "feat/x", commit: "a".repeat(40) }, "master");
+  assert.deepEqual([c.title, c.confirm], ["Check feat/x again at aaaaaaa?", "Check Again"]);
 });

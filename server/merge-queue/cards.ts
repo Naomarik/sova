@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
+  checkAgainOffered,
   draftsLeftOutWords,
   type BranchPlace,
   type MergeCard,
@@ -612,6 +613,7 @@ export class MergeCards {
     setOpt(card, "explanation", thread ? { text: thread.text, at: thread.at } : undefined);
     setOpt(card, "decision", e.decision && !e.decision.answered ? structuredClone(e.decision) : undefined);
     setOpt(card, "standing", e.state === "with-chat" && e.standing ? structuredClone(e.standing) : undefined);
+    setOpt(card, "checkAgain", checkAgainOffered(e) ? (true as const) : undefined);
     setOpt(card, "tries", e.tries && e.state !== "landed" ? structuredClone(e.tries) : undefined);
     // A blocking review's findings are on its own card: the queue card points there and lists no Review failure.
     const review = e.reviews?.at(-1);

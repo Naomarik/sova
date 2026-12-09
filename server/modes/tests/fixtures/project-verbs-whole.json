@@ -1,4 +1,4 @@
 {
   "_": "sha256 of the whole project_verbs declaration that Sova's own chats (the merge thread, its reviewers, the release chat) and workers keep, JSON.stringify of {name,label,description,promptSnippet,parameters}; first taken as Slim tools Off's golden from master 3bd780f20 (server/project-services/slim-tools-verbs.test.ts).",
-  "projectVerbs": "5b96b980779b9b5b465155b6d1d00c4020b38fad4e67cf96c8e02623c07a96f1"
+  "projectVerbs": "b686b1f388651a4fc7cb4739df29a6286e3cc2fa1eda2b5f17f853df62042780"
 }

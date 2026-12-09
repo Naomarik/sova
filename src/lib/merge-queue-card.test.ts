@@ -209,3 +209,16 @@ test("the batch row names its one branch in its place, or counts several", () =>
   assert.equal(label(note("feat/x")), "Merge queue · feat/x · 1 request");
   assert.equal(label(note("feat/x", "A"), note("feat/y", "B")), "Merge queue · 2 branches · 2 requests");
 });
+
+test("Check Again: offered once the chat answered Can't, on the card back with its chat and on the Can't-raised decision; answered on the queue", () => {
+  const withChat = card({ state: "with-chat", standing: { phase: "waiting-thread", answer: { kind: "cant", why: "nothing to fix: flaky", at: "2026-11-02T10:00:00Z" } } });
+  assert.deepEqual(cardActions(withChat), ["remove"], "the card carries no Check Again until the queue says it is offered");
+  assert.deepEqual(cardActions({ ...withChat, checkAgain: true }), ["check-again", "remove"]);
+  assert.deepEqual(cardActions(card({ state: "checking", checkAgain: true })), ["remove"], "only while back with its chat");
+  const decision: NonNullable<QueueCard["decision"]> = { id: "dc_2", kind: "needs-you", question: "feat/x's chat can't fix it: flaky.", choices: [], raisedBy: "chat", cantSettle: true, actions: ["check-again"], at: "2026-11-02T10:00:00Z" };
+  assert.deepEqual(cardActions(card({ state: "needs-user", decision })), ["check-again", "remove"]);
+  assert.equal(cardActionLabel("check-again"), "Check Again");
+  assert.deepEqual(cardActionRoute("check-again", false), { verb: "answer", answer: "check-again" }, "never a Land");
+  assert.deepEqual(cardActionRoute("check-again", true), { verb: "answer", answer: "check-again" });
+  assert.equal(cardActionDone("check-again", "feat/x", { used: 1, max: 3 }), "feat/x · Checking again · try 2 of 3.");
+});

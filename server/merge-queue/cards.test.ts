@@ -328,6 +328,30 @@ describe("a branch's card in its own chat", () => {
     assert.equal(noticeText("pushed", e), "feat/x passed Sova's checks and was pushed to the project's remote at bbbbbbb; open its request on the host.");
   });
 
+  test("Check Again on the card once its chat answered Can't (§chat.merge-queue/card-states), and gone once it is back in line", async () => {
+    const t = cardKit({ deps: { thread: (ev) => ev.kind === "chat-answer" } });
+    try {
+      const q = await t.k.q();
+      let runs = 0;
+      t.k.run.set(() => (++runs === 1 ? ({ verdict: "failed", blame: "branch", why: "unit failed: src/a.test.ts", failedSteps: [] } as never) : {}));
+      t.k.repo.branch("feat/flake", { "x.txt": "x\n" });
+      const { entry } = await q.add({ branch: "feat/flake", by: "land-button", session: "s1" });
+      await until(async () => (await t.k.entry(entry.id)).state === "with-chat", "with-chat");
+      await t.settle();
+      await t.cards.sync(await q.view());
+      assert.equal(t.cards.cardsOf("s1")[0]!.checkAgain, undefined, "not before the chat's Can't");
+      const rq = (await t.k.entry(entry.id)).requests!.at(-1)!;
+      await q.respond(rq.id, "s1", { answer: "cant", text: "nothing to fix: flaky" });
+      await t.cards.sync(await q.view());
+      assert.equal(t.cards.cardsOf("s1")[0]!.checkAgain, true);
+      await q.answer(entry.id, "check-again");
+      await t.cards.sync(await q.view());
+      assert.equal(t.cards.cardsOf("s1")[0]!.checkAgain, undefined, "back in line: nothing to check again");
+    } finally {
+      await t.k.done();
+    }
+  });
+
   test("an entry sent back before Send Back was retired (no standing Land): its words say it needs the user's Land again, never a button that is gone", () => {
     const e = { branch: "feat/x", target: "master", commit: "a".repeat(40), notes: [], reason: "the review flagged it" } as never as MergeEntry;
     const plain = noticeText("sent-back", e);

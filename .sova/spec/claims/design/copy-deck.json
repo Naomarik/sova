@@ -274,7 +274,9 @@
       "src/lib/merge-queue-scan.ts",
       "src/components/settings/MergeQueueScan.tsx",
       "server/merge-queue/scan-routes.ts",
-      "server/merge-queue/settings-edit.ts"
+      "server/merge-queue/settings-edit.ts",
+      "src/lib/merge-standing.ts",
+      "src/lib/merge-answers.test.ts"
     ]
   },
   "§design.copy-deck/merge-queue-chats": {

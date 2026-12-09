@@ -906,8 +906,10 @@ answering the one result shape with its own `merge` key (§app.project-services/
   decision is Remove from Queue, cancelled as "removed by you", deleting nothing), `merge.pause` and
   `merge.resume` (a project, with an optional why), and `merge.answer` (an entry waiting for the
   user's decision: `accept` a resolution, `land-anyway` over a failure whose owner can't be told,
-  `try-again` for such a failure, or `land` for a fix that needs the user's OK or drafts changed
-  beyond fitting; there is no `send-back`, and no `land-anyway` over a review), `merge.reply` (a
+  `try-again` for such a failure, `land` for a fix that needs the user's OK or drafts changed
+  beyond fitting, or `check-again`, Check Again, on an entry whose Land stands while its chat's
+  Can't waits for the merge thread, or waiting as "can't be settled without you": back in line as
+  it is, at the front, its run counting one try if it fails, §app.merge-queue/needs-user; there is no `send-back`, and no `land-anyway` over a review), `merge.reply` (a
   merge thread's question by its id and the user's answer: §chat.merge-queue/asks), `merge.fresh` (a
   project: Start Fresh, §chat.merge-queue/thread-life) and `merge.clear` (a queue chat's id, or
   `all`: §app.merge-queue/chats).
@@ -925,7 +927,10 @@ answering the one result shape with its own `merge` key (§app.project-services/
   ruling and the text: `chat-fixes` with its diagnosis (on a blocking review, optional: the
   thread's note, §chat.merge-queue/thread-powers, §app.merge-queue/send-back), `try-again`, also its
   other approach after a
-  "Can't", or `needs-user` with the question and at most 4 choices, on a failure, a blocking review
+  "Can't", `check-again` with why, only while a chat's "Can't" that nothing on the branch needs
+  fixing waits for the thread (the entry back in line as it is, at the front, at the newest commit
+  its Land covers, its run counting one try if it fails,
+  §app.merge-queue/standing-approval), or `needs-user` with the question and at most 4 choices, on a failure, a blocking review
   or a "Can't", §app.merge-queue/needs-user; and, naming the request, `checked` or `beyond` for a
   fix, with what it changes beyond the request, §app.merge-queue/standing-approval), `merge.retry`
   (a project paused for the machine, or an entry whose user's Land still stands, put back in line

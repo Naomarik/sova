@@ -167,21 +167,52 @@ export function pullOutcome(status: PullStatus | null, pool: ClaudePoolInfo | nu
   return null;
 }
 
-/** What a chat's pull asks of this device's pool agent (PoolAgent's askPull, cancelPull, pullStatus, view). */
+/**
+ * What a chat's pull asks of this device's pool agent (PoolAgent's askPull, cancelPull, pullStatus,
+ * view). Each chat's pull is one `ask`, ended by one `cancel` (withdrawn) or one `done` (arrived).
+ */
 export interface LoginPool {
   view(): ClaudePoolInfo | null;
   ask(id: string): { ok: true } | { refused: string };
   cancel(id: string): void;
+  done(id: string): void;
   status(id: string): PullStatus | null;
 }
 
+/**
+ * The pool is asked per device, a pull per chat: `agent` shared by this host's chats, so a login is
+ * withdrawn only when no chat here still pulls it (two chats picking one login share one request).
+ */
+export function sharedLoginPool(agent: Omit<LoginPool, "done">): LoginPool {
+  const pulls = new Map<string, number>();
+  const release = (id: string): number => {
+    const left = (pulls.get(id) ?? 1) - 1;
+    if (left > 0) pulls.set(id, left);
+    else pulls.delete(id);
+    return left;
+  };
+  return {
+    view: () => agent.view(),
+    status: (id) => agent.status(id),
+    ask: (id) => {
+      const asked = agent.ask(id);
+      if ("ok" in asked) pulls.set(id, (pulls.get(id) ?? 0) + 1);
+      return asked;
+    },
+    cancel: (id) => {
+      if (release(id) === 0) agent.cancel(id);
+    },
+    done: (id) => void release(id),
+  };
+}
+
 /** This host's pool (null pieces while the mesh is off). */
-export const hostLoginPool: LoginPool = {
+export const hostLoginPool: LoginPool = sharedLoginPool({
   view: () => poolAgent()?.view() ?? null,
   ask: (id) => poolAgent()?.askPull(id) ?? { refused: "mesh-off" },
   cancel: (id) => void poolAgent()?.cancelPull(id),
   status: (id) => poolAgent()?.pullStatus(id) ?? null,
-};
+});
 
 /**
  * A pick against the pool (§app.claude-logins/switch-login, /switch-queue): `target` (null: cancel)
@@ -216,8 +247,10 @@ export function pullStep(pick: LoginPick, pool: LoginPool, now = Date.now()): "a
   const pull = pick.pulling;
   if (!pull) return null;
   const outcome = pullOutcome(pool.status(pull.id), pool.view(), pull, now);
-  if (outcome === "arrived") pick.arrived();
-  else if (outcome) {
+  if (outcome === "arrived") {
+    pick.arrived();
+    pool.done(pull.id);
+  } else if (outcome) {
     pick.failed();
     pool.cancel(pull.id);
   }

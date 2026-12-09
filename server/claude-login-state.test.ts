@@ -10,7 +10,7 @@ import { ClaudeLogins } from "../pi-config/extensions/claude-code/accounts.ts";
 import type { ClaudePoolInfo, ClaudePoolLogin } from "../shared/protocol";
 import { handOverReason } from "../src/lib/claude-pool";
 import type { PullStatus } from "./claude-pool/agent";
-import { chatClaudeLogin, chooseLogin, claudeLoginAfterHello, claudeLoginMessage, isClaudeLoginEntry, LoginPick, PULL_EXPIRY_MS, pullOutcome, pullRefusal, pullSource, pullStep, type LoginPool } from "./claude-login-state";
+import { chatClaudeLogin, chooseLogin, claudeLoginAfterHello, claudeLoginMessage, isClaudeLoginEntry, LoginPick, PULL_EXPIRY_MS, pullOutcome, pullRefusal, pullSource, pullStep, sharedLoginPool, type LoginPool } from "./claude-login-state";
 
 const root = mkdtempSync(join(tmpdir(), "sova-chat-login-"));
 after(() => rmSync(root, { recursive: true, force: true }));
@@ -193,6 +193,7 @@ function fakePool(view: ClaudePoolInfo | null, over: Partial<LoginPool> = {}) {
     view: () => view,
     ask: (id) => (calls.push(`ask ${id}`), { ok: true }),
     cancel: (id) => void calls.push(`cancel ${id}`),
+    done: (id) => void calls.push(`done ${id}`),
     status: () => status,
     ...over,
   };
@@ -235,11 +236,32 @@ test("each look at a pull: still asked, arrived as the waiting pick, or failed a
   assert.equal(pullStep(pick, pool, 1), null);
   set({ state: "here" });
   assert.equal(pullStep(pick, pool, 2), "arrived");
-  assert.deepEqual([pick.pulling, pick.pending, calls], [null, { id: B, name: "b@example.com" }, []], "nothing withdrawn: it is here");
+  assert.deepEqual([pick.pulling, pick.pending, calls.splice(0)], [null, { id: B, name: "b@example.com" }, [`done ${B}`]], "nothing withdrawn: it is here");
   const again = new LoginPick();
   set({ state: "asked", at: 0 });
   chooseLogin(again, pool, { id: B, name: "b@example.com" }, A, false, 0);
   calls.splice(0);
   assert.deepEqual(pullStep(again, pool, PULL_EXPIRY_MS), { failed: "MacBook didn't hand it over in 20 minutes" });
   assert.deepEqual([again.pulling, again.pending, calls], [null, null, [`cancel ${B}`]], "the stale request is dropped, nothing fires later");
+});
+
+test("two chats pulling one login share the device's one request: it is withdrawn only when the last lets go", () => {
+  const agent = fakePool(poolHeld({}));
+  const pool = sharedLoginPool(agent.pool);
+  const [a, b, c] = [new LoginPick(), new LoginPick(), new LoginPick()];
+  const x = { id: B, name: "b@example.com" };
+  chooseLogin(a, pool, x, A, false);
+  chooseLogin(b, pool, x, A, true);
+  assert.deepEqual(agent.calls.splice(0), [`ask ${B}`, `ask ${B}`]);
+  chooseLogin(a, pool, null, A, false);
+  assert.deepEqual(agent.calls.splice(0), [], "the other chat still pulls it: still asked");
+  assert.equal(pullStep(b, pool, 1), null, "and it still waits for it");
+  chooseLogin(c, pool, x, A, false);
+  agent.set({ state: "here" });
+  assert.equal(pullStep(c, pool, 2), "arrived");
+  chooseLogin(b, pool, null, A, true);
+  assert.deepEqual(agent.calls.splice(0), [`ask ${B}`, `cancel ${B}`], "the last chat's Cancel withdraws it; an arrival never does");
+  // A refused ask holds nothing.
+  const refusing = sharedLoginPool(fakePool(poolHeld({}), { ask: () => ({ refused: "offline" }) }).pool);
+  assert.throws(() => chooseLogin(new LoginPick(), refusing, x, A, false), /MacBook is offline/);
 });

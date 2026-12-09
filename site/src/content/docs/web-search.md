@@ -42,8 +42,11 @@ one source it relied on. An answer that cites no source says it may be from memo
 Read takes one `http` or `https` link and reads it by what it points at:
 
 - **A web page** is read through the local search service when it's on and running, else by Sova's
-  plain reader, which runs no scripts. A page built by scripts gets a hint that the local service
-  can often read it; a page that refuses automated readers is said to.
+  plain reader, which runs no scripts. A page that refuses automated readers, or that has no
+  readable text (one built by scripts), fails the call. The failure tells the chat what fixes it:
+  with the local service off, that it can usually read such pages (Reddit, X, many pages that check
+  for bots) and that you can switch it on in Settings → Search; with it switched on but not running,
+  why. The chat is told to stop and tell you, not to work around it.
 - **A PDF** has its text taken out page by page, with `pdftotext`.
 - **A YouTube video** gives its captions, through `yt-dlp`. The video is never downloaded.
 - **GitHub**: a repository or folder gives an overview (its description, files and readme), and a
@@ -57,7 +60,8 @@ ones were found.
 
 A long page comes in parts of at most 40,000 characters, each ending with where to go on. Read can
 also be asked to find some text and returns the passages that hold it. A link's text is kept for up
-to 20 minutes, so reading on doesn't fetch it again.
+to 20 minutes, so reading on doesn't fetch it again. A page that couldn't be read is not kept: try
+again once the local service is on and it reads the page afresh.
 
 Read only fetches public addresses. A link to `localhost`, a private or local network address, or
 one that redirects there is refused, and nothing is fetched from it.

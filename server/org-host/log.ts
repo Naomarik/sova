@@ -202,6 +202,9 @@ export function readRows(dirs: string[], filter: RowFilter = {}, problems: LogPr
   const events = filter.events ? new Set(filter.events) : null;
   const rows: LogRow[] = [];
   const read0 = indexStats.bytesRead;
+  // The filter, twice on purpose: `keep` over a line's own keys (the unindexed tail), and the index loop below over the
+  // same keys as interned ids, kept inline as integer compares (the hot path of every read of the log). Same tests in
+  // the same order: a change to one is made to the other.
   const keep = (k: LineKeys): boolean =>
     !(want && (k.session == null || !want.has(k.session))) &&
     !(filter.since != null && k.at < filter.since) &&
@@ -223,6 +226,7 @@ export function readRows(dirs: string[], filter: RowFilter = {}, problems: LogPr
         const evIds = ids(events);
         const projId = filter.project != null ? ix.strings.has(filter.project) : 0;
         const hit: number[] = [];
+        // keep(), over the index (see above).
         for (let i = 0; i < ix.n; i++) {
           if (sesIds && !sesIds.has(ix.ses[i]!)) continue;
           if (filter.since != null && ix.at[i]! < filter.since) continue;

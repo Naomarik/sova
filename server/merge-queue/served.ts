@@ -105,9 +105,9 @@ export interface SetupOf {
   setUp: boolean;
 }
 
-/** What the served rule did, for the idle read-out: `setupReads` counts the setups read from Git (each one spawns Git),
- *  `setupKept` the answers given from refs that hadn't moved, `fileWrites` the writes of merge-served.json. */
-export const servedWork = { setupReads: 0, setupKept: 0, passes: 0, fileWrites: 0 };
+/** What the served rule did (tests; the writer's idle note): `setupReads` counts the setups read from Git (each one
+ *  spawns Git), `passes` the writer's passes, `fileWrites` the writes of merge-served.json. */
+export const servedWork = { setupReads: 0, passes: 0, fileWrites: 0 };
 
 /** What a setup answer rests on besides commits (which never change): HEAD and the branch it names, the target's ref,
  *  master and main (resolveTarget's fallbacks), packed-refs, and the repository's config and replace refs (which can
@@ -128,11 +128,8 @@ export class ServedRule {
     return this.deps.now?.() ?? Date.now();
   }
 
-  /** Tests: the Projects list read (deps.listed). */
-  listReads = 0;
   /** The Projects list as it stands now: every project, the listed (not archived) rows, and their roots as compared. */
   private listNow(): { all: ReturnType<ServedDeps["listed"]>; rows: { root: string; id?: string }[]; roots: string[] } {
-    this.listReads++;
     let all: ReturnType<ServedDeps["listed"]> = [];
     try {
       all = this.deps.listed();
@@ -205,10 +202,7 @@ export class ServedRule {
     const key = servedKey(root);
     const hit = this.cache.get(key);
     const stamp = this.stampOf(key, hit?.target);
-    if (hit && (stamp !== null && hit.stamp !== null ? hit.stamp === stamp : this.now() - hit.at < (this.deps.ttlMs ?? 2000))) {
-      servedWork.setupKept++;
-      return hit.v;
-    }
+    if (hit && (stamp !== null && hit.stamp !== null ? hit.stamp === stamp : this.now() - hit.at < (this.deps.ttlMs ?? 2000))) return hit.v;
     servedWork.setupReads++;
     const git = this.deps.git ?? realGit;
     const v = (async (): Promise<SetupOf> => {

@@ -6059,8 +6059,8 @@ const FALLBACK_FILE = {
 	monitor: { ...DEFAULTS_FILE.monitor, primary: MONITOR_PRIMARY, fallback: { backend: "claude-code", model: "claude-sonnet-5-5", effort: "low" } },
 };
 /** A coordinated harness whose registry also knows the Ollama model the monitor's primary names. */
-function fallbackHarness(file: unknown = FALLBACK_FILE) {
-	const h = coordinatedHarness(file);
+function fallbackHarness(file: unknown = FALLBACK_FILE, policyFile?: string) {
+	const h = coordinatedHarness(file, policyFile ? { policyFile } : {});
 	h.ctx.modelRegistry.find = (p: string, m: string) => ((p === "test" && m === "model") || (p === "ollama-cloud" && m === "deepseek-v4.1-flash") ? { provider: p, id: m } : undefined);
 	return h;
 }
@@ -6180,6 +6180,25 @@ test("runtime fallback: with no fallback the dead monitor is stopped and said on
 		await h.tick(60);
 		assert.equal(notices().length, 2, "once per member");
 	} finally { await h.cleanup(); }
+});
+
+test("runtime fallback: a fallback the user's settings turned off is never named; the dead monitor is stopped as with none", async () => {
+	const policyDir = fs.mkdtempSync(path.join(os.tmpdir(), "pi-subagents-failover-policy-"));
+	const policyFile = path.join(policyDir, "policy.json");
+	fs.writeFileSync(policyFile, JSON.stringify({ version: 1, disabledProviders: [], disabledModels: ["claude-code/claude-sonnet-5-5"] }));
+	const h = fallbackHarness(FALLBACK_FILE, policyFile);
+	try {
+		await h.call("team_create", { name: "Crew", objective: "Ship", members: [{ role: "dev", prompt: "build" }] });
+		const monitor = h.worker("ag_03");
+		failTurn(monitor, OLLAMA_MONTHLY);
+		await waitFor(() => monitor.status === "killed", "the monitor stopped");
+		await h.tick(60);
+		const body = at(itemsOf(h, "ag_01"), 0).body;
+		assert.match(body, /Monitor monitor \(ag_03\) in team_01 stopped: its primary pi\/ollama-cloud\/deepseek-v4\.1-flash\/low hit its monthly usage limit \(429: .*\), and its fallback is turned off for subagents in the user's model settings\./);
+		const notice = at(at(h.parentMessages("team-notice"), 0), 0).content;
+		for (const text of [body, notice]) assert.ok(!text.includes("claude-sonnet-5-5"), `the turned-off fallback is never named: ${text}`);
+		assert.equal(h.workers.length + h.created.length, 3, "nothing started on it");
+	} finally { await h.cleanup(); fs.rmSync(policyDir, { recursive: true, force: true }); }
 });
 
 test("runtime fallback: a team with all 24 seats taken still gets the successor", async () => {

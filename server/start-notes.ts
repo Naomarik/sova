@@ -3,9 +3,10 @@
 // come first while one runs under the agents' CPU ceiling. Pure, so node tests run it with no process.
 
 import type { AgentCpuHold } from "../shared/agent-cpu";
+import { coresWord } from "../shared/agent-cpu";
 
-/** The hold's share in words: "1 core", "21 cores" (the same wording Settings → General uses). */
-export const coresWord = (n: number): string => `${n} ${n === 1 ? "core" : "cores"}`;
+/** The hold's share in words: the one formatter the screens' hold line, this file and the settings share. */
+export { coresWord };
 
 /** Why agents wait while a merge queue step runs: its checks go first. */
 const HOLD_WHY = "the merge queue is checking a branch, and its checks go first";
@@ -22,9 +23,9 @@ export function slowStartText(d: { seconds: number; holding?: boolean }): string
 
 /**
  * What a worker's failed start tells its agent (§app.chat-processes/workers): the cause, the reason it may have been
- * starved (a merge queue check first in line), and that the start is worth another try — never a silent failure the
- * agent reads as its own mistake. `why` is the start's own error ("it could not start its process (…)"); `hold` is
- * the server's hold fact at that moment (AgentCpuHold, or null).
+ * starved (a merge queue check first in line, and the share the agents had), and that the start is worth another try —
+ * never a silent failure the agent reads as its own mistake. `why` is the start's own error ("it could not start its
+ * process (…)"); `hold` is the server's hold fact at that moment (AgentCpuHold, or null).
  */
 export function workerStartFailedText(why: string, hold: Pick<AgentCpuHold, "cores"> | null): string {
   const cause = why.trim().replace(/\.$/, "");

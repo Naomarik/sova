@@ -103,7 +103,7 @@ import {
 import { remotePlaceOf } from "../lib/remote-session";
 import { createReconnectingSocket } from "../lib/socket";
 import { backWords, EMPTY_FEED, feedOnFailure, feedOnHello, feedOnNote, feedOnOpen, feedOnRefused, feedOnReset, feedOnTurnStart, feedBanner, type ErrorFeed, type FeedSay } from "../lib/error-feed";
-import { closeHandsBack, composerWait, errorHandsBack, FILE_READ_WAIT_MS, heldWhileAsleep, holdsSends, mayWake, WAIT_START, WakeQueue, waitAtOpen, waitNoteOf, waitOnHello, waitOnOpen, waitOnSleep, waitOnStatus, waitOnWake, waitReason, type ChatWait } from "../lib/chat-wait";
+import { closeHandsBack, composerWait, errorHandsBack, FILE_READ_WAIT_MS, heldWhileAsleep, holdsSends, mayWake, slowStartReason, WAIT_START, WakeQueue, waitAtOpen, waitOnHello, waitOnOpen, waitOnSleep, waitOnStatus, waitOnWake, waitReason, type ChatWait } from "../lib/chat-wait";
 import { workingSplit } from "../lib/workers";
 import { providerWait, watchProviderWaits } from "../lib/provider-waiting";
 import { waitingSentence } from "../../shared/provider-limits";
@@ -1944,8 +1944,13 @@ export function ChatView(props: {
       action strip, so reading the list itself there rebuilt every strip's buttons on each change
       of the list (an append, a turn-end reload, each chunk of a tail-first hello's history). */
   const listHere = createMemo(() => !!items());
-  /** The connection's own reason to wait, or null (lib/chat-wait waitReason). */
-  const waitingReason = (): ComposerReason | null => waitReason(socket.status(), wait()) ?? (listHere() ? null : waitReason("connecting", wait()));
+  /** The connection's own reason to wait, or null (lib/chat-wait waitReason). A start the server called slow
+      (§chat.transcript/instant-open) says why instead, while its hello is still to come: the note and the composer's
+      quiet reason both read it, so assistive technology hears the same words the eye sees. */
+  const waitingReason = (): ComposerReason | null => {
+    const reason = waitReason(socket.status(), wait()) ?? (listHere() ? null : waitReason("connecting", wait()));
+    return slowStartReason(reason, { slow: startSlow(), ready: wait().ready });
+  };
   // Offer cards (§chat.offers/card): an ordinary chat's, read from the server, again after each turn.
   const offers = props.overseer || props.projectOverseer ? undefined : createOfferControls(() => props.path, (c) => !!c.toolCallId, () => !archivedPane() && !batonGate() && !hostGate());
   if (offers) createEffect(on(() => live.running, (now, before) => void (before && !now && offers.refresh()), { defer: true }));
@@ -2030,9 +2035,7 @@ export function ChatView(props: {
   /** What the note over the transcript's end says while the chat connects or starts, or null. */
   const waitNote = (): ComposerReason | null => {
     const reason = blocked() ?? (wait().waking ? waitingReason() : null);
-    // The server said this start is slow, because a merge queue step holds the agents' CPU: the note says why in
-    // place of Connecting, and only while a hello is still to come (§chat.transcript/instant-open).
-    return waitNoteOf(reason, { slow: startSlow(), ready: wait().ready });
+    return reason?.quiet ? reason : null;
   };
 
   // ---- Taking recommendations from an alignment card (§chat.alignment/card) --------------

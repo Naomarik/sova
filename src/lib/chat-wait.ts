@@ -40,13 +40,13 @@ export const CONNECTING: ComposerReason = { icon: "clock", text: "Connecting to 
 export const STARTING_SLOW: ComposerReason = { icon: "clock", text: "Starting is slower than usual: the merge queue is checking a branch and its checks go first.", quiet: true };
 
 /**
- * What the note over the transcript's end says, or null when nothing floats (§chat.transcript/instant-open). `slow`: the
- * server said this start is slow (`start_slow`), so its reason takes the connection's place while a hello is still to
- * come; `ready`: this connection's hello has landed, and the note goes.
+ * The composer's waiting reason and the note over the transcript's end (§chat.transcript/instant-open): a start the
+ * server calls slow (`start_slow`) says why, in place of Connecting, while its hello is still to come. A reason that is
+ * spoken rather than quiet is never covered, and a hello ends the slow start. Both surfaces read this one swap: the note
+ * draws it, the composer's quiet reason is what assistive technology hears.
  */
-export function waitNoteOf(reason: ComposerReason | null, o: { slow: boolean; ready: boolean }): ComposerReason | null {
-  if (o.slow && !o.ready && reason?.quiet) return STARTING_SLOW;
-  return reason?.quiet ? reason : null;
+export function slowStartReason(reason: ComposerReason | null, o: { slow: boolean; ready: boolean }): ComposerReason | null {
+  return o.slow && !o.ready && reason?.quiet ? STARTING_SLOW : reason;
 }
 export const RECONNECTING: ComposerReason = { icon: "clock", text: "Reconnecting. Your draft is kept.", quiet: true };
 export const NOT_CONNECTED: ComposerReason = { icon: "clock", text: "Not connected." };

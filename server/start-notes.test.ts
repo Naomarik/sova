@@ -37,6 +37,10 @@ test("a worker's failure with no cause still says what to do", () => {
   assert.equal(workerStartFailedText("   ", null), "The worker's process did not start. Try again shortly.");
 });
 
-test("a share of 1 says one core", () => {
-  assert.deepEqual([1, 2, 21].map(coresWord), ["1 core", "2 cores", "21 cores"]);
+test("a share prints exactly as placed: never rounded to 0, never rounded past the cap", () => {
+  assert.deepEqual([1, 2, 21, 7.5, 0.75].map(coresWord), ["1 core", "2 cores", "21 cores", "7.5 cores", "0.75 cores"]);
+  assert.equal(
+    workerStartFailedText("it stopped", { cores: 0.75 }),
+    "The worker's process did not start: it stopped. The merge queue is checking a branch, so agents get at most 0.75 cores. Try again shortly.",
+  );
 });

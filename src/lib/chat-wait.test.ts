@@ -3,7 +3,7 @@
 // goes back to the composer.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { closeHandsBack, composerWait, CONNECTING, errorHandsBack, TOO_BIG_CLOSE, heldWhileAsleep, holdsSends, NOT_CONNECTED, RECONNECTING, STARTING_SLOW, WAIT_START, WakeQueue, waitNoteOf, waitOnHello, waitOnOpen, waitOnSleep, waitOnStatus, waitAtOpen, waitOnWake, waitReason, type ChatWait } from "./chat-wait";
+import { closeHandsBack, composerWait, CONNECTING, errorHandsBack, TOO_BIG_CLOSE, heldWhileAsleep, holdsSends, NOT_CONNECTED, RECONNECTING, STARTING_SLOW, WAIT_START, WakeQueue, slowStartReason, waitOnHello, waitOnOpen, waitOnSleep, waitOnStatus, waitAtOpen, waitOnWake, waitReason, type ChatWait } from "./chat-wait";
 import { UnackedSends } from "./unacked-sends";
 
 /** The first connection, open and helloed. */
@@ -20,21 +20,20 @@ test("waitReason: Send waits for this connection's hello, not just an open socke
 
 test("the connecting and reconnecting words are the note's: quiet in the composer; only the first connect's is held back", () => {
   assert.equal(CONNECTING.quiet, true);
-  assert.equal(STARTING_SLOW.quiet, true, "the slow-start note is said by the eye; the composer's reason is for assistive technology");
-  assert.match(STARTING_SLOW.text, /^Starting is slower than usual: the merge queue is checking a branch and its checks go first\.$/);
-});
-
-test("the note says the slow start's reason, and only until the hello", () => {
-  assert.equal(waitNoteOf(CONNECTING, { slow: true, ready: false }), STARTING_SLOW);
-  assert.equal(waitNoteOf(CONNECTING, { slow: false, ready: false }), CONNECTING);
-  assert.equal(waitNoteOf(CONNECTING, { slow: true, ready: true }), CONNECTING, "a hello lands: the note says no slow start");
-  assert.equal(waitNoteOf(STARTING_SLOW, { slow: true, ready: true }), STARTING_SLOW, "a slow start's own reason, once the connection is not quiet's");
-  assert.equal(waitNoteOf({ icon: "attention", text: "This page can't send to that host." }, { slow: true, ready: false }), null, "a spoken reason is never hidden by the slow line");
-  assert.equal(waitNoteOf(null, { slow: true, ready: false }), null, "nothing floats once the chat is ready or asleep");
   assert.equal(RECONNECTING.quiet, true);
   assert.equal(CONNECTING.soft, true);
   assert.equal(RECONNECTING.soft, undefined);
   assert.equal(NOT_CONNECTED.quiet, undefined, "giving up is said in the composer, as before");
+  assert.equal(STARTING_SLOW.quiet, true, "the slow-start note is said by the eye; the composer's reason is for assistive technology");
+  assert.match(STARTING_SLOW.text, /^Starting is slower than usual: the merge queue is checking a branch and its checks go first\.$/);
+});
+
+test("a slow start says why in both the note and the composer's quiet reason, and only until the hello", () => {
+  assert.equal(slowStartReason(CONNECTING, { slow: true, ready: false }), STARTING_SLOW, "the note and the composer's reason swap together");
+  assert.equal(slowStartReason(CONNECTING, { slow: false, ready: false }), CONNECTING);
+  assert.equal(slowStartReason(CONNECTING, { slow: true, ready: true }), CONNECTING, "a hello lands: the slow start is over");
+  assert.equal(slowStartReason({ icon: "attention", text: "This page can't send to that host." }, { slow: true, ready: false }).text, "This page can't send to that host.", "a spoken reason is never covered");
+  assert.equal(slowStartReason(null, { slow: true, ready: false }), null, "nothing to say once the chat is ready or asleep");
 });
 
 test("a start that fails for now: the connection ends before its hello, its own sends go back, the wait reads Reconnecting", () => {

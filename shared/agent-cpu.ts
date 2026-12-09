@@ -35,9 +35,17 @@ export interface AgentCpuHold {
   step: string;
   /** The ceiling in cores the share comes from. */
   max: number;
-  /** The cores the agents together may use while it runs: three quarters of the ceiling, rounded, at least 1. */
+  /** The cores the agents together may use while it runs: three quarters of the ceiling, exactly as the hold places it —
+      21 at a 28-core ceiling, 7.5 at 10, 0.75 at 1 — never rounded (rounding 0.75 to 1 would print more than the cap). */
   cores: number;
 }
+
+/** A number of cores in words, as the screens and a failed start print it: "21 cores", "7.5 cores", "1 core". The value
+    is printed exactly, never rounded: 0.75 stays 0.75. */
+export const coresWord = (n: number): string => {
+  const v = Math.round(n * 100) / 100;
+  return `${v} ${v === 1 ? "core" : "cores"}`;
+};
 
 /** PUT `/api/settings/agent-cpu`'s body: a whole number of cores, or null to remove the ceiling. */
 export interface AgentCpuSet {

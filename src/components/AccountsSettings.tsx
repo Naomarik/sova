@@ -17,6 +17,7 @@ import {
 import { type AccountGroup, accountGroups, addedText, type LoginFacts, loginName, moveAccount, moveLogin, sharedQuotaText } from "../lib/claude-login-groups";
 import { accountUsage, holderChip, movingText, poolActions } from "../lib/claude-pool";
 import { stampTime } from "../lib/format";
+import { closeSettings } from "../lib/settings-nav";
 import { LOGIN_NAME_RULE } from "../../shared/account-limits";
 import { problemOf } from "../../shared/form-rules";
 import { Select, TextField, Toggle } from "./form";
@@ -408,6 +409,19 @@ function PoolLogins(props: LoginActions & {
                                 onClick={() => props.act(`return-${l.id}`, () => returnClaudePoolLogin(l.id))}
                               >
                                 Return
+                              </button>
+                            </Show>
+                            <Show when={acts().openMesh}>
+                              <button
+                                type="button"
+                                class="button button-sm"
+                                title={`The Mesh page, where ${deviceLabel(l.holder.device)}'s Sync logins switch is.`}
+                                onClick={() => {
+                                  closeSettings();
+                                  location.hash = "#/mesh";
+                                }}
+                              >
+                                Open Mesh
                               </button>
                             </Show>
                             <Show when={acts().signIn}>

@@ -2,6 +2,7 @@ import { createSignal, For, Show } from "solid-js";
 import { putMeshAccess } from "../lib/api";
 import {
   CAP_COPY,
+  dropsLogins,
   grantOf,
   grantSummary,
   loginOn,
@@ -57,6 +58,44 @@ export function PeerAccess(props: {
       setBusy(false);
     }
   };
+  /** A change that turns Sync logins off for a peer holding pool logins waits for this confirm (§mesh.ui/page). */
+  const [ask, setAsk] = createSignal<{ next: MeshGrant; said: string; from: "preset" | "switch" } | null>(null);
+  const held = () => heldLoginsWarning(props.heldLogins ?? 0, name());
+  /** Save it, or first ask; `undo` puts the control back while it waits. */
+  const change = (next: MeshGrant, said: string, from: "preset" | "switch", undo: () => void) => {
+    if (held() && dropsLogins(grant(), next)) {
+      undo();
+      setAsk({ next, said, from });
+      return;
+    }
+    setAsk(null);
+    void save(next, said);
+  };
+  const confirmDrop = () => (
+    <Show when={ask()}>
+      {(a) => (
+        <div class="mesh-access-confirm" role="group" aria-label={`Turn off ${CAP_COPY["sync.logins"].label.toLowerCase()} for ${name()}`}>
+          <p class="mesh-access-note">{held()?.ask}</p>
+          <span class="button-row">
+            <button type="button" class="button button-sm button-ghost" onClick={() => setAsk(null)}>
+              Cancel
+            </button>
+            <button
+              type="button"
+              class="button button-sm"
+              disabled={busy()}
+              onClick={() => {
+                setAsk(null);
+                void save(a().next, a().said);
+              }}
+            >
+              Turn Off Sync Logins
+            </button>
+          </span>
+        </div>
+      )}
+    </Show>
+  );
   const on = (c: MeshCap) => props.peer.effective[c];
   const sessionsOn = () => on("sessions");
   const allKeys = () => props.logins.map((l) => l.key);
@@ -76,8 +115,9 @@ export function PeerAccess(props: {
               aria-describedby={`mesh-access-hint-${props.peer.id}`}
               disabled={busy() || props.locked}
               onChange={(e) => {
-                const preset = e.currentTarget.value as MeshPreset;
-                void save(withPreset(grant(), preset), `${name()} now has ${PRESET_LABEL[preset].toLowerCase()} here.`);
+                const el = e.currentTarget;
+                const preset = el.value as MeshPreset;
+                change(withPreset(grant(), preset), `${name()} now has ${PRESET_LABEL[preset].toLowerCase()} here.`, "preset", () => (el.value = grant().preset));
               }}
             >
               <For each={MESH_PRESETS}>
@@ -93,6 +133,7 @@ export function PeerAccess(props: {
             {PRESET_HINT[grant().preset]}
           </span>
         </label>
+        <Show when={ask()?.from === "preset"}>{confirmDrop()}</Show>
 
         <Show when={sessionsOn()}>
           <p class="mesh-access-note">Sessions run commands on this machine, so {name()} can reach everything else too. The switches below hold back only what sessions doesn't.</p>
@@ -108,8 +149,9 @@ export function PeerAccess(props: {
                     checked={on(c)}
                     disabled={busy() || props.locked}
                     onChange={(e) => {
-                      const v = e.currentTarget.checked;
-                      void save(withCap(grant(), c, v), `${CAP_COPY[c].label} ${v ? "on" : "off"} for ${name()}.`);
+                      const el = e.currentTarget;
+                      const v = el.checked;
+                      change(withCap(grant(), c, v), `${CAP_COPY[c].label} ${v ? "on" : "off"} for ${name()}.`, "switch", () => (el.checked = !v));
                     }}
                   />
                   <span class="mesh-sync-main">
@@ -119,13 +161,14 @@ export function PeerAccess(props: {
                     <Show when={SYNC_CAPS.includes(c) && !on(c) && props.others.length > 0}>
                       <span class="mesh-sync-meta mesh-access-transit">{transitLine(props.others, name())}</span>
                     </Show>
-                    {/* Before it is turned off, and while it is: the Claude logins that device holds can't be asked back. */}
-                    <Show when={c === "sync.logins" && heldLoginsWarning(props.heldLogins ?? 0, name())}>
-                      {(w) => <span class={on(c) ? "mesh-sync-meta" : "mesh-sync-meta mesh-access-warn"}>{w().switch}</span>}
+                    {/* While it is off: the Claude logins that device holds can't be asked back. */}
+                    <Show when={c === "sync.logins" && !on(c) && held()}>
+                      {(w) => <span class="mesh-sync-meta mesh-access-warn">{w().switch}</span>}
                     </Show>
                   </span>
                   <span class="toggle-box" />
                 </label>
+                <Show when={c === "sync.logins" && ask()?.from === "switch"}>{confirmDrop()}</Show>
                 <Show when={c === "sync.logins" && on("sync.logins") && props.logins.length > 0}>
                   <ul class="mesh-sync-list mesh-access-logins" aria-label={`Logins that go to ${name()}`}>
                     <For each={props.logins}>

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { ClaudePoolInfo, ClaudePoolLogin } from "../../shared/protocol";
-import { accountUsage, deviceLoginChip, heldBy, heldLoginsWarning, holderChip, movingText, poolActions, usageText } from "./claude-pool";
+import { accountUsage, deviceLoginChip, handOverReason, heldBy, holderBlock, heldLoginsWarning, holderChip, movingText, poolActions, usageText } from "./claude-pool";
 
 const login = (over: Partial<ClaudePoolLogin> = {}): ClaudePoolLogin => ({
   id: "l-000000a1",
@@ -26,18 +26,34 @@ test("the holder chip: this device, another device, free, stuck — each a diffe
 });
 
 test("actions: Return only for a held login not already leaving; Sign In Again for stuck or signed-out", () => {
-  assert.deepEqual(poolActions(login()), { returnable: true, pinnable: true, signIn: false });
-  assert.deepEqual(poolActions(login({ holder: { device: "desk", label: "Desk", free: true, stuck: false, since: 1 } })), { returnable: false, pinnable: true, signIn: false });
-  assert.deepEqual(poolActions(login({ holder: { device: "desk", label: "Desk", free: false, stuck: true, since: 1 } })), { returnable: false, pinnable: true, signIn: true });
-  assert.deepEqual(poolActions(login({ returnAsked: true })), { returnable: false, pinnable: true, signIn: false });
-  assert.deepEqual(poolActions(login({ standing: { state: "auth" } })), { returnable: true, pinnable: true, signIn: true });
-  // A Mac's keychain-only login never leaves it: no Return, no pin (§app.claude-logins/macos-keychain).
-  assert.deepEqual(poolActions(login({ staysHere: true })), { returnable: false, pinnable: false, signIn: false });
+  const none = { returnable: false, pinnable: true, signIn: false, openMesh: false };
+  assert.deepEqual(poolActions(login()), { ...none, returnable: true });
+  assert.deepEqual(poolActions(login({ holder: { device: "desk", label: "Desk", free: true, stuck: false, since: 1 } })), none);
+  assert.deepEqual(poolActions(login({ holder: { device: "desk", label: "Desk", free: false, stuck: true, since: 1 } })), { ...none, signIn: true });
+  assert.deepEqual(poolActions(login({ returnAsked: true })), none);
+  assert.deepEqual(poolActions(login({ standing: { state: "auth" } })), { ...none, returnable: true, signIn: true });
+  // A Mac's keychain login moves when asked like any other (§app.claude-logins/macos-keychain).
+  assert.deepEqual(poolActions(login({ staysHere: true })), { ...none, returnable: true });
+  // A dropped request (20 minutes) offers Return again.
+  assert.deepEqual(poolActions(login({ returnExpired: true, returnAskedAt: 1 })), { ...none, returnable: true });
+});
+
+test("a holder apart by a grant: neither Return nor pin, Open Mesh and Sign In Again instead, either way round", () => {
+  for (const access of ["not-shared", "denied"] as const) {
+    const l = login({ holder: { device: "mac", label: "MacBook", free: false, stuck: false, since: 1, access } });
+    assert.deepEqual(poolActions(l), { returnable: false, pinnable: false, signIn: true, openMesh: true });
+    assert.deepEqual({ text: holderChip(l, "desk").text, tone: holderChip(l, "desk").tone }, { text: "MacBook · not shared", tone: "warn" });
+    assert.equal(holderChip(l, "desk").title, movingText(l));
+  }
+  const words = (["not-shared", "denied"] as const).map((access) => movingText(login({ holder: { device: "mac", label: "MacBook", free: false, stuck: false, since: 1, access } })));
+  assert.deepEqual(words, [
+    "This device doesn't share logins with MacBook, so it can't ask for this login.",
+    "MacBook doesn't share logins with this device, so it can't ask for this login.",
+  ]);
 });
 
 test("moving and usage words", () => {
   assert.equal(movingText(login()), undefined);
-  assert.equal(movingText(login({ staysHere: true, moving: { op: "leave", state: "draining", reason: "idle" } })), "Stays on this Mac: its sign-in is in the macOS keychain, which the pool can't move.");
   assert.equal(movingText(login({ returnAsked: true })), "Returning after the current turn");
   assert.match(movingText(login({ moving: { op: "leave", state: "draining", reason: "limit" } }))!, /hit its limit/);
   assert.match(movingText(login({ moving: { op: "leave", state: "sending", reason: "idle" } }))!, /keeper/);
@@ -94,7 +110,51 @@ test("the Mesh page's Sync logins warning counts what a device holds, used or ke
   assert.equal(heldLoginsWarning(0, "Mac"), undefined);
   const one = heldLoginsWarning(1, "Mac")!;
   const two = heldLoginsWarning(2, "Mac")!;
-  assert.match(one.switch, /^Mac holds 1 Claude login\. .*ask for it back\.$/);
-  assert.match(two.switch, /^Mac holds 2 Claude logins\. .*ask for them back\.$/);
-  assert.match(two.row, /Sync logins is off for Mac.*the 2 Claude logins it holds/);
+  for (const w of [one.ask, one.switch]) assert.match(w, /^Mac holds 1 Claude login\. .* it can't come back to this device\.$/);
+  for (const w of [two.ask, two.switch]) assert.match(w, /^Mac holds 2 Claude logins\. .* they can't come back to this device\.$/);
+  assert.equal(two.row, "Sync logins is off for Mac, so the 2 Claude logins it holds can't come back to this device.");
+});
+
+test("a Return's state on the row: asked, the holder's reason it can't, a new try, dropped after 20 minutes", () => {
+  const mac = { device: "mac", label: "MacBook", free: false, stuck: false, since: 1 };
+  const locked = { reason: "keychain-locked" as const, at: 100 };
+  assert.equal(movingText(login({ holder: mac, returnAsked: true, returnAskedAt: 50 })), "Returning after the current turn");
+  // Its report after the ask answers it; a Return asked after the report is a new try.
+  assert.equal(movingText(login({ holder: mac, returnAsked: true, returnAskedAt: 50, cantHandOver: locked })), "MacBook couldn't return it: its keychain is locked");
+  assert.equal(movingText(login({ holder: mac, cantHandOver: locked })), "MacBook couldn't return it: its keychain is locked");
+  assert.equal(movingText(login({ holder: mac, returnAsked: true, returnAskedAt: 150, cantHandOver: locked })), "Returning after the current turn");
+  assert.equal(movingText(login({ holder: mac, returnExpired: true, returnAskedAt: 50 })), "MacBook didn't return it");
+  assert.equal(movingText(login({ holder: mac })), undefined);
+});
+
+test("handOverReason: every code the holder publishes reads as its own phrase, an unknown one still as a sentence end", () => {
+  const codes = ["keychain-locked", "keychain-timeout", "keychain-unreadable", "something-new"];
+  const phrases = codes.map(handOverReason);
+  assert.equal(new Set(phrases).size, codes.length);
+  for (const p of phrases) assert.match(p, /^[a-z].*[^.]$/);
+});
+
+test("holderBlock: offline, then not shared, then the holder's can't-hand-over; null for free, held here, or pullable", () => {
+  const pool = (up: boolean): ClaudePoolInfo => ({
+    self: "desk",
+    keeper: { id: "desk", label: "Desk", up: true },
+    devices: [
+      { id: "desk", label: "Desk", self: true, up: true, logins: [] },
+      { id: "mac", label: "MacBook", self: false, up, logins: [] },
+    ],
+    logins: [],
+  });
+  const mac = (over: Partial<ClaudePoolLogin["holder"]> = {}) => ({ device: "mac", label: "MacBook", free: false, stuck: false, since: 1, ...over });
+  const locked = { reason: "keychain-locked" as const, at: 100 };
+  const all = login({ holder: mac({ access: "not-shared" }), cantHandOver: locked });
+  assert.equal(holderBlock(all, pool(false))?.short, "MacBook is offline");
+  assert.equal(holderBlock(login({ holder: mac({ stuck: true }) }), pool(true))?.short, "MacBook is offline");
+  assert.deepEqual(holderBlock(all, pool(true)), { code: "not-shared", short: "Not shared with MacBook", long: "This device doesn't share logins with MacBook, so it can't ask for this login." });
+  assert.deepEqual(holderBlock(login({ holder: mac(), cantHandOver: locked }), pool(true)), { code: "stays", short: "Stays on MacBook", long: "MacBook couldn't return it: its keychain is locked" });
+  // A new ask after the report, or a dropped one, can be tried again.
+  assert.equal(holderBlock(login({ holder: mac(), cantHandOver: locked, returnAsked: true, returnAskedAt: 150 }), pool(true)), null);
+  assert.equal(holderBlock(login({ holder: mac(), returnExpired: true }), pool(true)), null);
+  assert.equal(holderBlock(login({ holder: mac() }), pool(true)), null);
+  assert.equal(holderBlock(login({ holder: mac({ free: true, access: "not-shared" }) }), pool(true)), null);
+  assert.equal(holderBlock(login({ holder: { device: "desk", label: "Desk", free: false, stuck: false, since: 1 } }), pool(true)), null);
 });

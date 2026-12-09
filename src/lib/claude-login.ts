@@ -134,6 +134,15 @@ function standingReason(standing: ClaudeLoginStanding, now: number): string | nu
 }
 
 /**
+ * Why a free login can't be borrowed although the pool lists it free: its keeper (a Mac) couldn't
+ * read its keychain item to hand it over, so the keeper lends it to nobody until a newer pin or
+ * pull. Null otherwise.
+ */
+export function keptBlock(l: ClaudePoolLogin): string | null {
+  return l.holder.free && l.cantHandOver ? `Stays on ${l.holder.label}` : null;
+}
+
+/**
  * Why a pool login another device holds can't be asked of it, in this order (the holder's own
  * reasons first, holderBlock: offline, not shared, stays there), else null: it can be pulled
  * (§app.claude-logins/switch-login). The server refuses a pick with the same words.
@@ -182,13 +191,13 @@ export function loginMenu(info: ClaudeAccountsInfo, chat: ChatClaudeLogin | null
       if (!h.free && h.device === pool.self) continue;
       const reason = !h.free
         ? pullBlock(pool, p, now)
-        : p.pin && p.pin !== pool.self
+        : keptBlock(p) ?? (p.pin && p.pin !== pool.self
           ? `Pinned to ${deviceLabel(p.pin)}`
           : !pool.keeper.up
             ? "Keeper offline"
             : !p.enabled
               ? "Off"
-              : standingReason(p.standing, now);
+              : standingReason(p.standing, now));
       candidates.push({ id: p.id, label: p.label, addedAt: p.addedAt, account: p.identity?.accountUuid, identity: p.identity, reason, borrow: h.free && reason === null, holder: h.free ? null : h.label });
     }
   } else {

@@ -156,6 +156,10 @@ test("mesh on: held logins, free ones at the keeper to borrow, and where every o
   assert.equal(groups[1]!.rows[0]!.borrow, true);
   assert.deepEqual([groups[0]!.rows[1]!.pull, groups[0]!.rows[1]!.borrow, groups[0]!.rows[1]!.hint], [true, false, "Asks VPS to hand it over after its current reply."], "another device's login is asked of it");
   assert.equal(groups[1]!.rows[0]!.hint, "Borrows this login from the keeper, then moves the chat to it.");
+  // A free login its keeper couldn't read from its keychain: the keeper lends it to nobody, so it says so.
+  const kept = { ...pool, logins: pool.logins.map((l) => (l.id === L(2) ? { ...l, cantHandOver: { reason: "keychain-locked" as const, at: 1 } } : l)) };
+  const keptRow = loginMenu({ ...info, pool: kept }, null, false, NOW)[1]!.rows[0]!;
+  assert.deepEqual([keptRow.meta, keptRow.borrow], ["Stays on Keeper", false]);
   const down = loginMenu({ ...info, pool: { ...pool, keeper: { ...pool.keeper, up: false } } }, null, false, NOW);
   assert.equal(down[1]!.rows[0]!.meta, "Keeper offline", "nothing can be borrowed while the keeper is offline");
   // A pick of the free one: borrowing while idle, after the reply while one runs.

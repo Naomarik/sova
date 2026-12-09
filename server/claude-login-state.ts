@@ -2,7 +2,7 @@ import { agentRoot } from "./state-root";
 // The claude-code extension's own registry and its session entry (node built-ins only). See agents/extensions/claude-code/overview.md.
 import { ClaudeLogins, planLabel } from "../pi-config/extensions/claude-code/accounts.ts";
 import type { ChatClaudeLogin, ChatServerMessage, ClaudePoolInfo } from "../shared/protocol";
-import { pullBlock } from "../src/lib/claude-login";
+import { keptBlock, pullBlock } from "../src/lib/claude-login";
 import { handOverReason } from "../src/lib/claude-pool";
 import { poolAgent } from "./claude-pool/index";
 import type { PullStatus } from "./claude-pool/agent";
@@ -133,10 +133,13 @@ export const PULL_EXPIRY_MS = 20 * 60_000;
 /**
  * What a pick of `id` is, by the pool's view (null: the mesh is off): `null` an ordinary pick (held
  * here, free at the keeper, or not in the pool); `pull` a login another device holds that can be
- * asked of it; `refused` why it can't (the login panel's own words, pullBlock).
+ * asked of it; `refused` why it can't (the login panel's own words, pullBlock; keptBlock for a free
+ * login its keeper can't hand over).
  */
 export function pullSource(pool: ClaudePoolInfo | null, id: string, now = Date.now()): { pull: { device: string; from: string } } | { refused: string } | null {
   const l = pool?.logins.find((x) => x.id === id);
+  const kept = l ? keptBlock(l) : null;
+  if (kept) return { refused: kept };
   if (!pool || !l || l.holder.free || l.holder.device === pool.self) return null;
   const why = pullBlock(pool, l, now);
   return why ? { refused: why } : { pull: { device: l.holder.device, from: l.holder.label } };

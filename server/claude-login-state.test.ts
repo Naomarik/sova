@@ -148,6 +148,7 @@ test("what a pick is: a pull of another device's login, refused with the panel's
   assert.deepEqual(pullSource(poolHeld({}, { pin: "mac" }), B), { refused: "Pinned to MacBook" });
   assert.deepEqual(pullSource(poolHeld({ stuck: true }), B), { refused: "MacBook is offline" });
   assert.equal(pullSource(poolHeld({ free: true, device: "desk", label: "Desk" }), B), null, "free at the keeper: a borrow");
+  assert.deepEqual(pullSource(poolHeld({ free: true, device: "mac", label: "MacBook" }, { cantHandOver: { reason: "keychain-locked", at: 1 } }), B), { refused: "Stays on MacBook" }, "free at a keeper that can't hand it over: refused, not a 30 s borrow");
   assert.equal(pullSource(poolHeld({ device: "desk", label: "Desk" }), B), null, "held here");
   assert.equal(pullSource(poolHeld({}), "l-0000dead"), null, "not in the pool");
   assert.equal(pullSource(null, B), null, "mesh off");

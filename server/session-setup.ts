@@ -154,7 +154,11 @@ async function approvalsOfFolder(cwd: string, fresh: boolean, now: () => number)
     let scan: FolderScan | null = !fresh && hit && now() - hit.at < SETUP_TTL_MS ? hit.scan : null;
     if (!scan) {
       scan = await m.folderQuickScan(lookup.folder, { ...(fresh ? { fresh: true } : {}), scope }).catch(() => null);
-      if (scan) scanCache.set(key, { at: now(), scan });
+      if (scan) {
+        // Keyed per checkout, so a card in each worktree makes its own entry: drop the ones too old to answer with.
+        for (const [k, v] of scanCache) if (now() - v.at >= SETUP_TTL_MS) scanCache.delete(k);
+        scanCache.set(key, { at: now(), scan });
+      }
     }
     // The scan is the folder's; a chat whose own folder isn't looked below (the home folder, a project's or not:
     // server/skill-descent.ts) is never shown a subfolder's rows.

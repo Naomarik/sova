@@ -136,6 +136,7 @@
 .design-asset-kind { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-caption); font-weight: var(--fw-medium); }
 .design-asset-state { flex: none; height: 18px; line-height: 18px; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .design-asset-notes { margin: var(--space-2) 0 0; overflow-wrap: anywhere; }
+.design-asset-sending { margin: var(--space-2) 0 0; }
 .design-asset-skipped { margin-top: var(--space-2); font-size: var(--fs-caption); }
 .design-asset-skipped summary { cursor: pointer; min-height: 36px; display: flex; align-items: center; }
 .design-asset-skipped ul { margin: 0; padding-left: var(--space-4); }

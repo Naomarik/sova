@@ -348,18 +348,53 @@ export function inEffectCard(
 
 /** Whether this computer has a default profile: none with no profile at all (no account connected and
     none of yours chosen), which the listing sends as the old Off's key with no name. */
-export const hasDefaultProfile = (l: ProfilesListing | undefined): boolean => {
+export const hasDefaultProfile = (l: DefaultListing | undefined): boolean => {
   const d = l?.defaultProfile;
   return !!d && d.id !== "off" && d.key !== "sova:default" && d.name.trim() !== "";
 };
 
-/** Whether a card is this computer's default (§chat.profiles/default): its Default chip. */
-export const isDefaultCard = (l: ProfilesListing | undefined, p: Pick<ListedProfile, "key">): boolean => {
+/** What the default decision reads of a listing: the default and the joined rows. */
+export type DefaultListing = Pick<ProfilesListing, "defaultProfile" | "joined">;
+
+/**
+ * Whether a profile is this computer's default (§chat.profiles/default), the ONE rule the picker's
+ * Default chip and the session row's profile both use: by the joined row it stands for when it has
+ * one (the default names a joined row's key, which need not be its session half's), else by its own key.
+ */
+export const isDefaultProfile = (l: DefaultListing | undefined, ownKey: string, row: Pick<JoinedProfile, "key"> | null | undefined): boolean => {
   const d = l?.defaultProfile;
   if (!d) return false;
-  const row = (p as JoinedCard).joined;
-  return row ? row.key === d.key : p.key === d.key;
+  return row ? row.key === d.key : ownKey === d.key;
 };
+
+/** Whether a card is this computer's default (§chat.profiles/default): its Default chip. */
+export const isDefaultCard = (l: DefaultListing | undefined, p: Pick<ListedProfile, "key">): boolean => isDefaultProfile(l, p.key, (p as JoinedCard).joined);
+
+/**
+ * The joined row a chat's recorded profile stands for (the picker's cards resolve the same way): the
+ * row of that key or whose session half has it, else the row of yours that takes that built-in
+ * profile's place. None for a custom pick (a board edit), or a profile the listing doesn't have.
+ */
+export function joinedRowOf(l: DefaultListing | undefined, p: { id: string; source?: ListedProfile["source"]; project?: string; custom?: boolean }): JoinedProfile | undefined {
+  if (p.custom || !l?.joined) return undefined;
+  const k = keyOf(p);
+  return l.joined.find((r) => r.key === k || r.session?.key === k) ?? l.joined.find((r) => r.replaces === k);
+}
+
+/**
+ * Whether a session row names the profile its chat started on (§app.session-list/content-rules): only
+ * when it isn't this computer's default, decided as the picker decides its Default chip. Never while
+ * the default is unknown (`l` undefined: not read yet, or the read failed), never for no profile (or
+ * the old Default's); with no default at all, every profile shows. A custom pick (a board edit, which
+ * the summary sends with no `source`) is never the default.
+ */
+export function rowProfileShown(l: DefaultListing | undefined, p: { id: string; source?: ListedProfile["source"]; project?: string; custom?: boolean } | null | undefined): boolean {
+  if (!p || !l) return false;
+  if (!p.custom && p.source === "sova" && p.id === DEFAULT_PROFILE_ID) return false;
+  if (!hasDefaultProfile(l)) return true;
+  if (p.custom || !p.source) return true;
+  return !isDefaultProfile(l, keyOf(p), joinedRowOf(l, p));
+}
 
 /** Whether a card stands for a library profile no session profile links to: picked with its helpers only. */
 export const isLibraryCard = (p: Pick<ListedProfile, "key">): boolean => (p as JoinedCard).joined?.kind === "library";

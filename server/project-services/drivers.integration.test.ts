@@ -167,6 +167,53 @@ test("the detached driver's restart watch: a crash is started again; a clean exi
   await d.stop(loop);
 });
 
+test("detached restart watch: it stands only while something could need it; a run this server started arms it at its end, an adopted run is watched while it lives", async () => {
+  const root = mkdtempSync(join(tmpdir(), "sova-detached-idle-"));
+  after(() => rmSync(root, { recursive: true, force: true }));
+  const dirs = { procsDir: () => join(root, "procs"), logsDir: () => join(root, "logs") };
+  const env = { PATH: process.env.PATH ?? "" };
+  const argv = [process.execPath, "-e", "setInterval(()=>{},1000)"];
+  const restarted = async (drv: DetachedDriver, unit: string, first: number) => {
+    let st = await drv.status(unit);
+    for (let i = 0; i < 100 && !(st.state === "active" && st.pid !== first); i++) st = (await sleep(25), await drv.status(unit));
+    assert.equal(st.state, "active", "started again");
+    assert.notEqual(st.pid, first);
+    return st.pid!;
+  };
+
+  const d = new DetachedDriver(1_000, { restart: true, restartMs: 100, ...dirs });
+  await d.adopt();
+  assert.equal(d.watching, false, "no unit: no watch");
+  const own = `sova-svc-test-${process.pid}-own`;
+  await d.start({ unit: own, argv, cwd: tmpdir(), env });
+  assert.equal(d.watching, false, "a run this server started tells its own end: no watch");
+  const first = (await d.status(own)).pid!;
+  process.kill(first, "SIGKILL");
+  for (let i = 0; i < 100 && !d.watching; i++) await sleep(10);
+  assert.equal(d.watching, true, "its end arms the watch");
+  await restarted(d, own, first);
+  await d.tick();
+  assert.equal(d.watching, false, "started again and nothing else to watch: the watch stands down");
+  await d.stop(own);
+
+  // A run from an earlier server (started by a driver that is gone, here one with no restart watch): adopted, it
+  // has no exit to hear, so the new server's watch stands while it lives, and its death is still seen.
+  const earlier = new DetachedDriver(1_000, { restart: false, ...dirs });
+  const adopted = `sova-svc-test-${process.pid}-adopted`;
+  await earlier.start({ unit: adopted, argv, cwd: tmpdir(), env });
+  const next = new DetachedDriver(1_000, { restart: true, restartMs: 100, ...dirs });
+  await next.adopt();
+  assert.equal(next.watching, true, "an adopted run: watched");
+  await next.tick();
+  assert.equal(next.watching, true, "still watched while it lives");
+  const old = (await next.status(adopted)).pid!;
+  process.kill(old, "SIGKILL");
+  await restarted(next, adopted, old);
+  await next.tick();
+  assert.equal(next.watching, false, "its new run is this server's own: the watch stands down");
+  await next.stop(adopted);
+});
+
 test("detached restart watch at the production ratio: a service that runs a moment and fails gives up, stays failed through a server restart, and a start clears it", async () => {
   const root = mkdtempSync(join(tmpdir(), "sova-detached-limit-"));
   after(() => rmSync(root, { recursive: true, force: true }));

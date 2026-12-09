@@ -38,6 +38,7 @@ const cache = new Map<string, { at: number; stamp: string; value: Promise<Projec
     stamp). A repository made, removed or moved anywhere on the way up changes it. */
 function lookStamp(path: string): string {
   const parts: string[] = [];
+  // Its own stamps, not stamp-memo's stampOf: a folder by identity only (dev and inode), a `.git` file with its dev too.
   const of = (p: string, file: boolean): string => {
     try {
       const st = statSync(p, { bigint: true });

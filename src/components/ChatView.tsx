@@ -103,7 +103,7 @@ import {
 import { remotePlaceOf } from "../lib/remote-session";
 import { createReconnectingSocket } from "../lib/socket";
 import { backWords, EMPTY_FEED, feedOnFailure, feedOnHello, feedOnNote, feedOnOpen, feedOnRefused, feedOnReset, feedOnTurnStart, feedBanner, type ErrorFeed, type FeedSay } from "../lib/error-feed";
-import { closeHandsBack, composerWait, errorHandsBack, FILE_READ_WAIT_MS, heldWhileAsleep, holdsSends, mayWake, WAIT_START, WakeQueue, waitAtOpen, waitOnHello, waitOnOpen, waitOnSleep, waitOnStatus, waitOnWake, waitReason, type ChatWait } from "../lib/chat-wait";
+import { closeHandsBack, composerWait, errorHandsBack, FILE_READ_WAIT_MS, heldWhileAsleep, holdsSends, mayWake, STARTING_SLOW, WAIT_START, WakeQueue, waitAtOpen, waitOnHello, waitOnOpen, waitOnSleep, waitOnStatus, waitOnWake, waitReason, type ChatWait } from "../lib/chat-wait";
 import { workingSplit } from "../lib/workers";
 import { providerWait, watchProviderWaits } from "../lib/provider-waiting";
 import { waitingSentence } from "../../shared/provider-limits";
@@ -354,6 +354,9 @@ export function ChatView(props: {
   /** Whether this connection's chat has said its hello: until then Send and the composer's controls
       wait (§chat.transcript/instant-open, lib/chat-wait). Every connection starts without it. */
   const [wait, setWait] = createSignal<ChatWait>(WAIT_START);
+  /** This connection's start is slow, and the server said why: a merge queue step holds the agents' CPU
+      (`start_slow`, lib/chat-wait STARTING_SLOW). Reset by every hello and every new connection. */
+  const [startSlow, setStartSlow] = createSignal(false);
   // "Open in Session" from an Explanations card: once the transcript is here (hello), land on that
   // explanation's row. Only a jump waiting for this session is claimed, and only once; one whose
   // row isn't here is fetched, down to it.
@@ -981,6 +984,7 @@ export function ChatView(props: {
       setEverOpened(true);
       setFeed(feedOnOpen);
       setWait(waitOnOpen(untrack(wait)));
+      setStartSlow(false);
       beforeHello.clear();
       // hello follows and replaces everything; dialogs belonged to the old connection.
       if (isReconnect) setDialogs([]);
@@ -1037,6 +1041,7 @@ export function ChatView(props: {
             olderRows.hello(msg);
             setNewFrom(msg.after !== undefined ? firstHeld : (msg.items[0]?.id ?? null));
             setHelloed(true);
+            setStartSlow(false);
             setWait(waitOnHello(untrack(wait)));
             const helloStep = feedOnHello(untrack(feed));
             setFeed(helloStep.feed);
@@ -1322,6 +1327,11 @@ export function ChatView(props: {
           break;
         case "code":
           setCode(codeView(msg));
+          break;
+        // Before its hello: this start is slow because a merge queue step holds the agents' CPU, so the note over the
+        // transcript's end says why in place of Connecting (§chat.transcript/instant-open).
+        case "start_slow":
+          setStartSlow(true);
           break;
         // A card was raised, revised or answered: shown now, not at the next poll.
         case "cards_changed":
@@ -2020,6 +2030,9 @@ export function ChatView(props: {
   /** What the note over the transcript's end says while the chat connects or starts, or null. */
   const waitNote = (): ComposerReason | null => {
     const reason = blocked() ?? (wait().waking ? waitingReason() : null);
+    // The server said this start is slow because a merge queue step holds the agents' CPU: the note says why in
+    // place of Connecting (§chat.transcript/instant-open), and only while a hello is still to come.
+    if (startSlow() && !wait().ready && reason?.quiet) return STARTING_SLOW;
     return reason?.quiet ? reason : null;
   };
 

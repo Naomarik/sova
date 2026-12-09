@@ -10,6 +10,10 @@ export const firstCeiling = (cores: number): number => Math.max(1, cores - 2);
 
 export const coresWord = (n: number): string => `${n} ${n === 1 ? "core" : "cores"}`;
 
+/** The switch's hint on the hold while the merge queue checks a branch (§app.load-priority/checks): its checks go
+    first, and the agents — chats, their jobs and services — together keep three quarters of the ceiling. */
+export const MERGE_QUEUE_HINT = "While the merge queue checks a branch, its checks go first and agents may use at most three quarters.";
+
 /** What a save announces. */
 export const savedLine = (s: Pick<AgentCpuState, "maxCores" | "cores">): string =>
   s.maxCores === null ? "Agents may use every core again." : `Agents may now use at most ${s.maxCores} of ${coresWord(s.cores)}.`;

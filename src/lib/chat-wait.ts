@@ -35,6 +35,9 @@ export const FILE_READ_WAIT_MS = 1_500;
 /** The chat connecting or starting, and the connection retrying: said by the note over the
     transcript's end, so the composer's reason is for assistive technology only (`quiet`). */
 export const CONNECTING: ComposerReason = { icon: "clock", text: "Connecting to chat…", soft: true, quiet: true };
+/** A start the server says is slow because a merge queue step holds the agents' CPU (§chat.transcript/instant-open):
+    the note over the transcript's end takes this place of Connecting, and says why. */
+export const STARTING_SLOW: ComposerReason = { icon: "clock", text: "Starting is slower than usual: the merge queue is checking a branch and its checks go first.", quiet: true };
 export const RECONNECTING: ComposerReason = { icon: "clock", text: "Reconnecting. Your draft is kept.", quiet: true };
 export const NOT_CONNECTED: ComposerReason = { icon: "clock", text: "Not connected." };
 

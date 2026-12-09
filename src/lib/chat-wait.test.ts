@@ -3,7 +3,7 @@
 // goes back to the composer.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { closeHandsBack, composerWait, CONNECTING, errorHandsBack, TOO_BIG_CLOSE, heldWhileAsleep, holdsSends, NOT_CONNECTED, RECONNECTING, WAIT_START, WakeQueue, waitOnHello, waitOnOpen, waitOnSleep, waitOnStatus, waitAtOpen, waitOnWake, waitReason, type ChatWait } from "./chat-wait";
+import { closeHandsBack, composerWait, CONNECTING, errorHandsBack, TOO_BIG_CLOSE, heldWhileAsleep, holdsSends, NOT_CONNECTED, RECONNECTING, STARTING_SLOW, WAIT_START, WakeQueue, waitOnHello, waitOnOpen, waitOnSleep, waitOnStatus, waitAtOpen, waitOnWake, waitReason, type ChatWait } from "./chat-wait";
 import { UnackedSends } from "./unacked-sends";
 
 /** The first connection, open and helloed. */
@@ -20,6 +20,8 @@ test("waitReason: Send waits for this connection's hello, not just an open socke
 
 test("the connecting and reconnecting words are the note's: quiet in the composer; only the first connect's is held back", () => {
   assert.equal(CONNECTING.quiet, true);
+  assert.equal(STARTING_SLOW.quiet, true, "the slow-start note is said by the eye; the composer's reason is for assistive technology");
+  assert.match(STARTING_SLOW.text, /^Starting is slower than usual: the merge queue is checking a branch and its checks go first\.$/);
   assert.equal(RECONNECTING.quiet, true);
   assert.equal(CONNECTING.soft, true);
   assert.equal(RECONNECTING.soft, undefined);

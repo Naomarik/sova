@@ -686,6 +686,24 @@ describe("the light view after one row", () => {
       },
       "an earlier row rewritten",
     );
+    await rebuilt(
+      "light-after-align",
+      (path, lines) => {
+        // A newer align document: the branch's newest one moves, so every align row reads under it.
+        lines.push({ type: "custom", id: "align9", parentId: leafOf(lines), timestamp: ISO(96), customType: "align-doc", data: { version: 1, doc: { id: "d2", title: "Later", markdown: "# Later", questions: [] } } });
+        write(path, lines);
+      },
+      "a newer align document appended",
+    );
+    await rebuilt(
+      "light-after-shell",
+      (path, lines) => {
+        // A command's run measured again: the row's took-time changes (facts.shellDurations).
+        lines.push({ type: "custom", id: "run9", parentId: leafOf(lines), timestamp: ISO(97), customType: "sova-shell-run", data: { targetId: "shell3", durationMs: 99 } });
+        write(path, lines);
+      },
+      "a command's run marker appended",
+    );
     await rebuilt("light-after-fork", (path, lines) => (lines.push(entry("forked", "u3")), write(path, lines)), "a fork");
     await rebuilt("light-after-rewind", (path, lines) => write(path, lines.slice(0, -2)), "a rewind past the row the copy ends at");
   });

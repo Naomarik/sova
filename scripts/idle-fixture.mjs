@@ -25,7 +25,7 @@
 // [--sessions N] [--jobs N] [--worktrees N] [--big N] [--big-bytes N] [--seed N]. It refuses any path inside ~/.pi.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdirSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, realpathSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 
@@ -190,13 +190,25 @@ export function buildIdleFixture(opts) {
     merged.push({ root, path: realpathSync(path), branch, base: base[root], sha: git(root, ["rev-parse", "HEAD"]).trim() });
   }
 
-  // A parent folder as today's ~/webapps/.worktrees: 300 folders beside a removed worktree, several of them worktrees
-  // of the same repository. The conversations below that tracked a worktree here since removed (their entry stays, the
-  // folder and branch are gone, the removal ledger says what became of them) make the 8 Dec check's cost visible: one
-  // branch-list read and one listing of this folder for every such chat, per listing (merge-readiness.ts goneStamp).
+  // A parent folder as today's ~/webapps/.worktrees: 300 folders beside a removed worktree, four of them checkouts of
+  // the same repository (a `.git` file naming one of its worktree folders, so the beside listings a gone folder's stamp
+  // reads are real checkouts while `git worktree list` gains nothing for the merge queue to serve). The conversations
+  // below that tracked a worktree here since removed (their entry stays, the folder and branch are gone, the removal
+  // ledger says what became of them) make the 8 Dec check's cost visible: one branch-list read and one listing of this
+  // folder for every such chat, per listing (merge-readiness.ts goneStamp).
   const goneParent = join(work, "repos", ".worktrees");
   mkdirSync(goneParent, { recursive: true });
-  for (let a = 0; a < 4; a++) git(repos[0], ["worktree", "add", "-q", "--detach", join(goneParent, `project-0-a${a}`)]);
+  let gitDirs = [join(repos[0], ".git")];
+  try {
+    gitDirs = readdirSync(join(repos[0], ".git", "worktrees")).map((n) => join(repos[0], ".git", "worktrees", n));
+  } catch {
+    // no linked worktrees made: the main checkout's own git dir stands in
+  }
+  for (let a = 0; a < 4; a++) {
+    const dir = join(goneParent, `project-0-a${a}`);
+    mkdirSync(dir);
+    writeFileSync(join(dir, ".git"), `gitdir: ${gitDirs[a % gitDirs.length]}\n`);
+  }
   for (let z = 0; z < 296; z++) mkdirSync(join(goneParent, `project-0-z${String(z).padStart(3, "0")}`));
   const gone = Array.from({ length: 40 }, (_, g) => ({ path: join(goneParent, `project-0-gone-${g}`), branch: `feat/idle-gone-${g}`, base: base[repos[0]] }));
 

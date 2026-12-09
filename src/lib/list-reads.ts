@@ -83,6 +83,8 @@ export class ListStallError extends Error {
 interface Attempt {
   ctrl: AbortController;
   startedAt: number;
+  /** The request left the page (`io.sent()`): before that it waits for a background slot, which is not a hang. */
+  sent: boolean;
 }
 
 const realTimers: ListReadTimers = {
@@ -159,7 +161,7 @@ export class ListReads<T> {
     }
     // A read asked for and not yet sent is current too: it is waiting for a background slot (api.ts), and
     // its send is what `within` measures from. Without this, every ask during the wait sent one more behind it.
-    const unsent = this.current !== null && this.current.startedAt === 0;
+    const unsent = this.current !== null && !this.current.sent;
     const covered = opts.within !== undefined && (unsent || this.lastStart >= this.timers.now() - opts.within);
     if (this.current) {
       if (!covered) this.dirty = true;
@@ -198,13 +200,14 @@ export class ListReads<T> {
 
   private start(): void {
     this.dirty = false;
-    const a: Attempt = { ctrl: new AbortController(), startedAt: 0 };
+    const a: Attempt = { ctrl: new AbortController(), startedAt: 0, sent: false };
     this.current = a;
     const io: ListReadIo = {
       signal: a.ctrl.signal,
       // The request is being sent now: the clocks and the ordering start here, not at the ask.
       sent: () => {
         if (this.current !== a) return;
+        a.sent = true;
         a.startedAt = this.timers.now();
         this.lastStart = a.startedAt;
         this.sent++;

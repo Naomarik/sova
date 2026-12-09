@@ -204,6 +204,44 @@ test("a poll's failed read rejects — never null, so a real failure still reach
   await assert.rejects(reads.run(() => Promise.reject(new Error("the server said no"))), /the server said no/);
 });
 
+test("two front asks keep their ask order, both ahead of the ordinary reads", async () => {
+  const gate = requestGate(1);
+  const log: string[] = [];
+  let release!: () => void;
+  const held = gate.run(() => new Promise<void>((go) => (release = go)));
+  try {
+    const a = gate.run(() => (log.push("a"), Promise.resolve("a")));
+    const first = gate.run(() => (log.push("first"), Promise.resolve("first")), undefined, { front: true });
+    const second = gate.run(() => (log.push("second"), Promise.resolve("second")), undefined, { front: true });
+    assert.equal(gate.waiting, 3);
+    release();
+    assert.equal(await first, "first");
+    assert.equal(await second, "second");
+    assert.equal(await a, "a");
+    assert.deepEqual(log, ["first", "second", "a"], "priority asks in ask order, the ordinary one after them");
+  } finally {
+    release();
+    await held;
+  }
+});
+
+test("a front ask abandoned while it waits leaves the queue and never starts", async () => {
+  const gate = requestGate(1);
+  let asked = 0;
+  let release!: () => void;
+  const held = gate.run(() => new Promise<void>((go) => (release = go)));
+  const controller = new AbortController();
+  const queued = gate.run(() => (asked++, Promise.resolve("never")), controller.signal, { front: true });
+  assert.equal(gate.waiting, 1);
+  controller.abort();
+  await assert.rejects(queued, (e: Error) => e.name === "AbortError");
+  assert.equal(asked, 0);
+  assert.equal(gate.waiting, 0);
+  release();
+  await held;
+  assert.equal(gate.running, 0);
+});
+
 test("a read asked with front takes the next free slot ahead of every read queued before it", async () => {
   const gate = requestGate(2);
   const log: string[] = [];

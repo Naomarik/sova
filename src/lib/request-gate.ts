@@ -34,7 +34,7 @@ const abortReason = (signal: AbortSignal): unknown => signal.reason ?? new DOMEx
 
 export function requestGate(limit: number = BACKGROUND_READS): RequestGate {
   let running = 0;
-  const waiting: { begin: () => void; signal?: AbortSignal; onAbort?: () => void }[] = [];
+  const waiting: { begin: () => void; signal?: AbortSignal; onAbort?: () => void; front?: boolean }[] = [];
 
   /** Start the next queued reads, while slots are free. */
   const pump = () => {
@@ -84,7 +84,7 @@ export function requestGate(limit: number = BACKGROUND_READS): RequestGate {
           begin();
           return;
         }
-        const entry: { begin: () => void; signal?: AbortSignal; onAbort?: () => void } = { begin, signal };
+        const entry: { begin: () => void; signal?: AbortSignal; onAbort?: () => void; front?: boolean } = { begin, signal, front: opts?.front };
         if (signal) {
           const onAbort = () => {
             const i = waiting.indexOf(entry);
@@ -94,8 +94,13 @@ export function requestGate(limit: number = BACKGROUND_READS): RequestGate {
           entry.onAbort = onAbort;
           signal.addEventListener("abort", onAbort, { once: true });
         }
-        if (opts?.front) waiting.unshift(entry);
-        else waiting.push(entry);
+        // A priority ask goes to the head of the line — behind the priority asks already there, so they keep
+        // their ask order — and ahead of every ordinary read. It starts only when a slot frees like any other.
+        if (opts?.front) {
+          let at = 0;
+          while (at < waiting.length && waiting[at]!.front) at++;
+          waiting.splice(at, 0, entry);
+        } else waiting.push(entry);
       });
     },
     get running() {

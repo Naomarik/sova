@@ -188,7 +188,7 @@ export function AssistantChat(props: {
       }
     });
     // No socket (or it dropped): read again while a reply is being written.
-        const poll = setInterval(() => {
+    const poll = setInterval(() => {
       if (view()?.busy && document.visibilityState === "visible") void reload();
     }, 3000);
     onCleanup(() => {
@@ -203,12 +203,10 @@ export function AssistantChat(props: {
       () => anyStarting(view()),
       (starting) => {
         if (!starting) return;
-                const t = setInterval(() => {
+        const t = setInterval(() => {
           if (document.visibilityState === "visible") void reload();
         }, STARTING_MS);
-        onCleanup(() => {
-              clearInterval(t);
-        });
+        onCleanup(() => clearInterval(t));
       },
     ),
   );

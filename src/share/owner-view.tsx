@@ -160,7 +160,7 @@ export function OwnerPage(props: {
     const tick = setInterval(() => setNow(Date.now()), 30_000);
     onCleanup(() => clearInterval(tick));
     if (props.preview) return;
-        const poll = setInterval(() => {
+    const poll = setInterval(() => {
       if (document.visibilityState === "visible") void read();
     }, REFRESH_MS);
     const onVisible = () => document.visibilityState === "visible" && void read();
@@ -196,12 +196,10 @@ export function OwnerPage(props: {
       () => !props.preview && readsHome(props.route) && versionsStarting((current() as OwnerHome | undefined)?.versions),
       (starting) => {
         if (!starting) return;
-                const t = setInterval(() => {
+        const t = setInterval(() => {
           if (document.visibilityState === "visible") void read();
         }, STARTING_MS);
-        onCleanup(() => {
-              clearInterval(t);
-        });
+        onCleanup(() => clearInterval(t));
       },
     ),
   );
@@ -1200,10 +1198,8 @@ function ConversationView(props: {
       () => (feature() && !canWrite() && c().state === "open" ? id() : null),
       (open) => {
         if (!open) return;
-                const t = setInterval(() => document.visibilityState === "visible" && props.reload(), 3000);
-        onCleanup(() => {
-              clearInterval(t);
-        });
+        const t = setInterval(() => document.visibilityState === "visible" && props.reload(), 3000);
+        onCleanup(() => clearInterval(t));
       },
     ),
   );
@@ -1214,15 +1210,13 @@ function ConversationView(props: {
     on(awaiting, (sentAfter) => {
       if (sentAfter === null) return;
       const startedAt = Date.now();
-            const t = setInterval(() => {
+      const t = setInterval(() => {
         const last = items()[items().length - 1];
         const replied = !!last && itemKey(last) !== sentAfter && !(last.kind === "message" && last.by === "you");
         if (replied || c().state !== "open" || Date.now() - startedAt > 180_000) setAwaiting(null);
         else if (document.visibilityState === "visible") props.reload();
       }, 3000);
-      onCleanup(() => {
-          clearInterval(t);
-      });
+      onCleanup(() => clearInterval(t));
     }),
   );
   const say = async (text: string): Promise<boolean> => {

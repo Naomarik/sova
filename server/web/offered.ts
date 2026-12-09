@@ -8,8 +8,8 @@
  * them (the parent's Web capability on, in a chat started with them). A profile without Web still removes
  * them by name wherever they are offered (shared/profiles.ts CAPABILITY_TOOLS.web).
  *
- * The look-alike web tools other extensions register (Omarchy's web_search and web_fetch, and the retired pi-web-access
- * add-on's on installs that still carry it) are left out of every new chat, whatever its Web setting: decided once per
+ * The look-alike web tools other extensions register (Omarchy's web_search and web_fetch, and the names the retired
+ * pi-web-access add-on used) are left out of every new chat, whatever its Web setting: decided once per
  * transcript, from what it declared, so a chat that started with any of them keeps them (`lookalikesHidden`).
  */
 import { readFile } from "node:fs/promises";

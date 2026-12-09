@@ -10,6 +10,10 @@ pages, and **Read** reads one link, whatever it points at. Every chat and worker
 keeps the **Web** capability has both; turning Web off removes both. They replace the
 `pi-web-access` add-on, which Sova no longer installs.
 
+Other web tools that look like these, such as Omarchy's `web_search` and `web_fetch`, are never
+given to a new chat, whatever its Web setting, so a chat reaches for Search and Read. Your terminal
+pi keeps them.
+
 Neither needs a key or anything installed. Both run in Sova's server, outside the chat's sandbox,
 so a chat's sandbox doesn't limit them, and they can't read or write the chat's files.
 
@@ -108,6 +112,8 @@ The **Search** tab shows how web search works on this computer:
 ## Chats from before
 
 A chat started before Search and Read keeps the tools it started with: it loses the old add-on's
-tools and isn't given Search and Read later, even after a reload. Only new chats have them. A
+tools and isn't given Search and Read later, even after a reload. Only new chats have them. In the
+same way, a chat that started with a look-alike web tool such as `web_fetch` keeps it, even after a
+reload. A
 worker asked to load `npm:pi-web-access` leaves it out, with a note, and gets Search and Read when
 its chat has them.

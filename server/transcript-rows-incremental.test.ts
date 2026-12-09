@@ -207,7 +207,8 @@ async function sameAfter(name: string, change: (path: string, lines: Line[]) => 
     const { path: wantPath, lines: wantLines } = session(`${name}-${held}-want`);
     // The read held from before the change: every row kept, or a paged read (its entries let go).
     pageAboveForTests(held === "paged" ? 1 : 0);
-    const before = (await rowsOf(path)).json;
+    const heldRows = await rowsOf(path);
+    const before = heldRows.json;
     await answers(path);
     change(path, lines);
     change(wantPath, wantLines);
@@ -217,6 +218,8 @@ async function sameAfter(name: string, change: (path: string, lines: Line[]) => 
     assert.equal(first, want, `${name}, read ${held} before the change: the first read after it`);
     assert.equal(second, want, `${name}, read ${held} before the change: the second read after it, on the cache the first left`);
     if (held === "kept") assert.equal((await rowsOf(path)).json === before, !rebuilt, `${name}: ${rebuilt ? "built every row again" : "grew the rows it kept"}`);
+    // A paged append is grown in place too, never parsed again whole (the cost this cache exists to avoid).
+    else assert.equal((await rowsOf(path)) === heldRows, !rebuilt, `${name}, read paged before the change: ${rebuilt ? "built every row again" : "grew the rows it held"}`);
     // …and an append after the change still builds as a whole read does.
     write(path, [...lines, entry(`after-${name}`, leafOf(lines))]);
     write(wantPath, [...wantLines, entry(`after-${name}`, leafOf(wantLines))]);

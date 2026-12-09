@@ -63,17 +63,13 @@ function knownTop(root: string): string | null {
   return hit && rootStamp(canon, hit.value.top, hit.value.branch) === hit.stamp ? hit.value.top : null;
 }
 
-/** A runner a test lets keep answers as the real one does (it reads real refs, and acts between Git's calls). */
-let keepsAnswers: Git | null = null;
-export function keepGitRootAnswersForTest(git: Git | null): void {
-  keepsAnswers = git;
-}
-
 /** The root's repository, when a coding session can have a worktree there; else the reason (a tail). With the real
-    runner, a repository answer is reused while the root's HEAD and its branch's ref stand (no Git run). */
-export async function gitRootOf(root: string, git: Git = runGit): Promise<GitRoot | { reason: string }> {
+    runner, a repository answer is reused while the root's HEAD and its branch's ref stand (no Git run). `keep`: whether
+    answers are kept and reused (default: only the real runner's; a test passes true for a runner that reads real refs
+    as the real one does, and acts between Git's calls). */
+export async function gitRootOf(root: string, git: Git = runGit, opts: { keep?: boolean } = {}): Promise<GitRoot | { reason: string }> {
   if (!existsSync(root)) return { reason: NOT_GIT };
-  const keeps = git === runGit || git === keepsAnswers;
+  const keeps = opts.keep ?? git === runGit;
   const canon = canonical(root);
   const hit = keeps ? rootReadings.get(canon) : undefined;
   if (hit && rootStamp(canon, hit.value.top, hit.value.branch) === hit.stamp) {

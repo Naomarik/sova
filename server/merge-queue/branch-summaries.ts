@@ -62,8 +62,6 @@ const US = "\u001f";
  *  a summary whose model failed reuses them and runs no Git (idle CPU a8). */
 const factsKept = new Map<string, BranchFacts>();
 const FACTS_KEPT_MAX = 500;
-/** Git reads of branch facts (tests, the idle read-out). */
-export const branchFactsWork = { reads: 0 };
 
 /** The facts from git: `git log --no-merges target..commit` (newest first) and `git diff --numstat target...commit`,
  *  kept per commit pair once read. */
@@ -72,7 +70,6 @@ export async function readBranchFacts(git: Git, root: string, a: { branch: strin
   const key = `${root}\0${a.commit}\0${a.targetHead}`;
   const kept = pinned ? factsKept.get(key) : undefined;
   if (kept) return { ...kept, branch: a.branch, target: a.target };
-  branchFactsWork.reads++;
   const read = await readBranchFactsNow(git, root, a);
   if (read && pinned) {
     factsKept.set(key, read);

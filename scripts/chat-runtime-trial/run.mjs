@@ -3890,8 +3890,10 @@ async function tj1() {
   const after = join(scratch, "tj1-after");
   const dead = await turn(a, `[call bash ${JSON.stringify({ command: `(sleep 5; echo x; touch ${after}) &` })}]`);
   R.check(/has no output file and will die the first time it writes/.test(fullText(dead[0])), `tj1: a job with no output file is flagged (${fullText(dead[0]).slice(-200)})`);
+  // Kept: a job is made only for what was still running at the call's return. Its processes aren't read here: it is
+  // meant to die about 5 s after it started, which a slow turn can outlast; its recorded end is waited for below.
   const j3 = jobById(a.path, "j3");
-  R.check(j3?.noOutput === true && jobPids(j3).length > 0, "tj1: alive at return, and kept");
+  R.check(j3?.kind === "kept" && j3.noOutput === true, `tj1: alive at return, and kept (${JSON.stringify(j3 && { kind: j3.kind, noOutput: j3.noOutput })})`);
 
   const pid = chatPid(a.path);
   a.s.close();
@@ -3900,7 +3902,9 @@ async function tj1() {
   // The dead-pipe job dies at its first write; its end brings the chat back with its card.
   await wakeWait(() => jobCards(a.path, "j3").length > 0, 40000);
   R.check(!existsSync(after), "tj1: its first write killed it: the file after the write never appeared");
-  R.check(jobById(a.path, "j3")?.ended?.how === "exited", `tj1: recorded as ended (${JSON.stringify(jobById(a.path, "j3")?.ended)})`);
+  const j3end = jobById(a.path, "j3")?.ended;
+  R.check(j3end?.how === "exited", `tj1: recorded as ended (${JSON.stringify(j3end)})`);
+  R.check(j3 && j3end && j3end.at >= j3.startedAt, `tj1: its recorded end follows its keeping (${j3?.startedAt} → ${j3end?.at})`);
   R.check(/no output file/.test(fullText(jobCards(a.path, "j3")[0])), "tj1: its card says it had no output file");
   await sleep(2000); // two keeper ticks: a second card would be on the branch by now
   R.check(jobCards(a.path, "j3").length === 1, "tj1: one card");

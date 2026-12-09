@@ -42,7 +42,7 @@ import { CARD_TOOL, type OverseerCard } from "../../shared/overseer-card";
 import { cardFold, openCards } from "../lib/overseer";
 import { CardJumpContext } from "../lib/card-refs";
 import { AlignAnswerContext, type AlignAnswer } from "./AlignDocCard";
-import { acceptAllMessage, choosePick, clearPicks, composeWithPicks, optionPick, pickCount, picksLabel, picksOf, prunePicks, samePicks } from "../lib/align-picks";
+import { acceptAllMessage, choosePick, goAheadMessage, clearPicks, composeWithPicks, optionPick, pickCount, picksLabel, picksOf, prunePicks, samePicks } from "../lib/align-picks";
 import { BatonStrip } from "./BatonStrip";
 import { PairedLines } from "./PairedLines";
 import { createLimits } from "../lib/mode-menu";
@@ -2084,6 +2084,11 @@ export function ChatView(props: {
         clearPicks(props.path, doc);
         focusComposerAfter(press);
       }
+    },
+    goAhead: (doc) => {
+      if (alignAnswer.goBlocked()) return;
+      const press = presses.take();
+      if (send(goAheadMessage(doc), false, [])) focusComposerAfter(press);
     },
     review: () => chatReview(),
     reviewBlocked: () => alignAnswer.goBlocked() ?? (!reviewerSet.error && reviewerSet() === false ? NO_REVIEWER : null),

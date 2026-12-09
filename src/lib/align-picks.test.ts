@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { AlignDocInfo, AlignQuestionInfo } from "../../shared/protocol";
-import { acceptAllMessage, choosePick, clearPicks, composeWithPicks, optionPick, pickCount, picksLabel, picksMessage, picksOf, prunePicks, samePicks, setPicks, withPick, type Picks } from "./align-picks";
+import { acceptAllMessage, choosePick, goAheadMessage, clearPicks, composeWithPicks, optionPick, pickCount, picksLabel, picksMessage, picksOf, prunePicks, samePicks, setPicks, withPick, type Picks } from "./align-picks";
 
 const q = (id: string, extra: Partial<AlignQuestionInfo> = {}): AlignQuestionInfo => ({ id, topic: id, ask: "?", recommendation: { choice: "x", why: "y" }, ...extra });
 const decided = { text: "yes", by: "user" as const, at: "" };
@@ -116,6 +116,10 @@ test("the button's message is accept-all and a go-ahead, for that alignment only
   const m = acceptAllMessage("al_3");
   assert.equal(m, "al_3: go with your recommendations for every open question, and go ahead.");
   assert.ok(!/\bq\d/.test(m), "it names no question: every one still open when the agent reads it");
+});
+
+test("Begin's message is the go-ahead alone, for that alignment only", () => {
+  assert.equal(goAheadMessage("al_3"), "al_3: go ahead.");
 });
 
 test("the store is per session path, and clearing one doc leaves the others", () => {

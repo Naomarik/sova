@@ -93,7 +93,7 @@ export function commitSetup(sessionId: string, runId: string, make: (run: Design
       // the Creative Director as the user's words are: Start waits for its turn, or asks the user when the prompt is theirs.
       if (skillsMoved) userTold(r.brief);
       else r.brief.rev++;
-      const estimate = estimateUsd(next, Date.now(), skillReadTokens(designerSkills(r)));
+      const estimate = estimateUsd(next, Date.now(), skillReadTokens(designerSkills(r)), r.brief.pictures?.names.length ?? 0);
       if (estimate === null) delete r.brief.estimateUsd;
       else r.brief.estimateUsd = estimate;
     }

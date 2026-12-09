@@ -277,32 +277,167 @@ test("a design reads only the skills its brief chose for the designers: design_s
   await assert.rejects(reader.execute("t", { skill: "brand", file: "../playwright/SKILL.md" }, undefined, undefined, undefined) as Promise<unknown>, /\.\./);
 });
 
-test("a Rebuild screenshot: a designer that reads pictures gets it attached; one that can't gets its words and no picture or empty outline", async () => {
-  const run = newRun(["zai/sees", "zai/blind"], ["Minimalist"]);
-  store.changeDesigns(parent.sessionId, (s) => {
-    const r = s.runs.find((x) => x.id === run)!;
-    r.setup.models[1]!.vision = false;
+// ---- pictures --------------------------------------------------------------------------------------
+
+const assetsMod = await import("./assets");
+const { checkPicture } = await import("./describe");
+const PNG_BYTES = Buffer.from(checkPicture({ left: "red", right: "blue" }), "base64");
+let imageSeq = 0;
+/** One of this chat's images, described as `kind`; `pad` grows its describing PNG, the version sent to a model. */
+function image(kind: string, pad = 0): string {
+  const v = { bytes: PNG_BYTES, w: 10, h: 10 };
+  const describe = { bytes: pad ? Buffer.concat([PNG_BYTES, Buffer.alloc(pad)]) : PNG_BYTES, w: 10, h: 10 };
+  const out = assetsMod.keepAsset(parent.sessionId, { source: "yours", original: Buffer.concat([PNG_BYTES, Buffer.from(`#${parent.sessionId}-${++imageSeq}`)]), full: v, small: v, describe, width: 400, height: 120, context: {} });
+  assert.ok("asset" in out);
+  const name = out.asset.name;
+  assetsMod.changeAssets(parent.sessionId, (c) => {
+    const a = c.assets.find((x) => x.name === name)!;
+    a.description = { kind, description: `The ${kind}.`, placement: "", usage: "", ...(kind === "screenshot" ? { feel: "Calm, airy.", roles: [{ hex: "#4a43d8", role: "primary action" }] } : {}), at: "t" };
   });
-  const words = "REFERENCE SCREENSHOTS: …\n- a1 (1440x900): Rebuild this screen.\n  Calm. Colours: #f2f2f7 page background; #4a43d8 primary action";
-  launchDesigns(parent, run, { brief: `P\n\n${words}`, references: [{ name: "screenshot-a1.png", mime: "image/png", data: Buffer.from("png").toString("base64"), outline: "" }] });
+  return name;
+}
+const byModel = (m: string) => fakes.find((f) => (f.rec.spec as unknown as { model: string }).model === m)!;
+type Sent = { text: string; images?: { mimeType: string; data: string }[] };
+
+test("a Rebuild screenshot: a designer that reads pictures gets it attached and numbered; one that can't gets its words and no picture or empty outline", async () => {
+  const run = newRun(["zai/sees", "zai/blind"], ["Minimalist"]);
+  store.changeDesigns(parent.sessionId, (s) => void (s.runs.find((r) => r.id === run)!.setup.models[1]!.vision = false));
+  const shot = image("screenshot");
+  const words = `REFERENCE SCREENSHOTS: …\n- ${shot} (1440x900): Rebuild this screen.\n  Calm. Colours: #f2f2f7 page background; #4a43d8 primary action`;
+  launchDesigns(parent, run, { brief: `P\n\n${words}`, pictures: [{ name: shot, role: "rebuild" }] });
   await ticks();
-  const byModel = (m: string) => fakes.find((f) => (f.rec.spec as unknown as { model: string }).model === m)!;
-  const sees = byModel("zai/sees").sends[0] as { text: string; images?: { mimeType: string }[] };
-  const blind = byModel("zai/blind").sends[0] as { text: string; images?: unknown[] };
+  const sees = byModel("zai/sees").sends[0] as Sent;
+  const blind = byModel("zai/blind").sends[0] as Sent;
   assert.equal(sees.images?.length, 1);
   assert.equal(sees.images![0]!.mimeType, "image/png");
+  assert.equal(sees.images![0]!.data, PNG_BYTES.toString("base64"), "its describing PNG, read by name");
+  assert.match(sees.text, new RegExp(`PICTURES WITH THIS MESSAGE: 1, in the order attached\\.\\n- Picture 1: ${shot}, the screen to rebuild \\(a screenshot the user supplied\\)\\. A reference only`));
   assert.match(sees.text, /#4a43d8 primary action/, "the hex values are in the text too");
+  assert.match(byModel("zai/sees").rec.spec.appendSystemPrompt ?? "", /page you are rebuilding/);
   assert.match(blind.text, /#f2f2f7 page background; #4a43d8 primary action/);
   assert.ok(!blind.images?.length, "no picture for a model that can't read one");
+  assert.match(blind.text, new RegExp(`PICTURES: your model reads no pictures, so none is attached\\. In words only:\\n- ${shot} \\(the screen to rebuild\\)`));
   assert.doesNotMatch(blind.text, /Outline of the existing screen/);
   // Its own note: the words lead over any picture the brief speaks of, and the screen's real data is kept.
   const { WORDS_ONLY_NOTE } = await import("../../shared/design-assets");
   assert.ok(blind.text.includes(WORDS_ONLY_NOTE));
   assert.match(blind.text, /Keep the screenshot's real titles, labels, figures and sample data exactly as/);
-  assert.doesNotMatch(blind.text.replace(WORDS_ONLY_NOTE, ""), /picture/i, "nothing else speaks of a picture it doesn't have");
   assert.ok(!sees.text.includes(WORDS_ONLY_NOTE), "a designer that sees it isn't told it can't");
   // With no outline to work from, the blind designer isn't told it has a description of the screen.
   assert.doesNotMatch(byModel("zai/blind").rec.spec.appendSystemPrompt ?? "", /detailed text description of a website design/);
+});
+
+test("a found screen: a designer that reads pictures gets its picture and the rebuild task; one that can't, its outline and the description task", async () => {
+  const run = newRun(["zai/sees", "zai/blind"], ["Minimalist"]);
+  store.changeDesigns(parent.sessionId, (s) => void (s.runs.find((r) => r.id === run)!.setup.models[1]!.vision = false));
+  const { shotsDirOf } = await import("./pictures");
+  mkdirSync(shotsDirOf(parent.sessionId), { recursive: true });
+  writeFileSync(join(shotsDirOf(parent.sessionId), "s1-desktop.png"), PNG_BYTES);
+  launchDesigns(parent, run, { brief: "P", pictures: [{ name: "s1", role: "screen", file: "s1-desktop.png", size: "desktop", outline: "A header and a table." }] });
+  await ticks();
+  const sees = byModel("zai/sees").sends[0] as Sent;
+  assert.equal(sees.images?.length, 1);
+  assert.match(sees.text, /- Picture 1: s1, the screen to rebuild \(a screen Sova found, desktop width\)\./);
+  assert.match(byModel("zai/sees").rec.spec.appendSystemPrompt ?? "", /page you are rebuilding/);
+  const blind = byModel("zai/blind").sends[0] as Sent;
+  assert.ok(!blind.images?.length);
+  assert.match(blind.text, /- s1 \(the screen to rebuild\)\n  Outline: A header and a table\./);
+  assert.match(byModel("zai/blind").rec.spec.appendSystemPrompt ?? "", /detailed text description of a website design/);
+});
+
+test("a logo alone is no page to rebuild: a designer that reads pictures gets it with the pictures task, never the rebuild one (b1)", async () => {
+  const run = newRun(["zai/sees"], ["Minimalist"]);
+  const logo = image("logo");
+  launchDesigns(parent, run, { brief: "P", pictures: [{ name: logo, role: "page" }] });
+  await ticks();
+  const f = byModel("zai/sees");
+  const sent = f.sends[0] as Sent;
+  assert.equal(sent.images?.length, 1);
+  assert.match(sent.text, new RegExp(`- Picture 1: ${logo}, a page image: place it by its address, sova-asset:${logo}\\.`));
+  const prompt = f.rec.spec.appendSystemPrompt ?? "";
+  assert.doesNotMatch(prompt, /page you are rebuilding/);
+  assert.match(prompt, /none of the pictures in the message is one to rebuild/);
+});
+
+test("no count limit; only a message's size moves pictures to words: the tail of the order, named in the message", async () => {
+  const run = newRun(["zai/sees"], ["Minimalist"]);
+  const big = 1_500_000;
+  // Six small ones all go (the old cap was four); then two large ones, of which the second won't fit, nor anything after.
+  const small = [1, 2, 3, 4, 5, 6].map(() => image("photo"));
+  const first = image("hero", big);
+  const second = image("hero", big);
+  const after = image("logo");
+  launchDesigns(parent, run, { brief: "P", pictures: [...small, first, second, after].map((name) => ({ name, role: "page" as const })) });
+  await ticks();
+  const sent = byModel("zai/sees").sends[0] as Sent;
+  assert.equal(sent.images?.length, 7);
+  const bytes = Buffer.byteLength(sent.text) + sent.images!.reduce((n, i) => n + i.data.length, 0);
+  assert.ok(bytes <= 3.5 * 1024 * 1024, `within the budget (${bytes})`);
+  assert.match(sent.text, new RegExp(`In words only, over the message's size limit \\(no picture attached\\): ${second}, ${after}\\.`));
+  assert.match(sent.text, new RegExp(`- Picture 7: ${first},`));
+});
+
+test("the whole message is measured, its legend and escaping included: long words push the last picture to words, never past the budget", async () => {
+  const { picturesForMessage } = await import("./pictures");
+  const a = image("logo");
+  const b = image("photo", 3_000);
+  assetsMod.changeAssets(parent.sessionId, (c) => void (c.assets.find((x) => x.name === b)!.note = "\"quoted\" ".repeat(150)));
+  const text = "P";
+  const pics = [a, b].map((name) => ({ name, role: "page" as const }));
+  const measure = (o: { legend: string; images: { data: string }[] }) => Buffer.byteLength(JSON.stringify(`${text}\n\n${o.legend}`)) + o.images.reduce((n, i) => n + i.data.length, 0);
+  const whole = measure(picturesForMessage(parent.sessionId, pics, text, { vision: true, words: true }, Infinity));
+  // Room for the text and both pictures (all a first fit counts), but not for the words the legend gives them, escaped.
+  const budget = whole - 1;
+  assert.ok(Buffer.byteLength(JSON.stringify(text)) + (PNG_BYTES.length + 3_000) * 2 < budget);
+  const out = picturesForMessage(parent.sessionId, pics, text, { vision: true, words: true }, budget);
+  assert.deepEqual([out.sent, out.words], [[a], [b]]);
+  assert.ok(measure(out) <= budget);
+  assert.match(out.legend, new RegExp(`In words only, over the message's size limit \\(no picture attached\\): ${b}\\.`));
+});
+
+test("a picture that can't be read goes as words alone, and the ones after it still go", async () => {
+  const { picturesForMessage } = await import("./pictures");
+  const gone = image("photo");
+  const logo = image("logo");
+  rmSync(assetsMod.assetPath(parent.sessionId, assetsMod.assetOf(parent.sessionId, gone)!, "describe"));
+  const out = picturesForMessage(parent.sessionId, [gone, logo].map((name) => ({ name, role: "page" as const })), "P", { vision: true, words: false });
+  assert.deepEqual([out.sent, out.words], [[logo], []]);
+  assert.match(out.legend, new RegExp(`In words only, as no picture of it could be read \\(no picture attached\\): ${gone}\\.`));
+  assert.doesNotMatch(out.legend, /size limit/);
+});
+
+test("a picture sent to a design later goes with its message, and its fresh session gets it again; a design made from it does too", async () => {
+  const run = newRun(["zai/a"], ["Minimalist"]);
+  const shot = image("screenshot");
+  launchDesigns(parent, run, { brief: "P", pictures: [{ name: shot, role: "rebuild" }] });
+  await ticks();
+  await finish(fakes[0]!, "A");
+  const logo = image("logo");
+  await deliverDesign(parent, "A", { text: "put the logo in", key: "k1", by: "coordinator", images: [logo] });
+  const later = fakes[0]!.sends.at(-1) as Sent;
+  assert.equal(later.images?.length, 1);
+  assert.match(later.text, new RegExp(`^put the logo in\\n\\nPICTURES WITH THIS MESSAGE: 1, in the order attached\\.\\n- Picture 1: ${logo}, a page image: place it by its address, sova-asset:${logo}\\.`));
+  assert.match(later.text, /width="400" height="120"/, "with its size, as PAGE IMAGES would give it");
+  assert.deepEqual(ofKind("message").at(-1)!.pictures, [logo]);
+  // Its session ends for good: the next message starts a fresh one, which gets every picture the design had.
+  await registry.stop(fakes[0]!.rec.chatId, "test");
+  await deliverDesign(parent, "A", { text: "keep going", key: "k2", by: "coordinator" });
+  await ticks();
+  assert.equal(fakes.length, 2);
+  const fresh = fakes[1]!.sends[0] as Sent;
+  assert.ok(fresh.text.includes(PAGE) && fresh.text.includes("keep going"));
+  assert.equal(fresh.images?.length, 2);
+  assert.match(fresh.text, new RegExp(`- Picture 1: ${shot}, the screen to rebuild[\\s\\S]*- Picture 2: ${logo}, a page image`));
+  assert.match(fakes[1]!.rec.spec.appendSystemPrompt ?? "", /page you are rebuilding/);
+  const item = ofKind("message").at(-1)!;
+  assert.deepEqual([item.fresh, item.pictures], [true, [shot, logo]]);
+  // A design made from it: the screen being rebuilt and what was sent to its parent.
+  const child = await newDesign(parent, { parents: ["A"], instructions: "mix", model: "zai/a" });
+  await waitFor(() => !!stat(child).sessionId);
+  const made = fakes.at(-1)!.sends[0] as Sent;
+  assert.equal(made.images?.length, 2);
+  assert.match(made.text, new RegExp(`- Picture 1: ${shot}[\\s\\S]*- Picture 2: ${logo}`));
+  assert.deepEqual(ofKind("new").at(-1)!.pictures, [shot, logo]);
 });
 
 test("a design made from others waits for the launch, and can't stand in for it", async () => {

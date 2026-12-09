@@ -16,7 +16,8 @@ import { agentRoot } from "../state-root";
 import { applySlice, clearLivePage, drawDraftLive, livePage } from "./live";
 import { noteDesignEvent } from "./coordinator";
 import { pageProblem } from "./lint";
-import { assetNamesProblem } from "./assets";
+import { assetNamesIn, assetNamesProblem } from "./assets";
+import { picturesForMessage, picturesOfImages, rebuildsPage, uniquePictures, type DesignPicture } from "./pictures";
 import { versionViews } from "./views";
 import { launchEffortField, replyCost, resolveDesignModel } from "./setup";
 import { listModels } from "../models";
@@ -51,8 +52,9 @@ const workers = (parent: DesignParent): WorkerHost => {
   return host.workers(parent);
 };
 
-/** A reference for the design sessions of a launch: a screenshot, and its outline for a model that can't read images. */
-export interface DesignReference {
+/** A picture kept for a run before pictures were kept by name: its bytes, and an outline for a model that can't read
+    images. Read only, from a run launched by an older Sova. */
+interface LegacyReference {
   name: string;
   mime: string;
   data: string;
@@ -86,7 +88,12 @@ export const designCount = (setup: DesignSetup): number => designPlan(setup).ite
 
 // ---- starting -----------------------------------------------------------------------------------
 
-export function specFor(parent: DesignParent, d: Pick<DesignRecord, "label" | "direction" | "layout" | "model" | "route" | "vision" | "effort">, cwd: string, reference: "none" | "screenshot" | "description"): WorkerSpec {
+/** What a design's first message carries, which picks its task: the page to rebuild as pictures (a Rebuild screenshot or
+    a found screen attached), an outline of it in words, pictures none of which is a page to rebuild (a logo, a feel
+    screenshot, a page image), or nothing. */
+export type DesignReferenceKind = "none" | "screenshot" | "description" | "pictures";
+
+export function specFor(parent: DesignParent, d: Pick<DesignRecord, "label" | "direction" | "layout" | "model" | "route" | "vision" | "effort">, cwd: string, reference: DesignReferenceKind): WorkerSpec {
   const loaded = claudeCodeProviderLoad(d.model, [WORKER_MARK], undefined);
   return {
     kind: "design",
@@ -115,7 +122,32 @@ const skillRootsOf = (run: Pick<DesignRun, "skills" | "brief">): Pick<DesignReco
   return mine.length ? { skills: mine.map((k) => ({ name: k.name, dir: k.dir })) } : {};
 };
 
-export function firstMessage(d: DesignRecord, brief: string, refs: DesignReference[], parents: { label: string; html: string }[], instructions: string | null, run?: Pick<DesignRun, "skills">, fromBrief = false): { text: string; images: NonNullable<WorkerStart["images"]> } {
+/** A design's first message: its text, the pictures attached, the task its system prompt gets, and which pictures went
+    as pictures and which as words. */
+export interface DesignFirstMessage {
+  text: string;
+  images: NonNullable<WorkerStart["images"]>;
+  reference: DesignReferenceKind;
+  sent: string[];
+  words: string[];
+}
+
+/** The task a message's pictures call for. A picture-reading designer gets the rebuild task only when the page to rebuild
+    is among the pictures attached; one with only page images or feel pictures gets the pictures task. A designer with
+    words only rebuilds from an outline when a found screen has one, as before. */
+export function referenceKind(pictures: readonly DesignPicture[], sent: readonly string[], vision: boolean): DesignReferenceKind {
+  const attached = pictures.filter((p) => sent.includes(p.name));
+  if (vision && rebuildsPage(attached)) return "screenshot";
+  if (pictures.some((p) => p.role === "screen" && p.outline?.trim())) return "description";
+  return vision && attached.length ? "pictures" : "none";
+}
+
+/**
+ * A design's first message. `pictures` is its whole set, in order: a designer that reads pictures gets each one that fits
+ * the message's size, numbered in a legend; one that reads none gets the legend in words. `described`: the text already
+ * lists the images' words (the launched brief's PAGE IMAGES and REFERENCE SCREENSHOTS), so the legend needn't repeat them.
+ */
+export function firstMessage(d: DesignRecord, brief: string, pictures: readonly DesignPicture[], parents: { label: string; html: string }[], instructions: string | null, run?: Pick<DesignRun, "skills">, fromBrief = false, sid = ""): DesignFirstMessage {
   const parts: string[] = [];
   // A design added from the brief gets the brief its run launched with, then what the Creative Director asked of it.
   if (instructions && fromBrief) parts.push(brief, `The Creative Director's instructions for your design:\n${instructions}`);
@@ -124,35 +156,51 @@ export function firstMessage(d: DesignRecord, brief: string, refs: DesignReferen
   // Sova writes the skills list itself, from the design's own record; a description comes from its run when it still has it.
   const skills = (d.skills ?? []).map((k) => ({ name: k.name, description: run?.skills?.find((r) => r.dir === k.dir)?.description ?? "" }));
   if (skills.length) parts.push(designerSkillsBlock(skills));
-  // A designer that reads no pictures, given screenshots: the brief may speak of pictures, so its own note overrides that.
-  if (!d.vision && (instructions ?? brief).includes(SCREENSHOTS_HEADING)) parts.push(WORDS_ONLY_NOTE);
+  // A designer that reads no pictures, given some: the brief may speak of pictures, so its own note overrides that.
+  if (!d.vision && (pictures.length || (instructions ?? brief).includes(SCREENSHOTS_HEADING))) parts.push(WORDS_ONLY_NOTE);
   for (const p of parents) parts.push(`Design ${p.label}, a page to draw from:\n\n${p.html}`);
-  // A reference with no outline (a pasted screenshot's: its words are in the text) adds no empty line.
-  if (refs.length && !d.vision) parts.push(...refs.filter((r) => r.outline.trim()).map((r) => `Outline of the existing screen (${r.name}):\n${r.outline}`));
-  const images = d.vision ? refs.map((r) => ({ type: "image" as const, data: r.data, mimeType: r.mime })) : [];
-  return { text: parts.join("\n\n"), images };
+  const described = !instructions || fromBrief;
+  const out = picturesForMessage(sid, pictures, parts.join("\n\n"), { vision: d.vision, words: !described });
+  if (out.legend) parts.push(out.legend);
+  return { text: parts.join("\n\n"), images: out.images, reference: referenceKind(pictures, out.sent, d.vision), sent: out.sent, words: out.words };
 }
 
 const refFile = (sessionId: string, runId: string): string => join(designRoot(), encodeURIComponent(sessionId), "refs", `${encodeURIComponent(runId)}.json`);
-function saveRefs(sessionId: string, runId: string, refs: DesignReference[]): void {
-  if (!refs.length) return;
+/** A run's picture set, kept by name and role at Start; the bytes are read each time a message is sent. */
+function savePictures(sessionId: string, runId: string, pictures: readonly DesignPicture[]): void {
+  if (!pictures.length) return;
   const f = refFile(sessionId, runId);
   mkdirSync(join(f, ".."), { recursive: true, mode: 0o700 });
-  writeFileSync(f, JSON.stringify(refs), { mode: 0o600 });
+  writeFileSync(f, JSON.stringify(pictures), { mode: 0o600 });
 }
-function loadRefs(sessionId: string, runId: string): DesignReference[] {
+/** A run's picture set. One an older Sova kept holds the pictures' bytes, each the page to rebuild. */
+export function runPictures(sessionId: string, runId: string): DesignPicture[] {
   try {
-    return JSON.parse(readFileSync(refFile(sessionId, runId), "utf8")) as DesignReference[];
+    const list = JSON.parse(readFileSync(refFile(sessionId, runId), "utf8")) as (DesignPicture | LegacyReference)[];
+    return list.map((x) => ("role" in x ? x : { name: x.name, role: "screen" as const, data: x.data, mime: x.mime, ...(x.outline ? { outline: x.outline } : {}) }));
   } catch {
     return [];
   }
+}
+
+/** A Rebuild or Feel click on the run's brief, for an image sent later. */
+const screenUseOf = (sid: string, runId: string) => (name: string) => runOf(sid, runId)?.brief?.screenUse?.[name]?.use;
+
+/** Every picture a design has: its own set (one added after Start has its own), else its run's; then each one sent to it
+    since, by name. What a fresh session of it gets again. */
+export function designPictures(sid: string, label: string): DesignPicture[] {
+  const d = designOf(sid, label);
+  if (!d) return [];
+  const i = readDesigns(sid).internal?.[label];
+  const base = i?.pictures ?? runPictures(sid, d.runId);
+  return uniquePictures([...base, ...picturesOfImages(sid, i?.added ?? [], screenUseOf(sid, d.runId))]);
 }
 
 /** Whether a run's own batch has been started. Its labels can't say: a design made from others joins them too. */
 export const designRunLaunched = (run: Pick<DesignRun, "phase">): boolean => run.phase !== "setup" && run.phase !== "researching" && run.phase !== "brief";
 
 /** A run's designs: one queued record per item of its setup's plan, within what the Setup card holds. */
-export function launchDesigns(parent: DesignParent, runId: string, input: { brief?: string; references?: DesignReference[] }): string[] {
+export function launchDesigns(parent: DesignParent, runId: string, input: { brief?: string; pictures?: DesignPicture[] }): string[] {
   const run = runOf(parent.sessionId, runId);
   if (!run) throw new Error("No such design run.");
   if (designRunLaunched(run)) return run.labels;
@@ -161,7 +209,7 @@ export function launchDesigns(parent: DesignParent, runId: string, input: { brie
   assertLaunchAllowed(plan.length, !!run.confirmedSpend);
   const models = new Map(run.setup.models.map((m) => [m.ref, m]));
   const brief = input.brief?.trim() || run.setup.brief;
-  saveRefs(parent.sessionId, runId, input.references ?? []);
+  savePictures(parent.sessionId, runId, input.pictures ?? []);
   const now = new Date().toISOString();
   const labels = changeDesigns(parent.sessionId, (s) => {
     const made: string[] = [];
@@ -190,7 +238,7 @@ export const setDesignModelSourceForTest = (fn: typeof modelSource | null): void
 /** A new design the Creative Director adds after Start: made from others (the server, not the coordinator, puts the
     parents' pages in its first message), or with no parents from the brief its run launched with. On any model the user
     may use for workers, ticked at Setup or not; at the effort named, else as resolveDesignModel says. */
-export async function newDesign(parent: DesignParent, input: { parents: string[]; instructions: string; model: string; effort?: string; direction?: string; layout?: string; runId?: string; toolCallId?: string }): Promise<string> {
+export async function newDesign(parent: DesignParent, input: { parents: string[]; instructions: string; model: string; effort?: string; direction?: string; layout?: string; runId?: string; toolCallId?: string; images?: string[] }): Promise<string> {
   const sid = parent.sessionId;
   const view = viewOf(sid);
   const runId = input.runId ?? view.runs.at(-1)?.id;
@@ -203,21 +251,49 @@ export async function newDesign(parent: DesignParent, input: { parents: string[]
   for (const p of input.parents) if (!readPage(sid, p)) throw new Error(`Design ${p} has no finished page to draw from.`);
   const now = new Date().toISOString();
   const fromBrief = !input.parents.length;
+  const pictures = newDesignPictures(sid, run, input.parents, input.images ?? []);
   const label = changeDesigns(sid, (s) => {
     const made = nextLabel(s);
     // From the brief: the text its run's own designs launched with, Sova's additions and all.
     const launched = fromBrief ? run.labels.map((l) => s.internal?.[l]).find((i) => i && !i.instructions)?.brief : undefined;
     s.designs.push({ label: made, runId: run.id, direction: input.direction ?? "Mixed", ...(input.layout ? { layout: input.layout } : {}), model: model.ref, modelName: model.name, ...(model.effort !== undefined ? { effort: model.effort } : {}), parents: input.parents, status: "queued", route: model.route, versions: [], workerState: "stopped", vision: model.vision, ...skillRootsOf(run), createdAt: now, updatedAt: now });
-    (s.internal ??= {})[made] = { attempt: 0, brief: launched ?? run.brief?.prompt ?? run.setup.brief, by: "coordinator", instructions: input.instructions, parentPath: parent.path, ...(fromBrief ? { fromBrief: true as const } : {}) };
+    (s.internal ??= {})[made] = { attempt: 0, brief: launched ?? run.brief?.prompt ?? run.setup.brief, by: "coordinator", instructions: input.instructions, parentPath: parent.path, ...(fromBrief ? { fromBrief: true as const } : {}), pictures };
     s.runs.find((r) => r.id === run.id)!.labels.push(made);
     const r = s.runs.find((x) => x.id === run.id)!;
     if (r.phase === "done") r.phase = "generating";
     return made;
   });
-  const id = recordHistory(sid, { kind: "new", by: "coordinator", runId: run.id, label, parents: input.parents, text: input.instructions, model: model.ref, direction: input.direction ?? "Mixed", ...(input.layout ? { layout: input.layout } : {}), ...(input.toolCallId ? { toolCallId: input.toolCallId } : {}) });
+  // The pictures its first message will carry, as they fit beside the text it is given.
+  const d = designOf(sid, label)!;
+  const first = firstMessage(d, readDesigns(sid).internal?.[label]?.brief ?? "", pictures, input.parents.map((p) => ({ label: p, html: readPage(sid, p) ?? "" })), input.instructions, run, fromBrief, sid);
+  const id = recordHistory(sid, { kind: "new", by: "coordinator", runId: run.id, label, parents: input.parents, text: input.instructions, model: model.ref, direction: input.direction ?? "Mixed", ...(input.layout ? { layout: input.layout } : {}), ...pictureFields(first), ...(input.toolCallId ? { toolCallId: input.toolCallId } : {}) });
   setHistoryId(sid, label, id);
   pump(parent);
   return label;
+}
+
+/** A history item's pictures: those attached, and those the size limit sent as words. None for a designer that reads none. */
+const pictureFields = (m: { sent: readonly string[]; words: readonly string[] }): Pick<DesignHistoryItem, "pictures" | "picturesInWords"> => ({
+  ...(m.sent.length ? { pictures: [...m.sent] } : {}),
+  ...(m.words.length ? { picturesInWords: [...m.words] } : {}),
+});
+
+/**
+ * The pictures of a design added after Start. From the brief: the pictures its run started with. From parents: the
+ * screen being rebuilt (its Rebuild screenshots and found screen), the images the parents' pages use, and each picture
+ * sent to a parent since it started. Then the ones the Creative Director names, in that order, each once.
+ */
+function newDesignPictures(sid: string, run: DesignRun, parents: readonly string[], named: readonly string[]): DesignPicture[] {
+  const started = runPictures(sid, run.id);
+  const use = screenUseOf(sid, run.id);
+  const base = !parents.length
+    ? started
+    : [
+        ...started.filter((p) => p.role === "rebuild" || p.role === "screen"),
+        ...picturesOfImages(sid, [...new Set(parents.flatMap((p) => assetNamesIn(readPage(sid, p) ?? "")))], use),
+        ...parents.flatMap((p) => picturesOfImages(sid, readDesigns(sid).internal?.[p]?.added ?? [], use)),
+      ];
+  return uniquePictures([...base, ...picturesOfImages(sid, named, use)]);
 }
 
 /** The history item the page now being written answers. */
@@ -253,7 +329,7 @@ export function pump(parent: DesignParent): void {
   }
 }
 
-async function startSession(parent: DesignParent, label: string, seed?: { text: string; images?: NonNullable<WorkerStart["images"]> }): Promise<void> {
+async function startSession(parent: DesignParent, label: string, seed?: DesignFirstMessage): Promise<void> {
   const sid = parent.sessionId;
   const d = designOf(sid, label);
   const key = startKey(sid, label);
@@ -268,14 +344,12 @@ async function startSession(parent: DesignParent, label: string, seed?: { text: 
   starting.add(key);
   try {
     const cwd = viewCwd(sid);
-    const refs = loadRefs(sid, d.runId);
-    // A designer that can't read pictures works from an outline: with none (only screenshots' pictures), it has no reference.
-    const reference = refs.length ? (d.vision ? "screenshot" : refs.some((r) => r.outline.trim()) ? "description" : "none") : "none";
     const parents = d.parents.map((p) => ({ label: p, html: readPage(sid, p) ?? "" }));
-    const first = seed ?? firstMessage(d, st.brief, refs, parents, st.instructions ?? null, runOf(sid, d.runId), st.fromBrief);
+    // Its pictures are read now, by name: the task its prompt gets follows what is attached.
+    const first = seed ?? firstMessage(d, st.brief, designPictures(sid, label), parents, st.instructions ?? null, runOf(sid, d.runId), st.fromBrief, sid);
     const ref = await workers(parent).start({
       key: `design:${sid}:${label}:${st.attempt}`,
-      spec: specFor(parent, d, cwd, reference),
+      spec: specFor(parent, d, cwd, first.reference),
       session: { new: { dir: join(SESSIONS_DIR, sessionDirName(cwd)) } },
       task: first.text,
       ...(first.images?.length ? { images: first.images } : {}),
@@ -900,6 +974,9 @@ export interface DesignSend {
   historyText?: string;
   /** The Creative Director's tool call that sent it. */
   toolCallId?: string;
+  /** The chat's images it brings, by name (design_send's images): checked by the sender. A designer that reads pictures
+      gets each as a picture, numbered with its name and words; one that reads none, the words. */
+  images?: string[];
 }
 
 /**
@@ -932,10 +1009,13 @@ export async function deliverDesign(parent: DesignParent, label: string, send: D
     throw new Error(error);
   };
   let noted: string | null = null;
+  const brought = picturesOfImages(sid, send.images ?? [], screenUseOf(sid, d.runId));
   try {
     const alive = (await workers(parent).list()).some((r) => r.chatId === d.sessionId);
+    // What goes with it: the pictures it brings, fitted beside its words; a fresh session gets all of the design's again.
+    const message = alive ? laterMessage(sid, d, send.text, brought) : restartMessage(sid, d, send.text, brought);
     // In the history before the session can have it: a reader of the session's file finds the item for each message.
-    noted = noteSent(sid, label, send, key, by, !alive);
+    noted = noteSent(sid, label, send, key, by, !alive, message);
     // A new request starts from the finished page: a draft left over from before it is dropped once the session
     // takes it up (one still at work keeps its draft until then), or at once for a session started afresh.
     if (send.by !== "server") {
@@ -946,8 +1026,13 @@ export async function deliverDesign(parent: DesignParent, label: string, send: D
           if (i) i.dropDraftOn = key;
         });
     }
-    if (!alive) return await restartFromPage(parent, d, send.text);
-    const { queued } = await workers(parent).send(d.sessionId, { text: send.text, delivery: "followUp", key });
+    if (!alive) {
+      const out = await restartFromPage(parent, d, message);
+      noteAdded(sid, label, brought);
+      return out;
+    }
+    const { queued } = await workers(parent).send(d.sessionId, { text: message.text, delivery: "followUp", key, ...(message.images.length ? { images: message.images } : {}) });
+    noteAdded(sid, label, brought);
     if (!following.has(`${sid}\0${label}`)) follow(parent, label, d.sessionId);
     changeDesign(sid, label, (x) => {
       // A failed design's reason stays until a Retry: a message doesn't make it not have failed.
@@ -964,8 +1049,34 @@ export async function deliverDesign(parent: DesignParent, label: string, send: D
   }
 }
 
+/** A later message with the pictures it brings: its words, then their legend. */
+function laterMessage(sid: string, d: DesignRecord, text: string, brought: readonly DesignPicture[]): DesignFirstMessage {
+  const out = picturesForMessage(sid, brought, text, { vision: d.vision, words: true, later: true });
+  return { text: out.legend ? `${text}\n\n${out.legend}` : text, images: out.images, reference: "none", sent: out.sent, words: out.words };
+}
+
+/** A fresh session's first message: its page so far, the message, and every picture the design has, those it brings
+    with them, so nothing it was given is lost with the old session. */
+function restartMessage(sid: string, d: DesignRecord, text: string, brought: readonly DesignPicture[]): DesignFirstMessage {
+  const page = readPage(sid, d.label);
+  if (!page) throw new Error(`Design ${d.label} has no finished page to start again from. Use Retry.`);
+  const pictures = uniquePictures([...designPictures(sid, d.label), ...brought]);
+  const body = `This is your page so far, as you last delivered it:\n\n${page}\n\n${text}`;
+  const out = picturesForMessage(sid, pictures, body, { vision: d.vision, words: true });
+  return { text: out.legend ? `${body}\n\n${out.legend}` : body, images: out.images, reference: referenceKind(pictures, out.sent, d.vision), sent: out.sent, words: out.words };
+}
+
+/** The images a design was sent, kept on its record: a fresh session of it, and a design made from it, get them again. */
+function noteAdded(sid: string, label: string, brought: readonly DesignPicture[]): void {
+  if (!brought.length) return;
+  changeDesigns(sid, (s) => {
+    const i = s.internal?.[label];
+    if (i) i.added = [...new Set([...(i.added ?? []), ...brought.map((p) => p.name)])];
+  });
+}
+
 /** A message a design was given, in the history, once per key; the version it leads to fills in when it lands. */
-function noteSent(sid: string, label: string, send: DesignSend, key: string, by: "refine" | "chat" | "coordinator", fresh: boolean): string | null {
+function noteSent(sid: string, label: string, send: DesignSend, key: string, by: "refine" | "chat" | "coordinator", fresh: boolean, message?: { sent: readonly string[]; words: readonly string[] }): string | null {
   const seen = changeDesigns(sid, (s) => {
     const i = s.internal?.[label];
     if (!i) return false;
@@ -976,7 +1087,7 @@ function noteSent(sid: string, label: string, send: DesignSend, key: string, by:
   if (seen) return null;
   const via: DesignHistoryItem["via"] = send.by === "server" ? "fix" : send.by === "main" && !send.version ? "main" : by;
   const d = designOf(sid, label);
-  const id = recordHistory(sid, { kind: "message", by: send.by, ...(d ? { runId: d.runId } : {}), label, via, text: send.historyText ?? send.text, ...(fresh ? { fresh: true as const } : {}), ...(send.toolCallId ? { toolCallId: send.toolCallId } : {}) });
+  const id = recordHistory(sid, { kind: "message", by: send.by, ...(d ? { runId: d.runId } : {}), label, via, text: send.historyText ?? send.text, ...(fresh ? { fresh: true as const } : {}), ...(message ? pictureFields(message) : {}), ...(send.toolCallId ? { toolCallId: send.toolCallId } : {}) });
   setHistoryId(sid, label, id);
   return id;
 }
@@ -994,16 +1105,14 @@ function unnoteSent(sid: string, label: string, key: string, id: string): void {
 /** A refusal a person can act on (a removed or stopped design): the routes answer 409. */
 export class DesignRefused extends Error {}
 
-/** A session stopped for good: a new one starts from the stored page and is given the message. */
-async function restartFromPage(parent: DesignParent, d: DesignRecord, text: string): Promise<{ queued: boolean }> {
-  const page = readPage(parent.sessionId, d.label);
-  if (!page) throw new Error(`Design ${d.label} has no finished page to start again from. Use Retry.`);
+/** A session stopped for good: a new one starts from the stored page and is given the message, with the design's pictures. */
+async function restartFromPage(parent: DesignParent, d: DesignRecord, message: DesignFirstMessage): Promise<{ queued: boolean }> {
   changeDesign(parent.sessionId, d.label, (x) => {
     x.sessionEnded = true;
     delete x.sessionId;
     delete x.sessionFile;
   });
-  await startSession(parent, d.label, { text: `This is your page so far, as you last delivered it:\n\n${page}\n\n${text}` });
+  await startSession(parent, d.label, message);
   return { queued: false };
 }
 

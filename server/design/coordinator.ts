@@ -6,6 +6,7 @@ import { captureDesignPage } from "./capture";
 import { changeAssets, noteSignedInConsent, readAssetPart, readAssets } from "./assets";
 import { askVision, assetBlock, assetsForCoordinator, cleanShotWords, describerModels, describing, onAssetsSettled, onDescribingStarted, screenshotBlock } from "./describe";
 import { DESIGN_ASSET_KINDS, isDesignAssetKind, isScreenshot, kindAllowed, screenshotsInUse, type DesignAssetKind, type DesignShotWords } from "../../shared/design-assets";
+import { picturesForMessage, shotsDirOf, type DesignPicture } from "./pictures";
 import { randomBytes } from "node:crypto";
 import { mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -95,14 +96,14 @@ export interface CoordinatorState {
 export interface CoordinatorPorts {
   workers(parent: BrowseParent): CoordinatorWorkers;
   designsFor(sessionId: string): DesignRecord[];
-  launchDesigns(parent: BrowseParent, runId: string, a: { brief: string; references: { name: string; mime: string; data: string; outline: string }[] }): Promise<string[]>;
+  launchDesigns(parent: BrowseParent, runId: string, a: { brief: string; pictures: DesignPicture[] }): Promise<string[]>;
   /** The one quick look of Just Its Feel: the picture to words, by a model that reads pictures. "none" when none can. */
   /** One capture visit (asset-capture's), and whether the chat's describing helpers are at work. */
   capture: typeof captureDesignPage;
   describing(sessionId: string): boolean;
   readLook(parent: BrowseParent, a: { key: string; png: Uint8Array; url: string }): Promise<{ text: string; model: string } | "none">;
-  newDesign(parent: BrowseParent, a: { parents: string[]; instructions: string; model: string; effort?: string; direction?: string; layout?: string; runId?: string; toolCallId?: string }): Promise<string>;
-  deliverDesign(parent: BrowseParent, label: string, a: { text: string; key: string; by: "user" | "coordinator" | "main"; toolCallId?: string }): Promise<{ queued: boolean }>;
+  newDesign(parent: BrowseParent, a: { parents: string[]; instructions: string; model: string; effort?: string; direction?: string; layout?: string; runId?: string; toolCallId?: string; images?: string[] }): Promise<string>;
+  deliverDesign(parent: BrowseParent, label: string, a: { text: string; key: string; by: "user" | "coordinator" | "main"; toolCallId?: string; images?: string[] }): Promise<{ queued: boolean }>;
   /** Stop, remove, restore or start again one design, as the Creative Director. Throws with words for it when it can't. */
   lifecycle(parent: BrowseParent, label: string, act: "stop" | "remove" | "restore" | "again", toolCallId?: string): void;
   /** Every model a design may run on, for its run's Setup. */
@@ -219,7 +220,7 @@ const realPorts: CoordinatorPorts = {
 const cache = new Map<string, CoordinatorState>();
 const dirOf = (sessionId: string): string => join(designRoot(), sessionId);
 const fileOf = (sessionId: string): string => join(dirOf(sessionId), "coordinator.json");
-export const shotsDir = (sessionId: string): string => join(dirOf(sessionId), "shots");
+export const shotsDir = shotsDirOf;
 
 function load(sessionId: string): CoordinatorState | null {
   const held = cache.get(sessionId);
@@ -625,6 +626,7 @@ function changeBrief<T>(st: CoordinatorState, fn: (b: DesignBrief, run: DesignRu
     const run = s.runs.find((r) => r.id === st.runId);
     if (!run?.brief) throw new BriefRefused("This run has no brief.");
     const out = fn(run.brief, run);
+    keepPicturesCurrent(st, run);
     run.updatedAt = new Date().toISOString();
     return out;
   });
@@ -859,7 +861,7 @@ export function setBriefScreenshot(parent: BrowseParent, runId: string, name: st
     (b.screenUse ??= {})[name] = { use, by: "user" };
     b.rev++;
   });
-  noteForNextTurn(st, `The user set screenshot ${name} to ${use === "rebuild" ? "Rebuild This Screen: designers that read pictures get it, and every designer its words" : "Just Its Feel: only its words go to the designers"}. That choice is theirs: don't change it.`);
+  noteForNextTurn(st, `The user set screenshot ${name} to ${use === "rebuild" ? "Rebuild This Screen: it is the screen being redesigned; designers that read pictures get it, and every designer its words" : "Just Its Feel: designers that read pictures get it as a look to take, never the screen to rebuild, with its words, which should say how to use it from the user's request; every designer gets those words"}. That choice is theirs: don't change it.`);
 }
 
 /** Not This Screen: the screen leaves the brief, and the coordinator looks again. */
@@ -892,12 +894,24 @@ export function syncBriefImages(sessionId: string): void {
   if (!st) return;
   const busy = capturing.has(sessionId) ? "capturing" : ports().describing(sessionId) ? "describing" : undefined;
   const run = runOf(sessionId, st.runId);
-  if (!run || (run.phase !== "researching" && run.phase !== "brief") || run.imagesBusy === busy) return;
+  if (!run || (run.phase !== "researching" && run.phase !== "brief")) return;
+  // The chat's images changed: what Start would send may have too.
+  const before = JSON.stringify(run.brief?.pictures ?? null);
+  const after = run.brief ? JSON.stringify(structuredPictures(st, run)) : before;
+  if (run.imagesBusy === busy && before === after) return;
   changeDesigns(sessionId, (s) => {
     const r = s.runs.find((x) => x.id === st.runId)!;
     if (busy) r.imagesBusy = busy;
     else delete r.imagesBusy;
+    keepPicturesCurrent(st, r);
   });
+}
+
+/** The brief's picture line as it would be now, without saving it. */
+function structuredPictures(st: CoordinatorState, run: DesignRun): DesignBrief["pictures"] | null {
+  const copy = structuredClone(run);
+  keepPicturesCurrent(st, copy);
+  return copy.brief?.pictures ?? null;
 }
 
 /** Each link on Use Its Images gets its page's colors and font names as notes, unless the person wrote their own. */
@@ -923,24 +937,28 @@ export async function startBrief(parent: BrowseParent, runId: string, a: { rev: 
   if (block) throw new BriefRefused(block.label, { block });
   assertLaunchAllowed(designCount(run.setup), a.confirmSpend || !!run.confirmedSpend);
   if (a.confirmSpend) changeBrief(st, (_b, r) => void (r.confirmedSpend = true));
-  // Every design's text carries the screenshots' words, vision or not; a page image list never names a screenshot.
-  // A slot is kept for each ticked Rebuild screenshot (its line in the text says it is the screen being rebuilt), up to
-  // REFERENCES_MAX; the found screen's pictures fill the rest and still come first. One past the cap is said to come as
-  // words only.
-  const rebuilds = rebuildReferences(st, run, shots).slice(0, REFERENCES_MAX);
-  const references = [...briefReferences(st, run).slice(0, REFERENCES_MAX - rebuilds.length), ...rebuilds];
-  const attached = new Set(rebuilds.map((r) => r.name));
-  const extra = [assetBlock(parent.sessionId, kept), screenshotBlock(parent.sessionId, shots, (n) => run.brief.screenUse?.[n]?.use, (n) => attached.has(`screenshot-${n}.png`))].filter(Boolean).join("\n\n");
-  const text = launchText(run, extra);
-  const labels = await ports().launchDesigns(parent, runId, { brief: text, references });
+  // Every design's text carries the images' words, vision or not; a page image list never names a screenshot. Every
+  // designer that reads pictures gets the run's whole picture set, numbered in its message; only the size of one message
+  // moves its tail to words, and the message says which.
+  const { text, pictures } = startParts(st, run);
+  const fit = picturesForMessage(parent.sessionId, pictures, text, { vision: true, words: false });
+  const labels = await ports().launchDesigns(parent, runId, { brief: text, pictures });
   changeBrief(st, (b) => {
     b.startedRev = b.rev;
     b.startedAt = new Date().toISOString();
+    // As Start sent them, kept with the frozen brief.
+    if (pictures.length) b.pictures = { names: fit.sent, words: fit.words };
   });
   noteForNextTurn(st, startNote(run.brief.textRev, labels));
-  // What each design was told: its style and layout from its record, and the text they all got.
+  // What each design was told: its style and layout from its record, the text they all got, and the pictures.
   const made = ports().designsFor(parent.sessionId).filter((d) => labels.includes(d.label));
-  recordHistory(parent.sessionId, { kind: "start", by: "user", runId, rev: run.brief.textRev, text, designs: made.map((d) => ({ label: d.label, direction: d.direction, ...(d.layout ? { layout: d.layout } : {}), model: d.model })) });
+  const seen = made.some((d) => d.vision);
+  recordHistory(parent.sessionId, {
+    kind: "start", by: "user", runId, rev: run.brief.textRev, text,
+    designs: made.map((d) => ({ label: d.label, direction: d.direction, ...(d.layout ? { layout: d.layout } : {}), model: d.model, ...(pictures.length && !d.vision ? { noPictures: true as const } : {}) })),
+    ...(seen && fit.sent.length ? { pictures: fit.sent } : {}),
+    ...(seen && fit.words.length ? { picturesInWords: fit.words } : {}),
+  });
   // Its card was about the brief, which is over: Sova says what happened instead of spending a turn on it.
   const card = `The designs started from the brief: ${labels.join(", ")}. Each one's note reaches me as it finishes.`;
   st.revision++;
@@ -951,24 +969,32 @@ export async function startBrief(parent: BrowseParent, runId: string, a: { rev: 
   return labels;
 }
 
-/** The most reference pictures one design gets. */
-export const REFERENCES_MAX = 4;
-
-/** The pictures of the ticked screenshots on Rebuild This Screen, for designers that read pictures. Chosen here, on their
-    own: a link on Just Its Feel gives no picture of its page, but says nothing about a screenshot. One on Just Its Feel
-    gives none. No outline: every designer has its words in the text. */
-function rebuildReferences(st: CoordinatorState, run: DesignRun & { brief: DesignBrief }, shots: readonly string[]): { name: string; mime: string; data: string; outline: string }[] {
-  const known = new Map(readAssets(st.sessionId).assets.map((a) => [a.name, a]));
-  return shots.flatMap((n) => {
-    const a = known.get(n);
-    if (!a || run.brief.screenUse?.[n]?.use !== "rebuild") return [];
-    const png = readAssetPart(st.sessionId, a, "describe");
-    return png?.length ? [{ name: `screenshot-${n}.png`, mime: "image/png", data: Buffer.from(png).toString("base64"), outline: "" }] : [];
-  });
+/**
+ * What Start sends, worked out from the brief as it stands: the text every design gets (the Full Prompt with Sova's
+ * blocks: the page images and the screenshots, in words) and the run's one picture set, in order: the pasted screenshots
+ * (Rebuild ones first, then Feel ones), the found screen, the user's own images, then the images captured from a link on
+ * Use Its Images. An image unticked on the brief is in neither.
+ */
+function startParts(st: CoordinatorState, run: DesignRun & { brief: DesignBrief }): { text: string; pictures: DesignPicture[] } {
+  const catalogue = readAssets(st.sessionId);
+  const kept = keptImages(run, catalogue);
+  const known = new Map(catalogue.assets.map((a) => [a.name, a]));
+  const shots = screenshotsInUse(catalogue.assets.filter((x) => kept.includes(x.name)), run.brief);
+  const use = (n: string) => run.brief.screenUse?.[n]?.use;
+  const extra = [assetBlock(st.sessionId, kept), screenshotBlock(st.sessionId, shots, use)].filter(Boolean).join("\n\n");
+  const page = (source: "yours" | "page") => kept.filter((n) => known.get(n)?.source === source && !shots.includes(n)).map((name): DesignPicture => ({ name, role: "page" }));
+  const pictures: DesignPicture[] = [
+    ...shots.filter((n) => use(n) === "rebuild").map((name): DesignPicture => ({ name, role: "rebuild" })),
+    ...shots.filter((n) => use(n) !== "rebuild").map((name): DesignPicture => ({ name, role: "feel" })),
+    ...screenPictures(st, run),
+    ...page("yours"),
+    ...page("page"),
+  ];
+  return { text: launchText(run, extra), pictures };
 }
 
-/** Pictures of the found screen for designers that can read them. Just Its Feel gives none, so its layout can't be copied. */
-function briefReferences(st: CoordinatorState, run: DesignRun & { brief: DesignBrief }): { name: string; mime: string; data: string; outline: string }[] {
+/** Pictures of the found screen, by their ids (s3). None when its link is on Just Its Feel, so its layout can't be copied. */
+function screenPictures(st: CoordinatorState, run: DesignRun & { brief: DesignBrief }): DesignPicture[] {
   const screen = run.brief.screen;
   if (!screen) return [];
   const links = run.setup.links ?? [];
@@ -977,13 +1003,30 @@ function briefReferences(st: CoordinatorState, run: DesignRun & { brief: DesignB
   if (own ? own.use === "feel" : references.length > 0 && references.every((l) => l.use === "feel")) return [];
   return screen.screenshots.flatMap((u) => {
     const shot = st.shots.find((s) => s.url === u);
-    if (!shot) return [];
-    try {
-      return [{ name: shot.file, mime: "image/png", data: readFileSync(join(shotsDir(st.sessionId), shot.file)).toString("base64"), outline: shot.outline }];
-    } catch {
-      return [];
-    }
+    return shot ? [{ name: shot.id, role: "screen" as const, file: shot.file, size: shot.size, ...(shot.outline ? { outline: shot.outline } : {}) }] : [];
   });
+}
+
+/** The brief's picture line, kept as Start would send it until Start, and its estimate with it: every change to what
+    the brief keeps passes here. It moves no revision: what the designers are told is the same. */
+function keepPicturesCurrent(st: CoordinatorState, run: DesignRun): void {
+  if (run.phase !== "brief" || !run.brief || run.brief.startedRev !== undefined) return;
+  const b = run.brief;
+  let next: { names: string[]; words: string[] };
+  try {
+    const { text, pictures } = startParts(st, run as DesignRun & { brief: DesignBrief });
+    const fit = picturesForMessage(st.sessionId, pictures, text, { vision: true, words: false });
+    next = { names: fit.sent, words: fit.words };
+  } catch (err) {
+    console.warn(`[design] the brief's pictures of ${st.sessionId} weren't worked out: ${err instanceof Error ? err.message : String(err)}`);
+    return;
+  }
+  const had = b.pictures ? b.pictures.names.length : -1;
+  if (JSON.stringify(next) !== JSON.stringify(b.pictures)) b.pictures = next;
+  if (next.names.length === had) return;
+  const estimate = estimateUsd(run.setup, Date.now(), skillReadTokens(designerSkills(run)), next.names.length);
+  if (estimate === null) delete b.estimateUsd;
+  else b.estimateUsd = estimate;
 }
 
 const sameSite = (a: string, b: string): boolean => {
@@ -1251,7 +1294,7 @@ export function coordinatorTools(sessionId: string): ToolSpec[] {
         sources: { type: "array", items: { type: "object", properties: { url: { type: "string" }, use: { type: "string", enum: ["images", "feel", "content"] } }, required: ["url"] } },
         images: {
           type: "array",
-          description: "Each image you change, by name: use false leaves out one that doesn't suit the brief (only those need listing). kind: what it is, screenshot for a picture of a screen the user pasted. A screenshot's screen (rebuild: that screen is what gets redesigned; feel: only its look) and words: its words for designers, its feel and its measured colours by role (hex as measured).",
+          description: "Each image you change, by name: use false leaves out one that doesn't suit the brief (only those need listing). kind: what it is, screenshot for a picture of a screen the user pasted. A screenshot's screen (rebuild: that screen is what gets redesigned; feel: only its look, never the screen to rebuild) and words: its words for designers, its feel (for a feel one, how to use it, from the user's request) and its measured colours by role (hex as measured). Designers that read pictures get every kept image's picture.",
           items: {
             type: "object",
             properties: {
@@ -1359,9 +1402,10 @@ export function coordinatorTools(sessionId: string): ToolSpec[] {
           const outline = shots[0]!.outline;
           b.screen = { text: words!, screenshots: shots.map((x) => x!.url), ...(str(params.url) ? { url: str(params.url)! } : {}), ...(outline ? { outline } : {}) };
         }
-        const estimate = estimateUsd(r.setup, Date.now(), skillReadTokens(designerSkills(r)));
-        if (estimate !== null) b.estimateUsd = estimate;
         r.phase = "brief";
+        keepPicturesCurrent(st, r);
+        const estimate = estimateUsd(r.setup, Date.now(), skillReadTokens(designerSkills(r)), b.pictures?.names.length ?? 0);
+        if (estimate !== null) b.estimateUsd = estimate;
         r.updatedAt = new Date().toISOString();
         return { rev: b.textRev, open: openQuestions(b).length, unwritten: b.prompt === null, theirs: b.promptBy === "user", prompt: b.prompt };
       });
@@ -1519,26 +1563,42 @@ export function coordinatorTools(sessionId: string): ToolSpec[] {
     },
   };
 
+  /** The chat's images a call names, checked: an unknown name is refused, naming those the chat holds. */
+  const imagesParam = (v: unknown): { names: string[] } | Result => {
+    if (v === undefined) return { names: [] };
+    if (!Array.isArray(v) || v.some((x) => typeof x !== "string")) return refuse("images is a list of this chat's image names, such as a3.");
+    const names = [...new Set((v as string[]).map((x) => x.trim()).filter(Boolean))];
+    const have = readAssets(parent.sessionId).assets.map((a) => a.name);
+    const missing = names.filter((n) => !have.includes(n));
+    if (missing.length) return refuse(`no image ${missing.join(", ")} in this chat. Its images: ${have.join(", ") || "none"}.`);
+    return { names };
+  };
+  const picturesSaid = (names: readonly string[]): string => (names.length ? ` With ${names.length === 1 ? "the picture" : "the pictures"} of ${names.join(", ")}.` : "");
+
   const send: ToolSpec = {
     name: "design_send", label: "Message a design session",
-    description: "Send instructions to one design session by its label. They reach it in order; if it is busy, they wait.",
-    parameters: { type: "object", properties: { label: { type: "string" }, text: { type: "string" } }, required: ["label", "text"], additionalProperties: false },
-    async execute(toolCallId, params: { label?: string; text?: string }) {
+    description: "Send instructions to one design session by its label. They reach it in order; if it is busy, they wait. images: this chat's images to give it, by name (a7): a designer that reads pictures gets each picture with its name and words, else the words; a screenshot stays a reference, any other image it may place in its page.",
+    parameters: { type: "object", properties: { label: { type: "string" }, text: { type: "string" }, images: { type: "array", items: { type: "string" }, description: "Names of this chat's images to send with it, such as a7." } }, required: ["label", "text"], additionalProperties: false },
+    async execute(toolCallId, params: { label?: string; text?: string; images?: unknown }) {
       const label = str(params?.label);
       const text = str(params?.text);
       if (!label || !text || text.length > COORDINATOR_LIMITS.textChars) return refuse("design_send needs a label and your instructions.");
-      const r = await p().deliverDesign(parent, label, { text, key: `coordinator:${effect()}`, by: "coordinator", ...(toolCallId ? { toolCallId } : {}) });
-      return say(r.queued ? `${label} is busy; your message waits behind it.` : `${label} has your message.`);
+      const images = imagesParam(params?.images);
+      if ("content" in images) return images;
+      const r = await p().deliverDesign(parent, label, { text, key: `coordinator:${effect()}`, by: "coordinator", ...(images.names.length ? { images: images.names } : {}), ...(toolCallId ? { toolCallId } : {}) });
+      return say(`${r.queued ? `${label} is busy; your message waits behind it.` : `${label} has your message.`}${picturesSaid(images.names)}`);
     },
   };
 
   const create: ToolSpec = {
     name: "design_new", label: "Add a design",
-    description: "Start a new design after Start: from others (parents are labels; Sova gives their pages to the new session, and you say in instructions what to take from each), or with parents [] from the brief the designs launched with, plus your instructions. model: any provider/id the user may use, ticked on the Setup card or not (design_models lists them). effort: only the thinking level the user named; leave it out otherwise. Its style reads Mixed unless you name one in style; layout is optional. All your design_new calls in one turn count as one launch against the spending limits.",
-    parameters: { type: "object", properties: { parents: { type: "array", items: { type: "string" }, description: "The labels it takes from; [] for a design from the brief." }, instructions: { type: "string" }, model: { type: "string", description: "provider/modelId, as design_models lists them." }, effort: { type: "string", description: "The thinking level the user named (low, medium, high ...); leave out unless they named one." }, style: { type: "string", description: "One of the 20 style names, exactly; leave out for Mixed." }, layout: { type: "string", description: "One of the 12 layout names, exactly; leave out to let it arrange its own page." } }, required: ["parents", "instructions", "model"], additionalProperties: false },
-    async execute(toolCallId, params: { parents?: unknown; instructions?: string; model?: string; effort?: unknown; style?: unknown; layout?: unknown }) {
+    description: "Start a new design after Start: from others (parents are labels; Sova gives their pages to the new session, and you say in instructions what to take from each), or with parents [] from the brief the designs launched with, plus your instructions. model: any provider/id the user may use, ticked on the Setup card or not (design_models lists them). effort: only the thinking level the user named; leave it out otherwise. Its style reads Mixed unless you name one in style; layout is optional. Its pictures: from the brief, those the designs started with; from parents, the screen being rebuilt and the images their pages use; images adds this chat's images by name (a7). All your design_new calls in one turn count as one launch against the spending limits.",
+    parameters: { type: "object", properties: { parents: { type: "array", items: { type: "string" }, description: "The labels it takes from; [] for a design from the brief." }, instructions: { type: "string" }, model: { type: "string", description: "provider/modelId, as design_models lists them." }, effort: { type: "string", description: "The thinking level the user named (low, medium, high ...); leave out unless they named one." }, style: { type: "string", description: "One of the 20 style names, exactly; leave out for Mixed." }, images: { type: "array", items: { type: "string" }, description: "Names of this chat's images it gets as well, such as a7." }, layout: { type: "string", description: "One of the 12 layout names, exactly; leave out to let it arrange its own page." } }, required: ["parents", "instructions", "model"], additionalProperties: false },
+    async execute(toolCallId, params: { parents?: unknown; instructions?: string; model?: string; effort?: unknown; style?: unknown; layout?: unknown; images?: unknown }) {
       const st = state();
       if (isResult(st)) return st;
+      const images = imagesParam(params?.images);
+      if ("content" in images) return images;
       const parents = Array.isArray(params?.parents) ? params.parents.filter((x): x is string => typeof x === "string") : [];
       const instructions = str(params?.instructions);
       const model = str(params?.model);
@@ -1560,8 +1620,8 @@ export function coordinatorTools(sessionId: string): ToolSpec[] {
       st.newThisTurn++;
       save(st);
       try {
-        const label = await p().newDesign(parent, { parents, instructions, model, ...(effortAsked ? { effort: effortAsked.toLowerCase() } : {}), ...(style ? { direction: style } : {}), ...(layout ? { layout } : {}), runId: st.runId, ...(toolCallId ? { toolCallId } : {}) });
-        return say(`Started ${label}.`, { label });
+        const label = await p().newDesign(parent, { parents, instructions, model, ...(effortAsked ? { effort: effortAsked.toLowerCase() } : {}), ...(style ? { direction: style } : {}), ...(layout ? { layout } : {}), runId: st.runId, ...(images.names.length ? { images: images.names } : {}), ...(toolCallId ? { toolCallId } : {}) });
+        return say(`Started ${label}.${picturesSaid(images.names)}`, { label });
       } catch (err) {
         st.newThisTurn--;
         save(st);
@@ -1669,7 +1729,7 @@ export function coordinatorTools(sessionId: string): ToolSpec[] {
 
   const images: ToolSpec = {
     name: "design_images", label: "Add or look at images",
-    description: "paths: add image files you found on disk (a logo the user pointed you to, a picture in a skill) to this chat's images, by full path, at most 10. They join the images on the Design Brief and go to the designers with the rest; the page stays sealed, so this is the only way a file reaches a design. Images only, 8 MB each. names: look again at images already in this chat (a pasted screenshot, say), by name: you see the pictures when your model reads them, else what is known of them in words.",
+    description: "paths: add image files you found on disk (a logo the user pointed you to, a picture in a skill) to this chat's images, by full path, at most 10. Before Start they join the images on the Design Brief and go to the designers with the rest; after Start they join the chat's images, and reach a design when design_send's or design_new's images names them. The page stays sealed, so this is the only way a file reaches a design. Images only, 8 MB each. names: look again at images already in this chat (a pasted screenshot, say), by name: you see the pictures when your model reads them, else what is known of them in words.",
     parameters: { type: "object", properties: { paths: { type: "array", items: { type: "string" }, description: "Full paths of image files to add." }, names: { type: "array", items: { type: "string" }, description: "Names of this chat's images to look at again, such as a3." } }, additionalProperties: false },
     async execute(_id, params: { paths?: unknown; names?: unknown }) {
       const st = state();
@@ -1682,9 +1742,11 @@ export function coordinatorTools(sessionId: string): ToolSpec[] {
       if (!paths.length && !asked.length) return refuse("name image files by full path to add, or this chat's images by name to look at.");
       let line = "";
       let added: string[] = [];
+      let after = "";
       if (paths.length) {
         const run = runOf(parent.sessionId, st.runId);
-        if (run && designRunLaunched(run)) return refuse("the designs have started, so their images are fixed. Pass an image on with design_send's words, or make a new design.");
+        // After Start an image joins the chat's images only: it reaches the designs the call that names it sends it to.
+        if (run && designRunLaunched(run)) after = "The designs have started, so these reach no design by themselves: give them to the designs the user's words name with design_send's images, or to a new design with design_new's images.";
         const add = p().addImageFiles;
         if (!add) return refuse("images can't be added here.");
         ({ line, names: added } = await add(parent, paths));
@@ -1693,7 +1755,7 @@ export function coordinatorTools(sessionId: string): ToolSpec[] {
       const shown = shownPictures(st, look);
       const pictures = shown.images;
       const words = asked.length ? assetsForCoordinator(parent.sessionId, asked) : "";
-      const text = [line, pictures.length ? `The pictures of ${shown.names.join(", ")} follow.` : asked.length && !st.vision ? "Your model can't read pictures, so here is what is known of them." : "", words].filter(Boolean).join("\n\n");
+      const text = [line, added.length ? after : "", pictures.length ? `The pictures of ${shown.names.join(", ")} follow.` : asked.length && !st.vision ? "Your model can't read pictures, so here is what is known of them." : "", words].filter(Boolean).join("\n\n");
       return { content: [...pictures, { type: "text", text }], details: { v: 1 } };
     },
   };

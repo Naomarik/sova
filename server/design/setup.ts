@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { periodAt, priceUsage, resolvePriceRef, type Aliases, type PriceTable } from "../../shared/model-prices/prices";
 import { stateRoot } from "../state-root";
-import { DESIGN_DEFAULT_EFFORT, designEffortOf, designLinksIn, designPlan, designRouteOf, type DesignLeftOut, type DesignModelChoice, type DesignRun, type DesignSetup } from "../../shared/design";
+import { DESIGN_DEFAULT_EFFORT, designEffortOf, designPictureTokens, designLinksIn, designPlan, designRouteOf, type DesignLeftOut, type DesignModelChoice, type DesignRun, type DesignSetup } from "../../shared/design";
 import { DESIGN_NEVER_IDS, DESIGN_NEVER_REFS, designInGroup, designModelOrder, designSectionOf, designSectionOfWord } from "../../shared/design-models";
 import { modelStanding, readHiddenSections, readStandings, type StandingReadings } from "./standing";
 import { retiredModelRefs } from "../harness/pi/model-sync";
@@ -385,8 +385,9 @@ export function replyCost(ref: { provider: string; model: string }, u: { input: 
 }
 
 /** What a run should cost, for the question above the free limit, each design priced at its model's effort; null when a price is missing. `skillTokens`: what each
-    design is reckoned to read of the run's design skills (skillReadTokens), added to its input. */
-export function estimateUsd(setup: DesignSetup, now = Date.now(), skillTokens = 0): number | null {
+    design is reckoned to read of the run's design skills (skillReadTokens), added to its input. `pictures`: how many
+    pictures each design whose model reads pictures gets (the brief's set), counted as input too. */
+export function estimateUsd(setup: DesignSetup, now = Date.now(), skillTokens = 0, pictures = 0): number | null {
   const table = priceFile<PriceTable>(join(stateRoot(), "model-prices.json")) ?? priceFile<PriceTable>(join(PRICES_DIR, "seed.json"));
   const aliases = priceFile<Aliases>(join(PRICES_DIR, "aliases.json"));
   if (!table || !aliases) return null;
@@ -397,7 +398,8 @@ export function estimateUsd(setup: DesignSetup, now = Date.now(), skillTokens = 
     // Priced at the effort its designs run at: a row from before efforts runs at low.
     const row = rows.get(item.model);
     const effort = row ? (row.efforts === undefined ? (row.effort ?? DESIGN_DEFAULT_EFFORT) : designEffortOf(row)) : DESIGN_DEFAULT_EFFORT;
-    if (!each.has(item.model)) each.set(item.model, pagePrice(item.model, table, aliases, now, skillTokens, effort));
+    const seen = row?.vision ? designPictureTokens(pictures) : 0;
+    if (!each.has(item.model)) each.set(item.model, pagePrice(item.model, table, aliases, now, skillTokens + seen, effort));
     const price = each.get(item.model)!;
     if (price === null) return null;
     total += price;

@@ -321,8 +321,8 @@ export interface DesignHistoryItem {
   /** prompt: the whole Full Prompt; start: what each design was given beyond its style and layout (the Full Prompt with
       Sova's additions); message: the words as sent; new: the Creative Director's instructions. */
   text?: string;
-  /** start: each design it launched. */
-  designs?: { label: string; direction: string; layout?: string; model: string }[];
+  /** start: each design it launched; noPictures: its model reads none, so the pictures went to it as words. */
+  designs?: { label: string; direction: string; layout?: string; model: string; noPictures?: true }[];
   /** new: the labels it was made from (empty: made from the brief); its model, style and layout. */
   parents?: string[];
   model?: string;
@@ -332,6 +332,10 @@ export interface DesignHistoryItem {
   via?: "refine" | "chat" | "coordinator" | "main" | "fix";
   /** message: its session had ended, so a fresh one started from the stored page. */
   fresh?: true;
+  /** start, message, new: the images sent with it as pictures, by name, in send order. */
+  pictures?: string[];
+  /** start, message, new: the images the size limit sent as descriptions instead, by name. */
+  picturesInWords?: string[];
   /** The version this led to, once it landed (message, new, again). */
   version?: number;
   /** stop: the still kept of what it had written. */
@@ -483,10 +487,20 @@ export interface DesignBrief {
   skills?: string[];
   /** What the designs are estimated to cost in dollars, with the models and directions chosen now; absent when a price isn't known. */
   estimateUsd?: number;
+  /** The kept images as Start would send them: names, the pictures each designer that reads pictures gets, in send order;
+      words, those the message's size limit moves to descriptions. Absent: not worked out yet. */
+  pictures?: { names: string[]; words: string[] };
   /** Set at Start: the brief is frozen from then on. */
   startedRev?: number;
   startedAt?: string;
 }
+
+/** About what one picture costs a design in input tokens each step it is read: a 1024px picture is 1,050 to 1,400. */
+export const DESIGN_PICTURE_TOKENS = 1_200;
+
+/** The input a design's pictures add to its estimate, for a model that reads them: each is read again with every later
+    step of its turn, and twice is the fair middle, as with a skill's files. */
+export const designPictureTokens = (pictures: number): number => Math.max(0, pictures) * DESIGN_PICTURE_TOKENS * 2;
 
 /** Whether an image the user supplied is this run's own: pasted since the run began, or attached when it was asked for
     (run.images). Start, the Creative Director and the card all read a run's images by this one rule. */

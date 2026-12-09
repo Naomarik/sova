@@ -170,6 +170,24 @@ test("after a relink the sends go again in the order sent, those sent while it w
   assert.deepEqual(written(third), []);
 });
 
+test("a Stop while the link is down: what that pane sent comes back now, once, and nothing goes again after the relink", async () => {
+  const { h, link } = handle();
+  const pane = paneOn(h, link);
+  const other = paneOn(h, link);
+  h.clientMessage(pane.client, { type: "prompt", text: "written", clientId: "w1" });
+  h.clientMessage(other.client, { type: "prompt", text: "another tab's", clientId: "o1" });
+  link.drop();
+  await tick();
+  h.clientMessage(pane.client, { type: "steer", text: "while down", clientId: "d1" });
+  h.clientMessage(pane.client, { type: "abort" });
+  assert.deepEqual(outcomes(pane.heard, "w1").map((m) => m.message), [MAYBE_SENT_TEXT]);
+  assert.deepEqual(outcomes(pane.heard, "d1").map((m) => m.message), [UNREACHED_TEXT]);
+  const next = new FakeLink();
+  h.repoint(next as never);
+  assert.deepEqual(written(next), ["o1"], "only another pane's send goes again");
+  assert.equal(outcomes(pane.heard, "w1").length + outcomes(pane.heard, "d1").length, 2, "each once");
+});
+
 test("past the cap of kept sends the oldest comes back to its pane once, by how far it got; nothing is let go in silence", async () => {
   for (const down of [false, true]) {
     const label = down ? "sent while the link is down" : "written";

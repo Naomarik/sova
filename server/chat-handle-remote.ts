@@ -57,7 +57,7 @@ interface OwedSend {
     naming one (`id`), a departure from its queue, or the chat's goodbye (`all`: it is going, and the pane hands back
     every send it never had acknowledged). Read only from small frames that start like one of these, so a reply's
     stream is never parsed. Any chat's code writes these the same way, an older one included. */
-function answerOf(json: string): { id: string } | { all: true } | null {
+export function answerOf(json: string): { id: string } | { all: true } | null {
   if (json.length > ANSWER_MAX_CHARS) return null;
   if (!json.startsWith('{"type":"send_ack"') && !json.startsWith('{"type":"error"') && !json.startsWith('{"type":"queue_item_gone"')) return null;
   let f: { type?: unknown; clientId?: unknown; itemId?: unknown; code?: unknown };
@@ -620,6 +620,16 @@ export class RemoteChatHandle extends ChatHandle {
       if (sendId && !this.link.isOpen && !this.reloadingNow) {
         this.owe(sendId, clientId, frame, open);
         this.awaitRelinkForOwed();
+        return;
+      }
+      // A Stop that can't reach the chat: nothing this pane sent goes again after the relink, so nothing it stopped
+      // starts later; each comes back to it now (written: it may have arrived).
+      if (msg.type === "abort" && !this.link.isOpen) {
+        for (const [id, o] of this.owed) {
+          if (o.paneId !== clientId) continue;
+          this.owed.delete(id);
+          this.refuseOwed(o);
+        }
         return;
       }
     }

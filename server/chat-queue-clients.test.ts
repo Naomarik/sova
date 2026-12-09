@@ -522,3 +522,35 @@ describe("a send whose id comes again while the chat is still taking it", () => 
     assert.equal(answers(theirs).length, answers(theirs)[0]!.type === "send_ack" ? 2 : 1);
   });
 });
+
+describe("the chat's answers to a send, as the server reads them across its link", () => {
+  test("every frame ChatSession answers a send with is read as that send's answer (server/chat-handle-remote.ts answerOf)", async () => {
+    // The handle keeps a pane's send until it reads the chat's answer in the frames the chat writes (send, or sendRaw
+    // as is): one it can't read would stay kept and come back, long after, as "may have arrived".
+    const { answerOf } = await import("./chat-handle-remote");
+    const path = session();
+    const chat = await acquireChat(path, true);
+    const jsons: string[] = [];
+    const pane = { send: (m: ChatServerMessage) => void jsons.push(JSON.stringify(m)), sendRaw: (j: string) => void jsons.push(j) };
+    chat.attach(pane);
+    const answered = (id: string) => jsons.filter((j) => JSON.stringify(answerOf(j)) === JSON.stringify({ id }));
+    const answerFrames = () => jsons.filter((j) => /"type":"(send_ack|queue_item_gone)"/.test(j) || (/"type":"error"/.test(j) && /"clientId"/.test(j)));
+    // An acknowledgement, and a refusal naming its send (a foreign writer refuses the prompt).
+    chat.handle(pane, { type: "prompt", text: "hi", clientId: "ans-ack" });
+    await until(() => answered("ans-ack").length > 0);
+    chat.foreignWrite = "another process appended to it";
+    chat.handle(pane, { type: "prompt", text: "refused", clientId: "ans-err" });
+    await until(() => answered("ans-err").length > 0);
+    // A departure from the queue (a failed hand-off), and its refusal.
+    chat.queue.enqueue({ kind: "steer", text: "queued", origin: "client", id: "ans-q" });
+    await until(() => jsons.some((j) => j.includes('"queue_item_gone"')));
+    // Every frame that answers a send is read as answering it.
+    const unread = answerFrames().filter((j) => answerOf(j) === null);
+    assert.deepEqual(unread, [], "an answer the server can't read");
+    // A disposed chat: the refusal naming the send, then its goodbye, which answers every send the pane holds.
+    await chat.dispose();
+    jsons.length = 0;
+    chat.handle(pane, { type: "prompt", text: "too late", clientId: "ans-gone" });
+    assert.deepEqual(jsons.map((j) => answerOf(j)), [{ id: "ans-gone" }, { all: true }]);
+  });
+});

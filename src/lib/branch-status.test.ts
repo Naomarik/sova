@@ -7,8 +7,8 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { branchQueueOf, type WorktreeMergeProject, type WorktreeQueueInfo } from "../../shared/merge-queue";
 import type { SessionBranchRow, SessionReadiness, SessionWorktreeInfo, WorktreeReadiness } from "../../shared/protocol";
-import { branchLine, rowBranchStatus, STATUS_MARK } from "./branch-status";
-import { controlWords, queueRow, type RowKey } from "./merge-queue";
+import { branchLine, branchMarkWords, rowBranchMarks, rowBranchStatus, STATUS_MARK } from "./branch-status";
+import { controlWords, HEADLINE_KEYS, queueRow, type RowKey } from "./merge-queue";
 
 const SHA = "a".repeat(40);
 const FIX = "b".repeat(40);
@@ -257,11 +257,50 @@ test("a row with no branches shows nothing", () => {
   assert.equal(rowBranchStatus({ readiness: { trees: [{ path: "/w/a", branch: "a", state: "ready" }], since: 1 } }), null);
 });
 
-test("every mark is still: the row's one moving thing is its Busy dot", () => {
-  const css = readFileSync(new URL("../app.css", import.meta.url), "utf8");
-  const rules = [...css.matchAll(/([^{}]*session-branch-status[^{}]*)\{([^}]*)\}/g)];
-  assert.ok(rules.length >= 6, "the status rules are found");
-  for (const [, sel, body] of rules) assert.doesNotMatch(body!, /animation|transition/, sel!.trim());
+test("every branch mark is still and muted: told apart by shape, never by hue, never moving", () => {
+  const css = readFileSync(new URL("../design/base.css", import.meta.url), "utf8") + readFileSync(new URL("../app.css", import.meta.url), "utf8");
+  const rules = [...css.matchAll(/([^{}]*session-(?:branch-mark|worktrees)[^{}]*)\{([^}]*)\}/g)];
+  assert.ok(rules.length >= 3, "the mark rules are found");
+  for (const [, sel, body] of rules) {
+    assert.doesNotMatch(body!, /animation|transition/, sel!.trim());
+    assert.doesNotMatch(body!, /--status-|--color-accent/, `${sel!.trim()}: no tone`);
+  }
+  assert.doesNotMatch(css, /session-branch-status/, "the old toned headline mark is gone");
+});
+
+test("the row's marks: one per state that holds, each counted over the headline's own keys, in its order", () => {
+  for (const c of TABLE) {
+    const list = listRow(c.branches);
+    const marks = rowBranchMarks(list)!;
+    const head = rowBranchStatus(list)!;
+    assert.equal(marks.worktrees, c.keys.length, `${c.name}: the worktree count`);
+    // Each state's count is its keys' count, the very table the chat's headline counts over.
+    const want = (Object.keys(HEADLINE_KEYS) as (keyof typeof HEADLINE_KEYS)[])
+      .map((kind) => ({ kind, n: c.keys.filter((k) => HEADLINE_KEYS[kind].includes(k)).length }))
+      .filter((m) => m.n > 0);
+    assert.deepEqual(marks.marks.map((m) => ({ kind: m.kind, n: m.n })), want, `${c.name}: the marks`);
+    // The chat's headline is the first mark, never another one; with none of the states, the count alone.
+    if (head.kind === "worktrees") assert.deepEqual(marks.marks, [], `${c.name}: the count alone`);
+    else {
+      assert.equal(marks.marks[0]!.kind, head.kind, `${c.name}: the headline's fact comes first`);
+      if (head.kind !== "checking") assert.equal(marks.marks[0]!.n, head.n, `${c.name}: and the chat's number`);
+    }
+    for (const m of marks.marks) {
+      assert.equal(m.icon, STATUS_MARK[m.kind].icon);
+      assert.equal(m.words, branchMarkWords(m.kind, m.n));
+    }
+    assert.deepEqual(marks.lines, head.lines.slice(1), `${c.name}: the title's lines are the status's, past its headline`);
+  }
+  assert.equal(rowBranchMarks({}), null);
+  assert.equal(rowBranchMarks({ branches: [] }), null);
+});
+
+test("a mark's words say how many branches and what they are", () => {
+  assert.equal(branchMarkWords("you", 2), "2 branches need you");
+  assert.equal(branchMarkWords("you", 1), "1 branch needs you");
+  assert.equal(branchMarkWords("fix", 1), "1 branch needs a fix");
+  assert.equal(branchMarkWords("thread", 1), "1 branch waiting for the merge thread");
+  assert.equal(branchMarkWords("queued", 3), "3 branches queued");
 });
 
 test("a branch's line says the chip's word once, whether or not its reason opens with it", () => {

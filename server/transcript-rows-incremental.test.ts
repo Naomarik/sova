@@ -503,6 +503,42 @@ describe("a rebuild leaves the rows a reader holds alone", () => {
     assert.equal(await kept(path), await fresh(path), "and the swapped set answers a build from nothing's");
   });
 
+  test("a light view held at a slice while the file grows keeps no short list as the whole one", async () => {
+    for (const [held, above] of [["kept", 0], ["paged", 1]] as const) {
+      for (const wire of [1, 2] as const) {
+        const where = `wire ${wire} (${held})`;
+        const { path, lines } = session(`grow-midway-${held}-${wire}`);
+        clearRowsCache();
+        pageAboveForTests(above);
+        // The row set exists and the OTHER wire's list is encoded, so this wire's list is what the answer below
+        // encodes — in slices, which is where the append lands.
+        await transcriptLight(path, context, wire === 1 ? 2 : 1);
+        let once = true;
+        sliceMsForTests(0, async () => {
+          if (!once) return;
+          once = false;
+          lines.push(entry("late", leafOf(lines), "appended mid-encode"));
+          write(path, lines);
+          await rowsOf(path); // grow() writes into the very rows this encode is walking, and clears the kept lists
+        });
+        try {
+          const prefix = JSON.parse(await transcriptLight(path, context, wire)) as LightTranscript;
+          const whole = JSON.parse(await transcriptLight(path, context, wire)) as LightTranscript;
+          assert.equal(whole.whole, true, `${where}: the next answer is the whole branch`);
+          assert.equal(whole.items.at(-1)?.id, "late", `${where}: and it has the appended row`);
+          assert.deepEqual(prefix.items, whole.items.slice(0, prefix.items.length), `${where}: the answer in flight was the rows its encode started with`);
+          clearRowsCache();
+          pageAboveForTests(above);
+          const want = JSON.parse(await transcriptLight(path, context, wire)) as LightTranscript;
+          assert.deepEqual(lightBody(JSON.stringify(whole)), lightBody(JSON.stringify(want)), `${where}: the kept list is a build from nothing's`);
+        } finally {
+          sliceMsForTests();
+        }
+      }
+    }
+    pageAboveForTests(0);
+  });
+
   test("a light view that started before the rebuild finishes over its own rows", async () => {
     const { path, lines } = session("swap-light");
     const primed = await rowsOf(path);

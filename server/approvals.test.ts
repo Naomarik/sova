@@ -10,6 +10,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSy
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join, relative } from "node:path";
 import { after, beforeEach, describe, test } from "node:test";
+import type { FolderScan } from "./approvals";
 
 // The runner gives this file a throwaway home of its own (Bun reads HOME only at its start): the folders go inside it.
 const home = realpathSync(homedir());
@@ -597,14 +598,14 @@ describe("a folder's lists", () => {
       const r = relative(dir, p);
       return !!r && !r.startsWith("..") && !isAbsolute(r);
     };
-    const card = (s: A.FolderScan) =>
+    const card = (s: FolderScan) =>
       s.items
         .filter((i) => !i.key.startsWith("/") && below(chat, join(wt, i.key)) && existsSync(join(wt, i.key)))
         .map((i) => `${i.kind}\0${i.key}\0${i.group}\0${i.name}`)
         .sort();
     assert.deepEqual(card(scoped), card(full), "the chat's own rows, key for key");
     // Both worktrees hold the shared skill: the full list names the other worktree's copy, the card's own scan its own.
-    const shared = (s: A.FolderScan) => s.items.find((i) => i.key === "sub/.agents/skills/shared/SKILL.md");
+    const shared = (s: FolderScan) => s.items.find((i) => i.key === "sub/.agents/skills/shared/SKILL.md");
     assert.equal(shared(full)?.path, join(other, "sub", ".agents", "skills", "shared", "SKILL.md"));
     assert.equal(shared(scoped)?.path, join(wt, "sub", ".agents", "skills", "shared", "SKILL.md"));
     assert.equal(shared(scoped)?.description, "This branch's.");

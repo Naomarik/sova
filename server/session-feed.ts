@@ -156,6 +156,33 @@ export function listChanged(prev: ReadonlyMap<string, string>, next: ReadonlyMap
   return false;
 }
 
+/** A list read's answer: its body and the version whose diff finished before it. */
+export interface Snapshot<T> {
+  body: T;
+  epoch: string;
+  version: number;
+}
+
+/** What a snapshot read is asked with. */
+export interface SnapshotOptions {
+  /** The connection this read answers. One already given up (aborted) when its turn comes is dropped, never read for. */
+  signal?: AbortSignal;
+  /** Which list a read wants (§app.session-list/list-reads): asks waiting at a turn's start that name the same key
+      share that turn's one read; asks of different keys never do (a repeat read is never answered by a rebuild of
+      every row). None: the same as every other keyless ask. */
+  key?: string;
+}
+
+/** A read waiting for the feed's next chain turn, which answers it from the turn's one read for its key. */
+interface PendingRead {
+  key: string;
+  read: () => Promise<unknown>;
+  signal?: AbortSignal;
+  answer(body: unknown, version: { epoch: string; version: number }): void;
+  drop(): void;
+  fail(err: unknown): void;
+}
+
 /** A rows socket's label filter (server/session-labels.ts LabelPairs): equal filters, equal `key`. */
 export interface FeedLabelFilter {
   key: string;
@@ -247,6 +274,9 @@ export class SessionFeed {
   /** `stamps.now()` at the last signal: a list stamped no higher started before that signal. */
   private signal = 0;
   private last: { heard: number; at: number; generation: number; list: SessionSummary[] } | null = null;
+  /** Reads waiting for the chain's next turn, and whether one is scheduled (snapshot). */
+  private reads: PendingRead[] = [];
+  private readsScheduled = false;
   /** The base is the saved copy's list, not yet checked: joins and saved reads answer from it, and no comparison
       runs but the one shared check (`checking`). */
   private seeded: SessionSummary[] | null = null;
@@ -369,22 +399,68 @@ export class SessionFeed {
     for (const send of this.clients) send(msg);
   }
 
-  /** A list read for GET /api/sessions with the version it is at: run in turn with the re-diffs, so
-      no re-diff is halfway while the version is read. The list read starts after that version's
-      diff, so every later `rows` frame is at least as fresh as what it returns. */
-  snapshot<T>(read: () => Promise<T>): Promise<{ body: T; epoch: string; version: number }> {
+  /**
+   * A list read for GET /api/sessions with the version it is at: run in turn with the re-diffs, so
+   * no re-diff is halfway while the version is read. The list read starts after that version's
+   * diff, so every later `rows` frame is at least as fresh as what it returns.
+   *
+   * Every read waiting when a turn starts is answered by ONE read of that turn, whatever asked
+   * (§app.session-list/list-builds): a window's first read, a return to the page, another tab and a
+   * page's resend arriving behind a slow one cost one build, never one build each. The read is the
+   * latest ask's, whose basis (its arrival) is the freshest, so the one answer started after every
+   * ask waiting for it arrived. An ask that arrives while that read runs is the next turn's.
+   *
+   * A request the page has given up on (`signal` aborted) is dropped at its turn, never read for:
+   * the page sent again instead (§app.session-list/list-reads, LIST_STALL_MS). Its promise resolves
+   * null; every other ask of its turn still gets the turn's answer.
+   */
+  snapshot<T>(read: () => Promise<T>): Promise<Snapshot<T>>;
+  snapshot<T>(read: () => Promise<T>, opts: SnapshotOptions): Promise<Snapshot<T> | null>;
+  snapshot<T>(read: () => Promise<T>, opts: SnapshotOptions = {}): Promise<Snapshot<T> | null> {
     // A read that didn't ask for saved rows waits for the check of a seeded base, and is at its version or later.
-    if (this.seeded && this.checking) return this.checking.then(() => this.snapshot(read));
-    return new Promise((resolve, reject) => {
-      this.run(async () => {
-        const { epoch, version } = this.listVersion;
-        try {
-          resolve({ body: await read(), epoch, version });
-        } catch (err) {
-          reject(err);
-        }
+    if (this.seeded && this.checking) return this.checking.then(() => this.snapshot(read, opts));
+    return new Promise<Snapshot<T> | null>((resolve, reject) => {
+      this.reads.push({
+        key: opts.key ?? "",
+        read,
+        signal: opts.signal,
+        answer: (body, version) => resolve({ body: body as T, ...version }),
+        drop: () => resolve(null),
+        fail: reject,
       });
+      if (this.readsScheduled) return;
+      this.readsScheduled = true;
+      this.run(() => this.readsTurn());
     });
+  }
+
+  /** One chain turn's reads, by key: the asks waiting when it started, one read each, and the version read before
+      them. Asks that arrive while these read are the next turn's, never part of a read that began before they did. */
+  private async readsTurn(): Promise<void> {
+    const reads = this.reads;
+    this.reads = [];
+    this.readsScheduled = false;
+    const version = this.listVersion;
+    const groups = new Map<string, PendingRead[]>();
+    for (const r of reads) {
+      const group = groups.get(r.key);
+      if (group) group.push(r);
+      else groups.set(r.key, [r]);
+    }
+    for (const group of groups.values()) {
+      const live: PendingRead[] = [];
+      for (const r of group) {
+        if (r.signal?.aborted) r.drop();
+        else live.push(r);
+      }
+      if (!live.length) continue;
+      try {
+        const body = await live[live.length - 1].read();
+        for (const r of live) r.answer(body, version);
+      } catch (err) {
+        for (const r of live) r.fail(err);
+      }
+    }
   }
 
   /**

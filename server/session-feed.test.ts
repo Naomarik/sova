@@ -79,6 +79,71 @@ describe("SessionFeed", () => {
   });
 });
 
+/** A promise the test settles by hand: a turn that stays busy until we let it. */
+function held() {
+  let resolve!: () => void;
+  const promise = new Promise<void>((r) => (resolve = r));
+  return { promise, resolve };
+}
+/** Enough turns for the chain to start the next one (no clock is measured). */
+const settle = () => new Promise((r) => setTimeout(r, 20));
+
+describe("snapshot: reads waiting together are one read (GET /api/sessions behind a slow turn)", () => {
+  test("N reads waiting when a turn starts share one read and one version; a request already given up is never read for", async () => {
+    const gate = held();
+    const reads: string[] = [];
+    const feed = new SessionFeed({ list: async () => (await gate.promise, [row("a")]), intervalMs: 60_000, debounceMs: 0, minGapMs: 0 });
+    const off = feed.add(() => {});
+    await settle();
+    // A window's first reads and a page's resend, all behind the join's held diff; the last one the page has
+    // aborted (no byte for 20 s) but the server has not reached yet.
+    const gone = new AbortController();
+    const asks = ["one", "two", "dropped"].map((name) => {
+      const ask = (): Promise<string> => (reads.push(name), Promise.resolve(name));
+      return name === "dropped" ? feed.snapshot(ask, { key: "fresh", signal: gone.signal }) : feed.snapshot(ask, { key: "fresh" });
+    });
+    gone.abort();
+    asks.push(feed.snapshot((): Promise<string> => (reads.push("three"), Promise.resolve("three")), { key: "fresh" }));
+    gate.resolve();
+    const [one, two, dropped, three] = await Promise.all(asks);
+    assert.deepEqual(reads, ["three"], "one read: the latest ask's, whose build started after every ask waiting arrived");
+    assert.equal(one!.body, three!.body);
+    assert.equal(two!.body, three!.body);
+    assert.deepEqual([one!.epoch, one!.version], [three!.epoch, three!.version]);
+    assert.equal(dropped, null, "the ask the page gave up on is answered with nothing");
+    assert.deepEqual([two!.epoch, two!.version], [one!.epoch, one!.version]);
+    off();
+    feed.stop();
+  });
+
+  test("an ask arriving while the turn's read runs is the next turn's: never a body from a read that began before it", async () => {
+    const gate = held();
+    const reads: string[] = [];
+    const feed = new SessionFeed({ list: async () => [row("a")], intervalMs: 60_000, debounceMs: 0, minGapMs: 0 });
+    const read = (name: string) => async (): Promise<string> => (reads.push(name), await gate.promise, name);
+    const first = feed.snapshot(read("first"));
+    await settle();
+    assert.deepEqual(reads, ["first"], "the first turn's read is running and has not answered");
+    const late = feed.snapshot(read("late"));
+    gate.resolve();
+    assert.deepEqual([(await first).body, (await late).body], ["first", "late"]);
+    assert.deepEqual(reads, ["first", "late"]);
+    feed.stop();
+  });
+
+  test("a first read and a repeat read waiting together never share one read: a repeat read is no rebuild of every row", async () => {
+    const reads: string[] = [];
+    const feed = new SessionFeed({ list: async () => [row("a")], intervalMs: 60_000, debounceMs: 0, minGapMs: 0 });
+    const ask = (name: string) => async (): Promise<string> => (reads.push(name), name);
+    const fresh = feed.snapshot(ask("fresh"), { key: "fresh" });
+    const again = feed.snapshot(ask("again"), { key: "again" });
+    const [f, a] = await Promise.all([fresh, again]);
+    assert.deepEqual(reads.sort(), ["again", "fresh"], "each kind reads for itself");
+    assert.deepEqual([f!.body, a!.body], ["fresh", "again"]);
+    feed.stop();
+  });
+});
+
 describe("D3: list_changed, for what the marks can't carry", () => {
   test("rowSignature/listChanged: a new or removed path, a live, running or activity change; not a marks-only change", () => {
     const base = [row("a"), row("b")];

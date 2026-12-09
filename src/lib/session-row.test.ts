@@ -80,6 +80,15 @@ const ROWS: Record<string, SessionSummary> = {
     branches: [branch("feat/a"), branch("feat/c")],
   }),
   "merged, no follow-up": session({ readiness: { trees: [tree("feat/a", "merged", true)], badge: "merged", since: 0 }, branches: [branch("feat/a", { status: "merged" })] }),
+  // Every branch landed, each its own way (through the queue, merged as git finds it, landed and its folder removed):
+  // the double check alone, no ⑂.
+  "all landed": session({
+    branches: [branch("feat/a", { queue: { state: "landed", commit: SHA } }), branch("feat/b", { mergedInto: { target: "main", sha: SHA } }), branch("feat/c", { exists: false, queue: { state: "landed", commit: SHA } })],
+  }),
+  // Mixed: ⑂ counts only what hasn't landed, the double check the rest.
+  "landed beside open work": session({
+    branches: [branch("feat/a", { queue: { state: "needs-fix", commit: SHA } }), branch("feat/b"), branch("feat/c", { status: "merged" }), branch("feat/d", { queue: { state: "landed", commit: SHA } })],
+  }),
   "archived, sent back": session({ archived: true, branches: [branch("feat/old", { queue: { state: "needs-fix", commit: SHA } })] }),
   remote: session({ id: "s-r", path: "/peer/sessions/r.jsonl", readiness: { trees: [tree("feat/r", "merged", true)], badge: "restart", since: 0 }, branches: [branch("feat/r", { status: "merged" })] }),
   "failed turn": session({ ...GIST, turnError: { message: "overloaded" }, unread: true }),
@@ -175,25 +184,30 @@ test("at most 3 lines: the summary on line 2, line 3 only with something on it; 
   }
 });
 
-test("line 3: worktrees, a mark per branch state in its tone (its count past one worktree), the badge, then chips", () => {
+test("line 3: worktrees not landed, a mark per branch state in its tone (its count past one worktree), landed last, the badge, then chips", () => {
   const snap = snapshot();
   const worktrees = (name: string) => {
     const html = snap[name]!;
-    const count = /<span class="session-worktrees" title="([^"]*)"><span class="session-worktrees-count" aria-hidden="true"><span class="icon icon-sm" style="--icon:url\(\/icons\/branch\.svg\)" aria-hidden="true"><\/span><span class="text-num">(\d+)<\/span><\/span>/.exec(html);
+    const count = /<span class="session-worktrees" title="([^"]*)">(?:<span class="session-worktrees-count" aria-hidden="true"><span class="icon icon-sm" style="--icon:url\(\/icons\/branch\.svg\)" aria-hidden="true"><\/span><span class="text-num">(\d+)<\/span><\/span>)?/.exec(html);
     const marks = [...html.matchAll(/<span class="session-branch-mark session-branch-mark-([a-z]+)" title="([^"]*)" aria-hidden="true"><span class="icon icon-sm" style="--icon:url\(\/icons\/([a-z-]+)\.svg\)" aria-hidden="true"><\/span>(?:<span class="text-num">(\d+)<\/span>)?<\/span>/g)].map((m) => [m[1], m[3], m[4] ?? null, m[2]]);
     const name_ = /<span class="visually-hidden">([^<]*)<\/span><\/span>/.exec(html.slice(html.indexOf("session-worktrees")))?.[1];
     return { n: count?.[2], title: count?.[1], marks, said: name_ };
   };
   assert.doesNotMatch(snap.plain!, /session-worktrees/, "no branches: nothing");
-  const expect: Record<string, [n: string, marks: (string | null)[][], said: string]> = {
+  const expect: Record<string, [n: string | undefined, marks: (string | null)[][], said: string]> = {
     "ready, beside one in progress": ["2", [["ready", "check-circle", "1", "1 branch ready"]], "2 worktrees: 1 branch ready. "],
     "needs a fix": ["1", [["fix", "alert-triangle", null, "1 branch needs a fix"]], "1 worktree: 1 branch needs a fix. "],
     "needs you": ["2", [["you", "alert-circle", "1", "1 branch needs you"], ["fix", "alert-triangle", "1", "1 branch needs a fix"]], "2 worktrees: 1 branch needs you, 1 branch needs a fix. "],
     checking: ["1", [["checking", "progress", null, "1 branch checking"]], "1 worktree: 1 branch checking. "],
     queued: ["2", [["queued", "clock", "2", "2 branches queued"]], "2 worktrees: 2 branches queued. "],
     "inherited, no reading": ["1", [], "1 worktree. "],
-    "restart pending": ["1", [], "1 worktree. "],
-    "merged, open work named": ["2", [], "2 worktrees. "],
+    // Landed (Landed, Merged, Landed · cleaned up): the double check, never counted under ⑂.
+    "restart pending": [undefined, [["landed", "check-double", null, "1 branch landed"]], "1 branch landed. "],
+    "merged, no follow-up": [undefined, [["landed", "check-double", null, "1 branch landed"]], "1 branch landed. "],
+    // A stale branch (merged, changes on top) is not landed: it keeps its ⑂.
+    "merged, open work named": ["1", [["landed", "check-double", "1", "1 branch landed"]], "1 worktree. 1 branch landed. "],
+    "all landed": [undefined, [["landed", "check-double", "3", "3 branches landed"]], "3 branches landed. "],
+    "landed beside open work": ["2", [["fix", "alert-triangle", "1", "1 branch needs a fix"], ["landed", "check-double", "2", "2 branches landed"]], "2 worktrees: 1 branch needs a fix. 2 branches landed. "],
     "archived, sent back": ["1", [["fix", "alert-triangle", null, "1 branch needs a fix"]], "1 worktree: 1 branch needs a fix. "],
   };
   for (const [name, [n, marks, said]] of Object.entries(expect)) {
@@ -203,6 +217,7 @@ test("line 3: worktrees, a mark per branch state in its tone (its count past one
     assert.equal(w.said, said, `${name}: the row's name says them`);
   }
   assert.match(worktrees("needs a fix").title!, /^feat\/login: Needs a fix · Unit tests failed on the merge$/, "the count's title: each branch in the Worktrees window's words");
+  assert.match(worktrees("all landed").title!, /^feat\/a: Landed\nfeat\/b: Merged\nfeat\/c: Landed · cleaned up$/, "the title still names every branch");
   assert.match(worktrees("restart pending").title!, /\nA merge changed the server since it started: restart it to run the new code\.$/, "then what follows a merge");
   // The facts' order: worktrees, then the badge.
   assert.match(snap["restart pending"]!, /<\/span><\/span> · <span class="session-readiness" title="[^"]*">restart pending<\/span><\/p>/);

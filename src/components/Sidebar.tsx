@@ -293,8 +293,14 @@ const sep = (after: boolean) => (after ? " · " : "");
 /** "3 open questions": the sigil's number, in the row's name. */
 const questionsWords = (n: number) => `${n} open ${n === 1 ? "question" : "questions"}`;
 
-/** "2 worktrees: 1 branch needs a fix, 1 branch queued", in the row's name. */
-const worktreeWords = (b: RowBranchMarks) => (b.marks.length ? `${b.words}: ${b.marks.map((m) => m.words).join(", ")}. ` : `${b.words}. `);
+/** "3 worktrees: 1 branch needs a fix, 1 branch queued. 8 branches landed. ", in the row's name: the open worktrees
+    and their marks, then the landed ones as a sentence of their own (they aren't among the open count). */
+const worktreeWords = (b: RowBranchMarks) => {
+  const open = b.marks.filter((m) => m.kind !== "landed");
+  const landed = b.marks.find((m) => m.kind === "landed");
+  const head = b.open > 0 ? (open.length ? `${b.words}: ${open.map((m) => m.words).join(", ")}. ` : `${b.words}. `) : "";
+  return `${head}${landed ? `${landed.words}. ` : ""}`;
+};
 
 /**
  * One session row (design G), one link and one keyboard stop: line 1 a lead mark and the title, line 2 the summary,
@@ -680,16 +686,19 @@ export function SessionRow(props: {
                 </span>
               </Show>
               <p class="list-meta">
-                {/* The worktrees this session's chat tracks: the count, then a mark per branch state with how many
-                    are in it (a count only past one worktree), muted, told apart by shape; each mark's words are its
-                    title, and all of them ride the row's name. */}
+                {/* The worktrees this session's chat tracks: the count of those that haven't landed (none when all
+                    have), then a mark per branch state with how many are in it (a count only past one worktree), each
+                    in its state's tone and told apart by shape, the landed double check last; each mark's words are
+                    its title, and all of them ride the row's name. */}
                 <Show when={branches()}>
                   {(b) => (
                     <span class="session-worktrees" title={tip(b().lines.join("\n"))}>
-                      <span class="session-worktrees-count" aria-hidden="true">
-                        <Icon name="branch" small />
-                        <span class="text-num">{b().worktrees}</span>
-                      </span>
+                      <Show when={b().open > 0}>
+                        <span class="session-worktrees-count" aria-hidden="true">
+                          <Icon name="branch" small />
+                          <span class="text-num">{b().open}</span>
+                        </span>
+                      </Show>
                       <For each={b().marks}>
                         {(m) => (
                           <span class={`session-branch-mark session-branch-mark-${m.kind}`} title={tip(m.words)} aria-hidden="true">

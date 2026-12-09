@@ -7043,11 +7043,13 @@ a.subagent-row { text-decoration: none; }
    own muted voice: it says where the work stands, the line-1 mark is what calls. It never wraps or
    splits; the model's name gives way first. */
 .session-row .list-meta .session-readiness { white-space: nowrap; }
-/* The worktrees this session's chat tracks (design G), first on line 3: the branch glyph and the count, then a
-   mark per branch state, each its own shape (lib/branch-status STATUS_MARK) with how many branches are in it
-   once there is more than one worktree. The count stays in the meta's muted ink; each mark and its number take
-   its state's tone (STATUS_MARK's tone: ready and done success, needs you warn, needs a fix error, waiting for
-   the merge thread and queued info, checking the accent), on plain, hovered and open rows alike. The shape still
+/* The worktrees this session's chat tracks (design G), first on line 3: the branch glyph and the count of those
+   that haven't landed (absent when all have), then a mark per branch state, each its own shape (lib/branch-status
+   STATUS_MARK) with how many branches are in it once there is more than one worktree, the landed double check
+   last. The count stays in the meta's muted ink; each mark and its number take its state's tone (STATUS_MARK's
+   tone: ready, done and landed success, needs you warn, needs a fix error, waiting for the merge thread and
+   queued info, checking the accent), on plain, hovered and open rows alike. A mark that opens the line (no
+   count before it) takes no left margin. The shape still
    tells the states apart, so the tone is never the only sign, and nothing moves. The 12px glyphs drop 2px below
    the baseline to centre on the micro text. Each mark's words are its title. Scoped to the row's own mark: the
    hover card's items carry the bare kind class and keep their words in the card's ink. */
@@ -7062,6 +7064,8 @@ a.subagent-row { text-decoration: none; }
 .session-branch-mark.session-branch-mark-done { color: var(--status-success); }
 .session-branch-mark.session-branch-mark-checking { color: var(--color-accent); }
 .session-branch-mark.session-branch-mark-queued { color: var(--status-info); }
+.session-branch-mark.session-branch-mark-landed { color: var(--status-success); }
+.session-worktrees > .session-branch-mark:first-child { margin-left: 0; }
 /* The profile the chat started on, right after the worktrees, only when it isn't the default: its name in the
    line's own muted ink (never the accent), cut at about 16 characters so a long name can't push the rest off
    the line. The whole name is its title. */

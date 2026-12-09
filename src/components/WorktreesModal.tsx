@@ -1,7 +1,7 @@
 import { createEffect, createSignal, For, Match, on, onCleanup, onMount, Show, Switch, type JSX } from "solid-js";
 import { Portal } from "solid-js/web";
 import type { SessionWorktreeInfo } from "../../shared/protocol";
-import { landConfirmWords, modalHead, queueRow, rowButtons, rowsSummary, shownCommit, unclearLine, type MergeProjectInfo, type QueueRow, type WorktreeQueueInfo } from "../lib/merge-queue";
+import { controlWords, landConfirmWords, modalHead, queueRow, rowButtons, rowsSummary, shownCommit, unclearLine, type MergeProjectInfo, type QueueRow, type WorktreeQueueInfo } from "../lib/merge-queue";
 import type { MarkLines } from "../lib/ready-mark";
 import { answerEntry, cancelEntry, land, refusal, type LandOptions } from "../lib/merge-queue-client";
 import { answerDone, landDone } from "../lib/merge-answers";
@@ -603,6 +603,11 @@ export function WorktreeQueueList(props: { rows: QueueWorktree[]; onChanged?(): 
 /** The composer control's modal: this chat's worktrees, each with its one action, and View Merge Queue. */
 export function WorktreesModal(props: { title: string; rows: QueueWorktree[]; onClose(): void; onChanged?(): void; review?: { sessionPath: string; cwd?: string } }) {
   const summary = () => rowsSummary(props.rows.map((w) => queueRow(w)));
+  /** "11 landed" when every branch has landed (the control's own words), else null: the heading says that, with the double check. */
+  const allLanded = () => {
+    const c = controlWords(props.rows.map((w) => queueRow(w)));
+    return c?.landed ? c.text : null;
+  };
   /** The queue's intro and paused line: only where some row's repo is one the queue serves. */
   const head = () => modalHead(props.rows);
   const links = () => queueLinksOf(props.rows);
@@ -630,7 +635,15 @@ export function WorktreesModal(props: { title: string; rows: QueueWorktree[]; on
               Worktrees
             </h2>
             <p class="text-caption text-muted">
-              {props.title} · {summary()}
+              {props.title} ·{" "}
+              <Show when={allLanded()} fallback={summary()}>
+                {(t) => (
+                  <>
+                    <Icon name="check-double" small class="wt-landed-mark" />
+                    {t()}
+                  </>
+                )}
+              </Show>
             </p>
           </div>
           <button type="button" class="button button-ghost button-icon" aria-label="Close" onClick={() => props.onClose()}>

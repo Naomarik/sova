@@ -784,27 +784,39 @@ export class DetachedDriver implements Driver {
     this.recs.set(unit, { stamp, rec });
     return rec;
   }
+  /** The table for one decision: where reading it runs a program (`ps`, off Linux), one look taken without blocking
+      the server, scoped to `pids` when given; /proc is read as it is. */
+  private async view(pids?: number[]): Promise<ProcTable> {
+    return this.table.look ? this.table.look(pids) : this.table;
+  }
   /** The recorded process is alive, is the one recorded (not a reuse of its pid), and still leads its unit. */
-  private live(r: ProcRecord | null): boolean {
+  private live(r: ProcRecord | null, t: ProcTable = this.table): boolean {
     if (!r) return false;
-    const e = this.table.get(r.pid);
+    const e = t.get(r.pid);
     if (!e || e.zombie) return false;
-    if ((r.clock ?? "procfs") === this.table.kind && this.table.startOf(r.pid) !== r.start) return false;
-    return this.table.sessions ? e.sid === r.pid : e.pgid === r.pid;
+    if ((r.clock ?? "procfs") === t.kind && t.startOf(r.pid) !== r.start) return false;
+    return t.sessions ? e.sid === r.pid : e.pgid === r.pid;
+  }
+  private async liveNow(r: ProcRecord | null): Promise<boolean> {
+    return !!r && this.live(r, await this.view([r.pid]));
   }
   /** The recorded leader's pid is held by a later process (another start, or not leading a unit of
       its own for a record from another table): nothing of the unit is left there to signal. A leader
       that is gone isn't reused: a pid is never given out while its session or group still lives, so
       what is left of the unit is its own. */
-  private reused(r: Pick<ProcRecord, "pid" | "start" | "clock">): boolean {
-    const e = this.table.get(r.pid);
+  private reused(r: Pick<ProcRecord, "pid" | "start" | "clock">, t: ProcTable = this.table): boolean {
+    const e = t.get(r.pid);
     if (!e || e.zombie) return false;
-    if ((r.clock ?? "procfs") === this.table.kind && r.start) return this.table.startOf(r.pid) !== r.start;
-    return !(this.table.sessions ? e.sid === r.pid : e.pgid === r.pid);
+    if ((r.clock ?? "procfs") === t.kind && r.start) return t.startOf(r.pid) !== r.start;
+    return !(t.sessions ? e.sid === r.pid : e.pgid === r.pid);
   }
   /** The unit's live processes; none when its pid is now someone else's. */
-  private members(r: Pick<ProcRecord, "pid" | "start" | "clock">): number[] {
-    return this.reused(r) ? [] : unitMembers(this.table.list(), r.pid, this.table.sessions);
+  private members(r: Pick<ProcRecord, "pid" | "start" | "clock">, t: ProcTable = this.table): number[] {
+    return this.reused(r, t) ? [] : unitMembers(t.list(), r.pid, t.sessions);
+  }
+  /** The same, from one look at the whole table taken without blocking. */
+  private async membersNow(r: Pick<ProcRecord, "pid" | "start" | "clock">): Promise<number[]> {
+    return this.members(r, await this.view());
   }
   async available() {
     if (process.platform === "win32") return { ok: false, detail: "detached sessions need a Unix host" };
@@ -832,7 +844,7 @@ export class DetachedDriver implements Driver {
         closeSync(fd);
         fail(new DriverError(`cannot start ${spec.argv[0]}: ${err.message}`));
       });
-      child.once("spawn", () => {
+      child.once("spawn", async () => {
         closeSync(fd);
         const pid = child.pid!;
         // Lowered before it starts anything of its own (what it forks inherits the niceness). Under the QoS clamp the
@@ -844,7 +856,6 @@ export class DetachedDriver implements Driver {
             // not permitted: it runs at the caller's priority
           }
         }
-        const rec: ProcRecord = { pid, start: this.table.startOf(pid) ?? "", clock: this.table.kind, argv: spec.argv, cwd: spec.cwd, env: spec.env, at: new Date().toISOString(), t: this.now() };
         this.exits.delete(spec.unit);
         this.signals.delete(spec.unit);
         child.once("exit", (code, sig) => {
@@ -852,7 +863,8 @@ export class DetachedDriver implements Driver {
           if (sig) this.signals.set(spec.unit, sig);
         });
         child.unref();
-        ok(rec);
+        const t = await this.view([pid]).catch(() => this.table);
+        ok({ pid, start: t.startOf(pid) ?? "", clock: t.kind, argv: spec.argv, cwd: spec.cwd, env: spec.env, at: new Date().toISOString(), t: this.now() });
       });
     });
   }
@@ -864,7 +876,7 @@ export class DetachedDriver implements Driver {
   }
   async start(spec: UnitSpec) {
     const old = this.rec(spec.unit);
-    if (old && this.live(old)) return;
+    if (await this.liveNow(old)) return;
     // A start by someone (up, apply) is a fresh count: its new record has no failures and no gave-up mark.
     await this.spawnRecorded(spec);
     this.watchUnits();
@@ -891,7 +903,7 @@ export class DetachedDriver implements Driver {
       if (this.stopping.has(unit)) continue;
       const r = this.rec(unit);
       if (r?.gaveUp) continue;
-      if (!r || this.live(r)) {
+      if (!r || (await this.liveNow(r))) {
         this.down.delete(unit);
         continue;
       }
@@ -912,7 +924,7 @@ export class DetachedDriver implements Driver {
       if (rule) {
         // Nothing of it is left running (as systemd stops a failed unit's cgroup), and its record keeps that it
         // gave up: a server restart (the watch, reconcile) leaves it failed too.
-        if (this.members(r).length) await this.killSession(r);
+        if ((await this.membersNow(r)).length) await this.killSession(r);
         const exit = this.exits.get(unit);
         const giveUp: GiveUpView = {
           rule,
@@ -927,7 +939,7 @@ export class DetachedDriver implements Driver {
         continue;
       }
       // What is left of its session goes first, as systemd's restart stops the whole unit.
-      if (this.members(r).length) await this.killSession(r);
+      if ((await this.membersNow(r)).length) await this.killSession(r);
       try {
         await this.spawnRecorded({ unit, argv: r.argv, cwd: r.cwd, env: r.env ?? {} }, failed, fails);
         did.push(`${unit}: started again`);
@@ -944,30 +956,32 @@ export class DetachedDriver implements Driver {
   /** TERM to every process of the unit, then KILL to what is left after the grace (each read checks
       the pid is still the unit's). */
   private async killSession(r: Pick<ProcRecord, "pid" | "start" | "clock">): Promise<void> {
-    const send = (sig: NodeJS.Signals) => {
-      for (const pid of this.members(r))
+    const send = async (sig: NodeJS.Signals): Promise<number[]> => {
+      const pids = await this.membersNow(r);
+      for (const pid of pids)
         try {
           process.kill(pid, sig);
         } catch {
           // gone
         }
+      return pids;
     };
-    send("SIGTERM");
+    const termed = await send("SIGTERM");
     // A process the agents' CPU limit paused acts on SIGTERM only once continued (macOS). Off: the table isn't read.
-    if (macCpu().cores() !== null) macCpu().afterTerm(this.members(r));
+    if (macCpu().cores() !== null) macCpu().afterTerm(termed);
     const until = Date.now() + this.stopGraceMs;
     while (Date.now() < until) {
-      if (!this.members(r).length) return;
+      if (!(await this.membersNow(r)).length) return;
       await sleep(100);
     }
-    send("SIGKILL");
-    for (let i = 0; i < 50 && this.members(r).length; i++) await sleep(100);
+    await send("SIGKILL");
+    for (let i = 0; i < 50 && (await this.membersNow(r)).length; i++) await sleep(100);
   }
   async stop(unit: string) {
     this.stopping.add(unit);
     try {
       const r = this.rec(unit);
-      if (r && this.members(r).length) await this.killSession(r);
+      if (r && (await this.membersNow(r)).length) await this.killSession(r);
       rmSync(this.recFile(unit), { force: true });
       this.down.delete(unit);
     } finally {
@@ -978,7 +992,7 @@ export class DetachedDriver implements Driver {
     const r = this.rec(unit);
     if (!r) return { state: "missing", pid: null };
     // A restart's run under way, until it has stayed up long enough to start a fresh count.
-    if (this.live(r)) return { state: "active", pid: r.pid, ...(r.failed && (r.t === undefined || this.now() - r.t < this.stableMs) ? { failuresInRow: r.failed } : {}) };
+    if (await this.liveNow(r)) return { state: "active", pid: r.pid, ...(r.failed && (r.t === undefined || this.now() - r.t < this.stableMs) ? { failuresInRow: r.failed } : {}) };
     const exit = this.exits.get(unit);
     if (r.gaveUp) {
       // A record from before the give-up's facts were kept: 5 in a row, as the watch then gave up only on that.
@@ -1002,7 +1016,7 @@ export class DetachedDriver implements Driver {
   }
   async signal(unit: string, sig: string) {
     const r = this.rec(unit);
-    if (!r || !this.live(r)) throw new DriverError(`${unit} is not running`);
+    if (!r || !(await this.liveNow(r))) throw new DriverError(`${unit} is not running`);
     process.kill(r.pid, `SIG${sig}` as NodeJS.Signals);
     if (macCpu().cores() !== null && ["TERM", "INT", "HUP", "QUIT"].includes(sig)) macCpu().afterTerm([r.pid]);
   }
@@ -1038,8 +1052,10 @@ export class DetachedDriver implements Driver {
         closeSync(fd);
         return done({ code: null, timedOut: false, ms: Date.now() - t0, launchError: message });
       }
-      // The run's leader, as the unit records are: a later process on its pid is never signalled.
-      const own = child.pid ? { pid: child.pid, start: this.table.startOf(child.pid) ?? "", clock: this.table.kind } : null;
+      // The run's leader, as the unit records are: a later process on its pid is never signalled. Its start time comes
+      // from a look that doesn't block; until it answers, the leader is told by its session or group alone.
+      const own = child.pid ? { pid: child.pid, start: "", clock: this.table.kind } : null;
+      if (own) void this.view([own.pid]).then((t) => (own.start = t.startOf(own.pid) ?? ""), () => {});
       // Agents' work under the agents' CPU limit while it runs (macOS); let go as it ends.
       const held = own && this.opts.cpuLimit && macCpu().cores() !== null ? `once:${this.procsDir()}/${spec.unit}:${own.pid}` : null;
       if (held) macCpu().register({ id: held, kind: "agent", pid: own!.pid, startedAt: Date.now() });
@@ -1055,12 +1071,19 @@ export class DetachedDriver implements Driver {
       };
       if (spec.signal?.aborted) onAbort();
       else spec.signal?.addEventListener("abort", onAbort, { once: true });
-      // The run's memory: the largest resident total of its session's processes, sampled.
+      // The run's memory: the largest resident total of its session's processes, sampled (one sample at a time, read
+      // without blocking where reading runs a program).
       let peak: number | null = null;
+      let sampling = false;
       const sample = () => {
-        if (!own) return;
-        const now = rssOf(this.members(own));
-        if (now !== null) peak = Math.max(peak ?? 0, now);
+        if (!own || sampling) return;
+        sampling = true;
+        void this.membersNow(own)
+          .then((pids) => processFacts().rssOfAsync(pids))
+          .then((now) => {
+            if (now !== null) peak = Math.max(peak ?? 0, now);
+          }, () => {})
+          .finally(() => (sampling = false));
       };
       const sampler = setInterval(sample, 200);
       sampler.unref();
@@ -1082,10 +1105,12 @@ export class DetachedDriver implements Driver {
         closeSync(fd);
         if (held) macCpu().release(held);
         // A hook leaves nothing behind (§app.project-services/supervisor): its session goes with it.
-        const leftover = own ? this.members(own).length : 0;
-        const finish = () => done({ code: code ?? (sig ? 128 : null), timedOut, ms: Date.now() - t0, peakBytes: peak, ...(leftover ? { leftover } : {}), ...(aborted ? { aborted } : {}) });
-        if (own && leftover) void this.killSession(own).then(finish);
-        else finish();
+        void (own ? this.membersNow(own) : Promise.resolve([])).then((left) => {
+          const leftover = left.length;
+          const finish = () => done({ code: code ?? (sig ? 128 : null), timedOut, ms: Date.now() - t0, peakBytes: peak, ...(leftover ? { leftover } : {}), ...(aborted ? { aborted } : {}) });
+          if (own && leftover) void this.killSession(own).then(finish);
+          else finish();
+        });
       });
     });
   }

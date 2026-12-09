@@ -1,5 +1,6 @@
 // The server's startup: builds the app (server/app.ts), listens, and boots everything that runs
 // in the background (mesh, share listener, loops, the usage helper child). `bun server/index.ts`.
+import "./log-time-boot"; // before anything logs: each line carries its time where the journal doesn't stamp it
 import "./stall-recorder-boot"; // first, so it sees the rest load
 import "./own-folder-guard-boot";
 import { installSpawnCounter } from "./idle-readout";

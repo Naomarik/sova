@@ -446,6 +446,9 @@ export interface WatchIO {
   mono(): number;
   wall(): number;
   rssBytes(): number;
+  /** The process's physical footprint (macOS: resident plus compressed plus swapped out), where it can be read. The
+      memory ladder weighs it in place of RSS when it reads, since RSS leaves out what the system compressed. */
+  footprintBytes?(): number | null;
   mainSample(): MainSample | null;
   detail(): ProcDetail | null;
   write(rec: Record<string, unknown>): void;
@@ -566,6 +569,7 @@ export class StallWatch {
   private hourStartMono: number;
   private hourLate: number[];
   private hourRssMax = 0;
+  private hourFootprintMax = 0;
   private hourStalls = 0;
   private summaries: StallSummary[] = [];
 
@@ -615,10 +619,14 @@ export class StallWatch {
     const lag = Math.max(0, now - this.lastTickMono - this.cfg.tickMs);
     this.lastTickMono = now;
     const rss = this.io.rssBytes();
+    const footprint = this.io.footprintBytes?.() ?? null;
+    // What the memory ladder weighs: the footprint where one reads, else RSS.
+    const held = footprint ?? rss;
     if (rss > this.hourRssMax) this.hourRssMax = rss;
+    if (footprint !== null && footprint > this.hourFootprintMax) this.hourFootprintMax = footprint;
     if (now - this.lastTrailMono >= TRAIL_EVERY_MS) {
       this.lastTrailMono = now;
-      this.trail.push(mb(rss));
+      this.trail.push(mb(held));
       if (this.trail.length > TRAIL_POINTS) this.trail.shift();
     }
 
@@ -634,7 +642,7 @@ export class StallWatch {
       const closing = this.open.closingAt;
       if (closing !== null && now - closing >= WAIT_FOR_MAIN_TICKS * this.cfg.tickMs) this.finish(null);
     }
-    this.memory(now, rss);
+    this.memory(now, held, rss, footprint);
     if (now - this.hourStartMono >= HOUR_MS) this.hour(now);
   }
 
@@ -742,32 +750,34 @@ export class StallWatch {
     this.emit({ t: "shutdown", ...(this.open ? { heldMs: Math.round(this.io.mono() - this.lastChangeMono) } : {}) });
   }
 
-  private memory(now: number, rss: number): void {
+  /** The ladder over `held` (the footprint where one reads, else RSS); each line names both readings it had. */
+  private memory(now: number, held: number, rss: number, footprint: number | null): void {
     const first = this.cfg.memoryFirstBytes;
-    if (rss >= this.nextRung) {
+    const readings = { rssBytes: rss, ...(footprint !== null ? { footprintBytes: footprint } : {}) };
+    if (held >= this.nextRung) {
       // The highest rung crossed: a jump past several is one record, and the main thread acts on the rung it names.
       let rungBytes = this.nextRung;
-      while (this.nextRung <= rss) {
+      while (this.nextRung <= held) {
         rungBytes = this.nextRung;
         this.nextRung *= 2;
       }
       this.lastCrossMono = now;
       const detail = this.io.detail();
       this.emit({
-        t: "memory", rungBytes, rssBytes: rss, trail: this.trail.slice(), ...(detail?.memory ? { memory: detail.memory } : {}),
+        t: "memory", rungBytes, ...readings, trail: this.trail.slice(), ...(detail?.memory ? { memory: detail.memory } : {}),
         ...(detail?.host ? { host: detail.host } : {}), ...(detail?.threads ? { threads: threadDeltas(undefined, detail.threads) } : {}), ...this.boardNow(),
       });
       this.io.toMain({ k: "memory", rungBytes });
-    } else if (this.nextRung > first && rss < first * REARM_BELOW && now - this.lastCrossMono >= REARM_AFTER_MS) {
+    } else if (this.nextRung > first && held < first * REARM_BELOW && now - this.lastCrossMono >= REARM_AFTER_MS) {
       this.nextRung = first;
     }
     // Over the first rung, the ramp itself, at the steps it actually moves.
-    if (rss >= first && now - this.lastPointMono >= MEM_POINT_EVERY_MS && Math.abs(rss - this.lastPointBytes) >= this.lastPointBytes * MEM_POINT_STEP) {
+    if (held >= first && now - this.lastPointMono >= MEM_POINT_EVERY_MS && Math.abs(held - this.lastPointBytes) >= this.lastPointBytes * MEM_POINT_STEP) {
       this.lastPointMono = now;
-      this.lastPointBytes = rss;
+      this.lastPointBytes = held;
       const detail = this.io.detail();
       const heap = this.board.memory(this.ds());
-      this.emit({ t: "mem", rssBytes: rss, ...(detail?.memory ? { memory: detail.memory } : {}), ...(heap ? { heap } : {}) });
+      this.emit({ t: "mem", ...readings, ...(detail?.memory ? { memory: detail.memory } : {}), ...(heap ? { heap } : {}) });
     }
   }
 
@@ -777,10 +787,12 @@ export class StallWatch {
     this.emit({
       t: "hour", beats: late.reduce((a, b) => a + b, 0), lateP50Ms: lateQuantile(late, 0.5), lateP99Ms: lateQuantile(late, 0.99),
       lateMaxMs: this.board.takeLateMax(), stalls: this.hourStalls, rssMaxBytes: this.hourRssMax,
+      ...(this.hourFootprintMax ? { footprintMaxBytes: this.hourFootprintMax } : {}),
     });
     this.hourLate = counts;
     this.hourStartMono = now;
     this.hourRssMax = 0;
+    this.hourFootprintMax = 0;
     this.hourStalls = 0;
   }
 }

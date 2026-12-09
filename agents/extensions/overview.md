@@ -57,7 +57,8 @@ Extensions with no guide, and the contract Sova parses where there is one:
 - `process-facts`: no pi extension (no `index.ts`) and never linked (install.sh's `not_linked`), like
   `state-file`: `process-facts.ts` (node built-ins only), the one place Sova reads facts about running
   processes (start time, resident memory, session, program name, environment, cwd, port owner): `/proc`
-  on Linux, `ps`/`lsof` elsewhere, an in-process stand-in in macOS unit tests (`SOVA_PROCESS_FACTS`, set by
+  on Linux, `ps`/`lsof` elsewhere (the `ps` table's `look(pids?)` reads it without blocking: one `ps` run
+  asynchronously, as a table answering from that moment; the server's detached driver reads through it), an in-process stand-in in macOS unit tests (`SOVA_PROCESS_FACTS`, set by
   the tier guard). The server imports it, and so does `claude-code/accounts.ts` (its lease check), as a
   sibling (`../process-facts/process-facts.ts`).
 - `vision-delegate`, `btw`, `codefold`, `compact-handoff`, `explain`, `wake-nudge.ts`,

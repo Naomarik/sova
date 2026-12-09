@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { parsePsLook, type AsyncExec } from "../../pi-config/extensions/process-facts/process-facts.ts";
 import { hostPortOwner, lsofPortOwner, parseLsofListen, parsePs, procReadEnv, psTable, unitMembers, type ProcEntry, type SyncExec } from "./proctable";
 
 const e = (pid: number, ppid: number, pgid: number, sid: number | null = null, zombie = false): ProcEntry => ({ pid, ppid, pgid, sid, zombie });
@@ -88,4 +89,68 @@ test("process-table reads run in UTC and the C locale, whatever the caller's: a 
   assert.equal(env.TZ, "UTC");
   assert.equal(env.LC_ALL, "C");
   assert.equal(env.PATH, "/usr/bin", "the rest is the caller's");
+});
+
+test("a look's lines: the columns, then the start time folded as a single read folds it, with or without a session column", () => {
+  assert.deepEqual(parsePsLook("  100     1   100 Ss   Wed Oct  1 12:00:00 2026\n 101 100 100 Z Thu Oct  2 01:02:03 2026\nbad line\n", false), [
+    { entry: e(100, 1, 100), start: "Wed Oct 1 12:00:00 2026" },
+    { entry: e(101, 100, 100, null, true), start: "Thu Oct 2 01:02:03 2026" },
+  ]);
+  assert.deepEqual(parsePsLook(" 100 1 100 Ss 100 Wed Oct  1 12:00:00 2026\n", true), [{ entry: e(100, 1, 100, 100), start: "Wed Oct 1 12:00:00 2026" }]);
+});
+
+/** A `ps` run asynchronously that answers only when released, so a test sees what waits on it. */
+function heldPs(withSid: boolean, rows: string): { exec: AsyncExec; calls: string[][]; release(): void } {
+  const calls: string[][] = [];
+  let open!: () => void;
+  const gate = new Promise<void>((r) => (open = r));
+  const exec: AsyncExec = async (file, args) => {
+    calls.push([file, ...args]);
+    await gate;
+    const cols = args[args.indexOf("-o") + 1]!;
+    if (cols === "sid=") return withSid ? { code: 0, stdout: " 4242\n" } : { code: 1, stdout: "" };
+    assert.ok(cols.endsWith(",lstart="), `columns ${cols}`);
+    if (!args.includes("-p")) return { code: 0, stdout: rows };
+    const want = args[args.indexOf("-p") + 1]!.split(",");
+    const lines = rows.split("\n").filter((l) => want.includes(l.trim().split(/\s+/)[0]!));
+    // ps exits 1 when a pid it was asked for is gone.
+    return { code: lines.length === want.length ? 0 : 1, stdout: lines.join("\n") };
+  };
+  return { exec, calls, release: () => open() };
+}
+
+test("a look runs ps without blocking: one run gives a moment's entries and start times; looks alike share it; nothing runs synchronously", async () => {
+  const rows = "  1 0 1 Ss Mon Oct 13 02:00:00 2026\n 100 1 100 Ss Wed Oct  1 12:00:00 2026\n 101 100 100 S Wed Oct  1 12:00:01 2026\n";
+  const ps = heldPs(false, rows);
+  const t = psTable(() => assert.fail("a look never runs a program synchronously"), 4242, ps.exec);
+  const a = t.look!();
+  const b = t.look!();
+  const scoped = t.look!([100, 999]);
+  await Promise.resolve();
+  ps.release();
+  const [whole, again, one] = await Promise.all([a, b, scoped]);
+  assert.equal(whole, again, "a look asked for while the same one runs shares it");
+  assert.equal(ps.calls.filter((c) => c.includes("-A")).length, 1);
+  assert.equal(ps.calls.filter((c) => c.includes("sid=")).length, 1, "the session column is probed once, without blocking too");
+  assert.equal(whole.kind, "ps");
+  assert.equal(whole.sessions, false);
+  assert.deepEqual(whole.list().map((x) => x.pid), [1, 100, 101]);
+  assert.deepEqual(whole.get(101), e(101, 100, 100));
+  assert.equal(whole.startOf(100), "Wed Oct 1 12:00:00 2026", "the same start a single read folds to, so a record compares equal");
+  assert.deepEqual(ps.calls.find((c) => c.includes("-p") && !c.includes("sid=")), ["ps", "-ww", "-o", "pid=,ppid=,pgid=,stat=,lstart=", "-p", "100,999"]);
+  assert.deepEqual(one.list().map((x) => x.pid), [100], "a scoped ps that exits 1 for a gone pid keeps what it listed");
+  assert.equal(one.get(999), null);
+  assert.equal(one.startOf(999), null);
+  const later = t.look!();
+  assert.notEqual(await later, whole, "a look asked for after one ended runs again");
+});
+
+test("a look where ps has a session column reads it; a whole table ps can't read is empty, never a guess", async () => {
+  const linux = heldPs(true, " 100 1 100 Ss 100 Wed Oct  1 12:00:00 2026\n");
+  linux.release();
+  const t = await psTable(() => assert.fail("synchronous"), 4242, linux.exec).look!([100]);
+  assert.equal(t.sessions, true);
+  assert.deepEqual(t.get(100), e(100, 1, 100, 100));
+  const broken = await psTable(() => assert.fail("synchronous"), 4242, async () => ({ code: 127, stdout: "" })).look!();
+  assert.deepEqual(broken.list(), []);
 });

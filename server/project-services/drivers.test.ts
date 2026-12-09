@@ -196,6 +196,56 @@ test("detached: a recorded pid now someone else's (another start) is never signa
   process.kill = realKill;
 });
 
+test("detached, where reading the table runs a program (ps, off Linux): status, start, stop and the restart watch read it through looks that don't block", async () => {
+  const root = mkdtempSync(join(tmpdir(), "sova-detached-look-"));
+  after(() => rmSync(root, { recursive: true, force: true }));
+  const procs = join(root, "procs");
+  mkdirSync(procs, { recursive: true });
+  const record = (unit: string, pid: number, start = "S0") =>
+    writeFileSync(join(procs, `${unit}.json`), JSON.stringify({ pid, start, clock: "ps", argv: ["true"], cwd: root, env: {}, at: "" }));
+  let entries: ProcEntry[] = [{ pid: 6000, ppid: 1, pgid: 6000, sid: null, zombie: false }];
+  const starts = new Map([[6000, "S0"]]);
+  const looks: (number[] | undefined)[] = [];
+  const blocking = () => assert.fail("a synchronous read of a table that runs a program");
+  const table: ProcTable = {
+    kind: "ps",
+    get sessions(): boolean {
+      return blocking();
+    },
+    list: blocking,
+    get: blocking,
+    startOf: blocking,
+    look: async (pids) => {
+      looks.push(pids);
+      const now = entries.filter((e) => !pids || pids.includes(e.pid));
+      return { kind: "ps", sessions: false, list: () => now, get: (pid) => now.find((e) => e.pid === pid) ?? null, startOf: (pid) => (now.some((e) => e.pid === pid) ? (starts.get(pid) ?? null) : null) };
+    },
+  };
+  const sent: [number, string][] = [];
+  const realKill = process.kill;
+  process.kill = ((pid: number, sig: NodeJS.Signals) => {
+    sent.push([pid, sig]);
+    entries = entries.filter((e) => e.pid !== pid);
+    return true;
+  }) as typeof process.kill;
+  try {
+    const d = new DetachedDriver(200, { table, procsDir: () => procs, logsDir: () => join(root, "logs"), restart: true });
+    record("u", 6000);
+    assert.deepEqual(await d.status("u"), { state: "active", pid: 6000 });
+    assert.deepEqual(looks.at(-1), [6000], "a status looks at the recorded pid alone");
+    starts.set(6000, "S9");
+    assert.equal((await d.status("u")).state === "active", false, "a later process on the pid is not the unit");
+    starts.set(6000, "S0");
+    await d.start({ unit: "u", argv: ["true"], cwd: root, env: {} });
+    assert.deepEqual(await d.tick(), [], "the watch: the live unit is left as it is");
+    await d.stop("u");
+    assert.deepEqual(sent, [[6000, "SIGTERM"]]);
+    assert.ok(looks.some((p) => p === undefined), "a stop's members come from a look at the whole table");
+  } finally {
+    process.kill = realKill;
+  }
+});
+
 test("detached, with session ids: a process in the session of a recorded pid now someone else's is not the unit's", () => {
   const root = mkdtempSync(join(tmpdir(), "sova-detached-own-"));
   after(() => rmSync(root, { recursive: true, force: true }));

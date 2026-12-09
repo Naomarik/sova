@@ -996,6 +996,8 @@ export function ChatView(props: {
     // yet acknowledged will be answered, and the reconnect resends nothing, so it comes back to the
     // composer now, rows and all, said once, instead of reading Sending… (shared/chat-frame).
     onClose(code) {
+      // A new connection is a new start (§chat.transcript/instant-open): the slow line's reason was this one's.
+      setStartSlow(false);
       const conn = closeHandsBack(untrack(wait), code);
       if (conn !== null) handBackTooBig(conn);
     },
@@ -1097,6 +1099,7 @@ export function ChatView(props: {
         // composer stay, and no socket is held until something needs the chat (wake).
         case "closed": {
           setCode(null);
+          setStartSlow(false);
           setWait(waitOnSleep(untrack(wait)));
           sawGone = !props.summary?.()?.chat;
           socket.close();

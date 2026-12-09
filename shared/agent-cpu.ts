@@ -41,7 +41,8 @@ export interface AgentCpuHold {
 }
 
 /** A number of cores in words, as the screens and a failed start print it: "21 cores", "7.5 cores", "1 core". The value
-    is printed exactly, never rounded: 0.75 stays 0.75. */
+    is printed as the hold placed it, truncated to two decimals only to shed floating-point noise (every real share,
+    three quarters of a whole ceiling, needs at most two). */
 export const coresWord = (n: number): string => {
   const v = Math.round(n * 100) / 100;
   return `${v} ${v === 1 ? "core" : "cores"}`;

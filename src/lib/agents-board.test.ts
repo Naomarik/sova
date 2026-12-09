@@ -32,6 +32,8 @@ import {
   visibleRows,
   whereLine,
   worktreePathsKey,
+  hereRows,
+  spendIdsKey,
 } from "./agents-board";
 import type { BranchStage, BranchState } from "./project-sessions";
 import { teamKey } from "./insights";
@@ -291,6 +293,11 @@ test("totals: sessions working and live, the ledger's spend today, unmerged tree
   const blank = boardTotals(boardRows([sess("x")], undefined, noBusy), [], undefined);
   assert.deepEqual(blank, { working: 0, live: 0, spendToday: null, unmerged: null });
   assert.equal(totalsLine(blank), "0 working · 0 live", "no answer yet and no reading: nothing claimed");
+  // Other hosts' rows on the board: working and live count them; the spend and unmerged stay this host's, said so.
+  assert.equal(totalsLine(t, "flow"), "1 working · 3 live · on flow: $7.25 today · 2 unmerged", "All hosts: this host's part named");
+  assert.equal(totalsLine({ ...t, spendToday: null }, "flow"), "1 working · 3 live · on flow: 2 unmerged", "the name leads whichever part is there");
+  assert.equal(totalsLine(blank, "flow"), "0 working · 0 live", "nothing of this host's: no name either");
+  assert.equal(totalsLine(t, false), "1 working · 3 live", "narrowed to another host: this host's part left out");
   assert.equal(boardTotals([], [], { usd: 0 }).spendToday, null, "nothing spent today: left out");
 });
 
@@ -318,7 +325,21 @@ test("worktrees: merged either way, unmerged in words when not, and plain words 
   assert.deepEqual(treeMerge({ path: "/t", source: "worker", exists: false }), { kind: "unknown", text: "gone" });
   assert.deepEqual(treeMerge(tree("/t", { error: "fatal" })), { kind: "unknown", text: "unreadable" });
   assert.equal(hasUnmerged([tree("/t", { merged: "no", exists: false })]), false, "a gone tree is not unmerged");
-  assert.equal(worktreePathsKey(boardRows([sess("a"), sess("b")], undefined, noBusy)), "/s/a.jsonl,/s/b.jsonl");
+});
+
+test("the worktrees and spend requests name only this host's rows; another host's are never asked about", () => {
+  const rows = boardRows([sess("a"), sess("lap1", { path: "/lap/1.jsonl" }), sess("b"), sess("lap2", { path: "/lap/2.jsonl" })], undefined, noBusy);
+  const remote = (p: string) => p.startsWith("/lap/");
+  assert.equal(worktreePathsKey(rows, remote), "/s/a.jsonl,/s/b.jsonl", "this host's, in order");
+  assert.equal(spendIdsKey(rows, remote), "a,b");
+  assert.deepEqual(hereRows(rows, remote).map((r) => r.session.id), ["a", "b"]);
+  assert.equal(worktreePathsKey(rows, () => false), "/s/a.jsonl,/lap/1.jsonl,/s/b.jsonl,/lap/2.jsonl", "no other host: every row, as before");
+  // Only other hosts' rows: nothing to ask, so the unmerged figure stays unread rather than turning 0.
+  const theirs = rows.filter((r) => remote(r.session.path));
+  assert.equal(worktreePathsKey(theirs, remote), "");
+  assert.equal(spendIdsKey(theirs, remote), "");
+  // Never read, another host's row counts under no Unmerged chip.
+  assert.equal(filterCounts(theirs, none).unmerged, 0);
 });
 
 test("a team link finds its team by key or bare id", () => {
@@ -532,7 +553,7 @@ test("the cell: the sidebar's format, a sentence with both windows and the split
   const tui = sess("t", { live: { pid: 1, status: "idle" } });
   assert.match(rateCell(tui, rate, { reported: true, remote: false }).title, /at least/);
   assert.deepEqual(rateCell(tui, undefined, { reported: true, remote: false }), { figure: null, title: "Open in a terminal pi: Sova can't see its tokens." });
-  assert.deepEqual(rateCell(live, undefined, { reported: true, remote: true }), { figure: null, title: "On another host: its tokens aren't counted here." });
+  assert.deepEqual(rateCell(live, undefined, { reported: true, remote: true }), { figure: null, title: "On another host: its tokens and spend aren't counted here." });
   assert.equal(rateCell(live, rate, { reported: true, remote: true }).figure, null, "another host's row never shows this host's figure");
   assert.deepEqual(rateCell(live, undefined, { reported: true, remote: false }), { figure: null, title: "No output in the last 5 minutes." });
   assert.deepEqual(rateCell(live, { ...rate, five: 0 }, { reported: true, remote: false }).figure, null, "nothing in 5 minutes is idle");

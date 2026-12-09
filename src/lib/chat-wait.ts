@@ -38,6 +38,16 @@ export const CONNECTING: ComposerReason = { icon: "clock", text: "Connecting to 
 /** A start the server says is slow because a merge queue step holds the agents' CPU (§chat.transcript/instant-open):
     the note over the transcript's end takes this place of Connecting, and says why. */
 export const STARTING_SLOW: ComposerReason = { icon: "clock", text: "Starting is slower than usual: the merge queue is checking a branch and its checks go first.", quiet: true };
+
+/**
+ * What the note over the transcript's end says, or null when nothing floats (§chat.transcript/instant-open). `slow`: the
+ * server said this start is slow (`start_slow`), so its reason takes the connection's place while a hello is still to
+ * come; `ready`: this connection's hello has landed, and the note goes.
+ */
+export function waitNoteOf(reason: ComposerReason | null, o: { slow: boolean; ready: boolean }): ComposerReason | null {
+  if (o.slow && !o.ready && reason?.quiet) return STARTING_SLOW;
+  return reason?.quiet ? reason : null;
+}
 export const RECONNECTING: ComposerReason = { icon: "clock", text: "Reconnecting. Your draft is kept.", quiet: true };
 export const NOT_CONNECTED: ComposerReason = { icon: "clock", text: "Not connected." };
 

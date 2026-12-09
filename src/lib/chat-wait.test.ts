@@ -3,7 +3,7 @@
 // goes back to the composer.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { closeHandsBack, composerWait, CONNECTING, errorHandsBack, TOO_BIG_CLOSE, heldWhileAsleep, holdsSends, NOT_CONNECTED, RECONNECTING, STARTING_SLOW, WAIT_START, WakeQueue, waitOnHello, waitOnOpen, waitOnSleep, waitOnStatus, waitAtOpen, waitOnWake, waitReason, type ChatWait } from "./chat-wait";
+import { closeHandsBack, composerWait, CONNECTING, errorHandsBack, TOO_BIG_CLOSE, heldWhileAsleep, holdsSends, NOT_CONNECTED, RECONNECTING, STARTING_SLOW, WAIT_START, WakeQueue, waitNoteOf, waitOnHello, waitOnOpen, waitOnSleep, waitOnStatus, waitAtOpen, waitOnWake, waitReason, type ChatWait } from "./chat-wait";
 import { UnackedSends } from "./unacked-sends";
 
 /** The first connection, open and helloed. */
@@ -22,6 +22,15 @@ test("the connecting and reconnecting words are the note's: quiet in the compose
   assert.equal(CONNECTING.quiet, true);
   assert.equal(STARTING_SLOW.quiet, true, "the slow-start note is said by the eye; the composer's reason is for assistive technology");
   assert.match(STARTING_SLOW.text, /^Starting is slower than usual: the merge queue is checking a branch and its checks go first\.$/);
+});
+
+test("the note says the slow start's reason, and only until the hello", () => {
+  assert.equal(waitNoteOf(CONNECTING, { slow: true, ready: false }), STARTING_SLOW);
+  assert.equal(waitNoteOf(CONNECTING, { slow: false, ready: false }), CONNECTING);
+  assert.equal(waitNoteOf(CONNECTING, { slow: true, ready: true }), CONNECTING, "a hello lands: the note says no slow start");
+  assert.equal(waitNoteOf(STARTING_SLOW, { slow: true, ready: true }), STARTING_SLOW, "a slow start's own reason, once the connection is not quiet's");
+  assert.equal(waitNoteOf({ icon: "attention", text: "This page can't send to that host." }, { slow: true, ready: false }), null, "a spoken reason is never hidden by the slow line");
+  assert.equal(waitNoteOf(null, { slow: true, ready: false }), null, "nothing floats once the chat is ready or asleep");
   assert.equal(RECONNECTING.quiet, true);
   assert.equal(CONNECTING.soft, true);
   assert.equal(RECONNECTING.soft, undefined);

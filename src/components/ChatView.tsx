@@ -103,7 +103,7 @@ import {
 import { remotePlaceOf } from "../lib/remote-session";
 import { createReconnectingSocket } from "../lib/socket";
 import { backWords, EMPTY_FEED, feedOnFailure, feedOnHello, feedOnNote, feedOnOpen, feedOnRefused, feedOnReset, feedOnTurnStart, feedBanner, type ErrorFeed, type FeedSay } from "../lib/error-feed";
-import { closeHandsBack, composerWait, errorHandsBack, FILE_READ_WAIT_MS, heldWhileAsleep, holdsSends, mayWake, STARTING_SLOW, WAIT_START, WakeQueue, waitAtOpen, waitOnHello, waitOnOpen, waitOnSleep, waitOnStatus, waitOnWake, waitReason, type ChatWait } from "../lib/chat-wait";
+import { closeHandsBack, composerWait, errorHandsBack, FILE_READ_WAIT_MS, heldWhileAsleep, holdsSends, mayWake, WAIT_START, WakeQueue, waitAtOpen, waitNoteOf, waitOnHello, waitOnOpen, waitOnSleep, waitOnStatus, waitOnWake, waitReason, type ChatWait } from "../lib/chat-wait";
 import { workingSplit } from "../lib/workers";
 import { providerWait, watchProviderWaits } from "../lib/provider-waiting";
 import { waitingSentence } from "../../shared/provider-limits";
@@ -2030,10 +2030,9 @@ export function ChatView(props: {
   /** What the note over the transcript's end says while the chat connects or starts, or null. */
   const waitNote = (): ComposerReason | null => {
     const reason = blocked() ?? (wait().waking ? waitingReason() : null);
-    // The server said this start is slow because a merge queue step holds the agents' CPU: the note says why in
-    // place of Connecting (§chat.transcript/instant-open), and only while a hello is still to come.
-    if (startSlow() && !wait().ready && reason?.quiet) return STARTING_SLOW;
-    return reason?.quiet ? reason : null;
+    // The server said this start is slow, because a merge queue step holds the agents' CPU: the note says why in
+    // place of Connecting, and only while a hello is still to come (§chat.transcript/instant-open).
+    return waitNoteOf(reason, { slow: startSlow(), ready: wait().ready });
   };
 
   // ---- Taking recommendations from an alignment card (§chat.alignment/card) --------------

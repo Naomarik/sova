@@ -51,13 +51,20 @@ export function handOverReason(code: string): string {
 
 /**
  * Why a chat can't pull a login another device holds, checked in this order, or null when it can
- * (or the login is free, or held here): that device is offline, the two don't share logins, or it
- * reported it can't hand this login over. `short` is the picker's reason, `long` the Accounts line.
- * Pins, the keeper, Off, sign-in and limits are the picker's own reasons, after these.
+ * (or the login is held here): that device is offline, the two don't share logins, or it reported
+ * it can't hand this login over. `short` is the picker's reason, `long` the Accounts line. A free
+ * login blocks only when its keeper (a Mac, keeping it for a pin or a pull) reported it can't hand
+ * it over; a pick would be a plain borrow, which that keeper refuses. Pins, the keeper being offline,
+ * Off, sign-in and limits are the picker's own reasons, after these.
  */
 export function holderBlock(l: ClaudePoolLogin, pool: ClaudePoolInfo): { code: "offline" | "not-shared" | "stays"; short: string; long: string } | null {
   const h = l.holder;
-  if (h.free || h.device === pool.self) return null;
+  if (h.device === pool.self) return null;
+  if (h.free) {
+    // An offline keeper is the picker's own "Keeper offline", in its place in the order.
+    if (!l.cantHandOver || waitingAgain(l) || pool.devices.find((d) => d.id === h.device)?.up === false) return null;
+    return { code: "stays", short: `Stays on ${h.label}`, long: `${h.label} couldn't hand it over: ${handOverReason(l.cantHandOver.reason)}` };
+  }
   if (h.stuck || pool.devices.find((d) => d.id === h.device)?.up === false) {
     return { code: "offline", short: `${h.label} is offline`, long: `${h.label} is offline with this login.` };
   }

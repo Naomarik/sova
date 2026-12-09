@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, unlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { appendFileSync, chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, unlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { tourEditionAssetsFixture, tourEditionFixture } from "../../shared/tour-fixtures";
@@ -545,4 +545,47 @@ test("tour-shares.json fails closed and is never cached when corrupt, unreadable
       assert.equal(shareReads, 2, "symlink falls through to TourShares.sessions() each pass");
     } finally { TourShares.prototype.sessions = origSessions; f.close(); }
   }
+});
+test("a state folder's reading taken within 2 s of its change is never kept: each such pass reads the folder again", async () => {
+  const f = setup();
+  let jobReads = 0;
+  const origList = TourJobStore.prototype.list;
+  TourJobStore.prototype.list = function () { jobReads++; return origList.call(this); };
+  try {
+    f.jobs.save({ v: 1, id: "job-a", tourId: "tour-a", sessionId: "job-chat", title: "Recording", phase: "queued", completed: 0, total: 2, createdAt: at, updatedAt: at });
+    f.header("job-chat");
+    const pass = (now: () => number) => sweepMissingTourOwners({ ...f.options, now, cleanup: async () => { assert.fail("nothing is cleaned"); } });
+    // The folder changed just now: a second change in the same clock tick could leave its stamp as it was, so the
+    // reading isn't kept however often the stamp matches.
+    const reads = () => { const before = jobReads; return () => jobReads - before; };
+    let read = reads(); await pass(Date.now); await pass(Date.now);
+    assert.equal(read(), 2, "young: read on each pass");
+    // Held still past 2 s (the pass's clock ahead): kept from the first such pass on.
+    read = reads(); await pass(() => Date.now() + 3000); await pass(() => Date.now() + 3000);
+    assert.equal(read(), 1, "still: read once, then kept");
+  } finally { TourJobStore.prototype.list = origList; f.close(); }
+});
+test("a kept deletion-marker reading never outlives its state root becoming a link, though the marker folder itself stands", async () => {
+  const f = setup(), real = join(f.root, "state-real");
+  try {
+    f.publish("marked");
+    markTourSessionDeleted(f.state, "marked");
+    const markers = join(f.state, "tour-deleted"), past = new Date(Date.now() - 60_000);
+    utimesSync(markers, past, past);
+    const cleaned: string[] = [];
+    const pass = (cleanup: (id: string) => Promise<void>) => sweepMissingTourOwners({ root: f.state, candidates: async () => ["marked"], owners: async ids => new Map(ids.map(id => [id, "present" as const])), now: () => Date.now() + 3000, warning: () => {}, cleanup });
+    // The first pass keeps the folder's reading ("marked" is deleted) and its cleanup fails, so the tours stay.
+    const first = await pass(async () => { throw new Error("cleanup failed"); });
+    assert.equal(first.failed, 1, "the marker was read as deleted and its cleanup attempted");
+    const stamp = (s: { dev: number; ino: number; mtimeMs: number; ctimeMs: number }) => `${s.dev}:${s.ino}:${s.mtimeMs}:${s.ctimeMs}`;
+    const before = stamp(lstatSync(markers));
+    // The state root becomes a link to where it now is: the marker's status is unknown (a link on the way), while the
+    // marker folder, reached through the link, keeps its exact stamp.
+    renameSync(f.state, real); symlinkSync(real, f.state);
+    assert.equal(stamp(lstatSync(markers)), before, "the marker folder's stamp stands");
+    const second = await pass(async id => { cleaned.push(id); });
+    assert.deepEqual(cleaned, [], "never cleaned on the kept reading");
+    assert.equal(second.removed, 0);
+    assert.equal(second.unknown, 1, "the marker reads as unknown");
+  } finally { f.close(); }
 });

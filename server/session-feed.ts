@@ -469,8 +469,7 @@ export class SessionFeed {
       }
       if (!live.length) continue;
       // The latest arrival (the later pushed on a tie): the one answer is no older than what any of them asked for.
-      let basis = live[0];
-      for (const r of live) if (r.arrived >= basis.arrived) basis = r;
+      const basis = live.reduce((a, r) => (r.arrived >= a.arrived ? r : a));
       try {
         const body = await basis.read(basis.arrived);
         for (const r of live) r.answer(body, version);

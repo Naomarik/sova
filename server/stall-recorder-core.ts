@@ -570,6 +570,9 @@ export class StallWatch {
   private hourLate: number[];
   private hourRssMax = 0;
   private hourFootprintMax = 0;
+  /** The last footprint read: a reader that fails on one tick keeps it, so RSS (far lower on a Mac short of memory)
+      never stands in for one tick and re-arms the ladder. */
+  private lastFootprint: number | null = null;
   private hourStalls = 0;
   private summaries: StallSummary[] = [];
 
@@ -620,7 +623,9 @@ export class StallWatch {
     const lag = Math.max(0, now - this.lastTickMono - this.cfg.tickMs);
     this.lastTickMono = now;
     const rss = this.io.rssBytes();
-    const footprint = this.io.footprintBytes?.() ?? null;
+    const read = this.io.footprintBytes?.() ?? null;
+    if (read !== null) this.lastFootprint = read;
+    const footprint = this.lastFootprint;
     // What the memory ladder weighs: the footprint where one reads, else RSS.
     const held = footprint ?? rss;
     if (rss > this.hourRssMax) this.hourRssMax = rss;

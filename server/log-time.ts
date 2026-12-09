@@ -44,14 +44,21 @@ let installed = false;
 
 /** Stamp every console line of this process from now on, on each stream the journal doesn't stamp (once). Answers
     the methods it stamped. */
-export function installLogTime(env: NodeJS.ProcessEnv = process.env, now: () => Date = () => new Date(), streamOf: StreamOf = realStreamOf): string[] {
-  if (installed) return [];
-  installed = true;
+export function installLogTime(
+  env: NodeJS.ProcessEnv = process.env,
+  now: () => Date = () => new Date(),
+  streamOf: StreamOf = realStreamOf,
+  target: Pick<Console, (typeof METHODS)[number][0]> = console,
+): string[] {
+  if (target === console) {
+    if (installed) return [];
+    installed = true;
+  }
   const done: string[] = [];
   for (const [m, fd] of METHODS) {
     if (!wantsLogTime(fd, env, streamOf)) continue;
-    const write = console[m].bind(console) as Write;
-    console[m] = stamped(write, () => now().toISOString()) as (typeof console)[typeof m];
+    const write = target[m].bind(target) as Write;
+    target[m] = stamped(write, () => now().toISOString()) as (typeof console)[typeof m];
     done.push(m);
   }
   return done;

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -244,6 +244,58 @@ test("detached, where reading the table runs a program (ps, off Linux): status, 
   } finally {
     process.kill = realKill;
   }
+});
+
+test("detached: a stop or a start of a unit while the restart watch's look of it runs is left to stand: the watch starts nothing", async () => {
+  const root = mkdtempSync(join(tmpdir(), "sova-detached-race-"));
+  after(() => rmSync(root, { recursive: true, force: true }));
+  const procs = join(root, "procs");
+  mkdirSync(procs, { recursive: true });
+  // A dead unit due a restart now (restartMs 0); its program never runs, whatever the watch does.
+  const record = (pid: number) =>
+    writeFileSync(join(procs, "u.json"), JSON.stringify({ pid, start: "S0", clock: "ps", argv: ["/nonexistent/sova-never-run"], cwd: root, env: {}, at: "" }));
+  let hold: Promise<void> | null = null;
+  let entered: () => void = () => {};
+  const empty: ProcTable = { kind: "ps", sessions: false, list: () => [], get: () => null, startOf: () => null };
+  const table: ProcTable = {
+    ...empty,
+    look: async () => {
+      const h = hold;
+      hold = null; // only the watch's first look waits
+      if (h) {
+        entered();
+        await h;
+      }
+      return empty;
+    },
+  };
+  const d = new DetachedDriver(200, { table, procsDir: () => procs, logsDir: () => join(root, "logs"), restart: true, restartMs: 0 });
+  /** Hold the next look; resolves once the watch is inside it, with its release. */
+  const held = (): { inside: Promise<void>; release: () => void } => {
+    let release!: () => void;
+    hold = new Promise<void>((r) => (release = r));
+    const inside = new Promise<void>((r) => (entered = r));
+    return { inside, release };
+  };
+
+  record(6000);
+  let h = held();
+  const pass = d.tick();
+  await h.inside;
+  await d.stop("u");
+  assert.equal(existsSync(join(procs, "u.json")), false, "the stop removed the record");
+  h.release();
+  assert.deepEqual(await pass, [], "the watch started nothing after the stop");
+  assert.equal(existsSync(join(procs, "u.json")), false);
+
+  record(6000);
+  h = held();
+  const again = d.tick();
+  await h.inside;
+  record(6001); // a start meanwhile wrote its own record
+  h.release();
+  assert.deepEqual(await again, [], "no second copy beside the start's");
+  assert.match(readFileSync(join(procs, "u.json"), "utf8"), /"pid":6001/);
 });
 
 test("detached, with session ids: a process in the session of a recorded pid now someone else's is not the unit's", () => {

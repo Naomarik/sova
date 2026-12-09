@@ -903,10 +903,13 @@ export class DetachedDriver implements Driver {
       if (this.stopping.has(unit)) continue;
       const r = this.rec(unit);
       if (r?.gaveUp) continue;
+      // Each read below is awaited: a stop or a start of the unit meanwhile is its own, and this pass leaves it be.
+      const moved = () => this.stopping.has(unit) || this.rec(unit) !== r;
       if (!r || (await this.liveNow(r))) {
         this.down.delete(unit);
         continue;
       }
+      if (moved()) continue;
       // A clean exit of its own is not a failure (systemd's on-failure); an unknown one is. A record
       // from before env was recorded can't be started the same way: reconcile starts it at the next server start.
       if (this.exits.get(unit) === 0 || !r.env) continue;
@@ -925,6 +928,7 @@ export class DetachedDriver implements Driver {
         // Nothing of it is left running (as systemd stops a failed unit's cgroup), and its record keeps that it
         // gave up: a server restart (the watch, reconcile) leaves it failed too.
         if ((await this.membersNow(r)).length) await this.killSession(r);
+        if (moved()) continue;
         const exit = this.exits.get(unit);
         const giveUp: GiveUpView = {
           rule,
@@ -940,6 +944,7 @@ export class DetachedDriver implements Driver {
       }
       // What is left of its session goes first, as systemd's restart stops the whole unit.
       if ((await this.membersNow(r)).length) await this.killSession(r);
+      if (moved()) continue;
       try {
         await this.spawnRecorded({ unit, argv: r.argv, cwd: r.cwd, env: r.env ?? {} }, failed, fails);
         did.push(`${unit}: started again`);

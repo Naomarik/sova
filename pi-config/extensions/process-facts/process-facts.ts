@@ -41,7 +41,8 @@ export interface ProcTable {
 	/**
 	 * One look at the processes without blocking (`ps` run asynchronously), as a table whose every read answers from
 	 * that look: one moment's entries and start times. `pids`: only those (one scoped `ps`); none: the whole table.
-	 * Looks asked for alike while one runs share it. Only a table whose reads run a program has it (ps); /proc's reads
+	 * Each look runs `ps` of its own, begun after it was asked for, so it never answers from before the caller's last
+	 * action. Only a table whose reads run a program has it (ps); /proc's reads
 	 * are file reads, and its callers read the table itself.
 	 */
 	look?(pids?: number[]): Promise<ProcTable>;
@@ -426,7 +427,6 @@ export function psTable(exec: SyncExec = realSyncExec, self: number = process.pi
 		sidProbe ??= execAsync("ps", sidArgs).then((r) => (withSid ??= sidOf(r)));
 		return sidProbe;
 	};
-	const looking = new Map<string, Promise<ProcTable>>();
 	const lookOnce = async (pids: number[] | undefined): Promise<ProcTable> => {
 		const sessions = await sidAsync();
 		const cols = `pid=,ppid=,pgid=,stat=${sessions ? ",sid=" : ""},lstart=`;
@@ -468,12 +468,7 @@ export function psTable(exec: SyncExec = realSyncExec, self: number = process.pi
 		},
 		look(pids) {
 			if (pids && !pids.length) return Promise.resolve({ kind: "ps", sessions: withSid ?? false, list: () => [], get: () => null, startOf: () => null });
-			const key = pids ? [...pids].sort((a, b) => a - b).join(",") : "*";
-			const running = looking.get(key);
-			if (running) return running;
-			const p = lookOnce(pids).finally(() => looking.delete(key));
-			looking.set(key, p);
-			return p;
+			return lookOnce(pids);
 		},
 	};
 }

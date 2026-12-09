@@ -119,18 +119,15 @@ function heldPs(withSid: boolean, rows: string): { exec: AsyncExec; calls: strin
   return { exec, calls, release: () => open() };
 }
 
-test("a look runs ps without blocking: one run gives a moment's entries and start times; looks alike share it; nothing runs synchronously", async () => {
+test("a look runs ps without blocking: one run gives a moment's entries and start times; nothing runs synchronously", async () => {
   const rows = "  1 0 1 Ss Mon Oct 13 02:00:00 2026\n 100 1 100 Ss Wed Oct  1 12:00:00 2026\n 101 100 100 S Wed Oct  1 12:00:01 2026\n";
   const ps = heldPs(false, rows);
   const t = psTable(() => assert.fail("a look never runs a program synchronously"), 4242, ps.exec);
   const a = t.look!();
-  const b = t.look!();
   const scoped = t.look!([100, 999]);
   await Promise.resolve();
   ps.release();
-  const [whole, again, one] = await Promise.all([a, b, scoped]);
-  assert.equal(whole, again, "a look asked for while the same one runs shares it");
-  assert.equal(ps.calls.filter((c) => c.includes("-A")).length, 1);
+  const [whole, one] = await Promise.all([a, scoped]);
   assert.equal(ps.calls.filter((c) => c.includes("sid=")).length, 1, "the session column is probed once, without blocking too");
   assert.equal(whole.kind, "ps");
   assert.equal(whole.sessions, false);
@@ -141,8 +138,26 @@ test("a look runs ps without blocking: one run gives a moment's entries and star
   assert.deepEqual(one.list().map((x) => x.pid), [100], "a scoped ps that exits 1 for a gone pid keeps what it listed");
   assert.equal(one.get(999), null);
   assert.equal(one.startOf(999), null);
-  const later = t.look!();
-  assert.notEqual(await later, whole, "a look asked for after one ended runs again");
+});
+
+test("a look asked for while another runs is never answered from that earlier run: it shows what changed since", async () => {
+  let rows = " 100 1 100 Ss Wed Oct  1 12:00:00 2026\n";
+  const gates: (() => void)[] = [];
+  const exec: AsyncExec = async (_file, args) => {
+    if (args.includes("sid=")) return { code: 1, stdout: "" };
+    const at = rows; // ps reads the table when it starts
+    await new Promise<void>((r) => gates.push(r));
+    return { code: 0, stdout: at };
+  };
+  const t = psTable(() => assert.fail("synchronous"), 4242, exec);
+  const before = t.look!();
+  await new Promise((r) => setImmediate(r));
+  rows = ""; // the process ended after the first look began
+  const after = t.look!();
+  await new Promise((r) => setImmediate(r));
+  gates.forEach((g) => g());
+  assert.deepEqual((await before).list().map((e) => e.pid), [100]);
+  assert.deepEqual((await after).list(), [], "the later look ran ps of its own");
 });
 
 test("a look where ps has a session column reads it; a whole table ps can't read is empty, never a guess", async () => {

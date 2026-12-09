@@ -1,7 +1,7 @@
 // Run: pnpm test server/log-time.test.ts. Server log lines carry their time, except where the journal stamps them.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { stamped, wantsLogTime } from "./log-time";
+import { installLogTime, stamped, wantsLogTime } from "./log-time";
 
 test("a line carries its time unless its stream is the journal's; an inherited JOURNAL_STREAM naming another stream doesn't count", () => {
   const streams = (fd: number) => (fd === 1 ? "12:100" : "12:200");
@@ -23,4 +23,14 @@ test("the time leads the line, and a format string still formats its arguments",
     ["2026-12-09T10:11:12.345Z", { a: 1 }, "x"],
     ["2026-12-09T10:11:12.345Z"],
   ]);
+});
+
+test("installing stamps each console method whose stream isn't the journal's, and only those", () => {
+  const out: [string, unknown[]][] = [];
+  const fake = Object.fromEntries(["log", "info", "debug", "warn", "error"].map((m) => [m, (...a: unknown[]) => void out.push([m, a])])) as unknown as Console;
+  const done = installLogTime({ JOURNAL_STREAM: "12:200" }, () => new Date(0), (fd) => (fd === 1 ? "12:100" : "12:200"), fake);
+  assert.deepEqual(done, ["log", "info", "debug"], "stderr is the journal's here: warn and error are left as they are");
+  fake.log("a");
+  fake.warn("b");
+  assert.deepEqual(out, [["log", ["1970-01-01T00:00:00.000Z a"]], ["warn", ["b"]]]);
 });

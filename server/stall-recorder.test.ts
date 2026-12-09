@@ -349,17 +349,32 @@ describe("the watchdog", () => {
     assert.deepEqual(r.of("memory").map((m) => m.rungBytes), [2000, 1000]);
   });
 
-  test("a footprint that can't be read on a tick leaves that tick to RSS, and a line names RSS alone", () => {
+  test("a footprint read that fails on a tick keeps the last reading: RSS never stands in for it and re-arms the ladder", () => {
     const r = rig();
-    r.io.footprint = 500;
-    r.io.rss = 1200;
+    r.io.rss = 200;
+    r.io.footprint = 1100;
     r.step(true);
-    assert.equal(r.of("memory").length, 0, "the footprint reads under the rung, so RSS over it crosses nothing");
-    r.io.footprint = null;
+    assert.deepEqual(r.of("memory").map((m) => m.rungBytes), [1000]);
+    r.io.footprint = 100;
+    r.step(true, 11 * 60_000); // quiet and low long enough to re-arm
+    r.io.footprint = 1100;
+    r.step(true);
+    assert.equal(r.of("memory").length, 2, "a real fall re-arms it");
+    r.io.footprint = 1100;
+    r.step(true, 11 * 60_000);
+    r.io.footprint = null; // one failed read, RSS far under the rung
+    r.step(true);
+    r.io.footprint = 1100;
+    r.step(true);
+    assert.equal(r.of("memory").length, 2, "a failed read neither re-arms nor crosses again");
+  });
+
+  test("where a reader exists but has never read, the ladder weighs RSS, and a line names RSS alone", () => {
+    const r = rig();
+    r.io.rss = 1200;
     r.step(true);
     const [m] = r.of("memory");
     assert.equal(m?.rungBytes, 1000);
-    assert.equal(m?.rssBytes, 1200);
     assert.equal("footprintBytes" in m!, false);
   });
 

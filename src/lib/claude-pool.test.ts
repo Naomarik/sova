@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { ClaudePoolInfo, ClaudePoolLogin } from "../../shared/protocol";
-import { deviceLoginChip, holderChip, movingText, poolActions, usageText } from "./claude-pool";
+import { accountUsage, deviceLoginChip, holderChip, movingText, poolActions, usageText } from "./claude-pool";
 
 const login = (over: Partial<ClaudePoolLogin> = {}): ClaudePoolLogin => ({
   id: "l-000000a1",
@@ -41,8 +41,30 @@ test("moving and usage words", () => {
   assert.equal(movingText(login({ returnAsked: true })), "Returning after the current turn");
   assert.match(movingText(login({ moving: { op: "leave", state: "draining", reason: "limit" } }))!, /hit its limit/);
   assert.match(movingText(login({ moving: { op: "leave", state: "sending", reason: "idle" } }))!, /keeper/);
-  assert.equal(usageText(login({ usage: { fiveHour: 41.6, sevenDay: 18, at: 1 } })), "5h 42% · weekly 18%");
-  assert.equal(usageText(login()), undefined);
+  assert.equal(usageText(login({ usage: { fiveHour: 41.6, sevenDay: 18, at: 1 } }), 2), "5h 42% · weekly 18%");
+  assert.equal(usageText(login(), 2), undefined);
+});
+
+test("usage: a window's figure shows only until that window resets", () => {
+  const H = 3600_000;
+  const D = 24 * H;
+  const at = 1_000 * D;
+  const u = (over: Partial<NonNullable<ClaudePoolLogin["usage"]>> = {}) => login({ usage: { fiveHour: 50, sevenDay: 100, at, ...over } });
+  // With resets published: each figure goes exactly at its own reset.
+  const r = { fiveHourResetsAt: at + 2 * H, sevenDayResetsAt: at + 2 * D };
+  assert.equal(usageText(u(r), at + 2 * H - 1), "5h 50% · weekly 100%");
+  assert.equal(usageText(u(r), at + 2 * H), "weekly 100%");
+  assert.equal(usageText(u(r), at + 2 * D), undefined);
+  // With none published: a figure older than its window has reset for sure.
+  assert.equal(usageText(u(), at + 5 * H - 1), "5h 50% · weekly 100%");
+  assert.equal(usageText(u(), at + 5 * H), "weekly 100%");
+  assert.equal(usageText(u(), at + 7 * D), undefined);
+  // The account head: the newest reading, less what has reset; an older reading never stands in.
+  const old = login({ id: "l-old", usage: { fiveHour: 10, sevenDay: 20, at: at - D, fiveHourResetsAt: at + 9 * D, sevenDayResetsAt: at + 9 * D } });
+  const fresh = login({ id: "l-new", usage: { sevenDay: 100, at, sevenDayResetsAt: at + D } });
+  assert.equal(accountUsage([old, fresh], at + 1), "weekly 100%");
+  assert.equal(accountUsage([old, fresh], at + D), undefined);
+  assert.equal(accountUsage([login()], at), undefined);
 });
 
 test("the Mesh page chip names what a device holds, or says it holds none", () => {

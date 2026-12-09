@@ -40,14 +40,31 @@ export function movingText(l: ClaudePoolLogin): string | undefined {
   return "Being lent";
 }
 
-/** "5h 42% · weekly 18%", or undefined when the holder has published nothing. */
-export function usageText(l: ClaudePoolLogin): string | undefined {
+const FIVE_HOURS = 5 * 3600_000;
+const ONE_WEEK = 7 * 86400_000;
+
+/** A window's figure is still current: its reset is ahead, or, with no reset published, the reading is younger than the window. */
+const current = (at: number, resetsAt: number | undefined, span: number, now: number): boolean =>
+  typeof resetsAt === "number" ? resetsAt > now : at + span > now;
+
+/**
+ * "5h 42% · weekly 18%" of the holder's published reading, each window only while it is current
+ * (a figure whose window has reset since is dropped, never shown as today's); undefined when nothing
+ * current is left.
+ */
+export function usageText(l: ClaudePoolLogin, now: number): string | undefined {
   const u = l.usage;
   if (!u) return undefined;
   const parts: string[] = [];
-  if (typeof u.fiveHour === "number") parts.push(`5h ${Math.round(u.fiveHour)}%`);
-  if (typeof u.sevenDay === "number") parts.push(`weekly ${Math.round(u.sevenDay)}%`);
+  if (typeof u.fiveHour === "number" && current(u.at, u.fiveHourResetsAt, FIVE_HOURS, now)) parts.push(`5h ${Math.round(u.fiveHour)}%`);
+  if (typeof u.sevenDay === "number" && current(u.at, u.sevenDayResetsAt, ONE_WEEK, now)) parts.push(`weekly ${Math.round(u.sevenDay)}%`);
   return parts.length ? parts.join(" · ") : undefined;
+}
+
+/** The account head's usage: its newest published reading (its logins share one quota), less what has reset. */
+export function accountUsage(logins: readonly ClaudePoolLogin[], now: number): string | undefined {
+  const latest = logins.filter((l) => l.usage).sort((a, b) => b.usage!.at - a.usage!.at)[0];
+  return latest ? usageText(latest, now) : undefined;
 }
 
 /** Which actions a row offers. */

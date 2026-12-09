@@ -15,7 +15,7 @@ import {
   startClaudeLogin,
 } from "../lib/api";
 import { type AccountGroup, accountGroups, addedText, type LoginFacts, loginName, moveAccount, moveLogin, sharedQuotaText } from "../lib/claude-login-groups";
-import { holderChip, movingText, poolActions, usageText } from "../lib/claude-pool";
+import { accountUsage, holderChip, movingText, poolActions } from "../lib/claude-pool";
 import { stampTime } from "../lib/format";
 import { LOGIN_NAME_RULE } from "../../shared/account-limits";
 import { problemOf } from "../../shared/form-rules";
@@ -291,12 +291,6 @@ interface LoginActions {
   usedBy?: Record<string, string[]>;
 }
 
-/** "5h 42% · weekly 18%" of the account's latest published reading (its logins share one quota). */
-function accountUsage(logins: readonly ClaudePoolLogin[]): string | undefined {
-  const latest = logins.filter((l) => usageText(l)).sort((a, b) => b.usage!.at - a.usage!.at)[0];
-  return latest ? usageText(latest) : undefined;
-}
-
 /**
  * The pool (§app.claude-logins/pool, mesh on): every login of every device, one block per
  * account, each login with where it is (this device, another, Free, Stuck), its pin, and the
@@ -362,7 +356,7 @@ function PoolLogins(props: LoginActions & {
                 index={gi()}
                 total={groups().length}
                 busy={props.busy}
-                usage={accountUsage(group.logins)}
+                usage={accountUsage(group.logins, Date.now())}
                 onMove={(by) => order(moveAccount(groups(), gi(), by, loginFacts))}
               >
                 <For each={group.logins}>

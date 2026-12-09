@@ -72,8 +72,9 @@
         <!-- A session row (§app.session-list/content-rules). A slim activity column on the left of
              every row, centred in the row's height: the replying dot, the number of subagents
              working, or the dot over the number; empty when nothing runs. On the right, centred
-             in the row's height, the sigil alone in a slot as wide as the activity column (its
-             empty box when it has nothing to draw), so
+             in the row's height, the sigil alone in a slot as wide as the activity column plus 5px
+             at the row's edge, so it sits 8px in from that edge (its empty box when it has nothing
+             to draw), so
              every title ends at one edge; the facts line, its words led by the time, is drawn on
              every row: line 3 under a summary, draft or reason line, else line 2 itself:
 
@@ -421,8 +422,9 @@ label a person reads says "sessions pane".
 - **The row's frame.** Every session row keeps a slim **activity column** on its left, the same
   width on every row (24px, `--space-5`) whether or not it shows anything, so every title starts at
   one edge. It has at most three lines, and to their right, at the row's right edge, a **sigil
-  slot** mirrors the activity column: the same width (24px, `--space-5`), with the 18px sigil
-  centred in it and in the row's height, so both sides of the row match. A row with nothing for
+  slot** matches the activity column plus a 5px nudge at the edge (29px): the 18px sigil, centred
+  in the row's height, sits 3px from the text, as the activity column's centre would put it, and
+  8px in from the row's right edge, so it doesn't crowd the edge. A row with nothing for
   the sigil to draw keeps its empty box, so every title ends at one edge too and the sigils make one column down the
   whole list. There is no time column: the time leads the facts line. Lines 2 and 3 run under the
   title's column, never under the sigil or the activity column.
@@ -726,11 +728,11 @@ label a person reads says "sessions pane".
   row anatomy and geometry apply without an assessment-line exception.
 - **Sizes at the narrowest pane.** The row's padding is `--space-2` (8px) top and bottom; the
   activity column (`--space-5`, 24px) is its left inset, so its text starts 24px in, and the sigil
-  slot (`--space-5`, 24px, the 18px sigil centred in it, 3px from the pane's edge and 3px from the
-  text) is its right inset, so its text ends 24px from the right edge. Every row's title column is
+  slot (`--space-5` plus a 5px nudge, 29px: the 18px sigil 8px from the pane's edge and 3px from
+  the text) is its right inset, so its text ends 29px from the right edge. Every row's title column is
   the same width, whatever its time: no row widens anything for a long one. So at the narrowest
-  pane (300px) the title column runs 251px in Recent, and 326px on a 375px phone (measured at
-  89085b05d). Lines 2 and 3 run under the same title column. Nothing
+  pane (300px) the title column runs about 246px in Recent, and about 321px on a 375px phone (251px
+  and 326px measured at 89085b05d, less the nudge's 5px). Lines 2 and 3 run under the same title column. Nothing
   wraps (`white-space: nowrap`, text truncating with an ellipsis), nothing clips, and the document
   never gains a horizontal scroll (checked at 300 and 320px panes and on 375 and 390px phones).
 - **Row height.** Every row is two or three lines and its height follows from them alone: the lead
@@ -2841,10 +2843,11 @@ or line 2 with no summary) `--color-ink-muted`, `--fs-micro`. The title's line a
 lines are `--lh-body` and `--lh-micro` rounded to a whole pixel (21px and 14px at the default
 size). Micro here is a
 recorded exception (§design/deviations): the line is a row of short facts, never a sentence.
-`.list-meta` elsewhere stays caption. Row padding `--space-2` top and bottom and one side width,
-`--session-side` (`--space-5`, 24px), left and right: the activity column's room on the left and
-the sigil slot's on the right, each flush with the row's edge, so both sides stay equal if the
-width changes; the text column at least 40px tall; `min-height: --row-height`.
+`.list-meta` elsewhere stays caption. Row padding `--space-2` top and bottom; on the left one side
+width, `--session-side` (`--space-5`, 24px), the activity column's room, and on the right that
+width plus `--session-sigil-nudge` (5px), 29px, the sigil slot's room, each flush with the row's
+edge; both follow `--session-side` if it changes, the nudge staying at the right edge; the text
+column at least 40px tall; `min-height: --row-height`.
 
 **The activity column** (`.session-activity`). Inside the row's box, from its top to its bottom
 on its left edge, `--space-5` wide, its contents stacked and centred both ways with a 3px gap: the
@@ -2860,9 +2863,9 @@ inline-flex, `flex: none`) pulses the same Busy dot it always has.
 **The time** (`.session-time`), the facts line's first words: `--font-mono` at the line's own
 `--fs-micro` (11px at the default size) and line, `--color-ink-muted`, `nowrap`,
 `flex: none`, never in another colour (a replying row's time is a time like any other). No time
-column: the sigil sits in the row's right `--session-side` slot, inside the link's box, the 18px
-sigil centred in it both ways ((24 − 18) / 2 = 3px each side), so the sigils line up down the
-list.
+column: the sigil sits in the row's right slot, inside the link's box, centred in the row's height,
+3px from the text ((24 − 18) / 2) and 8px from the row's right edge (the same 3px plus
+`--session-sigil-nudge`, 5px), so the sigils line up down the list.
 
 **The sigil** (`.row-glyph.session-sigil`, `src/waiting-glyph.css`). The Agents board's row glyph,
 drawn at 18 × 18 in the sidebar (`--sigil`, `SIGIL_PX`; the board's and a Sessions tab's stay

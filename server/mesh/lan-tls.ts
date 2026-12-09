@@ -129,7 +129,7 @@ export function dialFailure(err: unknown): DialFailure {
   const e = err as { code?: unknown; message?: unknown } | null;
   const code = typeof e?.code === "string" ? e.code : "";
   const msg = typeof e?.message === "string" ? e.message : "";
-  if (code === "ECONNREFUSED" || code === "ConnectionRefused" || code === "EHOSTUNREACH" || code === "ENETUNREACH") return "refused";
+  if (code === "ECONNREFUSED" || code === "EHOSTUNREACH" || code === "ENETUNREACH") return "refused";
   if (code === "ETIMEDOUT" || /timed? ?out/i.test(msg)) return "timed out";
   if (/pin mismatch/.test(msg)) return "relay's pin didn't match";
   if (/PROTOCOL_VERSION|VERSION_TOO_LOW|UNSUPPORTED_PROTOCOL/i.test(code + msg)) return "TLS version refused";

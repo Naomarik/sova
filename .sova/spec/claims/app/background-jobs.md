@@ -116,8 +116,8 @@ When a job ends, Sova records it and, unless Stop ended it, sends its chat a car
   job: what is running, for how long, where its output goes (`No output file` when it has none),
   the worker it belongs to, if any, and a `Stop` button. A chat's workers' jobs show in this section
   too.
-- **The marker.** A chat that has shut down with a job running shows a small `job running` marker in
-  the session list (§app.session-list/content-rules). The session's summary carries the count as
+- **The marker.** A chat that has shut down with a job running shows a small `job running` marker on
+  its row's facts line in the session list (§app.session-list/content-rules "Row line 3"). The session's summary carries the count as
   `jobsRunning`, only while its chat has shut down, and counts the chat's own jobs, not its workers'.
 - **Stop needs no chat.** Stop works with the chat shut down, never starts it and sends it no wake
   (§app.background-jobs/end-card).

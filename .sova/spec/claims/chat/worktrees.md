@@ -627,7 +627,7 @@ with no clause has no second line, and with no main folder known it names the ta
 **Beside a branch's name.** Where one line names a branch and says something about it, the place goes
 right after the branch, in one form: `{branch} in {place}`. The merge queue's requests in the
 transcript (§chat.merge-queue/requests), the "not sent yet" note above the message box
-(§chat.merge-queue/decision), the hover of a sidebar session row's branch status
+(§chat.merge-queue/decision), the hover of a sidebar session row's worktree count
 (§app.session-list/content-rules "Row line 3") and the Overseer's roundup rows that show a branch
 (§app.overseer/roundup) use it. With no place known (a card written before the line, a read that
 failed) such a line names the branch alone.
@@ -781,7 +781,8 @@ its branch merged into its base (the merged rule above without the clean tree), 
 its folder gone, whether it reads merged by the removed rule above (`merged: true`). A merged tree
 with uncommitted changes carries it while its own state stays stale or in progress, as above: the
 Session tab's chip, the badge and the attention digest still read that state. The session row no
-longer counts merged worktrees: it shows the chat's branch status instead
+longer counts merged worktrees: it shows its worktree count and one mark per branch state
+instead, each counted over the chat's own rows by the chat's own rule
 (§app.session-list/content-rules "Row line 3", §chat.composer/worktrees-control).
 
 **The row's badge** (§app.session-list/anatomy) is one short phrase from the session's worktrees,

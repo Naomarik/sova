@@ -81,10 +81,14 @@ places is a count that disagrees in one of them.
 
 - **Summary line** — a switch: whether session rows draw their summary line
   (§app.session-list/content-rules, "Row line 2"), the sidebar's and those of the Agents board
-  and a project's Sessions tab (§app.insights/team-cards, §app.project-overseer/sessions-list). **On by default.** Off, every row drops line 2
-  and the topic count that rides on it, and is title over meta; a never-sent session's draft
-  preview still shows, because it is what keeps that row recognizable, and a Needs you row keeps
-  its reason. Nothing else changes: the outline is still written, still sent in the list, and still
+  and a project's Sessions tab (§app.insights/team-cards, §app.project-overseer/sessions-list). **On by default.** Off, a sidebar row is two lines: its
+  title, then what would have been its line 3 (worktrees, branch marks, follow-ups or `restart
+  pending`, chips and the row's other facts), beside the sigil; a row with none of those shows its
+  topic count there in words ("2 topics"), so the sigil always has its line
+  (§app.session-list/content-rules "A row with no summary line"). A board or Sessions tab row
+  drops its summary line. A never-sent session's draft preview still shows, because it is what
+  keeps that row recognizable, and a Needs you row and a project row keep their reason; those rows
+  keep their facts on line 3. Nothing else changes: the outline is still written, still sent in the list, and still
   in the session's own Outline — this is how **this browser** draws the list, not whether summaries
   exist. Which model writes them is Summaries, which is the machine's.
 

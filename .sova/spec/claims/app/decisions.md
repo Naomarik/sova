@@ -204,15 +204,19 @@ appends (one line each).
   `unverified`, which stay until the user acts (§app.decisions/asks-user) — no pane has it open
   and it hasn't been seen since it was checked (the seen store, §app.overseer/seen); a newer turn
   replaces them. A look never clears `asks-you` or `unverified`. Switching
-  the feature off hides every mark and keeps the stored answers. The row's mark is
-  §app.session-list/anatomy; the Overseer's view is §app.overseer/attention-digest.
+  the feature off hides every mark and keeps the stored answers. On the row each kind is a lead
+  mark before the title, after a failed turn, TUI, replying and subagents working and before the
+  unread dot, the first that holds of asks-you, team-stalled, unverified and looping
+  (§app.session-list/content-rules "The lead mark"); the Overseer's view is §app.overseer/attention-digest.
 
 ## §app.decisions/asks-user — Does the reply ask the user?
 
 - Every finished main-session turn's card (§app.decisions/attention-signals) asks one boolean,
   `asks_user` ("does the reply end by asking the user a question, or for a decision, approval or
   information it needs before it can go on?"). A session with an **open alignment question**
-  (§chat.alignment/session-mark: those already put it in Needs you) shows that instead, and a
+  (§chat.alignment/session-mark: those already put it in Needs you) shows that instead in Needs
+  you and the digest (on its row the questions are the sigil's number, and the ask's mark still
+  leads the title), and a
   turn a partner's link message (its question is to the partner) or a topic batch
   (§chat.topics/row) opened gets no card, except a batch of the merge queue's requests
   (§chat.merge-queue/requests), whose reply is asked like any other.
@@ -242,10 +246,11 @@ appends (one line each).
   when the user answers (a turn runs, and the next turn replaces or drops it), the session is
   archived, or, for a restart or merge go, while its version is queued and for good once it has
   landed (§app.decisions/merge-go-asks). Dismissing the row takes it out of Needs you until the chat has something new (§app.session-list/needs-you-dismiss)
-  and leaves this mark. An open alignment question that appears later takes its place.
+  and leaves this mark. An open alignment question that appears later takes its place in Needs
+  you and the digest; on the row the mark stays beside the sigil's number.
 - It is a guess, so it is **never a blocker**: the attention digest carries it as a **soft decide**
   item (§app.overseer/attention-digest), a quiet mark on the session's row (a chat glyph in muted
-  ink, never the accent, §app.session-list/anatomy) and a line in the
+  ink, never the accent, the row's lead mark, §app.session-list/content-rules) and a line in the
   Overseer's digest. Needs you lists it in its softer tier and the Overseer's "need you" count
   counts it, but it never wakes the Overseer with a brief and never sends a phone notification.
   It goes after 7 idle days (no reply since), like every soft item.
@@ -316,8 +321,8 @@ commits, and the turn card's stored kind says what counts as this ask. Every oth
   condition fails.
 - The attention digest shows it as a **decide** item of the session, kind `team-stalled`:
   "Waiting on {names}, quiet for {n} min.", dated by when the quiet began — unless the session
-  already has an `open-questions` or `asks-you` item. Like `asks-you` it is a quiet row mark (a clock glyph in muted ink, never the accent,
-  §app.session-list/anatomy) and a line
+  already has an `open-questions` or `asks-you` item. Like `asks-you` it is a quiet row mark (a clock glyph in muted ink, never the accent, the row's
+  lead mark, §app.session-list/content-rules) and a line
   in the Overseer's digest only: never Needs you, the "need you" count, a brief or a phone
   notification.
 

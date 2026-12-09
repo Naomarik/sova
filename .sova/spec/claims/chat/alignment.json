@@ -205,7 +205,15 @@
       "server/transcript-cards.ts",
       "server/extension-openings.integration.test.ts",
       "server/session-scan.ts",
-      "server/session-summaries-saved.test.ts"
+      "server/session-summaries-saved.test.ts",
+      "server/harness/pi/golden/expected/synthetic/align-merge/align-scan.json",
+      "server/session-summaries-store.ts",
+      "server/session-summaries.snapshot.json",
+      "shared/wire-areas.json",
+      "src/lib/summary-diff.test.ts",
+      "src/components/WaitingGlyph.tsx",
+      "src/lib/waiting.ts",
+      "src/lib/waiting.test.ts"
     ],
     "requires": [
       "§chat.alignment/state",
@@ -215,8 +223,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-06T16:31Z",
-      "source": "pi-session:01a24af8-c3bd-72ab-84b0-b278df71e813#28206eba"
+      "at": "2026-12-09T14:39Z",
+      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#1d4351f5"
     }
   },
   "§chat.alignment/settings-file": {

@@ -249,7 +249,9 @@
       "src/lib/section-reveal.test.ts",
       "src/lib/section-reveal.browser.test.ts",
       "src/components/ProjectIcon.tsx",
-      "server/projects/spaces.ts"
+      "server/projects/spaces.ts",
+      "src/app.css",
+      "server/sidebar-guide-lines.integration.test.ts"
     ],
     "requires": [
       "§app.session-list/organizations",
@@ -257,8 +259,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-11-17T18:25Z",
-      "source": "pi-session:db324931-6073-4928-bbcb-6efe7088a6cc#cd3727c2"
+      "at": "2026-12-09T14:39Z",
+      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#1d4351f5"
     }
   },
   "§app.projects/placement": {

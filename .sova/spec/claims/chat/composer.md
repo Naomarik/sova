@@ -822,7 +822,7 @@ wrapped message reads as one column beside it, at the 390px phone width too.
 - **Its size.** The glyph draws 30px wide and about 31px tall, so its number and numeral read at
   a glance; it still sits on the bottom text line and never makes the box taller.
 - **The ring.** A 270° arc open at the bottom: its track in the border colour (stroke 2.6 units), and over it in
-  muted ink, the sidebar context ring's own pair, the chat's **context arc**: the share of its context window the last reply left filled,
+  muted ink, the pair the sidebar row's sigil also draws, the chat's **context arc**: the share of its context window the last reply left filled,
   the reading the session head's gauge shows (§chat/context-window: the open chat's live fill),
   in the warn tone from 80% and the error tone from 95%, the head's own steps. With no context
   reading (the window unknown, no reply yet, or just compacted) it draws the track alone. The
@@ -1108,9 +1108,10 @@ The actions are the merge verbs (§app.project-services/merge-verbs). Land sends
 showed, so a branch that moved meanwhile lands what the user saw (§app.merge-queue/approve). After one, the row is read again
 at once and then follows the queue's feed. A refusal shows its reason under the row and leaves the
 row as it was. The modal, the control and the pane's Worktrees rows (§chat.worktrees/pane) read the
-same state, so they always agree. The chat's row in the session list shows the control's headline
-too, by the same rule from the rows the list last read, as a symbol and its figure with these
-words in its hover; how far it can lag is §app.session-list/content-rules "Row line 3". Nothing here shows live state or offers a restart.
+same state, so they always agree. The chat's row in the session list shows its worktree count and one
+mark per branch state that holds, each counted over the same rows by the same rule from the rows
+the list last read, as a symbol and (with more than one worktree) its figure, with its words in
+its hover; how far it can lag is §app.session-list/content-rules "Row line 3". Nothing here shows live state or offers a restart.
 
 ## §chat.composer/land-confirm — Land asks once
 

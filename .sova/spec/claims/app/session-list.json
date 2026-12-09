@@ -5,12 +5,17 @@
     "evidence": "verified",
     "code": [
       "src/components/Sidebar.tsx",
-      "src/design/base.css"
+      "src/design/base.css",
+      "src/lib/session-row.test.ts",
+      "src/lib/session-row.snapshot.json",
+      "src/lib/branch-status.ts",
+      "src/components/WaitingGlyph.tsx",
+      "src/app.css"
     ],
     "agreed": {
-      "by": "omar",
-      "at": "2026-10-27T08:48Z",
-      "source": "pi-session:01a1735d-d92b-70d4-a656-e4521f0fd84f#d9c4dc3f"
+      "by": "user",
+      "at": "2026-12-09T14:39Z",
+      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#1d4351f5"
     }
   },
   "§app.session-list/anatomy": {
@@ -26,12 +31,15 @@
       "src/lib/session-row.test.ts",
       "src/lib/session-row.snapshot.json",
       "src/lib/branch-status.ts",
-      "src/app.css"
+      "src/app.css",
+      "src/components/WaitingGlyph.tsx",
+      "src/lib/signals.ts",
+      "src/design/base.css"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-11-03T16:04Z",
-      "source": "pi-session:01a1a1b7-c99c-75b6-8a92-b66649ed6742#43572b80"
+      "at": "2026-12-09T14:39Z",
+      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#1d4351f5"
     }
   },
   "§app.session-list/archive-by-date": {
@@ -125,8 +133,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-11-24T11:20Z",
-      "source": "pi-session:bba371e6-c04d-4cbe-88ff-2e14aab0de49#1a08fb1a"
+      "at": "2026-12-09T14:40Z",
+      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#1d4351f5"
     },
     "code": [
       "server/archive-compress/tar.ts",
@@ -148,7 +156,9 @@
       "server/archive-compress/compress.test.ts",
       "server/archive-compress/auto.test.ts",
       "server/archive-compress/cleanup-compress.test.ts",
-      "src/lib/session-context-menu.test.ts"
+      "src/lib/session-context-menu.test.ts",
+      "src/lib/session-row.test.ts",
+      "src/lib/session-row.snapshot.json"
     ]
   },
   "§app.session-list/archive-org-guard": {
@@ -273,12 +283,22 @@
       "src/lib/row-context.ts",
       "src/lib/context.ts",
       "server/session-scan.ts",
-      "server/sessions-index-tracked.test.ts"
+      "server/sessions-index-tracked.test.ts",
+      "src/lib/signals.ts",
+      "src/lib/signals.test.ts",
+      "src/components/WaitingGlyph.tsx",
+      "src/lib/waiting.ts",
+      "src/lib/waiting.test.ts",
+      "src/waiting-glyph.css",
+      "src/lib/row-place.test.ts",
+      "src/lib/row-place-rule.test.ts",
+      "src/design/base.css",
+      "src/lib/list-place-row.test.ts"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-03T16:32Z",
-      "source": "pi-session:bbe174f6-0b3d-4dad-9f3d-4f4853cba220#7ecbb1f5"
+      "at": "2026-12-09T14:39Z",
+      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#1d4351f5"
     }
   },
   "§app.session-list/drop-overlay": {
@@ -461,9 +481,9 @@
       "src/design/base.css"
     ],
     "agreed": {
-      "by": "omar",
-      "at": "2026-10-27T08:48Z",
-      "source": "pi-session:01a1735d-d92b-70d4-a656-e4521f0fd84f#d9c4dc3f"
+      "by": "user",
+      "at": "2026-12-09T14:39Z",
+      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#1d4351f5"
     }
   },
   "§app.session-list/list-builds": {
@@ -654,8 +674,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-03T08:48Z",
-      "source": "pi-session:e8433cbc-4664-41ba-a319-a290aefc3105#6b1c9f9a"
+      "at": "2026-12-09T14:39Z",
+      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#1d4351f5"
     }
   },
   "§app.session-list/needs-you-dismiss": {
@@ -758,8 +778,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-03T08:48Z",
-      "source": "pi-session:e8433cbc-4664-41ba-a319-a290aefc3105#6b1c9f9a"
+      "at": "2026-12-09T14:39Z",
+      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#1d4351f5"
     }
   },
   "§app.session-list/recent": {
@@ -772,12 +792,13 @@
       "src/lib/profile-cards.test.ts",
       "src/lib/regions.ts",
       "src/lib/home-sessions.ts",
-      "src/lib/home-sessions.test.ts"
+      "src/lib/home-sessions.test.ts",
+      "src/components/Sidebar.tsx"
     ],
     "agreed": {
-      "by": "omar",
-      "at": "2026-10-27T08:48Z",
-      "source": "pi-session:01a1735d-d92b-70d4-a656-e4521f0fd84f#d9c4dc3f"
+      "by": "user",
+      "at": "2026-12-09T14:39Z",
+      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#1d4351f5"
     }
   },
   "§app.session-list/regions-top-and-archive": {
@@ -820,9 +841,9 @@
       "server/session-scan.ts"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-11-29T01:51Z",
-      "source": "pi-session:bbe9f0e6-3a09-4812-859f-3934e669df3d#b1d07c6a"
+      "by": "user",
+      "at": "2026-12-09T14:39Z",
+      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#1d4351f5"
     }
   },
   "§app.session-list/row-menu": {
@@ -941,8 +962,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-11-05T03:27Z",
-      "source": "pi-session:7a8b8c03-b81f-47d1-9e59-15d1a003d310#f0aa11bd"
+      "at": "2026-12-09T14:39Z",
+      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#1d4351f5"
     }
   },
   "§app.session-list/states": {
@@ -967,7 +988,12 @@
   "§app.session-list/tokens": {
     "kind": "note",
     "authority": "accepted",
-    "evidence": "verified"
+    "evidence": "verified",
+    "code": [
+      "src/design/base.css",
+      "src/app.css",
+      "src/waiting-glyph.css"
+    ]
   },
   "§app.session-list/working-now": {
     "kind": "behavior",

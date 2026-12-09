@@ -1066,8 +1066,8 @@ can't disagree, and nothing is fetched, sent or stored.
 ## §app.insights/aggregate-chips-live-vs-working — Aggregate chips: "Live" vs "Working"
 
 - **Live** is session-level: a TUI has the file open. It keeps the accent everywhere and says
-  the same word everywhere: §app/session-list's sidebar row carries it as a **static** `TUI` chip in the rail
-  (no dot), and the session head as a **static** `TUI` chip. The pulse moved to Busy and to
+  the same word everywhere: §app/session-list's sidebar row carries it as a **static** `TUI` lead mark before
+  the title (no dot), and the session head as a **static** `TUI` chip. The pulse moved to Busy and to
   running work; no TUI mark pulses anywhere (§design.ground-rules/motion).
 - **Working** is worker-level: a subagent is mid-task. On a member row it's
   `.chip-accent.chip-live` "Working", and pulses only when live-sourced (see Team cards). The one
@@ -1076,17 +1076,17 @@ can't disagree, and nothing is fetched, sent or stored.
   sessions and 5 subagents" (§app.session-list/working-now).
 - **Aggregates are neutral** `.chip.chip-count`, with no dot and no pulse, so each row has only
   one pulsing thing:
-  - **Session rows (§app/session-list):** no chip at all. The count is a bare `{n}`, with no icon, in the row's
-    left rail (`.session-rail-count`), under the row's state, when `live?.workers?.working ≥ 1`.
-    Hidden at 0 or when absent. `.session-rail-count-live` pulses the figure, and only on a
-    row with no Busy dot, whose pulse would otherwise be a second moving thing.
-  - **Session head:** no chip at all, working or not, team or not. The count is already the
-    sidebar row's rail count, and the head's row goes to the title and
+  - **Session rows (§app/session-list):** no chip and no figure. While `live?.workers?.working ≥
+    1` the row's lead mark can be its muted subagents-working mark, the `subagents` glyph pulsing
+    (when nothing ahead of it holds; a Busy row's mark is the replying dot, so one thing moves), whose `title` and the row's accessible name give the count ("3 subagents working
+    now"); the number itself is in the chat.
+  - **Session head:** no chip at all, working or not, team or not. The count is in the chat's
+    subagents trigger and the session pane, and the head's row goes to the title and
     the context readout (§chat.context-window/width-budget). The Agents page, the composer's
     subagents trigger and the session pane keep their own counts.
-  - The count inside a sidebar session row is **never** a link, because an `<a>` can't nest in
-    the row's link — and now it sits outside the link, in the rail, as a `tabindex="-1"` button.
-    The foot's Agents row is still the way to the page from the sidebar.
+  - The mark inside a sidebar session row is **never** a link or a button: it is part of the
+    row's link, which opens the session. The foot's Agents row is still the way to the page from
+    the sidebar.
 
 ## §app.insights/usage-page-and-agents-page — Usage page (`#/usage`) and Agents page (`#/agents`)
 
@@ -1914,7 +1914,7 @@ chips and totals, its own Needs-you rule (below) and its paging.
   composer's waiting glyph (§chat.composer/waiting-badge) at about 22px, its number in the
   same proportion to the ring as the composer's (so the two read alike), at every width, stacked rows included: the 270°
   ring's track; over it the session's **context arc** in muted ink on a faint track (the sidebar
-  context ring's colours), the share of its context
+  row's sigil's colours), the share of its context
   window the last reply left filled, in the warn tone from 80% and the error tone from 95% (the
   head's steps); in the middle the number of its open alignment questions, "99+" past 99. No arc
   without a window or right after a compaction; no number with no open question; never the

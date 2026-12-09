@@ -20,33 +20,36 @@ the top step by a glyph too, so it never rests on hue alone.
 ## §chat.context-window/sidebar-ring — The list ring: a deliberate exception
 
 **A ring is a bar**, and the rule above says the context readout is never one standing alone.
-Two list rows get one alone anyway: the session row (§app/session-list, line 3) and the
-session pane's worker row (§app.subagents-pane/worker-rows, line 1). The Agents board's rows
-(§app.insights/team-cards) and a project Sessions tab's rows (§app.project-overseer/sessions-list)
-draw no ring (they have no facts line): their context is the arc of the title glyph, the
-composer's waiting glyph (§chat.composer/waiting-badge), which steps, hides and words its
-reading by the same rules (no arc without a window or right after a compaction; the hover
-"Context: {n}% used, as of the last reply"). The heads borrow the same
-ring but never alone: the session heads put the token count beside it
+One list row gets one alone anyway: the session pane's worker row
+(§app.subagents-pane/worker-rows, line 1). The sidebar's session rows (§app/session-list), the
+Agents board's rows (§app.insights/team-cards) and a project Sessions tab's rows
+(§app.project-overseer/sessions-list) draw no ring of their own: their context is the arc of the
+composer's waiting glyph (§chat.composer/waiting-badge) — the sidebar row's sigil under its time,
+the board's and Sessions tab's title glyph — which steps, hides and words its reading by the same
+rules (no arc without a window or right after a compaction; the hover "Context: {n}% used, as of
+the last reply", which the sidebar's sigil follows with its open questions). The heads borrow the
+same ring but never alone: the session heads put the token count beside it
 (§chat.context-window/markup), and the session pane's view head the percent in words
 (§app.subagents-pane/transcript-view). This is the exception, stated once, with what buys it,
-and it covers exactly those rows:
+and the glyph's arc on those rows stands on the same grounds:
 
 - **It is list-scale, where text is not affordable.** The head has 56px and a full line to spend;
-  a row's meta line has 250px already holding a timestamp and a model id, and 279 of them scroll
+  a row has a narrow line already holding its facts, and 279 of them scroll
   past. "24%" on every row is 279 numbers to read when the question is *which rows are close to
   the edge* — a question a shape answers at a glance and a column of digits does not.
 - **It is static.** No animation, no transition, no indeterminate state, no pulse. It never
   reports that something is happening, only what the last reply left behind. The row's one
-  sanctioned moving thing is still the Busy dot.
+  sanctioned moving thing is still its replying mark.
 - **The AMOUNT is the signal; hue only repeats it.** The arc length carries the fact at every
   value, including every value under 80% where there is no hue at all. `.context-warn` and
   `.context-error` recolour a ring that is *already visibly three-quarters or all the way round*.
   So this is not status by hue alone, and it doesn't need the dot-plus-word rule the chips live
   under — there is no word to drop, because the geometry is the word.
-- **The sentence is the head's sentence.** The `title` is `contextSentence`, byte for byte what
-  the head's gauge and `#context-desc` say. Hover or long-press gets the exact numbers; nothing
-  is only in the ring.
+- **The sentence is the head's sentence.** The worker row's ring `title` is `contextSentence`,
+  byte for byte what the head's gauge and `#context-desc` say; the glyph's hover says "Context:
+  {n}% used, as of the last reply" (on the sidebar's sigil, then " · {n} open questions").
+  Hover or long-press gets the numbers, and the session's head the exact ones; nothing is only in
+  the arc.
 - **The head keeps its text, and that is why the exception is safe.** A bar cannot say
   "compacted" and cannot name a token count. The head is where those sentences are said — the
   session head for a session row, the pane's view head for a worker row — so the ring never has
@@ -60,8 +63,8 @@ and it covers exactly those rows:
 | Just compacted (`null` after a compaction row) | **No ring.** An empty ring would read as 0%, which is a claim we can't make | The head, in words: "compacted" |
 | No reply yet (`null`, no compaction) | **No ring.** Nothing has filled anything | The transcript's empty state, "Nothing sent yet" |
 
-In all three the meta line simply ends after the model, and the line's right edge is empty; on a
-board or Sessions tab row the title glyph draws no arc.
+In all three the worker row's line simply has no ring; a sidebar row's sigil and a board or
+Sessions tab row's title glyph draw no arc, and the sigil shows the open questions alone, if any.
 
 ## §chat.context-window/honesty — Honesty: what the row's number is, and isn't
 

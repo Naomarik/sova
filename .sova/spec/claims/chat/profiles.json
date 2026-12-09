@@ -9,7 +9,10 @@
       "src/components/Sidebar.tsx",
       "src/components/Thread.tsx",
       "src/lib/profile-start.ts",
-      "src/components/ChatView.tsx"
+      "src/components/ChatView.tsx",
+      "src/app.css",
+      "src/lib/session-row.test.ts",
+      "src/lib/session-row.snapshot.json"
     ],
     "requires": [
       "§chat.profiles/model",
@@ -17,9 +20,9 @@
       "§chat.profiles/singleton"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-11-24T13:59Z",
-      "source": "pi-session:85046b90-411b-4ac3-8415-281a9614ae6e#6e0b0870"
+      "by": "user",
+      "at": "2026-12-09T14:39Z",
+      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#1d4351f5"
     }
   },
   "§chat.profiles/applying": {

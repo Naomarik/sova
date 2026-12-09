@@ -53,7 +53,7 @@
     <!-- First region: Needs you (§app.session-list/needs-you), only while a session is blocked on
          you. Then Recent (§app.session-list/recent), then the user's own groups (§app.session-list/groups).
          There is no Profiles region: a session that runs with a profile keeps its row where it lives,
-         with its badge (§chat.profiles/after-first-message). All three omitted here for length. Then Automations and Projects (§app.projects/list), then Folders (below); then Organizations
+         with its chat showing the profile (§chat.profiles/after-first-message). All three omitted here for length. Then Automations and Projects (§app.projects/list), then Folders (below); then Organizations
          (§app.session-list/organizations), then the Archive (§app.session-list/regions-top-and-archive). -->
     <details class="session-group" aria-labelledby="g-1" open>
       <summary class="session-group-head">
@@ -68,110 +68,64 @@
         </h3>
       </summary>
       <ul class="list">
-        <!-- The rail is the row's state, on the LEFT: the word TUI, or Busy's bare dot, then a
-             worker count. Every row has one, even an empty one, so every title starts on the
-             same edge:
+        <!-- A session row (§app.session-list/content-rules). No left gutter: the text starts at
+             the list's own 16px inset. One fixed column on the right, centred in the row's height,
+             holds the time over the sigil; line 3 runs under the title's column, only when it has
+             facts:
 
-               [=] ~/webapps/sova                              4
-              TUI   Add a watch endpoint for TUI sessions
-              3 ⚙   Wiring /ws/watch to the session tailer       (7)
-                    2h ago · Opus 5                               ◔
-            2├──30px──┤2├───────── 270 at a 320px sidebar ─────────┤
+               [=] ~/webapps/sova                                 4
+                   ● Merge queue retries and holds            5h ago
+                     Merge queue history review and landing…   (3)
+                     ⑂ 2 ▲ 1 ◷ 1 · 1 follow-up                  ··
+                 ├────────── title column ──────────┤├─ time ─┤
 
-             Line 1 is the title and no indicator — the rail exists because
-             chips beside the title cost it width. Only inline marks may lead
-             it (below: the turn-error mark or the unread dot, then the needs-you mark). Lines 2 and 3 each carry
-             ONE indicator on a shared right edge: the topic count on the
-             "now" line, the context ring on the meta line.
+             Line 1: at most ONE lead mark (failed turn, TUI, replying, subagents working, a
+             needs-you kind, unread: the first that holds), the draft pencil, the title (bolder
+             when unread), the baton holder. Line 2: the summary (or the draft line, or a
+             project's reason line, or with no summary line 3's facts or "N topics"). Line 3: whose
+             and where, the worktree count and one muted mark per branch state (with its count
+             when there is more than one worktree), what became of it, the readiness badge,
+             extensions' chips. The sigil: the composer's glyph at row size, its arc the context
+             used, its number the open alignment questions, a dot per open alignment.
         -->
         <li class="session-row-shell session-row-shell-current">
-          <div class="session-rail">
-            <!-- at most one state: the TUI word (accent, static) or, when nothing holds it in a
-                 TUI, Busy — <button class="session-rail-item session-rail-state chip chip-info
-                 chip-live"> holding one <span class="session-rail-dot"> and no word (info, pulsing) -->
-            <button type="button" tabindex="-1"
-                    class="session-rail-item session-rail-state session-rail-tui chip chip-accent"
-                    aria-label="Open in a TUI. Pid 8124, status working."
-                    title="Open in a TUI · pid 8124 · working">TUI</button>
-            <!-- only when n > 0; a bare figure, no icon; .session-rail-count-live pulses the figure
-                 unless Busy already pulses -->
-            <button type="button" tabindex="-1"
-                    class="session-rail-item session-rail-count session-rail-count-live"
-                    aria-label="3 subagents working now" title="3 subagents working now">
-              <span class="text-num">3</span>
-            </button>
-          </div>
-          <a class="list-row list-row-interactive session-row" href="#/s/…" aria-current="page">
+          <a class="list-row list-row-interactive session-row session-row-unread" href="#/s/…"
+             aria-current="page">
             <div class="list-main">
-              <!-- line 1 may lead with inline marks, each aria-hidden with its words in a hidden span:
-                   ONE leading state mark (§app.overseer/seen), in one slot:
-                     turn error   alert-circle, --status-error   "Turn failed. "   when `turnError` is set:
-                                  the last turn stopped with an error (pi's stopReason "error"), since
-                                  you looked — even on a session Sova never stamped. Its span's `title`:
-                                  "The last turn stopped with an error: {message}", or without a message
-                                  "The last turn stopped with an error."
-                     unread dot   7px accent dot                 "New activity. "  otherwise, when `unread` is set
-                   The error takes the dot's place, never sits beside it: an errored reply since you
-                   looked is new activity too. Both come from the server and clear on a visit alike.
-                   Then at most ONE needs-you mark, the most urgent kind first:
-                     questions    count alone, --color-accent    "3 open questions. "  (§chat.alignment/session-mark)
-                     asks-you     chat,         --color-accent   "Asks you something. "  (§app.decisions/asks-user)
-                     unverified   check,        muted ink        "Done, not checked. "  (§app.decisions/attention-signals)
-                   Open questions come from the session's `align` counts; asks-you from the server's
-                   attention signals (the session's `signals.kinds`, §app.decisions/attention-signals);
-                   kind precedence first. The glyph sits in a span whose `title` says the fact in one
-                   sentence, then its source ("3 open questions in 2 alignments. From code.", "The
-                   last reply waits on your approval. Guessed by Jev.", "The last reply says it's
-                   done, but names something it didn't run or check. Guessed by Jev."). An ask's
-                   sentence names its kind when the turn card gave one (decision, approval,
-                   information), else "The last reply asks you something.". Done, not checked is
-                   news: gone once the session is seen after it was classified.
-                   Kinds differ in shape as well as tone: questions are the bare accent count, no glyph. Asks-you stays until the user answers (their next turn replaces it); open questions stay until they are answered, the user moves on, or align is turned off. No
-                   mark shows while this tab runs a turn there.
-                   Every line-1 mark is hidden on the open session,
-                   so this row (the open one) has none; on another row line 1 reads:
-                   <p class="list-title"><span class="session-unread" aria-hidden="true"></span><span
-                     class="visually-hidden">New activity. </span><span class="session-signal-wrap"
-                     title="3 open questions in 2 alignments"><span class="icon icon-sm session-signal
-                     session-signal-questions" style="--icon:url(/icons/chat.svg)" aria-hidden="true"></span><span
-                     class="session-signal-count text-num" aria-hidden="true">3</span></span><span
-                     class="visually-hidden">3 open questions. </span>{title}</p>
-                   The subagent marks come only from `workerSignals`, which the server sends only while
-                   they apply. -->
-              <p class="list-title">Add a watch endpoint for TUI sessions</p>
-              <!-- line 2: the "now" line, then the outline's topic count -->
+              <!-- line 1: the lead mark (aria-hidden, its words hidden beside it or in the clauses
+                   at the end), then the title. The open row shows no failed-turn, needs-you or
+                   unread mark; TUI, replying and subagents working show on every row. Here: the
+                   subagents-working mark (the `subagents` glyph, muted, pulsing). -->
+              <p class="list-title" title="Merge queue retries and holds"><span
+                   class="session-lead session-lead-working" title="3 subagents working now"
+                   aria-hidden="true">…subagents…</span><span class="visually-hidden">New activity. </span>Merge queue retries and holds</p>
+              <!-- line 2: the summary; with no summary to show, line 3's facts come up here -->
               <div class="list-line list-summary-row">
-                <p class="list-summary" title="…">Wiring /ws/watch to the session tailer</p>
-                <span class="session-topics text-num" title="7 topics in this session">7</span>
+                <p class="list-summary" title="…">Merge queue history review and landing improvements</p>
               </div>
-              <!-- line 3: time, then the session's branch status, the chat's own headline
-                   (§chat.composer/worktrees-control; §app.session-list/content-rules "Row line 3")
-                   as a 12px symbol and the bare figure, no words: exclamation circle (needs you,
-                   warn), warning triangle (needs a fix, error), check circle (ready, success),
-                   progress mark (checking, accent, still), clock (queued, info), branch glyph
-                   ({n} worktrees, muted); never wrapped and never grown, the figure aria-hidden
-                   with the words beside it for AT:
-                   <span class="session-branch-status session-branch-status-success session-branch-status-ready" title="2 ready …"><span class="icon icon-sm" style="--icon:url(/icons/check-circle.svg)" aria-hidden="true"></span><span class="text-num" aria-hidden="true">2</span><span class="visually-hidden">2 ready. …</span></span>
-                   — then the muted readiness badge when there is one ("restart pending", "2
-                   follow-ups" — lowercase, the meta's own muted voice, no tone, never wrapped; its
-                   `title` the per-worktree lines; the place's built-in, §app.extensions/row-chips),
-                   then the chips extensions add there (none without one), then model, then the context ring. A tagged row's
-                   `.list-meta` has the `title` "Topic: bug fix (tagged automatically)"; the topic
-                   shows nowhere else on the row. A remote row opens the line with its
-                   own mark (§app/session-list "Remote sessions"): one 6px muted dot before the time. Local rows
-                   open with the time, as here. -->
+              <!-- line 3: only with facts; the marks are aria-hidden, their words in the titles and
+                   in the row link's name -->
               <div class="list-line list-meta-row">
-                <p class="list-meta">2h ago · <span class="session-branch-status session-branch-status-success session-branch-status-ready" title="2 ready …"><span class="icon icon-sm" style="--icon:url(/icons/check-circle.svg)" aria-hidden="true"></span><span class="text-num" aria-hidden="true">2</span><span class="visually-hidden">2 ready. …</span></span> · <span class="session-readiness" title="feat/c: merged, 19 commits ahead">2 follow-ups</span> · <span class="text-mono" title="anthropic/claude-opus-5">Opus 5</span></p>
-                <span class="context-ring {context-warn|context-error}" title="{the head's exact sentence}">
-                  <svg viewBox="0 0 12 12" aria-hidden="true">
-                    <circle class="context-ring-track" cx="6" cy="6" r="5" fill="none"/>
-                    <circle class="context-ring-fill" cx="6" cy="6" r="5" fill="none"
-                            transform="rotate(-90 6 6)" style="stroke-dasharray:…;stroke-dashoffset:…"/>
-                  </svg>
-                </span>
+                <p class="list-meta"><span class="session-worktrees" title="feat/a in ~/webapps/sova: Needs a fix · …&#10;feat/b in ~/webapps/sova: Queued · 2nd"><span
+                     class="session-worktrees-count" aria-hidden="true"><span class="icon icon-sm"
+                     style="--icon:url(/icons/branch.svg)"></span><span class="text-num">2</span></span><span
+                     class="session-branch-mark session-branch-mark-fix" title="1 branch needs a fix"
+                     aria-hidden="true"><span class="icon icon-sm" style="--icon:url(/icons/alert-triangle.svg)"></span><span
+                     class="text-num">1</span></span><span class="session-branch-mark session-branch-mark-queued"
+                     title="1 branch queued" aria-hidden="true"><span class="icon icon-sm"
+                     style="--icon:url(/icons/clock.svg)"></span><span class="text-num">1</span></span><span
+                     class="visually-hidden">2 worktrees: 1 branch needs a fix, 1 branch queued. </span></span> · <span
+                     class="session-readiness" title="feat/c: merged, 19 commits ahead">1 follow-up</span></p>
               </div>
             </div>
-            <span class="visually-hidden">, open in a TUI</span><span class="visually-hidden">, 3 subagents working now</span>
+            <!-- the time column: the time (or "replying"), then the sigil, inert, no tab stop; with
+                 nothing to draw the sigil keeps its empty box (.row-glyph-empty) -->
+            <div class="session-aside">
+              <span class="visually-hidden">, </span><span class="session-time">5h ago</span>
+              <span class="row-glyph session-sigil" aria-hidden="true"
+                    title="Context: 85% used, as of the last reply · 3 open questions">…the glyph: track, arc, 3, one dot…</span>
+            </div>
+            <span class="visually-hidden">, 3 open questions</span><span class="visually-hidden">, 3 subagents working now</span>
           </a>
         </li>
       </ul>
@@ -188,7 +142,7 @@ Below 768px the button is not rendered, because the pane there is the whole scre
 nothing to collapse into.
 
 The row does not display spec assessment observations or append them to readiness titles.
-Its ordinary branch status, readiness badge, and three-line anatomy remain as above.
+Its ordinary worktree line, readiness badge, and two-or-three-line anatomy remain as above.
 
 ## §app.session-list/spine — The spine
 
@@ -305,18 +259,19 @@ label a person reads says "sessions pane".
   uppercased in the string itself (in code points, so an emoji stays whole). A title with no
   words has no monogram, and the tile shows the `chat` icon instead. The monogram is a
   place-marker, not a name — two sessions can share one — so the tile's `title` and `aria-label`
-  are **one string**: "{title} · {folder} · {model}", the folder and model given the row's own
-  treatment (`~`-shortened path, or the remote placement; a session with no model drops that
-  part), followed verbatim by the clauses the row link's accessible name carries (§app.session-list/accessibility) — ", open in a TUI", ", pi is replying in this session", ", {n} subagents
+  are **one string**: "{title} · {folder} · {model}", the folder given the row's own
+  treatment (`~`-shortened path, or the remote placement) and the model its short name (a session
+  with no model drops that part; the tile keeps the model the row no longer shows), followed by
+  the tile's state clauses — ", open in a TUI", ", pi is replying in this session", ", {n} subagents
   working now", and the remote mark's suffix. The open session's tile carries
   `aria-current="page"` and the row's current tint.
   With no Recent sessions the `nav` is still rendered, empty, so the groups below it don't move.
-- **One status dot per tile**, top-right, from the row rail's own states and tones:
+- **One status dot per tile**, top-right, from the row's own lead-mark states and tones:
   `.spine-dot-live` (a TUI has it — `--color-accent`, static), `.spine-dot-busy` (pi is replying —
   `--status-info`, pulsing), `.spine-dot-working` (≥1 subagent working — a hollow
-  `--color-ink-muted` ring, pulsing). The row can show a TUI pill and a worker count at once; a
-  tile has room for one mark, so it shows the first that holds of **TUI, Busy, working** — the
-  rail's own "TUI wins" order, then the aggregate last. The tile's name still says all of them.
+  `--color-ink-muted` ring, pulsing). A tile has room for one mark, so it shows the first that
+  holds of **TUI, Busy, working** — the row's lead-mark order (§app.session-list/content-rules).
+  The tile's name still says all of them.
 - **Region counts.** Needs you, Folders, Organizations and the Archive, each an icon over its count and named
   "{Region} · {n} sessions" in its `title` and `aria-label` (Folders counts folders: "Folders · {n}
   folders", 1: "1 folder") (Organizations adds " · {k} waiting on you"
@@ -342,7 +297,7 @@ label a person reads says "sessions pane".
   "{n} sessions open in a TUI" (every live session, whatever the search filters), only at
   n ≥ 1, with `.spine-stats` omitted when both are left out. They are **facts, not doorways**: nothing
   opens. Pointer users get the sentence as the `title`; a tap raises the same sentence as a toast,
-  the rail's precedent (§app.session-list/accessibility — there is no hover on touch).
+  since there is no hover on touch.
 - **The foot** — Usage (`#/usage`), Resource monitor, Agents (`#/agents`) and Settings, the
   expanded foot's two doorways and two buttons, in that order: the monitor sits right after
   Usage, as it sits beside the Usage glance. Above Usage, only while the landing bar has something
@@ -414,16 +369,15 @@ label a person reads says "sessions pane".
   holds remote sessions and again when the set of targets it uses changes; if that fails, the name
   stands in. Search matches the target's name, label and remote folder instead of the placeholder.
 
-  **Row remote mark.** Every remote row carries its own mark on line 3, at the left edge before
-  the time: a 6px `.chip-dot` in the meta line's own muted ink — the connection dot's idiom
+  **Row remote mark.** Every remote row carries its own mark among line 3's facts, after the owner
+  and host marks (with the Summary line off or no summary, on line 2): a 6px `.chip-dot` in the facts line's own muted ink — the connection dot's idiom
   without its tones, since remote-ness is a property of the row (`SessionSummary.target`/
   `remoteCwd`, per session), not of its group's first row, and a user group can mix remote rows
   with local ones beside them. The dot says "this runs on another host". `title` is
   `Remote: name (host):/remote/path.`. The mark never pulses and can't be taken for
-  the live dot, for the same three reasons the connection dot can't: it lives in the meta line,
-  not a row's rail, it is smaller, and it never pulses. It sits at the line's left edge, so the
-  right-edge column — topic chip, context ring — is untouched. Like the topic chip and the ring
-  it is inert (`title` and nothing else), with one difference: the row link's accessible name ends
+  the replying mark, for the same three reasons the connection dot can't: it lives in the facts
+  line, not before the title, it is smaller, and it never pulses. It leaves the time column
+  untouched. Like the sigil it is inert (`title` and nothing else), with one difference: the row link's accessible name ends
   with a short hidden clause (", remote on {target}"), because which rows are
   remote is a fact a session is picked by, not a number watched one at a time.
 
@@ -433,7 +387,7 @@ label a person reads says "sessions pane".
   reading as the head chip (§app.shell/remote-session-chips), from the freshest report among
   this tab's open chats on that target. It is `role="img"` with `aria-label="connection: <word>"`
   and a `title` starting `Connection: <word>` then the chip's hover text. It can't be taken for
-  the live-session dot: it lives in the group label, not a row's rail, it is smaller, and it never
+  a row's replying mark: it lives in the group label, not before a row's title, it is smaller, and it never
   pulses. With no chat open on the target there's no dot, since nothing is reporting. The
   always-on remote chip (§app.shell/remote-session-chips) lives in the session head and Session
   detail, not here: a uniform group's label and every remote row's own mark already say what and
@@ -448,12 +402,102 @@ label a person reads says "sessions pane".
     <span class="text-num">2</span>
   </h3>
   ```
-- **Row line 1.** `SessionSummary.title`, truncated to one line; the full title goes in `title=`.
-  The server shows "[preview link]" in place of a preview link this host keeps
-  (§app.project-overseer/previews) in every title, `originalTitle`, summary line, draft preview
-  and reply error, before it cuts any of them, so no part of one is ever listed.
-  `Untitled` renders in `--color-ink-muted`. A session with a profile has its icon just before the
-  title, in accent ink, with "Profile: {label}" as its `title` (§chat.profiles/after-first-message).
+- **The row's frame.** A session row has no left gutter: its text starts at the list's own text
+  inset (16px), like every other row in the pane, and nothing is reserved on its left. It has at
+  most three lines, and to their right one **fixed-width column** holds the time over the
+  **sigil**. The column is the same width on every row and is centred in the row's height, so
+  times and sigils make one column down the whole list. Lines 2 and 3 run under the title's
+  column, never under the time column.
+  - **Line 1:** at most one lead mark, then the title (below).
+  - **Line 2:** the summary, or the draft line or reason line that stand in its place; with no
+    summary to show, line 3's facts or the topic count ("A row with no summary line" below).
+  - **Line 3:** the row's facts (worktrees, branch states, follow-ups and the like), drawn only
+    when the row has a line 2 above them and at least one fact. A row is two or three lines and
+    never more.
+  - **The pane is narrower than the row wants.** At any width the title, the summary and the
+    facts give way first (each truncated with an ellipsis); the time column never shrinks, never
+    wraps and is never cut.
+- **Row line 1.** One lead mark at most, then `SessionSummary.title`, truncated to one line, with
+  the full title in `title=`. The server shows "[preview link]" in place of a preview link this host
+  keeps (§app.project-overseer/previews) in every title, `originalTitle`, summary line, draft
+  preview and reply error, before it cuts any of them, so no part of one is ever listed.
+  `Untitled` renders in `--color-ink-muted`. An unread row's title is set one weight bolder
+  whichever lead mark it shows (never on the open row). Between the lead mark and the title comes
+  the draft pencil (an unsent draft in the composer, §chat.composer/behavior, this tab's own
+  answer first; never on a never-sent row, whose line 2 already says it), its hidden word
+  "Draft. " in the row's name; after the title the baton holder's name, muted (" · {name}",
+  §app/baton). The row shows no profile icon: a session's profile is in its chat
+  (§chat.profiles/after-first-message).
+- **The lead mark.** One mark in one slot before the title, the first that holds:
+  1. **Failed turn**: the `alert-circle` glyph in the error colour, when `turnError` is set: the
+     last turn stopped with an error since you looked (§app.overseer/seen). Its `title`: "The
+     last turn stopped with an error: {message}", or without a message "The last turn stopped
+     with an error."; hidden words "Turn failed. ".
+  2. **TUI**: the word `TUI` in small mono capitals in the accent, static, with no dot and no
+     plate: a terminal pi holds the session (`live` is set). `title` "Open in a TUI · pid {pid} ·
+     {status}"; the row's name ends ", open in a TUI".
+  3. **Replying**: Busy's bare 7px dot in the info colour, pulsing, while pi replies in the
+     session (this tab's own run first, then the list's `busy`) and nothing holds it in a TUI.
+     `title` "pi is replying in this session", or the provider-limit sentence while its request
+     waits (§app.provider-limits/waiting-shown), which the row's name then adds too. The time
+     column says `replying` in words meanwhile, and that word is what the row's name reads.
+  4. **Subagents working**: the `subagents` glyph in muted ink, pulsing, with no figure, while the
+     session has subagents working (`live?.workers?.working ≥ 1`) and nothing above holds. `title`
+     "{n} subagents working now" ("1 subagent working now"). The row's name says the same clause
+     whenever subagents work, whichever mark leads; the number itself is in the chat
+     (§app/subagents-pane).
+  5. **A needs-you kind**, the first that holds of: asks you something (`chat`), waiting on a quiet
+     team (`clock`), done but not checked (`check`), each in muted ink, never the accent; and may
+     be looping (`refresh`), in the warning colour, for the session itself or one of its subagents
+     (§app.decisions/attention-signals, §app.decisions/asks-user, §app.decisions/team-stall). Open
+     alignment questions are never a lead mark: they are the sigil's number (below), so a session
+     with open questions whose last reply also asks shows the ask. A kind's `title` says the fact in
+     one sentence, then its source: "The last reply asks you something." (by ask kind: "The last
+     reply waits on your decision." / "… your approval." / "… information from you."), "Waiting on
+     subagents that have gone quiet.", "The last reply says it's done, but names something it
+     didn't run or check.", "The last turn looks like it went in circles." / "A subagent looks stuck.", then
+     "Guessed by {provider}." or "From code.". Its hidden words: "Asks you something. ", "Waiting
+     on a quiet team. ", "Done, not checked. ", "May be looping. " / "A subagent may be stuck. ".
+     Done, not checked is news: gone once the session is seen after it was classified; asks-you
+     stays until the user answers.
+  6. **Unread**: the 7px dot in the accent, when `unread` is set: activity since you last looked;
+     hidden words "New activity. ". A failed turn takes its place and never sits beside it (an
+     errored reply since you looked is new activity too). An unread row whose lead is another
+     mark still says "New activity. " in its name, and its bolder title says it on screen.
+
+  Each mark is a shape of its own, so its colour is never the only signal, and each is
+  `aria-hidden`, with its words in the row's name. On the open session's row the failed-turn,
+  needs-you and unread marks never show (you are looking at it), and no needs-you kind shows while
+  this tab runs a turn there; TUI, replying and subagents working show on every row. Only the
+  lead mark moves, and only the replying or subagents-working one: a row never has two moving
+  things.
+- **The time column.** Relative `lastActiveAt` ("just now", "4m ago", "2h ago", "yesterday",
+  "Mar 4"), muted mono at `--fs-micro`, at the top of the column. While the session replies it
+  reads `replying` instead, in the info colour, with the replying mark's `title`. It never wraps
+  and is never cut. In the row's name it follows the lines' text after a ", ".
+- **The sigil.** Under the time, on every row: the composer's waiting glyph at row size, 22px
+  (§chat.composer/waiting-badge), the same shape the Agents board's and a project Sessions tab's
+  rows draw (§app.insights/team-cards), plus one dot under it per open alignment, as the
+  composer's glyph draws them; the board's glyph keeps drawing none.
+  - **Its arc** is the context the last reply left filled, the same reading as the head's gauge
+    (`contextStep`): muted, the warning colour from 80% and the error colour from 95%. With no
+    reading (no window known, no reply yet, or just compacted) there is no ring at all, track
+    included (§chat.context-window/sidebar-ring).
+  - **Its number** is the session's open alignment questions by the composer's own rule
+    (`SessionSummary.alignOpen`): every open question for as long as its alignment is open, on the
+    open chat and while the chat replies too (§chat.alignment/session-mark). It never shows 0, and
+    reads "99+" past 99. It has no numeral for option cards.
+  - **With nothing to draw** (no reading, no open alignment) the sigil keeps its empty 22px box,
+    so the column keeps its shape and the time stays where it is on every row.
+  - **Hover words**: its `title` is the context sentence, then the questions: "Context: 24% used,
+    as of the last reply · 3 open questions" ("1 open question"); with alignments open but every
+    question decided, "· 2 alignments open, all decided" ("1 alignment open, all decided") in
+    the questions' place; without a reading, only the questions part; with no open alignment, only
+    the context part.
+  - **Pressing it does nothing of its own.** It is part of the row link: a press opens the chat,
+    as anywhere on the row. It is no tab stop, and it is `aria-hidden`: the row link's name says
+    the open questions in words (", 3 open questions"), and stays silent about the context
+    (Accessibility).
 - **Draft rows.** An empty husk — a session whose file holds no user message and no command run
   from shell mode anywhere (§chat.shell-mode/card: a chat holding only commands is listed, as `Untitled`,
   and the empty-husk cleanup keeps it) — is never
@@ -464,99 +508,96 @@ label a person reads says "sessions pane".
   with `SessionSummary.draftPreview`, the draft's first non-empty line cut to about 80 characters.
   A draft holding only images counts too, and its preview is the count: `1 image`, `2 images`.
   The row keeps its `Untitled` title in `--color-ink-muted`. Line 2 leads with the `pencil` icon,
-  then the preview, in place of a "now" line (a husk has no outline, so no topic
-  count). The icon is decorative; the row's accessible name and the preview's `title` both
-  say `Draft: {preview}`. That keeps a new chat you typed in from vanishing on reload. Send the
-  draft and it becomes an ordinary row; clear it (or close the card) and the husk drops out again.
-
-  ```html
-  <li class="session-row-shell">
-    <div class="session-rail"><!-- empty: nothing is live, nothing is running --></div>
-    <a class="list-row list-row-interactive session-row" href="#/s/…">
-      <div class="list-main">
-        <p class="list-title list-title-muted" title="Untitled">Untitled</p>
-        <!-- line 2 is the draft's own first line; no topic count, no "now" line -->
-        <div class="list-line list-summary-row">
-          <span class="icon icon-sm" style="--icon: url(/icons/pencil.svg)" aria-hidden="true"></span>
-          <p class="list-summary" title="Draft: Refactor the auth module before the trip"><span class="visually-hidden">Draft: </span>Refactor the auth module before the trip</p>
-        </div>
-        <!-- an image-only draft: the same line reads "✎ 2 images" -->
-        <div class="list-line list-meta-row">…line 3, as always…</div>
-      </div>
-    </a>
-  </li>
-  ```
+  then the preview, in place of a summary, with the Summary line switch on or off (a husk has no
+  outline, so no topic count). The icon is decorative; the row's accessible name and the
+  preview's `title` both say `Draft: {preview}`. That keeps a new chat you typed in from vanishing
+  on reload. Send the draft and it becomes an ordinary row; clear it (or close the card) and the
+  husk drops out again. Line 3 follows only when the row has something for it, as on any row.
 
   The pencil is pinned to the line box (`--fs-micro` × `--lh-micro` square, not `.icon-sm`'s
   16px), never shrinks, and takes `--color-ink-muted`, so a draft row is exactly as tall as its
   neighbours and the icon stays quieter than the preview beside it.
 - **Row line 2.** `SessionSummary.outlineGist`, the outline's "overall" line from the session's
   latest `topic-outline` snapshot: **what the session is for**, not what the agent is doing this
-  second. The line truncates after a few words in a narrow rail, so what stands there has to be the
+  second. The line truncates after a few words in a narrow pane, so what stands there has to be the
   thing that makes this session recognizable — "Sova theming: palette, fonts, Themes tab", never
   "The round is committed as dc63576 with …". Snapshots written before the gist existed fall back
   to `outlineNow`, the rolling "now" line, so those rows keep the line they had. The snapshot is
   the last one in the file however far back it lies — the same one the thread's Current goal strip
   opens with (§app/insights) — not only one near the end: the server reads back from the end until
-  it finds one, once per file, and after that reads only what is appended. Rendered only when
-  present: `--fs-micro` in `--color-ink-2`, one line truncated with an ellipsis. `title=` carries
-  the full line, and the "now" line under a `Now: ` label when it says something else — the latest
-  activity is one hover away, never in the row. Sessions without any outline (older sessions, or
-  topic-outline off) omit the line entirely — the row is then title over meta, as before. So does
-  every row while Settings → General's **Summary line** switch is off
-  (§app.settings-dialog/general): this browser then draws no summary line on any row. A draft
-  row's preview, which is not a summary, stays.
+  it finds one, once per file, and after that reads only what is appended. `--fs-micro` in
+  `--color-ink-2`, one line truncated with an ellipsis. `title=` carries the full line, and the
+  "now" line under a `Now: ` label when it says something else — the latest activity is one hover
+  away, never in the row. A row's project or organization reason line (`detail`, the Needs you
+  and project rows' sentence) and a never-sent row's draft line take line 2 in its place, with the
+  switch on or off. The row shows no topic count beside its summary any more: the count is in the
+  chat's outline (§app/insights), and on the row only where the next rule puts it.
+- **A row with no summary line.** A row shows no summary while Settings → General's **Summary
+  line** switch is off (§app.settings-dialog/general), and, with the switch on, when its session
+  has no summary to show (no outline: older sessions, or topic-outline off). Such a row is **two
+  lines**: line 3's facts move up into line 2, beside the sigil, and line 3 is never drawn. A row
+  with no facts shows its topic count there instead, in words ("2 topics", "1 topic"), from the
+  outline snapshot the summary would have come from: with the switch off, and with it on for a row
+  whose outline has topics but no summary line. A row with neither keeps line 2 empty (a blank
+  line of the facts' height), so every row is at least two lines and the sigil always has its
+  place beside them. The draft line and the reason line keep line 2, with the switch on or off,
+  and the facts then take line 3.
+- **Row line 3: the facts.** Drawn under a line 2 when the row has at least one; one line, never
+  wrapped, in the meta's muted voice, its facts separated by ` · `, in this order:
+  1. **Whose and where**: the owner's two-letter mark, when an extension declares the people
+     sessions belong to; the host mark (a peer's name, with its state word when it has one,
+     §mesh.compatibility/marks); the remote dot ("Remote sessions" above). These three never shrink.
+  2. **Its worktrees and their branch states** (below).
+  3. **What became of it**: `Compressed` (§app.session-list/archive-compression), `Moved to
+     {device}` (§app.transport/moved-row), `job running` (a shut-down chat whose background job
+     still runs, §app.background-jobs/pane).
+  4. **The readiness badge**: `restart pending`, or the follow-up count (`1 follow-up`, `2
+     follow-ups`) (§chat.worktrees/readiness).
+  5. **Extensions' chips**, at most two (§app.extensions/row-chips).
 
-  The line also carries the session's **topic count**, at its right end: a
-  `.chip.chip-count.session-topics` holding a bare figure, `title` "{n} topics in this session",
-  shown only when the count is ≥ 1. It comes from the **same outline snapshot** as the line it sits
-  beside (`readTailOutline` returns gist, "now" and count from the accepted entry), so the sentence
-  and the figure can never disagree. No count, no chip — and no chip without a summary line either,
-  since the line is what it rides on: a hidden line hides its count.
-- **Row line 3.** The session's **branch status leads the facts after the time**: the same status
-  its chat shows in the composer's run-status row (§chat.composer/worktrees-control), worked out by
-  the same rule from the rows the list last read. A row says what its chat says once it has caught
-  up, and it can lag its chat only as far as "How far a row can lag its chat" below says. A branch
-  counts as needing a fix only while its chat's row reads back with the chat, approved and waiting
-  for a fix, or paused: never once its fix is checked and it is back in line, once it waits for the
-  user's decision (that is needs you), once it is removed from the queue, or once it is merged or
-  its worktree folder removed (§chat.composer/worktrees-control "Your Land stands while its chat
-  fixes it"). It is the
-  control's headline, the first that holds: needs you, needs a fix, ready, done, checking, queued, else
-  the fallback, "{n} worktrees". Ready means exactly what it means there (a served branch Ready to
-  land, never one Not marked done; an unserved Done is a fact of its own right after it, "{n} done",
-with the `check` symbol, never counted as ready), and the branches are counted as the chat counts them:
-  every worktree the session tracks that isn't dropped, a forked chat's inherited ones included.
-  Every row whose chat shows the worktrees control carries it: a worker's, a baton's and a target
-  session's rows too, so every session but an Overseer or a project Overseer. The chat itself, its
-  Worktrees window and the session pane's Worktrees section are unchanged.
-
-  **No words on the row**: a 12px symbol and the headline's bare figure, `white-space: nowrap`, in
-  the meta's line box (no row grows). Each status has a symbol of its own, so its tone is never the
-  only signal:
-  - needs you: an exclamation circle (`alert-circle`), warn;
-  - needs a fix: a warning triangle (`alert-triangle`), error;
-  - ready: a check in a circle (`check-circle`), success;
-  - checking: a progress mark (`progress`), accent, still: it never spins, since the row's one
-    moving thing is its Busy dot;
-  - queued: a clock (`clock`), info;
-  - {n} worktrees: the `branch` glyph, the meta's muted ink.
-
-  The figure is the headline's own number: 2 for "2 ready", 1 for "1 checking", the count of
-  branches for the fallback. The symbol and figure are `aria-hidden`. The status's `title`, and the
-  row link's accessible name, carry it in words: the chat's words first ("2 ready", "1 needs a
-  fix"), then each branch in the Worktrees window's words, its branch in its place
-  (§chat.worktrees/place), state and detail or reason ("feat/x in AmalMoney: Queued · 2nd", "feat/y
-  in ~/code/tools: Needs a fix · {reason}"), then the after-merge lines
-  the row carried before: the branch status line and each routine follow-up in words
-  (§chat.worktrees/readiness). The status replaces the "{merged} of {total}" count rows used to
-  show; nothing on the row counts merged worktrees any more. A session with no such worktree shows
-  nothing here, never "0", and so does a row before its branches are first read. Archived rows show
-  it the same way as every other row. Pressing it does nothing of its own: it is part of the row
-  link, which opens the session. It follows the merge queue: a change the queue makes reaches the
-  list within seconds, as the queue publishes it, a queue's first view after a server start
-  included. Reading a row runs no queue view unless the list has none of that queue yet, and the
-  git facts under a row are kept while the repo's refs don't change (§chat.worktrees/readiness).
+  The first fact after the whose-and-where marks takes no ` · ` before it. The time is no longer
+  here (it has its own column) and the model is never on the row: it is in the chat. After the
+  whose-and-where marks the line truncates from its end, so the chips give way first, then the
+  badge, then the state words, then the branch marks, the worktree count last.
+- **Worktrees and branch states.** A row whose chat shows the worktrees control
+  (§chat.composer/worktrees-control) — every session but an Overseer or a project Overseer, a
+  worker's, a baton's and a target session's included — shows, once its branches are first read:
+  - **The worktree count**: the `branch` glyph and the number of worktrees the session tracks,
+    counted as the chat counts them (every worktree it tracks that isn't dropped, a forked chat's
+    inherited ones included). No worktree, no count, never "0".
+  - **Then one mark per branch state that holds**, each the state's own symbol, all in the meta's
+    muted ink and told apart by shape alone: needs you (`alert-circle`), needs a fix
+    (`alert-triangle`), waiting for the merge thread (`chat`), ready (`check-circle`), done
+    (`check`), checking (`progress`, still: it never spins), queued (`clock`), in the chat
+    headline's order. Each counts every branch in its state (two checking branches read 2, where the
+    chat's headline says "1 checking"). Beside each mark sits its count when the session has more than one
+    worktree; with one worktree the mark stands alone. A worktree in no such state (in progress,
+    say) is in the count only.
+  - **Each state is counted by the chat's own rule**, over the same queue rows its composer
+    control counts, so a row and its chat never disagree once the row has caught up. Ready means
+    exactly what it means there (a served branch Ready to land, never one Not marked done; an
+    unserved Done is the done mark, never counted as ready), and a branch counts as needing a fix
+    only while its chat's row reads back with the chat, approved and waiting for a fix, or paused:
+    never once its fix is checked and it is back in line, once it waits for the user's decision
+    (that is needs you), once it is removed from the queue, or once it is merged or its worktree
+    folder removed (§chat.composer/worktrees-control "Your Land stands while its chat fixes it").
+  - **No words on the line.** Each mark's hover words say it, one branch and many: "1 branch
+    needs you", "2 branches need you", "1 branch needs a fix", "2 branches waiting for the merge
+    thread", "3 branches ready", "1 branch done", "2 branches checking", "1 branch queued". The
+    worktrees' `title` (the count with its marks) lists each branch in
+    the Worktrees window's words, its branch in its place (§chat.worktrees/place), state and detail
+    or reason ("feat/x in AmalMoney: Queued · 2nd", "feat/y in ~/code/tools: Needs a fix ·
+    {reason}"), then the after-merge lines (the branch status line and each routine follow-up,
+    §chat.worktrees/readiness). The symbols and figures are `aria-hidden`; the row link's name says
+    the worktrees and each state in words ("2 worktrees: 1 branch needs a fix, 1 branch queued.";
+    with no state, "1 worktree."). No mark is a tab stop, and pressing one does nothing of
+    its own: it is part of the row link, which opens the session.
+  - Nothing on the row counts merged worktrees. Archived rows show these the same way as every
+    other row. They follow the merge queue: a change the queue makes reaches the list within
+    seconds, as the queue publishes it, a queue's first view after a server start included.
+    Reading a row runs no queue view unless the list has none of that queue yet, and the git facts
+    under a row are kept while the repo's refs don't change (§chat.worktrees/readiness). The
+    chat itself, its Worktrees window and the session pane's Worktrees section are unchanged.
 
   **How far a row can lag its chat.** A chat reads its worktrees for itself; a row shows what the
   list last read and catches up on its own. These are the known bounds:
@@ -580,181 +621,40 @@ with the `check` symbol, never counted as ready), and the branches are counted a
     stays without its queue entry until its chat opens, its file or row changes, or a queue starts
     or gains its repo.
 
-  The muted readiness badge follows the status when there is one: "restart pending", or the
-  follow-up count ("1 follow-up", "2 follow-ups") — never the word "merged" and never the ready or
-  waiting phrases, which the status and its words carry — and a leftover worktree is only in the
-  `title`, never counted. The chips extensions add come after the
-  badge (§app.extensions/row-chips), and a row has none without such an extension. The line
-  truncates from its end, so the model's name gives way first, then those chips, then the badge,
-  then the status, the time last — at a 280px desktop
-  sidebar and on a 390px phone alike. Then relative `lastActiveAt` ("just now", "4m ago", "2h
-  ago", "yesterday", "Mar 4"), then ` · `, then the model in mono. Show only the part after the first
-  `/` and put the full
-  `provider/model` in `title`. If `model` is null, omit the separator and the model. The line is
-  `--fs-micro`, the model's mono included: two facts, never a sentence, under a title and a summary
-  that carry the row (Tokens below). A remote row
-  opens the line with its remote mark ("Remote sessions" above); the time follows the line's own
-  gap.
 
-  The line ends with the **context ring** (§chat/context-window): a 12px ring whose arc is the share of the window
-  the last reply left filled, `.context-warn` at ≥80% and `.context-error` at ≥95% — the same
-  `contextStep` the head's gauge uses, so a row and the session it opens step together. Its
-  `title` is the head's exact sentence. It, the session pane's worker ring, and the context arc of
-  the waiting glyph (the composer's badge, §chat.composer/waiting-badge, and the title glyph on
-  the Agents board's and a project Sessions tab's rows, §app.insights/team-cards,
-  §app.project-overseer/sessions-list) are the only places in the product where the context fill
-  is a shape instead of a number, and
-  §chat.context-window/sidebar-ring writes that exception down.
+  The muted readiness badge says "restart pending", or the follow-up count ("1 follow-up", "2
+  follow-ups") — never the word "merged" and never the ready or waiting phrases, which the branch
+  marks and their words carry — and a leftover worktree is only in its `title`, never counted.
 - **No assessment line.** Session rows display no spec assessment observations; the ordinary
   row anatomy and geometry apply without an assessment-line exception.
-- **Lines 2 and 3 are `.list-line`.** Each is a flex wrapper: the text block flexes and truncates,
-  the indicator is `flex: none`. That puts the chip and the ring on **one right edge** down the
-  whole list, which is the entire point — a ring that slid left and right with the text beside it
-  would be decoration, not a column you can scan. Line 1 gets no wrapper and no indicator, ever:
-  the right-hand chips that used to squeeze the title are why the rail exists.
-- **Row state lives in a left rail.** Every row is a `li.session-row-shell`: a 30px
-  `.session-rail` column with a **2px horizontal margin** of its own, then the row link — a 34px
-  gutter in all. The margin is where the breathing room lives: not padding inside the rail, and
-  not a margin on an item, so the rail's box (x=2…32) stays symmetrical and everything in it
-  centres on one axis, x=17. Busy's 26px box therefore sits **4px** off the panel edge — the 2px
-  margin plus 2px of centring slack — and the TUI chip and the count, each as wide as its own
-  content, centre on that same axis (measured: 16.99 for both).
-  The rail is deliberately **outboard** of the
-  list's 16px text inset: it is a gutter the eye skips, not a column of content, and the titles
-  start a bare 2px right of where the old rows' text did. The rail is reserved on **every** row, including the ones
-  with nothing to say, so 278 titles start on one left edge instead of jittering with whatever
-  chip the row happens to carry. Every folder, in every list (Folders, the Archive), sets its
-  head and rows 4px in from its own left edge (the pane edge in Folders; inside an Archive day
-  the folder itself sits one step in, beside that day's own line), and an open folder draws one guide line down its rows' rail axis, under its chevron,
-  which sits on that axis: the arrow lines up with the rows' dots, and the line breaks around
-  each rail item (§app.session-list/guide-lines). Pressing the line collapses the open folder,
-  as its head does. A sticky folder head keeps its own surface. The shell owns the divider, the hover
-  (`--color-sunken`) and the open-row tint (`--color-accent-tint`, via
-  `.session-row-shell-current`), so the rail is skin, not a dead zone. Rail items are
-  `<button type="button" tabindex="-1">` — pointer and AT affordances, never tab stops
-  (Accessibility below).
-- **One word, one dot.** The rail carries at most two things, stacked: a state, then a worker
-  count. TUI ships its word, `TUI`, in a chip narrower than the rail's slot, so it costs no title.
-  Busy stays a wordless dot, and with the spine's tile dots it is one of the two sanctioned
-  wordless statuses; the trade is written down under Accessibility.
-- **Each item sits on the title's first line.** The rail starts at the row link's own top padding,
-  and the title's first line is a `--lh-body` box (22.475px at `--fs-body`), so each item is
-  placed by that line box rather than by a literal: Busy's box *is* the line's height, and the
-  16px TUI chip and a lone 16px count each take `calc((--fs-body × --lh-body − 16px) / 2)`
-  (3.24px) above them. Measured at HEAD: the TUI chip's centre, a lone count's and Busy's dot's
-  are each on the first line's centre (delta 0.00, 0.01 and 0.01px).
-- **TUI chip.** Shown when `live !== null`:
-  `.session-rail-item.session-rail-state.session-rail-tui.chip.chip-accent` holding the text
-  `TUI` — the same word as the session head's `TUI` chip — and
-  no dot. It is a `--color-surface` plate with **no outline at rest**: its 1px border is
-  transparent and turns `--color-border-strong` on hover (`.session-rail-tui:hover`), the rail's
-  only hover outline. It measures **20.2 × 16**: the word (16.2px at 9px mono, untracked) plus
-  1px of padding and a 1px border each side. Its width is the word's (`width: auto`, no fixed
-  `width` or `height`, `min-height: 16px`), so a raised minimum font size widens the chip rather
-  than clipping the word. `aria-label` "Open in a TUI. Pid {pid}, status {status}.", `title`
-  "Open in a TUI · pid {pid} · {status}".
-
-  - **Static. No `.chip-live`**, here and in the session head's `TUI` chip alike (§design.ground-rules/motion,
-    §chat/transcript). This inverts the precedent this file used to state — *"the pulse
-    belongs to Live alone"*. A TUI holding the file open is **ownership**, not work in flight,
-    and a row that pulses all day while nothing moves teaches people that the pulse means
-    nothing. The pulse now means exactly "work in flight", which is Busy.
-  - **Hue.** Accent, unchanged: the accent's meaning is still "a TUI has this".
-- **Busy dot.** Shown when pi is replying in the session — this tab's own run first, then the
-  list's `busy` — and nothing holds it in a TUI:
-  `.session-rail-item.session-rail-state.chip.chip-info.chip-live` holding one 7px info
-  `.session-rail-dot`, **pulsing**, and no word. The dot is bare: no ring and no plate. Its
-  button is an invisible 26px-wide box exactly as tall as the title's first line
-  (`calc(--fs-body × --lh-body)`, 22.475px), so the dot centres on that line with no nudge and
-  costs the rail no more height than the line beside it; the width keeps a comfortable hit area.
-  It has no hover outline. `aria-label` and `title` both "pi is replying in this session".
-
-  - **The pulse is Busy's now.** `.chip-live` lands here, and only here, in a session row. It is
-    real work in flight, and it ends when the turn does.
-  - **Hue.** Info (`--status-info`), not the accent. Busy is our own run; the accent stays
-    reserved for "a TUI has this".
-  - **At most one state.** TUI and Busy never co-occur — Sova never holds a TUI-owned session —
-    and if both ever arrive, **TUI wins** and Busy is hidden (`sessionBusy` is false for a row
-    with `live`): the TUI owns the file, so our view of busy is stale.
-  - **What tells the two apart.** Tone (accent vs info); form — a 20.2 × 16 plate reading `TUI`
-    against a bare 7px dot; and static vs pulsing. Form is the channel that survives both a
-    reader who can't separate the hues and `prefers-reduced-motion`, which stops the pulse. The
-    full list of carriers is tone, form and word, motion, `title`, `aria-label`, and the row
-    link's hidden suffix.
-- **Worker count.** `.session-rail-item.session-rail-count`, under the state, only when
-  `live?.workers?.working ≥ 1`: a bare tabular `--fs-micro` figure in `--color-ink-muted`, with
-  no icon, 16px tall, no pill and no border — it is an aggregate, not a state, and it
-  must not read as a second status. `aria-label` and `title` both "{n} subagents working now".
-  `.session-rail-count-live` pulses **the figure** (`.text-num`), on the same `live-pulse` as
-  every other pulse. Still at most **one** moving thing per row, so the count pulses only on
-  rows without Busy, and a Busy row's count sits still. Alone in the rail, the count centres on
-  the title's first line like the TUI chip; under a state it takes `−--space-1` of margin, which
-  cancels the rail's gap, so it tucks up against the state.
-- **Job marker.** A session whose chat has shut down with a background job running shows a small
-  `job running` marker (§app.background-jobs/pane). A chat still running shows none here.
-- **320px budget.** The rail costs a **34px** gutter (2px margin + 30px column + 2px margin) and
-  gives back the whole right end of the row. Busy's 26px box runs from x=4 to x=30 and the TUI
-  chip, centred on the same axis, from about x=6.9 to x=27.1; the title block starts **34px** in
-  on every row and runs
-  **320 − 34 − 16 = 270px** — against the old worst case of about **150px**, when
-  `2 working` (~64) + `TUI` (~48) + two 12px gaps sat to the right of the title. That is +120px,
-  about **80% more title**, and it is the same 270px on every row: a stateless row no longer
-  reads wider than a live one.
-
-  The title column moved 2px right when the rail got its breathing room, and that is the trade as
-  accepted: 2px of gutter buys a state that isn't touching the panel edge, and 2px off a 270px
-  column is invisible where the rail's margin is not.
-
-  **Re-checked with the topic chip and the context ring** (measured in Chromium over the real
-  stylesheets, at a 320px viewport and at 1280 with the sidebar at its 320px default):
-
-  - **The title column is untouched.** `.list-title` still starts at **x=34** and still spans the
-    full **270px** nominal — the indicators are on lines 2 and 3 only, so line 1 measures exactly
-    what it measured before them. (The 259px figure quoted above is that 270 less a real 10px
-    scrollbar and the pane's 1px border; the harness draws overlay scrollbars, so it confirms the
-    nominal number, not the 259.)
-  - **The chip takes 17px** at one digit and **24px** at two, the ring **12px**, each plus one
-    `--space-2` gap. Line 2's text therefore runs 245px and line 3's 250px at 320 — both still
-    wider than the title column had in the worst case *before* the rail existed.
-  - **The text truncates first, and it is the only thing that truncates.** The indicator is
-    `flex: none` and the text block is `flex: 1; min-width: 0`, so a 96-character "now" line
-    ellipses at the chip's left edge and a 30-character model id ellipses at the ring's. Nothing
-    wraps (`flex-wrap: nowrap` on the wrapper, `white-space: nowrap` on the text), nothing clips,
-    and the document never gains a horizontal scroll.
-  - **The remote mark rides line 3's left edge.** A remote row's meta text starts after the 6px
-    dot and the line's `--space-2` gap, so it runs ~236px at
-    320 — still wider than the title column ever was before the rail. The mark is `flex: none`,
-    the text still truncates first, and no row grows: the dot sits inside the meta line's own
-    line box.
-  - **No row grew.** The chip is pinned to the summary's own 14.3px line box and the 12px ring
-    is shorter than the meta line's, which is a 14.3px micro line too. Measured at HEAD (1280
-    viewport, 320px sidebar): a title + summary + meta row is **72.06px** (its link 71.06px) and
-    a title + meta row **55.77px** (54.77px).
-
-  Those are the nominal figures. A real pane also spends its 1px right border and a 10px
-  scrollbar, so the title column in Chrome is about **259px** at a 1280 viewport and **250px** at
-  a 320px viewport — the 261/252 measured before this change, less the 2px the gutter grew; they
-  have not been re-measured. Both sides of the comparison are quoted without the scrollbar.
-
-  **Row height.** The rail can set the row's height, because the shell is
-  `align-items: flex-start` and the taller column wins. Measured at HEAD, the rail is 8px (its top
-  padding) when empty, 27.24px with a TUI chip or a lone count (8 + 3.24 + 16), 30.47px with Busy
-  (8 + 22.47), **43.24px** with TUI and a count (8 + 3.24 + 16 + 16, the count's negative margin
-  cancelling the 4px gap) and **46.47px** with Busy and a count (8 + 22.47 + 16) — the tallest
-  it gets. The link side of a title-plus-meta row is already **54.77px** (71.06px with a summary
-  line), so the full rail fits inside the height the text already makes and **no row grows**.
-  46.47px is the most the rail could impose, on a row that had lost its meta line — 2.5px over
-  `--row-height` 44, and still one 44px-plus target. That is the acceptable trade: the rail is
-  bounded by a number smaller than the row it sits in, and the alternative — squeezing the state
-  or dropping the count — spends a readable state to save height we are not spending.
+- **Sizes at 320px.** The row's padding is `--space-2` top and bottom, `--space-4` (16px) on the
+  left and `--space-3` on the right, with `--space-3` between the text and the time column. The
+  time column is `--fs-micro` × 5.4 wide (59.4px at the default 11px), wide enough for
+  "replying" and "12h ago" in micro mono, so it follows Settings → Text size; the sigil is centred
+  under the time. So at a 320px pane the title column runs 320 − 16 − 12 − 59.4 − 12 ≈ 220px
+  before the pane's border and scrollbar: about 50px less than the old rail layout's 270px, the
+  price of a time and a sigil on every row. Lines 2 and 3 run under the same title column. Nothing
+  wraps (`white-space: nowrap`, text truncating with an ellipsis), nothing clips, and the document
+  never gains a horizontal scroll (checked at 300 and 320px panes and on 375 and 390px phones).
+- **Row height.** Every row is two or three lines and its height follows from them alone: the lead
+  mark sits in the title's line box and the branch marks in the facts line's, so neither grows a
+  row. The time column is 40px tall (a 16px time line, a 2px gap and the 22px sigil), and with
+  the row's 8px padding above and below it sets a two-line row's height, in whole pixels, so a row
+  arriving above the view moves the list by exactly its height. Measured at f70b4effa, at a 1280
+  viewport and on a 375px phone, both themes, Summary line on and off: a **two-line row is 56px**
+  and a **three-line row 70px**, each plus its 1px divider (57 and 71; the last row in a list
+  draws no divider), and the **open row** is the same height as any other row of its lines. Each
+  row stays one target of at least `--row-height` (44px). The time's 16px line is a literal, so
+  unlike the rest of the row it doesn't follow Settings → Text size.
 - **Other placements.** None for v1. The open session already shows its own run state (the
-  `.run-status` line and the author's `.live-dot`, §chat/transcript), so the session head doesn't repeat Busy.
+  `.run-status` line and the author's `.live-dot`, §chat/transcript), so the session head doesn't
+  repeat the replying mark.
 - **No live count under the search.** The expanded pane has no `N TUI` tally: each live row
-  carries its own rail `TUI`, and the collapsed spine keeps its "{n} sessions open in a TUI" fact.
-- **Selection.** The row link for the open session gets `aria-current="page"`, and its shell gets
-  `.session-row-shell-current`, which is what the stylesheet tints with `--color-accent-tint` —
-  the tint has to cover the rail too, or the open row would read as two pieces. The tint is never
-  the only signal, because the head of the main pane repeats the title.
+  carries its own `TUI` lead mark, and the collapsed spine keeps its "{n} sessions open in a TUI"
+  fact.
+- **Selection.** The row link for the open session gets `aria-current="page"`, and the whole row
+  is tinted with `--color-accent-tint`. The tint is never the only signal, because the head of the
+  main pane repeats the title.
 - **Refreshing** (polling or a WS nudge). Update rows in place and never re-show the skeleton.
   Keep scroll position and focus. If the focused row moves, it stays focused.
 - **Only the user scrolls the list.** Nothing the app does moves what the session list shows:
@@ -885,8 +785,8 @@ new.
   playbook run (`playbook-review`, §app.project-runtime/review; on a Setup proposal, the proposal's own
   button: Land, or Run Dry Run then Merge Branch), which acts at once and says a refusal's
   reason, and **Cancel** on a held act (§app.project-overseer/holds).
-- **Not a session row.** A row here has none of a session row's marks or gestures: no rail,
-  unread dot, time, model, context ring or merge badge, no press-and-hold, lift or drag, and no menu; a
+- **Not a session row.** A row here has none of a session row's marks or gestures: no lead mark,
+  time column, sigil, worktree line or merge badge, no press-and-hold, lift or drag, and no menu; a
   right-click is the browser's. The session's own row elsewhere keeps them all.
 - **The open session stays listed**, drawn with the current tint like any row: the count is the
   digest's, and a number must match its list.
@@ -1001,8 +901,8 @@ lives.
 
 - **Flat, no folders.** A region without `<details class="session-group">` heads, as each user
 group is inside (§app.session-list/groups). At five rows a folder head per row would BE the region, and the folder is already on each row's own meta
-line. Rows are the same `SessionRow` as everywhere else, with the same rail, summary line, remote
-mark, menu and accessible name.
+line. Rows are the same `SessionRow` as everywhere else, with the same lead mark, time column and sigil,
+summary line, facts line, menu and accessible name.
 - **Not collapsible, and nothing persisted about it.** It is five rows; a twist would be a control
 that saves four.
 - **Who is eligible.** An ordinary session (§app.session-list/ordinary-surfaces: never an Overseer file
@@ -1988,7 +1888,7 @@ the top region doesn't keep every one of them forever.
   {project}." when it goes back to a project of this computer (a session in its folder, listed
   there and not in Folders).
 - **Live.** A live session stays on top (in Folders, or its project's block when not archived)
-  whether archived or not, and still shows its TUI rail pill.
+  whether archived or not, and still shows its `TUI` lead mark.
   Archiving one is refused: the button is `aria-disabled`, and its `title` says "Open in a TUI.
   It stays on top while live." Unarchiving a live session works.
 - **Failure.** Toast: "Couldn't archive this session. {server message}". Nothing moves on a
@@ -2188,8 +2088,8 @@ projects (§app.projects/list).
 - **Which sessions.** Every search hit with `SessionSummary.org` (§app.organizations/org-sessions) — the
   same hit list every region reads, after the host filter and the query. `org` wins over every other
   field: a TUI-live org coding session, a web one, an archived one all live here and nowhere else in
-  the pane — except a cleared overseer conversation, which no region lists. Rows are the unchanged `SessionRow` — rail (a TUI word included), unread dot, turn-error
-  mark, needs-you mark, baton holder suffix, context ring — and open `#/s/<path>`. A session in a
+  the pane — except a cleared overseer conversation, which no region lists. Rows are the unchanged `SessionRow` — its lead mark (TUI, replying, unread dot, turn-error
+  mark, needs-you kinds), baton holder suffix, time column and sigil — and open `#/s/<path>`. A session in a
   placed project's folder (no `org`; `SessionSummary.folderOrg` names the org and project,
   §app.projects/folder-sessions) is a row in its project's Sessions, and not in Folders, never in the region's Needs
   you (the global one lists it), and never once archived (the Archive lists it);
@@ -2250,7 +2150,7 @@ projects (§app.projects/list).
   (body size, semibold, full ink, a muted `folder` icon before the name), set in one step under
   its org beside the org's guide line, one unbroken line centred under the org's chevron from its
   head down past its last project (in the Projects region, with no org, the project's own guide
-  line runs from its arrow down its rows' rail instead; §app.session-list/guide-lines); its groups and states keep their
+  line runs from its arrow down beside its rows instead; §app.session-list/guide-lines); its groups and states keep their
   quieter labels (the eyebrow and caption), and its rows are the unchanged rows. Counts stay muted.
   Consecutive projects are split by space and a rule, at every width.
 - **Order inside a project.** Rows by `lastActiveAt`, newest first, ties on `createdAt` then `id`
@@ -2286,7 +2186,7 @@ projects (§app.projects/list).
   "Link not sent yet" (no live link), "Opened, no reply yet" (a person opened a link, `baton.opened`),
   else "Not opened yet"; one the operator holds (Needs you says it) has none. On a settle row the hint
   follows the conflict: "In conflict: {area} · Opened, no reply yet".
-- **Sessions** list the running and waiting ones (the row's own rail says which); a build **merged**
+- **Sessions** list the running and waiting ones (the row's own lead mark says which); a build **merged**
   (per git, `org.finished`) or archived is in the group's Done. A folder session is running or
   waiting while it is live, or a web session not archived (the Folders rule); otherwise it is in
   Done, and once archived it is not in the region at all.
@@ -2437,16 +2337,16 @@ project heading, Conversations, Conflicts to settle, Sessions, their state label
     folder's own line further in, and a user group's rows `--space-5` plus a folder's 4px (28px),
     where its folders' rows sat. A user group holds its rows directly, so its line runs from its
     head down past its last row.
-  - **Down the rows' rail**: a folder (in every list) and a Projects-region project, and that
-    project's "{n} done". The chevron sits on the axis of its rows' state rail (the rail's 2px
-    margin plus half its 30px column, from the row's left edge), so the arrow lines up with the
-    rows' dots, and the line runs down that axis behind the rail: a TUI chip, a Busy dot or a
-    worker count sits on top of it, each in a small ring of the row's own ground (its rest,
-    hover, focus or current tint, never a patch of another colour), so the line visibly breaks
-    around it. Across the open session's row the line takes `--color-border-strong`, since the
-    current tint is as dark as `--color-border` and the line would vanish there. The rows stay where they were (4px in), so no title loses width; the old 2px rule
-    at the group's left edge is gone. A project's "{n} done" sets its rows one step in
-    (`--space-5`), with its chevron on their rail's axis, clear of the project's own line.
+  - **Beside a folder's or a project's rows**: a folder (in every list) and a Projects-region
+    project, and that project's "{n} done". Session rows have no gutter of their own, so the line
+    runs beside them, never behind them. The chevron and the line sit on the **fold axis**, 17px
+    in from the block's own inset (a folder's 4px, so 21px from the list's edge): where the rows'
+    state rail used to centre, so no head moved. The rows sit just clear of the line's 12px press
+    box, 23px in from that inset (the axis plus half the box), so neither a row's hover nor the
+    open row's tint ever reaches the line, and nothing sits on top of it; the open row needs no
+    stronger line. A project's "{n} done" puts its chevron and line one step further in
+    (`--space-5`, 24px, plus the axis: 41px from the project's inset), clear of the project's own
+    line, and its rows 24px + 23px = 47px in.
 - **The look.** Every line is 2px of `--color-border`, as before. On hover the pointer becomes a
   hand, the line takes `--color-border-strong`, its group's head lights up (the `--color-sunken`
   hover fill and full ink) so you can see what will close, and a tooltip reads "Collapse {name}",
@@ -2457,7 +2357,7 @@ project heading, Conversations, Conflicts to settle, Sessions, their state label
   Archive day, a "{n} done" inside its project) stand far enough apart that
   their boxes never overlap; were two ever closer, their boxes would split at the midpoint
   between them. What sits on a line keeps its own press: a head on top of it (a sticky folder or
-  project head) and a rail item (its chip, dot or count). Pressing the line of an open group closes it exactly as pressing its head
+  project head). Pressing the line of an open group closes it exactly as pressing its head
   would: the same `toggle`, so the choice is remembered the same way, in the same place
   (a folder's and an Archive day's in `sessionStorage`, an org's, a group's, a Done's and a
   project's in memory), and it counts as your own collapse while you are on a session inside it
@@ -2468,8 +2368,8 @@ project heading, Conversations, Conflicts to settle, Sessions, their state label
 - **Keyboard and screen readers** keep using the head, which already opens and closes the group
   (Enter or Space on its `<summary>`, or the project's arrow button). The line is `aria-hidden`,
   has no `tabindex` and no role: a shortcut for a pointer, never another Tab stop. Its box is under
-  the 44px target minimum on purpose, as the rail's buttons are (§app.session-list/accessibility):
-  an affordance, not a destination, beside a head that is the full 44px control.
+  the 44px target minimum on purpose: an affordance, not a destination, beside a head that is the
+  full 44px control.
 
 ## §app.session-list/archive-cleanup — Archive cleanup
 
@@ -2738,39 +2638,56 @@ field and the Overseer split button (§app.session-list/search).
 
 ## §app.session-list/tokens — Tokens
 
-Sidebar ground `--color-surface`. Row hover and `:focus-within` `--color-sunken`, both on
-`.session-row-shell`; open row `--color-accent-tint` on `.session-row-shell-current`.
-Title `--color-ink`, `--fw-medium`, `--fs-body`. Summary `--fs-micro`, `--lh-micro`,
-`--color-ink-2`. Meta (line 3) `--color-ink-muted`, `--fs-micro`, `--lh-micro`, scoped to
-`.session-row .list-meta`; the model's `.text-mono` inherits that size rather than keeping its
-own, which would set it larger than the time beside it. Micro here is a recorded exception
-(§design/deviations): the line is two facts, never a sentence. `.list-meta` elsewhere stays
-caption.
+Sidebar ground `--color-surface`. Row hover and `:focus-within` `--color-sunken`, on the whole
+row (`.session-row-shell`); open row `--color-accent-tint`, on the whole row
+(`.session-row-shell-current`). Each row has a `--stroke-thin` `--color-border` divider under it,
+the last in a list none. Title `--color-ink`, `--fw-medium` (530), at `--fs-body` − 1px (13.5px at
+the default size; derived, so it follows Settings → Text size) and `--lh-body`; an unread row's
+title `--fw-semibold` (600). Summary `--fs-micro`, `--lh-micro`, `--color-ink-2`. Facts (line 3,
+or line 2 with no summary) `--color-ink-muted`, `--fs-micro`, `--lh-micro`. Micro here is a
+recorded exception (§design/deviations): the line is a row of short facts, never a sentence.
+`.list-meta` elsewhere stays caption. Row padding `--space-2` `--space-3` `--space-2`
+`--space-4`, the list's own text inset with no gutter before it; `--space-3` between the text and
+the time column; `min-height: --row-height`.
 
-**The rail** (a session row's status column, inside the expanded pane — not the spine, which is
-the whole pane collapsed). A 30px column with `margin: 0 2px` — a 34px gutter, title 34px from the
-panel edge. Rail padding is `--space-2` on **top only**, matching the row link: the horizontal
-breathing room is the margin, so the 30px box stays symmetrical and every item centres on its
-x=17 axis. Items stack centred with `--space-1`.
-`.session-rail-state` (Busy) is `width: 26px`, `height: calc(--fs-body × --lh-body)`, padding 0,
-a `--stroke-thin` transparent border and no background, holding a 7px `--r-full`
-`currentColor` `.session-rail-dot`; tone `.chip-info`. `.session-rail-tui`, declared after it so
-it wins at equal specificity, turns that box into the word chip: `width: auto`, `height: auto`,
-`min-height: 16px`, padding `0 1px`, `margin-top: calc((--fs-body × --lh-body − 16px) / 2)`,
-the border still transparent (`--color-border-strong` on `:hover`), `--color-surface` behind it
-— on a hovered or current row the row is `--color-accent-tint`, and accent ink needs a plate to
-hold its contrast — tone `.chip-accent`, and its own type: `--fw-semibold` `--font-mono` at
-**9px**, line-height 1, `letter-spacing: 0`, uppercase. It sets its own type because
-`.session-rail-item`'s `font: inherit` out-cascades `.chip`'s. The 9px is an **off-scale size
-for this one chip**, at the user's request: the scale bottoms out at `--fs-micro` (11px), and a
-token below it would be a system-wide claim rather than a local one; the button's `aria-label`
-and `title` carry the meaning, not the glyph size. The count is
-borderless, 16px tall, `--font-mono` `--fs-micro` tabular in `--color-ink-muted`
-(`--color-ink` on hover), a bare figure with no icon; as the rail's first item it takes the TUI
-chip's `margin-top`, and after a state `margin-top: −--space-1`. `live-pulse` runs on the Busy
-dot and on `.session-rail-count-live .text-num`, nothing else in the row; the folder head's
-`.session-group-active` (`--status-info`, inline-flex, `flex: none`) pulses the same
-`.session-rail-dot`.
+**The time column** (`.session-aside`). `--fs-micro` × 5.4 wide, `flex: none`, centred in the
+row's height, its contents stacked and centred on one axis with a 2px gap: the time
+(`.session-time`), `--font-mono` `--fs-micro` on a 16px line, `--color-ink-muted`, `nowrap`
+(`.session-time-replying`: `--status-info`), over the sigil.
+
+**The sigil** (`.row-glyph.session-sigil`, `src/waiting-glyph.css`). The Agents board's row glyph,
+22 × 22, `overflow: visible`: its track `--color-border` and its arc `--color-ink-muted`, each
+1.8 units with round caps, the arc `--status-warn` from 80% and `--status-error` from 95%; the
+number `--font-body` weight 700 tabular in `--color-ink`; one `--color-ink` dot per open alignment
+(`.row-glyph-dot`) at the composer glyph's place and spacing scaled to the row's ring, its dots
+sitting about 1.5px below the 22px box. With nothing to draw, an empty box of the same size
+(`.row-glyph-empty`). No animation and no transition.
+
+**The lead mark** (`.session-lead`, on the title's line, `--space-2` before the title, its glyph
+1em square at the title's size): the failed turn's `alert-circle` in `--status-error`
+(`.session-turn-error`); `TUI` (`.session-lead-tui`, the word drawn by the stylesheet) in
+`--color-accent`, `--font-mono` `--fw-semibold` uppercase at `--fs-micro` − 2px (9px at the
+default size), line-height 1, `letter-spacing: 0`, no plate and no border, static; replying
+(`.session-lead-busy`) Busy's 7px `--r-full` `currentColor` dot (`.session-rail-dot`) in
+`--status-info`, running `live-pulse`; subagents working (`.session-lead-working`) the `subagents`
+glyph in `--color-ink-muted`, running `live-pulse`; the needs-you kinds (`.session-signal-wrap`
+holding `.session-signal-asks`, `-stalled`, `-unverified` in `--color-ink-muted`, `-looping` in
+`--status-warn`); the unread dot (`.session-unread`) 7px, `--r-full`, `--color-accent`. Only the
+lead mark ever pulses, and a row has one. The folder head's `.session-group-active`
+(`--status-info`, inline-flex, `flex: none`) pulses the same Busy dot it always has.
+
+**Line 3's marks.** The worktree count (`.session-worktrees-count`) and the branch-state marks
+(`.session-branch-mark`, `.session-branch-mark-{you|fix|thread|ready|done|checking|queued}`) are
+12px glyphs dropped 2px below the baseline, 2px before a tabular figure, `--space-2` between
+marks, all in `--color-ink-muted`: no tone colour, they differ by shape alone, and none moves. The
+remote dot (`.session-remote-dot`) is a 6px `.chip-dot` in `--color-ink-muted`, `flex: none`.
+
+**Lines 2 and 3.** `.list-line` is `display: flex`, `align-items: center`, gap `--space-2`,
+`min-width: 0`, `flex-wrap: nowrap`, with a 2px top margin on `.list-summary-row` /
+`.list-meta-row`; inside it the text is `flex: 1; min-width: 0; margin: 0` and keeps its own
+ellipsis, and a mark before it (the draft's pencil, an owner, a host, the remote dot) is
+`flex: none`. The draft pencil leading line 2 is pinned to the line box (`--fs-micro` ×
+`--lh-micro` square) in `--color-ink-muted`.
 
 **The spine.** `--spine-width` 64px, `.app-sidebar`'s `border-right` kept; 44px items leave 9.5px
 either side of the 63px content box, so a focus ring (2px offset + 2px width) clears the edge.
@@ -2791,29 +2708,13 @@ hover). `.spine-tile` is 44 × 44, `--r-md`, `--color-ink-2` monogram in `--font
 `--status-info` fill, `-working` a `--stroke-icon` `--color-ink-muted` ring with no fill.
 `live-pulse` runs on `-busy` and `-working` and on nothing else in the spine.
 
-**Lines 2 and 3.** `.list-line` is `display: flex`, `align-items: center`, gap `--space-2`,
-`min-width: 0`, `flex-wrap: nowrap`. The line's `2px` top margin moves off `.list-summary` /
-`.list-meta` and onto `.list-summary-row` / `.list-meta-row`, so the rhythm is the one the row
-already had and the margin can't collapse against the indicator; inside the wrapper the text is
-`flex: 1; min-width: 0; margin: 0` and keeps its own ellipsis, and the indicator is `flex: none`.
-`.session-topics` is a `.chip.chip-count` with `background: none` (so it reads as part of the
-row's ground, not a white pill on hover or on the current row's tint), `--color-ink-muted`,
-padding `0 --space-1`, `line-height: 1`, and a height pinned to
-`calc(--fs-micro * --lh-micro)` = 14.3px — the summary's own line box, which is what keeps it
-from growing the row. `.context-ring` is a 12 × 12 `inline-flex`, `flex: none`, holding a 12 × 12
-`svg` (`overflow: visible`); `.context-ring-track` is `--color-border` at `1.5`,
-`.context-ring-fill` is `--color-ink-muted` at `2` with `stroke-linecap: butt`, and
-`.context-warn` / `.context-error` swap the fill to `--status-warn` / `--status-error`. No
-animation and no transition on either; the fill's colour is never `currentColor`.
-
 Chips elsewhere take the compact chip box: padding 1px / `--space-2`, gap `--space-1`, 5px dot,
 line-height 1.2 (font stays `--fs-micro` mono, uppercase); an icon inside a `.chip-count` is
 12px. Group
 label `--font-mono`, `--fs-mono`, `--color-ink-muted`, padding `--space-3` `--space-4`
 `--space-2`; a collapsed folder's label takes `--space-3` at the bottom too, so its padding is
 even, and the folder after a collapsed one drops the `--space-4` top margin that otherwise
-separates an open folder's last row from the next divider. Row link padding `--space-2` `--space-4`
-`--space-2` 0 (the rail replaces its left padding), `min-height: --row-height`. Head
+separates an open folder's last row from the next divider. Head
 `min-height: 56px`, border `--color-border`. Brand is
 `--fw-display`, letter-spacing −.03em, and `--fs-heading-s`. The mark takes `--color-accent`; the
 word never does.
@@ -2828,79 +2729,62 @@ word never does.
   order, with an `aria-label` and a `title` — the skill's rule, "an unlabeled icon is a guess",
   applied to every one. The spine's toggle carries `aria-expanded`, and Ctrl/⌘+B does the same
   as pressing it.
-- **Selected row.** Mark the link with `aria-current="page"` and the shell with
-  `.session-row-shell-current`.
-- **Busy in the rail and the spine's tile dots are the two sanctioned wordless statuses in the
-  system.** Everywhere else, status is a dot **and** the word. Busy in a session row is the first
-  exception, and it is a deliberate one: at 320px its word costs more title than it buys. The
-  folder head's Busy dot is the same mark carried up to a collapsed folder, not a third status;
-  it has its `title` ("An agent is working in this folder") and its hidden clause (", an agent is
-  working here"). The TUI state is not an exception: it ships its word, `TUI`, in a chip narrower
-  than the rail's slot. What carries the rail's state:
-  1. **Tone** — accent for TUI, on a `--color-surface` plate so the word holds its contrast on a
-     tinted row; info for Busy's bare dot.
-  2. **Form and word** — a 20.2 × 16 plate reading `TUI` against a bare 7px dot. This separates
-     the two without hue and without motion, so they stay apart for a reader who can't separate
-     the hues, under `prefers-reduced-motion`.
-  3. **Static vs pulsing** — the channel reduced motion removes.
-  4. **`title`** on each rail button — "Open in a TUI · pid {pid} · {status}", "pi is replying in
-     this session", "{n} subagents working now".
-  5. **`aria-label`** on each rail button, so the state has a real accessible name and isn't a
-     nameless button. On the TUI chip it also keeps the visible `TUI` from being read twice: an
-     `aria-label` replaces the element's text content in its accessible name rather than adding
-     to it, so the button's name is exactly "Open in a TUI. Pid {pid}, status {status}."
-  6. **The row link's own name repeats the state** in a `.visually-hidden` span (", open in a
-     TUI", ", pi is replying in this session", ", {n} subagents working now"). A screen-reader
-     user hears the state while arrowing the list, without ever reaching the rail buttons.
-- **The spine's dot is the second, and it is argued, not inherited.** A 44px tile holding a
-  two-letter monogram has no room for a word — the rail's 9px `TUI` chip would cover the monogram
-  it marks — and the spine exists to be narrow. What carries the state instead:
+- **Selected row.** Mark the link with `aria-current="page"`; the whole row takes the open tint.
+- **One keyboard stop per row.** The row is its link and nothing inside it is a tab stop: not the
+  lead mark, not the sigil, not a branch mark. Extra stops per row would add hundreds to a
+  278-row list, and every fact they could offer is already in the link's name. Pressing anywhere
+  on the row, its sigil and marks included, opens the session; none of them does anything of its
+  own.
+- **What the link's name says**, in reading order: the lead mark's hidden words where it has
+  them ("Turn failed. ", the needs-you kind's words, "New activity. "; "New activity. " too on an
+  unread row whose lead is another mark), "Draft. " for the draft pencil, the title and the baton
+  holder, line 2 (the summary, the draft line, the reason, or the facts or topic count that came
+  up), the facts line's words with the worktrees and each state in words ("2 worktrees: 1 branch
+  needs a fix, 1 branch queued. ") and the readiness badge and chips, then ", " and the time (or
+  `replying`), then the clauses: the open questions (", 3 open questions"; 1: ", 1 open question"),
+  ", open in a TUI", the provider-limit sentence while a reply waits on one, ", {n} subagents
+  working now", the remote clause (", remote on {target}") and the host clause. Measured: "New
+  activity. Replying now What replying now is for, in one line , replying , 2 open questions". The
+  context reading is **not** in it: the name is read on every arrow-down through 279 rows, and
+  "context 237,412 of 1,048,576 tokens (24%)" on each would bury the title the user listens for.
+  **The cost, plainly: a screen-reader user gets no context fill from the list.** They open the
+  session, where the head's gauge states the sentence and, through `#context-desc`, the number
+  (§chat/context-window). A sighted pointer user gets the sentence on the sigil's hover; a touch
+  user gets it on long-press, the platform's own `title` gesture.
+- **Nothing relies on colour or motion alone.** Each lead mark has its own shape (a dot for unread
+  and for replying, told apart by colour and by the replying row's `replying` in words; the
+  word `TUI`; the `subagents` glyph; the needs-you glyphs) and its words; the
+  replying row also says `replying` in its time column, which survives `prefers-reduced-motion`
+  stopping the pulse. The branch marks are all one muted ink and differ by shape, and the sigil's
+  warning and error colours repeat what the arc's length already shows. The marks and the sigil are
+  `aria-hidden`; their `title`s are for pointers, and the link's name is for everyone.
+- **Touch.** There is no hover on touch, and nothing on a row raises a toast: the row is the
+  44px-plus target, and a tap on it, its marks included, opens the session. What a pointer reads
+  in a `title` a touch user reads in the open session, or by long-press.
+- **The spine's tile dots are the sanctioned wordless status.** Everywhere else, status is a mark
+  **and** words: a row's `TUI` is a word, and its replying mark has `replying` beside it. A 44px
+  tile holding a two-letter monogram has no room for a word, and the spine exists to be narrow.
+  What carries the state instead:
   1. **Shape and motion, not hue alone.** TUI is a filled static dot, Busy a filled pulsing dot,
      working a hollow pulsing ring: motion separates TUI from the other two, and fill separates
-     Busy from working. The rail says `TUI` in words where the tile can only mark it.
-  2. **The tile's `aria-label` is the row link's accessible name**, state suffix and all, so a
-     screen-reader user hears exactly what they hear on the row.
+     Busy from working. The row says `TUI` in words where the tile can only mark it.
+  2. **The tile's `aria-label` names the session and says its state in words**
+     (§app.session-list/spine), so a screen-reader user hears what the row's lead mark says.
   3. **The `title`** names the session and folder; the state words are one gesture away in the
-     session itself, which is where the tile goes — unlike the rail's buttons, the tile IS the link,
-     so a tap opens the session rather than raising a toast.
-  4. **It is opt-in.** The spine is a state the user chose, and the rail, with its tallies and
-     words, is one Ctrl/⌘+B away.
+     session itself, which is where the tile goes.
+  4. **It is opt-in.** The spine is a state the user chose, and the rows, with their words, are
+     one Ctrl/⌘+B away.
 
   **The cost, plainly:** a sighted user sees a dot and no word, and under
   `prefers-reduced-motion` the pulse stops on its end state, so TUI and Busy — both filled — differ
-  by hue alone (working keeps its ring). The rail doesn't share that limit: its TUI is a word. A TUI session that is also
-  running subagents shows only its TUI dot; the tile's name still carries both.
-- **Rail buttons are `tabindex="-1"` on purpose.** They are affordances, not destinations: two
-  extra tab stops per row would add hundreds to a 278-row list, and the same facts are already in
-  the row link's name. They stay real buttons so pointer users get a `title` and AT can address
-  them directly.
-- **Touch.** There is no hover on touch, so tapping a rail button raises its sentence as a toast
-  — the same text as its `title`. The button sits outside the row link, so the tap doesn't open
-  the session. Each rail button is under the 44px target minimum (Busy's box is 26 × 22.47, the
-  TUI chip 20.2 × 16, the count about 20 × 16): it is an optional affordance for
-  a fact the row already carries in its name, not a control, and the 44px target is the row
-  itself.
-- **The topic chip and the context ring are inert, and AT gets nothing from them.** Both carry a
-  `title` and nothing else: no tab stop, no `role`, no `visually-hidden` sentence in the row
-  link's name. That is a decision, not an oversight — the link's accessible name is read on every
-  arrow-down through 279 rows, and it already ends with the rail's state suffix; two more clauses
-  ("7 topics in this session, context 237,412 of 1,048,576 tokens (24%)") would roughly double it
-  and bury the title the user is actually listening for. **The cost, plainly: a screen-reader user
-  gets no context fill and no topic count from the list at all.** They have to open the session,
-  where the head's gauge states both the sentence and, through `#context-desc`, the number
-  (§chat/context-window) — and the outline strip (§app/insights) names the topics. A sighted pointer user gets the same
-  sentence on hover; a touch user gets it on long-press, the platform's own `title` gesture. The
-  rail's own precedent applies here too: this is the sidebar, and nowhere else. The row's remote
-  mark follows the same precedent with one exception, stated under "Remote sessions": its fact
-  rides the row link's accessible name as a short clause, so a screen-reader user hears which
-  rows are remote — the one fact the list is scanned for once a group mixes them.
-- **The cost, stated.** On a Busy row a sighted touch user still sees a coloured dot and no word
-  until they tap it or open the session (§chat/transcript's `.run-status` and the head say which it is); a TUI
-  row says `TUI`. The toast is a second
-  gesture and it isn't discoverable — nothing on the row says the dot can be tapped. We accept
-  that for the sessions pane — its rows and, collapsed, its tiles — and nowhere else. The
-  spine's dot was argued against this bullet above, not waved through it; a third wordless status
-  has two precedents to argue against, and neither is a licence.
+  by hue alone (working keeps its ring). The rows don't share that limit. A TUI session that is
+  also running subagents shows only its TUI dot; the tile's name still carries both. The folder
+  head's Busy dot is the same mark carried up to a collapsed folder, not another status; it has its
+  `title` ("An agent is working in this folder") and its hidden clause (", an agent is working
+  here").
+- **Narrow widths.** At the pane's narrowest, at a 390px phone and in both themes the title,
+  summary and facts truncate before anything else, the time column and sigil never do, and every
+  fact a truncated line lost is still in the link's name.
 - **Contrast.** Ink on surface is 12.34 (dark) and 17.86 (light). Muted on surface is 4.96 and
   5.74. Muted on tint is 5.06 and 4.68. Accent on surface is 4.67 and 6.81. Accent on tint is
   4.76 and 5.55. All clear AA 4.5.
@@ -3164,7 +3048,7 @@ unpacks it.
   deletes them (§app.session-list/cleanup-org-guard).
 - **In the list.** A compressed chat keeps its row in the Archive. It keeps its date section,
   folder, title, model and tags, taken from its row as it was when compressed. Its file is never
-  read for the row. Its second line reads "{time} · Compressed". The sidebar search still finds it
+  read for the row. Its time stands in the time column as on any row, and its facts line reads "Compressed" (line 3, or line 2 while the row has no summary, §app.session-list/content-rules). The sidebar search still finds it
   by those kept fields.
 - **Never opened.** It is the one archived chat that doesn't open read-only
   (§app.session-list/regions-top-and-archive, "Archiving"). Opening it, by a click, a link, a reload

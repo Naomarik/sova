@@ -695,12 +695,13 @@
       "server/merge-queue/view.ts",
       "server/merge-queue/wire.integration.test.ts",
       "src/lib/worktrees-served.test.ts",
-      "src/lib/merge-queue.ts"
+      "src/lib/merge-queue.ts",
+      "src/lib/branch-status.ts"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-11-29T00:29Z",
-      "source": "pi-session:c87ee21a-51ee-41ce-afd9-0fea2fb2ad3d#7cbfcb5b"
+      "by": "user",
+      "at": "2026-12-09T14:39Z",
+      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#1d4351f5"
     }
   },
   "§chat.worktrees/readiness": {
@@ -757,9 +758,9 @@
       "§chat.worktrees/nothing-left"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-12-06T11:09Z",
-      "source": "pi-session:fd53052d-b6da-49f6-a2fa-a2ecdc5c4c43#6b7e9571"
+      "by": "user",
+      "at": "2026-12-09T14:39Z",
+      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#1d4351f5"
     }
   },
   "§chat.worktrees/ready-to-land": {

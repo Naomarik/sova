@@ -1355,13 +1355,14 @@
       "server/project-overseer-unread.integration.test.ts",
       "server/chat-actions.test.ts",
       "server/state-stores.test.ts",
-      "server/session-scan.ts"
+      "server/session-scan.ts",
+      "src/lib/signals.test.ts"
     ],
     "requires": [],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-11-29T01:51Z",
-      "source": "pi-session:bbe9f0e6-3a09-4812-859f-3934e669df3d#b1d07c6a"
+      "by": "user",
+      "at": "2026-12-09T14:39Z",
+      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#1d4351f5"
     }
   },
   "§app.overseer/sent-marker": {

@@ -135,12 +135,15 @@
       "src/lib/approvals.ts",
       "src/components/ChatStorageSetting.tsx",
       "src/components/ChatsFolderSetting.tsx",
-      "server/agent-cpu.ts"
+      "server/agent-cpu.ts",
+      "src/components/Sidebar.tsx",
+      "src/lib/session-row.test.ts",
+      "src/lib/session-row.snapshot.json"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-03T23:07Z",
-      "source": "pi-session:7e70fd23-ffdc-4a93-8f81-e3340dca0581#8d4deb47"
+      "at": "2026-12-09T14:39Z",
+      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#1d4351f5"
     },
     "requires": [
       "§app.updates/source"

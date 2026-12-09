@@ -2,7 +2,12 @@
   "§design.overview/class-index": {
     "kind": "note",
     "authority": "accepted",
-    "evidence": "verified"
+    "evidence": "verified",
+    "code": [
+      "src/design/base.css",
+      "src/app.css",
+      "src/waiting-glyph.css"
+    ]
   },
   "§design.overview/file-map": {
     "kind": "note",

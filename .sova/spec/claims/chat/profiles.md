@@ -426,8 +426,8 @@ Enforced in the tool, never by the prompt; each has a default and is editable pe
 - **Info row.** A muted row where the entry sits, "Profile: {label}" (with "· One at a time"), once
   a message is on the branch. Before that, the entry draws nothing and doesn't count as a row,
   so the empty state stays.
-- **List badge.** The session's row in the list carries the profile's icon, its label as the title.
-  The list has no region of its own for profile sessions: each row stays where the session lives
+- **No list badge.** The session's row in the list shows no profile icon: the profile is in the
+  chat (its head chip and info row above). The list has no region of its own for profile sessions: each row stays where the session lives
   (Folders, its groups, its project's block, the Archive) and, like any session, can be a Recent
   row (§app.session-list/recent).
 - **Run Again** makes a new session in this session's folder with this profile picked and opens it

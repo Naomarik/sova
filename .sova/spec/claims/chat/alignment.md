@@ -667,29 +667,36 @@ waiting, a press sends as it did. A marked press still starts a turn, and the mo
 Sova holds only that the question stays open and the wait doesn't end. Another session's `session_send`,
 the merge queue's messages and Sova's own nudge to a session still count as a prompt here.
 Once the user has spoken again and the agent moved on without touching an alignment, or align is
-turned off (nothing could record an answer), the questions stay on the card and the composer's badge but leave
-the row mark, Needs you and push; the next align result that changes a document brings them back.
+turned off (nothing could record an answer), the questions stay on the card, the composer's badge and the row's
+sigil but leave Needs you and push; the next align result that changes a document brings them back.
 Files with no `align` tool result are only searched for it, never parsed; after the first one, each
 change parses only the lines appended since (a file that shrank or was rewritten, or one untouched for 30 days or
 more before the change, is read again from its start). After a restart Sova knows from its saved copy of the list
 (§app.session-list/saved-listing) whether a file has an `align` result and its open questions, but not its parsed
 lines: a file with one that changed while Sova was stopped is read once from its start, then as above.
 
-- **Row mark.** A row whose session has open questions shows the needs-you mark on line 1 as
-  the count alone ("3") in the accent, semibold at caption size, with no glyph; the count itself
-  is hidden from assistive tech, and the hidden words "3 open questions. " (1: "1 open question. ")
-  carry it. The title is "3 open questions in 2 alignments", or, when one alignment asks,
-  "3 open questions in al_4 {its title}". It takes precedence over the
-  asks-you mark, never clears on a visit (it is a fact of the session, not news), hides on the open
-  session like every line-1 mark, and hides while this tab runs a turn there.
+- **The row's sigil.** A session row shows its open questions as the number in its sigil, under
+  the time (§app.session-list/content-rules), by the composer's own rule rather than the waiting
+  rule above: every open question of its open alignments on the active branch, for as long as the
+  alignment is open, whether or not the session waits on them, with align on or off, on the open
+  chat's own row and while the chat replies. Each open alignment adds a dot under the number. So
+  the row and the open chat's composer badge say the same count, once the list has caught up with
+  the file. The summary carries this count beside `align` as `alignOpen: {alignments, questions}`,
+  folded from the same read and saved with the summary, whenever the session has an open alignment
+  (absent with none, and from an older server, whose rows then show no number and no dots); `align` itself keeps the waiting rule, and it alone drives Needs
+  you, the Overseer's badge, briefs and push. The number is never a lead mark and never in the
+  accent: it is the sigil's, in ink. It is `aria-hidden`; the row link's name carries it in
+  words (", 3 open questions"; 1: ", 1 open question"), and the sigil's hover says it after the
+  context ("Context: 24% used, as of the last reply · 3 open questions"). It never clears on a
+  visit: it is a fact of the session, not news.
 - **Needs you.** An idle, unarchived session with open questions is an act item of the attention
   digest, kind `open-questions` ("3 open questions in al_3 Autonomy settings" or "… in 2
   alignments"), dated by the session's last reply; so it lists in the sidebar's Needs you, counts
   in the Overseer's badge, and is a phone-notification kind ("Open questions", on by default).
   Once the session's branch is merged (its readiness badge merged or restart pending,
   §chat.worktrees/readiness), the questions are a decide item instead, "Merged with 3 open
-  questions in al_3 Autonomy settings": they stay in the digest and the row mark, but leave Needs
-  you, the badge, briefs and push.
+  questions in al_3 Autonomy settings": they stay in the digest and the row's sigil, but leave Needs
+  you, the Overseer's badge, briefs and push.
 
 ## §chat.alignment/tui — In the TUI
 

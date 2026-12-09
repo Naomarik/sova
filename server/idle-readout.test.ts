@@ -6,7 +6,7 @@ import fsp from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { describe, test } from "node:test";
-import { callerOf, commandName, FS_SAMPLE, idleCounters, installFsCounter, installSpawnCounter, noteCall, noteRead, noteTimerWork, parseFsSample, programName, readFsSampleEnv } from "./idle-readout";
+import { callerOf, commandName, countersMoved, FS_SAMPLE, idleCounters, installFsCounter, installSpawnCounter, noteCall, noteRead, noteTimerWork, parseFsSample, programName, readFsSampleEnv, scaledPeriod } from "./idle-readout";
 import { bumps, sessionsChanged, storeBumpCallers } from "./list-generation";
 
 const HERE = "server/idle-readout.test.ts";
@@ -235,5 +235,18 @@ describe("idle read-out counters", () => {
     const c = idleCounters().calls;
     assert.equal(c["test call"], 2);
     assert.ok(Object.keys(c).some((k) => k.startsWith(`test call ${HERE}:`)), Object.keys(c).join(", "));
+  });
+
+  test("two readings' difference names each moved count by its dotted path, and nothing that is no count", () => {
+    const before = { startedAt: 1, at: 10, cpuMicros: { user: 5, system: 5 }, timers: { a: 1, same: 4 }, reads: { r: { count: 1, bytes: 9 } }, feed: { diffs: 2, listeners: 1 }, gone: 3 };
+    const after = { startedAt: 1, at: 20, cpuMicros: { user: 9, system: 9 }, timers: { a: 3, same: 4, fresh: 2 }, reads: { r: { count: 2, bytes: 9 }, n: { count: 1, bytes: 4 } }, feed: { diffs: 2, listeners: 3 }, gone: 0 };
+    assert.deepEqual(countersMoved(before, after), { "timers.a": 2, "timers.fresh": 2, "reads.r.count": 1, "reads.n.count": 1, "reads.n.bytes": 4, gone: -3 });
+    // A reading that is null on one side (the feed before its first listener) counts from zero.
+    assert.deepEqual(countersMoved({ feed: null }, { feed: { diffs: 1, listeners: 1 } }), { "feed.diffs": 1 });
+  });
+
+  test("a scaled period is the period times the scale, never below 1 s nor above the period", () => {
+    for (const [ms, scale, want] of [[5 * 60_000, 0.03, 9000], [60_000, 0.03, 1800], [10_000, 0.03, 1000], [500, 0.03, 500], [2_000, 0.5, 1000], [60_000, 1, 60_000]] as const)
+      assert.equal(scaledPeriod(ms, scale), want, `${ms} ms at ${scale}`);
   });
 });

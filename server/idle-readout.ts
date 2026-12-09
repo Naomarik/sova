@@ -20,16 +20,41 @@ import { dirname, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 /** Test knob for the standing idle check (server/idle-zero.integration.test.ts): SOVA_IDLE_TICK_SCALE (0.01–1)
-    shortens the idle timers' periods that pass through idlePeriod, so one short window sees each fire. Unset: 1. */
+    shortens every duration that passes through idlePeriod, so one short window sees each fire. Unset: 1. */
 const TICK_SCALE = (() => {
   const n = Number(process.env.SOVA_IDLE_TICK_SCALE);
   return Number.isFinite(n) && n > 0 && n < 1 ? Math.max(0.01, n) : 1;
 })();
 
-/** An idle timer's period: `ms` itself, or shortened under SOVA_IDLE_TICK_SCALE (a test server only), never below
-    1 s (nor above `ms`): the 5-minute periods come within one short window, the seconds ones don't spin. */
+/** An idle duration: a timer's period, or how long a kept reading lives before it is read again (a TTL: build-merged,
+    merge-readiness, the session list's kept rows). `ms` itself, or shortened under SOVA_IDLE_TICK_SCALE (a test
+    server only) as scaledPeriod says. */
 export function idlePeriod(ms: number): number {
-  return TICK_SCALE === 1 ? ms : Math.max(Math.min(ms, 1000), Math.round(ms * TICK_SCALE));
+  return TICK_SCALE === 1 ? ms : scaledPeriod(ms, TICK_SCALE);
+}
+
+/** `ms` under a tick scale (0.01–1), never below 1 s nor above `ms` itself: the 5-minute periods come within one
+    short window, the seconds ones don't spin. What idlePeriod returns on a server started with that scale. */
+export function scaledPeriod(ms: number, scale: number): number {
+  return Math.max(Math.min(ms, 1000), Math.round(ms * scale));
+}
+
+/** The numeric leaves that moved between two read-outs, by dotted path ("timers.jobs keeper": +3), as a reader of
+    these never-reset counts takes them. The read-out's own clocks (startedAt, at, cpuMicros) and the feed's current
+    listener count are no counts and are skipped. */
+export function countersMoved(a: unknown, b: unknown, prefix = "", out: Record<string, number> = {}): Record<string, number> {
+  const x = (a ?? {}) as Record<string, unknown>;
+  const y = (b ?? {}) as Record<string, unknown>;
+  for (const k of new Set([...Object.keys(x), ...Object.keys(y)])) {
+    if (!prefix && ["startedAt", "at", "cpuMicros"].includes(k)) continue;
+    if (k === "listeners") continue;
+    const key = prefix ? `${prefix}.${k}` : k;
+    if (typeof x[k] === "number" || typeof y[k] === "number") {
+      const d = ((y[k] as number) ?? 0) - ((x[k] as number) ?? 0);
+      if (d !== 0) out[key] = d;
+    } else if (y[k] && typeof y[k] === "object") countersMoved(x[k], y[k], key, out);
+  }
+  return out;
 }
 
 /** A name written in the code: a string literal type, never a value computed at run time. */
@@ -212,7 +237,6 @@ export async function installSpawnCounter(): Promise<void> {
     }
     return;
   }
-  const { createRequire } = await import("node:module");
   const req = createRequire(import.meta.url);
   const cp = req("node:child_process") as Record<string, (...a: unknown[]) => unknown>;
   const wrap = (key: string, argv: (args: unknown[]) => string[]) => {

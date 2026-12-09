@@ -38,7 +38,8 @@ export interface IdleReadout extends IdleCounters {
     /** Looks at the folder's names (no stat) when its stamp moved while events named records (live.ts): one a heartbeat read. */
     liveNameChecks: number;
   };
-  changes: { sessionsChanged: number; listInputsMoved: number; sessionFileWritten: number; sessionRowChanged: number; storeCallers: Record<string, number> };
+  /** Every bump kind list-generation.ts counts (`bumps`), and where each store bump came from. */
+  changes: typeof bumps & { storeCallers: Record<string, number> };
   feed: { diffs: number; checks: number; listeners: number } | null;
 }
 

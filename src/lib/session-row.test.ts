@@ -82,7 +82,8 @@ const ROWS: Record<string, SessionSummary> = {
   remote: session({ id: "s-r", path: "/peer/sessions/r.jsonl", readiness: { trees: [tree("feat/r", "merged", true)], badge: "restart", since: 0 }, branches: [branch("feat/r", { status: "merged" })] }),
   "failed turn": session({ ...GIST, turnError: { message: "overloaded" }, unread: true }),
   tui: session({ ...GIST, live: LIVE, unread: true }),
-  replying: session({ ...GIST, busy: true, unread: true }),
+  // Never also unread: the server doesn't mark a row unread while its chat replies.
+  replying: session({ ...GIST, busy: true }),
   "subagents working": session({ ...GIST, workers: { working: 2, total: 3 }, unread: true }),
   "replying, subagents working": session({ ...GIST, busy: true, workers: { working: 3, total: 3 } }),
   "subagents working, asks you": session({ ...GIST, workers: { working: 1, total: 2 }, signals: SIG }),
@@ -216,7 +217,6 @@ test("line 1: ONE lead mark, failed > TUI > needs you > unread; replying and wor
   const expect: Record<string, string> = {
     "failed turn": '<span class="session-lead"',
     tui: '<span class="session-lead session-lead-tui"',
-    replying: '<span class="session-lead session-unread"',
     "subagents working": '<span class="session-lead session-unread"',
     "asks you, with open questions": '<span class="session-lead session-signal-wrap"',
     unread: '<span class="session-lead session-unread"',
@@ -228,13 +228,14 @@ test("line 1: ONE lead mark, failed > TUI > needs you > unread; replying and wor
   assert.match(snap["failed turn"]!, /alert-circle\.svg[^]*Turn failed\. <\/span>Fix the build/);
   assert.match(snap["asks you, with open questions"]!, /chat\.svg[^]*Asks you something\. <\/span><span class="visually-hidden">New activity\. <\/span>Fix the build/, "the ask, not the questions: the sigil counts those");
   // Unread under another lead mark: the bolder title says it, and so does the name (a failed turn says it already).
-  for (const name of ["tui", "replying", "subagents working", "asks you, with open questions", "unread"]) assert.equal(snap[name]!.match(/New activity\. /g)?.length, 1, name);
+  for (const name of ["tui", "subagents working", "asks you, with open questions", "unread"]) assert.equal(snap[name]!.match(/New activity\. /g)?.length, 1, name);
   assert.doesNotMatch(snap["failed turn"]!, /New activity/);
   assert.doesNotMatch(Object.values(snap).join(""), /session-lead-busy|session-lead-working|subagents\.svg/, "no replying or working lead mark, no subagents icon");
   // Subagents working beside the row's own lead mark: both show.
   assert.deepEqual(leads(snap["subagents working, asks you"]!), ['<span class="session-lead session-signal-wrap"']);
   assert.deepEqual(leads(snap["tui, subagents working"]!), ['<span class="session-lead session-lead-tui"']);
-  assert.deepEqual(leads(snap["replying, subagents working"]!), [], "replying, nothing new: no lead mark");
+  assert.deepEqual(leads(snap.replying!), [], "replying, nothing new: no lead mark");
+  assert.deepEqual(leads(snap["replying, subagents working"]!), []);
   assert.match(snap.tui!, /title="Open in a TUI · pid 4242 · idle" aria-hidden="true"><\/span><span class="visually-hidden">New activity\. <\/span>Fix the build<\/p>[^]*, open in a TUI<\/span>/, "the word is the stylesheet's: the title's text stays the title");
   assert.deepEqual(leads(snap.plain!), []);
   assert.doesNotMatch(snap.plain!, /session-row-unread/);

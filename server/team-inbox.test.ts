@@ -20,7 +20,7 @@ const { getMemberInbox, getSessionInsight } = await import("./insights");
 const { canonicalPath } = await import("./paths");
 const { countsOf, inboxBody, inboxView, itemsFileOf, mailboxRootOf, readItems, validSegment, INBOX_LIST_CAP } = await import("./team-inbox");
 const { InboxStore, MAIN_THREAD, SOVA, foldItemsText } = await import("../pi-config/extensions/subagents/inbox.ts");
-const { appendedBytesRead } = await import("./appended-file");
+const { appendedBytesRead, appendedFileOpens } = await import("./appended-file");
 
 after(() => rmSync(root, { recursive: true, force: true }));
 
@@ -169,13 +169,17 @@ describe("the reader", () => {
     const added = readFileSync(file, "utf8").slice(before.length);
     assert.ok(added.length > 0);
     const bytesBefore = appendedBytesRead();
+    const opensBefore = appendedFileOpens();
     const grown = (await readItems(file))!;
     assert.equal(appendedBytesRead() - bytesBefore, Buffer.byteLength(added), "only the appended bytes");
+    assert.equal(appendedFileOpens() - opensBefore, 1, "opened once for the append");
     assert.equal(grown.find((i) => i.id === a.id)?.status, "read");
 
-    const again = appendedBytesRead();
+    const againBytes = appendedBytesRead();
+    const againOpens = appendedFileOpens();
     assert.deepEqual(await readItems(file), grown);
-    assert.equal(appendedBytesRead(), again, "an unchanged file reads no content");
+    assert.equal(appendedBytesRead(), againBytes, "an unchanged file reads no content");
+    assert.equal(appendedFileOpens(), againOpens, "and is not even opened");
   });
 
   test("a shrink, a same-size rewrite and a new inode are folded whole and give the fresh answer", async () => {

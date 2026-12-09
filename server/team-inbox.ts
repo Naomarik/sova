@@ -29,12 +29,21 @@ export function mailboxRootOf(agentDir: string, sessionId: string | null): strin
 }
 export const itemsFileOf = (root: string, teamId: string, workerId: string): string => join(root, teamId, workerId, "items.jsonl");
 
+/** What one file's fold keeps between polls: its items map for appending into, the list it last answered,
+    and the stat it was read against (the same size, mtime and inode means nothing to read). */
+interface Cached {
+  file: AppendedFile;
+  items: Map<string, InboxItem>;
+  list: InboxItem[];
+  stamp: { dev: number; ino: number; size: number; mtimeMs: number };
+}
 /** The folded files, by path, kept while the file still starts and ends with what was folded: the pane
     polls every 3 s and a busy team's file only grows, so a poll folds only the lines appended since its
     last look (server/appended-file.ts), and a file that shrank or was replaced is folded whole again.
     Bounded so a server that browses many sessions forgets. */
-const cache = new Map<string, { file: AppendedFile; items: Map<string, InboxItem> }>();
+const cache = new Map<string, Cached>();
 const CACHE_MAX = 256;
+const sameStat = (a: Cached["stamp"], b: Cached["stamp"]): boolean => a.dev === b.dev && a.ino === b.ino && a.size === b.size && a.mtimeMs === b.mtimeMs;
 
 /** One member's folded items, oldest id first; null when the member has no items file. Never throws:
     an unreadable file reads as none, a torn or unknown line is skipped by the fold. */
@@ -48,7 +57,18 @@ export async function readItems(file: string): Promise<InboxItem[] | null> {
   }
   if (!st.isFile()) return null;
   const hit = cache.get(file);
-  const fold = hit ?? { file: new AppendedFile(), items: new Map<string, InboxItem>() };
+  // Nothing about the file moved: answer the list the last read made, without opening it.
+  if (hit && sameStat(hit.stamp, st)) {
+    cache.delete(file);
+    cache.set(file, hit);
+    return hit.list;
+  }
+  const fold: Cached = hit ?? {
+    file: new AppendedFile(),
+    items: new Map<string, InboxItem>(),
+    list: [],
+    stamp: { dev: st.dev, ino: st.ino, size: st.size, mtimeMs: st.mtimeMs },
+  };
   try {
     const read = await fold.file.read(file, (line) => foldItemsLine(fold.items, line), { onReset: () => fold.items.clear() });
     // A torn last line is applied for this answer only as far as its ops go (they are idempotent: a
@@ -58,10 +78,12 @@ export async function readItems(file: string): Promise<InboxItem[] | null> {
     cache.delete(file);
     return null;
   }
+  fold.list = [...fold.items.values()];
+  fold.stamp = { dev: st.dev, ino: st.ino, size: st.size, mtimeMs: st.mtimeMs };
   cache.delete(file);
   cache.set(file, fold);
   if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value!);
-  return [...fold.items.values()];
+  return fold.list;
 }
 
 export function countsOf(items: InboxItem[]): TeamInboxCounts {

@@ -34,6 +34,9 @@ import { claudeSkillLines, collectSkills, compactSkillLine, hasSkills, skillLine
     several big sessions' worth of workers at once; and a call never drops a file it touched itself, so a
     session with more workers than this still parses each unchanged file once, not on every poll. */
 const CACHE_MAX = 1024;
+/** A bound on the entries kept across all files (a fold keeps one item per transcript entry): past it the
+    least recently used files go, as transcript-rows bounds its cache by weight. */
+const ITEMS_MAX = 250_000;
 
 /** One entry's place on a pi branch, and the reduced line collectSkills reads for it (null for the
     entries skills don't read). A Claude Code file has no branch: only the lines are kept. */
@@ -56,12 +59,30 @@ interface Cached {
   cwd?: string;
   /** What the kept fold gives, until the next append. */
   skills: SessionSkills;
+  /** The stat this fold was last read against: size, mtime and inode unchanged means there is nothing to
+      read, so a settled worker's poll costs a stat and nothing else. */
+  stamp: { dev: number; ino: number; size: number; mtimeMs: number };
 }
 
 const EMPTY_SKILLS: SessionSkills = { offered: [], used: [] };
 
 /** Insertion order is use order: a hit moves its file to the end, so the first key is the least recent. */
 const cache = new Map<string, Cached>();
+/** Entries held across the cache: kept in step with it by remember/forget. */
+let keptItems = 0;
+const sameStat = (a: Cached["stamp"], b: Cached["stamp"]): boolean => a.dev === b.dev && a.ino === b.ino && a.size === b.size && a.mtimeMs === b.mtimeMs;
+function remember(file: string, fold: Cached): void {
+  const old = cache.get(file);
+  if (old) keptItems -= old.items.length;
+  cache.delete(file);
+  cache.set(file, fold);
+  keptItems += fold.items.length;
+}
+function forget(file: string): void {
+  const old = cache.get(file);
+  if (old) keptItems -= old.items.length;
+  cache.delete(file);
+}
 /** Files parsed since the server started: tests read it to see a poll parse no unchanged file. */
 let parses = 0;
 export const workerSkillsParses = (): number => parses;
@@ -152,14 +173,26 @@ function skillsOfFold(fold: Cached, tail: string): SessionSkills {
  * is a worker we say nothing about, never an error the whole pane inherits.
  */
 async function skillsOfFile(file: string): Promise<SessionSkills | null> {
+  let st;
   try {
-    const st = await stat(file);
+    st = await stat(file);
     if (!st.isFile()) return null;
   } catch {
     return null;
   }
   const hit = cache.get(file);
-  const fold: Cached = hit ?? { file: new AppendedFile(), items: [], pi: false, skills: EMPTY_SKILLS };
+  // Nothing about the file moved: answer what the last read made, without opening it.
+  if (hit && sameStat(hit.stamp, st)) {
+    remember(file, hit);
+    return hit.skills;
+  }
+  const fold: Cached = hit ?? {
+    file: new AppendedFile(),
+    items: [],
+    pi: false,
+    skills: EMPTY_SKILLS,
+    stamp: { dev: st.dev, ino: st.ino, size: st.size, mtimeMs: st.mtimeMs },
+  };
   let read;
   try {
     read = await fold.file.read(file, (line) => addLine(fold, line), {
@@ -173,24 +206,27 @@ async function skillsOfFile(file: string): Promise<SessionSkills | null> {
     });
   } catch {
     // Keep nothing from a failed read: the next one starts over.
-    cache.delete(file);
+    forget(file);
     return null;
   }
   if (read.lines > 0 || read.tail !== "") {
     parses++;
     fold.skills = skillsOfFold(fold, read.tail);
   }
-  cache.delete(file);
-  cache.set(file, fold);
+  fold.stamp = { dev: st.dev, ino: st.ino, size: st.size, mtimeMs: st.mtimeMs };
+  remember(file, fold);
   return fold.skills;
 }
 
-/** Drop the least recently used files past the cap, but never one of the `keep` newest (this call's own). */
+/** Drop the least recently used files past the cap (files or entries), but never one of the `keep` newest
+    (this call's own). */
 function trim(keep: number): void {
   const cap = Math.max(CACHE_MAX, keep);
-  for (const file of cache.keys()) {
-    if (cache.size <= cap) break;
-    cache.delete(file);
+  let evictable = cache.size - Math.min(keep, cache.size);
+  for (const [file, fold] of cache) {
+    if ((cache.size <= cap && keptItems <= ITEMS_MAX) || evictable <= 0) break;
+    forget(file);
+    evictable--;
   }
 }
 
@@ -214,5 +250,5 @@ export async function workerSkills(workers: readonly WorkerInfo[], file: WorkerF
 
 /** Drop one file's cached parse: exported for tests, and after a worker's transcript is rewritten. */
 export function forgetWorkerSkills(file: string): void {
-  cache.delete(file);
+  forget(file);
 }

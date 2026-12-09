@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, test } from "node:test";
 import type { WorkerInfo } from "../shared/protocol";
-import { appendedBytesRead } from "./appended-file";
+import { appendedBytesRead, appendedFileOpens } from "./appended-file";
 import { forgetWorkerSkills, workerSkills, workerSkillsParses } from "./worker-skills";
 
 const dir = mkdtempSync(join(tmpdir(), "worker-skills-"));
@@ -172,17 +172,21 @@ describe("workerSkills reads only what a transcript appended", () => {
     await workerSkills([worker("ag_1", file)], at(file));
     const extra = textOf(readCall("e2", "2026-01-01T00:05:00.000Z", "/s/omarchy/SKILL.md", "a1"));
     const bytesBefore = appendedBytesRead();
+    const opensBefore = appendedFileOpens();
     const parsesBefore = workerSkillsParses();
     appendFileSync(file, extra);
     const grown = await workerSkills([worker("ag_1", file)], at(file));
     assert.equal(appendedBytesRead() - bytesBefore, Buffer.byteLength(extra), "only the appended bytes");
+    assert.equal(appendedFileOpens() - opensBefore, 1, "opened once for the append");
     assert.equal(workerSkillsParses() - parsesBefore, 1);
     assert.deepEqual(grown!.ag_1!.used.map((u) => u.name), ["playwright", "omarchy", "omarchy"]);
 
     const againBytes = appendedBytesRead();
+    const againOpens = appendedFileOpens();
     const againParses = workerSkillsParses();
     const again = await workerSkills([worker("ag_1", file)], at(file));
     assert.equal(appendedBytesRead(), againBytes, "an unchanged file reads no content");
+    assert.equal(appendedFileOpens(), againOpens, "and is not even opened");
     assert.equal(workerSkillsParses(), againParses, "and parses nothing");
     assert.deepEqual(again, grown);
   });

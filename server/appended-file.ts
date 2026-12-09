@@ -24,6 +24,9 @@ const checksum = (bytes: Buffer): string => createHash("sha1").update(bytes).dig
     checksum windows): tests read it to see a read take only what was appended. */
 let totalBytes = 0;
 export const appendedBytesRead = (): number => totalBytes;
+/** Files opened since the server started: a reader with an unchanged stat must not open one at all. */
+let totalOpens = 0;
+export const appendedFileOpens = (): number => totalOpens;
 
 export interface AppendedRead {
   /** Complete lines handed to `onLine` this read (a blank line is skipped, as appendLines skips it). */
@@ -58,6 +61,7 @@ export class AppendedFile {
   }
 
   private async readNow(path: string, onLine: (line: string) => void, opts: AppendLinesOpts & { onReset?: () => void }): Promise<AppendedRead> {
+    totalOpens++;
     let fh: FileHandle;
     try {
       fh = await open(path, "r");

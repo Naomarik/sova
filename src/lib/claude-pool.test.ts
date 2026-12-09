@@ -161,8 +161,7 @@ test("holderBlock: offline, then not shared, then the holder's can't-hand-over; 
   assert.equal(holderBlock(login({ holder: mac({ free: true, access: "not-shared" }) }), pool(true)), null);
   // Free at a keeper Mac that can't hand it over (kept for a pin or a pull): a pick would be a refused borrow.
   assert.deepEqual(holderBlock(login({ holder: mac({ free: true }), cantHandOver: locked }), pool(true)), { code: "stays", short: "Stays on MacBook", long: "MacBook couldn't hand it over: its keychain is locked" });
-  // …unless a newer ask stands, or the keeper is offline (the picker's own "Keeper offline").
-  assert.equal(holderBlock(login({ holder: mac({ free: true }), cantHandOver: locked, returnAsked: true, returnAskedAt: 150 }), pool(true)), null);
+  // …but not while the keeper is offline (the picker's own "Keeper offline"). A newer pin clears the report on the server.
   assert.equal(holderBlock(login({ holder: mac({ free: true }), cantHandOver: locked }), pool(false)), null);
   assert.equal(holderBlock(login({ holder: { device: "desk", label: "Desk", free: false, stuck: false, since: 1 } }), pool(true)), null);
 });

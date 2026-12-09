@@ -7,13 +7,14 @@
 // budget left work.
 
 import { withUsageContext } from "../pi-config/extensions/llm-inflight/attribution.ts";
-import { withoutFooter, head, tail, exclusionReason } from "./attention-signals";
+import { withoutFooter, head, tail, exclusionReason, FIRST_PASS_MS, PASS_DELAY_MS } from "./attention-signals";
 import { DecisionError, type Answer, type DecisionProvider, type DecisionRequest, type Question } from "./decide";
 import { MESSAGE_HEAD_CHARS, REPLY_TAIL_CHARS, type OwnMessage } from "./message-input";
 import { pendingMessages } from "./time-spent-messages";
 import { MESSAGE_LABELS, REAL_LABELS, type MessageLabel, type MessageLabelStore } from "./message-labels";
 import type { DecisionSettings, SessionSummary } from "../shared/protocol";
 import { idlePeriod, noteTimerWork } from "./idle-readout";
+import { type OneShot, PassScheduler } from "./pass-scheduler";
 
 /** The labels as the classifier gets them: the words of the tuned variant n4-rule, the user's own meanings. */
 export const LABEL_OPTIONS: Record<MessageLabel, string> = {
@@ -72,9 +73,6 @@ export function storedLabel(answer: Extract<Answer, { type: "choice" }>): { labe
 }
 
 const TICK_MS = idlePeriod(10_000);
-/** The first whole-list pass after the start, and how long events gather before a pass. */
-const FIRST_PASS_MS = idlePeriod(10_000);
-const PASS_DELAY_MS = 1_000;
 /** Decisions per pass, and files read: a long-off switch turned on catches up over a few passes, not at once. */
 const TICK_BUDGET = 6;
 const READ_BUDGET = 8;
@@ -96,7 +94,7 @@ export interface LabellerDeps {
   now?: () => number;
   home?: string;
   /** A one-shot timer (tests drive it); returns its cancel. Default: setTimeout, never keeping the process up. */
-  timer?: (fn: () => void, ms: number) => () => void;
+  timer?: OneShot;
 }
 
 export class MessageLabeller {
@@ -111,21 +109,14 @@ export class MessageLabeller {
   private readonly given = new Map<string, SessionSummary>();
   /** The next pass reads the whole list. */
   private wholeDue = false;
-  private again = false;
-  private passTimer: (() => void) | null = null;
-  /** The pass a timer started last (idle). */
-  private running: Promise<void> = Promise.resolve();
-  /** One timer per session file whose next retry is due. */
-  private readonly retryTimers = new Map<string, { at: number; t: () => void }>();
-  constructor(private readonly d: LabellerDeps) {}
-
-  private now = () => (this.d.now ?? Date.now)();
-  private later = (fn: () => void, ms: number): (() => void) => {
-    if (this.d.timer) return this.d.timer(fn, ms);
-    const t = setTimeout(fn, ms);
-    t.unref?.();
-    return () => clearTimeout(t);
-  };
+  private readonly now: () => number;
+  /** The pass timer (something came while a pass ran: another follows it) and one timer per session file whose next
+      retry is due. */
+  private readonly p: PassScheduler;
+  constructor(private readonly d: LabellerDeps) {
+    this.now = () => (d.now ?? Date.now)();
+    this.p = new PassScheduler({ on: () => this.started, busy: () => this.ticking, pass: () => this.pass(), log: "[message-labels]", now: this.now, timer: d.timer });
+  }
 
   /** Starts listening: one whole-list pass soon, then a pass only when something tells of a new message. */
   start(firstPassMs = FIRST_PASS_MS): void {
@@ -137,15 +128,12 @@ export class MessageLabeller {
 
   /** Settles once the pass a timer started last has ended (tests). */
   idle(): Promise<void> {
-    return this.running;
+    return this.p.running;
   }
 
   stop(): void {
     this.started = false;
-    this.passTimer?.();
-    this.passTimer = null;
-    for (const r of this.retryTimers.values()) r.t();
-    this.retryTimers.clear();
+    this.p.stop();
   }
 
   /** A session file the watch named (null: it can't say which). */
@@ -171,8 +159,7 @@ export class MessageLabeller {
   providersChanged(): void {
     if (!this.started) return;
     for (const [key, r] of this.retry) if (r.at !== Infinity) this.retry.delete(key);
-    for (const r of this.retryTimers.values()) r.t();
-    this.retryTimers.clear();
+    this.p.dropRetries();
     this.settingsChanged();
   }
 
@@ -184,34 +171,20 @@ export class MessageLabeller {
   }
 
   private schedule(ms: number): void {
-    if (!this.started) return;
-    if (this.ticking) {
-      this.again = true;
-      return;
-    }
-    if (this.passTimer) return;
-    this.passTimer = this.later(() => {
-      this.passTimer = null;
-      this.running = this.pass().catch((err) => console.warn("[message-labels]", err instanceof Error ? err.message : String(err)));
-    }, ms);
+    this.p.schedule(ms);
   }
 
   private retryAt(path: string, at: number): void {
-    if (!this.started || !Number.isFinite(at)) return;
-    const cur = this.retryTimers.get(path);
-    if (cur && cur.at <= at) return;
-    cur?.t();
-    const t = this.later(() => {
-      this.retryTimers.delete(path);
+    if (!Number.isFinite(at)) return;
+    this.p.retryAt(path, at, () => {
       this.queued.add(path);
       this.schedule(0);
-    }, Math.max(0, at - this.now()));
-    this.retryTimers.set(path, { at, t });
+    });
   }
 
   private async pass(): Promise<void> {
     if (this.ticking) {
-      this.again = true;
+      this.p.again = true;
       return;
     }
     const whole = this.wholeDue;
@@ -235,8 +208,8 @@ export class MessageLabeller {
       if (whole) this.wholeDue = true;
       else for (const p of left) this.queued.add(p);
       this.schedule(TICK_MS);
-    } else if (this.again || this.wholeDue || this.queued.size) {
-      this.again = false;
+    } else if (this.p.again || this.wholeDue || this.queued.size) {
+      this.p.again = false;
       this.schedule(PASS_DELAY_MS);
     }
   }

@@ -255,14 +255,20 @@ test("notes: the operator's replaces the thread's; the others follow", () => {
   assert.deepEqual(n.map((x) => x.label), ["You", "Flaky"]);
 });
 
-test("the control: what needs you first, then a fix, then ready; hidden with none", () => {
+test("the control: what needs you first, then a fix, then ready; every one landed says so; hidden with none", () => {
   assert.equal(controlWords([]), null);
   assert.deepEqual(controlWords([{ key: "ready" }, { key: "ready" }, { key: "queued" }]), { text: "2 ready", n: 2, dot: "ok" });
   assert.deepEqual(controlWords([{ key: "ready" }, { key: "needs-fix" }]), { text: "1 needs a fix", n: 1, dot: "err" });
   assert.deepEqual(controlWords([{ key: "needs-fix" }, { key: "review-flagged" }]), { text: "2 need a fix", n: 2, dot: "err" }, "review findings go back to the chat by themselves");
   assert.deepEqual(controlWords([{ key: "needs-fix" }, { key: "with-chat" }, { key: "needs-you" }]), { text: "1 needs you", n: 1, dot: "warn" });
   assert.deepEqual(controlWords([{ key: "with-chat" }, { key: "ready" }]), { text: "1 needs a fix", n: 1, dot: "err" }, "back with the chat: its chat fixes it");
-  assert.deepEqual(controlWords([{ key: "landed" }, { key: "merged" }]), { text: "2 worktrees", n: 2, dot: null });
+  // Every branch landed, any of the three ways: "N landed" with the double check (no dot: the mark is green itself).
+  assert.deepEqual(controlWords([{ key: "landed" }, { key: "merged" }, { key: "cleaned-up" }]), { text: "3 landed", n: 3, dot: null, landed: true });
+  assert.deepEqual(controlWords([{ key: "landed" }]), { text: "1 landed", n: 1, dot: null, landed: true });
+  // A mixed chat keeps today's words: its most urgent state, else how many worktrees; a near-miss is not landed.
+  assert.deepEqual(controlWords([{ key: "landed" }, { key: "in-progress" }]), { text: "2 worktrees", n: 2, dot: null });
+  assert.deepEqual(controlWords([{ key: "landed" }, { key: "needs-fix" }]), { text: "1 needs a fix", n: 1, dot: "err" });
+  for (const near of ["stale", "drafts-to-land", "removed", "requested", "pushed"] as const) assert.deepEqual(controlWords([{ key: "landed" }, { key: near }]), { text: "2 worktrees", n: 2, dot: null }, near);
 });
 
 test("the summary counts in order", () => {

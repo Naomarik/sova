@@ -101,5 +101,6 @@
 .row-card-marks > li.session-branch-mark-done > .icon { color: var(--status-success); }
 .row-card-marks > li.session-branch-mark-checking > .icon { color: var(--color-accent); }
 .row-card-marks > li.session-branch-mark-queued > .icon { color: var(--status-info); }
+.row-card-marks > li.session-branch-mark-landed > .icon { color: var(--status-success); }
 .row-card-branches { color: var(--color-ink-2); font-family: var(--font-mono); font-size: var(--fs-micro); line-height: var(--lh-micro); }
 .row-card-more { color: var(--color-ink-muted); font-family: var(--font-body); }

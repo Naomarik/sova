@@ -1373,9 +1373,9 @@ export async function getMemberInbox(
   return one ? { ok: true, body: one } : { ok: false, status: 404, error: "No such item in this inbox" };
 }
 
-/** Each path's insight build in progress: callers that arrive during one share it, so two tabs asking
-    for the same chat at once do the work once. Cleared when it settles, so the next ask reads again. */
-const insightReads = new Map<string, Promise<SessionInsight>>();
+/** Each path's build in progress, and the one that follows it for callers who came during it (as
+    rowsOf and sessionFacts keep theirs). */
+const insightReads = new Map<string, { running: Promise<SessionInsight>; next?: Promise<SessionInsight> }>();
 /** Builds made since the server started: tests read it to see two concurrent calls build once. */
 let builds = 0;
 export const sessionInsightsBuilt = (): number => builds;
@@ -1383,17 +1383,21 @@ export const sessionInsightsBuilt = (): number => builds;
 /**
  * `path` must already be validated with resolveSessionPath(). Never throws.
  *
- * One build per path at a time: a caller during one shares that answer (it was stat'ed after the caller
- * asked, and the pane polls again after it). The next caller after it settles builds afresh.
+ * One build per path at a time. A caller who arrives during one waits for the next build, shared by all
+ * who came during that build: the running build may have stat'ed the file before this caller's change to
+ * it, so its answer could be older than the change the caller acts on. Never two builds at once, and the
+ * next ask after a build settles starts fresh.
  */
 export function getSessionInsight(path: string): Promise<SessionInsight> {
-  const running = insightReads.get(path);
-  if (running) return running;
-  const started = buildSessionInsight(path).finally(() => {
-    if (insightReads.get(path) === started) insightReads.delete(path);
-  });
+  const read = insightReads.get(path);
+  if (read) return (read.next ??= read.running.then(() => getSessionInsight(path)));
+  const started = {
+    running: buildSessionInsight(path).finally(() => {
+      if (insightReads.get(path) === started) insightReads.delete(path);
+    }),
+  };
   insightReads.set(path, started);
-  return started;
+  return started.running;
 }
 
 async function buildSessionInsight(path: string): Promise<SessionInsight> {

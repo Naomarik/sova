@@ -2,7 +2,7 @@
 // once do the work once; the next ask after it settles builds again. Uses a throwaway
 // PI_CODING_AGENT_DIR; ~/.pi is never touched.
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -23,7 +23,17 @@ const jsonl = (...lines: unknown[]) => lines.map((l) => JSON.stringify(l)).join(
 const T0 = Date.parse("2026-12-01T10:00:00.000Z");
 const iso = (min: number) => new Date(T0 + min * 60_000).toISOString();
 
-/** A session with one user turn and a team, enough for the insight to read its file and its mailbox root. */
+/** A team creation on the branch: its members land in the insight's teams. */
+const teamLine = (id: string, parentId: string | null, at: number) => ({
+  type: "custom",
+  id,
+  parentId,
+  timestamp: iso(1),
+  customType: "subagents-team-v1",
+  data: { version: 1, op: "create", team: { id: "team_01", name: "crew", objective: "ship", createdAt: at }, members: [{ workerId: "ag_01", role: "lead", backend: "pi", ownedPaths: [], groupId: "run_01", addedAt: at }] },
+});
+
+/** A session with one user turn, enough for the insight to read its file and its mailbox root. */
 function session(id: string): string {
   const path = canonicalPath(join(sessionsDir, `2026-12-01T10-00-00-000Z_${id}.jsonl`));
   writeFileSync(path, jsonl(
@@ -33,16 +43,27 @@ function session(id: string): string {
   return path;
 }
 
-test("two calls at once share one build; the next call after it settles builds again", async () => {
+test("N asks during a build share one more build, never two at once; the next ask builds again", async () => {
   const path = session("shared");
   const before = sessionInsightsBuilt();
-  const [a, b] = await Promise.all([getSessionInsight(path), getSessionInsight(path)]);
-  assert.equal(sessionInsightsBuilt() - before, 1, "the work once");
-  assert.equal(a, b, "the same answer object");
-  assert.deepEqual(a, b);
-  assert.ok(Array.isArray(a.teams));
+  const answers = await Promise.all(Array.from({ length: 5 }, () => getSessionInsight(path)));
+  assert.equal(sessionInsightsBuilt() - before, 2, "the running build and the one the asks shared after it");
+  assert.notEqual(answers[0], answers[1], "the first caller got the running build");
+  assert.ok(answers.slice(2).every((a) => a === answers[1]), "the callers who came during it share the next build's one answer");
+  assert.ok(Array.isArray(answers[0]!.teams));
   await getSessionInsight(path);
-  assert.equal(sessionInsightsBuilt() - before, 2, "the next ask is a new build");
+  assert.equal(sessionInsightsBuilt() - before, 3, "the next ask after it settles builds again");
+});
+
+test("an ask made during a build waits for the next build, which sees a change made meanwhile", async () => {
+  const path = session("changed");
+  const before = sessionInsightsBuilt();
+  const first = getSessionInsight(path);
+  const second = getSessionInsight(path); // waits for the build after the running one
+  appendFileSync(path, jsonl(teamLine("t1", "e1", T0)));
+  assert.equal((await second).teams.length, 1, "the next build reads the appended team");
+  await first;
+  assert.equal(sessionInsightsBuilt() - before, 2);
 });
 
 test("different sessions never share a build", async () => {

@@ -70,3 +70,48 @@ test("through the real watch: a refresh tells nothing unless a provider is held 
     stop();
   }
 });
+
+test("through the real watch: deleting and recreating secrets/ re-arms the watch on jev-key", async () => {
+  const dir = mkdtempSync(join(root, "recreate-"));
+  const aDir = join(dir, "agent");
+  const sRoot = join(dir, "state");
+  const secrets = join(sRoot, "secrets");
+  mkdirSync(aDir, { recursive: true });
+  mkdirSync(secrets, { recursive: true });
+  let told = 0;
+  const stop = watchDecisionProviders({ agentDir: aDir, stateRoot: sRoot }, () => told++, { settleMs: SETTLE });
+  try {
+    rmSync(secrets, { recursive: true, force: true });
+    await heard();
+    mkdirSync(secrets, { recursive: true });
+    await heard();
+    assert.equal(told, 0, "empty secrets/ deletion and recreation changes no provider fingerprint");
+    writeFileSync(join(secrets, "jev-key"), "k-new");
+    await heard();
+    assert.equal(told, 1, "jev-key written into recreated secrets/ is told");
+  } finally {
+    stop();
+  }
+});
+
+test("through the real watch: renaming secrets/ away and replacing it re-arms the watch on jev-key", async () => {
+  const dir = mkdtempSync(join(root, "rename-"));
+  const aDir = join(dir, "agent");
+  const sRoot = join(dir, "state");
+  const secrets = join(sRoot, "secrets");
+  mkdirSync(aDir, { recursive: true });
+  mkdirSync(secrets, { recursive: true });
+  let told = 0;
+  const stop = watchDecisionProviders({ agentDir: aDir, stateRoot: sRoot }, () => told++, { settleMs: SETTLE });
+  try {
+    renameSync(secrets, join(sRoot, "secrets.old"));
+    mkdirSync(secrets, { recursive: true });
+    await heard();
+    assert.equal(told, 0, "replacing empty secrets/ changes no provider fingerprint");
+    writeFileSync(join(secrets, "jev-key"), "k-replaced");
+    await heard();
+    assert.equal(told, 1, "jev-key written into replacement secrets/ is told");
+  } finally {
+    stop();
+  }
+});

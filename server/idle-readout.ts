@@ -232,14 +232,39 @@ export async function installSpawnCounter(): Promise<void> {
 // ---- file-system calls ----------------------------------------------------------------------------------------------
 
 /** Every file-system call this process makes outside /proc and /sys (the Resource monitor's own sampling), by
-    function; a stat-only sweep moves no named read, but it moves these. One call in FS_SAMPLE also records its
-    caller chain, so a sweep of thousands names itself at little cost. */
+    function; a stat-only sweep moves no named read, but it moves these. One call in `fsSampleEvery` (default
+    FS_SAMPLE, or SOVA_IDLE_FS_SAMPLE >= 1) also records its caller chain, so a sweep of thousands names itself at
+    little cost. */
 const fsCalls = new Map<string, number>();
 const fsCallers = new Map<string, number>();
 let fsTotal = 0;
 export const FS_SAMPLE = 64;
-const FS_SYNC = ["statSync", "lstatSync", "existsSync", "readdirSync", "readFileSync", "openSync", "accessSync", "realpathSync"];
-const FS_ASYNC = ["stat", "lstat", "readdir", "readFile", "open", "access", "realpath"];
+
+/** Parse SOVA_IDLE_FS_SAMPLE as a positive integer >= 1; anything else falls back to FS_SAMPLE. */
+export function parseFsSample(raw: string | undefined): number {
+  if (raw === undefined) return FS_SAMPLE;
+  const trimmed = raw.trim();
+  if (!/^\d+$/.test(trimmed)) return FS_SAMPLE;
+  const n = Number(trimmed);
+  return Number.isSafeInteger(n) && n >= 1 ? n : FS_SAMPLE;
+}
+
+let fsSampleEvery = parseFsSample(process.env.SOVA_IDLE_FS_SAMPLE);
+
+/** Re-read SOVA_IDLE_FS_SAMPLE into the active sample rate (module load, installFsCounter, tests). */
+export function readFsSampleEnv(): number {
+  fsSampleEvery = parseFsSample(process.env.SOVA_IDLE_FS_SAMPLE);
+  return fsSampleEvery;
+}
+
+const FS_SYNC = [
+  "statSync", "lstatSync", "existsSync", "readdirSync", "readFileSync", "openSync", "accessSync", "realpathSync",
+  "writeFileSync", "appendFileSync", "renameSync", "unlinkSync", "rmSync", "mkdirSync", "rmdirSync",
+];
+const FS_ASYNC = [
+  "stat", "lstat", "readdir", "readFile", "open", "access", "realpath",
+  "writeFile", "appendFile", "rename", "unlink", "rm", "mkdir", "rmdir",
+];
 
 function systemPath(a: unknown): boolean {
   const p = typeof a === "string" ? a : a instanceof URL ? a.pathname : Buffer.isBuffer(a) ? a.toString() : null;
@@ -251,7 +276,7 @@ function countFs(name: string, path: unknown): void {
     if (systemPath(path)) return;
     fsTotal++;
     bump(fsCalls, name);
-    if (fsTotal % FS_SAMPLE === 0) bump(fsCallers, `${name} ${callerOf(stackHere(24), undefined, 4)}`);
+    if (fsTotal % fsSampleEvery === 0) bump(fsCallers, `${name} ${callerOf(stackHere(24), undefined, 4)}`);
   } catch {
     // counting never breaks a call
   }
@@ -271,6 +296,7 @@ export const fsCounting = (): boolean => fsInstalled;
 export function installFsCounter(): void {
   if (fsInstalled) return;
   fsInstalled = true;
+  readFsSampleEnv();
   const req = createRequire(import.meta.url);
   const wrap = (mod: Record<string, unknown>, key: string, name: string) => {
     const orig = mod[key];
@@ -347,7 +373,7 @@ export function idleCounters(): IdleCounters {
     spawns: { total: spawnsTotal, byProgram: sorted(programs), byCommand: sorted(commands), byCaller: sorted(callers) },
     reads: sorted(reads, (r) => ({ ...r })),
     timers: sorted(timers),
-    fs: { counting: fsInstalled, total: fsTotal, byFunction: sorted(fsCalls), sampleEvery: FS_SAMPLE, sampledCallers: sorted(fsCallers) },
+    fs: { counting: fsInstalled, total: fsTotal, byFunction: sorted(fsCalls), sampleEvery: fsSampleEvery, sampledCallers: sorted(fsCallers) },
     calls: sorted(calls),
     work: sorted(work, (w) => ({ ...w })),
   };

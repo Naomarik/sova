@@ -128,7 +128,7 @@ import { offeredToolExtension, servedToolsExtension, servedVisToolsExtension } f
 import { specCodingTool } from "./spec-coding-tool";
 import { BACKGROUND_JOB_TOOL } from "./background-jobs-request";
 import { WEB_TOOL_NAMES, webTools } from "./web/tools";
-import { webOffered } from "./web/offered";
+import { lookalikesHidden, LOOKALIKE_WEB_TOOLS, webOffered } from "./web/offered";
 import { withSandboxNote } from "./sandbox-note";
 import { JOB_CARDS_ENV } from "./background-jobs";
 /** wake-nudge.ts of this code copy: a worker with no wake_nudge of its own still delivers its jobs' end cards (cards only). */
@@ -948,6 +948,9 @@ const projectVerbsLoad = (path: string, workerFlags?: Record<string, string | tr
     { workerFlags: workerFlags ?? null, env: workerEnv ?? null },
     { verbsOffered: (ctx) => projectVerbsOffered(ctx) },
   );
+
+/** A build's removals with the look-alike web tools added (server/web/offered.ts LOOKALIKE_WEB_TOOLS), each once. */
+const withLookalikes = (removed: readonly string[], lookalikes: readonly string[]): string[] => (lookalikes.length ? [...new Set([...removed, ...lookalikes])] : [...removed]);
 
 /** Search and Read by name (server/web/tools.ts). */
 const isWebTool = (name: string): boolean => (WEB_TOOL_NAMES as readonly string[]).includes(name);
@@ -5151,8 +5154,12 @@ async function openLocked(path: string, onDisposed: () => void, onStep: (step: s
     // with the keys of the sends they came from (§app.chat-processes/worker-instructions).
     if (worker) {
       const b = workerBuild(worker, path, inProject);
+      // A worker loads only the extensions it names, so it rarely has a look-alike; one that does keeps it only if its
+      // transcript started with it (a hidden fork's copy of its parent's declarations answers as its parent's does).
+      const lookalikes = (await lookalikesHidden(path)) ? LOOKALIKE_WEB_TOOLS : [];
       return {
         ...b,
+        exclude: (present) => withLookalikes(b.exclude(present), lookalikes),
         // Sova's engine's handle, in a worker whose list has a mode slot (Sova's engine is there; the bridge only listens).
         loader: { ...b.loader, extensionFactories: [...(b.loader.extensionFactories ?? []), modesBridgeExtension((handle) => (modes.handle = handle))] },
         built: (session) => (sendKeys.watch(session), b.built?.(session)),
@@ -5231,6 +5238,9 @@ async function openLocked(path: string, onDisposed: () => void, onStep: (step: s
     // Search and Read, served (declared with the open when it is offered them) or, in this process, when its
     // transcript allows (server/web/offered.ts: a new chat, or one that started with them).
     const webSpecs: ToolSpec[] = special ? [] : servedDecls ? servedSpecs(path, isWebTool) : (await webOffered(path)) ? webTools({ path, sessionId: read.id }) : [];
+    // The look-alike web tools other extensions register (server/web/offered.ts LOOKALIKE_WEB_TOOLS): left out unless its
+    // transcript started with one, whatever its Web setting. A special loadout has its own allowlist.
+    const lookalikes = !special && (await lookalikesHidden(path)) ? LOOKALIKE_WEB_TOOLS : [];
     // A link member's tools are fixed by its creation marker, read at every build (§mesh.links/tools).
     const linkTools = isLinkMember(read) ? "member" : "legacy";
     return {
@@ -5305,7 +5315,11 @@ async function openLocked(path: string, onDisposed: () => void, onStep: (step: s
       flags: () => ({ ...sessionFlags(cwd, outline, linkTools, launch.data ?? undefined), ...(special ? { slimTools: false } : {}), ...(sovaNamedKind(snap) === "merge-thread" ? MERGE_THREAD_FLAGS : {}), ...(agentLaunchFlags(stateRoot(), read.id, path) ?? {}), ...(sovaNamedKind(snap) ? { replyShapeOff: true } : {}), ...(special || sovaNamedKind(snap) ? { noHelperProfile: true } : {}) }),
       // Removals: the SDK's excludeTools, a filter on the registry itself, so no extension's
       // setActiveTools or re-registration brings a removed tool back.
-      exclude: (present) => (profile.excluded = snap?.remove.length ? excludedTools(snap.remove, present) : []),
+      // The look-alikes join them, never the profile's own list (what the profile card says it removed).
+      exclude: (present) => {
+        profile.excluded = snap?.remove.length ? excludedTools(snap.remove, present) : [];
+        return withLookalikes(profile.excluded, lookalikes);
+      },
       ...(built ? { tools: built.allow, ...(built.customTools.length ? { customTools: built.customTools } : {}) } : {}),
       // A session with no messages yet starts from the saved new-session defaults (web-defaults.ts):
       // the stored model ref is resolved against models with configured auth and the SDK clamps the

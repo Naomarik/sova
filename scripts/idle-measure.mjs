@@ -223,6 +223,7 @@ async function phase(server, name) {
       liveDescendants: pct(liveTicks, ms),
       peak10s: Math.max(0, ...windows),
     },
+    fsSampleEvery: r1?.fs?.sampleEvery ?? r0?.fs?.sampleEvery ?? 64,
     counters: moved(r0, r1),
     client: client?.stats() ?? null,
   };
@@ -272,13 +273,14 @@ const BOUNDED = [
 ];
 
 /** The file-system calls of a phase by the deepest in-tree file of each sampled caller chain, estimated (× sampleEvery). */
-function fsByFile(counters) {
+function fsByFile(counters, sampleEvery = 64) {
+  const step = typeof sampleEvery === "number" && Number.isFinite(sampleEvery) && sampleEvery >= 1 ? sampleEvery : 64;
   const by = new Map();
   for (const [k, v] of Object.entries(counters)) {
     if (!k.startsWith("fs.sampledCallers.")) continue;
     const chain = k.slice("fs.sampledCallers.".length).split(" ").slice(1).join(" ").split(" < ");
     const file = (chain.at(-1) ?? "?").replace(/:\d+$/, "");
-    by.set(file, (by.get(file) ?? 0) + v * 64);
+    by.set(file, (by.get(file) ?? 0) + v * step);
   }
   return [...by].sort((a, b) => b[1] - a[1]);
 }
@@ -302,7 +304,7 @@ function strictVerdict(results, serverLog) {
     const fsRate = (r.counters["fs.total"] ?? 0) / Math.max(1, r.seconds);
     if (!fsCounter) continue;
     if (fsRate > fsBudget)
-      out.push(`${r.phase}: ${fsRate.toFixed(0)} file-system calls/s (budget ${fsBudget}): ${fsByFile(r.counters).slice(0, 6).map(([f, n]) => `${f} ~${Math.round(n / r.seconds)}/s`).join(", ")}`);
+      out.push(`${r.phase}: ${fsRate.toFixed(0)} file-system calls/s (budget ${fsBudget}): ${fsByFile(r.counters, r.fsSampleEvery).slice(0, 6).map(([f, n]) => `${f} ~${Math.round(n / r.seconds)}/s`).join(", ")}`);
   }
   return out;
 }
@@ -313,7 +315,7 @@ function summary(results, meta) {
     lines.push("", `## ${r.phase} (${r.seconds} s)`);
     lines.push(`server ${r.cpu.server}% of a core (user ${r.cpu.serverUser}, sys ${r.cpu.serverSys}); reaped children ${r.cpu.reapedChildren}%; live descendants ${r.cpu.liveDescendants}%; peak 10 s ${r.cpu.peak10s}%`);
     lines.push(`  threads: ${Object.entries(r.threads ?? {}).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}%`).join(", ")}`);
-    if (r.counters["fs.total"]) lines.push(`  file-system calls: ${Math.round(r.counters["fs.total"] / Math.max(1, r.seconds))}/s; by file: ${fsByFile(r.counters).slice(0, 6).map(([f, n]) => `${f} ~${Math.round(n / r.seconds)}/s`).join(", ")}`);
+    if (r.counters["fs.total"]) lines.push(`  file-system calls: ${Math.round(r.counters["fs.total"] / Math.max(1, r.seconds))}/s; by file: ${fsByFile(r.counters, r.fsSampleEvery).slice(0, 6).map(([f, n]) => `${f} ~${Math.round(n / r.seconds)}/s`).join(", ")}`);
     if (r.monitorSampler) lines.push(`  resource monitor: every ${r.monitorSampler.intervalMs} ms, avg tick ${r.monitorSampler.avgTickMs} ms, last ${r.monitorSampler.lastTickMs} ms`);
     const c = Object.entries(r.counters).sort(([a], [b]) => a.localeCompare(b));
     for (const [k, v] of c) lines.push(`  ${k}: ${v}`);

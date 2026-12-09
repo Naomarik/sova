@@ -13,7 +13,7 @@ import { after, beforeEach, test } from "node:test";
 const agentDir = mkdtempSync(join(tmpdir(), "sova-web-offered-agent-"));
 process.env.PI_CODING_AGENT_DIR = agentDir; // before chat-manager computes its paths
 
-const { webInTranscript, webOffered, workerWeb, resetWebOffered, WEB_NAMES } = await import("./offered");
+const { webInTranscript, webOffered, workerWeb, resetWebOffered, WEB_NAMES, LOOKALIKE_WEB_TOOLS, lookalikesInTranscript, lookalikesHidden } = await import("./offered");
 const { WEB_TOOL_NAMES } = await import("./tools");
 const { CAPABILITY_TOOLS } = await import("../../shared/profiles");
 const { WEB_TOOLS } = await import("../../pi-config/extensions/subagents/fork/mirror.ts");
@@ -57,6 +57,35 @@ test("a transcript is fresh until a request is recorded, then with or without fo
   // The retired add-on's names are not Search and Read.
   assert.equal(webInTranscript([header, system("web_search", "fetch_content"), answer].join("\n")), "without");
   assert.equal(webInTranscript([header, system("read"), '{"type":"message","message":{"role":"sys'].join("\n")), "without", "a line cut mid-append is skipped");
+});
+
+test("the look-alike web tools are left out while a transcript is fresh or declared none of them; kept once it declared any", () => {
+  assert.deepEqual([...LOOKALIKE_WEB_TOOLS].sort(), ["fetch_content", "get_search_content", "source_check", "web_fetch", "web_search"]);
+  const hide = (...lines: string[]) => lookalikesInTranscript(lines.join("\n")).hide;
+  assert.equal(hide(header), true, "fresh");
+  assert.equal(hide(header, user), true, "a message not yet answered");
+  assert.equal(hide(header, system("read", "search_web", "read_link"), user, answer), true, "declared none");
+  assert.equal(hide(header, system("read", "bash"), user, answer), true, "Web off: declared none");
+  for (const name of LOOKALIKE_WEB_TOOLS) assert.equal(hide(header, system("read", "search_web", "read_link", name), user, answer), false, `declared ${name}`);
+  assert.equal(hide(header, system("read"), user, answer, system("web_fetch")), false, "declared later in the file, on any branch");
+  assert.equal(hide(header, user, answer), false, "a chat from before pi recorded its tools: nothing taken away");
+});
+
+test("a chat's look-alike answer is fixed once it started: a reload, a later request or a fork's copy answers the same", async () => {
+  // Fresh, then its first request declared Search and Read only: hidden before and after, and remembered.
+  const later = file(header, system("read", "search_web", "read_link"), user, answer);
+  assert.equal(await lookalikesHidden(join(agentDir, "not-written-yet-2.jsonl")), true);
+  assert.equal(await lookalikesHidden(later), true);
+  writeFileSync(later, [header, system("read", "search_web", "read_link", "web_fetch"), user, answer].join("\n") + "\n");
+  assert.equal(await lookalikesHidden(later), true, "settled: what the file says later never changes it");
+  // A chat that declared web_fetch keeps it, through a reload (a new process reads the file again).
+  const kept = file(header, system("read", "search_web", "read_link", "web_fetch"), user, answer);
+  assert.equal(await lookalikesHidden(kept), false);
+  resetWebOffered();
+  assert.equal(await lookalikesHidden(kept), false, "after a reload");
+  // A fork's file carries its parent's declarations: it answers as its parent does.
+  const fork = file(header, system("read", "search_web", "read_link", "web_fetch"), user, answer, line({ type: "message", id: "u2", message: { role: "user", content: [{ type: "text", text: "explain" }] } }));
+  assert.equal(await lookalikesHidden(fork), false);
 });
 
 test("an ordinary chat: offered while new or once it declared them; never once it started without", async () => {

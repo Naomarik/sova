@@ -1,7 +1,7 @@
 // Run: pnpm test -- src/lib/unacked-sends.test.ts. What a pane hands back when its chat goes from under it (F14).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { UnackedSends } from "./unacked-sends";
+import { type HelloRow, keptAtHello, UnackedSends } from "./unacked-sends";
 
 const texts = (sends: { text: string }[]) => sends.map((u) => u.text);
 
@@ -49,4 +49,37 @@ test("of: the sends of one connection still unanswered, by id, oldest first, kep
   assert.deepEqual([...u.of(2)], [["b", "second"]]);
   assert.deepEqual([...u.of(2)], [["b", "second"]], "kept");
   assert.deepEqual([...u.of(3)], []);
+});
+
+test("keptAtHello: each Sending… row of this connection stays through a hello by how it stands, unless the hello lists it", () => {
+  // Every case a row can be in at a hello, and whether it stays: the rule over its edges.
+  type Case = { row: HelloRow; before?: boolean; unacked?: boolean; stays: boolean; why: string };
+  const user = (id: string, text: string, o: Partial<HelloRow> = {}): HelloRow => ({ kind: "user", id, text, state: "sending", ...o });
+  const cases: Case[] = [
+    { row: user("u1", "unacked after the hello"), unacked: true, stays: true, why: "unacknowledged on this connection: the server sends it again after the link dropped" },
+    { row: user("u2", "acked after the hello"), stays: false, why: "acknowledged: the chat has it, and its hello or queue shows it" },
+    { row: user("u3", "held before the hello"), before: true, stays: true, why: "written before this connection's hello: the chat takes it after the hello" },
+    { row: user("u4", "held, acked first"), before: true, stays: true, why: "before the hello, acknowledged or not (a starting chat's acks can come first)" },
+    { row: user("u5", "listed by its words"), unacked: true, stays: false, why: "the hello lists it: that row is it now" },
+    { row: user("u6", "started", { started: true }), unacked: true, stays: false, why: "its own start applied: the hello carries it" },
+    { row: user("u7", "delivered", { state: "delivered" }), unacked: true, stays: false, why: "delivered" },
+    { row: { kind: "user", text: "no id", state: "sending" }, unacked: true, stays: false, why: "no id: not one of this connection's sends" },
+    { row: { kind: "assistant", id: "u9", text: "a reply" }, unacked: true, stays: false, why: "not a user row" },
+  ];
+  const rows = cases.map((c) => c.row);
+  const beforeHello = new Set(cases.flatMap((c) => (c.before && c.row.id ? [c.row.id] : [])));
+  const unacked = new Map(cases.flatMap((c) => (c.unacked && c.row.id ? [[c.row.id, c.row.text ?? ""] as const] : [])));
+  const kept = keptAtHello(rows, { listed: ["listed by its words"], beforeHello, unacked });
+  for (const c of cases) assert.equal(kept.includes(c.row), c.stays, c.why);
+  assert.deepEqual(kept.map((r) => r.id), ["u1", "u3", "u4"], "oldest first, as on screen");
+});
+
+test("keptAtHello: each message the hello lists accounts for one row of the same words, so two sends of them are two rows", () => {
+  const rows: HelloRow[] = [
+    { kind: "user", id: "a", text: "again", state: "sending" },
+    { kind: "user", id: "b", text: "again", state: "sending" },
+  ];
+  const unacked = new Map([["a", "again"], ["b", "again"]]);
+  assert.deepEqual(keptAtHello(rows, { listed: ["again"], beforeHello: new Set(), unacked }).map((r) => r.id), ["b"]);
+  assert.deepEqual(keptAtHello(rows, { listed: [], beforeHello: new Set(), unacked }).map((r) => r.id), ["a", "b"]);
 });

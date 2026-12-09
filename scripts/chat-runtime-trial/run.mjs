@@ -78,6 +78,9 @@
 //               on two sockets runs once; frames POSTed by a page that went (/api/chat/frames) run the
 //               same way, a repeat once; a refusal (its model turned off, its folder unreachable) with no socket
 //               left goes back as the session's saved draft
+//     tlost     §chat.transcript/instant-open "a chat whose link drops": a send the chat took whose answer the dropped
+//               link lost is sent again after the relink, acknowledged again, run once; one whose chat stays
+//               unreachable past the wait comes back saying it may have arrived, and the chat holds it once
 //     t21rx     F14/F15: Reload now and a prompt at once, either order: refused back by clientId and run once
 //               when sent again, or taken first and reloaded at the reply's end; never lost or doubled
 //     tw1-tw8   wake nudges with no tab (§chat/wake-nudges): on time, a busy chat, Sova off at the due
@@ -175,7 +178,7 @@ const opt = (name, fallback) => {
   const i = argv.indexOf(`--${name}`);
   return i >= 0 && argv[i + 1] !== undefined ? argv[i + 1] : fallback;
 };
-const ALL = ["t1", "t1b", "t1c", "t1d", "t1e", "t2", "t3", "t4", "t4fail", "t6", "t7", "t8", "t9", "t10", "t11", "t11b", "t11c", "t12a", "t12b", "t12c", "t12d", "t13", "t14", "t15", "t16", "t17", "t17c", "t18", "t18b", "t19", "t19n", "t20", "t21", "t21c", "t21h", "t21l", "t21r", "t21rx", "tsend", "t23", "t24", "t25", "t27", "trestart", "tdefault", "tmcp", "tserverless", "tstopchats", "tw1", "tw2", "tw3", "tw4", "tw5", "tw6", "tw7", "tw8", "tj1", "tj2", "tj3", "tj4", "tj5", "tj6", "tj6b", "hermetic", "tyourclick", "tprofile"];
+const ALL = ["t1", "t1b", "t1c", "t1d", "t1e", "t2", "t3", "t4", "t4fail", "t6", "t7", "t8", "t9", "t10", "t11", "t11b", "t11c", "t12a", "t12b", "t12c", "t12d", "t13", "t14", "t15", "t16", "t17", "t17c", "t18", "t18b", "t19", "t19n", "t20", "t21", "t21c", "t21h", "t21l", "t21r", "t21rx", "tsend", "tlost", "t23", "t24", "t25", "t27", "trestart", "tdefault", "tmcp", "tserverless", "tstopchats", "tw1", "tw2", "tw3", "tw4", "tw5", "tw6", "tw7", "tw8", "tj1", "tj2", "tj3", "tj4", "tj5", "tj6", "tj6b", "hermetic", "tyourclick", "tprofile"];
 const valued = new Set(["--port", "--scratch", "--slice", "--model", "--auth", "--mode", "--driver"]);
 const asked = argv.filter((a, i) => !a.startsWith("--") && !valued.has(argv[i - 1]));
 for (const a of asked) if (![...ALL, "plumbing", "serve", "real", "all"].includes(a)) (console.error(`unknown check ${a}; checks: ${ALL.join(" ")} real`), process.exit(2));
@@ -686,6 +689,60 @@ async function t3() {
   R.check(!chatPid(path) || !alive(chatPid(path)), `t3: nothing started it again on its own (${chatPid(path)})`);
   s2.close();
   await nextServer();
+}
+
+/** §chat.transcript/instant-open "a chat whose link drops", over real chat processes. The chat's test cut
+    (SOVA_CHAT_TEST_CUT_LINK_AT, server/chat-runtime/host.ts) takes a marked send and drops its link before the
+    acknowledgement reaches the server; `+away` keeps the chat unreachable past the server's relink wait (15 s). */
+async function tlost() {
+  await teardown();
+  await boot({ extra: { SOVA_CHAT_TEST_CUT_LINK_AT: "TLOST", SOVA_CHAT_TEST_AWAY_MS: "20000" } });
+  const open = async () => {
+    const { path } = await c.api("/api/sessions", { method: "POST", body: JSON.stringify({ cwd: proj }) });
+    const s = await chat(c, path);
+    s.send({ type: "set_model", ref: "trial/m1" });
+    await s.until((m) => m.type === "model" || m.type === "error", 15000, "set_model answer");
+    return { path, s };
+  };
+  const answersTo = (s, id) => s.got.filter((m) => (m.type === "send_ack" || m.type === "error") && m.clientId === id);
+  const hellosAfter = (s, from) => s.got.slice(from).filter((m) => m.type === "hello").length;
+  const doneTurn = async (path, marker) => {
+    for (let i = 0; i < 120 && !turnAssistants(path, marker).some((m) => m.stopReason && m.stopReason !== "toolUse"); i++) await sleep(500);
+  };
+
+  // (a) The link is back at once: the send goes again, the chat acknowledges what it took, and it runs once.
+  const a = await open();
+  const aFrom = a.s.got.length;
+  a.s.send({ type: "prompt", text: "TLOST-A say ok", clientId: "tlost-a" });
+  const ackA = await a.s.until((m) => (m.type === "send_ack" || m.type === "error") && m.clientId === "tlost-a", 60000, "tlost-a's answer").catch(() => null);
+  R.check(ackA?.type === "send_ack", `tlost: a send whose acknowledgement the dropped link lost is acknowledged after the relink (${JSON.stringify(ackA)?.slice(0, 160)})`);
+  const helloAt = a.s.got.findIndex((m, i) => i >= aFrom && m.type === "hello");
+  const ackAt = a.s.got.indexOf(ackA);
+  R.check(helloAt >= 0 && helloAt < ackAt, `tlost: the pane hears the relinked chat's hello before the acknowledgement, so its row reads Sending… until then (hello at ${helloAt}, ack at ${ackAt})`);
+  await doneTurn(a.path, "TLOST-A");
+  await sleep(1500);
+  R.check(userEntriesWith(a.path, "TLOST-A") === 1, `tlost: the send runs once (${userEntriesWith(a.path, "TLOST-A")} user entries)`);
+  R.check(answersTo(a.s, "tlost-a").length === 1, `tlost: one answer reaches the pane (${answersTo(a.s, "tlost-a").length})`);
+  a.s.close();
+
+  // (b) The chat stays unreachable past the wait: the pane gets the text back, saying it may have arrived; once the
+  // chat is back it holds the message once, and nothing sends it again.
+  const b = await open();
+  const bFrom = b.s.got.length;
+  const sentAt = Date.now();
+  b.s.send({ type: "prompt", text: "TLOST+away B say ok", clientId: "tlost-b" });
+  const back = await b.s.until((m) => (m.type === "send_ack" || m.type === "error") && m.clientId === "tlost-b", 60000, "tlost-b's answer").catch(() => null);
+  const waited = Date.now() - sentAt;
+  R.check(back?.type === "error" && back.code === "refused" && back.maybeSent === true && /may have arrived/.test(back.message ?? ""), `tlost: unreachable past the wait, the send comes back saying it may have arrived (${JSON.stringify(back)?.slice(0, 200)})`);
+  R.check(waited >= 14000 && waited < 20000, `tlost: it comes back after the relink wait, not before and not after the chat is back (${waited} ms)`);
+  const backAt = b.s.got.indexOf(back);
+  await b.s.until((m) => m.type === "hello", 40000, "the hello once the chat is back", backAt + 1).catch(() => null);
+  R.check(backAt >= bFrom && hellosAfter(b.s, backAt + 1) >= 1, "tlost: the chat links again once it is reachable, and the pane hears its hello");
+  await doneTurn(b.path, "TLOST+away");
+  await sleep(1500);
+  R.check(userEntriesWith(b.path, "TLOST+away") === 1, `tlost: after the relink the chat holds exactly one entry for it (${userEntriesWith(b.path, "TLOST+away")})`);
+  R.check(answersTo(b.s, "tlost-b").length === 1, `tlost: one answer reaches the pane (${answersTo(b.s, "tlost-b").length})`);
+  b.s.close();
 }
 
 /** §chat.transcript/send-while-starting, end to end over real chat processes. */
@@ -4194,7 +4251,7 @@ async function jobWakesWorker(name, idleMs) {
 const tj6 = () => jobWakesWorker("tj6", 120000);
 const tj6b = () => jobWakesWorker("tj6b", 4000);
 
-const table = { tyourclick, t1: () => t1(), t1b, t1c, t1d, t1e, t2, t3, t4, t4fail, t6, t7, t8, t9, t10, t11, t11b, t11c, t12a, t12b, t12c, t12d, t13, t14, t15, t16, t17: () => t17(), t17c: () => t17(true), t18, t18b, t19, t19n, t20, t21, t21c, t21h, t21l, t21r: () => t21r(), t21rx: () => t21r("either"), tsend, t23, t24, t25, t27, trestart, tdefault, tmcp, tserverless, tstopchats, tw1, tw2, tw3, tw4, tw5, tw6, tw7, tw8, tj1, tj2, tj3, tj4, tj5, tj6, tj6b, hermetic, tprofile, plumbing, serve, real: () => t1(opt("model")) };
+const table = { tyourclick, t1: () => t1(), t1b, t1c, t1d, t1e, t2, t3, t4, t4fail, t6, t7, t8, t9, t10, t11, t11b, t11c, t12a, t12b, t12c, t12d, t13, t14, t15, t16, t17: () => t17(), t17c: () => t17(true), t18, t18b, t19, t19n, t20, t21, t21c, t21h, t21l, t21r: () => t21r(), t21rx: () => t21r("either"), tsend, tlost, t23, t24, t25, t27, trestart, tdefault, tmcp, tserverless, tstopchats, tw1, tw2, tw3, tw4, tw5, tw6, tw7, tw8, tj1, tj2, tj3, tj4, tj5, tj6, tj6b, hermetic, tprofile, plumbing, serve, real: () => t1(opt("model")) };
 let code = 0;
 let finished = null;
 /** Stops the server, every chat process and the mock, and writes results.json; once. */

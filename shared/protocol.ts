@@ -3261,6 +3261,10 @@ export type ChatServerMessage =
       provider?: string;
       /** With `provider`: the model ref that turn actually ran (§chat.subagent-profiles/limit-row), even when it differs from the chat's profile's. */
       model?: string;
+      /** On a `refused` naming a send: it was written to the chat's process, whose link dropped and didn't come back in
+          time, so the chat may already have it (§chat.transcript/instant-open). The page takes its row away as it
+          puts the text back. Additive: an older page shows the message and keeps the row until the next hello. */
+      maybeSent?: true;
     }
   /** The context files and skills this chat's folder decides changed (§chat.context-approval/live): re-read
       GET /api/sessions/context with fresh=1. Never at hello. Additive. */

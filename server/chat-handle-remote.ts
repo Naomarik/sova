@@ -6,11 +6,14 @@
 // browser frames pass through unparsed. Its server-hosted tools run here and its asks are answered
 // from this server's own sources.
 import { randomUUID } from "node:crypto";
-import { type ChatCall, type ChatId, type ChatMethod, type ChatMethods, type ChatReply, noAnswer, type ServerToolCall, unsentRefusal } from "../shared/chat-runtime";
+import { type ChatCall, type ChatId, type ChatMethod, type ChatMethods, type ChatReply, maybeSentRefusal, noAnswer, type ServerToolCall, unreachedRefusal, unsentRefusal } from "../shared/chat-runtime";
+import { ANSWER_MAX_CHARS } from "../shared/held-sends";
 import type { ChatAskMethod, ChatRuntimeMirror, ChatWireFrame, ExitCause, FrameOf } from "../shared/chat-runtime-wire";
 import type { EntryId, HEntry, ToolResult } from "../shared/harness";
 import { CHAT_CLOSED_CLOSE_CODE, type ChatClientMessage, type ChatServerMessage } from "../shared/protocol";
 import { isProfileFrame, withDefaultNote } from "./default-start-notes";
+import { putBackDraft } from "./drafts";
+import { idOf } from "./sessions-index";
 import {
   answerChatAsk,
   type ChatClient,
@@ -29,10 +32,44 @@ import { frameMember } from "./member-frame";
 export const UNREACHABLE = "The chat's process is not reachable right now.";
 /** How long a command waits for a chat whose link is down to be linked again (a reconnect, a reload). */
 export const RELINK_WAIT_MS = 15_000;
+/** The wait in use (tests shorten it), as server/ws.ts openRetry. */
+export const relinkWait = { ms: RELINK_WAIT_MS };
 /** The run events a chat keeps until acknowledged (its outbox); the others are ticks. */
 const FACTS = new Set(["run.start", "user.entered", "user.end", "run.settled"]);
 /** How often the ticks handled are acknowledged, at most. */
 const RUN_ACK_MS = 200;
+/** At most this many panes' sends kept unanswered (OwedSend); past it the oldest comes back to its pane, never dropped. */
+export const OWED_SENDS_MAX = 200;
+
+/** A pane's prompt or steer, kept from the moment the handle takes it until the chat answers it (an
+    acknowledgement or a refusal naming it), so a link that drops can't lose it in silence
+    (§chat.transcript/instant-open): sent again once the link is back (the chat takes an id once, so one it
+    already took is only acknowledged again), handed back when it isn't back in time. */
+interface OwedSend {
+  /** The pane's client id on the link. */
+  paneId: string;
+  frame: FrameOf<"client.msg">;
+  /** Written to a link: the chat may have it. Unwritten ones came while the link was down. */
+  written: boolean;
+}
+
+/** The send a chat's frame to a pane answers, from the frame as the chat wrote it: an acknowledgement or a refusal
+    naming one (`id`), a departure from its queue, or the chat's goodbye (`all`: it is going, and the pane hands back
+    every send it never had acknowledged). Read only from small frames that start like one of these, so a reply's
+    stream is never parsed. Any chat's code writes these the same way, an older one included. */
+export function answerOf(json: string): { id: string } | { all: true } | null {
+  if (json.length > ANSWER_MAX_CHARS) return null;
+  if (!json.startsWith('{"type":"send_ack"') && !json.startsWith('{"type":"error"') && !json.startsWith('{"type":"queue_item_gone"')) return null;
+  let f: { type?: unknown; clientId?: unknown; itemId?: unknown; code?: unknown };
+  try {
+    f = JSON.parse(json) as typeof f;
+  } catch {
+    return null;
+  }
+  if (f.type === "queue_item_gone") return typeof f.itemId === "string" ? { id: f.itemId } : null;
+  if (typeof f.clientId === "string" && f.clientId) return { id: f.clientId };
+  return f.type === "error" && f.code === "reloaded" ? { all: true } : null;
+}
 
 /** The commands that start work in a chat's folder. */
 const STARTS_WORK: ReadonlySet<ChatMethod> = new Set<ChatMethod>(["send", "deliverToAgent", "deliverTopicBatch", "resumeWorker"]);
@@ -151,6 +188,10 @@ export class RemoteChatHandle extends ChatHandle {
   private readonly reopened = new Set<string>();
   /** The last lifecycle seq heard: the next link's `control.since`. */
   lastSeq: number | null = null;
+  /** The chat process's own pid, as the hello of the link it was last reached on said (Link.peerPid); null when unknown. */
+  private procPid: number | null = null;
+  /** Panes' prompts and steers the chat hasn't answered yet, by the send's own client id, oldest first. */
+  private readonly owed = new Map<string, OwedSend>();
 
   constructor(
     readonly chatId: ChatId,
@@ -188,6 +229,12 @@ export class RemoteChatHandle extends ChatHandle {
     this.reloadingNow = false;
     // A replacement process numbers its run events afresh.
     if (mirror) this.runN = 0;
+    // Another process (a reload's replacement, or another pid in the chat's own hello than the last link's): it never
+    // saw the sends the old one may have taken, so none goes again; each comes back, saying it may have arrived.
+    // Before the panes are let go below.
+    const pid = link.peerPid ?? null;
+    const replaced = !!mirror || (pid !== null && this.procPid !== null && pid !== this.procPid);
+    if (replaced) this.handBackOwed();
     this.bind(link);
     // Commands that waited for the link go now; a keyed send or a turn's end whose answer was lost, once more.
     for (const [id, p] of this.pending) {
@@ -210,12 +257,15 @@ export class RemoteChatHandle extends ChatHandle {
     } else {
       // The same process, linked again: the panes still here (or attached while it was down) attach anew.
       for (const [clientId, client] of this.clients) this.sendAttach(clientId, client);
+      // Then what they sent that the chat never answered, in order, before anything a pane sends from now on.
+      this.sendOwed();
     }
   }
 
   private bind(link: Link): void {
     for (const off of this.offs) off();
     this.link = link;
+    if (link.peerPid) this.procPid = link.peerPid;
     const on = <T extends FrameOf<ChatWireFrame["t"]>["t"]>(t: T, fn: (f: FrameOf<T>) => void) => this.offs.push(link.on(t, fn));
     on("reply", (f) => this.replied(f.reply));
     on("state", (f) => {
@@ -240,6 +290,7 @@ export class RemoteChatHandle extends ChatHandle {
       emitChatEvent(this.chatId, f.event.type, f.event.batch);
     });
     on("client.send", (f) => {
+      if (this.owed.size) this.heardAnswer(f.clientId, f.json);
       const c = this.clients.get(f.clientId);
       if (!c) return;
       // Closing quietly (an archive): the chat's own goodbye, "reconnect", never reaches a pane;
@@ -313,6 +364,78 @@ export class RemoteChatHandle extends ChatHandle {
     this.backs.clear();
     // Those kept for a resend fail too unless the link is back in time.
     if ([...this.pending.values()].some((p) => p.resend)) void this.waitRelink().catch(() => this.failPending());
+    // So do the panes' sends the chat hasn't answered: back to their composers. A handle that ended takes no relink.
+    if (this.ended) this.handBackOwed();
+    else if (this.owed.size) this.awaitRelinkForOwed();
+  }
+
+  // ---- panes' sends the chat hasn't answered (OwedSend) --------------------------------------------------
+
+  private owe(sendId: string, paneId: string, frame: FrameOf<"client.msg">, written: boolean): void {
+    this.owed.delete(sendId);
+    this.owed.set(sendId, { paneId, frame, written });
+    // A chat that never answers must not grow this: the oldest is handed back (refuseOwed), never let go in silence.
+    if (this.owed.size > OWED_SENDS_MAX) {
+      const [oldest, o] = this.owed.entries().next().value!;
+      this.owed.delete(oldest);
+      this.refuseOwed(o);
+    }
+  }
+
+  /** A chat's frame to pane `paneId`: the send it answers is no longer owed. */
+  private heardAnswer(paneId: string, json: string): void {
+    const a = answerOf(json);
+    if (!a) return;
+    if ("id" in a) this.owed.delete(a.id);
+    else for (const [id, o] of this.owed) if (o.paneId === paneId) this.owed.delete(id);
+  }
+
+  /** The link is down with sends owed: each comes back unless it is linked again in time. */
+  private awaitRelinkForOwed(): void {
+    const wait = this.waitRelink();
+    if (this.owedWait === wait) return; // already waited on for owed sends: its outcome covers these too
+    this.owedWait = wait;
+    wait.catch(() => this.handBackOwed());
+  }
+  /** The relink wait the owed sends hang on (a command's own wait may have started it). */
+  private owedWait: Promise<void> | null = null;
+
+  /** After a relink to the same process: each owed send goes to the chat again, oldest first. */
+  private sendOwed(): void {
+    for (const [id, o] of this.owed) {
+      if (!this.clients.has(o.paneId)) {
+        this.owed.delete(id);
+        continue;
+      }
+      if (!this.link.send(o.frame)) {
+        if (this.link.isOpen) {
+          // It can't be written at all (never the case for a frame written once): back to its pane now.
+          this.owed.delete(id);
+          this.refuseOwed(o);
+        }
+        // The link dropped again: linkDropped waits once more.
+        return;
+      }
+      o.written = true;
+    }
+  }
+
+  /** No relink in time, a process replaced, or the handle ended: each owed send comes back to its pane. */
+  private handBackOwed(): void {
+    const owed = [...this.owed.values()];
+    this.owed.clear();
+    for (const o of owed) this.refuseOwed(o);
+  }
+
+  /** One owed send back to its pane: a written one says it may have arrived, an unwritten one that it wasn't sent. A pane no longer attached (it went while
+      the link was down) gets it as the chat's saved draft, as a pane that left gets a refusal (server/ws.ts). */
+  private refuseOwed(o: OwedSend): void {
+    const msg = o.frame.msg;
+    const refusal = o.written ? maybeSentRefusal(msg) : unreachedRefusal(msg);
+    if (!refusal) return;
+    const client = this.clients.get(o.paneId);
+    if (client) return client.send(refusal);
+    putBackDraftOf(this.path, msg);
   }
 
   /** A command safe to send again: a keyed send (answered with its first receipt), a turn's end, or an
@@ -332,7 +455,7 @@ export class RemoteChatHandle extends ChatHandle {
       const timer = setTimeout(() => {
         if (this.relinked?.promise === promise) this.relinked = null;
         reject(noAnswer(UNREACHABLE));
-      }, RELINK_WAIT_MS);
+      }, relinkWait.ms);
       timer.unref?.();
       void promise.then(
         () => clearTimeout(timer),
@@ -453,6 +576,12 @@ export class RemoteChatHandle extends ChatHandle {
       });
       return;
     }
+    // A Stop while the link is down and messages wait on the gate goes behind them, so it hands them back too
+    // (deliverClientMessage); with the link down it would reach no chat sooner anyway.
+    if (msg.type === "abort" && this.gating > 0 && !this.link.isOpen) {
+      this.messageGate = this.messageGate.catch(() => undefined).then(() => this.deliverClientMessage(client, msg));
+      return;
+    }
     this.deliverClientMessage(client, msg);
   }
   /** The folder's return and a first message's check, once however many messages wait on them: the error that refuses
@@ -489,7 +618,32 @@ export class RemoteChatHandle extends ChatHandle {
   private deliverClientMessage(client: ChatClient, msg: ChatClientMessage): void {
     const clientId = this.ids.get(client);
     const member = frameMember(msg);
-    if (clientId && !this.ended && this.link.send({ t: "client.msg", clientId, msg, ...(member ? { member } : {}) })) return;
+    const sendId = owedIdOf(msg);
+    if (clientId && !this.ended) {
+      const frame: FrameOf<"client.msg"> = { t: "client.msg", clientId, msg, ...(member ? { member } : {}) };
+      const open = this.link.isOpen;
+      if (this.link.send(frame)) {
+        if (sendId) this.owe(sendId, clientId, frame, true);
+        return;
+      }
+      // The link is down (or dropped as it was written) while the handle lives, not for a reload's swap: the message
+      // waits for the relink, and comes back if it isn't in time.
+      if (sendId && !this.link.isOpen && !this.reloadingNow) {
+        this.owe(sendId, clientId, frame, open);
+        this.awaitRelinkForOwed();
+        return;
+      }
+      // A Stop that can't reach the chat: nothing this pane sent goes again after the relink, so nothing it stopped
+      // starts later; each comes back to it now (written: it may have arrived).
+      if (msg.type === "abort" && !this.link.isOpen) {
+        for (const [id, o] of this.owed) {
+          if (o.paneId !== clientId) continue;
+          this.owed.delete(id);
+          this.refuseOwed(o);
+        }
+        return;
+      }
+    }
     // No process to take it (exited, stopping, or its link down): a prompt goes back to the pane.
     const refusal = unsentRefusal(msg);
     if (refusal) client.send(refusal);
@@ -499,6 +653,13 @@ export class RemoteChatHandle extends ChatHandle {
     if (!clientId) return;
     this.ids.delete(client);
     this.clients.delete(clientId);
+    // Its sends the chat never answered: with the link up the chat has them (its answer has no pane to reach); with
+    // the link down none can go again, so each comes back as the chat's saved draft.
+    for (const [id, o] of this.owed) {
+      if (o.paneId !== clientId) continue;
+      this.owed.delete(id);
+      if (!this.link.isOpen) this.refuseOwed(o);
+    }
     this.link.send({ t: "client.detach", clientId });
   }
 
@@ -522,6 +683,8 @@ export class RemoteChatHandle extends ChatHandle {
       an older bundle stays down too. Only the panes: the handle's calls are its owner's to end, after
       the chat's drain (endPanes), so a call the chat took is never failed before it answers. */
   closePanesQuietly(reason: "idle" | "archived"): void {
+    // Each pane hands back every send it never had acknowledged when it hears `closed` (its socket's too, server/ws.ts).
+    this.owed.clear();
     for (const c of this.clients.values()) {
       c.send({ type: "closed", reason });
       c.close?.(CHAT_CLOSED_CLOSE_CODE, "chat closed");
@@ -532,6 +695,8 @@ export class RemoteChatHandle extends ChatHandle {
   private closePanes(last: ChatServerMessage, reason: string): void {
     this.ended = true;
     this.reloadingNow = false;
+    // What the chat never answered comes back first, while its pane still listens.
+    this.handBackOwed();
     this.failPending();
     for (const c of this.clients.values()) {
       c.send(last);
@@ -643,6 +808,21 @@ export class RemoteChatHandle extends ChatHandle {
       this.running.delete(call.effectId);
     }
   }
+}
+
+/** The client id of a prompt or steer the handle keeps until the chat answers it (OwedSend); null for anything else
+    (a command from shell mode is never sent twice, §chat.shell-mode/who). */
+function owedIdOf(msg: ChatClientMessage): string | null {
+  if (msg.type !== "prompt" && msg.type !== "steer") return null;
+  return typeof msg.clientId === "string" && msg.clientId ? msg.clientId : null;
+}
+
+/** A pane's send that comes back with no pane to hear it: the chat's saved draft (a card's click never is, as
+    shared/held-sends draftTexts). */
+function putBackDraftOf(path: string, msg: ChatClientMessage): void {
+  if (msg.type !== "prompt" && msg.type !== "steer") return;
+  if (msg.type === "prompt" && typeof msg.confirm === "string" && msg.confirm) return;
+  putBackDraft(idOf(path), [String(msg.text ?? "")]);
 }
 
 /** The chat's "this chat is going, reconnect" to a pane (its dispose's broadcast, or a message refused

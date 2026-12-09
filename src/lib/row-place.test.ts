@@ -40,7 +40,8 @@ describe("the built-in", () => {
     assert.deepEqual(ROW_BUILT_INS.map((b) => b.id), ["sova.readiness"]);
     assert.deepEqual(readinessItems(restart), [{ label: readinessBadge(restart)!, class: "session-readiness", title: readinessTitle(restart)! }]);
     assert.deepEqual(readinessItems(undefined), []);
-    assert.deepEqual(readinessItems({ ...restart, badge: "merged" }), [], "merged without follow-ups: no badge");
+    assert.deepEqual(readinessItems({ ...restart, badge: "merged" }), [], "merged: no badge");
+    assert.deepEqual(readinessItems({ ...restart, badge: "merged", followUps: 1, followUp: { weight: "small", cue: "tidy" } }), [], "merged with a follow-up: no badge either");
     // A badge with no worktree lines has no title attribute at all, as before.
     assert.deepEqual(readinessItems({ trees: [], badge: "restart", since: 0 }), [{ label: "restart pending", class: "session-readiness" }]);
   });

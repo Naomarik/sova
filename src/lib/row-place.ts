@@ -105,7 +105,7 @@ export const ROW_SOVA_WORDS: readonly string[] = [
 const SOVA_WORDS = new Set(ROW_SOVA_WORDS.map((w) => w.toLowerCase()));
 /** A headline's words as a figure: its number, any number, then its words ("1 needs a fix" → /^\d+ needs a fix$/). */
 const figureOf = (words: string): RegExp => new RegExp(`^\\d+${words.replace(/^\d+/, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, "i");
-/** The follow-up count ("2 follow-ups"), the topic count ("2 topics"), the old worktree count ("2 of 3"), and every branch status the row's
+/** The follow-up count ("2 follow-ups": no longer on Sova's own rows, still reserved while a connected host on an older version draws it), the topic count ("2 topics"), the old worktree count ("2 of 3"), and every branch status the row's
     status says ("1 needs a fix", "2 queued", "3 worktrees"), one and many, from the headline's own word table. */
 const SOVA_FIGURES = [
   /^\d+ follow-ups?$/i,

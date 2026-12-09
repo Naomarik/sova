@@ -6,11 +6,13 @@ import { readinessChip, readinessReason } from "./worktrees";
 
 const r = (over: Partial<SessionReadiness>): SessionReadiness => ({ trees: [{ path: "/wt/a", branch: "feat/a", state: "merged" }], since: 1, ...over });
 
-test("the muted badge carries only a restart and named follow-up work", () => {
+test("the muted badge carries only a restart: a merge's follow-up is never a badge, only a line of the title", () => {
   assert.equal(readinessBadge(r({ badge: "restart" })), "restart pending");
-  assert.equal(readinessBadge(r({ badge: "merged", followUps: 1 })), "1 follow-up");
-  assert.equal(readinessBadge(r({ badge: "merged", followUps: 2 })), "2 follow-ups");
-  for (const value of [undefined, r({}), r({ badge: "merged" }), r({ badge: "merged", cleanup: 3 }), r({ badge: "ready" }), r({ badge: "waiting" })]) assert.equal(readinessBadge(value), null);
+  assert.equal(readinessBadge(r({ badge: "restart", followUps: 1, followUp: { weight: "small", cue: "x" } })), "restart pending");
+  const followUp = { weight: "significant", cue: "wire the retry" } as const;
+  for (const value of [undefined, r({}), r({ badge: "merged" }), r({ badge: "merged", followUps: 1, followUp }), r({ badge: "merged", followUps: 2 }), r({ badge: "merged", cleanup: 3 }), r({ badge: "ready" }), r({ badge: "waiting" })])
+    assert.equal(readinessBadge(value), null);
+  assert.deepEqual(afterMergeLines(r({ badge: "merged", followUps: 1, followUp })), ["Open work (significant): wire the retry"]);
 });
 
 test("every ordinary state has its word", () => {

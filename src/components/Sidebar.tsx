@@ -2,7 +2,6 @@ import { AutomationsShelf } from "./AutomationsShelf";
 import { ChatsFolderMissing } from "./ChatsFolderSetting";
 import { chatsFolderInfo, folderMissing } from "../lib/chats-folder";
 import type { ArchiveMutation } from "../lib/optimistic-archive";
-import { profileIconName } from "../lib/profiles";
 import { builtOnceOpen } from "../lib/built-once";
 import { projectSummaryKey, remember } from "../lib/page-cache";
 import { createEffect, createMemo, createResource, createSignal, For, type JSX, Match, on, onCleanup, onMount, Show, Switch, useContext } from "solid-js";
@@ -65,8 +64,8 @@ import {
 import { announce, hasLocalDraft, home, localRunning, localWorking, toast } from "../lib/ui-state";
 import { rowContext } from "../lib/row-context";
 import { showsDraftMark } from "../lib/draft-mark";
-import { overlaid, rowLeadMark, rowNeedsYou, SIGNAL_CLASS, SIGNAL_ICON, signalTooltip, signalWords, stalledPaths, tagSearchText, turnErrorTitle } from "../lib/signals";
-import { rowBranchStatus } from "../lib/branch-status";
+import { overlaid, rowLead, SIGNAL_CLASS, SIGNAL_ICON, signalTooltip, signalWords, stalledPaths, tagSearchText, turnErrorTitle } from "../lib/signals";
+import { rowBranchMarks, type RowBranchMarks } from "../lib/branch-status";
 import { ROW_BUILT_INS, RowPlaceContext, useRowAdditions } from "../lib/row-place";
 import { RowPlaceView } from "./RowPlace";
 import { OwnerMark, PersonMenu } from "./ListPlace";
@@ -107,7 +106,7 @@ import { providerWait, watchProviderWaits } from "../lib/provider-waiting";
 import { waitingSentence } from "../../shared/provider-limits";
 import { ActionMenu } from "./ActionMenu";
 import { ArchiveCleanup } from "./ArchiveCleanup";
-import { ContextRing } from "./ContextRing";
+import { SessionSigil } from "./WaitingGlyph";
 import { CancelHeldButton } from "./HeldAct";
 import { NeedsYouChatRow } from "./PlaybookReview";
 import { waitingWords } from "../lib/working-hours";
@@ -283,10 +282,19 @@ function OverseerEye(props: { session: SessionSummary; project: string; selected
   );
 }
 
+/** " · " between line 3's facts, after the first. */
+const sep = (after: boolean) => (after ? " · " : "");
+
+/** "3 open questions": the sigil's number, in the row's name. */
+const questionsWords = (n: number) => `${n} open ${n === 1 ? "question" : "questions"}`;
+
+/** "2 worktrees: 1 branch needs a fix, 1 branch queued", in the row's name. */
+const worktreeWords = (b: RowBranchMarks) => (b.marks.length ? `${b.words}: ${b.marks.map((m) => m.words).join(", ")}. ` : `${b.words}. `);
+
 /**
- * One session row: a wordless status rail on the left, then the link itself. The rail buttons are
- * out of the tab order on purpose (a long list must not add two tab stops per row), so the link
- * keeps the same state in its accessible name that the old right-hand chips exposed.
+ * One session row (design G), one link and one keyboard stop: line 1 a lead mark and the title, line 2 the summary,
+ * line 3 only when it has something on it; on the right a fixed column with the time and, under it, the sigil.
+ * Every mark is wordless and aria-hidden, so the link says each one in its accessible name.
  */
 export function SessionRow(props: {
   session: SessionSummary;
@@ -318,14 +326,54 @@ export function SessionRow(props: {
     const w = providerWait(s().id);
     return w ? waitingSentence(w) : "pi is replying in this session";
   };
-  /** Line 1's "needs you" mark (src/lib/signals.ts): the server's kinds, never on the open or a running session. */
-  const needsYou = createMemo(() => rowNeedsYou(s(), { selected: props.selected, busy: isBusy(), stalled: stalled().has(s().path) }));
-  /** Line 1's leading state mark (src/lib/signals.ts): the turn-error mark, else the unread dot. */
-  const leadMark = () => rowLeadMark(s(), props.selected);
-  /** Line 3's branch status, after the time: the headline its chat's composer status row says, as a mark and a number. */
-  const branchStatus = createMemo(() => rowBranchStatus(s()));
   const tuiTitle = () => `Open in a TUI · pid ${s().live!.pid} · ${s().live!.status}`;
   const working = () => sessionWorking(s());
+  /** Line 1's ONE lead mark (src/lib/signals.ts rowLead): failed, TUI, replying, working, needs you, unread. */
+  const lead = createMemo(() => rowLead(s(), { selected: props.selected, busy: isBusy(), working: working(), stalled: stalled().has(s().path) }));
+  const leadError = () => {
+    const l = lead();
+    return l?.kind === "error" ? l.error : undefined;
+  };
+  const leadWorking = () => {
+    const l = lead();
+    return l?.kind === "working" ? l.n : undefined;
+  };
+  const leadNeeds = () => {
+    const l = lead();
+    return l?.kind === "needs" ? l.mark : undefined;
+  };
+  /** New activity since you last had it open: the title is bolder, whichever lead mark shows. */
+  const unread = () => !!s().unread && s().path !== props.selected;
+  /** The sigil's count (the composer's rule, the server's `alignOpen`): never hidden on the open row or while it replies. */
+  const alignOpen = () => s().alignOpen;
+  /** Line 3's worktrees: the count and a mark per branch state (src/lib/branch-status.ts). */
+  const branches = createMemo(() => rowBranchMarks(s()));
+  const jobRunning = () => !s().chat && (s().jobsRunning ?? 0) > 0;
+  /** The extensions' chips for this row (lib/row-place), read for whether line 3 has anything on it. */
+  const rowChips = useContext(RowPlaceContext);
+  /** Whether line 3's facts hold anything: who, where, worktrees, the readiness badge, a state word, chips. */
+  const hasMeta = () =>
+    !!(owners && owners(s())) ||
+    !!hostOf(s().path) ||
+    !!mark() ||
+    !!branches() ||
+    !!s().compressed ||
+    !!s().moved ||
+    jobRunning() ||
+    ROW_BUILT_INS.some((b) => b.items(s()).length > 0) ||
+    (rowChips(s())?.length ?? 0) > 0;
+  /** What line 2 holds: the reason, the draft, the summary, or line 3's facts moved up. */
+  const line2 = (): "detail" | "draft" | "summary" | "meta" => {
+    if (props.detail) return "detail";
+    if (s().draftPreview) return "draft";
+    if (showSummaries() && summaryText()) return "summary";
+    return "meta";
+  };
+  /** A row with nothing else for line 2: "2 topics". */
+  const topicsWords = () => {
+    const n = s().outlineTopics ?? 0;
+    return n > 0 ? `${n} ${n === 1 ? "topic" : "topics"}` : "";
+  };
   /**
    * Press-and-hold — a mouse button held down, a thumb held on the row — lifts the row; letting go
    * in place does nothing for a mouse, and opens the row's menu for a finger or a pen. A lifted row that moves, or a mouse press that moves 6px, is a drag: it
@@ -459,52 +507,10 @@ export function SessionRow(props: {
       // ended the press, so this changes nothing for it.
       onLostPointerCapture={() => press.phase() !== "idle" && cancelPress()}
     >
-      <div class="session-rail">
-        {/* At most one state: live wins over busy. TUI is a static word; Busy is a pulsing dot. */}
-        <Show when={s().live}>
-          <button
-            type="button"
-            tabindex="-1"
-            class="session-rail-item session-rail-state session-rail-tui chip chip-accent"
-            aria-label={`Open in a TUI. Pid ${s().live!.pid}, status ${s().live!.status}.`}
-            title={tuiTitle()}
-            onClick={() => toast(tuiTitle())}
-          >
-            TUI
-          </button>
-        </Show>
-        <Show when={isBusy()}>
-          <button
-            type="button"
-            tabindex="-1"
-            class="session-rail-item session-rail-state chip chip-info chip-live"
-            aria-label={busyWords()}
-            title={busyWords()}
-            onClick={() => toast(busyWords())}
-          >
-            <span class="session-rail-dot" />
-          </button>
-        </Show>
-        <Show when={working()}>
-          {(n) => (
-            <button
-              type="button"
-              tabindex="-1"
-              class="session-rail-item session-rail-count"
-              // One moving thing per row: the figure only pulses when Busy isn't already pulsing.
-              classList={{ "session-rail-count-live": !isBusy() }}
-              aria-label={workingNow(n())}
-              title={workingNow(n())}
-              onClick={() => toast(workingNow(n()))}
-            >
-              <span class="text-num">{n()}</span>
-            </button>
-          )}
-        </Show>
-      </div>
       <a
         ref={link}
         class="list-row list-row-interactive session-row"
+        classList={{ "session-row-unread": unread() }}
         href={sessionHref(s().path)}
         draggable={false}
         aria-current={props.selected === s().path ? "page" : undefined}
@@ -514,184 +520,193 @@ export function SessionRow(props: {
         }}
       >
         <div class="list-main">
-          {/* An unsent draft in any session that has been sent in: a pencil before the title, so
-              it's found again without opening every row. Line 1, not the rail — the rail is the
-              session's state, and a draft is the user's own, not the session's. The pencil is
-              decorative; the hidden word puts "Draft" in the row's accessible name. */}
           <p class="list-title" classList={{ "list-title-muted": s().title === "Untitled" }} title={s().title}>
-            {/* One leading state mark, since you last had it open (the server's seen store): the last
-                turn stopped with an error, else something happened here. The open session never
-                shows either: you are looking at it. The words are for AT. */}
+            {/* ONE lead mark before the title (design G), the first that holds (lib/signals rowLead): the last turn
+                failed, open in a TUI, replying, subagents working, what it needs from you, new activity. Each is a
+                shape of its own, aria-hidden; its words ride the row's name (the hidden text, or the clauses below). */}
             <Switch>
-              <Match when={leadMark() === "error" && s().turnError}>
+              <Match when={leadError()}>
                 {(e) => (
                   <>
-                    <span class="session-signal-wrap" title={turnErrorTitle(e())}>
+                    <span class="session-lead" title={turnErrorTitle(e())}>
                       <Icon name="alert-circle" small class="session-turn-error" />
                     </span>
                     <span class="visually-hidden">Turn failed. </span>
                   </>
                 )}
               </Match>
-              <Match when={leadMark() === "unread"}>
-                <span class="session-unread" aria-hidden="true" />
+              <Match when={lead()?.kind === "tui"}>
+                {/* The word is drawn by the stylesheet, so the title's own text stays the title. */}
+                <span class="session-lead session-lead-tui" title={tuiTitle()} aria-hidden="true" />
+              </Match>
+              <Match when={lead()?.kind === "busy"}>
+                <span class="session-lead session-lead-busy" title={busyWords()} aria-hidden="true">
+                  <span class="session-rail-dot" />
+                </span>
+              </Match>
+              <Match when={leadWorking()}>
+                {(n) => (
+                  <span class="session-lead session-lead-working" title={workingNow(n())} aria-hidden="true">
+                    <Icon name="subagents" small />
+                  </span>
+                )}
+              </Match>
+              <Match when={leadNeeds()}>
+                {(m) => (
+                  <>
+                    <span class="session-lead session-signal-wrap" title={signalTooltip(m())}>
+                      <Icon name={SIGNAL_ICON[m().kind]} small class={SIGNAL_CLASS[m().kind]} />
+                    </span>
+                    <span class="visually-hidden">{signalWords(m())}</span>
+                  </>
+                )}
+              </Match>
+              <Match when={lead()?.kind === "unread"}>
+                <span class="session-lead session-unread" aria-hidden="true" />
                 <span class="visually-hidden">New activity. </span>
               </Match>
             </Switch>
-            {/* What the session waits on you for: its open alignment questions (a count, until they are
-                answered), else what the last finished turn says (Settings → Decisions, gone once you've
-                seen the session). One mark, the most urgent kind, its shape and word per kind. */}
-            <Show when={needsYou()}>
-              {(m) => (
-                <>
-                  <span class="session-signal-wrap" title={signalTooltip(m())}>
-                    {/* Open questions show as the accent count alone; its color is the mark. */}
-                    <Show
-                      when={m().kind === "questions" && m().align}
-                      fallback={<Icon name={SIGNAL_ICON[m().kind]} small class={SIGNAL_CLASS[m().kind]} />}
-                    >
-                      {(a) => (
-                        <span class="session-signal-count text-num" aria-hidden="true">
-                          {a().openQuestions}
-                        </span>
-                      )}
-                    </Show>
-                  </span>
-                  <span class="visually-hidden">{signalWords(m())}</span>
-                </>
-              )}
+            {/* Unread under another lead mark: the bolder title says it, so the name says it too (a failed turn
+                is new activity already). */}
+            <Show when={unread() && lead()?.kind !== "unread" && lead()?.kind !== "error"}>
+              <span class="visually-hidden">New activity. </span>
             </Show>
+            {/* An unsent draft in any session that has been sent in: a pencil before the title, so it's found again
+                without opening every row. The pencil is decorative; the hidden word puts "Draft" in the row's name. */}
             <Show when={showsDraftMark(s(), hasLocalDraft(s().path))}>
               <Icon name="pencil" small class="list-title-draft" />
               <span class="visually-hidden">Draft. </span>
-            </Show>
-            {/* Its profile (§chat.profiles/after-first-message): the icon, the label as its title. */}
-            <Show when={s().profile}>
-              {(p) => (
-                <>
-                  <span class="session-profile-badge" title={`Profile: ${p().label}`}>
-                    <Icon name={profileIconName(p().icon)} small />
-                  </span>
-                  <span class="visually-hidden">Profile {p().label}. </span>
-                </>
-              )}
             </Show>
             {s().title}
             {/* A baton session (§app/baton): who holds the baton now. */}
             <Show when={s().baton?.holder}>{(h) => <span class="session-baton-holder"> · {h()}</span>}</Show>
           </p>
-          {/* A never-sent session kept in the list by its stored draft: line 2 says so, in the place
-              a summary would take, so the row is as tall as its neighbours. The pencil is
-              decorative; the hidden word is what the row's accessible name says. */}
-          {/* In Needs you, line 2 is why the session is there ("2 open questions in al_3 …"), in place of the
-              draft preview or the gist: that sentence is the region's reason to exist. */}
-          <Show when={props.detail}>
-            {(d) => (
+          {/* Line 2, one of four: in Needs you and on a project's or org's row, why it is there; a never-sent
+              session's draft; the summary (Settings → General can hide it); else line 3's facts move up, or with
+              none of them its topic count, so the sigil beside it always has a line. */}
+          <Switch>
+            <Match when={line2() === "detail" && props.detail}>
+              {(d) => (
+                <div class="list-line list-summary-row">
+                  <p class="list-summary" title={d().title}>
+                    {d().text}
+                  </p>
+                </div>
+              )}
+            </Match>
+            <Match when={line2() === "draft" && s().draftPreview}>
+              {(preview) => (
+                <div class="list-line list-summary-row">
+                  <Icon name="pencil" small />
+                  <p class="list-summary" title={`Draft: ${preview()}`}>
+                    <span class="visually-hidden">Draft: </span>
+                    {preview()}
+                  </p>
+                </div>
+              )}
+            </Match>
+            <Match when={line2() === "summary"}>
+              {/* What the session is FOR (the outline's gist), the now line only as a fallback; the tooltip has both. */}
               <div class="list-line list-summary-row">
-                <p class="list-summary" title={d().title}>
-                  {d().text}
+                <p class="list-summary" title={summaryTitle()}>
+                  {summaryText()}
                 </p>
               </div>
-            )}
-          </Show>
-          <Show when={!props.detail && s().draftPreview}>
-            {(preview) => (
-              <div class="list-line list-summary-row">
-                <Icon name="pencil" small />
-                <p class="list-summary" title={`Draft: ${preview()}`}>
-                  <span class="visually-hidden">Draft: </span>
-                  {preview()}
-                </p>
-              </div>
-            )}
-          </Show>
-          {/* The summary row says what the session is FOR (the outline's gist), not what the agent
-              just did: the row truncates after a few words, and "Committed dc63576…" tells a reader
-              nothing about which session this is. Older snapshots carry no gist — those still show
-              the "now" line rather than nothing, and the tooltip always has both. */}
-          {/* Settings → General can hide it; the topic count goes with it, the draft preview above stays. */}
-          <Show when={!props.detail && showSummaries() && !s().draftPreview && summaryText()}>
-            <div class="list-line list-summary-row">
-              <p class="list-summary" title={summaryTitle()}>{summaryText()}</p>
-              <Show when={s().outlineTopics}>
-                {(n) => (
-                  <Show when={n() > 0}>
-                    <span class="session-topics text-num" title={`${n()} topics in this session`}>{n()}</span>
+            </Match>
+            <Match when={line2() === "meta" && !hasMeta()}>
+              <div class="list-line list-meta-row">
+                <p class="list-meta">
+                  <Show when={topicsWords()} fallback={<span aria-hidden="true">{"\u00a0"}</span>}>
+                    {(w) => <span class="session-topics">{w()}</span>}
                   </Show>
-                )}
+                </p>
+              </div>
+            </Match>
+          </Switch>
+          {/* Line 3's facts: on line 3 under a line 2, else on line 2 themselves; never an empty line. */}
+          <Show when={hasMeta()}>
+            <div class="list-line list-meta-row">
+              {/* Its owner (the list place): any host's row, by the label key this computer's declaration names. */}
+              {ownerSlot}
+              <Show when={hostOf(s().path)}>{(h) => <HostMark host={h()} />}</Show>
+              <Show when={mark()}>
+                {/* One dot: this runs on another host. Never a pulse. */}
+                <span class="session-remote-dot" title={markTitle()}>
+                  <span class="chip-dot" />
+                </span>
               </Show>
+              <p class="list-meta">
+                {/* The worktrees this session's chat tracks: the count, then a mark per branch state with how many
+                    are in it (a count only past one worktree), muted, told apart by shape; each mark's words are its
+                    title, and all of them ride the row's name. */}
+                <Show when={branches()}>
+                  {(b) => (
+                    <span class="session-worktrees" title={b().lines.join("\n")}>
+                      <span class="session-worktrees-count" aria-hidden="true">
+                        <Icon name="branch" small />
+                        <span class="text-num">{b().worktrees}</span>
+                      </span>
+                      <For each={b().marks}>
+                        {(m) => (
+                          <span class={`session-branch-mark session-branch-mark-${m.kind}`} title={m.words} aria-hidden="true">
+                            <Icon name={m.icon} small />
+                            <Show when={b().worktrees > 1}>
+                              <span class="text-num">{m.n}</span>
+                            </Show>
+                          </span>
+                        )}
+                      </For>
+                      <span class="visually-hidden">{worktreeWords(b())}</span>
+                    </span>
+                  )}
+                </Show>
+                {/* §app.session-list/archive-compression: kept for the record, never opened. */}
+                <Show when={s().compressed}>
+                  {sep(!!branches())}
+                  Compressed
+                </Show>
+                {/* §app.transport/moved-row: it runs on the other device now. */}
+                <Show when={s().moved}>
+                  {(m) => (
+                    <>
+                      {sep(!!branches() || !!s().compressed)}
+                      Moved to {m().to}
+                    </>
+                  )}
+                </Show>
+                {/* A shut-down chat whose background job still runs (§app.background-jobs/pane): its end will wake
+                    the chat. The server sends the count only while the chat has no process. */}
+                <Show when={jobRunning()}>
+                  {sep(!!branches() || !!s().compressed || !!s().moved)}
+                  <span class="session-job-running">job running</span>
+                </Show>
+                {/* The row place (lib/row-place): its built-in, the follow-ups or "restart pending", then the chips
+                    extensions add. */}
+                <RowPlaceView session={s()} builtIns={ROW_BUILT_INS} first={!branches() && !s().compressed && !s().moved && !jobRunning()} />
+              </p>
             </div>
           </Show>
-          <div class="list-line list-meta-row">
-            {/* Its owner (the list place): any host's row, by the label key this computer's declaration names. */}
-            {ownerSlot}
-            <Show when={hostOf(s().path)}>{(h) => <HostMark host={h()} />}</Show>
-            <Show when={mark()}>
-              {(m) => (
-                <span
-                  class="text-muted"
-                  style={{ display: "inline-flex", "align-items": "center", gap: "3px", flex: "none" }}
-                  title={markTitle()}
-                >
-                  {/* One dot: this runs on another host. Never a pulse, never the rail — the live
-                      dot's home is the pill. */}
-                  <span class="chip-dot" style={{ width: "6px", height: "6px" }} />
-                </span>
-              )}
-            </Show>
-            <p class="list-meta">
-              {relativeTime(s().lastActiveAt, props.now)}
-              {/* §app.session-list/archive-compression: kept for the record, never opened. */}
-              <Show when={s().compressed}>{" · Compressed"}</Show>
-              {/* §app.transport/moved-row: it runs on the other device now. */}
-              <Show when={s().moved}>{(m) => ` · Moved to ${m().to}`}</Show>
-              {/* A shut-down chat whose background job still runs (§app.background-jobs/pane): its
-                  end will wake the chat. The server sends the count only while the chat has no process. */}
-              <Show when={!s().chat && (s().jobsRunning ?? 0) > 0}>
-                {" · "}
-                <span class="session-job-running">job running</span>
-              </Show>
-              {/* The branches this session's chat tracks: the very headline its composer status row says
-                  ("1 needs a fix"), as the fact's own mark and its number, after the time, before the
-                  badge and the model (cut first when the row is narrow). The words are in the title and
-                  the row's name: the chat's words, then each branch, then what follows a merge. */}
-              <Show when={branchStatus()}>
-                {(b) => (
-                  <>
-                    {" · "}
-                    <span class={`session-branch-status session-branch-status-${b().tone} session-branch-status-${b().kind}`} title={b().lines.join("\n")}>
-                      <Icon name={b().icon} small />
-                      <span class="text-num" aria-hidden="true">
-                        {b().n}
-                      </span>
-                      <span class="visually-hidden">{b().lines.join(". ")}</span>
-                    </span>
-                  </>
-                )}
-              </Show>
-              {/* The row place (lib/row-place): its built-in, the merge-readiness badge, between the
-                  count and the model, then the chips extensions add. The topic is search-only. */}
-              <RowPlaceView session={s()} builtIns={ROW_BUILT_INS} />
-              <Show when={s().model}>
-                {" · "}
-                <span class="text-mono" title={s().model!}>
-                  {modelLabel(s().model)}
-                </span>
-              </Show>
-            </p>
-            <Show when={rowContext(s())}>{(c) => <ContextRing info={c()} />}</Show>
-          </div>
         </div>
-        {/* AT parity with the old chips: the rail is wordless, so the state lives in the link's name. */}
+        {/* The time column: when it last moved ("replying" while it does), and under it the sigil. */}
+        <div class="session-aside">
+          <span class="visually-hidden">, </span>
+          <span class="session-time" classList={{ "session-time-replying": isBusy() }} title={isBusy() ? busyWords() : undefined}>
+            {isBusy() ? "replying" : relativeTime(s().lastActiveAt, props.now)}
+          </span>
+          <SessionSigil context={rowContext(s())} questions={alignOpen()?.questions ?? 0} alignments={alignOpen()?.alignments ?? 0} />
+        </div>
+        {/* What the row's marks say without words, in the link's name. */}
+        <Show when={(alignOpen()?.questions ?? 0) > 0}>
+          <span class="visually-hidden">, {questionsWords(alignOpen()!.questions)}</span>
+        </Show>
         <Show when={s().live}>
           <span class="visually-hidden">{TUI_CLAUSE}</span>
         </Show>
-        <Show when={isBusy()}>
-          <span class="visually-hidden">{providerWait(s().id) ? `, ${busyWords()}` : BUSY_CLAUSE}</span>
+        <Show when={isBusy() && providerWait(s().id)}>
+          <span class="visually-hidden">, {busyWords()}</span>
         </Show>
         <Show when={working()}>{(n) => <span class="visually-hidden">, {workingNow(n())}</span>}</Show>
-        {/* Remote-ness is a fact a row is picked by, so it rides the link's name — the same deal the
-            rail's state gets, and the one the topic chip and the ring deliberately don't. */}
+        {/* Remote-ness is a fact a row is picked by, so it rides the link's name, as the host does. */}
         <Show when={mark()}>{(m) => <span class="visually-hidden">{remoteMarkSuffix(m())}</span>}</Show>
         <Show when={hostOf(s().path)}>{(h) => <span class="visually-hidden">{hostClause(h())}</span>}</Show>
       </a>

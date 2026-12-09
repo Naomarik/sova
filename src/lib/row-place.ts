@@ -86,6 +86,10 @@ export const ROW_SOVA_WORDS: readonly string[] = [
   "TUI",
   "Draft",
   "restart pending",
+  // The time column's word while a reply runs, and line 3's state words (design G).
+  "replying",
+  "job running",
+  "Compressed",
   ...(["merged", "stale", "in-progress", "blocked", "ready", "waiting-approval", "removed"] as const).map(readinessWord),
   // A tree's mark words in the badge's title, and the words it used before the mark.
   "ready to land",
@@ -101,10 +105,12 @@ export const ROW_SOVA_WORDS: readonly string[] = [
 const SOVA_WORDS = new Set(ROW_SOVA_WORDS.map((w) => w.toLowerCase()));
 /** A headline's words as a figure: its number, any number, then its words ("1 needs a fix" → /^\d+ needs a fix$/). */
 const figureOf = (words: string): RegExp => new RegExp(`^\\d+${words.replace(/^\d+/, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, "i");
-/** The follow-up count ("2 follow-ups"), the old worktree count ("2 of 3"), and every branch status the row's
+/** The follow-up count ("2 follow-ups"), the topic count ("2 topics"), the old worktree count ("2 of 3"), and every branch status the row's
     status says ("1 needs a fix", "2 queued", "3 worktrees"), one and many, from the headline's own word table. */
 const SOVA_FIGURES = [
   /^\d+ follow-ups?$/i,
+  // A row with nothing else for its meta line shows its topic count (design G).
+  /^\d+ topics?$/i,
   /^\d+ of \d+$/i,
   ...[...new Set((Object.keys(HEADLINE_WORDS) as HeadlineKind[]).flatMap((k) => [HEADLINE_WORDS[k](1), HEADLINE_WORDS[k](2)]))].map(figureOf),
 ];

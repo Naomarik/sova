@@ -2,7 +2,7 @@
 // a scratch build with every request answered here (no server, no network). Measured, never hard-coded: each line's
 // centre against its head's chevron (every kind of group), a user group's members flat under its name (the operator's own
 // coding session and an overseer-started build among them, counted; an org's session not drawn), and for a folder, a Projects-region project and its Done
-// against its rows' state-rail axis too (the line breaks around each rail item, ringed in the row's own ground); an
+// its rows just clear of the line's box (rows have no rail: no row's hover or tint crosses the line); an
 // org's line one piece down past its projects; nested lines' boxes apart; then a press 5px off a line's centre collapses its group (an org, a folder, a Done, a project)
 // through the head's own path, the choice holds through a refresh (a folder's in sessionStorage), and the head ends up
 // in view: brought to the top when it had scrolled out, left where it was when it hadn't. At desktop and at 320px.
@@ -62,7 +62,7 @@ interface World {
 
 function world(): World {
   const sessions: SessionSummary[] = [];
-  // The first folder rows carry the rail's three items: Busy with a worker count, TUI with a count, Busy alone.
+  // The first folder rows carry each moving lead mark: Busy with workers, TUI with workers, Busy alone.
   const rail: Partial<SessionSummary>[] = [
     { busy: true, workers: { working: 2, total: 2 } },
     { live: { pid: 4242, status: "idle", workers: { working: 3, total: 3 } } },
@@ -192,8 +192,8 @@ async function openAll(page: Page) {
 interface Geometry {
   /** The visible line's centre: its drawn 2px. */
   line: number;
-  /** The first of its own rows' state-rail centre (null for a group whose rows are not its own). */
-  rail: number | null;
+  /** The first of its own rows' left edge (null for a group whose rows are not its own). */
+  rowLeft: number | null;
   /** The head's chevron centre. */
   chevron: number;
   /** The line's press box. */
@@ -216,8 +216,8 @@ const geometry = (page: Page, sel: string) =>
     const box = line.getBoundingClientRect();
     const hr = host.getBoundingClientRect();
     const cs = getComputedStyle(line, "::before");
-    const rail = host.querySelector(":scope > ul .session-rail, :scope > .project-rows > ul .session-rail")?.getBoundingClientRect();
-    return { line: box.left + parseFloat(cs.left) + parseFloat(cs.width) / 2, rail: rail ? rail.left + rail.width / 2 : null, chevron: chev.left + chev.width / 2, boxLeft: box.left, boxRight: box.right, boxTop: box.top, boxBottom: box.bottom, headBottom: head.getBoundingClientRect().bottom, hostLeft: hr.left, hostTop: hr.top, hostBottom: hr.bottom };
+    const row = host.querySelector(":scope > ul .session-row-shell, :scope > .project-rows > ul .session-row-shell")?.getBoundingClientRect();
+    return { line: box.left + parseFloat(cs.left) + parseFloat(cs.width) / 2, rowLeft: row ? row.left : null, chevron: chev.left + chev.width / 2, boxLeft: box.left, boxRight: box.right, boxTop: box.top, boxBottom: box.bottom, headBottom: head.getBoundingClientRect().bottom, hostLeft: hr.left, hostTop: hr.top, hostBottom: hr.bottom };
   }, sel);
 
 /** A point on the line `dx` off its centre, inside the list's view; asserts the line is what is under it. */
@@ -273,7 +273,7 @@ const scrollPastHead = (page: Page, sel: string, by: number) =>
   );
 
 for (const width of [1280, 320]) {
-  test(`${width}px: every line runs down from its chevron; a folder's and a project's also down its rows' rail`, async () => {
+  test(`${width}px: every line runs down from its chevron; a folder's and a project's rows sit just clear of it`, async () => {
     const page = await open(world(), width);
     await openAll(page);
     for (const k of Object.keys(HOSTS) as Host[]) {
@@ -284,8 +284,8 @@ for (const width of [1280, 320]) {
     }
     for (const k of ["folder", "dayFolder", "project", "projectDone"] as Host[]) {
       const g = await geometry(page, HOSTS[k]);
-      assert.notEqual(g.rail, null, `${k}: has rows of its own`);
-      assert.ok(Math.abs(g.line - g.rail!) <= 0.5, `${k}: the line's centre ${g.line} is its rows' rail axis ${g.rail}`);
+      assert.notEqual(g.rowLeft, null, `${k}: has rows of its own`);
+      assert.ok(Math.abs(g.rowLeft! - g.boxRight) <= 0.5, `${k}: its rows start where the line's box ends (${g.rowLeft} vs ${g.boxRight})`);
       const edge = await page.evaluate((s) => getComputedStyle(document.querySelector(s)!).borderLeftWidth, HOSTS[k]);
       assert.equal(edge, "0px", `${k}: no edge rule any more`);
     }
@@ -324,17 +324,15 @@ for (const width of [1280, 320]) {
       const i = await geometry(page, HOSTS[inner]);
       assert.ok(o.boxRight <= i.boxLeft + 0.01, `${outer}'s box (to ${o.boxRight}) ends before ${inner}'s (from ${i.boxLeft})`);
     }
-    // Folders-region titles lose nothing: a folder's rows start where they always did, 4px in.
-    const rowLeft = await page.evaluate((sel) => {
-      const host = document.querySelector<HTMLElement>(sel)!;
-      return host.querySelector(".session-row-shell")!.getBoundingClientRect().left - document.querySelector(".sidebar-list")!.getBoundingClientRect().left;
-    }, HOSTS.folder);
-    assert.ok(Math.abs(rowLeft - 4) <= 0.5, `a Folders row starts 4px in (${rowLeft})`);
-    const projectRowLeft = await page.evaluate((sel) => {
-      const host = document.querySelector<HTMLElement>(sel)!;
-      return host.querySelector(".project-rows > ul .session-row-shell")!.getBoundingClientRect().left - document.querySelector(".sidebar-list")!.getBoundingClientRect().left;
-    }, HOSTS.project);
-    assert.ok(Math.abs(projectRowLeft - 4) <= 0.5, `a Projects-region row starts 4px in (${projectRowLeft})`);
+    // A folder's and a Projects-region project's titles start where they did with the rail, within a few pixels: the
+    // row lost its 34px gutter and moved in past the line instead.
+    for (const sel of [HOSTS.folder, HOSTS.project]) {
+      const titleLeft = await page.evaluate((sel) => {
+        const host = document.querySelector<HTMLElement>(sel)!;
+        return host.querySelector(".session-row-shell .list-title")!.getBoundingClientRect().left - document.querySelector(".sidebar-list")!.getBoundingClientRect().left;
+      }, sel);
+      assert.ok(titleLeft >= 38 && titleLeft <= 46, `${sel}: its rows' titles start ${titleLeft}px in`);
+    }
     await page.context().close();
   });
 }
@@ -498,91 +496,54 @@ test("an operator build added to an existing group shows up in it at once, on th
 });
 
 for (const width of [1280, 320]) {
-  test(`${width}px: the line runs behind the rail; each chip, dot and count sits on it in a ring of its row's ground`, async () => {
+  test(`${width}px: a folder's line runs beside its rows, never under one: at rest, hovered and open, the line is what is there`, async () => {
     const page = await open(world(), width);
     await openHead(page, HOSTS.folder);
     await page.evaluate((sel) => {
       const list = document.querySelector<HTMLElement>(".sidebar-list")!;
       list.scrollTop += document.querySelector(sel)!.getBoundingClientRect().top - list.getBoundingClientRect().top;
     }, HOSTS.folder);
-    /** Per rail item in the folder's first three rows: the item is what is on the line at its centre, and its ring's
-        colour against the row's ground (the shell's tint, else the pane's surface). */
+    /** Per row of the folder's first three: what is on the line beside its middle, whether the row clears the line's
+        box, and its lead mark (the rows carry Busy, TUI, Busy). */
     const read = () =>
       page.evaluate((sel) => {
         const host = document.querySelector<HTMLElement>(sel)!;
         const line = host.querySelector<HTMLElement>(":scope > .guide-line")!;
         const lb = line.getBoundingClientRect();
         const x = lb.left + parseFloat(getComputedStyle(line, "::before").left) + 1;
-        const pane = getComputedStyle(document.querySelector(".app-sidebar")!).backgroundColor;
-        const out: { row: number; kind: string; onTop: boolean; ring: string; ground: string; lineAbove: boolean; lineBelow: boolean; contrast: number }[] = [];
-        // WCAG contrast of two computed rgb() colours (the text's alpha is 1 in this theme).
-        const lum = (c: string) => {
-          const [r, g, b] = c.match(/[\d.]+/g)!.slice(0, 3).map((v) => {
-            const x = +v / 255;
-            return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
-          });
-          return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
-        };
-        const contrastOf = (a: string, b: string) => {
-          const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
-          return (hi! + 0.05) / (lo! + 0.05);
-        };
-        const isLine = (el: Element | null) => !!el && el === line;
-        for (const [row, shell] of [...host.querySelectorAll<HTMLElement>(".session-row-shell")].slice(0, 3).entries()) {
-          const bg = getComputedStyle(shell).backgroundColor;
-          const ground = bg === "rgba(0, 0, 0, 0)" ? pane : bg;
-          for (const item of shell.querySelectorAll<HTMLElement>(".session-rail-item")) {
-            const r = item.getBoundingClientRect();
-            const hit = document.elementFromPoint(x, r.top + r.height / 2);
-            const kind = item.classList.contains("session-rail-tui") ? "tui" : item.classList.contains("session-rail-count") ? "count" : "busy";
-            const ring =
-              kind === "busy" ? getComputedStyle(item, "::before").backgroundColor : kind === "count" ? getComputedStyle(item).backgroundColor : getComputedStyle(item).boxShadow.replace(/\s[\d.]+px.*$/, "");
-            out.push({
-              row,
-              kind,
-              onTop: !!hit && item.contains(hit),
-              ring,
-              ground,
-              // The line passes behind it: just above and just below the item, still in its row, is the line.
-              // Above, the line or the rail item stacked over it (a count tucks up under Busy's dot).
-              lineAbove: (() => {
-                const el = document.elementFromPoint(x, r.top - 2);
-                return isLine(el) || (!!el && el !== item && !!el.closest(".session-rail-item") && shell.contains(el));
-              })(),
-              lineBelow: isLine(document.elementFromPoint(x, r.bottom + 2)),
-              contrast: contrastOf(getComputedStyle(item).color, ground),
-            });
-          }
-        }
-        return out;
+        return [...host.querySelectorAll<HTMLElement>(".session-row-shell")].slice(0, 3).map((shell, row) => {
+          const r = shell.getBoundingClientRect();
+          return {
+            row,
+            onLine: document.elementFromPoint(x, r.top + r.height / 2) === line,
+            clear: r.left >= lb.right - 0.5,
+            lead: shell.querySelector(".session-lead")?.className ?? "",
+            ground: getComputedStyle(shell).backgroundColor,
+          };
+        });
       }, HOSTS.folder);
-    /** `row`: the row in that state (hovered, selected), which must carry a worker count of its own. */
+    /** `row`: the row in that state (hovered, selected), whose ground is its own. */
     const check = async (state: string, row?: number) => {
-      const items = await read();
-      assert.deepEqual([...new Set(items.map((i) => i.kind))].sort(), ["busy", "count", "tui"], `${state}: the rail's three items are drawn`);
-      for (const i of items) {
-        assert.ok(i.onTop, `${state}: row ${i.row}'s ${i.kind} sits on top of the line`);
-        assert.equal(i.ring, i.ground, `${state}: row ${i.row}'s ${i.kind}'s ring is its row's ground`);
+      const rows = await read();
+      assert.deepEqual(
+        rows.map((r) => r.lead.replace("session-lead ", "")),
+        ["session-lead-busy", "session-lead-tui", "session-lead-busy"],
+        `${state}: each row's lead mark is on its title line`,
+      );
+      for (const r of rows) {
+        assert.ok(r.clear, `${state}: row ${r.row} starts clear of the line's box`);
+        assert.ok(r.onLine, `${state}: beside row ${r.row}, the line is what is under the pointer`);
       }
-      for (const c of items.filter((i) => i.kind === "count")) {
-        assert.ok(c.lineBelow, `${state}: the line runs on below row ${c.row}'s count`);
-        assert.ok(c.contrast >= 4.5, `${state}: row ${c.row}'s count reads at ${c.contrast.toFixed(2)}:1 on its ground`);
-      }
-      if (row !== undefined) {
-        const c = items.find((i) => i.row === row && i.kind === "count");
-        assert.ok(c, `${state}: the row in that state carries a count`);
-        assert.notEqual(c.ground, items.find((i) => i.row !== row)!.ground, `${state}: that row's ground is its own (not the rest colour)`);
-        assert.ok(c.lineAbove, `${state}: the line runs on above the count`);
-      }
+      if (row !== undefined) assert.notEqual(rows[row]!.ground, rows.find((r) => r.row !== row)!.ground, `${state}: that row's ground is its own`);
     };
     await check("at rest");
-    // Hovered: the first row's ground is the hover fill, and so is its items' ring.
+    // Hovered: the first row's ground is the hover fill, and the line beside it is still the line.
     const r0 = await page.locator(`${HOSTS.folder} .session-row-shell a.session-row`).first().boundingBox();
     await page.mouse.move(r0!.x + r0!.width / 2, r0!.y + 10);
     await page.waitForTimeout(300);
     await check("hovered", 0);
     await page.mouse.move(1, 1);
-    // The open session: its row's current tint, its items' ring too. (On a phone an open session puts the list away.)
+    // The open session: its row's current tint stops short of the line. (On a phone an open session puts the list away.)
     if (width < 768) return void (await page.context().close());
     await page.evaluate((p) => (location.hash = `#/s/${encodeURIComponent(p)}`), "/w/sessions/f1.jsonl");
     await page.locator(`${HOSTS.folder} .session-row-shell-current`).waitFor({ timeout: 10_000 });

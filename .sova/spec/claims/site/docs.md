@@ -171,9 +171,12 @@ Director takes the change in, a late skill not found reported by your chat,
 §chat.design-mode/skills); a Screenshots section on pasted screenshots (only your own
 images can be one, the helper marks the kind and you can change it; up to 8 measured colours as
 swatches with hex values; words for designers drafted by a helper, tuned by the Creative Director,
-yours always winning; Rebuild This Screen or Just Its Feel before Start, at most 4 reference
-pictures a design with Rebuild screenshots first and the rest as words only; every designer gets
-the words, and a screenshot is never put in the page, §chat.design-mode/own-images,
+yours always winning; Rebuild This Screen or Just Its Feel before Start, a designer that reads
+pictures getting every kept picture with no count limit (a Just Its Feel screenshot with the
+Creative Director's note on how to use it, and only a rebuild with a screen to rebuild), the size
+guard sending the last ones in words only and the brief's line saying how many go each way;
+pictures added after Start going only to the designs named; every designer gets the words, and a
+screenshot is never put in the page, §chat.design-mode/own-images,
 §chat.design-mode/brief-start); and working with designs: statuses and cost, a page
 being written (in one go or in steps, as the designer chooses, adding to it, changing an earlier
 part or reading it back, the tile following what it has written and redrawing in place when an

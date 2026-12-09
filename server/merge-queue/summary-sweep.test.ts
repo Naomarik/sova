@@ -191,3 +191,15 @@ test("a project whose refs can't be stamped is looked at as before: its target's
   await sweep.tick();
   assert.deepEqual([heads, ready], [3, 2]);
 });
+
+test("what a pass saw is kept for at most 4096 branches per root, the oldest forgotten first", async () => {
+  const rows = Array.from({ length: 4097 }, (_, i) => row(i + 1));
+  const summaries = { ensure: () => ({ result: "known" }), autoRetry: () => ({ result: "skipped" }) } as unknown as BranchSummaries;
+  const sweep = new SummarySweep({ roots: () => ["/p"], readyOf: async () => rows, targetHead: async () => "t1", chatIdle: async () => true, summaries });
+  await sweep.pass("/p");
+  const newest = rows[rows.length - 1]!;
+  sweep.poke("/p", newest.branch, newest.commit, false);
+  assert.equal(sweep.pokesKnown, 1, "the newest branch the pass saw is known: its poke is no news");
+  sweep.poke("/p", rows[0]!.branch, rows[0]!.commit, false);
+  assert.equal(sweep.pokesKnown, 1, "the oldest one was forgotten: its poke is news");
+});

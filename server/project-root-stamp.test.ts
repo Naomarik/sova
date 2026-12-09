@@ -107,3 +107,26 @@ test("projectOf: an answer Git didn't give (a timeout, a failed spawn) never sta
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("projectOf: a Git runner that fails rejects the call alone (no unhandled rejection) and is asked again next time", async () => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "sova-project-root-")));
+  const unhandled: unknown[] = [];
+  const seen = (err: unknown) => void unhandled.push(err);
+  process.on("unhandledRejection", seen);
+  try {
+    clearProjectCache();
+    let asked = 0;
+    const failing = async () => {
+      asked++;
+      throw new Error("spawn failed");
+    };
+    await assert.rejects(projectOf(root, { git: failing }), /spawn failed/);
+    await new Promise((res) => setImmediate(res)); // an unhandled rejection is reported once the microtasks drain
+    assert.deepEqual(unhandled, [], "no derived promise left rejecting unhandled");
+    await assert.rejects(projectOf(root, { git: failing }), /spawn failed/);
+    assert.equal(asked, 2, "a failed read is never kept");
+  } finally {
+    process.off("unhandledRejection", seen);
+    rmSync(root, { recursive: true, force: true });
+  }
+});

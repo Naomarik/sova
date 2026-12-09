@@ -123,11 +123,14 @@ export function projectOf(rawCwd: string | undefined | null, deps: ProjectDeps =
   const value = find(path, deps.git ?? git, sure);
   const entry = { at: now, stamp, value };
   cache.set(path, entry);
-  // Only Git's own answer stands on the stamp; a timeout's or a failed spawn's lives TTL_MS at most.
-  void value.then(() => {
-    if (!sure.definitive) entry.stamp = "";
-  });
-  value.catch(() => cache.get(path) === entry && cache.delete(path));
+  // Only Git's own answer stands on the stamp; a timeout's or a failed spawn's lives TTL_MS at most. A failed read is
+  // forgotten (one handler for both, so a rejection never leaves an unhandled derived promise).
+  value.then(
+    () => {
+      if (!sure.definitive) entry.stamp = "";
+    },
+    () => cache.get(path) === entry && cache.delete(path),
+  );
   if (cache.size > 5000) cache.delete(cache.keys().next().value!);
   return value;
 }

@@ -18,6 +18,8 @@ export const FIRST_MS = idlePeriod(30_000);
 export const TICK_MS = idlePeriod(60_000);
 /** A project with refs that can't be stamped: a pass with nothing moved, at most this far apart. */
 export const FULL_EVERY_MS = idlePeriod(5 * 60_000);
+/** How many branches per root the sweep keeps what it knows of (poke's news check). */
+const KNOWN_MAX = 4096;
 
 export interface SummarySweepDeps {
   /** The served projects' roots now. */
@@ -178,10 +180,11 @@ export class SummarySweep {
     return n;
   }
 
+  /** What the sweep knows of a branch now (poke, pass): at most KNOWN_MAX branches per root, the oldest forgotten first. */
   private noteKnown(root: string, branch: string, key: string): void {
     const known = this.known.get(root) ?? new Map<string, string>();
     known.set(branch, key);
-    if (known.size > 4096) known.delete(known.keys().next().value!);
+    if (known.size > KNOWN_MAX) known.delete(known.keys().next().value!);
     this.known.set(root, known);
   }
 

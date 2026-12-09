@@ -69,6 +69,24 @@ export function rowNeedsYou(
 ): NeedsYouMark | null {
   if (s.path === opts.selected || opts.busy) return null;
   if (s.align && s.align.openQuestions > 0) return { kind: "questions", worker: false, align: s.align, source: "code" };
+  return signalMark(s, !!opts.stalled);
+}
+
+/**
+ * The needs-you kind a sidebar row's lead mark shows (design G): rowNeedsYou's rule with open questions left out,
+ * since the row's sigil counts those. So a session with open questions whose last reply also asks shows the ask.
+ * The Agents board keeps rowNeedsYou, questions first.
+ */
+export function rowLeadNeedsYou(
+  s: Pick<SessionSummary, "path" | "signals" | "workerSignals" | "seenAt">,
+  opts: { selected: string | null; busy: boolean; stalled?: boolean },
+): NeedsYouMark | null {
+  if (s.path === opts.selected || opts.busy) return null;
+  return signalMark(s, !!opts.stalled);
+}
+
+/** The server's kinds, a quiet team, and a subagent's: the first that holds, by SIGNAL_PRECEDENCE. */
+function signalMark(s: Pick<SessionSummary, "signals" | "workerSignals" | "seenAt">, stalled: boolean): NeedsYouMark | null {
   // A reply that asks stays until the user answers; the other kinds are news, gone once seen.
   const seen = !!s.signals && s.seenAt !== undefined && s.seenAt >= s.signals.at;
   const own = s.signals ? (seen ? s.signals.kinds.filter((k) => k === "asks-you") : s.signals.kinds) : [];
@@ -77,7 +95,7 @@ export function rowNeedsYou(
   for (const kind of SIGNAL_PRECEDENCE) {
     if (kind === "questions") continue;
     if (kind === "team-stalled") {
-      if (opts.stalled) return { kind, worker: false, source: "code" };
+      if (stalled) return { kind, worker: false, source: "code" };
       continue;
     }
     if (own.includes(kind) && s.signals) {
@@ -87,6 +105,36 @@ export function rowNeedsYou(
     if (workers.includes(kind)) return { kind, worker: true };
   }
   return null;
+}
+
+/** A sidebar row's one lead mark before its title (design G), the first that holds: the last turn failed, open in a
+    TUI, replying, subagents working (how many), what it needs from you (never open questions: the sigil counts
+    those), new activity. */
+export type RowLead =
+  | { kind: "error"; error: NonNullable<SessionSummary["turnError"]> }
+  | { kind: "tui" }
+  | { kind: "busy" }
+  | { kind: "working"; n: number }
+  | { kind: "needs"; mark: NeedsYouMark }
+  | { kind: "unread" };
+
+/**
+ * The row's lead mark, or null. Each keeps its own rule for the open session: the error and the unread dot and a
+ * needs-you kind never show on it (you are looking at it), TUI, replying and working do (they are what it is doing).
+ * `busy` and `working` are the row's own readings (this tab's run wins over the list; workers.ts sessionWorking).
+ */
+export function rowLead(
+  s: Pick<SessionSummary, "path" | "turnError" | "unread" | "live" | "signals" | "workerSignals" | "seenAt">,
+  opts: { selected: string | null; busy: boolean; working: number; stalled?: boolean },
+): RowLead | null {
+  const lead = rowLeadMark(s, opts.selected);
+  if (lead === "error" && s.turnError) return { kind: "error", error: s.turnError };
+  if (s.live) return { kind: "tui" };
+  if (opts.busy) return { kind: "busy" };
+  if (opts.working > 0) return { kind: "working", n: opts.working };
+  const mark = rowLeadNeedsYou(s, opts);
+  if (mark) return { kind: "needs", mark };
+  return lead === "unread" ? { kind: "unread" } : null;
 }
 
 /** The sessions waiting on a team gone quiet: the digest's team-stalled items, by path. A quiet

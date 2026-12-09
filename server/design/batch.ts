@@ -18,6 +18,7 @@ import { noteDesignEvent } from "./coordinator";
 import { pageProblem } from "./lint";
 import { assetNamesIn, assetNamesProblem } from "./assets";
 import { picturesForMessage, picturesOfImages, rebuildsPage, uniquePictures, type DesignPicture } from "./pictures";
+import { textDescribes } from "./describe";
 import { versionViews } from "./views";
 import { launchEffortField, replyCost, resolveDesignModel } from "./setup";
 import { listModels } from "../models";
@@ -159,8 +160,9 @@ export function firstMessage(d: DesignRecord, brief: string, pictures: readonly 
   // A designer that reads no pictures, given some: the brief may speak of pictures, so its own note overrides that.
   if (!d.vision && (pictures.length || (instructions ?? brief).includes(SCREENSHOTS_HEADING))) parts.push(WORDS_ONLY_NOTE);
   for (const p of parents) parts.push(`Design ${p.label}, a page to draw from:\n\n${p.html}`);
+  // The launched brief gives the words of the images it started with; any other picture's line carries its own.
   const described = !instructions || fromBrief;
-  const out = picturesForMessage(sid, pictures, parts.join("\n\n"), { vision: d.vision, words: !described });
+  const out = picturesForMessage(sid, pictures, parts.join("\n\n"), { vision: d.vision, words: described ? (name) => !textDescribes(brief, name) : true });
   if (out.legend) parts.push(out.legend);
   return { text: parts.join("\n\n"), images: out.images, reference: referenceKind(pictures, out.sent, d.vision), sent: out.sent, words: out.words };
 }

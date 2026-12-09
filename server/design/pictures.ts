@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { DESIGN_ASSET_SCHEME, isScreenshot, shotWords, type DesignAsset } from "../../shared/design-assets";
 import { readAssetPart, readAssets } from "./assets";
-import { pictureWords } from "./describe";
+import { pictureWords, textDescribes } from "./describe";
 import { designRoot } from "./store";
 
 /** What a picture is for, in a designer's message: the screen being rebuilt (a pasted screenshot on Rebuild), a pasted
@@ -111,6 +111,16 @@ export const rebuildsPage = (pictures: readonly DesignPicture[]): boolean => pic
 
 const roleWords = (p: DesignPicture): string => (p.role === "rebuild" || p.role === "screen" ? "the screen to rebuild" : p.role === "feel" ? "its feel" : "a page image");
 
+/** How a legend is written: for a designer that reads pictures or not; `words`: whether each picture's line carries what is
+    known of it (true), or only those the message's own text doesn't (a function naming those it already describes is
+    false for them); `later`: for a message after the first. */
+export interface PictureOpts {
+  vision: boolean;
+  words: boolean | ((name: string) => boolean);
+  later?: boolean;
+}
+const wordsFor = (opts: PictureOpts, p: DesignPicture): boolean => (typeof opts.words === "function" ? opts.words(p.name) : opts.words);
+
 /** One picture's line in the legend. `words`: also give what is known of it, for a message whose text doesn't carry it
     (anything but the launched brief, which lists them under PAGE IMAGES and REFERENCE SCREENSHOTS). */
 function pictureLine(sessionId: string, p: DesignPicture, words: boolean, known: ReadonlyMap<string, DesignAsset>): string {
@@ -120,7 +130,7 @@ function pictureLine(sessionId: string, p: DesignPicture, words: boolean, known:
   if (p.role === "feel") {
     // The Creative Director's words for it, which say how to use it (the user's own, when they wrote them).
     const w = a ? shotWords(a) : null;
-    const how = w?.words.feel ? `: ${w.words.feel.replace(/\s+/g, " ").trim()}` : "";
+    const how = w?.words.feel ? `: ${w.words.feel.replace(/\s+/g, " ").trim().replace(/[.\s]+$/, "")}` : "";
     return `${p.name}, its feel${how}. A reference only: never put it in your page.${words ? pictureWords(sessionId, p.name, { feel: false }) : ""}`;
   }
   return `${p.name}, a page image: place it by its address, ${DESIGN_ASSET_SCHEME}${p.name}.${words ? pictureWords(sessionId, p.name) : ""}`;
@@ -131,26 +141,26 @@ function pictureLine(sessionId: string, p: DesignPicture, words: boolean, known:
  * its role; then the ones that come as words only, past the size limit. For a designer that reads no pictures, the
  * same names, all in words. `words`: the message's own text doesn't carry what is known of them, so each line does.
  */
-export function pictureLegend(sessionId: string, fit: { sent: readonly { p: DesignPicture }[]; words: readonly DesignPicture[]; unread?: readonly DesignPicture[] }, opts: { vision: boolean; words: boolean; later?: boolean }): string {
+export function pictureLegend(sessionId: string, fit: { sent: readonly { p: DesignPicture }[]; words: readonly DesignPicture[]; unread?: readonly DesignPicture[] }, opts: PictureOpts): string {
   const known = new Map(readAssets(sessionId).assets.map((a) => [a.name, a]));
   const unread = fit.unread ?? [];
   const all = [...fit.sent.map((s) => s.p), ...unread, ...fit.words];
   if (!all.length) return "";
   // A found screen's outline is in no other text, so it always comes with it; an image's words only when the text lacks them.
-  const wordsOnly = (list: readonly DesignPicture[]) => list.map((p) => `- ${p.name} (${roleWords(p)})${opts.words || p.role === "screen" ? pictureWordsLine(sessionId, p, known) : ""}`).join("\n");
+  const wordsOnly = (list: readonly DesignPicture[]) => list.map((p) => `- ${p.name} (${roleWords(p)})${wordsFor(opts, p) || p.role === "screen" ? pictureWordsLine(sessionId, p, known) : ""}`).join("\n");
   if (!opts.vision) {
     return [`PICTURES: your model reads no pictures, so none is attached${opts.later ? " to this message" : ""}. In words only:`, wordsOnly(all), "Work from their words."].join("\n");
   }
   const lines = [`PICTURES WITH THIS MESSAGE: ${fit.sent.length}, in the order attached.`];
-  fit.sent.forEach((s, i) => lines.push(`- Picture ${i + 1}: ${pictureLine(sessionId, s.p, opts.words, known)}`));
+  fit.sent.forEach((s, i) => lines.push(`- Picture ${i + 1}: ${pictureLine(sessionId, s.p, wordsFor(opts, s.p), known)}`));
   if (!fit.sent.length) lines[0] = "PICTURES WITH THIS MESSAGE: none attached.";
   if (unread.length) {
     lines.push(`In words only, as no picture of ${unread.length === 1 ? "it" : "them"} could be read (no picture attached): ${unread.map((p) => p.name).join(", ")}. Work from their words.`);
-    if (opts.words || unread.some((p) => p.role === "screen")) lines.push(wordsOnly(unread));
+    if (unread.some((p) => wordsFor(opts, p) || p.role === "screen")) lines.push(wordsOnly(unread));
   }
   if (fit.words.length) {
     lines.push(`In words only, over the message's size limit (no picture attached): ${fit.words.map((p) => p.name).join(", ")}. Work from their words.`);
-    if (opts.words || fit.words.some((p) => p.role === "screen")) lines.push(wordsOnly(fit.words));
+    if (fit.words.some((p) => wordsFor(opts, p) || p.role === "screen")) lines.push(wordsOnly(fit.words));
   }
   return lines.join("\n");
 }
@@ -181,7 +191,7 @@ const lineBytes = (text: string, fit: Pick<Fit, "sent">): number => Buffer.byteL
 /** The pictures of a set for one design's message: fitted beside its text when it reads pictures, all in words when not.
     The whole message is measured, legend and escaping included: while it is over the budget the last picture sent joins
     the words, so what goes never passes it. */
-export function picturesForMessage(sessionId: string, pictures: readonly DesignPicture[], text: string, opts: { vision: boolean; words: boolean; later?: boolean }, budget = PICTURE_BUDGET_BYTES): PicturedMessage {
+export function picturesForMessage(sessionId: string, pictures: readonly DesignPicture[], text: string, opts: PictureOpts, budget = PICTURE_BUDGET_BYTES): PicturedMessage {
   if (!pictures.length) return { legend: "", images: [], sent: [], words: [] };
   if (!opts.vision) {
     const legend = pictureLegend(sessionId, { sent: [], words: pictures }, opts);

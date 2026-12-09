@@ -377,6 +377,39 @@ test("no count limit; only a message's size moves pictures to words: the tail of
   assert.match(sent.text, new RegExp(`- Picture 7: ${first},`));
 });
 
+test("a Feel screenshot goes as a picture with its words, which say how to use it, and alone it gets the pictures task, never the rebuild one (q1)", async () => {
+  const run = newRun(["zai/sees"], ["Minimalist"]);
+  const shot = image("screenshot");
+  assetsMod.changeAssets(parent.sessionId, (c) => void (c.assets.find((x) => x.name === shot)!.cdWords = { feel: "Take its warm palette and dense tables, not its layout.", colors: [] }));
+  launchDesigns(parent, run, { brief: "P", pictures: [{ name: shot, role: "feel" }] });
+  await ticks();
+  const f = byModel("zai/sees");
+  const sent = f.sends[0] as Sent;
+  assert.equal(sent.images?.length, 1);
+  assert.match(sent.text, new RegExp(`- Picture 1: ${shot}, its feel: Take its warm palette and dense tables, not its layout\\. A reference only: never put it in your page\\.`));
+  assert.doesNotMatch(f.rec.spec.appendSystemPrompt ?? "", /page you are rebuilding/);
+  assert.match(f.rec.spec.appendSystemPrompt ?? "", /none of the pictures in the message is one to rebuild/);
+});
+
+test("a design added from the brief gets the pictures its run started with, and the images named for it", async () => {
+  const run = newRun(["zai/a"], ["Minimalist"]);
+  const shot = image("screenshot");
+  const logo = image("logo");
+  launchDesigns(parent, run, { brief: "P", pictures: [{ name: shot, role: "rebuild" }, { name: logo, role: "page" }] });
+  await ticks();
+  await finish(fakes[0]!, "A");
+  const extra = image("photo");
+  const label = await newDesign(parent, { parents: [], instructions: "a bolder take", model: "zai/a", images: [extra] });
+  await waitFor(() => !!stat(label).sessionId);
+  const first = fakes.at(-1)!.sends[0] as Sent;
+  assert.equal(first.images?.length, 3);
+  assert.match(first.text, new RegExp(`- Picture 1: ${shot}, the screen to rebuild[\\s\\S]*- Picture 2: ${logo}, a page image[\\s\\S]*- Picture 3: ${extra}, a page image`));
+  // The one named for it alone wasn't in the launched brief's PAGE IMAGES, so its line carries its words.
+  assert.match(first.text, new RegExp(`Picture 3: ${extra}[^\\n]*\\n[\\s\\S]*<asset id="${extra}"`));
+  assert.match(fakes.at(-1)!.rec.spec.appendSystemPrompt ?? "", /page you are rebuilding/);
+  assert.deepEqual(ofKind("new").at(-1)!.pictures, [shot, logo, extra]);
+});
+
 test("the whole message is measured, its legend and escaping included: long words push the last picture to words, never past the budget", async () => {
   const { picturesForMessage } = await import("./pictures");
   const a = image("logo");

@@ -941,6 +941,8 @@ export async function startBrief(parent: BrowseParent, runId: string, a: { rev: 
   // designer that reads pictures gets the run's whole picture set, numbered in its message; only the size of one message
   // moves its tail to words, and the message says which.
   const { text, pictures } = startParts(st, run);
+  // The split the card and the history show, measured on the text every design shares. Each design's own message is
+  // measured again as it is sent (its skills list added), so at the very edge of the limit one may send one picture fewer.
   const fit = picturesForMessage(parent.sessionId, pictures, text, { vision: true, words: false });
   const labels = await ports().launchDesigns(parent, runId, { brief: text, pictures });
   changeBrief(st, (b) => {

@@ -1320,6 +1320,8 @@ test("Start: no count limit: five Rebuild screenshots and the found screen all g
 
 test("the brief's picture line follows the Use ticks before Start, and its estimate with it", async () => {
   const run = runWith(2, 3, { createdAt: "2026-01-01T00:00:00Z" });
+  // A designer on a priced model that reads pictures, so the estimate is known and counts them.
+  run.setup.models.splice(1, 2, model("anthropic/claude-sonnet-4-5"));
   const t = await started(run);
   const logo = pasted(1, "logo");
   const photo = pasted(2, "photo");
@@ -1327,8 +1329,16 @@ test("the brief's picture line follows the Use ticks before Start, and its estim
   assert.deepEqual(brief(run.id).pictures, { names: [logo, photo], words: [] });
   const { setBriefImage } = await import("./coordinator");
   const rev = brief(run.id).rev;
+  const withTwo = brief(run.id).estimateUsd;
+  assert.ok(withTwo !== undefined, "the seed table prices it");
   setBriefImage(parent, run.id, photo, false);
   assert.deepEqual(brief(run.id).pictures, { names: [logo], words: [] });
+  const { estimateUsd } = await import("./setup");
+  const { designPictureTokens } = await import("../../shared/design");
+  assert.ok(brief(run.id).estimateUsd! < withTwo!, `${brief(run.id).estimateUsd} < ${withTwo}`);
+  assert.equal(brief(run.id).estimateUsd, estimateUsd(runOf(parent.sessionId, run.id)!.setup, Date.now(), 0, 1));
+  assert.equal(withTwo, estimateUsd(runOf(parent.sessionId, run.id)!.setup, Date.now(), 0, 2));
+  assert.ok(designPictureTokens(2) > designPictureTokens(1));
   assert.equal(brief(run.id).rev, rev + 1, "only the tick moves the brief's revision");
 });
 

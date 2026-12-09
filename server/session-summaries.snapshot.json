@@ -1,5 +1,5 @@
 {
- "summaryVersion": 3,
+ "summaryVersion": 4,
  "records": {
   "<dir>/align-merge.jsonl": {
    "e": {
@@ -25,6 +25,10 @@
        "id": "al_1",
        "title": "Export"
       }
+     },
+     "alignOpen": {
+      "alignments": 1,
+      "questions": 1
      }
     },
     "contextModel": "zai/glm-5.3",
@@ -62,6 +66,10 @@
        "id": "al_1",
        "title": "Export"
       }
+     },
+     "open": {
+      "alignments": 1,
+      "questions": 1
      }
     },
     "zeroInput": false,
@@ -175,6 +183,10 @@
        "title": "Export"
       }
      },
+     "alignOpen": {
+      "alignments": 1,
+      "questions": 2
+     },
      "profile": {
       "id": "reviewer",
       "label": "Reviewer",
@@ -223,6 +235,10 @@
        "id": "al_1",
        "title": "Export"
       }
+     },
+     "open": {
+      "alignments": 1,
+      "questions": 2
      }
     },
     "zeroInput": false,

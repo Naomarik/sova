@@ -15,7 +15,7 @@ import { noteRead } from "./idle-readout";
  * number still shows its rows at a start, but every file is read again. session-summaries-store.test.ts fails with
  * "raise the summary version" when the fixtures' records change while it stays the same.
  */
-export const SUMMARY_VERSION = 3;
+export const SUMMARY_VERSION = 4;
 
 /** The file's own layout. A file with another `v` reads as no copy. */
 export const SAVED_FORMAT = 1;

@@ -225,6 +225,9 @@ test("a file with an alignment result that grew while Sova was stopped is read o
   const rec = JSON.parse(readFileSync(summariesPath(), "utf8")).files[marked.path];
   assert.equal(rec.e.align.found, true);
   assert.equal(rec.e.align.entries, undefined, "the copy keeps no align entries");
+  const openBefore = (await getSessionSummary(marked.path))?.alignOpen;
+  assert.ok(openBefore, "the row glyph's count too");
+  assert.deepEqual(rec.e.align.open, openBefore, "the copy keeps it with the align answer");
 
   // While stopped: both grow by a reply on their current branch.
   const onBranch = (path: string, text: string) => {
@@ -246,6 +249,7 @@ test("a file with an alignment result that grew while Sova was stopped is read o
   assert.ok(plainRead < sizes.plain / 4, `the file without a result is read from where it stopped (${plainRead} of ${sizes.plain} bytes)`);
   assert.ok(markedRead >= sizes.marked, `the file with a result is read from its start (${markedRead} of ${sizes.marked} bytes)`);
   assert.deepEqual(after, before, "the same alignment mark as before");
+  assert.deepEqual((await getSessionSummary(marked.path))?.alignOpen, openBefore, "and the same glyph count");
 });
 
 test("the server's stop writes the copy when anything in it changed, and only then", async () => {

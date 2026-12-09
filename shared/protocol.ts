@@ -5345,6 +5345,14 @@ export interface SessionAlign {
   lead?: { id: string; title: string };
 }
 
+/** A chat's open alignments as its composer's waiting badge counts them (src/lib/waiting.ts waitingCounts). */
+export interface SessionAlignOpen {
+  /** Open (not done or dropped) alignments on the active branch: one dot each on the row's glyph. */
+  alignments: number;
+  /** Their open (undecided, not dropped) questions: the glyph's number; 0 when every one is decided. */
+  questions: number;
+}
+
 // Declaration merge: what SessionSummary gains beyond its core fields. `signals`, `workerSignals`
 // and `tags` are overlays listSessions sets from the stores, never from the (mtime,size) cache;
 // `align` is read from the file itself and cached with the summary. Absent = not classified,
@@ -5359,6 +5367,13 @@ export interface SessionSummary {
       `questionDocs` = the open alignments that have open questions; `lead` = the last-touched of
       those, for the wording. */
   align?: SessionAlign;
+  /** The session row's glyph count (its number and dots), by the composer's rule: every open alignment
+      on the active branch and its open questions, for as long as the alignment is open, with none of
+      `align`'s gates (align on, waiting on the user), so it stays while the chat replies, is open, or
+      the user has spoken since. Folded with `align` from the same read (server/align-state.ts) and cached
+      with the summary. Absent when no alignment is open, and from older servers. `align`, not this,
+      drives Needs you and push. */
+  alignOpen?: SessionAlignOpen;
   signals?: SessionSignals;
   /** Worker checks of this session's subagents: how many look stuck; details are in the attention
       digest. (A worker that ended in an error is the digest's deterministic "worker-error".) */

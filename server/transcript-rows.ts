@@ -181,6 +181,16 @@ export function sliceMsForTests(ms = PARSE_SLICE_MS, onYield?: () => Promise<voi
   sliceYield = onYield ?? (() => new Promise<void>((r) => setImmediate(r)));
 }
 
+/** A test's failure for one read: `path`'s next load throws after it reads the file, as a build that fails
+    does, so the test can see what the cache it leaves does to the next read. */
+let failLoad = "";
+export function failLoadForTests(path: string): void {
+  failLoad = path;
+}
+
+/** Tests: whether a file's rows are in the cache (a read that throws must leave none). */
+export const cachedRowsForTests = (path: string): boolean => cache.has(path);
+
 const encode1 = (it: TranscriptItem): string => JSON.stringify(it.kind === "shell" ? rowFor(it, 1) : it);
 
 function trim(): void {
@@ -270,7 +280,13 @@ function rebuild(old: Rows, view: PiFoldView<EntryDigest>): Rows {
   // `newRows` leaves it.
   rows.fold = old.fold;
   const branch = view.branch;
-  const hs = branch.map((d) => d.h!);
+  // A paged read lets its entries go once they are built, so a fold that still holds some of them is never
+  // built over: `load` reads the file again instead. Reaching one here is a bug, and throwing (rather than
+  // dereferencing null) makes `load` drop the cache entry, so the next read starts from nothing.
+  const hs = branch.map((d) => {
+    if (!d.h) throw new Error("transcript-rows: a rebuild over entries that were let go");
+    return d.h;
+  });
   const facts = buildFacts(hs);
   rows.branch = branch;
   rows.facts = facts;
@@ -342,25 +358,44 @@ function grow(rows: Rows, view: PiFoldView<EntryDigest>): boolean {
 }
 
 async function load(path: string): Promise<Rows> {
-  const st = await stat(path);
-  const stamp = `${st.size}:${st.mtimeMs}`;
-  const had = cache.get(path);
-  const paged = pageAbove > 0 && st.size > pageAbove;
-  if (had && had.stamp === stamp && had.paged === paged) {
+  try {
+    const st = await stat(path);
+    const stamp = `${st.size}:${st.mtimeMs}`;
+    const had = cache.get(path);
+    const paged = pageAbove > 0 && st.size > pageAbove;
+    if (had && had.stamp === stamp && had.paged === paged) {
+      cache.delete(path);
+      cache.set(path, had);
+      return had;
+    }
+    let rows = had && had.paged === paged ? had : newRows(path, paged);
+    let view = await rows.fold.read(path, { sliceMs: PARSE_SLICE_MS });
+    if (failLoad === path) {
+      failLoad = "";
+      throw new Error("transcript-rows: an injected read failure");
+    }
+    // Only an append may write into the rows a reader may be holding; a build fills a fresh set and swaps it in.
+    if (rows === had && grow(rows, view)) addIds(rows, view);
+    else {
+      // Above the limit a read lets its entries go (`h` null) once they are built, and such a fold can't be
+      // built over. A change that isn't a plain append (a fork, a rewind, an align document, an /explain run,
+      // a shell-run marker, an MCP list…) starts again from the file, as a first read does.
+      if (rows.paged && view.branch.some((d) => !d.h)) {
+        rows = newRows(path, paged);
+        view = await rows.fold.read(path, { sliceMs: PARSE_SLICE_MS });
+      }
+      rows = rebuild(rows, view);
+    }
+    rows.stamp = stamp;
     cache.delete(path);
-    cache.set(path, had);
-    return had;
+    cache.set(path, rows);
+    trim();
+    return rows;
+  } catch (e) {
+    // One failed build must not poison later reads: the next one starts from a fold of its own.
+    cache.delete(path);
+    throw e;
   }
-  let rows = had && had.paged === paged ? had : newRows(path, paged);
-  const view = await rows.fold.read(path, { sliceMs: PARSE_SLICE_MS });
-  // Only an append may write into the rows a reader may be holding; a build fills a fresh set and swaps it in.
-  if (rows === had && grow(rows, view)) addIds(rows, view);
-  else rows = rebuild(rows, view);
-  rows.stamp = stamp;
-  cache.delete(path);
-  cache.set(path, rows);
-  trim();
-  return rows;
 }
 
 /** Each path's read in progress, and the one that follows it for callers who came during it. */

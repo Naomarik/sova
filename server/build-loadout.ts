@@ -231,10 +231,11 @@ export async function withWorktreePath<Row extends StatechartBuildRow>(row: Row,
 
 /** At server start, once every engine that may hold a build is open (`engines`: each registered project's and
     org's): the remembered worktrees of builds no engine holds any more (their project gone) are forgotten, so
-    build-worktrees.json never only grows. An engine that didn't open leaves the file as it is: its builds are
-    unknown, never gone. */
-export function pruneBuildWorktrees(engines: readonly string[]): string[] {
-  if (engines.some((e) => !isOrgHostOpen(e))) return [];
+    build-worktrees.json never only grows. Nothing is forgotten unless the list of engines is known whole (`whole`:
+    the projects list and the org index each read cleanly, or are absent) and every one of them opened: a build of an
+    engine that is damaged, unlisted or didn't open is unknown, never gone. */
+export function pruneBuildWorktrees(engines: readonly string[], whole: boolean): string[] {
+  if (!whole || engines.some((e) => !isOrgHostOpen(e))) return [];
   const held = new Set<string>();
   for (const engine of openEngineIds()) for (const s of hostOf(engine).sessions("build")) held.add(str(s.data.sessionId));
   return forgetBuildWorktrees((id) => held.has(id));

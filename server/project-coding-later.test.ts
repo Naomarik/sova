@@ -198,17 +198,32 @@ describe("New Session's Project tab: a coding session in the root, adopting the 
     assert.equal(notes(path).length, 1);
   });
 
-  test("at start, a remembered worktree whose build no engine holds is forgotten; with an engine not open, nothing is", () => {
+  test("at start, a remembered worktree whose build no engine holds is forgotten; with an engine not open, or a damaged projects list or org index, nothing is", async () => {
     const { sessionId } = first!;
     const mine = rememberedBuildWorktree(sessionId, "feat/pay");
     assert.ok(mine);
+    const { orgIndexReadsWhole } = await import("./orgs");
+    const { registryReadsWhole } = await import("./projects/registry");
+    const { stateRoot } = await import("./state-root");
+    const whole = () => orgIndexReadsWhole() && registryReadsWhole();
+    assert.equal(whole(), true, "both stores read whole here");
     rememberBuildWorktree("a-build-whose-project-was-removed", "feat/old", join(tmp, "old"));
-    assert.deepEqual(pruneBuildWorktrees([org.id, "an-engine-that-did-not-open"]), [], "an engine's builds unknown: nothing goes");
-    assert.deepEqual(pruneBuildWorktrees([org.id]), ["a-build-whose-project-was-removed"]);
+    assert.deepEqual(pruneBuildWorktrees([org.id, "an-engine-that-did-not-open"], whole()), [], "an engine's builds unknown: nothing goes");
+    assert.deepEqual(pruneBuildWorktrees([org.id], false), [], "a list of engines not known whole: nothing goes");
+    assert.deepEqual(pruneBuildWorktrees([org.id], whole()), ["a-build-whose-project-was-removed"]);
     resetBuildWorktreesForTest();
     assert.equal(rememberedBuildWorktree("a-build-whose-project-was-removed", "feat/old"), undefined, "gone from the file");
     assert.equal(rememberedBuildWorktree(sessionId, "feat/pay"), mine, "a build its engine holds stays");
-    assert.deepEqual(pruneBuildWorktrees([org.id]), [], "nothing more to forget");
+    assert.deepEqual(pruneBuildWorktrees([org.id], whole()), [], "nothing more to forget");
+
+    // A damaged projects list reads as fewer projects than there are (none, or a rebuild): never proof that a build's
+    // project is gone, for as long as this server runs.
+    writeFileSync(join(stateRoot(), "projects.json"), "{ not json");
+    assert.equal(registryReadsWhole(), false, "a damaged projects list");
+    rememberBuildWorktree("a-project-build-the-damage-hides", "feat/hidden", join(tmp, "hidden"));
+    assert.deepEqual(pruneBuildWorktrees([org.id], whole()), [], "nothing is forgotten");
+    resetBuildWorktreesForTest();
+    assert.equal(rememberedBuildWorktree("a-project-build-the-damage-hides", "feat/hidden"), join(tmp, "hidden"));
   });
 
   test("then Merge Branch merges the adopted branch into its target, and Remove Worktree removes the tool's folder", async () => {

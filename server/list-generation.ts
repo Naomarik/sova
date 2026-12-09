@@ -7,10 +7,12 @@
 // those by the file's stat and by the row's change number. Imports nothing of Sova's but the idle read-out's counters, so
 // every store can bump it without an import cycle through sessions-index.ts (idle-readout.ts imports only node built-ins).
 
-import { statSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { callerOf, stackHere } from "./idle-readout";
+import { statStamp } from "./stamp-memo";
+
+export { statStamp };
 
 let generation = 0;
 /** Moves with every bump but sessionFileWritten's and sessionRowChanged's: a build keeps no row past it. */
@@ -160,16 +162,6 @@ export function forgetFollowedRowsForTest(): void {
 }
 
 // ---- store files this process writes -----------------------------------------------------------------------------
-
-/** A file's (mtime, size), "-" when it can't be stat'ed. */
-export function statStamp(file: string): string {
-  try {
-    const st = statSync(file);
-    return `${st.mtimeMs}:${st.size}`;
-  } catch {
-    return "-";
-  }
-}
 
 /** Each row store's stamp as this process last knew it: as its own write left it, or as a listing found it settled. */
 const knownStamps = new Map<string, string>();

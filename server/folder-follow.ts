@@ -1,8 +1,11 @@
-// A folder followed by a file watch that comes back by itself: a watch that errors (the folder deleted, a watch
-// lost) or can't be set (the folder missing) is tried again every REARM_MS, and once it stands again its owner is told
-// as for an event with no name, so what changed while nothing watched is looked at then. Nothing polls while the
-// watch stands. Node built-ins only.
-import { type FSWatcher, mkdirSync, watch } from "node:fs";
+// A folder followed by a file watch that comes back by itself: a watch that errors or can't be set (the folder
+// missing) is tried again every REARM_MS, and once it stands again its owner is told as for an event with no name, so
+// what changed while nothing watched is looked at then. A folder deleted or moved away raises no error (Node and Bun
+// tell only an event naming the folder itself, then nothing more): such an event, or one with no name, checks that
+// the folder is still the one watched, and a watch on a folder gone or replaced is lost the same way. Nothing polls
+// while the watch stands. Node built-ins only.
+import { type FSWatcher, mkdirSync, statSync, watch } from "node:fs";
+import { basename } from "node:path";
 import { noteTimerWork } from "./idle-readout";
 
 /** How soon a lost or missing watch is tried again. */
@@ -19,6 +22,22 @@ export function followFolder(dir: string, onEvent: (name: string | null) => void
   let w: FSWatcher | null = null;
   let retry: ReturnType<typeof setTimeout> | null = null;
   let stopped = false;
+  const self = basename(dir);
+  const inoNow = (): number | null => {
+    try {
+      return statSync(dir).ino;
+    } catch {
+      return null;
+    }
+  };
+  /** The watch can't hear this folder any more: dropped, and set again (at once when a folder is there again). */
+  const lost = (cur: FSWatcher): void => {
+    cur.close();
+    if (w !== cur) return;
+    w = null;
+    if (opts.make || inoNow() !== null) arm(true);
+    else later();
+  };
   const later = (): void => {
     if (stopped || retry) return;
     retry = setTimeout(() => {
@@ -32,7 +51,12 @@ export function followFolder(dir: string, onEvent: (name: string | null) => void
     if (stopped) return;
     try {
       if (opts.make) mkdirSync(dir, { recursive: true });
-      const cur = watch(dir, { persistent: false }, (_e, name) => onEvent(name === null ? null : String(name)));
+      const at = statSync(dir).ino;
+      const cur = watch(dir, { persistent: false }, (_e, name) => {
+        const n = name === null ? null : String(name);
+        if ((n === null || n === self) && w === cur && inoNow() !== at) return lost(cur);
+        onEvent(n);
+      });
       cur.on("error", () => {
         cur.close();
         if (w !== cur) return;

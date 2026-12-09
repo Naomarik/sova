@@ -18,7 +18,7 @@ mkdirSync(join(agentDir, "sessions"), { recursive: true });
 after(() => {});
 
 const { RemoteChatHandle, UNREACHABLE, relinkWait } = await import("./chat-handle-remote");
-const { MAYBE_SENT_TEXT } = await import("../shared/chat-runtime");
+const { MAYBE_SENT_TEXT, UNREACHED_TEXT } = await import("../shared/chat-runtime");
 const { getDraft } = await import("./drafts");
 const { idOf } = await import("./sessions-index");
 const { registerSpecialHost, serveTools } = await import("./chat-handle");
@@ -136,7 +136,7 @@ test("a pane's send across a dropped link gets exactly one outcome, at each poin
         assert.deepEqual(written(next), offeredAgain ? ["s1"] : [], `${label}: the chat is offered it again only when it never answered it`);
         const want = point === "acked" || end === "relink" ? "send_ack" : point === "written" ? "maybe sent" : "refused";
         const one = got[0]!;
-        const kind = one.type === "send_ack" ? "send_ack" : one.maybeSent === true && one.message === MAYBE_SENT_TEXT ? "maybe sent" : one.code === "refused" && one.maybeSent === undefined ? "refused" : JSON.stringify(one);
+        const kind = one.type === "send_ack" ? "send_ack" : one.maybeSent === true && one.message === MAYBE_SENT_TEXT ? "maybe sent" : one.code === "refused" && one.maybeSent === undefined && one.message === UNREACHED_TEXT ? "refused" : JSON.stringify(one);
         assert.equal(kind, want, label);
       }
     }

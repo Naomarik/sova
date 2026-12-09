@@ -6,7 +6,7 @@
 // browser frames pass through unparsed. Its server-hosted tools run here and its asks are answered
 // from this server's own sources.
 import { randomUUID } from "node:crypto";
-import { type ChatCall, type ChatId, type ChatMethod, type ChatMethods, type ChatReply, maybeSentRefusal, noAnswer, type ServerToolCall, unsentRefusal } from "../shared/chat-runtime";
+import { type ChatCall, type ChatId, type ChatMethod, type ChatMethods, type ChatReply, maybeSentRefusal, noAnswer, type ServerToolCall, unreachedRefusal, unsentRefusal } from "../shared/chat-runtime";
 import { ANSWER_MAX_CHARS } from "../shared/held-sends";
 import type { ChatAskMethod, ChatRuntimeMirror, ChatWireFrame, ExitCause, FrameOf } from "../shared/chat-runtime-wire";
 import type { EntryId, HEntry, ToolResult } from "../shared/harness";
@@ -418,11 +418,11 @@ export class RemoteChatHandle extends ChatHandle {
     for (const o of owed) this.refuseOwed(o);
   }
 
-  /** One owed send back to its pane: a written one says it may have arrived. A pane no longer attached (it went while
+  /** One owed send back to its pane: a written one says it may have arrived, an unwritten one that it wasn't sent. A pane no longer attached (it went while
       the link was down) gets it as the chat's saved draft, as a pane that left gets a refusal (server/ws.ts). */
   private refuseOwed(o: OwedSend): void {
     const msg = o.frame.msg;
-    const refusal = o.written ? maybeSentRefusal(msg) : unsentRefusal(msg);
+    const refusal = o.written ? maybeSentRefusal(msg) : unreachedRefusal(msg);
     if (!refusal) return;
     const client = this.clients.get(o.paneId);
     if (client) return client.send(refusal);

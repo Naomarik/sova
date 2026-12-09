@@ -73,6 +73,24 @@ export interface ReadCtx {
   githubApi?: string;
 }
 
+/**
+ * A web page Read got nothing from: the site refused (HTTP 403 or 429) or the page has no readable text (it builds
+ * its text with scripts). A failure, never a document, so it is never kept. `localWhy`: why the local search service,
+ * switched on, didn't read it ("couldn't start (…)", "is switched on but isn't running …"), else null; `byLocal`: the
+ * local service read it and found nothing either. What to tell the user is the tool's to say (server/web/tools.ts).
+ */
+export class UnreadablePageError extends Error {
+  override name = "UnreadablePageError";
+  constructor(
+    message: string,
+    readonly why: "refused" | "empty",
+    readonly localWhy: string | null,
+    readonly byLocal = false,
+  ) {
+    super(message);
+  }
+}
+
 const needs = (what: string, program: string) => new Error(`${what} needs ${program}, which isn't installed on this computer.`);
 
 const doc = (url: string, finalUrl: string, title: string, kind: string, via: string, text: string, notes: string[] = []): ReadOut => ({
@@ -109,13 +127,15 @@ export const routedType = (message: string): "pdf" | "image" | null =>
 /** A web page: the local search service when it is on, else the plain reader. */
 export async function readPage(url: string, ctx: ReadCtx): Promise<ReadOut> {
   const notes: string[] = ctx.localDown ? [`The local search service ${ctx.localDown}, so Sova's plain reader read this page.`] : [];
+  let localWhy = ctx.localDown ?? null;
   if (ctx.local) {
     ctx.step("reading the page through the local search service");
     try {
       const page = await ctx.local.fetchPage(url, ctx.signal);
+      if (!page.markdown.trim()) throw new UnreadablePageError("the page has no readable text, even through the local search service", "empty", null, true);
       return doc(url, page.url || url, page.title ?? "", "page", "local search service", page.markdown, page.truncated ? ["The page was cut at 1,000,000 characters."] : []);
     } catch (err) {
-      if (ctx.signal.aborted) throw err;
+      if (ctx.signal.aborted || err instanceof UnreadablePageError) throw err;
       const message = err instanceof Error ? err.message : String(err);
       const routed = routedType(message);
       if (routed === "pdf") return readPdf(url, url, ctx);
@@ -124,9 +144,10 @@ export async function readPage(url: string, ctx: ReadCtx): Promise<ReadOut> {
       const down = unavailableWhy(message);
       if (down === null) throw err;
       notes.push(`The local search service couldn't start (${down}), so Sova's plain reader read this page.`);
+      localWhy = `couldn't start (${down})`;
     }
   }
-  return plainPage(url, ctx, notes);
+  return plainPage(url, ctx, notes, localWhy);
 }
 
 /** The local service's own "can't run" refusal (switched on, but unable to start or still building), as a short reason; null for any other error (the page's own). Pure. */
@@ -137,10 +158,11 @@ export function unavailableWhy(message: string): string | null {
   return (why || message.trim().replace(/^the local search service\s*/i, "")).slice(0, 160);
 }
 
-async function plainPage(url: string, ctx: ReadCtx, carried: string[]): Promise<ReadOut> {
+async function plainPage(url: string, ctx: ReadCtx, carried: string[], localWhy: string | null): Promise<ReadOut> {
   ctx.step("downloading the page");
   const res = await guardedGet(url, { signal: ctx.signal, maxBytes: PAGE_MAX_BYTES, overflow: "cut", ...ctx.net });
-  if (res.status < 200 || res.status >= 300) throw new Error(`the site answered HTTP ${res.status}${res.status === 403 || res.status === 429 ? " (it refuses automated readers)" : ""}`);
+  if (res.status === 403 || res.status === 429) throw new UnreadablePageError(`the site answered HTTP ${res.status} (it refuses automated readers)`, "refused", localWhy);
+  if (res.status < 200 || res.status >= 300) throw new Error(`the site answered HTTP ${res.status}`);
   const type = res.contentType.split(";")[0]!.trim();
   if (type === "application/pdf" || res.body.subarray(0, 5).toString("latin1") === "%PDF-") {
     if (res.truncated) return readPdf(url, res.url, ctx);
@@ -158,8 +180,20 @@ async function plainPage(url: string, ctx: ReadCtx, carried: string[]): Promise<
   const html = type.includes("html") || (!type && looksLikeHtml(text)) || (type === "text/plain" ? false : looksLikeHtml(text));
   if (!html) return doc(url, res.url, "", "text", "plain reader", text, notes);
   const body = htmlToText(text, res.url);
-  if (body.length < 200 && /<script/i.test(text)) notes.push("The page builds its text with scripts, which the plain reader doesn't run; the local search service (Settings → Search) can often read such pages.");
+  if (/<script/i.test(text) && scriptOnly(body)) throw new UnreadablePageError("the page has no readable text: it builds its text with scripts, which Sova's plain reader doesn't run", "empty", localWhy);
+  if (!body.trim()) throw new UnreadablePageError("the page has no readable text", "empty", localWhy);
+  if (body.trim().length < 200 && /<script/i.test(text)) notes.push("The page may build more of its text with scripts, which Sova's plain reader doesn't run.");
   return doc(url, res.url, titleOf(text), "page", "plain reader", body, notes);
+}
+
+/**
+ * Whether a page with scripts left the plain reader no readable text of its own: next to nothing (under 40
+ * characters), or only a short "enable JavaScript" / "loading" line. A short page with a real sentence is read. Pure.
+ */
+export function scriptOnly(body: string): boolean {
+  const t = body.replace(/\s+/g, " ").trim();
+  if (t.length < 40) return true;
+  return t.length < 200 && /\b(?:enable|turn on|requires?|needs?|allow)\b[^.]{0,40}\bjavascript\b|\bjavascript\b[^.]{0,30}\b(?:is )?(?:required|disabled|off|needed)\b|^loading\b/i.test(t);
 }
 
 /** A PDF: downloaded (every hop guarded) and its text taken out by pdftotext. */

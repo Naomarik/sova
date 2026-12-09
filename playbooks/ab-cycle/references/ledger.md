@@ -128,7 +128,7 @@ Each consultant's closing block as written (`references/record.md`, "An outlook'
 
 `scripts/tokens.mjs <campaign> --round <n> [--arms B,C]` measures each arm's prompt size on its live test copy. It opens a fresh default chat (the arm's mode and minor modes, the first test model) and sends it one short prompt. Then it reads the chat's context view: tool definitions (each as JSON name, description and parameters) and the system prompt by section, counted as characters / 3. It writes one entry per arm: `tools`, `system`, `total`, and beside them instruction files and the skills listing, which are never added. `--no-measure` only re-derives the web-access fields on the entries already there.
 
-The web-access constant is **the slim-tools campaign's knowledge**, kept in `tokens.mjs` (`WEB_ACCESS_CONST`). Test copies don't load the web-access extension, but a real default chat carries its four tools, about 2,700 tokens in a real chat's context view, and that campaign's bar counts them. When an arm's copy declared none of them, `webAccessConst` (2,700) is added and `totalWithWeb` includes it; `total` stays what the copy carried. Another campaign changes or drops the constant there.
+The web-access constant is **the slim-tools campaign's knowledge**, kept in `tokens.mjs` (`WEB_ACCESS_CONST`). Test copies don't load the retired web-access add-on, but a real default chat carried its four tools when that campaign set its bar, about 2,700 tokens in a real chat's context view, and the bar counts them. When an arm's copy declared none of them, `webAccessConst` (2,700) is added and `totalWithWeb` includes it; `total` stays what the copy carried. Another campaign changes or drops the constant there.
 
 ## Blind grading
 

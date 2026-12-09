@@ -10,6 +10,10 @@ pages, and **Read** reads one link, whatever it points at. Every chat and worker
 keeps the **Web** capability has both; turning Web off removes both. They replace the
 `pi-web-access` add-on, which Sova no longer installs.
 
+Other web tools that look like these, such as Omarchy's `web_search` and `web_fetch`, are never
+given to a new chat, whatever its Web setting, so a chat reaches for Search and Read. Your terminal
+pi keeps them.
+
 Neither needs a key or anything installed. Both run in Sova's server, outside the chat's sandbox,
 so a chat's sandbox doesn't limit them, and they can't read or write the chat's files.
 
@@ -42,8 +46,13 @@ one source it relied on. An answer that cites no source says it may be from memo
 Read takes one `http` or `https` link and reads it by what it points at:
 
 - **A web page** is read through the local search service when it's on and running, else by Sova's
-  plain reader, which runs no scripts. A page built by scripts gets a hint that the local service
-  can often read it; a page that refuses automated readers is said to.
+  plain reader, which runs no scripts. A page that refuses automated readers, or that has no
+  readable text (one built by scripts), fails the call. The failure tells the chat what fixes it:
+  with the local service off, that it can read many such pages (Reddit, X and other pages that check
+  for bots, though not pages built entirely by scripts) and that you can switch it on in Settings →
+  Search; with it switched on but not running, why. The chat is told to stop and tell you, not to
+  work around it. A short page with a little text is still read, with a note that scripts may build
+  more of it.
 - **A PDF** has its text taken out page by page, with `pdftotext`.
 - **A YouTube video** gives its captions, through `yt-dlp`. The video is never downloaded.
 - **GitHub**: a repository or folder gives an overview (its description, files and readme), and a
@@ -57,7 +66,8 @@ ones were found.
 
 A long page comes in parts of at most 40,000 characters, each ending with where to go on. Read can
 also be asked to find some text and returns the passages that hold it. A link's text is kept for up
-to 20 minutes, so reading on doesn't fetch it again.
+to 20 minutes, so reading on doesn't fetch it again. A page that couldn't be read is not kept: try
+again once the local service is on and it reads the page afresh.
 
 Read only fetches public addresses. A link to `localhost`, a private or local network address, or
 one that redirects there is refused, and nothing is fetched from it.
@@ -102,6 +112,8 @@ The **Search** tab shows how web search works on this computer:
 ## Chats from before
 
 A chat started before Search and Read keeps the tools it started with: it loses the old add-on's
-tools and isn't given Search and Read later, even after a reload. Only new chats have them. A
+tools and isn't given Search and Read later, even after a reload. Only new chats have them. In the
+same way, a chat that started with a look-alike web tool such as `web_fetch` keeps it, even after a
+reload. A
 worker asked to load `npm:pi-web-access` leaves it out, with a note, and gets Search and Read when
 its chat has them.

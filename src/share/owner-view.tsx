@@ -25,7 +25,6 @@ import {
   ownerTabTitle,
 } from "../lib/owner-words";
 import { isNewSince, visitBaseline, type KeyStore } from "../lib/owner-seen";
-import { pollReads } from "../lib/request-gate";
 import { emptyPaged, hasOlder, mergeNewest, prependOlder, type Paged } from "../lib/paged";
 import { createOlderLoader } from "./load-older";
 import { ShareBrand } from "./brand";
@@ -161,14 +160,12 @@ export function OwnerPage(props: {
     const tick = setInterval(() => setNow(Date.now()), 30_000);
     onCleanup(() => clearInterval(tick));
     if (props.preview) return;
-    const reads = pollReads();
-    const poll = setInterval(() => {
-      if (document.visibilityState === "visible") void reads.run(async () => read());
+        const poll = setInterval(() => {
+      if (document.visibilityState === "visible") void read();
     }, REFRESH_MS);
     const onVisible = () => document.visibilityState === "visible" && void read();
     document.addEventListener("visibilitychange", onVisible);
     onCleanup(() => {
-      reads.stop();
       clearInterval(poll);
       document.removeEventListener("visibilitychange", onVisible);
     });
@@ -199,13 +196,11 @@ export function OwnerPage(props: {
       () => !props.preview && readsHome(props.route) && versionsStarting((current() as OwnerHome | undefined)?.versions),
       (starting) => {
         if (!starting) return;
-        const reads = pollReads();
-        const t = setInterval(() => {
-          if (document.visibilityState === "visible") void reads.run(async () => read());
+                const t = setInterval(() => {
+          if (document.visibilityState === "visible") void read();
         }, STARTING_MS);
         onCleanup(() => {
-          reads.stop();
-          clearInterval(t);
+              clearInterval(t);
         });
       },
     ),
@@ -1205,11 +1200,9 @@ function ConversationView(props: {
       () => (feature() && !canWrite() && c().state === "open" ? id() : null),
       (open) => {
         if (!open) return;
-        const reads = pollReads();
-        const t = setInterval(() => document.visibilityState === "visible" && void reads.run(async () => props.reload()), 3000);
+                const t = setInterval(() => document.visibilityState === "visible" && props.reload(), 3000);
         onCleanup(() => {
-          reads.stop();
-          clearInterval(t);
+              clearInterval(t);
         });
       },
     ),
@@ -1221,16 +1214,14 @@ function ConversationView(props: {
     on(awaiting, (sentAfter) => {
       if (sentAfter === null) return;
       const startedAt = Date.now();
-      const reads = pollReads();
-      const t = setInterval(() => {
+            const t = setInterval(() => {
         const last = items()[items().length - 1];
         const replied = !!last && itemKey(last) !== sentAfter && !(last.kind === "message" && last.by === "you");
         if (replied || c().state !== "open" || Date.now() - startedAt > 180_000) setAwaiting(null);
-        else if (document.visibilityState === "visible") void reads.run(async () => props.reload());
+        else if (document.visibilityState === "visible") props.reload();
       }, 3000);
       onCleanup(() => {
-        reads.stop();
-        clearInterval(t);
+          clearInterval(t);
       });
     }),
   );

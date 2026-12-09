@@ -66,7 +66,7 @@ import { showHiddenFolders } from "./lib/hidden-folders";
 import { cwdLabel } from "./lib/remote-session";
 import { startRecentPreload } from "./lib/recent-preload";
 import { createPoll } from "./lib/poll";
-import { pollReads } from "./lib/request-gate";
+import { backgroundReads, pollReads } from "./lib/request-gate";
 import { reconcileTheme } from "./lib/theme";
 import { rememberedWidth, setSpine, spine, spineWidth } from "./lib/spine";
 import { isOverviewHash, launchHome, leaveOverview } from "./lib/overview-route";
@@ -490,7 +490,8 @@ export function App() {
         setMeshSettled(true);
         const wait = meshRetryDelay(err instanceof ApiError ? err.status : 0, ++meshFailures);
         clearTimeout(meshRetry);
-        if (wait !== null) meshRetry = setTimeout(() => void loadMesh(), wait);
+        // A retry is a background read too: it waits for a slot.
+        if (wait !== null) meshRetry = setTimeout(() => void backgroundReads.run(async () => loadMesh()), wait);
       });
   void loadMesh();
   onCleanup(() => clearTimeout(meshRetry));
@@ -913,7 +914,7 @@ export function App() {
     // Another host answered once: ask again a little later, and only a second answer from it counts.
     if (firstSeen) {
       clearTimeout(confirmTimer);
-      confirmTimer = setTimeout(() => void checkHello(), HOST_CONFIRM_MS + 100);
+      confirmTimer = setTimeout(() => void backgroundReads.run(async () => checkHello()), HOST_CONFIRM_MS + 100);
     }
     const change = step.change;
     if (!change) return;

@@ -46,7 +46,6 @@ import type { SessionShare } from "../../shared/session-share";
 import { hostOf } from "../lib/mesh";
 import { openedLine, SHARES_HREF, shareLine } from "../lib/session-shares";
 import { shareHref } from "../lib/share-slice";
-import { pollEvery } from "../lib/request-gate";
 
 /** Long machine facts wrap instead of widening the sheet. */
 const wrapMono = { margin: 0, "overflow-wrap": "anywhere" } as const;
@@ -450,7 +449,8 @@ function RepositorySection(props: { path: string; cwd?: string; now: number; cha
     const g = git();
     return !g || Date.now() - g.checkedAt >= GIT_REFRESH_MS;
   };
-  const pollGit = pollEvery(() => visible() && !loading() && stale() && load(false, true), GIT_REFRESH_MS);
+  // The read itself is gated by load(false, true) (a background request); no wrapper here, or it would take a second slot.
+  const tick = setInterval(() => visible() && !loading() && stale() && void load(false, true), GIT_REFRESH_MS);
   const onVisible = () => {
     if (!visible()) return;
     if (owed) {
@@ -462,7 +462,7 @@ function RepositorySection(props: { path: string; cwd?: string; now: number; cha
   onCleanup(() => {
     run++; // an answer that lands after the surface closed writes to nothing
     clearTimeout(settle);
-    pollGit();
+    clearInterval(tick);
     document.removeEventListener("visibilitychange", onVisible);
   });
 

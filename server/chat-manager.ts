@@ -4807,6 +4807,7 @@ const LISTENER_NAME: Record<ChatLifecycleEvent["type"], string> = {
   topicEntered: "topic-entered",
   topicGone: "topic-gone",
   compacted: "compacted",
+  wakes: "wakes",
 };
 /** Listeners run inside the event, each on its own: one that throws is logged and the rest still run. */
 export function onChatEvent(fn: (event: ChatLifecycleEvent) => void): () => void {

@@ -41,6 +41,7 @@ import {
   heldChat,
   notifyLinksChanged,
   onChatEvent,
+  emitChatEvent,
   setChatHosts,
   setCodeReload,
   setLinkOrigin,
@@ -73,6 +74,7 @@ import type { ControlFrame, HelloFrame, Link } from "./link";
 import { type CallCtx, failureReply, runMethod } from "./methods";
 import { mirrorOf } from "./mirror";
 import { snapshot as llmSnapshot } from "../../pi-config/extensions/llm-inflight/tracker.ts";
+import { WAKES_WRITTEN_KEY } from "../../pi-config/extensions/subagents/wake-store.ts";
 import { DesignLive } from "./design-live";
 import { WorkerFeed } from "./worker-feed";
 import { LinkWorkerHost, DESIGN_PROTO, WORKER_PROTO } from "./worker-port";
@@ -241,6 +243,9 @@ export class ChatRuntimeHost {
     this.reloadQuietSince = this.quietSince;
     this.recorder = new InflightRecorder(() => o.sessionId);
     onChatEvent((e) => this.onEvent(e));
+    // Every wake record this chat writes or removes (its nudges, its team's, its owed end cards; wake-store.ts) is told
+    // to the server at once, as a chat event: its keeper follows the folder from then on.
+    (globalThis as Record<symbol, unknown>)[Symbol.for(WAKES_WRITTEN_KEY)] = (_dir: string, path: string) => emitChatEvent(path, "wakes");
     setWorkerHostSource((parent) => this.workers.bind(parent));
     this.ticker = setInterval(() => this.tick(), o.tickMs ?? 1_000);
     this.ticker.unref?.();

@@ -6,7 +6,7 @@ import { projectOf } from "./project-overseer-store";
 import { peerPort } from "./mesh/peers";
 import { portOwner, type PortOwner } from "./port-owner";
 import { dropSiblingLinks, keepPreview, keptPreview, type KeptPreview } from "./preview-kept";
-import { checkDays, checkPort, findPreviewByHash, listPreviews, mintPreview, onPreviewEnded, PreviewRefused, revokePreview, type PreviewRecord } from "./preview-links";
+import { checkDays, checkPort, findPreviewByHash, listPreviews, mintPreview, onPreviewEnded, onPreviewStore, PreviewRefused, previewState, revokePreview, type PreviewRecord } from "./preview-links";
 import { startStaticServe, staticServes, stopStaticServe } from "./preview-serve";
 import { sensitivePortRefusal } from "./project-services/sensitive";
 import { readPublicLinks } from "./public-links";
@@ -14,7 +14,7 @@ import { readSessionTitles } from "./session-titles";
 import { awaitShareLinks } from "./share/links-events";
 import { LINK_WARNINGS } from "../shared/public-links";
 import { assertSharingOn } from "./share/sharing-off";
-import { previewHome, previewLinkOf, previewTunnelView, stopEndedPreviewTunnels, type PreviewHome } from "./share/preview-link";
+import { previewHome, previewLinkOf, previewTunnelsRunning, previewTunnelView, stopEndedPreviewTunnels, type PreviewHome } from "./share/preview-link";
 import { dialLoopback, previewDialable, previewRootId } from "./share/preview-proxy";
 import { ingressInfo, linkWarning, shareListenerState } from "./share/share-state";
 
@@ -298,14 +298,50 @@ export async function sweepStaticPreviews(now = Date.now()): Promise<void> {
   await stopEndedPreviewTunnels(now).catch(() => []);
 }
 
+/** How often the sweep runs while it has something to look at. */
+export const PREVIEW_SWEEP_MS = 60_000;
 let started = false;
-/** Rebind at startup, sweep each minute, and stop a folder's serve the moment its preview ends. */
+let sweep: NodeJS.Timeout | null = null;
+
+/** Whether the next sweep could find something: an active preview (it may expire), a preview's folder serve or a
+    preview tunnel (either may outlive its preview). */
+function sweepWanted(now = Date.now()): boolean {
+  return listPreviews({}, now).some((v) => v.state === "active") || staticServes().some((s) => s.id.startsWith("pv_")) || previewTunnelsRunning();
+}
+
+function armSweep(): void {
+  if (sweep || !started) return;
+  sweep = setInterval(() => void previewSweepPass(), PREVIEW_SWEEP_MS);
+  sweep.unref();
+}
+
+/** One minute's pass: sweep, then stop sweeping when nothing is left to look at. */
+export async function previewSweepPass(now = Date.now()): Promise<void> {
+  await sweepStaticPreviews(now).catch(() => {});
+  if (sweep && !sweepWanted(now)) {
+    clearInterval(sweep);
+    sweep = null;
+  }
+}
+
+/** Whether the minute's sweep stands (tests). */
+export const previewSweepArmed = (): boolean => sweep !== null;
+
+/**
+ * Rebind at startup, sweep each minute while there is something to sweep, and stop a folder's serve the moment its
+ * preview ends. The sweep stands from startup to its first pass, and again from any write or fresh read of the store
+ * that holds an active preview, until a pass finds no active preview, preview serve or preview tunnel left: an
+ * expired preview still closes within a minute, and with none nothing is read.
+ */
 export function startStaticPreviews(): void {
   if (started) return;
   started = true;
   void rebindStaticPreviews().catch(() => {});
-  const t = setInterval(() => void sweepStaticPreviews().catch(() => {}), 60_000);
-  t.unref();
+  armSweep();
+  onPreviewStore((links) => {
+    const now = Date.now();
+    if (links.some((r) => previewState(r, now) === "active")) armSweep();
+  });
   onPreviewEnded((hash) => {
     const r = findPreviewByHash(hash);
     if (r) void stopStaticServe(r.id).catch(() => false);

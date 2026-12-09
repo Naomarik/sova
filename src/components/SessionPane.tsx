@@ -1,11 +1,12 @@
 import { createEffect, createMemo, createSignal, For, Match, on, onCleanup, onMount, Show, Switch, untrack } from "solid-js";
 import type { ExplanationInfo, SessionInsight, SessionSummary, TranscriptItem, WorkerInfo } from "../../shared/protocol";
-import { fetchTranscriptLight } from "../lib/api";
+import { fetchTranscriptLight, type LightAnswer } from "../lib/api";
 import { explainCaption, explainHref, explainInterrupted, explainState, newestFirst } from "../lib/explain";
 import { sessionIdOfPath } from "../lib/links";
 import { absoluteTime, headChipSpend, headChipWords } from "../lib/spend";
 import { activeTab, setActiveTab, toast } from "../lib/ui-state";
 import { capTitle, workerLabel, workerTeam } from "../lib/workers";
+import { latestOnly } from "../lib/latest-only";
 import type { RewindControl } from "../lib/inputs";
 import { paneShares } from "../lib/pane-shares";
 import { openingTab, TABS, type TabId } from "../lib/pane-tabs";
@@ -80,21 +81,18 @@ export function SessionPane(props: {
   // the same rows, and a fetch per tab meant a refetch on every tab switch. Light rows (no reply
   // text, tool output or image bytes): the pane reads every row but draws none of that, and a jump
   // from the Timeline mustn't wait behind the whole transcript downloading. It reloads when the
-  // session's file moved (App's debounced insight reload) and after a rewind, whoever started it.
+  // session's file moved (App's debounced insight reload) and after a rewind, whoever started it;
+  // one read is in flight at a time (a change during it asks for one more), and closing the pane
+  // aborts the one still on its way.
   const [items, setItems] = createSignal<TranscriptItem[] | null>(null);
-  let run = 0;
-  const loadItems = async () => {
-    const mine = ++run;
-    try {
-      const next = await fetchTranscriptLight(props.path);
-      if (mine === run) setItems(next);
-    } catch {
-      // The rows on screen stay; the next change to the file retries.
-    }
-  };
-  createEffect(on(() => props.insight.changed, () => void loadItems()));
-  createEffect(on(() => props.rewound?.changed, (changed) => changed && props.rewound?.path === props.path && void loadItems(), { defer: true }));
-  onCleanup(() => run++);
+  const itemReads = latestOnly<LightAnswer>({
+    load: (signal) => fetchTranscriptLight(props.path, undefined, signal),
+    apply: (answer) => setItems(answer.items),
+  });
+  const loadItems = () => itemReads.trigger();
+  createEffect(on(() => props.insight.changed, () => loadItems()));
+  createEffect(on(() => props.rewound?.changed, (changed) => changed && props.rewound?.path === props.path && loadItems(), { defer: true }));
+  onCleanup(() => itemReads.abort());
 
   const sharing = paneShares(() => props.summary);
 

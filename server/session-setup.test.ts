@@ -309,7 +309,7 @@ test("a card in one worktree never takes another worktree's scan; the folder's f
   assert.deepEqual(scanRows(b), [join(two, "two", "AGENTS.md")], "the second card's own scan, not the first worktree's");
   assert.equal(A.scanIo.scans - before, 3, "each card's own scan, and the folder's full scan started behind the first");
   const f = A.folderForCwd(main);
-  for (let i = 0; i < 500 && !A.keptScanOf(f); i++) await new Promise((go) => setTimeout(go, 10));
+  await A.folderScansIdle(); // the folder's full scan, started behind the first card
   const kept = A.keptScanOf(f);
   assert.ok(kept, "the folder's full scan finished in the background");
   assert.equal(kept.complete, true);

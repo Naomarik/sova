@@ -732,6 +732,28 @@ describe("a folder's lists", () => {
     await Promise.all([a, b]);
   });
 
+  test("a card's read whose scan holds a key the kept scan lacks starts the folder's full scan behind it", async () => {
+    const w = world("kept-stale");
+    const wt = join(w.above, "kept-stale-wt");
+    const other = join(w.above, "kept-stale-other");
+    put(join(wt, "wt", "AGENTS.md"), "# wt\n");
+    const dirs = [w.repo, wt, other];
+    const deps = { checkouts: async () => ({ dirs, complete: true }) };
+    const f = A.folderForCwd(w.repo);
+    const keptFirst = await A.folderQuickScan(f, deps); // the folder's kept scan, before the item below
+    assert.ok(keptFirst.items.some((i) => i.key === "wt/AGENTS.md"));
+    put(join(wt, "new", "AGENTS.md"), "# added since\n");
+    const card = await A.folderQuickScan(f, { ...deps, fresh: true, scope: [w.repo, wt] }); // a card's read now
+    assert.ok(card.items.some((i) => i.key === "new/AGENTS.md"));
+    const before = A.scanIo.scans;
+    A.ensureFolderScan(f, deps, card);
+    assert.equal(A.scanIo.scans - before, 1, "a full read starts behind the card's new key, not behind a save");
+    await A.folderScansIdle();
+    const kept = A.keptScanOf(f);
+    assert.ok(kept && kept !== keptFirst);
+    assert.ok(kept.items.some((i) => i.key === "new/AGENTS.md"), "and it holds the item, so a save on it is answered from it");
+  });
+
   test("a card's read with no kept scan leaves the folder's full scan running, and a save joins that one", async () => {
     const w = world("warm");
     const wt = join(w.above, "warm-wt");

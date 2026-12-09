@@ -145,7 +145,7 @@ async function approvalsOfFolder(cwd: string, fresh: boolean, now: () => number)
         // Keyed per checkout, so a card in each worktree makes its own entry: drop the ones too old to answer with.
         for (const [k, v] of scanCache) if (now() - v.at >= SETUP_TTL_MS) scanCache.delete(k);
         scanCache.set(key, { at: now(), scan });
-        m.ensureFolderScan(lookup.folder);
+        m.ensureFolderScan(lookup.folder, {}, scan);
       }
     }
     // The scan is the folder's; a chat whose own folder isn't looked below (the home folder, a project's or not:

@@ -252,11 +252,19 @@ export async function folderQuickScan(where: string | FolderRef, deps: ScanDeps 
   return run;
 }
 
-/** Start the folder's full scan when it has no kept one yet, without waiting for it: a new chat's card read
-    (server/session-setup.ts) leaves the project-wide list being read in the background, and a save that comes
-    meanwhile joins that read instead of starting one behind the user's click. */
-export function ensureFolderScan(folder: FolderRef, deps: ScanDeps = {}): void {
-  if (keptScanOf(folder)) return;
+/** `kept` holds every item of `card`, by kind and key. */
+const holdsEvery = (kept: FolderScan, card: FolderScan): boolean => {
+  const have = new Set(kept.items.map((i) => `${i.kind}\0${i.key}`));
+  return card.items.every((i) => have.has(`${i.kind}\0${i.key}`));
+};
+
+/** Start the folder's full scan when it has no kept one yet, or when the card's own scan (`card`) holds a key the
+    kept one lacks — an item added in that worktree since: a save on that key would otherwise run the whole scan behind
+    the user's click. It never waits: the project-wide list is read in the background, a few checkouts per turn, and a
+    save that comes meanwhile joins that read instead of starting another. */
+export function ensureFolderScan(folder: FolderRef, deps: ScanDeps = {}, card?: FolderScan): void {
+  const kept = keptScanOf(folder);
+  if (kept && (!card || holdsEvery(kept, card))) return;
   const full = { ...deps, fresh: false as const, scope: undefined };
   if (scansRunning.has(scanKey(folder, full))) return;
   void folderQuickScan(folder, full).catch(() => {});
@@ -265,6 +273,11 @@ export function ensureFolderScan(folder: FolderRef, deps: ScanDeps = {}): void {
 /** The folder's kept scan, when it has one now; never starts a read (unlike keptScanFor). */
 export function keptScanOf(folder: FolderRef): FolderScan | undefined {
   return keptScans.get(folder.key);
+}
+
+/** Once every scan running now has ended (tests): the event, never a poll. */
+export async function folderScansIdle(): Promise<void> {
+  while (scansRunning.size) await Promise.allSettled([...scansRunning.values()]);
 }
 
 async function scanFolder(folder: FolderRef, deps: ScanDeps): Promise<FolderScan> {

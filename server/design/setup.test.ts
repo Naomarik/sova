@@ -122,6 +122,18 @@ test("the estimate before Start counts what each design reads of the run's skill
   assert.equal(estimateUsd(setup, Date.now(), 0), plain);
 });
 
+test("the estimate counts the pictures each design that reads pictures gets, and none for one that reads none", async () => {
+  const { designPictureTokens } = await import("../../shared/design");
+  const row = (vision: boolean) => ({ ref: "anthropic/claude-sonnet-4-5", name: "s", design: true, coordinator: true, vision, route: "tool" as const });
+  const setup = (vision: boolean) => ({ brief: "b", models: [row(vision)], directions: [{ name: "Minimalist", on: true }, { name: "Heritage", on: true }] });
+  const plain = estimateUsd(setup(true))!;
+  // Five pictures cost what as many tokens of input would: the same rule, priced at the model's input rate.
+  assert.equal(estimateUsd(setup(true), Date.now(), 0, 5), estimateUsd(setup(true), Date.now(), designPictureTokens(5)));
+  assert.ok(estimateUsd(setup(true), Date.now(), 0, 5)! > plain);
+  assert.equal(estimateUsd(setup(false), Date.now(), 0, 5), estimateUsd(setup(false)), "a model that reads no pictures is sent none");
+  assert.ok(designPictureTokens(1) >= 2_000 && designPictureTokens(1) <= 2_800, "about 1,050 to 1,400 tokens, read twice");
+});
+
 // ---- effort ------------------------------------------------------------------------------------
 
 const LEVELS = ["off", "minimal", "low", "medium", "high", "xhigh"];

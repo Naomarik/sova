@@ -597,7 +597,11 @@ The catalogue's second tool-backed entry is the Lookbook: `vis_guide {kind:"look
 tool itself, only while vis is on. `design-guide.ts` (node builtins
 only) reads `vis/lookbook-directions.md` for the 20 styles (one `- Name: definition` line each, or the
 module refuses to load) and `design/` for a design session's system prompt (`session/`) and the
-coordinator's (`coordinator.md`). Nothing autoloads for these sessions (no skills, no context files). A run's design skills are only those the user
+coordinator's (`coordinator.md`). A session's task part is `session/task-screenshot.md` only when a Rebuild
+screenshot or a found screen is among its pictures, `task-description.md` when that screen reaches a model that reads
+no pictures as words, `task-pictures.md` when it gets pictures none of which is a screen to rebuild (page images,
+a screenshot for its feel), else `task-create.md`; `brief.md`'s PICTURES part says how the message numbers and names
+them. Nothing autoloads for these sessions (no skills, no context files). A run's design skills are only those the user
 names with `lookbook`'s `skills`, listed in each run's messages by Sova: the Creative Director reads them with pi's `read`,
 its one built-in, and a design session only through the served `design_skill` reader, at any point while it writes
 (SKILL.md first, then the files for the part it has reached). A session's prompt (`session/delivery-tool.md`) leaves

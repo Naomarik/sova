@@ -3,6 +3,7 @@
 // server). The Creative Director's own tool rows that made an item fold into it, so nothing shows
 // twice. Pure: no DOM, no Solid.
 import type { DesignHistoryItem } from "../../shared/design";
+import { isDesignAssetName } from "../../shared/design-assets";
 import type { LookbookHistoryRow } from "../../shared/lookbook-words";
 import type { TranscriptItem } from "../../shared/protocol";
 
@@ -90,6 +91,22 @@ function sender(i: DesignHistoryItem): string {
   return "from the Creative Director";
 }
 
+/** The pictures an item sent, after its title: " · 2 pictures", or "" when it sent none. */
+const withPictures = (i: DesignHistoryItem): string => {
+  const n = i.pictures?.length ?? 0;
+  return n ? ` · ${n} picture${n === 1 ? "" : "s"}` : "";
+};
+
+/** The lines naming what an item sent with it: its pictures, and those the size limit sent as descriptions instead. */
+export function picturesSentLines(i: DesignHistoryItem): string[] {
+  const out: string[] = [];
+  // An image is named as the chat's images are (a3); a found screen's picture by its shot (s3), said as one.
+  const named = (names: readonly string[]) => list(names.map((n) => (isDesignAssetName(n) ? n : `found screen ${n}`)));
+  if (i.pictures?.length) out.push(`Pictures sent: ${named(i.pictures)}.`);
+  if (i.picturesInWords?.length) out.push(`As descriptions, over the size limit: ${named(i.picturesInWords)}.`);
+  return out;
+}
+
 /** An item's folded line: its title, and a short preview after it. */
 export function historyLine(i: DesignHistoryItem): { title: string; preview: string } {
   const first = (t?: string) => (t ?? "").split("\n").find((l) => l.trim())?.trim() ?? "";
@@ -98,12 +115,12 @@ export function historyLine(i: DesignHistoryItem): { title: string; preview: str
       return { title: `Full Prompt · revision ${i.rev ?? "?"} · ${i.by === "user" ? "yours" : `by ${byWho(i.by)}`}`, preview: first(i.text) };
     case "start": {
       const labels = (i.designs ?? []).map((d) => d.label);
-      return { title: `Started ${list(labels)}`, preview: `Full Prompt revision ${i.rev ?? "?"}, each with its own style${(i.designs ?? []).some((d) => d.layout) ? " and layout" : ""}` };
+      return { title: `Started ${list(labels)}${withPictures(i)}`, preview: `Full Prompt revision ${i.rev ?? "?"}, each with its own style${(i.designs ?? []).some((d) => d.layout) ? " and layout" : ""}` };
     }
     case "message":
-      return { title: `To ${i.label} · ${sender(i)}`, preview: i.via === "fix" || i.by === "server" ? "Its page didn't land; asked to fix it" : first(i.text) };
+      return { title: `To ${i.label} · ${sender(i)}${withPictures(i)}`, preview: i.via === "fix" || i.by === "server" ? "Its page didn't land; asked to fix it" : first(i.text) };
     case "new":
-      return { title: `${i.label} made from ${i.parents?.length ? list(i.parents) : "the brief"}`, preview: first(i.text) };
+      return { title: `${i.label} made from ${i.parents?.length ? list(i.parents) : "the brief"}${withPictures(i)}`, preview: first(i.text) };
     case "again":
       return { title: `${i.label} started again · by ${byWho(i.by)}`, preview: "" };
     case "stop":

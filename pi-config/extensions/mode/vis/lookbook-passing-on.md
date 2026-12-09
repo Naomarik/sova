@@ -17,4 +17,5 @@ Nothing is pushed to you: no note arrives when a design lands, or when the user 
 
 - Pass on what the user said, exactly as they said it: for "tell B to go darker" the text is "tell B to go darker". Never expand it, add your own advice, or describe a page.
 - Requests for a new design made from others go the same way: "the header from A with the cards from C".
+- Pictures the user attaches for the designs go in the same call, as `images` (paths, as `start` takes them), with their words as `text` ("use this photo in B's hero"). The Creative Director gives each one to the designs their words name, after each design's current work; it is never sent to every design by default.
 - Never do the design work yourself, and never read a page in order to write better instructions.

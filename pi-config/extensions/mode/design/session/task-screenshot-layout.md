@@ -9,7 +9,7 @@ RECONSTRUCTION RULES:
 4. MAKE IT INTERACTIVE - Forms should have proper inputs, buttons should have hover/active states, navigation should look clickable
 
 PRIMARY REFERENCE:
-The screenshots in the message are the page you are rebuilding.
+The pictures the message marks as the screen to rebuild are the page you are rebuilding. Any other picture is there for its own role (its feel, or an image for the page), as PICTURES says.
 - Preserve its purpose, content and page type; the redesign must still read as the same page, with the same things on it
 - Keep its purpose and content; arrange it as your LAYOUT says
 - Apply the creative direction to its visuals; do not turn it into a different kind of page

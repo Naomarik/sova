@@ -262,9 +262,38 @@ test("Delegate routing: the subagent policy is re-read per turn; a denied primar
   await p.mode("delegate");
   const policy = (models: string[], providers: string[]) => writeSetting("model-policy.json", { version: 1, disabledProviders: [], disabledModels: [], subagentDisabledProviders: providers, subagentDisabledModels: models });
   policy(["claude-code/claude-fable-5-2"], []);
-  assert.match((await p.turn()) ?? "", /- Planning & specs .* → backend "claude-code", model "claude-opus-5-5", effort "high"\. This is the configured FALLBACK: .* is disabled as a subagent model by user settings\./);
+  // The agent reads the rule, never the turned-off model's name (the user's notice keeps it).
+  assert.match((await p.turn()) ?? "", /- Planning & specs .* → backend "claude-code", model "claude-opus-5-5", effort "high"\. This is the configured FALLBACK: the primary is turned off in the user's model settings\./);
   policy([], ["claude-code"]);
-  assert.match((await p.turn()) ?? "", /- Complex implementation .* → NO AVAILABLE WORKER \(Backend claude-code is disabled for subagents by user settings\..*; no fallback is set\)/);
+  assert.match((await p.turn()) ?? "", /- Complex implementation .* → NO AVAILABLE WORKER \(the primary is turned off in the user's model settings; no fallback is set\)/);
+});
+
+// Review blocker b1: the one policy outcome read three ways, through the real port and the real policy file. With the
+// Planning fallback turned off in Settings → Models, the Delegate instructions carry neither its id nor the refusal's
+// look-it-up-again text, Sova's own routing notice to the user names it, and a spawn on it is refused with the rule.
+test("b1: Planning fallback turned off — the instructions never name it, the user's notice does, the spawn refusal carries the re-lookup rule", async () => {
+  const { policyOutcome, readPolicy, RELOOKUP_RULE, spawnRefusal } = await import("../../pi-config/extensions/subagents/policy.ts");
+  const OFF = "claude-sonnet-5-5";
+  writeSetting("mode-delegate.json", { ...ROUTING, profiles: { ...ROUTING.profiles, planning: { ...ROUTING.profiles.planning, fallback: { backend: "claude-code", model: OFF, effort: "high" } } } });
+  writeSetting("model-policy.json", { version: 1, disabledProviders: [], disabledModels: [`claude-code/${OFF}`], subagentDisabledProviders: [], subagentDisabledModels: [] });
+  const p = fakePi([], { claudeModels: claude([{ id: "claude-fable-5-2", efforts: EFFORTS }, { id: "claude-opus-5-5", efforts: EFFORTS }, { id: OFF, efforts: EFFORTS }]) });
+  await p.start();
+  await p.mode("delegate");
+  await p.probed();
+  await flush();
+  const prompt = (await p.turn()) ?? "";
+  const planning = prompt.split("\n").find((line) => line.startsWith("- Planning & specs")) ?? "";
+  assert.match(planning, /→ backend "claude-code", model "claude-fable-5-2", effort "medium"; no fallback\.$/, "a turned-off fallback reads as none");
+  assert.ok(!prompt.includes(OFF), "the instructions never name the turned-off fallback");
+  assert.ok(!prompt.includes(RELOOKUP_RULE) && !/search agent_ops models again with the name the user gave|Choose another model|by user settings/.test(prompt), "nor carry the refusal's text");
+  // Sova's notice to the user names it, with the settings' reason.
+  const notice = p.notes.find((n) => n.text.startsWith("Delegate routing:"))?.text ?? "";
+  assert.match(notice, new RegExp(`Planning & specs: its fallback claude-code · ${OFF} · high can't be used \\(${OFF} is disabled everywhere by user settings\\.`), JSON.stringify(p.notes));
+  // The spawn refusal (what spawnBatch throws for that model) names it and carries the rule.
+  const outcome = policyOutcome(readPolicy(join(agentDir, "model-policy.json")), "claude-code", OFF);
+  assert.ok(outcome, "the policy refuses it");
+  const refusal = spawnRefusal(outcome!);
+  assert.ok(refusal.includes(OFF) && refusal.includes(RELOOKUP_RULE), refusal);
 });
 
 test("Delegate routing: a turn during the entry probe joins it, and the entry's fallback notice is still delivered", async () => {

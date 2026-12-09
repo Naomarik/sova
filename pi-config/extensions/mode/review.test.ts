@@ -113,6 +113,22 @@ test("the fallback is named and disclosed when the primary can't run", () => {
 	assert.equal(last.details.doc?.review?.plan?.model, "claude-code · claude-opus-5-5 · high");
 });
 
+test("a reviewer the user's settings turned off: the card keeps its name, the agent never reads it", () => {
+	const OFF = "openai-codex/gpt-6.1-sol";
+	const userReason = `${OFF} is disabled everywhere by user settings. Choose another model; agent_models lists the allowed ones.`;
+	// Primary turned off, on the fallback.
+	const { last } = run([CREATE, START_PLAN], env({ use: OPUS, via: "fallback", retry: null, reason: userReason, agentReason: "the primary is turned off in the user's model settings" }));
+	assert.match(last.text, /configured FALLBACK — the primary is turned off in the user's model settings; say so once/);
+	assert.ok(!last.text.includes(OFF), "the start text never names the turned-off primary");
+	// Both out: the card's status names it, the agent's text doesn't.
+	const { docs } = run([CREATE]);
+	const none = applyAlignCall(docs, START_PLAN, env({ use: null, via: "none", retry: null, reason: `${userReason}; no fallback is set`, agentReason: "the primary is turned off in the user's model settings; no fallback is set" }));
+	assert.ok(none.details.doc!.review!.plan!.reason.includes(OFF), "the card names it");
+	assert.match(none.text, /INCOMPLETE: no reviewer can run \(the primary is turned off in the user's model settings; no fallback is set\)/);
+	const told = none.text.split("\n").find((line) => line.startsWith("The plan review is INCOMPLETE"))!;
+	assert.ok(!told.includes(OFF), `the agent's instruction never names it: ${told}`);
+});
+
 test("implementing is refused while the plan review runs; the phases follow the lifecycle", () => {
 	const { docs } = run([CREATE, START_PLAN]);
 	assert.throws(() => applyAlignCall(docs, ACCEPT_IMPL, env()), /plan review is running: record its verdict/);

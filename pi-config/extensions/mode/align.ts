@@ -633,8 +633,10 @@ export interface AlignReviewerSlot {
 	via: "primary" | "fallback" | "none";
 	/** While on the primary: the fallback that may be tried once if the spawn fails, else null. */
 	retry: AlignWorker | null;
-	/** Why it is off its primary (fallback or none). */
+	/** Why it is off its primary (fallback or none), as the user reads it: the card's status. */
 	reason?: string;
+	/** The same, as the agent reads it (routing.ts agentSlotReason): a model the user's settings turned off is never named. */
+	agentReason?: string;
 }
 
 export interface AlignReviewEnv {
@@ -1096,7 +1098,7 @@ function applyReview(d: AlignDocument, o: Record<string, unknown>, where: string
 			need(slot !== null, `${where}: this chat's subagent profile names no reviewer (Reviewer: None); record {op: "review", phase: "${phase}", state: "skipped", reason: "no reviewer configured"} instead`);
 			if (slot!.use === null) {
 				record({ state: "incomplete", reason: `no reviewer can run: ${slot!.reason ?? "primary and fallback unavailable"}`, at: env.now });
-				extra.push(`The ${phase} review is INCOMPLETE: no reviewer can run (${slot!.reason ?? "primary and fallback unavailable"}). Do not ask the user for a model; continue the work and say in your report that the ${phase} review could not run.`);
+				extra.push(`The ${phase} review is INCOMPLETE: no reviewer can run (${slot!.agentReason ?? slot!.reason ?? "primary and fallback unavailable"}). Do not ask the user for a model; continue the work and say in your report that the ${phase} review could not run.`);
 				return;
 			}
 			record({ state: "running", reason, model: workerLine(slot!.use!), at: env.now });

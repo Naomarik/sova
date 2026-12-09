@@ -127,23 +127,10 @@ export interface SetupApprovals {
 const approvalsMod = async () => import("./approvals");
 const scanCache = new Map<string, { at: number; scan: FolderScan }>();
 
-/** The approval read a card is waiting for, by folder: a second card open at once in the same folder joins it, so the
-    folder is scanned once. A fresh ask is never shared: it wants the decisions and the scan as they are now. */
-const approvalReads = new Map<string, Promise<SetupApprovals | null>>();
-function sharedApprovalRead(folder: string, fresh: boolean, run: () => Promise<SetupApprovals | null>): Promise<SetupApprovals | null> {
-  if (fresh) return run();
-  const running = approvalReads.get(folder);
-  if (running) return running;
-  const p = run().finally(() => {
-    if (approvalReads.get(folder) === p) approvalReads.delete(folder);
-  });
-  approvalReads.set(folder, p);
-  return p;
-}
-
 /** The folder's list for a chat in `cwd`, with its scan (null when it can't be read). The card's scan reads only the
     chat's own checkout and the folder's main one (setupScanCheckouts), and is kept per checkout: two cards in one
-    worktree share it, while a card in another worktree never takes this one's rows. */
+    worktree share it, while a card in another worktree never takes this one's rows. When the folder has no full scan
+    yet it is left being read in the background (ensureFolderScan), so a save joins that read, not a click. */
 async function approvalsOfFolder(cwd: string, fresh: boolean, now: () => number): Promise<SetupApprovals | null> {
   try {
     const m = await approvalsMod();
@@ -158,6 +145,7 @@ async function approvalsOfFolder(cwd: string, fresh: boolean, now: () => number)
         // Keyed per checkout, so a card in each worktree makes its own entry: drop the ones too old to answer with.
         for (const [k, v] of scanCache) if (now() - v.at >= SETUP_TTL_MS) scanCache.delete(k);
         scanCache.set(key, { at: now(), scan });
+        m.ensureFolderScan(lookup.folder);
       }
     }
     // The scan is the folder's; a chat whose own folder isn't looked below (the home folder, a project's or not:
@@ -423,9 +411,9 @@ export async function getSessionSetup(sessionPath: string, opts: { fresh?: boole
   }
   const mcp = await (deps.mcp ?? mcpSetup)({ path: sessionPath, cwd: folder.cwd, off: sw.off }).catch(() => undefined);
   await loadApprovalsSync().catch(() => null);
-  const approvals = await sharedApprovalRead(folder.cwd, !!opts.fresh, () =>
-    Promise.resolve().then(() => (deps.approvals ?? ((cwd, fresh) => approvalsOfFolder(cwd, fresh, now)))(folder.cwd, !!opts.fresh)),
-  ).catch(() => null);
+  const approvals = await Promise.resolve()
+    .then(() => (deps.approvals ?? ((cwd, fresh) => approvalsOfFolder(cwd, fresh, now)))(folder.cwd, !!opts.fresh))
+    .catch(() => null);
   const pristine = await Promise.resolve((deps.pristine ?? isPristineSession)(sessionPath)).catch(() => false);
   return { ...withApprovals(withSwitches(folder, sw), approvals, sw, pristine), ...(mcp ? { mcp } : {}) };
 }

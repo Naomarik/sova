@@ -211,8 +211,14 @@ const homeShort = (dir: string) => {
   return dir === home ? "~" : (dir + sep).startsWith(home + sep) ? `~/${posix(relative(home, dir))}` : dir;
 };
 
-/** The scans running now, by folder, whether they read now, and the checkouts they may read. */
+/** The scans running now, by folder and the checkouts they may read; a fresh scan never joins one. */
 const scansRunning = new Map<string, Promise<FolderScan>>();
+
+/** How many scans ran, for tests. */
+export const scanIo = { scans: 0 };
+
+/** What a scan is shared by: its folder and the checkouts it may read (a fresh one is never shared). */
+const scanKey = (folder: FolderRef, deps: ScanDeps): string => `${folder.key}\0${[...new Set(deps.scope ?? [])].sort().join("\0")}`;
 
 /** Checkouts a full scan reads per turn: it still covers every worktree, a few at a time, so other requests run in
     between instead of waiting for the project's whole list. */
@@ -228,12 +234,15 @@ const CHECKOUTS_PER_TURN = 4;
  * a plain folder, the home folder or above); a project's walks, a chat anywhere inside it may, unless its root is the
  * home folder or above it.
  *
- * A second read of the same folder (and scope) joins the scan already running: two cards open at once share one
- * read. `deps.scope` reads only those checkouts (the main one always): a new chat's card, never the whole project.
+ * A second read of the same folder and scope joins the scan already running: two cards open at once share one
+ * read. `deps.fresh` never joins one (a save wants the disk as it is now, and a key it lacks may have just
+ * appeared). `deps.scope` reads only those checkouts (the main one always): a new chat's card, never the whole
+ * project; a scope that names every checkout is a full read.
  */
 export async function folderQuickScan(where: string | FolderRef, deps: ScanDeps = {}): Promise<FolderScan> {
   const folder = typeof where === "string" ? folderForCwd(where) : where;
-  const key = `${folder.key}\0${deps.fresh ? "fresh" : ""}\0${[...new Set(deps.scope ?? [])].sort().join("\0")}`;
+  if (deps.fresh) return scanFolder(folder, deps);
+  const key = scanKey(folder, deps);
   const running = scansRunning.get(key);
   if (running) return running;
   const run = scanFolder(folder, deps).finally(() => {
@@ -243,16 +252,33 @@ export async function folderQuickScan(where: string | FolderRef, deps: ScanDeps 
   return run;
 }
 
+/** Start the folder's full scan when it has no kept one yet, without waiting for it: a new chat's card read
+    (server/session-setup.ts) leaves the project-wide list being read in the background, and a save that comes
+    meanwhile joins that read instead of starting one behind the user's click. */
+export function ensureFolderScan(folder: FolderRef, deps: ScanDeps = {}): void {
+  if (keptScanOf(folder)) return;
+  const full = { ...deps, fresh: false as const, scope: undefined };
+  if (scansRunning.has(scanKey(folder, full))) return;
+  void folderQuickScan(folder, full).catch(() => {});
+}
+
+/** The folder's kept scan, when it has one now; never starts a read (unlike keptScanFor). */
+export function keptScanOf(folder: FolderRef): FolderScan | undefined {
+  return keptScans.get(folder.key);
+}
+
 async function scanFolder(folder: FolderRef, deps: ScanDeps): Promise<FolderScan> {
+  scanIo.scans++;
   const main = folder.root;
   // When what this scan read was found: its start, or the oldest kept read it took.
   let readFrom = walkMark();
   const listed = await checkoutsFor(main, deps);
   let complete = listed.complete;
   const all = listed.dirs.includes(main) ? listed.dirs : [main, ...listed.dirs];
-  const scoped = !!deps.scope?.length;
-  // A scoped scan reads its own checkouts and the main one; a project's card reads every one, still a few per turn.
-  const checkouts = scoped ? all.filter((c) => c === main || deps.scope!.includes(c)) : all;
+  // Its own checkouts and the main one. A scope naming every checkout read everything: a full scan (settles, kept).
+  const wanted = deps.scope?.length ? all.filter((c) => c === main || deps.scope!.includes(c)) : all;
+  const scoped = wanted.length < all.length;
+  const checkouts = scoped ? wanted : all;
   // Keys and groups are the whole folder's even when some checkouts aren't read: a row is known by where it sits.
   const lookup = { checkouts: all };
   const out = new Map<string, ScanItem>();

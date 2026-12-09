@@ -6,7 +6,7 @@
 // the one write and what it drops, and the Sova-wide setting.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join, relative } from "node:path";
 import { after, beforeEach, describe, test } from "node:test";
@@ -578,23 +578,36 @@ describe("a folder's lists", () => {
     // A linked worktree by its marker (server/project-folder.ts reads the same `.git` file), so the chat's folder is the repo.
     put(join(wt, ".git"), `gitdir: ${join(w.repo, ".git", "worktrees", "card-scope-wt")}\n`);
     put(join(w.repo, ".git", "worktrees", "card-scope-wt", "commondir"), "../..\n");
-    put(join(wt, "svc", "sub", "AGENTS.md"), "# sub\n");
-    skill(join(wt, "svc", ".agents", "skills"), "mine");
+    // A context file and a skill both worktrees hold: the full scan takes the first-listed checkout's copy, the card's own scan its own.
+    put(join(other, "sub", "AGENTS.md"), "# the other worktree's\n");
+    put(join(wt, "sub", "AGENTS.md"), "# this branch's\n");
+    put(join(other, "sub", ".agents", "skills", "shared", "SKILL.md"), "---\nname: shared\ndescription: The other worktree's.\n---\nBody.\n");
+    put(join(wt, "sub", ".agents", "skills", "shared", "SKILL.md"), "---\nname: shared\ndescription: This branch's.\n---\nBody.\n");
     put(join(other, "only", "AGENTS.md"), "# only in the other worktree\n");
-    const deps = { checkouts: async () => ({ dirs: [w.repo, wt, other], complete: true }) };
+    const deps = { checkouts: async () => ({ dirs: [w.repo, other, wt], complete: true }) };
     const f = A.folderForCwd(w.repo);
-    const chat = join(wt, "svc");
+    const chat = wt; // the chat sits at the worktree's root, so its subfolder rows are the card's
     const full = await A.folderQuickScan(f, deps);
     const lookup = await A.approvalLookupForCwd(chat, deps);
     const scope = A.setupScanCheckouts(lookup, chat);
     assert.deepEqual(scope, [w.repo, wt], "its own checkout and the main folder");
     const scoped = await A.folderQuickScan(f, { ...deps, scope });
-    // The chat's own rows, row for row the full scan's: the same keys, places, groups and fingerprints.
-    const own = (s: A.FolderScan) => s.items.filter((i) => {
-      const r = relative(chat, i.path);
+    // What the card uses: the keys below its folder that name a file in its own checkout (withApprovals joins each).
+    const below = (dir: string, p: string) => {
+      const r = relative(dir, p);
       return !!r && !r.startsWith("..") && !isAbsolute(r);
-    });
-    assert.deepEqual(own(scoped), own(full));
+    };
+    const card = (s: A.FolderScan) =>
+      s.items
+        .filter((i) => !i.key.startsWith("/") && below(chat, join(wt, i.key)) && existsSync(join(wt, i.key)))
+        .map((i) => `${i.kind}\0${i.key}\0${i.group}\0${i.name}`)
+        .sort();
+    assert.deepEqual(card(scoped), card(full), "the chat's own rows, key for key");
+    // Both worktrees hold the shared skill: the full list names the other worktree's copy, the card's own scan its own.
+    const shared = (s: A.FolderScan) => s.items.find((i) => i.key === "sub/.agents/skills/shared/SKILL.md");
+    assert.equal(shared(full)?.path, join(other, "sub", ".agents", "skills", "shared", "SKILL.md"));
+    assert.equal(shared(scoped)?.path, join(wt, "sub", ".agents", "skills", "shared", "SKILL.md"));
+    assert.equal(shared(scoped)?.description, "This branch's.");
     assert.ok(!scoped.items.some((i) => i.path === join(other, "only", "AGENTS.md")), "no other worktree is read");
     assert.ok(scoped.items.some((i) => i.path === join(w.repo, "AGENTS.md")), "the main folder is");
     assert.equal(scoped.complete, false, "a card's scan is partial and says so");
@@ -639,6 +652,122 @@ describe("a folder's lists", () => {
     clearTimeout(timer);
     assert.equal(fired, true, "the scan stepped aside between its turns of checkouts");
     for (let i = 0; i < trees.length; i++) assert.ok(again.items.some((x) => x.key === `only-${i}/AGENTS.md`), `checkout ${i} is covered`);
+  });
+
+  test("a full read never takes a scoped read's answer", async () => {
+    const w = world("keys-scope");
+    const wt = join(w.above, "keys-scope-wt");
+    const other = join(w.above, "keys-scope-other");
+    put(join(wt, "one", "AGENTS.md"), "# one\n");
+    put(join(other, "two", "AGENTS.md"), "# two\n");
+    const dirs = [w.repo, wt, other];
+    let release!: () => void;
+    const gate = new Promise<void>((go) => (release = go));
+    const held = A.folderQuickScan(A.folderForCwd(w.repo), {
+      scope: [w.repo, wt],
+      checkouts: async () => {
+        await gate;
+        return { dirs, complete: true };
+      },
+    });
+    await new Promise((go) => setTimeout(go, 0));
+    const full = A.folderQuickScan(A.folderForCwd(w.repo), { checkouts: async () => ({ dirs, complete: true }) });
+    await new Promise((go) => setTimeout(go, 0));
+    release();
+    const [partial, whole] = await Promise.all([held, full]);
+    assert.equal(whole.complete, true, "the full read is its own, not the scoped one's");
+    assert.ok(whole.items.some((i) => i.key === "two/AGENTS.md"), "and covers every checkout");
+    assert.equal(partial.complete, false);
+    assert.ok(!partial.items.some((i) => i.key === "two/AGENTS.md"));
+  });
+
+  test("a scoped read started while a full scan is held does not wait for the rest of that full scan", async () => {
+    const w = world("keys-held");
+    const wt = join(w.above, "keys-held-wt");
+    const other = join(w.above, "keys-held-other");
+    put(join(wt, "wt", "AGENTS.md"), "# wt\n");
+    put(join(other, "other", "AGENTS.md"), "# other\n");
+    const dirs = [w.repo, wt, other];
+    const { folderResources } = await import("./harness/pi/resources");
+    let parked!: () => void;
+    const inside = new Promise<void>((go) => (parked = go));
+    let release!: () => void;
+    const gate = new Promise<void>((go) => (release = go));
+    const loader: typeof folderResources = async (cwd, dir) => {
+      if (cwd === other) {
+        parked();
+        await gate;
+      }
+      return folderResources(cwd, dir);
+    };
+    const deps = { checkouts: async () => ({ dirs, complete: true }), loader };
+    const f = A.folderForCwd(w.repo);
+    const full = A.folderQuickScan(f, deps); // held on the checkout the card doesn't read
+    await inside;
+    const done = await Promise.race([
+      A.folderQuickScan(f, { ...deps, scope: [w.repo, wt] }).then(() => "done"),
+      new Promise<string>((go) => setTimeout(() => go("waited"), 1000)),
+    ]);
+    assert.equal(done, "done", "the card's read is its own, not behind the full scan");
+    release();
+    await full;
+  });
+
+  test("a save's fresh scan is never joined to another", async () => {
+    const w = world("keys-fresh");
+    let listed = 0;
+    let release!: () => void;
+    const gate = new Promise<void>((go) => (release = go));
+    const checkouts = async () => {
+      listed++;
+      await gate;
+      return { dirs: [realpathSync(w.repo)], complete: true };
+    };
+    const f = A.folderForCwd(w.repo);
+    const a = A.folderQuickScan(f, { fresh: true, checkouts });
+    const b = A.folderQuickScan(f, { fresh: true, checkouts });
+    await new Promise((go) => setTimeout(go, 0));
+    assert.equal(listed, 2, "each fresh read runs its own scan");
+    release();
+    await Promise.all([a, b]);
+  });
+
+  test("a card's read with no kept scan leaves the folder's full scan running, and a save joins that one", async () => {
+    const w = world("warm");
+    const wt = join(w.above, "warm-wt");
+    const other = join(w.above, "warm-other");
+    put(join(wt, "wt", "AGENTS.md"), "# wt\n");
+    put(join(other, "other", "AGENTS.md"), "# other\n");
+    const dirs = [w.repo, wt, other];
+    const { folderResources } = await import("./harness/pi/resources");
+    let park = false;
+    let parked!: () => void;
+    const inside = new Promise<void>((go) => (parked = go));
+    let release!: () => void;
+    const gate = new Promise<void>((go) => (release = go));
+    const loader: typeof folderResources = async (cwd, dir) => {
+      if (park && cwd === other) {
+        parked();
+        await gate;
+      }
+      return folderResources(cwd, dir);
+    };
+    const deps = { checkouts: async () => ({ dirs, complete: true }), loader };
+    const f = A.folderForCwd(w.repo);
+    const scoped = await A.folderQuickScan(f, { ...deps, scope: [w.repo, wt] }); // the card's read
+    assert.equal(scoped.complete, false);
+    park = true;
+    const before = A.scanIo.scans;
+    A.ensureFolderScan(f, deps); // what the card's read does when the folder has no kept scan
+    const started = await Promise.race([inside.then(() => true), new Promise<boolean>((go) => setTimeout(() => go(false), 1000))]);
+    assert.equal(started, true, "the card's read left the folder's full scan running");
+    assert.equal(A.scanIo.scans - before, 1);
+    const save = A.writeFolderApprovals(f, { context: { "AGENTS.md": "disallowed" }, skills: {} }, deps);
+    await new Promise((go) => setTimeout(go, 0));
+    assert.equal(A.scanIo.scans - before, 1, "the save joined the full scan in flight");
+    release();
+    const written = await save;
+    assert.deepEqual(written.changed.map((c) => c.key), ["AGENTS.md"]);
   });
 
   test("who must be the page: an approval, a Re-approve, or a disallowed item turned back on; a disallow or a clear of a waiting one is anyone's", () => {

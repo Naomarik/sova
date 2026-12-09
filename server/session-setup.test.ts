@@ -8,6 +8,7 @@
 // also produce: "the loader was never asked" is a call count, "an unreadable file is dropped" is
 // the row list, and the byte count is checked against a file whose characters and bytes differ.
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -24,6 +25,7 @@ after(() => {
 
 const S = await import("./session-setup");
 const T = await import("./targets");
+const A = await import("./approvals");
 
 beforeEach(() => S.clearSetupCache());
 
@@ -252,36 +254,66 @@ test("one folder is one read, and fresh=1 is the way past it", async () => {
   assert.equal(loaderCalls, 2);
 });
 
-test("two cards open at once in one folder share one approval read", async () => {
-  const dir = fresh({ "A.md": "a\n" });
-  let reads = 0;
-  let switched = 0;
+test("two cards open at once in one folder share one scan", async () => {
+  const dir = fresh({ ".git/HEAD": "ref: refs/heads/main\n", "a/AGENTS.md": "# a\n", "b/AGENTS.md": "# b\n", "a/deep/AGENTS.md": "# deep a\n" });
+  let atMcp = 0;
   let both!: () => void;
-  const bothSwitched = new Promise<void>((go) => (both = go));
+  const bothAt = new Promise<void>((go) => (both = go));
   let release!: () => void;
   const gate = new Promise<void>((go) => (release = go));
   const deps: SetupDeps = {
     runtime: () => null,
-    loader: () => Promise.resolve(loadout()),
-    switches: () => {
-      if (++switched === 2) both();
-      return { off: null, toggleable: false };
-    },
-    mcp: () => Promise.resolve(undefined),
-    approvals: async () => {
-      reads++;
+    mcp: async () => {
+      if (++atMcp === 2) both();
       await gate;
-      return null;
+      return undefined;
     },
   };
+  const before = A.scanIo.scans;
   const first = S.getSessionSetup(sessionFile(dir), {}, deps);
   const second = S.getSessionSetup(sessionFile(dir), {}, deps);
-  await bothSwitched; // both are past the per-session reads and into the folder's
-  for (let i = 0; i < 3; i++) await new Promise((go) => setTimeout(go, 0));
+  await bothAt; // both are past the per-session reads, ready to scan the folder
   release();
   const [a, b] = await Promise.all([first, second]);
-  assert.equal(reads, 1, "one folder's approval read, not one per card");
+  assert.equal(A.scanIo.scans - before, 1, "one folder's scan, not one per card");
   assert.deepEqual(b, a);
+  // This folder has one checkout, so the card's scan read everything and became the folder's full scan: a save on it
+  // is answered from that scan with no second read, and no project-wide scan starts behind it.
+  const f = A.folderForCwd(dir);
+  assert.ok(A.keptScanOf(f), "the one-checkout card scan is the folder's full scan");
+  await A.writeFolderApprovals(f, { context: { "a/AGENTS.md": "disallowed" }, skills: {} });
+  assert.equal(A.scanIo.scans - before, 1, "the save read no checkout again");
+});
+
+test("a card in one worktree never takes another worktree's scan; the folder's full scan runs behind the first card", async () => {
+  const main = join(scratch, "wt-main");
+  mkdirSync(join(main, ".git"), { recursive: true });
+  writeFileSync(join(main, "AGENTS.md"), "# main\n");
+  const git = (...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "-C", main, ...args], { stdio: "pipe" });
+  git("init", "-q", "-b", "main");
+  git("add", "AGENTS.md");
+  git("commit", "-q", "-m", "one");
+  const one = join(scratch, "wt-one");
+  const two = join(scratch, "wt-two");
+  git("worktree", "add", "-q", "-b", "one", one);
+  git("worktree", "add", "-q", "-b", "two", two);
+  for (const [dir, name] of [[one, "one"], [two, "two"]] as const) {
+    mkdirSync(join(dir, name), { recursive: true });
+    writeFileSync(join(dir, name, "AGENTS.md"), `# ${name}\n`);
+  }
+  const scanRows = (s: Awaited<ReturnType<typeof S.getSessionSetup>>) => (s.state === "ok" ? [...s.context, ...s.skills].filter((row) => row.scanOnly).map((row) => row.path) : []);
+  const before = A.scanIo.scans;
+  const a = await S.getSessionSetup(sessionFile(one), {}, { runtime: () => null });
+  const b = await S.getSessionSetup(sessionFile(two), {}, { runtime: () => null });
+  assert.deepEqual(scanRows(a), [join(one, "one", "AGENTS.md")]);
+  assert.deepEqual(scanRows(b), [join(two, "two", "AGENTS.md")], "the second card's own scan, not the first worktree's");
+  assert.equal(A.scanIo.scans - before, 3, "each card's own scan, and the folder's full scan started behind the first");
+  const f = A.folderForCwd(main);
+  for (let i = 0; i < 500 && !A.keptScanOf(f); i++) await new Promise((go) => setTimeout(go, 10));
+  const kept = A.keptScanOf(f);
+  assert.ok(kept, "the folder's full scan finished in the background");
+  assert.equal(kept.complete, true);
+  assert.ok(kept.items.some((i) => i.key === "one/AGENTS.md") && kept.items.some((i) => i.key === "two/AGENTS.md"));
 });
 
 test("a failure is never served from the cache", async () => {

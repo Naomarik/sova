@@ -857,11 +857,11 @@ export class DetachedDriver implements Driver {
         child.once("exit", (code, sig) => {
           this.exits.set(spec.unit, code ?? (sig ? 128 : null));
           if (sig) this.signals.set(spec.unit, sig);
-          if (this.own.get(spec.unit) === pid) {
-            this.own.delete(spec.unit);
-            // Down from now, not from the watch's first look: a failure is started again restartMs after it ended.
-            if (this.opts.restart && code !== 0 && !this.down.has(spec.unit)) this.down.set(spec.unit, this.now());
-          }
+          if (this.own.get(spec.unit) === pid) this.own.delete(spec.unit);
+          // Stopped (its record gone, or going): nothing to start again, nothing to watch.
+          if (this.stopping.has(spec.unit) || !existsSync(this.recFile(spec.unit))) return;
+          // Down from now, not from the watch's first look: a failure is started again restartMs after it ended.
+          if (this.opts.restart && code !== 0 && !this.down.has(spec.unit)) this.down.set(spec.unit, this.now());
           // Its end is told here: the watch looks again.
           this.ended++;
           this.watchUnits();

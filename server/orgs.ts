@@ -115,6 +115,7 @@ function loadIndex(): OrgIndex {
   if (isObj(raw) && Array.isArray(raw.orgs))
     for (const o of raw.orgs)
       if (isObj(o) && typeof o.id === "string" && typeof o.dir === "string") orgs.push({ id: o.id, dir: o.dir, attachedAt: typeof o.attachedAt === "string" ? o.attachedAt : "" });
+      else indexClean = false; // an entry dropped: an org it named is unknown, never gone
   const name = isObj(raw) && isObj(raw.operator) && typeof raw.operator.name === "string" && raw.operator.name.trim() ? raw.operator.name.trim() : "Operator";
   return { version: INDEX_VERSION, operator: { name }, orgs };
 }

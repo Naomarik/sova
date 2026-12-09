@@ -25,7 +25,7 @@ import {
   type ClaudeLoginIdentity,
   type LeavingReason,
 } from "../../pi-config/extensions/claude-code/accounts.ts";
-import { deleteKeychainItem, keychainApplies, keychainItemMtime, keychainItemState, readKeychainItemText, type KeychainOptions } from "../../pi-config/extensions/claude-code/keychain.ts";
+import { deleteKeychainItem, keychainApplies, keychainItemState, readKeychainItemText, type KeychainOptions } from "../../pi-config/extensions/claude-code/keychain.ts";
 import type { ClaudeLoginStanding, ClaudePoolInfo, ClaudePoolLogin } from "../../shared/protocol";
 import { writeFileAtomic } from "../sync/logins-stores";
 import {
@@ -586,7 +586,11 @@ export class PoolAgent {
       if (l.holder.device !== this.self || !l.holder.free) return false;
       if (reg.get(id)?.device !== null) return false;
       // A keychain-only one (kept here by a keeper Mac) goes only where it was asked for: a pin or a pull.
-      if (!hasCredentials(this.o.agentDir, id) && !(req.only === id && this.keychainOnly(id))) return false;
+      if (!hasCredentials(this.o.agentDir, id)) {
+        if (!(req.only === id && this.keychainOnly(id))) return false;
+        // Its item couldn't be read since it was pinned or pulled: not read again until asked again.
+        if (cantMoveNow(l) && l.cantMove.at >= Math.max(l.pin.at, l.pullFor.at)) return false;
+      }
       if (journal.ops[id] || this.busyIds.has(id)) return false;
       if (l.pin.value && l.pin.value !== asker) return false;
       const kept = reservedFor(doc, id, now);
@@ -617,12 +621,20 @@ export class PoolAgent {
       const read = await this.readMovable(id);
       if (!("files" in read)) {
         this.log(`could not offer ${id}: ${read.failed}`);
+        // A keeper Mac that can't read the item: every device is told why (at this hold), as a holder tells it.
+        const reason = read.failed;
+        if (reason !== "none") {
+          this.updateDoc((d) => {
+            const l = d.logins[id];
+            if (l && l.holder.device === this.self) l.cantMove = reg({ seq: l.holder.seq, reason }, this.now(), this.self);
+          });
+        }
         return { none: "its sign-in could not be read" };
       }
       const files = read.files;
       const login = this.doc().logins[id]!;
       const seq = login.holder.seq + 1;
-      setOp(this.o.stateDir, id, { op: "lend", state: "offered", peer: asker, seq, requestId: req.requestId, at: this.now(), credentialsHash: credentialsHash(files.credentials) });
+      setOp(this.o.stateDir, id, { op: "lend", state: "offered", peer: asker, seq, requestId: req.requestId, at: this.now(), credentialsHash: credentialsHash(files.credentials), ...("itemMtime" in read ? { itemMtime: read.itemMtime } : {}) });
       this.crash("lend-offered");
       this.log(`offered ${id} to ${asker}`);
       return { offer: { id, seq, files, identity: login.identity, addedAt: login.addedAt } };
@@ -723,7 +735,7 @@ export class PoolAgent {
     });
     this.crash("lend-deleting");
     // The receiver stored its copy: a Mac's keychain item goes too (the op stays until it has).
-    if (!(await this.dropKeychainItem(id))) return;
+    if (!(await this.dropKeychainItem(id, op))) return;
     deleteLoginFiles(this.o.agentDir, id);
     setOp(this.o.stateDir, id, undefined);
     this.log(`lent ${id} to ${op.peer}`);
@@ -1004,12 +1016,12 @@ export class PoolAgent {
       }
       if (op.kind === "drop") {
         setOp(this.o.stateDir, id, { ...op, state: "deleting" });
-        return this.finishLeave(id);
+        return this.finishLeave(id, { ...op, state: "deleting" });
       }
       const doc = this.doc();
       const keeper = doc.keeper.value;
       const l = doc.logins[id];
-      if (!l) return this.finishLeave(id);
+      if (!l) return this.finishLeave(id, op);
       if (keeper === this.self || !keeper) {
         if (!keeper) return; // nowhere to go yet; stays leaving, unused
         this.keepHere(id, op.reason);
@@ -1020,7 +1032,7 @@ export class PoolAgent {
       return this.send(id, { ...op, state: "sending", peer: keeper, seq: l.holder.seq });
     }
     if (op.state === "sending") return this.send(id, op);
-    if (op.state === "deleting") return this.finishLeave(id);
+    if (op.state === "deleting") return this.finishLeave(id, op);
   }
 
   /**
@@ -1106,10 +1118,16 @@ export class PoolAgent {
     if (!hasCredentials(this.o.agentDir, id) && this.reach(target) === "offline") return;
     const read = await this.readMovable(id);
     if (!("files" in read)) {
-      if (read.failed === "none") { setOp(this.o.stateDir, id, { ...op, state: "deleting" }); return this.finishLeave(id); }
+      if (read.failed === "none") { setOp(this.o.stateDir, id, { ...op, kind: "drop", state: "deleting" }); return this.finishLeave(id, { ...op, kind: "drop", state: "deleting" }); }
       return this.cantHandOver(id, read.failed);
     }
     const files = read.files;
+    if ("itemMtime" in read) {
+      // Saved before it goes, so a restart still knows what was sent. An earlier attempt's reading
+      // is kept: a copy sent then may be the one the keeper stored.
+      op = { ...op, itemMtime: op.itemMtime !== undefined ? op.itemMtime : read.itemMtime };
+      setOp(this.o.stateDir, id, op);
+    }
     let reply: ReturnReply;
     try {
       reply = await peer.giveBack({ id, seq: op.seq ?? l?.holder.seq ?? 0, files, standing: this.localStanding(id) ?? null, identity: l?.identity ?? null, addedAt: l?.addedAt ?? this.now(), ...(l && l.pullFor.at > 0 ? { pullFor: l.pullFor } : {}) });
@@ -1117,20 +1135,20 @@ export class PoolAgent {
       return; // the keeper is away: the login waits here, unused, and goes when it is back
     }
     if ("refused" in reply) {
-      if (reply.superseded) { setOp(this.o.stateDir, id, { ...op, kind: "drop", state: "deleting" }); return this.finishLeave(id); }
+      if (reply.superseded) { setOp(this.o.stateDir, id, { ...op, kind: "drop", state: "deleting" }); return this.finishLeave(id, { ...op, kind: "drop", state: "deleting" }); }
       this.log(`return of ${id} refused: ${reply.refused}`);
       return;
     }
     this.mergeIn(reply.doc, peer.id);
     setOp(this.o.stateDir, id, { ...op, state: "deleting" });
     this.crash("return-deleting");
-    return this.finishLeave(id);
+    return this.finishLeave(id, { ...op, state: "deleting" });
   }
 
-  private async finishLeave(id: string): Promise<void> {
+  private async finishLeave(id: string, op: Extract<JournalOp, { op: "leave" }>): Promise<void> {
     this.registryDrop(id);
     // A Mac's keychain item goes with the files; until it has, the op stays ("deleting") and is tried again.
-    if (!(await this.dropKeychainItem(id))) return;
+    if (!(await this.dropKeychainItem(id, op))) return;
     deleteLoginFiles(this.o.agentDir, id);
     setOp(this.o.stateDir, id, undefined);
     this.log(`${id} left this device`);
@@ -1143,7 +1161,7 @@ export class PoolAgent {
    * item's text verbatim (read once, here, for this move; never logged or kept). `failed: "none"`:
    * it has no sign-in here at all; otherwise why the keychain item could not be read.
    */
-  private async readMovable(id: string): Promise<{ files: LoginFiles } | { failed: "none" | PoolCantMoveReason }> {
+  private async readMovable(id: string): Promise<{ files: LoginFiles; itemMtime?: number | null } | { failed: "none" | PoolCantMoveReason }> {
     const dir = loginDir(this.o.agentDir, id);
     if (hasCredentials(this.o.agentDir, id)) {
       try {
@@ -1159,8 +1177,7 @@ export class PoolAgent {
     const writtenAt = found.mtime;
     const item = await readKeychainItemText(configDir, this.o.keychain);
     if ("failed" in item) return { failed: `keychain-${item.failed}` };
-    if (writtenAt !== undefined) this.itemSentAt.set(id, writtenAt);
-    return { files: await loginFilesWith(dir, item.text) };
+    return { files: await loginFilesWith(dir, item.text), itemMtime: writtenAt ?? null };
   }
 
   /** The login's credentials text now (file, or keychain item), to compare against an offer's. */
@@ -1173,33 +1190,35 @@ export class PoolAgent {
 
   /**
    * The login has moved on (its receiver stored its copy) or is dropped: delete its keychain item on
-   * a Mac, so one refresh token never has two live copies. True when there is none left (or no
-   * keychain applies here).
+   * a Mac, so one refresh token never has two live copies. True when this step is done (the item is
+   * gone, kept on purpose, or no keychain applies); false to try again.
+   *
+   * After a send (a return, a lend) it is deleted only when the op saved when the item sent had been
+   * written and the item is still that one. Rewritten since (a refresh here), or with no saved reading
+   * (an op from before readings were saved, or attributes that didn't say), it is kept: the copy that
+   * moved may hold a spent token, and the live one is never destroyed. A drop (removed, superseded)
+   * sent nothing and deletes it.
    */
-  private async dropKeychainItem(id: string): Promise<boolean> {
+  private async dropKeychainItem(id: string, op: JournalOp): Promise<boolean> {
     if (!keychainApplies(this.o.keychain)) return true;
-    const configDir = this.keychainDir(id);
-    const sent = this.itemSentAt.get(id);
-    if (sent !== undefined) {
-      const now = keychainItemMtime(configDir, { ...this.o.keychain, fresh: true });
-      if (now !== undefined && now !== sent) {
-        // Rewritten since it was read (a refresh here): the copy that moved may hold a spent token,
-        // so this one is never deleted (never the only live copy); the move itself stands.
-        this.itemSentAt.delete(id);
-        this.log(`${id}: its keychain item was rewritten after it was sent; kept on this Mac, the copy that moved may need signing in again`);
+    const sent = op.op === "lend" || (op.op === "leave" && op.kind === "return");
+    if (sent) {
+      const item = this.keychainItem(id, true);
+      if (item.state === "absent") return true;
+      if (item.state === "unknown") {
+        this.log(`${id}: its keychain item could not be checked yet; trying again`);
+        return false;
+      }
+      const was = "itemMtime" in op ? op.itemMtime : undefined;
+      if (typeof was !== "number" || item.mtime !== was) {
+        this.log(`${id}: its keychain item may have changed since it was sent; kept on this Mac, the copy that moved may need signing in again`);
         return true;
       }
     }
-    const gone = await deleteKeychainItem(configDir, this.o.keychain);
-    if (!gone) {
-      this.log(`${id}: its keychain item could not be deleted yet; trying again`);
-      return false;
-    }
-    this.itemSentAt.delete(id);
-    return true;
+    const gone = await deleteKeychainItem(this.keychainDir(id), this.o.keychain);
+    if (!gone) this.log(`${id}: its keychain item could not be deleted yet; trying again`);
+    return gone;
   }
-  /** When each keychain item sent from here was last written, as read just before it was sent (a number, never the item). */
-  private readonly itemSentAt = new Map<string, number>();
 
   /** The keychain item could not be read for a move: the login stays held here, and every device is told why (at this hold). */
   private cantHandOver(id: string, reason: PoolCantMoveReason): void {
@@ -1443,7 +1462,12 @@ export class PoolAgent {
     if (l.holder.device === this.self && !l.holder.free) return { state: "here" };
     if (l.pullFor.value !== this.self) return { state: "none" };
     if (!livePullFor(l, now)) return { state: "failed", why: "expired" };
-    if (l.holder.free) return reservedFor(doc, id, now) === this.self ? { state: "reserved" } : { state: "asked", at: l.pullFor.at };
+    if (l.holder.free) {
+      if (reservedFor(doc, id, now) !== this.self) return { state: "asked", at: l.pullFor.at };
+      // Kept for this device by a keeper Mac that couldn't read it for the lend.
+      const cant = cantMoveNow(l);
+      return cant && l.cantMove.at >= l.pullFor.at ? { state: "failed", why: "cant-hand-over", detail: cant.reason } : { state: "reserved" };
+    }
     // Held elsewhere: by the holder asked, or (it moved on since) by another device.
     if (l.returnAsk.value === null || l.returnAsk.value < l.holder.seq) return { state: "failed", why: "taken" };
     const cant = cantMoveNow(l);

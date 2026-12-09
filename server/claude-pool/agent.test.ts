@@ -935,7 +935,7 @@ describe("a Mac's keychain-only login (§app.claude-logins/macos-keychain)", () 
     assert.deepEqual(deletes, []);
     assert.deepEqual(readJournal(m.stateDir).ops, {}, "the move is done");
     assert.equal(readAccounts(m.agentDir).value.logins.some((l) => l.id === L3), false, "never used on the Mac again");
-    assert.ok(w.logs.some((l) => l.includes("rewritten after it was sent")));
+    assert.ok(w.logs.some((l) => l.includes("may have changed since it was sent")));
   });
 
   test("a failed attribute query (a timeout) is never taken for \"no item\": nothing leaves by itself, a Return reports it, the item and directory stay", async () => {
@@ -957,6 +957,45 @@ describe("a Mac's keychain-only login (§app.claude-logins/macos-keychain)", () 
     assert.equal(readAccounts(m.agentDir).value.logins.find((l) => l.id === L3)?.device, "m");
     await w.syncAll();
     assert.equal(k.agent.view().logins.find((l) => l.id === L3)!.cantHandOver?.reason, "keychain-unreadable");
+  });
+
+  test("a restart between the send and the delete keeps the guard: the sent item's time is in the journal, and a rewritten item is never deleted", async () => {
+    const { w, k, m, items, service, fail, queries, item, expectMove } = await macWorld();
+    expectMove(L3);
+    fail.delete = 5;
+    k.agent.askReturn(L3);
+    await w.syncAll();
+    await m.agent.tick();
+    assert.equal(holder(k, L3)!.device, "k");
+    const op = readJournal(m.stateDir).ops[L3];
+    assert.deepEqual([op?.op, op?.op === "leave" && op.state, op && "itemMtime" in op && typeof op.itemMtime], ["leave", "deleting", "number"], "the reading is saved with the op");
+    w.restart("m");
+    item.mdat = "20261004160000Z"; // Claude Code refreshed it meanwhile
+    resetKeychainMtimes();
+    fail.delete = 0;
+    const before = queries.length;
+    await w.dev("m").agent.tick();
+    assert.deepEqual(queries.slice(before).filter((q) => q[0] === "delete-generic-password"), [], "no delete after the restart");
+    assert.ok(items.has(service(L3)), "the live item is kept");
+    assert.deepEqual(readJournal(m.stateDir).ops, {}, "the move is finished");
+  });
+
+  test("a keeper Mac that can't read a login kept for a pull says why: the requester's pull fails with the reason, not after 20 minutes", async () => {
+    const { w, m, fail, secretReads } = await macWorld("darwin", { macKeeper: true, ids: ["k", "m", "e"] });
+    const e = w.dev("e");
+    assert.deepEqual(e.agent.askPull(L3), { ok: true });
+    await w.syncAll();
+    await m.agent.tick();
+    assert.deepEqual({ free: holder(m, L3)!.free, reservedFor: m.agent.view().logins.find((l) => l.id === L3)!.reservedFor }, { free: true, reservedFor: "e" });
+    fail.read.push(new KeychainExecError(36));
+    assert.deepEqual(await m.agent.lend("e", { requestId: "r-locked", only: L3 }), { none: "its sign-in could not be read" });
+    await w.syncAll();
+    assert.deepEqual(e.agent.pullStatus(L3), { state: "failed", why: "cant-hand-over", detail: "keychain-locked" });
+    assert.equal(e.agent.view().logins.find((l) => l.id === L3)!.cantHandOver?.reason, "keychain-locked");
+    const reads = secretReads();
+    await e.agent.tick(); // its takePinned asks the keeper again
+    assert.deepEqual(await m.agent.lend("e", { requestId: "r-again", only: L3 }), { none: "no free login" });
+    assert.equal(secretReads(), reads, "the item is not read again until asked again");
   });
 
   test("a Mac that is the keeper keeps one pinned elsewhere free and lends it only to that device, from its item", async () => {

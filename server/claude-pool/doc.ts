@@ -335,10 +335,13 @@ export function reservedFor(doc: PoolDoc, id: string, now: number): string | nul
   return livePullFor(l, now);
 }
 
-/** The holder's own report that it can't hand the login over, for its current hold only. */
+/**
+ * The holder's own report that it can't hand the login over, for its current hold only (held, or
+ * kept free by a keeper Mac that couldn't read it for a lend).
+ */
 export function cantMoveNow(l: PoolLogin): PoolCantMove | null {
   const c = l.cantMove.value;
-  return c && !l.holder.free && c.seq === l.holder.seq && l.cantMove.by === l.holder.device ? c : null;
+  return c && c.seq === l.holder.seq && l.cantMove.by === l.holder.device ? c : null;
 }
 
 /** The pool's order: `order` first (known, not removed), then the rest by age; each account's logins together. */

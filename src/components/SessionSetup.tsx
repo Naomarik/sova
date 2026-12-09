@@ -1,6 +1,8 @@
 import { batch, createEffect, createMemo, createSignal, For, Index, Match, on, onCleanup, Show, Switch, untrack } from "solid-js";
 import type { GitSummary, SessionSetup, SessionSetupFile, SessionSetupSkill } from "../../shared/protocol";
 import { fetchSessionSetup, fetchSessionTools, fetchSetupFile, setFolderApprovals, setSessionLoadout, undoFolderApprovals } from "../lib/api";
+import { cardReads } from "../lib/card-reads";
+import { latestOnly } from "../lib/latest-only";
 import { ABOVE_PROJECT, changedPhrase, decideAll, flipTo, groupDoneLine, groupFlip, groupState, isOn, itemsPhrase, markOf, newOffPhrase, onPhrase, type Approval, type Decidable, type Decision, type ItemKind, type Mark } from "../lib/approvals";
 import { acked, begin, EMPTY, failed, inOrder, queueOf, setupHold, readLanded, type Overlay } from "../lib/approval-overlay";
 import { keptLine, MCP_THIS_CHAT, rowApproval, SLASH_NOTE, slashHeading, type Row } from "../lib/setup-approvals";
@@ -81,9 +83,9 @@ export function SessionSetupCard(props: { path: string; editable?: boolean; tool
   const [overlay, setOverlay] = createSignal<Overlay>(EMPTY);
   let reads = 0;
   let saves = 0;
-  const readSetup = (p: string, fresh?: boolean): Promise<{ answer: Answer<SessionSetup>; n: number }> => {
+  const readSetup = (p: string, fresh?: boolean, signal?: AbortSignal): Promise<{ answer: Answer<SessionSetup>; n: number }> => {
     const n = ++reads;
-    return settle(fresh ? fetchSessionSetup(p, true) : fetchSessionSetup(p)).then((answer) => ({ answer, n }));
+    return settle(fresh ? fetchSessionSetup(p, true, signal) : fetchSessionSetup(p, false, signal)).then((answer) => ({ answer, n }));
   };
   /** A later read's answer, drawn in place: the rows stay mounted and only what changed redraws. */
   const draw = (next: Answer<SessionSetup>, n: number) =>
@@ -97,33 +99,59 @@ export function SessionSetupCard(props: { path: string; editable?: boolean; tool
   const tools = createToolsReads(fetchSessionTools);
   // A memo, so a new props object for the same session never reads as a new session.
   const path = createMemo(() => props.path);
+  // The card's first three reads (lib/card-reads): one generation per session, aborted when the card
+  // moves on or is left. `readSetup` is the same read a save or a window change asks for again.
+  const generation = cardReads({
+    setup: (signal) => readSetup(path(), false, signal),
+    git: (signal) => settle(loadGitSummary(path(), false, signal)),
+    tools: (signal) => tools.read(path(), signal),
+  });
   createEffect(
-    on(path, (p) => {
+    on(path, () => {
       const mine = ++run;
       const seen = rev;
       setLanded(false);
       setOverlay(EMPTY);
       tools.reset();
-      void Promise.all([readSetup(p), settle(loadGitSummary(p)), tools.read(p)]).then(([{ answer: s, n }, g]) => {
-        if (mine !== run) return;
+      void generation.read().then((r) => {
+        if (!r || mine !== run) return;
         if (seen === rev) {
-          setSetup(s);
-          setOverlay((o) => readLanded(o, n));
+          setSetup(r.setup.answer);
+          setOverlay((o) => readLanded(o, r.setup.n));
         }
-        setGit(g);
+        setGit(r.git);
         setLanded(true);
       });
     }),
   );
+  // A re-read the card asks for itself (the window opening, a server pick, another tab's decision):
+  // latest-only, one at a time with one more after it, and dropped when the card is left.
+  const reread = latestOnly<{ at: number; answer: Answer<SessionSetup>; n: number }>({
+    load: (signal) => {
+      const at = run;
+      return readSetup(path(), true, signal).then(({ answer, n }) => ({ at, answer, n }));
+    },
+    apply: ({ at, answer, n }) => {
+      if (at !== run || !("ok" in answer)) return;
+      draw(answer, n);
+    },
+  });
   onCleanup(() => {
     run++; // an answer that lands after the empty state went writes to nothing
     tools.reset();
+    generation.stop();
+    reread.abort();
   });
 
   // The chat's model, mode, minor modes, strict flag or connection changed: the declared tools may
   // have, so the Tools group (only) reads again. A memo of a string, so only a new VALUE re-reads.
   const toolsKey = createMemo(() => props.toolsKey);
-  createEffect(on(toolsKey, () => void tools.read(path()), { defer: true }));
+  createEffect(
+    on(toolsKey, () => {
+      const signal = generation.signal();
+      if (signal) void tools.read(path(), signal);
+    }, { defer: true }),
+  );
 
   // The chat says the window opened after the card read (the runtime wasn't held yet, or it was
   // rebuilt by a flip from another tab): read again, so the switches the server allows appear.
@@ -133,30 +161,14 @@ export function SessionSetupCard(props: { path: string; editable?: boolean; tool
       if (!now || before === undefined) return;
       const s = setup();
       if (s && "ok" in s && s.ok.state === "ok" && s.ok.toggleable) return;
-      const mine = run;
-      void readSetup(path(), true).then(({ answer: next, n }) => {
-        if (mine !== run || !("ok" in next)) return;
-        draw(next, n);
-      });
+      reread.trigger();
     }),
   );
 
   // A profile pick or a sandbox change can move what the server group says: it reads again. The fold
   // and everything else on the card stay as they are.
   const serversKey = createMemo(() => props.serversKey);
-  createEffect(
-    on(
-      serversKey,
-      () => {
-        const mine = run;
-        void readSetup(path(), true).then(({ answer: next, n }) => {
-          if (mine !== run || !("ok" in next)) return;
-          draw(next, n);
-        });
-      },
-      { defer: true },
-    ),
-  );
+  createEffect(on(serversKey, () => reread.trigger(), { defer: true }));
 
   const [applying, setApplying] = createSignal(false);
   /** A row's name opens its file in the markdown viewer (§chat.transcript/setup-card-open-file):
@@ -269,13 +281,16 @@ export function SessionSetupCard(props: { path: string; editable?: boolean; tool
   /** After a save the setup is read again; a failed read is tried once more here, then the rebuild's
       own broadcast and each hello read it again. */
   const rereadAfterSave = (mine: number) => {
-    const reread = (again: boolean): Promise<void> =>
-      readSetup(path(), true).then(({ answer: next, n }) => {
+    const retry = (again: boolean): Promise<void> => {
+      const signal = generation.signal();
+      if (!signal) return Promise.resolve();
+      return readSetup(path(), true, signal).then(({ answer: next, n }) => {
         if (mine !== run) return;
         if ("ok" in next) draw(next, n);
-        else if (again) setTimeout(() => void reread(false), REREAD_MS);
+        else if (again) setTimeout(() => void retry(false), REREAD_MS);
       });
-    return reread(true);
+    };
+    return retry(true);
   };
   /** One row's switch: the folder's decision for its new chats. */
   const flip = (r: Row, on: boolean, label: string) => save([r], flipTo(on, asking()), label);
@@ -319,11 +334,7 @@ export function SessionSetupCard(props: { path: string; editable?: boolean; tool
   createEffect(
     on(rereadAsked, (ask) => {
       if (!ask || ask.path !== untrack(path)) return;
-      const mine = run;
-      void readSetup(ask.path, true).then(({ answer: next, n }) => {
-        if (mine !== run || !("ok" in next)) return;
-        draw(next, n);
-      });
+      reread.trigger();
     }, { defer: true }),
   );
   let card: HTMLElement | undefined;

@@ -96,7 +96,7 @@ export function ContextTab(props: {
   const workerKey = createMemo(() => workerReplyKey(pickable().find((w) => w.sessionFile === target())));
   const [view] = createResource(
     () => (everyone() ? null : `${props.changed}\u0002${workerKey()}\u0001${target()}`),
-    (key) => fetchSessionContextView(key.slice(key.indexOf("\u0001") + 1)),
+    (key) => fetchSessionContextView(key.slice(key.indexOf("\u0001") + 1), true),
   );
   const ok = createMemo(() => {
     const v = view.latest;

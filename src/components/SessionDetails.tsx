@@ -405,7 +405,7 @@ function RepositorySection(props: { path: string; cwd?: string; now: number; cha
     const mine = ++run;
     setLoading(true);
     try {
-      const next = await loadGitSummary(props.path, fresh);
+      const next = await loadGitSummary(props.path, fresh, undefined, true);
       if (mine !== run) return;
       setGit(next);
       setError(null);

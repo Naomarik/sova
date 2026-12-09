@@ -9,7 +9,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { test } from "node:test";
 import {
-	KEYCHAIN_MTIME_TTL_MS, KEYCHAIN_SERVICE, KEYCHAIN_TIMEOUT_MS, keychainAccount, keychainApplies, keychainItemMtime, keychainService, keychainUserHome, readKeychainCredentials, resetKeychainMtimes,
+	KEYCHAIN_MTIME_TTL_MS, KEYCHAIN_SERVICE, KEYCHAIN_TIMEOUT_MS, KeychainExecError, deleteKeychainItem, keychainAccount, keychainApplies, keychainItemMtime, keychainService, keychainUserHome, readKeychainCredentials, readKeychainItemText, resetKeychainMtimes,
 	type KeychainExec, type KeychainExecSync, type KeychainOptions,
 } from "./keychain.ts";
 
@@ -111,4 +111,36 @@ test("an item's modification time comes from its attributes only (no -w), kept 2
 test("the account is $USER, as Claude Code files it, with its fallback for an unusual name", () => {
 	assert.equal(keychainAccount({ USER: "a.b-c_1" }), "a.b-c_1");
 	assert.equal(keychainAccount({ USER: "a b" }), "claude-code-user");
+});
+
+test("a login leaving a Mac: its item's text exactly as stored (the trailing newline dropped), or why not, with no text", async () => {
+	const stored = `${ITEM.slice(0, -1)}, "refreshTokenExpiresAt": 9, "loginEnded": false }`;
+	assert.deepEqual(await readKeychainItemText(LOGIN, mac({ exec: fakeExec(`${stored}\n`).exec })), { text: stored }, "verbatim, never reshaped");
+	assert.deepEqual(await readKeychainItemText(LOGIN, mac({ exec: fakeExec(new KeychainExecError(36)).exec })), { failed: "locked" });
+	assert.deepEqual(await readKeychainItemText(LOGIN, mac({ exec: fakeExec(new KeychainExecError(undefined, true)).exec })), { failed: "timeout" });
+	for (const answer of [new KeychainExecError(44), new Error("boom"), "not json\n", "[1]\n", "null\n"]) {
+		const out = await readKeychainItemText(LOGIN, mac({ exec: fakeExec(answer).exec }));
+		assert.deepEqual(out, { failed: "unreadable" }, String(answer));
+	}
+	const f = fakeExec(ITEM);
+	assert.deepEqual(await readKeychainItemText(LOGIN, mac({ platform: "linux", exec: f.exec })), { failed: "unreadable" });
+	assert.deepEqual(f.calls, [], "no other platform runs security");
+});
+
+test("deleting a moved login's item: by service and user; gone already counts as gone; any other failure is false", async () => {
+	const f = fakeExec("");
+	assert.equal(await deleteKeychainItem(LOGIN, mac({ exec: f.exec })), true);
+	assert.deepEqual(f.calls[0]!.args, ["delete-generic-password", "-s", keychainService(LOGIN), "-a", "someone"]);
+	assert.equal(await deleteKeychainItem(LOGIN, mac({ exec: fakeExec(new KeychainExecError(44)).exec })), true);
+	assert.equal(await deleteKeychainItem(LOGIN, mac({ exec: fakeExec(new KeychainExecError(36)).exec })), false);
+	assert.equal(await deleteKeychainItem(LOGIN, mac({ exec: fakeExec(new Error("boom")).exec })), false);
+	const g = fakeExec("");
+	assert.equal(await deleteKeychainItem(LOGIN, mac({ platform: "linux", exec: g.exec })), false);
+	assert.deepEqual(g.calls, []);
+});
+
+test("a failed security run's error carries its exit status, never its output", () => {
+	const err = new KeychainExecError(36);
+	assert.equal(err.message, "keychain read failed");
+	assert.deepEqual([err.exitCode, err.timedOut], [36, false]);
 });

@@ -7,11 +7,12 @@
  * CLAUDE_CONFIG_DIR a login runs with (accounts.ts claudeConfigDirEnv), and read here only when the
  * login's file is missing.
  *
- * Only read, never written: Claude Code renews a token by rewriting the item, so every token read
- * runs again rather than keeping it. The item's text lives in memory for one read and is never
- * logged, cached or written; a failure of any kind is quiet (undefined). Whether an item exists
- * (and since when) is read from its attributes alone, never the secret. No platform but darwin
- * ever runs `security`.
+ * Never written: Claude Code renews a token by rewriting the item, so every token read runs again
+ * rather than keeping it. The item's text lives in memory for one read and is never logged, cached
+ * or written; a failure of any kind is quiet (undefined, or a reason code that carries no text).
+ * Whether an item exists (and since when) is read from its attributes alone, never the secret. The
+ * one change Sova makes is deleting a login's item once the login has moved to another device
+ * (Sova's pool, after the receiver stored its copy). No platform but darwin ever runs `security`.
  *
  * Node builtins only (and Bun's own `bun:ffi` when running on Bun), and nothing from ./accounts.ts
  * (which imports this).
@@ -30,8 +31,22 @@ const SECURITY = "/usr/bin/security";
 const MAX_ITEM_BYTES = 64 * 1024;
 
 type ExecOptions = { timeout: number; maxBuffer: number };
-/** Runs `file args` and resolves its stdout; rejects on any failure. Tests pass a fake. */
+/**
+ * Runs `file args` and resolves its stdout; rejects on any failure, with a KeychainExecError when
+ * its exit status (or a timeout) is known. Tests pass a fake.
+ */
 export type KeychainExec = (file: string, args: string[], options: ExecOptions) => Promise<string>;
+/** A failed `security` run: its exit status and whether it timed out, never its output. */
+export class KeychainExecError extends Error {
+	constructor(readonly exitCode?: number, readonly timedOut = false) {
+		super("keychain read failed");
+		this.name = "KeychainExecError";
+	}
+}
+/** `security`'s exit status for errSecInteractionNotAllowed (-25308): the keychain is locked. */
+export const SECURITY_EXIT_LOCKED = 36;
+/** `security`'s exit status for errSecItemNotFound (-25300). */
+export const SECURITY_EXIT_NOT_FOUND = 44;
 /** The same, synchronously: returns stdout, throws on any failure. */
 export type KeychainExecSync = (file: string, args: string[], options: ExecOptions) => string;
 
@@ -49,7 +64,8 @@ export interface KeychainOptions {
 // The error (which carries stdout) is dropped, so the item never reaches a message.
 const execSecurity: KeychainExec = (file, args, options) =>
 	new Promise((resolve, reject) => {
-		execFile(file, args, { ...options, encoding: "utf8", windowsHide: true }, (err, stdout) => (err ? reject(new Error("keychain read failed")) : resolve(stdout)));
+		execFile(file, args, { ...options, encoding: "utf8", windowsHide: true }, (err, stdout) =>
+			err ? reject(new KeychainExecError(typeof err.code === "number" ? err.code : undefined, err.killed === true)) : resolve(stdout));
 	});
 const execSecuritySync: KeychainExecSync = (file, args, options) => {
 	try {
@@ -149,6 +165,51 @@ export async function readKeychainCredentials(configDir: string | undefined, o: 
 	} catch {
 		return undefined;
 	}
+}
+
+/** Why a login's item could not be read for a move: no text ever. */
+export type KeychainReadFailure = "locked" | "timeout" | "unreadable";
+
+/**
+ * A login's item text exactly as Claude Code stored it (the newline `security -w` adds removed), for
+ * the login to leave this Mac as its credentials file: never reshaped, never kept. Only a JSON object
+ * passes. `failed` names why not: the keychain is locked, `security` timed out (it asked for
+ * permission, or hung), or anything else (no item, not applicable, not JSON).
+ */
+export async function readKeychainItemText(configDir: string | undefined, o: KeychainOptions = {}): Promise<{ text: string } | { failed: KeychainReadFailure }> {
+	if (!keychainApplies(o)) return { failed: "unreadable" };
+	let out: string;
+	try {
+		out = await (o.exec ?? execSecurity)(SECURITY, ["find-generic-password", "-s", keychainService(configDir), "-a", keychainAccount(o.env), "-w"], { timeout: KEYCHAIN_TIMEOUT_MS, maxBuffer: MAX_ITEM_BYTES });
+	} catch (err) {
+		if (err instanceof KeychainExecError && err.timedOut) return { failed: "timeout" };
+		return { failed: err instanceof KeychainExecError && err.exitCode === SECURITY_EXIT_LOCKED ? "locked" : "unreadable" };
+	}
+	const text = out.endsWith("\n") ? out.slice(0, -1) : out;
+	try {
+		const parsed = JSON.parse(text) as unknown;
+		if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return { failed: "unreadable" };
+	} catch {
+		return { failed: "unreadable" };
+	}
+	return { text };
+}
+
+/**
+ * Delete a login's item (`security delete-generic-password`): only once the login has moved to
+ * another device and that device stored its copy, so one refresh token never has two live copies.
+ * True when it is gone (deleted now, or there was none); false on any other failure. darwin only.
+ */
+export async function deleteKeychainItem(configDir: string | undefined, o: KeychainOptions = {}): Promise<boolean> {
+	if (!keychainApplies(o)) return false;
+	const service = keychainService(configDir);
+	try {
+		await (o.exec ?? execSecurity)(SECURITY, ["delete-generic-password", "-s", service, "-a", keychainAccount(o.env)], { timeout: KEYCHAIN_TIMEOUT_MS, maxBuffer: MAX_ITEM_BYTES });
+	} catch (err) {
+		if (!(err instanceof KeychainExecError && err.exitCode === SECURITY_EXIT_NOT_FOUND)) return false;
+	}
+	mtimes.delete(service);
+	return true;
 }
 
 const MDAT_RE = /"mdat"<timedate>=0x[0-9A-Fa-f]+\s+"(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})Z/;

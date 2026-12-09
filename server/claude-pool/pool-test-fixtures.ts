@@ -41,6 +41,8 @@ export function makeWorld(ids: string[], clock: { now: number }, procScan: () =>
   const logs: string[] = [];
   /** Pairs ("a>b", either order) that never talk directly: the document goes through the others. */
   const cut = new Set<string>();
+  /** What `from` knows of its grant with `to` ("from>to"): not shared by `from`, or denied by `to`. */
+  const access = new Map<string, { shared?: false; denied?: true }>();
   const build = (d: Omit<Device, "agent"> & { agent?: PoolAgent }): PoolAgent =>
     new PoolAgent({
       agentDir: d.agentDir,
@@ -48,7 +50,7 @@ export function makeWorld(ids: string[], clock: { now: number }, procScan: () =>
       self: () => d.id,
       selfLabel: () => d.id.toUpperCase(),
       peers: () => ids.filter((x) => x !== d.id).map((x) => direct(d.id, x)),
-      peerInfo: () => ids.filter((x) => x !== d.id).map((x) => ({ id: x, label: x.toUpperCase(), up: !devices.get(x)!.offline })),
+      peerInfo: () => ids.filter((x) => x !== d.id).map((x) => ({ id: x, label: x.toUpperCase(), up: !devices.get(x)!.offline, ...access.get(`${d.id}>${x}`) })),
       defaultClaudeDir: d.claudeDir,
       now: () => clock.now,
       tickMs: 0,
@@ -104,6 +106,7 @@ export function makeWorld(ids: string[], clock: { now: number }, procScan: () =>
     crashed,
     logs,
     cut,
+    access,
     /** The process on `id` died and started again: a fresh agent, the same files. */
     restart(id: string) {
       const d = dev(id);

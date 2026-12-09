@@ -24,7 +24,7 @@ One list row gets one alone anyway: the session pane's worker row
 (§app.subagents-pane/worker-rows, line 1). The sidebar's session rows (§app/session-list), the
 Agents board's rows (§app.insights/team-cards) and a project Sessions tab's rows
 (§app.project-overseer/sessions-list) draw no ring of their own: their context is the arc of the
-composer's waiting glyph (§chat.composer/waiting-badge) — the sidebar row's sigil under its time,
+composer's waiting glyph (§chat.composer/waiting-badge) — the sidebar row's sigil at its right,
 the board's and Sessions tab's title glyph — which steps, hides and words its reading by the same
 rules (no arc without a window or right after a compaction; the hover "Context: {n}% used, as of
 the last reply", which the sidebar's sigil follows with its open questions). The heads borrow the

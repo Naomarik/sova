@@ -25,6 +25,9 @@
 /* ---- The bar: search, filter chips, and the count they answer to ---- */
 .board-bar { display: flex; flex-direction: column; gap: var(--space-3); }
 .board-search { max-width: 480px; }
+/* The search, then the host menu (mesh only) beside it; on a narrow board the menu wraps under the search. */
+.board-bar-top { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+.board-bar-top .board-search { flex: 1 1 260px; min-width: 0; }
 .board-filters { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 /* A filter is a toggle, so it's a button with aria-pressed; round, like every chip. A set one says
    so with a check as well as the tint, never by tint alone. */

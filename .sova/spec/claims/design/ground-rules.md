@@ -170,6 +170,7 @@ and `fill="none" stroke="currentColor"`.
 | `chevron-left.svg` / `chevron-right.svg` | Also: lightbox Previous Image / Next Image |
 | `check.svg` | The copy button's icon for 1.5s after a copy; the current-model mark |
 | `check-circle.svg` | Ready on the session row's branch status (§app.session-list/content-rules "Row line 3"); in drawings (vis), the ok tone icon |
+| `check-double.svg` | Landed on the session row's branch status (§app.session-list/content-rules "Row line 3"), and, when every branch has landed, in place of the branch icon on the chat's worktrees control and before "{n} landed" in its window's summary (§chat.composer/worktrees-control): two ticks, the second offset right, far enough apart to stay two at 12px. New, drawn on the system grid |
 | `folder.svg` | Folder picker rows, cwd group label, the group picker's group tiles |
 | `info.svg` | Info rows, info banners |
 | `alert-circle.svg` | Error banners, warn banners; needs you on the session row's branch status (§app.session-list/content-rules "Row line 3") |
@@ -259,10 +260,13 @@ Selected rows and user bubbles take `--color-accent-tint`. Anything else that "n
 status (`--status-*`), and always pairs a dot or icon with a word.
 
 A session row's branch marks (§app.session-list/content-rules "Row line 3") each take their
-state's tone: ready and done success, needs you warn, needs a fix error, waiting for the merge
+state's tone: ready, done and landed success, needs you warn, needs a fix error, waiting for the merge
 thread and queued info, and checking `--color-accent` (a small, still glyph). Each status is also a symbol of its own, with no word on the row, its words in
 its `title` and the row's accessible name, so neither colour nor a missing word is ever the only
-signal; its checking mark stays still (Motion). The worktree count beside them stays muted.
+signal; its checking mark stays still (Motion). The three success marks are three shapes (ready a
+check in a circle, done a plain check, landed a double check), so green is never what tells them
+apart. Landed marks last, so most older rows carry one and green on a row no longer means ready
+alone; the shape still does. The worktree count beside them stays muted.
 
 The waiting glyph's context arc (§chat.composer/waiting-badge), on the composer's badge and on
 every row of the Agents board and a project's Sessions tab (§app.insights/team-cards,

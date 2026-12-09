@@ -86,6 +86,7 @@ import type {
   TranscriptItem,
   ToolContentResponse,
   TranscriptRows,
+  LightTranscript,
   UploadResult,
   UsageHistory,
   UsageHistoryStrip,
@@ -1043,10 +1044,18 @@ function noteAttachmentsHost(path: string, items: TranscriptItem[]): TranscriptI
   return upgradeLegacyRows(items);
 }
 
-/** The whole branch with each row light (`view=light`): what the session pane reads of every row,
-    without the replies' text, tools' output and image bytes that only the thread draws. */
-export const fetchTranscriptLight = (path: string) =>
-  request<{ items: TranscriptItem[] }>(`/api/transcript?path=${encodeURIComponent(path)}&view=light&${WIRE}`).then((r) => noteAttachmentsHost(path, r.items));
+/** The session pane's light rows (LightTranscript): the whole branch, or, with `after`, only the rows
+    after the copy's last one while the server still has the row set it came from (`set`). Additive: a
+    server that predates the ask ignores it and answers the whole branch. `signal` aborts the read. */
+export const fetchTranscriptLight = (path: string, after?: { after: string; set?: string }, signal?: AbortSignal) => {
+  const q = new URLSearchParams({ path, view: "light" });
+  if (after) {
+    q.set("after", after.after);
+    if (after.set) q.set("set", after.set);
+  }
+  q.set(WIRE_PARAM, "2");
+  return request<LightTranscript>(`/api/transcript?${q}`, signal ? { signal } : undefined).then((r) => ({ ...r, items: noteAttachmentsHost(path, r.items) }));
+};
 
 /** The transcript plus its context-window fill (null when unknown or stale). */
 export const fetchTranscriptWithContext = (path: string) =>
@@ -1199,8 +1208,8 @@ export const fetchExtensions = () => request<ExtensionInfo[]>("/api/extensions")
 /** Every /explain artifact in the store, newest first (they're kept forever). */
 export const fetchExplanations = () => request<ExplanationInfo[]>("/api/explanations");
 
-export const fetchSessionInsight = (path: string) =>
-  request<SessionInsight>(`/api/insights/session?path=${encodeURIComponent(path)}`);
+export const fetchSessionInsight = (path: string, signal?: AbortSignal) =>
+  request<SessionInsight>(`/api/insights/session?path=${encodeURIComponent(path)}`, { signal });
 
 /** The workers the session's live record doesn't list, read from its file on request. */
 export const fetchHiddenWorkers = (path: string) =>

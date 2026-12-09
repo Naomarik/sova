@@ -103,6 +103,14 @@ describe("a busy chat", () => {
     assert.equal(wt.branches?.length, 2);
     assert.match(wt.branches![0]!, /^feat\/a: /);
   });
+
+  test("the Worktrees figure stays every tracked worktree; landed ones get their mark, last, and their lines", () => {
+    const c = rowCardOf(session({ branches: [branch("feat/a", { queue: { state: "needs-fix", commit: SHA } }), branch("feat/b", { status: "merged" }), branch("feat/c", { queue: { state: "landed", commit: SHA } })] }), opts());
+    const wt = c.facts.find((f) => f.label === "Worktrees")!;
+    assert.equal(wt.value, "3", "landed ones included, unlike the row's ⑂");
+    assert.deepEqual(wt.marks?.map((m) => [m.kind, m.icon, m.words]), [["fix", "alert-triangle", "1 branch needs a fix"], ["landed", "check-double", "2 branches landed"]]);
+    assert.equal(wt.branches?.length, 3);
+  });
 });
 
 describe("after a merge", () => {

@@ -1158,7 +1158,8 @@ unchanged.
   start." banner says it (§chat.transcript/states). So a truly broken chat shows that banner after
   two failed starts on the server, about 80 s at most when each start hangs until its boot wait
   gives up, and the tab's own reconnects after it add no second banner. A message sent on an
-  earlier connection, after its `hello`, never comes back this way: that chat may have taken it. A
+  earlier connection, after its `hello`, never comes back this way: that chat may have taken it
+  (a link to it that drops, §chat.transcript/send-on-a-dropped-link). A
   click on an Overseer's card is the one message that never comes back to the composer: its card's
   buttons come back instead (§app.overseer/confirm). A message
   handed to the server for a chat still starting is the server's to deliver from then on, whether
@@ -1333,6 +1334,48 @@ waits through a drop (§chat.composer/disabled-states).
   No toast or notice says so. A tab still on the chat gets it back through the usual refusal
   (§chat.transcript/instant-open, "Nothing typed or sent is lost, nor sent twice"); a tab that
   moved elsewhere in the app puts it back into that chat's draft itself.
+
+## §chat.transcript/send-on-a-dropped-link — A message sent as an open chat's link drops is the server's to deliver
+
+A chat that is already open can lose the server's link to its process just as a message is sent:
+a frozen machine, or a process too busy to answer for about 30 s. That message is never lost and
+never runs twice, as for a chat still starting (§chat.transcript/send-while-starting).
+
+- **Sent again when the link is back.** The server keeps each message and steer the chat hasn't
+  answered for (taken, refused, or gone from its queue) and sends it again, in the order sent, as
+  soon as the link is back to the same process (the chat's own `hello` names the same process);
+  one sent while the link is down waits for it too.
+  The chat takes each message once by its id, so one it already took is only answered as taken
+  again, never run twice (§chat.transcript/send-while-starting, "Exactly once"). The server keeps
+  up to 200 per chat; past that the oldest comes back to the composer as below, never dropped
+  in silence.
+- **Nothing shows meanwhile.** Its row keeps reading `Sending…`, through the chat's new `hello`,
+  until the chat answers; no notice, toast or announcement.
+- **Back to the composer when the chat stays out of reach.** When the link isn't back within about
+  15 s (the wait a reconnecting chat gets, §app.chat-processes/server-messages), or the chat's
+  process is replaced (a reload, or a `hello` naming another process) or stops meanwhile, nothing is sent
+  again: each kept message comes back to the composer, and a toast, read out, says why, one for
+  each message (§design.copy-deck/composer):
+  - one the server had written to the chat, which may have arrived: "The chat couldn't be reached,
+    so your message is back in the composer. It may have arrived already: check the thread before
+    sending it again.", its row leaving the thread;
+  - one the server never wrote (sent while the link was down): "The chat couldn't be reached, so
+    your message wasn't sent. It's back in the composer.", its row going at the chat's next `hello`.
+
+  With no tab left to hear it, the text goes back as the chat's saved draft, quietly
+  (§chat.transcript/send-while-starting, "What can't be delivered comes back quietly"); an
+  Overseer card's click never does (§app.overseer/confirm).
+- **Stop takes them back.** Stop pressed while the link is down brings back, at once, every
+  message that tab sent and the chat hasn't answered for, one still waiting on the server's check
+  of its folder (§chat.transcript/send-while-starting) included, with the same toasts and rows as
+  above; none of them
+  is sent again after the link is back, so nothing stopped starts later. Other tabs' messages are
+  unaffected. The Stop itself reaches no chat while the link is down, so a turn already running
+  goes on after the link is back.
+- **A shell command is never sent again.** One the chat hasn't answered when the link drops goes
+  back to its box with "The connection dropped before the chat answered. Check the chat before you
+  run it again.", and one run while the link is down is refused to its box at once
+  (§chat.shell-mode/box, §chat.shell-mode/who).
 
 ## §chat.transcript/own-writes-across-restart — The server's own writes survive a restart
 

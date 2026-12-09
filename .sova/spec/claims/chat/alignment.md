@@ -422,6 +422,10 @@ card, which "Hide tool calls" folds like any other.
     <button type="button" class="button button-sm" aria-disabled="true|absent" aria-describedby="align-doc-{n}-hint"
             title="{reason}">Go With Recommendations</button>
     <span class="align-doc-foot-hint" id="align-doc-{n}-hint">Or pick some answers and type the rest below. | {reason}</span>
+    <!-- or, nothing left to answer and not yet implementing (below), in the same slot: -->
+    <button type="button" class="button button-sm" aria-disabled="true|absent" aria-describedby="align-doc-{n}-hint"
+            title="{reason}">Begin</button>
+    <span class="align-doc-foot-hint" id="align-doc-{n}-hint">Or type what to change below. | {reason}</span>
   </div>
 </article>
 <!-- an earlier revision -->
@@ -501,7 +505,9 @@ card, which "Hide tool calls" folds like any other.
 - **Answerable card.** Only in a chat Sova holds (the chat view, never a live watch, the Overseer's
   watch or a worker transcript), with the **align** minor mode on in that chat, and not in the
   Overseer, a project overseer or a baton session. Even there, only the **newest revision** of an
-  **open** alignment (not done or dropped) with **at least one open question** answers; every
+  **open** alignment (not done or dropped) with **at least one open question** answers, and the
+  same newest card with **nothing left to answer** that hasn't started implementing (aligning or
+  confirmed) shows its foot with Begin (below); every
   earlier revision, an older session's `align-doc` card and a settled document stay read-only.
   A feature request chat's plans are answered by its owner on the owner page instead, on a plan
   card of their own (§app.project-assistant/feature-chats); in Sova its card stays read-only.
@@ -536,7 +542,7 @@ card, which "Hide tool calls" folds like any other.
   Send works with picks and no text. A refused send keeps both. The agent reads the first part as
   `accept` of exactly those questions, and each option ("2b": q2's option b) and typed answer as a
   `decide`.
-- **Go With Recommendations.** The card's foot has one button (secondary, `button-sm`; with
+- **Go With Recommendations.** While a question is open, the card's foot has one button (secondary, `button-sm`; with
   adversarial review switched on, also Review Plan or Review Implementation, §chat.alignment-review/card), with the
   hint "Or pick some answers and type the rest below." beside it. It sends only its own message:
   `{al_N}: go with your recommendations for every open question, and go ahead.` — which the agent
@@ -545,6 +551,18 @@ card, which "Hide tool calls" folds like any other.
   §chat.composer/disabled-states), while a turn runs ("Wait for the turn to end."), and while the
   composer holds a draft — typed text, an attachment or picks ("Send or clear your draft first.").
   After it sends, that alignment's picks clear and focus moves to the composer.
+- **Begin.** Once nothing is left to answer (no open question) and the alignment hasn't started
+  implementing (aligning or confirmed), Begin takes Go With Recommendations' slot in the foot,
+  never both: on any such card, including one that never had a question. It is the same small
+  secondary button, never accent (Send keeps it), with the hint "Or type what to change below."
+  beside it. It sends only its own message, as if you typed it in the composer:
+  `{al_N}: go ahead.` — which the agent reads as the go-ahead: status `implementing`, then it
+  starts. It waits for the same three reasons as Go With Recommendations, each its title and in
+  place of the hint: the composer's send blocked (that reason), "Wait for the turn to end.", and
+  "Send or clear your draft first.". After it sends, focus moves to the composer. It is gone once
+  the alignment is implementing, and never on a folded done or dropped card or an earlier
+  revision. With adversarial review switched on it sits before Review Plan, and hides with the
+  whole foot while the plan review runs (§chat.alignment-review/card).
 - **Links.** A question's links: one quiet line opening to a read-only list; a waiting step:
   one muted "waits on qN" pill with a popover (§chat.alignment/links).
 - While a run streams, the call's card appears as soon as its result arrives, from the result's
@@ -675,8 +693,8 @@ more before the change, is read again from its start). After a restart Sova know
 (§app.session-list/saved-listing) whether a file has an `align` result and its open questions, but not its parsed
 lines: a file with one that changed while Sova was stopped is read once from its start, then as above.
 
-- **The row's sigil.** A session row shows its open questions as the number in its sigil, under
-  the time (§app.session-list/content-rules), by the composer's own rule rather than the waiting
+- **The row's sigil.** A session row shows its open questions as the number in its sigil, at the
+  row's right (§app.session-list/content-rules), by the composer's own rule rather than the waiting
   rule above: every open question of its open alignments on the active branch, for as long as the
   alignment is open, whether or not the session waits on them, with align on or off, on the open
   chat's own row and while the chat replies. Each open alignment adds a dot under the number. So

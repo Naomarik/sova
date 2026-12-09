@@ -781,10 +781,12 @@ rows carry the same answer for a merged one.
 its branch merged into its base (the merged rule above without the clean tree), clean or not, or,
 its folder gone, whether it reads merged by the removed rule above (`merged: true`). A merged tree
 with uncommitted changes carries it while its own state stays stale or in progress, as above: the
-Session tab's chip, the badge and the attention digest still read that state. The session row no
-longer counts merged worktrees: it shows its worktree count and one mark per branch state
-instead, each counted over the chat's own rows by the chat's own rule
-(§app.session-list/content-rules "Row line 3", §chat.composer/worktrees-control).
+Session tab's chip, the badge and the attention digest still read that state. The session row
+counts merged worktrees again, as landed: it shows how many of its worktrees haven't landed, one
+mark per branch state, and a landed mark that counts the branches reading Landed, Merged or
+Landed · cleaned up, each counted over the chat's own rows by the chat's own rule
+(§app.session-list/content-rules "Row line 3", §chat.composer/worktrees-control). A merged
+tree with uncommitted changes reads Stale there and is not counted as landed.
 
 **The row's badge** (§app.session-list/anatomy) is one short phrase from the session's worktrees,
 the first that holds: "ready" (a worktree reads Ready to land or Done; never one Not marked done)
@@ -798,8 +800,8 @@ one its branch status cannot**: "restart pending", after the branch status and t
 follow-up count, never "merged", and never the ready phrase, which the status and its words carry.
 The follow-up check still runs and its answer still travels with the row (§app.decisions/merge-followup):
 what it finds is the "Open work ({weight}): {cue}" line in the `title` below and in the row's
-details card while that is on (§app.session-list/hover-card), and, when significant, the digest's "Merged with open work" item, never a count on the row; a row whose only
-fact was that count is a two-line row. An **empty leftover
+details card while that is on (§app.session-list/hover-card), and, when significant, the digest's "Merged with open work" item, never a count on the row, so it never
+changes a row's height. An **empty leftover
 worktree** — no commit of its own, a clean tree, nothing running — never changes the badge. Its `title` names each worktree with its state ("feat/a: ready to land,
 19 commits ahead", or landing specs, done, not marked done) and every
 routine follow-up in words, one line each (on the row: the worktrees' `title`, and the badge's own

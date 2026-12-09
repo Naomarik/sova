@@ -27,7 +27,7 @@ import {
   type ServerToolCtxWire,
 } from "../../shared/chat-runtime-wire";
 import type { ToolResult } from "../../shared/harness";
-import type { ChatServerMessage } from "../../shared/protocol";
+import type { ChatClientMessage, ChatServerMessage } from "../../shared/protocol";
 import { claudeChildState, releaseIdleClaudeChildren } from "../../pi-config/extensions/claude-code/provider/children";
 import {
   acquireChat,
@@ -164,8 +164,19 @@ export const GONE_CALL = "That tool call is no longer running.";
 /** The text a pane gets when its chat process closes to reload on current code (ChatView reconnects quietly). */
 export const RELOAD_MESSAGE = "Reconnecting. Your draft is kept.";
 
+/** Test only (the chat-runtime trial's tlost): a pane's prompt or steer whose text holds this marker is taken, then the
+    link drops before the chat's answer reaches its server, once per send; with `<marker>+away` in its text the chat
+    also takes no server for SOVA_CHAT_TEST_AWAY_MS (default 20 s), as a chat no server can reach. Unset: never. */
+const TEST_CUT_AT = process.env.SOVA_CHAT_TEST_CUT_LINK_AT || "";
+const TEST_AWAY_MS = Number(process.env.SOVA_CHAT_TEST_AWAY_MS) > 0 ? Number(process.env.SOVA_CHAT_TEST_AWAY_MS) : 20_000;
+
 export class ChatRuntimeHost {
   private state: State = "ready";
+  /** The test cut (TEST_CUT_AT): the sends cut after already, the link whose answers are dropped, and until when no
+      server is taken. */
+  private readonly testCut = new Set<string>();
+  private testMuted: Link | null = null;
+  private testAwayUntil = 0;
   private chat: ChatSession | null = null;
   private link: Link | null = null;
   private epoch = 0;
@@ -233,6 +244,21 @@ export class ChatRuntimeHost {
     setWorkerHostSource((parent) => this.workers.bind(parent));
     this.ticker = setInterval(() => this.tick(), o.tickMs ?? 1_000);
     this.ticker.unref?.();
+  }
+
+  /** Whether a new connection is served now (link.ts ServeLinkOptions.accepting): always, but in the test cut's away. */
+  accepting(): boolean {
+    return Date.now() >= this.testAwayUntil;
+  }
+
+  /** The test cut (TEST_CUT_AT) a pane's message asks for: none, a cut, or a cut and an away. Once per send. */
+  private testCutOf(msg: ChatClientMessage): "cut" | "away" | null {
+    if (!TEST_CUT_AT || (msg.type !== "prompt" && msg.type !== "steer")) return null;
+    const text = String(msg.text ?? "");
+    const id = String(msg.clientId ?? "");
+    if (!text.includes(TEST_CUT_AT) || this.testCut.has(id)) return null;
+    this.testCut.add(id);
+    return text.includes(`${TEST_CUT_AT}+away`) ? "away" : "cut";
   }
 
   /** The hello for a new connection (link.ts adds proto and epoch). */
@@ -378,7 +404,14 @@ export class ChatRuntimeHost {
       // Who typed it, as the server said beside the frame (§app.extensions/senders).
       const member = f.member === undefined ? undefined : memberOf(f.member);
       if (member) setFrameMember(f.msg, member);
+      const cut = this.testCutOf(f.msg);
+      if (cut) this.testMuted = link;
       this.chat.handle(c, f.msg);
+      if (cut) {
+        this.log(`test: the link drops after taking a pane's ${f.msg.type}${cut === "away" ? `, and no server is taken for ${TEST_AWAY_MS} ms` : ""}`);
+        if (cut === "away") this.testAwayUntil = Date.now() + TEST_AWAY_MS;
+        link.close({ reason: "lost" });
+      }
       this.pokeSoon();
     }));
     link.on("client.detach", mine((f: FrameOf<"client.detach">) => {
@@ -734,7 +767,7 @@ export class ChatRuntimeHost {
       return;
     }
     const out = (json: string) => {
-      if (this.link === link && this.clients.has(f.clientId)) link.send({ t: "client.send", clientId: f.clientId, json });
+      if (this.link === link && this.testMuted !== link && this.clients.has(f.clientId)) link.send({ t: "client.send", clientId: f.clientId, json });
     };
     const client: ChatClient = {
       send: (msg) => out(JSON.stringify(msg)),

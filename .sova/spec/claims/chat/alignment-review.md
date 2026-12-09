@@ -158,11 +158,13 @@ implementing, not only while a question is open:
   phase ("al_3: run the adversarial implementation review now (align review, phase diff), whatever
   the rule says."), as Go With Recommendations does, blocked the same way. Once a phase ran, its
   verdict line shows in place of its button; no button grants a second round.
+- On a fully answered card not yet implementing, the foot holds Begin (§chat.alignment/card)
+  before Review Plan or the plan's verdict line, both blocked the same way.
 - While the plan review runs, the card shows only its header and one status line, led by the live
   dot: "Plan review in progress — the alignment may change; it shows once the review finishes.",
   with the reviewer's model beside it when recorded. The summary, approach, questions with their
   options, the folded sections and the whole foot stay hidden until the review records its
-  verdict, because the review may still change any of them.
+  verdict, because the review may still change any of them. Begin hides with the rest of the foot.
 - With no reviewer set for the chat's profile, the button is disabled with that reason.
 - Under a review button, one line says what a review is: "An independent reviewer reads it and
   reports problems. It can't change code or run anything." It shows only with the button, so never

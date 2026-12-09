@@ -1385,6 +1385,10 @@ class ChatSession {
       `true` once acknowledged, `false` while still being taken. One sent again (a view coming back,
       a second tab, a retry) never runs twice. Bounded, oldest out. */
   private readonly takenSends = new Map<string, boolean>();
+  /** A send still being taken when its id came again (its pane linked to this chat anew, the first pane's link gone):
+      its answer goes to the one that asked last, so a send sent again is never left unanswered
+      (§chat.transcript/instant-open). Bounded like takenSends. */
+  private readonly sendAskers = new Map<string, ChatClient>();
   /** The browser messages waiting behind a model switch or a rewind still under way, in arrival
       order (§chat.transcript/send-while-starting); null when none is. */
   private behind: Promise<void> | null = null;
@@ -4063,7 +4067,16 @@ class ChatSession {
   private ackSend(client: ChatClient, clientId: string | undefined, queued: boolean): void {
     if (!clientId) return;
     this.takenSends.set(clientId, true);
-    client.send({ type: "send_ack", clientId, queued });
+    this.askerOf(client, clientId).send({ type: "send_ack", clientId, queued });
+  }
+
+  /** Who hears the answer to send `clientId`: the client that asked last while it was being taken, else `client`.
+      Asked once: the answer settles it. */
+  private askerOf(client: ChatClient, clientId: string | undefined): ChatClient {
+    if (!clientId) return client;
+    const last = this.sendAskers.get(clientId);
+    this.sendAskers.delete(clientId);
+    return last && this.clients.has(last) ? last : client;
   }
 
   /** Whether a prompt or steer by this id was taken (or is being taken) already: a taken one is
@@ -4076,6 +4089,12 @@ class ChatSession {
       return false;
     }
     if (taken) client.send({ type: "send_ack", clientId, queued: this.queue.snapshot().some((it) => it.id === clientId) });
+    else {
+      // Still being taken: its answer (an acknowledgement or a refusal) comes to this asker.
+      this.sendAskers.delete(clientId);
+      this.sendAskers.set(clientId, client);
+      if (this.sendAskers.size > TAKEN_SENDS_MAX) this.sendAskers.delete(this.sendAskers.keys().next().value!);
+    }
     return true;
   }
 
@@ -4120,7 +4139,7 @@ class ChatSession {
       // Refused before it was taken: the same id may be sent again.
       if (clientId && this.takenSends.get(clientId) === false) this.takenSends.delete(clientId);
       const code = errorCode(err);
-      client.send({ type: "error", code, message: err instanceof Error ? err.message : String(err), ...(clientId ? { clientId } : {}) });
+      this.askerOf(client, clientId).send({ type: "error", code, message: err instanceof Error ? err.message : String(err), ...(clientId ? { clientId } : {}) });
     };
     if (this.disposed) {
       // A prompt comes back to the draft first; the reconnect alone would drop it in silence.

@@ -108,6 +108,7 @@ const answer = (over: Partial<AlignAnswer> = {}): AlignAnswer => ({
   tickBlocked: () => null,
   goBlocked: () => null,
   goWithRecommendations() {},
+  goAhead() {},
   review: () => true,
   reviewBlocked: () => null,
   requestReview() {},
@@ -121,7 +122,7 @@ test("card, feature off: no review line, button or verdict — even for a docume
   assert.ok(!html.includes("align-review"), "no review markup at all");
   assert.ok(!html.includes("Review Plan") && !html.includes("Plan reviewed"));
   assert.ok(!html.includes(REVIEW_ABOUT), "no explainer");
-  assert.ok(!html.includes("card-foot"), "every question answered: no foot, as before");
+  assert.match(html, /<div class="card-foot align-doc-foot"><button[^>]*>Begin<\/button><span class="align-doc-foot-hint"[^>]*>Or type what to change below\.<\/span><\/div>/, "every question answered: Begin alone");
 });
 
 test("card, feature on: body lines everywhere; the foot only on the answerable newest card", () => {
@@ -129,9 +130,9 @@ test("card, feature on: body lines everywhere; the foot only on the answerable n
   try {
     assert.equal(adversarialReview(), true);
     const d = doc();
-    // All questions answered: the foot shows for review alone, with no Go button.
+    // All questions answered: Begin, then Review Plan; no Go With Recommendations.
     const html = draw(d, answer({ current: () => d }));
-    assert.match(html, /<button[^>]*class="button button-sm align-review-button"[^>]*>Review Plan<\/button>/);
+    assert.match(html, /<button type="button" class="button button-sm"[^>]*>Begin<\/button>[\s\S]*<button[^>]*class="button button-sm align-review-button"[^>]*>Review Plan<\/button>/);
     assert.ok(!html.includes("Go With Recommendations"));
     // Under the button, one line says what a review is.
     assert.equal(REVIEW_ABOUT, "An independent reviewer reads it and reports problems. It can't change code or run anything.");
@@ -143,15 +144,21 @@ test("card, feature on: body lines everywhere; the foot only on the answerable n
     const none = draw(d, answer({ current: () => d, reviewBlocked: () => NO_REVIEWER }));
     assert.match(none, /aria-disabled="true"[^>]*title="No reviewer is set/);
     assert.match(none, /<span class="align-doc-foot-hint">No reviewer is set for this chat's profile \(Settings → Profiles/, "the reason beside it");
+    // A block Begin shares (a turn running) is said once, in Begin's hint.
+    const turn = "Wait for the turn to end.";
+    const busy = draw(d, answer({ current: () => d, goBlocked: () => turn, reviewBlocked: () => turn }));
+    assert.match(busy, />Begin<\/button><span class="align-doc-foot-hint"[^>]*>Wait for the turn to end\.<\/span>/);
+    assert.equal(busy.split(turn).length - 1, 3, "twice as a title, once as a hint");
     // Running: the card holds to its header and one status line; nothing to read, tick or press.
     const open = doc({ questions: [{ ...d.questions[0]!, decision: undefined }], review: { plan: entry("running", { model: "pi · sol · high" }) } });
-    for (const running of [draw(open, answer({ current: () => open })), draw(open)]) {
+    const answeredRunning = { ...d, review: open.review };
+    for (const running of [draw(open, answer({ current: () => open })), draw(open), draw(answeredRunning, answer({ current: () => answeredRunning }))]) {
       assert.match(running, /<p class="align-review-running" role="status"><span class="live-dot" aria-hidden="true"><\/span>/);
       assert.ok(running.includes("Plan review in progress — the alignment may change; it shows once the review finishes."));
       assert.match(running, /class="align-review-model"> · pi · sol · high</);
       assert.ok(running.includes("Queue"), "the header stays");
       assert.ok(!running.includes("Persist the queue."), "no summary");
-      assert.ok(!running.includes("Go With Recommendations") && !running.includes(">Review Plan<"));
+      assert.ok(!running.includes("Go With Recommendations") && !running.includes(">Begin<") && !running.includes(">Review Plan<"));
       assert.ok(!running.includes("card-foot"), "no foot");
       assert.ok(!running.includes("align-review-about"), "so no explainer either: it goes with the button");
       assert.ok(!running.includes("align-q-options") && !running.includes('type="radio"'), "no options to pick");

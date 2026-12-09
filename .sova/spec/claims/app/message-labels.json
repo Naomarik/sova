@@ -179,9 +179,9 @@
       "server/merge-queue/queue-standing.test.ts"
     ],
     "agreed": {
-      "by": "omar",
-      "at": "2026-11-07T13:38Z",
-      "source": "pi-session:b06e603a-07aa-4e97-9efa-361431fbfd1c#4ad7d02d"
+      "by": "user",
+      "at": "2026-12-09T20:15Z",
+      "source": "pi-session:af97b588-cc58-4cbb-a9d9-03a449b07715#9c887b49"
     }
   },
   "§app/message-labels": {

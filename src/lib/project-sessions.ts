@@ -4,7 +4,7 @@
 
 import type { AttentionDigest, SessionSummary } from "../../shared/protocol";
 import type { CodingRow } from "./coding-worktrees";
-import { ordinal, queueRow, type QueueRow, type QueueRowInput } from "./merge-queue";
+import { LANDED_KEYS, ordinal, queueRow, type QueueRow, type QueueRowInput } from "./merge-queue";
 import { chatRowsOf } from "./branch-status";
 import { needsYouRows } from "./needs-you";
 
@@ -164,7 +164,7 @@ export interface BranchState {
 }
 
 const STUCK_KEYS = new Set<QueueRow["key"]>(["with-chat", "needs-fix", "needs-you", "behaviour-differs", "unattributed", "review-flagged", "drafts-changed", "conflict"]);
-const LANDED_KEYS = new Set<QueueRow["key"]>(["landed", "cleaned-up", "merged"]);
+const LANDED = new Set<QueueRow["key"]>(LANDED_KEYS);
 const DONE_KEYS = new Set<QueueRow["key"]>(["removed", "dropped"]);
 
 const firstLine = (s: string | undefined): string | undefined => s?.split("\n")[0]?.trim() || undefined;
@@ -190,7 +190,7 @@ export function branchStateOf(branch: string, row: QueueRow, extra: { position?:
     const reason = firstLine(row.reason);
     return { branch, stage: "stuck", word: "Stuck in the queue", tone: "error", why: reason && reason !== row.label ? `${row.label}: ${reason}` : row.label };
   }
-  if (LANDED_KEYS.has(k)) return { branch, stage: "landed", word: "Landed", tone: "success", ...(extra.landedAt ? { landedAt: extra.landedAt } : {}) };
+  if (LANDED.has(k)) return { branch, stage: "landed", word: "Landed", tone: "success", ...(extra.landedAt ? { landedAt: extra.landedAt } : {}) };
   if (DONE_KEYS.has(k)) return { branch, stage: "done", word: row.label, tone: "muted" };
   // Not on its way: the branch's own state, in its own words, never a bare "Not ready".
   return { branch, stage: "other", word: k === "uncommitted" && row.detail ? row.detail : row.label, tone: "muted" };

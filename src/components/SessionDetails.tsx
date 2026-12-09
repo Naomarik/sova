@@ -402,12 +402,11 @@ function RepositorySection(props: { path: string; cwd?: string; now: number; cha
   const [error, setError] = createSignal<string | null>(null);
   const [loading, setLoading] = createSignal(false);
   let run = 0;
-  const load = async (fresh: boolean) => {
+  const load = async (fresh: boolean, background: boolean) => {
     const mine = ++run;
     setLoading(true);
     try {
-      // The Refresh button is a click; the automatic re-read behind it is a background read.
-      const next = await loadGitSummary(props.path, fresh, undefined, !fresh);
+      const next = await loadGitSummary(props.path, fresh, undefined, background);
       if (mine !== run) return;
       setGit(next);
       setError(null);
@@ -423,7 +422,7 @@ function RepositorySection(props: { path: string; cwd?: string; now: number; cha
     on(path, () => {
       setGit(null);
       setError(null);
-      void load(false);
+      void load(false, false); // opening the section is a click
     }),
   );
   // A memo, so the effect below fires on a new VALUE only: `on` re-runs whenever anything it read
@@ -439,7 +438,8 @@ function RepositorySection(props: { path: string; cwd?: string; now: number; cha
       () => {
         clearTimeout(settle);
         settle = setTimeout(() => {
-          if (visible()) void load(true);
+          // A change settling behind the reader is a background refresh.
+          if (visible()) void load(true, true);
           else owed = true;
         }, GIT_SETTLE_MS);
       },
@@ -450,13 +450,13 @@ function RepositorySection(props: { path: string; cwd?: string; now: number; cha
     const g = git();
     return !g || Date.now() - g.checkedAt >= GIT_REFRESH_MS;
   };
-  const pollGit = pollEvery(() => visible() && !loading() && stale() && load(false), GIT_REFRESH_MS);
+  const pollGit = pollEvery(() => visible() && !loading() && stale() && load(false, true), GIT_REFRESH_MS);
   const onVisible = () => {
     if (!visible()) return;
     if (owed) {
       owed = false;
-      void load(true);
-    } else if (stale()) void load(false);
+      void load(true, false);
+    } else if (stale()) void load(false, false);
   };
   document.addEventListener("visibilitychange", onVisible);
   onCleanup(() => {
@@ -489,7 +489,7 @@ function RepositorySection(props: { path: string; cwd?: string; now: number; cha
           aria-label="Refresh Repository"
           title="Read git again. Nothing is fetched or changed."
           aria-disabled={loading() ? "true" : undefined}
-          onClick={() => !loading() && void load(true)}
+          onClick={() => !loading() && void load(true, false)}
         >
           <Icon name="refresh" small />
           Refresh

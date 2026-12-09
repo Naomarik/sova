@@ -31,7 +31,7 @@ import { announce } from "../lib/ui-state";
 import { SenderLink } from "./SenderLink";
 import { Banner, Chip } from "./ui";
 import "../orgs.css";
-import { pollEvery } from "../lib/request-gate";
+import { pollReads } from "../lib/request-gate";
 
 /** How often the open page reads the sender's state again, so it is live, not only as of the open. */
 const LIVE_MS = 5_000;
@@ -72,12 +72,19 @@ export function OutreachSettingsSection() {
   const off = () => !draft() || saving();
   // Live: the state alone is replaced (setOutreachInfo), never the saved file the draft rebases on.
   const [now, setNow] = createSignal(Date.now());
-  const stopLive = pollEvery(() => {
-    setNow(Date.now());
+  // The clock keeps ticking while a background read waits: only the read is a background read.
+  const clock = setInterval(() => setNow(Date.now()), LIVE_MS);
+  // The state read is a background refresh (one waiting at most); opening the section reads at once.
+  const liveReads = pollReads();
+  const live = setInterval(() => {
     if (document.hidden || busy()) return;
-    return getOutreach(managed() ?? undefined).then(setOutreachInfo, () => {});
+    void liveReads.run(() => getOutreach(managed() ?? undefined).then(setOutreachInfo, () => {}));
   }, LIVE_MS);
-  onCleanup(stopLive);
+  onCleanup(() => {
+    clearInterval(clock);
+    liveReads.stop();
+    clearInterval(live);
+  });
   // The list of senders: read on open, after a save (the saved file changes) and on Check Again.
   const savedFile = () => JSON.stringify(info()?.file ?? null);
   const [senders, { refetch: refetchSenders }] = createResource(savedFile, () => getSenders());

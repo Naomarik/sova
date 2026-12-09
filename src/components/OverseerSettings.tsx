@@ -71,9 +71,19 @@ export function OverseerSettingsSection() {
   const [autonomy, setAutonomy] = createSignal<OverseerAutonomy | null>(null);
   const readAutonomy = () => void getOverseerAutonomy().then(setAutonomy, () => setAutonomy(null));
   readAutonomy();
-  // The 15 s re-read is a background read; opening the section reads at once.
+  // The 15 s re-read is a background read; opening the section reads at once. A read withdrawn while it
+  // waited answers null, which is no answer: the last count stays on screen.
   const autonomyPoll = pollReads();
-  const autonomyTimer = setInterval(() => void autonomyPoll.run(() => getOverseerAutonomy()).then(setAutonomy, () => setAutonomy(null)), 15_000);
+  const autonomyTimer = setInterval(
+    () =>
+      void autonomyPoll.run(() => getOverseerAutonomy()).then(
+        (a) => {
+          if (a) setAutonomy(a);
+        },
+        () => setAutonomy(null),
+      ),
+    15_000,
+  );
   onCleanup(() => {
     autonomyPoll.stop();
     clearInterval(autonomyTimer);

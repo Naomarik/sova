@@ -157,7 +157,10 @@ export class ListReads<T> {
         return;
       }
     }
-    const covered = opts.within !== undefined && this.lastStart >= this.timers.now() - opts.within;
+    // A read asked for and not yet sent is current too: it is waiting for a background slot (api.ts), and
+    // its send is what `within` measures from. Without this, every ask during the wait sent one more behind it.
+    const unsent = this.current !== null && this.current.startedAt === 0;
+    const covered = opts.within !== undefined && (unsent || this.lastStart >= this.timers.now() - opts.within);
     if (this.current) {
       if (!covered) this.dirty = true;
       return;

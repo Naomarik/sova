@@ -1,8 +1,8 @@
-// Run: pnpm test -- src/lib/request-gate.test.ts. The gate alone: four background reads at once, the
-// rest in ask order, a click never queued, and one abandoned while it waits never started.
+// Run: pnpm test -- src/lib/request-gate.test.ts. The gate and the polls that read through it: four background reads at once, the
+// rest in ask order, a click never queued, one abandoned while it waits never started, and a poll keeping its place.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { requestGate } from "./request-gate";
+import { backgroundReads, pollReads, requestGate, runWithin } from "./request-gate";
 
 const started = (log: string[], name: string) => {
   let release!: () => void;
@@ -96,4 +96,134 @@ test("a read that throws or rejects frees its slot for the next one", async () =
   await assert.rejects(gate.run(() => Promise.reject(new Error("failed"))), /failed/);
   assert.equal(gate.running, 0);
   assert.deepEqual(await gate.run(() => Promise.resolve("next")), "next");
+});
+
+test("a start that answers without a promise gives its slot back, and the next read starts", async () => {
+  const gate = requestGate(1);
+  // A caller's early return: `run` gets nothing back. It must not keep the slot for the page's lifetime.
+  assert.equal(await gate.run(() => undefined), undefined);
+  assert.equal(gate.running, 0, "the slot came back");
+  // A plain value is a finished read too, not a lost slot.
+  assert.equal(await gate.run(() => "next"), "next");
+  assert.equal(gate.running, 0);
+});
+
+/** Hold every one of the page's background slots by hand, as four slow refreshes would. */
+async function holdSlots() {
+  const held: (() => void)[] = [];
+  const slots = Array.from({ length: 4 }, () => backgroundReads.run(() => new Promise<void>((go) => held.push(go))));
+  await Promise.resolve();
+  return {
+    held,
+    get free() {
+      return backgroundReads.waiting;
+    },
+    /** Free the oldest slot. */
+    freeOne() {
+      held.shift()!();
+    },
+    async done() {
+      for (const go of held) go();
+      await Promise.allSettled(slots);
+    },
+  };
+}
+
+/** Let the gate's pumps and the promises they settle run. */
+const settled = () => new Promise<void>((r) => setTimeout(r, 0));
+
+test("a poll asks the gate once while its read waits: the newest ask rides that place, the one it replaced resolves null", async () => {
+  const slots = await holdSlots();
+  try {
+    const reads = pollReads();
+    const log: string[] = [];
+    const first = reads.run(() => (log.push("first"), Promise.resolve(1)));
+    const second = reads.run(() => (log.push("second"), Promise.resolve(2)));
+    assert.equal(backgroundReads.waiting, 1, "one entry in line, never two");
+    assert.equal(await first, null, "the ask it replaced has nothing to say");
+    assert.deepEqual(log, [], "nothing started yet");
+    slots.freeOne();
+    assert.equal(await second, 2);
+    assert.deepEqual(log, ["second"], "the place in line ran the newest ask");
+  } finally {
+    await slots.done();
+  }
+});
+
+test("a poll keeps its place in line: it is sent before the reads that asked after it", async () => {
+  const slots = await holdSlots();
+  try {
+    const log: string[] = [];
+    const reads = pollReads();
+    const slow = (name: string) => backgroundReads.run(() => (log.push(name), Promise.resolve(name)));
+    const poll = reads.run(() => (log.push("poll-1"), Promise.resolve("old")));
+    const a = slow("a");
+    const b = slow("b");
+    // A tick while the poll's read still waits: same place in line, the newer read.
+    const tick = reads.run(() => (log.push("poll-2"), Promise.resolve("new")));
+    assert.deepEqual([backgroundReads.running, backgroundReads.waiting], [4, 3], "the tick did not queue a fourth entry");
+    assert.equal(await poll, null);
+    slots.freeOne();
+    assert.equal(await tick, "new");
+    assert.deepEqual(log.slice(0, 2), ["poll-2", "a"], "the poll's place in line came first, running the newest read");
+    assert.equal(await a, "a");
+    assert.equal(await b, "b");
+    assert.deepEqual(log, ["poll-2", "a", "b"]);
+  } finally {
+    await slots.done();
+  }
+});
+
+test("an ask while the poll's read is running neither stops it nor is dropped: both answer", async () => {
+  const reads = pollReads();
+  const first = reads.run(async () => "first");
+  const second = reads.run(async () => "second");
+  assert.deepEqual([await first, await second], ["first", "second"]);
+});
+
+test("stop withdraws the read still waiting, and a later ask starts nothing", async () => {
+  const slots = await holdSlots();
+  let asked = 0;
+  try {
+    const reads = pollReads();
+    const waiting = reads.run(() => (asked++, Promise.resolve(1)));
+    reads.stop();
+    assert.equal(await waiting, null);
+    await settled();
+    assert.equal(asked, 0, "the withdrawn read never started");
+    assert.equal(backgroundReads.waiting, 0, "and it left the queue");
+    assert.equal(await reads.run(() => (asked++, Promise.resolve(2))), null);
+    assert.equal(asked, 0, "nothing starts after stop");
+  } finally {
+    await slots.done();
+  }
+});
+
+test("a poll's failed read rejects — never null, so a real failure still reaches the poll's backoff", async () => {
+  const reads = pollReads();
+  await assert.rejects(reads.run(() => Promise.reject(new Error("the server said no"))), /the server said no/);
+});
+
+test("runWithin sends a read it has waited too long for, as one read, and leaves the queue", async () => {
+  const slots = await holdSlots();
+  let asked = 0;
+  try {
+    const answer = await runWithin(() => (asked++, Promise.resolve("sent anyway")), undefined, 5);
+    assert.equal(answer, "sent anyway");
+    assert.equal(asked, 1, "one read: the queued entry was withdrawn first");
+    assert.equal(backgroundReads.waiting, 0);
+  } finally {
+    await slots.done();
+  }
+});
+
+test("runWithin lets a read whose turn came in time through the gate alone", async () => {
+  const gate = requestGate(1);
+  const log: string[] = [];
+  const held = gate.run(() => (log.push("held"), Promise.resolve("held")));
+  const answer = runWithin(() => (log.push("after the held one"), Promise.resolve("gated")), undefined, 50, gate);
+  assert.deepEqual(log, ["held"], "still in line");
+  assert.equal(await held, "held");
+  assert.equal(await answer, "gated");
+  assert.deepEqual(log, ["held", "after the held one"]);
 });

@@ -174,8 +174,13 @@ export function SessionsTab(props: {
   createEffect(
     on(spendKey, (key) => {
       void readSpends(key);
-      const t = setInterval(() => void readSpends(key), USAGE_POLL_MS);
-      onCleanup(() => clearInterval(t));
+      // The minute's re-read is a background read (one waiting at most); the effect's own first read is a click's.
+      const reads = pollReads();
+      const t = setInterval(() => void reads.run(() => readSpends(key)), USAGE_POLL_MS);
+      onCleanup(() => {
+        reads.stop();
+        clearInterval(t);
+      });
     }),
   );
 

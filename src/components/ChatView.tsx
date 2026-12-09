@@ -425,9 +425,16 @@ export function ChatView(props: {
   if (props.overseer) {
     refreshAutonomy();
     // The 15 s re-read is a background refresh (one waiting at most); the open and a revoke stay click reads.
+    // A read withdrawn while it waited answers null, which is no answer: the last count stays on screen.
     const reads = pollReads();
     const timer = setInterval(() => {
-      if (props.overseer) void reads.run(() => getOverseerAutonomy()).then(setAutonomy, () => {});
+      if (!props.overseer) return;
+      void reads.run(() => getOverseerAutonomy()).then(
+        (a) => {
+          if (a) setAutonomy(a);
+        },
+        () => {},
+      );
     }, 15_000);
     onCleanup(() => {
       reads.stop();

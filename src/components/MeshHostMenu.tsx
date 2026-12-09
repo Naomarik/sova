@@ -64,7 +64,8 @@ export function MeshHostMenu(props: { value: string | null; onChange(value: stri
   });
   const readResync = () => {
     clearTimeout(resyncTimer);
-    if (!meshPeers().some((p) => p.state === "up" || p.state === "skewed") && !resync()?.hosts.some((h) => jobRunning(h.job))) return;
+    // Answers a promise even when there is nothing to read: the poll's gate gives a slot back only for one.
+    if (!meshPeers().some((p) => p.state === "up" || p.state === "skewed") && !resync()?.hosts.some((h) => jobRunning(h.job))) return Promise.resolve();
     return fetchMeshResync().then(
       (r) => {
         setResync(r);

@@ -36,7 +36,7 @@ interface Sent {
   reject(e: unknown): void;
 }
 
-function make(over: { stallMs?: number; maxStalls?: number; slowMs?: number; retryMs?: number; retryMaxMs?: number } = {}) {
+function make(over: { stallMs?: number; maxStalls?: number; slowMs?: number; retryMs?: number; retryMaxMs?: number; sentLater?: boolean } = {}) {
   const t = clock();
   const sent: Sent[] = [];
   const landed: string[] = [];
@@ -46,7 +46,8 @@ function make(over: { stallMs?: number; maxStalls?: number; slowMs?: number; ret
   const reads = new ListReads<string>({
     read: (io) =>
       new Promise<string>((resolve, reject) => {
-        io.sent();
+        // `sentLater`: the read waits for a background slot, so its clock starts when the test calls io.sent().
+        if (!over.sentLater) io.sent();
         sent.push({ io, resolve, reject });
       }),
     land: (v) => landed.push(v),
@@ -135,6 +136,19 @@ describe("ListReads", () => {
     sent[1]!.resolve("b");
     await settle();
     assert.equal(sent.length, 3);
+  });
+
+  test("within: a read still waiting for its send covers the ask, so no second read goes behind it", async () => {
+    const { sent, reads } = make({ sentLater: true });
+    reads.request();
+    // api.ts waits for a background slot before sending; an ask meanwhile must not queue one more behind it.
+    reads.request({ within: 200 });
+    sent[0]!.io.sent();
+    reads.request({ within: 200 }); // sent just now: covered by the `within` window as before
+    assert.equal(sent.length, 1);
+    sent[0]!.resolve("a");
+    await settle();
+    assert.equal(sent.length, 1, "the covering read answered, and nothing went behind it");
   });
 
   test("a stall is no byte for stallMs: progress keeps a slow read alive", async () => {

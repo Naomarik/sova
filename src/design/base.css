@@ -2729,13 +2729,13 @@ a.group-picker-tile[aria-disabled="true"] { cursor: default; color: var(--color-
 /* New activity since you last had it open: the title is bolder, as well as its dot. */
 .session-row-unread .list-title { font-weight: var(--fw-semibold); }
 
-/* The time column: the time ("replying" in Busy's info tone while it replies) and the sigil under it. Its
-   width is 8 of the time's mono characters ("replying", "12h ago"), following Settings → Text size; a longer time
+/* The time column: the time (a time even while it replies: the left column's dot says that) and the sigil under
+   it. Its width is 8 of the time's mono characters ("just now", "59m ago"), following Settings → Text size; a longer time
    ("yesterday", a date from another year) widens its own row's column, the title giving up the difference. The
    sigil keeps its place at the right, centred under the usual width, so the sigils stack on one axis down the
    list whatever the time. The words are muted mono, the meta line's voice. */
 .session-aside {
-  /* The time's size: a step under micro (9.35px at Medium), so "replying" fits a ~45px column; follows Text size. */
+  /* The time's size: a step under micro (9.35px at Medium), so "just now" fits a ~45px column; follows Text size. */
   --session-time-fs: calc(var(--fs-micro) * 0.85);
   --session-aside-min: calc(var(--session-time-fs) * 4.8);
   flex: none;
@@ -2767,7 +2767,6 @@ a.group-picker-tile[aria-disabled="true"] { cursor: default; color: var(--color-
   color: var(--color-ink-muted);
   white-space: nowrap;
 }
-.session-time-replying { color: var(--status-info); }
 
 /* The lead mark: one before the title, on the title's line, a fixed gap after it. Each is aria-hidden; a
    hidden word or the row's name says it. Every kind differs in shape, so hue is never alone. */

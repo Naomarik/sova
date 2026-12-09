@@ -556,7 +556,7 @@ export function SessionRow(props: {
       >
         {/* The left column, drawn only while the chat replies or its subagents work: the pulsing dot, the number of
             subagents working, or the dot over the number, centred in the row's height. aria-hidden: the row's name
-            says both (the time's "replying", the clauses below); each keeps its words on hover. */}
+            says both ("replying" before the time, the clauses below); each keeps its words on hover. */}
         <Show when={activity()}>
           {(a) => (
             <span class="session-activity" aria-hidden="true">
@@ -744,12 +744,11 @@ export function SessionRow(props: {
             </div>
           </Show>
         </div>
-        {/* The time column: when it last moved ("replying" while it does), and under it the sigil. */}
+        {/* The time column: when it last moved, and under it the sigil. While it replies the time stays a time: the
+            left column's dot is the row's one replying sign, and the name says "replying" before the time. */}
         <div class="session-aside">
-          <span class="visually-hidden">, </span>
-          <span class="session-time" classList={{ "session-time-replying": isBusy() }} title={isBusy() ? tip(busyWords()) : undefined}>
-            {isBusy() ? "replying" : relativeTime(s().lastActiveAt, props.now)}
-          </span>
+          <span class="visually-hidden">{isBusy() ? ", replying, " : ", "}</span>
+          <span class="session-time">{relativeTime(s().lastActiveAt, props.now)}</span>
           <SessionSigil context={rowContext(s())} questions={alignOpen()?.questions ?? 0} alignments={alignOpen()?.alignments ?? 0} />
         </div>
         {/* What the row's marks say without words, in the link's name. */}

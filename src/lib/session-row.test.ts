@@ -272,15 +272,19 @@ test("the left column: the replying dot, the number of subagents working, or the
   assert.deepEqual(activity(drawRow(ROWS.replying!, undefined, ROWS.replying!.path)), ["dot: pi is replying in this session"]);
   // Past 99 the figure is capped; the words keep the count.
   assert.deepEqual(activity(drawRow(session({ workers: { working: 120, total: 120 } }))), ["99+ pulsing: 120 subagents working now"]);
-  // The row's spoken name is unchanged: "replying" is the time's word, the count is a clause at the end.
-  assert.match(snap["replying, subagents working"]!, />replying<\/span>[^]*<span class="visually-hidden">, 3 subagents working now<\/span>/);
+  // The row's spoken name still says "replying" (before the time), the count a clause at the end.
+  assert.match(snap["replying, subagents working"]!, /<span class="visually-hidden">, replying, <\/span><span class="session-time">2h ago<\/span>[^]*<span class="visually-hidden">, 3 subagents working now<\/span>/);
 });
 
-test("the time column: the time, \"replying\" while it replies, and the sigil under it on every row", () => {
+test("the time column: the time on every row, a time while it replies too (the dot says that), and the sigil under it", () => {
   const snap = snapshot();
-  for (const [name, html] of Object.entries(snap)) assert.match(html, /<div class="session-aside"><span class="visually-hidden">, <\/span><span class="session-time[ a-z-]*"[^>]*>[^<]+<\/span><span class="row-glyph[^"]*session-sigil" style="--sigil:18px"/, name);
-  assert.match(snap.plain!, /<span class="session-time ">2h ago<\/span>/);
-  assert.match(snap.replying!, /<span class="session-time session-time-replying" title="pi is replying in this session">replying<\/span>/);
+  for (const [name, html] of Object.entries(snap)) {
+    assert.match(html, /<div class="session-aside"><span class="visually-hidden">, (?:replying, )?<\/span><span class="session-time">[^<]+<\/span><span class="row-glyph[^"]*session-sigil" style="--sigil:18px"/, name);
+    assert.doesNotMatch(html, /<span class="session-time">replying<|session-time-replying/, `${name}: the time column never reads "replying"`);
+  }
+  assert.match(snap.plain!, /<span class="visually-hidden">, <\/span><span class="session-time">2h ago<\/span>/);
+  assert.match(snap.replying!, /<span class="visually-hidden">, replying, <\/span><span class="session-time">2h ago<\/span>/, "the name says it");
+  assert.match(snap.replying!, /<span class="session-activity-dot" title="pi is replying in this session">/, "the dot's hover says it");
 });
 
 test("the sigil: the composer's count on every row, open and replying too; dots per alignment; no ring without a reading", () => {

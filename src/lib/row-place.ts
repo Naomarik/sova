@@ -86,8 +86,7 @@ export const ROW_SOVA_WORDS: readonly string[] = [
   "TUI",
   "Draft",
   "restart pending",
-  // The time column's word while a reply runs, and line 3's state words (design G).
-  "replying",
+  // Line 3's state words (design G). ("replying" left the row: its time column shows a time, its dot says it.)
   "job running",
   "Compressed",
   ...(["merged", "stale", "in-progress", "blocked", "ready", "waiting-approval", "removed"] as const).map(readinessWord),

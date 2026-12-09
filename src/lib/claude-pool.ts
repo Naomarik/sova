@@ -82,7 +82,8 @@ export function movingText(l: ClaudePoolLogin): string | undefined {
   if (apart && !l.holder.free) return apart;
   const m = l.moving;
   if (!m) {
-    if (l.cantHandOver && !waitingAgain(l)) return `${l.holder.label} couldn't return it: ${handOverReason(l.cantHandOver.reason)}`;
+    // Free at a keeper Mac (kept for a pin or a pull): nothing is being returned, it is being handed over.
+    if (l.cantHandOver && !waitingAgain(l)) return `${l.holder.label} couldn't ${l.holder.free ? "hand it over" : "return it"}: ${handOverReason(l.cantHandOver.reason)}`;
     if (l.returnAsked) return "Returning after the current turn";
     if (l.returnExpired) return `${l.holder.label} didn't return it`;
     return undefined;

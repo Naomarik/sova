@@ -123,6 +123,8 @@ test("a Return's state on the row: asked, the holder's reason it can't, a new tr
   // Its report after the ask answers it; a Return asked after the report is a new try.
   assert.equal(movingText(login({ holder: mac, returnAsked: true, returnAskedAt: 50, cantHandOver: locked })), "MacBook couldn't return it: its keychain is locked");
   assert.equal(movingText(login({ holder: mac, cantHandOver: locked })), "MacBook couldn't return it: its keychain is locked");
+  // Free at a keeper Mac, kept for a pin or a pull: handed over, not returned.
+  assert.equal(movingText(login({ holder: { ...mac, free: true }, cantHandOver: locked })), "MacBook couldn't hand it over: its keychain is locked");
   assert.equal(movingText(login({ holder: mac, returnAsked: true, returnAskedAt: 150, cantHandOver: locked })), "Returning after the current turn");
   assert.equal(movingText(login({ holder: mac, returnExpired: true, returnAskedAt: 50 })), "MacBook didn't return it");
   assert.equal(movingText(login({ holder: mac })), undefined);

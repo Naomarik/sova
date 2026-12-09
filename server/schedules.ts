@@ -378,27 +378,25 @@ export class ScheduleKeeper {
   }
 
   private async step<T>(fn: (store: ScheduleStore) => Promise<T>): Promise<T> {
-    {
-      let store: ScheduleStore;
-      try {
-        store = readStore(this.deps.file);
-        this.refusedSaid = "";
-      } catch (err) {
-        if (err instanceof StoreRefused && err.message !== this.refusedSaid) {
-          this.refusedSaid = err.message;
-          console.warn(`[schedules] store refused: ${err.message}`);
-        }
-        throw err;
+    let store: ScheduleStore;
+    try {
+      store = readStore(this.deps.file);
+      this.refusedSaid = "";
+    } catch (err) {
+      if (err instanceof StoreRefused && err.message !== this.refusedSaid) {
+        this.refusedSaid = err.message;
+        console.warn(`[schedules] store refused: ${err.message}`);
       }
-      // Written only when the step changed it: an idle tick (nothing due, no login's standing moved) writes nothing.
-      const before = existsSync(this.deps.file) ? JSON.stringify(store) : null;
-      await this.syncAutomations(store);
-      const out = await fn(store);
-      const after = JSON.stringify(store);
-      if (after !== before && (before !== null || after !== EMPTY_STORE)) writeStore(this.deps.file, store);
-      this.noteDue(store);
-      return out;
+      throw err;
     }
+    // Written only when the step changed it: an idle tick (nothing due, no login's standing moved) writes nothing.
+    const before = existsSync(this.deps.file) ? JSON.stringify(store) : null;
+    await this.syncAutomations(store);
+    const out = await fn(store);
+    const after = JSON.stringify(store);
+    if (after !== before && (before !== null || after !== EMPTY_STORE)) writeStore(this.deps.file, store);
+    this.noteDue(store);
+    return out;
   }
 
   private log(s: Pick<StoredSchedule, "id" | "root" | "playbook"> & { automation?: string }, trigger: string, outcome: string, extra: { why?: string; session?: string } = {}): void {
@@ -1021,7 +1019,8 @@ export const standingFiles = (): string[] => [trustFile(), profilesFile()];
 /** A project's folders a schedule's standing reads: its playbook's folder in each playbook folder (and those folders and
     their parents, so its coming back is heard), its automation files' and its project profiles' folders. Only the ones
     there now: a deeper one is watched once its parent's change was heard and looked at. With no `.sova` folder at all,
-    the project root itself. */
+    the project root itself, so the folder's arrival is heard. Accepted: the watch is of that one folder, not what is
+    under it, and stands only while a schedule there stays parked; a change in the root itself costs one tick. */
 function standingDirs(root: string, playbook: string): string[] {
   const sova = join(root, ".sova");
   if (!existsSync(sova)) return existsSync(root) ? [root] : [];

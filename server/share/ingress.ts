@@ -273,13 +273,13 @@ function routedPort(file: PublicLinksFile | null): number | null {
   return typeof route === "object" && route !== null ? (file!.ingressPort ?? SHARE_PORT_DEFAULT) : null;
 }
 
-/** Bind, rebind, re-judge or unbind to match the setting and peers.json now. */
 /** What of the setting the ingress follows: the route and its port. */
 const routeKey = (file: PublicLinksFile | null): string => JSON.stringify([file?.route ?? null, file?.ingressPort ?? null]);
 let appliedKey: string | null = null;
 /** How many times the ingress was applied (tests). */
 export let ingressApplies = 0;
 
+/** Bind, rebind, re-judge or unbind to match the setting and peers.json now. */
 function apply(file: PublicLinksFile | null = routeSetting()): void {
   ingressApplies++;
   appliedKey = routeKey(file);

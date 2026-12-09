@@ -4,7 +4,6 @@ import { dropWakeRecords, readWakeRecords, WAKE_DIR_NAME, type WakeRecord } from
 import { agentRoot, stateRoot } from "./state-root";
 import { noteRead, noteTimerWork } from "./idle-readout";
 import { homeDirOf } from "./chat-homes/records";
-import { chatHome, listHomeIds } from "./chat-homes/root";
 import { SettledReads } from "./stamp-memo";
 
 /**
@@ -57,15 +56,13 @@ export function wakeRecordsOf(dir: string): WakeRecord[] {
     return records;
   });
 }
-/** Where one chat's wake records go: `<home>/wakes/` for a chat with a home (and each worker under it), else wakeDir(). */
 /** A home's wakes folder name (the state root's is WAKE_DIR_NAME). */
 const HOME_WAKES = "wakes";
+/** Where one chat's wake records go: `<home>/wakes/` for a chat with a home (and each worker under it), else wakeDir(). */
 export const wakeDirFor = (sessionId: string): string => {
   const home = homeDirOf(sessionId);
   return home ? join(home, HOME_WAKES) : wakeDir();
 };
-/** Every folder the keeper sweeps: the state root's and each home's. */
-export const wakeDirs = (): string[] => [wakeDir(), ...listHomeIds().map((id) => join(chatHome(id), HOME_WAKES))];
 /** Told when this process wrote wake records into a folder (background jobs' end cards for a chat that may be
     closed): the keeper follows that folder at once, as it does a home whose chat told of it. */
 const writtenHooks = new Set<(dir: string) => void>();
@@ -102,8 +99,6 @@ export const WAKE_HOMES_PASS_MS = 60 * 60_000;
 export class WakeHomes {
   private readonly followed = new Set<string>();
   private passedAt = -Infinity;
-  /** Folders stat'ed by full passes (tests and measurement). */
-  passStats = 0;
   constructor(
     private readonly o: {
       stateDir: () => string;
@@ -127,7 +122,6 @@ export class WakeHomes {
     this.followed.clear(); // a folder gone since the last pass is dropped
     for (const home of this.o.homes()) {
       const dir = join(home, HOME_WAKES);
-      this.passStats++;
       if (this.exists(dir)) this.followed.add(dir);
     }
     noteTimerWork("wake keeper sweep");

@@ -13,9 +13,10 @@ const PANE_INSIGHT_POLL_MS = 3000;
 /**
  * One session's insight store: loaded at once, `load` now, `reload` debounced after its file
  * changed (the next load to land bumps `changed`), and polled while `polling()` holds. One request is in
- * flight at a time, asks during it become one more after it (src/lib/latest-only), and closing the pane
- * aborts the one in flight. Owned by the caller's reactive scope: its cleanup drops the timers and the
- * request still in flight.
+ * flight at a time, asks during it become one more after it (src/lib/latest-only). Closing the pane stops
+ * the poll; a read already on its way finishes, because the session view reads this same store with the
+ * pane closed. Owned by the caller's reactive scope: its cleanup drops the timers and aborts the request
+ * still in flight.
  */
 export function createPaneInsight(path: string, polling: () => boolean) {
   const [insight, setInsight] = createStore<PaneInsight>({ data: null, error: null, pending: true, changed: 0 });
@@ -59,15 +60,15 @@ export function createPaneInsight(path: string, polling: () => boolean) {
   });
   const load = () => reads.trigger();
   load();
+  /** The effect's first run joins the load just started at creation instead of asking a second time. */
+  let firstPoll = true;
   createEffect(() => {
     if (!polling()) return;
-    load();
+    if (!(firstPoll && reads.busy())) load();
+    firstPoll = false;
     const t = setInterval(() => document.hidden || load(), PANE_INSIGHT_POLL_MS);
-    onCleanup(() => {
-      clearInterval(t);
-      // Closing the pane stops the read it started; the kept outline stays on screen.
-      reads.abort();
-    });
+    // Closing the pane stops the poll, never a read on its way: the session view uses this store too.
+    onCleanup(() => clearInterval(t));
   });
   return { insight, load, reload };
 }

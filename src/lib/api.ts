@@ -1043,30 +1043,10 @@ function noteAttachmentsHost(path: string, items: TranscriptItem[]): TranscriptI
   return upgradeLegacyRows(items);
 }
 
-/** Step 4's incremental light ask (§chat.transcript/rendering): answer only the rows after this one,
-    when the row set version the page holds is still the server's. */
-export interface LightAsk {
-  after: string;
-  set?: string;
-}
-/** The light answer: the whole branch, or (with an ask) only its new tail. `set`/`whole` come with step 4's
-    server; until then every answer is the whole list. */
-export interface LightAnswer {
-  items: TranscriptItem[];
-  context?: ContextInfo | null;
-  set?: string;
-  whole?: boolean;
-}
-
 /** The whole branch with each row light (`view=light`): what the session pane reads of every row,
     without the replies' text, tools' output and image bytes that only the thread draws. */
-export const fetchTranscriptLight = (path: string, ask?: LightAsk, signal?: AbortSignal) => {
-  const after = ask ? `&after=${encodeURIComponent(ask.after)}${ask.set === undefined ? "" : `&set=${encodeURIComponent(ask.set)}`}` : "";
-  return request<LightAnswer>(`/api/transcript?path=${encodeURIComponent(path)}&view=light&${WIRE}${after}`, { signal }).then((r) => ({
-    ...r,
-    items: noteAttachmentsHost(path, r.items),
-  }));
-};
+export const fetchTranscriptLight = (path: string, signal?: AbortSignal) =>
+  request<{ items: TranscriptItem[] }>(`/api/transcript?path=${encodeURIComponent(path)}&view=light&${WIRE}`, { signal }).then((r) => noteAttachmentsHost(path, r.items));
 
 /** The transcript plus its context-window fill (null when unknown or stale). */
 export const fetchTranscriptWithContext = (path: string) =>

@@ -13,6 +13,8 @@ export interface LatestOnly {
   trigger(): void;
   /** Drop the running request and the one queued: its answer never applies. Ready for a new trigger. */
   abort(): void;
+  /** True while a request is in flight (a caller can join it instead of asking twice). */
+  busy(): boolean;
 }
 
 export function latestOnly<T>(opts: {
@@ -37,17 +39,28 @@ export function latestOnly<T>(opts: {
       current = null;
       if (queued) start();
     };
-    opts.load(mine.signal).then(
-      (value) => {
-        if (current !== mine) return;
-        opts.apply(value);
+    /** Runs what a settled request says, then frees the loader whatever that threw: a setter that
+        throws (a render bug downstream) must never leave the poll stuck, as the old try/catch didn't. */
+    const finish = (work: () => void) => {
+      if (current !== mine) return;
+      try {
+        work();
+      } catch {
+        // Swallowed to keep the loader going; the next ask reads and applies again.
+      } finally {
         done();
-      },
-      (error) => {
-        if (current !== mine) return;
-        opts.fail?.(error);
-        done();
-      },
+      }
+    };
+    let request: Promise<T>;
+    try {
+      request = opts.load(mine.signal);
+    } catch (error) {
+      finish(() => opts.fail?.(error));
+      return;
+    }
+    request.then(
+      (value) => finish(() => opts.apply(value)),
+      (error) => finish(() => opts.fail?.(error)),
     );
   };
 
@@ -65,6 +78,9 @@ export function latestOnly<T>(opts: {
       queued = false;
       current = null;
       wasRunning?.abort();
+    },
+    busy() {
+      return running;
     },
   };
 }

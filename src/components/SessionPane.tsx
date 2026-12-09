@@ -1,6 +1,6 @@
 import { createEffect, createMemo, createSignal, For, Match, on, onCleanup, onMount, Show, Switch, untrack } from "solid-js";
 import type { ExplanationInfo, SessionInsight, SessionSummary, TranscriptItem, WorkerInfo } from "../../shared/protocol";
-import { fetchTranscriptLight, type LightAnswer } from "../lib/api";
+import { fetchTranscriptLight } from "../lib/api";
 import { explainCaption, explainHref, explainInterrupted, explainState, newestFirst } from "../lib/explain";
 import { sessionIdOfPath } from "../lib/links";
 import { absoluteTime, headChipSpend, headChipWords } from "../lib/spend";
@@ -85,9 +85,9 @@ export function SessionPane(props: {
   // one read is in flight at a time (a change during it asks for one more), and closing the pane
   // aborts the one still on its way.
   const [items, setItems] = createSignal<TranscriptItem[] | null>(null);
-  const itemReads = latestOnly<LightAnswer>({
-    load: (signal) => fetchTranscriptLight(props.path, undefined, signal),
-    apply: (answer) => setItems(answer.items),
+  const itemReads = latestOnly<TranscriptItem[]>({
+    load: (signal) => fetchTranscriptLight(props.path, signal),
+    apply: setItems,
   });
   const loadItems = () => itemReads.trigger();
   createEffect(on(() => props.insight.changed, () => loadItems()));

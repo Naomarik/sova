@@ -106,3 +106,67 @@ test("an aborted request that ignores its signal never applies over a newer answ
   assert.deepEqual(h.applied, [7]);
   assert.equal(h.loads.length, 2);
 });
+
+test("a throwing apply, fail or synchronous load never freezes the loader", async () => {
+  // apply throws once: the next ask must still start a request and apply it.
+  const loads: ReturnType<typeof deferred<number>>[] = [];
+  const applied: number[] = [];
+  let throwOnce = true;
+  const loader = latestOnly<number>({
+    load: () => {
+      const answer = deferred<number>();
+      loads.push(answer);
+      return answer.promise;
+    },
+    apply: (value) => {
+      if (throwOnce) {
+        throwOnce = false;
+        throw new Error("a setter threw");
+      }
+      applied.push(value);
+    },
+    fail: () => {
+      throw new Error("a failure handler threw");
+    },
+  });
+  loader.trigger();
+  loads[0]!.resolve(1);
+  await flush();
+  loader.trigger();
+  assert.equal(loads.length, 2, "the next ask runs after a throwing apply");
+  loads[1]!.resolve(2);
+  await flush();
+  assert.deepEqual(applied, [2]);
+
+  // A load that throws before returning a promise is a failure that frees the loader too.
+  const after: number[] = [];
+  let syncThrow = true;
+  const second = latestOnly<number>({
+    load: () => {
+      if (syncThrow) {
+        syncThrow = false;
+        throw new Error("could not start");
+      }
+      return Promise.resolve(3);
+    },
+    apply: (value) => after.push(value),
+  });
+  second.trigger();
+  await flush();
+  second.trigger();
+  await flush();
+  assert.deepEqual(after, [3]);
+});
+
+test("busy tells a caller a request is already in flight", async () => {
+  const h = held();
+  assert.equal(h.loader.busy(), false);
+  h.loader.trigger();
+  assert.equal(h.loader.busy(), true);
+  h.loads[0]!.answer.resolve(1);
+  await flush();
+  assert.equal(h.loader.busy(), false);
+  h.loader.trigger();
+  h.loader.abort();
+  assert.equal(h.loader.busy(), false);
+});

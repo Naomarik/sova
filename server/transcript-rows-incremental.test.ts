@@ -1,16 +1,20 @@
 // Run: pnpm test server/transcript-rows-incremental.test.ts. What the file-backed rows cache promises
 // (server/transcript-rows.ts): a read after an append — or after a half-written line, a truncation, a
-// rewrite, a fork, a rewind, or an entry that changes how earlier rows read — gives byte for byte what a
-// build from nothing gives, on both wires, in the light view, in `older`/`olderSummary`, in the history
-// chunks, and at either size (a build that keeps its rows, and one that pages them from the file). And a
-// chat's hello and tail cut, reused across attaches, are the cut a plain build's are.
+// rewrite, a fork, a rewind, an align document, an /explain run, a shell-run marker, or an entry that
+// changes how earlier rows read — gives byte for byte what a build from nothing gives, on both wires, in the
+// light view, in `older`/`olderSummary`, in the history chunks, at either size (a build that keeps its rows,
+// and one that pages them from the file), whichever kind of read was held before the change, and on the read
+// after the first one too. And a chat's hello and tail cut, reused across attaches, are the cut a plain
+// build's are.
 //
 // The paged side especially: it keeps the index, the lengths and the light rows and no row's encoding (so a
 // wire-1 window is encoded from what the file gives), a rebuild swaps a fresh row set into the cache instead
-// of writing over the one a reader may be holding, `grow` carries an appended model change into `models`, a
-// window's entries are laid out once and looked up per line (never a scan of the branch for every line), a
-// window is the rows a build that keeps them gives, and the tool-content read of a long chat reads only the
-// entries that hold the calls it was asked for.
+// of writing over the one a reader may be holding, a change that isn't a plain append starts again from the
+// file (a paged read lets its entries go once they are built, so they can't be built over), a read that
+// throws leaves no cache entry, `grow` carries an appended model change into `models`, a window's entries are
+// laid out once and looked up per line (never a scan of the branch for every line), a window is the rows a
+// build that keeps them gives, and the tool-content read of a long chat reads only the entries that hold the
+// calls it was asked for.
 //
 // Fixtures only: a throwaway folder under the OS temp dir, no agent dir, no ~/.pi.
 import assert from "node:assert/strict";
@@ -28,7 +32,9 @@ after(() => rmSync(dir, { recursive: true, force: true }));
 
 const {
   allRows,
+  cachedRowsForTests,
   clearRowsCache,
+  failLoadForTests,
   lightRow,
   pageAboveForTests,
   rowsOf,
@@ -65,8 +71,8 @@ function session(name: string): { path: string; lines: Line[] } {
   for (let i = 0; i < 6; i++) {
     push({ type: "message", id: `u${i}`, message: { role: "user", content: [{ type: "text", text: `ask ${i} ${"q".repeat(300)}` }], timestamp: 0 } });
     if (i === 2) {
-      push({ type: "custom", id: "align2", customType: "sova-align-doc", data: { version: 1, doc: { id: "d1", title: "Look", markdown: "# Look\nwords", questions: [{ id: "q", text: "Which?", status: "open" }] } } });
-      push({ type: "custom", id: "ex1", customType: "sova-explain-doc", data: { id: "X1", topic: "why", summary: "running", createdAt: T } });
+      push({ type: "custom", id: "align2", customType: "align-doc", data: { version: 1, doc: { id: "d1", title: "Look", markdown: "# Look\nwords", questions: [{ id: "q", text: "Which?", status: "open" }] } } });
+      push({ type: "custom", id: "ex1", customType: "explain-doc", data: { id: "X1", topic: "why", summary: "running", status: "running", createdAt: T } });
     }
     if (i === 3) {
       push({ type: "message", id: "c3", message: { role: "assistant", content: [{ type: "toolCall", id: "t3", name: "mcp__docs__search", arguments: { query: "ls" } }], stopReason: "toolUse", timestamp: 0 } });
@@ -75,7 +81,7 @@ function session(name: string): { path: string; lines: Line[] } {
       push({ type: "custom", id: "run3", customType: "sova-shell-run", data: { targetId: "shell3", durationMs: 42 } });
       push({ type: "custom", id: "closed3", customType: "sova-shell-closed", data: { targetId: "shell3", why: "limit" } });
     }
-    if (i === 4) push({ type: "custom", id: "ex2", customType: "sova-explain-doc", data: { id: "X1", topic: "why", summary: "done", createdAt: T } });
+    if (i === 4) push({ type: "custom", id: "ex2", customType: "explain-doc", data: { id: "X1", topic: "why", summary: "done", createdAt: T } });
     push({ type: "message", id: `a${i}`, message: { role: "assistant", content: [{ type: "text", text: `answer ${i} ${"a".repeat(300)}` }], provider: "anthropic", model: "claude-sonnet-4-5-20250929", stopReason: "stop", usage: { input: 1000 + i, output: 20, cacheRead: 500, cacheWrite: 0 }, timestamp: 0 } });
   }
   write(path, lines);
@@ -173,30 +179,64 @@ async function paged(path: string): Promise<string> {
   return answers(path);
 }
 
-/**
- * The cached read after `change` equals a build from nothing, in either size, on every answer — and the read
- * after it either grew those rows (the same `json` array, appended to) or built them again, as `rebuilt` says.
- */
-async function sameAfter(name: string, change: (path: string, lines: Line[]) => void, rebuilt = true): Promise<void> {
-  const { path, lines } = session(name);
-  await fresh(path);
-  const before = (await rowsOf(path)).json;
-  change(path, lines);
-  const now = await rowsOf(path);
-  assert.equal(now.json === before, !rebuilt, `${name}: ${rebuilt ? "built every row again" : "grew the rows it kept"}`);
-  assert.equal(await kept(path), await fresh(path), `${name}: the kept rows differ from a build from nothing`);
-  assert.equal(await paged(path), await fresh(path), `${name}: the rows paged from the file differ from a build from nothing`);
-  // …and grown from what the paged read holds, with the same answers again.
-  write(path, [...lines, entry(`after-${name}`, leafOf(lines))]);
-  assert.equal(await paged(path), await fresh(path), `${name}: paged, then appended, differs from a build from nothing`);
+/** How the read held before a change kept its rows: every row kept, or the index alone (paged). */
+type Held = "kept" | "paged";
+
+/** The cache's answers for `path`, read as a held read of `held`'s kind keeps them. */
+async function answersFor(held: Held, path: string): Promise<string> {
+  pageAboveForTests(held === "paged" ? 1 : 0);
+  return answers(path);
 }
 
-describe("a kept read equals a build from nothing", () => {
+/** A build from nothing of a chat under a name no read touched: the cache has nothing to answer with. */
+async function builtFromNothing(path: string): Promise<string> {
+  pageAboveForTests(0);
+  return answers(path);
+}
+
+/**
+ * The read held before `change` equals a build from nothing after it, on every answer, whether it kept its
+ * rows or paged them — and both reads after the change, not only the first (a failed one must leave a cache
+ * the next one can build from). The change is made to two copies of the same chat: the one the cache answers
+ * for, and one built from nothing to compare against. The kept read after the change either grew its rows (the
+ * same `json` array, appended to) or built them again, as `rebuilt` says; an append after it still compares.
+ */
+async function sameAfter(name: string, change: (path: string, lines: Line[]) => void, rebuilt = true): Promise<void> {
+  for (const held of ["kept", "paged"] as const) {
+    const { path, lines } = session(`${name}-${held}`);
+    const { path: wantPath, lines: wantLines } = session(`${name}-${held}-want`);
+    // The read held from before the change: every row kept, or a paged read (its entries let go).
+    pageAboveForTests(held === "paged" ? 1 : 0);
+    const before = (await rowsOf(path)).json;
+    await answers(path);
+    change(path, lines);
+    change(wantPath, wantLines);
+    const want = await builtFromNothing(wantPath);
+    const first = await answersFor(held, path);
+    const second = await answersFor(held, path);
+    assert.equal(first, want, `${name}, read ${held} before the change: the first read after it`);
+    assert.equal(second, want, `${name}, read ${held} before the change: the second read after it, on the cache the first left`);
+    if (held === "kept") assert.equal((await rowsOf(path)).json === before, !rebuilt, `${name}: ${rebuilt ? "built every row again" : "grew the rows it kept"}`);
+    // …and an append after the change still builds as a whole read does.
+    write(path, [...lines, entry(`after-${name}`, leafOf(lines))]);
+    write(wantPath, [...wantLines, entry(`after-${name}`, leafOf(wantLines))]);
+    const grown = await answersFor(held, path);
+    assert.equal(grown, await fresh(wantPath), `${name}, read ${held} before the change: an append after it differs from a build from nothing`);
+  }
+}
+
+describe("a read equals a build from nothing after a change", () => {
   test("after an appended turn", async () => {
     await sameAfter("append", (path, lines) => {
       lines.push(entry("x1", leafOf(lines), "one more"));
       lines.push({ type: "message", id: "x2", parentId: "x1", timestamp: ISO(91), message: { role: "assistant", content: [{ type: "text", text: "reply" }], provider: "anthropic", model: "claude-sonnet-4-5-20250929", stopReason: "stop", usage: { input: 9, output: 2, cacheRead: 1, cacheWrite: 0 }, timestamp: 0 } });
       write(path, lines);
+    }, false);
+  });
+
+  test("after a half-written last line", async () => {
+    await sameAfter("torn-line", (path, lines) => {
+      writeFileSync(path, `${text(lines)}{"type":"message","id":"torn","parentId":"a5","timestamp":"${ISO(92)}","message":{"role":"user","content":[{"type":"text","text":"half`);
     }, false);
   });
 
@@ -215,9 +255,9 @@ describe("a kept read equals a build from nothing", () => {
   });
 
   test("after a truncation", async () => {
-    await sameAfter("truncate", (path) => {
-      const lines = readFileSync(path, "utf8").split("\n");
-      truncateSync(path, lines.slice(0, 6).join("\n").length + 1);
+    await sameAfter("truncate", (path, lines) => {
+      // Each copy cut at its own first lines: the two headers differ in their id, not in what they hold.
+      truncateSync(path, text(lines.slice(0, 6)).length);
     });
   });
 
@@ -247,7 +287,12 @@ describe("a kept read equals a build from nothing", () => {
   });
 
   test("after an MCP server list arrives mid-chat (earlier tool rows read differently)", async () => {
-    const { path, lines } = session("mcp");
+    await sameAfter("mcp", (path, lines) => {
+      appendList(lines);
+      write(path, lines);
+    });
+    // …and the appended list really does rename the earlier tool row, which is why no row is reused.
+    const { path, lines } = session("mcp-rename");
     await fresh(path);
     const before = JSON.parse(await answers(path)) as { rows: TranscriptItem[] };
     assert.equal(before.rows.some((r) => r.mcp !== undefined), false, "no list yet: no row knows an MCP");
@@ -257,8 +302,27 @@ describe("a kept read equals a build from nothing", () => {
     const after = JSON.parse(await answers(path)) as { rows: TranscriptItem[] };
     const call = after.rows.find((r) => r.kind === "tool-call")!;
     assert.deepEqual(call.mcp, { server: "docs", tool: "search" }, "the appended list renames the earlier tool row");
-    assert.equal(await kept(path), await fresh(path), "and every row still reads as a build from nothing gives");
-    assert.equal(await paged(path), await fresh(path));
+  });
+
+  test("after an align document is appended (the older revision gives no row)", async () => {
+    await sameAfter("align-doc", (path, lines) => {
+      lines.push({ type: "custom", id: "align9", parentId: leafOf(lines), timestamp: ISO(93), customType: "align-doc", data: { version: 1, doc: { id: "d2", title: "Look again", markdown: "# Look\nmore", questions: [] } } });
+      write(path, lines);
+    });
+  });
+
+  test("after an /explain run is appended", async () => {
+    await sameAfter("explain", (path, lines) => {
+      lines.push({ type: "custom", id: "ex9", parentId: leafOf(lines), timestamp: ISO(93), customType: "explain-doc", data: { id: "X9", topic: "why", summary: "done", createdAt: T } });
+      write(path, lines);
+    });
+  });
+
+  test("after a shell-run marker is appended (the shell before it reads its duration)", async () => {
+    await sameAfter("shell-run", (path, lines) => {
+      lines.push({ type: "custom", id: "run9", parentId: leafOf(lines), timestamp: ISO(93), customType: "sova-shell-run", data: { targetId: "shell3", durationMs: 99 } });
+      write(path, lines);
+    });
   });
 });
 
@@ -350,6 +414,25 @@ describe("a paged chat appended to", () => {
     const [reply] = await windowOf(rows, i, i + 1);
     assert.equal(reply?.model, "openai/gpt-5", "a window starting after the model change knows it");
     assert.equal(await paged(path), await fresh(path), "and the appended paged rows are a build from nothing's");
+  });
+});
+
+describe("a read that throws", () => {
+  test("leaves no cache entry, so the next read is a build from nothing", async () => {
+    const { path, lines } = session("throwing");
+    const { path: wantPath, lines: wantLines } = session("throwing-want");
+    // A paged read is held (its entries let go), then the file changes under it and the read fails.
+    pageAboveForTests(1);
+    await rowsOf(path);
+    lines.push(entry("boom1", leafOf(lines)));
+    wantLines.push(entry("boom1", leafOf(wantLines)));
+    write(path, lines);
+    write(wantPath, wantLines);
+    failLoadForTests(path);
+    await assert.rejects(rowsOf(path), /injected read failure/, "the read throws");
+    assert.equal(cachedRowsForTests(path), false, "a read that throws leaves no cache entry");
+    const want = await builtFromNothing(wantPath);
+    assert.equal(await answersFor("paged", path), want, "and the next read builds the file from nothing");
   });
 });
 

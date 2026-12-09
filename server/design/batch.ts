@@ -254,12 +254,15 @@ export async function newDesign(parent: DesignParent, input: { parents: string[]
   const now = new Date().toISOString();
   const fromBrief = !input.parents.length;
   const pictures = newDesignPictures(sid, run, input.parents, input.images ?? []);
+  // The images named for it are given to it as design_send's are: a design made from it inherits them, never the rest of
+  // its own set (a design from the brief would otherwise hand its children the whole Start set).
+  const named = [...new Set(input.images ?? [])].filter((n) => pictures.some((p) => p.name === n));
   const label = changeDesigns(sid, (s) => {
     const made = nextLabel(s);
     // From the brief: the text its run's own designs launched with, Sova's additions and all.
     const launched = fromBrief ? run.labels.map((l) => s.internal?.[l]).find((i) => i && !i.instructions)?.brief : undefined;
     s.designs.push({ label: made, runId: run.id, direction: input.direction ?? "Mixed", ...(input.layout ? { layout: input.layout } : {}), model: model.ref, modelName: model.name, ...(model.effort !== undefined ? { effort: model.effort } : {}), parents: input.parents, status: "queued", route: model.route, versions: [], workerState: "stopped", vision: model.vision, ...skillRootsOf(run), createdAt: now, updatedAt: now });
-    (s.internal ??= {})[made] = { attempt: 0, brief: launched ?? run.brief?.prompt ?? run.setup.brief, by: "coordinator", instructions: input.instructions, parentPath: parent.path, ...(fromBrief ? { fromBrief: true as const } : {}), pictures };
+    (s.internal ??= {})[made] = { attempt: 0, brief: launched ?? run.brief?.prompt ?? run.setup.brief, by: "coordinator", instructions: input.instructions, parentPath: parent.path, ...(fromBrief ? { fromBrief: true as const } : {}), pictures, ...(named.length ? { added: named } : {}) };
     s.runs.find((r) => r.id === run.id)!.labels.push(made);
     const r = s.runs.find((x) => x.id === run.id)!;
     if (r.phase === "done") r.phase = "generating";
@@ -293,6 +296,7 @@ function newDesignPictures(sid: string, run: DesignRun, parents: readonly string
     : [
         ...started.filter((p) => p.role === "rebuild" || p.role === "screen"),
         ...picturesOfImages(sid, [...new Set(parents.flatMap((p) => assetNamesIn(readPage(sid, p) ?? "")))], use),
+        // Each image a parent was given by name: named when it was made, or sent to it since.
         ...parents.flatMap((p) => picturesOfImages(sid, readDesigns(sid).internal?.[p]?.added ?? [], use)),
       ];
   return uniquePictures([...base, ...picturesOfImages(sid, named, use)]);

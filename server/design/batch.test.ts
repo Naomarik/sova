@@ -410,6 +410,26 @@ test("a design added from the brief gets the pictures its run started with, and 
   assert.deepEqual(ofKind("new").at(-1)!.pictures, [shot, logo, extra]);
 });
 
+test("a design made from one added after Start gets the pictures named for its parent when it was made, and not its parent's whole Start set", async () => {
+  const run = newRun(["zai/a"], ["Minimalist"]);
+  const logo = image("logo");
+  launchDesigns(parent, run, { brief: "P", pictures: [{ name: logo, role: "page" }] });
+  await ticks();
+  await finish(fakes[0]!, "A");
+  const feelShot = image("screenshot");
+  const e = await newDesign(parent, { parents: [], instructions: "a bolder take", model: "zai/a", images: [feelShot] });
+  await waitFor(() => !!stat(e).sessionId);
+  await finish(fakes.at(-1)!, e);
+  const f = await newDesign(parent, { parents: [e], instructions: "mix", model: "zai/a" });
+  await waitFor(() => !!stat(f).sessionId);
+  const first = fakes.at(-1)!.sends[0] as Sent;
+  assert.match(first.text, new RegExp(`- Picture \\d+: ${feelShot}, its feel`));
+  assert.equal(first.images?.length, 1);
+  // The Start logo isn't on its parent's page and was never sent to it: a child doesn't inherit the Start set.
+  assert.doesNotMatch(first.text, new RegExp(`Picture \\d+: ${logo}`));
+  assert.deepEqual(ofKind("new").at(-1)!.pictures, [feelShot]);
+});
+
 test("the whole message is measured, its legend and escaping included: long words push the last picture to words, never past the budget", async () => {
   const { picturesForMessage } = await import("./pictures");
   const a = image("logo");

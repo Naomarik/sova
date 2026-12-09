@@ -57,8 +57,8 @@ export interface DesignInternal {
   fromBrief?: true;
   /** A design added after Start: its own picture set, in order, in place of its run's. */
   pictures?: DesignPicture[];
-  /** The images sent to it since it started, by name (design_send's images): a fresh session of it, and a design made
-      from it, gets them again. */
+  /** The images given to it by name: those named when it was made (design_new's images) and sent to it since
+      (design_send's). A fresh session of it, and a design made from it, gets them again. */
   added?: string[];
 }
 

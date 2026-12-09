@@ -2,7 +2,7 @@
 // rest in ask order, a click never queued, one abandoned while it waits never started, and a poll keeping its place.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { backgroundReads, pollReads, requestGate, runWithin } from "./request-gate";
+import { backgroundReads, pollReads, requestGate } from "./request-gate";
 
 const started = (log: string[], name: string) => {
   let release!: () => void;
@@ -204,26 +204,26 @@ test("a poll's failed read rejects — never null, so a real failure still reach
   await assert.rejects(reads.run(() => Promise.reject(new Error("the server said no"))), /the server said no/);
 });
 
-test("runWithin sends a read it has waited too long for, as one read, and leaves the queue", async () => {
-  const slots = await holdSlots();
-  let asked = 0;
-  try {
-    const answer = await runWithin(() => (asked++, Promise.resolve("sent anyway")), undefined, 5);
-    assert.equal(answer, "sent anyway");
-    assert.equal(asked, 1, "one read: the queued entry was withdrawn first");
-    assert.equal(backgroundReads.waiting, 0);
-  } finally {
-    await slots.done();
-  }
-});
-
-test("runWithin lets a read whose turn came in time through the gate alone", async () => {
-  const gate = requestGate(1);
+test("a read asked with front takes the next free slot ahead of every read queued before it", async () => {
+  const gate = requestGate(2);
   const log: string[] = [];
-  const held = gate.run(() => (log.push("held"), Promise.resolve("held")));
-  const answer = runWithin(() => (log.push("after the held one"), Promise.resolve("gated")), undefined, 50, gate);
-  assert.deepEqual(log, ["held"], "still in line");
-  assert.equal(await held, "held");
-  assert.equal(await answer, "gated");
-  assert.deepEqual(log, ["held", "after the held one"]);
+  const held: (() => void)[] = [];
+  const slots = Array.from({ length: 2 }, () => gate.run(() => new Promise<void>((go) => held.push(go))));
+  try {
+    const a = gate.run(() => (log.push("a"), Promise.resolve("a")));
+    const b = gate.run(() => (log.push("b"), Promise.resolve("b")));
+    // The page's own list: it is what the screen is, so it takes the next slot, not the next two turns.
+    const list = gate.run(() => (log.push("list"), Promise.resolve("list")), undefined, { front: true });
+    assert.deepEqual(log, [], "a full gate: all three wait");
+    assert.equal(gate.waiting, 3);
+    held.shift()!();
+    assert.equal(await list, "list");
+    assert.equal(log[0], "list", "the front read went first, ahead of the two queued before it");
+    assert.equal(await a, "a");
+    assert.equal(await b, "b");
+    assert.deepEqual(log, ["list", "a", "b"], "the rest keep their ask order");
+  } finally {
+    for (const go of held) go();
+    await Promise.allSettled(slots);
+  }
 });

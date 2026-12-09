@@ -11,17 +11,19 @@
  * The gate knows nothing about fetch: `run` takes the start of one background request and a signal
  * that abandons it while it waits. A queued read that is abandoned never starts; one already running
  * is its own fetch's to stop (the caller passes the signal to `fetch`, which rejects on abort). The
- * queue is first in, first out, so a poll's next read waits its turn, never jumping the line.
+ * queue is first in, first out, so a poll's next read waits its turn, never jumping the line — except
+ * a read asked with `front`, which is the page's own list and takes the next free slot ahead of them.
  */
 
 /** Background reads allowed at once (of the browser's six requests). */
 export const BACKGROUND_READS = 4;
 
 export interface RequestGate {
-  /** Start `start` now, or when a slot frees, in ask order. A signal aborted while it waits stops it
-      from ever starting. `start` may answer with a value, not only a promise: either way its slot comes
+  /** Start `start` now, or when a slot frees, in ask order — or ahead of every queued read with
+      `front` (the session list, the page's own screen). A signal aborted while it waits stops it from
+      ever starting. `start` may answer with a value, not only a promise: either way its slot comes
       back, so a read that answers nothing cannot lose one. */
-  run<T>(start: () => T | Promise<T>, signal?: AbortSignal): Promise<T>;
+  run<T>(start: () => T | Promise<T>, signal?: AbortSignal, opts?: { front?: boolean }): Promise<T>;
   /** The background reads in flight now (tests, and the page's own diagnostics). */
   readonly running: number;
   /** The reads waiting for a slot (tests). */
@@ -46,7 +48,7 @@ export function requestGate(limit: number = BACKGROUND_READS): RequestGate {
   };
 
   return {
-    run<T>(start: () => Promise<T>, signal?: AbortSignal): Promise<T> {
+    run<T>(start: () => T | Promise<T>, signal?: AbortSignal, opts?: { front?: boolean }): Promise<T> {
       // An ask already given up on is not a read at all.
       if (signal?.aborted) return Promise.reject(abortReason(signal));
       return new Promise<T>((resolve, reject) => {
@@ -92,7 +94,8 @@ export function requestGate(limit: number = BACKGROUND_READS): RequestGate {
           entry.onAbort = onAbort;
           signal.addEventListener("abort", onAbort, { once: true });
         }
-        waiting.push(entry);
+        if (opts?.front) waiting.unshift(entry);
+        else waiting.push(entry);
       });
     },
     get running() {
@@ -194,44 +197,4 @@ export function pollReads(): PollReads {
       entry.owner = null;
     },
   };
-}
-
-/** A background read with a bounded wait in line: through the gate, but sent anyway after `ms` waiting — the
-    session list is the page, and four reads that never answer must not keep it off the screen. Withdrawing the
-    gate entry before going anyway keeps it one read, never two; once its turn came, the gate's answer is the
-    only one. */
-export async function runWithin<T>(start: () => T | Promise<T>, signal: AbortSignal | undefined, ms: number, gate: RequestGate = backgroundReads): Promise<T> {
-  const held = new AbortController();
-  const forward = () => held.abort(signal?.reason);
-  signal?.addEventListener("abort", forward, { once: true });
-  let began = false;
-  let goingAnyway = false;
-  let deadline: ReturnType<typeof setTimeout> | undefined;
-  const late = new Promise<T>((resolve, reject) => {
-    deadline = setTimeout(() => {
-      deadline = undefined;
-      if (began) return; // its turn came, so the gate's promise is the answer
-      goingAnyway = true;
-      held.abort(); // out of the queue first: one read, never two
-      try {
-        resolve(start());
-      } catch (err) {
-        reject(err);
-      }
-    }, ms);
-  });
-  const gated = gate
-    .run(() => {
-      began = true;
-      if (deadline !== undefined) clearTimeout(deadline); // started in time: nothing goes anyway
-      return start();
-    }, held.signal)
-    // The AbortError of our own withdrawal is not an answer: the read sent anyway is.
-    .catch((err) => (goingAnyway ? late : Promise.reject(err)));
-  try {
-    return await Promise.race([gated, late]);
-  } finally {
-    if (deadline !== undefined) clearTimeout(deadline);
-    signal?.removeEventListener("abort", forward);
-  }
 }

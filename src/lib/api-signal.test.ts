@@ -1,6 +1,7 @@
 // Run: pnpm test -- src/lib/api-signal.test.ts. A read the setup card starts carries its signal to fetch and
 // keeps its own AbortError; at the api seam a click read bypasses the four background slots while a marked read
-// waits for one, and the list read's `sent` clock starts only when it is actually sent.
+// waits for one (the list's reload at the front of the line), and the list read's `sent` clock starts only
+// when it is actually sent.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { fetchGitSummary, fetchSessionContextView, fetchSessionInsight, fetchSessionSetup, fetchSessionTools, isBackgroundRead, readSessionList } from "./api";
@@ -108,7 +109,8 @@ test("a click read reaches fetch at once; a background read waits for a slot; th
     stub.answer(0, {}); stub.answer(1, {}); stub.answer(2, {}); stub.answerText(3, "[]");
     await Promise.all([first, git, tools, firstList]);
 
-    // Background: the insight poll, the Context tab's refresh, and the list's reload.
+    // Background, asked in this order: two polls, then the list's reload. The reload takes the front of the
+    // gate's line — the list is the page — so the first free slot is its, and it still takes only one.
     waiting.push(fetchSessionInsight("/tmp/a.jsonl", undefined, true));
     waiting.push(fetchSessionContextView("/tmp/a.jsonl", true));
     let sent = 0;
@@ -118,24 +120,23 @@ test("a click read reaches fetch at once; a background read waits for a slot; th
     assert.equal(stub.calls.length, 4, "with no slot free, none of them is sent");
     assert.equal(sent, 0, "the queued list read has not started its clock");
 
-    held.shift()!(); // one slot frees: first in line is the insight
+    held.shift()!(); // one slot frees: the list's reload asked at the front of the line
     await flush();
-    assert.equal(stub.calls.length, 5, "the insight poll is sent first, in ask order");
-    assert.equal(sent, 0, "the list read still waits, so its clock still has not started");
+    assert.equal(stub.calls.length, 5, "the list's reload is sent first, though the two polls asked before it");
+    assert.equal(sent, 1, "and its clock starts at the send");
 
     held.shift()!();
     await flush();
-    assert.equal(stub.calls.length, 6, "the Context tab's refresh next");
+    assert.equal(stub.calls.length, 6, "then the insight poll, in ask order");
 
     held.shift()!();
     await flush();
-    assert.equal(stub.calls.length, 7, "then the list's reload");
-    assert.equal(sent, 1, "and its clock starts only now that it is sent");
+    assert.equal(stub.calls.length, 7, "then the Context tab's refresh");
 
     // Let the three background reads answer, so their slots go back.
-    stub.answer(4, {});
+    stub.answerText(4, "[]");
     stub.answer(5, {});
-    stub.answerText(6, "[]");
+    stub.answer(6, {});
     await Promise.all(waiting);
   } finally {
     for (const go of held) go();

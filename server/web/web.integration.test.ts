@@ -52,6 +52,11 @@ const server = http.createServer((req, res) => {
     res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
     return res.end(`<html><head><title>Fixture</title></head><body><main><h1>Fixture page</h1><p>${"Plain reader text. ".repeat(40)}</p></main></body></html>`);
   }
+  if (path === "/scripted") {
+    res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+    return res.end(`<html><head><title>App</title><script src="/app.js"></script></head><body><div id="root"></div><script>window.boot()</script></body></html>`);
+  }
+  if (path === "/blocked") return res.writeHead(403, { "Content-Type": "text/html" }).end("<html><body>Blocked</body></html>");
   if (path === "/loop-a") return res.writeHead(302, { Location: "/loop-b" }).end();
   if (path === "/loop-b") return res.writeHead(302, { Location: "/loop-a" }).end();
   if (path === "/to-private") return res.writeHead(302, { Location: "http://10.0.0.1/secret" }).end();
@@ -202,6 +207,25 @@ test("a local service switched on but unable to run reads pages with the plain r
   // A page's own error through the service is not that: it stays the page's error.
   const refuses = { ...cant, fetchPage: async () => Promise.reject(new Error("HTTP 403")) };
   await assert.rejects(read({ url: `${base}/page` }, { local: () => refuses }), /HTTP 403/);
+});
+
+test("a page the plain reader gets nothing from (script-only, or refused) is a failure naming the fix, and is never kept", async () => {
+  const cache = new DocCache();
+  hits.length = 0;
+  for (const path of ["/scripted", "/blocked"]) {
+    await assert.rejects(read({ url: `${base}${path}` }, { cache }), /stop here and tell the user they can switch it on in Settings → Search \(it needs Docker or Podman\)/, path);
+    await assert.rejects(read({ url: `${base}${path}` }, { cache }), /can usually read such pages/, path);
+  }
+  assert.deepEqual(hits, ["/scripted", "/scripted", "/blocked", "/blocked"], "each call read the page again");
+  await assert.rejects(read({ url: `${base}/scripted` }), /: the page has no readable text: it builds its text with scripts, which Sova's plain reader doesn't run\./);
+  await assert.rejects(read({ url: `${base}/blocked` }), /: the site answered HTTP 403 \(it refuses automated readers\)\./);
+  // Switched on but unable to start: its reason, and no "switch it on".
+  const cant = { on: () => true, usable: () => true, search: async () => [], fetchPage: async () => Promise.reject(new Error("the local search service can't start: no container engine Sova can use: docker can't be used")) };
+  await assert.rejects(read({ url: `${base}/scripted` }, { local: () => cant }), (e: Error) => {
+    assert.match(e.message, /The local search service couldn't start \(no container engine Sova can use\), so it didn't read the page\. Stop here and tell the user that/);
+    assert.doesNotMatch(e.message, /switch it on|can usually read/);
+    return true;
+  });
 });
 
 test("Exa's 429 sends the search to the local service when it is on, and fails plainly when not", async () => {

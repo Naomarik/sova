@@ -11,6 +11,7 @@ import { DocCache, PART } from "./parts";
 import { NOTICE } from "./untrusted";
 import { depthHead, READ_GUIDE, readTool, SEARCH_GUIDE, searchTool, webTools, WEB_TOOL_NAMES, type WebDeps } from "./tools";
 import type { LocalWebService } from "./local-service";
+import { UnreadablePageError, type readLink } from "./readers";
 
 const owner = { path: "/chat.jsonl", sessionId: "s1" };
 const textOf = (r: { content: { type: string; text?: string }[] }) => r.content.map((c) => c.text ?? "").join("\n");
@@ -148,6 +149,62 @@ test("Read refuses a non-public or non-web link in one sentence, before reading 
   for (const url of ["http://127.0.0.1:8080/admin", "file:///etc/passwd", "http://localhost/", "http://169.254.169.254/"]) await assert.rejects(run(tool, { url }), /Can't read that link: .+\.$/, url);
   assert.deepEqual(local.fetches, []);
   await assert.rejects(run(tool, {}), /needs a url/);
+});
+
+test("a page Read can't read is a failure that tells the agent to stop and tell the user the fix: switch the service on when it is off, else why it isn't running", async () => {
+  const DOWN = "is switched on but isn't running (see Settings → Search)";
+  const failing = (err: UnreadablePageError): typeof readLink => async () => {
+    throw err;
+  };
+  const scripted = () => new UnreadablePageError("the page has no readable text: it builds its text with scripts, which Sova's plain reader doesn't run", "empty", null);
+  const refused = (localWhy: string | null) => new UnreadablePageError("the site answered HTTP 403 (it refuses automated readers)", "refused", localWhy);
+  const url = "https://www.reddit.com/r/x/comments/1/";
+  // Off: the service can usually read it, and the user switches it on.
+  for (const err of [scripted(), refused(null)]) {
+    await assert.rejects(run(readTool(owner, depsOf({ read: failing(err) })), { url }), (e: Error) => {
+      assert.match(e.message, /The local search service can usually read such pages: stop here and tell the user they can switch it on in Settings → Search \(it needs Docker or Podman\)/);
+      return true;
+    });
+  }
+  // On but not running (the deps say so), or couldn't start (the reader says so): that reason, never "switch it on" or "can read".
+  const cases: [Partial<WebDeps>, UnreadablePageError, string][] = [
+    [{ localDown: () => DOWN }, scripted(), DOWN],
+    [{ localDown: () => DOWN }, refused(DOWN), DOWN],
+    [{}, refused("couldn't start (no container engine Sova can use)"), "couldn't start (no container engine Sova can use)"],
+  ];
+  for (const [over, err, why] of cases) {
+    await assert.rejects(run(readTool(owner, depsOf({ ...over, read: failing(err) })), { url }), (e: Error) => {
+      assert.ok(e.message.includes(`The local search service ${why}, so it didn't read the page. Stop here and tell the user that`), e.message);
+      assert.doesNotMatch(e.message, /switch it on|can usually read|can often read/);
+      return true;
+    });
+  }
+  // Read through the service and still empty: a plain failure, no fix to offer.
+  await assert.rejects(run(readTool(owner, depsOf({ read: failing(new UnreadablePageError("the page has no readable text, even through the local search service", "empty", null, true)) })), { url }), /: the page has no readable text, even through the local search service\.$/);
+});
+
+test("a page with no readable text is never kept: the next call reads it again (through the service once it is on)", async () => {
+  const url = "https://www.reddit.com/r/x/comments/2/";
+  const cache = new DocCache();
+  let reads = 0;
+  const plain: typeof readLink = async () => {
+    reads++;
+    throw new UnreadablePageError("the page has no readable text", "empty", null);
+  };
+  await assert.rejects(run(readTool(owner, depsOf({ cache, read: plain })), { url }), /no readable text/);
+  await assert.rejects(run(readTool(owner, depsOf({ cache, read: plain })), { url }), /no readable text/);
+  assert.equal(reads, 2, "read again, not served from the cache");
+  const local = localOf([], { [url]: "The thread's text." });
+  const r = await run(readTool(owner, depsOf({ cache, local: () => local })), { url });
+  assert.match(textOf(r), /read by local search service\.\n/);
+  assert.match(textOf(r), /The thread's text\./);
+  assert.equal(r.details.cached, false);
+});
+
+test("the local service's empty answer is a failure too, and its refusal of the page is its own error", async () => {
+  const url = "https://x.example/empty";
+  const local = localOf([], { [url]: "  \n " });
+  await assert.rejects(run(readTool(owner, depsOf({ local: () => local })), { url }), /: the page has no readable text, even through the local search service\.$/);
 });
 
 test("a researched answer that cites no web source says it may be from memory", () => {

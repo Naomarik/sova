@@ -118,12 +118,13 @@ test("slice", () => {
       assert.equal(r.status, 0, `${r.stdout}\n${r.stderr}`);
       const seen = JSON.parse(readFileSync(out, "utf8")) as { slice: string; live: string; cgroup: string | null };
       assert.notEqual(seen.slice, seen.live, "never the live slice");
-      // Inside sova.slice (a job's, a check's) with the limit on, its slice nests there, so the chats its tests start
-      // stay under the limit; with the limit off, or elsewhere, it stays at the top level, as before the limit.
+      // Inside sova.slice (a job's, a check's) with the limit on, its slice nests in the agents' parent
+      // (sova-agents.slice), so the chats its tests start stay under the limit with it, inside the one allowance a
+      // merge queue step leaves the agents; with the limit off, or elsewhere, it stays at the top level, as before.
       const nested = limitOn && inside;
-      assert.match(seen.slice, nested ? /^sova-test_\d+_[0-9a-f]+\.slice$/ : /^sova_test_\d+_[0-9a-f]+\.slice$/, `limit ${limitOn ? "on" : "off"}`);
+      assert.match(seen.slice, nested ? /^sova-agents-test_\d+_[0-9a-f]+\.slice$/ : /^sova_test_\d+_[0-9a-f]+\.slice$/, `limit ${limitOn ? "on" : "off"}`);
       if (!systemd) continue;
-      assert.ok(seen.cgroup?.endsWith(`/${nested ? `sova.slice/${seen.slice}` : seen.slice}/${unit}`), `the chat unit's ControlGroup: ${seen.cgroup}`);
+      assert.ok(seen.cgroup?.endsWith(`/${nested ? `sova.slice/sova-agents.slice/${seen.slice}` : seen.slice}/${unit}`), `the chat unit's ControlGroup: ${seen.cgroup}`);
       if (!nested) assert.ok(!seen.cgroup?.includes("/sova.slice/"), seen.cgroup ?? "");
       const state = spawnSync("systemctl", ["--user", "is-active", unit], { encoding: "utf8" }).stdout.trim();
       assert.notEqual(state, "active", "the run's slice was stopped with the unit in it");

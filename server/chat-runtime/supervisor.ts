@@ -12,6 +12,8 @@ import { writeGitCleanupConfig } from "../../pi-config/extensions/sandbox/env.ts
 import { gitCleanupConfigPath } from "../git-no-background";
 import { idlePeriod, noteCall, noteTimerWork } from "../idle-readout";
 import { UNIT_LOOK_DELAY_MS, type UnitWatch, type UnitWatchFactory } from "../project-services/unit-watch";
+import { REAL_TREE, sliceTree } from "../agent-slices";
+import { START_BUDGET_MS } from "./start-budget";
 
 /**
  * The chat supervisor (al_3 stage 2, design §3): starts an ordinary chat's process as a systemd
@@ -26,16 +28,17 @@ import { UNIT_LOOK_DELAY_MS, type UnitWatch, type UnitWatchFactory } from "../pr
  * all chat processes bounded, as the in-process bridge does for its own.
  */
 
-export const CHAT_SLICE = "sova-chats.slice";
+/** The chats' slice: the agents' parent's chats leaf (server/agent-slices.ts), `sova-agents-chats.slice`. */
+export const CHAT_SLICE = REAL_TREE.chats;
 /** Systemd's stop grace for a chat: SIGTERM to the chat process, then SIGKILL to the whole unit. */
 export const CHAT_STOP_SEC = 30;
 export const IDLE_STOP_MIN = 30;
 /** Idle Claude CLI children kept across all chat processes (the bridge's own `maxIdleSessions`). */
 export const CLAUDE_IDLE_MAX = 4;
 const LOG_TAIL = 20;
-/** How long an accepted drain, or a predecessor still exiting, is waited for. */
+/** How long an accepted drain, or a predecessor still exiting, is waited for: the start's one budget. */
 const EXIT_WAIT_MS = 30_000;
-const PREDECESSOR_WAIT_MS = 10_000;
+const PREDECESSOR_WAIT_MS = START_BUDGET_MS;
 /** A Claude child asked to go that the mirror still shows idle after this counts again. */
 const REAP_WAIT_MS = 30_000;
 /** How often, and how far apart, a unit's log is read again when it does not yet say how the unit ended. */
@@ -78,7 +81,7 @@ export function supervisorConfig(env: NodeJS.ProcessEnv = process.env): Supervis
     return Number.isFinite(n) && n >= 0 ? n : dflt;
   };
   return {
-    slice: env.SOVA_CHAT_SLICE?.trim() || CHAT_SLICE,
+    slice: sliceTree(env).chats,
     driver: env.SOVA_CHAT_DRIVER?.trim() === "detached" ? "detached" : "systemd",
     idleMs: Math.round(num(env.SOVA_CHAT_IDLE_MIN, IDLE_STOP_MIN) * 60_000),
     claudeIdleMax: Math.floor(num(env.SOVA_CHAT_CLAUDE_IDLE_MAX, CLAUDE_IDLE_MAX)),
@@ -576,6 +579,31 @@ export class ChatSupervisor {
     return this.chats.get(chatId)?.rec;
   }
 
+  /**
+   * Why chat `chatId`'s process can no longer answer (its unit is gone, its main process ended), or null
+   * while it may still start. A start races its answer against this (§app.chat-processes/supervision): a
+   * process that already ended fails at once, never after the start's budget. `activating` with no main
+   * process yet is not gone: a slow unit may still come up.
+   */
+  async goneWhy(chatId: string): Promise<string | null> {
+    const t = this.chats.get(chatId);
+    if (!t) return "its process ended before it answered";
+    const st = await this.deps.driver.status(t.rec.unit);
+    if (!isGone(st)) return null;
+    const how = st.exit !== undefined && st.exit !== null ? ` (exit ${st.exit})` : st.signal ? ` (${st.signal})` : "";
+    return `its process ended before it answered${how}`;
+  }
+
+  /** Whether `unit` still runs (a reload replacement that is only slow is no code failure). A status that can't
+      be read counts as running: never taken for broken code on a doubt. */
+  async alive(unit: string): Promise<boolean> {
+    try {
+      return !isGone(await this.deps.driver.status(unit));
+    } catch {
+      return true;
+    }
+  }
+
   /** Wait until `unit` and its main process are gone; false when it is still there after `ms`. */
   private async waitGone(unit: string, ms: number, sessionPath?: string): Promise<boolean> {
     const until = this.now() + ms;
@@ -651,7 +679,7 @@ export class ChatSupervisor {
       this.dropEnv(unit);
       throw err;
     }
-    const until = this.now() + (this.deps.startWaitMs ?? 10_000);
+    const until = this.now() + (this.deps.startWaitMs ?? START_BUDGET_MS);
     let st = await this.deps.driver.status(unit);
     while (st.pid === null && st.state === "activating" && this.now() < until) {
       await this.sleep(50);

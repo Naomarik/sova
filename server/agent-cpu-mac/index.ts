@@ -79,6 +79,11 @@ export class MacCpu {
     return this.t?.limit() ?? null;
   }
 
+  /** The merge queue steps the throttler holds as landings now (server/agent-cpu.ts's hold fact, for the notices). */
+  landings(): number {
+    return this.t?.landings() ?? 0;
+  }
+
   /** Hold the agents to `cores`, or let them go (null); `heldShare`: what the agents keep while a merge queue step runs
       (Throttler.setCores). False when the process table can't be read. */
   set(cores: number | null, heldShare?: number): boolean {

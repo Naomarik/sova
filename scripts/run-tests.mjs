@@ -600,9 +600,10 @@ process.env.SOVA_TEST_SHARED_TMP ||= os.tmpdir();
 // An outer run's test slice is kept (a run inside a test); any other inherited slice is not. Its name
 // (scripts/test-env.mjs testSliceName): while the agents' CPU limit is on (its server's agent-cpu.json), a
 // runner that itself runs inside sova.slice (a job, a project service, the merge queue's checks) names it
-// `sova-test_…`, which systemd nests in sova.slice, so the chats its tests start stay under the limit with
-// it; with the limit off, or outside sova.slice, it keeps `sova_test_…` with no dash, at the top level, as
-// systemd would otherwise start parents (sova.slice) that stay behind.
+// `sova-agents-test_…`, which systemd nests in the agents' parent (sova-agents.slice), so the chats its tests
+// start stay under the limit with it, inside the allowance a merge queue step leaves the agents; with the limit
+// off, or outside sova.slice, it keeps `sova_test_…` with no dash, at the top level, as systemd would otherwise
+// start parents (sova.slice) that stay behind.
 if (!isTestSlice(process.env.SOVA_CHAT_SLICE)) {
   const limitOn = agentCpuLimitOn(AGENT_CPU_FILE);
   let cgroup = null;

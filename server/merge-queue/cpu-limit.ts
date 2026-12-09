@@ -5,50 +5,62 @@
  * and the page build after landings each run as a transient systemd scope in `sova-checks.slice`, inside `sova.slice`:
  * `systemd-run --user --scope … -- <argv>`. A scope runs the program as systemd-run's own process (it execs it), so
  * runProc's process group, pipes, exit code, environment and its kill on a time limit or an abort hold as before.
- * Within the limit the checks' slice weighs more than the chats', jobs' and services' slices (CHECKS_CPU_WEIGHT,
- * set by AgentCpu): a landing comes first.
+ * Within the limit the checks' slice weighs more than the agents' parent, `sova-agents.slice`, and its chats', jobs'
+ * and services' leaves (CHECKS_CPU_WEIGHT, set by AgentCpu): a landing comes first.
  *
  * With the limit off, or wherever it can't apply (macOS, a dev, hermetic, test or merge-copy server: AgentCpu's
  * obstacle), each step runs as a plain child of the server, as it always did. Each step reads the setting when it
  * starts. A scope systemd refuses to make (no user bus, the unit refused) runs the step plainly instead, saying
  * "ran outside the agents' CPU limit: <reason>" in the server's log and the step's: a landing never fails for it.
  *
- * Landing first: while any step runs placed, the chats', jobs' and services' slices are held to about a quarter of
- * the limit together (AgentCpu.holdAgents); the last step to end lifts it (steps overlap: they are counted), and so
- * does every server start and every change of the limit (AgentCpu).
+ * Landing first: while any step runs placed, the agents' parent is held to three quarters of the limit as one
+ * allowance its leaves draw from by need (AgentCpu.holdAgents); the last step to end lifts it (steps overlap: they are
+ * counted), and so does every server start and every change of the limit (AgentCpu).
  *
  * A placed step also measures, over its own run, how much CPU the other work under the limit used (the chats', jobs'
- * and services' slices) and how long the limit held `sova.slice` back: the time-out rule (run.ts) excuses a check
- * slowed by them, never one slowed by its own demand.
+ * and services' slices, and the old leaves an earlier server's units are still in) and how long the limit held
+ * `sova.slice` back: the time-out rule (run.ts) excuses a check slowed by them, never one slowed by its own demand.
  *
  * On macOS (server/agent-cpu-mac/) a step runs as itself under the agents' QoS clamp, held by Sova's throttler as a
  * landing, and the throttler's own bookkeeping gives the rule the same inputs: the agents' CPU over the step, how long
  * it held a landing paused (wall time, never summed over cores; never the pauses that only keep the agents to their
- * quarter, as Linux's `throttled_usec` of the whole limit counts none of the agents' own slices'), and the step's own CPU.
+ * share, as Linux's `throttled_usec` of the whole limit counts none of the agents' own slices'), and the step's own CPU.
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { AGENTS_SLICE, agentCpu, CHECKS_SLICE, ownUnit, SOVA_SERVICE_UNITS } from "../agent-cpu";
+import { agentCpu, ownUnit, SOVA_SERVICE_UNITS } from "../agent-cpu";
 import { macCpu, type MacCpu } from "../agent-cpu-mac";
 import { qosArgv } from "../agent-cpu-mac/qos";
+import { CEILING_SLICE, CHECKS_SLICE, sliceTree } from "../agent-slices";
 import { realExec, sliceCgroupPath, userManagerCgroup, type Exec } from "../project-services/drivers";
 import { runProc, type Proc } from "./copy";
 
 /** The checks' slice (a dash nests it in `sova.slice`) and its weight there: server/agent-cpu.ts sets it. */
-export { CHECKS_CPU_WEIGHT, CHECKS_SLICE } from "../agent-cpu";
-/** The other work under the limit: what a check competes with there. */
-export const OTHER_SLICES: readonly string[] = ["sova-chats.slice", "sova-jobs.slice", "sova-services.slice"];
+export { CHECKS_CPU_WEIGHT, CHECKS_SLICE } from "../agent-slices";
+/** The agents' tree as this server has it (a copy's own names, server/agent-slices.ts): the checks' slice here, its
+    parent, the ceiling, and the leaves the other work sits in. */
+const TREE = sliceTree();
+/** The other work under the limit: what a check competes with there — the agents' parent's leaves (chats, jobs,
+    services), and the leaves units of an earlier server are still in until they reload. */
+export const OTHER_SLICES: readonly string[] = [TREE.chats, TREE.jobs, TREE.services, ...TREE.legacy];
 
-/** The time-out rule's thresholds: the other work used at least this share of the limit's cores over the step
-    (well below the quarter it keeps while held back: AgentCpu.holdAgents)… */
-export const OTHERS_SHARE = 0.15;
-/** …the limit held `sova.slice` back for at least this share of the step's time (`throttled_usec` sums over the
-    CPUs, so real throttling reads well above it)… */
+/**
+ * The time-out rule's thresholds, re-checked against the three-quarters allowance (HELD_SHARE): the other work used at
+ * least this share of the limit's cores over the step — a quarter (7 of 28), a third of what the agents may use while a
+ * step runs. The rule's line used to be 0.15 of a quarter allowance (60% of all the agents could take); with them
+ * allowed three quarters, a sliver no longer explains a slow check, and a quarter is a stricter line in cores than the
+ * old one, so a branch is never excused for a nearly idle machine.
+ */
+export const OTHERS_SHARE = 0.25;
+/** …the limit itself held `sova.slice` back for at least this share of the step's time (`throttled_usec` sums over the
+    CPUs, so real throttling reads well above it). Unchanged: it reads the ceiling, which a hold does not touch (the
+    hold is on the agents' parent), so it still says the ceiling was short, as much as the agents' work as the step's
+    own demand — which the step's own floor below keeps apart. */
 export const THROTTLED_SHARE = 0.1;
 /** …and the step itself ran at all: its own scope used at least this many cores, averaged over the step, whatever the
     limit. A hanging or waiting check uses none and is never excused; a check starved by much other work still uses
-    its slice of the limit (measured: a quarter of a 1-core limit beside 3 busy agents), so the floor is absolute, never
-    a share of the limit, which more other work would push it under. */
+    its slice of the limit (measured: a quarter of a 1-core limit beside 3 busy agents, which keep three quarters),
+    so the floor is absolute, never a share of the limit, which more other work would push it under. */
 export const OWN_CORES = 0.1;
 /** How often a placed step's own scope is read while it runs (the scope is gone once it ends). */
 export const POLL_MS = 2_000;
@@ -76,7 +88,7 @@ export function scopeArgv(argv: readonly string[], unit: string, o: { slice?: st
     "--collect",
     ...(o.expand === false ? [] : ["--expand-environment=no"]),
     ...(o.bindsTo ? [`--property=BindsTo=${o.bindsTo}`] : []),
-    `--slice=${o.slice ?? CHECKS_SLICE}`,
+    `--slice=${o.slice ?? TREE.checks}`,
     `--unit=${unit}`,
     "--",
     ...argv,
@@ -124,7 +136,7 @@ export function statField(text: string | null, key: string): number | null {
 
 /** The counters now, from the user manager's cgroup tree (`unit`: the step's scope in `slice`); null when
     `sova.slice`'s can't be read. */
-export function sampleCpu(manager: string | null = userManagerCgroup(), unit?: string, slice: string = CHECKS_SLICE): CpuSample | null {
+export function sampleCpu(manager: string | null = userManagerCgroup(), unit?: string, slice: string = TREE.checks): CpuSample | null {
   if (!manager) return null;
   const read = (rel: string): string | null => {
     try {
@@ -133,7 +145,7 @@ export function sampleCpu(manager: string | null = userManagerCgroup(), unit?: s
       return null;
     }
   };
-  const throttled = statField(read(sliceCgroupPath(AGENTS_SLICE)), "throttled_usec");
+  const throttled = statField(read(sliceCgroupPath(CEILING_SLICE)), "throttled_usec");
   if (throttled === null) return null;
   let others = 0;
   for (const s of OTHER_SLICES) others += statField(read(sliceCgroupPath(s)), "usage_usec") ?? 0;
@@ -199,7 +211,7 @@ export interface ChecksLimitDeps {
   /** Once per server start, before its first step: stop what an earlier server left in the checks' slice. */
   sweep: (d: ChecksLimitDeps) => Promise<void>;
   /** Hold the other agents' work back while steps run (AgentCpu.holdAgents), and lift it when the last one ends. */
-  hold: (cores: number) => Promise<void>;
+  hold: (cores: number, step: string) => Promise<void>;
   release: () => Promise<void>;
   platform: NodeJS.Platform;
   /** macOS: the argv under the agents' QoS clamp while the limit is on (server/agent-cpu-mac/qos.ts). */
@@ -237,7 +249,7 @@ export async function savedLimitCores(): Promise<number | null> {
   return max;
 }
 
-const DEFAULTS: ChecksLimitDeps = { limitCores: savedLimitCores, run: runProc, exec: realExec, sample: (unit, slice) => sampleCpu(userManagerCgroup(), unit, slice), slice: CHECKS_SLICE, now: Date.now, bindsTo: () => ownServiceUnit(), sweep: sweepChecksSlice, hold: (cores) => agentCpu().holdAgents(cores), release: () => agentCpu().releaseAgents(), platform: process.platform, qos: qosArgv, mac: macCpu };
+const DEFAULTS: ChecksLimitDeps = { limitCores: savedLimitCores, run: runProc, exec: realExec, sample: (unit, slice) => sampleCpu(userManagerCgroup(), unit, slice), slice: TREE.checks, now: Date.now, bindsTo: () => ownServiceUnit(), sweep: sweepChecksSlice, hold: (cores, step) => agentCpu().holdAgents(cores, step), release: () => agentCpu().releaseAgents(), platform: process.platform, qos: qosArgv, mac: macCpu };
 let deps: ChecksLimitDeps = DEFAULTS;
 /** Tests: stand-ins for any part (null: the real ones again). */
 export const setChecksLimitForTest = (d: Partial<ChecksLimitDeps> | null): void => {
@@ -270,7 +282,7 @@ export async function runInLimit(argv: string[], opts: Parameters<typeof runProc
   // Landing first: while any step runs under the limit, the other agents' work is held back (set at each start, so a
   // limit changed meanwhile is followed), and the last step to end lifts it.
   running++;
-  await d.hold(cores).catch(() => undefined);
+  await d.hold(cores, label).catch(() => undefined);
   try {
     return await placed(d, argv, o, label, cores);
   } finally {

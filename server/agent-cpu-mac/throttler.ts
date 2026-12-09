@@ -14,7 +14,7 @@
  *   process whose environment names one of its chats (SOVA_CHAT_ID, or PI_SESSION_ID, which pi gives every bash
  *   command; macOS shows the environment of programs other than its own only). A process that starts a session of its own with a cleared environment
  *   escapes; so does what macOS services start (open, launchctl, Docker's VM).
- * - **Landings first.** While a merge queue step runs, the agents together keep a quarter of the limit (HELD_SHARE, as
+ * - **Landings first.** While a merge queue step runs, the agents together keep three quarters of the limit (HELD_SHARE, as
  *   Linux holds their slices) and the landing gets the rest, all of it when the agents are idle. Otherwise agents are
  *   paused before landings, and the landings' own bucket pauses them only when they alone go over N.
  * - **Fail open.** A member paused for MAX_STOP_MS runs a tick (then may pause again) as long as the limit can pay for
@@ -239,10 +239,15 @@ export class Throttler {
     return this.cores;
   }
 
+  /** The merge queue steps held as landings now (server/agent-cpu.ts's hold fact, for the notices). */
+  landings(): number {
+    return [...this.regs.values()].filter((r) => r.kind === "landing").length;
+  }
+
   /**
    * Hold the agents to `cores` (null: no limit; everything paused is continued at once). `heldShare`: while a landing
    * (a merge queue step) runs, the agents together keep this share of the limit and the landing gets the rest
-   * (server/agent-cpu.ts HELD_SHARE, the quarter Linux holds the agents' slices to); 1 keeps no such hold.
+   * (server/agent-cpu.ts HELD_SHARE, the three quarters Linux holds the agents' parent to); 1 keeps no such hold.
    */
   setCores(cores: number | null, heldShare = 1): void {
     this.heldShare = Math.min(1, Math.max(0, heldShare));

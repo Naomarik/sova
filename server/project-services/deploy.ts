@@ -31,7 +31,8 @@ import {
 import { projectOf } from "../project-root";
 import { definitionAt, mainBranchOf, resolveHost, targetStanding } from "./deploy-recipe";
 import { callerTag, realGit, type Caller, type ProjectEngine } from "./engine";
-import { realExec, SLICE } from "./drivers";
+import { sliceTree } from "../agent-slices";
+import { realExec } from "./drivers";
 import { defHashOf, deployHashOf } from "./def-hash";
 import { hostVars, servicesRoot, stateHash, tryLock } from "./store";
 import { NO_BACKGROUND_CLEANUP } from "../git-no-background";
@@ -690,7 +691,7 @@ export class Deployer {
       const r = await realExec("systemd-run", [
         "--user",
         `--unit=${unit}`,
-        `--slice=${SLICE}`,
+        `--slice=${sliceTree().services}`,
         "--collect",
         "--quiet",
         `--working-directory=${cwd}`,

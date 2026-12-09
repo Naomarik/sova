@@ -12,6 +12,7 @@ import {
   writeJob,
   type JobRecord,
 } from "../pi-config/extensions/subagents/job-store.ts";
+import { REAL_TREE, sliceTree } from "./agent-slices";
 
 /**
  * Keeping what a command left running (§app.background-jobs/keeping), in the chat's own process.
@@ -27,7 +28,9 @@ import {
 export const JOB_CALL_ENV = "SOVA_JOB_CALL";
 export const JOBS_UNIT_PREFIX_ENV = "SOVA_JOBS_UNIT_PREFIX";
 export const JOBS_SLICE_ENV = "SOVA_JOBS_SLICE";
-export const JOBS_SLICE = "sova-jobs.slice";
+/** The jobs' slice: the agents' parent's jobs leaf (server/agent-slices.ts), `sova-agents-jobs.slice`; a chat's
+    `SOVA_JOBS_SLICE` names another. */
+export const JOBS_SLICE = REAL_TREE.jobs;
 /** A scope's stop grace (§app.background-jobs/stopping) and its time limit, in µs. */
 const STOP_USEC = 15_000_000;
 const RUNTIME_MAX_USEC = 24 * 3600 * 1_000_000;
@@ -307,7 +310,7 @@ export async function captureCall(call: CaptureCall, d: CaptureDeps): Promise<Ca
   const out = outputOf(pids, d.proc);
   const id = nextJobId(store.dir, store.sessionId);
   const unit = `${d.env[JOBS_UNIT_PREFIX_ENV]}${unitPart(store.sessionId)}-${id}.scope`;
-  const r = await d.exec("busctl", startScopeArgv(unit, pids, d.env[JOBS_SLICE_ENV] || JOBS_SLICE, `Sova background job ${id}: ${call.command.slice(0, 120)}`));
+  const r = await d.exec("busctl", startScopeArgv(unit, pids, sliceTree(d.env).jobs, `Sova background job ${id}: ${call.command.slice(0, 120)}`));
   if (r.code !== 0) return { error: r.stderr.trim() || `busctl exited ${r.code}`, line: `[Sova] This command left something running, but it couldn't be kept as a background job (${r.stderr.trim() || "the service manager refused"}). It will end at this chat's next shutdown or reload.` };
   // Stragglers forked between the scan and the move.
   const late = markedPids(call.mark, d.proc);

@@ -13,7 +13,8 @@ import type { ReadinessState, SessionSummary, WorktreeStatus } from "../shared/p
 import type { FileFacts } from "./merge-readiness";
 import type { GitResult } from "./worktrees";
 const r = await import("./merge-readiness");
-const { DIRTY_TTL_MS } = await import("./worktrees");
+const { dependencyWork, DIRTY_TTL_MS } = await import("./worktrees");
+const { goneListingWork } = await import("./removed-worktrees");
 const { createFakeProvider } = await import("./decide-fake");
 const { MergeFollowUps } = await import("./merge-followup");
 // Every repo these tests read is one the merge queue serves (the rule itself is server/merge-queue/served.ts's):
@@ -1201,6 +1202,124 @@ const commit = (cwd: string, file: string, msg: string) => {
   git(cwd, "add", file);
   git(cwd, "commit", "-q", "-m", msg);
 };
+
+/** §app/idle-git-cache (gone folders): a gone folder's answer is pinned by the folders it looks in and the removal
+    ledger. One readiness queue drain is one pass: each repository's branch list and each worktrees parent folder is read
+    once for every chat whose worktree was removed, never once per chat (the 8 Dec check: ~255 worktrees, 314 folders,
+    the list refreshed up to once a second). Fails at 100 branch-list reads and 20 parent listings before the sharing. */
+test("gone folders beside 300 sibling folders: one branch list read per repository and one parent listing for a whole drain, not one per chat", async () => {
+  const root = realpathSync(mkdtempSync(join(agentDir, "gone-many-")));
+  const main = join(root, "repo");
+  mkdirSync(main);
+  git(main, "init", "-q", "-b", "master");
+  commit(main, "a.txt", "one");
+  // Today's ~/webapps/.worktrees: 300 folders beside the removed one. The four that sort first are other worktrees of
+  // the same repository (besideGone hands a gone folder's stamp at most four of these).
+  const parent = join(root, ".worktrees");
+  mkdirSync(parent);
+  for (let i = 0; i < 4; i++) git(main, "worktree", "add", "-q", "--detach", join(parent, `repo-a${i}`));
+  for (let i = 0; i < 296; i++) mkdirSync(join(parent, `repo-z${String(i).padStart(3, "0")}`));
+  const gone = Array.from({ length: 20 }, (_, i) => join(parent, `repo-gone-${i}`));
+  const rows = gone.map((p, i) => summary(sessionFile(chain([worktrees([tracked({ path: p, branch: `feat/gone-${i}` })], "2026-09-29T15:36:00.000Z")]))));
+  servedReset();
+  r.configureReadiness({
+    now: () => 0,
+    asksUser: () => undefined,
+    goneStamps: true,
+    treeStamp: (d) => (gone.includes(d) ? "gone" : "s1"),
+    gone: async () => "unmerged",
+    insights: { treeStatus: async () => readyStatus() },
+  });
+  const was = { branchLists: dependencyWork.refWalks, parentListings: goneListingWork.listings, walks: dependencyWork.walks };
+  try {
+    // One drain: every chat is queued, then its read runs in the queue's one pass.
+    for (const row of rows) r.readinessOverlay(row);
+    await r.readinessIdle();
+    const walks = dependencyWork.walks - was.walks;
+    const branchLists = dependencyWork.refWalks - was.branchLists;
+    const parentListings = goneListingWork.listings - was.parentListings;
+    // Every walk the pass makes for that one repository: its history once, and the packed refs and HEAD of each of its
+    // 5 checkouts (7 here); about 300 before the sharing (20 chats × 5 folders × 3 walks).
+    assert.ok(walks <= 16, `${gone.length} chats with a removed worktree: ${walks} dependency walks, bound 16 (about 300 before the sharing)`);
+    assert.equal(branchLists, 1, `${gone.length} chats with a removed worktree: one branch list read of the repository for the drain (was ${gone.length * 5}); got ${branchLists}`);
+    assert.equal(parentListings, 1, `${gone.length} chats with a removed worktree: one listing of their parent folder for the drain (was ${gone.length}); got ${parentListings}`);
+  } finally {
+    await r.readinessIdle();
+    servedReset();
+  }
+});
+
+/** §app/idle-git-cache (gone folders, shared): a drain's readings are dropped once something moves, so a session the
+    listing re-queues for a moved ref takes its stamps after that move. Otherwise its old stamp would be stored again and
+    every listing would queue it again for as long as the drain lasts (a forced read, with Git, each lap). */
+test("a ref moving under a running drain re-reads the session once, and its fresh stamps stand however long the drain lasts", async () => {
+  const root = realpathSync(mkdtempSync(join(agentDir, "gone-drain-")));
+  const main = join(root, "repo");
+  mkdirSync(main);
+  git(main, "init", "-q", "-b", "master");
+  commit(main, "a.txt", "one");
+  const parent = join(root, ".worktrees");
+  mkdirSync(parent);
+  const gone = ["a", "b", "c"].map((n) => join(parent, `repo-${n}`));
+  const [goneA, goneB, goneC] = gone as [string, string, string];
+  const rowOf = (p: string, branch: string) => summary(sessionFile(chain([worktrees([tracked({ path: p, branch })], "2026-09-29T15:36:00.000Z")])));
+  const [rowA, rowB, rowC] = [rowOf(goneA, "feat/a"), rowOf(goneB, "feat/b"), rowOf(goneC, "feat/c")];
+  const reads = new Map<string, number>();
+  const count = (p: string) => reads.set(p, (reads.get(p) ?? 0) + 1);
+  const atB = barrier(), releaseB = barrier();
+  const atC = barrier(), releaseC = barrier();
+  let holdB = true, holdC = true;
+  servedReset();
+  r.configureReadiness({
+    now: () => 0,
+    asksUser: () => undefined,
+    goneStamps: true,
+    treeStamp: (d) => (gone.includes(d) ? "gone" : "s1"),
+    // Its work came to nothing but merges: the row settles and its trees' stamps are what a listing compares.
+    gone: async () => "merged",
+    insights: {
+      treeStatus: async (d) => {
+        count(d);
+        if (d === goneB && holdB) { holdB = false; atB.release(); await releaseB.promise; }
+        if (d === goneC && holdC) { holdC = false; atC.release(); await releaseC.promise; }
+        return null;
+      },
+    },
+  });
+  try {
+    // A reads first and B holds the drain open behind it.
+    r.readinessOverlay(rowA);
+    r.readinessOverlay(rowB);
+    await atB.promise;
+    await new Promise((r) => setImmediate(r)); // A's read is in: its stamps came from the drain's pass
+    const first = reads.get(goneA) ?? 0;
+    assert.ok(first > 0, "A was read before the move");
+    // A branch appears in the repository: every gone folder's stamp there moves.
+    git(main, "branch", "feat/moved");
+    r.readinessOverlay(rowA); // the listing's look: stamps moved, so A is queued for a re-read
+    r.readinessOverlay(rowC); // queued behind it, C holds the drain open after the re-read
+    releaseB.release();
+    await atC.promise;
+    const reread = reads.get(goneA) ?? 0;
+    assert.equal(reread, first * 2, `the moved stamp re-reads A exactly once: ${first} then ${reread}`);
+    // Listings while the drain is still running: no stamp moved since A's re-read, so nothing is queued for it.
+    r.readinessOverlay(rowA);
+    r.readinessOverlay(rowA);
+    r.readinessOverlay(rowA);
+    releaseC.release();
+    await r.readinessIdle();
+    assert.equal(reads.get(goneA), reread, "A stands on its fresh stamps for as long as the drain lasts");
+    // And at the next listing: its stamps are the pass's fresh ones, so still no re-read.
+    r.readinessOverlay(rowA);
+    await r.readinessIdle();
+    assert.equal(reads.get(goneA), reread, "and at the next listing");
+  } finally {
+    releaseB.release();
+    releaseC.release();
+    await r.readinessIdle();
+    servedReset();
+  }
+});
 
 // Right after a removal, the first look used to answer from the reading cached before it.
 test("a tree the cleanup service removes (§chat.worktrees/cleanup) reads 'Landed · cleaned up' on the first look after the removal", async () => {

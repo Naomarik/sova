@@ -162,14 +162,25 @@ export async function mergedByContent(git: GitRunner, cwd: string, commonDir: st
 
 export const resetContentMerges = (): void => contentCache.clear();
 
+/** Tests: parent folders listed for gone worktrees (one a pass when a pass shares them, merge-readiness's gone stamp). */
+export const goneListingWork = { listings: 0 };
+
+/** The names of `parent`'s subfolders: a gone folder's stamp takes it through the pass's memo, and besideGone's other
+    callers read it here. Throws when the parent can't be read (it is gone too). */
+export function folderNames(parent: string): string[] {
+  goneListingWork.listings++;
+  return readdirSync(parent, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
+}
+
 /** What a gone folder's work came to: merged, empty (no commit of its own), unmerged (git has its
     branch, with commits the main branch lacks), or unknown (null). */
 export type GoneState = "merged" | "empty" | "unmerged" | null;
 
 /** Folders beside a gone worktree that may be in its repository: the main checkout the `worktree`
     tool's layout names (`<parent>/.worktrees/<repo>-<name>` → `<parent>/<repo>`), then a few
-    sibling folders (other worktrees of the same repository, as a rule). Checked by git, never trusted. */
-export function besideGone(path: string, max = 4): string[] {
+    sibling folders (other worktrees of the same repository, as a rule). Checked by git, never trusted.
+    `listing`: the parent folder's names, as a pass reading many gone folders keeps them (read once). */
+export function besideGone(path: string, max = 4, listing: (parent: string) => readonly string[] = folderNames): string[] {
   const parent = dirname(path);
   const out: string[] = [];
   if (basename(parent) === ".worktrees") {
@@ -177,7 +188,7 @@ export function besideGone(path: string, max = 4): string[] {
     for (let i = parts.length - 1; i > 0; i--) out.push(join(dirname(parent), parts.slice(0, i).join("-")));
   }
   try {
-    const siblings = readdirSync(parent, { withFileTypes: true }).filter((d) => d.isDirectory() && join(parent, d.name) !== path).map((d) => join(parent, d.name)).sort();
+    const siblings = listing(parent).map((name) => join(parent, name)).filter((p) => p !== path).sort();
     out.push(...siblings.slice(0, max));
   } catch {
     // the parent is gone too

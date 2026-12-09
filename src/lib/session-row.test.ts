@@ -278,14 +278,14 @@ test("the left column: the replying dot, the number of subagents working, or the
 
 test("the time column: the time, \"replying\" while it replies, and the sigil under it on every row", () => {
   const snap = snapshot();
-  for (const [name, html] of Object.entries(snap)) assert.match(html, /<div class="session-aside"><span class="visually-hidden">, <\/span><span class="session-time[ a-z-]*"[^>]*>[^<]+<\/span><span class="row-glyph[^"]*session-sigil"/, name);
+  for (const [name, html] of Object.entries(snap)) assert.match(html, /<div class="session-aside"><span class="visually-hidden">, <\/span><span class="session-time[ a-z-]*"[^>]*>[^<]+<\/span><span class="row-glyph[^"]*session-sigil" style="--sigil:18px"/, name);
   assert.match(snap.plain!, /<span class="session-time ">2h ago<\/span>/);
   assert.match(snap.replying!, /<span class="session-time session-time-replying" title="pi is replying in this session">replying<\/span>/);
 });
 
 test("the sigil: the composer's count on every row, open and replying too; dots per alignment; no ring without a reading", () => {
   const snap = snapshot();
-  const sigil = (html: string) => /<span class="row-glyph session-sigil" aria-hidden="true" title="([^"]*)"><svg viewBox="-11 -11 22 22" aria-hidden="true">([^]*?)<\/svg><\/span>/.exec(html);
+  const sigil = (html: string) => /<span class="row-glyph session-sigil" style="--sigil:18px" aria-hidden="true" title="([^"]*)"><svg viewBox="-11 -11 22 22" aria-hidden="true">([^]*?)<\/svg><\/span>/.exec(html);
   const both = sigil(snap["sigil: context and questions"]!)!;
   assert.equal(both[1], "Context: 85% used, as of the last reply · 3 open questions");
   assert.match(both[2]!, /class="row-glyph-track"/);
@@ -301,7 +301,11 @@ test("the sigil: the composer's count on every row, open and replying too; dots 
   assert.equal(decided[1], "Context: 24% used, as of the last reply · 1 alignment open, all decided");
   assert.doesNotMatch(decided[2]!, /<text/);
   assert.equal(decided[2]!.match(/row-glyph-dot/g)?.length, 1);
-  assert.match(snap.plain!, /<span class="row-glyph row-glyph-empty session-sigil" aria-hidden="true"><\/span>/, "nothing to draw: its empty box");
+  assert.match(snap.plain!, /<span class="row-glyph row-glyph-empty session-sigil" style="--sigil:18px" aria-hidden="true"><\/span>/, "nothing to draw: its empty box");
+  // Drawn at 18px, its number at the 22px glyph's size: 9.2px for one digit, 7.56 for two (in the 22-unit box × 22/18).
+  const numberPx = (html: string) => Number(/<text class="row-glyph-count" y="[^"]*" style="font-size:([\d.]+)px">/.exec(sigil(html)![2]!)![1]) * (18 / 22);
+  assert.ok(Math.abs(numberPx(snap["sigil: context and questions"]!) - 9.2) < 0.01, "one digit: 9.2px drawn");
+  assert.ok(Math.abs(numberPx(snap["sigil: questions, no reading"]!) - 7.56) < 0.01, "two digits: 7.56px drawn");
   // On the open row and while it replies: still the count.
   for (const html of [drawRow(ROWS["sigil: context and questions"]!, undefined, ROWS.plain!.path), drawRow({ ...ROWS["sigil: context and questions"]!, busy: true })]) assert.match(sigil(html)![2]!, />3<\/text>/);
   // The sigil's count is `alignOpen`'s, never the gated `align`.

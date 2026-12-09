@@ -77,6 +77,14 @@ export const ROW_ARC = ROW_CIRCUMFERENCE * 0.75;
     × ROW_R / RING_R), so both read alike: 9.2 for one digit, 7.56 for two, 6.05 for "99+". */
 export const rowCountSize = (n: number): number => Math.round((countSize(n) * ROW_R) / RING_R * 100) / 100;
 
+/** The sidebar sigil's drawn size in px: the row glyph's 22-unit box drawn smaller, so the time column under the
+    time is narrower. The Agents board's and the project Sessions tab's glyphs stay 22px. */
+export const SIGIL_PX = 18;
+
+/** The sigil's number, in the glyph's units, at the size it is drawn on the 22px glyph: the ring shrinks, the number
+    doesn't (9.2px for one digit, 7.56 for two, 6.05 for "99+"), so it stays legible. */
+export const sigilCountSize = (n: number): number => Math.round(((rowCountSize(n) * 22) / SIGIL_PX) * 100) / 100;
+
 /** The row glyph's words, for its title and accessible name: "Context: 24% used, as of the last reply · 4 open questions"; "" with neither.
     Given open alignments with nothing undecided (the sidebar's sigil, its dots alone): "1 alignment open, all decided". */
 export function rowGlyphLabel(ctx: ContextInfo | null | undefined, questions: number, alignments = 0): string {

@@ -2730,30 +2730,40 @@ a.group-picker-tile[aria-disabled="true"] { cursor: default; color: var(--color-
 .session-row-unread .list-title { font-weight: var(--fw-semibold); }
 
 /* The time column: the time ("replying" in Busy's info tone while it replies) and the sigil under it. Its
-   width is 8 micro mono characters ("replying", "12h ago"), following Settings → Text size; a longer time
+   width is 8 of the time's mono characters ("replying", "12h ago"), following Settings → Text size; a longer time
    ("yesterday", a date from another year) widens its own row's column, the title giving up the difference. The
    sigil keeps its place at the right, centred under the usual width, so the sigils stack on one axis down the
    list whatever the time. The words are muted mono, the meta line's voice. */
 .session-aside {
-  --session-aside-min: calc(var(--fs-micro) * 4.8);
+  /* The time's size: a step under micro (9.35px at Medium), so "replying" fits a ~45px column; follows Text size. */
+  --session-time-fs: calc(var(--fs-micro) * 0.85);
+  --session-aside-min: calc(var(--session-time-fs) * 4.8);
   flex: none;
   align-self: center;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
+  justify-content: center;
+  gap: 4px;
   min-width: var(--session-aside-min);
+  /* A whole-pixel column (14 + 4 + the 18px sigil, centred in 40), the height a 2-line row's text needs no more
+     of: a 2-line row stays 56px, a whole number, so a row arriving above the view moves the list by exactly its
+     height. */
+  min-height: 40px;
 }
+/* The sigil, drawn smaller than the 22px row glyph elsewhere (its size, --sigil, comes from WaitingGlyph.tsx). */
 .session-aside > .session-sigil {
+  width: var(--sigil);
+  height: var(--sigil);
   align-self: flex-end;
-  margin-right: calc((var(--session-aside-min) - 22px) / 2);
+  margin-right: calc((var(--session-aside-min) - var(--sigil)) / 2);
 }
+.session-aside > .session-sigil svg { width: 100%; height: 100%; }
 .session-time {
   font-family: var(--font-mono);
-  font-size: var(--fs-micro);
-  /* A whole-pixel line, so the column (16 + 2 + the 22px sigil) is 40px and a 2-line row a whole number of
-     pixels tall: a row arriving above the view then moves the list by exactly its height. */
-  line-height: 16px;
+  font-size: var(--session-time-fs);
+  /* A whole-pixel line (see the column above). */
+  line-height: 14px;
   color: var(--color-ink-muted);
   white-space: nowrap;
 }

@@ -66,6 +66,7 @@ import { showHiddenFolders } from "./lib/hidden-folders";
 import { cwdLabel } from "./lib/remote-session";
 import { startRecentPreload } from "./lib/recent-preload";
 import { createPoll } from "./lib/poll";
+import { backgroundReads } from "./lib/request-gate";
 import { reconcileTheme } from "./lib/theme";
 import { rememberedWidth, setSpine, spine, spineWidth } from "./lib/spine";
 import { isOverviewHash, launchHome, leaveOverview } from "./lib/overview-route";
@@ -954,8 +955,11 @@ export function App() {
     if (!meshOn()) return;
     const t = setInterval(() => {
       if (document.hidden) return;
-      void checkHello();
-      if (watchMove(moved, Date.now(), meshPeers())) void loadMesh();
+      // A background refresh: it waits for one of the page's four background slots (lib/request-gate).
+      void backgroundReads.run(async () => {
+        await checkHello();
+        if (watchMove(moved, Date.now(), meshPeers())) await loadMesh();
+      });
     }, HELLO_POLL_MS);
     onCleanup(() => clearInterval(t));
   });

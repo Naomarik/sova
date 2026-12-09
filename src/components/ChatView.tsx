@@ -48,6 +48,7 @@ import { PairedLines } from "./PairedLines";
 import { createLimits } from "../lib/mode-menu";
 import { sandboxOffMissing, sandboxStateOf, type SandboxState } from "../lib/sandbox";
 import { ApiError, createSession, fetchPlaybooks, playbookRunsApi, approveSchedule, fetchTranscriptRows, forkSession, getAlignTriage, getChatClaudeAccounts, getOverseerAutonomy, getSubagentProfiles, revokeOverseerPermit, revokeSchedule, setSandbox, setSessionArchived, wsUrl } from "../lib/api";
+import { backgroundReads } from "../lib/request-gate";
 import { adversarialReview, NO_REVIEWER, reviewRequestMessage } from "../lib/align-review";
 import type { MemoryStatus, OverseerAutonomy, ScheduleInfo, V1EventFrame, V2EventFrame } from "../../shared/protocol";
 import { memoryRowWords, memoryTurnWords } from "../lib/memory-ui";
@@ -423,7 +424,10 @@ export function ChatView(props: {
   };
   if (props.overseer) {
     refreshAutonomy();
-    const timer = setInterval(refreshAutonomy, 15_000);
+    // The 15 s re-read is a background refresh; the open and a revoke stay click reads.
+    const timer = setInterval(() => {
+      if (props.overseer) void backgroundReads.run(() => getOverseerAutonomy()).then(setAutonomy, () => {});
+    }, 15_000);
     onCleanup(() => clearInterval(timer));
   }
   const revokePermit = async (id: string): Promise<string | null> => {

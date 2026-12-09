@@ -3,6 +3,7 @@ import { createStore, reconcile } from "solid-js/store";
 import type { CardAnswerValue, CardDecl, CardInfo, SessionCardsAnswer } from "../../shared/transcript-cards";
 import type { DrawingDecl } from "../../shared/drawing-kinds";
 import { answerSessionCard, ApiError, getSessionCards, setCardTrust, setSessionCardState } from "./api";
+import { backgroundReads } from "./request-gate";
 import { cardPicksOf, clearCardPicks, liveCardPicks, pickCard, type CardPick, type CardPicks } from "./card-picks";
 import { toast } from "./ui-state";
 
@@ -102,7 +103,8 @@ export function createCardControls(path: () => string, canAct: () => boolean, ch
     setState("blocked", reconcile(a.blocked ?? []));
     if (a.states) for (const [id, v] of Object.entries(a.states)) if (!(id in state.states)) setState("states", id, () => v);
     const any = a.types.length > 0 || a.cards.length > 0;
-    if (any && !timer) timer = setInterval(() => document.visibilityState === "visible" && void load(), POLL_MS);
+    // The poll is a background refresh (lib/request-gate); the first load and a card's own answer are not.
+    if (any && !timer) timer = setInterval(() => document.visibilityState === "visible" && void backgroundReads.run(load), POLL_MS);
     if (!any && timer) {
       clearInterval(timer);
       timer = undefined;

@@ -81,10 +81,10 @@ const KNOWN: Known[] = [
   // Kept, bounded (asserted below): the wake keeper's tick stats the state root's wakes folder and each home known to hold
   // wakes (server/wake-keeper.ts WakeHomes), here the fixture's job chats' end cards; no walk of every home.
   { match: /^(reads\.wake folders checked\.count|fs\.sampledCallers\.statSync server\/wake-keeper\.ts:\d+ < server\/wake-keeper\.ts:.*)$/, branch: "(kept: the wake keeper's check of the folders holding wakes)", why: "asserted below: at most one stat per such folder per tick" },
-  // Kept (a nudge nothing told of may fire up to an hour late): the wake keeper's full pass over every home, once an hour (WAKE_PASS_MS, not scaled),
-  // finds a wakes folder nothing told of. A window is far shorter than its period, so none sees one: the control test
-  // shows the start's pass on this counter, and a window is asserted below to hold at most one.
-  { match: /^timers\.wake keeper sweep$/, branch: "(kept: the wake keeper's hourly full pass)", why: "asserted below: at most one a window", unexercised: true },
+  // Kept (a nudge nothing told of may fire up to an hour late): the wake keeper's full pass over every home, at its first
+  // tick and then once an hour (WAKE_PASS_MS, not scaled), finds a wakes folder nothing told of. No window sees one: the
+  // control test shows the first pass on this counter, and each window's end asserts the passes since the start.
+  { match: /^timers\.wake keeper sweep$/, branch: "(kept: the wake keeper's hourly full pass)", why: "asserted below: one at the start, then one an hour", unexercised: true },
   // Kept by design: a heartbeat's own record (live.ts: one open and read of it) and the folder's stat each reader takes,
   // from the feed watch's live check 200 ms after the event. Bounded by the heartbeat reads asserted below.
   { match: /^fs\.sampledCallers\.\S+ server\/live\.ts:\d+ < server\/live\.ts:\d+ < (server\/live\.ts|server\/session-feed-watch\.ts|server\/index\.ts):\d+/, branch: "(kept: each heartbeat's own record and the live folder's stat)", why: "bounded with the heartbeat reads asserted below" },
@@ -215,6 +215,9 @@ interface WindowResult {
   /** The read-out recorded one file-system call's callers in this many (fs.sampleEvery): a sampled count times it
       estimates the calls. */
   sampleEvery: number;
+  /** The wake keeper's full passes since the server started, and how long ago that was, at the window's end. */
+  wakePasses: number;
+  upMs: number;
 }
 
 async function window(): Promise<WindowResult> {
@@ -225,7 +228,7 @@ async function window(): Promise<WindowResult> {
   const cpuMs = ((r1.cpuMicros.user - r0.cpuMicros.user) + (r1.cpuMicros.system - r0.cpuMicros.system)) / 1000;
   const cpuPct = (cpuMs / Math.max(1, r1.at - r0.at)) * 100;
   assert.equal(r1.fs.sampleEvery, r0.fs.sampleEvery, "the read-out's sampling rate held through the window");
-  return { counters: countersMoved(r0, r1), childTicks: childTicks(server.pid) - c0, writers: liveWriters(), cpuMs, cpuPct, sampleEvery: r1.fs.sampleEvery };
+  return { counters: countersMoved(r0, r1), childTicks: childTicks(server.pid) - c0, writers: liveWriters(), cpuMs, cpuPct, sampleEvery: r1.fs.sampleEvery, wakePasses: r1.timers["wake keeper sweep"] ?? 0, upMs: r1.at - r1.startedAt };
 }
 
 /** The name-free totals of a window: what the rule rests on. */
@@ -306,9 +309,9 @@ function judge(label: string, w: WindowResult, client: boolean): void {
   // state root's, per tick; never a walk of every home.
   const checks = (JOB_CHATS + 1) * (Math.ceil(WINDOW_MS / WAKE_TICK_MS) + 1);
   assert.ok((w.counters["reads.wake folders checked.count"] ?? 0) <= checks, `the wake keeper checks only the folders holding wakes (${label}): ${w.counters["reads.wake folders checked.count"]} > ${checks}`);
-  // Its full pass over every home: at most one in a window far shorter than its period (one a tick would be two).
-  const sweeps = w.counters["timers.wake keeper sweep"] ?? 0;
-  assert.ok(sweeps <= Math.ceil(WINDOW_MS / WAKE_PASS_MS), `the wake keeper's full pass at most once an hour (${label}): ${sweeps} a window`);
+  // Its full pass over every home: one at its first tick, then one a period (a pass every 30 s would be 3 or more here).
+  const passesMost = Math.floor(w.upMs / WAKE_PASS_MS) + 1;
+  assert.ok(w.wakePasses <= passesMost, `the wake keeper's full pass at the start, then once an hour (${label}): ${w.wakePasses} in ${Math.round(w.upMs / 1000)} s, bound ${passesMost}`);
   const cpuLimit = client ? CPU_PCT_LIMIT_CLIENT : CPU_PCT_LIMIT_NO_CLIENT;
   console.log(`[idle-zero] ${label}: cpu ${w.cpuMs.toFixed(1)} ms (${w.cpuPct.toFixed(2)}% of a core, bound ${cpuLimit}%); totals ${JSON.stringify(t)}\n  moved ${JSON.stringify(w.counters)}`);
   assert.ok(w.cpuPct <= cpuLimit, `idle server CPU (${label}): ${w.cpuMs.toFixed(1)} ms (${w.cpuPct.toFixed(2)}% of a core), bound ${cpuLimit}%`);

@@ -1675,6 +1675,7 @@ function goneStamp(path: string, others: readonly string[]): string | null {
   const parts = ["gone"];
   try {
     const st = statSync(ledgerFile(), { bigint: true });
+    // Not stamp-memo's stampOf: no ctime here, so a chmod or a link-count change alone reads nothing again.
     parts.push(`${st.ino}:${st.size}:${st.mtimeNs}`);
   } catch {
     parts.push("absent");

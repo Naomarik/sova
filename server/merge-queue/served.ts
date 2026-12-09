@@ -10,6 +10,7 @@ import { type Git, realGit, revParse } from "./guard";
 import { buildView } from "./view";
 import { gitRefsStamp } from "../worktrees";
 import { fsWork, idlePeriod, noteCall, noteTimerWork } from "../idle-readout";
+import { stampOf } from "../stamp-memo";
 
 /**
  * Which repos the merge queue serves (al_1): a repo whose main checkout is the root of a project on Sova's
@@ -352,8 +353,7 @@ export function startServedWriter(
   let known: { roots: string; file: string } | null = null;
   const fileStamp = (): string => {
     try {
-      const st = statSync(file, { bigint: true });
-      return `${st.ino}:${st.size}:${st.mtimeNs}:${st.ctimeNs}`;
+      return stampOf(statSync(file, { bigint: true }));
     } catch {
       return "absent";
     }

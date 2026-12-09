@@ -239,6 +239,7 @@ function tickStamp(root: string): string | null {
   if (refs === null) return null;
   try {
     const st = statSync(conformStampsFile(), { bigint: true });
+    // Not stamp-memo's stampOf: no ctime here, so a chmod or a link-count change alone reads nothing again.
     return `${refs}\0${st.ino}:${st.size}:${st.mtimeNs}`;
   } catch {
     return `${refs}\0absent`;

@@ -6,7 +6,9 @@ What the user's pi extensions publish, read-only except for one cache: subscript
 subagents (from the subagents + sessions live records), the LLM calls in flight and their output-token ring
 (the server's own count with its chat processes' reports, and each connected host's own count,
 §app.insights/llm-inflight, §app.insights/token-velocity), and
-per-session summaries (topic-outline, compaction). Data shapes are `UsageInsight`, `AgentsInsight`, and `SessionInsight` in
+per-session summaries (topic-outline, compaction). With the mesh on, the Agents board lists every
+connected host's sessions, while the spend, worktrees and tokens a minute it reads stay this host's
+(§app.insights/board-hosts). Data shapes are `UsageInsight`, `AgentsInsight`, and `SessionInsight` in
 `shared/protocol.ts`. **Every status says where it came from**: live-sourced states can pulse,
 while reported states (read from a session file after the fact) never pulse and carry
 "as of `2:06 PM`". A live record lists at most 40 workers, live ones first and then the newest
@@ -1122,7 +1124,7 @@ Both pages share one shell: a `.session-head` and a `.insights.pane` containing
 </header>
 <section class="insights pane" aria-label="Agents">
   <div class="insights-inner">
-    <div class="board-bar">…search · filter chips · "{n} sessions live or open in Sova" with the totals (the head meta's only copy on this tab)…</div>
+    <div class="board-bar">…host menu (mesh on) · search · filter chips · "{n} sessions live or open in Sova" with the totals (the head meta's only copy on this tab)…</div>
     …one group per state with rows, each a card of .board-row, one per session…   <!-- none: ONE .empty instead -->
   </div>
 </section>
@@ -1139,11 +1141,20 @@ Both pages share one shell: a `.session-head` and a `.insights.pane` containing
   (§app.insights/performance-tab) and Time Spent (§app.insights/time-tab), at `#/agents`,
   `#/agents/costs`, `#/agents/performance` and `#/agents/time`.
 - **Head meta (Agents).** `{w} working · {l} live · {$} today · {u} unmerged`: sessions in the
-  Working state, live sessions, this device's spend since local midnight at API prices, every
+  Working state and live sessions among the rows the board lists, every listed host's
+  (§app.insights/team-cards), this device's spend since local midnight at API prices, every
   call of every kind (§app.insights/usage-ledger, `GET /api/usage/today`; left out before its
   first answer and while nothing was spent today), and distinct
-  unmerged branches among the worktrees read so far (left out before the first reading). The
-  line's `title` says what each figure counts. It shows once at every width: on the Board tab
+  unmerged branches among this host's worktrees read so far (left out before the first reading).
+  The spend and the unmerged branches stay this host's, and the line says so: with the mesh on
+  and the host filter on `All hosts`, "on {this host}: " goes before the spend ("2 working · 3
+  live · on flow: $496.61 today · 12 unmerged", this host named as the host menu names it);
+  narrowed to another host, the spend and unmerged parts are left out ("2 working · 3 live");
+  narrowed to this host, or with the mesh off, it reads as above. The
+  line's `title` says what each figure counts; with the mesh on (more than one host known): "Sessions
+  working and sessions live on the board, whichever host they're on; what {this host} has spent
+  since midnight at API prices (every call, subscriptions included); and unmerged branches in
+  {this host}'s worktrees read so far." It shows once at every width: on the Board tab
   only on the count line directly above the board (§app.insights/team-cards), never in the head;
   on the Costs, Performance and Time Spent tabs, which have no count line, in the head.
 - **Rows (Usage).** The Usage page lists provider types as separate `.card.usage-rows` surfaces in
@@ -1790,7 +1801,12 @@ over time on this device. Activity-only Ollama readings are not quota windows: t
 
 `#/agents` is one board of sessions. Its rows come from the session list the sidebar loads
 (main threads only: never a worker's own session or an Overseer file), joined by path with
-`GET /api/insights/agents` (host sessions only: a headless worker pi owns no row). The default
+`GET /api/insights/agents` (host sessions only: a headless worker pi owns no row). With the mesh
+on, that list is this host's sessions and every connected host's, under the session list's own
+rules (§mesh.remote-sessions/list): a down host's rows only while the host filter names that host
+(its last known rows, marked down), a host that hides its sessions from this one never. One host
+filter (§mesh.remote-sessions/host-filter) narrows the session list and the board together;
+the board's bar carries it, and another host's row says so (§app.insights/board-hosts). The default
 scope, with no chip on, is what the sidebar keeps on top: live sessions, and sessions started in
 Sova that aren't archived. An archived session is in it only while it is open in a TUI or Working
 (below); otherwise it shows only under Archived and in a search.
@@ -1805,14 +1821,15 @@ chips and totals, its own Needs-you rule (below) and its paging.
 
 ```html
 <div class="board-bar">
+  <button class="…mesh-host-trigger…" aria-haspopup="menu">All hosts ⌄</button>   <!-- the session list's host menu; only while it shows there (mesh on, more than one host known); every width -->
   <label class="search board-search">…<input class="input" type="search" placeholder="Search title, gist, path, branch"></label>
   <div class="board-filters" role="group" aria-label="Filter sessions">
     <button class="board-filter" aria-pressed="true">…check… Live <span class="board-filter-count">3</span></button>
     …Needs you · Has workers · Unmerged · Archived…
   </div>
   <div class="board-caption">
-    <p class="board-count-line" aria-live="polite">5 sessions live or open in Sova</p>
-    <p class="board-totals">2 working · 5 live · $3.40 today · 3 unmerged</p>   <!-- every width; the only copy on the Board tab -->
+    <p class="board-count-line" aria-live="polite">5 sessions live or open in Sova</p>   <!-- narrowed to a host: "5 sessions on MacBook live or open in Sova" -->
+    <p class="board-totals">2 working · 5 live · $3.40 today · 3 unmerged</p>   <!-- every width; the only copy on the Board tab; All hosts with the mesh on: "2 working · 5 live · on flow: $3.40 today · 3 unmerged" -->
   </div>
 </div>
 <div class="psess board-groups">   <!-- the shared session-list parts (src/components/SessionList.tsx) -->
@@ -1824,7 +1841,7 @@ chips and totals, its own Needs-you rule (below) and its paging.
           <span class="row-glyph" role="img" aria-label="Context: 24% used, as of the last reply · 5 open questions" title="…the same…">…ring, context arc, 5…</span>   <!-- the waiting glyph, ~22px, in the title line before the title; an empty slot with nothing to show and on a Landed row -->
           <a class="psess-title psess-link" href="#/s/…">title<span class="visually-hidden">, Waiting on you: approval</span></a>
           <span class="psess-summary board-reason">…why it needs you…</span>   <!-- other rows: the summary, or "No summary yet" -->
-          <span class="psess-by board-where" title="{cwd}">Sova · started by the overseer</span>
+          <span class="psess-by board-where" title="{cwd}">Sova · started by the overseer</span>   <!-- another host's row: its host mark first, "MacBook · Sova" -->
         </div>
         <div class="psess-age" title="…">active 4m ago / 2d old · Nov 30 / <span class="board-spend">$0.29 spent</span></div>   <!-- writing: live dot · 48k tok/min; the spend line only with a spend -->
         <div class="psess-branches">No commits yet / feat/branch-name</div>   <!-- up to 3, then +n more; none: No branch -->
@@ -1891,7 +1908,7 @@ chips and totals, its own Needs-you rule (below) and its paging.
   including archived blockers (§app.overseer/attention-digest).
   **Has workers**: any worker listed or counted.
   **Unmerged**: the default scope narrowed to rows with an existing tree whose branch isn't
-  merged. **Archived**: only what you archived.
+  merged (this host's rows only, §app.insights/board-hosts). **Archived**: only what you archived.
 - **Search.** Every word must appear in the title, original title, gist, path, cwd, the
   session's project or organization name, a branch the session list reports, or a tree's branch
   or path. With no chip it searches every session, not only the default scope; a chip still
@@ -1954,7 +1971,7 @@ chips and totals, its own Needs-you rule (below) and its paging.
   in mono (up to 3, then "+{n} more" / "Show fewer"; "No branch" when it has none; a Ready to land
   branch's green dot and words), read from the session list's own branch rows: its place in line
   from the queue row, a landing time only from its readiness. A Ready to land branch the chat
-  tracks opens its summary (§app.project-overseer/ready-branch-popover). No cell shows an
+  tracks, on this host's row, opens its summary (§app.project-overseer/ready-branch-popover). No cell shows an
   ahead/behind count or a line count.
   Actions: **Land** on a row that offers it (below), then Session details and ⋯; Archive and
   Move to group are in ⋯ only.
@@ -1962,7 +1979,8 @@ chips and totals, its own Needs-you rule (below) and its paging.
   team chips. A session's workers and teams are in its Session details (the info button, or ⋯ →
   Open Subagents for its Agents tab); its context and open questions are the title glyph's, its
   spend the activity cell's.
-- **Land.** A row offers **Land** (primary, small, named "Land {branch}") as a project row does:
+- **Land.** A row of this host's offers **Land** (primary, small, named "Land {branch}") as a
+  project row does (another host's row never does, §app.insights/board-hosts):
   only while the session isn't working and exactly one of its branches reads Ready to land with
   its queue's Land, so it is plain which. It asks first with the project tab's own confirm
   (§chat.composer/land-confirm), under the row: "Land {branch}?", "{n} commits go to the merge
@@ -1974,7 +1992,7 @@ chips and totals, its own Needs-you rule (below) and its paging.
   under the row. Not Yet, or Escape, queues nothing and gives focus back to Land. Nothing on the
   board lands without it.
 - **Totals.** The totals line (working · live · spend today · unmerged, with its `title`,
-  §app.insights/usage-page-and-agents-page) shows once on the Board tab at every width: on the
+  §app.insights/usage-page-and-agents-page; the spend and unmerged are this host's) shows once on the Board tab at every width: on the
   count line directly above the board (`.board-caption`), never in the page head. From 768px it
   sits right-aligned on the count's line; below that it takes its own line under the count.
 - **Wide and narrow.** The groups' layout follows the list's own width (the `psess` container),
@@ -2013,8 +2031,9 @@ chips and totals, its own Needs-you rule (below) and its paging.
   the session became.": the title call, as an open session's head does it, with its toasts and
   Undo, §app.session-list/auto-titles; off, reading "Regenerating title…", while one runs),
   Reset to Original Title (off when not renamed), Move to Group… (a screen of the groups, with
-  "No group"), Archive or Unarchive, Copy Path. After them, for a session on this host, comes
-  what extensions add to the menu (§app.extensions/session-menu).
+  "No group"; off on another host's row, §app.insights/board-hosts), Archive or Unarchive, Copy
+  Path. After them, for a session on this host, comes what extensions add to the menu
+  (§app.extensions/session-menu).
 - **Rename.** Only ⋯ → Rename… renames on the board: nothing on the row starts it. In place, a
   title field (Sova's title store, §app.session-list/session-titles): Enter saves, Escape cancels, an empty field restores the derived title,
   and leaving the field saves what's in it (empty: cancels). A value equal to the title the field
@@ -2031,11 +2050,62 @@ chips and totals, its own Needs-you rule (below) and its paging.
   The link opens that session's Session details pane on its Agents tab, once per link:
   polls don't open it again.
 
+## §app.insights/board-hosts — Every host's sessions on the board
+
+**With the mesh on, the Agents board (§app.insights/team-cards) lists every connected host's
+sessions beside this host's, narrowed by the one host filter the session list uses
+(§mesh.remote-sessions/host-filter). Another host's row names its host, and shows and offers only
+what this host can know and do for it.**
+
+- **Which rows.** The session list's own rules (§mesh.remote-sessions/list): a down host's rows
+  only while the host filter names that host (its last known rows, marked down), a host that hides
+  its sessions from this one never. Search and every chip's count count the rows listed, every
+  listed host's.
+- **One host filter, on the bar too.** While the session list shows its host row (the mesh on and
+  more than one host known), the board's bar carries the same host menu at every width, a phone's
+  and a collapsed session list's included: its trigger names the current choice as the host row
+  does, and a click opens the same menu (`All hosts`, each host with its state dot and word,
+  `Mesh details…`). It is one choice, not a copy: a pick on the bar narrows the session list too,
+  the session list's pick shows on the board at once, with no reload, and it is remembered across
+  reloads as the host row's is. With the mesh off, or one host known, the bar has no host menu.
+- **Count line.** "{n} sessions live or open in Sova" with no chip and no search, "{n} sessions
+  across every session" with a search and no chip, "{n} sessions" under a chip. While the host
+  filter names a host, the count names it after "sessions": "3 sessions on MacBook live or open in
+  Sova" with no chip and no search, else "3 sessions on MacBook"; this host is named as the host
+  menu names it.
+- **The host mark.** Another host's row is the board's one row with its where line starting with
+  its host's mark, before the project ("MacBook · Sova"), drawn as the session list's third line
+  draws it (§app.session-list/content-rules, §mesh.remote-sessions/row-host-state): the host's
+  name in small mono, with a dot before it and its state's word after it only when that host can't
+  be fully used ("down", "read only", "hidden"…), the name giving way before the word. A screen
+  reader hears ", on {host}" after the title and its state word (", on {host}, read only"; down:
+  ", on {host}, which can't be reached"). This host's rows look exactly as before.
+- **This host's readings stay this host's.** Another host's row shows no tokens a minute and no
+  spend line: its activity is "active {time}", and its activity cell's `title` says "On another
+  host: its tokens and spend aren't counted here." (§app.insights/session-token-rate). Its
+  worktrees aren't read and it never lists under Unmerged (§app.insights/subagent-cards), whose
+  chip's `title` says "This host's worktrees only" while the host menu shows; the totals' spend
+  and unmerged figures are this host's and say so
+  (§app.insights/usage-page-and-agents-page). The Costs and Time Spent tabs stay this host's.
+- **No Land.** Another host's row never offers Land, and its Ready to land branch opens no
+  summary: Land can't reach that host's merge queue. It still lists under Ready to land or Landed
+  from the branch rows its host's list brings, with its branch words and green dot.
+- **What it does.** Its title link and a click on it open the session on its host
+  (§mesh.remote-sessions/routing), and its Session details opens as any row's does. In ⋯,
+  Session Details, Open Subagents, Rename…, Archive or Unarchive and Copy Path act on that session
+  on its host; Move to Group… is off, with the session list's reason, "Groups hold this host's
+  sessions only. That one lives on {host}." (§app.session-list/row-menu). After a change made
+  there (a rename, a new or reset title, an archive or unarchive), and after the page's Refresh,
+  the other hosts' session lists are read again at once, as the session list does, not at the
+  next poll.
+
 ## §app.insights/subagent-cards — Board worktrees
 
 The board reads `GET /api/insights/worktrees?paths=…` for the rendered rows only (under
 Unmerged, for the default scope, which that chip needs a reading to decide), every 15s and
-whenever that set of rows changes. Readings are kept per session across requests. They feed the
+whenever that set of rows changes. It names only this host's rows: another host's row
+(§app.insights/team-cards) is never asked about and never lists under Unmerged, and a change in
+other hosts' rows never starts a reading. Readings are kept per session across requests. They feed the
 Unmerged chip and its count, the totals line's unmerged figure, and the search's branch and
 path words, and the commit count in a row's Land confirm; no row shows them otherwise. Rows in the
 folded Landed group aren't rendered, so they aren't read.
@@ -2065,8 +2135,9 @@ format (`48k tok/min`), with the live dot, in the row's activity column in place
   and theirs, at any depth (explain, handoff and btw chats count as its workers), each counted once:
   a process whose report already folds in another's is never added a second time.
 - **Who has one.** Only sessions whose chats Sova's server runs on this host. A session on another
-  host shows its "active {time}", with the age cell's `title` saying "On another host: its tokens
-  aren't counted here." A session open in a terminal pi says "Open in a terminal pi: Sova can't
+  host (on the Agents board, §app.insights/team-cards) shows its "active {time}" and no spend
+  line, with the age cell's `title` saying "On another host: its tokens and spend aren't counted
+  here." A session open in a terminal pi says "Open in a terminal pi: Sova can't
   see its tokens." the same way, unless a worker Sova runs for it wrote in the window: then the
   row shows that figure, as partial.
 - **Not the sidebar's sum.** The rows never add up to the sidebar's figure, and nothing says they

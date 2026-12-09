@@ -29,8 +29,8 @@ const po = await import("./project-overseer");
 const { acquireChat, disposeAllChats, disposeHeldChat } = await import("./chat-manager");
 const { WORKTREES } = await import("./harness/state-kinds");
 const { settled } = await import("./workspace-git");
-const { adoptableTree, noteBuildSettled, readBuild, sessionTreesStats, forgetSessionTreesForTest, withWorktreePath } = await import("./build-loadout");
-const { buildWorktreesFile, rememberedBuildWorktree, resetBuildWorktreesForTest } = await import("./build-worktree-paths");
+const { adoptableTree, noteBuildSettled, pruneBuildWorktrees, readBuild, sessionTreesStats, forgetSessionTreesForTest, withWorktreePath } = await import("./build-loadout");
+const { buildWorktreesFile, rememberBuildWorktree, rememberedBuildWorktree, resetBuildWorktreesForTest } = await import("./build-worktree-paths");
 const { offersMerge } = await import("../src/lib/coding-worktrees");
 const { Hono } = await import("hono");
 const { registerProjectOverseerRoutes } = await import("./project-overseer-routes");
@@ -196,6 +196,19 @@ describe("New Session's Project tab: a coding session in the root, adopting the 
     assert.equal(readBuild(project.id, sessionId)!.worktree?.branch, "feat/pay");
     await new Promise((r) => setTimeout(r, 50));
     assert.equal(notes(path).length, 1);
+  });
+
+  test("at start, a remembered worktree whose build no engine holds is forgotten; with an engine not open, nothing is", () => {
+    const { sessionId } = first!;
+    const mine = rememberedBuildWorktree(sessionId, "feat/pay");
+    assert.ok(mine);
+    rememberBuildWorktree("a-build-whose-project-was-removed", "feat/old", join(tmp, "old"));
+    assert.deepEqual(pruneBuildWorktrees([org.id, "an-engine-that-did-not-open"]), [], "an engine's builds unknown: nothing goes");
+    assert.deepEqual(pruneBuildWorktrees([org.id]), ["a-build-whose-project-was-removed"]);
+    resetBuildWorktreesForTest();
+    assert.equal(rememberedBuildWorktree("a-build-whose-project-was-removed", "feat/old"), undefined, "gone from the file");
+    assert.equal(rememberedBuildWorktree(sessionId, "feat/pay"), mine, "a build its engine holds stays");
+    assert.deepEqual(pruneBuildWorktrees([org.id]), [], "nothing more to forget");
   });
 
   test("then Merge Branch merges the adopted branch into its target, and Remove Worktree removes the tool's folder", async () => {

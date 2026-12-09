@@ -1,7 +1,7 @@
 import { createEffect, createMemo, on } from "solid-js";
 
 /**
- * When a chat's worktree rows are read again (§chat.worktrees/dirty-freshness): a look, or a new readiness answer.
+ * When a chat's worktree rows are read again: a look, or a new readiness answer.
  */
 
 /** Opening the Worktrees window is a look: it opens, and the rows are read again (the server re-reads an idle chat's

@@ -126,15 +126,16 @@ export function accountUsage(logins: readonly ClaudePoolLogin[], now: number): s
 
 /** Which actions a row offers. */
 export function poolActions(l: ClaudePoolLogin): { returnable: boolean; pinnable: boolean; signIn: boolean; openMesh: boolean } {
-  // A holder this device doesn't share logins with can't be asked: no Return, no pin; Sign In Again
-  // brings it here by a fresh sign-in, and Open Mesh shows the switch (§app.claude-logins/accounts-tab).
+  // A holder apart by a grant can't be asked: no Return, no pin; Sign In Again brings it here by a
+  // fresh sign-in. Open Mesh only when this device's own switch is the cause: a refusal is the
+  // holder's switch, on its own Mesh page (§app.claude-logins/accounts-tab).
   const apart = !!l.holder.access && !l.holder.free;
   return {
     // A Mac's keychain login moves when asked like any other (§app.claude-logins/macos-keychain); a dropped request is offered again.
     returnable: !apart && !l.holder.free && !l.holder.stuck && !l.returnAsked && l.moving?.op !== "leave",
     pinnable: !apart,
     signIn: l.holder.stuck || apart || l.standing.state === "auth",
-    openMesh: apart,
+    openMesh: apart && l.holder.access === "not-shared",
   };
 }
 

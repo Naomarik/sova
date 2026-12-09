@@ -41,7 +41,8 @@ test("actions: Return only for a held login not already leaving; Sign In Again f
 test("a holder apart by a grant: neither Return nor pin, Open Mesh and Sign In Again instead, either way round", () => {
   for (const access of ["not-shared", "denied"] as const) {
     const l = login({ holder: { device: "mac", label: "MacBook", free: false, stuck: false, since: 1, access } });
-    assert.deepEqual(poolActions(l), { returnable: false, pinnable: false, signIn: true, openMesh: true });
+    // Open Mesh only where this device's switch is the cause; a refusal is the holder's switch.
+    assert.deepEqual(poolActions(l), { returnable: false, pinnable: false, signIn: true, openMesh: access === "not-shared" });
     assert.deepEqual({ text: holderChip(l, "desk").text, tone: holderChip(l, "desk").tone }, { text: "MacBook · not shared", tone: "warn" });
     assert.equal(holderChip(l, "desk").title, movingText(l));
   }

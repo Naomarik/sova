@@ -594,7 +594,8 @@ older one, one from the terminal, one that errored) looks exactly as it did: no 
 - **Where it comes from.** On wire 2 (§app.harness/wire), an assistant reply's first row carries
   `reply` (a row fact: effort, the wait, thinking and reply time, output, the thinking-token count
   only where the split is real, the thinking and tool-call parts when any) when that reply was measured: on
-  `GET /api/transcript` (one lookup in the timing store, §app.insights/reply-timing, per load) and
+  `GET /api/transcript` (one lookup in the timing store, §app.insights/reply-timing, per load; its
+  light view carries no timing and looks none up, §app.harness/wire) and
   on the chat's hello and appends (the chat's own lookup: one load through the server when the chat
   opens, plus each reply it measures; a pane that attaches while that load is on its way gets its
   one hello when it arrives, whether it brought timings, none or failed; one still waiting after

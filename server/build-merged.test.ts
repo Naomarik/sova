@@ -59,6 +59,36 @@ test("refs that can't be stamped are read at most every BUILD_TTL_MS", async () 
   assert.equal(reads, 2, "at the TTL");
 });
 
+test("a Git read that failed is asked again after BUILD_TTL_MS though the refs never moved; a rejected one too", async () => {
+  for (const fails of ["error", "reject"] as const) {
+    resetBuildMerged();
+    let reads = 0;
+    let broken = true;
+    setBuildStamper(() => "a");
+    setBuildReader(async () => {
+      reads++;
+      if (broken && fails === "reject") throw new Error("index.lock exists");
+      return broken ? { merged: false, branch: true, error: "index.lock exists" } : { merged: true, branch: true };
+    });
+    buildMerged(row(), "/w/proj", 1_000);
+    await tick();
+    await tick();
+    assert.equal(reads, 1, `${fails}: the first read`);
+    buildMerged(row(), "/w/proj", 1_000 + BUILD_TTL_MS - 1);
+    await tick();
+    assert.equal(reads, 1, `${fails}: inside the TTL, not again`);
+    broken = false; // the passing hiccup is over; the refs never moved
+    assert.equal(buildMerged(row(), "/w/proj", 1_000 + BUILD_TTL_MS), false, `${fails}: the recorded answer while git is read again`);
+    await tick();
+    await tick();
+    assert.equal(reads, 2, `${fails}: at the TTL, read again`);
+    assert.equal(buildMerged(row(), "/w/proj", 1_000 + BUILD_TTL_MS), true, `${fails}: git's answer now`);
+    buildMerged(row(), "/w/proj", 1_000 + 10 * BUILD_TTL_MS);
+    await tick();
+    assert.equal(reads, 2, `${fails}: a good answer under an unmoved stamp stands, whatever the time`);
+  }
+});
+
 test("a recorded merge or a deleted branch stands only while git can't say otherwise", async () => {
   resetBuildMerged();
   setBuildStamper(() => "a");

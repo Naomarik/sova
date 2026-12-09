@@ -9,8 +9,8 @@ import { idlePeriod, noteTimerWork } from "./idle-readout";
  * and can be read, else the recorded merge or the branch's removal — read in the background, so a
  * listing never waits on git. Git is asked only when the branch's or its target's ref files moved
  * since the last answer (a stat of Git's own ref files, worktrees.ts gitRefsStamp), so an unmoved branch
- * costs a few stats and no Git run; refs that can't be stamped (a reftable store) are asked at most
- * every BUILD_TTL_MS. Until git has answered once, the list says what the build's statechart recorded;
+ * costs a few stats and no Git run; refs that can't be stamped (a reftable store), and a read that
+ * failed (a passing Git hiccup: a lock, a busy disk), are asked again at most every BUILD_TTL_MS. Until git has answered once, the list says what the build's statechart recorded;
  * a Merge Branch here updates it at once. When an answer changes what the list shows, the build's row
  * is told (sessionRowChanged), so a listing that keeps rows builds that one again.
  *
@@ -29,8 +29,9 @@ const realStamper: Stamper = (row, root) => worktreeRefsToken(row.worktree, root
 let reader: Reader = realReader;
 let stamper: Stamper = realStamper;
 
-/** Each build's last answer: `token` the ref stamp it was read at (null: unstampable, `at` decides). */
-const known = new Map<string, { merged: boolean; at: number; token?: string | null }>();
+/** Each build's last answer: `token` the ref stamp it was read at (null: unstampable, `at` decides); `failed`: git
+    couldn't answer, so `at` decides too. */
+const known = new Map<string, { merged: boolean; at: number; token?: string | null; failed?: true }>();
 const reading = new Set<string>();
 /** Where each build's worktree is (located once per branch: an adopted one's from its conversation, else beside the
     repository's top), with the root its listing gave: what a sweep re-stamps. */
@@ -44,9 +45,9 @@ const recorded = (row: Pick<StatechartBuildRow, "merged" | "branchDeleted">): bo
 /** What the list shows for the build now. */
 const shown = (sessionId: string, rec: boolean): boolean => known.get(sessionId)?.merged ?? rec;
 
-function settle(sessionId: string, merged: boolean, at: number, token: string | null | undefined, rec: boolean): void {
+function settle(sessionId: string, merged: boolean, at: number, token: string | null | undefined, rec: boolean, failed = false): void {
   const before = shown(sessionId, rec);
-  known.set(sessionId, { merged, at, token });
+  known.set(sessionId, { merged, at, token, ...(failed ? { failed: true as const } : {}) });
   if (before !== merged) {
     const path = buildSessionPath(sessionId);
     if (path) sessionRowChanged(path);
@@ -63,17 +64,17 @@ function readNow(loc: Located, root: string, token: string | null, now: number):
   const rec = recorded(loc);
   void reader(loc, root)
     .then(
-      (r) => settle(id, r.branch && !r.error ? r.merged : r.merged || rec, now, token, rec),
-      () => settle(id, rec, now, token, rec),
+      (r) => settle(id, r.branch && !r.error ? r.merged : r.merged || rec, now, token, rec, !!r.error),
+      () => settle(id, rec, now, token, rec, true),
     )
     .finally(() => reading.delete(id));
 }
 
-/** Read again when the stamp moved (or, unstampable, the last answer is BUILD_TTL_MS old). */
+/** Read again when the stamp moved (or, unstampable or failed, the last answer is BUILD_TTL_MS old). */
 function check(loc: Located, root: string, now: number): void {
   const had = known.get(loc.sessionId);
   const token = stamper(loc, root);
-  const due = !had || (token === null ? had.token !== null || now - had.at >= BUILD_TTL_MS : had.token !== token);
+  const due = !had || (had.failed && now - had.at >= BUILD_TTL_MS) || (token === null ? had.token !== null || now - had.at >= BUILD_TTL_MS : had.token !== token);
   if (due) readNow(loc, root, token, now);
   else buildMergedStats.unmoved++;
 }

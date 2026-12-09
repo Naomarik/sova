@@ -266,15 +266,17 @@ the pass off and Clean Up's Compress; the change log keeping a long list cheap.
 ## §site.docs/web-search — Web search (`/docs/web-search/`)
 
 A Features page: Search and Read, the two tools Sova serves itself in place of the old add-on, for
-every chat and worker whose profile keeps Web, outside the chat's sandbox; Search's list, Exa first
+every chat and worker whose profile keeps Web, outside the chat's sandbox, and look-alike web tools
+(Omarchy's `web_search` and `web_fetch`) never given to a new chat, the terminal's pi keeping them; Search's list, Exa first
 and the local search service when Exa can't, the plain reason when neither can; a researched answer
 on request, sources required, Claude on this computer's logins then OpenAI on the ChatGPT sign-in;
 Read by what a link points at (a page, a PDF, a YouTube video's captions, GitHub, an image, anything
-else refused), missing helpers named, long pages in parts and find, public addresses only; web text
+else refused), a refused or textless page failing with the fix the chat tells you (switch the local
+service on, or why it isn't running), missing helpers named, long pages in parts and find, public addresses only; web text
 fenced as untrusted and Sova's own lines unforgeable; one deadline per call and Stop; the local
 search service (off until turned on, built here, started on first use, never in the way, local and
 locked down); Settings → Search's switch, state, engine, sources and helpers; chats from before
-keeping their tools.
+keeping their tools, a look-alike they started with included.
 
 ## §site.docs/transport — Transport a chat to another device (`/docs/transport/`)
 

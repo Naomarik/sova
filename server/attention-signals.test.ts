@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, test } from "node:test";
 import type { DecisionSettings, SessionSummary, WorkerInfo } from "../shared/protocol";
+import { fakeTimers } from "./one-shot-timers.test.helper";
 
 const agentDir = mkdtempSync(join(tmpdir(), "sova-signals-test-"));
 process.env.PI_CODING_AGENT_DIR = agentDir; // before the modules below compute their paths
@@ -575,27 +576,6 @@ describe("team stalls: a session waiting on subagents that all went quiet (count
     assert.deepEqual(h.stored().stalls, {});
   });
 });
-
-/** One-shot timers a test fires itself: what is set, for how long, and whether it still stands. */
-function fakeTimers() {
-  const set: { fn: () => void; ms: number; live: boolean }[] = [];
-  return {
-    timer: (fn: () => void, ms: number) => {
-      const t = { fn, ms, live: true };
-      set.push(t);
-      return () => void (t.live = false);
-    },
-    live: () => set.filter((t) => t.live),
-    /** Fires the one standing timer (there must be exactly one). */
-    fire(): number {
-      const live = set.filter((t) => t.live);
-      assert.equal(live.length, 1, `one timer stands (${live.map((t) => t.ms).join(", ")})`);
-      live[0]!.live = false;
-      live[0]!.fn();
-      return live[0]!.ms;
-    },
-  };
-}
 
 describe("what sets a pass off: an event or a due time, never a clock (§app.decisions/attention-signals)", () => {
   test("after the start's one pass over the list nothing is read; a file the watch names is read alone, within a second", async () => {

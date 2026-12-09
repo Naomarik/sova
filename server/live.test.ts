@@ -357,3 +357,51 @@ test("a record added while another heartbeats is seen at once, even when the wat
   rmSync(join(liveDir, "p30-beat.json"));
   await settle();
 });
+
+test("a look at the folder's names made while its stamp is young is made again by each call until the stamp has settled", async () => {
+  const live = await import("./live");
+  const f = join(agentDir, "sessions", "young.jsonl");
+  const name = "p31-young.json";
+  let named = 0;
+  const beat = (status: string) => {
+    writeFileSync(join(liveDir, `.${name}.tmp`), record(f, status));
+    renameSync(join(liveDir, `.${name}.tmp`), join(liveDir, name));
+    return Date.now();
+  };
+  beat("idle");
+  await settle();
+  readLive();
+  // Every event is delivered; this only notes when the heartbeat's has come, the moment a reader would act on it.
+  live.dropLiveEventsForTest((n) => (n === name && named++, false));
+  try {
+    // Tried again when this machine took the folder's whole settle window to deliver the event (rare, under load).
+    for (let tries = 0; ; tries++) {
+      const before = named;
+      const at = beat(tries % 2 ? "idle" : "busy");
+      assert.ok(await eventually(() => named > before), "the watch names the heartbeat");
+      const n0 = live.liveNameChecks;
+      readLive();
+      const n1 = live.liveNameChecks;
+      readLive();
+      const n2 = live.liveNameChecks;
+      if (Date.now() - at >= 40) {
+        assert.ok(tries < 5, "the event came within the settle window at least once in five tries");
+        await settle();
+        readLive();
+        continue;
+      }
+      assert.equal(n1, n0 + 1, "the folder's stamp moved: one look at its names");
+      assert.equal(n2, n0 + 2, "its stamp as it was, but too young to vouch for: looked at again");
+      await settle();
+      readLive();
+      assert.equal(live.liveNameChecks, n0 + 3, "once more, now settled");
+      readLive();
+      assert.equal(live.liveNameChecks, n0 + 3, "then no more");
+      break;
+    }
+  } finally {
+    live.dropLiveEventsForTest(null);
+  }
+  rmSync(join(liveDir, name));
+  await settle();
+});

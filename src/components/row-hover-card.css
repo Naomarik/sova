@@ -92,5 +92,14 @@
 .row-card-marks,
 .row-card-branches { display: grid; gap: 2px; }
 .row-card-marks > li > .icon { width: 12px; height: 12px; margin-right: var(--space-1); vertical-align: -2px; color: var(--color-ink-muted); }
+/* Each symbol in its state's tone, as on the row (src/design/base.css .session-branch-mark-*); the words beside it
+   keep the card's own ink. */
+.row-card-marks > li.session-branch-mark-fix > .icon { color: var(--status-error); }
+.row-card-marks > li.session-branch-mark-you > .icon { color: var(--status-warn); }
+.row-card-marks > li.session-branch-mark-thread > .icon { color: var(--status-info); }
+.row-card-marks > li.session-branch-mark-ready > .icon { color: var(--status-success); }
+.row-card-marks > li.session-branch-mark-done > .icon { color: var(--status-success); }
+.row-card-marks > li.session-branch-mark-checking > .icon { color: var(--color-accent); }
+.row-card-marks > li.session-branch-mark-queued > .icon { color: var(--status-info); }
 .row-card-branches { color: var(--color-ink-2); font-family: var(--font-mono); font-size: var(--fs-micro); line-height: var(--lh-micro); }
 .row-card-more { color: var(--color-ink-muted); font-family: var(--font-body); }

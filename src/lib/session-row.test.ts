@@ -175,7 +175,7 @@ test("at most 3 lines: the summary on line 2, line 3 only with something on it; 
   }
 });
 
-test("line 3: worktrees, a muted mark per branch state (its count past one worktree), the badge, then chips", () => {
+test("line 3: worktrees, a mark per branch state in its tone (its count past one worktree), the badge, then chips", () => {
   const snap = snapshot();
   const worktrees = (name: string) => {
     const html = snap[name]!;

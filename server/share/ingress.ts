@@ -1,4 +1,4 @@
-import { type FSWatcher, watch as watchFolder } from "node:fs";
+import { followFolder } from "../folder-follow";
 import type { Server } from "node:http";
 import { basename, dirname } from "node:path";
 import { publicLinksFile } from "../public-links";
@@ -234,17 +234,19 @@ function armRecheck(routed: boolean): void {
     watch = null;
   }
 }
-/** The setting's folder, watched for its name: a route written by hand (or by any other process) applies at once,
-    as one saved in Settings does through its change event. Nothing is read until it is written. */
-let settingWatch: FSWatcher | null = null;
+/** The setting's folder (made when missing), watched for its name: a route written by hand (or by any other process)
+    applies at once, as one saved in Settings does through its change event. Nothing is read until it is written. A lost
+    watch is set again by itself (server/folder-follow.ts), and the setting read then. */
+let settingWatch: (() => void) | null = null;
 let settingSoon: ReturnType<typeof setTimeout> | null = null;
 function watchSetting(): void {
   if (settingWatch) return;
   const file = publicLinksFile();
   const name = basename(file);
-  try {
-    const w = watchFolder(dirname(file), { persistent: false }, (_e, changed) => {
-      if ((changed !== null && String(changed) !== name) || settingSoon) return;
+  settingWatch = followFolder(
+    dirname(file),
+    (changed) => {
+      if ((changed !== null && changed !== name) || settingSoon) return;
       settingSoon = setTimeout(() => {
         settingSoon = null;
         if (!unsubscribe) return;
@@ -254,15 +256,9 @@ function watchSetting(): void {
         if (routeKey(file) !== appliedKey) apply(file);
       }, 100);
       settingSoon.unref();
-    });
-    w.on("error", () => {
-      w.close();
-      if (settingWatch === w) settingWatch = null;
-    });
-    settingWatch = w;
-  } catch {
-    // no state folder: nothing to follow yet
-  }
+    },
+    { make: true },
+  );
 }
 
 /** Whether the 2 s recheck is armed (tests). */
@@ -322,7 +318,7 @@ export async function startIngress(): Promise<void> {
 export function stopIngress(): void {
   unsubscribe?.();
   unsubscribe = null;
-  settingWatch?.close();
+  settingWatch?.();
   settingWatch = null;
   if (settingSoon) clearTimeout(settingSoon);
   settingSoon = null;

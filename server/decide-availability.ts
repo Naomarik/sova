@@ -8,6 +8,7 @@
 
 import { createHash } from "node:crypto";
 import { type FSWatcher, readFileSync, statSync, watch } from "node:fs";
+import { followFolder } from "./folder-follow";
 import { join } from "node:path";
 
 export interface ProviderFiles {
@@ -91,23 +92,23 @@ export function watchDecisionProviders(files: ProviderFiles, changed: () => void
       return null;
     }
   };
-  const add = (dir: string, names: ReadonlySet<string>, also?: (name: string) => void, id?: string): void => {
+  const heard = (names: ReadonlySet<string>, also?: (name: string) => void) => (n: string | null): void => {
+    if (n === null || names.has(n)) {
+      also?.(n ?? "");
+      soon();
+    }
+  };
+  const add = (dir: string, names: ReadonlySet<string>, id: string): void => {
     if (stopped || watchers.has(dir)) return;
     try {
-      const w = watch(dir, { persistent: false }, (_event, name) => {
-        const n = name === null ? null : String(name);
-        if (n === null || names.has(n)) {
-          also?.(n ?? "");
-          soon();
-        }
-      });
+      const w = watch(dir, { persistent: false }, (_event, name) => heard(names)(name === null ? null : String(name)));
       w.on("error", () => {
         w.close();
         if (watchers.get(dir)?.w === w) watchers.delete(dir);
       });
       watchers.set(dir, { w, id });
     } catch {
-      // missing: secrets/ is armed when it appears (below); the other two exist while Sova runs
+      // gone meanwhile: armed again when it appears (the state root's event for it)
     }
   };
   const reconcileSecrets = (): void => {
@@ -126,15 +127,24 @@ export function watchDecisionProviders(files: ProviderFiles, changed: () => void
       cur.w.close();
       watchers.delete(secrets);
     }
-    add(secrets, SECRET_FILES, undefined, id);
+    add(secrets, SECRET_FILES, id);
   };
-  add(files.agentDir, AGENT_FILES);
-  add(files.stateRoot, STATE_FILES, (name) => {
-    if (name === "secrets" || name === "") reconcileSecrets();
-  });
+  // The agent folder and the state root exist while Sova runs; either missing at the start, or its watch lost, is
+  // watched again by itself (server/folder-follow.ts), and what changed meanwhile looked at then. secrets/ follows the
+  // state root's events for it.
+  const roots = [
+    followFolder(files.agentDir, heard(AGENT_FILES)),
+    followFolder(
+      files.stateRoot,
+      heard(STATE_FILES, (name) => {
+        if (name === "secrets" || name === "") reconcileSecrets();
+      }),
+    ),
+  ];
   reconcileSecrets();
   return () => {
     stopped = true;
+    for (const stop of roots) stop();
     if (timer) clearTimeout(timer);
     for (const { w } of watchers.values()) w.close();
     watchers.clear();

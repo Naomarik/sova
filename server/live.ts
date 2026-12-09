@@ -237,12 +237,13 @@ function liveView(): RawLiveRecord[] {
       view = { dirStamp, ino: dir.ino, at, records, ...(looked && young ? { unsettled: true as const } : {}) };
       return records;
     }
-    if (view.dirStamp === dirStamp || at !== view.at) {
+    if (view.dirStamp === dirStamp) {
       view = { dirStamp, ino: dir.ino, at, records: view.records };
       return view.records;
     }
-    // The folder moved and no event has named what yet (a write in this very turn, its event due at the next): listed
-    // now, so a reader sees the write in its own turn. A catch-up with that write, not the folder's periodic listing.
+    // The folder moved and no event has named what yet (a write in this very turn, its event due at the next, or a
+    // record rewritten whose event was dropped: the names check above sees adds and removals only): listed now, so a
+    // reader sees the write in its own turn. A catch-up with that write, not the folder's periodic listing.
     return list(dir.ino, dirStamp, changedMs, now, true);
   }
   // No view because the last catch-up found the folder too young to keep: this listing is that catch-up's second half.

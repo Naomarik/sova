@@ -58,3 +58,45 @@ test("a hand edit of the store is followed at once, with no poll: a range truste
     stopTrustedListeners();
   }
 });
+
+/** Until `ok()`, 3 s at most. */
+const until = async (ok: () => boolean, what: string) => {
+  for (let i = 0; i < 300 && !ok(); i++) await new Promise((r) => setTimeout(r, 10));
+  assert.ok(ok(), what);
+};
+const handWrite = (networks: { range: string }[]) => {
+  mkdirSync(dirname(trustedFile()), { recursive: true });
+  writeFileSync(`${trustedFile()}.edit`, JSON.stringify({ networks }));
+  renameSync(`${trustedFile()}.edit`, trustedFile());
+};
+
+test("a lost watch of the store comes back by itself: a hand edit made while it was lost is followed then", async () => {
+  const { failFolderWatchesForTest, setFolderRearmForTest } = await import("../folder-follow");
+  handWrite([]);
+  setFolderRearmForTest(50);
+  startTrustedListeners(deps);
+  try {
+    await refreshTrustedListeners();
+    failFolderWatchesForTest(dirname(trustedFile()));
+    handWrite([{ range: "10.97.0.0/24" }]);
+    await until(() => trustedNetworks().some((n) => n.range === "10.97.0.0/24"), "followed once the watch stands again");
+    handWrite([]);
+    await until(() => trustedNetworks().length === 0, "and every hand edit after it, at once");
+  } finally {
+    stopTrustedListeners();
+    setFolderRearmForTest(null);
+  }
+});
+
+test("with no state folder at the start, a hand edit of the store is still followed at once", async () => {
+  const { rmSync } = await import("node:fs");
+  rmSync(dirname(trustedFile()), { recursive: true, force: true });
+  startTrustedListeners(deps);
+  try {
+    await refreshTrustedListeners();
+    handWrite([{ range: "10.96.0.0/24" }]);
+    await until(() => trustedNetworks().some((n) => n.range === "10.96.0.0/24"), "a range trusted by hand is followed");
+  } finally {
+    stopTrustedListeners();
+  }
+});

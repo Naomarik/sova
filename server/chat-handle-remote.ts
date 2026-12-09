@@ -188,6 +188,8 @@ export class RemoteChatHandle extends ChatHandle {
   private readonly reopened = new Set<string>();
   /** The last lifecycle seq heard: the next link's `control.since`. */
   lastSeq: number | null = null;
+  /** The chat process's own pid, as the hello of the link it was last reached on said (Link.peerPid); null when unknown. */
+  private procPid: number | null = null;
   /** Panes' prompts and steers the chat hasn't answered yet, by the send's own client id, oldest first. */
   private readonly owed = new Map<string, OwedSend>();
 
@@ -227,9 +229,11 @@ export class RemoteChatHandle extends ChatHandle {
     this.reloadingNow = false;
     // A replacement process numbers its run events afresh.
     if (mirror) this.runN = 0;
-    // Another process (a reload's replacement, or a pid that changed): it never saw the sends the old one may have
-    // taken, so none goes again; each comes back, saying it may have arrived. Before the panes are let go below.
-    const replaced = !!mirror || (at.pid > 0 && this.at.pid > 0 && at.pid !== this.at.pid);
+    // Another process (a reload's replacement, or another pid in the chat's own hello than the last link's): it never
+    // saw the sends the old one may have taken, so none goes again; each comes back, saying it may have arrived.
+    // Before the panes are let go below.
+    const pid = link.peerPid ?? null;
+    const replaced = !!mirror || (pid !== null && this.procPid !== null && pid !== this.procPid);
     if (replaced) this.handBackOwed();
     this.bind(link);
     // Commands that waited for the link go now; a keyed send or a turn's end whose answer was lost, once more.
@@ -261,6 +265,7 @@ export class RemoteChatHandle extends ChatHandle {
   private bind(link: Link): void {
     for (const off of this.offs) off();
     this.link = link;
+    if (link.peerPid) this.procPid = link.peerPid;
     const on = <T extends FrameOf<ChatWireFrame["t"]>["t"]>(t: T, fn: (f: FrameOf<T>) => void) => this.offs.push(link.on(t, fn));
     on("reply", (f) => this.replied(f.reply));
     on("state", (f) => {
@@ -569,6 +574,12 @@ export class RemoteChatHandle extends ChatHandle {
         }
         this.deliverAfterGate(client, msg);
       });
+      return;
+    }
+    // A Stop while the link is down and messages wait on the gate goes behind them, so it hands them back too
+    // (deliverClientMessage); with the link down it would reach no chat sooner anyway.
+    if (msg.type === "abort" && this.gating > 0 && !this.link.isOpen) {
+      this.messageGate = this.messageGate.catch(() => undefined).then(() => this.deliverClientMessage(client, msg));
       return;
     }
     this.deliverClientMessage(client, msg);

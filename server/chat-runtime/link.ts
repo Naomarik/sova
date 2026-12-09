@@ -64,6 +64,8 @@ export class Link {
   compatible = true;
   /** The protocol the peer speaks (its hello's or control's): a proto-1 peer gets no stage-3 frames. */
   peerProto = CHAT_WIRE_PROTO;
+  /** The pid the chat's hello said, on the server's side of a link it dialled (connectLink); null otherwise. */
+  peerPid: number | null = null;
   /** The state the last `hello` this side sent on the link said; null before its first. */
   saidState: HelloFrame["state"] | null = null;
   private readonly log: (line: string) => void;
@@ -370,6 +372,7 @@ export async function connectLink(sockPath: string, opts: ConnectLinkOptions): P
     });
     link.compatible = protoCompatible(hello.proto, hello.minProto);
     link.peerProto = hello.proto;
+    link.peerPid = typeof hello.pid === "number" && hello.pid > 0 ? hello.pid : null;
     link.send({
       t: "control",
       proto: CHAT_WIRE_PROTO,

@@ -30,6 +30,8 @@ class FakeLink {
   isOpen = true;
   compatible = true;
   peerProto = 2;
+  /** The pid the chat's hello said (Link.peerPid): the same process unless a test says otherwise. */
+  peerPid: number | null = 1;
   private handlers = new Map<string, ((f: unknown) => void)[]>();
   private end!: (e: LinkEnd) => void;
   readonly closed: Promise<LinkEnd> = new Promise((r) => (this.end = r));
@@ -113,7 +115,7 @@ test("a pane's send across a dropped link gets exactly one outcome, at each poin
   relinkWait.ms = 40;
   try {
     for (const point of ["unwritten", "written", "acked"] as const) {
-      for (const end of ["relink", "no relink in time", "handle ends", "process replaced"] as const) {
+      for (const end of ["relink", "no relink in time", "handle ends", "process replaced", "another pid, no mirror"] as const) {
         const label = `${point} × ${end}`;
         const { h, link } = handle();
         const pane = paneOn(h, link);
@@ -129,7 +131,12 @@ test("a pane's send across a dropped link gets exactly one outcome, at each poin
           for (const id of written(next)) chatAcks(next, pane.id, id);
         } else if (end === "no relink in time") await tick(relinkWait.ms * 4);
         else if (end === "handle ends") h.endPanes("gone");
-        else h.repoint(next as never, { unit: "u-r1", pid: 2 }, mirror());
+        else if (end === "process replaced") h.repoint(next as never, { unit: "u-r1", pid: 2 }, mirror());
+        else {
+          // A relink whose chat says another pid in its hello: a process with no record of what the old one took.
+          next.peerPid = 2;
+          h.repoint(next as never);
+        }
         const got = outcomes(pane.heard, "s1");
         assert.equal(got.length, 1, `${label}: one outcome, got ${JSON.stringify(got)}`);
         const offeredAgain = end === "relink" && point !== "acked";
@@ -186,6 +193,32 @@ test("a Stop while the link is down: what that pane sent comes back now, once, a
   h.repoint(next as never);
   assert.deepEqual(written(next), ["o1"], "only another pane's send goes again");
   assert.equal(outcomes(pane.heard, "w1").length + outcomes(pane.heard, "d1").length, 2, "each once");
+});
+
+test("a Stop while the link is down doesn't overtake a message still waiting on its folder's check: that one comes back too", async () => {
+  const link = new FakeLink();
+  const path = sessionFile();
+  let release!: () => void;
+  const gate = new Promise<void>((go) => (release = go));
+  let checked = false;
+  const h = new RemoteChatHandle(path, path, { unit: "u", pid: 1 }, link as never, mirror(), 7, {
+    needsBeforeMessage: () => !checked,
+    beforeMessage: async () => {
+      await gate;
+      checked = true;
+    },
+  });
+  const pane = paneOn(h, link);
+  link.drop();
+  await tick();
+  h.clientMessage(pane.client, { type: "prompt", text: "gated", clientId: "g1" });
+  h.clientMessage(pane.client, { type: "abort" });
+  release();
+  await until(() => outcomes(pane.heard, "g1").length > 0, "the gated message's hand-back");
+  assert.deepEqual(outcomes(pane.heard, "g1").map((m) => m.message), [UNREACHED_TEXT]);
+  const next = new FakeLink();
+  h.repoint(next as never);
+  assert.deepEqual(written(next), [], "nothing it stopped goes after the relink");
 });
 
 test("past the cap of kept sends the oldest comes back to its pane once, by how far it got; nothing is let go in silence", async () => {

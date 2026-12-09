@@ -46,6 +46,7 @@ import type { SessionShare } from "../../shared/session-share";
 import { hostOf } from "../lib/mesh";
 import { openedLine, SHARES_HREF, shareLine } from "../lib/session-shares";
 import { shareHref } from "../lib/share-slice";
+import { pollEvery } from "../lib/request-gate";
 
 /** Long machine facts wrap instead of widening the sheet. */
 const wrapMono = { margin: 0, "overflow-wrap": "anywhere" } as const;
@@ -405,7 +406,8 @@ function RepositorySection(props: { path: string; cwd?: string; now: number; cha
     const mine = ++run;
     setLoading(true);
     try {
-      const next = await loadGitSummary(props.path, fresh, undefined, true);
+      // The Refresh button is a click; the automatic re-read behind it is a background read.
+      const next = await loadGitSummary(props.path, fresh, undefined, !fresh);
       if (mine !== run) return;
       setGit(next);
       setError(null);
@@ -448,7 +450,7 @@ function RepositorySection(props: { path: string; cwd?: string; now: number; cha
     const g = git();
     return !g || Date.now() - g.checkedAt >= GIT_REFRESH_MS;
   };
-  const tick = setInterval(() => visible() && !loading() && stale() && void load(false), GIT_REFRESH_MS);
+  const pollGit = pollEvery(() => visible() && !loading() && stale() && load(false), GIT_REFRESH_MS);
   const onVisible = () => {
     if (!visible()) return;
     if (owed) {
@@ -460,7 +462,7 @@ function RepositorySection(props: { path: string; cwd?: string; now: number; cha
   onCleanup(() => {
     run++; // an answer that lands after the surface closed writes to nothing
     clearTimeout(settle);
-    clearInterval(tick);
+    pollGit();
     document.removeEventListener("visibilitychange", onVisible);
   });
 

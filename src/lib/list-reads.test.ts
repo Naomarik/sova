@@ -46,6 +46,7 @@ function make(over: { stallMs?: number; maxStalls?: number; slowMs?: number; ret
   const reads = new ListReads<string>({
     read: (io) =>
       new Promise<string>((resolve, reject) => {
+        io.sent();
         sent.push({ io, resolve, reject });
       }),
     land: (v) => landed.push(v),
@@ -148,6 +149,53 @@ describe("ListReads", () => {
     sent[0]!.resolve("big");
     await settle();
     assert.deepEqual(landed, ["big"]);
+  });
+
+  test("a read waiting for a background slot is not hung: the stall and slow clocks start when it is sent", async () => {
+    const t = clock();
+    const sentIos: Sent[] = [];
+    const slow: boolean[] = [];
+    const failed: unknown[] = [];
+    const landed: string[] = [];
+    let release!: () => void;
+    const slot = new Promise<void>((go) => (release = go));
+    let asked = 0;
+    const reads = new ListReads<string>({
+      read: (io) =>
+        new Promise<string>((resolve, reject) => {
+          asked++;
+          void slot.then(() => {
+            io.sent();
+            sentIos.push({ io, resolve, reject });
+          });
+        }),
+      land: (v) => landed.push(v),
+      fail: (e) => failed.push(e),
+      onSlow: (s) => slow.push(s),
+      timers: t,
+      stallMs: 1000,
+      maxStalls: 2,
+      slowMs: 500,
+    });
+    reads.request();
+    assert.equal(asked, 1);
+    t.advance(5000); // five stalls' worth of queueing
+    assert.equal(sentIos.length, 0, "queued, nothing sent");
+    assert.deepEqual(failed, [], "a queued read is not hung, so nothing has failed");
+    assert.equal(reads.slow, false, "and the page is not told the server is still loading");
+    assert.equal(reads.busy, true, "it is still a read on its way");
+    release();
+    await settle();
+    assert.equal(sentIos.length, 1, "a slot freed: it was sent once");
+    t.advance(500);
+    assert.deepEqual(slow, [true], "the still-loading clock runs from the send");
+    t.advance(500);
+    await settle();
+    assert.equal(sentIos.length, 2, "and the stall clock too: no answer for stallMs sends it again");
+    assert.equal(sentIos[0]!.io.signal.aborted, true);
+    sentIos[1]!.resolve("late but fine");
+    await settle();
+    assert.deepEqual(landed, ["late but fine"]);
   });
 
   test("a hung read is aborted and sent again, up to maxStalls times, then fails; a late answer of an aborted one is dropped", async () => {

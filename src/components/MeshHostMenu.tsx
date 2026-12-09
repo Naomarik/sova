@@ -4,6 +4,7 @@ import { connectedCount, hostTone, openMeshDetails } from "../lib/mesh-details";
 import { meshPeers, meshState, peerReading, peerUnavailable, SELF_FILTER } from "../lib/mesh";
 import type { HostReading } from "../lib/mesh-compat";
 import { jobRunning, type MeshResync, RESYNC_POLL_MS, resyncNote, resyncView } from "../lib/mesh-resync";
+import { pollReads } from "../lib/request-gate";
 import { createPopoverMenu } from "../lib/popover-menu";
 import { MeshResyncSheet } from "./MeshResyncSheet";
 import { Icon } from "./ui";
@@ -55,15 +56,20 @@ export function MeshHostMenu(props: { value: string | null; onChange(value: stri
   const [resync, setResync] = createSignal<MeshResync | null>(null);
   const [sheet, setSheet] = createSignal<string | null>(null);
   let resyncTimer: ReturnType<typeof setTimeout> | undefined;
-  onCleanup(() => clearTimeout(resyncTimer));
+  /** The job's follow-up reads: background refreshes (one waiting at most); the menu opening reads at once. */
+  const resyncPoll = pollReads();
+  onCleanup(() => {
+    resyncPoll.stop();
+    clearTimeout(resyncTimer);
+  });
   const readResync = () => {
     clearTimeout(resyncTimer);
     if (!meshPeers().some((p) => p.state === "up" || p.state === "skewed") && !resync()?.hosts.some((h) => jobRunning(h.job))) return;
-    fetchMeshResync().then(
+    return fetchMeshResync().then(
       (r) => {
         setResync(r);
         queueMicrotask(place);
-        if (open() && r.hosts.some((h) => jobRunning(h.job))) resyncTimer = setTimeout(readResync, RESYNC_POLL_MS);
+        if (open() && r.hosts.some((h) => jobRunning(h.job))) resyncTimer = setTimeout(() => void resyncPoll.run(readResync), RESYNC_POLL_MS);
       },
       () => {
         // no line and no button: the menu is what it was without resync

@@ -98,3 +98,53 @@ export function requestGate(limit: number = BACKGROUND_READS): RequestGate {
 
 /** The page's one gate: every poll and every background refresh shares these four slots. */
 export const backgroundReads: RequestGate = requestGate();
+
+/** Run `read` on a timer through the gate, with at most one read waiting: a tick while the last read still
+    waits replaces it instead of queueing another. Returns the stopper (call it in `onCleanup`). The caller keeps
+    any visibility check inside `read`. */
+export function pollEvery(read: () => unknown, ms: number): () => void {
+  const reads = pollReads();
+  const timer = setInterval(() => void reads.run(async () => read()), ms);
+  return () => {
+    reads.stop();
+    clearInterval(timer);
+  };
+}
+
+export interface PollReads {
+  /** Read once through the gate, or null when a newer ask (or `stop`) withdrew this read while it waited: a
+      poll's superseded read has nothing to say, so it is never an error. A read already running finishes. */
+  run<T>(start: () => Promise<T>): Promise<T | null>;
+  /** The poll's owner is gone: withdraw the read still waiting, and start nothing more. */
+  stop(): void;
+}
+
+/** One poll's reads: through the page's gate, with at most ONE waiting. A timer that fires again while its
+    last read still waits replaces that read instead of queueing another, so a freeze cannot build a queue of
+    identical refreshes that all run when the server answers. */
+export function pollReads(): PollReads {
+  let waiting: AbortController | null = null;
+  let stopped = false;
+  const dropped = (err: unknown) => (err as { name?: unknown } | null)?.name === "AbortError" || err === undefined;
+  return {
+    run<T>(start: () => Promise<T>): Promise<T | null> {
+      if (stopped) return Promise.resolve(null);
+      waiting?.abort(); // only a read still waiting holds this signal; a running one is unaffected
+      const mine = new AbortController();
+      waiting = mine;
+      return backgroundReads.run(start, mine.signal)
+        .catch((err) => {
+          if (dropped(err)) return null;
+          throw err;
+        })
+        .finally(() => {
+          if (waiting === mine) waiting = null;
+        });
+    },
+    stop() {
+      stopped = true;
+      waiting?.abort();
+      waiting = null;
+    },
+  };
+}

@@ -1,6 +1,6 @@
 import { createSignal, onCleanup, type Accessor } from "solid-js";
 import { createStore, reconcile } from "solid-js/store";
-import { backgroundReads } from "./request-gate";
+import { pollReads } from "./request-gate";
 import { recall, remember } from "./page-cache";
 
 /** Delay after the Nth consecutive failure; never shorter than the poll interval itself. */
@@ -53,8 +53,8 @@ export function createPoll<T extends object>(fetcher: () => Promise<T>, interval
   let failures = 0;
   let run = 0;
   let stopped = false;
-  /** The cycles this owner asked for: leaving abandons the ones still waiting for a slot. */
-  const leaving = new AbortController();
+  /** The cycles this owner asked for: at most one waits for a slot, and leaving withdraws it. */
+  const reads = pollReads();
 
   const schedule = (ms: number | null) => {
     clearTimeout(timer);
@@ -65,8 +65,8 @@ export function createPoll<T extends object>(fetcher: () => Promise<T>, interval
     clearTimeout(timer);
     const mine = ++run;
     try {
-      const next = await backgroundReads.run(() => fetcher(), leaving.signal);
-      if (mine !== run || stopped) return;
+      const next = await reads.run(() => fetcher());
+      if (next === null || mine !== run || stopped) return;
       failures = 0;
       setStore("value", reconcile(next, { key: "id" }) as never);
       setFresh(true);
@@ -88,7 +88,7 @@ export function createPoll<T extends object>(fetcher: () => Promise<T>, interval
   document.addEventListener("visibilitychange", onVisibility);
   onCleanup(() => {
     stopped = true;
-    leaving.abort();
+    reads.stop();
     clearTimeout(timer);
     document.removeEventListener("visibilitychange", onVisibility);
   });

@@ -113,6 +113,7 @@ export function SessionSetupCard(props: { path: string; editable?: boolean; tool
       setLanded(false);
       setOverlay(EMPTY);
       tools.reset();
+      reread.abort(); // a fresh read for the old session has nothing to draw for this one
       void generation.read().then((r) => {
         if (!r || mine !== run) return;
         if (seen === rev) {

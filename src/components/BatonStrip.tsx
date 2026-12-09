@@ -25,6 +25,7 @@ import { ActionMenu } from "./ActionMenu";
 import { BatonTours } from "./BatonTours";
 import { Banner, Chip, CopyButton, Icon } from "./ui";
 import "../orgs.css";
+import { pollEvery } from "../lib/request-gate";
 
 const errText = (err: unknown) => (err instanceof ApiError || err instanceof Error ? err.message : String(err));
 const ABILITY_LABEL = { draw: "Draw", drawHtml: "Interactive drawings (HTML)", readLinks: "Read links", files: "Receive files" } as const;
@@ -102,8 +103,8 @@ export function BatonStrip(props: {
   const wrapupState = createMemo(() => info.latest?.session.wrapup?.state);
   createEffect(() => {
     if (wrapupState() !== "running") return;
-    const t = setInterval(() => void refetch(), 5000);
-    onCleanup(() => clearInterval(t));
+    const stop = pollEvery(() => refetch(), 5000);
+    onCleanup(stop);
   });
   const [retrying, setRetrying] = createSignal(false);
   const act = async (fn: () => Promise<unknown>, done: string | ((r: unknown) => string)): Promise<boolean> => {

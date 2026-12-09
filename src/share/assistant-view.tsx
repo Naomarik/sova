@@ -4,6 +4,7 @@ import { OFFLINE_PAGE, RECONNECT_BACKOFF_MS } from "../../shared/public-links";
 import { assistantProblemText, isDeadLink, OwnerLoadError } from "../lib/owner-problem";
 import { nearEnd } from "../lib/share-follow";
 import { emptyPaged, hasOlder, mergeNewest, prependOlder, type Paged } from "../lib/paged";
+import { pollReads } from "../lib/request-gate";
 import { createOlderLoader } from "./load-older";
 import { batonKinds } from "./markdown";
 import type { UploadRefusal } from "./photos";
@@ -188,11 +189,13 @@ export function AssistantChat(props: {
       }
     });
     // No socket (or it dropped): read again while a reply is being written.
+    const reads = pollReads();
     const poll = setInterval(() => {
-      if (view()?.busy && document.visibilityState === "visible") void reload();
+      if (view()?.busy && document.visibilityState === "visible") void reads.run(async () => reload());
     }, 3000);
     onCleanup(() => {
       off?.();
+      reads.stop();
       clearInterval(poll);
       clearTimeout(offlineRetry);
     });
@@ -203,10 +206,14 @@ export function AssistantChat(props: {
       () => anyStarting(view()),
       (starting) => {
         if (!starting) return;
+        const reads = pollReads();
         const t = setInterval(() => {
-          if (document.visibilityState === "visible") void reload();
+          if (document.visibilityState === "visible") void reads.run(async () => reload());
         }, STARTING_MS);
-        onCleanup(() => clearInterval(t));
+        onCleanup(() => {
+          reads.stop();
+          clearInterval(t);
+        });
       },
     ),
   );

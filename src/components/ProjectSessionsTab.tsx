@@ -3,6 +3,7 @@ import type { CodingWorktree, ProjectWorktrees } from "../../shared/project-over
 import type { AttentionDigest, CodingWorktreeHold, SessionSummary } from "../../shared/protocol";
 import { type AgentsAnswer, ApiError, codingWorktreeHold, getUsageSessions, getSessionSummaryById, mergeCodingWorktree, removeCodingWorktree, removeCodingWorktreeAnyway, startProjectCoding } from "../lib/api";
 import { codingRows, rowGestures, type CodingRow } from "../lib/coding-worktrees";
+import { pollReads } from "../lib/request-gate";
 import { ForKey } from "../lib/for-key";
 import { relativeTime, tildePath } from "../lib/format";
 import { queueRow } from "../lib/merge-queue";

@@ -210,10 +210,11 @@ async function request<T>(url: string, init?: RequestInit, background = false): 
 
 /** `request`, with the answer's headers. `background`: a poll's or a refresh's read — it waits for one of the page's
     four background slots (lib/request-gate), never for a click. Writes and click-started reads pass it false. */
+export const isBackgroundRead = (init: RequestInit | undefined, background: boolean): boolean => background && (!init?.method || init.method.toUpperCase() === "GET");
+
 async function requestWithHeaders<T>(url: string, init?: RequestInit, background = false): Promise<{ body: T; headers: Headers }> {
-  const get = !init?.method || init.method.toUpperCase() === "GET";
   const run = () => send<T>(url, init);
-  return background && get ? backgroundReads.run(run, init?.signal ?? undefined) : run();
+  return isBackgroundRead(init, background) ? backgroundReads.run(run, init?.signal ?? undefined) : run();
 }
 
 /** The fetch itself: route, JSON error body, the gate's 401 reload. */
@@ -273,7 +274,7 @@ export const unpairChats = (pairing: string) =>
 /** Resume a paused pairing (both directions): their note counts go back to 0. */
 export const resumePairing = (pairing: string) =>
   request<{ pair: PairView }>("/api/sessions/pairs/resume", { method: "POST", body: JSON.stringify({ pairing }) });
-/** One of App's list reads (lib/list-reads): what it asks for, and its abort and progress. */
+/** One of App's list reads (lib/list-reads): what it asks for, and its abort, send and progress. */
 export interface SessionListRead {
   /** "open": only the rows `inOpenScope` keeps (the page's first read, until something needs the
       archived ones); "all": every row. */
@@ -284,6 +285,8 @@ export interface SessionListRead {
       (`saved=1`; never sent with `again`). */
   saved?: boolean;
   signal: AbortSignal;
+  /** Called when the request is sent (after any wait for a background slot): the read's hung clock starts there. */
+  sent(): void;
   /** Called on the headers and on each chunk of the body, with the bytes received so far. */
   progress(bytes: number): void;
 }
@@ -310,7 +313,10 @@ export async function readSessionList(r: SessionListRead): Promise<SessionListAn
   else if (r.saved) q.set(LIST_SAVED_QUERY, "1");
   const qs = q.toString();
   const url = withLabels("/api/sessions");
-  const read = () => fetch(qs ? `${url}${url.includes("?") ? "&" : "?"}${qs}` : url, { signal: r.signal });
+  const read = () => {
+    r.sent();
+    return fetch(qs ? `${url}${url.includes("?") ? "&" : "?"}${qs}` : url, { signal: r.signal });
+  };
   let res: Response;
   try {
     // A reload is a background refresh: it waits for a background slot. The page's first read is the page opening.

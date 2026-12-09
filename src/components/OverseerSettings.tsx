@@ -3,6 +3,7 @@ import type { OverseerAutonomy, OverseerCaps, OverseerProactivity, OverseerQuick
 import { liveDelegateOptions } from "../lib/claude-catalog";
 import { getDelegateSettings, getOverseerAutonomy, getOverseerNotes, getOverseerSettings } from "../lib/api";
 import { tildePath } from "../lib/format";
+import { pollReads } from "../lib/request-gate";
 import { loadModelPolicy, usableModels } from "../lib/model-policy";
 import { modelCapabilities } from "../../shared/antigravity";
 import { loadModels, modelList, thinkingLevelsFor } from "../lib/models";
@@ -70,8 +71,13 @@ export function OverseerSettingsSection() {
   const [autonomy, setAutonomy] = createSignal<OverseerAutonomy | null>(null);
   const readAutonomy = () => void getOverseerAutonomy().then(setAutonomy, () => setAutonomy(null));
   readAutonomy();
-  const autonomyTimer = setInterval(readAutonomy, 15_000);
-  onCleanup(() => clearInterval(autonomyTimer));
+  // The 15 s re-read is a background read; opening the section reads at once.
+  const autonomyPoll = pollReads();
+  const autonomyTimer = setInterval(() => void autonomyPoll.run(() => getOverseerAutonomy()).then(setAutonomy, () => setAutonomy(null)), 15_000);
+  onCleanup(() => {
+    autonomyPoll.stop();
+    clearInterval(autonomyTimer);
+  });
 
   // A limit the server didn't send (an older server) is filled from the defaults, never left blank and red.
   const loaded = createMemo(() => {

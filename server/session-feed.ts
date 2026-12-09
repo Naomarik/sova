@@ -410,12 +410,14 @@ export class SessionFeed {
    * no re-diff is halfway while the version is read. The list read starts after that version's
    * diff, so every later `rows` frame is at least as fresh as what it returns.
    *
-   * Every read waiting when a turn starts is answered by ONE read of that turn, whatever asked
-   * (§app.session-list/list-builds): a window's first read, a return to the page, another tab and a
-   * page's resend arriving behind a slow one cost one build, never one build each. The read is the
-   * ask with the LATEST arrival, made with that arrival as its basis, so the one answer started after
-   * every ask waiting for it asked (the latest PUSHED is not that: a saved read waits a turn of its
-   * own before it asks). An ask that arrives while that read runs is the next turn's.
+   * Every read waiting when a turn starts is answered by ONE read of its kind in that turn
+   * (§app.session-list/list-builds): two windows' first reads, a first read and its page's resend, or
+   * the repeat reads of a return to the page and a second device, arriving behind a slow one, cost one
+   * build of that kind, never one build each. A first read and a repeat read (`again=1`) never share an
+   * answer, so a repeat read is never answered by a rebuild of every row. The read is the ask with the
+   * LATEST arrival, made with that arrival as its basis, so the one answer started after every ask
+   * waiting for it asked (the latest PUSHED is not that: a saved read waits a turn of its own before it
+   * asks). An ask that arrives while that read runs is the next turn's.
    *
    * A request the page has given up on (`signal` aborted) is dropped at its turn, never read for:
    * the page sent again instead (§app.session-list/list-reads, LIST_STALL_MS). Its promise resolves

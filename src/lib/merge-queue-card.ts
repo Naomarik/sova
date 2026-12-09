@@ -8,6 +8,7 @@ import { reviewFoundWords } from "./merge-review-card";
 import { draftsLeftOutWords, newerWords, ordinal } from "../../shared/merge-queue";
 import type { CardInfo } from "../../shared/transcript-cards";
 import { mins, notesOf, sentence, short } from "./merge-queue";
+import { checkingAgainWords } from "./merge-answers";
 import { isRequestState, requestChip } from "./merge-queue-requests";
 import { DECISION_ACTION_LABEL, decisionActions, decisionWords, openDecision, standingWords, type CardDecision, type DecisionAction, type StandingFacts } from "./merge-standing";
 
@@ -140,6 +141,7 @@ export function cardActionRoute(a: string, decided: boolean): CardRoute {
     case "allow":
     case "send-back":
     case "ask-thread":
+    case "check-again":
       return { verb: "answer", answer: a };
     case "land":
       // A decision's Land is answered on the queue: out of tries, a new standing approval at the branch's newest commit;
@@ -152,7 +154,9 @@ export function cardActionRoute(a: string, decided: boolean): CardRoute {
 }
 
 /** The words once an action went through. The private names' answers say what follows, as the run's step says them. */
-export function cardActionDone(a: CardAction, branch: string): string {
+export function cardActionDone(a: CardAction, branch: string, tries?: { used: number; max: number } | null): string {
+  // Back in line as it is: the try its run counts (§chat.merge-queue/card-states).
+  if (a === "check-again") return `${branch} · ${checkingAgainWords(tries)}.`;
   if (a === "allow") return "Marked fine for this project. The push goes on.";
   if (a === "send-back") return "Sent back: its chat removes them.";
   if (a === "ask-thread") return "The merge thread has the places. Open it to see the names.";
@@ -189,7 +193,7 @@ export function reviewPointer(c: Partial<Pick<MergeCard, "reviewFound" | "state"
  *  the scan's private names: Allow, Send Back, Ask the Merge Thread) only on a decision; Land Again only on a Landed
  *  card for work after landing. */
 export type CardAction = DecisionAction | "cancel" | "land-again";
-export function cardActions(c: Pick<MergeCard, "state" | "newerCommits"> & Partial<Pick<MergeCard, "settled" | "conflict" | "waitingRuling" | "off">> & CardAutomation): CardAction[] {
+export function cardActions(c: Pick<MergeCard, "state" | "newerCommits"> & Partial<Pick<MergeCard, "settled" | "conflict" | "waitingRuling" | "off" | "checkAgain">> & CardAutomation): CardAction[] {
   // The server counts only real commits past the landing: a catch-up merge is none. Settled: its head is gone or a
   // later entry carries it. Its project's queue switched off: nothing lands through it, so no Land Again.
   if (c.state === "landed") return c.newerCommits && !c.settled && !c.off ? ["land-again"] : [];
@@ -211,8 +215,9 @@ export function cardActions(c: Pick<MergeCard, "state" | "newerCommits"> & Parti
     case "unattributed":
       return c.waitingRuling ? ["remove"] : ["land-anyway", "try-again", "remove"];
     default:
-      // Checking, a conflict being judged, review findings back with the chat, with its chat, waiting for a fix.
-      return ["remove"];
+      // Checking, a conflict being judged, review findings back with the chat, with its chat, waiting for a fix. Once its
+      // chat answered Can't, also Check Again: back in line as it is (§app.merge-queue/needs-user).
+      return c.state === "with-chat" && c.checkAgain ? ["check-again", "remove"] : ["remove"];
   }
 }
 

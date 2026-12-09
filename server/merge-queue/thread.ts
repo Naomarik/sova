@@ -391,6 +391,7 @@ function eventBody(ev: ThreadEvent): string {
         ev.otherTried
           ? `You already tried another approach for it: raise it to the user, merge.rule {entry: "${e.id}", ruling: "needs-user", text: <the question, "can't be settled without you">, choices: [..]}.`
           : `You may try one other approach: merge.rule {entry: "${e.id}", ruling: "try-again", text: <the other way, for the chat>} (or a resolution of your own with merge.resolve, for a conflict). With no other approach, raise it: merge.rule {entry: "${e.id}", ruling: "needs-user", text: <the question>, choices: [..]}.`,
+        ...(ev.otherTried ? [] : [`When it says nothing on the branch needs fixing (a flaky test, a failure ${e.target} has too) and the logs agree, check it again as it is: merge.rule {entry: "${e.id}", ruling: "check-again", text: <why nothing needs fixing>}. Its run counts one try, and failing the same way again stops it: so only when you agree (references/fixes.md, "Can't").`]),
       ].join("\n");
     }
     case "paused":

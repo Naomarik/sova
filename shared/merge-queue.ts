@@ -129,6 +129,16 @@ export interface MergeFix {
 
 export const MERGE_TRIES = 3;
 
+/** Check Again (§app.merge-queue/needs-user): the user's Land stands and its chat answered Can't, the Can't waiting for
+ *  the merge thread or raised to the user as "can't be settled without you". The queue's gate and every button read this
+ *  one test. Pure. */
+export function checkAgainOffered(e: { state: string; approval?: { standing?: boolean }; decision?: Pick<MergeDecision, "answered" | "cantSettle"> | null; ruling?: { cant?: unknown } | null }): boolean {
+  if (!e.approval?.standing) return false;
+  const d = e.decision && !e.decision.answered ? e.decision : null;
+  if (d) return e.state === "needs-user" && !!d.cantSettle;
+  return e.state === "with-chat" && !!e.ruling?.cant;
+}
+
 // ---- al_3: decisions, the user's only (§app.merge-queue/needs-user, §chat.merge-queue/decision) -----------------
 
 /** What the decision is about. */
@@ -150,7 +160,7 @@ export type MergeDecisionKind =
   | "private-names";
 
 /** A click on a decision, acted on the queue directly (merge.answer, the user's own click only). */
-export type MergeDecisionAction = "accept" | "land-anyway" | "try-again" | "land" | "remove" | "allow" | "send-back" | "ask-thread";
+export type MergeDecisionAction = "accept" | "land-anyway" | "try-again" | "land" | "remove" | "allow" | "send-back" | "ask-thread" | "check-again";
 
 /** One decision waiting for the user (state `needs-user`): a question, choices that fill the chat's message box, and
  *  the queue's note held until the user answers there. */
@@ -1408,13 +1418,13 @@ export interface WorktreeMergeProject {
  * merge.note    {entry, note}                                 → entry (empty note clears the thread's)
  * merge.extend  {entry, checks, select?, why, note?}          → entry (adds picks; never drops)
  * merge.resolve {entry, verdict, files?, ours, theirs, proposal, commit?, note?}  → entry (the thread's judgement)
- * merge.answer  {entry, answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread, matches?, why?}  → entry (the user's own click)
+ * merge.answer  {entry, answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread | check-again, matches?, why?}  → entry (the user's own click)
  * merge.rule    {entry, ruling, text?, choices?, request?, note?}                 → entry (the thread's ruling)
  * merge.review  {run, verdict, text?}                         → entry (the review step's verdict)
  * merge.retry   {project | entry, note?}                      → view (rerun after a machine pause)
  * merge.try     {project?, branch? | commit?, checks?}        → trial + run (a setup branch's checks on its head; saves nothing)
  */
-export const MERGE_ANSWERS = ["accept", "land-anyway", "try-again", "land", "allow", "send-back", "ask-thread"] as const;
+export const MERGE_ANSWERS = ["accept", "land-anyway", "try-again", "land", "allow", "send-back", "ask-thread", "check-again"] as const;
 export type MergeAnswer = (typeof MERGE_ANSWERS)[number];
 
 /**
@@ -1679,6 +1689,8 @@ export interface MergeCard {
   decision?: MergeDecision;
   /** Back with its chat under the user's standing Land: where it stands (the entry's `standing`). */
   standing?: MergeStanding;
+  /** Check Again is offered: its chat answered Can't (checkAgainOffered). Set when the card is filled. Additive. */
+  checkAgain?: true;
   /** The standing approval's tries (the entry's). */
   tries?: MergeEntry["tries"];
   /** Landed: the checked fixes that landed after the user's Land, oldest first (al_3 q6). */

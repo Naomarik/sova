@@ -21,6 +21,7 @@ import {
   type MergeRequestKind,
   type MergeStanding,
   MERGE_TRIES,
+  checkAgainOffered,
   type MergeDecision,
   type MergeEntry,
   type MergeNote,
@@ -77,7 +78,7 @@ import { scanLevelOf, scanSetting, scans, scansNames, writeScanOverride } from "
 import type { ScanLevel } from "../../shared/merge-queue-settings";
 import { type MergeNoticeKind, nothingToLandWords } from "./notices";
 import { sanityCheck } from "./conflicts";
-import { cleanChoices, fingerprintOf, isRuling, resolveVerdict, RULING_TEXT_MAX, RULING_WAIT_MS, type Ruling, sendBackText } from "./rulings";
+import { cleanChoices, fingerprintOf, isRuling, mergeDraftsLine, resolveVerdict, RULING_TEXT_MAX, RULING_WAIT_MS, type Ruling, sendBackText } from "./rulings";
 import { estimateFromRuns } from "./estimate";
 import { afterRun, cleanFor, cleanInfo, dropAsk } from "./clean-run";
 import { FlakyStore } from "./flaky";
@@ -199,6 +200,9 @@ export function inLineOfEntries(entries: readonly Pick<MergeEntry, "state" | "re
 const REMOVABLE: readonly string[] = ["needs-user", "drafts-changed", "behaviour-differs", "unattributed", "review-flagged", "conflict"];
 /** The states a chat's answer is taken in: back with it, its drafts changed, or in line (a fix then waits for the run). */
 const ANSWERABLE: readonly string[] = ["with-chat", "queued", "checking"];
+/** Requests that continue the work of the request before them (a held return, a decision's held note, the thread's
+ *  other approach after a Can't): a commit made for that work is the queue's (queue.ts workStarted). */
+const FOLLOW_UPS: readonly MergeRequestKind[] = ["blocked", "decision", "other-approach"];
 /** How often entries with their chats are looked at again (a block gone, a thread back). */
 export const FIX_RECHECK_MS = 60_000;
 /** A fix the merge thread was told of but hasn't ruled on is handed to it again after this long. */
@@ -2258,6 +2262,10 @@ export class ProjectQueue {
         if (!s.ok) verdict = "needs-user";
       } else if (verdict === "no-behaviour-change") throw new MergeFailure("invalid-request", "a resolution judged to change no behaviour gives its contents: each conflicted file's whole merged text by its path");
       this.clearConflictTimer(e.id);
+      // A Behaviour differs the queue raised on the thread's earlier resolution (the mechanical check turned it down) is
+      // replaced by this ruling, never left open beside it: an open one would refuse every later ruling on the entry
+      // (mustNotOverrule), the thread's check of the chat's fix included. A new needs-user raises its own.
+      if (e.decision && !e.decision.answered && e.decision.raisedBy === "queue" && e.decision.kind === "behaviour-differs") delete e.decision;
       // The resolution stays reachable under a hidden ref until the run uses it (or the attempt ends).
       if (commit) {
         this.scratchIds.add(e.id);
@@ -2299,7 +2307,7 @@ export class ProjectQueue {
             sides: { ours: j.ours.trim(), theirs: j.theirs.trim(), proposal: j.proposal.trim() },
             heldNote: {
               request: newId("rq"),
-              text: `The user decides how ${e.branch}'s conflict with ${e.target} in ${files.join(", ") || "its files"} is resolved; their answer comes with this note.\n${e.target}'s side: ${j.ours.trim()}\nThis branch's side: ${j.theirs.trim()}\nThe merge thread proposed: ${j.proposal.trim()}\nMerge ${e.target} into ${e.branch}, resolve it the way the user says, and commit; then answer this request Fixed.`,
+              text: `The user decides how ${e.branch}'s conflict with ${e.target} in ${files.join(", ") || "its files"} is resolved; their answer comes with this note.\n${e.target}'s side: ${j.ours.trim()}\nThis branch's side: ${j.theirs.trim()}\nThe merge thread proposed: ${j.proposal.trim()}\nMerge ${e.target} into ${e.branch}, resolve it the way the user says, and commit${mergeDraftsLine(e) ? `. ${mergeDraftsLine(e)}` : "; then answer this request Fixed."}`,
             },
           },
           "behaviour-differs",
@@ -2318,7 +2326,7 @@ export class ProjectQueue {
    * `checked` / `beyond` rule on a chat's fix (the standing approval's, by its request).
    */
   async rule(entryId: string, r: { ruling: string; text?: string; choices?: string[]; request?: string; note?: string }): Promise<MergeEntry> {
-    if (!isRuling(r.ruling)) throw new MergeFailure("invalid-request", 'ruling is "chat-fixes", "try-again", "needs-user", "checked" or "beyond"');
+    if (!isRuling(r.ruling)) throw new MergeFailure("invalid-request", 'ruling is "chat-fixes", "try-again", "check-again", "needs-user", "checked" or "beyond"');
     const ruling: Ruling = r.ruling;
     if (ruling === "checked" || ruling === "beyond") {
       if (!r.request) throw new MergeFailure("invalid-request", "name the fix's request (rq_…) the ruling checks");
@@ -2399,6 +2407,13 @@ export class ProjectQueue {
           } else throw new MergeFailure("invalid-request", `${e.branch} is ${e.state}: nothing to try again`);
           break;
         }
+        case "check-again": {
+          // The chat answered Can't because nothing on the branch needs fixing, and the thread agrees (§app.merge-queue/back-in-line).
+          if (!(e.state === "with-chat" && e.ruling?.cant)) throw new MergeFailure("invalid-request", `check-again answers a chat's Can't that nothing on the branch needs fixing; ${e.branch} is ${e.state} with no Can't waiting for you`);
+          if (!text) throw new MergeFailure("invalid-request", "say why nothing on the branch needs fixing (text): a flaky test, a failure the target has too");
+          await this.checkAgain(e, "thread", text);
+          break;
+        }
         case "needs-user": {
           if (!text) throw new MergeFailure("invalid-request", "give the question for the user (text) and its choices");
           if (e.state === "unattributed" && e.ruling?.unattributed) {
@@ -2441,6 +2456,51 @@ export class ProjectQueue {
   private raiseUnattributed(e: Entry, run: string, question?: string): void {
     if (e.ruling) delete e.ruling.unattributed;
     this.raiseDecision(e, { kind: "unattributed", question: question || `Can't tell whose failure: ${e.reason}. Land it anyway, try again, or remove it from the queue?`, choices: [], raisedBy: question ? "merge-thread" : "queue", actions: ["land-anyway", "try-again"], run }, "unattributed", e.reason);
+  }
+
+  /**
+   * Nothing to fix (§app.merge-queue/back-in-line): the merge thread's check-again or the user's Check Again after the
+   * chat's Can't. Back in line as it is, at the newest commit its Land covers, every check from the start. No try is
+   * counted now: the run it starts counts one when it fails, and the failure fingerprints are kept, so failing the same
+   * way again stops it (same-twice). The Can't's request stays answered; nothing new goes to the chat. Inside serial.
+   */
+  private async checkAgain(e: Entry, by: "thread" | "user", why?: string): Promise<void> {
+    this.clearRulingTimer(e.id);
+    const who = by === "user" ? "You" : "The merge thread";
+    const reason = why ? ` (${why.split("\n")[0]!.slice(0, 200)})` : "";
+    const of = e.tries?.max ?? MERGE_TRIES;
+    const n = Math.min((e.tries?.used ?? 0) + 1, of);
+    const covered = await this.coveredFix(e);
+    if (covered.commit !== e.commit) {
+      // A checked fix the pin never moved to (it was held): it goes back exactly as a requeued checked fix does, through
+      // the same holds (a temporary commit, drafts that don't fit, a failed dry run, nothing to land, uncommitted files)
+      // and the drafts set-aside, at the front of the line. Still held: it waits for a fix with that reason.
+      delete e.ruling;
+      delete e.fix;
+      delete e.pausedFrom;
+      await this.requeueFix(e, covered.commit, covered.request, undefined, true);
+      const held = e.state !== "queued";
+      this.record({ kind: "note", note: "check-again", by: by === "user" ? "user" : "thread", entry: e.id, branch: e.branch, why: held ? `${who} checked it again at its checked fix ${covered.commit.slice(0, 7)}, but it is still held: ${e.reason ?? "something blocks it"}.` : `${who} put it back in line at its checked fix ${e.commit.slice(0, 7)}: nothing on the branch to fix${reason}. Checking again · try ${n} of ${of}.` });
+      this.save();
+      return;
+    }
+    if (e.conflict?.commit && (await this.git(["cat-file", "-e", `${e.conflict.commit}^{commit}`], this.root)).code !== 0) {
+      // Its resolution's pin is gone from git: the next run judges the conflict afresh.
+      delete e.conflict;
+      e.notes = e.notes.filter((n) => n.kind !== "resolved");
+    }
+    delete e.ruling;
+    delete e.standing;
+    delete e.reason;
+    delete e.sentBackFor;
+    delete e.sentBackDrafts;
+    delete e.fix;
+    delete e.pausedFrom;
+    this.record({ kind: "note", note: "check-again", by: by === "user" ? "user" : "thread", entry: e.id, branch: e.branch, why: `${who} put it back in line as it is at ${e.commit.slice(0, 7)}: nothing on the branch to fix${reason}. Checking again · try ${n} of ${of}.` });
+    this.toFront(e);
+    e.updatedAt = this.iso();
+    this.save();
+    this.kickSoon();
   }
 
   /** The thread's try-again on an entry back with its chat: in line again at its commit (its try already counted). */
@@ -2850,7 +2910,8 @@ export class ProjectQueue {
       question: `${e.branch}'s chat can't fix it: ${why}. This can't be settled without you: how should it go?`,
       choices: [],
       raisedBy: "chat",
-      actions: [],
+      // Check Again: nothing on the branch to fix, back in line as it is (§app.merge-queue/needs-user).
+      actions: ["check-again"],
       cantSettle: true,
       heldNote: { request: newId("rq"), text: `The user's answer to what you couldn't do (request ${request}): it comes with this note. Do it their way, then answer this request Fixed (or Can't).` },
     });
@@ -2908,6 +2969,12 @@ export class ProjectQueue {
         this.toFront(e);
         this.save();
         this.kickSoon();
+        return e;
+      }
+      if (answer === "check-again") {
+        if (!checkAgainOffered(e)) throw new MergeFailure("invalid-request", `Check Again answers a chat's Can't while your Land stands; ${e.branch} is ${e.state}`);
+        this.answerDecision(e, "check-again");
+        await this.checkAgain(e, "user");
         return e;
       }
       if (answer === "land") return this.answerLand(e);
@@ -3194,17 +3261,29 @@ export class ProjectQueue {
       // Fixed: what changed, read from the branch itself (the chat never sends a hash).
       const tip = await revParse(this.git, this.root, `refs/heads/${e.branch}`);
       if (!tip) throw new MergeFailure("not-found", `no branch ${e.branch} in ${this.root}`);
+      const covered = await this.coveredFix(e);
       let commit: string | undefined;
       if (a.commit) {
         const c = await revParse(this.git, this.root, a.commit);
         if (!c) throw new MergeFailure("not-found", `no commit ${a.commit} in ${this.root}`);
         if (c !== tip && !(await isAncestor(this.git, this.root, c, tip))) throw new MergeFailure("invalid-request", `${c.slice(0, 7)} isn't on ${e.branch}`);
-        if (c !== e.commit) commit = c;
-      } else if (!a.drafts && tip !== e.commit) commit = tip;
+        if (c !== covered.commit) commit = c;
+      } else if (!a.drafts && tip !== covered.commit) commit = tip;
       const wt = e.worktree && existsSync(e.worktree) ? e.worktree : undefined;
-      const drafts = !e.approval.withoutSpecs && wt ? await this.branchDrafts(wt, commit ?? e.commit) : undefined;
-      const draftsMoved = (drafts?.hash ?? null) !== (e.approval.drafts?.hash ?? null);
-      const draftsFix = !!a.drafts || (draftsMoved && !commit);
+      const drafts = !e.approval.withoutSpecs && wt ? await this.branchDrafts(wt, commit ?? covered.commit) : undefined;
+      // Drafts that moved since the Land covered them go with this fix, named or not: the thread judges them with it.
+      const draftsMoved = !!wt && !e.approval.withoutSpecs && (drafts?.hash ?? null) !== (covered.drafts?.hash ?? null);
+      const draftsFix = !!a.drafts || draftsMoved;
+      // A checked fix held out of line (an uncommitted file, say), and the chat says it cleared the hold with nothing new:
+      // nothing for the thread to check. The answer stands for that checked commit, and it goes back in line now if
+      // nothing blocks it any more (requeueFix; still blocked, the chat is told what still does).
+      if (!commit && !draftsFix && covered.at && e.state === "with-chat") {
+        r.answer = { kind: "fixed", changed: "commit", commit: covered.commit, summary: `${covered.commit.slice(0, 7)} is checked already: it goes back in line by itself once nothing blocks it${text ? ` (${clip(text)})` : ""}`, at: this.iso() };
+        r.checkedAt = covered.at;
+        e.updatedAt = this.iso();
+        await this.requeueFix(e, covered.commit, covered.request);
+        return { entry: this.withPosition(e), request: structuredClone(r) };
+      }
       if (!commit && !draftsFix) throw new MergeFailure("invalid-request", `nothing changed on ${e.branch} since the request: name the commit you made (commit), or say drafts: true once you changed its spec drafts`);
       const answer: MergeChatAnswer = {
         kind: "fixed",
@@ -3245,6 +3324,41 @@ export class ProjectQueue {
   }
 
   /**
+   * The newest commit the standing Land covers (§app.merge-queue/back-in-line), worked out once here for every place that
+   * records a fix, puts the entry back in line or waits for a fix: the newest fix commit the merge thread checked that
+   * builds on the approved commit (its requeue may have been held, so the pin didn't move), else the approved commit.
+   * With `under`, only a commit that is `under` itself or below it. `drafts`: the drafts that go with it (the newest
+   * checked drafts fix since the pin last moved, else the approval's). `at`, `request`: when and for which request it was checked (absent: the pin).
+   */
+  private async coveredFix(e: Entry, under?: string): Promise<{ commit: string; drafts: { hash: string; names: string[] } | undefined; at?: string; request?: string }> {
+    const pinned = new Set((e.approval.fixes ?? []).map((f) => f.request));
+    // The checked fixes since the pin last moved, newest first: a fix already re-pinned (it went back in line) is the
+    // approval itself from there down.
+    const since: { x: MergeChatRequest; a: Extract<MergeChatAnswer, { kind: "fixed" }> }[] = [];
+    for (const x of [...(e.requests ?? [])].reverse()) {
+      if (pinned.has(x.id)) break;
+      if (x.checkedAt && x.answer?.kind === "fixed") since.push({ x, a: x.answer });
+    }
+    // The drafts: the newest checked fix that changed them, whichever fix gives the commit (a commit-only fix after a
+    // held drafts fix keeps that fix's drafts), else the approval's.
+    const withDrafts = since.find(({ a }) => a.changed !== "commit");
+    const drafts = withDrafts ? withDrafts.a.drafts : e.approval.drafts;
+    for (const { x, a } of since) {
+      const c = a.commit;
+      if (!c || c === e.commit) continue;
+      if (under && c !== under && !(await isAncestor(this.git, this.root, c, under))) continue;
+      if (!(await isAncestor(this.git, this.root, e.commit, c))) continue;
+      return { commit: c, drafts, at: x.checkedAt!, request: x.id };
+    }
+    return { commit: e.commit, drafts };
+  }
+
+  /** The newest commit the standing Land covers (coveredFix). */
+  private async coveredCommit(e: Entry, under?: string): Promise<string> {
+    return (await this.coveredFix(e, under)).commit;
+  }
+
+  /**
    * The merge thread's ruling on a fix (merge.rule checked | beyond): `request` is the fix it checked. Checked: Sova
    * runs Land's checks on the fix and, when they pass, re-pins the approval's commit and drafts and puts it back in
    * line, with no new Land. Beyond: it changes more than was asked, so it waits for the user. A drafts-changed entry
@@ -3281,17 +3395,12 @@ export class ProjectQueue {
       }
       // A fix on top of work the user asked for meanwhile (their commit came first): the card asks them once.
       if (answer?.commit && r) {
-        // Counted from the newest commit the Land already covers: the pinned commit, or an earlier request's fix the
-        // thread checked (its requeue may have been held, so the pin didn't move) that this fix builds on.
-        let from = e.commit;
-        for (const x of [...(e.requests ?? [])].reverse()) {
-          const c = x.id !== r.id && x.checkedAt && x.answer?.kind === "fixed" ? x.answer.commit : undefined;
-          if (c && c !== answer.commit && (await isAncestor(this.git, this.root, c, answer.commit)) && (await isAncestor(this.git, this.root, from, c))) {
-            from = c;
-            break;
-          }
-        }
-        const unasked = await this.unaskedWork(from, answer.commit, r.at);
+        // Counted from the newest commit the Land already covers (the fix's own commit too, when the thread checked it
+        // for an earlier request), and from the request that started this work, never before that commit was checked.
+        const from = await this.coveredFix(e, answer.commit);
+        const started = this.workStarted(e, r);
+        const since = from.at && Date.parse(from.at) > Date.parse(started) ? from.at : started;
+        const unasked = await this.unaskedWork(from.commit, answer.commit, since);
         if (unasked) {
           this.raiseDecision(e, { kind: "fix-ok", question: `The fix sits on top of ${unasked} the merge queue didn't ask for: Land takes ${e.branch} at ${answer.commit.slice(0, 7)}, that work included`, choices: [], raisedBy: "queue", actions: ["land", "remove"] });
           e.fix = { request: r.id, told: true, at: this.iso() };
@@ -3302,10 +3411,11 @@ export class ProjectQueue {
       // Only what the thread checked is pinned: the drafts as the answer recorded them (a commit-only fix: as the approval
       // pinned them). Drafts edited since the answer are a change nobody checked: the user's to decide (q8), never
       // landed on the standing Land.
+      const covered = answer?.commit ?? (await this.coveredCommit(e));
       if (answer) {
         const wt = e.worktree && existsSync(e.worktree) ? e.worktree : undefined;
-        const now = !e.approval.withoutSpecs && wt ? await this.branchDrafts(wt, answer.commit ?? e.commit) : undefined;
-        const checked = answer.changed === "commit" ? e.approval.drafts?.hash : answer.drafts?.hash;
+        const now = !e.approval.withoutSpecs && wt ? await this.branchDrafts(wt, covered) : undefined;
+        const checked = answer.changed === "commit" ? (await this.coveredFix(e)).drafts?.hash : answer.drafts?.hash;
         if ((now?.hash ?? null) !== (checked ?? null)) {
           this.raiseDecision(e, { kind: "drafts-changed", question: `${e.branch}'s spec drafts changed after its chat answered Fixed, so the merge thread never checked them as they are now: Land takes them as they are now`, choices: [], raisedBy: "queue", actions: ["land", "remove"] });
           this.save();
@@ -3314,7 +3424,7 @@ export class ProjectQueue {
       }
       // Checked: covered by the Land from here on, whether or not it goes back in line now.
       if (r) r.checkedAt = this.iso();
-      await this.requeueFix(e, answer?.commit ?? e.commit, r?.id);
+      await this.requeueFix(e, covered, r?.id);
       return this.withPosition(e);
     });
   }
@@ -3324,6 +3434,20 @@ export class ProjectQueue {
   private async mergeBase(commit: string): Promise<string | undefined> {
     const r = await this.git(["merge-base", `refs/heads/${this.q.target}`, commit], this.root);
     return r.code === 0 ? r.stdout.trim() || undefined : undefined;
+  }
+
+  /**
+   * When the work a request asks for started: a follow-up (a blocked return, a decision's held note, the thread's other
+   * approach after a Can't) continues the request before it, back to the first whose fix hasn't gone back in line yet;
+   * a commit made for that work is the queue's, answered again for the follow-up or not.
+   */
+  private workStarted(e: Entry, r: MergeChatRequest): string {
+    const reqs = e.requests ?? [];
+    const pinned = new Set((e.approval.fixes ?? []).map((f) => f.request));
+    let i = reqs.findIndex((x) => x.id === r.id);
+    if (i < 0) return r.at;
+    while (i > 0 && FOLLOW_UPS.includes(reqs[i]!.kind) && !pinned.has(reqs[i - 1]!.id)) i -= 1;
+    return reqs[i]!.at;
   }
 
   /** How many commits in `from..to` were made before the request (`since`): work the user asked for, not the fix. */
@@ -3369,7 +3493,7 @@ export class ProjectQueue {
       await this.requeueFix(e, a.commit, undefined, this.iso());
       return this.withPosition(e);
     }
-    await this.requeueFix(e, a?.commit ?? e.commit, r?.id, this.iso());
+    await this.requeueFix(e, a?.commit ?? (await this.coveredCommit(e)), r?.id, this.iso());
     return this.withPosition(e);
   }
 
@@ -3432,7 +3556,8 @@ export class ProjectQueue {
    * the line. Still blocked: it stays with the chat, told what blocks it. The caller is inside serial.
    */
   /** `press`: the user's Land on a decision put it back (its time), else an automatic re-queue of a checked fix. */
-  private async requeueFix(e: Entry, commit: string, request?: string, press?: string): Promise<void> {
+  /** `front`: first in line (Check Again), not at the end. */
+  private async requeueFix(e: Entry, commit: string, request?: string, press?: string, front = false): Promise<void> {
     const wt = e.worktree && existsSync(e.worktree) ? e.worktree : undefined;
     const drafts = !e.approval.withoutSpecs && wt ? await this.branchDrafts(wt, commit) : undefined;
     const blocked = await this.fixBlocked(e, commit, drafts);
@@ -3477,8 +3602,11 @@ export class ProjectQueue {
     delete e.newerCommits;
     delete e.ruling;
     this.clearRulingTimer(e.id);
-    e.state = "queued";
-    e.seq = ++this.q.seq;
+    if (front) this.toFront(e);
+    else {
+      e.state = "queued";
+      e.seq = ++this.q.seq;
+    }
     e.updatedAt = this.iso();
     if (!this.current && !this.q.entries.some((x) => x !== e && (x.state === "queued" || x.state === "checking"))) this.q.knownTarget = (await this.targetHead()) ?? this.q.knownTarget;
     this.save();
@@ -3681,15 +3809,17 @@ export class ProjectQueue {
         }
         continue;
       }
-      // Approved · waiting for a fix, at the same commit and drafts: once nothing blocks it, in line it goes.
+      // Approved · waiting for a fix, at the newest commit and drafts the Land covers (a checked fix whose return was
+      // held, else the approved ones): once nothing blocks it, in line it goes.
       if (e.standing?.phase === "waiting-fix" && !e.fix) {
+        const covered = await this.coveredFix(e);
         const tip = await revParse(this.git, this.root, `refs/heads/${e.branch}`);
-        if (tip !== e.commit) continue; // a new commit is a fix only once the chat answers for it
+        if (tip !== covered.commit) continue; // a new commit is a fix only once the chat answers for it
         const wt = e.worktree && existsSync(e.worktree) ? e.worktree : undefined;
-        const drafts = !e.approval.withoutSpecs && wt ? await this.branchDrafts(wt, e.commit) : undefined;
-        if ((drafts?.hash ?? null) !== (e.approval.drafts?.hash ?? null)) continue;
-        const blocked = await this.fixBlocked(e, e.commit, drafts);
-        if (!blocked) await this.requeueFix(e, e.commit);
+        const drafts = !e.approval.withoutSpecs && wt ? await this.branchDrafts(wt, covered.commit) : undefined;
+        if ((drafts?.hash ?? null) !== (covered.drafts?.hash ?? null)) continue;
+        const blocked = await this.fixBlocked(e, covered.commit, drafts);
+        if (!blocked) await this.requeueFix(e, covered.commit, covered.request);
         else if (blocked !== e.reason) {
           this.setPhase(e, { phase: "waiting-fix", why: blocked });
           e.reason = blocked;
@@ -5395,7 +5525,7 @@ export class ProjectQueue {
         actions: [],
         run,
         ...(c ? { sides: { ours: c.ours, theirs: c.theirs, proposal: c.proposal } } : {}),
-        heldNote: { request: newId("rq"), text: `The user decides how ${e.branch}'s conflict with ${e.target} is resolved; their answer comes with this note. Merge ${e.target} into ${e.branch}, resolve it their way, and commit; then answer this request Fixed.` },
+        heldNote: { request: newId("rq"), text: `The user decides how ${e.branch}'s conflict with ${e.target} is resolved; their answer comes with this note. Merge ${e.target} into ${e.branch}, resolve it their way, and commit${mergeDraftsLine(e) ? `. ${mergeDraftsLine(e)}` : "; then answer this request Fixed."}` },
       },
       "behaviour-differs",
       e.reason,

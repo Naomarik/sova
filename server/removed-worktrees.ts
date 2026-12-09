@@ -162,8 +162,9 @@ export async function mergedByContent(git: GitRunner, cwd: string, commonDir: st
 
 export const resetContentMerges = (): void => contentCache.clear();
 
-/** Tests: what besideGone's reads did: `listings` parent folders read, and `names` folder names joined and sorted (a pass
-    does that once for all the gone worktrees of a folder, not once per worktree). */
+/** Tests: what besideGone's reads did: `listings` parent folders read, and `names` folder names handled — joined and
+    sorted by a pass (once for all the gone worktrees of a folder, not once per worktree), and each sibling a gone
+    worktree's scan looks at (a scan that walks the whole folder per worktree counts them all). */
 export const goneListingWork = { listings: 0, names: 0 };
 
 /** A parent folder's subfolders, as full paths, sorted: one read for all the gone worktrees a pass reads there. Throws
@@ -205,6 +206,7 @@ export function besideGone(path: string, max = 4, pass: GonePass = alone): strin
     // The first `max` others, from a list the pass sorted once: the scan stops there, it never sorts or copies the folder.
     let taken = 0;
     for (const sibling of pass.siblings(parent)) {
+      goneListingWork.names++;
       if (sibling === path) continue;
       out.push(sibling);
       if (++taken === max) break;

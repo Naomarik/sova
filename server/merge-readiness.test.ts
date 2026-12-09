@@ -1233,25 +1233,26 @@ test("gone folders beside 300 sibling folders: one branch list read per reposito
     gone: async () => "merged",
     insights: { treeStatus: async () => { treeReads++; return null; } },
   });
-  // What the pass may read for one parent: its names joined and sorted once (300), plus each gone tree's own scan of the
-  // first folders there (max 4, and its own folder). 20 × 300 without the sharing.
+  // What the pass may handle for one parent: its names joined and sorted once (300), plus each gone tree's own scan of
+  // the first folders there (max 4). A scan that walks the folder per tree, or names joined per tree, is 20 × 300.
   const namesMost = 300 + gone.length * 5;
   const was = { branchLists: dependencyWork.refWalks, listings: goneListingWork.listings, names: goneListingWork.names, walks: dependencyWork.walks };
   try {
     // One drain: every chat is queued, then its read runs in the queue's one pass.
     for (const row of rows) r.readinessOverlay(row);
     await r.readinessIdle();
+    assert.ok(treeReads > 0, "the drain read a tree's status: the rows are what a listing then compares");
     assert.equal(dependencyWork.walks - was.walks <= 16, true, `${gone.length} chats with a removed worktree: ${dependencyWork.walks - was.walks} dependency walks, bound 16 (about 300 before the sharing)`);
     assert.equal(dependencyWork.refWalks - was.branchLists, 1, `${gone.length} chats with a removed worktree: one branch list read of the repository for the drain (was ${gone.length * 5}); got ${dependencyWork.refWalks - was.branchLists}`);
     assert.equal(goneListingWork.listings - was.listings, 1, `${gone.length} chats with a removed worktree: one listing of their parent folder for the drain (was ${gone.length}); got ${goneListingWork.listings - was.listings}`);
-    assert.ok(goneListingWork.names - was.names <= namesMost, `${gone.length} chats with a removed worktree: ${goneListingWork.names - was.names} folder names joined and sorted for the drain, bound ${namesMost} (was ${gone.length * 300})`);
+    assert.ok(goneListingWork.names - was.names <= namesMost, `${gone.length} chats with a removed worktree: ${goneListingWork.names - was.names} folder names handled for the drain, bound ${namesMost} (was ${gone.length * 300})`);
 
     // Then one listing pass over the same rows: the same sharing, and it queues nothing (every stamp still stands).
     const listed = { branchLists: dependencyWork.refWalks, listings: goneListingWork.listings, names: goneListingWork.names, treeReads };
     r.readinessDue(rows);
     assert.equal(dependencyWork.refWalks - listed.branchLists, 1, `one listing pass: one branch list read of the repository for its ${gone.length} gone folders (was ${gone.length * 5}); got ${dependencyWork.refWalks - listed.branchLists}`);
     assert.equal(goneListingWork.listings - listed.listings, 1, `one listing pass: one listing of their parent folder (was ${gone.length}); got ${goneListingWork.listings - listed.listings}`);
-    assert.ok(goneListingWork.names - listed.names <= namesMost, `one listing pass: ${goneListingWork.names - listed.names} folder names joined and sorted, bound ${namesMost} (was ${gone.length * 300})`);
+    assert.ok(goneListingWork.names - listed.names <= namesMost, `one listing pass: ${goneListingWork.names - listed.names} folder names handled, bound ${namesMost} (was ${gone.length * 300})`);
     await r.readinessIdle();
     assert.equal(treeReads, listed.treeReads, "and the listing queued no re-read: every stamp it compared still stood");
   } finally {

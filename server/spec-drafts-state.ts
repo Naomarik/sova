@@ -614,20 +614,46 @@ export async function draftsLeft(dir: string, isAncestor: AncestorCheck, proof?:
   );
 }
 
-/** The draft folders one commit's `.sova/spec/drafts` holds, read once per commit: every folder of the repository answers
-    alike from its tree, so one `ls-tree` serves every branch asking about it. A failed read is kept by nobody. */
+/** The repository a folder belongs to, read off disk (no git): its git common dir, so every worktree of one project
+    shares what a commit's tree holds. A linked worktree's `.git` file names `<common>/worktrees/<name>`. */
+const repoKeys = new Map<string, string>();
+function repoKeyOf(dir: string): string {
+  const hit = repoKeys.get(dir);
+  if (hit) return hit;
+  const dotGit = join(dir, ".git");
+  let key = dotGit;
+  try {
+    if (!statSync(dotGit).isDirectory()) {
+      const m = /^gitdir:\s*(.+?)\s*$/m.exec(readFileSync(dotGit, "utf8"));
+      if (m) {
+        const gitDir = isAbsolute(m[1]!) ? m[1]! : join(dir, m[1]!);
+        key = basename(dirname(gitDir)) === "worktrees" ? dirname(dirname(gitDir)) : gitDir;
+      }
+    }
+  } catch {
+    // No `.git` to read: the folder itself keys it.
+  }
+  if (repoKeys.size >= 500) repoKeys.delete(repoKeys.keys().next().value!);
+  repoKeys.set(dir, key);
+  return key;
+}
+
+/** The draft folders one commit's `.sova/spec/drafts` holds, read once per commit of a repository: every folder of it
+    answers alike from that tree, so one `ls-tree <oid>` serves every branch asking about it (never a ref name: the key
+    and the read are the same commit). A failed read is kept by nobody. */
 const trackedDrafts = new Map<string, Promise<ReadonlySet<string> | null>>();
 function trackedDraftsAt(git: ProofGit, dir: string, commit: string): Promise<ReadonlySet<string> | null> {
-  const hit = trackedDrafts.get(commit);
+  const key = `${repoKeyOf(dir)}\0${commit}`;
+  const hit = trackedDrafts.get(key);
   if (hit) return hit;
   const read = git(["ls-tree", "--name-only", commit, "--", ".sova/spec/drafts/"], { cwd: dir, env: { GIT_OPTIONAL_LOCKS: "0" } })
     .then((r) => (r.code === 0 ? new Set(r.stdout.split("\n").map((l) => l.trim().slice(".sova/spec/drafts/".length)).filter(Boolean)) : null))
     .catch(() => null);
-  trackedDrafts.set(commit, read);
+  trackedDrafts.set(key, read);
   void read.then((set) => {
-    if (!set) trackedDrafts.delete(commit);
+    if (!set) trackedDrafts.delete(key);
   });
-  while (trackedDrafts.size > 200) trackedDrafts.delete(trackedDrafts.keys().next().value!);
+  while (trackedDrafts.size >= 200) trackedDrafts.delete(trackedDrafts.keys().next().value!);
   return read;
 }
 

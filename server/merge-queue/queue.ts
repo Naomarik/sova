@@ -64,7 +64,7 @@ import { squashes } from "./run";
 import { countRestart, decisionAnsweredEvent, noticeEvent, pauseEvent, restartCauseOf, runEndedEvent, stepEnded, stepEvent } from "./activity";
 import { HOOK_TIMEOUT_MAX, parseDefinition, type ProjectDef, remoteOf } from "../../shared/project-contract";
 import type { ChecksOf, EstimateRun, RunInput, RunMerge, RunOutcome, ThreadEvent, WakeThread } from "./contract";
-import { branchRows, branchTips, countBetween, type BranchRow, type Git, isAncestor, ownCommitsPast, realGit, revParse, statusArgs, type Worktree, worktreesNow, worktreesOf } from "./guard";
+import { branchRows, branchTips, type BranchRow, type Git, isAncestor, ownCommitsPast, realGit, revParse, statusArgs, type Worktree, worktreesNow, worktreesOf } from "./guard";
 import { type BranchLeft, branchLanded, branchLeft, type LandingRecords, NO_LANDINGS, registerQueueReading } from "../nothing-left";
 import { gitRefsStamp, type GitRunner } from "../worktrees";
 import { canLand, checkoutOf, dirtyWhy, firstParents, landTip, pushTip } from "./land";
@@ -237,8 +237,9 @@ interface RowFacts {
   commit: string;
   /** The branch's commits the target doesn't have. */
   ahead: number;
-  /** The branch head's subject, trimmed as the row shows it. */
-  subject: string;
+  /** The head's subject reads as a temporary commit ("TEMP …"), which keeps its row off the list unless the row is
+   *  drafts alone. */
+  temp: boolean;
   /** Its committer date (ISO 8601), or "" when git couldn't say. */
   headAt: string;
   /** The size of `target...head`, or nothing when git couldn't say; absent until a row passing the filters needs it. */
@@ -1613,23 +1614,41 @@ export class ProjectQueue {
     const saved = this.rowFacts.get(key);
     if (saved) return saved;
     const listed = row && row.oid === w.head ? row : undefined;
-    const ahead = listed ? listed.ahead : await countBetween(this.git, this.root, head, w.head!);
-    // Its subject and when it last changed (the head's committer date).
-    const [subjectRaw = "", headAtRaw = ""] = listed ? [listed.subject, listed.headAt] : (await this.git(["log", "-1", "--format=%s%x1f%cI", w.head!], this.root)).stdout.trim().split("\u001f");
-    const facts: RowFacts = { commit: w.head!, ahead, subject: subjectRaw.trim(), headAt: headAtRaw.trim() };
-    if (this.rowFacts.size >= ProjectQueue.MAX_ROW_FACTS) this.rowFacts.delete(this.rowFacts.keys().next().value!);
-    this.rowFacts.set(key, facts);
+    // A read that fails answers as it always has (0 commits, no date) for this rebuild, and is kept by nobody: the next
+    // rebuild asks git again rather than serving a failure as a fact.
+    let read = !!listed;
+    let ahead = listed?.ahead ?? 0;
+    if (!listed) {
+      const count = await this.git(["rev-list", "--count", `${head}..${w.head}`], this.root);
+      read = count.code === 0;
+      ahead = count.code === 0 ? Number(count.stdout.trim()) || 0 : 0;
+    }
+    // Whether it reads as a temporary commit, and when it last changed (the head's committer date).
+    let subjectRaw = "";
+    let headAtRaw = "";
+    if (listed) [subjectRaw, headAtRaw] = [listed.subject, listed.headAt];
+    else {
+      const log = await this.git(["log", "-1", "--format=%s%x1f%cI", w.head!], this.root);
+      read = read && log.code === 0;
+      [subjectRaw = "", headAtRaw = ""] = log.stdout.trim().split("\u001f");
+    }
+    const facts: RowFacts = { commit: w.head!, ahead, temp: /^temp\b/i.test(subjectRaw.trim()), headAt: headAtRaw.trim() };
+    if (read) {
+      if (this.rowFacts.size >= ProjectQueue.MAX_ROW_FACTS) this.rowFacts.delete(this.rowFacts.keys().next().value!);
+      this.rowFacts.set(key, facts);
+    }
     return facts;
   }
 
   /** The size of the pair's change, read for a row that passes the list's filters and kept for the pair like the rest:
-   *  it can't change while neither head does. */
+   *  it can't change while neither head does. A read that fails answers no numbers this rebuild and is not kept. */
   private async rowLinesOf(head: string, facts: RowFacts): Promise<{ added?: number; removed?: number }> {
-    if (!facts.lines) {
-      const short = await this.git(["diff", "--shortstat", `${head}...${facts.commit}`], this.root);
-      facts.lines = short.code === 0 ? { added: Number(/(\d+) insertion/.exec(short.stdout)?.[1] ?? 0), removed: Number(/(\d+) deletion/.exec(short.stdout)?.[1] ?? 0) } : {};
-    }
-    return facts.lines;
+    if (facts.lines) return facts.lines;
+    const short = await this.git(["diff", "--shortstat", `${head}...${facts.commit}`], this.root);
+    if (short.code !== 0) return {};
+    const lines = { added: Number(/(\d+) insertion/.exec(short.stdout)?.[1] ?? 0), removed: Number(/(\d+) deletion/.exec(short.stdout)?.[1] ?? 0) };
+    facts.lines = lines;
+    return lines;
   }
 
   /** Ready, not approved (the view's Land list), re-read at most every 15 s or when the target moves. */
@@ -1673,7 +1692,7 @@ export class ProjectQueue {
       if (left?.nothingLeft) continue;
       const draftsOnly = left && !left.code.left ? left.drafts.length : 0;
       const facts = await this.rowFactsOf(head, w, await listedRow(w));
-      if (!draftsOnly && /^temp\b/i.test(facts.subject)) continue;
+      if (!draftsOnly && facts.temp) continue;
       const st = await this.git(statusArgs("--porcelain"), w.path);
       if (st.code !== 0 || st.stdout.trim()) continue;
       const owner = ownerId(await this.deps.ownerOf?.(this.root, w.branch, w.path).catch(() => null));

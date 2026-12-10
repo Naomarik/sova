@@ -9,7 +9,7 @@ import { test } from "node:test";
 import { resetNothingLeft, branchLeft } from "../nothing-left";
 import { execGit } from "../worktrees";
 import type { Git } from "./guard";
-import { branchTips, forgetWorktrees, realGit, worktreesNow, worktreesOf } from "./guard";
+import { branchRows, branchTips, forgetBranchRowsSupport, forgetWorktrees, realGit, worktreesNow, worktreesOf } from "./guard";
 import type { MergeQueueView } from "../../shared/merge-queue";
 import { type Kit, makeKit, makeRepo, sh } from "./testing/queue-kit";
 
@@ -378,9 +378,9 @@ test("a branch that moved while the list was built keeps the old head's facts: a
       // The objectname, ahead-behind and subject of `feat/row`'s line replaced: a commit it isn't at any more, with
       // that commit's facts beside it.
       const lines = r.stdout.split("\n").map((line) => {
-        const parts = line.split("\u001f");
+        const parts = line.split("\0");
         if (parts[0] !== "refs/heads/feat/row") return line;
-        return ["refs/heads/feat/row", "f".repeat(40), "99 0", parts[3] ?? "", "moved subject"].join("\u001f");
+        return ["refs/heads/feat/row", "f".repeat(40), "99 0", parts[3] ?? "", "moved subject"].join("\0");
       });
       return { ...r, stdout: lines.join("\n") };
     });
@@ -412,6 +412,95 @@ test("a branch that moved while the list was built keeps the old head's facts: a
     const again = viewReady(await q.view());
     assert.deepEqual(again, ready, "and the pair is saved from that read: no moved fact comes back");
   } finally {
+    await k.done();
+  }
+});
+
+test("the one-call facts read answers nothing for a target it can't resolve, and the plain tips read is not built on it", async () => {
+  const repo = makeRepo({ prefix: "mq-wide-" });
+  try {
+    const b = repo.branch("feat/x", { "x.txt": "x\n" });
+    assert.equal(await branchRows(realGit, repo.root, "f".repeat(40)), null, "a target that isn't a commit: no facts, never an empty map");
+    assert.equal(await branchRows(realGit, repo.root, ""), null, "no target: no facts");
+    // The view's entries read their tips from branchTips, which this never touches.
+    assert.equal((await branchTips(realGit, repo.root)).get("feat/x"), b.head, "the tips still answer");
+    const rows = await branchRows(realGit, repo.root, repo.head());
+    assert.deepEqual([...rows!.keys()].sort(), ["feat/x", "master"]);
+    assert.deepEqual(
+      [rows!.get("feat/x")?.oid, rows!.get("feat/x")?.ahead, rows!.get("feat/x")?.headAt],
+      [b.head, 1, sh(repo.root, "log", "-1", "--format=%cI", b.head)],
+      "the tip, its commits past the target, and its date as %cI gives it",
+    );
+  } finally {
+    repo.done();
+  }
+});
+
+test("the one-call facts read survives any subject: quotes, a tab, non-ASCII, a unit separator, a folded first paragraph; a TEMP subject still keeps its row off", async () => {
+  const c = counting();
+  const k = makeKit({ deps: { git: c.git, publish: undefined } });
+  try {
+    const q = await k.q();
+    await q.pause("reading the Ready list");
+    const folded = k.repo.branch("feat/folded", { "f.txt": "f\n" }, { message: "first line\nsecond line\n\nbody here" });
+    const plain = k.repo.branch("feat/plain", { "p.txt": "p\n" }, { message: 'spaces "quotes" \t and a tab' });
+    const sep = k.repo.branch("feat/sep", { "s.txt": "s\n" }, { message: "before\u001fafter" });
+    const uni = k.repo.branch("feat/uni", { "u.txt": "u\n" }, { message: "ünïcode ✓ subject" });
+    k.repo.branch("feat/temp", { "t.txt": "t\n" }, { message: "TEMP wip" });
+    const rows = viewReady(await q.view());
+    assert.deepEqual(
+      rows.map((r) => [r.branch, r.commit]),
+      [
+        ["feat/folded", folded.head],
+        ["feat/plain", plain.head],
+        ["feat/sep", sep.head],
+        ["feat/uni", uni.head],
+      ],
+      "every subject parses: the separator is a NUL, and the subject comes last",
+    );
+    for (const r of rows) assert.ok(r.headAt, `${r.branch}: its date survives whatever its subject holds`);
+  } finally {
+    await k.done();
+  }
+});
+
+test("a git that refuses the one-call facts read is read per branch, the tips keep answering, and it isn't asked again", async () => {
+  const c = counting();
+  let clock = 1_000_000;
+  forgetBranchRowsSupport();
+  const refusing: Git = (args, cwd, opts) => {
+    if (args[0] === "for-each-ref" && args.some((x) => x.includes("%(ahead-behind:"))) return Promise.resolve({ code: 128, stdout: "", stderr: "fatal: unknown field name: ahead-behind" });
+    return c.git(args, cwd, opts);
+  };
+  const k = makeKit({ deps: { git: refusing, publish: undefined, now: () => clock } });
+  try {
+    const q = await k.q();
+    await q.pause("reading the Ready list");
+    const row = k.repo.branch("feat/row", { "r.txt": "r\n" });
+    const entry = k.repo.branch("feat/entry", { "e.txt": "e\n" });
+    await q.add({ branch: "feat/entry", by: "land-button" });
+    k.repo.commitOn(entry.path, { "e2.txt": "e2\n" }, "more");
+    // A target commit after the queue's own first read: every pair is new, so the per-branch reads are the ones here.
+    k.repo.commitOn(k.repo.root, { "t.txt": "t\n" }, "the target moves");
+    c.reset();
+    const v = await q.view();
+    const plain = (await plainReady(k, k.repo.head())).filter((r) => r.branch !== "feat/entry");
+    assert.deepEqual(
+      viewReady(v).map((r) => [r.branch, r.commit, r.ahead]),
+      plain.map((r) => [r.branch, r.commit, r.ahead]),
+      "the same rows as the per-branch read gives",
+    );
+    assert.equal(plain[0]?.branch, "feat/row");
+    assert.equal(row.head, plain[0]?.commit);
+    assert.ok(ran(c, "rev-list") >= 1 && ran(c, "log") >= 1, "read on its own, as part 1's fallback does");
+    assert.equal(v.waiting[0]?.newerCommits, 1, "the entries' tips still answer: a refused wide read empties nothing");
+    // The refusal is remembered: a fresh rebuild asks no read this git will refuse.
+    c.reset();
+    clock += 16_000;
+    await q.view();
+    assert.equal(c.calls.filter((args) => args[0] === "for-each-ref" && args.some((x) => x.includes("%(ahead-behind:"))).length, 0, "no second refused read");
+  } finally {
+    forgetBranchRowsSupport();
     await k.done();
   }
 });

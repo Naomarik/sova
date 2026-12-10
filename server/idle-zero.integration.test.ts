@@ -291,6 +291,31 @@ const BEAT_MS = 3000;
 const CPU_PCT_LIMIT_NO_CLIENT = 20;
 const CPU_PCT_LIMIT_CLIENT = 35;
 
+/** Waits out what a new feed client sets off once, on its events: its first full list arrives; the feed watch's live
+    check runs once since it connected (the first after a window opens re-syncs the folders, session-feed-watch.ts);
+    and the joining work it starts (its list, the merge queue's view read with its git) ends: no child process and no
+    listing handed out for QUIET_MS. An idle client starts neither, so the quiet comes; a source that never quiets
+    fails here, with the counters that kept moving. */
+const QUIET_MS = 3000;
+async function settledClient(r0: IdleReadout, firstList: Promise<void>): Promise<void> {
+  const limit = Date.now() + 90_000;
+  const timeout = (what: string, last: IdleReadout) => assert.fail(`a new feed client's own work never ${what}: ${JSON.stringify(countersMoved(r0, last))}`);
+  await Promise.race([firstList, sleep(90_000).then(() => assert.fail("a new feed client never had its first full list"))]);
+  const checks = (r: IdleReadout) => r.timers["feed watch live check"] ?? 0;
+  let r = await readout();
+  for (; checks(r) <= checks(r0); r = await readout()) {
+    if (Date.now() > limit) timeout("ran a live check", r);
+    await sleep(200);
+  }
+  const busy = (r: IdleReadout) => `${r.spawns.total} ${r.list.listed}`;
+  for (let still = Date.now(), seen = busy(r); Date.now() - still < QUIET_MS; ) {
+    if (Date.now() > limit) timeout("quieted", r);
+    await sleep(250);
+    r = await readout();
+    if (busy(r) !== seen) (seen = busy(r)), (still = Date.now());
+  }
+}
+
 /** One window's verdict: every moved key explained; children's time only where a child was counted. */
 function judge(label: string, w: WindowResult, client: boolean): void {
   const t = totals(w.counters, w.childTicks);
@@ -617,10 +642,22 @@ describe("an idle server does no work", { skip: process.platform !== "linux" && 
 
   test("with one idle feed client, nothing moves that no known entry names", async () => {
     const { default: WebSocket } = await import("ws");
+    const r0 = await readout();
     const ws = new WebSocket(`${server.base.replace(/^http/, "ws")}/ws/watch?feed=sessions&rows=1`, { headers: { "x-sova-token": server.token } });
+    const firstList = new Promise<void>((ok) =>
+      ws.on("message", (data) => {
+        let m: { type?: string; full?: boolean } = {};
+        try {
+          m = JSON.parse(String(data)) as typeof m;
+        } catch {
+          // not a feed frame
+        }
+        if (m.type === "marks" && m.full) ok();
+      }),
+    );
     await new Promise((ok, fail) => (ws.once("open", ok), ws.once("error", fail)));
     try {
-      await sleep(3000); // the connection's own first full list, which is no idle work
+      await settledClient(r0, firstList); // the connection's own work, which is no idle work
       const w = await window();
       // The control for this window: the client's safety check ran (more than once a window at this scale), so the
       // window really had a client and outlasted a scaled minute.

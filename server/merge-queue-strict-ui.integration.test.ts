@@ -1,11 +1,11 @@
 // Strict order in the merge queue's screens, in a real Chrome at 1280px and 390px: Land in Strict Order and its confirm,
 // the Worktrees window in land order, a held line on the Merge Queue tab, and a chat's cards in land order. Its own
-// file (merge-queue-ui.test.helper.ts drives the app the same way), so merge-queue-ui.integration.test.ts keeps within
+// file (merge-queue-ui.integration.fixture.ts drives the app the same way), so merge-queue-ui.integration.test.ts keeps within
 // the runner's per-file time.
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import type { MergeCard, MergeEntry } from "../shared/merge-queue";
-import { T0, iso, sha, PID, PATH, qi, wt, READY_ROWS, entry, viewOf, open, shot, until, words, called, lastCall, noRestartOrLive, noSideScroll, CHAT_ITEMS, mc, showTab, useBrowser } from "./merge-queue-ui.test.helper";
+import { T0, iso, sha, PID, PATH, qi, wt, READY_ROWS, entry, viewOf, open, shot, until, words, called, lastCall, noRestartOrLive, noSideScroll, CHAT_ITEMS, mc, showTab, useBrowser } from "./merge-queue-ui.integration.fixture";
 
 useBrowser();
 

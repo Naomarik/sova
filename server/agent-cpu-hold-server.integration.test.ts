@@ -8,7 +8,7 @@
 // every name is the copy's own (server/agent-slices.ts), and everything is thrown away at the end.
 import assert from "node:assert/strict";
 import { execFile, execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { availableParallelism, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
@@ -108,9 +108,9 @@ function scratchProject(dir: string, busySeconds: number): { root: string; branc
   git("add", "-A");
   git("commit", "-q", "-m", "target: no checks");
   git("checkout", "-q", "-b", "setup/busy");
-  // Its own clock bounds it: the check is busy for busySeconds and then passes, so the step ends by itself, the hold
-  // lifts, and no failure rerun on the target starts a second step.
-  const busyArgv = ["node", "-e", `const t = Date.now() + ${busySeconds * 1000}; while (Date.now() < t) {}`];
+  // Its own clock bounds it: the check spins `threads` worker threads for busySeconds and then passes, so it wants
+  // more CPU than its quarter, the step ends by itself, the hold lifts, and no failure rerun starts a second step.
+  const busyArgv = ["node", "-e", `const { Worker } = require("node:worker_threads"); for (let i = 0; i < 14; i++) new Worker("while (true) {}", { eval: true }); setTimeout(() => process.exit(0), ${busySeconds * 1000});`];
   writeFileSync(join(root, ".sova", "project.json"), `${JSON.stringify({ version: 1, merge: { checks: [{ id: "busy", label: "Busy", run: busyArgv, timeout: busySeconds + 120 }] } }, null, 2)}\n`);
   git("add", "-A");
   git("commit", "-q", "-m", "setup: one busy check");
@@ -277,13 +277,34 @@ test("al_1 a6 server-level: a copy's own hold from a real queue step, 20 starts 
     assert.equal(quotaCores(tree.checks), null, "the checks' slice itself is not capped (its weight 400 keeps them first)");
     assert.equal(/sova(-chats|-jobs|-services|-agents)?\.slice/.test(green.log()), false, "the copy's log never names the machine's slices");
 
-    // The hold round: busy chats fill the allowance, then 10 chats + 10 workers start inside it.
+    // The hold round: busy chats fill the allowance, then 10 chats + 10 workers start inside it while the step wants 14
+    // cores of its own (its quarter is 7).
     await busyChats(green, 10, 6);
     const agentsCores = await coresDuring(tree.agents, 2_000);
-    const checkCores = await coresDuring(tree.checks, 2_000);
+    const wholeCores = await coresDuring(tree.ceiling, 1_000);
+    const checkShare = limit - allowance;
+    // The step's own scope in the copy's checks slice, read from its cgroup as the time-out rule reads it.
+    const manager = userManagerCgroup()!;
+    const checksRel = sliceCgroupPath(tree.checks);
+    const scope = await until("the step's own scope", async () => {
+      try {
+        return readdirSync(join(manager, checksRel)).find((d) => /^sova-check-.*\.scope$/.test(d));
+      } catch {
+        return undefined; // the checks' slice isn't there yet
+      }
+    }, 30_000);
+    const scopeUsage = () => {
+      const m = /^usage_usec (\d+)$/m.exec(readFileSync(join(manager, checksRel, scope, "cpu.stat"), "utf8"));
+      return m ? Number(m[1]) : null;
+    };
+    const c0 = scopeUsage();
+    const t0 = Date.now();
+    await sleep(3_000);
+    const checkCores = ((scopeUsage() ?? 0) - (c0 ?? 0)) / ((Date.now() - t0) * 1_000);
     const held = await starts(green);
-    assert.ok(agentsCores > allowance * 0.75 && agentsCores <= allowance * 1.15, `the busy chats draw the allowance: ${agentsCores.toFixed(2)} of ${allowance}`);
-    assert.ok(checkCores > 0.3, `the busy check beside them keeps its own CPU: ${checkCores.toFixed(2)} cores`);
+    assert.ok(agentsCores > allowance * 0.75 && agentsCores <= allowance * 1.15, `the busy chats draw the allowance and never past it: ${agentsCores.toFixed(2)} of ${allowance}`);
+    assert.ok(checkCores >= checkShare * 0.8, `the step wanting 14 cores gets its quarter (${checkShare}+) beside the chats: ${checkCores.toFixed(2)} cores`);
+    assert.ok(wholeCores <= limit * 1.15, `the ceiling holds the limit while both run: ${wholeCores.toFixed(2)} of ${limit}`);
     assert.equal(held.chats.length, 10, "all 10 chats under the hold started");
     assert.equal(held.workers.length, 10, `all 10 workers under the hold started: ${green.log().slice(-2000)}`);
     assert.ok(held.chats.every((ms) => ms < 60_000) && held.workers.every((ms) => ms < 60_000), `every start landed inside the 60 s budget: chats ${held.chats.join(", ")}; workers ${held.workers.join(", ")}`);
@@ -322,7 +343,7 @@ test("al_1 a6 server-level: a copy's own hold from a real queue step, 20 starts 
     // The numbers, in the log and in .cache/hold-proof/server-numbers.txt (the runner shows a test's output only when it fails).
     const report = [
       `[hold-proof] copy tree ${tree.ceiling} (ceiling ${limit} of ${cores} cores): the agents' allowance ${allowance} cores, its own slices only`,
-      `[hold-proof] hold ON: a real dry-run step through runInLimit held ${tree.agents} at ${heldQuota} of ${limit} cores; the busy chats drew ${agentsCores.toFixed(2)} of ${allowance}, the busy check ${checkCores.toFixed(2)}`,
+      `[hold-proof] hold ON: a real dry-run step through runInLimit held ${tree.agents} at ${heldQuota} of ${limit} cores; the busy chats drew ${agentsCores.toFixed(2)} of ${allowance} (never past), the step wanting 14 cores got ${checkCores.toFixed(2)} of the ${checkShare} its quarter is, the ceiling ${wholeCores.toFixed(2)} of ${limit}`,
       `[hold-proof] under the hold, 20 starts (10 chats + 10 workers), all landed: chats p50 ${med(held.chats)} ms, p95 ${p95(held.chats)}; workers p50 ${med(held.workers)} ms, p95 ${p95(held.workers)}`,
       `[hold-proof] no hold (red round on the same copy): chats p50 ${med(free.chats)} ms, p95 ${p95(free.chats)}; workers p50 ${med(free.workers)} ms, p95 ${p95(free.workers)}`,
       `[hold-proof] red control (SOVA_AGENT_CPU=off, the same dry run): no hold line, no allowance on ${tree.agents}`,

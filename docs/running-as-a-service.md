@@ -145,5 +145,5 @@ the label and the file `sova-runtime`.
 Then `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/sova.plist`. Restart it with
 `launchctl kickstart -k gui/$(id -u)/sova` and stop it with `launchctl bootout gui/$(id -u)/sova`;
 `launchctl print gui/$(id -u)/sova` shows its state and pid. Its output goes to the log file, which
-launchd never rotates. **Switch to Node** by adding `SOVA_RUNTIME=node` to `EnvironmentVariables`,
+launchd never rotates; each line starts with its time in UTC (under systemd the journal stamps lines instead). **Switch to Node** by adding `SOVA_RUNTIME=node` to `EnvironmentVariables`,
 then `bootout` and `bootstrap` again.

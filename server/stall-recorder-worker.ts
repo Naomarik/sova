@@ -2,12 +2,14 @@
 // place that can see the main thread stalled, and the only writer of the log. It reads /proc and the
 // shared board. Its reads are the ones that never take the target's mm lock (never maps or smaps,
 // §app.resource-monitor/lightness-budget), so a process deep in a memory spike doesn't hold it up,
-// and it never holds the process up. Where /proc is missing (macOS) it still has the board and RSS.
+// and it never holds the process up. Where /proc is missing (macOS) it still has the board and RSS, and on
+// macOS under Bun the process's physical footprint, which the memory ladder weighs (server/phys-footprint.ts).
 
 import { closeSync, openSync, readdirSync, readFileSync, readSync } from "node:fs";
 import { performance } from "node:perf_hooks";
 import { parentPort, workerData } from "node:worker_threads";
 import { parseLoadavg, parseMeminfo, pressureOf } from "./resource-monitor-proc";
+import { footprintReader } from "./phys-footprint";
 import { ActivityBoard, CappedLog, StallWatch, type MainSample, type ProcDetail, type StallEnd, type WatchConfig, type WatchIO } from "./stall-recorder-core";
 
 export interface WorkerConfig extends WatchConfig {
@@ -120,11 +122,13 @@ function detail(): ProcDetail | null {
   return out;
 }
 
+const footprint = footprintReader(cfg.pid);
 const monoOffset = cfg.mainMono + (Date.now() - cfg.mainWall) - performance.now();
 const io: WatchIO = {
   mono: () => performance.now() + monoOffset,
   wall: () => Date.now(),
   rssBytes: () => statm() ?? process.memoryUsage.rss(),
+  ...(footprint ? { footprintBytes: footprint } : {}),
   mainSample,
   detail,
   write: (rec) => log.write(rec),

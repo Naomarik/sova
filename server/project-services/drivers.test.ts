@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -194,6 +194,141 @@ test("detached: a recorded pid now someone else's (another start) is never signa
   await d.stop("u-own");
   assert.deepEqual(sent, [[6000, "SIGTERM"]]);
   process.kill = realKill;
+});
+
+test("detached, where reading the table runs a program (ps, off Linux): status, start, stop and the restart watch read it through looks that don't block", async () => {
+  const root = mkdtempSync(join(tmpdir(), "sova-detached-look-"));
+  after(() => rmSync(root, { recursive: true, force: true }));
+  const procs = join(root, "procs");
+  mkdirSync(procs, { recursive: true });
+  const record = (unit: string, pid: number, start = "S0") =>
+    writeFileSync(join(procs, `${unit}.json`), JSON.stringify({ pid, start, clock: "ps", argv: ["true"], cwd: root, env: {}, at: "" }));
+  let entries: ProcEntry[] = [{ pid: 6000, ppid: 1, pgid: 6000, sid: null, zombie: false }];
+  const starts = new Map([[6000, "S0"]]);
+  const looks: (number[] | undefined)[] = [];
+  const blocking = () => assert.fail("a synchronous read of a table that runs a program");
+  const table: ProcTable = {
+    kind: "ps",
+    get sessions(): boolean {
+      return blocking();
+    },
+    list: blocking,
+    get: blocking,
+    startOf: blocking,
+    look: async (pids) => {
+      looks.push(pids);
+      const now = entries.filter((e) => !pids || pids.includes(e.pid));
+      return { kind: "ps", sessions: false, list: () => now, get: (pid) => now.find((e) => e.pid === pid) ?? null, startOf: (pid) => (now.some((e) => e.pid === pid) ? (starts.get(pid) ?? null) : null) };
+    },
+  };
+  const sent: [number, string][] = [];
+  const realKill = process.kill;
+  process.kill = ((pid: number, sig: NodeJS.Signals) => {
+    sent.push([pid, sig]);
+    entries = entries.filter((e) => e.pid !== pid);
+    return true;
+  }) as typeof process.kill;
+  try {
+    const d = new DetachedDriver(200, { table, procsDir: () => procs, logsDir: () => join(root, "logs"), restart: true });
+    record("u", 6000);
+    assert.deepEqual(await d.status("u"), { state: "active", pid: 6000 });
+    assert.deepEqual(looks.at(-1), [6000], "a status looks at the recorded pid alone");
+    starts.set(6000, "S9");
+    assert.equal((await d.status("u")).state === "active", false, "a later process on the pid is not the unit");
+    starts.set(6000, "S0");
+    await d.start({ unit: "u", argv: ["true"], cwd: root, env: {} });
+    assert.deepEqual(await d.tick(), [], "the watch: the live unit is left as it is");
+    await d.stop("u");
+    assert.deepEqual(sent, [[6000, "SIGTERM"]]);
+    assert.ok(looks.some((p) => p === undefined), "a stop's members come from a look at the whole table");
+  } finally {
+    process.kill = realKill;
+  }
+});
+
+test("detached: a look ps could not read is never every process gone: the decision reads the table itself", async () => {
+  const root = mkdtempSync(join(tmpdir(), "sova-detached-failed-look-"));
+  after(() => rmSync(root, { recursive: true, force: true }));
+  const procs = join(root, "procs");
+  mkdirSync(procs, { recursive: true });
+  writeFileSync(join(procs, "u.json"), JSON.stringify({ pid: 6100, start: "S0", clock: "ps", argv: ["true"], cwd: root, env: {}, at: "" }));
+  let entries: ProcEntry[] = [{ pid: 6100, ppid: 1, pgid: 6100, sid: null, zombie: false }];
+  const table: ProcTable = {
+    kind: "ps",
+    sessions: false,
+    list: () => entries,
+    get: (pid) => entries.find((e) => e.pid === pid) ?? null,
+    startOf: (pid) => (entries.some((e) => e.pid === pid) ? "S0" : null),
+    look: () => Promise.reject(new Error("ps could not be read (exit 1: ps: process id too large: 999999)")),
+  };
+  const sent: [number, string][] = [];
+  const realKill = process.kill;
+  process.kill = ((pid: number, sig: NodeJS.Signals) => {
+    sent.push([pid, sig]);
+    entries = entries.filter((e) => e.pid !== pid);
+    return true;
+  }) as typeof process.kill;
+  try {
+    const d = new DetachedDriver(200, { table, procsDir: () => procs, logsDir: () => join(root, "logs"), restart: true });
+    assert.deepEqual(await d.status("u"), { state: "active", pid: 6100 }, "a live unit stays active");
+    assert.deepEqual(await d.tick(), [], "the watch starts no second copy");
+    await d.stop("u");
+    assert.deepEqual(sent, [[6100, "SIGTERM"]], "a stop still finds the unit's processes");
+  } finally {
+    process.kill = realKill;
+  }
+});
+
+test("detached: a stop or a start of a unit while the restart watch's look of it runs is left to stand: the watch starts nothing", async () => {
+  const root = mkdtempSync(join(tmpdir(), "sova-detached-race-"));
+  after(() => rmSync(root, { recursive: true, force: true }));
+  const procs = join(root, "procs");
+  mkdirSync(procs, { recursive: true });
+  // A dead unit due a restart now (restartMs 0); its program never runs, whatever the watch does.
+  const record = (pid: number) =>
+    writeFileSync(join(procs, "u.json"), JSON.stringify({ pid, start: "S0", clock: "ps", argv: ["/nonexistent/sova-never-run"], cwd: root, env: {}, at: "" }));
+  let hold: Promise<void> | null = null;
+  let entered: () => void = () => {};
+  const empty: ProcTable = { kind: "ps", sessions: false, list: () => [], get: () => null, startOf: () => null };
+  const table: ProcTable = {
+    ...empty,
+    look: async () => {
+      const h = hold;
+      hold = null; // only the watch's first look waits
+      if (h) {
+        entered();
+        await h;
+      }
+      return empty;
+    },
+  };
+  const d = new DetachedDriver(200, { table, procsDir: () => procs, logsDir: () => join(root, "logs"), restart: true, restartMs: 0 });
+  /** Hold the next look; resolves once the watch is inside it, with its release. */
+  const held = (): { inside: Promise<void>; release: () => void } => {
+    let release!: () => void;
+    hold = new Promise<void>((r) => (release = r));
+    const inside = new Promise<void>((r) => (entered = r));
+    return { inside, release };
+  };
+
+  record(6000);
+  let h = held();
+  const pass = d.tick();
+  await h.inside;
+  await d.stop("u");
+  assert.equal(existsSync(join(procs, "u.json")), false, "the stop removed the record");
+  h.release();
+  assert.deepEqual(await pass, [], "the watch started nothing after the stop");
+  assert.equal(existsSync(join(procs, "u.json")), false);
+
+  record(6000);
+  h = held();
+  const again = d.tick();
+  await h.inside;
+  record(6001); // a start meanwhile wrote its own record
+  h.release();
+  assert.deepEqual(await again, [], "no second copy beside the start's");
+  assert.match(readFileSync(join(procs, "u.json"), "utf8"), /"pid":6001/);
 });
 
 test("detached, with session ids: a process in the session of a recorded pid now someone else's is not the unit's", () => {

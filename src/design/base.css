@@ -2689,16 +2689,18 @@ a.group-picker-tile[aria-disabled="true"] { cursor: default; color: var(--color-
 
 /* The link is the whole row: one keyboard stop. Its text column flexes between two side columns of one width,
    --session-side: the activity column on the left and the sigil's on the right, each flush with the row's edge,
-   its content centred both ways. The row's left and right padding are those columns' room, so both sides stay
-   equal if the width changes. */
+   its content centred both ways. The row's left and right padding are those columns' room, so both follow
+   --session-side if it changes. The sigil's slot is --session-sigil-nudge wider, all of it at the edge, so the 18px
+   sigil sits 8px in from the row's edge rather than 3px, and still 3px from the text. */
 .session-row {
   --session-side: var(--space-5);
+  --session-sigil-nudge: 5px;
   position: relative;
   flex: 1;
   min-width: 0;
   align-items: center;
   gap: var(--space-2);
-  padding: var(--space-2) var(--session-side);
+  padding: var(--space-2) calc(var(--session-side) + var(--session-sigil-nudge)) var(--space-2) var(--session-side);
   border-bottom: 0;
 }
 /* At least 40px of text: a two-line row stays 56px (37px of lines, padded), as it was beside the old time column. */
@@ -2746,7 +2748,7 @@ a.group-picker-tile[aria-disabled="true"] { cursor: default; color: var(--color-
   position: absolute;
   top: 0;
   bottom: 0;
-  right: calc((var(--session-side) - var(--sigil)) / 2);
+  right: calc((var(--session-side) - var(--sigil)) / 2 + var(--session-sigil-nudge));
   width: var(--sigil);
   height: var(--sigil);
   margin: auto 0;

@@ -19,6 +19,7 @@ import type { OwnerRequestCard } from "./project-assistant";
 import type { TransportAgentNote } from "./transport-agent-card";
 import type { CardInfo } from "./transcript-cards";
 import type { ChatProfileState } from "./profile-switch";
+import type { AgentCpuHold } from "./agent-cpu";
 export type { ChatProfileState, ProfileSwitchResult, ProfileSwitchTarget } from "./profile-switch";
 export type { WakeInfo };
 /** release.start's body beyond `project` (Release with Options, the operator's alone; none: a plain start), and what
@@ -3064,6 +3065,13 @@ export type ChatCodeState = "current" | "older" | "reloading" | "failed";
     older bundle, which doesn't know `closed`, stays down too instead of reopening the chat. */
 export const CHAT_CLOSED_CLOSE_CODE = 4422;
 
+/**
+ * The close code of a chat socket whose start failed only for being slow (§app.chat-processes, §chat.transcript/states):
+ * the person's next send, or Reconnect, tries again — the socket never does, so one 60 s attempt is the budget and a
+ * tab does not bank a second. src/lib/socket.ts PERMANENT_CLOSE lists it, like 4422.
+ */
+export const CHAT_SLOW_START_CLOSE_CODE = 4423;
+
 export type ChatServerMessage =
   /** First message after connect: current transcript + live state + context fill.
       thinking = the session's active thinking level (one of off…max), clamped to its model. */
@@ -3092,6 +3100,10 @@ export type ChatServerMessage =
       has its own agent and folder: not the Overseer, a project overseer or assistant, or a gathering
       session); absent where it doesn't, and from servers that predate shell mode. */
   | { type: "hello"; items: TranscriptItem[]; isStreaming: boolean; isCompacting?: boolean; model: string | null; thinking: string; context: ContextInfo | null; older?: number; olderSummary?: OlderSummary; prefetch?: boolean; alignReview?: boolean; live?: HelloLive; after?: string; cwdFallback?: CwdFallback; shell?: ShellRun[]; shellMode?: true }
+  /** Before its hello, while this chat is still starting and the start is slow because a merge queue step holds the
+      agents' CPU (§chat.transcript/instant-open): the note over the transcript's end says why. Additive: an older
+      server never sends it, and a fast start never does. */
+  | { type: "start_slow" }
   /** Which code a chat in its own process runs (§app.chat-processes/code-pickup). Sent after the
       hello when not current, and to every client on each change; none received = current. A chat
       hosted in the server sends it only to answer `reload_code`. See ChatCodeState. */
@@ -3329,9 +3341,13 @@ export interface OlderSummary {
  *   entry's row (or the explanation's report row) up to that row, for a jump; the range starts
  *   earlier when that row is a tool result (its call comes with it) or inside a baton wrap-up;
  * - `from=…` alone: from that row to the end (a view refreshing the rows it holds).
- * `view=light` instead: the whole branch as `{ items, context }`, each row without what only the
- * thread draws (a reply's text, a tool's output, image bytes, a report's body), for the session
- * pane: every row stays, in order, with its kind, time and counts.
+ * `view=light` instead: the whole branch as `{ items, context }` (LightTranscript), each row without what
+ * only the thread draws (a reply's text, a tool's output, image bytes, a report's body), for the session
+ * pane: every row stays, in order, with its kind, time and counts. A light row never carries a measured
+ * reply's timing (`facts.reply`): the pane draws none, and it is the one row fact that can arrive after the
+ * row it belongs to, which would leave the rows a page holds behind a fresh answer. With
+ * `after=<row id>&set=<the row set its copy came from>`, only the rows after that one — unless the row set
+ * was built again since or the id isn't on the branch, and then the whole branch, `whole` saying which.
  * `leaf=<entry id>` is the last entry the client's list renders: an id the file holds that is no
  * longer on the active branch (a rewind) answers 409 `{ code: "moved" }`, as does a `before` row
  * that isn't in the list; the client then starts again from a fresh tail. A `from`/`explain`
@@ -3347,6 +3363,26 @@ export interface TranscriptRows {
   /** `tail=1` and `from` alone (the answers that reach the end): the context fill, as the
       whole-branch response carries it. */
   context?: ContextInfo | null;
+}
+
+/**
+ * GET /api/transcript?view=light[&after=<row id>&set=<row set's version>] — the light view of a session's
+ * active branch (`TranscriptRows`' comment), for the session pane: every row in order, without what only
+ * the thread draws. With `after`, only the rows after that one (`whole: false`), when `set` names the row
+ * set the page's copy came from: then the rows it holds still read as they did. The whole branch comes
+ * back (`whole: true`) when that row set was built again since (a rewind, a fork, a fact that makes
+ * earlier rows read differently) or the id isn't on the branch. An older page sends neither and gets the
+ * whole branch, as it always did, with a `set` it may carry back.
+ */
+export interface LightTranscript {
+  items: TranscriptItem[];
+  context: ContextInfo | null;
+  /** The row set these rows were built from: an opaque version of it, which an `after=` ask carries back.
+      Absent from an older host, whose answer is always the whole branch. */
+  set?: string;
+  /** Whether `items` is the whole branch (`true`) or only the rows after the ask's row (`false`). Absent
+      from an older host: its answer is the whole branch. */
+  whole?: boolean;
 }
 
 export interface HistoryMessage {
@@ -6163,6 +6199,10 @@ export interface MonitorSnapshot {
       systemd's `sova-checks.slice`, under the agents' CPU limit: its whole cgroup. Absent when this
       server places no checks there (the limit can't apply here). */
   checks?: MonitorBucket;
+  /** The hold a running merge queue step places on the agents' CPU (shared/agent-cpu.ts AgentCpuHold): the checks go
+      first, and chats, their background jobs and project services together may use at most `cores`. Absent when no
+      step runs under the limit (nothing is held). Additive. */
+  hold?: AgentCpuHold;
   /** The heaviest processes this tick by CPU, at most 10, across everything measured. */
   topProcs: MonitorProc[];
   sampler: MonitorSampler;

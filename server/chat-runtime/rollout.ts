@@ -1,4 +1,5 @@
 import { awaitFrame, connectLink, type ConnectLinkOptions, type Link } from "./link";
+import { cpuStillUsed, START_BUDGET_MS } from "./start-budget";
 import type { ChatRecord } from "./supervisor";
 
 /**
@@ -13,7 +14,8 @@ import type { ChatRecord } from "./supervisor";
 /** What rollout needs of the supervisor (ChatSupervisor implements it). */
 export interface RolloutSupervisor {
   record(chatId: string): ChatRecord | undefined;
-  startReplacement(chatId: string): Promise<ChatRecord>;
+  /** A replacement beside the chat's process; `until`: the reload's one deadline (the boot shares it). */
+  startReplacement(chatId: string, until?: number): Promise<ChatRecord>;
   stopUnit(unit: string): Promise<void>;
   expectExit(chatId: string, cause: "reload"): void;
   unexpectExit(chatId: string): void;
@@ -23,6 +25,10 @@ export interface RolloutSupervisor {
   stop(chatId: string, cause: "reload"): Promise<void>;
   /** Wait (bounded) until no process holds the session's writer lock; whether it is free. */
   waitUnlocked(sessionPath: string): Promise<boolean>;
+  /** Whether `unit` still runs: a replacement that is only slow is no code failure (§app.chat-processes/code-pickup). */
+  alive(unit: string): Promise<boolean>;
+  /** A process's processor time in seconds, or null when it can't be read (a start that is only slow used CPU). */
+  cpuSeconds(pid: number | null): number | null;
 }
 
 export interface RolloutDeps<L = unknown> {
@@ -45,16 +51,25 @@ export interface RolloutDeps<L = unknown> {
   /** Runs once the queue is empty after a reload that moved a chat: unused code generations are collected. */
   collect?: () => Promise<unknown>;
   readyTimeoutMs?: number;
+  /** Tests only: how often, and over how long, a replacement's processor time is sampled (2 s, over 3 s). */
+  cpuSampleMs?: number;
+  cpuWindowMs?: number;
   log?: (line: string) => void;
 }
 
 export type ReloadOutcome = "reloaded" | "refused" | "failed" | "halted" | "gone";
+
+/** Slow replacements in a row before the automatic rollout halts: a start that spins CPU without answering is a
+    boot loop past this, not a machine under load. */
+export const SLOW_STARTS_MAX = 2;
 
 export class Rollout<L = unknown> {
   private chain: Promise<unknown> = Promise.resolve();
   private queued = new Map<string, Promise<ReloadOutcome>>();
   /** Chats whose queued reload a Reload now asked for (or joined): run as one, whatever the first ask was. */
   private readonly manual = new Set<string>();
+  /** Slow replacements in a row: past the cap a hang that spins CPU halts the automatic rollout (never an endless run). */
+  private slowStarts = 0;
   /** A chat moved onto new code since the last collection. */
   private moved = false;
   /** Why automatic reloads stopped for this server's life, once one failed. */
@@ -108,14 +123,46 @@ export class Rollout<L = unknown> {
     }
     this.deps.setCode(chatId, "reloading");
     this.log(`${chatId}: reloading${this.deps.codeId ? ` onto ${this.deps.codeId()}` : ""}`);
+    // One deadline for the replacement's pid wait and its boot (§app.chat-processes/supervision): not 60 s each.
+    const budget = this.deps.readyTimeoutMs ?? START_BUDGET_MS;
+    const until = Date.now() + budget;
     let rep: ChatRecord;
     try {
-      rep = await sup.startReplacement(chatId);
+      rep = await sup.startReplacement(chatId, until);
     } catch (err) {
       return this.fail(chatId, null, (err as Error).message);
     }
-    const ready = await this.deps.waitReady(rep, this.deps.readyTimeoutMs ?? 30_000).catch((err) => ({ ok: false as const, error: (err as Error).message }));
-    if (!ready.ok) return this.fail(chatId, rep, ready.error);
+    const death = this.watchDead(rep.unit, rep.pid);
+    let ready: { ok: true; link?: L } | { ok: false; error: string };
+    try {
+      ready = await Promise.race([
+        this.deps.waitReady(rep, Math.max(1, until - Date.now())).catch((err) => ({ ok: false as const, error: (err as Error).message })),
+        death.dead.then((why) => ({ ok: false as const, error: why })),
+      ]);
+    } finally {
+      death.stop();
+    }
+    if (!ready.ok) {
+      // Its process is still there AND used CPU: only slow (a start under load), no code failure. Its unit is
+      // stopped, the old process keeps running, and the next reload tries again rather than reading "reload failed".
+      // Alive but using none (waiting on a lock or a socket) keeps the old failed reload.
+      if ((await sup.alive(rep.unit).catch(() => true)) && death.cpuUsed() === true) {
+        await sup.stopUnit(rep.unit).catch(() => {});
+        this.deps.setCode(chatId, "older");
+        this.log(`${chatId}: still starting on new code after ${this.deps.readyTimeoutMs ?? START_BUDGET_MS} ms (${ready.error}); it stays on the code it runs`);
+        // A slow replacement may spin CPU without ever answering (a boot loop): two in a row halt the automatic
+        // rollout, as a failed boot does, so it never runs chat after chat at 60 s and weight 1000 each.
+        this.slowStarts++;
+        if (this.slowStarts < SLOW_STARTS_MAX) return "refused";
+        const reason = `the new code's starts ran out of time while using CPU (${ready.error})`;
+        const newCode = this.deps.codeId?.();
+        this.halted ??= `${chatId}: ${newCode ? `(${newCode}) ` : ""}${reason}`;
+        this.deps.setCode(chatId, "failed", reason);
+        this.log(`${chatId}: ${reason}; automatic reloads stop until the server restarts`);
+        return "failed";
+      }
+      return this.fail(chatId, rep, ready.error);
+    }
     sup.expectExit(chatId, "reload");
     const drained = await this.deps.drain(chatId).catch(() => ({ ok: false }));
     if (!drained.ok) {
@@ -147,11 +194,58 @@ export class Rollout<L = unknown> {
       // The chat starts again on the code it ran before (the router shows why): "failed" here is the rollout's halt record only.
       return this.fail(chatId, null, reason, false);
     }
+    this.slowStarts = 0;
     this.log(`${chatId}: reloaded into ${rep.unit}`);
     return "reloaded";
   }
 
+  /** Race a replacement's boot against its process ending (a dead one fails the reload at once), and sample whether
+      it used CPU while it waited (SlowStartError's condition, as for a chat's start). The first look is immediate;
+      past 3 s it looks once a second. `cpuUsed()`: true when its CPU grew over at least 3 s of the wait, null when
+      the window is too short to tell. `stop()` ends the watch. */
+  private watchDead(unit: string, pid: number | null): { dead: Promise<string>; cpuUsed(): boolean | null; stop(): void } {
+    let stopped = false;
+    let timer: NodeJS.Timeout | null = null;
+    let resolve!: (why: string) => void;
+    const dead = new Promise<string>((r) => (resolve = r));
+    const samples: { at: number; secs: number }[] = [];
+    const sampleMs = this.deps.cpuSampleMs ?? 2_000;
+    const windowMs = this.deps.cpuWindowMs ?? 3_000;
+    const t0 = Date.now();
+    let cpuTimer: NodeJS.Timeout | null = null;
+    // Processor time on its own cadence (a `ps` is a program): the alive look stays at 250 ms then 1 s.
+    const sample = () => {
+      if (stopped) return;
+      const secs = this.deps.supervisor.cpuSeconds(pid);
+      if (stopped) return;
+      if (secs !== null) samples.push({ at: Date.now(), secs });
+      cpuTimer = setTimeout(sample, sampleMs);
+      cpuTimer.unref?.();
+    };
+    sample();
+    const look = async () => {
+      if (stopped) return;
+      if (!(await this.deps.supervisor.alive(unit).catch(() => true))) {
+        if (!stopped) resolve("its process ended before it answered");
+        return;
+      }
+      timer = setTimeout(() => void look(), Date.now() - t0 < 3_000 ? 250 : 1_000);
+      timer.unref?.();
+    };
+    void look();
+    return {
+      dead,
+      cpuUsed: () => cpuStillUsed(samples, windowMs),
+      stop: () => {
+        stopped = true;
+        if (timer) clearTimeout(timer);
+        if (cpuTimer) clearTimeout(cpuTimer);
+      },
+    };
+  }
+
   private async fail(chatId: string, rep: ChatRecord | null, error: string, shown = true): Promise<ReloadOutcome> {
+    this.slowStarts = 0;
     let reason = error;
     if (rep) {
       const tail = await this.deps.logTail?.(rep.unit).catch(() => []);

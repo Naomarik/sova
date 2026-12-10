@@ -293,6 +293,28 @@
     "authority": "migrated",
     "evidence": "unreviewed"
   },
+  "§app.subagents-pane/session-rows": {
+    "kind": "behavior",
+    "requires": [
+      "§app.subagents-pane/tabs",
+      "§chat/timeline",
+      "§app.harness/wire"
+    ],
+    "authority": "accepted",
+    "code": [
+      "src/components/SessionPane.tsx",
+      "src/lib/light-rows.ts",
+      "src/lib/light-rows.test.ts",
+      "src/lib/api.ts",
+      "server/transcript-rows.ts",
+      "server/app.ts",
+      "shared/protocol.ts",
+      "shared/wire-areas.json",
+      "server/testing/wire-shape.ts",
+      "server/transcript-rows-incremental.test.ts",
+      "server/transcript-rows.test.ts"
+    ]
+  },
   "§app.subagents-pane/shell-a-third-column": {
     "kind": "behavior",
     "authority": "accepted",

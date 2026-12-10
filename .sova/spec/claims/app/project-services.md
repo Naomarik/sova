@@ -282,7 +282,9 @@ the check `supervisor`: the adapter's id, what it reads, and why it was chosen (
 probe's answer).
 
 - **systemd**: each `cmd` service is a transient user unit
-  `sova-svc-<state hash>-<instance id>-<service>` in `sova-services.slice`, started with
+  `sova-svc-<state hash>-<instance id>-<service>` in the agents' services slice
+  `sova-agents-services.slice` (§app.load-priority/cpu-share; one an earlier server started runs on
+  in the old `sova-services.slice` until it is started again), started with
   `systemd-run --user` by argv, outside the Sova server's own cgroup, so it survives a restart of the
   server, and started again 2 s after it fails (`Restart=on-failure`), within the restart limit
   below. Its logs are the unit's

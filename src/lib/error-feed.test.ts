@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { errorHandsBack, WAIT_START, waitOnHello, waitOnOpen, waitOnStatus } from "./chat-wait";
-import { EMPTY_FEED, feedOnFailure, feedOnHello, feedOnNote, feedOnOpen, feedOnRefused, feedOnTurnStart, feedRows, type ErrorFeed, type FeedSay } from "./error-feed";
+import { EMPTY_FEED, feedOnFailure, feedOnHello, feedOnNote, feedOnOpen, feedOnRefused, feedOnTurnStart, feedRows, startErrorBody, type ErrorFeed, type FeedSay } from "./error-feed";
 import { UnackedSends } from "./unacked-sends";
 
 /** What ChatView does on each step: the feed, the composer's draft (texts handed back), what it says. */
@@ -262,4 +262,12 @@ test("a refusal after the hello (a turn the chat refused) is still a toast and a
   p.refused(id, "Another session holds this profile.");
   assert.deepEqual(p.said, [{ say: "refused", message: "Another session holds this profile." }]);
   assert.deepEqual(p.draft, ["M"]);
+});
+
+test("a failed start names the cause and says how to try again, with or without messages handed back", () => {
+  const slow = "Its process was still starting after 60 s: the merge queue is checking a branch, and its checks go first";
+  assert.equal(startErrorBody(slow, 0), `${slow}. Send a message to retry.`);
+  assert.equal(startErrorBody(slow, 1), `${slow}. Your message is back in the composer. Send again to retry.`);
+  assert.equal(startErrorBody(slow, 2), `${slow}. Your messages are back in the composer. Send again to retry.`);
+  assert.equal(startErrorBody(`${slow}.`, 0), `${slow}. Send a message to retry.`, "one full stop, never two");
 });

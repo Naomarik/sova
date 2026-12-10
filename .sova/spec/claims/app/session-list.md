@@ -72,8 +72,9 @@
         <!-- A session row (§app.session-list/content-rules). A slim activity column on the left of
              every row, centred in the row's height: the replying dot, the number of subagents
              working, or the dot over the number; empty when nothing runs. On the right, centred
-             in the row's height, the sigil alone in a slot as wide as the activity column (its
-             empty box when it has nothing to draw), so
+             in the row's height, the sigil alone in a slot as wide as the activity column plus 5px
+             at the row's edge, so it sits 8px in from that edge (its empty box when it has nothing
+             to draw), so
              every title ends at one edge; the facts line, its words led by the time, is drawn on
              every row: line 3 under a summary, draft or reason line, else line 2 itself:
 
@@ -421,8 +422,9 @@ label a person reads says "sessions pane".
 - **The row's frame.** Every session row keeps a slim **activity column** on its left, the same
   width on every row (24px, `--space-5`) whether or not it shows anything, so every title starts at
   one edge. It has at most three lines, and to their right, at the row's right edge, a **sigil
-  slot** mirrors the activity column: the same width (24px, `--space-5`), with the 18px sigil
-  centred in it and in the row's height, so both sides of the row match. A row with nothing for
+  slot** matches the activity column plus a 5px nudge at the edge (29px): the 18px sigil, centred
+  in the row's height, sits 3px from the text, as the activity column's centre would put it, and
+  8px in from the row's right edge, so it doesn't crowd the edge. A row with nothing for
   the sigil to draw keeps its empty box, so every title ends at one edge too and the sigils make one column down the
   whole list. There is no time column: the time leads the facts line. Lines 2 and 3 run under the
   title's column, never under the sigil or the activity column.
@@ -726,11 +728,11 @@ label a person reads says "sessions pane".
   row anatomy and geometry apply without an assessment-line exception.
 - **Sizes at the narrowest pane.** The row's padding is `--space-2` (8px) top and bottom; the
   activity column (`--space-5`, 24px) is its left inset, so its text starts 24px in, and the sigil
-  slot (`--space-5`, 24px, the 18px sigil centred in it, 3px from the pane's edge and 3px from the
-  text) is its right inset, so its text ends 24px from the right edge. Every row's title column is
+  slot (`--space-5` plus a 5px nudge, 29px: the 18px sigil 8px from the pane's edge and 3px from
+  the text) is its right inset, so its text ends 29px from the right edge. Every row's title column is
   the same width, whatever its time: no row widens anything for a long one. So at the narrowest
-  pane (300px) the title column runs 251px in Recent, and 326px on a 375px phone (measured at
-  89085b05d). Lines 2 and 3 run under the same title column. Nothing
+  pane (300px) the title column runs about 246px in Recent, and about 321px on a 375px phone (251px
+  and 326px measured at 89085b05d, less the nudge's 5px). Lines 2 and 3 run under the same title column. Nothing
   wraps (`white-space: nowrap`, text truncating with an ellipsis), nothing clips, and the document
   never gains a horizontal scroll (checked at 300 and 320px panes and on 375 and 390px phones).
 - **Row height.** Every row is two or three lines and its height follows from them alone: the lead
@@ -2841,10 +2843,11 @@ or line 2 with no summary) `--color-ink-muted`, `--fs-micro`. The title's line a
 lines are `--lh-body` and `--lh-micro` rounded to a whole pixel (21px and 14px at the default
 size). Micro here is a
 recorded exception (§design/deviations): the line is a row of short facts, never a sentence.
-`.list-meta` elsewhere stays caption. Row padding `--space-2` top and bottom and one side width,
-`--session-side` (`--space-5`, 24px), left and right: the activity column's room on the left and
-the sigil slot's on the right, each flush with the row's edge, so both sides stay equal if the
-width changes; the text column at least 40px tall; `min-height: --row-height`.
+`.list-meta` elsewhere stays caption. Row padding `--space-2` top and bottom; on the left one side
+width, `--session-side` (`--space-5`, 24px), the activity column's room, and on the right that
+width plus `--session-sigil-nudge` (5px), 29px, the sigil slot's room, each flush with the row's
+edge; both follow `--session-side` if it changes, the nudge staying at the right edge; the text
+column at least 40px tall; `min-height: --row-height`.
 
 **The activity column** (`.session-activity`). Inside the row's box, from its top to its bottom
 on its left edge, `--space-5` wide, its contents stacked and centred both ways with a 3px gap: the
@@ -2860,9 +2863,9 @@ inline-flex, `flex: none`) pulses the same Busy dot it always has.
 **The time** (`.session-time`), the facts line's first words: `--font-mono` at the line's own
 `--fs-micro` (11px at the default size) and line, `--color-ink-muted`, `nowrap`,
 `flex: none`, never in another colour (a replying row's time is a time like any other). No time
-column: the sigil sits in the row's right `--session-side` slot, inside the link's box, the 18px
-sigil centred in it both ways ((24 − 18) / 2 = 3px each side), so the sigils line up down the
-list.
+column: the sigil sits in the row's right slot, inside the link's box, centred in the row's height,
+3px from the text ((24 − 18) / 2) and 8px from the row's right edge (the same 3px plus
+`--session-sigil-nudge`, 5px), so the sigils line up down the list.
 
 **The sigil** (`.row-glyph.session-sigil`, `src/waiting-glyph.css`). The Agents board's row glyph,
 drawn at 18 × 18 in the sidebar (`--sigil`, `SIGIL_PX`; the board's and a Sessions tab's stay
@@ -3144,6 +3147,20 @@ at a time: a build that needs a file another is still reading waits for that rea
 a slow start never piles builds on itself: five reads of the list while one build runs cause at
 most two builds in all.
 
+**Reads waiting together are one read.** A window's read of `GET /api/sessions` takes its turn in
+the session feed's line, beside the feed's comparisons. Every read already waiting when a turn
+starts is answered by one read of its kind in that turn, made for the newest of them, so it starts
+after each of them asked. A first read and a repeat read (`again=1`) are two kinds and never share
+an answer, so a repeat read is never answered by a rebuild of every row. Reads of one kind waiting
+behind a slow turn (two windows' first reads, a read and its hung read's resend,
+§app.session-list/list-reads, the repeat reads of returns to the page, other tabs and a second
+device) cost one build, not one each. A read that arrives while that one runs waits for the next
+turn: it is never answered by a read that began before it. A read whose window has already given
+up on it (a hung read aborted for its resend, a window closed) is dropped, before it waits or when
+its turn comes: nothing is built for it, and it is answered with no list (`204`). So the server
+never works through reads nobody waits for, and after a slow moment the list comes back with one
+read of each kind.
+
 ## §app.session-list/saved-listing — After a start, the list shows from a saved copy
 
 The server keeps a copy of what it read from each session file, so that a restart or a reboot
@@ -3190,8 +3207,9 @@ link still gets its list:
   place no longer needs, or more) or hangs is aborted, never left running beside the next.
 - **One read per return.** Coming back to the page fires several events at once (the window
   focused, the tab shown, a page restored from Back, the network back) and often reopens the
-  session feed's socket. A read sent within the last 5 seconds, running or landed, answers all of
-  them: one return is one read. A reopened socket whose version the read can't continue still reads
+  session feed's socket. A read sent within the last 5 seconds, running or landed, or one asked for
+  and still waiting to be sent (§app.session-list/click-room), answers all of them: one return is
+  one read. A reopened socket whose version the read can't continue still reads
   again (§app.decisions/list-rows "Safety net").
 - **The first read is the open scope.** The window's reads ask for `scope=open`: every row but a
   worker's own session and an archived chat that isn't live, unless an organization or a project owns
@@ -3224,6 +3242,32 @@ link still gets its list:
   meanwhile is answered by that retry. A read that lands starts that over at 20 seconds; the reader
   coming back to the page, or the feed reopening, sends the read at once and starts it over too.
   These retries are reads like any other: one at a time, never two running.
+
+## §app.session-list/click-room — Two requests stay free for your clicks
+
+A browser sends at most six requests to Sova at a time; any more wait inside the browser until one
+ends. A window keeps two of them free for what you do: its background reads use at most four at once
+(five only in the stuck case below, so one stays free even then). Those are the reads nobody clicked
+for, every refresh a timer starts: the session list's reads after its first (its repeat reads and
+quiet retries, §app.session-list/list-reads), the session pane's refresh, the Context tab's re-reads
+of the chat it shows and the Repository section's own refresh, and every timed poll, each screen's
+(the resource monitor, a project's pages, the Merge Queue tab, the overview's and the Agents board's
+cards) and the app's own (shares, the mesh, background jobs, the team inbox, updates and the like).
+More wait in the window, in the order asked. A poll keeps its one place in line: a tick while its
+read waits changes what that place will read, never adds another, and a tick while it runs never
+stops it. One abandoned while it waits (its screen left, its read replaced) is never sent, and the
+screen keeps what it showed; one that fails frees its place, and a place always comes back. The
+session list's reads after its first (a return's, a hung read's resend, a quiet retry) go to the
+front of the line, in the order asked, and take the next place that frees, ahead of every other
+background read. One that has waited 5 seconds with all four places still taken goes out anyway, as
+a fifth request, since the list is the page. A window sends one list read at a time, so it never has
+more than five open: the sixth stays free for your clicks. A list read's 20 seconds without an
+answer (§app.session-list/list-reads) count from when it is sent, never while it waits. What you
+start goes at once, past any that wait: New Chat, Send, an upload, opening a chat and its first
+reads (a new chat's setup card included), the window's first list read, a click's own reads (a
+Refresh button, the Repository section's included, a card's action, the Context tab's first read of
+a chat you pick), and every request that changes something. So when Sova is slow a side panel
+refreshes later, and your click still reaches Sova; when Sova is fast nothing differs.
 
 ## §app.session-list/first-listing — A cold listing reads a few files at a time
 

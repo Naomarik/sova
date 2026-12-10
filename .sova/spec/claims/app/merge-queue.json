@@ -2198,8 +2198,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-04T16:44Z",
-      "source": "pi-session:7e70fd23-ffdc-4a93-8f81-e3340dca0581#8d4deb47"
+      "at": "2026-12-10T01:36Z",
+      "source": "pi-session:4ac4c523-747b-4d0f-9354-1ce67745ceea#82a06783"
     },
     "code": [
       "server/merge-queue/run.ts",
@@ -2322,9 +2322,9 @@
       "§chat.merge-queue/decision"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-12-08T23:20Z",
-      "source": "pi-session:bbad43dd-05cf-4fcb-8c91-718c5bba6526#3ac8652b"
+      "by": "user",
+      "at": "2026-12-10T01:36Z",
+      "source": "pi-session:4ac4c523-747b-4d0f-9354-1ce67745ceea#82a06783"
     },
     "code": [
       "server/merge-queue/view.ts",
@@ -2390,7 +2390,10 @@
       "src/lib/ready-mark.test.ts",
       "server/merge-queue/view-repeat.ts",
       "server/merge-queue/view-repeat.test.ts",
-      "src/components/MergeQueueWeek.tsx"
+      "src/components/MergeQueueWeek.tsx",
+      "server/merge-queue/queue-hold.test.ts",
+      "src/lib/cpu-hold.ts",
+      "src/lib/cpu-hold.test.ts"
     ]
   },
   "§app/merge-queue": {

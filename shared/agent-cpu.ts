@@ -19,7 +19,34 @@ export interface AgentCpuState {
   /** The ceiling in force now, in cores (null: none): systemd's on the agents' slice when it was asked, or the macOS
       throttler's. */
   inForce: number | null;
+  /** The hold in force while a merge queue step runs under the ceiling, or null. Additive: absent from a server that
+      predates it, and null when no step runs. */
+  hold?: AgentCpuHold | null;
 }
+
+/**
+ * The hold a merge queue step places while it runs under the ceiling (§app.load-priority/checks): the checks keep their
+ * priority, and the agents — chats, their background jobs, project services — together may use at most `cores`.
+ * One fact: the settings section, the Merge Queue's checking row and the Resource monitor read it, and a chat start may
+ * say why it is slow.
+ */
+export interface AgentCpuHold {
+  /** The step holding it: the merge queue's run id, or a label such as "build". */
+  step: string;
+  /** The ceiling in cores the share comes from. */
+  max: number;
+  /** The cores the agents together may use while it runs: three quarters of the ceiling, exactly as the hold places it —
+      21 at a 28-core ceiling, 7.5 at 10, 0.75 at 1 — never rounded (rounding 0.75 to 1 would print more than the cap). */
+  cores: number;
+}
+
+/** A number of cores in words, as the screens and a failed start print it: "21 cores", "7.5 cores", "1 core". The value
+    is printed as the hold placed it, truncated to two decimals only to shed floating-point noise (every real share,
+    three quarters of a whole ceiling, needs at most two). */
+export const coresWord = (n: number): string => {
+  const v = Math.round(n * 100) / 100;
+  return `${v} ${v === 1 ? "core" : "cores"}`;
+};
 
 /** PUT `/api/settings/agent-cpu`'s body: a whole number of cores, or null to remove the ceiling. */
 export interface AgentCpuSet {

@@ -162,6 +162,12 @@ button, focus returning to the opener. Under 768px the same markup is a sheet wi
   context line the RAM still available — swap (a ghost meter saying so when the machine has none;
   absent on macOS, which reports no per-process swap), CPU pressure, and the server's event-loop
   p99. Where no process can be listed, the memory meter is the server's own ("Server memory").
+  While a merge queue step holds the agents back (§app.load-priority/checks), a muted line under
+  the meters says so, the same line the Merge Queue's checking row shows (§app.merge-queue/view):
+  "Agents may use at most K cores while this runs.", K being the cores the hold leaves the agents,
+  three quarters of the agents' CPU limit, exactly ("21 cores" for 28, "0.75 cores" for 1). It
+  comes and goes with the readings: the first one after the hold is lifted has none. With the limit
+  off, or where it can't apply, no line shows.
 - **Sova memory, split.** Under the meters, one row of four figures that add up to Sova memory:
   **Backend** ("server and helper"), **Sova runtime** ("3 chats"), **Claude Code** ("2 CLIs") and
   **Tools and work**.

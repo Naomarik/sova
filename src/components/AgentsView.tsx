@@ -1,6 +1,7 @@
 import { createEffect, createMemo, createSignal, For, on, onCleanup, Show, untrack } from "solid-js";
 import type { SessionSummary, WorktreeStatus } from "../../shared/protocol";
 import { type AgentsAnswer, fetchWorktrees, getUsageSessions, getUsageToday } from "../lib/api";
+import { pollReads } from "../lib/request-gate";
 import { wantAgentsTokens } from "../lib/agents-feed";
 import {
   BOARD_FILTERS,
@@ -207,8 +208,12 @@ export function AgentsView(props: {
   createEffect(
     on(treesKey, (key) => {
       void readTrees(key);
-      const t = setInterval(() => void readTrees(key), WORKTREES_POLL_MS);
-      onCleanup(() => clearInterval(t));
+      const reads = pollReads();
+      const t = setInterval(() => void reads.run(() => readTrees(key)), WORKTREES_POLL_MS);
+      onCleanup(() => {
+        reads.stop();
+        clearInterval(t);
+      });
     }),
   );
 
@@ -230,8 +235,12 @@ export function AgentsView(props: {
   createEffect(
     on(spendKey, (key) => {
       void readSpends(key);
-      const t = setInterval(() => void readSpends(key), USAGE_POLL_MS);
-      onCleanup(() => clearInterval(t));
+      const reads = pollReads();
+      const t = setInterval(() => void reads.run(() => readSpends(key)), USAGE_POLL_MS);
+      onCleanup(() => {
+        reads.stop();
+        clearInterval(t);
+      });
     }),
   );
 

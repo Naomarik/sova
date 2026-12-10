@@ -8,7 +8,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync,
 import { join, resolve } from "node:path";
 import { after, test } from "node:test";
 import { resolveBun } from "../server/runtime-choice";
-import { inAgentsSlice } from "./test-env.mjs";
+import { inAgentsSlice, inSlice } from "./test-env.mjs";
 import { scratchRoot } from "../server/test-scratch";
 
 const ROOT = resolve(import.meta.dirname, "..");
@@ -81,7 +81,10 @@ test("a run's chat processes go into a slice of its own, never the live sova-cha
   if (!("path" in bun)) return t.skip(`no Bun to run the runner on (${bun.missing})`);
   const systemd = spawnSync("systemctl", ["--user", "show-environment"], { stdio: "ignore" }).status === 0;
   // The runner inherits this file's cgroup. No /proc (macOS): never inside sova.slice.
-  const inside = inAgentsSlice(existsSync("/proc/self/cgroup") ? readFileSync("/proc/self/cgroup", "utf8") : null);
+  const ownCgroup = existsSync("/proc/self/cgroup") ? readFileSync("/proc/self/cgroup", "utf8") : null;
+  const inside = inAgentsSlice(ownCgroup);
+  // A merge queue check runs inside sova-checks.slice: a run it starts nests there, not in the agents' parent.
+  const parent = inSlice(ownCgroup, "sova-checks.slice") ? "sova-checks" : "sova-agents";
   for (const limitOn of [true, false]) {
     const out = join(base, `slice-${limitOn}.json`);
     const unit = `sova_test_probe_${process.pid}_${Date.now()}.service`;
@@ -118,12 +121,13 @@ test("slice", () => {
       assert.equal(r.status, 0, `${r.stdout}\n${r.stderr}`);
       const seen = JSON.parse(readFileSync(out, "utf8")) as { slice: string; live: string; cgroup: string | null };
       assert.notEqual(seen.slice, seen.live, "never the live slice");
-      // Inside sova.slice (a job's, a check's) with the limit on, its slice nests there, so the chats its tests start
-      // stay under the limit; with the limit off, or elsewhere, it stays at the top level, as before the limit.
+      // Inside sova.slice (a job's, a check's) with the limit on, its slice nests in the agents' parent
+      // (sova-agents.slice), so the chats its tests start stay under the limit with it, inside the one allowance a
+      // merge queue step leaves the agents; with the limit off, or elsewhere, it stays at the top level, as before.
       const nested = limitOn && inside;
-      assert.match(seen.slice, nested ? /^sova-test_\d+_[0-9a-f]+\.slice$/ : /^sova_test_\d+_[0-9a-f]+\.slice$/, `limit ${limitOn ? "on" : "off"}`);
+      assert.match(seen.slice, nested ? new RegExp(`^${parent}-test_\\d+_[0-9a-f]+\\.slice$`) : /^sova_test_\d+_[0-9a-f]+\.slice$/, `limit ${limitOn ? "on" : "off"}`);
       if (!systemd) continue;
-      assert.ok(seen.cgroup?.endsWith(`/${nested ? `sova.slice/${seen.slice}` : seen.slice}/${unit}`), `the chat unit's ControlGroup: ${seen.cgroup}`);
+      assert.ok(seen.cgroup?.endsWith(`/${nested ? `sova.slice/${parent}.slice/${seen.slice}` : seen.slice}/${unit}`), `the chat unit's ControlGroup: ${seen.cgroup}`);
       if (!nested) assert.ok(!seen.cgroup?.includes("/sova.slice/"), seen.cgroup ?? "");
       const state = spawnSync("systemctl", ["--user", "is-active", unit], { encoding: "utf8" }).stdout.trim();
       assert.notEqual(state, "active", "the run's slice was stopped with the unit in it");

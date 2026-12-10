@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
 	ALIGN_OPS,
+	alignStateNote,
 	applyAlignCall,
 	changeLine,
 	foldAlignments,
@@ -111,6 +112,53 @@ test("the fallback is named and disclosed when the primary can't run", () => {
 	const { last } = run([CREATE, START_PLAN], env({ use: OPUS, via: "fallback", retry: null, reason: "gpt-6.1-sol is not offered by pi" }));
 	assert.match(last.text, /configured FALLBACK — the primary is unavailable \(gpt-6\.1-sol is not offered by pi\); say so once/);
 	assert.equal(last.details.doc?.review?.plan?.model, "claude-code · claude-opus-5-5 · high");
+});
+
+test("a reviewer the user's settings turned off: the card keeps its name, the agent never reads it", () => {
+	const OFF = "openai-codex/gpt-6.1-sol";
+	const userReason = `${OFF} is disabled everywhere by user settings. Choose another model; agent_models lists the allowed ones.`;
+	// Primary turned off, on the fallback.
+	const { last } = run([CREATE, START_PLAN], env({ use: OPUS, via: "fallback", retry: null, reason: userReason, agentReason: "the primary is turned off in the user's model settings" }));
+	assert.match(last.text, /configured FALLBACK — the primary is turned off in the user's model settings; say so once/);
+	assert.ok(!last.text.includes(OFF), "the start text never names the turned-off primary");
+	// Both out: the card's status names it, the agent's text doesn't.
+	const { docs } = run([CREATE]);
+	const none = applyAlignCall(docs, START_PLAN, env({ use: null, via: "none", retry: null, reason: `${userReason}; no fallback is set`, agentReason: "the primary is turned off in the user's model settings; no fallback is set" }));
+	assert.ok(none.details.doc!.review!.plan!.reason.includes(OFF), "the card names it");
+	assert.match(none.text, /INCOMPLETE: no reviewer can run \(the primary is turned off in the user's model settings; no fallback is set\)/);
+	const told = none.text.split("\n").find((line) => line.startsWith("The plan review is INCOMPLETE"))!;
+	assert.ok(!told.includes(OFF), `the agent's instruction never names it: ${told}`);
+	// The saved record keeps both readings: the card's names the model, the agent's never does.
+	const entry = none.details.doc!.review!.plan!;
+	assert.equal(entry.agentReason, "no reviewer can run: the primary is turned off in the user's model settings; no fallback is set");
+	assert.ok(normalizeAlignDocument(structuredClone(none.details.doc!))?.review?.plan?.agentReason === entry.agentReason, "it survives a fold");
+	// Every surface the agent reads (the op's whole result with its echo, the hidden note, get) leaves the name out;
+	// the user's (the TUI lines, /align export's markdown) keep it.
+	const doc = none.details.doc!;
+	const got = applyAlignCall([doc], { doc: doc.id, ops: [{ op: "get" }] }, env());
+	const agentSurfaces = { result: none.text, note: alignStateNote([doc]) ?? "", get: got.text, lines: reviewLines(doc, true).join("\n"), markdown: toMarkdown(doc, true) };
+	for (const [where, text] of Object.entries(agentSurfaces)) {
+		assert.ok(!text.includes(OFF), `${where} names the turned-off model: ${text}`);
+		assert.match(text, /review incomplete: no reviewer can run: the primary is turned off in the user's model settings/, where);
+	}
+	for (const text of [reviewLines(doc).join("\n"), toMarkdown(doc), reviewVerdictLine("plan", entry)]) assert.ok(text.includes(OFF), `the user's reading names it: ${text}`);
+});
+
+test("a review record saved before agentReason: the agent reads a reviewer-less entry without its detail, the user still reads it whole", () => {
+	const OFF = "openai-codex/gpt-6.1-sol";
+	const { docs } = run([CREATE]);
+	const old = structuredClone(docs[0]!) as AlignDocument;
+	old.review = { plan: { state: "incomplete", reason: `no reviewer can run: ${OFF} is disabled everywhere by user settings.`, at: NOW } };
+	const doc = normalizeAlignDocument(structuredClone(old))!;
+	assert.equal(doc.review?.plan?.agentReason, undefined);
+	for (const text of [alignStateNote([doc]) ?? "", reviewLines(doc, true).join("\n"), toMarkdown(doc, true), applyAlignCall([doc], { doc: doc.id, ops: [{ op: "get" }] }, env()).text]) {
+		assert.ok(!text.includes(OFF), text);
+		assert.match(text, /Plan review incomplete: no reviewer can run(?!:)/);
+	}
+	assert.ok(reviewLines(doc).join("\n").includes(OFF), "the card's reading is unchanged");
+	// A reason the agent itself gave stays as it was.
+	const own = normalizeAlignDocument({ ...structuredClone(old), review: { plan: { state: "incomplete", reason: "spawn failed: timeout", at: NOW } } })!;
+	assert.match(reviewLines(own, true).join("\n"), /Plan review incomplete: spawn failed: timeout/);
 });
 
 test("implementing is refused while the plan review runs; the phases follow the lifecycle", () => {
@@ -244,6 +292,8 @@ test("normalization is strict about the record", () => {
 	assert.equal(bad((d) => (d.review.diff.state = "maybe")), undefined);
 	assert.equal(bad((d) => (d.review.extra = {})), undefined);
 	assert.equal(bad((d) => (d.review.diff.reason = "")), undefined);
+	assert.equal(bad((d) => (d.review.diff.agentReason = "")), undefined, "an agent reason, when there, is a non-empty string");
+	assert.equal(bad((d) => (d.review.diff.agentReason = "the primary is turned off"))?.review?.diff?.agentReason, "the primary is turned off");
 	assert.equal(bad((d) => (d.review.diff.blockers[0].id = "x1")), undefined);
 	assert.equal(bad((d) => d.review.diff.blockers.push({ ...d.review.diff.blockers[0] })), undefined, "duplicate blocker id");
 	assert.equal(bad((d) => (d.review.diff.blockers[0].closed = { by: "vibes", evidence: "e", at: NOW })), undefined);

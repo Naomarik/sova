@@ -190,6 +190,29 @@ export function buildIdleFixture(opts) {
     merged.push({ root, path: realpathSync(path), branch, base: base[root], sha: git(root, ["rev-parse", "HEAD"]).trim() });
   }
 
+  // A repository of its own for the removed worktrees, never registered as a project: their chats' trees are served by no
+  // merge queue, so the idle windows stay free of the queue's passes (the guard watches those too).
+  const goneRepo = join(work, "gone", "repo");
+  mkdirSync(goneRepo, { recursive: true });
+  git(goneRepo, ["init", "-q", "-b", "master"]);
+  writeFileSync(join(goneRepo, "a.txt"), "one\n");
+  git(goneRepo, ["add", "-A"]);
+  git(goneRepo, ["commit", "-q", "-m", "Initial commit"]);
+  const goneBase = git(goneRepo, ["rev-parse", "HEAD"]).trim();
+  // A parent folder as today's ~/webapps/.worktrees: 300 folders beside a removed worktree, four of them checkouts of
+  // the same repository. The conversations below that tracked a worktree here since removed (their entry stays, the
+  // folder and branch are gone, the removal ledger says what became of them) make the 8 Dec check's cost visible: one
+  // branch-list read and one listing of this folder for every such chat, per listing (merge-readiness.ts goneStamp).
+  const goneParent = join(work, "gone", ".worktrees");
+  mkdirSync(goneParent, { recursive: true });
+  for (let a = 0; a < 4; a++) git(goneRepo, ["worktree", "add", "-q", "--detach", join(goneParent, `repo-a${a}`)]);
+  for (let z = 0; z < 296; z++) mkdirSync(join(goneParent, `zz-${String(z).padStart(3, "0")}`));
+  // 24 removed worktrees, between two bounds. Fewer would weaken the idle check's "readiness listing" bound, which is an
+  // average over every row a listing looks at (rows without a gone tree dilute it), so growing `sessions` without growing
+  // this weakens the guard. More would lengthen the start's own reads, which the check's 40 s settle waits out (each such
+  // chat's first readiness read costs git).
+  const gone = Array.from({ length: 24 }, (_, g) => ({ path: join(goneParent, `repo-gone-${g}`), branch: `feat/idle-gone-${g}`, base: goneBase }));
+
   // Conversations.
   const ids = [];
   /** Plain chats not archived, in chat homes: the ones startHeartbeats keeps "open in a terminal". */
@@ -201,17 +224,23 @@ export function buildIdleFixture(opts) {
   const agentSessions = realpathSync(join(o.agentDir, "sessions"));
   let bytes = 0;
   const legacyCount = Math.floor(o.sessions * o.legacyShare);
+  let goneUsed = 0;
   for (let i = 0; i < o.sessions; i++) {
     const id = uuid(i);
     ids.push(id);
     const done = i >= trees.length && i < trees.length + merged.length ? merged[i - trees.length] : null;
     const tree = i < trees.length ? trees[i] : done;
     const big = i < o.bigSessions;
+    const isLegacy = !tree && !big && i >= o.sessions - legacyCount;
+    // A removed worktree is a folder and a branch gone; the session keeps the entry, as one does once its folder went.
+    const goneTree = !tree && !isLegacy && goneUsed < gone.length ? gone[goneUsed++] : null;
     const start = o.now - Math.floor(rand() * 180 * DAY) - DAY;
     const cwd = tree ? tree.path : join(work, "repos", `project-${i % o.repos}`);
     const worktree = tree
       ? { path: tree.path, branch: tree.branch, base: tree.base, baseBranch: "master", status: done ? "merged" : "active", ...(done ? { merge: { target: "master", sha: done.sha, at: start + 60_000, how: "tool" } } : {}), session: id, how: "created", at: start }
-      : undefined;
+      : goneTree
+        ? { path: goneTree.path, branch: goneTree.branch, base: goneTree.base, baseBranch: "master", status: "active", session: id, how: "created", at: start }
+        : undefined;
     const extra = done
       ? [{ type: "custom_message", customType: "worktree-merge", content: `Merged ${done.branch} into master`, display: true, details: { version: 1, path: done.path, branch: done.branch, target: "master", sha: done.sha, commits: 2, added: 1, removed: 0, fastForward: false, how: "tool" } }]
       : [];
@@ -221,8 +250,7 @@ export function buildIdleFixture(opts) {
     bytes += text.length;
     const name = `${fileTs(start)}_${id}.jsonl`;
     // The coding sessions (the first ones) are never archived, and live in chat homes, as new chats do.
-    const isLegacy = !tree && !big && i >= o.sessions - legacyCount;
-    const archived = !tree && !big && rand() < o.archivedShare;
+    const archived = !tree && !big && rand() < o.archivedShare && !goneTree;
     if (isLegacy) {
       const dir = join(o.agentDir, "sessions", legacyFolder(cwd));
       mkdirSync(dir, { recursive: true });
@@ -242,9 +270,16 @@ export function buildIdleFixture(opts) {
       writeFileSync(join(home, "sessions", name), text);
       homed++;
       if (!tree && !big && tourOwners.filter((t) => t.flat).length < 2) tourOwners.push({ id, file: join(home, "sessions", name), scope: join(home, "sessions"), flat: true });
-      if (!archived && !tree && !big && liveCandidates.length < 20) liveCandidates.push({ id, file: join(home, "sessions", name), cwd });
+      if (!archived && !tree && !goneTree && !big && liveCandidates.length < 20) liveCandidates.push({ id, file: join(home, "sessions", name), cwd });
     }
   }
+
+  // What became of the removed worktrees: the ledger says Sova's cleanup removed them and their branches went, so a gone
+  // folder's answer is known without Git (a removal entry, not an unknown one asked again every minute).
+  writeFileSync(
+    join(state, "removed-worktrees.json"),
+    `${JSON.stringify({ v: 1, entries: gone.slice(0, goneUsed).map((g) => ({ v: 1, path: g.path, branch: g.branch, commonDir: join(goneRepo, ".git"), tip: g.base, merged: "ancestor", branchDeleted: true, at: o.now - 30 * DAY })) })}\n`,
+  );
 
   // The decision features a long-used install has on (attention marks, tags, message labels), as Settings saves them.
   writeFileSync(
@@ -301,7 +336,7 @@ export function buildIdleFixture(opts) {
     { mode: 0o600 },
   );
 
-  return { repos, liveCandidates, worktrees: trees.length, mergedUnpushed: merged.length, sessions: ids.length, homed, legacy, transcriptBytes: bytes, jobs, tourOrphans: 1, tourOwners: tourOwners.length, chatHomes, stateRoot };
+  return { repos, liveCandidates, worktrees: trees.length, goneWorktrees: goneUsed, mergedUnpushed: merged.length, sessions: ids.length, homed, legacy, transcriptBytes: bytes, jobs, tourOrphans: 1, tourOwners: tourOwners.length, chatHomes, stateRoot };
 }
 
 /**

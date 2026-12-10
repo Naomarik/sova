@@ -3,6 +3,7 @@ import { Portal } from "solid-js/web";
 import { fetchMesh, fetchMeshResync, startMeshResync } from "../lib/api";
 import { setMeshState } from "../lib/mesh";
 import { jobRunning, jobText, type MeshResync, RESYNC_POLL_MS, sheetText, tailLines } from "../lib/mesh-resync";
+import { pollReads } from "../lib/request-gate";
 import { announce } from "../lib/ui-state";
 import { Banner, trapFocus } from "./ui";
 
@@ -28,8 +29,11 @@ export function MeshResyncSheet(props: { hostId: string; info: MeshResync; onCha
   let closed = false;
   onCleanup(() => {
     closed = true;
+    reads.stop();
     clearTimeout(timer);
   });
+  /** The job's follow-up reads: background refreshes (one waiting at most); starting it reads at once. */
+  const reads = pollReads();
   const poll = async () => {
     try {
       const next = await fetchMeshResync();
@@ -46,9 +50,9 @@ export function MeshResyncSheet(props: { hostId: string; info: MeshResync; onCha
     } catch {
       // keep what is on screen; try again
     }
-    if (!closed && jobRunning(host()?.job)) timer = setTimeout(poll, RESYNC_POLL_MS);
+    if (!closed && jobRunning(host()?.job)) timer = setTimeout(() => void reads.run(poll), RESYNC_POLL_MS);
   };
-  if (following()) timer = setTimeout(poll, RESYNC_POLL_MS);
+  if (following()) timer = setTimeout(() => void reads.run(poll), RESYNC_POLL_MS);
 
   const start = async () => {
     const commit = props.info.self.commit;

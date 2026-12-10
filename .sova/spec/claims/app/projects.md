@@ -349,7 +349,8 @@ listening ports, both below); it lands nothing and changes nothing.
     measured as the monitor measures a chat's process (§app.resource-monitor/lightness-budget: no
     `smaps`, no PSS, nothing spawned). A unit is looked for where systemd puts it: a copy's or a
     shared service's unit in Sova's services slice, which systemd nests in Sova's own slice
-    (`sova.slice/sova-services.slice/<unit>` under the user manager), and an adopted unit in
+    (`sova.slice/sova-agents.slice/sova-agents-services.slice/<unit>` under the user manager, or
+    `sova.slice/sova-services.slice/<unit>` for one an earlier server started), and an adopted unit in
     `app.slice` or at the manager's top. So a copy that runs, its process alive, never counts 0.
   - **Sova's own server is left out.** The unit Sova's own project adopts as its main checkout's
     copy (`sova-runtime.service`), and whatever unit the server making this read runs in, are never

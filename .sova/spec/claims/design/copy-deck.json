@@ -82,7 +82,8 @@
     "code": [
       "src/components/ConnectionBanner.tsx",
       "src/components/ChatView.tsx",
-      "src/lib/chat-wait.ts"
+      "src/lib/chat-wait.ts",
+      "src/lib/chat-wait.test.ts"
     ]
   },
   "§design.copy-deck/context-tab": {

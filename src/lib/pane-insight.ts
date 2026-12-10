@@ -31,7 +31,7 @@ export function createPaneInsight(path: string, polling: () => boolean) {
       fileMoved = false;
     });
   const reads = latestOnly<SessionInsight>({
-    load: (signal) => fetchSessionInsight(path, signal),
+    load: (signal) => fetchSessionInsight(path, signal, true),
     apply: (next) => {
       // Keyed by id so open topics stay open when a newer outline lands.
       batch(() => {

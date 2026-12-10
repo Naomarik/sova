@@ -8,21 +8,22 @@ import { stillOpen, toolsView } from "./session-tools";
 
 type Answer = { ok: SessionTools } | { error: string };
 
-export function createToolsReads(fetch: (path: string) => Promise<SessionTools>) {
+export function createToolsReads(fetch: (path: string, signal?: AbortSignal) => Promise<SessionTools>) {
   const [answer, setAnswer] = createSignal<Answer | null>(null);
   const [open, setOpen] = createSignal<ReadonlySet<string>>(new Set());
   const [groupOpen, setGroupOpen] = createSignal(false);
   let epoch = 0;
   let asked = 0;
   let drawn = 0;
-  /** Read `path`'s tools; resolves once the answer is drawn or dropped. */
-  const read = (path: string): Promise<void> => {
+  /** Read `path`'s tools; resolves once the answer is drawn or dropped. `signal` stops the request when the
+      card moves on or is left (the read's own AbortError is drawn as no answer). */
+  const read = (path: string, signal?: AbortSignal): Promise<void> => {
     const mine = epoch;
     const n = ++asked;
-    return fetch(path)
+    return fetch(path, signal)
       .then((ok): Answer => ({ ok }), (err: Error): Answer => ({ error: err.message }))
       .then((a) => {
-        if (mine !== epoch || n < drawn) return;
+        if (mine !== epoch || n < drawn || signal?.aborted) return;
         drawn = n;
         setOpen((o) => stillOpen(o, toolsView(a)));
         setAnswer(a);

@@ -37,6 +37,7 @@ import type { ProjectOrgPart, ProjectPartContext } from "./ProjectPage";
 import { Banner, Chip, Icon } from "./ui";
 import "../orgs.css";
 import "../projects.css";
+import { pollEvery } from "../lib/request-gate";
 
 const errText = (err: unknown) => (err instanceof ApiError || err instanceof Error ? err.message : String(err));
 const RUNNING_POLL_MS = 3000;
@@ -66,8 +67,8 @@ export function createProjectOrgPart(orgId: string, ctx: ProjectPartContext): Pr
         if (was) void refetch();
         return;
       }
-      const t = setInterval(() => void refetch(), RUNNING_POLL_MS);
-      onCleanup(() => clearInterval(t));
+      const stop = pollEvery(() => refetch(), RUNNING_POLL_MS);
+      onCleanup(stop);
     }),
   );
 

@@ -38,10 +38,13 @@ export const CHAT_ENV = [
 ];
 
 /** A test run's own chat slice (scripts/run-tests.mjs): `sova_test_<pid>_<hex>.slice`, at the top of the user manager,
- *  or `sova-test_<pid>_<hex>.slice`, which systemd nests in `sova.slice` (a dash is a level), for a run that itself runs
- *  inside `sova.slice` (a job's, a project service's, the merge queue's checks) while the agents' CPU limit is on: its
- *  test chats then stay under the limit with it. */
-export const isTestSlice = (name) => /^sova[-_]test_[A-Za-z0-9_]+\.slice$/.test(name ?? "");
+ *  or, for a run that itself runs inside `sova.slice` (a job's, a project service's, the merge queue's checks) while
+ *  the agents' CPU limit is on, one nested by systemd (a dash is a level): `sova-agents-test_<pid>_<hex>.slice` in the
+ *  agents' parent (server/agent-slices.ts), so its test chats stay under the limit with it inside the one allowance a
+ *  merge queue step leaves the agents — or `sova-checks-test_<pid>_<hex>.slice` in the checks' slice for a run a
+ *  CHECK started: those chats stay with the checks (their weight, never held, swept with the checks' slice), never
+ *  inside the agents' allowance the check has priority over. */
+export const isTestSlice = (name) => /^(?:sova[-_]test|sova-agents-test|sova-checks-test)_[A-Za-z0-9_]+\.slice$/.test(name ?? "");
 
 /** Whether `/proc/self/cgroup`'s text puts this process inside `sova.slice` (its unified `0::` line has that part). */
 export function inAgentsSlice(cgroup) {
@@ -70,9 +73,20 @@ export function agentCpuLimitOn(file, read = (f) => fs.readFileSync(f, "utf8")) 
   }
 }
 
+/** Whether `/proc/self/cgroup`'s text puts this process inside the named slice (`0::` line, any depth). */
+export function inSlice(cgroup, name) {
+  const line = (cgroup ?? "").split("\n").find((l) => l.startsWith("0::"));
+  return !!line && line.slice(3).trim().split("/").includes(name);
+}
+
 /** The name of a test run's own chat slice, for the runner's pid, a random hex tag, its own cgroup's text and whether the
- *  agents' CPU limit is on: nested in sova.slice only when both hold, so with the limit off a run is placed as before it. */
-export const testSliceName = (cgroup, pid, hex, limitOn) => `${limitOn && inAgentsSlice(cgroup) ? "sova-test" : "sova_test"}_${pid}_${hex}.slice`;
+ *  agents' CPU limit is on: nested in the agents' parent, or in the checks' slice for a run a check started, only when
+ *  the limit is on and the run is inside sova.slice; with the limit off a run is placed as before it. */
+export const testSliceName = (cgroup, pid, hex, limitOn) => {
+  const nested = limitOn && inAgentsSlice(cgroup);
+  const prefix = !nested ? "sova_test" : inSlice(cgroup, "sova-checks.slice") ? "sova-checks-test" : "sova-agents-test";
+  return `${prefix}_${pid}_${hex}.slice`;
+};
 
 /** A test runner's own SOVA_CHAT_* variables, which it sets for its children and so keeps: its slice (only one of a
  *  test run's own) and the code generation it pins. */
@@ -115,7 +129,7 @@ export const TEST_SWITCHES = [
   "SOVA_TOUR_BROWSER", "PLAYWRIGHT_BROWSERS_PATH", "SOVA_TEST_SYSTEMD", "ORG_HOST_BENCH", "KILL9_ROUNDS", "SLOW", "LATE",
   "SOVA_LOADOUT_UPDATE", "SOVA_SUMMARY_SNAPSHOT_UPDATE", "SOVA_INVENTORY_OUT", "SOVA_SPEC_LAYOUT_ALLOW_OUT", "SOVA_BOUNDARY_OUT", "SOVA_HEADLESS_FILES_OUT",
   "SOVA_GOLDEN_MODE", "SOVA_GOLDEN_RECORD", "SOVA_GOLDEN_REAL_DIR", "SOVA_GOLDEN_SETS", "SOVA_MODES_GOLDEN", "SOVA_MODES_DUMP",
-  "SOVA_INSERTION_ALL", "SOVA_INSERTION_DEBUG", "SOVA_STATE_ASSERT", "SOVA_SYNC_LOGIN_KINDS", "SOVA_PARITY_BASE",
+  "SOVA_INSERTION_ALL", "SOVA_INSERTION_DEBUG", "SOVA_STATE_ASSERT", "SOVA_SYNC_LOGIN_KINDS", "SOVA_PARITY_BASE", "SOVA_HOLD_PROOF",
   "OWNER_SHOTS", "MQ_UI_SHOTS", "REL_UI_SHOTS", "NY_UI_SHOTS", "CTX_UI_SHOTS", "SPENT_UI_SHOTS", "SPENT_FADE_SHOTS", "SPENT_TAB_SHOTS", "MODE_TEST_SCRATCH", "SOVA_TAR_FIXTURES_WRITE",
   "E2E_RELEASE_NOTES", "PI_CLAUDE_CODE_DEBUG", "WRITE_*_SNAPSHOT",
   // Cloudflare tunnels (server/share/tunnel): the cloudflared to run (a test's fake), the driver, the outside check.

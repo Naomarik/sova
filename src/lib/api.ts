@@ -86,6 +86,7 @@ import type {
   TranscriptItem,
   ToolContentResponse,
   TranscriptRows,
+  LightTranscript,
   UploadResult,
   UsageHistory,
   UsageHistoryStrip,
@@ -164,6 +165,7 @@ import { hostOf, hostUrl, meshReadInit, noteHost, peerBase, routeUrl } from "./m
 import { upgradeLegacyRows } from "./legacy-rows";
 import { COMPOSER_QUERY } from "./wire-stamp";
 import { onAuthorized, onUnauthorized } from "./auth";
+import { backgroundReads, runWithin } from "./request-gate";
 import type { PreviewList, PreviewMint, PreviewMinted, PreviewView } from "../../shared/preview-links";
 import type { NetworksView, RangeCheck, TrustBody, UntrustBody } from "../../shared/networks";
 import type { PlaybookCardEdits, PlaybookRunOpenBody, PlaybookRunView } from "../../shared/playbook-run";
@@ -202,17 +204,28 @@ export function withJsonType(init?: RequestInit): RequestInit | undefined {
   return { ...init, headers };
 }
 
-async function request<T>(url: string, init?: RequestInit): Promise<T> {
-  return (await requestWithHeaders<T>(url, init)).body;
+async function request<T>(url: string, init?: RequestInit, background = false): Promise<T> {
+  return (await requestWithHeaders<T>(url, init, background)).body;
 }
 
-/** `request`, with the answer's headers. */
-async function requestWithHeaders<T>(url: string, init?: RequestInit): Promise<{ body: T; headers: Headers }> {
+/** `request`, with the answer's headers. `background`: a poll's or a refresh's read — it waits for one of the page's
+    four background slots (lib/request-gate), never for a click. Writes and click-started reads pass it false. */
+export const isBackgroundRead = (init: RequestInit | undefined, background: boolean): boolean => background && (!init?.method || init.method.toUpperCase() === "GET");
+
+async function requestWithHeaders<T>(url: string, init?: RequestInit, background = false): Promise<{ body: T; headers: Headers }> {
+  const run = () => send<T>(url, init);
+  return isBackgroundRead(init, background) ? backgroundReads.run(run, init?.signal ?? undefined) : run();
+}
+
+/** The fetch itself: route, JSON error body, the gate's 401 reload. */
+async function send<T>(url: string, init?: RequestInit): Promise<{ body: T; headers: Headers }> {
   let res: Response;
   try {
     // A request about a peer's session goes to that peer, through this host (lib/mesh.ts).
     res = await fetch(routeUrl(url, init?.body), withJsonType(init));
-  } catch {
+  } catch (err) {
+    // A read the caller stopped (a card left, a poll replaced) keeps its own AbortError: never "not reachable".
+    if (init?.signal?.aborted) throw err;
     throw new ApiError("The Sova server isn't reachable.", 0);
   }
   if (!res.ok) {
@@ -261,7 +274,7 @@ export const unpairChats = (pairing: string) =>
 /** Resume a paused pairing (both directions): their note counts go back to 0. */
 export const resumePairing = (pairing: string) =>
   request<{ pair: PairView }>("/api/sessions/pairs/resume", { method: "POST", body: JSON.stringify({ pairing }) });
-/** One of App's list reads (lib/list-reads): what it asks for, and its abort and progress. */
+/** One of App's list reads (lib/list-reads): what it asks for, and its abort, send and progress. */
 export interface SessionListRead {
   /** "open": only the rows `inOpenScope` keeps (the page's first read, until something needs the
       archived ones); "all": every row. */
@@ -272,6 +285,8 @@ export interface SessionListRead {
       (`saved=1`; never sent with `again`). */
   saved?: boolean;
   signal: AbortSignal;
+  /** Called when the request is sent (after any wait for a background slot): the read's hung clock starts there. */
+  sent(): void;
   /** Called on the headers and on each chunk of the body, with the bytes received so far. */
   progress(bytes: number): void;
 }
@@ -288,6 +303,12 @@ export interface SessionListAnswer {
   saved: boolean;
 }
 
+/** A reload's longest wait in line behind the page's background reads before it is sent anyway: the list is the
+    page, and four reads that never answer must not keep it off the screen. Five requests at most, never six: the
+    escape is this one reload, and ListReads (lib/list-reads.ts) sends one read at a time, aborting a stalled one
+    before it asks the next, so two escaped reloads are never open at once. */
+const LIST_GATE_WAIT_MS = 5_000;
+
 /** GET /api/sessions for App's list, read chunk by chunk so a slow link's progress shows (a hung
     read is told from a slow one by bytes arriving, not by time). An abort rejects with its own
     `AbortError`, never "not reachable". */
@@ -298,9 +319,16 @@ export async function readSessionList(r: SessionListRead): Promise<SessionListAn
   else if (r.saved) q.set(LIST_SAVED_QUERY, "1");
   const qs = q.toString();
   const url = withLabels("/api/sessions");
+  const read = () => {
+    r.sent();
+    return fetch(qs ? `${url}${url.includes("?") ? "&" : "?"}${qs}` : url, { signal: r.signal });
+  };
   let res: Response;
   try {
-    res = await fetch(qs ? `${url}${url.includes("?") ? "&" : "?"}${qs}` : url, { signal: r.signal });
+    // A reload is a background refresh: it waits for a background slot, at the front of the line — the list is
+    // the page, so it is not queued behind every poll — and after LIST_GATE_WAIT_MS in line it is sent anyway
+    // rather than waiting behind four reads that never answer. The page's first read is the page opening.
+    res = r.again ? await runWithin(read, r.signal, LIST_GATE_WAIT_MS) : await read();
   } catch (err) {
     if (r.signal.aborted) throw err;
     throw new ApiError("The Sova server isn't reachable.", 0);
@@ -1043,10 +1071,18 @@ function noteAttachmentsHost(path: string, items: TranscriptItem[]): TranscriptI
   return upgradeLegacyRows(items);
 }
 
-/** The whole branch with each row light (`view=light`): what the session pane reads of every row,
-    without the replies' text, tools' output and image bytes that only the thread draws. */
-export const fetchTranscriptLight = (path: string, signal?: AbortSignal) =>
-  request<{ items: TranscriptItem[] }>(`/api/transcript?path=${encodeURIComponent(path)}&view=light&${WIRE}`, { signal }).then((r) => noteAttachmentsHost(path, r.items));
+/** The session pane's light rows (LightTranscript): the whole branch, or, with `after`, only the rows
+    after the copy's last one while the server still has the row set it came from (`set`). Additive: a
+    server that predates the ask ignores it and answers the whole branch. `signal` aborts the read. */
+export const fetchTranscriptLight = (path: string, after?: { after: string; set?: string }, signal?: AbortSignal) => {
+  const q = new URLSearchParams({ path, view: "light" });
+  if (after) {
+    q.set("after", after.after);
+    if (after.set) q.set("set", after.set);
+  }
+  q.set(WIRE_PARAM, "2");
+  return request<LightTranscript>(`/api/transcript?${q}`, signal ? { signal } : undefined).then((r) => ({ ...r, items: noteAttachmentsHost(path, r.items) }));
+};
 
 /** The transcript plus its context-window fill (null when unknown or stale). */
 export const fetchTranscriptWithContext = (path: string) =>
@@ -1199,8 +1235,8 @@ export const fetchExtensions = () => request<ExtensionInfo[]>("/api/extensions")
 /** Every /explain artifact in the store, newest first (they're kept forever). */
 export const fetchExplanations = () => request<ExplanationInfo[]>("/api/explanations");
 
-export const fetchSessionInsight = (path: string, signal?: AbortSignal) =>
-  request<SessionInsight>(`/api/insights/session?path=${encodeURIComponent(path)}`, { signal });
+export const fetchSessionInsight = (path: string, signal?: AbortSignal, background = false) =>
+  request<SessionInsight>(`/api/insights/session?path=${encodeURIComponent(path)}`, { signal }, background);
 
 /** The workers the session's live record doesn't list, read from its file on request. */
 export const fetchHiddenWorkers = (path: string) =>
@@ -1228,24 +1264,27 @@ export const stopSessionJob = (path: string, id: string, sessionId?: string) =>
   });
 
 /** The repository around a session's folder (read-only git). `fresh` skips the server's ~10s cache.
-    Use loadGitSummary (lib/git-summary.ts), which shares a request already running. */
-export const fetchGitSummary = (path: string, fresh = false) =>
-  request<GitSummary>(`/api/sessions/git?path=${encodeURIComponent(path)}${fresh ? "&fresh=1" : ""}`);
+    Use loadGitSummary (lib/git-summary.ts), which shares a request already running. `background`: the
+    Repository section's own refresh (never the setup card's first read, which a click started). */
+export const fetchGitSummary = (path: string, fresh = false, signal?: AbortSignal, background = false) =>
+  request<GitSummary>(`/api/sessions/git?path=${encodeURIComponent(path)}${fresh ? "&fresh=1" : ""}`, { signal }, background);
 
 /** A session's Time Spent record, from the computer hosting it (§app.subagents-pane/time-spent-record). */
 export const fetchTimeSpent = (path: string) => request<TimeSpentRecord>(`${TIME_SPENT_READ_ROUTE}?path=${encodeURIComponent(path)}`);
 
 /** What pi loads for a session (context files, offered skills, system-prompt files), read for its
-    folder. `fresh` skips the server's cache. */
-export const fetchSessionSetup = (path: string, fresh = false) =>
-  request<SessionSetup>(`/api/sessions/context?path=${encodeURIComponent(path)}${fresh ? "&fresh=1" : ""}`);
+    folder. `fresh` skips the server's cache. `signal` stops the card's read when it is left. */
+export const fetchSessionSetup = (path: string, fresh = false, signal?: AbortSignal) =>
+  request<SessionSetup>(`/api/sessions/context?path=${encodeURIComponent(path)}${fresh ? "&fresh=1" : ""}`, { signal });
 /** One file the session's setup lists, as text (§chat.transcript/setup-card-open-file). Never cached. */
 export const fetchSetupFile = (path: string, file: string) =>
   request<SessionSetupFileText>(`/api/sessions/context/file?path=${encodeURIComponent(path)}&file=${encodeURIComponent(file)}`);
-/** What fills a chat's context window now, for the Context tab; a worker by its own session file. Never cached. */
-export const fetchSessionContextView = (path: string) => request<SessionContextView>(`/api/sessions/context-view?path=${encodeURIComponent(path)}`);
+/** What fills a chat's context window now, for the Context tab; a worker by its own session file. Never cached.
+    `background`: the tab's refresh behind the user. */
+export const fetchSessionContextView = (path: string, background = false) =>
+  request<SessionContextView>(`/api/sessions/context-view?path=${encodeURIComponent(path)}`, undefined, background);
 /** The tools a held chat declares to its model now (§chat.transcript/setup-card-tools). Never cached. */
-export const fetchSessionTools = (path: string) => request<SessionTools>(`/api/sessions/tools?path=${encodeURIComponent(path)}`);
+export const fetchSessionTools = (path: string, signal?: AbortSignal) => request<SessionTools>(`/api/sessions/tools?path=${encodeURIComponent(path)}`, { signal });
 /** Switch a new session's context files and skills (§chat.transcript/setup-card-toggles): the
     whole off set; the answer is the card's fresh read of the rebuilt runtime. */
 export const setSessionLoadout = (path: string, offContext: string[], offSkills: string[], mcp: { offMcp: string[]; onMcp: string[] } = { offMcp: [], onMcp: [] }) =>

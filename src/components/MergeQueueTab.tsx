@@ -30,6 +30,7 @@ import { ReviewChangesButton } from "./ReviewChanges";
 import { heldCount, heldHasContent, HeldList, RetiredList, RetirementLists, RetirementOff } from "./RetirementLists";
 import { DRY_RUN_NOW_LINE, dryRunActions, dryRunChip, dryRunFact, failureLine, landFirstLine, runsFirst, scopeWords, tookWords, heldDryRunLabel, nth, trialChip, trialLine, waitingIdOf, whoStarted, type BranchDryRun } from "../lib/dry-run";
 import { DryRunButton, DryRunLines, DryRunWhat, FixNewChatButton, FixSplit, runDryRunPress, usePress, type FixTarget } from "./DryRun";
+import { holdLine } from "../lib/cpu-hold";
 import type { MergeTrial, MergeTrialWaiting } from "../../shared/merge-queue";
 
 /** Shared with the run page and the queue chats (EntryDecision): the chat link and one action's pending state. */
@@ -918,6 +919,8 @@ function CheckingNow(props: { projectId: string; view: MergeQueueView; chatOf?: 
                 <div class="meter-fill" style={{ width: `${p().of ? Math.round((100 * p().done) / p().of) : 0}%` }} />
               </div>
             </div>
+            {/* The agents' share while this runs (§app.load-priority/checks): the checks go first. */}
+            <Show when={props.view.hold}>{(h) => <p class="text-caption text-muted">{holdLine(h())}</p>}</Show>
             <p class="text-caption text-muted">
               Started {relativeTime(r().startedAt)}
               {entry()?.eta ? ` · takes ~${mins(entry()!.eta!.takesMs)}` : ""}
@@ -982,6 +985,8 @@ function DryRunNow(props: { projectId: string; view: MergeQueueView; now: NonNul
           <div class="meter-fill" style={{ width: `${p().of ? Math.round((100 * Math.max(0, p().at - 1)) / p().of) : 0}%` }} />
         </div>
       </div>
+      {/* A dry run's checks run under the same hold: the row says what the agents keep while it does. */}
+      <Show when={props.view.hold}>{(h) => <p class="text-caption text-muted">{holdLine(h())}</p>}</Show>
       <p class="text-caption text-muted">Started {relativeTime(r().startedAt)}</p>
       <DryRunWhat target={props.view.target} />
       <Show when={press.error()}>{(m) => <p class="text-caption mq-error" role="alert">{m()}</p>}</Show>

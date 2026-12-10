@@ -18,7 +18,7 @@ import { type AgentGroup, AgentsModal } from "./modal.ts";
 import { TeamModal } from "./team-modal.ts";
 import { attachTeamWidget, type TeamWidgetHandle, type TeamWidgetUi } from "./team-widget.ts";
 import { piModels, matchingModels, type CatalogModel } from "./models.ts";
-import { backendDenial, policyDenial, readPolicy } from "./policy.ts";
+import { agentDenial, backendOutcome, policyDenial, policyOutcome, readPolicy, spawnRefusal, type PolicyOutcome } from "./policy.ts";
 import { BUILTIN_TOOLS as BUILTIN_TOOL_NAMES, claudeCodeProviderLoad, rpcScopedModel } from "./runner.ts";
 import { ChatWorker } from "./chat-worker.ts";
 import { workerHostOf } from "./fork/background.ts";
@@ -1639,8 +1639,8 @@ export function registerSubagents(
 		const specs = request.specs.map(withoutRetiredWeb).map(withCatalogClaudeModel).map((spec) => {
 			if (spec.backend !== CLAUDE_CODE_BACKEND) return spec;
 			const policy = readPolicy(options.policyFile);
-			const denied = spec.model !== undefined ? policyDenial(policy, CLAUDE_CODE_BACKEND, claudeBareId(spec.model)) : backendDenial(policy, CLAUDE_CODE_BACKEND);
-			if (denied) throw new Error(denied);
+			const denied = spec.model !== undefined ? policyOutcome(policy, CLAUDE_CODE_BACKEND, claudeBareId(spec.model)) : backendOutcome(policy, CLAUDE_CODE_BACKEND);
+			if (denied) throw new Error(spawnRefusal(denied));
 			return claudeOnPi(spec);
 		});
 		/** A worker's session-qualified id: the sandbox's owner of its scope. */
@@ -1740,8 +1740,8 @@ export function registerSubagents(
 				// or model is rejected whichever form the request names it in — including a
 				// model-less spec, whose backend default is still that provider's model.
 				const policy = readPolicy(options.policyFile);
-				const denied = spec.model !== undefined ? policyDenial(policy, backendId, spec.model) : backendDenial(policy, backendId);
-				if (denied) throw new Error(denied);
+				const denied = spec.model !== undefined ? policyOutcome(policy, backendId, spec.model) : backendOutcome(policy, backendId);
+				if (denied) throw new Error(spawnRefusal(denied));
 				backend.validate(spec, ctx);
 				let prepared = backend.prepare?.({ ...spec, cwd }, ctx) ?? {};
 				// Only pi workers can be confined or run a remote session's tools.
@@ -1764,8 +1764,8 @@ export function registerSubagents(
 			if (model !== undefined) {
 				// User policy before the registry lookup: a disabled ref is rejected even when
 				// it is stale (no longer in the registry), and the inherited parent model too.
-				const denied = policyDenial(readPolicy(options.policyFile), "pi", model);
-				if (denied) throw new Error(denied);
+				const denied = policyOutcome(readPolicy(options.policyFile), "pi", model);
+				if (denied) throw new Error(spawnRefusal(denied));
 				// A claude-code-cli model is registered by the child itself (claudeCodeProviderLoad), whatever this
 				// session's registry holds; the runner refuses it there if the provider can't take it.
 				const slash = model.indexOf("/");
@@ -2340,37 +2340,43 @@ export function registerSubagents(
 	/** Why a team's duty skips its primary for good: it moved to the fallback during this team. */
 	const fellBackDenial = (teamId: string, duty: MemberDuty, primary: WorkerTuple): string | undefined =>
 		teamFellBack.get(`${teamId}|${duty}`) === tupleKey(primary.backend, primary.model) ? `this team's ${duty} moved to its fallback when this primary failed, and stays on it` : undefined;
-	/** Why a team-defaults tuple cannot start here, by the checks spawnBatch applies; undefined when it can. */
-	const tupleDenial = (ctx: ExtensionContext, t: WorkerTuple): string | undefined => {
+	/**
+	 * Why a team-defaults tuple cannot start here, by the checks spawnBatch applies; undefined when it can. `off`: the
+	 * user's model settings refuse it, and `why` then names no model (agentDenial): the team texts an agent reads never
+	 * name a turned-off model, so a turned-off fallback reads as none and a turned-off primary by its rule alone.
+	 */
+	const tupleCheck = (ctx: ExtensionContext, t: WorkerTuple): { why: string; off: boolean; outcome?: PolicyOutcome } | undefined => {
 		const dead = deadDenial(t);
-		if (dead) return dead;
+		if (dead) return { why: dead, off: false };
 		const policy = readPolicy(options.policyFile);
+		const off = (outcome: PolicyOutcome | null) => (outcome ? { why: agentDenial(outcome), off: true, outcome } : undefined);
+		const failed = (error: unknown) => ({ why: error instanceof Error ? error.message : String(error), off: false });
 		if (t.backend === CLAUDE_CODE_BACKEND) {
-			const denied = policyDenial(policy, CLAUDE_CODE_BACKEND, claudeBareId(t.model));
+			const denied = off(policyOutcome(policy, CLAUDE_CODE_BACKEND, claudeBareId(t.model)));
 			if (denied) return denied;
 			try {
 				const asPi = claudeOnPi({ backend: t.backend, model: t.model, ...(t.effort ? { effort: t.effort } : {}) });
-				return policyDenial(policy, "pi", asPi.model!) ?? undefined;
+				return off(policyOutcome(policy, "pi", asPi.model!));
 			} catch (error) {
-				return error instanceof Error ? error.message : String(error);
+				return failed(error);
 			}
 		}
 		if (t.backend !== "pi") {
 			const backend = backends.get(t.backend);
-			if (!backend) return `backend ${t.backend} is not loaded`;
-			const denied = policyDenial(policy, t.backend, t.model);
+			if (!backend) return { why: `backend ${t.backend} is not loaded`, off: false };
+			const denied = off(policyOutcome(policy, t.backend, t.model));
 			if (denied) return denied;
 			try {
 				backend.validate({ prompt: "(team defaults check)", backend: t.backend, model: t.model, ...(t.effort ? { effort: t.effort } : {}) } as Spec, ctx);
 			} catch (error) {
-				return error instanceof Error ? error.message : String(error);
+				return failed(error);
 			}
 			return undefined;
 		}
-		const denied = policyDenial(policy, "pi", t.model);
+		const denied = off(policyOutcome(policy, "pi", t.model));
 		if (denied) return denied;
 		const slash = t.model.indexOf("/");
-		if (slash < 1 || !ctx.modelRegistry.find(t.model.slice(0, slash), t.model.slice(slash + 1))) return `unknown model ${t.model} in this session's registry`;
+		if (slash < 1 || !ctx.modelRegistry.find(t.model.slice(0, slash), t.model.slice(slash + 1))) return { why: `unknown model ${t.model} in this session's registry`, off: false };
 		return undefined;
 	};
 	const tupleText = (t: WorkerTuple) => `${t.backend}/${t.model}${t.effort ? `/${t.effort}` : ""}`;
@@ -2382,23 +2388,26 @@ export function registerSubagents(
 		const own = (why: string): { tuple: WorkerTuple; line: string } => {
 			const chat = chatTuple(ctx);
 			if (!chat) throw new Error(`Team not created: this chat has no model for its ${duty} (${role}) to run on (${why}).`);
-			const denied = tupleDenial(ctx, chat);
-			if (denied) throw new Error(denied);
+			const denied = tupleCheck(ctx, chat);
+			// Refused as a member on that model would be: the spawn refusal (spawnBatch's), look-it-up-again rule and all.
+			if (denied?.outcome) throw new Error(spawnRefusal(denied.outcome));
+			if (denied) throw new Error(denied.why);
 			return { tuple: chat, line: `Sova added the ${duty} "${role}" on ${tupleText(chat)} (this chat's own model; ${why}).` };
 		};
 		if (chatsOwn) return own("the settings name no model for it");
-		const first = primaryDenied ?? tupleDenial(ctx, primary);
+		const first = primaryDenied !== undefined ? { why: primaryDenied, off: false } : tupleCheck(ctx, primary);
 		if (!first) return { tuple: primary, line: `Sova added the ${duty} "${role}" on ${tupleText(primary)} (primary).` };
-		const second = fallback ? tupleDenial(ctx, fallback) : "no fallback is configured";
-		if (fallback && !second) return { tuple: fallback, line: `Sova added the ${duty} "${role}" on ${tupleText(fallback)} (fallback; primary ${tupleText(primary)} refused: ${first}).` };
-		return own(`primary ${tupleText(primary)}: ${first}; fallback${fallback ? ` ${tupleText(fallback)}` : ""}: ${second}`);
+		const second = fallback ? tupleCheck(ctx, fallback) : undefined;
+		if (fallback && !second) return { tuple: fallback, line: `Sova added the ${duty} "${role}" on ${tupleText(fallback)} (fallback; ${first.off ? `its primary is ${first.why}` : `primary ${tupleText(primary)} refused: ${first.why}`}).` };
+		const primaryPart = first.off ? `its primary is ${first.why}` : `primary ${tupleText(primary)}: ${first.why}`;
+		return own(`${primaryPart}; fallback${!fallback || second!.off ? ": no fallback is configured" : ` ${tupleText(fallback)}: ${second!.why}`}`);
 	};
 
 	/** A kind's route as a worker tuple. */
 	const choiceTuple = (c: WorkerChoice): WorkerTuple => ({ backend: c.backend, model: c.model, ...(c.effort ? { effort: c.effort as WorkerTuple["effort"] } : {}) });
 	/**
 	 * A work kind's tuple under the chat's profile: its primary, else its fallback (each by
-	 * tupleDenial: model settings, availability, an out-of-usage mark); never the chat's own model.
+	 * tupleCheck: model settings, availability, an out-of-usage mark); never the chat's own model.
 	 */
 	const routeKind = (ctx: ExtensionContext, kind: DelegateProfileId, delegate: NonNullable<ResolvedSubagents["delegate"]>):
 		| { tuple: WorkerTuple; how: string }
@@ -2407,12 +2416,14 @@ export function registerSubagents(
 		const primary = choiceTuple(route.primary);
 		// A denial is a sentence of its own; spliced into a line it loses its final period.
 		const clause = (why: string | undefined) => why?.replace(/\.\s*$/, "");
-		const first = clause(tupleDenial(ctx, primary));
+		// A turned-off model is never named (tupleCheck): a turned-off primary reads by its rule, a turned-off fallback as none.
+		const first = tupleCheck(ctx, primary);
 		if (!first) return { tuple: primary, how: "primary" };
 		const fallback = route.fallback ? choiceTuple(route.fallback) : null;
-		const second = fallback ? clause(tupleDenial(ctx, fallback)) : "no fallback is set";
-		if (fallback && !second) return { tuple: fallback, how: `fallback; primary ${tupleText(primary)} can't run: ${first}` };
-		return { denied: `primary ${tupleText(primary)}: ${first}; fallback${fallback ? ` ${tupleText(fallback)}` : ""}: ${second}` };
+		const second = fallback ? tupleCheck(ctx, fallback) : undefined;
+		if (fallback && !second) return { tuple: fallback, how: `fallback; ${first.off ? `its primary is ${first.why}` : `primary ${tupleText(primary)} can't run: ${clause(first.why)}`}` };
+		const primaryPart = first.off ? `its primary is ${first.why}` : `primary ${tupleText(primary)}: ${clause(first.why)}`;
+		return { denied: `${primaryPart}; fallback${!fallback || second!.off ? ": no fallback is set" : ` ${tupleText(fallback)}: ${clause(second!.why)}`}` };
 	};
 	/**
 	 * Route the members the chat named (create/add), most specific first: a model named for the member;
@@ -4614,11 +4625,11 @@ export function registerSubagents(
 		const primaryKey = tupleKey(primary.backend, primary.model)!;
 		const said = `${why.reason}${why.error ? ` (${why.error})` : ""}`;
 		const title = dutyTitle(duty, member.role);
-		const fallbackDenial = fallback ? tupleDenial(ctx, fallback) : "no fallback is set";
-		if (fallbackDenial) {
+		const fallbackCheck = fallback ? tupleCheck(ctx, fallback) : undefined;
+		if (!fallback || fallbackCheck) {
 			// Nothing to move to. Only a real out-of-usage failure marks the model out (standingSettle did);
-			// a streak of other failures says nothing about the model for other teams.
-			const reasonLine = fallback ? `its fallback ${tupleText(fallback)} can't run (${fallbackDenial})` : "no fallback is set";
+			// a streak of other failures says nothing about the model for other teams. A turned-off fallback is never named.
+			const reasonLine = !fallback ? "no fallback is set" : fallbackCheck!.off ? `its fallback is ${fallbackCheck!.why}` : `its fallback ${tupleText(fallback)} can't run (${fallbackCheck!.why})`;
 			if (duty === "monitor") {
 				failingOver.add(a.id);
 				try {
@@ -5072,24 +5083,42 @@ export function registerSubagents(
 		const now = subagentsNow(ctx);
 		const standing = teamDefaultsNow(ctx, now);
 		const { coordinator: c, monitor: m } = standing.value;
-		const on = (t: WorkerTuple) => (standing.chatsOwn ? `this chat's own model (${tupleText(t)})` : tupleText(t));
+		// A turned-off primary or fallback is never named (tupleCheck): the line says which model the role will run on.
+		const off = (t: WorkerTuple) => {
+			const check = tupleCheck(ctx, t);
+			return check?.off ? check.why : undefined;
+		};
+		const on = (role: { primary: WorkerTuple; fallback: WorkerTuple | null }) => {
+			if (standing.chatsOwn) return `this chat's own model (${tupleText(role.primary)})`;
+			const primaryOff = off(role.primary);
+			if (!primaryOff) return tupleText(role.primary);
+			const fallback = role.fallback && !off(role.fallback) ? role.fallback : null;
+			return fallback ? `${tupleText(fallback)} (its fallback; its primary is ${primaryOff})` : `this chat's own model (its primary is ${primaryOff}, and no fallback is set)`;
+		};
 		return [
-			`- team_create adds the coordinator "${c.role}" on ${on(c.primary)} and the monitor "${m.role}" on ${on(m.primary)}, which watches context and usage. Do not plan those roles yourself, and name no member with either role. They take seats and count toward this chat's ${MAX_LIVE} running workers.`,
+			`- team_create adds the coordinator "${c.role}" on ${on(c)} and the monitor "${m.role}" on ${on(m)}, which watches context and usage. Do not plan those roles yourself, and name no member with either role. They take seats and count toward this chat's ${MAX_LIVE} running workers.`,
 			...(standing.warning ? [`- ${standing.warning}`] : []),
-			...memberKindLines(now),
+			...memberKindLines(ctx, now),
 		];
 	};
 	/** What the chat reads about members' work kinds: name one for every member, and what each runs on now. */
-	const memberKindLines = (now: ResolvedSubagents): string[] => {
+	const memberKindLines = (ctx: ExtensionContext, now: ResolvedSubagents): string[] => {
 		if (!now.delegate)
 			return [`- This chat has no helper profile, so no profile routes members: a kind (${KIND_LIST}) is optional, and each member runs on the model you name for it, else this chat's own model.`];
 		const delegate = now.delegate;
 		const choice = (c: WorkerChoice) => `${c.backend}/${c.model}${c.effort ? `/${c.effort}` : ""}`;
+		// A turned-off model is never named (tupleCheck): a turned-off primary reads by its rule, a turned-off fallback as none.
+		const off = (c: WorkerChoice) => {
+			const check = tupleCheck(ctx, choiceTuple(c));
+			return check?.off ? check.why : undefined;
+		};
 		return [
 			`- Name a kind for every member (kind: ${KIND_LIST}); Sova runs it on that kind's model from the subagent profile "${now.name}", or its fallback when that can't run. A member with neither a kind nor a model is refused. Pick the kind by the work, as Delegate does; name a model only when the user gave you one. Today the kinds run on:`,
 			...DELEGATE_PROFILES.map((id) => {
 				const r = delegate.profiles[id];
-				return `  - ${id} (${DELEGATE_PROFILE_INFO[id].label}): ${choice(r.primary)}${r.fallback ? `, fallback ${choice(r.fallback)}` : ", no fallback"}${id === "planning" || id === "investigation" ? "; told not to edit" : ""}`;
+				const primaryOff = off(r.primary);
+				const fallback = r.fallback && !off(r.fallback) ? r.fallback : null;
+				return `  - ${id} (${DELEGATE_PROFILE_INFO[id].label}): ${primaryOff ? `its primary is ${primaryOff}` : choice(r.primary)}${fallback ? `, fallback ${choice(fallback)}` : ", no fallback"}${id === "planning" || id === "investigation" ? "; told not to edit" : ""}`;
 			}),
 		];
 	};

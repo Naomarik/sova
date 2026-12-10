@@ -21,6 +21,7 @@ import {
   PINGS_MISSED_MAX,
   protoCompatible,
 } from "../../shared/chat-runtime-wire";
+import { START_BUDGET_MS } from "./start-budget";
 
 export type HelloFrame = FrameOf<"hello">;
 
@@ -260,7 +261,7 @@ export async function serveLink(sockPath: string, opts: ServeLinkOptions): Promi
     }
     const link = new Link(socket, opts);
     link.send({ t: "hello", proto: CHAT_WIRE_PROTO, minProto: CHAT_WIRE_MIN_PROTO, epoch, ...opts.hello() });
-    const timer = setTimeout(() => link.close({ reason: "closed" }), opts.controlWithinMs ?? 10_000);
+    const timer = setTimeout(() => link.close({ reason: "closed" }), opts.controlWithinMs ?? START_BUDGET_MS);
     timer.unref?.();
     void link.closed.then(() => clearTimeout(timer));
     const off = link.on("control", (control) => {

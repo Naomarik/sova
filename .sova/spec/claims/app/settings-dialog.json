@@ -189,12 +189,20 @@
       "src/lib/settings-draft.ts",
       "src/lib/settings-draft.test.ts",
       "src/lib/model-check.ts",
-      "src/design/base.css"
+      "src/design/base.css",
+      "pi-config/extensions/subagents/policy.ts",
+      "pi-config/extensions/subagents/policy.test.ts",
+      "pi-config/extensions/subagents/index.ts",
+      "pi-config/extensions/subagents/index.test.ts",
+      "pi-config/extensions/mode/prompt.ts",
+      "pi-config/extensions/mode/routing.ts",
+      "pi-config/extensions/mode/align.ts",
+      "pi-config/extensions/mode/review-prompt.ts"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-11-05T16:58Z",
-      "source": "pi-session:01a1ac90-4675-77e8-b78d-582f796d19ae#e68fe904"
+      "at": "2026-12-09T23:19Z",
+      "source": "pi-session:4ac4c523-747b-4d0f-9354-1ce67745ceea#5f5cc19a"
     }
   },
   "§app.settings-dialog/modes": {
@@ -209,12 +217,18 @@
       "src/components/SettingsDialog.tsx",
       "src/components/SubagentProfilesSettings.tsx",
       "server/subagent-profiles.ts",
-      "pi-config/extensions/mode/delegate.ts"
+      "pi-config/extensions/mode/delegate.ts",
+      "pi-config/extensions/mode/routing.ts",
+      "pi-config/extensions/mode/routing.test.ts",
+      "pi-config/extensions/mode/prompt.ts",
+      "pi-config/extensions/mode/modes.test.ts",
+      "server/modes/engine.ts",
+      "server/modes/engine-rules.test.ts"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-11-24T13:41Z",
-      "source": "pi-session:85046b90-411b-4ac3-8415-281a9614ae6e#6e0b0870"
+      "by": "user",
+      "at": "2026-12-10T00:25Z",
+      "source": "pi-session:4ac4c523-747b-4d0f-9354-1ce67745ceea#40311bad"
     }
   },
   "§app.settings-dialog/number-boxes": {

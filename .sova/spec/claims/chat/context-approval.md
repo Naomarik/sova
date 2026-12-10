@@ -262,6 +262,30 @@ new or changed item is a mark on its row; nothing ever waits for a decision.
 - **When it can't be read.** A new chat's build takes nothing as decided, in the Sova-wide switch's
   mode (new ones off, when even that can't be read): while new ones start off, everything stays off.
 
+## §chat.context-approval/card-read — A new chat's setup card reads its own worktree and the main folder
+
+A new chat's setup card (its Context and Skills groups, §chat.transcript/setup-card-context) reads
+only what its own chat can load: the scan of its own checkout (its worktree) and of the project's
+main folder, never the scan of every worktree of the project (/list "The scan"). It lists the same
+rows a scan of every checkout gives it, since a row found only in another worktree lies outside the
+chat's folder and is never listed, so the card fills in about as fast with hundreds of worktrees as
+with one. Cards open at the same time in the same folder share one reading: a card that asks while
+that reading runs waits for it and gets its answer, never a reading of its own. Cards in other
+worktrees of the project each read their own checkout, and share the main folder's kept reading
+(/list "The scan"). A card you leave (you go to another chat or page, or close it) stops its
+requests; nothing still waits for its answer.
+
+The project-wide list (the Context Files card, the skills cards, the project overseer's) still
+covers every worktree and answers once it has read them all, a few checkouts at a time with other
+work run between them, so a project with hundreds of worktrees never holds up the server for the
+whole list. When the folder has no complete scan yet (after a start, at the first card), or the
+card's own reading holds an item that scan lacks (one added in its worktree since), the card's
+reading starts a complete scan in the background and doesn't wait for it, so the list is being read
+before any save, and a save that comes meanwhile waits for that scan rather than starting another.
+A decision on an item no longer found drops off only after a complete scan of every
+checkout (/list "Where it is kept"): a card's narrower reading never stands in for that scan, and
+never replaces what a save checks against.
+
 ## §chat.context-approval/fingerprint — A skill's fingerprint covers its whole folder
 
 - **The whole folder.** A skill's fingerprint is taken over every regular file in its folder, not its

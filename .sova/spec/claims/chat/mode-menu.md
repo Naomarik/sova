@@ -922,6 +922,28 @@ choose between a team (`team_create`) and separate workers (`agent_spawn`):
   works with and on what; and every member names its work kind, which picks its model
   (§teams.defaults/member-kinds). `team_add`'s text, `/team`'s planning message and Delegate's
   instructions (and their variant for a chat with no helper profile) say to name a kind too.
+- **Turned-off models are never named.** Delegate's instructions, and the spec writer's, the
+  alignment reviewer's (§chat.alignment-review/route) and a team's texts for its coordinator,
+  monitor and members' kinds (§teams.defaults/member-kinds, §teams.defaults/coordinator), never
+  name a model turned off in Settings → Models (§app.settings-dialog/models), nor give spawn
+  arguments for it. A profile line whose fallback is turned off reads as one with no fallback
+  ("…; no fallback."; the spec writer's "…; no fallback — if it fails, ask the user."). A
+  turned-off primary reads "This is the configured FALLBACK: the primary is turned off in the
+  user's model settings. …", and with no fallback that can run, "NO AVAILABLE WORKER (the primary
+  is turned off in the user's model settings; no fallback is set)." A model that can't run for another reason (not offered, not
+  verified, an effort it doesn't take, out of usage) keeps its name and reason. Sova's notices to
+  the user name it in full.
+- **A refused model the user named.** A backend, model or effort the user names for a task wins
+  over the profile. Delegate's instructions (and their variant for a chat with no helper profile,
+  "that choice wins;") go on: "the user's model settings still apply at spawn: when they refuse a
+  model the user named, search agent_models again with the user's own words (it lists only allowed
+  models): exactly one allowed match, start on it and tell the user which copy you used; several
+  or none, ask the user, listing only allowed models." A spawn, `team_create` or `team_add`
+  refused because its model is turned off says the same in its refusal, after the policy's
+  sentence (§app.settings-dialog/models), and adds that a model a subagent profile routed keeps its
+  own rule. That rule stands: retry once on the fallback listed for the profile, else ask the
+  user which model to use, with the reason, never one of the agent's own. Under a profile, this is
+  the only case where an agent moves a refused spawn to another model on its own.
 - **Plan steps.** What asks an agent for a plan's steps never asks for them in order; it asks which
   can run at the same time. That holds for an alignment's approach steps (§chat.alignment/document),
   in the `align` tool, its import file and the align block, and for a feature chat's plan

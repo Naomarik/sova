@@ -40,9 +40,9 @@
       "§app.chat-processes/supervision"
     ],
     "agreed": {
-      "by": "omar",
-      "at": "2026-11-04T14:17Z",
-      "source": "pi-session:05fd96dc-df16-4b9a-83b9-6ddf700c2ffc#a22a19ea"
+      "by": "user",
+      "at": "2026-12-10T01:36Z",
+      "source": "pi-session:4ac4c523-747b-4d0f-9354-1ce67745ceea#82a06783"
     },
     "code": [
       "server/background-jobs-capture.ts",
@@ -58,7 +58,10 @@
       "server/chat-runtime/trial-jobs-tj2.integration.test.ts",
       "server/chat-runtime/trial-jobs-tj4.integration.test.ts",
       "scripts/chat-runtime-trial/run.mjs",
-      "server/chat-runtime/trial-jobs-tj5.integration.test.ts"
+      "server/chat-runtime/trial-jobs-tj5.integration.test.ts",
+      "server/background-jobs-request.ts",
+      "server/background-jobs-request.test.ts",
+      "server/background-jobs-request.integration.test.ts"
     ],
     "evidence": "verified"
   },

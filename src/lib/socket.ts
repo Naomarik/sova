@@ -1,4 +1,5 @@
 import { createSignal, onCleanup, type Accessor } from "solid-js";
+import { CHAT_SLOW_START_CLOSE_CODE } from "../../shared/protocol";
 import { checkAccess, isUnlocked } from "./auth";
 import { onPageBack, type PageBack } from "./page-back";
 import { isLegacy, upgradeLegacyRows } from "./legacy-rows";
@@ -11,10 +12,11 @@ const BACKOFF_MS = [1000, 2000, 5000, 5000, 5000];
 /**
  * Close codes for a condition no reconnect can fix: the server would fail the same way and the
  * client would bank another banner each time (shared/protocol.ts, 4422 "config" — the session's
- * stored cwd is gone). Retrying is the user's move, after changing what's outside the server.
+ * stored cwd is gone; 4423 — the chat's start was only slow, and another 60 s start is not what the
+ * person asked for). Retrying is the user's move, after changing what's outside the server.
  * Transient closes (4500 "internal", a dropped link, a restarted server) are not in here.
  */
-const PERMANENT_CLOSE = new Set([4422]);
+const PERMANENT_CLOSE = new Set([4422, CHAT_SLOW_START_CLOSE_CODE]);
 
 /** Hidden at least this long, a socket that looks open is reconnected when the reader comes back:
     a phone or a sleeping laptop can lose a connection without either end seeing a close. */

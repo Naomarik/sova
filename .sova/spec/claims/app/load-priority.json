@@ -2,7 +2,7 @@
   "§app.load-priority/ceiling": {
     "kind": "behavior",
     "authority": "accepted",
-    "evidence": "unreviewed",
+    "evidence": "verified",
     "requires": [
       "§app.access/your-click",
       "§app.load-priority/cpu-share",
@@ -11,8 +11,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-03T22:28Z",
-      "source": "pi-session:7e70fd23-ffdc-4a93-8f81-e3340dca0581#8d4deb47"
+      "at": "2026-12-10T01:36Z",
+      "source": "pi-session:4ac4c523-747b-4d0f-9354-1ce67745ceea#82a06783"
     },
     "code": [
       "server/agent-cpu.ts",
@@ -66,19 +66,25 @@
       "server/agent-cpu-mac/index.ts",
       "server/agent-cpu-mac/throttler.ts",
       "server/agent-cpu-off.test.ts",
-      "server/agent-cpu-off.integration.test.ts"
+      "server/agent-cpu-off.integration.test.ts",
+      "server/agent-slices.ts",
+      "server/agent-cpu-hold.integration.test.ts",
+      "server/agent-cpu-hold-server.integration.test.ts",
+      "shared/agent-cpu.ts",
+      "src/lib/cpu-hold.ts",
+      "src/lib/cpu-hold.test.ts"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-03T22:28Z",
-      "source": "pi-session:7e70fd23-ffdc-4a93-8f81-e3340dca0581#8d4deb47"
+      "at": "2026-12-10T01:36Z",
+      "source": "pi-session:4ac4c523-747b-4d0f-9354-1ce67745ceea#82a06783"
     },
-    "evidence": "reviewed"
+    "evidence": "verified"
   },
   "§app.load-priority/cpu-share": {
     "kind": "behavior",
     "authority": "accepted",
-    "evidence": "unreviewed",
+    "evidence": "verified",
     "requires": [
       "§app/chat-processes",
       "§app/background-jobs",
@@ -86,8 +92,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-03T22:28Z",
-      "source": "pi-session:7e70fd23-ffdc-4a93-8f81-e3340dca0581#8d4deb47"
+      "at": "2026-12-10T01:36Z",
+      "source": "pi-session:4ac4c523-747b-4d0f-9354-1ce67745ceea#82a06783"
     },
     "code": [
       "server/agent-cpu.ts",
@@ -98,7 +104,17 @@
       "server/testing/hermetic-server.ts",
       "server/create-settings-cards.test.ts",
       "server/agent-cpu-off.test.ts",
-      "server/agent-cpu-off.integration.test.ts"
+      "server/agent-cpu-off.integration.test.ts",
+      "server/agent-slices.ts",
+      "server/agent-cpu-hold.integration.test.ts",
+      "server/agent-cpu-hold-server.integration.test.ts",
+      "server/chat-runtime/supervisor.ts",
+      "server/background-jobs-capture.ts",
+      "server/project-services/drivers.ts",
+      "server/project-services/adapters.ts",
+      "server/project-services/deploy.ts",
+      "server/project-services/routes.ts",
+      "scripts/test-env.mjs"
     ]
   },
   "§app.load-priority/mac": {
@@ -111,8 +127,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-03T23:07Z",
-      "source": "pi-session:7e70fd23-ffdc-4a93-8f81-e3340dca0581#8d4deb47"
+      "at": "2026-12-10T01:36Z",
+      "source": "pi-session:4ac4c523-747b-4d0f-9354-1ce67745ceea#82a06783"
     },
     "code": [
       "server/agent-cpu-mac/index.ts",

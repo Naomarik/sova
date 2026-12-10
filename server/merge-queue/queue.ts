@@ -2093,6 +2093,16 @@ export class ProjectQueue {
     }
   }
 
+  /** The set-aside's busy tests, read only (addSet asks every folder before setting any aside): why, else null. */
+  private async folderBusy(p: PreparedAdd): Promise<string | null> {
+    if (!p.wt || p.commit !== p.tip || !existsSync(join(p.wt, ".sova/spec"))) return null;
+    const head = (await this.git(["rev-parse", "--verify", "-q", "HEAD"], p.wt)).stdout.trim();
+    if (head && head !== p.commit) return `${p.wt} moved to ${head.slice(0, 7)} since Land read ${p.commit.slice(0, 7)}: the folder is busy, try again`;
+    const lock = (await this.git(["rev-parse", "--git-path", "index.lock"], p.wt)).stdout.trim();
+    if (lock && existsSync(lock.startsWith("/") ? lock : join(p.wt, lock))) return `${p.wt} is busy (git is at work there): try again`;
+    return null;
+  }
+
   /** Land's set-aside of the branch's committed drafts (below); a busy folder: why it refuses the Land, else null. */
   private async setAsideFor(p: PreparedAdd): Promise<string | null> {
     const { wt, commit, tip, head, approval } = p;
@@ -2256,6 +2266,11 @@ export class ProjectQueue {
       preps.forEach((p, i) => {
         if (preps.findIndex((x) => x.branch === p.branch) !== i) throw new MergeSetRefused(p.branch, "it is named twice", size);
       });
+      // Every folder at rest before any branch's drafts are set aside: a refused set changes no branch.
+      for (const p of preps) {
+        const why = await this.folderBusy(p);
+        if (why) throw new MergeSetRefused(p.branch, why, size, "busy");
+      }
       for (const p of preps) {
         const why = await this.setAsideFor(p);
         if (why) throw new MergeSetRefused(p.branch, why, size, "busy");
@@ -2265,9 +2280,22 @@ export class ProjectQueue {
       let changed = false;
       for (const [i, p] of preps.entries()) {
         if (size > 1) p.set = { id, order: o.order, place: i + 1, size };
-        const r = await this.finishAdd(p);
-        entries.push(r.entry);
-        changed ||= r.changed;
+        try {
+          const r = await this.finishAdd(p);
+          entries.push(r.entry);
+          changed ||= r.changed;
+        } catch (err) {
+          // Never half a set: the ones already recorded leave the line again.
+          for (const e of entries) {
+            const x = this.entry(e.id);
+            if (!x || !ENTRY_OPEN.includes(x.state)) continue;
+            x.state = "cancelled";
+            x.reason = "its set couldn't be queued whole";
+            x.updatedAt = this.iso();
+          }
+          this.save();
+          throw new MergeSetRefused(p.branch, err instanceof Error ? err.message : String(err), size);
+        }
       }
       if (size > 1) {
         const first = entries[0]!;
@@ -2297,8 +2325,10 @@ export class ProjectQueue {
         return e;
       });
       if (new Set(list).size !== list.length) throw new MergeFailure("invalid-request", "a branch is named twice");
-      // The chat alone never makes one branch strict (or lets one pass): an order is set over two or more.
+      // The chat alone never makes one branch strict (or lets one pass): an order is set over two or more, and only on a
+      // set the user's one go-ahead queued together (q2: strict otherwise comes only from the user's Land or words).
       if (o.order && list.length < 2) throw new MergeFailure("invalid-request", "an order is set over two or more of the chat's waiting branches");
+      if (o.order && !list.every((e) => e.approval.set && e.approval.set.id === list[0]!.approval.set?.id)) throw new MergeFailure("invalid-request", "only branches one go-ahead queued together switch between in order and any order; the order of a Land is the user's");
       const before = [...list].sort((a, b) => a.seq - b.seq);
       const slots = permuteSlots(before, list);
       let moved = false;
@@ -2309,21 +2339,20 @@ export class ProjectQueue {
         e.approval.rank = slot.rank;
       }
       let switched = false;
+      // The set's order switches whole (each strict, holding the next; or any order); its places follow the line.
       if (o.order) {
-        const shared = list.every((e) => e.approval.set && e.approval.set.id === list[0]!.approval.set?.id) ? list[0]!.approval.set!.id : newId("ms");
-        list.forEach((e, i) => {
+        const sid = list[0]!.approval.set!.id;
+        for (const e of this.q.entries.filter((x) => x.approval.set?.id === sid && ENTRY_OPEN.includes(x.state))) {
           const was = e.approval.order;
           if (o.order === "in-order") e.approval.order = "strict";
           else delete e.approval.order;
-          if (was !== e.approval.order || e.approval.set?.order !== o.order) switched = true;
-          if (list.length > 1) e.approval.set = { id: shared, order: o.order!, place: i + 1, size: list.length };
-        });
-      } else {
-        // A set's places follow its members' new line order.
-        for (const id of new Set(list.map((e) => e.approval.set?.id).filter((x): x is string => !!x))) {
-          const members = this.q.entries.filter((e) => e.approval.set?.id === id && ENTRY_OPEN.includes(e.state)).sort((a, b) => a.seq - b.seq);
-          members.forEach((e, i) => (e.approval.set = { ...e.approval.set!, place: i + 1 }));
+          if (was !== e.approval.order || e.approval.set!.order !== o.order) switched = true;
+          e.approval.set = { ...e.approval.set!, order: o.order };
         }
+      }
+      for (const id of new Set(list.map((e) => e.approval.set?.id).filter((x): x is string => !!x))) {
+        const members = this.q.entries.filter((e) => e.approval.set?.id === id && ENTRY_OPEN.includes(e.state)).sort((a, b) => rankOf(a) - rankOf(b));
+        members.forEach((e, i) => (e.approval.set = { ...e.approval.set!, place: i + 1 }));
       }
       if (moved || switched) {
         const who = o.by ?? "Its chat";

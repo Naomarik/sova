@@ -7,7 +7,8 @@ import type { MergeEntry } from "../../shared/merge-queue";
 import type { ThreadEvent } from "./contract";
 import { MergeSetRefused } from "./queue";
 import { HOLDING_STATES } from "./strict";
-import { makeKit, makeRepo, type Repo, until, untilAborted } from "./testing/queue-kit";
+import { rmSync, writeFileSync } from "node:fs";
+import { makeKit, makeRepo, type Repo, sh, until, untilAborted } from "./testing/queue-kit";
 
 type Kit = ReturnType<typeof makeKit>;
 type Q = Awaited<ReturnType<Kit["q"]>>;
@@ -320,6 +321,18 @@ describe("several branches from one go-ahead (addSet)", () => {
       assert.equal(q.entries().length, 0);
       await assert.rejects(q.addSet([{ branch: "feat/a", by: "typed", session: "s1" }, { branch: "feat/a", by: "typed", session: "s1" }], { order: "any" }), /named twice/);
       assert.equal(q.entries().length, 0);
+      // A busy folder refuses the set before any branch's drafts are set aside: no branch changed.
+      const d = k.repo.branch("feat/d", { "d.txt": "d\n", ".sova/spec/drafts/d/notes.md": "d\n" });
+      const e = k.repo.branch("feat/e", { "e.txt": "e\n", ".sova/spec/drafts/e/notes.md": "e\n" });
+      const lock = sh(e.path, "rev-parse", "--path-format=absolute", "--git-path", "index.lock");
+      writeFileSync(lock, "");
+      try {
+        await assert.rejects(q.addSet([{ branch: "feat/d", by: "typed", session: "s1" }, { branch: "feat/e", by: "typed", session: "s1" }], { order: "any" }), /^Error: feat\/e can't be queued: .*busy/);
+      } finally {
+        rmSync(lock, { force: true });
+      }
+      assert.equal(k.repo.head("feat/d"), d.head, "feat/d's drafts weren't set aside");
+      assert.equal(q.entries().length, 0);
     } finally {
       await k.done();
     }
@@ -345,11 +358,32 @@ describe("the chat reorders its own waiting branches (reorder)", () => {
       assert.ok(q.events({}).events.some((e) => e.kind === "note" && e.note === "reordered"));
       await assert.rejects(q.reorder("s1", { branches: ["feat/o", "feat/a"] }), /isn't this chat's branch/);
       await assert.rejects(q.reorder("s1", { branches: ["feat/a"], order: "in-order" }), /two or more/);
-      const s = await q.reorder("s1", { branches: ["feat/c", "feat/a"], order: "in-order" });
-      assert.deepEqual(s.entries.map((e) => [e.approval.order, e.approval.set?.place]), [
-        ["strict", 1],
-        ["strict", 2],
+      // q2: the chat never makes the user's plain Lands strict (nor drops the strict the user chose).
+      await assert.rejects(q.reorder("s1", { branches: ["feat/c", "feat/a"], order: "in-order" }), /one go-ahead queued together/);
+      assert.equal(q.entry(A.id)!.approval.order, undefined);
+      assert.equal(q.entry(C.id)!.approval.order, undefined);
+    } finally {
+      await k.done();
+    }
+  });
+
+  test("a set one go-ahead queued switches between in order and any order, whole; a strict Land's order is the user's", async () => {
+    const { k } = strictKit();
+    try {
+      const q = await k.q();
+      await q.pause("lining up");
+      for (const b of ["feat/a", "feat/b", "feat/s", "feat/t"]) k.repo.branch(b, { [`${b.slice(5)}.txt`]: "x\n" });
+      const set = await q.addSet([{ branch: "feat/a", by: "typed", session: "s1" }, { branch: "feat/b", by: "typed", session: "s1" }], { order: "any" });
+      assert.deepEqual(set.entries.map((e) => e.approval.order), [undefined, undefined]);
+      const r = await q.reorder("s1", { branches: ["feat/b", "feat/a"], order: "in-order" });
+      assert.deepEqual(r.entries.map((e) => [e.branch, e.approval.order, e.approval.set?.order, e.approval.set?.place]), [
+        ["feat/b", "strict", "in-order", 1],
+        ["feat/a", "strict", "in-order", 2],
       ]);
+      const S = (await q.add({ branch: "feat/s", by: "land-button", session: "s2", order: "strict" })).entry;
+      await q.add({ branch: "feat/t", by: "land-button", session: "s2" });
+      await assert.rejects(q.reorder("s2", { branches: ["feat/s", "feat/t"], order: "any" }), /one go-ahead queued together/);
+      assert.equal(q.entry(S.id)!.approval.order, "strict", "still strict");
     } finally {
       await k.done();
     }

@@ -595,8 +595,8 @@ export class MergeCards {
       setOpt(card, "holding", ordered ? e.holding : undefined);
       setOpt(card, "heldBy", e.state === "queued" ? e.heldBy : undefined);
     }
-    setOpt(card, "order", e.approval.order);
-    setOpt(card, "set", e.approval.set ? { ...e.approval.set } : undefined);
+    setOpt(card, "order", e.approval?.order);
+    setOpt(card, "set", e.approval?.set ? { ...e.approval.set } : undefined);
     setOpt(card, "eta", e.state === "queued" || e.state === "checking" ? e.eta : undefined);
     setOpt(card, "reason", e.reason);
     setOpt(card, "newerCommits", e.newerCommits);

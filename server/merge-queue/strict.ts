@@ -10,9 +10,9 @@ import { ENTRY_OPEN, type MergeEntry, type MergeEntryState } from "../../shared/
 type Ranked = Pick<MergeEntry, "id" | "branch" | "state" | "approval" | "release"> & { seq?: number };
 
 /** An approval's rank; an entry approved before ranks existed counts as approved before every ranked one. */
-export const rankOf = (e: Pick<MergeEntry, "approval">): number => e.approval.rank ?? 0;
+export const rankOf = (e: Pick<MergeEntry, "approval">): number => e.approval?.rank ?? 0;
 
-export const isStrict = (e: Pick<MergeEntry, "approval" | "release">): boolean => e.approval.order === "strict" && !e.release;
+export const isStrict = (e: Pick<MergeEntry, "approval" | "release">): boolean => e.approval?.order === "strict" && !e.release;
 
 /** The states a strict entry holds the line from while it is out of it (its chat fixing, the thread or the user
  *  deciding, a failed dry run, waiting for a fix before joining): every open state but in line. */

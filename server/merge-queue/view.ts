@@ -195,8 +195,8 @@ export function worktreeQueueInfo(view: MergeQueueView, branch: string): Worktre
     ...(e.lands ? { lands: e.lands } : {}),
     ...(e.holding ? { holding: e.holding } : {}),
     ...(e.heldBy ? { heldBy: e.heldBy } : {}),
-    ...(e.approval.order ? { order: e.approval.order } : {}),
-    ...(e.approval.set ? { set: e.approval.set } : {}),
+    ...(e.approval?.order ? { order: e.approval.order } : {}),
+    ...(e.approval?.set ? { set: e.approval.set } : {}),
     ...(view.review ? { reviewKit: true } : {}),
   };
 }

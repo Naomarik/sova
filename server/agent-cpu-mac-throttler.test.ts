@@ -176,11 +176,12 @@ describe("the cap", () => {
 });
 
 describe("landings first", () => {
-  test("while a step runs: one that wants CPU leaves the agents a quarter and takes the rest; an idle one leaves them three quarters", () => {
-    // [limit, the landing's demand, the agents' demand]: a landing that wants CPU gets min(its demand, the limit less
-    // the agents' quarter) and the agents min(their demand, that quarter); an idle landing (demand 0) leaves the agents
-    // up to three quarters. Never more than the limit together.
-    for (const [limit, landing, agentsDemand] of [[2, 4, 4], [4, 4, 4], [2, 1, 4], [1, 4, 4], [4, 1, 0.5], [2, 4, 0], [4, 3, 8]] as const) {
+  test("while a step runs: it gets what it uses, the agents what is left — at most three quarters, a quarter while it is held back", () => {
+    // [limit, the landing's demand, the agents' demand]: the landing gets min(its demand, the limit less what the agents
+    // use of their share); the agents get min(their demand, the share), where the share is what the step leaves, never
+    // more than three quarters, and a quarter while the step is held back (in debt, or paused). Never more than the
+    // limit together.
+    for (const [limit, landing, agentsDemand] of [[2, 0.1, 4], [2, 1, 4], [2, 4, 4], [4, 1, 0.5], [4, 3, 8], [1, 4, 4], [2, 0, 4], [4, 0, 8]] as const) {
       const { t, th, run } = setup(limit);
       const a = agentsDemand ? unit(t, th, { id: "agents", pid: 1000, n: 4, demand: agentsDemand / 4 }) : [];
       const l = unit(t, th, { id: "check", pid: 2000, kind: "landing", n: 2, demand: landing / 2 });
@@ -190,14 +191,16 @@ describe("landings first", () => {
       run(10_000);
       const usedL = cores(t, l, fl, 10_000);
       const usedA = cores(t, a, fa, 10_000);
-      const wantA = Math.min(agentsDemand, landing > 0 ? limit * (1 - HELD) : limit * HELD);
+      const share = Math.min(HELD, Math.max(1 - HELD, 1 - landing / limit));
+      const wantA = Math.min(agentsDemand, limit * share);
       const wantL = Math.min(landing, limit - wantA);
       const what = `limit ${limit}, landing ${landing}, agents ${agentsDemand}: landing ${usedL.toFixed(2)}, agents ${usedA.toFixed(2)}`;
       assert.ok(Math.abs(usedL - wantL) <= Math.max(0.05, wantL * 0.06), what);
       // The agents' share, give or take the tick the longest pause lets a heavy group run.
       assert.ok(Math.abs(usedA - wantA) <= Math.max(0.05, wantA * 0.12), what);
       assert.ok(usedA + usedL <= limit * 1.06, what);
-      if (landing <= limit - wantA) assert.ok(!t.sent.some(([p]) => l.includes(p) || p === 2000), `${what}: the landing was paused`);
+      // A step within the limit's three quarters is never paused; one past them may be.
+      if (landing <= limit * HELD) assert.ok(!t.sent.some(([p]) => l.includes(p) || p === 2000), `${what}: the landing was paused`);
     }
   });
 
@@ -542,6 +545,21 @@ describe("over a merge queue step", () => {
     assert.ok(Math.abs(s.othersNs / 1e10 - 2 * (1 - HELD)) <= 0.08, `others ${s.othersNs / 1e10}`);
     assert.ok(Math.abs(s.ownNs / 1e10 - 2 * HELD) <= 0.1, `own ${s.ownNs / 1e10}`);
     assert.ok(s.heldMs > 0, `the step was held back while the agents used their share: ${s.heldMs} ms`);
+  });
+
+  test("a step within what the limit leaves it is never held back: no held time for the time-out rule", () => {
+    const { t, th, run } = setup(2);
+    unit(t, th, { id: "agents", pid: 1000, n: 2, demand: 0.75 });
+    unit(t, th, { id: "check", pid: 2000, kind: "landing", n: 1, demand: 1 });
+    run(500);
+    const w = th.openWindow("check");
+    run(10_000);
+    const s = w.end();
+    // The agents want 1.5 cores and the check 1: it uses what it wants, the agents get what is left, and nothing is
+    // held back — so the time-out rule reads no held time at all.
+    assert.equal(s.heldMs, 0, `the step was never paused: ${JSON.stringify(s)}`);
+    assert.ok(Math.abs(s.ownNs / 1e10 - 1) <= 0.08, `own ${s.ownNs / 1e10}`);
+    assert.ok(Math.abs(s.othersNs / 1e10 - 1) <= 0.08, `others ${s.othersNs / 1e10}`);
   });
 
   test("the time-out rule's held time is the check's (the landings'), never the pauses that only keep the agents to their share", () => {

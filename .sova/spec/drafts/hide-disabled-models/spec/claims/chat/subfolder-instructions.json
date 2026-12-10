@@ -1,0 +1,47 @@
+{
+  "§chat.subfolder-instructions/loading": {
+    "kind": "behavior",
+    "requires": [
+      "§chat.transcript/setup-card-context"
+    ],
+    "authority": "accepted",
+    "agreed": {
+      "by": "user",
+      "at": "2026-11-17T18:13Z",
+      "source": "pi-session:4e642b8d-a7ef-468d-b331-0c649395fd26#66b3316c"
+    },
+    "evidence": "verified",
+    "code": [
+      "server/deeper-context.ts",
+      "server/deeper-context.test.ts",
+      "server/harness/pi/deeper-context.ts",
+      "server/harness/pi/contract.test.ts",
+      "server/harness/pi/reader.ts",
+      "shared/harness-history.ts",
+      "server/chat-manager.ts",
+      "server/chat-special.ts",
+      "server/chat-special.test.ts",
+      "server/project-overseer.test.ts",
+      "server/project-services/worker-verbs.test.ts",
+      "server/skill-descent.ts",
+      "server/subfolder-skills.integration.test.ts",
+      "server/context-scope.ts"
+    ]
+  },
+  "§chat/subfolder-instructions": {
+    "kind": "surface",
+    "authority": "accepted",
+    "agreed": {
+      "by": "user",
+      "at": "2026-11-17T18:13Z",
+      "source": "pi-session:4e642b8d-a7ef-468d-b331-0c649395fd26#66b3316c"
+    },
+    "evidence": "verified",
+    "code": [
+      "server/deeper-context.ts",
+      "server/harness/pi/deeper-context.ts",
+      "server/skill-descent.ts",
+      "server/context-scope.ts"
+    ]
+  }
+}

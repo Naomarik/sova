@@ -1,0 +1,427 @@
+{
+  "§app.decisions/align-triage": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "server/align-triage.ts",
+      "server/align-triage.test.ts",
+      "src/components/AlignDocCard.tsx",
+      "src/lib/align-triage.ts",
+      "src/lib/align-triage.test.ts"
+    ],
+    "requires": [
+      "§app.decisions/interface",
+      "§app.decisions/privacy",
+      "§app.decisions/attention-signals"
+    ],
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-10-29T10:39Z",
+      "source": "pi-session:b7999f38-4e7f-4cdd-bd4f-a02ec2c5b12b#0ef03167"
+    }
+  },
+  "§app.decisions/asks-user": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "server/attention-signals.ts",
+      "server/signals-store.ts",
+      "server/attention.ts",
+      "src/lib/signals.ts",
+      "src/lib/agents-board.ts",
+      "shared/protocol.ts",
+      "src/design/base.css",
+      "server/attention-signals.test.ts",
+      "server/signals-store.test.ts",
+      "server/attention.test.ts",
+      "src/lib/signals.test.ts",
+      "src/lib/agents-board.test.ts",
+      "server/sessions-index.ts",
+      "server/session-offers.ts",
+      "server/overseer.ts",
+      "server/merge-readiness.ts",
+      "server/merge-readiness.test.ts",
+      "server/session-branches.test.ts",
+      "server/merge-queue/wire.ts",
+      "src/components/Sidebar.tsx"
+    ],
+    "requires": [
+      "§app.decisions/attention-signals",
+      "§chat.alignment/session-mark",
+      "§chat.offers/card",
+      "§app.merge-queue/approve",
+      "§chat.worktrees/readiness",
+      "§chat.transcript-cards/answering",
+      "§app.decisions/merge-go-asks"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-09T14:38Z",
+      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#1d4351f5"
+    }
+  },
+  "§app.decisions/attention-signals": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "server/attention-signals.ts",
+      "server/turn-outcomes.ts",
+      "server/signals-store.ts",
+      "server/chat-manager.ts",
+      "server/sessions-index.ts",
+      "server/index.ts",
+      "server/attention-signals.test.ts",
+      "server/signals-store.test.ts",
+      "shared/protocol.ts",
+      "server/link-delivery.test.ts",
+      "server/test-wait.ts",
+      "server/app.ts",
+      "server/merge-readiness.ts",
+      "server/session-events.ts",
+      "server/decide-availability.ts",
+      "server/decide-availability.test.ts",
+      "src/components/Sidebar.tsx",
+      "src/lib/signals.ts",
+      "src/lib/signals.test.ts"
+    ],
+    "requires": [
+      "§app.decisions/interface",
+      "§app.decisions/privacy",
+      "§app.overseer/seen",
+      "§app.session-list/live-watch-scope"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-09T17:19Z",
+      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#e051157f"
+    }
+  },
+  "§app.decisions/backfill": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "server/tags-backfill.ts",
+      "server/session-tags.ts",
+      "server/tags-backfill.test.ts",
+      "server/test-wait.ts"
+    ],
+    "requires": [
+      "§app.decisions/session-tags"
+    ],
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-10-23T14:32Z",
+      "source": "pi-session:b12fa70a-e8d8-40c1-89f1-d1099cc1d8de#730a540e"
+    }
+  },
+  "§app.decisions/call-ledger": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "server/decide-runtime.ts",
+      "server/decide-runtime.test.ts"
+    ],
+    "requires": [
+      "§app.decisions/providers"
+    ]
+  },
+  "§app.decisions/interface": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "code": [
+      "server/decide.ts",
+      "server/decide.test.ts",
+      "server/decide-fake.ts"
+    ],
+    "requires": []
+  },
+  "§app.decisions/key": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "code": [
+      "server/decide-secret.ts",
+      "server/decide-routes.ts",
+      "server/overseer-redact.ts"
+    ],
+    "requires": []
+  },
+  "§app.decisions/list-rows": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "server/session-feed.ts",
+      "server/ws.ts",
+      "server/app.ts",
+      "shared/protocol.ts",
+      "src/lib/list-rows.ts",
+      "src/lib/list-rows.test.ts",
+      "src/lib/session-feed.ts",
+      "src/lib/session-feed.browser.test.ts",
+      "src/lib/summary-diff.ts",
+      "src/lib/api.ts",
+      "src/App.tsx",
+      "server/session-feed-rows.test.ts",
+      "server/session-feed-rows.parity.test.ts",
+      "server/list-rows-merge.test.ts",
+      "server/session-list-consumers.parity.test.ts",
+      "server/sessions-list-route.test.ts",
+      "src/lib/summary-diff.test.ts",
+      "server/restart-paths.ts",
+      "server/session-feed-saved.test.ts"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-06T16:31Z",
+      "source": "pi-session:01a24af8-c3bd-72ab-84b0-b278df71e813#28206eba"
+    },
+    "requires": [
+      "§app.session-list/listing-reuse"
+    ]
+  },
+  "§app.decisions/merge-followup": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "server/merge-followup.ts",
+      "server/merge-readiness.test.ts",
+      "server/merge-readiness.integration.test.ts",
+      "server/decide.ts",
+      "server/index.ts",
+      "server/app.ts",
+      "server/merge-readiness.ts",
+      "server/harness/pi/golden/expected/synthetic/align-merge/readiness-scan.json",
+      "src/lib/readiness.ts",
+      "src/lib/row-card.ts"
+    ],
+    "requires": [
+      "§app.decisions/interface",
+      "§app.decisions/privacy",
+      "§chat.worktrees/merge-card",
+      "§chat.merge-queue/chat-card"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-09T17:20Z",
+      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#e051157f"
+    }
+  },
+  "§app.decisions/merge-go-asks": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "requires": [
+      "§app.decisions/asks-user",
+      "§chat.worktrees/readiness",
+      "§app.merge-queue/approve",
+      "§app.merge-queue/standing-approval"
+    ],
+    "code": [
+      "server/attention-signals.ts",
+      "server/signals-store.ts",
+      "server/signals-store.test.ts",
+      "server/merge-readiness.ts",
+      "server/merge-readiness.test.ts",
+      "server/session-branches.test.ts",
+      "server/merge-queue/wire.ts"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-11-07T16:57Z",
+      "source": "pi-session:01a1b63e-6ef3-71fd-af21-1389de50cc23#e142ea9f"
+    }
+  },
+  "§app.decisions/privacy": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "unreviewed",
+    "code": [
+      "server/decide-settings.ts",
+      "server/decide-runtime.ts",
+      "server/attention-signals.ts",
+      "server/session-tags.ts",
+      "server/overseer-redact.ts",
+      "server/decide-settings.test.ts",
+      "server/overseer-redact.test.ts",
+      "server/search-tools-fake.ts",
+      "server/reconcile.ts",
+      "shared/decisions.ts",
+      "server/message-labels.ts",
+      "server/message-labeller.ts",
+      "server/decide-outgoing.test.ts",
+      "server/time-spent-routes.ts",
+      "server/index.ts"
+    ],
+    "requires": [
+      "§app.decisions/providers"
+    ],
+    "agreed": {
+      "by": "omar",
+      "at": "2026-11-07T11:19Z",
+      "source": "pi-session:b06e603a-07aa-4e97-9efa-361431fbfd1c#e3aeae48"
+    }
+  },
+  "§app.decisions/providers": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "server/decide-jev.ts",
+      "server/decide-llm.ts",
+      "server/decide-chain.ts",
+      "server/decide-runtime.ts",
+      "server/decide-chain.test.ts",
+      "server/decide-jev.test.ts",
+      "server/decide-llm.test.ts",
+      "server/memory/settings.test.ts"
+    ],
+    "requires": [
+      "§app.decisions/interface",
+      "§app.settings-dialog/models"
+    ],
+    "agreed": {
+      "by": "omar",
+      "at": "2026-11-07T03:53Z",
+      "source": "pi-session:b06e603a-07aa-4e97-9efa-361431fbfd1c#77903386"
+    }
+  },
+  "§app.decisions/push": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "server/ws.ts",
+      "server/session-feed.ts",
+      "src/lib/session-feed.ts",
+      "src/components/Sidebar.tsx",
+      "server/session-feed.test.ts",
+      "src/lib/summary-diff.ts",
+      "src/lib/summary-diff.test.ts",
+      "shared/protocol.ts",
+      "src/lib/signals.ts",
+      "src/lib/signals.test.ts",
+      "server/events.ts",
+      "server/index.ts",
+      "server/session-feed-watch.ts",
+      "server/session-feed-watch.test.ts",
+      "server/session-feed.integration.test.ts",
+      "server/list-generation.ts",
+      "server/merge-readiness.ts",
+      "server/overseer.ts",
+      "server/events.test.ts",
+      "src/App.tsx",
+      "src/lib/poll.ts",
+      "src/lib/session-feed.browser.test.ts",
+      "server/chat-handle-remote.ts",
+      "server/worktrees.ts",
+      "server/merge-readiness.test.ts",
+      "server/session-groups.ts",
+      "server/session-feed-publish.test.ts",
+      "src/lib/page-back.ts"
+    ],
+    "requires": [
+      "§app.decisions/attention-signals",
+      "§app.decisions/session-tags",
+      "§app.decisions/list-rows"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-08T02:45Z",
+      "source": "pi-session:2336cfe9-1781-4aaf-9e21-56d6c36df1d5#40f01816"
+    }
+  },
+  "§app.decisions/session-tags": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "server/session-tags.ts",
+      "server/sessions-index.ts",
+      "server/session-tags.test.ts",
+      "server/state-stores.test.ts"
+    ],
+    "requires": [
+      "§app.decisions/interface",
+      "§app.decisions/privacy"
+    ],
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-11-29T01:52Z",
+      "source": "pi-session:bbe9f0e6-3a09-4812-859f-3934e669df3d#b1d07c6a"
+    }
+  },
+  "§app.decisions/team-stall": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "server/attention-signals.ts",
+      "server/signals-store.ts",
+      "server/attention.ts",
+      "server/overseer.ts",
+      "server/attention-signals.test.ts",
+      "server/attention.test.ts",
+      "src/components/Sidebar.tsx",
+      "src/lib/signals.ts",
+      "src/lib/signals.test.ts"
+    ],
+    "requires": [
+      "§app.decisions/attention-signals",
+      "§app.overseer/attention-digest"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-09T14:38Z",
+      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#1d4351f5"
+    }
+  },
+  "§app.decisions/worker-report": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "server/worker-checks.ts",
+      "server/worker-checks.test.ts",
+      "src/lib/worker-checks.ts",
+      "src/lib/worker-checks.test.ts"
+    ],
+    "requires": [
+      "§app.decisions/interface",
+      "§app.decisions/privacy",
+      "§app.decisions/attention-signals",
+      "§app.subagents-pane/worker-rows"
+    ],
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-10-23T14:32Z",
+      "source": "pi-session:b12fa70a-e8d8-40c1-89f1-d1099cc1d8de#730a540e"
+    }
+  },
+  "§app/decisions": {
+    "kind": "surface",
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "shared/protocol.ts",
+      "server/decide.ts"
+    ],
+    "notOwned": [
+      "§app.overseer/attention-digest",
+      "§app.overseer/seen",
+      "§chat.alignment/session-mark"
+    ],
+    "agreed": {
+      "by": "omar",
+      "at": "2026-11-07T03:53Z",
+      "source": "pi-session:b06e603a-07aa-4e97-9efa-361431fbfd1c#77903386"
+    }
+  }
+}

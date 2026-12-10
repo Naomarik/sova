@@ -1,0 +1,80 @@
+{
+  "§chat.kill-guard/broad-names": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "server/shell-guard.ts",
+      "server/shell-guard.test.ts"
+    ],
+    "requires": [
+      "§chat.kill-guard/refusal"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-11-03T20:37Z",
+      "source": "pi-session:01a1a223-d1c6-777f-889a-669e88c11280#dfa41b22"
+    }
+  },
+  "§chat.kill-guard/limits": {
+    "kind": "note",
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "code": [
+      "server/shell-guard.ts",
+      "server/chat-shell.ts"
+    ],
+    "requires": [
+      "§chat.kill-guard/refusal",
+      "§chat/sandbox"
+    ]
+  },
+  "§chat.kill-guard/refusal": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "code": [
+      "server/shell-guard.ts",
+      "server/shell-guard.test.ts",
+      "server/shell-guard-extension.ts",
+      "server/chat-manager.ts",
+      "server/project-services/worker-verbs.test.ts",
+      "server/harness/pi/shell-guard-session.integration.test.ts",
+      "server/chat-manager-defaults.test.ts",
+      "server/chat-shell.ts",
+      "server/chat-shell.test.ts"
+    ],
+    "requires": [
+      "§app/claude-code-provider",
+      "§app.chat-processes/workers"
+    ],
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-11-07T17:26Z",
+      "source": "pi-session:4f394f82-707c-4335-a9f0-dfacbbbe4a11#d57957c0"
+    }
+  },
+  "§chat/kill-guard": {
+    "kind": "surface",
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "code": [
+      "server/shell-guard.ts",
+      "server/shell-guard-extension.ts",
+      "server/chat-manager.ts",
+      "server/chat-shell.ts"
+    ],
+    "requires": [
+      "§app/claude-code-provider",
+      "§app.chat-processes/workers"
+    ],
+    "notOwned": [
+      "§chat/sandbox"
+    ],
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-11-07T12:39Z",
+      "source": "pi-session:01a1b2ec-ac6a-73d4-9fe9-b83cb85cdc7f#008f8e00"
+    }
+  }
+}

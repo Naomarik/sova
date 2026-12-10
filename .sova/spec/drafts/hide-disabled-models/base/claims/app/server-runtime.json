@@ -1,0 +1,471 @@
+{
+  "§app.server-runtime/choice": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "scripts/start-server.sh",
+      "server/runtime-choice.ts",
+      "server/runtime-choice.test.ts",
+      "server/runtime-choice.integration.test.ts",
+      "scripts/dev-server.mjs",
+      "package.json",
+      "scripts/run-tests.mjs",
+      ".sova/project.json",
+      "README.md",
+      "AGENTS.md",
+      "agents/server/overview.md",
+      "agents/testing/overview.md",
+      "CONTRIBUTING.md",
+      "scripts/dev-server.integration.test.ts",
+      "server/chat-runtime/bun.ts",
+      "server/chat-host.ts",
+      "docs/running-as-a-service.md"
+    ],
+    "requires": [],
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-10-13T12:56Z"
+    }
+  },
+  "§app.server-runtime/fallback": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "scripts/start-server.sh",
+      "server/runtime-choice.ts",
+      "server/runtime-choice.test.ts",
+      "server/runtime-choice.integration.test.ts",
+      "scripts/dev-server.mjs",
+      "scripts/run-tests.mjs"
+    ],
+    "requires": [
+      "§app.server-runtime/choice"
+    ]
+  },
+  "§app.server-runtime/health": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "server/index.ts",
+      "server/runtime-choice.ts",
+      "server/runtime-choice.test.ts",
+      "server/runtime-choice.integration.test.ts",
+      "server/app.ts",
+      "server/chat-host.ts",
+      "server/chat-runtime/generations.ts"
+    ],
+    "requires": [
+      "§chat.profiles/live-commit",
+      "§app.server-runtime/choice"
+    ],
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-10-13T12:56Z"
+    }
+  },
+  "§app.server-runtime/migrations": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "unreviewed",
+    "requires": [],
+    "code": [
+      "migrations/manifest.json",
+      "AGENTS.md",
+      "migrations/README.md",
+      "migrations/playbook-config-old-place/index.mjs",
+      "migrations/system-playbooks-old-paths/index.mjs",
+      "server/migrations.test.ts",
+      "migrations/playbook-config-old-place/index.d.mts",
+      "migrations/system-playbooks-old-paths/index.d.mts",
+      "package.json",
+      "server/merge-queue/thread.ts",
+      "server/merge-queue/settings-edit.ts",
+      "server/project-services/tools.ts",
+      "system-playbooks/project-setup/scripts/project-setup.mjs",
+      "system-playbooks/release-maker/scripts/release-maker.mjs",
+      ".sova/project.json",
+      ".sova/playbook-config/release/scripts/sova-release.mjs",
+      ".sova/playbook-config/release/PLAYBOOK.md"
+    ],
+    "agreed": {
+      "by": "operator",
+      "at": "2026-11-20T08:13Z",
+      "source": "pi-session:01a1f626-6a7d-7310-ab0c-516a02f2bec5#b76fd41e"
+    }
+  },
+  "§app.server-runtime/pi-workers": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "pi-config/extensions/subagents/runner.ts",
+      "pi-config/extensions/subagents/README.md",
+      "server/chat-runtime/bun.ts",
+      "server/chat-runtime/worker-feed.test.ts",
+      "server/chat-host.ts"
+    ],
+    "requires": [
+      "§app.server-runtime/choice"
+    ],
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-10-13T12:56Z"
+    }
+  },
+  "§app.server-runtime/quirks": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "code": [
+      "server/runtime-quirks.ts",
+      "server/runtime-quirks.test.ts",
+      "server/runtime-quirks.integration.test.ts",
+      "server/bun-quirks-canary.test.ts",
+      "server/bun-quirks-canary.integration.test.ts",
+      "server/sibling-case.test.ts",
+      "docs/bun-quirks.md",
+      "scripts/run-tests.mjs",
+      "server/chat-manager.ts",
+      "server/extensions.ts",
+      "server/resource-monitor.ts",
+      "pi-config/extensions/claude-code/tests/hermetic-env.mjs",
+      "server/stall-recorder.ts"
+    ],
+    "requires": [
+      "§app.server-runtime/choice",
+      "§chat.transcript/runaway-stream",
+      "§app.resource-monitor/lightness-budget"
+    ],
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-12-01T20:37Z",
+      "source": "pi-session:bbe9f0e6-3a09-4812-859f-3934e669df3d#d69ca7a9"
+    }
+  },
+  "§app.server-runtime/slow-groups": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "code": [
+      "scripts/test-groups.mjs",
+      "server/test-groups.test.ts",
+      "server/settings-browser.integration.test.ts",
+      "agents/testing/overview.md",
+      "server/settings-browser-temp.test.helper.ts",
+      "server/settings-browser-temp.test.ts",
+      "server/forms-browser.test.helper.ts",
+      "server/test-helpers.test.ts",
+      "server/chat-homes/scale.integration.test.ts",
+      "scripts/bench-chat-homes/bench.ts"
+    ],
+    "requires": [
+      "§app.server-runtime/test-tiers"
+    ],
+    "agreed": {
+      "by": "omar",
+      "at": "2026-11-26T02:43Z",
+      "source": "pi-session:bba371e6-c04d-4cbe-88ff-2e14aab0de49#794f40ca"
+    }
+  },
+  "§app.server-runtime/state-files": {
+    "kind": "behavior",
+    "requires": [],
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "server/state-file.ts",
+      "server/state-file.test.ts",
+      "pi-config/extensions/state-file/state-file.ts",
+      "server/web-sessions.ts",
+      "server/chat-workers.ts",
+      "server/chat-runtime/inflight.ts",
+      "pi-config/extensions/claude-code/accounts.ts",
+      "pi-config/extensions/mode/delegate.ts",
+      "pi-config/extensions/provider-limits/gate.ts",
+      "pi-config/extensions/subagents/subagent-profiles.ts",
+      "server/state-stores.test.ts",
+      "pi-config/extensions/state-file/state-file.test.ts",
+      "pi-config/extensions/state-file/parity-cases.json",
+      "pi-config/extensions/state-file/parity.ts",
+      "server/archived-sessions.ts",
+      "server/seen.ts",
+      "server/session-titles.ts",
+      "server/session-groups.ts",
+      "server/session-tags.ts",
+      "server/session-names.ts",
+      "server/sova-chat-names.ts",
+      "server/profile-trust.ts",
+      "server/signals-store.ts",
+      "server/turn-outcomes.ts",
+      "server/merge-followup.ts",
+      "server/automation-session.ts",
+      "server/schedule-routes.ts",
+      "server/playbook-runs/start.ts",
+      "server/projects/runtime-routes.ts",
+      "server/merge-queue/thread.ts",
+      "server/transport/agent-wire.ts",
+      "server/sessions-index.ts",
+      "server/chat-runtime/inflight.test.ts",
+      "server/chat-workers.test.ts",
+      "server/session-summaries-store.ts",
+      "server/session-summaries-saved.test.ts",
+      "server/session-scan.ts"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-06T16:31Z",
+      "source": "pi-session:01a24af8-c3bd-72ab-84b0-b278df71e813#28206eba"
+    }
+  },
+  "§app.server-runtime/test-agent-fence": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "code": [
+      "server/testing/scratch-agent-dir.ts",
+      "server/merge-queue/wire-unserved.integration.test.ts",
+      "server/archived-sessions.ts"
+    ],
+    "requires": [
+      "§app.server-runtime/test-tiers"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-11-24T11:20Z",
+      "source": "pi-session:bba371e6-c04d-4cbe-88ff-2e14aab0de49#1a08fb1a"
+    }
+  },
+  "§app.server-runtime/test-chat-slice": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "requires": [
+      "§app.server-runtime/test-tiers",
+      "§app.load-priority/ceiling",
+      "§app/chat-processes"
+    ],
+    "code": [
+      "scripts/run-tests.mjs",
+      "scripts/test-env.mjs",
+      "scripts/test-env.d.mts",
+      "scripts/test-tier-guard.mjs",
+      "server/test-env.test.ts",
+      "scripts/run-tests.integration.test.ts"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-04T11:16Z",
+      "source": "pi-session:7e70fd23-ffdc-4a93-8f81-e3340dca0581#8d4deb47"
+    }
+  },
+  "§app.server-runtime/test-coverage": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "scripts/every-test-runs.test.ts",
+      "scripts/run-by-hand-tests.json",
+      "scripts/node-test-suite.test.helper.ts",
+      "scripts/pi-config-install.integration.test.ts",
+      "scripts/hermetic-agent-dir.integration.test.ts",
+      "scripts/whatsapp-sender.integration.test.ts",
+      "scripts/site-screens.integration.test.ts",
+      "scripts/merge-checks/suite-homes.test.ts",
+      "pi-config/README.md",
+      "pi-config/extensions/claude-code/tests/hermetic-env.mjs",
+      "pi-config/extensions/claude-code/tests/chat-env.mjs",
+      "pi-config/extensions/claude-code/tests/with-home.mjs",
+      "pi-config/extensions/sandbox/tests/redteam-home.mjs",
+      "agents/extensions/overview.md",
+      "agents/testing/overview.md",
+      "scripts/merge-checks/lib.mjs",
+      "scripts/merge-checks/ext-suites.mjs",
+      "scripts/test-env.mjs"
+    ],
+    "requires": [
+      "§app.server-runtime/test-tiers",
+      "§app.server-runtime/test-env"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-11-29T08:27Z",
+      "source": "pi-session:01a221a6-c28c-709c-a46f-bd8ca5b3a098#a41d69b4"
+    }
+  },
+  "§app.server-runtime/test-env": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "scripts/test-env.mjs",
+      "scripts/run-tests.mjs",
+      "server/test-cache-guard.test.ts",
+      "agents/testing/overview.md",
+      "scripts/test-temp-root.mjs",
+      "scripts/test-temp-root.test.ts"
+    ],
+    "requires": [
+      "§app.server-runtime/test-tiers"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-11-11T14:09Z",
+      "source": "pi-session:01a1ca84-b3de-7601-9d6d-7e61cbb746c9#a4b61b34"
+    }
+  },
+  "§app.server-runtime/test-repo-fence": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "code": [
+      "scripts/run-tests.mjs",
+      "pi-config/extensions/claude-code/tests/hermetic-env.mjs",
+      "server/test-scratch.ts",
+      "server/test-repo-fence.integration.test.ts",
+      "server/reconcile.test.ts",
+      "server/test-wait.ts",
+      "server/reconcile.integration.test.ts",
+      "server/spec-tool-fake.ts",
+      "server/project-coding-runtime.test.ts",
+      "server/overseer-org-tools.test.ts",
+      "server/search-tools-fake.ts",
+      "server/org-about-privacy.test.ts",
+      "server/org-about-privacy.integration.test.ts",
+      "agents/testing/overview.md"
+    ],
+    "requires": [
+      "§app.server-runtime/choice"
+    ]
+  },
+  "§app.server-runtime/test-reuse": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "scripts/run-tests.mjs",
+      "scripts/test-cache.mjs",
+      "scripts/test-cache.test.ts",
+      "scripts/test-cache-guard.test.ts",
+      "scripts/test-cache-guard.integration.test.ts",
+      "server/test-cache-guard.test.ts",
+      "scripts/test-tier-guard.mjs",
+      "package.json",
+      "agents/testing/overview.md",
+      "server/test-cache-guard.integration.test.ts"
+    ],
+    "requires": [
+      "§app.server-runtime/test-tiers",
+      "§app.server-runtime/test-env"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-11-05T03:57Z",
+      "source": "pi-session:4c2be31e-b72f-4e3c-ae0b-8e551d522e03#18bf7727"
+    }
+  },
+  "§app.server-runtime/test-tiers": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "scripts/run-tests.mjs",
+      "scripts/test-tier-guard.mjs",
+      "scripts/test-changed.mjs",
+      "scripts/test-changed.d.mts",
+      "server/tier-guard.test.ts",
+      "server/run-tests-changed.test.ts",
+      "server/harness-boundary.test.ts",
+      "package.json",
+      "AGENTS.md",
+      "agents/testing/overview.md",
+      "server/testing/agent-dir.ts",
+      "server/outline-no-claude.test.ts",
+      "scripts/test-groups.mjs",
+      "scripts/test-groups.d.mts",
+      "server/test-groups.test.ts",
+      ".sova/playbook-config/release/references/checks.md",
+      "scripts/test-report.mjs",
+      "scripts/test-env.mjs",
+      "server/test-env.test.ts",
+      "server/test-env.integration.test.ts",
+      "scripts/test-report.test.ts",
+      "scripts/run-tests.integration.test.ts",
+      "scripts/run-tests-picked-groups.integration.test.ts",
+      "scripts/runner-copy.test.helper.ts",
+      "scripts/fake-agy.mjs",
+      "server/antigravity/launch.integration.test.ts",
+      "pi-config/extensions/process-facts/process-facts.ts",
+      "pi-config/extensions/process-facts/process-facts.test.ts",
+      "scripts/process-probes.test.ts",
+      "server/mesh/app-test-fixtures.ts"
+    ],
+    "requires": [
+      "§app.server-runtime/choice",
+      "§app.claude-code-provider/one-program",
+      "§app.server-runtime/slow-groups"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-11-29T08:27Z",
+      "source": "pi-session:01a221a6-c28c-709c-a46f-bd8ca5b3a098#a41d69b4"
+    }
+  },
+  "§app.server-runtime/typecheck": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "scripts/typecheck.mjs",
+      "tsconfig.tools.json",
+      "package.json",
+      "pi-config/extensions/claude-code/provider/typecheck.mjs",
+      "agents/testing/overview.md",
+      "agents/extensions/overview.md"
+    ],
+    "requires": [],
+    "agreed": {
+      "by": "user",
+      "at": "2026-11-29T08:26Z",
+      "source": "pi-session:01a221a6-c28c-709c-a46f-bd8ca5b3a098#a41d69b4"
+    }
+  },
+  "§app.server-runtime/typecheck-reuse": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "scripts/checked.mjs",
+      "package.json",
+      "scripts/test-cache.mjs",
+      "scripts/test-cache-checked.integration.test.ts",
+      "scripts/typecheck.mjs"
+    ],
+    "requires": [
+      "§app.server-runtime/test-reuse",
+      "§app.server-runtime/typecheck"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-11-29T08:27Z",
+      "source": "pi-session:01a221a6-c28c-709c-a46f-bd8ca5b3a098#a41d69b4"
+    }
+  },
+  "§app/server-runtime": {
+    "kind": "surface",
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "scripts/start-server.sh",
+      "server/runtime-choice.ts",
+      "server/runtime-choice.test.ts",
+      "server/runtime-choice.integration.test.ts"
+    ],
+    "notOwned": [
+      "§app.claude-code-provider/one-program",
+      "§app/chat-processes",
+      "§chat.profiles/live-commit"
+    ]
+  }
+}

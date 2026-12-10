@@ -1,0 +1,47 @@
+{
+  "§app.session-commands/sessions-sweep": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "requires": [
+      "§app/session-commands"
+    ],
+    "code": [
+      "shared/commands/sessions.ts",
+      "shared/commands-ids.json",
+      "server/commands-sessions.test.ts",
+      "server/commands-fuzz.test.ts",
+      "server/commands-fuzz/known-500.json",
+      "server/commands-inventory/baseline.json",
+      "docs/commands.md",
+      "src/card-toolkit/commands.gen.ts",
+      "server/json-body.ts",
+      "server/json-body.test.ts",
+      "server/app.ts",
+      "server/updates/routes.ts",
+      "server/preview-kept.ts",
+      "server/preview-kept.test.ts",
+      "server/updates/routes.test.ts",
+      "server/projects/routes.ts",
+      "server/voice/service.ts"
+    ],
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-12-01T20:37Z",
+      "source": "pi-session:bbe9f0e6-3a09-4812-859f-3934e669df3d#d69ca7a9"
+    }
+  },
+  "§app/session-commands": {
+    "kind": "surface",
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "code": [
+      "shared/commands-catalog.ts",
+      "shared/commands/types.ts",
+      "shared/commands/sessions.ts",
+      "shared/commands/projects.ts",
+      "shared/commands/overseer.ts",
+      "shared/commands/other.ts"
+    ]
+  }
+}

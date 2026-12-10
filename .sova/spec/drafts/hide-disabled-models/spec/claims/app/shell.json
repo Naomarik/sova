@@ -1,0 +1,245 @@
+{
+  "§app.shell/home-folder": {
+    "kind": "behavior",
+    "requires": [
+      "§design/copy-deck"
+    ],
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "code": [
+      "src/lib/home-folder.ts",
+      "src/lib/home-folder.test.ts",
+      "src/App.tsx",
+      "src/lib/format.ts",
+      "src/lib/format.test.ts",
+      "src/components/ExtensionsSettings.tsx",
+      "src/components/FolderPicker.tsx"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-03T19:28Z",
+      "source": "pi-session:094dd5d5-0a99-4f65-93fd-9ba35a0a4337#85e795ff"
+    }
+  },
+  "§app.shell/installable": {
+    "kind": "behavior",
+    "requires": [
+      "§app/notifications",
+      "§app/access"
+    ],
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "code": [
+      "public/manifest.webmanifest",
+      "public/sw.js",
+      "src/sw-register.ts",
+      "index.html",
+      "vite.config.ts",
+      "scripts/sw-stamp.ts"
+    ],
+    "agreed": {
+      "by": "Omar (user)",
+      "at": "2026-11-28T10:45Z",
+      "source": "pi-session:da51b198-e85e-4589-9f17-dc13998d2baf#7d8292ae"
+    }
+  },
+  "§app.shell/missing-folder-home": {
+    "kind": "behavior",
+    "requires": [
+      "§app.shell/the-open-failure-banner",
+      "§chat.sandbox/what-on-enforces",
+      "§chat.transcript/anatomy"
+    ],
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "server/session-cwd.ts",
+      "server/chat-manager.ts",
+      "server/harness/pi/open.ts",
+      "shared/protocol.ts",
+      "shared/chat-runtime.ts",
+      "server/chat-runtime/mirror.ts",
+      "server/tours/context.ts",
+      "server/tours/sandbox.ts",
+      "src/lib/open-failure.ts",
+      "src/components/ChatView.tsx",
+      "pi-config/extensions/sandbox/index.ts",
+      "pi-config/extensions/sandbox/policy.ts",
+      "pi-config/extensions/sandbox/session-policy.ts",
+      "server/session-cwd-fallback.test.ts",
+      "src/lib/open-failure.test.ts",
+      "pi-config/extensions/sandbox/tests/policy.unit.test.ts",
+      "server/chat-host.test.ts",
+      "server/chat-config.test.ts",
+      "server/context-scope.ts",
+      "server/context-scope.integration.test.ts"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-11-17T18:13Z",
+      "source": "pi-session:4e642b8d-a7ef-468d-b331-0c649395fd26#66b3316c"
+    }
+  },
+  "§app.shell/on-demand-screens": {
+    "kind": "behavior",
+    "requires": [
+      "§app.shell/viewport"
+    ],
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "src/App.tsx",
+      "src/app.css",
+      "src/lib/screen-focus.ts",
+      "public/sw.js",
+      "vite.config.ts",
+      "scripts/bundle-size.ts",
+      "src/app-lazy-screens.test.ts",
+      "server/lazy-screens-focus.integration.test.ts",
+      "src/lib/module-load.ts",
+      "scripts/sw-stamp.ts",
+      "scripts/sw-stamp.test.ts"
+    ],
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-12-02T17:12Z",
+      "source": "pi-session:43957ab6-6111-4791-a8e1-7a49309ecb07#d8035c43"
+    }
+  },
+  "§app.shell/overview": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "src/App.tsx",
+      "src/lib/overview-route.ts",
+      "src/lib/overview-route.test.ts",
+      "src/components/Sidebar.tsx",
+      "src/home.css",
+      "src/components/ArchiveCleanup.tsx",
+      "src/components/GroupView.tsx",
+      "src/components/InsightsPage.tsx",
+      "src/components/ui.tsx",
+      "src/design/base.css",
+      "src/components/NewSessionDialog.tsx",
+      "server/extensions.ts",
+      "server/sidebar-scroll.integration.test.ts",
+      "server/sidebar-guide-lines.integration.test.ts",
+      "server/needs-you-rows-ui.integration.test.ts"
+    ],
+    "requires": [
+      "§chat.transcript/landing-page",
+      "§app.session-list/anatomy",
+      "§app.projects/home-cards"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-11-04T22:53Z",
+      "source": "pi-session:01a1a881-85c2-72d2-b9d3-5a1d4c60dbfe#b1ee7dfc"
+    }
+  },
+  "§app.shell/remote-session-chips": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "unreviewed",
+    "code": [
+      "src/components/RemoteStatus.tsx"
+    ]
+  },
+  "§app.shell/resizing-the-sessions-pane": {
+    "kind": "behavior",
+    "requires": [
+      "§app/session-list",
+      "§app.session-list/spine"
+    ],
+    "authority": "accepted",
+    "evidence": "unreviewed",
+    "code": [
+      "src/components/SidebarResizer.tsx",
+      "src/lib/sidebar-width.ts",
+      "src/lib/sidebar-width.test.ts"
+    ]
+  },
+  "§app.shell/spine-column": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "requires": [
+      "§app.shell/resizing-the-sessions-pane"
+    ]
+  },
+  "§app.shell/the-open-failure-banner": {
+    "kind": "behavior",
+    "requires": [
+      "§chat.transcript/anatomy"
+    ],
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "src/lib/open-failure.ts",
+      "server/chat-manager.ts"
+    ]
+  },
+  "§app.shell/viewport": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "requires": [
+      "§app/shell",
+      "§chat.composer/tokens"
+    ],
+    "code": [
+      "index.html",
+      "src/app.css",
+      "src/design/base.css",
+      "src/main.tsx"
+    ],
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-10-22T00:49Z",
+      "source": "pi-session:aaa55e42-efea-4624-8d25-f08fbba7fb25#e92e5471"
+    }
+  },
+  "§app.shell/window-controls-overlay": {
+    "kind": "behavior",
+    "requires": [
+      "§app.shell/installable",
+      "§app.shell/viewport",
+      "§design.ground-rules/theme"
+    ],
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "code": [
+      "src/window-controls.css",
+      "index.html",
+      "src/main.tsx",
+      "src/lib/push.ts"
+    ],
+    "agreed": {
+      "by": "Omar",
+      "at": "2026-11-04T12:24Z",
+      "source": "pi-session:01a1a628-48c2-7136-a762-464d5bf0599f#d0ac6d72"
+    }
+  },
+  "§app/shell": {
+    "kind": "surface",
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "src/App.tsx",
+      "src/design/base.css",
+      "server/forms-dialog-frame-browser.integration.test.ts",
+      "src/lib/design-history.ts"
+    ],
+    "notOwned": [
+      "§app/session-list",
+      "§chat/transcript",
+      "§app/access"
+    ],
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-11-10T11:43Z",
+      "source": "pi-session:0e2ea24a-22d2-4ec7-a1df-46bf85135214#1341c7a7"
+    }
+  }
+}

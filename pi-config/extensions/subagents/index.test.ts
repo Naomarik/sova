@@ -6195,7 +6195,7 @@ test("runtime fallback: a fallback the user's settings turned off is never named
 		await h.tick(60);
 		const body = at(itemsOf(h, "ag_01"), 0).body;
 		assert.match(body, /Monitor monitor \(ag_03\) in team_01 stopped: its primary pi\/ollama-cloud\/deepseek-v4\.1-flash\/low hit its monthly usage limit \(429: .*\), and its fallback is turned off for subagents in the user's model settings\./);
-		const notice = at(at(h.parentMessages("team-notice"), 0), 0).content;
+		const notice: string = (at(h.parentMessages("team-notice"), 0) as any[])[0].content;
 		for (const text of [body, notice]) assert.ok(!text.includes("claude-sonnet-5-5"), `the turned-off fallback is never named: ${text}`);
 		assert.equal(h.workers.length + h.created.length, 3, "nothing started on it");
 	} finally { await h.cleanup(); fs.rmSync(policyDir, { recursive: true, force: true }); }

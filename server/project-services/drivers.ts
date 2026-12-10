@@ -785,9 +785,10 @@ export class DetachedDriver implements Driver {
     return rec;
   }
   /** The table for one decision: where reading it runs a program (`ps`, off Linux), one look taken without blocking
-      the server, scoped to `pids` when given; /proc is read as it is. */
+      the server, scoped to `pids` when given; /proc is read as it is. A look that could not be read is never taken
+      as every process gone: the decision reads the table itself instead. */
   private async view(pids?: number[]): Promise<ProcTable> {
-    return this.table.look ? this.table.look(pids) : this.table;
+    return this.table.look ? this.table.look(pids).catch(() => this.table) : this.table;
   }
   /** The recorded process is alive, is the one recorded (not a reuse of its pid), and still leads its unit. */
   private live(r: ProcRecord | null, t: ProcTable = this.table): boolean {
@@ -863,7 +864,7 @@ export class DetachedDriver implements Driver {
           if (sig) this.signals.set(spec.unit, sig);
         });
         child.unref();
-        const t = await this.view([pid]).catch(() => this.table);
+        const t = await this.view([pid]);
         ok({ pid, start: t.startOf(pid) ?? "", clock: t.kind, argv: spec.argv, cwd: spec.cwd, env: spec.env, at: new Date().toISOString(), t: this.now() });
       });
     });

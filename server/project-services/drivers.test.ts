@@ -246,6 +246,39 @@ test("detached, where reading the table runs a program (ps, off Linux): status, 
   }
 });
 
+test("detached: a look ps could not read is never every process gone: the decision reads the table itself", async () => {
+  const root = mkdtempSync(join(tmpdir(), "sova-detached-failed-look-"));
+  after(() => rmSync(root, { recursive: true, force: true }));
+  const procs = join(root, "procs");
+  mkdirSync(procs, { recursive: true });
+  writeFileSync(join(procs, "u.json"), JSON.stringify({ pid: 6100, start: "S0", clock: "ps", argv: ["true"], cwd: root, env: {}, at: "" }));
+  let entries: ProcEntry[] = [{ pid: 6100, ppid: 1, pgid: 6100, sid: null, zombie: false }];
+  const table: ProcTable = {
+    kind: "ps",
+    sessions: false,
+    list: () => entries,
+    get: (pid) => entries.find((e) => e.pid === pid) ?? null,
+    startOf: (pid) => (entries.some((e) => e.pid === pid) ? "S0" : null),
+    look: () => Promise.reject(new Error("ps could not be read (exit 1: ps: process id too large: 999999)")),
+  };
+  const sent: [number, string][] = [];
+  const realKill = process.kill;
+  process.kill = ((pid: number, sig: NodeJS.Signals) => {
+    sent.push([pid, sig]);
+    entries = entries.filter((e) => e.pid !== pid);
+    return true;
+  }) as typeof process.kill;
+  try {
+    const d = new DetachedDriver(200, { table, procsDir: () => procs, logsDir: () => join(root, "logs"), restart: true });
+    assert.deepEqual(await d.status("u"), { state: "active", pid: 6100 }, "a live unit stays active");
+    assert.deepEqual(await d.tick(), [], "the watch starts no second copy");
+    await d.stop("u");
+    assert.deepEqual(sent, [[6100, "SIGTERM"]], "a stop still finds the unit's processes");
+  } finally {
+    process.kill = realKill;
+  }
+});
+
 test("detached: a stop or a start of a unit while the restart watch's look of it runs is left to stand: the watch starts nothing", async () => {
   const root = mkdtempSync(join(tmpdir(), "sova-detached-race-"));
   after(() => rmSync(root, { recursive: true, force: true }));

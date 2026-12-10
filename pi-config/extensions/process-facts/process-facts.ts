@@ -43,7 +43,8 @@ export interface ProcTable {
 	 * that look: one moment's entries and start times. `pids`: only those (one scoped `ps`); none: the whole table.
 	 * Each look runs `ps` of its own, begun after it was asked for, so it never answers from before the caller's last
 	 * action. Only a table whose reads run a program has it (ps); /proc's reads
-	 * are file reads, and its callers read the table itself.
+	 * are file reads, and its callers read the table itself. It rejects when `ps` could not be read (it failed, or
+	 * refused its arguments): a failed read is never an empty table, which would say every process is gone.
 	 */
 	look?(pids?: number[]): Promise<ProcTable>;
 }
@@ -98,14 +99,14 @@ export type SyncExec = (file: string, args: string[]) => { code: number; stdout:
     across a DST change). */
 export const procReadEnv = (env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv => ({ ...env, LC_ALL: "C", TZ: "UTC" });
 
-/** Run a program to completion by argv, asynchronously (tests fake it). */
-export type AsyncExec = (file: string, args: string[]) => Promise<{ code: number; stdout: string }>;
+/** Run a program to completion by argv, asynchronously (tests fake it); `stderr` where it was kept. */
+export type AsyncExec = (file: string, args: string[]) => Promise<{ code: number; stdout: string; stderr?: string }>;
 
 export const realAsyncExec: AsyncExec = (file, args) =>
 	new Promise((done) =>
-		execFile(file, args, { encoding: "utf8", timeout: 5_000, maxBuffer: 64 * 1024 * 1024, env: procReadEnv() }, (err, stdout) => {
+		execFile(file, args, { encoding: "utf8", timeout: 5_000, maxBuffer: 64 * 1024 * 1024, env: procReadEnv() }, (err, stdout, stderr) => {
 			const code = !err ? 0 : typeof (err as { code?: unknown }).code === "number" ? ((err as { code: number }).code) : 127;
-			done({ code, stdout: String(stdout ?? "") });
+			done({ code, stdout: String(stdout ?? ""), stderr: String(stderr ?? "") });
 		}),
 	);
 
@@ -432,8 +433,12 @@ export function psTable(exec: SyncExec = realSyncExec, self: number = process.pi
 		const cols = `pid=,ppid=,pgid=,stat=${sessions ? ",sid=" : ""},lstart=`;
 		// -ww: the start time is the last column, never cut to a width.
 		const r = await execAsync("ps", pids ? ["-ww", "-o", cols, "-p", pids.join(",")] : ["-A", "-ww", "-o", cols]);
-		// A scoped ps exits 1 when one of its pids is gone; what it listed still stands.
-		const rows = r.code === 0 || (pids && r.code === 1) ? parsePsLook(r.stdout, sessions) : [];
+		// Linux (procps) exits 1 from a scoped ps when one of its pids is gone, silently: what it listed still stands.
+		// macOS exits 0 then; it exits 1 with an error and no rows when it refuses an argument ("process id too large"),
+		// as any ps does for a bad option. An exit 1 that says why and lists nothing is a failed read, not "all gone".
+		const rows = r.code === 0 || r.code === 1 ? parsePsLook(r.stdout, sessions) : [];
+		const read = r.code === 0 || (pids !== undefined && r.code === 1 && (rows.length > 0 || !(r.stderr ?? "").trim()));
+		if (!read) throw new Error(`ps could not be read (exit ${r.code}${r.stderr?.trim() ? `: ${r.stderr.trim().split("\n")[0]}` : ""})`);
 		const byPid = new Map(rows.map((row) => [row.entry.pid, row]));
 		return {
 			kind: "ps",

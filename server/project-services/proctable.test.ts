@@ -160,12 +160,30 @@ test("a look asked for while another runs is never answered from that earlier ru
   assert.deepEqual((await after).list(), [], "the later look ran ps of its own");
 });
 
-test("a look where ps has a session column reads it; a whole table ps can't read is empty, never a guess", async () => {
+test("a look where ps has a session column reads it; a whole table ps can't read is a failed read, never an empty table", async () => {
   const linux = heldPs(true, " 100 1 100 Ss 100 Wed Oct  1 12:00:00 2026\n");
   linux.release();
   const t = await psTable(() => assert.fail("synchronous"), 4242, linux.exec).look!([100]);
   assert.equal(t.sessions, true);
   assert.deepEqual(t.get(100), e(100, 1, 100, 100));
-  const broken = await psTable(() => assert.fail("synchronous"), 4242, async () => ({ code: 127, stdout: "" })).look!();
-  assert.deepEqual(broken.list(), []);
+  await assert.rejects(psTable(() => assert.fail("synchronous"), 4242, async () => ({ code: 127, stdout: "" })).look!(), /ps could not be read/);
+});
+
+/** A scoped look whose `ps` answers `answer` (the session probe says no session column). */
+const scopedLook = (answer: { code: number; stdout: string; stderr?: string }) =>
+  psTable(() => assert.fail("synchronous"), 4242, async (_f, args) => (args.includes("sid=") ? { code: 1, stdout: "" } : answer)).look!([4242, 777]);
+const self = " 4242 1 4242 Ss Wed Oct  1 12:00:00 2026\n";
+
+test("a scoped look that ps refuses (macOS: exit 1, an error, no rows) is a failed read, never every pid gone", async () => {
+  await assert.rejects(scopedLook({ code: 1, stdout: "", stderr: "ps: process id too large: 999999\n" }), /process id too large/);
+});
+
+test("a scoped look keeps its rows when a pid is gone: Linux exits 1 silently, macOS exits 0", async () => {
+  const linux = await scopedLook({ code: 1, stdout: self, stderr: "" });
+  assert.deepEqual(linux.list().map((x) => x.pid), [4242]);
+  assert.equal(linux.get(777), null);
+  const mac = await scopedLook({ code: 0, stdout: self, stderr: "" });
+  assert.deepEqual(mac.list().map((x) => x.pid), [4242]);
+  assert.equal(mac.get(777), null);
+  assert.deepEqual((await scopedLook({ code: 1, stdout: "" })).list(), [], "every pid gone, silently: an empty table");
 });

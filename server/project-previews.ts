@@ -318,7 +318,12 @@ function armSweep(): void {
 /** One minute's pass: sweep, then stop sweeping when nothing is left to look at. */
 export async function previewSweepPass(now = Date.now()): Promise<void> {
   await sweepStaticPreviews(now).catch(() => {});
-  if (sweep && !sweepWanted(now)) {
+  // A check that fails keeps the sweep (a timer's rejection would be unhandled).
+  let wanted = true;
+  try {
+    wanted = sweepWanted(now);
+  } catch {}
+  if (sweep && !wanted) {
     clearInterval(sweep);
     sweep = null;
   }

@@ -8,6 +8,7 @@ import { authState } from "./auth";
 import { LINK_NETWORKS_PATH, type LinkNetworksView } from "../../shared/link-reach";
 import { postLinkReach } from "./api";
 import { isThisComputerHost, reachWaitUrl, resolveLink, type LinkRoute, type NetworkRow } from "./link-reach";
+import { backgroundReads } from "./request-gate";
 
 const [view, setView] = createSignal<LinkNetworksView | null>(null);
 export const linkNetworks = view;
@@ -44,7 +45,7 @@ export function watchLinkNetworks(): void {
   // Once more a while later when the read failed with nothing read yet, or when its answer doesn't place this
   // page on any network (the server's first answer may be cold, without Tailscale's row).
   const unsure = (ok: boolean) => (ok ? view()?.here === null : !view());
-  const read = () => void refreshLinkNetworks().then((ok) => unsure(ok) && setTimeout(() => void refreshLinkNetworks(), RETRY_MS));
+  const read = () => void refreshLinkNetworks().then((ok) => unsure(ok) && setTimeout(() => void backgroundReads.run(() => refreshLinkNetworks()), RETRY_MS));
   const whenIdle = () => (typeof requestIdleCallback === "function" ? requestIdleCallback(read, { timeout: 3000 }) : setTimeout(read, 1000));
   const start = () => createRoot(() => createEffect(on(authState, (s) => s === "open" && whenIdle())));
   if (document.readyState === "complete") start();

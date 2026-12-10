@@ -8,6 +8,7 @@ import { createEffect, createMemo, createSignal, on, onCleanup, untrack, type Ac
 import { createStore, reconcile } from "solid-js/store";
 import type { EventSummary, HistoryChain, HistoryCoverage, HistoryPage, HistoryQuery, IndexFreshness } from "../../shared/org-history";
 import { mergeChain } from "./org-history-chain";
+import { pollReads } from "./request-gate";
 
 export const HISTORY_POLL_MS = 10_000;
 
@@ -68,10 +69,12 @@ export function createHistoryList(opts: {
   let gen = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let stopped = false;
+  /** The follow-up reads: background reads, one waiting at most. */
+  const reads = pollReads();
 
   const schedule = () => {
     clearTimeout(timer);
-    if (!stopped && !document.hidden) timer = setTimeout(() => void first(false), interval);
+    if (!stopped && !document.hidden) timer = setTimeout(() => void reads.run(async () => first(false)), interval);
   };
   const adopt = (page: HistoryPage) => {
     setTotal(page.total);
@@ -122,6 +125,7 @@ export function createHistoryList(opts: {
   document.addEventListener("visibilitychange", onVisibility);
   onCleanup(() => {
     stopped = true;
+    reads.stop();
     clearTimeout(timer);
     document.removeEventListener("visibilitychange", onVisibility);
   });
@@ -198,7 +202,9 @@ export function createHistoryChain(opts: {
   let loaded = 0;
   let out = false;
   let stopped = false;
-  onCleanup(() => (stopped = true));
+  onCleanup(() => {
+    stopped = true;
+  });
   /** One page further, while the address asks for more than is shown. */
   const pump = () => {
     const c = untrack(chain);

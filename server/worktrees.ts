@@ -148,8 +148,27 @@ function sharedToken<T>(key: string, read: () => T): T {
   return value;
 }
 
+/** Run `read` with `together` as the pass's shared tokens: every token it makes is kept there, so what the trees of one
+ * synchronous pass have in common is read once (§app/idle-git-cache). Its stamps are as old as the pass, and a token is
+ * only ever compared, so an older one can miss a move for the rest of the pass, never certify one. */
+export function withSharedTokens<T>(together: Map<string, unknown>, read: () => T): T {
+  const outer = shared;
+  shared = together;
+  try {
+    return read();
+  } finally {
+    shared = outer;
+  }
+}
+
+/** A token kept in the pass's shared map: the one already there, else read and kept. Outside a pass it is read every
+ * time, so a read that keeps none behaves as it did. */
+export function passToken<T>(key: string, read: () => T): T {
+  return sharedToken(key, read);
+}
+
 /** Tests: dependency files read from disk, not reused. */
-export const dependencyWork = { reads: 0, walks: 0, /** A file written this recently may be written again within one clock tick, unseen by its stat. */ settledMs: 2_000 };
+export const dependencyWork = { reads: 0, walks: 0, /** One repository's branch list read (a walk of its refs folders). */ refWalks: 0, /** A file written this recently may be written again within one clock tick, unseen by its stat. */ settledMs: 2_000 };
 
 const CONTENT_KEPT_BYTES = 64 * 1024;
 const MAX_CONTENTS = 4096;
@@ -426,8 +445,17 @@ function readRefsToken(layout: Layout, head: boolean): string | null {
     if (layout.gitDir !== layout.commonDir && existsSync(localRefs) && readdirSync(localRefs).length > 0) privateRefs = [localRefs];
   } catch { return null; }
   const named = dependencies([join(layout.commonDir, "packed-refs"), ...(head ? [layout.gitDir, join(layout.gitDir, "HEAD")] : [])]);
-  const loose = dependencies([], [join(layout.commonDir, "refs"), ...privateRefs]);
+  const loose = branchList(layout.commonDir, privateRefs);
   return history && named && loose ? `${history}:${named}:${loose}` : null;
+}
+
+/** A repository's branch list, as one walk of its refs folders (and a linked worktree's own): a pass over many trees
+ * reads it once, however many of them are that repository's. dependencyWork.refWalks counts the walks taken. */
+function branchList(commonDir: string, privateRefs: readonly string[]): string | null {
+  return sharedToken(`refs-inventory:${commonDir}\0${privateRefs.join("\0")}`, () => {
+    dependencyWork.refWalks++;
+    return readDependencies([], [join(commonDir, "refs"), ...privateRefs]);
+  });
 }
 
 /** What a dirty reading depends on besides its folders: the index, HEAD and the branch HEAD names,
@@ -532,13 +560,7 @@ export function worktreeStamp(dir: string, layout = plainLayout(dir)): string | 
  * trees, as quietStamp's: the repository's refs they share are read once in it, and are as old as the pass. */
 export function gitInputsStamp(dir: string, baseBranch?: string, together?: Map<string, unknown>): string | null {
   if (!together) return readGitInputsStamp(dir, baseBranch);
-  const outer = shared;
-  shared = together;
-  try {
-    return readGitInputsStamp(dir, baseBranch);
-  } finally {
-    shared = outer;
-  }
+  return withSharedTokens(together, () => readGitInputsStamp(dir, baseBranch));
 }
 
 function readGitInputsStamp(dir: string, baseBranch?: string): string | null {
@@ -964,13 +986,7 @@ export class WorktreeInsights {
    */
   quietStamp(dir: string, together?: Map<string, unknown>): string | null {
     if (!together) return this.readQuietStamp(dir);
-    const outer = shared;
-    shared = together;
-    try {
-      return this.readQuietStamp(dir);
-    } finally {
-      shared = outer;
-    }
+    return withSharedTokens(together, () => this.readQuietStamp(dir));
   }
 
   private readQuietStamp(dir: string): string | null {

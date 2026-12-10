@@ -240,6 +240,42 @@
       "server/cleanup-org-guard.test.ts"
     ]
   },
+  "§app.session-list/click-room": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "src/lib/request-gate.ts",
+      "src/lib/request-gate.test.ts",
+      "src/lib/api.ts",
+      "src/lib/poll.ts",
+      "src/lib/poll-gate.browser.test.ts",
+      "src/lib/pane-insight.ts",
+      "src/components/ContextTab.tsx",
+      "src/components/SessionDetails.tsx",
+      "src/lib/git-summary.ts",
+      "src/App.tsx",
+      "src/components/AgentsView.tsx",
+      "src/components/ChatView.tsx",
+      "src/lib/card-controls.ts",
+      "src/lib/pane-shares.ts",
+      "src/lib/api-signal.test.ts",
+      "src/lib/list-reads.ts",
+      "src/lib/list-reads.test.ts",
+      "src/components/OverseerSettings.tsx",
+      "src/components/ProjectSessionsTab.tsx",
+      "src/components/OutreachSettings.tsx",
+      "src/components/MeshHostMenu.tsx"
+    ],
+    "requires": [
+      "§app.session-list/list-reads"
+    ],
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-12-09T21:30Z",
+      "source": "pi-session:01a25bff-ba49-73ab-9f11-56bd1e2fbb17#527e7463"
+    }
+  },
   "§app.session-list/content-rules": {
     "kind": "behavior",
     "requires": [
@@ -531,7 +567,11 @@
     "authority": "accepted",
     "code": [
       "server/sessions-index.ts",
-      "server/session-summaries-saved.test.ts"
+      "server/session-summaries-saved.test.ts",
+      "server/app.ts",
+      "server/session-feed.ts",
+      "server/session-feed.test.ts",
+      "server/sessions-list-route.test.ts"
     ],
     "requires": [
       "§app.session-list/listing-reuse"

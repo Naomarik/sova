@@ -1,4 +1,18 @@
 {
+  "§app.idle-git-cache/gone-shared": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "server/merge-readiness.ts",
+      "server/worktrees.ts",
+      "server/removed-worktrees.ts",
+      "server/merge-readiness.test.ts"
+    ],
+    "requires": [
+      "§app/idle-git-cache"
+    ]
+  },
   "§app/idle-git-cache": {
     "kind": "behavior",
     "authority": "accepted",

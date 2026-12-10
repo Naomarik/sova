@@ -48,6 +48,7 @@ import { PairedLines } from "./PairedLines";
 import { createLimits } from "../lib/mode-menu";
 import { sandboxOffMissing, sandboxStateOf, type SandboxState } from "../lib/sandbox";
 import { ApiError, createSession, fetchPlaybooks, playbookRunsApi, approveSchedule, fetchTranscriptRows, forkSession, getAlignTriage, getChatClaudeAccounts, getOverseerAutonomy, getSubagentProfiles, revokeOverseerPermit, revokeSchedule, setSandbox, setSessionArchived, wsUrl } from "../lib/api";
+import { pollReads } from "../lib/request-gate";
 import { adversarialReview, NO_REVIEWER, reviewRequestMessage } from "../lib/align-review";
 import type { MemoryStatus, OverseerAutonomy, ScheduleInfo, V1EventFrame, V2EventFrame } from "../../shared/protocol";
 import { memoryRowWords, memoryTurnWords } from "../lib/memory-ui";
@@ -423,8 +424,22 @@ export function ChatView(props: {
   };
   if (props.overseer) {
     refreshAutonomy();
-    const timer = setInterval(refreshAutonomy, 15_000);
-    onCleanup(() => clearInterval(timer));
+    // The 15 s re-read is a background refresh (one waiting at most); the open and a revoke stay click reads.
+    // A read withdrawn while it waited answers null, which is no answer: the last count stays on screen.
+    const reads = pollReads();
+    const timer = setInterval(() => {
+      if (!props.overseer) return;
+      void reads.run(() => getOverseerAutonomy()).then(
+        (a) => {
+          if (a) setAutonomy(a);
+        },
+        () => {},
+      );
+    }, 15_000);
+    onCleanup(() => {
+      reads.stop();
+      clearInterval(timer);
+    });
   }
   const revokePermit = async (id: string): Promise<string | null> => {
     try {

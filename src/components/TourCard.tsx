@@ -9,6 +9,7 @@ import { foregroundSwitch } from "../lib/time-spent";
 import { TourReadCard } from "./TourReadCard";
 import { TourShare, type TourBinding } from "./TourShare";
 import "./TourViewer.css";
+import { pollReads } from "../lib/request-gate";
 
 export interface TourSessionHost {
   sessionId(): string | undefined;
@@ -45,6 +46,8 @@ export function TourCard(props: { details: TourCardDetails }) {
   const api = createMemo(() => sid() ? ownerTourApi(sid()!, props.details.tourId, peer()) : undefined);
   let disposed = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  /** The follow-up status reads: background reads, one waiting at most. */
+  const reads = pollReads();
   const phase = () => job()?.phase ?? props.details.status;
   const refresh = async () => {
     const a = api(); if (!a) return;
@@ -58,7 +61,7 @@ export function TourCard(props: { details: TourCardDetails }) {
       else if (props.details.jobId) setJob(await a.job(props.details.jobId));
       setError("");
     } catch (e) { if (!disposed) setError(e instanceof Error ? e.message : "Recording status couldn't be loaded."); }
-    if (!disposed && tourJobActive(phase())) timer = setTimeout(() => void refresh(), 1500);
+    if (!disposed && tourJobActive(phase())) timer = setTimeout(() => void reads.run(async () => refresh()), 1500);
   };
   const refreshBindings = async () => {
     const a = api(), ed = edition();
@@ -68,7 +71,7 @@ export function TourCard(props: { details: TourCardDetails }) {
   };
   createEffect(on(api, () => { clearTimeout(timer); void refresh(); }));
   createEffect(on(() => [api(), edition()] as const, () => { setBindings([]); setDetachConfirm(undefined); void refreshBindings(); }));
-  onCleanup(() => { disposed = true; clearTimeout(timer); setPassword(""); setUsername(""); setSignIn({ ...TOUR_SIGNIN_EMPTY }); });
+  onCleanup(() => { disposed = true; reads.stop(); clearTimeout(timer); setPassword(""); setUsername(""); setSignIn({ ...TOUR_SIGNIN_EMPTY }); });
   const action = async (fn: () => Promise<unknown>) => {
     setBusy(true); setError("");
     try { await fn(); clearTimeout(timer); await refresh(); }

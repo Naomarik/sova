@@ -150,10 +150,42 @@ function draftPass(seen: Set<string>) {
 }
 
 /** Tests: the work done, cumulative; a shared read or cut doesn't count. `files`: files read for a kept hash or
-    receipt; `listings`: folders listed again. */
-export const draftWork = { reads: 0, cuts: 0, files: 0, listings: 0 };
+    receipt; `listings`: folders listed again; `folders`: folders whose drafts were judged (a kept answer isn't);
+    `turns`: cold reads that waited for a turn of their own (nextColdRead). */
+export const draftWork = { reads: 0, cuts: 0, files: 0, listings: 0, folders: 0, turns: 0 };
 
-const cache = new Map<string, { stamps: [path: string, stamp: string][]; names: string[] }>();
+/** One folder's answer: what it came to, and every path it rests on as that path's stamp stood. */
+type KeptDrafts = { stamps: [path: string, stamp: string][]; names: string[] };
+const cache = new Map<string, KeptDrafts>();
+/** How many folders' answers the cache keeps: past the worktrees and their folders one machine holds (a few hundred), so
+    a pass over all of them never drops an answer it is about to ask for again. Past the bound the oldest answer goes, one
+    folder at a time: a whole clear made the next pass read every folder again. Tests: the bound. */
+export const draftCache = { folders: 2000 };
+
+/** Whether a folder's answer is kept: a pass over it, each path it read stat-ing as it did then. */
+function draftsKept(dir: string): boolean {
+  const hit = cache.get(dir);
+  return !!hit && hit.stamps.every(([p, was]) => stamp(p) === was);
+}
+
+/** Keep a folder's answer as the newest, past the bound dropping the oldest answers: the map's order is their age. */
+function keepDrafts(dir: string, answer: KeptDrafts): void {
+  cache.delete(dir);
+  cache.set(dir, answer);
+  for (const oldest of cache.keys()) {
+    if (cache.size <= draftCache.folders) break;
+    cache.delete(oldest);
+  }
+}
+
+/** A folder's kept answer, made the newest (asked again, so a full cache drops another folder's first); undefined: it has
+    to be read, or has none. Stats only. */
+function keptDrafts(dir: string): string[] | undefined {
+  if (!draftsKept(dir)) return undefined;
+  const hit = cache.get(dir)!;
+  keepDrafts(dir, hit);
+  return [...hit.names];
+}
 
 /** The drafts a proof reads in `<dir>/.sova/spec/drafts/`, by name, sorted: real folders whose names don't start with a dot. Undefined: the folder can't be read. */
 export function draftNamesIn(dir: string): string[] | undefined {
@@ -178,8 +210,9 @@ export function unofficialDrafts(dir: string): string[] | undefined {
   const draftsDir = join(specRoot, "drafts");
   const names = draftNamesIn(dir);
   if (!names?.length) return undefined;
-  const hit = cache.get(dir);
-  if (hit && hit.stamps.every(([p, was]) => stamp(p) === was)) return [...hit.names];
+  const kept = keptDrafts(dir);
+  if (kept) return kept;
+  draftWork.folders++;
   const left: string[] = [];
   const read = new Set<string>([draftsDir]);
   const pass = draftPass(read);
@@ -191,9 +224,31 @@ export function unofficialDrafts(dir: string): string[] | undefined {
     if (!r?.official) left.push(n);
   }
   const stamps = [...read].map((p): [string, string] => [p, stamp(p)]);
-  if (cache.size > 200) cache.clear();
-  cache.set(dir, { stamps, names: left });
+  keepDrafts(dir, { stamps, names: left });
   return [...left];
+}
+
+/** A macrotask: the loop runs whatever else is ready before the work after it. */
+const macrotask = (): Promise<void> => new Promise((done) => setTimeout(done, 0));
+
+/** Cold reads take turns, each a macrotask after the last: no two folders' drafts are read in one turn, so a restart's
+    pass over every worktree (all of them asked at once) never holds the loop for the seconds their reads add up to. */
+let coldReads: Promise<void> = Promise.resolve();
+function nextColdRead(): Promise<void> {
+  draftWork.turns++;
+  const turn = coldReads.then(macrotask);
+  coldReads = turn;
+  return turn;
+}
+
+/** A folder's drafts as unofficialDrafts answers them, its cold pass taken in its own turn (nextColdRead). A folder with
+    no drafts, or one whose answer stands, is answered at once: it reads no file, so no other folder waits on it. */
+async function draftsHere(dir: string): Promise<string[] | undefined> {
+  if (!draftNamesIn(dir)?.length) return undefined;
+  const kept = keptDrafts(dir);
+  if (kept) return kept;
+  await nextColdRead();
+  return unofficialDrafts(dir);
 }
 
 /** Whether `commit` is an ancestor of (or is) `ref` in the repository at `cwd`. */
@@ -583,11 +638,12 @@ function keptLeft(dir: string, key: string | null, answer: string[]): string[] {
  * folder (unofficialDrafts), less each carrying a landing receipt that still speaks for it (its `spec/` unchanged since,
  * by hash, and its spec commit on `refs/heads/<target>`), and, given a `proof`, each git shows landed. A draft the
  * target already tracks (an old one on the main branch, inherited or even edited: al_1 q1) is never the folder's to
- * land, so never left. `target` names the branch it lands on (none, or none there: master, else main).
- * undefined: the folder has none.
+ * land, so never left. `target` names the branch it lands on (none, or none there: master, else main). Its drafts are
+ * read in a turn of their own (draftsHere), never back to back with another folder's. `undefined`: the folder has
+ * none.
  */
 export async function draftsLeft(dir: string, isAncestor: AncestorCheck, proof?: DraftProof, target?: (dir: string) => string | null, read: DraftsRead = {}): Promise<string[] | undefined> {
-  const left = unofficialDrafts(dir);
+  const left = await draftsHere(dir);
   if (!left?.length) return left;
   const draftsDir = join(dir, ".sova", "spec", "drafts");
   const git = read.git ?? ownGitAfter(30_000);

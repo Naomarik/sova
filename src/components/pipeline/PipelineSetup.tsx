@@ -71,7 +71,7 @@ export function SetupFlow(props: { title: string; sub: string; stages: Stage[]; 
                     </span>
                     <span class="pl-stage-end">
                       <Show when={s.back}>
-                        <span class="pl-back" title="A failure here goes back to the branch’s chat">
+                        <span class="chip chip-solid chip-warn pl-back" title="A failure here goes back to the branch’s chat">
                           ↩ back
                         </span>
                       </Show>
@@ -127,7 +127,7 @@ function CheckButton(props: { c: CheckChip; selected: boolean; onPick(): void })
       <span class="pl-chk-name">
         {props.c.label}
         <Show when={props.c.tag}>
-          <span class="pl-tag">{props.c.tag}</span>
+          <span class="chip chip-solid chip-info pl-tag">{props.c.tag}</span>
         </Show>
       </span>
       <span class="pl-chk-meta">{props.c.meta}</span>

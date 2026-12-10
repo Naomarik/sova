@@ -10,6 +10,9 @@ import { announce, toast } from "../../lib/ui-state";
 import type { SetupPoll } from "../SetupChat";
 import { ToneChip } from "./PipelineParts";
 
+/** Each change's tag color: the solid chip's tone. */
+const CHANGE_TONE: Record<SetupChange["tag"], string> = { add: "chip-accent", change: "chip-info", remove: "chip-error" };
+
 export interface ProposalState {
   state: "none" | "drafting" | "ready";
   /** The band's line. */
@@ -168,7 +171,7 @@ export function ProposalView(props: { projectId: string; scope: PipelineScope; m
                   {(c) => (
                     <li class="pl-change">
                       <div class="pl-change-top">
-                        <span class={`pl-change-tag is-${c.tag}`}>{CHANGE_WORD[c.tag]}</span>
+                        <span class={`chip chip-solid ${CHANGE_TONE[c.tag]} pl-change-tag`}>{CHANGE_WORD[c.tag]}</span>
                         <p class="pl-change-name">{c.name}</p>
                       </div>
                       <p class="pl-change-why">{c.detail}</p>

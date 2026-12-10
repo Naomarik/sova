@@ -285,20 +285,33 @@ i.icon {
 
 /* ---- CHIP. Status is round. A dot AND the word, never hue alone. ---------- */
 
+/* The one chip: every status pill, tag and count in the app is this rule, and nothing outside
+   this block sizes, pads or nudges one (a chip that looks off is fixed here, never on its screen).
+   Its own measurements, off the type and space scales on purpose: 16px tall (`--chip-h`, which a
+   row may read to line a chip up with its first line), 6px sides, 5px from dot to word, a 4px dot,
+   semibold mono caps at 9.5px. The text follows Settings → Text size from --fs-micro, 1.5px below
+   it and never under 9.5px (9.5 / 9.5 / 10.5 at Small / Medium / Large). */
 .chip {
+  --chip-h: 16px;
+  /* A row that top-aligns (its text may wrap) puts its chip on the first line's capitals with
+     `margin-top: var(--chip-first-line)`: the line's middle, less the 1px the capitals sit above
+     it. The line is body text unless the row sets `--chip-line` to its own line height. */
+  --chip-first-line: calc((var(--chip-line, calc(var(--fs-body) * var(--lh-body))) - var(--chip-h)) / 2 - 1px);
   display: inline-flex;
   align-items: center;
-  gap: var(--space-1);
-  padding: 1px var(--space-2);
+  gap: 5px;
+  height: var(--chip-h);
+  padding: 0 6px;
   border: var(--stroke-thin) solid var(--color-border);
   border-radius: var(--r-full);
   background: var(--color-surface);
   color: var(--color-ink-2);
   font-family: var(--font-mono);
-  font-size: var(--fs-micro);
+  font-size: max(9.5px, calc(var(--fs-micro) - 1.5px));
+  font-weight: var(--fw-semibold);
   letter-spacing: var(--ls-mono-caps);
   text-transform: uppercase;
-  line-height: 1.2;
+  line-height: 1;
   white-space: nowrap;
   flex: none;
 }
@@ -309,13 +322,25 @@ i.icon {
   background: currentColor;
   flex: none;
 }
-/* Optical centring. The chip's line box is asymmetric about the baseline (~9.6px
-   above, ~3.6px below at --fs-micro), and uppercase text never reaches into that
-   descender room, so a dot centred on the box paints ~1px below the letters. The
-   bottom margin is halved by `align-items: center`, lifting the dot 1px, onto the
-   cap-height centre. `.chip-count` keeps its lowercase text, whose ascender-to-
-   baseline mass the line box already centres, so it stays as it is. */
-.chip:not(.chip-count) > .chip-dot { margin-block-end: 2px; }
+/* The dot inside a chip; a dot standing alone (a host, a connection) keeps its own size. */
+.chip > .chip-dot { width: 4px; height: 4px; }
+/* Centring that holds in every code font. Flex centres the line box, and where the capitals sit
+   in it is each font's own (up to 1px high on Fira Code and Source Code Pro). A chip of a dot and
+   words only becomes one inline box trimmed to cap height and baseline, padded to 16px, and the
+   dot rides the cap-height centre; a chip holding an icon, a link or a control keeps the flex
+   centring above. A browser without text-box keeps the flex chip, centred on the default font. */
+@supports (text-box: trim-both cap alphabetic) {
+  .chip:not(:has(> :not(.chip-dot))) {
+    display: inline-block;
+    padding-block: calc((var(--chip-h) - 2 * var(--stroke-thin) - 1cap) / 2);
+    text-box: trim-both cap alphabetic;
+  }
+  .chip:not(:has(> :not(.chip-dot))) > .chip-dot {
+    display: inline-block;
+    vertical-align: calc((1cap - 4px) / 2);
+    margin-inline-end: 5px;
+  }
+}
 .chip-success { color: var(--status-success); }
 .chip-warn    { color: var(--status-warn); }
 .chip-error   { color: var(--status-error); }
@@ -326,6 +351,7 @@ i.icon {
 .chip-solid.chip-warn    { background: var(--status-warn-bg);    border-color: transparent; }
 .chip-solid.chip-error   { background: var(--status-error-bg);   border-color: transparent; }
 .chip-solid.chip-info    { background: var(--status-info-bg);    border-color: transparent; }
+.chip-solid.chip-accent  { background: var(--color-accent-tint); border-color: transparent; }
 
 .chip-count {
   font-variant-numeric: tabular-nums;
@@ -3086,19 +3112,18 @@ a.group-picker-tile[aria-disabled="true"] { cursor: default; color: var(--color-
   font-size: var(--fs-mono);
   letter-spacing: 0;
 }
-/* The status is a word in the smallest size the system has, at the row's right end, without the
-   chip's pad and border: at this size a chip outweighs the step it reports on. The word stays, so
-   no status is carried by hue alone. */
+/* The status is the chip's dot and word at the row's right end, without its side padding, border
+   and fill: at this size a box outweighs the step it reports on. The word stays, so no status is
+   carried by hue alone; size, height and centring stay the shared chip's (the border is there,
+   transparent, so the box keeps the chip's geometry). */
 :is(.entry.chain-row, .chain-live) .chip {
-  gap: calc(var(--space-1) / 2);
-  padding: 0 var(--space-1);
-  border: 0;
+  padding-inline: var(--space-1);
+  border-color: transparent;
   background: none;
   color: var(--color-ink-muted);
 }
 :is(.entry.chain-row, .chain-live) .chip-error { color: var(--status-error); }
 :is(.entry.chain-row, .chain-live) .chip-accent { color: var(--color-accent); }
-:is(.entry.chain-row, .chain-live) .chip .chip-dot { width: 4px; height: 4px; }
 :is(.entry.chain-row, .chain-live) .disclosure-summary { font-size: var(--fs-caption); }
 
 /* Thinking alone reads as a quiet aside; its summary and the work rail stay unchanged. */
@@ -4892,7 +4917,7 @@ a.group-picker-tile[aria-disabled="true"] { cursor: default; color: var(--color-
 }
 .meter-label { font-size: var(--fs-caption); font-weight: var(--fw-medium); color: var(--color-ink-2); }
 /* "Active" badge on the window the current model counts against: neutral, never a hue. */
-.meter-label .chip { margin-left: var(--space-2); font-weight: var(--fw-regular); vertical-align: 1px; }
+.meter-label .chip { margin-left: var(--space-2); }
 .meter-value {
   font-family: var(--font-mono);
   font-size: var(--fs-mono);
@@ -5260,7 +5285,7 @@ a.group-picker-tile[aria-disabled="true"] { cursor: default; color: var(--color-
 /* Usage burn (§app.insights/usage-burn): the lines under a meter's reset line, in ink-2 (they are
    the answer, not metadata); a run-out's warn chip ends its line. */
 .usage-burn-line { color: var(--color-ink-2); }
-.usage-burn-line .chip { margin-left: var(--space-1); vertical-align: 1px; }
+.usage-burn-line .chip { margin-left: var(--space-1); }
 /* A mono time or span ("1h 59m", "Fri 3:15 AM"): the mono space is a full cell, which reads as a
    double space beside proportional text, so its word gaps narrow to about the body's. */
 .usage-burn-mono { word-spacing: -0.3em; }
@@ -5365,9 +5390,9 @@ a.group-picker-tile[aria-disabled="true"] { cursor: default; color: var(--color-
 /* Members and workers: plain rows (not targets), status chip on the right. */
 .member-list { background: var(--color-surface); }
 .member-row { align-items: flex-start; padding-top: var(--space-2); padding-bottom: var(--space-2); }
-.member-row > .chip { margin-top: 2px; }
+/* The chip sits on the title's first line, so a wrapped title never drags it down. */
+.member-row > .chip { margin-top: var(--chip-first-line); }
 .member-row .list-title { display: flex; align-items: center; gap: var(--space-2); }
-.member-row .list-title .chip { font-weight: var(--fw-regular); }
 .member-preview {
   margin: var(--space-1) 0 0;
   font-family: var(--font-mono);
@@ -5916,7 +5941,7 @@ button.subagents-usage:focus-visible { outline: var(--focus-ring); outline-offse
 /* A team member's duty chip rides beside the name; the name is what ellipsizes. */
 .subagent-row-name:has(> .chip) { display: flex; align-items: center; gap: var(--space-2); }
 .subagent-row-label { flex: 0 1 auto; min-width: 6ch; overflow: hidden; text-overflow: ellipsis; }
-.subagent-row-name > .chip { flex: none; font-weight: var(--fw-regular); }
+.subagent-row-name > .chip { flex: none; }
 /* The team's newest event, one line under its objective. */
 .subagents-group-event {
   margin: 0;
@@ -6806,6 +6831,7 @@ a.subagent-row { text-decoration: none; }
 /* Straight under the head (no detail), the head's border already divides. */
 .card-head + .overseer-confirm-items .overseer-confirm-item:first-child { border-top: none; }
 .overseer-confirm-item-line { display: flex; align-items: baseline; flex-wrap: wrap; column-gap: var(--space-2); row-gap: var(--space-1); min-width: 0; }
+/* The line's words share a baseline; the chip centres on the line instead, its box being taller than they are. */
 .overseer-confirm-item-line .chip { align-self: center; }
 .overseer-confirm-item-name { min-width: 0; overflow-wrap: anywhere; }
 .overseer-confirm-item-meta { font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--color-ink-muted); white-space: nowrap; }

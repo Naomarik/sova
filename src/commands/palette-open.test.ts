@@ -1,18 +1,42 @@
-// Which chat the Commands dialog opens on (§app.command-palette/opening): a composer's "+" opens
-// it on that composer's own chat, with its button to return focus to, whichever pane is focused.
+// How the command palette opens (§app.command-palette/opening): a composer's "+" opens it on that
+// composer's own chat at Actions, with its button to return focus to; Ctrl/⌘+K opens it on the chat
+// on screen at All, and closes it when it's open.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { closePalette, openPaletteFrom, paletteRequest } from "./palette-open";
+import { closePalette, openPalette, openPaletteFrom, paletteRequest, togglePalette } from "./palette-open";
 
-test("each '+' opens it on its own chat, and closing clears it", () => {
+test("each '+' opens it on its own chat at Actions, and closing clears it", () => {
   closePalette();
   assert.equal(paletteRequest(), null);
   const one = { id: "composer-menu-trigger-p1" } as unknown as HTMLElement;
   const two = { id: "composer-menu-trigger-p2" } as unknown as HTMLElement;
   openPaletteFrom("/s/pane-2.jsonl", two);
-  assert.deepEqual(paletteRequest(), { path: "/s/pane-2.jsonl", trigger: two });
+  assert.deepEqual(paletteRequest(), { path: "/s/pane-2.jsonl", trigger: two, tab: "actions" });
   openPaletteFrom("/s/pane-1.jsonl", one);
-  assert.deepEqual(paletteRequest(), { path: "/s/pane-1.jsonl", trigger: one });
+  assert.deepEqual(paletteRequest(), { path: "/s/pane-1.jsonl", trigger: one, tab: "actions" });
   closePalette();
   assert.equal(paletteRequest(), null);
+});
+
+test("the key toggles: open on the chat on screen at All, then closed", () => {
+  closePalette();
+  togglePalette(null);
+  assert.deepEqual(paletteRequest(), { path: null, trigger: null, tab: "all" });
+  togglePalette(null);
+  assert.equal(paletteRequest(), null);
+  openPalette({ tab: "sessions" });
+  assert.equal(paletteRequest()?.tab, "sessions");
+  closePalette();
+});
+
+test("the rename key opens it on that chat's title field; the other openings carry no rename", () => {
+  closePalette();
+  const box = { id: "composer" } as unknown as HTMLElement;
+  openPalette({ rename: "/s/1.jsonl", trigger: box });
+  assert.deepEqual(paletteRequest(), { path: null, trigger: box, tab: "all", rename: "/s/1.jsonl" });
+  togglePalette(null);
+  assert.equal(paletteRequest(), null);
+  togglePalette(null);
+  assert.equal(paletteRequest()?.rename, undefined);
+  closePalette();
 });

@@ -9,7 +9,7 @@ import type { ChatClaudeLogin, ClaudeAccountsInfo, SandboxInfo } from "../../sha
 import { ModelPicker, type ModelControl } from "./ModelMenu";
 import { modelPanelRows, type FlyoutRow } from "./ModelPickButton";
 import { usePaneId } from "../lib/pane-scope";
-import { bindKey } from "../commands/keys";
+import { bindKey, withKey } from "../commands/keys";
 import { paletteRequest } from "../commands/palette-open";
 import { Icon } from "./ui";
 import { EffortRing } from "./EffortRing";
@@ -57,7 +57,7 @@ export interface LoginControl {
 
 /** The flyout's panels: the indicator's model panel, the model menu's picker the model panel
     opens, the login label's login panel, and the sandbox shield's panel. The "+" button opens the
-    Commands dialog instead (§app.command-palette/opening). */
+    command palette instead, at Actions (§app.command-palette/opening). */
 export type FlyoutPanel = "model" | "picker" | "login" | "sandbox";
 
 /** What the composer gets on mount so a second trigger — the model indicator — can open
@@ -77,7 +77,7 @@ type Row = FlyoutRow;
 
 /**
  * The composer's `plus` button and its flyout: one native popover anchored ABOVE whatever opened
- * it, in the model menu's visual family. The ghost `plus` button opens the Commands dialog on this
+ * it, in the model menu's visual family. The ghost `plus` button opens the command palette on this
  * chat, not the flyout (§chat.composer/composer-flyout). The composer's model indicator opens the
  * **model** panel (the Model row and this model's Thinking ladder); the Model row opens the model
  * menu's **picker**, which comes back to the model panel. The Claude login label, where shown, opens
@@ -86,7 +86,7 @@ type Row = FlyoutRow;
 export function ComposerMenu(props: {
   /** The composer is disabled (TUI-live, connecting, reconnecting): nothing here acts. */
   disabled: boolean;
-  /** The `plus` button pressed: opens the Commands dialog on this chat, anchored to nothing. */
+  /** The `plus` button pressed: opens the command palette on this chat, anchored to nothing. */
   onPlus(trigger: HTMLButtonElement): void;
   /** Chat sessions only: the model picker's controls. */
   model?: ModelControl | null;
@@ -365,11 +365,11 @@ export function ComposerMenu(props: {
         class="button button-icon button-ghost composer-menu-trigger"
         id={paneId("composer-menu-trigger")}
         aria-label="More Actions"
-        title="More Actions"
+        title={withKey("More Actions", "palette.open")}
         aria-haspopup="dialog"
         aria-expanded={paletteRequest()?.trigger === trigger ? "true" : "false"}
         onClick={() => {
-          close(true); // the Commands dialog takes focus; nothing goes back to a flyout trigger
+          close(true); // the palette takes focus; nothing goes back to a flyout trigger
           props.onPlus(trigger);
         }}
       >

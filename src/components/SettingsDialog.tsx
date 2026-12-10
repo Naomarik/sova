@@ -41,6 +41,7 @@ import { compressWork, setCompressWork } from "../lib/work-compression";
 import { checkedThemeId, droppedNotice, droppedTheme, pickTheme, reconcileTheme, setThemeMode, shownBase, themeMode, type ThemeMode, typography } from "../lib/theme";
 import { openSettings, settingsProject, settingsTabRequest, type SettingsTab } from "../lib/settings-nav";
 import { AlignmentSettings } from "./AlignmentSettings";
+import { KeyboardSettingsSection } from "./KeyboardSettings";
 import { policyDraft, policySaveError, policySaving, setPolicyDraft, setPolicySaved } from "../lib/model-policy-draft";
 import { limitsDraft, limitsSaveError, limitsSaveResult, limitsSaving, setLimitsDraft, setLimitsSaved } from "../lib/provider-limits-draft";
 import {
@@ -82,7 +83,7 @@ import { VoiceSettingsSection } from "./VoiceSetup";
 import { Banner, Icon, trapFocus } from "./ui";
 import { sentence } from "./WorkerSlotRow";
 
-/** The tab rail. Twenty screens; the rail is the structure further settings slot into. General is
+/** The tab rail. Twenty-one screens; the rail is the structure further settings slot into. General is
     first because it is the one screen about this browser's own behaviour rather than a subsystem.
     Same ids, same order as `SETTINGS_TABS` (lib/settings-nav.ts), which is what opens it. */
 export const TABS = [
@@ -101,6 +102,7 @@ export const TABS = [
   { id: "organizations", label: "Organizations", icon: "network" as const },
   { id: "merge-queue", label: "Merge Queue", icon: "code" as const },
   { id: "themes", label: "Themes", icon: "image" as const },
+  { id: "keyboard", label: "Keyboard", icon: "command" as const },
   { id: "mesh", label: "Mesh", icon: "branch" as const },
   { id: "public-links", label: "Public links", icon: "external" as const },
   { id: "outreach", label: "Outreach", icon: "chat" as const },
@@ -323,6 +325,12 @@ export function SettingsDialog(props: {
           <Show when={tab() === "themes"}>
             <div class="settings-panel" role="tabpanel" id="settings-panel-themes" aria-labelledby="settings-tab-themes">
               <ThemesPanel />
+            </div>
+          </Show>
+          {/* Mounted only while its tab is: the keyboard sets are read again when it opens (lib/keyboard-sets). */}
+          <Show when={tab() === "keyboard"}>
+            <div class="settings-panel" role="tabpanel" id="settings-panel-keyboard" aria-labelledby="settings-tab-keyboard">
+              <KeyboardSettingsSection />
             </div>
           </Show>
           {/* Mounted only while its tab is: the mesh settings are read when the tab opens. */}

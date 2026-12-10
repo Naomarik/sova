@@ -1,6 +1,7 @@
 import { createUniqueId, For } from "solid-js";
 import { Portal } from "solid-js/web";
-import { KEYS } from "../commands/keys";
+import { KEYS, keyHint } from "../commands/keys";
+import { editKey } from "../lib/keyboard-sets";
 import { SHELL_KEYS } from "../lib/shell-mode";
 import { trapFocus } from "./ui";
 import "../command-palette.css";
@@ -17,8 +18,9 @@ const MESSAGE_BOX_KEYS: readonly { keys: string; does: string }[] = [
 
 /**
  * The shortcut sheet (§app.command-palette/shortcut-sheet): every app-wide key in the one table
- * (commands/keys), then the message box's own (shell mode's ! and !!, its Esc rows). Loaded on the
- * first "?" (App's `lazy`).
+ * (commands/keys) with its effective chord (the active keyboard set's overrides; an unbound row is
+ * left out), then the message box's own (shell mode's ! and !!, its Esc rows). Its foot's Edit Keys
+ * opens Settings → Keyboard. Loaded on the first "?" (App's `lazy`).
  */
 export default function ShortcutSheet(props: { onClose(): void }) {
   const uid = createUniqueId();
@@ -46,7 +48,7 @@ export default function ShortcutSheet(props: { onClose(): void }) {
         </div>
         <div class="modal-body">
           <dl class="shortcut-list">
-            <For each={[...KEYS.map((k) => ({ keys: k.label, does: k.does })), ...MESSAGE_BOX_KEYS]}>
+            <For each={[...KEYS.map((k) => ({ keys: keyHint(k.id), does: k.does })).filter((k) => k.keys), ...MESSAGE_BOX_KEYS]}>
               {(k) => (
                 <div class="shortcut-row">
                   <dt>
@@ -59,8 +61,19 @@ export default function ShortcutSheet(props: { onClose(): void }) {
           </dl>
         </div>
         <div class="modal-foot">
+          <button
+            type="button"
+            class="button button-ghost"
+            title="Change these keys in Settings → Keyboard"
+            onClick={() => {
+              props.onClose();
+              editKey(); // Settings → Keyboard, no row recording
+            }}
+          >
+            Edit Keys
+          </button>
           <span class="modal-spacer" />
-          <button type="button" class="button" onClick={() => props.onClose()}>
+          <button type="button" class="button" title="Close this list (Esc)" onClick={() => props.onClose()}>
             Close
           </button>
         </div>

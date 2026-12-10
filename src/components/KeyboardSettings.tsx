@@ -1,0 +1,593 @@
+import { createEffect, createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
+import { defaultChordOf, type KeyId, type KeyRow } from "../commands/keys";
+import { SET_NAME_MAX } from "../../shared/keyboard-sets";
+import { chordFromEvent, formatChord, optionTypesInField, SEQUENCE_MS } from "../lib/key-bindings";
+import {
+  activeSet,
+  addSet,
+  changedCount,
+  changedIn,
+  chooseSet,
+  chordIn,
+  clashSentence,
+  deleteRefusal,
+  deleteSet,
+  judgeRecording,
+  judgeReset,
+  keepKey,
+  keyChangeRequest,
+  clearKeyChangeRequest,
+  keyboardSets,
+  loadKeyboardSets,
+  pendingKey,
+  REBINDABLE,
+  renameSet,
+  resetAllKeys,
+  resetKey,
+  rowOf,
+  saveKeyboardSets,
+  setKey,
+  shownGroups,
+  standingClashes,
+  waitsForSecondKey,
+  type KeyboardSets,
+  type PendingInput,
+  type Recording,
+} from "../lib/keyboard-sets";
+import { keyPlatform } from "../lib/type-anywhere";
+import { announce } from "../lib/ui-state";
+import { SearchField, Select, TextField } from "./form";
+import { Banner, Icon } from "./ui";
+import "./KeyboardSettings.css";
+
+/** Words a Title Case button keeps lower case, past its first word. */
+const SMALL = new Set(["a", "an", "and", "the", "to", "or", "of", "in", "on", "for"]);
+
+/**
+ * Settings → Keyboard: the keyboard sets (lib/keyboard-sets) and every key Sova's table lets the person change. The
+ * picker's set is the one in force: picking one makes it active. Each change is saved at once; a recorded key is judged
+ * first (a key the browser keeps is refused with why; one this system's browsers use, or one that would clash on the
+ * other system, is warned about; a taken one says whose it is and offers a swap) and saved only when the person says so.
+ * Reset is judged the same way. A clash the set already has here (made on another system) shows under both rows.
+ * Defaults are this system's (defaultChordOf).
+ */
+export function KeyboardSettingsSection() {
+  const mac = keyPlatform.mac;
+  const [loadError, setLoadError] = createSignal<string | null>(null);
+  const [saveError, setSaveError] = createSignal<string | null>(null);
+  const [query, setQuery] = createSignal("");
+  /** The name box for New Set or Rename Set, while it is open. */
+  const [naming, setNaming] = createSignal<{ mode: "new" | "rename"; text: string; error: string | null } | null>(null);
+  const [confirming, setConfirming] = createSignal<"delete" | "reset-all" | null>(null);
+  /** The row listening for a key; `first`: a first key, waiting for a second to make a sequence. */
+  const [recording, setRecording] = createSignal<{ id: KeyId; first: string | null } | null>(null);
+  /** A recorded key that needs the person's word (taken) or was refused, under its row. */
+  const [judged, setJudged] = createSignal<{ id: KeyId; r: Recording } | null>(null);
+  const keyButtons = new Map<KeyId, HTMLButtonElement>();
+
+  const load = () => {
+    setLoadError(null);
+    loadKeyboardSets().catch((err: Error) => setLoadError(err.message));
+  };
+  onMount(load);
+
+  const doc = keyboardSets;
+  const set = () => {
+    const d = doc();
+    return d ? activeSet(d) : null;
+  };
+  const fmt = (chord: string | null) => formatChord(chord, mac);
+
+  const save = async (next: KeyboardSets, said?: string): Promise<boolean> => {
+    setSaveError(null);
+    try {
+      await saveKeyboardSets(next);
+      if (said) announce(said);
+      return true;
+    } catch (err) {
+      setSaveError(`Couldn't save that. ${(err as Error).message} Nothing changed.`);
+      return false;
+    }
+  };
+
+  // ---- recording ----
+
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const stopRecording = () => {
+    clearTimeout(timer);
+    setRecording(null);
+    window.removeEventListener("keydown", onKey, true);
+  };
+
+  const finish = (id: KeyId, chord: string) => {
+    stopRecording();
+    const s = set();
+    const d = doc();
+    if (!s || !d) return;
+    const r = judgeRecording(s, id, chord);
+    const row = rowOf(id)!;
+    if (r.kind === "same") return void announce(`${row.label} keeps ${fmt(chord)}.`);
+    if (r.kind === "ok" && !r.warn) return void save(setKey(d, s.id, id, r.chord), `${row.label} is now ${fmt(r.chord)}.`);
+    setJudged({ id, r }); // taken, refused, or a key the browser uses: the person decides
+  };
+
+  /** The first key the recorder holds, on what came next (keyboard-sets pendingKey): kept, cancelled, still waiting, or
+      the sequence it starts. */
+  const settle = (id: KeyId, first: string, input: PendingInput) => {
+    const next = pendingKey(first, input);
+    if (next.act === "wait") return;
+    if (next.act === "cancel") {
+      stopRecording();
+      return void announce("Nothing changed.");
+    }
+    finish(id, next.chord);
+  };
+
+  /** What the button says while it holds a first key, and what a screen reader hears once when it starts to. */
+  const waitingWords = (first: string) => `Press a second key for a sequence, or Enter to keep ${fmt(first)}.`;
+
+  function onKey(e: KeyboardEvent) {
+    const rec = recording();
+    if (!rec) return;
+    const step = chordFromEvent(e);
+    // Tab still moves focus (and ends the recording, keeping a held first key); everything else is the key being
+    // recorded, and nothing else on the page sees it: not the dialog's Esc, not the app's own keys.
+    const tab = step === "Tab" || step === "Shift+Tab";
+    if (!tab) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    }
+    if (e.repeat && !tab) return;
+    if (rec.first) return settle(rec.id, rec.first, { kind: "key", step });
+    if (tab) return stopRecording();
+    if (step === "Escape") {
+      stopRecording();
+      return void announce("Nothing changed.");
+    }
+    if (!step) return; // a lone modifier: wait for the key it goes with
+    if (waitsForSecondKey(step)) {
+      // Any key may start a sequence ("Alt+G then s", "g then x"): wait a moment for a second one. The wait running
+      // out, Enter, Tab or focus leaving the row keeps this key; Esc drops it.
+      setRecording({ id: rec.id, first: step });
+      announce(`${fmt(step)}. ${waitingWords(step)}`);
+      clearTimeout(timer);
+      timer = setTimeout(() => settle(rec.id, step, { kind: "timeout" }), SEQUENCE_MS);
+      return;
+    }
+    finish(rec.id, step);
+  }
+
+  const startRecording = (id: KeyId) => {
+    const cur = recording();
+    // Its own button again: a held first key is kept, as anything but Esc keeps it; with none, the recording ends.
+    if (cur?.id === id) return cur.first ? settle(id, cur.first, { kind: "focus-out" }) : stopRecording();
+    stopRecording();
+    setJudged(null);
+    setSaveError(null);
+    setRecording({ id, first: null });
+    window.addEventListener("keydown", onKey, true);
+    const row = rowOf(id)!;
+    announce(`Press the new key for ${row.label}. Esc cancels.`);
+  };
+  onCleanup(stopRecording);
+
+  // "Change key…" from the palette: bring the row into view and listen for its key (also when this tab is already open).
+  createEffect(() => {
+    const id = keyChangeRequest();
+    if (!id || !doc()) return;
+    clearKeyChangeRequest();
+    setQuery("");
+    setTimeout(() => {
+      const b = keyButtons.get(id);
+      b?.scrollIntoView({ block: "center" });
+      b?.focus();
+      startRecording(id);
+    });
+  });
+
+  const removeKey = (id: KeyId) => {
+    stopRecording();
+    const s = set();
+    const d = doc();
+    const row = rowOf(id)!;
+    if (s && d) void save(setKey(d, s.id, id, null), `${row.label} has no key now.`);
+  };
+
+  /** Reset, judged as recording the default would be: free, it's saved at once; taken, or a clash on the other system,
+      the person decides under the row, as for a recorded key. */
+  const reset = (id: KeyId) => {
+    const s = set();
+    const d = doc();
+    if (!s || !d) return;
+    const row = rowOf(id)!;
+    const r = judgeReset(s, id);
+    if (r && (r.kind === "clash" || (r.kind === "ok" && r.warn))) return void setJudged({ id, r });
+    const def = defaultChordOf(row, mac);
+    void save(resetKey(d, s.id, id), `${row.label} is back to ${def ? fmt(def) : "no key"}.`);
+  };
+
+  /** A clash the set already has here: this row keeps its key, the others lose theirs. */
+  const keep = (id: KeyId, others: readonly { label: string }[]) => {
+    const s = set();
+    const d = doc();
+    if (!s || !d) return;
+    void save(keepKey(d, s.id, id), `${others.map((o) => o.label).join(" and ")} ${others.length === 1 ? "has" : "have"} no key now.`);
+  };
+
+  /** Saves a judged key the person said yes to: a taken one (Swap Keys, Use It Here) or one the browser uses (Use It Anyway). */
+  const accept = (id: KeyId, r: Extract<Recording, { kind: "clash" | "ok" }>) => {
+    const s = set();
+    const d = doc();
+    setJudged(null);
+    const row = rowOf(id)!;
+    if (s && d) void save(setKey(d, s.id, id, r.chord, { swap: r.kind === "clash" && r.swaps }), `${row.label} is now ${fmt(r.chord)}.`);
+    keyButtons.get(id)?.focus();
+  };
+  const dismiss = (id: KeyId) => {
+    setJudged(null);
+    keyButtons.get(id)?.focus();
+  };
+
+  // ---- the sets ----
+
+  const submitName = async () => {
+    const n = naming();
+    const d = doc();
+    const s = set();
+    if (!n || !d || !s) return;
+    const r = n.mode === "new" ? addSet(d, n.text) : renameSet(d, s.id, n.text);
+    if ("error" in r) return void setNaming({ ...n, error: r.error });
+    const name = activeSet(r.doc).name;
+    if (await save(r.doc, n.mode === "new" ? `Made the set ${name}; it's in force now.` : `Renamed the set to ${name}.`)) setNaming(null);
+  };
+
+  const removeSet = async () => {
+    const d = doc();
+    const s = set();
+    if (!d || !s) return;
+    const r = deleteSet(d, s.id);
+    if ("error" in r) return void setSaveError(r.error);
+    if (await save(r.doc, `Deleted the set ${s.name}. ${activeSet(r.doc).name} is in force now.`)) setConfirming(null);
+  };
+
+  const resetAll = async () => {
+    const d = doc();
+    const s = set();
+    if (d && s && (await save(resetAllKeys(d, s.id), `Every key in ${s.name} is back to its default.`))) setConfirming(null);
+  };
+
+  const groups = createMemo(() => {
+    const s = set();
+    return s ? shownGroups(s, query(), mac) : [];
+  });
+  const changed = () => {
+    const s = set();
+    return s ? changedCount(s) : 0;
+  };
+  /** The clashes the set already has on this system, by row (a set made on another system can hold one). */
+  const standing = createMemo(() => {
+    const s = set();
+    return s ? standingClashes(s, mac) : new Map<KeyId, KeyRow[]>();
+  });
+  const keys = (n: number) => `${n} ${n === 1 ? "key" : "keys"}`;
+  /** "A", "A and B", "A, B, and C". */
+  const listOf = (names: string[]) => (names.length <= 2 ? names.join(" and ") : `${names.slice(0, -1).join(", ")}, and ${names[names.length - 1]}`);
+  /** An action's name inside a button: Title Case, short words lower ("Session details" → "Session Details", "Go to the Overseer" as it is). */
+  const titleCase = (s: string) => s.replace(/\b([a-z])([a-z']*)/g, (w, c: string, rest: string, at: number) => (at > 0 && SMALL.has(w) ? w : c.toUpperCase() + rest));
+
+  return (
+    <section class="settings-keyboard" aria-labelledby="settings-keyboard-title">
+      <h3 class="settings-type-title" id="settings-keyboard-title">
+        Keyboard
+      </h3>
+      <p class="field-hint">Your keys for Sova's actions, the same on every device. Click a key to change it. Esc, Tab and the arrows in dialogs and lists stay as they are.</p>
+
+      <Show when={loadError() && !doc()}>
+        <Banner
+          tone="error"
+          title="Your keyboard sets couldn't be read."
+          body={`${loadError()} The default keys are in force.`}
+          action={
+            <button type="button" class="button button-sm" onClick={load}>
+              Try Again
+            </button>
+          }
+        />
+      </Show>
+
+      <Show when={doc() && set()}>
+        <div class="kb-sets">
+          <Select
+            id="kb-set"
+            class="kb-set-pick"
+            label="Keyboard set"
+            hint="The set you pick is the one in force."
+            value={set()!.id}
+            disabled={!!naming()}
+            options={doc()!.sets.map((s) => ({ value: s.id, label: s.name }))}
+            onChange={(id) => {
+              const s = doc()!.sets.find((x) => x.id === id);
+              setConfirming(null);
+              setJudged(null);
+              stopRecording();
+              void save(chooseSet(doc()!, id), s ? `${s.name} is in force now.` : undefined);
+            }}
+          />
+          <div class="kb-set-actions">
+            <button type="button" class="button button-sm" title="Make a new set from a copy of this one" onClick={() => (setConfirming(null), setNaming({ mode: "new", text: "", error: null }))}>
+              <Icon name="plus" small />
+              New Set
+            </button>
+            <button type="button" class="button button-sm" title="Rename this set" onClick={() => (setConfirming(null), setNaming({ mode: "rename", text: set()!.name, error: null }))}>
+              <Icon name="pencil" small />
+              Rename Set
+            </button>
+            <button
+              type="button"
+              class="button button-sm button-destructive"
+              disabled={!!deleteRefusal(doc()!)}
+              title={deleteRefusal(doc()!) ?? "Delete this set"}
+              onClick={() => (setNaming(null), setConfirming("delete"))}
+            >
+              Delete Set
+            </button>
+          </div>
+        </div>
+
+        <Show when={naming()}>
+          {(n) => (
+            <form
+              class="kb-name"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void submitName();
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") {
+                  e.stopPropagation();
+                  setNaming(null);
+                }
+              }}
+            >
+              <TextField
+                id="kb-set-name"
+                label={n().mode === "new" ? "Name of the new set" : "New name"}
+                hint={n().mode === "new" ? `It starts as a copy of ${set()!.name}.` : undefined}
+                value={n().text}
+                error={n().error}
+                maxLength={SET_NAME_MAX}
+                ref={(el: HTMLInputElement) => queueMicrotask(() => el.focus())}
+                onInput={(text) => setNaming({ ...n(), text, error: null })}
+              />
+              <div class="kb-name-actions">
+                <button type="submit" class="button button-sm button-primary">
+                  {n().mode === "new" ? "Create Set" : "Rename Set"}
+                </button>
+                <button type="button" class="button button-sm button-ghost" onClick={() => setNaming(null)}>
+                  Cancel
+                </button>
+              </div>
+            </form>
+          )}
+        </Show>
+
+        <Show when={confirming() === "delete"}>
+          <div class="kb-confirm" role="group" aria-label="Delete this set">
+            <p>
+              {set()!.name}
+              {changed() ? ` and its ${keys(changed())} changed` : ""} go away. Your other sets stay.
+            </p>
+            <div class="kb-name-actions">
+              <button type="button" class="button button-sm button-destructive" onClick={() => void removeSet()}>
+                Delete Set
+              </button>
+              <button type="button" class="button button-sm button-ghost" onClick={() => setConfirming(null)}>
+                Cancel
+              </button>
+            </div>
+          </div>
+        </Show>
+
+        <Show when={saveError()}>{(e) => <p class="field-error" role="alert">{e()}</p>}</Show>
+
+        <SearchField id="kb-search" label="Find an action" placeholder="Find an action or a key" value={query()} onInput={setQuery} />
+
+        <Show when={groups().length > 0} fallback={<p class="field-hint">{REBINDABLE.length} actions. None matches "{query().trim()}".</p>}>
+          <For each={groups().map((g) => g.group)}>
+            {(group) => (
+              <div class="kb-group" role="group" aria-labelledby={`kb-group-${group.replace(/\W+/g, "-")}`}>
+                <h4 class="text-eyebrow kb-group-head" id={`kb-group-${group.replace(/\W+/g, "-")}`}>
+                  {group}
+                </h4>
+                <ul class="list kb-list">
+                  {/* By id, so a save redraws a row's key, not the row: focus stays where it was. */}
+                  <For each={groups().find((g) => g.group === group)?.rows.map((x) => x.row.id) ?? []}>
+                    {(id) => {
+                      const row = rowOf(id)!;
+                      const r = {
+                        row,
+                        get chord() {
+                          const s = set();
+                          return s ? chordIn(s, row) : defaultChordOf(row, mac);
+                        },
+                        get changed() {
+                          const s = set();
+                          return !!s && changedIn(s, row);
+                        },
+                      };
+                      /** This system's default, as Reset puts it back. */
+                      const back = () => {
+                        const c = defaultChordOf(row, mac);
+                        return c ? fmt(c) : "no key";
+                      };
+                      const isRec = () => recording()?.id === id;
+                      const j = () => (judged()?.id === id ? judged()!.r : null);
+                      /** The rows this one already clashes with here, while nothing else is said under it. */
+                      const clashing = () => (isRec() || j() ? null : (standing().get(id) ?? null));
+                      return (
+                        <li
+                          class="list-row kb-row"
+                          classList={{ "kb-row-recording": isRec() }}
+                          onFocusOut={(e) => {
+                            if (!isRec() || e.currentTarget.contains(e.relatedTarget as Node | null)) return;
+                            // Focus left the row: a held first key is kept, not dropped.
+                            const first = recording()!.first;
+                            if (first) settle(id, first, { kind: "focus-out" });
+                            else stopRecording();
+                          }}
+                        >
+                          <div class="list-main">
+                            <p class="list-title">{r.row.label}</p>
+                            <p class="list-meta">
+                              {r.row.does}
+                              {/* Option types its character in a text box on a Mac (commands/keys optionTypes). */}
+                              {mac && r.row.textEntry !== "never" && optionTypesInField(r.chord) ? " On a Mac, not while typing in a text box." : ""}
+                            </p>
+                          </div>
+                          <div class="kb-row-keys">
+                            <button
+                              type="button"
+                              class="button button-sm kb-key"
+                              classList={{ "kb-key-none": !r.chord && !isRec() }}
+                              ref={(el) => keyButtons.set(id, el)}
+                              aria-pressed={isRec()}
+                              aria-label={
+                                isRec()
+                                  ? recording()!.first
+                                    ? `${fmt(recording()!.first)} then… for ${r.row.label}. ${waitingWords(recording()!.first!)}`
+                                    : `Press the new key for ${r.row.label}`
+                                  : `Change the key for ${r.row.label} (now ${r.chord ? fmt(r.chord) : "no key"})`
+                              }
+                              title={isRec() ? (recording()!.first ? `${waitingWords(recording()!.first!)} Esc cancels.` : "Press the new key. Esc cancels.") : "Click, then press the new key"}
+                              onClick={() => startRecording(id)}
+                            >
+                              {isRec() ? (recording()!.first ? `${fmt(recording()!.first)} then…` : "Press a key…") : r.chord ? fmt(r.chord) : "No key"}
+                            </button>
+                            <Show when={isRec() && r.chord}>
+                              <button type="button" class="button button-sm button-ghost" title={`${r.row.label} gets no key`} onClick={() => removeKey(id)}>
+                                No Key
+                              </button>
+                            </Show>
+                            <Show when={!isRec() && r.changed}>
+                              <button
+                                type="button"
+                                class="button button-sm button-ghost"
+                                title={`Back to ${back()}`}
+                                aria-label={`Reset the key for ${r.row.label} (back to ${back()})`}
+                                onClick={() => reset(id)}
+                              >
+                                <Icon name="undo" small />
+                                Reset
+                              </button>
+                            </Show>
+                          </div>
+                          <Show when={clashing()}>
+                            {(others) => (
+                              <div class="kb-judged">
+                                <p class="kb-clash">
+                                  {clashSentence({ kind: "clash", chord: r.chord ?? "", others: others(), swaps: false }, set()!, mac)} Only one of them runs here. Taking it leaves{" "}
+                                  {listOf(others().map((o) => o.label))} with no key on every system.
+                                </p>
+                                <div class="kb-name-actions">
+                                  <button type="button" class="button button-sm" onClick={() => keep(id, others())}>
+                                    {others().length === 1 ? `Take It From ${titleCase(others()[0]!.label)}` : others().length === 2 ? "Take It From Both" : `Take It From All ${others().length}`}
+                                  </button>
+                                </div>
+                              </div>
+                            )}
+                          </Show>
+                          <Show when={j()}>
+                            {(rec) => (
+                              <div class="kb-judged">
+                                <Show when={rec().kind === "refused" ? (rec() as Extract<Recording, { kind: "refused" }>) : null}>
+                                  {(ref) => (
+                                    <p class="field-error" role="alert">
+                                      {ref().why} {r.row.label} keeps {r.chord ? fmt(r.chord) : "no key"}.
+                                    </p>
+                                  )}
+                                </Show>
+                                {/* A key this system's browsers use: why, before it's saved; the person may still use it. */}
+                                <Show when={rec().kind === "ok" && (rec() as Extract<Recording, { kind: "ok" }>).warn ? (rec() as Extract<Recording, { kind: "ok" }>) : null}>
+                                  {(ok) => (
+                                    <>
+                                      <p class="kb-clash" role="alert">
+                                        {ok().warn}
+                                      </p>
+                                      <div class="kb-name-actions">
+                                        <button type="button" class="button button-sm" onClick={() => accept(id, ok())}>
+                                          Use It Anyway
+                                        </button>
+                                        <button type="button" class="button button-sm button-ghost" onClick={() => dismiss(id)}>
+                                          Cancel
+                                        </button>
+                                      </div>
+                                    </>
+                                  )}
+                                </Show>
+                                <Show when={rec().kind === "clash" ? (rec() as Extract<Recording, { kind: "clash" }>) : null}>
+                                  {(c) => (
+                                    <>
+                                      <p class="kb-clash" role="alert">
+                                        {clashSentence(c(), set()!, mac)} {c().warn ? `${c().warn} ` : ""}
+                                        {c().swaps
+                                          ? `Swap, and ${c().others[0]!.label} takes ${fmt(r.chord)}.`
+                                          : `Use it here, and ${c().others.length === 1 ? c().others[0]!.label : "those"} lose${c().others.length === 1 ? "s" : ""} ${c().others.length === 1 ? "its key" : "their keys"}.`}
+                                      </p>
+                                      <div class="kb-name-actions">
+                                        <button type="button" class="button button-sm" onClick={() => accept(id, c())}>
+                                          {c().swaps ? "Swap Keys" : "Use It Here"}
+                                        </button>
+                                        <button type="button" class="button button-sm button-ghost" onClick={() => dismiss(id)}>
+                                          Cancel
+                                        </button>
+                                      </div>
+                                    </>
+                                  )}
+                                </Show>
+                              </div>
+                            )}
+                          </Show>
+                        </li>
+                      );
+                    }}
+                  </For>
+                </ul>
+              </div>
+            )}
+          </For>
+        </Show>
+
+        <div class="kb-foot">
+          <Show
+            when={confirming() === "reset-all"}
+            fallback={
+              <button
+                type="button"
+                class="button button-sm"
+                disabled={changed() === 0}
+                title={changed() === 0 ? `Every key in ${set()!.name} is its default.` : `Put every key in ${set()!.name} back to its default`}
+                onClick={() => (setNaming(null), setConfirming("reset-all"))}
+              >
+                Reset All Keys
+              </button>
+            }
+          >
+            <div class="kb-confirm" role="group" aria-label="Reset all keys">
+              <p>
+                The {keys(changed())} you changed in {set()!.name} go back to their defaults. Your other sets stay.
+              </p>
+              <div class="kb-name-actions">
+                <button type="button" class="button button-sm button-destructive" onClick={() => void resetAll()}>
+                  Reset All Keys
+                </button>
+                <button type="button" class="button button-sm button-ghost" onClick={() => setConfirming(null)}>
+                  Cancel
+                </button>
+              </div>
+            </div>
+          </Show>
+        </div>
+      </Show>
+    </section>
+  );
+}

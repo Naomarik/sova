@@ -1,0 +1,336 @@
+// Settings → Keyboard's edits to the keyboard sets document (src/lib/keyboard-sets.ts), in-process: every edit keeps
+// the document one the server accepts, a recorded key is judged before anything changes, and the set edits keep their
+// rules (a copy of the active set, names unique, the last set stays).
+import assert from "node:assert/strict";
+import { describe, test } from "node:test";
+import { checkKeyboardSets, defaultKeyboardSets, MAX_SETS, type KeyboardSets } from "../../shared/keyboard-sets";
+import { keyRow } from "../commands/keys";
+import {
+  activeSet,
+  addSet,
+  changedCount,
+  changedIn,
+  chooseSet,
+  chordIn,
+  clashPairs,
+  clashSentence,
+  deleteSet,
+  judgeRecording,
+  judgeReset,
+  keepKey,
+  renameSet,
+  resetAllKeys,
+  resetKey,
+  setKey,
+  shownGroups,
+  standingClashes,
+  waitsForSecondKey,
+  pendingKey,
+  RELEASE_ALT,
+  REBINDABLE,
+  GROUPS,
+} from "./keyboard-sets";
+import { defaultChordOf, type KeyId } from "../commands/keys";
+
+const two = (): KeyboardSets => ({
+  active: "laptop",
+  sets: [
+    { id: "default", name: "Default", overrides: {} },
+    { id: "laptop", name: "Laptop", overrides: { "session.new": "Alt+Y", "session.archive": "Alt+X" } },
+  ],
+});
+const accepted = (d: KeyboardSets) => assert.ok(checkKeyboardSets(d).ok, JSON.stringify(checkKeyboardSets(d)));
+const key = (d: KeyboardSets, id: Parameters<typeof keyRow>[0], mac = true) => chordIn(activeSet(d), keyRow(id), mac);
+/** The systems a recorded key is judged on (the browser's own, in the app). */
+const MAC = { mac: true, linux: false };
+const WINDOWS = { mac: false, linux: false };
+const LINUX = { mac: false, linux: true };
+
+describe("reading a set", () => {
+  test("a row's key is its override, null when unbound, else its default", () => {
+    const d = setKey(two(), "laptop", "sidebar.toggle", null);
+    assert.equal(key(d, "session.new"), "Alt+Y");
+    assert.equal(key(d, "sidebar.toggle"), null);
+    assert.equal(key(d, "details.toggle"), "Alt+D");
+    assert.equal(key(d, "details.toggle", false), "Alt+Shift+D");
+    assert.equal(changedCount(activeSet(d), true), 3);
+    assert.equal(changedCount(activeSet(d), false), 3);
+  });
+
+  test("the defaults that go by the system: each system reads its own, and a set's key holds on both", () => {
+    const s = activeSet(two());
+    for (const [mac, toggle, tab2] of [[true, "Alt+D", "Alt+2"], [false, "Alt+Shift+D", "Alt+Shift+2"]] as const) {
+      assert.equal(chordIn(s, keyRow("details.toggle"), mac), toggle);
+      assert.equal(chordIn(s, keyRow("details.tab2"), mac), tab2);
+      assert.equal(changedIn(s, keyRow("details.toggle"), mac), false, "the default is no change");
+      const shown = shownGroups(s, "", mac).flatMap((g) => g.rows).find((x) => x.row.id === "details.toggle")!;
+      assert.deepEqual([shown.chord, shown.changed], [toggle, false]);
+    }
+    // A key set on a Mac to the other systems' default: changed on the Mac, the default elsewhere, the same key on both.
+    const onMac = setKey(two(), "laptop", "details.toggle", "Alt+Shift+D", { mac: true });
+    assert.equal(activeSet(onMac).overrides["details.toggle"], "Alt+Shift+D");
+    assert.deepEqual([key(onMac, "details.toggle", true), changedIn(activeSet(onMac), keyRow("details.toggle"), true)], ["Alt+Shift+D", true]);
+    assert.deepEqual([key(onMac, "details.toggle", false), changedIn(activeSet(onMac), keyRow("details.toggle"), false)], ["Alt+Shift+D", false]);
+    accepted(onMac);
+    // Set back to this system's default, the override goes (the row is back to its default on every system); Reset too.
+    const other = setKey(two(), "laptop", "details.toggle", "Alt+I");
+    assert.ok(!("details.toggle" in activeSet(setKey(other, "laptop", "details.toggle", "Alt+Shift+D", { mac: false })).overrides));
+    assert.ok(!("details.toggle" in activeSet(setKey(other, "laptop", "details.toggle", "Alt+D", { mac: true })).overrides));
+    assert.equal(key(resetKey(other, "laptop", "details.toggle"), "details.toggle", false), "Alt+Shift+D");
+    // A clash is judged against this system's defaults: Alt+Shift+D is Session details' only off a Mac.
+    const off = judgeRecording(s, "session.new", "Alt+Shift+D", WINDOWS);
+    assert.ok(off.kind === "clash" && off.others.map((o) => o.id).join() === "details.toggle" && off.swaps);
+    assert.equal(clashSentence(off, s, false), "Alt+Shift+D is Session details.");
+    // Free on a Mac, but it would clash where Alt+Shift+D is Session details' default: said before it's saved.
+    assert.deepEqual(judgeRecording(s, "session.new", "Alt+Shift+D", MAC), {
+      kind: "ok",
+      chord: "Alt+Shift+D",
+      warn: "On Windows and Linux, New session and Session details would both be Alt+Shift+D, so one of them would do nothing there.",
+    });
+    assert.equal(judgeRecording(s, "session.new", "Alt+D", MAC).kind, "clash");
+    assert.deepEqual(judgeRecording(s, "details.toggle", "Alt+Shift+D", WINDOWS), { kind: "same" });
+  });
+
+  test("the list shows every rebindable row once, in its group; search narrows by name, does, group or key", () => {
+    const all = shownGroups(activeSet(two()), "", false);
+    assert.deepEqual(all.map((g) => g.group), [...GROUPS]);
+    assert.equal(all.flatMap((g) => g.rows).length, REBINDABLE.length);
+    assert.ok(!REBINDABLE.some((r) => r.id === "compose.type"));
+    const ids = (q: string) => shownGroups(activeSet(two()), q, false).flatMap((g) => g.rows.map((r) => r.row.id));
+    assert.deepEqual(ids("alt+y"), ["session.new"]); // by the set's key, not the default
+    assert.deepEqual(ids("timeline"), ["details.tab2"]);
+    assert.ok(ids("session details").includes("details.toggle"));
+    assert.deepEqual(ids("nothing-matches-this"), []);
+  });
+});
+
+describe("recording a key", () => {
+  const set = activeSet(two());
+  test("a key the browser keeps is refused with its reason, and nothing else is judged", () => {
+    for (const chord of ["Mod+W", "Mod+T", "Mod+N", "Mod+Shift+T", "Tab"]) {
+      const r = judgeRecording(set, "session.new", chord);
+      assert.equal(r.kind, "refused", chord);
+      assert.ok(r.kind === "refused" && r.why.length > 0);
+    }
+  });
+  test("a plain key a widget owns (Enter, Space, an arrow) is refused alone, and fine with a modifier or after a sequence's first key", () => {
+    for (const chord of ["Enter", "Space", "ArrowDown", "ArrowLeft", "Shift+ArrowUp"]) {
+      const r = judgeRecording(set, "session.new", chord);
+      assert.ok(r.kind === "refused" && /Sova keeps (it|them) for that\.$/.test(r.why), chord);
+    }
+    for (const chord of ["Alt+Enter", "Mod+Space", "Alt+ArrowLeft", "h Enter"]) assert.equal(judgeRecording(set, "session.new", chord).kind, "ok", chord);
+  });
+  test("the row's own key changes nothing; a free key is ok", () => {
+    assert.deepEqual(judgeRecording(set, "session.new", "Alt+Y"), { kind: "same" });
+    assert.deepEqual(judgeRecording(set, "session.new", "Alt+J"), { kind: "ok", chord: "Alt+J" });
+  });
+  test("a taken key names the row that has it, and offers a swap when the row has a key to give", () => {
+    const r = judgeRecording(set, "session.new", "Alt+,");
+    assert.ok(r.kind === "clash");
+    assert.deepEqual(r.others.map((o) => o.id), ["settings.open"]);
+    assert.equal(r.swaps, true);
+    assert.equal(clashSentence(r, set, false), "Alt+, is Settings.");
+    const unbound = judgeRecording(activeSet(setKey(two(), "laptop", "session.new", null)), "session.new", "Alt+,");
+    assert.ok(unbound.kind === "clash" && unbound.swaps === false);
+  });
+  test("the rows with no default key: listed with no key, judged by the same rules, and once bound they hold their key", () => {
+    const d = defaultKeyboardSets();
+    const s = activeSet(d);
+    const unbound = REBINDABLE.filter((r) => r.defaultChord === null);
+    assert.ok(unbound.length > 10 && unbound.some((r) => r.id === "chat.copy-reply") && unbound.some((r) => r.id === "settings-tab.keyboard"));
+    const shown = shownGroups(s, "", false).flatMap((g) => g.rows);
+    for (const row of unbound) {
+      assert.equal(shown.find((x) => x.row.id === row.id)?.chord, null, `${row.id}: listed, with no key`);
+      for (const chord of ["Mod+W", "Tab", "Enter", "ArrowDown"]) assert.equal(judgeRecording(s, row.id, chord).kind, "refused", `${row.id} ${chord}`);
+      // Taken: it names the row that has it, and offers no swap (this row has no key to give).
+      const taken = judgeRecording(s, row.id, "Alt+D", MAC);
+      assert.ok(taken.kind === "clash" && taken.swaps === false && taken.others.map((o) => o.id).join() === "details.toggle", row.id);
+      assert.equal(judgeRecording(s, row.id, "Alt+G").kind, "clash", `${row.id}: Alt+G starts the page sequences`);
+      assert.deepEqual(judgeRecording(s, row.id, "Alt+Shift+Q"), { kind: "ok", chord: "Alt+Shift+Q" }, row.id);
+    }
+    // Bound, it holds its key: another row asking for it hears whose it is, with a swap.
+    const bound = setKey(d, s.id, "chat.copy-reply", "Alt+Shift+Q");
+    accepted(bound);
+    const r = judgeRecording(activeSet(bound), "session.new", "Alt+Shift+Q");
+    assert.ok(r.kind === "clash" && r.swaps && r.others.map((o) => o.id).join() === "chat.copy-reply");
+    assert.equal(clashSentence(r, activeSet(bound), false), "Alt+Shift+Q is Copy the last reply.");
+  });
+  test("a key the browser uses is warned about before it's saved, never refused: Alt+D off a Mac, Alt+1..9 on Linux, none on a Mac", () => {
+    // Session details and its tabs unbound, so no key here clashes on the other system: only the browser's warning.
+    const details: KeyId[] = ["details.toggle", ...([1, 2, 3, 4, 5, 6, 7, 8] as const).map((n) => `details.tab${n}` as const)];
+    const quiet = details.reduce((d, id) => setKey(d, "laptop", id, null), two());
+    const warnOf = (chord: string, system: typeof MAC, s = activeSet(quiet), id: KeyId = "session.new") => {
+      const r = judgeRecording(s, id, chord, system);
+      assert.ok(r.kind === "ok" || r.kind === "clash", `${chord}: still a key the person may use`);
+      return r.warn ?? null;
+    };
+    for (const system of [WINDOWS, LINUX])
+      assert.equal(
+        warnOf("Alt+D", system),
+        "Alt+D moves to the address bar in browsers on Windows and Linux: Sova takes it whenever New session can act, and the browser gets it the rest of the time.",
+      );
+    assert.deepEqual(judgeRecording(set, "session.new", "Alt+D", WINDOWS).kind, "ok", "free off a Mac: Session details is Alt+Shift+D there");
+    // ...where Alt+D is still Session details' on a Mac: that comes after the browser's warning.
+    assert.match((judgeRecording(set, "session.new", "Alt+D", WINDOWS) as { warn: string }).warn, / On a Mac, New session and Session details would both be Alt\+D, so one of them would do nothing there\.$/);
+    // A Mac: no warning, free (Session details unbound) or taken.
+    const free = activeSet(setKey(two(), "laptop", "details.toggle", null));
+    assert.deepEqual(judgeRecording(free, "session.new", "Alt+D", MAC), { kind: "ok", chord: "Alt+D" });
+    assert.equal(warnOf("Alt+D", MAC), null);
+    // Linux's tab keys: Alt+1..8 a tab, Alt+9 the last; not Windows', not a Mac's, not Alt+0.
+    for (const n of [1, 2, 3, 4, 5, 6, 7, 8]) {
+      assert.match(warnOf(`Alt+${n}`, LINUX)!, new RegExp(`^Alt\\+${n} switches to tab ${n} in browsers on Linux: `));
+      assert.equal(warnOf(`Alt+${n}`, WINDOWS), null);
+    }
+    assert.match(warnOf("Alt+9", LINUX)!, /^Alt\+9 switches to the last tab in browsers on Linux: /);
+    for (const chord of ["Alt+0", "Alt+Shift+D", "Alt+Shift+1", "Mod+Alt+D", "Mod+D", "d", "g d", "Alt+M"]) assert.equal(warnOf(chord, LINUX), null, chord);
+    // Taken as well: the clash keeps its way out, and the warning comes with it.
+    const taken = setKey(two(), "laptop", "session.new", "Alt+D", { mac: false });
+    const both = judgeRecording(activeSet(taken), "settings.open", "Alt+D", WINDOWS);
+    assert.ok(both.kind === "clash" && both.swaps && both.others.map((o) => o.id).join() === "session.new");
+    assert.match(both.warn!, /^Alt\+D moves to the address bar .* whenever Settings can act/);
+    // Its own key already: nothing to say. Refusals stay refusals.
+    assert.deepEqual(judgeRecording(activeSet(taken), "session.new", "Alt+D", WINDOWS), { kind: "same" });
+    assert.equal(judgeRecording(set, "session.new", "Mod+W", LINUX).kind, "refused");
+  });
+
+  test("after any first key a page can have, recording waits for a second (Alt+G then x, g then s); a refused one is judged at once", () => {
+    for (const step of ["Alt+G", "g", "Mod+K", "Alt+Shift+D", "?", "Alt+ArrowDown"]) assert.equal(waitsForSecondKey(step), true, step);
+    for (const step of ["Mod+W", "Mod+Shift+T", "Tab", "Escape"]) assert.equal(waitsForSecondKey(step), false, step);
+    // What the wait makes: an Alt-first sequence that is free.
+    assert.deepEqual(judgeRecording(set, "go.settings", "Alt+G x"), { kind: "ok", chord: "Alt+G x" });
+  });
+
+  test("a held first key: the wait running out, focus leaving, Tab, Enter or its own button keep it; Esc drops it; a lone modifier waits; any other key is the second", () => {
+    for (const first of ["Alt+N", "g", "Alt+G", "Mod+K"]) {
+      for (const input of [{ kind: "timeout" }, { kind: "focus-out" }, { kind: "key", step: "Tab" }, { kind: "key", step: "Shift+Tab" }, { kind: "key", step: "Enter" }] as const)
+        assert.deepEqual(pendingKey(first, input), { act: "keep", chord: first }, `${first} ${JSON.stringify(input)}`);
+      assert.deepEqual(pendingKey(first, { kind: "key", step: "Escape" }), { act: "cancel" });
+      assert.deepEqual(pendingKey(first, { kind: "key", step: null }), { act: "wait" });
+      for (const step of ["x", "S", "Shift+Enter", "Alt+X", "Mod+Enter", "Shift+Escape", "ArrowDown"])
+        assert.deepEqual(pendingKey(first, { kind: "key", step }), { act: "sequence", chord: `${first} ${step}` }, `${first} ${step}`);
+    }
+  });
+
+  test("a sequence's second key pressed with Alt held is refused with what to do; other refusals keep their own words", () => {
+    for (const chord of ["Alt+G Alt+X", "Alt+G Alt+Shift+X", "g Alt+S"]) {
+      const r = judgeRecording(set, "go.settings", chord);
+      assert.deepEqual(r, { kind: "refused", why: RELEASE_ALT }, chord);
+    }
+    assert.equal(RELEASE_ALT, "Release Alt before the second key.");
+    const ctrl = judgeRecording(set, "go.settings", "Alt+G Mod+X");
+    assert.ok(ctrl.kind === "refused" && ctrl.why !== RELEASE_ALT && /first key of a sequence/.test(ctrl.why));
+    assert.equal(judgeRecording(set, "go.settings", "Alt+G Shift+X").kind, "ok");
+  });
+
+  test("a key that starts a sequence clashes with every sequence it starts", () => {
+    const r = judgeRecording(set, "session.new", "Alt+G");
+    assert.ok(r.kind === "clash");
+    assert.deepEqual(r.others.map((o) => o.id).sort(), ["go.agents", "go.overseer", "go.projects", "go.settings", "go.usage"]);
+    assert.equal(r.swaps, false);
+    assert.match(clashSentence(r, set, false), /^Alt\+G clashes with .*, and Go to Agents: one key starts the other\.$/);
+  });
+});
+
+describe("the edits keep a document the server accepts", () => {
+  test("swap: the row takes the key and the other row takes its old one; without swap the other loses it", () => {
+    const swapped = setKey(two(), "laptop", "session.new", "Alt+,", { swap: true });
+    assert.equal(key(swapped, "session.new"), "Alt+,");
+    assert.equal(key(swapped, "settings.open"), "Alt+Y");
+    const taken = setKey(two(), "laptop", "session.new", "Alt+,");
+    assert.equal(key(taken, "settings.open"), null);
+    for (const d of [swapped, taken]) accepted(d);
+  });
+
+  test("a key set back to its default leaves no override; reset and reset all drop overrides of that set only", () => {
+    const back = setKey(two(), "laptop", "session.new", "Alt+N");
+    assert.ok(!("session.new" in activeSet(back).overrides));
+    assert.deepEqual(activeSet(resetKey(two(), "laptop", "session.archive")).overrides, { "session.new": "Alt+Y" });
+    const other = { ...two(), sets: two().sets.map((s) => (s.id === "default" ? { ...s, overrides: { "go.usage": "g x" } } : s)) };
+    const all = resetAllKeys(other, "laptop");
+    assert.deepEqual(activeSet(all).overrides, {});
+    assert.deepEqual(all.sets[0]!.overrides, { "go.usage": "g x" });
+  });
+
+  test("Reset onto a key another row holds is judged as recording it: it offers the same ways out, and no two rows end up on one key", () => {
+    for (const mac of [true, false]) {
+      const system = mac ? MAC : WINDOWS;
+      for (const row of REBINDABLE) {
+        const def = defaultChordOf(row, mac);
+        if (!def) {
+          assert.equal(judgeReset(activeSet(defaultKeyboardSets()), row.id, system), null, `${row.id}: no key to clash with`);
+          continue;
+        }
+        // Another row (one with no key of its own) took this row's default, with Use It Here: this row lost it.
+        const taken = setKey(defaultKeyboardSets(), "default", "chat.copy-reply", def, { mac });
+        assert.equal(key(taken, row.id, mac), null, `mac=${mac} ${row.id}: lost its key`);
+        const r = judgeReset(activeSet(taken), row.id, system);
+        assert.ok(r?.kind === "clash" && r.others.map((o) => o.id).join() === "chat.copy-reply" && !r.swaps, `mac=${mac} ${row.id}: ${JSON.stringify(r)}`);
+        const back = resetKey(taken, "default", row.id, { mac });
+        assert.equal(key(back, row.id, mac), def, `mac=${mac} ${row.id}: back to its default`);
+        assert.deepEqual(clashPairs(activeSet(back), mac), [], `mac=${mac} ${row.id}: no two rows on one key`);
+        accepted(back);
+      }
+    }
+    // The check can fail: a Reset that only drops the row's override (as it once did) leaves two rows on Alt+N.
+    const t = activeSet(setKey(defaultKeyboardSets(), "default", "chat.copy-reply", "Alt+N", { mac: true }));
+    const { ["session.new"]: _dropped, ...rest } = t.overrides;
+    assert.equal(clashPairs({ ...t, overrides: rest }, true).length, 1);
+    // A row whose default is free just goes back: nothing to judge but the key itself.
+    assert.deepEqual(judgeReset(activeSet(two()), "session.new", MAC), { kind: "ok", chord: "Alt+N" });
+  });
+
+  test("a set made on one system: a key that clashes only on the other is warned before it's saved, and a clash already there shows on that system with a way out", () => {
+    // On a Mac Worktrees takes Alt+Shift+D: free there, Session details' default on Windows and Linux.
+    const r = judgeRecording(activeSet(two()), "chat.worktrees", "Alt+Shift+D", MAC);
+    assert.deepEqual(r, {
+      kind: "ok",
+      chord: "Alt+Shift+D",
+      warn: "On Windows and Linux, Worktrees and Session details would both be Alt+Shift+D, so one of them would do nothing there.",
+    });
+    // The other way round, off a Mac with Alt+D: the browser's warning, then the Mac's clash.
+    assert.match((judgeRecording(activeSet(two()), "chat.worktrees", "Alt+D", WINDOWS) as { warn: string }).warn, /^Alt\+D moves .* On a Mac, Worktrees and Session details would both be Alt\+D, so one of them would do nothing there\.$/);
+    // Saved anyway (Use It Anyway): fine on the Mac, a clash on Windows and Linux, shown under both rows there.
+    const saved = setKey(two(), "laptop", "chat.worktrees", "Alt+Shift+D", { mac: true });
+    assert.equal(standingClashes(activeSet(saved), true).size, 0);
+    const off = standingClashes(activeSet(saved), false);
+    assert.deepEqual([...off].map(([id, rows]) => [id, rows.map((x) => x.id)]), [
+      ["chat.worktrees", ["details.toggle"]],
+      ["details.toggle", ["chat.worktrees"]],
+    ]);
+    // Take It From Worktrees on Session details: Worktrees loses its key, and Session details keeps each system's own.
+    const kept = keepKey(saved, "laptop", "details.toggle", false);
+    assert.deepEqual([key(kept, "details.toggle", false), key(kept, "details.toggle", true), key(kept, "chat.worktrees", true)], ["Alt+Shift+D", "Alt+D", null]);
+    // Kept on Worktrees instead: Session details loses its key (told under the row), Worktrees keeps Alt+Shift+D.
+    const other = keepKey(saved, "laptop", "chat.worktrees", false);
+    assert.deepEqual([key(other, "chat.worktrees", false), key(other, "details.toggle", false)], ["Alt+Shift+D", null]);
+    for (const d of [kept, other]) for (const mac of [true, false]) assert.deepEqual(clashPairs(activeSet(d), mac), [], `mac=${mac}`);
+  });
+
+  test("a new set copies the active set's keys and becomes active; ids stay unique", () => {
+    const r = addSet(two(), "  Laptop copy ");
+    assert.ok("doc" in r);
+    const s = activeSet(r.doc);
+    assert.deepEqual([s.id, s.name, s.overrides], ["laptop-copy", "Laptop copy", two().sets[1]!.overrides]);
+    const again = addSet({ ...r.doc, sets: r.doc.sets.map((x) => (x.id === "laptop-copy" ? { ...x, name: "Other" } : x)) }, "Laptop copy");
+    assert.ok("doc" in again && activeSet(again.doc).id === "laptop-copy-2");
+    for (const d of [r.doc, "doc" in again ? again.doc : r.doc]) accepted(d);
+  });
+
+  test("names: refused when empty, too long or taken (case aside); a rename may keep its own name", () => {
+    for (const bad of ["", "   ", "x".repeat(41), "laptop", "DEFAULT"]) assert.ok("error" in addSet(two(), bad), bad);
+    assert.ok("doc" in renameSet(two(), "laptop", "LAPTOP"));
+    assert.ok("error" in renameSet(two(), "laptop", "Default"));
+    let d = defaultKeyboardSets();
+    for (let i = 1; i < MAX_SETS; i++) d = (addSet(d, `S${i}`) as { doc: KeyboardSets }).doc;
+    assert.match((addSet(d, "One more") as { error: string }).error, /up to 20 sets/);
+  });
+
+  test("delete: never the last set; deleting the active one makes the first left active", () => {
+    assert.ok("error" in deleteSet(defaultKeyboardSets(), "default"));
+    const r = deleteSet(two(), "laptop");
+    assert.ok("doc" in r && r.doc.active === "default" && r.doc.sets.length === 1);
+    const keep = deleteSet(chooseSet(two(), "default"), "laptop");
+    assert.ok("doc" in keep && keep.doc.active === "default");
+    assert.equal(chooseSet(two(), "gone").active, "laptop");
+  });
+});

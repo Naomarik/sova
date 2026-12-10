@@ -37,6 +37,7 @@ import {
 } from "../lib/overseer-draft";
 import { clearSettingsSection, settingsSection } from "../lib/settings-nav";
 import { home } from "../lib/ui-state";
+import { keyHint } from "../commands/keys";
 import { CAP_RULES, EXTRA_PROMPT_RULE, NOTES_RULE, PAIR_NOTES_LABEL, PAIR_NOTES_RULE, QA_RULES, qaLabel } from "../../shared/overseer-limits";
 import { problemOf } from "../../shared/form-rules";
 import { Choice, NumberField, Select, TextArea, TextField, Toggle } from "./form";
@@ -210,7 +211,8 @@ export function OverseerSettingsSection() {
         </h3>
       </div>
       <p class="settings-intro">
-        The Overseer watches every session and acts on them for you. Open it with the eye beside the session search, or Alt+O.
+        The Overseer watches every session and acts on them for you. Open it with the eye beside the session search
+        {keyHint("overseer.open") ? `, or ${keyHint("overseer.open")}` : ""}.
       </p>
 
       <Show when={info.error || notes.error}>

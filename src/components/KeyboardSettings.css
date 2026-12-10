@@ -1,0 +1,47 @@
+/* ---- SETTINGS · KEYBOARD (KeyboardSettings.tsx). The set picker and its 3 actions on one line where they fit,
+   then the search box, then one bordered list per group: each row its action, its key (a button that records a
+   new one) and Reset once it differs from the default. A judged key (refused, or taken) drops under its row. ---- */
+
+.settings-keyboard { display: flex; flex-direction: column; gap: var(--space-3); }
+.settings-keyboard > .field-hint { margin: 0; }
+
+.kb-sets { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-2) var(--space-3); }
+.kb-set-pick { flex: 1 1 14rem; min-width: 0; }
+/* Level with the select, not with its hint under it. */
+.kb-set-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); padding-bottom: calc(var(--fs-caption) * var(--lh-caption) + var(--space-1)); }
+
+.kb-name,
+.kb-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: var(--stroke-thin) solid var(--color-border);
+  border-radius: var(--r-lg);
+  background: var(--color-surface);
+}
+.kb-confirm > p { margin: 0; }
+.kb-name-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+
+.kb-group { display: flex; flex-direction: column; gap: var(--space-1); }
+.kb-group-head { margin: var(--space-2) 0 0; }
+.kb-list {
+  border: var(--stroke-thin) solid var(--color-border);
+  border-radius: var(--r-lg);
+  background: var(--color-surface);
+}
+.kb-row { flex-wrap: wrap; }
+.kb-row .list-meta { color: var(--color-ink-muted); font-size: var(--fs-caption); }
+.kb-row-recording { background: var(--color-accent-tint); }
+.kb-row-keys { display: flex; align-items: center; gap: var(--space-2); flex-shrink: 0; }
+
+/* The key itself: machine text, so mono; a fixed floor so the column of keys lines up. */
+.kb-key { min-width: 7.5rem; justify-content: center; font-family: var(--font-mono); font-size: var(--fs-mono); }
+.kb-key-none { color: var(--color-ink-muted); font-family: var(--font-body); font-size: var(--fs-caption); }
+.kb-key[aria-pressed="true"] { border-color: var(--color-accent); color: var(--color-ink); }
+
+.kb-judged { flex-basis: 100%; display: flex; flex-direction: column; gap: var(--space-2); }
+.kb-judged > p { margin: 0; }
+.kb-clash { color: var(--status-warn); }
+
+.kb-foot { display: flex; padding-top: var(--space-2); }

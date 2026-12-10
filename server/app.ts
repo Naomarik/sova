@@ -210,6 +210,7 @@ import { notPage, pageOnlyRefusal, personWatching, yourClickBody, yourClickRefus
 import { registerProjectSettingsRoutes } from "./project-settings-routes";
 import { registerSovaSettingsRoutes } from "./sova-settings-routes";
 import { registerAgentCpuRoutes } from "./agent-cpu";
+import { registerKeybindingRoutes } from "./keybindings";
 import { setSovaSettingsDeps } from "./sova-settings";
 import { setCreateSettingsRun } from "./create-settings-tool";
 import { runCreateSettings } from "./create-settings-run";
@@ -579,6 +580,8 @@ export function buildApp(deps: AppDeps) {
   registerSovaSettingsRoutes(app);
   // Settings → General's Agents' CPU: the optional ceiling on sova.slice (server/agent-cpu.ts).
   registerAgentCpuRoutes(app);
+  // Settings → Keyboard's keyboard sets (server/keybindings.ts).
+  registerKeybindingRoutes(app);
   setCreateSettingsRun(runCreateSettings);
   registerProjectCostRoutes(app);
   registerProjectFileRoutes(app);

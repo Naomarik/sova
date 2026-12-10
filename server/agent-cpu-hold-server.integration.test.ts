@@ -302,7 +302,12 @@ test("al_1 a6 server-level: a copy's own hold from a real queue step, 20 starts 
     await sleep(3_000);
     const checkCores = ((scopeUsage() ?? 0) - (c0 ?? 0)) / ((Date.now() - t0) * 1_000);
     const held = await starts(green);
-    assert.ok(agentsCores > allowance * 0.75 && agentsCores <= allowance * 1.15, `the busy chats draw the allowance and never past it: ${agentsCores.toFixed(2)} of ${allowance}`);
+    // The chats get what the 400-weight step leaves them (never past their allowance: the cap is the hold), so the lower
+    // bound is what the step's 14 cores leave, not the whole allowance, and together the two fill the limit.
+    const stepDemand = 14;
+    assert.ok(agentsCores >= (limit - stepDemand) * 0.85, `the chats get what the step leaves: ${agentsCores.toFixed(2)} of at least ${((limit - stepDemand) * 0.85).toFixed(1)}`);
+    assert.ok(agentsCores + checkCores >= limit * 0.85, `the step and the chats fill the limit: ${(agentsCores + checkCores).toFixed(2)} of ${limit}`);
+    assert.ok(agentsCores <= allowance * 1.15, `the busy chats never past the allowance: ${agentsCores.toFixed(2)} of ${allowance}`);
     assert.ok(checkCores >= checkShare * 0.8, `the step wanting 14 cores gets its quarter (${checkShare}+) beside the chats: ${checkCores.toFixed(2)} cores`);
     assert.ok(wholeCores <= limit * 1.15, `the ceiling holds the limit while both run: ${wholeCores.toFixed(2)} of ${limit}`);
     assert.equal(held.chats.length, 10, "all 10 chats under the hold started");
@@ -313,8 +318,10 @@ test("al_1 a6 server-level: a copy's own hold from a real queue step, 20 starts 
     const inChats = pids.filter((pid) => cgroupOf(pid).includes(tree.chats));
     assert.ok(inChats.length >= 20, `the copy's chats and workers are units of its own chats leaf ${tree.chats}: ${inChats.length} of ${pids.length}`);
 
-    // The step ends by itself (its check's own time limit): the hold lifts and the copy's parent is free again.
-    await until("the hold lifted", async () => quotaCores(tree.agents) === null, 120_000).catch(async (err: Error) => {
+    // The step ends by itself (its check's own time limit): the hold lifts, the copy's parent is free again, and the
+    // copy's log says so (the line comes a moment after the quota goes: both are waited for).
+    const lifted = (): boolean => quotaCores(tree.agents) === null && /agents no longer held back/.test(green!.log());
+    await until("the hold lifted", async () => lifted(), 120_000).catch(async (err: Error) => {
       throw new Error(`${err.message}\n--- server log ---\n${green!.log().slice(-3000)}`);
     });
     assert.match(green.log(), /agents no longer held back/, "the copy's log says it lifted the hold");

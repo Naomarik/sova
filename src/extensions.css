@@ -74,6 +74,19 @@
   background: var(--color-bg);
 }
 
+/* An extension's tab in New Session (§app.new-session-dialog/extension-tab): its own page, as tall as it
+   asks within the room the dialog gives it (the height is set inline), never shrunk by the body's flex. */
+/* An extension's tab whose host can't take a session now: in the strip, not pickable, its reason in title. */
+.ns-tabs .tab[aria-disabled="true"] { opacity: .42; cursor: not-allowed; }
+.ns-ext-frame {
+  flex: none;
+  width: 100%;
+  border: 0;
+  display: block;
+  background: transparent;
+  border-radius: var(--r-md);
+}
+
 /* Maximized (ext-contract §3.7): the extension asked for the whole window. The iframe covers the
    viewport above the app's own chrome (resizer 5, subagents pane 10) and below Sova's dialogs and
    toasts (50+), so those still show. The sidebar and this page's head leave the layout and the tab

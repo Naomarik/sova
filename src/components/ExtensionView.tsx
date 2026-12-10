@@ -11,6 +11,7 @@ import { offersPlace } from "../../shared/extension-offers";
 import { listPlaceMuted, listPlaceOff, listPolicy } from "../lib/list-place";
 import { cardLineMuted, cardLineOff, cardPolicy } from "../lib/card-place";
 import { Icon } from "./ui";
+import { type StartRequest, type StartResult, startResultMessage } from "../lib/start-session";
 import { ExtIcon, ExtStatus } from "./ExtensionCards";
 import "../extensions.css";
 
@@ -43,6 +44,10 @@ export function ExtensionView(props: {
   titleRef?(el: HTMLHeadingElement): void;
   /** Open a session the extension created, the way New Session opens its own (ext-contract §3.6). */
   onOpenSession(session: SessionSummary): void;
+  /** Open New Session, on this extension's own tab when `tab` (ext-contract-v1.23). */
+  onOpenNewSession(tab: boolean): void;
+  /** Create a session where the page asks and say how it went; on success the caller opens it (ext-contract-v1.23). */
+  onStartSession(req: StartRequest): Promise<StartResult>;
   /** The extension moved to its own route `sub` (null: its home): mirror it into the page URL. */
   onRoute(sub: string | null): void;
   /** Maximized or not, for the app root's `data-ext-maximized`. */
@@ -70,11 +75,21 @@ export function ExtensionView(props: {
   };
   const restore = () => setMax(false);
 
+  /** The answer goes back to the frame, and on success the session opens. One start at a time is the caller's. */
+  const postStart = (r: StartResult, id?: string) => frame?.contentWindow?.postMessage(startResultMessage(r, id), location.origin);
+  const startSession = async (req: StartRequest) => {
+    const r = await props.onStartSession(req);
+    postStart(r, req.id);
+    if (r.ok) props.onOpenSession(r.session);
+  };
+
   const onMessage = (event: MessageEvent) => {
     const r = parseExtMessage(event, { origin: location.origin, frame: frame?.contentWindow });
     if (!r) return;
     if ("error" in r) {
       warnOnce(`[ext ${props.id}] ignored ${r.error}`);
+      // A start always gets its answer, so a page waiting on it never waits forever.
+      if ("start" in r) postStart({ ok: false, error: r.error });
       return;
     }
     switch (r.kind) {
@@ -82,6 +97,10 @@ export function ExtensionView(props: {
       // would find nothing: the extension hands the session over instead.
       case "open-session":
         return props.onOpenSession(r.session);
+      case "open-new-session":
+        return props.onOpenNewSession(r.tab);
+      case "start-session":
+        return void startSession(r.request);
       case "maximize":
         return setMax(true);
       case "restore":

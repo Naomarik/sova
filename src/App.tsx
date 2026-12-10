@@ -104,6 +104,7 @@ import { SidebarResizer } from "./components/SidebarResizer";
 import { GlobalRegions, Icon } from "./components/ui";
 import { ExtensionsContext } from "./lib/reply-place";
 import { setExtensionListRefresh } from "./lib/extensions-settings";
+import { sovaStart } from "./lib/start-session-sova";
 import { createListPlace, ListPlaceContext } from "./lib/list-place";
 import { onLabelsAsk } from "./lib/labels-ask";
 
@@ -736,7 +737,19 @@ export function App() {
     setNewSessionPrefill(root);
     setCreating(true);
   };
-  createEffect(on(creating, (open) => !open && setNewSessionPrefill(null), { defer: true }));
+  /** An extension whose page asked for New Session on its own tab (§app.extensions/new-session-tab); cleared on close. */
+  const [newSessionExt, setNewSessionExt] = createSignal<string | null>(null);
+  createEffect(
+    on(
+      creating,
+      (open) => {
+        if (open) return;
+        setNewSessionPrefill(null);
+        setNewSessionExt(null);
+      },
+      { defer: true },
+    ),
+  );
   /** The Commands dialog is open, by a composer's "+" (commands/palette-open.ts). */
   const paletteOpen = () => paletteRequest() !== null;
   const [shortcutsOpen, setShortcutsOpen] = createSignal(false);
@@ -1679,6 +1692,11 @@ export function App() {
                     info={extensions.data()?.find((e) => e.id === id)}
                     loaded={!extensions.pending()}
                     onOpenSession={adoptCreated}
+                    onOpenNewSession={(tab) => {
+                      setNewSessionExt(tab ? id : null);
+                      setCreating(true);
+                    }}
+                    onStartSession={(req) => sovaStart.run(req, null)}
                     onRoute={(sub) => {
                       // The extension navigated inside itself: the page URL follows, so a reload or
                       // a copied link comes back to the same place. replaceState: no history entry,
@@ -1772,6 +1790,8 @@ export function App() {
             knownCwds={[...new Set((list() ?? []).filter((s) => !s.overseer && !s.org).map((s) => s.cwd))]}
             onCancel={() => setCreating(false)}
             onCreated={adoptCreated}
+            extensions={extensions.data}
+            initialExtension={newSessionExt()}
           />
         </Portal>
       </Show>

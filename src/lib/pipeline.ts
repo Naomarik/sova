@@ -120,7 +120,7 @@ export function queueStages(m: SetupMap, health?: MergeQueueHealth | null, scan:
     facts: [
       { label: "Trigger", value: "Your Land on a finished branch." },
       { label: "In line", value: "One branch at a time, oldest approval first." },
-      { label: "Order", value: "Let others pass (Land), or strict order (Land in Strict Order): nothing approved after it starts until it lands." },
+      { label: "Order", value: "Let others pass (Land), or strict order (Land in Strict Order): nothing approved after it starts until it lands or you remove it." },
       { label: "Several at once", value: "One go-ahead in a chat may queue several of its branches, in order or in any order, all or none." },
       { label: "Covers", value: "The fixes its chat makes for the queue’s requests, once the merge thread checks each." },
     ],

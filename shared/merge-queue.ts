@@ -1518,6 +1518,8 @@ export interface MergeReport {
   digest?: import("./merge-digest").MergeDigest;
   view?: MergeQueueView;
   entry?: MergeEntry;
+  /** merge.add-set (Land All): every entry of the set, in the order they land. */
+  entries?: MergeEntry[];
   /** merge.status {entry} of an entry only the history holds (read-only). */
   history?: MergeHistoryRow;
   run?: MergeRun;

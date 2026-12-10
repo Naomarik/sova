@@ -30,7 +30,7 @@ import { resolve } from "node:path";
 import { exitOf } from "../shared/project-contract.ts";
 import { tokenHeaders } from "./sova-token.mjs";
 
-const VALUE = new Set(["project", "ask", "instance", "checkout", "branch", "from", "slot", "services", "lines", "resources", "ref", "select", "endpoint", "days", "link", "url", "target", "commit", "plan", "deploy", "why", "override-tests", "override-dirty", "entry", "run", "step", "note", "chat", "via", "checks", "verdict", "files", "ours", "theirs", "proposal", "answer", "text", "command", "commands", "takes-min", "requires", "action", "request", "ruling", "choices", "release", "tag", "state", "summary", "detail", "facts", "matches", "before", "since", "until"]);
+const VALUE = new Set(["project", "ask", "instance", "checkout", "branch", "from", "slot", "services", "lines", "resources", "ref", "select", "endpoint", "days", "link", "url", "target", "commit", "plan", "deploy", "why", "override-tests", "override-dirty", "entry", "run", "step", "note", "chat", "via", "checks", "verdict", "files", "ours", "theirs", "proposal", "answer", "text", "command", "commands", "takes-min", "requires", "action", "request", "ruling", "choices", "release", "tag", "state", "summary", "detail", "facts", "matches", "before", "since", "until", "checkouts", "commits"]);
 const FLAG = new Set(["restart", "keep-data", "confirm", "dismiss", "without-specs", "without-review", "strict", "none", "dry-run", "drafts"]);
 const PATHS = new Set(["project", "checkout"]);
 
@@ -85,6 +85,8 @@ if (verb.startsWith("merge.")) {
     withoutSpecs: opts["without-specs"],
     withoutReview: opts["without-review"],
     strict: opts.strict,
+    checkouts: list(opts.checkouts)?.map((c) => resolve(c)),
+    commits: list(opts.commits),
     via: opts.via,
     chat: opts.chat,
     checks: list(opts.checks),

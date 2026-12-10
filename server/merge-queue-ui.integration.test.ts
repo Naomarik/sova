@@ -339,6 +339,14 @@ for (const width of [1280, 390]) {
       await called(o, "merge.add");
       assert.equal(await section.getByRole("link", { name: "View Merge Queue" }).getAttribute("href"), `#/projects/${PID}/merge-queue`);
       await rowActionsSized(section, "the pane");
+      // Land All from the pane too: the same one confirm as the composer's window, its 2 Ready rows in the order listed.
+      await section.getByRole("button", { name: "Land all 2 ready branches", exact: true }).click();
+      const all = section.getByRole("group", { name: "Land all", exact: true });
+      await all.waitFor();
+      assert.deepEqual(await all.locator(".wt-land-all-item").evaluateAll((els) => els.map((e) => (e as HTMLElement).innerText.replace(/\s+/g, " ").trim())), ["1st feat/composer-drafts", "2nd feat/composer-shortcuts"]);
+      await all.getByRole("button", { name: "Not Yet" }).click();
+      await until("the pane's Land All confirm closed", async () => (await all.count()) === 0);
+      assert.equal(o.calls.filter((c) => c.verb === "merge.add-set").length, 0);
       await noRestartOrLive(page, ".wt-queue-list");
       await shot(page, `${width}-pane`);
       await o.ctx.close();

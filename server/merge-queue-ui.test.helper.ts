@@ -288,7 +288,7 @@ export interface Opened {
 }
 
 /** Sova at `width` on `hash`, every request answered: the session, its worktrees, the project, its queue. */
-export async function open(width: number, hash: string, o: { rows?: SessionWorktreeInfo[]; view?: MergeQueueView; cards?: MergeCard[]; items?: unknown[]; sessions?: SessionSummary[]; home?: string; setup?: () => SetupStatus } = {}): Promise<Opened> {
+export async function open(width: number, hash: string, o: { rows?: SessionWorktreeInfo[]; view?: MergeQueueView; cards?: MergeCard[]; items?: unknown[]; sessions?: SessionSummary[]; home?: string; setup?: () => SetupStatus; /** A verb's own answer (a refusal), else the default below. */ answer?: (verb: string, body: Record<string, unknown>) => Record<string, unknown> | undefined } = {}): Promise<Opened> {
   const phone = width < 768;
   // Reduced motion: a screenshot shows each screen's end state, never a fade half-way.
   const ctx = await browser.newContext({ viewport: { width, height: 900 }, hasTouch: phone, isMobile: phone, reducedMotion: "reduce" });
@@ -317,6 +317,8 @@ export async function open(width: number, hash: string, o: { rows?: SessionWorkt
     if (verb) {
       const body = JSON.parse(route.request().postData() ?? "{}") as Record<string, unknown>;
       calls.push({ verb, body });
+      const own = o.answer?.(verb, body);
+      if (own) return route.fulfill(json({ ...ok(verb, undefined), ...own }));
       if (verb === "merge.status") return route.fulfill(json(ok(verb, { view: { ...(o.view ?? viewOf()), ...(tryRun ? { tryRun } : {}) } })));
       if (verb === "merge.setup" && body.dryRun) {
         tries++;

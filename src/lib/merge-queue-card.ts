@@ -237,8 +237,9 @@ export const foldedLine = (branch: string, r: Pick<MergeCardRevision, "state" | 
 /** A request revision's own frozen word: the host facts it was raised at aren't kept on the revision. */
 const FROZEN_REQUEST = { "request-review": "Request ready for your look", requested: "Request opened", pushed: "Pushed", closed: "Closed on the host" } as const;
 
-/** The card's order lines: its place in land order with its order mark ("Lands 2nd · after feat/a · In order · 2 of 3"),
- *  and, on the strict branch holding the line, "Holding 2 behind it while it's fixed"; on one held behind it, what it
+/** The card's order lines: its place in land order with its order mark ("Lands 2nd · after feat/a · Strict order · In
+ *  order · 2 of 3"), and, on the strict branch holding the line, "Holding: 2 approved after it wait until it lands or you
+ *  remove it."; on one held behind it, what it
  *  waits for. Only on a card still on its way: a landed or removed one has none. */
 export function cardOrderLines(c: QueueCard): string[] {
   const f = orderFactsOf(c as QueueCard & LandOrderFacts);

@@ -16,7 +16,7 @@ export interface LandOrderFacts {
   lands?: LandPlace;
   /** A strict branch out of line: how many branches wait behind it. */
   holding?: number;
-  /** Held behind this strict branch: it starts once that one lands or is removed. */
+  /** Held behind this strict branch: it starts once that one lands or you remove it. */
   heldBy?: string;
   /** The approval's order and set, where the facts carry them (an entry's `approval`, a card's own fields). */
   order?: "strict";
@@ -51,44 +51,53 @@ export function landsWords(l: LandPlace | undefined): string | null {
   return `Lands ${ordinal(l.place)}${l.after ? ` · after ${l.after}` : ""}`;
 }
 
-/** "starts once feat/a lands or is removed": a waiting branch's line while the line is held (never an estimate). */
-export const heldByWords = (branch: string): string => `starts once ${branch} lands or is removed`;
+/** The one ending every strict-order sentence uses (menu item, confirm, card, landing bar): "until it lands or you remove it". */
+export const UNTIL_LANDS = "until it lands or you remove it";
 
-/** The Waiting head while the line is held: "Waiting · 3 · held behind feat/a". */
-export const heldWaitingHead = (n: number, branch: string): string => `Waiting · ${n} · held behind ${branch}`;
+/** "starts once feat/a lands or you remove it": a waiting branch's line while the line is held (never an estimate). */
+export const heldByWords = (branch: string): string => `starts once ${branch} lands or you remove it`;
 
-/** "holding 2 branches" on the held branch's rows. */
-export const holdingWords = (n: number): string => `holding ${n} ${n === 1 ? "branch" : "branches"}`;
+/** The Waiting head while the line is holding: "Waiting · 3 · holding for feat/a". */
+export const heldWaitingHead = (n: number, branch: string): string => `Waiting · ${n} · holding for ${branch}`;
 
-/** The held branch's own card in its chat: "Holding 2 behind it while it's fixed". */
-export const holdingCardWords = (n: number): string => `Holding ${n} behind it while it's fixed`;
+/** "2 approved after it wait", "1 approved after it waits": the branches a strict branch out of line holds. */
+export const approvedAfterWords = (n: number): string => `${n} approved after it ${n === 1 ? "waits" : "wait"}`;
 
-/** The order mark: on a strict approval "Strict order", on a set "In order" / "Any order"; null on a plain one. */
+/** "Holding: 2 approved after it wait" on the held branch's rows. */
+export const holdingWords = (n: number): string => `Holding: ${approvedAfterWords(n)}`;
+
+/** The held branch's own card in its chat: "Holding: 2 approved after it wait until it lands or you remove it." */
+export const holdingCardWords = (n: number): string => `Holding: ${approvedAfterWords(n)} ${UNTIL_LANDS}.`;
+
+/** The order mark: "Strict order" on every strict approval, a set's in it too ("Strict order · In order · 2 of 3"), then
+ *  the set ("In order · 2 of 3" / "Any order · 3 together"); null on a plain one. */
 export function orderMark(f: Pick<LandOrderFacts, "order" | "set">): string | null {
-  if (f.set && f.set.size > 1) return f.set.order === "in-order" ? `In order · ${f.set.place} of ${f.set.size}` : `Any order · ${f.set.size} together`;
-  return f.order === "strict" ? "Strict order" : null;
+  const set = f.set && f.set.size > 1 ? f.set : undefined;
+  const strict = f.order === "strict" || set?.order === "in-order";
+  const parts = [strict ? "Strict order" : null, set ? (set.order === "in-order" ? `In order · ${set.place} of ${set.size}` : `Any order · ${set.size} together`) : null].filter((p): p is string => !!p);
+  return parts.length ? parts.join(" · ") : null;
 }
 
 /**
- * A row's or card's order line: its place, what it holds, its order mark ("Lands 2nd · after feat/a · Strict order",
- * "holding 2 branches · Strict order"); null when it has none of them. The checking one says Checking already, and a
+ * A row's or card's order line: its place, its order mark, what it holds ("Lands 2nd · after feat/a · Strict order",
+ * "Lands 1st · Strict order · Holding: 2 approved after it wait"); null when it has none of them. The checking one says Checking already, and a
  * branch held behind another says so instead of a place it can't count on.
  */
 export function orderLine(f: LandOrderFacts | undefined): string | null {
   if (!f || f.state === "landed" || f.state === "cancelled") return null;
   const parts = [
     f.state === "checking" ? null : landsWords(f.lands),
-    f.holding ? holdingWords(f.holding) : null,
     f.heldBy && f.state === "queued" ? heldByWords(f.heldBy) : null,
     orderMark(f),
+    f.holding ? holdingWords(f.holding) : null,
   ].filter((p): p is string => !!p);
   return parts.length ? parts.join(" · ") : null;
 }
 
 /** One line for the confirm under a row: which order this Land uses. */
 export function orderConfirmLine(strict: boolean, decided?: boolean): string {
-  if (decided) return strict ? "It keeps its place, in strict order: nothing approved after it starts until it lands." : "It keeps its place in line.";
-  return strict ? "Strict order: nothing approved after it starts until it lands or you remove it." : "If it needs a fix, the branches behind it go first.";
+  if (decided) return strict ? `It keeps its place, in strict order: nothing approved after it starts ${UNTIL_LANDS}.` : "It keeps its place in line.";
+  return strict ? `Strict order: nothing approved after it starts ${UNTIL_LANDS}.` : "If it needs a fix, the branches behind it go first.";
 }
 
 /** The toast after Remove from Queue on the held branch: which branch starts next, when one does. */

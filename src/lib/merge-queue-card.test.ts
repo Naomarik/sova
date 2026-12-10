@@ -226,16 +226,16 @@ test("Check Again: offered once the chat answered Can't, on the card back with i
 test("land order on the card: its place, its order mark, what holds it; never on a landed card or its folded copies", () => {
   const set = { id: "ls_1", order: "in-order" as const, place: 2, size: 3 };
   const queued = card({ state: "queued", position: 1, lands: { place: 2, after: "feat/a" }, set, eta: { startsInMs: 60_000, takesMs: 120_000 } });
-  assert.deepEqual(cardOrderLines(queued), ["Lands 2nd · after feat/a · In order · 2 of 3"]);
+  assert.deepEqual(cardOrderLines(queued), ["Lands 2nd · after feat/a · Strict order · In order · 2 of 3"]);
   assert.equal(cardPill(queued).label, "Queued", "the place is the order line's, counted from the checking one");
   assert.equal(cardPill(card({ state: "queued", position: 2 })).label, "Queued · 2nd", "an older server's card keeps its place in the pill");
   // Held behind a strict branch: what it waits for, and no estimate.
   const behind = card({ state: "queued", lands: { place: 3, after: "feat/b" }, heldBy: "feat/strict", eta: { startsInMs: 60_000, takesMs: 120_000 } });
-  assert.deepEqual(cardOrderLines(behind), ["Lands 3rd · after feat/b · starts once feat/strict lands or is removed"]);
+  assert.deepEqual(cardOrderLines(behind), ["Lands 3rd · after feat/b · starts once feat/strict lands or you remove it"]);
   assert.ok(!cardFacts(behind).some((f) => f.text.startsWith("starts in")));
   // The strict branch holding the line.
   const holding = card({ state: "with-chat", order: "strict", holding: 2, lands: { place: 1 } });
-  assert.deepEqual(cardOrderLines(holding), ["Lands 1st · Strict order", "Holding 2 behind it while it's fixed"]);
+  assert.deepEqual(cardOrderLines(holding), ["Lands 1st · Strict order", "Holding: 2 approved after it wait until it lands or you remove it."]);
   // Landed: no place, and its earlier queued copy drops the frozen one.
   const landed = card({ state: "landed", order: "strict" });
   assert.deepEqual(cardOrderLines(landed), []);

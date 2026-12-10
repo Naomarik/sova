@@ -317,17 +317,19 @@ test("a line held behind a strict branch: what it waits for, the branches it hol
   const waiting = [entry({ id: "me_w1", branch: "feat/next", position: 1, heldBy: "feat/strict" }), entry({ id: "me_w2", branch: "feat/later", position: 2, heldBy: "feat/strict" })];
   const b = bar([proj({ queue: queue({ held, waiting }) })])!;
   assert.equal(b.top.kind, "held");
-  assert.equal(b.top.title, "Held behind feat/strict");
+  assert.equal(b.top.title, "Holding · feat/strict");
+  assert.doesNotMatch(b.top.oneLine, /\bHeld\b/, "Holding, never Held (the Merge Queue tab's Held tab is retired folders)");
   assert.equal(b.top.sub, "back with its chat · try 1 of 3 · Integration failed");
   assert.equal(b.top.count?.label, "2 in line");
-  assert.ok(b.top.lines.some((l) => l.text === "It runs next once it's fixed; 2 branches wait until it lands or is removed."));
-  assert.ok(b.top.lines.some((l) => l.text === "Next: feat/next · starts once feat/strict lands or is removed"), "no estimate while held");
+  assert.ok(b.top.lines.some((l) => l.text === "It runs next once it's fixed; 2 approved after it wait until it lands or you remove it."));
+  assert.ok(b.top.lines.some((l) => l.text === "Next: feat/next · starts once feat/strict lands or you remove it"), "no estimate while held");
   const remove = b.top.actions.find((a) => a.kind === "answer");
   assert.ok(remove && remove.kind === "answer");
   assert.equal(remove.label, "Remove from Queue");
   assert.equal(remove.answer, "remove");
   assert.equal(remove.entry.id, "me_h");
   assert.equal(remove.confirm.line, "Its branch, folder, commits and drafts stay. The line goes on: feat/next starts next.");
+  assert.deepEqual(b.top.peek, [{ text: "2 approved after it wait" }]);
   assert.equal(remove.done, "Removed feat/strict from the merge queue. feat/next starts next.");
   assert.deepEqual(b.top.actions.filter((a) => a.kind === "link").map((a) => a.label), ["Branch Chat", "Queue"]);
   // A run checking, a pause or a decision waiting for you take the bar first, as before.

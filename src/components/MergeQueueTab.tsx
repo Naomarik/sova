@@ -20,7 +20,7 @@ import { offParts } from "../lib/queue-switch";
 import { TurnOnButton } from "./settings/QueueSwitch";
 import { createSetupPoll, SetupChatButton, SetupChatState, SetupNotSetUp, type SetupPoll } from "./SetupChat";
 import { Banner, Icon } from "./ui";
-import { heldByWords, heldRemovedWords, heldWaitingHead, landHowWords, orderFactsOf, orderLine } from "../lib/land-order";
+import { approvedAfterWords, heldByWords, heldRemovedWords, heldWaitingHead, landHowWords, orderFactsOf, orderLine, UNTIL_LANDS } from "../lib/land-order";
 import { CautionLine, createLandConfirm, LandConfirms, LandSplit, MarkLinesView, QueueChip, UnclearChecks } from "./WorktreesModal";
 import { createDiscard } from "./DiscardBranch";
 import { discardMenuLine } from "../lib/discard-branch";
@@ -488,7 +488,7 @@ function scrollerOf(el: HTMLElement): HTMLElement | null {
 export function queueFact(v: Pick<MergeQueueView, "waiting" | "state" | "current" | "trialNow"> & Partial<Pick<MergeQueueView, "held">>): string {
   const n = v.waiting.length;
   if (v.state === "paused") return n ? `The queue is paused with ${n} waiting.` : "The queue is paused.";
-  if (v.held && !v.current) return `The line is held behind ${v.held.branch}, ${n} waiting.`;
+  if (v.held && !v.current) return `Holding for ${v.held.branch}: ${approvedAfterWords(v.held.waiting)} ${UNTIL_LANDS}.`;
   if (v.trialNow && !v.current) return dryRunFact(n);
   if (v.current) return n ? `1 being checked, ${n} waiting.` : "1 being checked.";
   return n ? `${n} waiting.` : "The queue is idle.";
@@ -947,10 +947,10 @@ function HeldNow(props: { projectId: string; view: MergeQueueView; held: NonNull
   const entry = () => [...props.view.needsYou, ...props.view.needsFix, ...props.view.waiting, ...props.view.checking].find((e) => e.id === h().entry);
   const session = () => h().session ?? entry()?.session;
   return (
-    <div class="mq-card mq-held-now" classList={{ "mq-tap": !!session() }} role="group" aria-label={`Held · ${h().branch}`} data-branch={h().branch} data-held="" onClick={rowOpens(() => session() && chatHref(props.projectId, session()!, props.chatOf))}>
+    <div class="mq-card mq-held-now" classList={{ "mq-tap": !!session() }} role="group" aria-label={`Holding · ${h().branch}`} data-branch={h().branch} data-held="" onClick={rowOpens(() => session() && chatHref(props.projectId, session()!, props.chatOf))}>
       <div class="spread">
         <div class="cluster">
-          <h3 class="text-heading-s">Held</h3>
+          <h3 class="text-heading-s">Holding</h3>
           <QueueChip row={{ label: "Strict order", tone: "warn" }} />
         </div>
         <div class="button-row mq-row-act">
@@ -974,9 +974,9 @@ function HeldNow(props: { projectId: string; view: MergeQueueView; held: NonNull
         <span>{sentence(h().waitsFor)}</span>
       </p>
       <p class="text-caption">
-        It runs next once it's fixed. {h().waiting} approved after it {h().waiting === 1 ? "waits" : "wait"} until it lands or you remove it.
+        It runs next once it's fixed. {approvedAfterWords(h().waiting)} {UNTIL_LANDS}.
       </p>
-      <p class="text-caption text-muted">Held {relativeTime(h().since)}</p>
+      <p class="text-caption text-muted">Started holding {relativeTime(h().since)}</p>
       <Show when={act.error()}>{(m) => <p class="text-caption mq-error" role="alert">{m()}</p>}</Show>
     </div>
   );

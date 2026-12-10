@@ -8,6 +8,7 @@ import type { VerbResult } from "../../shared/project-contract";
 import { fixFailure, type LandingRouteResult, runMergeVerb, startDryRun, stopDryRun } from "./api";
 import type { MergeEntry, MergeQueueView } from "./merge-queue-types";
 import { cardActionRoute } from "./merge-queue-card";
+import { landAllBody } from "./land-all";
 
 const [changed, setChanged] = createSignal(0);
 /** Bumped after every action and on the feed's `merge_queue` frame: readers reload on it. */
@@ -68,7 +69,7 @@ export interface LandOptions {
   withoutReview?: boolean;
   /** "Land Without Its Specs…": its drafts stay drafts. */
   withoutSpecs?: boolean;
-  /** "Land in Strict Order": nothing approved after it starts until it lands or is removed. Absent: let others pass. */
+  /** "Land in Strict Order": nothing approved after it starts until it lands or you remove it. Absent: let others pass. */
   strict?: boolean;
 }
 
@@ -84,6 +85,9 @@ async function act(project: string | null, verb: `merge.${string}`, body: Record
 /** Land: queue a worktree's branch at its head commit (the approval pins it and its drafts). */
 export const land = (worktree: string, o: LandOptions = {}) =>
   act(null, "merge.add", { checkout: worktree, ...opts(o) });
+/** Land All in the Worktrees box: the ready worktrees as one set, all or none, in the order the confirm showed (each at
+    the commit it was shown at). `strict`: Land All in Order, each strict, holding the ones after it; else any order. */
+export const landAll = (items: readonly { path: string; commit?: string }[], o: { strict?: boolean } = {}) => act(null, "merge.add-set", landAllBody(items, o));
 /** Land on the queue's own rows, by branch. */
 export const landBranch = (project: string, branch: string, o: LandOptions = {}) => act(project, "merge.add", { branch, ...opts(o) });
 /** Run Dry Run on a Setup chat's proposal: `merge.try` of its setup branch at `commit` in the merge copy (its new or

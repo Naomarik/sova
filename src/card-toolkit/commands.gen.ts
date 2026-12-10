@@ -116,6 +116,7 @@ export type CommandId =
   | "project.verb.merge.stop-try"
   | "project.verb.merge.events"
   | "project.verb.merge.history"
+  | "project.verb.merge.add-set"
   | "project.verb.release.status"
   | "project.verb.release.logs"
   | "project.verb.release.request"
@@ -1498,8 +1499,12 @@ export interface CommandParams {
     "without-specs"?: boolean;
     /** Land without the review step */
     "without-review"?: boolean;
-    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or is removed) */
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or you remove it); merge.add-set: Land All in Order (each strict, holding the ones after it) */
     "strict"?: boolean;
+    /** merge.add-set: the worktrees to land, comma-separated, in the order they land */
+    "checkouts"?: string[];
+    /** merge.add-set: the commit each worktree lands at, in the same order (default each head) */
+    "commits"?: string[];
     /** The chat the approval was given in */
     "chat"?: string;
     /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
@@ -1581,8 +1586,12 @@ export interface CommandParams {
     "without-specs"?: boolean;
     /** Land without the review step */
     "without-review"?: boolean;
-    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or is removed) */
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or you remove it); merge.add-set: Land All in Order (each strict, holding the ones after it) */
     "strict"?: boolean;
+    /** merge.add-set: the worktrees to land, comma-separated, in the order they land */
+    "checkouts"?: string[];
+    /** merge.add-set: the commit each worktree lands at, in the same order (default each head) */
+    "commits"?: string[];
     /** The chat the approval was given in */
     "chat"?: string;
     /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
@@ -1664,8 +1673,12 @@ export interface CommandParams {
     "without-specs"?: boolean;
     /** Land without the review step */
     "without-review"?: boolean;
-    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or is removed) */
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or you remove it); merge.add-set: Land All in Order (each strict, holding the ones after it) */
     "strict"?: boolean;
+    /** merge.add-set: the worktrees to land, comma-separated, in the order they land */
+    "checkouts"?: string[];
+    /** merge.add-set: the commit each worktree lands at, in the same order (default each head) */
+    "commits"?: string[];
     /** The chat the approval was given in */
     "chat"?: string;
     /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
@@ -1747,8 +1760,12 @@ export interface CommandParams {
     "without-specs"?: boolean;
     /** Land without the review step */
     "without-review"?: boolean;
-    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or is removed) */
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or you remove it); merge.add-set: Land All in Order (each strict, holding the ones after it) */
     "strict"?: boolean;
+    /** merge.add-set: the worktrees to land, comma-separated, in the order they land */
+    "checkouts"?: string[];
+    /** merge.add-set: the commit each worktree lands at, in the same order (default each head) */
+    "commits"?: string[];
     /** The chat the approval was given in */
     "chat"?: string;
     /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
@@ -1830,8 +1847,12 @@ export interface CommandParams {
     "without-specs"?: boolean;
     /** Land without the review step */
     "without-review"?: boolean;
-    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or is removed) */
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or you remove it); merge.add-set: Land All in Order (each strict, holding the ones after it) */
     "strict"?: boolean;
+    /** merge.add-set: the worktrees to land, comma-separated, in the order they land */
+    "checkouts"?: string[];
+    /** merge.add-set: the commit each worktree lands at, in the same order (default each head) */
+    "commits"?: string[];
     /** The chat the approval was given in */
     "chat"?: string;
     /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
@@ -1913,8 +1934,12 @@ export interface CommandParams {
     "without-specs"?: boolean;
     /** Land without the review step */
     "without-review"?: boolean;
-    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or is removed) */
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or you remove it); merge.add-set: Land All in Order (each strict, holding the ones after it) */
     "strict"?: boolean;
+    /** merge.add-set: the worktrees to land, comma-separated, in the order they land */
+    "checkouts"?: string[];
+    /** merge.add-set: the commit each worktree lands at, in the same order (default each head) */
+    "commits"?: string[];
     /** The chat the approval was given in */
     "chat"?: string;
     /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
@@ -1996,8 +2021,12 @@ export interface CommandParams {
     "without-specs"?: boolean;
     /** Land without the review step */
     "without-review"?: boolean;
-    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or is removed) */
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or you remove it); merge.add-set: Land All in Order (each strict, holding the ones after it) */
     "strict"?: boolean;
+    /** merge.add-set: the worktrees to land, comma-separated, in the order they land */
+    "checkouts"?: string[];
+    /** merge.add-set: the commit each worktree lands at, in the same order (default each head) */
+    "commits"?: string[];
     /** The chat the approval was given in */
     "chat"?: string;
     /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
@@ -2079,8 +2108,12 @@ export interface CommandParams {
     "without-specs"?: boolean;
     /** Land without the review step */
     "without-review"?: boolean;
-    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or is removed) */
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or you remove it); merge.add-set: Land All in Order (each strict, holding the ones after it) */
     "strict"?: boolean;
+    /** merge.add-set: the worktrees to land, comma-separated, in the order they land */
+    "checkouts"?: string[];
+    /** merge.add-set: the commit each worktree lands at, in the same order (default each head) */
+    "commits"?: string[];
     /** The chat the approval was given in */
     "chat"?: string;
     /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
@@ -2162,8 +2195,12 @@ export interface CommandParams {
     "without-specs"?: boolean;
     /** Land without the review step */
     "without-review"?: boolean;
-    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or is removed) */
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or you remove it); merge.add-set: Land All in Order (each strict, holding the ones after it) */
     "strict"?: boolean;
+    /** merge.add-set: the worktrees to land, comma-separated, in the order they land */
+    "checkouts"?: string[];
+    /** merge.add-set: the commit each worktree lands at, in the same order (default each head) */
+    "commits"?: string[];
     /** The chat the approval was given in */
     "chat"?: string;
     /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
@@ -2245,8 +2282,12 @@ export interface CommandParams {
     "without-specs"?: boolean;
     /** Land without the review step */
     "without-review"?: boolean;
-    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or is removed) */
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or you remove it); merge.add-set: Land All in Order (each strict, holding the ones after it) */
     "strict"?: boolean;
+    /** merge.add-set: the worktrees to land, comma-separated, in the order they land */
+    "checkouts"?: string[];
+    /** merge.add-set: the commit each worktree lands at, in the same order (default each head) */
+    "commits"?: string[];
     /** The chat the approval was given in */
     "chat"?: string;
     /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
@@ -2328,8 +2369,12 @@ export interface CommandParams {
     "without-specs"?: boolean;
     /** Land without the review step */
     "without-review"?: boolean;
-    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or is removed) */
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or you remove it); merge.add-set: Land All in Order (each strict, holding the ones after it) */
     "strict"?: boolean;
+    /** merge.add-set: the worktrees to land, comma-separated, in the order they land */
+    "checkouts"?: string[];
+    /** merge.add-set: the commit each worktree lands at, in the same order (default each head) */
+    "commits"?: string[];
     /** The chat the approval was given in */
     "chat"?: string;
     /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
@@ -2411,8 +2456,12 @@ export interface CommandParams {
     "without-specs"?: boolean;
     /** Land without the review step */
     "without-review"?: boolean;
-    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or is removed) */
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or you remove it); merge.add-set: Land All in Order (each strict, holding the ones after it) */
     "strict"?: boolean;
+    /** merge.add-set: the worktrees to land, comma-separated, in the order they land */
+    "checkouts"?: string[];
+    /** merge.add-set: the commit each worktree lands at, in the same order (default each head) */
+    "commits"?: string[];
     /** The chat the approval was given in */
     "chat"?: string;
     /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
@@ -2494,8 +2543,12 @@ export interface CommandParams {
     "without-specs"?: boolean;
     /** Land without the review step */
     "without-review"?: boolean;
-    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or is removed) */
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or you remove it); merge.add-set: Land All in Order (each strict, holding the ones after it) */
     "strict"?: boolean;
+    /** merge.add-set: the worktrees to land, comma-separated, in the order they land */
+    "checkouts"?: string[];
+    /** merge.add-set: the commit each worktree lands at, in the same order (default each head) */
+    "commits"?: string[];
     /** The chat the approval was given in */
     "chat"?: string;
     /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
@@ -2577,8 +2630,12 @@ export interface CommandParams {
     "without-specs"?: boolean;
     /** Land without the review step */
     "without-review"?: boolean;
-    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or is removed) */
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or you remove it); merge.add-set: Land All in Order (each strict, holding the ones after it) */
     "strict"?: boolean;
+    /** merge.add-set: the worktrees to land, comma-separated, in the order they land */
+    "checkouts"?: string[];
+    /** merge.add-set: the commit each worktree lands at, in the same order (default each head) */
+    "commits"?: string[];
     /** The chat the approval was given in */
     "chat"?: string;
     /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
@@ -2660,8 +2717,12 @@ export interface CommandParams {
     "without-specs"?: boolean;
     /** Land without the review step */
     "without-review"?: boolean;
-    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or is removed) */
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or you remove it); merge.add-set: Land All in Order (each strict, holding the ones after it) */
     "strict"?: boolean;
+    /** merge.add-set: the worktrees to land, comma-separated, in the order they land */
+    "checkouts"?: string[];
+    /** merge.add-set: the commit each worktree lands at, in the same order (default each head) */
+    "commits"?: string[];
     /** The chat the approval was given in */
     "chat"?: string;
     /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
@@ -2743,8 +2804,12 @@ export interface CommandParams {
     "without-specs"?: boolean;
     /** Land without the review step */
     "without-review"?: boolean;
-    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or is removed) */
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or you remove it); merge.add-set: Land All in Order (each strict, holding the ones after it) */
     "strict"?: boolean;
+    /** merge.add-set: the worktrees to land, comma-separated, in the order they land */
+    "checkouts"?: string[];
+    /** merge.add-set: the commit each worktree lands at, in the same order (default each head) */
+    "commits"?: string[];
     /** The chat the approval was given in */
     "chat"?: string;
     /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
@@ -2826,8 +2891,12 @@ export interface CommandParams {
     "without-specs"?: boolean;
     /** Land without the review step */
     "without-review"?: boolean;
-    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or is removed) */
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or you remove it); merge.add-set: Land All in Order (each strict, holding the ones after it) */
     "strict"?: boolean;
+    /** merge.add-set: the worktrees to land, comma-separated, in the order they land */
+    "checkouts"?: string[];
+    /** merge.add-set: the commit each worktree lands at, in the same order (default each head) */
+    "commits"?: string[];
     /** The chat the approval was given in */
     "chat"?: string;
     /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
@@ -2909,8 +2978,12 @@ export interface CommandParams {
     "without-specs"?: boolean;
     /** Land without the review step */
     "without-review"?: boolean;
-    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or is removed) */
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or you remove it); merge.add-set: Land All in Order (each strict, holding the ones after it) */
     "strict"?: boolean;
+    /** merge.add-set: the worktrees to land, comma-separated, in the order they land */
+    "checkouts"?: string[];
+    /** merge.add-set: the commit each worktree lands at, in the same order (default each head) */
+    "commits"?: string[];
     /** The chat the approval was given in */
     "chat"?: string;
     /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
@@ -2992,8 +3065,12 @@ export interface CommandParams {
     "without-specs"?: boolean;
     /** Land without the review step */
     "without-review"?: boolean;
-    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or is removed) */
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or you remove it); merge.add-set: Land All in Order (each strict, holding the ones after it) */
     "strict"?: boolean;
+    /** merge.add-set: the worktrees to land, comma-separated, in the order they land */
+    "checkouts"?: string[];
+    /** merge.add-set: the commit each worktree lands at, in the same order (default each head) */
+    "commits"?: string[];
     /** The chat the approval was given in */
     "chat"?: string;
     /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
@@ -3075,8 +3152,12 @@ export interface CommandParams {
     "without-specs"?: boolean;
     /** Land without the review step */
     "without-review"?: boolean;
-    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or is removed) */
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or you remove it); merge.add-set: Land All in Order (each strict, holding the ones after it) */
     "strict"?: boolean;
+    /** merge.add-set: the worktrees to land, comma-separated, in the order they land */
+    "checkouts"?: string[];
+    /** merge.add-set: the commit each worktree lands at, in the same order (default each head) */
+    "commits"?: string[];
     /** The chat the approval was given in */
     "chat"?: string;
     /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
@@ -3158,8 +3239,12 @@ export interface CommandParams {
     "without-specs"?: boolean;
     /** Land without the review step */
     "without-review"?: boolean;
-    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or is removed) */
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or you remove it); merge.add-set: Land All in Order (each strict, holding the ones after it) */
     "strict"?: boolean;
+    /** merge.add-set: the worktrees to land, comma-separated, in the order they land */
+    "checkouts"?: string[];
+    /** merge.add-set: the commit each worktree lands at, in the same order (default each head) */
+    "commits"?: string[];
     /** The chat the approval was given in */
     "chat"?: string;
     /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
@@ -3241,8 +3326,12 @@ export interface CommandParams {
     "without-specs"?: boolean;
     /** Land without the review step */
     "without-review"?: boolean;
-    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or is removed) */
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or you remove it); merge.add-set: Land All in Order (each strict, holding the ones after it) */
     "strict"?: boolean;
+    /** merge.add-set: the worktrees to land, comma-separated, in the order they land */
+    "checkouts"?: string[];
+    /** merge.add-set: the commit each worktree lands at, in the same order (default each head) */
+    "commits"?: string[];
     /** The chat the approval was given in */
     "chat"?: string;
     /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
@@ -3324,8 +3413,12 @@ export interface CommandParams {
     "without-specs"?: boolean;
     /** Land without the review step */
     "without-review"?: boolean;
-    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or is removed) */
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or you remove it); merge.add-set: Land All in Order (each strict, holding the ones after it) */
     "strict"?: boolean;
+    /** merge.add-set: the worktrees to land, comma-separated, in the order they land */
+    "checkouts"?: string[];
+    /** merge.add-set: the commit each worktree lands at, in the same order (default each head) */
+    "commits"?: string[];
     /** The chat the approval was given in */
     "chat"?: string;
     /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
@@ -3407,8 +3500,12 @@ export interface CommandParams {
     "without-specs"?: boolean;
     /** Land without the review step */
     "without-review"?: boolean;
-    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or is removed) */
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or you remove it); merge.add-set: Land All in Order (each strict, holding the ones after it) */
     "strict"?: boolean;
+    /** merge.add-set: the worktrees to land, comma-separated, in the order they land */
+    "checkouts"?: string[];
+    /** merge.add-set: the commit each worktree lands at, in the same order (default each head) */
+    "commits"?: string[];
     /** The chat the approval was given in */
     "chat"?: string;
     /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
@@ -3490,8 +3587,12 @@ export interface CommandParams {
     "without-specs"?: boolean;
     /** Land without the review step */
     "without-review"?: boolean;
-    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or is removed) */
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or you remove it); merge.add-set: Land All in Order (each strict, holding the ones after it) */
     "strict"?: boolean;
+    /** merge.add-set: the worktrees to land, comma-separated, in the order they land */
+    "checkouts"?: string[];
+    /** merge.add-set: the commit each worktree lands at, in the same order (default each head) */
+    "commits"?: string[];
     /** The chat the approval was given in */
     "chat"?: string;
     /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
@@ -3573,8 +3674,12 @@ export interface CommandParams {
     "without-specs"?: boolean;
     /** Land without the review step */
     "without-review"?: boolean;
-    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or is removed) */
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or you remove it); merge.add-set: Land All in Order (each strict, holding the ones after it) */
     "strict"?: boolean;
+    /** merge.add-set: the worktrees to land, comma-separated, in the order they land */
+    "checkouts"?: string[];
+    /** merge.add-set: the commit each worktree lands at, in the same order (default each head) */
+    "commits"?: string[];
     /** The chat the approval was given in */
     "chat"?: string;
     /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
@@ -3656,8 +3761,12 @@ export interface CommandParams {
     "without-specs"?: boolean;
     /** Land without the review step */
     "without-review"?: boolean;
-    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or is removed) */
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or you remove it); merge.add-set: Land All in Order (each strict, holding the ones after it) */
     "strict"?: boolean;
+    /** merge.add-set: the worktrees to land, comma-separated, in the order they land */
+    "checkouts"?: string[];
+    /** merge.add-set: the commit each worktree lands at, in the same order (default each head) */
+    "commits"?: string[];
     /** The chat the approval was given in */
     "chat"?: string;
     /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
@@ -3739,8 +3848,99 @@ export interface CommandParams {
     "without-specs"?: boolean;
     /** Land without the review step */
     "without-review"?: boolean;
-    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or is removed) */
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or you remove it); merge.add-set: Land All in Order (each strict, holding the ones after it) */
     "strict"?: boolean;
+    /** merge.add-set: the worktrees to land, comma-separated, in the order they land */
+    "checkouts"?: string[];
+    /** merge.add-set: the commit each worktree lands at, in the same order (default each head) */
+    "commits"?: string[];
+    /** The chat the approval was given in */
+    "chat"?: string;
+    /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
+    "via"?: string;
+    /** Check ids, comma-separated */
+    "checks"?: string[];
+    /** Test selectors, comma-separated */
+    "select"?: string[];
+    /** Why */
+    "why"?: string;
+    /** A verdict */
+    "verdict"?: string;
+    /** Files, comma-separated */
+    "files"?: string[];
+    /** The target's side, in plain words */
+    "ours"?: string;
+    /** The branch's side, in plain words */
+    "theirs"?: string;
+    /** The proposed resolution, in plain words */
+    "proposal"?: string;
+    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread | check-again; merge.respond: fixed | needs-you | cant */
+    "answer"?: string;
+    /** Text */
+    "text"?: string;
+    /** merge.setup: the project's one test command */
+    "command"?: string;
+    /** merge.setup: its checks, each "Label: command", comma-separated */
+    "commands"?: string[];
+    /** merge.setup: the project has no automated tests */
+    "none"?: boolean;
+    /** merge.setup: about how many minutes the tests take */
+    "takes-min"?: number;
+    /** merge.setup: services that must start first, comma-separated */
+    "requires"?: string[];
+    /** merge.setup: run the checks on the target in the merge copy, saving nothing */
+    "dry-run"?: boolean;
+    /** A merge thread question id */
+    "ask"?: string;
+    /** merge.hold: set | clear; merge.names: discover | add | show, or the user's none (No private names) | allow (the held push's matches) */
+    "action"?: string;
+    /** A merge queue request id */
+    "request"?: string;
+    /** merge.respond: the fix changed spec drafts */
+    "drafts"?: boolean;
+    /** merge.rule: chat-fixes | try-again | check-again | needs-user | checked | beyond */
+    "ruling"?: string;
+    /** Choices, comma-separated */
+    "choices"?: string[];
+    /** merge.answer allow / merge.names allow: the scan's matches to mark fine, by key (default every one shown) */
+    "matches"?: string[];
+  };
+  /** The project verb merge.add-set (sova-project merge.add-set): the user's own page, or the merge thread's or branch chat's own call where the verb is theirs; a script is refused. (changes something; needs the card's owner trusted) */
+  "project.verb.merge.add-set": {
+    /** The project's root */
+    "project"?: string;
+    /** A branch name */
+    "branch"?: string;
+    /** A checkout's path */
+    "checkout"?: string;
+    /** A commit */
+    "commit"?: string;
+    /** A merge queue entry id */
+    "entry"?: string;
+    /** A merge run id */
+    "run"?: string;
+    /** A run step id */
+    "step"?: string;
+    /** How many log lines */
+    "lines"?: number;
+    /** merge.events: events older than this seq */
+    "before"?: number;
+    /** merge.history: the period's start (ISO date) */
+    "since"?: string;
+    /** merge.history: the period's end (ISO date) */
+    "until"?: string;
+    /** A note on the entry */
+    "note"?: string;
+    /** Land without its spec drafts */
+    "without-specs"?: boolean;
+    /** Land without the review step */
+    "without-review"?: boolean;
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or you remove it); merge.add-set: Land All in Order (each strict, holding the ones after it) */
+    "strict"?: boolean;
+    /** merge.add-set: the worktrees to land, comma-separated, in the order they land */
+    "checkouts"?: string[];
+    /** merge.add-set: the commit each worktree lands at, in the same order (default each head) */
+    "commits"?: string[];
     /** The chat the approval was given in */
     "chat"?: string;
     /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
@@ -5645,6 +5845,7 @@ export const COMMAND_EFFECTS: Record<CommandId, "looks" | "changes"> = {
   "project.verb.merge.stop-try": "changes",
   "project.verb.merge.events": "looks",
   "project.verb.merge.history": "looks",
+  "project.verb.merge.add-set": "changes",
   "project.verb.release.status": "looks",
   "project.verb.release.logs": "looks",
   "project.verb.release.request": "changes",

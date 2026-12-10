@@ -944,8 +944,8 @@ export function queueStateChip(v: Pick<MergeQueueView, "state" | "checks"> & Par
   if (v.state === "paused") return { label: "Paused", tone: "warn" };
   // A dry run holds the merge copy: the queue is running, never idle (§app.merge-queue/dry-runs).
   if (v.state === "running" || v.trialNow) return { label: "Running", tone: "accent", live: true };
-  // A strict branch out of line holds every branch approved after it: nothing starts until it lands or is removed.
-  if (v.held) return { label: "Held", tone: "warn" };
+  // A strict branch out of line holds every branch approved after it: nothing starts until it lands or you remove it.
+  if (v.held) return { label: "Holding", tone: "warn" };
   return { label: "Idle", tone: "neutral" };
 }
 

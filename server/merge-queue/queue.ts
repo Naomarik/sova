@@ -2259,7 +2259,7 @@ export class ProjectQueue {
         try {
           preps.push(await this.prepareAdd(r));
         } catch (err) {
-          if (err instanceof MergeFailure) throw new MergeSetRefused(req.branch ?? req.checkout ?? "a branch", err.message, size, err.code);
+          if (err instanceof MergeFailure) throw new MergeSetRefused(await this.setItemName(req), err.message, size, err.code);
           throw err;
         }
       }
@@ -2303,6 +2303,14 @@ export class ProjectQueue {
       }
       return { entries: entries.map((e) => this.withPosition(this.entry(e.id) ?? (e as Entry))), changed };
     });
+  }
+
+  /** A set item's name in a refusal: its branch, the branch its folder is on (Land All names folders), else the folder. */
+  private async setItemName(req: AddRequest): Promise<string> {
+    if (req.branch) return req.branch.replace(/^refs\/heads\//, "");
+    if (!req.checkout) return "a branch";
+    const r = await this.git(["symbolic-ref", "--quiet", "--short", "HEAD"], req.checkout).catch(() => null);
+    return r && r.code === 0 && r.stdout.trim() ? r.stdout.trim() : req.checkout;
   }
 
   /**

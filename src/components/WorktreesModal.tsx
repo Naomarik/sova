@@ -23,7 +23,9 @@ import { DISCARD_LINE, discardMenuLine } from "../lib/discard-branch";
 import { createDiscard, DiscardConfirm, type Discard } from "./DiscardBranch";
 import { dryRunActions, dryRunChip, failureLine, landFirstLine, runsFirst, waitingIdOf, type BranchDryRun } from "../lib/dry-run";
 import { DryRunButton, DryRunLines, DryRunWhat, FixSplit, runDryRunPress, usePress, type FixTarget } from "./DryRun";
-import { byLandOrder, landHowWords, orderConfirmLine, orderFactsOf, orderLine } from "../lib/land-order";
+import { landHowWords, orderConfirmLine, orderFactsOf, orderLine } from "../lib/land-order";
+import { worktreeOrder } from "../lib/land-all";
+import { createLandAll, LandAllButton, LandAllConfirm } from "./LandAll";
 
 /** A tracked worktree with the queue's facts (SessionWorktreeInfo.queue, filled by the server). */
 export type QueueWorktree = SessionWorktreeInfo & { queue?: WorktreeQueueInfo; mergeProject?: MergeProjectInfo };
@@ -110,7 +112,7 @@ export function LandSplit(props: {
         {(menu) => (
           <>
             <Show when={props.onStrict}>
-              {(strict) => <menu.Item label="Land in Strict Order" aria={`Land ${props.branch} in strict order`} description="Nothing approved after it starts until it lands." onRun={() => strict()()} />}
+              {(strict) => <menu.Item label="Land in Strict Order" aria={`Land ${props.branch} in strict order`} description="Nothing approved after it starts until it lands or you remove it." onRun={() => strict()()} />}
             </Show>
             <Show when={props.review}>
               <menu.Item label="Land Without Review" aria={`Land ${props.branch} without review`} description="Skips the review step for this merge only." onRun={() => props.onLand({ withoutReview: true })} />
@@ -619,10 +621,10 @@ export function WorktreeQueueRow(props: {
   );
 }
 
-/** The rows in land order: the checking one, the held one, then each place in line; the rest after, in the order the
-    chat tracks them. */
+/** The rows in land order: the checking one, the held one, then each place in line; then the ones Ready to land in the
+    order Land All would land them; the rest after, in the order the chat tracks them (lib/land-all). */
 export function WorktreeQueueList(props: { rows: QueueWorktree[]; onChanged?(): void; review?: { sessionPath: string; cwd?: string }; onAnswerInChat?(): void }) {
-  const rows = () => byLandOrder(props.rows, (w) => w.queue);
+  const rows = () => worktreeOrder(props.rows);
   return (
     <ul class="list wt-queue-list">
       <For each={rows()}>{(w) => <WorktreeQueueRow worktree={w} onChanged={props.onChanged} review={props.review} onAnswerInChat={props.onAnswerInChat} />}</For>
@@ -641,6 +643,7 @@ export function WorktreesModal(props: { title: string; rows: QueueWorktree[]; on
   /** The queue's intro and paused line: only where some row's repo is one the queue serves. */
   const head = () => modalHead(props.rows);
   const links = () => queueLinksOf(props.rows);
+  const landAll = createLandAll(() => props.rows, () => props.onChanged?.());
   // Escape closes it wherever focus is (an action's button goes busy and can drop focus to the page),
   // unless a menu inside is open (the key is that menu's: it closes itself) or the changes viewer is open over it
   // (the key closes the viewer, and this stays).
@@ -683,9 +686,10 @@ export function WorktreesModal(props: { title: string; rows: QueueWorktree[]; on
         <div class="modal-body">
           <For each={head().paused}>{(t) => <p class="text-caption wt-queue-paused">{t}</p>}</For>
           <WorktreeQueueList rows={props.rows} onChanged={props.onChanged} review={props.review} onAnswerInChat={props.onClose} />
+          <LandAllConfirm state={landAll} />
         </div>
-        {/* The queue's one line on the left, its link on the right; the head's ✕ closes. */}
-        <Show when={head().intro || links().length}>
+        {/* The queue's one line on the left, its link and Land All on the right; the head's ✕ closes. */}
+        <Show when={head().intro || links().length || landAll.shown()}>
           <div class="modal-foot wt-queue-foot">
             <Show when={head().intro}>{(t) => <p class="text-caption wt-queue-intro">{t()}</p>}</Show>
             <Show when={links().length}>
@@ -699,6 +703,7 @@ export function WorktreesModal(props: { title: string; rows: QueueWorktree[]; on
                 </For>
               </div>
             </Show>
+            <LandAllButton state={landAll} />
           </div>
         </Show>
       </div>

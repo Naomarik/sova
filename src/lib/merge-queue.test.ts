@@ -199,7 +199,7 @@ test("queued in land order: the place is its own line (counted from the checking
   assert.equal(inOrder.label, "Queued");
   assert.equal(inOrder.detail, "starts in ~4 min · takes ~9 min");
   const held = queueRow(wt({ queue: q({ state: "queued", position: 1, lands: { place: 2, after: "feat/strict" }, heldBy: "feat/strict" }) }));
-  assert.equal(held.detail, "starts once feat/strict lands or is removed");
+  assert.equal(held.detail, "starts once feat/strict lands or you remove it");
 });
 
 test("checking pulses and has no action", () => {

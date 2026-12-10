@@ -3,7 +3,7 @@
 // shapes are the queue's (shared/merge-queue.ts) and the release's (shared/release.ts); the store that feeds this is
 // lib/landing-bar-store.ts, the drawing components/LandingBar.tsx.
 import { heldDryRunLabel } from "./dry-run";
-import { heldByWords, heldRemovedWords } from "./land-order";
+import { approvedAfterWords, heldByWords, heldRemovedWords, UNTIL_LANDS } from "./land-order";
 import { WAITING_FOR_USER, entryStateWords, type MergeEntry, type MergeQueueView, type MergeRun, type RunStep } from "../../shared/merge-queue";
 import type { ReleaseRecord, ReleaseStep } from "../../shared/release";
 import type { LandingQueueCut, LandingReleaseCut } from "../../shared/merge-queue";
@@ -308,7 +308,7 @@ function nextLines(q: LandingQueueCut): LandingLine[] {
   return q.waiting.slice(0, 3).map((e) => ({ text: `Next: ${e.branch}${e.heldBy ? ` · ${heldByWords(e.heldBy)}` : e.eta && e.eta.startsInMs > 0 ? ` · starts in ~${mins(e.eta.startsInMs)}` : ""}` }));
 }
 
-/** The line held behind a strict branch out of line (§app.merge-queue/landing-bar-states): "Held behind {branch}",
+/** The line held behind a strict branch out of line (§app.merge-queue/landing-bar-states): "Holding · {branch}",
  *  what it waits for, the branches it holds, and Remove from Queue, which frees the line at once (after one confirm). */
 function heldBar(p: LandingProjectInput, q: LandingQueueCut, h: NonNullable<LandingQueueCut["held"]>): LandingProjectBar {
   const next = q.waiting[0]?.branch;
@@ -323,8 +323,8 @@ function heldBar(p: LandingProjectInput, q: LandingQueueCut, h: NonNullable<Land
     aria: `Remove ${h.branch} from the merge queue`,
     done: heldRemovedWords(h.branch, next),
   };
-  const title = `Held behind ${h.branch}`;
-  const waits = `${h.waiting} ${h.waiting === 1 ? "branch waits" : "branches wait"} until it lands or is removed`;
+  const title = `Holding · ${h.branch}`;
+  const waits = `${approvedAfterWords(h.waiting)} ${UNTIL_LANDS}`;
   return {
     project: p.id,
     name: p.name,
@@ -336,7 +336,7 @@ function heldBar(p: LandingProjectInput, q: LandingQueueCut, h: NonNullable<Land
     count: waitingCount(q),
     segments: [],
     lines: [{ text: `It runs next once it's fixed; ${waits}.` }, ...nextLines(q), ...needsYouOf(q).map((e) => needsLine(e, p.id))],
-    peek: [{ text: waits }],
+    peek: [{ text: approvedAfterWords(h.waiting) }],
     actions: [remove, ...(h.session ? [branchChat(h.session)] : []), queue(p.id)],
     oneLine: `${p.name} · ${title}`,
   };

@@ -138,6 +138,17 @@ test("through the real watch: a state folder missing at the start, or a watch lo
     writeFileSync(join(sRoot, "decisions.json"), JSON.stringify({ fallback: "m-3" }));
     await heard();
     assert.equal(told, 3, "and every change after it");
+    // secrets/ too: its watch lost while it stands, a key replaced by hand meanwhile and afterwards.
+    const secrets = join(sRoot, "secrets");
+    mkdirSync(secrets);
+    await heard();
+    failFolderWatchesForTest(secrets);
+    writeFileSync(join(secrets, "jev-key"), "k-1");
+    await heard();
+    assert.equal(told, 4, "a key written while secrets/' watch was lost is told once it stands again");
+    writeFileSync(join(secrets, "jev-key"), "k-2");
+    await heard();
+    assert.equal(told, 5, "and every change after it");
   } finally {
     stop();
     setFolderRearmForTest(null);

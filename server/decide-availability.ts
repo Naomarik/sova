@@ -7,7 +7,7 @@
 // nothing, unless a provider is held out by a failure (a key replaced after a rejection). Node built-ins only.
 
 import { createHash } from "node:crypto";
-import { type FSWatcher, readFileSync, statSync, watch } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { followFolder } from "./folder-follow";
 import { join } from "node:path";
 
@@ -61,7 +61,8 @@ export function providerFingerprint(name: string, path: string): string {
  * Returns the stop. A folder that can't be watched yet (secrets/ before the first key) is watched once it appears.
  */
 export function watchDecisionProviders(files: ProviderFiles, changed: () => void, opts: { settleMs?: number; held?: () => boolean } = {}): () => void {
-  const watchers = new Map<string, { w: FSWatcher; id?: string }>();
+  /** secrets/'s follow, while the folder is there, and which folder it follows. */
+  let secretsWatch: { stop: () => void; id: string } | null = null;
   const secrets = join(files.stateRoot, "secrets");
   const tracked: [name: string, path: string][] = [
     ...[...AGENT_FILES].map((n): [string, string] => [n, join(files.agentDir, n)]),
@@ -98,36 +99,14 @@ export function watchDecisionProviders(files: ProviderFiles, changed: () => void
       soon();
     }
   };
-  const add = (dir: string, names: ReadonlySet<string>, id: string): void => {
-    if (stopped || watchers.has(dir)) return;
-    try {
-      const w = watch(dir, { persistent: false }, (_event, name) => heard(names)(name === null ? null : String(name)));
-      w.on("error", () => {
-        w.close();
-        if (watchers.get(dir)?.w === w) watchers.delete(dir);
-      });
-      watchers.set(dir, { w, id });
-    } catch {
-      // gone meanwhile: armed again when it appears (the state root's event for it)
-    }
-  };
+  // secrets/ is followed while it is there (a lost watch comes back by itself, server/folder-follow.ts); its making,
+  // replacing and removing are told by the state root's events for it, so nothing is tried while it is missing.
   const reconcileSecrets = (): void => {
     if (stopped) return;
     const id = dirId(secrets);
-    const cur = watchers.get(secrets);
-    if (id === null) {
-      if (cur) {
-        cur.w.close();
-        watchers.delete(secrets);
-      }
-      return;
-    }
-    if (cur?.id === id) return;
-    if (cur) {
-      cur.w.close();
-      watchers.delete(secrets);
-    }
-    add(secrets, SECRET_FILES, id);
+    if (secretsWatch?.id === id) return;
+    secretsWatch?.stop();
+    secretsWatch = id === null ? null : { stop: followFolder(secrets, heard(SECRET_FILES)), id };
   };
   // The agent folder and the state root exist while Sova runs; either missing at the start, or its watch lost, is
   // watched again by itself (server/folder-follow.ts), and what changed meanwhile looked at then. secrets/ follows the
@@ -146,7 +125,7 @@ export function watchDecisionProviders(files: ProviderFiles, changed: () => void
     stopped = true;
     for (const stop of roots) stop();
     if (timer) clearTimeout(timer);
-    for (const { w } of watchers.values()) w.close();
-    watchers.clear();
+    secretsWatch?.stop();
+    secretsWatch = null;
   };
 }

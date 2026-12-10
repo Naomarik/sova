@@ -12,7 +12,7 @@ import type { MergeQueueView } from "../shared/merge-queue";
 import type { SessionSummary, SessionWorktreeInfo } from "../shared/protocol";
 import type { SetupStatus } from "../shared/setup-chat";
 import { formatHeldNote } from "../shared/topic-message";
-import { DECISION, ORIGIN, T0, iso, sha, PID, ROOT_DIR, SETUP_BRANCH, SETUP_HEAD, NO_SETUP, setupProposed, PATH, NOTE, SESSION, mergeProject, qi, wt, ALL_ROWS, READY_ROWS, entry, viewOf, CODING, CODING_B, codingReady, type Opened, open, shot, rowActionsSized, until, words, called, lastCall, confirmLand, noRestartOrLive, noSideScroll, CHAT_ITEMS, mc, CARDS, UNCLEAR_WHY, UNCLEAR, POSTS, ARCHIVED, READY, hashOf, showTab, openWaiting, box, stripFade, stripAtTop, stripSettled, useBrowser } from "./merge-queue-ui.integration.fixture";
+import { DECISION, ORIGIN, T0, iso, sha, PID, ROOT_DIR, SETUP_BRANCH, SETUP_HEAD, NO_SETUP, setupProposed, PATH, NOTE, SESSION, mergeProject, qi, wt, ALL_ROWS, READY_ROWS, entry, viewOf, CODING, CODING_B, codingReady, type Opened, open, shot, rowActionsSized, until, words, called, lastCall, confirmLand, noRestartOrLive, noSideScroll, CHAT_ITEMS, mc, CARDS, UNCLEAR_WHY, UNCLEAR, POSTS, ARCHIVED, READY, hashOf, showTab, openWaiting, box, stripFade, stripAtTop, stripSettled, useBrowser } from "./merge-queue-ui.test.helper";
 
 useBrowser();
 

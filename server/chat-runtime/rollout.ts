@@ -14,7 +14,8 @@ import type { ChatRecord } from "./supervisor";
 /** What rollout needs of the supervisor (ChatSupervisor implements it). */
 export interface RolloutSupervisor {
   record(chatId: string): ChatRecord | undefined;
-  startReplacement(chatId: string): Promise<ChatRecord>;
+  /** A replacement beside the chat's process; `until`: the reload's one deadline (the boot shares it). */
+  startReplacement(chatId: string, until?: number): Promise<ChatRecord>;
   stopUnit(unit: string): Promise<void>;
   expectExit(chatId: string, cause: "reload"): void;
   unexpectExit(chatId: string): void;
@@ -26,6 +27,8 @@ export interface RolloutSupervisor {
   waitUnlocked(sessionPath: string): Promise<boolean>;
   /** Whether `unit` still runs: a replacement that is only slow is no code failure (§app.chat-processes/code-pickup). */
   alive(unit: string): Promise<boolean>;
+  /** A process's processor time in seconds, or null when it can't be read (a start that is only slow used CPU). */
+  cpuSeconds(pid: number | null): number | null;
 }
 
 export interface RolloutDeps<L = unknown> {
@@ -111,27 +114,30 @@ export class Rollout<L = unknown> {
     }
     this.deps.setCode(chatId, "reloading");
     this.log(`${chatId}: reloading${this.deps.codeId ? ` onto ${this.deps.codeId()}` : ""}`);
+    // One deadline for the replacement's pid wait and its boot (§app.chat-processes/supervision): not 60 s each.
+    const budget = this.deps.readyTimeoutMs ?? START_BUDGET_MS;
+    const until = Date.now() + budget;
     let rep: ChatRecord;
     try {
-      rep = await sup.startReplacement(chatId);
+      rep = await sup.startReplacement(chatId, until);
     } catch (err) {
       return this.fail(chatId, null, (err as Error).message);
     }
-    const budget = this.deps.readyTimeoutMs ?? START_BUDGET_MS;
-    const death = this.watchDead(rep.unit);
+    const death = this.watchDead(rep.unit, rep.pid);
     let ready: { ok: true; link?: L } | { ok: false; error: string };
     try {
       ready = await Promise.race([
-        this.deps.waitReady(rep, budget).catch((err) => ({ ok: false as const, error: (err as Error).message })),
+        this.deps.waitReady(rep, Math.max(1, until - Date.now())).catch((err) => ({ ok: false as const, error: (err as Error).message })),
         death.dead.then((why) => ({ ok: false as const, error: why })),
       ]);
     } finally {
       death.stop();
     }
     if (!ready.ok) {
-      // Its process is still there, only slow (a start under load): that is no code failure. Its unit is stopped,
-      // the old process keeps running, and the next reload tries again rather than reading "reload failed".
-      if (await sup.alive(rep.unit).catch(() => true)) {
+      // Its process is still there AND used CPU: only slow (a start under load), no code failure. Its unit is
+      // stopped, the old process keeps running, and the next reload tries again rather than reading "reload failed".
+      // Alive but using none (waiting on a lock or a socket) keeps the old failed reload.
+      if ((await sup.alive(rep.unit).catch(() => true)) && death.cpuUsed() === true) {
         await sup.stopUnit(rep.unit).catch(() => {});
         this.deps.setCode(chatId, "older");
         this.log(`${chatId}: still starting on new code after ${this.deps.readyTimeoutMs ?? START_BUDGET_MS} ms (${ready.error}); it stays on the code it runs`);
@@ -174,13 +180,16 @@ export class Rollout<L = unknown> {
     return "reloaded";
   }
 
-  /** Race a replacement's boot against its process ending: a dead one fails the reload at once, never after its budget.
-      The first look is immediate; past 3 s it looks once a second. `stop()` ends the watch. */
-  private watchDead(unit: string): { dead: Promise<string>; stop(): void } {
+  /** Race a replacement's boot against its process ending (a dead one fails the reload at once), and sample whether
+      it used CPU while it waited (SlowStartError's condition, as for a chat's start). The first look is immediate;
+      past 3 s it looks once a second. `cpuUsed()`: true when its CPU grew over at least 3 s of the wait, null when
+      the window is too short to tell. `stop()` ends the watch. */
+  private watchDead(unit: string, pid: number | null): { dead: Promise<string>; cpuUsed(): boolean | null; stop(): void } {
     let stopped = false;
     let timer: NodeJS.Timeout | null = null;
     let resolve!: (why: string) => void;
     const dead = new Promise<string>((r) => (resolve = r));
+    const samples: { at: number; secs: number }[] = [];
     const t0 = Date.now();
     const look = async () => {
       if (stopped) return;
@@ -188,12 +197,22 @@ export class Rollout<L = unknown> {
         if (!stopped) resolve("its process ended before it answered");
         return;
       }
+      const secs = this.deps.supervisor.cpuSeconds(pid);
+      if (stopped) return;
+      if (secs !== null) samples.push({ at: Date.now(), secs });
       timer = setTimeout(() => void look(), Date.now() - t0 < 3_000 ? 250 : 1_000);
       timer.unref?.();
     };
     void look();
     return {
       dead,
+      cpuUsed: () => {
+        const last = samples.at(-1);
+        if (!last) return null;
+        const before = [...samples].reverse().find((x) => last.at - x.at >= 3_000);
+        if (before) return last.secs - before.secs > 0;
+        return last.secs > 0 ? true : null;
+      },
       stop: () => {
         stopped = true;
         if (timer) clearTimeout(timer);

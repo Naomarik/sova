@@ -27,7 +27,7 @@ test("a stand-in process that answers at 30 s still starts: the start's one budg
   const sock = join(dir, "s", "c.sock");
   const child = spawn(process.execPath, [join(root, "server", "chat-runtime", "start-standin.ts")], {
     cwd: root,
-    env: { ...process.env, SOVA_CHAT_SOCK: sock, SOVA_STANDIN_ANSWER_MS: "30000" },
+    env: { ...process.env, SOVA_CHAT_SOCK: sock },
     stdio: "ignore",
   });
   kids.push(child);

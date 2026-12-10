@@ -15,6 +15,8 @@ function fakeSup() {
   ]);
   /** Replacement units a test says have ended (a dead boot, not a slow one): every other unit still runs. */
   const dead = new Set<string>();
+  /** What the fake supervisor says the replacement's process used: a slow start used some, a hung one none. */
+  let cpu = 0;
   let n = 0;
   const sup: RolloutSupervisor = {
     record: (id) => recs.get(id),
@@ -39,8 +41,9 @@ function fakeSup() {
       return true;
     },
     alive: async (unit) => !dead.has(unit),
+    cpuSeconds: () => cpu,
   };
-  return { sup, calls, recs, dead };
+  return { sup, calls, recs, dead, setCpu: (n: number) => void (cpu = n) };
 }
 
 function make(over: Partial<RolloutDeps> = {}) {
@@ -142,8 +145,9 @@ test("a replacement that fails to boot halts the automatic rollout; Reload Now s
 
 test("a replacement still running after its boot budget is slow, not broken code: its unit is stopped, the old process kept, and nothing halts", async () => {
   let boots = 0;
-  const { r, calls, codes } = make({ waitReady: async () => (boots++ === 0 ? { ok: false, error: "no hello in 60 s" } : { ok: true }) });
-  // Its unit still runs (every unit this fake's supervisor doesn't say is dead): it was only slow.
+  const { r, calls, codes, setCpu } = make({ waitReady: async () => (boots++ === 0 ? { ok: false, error: "no hello in 60 s" } : { ok: true }) });
+  // Its unit still runs (every unit this fake's supervisor doesn't say is dead) and used CPU: only slow.
+  setCpu(1);
   assert.equal(await r.request("a", { auto: true }), "refused");
   assert.deepEqual(calls, ["start-rep a", "stop u-a-r1"], "the slow replacement goes, the old process stays");
   assert.deepEqual(codes, ["a:reloading", "a:older"], "older, never a failed reload");

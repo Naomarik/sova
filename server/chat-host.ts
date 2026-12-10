@@ -98,8 +98,9 @@ import { loginContextEnv, withoutLoginContext } from "./claude-login-context";
 import { markOwned, ownedWriteReading, recentForeignWriteAgeSec } from "./write-guard";
 import { inProjectForSession } from "./skill-descent";
 import { agentCpu } from "./agent-cpu";
-import { coresWord, type AgentCpuHold } from "../shared/agent-cpu";
+import type { AgentCpuHold } from "../shared/agent-cpu";
 import { SlowStartError, START_BUDGET_MS, type SlowStartDetail } from "./chat-runtime/start-budget";
+import { slowStartText, workerStartFailedText } from "./start-notes";
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), "..");
 /** What an archived chat's close says (its tabs are told `closed`, never this). */
@@ -128,16 +129,6 @@ export interface StartBoostCpu {
   resetStartBoosts(units: readonly string[]): Promise<void>;
   /** The merge queue's hold now, for a slow start's sentence (§app.load-priority/checks); null: no step runs. */
   holdFact?(): AgentCpuHold | null;
-}
-
-/**
- * What a person (or a worker's agent) is told when a start ran out of the budget while its process was still alive:
- * slow, never broken code. The hold's words are the merge queue's, the cores the whole allowance agents may use.
- */
-export function slowStartText(d: SlowStartDetail): string {
-  const cause = d.holding ? `while the merge queue was checking a branch, where its checks go first and agents may use at most ${d.cores === null ? "a share of the cores" : coresWord(d.cores)} together` : "";
-  const where = d.stuck ? ` (${d.stuck})` : d.answeredAfter > 0 ? ` (its socket answered after ${secs(d.answeredAfter * 1000)})` : " (its socket never answered)";
-  return `Starting took longer than ${START_BUDGET_MS / 1000} s${cause ? ` ${cause}` : ""}; its process was still running${where}. Try again in a moment.`;
 }
 
 /** The last step a chat process reported on `link` for `phase` (§app.chat-processes/boot-log), heard
@@ -214,6 +205,8 @@ export interface RouterDeps {
   callerKeys?: CallerKeys;
   /** The agents' CPU (a starting unit's head start); default the server's agentCpu(). */
   cpu?: StartBoostCpu;
+  /** Tests only: the one start budget's length (the 60 s deadline of spawn, socket and boot together). */
+  startBudgetMs?: number;
 }
 
 export class ChatHostRouter {
@@ -247,6 +240,7 @@ export class ChatHostRouter {
   private readonly sweepChildren: (() => Promise<string[]>) | undefined;
   private readonly gen: Generation | undefined;
   private readonly cpu: StartBoostCpu;
+  private readonly startBudgetMs: number;
   private readonly bootWaitMs: number;
   private readonly openWaitMs: number;
   private readonly slowStartMs: number;
@@ -270,6 +264,7 @@ export class ChatHostRouter {
     this.resumeCrashed = deps.resumeCrashed ?? resumeCrashedChat;
     this.callerKeys = deps.callerKeys ?? serverCallerKeys;
     this.cpu = deps.cpu ?? agentCpu();
+    this.startBudgetMs = deps.startBudgetMs ?? START_BUDGET_MS;
     // A key names its chat only while the supervisor tracks that chat on that unit: every end of a process untracks it.
     this.callerKeys.setLiveness((chatId, unit) => this.sup.list().some((r) => r.chatId === chatId && r.unit === unit));
     // Every process starts on the generation's copy, the checkout when there is none: a new chat, a
@@ -916,6 +911,38 @@ export class ChatHostRouter {
   /** Race a start's answer against its process ending (§app.chat-processes/supervision): a dead process fails the
       start at once, never after the budget. The first look is immediate; past 3 s it looks once a second. `stop()
       ends the watch when the start is over. */
+  /** A start's processor time, sampled while it waits: whether the unit used CPU in the last few seconds of its
+      wait (SlowStartError's condition). Two samples at least 3 s apart tell it; a shorter window, or none, cannot,
+      and reads null (the old failed start). `stop()` ends the sampling. */
+  private cpuWatch(sup: ChatSupervisor, chatId: string): { used(): boolean | null; stop(): void } {
+    let stopped = false;
+    let timer: NodeJS.Timeout | null = null;
+    const samples: { at: number; secs: number }[] = [];
+    const look = async () => {
+      if (stopped) return;
+      const secs = await sup.cpuOfChat(chatId).catch(() => null);
+      if (stopped) return;
+      if (secs !== null) samples.push({ at: Date.now(), secs });
+      timer = setTimeout(() => void look(), 2_000);
+      timer.unref?.();
+    };
+    void look();
+    return {
+      used: () => {
+        const last = samples.at(-1);
+        if (!last) return null;
+        const before = [...samples].reverse().find((x) => last.at - x.at >= 3_000);
+        if (before) return last.secs - before.secs > 0;
+        // Too short a window to see growth: any CPU at all says the process works, none says it can't be told.
+        return last.secs > 0 ? true : null;
+      },
+      stop: () => {
+        stopped = true;
+        if (timer) clearTimeout(timer);
+      },
+    };
+  }
+
   private watchDeath(sup: ChatSupervisor, chatId: string): { gone: Promise<string>; stop(): void } {
     let stopped = false;
     let timer: NodeJS.Timeout | null = null;
@@ -954,8 +981,13 @@ export class ChatHostRouter {
   ): Promise<RemoteChatHandle> {
     let rec: ChatRecord;
     const t0 = Date.now();
+    // One deadline for the pid wait, the socket and the boot's ready hello (§app.chat-processes/supervision):
+    // 60 s in all, not 60 s at each step. The predecessor's own wait runs before it (sup.start), and the
+    // open after ready keeps its own wait.
+    const until = t0 + this.startBudgetMs;
+    const left = () => Math.max(1, until - Date.now());
     try {
-      rec = await sup.start(at);
+      rec = await sup.start(at, { until });
     } catch (err) {
       throw new NoProcess(err instanceof Error ? err.message : String(err));
     }
@@ -965,18 +997,32 @@ export class ChatHostRouter {
     let steps: ReturnType<typeof hearSteps> | null = null;
     // Its hello answered with a protocol this server can't speak: that is the code, not a slow start.
     let codeFailure = false;
+    // The wait itself ran out (not a link that ended early): only then may a start be "slow".
+    let timedOut = false;
     // The starting unit goes ahead of the chats already running until its hello says ready, or its start fails
     // (§app.load-priority/start). Fire and forget: the agents' CPU never decides whether a start works.
     void this.cpu.boostStart(rec.unit);
     // A process that already ended fails the start at once, never after its budget.
     const death = this.watchDeath(sup, rec.chatId);
+    // Whether it was using CPU while it did not answer: only then is a start that outlived the budget "slow" rather
+    // than a process waiting on a lock (the old failed start).
+    const cpu = this.cpuWatch(sup, rec.chatId);
     try {
-      const c = await Promise.race([
-        this.connect(rec.sock, { epoch: this.epoch, build: this.build, settings: this.settings, since: null, retryForMs: START_BUDGET_MS }),
-        death.gone.then((why) => {
-          throw new Error(why);
-        }),
-      ]);
+      const c = await (async () => {
+        const connectBy = Date.now() + left();
+        try {
+          return await Promise.race([
+            this.connect(rec.sock, { epoch: this.epoch, build: this.build, settings: this.settings, since: null, retryForMs: left() }),
+            death.gone.then((why) => {
+              throw new Error(why);
+            }),
+          ]);
+        } catch (err) {
+          // A socket that used its whole budget before failing; a link that ended early is not this.
+          if (Date.now() + 5 >= connectBy) timedOut = true;
+          throw err;
+        }
+      })();
       link = c.link;
       answeredAt = Date.now();
       sup.noteConnected(rec.chatId);
@@ -985,8 +1031,15 @@ export class ChatHostRouter {
         throw new Error(`its process speaks protocol ${c.hello.proto}, below ${minProto}`);
       }
       if (c.hello.state === "booting") {
+        const helloBy = Date.now() + Math.min(this.bootWaitMs, left());
         steps = hearSteps(link, "starting");
-        await awaitFrame(link, "hello", this.bootWaitMs, (h) => h.state !== "booting");
+        try {
+          await awaitFrame(link, "hello", Math.max(1, helloBy - Date.now()), (h) => h.state !== "booting");
+        } catch (err) {
+          // Its own wait ran out (not a link that ended early): the start is out of time.
+          if (Date.now() + 5 >= helloBy) timedOut = true;
+          throw err;
+        }
       }
       // Ready: the head start has done its work.
       void this.cpu.endStartBoost(rec.unit);
@@ -996,12 +1049,13 @@ export class ChatHostRouter {
       // Where the start was when the wait ended: in the server's log and the stopped chat's record.
       const where = steps ? `; ${steps.stuck()} (answered after ${secs(answeredAt - t0)})` : "";
       if (steps) log(`${rec.chatId}: not ready after ${secs(Date.now() - t0)}${where}`);
-      // A process that ended is a failed start as before. One that is still running and only slow is not broken
-      // code: it never starts on older code and never reads as a failed reload (§app/chat-processes).
+      // A process that ended is a failed start as before. One that is still running AND using CPU and whose wait
+      // itself ran out is only slow: no code failure, never older code or a failed reload (§app/chat-processes).
+      // One alive but using no CPU (waiting on a lock or a socket), or whose link ended early, keeps the old handling.
       const dead = await sup.goneWhy(rec.chatId).catch(() => null);
       await sup.lost(rec.chatId, `no hello: ${dead ?? msg}${where}`).catch(() => {});
       if (dead) throw new NoProcess(dead);
-      if (!codeFailure && !(err instanceof LinkRefused)) {
+      if (timedOut && !codeFailure && !(err instanceof LinkRefused) && cpu.used() === true) {
         const hold = this.cpu.holdFact?.() ?? null;
         const detail: SlowStartDetail = {
           chatId: rec.chatId,
@@ -1019,6 +1073,7 @@ export class ChatHostRouter {
     } finally {
       steps?.off();
       death.stop();
+      cpu.stop();
     }
     const readyAt = Date.now();
     try {
@@ -1095,7 +1150,12 @@ export class ChatHostRouter {
       return await this.startProcess(this.sup, at, WORKER_PROTO, (link) => this.openOn(link, rec.path, rec.chatId, true, null, undefined, rec.spec));
     } catch (err) {
       this.workerPaths.delete(rec.path);
-      throw err instanceof NoProcess ? new Error(`The worker's process did not start: ${err.message}`) : err;
+      // What its agent reads: the cause, the merge queue's share when a step held the agents, and that a retry is
+      // worth it (server/start-notes.ts). A dead process and a live slow one both read with the cause.
+        const hold = this.cpu.holdFact?.() ?? null;
+      if (err instanceof NoProcess) throw new Error(workerStartFailedText(err.message, hold));
+      if (err instanceof SlowStartError) throw new Error(workerStartFailedText(slowStartText(err.detail), hold));
+      throw err;
     }
   }
 

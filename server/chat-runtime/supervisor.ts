@@ -36,7 +36,7 @@ export const IDLE_STOP_MIN = 30;
 /** Idle Claude CLI children kept across all chat processes (the bridge's own `maxIdleSessions`). */
 export const CLAUDE_IDLE_MAX = 4;
 const LOG_TAIL = 20;
-/** How long an accepted drain, or a predecessor still exiting, is waited for: the start's one budget. */
+/** How long an accepted drain, or a predecessor's process, is waited for: its own named wait, not the start budget. */
 const EXIT_WAIT_MS = 30_000;
 const PREDECESSOR_WAIT_MS = START_BUDGET_MS;
 /** A Claude child asked to go that the mirror still shows idle after this counts again. */
@@ -402,6 +402,8 @@ export interface SupervisorDeps {
   claudeIdleMax?: number;
   /** How long to wait for a started unit's main process, an accepted drain's exit, a predecessor's. */
   startWaitMs?: number;
+  /** A process's processor time in seconds (default processCpuSeconds): a start that is alive and using CPU is only slow. */
+  cpuSeconds?: (pid: number) => number | null;
   exitWaitMs?: number;
   predecessorWaitMs?: number;
   pollMs?: number;
@@ -441,6 +443,36 @@ interface Tracked {
 const isUp = (s: UnitStatus) => s.state === "active" || s.state === "activating";
 /** The unit and its main process are gone (a deactivating unit still has its pid). */
 const isGone = (s: UnitStatus) => !isUp(s) && s.pid === null;
+
+/** Ticks per second of /proc's utime/stime: USER_HZ, 100 on every Linux Sova runs on (as boot-steps.ts). */
+const USER_HZ = 100;
+
+/**
+ * A process's processor time in seconds, or null when it can't be read: /proc on Linux, `ps -o time` elsewhere.
+ * A start that is alive and using CPU is only slow, never broken code; one that is alive but uses none (waiting
+ * on a lock or a socket) is not the CPU's fault and keeps the old handling (§app.chat-processes/supervision).
+ */
+export function processCpuSeconds(pid: number, platform: NodeJS.Platform = process.platform, exec: SyncExec = realSyncExec, root = "/proc"): number | null {
+  if (!Number.isInteger(pid) || pid <= 0) return null;
+  if (platform === "linux") {
+    let stat: string;
+    try {
+      stat = readFileSync(join(root, String(pid), "stat"), "utf8");
+    } catch {
+      return null;
+    }
+    // "pid (comm) state ...": comm may hold spaces and parens, so the fields count from the last ")".
+    const fields = stat.slice(stat.lastIndexOf(")") + 2).split(" ");
+    const utime = Number(fields[11]); // field 14 overall
+    const stime = Number(fields[12]); // field 15 overall
+    return Number.isFinite(utime) && Number.isFinite(stime) ? (utime + stime) / USER_HZ : null;
+  }
+  const r = exec("ps", ["-o", "time=", "-p", String(pid)]);
+  if (r.code !== 0) return null;
+  const m = /^(?:(\d+)-)?(\d+):(\d+)(?:\.(\d+))?$/.exec(r.stdout.trim());
+  if (!m) return null;
+  return Number(m[1] ?? 0) * 86_400 + Number(m[2]) * 60 + Number(m[3]) + Number(`0.${m[4] ?? "0"}`);
+}
 
 /** The cause a chat process logged on its way out (`[chat-runtime] exit <cause> (pid <n>)`, main.ts),
     for process `pid`: an end it announced even when no server was linked to hear its `exit` frame. */
@@ -501,6 +533,7 @@ export class ChatSupervisor {
   private readonly claudeMax: number;
   private readonly now: () => number;
   private readonly sleep: (ms: number) => Promise<void>;
+  private readonly cpuOf: (pid: number) => number | null;
   private readonly log: (line: string) => void;
   constructor(private readonly deps: SupervisorDeps) {
     this.regDir = deps.registryDir ?? registryDir;
@@ -512,6 +545,7 @@ export class ChatSupervisor {
     this.claudeMax = deps.claudeIdleMax ?? CLAUDE_IDLE_MAX;
     this.now = deps.now ?? Date.now;
     this.sleep = deps.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
+    this.cpuOf = deps.cpuSeconds ?? ((pid) => processCpuSeconds(pid));
     this.log = deps.log ?? ((l) => console.log(`[chat-supervisor] ${l}`));
     for (const [id, c] of preclaimed) this.claims.set(id, c);
     preclaimed.clear();
@@ -594,6 +628,23 @@ export class ChatSupervisor {
     return `its process ended before it answered${how}`;
   }
 
+  /** Chat `chatId`'s process's processor time in seconds, or null when it has no process yet or it can't be read. */
+  async cpuOfChat(chatId: string): Promise<number | null> {
+    const t = this.chats.get(chatId);
+    return this.cpuSeconds(t?.rec.pid ?? null);
+  }
+
+  /** A process's processor time in seconds, or null when it can't be read (rollout's replacement, which the
+      supervisor doesn't track as a chat). */
+  cpuSeconds(pid: number | null): number | null {
+    if (!pid) return null;
+    try {
+      return this.cpuOf(pid);
+    } catch {
+      return null;
+    }
+  }
+
   /** Whether `unit` still runs (a reload replacement that is only slow is no code failure). A status that can't
       be read counts as running: never taken for broken code on a doubt. */
   async alive(unit: string): Promise<boolean> {
@@ -660,8 +711,9 @@ export class ChatSupervisor {
     }
   }
 
-  /** Start `unit` for `chat` and wait for its main process; the record is the caller's to write. */
-  private async spawn(chat: ChatLaunch, unit: string, sock: string): Promise<ChatRecord> {
+  /** Start `unit` for `chat` and wait for its main process (until `until`, the start's one deadline, when given);
+      the record is the caller's to write. */
+  private async spawn(chat: ChatLaunch, unit: string, sock: string, until?: number): Promise<ChatRecord> {
     const { argv, env, build, nice, workdir } = this.deps.launch({ ...chat, unit, sock, epoch: this.deps.epoch });
     // What a unit's env file can't carry is dropped there: said once per name, so a missing variable is visible.
     for (const [k, v] of Object.entries(env))
@@ -679,9 +731,10 @@ export class ChatSupervisor {
       this.dropEnv(unit);
       throw err;
     }
-    const until = this.now() + (this.deps.startWaitMs ?? START_BUDGET_MS);
+    const budget = this.deps.startWaitMs ?? START_BUDGET_MS;
+    const end = this.now() + (until === undefined ? budget : Math.max(0, Math.min(budget, until - this.now())));
     let st = await this.deps.driver.status(unit);
-    while (st.pid === null && st.state === "activating" && this.now() < until) {
+    while (st.pid === null && st.state === "activating" && this.now() < end) {
       await this.sleep(50);
       st = await this.deps.driver.status(unit);
     }
@@ -692,9 +745,11 @@ export class ChatSupervisor {
   /**
    * Start chat `chat.chatId` in a unit of its own; a chat already running is returned as it is. A
    * previous process of the chat still exiting (it said `closed`, `archived` or `reload`) is waited
-   * for, up to 10 s, until its unit and the session's writer lock are free.
+   * for, up to its own wait, until its unit and the session's writer lock are free. `until`: the
+   * start's one deadline (the caller uses it for the socket and the boot too), so the pid wait never
+   * runs past it.
    */
-  async start(chat: ChatLaunch): Promise<ChatRecord> {
+  async start(chat: ChatLaunch, opts: { until?: number } = {}): Promise<ChatRecord> {
     // A close of its previous process still waited for (it may stop the unit by name): done first,
     // whether or not that process is still tracked (a link's end forgets it as soon as it exits).
     if (!(await this.closed(chat.chatId, this.deps.predecessorWaitMs ?? PREDECESSOR_WAIT_MS)))
@@ -719,7 +774,7 @@ export class ChatSupervisor {
     this.write({ ...chat, unit, pid: null, sock, epoch: this.deps.epoch, startedAt: new Date(this.now()).toISOString() });
     let rec: ChatRecord;
     try {
-      rec = await this.spawn(chat, unit, sock);
+      rec = await this.spawn(chat, unit, sock, opts.until);
     } catch (err) {
       this.spawning.delete(unit);
       // The record before this start (a death to deliver, say) stays as it was.
@@ -1202,14 +1257,14 @@ export class ChatSupervisor {
    * earlier server life runs as that life's replacement, and a counter alone would name its live unit and
    * socket again.
    */
-  async startReplacement(chatId: string): Promise<ChatRecord> {
+  async startReplacement(chatId: string, until?: number): Promise<ChatRecord> {
     const t = this.chats.get(chatId);
     if (!t) throw new Error(`chat ${chatId} has no process`);
     const suffix = `-r${this.deps.epoch.toString(36)}-${++this.replacements}`;
     const unit = this.unitOf(chatId, suffix);
     let rep: ChatRecord;
     try {
-      rep = await this.spawn({ chatId, sessionPath: t.rec.sessionPath, cwd: t.rec.cwd }, unit, this.sockOf(chatId, suffix));
+      rep = await this.spawn({ chatId, sessionPath: t.rec.sessionPath, cwd: t.rec.cwd }, unit, this.sockOf(chatId, suffix), until);
     } finally {
       this.spawning.delete(unit);
     }

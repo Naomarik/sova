@@ -1137,6 +1137,16 @@ export class ChatHostRouter {
     return this.sup.list().length;
   }
 
+  /** The chat id of every chat and worker with a process now, as it was given at its spawn (its SOVA_WAKE_DIR is
+      wakeDirFor of it): the supervisor's units (one a previous server left running included, before it links again),
+      each linked chat and each unended worker. In memory. */
+  processChats(): string[] {
+    const out = new Set<string>();
+    for (const r of this.sup.list()) out.add(r.chatId);
+    for (const h of this.remotes.values()) if (!h.closed && h.mirror.sessionId) out.add(h.mirror.sessionId);
+    for (const id of this.workers.unendedIds()) out.add(id);
+    return [...out];
+  }
   /** Whether any chat or helper runs a turn now (starting, running or compacting). */
   workingChats(): string[] {
     const out: string[] = [];
@@ -1428,6 +1438,8 @@ export async function stopEveryChatProcess(message: string): Promise<number> {
 
 /** The session files of every chat and helper running a turn now. */
 export const workingChatPaths = (): string[] => router?.workingChats() ?? [];
+/** The chat id of every chat (and worker) with a process now: any of them may write wake records (in memory). */
+export const processChats = (): string[] => router?.processChats() ?? [];
 
 /** After a Chats folder move switched the homes root: the helpers' records are read again from the new one. */
 export function rehomeWorkerChats(oldRoot: string): number {

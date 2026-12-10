@@ -38,7 +38,6 @@ function sessionFile(sessionsDir: string, name: string): string {
   return file;
 }
 
-
 const opened = (ws: WebSocket) => new Promise<void>((resolve, reject) => ws.once("open", () => resolve()).once("error", reject));
 const closed = (ws: WebSocket) => new Promise<number>((resolve) => ws.once("close", (code: number) => resolve(code)));
 

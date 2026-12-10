@@ -580,7 +580,8 @@ network lets its devices connect; it never signs them in: each still pairs once 
   once, with Sova's own listener there, on Stop Trusting or when the network goes down; a change of
   the network's ranges applies to it at once too.
 - **Until Stop Trusting.** Trust is kept in `<state root>/trusted-networks.json` (mode 0600; a hand
-  edit applies within about 100 ms) and lasts
+  edit applies within about 100 ms, also when its folder didn't exist yet; should Sova lose its watch
+  on the file, it watches it again within 30 s and applies an edit made meanwhile then) and lasts
   across restarts until **Stop Trusting**. It follows the network: while its VPN is down Sova does
   not listen there and the row reads **Trusted · waiting** with why, and when it comes back Sova
   listens again on its own, retrying a listener it couldn't open every 15 seconds.

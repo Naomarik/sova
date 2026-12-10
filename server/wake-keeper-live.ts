@@ -2,10 +2,25 @@ import { join } from "node:path";
 import { dropWakeRecords, cancelWakesBefore } from "../pi-config/extensions/subagents/wake-store.ts";
 import { acquireChatHandle, chatHandle, chatsReady, onChatEvent } from "./chat-handle";
 import { chatHome, homeOfSessionFile, listHomeIds } from "./chat-homes/root";
-import { reopenWorkerChat, wakeOwnerOf, workerChatsOf } from "./chat-host";
+import { processChats, reopenWorkerChat, wakeOwnerOf, workerChatsOf } from "./chat-host";
 import { moveHold } from "./chat-homes/move-root";
 import { getSessionSummary } from "./sessions-index";
 import { LEAD_MS, onChatEndedUntold, onWakesWritten, TICK_MS, wakeDir, wakeDirFor, WakeHomes, WakeKeeper, wakesOn, type WakeWorker } from "./wake-keeper";
+
+/** The wakes folders of every chat and worker with a process now (WakeHomes busy): exactly the SOVA_WAKE_DIR each was
+    spawned with (chat-host.ts: wakeDirFor of its chat id). Kept per id while it runs: a home is found once. */
+const busyDirOf = new Map<string, string>();
+export function busyWakeDirs(ids: readonly string[] = processChats()): Set<string> {
+  const running = new Set(ids);
+  for (const id of busyDirOf.keys()) if (!running.has(id)) busyDirOf.delete(id);
+  const out = new Set<string>();
+  for (const id of running) {
+    let dir = busyDirOf.get(id);
+    if (dir === undefined) busyDirOf.set(id, (dir = wakeDirFor(id)));
+    out.add(dir);
+  }
+  return out;
+}
 
 const RESUME_WAIT_MS = 20_000;
 const num = (v: string | undefined, fallback: number) => (Number(v) > 0 ? Number(v) : fallback);
@@ -30,10 +45,11 @@ export function startWakeKeeper(env: NodeJS.ProcessEnv = process.env): WakeKeepe
   if (!wakesOn()) return null;
   const dir = wakeDir();
   // Only the homes known to hold wakes are swept each tick (WakeHomes); a chat's start, settled run, close or death
-  // tells of its home.
-  const homes = new WakeHomes({ stateDir: wakeDir, homes: () => listHomeIds().map(chatHome), homeOf: homeOfSessionFile });
+  // tells of its home, and so does every wake record it writes or removes (its host's "wakes" event, wake-store.ts).
+  // A home's folder found empty while none of its chats runs is skipped until one tells of it or runs again.
+  const homes = new WakeHomes({ stateDir: wakeDir, homes: () => listHomeIds().map(chatHome), homeOf: homeOfSessionFile, busy: busyWakeDirs });
   onChatEvent((e) => {
-    if (e.type === "started" || e.type === "settled" || e.type === "closed") homes.note(e.chatId);
+    if (e.type === "started" || e.type === "settled" || e.type === "closed" || e.type === "wakes") homes.note(e.chatId);
   });
   // A process that died wrote no close: its home is looked at then, not at the next full pass.
   onChatEndedUntold((p) => homes.note(p));
@@ -41,6 +57,7 @@ export function startWakeKeeper(env: NodeJS.ProcessEnv = process.env): WakeKeepe
   const keeper = new WakeKeeper({
     dir,
     dirs: () => homes.dirs(),
+    swept: (d, n) => homes.swept(d, n),
     triesFile: join(dir, "keeper", "tries.json"),
     now: Date.now,
     summary: async (path) => {

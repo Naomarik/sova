@@ -38,6 +38,15 @@ export interface ProcTable {
 	get(pid: number): ProcEntry | null;
 	/** An opaque start time: with the pid, it tells a process from a later one that reused its pid. */
 	startOf(pid: number): string | null;
+	/**
+	 * One look at the processes without blocking (`ps` run asynchronously), as a table whose every read answers from
+	 * that look: one moment's entries and start times. `pids`: only those (one scoped `ps`); none: the whole table.
+	 * Each look runs `ps` of its own, begun after it was asked for, so it never answers from before the caller's last
+	 * action. Only a table whose reads run a program has it (ps); /proc's reads
+	 * are file reads, and its callers read the table itself. It rejects when `ps` could not be read (it failed, or
+	 * refused its arguments): a failed read is never an empty table, which would say every process is gone.
+	 */
+	look?(pids?: number[]): Promise<ProcTable>;
 }
 
 /** The process listening on a port and its cwd; "none" when nothing listens there; "unknown" when it can't be told. */
@@ -90,14 +99,14 @@ export type SyncExec = (file: string, args: string[]) => { code: number; stdout:
     across a DST change). */
 export const procReadEnv = (env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv => ({ ...env, LC_ALL: "C", TZ: "UTC" });
 
-/** Run a program to completion by argv, asynchronously (tests fake it). */
-export type AsyncExec = (file: string, args: string[]) => Promise<{ code: number; stdout: string }>;
+/** Run a program to completion by argv, asynchronously (tests fake it); `stderr` where it was kept. */
+export type AsyncExec = (file: string, args: string[]) => Promise<{ code: number; stdout: string; stderr?: string }>;
 
 export const realAsyncExec: AsyncExec = (file, args) =>
 	new Promise((done) =>
-		execFile(file, args, { encoding: "utf8", timeout: 5_000, maxBuffer: 64 * 1024 * 1024, env: procReadEnv() }, (err, stdout) => {
+		execFile(file, args, { encoding: "utf8", timeout: 5_000, maxBuffer: 64 * 1024 * 1024, env: procReadEnv() }, (err, stdout, stderr) => {
 			const code = !err ? 0 : typeof (err as { code?: unknown }).code === "number" ? ((err as { code: number }).code) : 127;
-			done({ code, stdout: String(stdout ?? "") });
+			done({ code, stdout: String(stdout ?? ""), stderr: String(stderr ?? "") });
 		}),
 	);
 
@@ -372,6 +381,23 @@ export function listeningPortTable(fs: Pick<ProcFs, "read"> = realProcFs, platfo
 
 // ---- ps and lsof --------------------------------------------------------------------------------
 
+/** `ps -o pid=,ppid=,pgid=,stat=[,sid=],lstart=` lines → each entry with its start time, spaces folded as `startOf`
+    folds them, so a look and a single read give the same start (pure, for tests). */
+export function parsePsLook(text: string, withSid: boolean): { entry: ProcEntry; start: string | null }[] {
+	const out: { entry: ProcEntry; start: string | null }[] = [];
+	const line = withSid ? /^\s*(\d+)\s+(\d+)\s+(\d+)\s+(\S+)\s+(\d+)\s+(.*?)\s*$/ : /^\s*(\d+)\s+(\d+)\s+(\d+)\s+(\S+)\s+(.*?)\s*$/;
+	for (const l of text.split("\n")) {
+		const m = line.exec(l);
+		if (!m) continue;
+		const start = (withSid ? m[6] : m[5])!.replace(/\s+/g, " ");
+		out.push({
+			entry: { pid: Number(m[1]), ppid: Number(m[2]), pgid: Number(m[3]), sid: withSid ? Number(m[5]) : null, zombie: m[4]!.startsWith("Z") },
+			start: start || null,
+		});
+	}
+	return out;
+}
+
 /** `ps -o pid=,ppid=,pgid=,stat=[,sid=]` lines → entries (pure, for tests). */
 export function parsePs(text: string, withSid: boolean): ProcEntry[] {
 	const out: ProcEntry[] = [];
@@ -388,15 +414,40 @@ export function parsePs(text: string, withSid: boolean): ProcEntry[] {
 /**
  * The table from `ps` (POSIX columns, plus `sid` where the platform's ps has it: Linux and FreeBSD
  * do, macOS does not). Every call runs `ps`; what is kept is whether `sid` exists and this process's
- * own start time (it can't change).
+ * own start time (it can't change). `look` runs it without blocking (execAsync).
  */
-export function psTable(exec: SyncExec = realSyncExec, self: number = process.pid): ProcTable {
+export function psTable(exec: SyncExec = realSyncExec, self: number = process.pid, execAsync: AsyncExec = realAsyncExec): ProcTable {
 	let withSid: boolean | null = null;
 	let ownStart: string | null = null;
-	const sid = () => (withSid ??= (() => {
-		const r = exec("ps", ["-o", "sid=", "-p", String(self)]);
-		return r.code === 0 && /^\s*\d+\s*$/.test(r.stdout);
-	})());
+	const sidArgs = ["-o", "sid=", "-p", String(self)];
+	const sidOf = (r: { code: number; stdout: string }) => r.code === 0 && /^\s*\d+\s*$/.test(r.stdout);
+	const sid = () => (withSid ??= sidOf(exec("ps", sidArgs)));
+	let sidProbe: Promise<boolean> | null = null;
+	const sidAsync = async (): Promise<boolean> => {
+		if (withSid !== null) return withSid;
+		sidProbe ??= execAsync("ps", sidArgs).then((r) => (withSid ??= sidOf(r)));
+		return sidProbe;
+	};
+	const lookOnce = async (pids: number[] | undefined): Promise<ProcTable> => {
+		const sessions = await sidAsync();
+		const cols = `pid=,ppid=,pgid=,stat=${sessions ? ",sid=" : ""},lstart=`;
+		// -ww: the start time is the last column, never cut to a width.
+		const r = await execAsync("ps", pids ? ["-ww", "-o", cols, "-p", pids.join(",")] : ["-A", "-ww", "-o", cols]);
+		// Linux (procps) exits 1 from a scoped ps when one of its pids is gone, silently: what it listed still stands.
+		// macOS exits 0 then; it exits 1 with an error and no rows when it refuses an argument ("process id too large"),
+		// as any ps does for a bad option. An exit 1 that says why and lists nothing is a failed read, not "all gone".
+		const rows = r.code === 0 || r.code === 1 ? parsePsLook(r.stdout, sessions) : [];
+		const read = r.code === 0 || (pids !== undefined && r.code === 1 && (rows.length > 0 || !(r.stderr ?? "").trim()));
+		if (!read) throw new Error(`ps could not be read (exit ${r.code}${r.stderr?.trim() ? `: ${r.stderr.trim().split("\n")[0]}` : ""})`);
+		const byPid = new Map(rows.map((row) => [row.entry.pid, row]));
+		return {
+			kind: "ps",
+			sessions,
+			list: () => rows.map((row) => row.entry),
+			get: (pid) => byPid.get(pid)?.entry ?? null,
+			startOf: (pid) => byPid.get(pid)?.start ?? null,
+		};
+	};
 	const cols = () => `pid=,ppid=,pgid=,stat=${sid() ? ",sid=" : ""}`;
 	const lstart = (pid: number): string | null => {
 		const r = exec("ps", ["-o", "lstart=", "-p", String(pid)]);
@@ -419,6 +470,10 @@ export function psTable(exec: SyncExec = realSyncExec, self: number = process.pi
 		startOf(pid) {
 			if (pid !== self) return lstart(pid);
 			return (ownStart ??= lstart(pid));
+		},
+		look(pids) {
+			if (pids && !pids.length) return Promise.resolve({ kind: "ps", sessions: withSid ?? false, list: () => [], get: () => null, startOf: () => null });
+			return lookOnce(pids);
 		},
 	};
 }
@@ -561,7 +616,7 @@ export const procfsFacts = (): ProcessFacts => ({
 });
 
 export function psFacts(exec: SyncExec = realSyncExec, self: number = process.pid, execAsync: AsyncExec = realAsyncExec): ProcessFacts {
-	const table = psTable(exec, self);
+	const table = psTable(exec, self, execAsync);
 	return {
 		kind: "ps",
 		table,

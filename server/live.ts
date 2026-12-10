@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { type LiveJson, readLiveRecord } from "./live-record";
 import { canonicalPath, LIVE_DIR } from "./paths";
 import { noteRead } from "./idle-readout";
+import { changedMsOf, SETTLE_MS, settledAt, stampOf } from "./stamp-memo";
 
 export interface LiveRecord {
   pid: number;
@@ -130,9 +131,6 @@ export const VIEW_MAX_AGE_MS = 60_000;
 /** Records the watch named since the view was made: only these are read again, never the folder listed.
     `whole`: an event with no usable name. */
 const named = { names: new Set<string>(), whole: false };
-/** File times are coarse (a clock tick of a few ms): a record a listing finds younger than this is read again, alone,
-    by the next call. */
-const SETTLE_MS = 50;
 /** How many times the folder was listed, names only or in full (tests and measurement): the periodic names check and
     the listings no event could spare (the first, a watch lost or replaced, an event with no name). */
 export let liveListings = 0;
@@ -204,8 +202,6 @@ export function readLiveRecords(opts: { includeOwn?: boolean } = {}): RawLiveRec
   return out;
 }
 
-const stampOf = (st: { ino: bigint; size: bigint; mtimeNs: bigint; ctimeNs: bigint }): string => `${st.ino}:${st.size}:${st.mtimeNs}:${st.ctimeNs}`;
-
 function liveView(): RawLiveRecord[] {
   let dir;
   try {
@@ -216,7 +212,7 @@ function liveView(): RawLiveRecord[] {
     return [];
   }
   const dirStamp = stampOf(dir);
-  const changedMs = Number((dir.mtimeNs > dir.ctimeNs ? dir.mtimeNs : dir.ctimeNs) / 1_000_000n);
+  const changedMs = changedMsOf(dir);
   const now = Date.now();
   if (view && watcher && watcher.ino === dir.ino && view.ino === dir.ino && !named.whole) {
     let at = view.at;
@@ -241,12 +237,13 @@ function liveView(): RawLiveRecord[] {
       view = { dirStamp, ino: dir.ino, at, records, ...(looked && young ? { unsettled: true as const } : {}) };
       return records;
     }
-    if (view.dirStamp === dirStamp || at !== view.at) {
+    if (view.dirStamp === dirStamp) {
       view = { dirStamp, ino: dir.ino, at, records: view.records };
       return view.records;
     }
-    // The folder moved and no event has named what yet (a write in this very turn, its event due at the next): listed
-    // now, so a reader sees the write in its own turn. A catch-up with that write, not the folder's periodic listing.
+    // The folder moved and no event has named what yet (a write in this very turn, its event due at the next, or a
+    // record rewritten whose event was dropped: the names check above sees adds and removals only): listed now, so a
+    // reader sees the write in its own turn. A catch-up with that write, not the folder's periodic listing.
     return list(dir.ino, dirStamp, changedMs, now, true);
   }
   // No view because the last catch-up found the folder too young to keep: this listing is that catch-up's second half.
@@ -364,7 +361,7 @@ function listLive(young: string[]): RawLiveRecord[] | null {
       stamp = stampOf(st);
       // Written within SETTLE_MS: a second write in the same clock tick (in place, before its event reaches this
       // process) could keep this stamp, so it is named: the next call reads it again, alone.
-      if (Date.now() - Number((st.mtimeNs > st.ctimeNs ? st.mtimeNs : st.ctimeNs) / 1_000_000n) < SETTLE_MS) young.push(name);
+      if (!settledAt(st)) young.push(name);
     } catch {
       parsed.delete(name);
       continue; // removed since the listing

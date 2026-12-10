@@ -281,10 +281,13 @@ login in the device's order.
   ready on this device): …", or, when the login comes from its project, "This chat starts on this
   Claude login (set for this project): …" ("(set for this project's organization)" when the
   organization's); its `aria-label` is "Claude login: {email}". While a pick waits it
-  shows that pick instead (§app.claude-logins/switch-queue). With a single login, or
+  shows that pick instead (§app.claude-logins/switch-queue); while a pull is on its way it reads
+  "Pulling {name} from {device}", and the chat keeps running on its current login. With a single login, or
   on another provider's model, nothing is shown.
 - **Wire.** `/ws/chat` sends `{type: "claude_login", login}` (`ChatClaudeLogin`: `id`, `name`,
   `email?`, `planLabel?`, `recorded`, `several`, `pending?` — the waiting pick's `id` and `name` —,
+  `pulling?` — a pull on its way, its `id`, `name` and `from` (the holding device), never sent
+  together with `pending`, so an older client shows nothing for it rather than a held chat —,
   `source?` — `"project"` or `"org"` when the login shown before the first record is the chat's
   project's, §app.claude-logins/project-login — or `null` when the registry can't name one) after
   every hello, whatever the chat's model: the login on a device with several logins, else `null`;
@@ -305,7 +308,8 @@ login in the device's order.
 ## §app.claude-logins/login-moved — A chat never changes login silently
 
 When a chat's child starts again and the login the chat is on can no longer be used here — it left
-this device (returned for idleness, by the user's **Return**, or for a pin to another device), was
+this device (returned for idleness, by the user's **Return**, for a pin to another device, or for
+a pick in a chat on another device, §app.claude-logins/switch-login), was
 removed, was turned off, or is limited or needs sign-in — the chat does not change login without saying so. With
 the mesh on, if that login is free at the keeper and ready, this device first borrows it back by
 name, once (§app.claude-logins/borrow-return); when that works the chat stays on it and nothing is
@@ -332,12 +336,23 @@ chat to another Claude login at any time.
   (else "Unknown account"), and each row is a `menuitemradio` named like the login
   (§app.claude-logins/registry, **Names**). This device's own login (`default`, "Claude Code's own
   login") comes last, in its own group "This device". The chat's login is checked. A row can be
-  picked when its login is enabled and ready (not limited, not needing sign-in, signed in) and
-  either held here (not leaving) or, with the mesh on, free at the keeper while the keeper is
-  online; a free one's row says "Borrow". Every other row is `aria-disabled` and says why, in this
-  order of precedence: "On {device}" (held by another device), "Stuck on {device}", "Pinned to
-  {device}", "Keeper offline", "Leaving this device", "Off", "Not signed in", "Sign in again",
-  "Limited until {time}".
+  picked when its login is enabled and ready (not limited, not needing sign-in, signed in), not
+  pinned to another device, and either held here (not leaving) or, with the mesh on, free at the
+  keeper while the keeper is online and hasn't said it can't hand it over (its row says
+  "Borrow"), or held by another device that is
+  online and shares logins with this one (§app.claude-logins/pool) and hasn't said it can't hand
+  it over: its row keeps reading "On {device}", with the hint "Asks {device} to hand it over
+  after its current reply." Every other row is `aria-disabled` and says why, in this order of
+  precedence: "{device} is offline" (its holder), "Not shared with {device}", "Stays on {device}"
+  (its holder said it can't hand it over, or the keeper, a Mac that couldn't read it from its
+  keychain, keeps it free; a newer pin of it in Settings → Accounts (pinning it again, or
+  unpinning and pinning) makes it a Borrow row again, since the keeper then tries again, and
+  while that keeper is offline the row reads "Keeper offline" in this place), "Pinned to
+  {device}", "Keeper
+  offline", "Leaving this device", "Off", "Not signed in", "Sign in again", "Limited until
+  {time}". A pick sent anyway (another tab, an older page) is refused with the row's words. At its
+  foot a **Manage Logins** link opens Settings → Accounts → Claude, where **Pin**
+  and **Return** are (§app.claude-logins/accounts-tab); the picker has neither.
 - **A pick.** The chat moves to that login now: its idle Claude Code process stops, and its next
   turn starts one on the picked login the way a model change restarts it (the history folded into
   one message, so that turn has no prompt cache). The session gets a `claude-login` entry with
@@ -348,8 +363,8 @@ chat to another Claude login at any time.
   label carries the pick. A chat that has no Claude
   process yet only records the pick, and its first turn starts there. The pick keeps the login on
   this device for the chat: it is never returned for idleness while the chat is on it
-  (§app.claude-logins/idle-pin); only the user's **Return** or a pin to another device takes it
-  away, and the chat then says why (§app.claude-logins/login-moved). Otherwise the usual rules
+  (§app.claude-logins/idle-pin); only the user's **Return**, a pin to another device or a pick of
+  it in a chat on another device takes it away, and the chat then says why (§app.claude-logins/login-moved). Otherwise the usual rules
   hold. It keeps that login across restarts while the login is usable, and
   a limit or a failed sign-in moves it on in the device's order (§app.claude-logins/failover); it
   does not come back by itself. Picking the chat's own login moves nothing and shows no note, but
@@ -361,6 +376,17 @@ chat to another Claude login at any time.
   here, up to 30 seconds. If it can't be borrowed, the chat stays where it was and the transcript's
   banner says why. The login the chat left loses that chat's pick and stays on this device until
   it is returned (§app.claude-logins/idle-pin).
+- **Pulling.** Picking a login another device holds asks that device to hand it over, as
+  **Return** does, for this device (§app.claude-logins/borrow-return): idle Claude processes there
+  let go at once, a reply in flight finishes first (15 minutes at most), and a chat there that was
+  on it moves to its next login and says why (§app.claude-logins/login-moved). The login is kept
+  for this device on the way, and the chat keeps working on its current login meanwhile
+  (§app.claude-logins/switch-queue); once the login is held here, the chat moves to it at its
+  first quiet moment, like any pick, with the same note, and the pick keeps it here from then
+  on. If it can't arrive — the holder went offline, said it can't hand it over (with its reason),
+  or 20 minutes passed — the chat stays on its login and the banner says why. Nothing waits for
+  an offline device: its rows can't be picked. With the mesh off there is no pool, and a login
+  on another device can't be picked.
 - **Workers.** A switch moves the chat only: its running workers keep their logins, and new ones
   start as any new chat in their folder does (the device's order, or their project's login,
   §app.claude-logins/project-login). A pick wins over the project's login for that chat.
@@ -384,6 +410,28 @@ next turn starts: anything still waiting in the chat's queue then waits until th
 (or failed), then goes as usual. A pick whose login can't be used by then is dropped and the banner
 says why. The waiting pick is kept by the server, so every tab on the chat shows it and can cancel
 it; a server restart drops it.
+
+A pick of a login another device holds (a pull, §app.claude-logins/switch-login) waits in the
+same place but holds nothing up: until the login is held here, the chat keeps working on its
+current login, messages sent meanwhile run there as usual, and nothing in the chat's queue waits
+for it. The panel's first row reads "Pulling {name} from {device}", followed by **Cancel Pull**,
+and the picked row says "Pulling from {device}" after a live dot; the composer's login label
+reads "Pulling {name} from {device}" after a live dot, its `title` "Pulling {name} from {device}:
+this chat runs on {current} until it arrives. Open to cancel." **Cancel Pull** drops the pick and
+withdraws the request if the holder hasn't started letting go (if it has, the login stays free at
+the keeper); picking another login replaces the pull, and picking the chat's current login
+cancels it. Once the login is held here the pull becomes a waiting pick: applied at once while the
+chat is idle, else shown as "Switching to {name} after this reply" and applied when the reply
+ends. If it can't arrive, the pick is dropped, the chat stays on its login and the banner says
+why, after "Claude login unchanged:" like every refused switch: "{device} went offline",
+"{device} couldn't hand it over: {reason}", "{device} didn't hand it over in 20 minutes", "This
+device no longer shares logins with {device}", "{device} doesn't share logins with this device",
+"{other device} has {name} now", "{name} was removed", or "The mesh is off, so {device} can't
+hand over {name}". The chat's 20 minutes count from the pick. Two chats on this device pulling
+the same login share one request: it is withdrawn only once neither waits for it, and the login,
+once here, goes to each as a waiting pick. When the chat's runtime closes (a restart, an
+archive) its pull is withdrawn; after a server crash the pick is gone, the device drops its pull
+marks when it starts, and the login lands free at the keeper for anyone.
 
 ## §app.claude-logins/switch-cost — What a switch resends
 
@@ -487,14 +535,26 @@ on request or, away from the keeper, after 30 minutes idle unless a chat there p
 keeper does, or that nobody can borrow while it is offline); then every login of the pool in the
 pool's order, as one block per account like the mesh-off list (§app.claude-logins/device-order):
 the head with the account's email, organization, plan, "{n} logins share one quota" and the
-account's latest published usage ("5h 42% · weekly 18%", its logins sharing one quota), and **Up**
+account's latest published usage ("5h 42% · weekly 18%", its logins sharing one quota): the
+newest reading published for any of its logins, less each window that has reset since it was
+read — its 5-hour or weekly figure goes once that window's published reset has passed, or, with
+no reset published, once the reading is older than the window (5 hours, 7 days). An older reading
+never stands in, and with nothing current left the head shows no usage; the head re-reads this
+every minute while the tab is open, so a figure goes when its window resets, without a reload; and **Up**
 / **Down** for the whole account; each login a compact row with its name and "added {date}" (renamed
 in place the same way; the label is the pool's, so every device shows it and the device holding the
 login writes it into its registry), a move under way ("Leaving this device (hit its limit):
-waiting for its Claude processes to finish", "Returning after the current turn", …), a holder chip
-(**This device**, the holding device's name, **Free**, or **Stuck on** a device) and its standing
-chip, and the controls: a pin select (**No pin** / **Pin to** each device), **Return** (a held login
-not already leaving), **Sign In Again** (stuck, or needing sign-in), Up / Down inside its account
+waiting for its Claude processes to finish", "Returning after the current turn" while a Return
+asked of its holder stands, "{device} couldn't return it: {reason}" when the holder published why
+it can't, until a newer Return is asked, which reads "Returning after the current turn" again
+("{device} couldn't hand it over: {reason}" for a login free at a keeper Mac, kept for a pin or a
+pull, until a newer pin of it, when the keeper tries again),
+"{device} didn't return it"
+once a request was dropped after 20 minutes, §app.claude-logins/borrow-return, …), a holder chip
+(**This device**, the holding device's name, **Free**, **Stuck on** a device, or "{device} · not
+shared" in warning tone) and its standing chip, and the controls: a pin select (**No pin** /
+**Pin to** each device), **Return** (a held login not already leaving, and offered again after a
+dropped request), **Sign In Again** (stuck, not shared, or needing sign-in), Up / Down inside its account
 (with more than one login), **Use**, **Clear** and **Remove** (which says it leaves the pool on
 every device). A login this device holds shows this device's own standing when it has one, the one
 its spawns obey and the Usage page shows (a sign-in mark here lasts until its credentials change or
@@ -503,6 +563,12 @@ it needs sign-in here; when this device records it ready, it still shows a limit
 another login of the same Claude account (they share one quota), so it never reads **Ready** while
 the Usage page says **Limited**. Every other login shows the pool's standing. A **Sign in again**
 chip's hover gives the reason the sign-in failed when one was recorded, as in the mesh-off list.
+A login held by a device that doesn't share logins with this one (§app.claude-logins/pool) reads
+"This device doesn't share logins with {device}, so it can't ask for this login." with **Open
+Mesh** (the Mesh page, where that device's Logins switch is), or, when that device refuses logins
+to this one, "{device} doesn't share logins with this device, so it can't ask for this login."
+with no **Open Mesh** (the switch is on that device). Either way it offers neither **Return** nor
+the pin select, and **Sign In Again** brings it here by a fresh sign-in (§app.claude-logins/stuck).
 Under it,
 **This device's own login** lists `default` with its standing and **Use**. **Add a login** says the
 new login starts on this device and joins the pool. The Mesh page names, on each host's line, the
@@ -515,7 +581,11 @@ REST, reachable like the other settings routes: `GET /api/claude/accounts`,
 `PATCH /api/claude/accounts/:id` `{enabled?, label?}`, `POST /api/claude/accounts/:id/clear` and
 `DELETE /api/claude/accounts/:id`; while the mesh is on, also `PUT /api/claude/pool/keeper`
 `{device}`, `PUT /api/claude/pool/order` `{order}`, `PATCH /api/claude/pool/:id` `{pin}` and
-`POST /api/claude/pool/:id/return` (409 while the mesh is off), and `GET /api/claude/accounts`
+`POST /api/claude/pool/:id/return` (409 while the mesh is off; a Return, or a pin naming this
+device, of a login whose holder doesn't share logins with it also answers 409: "This device
+doesn't share logins with {device}, so it can't ask for this login.", or, when that device
+refuses them, "{device} doesn't share logins with this device, so it can't ask for this login."),
+and `GET /api/claude/accounts`
 carries the pool (`pool`). A malformed registry answers 409 to every change.
 
 ## §app.claude-logins/pool — One pool of logins across the mesh
@@ -525,8 +595,11 @@ A login (one refresh chain) is on exactly one device at a time: never copied to 
 while it can run there. The pool is a document every device keeps and syncs over the peer
 listener: each login's identity (email, account, organization, plan; never a token), label,
 **Use**, pin, standing (limited until a time, or needs sign-in, as its last holder reported it),
-the holder's latest usage reading, and its **holder**: the device that has its credentials and
-whether that device uses it (**held**) or keeps it for lending (**free**). It also records the
+the holder's latest usage reading, its **holder**: the device that has its credentials and
+whether that device uses it (**held**) or keeps it for lending (**free**), a **Return** asked for it
+(by which device, when, and, for a pick in a chat, for which device:
+§app.claude-logins/borrow-return), and the holder's reason it can't hand the login over, which only
+the holder writes and which ends when the login moves. It also records the
 pool's order and which device is the **keeper**. Each field merges on its own, the newest edit
 winning, so edits made on two devices to different fields or logins both survive; the holder
 merges by a counter that only the device that has the credentials advances, so every device
@@ -541,8 +614,17 @@ follows the document for the logins it holds: their label, **Use** and order (th
 are written into its registry when they differ, so a rename, a switch or a move made on any device
 reaches the spawns and the chats of the device that runs the login.
 A device exchanges the pool directly only with peers whose grant includes logins
-(§mesh.peers/grants): one that doesn't neither borrows from nor lends to it, and reads it as away.
-Membership stays per device: the document still reaches every device through the others.
+(§mesh.peers/grants): one that doesn't neither borrows from nor lends to it. It reads such a peer
+as **not shared**, whether its own grant leaves logins out or the peer refuses them, never as an
+ordinary holder: it can't ask that peer for a login it holds, so **Return**, a pin to this device
+and a pick in a chat are refused for that login with the reason (§app.claude-logins/accounts-tab,
+§app.claude-logins/switch-login). Membership stays per device: the document still reaches every
+device through the others. A device on an older build ignores the fields it doesn't know (a
+holder's reason, a Return's requester): it neither shows nor relays them, and everything else
+works as before.
+No rule counts logins: a device may give up any login it holds, its last included, and how much
+of an account's quota is used never holds a login back (only a recorded limit or failed sign-in
+does, §app.claude-logins/borrow-return).
 
 ## §app.claude-logins/keeper — The keeper
 
@@ -565,7 +647,29 @@ credentials aside, unused, and only after the keeper confirms, having dropped an
 copy, does the borrower start using them. A device **returns** its login with its current
 (possibly refreshed) credentials on a usage limit or a failed sign-in, when the user asks (after
 the current turn), when it is pinned to another device, or, when the device is not the keeper,
-when it has been idle for 30 minutes and no chat there picked it (§app.claude-logins/idle-pin).
+when it has been idle for 30 minutes and no chat there picked it (§app.claude-logins/idle-pin);
+a login only in a Mac's keychain leaves only when asked (§app.claude-logins/macos-keychain).
+**Return** is asked of the login's holder, from any device that shares logins with it, and the
+holder carries it out after its current turn (§app.claude-logins/drain). A pick in a chat of a
+login another device holds asks the same, naming the device that picked it (a **pull**): the
+keeper that receives the login keeps it for that device while the pull is under 20 minutes old —
+lent to no other, a borrow that names it included, unless the login is pinned to the device
+asking — and the device that asked takes it at its next round, or at once when it is the keeper;
+when the keeper is neither holder nor requester, all three must share logins. A plain **Return**
+replaces a pull. A pull the chat cancels is withdrawn while the holder hasn't started letting go;
+once it has, the login ends up free at the keeper for anyone, as it does when the requester's
+server restarts (it drops its own pull marks). When the holder can't hand a login over, or a
+keeper can't send one it keeps for a pull or a pin (a Mac whose keychain is locked), it says why
+in the pool, for that request only (§app.claude-logins/macos-keychain), every device shows it,
+and a chat's pull fails at once with that reason (§app.claude-logins/switch-queue). A holder never carries out a Return or a pull asked more than 20 minutes ago (a return
+takes 15 at most), whatever the login, so one asked of an offline holder doesn't fire when it
+comes back hours later; every device then reads it as "{device} didn't return it", **Return** is
+offered again, and a chat waiting for that login stays on its own
+(§app.claude-logins/switch-queue). Whichever device first notices a request has expired rewrites
+it in the pool the same way on every device, so a holder on an older build, which knows no
+20-minute rule, never carries it out either. A holder on an older build says nothing either way:
+only the 20 minutes tell. A holder returning a login a chat pulled passes the pull along with it,
+so the keeper keeps the login for the device that asked even before it has heard of the pull.
 When a borrow finds no free login to offer, the keeper lends one it holds itself, the first in the
 pool's order that has been idle for 30 minutes, has no `claude` process on it that is working, no
 chat there picked and that the rules above would offer if it were free (a named borrow included),
@@ -594,8 +698,8 @@ stopped (its next turn starts on the device's next login, for a chat in a projec
 its own in the order §app.claude-logins/project-login gives, as after a model change, and shows
 the move as a note, §app.claude-logins/login-moved); a Claude Code worker's
 child is a chat's child and is treated the same. A login leaves once none of them runs on it. If some still do after a
-bound (2 minutes after a limit, a failed sign-in or idleness; 15 minutes when the user asked or a
-pin moved it), their `claude` processes are stopped and each continues on the next login.
+bound (2 minutes after a limit, a failed sign-in or idleness; 15 minutes when the user asked, a
+pin moved it or a chat on another device picked it), their `claude` processes are stopped and each continues on the next login.
 What a process that has exited left behind holds nothing: its record counts only while its owner
 still renews it (at least once a minute) or, on Linux, through a `claude` process that still runs
 on that login's directory — a process id since reused by anything else is neither counted nor
@@ -612,15 +716,17 @@ other move) or the chat is archived or deleted. The device keeps one mark per pi
 login's directory (`.sova-picks/<session id>.json`), so the pick outlives the chat's `claude`
 process and a restart, and the marks go with the login when it leaves the device. Idleness counts
 from the last time any `claude` process used the login on its device, one that has since exited
-included, not from when the login arrived. The user's **Return** and a pin to another device still
-move a picked login; the chat then says why (§app.claude-logins/login-moved). **Pin** ("always give this login to device X") is the only per-device setting: the keeper
+included, not from when the login arrived. The user's **Return**, a pin to another device and a
+pick of it in a chat on another device (§app.claude-logins/switch-login) still move a picked login; the chat then says why (§app.claude-logins/login-moved). **Pin** ("always give this login to device X") is the only per-device setting: the keeper
 lends a pinned login only to its device, that device takes it as soon as it is free and ready, a
 device holding a login pinned elsewhere returns it after the current turn, and a pinned login is
 never returned for idleness (a limit still returns it; its device takes it back after the reset).
 
 ## §app.claude-logins/stuck — A holder that went away
 
-A login held by a device that is offline is shown **Stuck on** that device. Nobody reclaims it: it
+A login held by a device that is offline is shown **Stuck on** that device; one held by a device
+that doesn't share logins with this one reads as not shared instead (§app.claude-logins/pool), and
+is signed in again here the same way. Nobody reclaims it: it
 becomes free again when that device comes back (and returns it), or when the user signs that login
 in again on another device, which then holds it; the offline device, once back, deletes its old copy
 (after stopping every process on it) instead of returning it. On macOS that sign-in runs in the
@@ -665,7 +771,11 @@ login on this device, `default` and added ones alike:
   whether a login needing sign-in has been signed in again since (its credentials changed) — comes
   from the item's modification time, read from its attributes only (`security
   find-generic-password -s <service> -a <user>`, without `-w`): the secret is never read for it,
-  and it works while the keychain is locked. That answer is kept at most 2 seconds. Removing a
+  and it works while the keychain is locked. That answer is kept at most 2 seconds. A query that
+  fails for any reason but "no such item" (a timeout, a busy system) never counts as signed out:
+  the login still counts as keychain-only, nothing moves it by itself, a **Return** or pin of it
+  gets "it couldn't read the login from its keychain", and its item and directory are never
+  removed as empty. Removing a
   login signs it out through Claude Code (`claude auth logout`) when either the file or the item exists.
 - **Its usage and sign-in data** (§app.insights/usage-refresh): the usage fetch reads the item
   (`security find-generic-password … -w`) again for every fetch, so a token Claude Code renewed
@@ -676,7 +786,8 @@ A token read never prompts and gives up after 5 seconds; a failure of any kind (
 keychain, as in an ssh session, a timeout, unparsable JSON) is quiet and leaves what a missing file
 leaves: `nologin`, no `auth`, no token to hand over. The item's text lives only in memory for the
 one read: it is never written to disk, logged or sent to the browser; only the access token is
-used, and the sign-in data keeps only numbers. Sova never writes the item. A file present, even
+used, and the sign-in data keeps only numbers. Sova never writes the item; it deletes it only once
+the login has left this Mac (below). A file present, even
 unreadable, decides alone, as before. No other platform ever runs `security`: elsewhere everything
 is as before, byte for byte.
 
@@ -686,16 +797,45 @@ true` (absent otherwise), and the Usage page (under its lead line) and Accounts 
 **This device's own login**) each show one muted hint: "On macOS, add your Claude login under
 Settings → Accounts → Claude." On every other platform neither field nor hint ever appears.
 
-**The pool can't move a keychain login.** The pool (§app.claude-logins/pool) moves a login between
-devices as its credentials file and never reads or writes the keychain for it. So a login this Mac
-holds whose credentials are only in its keychain (no file, an item) **stays on this Mac**: it is
-never returned, lent or kept free — not after a limit or a failed sign-in, not after 30 minutes
-idle, not when **Return** is asked or it is pinned to another device, not for a new keeper — and
-a move already under way for it is called off, leaving it held and used here (its limit or sign-in
-standing still keeps it unused until that clears, and Accounts → Claude shows that standing, with
-**Sign In Again** and **Clear**, §app.claude-logins/accounts-tab). It is never deleted for having no file. While
-the mesh is on, Accounts → Claude shows it on this Mac with "Stays on this Mac: its sign-in is in
-the macOS keychain, which the pool can't move." in place of **Return** and the pin select. Other
-devices are not told: the pool still shows it held by this Mac, and a **Return** asked there is
-never carried out. Removing it from the pool, or another device signing it in again, still drops
-it here as before.
+**A keychain login moves only when asked.** The pool (§app.claude-logins/pool) moves a login
+between devices as its credentials file. A login this Mac holds whose credentials are only in its
+keychain (no file, an item) leaves this Mac only when the user asks for it, from any device:
+**Return**, a pin to another device, or a pick of it in a chat on another device
+(§app.claude-logins/switch-login). Then, once every process on it has stopped
+(§app.claude-logins/drain), Sova reads the item (`security find-generic-password … -w`, the same
+read as for usage) and sends its JSON, unchanged, as the login's credentials file, the way every
+return sends it (§app.claude-logins/borrow-return); only after the keeper confirms it has stored
+the login does this Mac delete the item (`security delete-generic-password -s <service> -a
+<user>`) with the rest of its copy, so one refresh chain never has two live copies. From that
+confirmation the login is out of this Mac's registry and never used here again; if the delete
+fails, the journal keeps the step and it is retried until the item is gone (a missing item counts
+as gone), its files going only after it, and the log says so in fixed words, never the secret.
+It deletes the item only when it can confirm the item is unchanged since it was sent (its last
+write time, kept in the move's journal step, so a restart between the send and the delete keeps
+the check); when it can't — the item was rewritten (Claude Code renewed it on this Mac), or the
+journal holds no dated reading (a step from before this check, or attributes with no date) —
+this Mac keeps the item instead: the move stands, and the copy that moved may need signing in
+again. The kept item stays behind unused; should that login later come back to this Mac as a
+file, Claude Code may take the stale item first, and it may need signing in again here.
+The item's text is read for that one send and kept nowhere else. If the item can't be read, the
+login stays held and used on this Mac, its item untouched, and this Mac publishes why for that
+request (§app.claude-logins/borrow-return), which every device words as "its keychain is locked"
+(as in an ssh session), "its keychain didn't answer in time" (no answer within 5 seconds: it asked
+for permission, or hung) or "it couldn't read the login from its keychain" (missing, or not a JSON
+object); a reason a device doesn't know reads "it couldn't send the login". It doesn't try that request again; a new **Return** or pin does.
+A keeper that doesn't confirm leaves the login held here too. When this Mac is the keeper, such a
+login pinned to another device or pulled by one waits free here and is lent only to that device,
+read from the keychain at the offer; if it can't be read then, this Mac publishes why, like a
+holder does, so the pin or the picking chat's pull fails at once with that reason, and it doesn't
+read the item again until it is pinned again (Settings → Accounts), never for a Return. From that
+newer pin every device stops showing the reason, and the picker offers the login again
+(§app.claude-logins/switch-login). A plain **Return** has nowhere to
+go, and the login is used here again. Nothing else moves it: it is never returned, lent or
+kept free on its own — not after a limit or a failed sign-in, not after 30 minutes idle, not for
+a new keeper, not to answer a borrow — and such a move already under way for it is called off,
+leaving it held and used here (its limit or sign-in standing still keeps it unused until that
+clears, and Accounts → Claude shows that standing, with **Sign In Again** and **Clear**,
+§app.claude-logins/accounts-tab). It is never deleted for having no file. While the mesh is on,
+Accounts → Claude on this Mac offers **Return** and the pin select for it like for any held
+login. Removing it from the pool, or another device signing it in again, still drops it here as
+before, and now deletes its item too.

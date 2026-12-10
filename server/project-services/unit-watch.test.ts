@@ -23,10 +23,19 @@ const scratch = () => {
 const PREFIX = "sova-svc-abc-";
 
 const SLICE = "sova-services.slice";
+/** A folder of another prefix's unit, made or removed in `slice`: never told, but it parts two changes of one name. */
+const apart = (slice: string) => {
+  const other = join(slice, "sova-hook-abc-apart.service");
+  try {
+    rmdirSync(other);
+  } catch {
+    mkdirSync(other);
+  }
+};
 
-/** A watch whose told units queue up; `next()` waits (5 s at most) for the next batch, then a moment more: Bun tells
-    two changes of one name a few ms apart as one (the watch's users look after a delay, UNIT_LOOK_DELAY_MS), so a
-    step that must be told on its own comes after it. */
+/** A watch whose told units queue up; `next()` waits (5 s at most) for the next batch. Bun tells two changes of one
+    name in a row as one (the watch's users look after a delay, UNIT_LOOK_DELAY_MS), so a step that must be told on its
+    own changes another name first (`apart`): a change of another name between them keeps both. */
 function told(manager: string | null, extra: Partial<Parameters<typeof sliceUnitWatch>[0]> = {}) {
   const batches: string[][] = [];
   const armed: [boolean, string][] = [];
@@ -48,7 +57,6 @@ function told(manager: string | null, extra: Partial<Parameters<typeof sliceUnit
       });
       wake = null;
     }
-    await new Promise((r) => setTimeout(r, 20));
     return batches.shift()!;
   };
   return { w, next, batches, armed };
@@ -89,8 +97,10 @@ test("a slice with no folder yet is waited for above it, and its units are told 
     assert.deepEqual(await next(), []);
     mkdirSync(join(slice, `${PREFIX}i1-web.service`));
     assert.deepEqual(await next(), [`${PREFIX}i1-web`]);
+    apart(slice);
     rmdirSync(join(slice, `${PREFIX}i1-web.service`));
     assert.deepEqual(await next(), [`${PREFIX}i1-web`]);
+    apart(slice);
     // systemd prunes the empty slice: told as "look at every one", then watched again once it is back.
     rmdirSync(slice);
     assert.deepEqual(await next(), []);

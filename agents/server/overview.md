@@ -43,7 +43,11 @@ watcher, the price seed and the share listener. The pi harness boundary has its 
   the launchd example in docs/running-as-a-service.md), and every restart rule holds. Its restart is
   `launchctl kickstart -k gui/$(id -u)/sova-runtime`; the `apply` verb of the adopted slot 0 runs it 3 s later
   from a process detached from the server (the Running Copies tab offers no Apply). `sova-project apply` of Sova's own slot 0 is refused. Pid and state: `launchctl print gui/$(id -u)/sova-runtime`; start time:
-  `ps -o lstart= -p <pid>`; log: `~/Library/Logs/sova-runtime.log`.
+  `ps -o lstart= -p <pid>`; log: `~/Library/Logs/sova-runtime.log`. Each server log line starts with its UTC
+  time (`server/log-time.ts`) wherever its stream isn't systemd's journal, which stamps lines itself (the fd is
+  compared with `JOURNAL_STREAM`, which a child of a unit inherits).
+- A server log line that can repeat many times a second (a mesh listener failing in a loop) goes through
+  `server/repeat-log.ts`: written once, then once a minute with how many times it came.
 - The claude-code bridge's `globalThis` singleton is a `Symbol.for` registry entry in each chat's
   process: a chat gets a bridge from new code only when it reloads onto that code.
 
@@ -137,8 +141,8 @@ The server runs on Bun (`bun server/index.ts`, Bun 1.4.4, pinned in `mise.toml`)
 ### The stall recorder
 
 `server/stall-recorder*.ts` keeps the record of a long stall or a memory spike, for afterwards. It
-starts first (`server/stall-recorder-boot.ts` is `server/index.ts`'s first import, so it may import
-nothing heavy) and writes `<state root>/stalls/stalls.jsonl`, 1 MiB then rotated to `stalls.1.jsonl`;
+starts first (`server/stall-recorder-boot.ts` is `server/index.ts`'s first import after the log's clock,
+`server/log-time-boot.ts`, so it may import nothing heavy) and writes `<state root>/stalls/stalls.jsonl`, 1 MiB then rotated to `stalls.1.jsonl`;
 `/api/monitor`'s `stalls` is its last few records in a line each.
 
 - **Nothing on a stalled main thread runs**, so what must be seen during a stall is a thread's job
@@ -154,6 +158,10 @@ nothing heavy) and writes `<state root>/stalls/stalls.jsonl`, 1 MiB then rotated
 - **A name on the board is a route pattern or fixed text**, never a value from a request, session
   or file. `opTrack("name", fn)` names an operation; `opNote(name, bytes)` a large read or frame;
   `stallGauge(name, read)` a count read on the monitor's tick. Each is cheap and can't throw.
+- **The memory ladder weighs RSS, and on macOS under Bun the physical footprint** (`server/phys-footprint.ts`:
+  libSystem's `proc_pid_rusage` through `bun:ffi`, read by the watchdog), which counts what macOS compressed or
+  swapped out of the process; RSS leaves that out, so a Mac short of memory read 2 GB of RSS for an 11 GB server.
+  Where the footprint can't be read (Node, or a first read that fails) the ladder keeps RSS.
 - `SOVA_STALL_RECORDER=off` turns it off, `SOVA_STALL_STACKS=off` keeps it without the sampler.
 - The watcher follows imports, and `stall-recorder-worker.ts` is loaded by URL: the dev watcher
   doesn't restart on an edit to it alone.

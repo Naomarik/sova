@@ -1,9 +1,10 @@
-import { mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { ASK_KINDS, type AskKind, type DecisionProviderId, TURN_OUTCOMES, type TurnOutcome } from "../shared/protocol";
 import type { Answer } from "./decide";
 import { stateRoot } from "./state-root";
 import { splitOut, withHome } from "./chat-homes/records";
+import { statStamp } from "./stamp-memo";
 
 /**
  * The per-turn outcomes (§app.decisions/attention-signals): every turn card's answers, kept by
@@ -64,21 +65,20 @@ function load(file: string): OutcomesFile {
 
 /** The server-wide file as last parsed, by its (mtime, size): read again only when another write moved it. */
 let held: { file: string; stamp: string; sessions: OutcomesFile["sessions"] } | null = null;
-const stampOf = (file: string): string | null => {
-  try {
-    const st = statSync(file);
-    return `${st.mtimeMs}:${st.size}`;
-  } catch {
-    return null;
-  }
+
+/** A copy of `sessions` a caller may change: its own map and its own lists (the records are never changed in place). */
+const copyOf = (sessions: OutcomesFile["sessions"]): OutcomesFile["sessions"] => {
+  const out: OutcomesFile["sessions"] = Object.create(null);
+  for (const [id, list] of Object.entries(sessions)) out[id] = [...list];
+  return out;
 };
 
-/** The file's records: parsed once and held while its stamp stands. Each caller gets its own map (it may change it). */
+/** The file's records: parsed once and held while its stamp stands. Each caller gets its own copy (it may change it). */
 function loadFile(file: string): OutcomesFile {
-  const stamp = stampOf(file);
-  if (stamp !== null && held?.file === file && held.stamp === stamp) return { version: 1, sessions: Object.assign(Object.create(null), held.sessions) };
+  const stamp = statStamp(file);
+  if (stamp !== "-" && held?.file === file && held.stamp === stamp) return { version: 1, sessions: copyOf(held.sessions) };
   const out = parseFile(file);
-  if (stamp !== null) held = { file, stamp, sessions: Object.assign(Object.create(null), out.sessions) };
+  if (stamp !== "-") held = { file, stamp, sessions: copyOf(out.sessions) };
   return out;
 }
 
@@ -122,8 +122,8 @@ function writeFile(file: string, data: OutcomesFile): void {
     writeFileSync(tmp, JSON.stringify(data));
     renameSync(tmp, file);
     // What this write left is what is held: no parse of it again.
-    const stamp = stampOf(file);
-    held = stamp === null ? null : { file, stamp, sessions: Object.assign(Object.create(null), data.sessions) };
+    const stamp = statStamp(file);
+    held = stamp === "-" ? null : { file, stamp, sessions: copyOf(data.sessions) };
   } catch (err) {
     console.warn("[turn-outcomes] write failed:", err instanceof Error ? err.message : String(err));
   }

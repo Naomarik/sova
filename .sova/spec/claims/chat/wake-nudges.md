@@ -27,8 +27,14 @@ running. Nobody has to do anything.
   machine restarts.
 - **Sova brings the chat back.** The server checks that list about every 10 s and starts a shut-down
   chat about 15 s before its nudge is due. It learns of a chat's nudges when that chat's run starts
-  or settles, when its process starts or dies, and when Sova itself writes one (a job's end card),
-  and checks only the chats it learned of; a look over every chat runs at its start and every hour
+  or settles, when its process starts or dies, and the moment a nudge is recorded or removed: every
+  one a chat's process writes (its own nudges, its team's monitor nudges it holds,
+  §teams.defaults/wake-nudge, the end cards it owes) tells it at once, and so does each Sova writes
+  itself (a job's end card). It checks only the chats it learned of. One whose nudge folder it finds
+  empty is no longer checked while no process of that chat's home runs (a chat a previous Sova
+  started counts as running before it reconnects), until it is told of that chat again or a process
+  of its home runs again; while one runs, its folder is checked as before, so a chat on older code,
+  which doesn't tell, loses nothing. A look over every chat runs at its start and every hour
   for a nudge none of these told of, so such a nudge can fire up to an hour late, marked late
   (§chat.wake-nudges/late). Only one start of a chat runs at a time, however many of
   its nudges are due.

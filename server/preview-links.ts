@@ -129,6 +129,7 @@ function readOrEmpty(): StoreFile {
   try {
     const store = read();
     cached = { path, stamp, store };
+    storeSeen(store.links);
     return store;
   } catch (err) {
     const why = err instanceof Error ? err.message : String(err);
@@ -148,6 +149,24 @@ function write(store: StoreFile): void {
   writeFileSync(tmp, `${JSON.stringify(store, null, 2)}\n`, { mode: 0o600 });
   chmodSync(tmp, 0o600);
   renameSync(tmp, file);
+  storeSeen(store.links);
+}
+
+const storeListeners = new Set<(links: readonly PreviewRecord[]) => void>();
+/** Called with the records each time the store is written or read afresh (its stat moved): a hand edit is seen at
+    the next read, Sova's own writes at once. */
+export function onPreviewStore(cb: (links: readonly PreviewRecord[]) => void): () => void {
+  storeListeners.add(cb);
+  return () => storeListeners.delete(cb);
+}
+function storeSeen(links: readonly PreviewRecord[]): void {
+  for (const cb of storeListeners) {
+    try {
+      cb(links);
+    } catch (err) {
+      console.warn(`[preview] store listener failed (${(err as Error)?.name ?? "error"})`);
+    }
+  }
 }
 
 const DAY_MS = 86_400_000;

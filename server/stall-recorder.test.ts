@@ -151,12 +151,15 @@ function rig(over: Partial<WatchConfig> = {}, earlier: Record<string, unknown>[]
   const io = {
     t: 1000,
     rss: 100,
+    /** The footprint reading (macOS); null: none read, so the ladder weighs RSS. */
+    footprint: null as number | null,
     children: 0,
     sample: { state: "R", cpuMs: 0, runQueueMs: 0 } as MainSample,
     threads: { "(main)": 0, HeapHelper: 0 } as Record<string, number>,
     mono() { return this.t; },
     wall() { return 1_000_000 + this.t; },
     rssBytes() { return this.rss; },
+    footprintBytes() { return this.footprint; },
     mainSample() { return { ...this.sample }; },
     detail(): ProcDetail { return { childrenCpuMs: this.children, memory: { rssBytes: this.rss }, threads: { ...this.threads } }; },
     write: (rec: Record<string, unknown>) => void written.push(rec),
@@ -320,6 +323,80 @@ describe("the watchdog", () => {
     r.io.rss = 1000;
     r.step(true);
     assert.equal(r.of("memory").length, 2);
+  });
+
+  test("where a footprint reads (macOS), the ladder weighs it: memory compressed out of RSS still crosses a rung", () => {
+    const r = rig();
+    r.io.rss = 400;
+    r.io.footprint = 999;
+    r.step(true);
+    assert.equal(r.of("memory").length, 0);
+    r.io.footprint = 2100;
+    r.step(true, 5000);
+    assert.deepEqual(r.of("memory").map((m) => [m.rungBytes, m.rssBytes, m.footprintBytes]), [[2000, 400, 2100]], "the highest rung the footprint crossed, both readings named");
+    assert.deepEqual(r.sent.filter((m: any) => m.k === "memory").map((m: any) => m.rungBytes), [2000]);
+    assert.deepEqual(r.of("mem").map((m) => [m.rssBytes, m.footprintBytes]), [[400, 2100]], "the ramp goes by the footprint too");
+    // RSS alone over the next rung moves nothing while the footprint reads under it.
+    r.io.rss = 5000;
+    r.io.footprint = 2100;
+    r.step(true, 5000);
+    assert.equal(r.of("memory").length, 1);
+    // The ladder starts over once the footprint, not RSS, is low and quiet.
+    r.io.footprint = 700;
+    r.step(true, 11 * 60_000);
+    r.io.footprint = 1000;
+    r.step(true);
+    assert.deepEqual(r.of("memory").map((m) => m.rungBytes), [2000, 1000]);
+  });
+
+  test("a footprint read that fails on a tick keeps the last reading: RSS never stands in for it and re-arms the ladder", () => {
+    const r = rig();
+    r.io.rss = 200;
+    r.io.footprint = 1100;
+    r.step(true);
+    assert.deepEqual(r.of("memory").map((m) => m.rungBytes), [1000]);
+    r.io.footprint = 100;
+    r.step(true, 11 * 60_000); // quiet and low long enough to re-arm
+    r.io.footprint = 1100;
+    r.step(true);
+    assert.equal(r.of("memory").length, 2, "a real fall re-arms it");
+    r.io.footprint = 1100;
+    r.step(true, 11 * 60_000);
+    r.io.footprint = null; // one failed read, RSS far under the rung
+    r.step(true);
+    r.io.footprint = 1100;
+    r.step(true);
+    assert.equal(r.of("memory").length, 2, "a failed read neither re-arms nor crosses again");
+  });
+
+  test("where a reader exists but has never read, the ladder weighs RSS, and a line names RSS alone", () => {
+    const r = rig();
+    r.io.rss = 1200;
+    r.step(true);
+    const [m] = r.of("memory");
+    assert.equal(m?.rungBytes, 1000);
+    assert.equal("footprintBytes" in m!, false);
+  });
+
+  test("the boot line names the figure the ladder weighs: the footprint where a reader exists, else RSS", () => {
+    assert.equal(rig().of("boot")[0]!.memoryFigure, "footprint");
+    const board = ActivityBoard.create();
+    const written: Record<string, any>[] = [];
+    const io = { mono: () => 0, wall: () => 0, rssBytes: () => 1, mainSample: () => null, detail: () => null, write: (r: Record<string, unknown>) => void written.push(r), toMain: () => {} };
+    new StallWatch(board, { beatMs: 1000, stallMs: 2000, tickMs: 1000, memoryFirstBytes: 1000, pid: 1, startedAt: 0 }, io);
+    assert.equal(written[0]!.memoryFigure, "rss");
+  });
+
+  test("the hour line has the footprint's peak beside RSS's where one reads, and none where none does", () => {
+    const r = rig();
+    r.io.footprint = 900;
+    r.step(true);
+    r.io.footprint = 300;
+    for (let i = 0; i < 3600; i++) r.step(true);
+    assert.equal(r.of("hour")[0]!.footprintMaxBytes, 900);
+    const plain = rig();
+    for (let i = 0; i < 3600; i++) plain.step(true);
+    assert.equal("footprintMaxBytes" in plain.of("hour")[0]!, false);
   });
 
   test("over the first rung the ramp is written as it moves, and a flat line writes nothing", () => {

@@ -12,11 +12,10 @@ import { join, resolve } from "node:path";
 import { after, describe, test } from "node:test";
 import { writeOnlyScope } from "../pi-config/extensions/sandbox/policy.ts";
 import { readSessionJobs, runningJobs } from "../pi-config/extensions/subagents/job-store.ts";
-import { cgroupProcs, JOBS_SLICE } from "./background-jobs-capture";
+import { cgroupProcs, JOBS_SLICE, realProc } from "./background-jobs-capture";
 import { realRequestDeps, requestJob } from "./background-jobs-request";
 import { jobAlive, JobKeeper, realWatch, stopUnitReal } from "./background-jobs";
 import { readWakeRecords } from "../pi-config/extensions/subagents/wake-store.ts";
-import { realProc } from "./background-jobs-capture";
 import { scratchRoot } from "./test-scratch";
 
 const can = (file: string, args: string[]) => {

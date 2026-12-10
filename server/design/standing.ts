@@ -108,7 +108,7 @@ export async function probeLocalOllama(origin: string = localOllamaOrigin(), tim
 function refused(err: unknown): boolean {
   for (let e: unknown = err, i = 0; e && i < 4; e = (e as { cause?: unknown }).cause, i++) {
     const code = (e as { code?: unknown }).code;
-    if (code === "ECONNREFUSED" || code === "ConnectionRefused") return true;
+    if (code === "ECONNREFUSED") return true;
   }
   return false;
 }

@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, test } from "node:test";
 import { LOCAL_ONLY_IGNORE } from "./project-worktrees";
-import { gitRootStats, keepGitRootAnswersForTest, readWorktreeRefs, refReadingStats } from "./project-worktrees";
+import { gitRootStats, readWorktreeRefs, refReadingStats } from "./project-worktrees";
 import type { Git } from "../pi-config/extensions/worktrees/git.ts";
 import { runGit } from "../pi-config/extensions/worktrees/git.ts";
 import { commitSpec, cutWorktree, DETACHED, gitRootOf, mergeBack, NO_COMMITS, NOT_GIT, readWorktree, removeWorktree, specSnapshot, worktreeSlug, type GitRoot } from "./project-worktrees";
@@ -132,14 +132,9 @@ describe("a coding session's worktree", () => {
       }
       return r;
     };
-    keepGitRootAnswersForTest(racing);
-    try {
-      await gitRootOf(root, racing);
-      assert.ok(landed);
-      assert.equal((await rootOf(root)).head, git(root, "rev-parse", "HEAD"), "the next read names the landed commit");
-    } finally {
-      keepGitRootAnswersForTest(null);
-    }
+    await gitRootOf(root, racing, { keep: true });
+    assert.ok(landed);
+    assert.equal((await rootOf(root)).head, git(root, "rev-parse", "HEAD"), "the next read names the landed commit");
   });
 
   test("a root reached through a link keeps its answer like its real path", async () => {

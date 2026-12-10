@@ -80,7 +80,9 @@
       "server/mesh/lan-mesh.test.ts",
       "server/mesh/lan-mesh.integration.test.ts",
       "server/overseer-link-tools.test.ts",
-      "server/sync/docs-grants.test.ts"
+      "server/sync/docs-grants.test.ts",
+      "src/lib/claude-pool.ts",
+      "src/lib/claude-pool.test.ts"
     ],
     "agreed": {
       "by": "user",

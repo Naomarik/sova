@@ -66,29 +66,32 @@ function readRegularFile(path: string, now: () => number): FolderReading {
   if (!stat.isFile()) return "unsafe"; // lstat: a link is never a regular file
   return { stamp: `${stat.dev}:${stat.ino}:${stat.size}:${stat.mtimeMs}:${stat.ctimeMs}`, still: now() - Math.max(stat.mtimeMs, stat.ctimeMs) > 2000 };
 }
-const folderMemo = new StampMemo<unknown>(64);
-function byFolder<T>(path: string, reading: { stamp: string; still: boolean }, read: () => T): T {
-  const kept = reading.still ? folderMemo.get(path, reading.stamp) : undefined;
-  if (kept) return kept.value as T;
+/** What each kind of reading kept: the chats a folder or the shares file names, and the owner records. */
+type OwnerRecords = ReturnType<typeof knownTourOwnerSessions>;
+const sessionsMemo = new StampMemo<string[]>(64);
+const ownersMemo = new StampMemo<OwnerRecords>(64);
+function byFolder<T>(memo: StampMemo<T>, path: string, reading: { stamp: string; still: boolean }, read: () => T): T {
+  const kept = reading.still ? memo.get(path, reading.stamp) : undefined;
+  if (kept) return kept.value;
   const value = read();
-  folderMemo.set(path, reading.stamp, value, reading.still);
+  memo.set(path, reading.stamp, value, reading.still);
   return value;
 }
 interface KnownOwners { owners: ReadonlyMap<string, KnownTourOwner>; complete: boolean }
 async function candidates(root: string, now: () => number): Promise<{ sessions: string[]; failed: boolean; known: KnownOwners }> {
   const sessions = new Set<string>(); let failed = false, rootChecked: boolean | undefined;
   const rootSafe = () => rootChecked ??= (() => { try { return !lstatSync(root).isSymbolicLink(); } catch { return false; } })();
-  const folder = <T>(name: string, read: (path: string) => T): T | undefined => {
+  const folder = <T>(memo: StampMemo<T>, name: string, read: (path: string) => T): T | undefined => {
     const path = join(root, name), reading = readFolder(path, now);
     if (reading === "missing") return undefined;
     if (reading === "unsafe" || !rootSafe()) throw new Error("Unsafe tour state folder.");
-    return byFolder(path, reading, () => read(path));
+    return byFolder(memo, path, reading, () => read(path));
   };
   for (const name of ["tours", "tour-private"]) {
-    try { for (const id of folder(name, path => readdirSync(path, { withFileTypes: true }).filter(entry => entry.isDirectory() && isTourSession(entry.name)).map(entry => entry.name)) ?? []) sessions.add(id); }
+    try { for (const id of folder(sessionsMemo, name, path => readdirSync(path, { withFileTypes: true }).filter(entry => entry.isDirectory() && isTourSession(entry.name)).map(entry => entry.name)) ?? []) sessions.add(id); }
     catch { failed = true; }
   }
-  try { for (const id of folder("tour-jobs", path => new TourJobStore(path, { prepare: false }).list().map(job => job.sessionId)) ?? []) sessions.add(id); }
+  try { for (const id of folder(sessionsMemo, "tour-jobs", path => new TourJobStore(path, { prepare: false }).list().map(job => job.sessionId)) ?? []) sessions.add(id); }
   catch { failed = true; }
   try {
     const sharesPath = join(root, TOUR_SHARES_FILE), reading = readRegularFile(sharesPath, now);
@@ -96,11 +99,11 @@ async function candidates(root: string, now: () => number): Promise<{ sessions: 
       ? []
       : reading === "unsafe" || !rootSafe()
         ? new TourShares(root).sessions()
-        : byFolder(sharesPath, reading, () => new TourShares(root).sessions());
+        : byFolder(sessionsMemo, sharesPath, reading, () => new TourShares(root).sessions());
     for (const session of shareSessions) sessions.add(session);
   } catch { failed = true; }
-  let known: ReturnType<typeof knownTourOwnerSessions>;
-  try { known = folder("tour-owners", () => knownTourOwnerSessions(root)) ?? { sessions: [], unknown: false, owners: new Map() }; }
+  let known: OwnerRecords;
+  try { known = folder(ownersMemo, "tour-owners", () => knownTourOwnerSessions(root)) ?? { sessions: [], unknown: false, owners: new Map() }; }
   catch { known = { sessions: [], unknown: true, owners: new Map() }; }
   for (const id of known.sessions) sessions.add(id); failed ||= known.unknown;
   return { sessions: [...sessions], failed, known: { owners: known.owners, complete: !known.unknown } };

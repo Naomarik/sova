@@ -313,19 +313,28 @@ those modules load is recorded too, and can have no stacks: the sampler starts a
 - **What only a watched stall has.** The operations, RSS trail, CPU per thread and, on Linux, how
   the main thread spent the time (`class`: `spinning`, `starved` or `blocked`) come from the
   watchdog. A stall that ends before it looks gets a `stall` line from the main thread alone:
-  bounds, memory after and stacks. Where there is no `/proc` the watchdog has the board and RSS.
+  bounds, memory after and stacks. Where there is no `/proc` the watchdog has the board and RSS,
+  and on macOS the footprint.
 - **Stacks** are the commonest JS stacks of the stall, from the runtime's sampler at 10 Hz where the
   runtime has one, and they reach the log **only after the stall ends**: only the main thread can
   read them.
-- **A memory rung** is RSS reaching **3 GiB, then each doubling** (6, 12, 24, 48 GiB and on), read
-  once a second. One `memory` line names the rung with the climb behind it, and the main thread
-  answers with `memory-detail`: its heap, object types and stacks, when it is free to. RSS jumping
-  several rungs at once writes one line, naming the highest crossed; the ladder starts over when RSS is
-  under 2.25 GiB at least 10 minutes after the last crossing. At 3 GiB or more, `mem` follows each
-  5% move, at most one per 5 s.
+- **A memory rung** is the process's memory reaching **3 GiB, then each doubling** (6, 12, 24, 48
+  GiB and on), read once a second. That memory is RSS, except on macOS under Bun, where it is the
+  process's footprint, the figure Activity Monitor shows as Memory: what it holds in RAM plus what
+  macOS compressed or swapped out of it, so a server squeezed for memory still crosses its rungs.
+  Wherever the footprint can't be read it is RSS: for the whole run when the server starts under
+  Node or its first read fails (the `boot` line's `memoryFigure` says `footprint` or `rss`); a
+  read that fails on one tick keeps the last footprint read. One `memory`
+  line names the rung with the climb behind it, and the main thread answers with `memory-detail`:
+  its heap, object types and stacks, when it is free to. Memory jumping several rungs at once
+  writes one line, naming the highest crossed; the ladder starts over when it is under 2.25 GiB at
+  least 10 minutes after the last crossing. At 3 GiB or more, `mem` follows each 5% move, at most
+  one per 5 s. `memory` and `mem` lines carry both readings (`rssBytes`, and `footprintBytes` where
+  one was read); a stall's own figures and trail stay RSS.
 - **Also on the log:** `boot`, `head` (the commit), `hour` (one line per hour of uptime: beat
-  lateness p50, p99 and max, stalls, peak RSS), `shutdown` when the server's shutdown begins, and
-  `exit`, the process's last line, which the main thread writes itself.
+  lateness p50, p99 and max, stalls, peak RSS, and the footprint's peak where one was read),
+  `shutdown` when the server's shutdown begins, and `exit`, the process's last line, which the
+  main thread writes itself.
 - **The log is capped.** `<stateRoot>/stalls/stalls.jsonl` stops at **1 MiB** and moves to
   `stalls.1.jsonl`, replacing the older one, so about 2 MiB at most; only a final `exit` line can
   sit past 1 MiB, until the next write moves the file. A line stops at **32 KiB**:
@@ -346,7 +355,7 @@ those modules load is recorded too, and can have no stacks: the sampler starts a
   gets the same: there is one sampler per process, and the profiler keeps it. One attached later
   isn't noticed.
 - **The sampler stands down.** It stops for good, until the next start, when the main thread answers
-  a `memory` line naming 6 GiB or more, so RSS jumping past 6 GiB from under 3 GiB stops it at once.
+  a `memory` line naming 6 GiB or more, so memory jumping past 6 GiB from under 3 GiB stops it at once.
   A stall still delays that answer. Once it has stopped, a stall has no stacks.
 - **When it fails, the server goes on.** A watchdog that can't start, errors or exits stops the
   recorder: `failed`. A write that throws, as on a full disk, says `failed` for the rest of the run;

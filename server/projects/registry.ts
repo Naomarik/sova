@@ -93,11 +93,6 @@ export function rebuildFromFolders(): RegistryEntry[] {
 
 let cache: { mtimeMs: number; entries: RegistryEntry[] } | null = null;
 
-/**
- * The registered standalone projects, re-read when the file changed. Missing: none. Damaged: kept aside, and the list
- * rebuilt from the project folders and saved. Newer or unreadable: none here (re-read every call, so a fixed file
- * shows at once), and every change refused.
- */
 /** Whether every read since this server started found the projects list whole (or none): a damaged, rebuilt, newer
     or unreadable one isn't proof of which projects exist, nor is the rebuild that follows it. */
 let readWhole = true;
@@ -106,6 +101,11 @@ export function registryReadsWhole(): boolean {
   return readWhole;
 }
 
+/**
+ * The registered standalone projects, re-read when the file changed. Missing: none. Damaged: kept aside, and the list
+ * rebuilt from the project folders and saved. Newer or unreadable: none here (re-read every call, so a fixed file
+ * shows at once), and every change refused.
+ */
 export function readRegistry(): RegistryEntry[] {
   let mtimeMs = -1;
   try {

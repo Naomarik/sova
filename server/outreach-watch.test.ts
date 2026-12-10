@@ -1,4 +1,4 @@
-// §app.outreach/sender-health: the minute's sender watch stands only while a sender is in use. With outreach off
+// The minute's sender watch stands only while a sender is in use. With outreach off
 // nothing is read; a save that sets a sender arms it, a save that turns outreach off clears it. A throwaway
 // PI_CODING_AGENT_DIR; no sender answers (each status read fails at once, as an unreachable sender's does).
 import assert from "node:assert/strict";

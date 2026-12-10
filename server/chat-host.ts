@@ -962,7 +962,6 @@ export class ChatHostRouter {
     return this.sup.list().length;
   }
 
-  /** Whether any chat or helper runs a turn now (starting, running or compacting). */
   /** The chat id of every chat and worker with a process now, as it was given at its spawn (its SOVA_WAKE_DIR is
       wakeDirFor of it): the supervisor's units (one a previous server left running included, before it links again),
       each linked chat and each unended worker. In memory. */
@@ -973,6 +972,7 @@ export class ChatHostRouter {
     for (const id of this.workers.unendedIds()) out.add(id);
     return [...out];
   }
+  /** Whether any chat or helper runs a turn now (starting, running or compacting). */
   workingChats(): string[] {
     const out: string[] = [];
     for (const h of this.remotes.values()) {

@@ -63,6 +63,9 @@ walks the server's imports and fails when it is stale); the entry points are:
 - `server/baton-view.ts` (the share pages' markup backstop) imports `src/share/markdown.ts`
   (`shareFences`: the share page's own markdown-it parse, so it finds fences exactly as the page draws
   them) with `src/vis/parse.ts` and `registry.ts`.
+- `server/claude-login-state.ts` (a chat's pick of a Claude login) imports `src/lib/claude-login.ts`
+  (`pullBlock`, with `src/lib/context.ts`) and `src/lib/claude-pool.ts` (`handOverReason`), so a pick the
+  server refuses says it in the login panel's own words.
 - `server/transcript.ts` imports `src/lib/message.ts` (`argsSummary`, `contentText`, `spawnName`) and
   `src/lib/tool-diff-stats.ts` (with `src/lib/diff/parse.ts`), so a slim tool row's folded line and
   "+n −m" are the card's own (§chat.transcript/slim-rows).

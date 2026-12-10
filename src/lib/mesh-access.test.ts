@@ -4,7 +4,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { grantCaps, MESH_CAPS } from "../../shared/mesh-access";
-import { CAP_COPY, FULL, grantOf, grantSummary, loginOn, theirLine, transitLine, withCap, withLogin, withPreset } from "./mesh-access";
+import { CAP_COPY, dropsLogins, FULL, grantOf, grantSummary, loginOn, theirLine, transitLine, withCap, withLogin, withPreset } from "./mesh-access";
+import type { MeshGrant } from "./mesh-access";
 import { mergePeerLists, type PeerStatus } from "./mesh";
 
 test("no stored grant reads as full", () => {
@@ -35,6 +36,16 @@ test("logins: every login until the first choice; the first switch writes the li
   assert.equal(loginOn({ preset: "full" }, "pi:added-later"), true, "before any choice, every login goes");
   assert.deepEqual(withLogin(g, "pi:anthropic", true, all).logins, ["pi:anthropic", "pi:openai", "pi:zai"]);
   assert.equal(loginOn({ preset: "presence", logins: ["pi:zai"] }, "pi:zai"), false, "no login goes without the logins grant");
+});
+
+test("dropsLogins: only a change that takes Sync logins from on to off, by its switch or by a preset", () => {
+  const full: MeshGrant = { preset: "full" };
+  const off = withCap(full, "sync.logins", false);
+  assert.equal(dropsLogins(full, off), true);
+  assert.equal(dropsLogins(full, withPreset(full, "presence")), true);
+  assert.equal(dropsLogins(full, withCap(full, "sessions", false)), false);
+  assert.equal(dropsLogins(off, withPreset(off, "presence")), false);
+  assert.equal(dropsLogins(off, full), false);
 });
 
 test("the collapsed line names the preset and how many switches change it", () => {

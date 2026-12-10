@@ -1293,6 +1293,12 @@ export interface ClaudePoolHolder {
   stuck: boolean;
   /** When it got there (the holder's clock). */
   since: number;
+  /**
+   * Another device kept apart from this one by a grant (§mesh.peers/grants), so Return and a pin can't
+   * reach it: `not-shared`, this device doesn't share logins with it; `denied`, it doesn't share logins
+   * with this device (it refuses this device's pool calls). Absent: shared both ways as far as known.
+   */
+  access?: "not-shared" | "denied";
 }
 export interface ClaudePoolLogin {
   id: string;
@@ -1310,9 +1316,23 @@ export interface ClaudePoolLogin {
   usage?: { fiveHour?: number; fiveHourResetsAt?: number; sevenDay?: number; sevenDayResetsAt?: number; at: number };
   /** A move this device has under way for it (its own journal). */
   moving?: { op: "lend" | "borrow" | "leave"; state: string; reason?: string; peer?: string };
-  /** Return was asked and the holder has not returned it yet. */
+  /** Return (or a chat's pull) was asked of its current holder less than 20 minutes ago and is not carried out yet. */
   returnAsked?: boolean;
-  /** Held by this Mac with its sign-in only in the macOS keychain, which the pool can't move: it never leaves (§app.claude-logins/macos-keychain). */
+  /** Return (or a chat's pull) was asked of its current holder 20 minutes ago or more and never carried out: dropped, never carried out later. */
+  returnExpired?: true;
+  /** When that Return (live or expired) was asked (the asker's clock). */
+  returnAskedAt?: number;
+  /** A live Return that is a chat's pull: the device it is for (the keeper keeps the login for it once back). */
+  pullFor?: string;
+  /** Free at the keeper and kept for that device's pull (less than 20 minutes since it was asked). */
+  reservedFor?: string;
+  /** Its holder reported it couldn't hand it over, at its current hold (a new Return tries again). */
+  cantHandOver?: { reason: "keychain-locked" | "keychain-timeout" | "keychain-unreadable"; at: number };
+  /**
+   * Held by this Mac with its sign-in only in the macOS keychain: it never goes back by itself (idle, a
+   * limit, a failed sign-in), only when asked: Return, a pin to another device, or a chat's pull
+   * (§app.claude-logins/macos-keychain).
+   */
   staysHere?: true;
 }
 export interface ClaudePoolInfo {
@@ -1450,6 +1470,10 @@ export interface ChatClaudeLogin {
   /** A pick waiting for the running reply to end, or being applied (a borrow in flight)
       (§app.claude-logins/switch-queue). */
   pending?: { id: string; name: string };
+  /** A pick of a login another device holds (`from`, its name), while that device is asked for it: the
+      chat keeps running on its own login meanwhile; on arrival it becomes `pending`. Never with
+      `pending` (§app.claude-logins/switch-queue). Absent otherwise; an older client shows nothing. */
+  pulling?: { id: string; name: string; from: string };
   /** Not recorded yet, and the login shown is the chat's project's (`project`) or its organization's
       for its projects (`org`) (§app.claude-logins/project-login). Absent otherwise. */
   source?: "project" | "org";

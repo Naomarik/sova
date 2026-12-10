@@ -145,14 +145,18 @@ and **Show in Chat** to jump to its card.
 When the agent's latest alignment change came after your last message and questions are open, the
 session is **waiting on your answers**:
 
-- Its row in the session list shows the number of open questions.
 - It's listed in **Needs you** at the top of the sidebar. Hover the row for the reason, "3 open questions in al_3 {title}".
 - It can send a phone notification, **Open questions**, on by default. See
   [Needs you](/docs/needs-you/).
 
 Once you've replied and the agent moved on without touching an alignment, or you turn align off,
-the questions stay on the card and the badge but leave the row, Needs you and notifications. Once
-the session's branch is merged, they leave Needs you too.
+the questions stay on the card and the badge but leave Needs you and notifications. Once the
+session's branch is merged, they leave Needs you too.
+
+Whether or not it waits on you, a session's row shows its open questions as the number in the
+glyph at the row's right, with a dot under it for each open alignment, the same count as the badge.
+Hover the glyph to read it in words. It never clears on a visit: it goes only as questions are
+decided.
 
 Only your own messages count as a reply. A message from the Overseer or an extension doesn't, and
 neither does an answer on a transcript card or an offer: pressing one while the session waits sends

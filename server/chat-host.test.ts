@@ -1093,13 +1093,30 @@ test("a start on older code reports no step: the record says so", async () => {
   assert.match(deathsOf(t).at(-1)?.detail ?? "", /; no step reported \(answered after \d+\.\d s\)$/);
 });
 
-test("an open that never answers: the server's log names the step the open was in; the error is unchanged", async () => {
+test("an open that never answers while the process lives and uses CPU is a slow start: no older code, and the head start lasts through the open", async () => {
+  const events: { what: string; at: number }[] = [];
+  const cpu = {
+    boostStart: async () => void events.push({ what: "boost", at: Date.now() }),
+    endStartBoost: async () => void events.push({ what: "end", at: Date.now() }),
+    resetStartBoosts: async () => {},
+  };
   let t: ReturnType<typeof setup>;
-  t = setup({ deps: { openWaitMs: 150 }, wrap: () => stuckRuntime(() => t.driver, { state: "ready", opening: [{ t: "boot", phase: "opening", step: "extensions start", stepMs: 0, totalMs: 300 }] }) });
+  t = setup({
+    cpu,
+    deps: { openWaitMs: 150, cpuSampleMs: 5, cpuWindowMs: 0 },
+    sup: { cpuSeconds: () => Date.now() / 1000 },
+    wrap: () => stuckRuntime(() => t.driver, { state: "ready", opening: [{ t: "boot", phase: "opening", step: "extensions start", stepMs: 0, totalMs: 300 }] }),
+  });
   const s = session();
+  const t0 = Date.now();
   const { lines, result } = await routerLog(() => t.router.acquire(s.path, false));
   assert.equal(result.status, "rejected");
-  assert.equal((result as PromiseRejectedResult).reason.message, "This chat's process didn't start: it did not open in its process (The chat process didn't answer (opened) in time.)");
+  const reason = (result as PromiseRejectedResult).reason as Error & { name?: string };
+  assert.equal(reason.name, "SlowStartError", "a live process using CPU whose open ran out is slow, never broken code");
+  assert.match(reason.message, /still starting after \d+ s/);
+  assert.equal(t.driver.started.length, 1, "one process, never a fallback start on older code");
+  assert.deepEqual(events.map((e) => e.what), ["boost", "end"], "the head start is given and ended");
+  assert.ok(events[1]!.at - t0 >= 130, `the head start lasted through the open wait (${events[1]!.at - t0} ms), not ended at ready`);
   assert.match(
     lines.find((l) => l.includes(`${s.id}: its open got no answer`)) ?? lines.join("\n"),
     /: its open got no answer after \d+\.\d s \(The chat process didn't answer \(opened\) in time\.\): stuck in extensions start for 0\.\d s$/,

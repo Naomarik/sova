@@ -151,6 +151,11 @@ Each helper without a fallback says what happens when its model can't run:
 | Spec writer | The session writes the spec itself. |
 | Reviewer | The review is recorded incomplete. |
 
+A model you turned off in Settings → Models counts as one that can't run, for every helper and for
+a team's members: a turned-off fallback is treated as none, and what the agent reads never names
+the turned-off model. What you see (Sova's notice in the chat, the route's warning in Settings, the
+reviewer's line on an alignment card) names it in full.
+
 ## After a usage limit
 
 When a chat's turn ends on a usage limit, Sova reads which provider is exhausted from the error, and

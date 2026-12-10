@@ -241,7 +241,7 @@
   "§app.server-runtime/test-chat-slice": {
     "kind": "behavior",
     "authority": "accepted",
-    "evidence": "reviewed",
+    "evidence": "verified",
     "requires": [
       "§app.server-runtime/test-tiers",
       "§app.load-priority/ceiling",
@@ -257,8 +257,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-04T11:16Z",
-      "source": "pi-session:7e70fd23-ffdc-4a93-8f81-e3340dca0581#8d4deb47"
+      "at": "2026-12-10T01:36Z",
+      "source": "pi-session:4ac4c523-747b-4d0f-9354-1ce67745ceea#82a06783"
     }
   },
   "§app.server-runtime/test-coverage": {

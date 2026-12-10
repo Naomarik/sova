@@ -42,18 +42,24 @@ pi outside Sova (the TUI) is unchanged: its tool commands keep its own priority.
 ## §app.load-priority/cpu-share — The server's CPU share beats the agents'
 
 Niceness orders processes only inside one group; on Linux systemd first shares the CPU between
-groups, and the server (in `app.slice`) and Sova's agents' slice `sova.slice` (the chats'
-`sova-chats.slice`, the jobs' `sova-jobs.slice`, the project services' `sova-services.slice` and,
-while the ceiling is on, the merge queue's checks' `sova-checks.slice`, §app.load-priority/checks)
-are siblings at the same default weight of 100. So at every start, where the systemd user manager
+groups, and the server (in `app.slice`) and Sova's agents' slice `sova.slice` are siblings at the
+same default weight of 100. Inside `sova.slice`, the chats' (`sova-agents-chats.slice`), the
+background jobs' (`sova-agents-jobs.slice`) and the project services' (`sova-agents-services.slice`)
+slices sit together in one slice of their own, the agents' slice `sova-agents.slice` (a dash in a
+slice's name nests it under its prefix), so that the three can be held as one
+(§app.load-priority/checks); beside it, while the ceiling is on, runs the merge queue's checks'
+`sova-checks.slice`. A chat, job or service an earlier server started before the agents' slice
+existed stays in its old slice (`sova-chats.slice`, `sova-jobs.slice`, `sova-services.slice`,
+directly in `sova.slice`) until it is started again: systemd never moves a running unit. So at every start, where the systemd user manager
 answers and the server runs as Sova's installed service (its own unit, from `/proc/self/cgroup`, is
 `sova.service` or `sova-runtime.service`), the server sets `sova.slice`'s `CPUWeight` to 20, a fifth of its siblings': when every core
 is busy, the server's side gets the larger share and the agents share the rest. With it, while the
 agents' CPU ceiling is saved on, at start and when the ceiling is turned on, the server sets
 `sova-checks.slice`'s `CPUWeight` to 400,
 which favours the checks inside `sova.slice` only when cores are short; while a merge queue step
-runs under the ceiling, the chats', jobs' and services' slices are also held to about a quarter of
-it together, so a landing gets the rest (§app.load-priority/checks). It is set for the
+runs under the ceiling, the agents' slice is also held to three quarters of it, one allowance the
+chats, jobs and services draw on by need, so the checks are always sure of the rest
+(§app.load-priority/checks). It is set for the
 running system only (`systemctl --user set-property --runtime`), never written to a unit file: the
 setting lasts until logout or reboot, even after Sova stops, and is set again at Sova's next start
 only where systemd holds another weight. A
@@ -62,11 +68,24 @@ failure is logged and never stops the server or a chat from starting.
 Every other server leaves the slice alone and makes no `systemctl` call: a dev, hermetic, test,
 merge-copy or load-experiment server shares the machine's one `sova.slice` with the real one, so it
 never touches it, whatever its environment says. The installed service leaves it alone too, with the
-reason logged, on macOS, on a Linux where no user manager answers, where its chats or jobs run in
-another slice (`SOVA_CHAT_SLICE`, `SOVA_JOBS_SLICE`) or as detached processes
+reason logged, on macOS, on a Linux where no user manager answers, where any of its slices is named
+other than the machine's (`SOVA_CEILING_SLICE`, `SOVA_AGENTS_SLICE`, `SOVA_CHAT_SLICE`,
+`SOVA_JOBS_SLICE`, `SOVA_SERVICES_SLICE`, `SOVA_CHECKS_SLICE`), its chats run as detached processes
 (`SOVA_CHAT_DRIVER=detached`), where the server itself runs inside `sova.slice`, and with
 `SOVA_AGENT_CPU=off`, which the hermetic dev server, the test runner and the servers tests start set
-as well. It decides only who waits when the cores are all busy: no latency is promised.
+as well. The one exception is a copy given a slice tree of its own, started with
+`SOVA_AGENT_CPU=own`, as a load proof's throwaway copy is: `SOVA_CEILING_SLICE` names its own top
+slice in place of `sova.slice` and `SOVA_AGENTS_SLICE` its own agents' slice, whose leaves and the
+checks' slice follow by the same nesting rule (or are named by the other variables). It sets the
+weights, the ceiling and the hold on its own slices exactly as the installed service does on
+`sova.slice`'s, puts its chats, jobs, services and checks there, names only its own slices in its
+log, and never touches `sova.slice` or anything in it. Its names must be a copy's own: each of the
+shape `sova_<name>.slice` (an underscore after `sova`, never a dash, so none nests in `sova.slice`),
+none of the machine's names, and every one under its own top slice; otherwise the setting is
+unavailable here with the reason ("SOVA_AGENT_CPU=own needs this copy's own slice names
+(SOVA_CEILING_SLICE and SOVA_AGENTS_SLICE), not sova.slice's.", or which name breaks the shape or
+isn't under its top slice). It decides only who waits when the cores are all busy: no latency is
+promised.
 
 ## §app.load-priority/ceiling — A CPU ceiling for all agents together, off by default
 
@@ -80,7 +99,9 @@ isn't limited. It is off by default, and nothing turns it on but the user.
 
 - **The section.** A switch, **Limit agents' CPU**, off by default, with the hint "Off by default.
   On, all agents together, with their background jobs, project services and the merge queue's checks,
-  may use at most the cores you set. The Sova server isn't limited.", the same on Linux and on a Mac.
+  may use at most the cores you set. While the merge queue checks a branch, its checks go first and
+  agents may use at most three quarters. The Sova server isn't limited.", the same on Linux and on
+  a Mac.
   Turned on, it offers all but 2 of the cores (at least
   1), and a box **Agents may use at most [N] of M cores** takes a whole number from 1 to M. The
   switch saves when flipped and the box when its number is committed (Enter or leaving it), never per
@@ -100,7 +121,9 @@ isn't limited. It is off by default, and nothing turns it on but the user.
   file. Like the weight it is set for the running system only, so the server sets the saved ceiling
   (or none) again at every start. When systemd holds something other than the saved ceiling (another
   program changed it), the section says so: "systemd holds {no ceiling | a ceiling of K cores} on the
-  agents now. Sova puts your setting back when it next starts." On a Mac there is no systemd: a
+  agents now. Sova puts your setting back when it next starts." Sova's own hold while the merge
+  queue checks (§app.load-priority/checks) is never reported so: while it holds, the section reads
+  the saved ceiling as the one in force. On a Mac there is no systemd: a
   change writes the file first (when it can't be written, nothing changes), then Sova's own limiter
   takes it up at once and at every start; what is in force is what that limiter holds.
 - **Off means off.** With the setting saved off (no `agent-cpu.json`), none of the limit's machinery
@@ -124,7 +147,8 @@ isn't limited. It is off by default, and nothing turns it on but the user.
   while a test, dev, hermetic or merge-copy server never touches the shared slices. A lift that fails
   because systemd doesn't answer is logged and never stops the server from starting.
 - **Only your click changes it.** `GET /api/settings/agent-cpu` answers whether it can apply and why
-  not, the cores, the saved ceiling and the one systemd holds. `PUT` takes `{"maxCores": N | null}` and
+  not, the cores, the saved ceiling and the one systemd holds, and, while a merge queue step holds
+  the agents back, that hold (`hold`: the step, the ceiling, and the cores the agents may use). `PUT` takes `{"maxCores": N | null}` and
   passes only on the user's own click in Sova's page (§app.access/your-click), whether it tightens,
   loosens or removes the ceiling: any other caller gets 403 and nothing changes.
 - **By a card too.** Like every Sova-wide setting it can change by a Settings change card
@@ -133,7 +157,7 @@ isn't limited. It is off by default, and nothing turns it on but the user.
   file, and is refused with the same reason where it can't apply. When a card's Apply is put back (a
   later edit of the same card refused), systemd is set again to match the restored file.
 
-## §app.load-priority/checks — The merge queue's checks run inside the agents' CPU limit, landing first
+## §app.load-priority/checks — The merge queue's checks run inside the agents' CPU limit, checks first
 
 While the CPU ceiling is on (§app.load-priority/ceiling), the heavy steps of every merge queue run
 (§app.merge-queue/run) count against the same N cores as the agents: setup, the offline install,
@@ -150,26 +174,54 @@ Private names and secrets step, tour recordings and Update Sova stay where they 
 ran in the limit says so in its log: "[ran under the agents' CPU limit (N cores): the check used A
 and other work under the limit B of its N cores; the limit held the agents back C% of the time]".
 
-- **Landing first.** While any step runs inside the limit, the agents are held back so the landing
-  gets most of it. On a Mac Sova's own limiter does it (§app.load-priority/mac). On Linux the chats', the background jobs' and the project services' slices each get a
-  `CPUQuota` of an equal third of a quarter of the limit (`max(1, round(N×25/3))%` of one core: 17%
-  each for 2 cores, 100% each for 12), together about a quarter of the N cores, and the landing gets
-  the rest. The hold is set as each step starts, so a ceiling changed meanwhile is followed, and
+- **Checks first, agents at most three quarters.** While any step runs inside the limit, the checks
+  go first and the agents together may use at most three quarters of it. While the ceiling is on,
+  the checks' slice has a `CPUWeight` of 400 against the agents' slice's 100
+  (§app.load-priority/cpu-share), set the same way as `sova.slice`'s own weight, so when cores are
+  short the checks get four turns for every one of the agents'. On top of that, while a step runs,
+  the agents are held: on Linux the agents' slice `sova-agents.slice` (the chats', the background
+  jobs' and the project services' slices together) gets a `CPUQuota` of three quarters of the limit
+  (`max(1, round(N×75))%` of one core: 75% for 1 core, 150% for 2, 2100% for 28). It is one
+  allowance the three draw on by need: a busy group may use all of it while the others are idle,
+  and together they never pass it. The hold creates the agents' slice when none runs yet, so a
+  chat, worker, job or service started during the step is inside the allowance from its first
+  moment. So the checks are always sure of at least a quarter of the limit, and get whatever the
+  agents leave of the rest.
+- **Units an earlier server started.** A chat, job or service an earlier server started in its old
+  slice (`sova-chats.slice`, `sova-jobs.slice`, `sova-services.slice`, §app.load-priority/cpu-share)
+  runs on there until it is started again (a chat's reload, a services restart, a job's end). While
+  any such unit runs when a hold is placed, the hold also lowers the ceiling itself to the same three
+  quarters, so nothing runs outside the allowance: in that window the checks keep their weight but
+  are held to three quarters of the limit too. The log says so once per hold ("legacy units in old
+  slices (…): the hold covers the whole limit until they reload"). Once none is left, the hold is
+  the agents' slice's alone again. Lifting a hold puts the saved ceiling back wherever systemd holds
+  another, one a crash left lowered included, and clears any quota on the old slices.
+- **Said where it shows.** On a Mac Sova's own limiter gives the step the same priority itself
+  (§app.load-priority/mac). While the hold is on (on Linux, only once systemd took it), the Merge
+  Queue's checking row and the Resource monitor say so: "Agents may use at most K cores while this
+  runs.", K being three quarters of the limit exactly as the hold places it, never rounded ("21
+  cores" for 28, "7.5 cores" for 10, "0.75 cores" for 1) (§app.merge-queue/view,
+  §app.resource-monitor/screen); a chat that is slow to start while it is on says why
+  (§chat.transcript/instant-open), and a worker whose start fails says how many cores the agents
+  had (§app.chat-processes/workers). With the limit on, a starting chat or worker also gets a head
+  start over the running ones, hold or not (§app.chat-processes/supervision).
+- **Placed and lifted.** The hold is set as each step starts, so a ceiling changed meanwhile is followed, and
   lifted when the last running step ends (a step systemd refused to place, run as before, counts
   too). It is also lifted when the server stops, if it placed a hold or the ceiling is saved on
   (after the merge queue stops, waiting at most 5 seconds), since chats run on past it; at the
   server's start while the ceiling is saved on, by Sova's installed service even where something
   else now stops it applying the ceiling (§app.load-priority/ceiling), so a server that crashed
   mid-landing leaves no hold;
-  when the ceiling is turned off, before "off" is saved (§app.load-priority/ceiling); and when its number of cores changes (by the
-  section, a card, or a card's Apply put back); the same number again keeps it. Like the weights it
+  when the ceiling is turned off, before "off" is saved (§app.load-priority/ceiling), which leaves
+  nothing held for the rest of the step. A change of the number of cores while a step holds the
+  agents (by the section, a card, or a card's Apply put back, which sets systemd to the restored
+  file) never leaves them unheld: the hold sized for the old limit is lifted and placed again at
+  once at three quarters of the new one (28 → 20 cores: the agents go from 21 to 15), and the line
+  that says so names the new size; the same number again keeps it, placed again. Like the weights it
   is set for the running system only (`systemctl --user set-property --runtime`), so nothing of it
   outlasts a reboot. The log says when the agents are held back and when, and why, they are let go.
-  While the ceiling is on, the checks' slice also has a `CPUWeight` of 400 against its siblings'
-  100, set the same way as `sova.slice`'s own weight
-  (§app.load-priority/cpu-share); a weight decides only who waits when cores are short, so it is the
-  hold that gives the landing its share. Where the ceiling can't apply, or with it off, nothing is
-  held or lifted.
+  A weight decides only who waits when cores are short, so it is the hold that makes the checks'
+  quarter sure. Where the ceiling can't apply, or with it off, nothing is held or lifted.
 - **Off is as before.** Each step reads the switch when it starts. With the ceiling off, and wherever
   it can't apply (the cases §app.load-priority/cpu-share leaves the slice alone in: no user
   manager, a dev, hermetic, test or merge-copy server, `SOVA_AGENT_CPU=off`), the step runs exactly
@@ -209,12 +261,18 @@ switch off everything runs exactly as before.
   utility`), which everything they start inherits, so Sova and your apps come first when the cores
   are short. It takes the place of the worker niceness for those processes, which macOS ignores
   between processes. A program that can't be found starts (and fails) as before, without it.
-- **Held to N cores, landings first.** Sova measures the CPU of everything it started for the agents
+- **Held to N cores, checks first.** Sova measures the CPU of everything it started for the agents
   and holds the total to N cores on average by pausing processes in short slices and letting them go
   on again (one signal per process, parents paused first and children continued first). While a
-  merge queue or release step runs, busy agents keep about a quarter of the limit, as on Linux, and
-  the step gets the rest, all of it when the agents are idle; with no step running the agents may
-  use the whole limit, and they are paused before any step. The server, its usage helper and its
+  merge queue or release step runs, the step goes first, as Linux's weights make it, with no
+  weights on a Mac: the agents together get what the step leaves of the limit, never more than
+  three quarters of it, as on Linux, and never less than a quarter. While the limit holds the step
+  back (it wants more than it gets: its share is spent, or it is paused), the agents keep a quarter
+  and the step gets the rest; an idle step leaves them three quarters, and the step gets the whole
+  limit while the agents are idle. At 2 cores, say: a step using 0.1 core leaves the agents 1.5,
+  one using 1 leaves them 1, and one wanting more than 1.5 gets 1.5 while they keep 0.5. So a
+  step that stays within three quarters of the limit is never paused for the agents. With no step
+  running the agents may use the whole limit, and they are paused before any step. The server, its usage helper and its
   tunnels are never paused, nor anything the server didn't start for the agents, nor a process a
   debugger holds.
 - **Short pauses.** No process stays paused longer than about half a second while the limit can pay
@@ -247,4 +305,4 @@ keeps a line that then finds nothing to note), but a note alone proves nothing: 
 - **Time-outs.** A check that runs past its time limit is judged by the same rule as on Linux
   (§app.merge-queue/time-limit), with Sova's own count over the check's run in place of systemd's
   counters: the agents' CPU, the check's own CPU, and how long the limit held the step itself back.
-  Pauses that only keep the agents to their quarter never count as holding it back.
+  Pauses that only keep the agents to their three quarters never count as holding it back.

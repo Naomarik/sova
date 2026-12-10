@@ -1142,7 +1142,14 @@ unchanged.
   assistive technology only). Nothing is added to the composer: a small note floats over the end
   of the transcript, between its last row and the composer, taking no height: "Connecting to
   chat…", after about 300 ms (so a chat already running never flashes it), or "Reconnecting. Your
-  draft is kept." at once while the connection retries. It goes when the chat is ready. A chat
+  draft is kept." at once while the connection retries. A start still going after about 5 s while
+  a merge queue step holds the agents back (§app.load-priority/checks), a hold that began later in
+  the start included, says why instead, once the server tells the tab (`start_slow`, at most once a
+  connection): "Starting is slower than usual: the merge queue is checking a branch and its checks
+  go first.", the composer's reason for assistive technology saying the same; a reason the composer
+  speaks aloud is never covered by it. It lasts until that connection's `hello` or its end. A
+  fast start, or one with no hold, never shows it, and an older server never sends it. The note goes when
+  the chat is ready. A chat
   this tab woke, or opens for the first time (a new session too), is the exception, never on a
   reconnect: until its `hello`, Send and the controls stay usable, and what they ask
   goes to the server in order (§chat.transcript/send-while-starting).
@@ -1156,8 +1163,15 @@ unchanged.
   refusals, before the connection's `hello`, come back to the composer on screen quietly (their
   rows leave the thread), with no toast or announcement of their own: the "This chat didn't
   start." banner says it (§chat.transcript/states). So a truly broken chat shows that banner after
-  two failed starts on the server, about 80 s at most when each start hangs until its boot wait
-  gives up, and the tab's own reconnects after it add no second banner. A message sent on an
+  two failed starts on the server, about 2 minutes at most when each start runs out its 60 s
+  (§app.chat-processes/supervision), and the tab's own reconnects after it add no second banner.
+  A start that failed only for being slow (§app/chat-processes) is the exception: the server
+  doesn't try it again, so the banner shows after that one start, and the socket closes with a code
+  the tab never reconnects on (4423). The tab then holds the chat as closed, as when its process
+  closes while the tab is open (below): the banner stays, and the person's next send, or anything
+  else that starts a closed chat, is the retry, one start for each; nothing starts it again by
+  itself. What the tab held for that start besides messages is settled: a menu's lists waiting on it
+  are refused, never left loading, and a request still held is answered as unanswered. A message sent on an
   earlier connection, after its `hello`, never comes back this way: that chat may have taken it
   (a link to it that drops, §chat.transcript/send-on-a-dropped-link). A
   click on an Overseer's card is the one message that never comes back to the composer: its card's
@@ -1220,7 +1234,9 @@ unchanged.
   can't open (its remote placeholder folder is gone, its folder can't be reached; a local folder
   that is gone opens in the home folder instead, §app.shell/missing-folder-home) shows the open-failure banner (§app.shell/the-open-failure-banner)
   over them. A start that fails for now keeps them and retries: once on the server, quietly; if
-  that fails too, the tab shows "This chat didn't start." and keeps reconnecting.
+  that fails too, the tab shows "This chat didn't start." and keeps reconnecting. A start that
+  failed only for being slow is neither retried nor reconnected: the tab shows the banner and waits
+  for the next send ("Nothing typed or sent is lost, nor sent twice", above).
 - **Coming back to the page.** A phone or a laptop often drops a hidden tab's connection (a
   locked screen, a closed lid, a lost network) and lets its retries run out unseen. So when the
   reader comes back to the page (the tab is shown again, the window gets focus, the network comes
@@ -1315,7 +1331,8 @@ waits through a drop (§chat.composer/disabled-states).
   connection opens, Stop is `aria-disabled` (§chat.composer/disabled-states) and what waits goes
   as the connection opens.
 - **A chat that doesn't start.** When a chat opening for the first time or waking fails to start,
-  the server's one retry included, a tab still on it puts each waiting message's text back into
+  the server's one retry included (a start that was only slow gets none, §app/chat-processes), a
+  tab still on it puts each waiting message's text back into
   the composer, its row leaves the thread, and "This chat didn't start." shows
   (§chat.transcript/states). A connection that closes for good before it ever opened hands its
   waiting messages back to the composer the same way. Nothing sends it again on its own: sending
@@ -1551,7 +1568,7 @@ card). On a phone it is `#/overview`, under the list's head row, and opening Sov
 | Error (a watched TUI session) | `.banner.banner-error` in `.transcript-inner`. Title: "Couldn't load this transcript." Body: "The file at `{path}` wasn't changed. {server message}." Action: `Retry`. A chat the server refuses to open shows §app.shell's open-failure banner instead |
 | Empty (new session) | `.empty` with no icon: the title "New session in `~/webapps/sova`.", then, in an ordinary session, the profile cards and what the picked profile changes (§chat.profiles/picker), then the setup card (§chat.transcript/setup-card), then the footnote `.empty-body` "Your first message becomes its title.", then, for a local folder in a git repository with linked worktrees, the worktrees line (§chat.transcript/empty-worktrees). The composer has focus. Show it only while the thread, holding every row of the branch (a list this short sits at the top, so its older rows, if any, are fetched at once), has no **rendered row**: model, thinking and mode change rows, the profile entry and a Claude login note (§app.claude-logins/switch-login) draw nothing and don't count (the login note is drawn where it sits once a message is on the branch), while local rows such as "Ran `/cmd`" (§chat/slash-commands) still do. Once any rendered row exists, the thread renders normally with no empty state. It opens at its top (the title, then the profile cards), not at its end, and doesn't follow the end; the first rendered row puts the view back to following. Jump to Latest never shows over it: scrolling the empty state (the cards, the setup card) has no latest to jump to |
 | Agent/server error (`type:"error"`, not busy) | `.banner.banner-error` placed as the last item of the thread (in flow). Title: "The turn stopped with an error." Body: "{message}. Your messages are kept. Send again to retry." The same failure reported again (a reconnect loop) keeps the one banner. It goes once a newer turn starts: a failed turn whose error is in its own row keeps it there, so the thread then reads as a fresh load of the chat does. What else sits in that place stays when a turn starts: a transcript reload that failed, a model turned off in Settings → Models, a usage limit's row offering another subagent profile (§chat.subagent-profiles/limit-row) |
-| Chat didn't start (an `error` before this connection's `hello`, after the server's own retry, §chat.transcript/instant-open; a new session's first connect included, whose messages sent meanwhile come back, §chat.transcript/send-while-starting) | `.banner.banner-error` in the same place. Title: "This chat didn't start." Body: "{message}. Your message is back in the composer. Send again to retry." ("Your messages are back…" for more than one; only "{message}." when nothing came back). One banner, however often the start fails again while the tab keeps reconnecting: the newest reason replaces the old. It goes once a newer turn starts; one that gave nothing back also goes at the chat's next `hello`. Never "The turn stopped with an error.": no turn ran |
+| Chat didn't start (an `error` before this connection's `hello`, after the server's own retry, §chat.transcript/instant-open; a new session's first connect included, whose messages sent meanwhile come back, §chat.transcript/send-while-starting) | `.banner.banner-error` in the same place. Title: "This chat didn't start." Body: "{message}. Your message is back in the composer. Send again to retry." ("Your messages are back…" for more than one; "{message}. Send a message to retry." when nothing came back). {message} names the cause: for a start that was only slow (§app/chat-processes), "Its process was still starting after 60 s: the merge queue is checking a branch, and its checks go first" while a merge queue step holds the agents back (§app.load-priority/checks), else "Its process was still starting after 60 s"; for any other failure, the server's reason as before. A start that was only slow leaves the tab waiting for the next send rather than reconnecting (§chat.transcript/instant-open), and the banner stays meanwhile. One banner, however often the start fails again while the tab keeps reconnecting: the newest reason replaces the old. It goes once a newer turn starts; one that gave nothing back also goes at the chat's next `hello`. Never "The turn stopped with an error.": no turn ran |
 
 ## §chat.transcript/setup-card — Setup card
 

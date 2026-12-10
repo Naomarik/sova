@@ -16,8 +16,16 @@ start, never answered, or the chat didn't open in it) starts again on the last c
 booted and opened on (§app.chat-processes/code-generations), when that is another complete copy,
 and shows the failure as a reload's does (§app.chat-processes/code-pickup); with no such copy, or
 if that start fails too, the open is refused with the reason ("This chat's process didn't start:
-…"), and the server logs why. A chat that refuses to open (another writer, a missing folder) is
-refused as before.
+…"), and the server logs why. A start that is only slow is not the code's failure: a process still
+running, and still using CPU, when its start runs out of time (§app.chat-processes/supervision),
+whether it was still waiting to be ready or for its open's answer, or one systemd had not even
+started by then, fails that start with the cause ("Its process was
+still starting after 60 s.", adding ": the merge queue is checking a branch, and its checks go
+first" while a merge queue step holds the agents back, §app.load-priority/checks), and the chat
+neither starts on older code nor shows a reload failure for it; the server doesn't try it again by
+itself, and the page doesn't either (§chat.transcript/instant-open): the person's next send is the
+retry. One alive but using no CPU (waiting on a lock or a socket), or one whose code answered
+wrongly, fails as before. A chat that refuses to open (another writer, a missing folder) is refused as before.
 
 To the person, a chat in its own process is the same chat: the same transcript, composer, tools,
 workers, dialogs and refusals. What differs is what survives a server restart
@@ -151,7 +159,9 @@ while it is being taken is taken: the take is never refused as held by a lock th
 ## §app.chat-processes/supervision — Who runs a chat's process
 
 Where the systemd user manager answers (Linux), the server starts each chat as a systemd transient
-user service named `sova-chat-<state hash>-<session id>`, in `sova-chats.slice`, outside the
+user service named `sova-chat-<state hash>-<session id>`, in the agents' chats slice
+`sova-agents-chats.slice` (§app.load-priority/cpu-share; one an earlier server started may still
+run in the old `sova-chats.slice` until it is started again), outside the
 server's own service. Anywhere else (macOS, a Linux without one) it starts the chat in a session of
 its own, detached from the server, recorded by pid and start time under `<state root>/chats/procs`
 with its output in `<state root>/chats/logs`; it reads processes from `/proc` on Linux and from
@@ -199,21 +209,43 @@ starts a chat again.
   server recorded but could not deliver before it stopped is delivered at its next start. Exit 0
   without a stated cause reads as an operator stop, not a death. A process that ends, or doesn't answer in time,
   before it ever answered the server is a failed start, not a death: logged, never in the deaths log,
-  and the chat starts on the last good code, or its open is refused (§app/chat-processes). In time
-  means, for every chat, its socket answers within 10 s of the start and its `hello` says it is ready
-  within 40 s after that: a start normally takes under a second, and the slowest measured under heavy
-  load took 34 s. A chat that finished starting after its first `hello` (which said it was still
+  and handled as §app/chat-processes says (one that ended, on the last good code or refused; one
+  only slow, refused with its cause). In time means, for every chat and worker, its open is
+  answered within 60 s of the start being asked: one deadline, from one value, shared by every wait
+  from launch to the open's answer (a previous process's exit, systemd starting its process, its
+  socket answering, its first `hello`, its readiness, its open), not 60 s for each; the open gets
+  only what the deadline has left, never 60 s of its own after ready.
+  No one awaiting the start gives up sooner: a worker's spawn waits for the start's answer while the
+  server is linked, and the page's open and the server's chat action route wait at least as long. A
+  start normally takes under a second; the slowest measured under heavy load took 34 s. A process
+  that has already ended fails its start at once, without waiting the limit out: the start watches
+  its unit or process while it waits. A start whose deadline passes is only slow when the process is
+  still there and its CPU time grew over the last 3 s of the wait (read from `/proc` on Linux, `ps`
+  on macOS), or systemd had not started its process at all, its open unanswered at the deadline
+  included (an open refused, or one whose process ended or used no CPU, fails as before); it is logged with where it was, and the
+  person or the worker's agent is told the cause. A chat that finished starting after its first `hello` (which said it was still
   starting) but before the server took control says it is ready at once, in a `hello` right after
   the server's `control`, exactly once: the server never waits out the limit for a chat that is
   ready, whether it is starting the chat or waiting for a reload's replacement
   (§app.chat-processes/code-pickup).
-- **One process per chat.** Starting a chat whose previous process is still exiting waits up to
-  10 s for that process and the session's writer lock to go.
+- **One process per chat.** Starting a chat whose previous process is still exiting waits for that
+  process and the session's writer lock to go, within the start's 60 s.
+- **A head start.** On Linux, while the agents' CPU limit is on (§app.load-priority/ceiling) and
+  this server may set it (§app.load-priority/cpu-share), a chat, worker or reload replacement that
+  is starting gets a larger CPU weight than the running chats (1000 against their 100) on its own
+  unit, from just after the unit starts until its open is answered or its start fails (a reload's
+  replacement: until its `hello` says it is ready or its boot fails), then
+  the default again, set for the running system only (`systemctl --user set-property --runtime`),
+  so a start stays quick while busy chats or the merge queue's hold (§app.load-priority/checks)
+  keep the cores full. With the limit off, nothing is set. At a server start, every chat it takes
+  charge of that systemd shows at that weight is set back to the default, so none keeps a head
+  start an earlier server left. A failure to set it is logged and never stops a start.
 - **Claude programs.** Across all chat processes at most 4 idle Claude CLI children are kept
   (`SOVA_CHAT_CLAUDE_IDLE_MAX`). Beyond that, the one idle longest is let go, and a busy one never
   is; that chat's next turn resumes from its resume record (§app.claude-code-provider/continuity).
-- **Tests.** `SOVA_CHAT_SLICE` names another slice, and `SOVA_CHAT_DRIVER=detached` runs chats as
-  detached sessions even where units could run.
+- **Tests.** `SOVA_CHAT_SLICE` names another slice (and `SOVA_AGENTS_SLICE` another agents' slice,
+  whose chats slice it then is), and `SOVA_CHAT_DRIVER=detached` runs chats as detached sessions
+  even where units could run.
 
 ## §app.chat-processes/idle-stop — An idle chat process stops
 
@@ -225,8 +257,8 @@ has it open: an open tab doesn't keep it running, and neither does a pending wak
 running background job. The chat checks again that it is still quiet,
 and refuses otherwise, which restarts the clock. A chat that accepts but has not exited 30 s later
 is stopped. That stop only ever reaches the process that accepted: a chat started again while it
-closes (someone sent to it, say) waits, as for any previous process still exiting (up to 10 s,
-§app.chat-processes/supervision), until that close is done, and its new process is never stopped
+closes (someone sent to it, say) waits, as for any previous process still exiting (within its
+start's 60 s, §app.chat-processes/supervision), until that close is done, and its new process is never stopped
 by it, under either driver. An idle stop is not a death and never gets a "continue". Its background
 jobs keep running (§app.background-jobs/keeping). A tab that had it open keeps
 its rows and draft and doesn't reconnect: its socket, a reconnect or a server restart never starts
@@ -279,8 +311,17 @@ Its workers don't hold a reload: they run in
 processes of their own, keep working through it and are reattached (§app.chat-processes/workers);
 only a working worker of another backend, which runs inside the chat's process, still holds it. Nor
 do its background jobs, which keep running through it (§app.background-jobs/keeping). Reloads run one
-at a time. The server first starts a replacement process and waits up to 30 s for it to boot; only
-then does it ask the old process to close. The old process refuses if it is no longer quiet; the
+at a time. The server first starts a replacement process and waits up to 60 s for it to boot, the
+one deadline a start has (§app.chat-processes/supervision), with the same head start; only
+then does it ask the old process to close. A replacement whose process ends first fails the reload
+at once. One still running and using CPU when the 60 s run out is only slow, not broken code: it is
+stopped, the chat keeps its old process on the code it runs, with no failure shown, and the reload is
+tried again later. Two such slow replacements in a row (any chats', with no reload that worked
+between them) stop the automatic reloads until the server restarts, and the second chat shows it as
+a failed boot does, keeping its old process, the reason saying the new code's starts ran out of
+time while using CPU, so a new code that spins without ever answering never runs chat
+after chat for 60 s each; "Reload Now" still tries. A replacement alive but using no CPU when the
+time runs out is a failed boot as before. The old process refuses if it is no longer quiet; the
 replacement is then stopped, and the reload is tried again later. A reload the person asked for ("Reload Now")
 that is refused this way (a reply started between the press and the close) stays asked for: the button
 reads `Reloads after this reply` and the reload is asked for again the moment that reply ends, without
@@ -467,7 +508,12 @@ passes its events back. A worker never runs inside the server's process.
   of its own in the chats' slice, or a detached session the server records. A server restart leaves
   it running, and the next server takes it back. A worker whose process doesn't start fails to
   start with the reason ("The worker's process did not start: …"); it never falls back to another
-  place. It is lowered to the worker niceness (§app.load-priority/workers).
+  place. Every failed start tells the agent that asked for it the cause once and that a retry is
+  worth it: "The worker's process did not start: {cause}. Try again shortly.", the cause being "it
+  was still starting after 60 s" for a start that was only slow (§app.chat-processes/supervision);
+  while a merge queue step holds the agents back (§app.load-priority/checks), "The merge queue is
+  checking a branch, so agents get at most K cores." comes before "Try again shortly.", K being the
+  cores the hold leaves them. It is lowered to the worker niceness (§app.load-priority/workers).
   Workers run on the server's own Bun; on a server running on Node a start is refused with
   "Workers need Bun to run Sova's chat runtime". A chat
   outside Sova (pi on its own, with no worker host) starts no worker: a spawn fails with "A worker
@@ -649,10 +695,13 @@ warm-up at its start logs and sends none of it.
   stop it exits.
 - **The server hears the step.** The chat also sends the server each step as it enters it and at
   each 10 s beat, in a frame of its own (§app.chat-processes/wire). When the server stops waiting
-  (40 s for the `hello` that says ready, 60 s for the open's answer; both as before), its log says
+  at the start's one deadline, 60 s from the start, whether for the `hello` that says ready or for
+  the open's answer, §app.chat-processes/supervision), its log says
   `stuck in <step> for N s` and how long after the start the chat's socket first answered, and so
   does the detail recorded for a chat stopped for never saying ready; a chat on older code that
-  reports no step reads `no step reported`. The error the person sees doesn't change.
+  reports no step reads `no step reported`. The error the person sees never names the step: it is as before, except
+  that a start that was only slow says so (§app/chat-processes, §chat.transcript/states,
+  §app.chat-processes/workers).
 - **Slow starts in the server's log.** A chat whose start, from its launch to its open's answer,
   took 5 s or more gets one line in the server's log with that time and the times to its first
   answer, to ready and to open; a faster start adds nothing there.

@@ -12,7 +12,8 @@ time with their jobs running: a job holds neither. Which machines and chats this
 ## §app.background-jobs/keeping — Kept automatically
 
 - **When.** When a chat's `bash` command returns and left something running, the chat moves it out
-  of its own unit straight away, into a job unit `sova-job-<state hash>-…` in `sova-jobs.slice`, and
+  of its own unit straight away, into a job unit `sova-job-<state hash>-…` in the agents' jobs slice
+  `sova-agents-jobs.slice` (§app.load-priority/cpu-share), and
   records a job. Nobody asks for this and no server is needed. The chat and the model work as
   they did: `&`, `nohup` and `setsid` simply last now.
 - **Whatever the command's outcome.** A command that failed, timed out or was cancelled, and left

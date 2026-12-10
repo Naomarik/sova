@@ -1121,9 +1121,11 @@ check on the target alone, in the same copy, fresh, with the same limit, to lear
 - **Slowed by the agents' CPU limit.** A check that ran inside the agents' CPU limit
   (§app.load-priority/checks) is slowed by it when, over the time it ran, from systemd's own CPU
   counters (on a Mac, from Sova's own count, where held back means the step itself was paused, never
-  the agents kept to their quarter, §app.load-priority/mac), all three hold: other work under the
-  limit (the chats', jobs' and services' slices) used at least 15% of the limit's cores (so other
-  work that fully uses the quarter it is held to while the queue checks counts), `sova.slice` was
+  the agents kept to their share, §app.load-priority/mac), all three hold: other work under the
+  limit (the chats', jobs' and services' slices under the agents' slice, and the old slices units an
+  earlier server started still run in, §app.load-priority/checks) used at least a quarter of the
+  limit's cores (a third of the three quarters it may use while the queue checks: 7 of 28 cores),
+  this server's ceiling slice (`sova.slice`; a copy's own, §app.load-priority/cpu-share) was
   held back (throttled) at least a tenth of that time, and the check itself used at least a tenth of
   a core on average, whatever the limit (so a check starved to a small part of the limit is still
   excused, and one that hangs never is). A slowed check cut off at its time limit is still timed on
@@ -2122,7 +2124,14 @@ Under them, the same whatever tab is chosen:
   {tip}",
   the current check ("check N of M") with a meter, when it started, how long it takes, how many
   checks the merge thread added, and **View Checks**. While a dry run runs, the card shows it in a
-  landing's place, with **Stop Dry Run** (§app.merge-queue/dry-runs). With nothing checking and no
+  landing's place, with **Stop Dry Run** (§app.merge-queue/dry-runs). While the queue's run or
+  dry run is checking and the server holds the agents back (§app.load-priority/checks), the card
+  says so in a muted line of its own under the landing's or the dry run's progress: "Agents may use
+  at most K cores while this runs.", K being the cores the hold leaves the agents, three quarters
+  of the agents' CPU limit, exactly ("21 cores" for 28, "7.5 cores" for 10, "0.75 cores" for 1).
+  The hold is the server's one hold, so between two steps of its own run a queue may still show it
+  while another project's step holds; a queue with nothing checking never does. With the limit off,
+  or where it can't apply, no line shows. With nothing checking and no
   dry run running, the card says so in its place: "Nothing being checked", then what happens next
   (or the frozen line above while a release holds the queue).
 - **Waiting**, a section that opens and closes. It starts closed each time the Merge Queue tab is

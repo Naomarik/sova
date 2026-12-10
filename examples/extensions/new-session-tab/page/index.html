@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>New Session Tab Demo</title>
+    <link rel="stylesheet" href="/design/tokens.css" />
+    <link rel="stylesheet" href="/design/base.css" />
+    <style>
+      body { margin: 0; padding: var(--space-3); background: transparent; color: var(--color-ink); font-family: var(--font-sans); }
+      .row { display: flex; flex-direction: column; gap: var(--space-1); margin-bottom: var(--space-3); }
+      label { font-size: var(--fs-caption); color: var(--color-ink-2); }
+      input, select { font: inherit; padding: var(--space-2); border: 1px solid var(--color-border); border-radius: var(--r-md); background: var(--color-bg); color: var(--color-ink); }
+      #progress { min-height: 1.5em; color: var(--color-ink-2); }
+      #error { color: var(--color-danger, #c33); }
+      .hidden { display: none; }
+    </style>
+  </head>
+  <body>
+    <main id="home" class="hidden">
+      <h1>New Session Tab Demo</h1>
+      <p id="contract">Asking Sova which contract it speaks…</p>
+      <div class="cluster">
+        <button type="button" class="button" id="open-tab">Open New Session on My Tab</button>
+        <button type="button" class="button" id="start-here">Start a Session in /tmp</button>
+      </div>
+      <p id="home-result"></p>
+    </main>
+    <main id="tab" class="hidden">
+      <div class="row">
+        <span id="where">Waiting for Sova…</span>
+      </div>
+      <div class="row">
+        <label for="kind">Where the tools run</label>
+        <select id="kind">
+          <option value="cwd">A folder on the host</option>
+          <option value="target">A target of the host</option>
+        </select>
+      </div>
+      <div class="row" id="cwd-row">
+        <label for="cwd">Folder</label>
+        <input id="cwd" value="/tmp" />
+      </div>
+      <div class="row hidden" id="target-row">
+        <label for="target">Target</label>
+        <input id="target" value="demo-box" />
+        <label for="remote-cwd">Folder on the target</label>
+        <input id="remote-cwd" value="/home/demo/repo" />
+      </div>
+      <div class="row">
+        <label for="name">A name, for the demo's own steps</label>
+        <input id="name" value="" placeholder="Type anything" />
+      </div>
+      <p id="progress" aria-live="polite"></p>
+      <p id="error" role="alert"></p>
+    </main>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

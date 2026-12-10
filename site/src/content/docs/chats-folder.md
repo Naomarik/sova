@@ -68,8 +68,8 @@ extension or another computer is refused.
 ## Old archived chats are compressed
 
 An archived chat last active more than 60 days ago is compressed in the background, a few at a
-time. It stays in the Archive with its date, folder, title, model and tags, and its second line reads
-**Compressed**. It can still be deleted, but it no longer opens: Sova keeps it only for the record and
+time. It stays in the Archive with its date, folder, title, model and tags, and its row's facts line,
+after its time, reads **Compressed**. It can still be deleted, but it no longer opens: Sova keeps it only for the record and
 reads nothing in it. A chat that is open anywhere, working, or just written is left for the next pass.
 
 **Compress old archived chats** in Settings → General, on by default, turns the automatic pass off.

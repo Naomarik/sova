@@ -2,7 +2,12 @@
  * The user's go-aheads to land a branch at one commit, kept per user outside every repository:
  *
  *   <state root>/landing.json
- *   { "v": 1, "goAheads": [ { branch, commit, session?, at, by, withoutSpecs?, withoutReview?, via?, in?, drafts? } ] }
+ *   { "v": 1, "goAheads": [ { branch, commit, session?, at, by, withoutSpecs?, withoutReview?, via?, in?, drafts?, set?, order?, id? } ] }
+ *
+ * A go-ahead covering several branches is one record (`set`: each branch at its commit, in the landing order the chat
+ * chose, `branch`/`commit` the 1st's). A chat's reorder of its own queued branches is a record too (`by:
+ * "chat-reorder"`, `set` in the new order, `id` naming the tool's result). Neither the set's order nor `order` is
+ * trusted from here: the queue takes both from the tool's own result in the chat's saved conversation.
  *
  * The `worktree` tool's `land` writes one (`by: "owner-chat"`) for the user's word typed in the branch's own chat
  * (read by `typedGoAhead`, never a message another sender sent: `newestUserMessage`). Sova's merge queue reads those
@@ -25,8 +30,19 @@ export const LANDING_FILE_NAME = "landing.json";
 export const LANDING_KEPT = 200;
 /** Who recorded a go-ahead: the user's word typed in the branch's own chat (`worktree land`, "owner-chat"); the other
  *  values are older records' (kept readable). */
-export type GoAheadBy = "land-it" | "owner-chat" | "captain-chat" | "overseer-card" | "page";
-export const GO_AHEAD_BY: readonly GoAheadBy[] = ["land-it", "owner-chat", "captain-chat", "overseer-card", "page"];
+export type GoAheadBy = "land-it" | "owner-chat" | "chat-reorder" | "captain-chat" | "overseer-card" | "page";
+export const GO_AHEAD_BY: readonly GoAheadBy[] = ["land-it", "owner-chat", "chat-reorder", "captain-chat", "overseer-card", "page"];
+
+/** How a landing takes its place in the merge queue's line: "strict" holds everything approved after it while it is
+ *  out of the line (a set in order: each holds the next); "any" (or absent) lets others pass, as a plain Land does. */
+export type LandOrder = "strict" | "any";
+export const LAND_ORDERS: readonly LandOrder[] = ["strict", "any"];
+
+/** One branch of a go-ahead or a reorder, at its commit. */
+export interface SetBranch {
+	branch: string;
+	commit: string;
+}
 
 export interface GoAhead {
 	branch: string;
@@ -49,6 +65,12 @@ export interface GoAhead {
 	/** The branch's spec drafts as they were at the approval (one hash over the files under each draft's spec/,
 	    each draft's own hash, the names), so a later change to them holds the branch. */
 	drafts?: DraftsSeen;
+	/** Several branches in one go-ahead (or a reorder), in the order the chat chose; `branch`/`commit` are the 1st's. */
+	set?: SetBranch[];
+	/** The order the chat chose (a claim: the queue reads it from the tool's result, never from here). */
+	order?: LandOrder;
+	/** A reorder's id, the same as its tool result's (`details.reorder.id`). */
+	id?: string;
 }
 
 /** The request the user's words asked for. */
@@ -89,11 +111,31 @@ const SHA = /^[0-9a-f]{40}([0-9a-f]{24})?$/;
 const isRec = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const str = (v: unknown): v is string => typeof v === "string" && v.length > 0 && v.length <= 512;
 
+/** At most this many branches in one go-ahead or reorder. */
+export const SET_MAX = 20;
+
+/** A list of branches at their commits, each branch once, 1 to SET_MAX of them; null otherwise. */
+export function cleanSet(v: unknown): SetBranch[] | null {
+	if (!Array.isArray(v) || !v.length || v.length > SET_MAX) return null;
+	const out: SetBranch[] = [];
+	for (const b of v) {
+		if (!isRec(b) || !str(b.branch) || typeof b.commit !== "string" || !SHA.test(b.commit) || out.some((o) => o.branch === b.branch)) return null;
+		out.push({ branch: b.branch, commit: b.commit });
+	}
+	return out;
+}
+
+const isOrder = (v: unknown): v is LandOrder => typeof v === "string" && (LAND_ORDERS as readonly string[]).includes(v);
+
 function cleanGoAhead(v: unknown): GoAhead | null {
 	if (!isRec(v) || !str(v.branch) || typeof v.commit !== "string" || !SHA.test(v.commit) || !str(v.at)) return null;
 	if (typeof v.by !== "string" || !(GO_AHEAD_BY as readonly string[]).includes(v.by)) return null;
 	const drafts = cleanDrafts(v.drafts);
-	return { branch: v.branch, commit: v.commit, ...(str(v.session) ? { session: v.session } : {}), at: v.at, by: v.by as GoAheadBy, ...(v.withoutSpecs === true ? { withoutSpecs: true as const } : {}), ...(v.withoutReview === true ? { withoutReview: true as const } : {}), ...(typeof v.via === "string" && (REQUEST_VIAS as readonly string[]).includes(v.via) ? { via: v.via as RequestVia } : {}), ...(str(v.in) ? { in: v.in } : {}), ...(drafts ? { drafts } : {}) };
+	// A set that is damaged, or whose 1st isn't the record's branch at its commit, makes the record no go-ahead at all.
+	const set = v.set === undefined ? undefined : cleanSet(v.set);
+	if (set === null || (set && (set[0]!.branch !== v.branch || set[0]!.commit !== v.commit))) return null;
+	if (v.by === "chat-reorder" && (!set || !str(v.id))) return null;
+	return { branch: v.branch, commit: v.commit, ...(str(v.session) ? { session: v.session } : {}), at: v.at, by: v.by as GoAheadBy, ...(v.withoutSpecs === true ? { withoutSpecs: true as const } : {}), ...(v.withoutReview === true ? { withoutReview: true as const } : {}), ...(typeof v.via === "string" && (REQUEST_VIAS as readonly string[]).includes(v.via) ? { via: v.via as RequestVia } : {}), ...(str(v.in) ? { in: v.in } : {}), ...(drafts ? { drafts } : {}), ...(set ? { set } : {}), ...(isOrder(v.order) ? { order: v.order } : {}), ...(str(v.id) ? { id: v.id } : {}) };
 }
 
 const HEX = /^[0-9a-f]{64}$/;
@@ -161,13 +203,16 @@ export function withLandingLock<T>(file: string, fn: () => T): T {
 	}
 }
 
-/** Record the user's go-ahead for a branch at one commit (a newer one for the same branch and commit replaces it). */
+/** Record the user's go-ahead for a branch at one commit (a newer one for the same branch and commit replaces it), or
+ *  for a set (the same set again replaces it), or a chat's reorder (each kept: its id is its own). */
 export function recordGoAhead(rec: GoAhead, file: string = landingFile()): void {
 	const ok = cleanGoAhead(rec);
 	if (!ok) throw new Error("Not a go-ahead: it needs a branch and a full commit sha.");
+	const setKey = (g: GoAhead) => (g.set ?? [g]).map((b) => `${b.branch}@${b.commit}`).sort().join(" ");
+	const same = (g: GoAhead) => (ok.by === "chat-reorder" ? g.by === "chat-reorder" && g.id === ok.id : g.by !== "chat-reorder" && setKey(g) === setKey(ok));
 	withLandingLock(file, () => {
 		const d = readLanding(file);
-		d.goAheads = [...d.goAheads.filter((g) => !(g.branch === ok.branch && g.commit === ok.commit)), ok];
+		d.goAheads = [...d.goAheads.filter((g) => !same(g)), ok];
 		writeLanding(file, d);
 	});
 }
@@ -219,7 +264,7 @@ const NOT_NOW = /\b(?:don'?t|dont|do not|never|not|no|should|shall|why|what|how|
  * merge request", "land it as a PR"): `via` names it (a pull request on GitHub, a merge request on GitLab), the same
  * rules applying to its verb. → {withoutSpecs, withoutReview, via?} | null (not a go-ahead).
  */
-export function typedGoAhead(message: string): { withoutSpecs: boolean; withoutReview: boolean; via?: RequestVia } | null {
+export function typedGoAhead(message: string): TypedGoAhead | null {
 	if (typeof message !== "string") return null;
 	const text = ownPart(message);
 	if (NOT_TYPED.test(text) || !text.trim()) return null;
@@ -231,7 +276,137 @@ export function typedGoAhead(message: string): { withoutSpecs: boolean; withoutR
 	if (/\bnot yet\b|\bdon'?t\b|\bdo not\b/.test(line)) return null;
 	const asked = (open && open.index === at ? open[1] : undefined) ?? (verb ? AS_REQUEST.exec(line.slice(verb.index))?.[1] : undefined);
 	const via: RequestVia | undefined = asked ? (/^(?:pr|pull request)$/.test(asked) ? "github-pr" : "gitlab-mr") : undefined;
-	return { withoutSpecs: /\bwithout (?:its |the |any )?specs?\b/i.test(text), withoutReview: /\b(?:skip(?:ping)? (?:the |its )?review|without (?:the |its |a |any )?review|no review)\b/i.test(text), ...(via ? { via } : {}) };
+	const order = orderWords(line);
+	const then = thenWords(line.slice(at));
+	const several = SEVERAL.test(line.slice(at));
+	return { withoutSpecs: /\bwithout (?:its |the |any )?specs?\b/i.test(text), withoutReview: /\b(?:skip(?:ping)? (?:the |its )?review|without (?:the |its |a |any )?review|no review)\b/i.test(text), ...(via ? { via } : {}), ...(order ? { order } : {}), ...(then ? { then } : {}), ...(several ? { several: true as const } : {}) };
+}
+
+/** The user's go-ahead (`typedGoAhead`): its flags, and what it says of the order. */
+export interface TypedGoAhead {
+	withoutSpecs: boolean;
+	withoutReview: boolean;
+	via?: RequestVia;
+	/** "in order", "in strict order", "one after another": strict; "any order", "let others pass": any. */
+	order?: LandOrder;
+	/** "land a then b (then c)": the names in the order said (raw words; `userOrder` matches them to branches). */
+	then?: string[];
+	/** "land all", "land both", "land them": the user spoke of several branches (the chat still judges which). */
+	several?: true;
+}
+
+const ANY_ORDER = /\b(?:in )?any order\b|\bwhatever order\b|\bno particular order\b|\blet (?:the )?others pass\b/;
+/** Strict words, said of the landing itself: "strict order" anywhere; "in (that) order", "in sequence", "one after
+ *  another" only in the clause of the verb (no comma or stop between), and never "looks / is / all good ... in order". */
+const STRICT_ORDER = /\bstrict(?:ly)? (?:in )?order\b|\b(?:land|merge)\b[^,.;:!?]*?(?:\bin (?:the same |that |this |the right |the given )?order\b(?!\s+to\b)|\bin sequence\b|\bone (?:after|by) (?:another|the other|one)\b)/;
+const NOT_ORDER = /\b(?:looks?|is|are|seems?|was|were|all good and)\s+in order\b/;
+/** What the first line says of the order, "any order" read before "in order". */
+function orderWords(line: string): LandOrder | undefined {
+	return ANY_ORDER.test(line) ? "any" : STRICT_ORDER.test(line) && !NOT_ORDER.test(line) ? "strict" : undefined;
+}
+
+const SEVERAL = /\b(?:all|both|them|these|those|everything|every branch|each)\b/;
+const NAME = String.raw`([a-z0-9_][\w./-]*)`;
+const THEN_FIRST = new RegExp(`${NAME}(?:\\s+first)?\\s*,?\\s+(?:and\\s+)?then\\s+(?:land\\s+|merge\\s+)?${NAME}`, "g");
+const THEN_MORE = new RegExp(`^(?:\\s+last)?\\s*,?\\s+(?:and\\s+)?then\\s+(?:land\\s+|merge\\s+)?${NAME}`);
+/** "a then b", "a first, then b, then c": the names in that order (2 or more), else undefined. */
+function thenWords(line: string): string[] | undefined {
+	THEN_FIRST.lastIndex = 0;
+	const m = THEN_FIRST.exec(line);
+	if (!m) return undefined;
+	const names = [m[1]!.replace(/[.,]+$/, ""), m[2]!.replace(/[.,]+$/, "")];
+	let rest = line.slice(m.index + m[0].length);
+	for (let n = THEN_MORE.exec(rest); n; n = THEN_MORE.exec(rest)) {
+		names.push(n[1]!.replace(/[.,]+$/, ""));
+		rest = rest.slice(n[0].length);
+	}
+	return names;
+}
+
+/** Whether the user's word `name` names `branch`: the branch itself, or its last part ("a" names feat/a). */
+export function namesBranch(name: string, branch: string): boolean {
+	const n = name.toLowerCase();
+	const b = branch.toLowerCase();
+	return n === b || b.endsWith(`/${n}`);
+}
+
+/**
+ * The landing order the user's words make of the chat's (`branches`, in the chat's order): the branches "a then b" names
+ * take the places the named ones held, in the order said (the others keep theirs), and the set is in order; "in order" /
+ * "any order" set the order whatever the chat chose. A set of one is strict only when the user's words say so (a plain
+ * "land it" lets others pass). → the branches and the order (undefined: let others pass).
+ */
+export function userOrder<T extends { branch: string }>(branches: readonly T[], chat: LandOrder | undefined, word: Pick<TypedGoAhead, "order" | "then">): { branches: T[]; order: LandOrder | undefined } {
+	const out = [...branches];
+	const named: T[] = [];
+	for (const n of word.then ?? []) {
+		const b = out.find((x) => namesBranch(n, x.branch) && !named.includes(x));
+		if (b) named.push(b);
+	}
+	const sequenced = named.length >= 2;
+	if (sequenced) {
+		const slots = out.map((b, i) => (named.includes(b) ? i : -1)).filter((i) => i >= 0);
+		slots.forEach((slot, k) => (out[slot] = named[k]!));
+	}
+	const order = word.order ?? (sequenced ? "strict" : branches.length > 1 ? chat : undefined);
+	return { branches: out, order };
+}
+
+/** One branch of a `land` result's set: its place in the landing order (1st = 1). */
+export interface LandedBranch extends SetBranch {
+	position: number;
+}
+
+/**
+ * `worktree land`'s result, `details.landing` (a contract with Sova's merge queue, server/merge-queue/typed-word.ts):
+ * the 1st branch's `branch` and `commit` with the user's flags, as a single go-ahead has always been, and, new, `order`
+ * (what the chat chose, or the user's words said) and, for several branches, `set` (each at its commit and place, 1st
+ * first). A result of the older shape (no `set`) reads as a set of one.
+ */
+export interface LandingDetails {
+	branch: string;
+	commit: string;
+	withoutSpecs: boolean;
+	withoutReview: boolean;
+	via?: RequestVia;
+	order?: LandOrder;
+	set?: LandedBranch[];
+	/** Branches the chat left out of the go-ahead, each with why (what it told the user). */
+	leftOut?: { branch: string; why: string }[];
+}
+
+/** `worktree reorder`'s result, `details.reorder`: the chat's queued branches in their new order, and the order. */
+export interface ReorderDetails {
+	id: string;
+	set: LandedBranch[];
+	order?: LandOrder;
+}
+
+/** The branches a `land` result names, in its order (the list's: 1st first), and its order; null when it names none (an error's details).
+ *  Both shapes: `{branch, commit}` (one), `{branch, commit, set}` (several, the 1st being `branch`). */
+export function landingSetOf(v: unknown): { set: SetBranch[]; order?: LandOrder } | null {
+	if (!isRec(v) || !str(v.branch) || typeof v.commit !== "string") return null;
+	const set = v.set === undefined ? [{ branch: v.branch, commit: v.commit }] : cleanSet(v.set);
+	if (!set || set[0]!.branch !== v.branch || set[0]!.commit !== v.commit) return null;
+	return { set, ...(isOrder(v.order) ? { order: v.order } : {}) };
+}
+
+/** A `reorder` result's id, branches in their new order, and order; null when it isn't one. */
+export function reorderOf(v: unknown): { id: string; set: SetBranch[]; order?: LandOrder } | null {
+	if (!isRec(v) || !str(v.id)) return null;
+	const set = cleanSet(v.set);
+	return set ? { id: v.id, set, ...(isOrder(v.order) ? { order: v.order } : {}) } : null;
+}
+
+/** Whether two lists name the same branches at the same commits, whatever their order. */
+export function sameSet(a: readonly SetBranch[], b: readonly SetBranch[]): boolean {
+	return a.length === b.length && a.every((x) => b.some((y) => y.branch === x.branch && y.commit === x.commit));
+}
+
+/** "1st", "2nd", "3rd", "4th", "11th", "21st". */
+export function ordinal(n: number): string {
+	const t = n % 100;
+	return `${n}${t >= 11 && t <= 13 ? "th" : n % 10 === 1 ? "st" : n % 10 === 2 ? "nd" : n % 10 === 3 ? "rd" : "th"}`;
 }
 
 /** A held note's start (Sova's merge queue): a block that begins with this line, after a blank one. */

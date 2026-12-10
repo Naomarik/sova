@@ -4,14 +4,14 @@ alsoUpdate: ["pi-config/extensions/worktrees/README.md"]
 ---
 # worktrees
 
-The git worktrees a session works in: the parent agent's `worktree` tool (create, attach, detach, merge, land, done, undone, list),
+The git worktrees a session works in: the parent agent's `worktree` tool (create, attach, detach, merge, land, reorder, done, undone, list),
 kept in the session's `worktrees` entry. Workers may start only in the session cwd or an active tracked worktree,
 and each merge becomes a card.
 
 ## What lives here
 
 - [`README.md`](../../../pi-config/extensions/worktrees/README.md).
-- Tests: `cd pi-config/extensions/worktrees && node --test state.test.ts git.test.ts spec.test.ts landing.test.ts served.test.ts mark.test.ts own-drafts.test.ts set-aside.test.ts safety-net.test.ts && node tests/run.mjs`.
+- Tests: `cd pi-config/extensions/worktrees && node --test state.test.ts git.test.ts spec.test.ts landing.test.ts landing.integration.test.ts served.test.ts mark.test.ts own-drafts.test.ts set-aside.test.ts safety-net.test.ts && node tests/run.mjs`.
 
 ## What Sova relies on
 
@@ -54,9 +54,14 @@ and each merge becomes a card.
   `typedGoAhead`, and never one a sent marker names, `newestUserMessage`, §chat.worktrees/land-own-word); Sova's
   merge queue reads each new record once and approves the branch at that commit only when the named chat's saved
   conversation bears it out (`server/merge-queue/ingest.ts`, `typed-word.ts`, `typed-check.ts`): the tool's own `land`
-  result (`details.landing` with that branch and commit) on its active branch, the user's newest message before it read
-  by those same two functions, a chat working on the branch, each message taken once. So the result's
-  `details.landing` shape and both functions are a contract with the queue: change them together.
+  result (`details.landing` with that branch and commit, or with exactly the record's `set` of branches) on its active
+  branch, the user's newest message before it read by those same two functions, a chat working on every branch, each
+  message taken once. A set's landing order and `order` come from that result (never the record), the user's words over
+  them (`userOrder`); a set is queued whole or not at all, and only with each branch marked done. `worktree reorder`
+  writes a `by: "chat-reorder"` record whose `details.reorder` result (`{id, set, order?}`) the queue checks the same
+  way, with no user word. So the results' `details.landing` and `details.reorder` shapes, `landingSetOf`, `reorderOf`,
+  `userOrder` and both functions are a contract with the queue (`typed-word.ts`, `typed-check.ts`, `ingest.ts`): change
+  them together; the older single-branch result shape stays readable (a chat keeps its code until it reloads).
   Older records of other kinds stay readable. Only in a repo the merge queue serves: there `worktree merge` into the
   queue's target is refused; in any other repo `merge` into main is plain and `land` is that same plain merge, recording nothing.
 - `mark.ts` (builtins only): `worktree done` / `undone`, the chat's own word that a branch's work is finished. The tool

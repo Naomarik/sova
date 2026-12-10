@@ -332,7 +332,7 @@ untouched.
 
 ## §chat.images/composer-attachments — Composer attachments
 
-Images attach to the next message by paste, drop or the Commands palette's Attach images row, upload at once,
+Images attach to the next message by paste, drop or the command palette's Attach images action, upload at once,
 and wait in a pending list above the textarea.
 
 There are three ways in, and all three feed the same pending list.
@@ -352,8 +352,9 @@ There are three ways in, and all three feed the same pending list.
    - On the **window**, `preventDefault()` for `dragover`/`drop` anywhere else. Otherwise a stray
      drop makes the browser navigate away to the image.
    - While the composer is disabled, never set `data-drop`, and ignore the drop.
-3. **File picker.** The **Attach images** row of the Commands palette's This chat group (the
-   composer's `plus` opens it, §app.command-palette/rows) opens the hidden
+3. **File picker.** The **Attach images** action of the command palette (`Ctrl/⌘+K`, or the
+   composer's `plus`, §app.command-palette/rows), or the Attach images key (no key by default,
+   §app.keyboard/actions), opens the hidden
    `<input type="file" multiple accept="image/png,image/jpeg,image/gif,image/webp">` within the
    same click or key press, then closes the palette. The input stays the composer's: the palette
    only asks for it, and asks before anything else runs, since a phone's browser opens a picker

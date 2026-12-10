@@ -1,0 +1,156 @@
+{
+  "§app.keyboard/actions": {
+    "kind": "behavior",
+    "code": [
+      "src/commands/keys.ts",
+      "src/commands/keys.test.ts",
+      "src/commands/app-keys.ts",
+      "src/commands/chat-acts.ts",
+      "src/commands/chat-acts.test.ts",
+      "src/lib/session-actions.ts",
+      "src/lib/message-actions.ts",
+      "src/lib/message-actions.test.ts",
+      "src/components/ChatView.tsx",
+      "src/components/WatchView.tsx",
+      "src/App.tsx"
+    ],
+    "requires": [
+      "§app.keyboard/table",
+      "§app.command-palette/picking",
+      "§app.command-palette/disabled",
+      "§app.session-list/drop-overlay",
+      "§chat.transcript/message-actions"
+    ],
+    "authority": "accepted",
+    "evidence": "reviewed"
+  },
+  "§app.keyboard/hover-text": {
+    "kind": "behavior",
+    "code": [
+      "src/commands/keys.ts",
+      "src/commands/keys.test.ts",
+      "src/components/ComposerMenu.tsx",
+      "src/components/Composer.tsx",
+      "src/components/Sidebar.tsx",
+      "src/components/SessionView.tsx",
+      "src/components/SessionPane.tsx",
+      "src/components/SessionDetails.tsx",
+      "src/components/WorktreesControl.tsx"
+    ],
+    "requires": [
+      "§app.keyboard/table"
+    ],
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-10T06:05Z",
+      "source": "pi-session:46b3d3b4-a487-4bc2-9f65-8d21ac8a0c93#47059323"
+    }
+  },
+  "§app.keyboard/navigation": {
+    "kind": "behavior",
+    "code": [
+      "src/commands/keys.ts",
+      "src/commands/app-keys.ts",
+      "src/lib/session-step.ts",
+      "src/lib/session-step.test.ts",
+      "src/components/Sidebar.tsx",
+      "src/components/WorktreesControl.tsx",
+      "src/components/ChangesKeyDialog.tsx",
+      "src/App.tsx"
+    ],
+    "requires": [
+      "§app.keyboard/table",
+      "§chat.changes/entry",
+      "§chat.composer/worktrees-control",
+      "§app/new-session-dialog"
+    ],
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-10T08:22Z",
+      "source": "pi-session:46b3d3b4-a487-4bc2-9f65-8d21ac8a0c93#107a32a0"
+    }
+  },
+  "§app.keyboard/sets": {
+    "kind": "behavior",
+    "code": [
+      "shared/keyboard-sets.ts",
+      "server/keybindings.ts",
+      "server/keybindings.test.ts",
+      "server/app.ts",
+      "src/lib/keyboard-sets.ts",
+      "src/lib/keyboard-sets.test.ts",
+      "src/lib/api.ts",
+      "src/App.tsx"
+    ],
+    "requires": [
+      "§app.keyboard/table"
+    ],
+    "authority": "accepted",
+    "evidence": "reviewed"
+  },
+  "§app.keyboard/settings-tab": {
+    "kind": "behavior",
+    "code": [
+      "src/components/KeyboardSettings.tsx",
+      "src/components/KeyboardSettings.css",
+      "src/lib/keyboard-sets.ts",
+      "src/lib/keyboard-sets.test.ts",
+      "src/lib/key-bindings.ts",
+      "src/lib/key-bindings.test.ts",
+      "src/components/SettingsDialog.tsx",
+      "src/lib/settings-nav.ts",
+      "src/lib/settings-nav.test.ts",
+      "src/commands/keys.test.ts"
+    ],
+    "requires": [
+      "§app.keyboard/sets",
+      "§app.keyboard/table",
+      "§app/settings-dialog"
+    ],
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-10T13:37Z",
+      "source": "pi-session:46b3d3b4-a487-4bc2-9f65-8d21ac8a0c93#0d3f8a73"
+    }
+  },
+  "§app.keyboard/table": {
+    "kind": "behavior",
+    "code": [
+      "src/commands/keys.ts",
+      "src/commands/keys.test.ts",
+      "src/lib/key-bindings.ts",
+      "src/lib/key-bindings.test.ts",
+      "src/lib/type-anywhere.ts",
+      "src/App.tsx"
+    ],
+    "requires": [
+      "§chat.composer/type-anywhere"
+    ],
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-10T08:22Z",
+      "source": "pi-session:46b3d3b4-a487-4bc2-9f65-8d21ac8a0c93#107a32a0"
+    }
+  },
+  "§app/keyboard": {
+    "kind": "surface",
+    "code": [
+      "src/commands/keys.ts",
+      "src/lib/key-bindings.ts",
+      "src/lib/keyboard-sets.ts",
+      "src/components/KeyboardSettings.tsx",
+      "server/keybindings.ts",
+      "shared/keyboard-sets.ts"
+    ],
+    "authority": "accepted",
+    "evidence": "reviewed"
+  }
+}

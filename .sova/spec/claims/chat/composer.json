@@ -17,7 +17,7 @@
       "§chat.images/composer-attachments"
     ],
     "authority": "accepted",
-    "evidence": "verified",
+    "evidence": "reviewed",
     "code": [
       "src/components/ChatView.tsx",
       "src/components/Composer.tsx",
@@ -31,7 +31,8 @@
       "src/components/EffortRing.tsx",
       "src/lib/run-status.ts",
       "src/components/WorktreesControl.tsx",
-      "src/shell-mode.css"
+      "src/shell-mode.css",
+      "src/commands/keys.ts"
     ],
     "agreed": {
       "by": "user",
@@ -84,7 +85,7 @@
   "§chat.composer/composer-flyout": {
     "kind": "behavior",
     "authority": "accepted",
-    "evidence": "verified",
+    "evidence": "reviewed",
     "code": [
       "server/chat-manager.ts",
       "server/index.ts",
@@ -102,7 +103,8 @@
       "src/components/EffortRing.tsx",
       "src/components/ModelPickButton.tsx",
       "src/design/base.css",
-      "src/lib/effort.test.ts"
+      "src/lib/effort.test.ts",
+      "src/commands/keys.ts"
     ],
     "agreed": {
       "by": "user",
@@ -353,10 +355,12 @@
       "§app.subagents-pane/shell-a-third-column",
       "§workspace.groups/the-group-composer",
       "§workspace.groups/keyboard",
-      "§chat.shell-mode/box"
+      "§chat.shell-mode/box",
+      "§app.keyboard/table",
+      "§app.keyboard/navigation"
     ],
     "authority": "accepted",
-    "evidence": "verified",
+    "evidence": "reviewed",
     "code": [
       "src/lib/type-anywhere.ts",
       "src/lib/type-anywhere.test.ts",
@@ -369,12 +373,13 @@
       "package.json",
       "src/lib/shell-mode.ts",
       "src/lib/shell-box.ts",
-      "src/lib/shell-box.browser.test.ts"
+      "src/lib/shell-box.browser.test.ts",
+      "src/lib/key-bindings.ts"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-11-07T13:31Z",
-      "source": "pi-session:01a1b2ec-ac6a-73d4-9fe9-b83cb85cdc7f#f856a549"
+      "by": "user",
+      "at": "2026-12-10T08:22Z",
+      "source": "pi-session:46b3d3b4-a487-4bc2-9f65-8d21ac8a0c93#107a32a0"
     }
   },
   "§chat.composer/waiting-badge": {

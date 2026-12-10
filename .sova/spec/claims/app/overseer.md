@@ -2116,7 +2116,7 @@ head's height, so a width change is no layout shift.
   - **The main part** is a link to `#/overseer`: the **eye** icon, then the word **Overseer**, then
     the unread count (below) as an inline pill after the word ("Overseer 3"). Its `aria-label` is
     "Overseer", or "Overseer · {n} new message(s)" while the count shows, and its `title` adds
-    " · Alt+O". It is tinted (`aria-current="page"`) while `#/overseer` is the route.
+    its key, " (Alt+O)", as the key table has it (§app.keyboard/hover-text). It is tinted (`aria-current="page"`) while `#/overseer` is the route.
   - **The ▾ part** is a separate 44×44 button joined to the main part: one shared outline, a thin
     divider between them. It is named "Project overseers" and announced as opening a menu
     (`aria-haspopup="menu"`, `aria-expanded`). It is drawn only once at least one of this
@@ -2164,7 +2164,8 @@ head's height, so a width change is no layout shift.
   wide as the pane, with 44px rows.
 - The collapsed spine keeps the bare **eye** icon button as its entry. The eyes on each project's
   heading in the pane are unchanged (§app.session-list/organizations).
-- **Alt+O** opens the Overseer from anywhere.
+- **Alt+O** opens the Overseer from anywhere. It is the default of a rebindable key
+  (§app.keyboard/table): with another key set in Settings → Keyboard, that key opens it instead.
 - **Badge:** one count, the Overseer's own assistant messages the user hasn't seen
   (`OverseerInfo.unread`, §app.overseer/seen): an inline pill after the word on the toolbar, the
   accent pill at the eye's top-right corner on the spine (`.overseer-entry-count`, "99+" past 99

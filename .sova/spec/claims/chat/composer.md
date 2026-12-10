@@ -7,7 +7,7 @@ In Focus (§chat.transcript/focus-view) it is hidden but kept, draft and all.
 
 Owns: its markup, the textarea's keys and placeholder, a character typed outside a text field
 (§chat.composer/type-anywhere), sending, steering and stopping, drafts, how big a message may be
-(§chat.composer/message-limit), the disabled reasons, the waiting badge and its dialog, the `plus` button (it opens the Commands palette, §app/command-palette), the
+(§chat.composer/message-limit), the disabled reasons, the waiting badge and its dialog, the `plus` button (it opens the command palette, §app/command-palette), the
 flyout that holds the model, login and sandbox panels, the sandbox shield, the worktrees control and its modal
 (§chat.composer/worktrees-control), the @ menu's folder read,
 and what the foot shows from a switch's first frame. Not here: the mode menu (§chat/mode-menu), the
@@ -69,9 +69,9 @@ Stop), then the foot.
       <button class="button button-icon button-ghost voice-button" type="button" aria-label="Dictate" title="Dictate">
         <span class="icon" style="--icon: url(/icons/mic.svg)" aria-hidden="true"></span>
       </button>
-      <!-- the plus: opens the Commands palette on this chat (§app.command-palette/opening) -->
+      <!-- the plus: opens the command palette on this chat, at Actions (§app.command-palette/opening) -->
       <button class="button button-icon button-ghost composer-menu-trigger" type="button" id="composer-menu-trigger"
-              aria-label="More Actions" title="More Actions" aria-haspopup="dialog" aria-expanded="false">
+              aria-label="More Actions" title="More Actions (Ctrl+K)" aria-haspopup="dialog" aria-expanded="false">
         <span class="icon" style="--icon: url(/icons/plus.svg)" aria-hidden="true"></span>
       </button>
       <!-- the model, login and sandbox panels' popover -->
@@ -105,7 +105,7 @@ Stop), then the foot.
     <div class="composer-foot">
       <!-- chat sessions only: the model indicator, the flyout's second trigger -->
       <button class="composer-model" type="button" aria-haspopup="menu" aria-controls="composer-flyout"
-              aria-expanded="false" title="zai/glm-5.3 · thinking high · Change model & thinking"
+              aria-expanded="false" title="zai/glm-5.3 · thinking high · Change model & thinking (Ctrl+P)"
               aria-label="zai/glm-5.3, thinking high — Change Model &amp; Thinking">
         <!-- the effort ring: a small 270° open ring, its arc filled to the level, a mark inside -->
         <svg class="effort-ring" data-level="high" aria-hidden="true">…track, arc, mark "H"…</svg>
@@ -334,13 +334,18 @@ is always on: there is no switch.
 
 - **A character** is any key that types one: a letter, a digit, punctuation, Shift for capitals and
   symbols, an Option (Mac) or AltGr character (`@`, `€`), and an accent key, whose character comes
-  out in the box (´ then e gives é). A held key goes on repeating into the box.
+  out in the box (´ then e gives é). A held key goes on repeating into the box. Outside a text
+  field, an Option character whose key is an app key's Alt chord is not one: by default Option with
+  O, N, D, M, W, comma or a digit 1–8 runs that app key (§app.keyboard/navigation) and types
+  nothing. In a text field it types its character (§app.keyboard/table).
 - **Keys that keep their jobs.** Space, Enter, Tab, Esc, the arrows, Page Up/Down, Home/End,
   Backspace and Delete; every Ctrl or ⌘ chord (Ctrl/⌘+C still copies), Ctrl+Alt with a letter or a
   digit included (an AltGr character, which Windows reports as Ctrl+Alt, still types); plain Alt
-  on Windows and Linux; and the app's own keys (§app/command-palette): `/`
-  session search, `?` Keyboard Shortcuts and Alt+O the Overseer. So `/` from outside the box never
-  starts a slash command: click in the box first.
+  on Windows and Linux; and the app's own keys (§app.keyboard/table), as the person's keyboard set
+  has them: by default `/` session search, `?` Keyboard Shortcuts, `Alt+G` with the key after it (a page, §app.keyboard/navigation); and any plain key the
+  person binds to an action in Settings → Keyboard. A key that starts or completes a sequence
+  never types. So `/` from outside the box never starts a slash command: click in the box first. Every letter
+  starts a message by default, `j`, `k` and `g` included, until the person binds one to an action.
 - **Which box.** The open chat's, the Overseer's or a project overseer's. In a workspace, the
   focused pane's box, or the group box (§workspace.groups/the-group-composer) while Send to All is
   on (§workspace.groups/keyboard).
@@ -492,11 +497,13 @@ Everything you do to a session that isn't typing starts at one ghost `plus` butt
 Commands) and took the model trigger and the session's own facts out of the head (§chat/transcript): the
 composer is where the session is acted on, and the head is for reading.
 
-**The `plus` button opens the Commands dialog** (§app.command-palette/opening), at every width,
-on the chat it belongs to. It lists this chat's four actions and nothing else — Attach images, Hide
-tool calls, Hide thinking and Playbooks (§app.command-palette/rows); undoing the last turn is the
-Timeline's Rewind (§chat.timeline/rewind). The button has no popover of its own:
-`aria-haspopup="dialog"`, and `aria-expanded` true while the dialog it opened is open. Its `aria-label` and `title` stay "More Actions".
+**The `plus` button opens the command palette** (§app.command-palette/opening), at every width,
+on its Actions tab, every chat action acting on the chat the button belongs to: among them Attach
+images, Hide tool calls, Hide thinking and Playbooks (§app.command-palette/rows); undoing the last
+turn is the Timeline's Rewind (§chat.timeline/rewind). The button has no popover of its own:
+`aria-haspopup="dialog"`, and `aria-expanded` true while the dialog it opened is open. Its
+`aria-label` stays "More Actions"; its `title` adds the palette's key, "More Actions (Ctrl+K)"
+(§app.keyboard/hover-text).
 
 **One popover, up to three triggers and four panels.** The sandbox shield (§chat.composer/sandbox-shield)
 opens the **sandbox** panel: the Sandbox group alone, its one place. The model indicator in `.composer-foot` (§chat/composer) opens the **model**
@@ -511,7 +518,8 @@ measured on whichever element opened it, and closing returns focus there. The co
 flyout's handle (`show(panel, anchor)` · `close()` · `open` · `anchor`, handed over once on
 mount), so the indicator can toggle the menu it opened and mirror its state in `aria-expanded`.
 
-The model row and the ladder live in the panel the indicator names, not in the Commands dialog:
+The model row and the ladder live in the panel the indicator names, not in the command palette (its
+Switch model only opens this panel, §app.command-palette/picking):
 one control, one way in, and the thing that says what the session runs is the thing that changes
 it.
 
@@ -568,7 +576,7 @@ it.
   bound in chat sessions only; watch sessions print as usual.
 - **Rows.** The panels' rows; §design.copy-deck/composer-flyout is the inventory. Model and
   Thinking are the model panel's, the Sandbox group the sandbox panel's. Attach images, Playbooks,
-  Hide tool calls and Hide thinking are the Commands dialog's rows
+  Hide tool calls and Hide thinking are the command palette's actions
   (§app.command-palette/rows), not the flyout's.
   - **Model** is the model panel's first row: the current id in mono with its provider, and a
     chevron. It's the picker's trigger: `aria-haspopup="true"`, and while a switch is pending it's `aria-busy` with a
@@ -633,7 +641,7 @@ While this chat's runtime has the sandbox extension, the composer foot shows a s
 right end, just before the mode switch, in every state (§chat.sandbox/states). It is a control:
 a button that opens the flyout on its **sandbox** panel, anchored above the shield, holding the
 Sandbox group (§chat.composer/composer-flyout). It is the one place to set the sandbox: the
-Commands palette the `plus` opens has no Sandbox rows. Clicking it again, or
+command palette the `plus` opens has no Sandbox rows. Clicking it again, or
 `Esc`, closes it, and focus returns to the shield.
 
 ```html

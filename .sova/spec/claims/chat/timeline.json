@@ -129,7 +129,7 @@
       "§chat.transcript/message-actions"
     ],
     "authority": "accepted",
-    "evidence": "verified",
+    "evidence": "reviewed",
     "code": [
       "server/chat-manager.ts",
       "src/components/ChatView.tsx",

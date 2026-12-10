@@ -128,8 +128,9 @@ placeholder must never be read as a local folder.
 
 ## §chat.playbooks/entry-point — Entry point
 
-The Commands palette's This chat group has a **Playbooks** row, after Hide thinking
-(§app.command-palette/rows); the composer's `plus` opens the palette. It closes the palette and
+The command palette has a **Playbooks** action, after Attach images (§app.command-palette/rows);
+`Ctrl/⌘+K` opens the palette, and so does the composer's `plus`, on its Actions tab. The Playbooks
+key (no key by default, §app.keyboard/actions) opens the dialog the same way. It closes the palette and
 opens the dialog on step 1, or on step 2 of the playbook you left text in (below).
 
 - **Only a chat open in Sova sends one** (`ChatView` passes `onPlaybooks`). In a watch view (a

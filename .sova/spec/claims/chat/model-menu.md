@@ -155,7 +155,7 @@ Keys open the picker, move through it, open a provider, choose a model or close 
 
 | Key | Where | Does |
 |---|---|---|
-| `Ctrl+P` / `⌘P` | anywhere while a **chat** session is open | Opens the flyout on this panel's first step, and closes it if that panel is already open. Call `preventDefault()` so print never fires. In watch sessions and on the list view it isn't bound, and the browser prints as usual |
+| `Ctrl+P` / `⌘P` | anywhere while a **chat** session is open | Opens the flyout on this panel's first step, and closes it if that panel is already open. Call `preventDefault()` so print never fires. In watch sessions and on the list view it isn't bound, and the browser prints as usual. It is the default of a rebindable key (§app.keyboard/table): with another key set in Settings → Keyboard, that key does this and `Ctrl/⌘+P` prints again. The command palette's Switch model does the same (§app.command-palette/picking) |
 | `Enter` / `Space` | on the flyout's Model row | Opens this panel |
 | `↓` / `↑` | in the menu | Moves the active option, wrapping. While changing is blocked the model rows are disabled but it still moves through them, so the list stays browsable, and `Enter` on one does nothing |
 | `PageDown` / `PageUp` | in the menu | Moves 8 options |

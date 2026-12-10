@@ -48,7 +48,9 @@
       "src/components/ComposerMenu.tsx",
       "src/design/base.css",
       "src/lib/model-picker.ts",
-      "src/lib/model-picker.test.ts"
+      "src/lib/model-picker.test.ts",
+      "src/commands/keys.ts",
+      "src/components/CommandPalette.tsx"
     ]
   },
   "§chat.model-menu/menu": {

@@ -2,7 +2,7 @@
   "§design/deviations": {
     "kind": "note",
     "authority": "accepted",
-    "evidence": "verified",
+    "evidence": "reviewed",
     "notOwned": [
       "§design/ground-rules",
       "§design/menu-rows",

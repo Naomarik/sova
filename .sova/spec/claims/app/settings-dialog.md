@@ -9,7 +9,7 @@ is unsaved, which discards it, §app.settings-dialog/save-bar). A number box in 
 for Save keeps whatever you type in it, red until it is valid (§app.settings-dialog/number-boxes).
 
 The rail is the structure: each settings screen is one tab — General, Models, Accounts, MCP Servers, Extensions,
-Alignment, Profiles, Overseer, Notifications, Decisions, Summaries, Memory, Organizations, Merge Queue, Themes, Mesh, Public links, Outreach, Voice, Experimental. An older Sova's rail has Extensions, Subagents, Alignment there.
+Alignment, Profiles, Overseer, Notifications, Decisions, Summaries, Memory, Organizations, Merge Queue, Themes, Keyboard, Mesh, Public links, Outreach, Voice, Experimental. Keyboard holds the person's keys and keyboard sets (§app.keyboard/settings-tab). An older Sova's rail has Extensions, Subagents, Alignment there.
 Merge Queue shows one project's queue settings at a time (§app.merge-queue/settings): a project's
 **Queue Settings** opens it on that project, and its picker switches project.
 Tabs move with the arrow keys as well as the pointer, and the selected tab has focus on open: the
@@ -908,7 +908,7 @@ Folders box or the tab writes nothing.
 Every Settings tab that writes a file on the server is Save-gated: **Models**, **Profiles**
 (both halves and the default), **Overseer**, **Notifications** (the **Phone Notifications** form), **Decisions**, **Summaries**, **Memory**, **Organizations**,
 **Mesh** and **Alignment**, and on General the **Updates** form (§app/updates). A change on them is staged, never written as it is made. No form has a Save or
-Discard button of its own: saving is the dialog's. Merge Queue (below), MCP Servers (§app.mcp/settings-tab) and Extensions (§app.settings-dialog/extensions) are the tabs that save on their own.
+Discard button of its own: saving is the dialog's. Merge Queue (below), MCP Servers (§app.mcp/settings-tab), Extensions (§app.settings-dialog/extensions) and Keyboard (§app.keyboard/settings-tab, each change saved as it is made) are the tabs that save on their own.
 
 - **The footer.** Left to right: a status line, then **Save Changes**
   (primary; **Saving…** while it writes) and **Cancel** (ghost), while any gated form on any tab holds

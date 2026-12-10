@@ -41,7 +41,7 @@ words, in the composer, the session pane, the chat's queue cards and the project
 | Needs you actions | no words for what a row opens · beside the link: `Merge Branch` (a Setup proposal: its own button) · `Cancel` |
 | Needs you cut note | Some sessions may not be listed: this list stops at the 30 most urgent items. |
 | Needs you spine door | wordless `alert-circle` over {n} · `aria-label` and `title`: Needs you · {n} sessions (1: "1 session") |
-| Overseer entry button | toolbar line (§app.session-list/search): `eye` + "Overseer" + {unread} as an inline pill, then ▾; spine: wordless `eye`, {unread} at its top-right corner · "99+" past 99 · `aria-label`: Overseer / Overseer · {n} new messages (1: "1 new message") · `title`: the same + " · Alt+O" |
+| Overseer entry button | toolbar line (§app.session-list/search): `eye` + "Overseer" + {unread} as an inline pill, then ▾; spine: wordless `eye`, {unread} at its top-right corner · "99+" past 99 · `aria-label`: Overseer / Overseer · {n} new messages (1: "1 new message") · `title`: the same + " (Alt+O)", the key as the key table has it (§app.keyboard/hover-text) |
 | Project overseers ▾ (§app.overseer/entry-button) | `aria-label`/`title`: Project overseers (+ " · {n} overseers with new replies" (1: "1 overseer with new replies"), " · {n} with failed last turns" (1: "1 with a failed last turn")) · list title: Project overseers · row: {project}, "In {organization}" under it in an organization · state: Working / Last turn failed / {n} as a number pill ("99+" past 99; no count or 0: New reply) · row `aria-label`/`title`: {project} · in {organization} · {n} new replies (1: "1 new reply"; no count: "New reply") · last row: All Projects |
 | Projects region head (§app.projects/list) | Projects · {n} where n = **projects** · searching: Projects · {matching projects} of {all projects} |
 | Folders region head (the top region) | Folders · {n} where n = **folders** · searching: Folders · {folders with a hit} of {all folders} |
@@ -219,7 +219,7 @@ words, in the composer, the session pane, the chat's queue cards and the project
 | Waiting badge (§chat.composer/waiting-badge) | numeral: `I` `II` `III` `IV` `V+` · no number at 0 · `aria-label` and hover text "Context: {n}% used, as of the last reply · {q} questions open in {n} alignments, {c} cards waiting — show what's waiting" ({n}% as the head words it, `<1%` under 1%; the context part left out with no reading; 1: question, alignment, card; empty parts left out: "1 card waiting — show what's waiting"; nothing undecided: "All questions decided in {n} alignments — show what's waiting"; nothing waiting: the context part alone, "Context: {n}% used, as of the last reply — show what's waiting" (no reading either: "Nothing waiting — show what's waiting"); the `title` is the name without " — show what's waiting") |
 | Waiting on you dialog (§chat.composer/waiting-dialog) | title `Waiting on you · {n}` (no item: `Waiting on you`) · close `aria-label` "Close" · groups `Option cards`, `Alignments` · alignment: `{decided}/{total}` meter, `Next: {topic}` (none open: `All decided`) · `Show in Chat` · empty, and opened from a badge with nothing waiting: "Nothing is waiting on you in this chat." · off-screen toasts: "That alignment isn't in the transcript on screen." / "That card isn't in the transcript on screen." |
 | Staged answers (§chat.alignment/card) | `Answering: {al_N} q1 b, q3 rec` (alignments joined by "; ") · group label "Staged answers" · `Clear Picks` |
-| Model indicator (§chat.composer/behavior) | visible: the effort ring (mark: none · dot · `L` · `M` · `H` · `X` · bolt) and the model's short name (`Opus 5.5`, `gpt-6.1-sol`), no provider · no model: Choose model · `aria-label` "{provider/id}, thinking {level} — Change Model & Thinking" · desktop `title` "{provider/id} · thinking {level} · Change model & thinking" (no effort choice: the thinking part left out) |
+| Model indicator (§chat.composer/behavior) | visible: the effort ring (mark: none · dot · `L` · `M` · `H` · `X` · bolt) and the model's short name (`Opus 5.5`, `gpt-6.1-sol`), no provider · no model: Choose model · `aria-label` "{provider/id}, thinking {level} — Change Model & Thinking" · desktop `title` "{provider/id} · thinking {level} · Change model & thinking (Ctrl+P)" (no effort choice: the thinking part left out; the key as the key table has it, §app.keyboard/hover-text) |
 | Login indicator (§app.claude-logins/active-login) | visible: the avatar's letters (`o`, `ow`) or number (`2`); at a composer 620px or wider, the email beside it · `aria-label` "Claude login: {email}" · `title` as that claim says |
 | Reason: TUI-live | Read only while this session is open in the TUI. |
 | Reason: archived | This session is archived. Unarchive it to send. |
@@ -240,11 +240,10 @@ words, in the composer, the session pane, the chat's queue cards and the project
 
 | Where | Copy |
 |---|---|
-| Trigger | `aria-label` / `title`: More Actions |
-| Trigger opens | the Commands dialog: title Commands, search "Type a command", the four This chat rows (§app.command-palette/opening); `aria-haspopup="dialog"` |
-| Palette's This chat group label | This chat |
-| This chat rows | Attach images · Hide tool calls (hidden: Show tool calls) · Hide thinking (hidden: Show thinking) · Playbooks (in this order, and nothing else) |
-| This chat rows, off | the composer's own reason · Playbooks with no Sova chat: Only a chat open in Sova can send a playbook. |
+| Trigger | `aria-label`: More Actions · `title`: More Actions (Ctrl+K), the key as the key table has it (§app.keyboard/hover-text) |
+| Trigger opens | the command palette on its Actions tab, on this chat: search "Search sessions, projects, views and actions" (§app.command-palette/opening); `aria-haspopup="dialog"` |
+| Palette's chat actions (among the Actions, §app.command-palette/rows) | Attach images · Hide tool calls (hidden: Show tool calls) · Hide thinking (hidden: Show thinking) · Playbooks |
+| Chat actions, off | the composer's own reason · Playbooks with no Sova chat: Only a chat open in Sova can send a playbook. · no message box: This chat has no message box on screen. (§app.command-palette/disabled) |
 | Model panel `aria-label` | Model and thinking |
 | Model panel summary (its first line) | {model} · {backend} · {effort}, e.g. Opus 5.5 · claude-code-cli · high (no effort choice: {model} · {backend}) |
 | Model panel rows | Model · the Thinking group |
@@ -611,7 +610,7 @@ the person clicks.
 | Recent label | Recent folders |
 | Picker | group label "Choose a folder" · breadcrumb `aria-label` "Path" · buttons `Home`, `Recent`, `Use This Folder` · checkbox "Show hidden folders" · filter placeholder "Filter", `aria-label` "Filter folders in {name}" / "Filter recent folders" · list `aria-label` "Subfolders of {name}" / "Recent folders" · symlink tag "link" |
 | Picker notes | Loading folders… · No subfolders in {name}. You can still start the session here. · 0 of {n} match “{filter}”. · Showing the first 500 folders, A to Z. Filter to narrow them. · Sova can't read this folder. Pick another one. · This folder doesn't exist. Pick another one. · Couldn't list this folder. {server message} · No recent folders yet. Sessions you start add theirs here. |
-| Buttons | `Create Session` (pending: "Creating…") · `Cancel` |
+| Buttons | `Create Session` (pending: "Creating…"; `title` "Create Session (Ctrl+Enter)", "(⌘Enter)" on a Mac) · `Cancel` |
 | 4xx error | {server message}, or: That folder doesn't exist. Pick one that does. |
 | Other error | **Couldn't create the session.** Nothing was written. Try again. |
 | Recent list header | checkbox "Show hidden folders" (the picker's own preference, not a second one) · caption "1 hidden folder is not listed." / "{n} hidden folders are not listed." — one line, only when rows were dropped |
@@ -900,7 +899,7 @@ en-US separators ("from 0 to 1,000", "at most 8,000 characters").
 | Where | Copy |
 |---|---|
 | Tab | Overseer (icon `eye`) · Notifications (icon `bell`), the next tab, holding Phone Notifications |
-| Intro | The Overseer watches every session and acts on them for you. Open it with the eye beside the session search, or Alt+O. |
+| Intro | The Overseer watches every session and acts on them for you. Open it with the eye beside the session search, or Alt+O. (The key is the set's: a rebind shows its own key, and with no key the sentence ends at "session search".) |
 | Group order (legends) | Proactivity · Model and thinking · Limits · Quick actions · Standing notes · Advanced (folded) |
 | Model and thinking | labels Model · Thinking · options pi's default · Model default · {ref} (not available) · hint: Applies when the Overseer is idle. It never changes the model new sessions start with. |
 | Limits lede | Before acting, the Overseer checks these. When one is reached it stops and asks you instead. "Per message" counts restart each time you message it. |

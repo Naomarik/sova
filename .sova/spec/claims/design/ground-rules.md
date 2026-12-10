@@ -131,7 +131,8 @@ fetched from a CDN.
 Inline the SVG markup. Don't use `<img>`, because an image can't pick up `currentColor` or the
 theme. Add `class="icon"` (20px) or `class="icon icon-sm"` (16px) to the `<svg>`, and add
 `aria-hidden="true"` whenever a text label sits next to it. An icon-only button gets its name from
-`aria-label`, never from the SVG.
+`aria-label`, never from the SVG, and the same words as its `title`, with its key when it has one
+(§app.keyboard/hover-text).
 
 **One exception: a project's picture is content, not a glyph.** A project's icon
 (§app.projects/icon) shows its uploaded or found PNG as an `<img>` with an empty `alt` (the name
@@ -183,8 +184,8 @@ and `fill="none" stroke="currentColor"`.
 | `stop.svg` | Stop (composer): a rounded square; also the mic button while recording (Stop Recording) |
 | `mic.svg` | Dictate: the composer's mic button and the Settings dialog's Voice tab (§chat/voice). A capsule microphone on a stand arc with a short stem and base. New, drawn on the system grid |
 | `chat.svg` | Empty-state mark (no session selected) |
-| `attach.svg` | Attach Images. Drawn on the system grid; nothing shows it now, since the Commands palette's Attach images row carries no icon |
-| `command.svg` | Commands button (composer, §chat/slash-commands): a `/` in a rounded square. New, drawn on the system grid |
+| `attach.svg` | Attach Images. Drawn on the system grid; nothing shows it now, since the command palette's Attach images row carries the action icon (`command.svg`) like every action |
+| `command.svg` | Commands button (composer, §chat/slash-commands), and every action row of the command palette (§app.command-palette/rows): a `/` in a rounded square. New, drawn on the system grid |
 | `image.svg` | Tool-card image count, drop overlay. New, drawn on the system grid |
 | `pencil.svg` | Draft rows (§app/session-list): the lead of line 2, before the draft's preview; the composer's run status while the turn writes (§chat.transcript/streaming). A pen at 45° with a nib, legible at `.icon-sm`. New, drawn on the system grid |
 | `bulb.svg` | The composer's run status while the turn thinks (§chat.transcript/streaming): a light bulb with two base lines. New, drawn on the system grid |

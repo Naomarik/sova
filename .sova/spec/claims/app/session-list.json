@@ -16,7 +16,7 @@
   "§app.session-list/anatomy": {
     "kind": "behavior",
     "authority": "accepted",
-    "evidence": "verified",
+    "evidence": "reviewed",
     "code": [
       "src/components/Sidebar.tsx",
       "src/lib/readiness.ts",
@@ -26,7 +26,8 @@
       "src/lib/session-row.test.ts",
       "src/lib/session-row.snapshot.json",
       "src/lib/branch-status.ts",
-      "src/app.css"
+      "src/app.css",
+      "src/commands/keys.ts"
     ],
     "agreed": {
       "by": "user",
@@ -300,7 +301,8 @@
       "src/lib/optimistic-archive.ts",
       "src/lib/optimistic-archive.test.ts",
       "src/lib/archive-block.ts",
-      "src/lib/archive-block.test.ts"
+      "src/lib/archive-block.test.ts",
+      "src/lib/session-actions.ts"
     ],
     "agreed": {
       "by": "user",
@@ -780,7 +782,7 @@
   "§app.session-list/search": {
     "kind": "behavior",
     "authority": "accepted",
-    "evidence": "verified",
+    "evidence": "reviewed",
     "code": [
       "src/components/Sidebar.tsx",
       "src/lib/signals.ts",
@@ -819,20 +821,22 @@
   "§app.session-list/spine": {
     "kind": "behavior",
     "authority": "accepted",
-    "evidence": "verified",
+    "evidence": "reviewed",
     "code": [
       "src/lib/spine.ts",
       "src/lib/storage-keys.ts",
       "src/components/Sidebar.tsx",
       "src/app.css",
-      "src/lib/archive.ts"
+      "src/lib/archive.ts",
+      "src/commands/keys.ts"
     ],
     "requires": [
       "§app.session-list/recent",
       "§app.session-list/accessibility",
       "§app.shell/spine-column",
       "§app.session-list/working-now",
-      "§app.insights/token-velocity"
+      "§app.insights/token-velocity",
+      "§app.keyboard/hover-text"
     ],
     "agreed": {
       "by": "user",

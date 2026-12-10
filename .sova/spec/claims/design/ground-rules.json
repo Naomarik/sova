@@ -41,7 +41,8 @@
       "src/components/ProjectIcon.tsx",
       "src/project-icon.css",
       "public/icons/usage-coin.svg",
-      "public/icons/agents-working.svg"
+      "public/icons/agents-working.svg",
+      "src/components/CommandPalette.tsx"
     ]
   },
   "§design.ground-rules/motion": {

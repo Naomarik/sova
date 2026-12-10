@@ -458,6 +458,12 @@ extensions add under a reply comes after it, outside the strip, and never change
   all of that entry's text blocks joined by a blank line — markdown source, never thinking or tool
   output. Available in watch mode too: the text is on screen, and nothing owns the clipboard. The
   icon flips to a check for 1.5s and the toast says "Copied message."
+- **Copy the last reply**, the command palette's action (§app.command-palette/picking) and a key with
+  none by default (§app.keyboard/actions), copies exactly what the newest reply with text would
+  copy with its own Copy, from the chat on screen (a chat view or a watch view), without opening its
+  strip; the toast and the live region say "Copied the last reply." With no reply yet it says "This
+  chat has no reply to copy yet." Its key never fires in a text field, whatever it is: there a
+  copy key copies the field's own text.
 - **Rewind** (your messages) moves the branch to just before that message and hands its text back
   to the composer — the same request the Timeline's input rows make (§chat/timeline), with the same refusals.
   A message another session sent comes back without its `[from session …]` header line: the

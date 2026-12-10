@@ -32,7 +32,10 @@
       "server/targets.ts",
       "server/targets.test.ts",
       "server/targets.integration.test.ts",
-      "src/lib/api.ts"
+      "src/lib/api.ts",
+      "src/lib/key-bindings.ts",
+      "src/lib/key-bindings.test.ts",
+      "src/App.tsx"
     ],
     "agreed": {
       "by": "user",

@@ -3,13 +3,16 @@
     "kind": "behavior",
     "code": [
       "src/lib/palette.ts",
+      "src/commands/chat-acts.ts",
+      "src/commands/app-keys.ts",
       "src/commands/composers.ts",
       "src/lib/palette.test.ts",
+      "src/components/CommandPalette.tsx",
       "src/components/Composer.tsx"
     ],
     "requires": [],
     "authority": "accepted",
-    "evidence": "verified",
+    "evidence": "reviewed",
     "agreed": {
       "by": "user",
       "at": "2026-11-17T18:25Z",
@@ -27,12 +30,15 @@
       "src/commands/palette-lazy.test.ts",
       "src/commands/palette-open.ts",
       "src/commands/palette-open.test.ts",
+      "src/commands/app-keys.ts",
       "src/components/ComposerMenu.tsx",
-      "src/components/Composer.tsx"
+      "src/components/Composer.tsx",
+      "src/lib/palette.ts",
+      "src/lib/palette.test.ts"
     ],
     "requires": [],
     "authority": "accepted",
-    "evidence": "verified",
+    "evidence": "reviewed",
     "agreed": {
       "by": "user",
       "at": "2026-11-17T18:25Z",
@@ -44,22 +50,49 @@
     "code": [
       "src/lib/palette.ts",
       "src/components/CommandPalette.tsx",
+      "src/commands/app-keys.ts",
+      "src/commands/chat-acts.ts",
+      "src/commands/chat-acts.test.ts",
       "src/commands/composers.ts",
       "src/components/Composer.tsx",
       "src/lib/palette.test.ts",
-      "src/App.tsx"
+      "src/lib/keyboard-sets.ts",
+      "src/lib/session-actions.ts",
+      "src/App.tsx",
+      "src/lib/palette-active.ts",
+      "src/lib/palette-active.browser.test.ts"
     ],
     "requires": [
       "§chat/playbooks",
-      "§chat.images/composer-attachments"
+      "§chat.images/composer-attachments",
+      "§app/new-session-dialog",
+      "§app.session-list/drop-overlay",
+      "§chat.transcript/message-actions",
+      "§app.keyboard/sets"
     ],
     "authority": "accepted",
-    "evidence": "verified",
+    "evidence": "reviewed",
     "agreed": {
       "by": "user",
       "at": "2026-11-17T18:25Z",
       "source": "pi-session:db324931-6073-4928-bbcb-6efe7088a6cc#cd3727c2"
     }
+  },
+  "§app.command-palette/row-menu": {
+    "kind": "behavior",
+    "code": [
+      "src/lib/palette.ts",
+      "src/components/CommandPalette.tsx",
+      "src/lib/palette.test.ts",
+      "src/command-palette.css",
+      "src/lib/keyboard-sets.ts"
+    ],
+    "requires": [
+      "§workspace/groups",
+      "§app.keyboard/settings-tab"
+    ],
+    "authority": "accepted",
+    "evidence": "reviewed"
   },
   "§app.command-palette/rows": {
     "kind": "behavior",
@@ -69,15 +102,16 @@
       "src/commands/composers.ts",
       "src/components/Composer.tsx",
       "src/lib/palette.test.ts",
-      "src/App.tsx"
+      "src/App.tsx",
+      "src/command-palette.css"
     ],
     "requires": [],
     "authority": "accepted",
-    "evidence": "verified",
+    "evidence": "reviewed",
     "agreed": {
       "by": "user",
-      "at": "2026-11-17T18:25Z",
-      "source": "pi-session:db324931-6073-4928-bbcb-6efe7088a6cc#cd3727c2"
+      "at": "2026-12-10T06:05Z",
+      "source": "pi-session:46b3d3b4-a487-4bc2-9f65-8d21ac8a0c93#47059323"
     }
   },
   "§app.command-palette/shortcut-sheet": {
@@ -89,25 +123,32 @@
       "src/commands/keys.test.ts",
       "src/command-palette.css",
       "src/lib/shell-mode.ts",
-      "src/lib/shell-mode.test.ts"
+      "src/lib/shell-mode.test.ts",
+      "src/lib/keyboard-sets.ts"
     ],
-    "requires": [],
+    "requires": [
+      "§app.keyboard/table"
+    ],
     "authority": "accepted",
-    "evidence": "verified",
+    "evidence": "reviewed",
     "agreed": {
       "by": "user",
-      "at": "2026-11-17T18:25Z",
-      "source": "pi-session:db324931-6073-4928-bbcb-6efe7088a6cc#cd3727c2"
+      "at": "2026-12-10T08:23Z",
+      "source": "pi-session:46b3d3b4-a487-4bc2-9f65-8d21ac8a0c93#107a32a0"
     }
   },
   "§app/command-palette": {
     "kind": "surface",
     "code": [
-      "src/commands/keys.ts",
+      "src/components/CommandPalette.tsx",
+      "src/commands/palette-open.ts",
+      "src/lib/palette.ts",
+      "src/components/ShortcutSheet.tsx",
+      "src/command-palette.css",
       "src/App.tsx"
     ],
     "authority": "accepted",
-    "evidence": "verified",
+    "evidence": "reviewed",
     "agreed": {
       "by": "user",
       "at": "2026-11-17T18:25Z",

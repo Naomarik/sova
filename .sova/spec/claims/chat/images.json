@@ -8,7 +8,7 @@
       "§design.copy-deck/images"
     ],
     "authority": "accepted",
-    "evidence": "verified",
+    "evidence": "reviewed",
     "code": [
       "src/components/Composer.tsx",
       "src/lib/images.ts",
@@ -18,7 +18,8 @@
       "src/design/base.css",
       "server/drafts.ts",
       "src/components/CommandPalette.tsx",
-      "src/commands/composers.ts"
+      "src/commands/composers.ts",
+      "src/commands/app-keys.ts"
     ],
     "agreed": {
       "by": "naomarik",

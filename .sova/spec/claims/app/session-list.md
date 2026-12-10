@@ -14,7 +14,7 @@
     <button class="button" type="button"><svg class="icon" aria-hidden="true">…plus…</svg>New Session</button>
     <!-- unfolded (≥768) only: collapses the pane into the spine (§app.session-list/spine) -->
     <button class="button button-icon sidebar-spine-toggle" type="button" aria-expanded="true"
-            aria-label="Collapse sessions pane" title="Collapse sessions pane · Ctrl/⌘+B">
+            aria-label="Collapse sessions pane" title="Collapse sessions pane (Ctrl+B)">
       <svg class="icon" aria-hidden="true">…panel-collapse…</svg></button>
   </div>
 
@@ -30,6 +30,7 @@
       <div class="search">
         <svg class="icon" aria-hidden="true">…search…</svg>
         <input class="input" id="session-search" type="search" placeholder="Title, folder, or tag"
+               title="Search sessions (/)"
                aria-describedby="session-count" autocomplete="off" spellcheck="false">
         <!-- only when the query is non-empty -->
         <button class="button button-icon" type="button" aria-label="Clear Search">…close…</button>
@@ -38,7 +39,7 @@
            pill, then ▾ (only once a project overseer has started) -->
       <div class="button-split overseer-split">
         <a class="button overseer-entry" href="#/overseer"
-           aria-label="Overseer · 2 new messages" title="Overseer · 2 new messages · Alt+O">…eye…
+           aria-label="Overseer · 2 new messages" title="Overseer · 2 new messages (Alt+O)">…eye…
           <span>Overseer</span><span class="overseer-entry-count text-num" aria-hidden="true">2</span></a>
         <button class="button button-icon overseer-split-menu" type="button" aria-haspopup="menu"
                 aria-expanded="false" aria-label="Project overseers · 1 overseer with new replies"
@@ -205,14 +206,14 @@ label a person reads says "sessions pane".
   <div class="spine">
     <div class="spine-head">
       <button class="button button-icon spine-item" type="button" aria-expanded="false"
-              aria-label="Expand sessions pane" title="Expand sessions pane · Ctrl/⌘+B">…panel-expand…</button>
+              aria-label="Expand sessions pane" title="Expand sessions pane (Ctrl+B)">…panel-expand…</button>
       <button class="button button-icon spine-item" type="button"
-              aria-label="New Session" title="New Session">…plus…</button>
+              aria-label="New Session" aria-keyshortcuts="Alt+N" title="New Session (Alt+N)">…plus…</button>
       <button class="button button-icon spine-item" type="button"
-              aria-label="Search sessions" title="Search sessions · /">…search…</button>
+              aria-label="Search sessions" title="Search sessions (/)">…search…</button>
       <!-- the Overseer entry button (§app.overseer/entry-button), with its unread count -->
       <a class="button button-icon spine-item" href="#/overseer"
-         aria-label="Overseer" title="Overseer · Alt+O">…eye…</a>
+         aria-label="Overseer" title="Overseer (Alt+O)">…eye…</a>
     </div>
     <nav class="spine-tiles pane" aria-label="Recent sessions">
       <a class="spine-tile" href="#/s/…" aria-current="page"
@@ -258,7 +259,7 @@ label a person reads says "sessions pane".
          aria-label="{the Agents row's full sentence}" title="{the same}">…agents-working…</a>
       <!-- while an update this copy can install is waiting (§app.updates/indicator): the name reads
            "Settings · update available" and an accent .update-dot sits at the button's top right -->
-      <button class="button button-icon spine-item" type="button" aria-label="Settings" title="Settings">…settings…</button>
+      <button class="button button-icon spine-item" type="button" aria-label="Settings" title="Settings (Alt+,)">…settings…</button>
     </div>
   </div>
 </aside>
@@ -266,10 +267,11 @@ label a person reads says "sessions pane".
 
 - **Collapsing and expanding.** Three ways, all the same toggle: the head's
   `.sidebar-spine-toggle` (expanded), the spine's first item (collapsed), and **Ctrl+B** (⌘+B on
-  macOS) from anywhere in the app, from 768px up. Below 768px Ctrl/⌘+B does nothing and the
+  macOS; the default of a rebindable key, §app.keyboard/table) from anywhere in the app, from 768px up. Below 768px Ctrl/⌘+B does nothing and the
   head's toggle is not rendered: collapse is a desktop affordance. Each button says what it will do — "Collapse sessions pane" /
-  "Expand sessions pane" — in its `aria-label`, and the same words plus the shortcut in its
-  `title`; `aria-expanded` is `true` on the head's button and `false` on the spine's. The glyphs
+  "Expand sessions pane" — in its `aria-label`, and the same words plus the key in its
+  `title`, "Collapse sessions pane (Ctrl+B)" ("(⌘B)" on a Mac), as the key table has it, so a rebind
+  shows there (§app.keyboard/hover-text); `aria-expanded` is `true` on the head's button and `false` on the spine's. The glyphs
   are one drawing mirrored: a rounded square, a divider a third of the way in, and a chevron in
   the wide side pointing where the divider will go — left to collapse (`panel-collapse.svg`),
   right to expand (`panel-expand.svg`).
@@ -294,9 +296,10 @@ label a person reads says "sessions pane".
   own, and `.pane-resizer` is not rendered while the stored choice is collapsed (§app.shell/spine-column).
 - **The head** — Expand, New Session, and Search sessions. New Session opens the New Session
   dialog, exactly as the head's button does. Search sessions expands the pane and moves focus to
-  the search field: a search needs the list to show its hits in. Its `title` is "Search sessions ·
-  /", the app's hint style (like "Collapse sessions pane · Ctrl/⌘+B"); its accessible name stays
-  "Search sessions". The `/` key does the same thing: while collapsed it expands the pane and
+  the search field: a search needs the list to show its hits in. Its `title` is "Search sessions
+  (/)", the app's hint style (like "Collapse sessions pane (Ctrl+B)", §app.keyboard/hover-text); its
+  accessible name stays "Search sessions". The spine's New Session tile is titled "New Session
+  (Alt+N)" and named "New Session", its key in `aria-keyshortcuts`; its Settings gear's `title` adds "(Alt+,)". The `/` key does the same thing: while collapsed it expands the pane and
   focuses the field, and expanded it just focuses the field (never from inside a text field).
 - **The tiles are Recent** (§app.session-list/recent): the same sessions, in the same order, as many as the
   Settings count says — flat, no folders. A tile is a link to its session, 44 × 44, with a
@@ -1462,8 +1465,12 @@ is the same gesture with a mouse and a thumb: one Pointer Events path. The pure 
   stale polls cannot undo the local change. Undo also moves immediately and rolls back on failure; its toast is
   "Moved back to Folders." ("Moved back to {project}." when it goes back to a project of this computer, §app.session-list/regions-top-and-archive). An organization session goes to its project's Done list instead
   (§app.session-list/organizations), and an empty husk is deleted without an Undo
-  (§app.session-list/regions-top-and-archive). On `+ New group`, the overlay closes and the New
-  group dialog opens (below). On `Cancel`, on empty space, or on Escape, a `pointercancel` or the
+  (§app.session-list/regions-top-and-archive). This archive with Undo is one act, shared: the
+  command palette's Archive this session and a session row's Archive in it (§app.command-palette/picking,
+  §app.command-palette/row-menu) and the archive key (§app.keyboard/actions) do exactly the same, with
+  the same toasts and the same Undo; a session this overlay would refuse to archive, they refuse in
+  the overlay's words. A newer archive's toast replaces the last one, so only the latest Undo is on
+  screen. On `+ New group`, the overlay closes and the New group dialog opens (below). On `Cancel`, on empty space, or on Escape, a `pointercancel` or the
   window losing focus, the overlay closes and nothing happens. The drop's `click` never reaches
   the row: nothing opens underneath.
 - **New group dialog.** The standard `.modal` (a sheet at folded width), titled "New group", with
@@ -2670,7 +2677,8 @@ record whose transcript is gone.
 - **One toolbar line, every width.** Below the brand row the pane carries exactly one toolbar
   row, unfolded and folded alike: the **search field** on the left, always on screen, taking the
   room the button leaves (placeholder "Title, folder, or tag", with its Clear Search `×` while
-  there is a query), and at the right end the Overseer split button (§app.overseer/entry-button:
+  there is a query; named "Search sessions" by a visually hidden label, its hover text "Search
+  sessions (/)" with the set's key, §app.keyboard/hover-text), and at the right end the Overseer split button (§app.overseer/entry-button:
   the eye and the word Overseer, then ▾). When the line is tight the field shrinks, never the
   button. **Focus widens the field:** clicking into it, or `/`, gives it the whole line and hides
   the split button; leaving it while it is empty brings the button back. While it holds a query it

@@ -331,7 +331,7 @@
   "§design.copy-deck/new-session-dialog": {
     "kind": "note",
     "authority": "accepted",
-    "evidence": "verified",
+    "evidence": "reviewed",
     "about": [
       "§app/new-session-dialog"
     ]

@@ -507,7 +507,8 @@
       "src/lib/profiles-draft.ts",
       "src/components/ProfilesSettings.tsx",
       "server/settings-browser.integration.test.ts",
-      "scripts/e2e/settings-footer-save.mjs"
+      "scripts/e2e/settings-footer-save.mjs",
+      "src/components/KeyboardSettings.tsx"
     ],
     "requires": [
       "§app/settings-dialog",
@@ -734,7 +735,7 @@
   "§app/settings-dialog": {
     "kind": "surface",
     "authority": "accepted",
-    "evidence": "verified",
+    "evidence": "reviewed",
     "code": [
       "src/components/SettingsDialog.tsx",
       "src/lib/settings-nav.ts",

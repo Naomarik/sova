@@ -292,7 +292,7 @@
   "§chat.transcript/message-actions": {
     "kind": "behavior",
     "authority": "accepted",
-    "evidence": "verified",
+    "evidence": "reviewed",
     "code": [
       "server/chat-regenerate.test.ts",
       "src/app.css",
@@ -309,7 +309,10 @@
       "src/components/LiveKinds.tsx",
       "src/lib/work-run-handover.test.ts",
       "src/lib/confirm-step.ts",
-      "src/lib/confirm-step.test.ts"
+      "src/lib/confirm-step.test.ts",
+      "src/commands/chat-acts.ts",
+      "src/commands/chat-acts.test.ts",
+      "src/commands/app-keys.ts"
     ],
     "agreed": {
       "by": "user",

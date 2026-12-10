@@ -146,6 +146,12 @@ sidebar or by the Overseer (§workspace.groups/making-a-comparison).
   hidden while the picker is open, since Recent is there.
 - **Submitting.** Create Session posts `{cwd}`. While pending, the button shows "Creating…" and
   is `aria-disabled`. Enter inside the picker never submits.
+- **Ctrl+Enter (⌘Enter on a Mac) creates it from anywhere in the dialog**: a field, a list row, the
+  open folder picker (on a row, the row's own pick runs first), on every tab. It does exactly what
+  Create Session does, and nothing while Create Session is `aria-disabled`; the form never submits a
+  second time for it. Create Session's hover text names it, "Create Session (Ctrl+Enter)" ("(⌘Enter)"
+  on a Mac), with `aria-keyshortcuts`. It is the dialog's own key: not in the app's key table and not
+  rebindable (§app.keyboard/table).
 - **A folder in a project** (§app.projects/folder-sessions). While the Host is this one and the
   chosen folder is a listed project's root, inside it, or inside one of its worktrees as Sova names
   them (`<root's parent>/.worktrees/<root's name>-…`; the deepest root wins), a second hint line
@@ -159,7 +165,9 @@ sidebar or by the Overseer (§workspace.groups/making-a-comparison).
   and a failed read starts plain sessions.
 - **On success.** Close the dialog, navigate to the new session, and focus the composer, except
   on a touch-only device (`(hover: none) and (pointer: coarse)`), where that would raise the
-  keyboard over the empty session. There the user taps the composer.
+  keyboard over the empty session. There the user taps the composer. When the command palette's
+  `Tab` opened the dialog (§app.command-palette/picking), the new chat's message box starts with the
+  text typed there, unsent; cancelling the dialog drops it.
 - **On a server 4xx.** Show `.field-error` with the server's message, or "That folder doesn't
   exist. Pick one that does." Set `aria-invalid="true"` on the field, close the picker, and move
   focus to the field. The dialog stays open with the choice intact.

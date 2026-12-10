@@ -2,6 +2,7 @@ import { createSignal, For, onCleanup, Show } from "solid-js";
 import { Portal } from "solid-js/web";
 import type { NetworksView, RangeCheck } from "../../shared/networks";
 import { checkRange, getNetworks, trustRange, untrustRange } from "../lib/api";
+import { pollReads } from "../lib/request-gate";
 import { confirmWords, networkRows, retypeMatches, trustState, waitingReason, type NetworkRow } from "../lib/networks";
 import { announce } from "../lib/ui-state";
 import { Banner, trapFocus } from "./ui";
@@ -32,8 +33,12 @@ export function NetworksCard(props: { onChange?: () => void }) {
     }
   }
   void load();
-  const timer = setInterval(() => void load(), REFRESH_MS);
-  onCleanup(() => clearInterval(timer));
+  const poll = pollReads();
+  const timer = setInterval(() => void poll.run(load), REFRESH_MS);
+  onCleanup(() => {
+    poll.stop();
+    clearInterval(timer);
+  });
 
   const rows = () => {
     const v = view();

@@ -77,6 +77,17 @@ test("open rows stay open across a re-read while their tool is listed, Claude Co
   assert.equal(r.isOpen("vis_check"), false, "and stays closed when it comes back");
 });
 
+test("a read asked with the card's signal never draws after the card is left", async () => {
+  let seen: AbortSignal | undefined;
+  const r = solid.createRoot(() => createToolsReads((_path, signal) => ((seen = signal), Promise.resolve(answer("pi", ["read"])))));
+  const leaving = new AbortController();
+  const read = r.read("/a", leaving.signal);
+  assert.equal(seen, leaving.signal, "the read carries the card's generation signal");
+  leaving.abort();
+  await read;
+  assert.equal(r.view(), null, "an aborted read's answer is not drawn");
+});
+
 test("a failed read is drawn as its line", async () => {
   const r = solid.createRoot(() => createToolsReads(() => Promise.reject(new Error("The Sova server isn't reachable."))));
   await r.read("/a");

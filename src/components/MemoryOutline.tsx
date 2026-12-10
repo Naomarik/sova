@@ -7,6 +7,7 @@ import { jumpWhenArrived } from "../lib/jump";
 import { KIND_LABEL, lineRange, openLineLabel, outlineHeading, outlineNote, outlineShown } from "../lib/memory-ui";
 import { toast } from "../lib/ui-state";
 import { Banner, Icon } from "./ui";
+import { pollEvery } from "../lib/request-gate";
 
 /** How often an open section reads the outline again while memory is on. */
 const POLL_MS = 10_000;
@@ -36,8 +37,8 @@ export function MemoryOutlineSection(props: { path: string; now: number; onClose
   createEffect(
     on([open, memoryOn], ([isOpen, isOn]) => {
       if (!isOpen || !isOn) return;
-      const timer = setInterval(() => void refetch(), POLL_MS);
-      onCleanup(() => clearInterval(timer));
+      const stop = pollEvery(() => refetch(), POLL_MS);
+      onCleanup(stop);
     }),
   );
 

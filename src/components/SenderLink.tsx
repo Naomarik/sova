@@ -5,6 +5,7 @@ import { cancelLink, getLink, PHONE_DIGITS, startLink, unlinkSender } from "../l
 import { announce } from "../lib/ui-state";
 import { Banner } from "./ui";
 import { TextField } from "./form";
+import { pollReads } from "../lib/request-gate";
 
 /** How often a link in progress is read again, so each new QR the sender issues shows at once. */
 const POLL_MS = 1_000;
@@ -39,12 +40,14 @@ export function SenderLink(props: { sender?: string; link: boolean; unlink: bool
     getLink(props.sender).then((v) => (v.phase === "starting" || v.phase === "waiting") && setView(v), () => {});
   });
   let timer: ReturnType<typeof setInterval> | undefined;
+  /** The link poll: a background read, one waiting at most. */
+  const reads = pollReads();
   createEffect(
     on(running, (on) => {
       clearInterval(timer);
       if (!on) return;
       timer = setInterval(() => {
-        getLink(props.sender).then(
+        void reads.run(() => getLink(props.sender).then(
           (v) => {
             // Only the link this page follows: an idle answer means the server dropped it.
             if (!running()) return;
@@ -54,11 +57,14 @@ export function SenderLink(props: { sender?: string; link: boolean; unlink: bool
             if (v.phase === "linked" || v.phase === "ended" || v.phase === "idle") props.onChanged();
           },
           () => {},
-        );
+        ));
       }, POLL_MS);
     }),
   );
-  onCleanup(() => clearInterval(timer));
+  onCleanup(() => {
+    reads.stop();
+    clearInterval(timer);
+  });
 
   const qr = createMemo(() => {
     const text = view()?.qr;

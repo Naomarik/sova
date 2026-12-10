@@ -3,6 +3,7 @@ import type { SettingsCardView, SettingsHistoryRow, SettingsToolDetails } from "
 import { applySettingsCard, applySovaSettingsCard, cancelLocalSettingsSave, cancelMergeSettings, getProjectSettings, getSovaSettingsCards, undoSettingsRow, withdrawSettingsCard, withdrawSovaSettingsCard } from "../lib/api";
 import { applyToast, cancelHeldSave, cardCanAct, createCardLive, heldButton, PARTLY_APPLIED, QUEUE_CARD_WAITS, typedInput, type CardTimer, type SettingsCardScope } from "../lib/settings-card-live";
 import { MESH_HREF } from "../lib/mesh";
+import { pollReads } from "../lib/request-gate";
 import { toast } from "../lib/ui-state";
 
 /**
@@ -299,8 +300,13 @@ export function SettingsCard(props: { projectId: string | null; card: SettingsCa
 
 /** The waiting card's timer: a tab nobody is looking at reads nothing. */
 const whileVisible: CardTimer = (run, ms) => {
-  const t = setInterval(() => document.visibilityState === "visible" && run(), ms);
-  return () => clearInterval(t);
+  // A waiting card's re-read is a background read (one waiting at most), never a click's.
+  const reads = pollReads();
+  const t = setInterval(() => document.visibilityState === "visible" && void reads.run(async () => run()), ms);
+  return () => {
+    reads.stop();
+    clearInterval(t);
+  };
 };
 
 /** The card at a sova_settings call in the overseer's chat: its state read live from the project's settings. */

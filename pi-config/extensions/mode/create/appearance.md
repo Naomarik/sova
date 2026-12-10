@@ -48,9 +48,9 @@ Recommend a custom theme when the person wants their own colours, and name the s
 
 ## Keyboard shortcuts
 
-- Change: nothing: Sova's browser shortcuts are fixed, and can't be rebound.
-- Lives: inside Sova. The palette and the `?` sheet list them.
-- Approves: nobody: there's nothing to approve.
-- By: None. Say so plainly. There's no nearer way.
-- Live: never, today.
-- Check: there's nothing to check.
+- Change: the key for each of Sova's app-wide actions (the palette, session switching, Session details and its tabs, Settings, the Alt+G pages and more, plus actions that start with no key: back and forward, rename, archive, copy the last reply, each page and each Settings tab), kept as named keyboard sets with one in force. Keys inside a dialog or a list (Esc, Tab, the arrows) and the message box's own stay fixed.
+- Lives: `<agent dir>/sova/keyboard-sets.json`, the same for every device on that server. Sova writes it; don't edit it by hand.
+- Approves: the person, by making the change.
+- By: Screen. Settings → Keyboard (also the palette's Edit keys, a row's Change key… and the `?` sheet's Edit Keys). The palette's Switch keyboard set… changes which set is in force.
+- Live: now on the page that changed it; another open page takes it when its window comes back to the front.
+- Check: the row shows the new key, and so do the `?` sheet, the palette and the hover text.

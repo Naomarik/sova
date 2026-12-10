@@ -13,7 +13,7 @@ up here. `server/commands-inventory.test.ts` holds all of it, exact both ways. T
 
 | What | Count |
 | --- | ---: |
-| Routes registered | 723 |
+| Routes registered | 725 |
 | Routes a catalogue entry points at | 252 |
 | Catalogue entries | 326 |
 | Class: Peer protocol | 54 |
@@ -27,14 +27,14 @@ up here. `server/commands-inventory.test.ts` holds all of it, exact both ways. T
 | Class: Trust grants | 26 |
 | Class: A card view's own calls | 4 |
 | Class: Middleware and fallbacks | 2 |
-| Class: Left as is, by choice | 289 |
+| Class: Left as is, by choice | 291 |
 | Class: Page plumbing | 28 |
 | Class: Steps of starting a chat | 2 |
 | Class: Live capability links | 1 |
 | Class: Approvals and grants | 21 |
 | Pending (not yet a command) | 22 |
 | Chat socket frame types | 14 |
-| Document/window keydown listeners | 13 |
+| Document/window keydown listeners | 15 |
 | Hand-written tool specs | 157 |
 
 ## Catalogue entries
@@ -583,7 +583,7 @@ What a transcript card's or a drawing's sealed view asks through its box, for it
 | `ALL /*` | full |
 | `ALL /api/*` | full |
 
-### Left as is, by choice (289)
+### Left as is, by choice (291)
 
 Areas the user chose not to make scriptable (`OPTED_OUT` in `server/commands-inventory/scan.ts`). A route there that a catalogue entry points at stays a command; the rest are not pending, and a new route there needs no entry.
 
@@ -810,6 +810,8 @@ Areas the user chose not to make scriptable (`OPTED_OUT` in `server/commands-inv
 | `POST /api/settings/decisions/probe` | admin |
 | `PUT /api/settings/delegate` | admin |
 | `GET /api/settings/delegate/options` | sessions |
+| `GET /api/settings/keybindings` | sessions |
+| `PUT /api/settings/keybindings` | admin |
 | `PUT /api/settings/memory` | admin |
 | `GET /api/settings/memory/options` | sessions |
 | `PUT /api/settings/models` | admin |
@@ -1230,10 +1232,12 @@ The `type` of every `ChatClientMessage` (`shared/protocol.ts`), the frames a pag
 | --- | --- |
 | `src/commands/keys.ts` | window, document |
 | `src/components/ChangesViewer.tsx` | document |
+| `src/components/CommandPalette.tsx` | window |
 | `src/components/DryRun.tsx` | document |
 | `src/components/FolderApprovalsDialog.tsx` | document |
 | `src/components/GroupView.tsx` | window |
 | `src/components/InsightStrip.tsx` | document |
+| `src/components/KeyboardSettings.tsx` | window |
 | `src/components/LandingBar.tsx` | document, document |
 | `src/components/Sidebar.tsx` | global |
 | `src/components/VoiceInput.tsx` | window |

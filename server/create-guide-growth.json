@@ -198,6 +198,7 @@
    "organizations": "overseers",
    "merge-queue": "landing",
    "themes": "appearance",
+   "keyboard": "appearance",
    "mesh": "computers",
    "public-links": "computers",
    "outreach": "attention",

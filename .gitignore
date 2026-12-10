@@ -33,6 +33,8 @@ models-store.json
 model-favorites.json
 tmp/
 .cache/
+# pnpm's store, when a sandboxed install can't reach the global one
+.pnpm-store/
 
 # OS cruft
 .DS_Store

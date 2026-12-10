@@ -10,7 +10,7 @@ import { Portal } from "solid-js/web";
 import type { AgentsInsight, AttentionDigest, AttentionItem, OverseerInfo, SessionGroup, SessionSummary, UsageInsight } from "../../shared/protocol";
 import { OVERSEER_HASH, overseerButtonLabel } from "../lib/overseer";
 import { openOverview } from "../lib/overview-route";
-import { autoTitleSessions, dismissNeedsYou, fetchTargets, listProjects, sessionsDir as fetchSessionsDir, setSessionArchived, undoDismissNeedsYou } from "../lib/api";
+import { autoTitleSessions, dismissNeedsYou, fetchTargets, listProjects, sessionsDir as fetchSessionsDir, undoDismissNeedsYou } from "../lib/api";
 import { requestListRefresh } from "../lib/list-refresh";
 import { nameableRows, nameLabel, nameSessions, namingIn, setNaming } from "../lib/auto-title";
 import { type ArchiveGroupId, foldersWord, groupByArchiveDate, sessionsWord, startOfDay } from "../lib/archive";
@@ -44,7 +44,8 @@ import {
 } from "../lib/org-region";
 import { groupRemotePlaceOf, remoteMarkOf, remoteMarkSuffix, remoteMarkTitle } from "../lib/remote-mark";
 import { summaryLineOf, summaryTitleOf } from "../lib/summary-row";
-import { archiveDragOf, archivedDropToast, archivedProjectOf, blockedDropSentence, unarchivedProjectOf, unarchivedToast } from "../lib/drag-archive";
+import { archiveDragOf, archivedProjectOf, blockedDropSentence, unarchivedProjectOf } from "../lib/drag-archive";
+import { archiveWithUndo, undoArchive as undoArchiveWith } from "../lib/session-actions";
 import { cwdLabel, remotePlaceOf, type TargetInfo } from "../lib/remote-session";
 import { recentCount, recentSessions } from "../lib/recent";
 import { itemRow, rowLabels, sessionRow } from "../lib/needs-you-row";
@@ -80,7 +81,8 @@ import { reuseUnchanged } from "../lib/summary-diff";
 import { FOLDERS_KEY, readKey, removeKey, writeKey } from "../lib/storage-keys";
 import { monogram, setSpine, spine } from "../lib/spine";
 import { ARCHIVE_TILE, createRowPress, type DragInfo, dropAction, dropTiles, type TileId } from "../lib/drag-overlay";
-import { bindKey } from "../commands/keys";
+import { bindKey, keyHint, withKey } from "../commands/keys";
+import { stepSession } from "../lib/session-step";
 import { folderActive, folderOpen, folderOpenKey, readFolderOpenRaw, storedFolderOpen, writeFolderOpenRaw } from "../lib/folder-open";
 import { groupOpen as groupOpenRule, groupsRegionOpen as groupsRegionOpenRule } from "../lib/group-open";
 import { createDismissals, createSectionReveal } from "../lib/section-reveal";
@@ -1323,42 +1325,12 @@ export function Sidebar(props: {
     const group = await createGroup(name); // a failure has already said why
     if (group && (await applyDrop(d, group.id))) props.onRefresh();
   };
+  // The archive and its Undo are lib/session-actions' (the archive key and the palette's Archive share them).
   const archiveByDrag = async (d: DragInfo) => {
     if (d.archive.kind !== "archive") return; // the overlay refused it already
-    const mutation = props.onArchiveStart(d.path, true);
-    let deleted: boolean;
-    try {
-      // A never-sent session is deleted rather than archived (lib/drag-archive); the answer says which.
-      deleted = !!(await setSessionArchived(d.path, true)).deleted;
-    } catch (err) {
-      mutation.rollback();
-      const failed = `Couldn't archive this session. ${(err as Error).message}`;
-      toast(failed);
-      announce(failed);
-      return;
-    }
-    mutation.commit(deleted);
-    const done = archivedDropToast(deleted, d.archivedProject);
-    // Keyed: the next archive's toast replaces this one, so only the latest Undo is on screen.
-    toast(done.text, done.undo ? { key: "archive-undo", action: { label: "Undo", run: () => undoArchive(d.path, d.orgProject) } } : undefined);
-    announce(done.text);
+    await archiveWithUndo(d, props.onArchiveStart);
   };
-  const undoArchive = async (path: string, org: string | null) => {
-    const mutation = props.onArchiveStart(path, false);
-    try {
-      await setSessionArchived(path, false);
-    } catch (err) {
-      mutation.rollback();
-      const failed = `Couldn't unarchive this session. ${(err as Error).message}`;
-      toast(failed);
-      announce(failed);
-      return;
-    }
-    mutation.commit();
-    const done = unarchivedToast(org);
-    toast(done);
-    announce(done);
-  };
+  const undoArchive = (path: string, org: string | null) => undoArchiveWith(path, org, props.onArchiveStart);
 
   /** The pane as the spine on screen: the stored choice, where the viewport allows it. */
   const collapsed = () => spine() && props.unfolded;
@@ -1393,7 +1365,30 @@ export function Sidebar(props: {
     else search.focus();
     return true;
   });
+  // Alt+↓/↑ (also from the message box; j/k once bound, outside a text box): the next or previous session
+  // in the list as drawn (its sections and folded groups count), else, with the pane not drawn, in
+  // the list's own order (lib/session-step). Focus on a row moves with it.
+  const stepTo = (dir: 1 | -1) => {
+    const rows = [...(aside?.querySelectorAll<HTMLAnchorElement>(".sidebar-list a.session-row") ?? [])].filter((a) => a.getClientRects().length > 0);
+    const order = rows.length ? rows.map((a) => a.getAttribute("href") ?? "") : (props.sessions ?? []).map((s) => sessionHref(s.path));
+    const current = rows.find((a) => a.getAttribute("aria-current") === "page")?.getAttribute("href") ?? (props.selected ? sessionHref(props.selected) : null);
+    const to = stepSession(order, current, dir);
+    if (!to) return false;
+    const row = rows.find((a) => a.getAttribute("href") === to);
+    const hadFocus = !!row && document.activeElement instanceof HTMLElement && document.activeElement.matches("a.session-row");
+    location.hash = to;
+    row?.scrollIntoView({ block: "nearest" });
+    if (hadFocus) row!.focus();
+    return true;
+  };
+  const offStepKeys = [
+    bindKey("session.next", () => stepTo(1)),
+    bindKey("session.prev", () => stepTo(-1)),
+    bindKey("session.next-quick", () => stepTo(1)),
+    bindKey("session.prev-quick", () => stepTo(-1)),
+  ];
   onCleanup(() => {
+    for (const off of offStepKeys) off();
     offToggleKey();
     offSearchKey();
     clearTimeout(skeletonTimer);
@@ -1969,7 +1964,7 @@ export function Sidebar(props: {
         href={OVERSEER_HASH}
         aria-current={props.overseerOpen ? "page" : undefined}
         aria-label={label()}
-        title={`${label()} · Alt+O`}
+        title={withKey(label(), "overseer.open")}
       >
         <Icon name="eye" />
         <Show when={unread() > 0}>
@@ -1993,7 +1988,7 @@ export function Sidebar(props: {
     const menuLabel = () => overseerMenuLabel(ovMenu());
     return (
       <div class="button-split overseer-split">
-        <a class="button overseer-entry" href={OVERSEER_HASH} aria-current={props.overseerOpen ? "page" : undefined} aria-label={label()} title={`${label()} · Alt+O`}>
+        <a class="button overseer-entry" href={OVERSEER_HASH} aria-current={props.overseerOpen ? "page" : undefined} aria-label={label()} title={withKey(label(), "overseer.open")}>
           <Icon name="eye" />
           <span>Overseer</span>
           <Show when={unread() > 0}>
@@ -2068,6 +2063,7 @@ export function Sidebar(props: {
         id="session-search"
         type="search"
         placeholder="Title, folder, or tag"
+        title={withKey("Search sessions", "sidebar.search")}
         aria-describedby="session-count"
         autocomplete="off"
         spellcheck={false}
@@ -2083,7 +2079,7 @@ export function Sidebar(props: {
         }}
       />
       <Show when={query()}>
-        <button type="button" class="button button-icon" aria-label="Clear Search" onClick={clear}>
+        <button type="button" class="button button-icon" title="Clear Search" aria-label="Clear Search" onClick={clear}>
           <Icon name="close" small />
         </button>
       </Show>
@@ -2279,7 +2275,7 @@ export function Sidebar(props: {
         <button
           type="button"
           class="button button-icon sidebar-settings"
-          title={settingsLabel()}
+          title={withKey(settingsLabel(), "settings.open")}
           aria-label={settingsLabel()}
           onClick={() => props.onOpenSettings()}
         >
@@ -2395,16 +2391,16 @@ export function Sidebar(props: {
             type="button"
             class="button button-icon spine-item"
             aria-expanded="false"
-            title="Expand sessions pane · Ctrl/⌘+B"
+            title={withKey("Expand sessions pane", "sidebar.toggle")}
             aria-label="Expand sessions pane"
             onClick={() => setCollapsed(false)}
           >
             <Icon name="panel-expand" />
           </button>
-          <button type="button" class="button button-icon spine-item" title="New Session" aria-label="New Session" onClick={() => props.onNew()}>
+          <button type="button" class="button button-icon spine-item" title={withKey("New Session", "session.new")} aria-label="New Session" aria-keyshortcuts={keyHint("session.new") || undefined} onClick={() => props.onNew()}>
             <Icon name="plus" />
           </button>
-          <button type="button" class="button button-icon spine-item" title="Search sessions · /" aria-label="Search sessions" onClick={expandToSearch}>
+          <button type="button" class="button button-icon spine-item" title={withKey("Search sessions", "sidebar.search")} aria-label="Search sessions" onClick={expandToSearch}>
             <Icon name="search" />
           </button>
           <OverseerButton class="spine-item" />
@@ -2563,7 +2559,7 @@ export function Sidebar(props: {
           >
             <Icon name="agents-working" />
           </a>
-          <button type="button" class="button button-icon spine-item" title={settingsLabel()} aria-label={settingsLabel()} onClick={() => props.onOpenSettings()}>
+          <button type="button" class="button button-icon spine-item" title={withKey(settingsLabel(), "settings.open")} aria-label={settingsLabel()} onClick={() => props.onOpenSettings()}>
             <Icon name="settings" />
             <Show when={updateAvailable()}>
               <span class="update-dot" aria-hidden="true" />
@@ -3104,7 +3100,7 @@ export function Sidebar(props: {
             </button>
           </Show>
           <span class="sidebar-spacer" />
-          <button type="button" class="button" onClick={() => props.onNew()}>
+          <button type="button" class="button" title={withKey("Start a new session", "session.new")} onClick={() => props.onNew()}>
             <Icon name="plus" />
             New Session
           </button>
@@ -3114,7 +3110,7 @@ export function Sidebar(props: {
               type="button"
               class="button button-icon sidebar-spine-toggle"
               aria-expanded="true"
-              title="Collapse sessions pane · Ctrl/⌘+B"
+              title={withKey("Collapse sessions pane", "sidebar.toggle")}
               aria-label="Collapse sessions pane"
               onClick={() => setCollapsed(true)}
             >

@@ -21,6 +21,8 @@ import { localOnly, remoteLabel, type RemotePlace, remoteRecents, splitRemoteCwd
 import { home, toast } from "../lib/ui-state";
 import { meshOn, meshPeers, noteHost, peerReading, peerUnavailable, selfLabel } from "../lib/mesh";
 import { hostTone } from "../lib/mesh-details";
+import { formatChord, SUBMIT_CHORD, submitsDialog } from "../lib/key-bindings";
+import { keyPlatform } from "../lib/type-anywhere";
 import { FolderPicker } from "./FolderPicker";
 import { Banner, Chip, Icon, trapFocus } from "./ui";
 
@@ -334,6 +336,12 @@ export function NewSessionDialog(props: {
         ref={(el) => trapFocus(el)}
         onKeyDown={(e) => {
           if (e.key === "Escape") cancel();
+          // Ctrl/⌘+Enter creates it from anywhere in the dialog: a field, a row, the folder picker (whose Enter
+          // picks first). Prevented, so the form's own Enter never submits a second time.
+          else if (submitsDialog(e)) {
+            e.preventDefault();
+            void submit();
+          }
         }}
       >
         <div class="modal-head">
@@ -732,7 +740,14 @@ export function NewSessionDialog(props: {
           </div>
         </form>
         <div class="modal-foot">
-          <button type="submit" form="ns-form" class="button button-primary" aria-disabled={pending() || connecting() || !ready() ? "true" : undefined}>
+          <button
+            type="submit"
+            form="ns-form"
+            class="button button-primary"
+            title={`Create Session (${formatChord(SUBMIT_CHORD, keyPlatform.mac)})`}
+            aria-keyshortcuts={keyPlatform.mac ? "Meta+Enter" : "Control+Enter"}
+            aria-disabled={pending() || connecting() || !ready() ? "true" : undefined}
+          >
             {pending() ? "Creating…" : "Create Session"}
           </button>
           <span class="modal-spacer" />

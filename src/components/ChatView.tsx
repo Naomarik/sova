@@ -136,12 +136,14 @@ import {
   actionsFor,
   COPIED,
   copyable,
+  lastReplyText,
   queueGoneEffect,
   queueRemoveRefusalText,
   type ActionState,
   SHARE_WAIT_REASON,
 } from "../lib/message-actions";
 import { shareHref } from "../lib/share-slice";
+import { registerReplies } from "../commands/chat-acts";
 import type { MessageActionItem } from "./MessageActions";
 import { queueRemoveFrame, queueRowActions } from "../lib/queue-actions";
 import { noteLinks } from "../lib/links-live";
@@ -1853,6 +1855,11 @@ export function ChatView(props: {
   /** What each delivered message offers here: the reply place. Sova's own built-in first: Copy is
       ours alone; the rest are requests with a reason when they can't act, never a button that
       quietly does nothing. What extensions add comes after it. */
+  // Copy the last reply (a key or the palette, commands/chat-acts): the text the last reply's own Copy takes.
+  createEffect(() => {
+    const path = props.path;
+    onCleanup(registerReplies(path, () => lastReplyText(items() ?? [])));
+  });
   const chatActions: ReplyPlace = {
     builtIns: [{ id: "sova.message-actions", items(strip) {
       // Sharing off on the session's host (§mesh.public/sharing-off): no Share on a message.
@@ -3080,7 +3087,7 @@ export function ChatView(props: {
           onClose={(sent) => {
             setShowPlaybooks(false);
             // After a send the next thing is the conversation; otherwise back to the "+" button
-            // (the Commands dialog's Playbooks row is opened from it, §chat.playbooks/the-modal).
+            // (the command palette's Playbooks action is opened from it, §chat.playbooks/the-modal).
             if (sent) focusComposerAfter(presses.take());
             else queueMicrotask(() => document.getElementById(paneId("composer-menu-trigger"))?.focus());
           }}

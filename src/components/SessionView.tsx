@@ -38,6 +38,7 @@ import { RemoteChip, RemoteHeadChip } from "./RemoteStatus";
 import type { PaneInsight, TabId } from "./SessionPane";
 import { trackSessionView } from "../lib/time-spent";
 import { WatchView } from "./WatchView";
+import { withKey } from "../commands/keys";
 import { Banner, Chip, Icon } from "./ui";
 import { hostOf, sendingOff, updateNeededFor } from "../lib/mesh";
 import { HostStateMark } from "./HostStateMark";
@@ -357,7 +358,7 @@ export function SessionView(props: {
         type="button"
         class="button button-icon button-ghost session-details-open"
         aria-label="Session details"
-        title="Session details"
+        title={withKey("Session details", "details.toggle")}
         aria-controls="session-pane"
         aria-expanded={props.paneOn(path, "session")}
         onClick={() => props.openPane(path, "session")}
@@ -429,7 +430,7 @@ export function SessionView(props: {
               type="button"
               class="button button-icon button-ghost session-details-open"
               aria-label={`Session details · ${paneName()}`}
-              title="Session details"
+              title={withKey("Session details", "details.toggle")}
               aria-controls="session-pane"
               aria-expanded={props.paneOn(path, "session")}
               onClick={() => props.openPane(path, "session")}

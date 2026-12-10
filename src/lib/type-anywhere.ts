@@ -16,8 +16,15 @@ export interface CharKeyLike {
   getModifierState?(key: string): boolean;
 }
 
-/** Apple's systems, where Option types characters and Ctrl never does. Read once; tests set it. */
-export const keyPlatform = { mac: typeof navigator !== "undefined" && /Mac|iPhone|iPad|iPod/.test(navigator.platform ?? "") };
+/**
+ * The browser's system, read once; tests set it. `mac`: Apple's systems, where Option types characters and Ctrl never
+ * does, and the defaults of the keys that go by the system are the Mac's (commands/keys). `linux`: a desktop Linux
+ * (not Android or ChromeOS), whose browsers use Alt+1–9 for their tabs (lib/key-bindings browserUses).
+ */
+export const keyPlatform = {
+  mac: typeof navigator !== "undefined" && /Mac|iPhone|iPad|iPod/.test(navigator.platform ?? ""),
+  linux: typeof navigator !== "undefined" && /Linux/.test(navigator.platform ?? "") && !/Android|CrOS/.test(navigator.userAgent ?? ""),
+};
 
 /** One visible character, as a text field would take it. Space scrolls and presses, so it isn't one. */
 const isOneCharacter = (key: string) => key !== " " && [...key].length === 1 && !/\p{Cc}/u.test(key);

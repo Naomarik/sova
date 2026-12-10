@@ -95,6 +95,14 @@ export const sameStrip = (a: MessageStrip | undefined, b: MessageStrip | undefin
   a === b ||
   (!!a && !!b && a.entryId === b.entryId && a.role === b.role && a.text === b.text && !!a.fromWake === !!b.fromWake && !!a.fromLink === !!b.fromLink && !!a.fromTopic === !!b.fromTopic);
 
+/** The text the last reply's own Copy would put on the clipboard: the newest assistant strip that has text, or "" when
+    there is none (Copy the last reply, commands/chat-acts). */
+export function lastReplyText(rows: readonly TranscriptItem[]): string {
+  const strips = messageStrips(rows);
+  for (let i = strips.length - 1; i >= 0; i--) if (strips[i]!.role === "assistant" && copyable(strips[i]!)) return strips[i]!.text;
+  return "";
+}
+
 /** The strips by the row index they hang off, which is how a renderer asks "is there one here?". */
 export function stripsByRow(rows: readonly TranscriptItem[]): Map<number, MessageStrip> {
   return new Map(messageStrips(rows).map((s) => [s.index, s]));

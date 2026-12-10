@@ -6,6 +6,7 @@ import {
   actionReason,
   actionsFor,
   copyable,
+  lastReplyText,
   messageStrips,
   queueRemoveReason,
   queueGoneEffect,
@@ -317,4 +318,13 @@ test("Share from here only opens the share page, so nothing refuses it, a watch 
   const busy = { chat: false, live: true, streaming: true, compacting: true, pending: true, paused: "Archived." };
   assert.equal(actionReason("share", busy), null);
   assert.equal(ACTION_LABEL.share, "Share from here");
+});
+
+test("the last reply: the newest assistant text, every block of it, as its own Copy takes it; \"\" with none", () => {
+  const rows = [user("u1", "hi"), block("a1", 0, "old"), user("u2", "more"), block("a2", 0, "new"), block("a2", 1, "bash", "tool-call"), block("a2", 2, "done"), user("u3", "thanks")];
+  assert.equal(lastReplyText(rows), "new\n\ndone");
+  // An images-only or empty reply has no Copy: the one before it is the last that does.
+  assert.equal(lastReplyText([...rows, block("a3", 0, "   ")]), "new\n\ndone");
+  assert.equal(lastReplyText([user("u1", "hi")]), "");
+  assert.equal(lastReplyText([]), "");
 });

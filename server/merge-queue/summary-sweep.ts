@@ -33,6 +33,9 @@ export interface SummarySweepDeps {
   stamp?: (root: string) => string | null;
   /** Whether a chat is idle (an unknown chat is). */
   chatIdle: (session: string) => Promise<boolean>;
+  /** Whether a branch is proven gone from the project's repository, read without Git (worktrees.ts branchRefGone).
+   *  Absent: never, so what the sweep knows of a root's branches is only capped. */
+  branchGone?: (root: string, branch: string) => boolean;
   summaries: Pick<BranchSummaries, "ensure" | "autoRetry"> & Partial<Pick<BranchSummaries, "retryAt">>;
   now?: () => number;
   retryAfterMs?: number;
@@ -50,9 +53,6 @@ export class SummarySweep {
   /** Per root, what the sweep knows of each branch (poke): its commit, clean or dirty, and its chat idle or busy, as
    *  its last pass saw it on the Ready list or the last poke that passed told it. */
   private readonly known = new Map<string, Map<string, string>>();
-  /** Per root, the branches a poke named since its last pass: what the sweep keeps knowing although its pass didn't see
-   *  them on the Ready list (a dirty tree, a branch not marked done). */
-  private readonly pokedBranches = new Map<string, Set<string>>();
   private timer: ReturnType<typeof setTimeout> | null = null;
   private passing: Promise<void> | null = null;
   private stopped = false;
@@ -88,9 +88,6 @@ export class SummarySweep {
   poke(root: string, branch?: string, commit?: string, dirty?: boolean): void {
     if (branch && commit && dirty !== undefined) {
       const key = `${commit}\0${dirty ? "dirty" : "clean"}\0idle`;
-      const named = this.pokedBranches.get(root) ?? new Set<string>();
-      named.add(branch);
-      this.pokedBranches.set(root, named);
       if (this.known.get(root)?.get(branch) === key) {
         this.pokesKnown++;
         return;
@@ -158,14 +155,14 @@ export class SummarySweep {
   async pass(root: string): Promise<number> {
     let n = 0;
     const asked: { branch: string; commit: string }[] = [];
-    // What the sweep keeps knowing past this pass: the branches on the Ready list now, and those a poke named since the
-    // last pass. A branch merged, deleted or gone quiet off the list is forgotten (a later poke of it is news again).
-    const keep = this.pokedBranches.get(root) ?? new Set<string>();
-    this.pokedBranches.delete(root);
     const rows = await this.deps.readyOf(root);
-    for (const r of rows) keep.add(r.branch);
+    // What the sweep forgets: a branch off the Ready list that is gone from the repository (merged and deleted). One
+    // off the list that still exists (a dirty tree, not marked done, a poke during this pass) stays known, so the same
+    // idle reading of it again is no news. Read after the await: what a poke told meanwhile is kept.
+    const listed = new Set(rows.map((r) => r.branch));
     const known = this.known.get(root);
-    if (known) for (const b of [...known.keys()]) if (!keep.has(b)) known.delete(b);
+    const gone = this.deps.branchGone;
+    if (known && gone) for (const b of [...known.keys()]) if (!listed.has(b) && gone(root, b)) known.delete(b);
     for (const row of rows) {
       const idle = !row.session || !!row.sessionArchived || (await this.deps.chatIdle(row.session).catch(() => false));
       // On the Ready list: clean at that commit (queue.ts readyList reads `git status`).
@@ -190,7 +187,7 @@ export class SummarySweep {
 
   /** A project no longer served: everything the sweep kept of it goes. */
   private forgetRoots(served: ReadonlySet<string>): void {
-    for (const m of [this.heads, this.lastPass, this.stamps, this.asked, this.known, this.pokedBranches]) for (const root of [...m.keys()]) if (!served.has(root)) m.delete(root);
+    for (const m of [this.heads, this.lastPass, this.stamps, this.asked, this.known]) for (const root of [...m.keys()]) if (!served.has(root)) m.delete(root);
     for (const root of [...this.poked]) if (!served.has(root)) this.poked.delete(root);
   }
 

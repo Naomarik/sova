@@ -154,21 +154,27 @@ test("a poke passes only on news: the same branch read idle again at the same co
   assert.equal(await passes(), 6, "a poke naming no branch passes");
 });
 
-test("what the sweep knows forgets removed work: a branch gone from the list and unnamed since is forgotten at the next pass, a project no longer served at the next look", async () => {
+test("what the sweep knows forgets removed work: a branch off the list is forgotten only once it is gone from the repository, a project no longer served at the next look", async () => {
   const k = kit("forget", () => ({ bullets: ["Ok"], model: "prov/a" }));
   const rows = [row(1), row(2)];
+  const deleted = new Set<string>();
   let roots = ["/p", "/q"];
   let stamp = "r1";
-  const sweep = new SummarySweep({ roots: () => roots, readyOf: async () => rows, targetHead: async () => "t1", stamp: () => stamp, chatIdle: async () => true, summaries: k.s, now: k.now });
+  const sweep = new SummarySweep({ roots: () => roots, readyOf: async () => rows, targetHead: async () => "t1", stamp: () => stamp, branchGone: (_r, b) => deleted.has(b), chatIdle: async () => true, summaries: k.s, now: k.now });
   const pass = async () => { await sweep.tick(); await idle(k.s, rows, "/p"); };
   await pass();
   sweep.poke("/p", "feat/dirty", sha(7), true);
   await pass();
   assert.deepEqual(sweep.knownBranches("/p"), ["feat/b1", "feat/b2", "feat/dirty"], "the list's rows, and the dirty branch its poke named");
   rows.splice(1, 1); // feat/b2 landed: its branch deleted, the refs move
+  deleted.add("feat/b2");
   stamp = "r2";
   await pass();
-  assert.deepEqual(sweep.knownBranches("/p"), ["feat/b1"], "gone from the list and named by no poke since: forgotten");
+  assert.deepEqual(sweep.knownBranches("/p"), ["feat/b1", "feat/dirty"], "gone from the repository: forgotten; off the list but still there: kept");
+  deleted.add("feat/dirty");
+  stamp = "r3";
+  await pass();
+  assert.deepEqual(sweep.knownBranches("/p"), ["feat/b1"]);
   sweep.poke("/p", "feat/dirty", sha(7), true);
   const before = sweep.pokesKnown;
   sweep.poke("/p", "feat/dirty", sha(7), true);
@@ -177,6 +183,33 @@ test("what the sweep knows forgets removed work: a branch gone from the list and
   roots = ["/p"];
   await pass();
   assert.deepEqual(sweep.knownBranches("/q"), [], "a project no longer served: forgotten");
+});
+
+test("a branch off the list stays known while it exists: alternate pokes of two dirty branches, or a poke during a pass, run no extra pass", async () => {
+  const k = kit("race", () => ({ bullets: ["Ok"], model: "prov/a" }));
+  let ready = 0;
+  let during: (() => void) | null = null;
+  const sweep = new SummarySweep({ roots: () => ["/p"], readyOf: async () => { ready++; during?.(); during = null; return []; }, targetHead: async () => "t1", stamp: () => "r1", branchGone: () => false, chatIdle: async () => true, summaries: k.s, now: k.now });
+  await sweep.tick();
+  assert.equal(ready, 1, "the backfill");
+  for (let i = 0; i < 3; i++) {
+    sweep.poke("/p", "feat/d1", sha(1), true);
+    await sweep.tick();
+    sweep.poke("/p", "feat/d2", sha(2), true);
+    await sweep.tick();
+  }
+  assert.equal(ready, 3, "each dirty branch's first reading passes once; the same readings again, alternating, don't");
+  // A poke lands while a pass awaits the Ready list: the same reading afterwards is no news.
+  during = () => sweep.poke("/p", "feat/d3", sha(3), true);
+  sweep.poke("/p");
+  await sweep.tick();
+  assert.equal(ready, 4);
+  await sweep.tick(); // the poke during the pass was news: its pass
+  assert.equal(ready, 5);
+  const before = sweep.pokesKnown;
+  sweep.poke("/p", "feat/d3", sha(3), true);
+  await sweep.tick();
+  assert.deepEqual([ready, sweep.pokesKnown], [5, before + 1], "the poke told during a pass is still known");
 });
 
 test("a project whose refs can't be stamped is looked at as before: its target's head each look, a pass every FULL_EVERY_MS", async () => {

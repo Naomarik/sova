@@ -577,6 +577,28 @@ export function repoRefsToken(dir: string): string | null {
   return refsToken(layout, true);
 }
 
+/** Whether a branch of the repository at `dir` is proven gone, read without Git: no loose ref and no line in a readable
+ * packed-refs. Any doubt (a reftable, a folder that isn't a checkout, a name that isn't a plain path, a read that
+ * fails) is false: not proven gone. */
+export function branchRefGone(dir: string, branch: string): boolean {
+  if (!/^[\w./-]+$/.test(branch) || branch.includes("..") || branch.startsWith("/")) return false;
+  const layout = plainLayout(dir);
+  if (!layout || layout === "gone") return false;
+  const ref = `refs/heads/${branch}`;
+  try {
+    if (existsSync(join(layout.commonDir, "reftable")) || existsSync(join(layout.commonDir, ref))) return false;
+    let packed = "";
+    try {
+      packed = readFileSync(join(layout.commonDir, "packed-refs"), "utf8");
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== "ENOENT") return false;
+    }
+    return !packed.split("\n").some((l) => l.trimEnd().endsWith(` ${ref}`));
+  } catch {
+    return false;
+  }
+}
+
 /** A ref file's change stamp ("absent" for none). */
 function refStat(path: string): string {
   try {

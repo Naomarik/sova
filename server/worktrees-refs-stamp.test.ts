@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { gitRefsStamp } from "./worktrees";
+import { branchRefGone, gitRefsStamp } from "./worktrees";
 
 function repo() {
   const main = mkdtempSync(join(tmpdir(), "sova-refs-stamp-"));
@@ -64,4 +64,19 @@ test("null where nothing pins the answer: a reftable repo, a gone folder, a ref 
   assert.equal(gitRefsStamp(main, ["/etc/passwd"]), null);
   mkdirSync(join(git, "reftable"));
   assert.equal(gitRefsStamp(main, refs), null);
+});
+
+test("a branch is proven gone only with no loose ref and no packed line; any doubt is not gone", () => {
+  const { main, git, tree } = repo();
+  for (const dir of [main, tree]) {
+    assert.equal(branchRefGone(dir, "feat/x"), false, "a loose ref");
+    assert.equal(branchRefGone(dir, "feat/y"), true, "no ref, no packed-refs");
+  }
+  writeFileSync(join(git, "packed-refs"), "# pack-refs with: peeled\nd refs/heads/feat/y\n");
+  assert.equal(branchRefGone(main, "feat/y"), false, "a packed line");
+  assert.equal(branchRefGone(main, "feat/z"), true);
+  assert.equal(branchRefGone(main, "../x"), false, "a name that isn't a plain path");
+  assert.equal(branchRefGone(join(main, "nowhere"), "feat/z"), false, "no checkout there");
+  mkdirSync(join(git, "reftable"));
+  assert.equal(branchRefGone(main, "feat/z"), false, "a reftable: refs can't be read here");
 });

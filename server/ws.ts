@@ -6,6 +6,7 @@ import type { WebSocket, WebSocketServer } from "ws";
 import { cappedWebSocketServer, messageBytes, streamWebSocketServer } from "./runtime-quirks";
 import { CHAT_FRAME_MAX_BYTES, CHAT_HOLD_FULL_OTHER_TEXT, CHAT_HOLD_FULL_TEXT, parseChatClientMessage, WATCH_FRAME_MAX_BYTES } from "../shared/chat-frame";
 import type { ChatClientMessage, ChatServerMessage, LlmFeedMessage, SessionFeedMessage, V2EventFrame, WatchServerMessage } from "../shared/protocol";
+import { CHAT_SLOW_START_CLOSE_CODE } from "../shared/protocol";
 import { refuseUpgrade } from "./auth";
 import { type NotPage, notPageSocket, yourClickBody } from "./page-only";
 import { RELAYED_HEADER } from "./mesh/proxy";
@@ -15,6 +16,8 @@ import { chatClosedToKeys, EXTENSION_CHAT_DOOR, extensionFrameRefusal, withoutDr
 import { sandboxAfterRewind, sandboxCommand, sandboxLowers } from "./sandbox-state";
 import { isDirectLocal } from "./compression";
 import { acquireChatHandle, ArchivedError, BusyError, ConfigError, type ChatClient } from "./chat-handle";
+import { agentCpu } from "./agent-cpu";
+import type { AgentCpuHold } from "../shared/agent-cpu";
 import { SlowStartError } from "./chat-runtime/start-budget";
 import { normalizeClaudeText, resolveClaudeSession } from "./claude-transcript";
 import { resolveSessionPath } from "./paths";
@@ -382,6 +385,21 @@ export async function handleChat(ws: WebSocket, path: string, force: boolean, as
     if (chat) stayToHear();
   });
 
+  // While the chat starts, a merge queue step may be holding the agents' CPU (§app.load-priority/checks): from 5 s on,
+  // the tab is told once so the note over its transcript says why the start is slow, whenever in the start the hold
+  // began. Cleared as soon as the chat opens, fails, or the tab leaves.
+  const startedWaiting = Date.now();
+  let slowSaid = false;
+  const slowNote = viewer
+    ? setInterval(() => {
+        if (gone || slowSaid || Date.now() - startedWaiting < slowStartNote.ms) return;
+        if (slowStartNote.hold()) {
+          slowSaid = true;
+          client.send({ type: "start_slow" });
+        }
+      }, slowStartNote.every)
+    : null;
+  slowNote?.unref?.();
   try {
     chat = await acquireWithRetry(
       () => acquireChatHandle(path, force),
@@ -406,6 +424,9 @@ export async function handleChat(ws: WebSocket, path: string, force: boolean, as
     // internal (transient — backoff and retry).
     const busy = err instanceof BusyError;
     const config = err instanceof ConfigError;
+    // A start that was only slow: one 60 s budget is the whole of it (the user's decision). The tab is told, and the
+    // socket closes with a code it never reconnects on, so the person's next send is the retry.
+    const slow = err instanceof SlowStartError;
     const code = busy ? err.code : config ? "config" : "internal";
     // What the pane sent meanwhile never reached a chat: each prompt goes back to its composer,
     // or, with no tab left to hear it, to the session's saved draft.
@@ -413,8 +434,10 @@ export async function handleChat(ws: WebSocket, path: string, force: boolean, as
     if (gone) putBackDraft(id, draftTexts(held.takeAll()));
     else for (const refusal of refusals) client.send(refusal);
     client.send({ type: "error", code, message: err instanceof Error ? err.message : String(err) });
-    ws.close(busy ? 4409 : config ? 4422 : 4500, busy ? "busy" : config ? "config" : "open failed");
+    ws.close(busy ? 4409 : config ? 4422 : slow ? CHAT_SLOW_START_CLOSE_CODE : 4500, busy ? "busy" : config ? "config" : "open failed");
     return;
+  } finally {
+    if (slowNote) clearInterval(slowNote);
   }
   if (gone && early.length === 0) {
     chat.detach(client);
@@ -429,6 +452,11 @@ export async function handleChat(ws: WebSocket, path: string, force: boolean, as
 
 /** The pause before a chat socket's one retry of a failed start (tests set it to 0). */
 export const openRetry = { ms: 1000 };
+
+/** How long a start may take before a tab is told, once, that a merge queue step is holding the agents' CPU (the
+    server's own slow-start log line uses the same five seconds), and where the hold is read. Tests set both. */
+export const SLOW_START_NOTE_MS = 5_000;
+export const slowStartNote = { ms: SLOW_START_NOTE_MS, every: 1_000, hold: (): AgentCpuHold | null => agentCpu().holdFact() };
 
 /**
  * Opens a chat, trying a failed start once more (§chat.transcript/instant-open): a start that fails

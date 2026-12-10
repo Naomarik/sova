@@ -156,3 +156,89 @@ test("a send refused for room on a socket already gone (POSTed frames) comes bac
   await r.done;
   assert.deepEqual((r.got as { clientId: string }[]).map((m) => m.clientId), ["c1", "c2"]);
 });
+
+// ─── A slow start: the tab is told why, once, and the socket is never retried ───────────────────
+
+/** A chat socket on a stand-in socket whose chat opens when told, recording sends and the close. */
+function slowRig(hold: () => { step: string; max: number; cores: number } | null) {
+  const id = `ws-slow-${++seq}`;
+  const path = join(sessionsDir, `2026-12-01T00-00-00-000Z_${id}.jsonl`);
+  const sent: Record<string, unknown>[] = [];
+  const closed: { code?: number } = {};
+  const sock = Object.assign(new EventEmitter(), {
+    readyState: 1,
+    OPEN: 1,
+    send: (json: string) => void sent.push(JSON.parse(json)),
+    close(code?: number) {
+      closed.code = code;
+      sock.readyState = 3;
+      sock.emit("close");
+    },
+  });
+  let open!: () => void;
+  const opened = new Promise<ChatHandle>((resolve) => (open = () => resolve({ attach() {}, detach() {}, clientMessage() {} } as unknown as ChatHandle)));
+  setChatRouter({ ready: async () => {}, get: () => undefined, all: () => [], acquire: () => opened, close: async () => false });
+  const note = { ms: 30, every: 10, hold };
+  return { id, path, sent, closed, sock, open, note };
+}
+
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+test("a start that outlives the slow mark while a merge queue step holds the agents: one start_slow, from the moment the hold begins", async () => {
+  const { handleChat, slowStartNote } = await import("./ws");
+  const saved = { ...slowStartNote };
+  try {
+    let held: { step: string; max: number; cores: number } | null = null;
+    const r = slowRig(() => held);
+    slowStartNote.ms = r.note.ms;
+    slowStartNote.every = r.note.every;
+    slowStartNote.hold = r.note.hold;
+    const done = handleChat(r.sock as never, r.path, false, { tail: true, pull: true, prefetch: false }, 2, undefined, { viewer: true });
+    await wait(90);
+    assert.deepEqual(r.sent.filter((m) => m.type === "start_slow"), [], "no hold: nothing to say");
+    held = { step: "run_1", max: 28, cores: 21 }; // the hold begins well into the start
+    await wait(90);
+    assert.equal(r.sent.filter((m) => m.type === "start_slow").length, 1, "said once, without waiting for the 5 s mark again");
+    r.open();
+    await done;
+    assert.equal(r.sent.filter((m) => m.type === "start_slow").length, 1, "the open ends it");
+    r.sock.close();
+  } finally {
+    Object.assign(slowStartNote, saved);
+  }
+});
+
+test("a start that opens before the slow mark says nothing, hold or no hold", async () => {
+  const { handleChat, slowStartNote } = await import("./ws");
+  const saved = { ...slowStartNote };
+  try {
+    const r = slowRig(() => ({ step: "run_1", max: 28, cores: 21 }));
+    slowStartNote.ms = r.note.ms;
+    slowStartNote.every = r.note.every;
+    slowStartNote.hold = r.note.hold;
+    const done = handleChat(r.sock as never, r.path, false, { tail: true, pull: true, prefetch: false }, 2, undefined, { viewer: true });
+    r.open();
+    await done;
+    await wait(90);
+    assert.deepEqual(r.sent.filter((m) => m.type === "start_slow"), []);
+    r.sock.close();
+  } finally {
+    Object.assign(slowStartNote, saved);
+  }
+});
+
+test("a start that was only slow closes with a code the page never reconnects on, and says why first", async () => {
+  const { handleChat } = await import("./ws");
+  const { SlowStartError } = await import("./chat-runtime/start-budget");
+  const { CHAT_SLOW_START_CLOSE_CODE } = await import("../shared/protocol");
+  const id = `ws-slow-${++seq}`;
+  const path = join(sessionsDir, `2026-12-01T00-00-00-000Z_${id}.jsonl`);
+  const sent: Record<string, unknown>[] = [];
+  const closed: { code?: number } = {};
+  const sock = Object.assign(new EventEmitter(), { readyState: 1, OPEN: 1, send: (json: string) => void sent.push(JSON.parse(json)), close(code?: number) { closed.code = code; sock.readyState = 3; } });
+  setChatRouter({ ready: async () => {}, get: () => undefined, all: () => [], acquire: async () => { throw new SlowStartError("Its process was still starting after 60 s.", { chatId: id, unit: "u", pid: 1, seconds: 60, answeredAfter: 0, stuck: null, holding: true, cores: 21 }); }, close: async () => false });
+  await handleChat(sock as never, path, false, { tail: true, pull: true, prefetch: false }, 2, undefined, { viewer: true });
+  assert.equal(closed.code, CHAT_SLOW_START_CLOSE_CODE, "one budget: the page's own retry is next");
+  assert.deepEqual(sent.map((m) => m.type), ["error"]);
+  assert.equal((sent[0] as { message: string }).message, "Its process was still starting after 60 s.");
+});

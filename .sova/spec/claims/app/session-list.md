@@ -2949,9 +2949,7 @@ hover). `.spine-tile` is 44 × 44, `--r-md`, `--color-ink-2` monogram in `--font
 `--status-info` fill, `-working` a `--stroke-icon` `--color-ink-muted` ring with no fill.
 `live-pulse` runs on `-busy` and `-working` and on nothing else in the spine.
 
-Chips elsewhere take the compact chip box: padding 1px / `--space-2`, gap `--space-1`, 5px dot,
-line-height 1.2 (font stays `--fs-micro` mono, uppercase); an icon inside a `.chip-count` is
-12px. Group
+Chips, here and everywhere else in the app, are the one shared chip (§app.session-list/chip). Group
 label `--font-mono`, `--fs-mono`, `--color-ink-muted`, padding `--space-3` `--space-4`
 `--space-2`; a collapsed folder's label takes `--space-3` at the bottom too, so its padding is
 even, and the folder after a collapsed one drops the `--space-4` top margin that otherwise
@@ -2959,6 +2957,22 @@ separates an open folder's last row from the next divider. Head
 `min-height: 56px`, border `--color-border`. Brand is
 `--fw-display`, letter-spacing −.03em, and `--fs-heading-s`. The mark takes `--color-accent`; the
 word never does.
+
+## §app.session-list/chip — The one shared chip
+
+Every status pill, tag and count in the app is the one shared chip (`.chip`), and no screen sizes,
+pads or nudges a chip of its own. It is the compact chip box: 16px tall, padding 0 6px, gap 5px, a
+4px dot with no nudge. Its text is `--font-mono` uppercase, `--fw-semibold`, `--ls-mono-caps`
+(.08em), line-height 1, at `max(9.5px, --fs-micro − 1.5px)`, so it follows Settings → Text size
+(§app.settings-dialog/themes) and never goes below 9.5px. The label sits optically centred on its
+cap height in every code font (trimmed to cap height and baseline where the browser supports
+`text-box`). A `.chip-count` takes the same box, size and weight, keeps lower case and tabular
+numbers, and an icon inside one is 12px. The tags once drawn by hand are this chip, each in its own
+colour: on the pipeline screens "per selection" / "narrow rerun", "back", a name's role tag
+("Decisions"), "Add" / "Change" / "Remove" and a tab's count; the resource monitor's "Guess"; the
+changes viewer's "uncommitted", with a dot; the Merge Queue settings source tag ("Project file",
+"Set by Sova", "This computer"). A collapsed step row keeps the bare status word and dot with no box
+(§chat.transcript/tokens).
 
 ## §app.session-list/accessibility — Accessibility
 

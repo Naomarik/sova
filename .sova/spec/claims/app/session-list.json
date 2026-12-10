@@ -227,6 +227,27 @@
       "source": "pi-session:2336cfe9-1781-4aaf-9e21-56d6c36df1d5#40f01816"
     }
   },
+  "§app.session-list/chip": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "unreviewed",
+    "requires": [
+      "§app.settings-dialog/themes"
+    ],
+    "code": [
+      "src/design/base.css",
+      "src/design/tokens.css",
+      "src/app.css",
+      "src/components/pipeline/pipeline.css",
+      "src/monitor.css",
+      "src/share/thread.css"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-09T23:07Z",
+      "source": "pi-session:7206bb23-860f-4c0b-bef2-3e2e6e4ec149#27089c56"
+    }
+  },
   "§app.session-list/cleanup-org-guard": {
     "kind": "behavior",
     "requires": [
@@ -1080,6 +1101,9 @@
       "src/lib/branch-status.test.ts",
       "public/icons/check-double.svg",
       "src/lib/session-row.test.ts"
+    ],
+    "requires": [
+      "§app.session-list/chip"
     ]
   },
   "§app.session-list/working-now": {

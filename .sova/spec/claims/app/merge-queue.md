@@ -3333,7 +3333,7 @@ Settings dialog (§app/settings-dialog). **Queue Settings** on a project's Merge
 (§app.merge-queue/view) opens it already showing that project. The tab shows one project at a
 time, picked in its head from the projects that aren't archived (opened any other way, the first);
 the heading stays on one line beside the picker at every width, the picker giving way. A row's tag
-(**Project file**, **This computer**, **Set by Sova**) is a small tag at its own width: at the row's
+(**Project file**, **This computer**, **Set by Sova**) is a chip at its own width: at the row's
 end, or under its value once a narrow screen stacks the row, never stretched across it.
 First in the project's area, the tab has the project's **Merge queue** switch, On or Off, tagged
 **This computer** (§app.merge-queue/switch). While it is off, the groups show read only under one line, "The

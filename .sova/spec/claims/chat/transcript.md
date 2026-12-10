@@ -2147,7 +2147,7 @@ themselves (§chat.worktrees/retirement). Its words are the [copy deck](../desig
   thread's gap do NOT apply: a step's line draws on the page (`background: none`), with no border
   and no rounding, and its line is `--fs-mono` (a thinking step too, at `--fs-caption`) — the tool
   icon goes, the twist stays. A step's status is the chip's word and dot without the chip: no
-  border, no ground, `--fs-micro`, `--color-ink-muted` (`--status-error` for a failure,
+  border, no ground, the chip's own text size, `--color-ink-muted` (`--status-error` for a failure,
   `--color-accent` for a live one). The run's fold mark is `--color-ink-muted` (`--color-ink` under
   the pointer, the focus ring on keyboard focus) on the page, and the folded run's line is
   `--fs-caption` `--color-ink-2`.

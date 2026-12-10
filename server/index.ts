@@ -27,7 +27,8 @@ import { onProcessEnded } from "./worktree-retire-gate";
 import { reconcileProjectServices } from "./project-services/routes";
 import { checkQueueViews, mergeQueues, startMergeQueue, stopMergeQueue } from "./merge-queue/wire";
 import { startProjectOverseerLoop } from "./project-overseer";
-import { attachedWorkspaces, openAttachedOrgs } from "./orgs";
+import { attachedWorkspaces, openAttachedOrgs, orgIndexReadsWhole, readIndex } from "./orgs";
+import { readRegistry, registryReadsWhole } from "./projects/registry";
 import { finishImports, rollForwardCopies } from "./project-import";
 import { closeAllOrgHosts, onOrgChange } from "./org-engine";
 import { flushWorkspaces } from "./workspace-commits";
@@ -205,6 +206,13 @@ rollForwardCopies();
 await openAttachedOrgs();
 await openRegisteredProjects();
 await finishImports();
+// Remembered worktrees of builds whose project is gone are forgotten (build-loadout.ts), once every engine is open.
+// Housekeeping: a failure is logged and the server starts.
+try {
+  (await import("./build-loadout")).pruneBuildWorktrees([...readIndex().orgs.map((o) => o.id), ...readRegistry().map((e) => e.id)], orgIndexReadsWhole() && registryReadsWhole());
+} catch (err) {
+  console.warn(`[build] remembered worktrees not pruned: ${err instanceof Error ? err.message : String(err)}`);
+}
 // Every project's repository on git's scheduled maintenance, since nothing Sova starts runs git's
 // background cleanup any longer: now, every 6 hours, and on each add.
 startGitMaintenance(() => listProjects().map((p) => p.root));

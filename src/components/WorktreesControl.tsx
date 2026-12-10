@@ -1,5 +1,6 @@
 import { createMemo, createSignal, Show } from "solid-js";
 import { controlWords, queueRow, rowsSummary } from "../lib/merge-queue";
+import { openWorktreesWindow } from "../lib/worktree-looks";
 import { Icon } from "./ui";
 import { WorktreesModal, type QueueWorktree } from "./WorktreesModal";
 
@@ -29,12 +30,7 @@ export function WorktreesControl(props: { rows: QueueWorktree[]; title: string; 
             aria-expanded={open() ? "true" : "false"}
             aria-label={`Worktrees: ${c().landed ? said(c().text) : summary()}`}
             title={`This chat's worktrees: ${c().landed ? said(c().text) : summary()}`}
-            onClick={() => {
-              setOpen(true);
-              // Opening the window is a look (§chat.worktrees/dirty-freshness): the rows are read again, and the server
-              // re-reads an idle chat's trees, hand edits included, whose answer is 10 s old; that shows when it lands.
-              props.onChanged?.();
-            }}
+            onClick={() => openWorktreesWindow(setOpen, props.onChanged)}
           >
             <Show when={c().landed} fallback={<Icon name="branch" small />}>
               <Icon name="check-double" small class="wt-landed-mark" />

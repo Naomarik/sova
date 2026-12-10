@@ -10,6 +10,7 @@ import { after, describe, test } from "node:test";
 import type { DecisionSettings, SessionSummary } from "../shared/protocol";
 import { playbookTurnText } from "../shared/playbooks";
 import { cardPickLine } from "../shared/transcript-cards";
+import { fakeTimers } from "./one-shot-timers.test.helper";
 
 const agentDir = realpathSync(mkdtempSync(join(tmpdir(), "sova-message-labels-")));
 process.env.PI_CODING_AGENT_DIR = agentDir;
@@ -559,19 +560,7 @@ describe("the chain and catching up", () => {
 
 describe("what sets a pass off: an event or a due time, never a clock (§app.message-labels/labelling)", () => {
   test("after the start's one pass nothing is read; a failed ask is asked again by one timer at its due time; a file the watch names is read alone", async () => {
-    const set: { fn: () => void; ms: number; live: boolean }[] = [];
-    const timer = (fn: () => void, ms: number) => {
-      const t = { fn, ms, live: true };
-      set.push(t);
-      return () => void (t.live = false);
-    };
-    const fire = (): number => {
-      const live = set.filter((t) => t.live);
-      assert.equal(live.length, 1, `one timer stands (${live.map((t) => t.ms).join(", ")})`);
-      live[0]!.live = false;
-      live[0]!.fn();
-      return live[0]!.ms;
-    };
+    const { timer, fire, live } = fakeTimers();
     let now = T0 + 2000;
     const s = sessionFile([user("m1", null, "make the header smaller", T0 + 1000)]);
     let lists = 0;
@@ -602,7 +591,7 @@ describe("what sets a pass off: an event or a due time, never a clock (§app.mes
     await l.idle();
     assert.deepEqual([lists, rows], [1, [s.path]], "its row alone");
     assert.equal(store.read(s.id).labels.get("m1")?.label, "asking");
-    assert.deepEqual(set.filter((t) => t.live), [], "nothing set after it: no clock");
+    assert.deepEqual(live(), [], "nothing set after it: no clock");
     // A new message: the watch names the file.
     writeFileSync(s.path, `${readFileSync(s.path, "utf8")}${JSON.stringify(user("m2", "m1", "and the footer", now))}\n`);
     now += 1000;
@@ -644,18 +633,7 @@ describe("one session that can't be read", () => {
 
 describe("a provider becoming available restarts what waited on one (§app.message-labels/labelling)", () => {
   test("no provider at the start's pass; providersChanged (a key, a sign-in, the settings) labels the waiting message, with no session event", async () => {
-    const set: { fn: () => void; ms: number; live: boolean }[] = [];
-    const timer = (fn: () => void, ms: number) => {
-      const t = { fn, ms, live: true };
-      set.push(t);
-      return () => void (t.live = false);
-    };
-    const fire = () => {
-      const live = set.filter((t) => t.live);
-      assert.equal(live.length, 1, "one timer stands");
-      live[0]!.live = false;
-      live[0]!.fn();
-    };
+    const { timer, fire, live } = fakeTimers();
     const s = sessionFile([user("m1", null, "make the header smaller", T0 + 1000)]);
     const fake = createFakeProvider({ id: "jev", reply: answer("asking") });
     let provider: typeof fake | null = null;
@@ -675,7 +653,7 @@ describe("a provider becoming available restarts what waited on one (§app.messa
     l.start(0);
     fire();
     await l.idle();
-    assert.deepEqual(set.filter((t) => t.live), [], "no provider: nothing asked, nothing polls");
+    assert.deepEqual(live(), [], "no provider: nothing asked, nothing polls");
     provider = fake;
     l.providersChanged();
     fire();

@@ -1,4 +1,4 @@
-import { type FSWatcher, watch } from "node:fs";
+import { followFolder } from "../folder-follow";
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import { basename, dirname } from "node:path";
 import type { Socket } from "node:net";
@@ -278,8 +278,9 @@ function armPoll(): void {
   }
 }
 
-/** The store's folder, watched for the store's own name: no poll, nothing read until it is written. */
-let storeWatch: FSWatcher | null = null;
+/** The store's folder (made when missing), watched for the store's own name: no poll, nothing read until it is
+    written. A lost watch is set again by itself (server/folder-follow.ts), and the store read then. */
+let storeWatch: (() => void) | null = null;
 let storeSoon: NodeJS.Timeout | null = null;
 /** How long writes to the store gather before one refresh (a write is a temp file and a rename). */
 const STORE_SETTLE_MS = 100;
@@ -288,24 +289,19 @@ function watchStore(): void {
   if (storeWatch) return;
   const file = trustedFile();
   const name = basename(file);
-  try {
-    const w = watch(dirname(file), { persistent: false }, (_event, changed) => {
-      if (changed !== null && String(changed) !== name) return;
+  storeWatch = followFolder(
+    dirname(file),
+    (changed) => {
+      if (changed !== null && changed !== name) return;
       if (storeSoon) return;
       storeSoon = setTimeout(() => {
         storeSoon = null;
         void refreshTrustedListeners();
       }, STORE_SETTLE_MS);
       storeSoon.unref();
-    });
-    w.on("error", () => {
-      w.close();
-      if (storeWatch === w) storeWatch = null;
-    });
-    storeWatch = w;
-  } catch {
-    // no state folder yet: the page's trust makes it, and refreshes at once
-  }
+    },
+    { make: true },
+  );
 }
 
 export function startTrustedListeners(d: TrustedListenerDeps): void {
@@ -315,7 +311,7 @@ export function startTrustedListeners(d: TrustedListenerDeps): void {
 }
 
 export function stopTrustedListeners(): void {
-  storeWatch?.close();
+  storeWatch?.();
   storeWatch = null;
   if (storeSoon) clearTimeout(storeSoon);
   storeSoon = null;

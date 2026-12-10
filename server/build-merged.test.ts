@@ -11,7 +11,7 @@ import { test } from "node:test";
 import { buildMerged, buildMergedStats, noteBuildMerged, resetBuildMerged, setBuildReader, setBuildStamper, sweepBuildRefs, BUILD_TTL_MS } from "./build-merged";
 import { seedBuildEffectsForTest, type BuildRow } from "./build-loadout";
 import { rowChangeSeq, rowChangedSince, rowsFollowed, runRowSweeps } from "./list-generation";
-import { refReadingStats } from "./project-worktrees";
+import { readWorktreeRefs, refReadingStats } from "./project-worktrees";
 
 const tree = { path: "/w/proj-x", branch: "sova/x", base: "abc", target: "main" };
 const row = (extra: Partial<BuildRow> = {}): BuildRow => ({ sessionId: "s1", kind: "coding", createdAt: "2026-09-01T00:00:00Z", worktree: tree, turn: "idle", workers: 0, configuration: [], ...extra });
@@ -57,6 +57,36 @@ test("refs that can't be stamped are read at most every BUILD_TTL_MS", async () 
   buildMerged(row(), "/w/proj", 1_000 + BUILD_TTL_MS);
   await tick();
   assert.equal(reads, 2, "at the TTL");
+});
+
+test("a Git read that failed is asked again after BUILD_TTL_MS though the refs never moved; a rejected one too", async () => {
+  for (const fails of ["error", "reject"] as const) {
+    resetBuildMerged();
+    let reads = 0;
+    let broken = true;
+    setBuildStamper(() => "a");
+    setBuildReader(async () => {
+      reads++;
+      if (broken && fails === "reject") throw new Error("index.lock exists");
+      return broken ? { merged: false, branch: true, error: "index.lock exists" } : { merged: true, branch: true };
+    });
+    buildMerged(row(), "/w/proj", 1_000);
+    await tick();
+    await tick();
+    assert.equal(reads, 1, `${fails}: the first read`);
+    buildMerged(row(), "/w/proj", 1_000 + BUILD_TTL_MS - 1);
+    await tick();
+    assert.equal(reads, 1, `${fails}: inside the TTL, not again`);
+    broken = false; // the passing hiccup is over; the refs never moved
+    assert.equal(buildMerged(row(), "/w/proj", 1_000 + BUILD_TTL_MS), false, `${fails}: the recorded answer while git is read again`);
+    await tick();
+    await tick();
+    assert.equal(reads, 2, `${fails}: at the TTL, read again`);
+    assert.equal(buildMerged(row(), "/w/proj", 1_000 + BUILD_TTL_MS), true, `${fails}: git's answer now`);
+    buildMerged(row(), "/w/proj", 1_000 + 10 * BUILD_TTL_MS);
+    await tick();
+    assert.equal(reads, 2, `${fails}: a good answer under an unmoved stamp stands, whatever the time`);
+  }
 });
 
 test("a recorded merge or a deleted branch stands only while git can't say otherwise", async () => {
@@ -170,27 +200,33 @@ test("real git: an unmoved branch costs no Git run; merging it into its target s
   g(wt, "add", "b");
   g(wt, "commit", "-q", "-m", "two");
   const r = row({ sessionId: "real", worktree: { path: wt, branch: "sova/x", base, target: "main" } });
-  const settled = async () => {
-    for (let i = 0; i < 200 && !buildMergedStats.reads; i++) await tick();
-    await new Promise((res) => setTimeout(res, 50));
-  };
+  // The real reader, each read kept: a look waits on the reads it started (a started read counts its Git run at once).
+  const reads: Promise<unknown>[] = [];
+  let firstRead!: () => void;
+  const located = new Promise<void>((res) => (firstRead = res));
+  setBuildReader((loc, at) => {
+    const read = readWorktreeRefs(loc.worktree, at);
+    reads.push(read);
+    firstRead();
+    return read;
+  });
+  const buildReadsSettled = () => Promise.all(reads);
   buildMerged(r, root, 1);
-  await settled();
+  await located; // the worktree located, then its first read started
+  await buildReadsSettled();
   assert.equal(buildMerged(r, root, 2), false, "unmerged");
   const gitRuns = refReadingStats.git;
   for (let i = 0; i < 5; i++) buildMerged(r, root, 3 + i * BUILD_TTL_MS);
   sweepBuildRefs(10 * BUILD_TTL_MS);
-  await new Promise((res) => setTimeout(res, 50));
+  await buildReadsSettled();
   assert.equal(refReadingStats.git, gitRuns, "no Git while the refs stand");
   writeFileSync(join(wt, "c"), "dirty");
   buildMerged(r, root, 11 * BUILD_TTL_MS);
-  await new Promise((res) => setTimeout(res, 50));
+  await buildReadsSettled();
   assert.equal(refReadingStats.git, gitRuns, "an uncommitted edit moves no ref");
   g(root, "merge", "-q", "--ff-only", "sova/x");
-  buildMerged(r, root, 12 * BUILD_TTL_MS);
-  for (let t = Date.now(); !buildMerged(r, root, 13 * BUILD_TTL_MS); ) {
-    if (Date.now() - t > 10_000) assert.fail("never merged");
-    await new Promise((res) => setTimeout(res, 10));
-  }
+  assert.equal(buildMerged(r, root, 12 * BUILD_TTL_MS), false, "the last answer while git is read");
+  await buildReadsSettled();
+  assert.equal(buildMerged(r, root, 13 * BUILD_TTL_MS), true, "merged at the next look after the move");
   assert.equal(refReadingStats.git, gitRuns + 1, "one read after the move");
 });

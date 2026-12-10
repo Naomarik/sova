@@ -1695,6 +1695,7 @@ function readGoneStamp(path: string, others: readonly string[]): string | null {
   const parts = ["gone"];
   parts.push(passToken("gone-ledger", () => {
     try {
+      // Not stamp-memo's stampOf: no ctime here, so a chmod or a link-count change alone reads nothing again.
       const st = statSync(ledgerFile(), { bigint: true });
       return `${st.ino}:${st.size}:${st.mtimeNs}`;
     } catch {

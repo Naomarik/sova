@@ -263,7 +263,6 @@ let built = false;
 
 /** Build the app and register its routes; starts nothing. Once per process: the routes register
     process-wide hooks (session archive, links source, Claude accounts). */
-
 export function buildApp(deps: AppDeps) {
   if (built) throw new Error("buildApp: the app is built once per process");
   built = true;

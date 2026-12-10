@@ -30,6 +30,7 @@ import { PROJECT_PROFILES } from "./profile-sources";
 import { trustFile } from "./profile-trust";
 import { profilesFile } from "./profiles-store";
 import { singletonHolder } from "./session-profile";
+import { SettledReads } from "./stamp-memo";
 import { stateRoot } from "./state-root";
 
 /**
@@ -132,11 +133,9 @@ const EMPTY_STORE = JSON.stringify({ version: 1, seq: 0, schedules: [], logins: 
 /** A store that exists but can't be read as version 1: refused, never read as empty. */
 export class StoreRefused extends Error {}
 
-/** The store's last read, by its file's stat: a tick that finds the file as it was reads and parses nothing. Every
-    write replaces the file (tmp + rename: a new inode); a read whose file changed within STORE_SETTLE_MS isn't kept,
-    since a second write in the same clock tick could leave its stat as it was. */
-const storeMemo = new Map<string, { stamp: string; store: ScheduleStore }>();
-const STORE_SETTLE_MS = 50;
+/** The store's last read, by its file's stat (server/stamp-memo.ts): a tick that finds the file as it was reads and
+    parses nothing. Every write replaces the file (tmp + rename: a new inode). */
+const storeMemo = new SettledReads<ScheduleStore>();
 /** How many times the store was read and parsed (tests). */
 export let storeReads = 0;
 
@@ -150,13 +149,11 @@ export function readStore(file: string): ScheduleStore {
     if ((err as NodeJS.ErrnoException).code === "ENOENT") return { version: 1, seq: 0, schedules: [], logins: {} };
     st = null; // unreadable: the read below says why
   }
-  const stamp = st ? `${st.ino}:${st.size}:${st.mtimeNs}:${st.ctimeNs}` : null;
-  const hit = stamp ? storeMemo.get(file) : undefined;
-  if (hit && hit.stamp === stamp) return structuredClone(hit.store);
-  storeMemo.delete(file);
-  const store = readStoreNow(file);
-  if (st && stamp && Date.now() - Number((st.mtimeNs > st.ctimeNs ? st.mtimeNs : st.ctimeNs) / 1_000_000n) >= STORE_SETTLE_MS) storeMemo.set(file, { stamp, store: structuredClone(store) });
-  return store;
+  if (!st) {
+    storeMemo.forget(file);
+    return readStoreNow(file);
+  }
+  return structuredClone(storeMemo.read(file, st, () => readStoreNow(file)));
 }
 
 function readStoreNow(file: string): ScheduleStore {
@@ -381,27 +378,25 @@ export class ScheduleKeeper {
   }
 
   private async step<T>(fn: (store: ScheduleStore) => Promise<T>): Promise<T> {
-    {
-      let store: ScheduleStore;
-      try {
-        store = readStore(this.deps.file);
-        this.refusedSaid = "";
-      } catch (err) {
-        if (err instanceof StoreRefused && err.message !== this.refusedSaid) {
-          this.refusedSaid = err.message;
-          console.warn(`[schedules] store refused: ${err.message}`);
-        }
-        throw err;
+    let store: ScheduleStore;
+    try {
+      store = readStore(this.deps.file);
+      this.refusedSaid = "";
+    } catch (err) {
+      if (err instanceof StoreRefused && err.message !== this.refusedSaid) {
+        this.refusedSaid = err.message;
+        console.warn(`[schedules] store refused: ${err.message}`);
       }
-      // Written only when the step changed it: an idle tick (nothing due, no login's standing moved) writes nothing.
-      const before = existsSync(this.deps.file) ? JSON.stringify(store) : null;
-      await this.syncAutomations(store);
-      const out = await fn(store);
-      const after = JSON.stringify(store);
-      if (after !== before && (before !== null || after !== EMPTY_STORE)) writeStore(this.deps.file, store);
-      this.noteDue(store);
-      return out;
+      throw err;
     }
+    // Written only when the step changed it: an idle tick (nothing due, no login's standing moved) writes nothing.
+    const before = existsSync(this.deps.file) ? JSON.stringify(store) : null;
+    await this.syncAutomations(store);
+    const out = await fn(store);
+    const after = JSON.stringify(store);
+    if (after !== before && (before !== null || after !== EMPTY_STORE)) writeStore(this.deps.file, store);
+    this.noteDue(store);
+    return out;
   }
 
   private log(s: Pick<StoredSchedule, "id" | "root" | "playbook"> & { automation?: string }, trigger: string, outcome: string, extra: { why?: string; session?: string } = {}): void {
@@ -1024,7 +1019,8 @@ export const standingFiles = (): string[] => [trustFile(), profilesFile()];
 /** A project's folders a schedule's standing reads: its playbook's folder in each playbook folder (and those folders and
     their parents, so its coming back is heard), its automation files' and its project profiles' folders. Only the ones
     there now: a deeper one is watched once its parent's change was heard and looked at. With no `.sova` folder at all,
-    the project root itself. */
+    the project root itself, so the folder's arrival is heard. Accepted: the watch is of that one folder, not what is
+    under it, and stands only while a schedule there stays parked; a change in the root itself costs one tick. */
 function standingDirs(root: string, playbook: string): string[] {
   const sova = join(root, ".sova");
   if (!existsSync(sova)) return existsSync(root) ? [root] : [];

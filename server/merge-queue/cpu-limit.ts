@@ -31,7 +31,7 @@ import { join } from "node:path";
 import { agentCpu, ownUnit, SOVA_SERVICE_UNITS } from "../agent-cpu";
 import { macCpu, type MacCpu } from "../agent-cpu-mac";
 import { qosArgv } from "../agent-cpu-mac/qos";
-import { CEILING_SLICE, CHECKS_SLICE, sliceTree } from "../agent-slices";
+import { CHECKS_SLICE, sliceTree } from "../agent-slices";
 import { realExec, sliceCgroupPath, userManagerCgroup, type Exec } from "../project-services/drivers";
 import { runProc, type Proc } from "./copy";
 
@@ -135,8 +135,8 @@ export function statField(text: string | null, key: string): number | null {
   return m ? Number(m[1]) : null;
 }
 
-/** The counters now, from the user manager's cgroup tree (`unit`: the step's scope in `slice`); null when
-    `sova.slice`'s can't be read. */
+/** The counters now, from the user manager's cgroup tree (`unit`: the step's scope in `slice`); null when this
+    server's ceiling slice can't be read (a copy's own, server/agent-slices.ts: the throttling it reports is the copy's). */
 export function sampleCpu(manager: string | null = userManagerCgroup(), unit?: string, slice: string = TREE.checks): CpuSample | null {
   if (!manager) return null;
   const read = (rel: string): string | null => {
@@ -146,7 +146,7 @@ export function sampleCpu(manager: string | null = userManagerCgroup(), unit?: s
       return null;
     }
   };
-  const throttled = statField(read(sliceCgroupPath(CEILING_SLICE)), "throttled_usec");
+  const throttled = statField(read(sliceCgroupPath(TREE.ceiling)), "throttled_usec");
   if (throttled === null) return null;
   let others = 0;
   for (const s of OTHER_SLICES) others += statField(read(sliceCgroupPath(s)), "usage_usec") ?? 0;

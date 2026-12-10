@@ -530,8 +530,13 @@ test("a git that refuses the one-call facts read is read per branch, the tips ke
   const c = counting();
   let clock = 1_000_000;
   forgetBranchRowsSupport();
+  // Counted here, where the refusal is answered: a refused read never reaches the queue's runner below.
+  let refusals = 0;
   const refusing: Git = (args, cwd, opts) => {
-    if (args[0] === "for-each-ref" && args.some((x) => x.includes("%(ahead-behind:"))) return Promise.resolve({ code: 128, stdout: "", stderr: "fatal: unknown field name: ahead-behind" });
+    if (args[0] === "for-each-ref" && args.some((x) => x.includes("%(ahead-behind:"))) {
+      refusals++;
+      return Promise.resolve({ code: 128, stdout: "", stderr: "fatal: unknown field name: ahead-behind" });
+    }
     return c.git(args, cwd, opts);
   };
   const k = makeKit({ deps: { git: refusing, publish: undefined, now: () => clock } });
@@ -556,11 +561,15 @@ test("a git that refuses the one-call facts read is read per branch, the tips ke
     assert.equal(row.head, plain[0]?.commit);
     assert.ok(ran(c, "rev-list") >= 1 && ran(c, "log") >= 1, "read on its own, as part 1's fallback does");
     assert.equal(v.waiting[0]?.newerCommits, 1, "the entries' tips still answer: a refused wide read empties nothing");
-    // The refusal is remembered: a fresh rebuild asks no read this git will refuse.
+    assert.equal(refusals, 1, "the wide read was asked once");
+    // A branch moves, so the next rebuild needs facts no pair answers for; the refusal is remembered, so it asks no
+    // read this git will refuse again.
+    k.repo.commitOn(row.path, { "r2.txt": "r2\n" }, "one more");
     c.reset();
     clock += 16_000;
-    await q.view();
-    assert.equal(c.calls.filter((args) => args[0] === "for-each-ref" && args.some((x) => x.includes("%(ahead-behind:"))).length, 0, "no second refused read");
+    const next = viewReady(await q.view());
+    assert.equal(refusals, 1, "still one: the refused read was not asked again");
+    assert.equal(next.find((r) => r.branch === "feat/row")?.ahead, 2, "and the new pair was read per branch");
   } finally {
     forgetBranchRowsSupport();
     await k.done();

@@ -568,9 +568,13 @@ const storeStamp = (draftsDir: string, name: string): string => {
   return file ? stamp(file) : "-";
 };
 
-/** The answer, kept for its folder under `key` when there is one (`key` null: a read failed, so nothing is kept). */
+/** The answer, kept for its folder under `key` when there is one (`key` null: a read failed, so nothing is kept). A
+    folder gone from the repository keeps its one entry until the oldest of 500 is dropped. */
 function keptLeft(dir: string, key: string | null, answer: string[]): string[] {
-  if (key) leftMemo.set(dir, { key, answer });
+  if (key) {
+    if (leftMemo.size >= 500 && !leftMemo.has(dir)) leftMemo.delete(leftMemo.keys().next().value!);
+    leftMemo.set(dir, { key, answer });
+  }
   return [...answer];
 }
 

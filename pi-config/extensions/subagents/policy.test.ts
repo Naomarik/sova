@@ -3,7 +3,7 @@ import test from "node:test";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { backendDenial, EMPTY_POLICY, parsePolicy, policyDenial, readPolicy } from "./policy.ts";
+import { agentDenial, backendDenial, backendOutcome, EMPTY_POLICY, parsePolicy, policyDenial, policyOutcome, readPolicy, RELOOKUP_RULE, spawnRefusal, userDenial } from "./policy.ts";
 
 test("parsePolicy tolerates missing, corrupt, foreign and partial files", () => {
 	assert.deepEqual(parsePolicy(undefined), EMPTY_POLICY);
@@ -114,4 +114,42 @@ test("readPolicy falls back to the pre-Models-tab file only while the unified on
 		else process.env.PI_CODING_AGENT_DIR = previous;
 		fs.rmSync(dir, { recursive: true, force: true });
 	}
+});
+
+// One outcome, three readers: the user's reading names the model, the spawn refusal adds the look-it-up-again rule,
+// and the agent's reading names nothing. Over every edge: provider, backend, exact model, model-less backend; global and
+// workers-only.
+test("a policy outcome reads three ways: the user's with the name, the spawn refusal with the re-lookup rule, the agent's with no name", () => {
+	const policy = parsePolicy({
+		version: 1,
+		disabledProviders: ["deepseek"], disabledModels: ["ollama-cloud/kimi-k3"],
+		subagentDisabledProviders: ["claude-code", "zai"], subagentDisabledModels: ["openai/gpt-5.2"],
+	});
+	const cases: [string, string | undefined, string, "provider" | "backend" | "model", "everywhere" | "subagents"][] = [
+		["pi", "deepseek/deepseek-flash", "deepseek", "provider", "everywhere"],
+		["pi", "zai/glm-5.3", "zai", "provider", "subagents"],
+		["pi", "ollama-cloud/kimi-k3", "ollama-cloud/kimi-k3", "model", "everywhere"],
+		["pi", "openai/gpt-5.2", "openai/gpt-5.2", "model", "subagents"],
+		["claude-code", "claude-opus-5-5", "claude-code", "backend", "subagents"],
+		["claude-code", undefined, "claude-code", "backend", "subagents"],
+	];
+	for (const [backend, model, named, kind, scope] of cases) {
+		const outcome = model === undefined ? backendOutcome(policy, backend) : policyOutcome(policy, backend, model);
+		assert.ok(outcome, `${backend} ${model} is refused`);
+		assert.deepEqual([outcome!.kind, outcome!.scope], [kind, scope], `${backend} ${model}`);
+		const user = userDenial(outcome!);
+		assert.equal(user, model === undefined ? backendDenial(policy, backend) : policyDenial(policy, backend, model), "policyDenial is the user's reading");
+		assert.ok(user.includes(named), `the user's reading names ${named}`);
+		assert.equal(spawnRefusal(outcome!), `${user} ${RELOOKUP_RULE}`);
+		const agent = agentDenial(outcome!);
+		for (const name of [named, model ?? backend, outcome!.provider]) assert.ok(!agent.includes(name), `the agent's reading never names ${name}: ${agent}`);
+		assert.match(agent, scope === "everywhere" ? /^turned off in the user's model settings$/ : /^turned off for subagents in the user's model settings$/);
+	}
+	assert.equal(policyOutcome(policy, "pi", "ollama-cloud/deepseek-v4.1-flash:1017"), null, "an allowed copy is no outcome");
+	assert.equal(backendOutcome(policy, "pi"), null);
+	// The rule: the user's own words, looked up again; one allowed match runs and is said; several or none, ask.
+	assert.match(RELOOKUP_RULE, /search agent_models again with the name the user gave/);
+	assert.match(RELOOKUP_RULE, /Exactly one allowed match: start on it and tell the user which copy you used/);
+	assert.match(RELOOKUP_RULE, /Several matches or none: ask the user, listing only allowed models/);
+	assert.match(RELOOKUP_RULE, /A model a subagent profile routed keeps its own rule/);
 });

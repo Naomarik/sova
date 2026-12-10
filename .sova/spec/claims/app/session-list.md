@@ -3207,8 +3207,9 @@ link still gets its list:
   place no longer needs, or more) or hangs is aborted, never left running beside the next.
 - **One read per return.** Coming back to the page fires several events at once (the window
   focused, the tab shown, a page restored from Back, the network back) and often reopens the
-  session feed's socket. A read sent within the last 5 seconds, running or landed, answers all of
-  them: one return is one read. A reopened socket whose version the read can't continue still reads
+  session feed's socket. A read sent within the last 5 seconds, running or landed, or one asked for
+  and still waiting to be sent (§app.session-list/click-room), answers all of them: one return is
+  one read. A reopened socket whose version the read can't continue still reads
   again (§app.decisions/list-rows "Safety net").
 - **The first read is the open scope.** The window's reads ask for `scope=open`: every row but a
   worker's own session and an archived chat that isn't live, unless an organization or a project owns
@@ -3241,6 +3242,32 @@ link still gets its list:
   meanwhile is answered by that retry. A read that lands starts that over at 20 seconds; the reader
   coming back to the page, or the feed reopening, sends the read at once and starts it over too.
   These retries are reads like any other: one at a time, never two running.
+
+## §app.session-list/click-room — Two requests stay free for your clicks
+
+A browser sends at most six requests to Sova at a time; any more wait inside the browser until one
+ends. A window keeps two of them free for what you do: its background reads use at most four at once
+(five only in the stuck case below, so one stays free even then). Those are the reads nobody clicked
+for, every refresh a timer starts: the session list's reads after its first (its repeat reads and
+quiet retries, §app.session-list/list-reads), the session pane's refresh, the Context tab's re-reads
+of the chat it shows and the Repository section's own refresh, and every timed poll, each screen's
+(the resource monitor, a project's pages, the Merge Queue tab, the overview's and the Agents board's
+cards) and the app's own (shares, the mesh, background jobs, the team inbox, updates and the like).
+More wait in the window, in the order asked. A poll keeps its one place in line: a tick while its
+read waits changes what that place will read, never adds another, and a tick while it runs never
+stops it. One abandoned while it waits (its screen left, its read replaced) is never sent, and the
+screen keeps what it showed; one that fails frees its place, and a place always comes back. The
+session list's reads after its first (a return's, a hung read's resend, a quiet retry) go to the
+front of the line, in the order asked, and take the next place that frees, ahead of every other
+background read. One that has waited 5 seconds with all four places still taken goes out anyway, as
+a fifth request, since the list is the page. A window sends one list read at a time, so it never has
+more than five open: the sixth stays free for your clicks. A list read's 20 seconds without an
+answer (§app.session-list/list-reads) count from when it is sent, never while it waits. What you
+start goes at once, past any that wait: New Chat, Send, an upload, opening a chat and its first
+reads (a new chat's setup card included), the window's first list read, a click's own reads (a
+Refresh button, the Repository section's included, a card's action, the Context tab's first read of
+a chat you pick), and every request that changes something. So when Sova is slow a side panel
+refreshes later, and your click still reaches Sova; when Sova is fast nothing differs.
 
 ## §app.session-list/first-listing — A cold listing reads a few files at a time
 

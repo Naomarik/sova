@@ -7,6 +7,7 @@
 // ChatView keeps the state in a signal.
 
 import type { ComposerReason } from "../components/Composer";
+import { CHAT_SLOW_START_CLOSE_CODE } from "../../shared/protocol";
 import type { SocketStatus } from "./socket";
 
 /** `ready`: this connection's chat said its hello. `lost`: the connection ended (or its chat didn't
@@ -89,6 +90,13 @@ export const waitOnHello = (wait: ChatWait): ChatWait => ({ ready: true, lost: f
 /** The chat closed for being quiet (§app.chat-processes/idle-stop): asleep, its socket closed by the
     view, nothing to hand back (each send it took was acknowledged or refused before it closed). */
 export const waitOnSleep = (wait: ChatWait): ChatWait => ({ ready: false, lost: false, conn: wait.conn, open: false, asleep: true });
+
+/**
+ * What a close does to the wait (§chat.transcript/instant-open): a start that failed only for being slow (the server's
+ * 4423) reads asleep, so no socket is held and Send is the retry that wakes it; every other close leaves the wait to
+ * the socket's own retries (null). Pure, so the page's one rule for q4 is tested without a view.
+ */
+export const waitOnClose = (wait: ChatWait, code: number): ChatWait | null => (code === CHAT_SLOW_START_CLOSE_CODE ? waitOnSleep(wait) : null);
 
 /** The wait a chat view opens in: an archived chat's is asleep from the start, so it holds no socket
     and shows only its file's rows (§chat.transcript/instant-open, "An archived chat"). Any other's

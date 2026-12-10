@@ -3,7 +3,8 @@
 // goes back to the composer.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { closeHandsBack, composerWait, CONNECTING, errorHandsBack, TOO_BIG_CLOSE, heldWhileAsleep, holdsSends, NOT_CONNECTED, RECONNECTING, STARTING_SLOW, WAIT_START, WakeQueue, slowStartReason, waitOnHello, waitOnOpen, waitOnSleep, waitOnStatus, waitAtOpen, waitOnWake, waitReason, type ChatWait } from "./chat-wait";
+import { closeHandsBack, composerWait, CONNECTING, errorHandsBack, TOO_BIG_CLOSE, heldWhileAsleep, holdsSends, mayWake, NOT_CONNECTED, RECONNECTING, STARTING_SLOW, WAIT_START, WakeQueue, slowStartReason, waitOnClose, waitOnHello, waitOnOpen, waitOnSleep, waitOnStatus, waitAtOpen, waitOnWake, waitReason, type ChatWait } from "./chat-wait";
+import { CHAT_SLOW_START_CLOSE_CODE } from "../../shared/protocol";
 import { UnackedSends } from "./unacked-sends";
 
 /** The first connection, open and helloed. */
@@ -319,4 +320,15 @@ test("first connect: the server's start failure before the hello hands back that
   const w = waitOnOpen(waitAtOpen(false));
   assert.equal(errorHandsBack(w), 1);
   assert.equal(errorHandsBack(waitOnHello(w)), null);
+});
+
+test("a slow start's close reads asleep: no socket, and the person's next send wakes it", () => {
+  const w = waitOnHello(waitOnOpen(WAIT_START));
+  const slept = waitOnClose(w, CHAT_SLOW_START_CLOSE_CODE)!;
+  assert.equal(slept.asleep, true, "no socket until something needs the chat");
+  assert.equal(slept.ready, false);
+  assert.equal(waitReason("closed", slept), null, "the composer has no reason against sending");
+  assert.equal(mayWake(slept, false), true, "Send, a model switch or the tab coming to the front is the retry");
+  assert.equal(holdsSends(slept, 0), true, "what is typed now is kept for the connection that wakes it");
+  for (const code of [1000, 1001, 1006, 4422, 4500]) assert.equal(waitOnClose(w, code), null, `close ${code} is the socket's to retry`);
 });

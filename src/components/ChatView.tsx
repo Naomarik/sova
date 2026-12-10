@@ -51,7 +51,7 @@ import { ApiError, createSession, fetchPlaybooks, playbookRunsApi, approveSchedu
 import { adversarialReview, NO_REVIEWER, reviewRequestMessage } from "../lib/align-review";
 import type { MemoryStatus, OverseerAutonomy, ScheduleInfo, V1EventFrame, V2EventFrame } from "../../shared/protocol";
 import { memoryRowWords, memoryTurnWords } from "../lib/memory-ui";
-import { CHAT_SLOW_START_CLOSE_CODE, LOGIN_UNCHANGED } from "../../shared/protocol";
+import { LOGIN_UNCHANGED } from "../../shared/protocol";
 import { contextStateFor, windowOf } from "../lib/context";
 import {
   addPendingPrompt,
@@ -103,7 +103,7 @@ import {
 import { remotePlaceOf } from "../lib/remote-session";
 import { createReconnectingSocket } from "../lib/socket";
 import { backWords, EMPTY_FEED, feedOnFailure, feedOnHello, feedOnNote, feedOnOpen, feedOnRefused, feedOnReset, feedOnTurnStart, feedBanner, type ErrorFeed, type FeedSay } from "../lib/error-feed";
-import { closeHandsBack, composerWait, errorHandsBack, FILE_READ_WAIT_MS, heldWhileAsleep, holdsSends, mayWake, slowStartReason, WAIT_START, WakeQueue, waitAtOpen, waitOnHello, waitOnOpen, waitOnSleep, waitOnStatus, waitOnWake, waitReason, type ChatWait } from "../lib/chat-wait";
+import { closeHandsBack, composerWait, errorHandsBack, FILE_READ_WAIT_MS, heldWhileAsleep, holdsSends, mayWake, slowStartReason, WAIT_START, WakeQueue, waitAtOpen, waitOnClose, waitOnHello, waitOnOpen, waitOnSleep, waitOnStatus, waitOnWake, waitReason, type ChatWait } from "../lib/chat-wait";
 import { workingSplit } from "../lib/workers";
 import { providerWait, watchProviderWaits } from "../lib/provider-waiting";
 import { waitingSentence } from "../../shared/provider-limits";
@@ -1001,8 +1001,9 @@ export function ChatView(props: {
       // A start that failed only for being slow (§app.chat-processes): the socket never starts it again. The chat
       // reads asleep, as one closed for being quiet does, so the person's next send (or a model switch) is the retry
       // that wakes it; the StartError banner keeps its reason until then.
-      if (code === CHAT_SLOW_START_CLOSE_CODE) {
-        setWait(waitOnSleep(untrack(wait)));
+      const slept = waitOnClose(untrack(wait), code);
+      if (slept) {
+        setWait(slept);
         return;
       }
       const conn = closeHandsBack(untrack(wait), code);

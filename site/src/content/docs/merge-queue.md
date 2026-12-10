@@ -60,7 +60,9 @@ Branches run one at a time, in the order you approved them, and each row shows i
    **Private names and secrets**: a scan of what would be pushed for secrets and the project's
    private names. The project's **Scan for private names and secrets** setting decides what it looks
    for ([Merge queue settings](/docs/merge-queue-settings/)): names and secrets (the default), secrets
-   only, or off, and then the step isn't there.
+   only, or off, and then the step isn't there. While a check runs with the agents' CPU limit on, the
+   check goes first: your chats and workers are held to fewer cores until it ends, and the card says
+   how many under the progress, such as "Agents may use at most 21 cores while this runs."
 3. **Landed.** The main branch moves to exactly the commit that was tested, then your main folder
    follows, and the queue pushes it to `origin` (or the remote the project names). A project can instead land by opening a pull
    request on GitHub, a merge request on GitLab, or only pushing the branch (**How it lands**, in

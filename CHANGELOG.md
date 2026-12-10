@@ -4,6 +4,43 @@ What changed in each Sova release, newest first: the highlights, written by hand
 list. The install command installs the newest release (the `stable` tag); `SOVA_REF=vX.Y.Z` installs
 or keeps one release. How a release is cut: [CONTRIBUTING.md](CONTRIBUTING.md#releases).
 
+## v0.21.0 — 2026-12-10
+
+New session rows with a details card on hover, every mesh host's sessions on the Agents board, and
+a run of fixes for freezes and lost messages on a busy server. 47 commits on the main line since
+v0.20.1 (25 merged branches). The highlights:
+
+- **Session rows.** Rows in the sidebar have a new look: one lead mark, the composer's glyph at row
+  size on the right with a dot per open alignment, a slim left column for a reply in progress and
+  subagents, and a narrow time column. Each branch mark takes its state's tone, and a green double
+  check counts the branches that have landed. A chat on a profile other than the default names it.
+  **Settings → General → Session details on hover** (off by default, kept per browser) opens a card
+  with the session's details when the mouse rests on a sidebar row.
+- **Agents board across hosts.** The Agents board lists the sessions of every connected mesh host,
+  as the session list does, with the same host filter shared by both.
+- **Turned-off models stay out of sight.** A model you turned off is never named to an agent:
+  delegation, the spec writer, team planning and the reviewer route around it, and Sova's notice
+  says when a chat moved to its fallback.
+- **Claude logins across devices.** A free login that its keeper Mac can't hand over reads "Stays
+  on {device}" in the login picker and can't be picked, instead of a borrow that waits 30 s and
+  fails; Settings → Accounts says the keeper couldn't hand it over, and why.
+- **No lost messages.** A message you send while a chat's link drops is sent again once it is back,
+  or handed back to its pane saying it may have arrived or wasn't sent; a Stop while the link is
+  down hands back what that pane sent, so nothing you stopped runs after the reconnect.
+- **Fewer freezes.** The session pane fetches only the transcript rows after the ones it holds, and
+  a paged chat survives a fork, rewind or shell marker without re-reading the file. Background
+  refreshes share four of the browser's connections so a click never waits behind them. The session
+  list, spec drafts, gone worktrees and the merge queue's Ready list each read their files once, not
+  over and over. On macOS, memory is weighed by its real footprint and the process table is read
+  without blocking.
+- **Smaller things.** An alignment card's Begin sends the go-ahead once nothing is left to answer.
+  Read reports a page it can't read as a failure that names the fix. Lookbook designers get the
+  run's pictures by name and role. Chips draw one shared shape in every code font. On macOS, a
+  merge queue check that wants CPU goes first while the agents keep a quarter of it.
+
+**Going back to v0.20.1:** nothing in your settings, chats or chat homes changes format; v0.20.1
+runs as before. The hover card's switch is a browser setting v0.20.1 ignores.
+
 ## v0.20.1 — 2026-12-09
 
 A quieter server at rest, Bun 1.4.4, Claude sign-in fixes, and a merge queue week with a landing

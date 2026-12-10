@@ -53,6 +53,13 @@ answered without it) or "— not verified" (the backend couldn't answer). A mode
 from subagents reads "— off for subagents": it is refused when a worker starts, and Delegate uses
 the fallback, or asks.
 
+A model you turned off in Settings → Models is never named to the agent. A turned-off fallback reads
+to it as no fallback, and a turned-off primary as turned off, so it starts on the fallback and says
+so once; Sova's notice in the chat names the model in full. A fallback turned off while its primary
+runs gets no notice: the route's warning in Settings is where you see it. If you name a turned-off
+model for a task, the agent searches the models you allow with your own words: with exactly one
+match it starts on it and tells you which, otherwise it asks you, listing only allowed models.
+
 Sova's [built-in profiles](/docs/subagent-profiles/#built-in) route the 4 kinds like this, each with
 no fallback:
 

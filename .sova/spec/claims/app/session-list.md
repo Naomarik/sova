@@ -3147,6 +3147,20 @@ at a time: a build that needs a file another is still reading waits for that rea
 a slow start never piles builds on itself: five reads of the list while one build runs cause at
 most two builds in all.
 
+**Reads waiting together are one read.** A window's read of `GET /api/sessions` takes its turn in
+the session feed's line, beside the feed's comparisons. Every read already waiting when a turn
+starts is answered by one read of its kind in that turn, made for the newest of them, so it starts
+after each of them asked. A first read and a repeat read (`again=1`) are two kinds and never share
+an answer, so a repeat read is never answered by a rebuild of every row. Reads of one kind waiting
+behind a slow turn (two windows' first reads, a read and its hung read's resend,
+§app.session-list/list-reads, the repeat reads of returns to the page, other tabs and a second
+device) cost one build, not one each. A read that arrives while that one runs waits for the next
+turn: it is never answered by a read that began before it. A read whose window has already given
+up on it (a hung read aborted for its resend, a window closed) is dropped, before it waits or when
+its turn comes: nothing is built for it, and it is answered with no list (`204`). So the server
+never works through reads nobody waits for, and after a slow moment the list comes back with one
+read of each kind.
+
 ## §app.session-list/saved-listing — After a start, the list shows from a saved copy
 
 The server keeps a copy of what it read from each session file, so that a restart or a reboot

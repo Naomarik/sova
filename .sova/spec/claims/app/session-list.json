@@ -531,7 +531,11 @@
     "authority": "accepted",
     "code": [
       "server/sessions-index.ts",
-      "server/session-summaries-saved.test.ts"
+      "server/session-summaries-saved.test.ts",
+      "server/app.ts",
+      "server/session-feed.ts",
+      "server/session-feed.test.ts",
+      "server/sessions-list-route.test.ts"
     ],
     "requires": [
       "§app.session-list/listing-reuse"

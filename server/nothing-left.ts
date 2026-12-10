@@ -308,7 +308,10 @@ export async function branchLeft(o: BranchQuestion): Promise<BranchLeft> {
       while (codeMemo.size > MAX_CODE_MEMO) codeMemo.delete(codeMemo.keys().next().value!);
     }
   }
-  const drafts = o.folder && existsSync(o.folder) ? ((await draftsLeft(o.folder, ancestorVia(git), o.proof ?? draftProofVia(git, o.target), () => o.target.name, { git, ...(o.onHead ? { at: { head: o.head, targetOid: o.target.oid } } : {}) })) ?? []) : [];
+  // The reads go through the injected runner, and are kept, only for the Ready list's own call (onHead): every other
+  // caller keeps the timeouts and the fresh read it had.
+  const read = o.onHead ? { git, at: { head: o.head, targetOid: o.target.oid } } : undefined;
+  const drafts = o.folder && existsSync(o.folder) ? ((await draftsLeft(o.folder, ancestorVia(git), o.proof ?? draftProofVia(git, o.target, read), () => o.target.name, read)) ?? []) : [];
   const codeOnly = answerOf(code);
   const whole = drafts.length ? "work" : codeOnly;
   return { whole, codeOnly, nothingLeft: whole === "nothing", code, drafts };

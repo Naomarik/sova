@@ -426,10 +426,19 @@ export type DraftProof = (dir: string, names: readonly string[]) => Promise<Read
 /** The git a proof needs (a GitRunner). */
 type ProofGit = (args: readonly string[], opts: { cwd: string; env?: Record<string, string> }) => Promise<{ code: number | null; stdout: string }>;
 
-/** Git for a read no caller gave a runner for: the same answers, one process of its own. */
-const ownGit: ProofGit = (args, o) =>
+/** What a caller already knows, so an answer it has stands instead of being read again: the git its reads should go
+    through (`git` here is the one specAt unpacks old specs with), and — only when the folder is checked out at `head` —
+    the branch's head and the target's commit, which the drafts answer is kept under. */
+export interface DraftsRead {
+  git?: ProofGit;
+  at?: { head: string; targetOid: string };
+}
+
+/** Git for a read no caller gave a runner for: the same answers, one process of its own, with the timeout that read had
+    before it could be handed a runner. */
+const ownGitAfter = (timeoutMs: number): ProofGit => (args, o) =>
   new Promise((done) => {
-    execFile("git", [...args], { cwd: o.cwd, timeout: 60_000, maxBuffer: 16 * 1024 * 1024, env: { ...process.env, GIT_OPTIONAL_LOCKS: "0", ...o.env } }, (err, stdout) =>
+    execFile("git", [...args], { cwd: o.cwd, timeout: timeoutMs, maxBuffer: 16 * 1024 * 1024, env: { ...process.env, GIT_OPTIONAL_LOCKS: "0", ...o.env } }, (err, stdout) =>
       done({ code: err ? (typeof (err as { code?: unknown }).code === "number" ? (err as { code: number }).code : 1) : 0, stdout: String(stdout ?? "") }),
     );
   });
@@ -502,7 +511,7 @@ const MAX_LANDINGS = 3;
  * Each answer stands while the drafts folder, the head and the target stay put. `target` is the branch it lands on, or
  * how to name it for a folder; none named or none there: master, else main.
  */
-export function draftProofVia(git: ProofGit, target?: { name: string; oid: string } | ((dir: string) => string | null)): DraftProof {
+export function draftProofVia(git: ProofGit, target?: { name: string; oid: string } | ((dir: string) => string | null), read?: DraftsRead): DraftProof {
   return async (dir, names) => {
     const proved = new Set<string>();
     if (!names.length) return proved;
@@ -520,7 +529,7 @@ export function draftProofVia(git: ProofGit, target?: { name: string; oid: strin
     const subjects = await landingCommits(git, dir, oid);
     const tipOnTarget = (await git(["merge-base", "--is-ancestor", head, oid], { cwd: dir })).code === 0;
     const at = async (name: string, commit: string): Promise<boolean> => {
-      const spec = await specAt(git, commit, dir);
+      const spec = await specAt(read?.git ?? ownGitAfter(60_000), commit, dir);
       if (!spec) return false;
       const r = draftOfficial(spec, join(draftsDir, name), draftsDir, draftPass(new Set()));
       return !!r?.official;
@@ -541,19 +550,12 @@ export function draftProofVia(git: ProofGit, target?: { name: string; oid: strin
 }
 const proofMemo = new Map<string, { key: string; proved: ReadonlySet<string> }>();
 
-/** What a caller already knows, so an answer it has stands instead of being read again: the git its read should go
-    through, and — only when the folder is checked out at `head` — the branch's head and the target's commit. */
-export interface DraftsRead {
-  git?: ProofGit;
-  at?: { head: string; targetOid: string };
-}
-
-/** Each drafts answer kept while everything it rests on stands: every file under the folder's drafts (draftsStamp), the
-    receipts' store, the branch's head and the target's commit. Only a caller that gives `at` gets one, and only while
-    every receipt the drafts carry names the target itself: a receipt on another branch is proved against that ref,
-    whose move no fact here names. */
-const leftMemo = new Map<string, string[]>();
-const MAX_LEFT = 2000;
+/** Each folder's one kept drafts answer, while everything it rests on stands: the unofficial names (a claim file under
+    `.sova/spec` outside the drafts decides them), every file under the folder's drafts (draftsStamp: a stamp of 19,000
+    files is megabytes, so a folder keeps only its newest answer), the receipts' store, the branch's head and the
+    target's commit. Only a caller that gives `at` gets one, and only while every receipt the drafts carry names the
+    target itself: a receipt on another branch is proved against that ref, whose move no fact here names. */
+const leftMemo = new Map<string, { key: string; answer: string[] }>();
 
 /** Tests: forget the kept drafts answers. */
 export function resetDraftsLeft(): void {
@@ -566,12 +568,9 @@ const storeStamp = (draftsDir: string, name: string): string => {
   return file ? stamp(file) : "-";
 };
 
-/** The answer, kept under `key` when there is one. */
-function keptLeft(key: string | null, answer: string[]): string[] {
-  if (key) {
-    if (leftMemo.size >= MAX_LEFT) leftMemo.delete(leftMemo.keys().next().value!);
-    leftMemo.set(key, answer);
-  }
+/** The answer, kept for its folder under `key` when there is one (`key` null: a read failed, so nothing is kept). */
+function keptLeft(dir: string, key: string | null, answer: string[]): string[] {
+  if (key) leftMemo.set(dir, { key, answer });
   return [...answer];
 }
 
@@ -581,24 +580,23 @@ function keptLeft(key: string | null, answer: string[]): string[] {
  * by hash, and its spec commit on `refs/heads/<target>`), and, given a `proof`, each git shows landed. A draft the
  * target already tracks (an old one on the main branch, inherited or even edited: al_1 q1) is never the folder's to
  * land, so never left. `target` names the branch it lands on (none, or none there: master, else main).
- * undefined: the folder has none. A caller that gives `read.at` gets the answer kept (see DraftsRead).
+ * undefined: the folder has none.
  */
 export async function draftsLeft(dir: string, isAncestor: AncestorCheck, proof?: DraftProof, target?: (dir: string) => string | null, read: DraftsRead = {}): Promise<string[] | undefined> {
   const left = unofficialDrafts(dir);
   if (!left?.length) return left;
   const draftsDir = join(dir, ".sova", "spec", "drafts");
-  const git = read.git ?? ownGit;
+  const git = read.git ?? ownGitAfter(30_000);
   const targetName = target?.(dir) ?? null;
   const targetOid = read.at && HEX_SHA.test(read.at.targetOid) && targetName ? read.at.targetOid : null;
   // Read before any git: whether these drafts' receipts still keep them, and whether every one of them names the target
   // itself (the only branch whose move the kept answer names).
   const receipts = left.map((n) => landedReceiptOf(join(draftsDir, n)));
-  const key = targetOid && read.at && receipts.every((r) => !r || r.target === targetName) ? `${dir}\0${read.at.head}\0${targetOid}\0${targetName}\0${proof ? 1 : 0}\0${draftsStamp(dir)}\0${storeStamp(draftsDir, left[0]!)}` : null;
-  if (key) {
-    const hit = leftMemo.get(key);
-    if (hit) return [...hit];
-  }
-  const onTarget = await targetTracksDrafts(git, dir, targetName, targetOid);
+  const kept = targetOid && read.at && receipts.every((r) => !r || r.target === targetName) ? `${read.at.head}\0${targetOid}\0${targetName}\0${proof ? 1 : 0}\0${left.join(",")}\0${draftsStamp(dir)}\0${storeStamp(draftsDir, left[0]!)}` : null;
+  const hit = leftMemo.get(dir);
+  if (kept && hit?.key === kept) return [...hit.answer];
+  const tracked = await targetTracksDrafts(git, dir, targetName, targetOid);
+  const onTarget = tracked.names;
   const out: string[] = [];
   for (const [i, n] of left.entries()) {
     if (onTarget.has(n)) continue;
@@ -606,12 +604,13 @@ export async function draftsLeft(dir: string, isAncestor: AncestorCheck, proof?:
     const landed = !!r && draftSpecHash(draftsDir, n) === r.hash && (await isAncestor(r.commit, targetOid && r.target === targetName ? targetOid : `refs/heads/${r.target}`, dir).catch(() => false));
     if (!landed) out.push(n);
   }
-  if (!out.length || !proof) return keptLeft(key, out);
-  const proved = await proof(dir, out).catch(() => new Set<string>());
-  return keptLeft(
-    key,
-    out.filter((n) => !proved.has(n)),
+  if (!out.length || !proof) return keptLeft(dir, tracked.read ? kept : null, out);
+  // A proof that threw proved nothing and is kept as nothing: the next read asks it again.
+  const proved = await proof(dir, out).then(
+    (set) => set,
+    () => null,
   );
+  return keptLeft(dir, tracked.read && proved ? kept : null, out.filter((n) => !proved?.has(n)));
 }
 
 /** The repository a folder belongs to, read off disk (no git): its git common dir, so every worktree of one project
@@ -658,19 +657,20 @@ function trackedDraftsAt(git: ProofGit, dir: string, commit: string): Promise<Re
 }
 
 /** The draft folders the target tracks (a named branch, else master, else main): its commit's when `oid` is named (one
- *  read per commit), else the ref's; none when git can't say. */
-async function targetTracksDrafts(git: ProofGit, dir: string, target: string | null, oid: string | null): Promise<ReadonlySet<string>> {
+ *  read per commit), else the ref's; none when git can't say. `read`: a read that succeeded, so the answer may be kept;
+ *  a failed oid read falls back to the refs for this call only. */
+async function targetTracksDrafts(git: ProofGit, dir: string, target: string | null, oid: string | null): Promise<{ names: ReadonlySet<string>; read: boolean }> {
   if (oid) {
     const at = await trackedDraftsAt(git, dir, oid);
-    if (at) return at;
+    if (at) return { names: at, read: true };
   }
   const refs = [...(target ? [`refs/heads/${target}`] : []), "refs/heads/master", "refs/heads/main"];
   for (const ref of refs) {
     const r = await git(["ls-tree", "--name-only", ref, "--", ".sova/spec/drafts/"], { cwd: dir, env: { GIT_OPTIONAL_LOCKS: "0" } });
     if (r.code !== 0) continue;
-    return new Set(r.stdout.split("\n").map((l) => l.trim().slice(".sova/spec/drafts/".length)).filter(Boolean));
+    return { names: new Set(r.stdout.split("\n").map((l) => l.trim().slice(".sova/spec/drafts/".length)).filter(Boolean)), read: !oid };
   }
-  return new Set<string>();
+  return { names: new Set<string>(), read: false };
 }
 
 /** The spec drafts as an approval pins them (§chat.worktrees/landing-answers): one hash over every file under each

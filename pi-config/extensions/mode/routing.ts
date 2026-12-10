@@ -153,17 +153,16 @@ export function agentSlotReason(route: SlotRoute): string | undefined {
 export const describeChoice = (choice: WorkerChoice): string => `${choice.backend} · ${choice.model} · ${choice.effort}`;
 
 /**
- * One line per profile (or the spec writer) that is not on its primary, or whose fallback the user's model settings
- * turned off, for notifications and /mode status. These are the user's words and keep every model's name; the agent's
- * instructions say the same without naming a turned-off model (agentSlotReason, prompt.ts routeTarget).
+ * One line per profile (or the spec writer) that is not on its primary, for notifications and /mode status. These are
+ * the user's words and keep every model's name; the agent's instructions say the same without naming a turned-off model
+ * (agentSlotReason, prompt.ts routeTarget). A turned-off fallback while the primary runs gets no line: Settings → Profiles
+ * already warns under its row.
  */
 export function routeNotice(route: ProfileRoute): string | undefined {
 	return slotNotice(DELEGATE_PROFILE_INFO[route.profile].label, route);
 }
 
 export function slotNotice(label: string, route: SlotRoute, asker = "the orchestrator"): string | undefined {
-	if (route.via === "primary" && route.fallback?.availability === "denied")
-		return `${label}: its fallback ${describeChoice(route.fallback.choice)} can't be used (${route.fallback.reason ?? "turned off"}); if the primary fails, ${asker} will ask`;
 	if (route.via === "fallback") return `${label}: fallback ${describeChoice(route.use!)} (${route.primary.reason ?? "primary unavailable"})`;
 	if (route.via === "none") {
 		const why = [route.primary.reason, route.fallback?.reason].filter(Boolean).join("; ");

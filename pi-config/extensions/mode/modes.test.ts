@@ -876,7 +876,7 @@ test("spec writer: the paragraph names the exact worker, the drafts-only rule, a
  * both turned off, in a Delegate profile's line and in the spec writer's paragraph. What the user reads (routeNotice,
  * slotNotice) keeps every name. Reasons that are not the settings' (absent, effort) keep theirs (the tests above).
  */
-test("turned-off models: denied primary / fallback / both × Delegate profile and spec writer — the agent never reads the name, the user's notice does", () => {
+test("turned-off models: denied primary / fallback / both × Delegate profile and spec writer — the agent never reads the name, the user's notice (off the primary) does", () => {
 	const ALPHA = { backend: "pi" as const, model: "prov/alpha-7", effort: "high" as const };
 	const BETA = { backend: "pi" as const, model: "prov/beta-9", effort: "high" as const };
 	const settings = delegateDefaults();
@@ -912,10 +912,16 @@ test("turned-off models: denied primary / fallback / both × Delegate profile an
 			for (const model of edge.off) assert.ok(!text.includes(model), `${edge.off}: the agent reads ${model}`);
 			assert.doesNotMatch(text, /by user settings|Choose another model|lists the allowed/, "the policy's sentence never reaches the instructions");
 		}
-		// The user's notice names every turned-off model, with the settings' own reason.
-		const notice = routeNotice(routes.find((r) => r.profile === "planning")!) ?? "";
-		const writerNotice = slotNotice("Spec writer", routeWriter({ version: 1, writer: { primary: ALPHA, fallback: BETA } }, discovery, denial)!, "the agent") ?? "";
-		for (const text of [notice, writerNotice]) for (const model of edge.off) assert.ok(text.includes(userWords(model)), `${edge.off}: the user's notice names ${model}: ${text}`);
+		// The user's notice, given when the slot leaves its primary, names every turned-off model with the settings' own
+		// reason; a turned-off fallback alone (the primary runs) gets none: Settings → Profiles warns under its row.
+		const notice = routeNotice(routes.find((r) => r.profile === "planning")!);
+		const writerNotice = slotNotice("Spec writer", routeWriter({ version: 1, writer: { primary: ALPHA, fallback: BETA } }, discovery, denial)!, "the agent");
+		if (!edge.off.includes(ALPHA.model)) {
+			assert.equal(notice, undefined, `${edge.off}`);
+			assert.equal(writerNotice, undefined, `${edge.off}`);
+			continue;
+		}
+		for (const text of [notice ?? "", writerNotice ?? ""]) for (const model of edge.off) assert.ok(text.includes(userWords(model)), `${edge.off}: the user's notice names ${model}: ${text}`);
 	}
 });
 

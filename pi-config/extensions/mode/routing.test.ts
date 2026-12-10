@@ -112,12 +112,12 @@ test("routeAll: policy reroutes to the configured fallback, disclosed, and never
 	assert.deepEqual(blocked.map((r) => r.via), ["none", "none", "none", "none"], "a denied provider is not routed around to another one");
 	assert.match(routeNotice(blocked[2]!) ?? "", /^Routine implementation: no available worker — Backend claude-code is disabled .*, and no fallback is set; the orchestrator will ask/);
 	assert.equal(routeNotice(routes.find((r) => r.profile === "routine")!), undefined, "nothing to say about a primary in use");
-	// On its primary with its fallback turned off: the user is told which fallback, by name (the agent reads "no fallback").
+	// On its primary with its fallback turned off: no notice (Settings → Profiles warns under the row; the agent reads "no fallback").
 	const denyOpus = (choice: WorkerChoice) => (choice.model === "claude-opus-5-5" ? "claude-opus-5-5 is disabled as a subagent model by user settings." : null);
 	const deadFallback = routeAll(settings, { "claude-code": claude("claude-fable-5-2", "claude-opus-5-5") }, denyOpus).find((r) => r.profile === "planning")!;
 	assert.equal(deadFallback.via, "primary");
-	assert.equal(routeNotice(deadFallback), "Planning & specs: its fallback claude-code · claude-opus-5-5 · high can't be used (claude-opus-5-5 is disabled as a subagent model by user settings.); if the primary fails, the orchestrator will ask");
-	// A fallback that can't run for another reason says nothing while the primary runs, as before.
+	assert.equal(routeNotice(deadFallback), undefined);
+	// Nor for a fallback that can't run for another reason.
 	const effortFallback = routeAll(settings, { "claude-code": { models: [{ id: "claude-fable-5-2", efforts: ["medium"] }, { id: "claude-opus-5-5", efforts: ["low"] }] } }, () => null).find((r) => r.profile === "planning")!;
 	assert.equal(effortFallback.via, "primary");
 	assert.equal(routeNotice(effortFallback), undefined);

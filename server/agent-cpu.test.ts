@@ -519,14 +519,27 @@ describe("holding the agents back while the merge queue checks (landing first)",
     assert.deepEqual([AGENTS_SLICE, ...LEGACY_SLICES].map((h) => sd.sets(h).length), before);
   });
 
-  test("turning the limit off or changing its cores lifts the hold; the same cores again keeps it", async () => {
-    for (const [what, to, lifted] of [["off", null, true], ["other cores", 6, true], ["same cores", 4, false]] as const) {
-      const sd = fakeSystemd({ weight: "20", quota: "4s" });
-      const { cpu } = make(sd, { saved: { maxCores: 4 } });
-      await cpu.holdAgents(4, "mr_3");
-      await cpu.set(to);
-      assert.equal(sd.held.quota, lifted ? "infinity" : "3s", what);
-    }
+  test("turning the limit off lifts the hold; a new number re-places it for that limit; the same number keeps it", async () => {
+    // Off: nothing stays held.
+    const off = fakeSystemd({ weight: "20", quota: "4s" });
+    const offCpu = make(off, { saved: { maxCores: 4 } }).cpu;
+    await offCpu.holdAgents(4, "mr_3");
+    await offCpu.set(null);
+    assert.equal(off.held.quota, "infinity", "off");
+    assert.equal(offCpu.holdFact(), null, "off");
+    // Another number while a step runs: the hold follows it at once (three quarters of 6 = 4.5), never unheld mid-step.
+    const changed = fakeSystemd({ weight: "20", quota: "4s" });
+    const changedCpu = make(changed, { saved: { maxCores: 4 } }).cpu;
+    await changedCpu.holdAgents(4, "mr_3");
+    await changedCpu.set(6);
+    assert.equal(changed.held.quota, "4.5s", "other cores");
+    assert.deepEqual(changedCpu.holdFact(), { step: "mr_3", max: 6, cores: 4.5 });
+    // The same number again: the hold stands.
+    const same = fakeSystemd({ weight: "20", quota: "4s" });
+    const sameCpu = make(same, { saved: { maxCores: 4 } }).cpu;
+    await sameCpu.holdAgents(4, "mr_3");
+    await sameCpu.set(4);
+    assert.equal(same.held.quota, "3s", "same cores");
   });
 
   test("the step's label is the fact's, and one step's hold stands while another runs", async () => {

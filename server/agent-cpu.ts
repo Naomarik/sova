@@ -647,10 +647,13 @@ export class AgentCpu {
       log(max === null ? `${this.tree.ceiling}: CPU ceiling removed` : `${this.tree.ceiling}: at most ${max} of ${this.cores()} cores`);
       if (max === null) return this.state();
       await this.checksWeight();
-      // Another number of cores: a hold sized for the old limit goes (the next step holds anew). The same number while a
-      // step runs: the hold stands, placed again for a limit that may have lowered the ceiling itself.
+      // A hold a step placed stands across the change: a new number lifts the hold sized for the old limit and places it
+      // again for the new one, and the same number is placed again for a limit that may have lowered the ceiling itself.
+      // Off returned above, so an off limit leaves nothing held.
+      const wasHolding = this.holding;
+      const step = this.step;
       if (before !== null && max !== before) await this.lift("the limit changed");
-      else if (this.holding) await this.placeHold(max, this.step);
+      if (wasHolding) await this.placeHold(max, step);
       return this.state();
     });
   }

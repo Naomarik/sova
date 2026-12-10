@@ -58,8 +58,6 @@ export function wakeRecordsOf(dir: string): WakeRecord[] {
 }
 /** A home's wakes folder name (the state root's is WAKE_DIR_NAME). */
 const HOME_WAKES = "wakes";
-/** A home's wakes folder. */
-export const homeWakesDir = (home: string): string => join(home, HOME_WAKES);
 /** Where one chat's wake records go: `<home>/wakes/` for a chat with a home (and each worker under it), else wakeDir(). */
 export const wakeDirFor = (sessionId: string): string => {
   const home = homeDirOf(sessionId);

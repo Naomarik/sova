@@ -5,14 +5,19 @@ import { chatHome, homeOfSessionFile, listHomeIds } from "./chat-homes/root";
 import { processChats, reopenWorkerChat, wakeOwnerOf, workerChatsOf } from "./chat-host";
 import { moveHold } from "./chat-homes/move-root";
 import { getSessionSummary } from "./sessions-index";
-import { homeWakesDir, LEAD_MS, onChatEndedUntold, onWakesWritten, TICK_MS, wakeDir, wakeDirFor, WakeHomes, WakeKeeper, wakesOn, type WakeWorker } from "./wake-keeper";
+import { LEAD_MS, onChatEndedUntold, onWakesWritten, TICK_MS, wakeDir, wakeDirFor, WakeHomes, WakeKeeper, wakesOn, type WakeWorker } from "./wake-keeper";
 
-/** The wakes folders of every chat and worker with a process now (WakeHomes busy): its file's home, else its id's. */
-function busyWakeDirs(): Set<string> {
+/** The wakes folders of every chat and worker with a process now (WakeHomes busy): exactly the SOVA_WAKE_DIR each was
+    spawned with (chat-host.ts: wakeDirFor of its chat id). Kept per id while it runs: a home is found once. */
+const busyDirOf = new Map<string, string>();
+export function busyWakeDirs(ids: readonly string[] = processChats()): Set<string> {
+  const running = new Set(ids);
+  for (const id of busyDirOf.keys()) if (!running.has(id)) busyDirOf.delete(id);
   const out = new Set<string>();
-  for (const c of processChats()) {
-    const home = homeOfSessionFile(c.path);
-    out.add(home ? homeWakesDir(home) : wakeDirFor(c.id));
+  for (const id of running) {
+    let dir = busyDirOf.get(id);
+    if (dir === undefined) busyDirOf.set(id, (dir = wakeDirFor(id)));
+    out.add(dir);
   }
   return out;
 }

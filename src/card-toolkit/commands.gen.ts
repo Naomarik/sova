@@ -1498,6 +1498,8 @@ export interface CommandParams {
     "without-specs"?: boolean;
     /** Land without the review step */
     "without-review"?: boolean;
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or is removed) */
+    "strict"?: boolean;
     /** The chat the approval was given in */
     "chat"?: string;
     /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
@@ -1579,6 +1581,8 @@ export interface CommandParams {
     "without-specs"?: boolean;
     /** Land without the review step */
     "without-review"?: boolean;
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or is removed) */
+    "strict"?: boolean;
     /** The chat the approval was given in */
     "chat"?: string;
     /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
@@ -1660,6 +1664,8 @@ export interface CommandParams {
     "without-specs"?: boolean;
     /** Land without the review step */
     "without-review"?: boolean;
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or is removed) */
+    "strict"?: boolean;
     /** The chat the approval was given in */
     "chat"?: string;
     /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
@@ -1741,6 +1747,8 @@ export interface CommandParams {
     "without-specs"?: boolean;
     /** Land without the review step */
     "without-review"?: boolean;
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or is removed) */
+    "strict"?: boolean;
     /** The chat the approval was given in */
     "chat"?: string;
     /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
@@ -1822,6 +1830,8 @@ export interface CommandParams {
     "without-specs"?: boolean;
     /** Land without the review step */
     "without-review"?: boolean;
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or is removed) */
+    "strict"?: boolean;
     /** The chat the approval was given in */
     "chat"?: string;
     /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
@@ -1903,6 +1913,8 @@ export interface CommandParams {
     "without-specs"?: boolean;
     /** Land without the review step */
     "without-review"?: boolean;
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or is removed) */
+    "strict"?: boolean;
     /** The chat the approval was given in */
     "chat"?: string;
     /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
@@ -1984,6 +1996,8 @@ export interface CommandParams {
     "without-specs"?: boolean;
     /** Land without the review step */
     "without-review"?: boolean;
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or is removed) */
+    "strict"?: boolean;
     /** The chat the approval was given in */
     "chat"?: string;
     /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
@@ -2065,6 +2079,8 @@ export interface CommandParams {
     "without-specs"?: boolean;
     /** Land without the review step */
     "without-review"?: boolean;
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or is removed) */
+    "strict"?: boolean;
     /** The chat the approval was given in */
     "chat"?: string;
     /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
@@ -2146,6 +2162,8 @@ export interface CommandParams {
     "without-specs"?: boolean;
     /** Land without the review step */
     "without-review"?: boolean;
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or is removed) */
+    "strict"?: boolean;
     /** The chat the approval was given in */
     "chat"?: string;
     /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
@@ -2227,6 +2245,8 @@ export interface CommandParams {
     "without-specs"?: boolean;
     /** Land without the review step */
     "without-review"?: boolean;
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or is removed) */
+    "strict"?: boolean;
     /** The chat the approval was given in */
     "chat"?: string;
     /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
@@ -2308,6 +2328,8 @@ export interface CommandParams {
     "without-specs"?: boolean;
     /** Land without the review step */
     "without-review"?: boolean;
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or is removed) */
+    "strict"?: boolean;
     /** The chat the approval was given in */
     "chat"?: string;
     /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
@@ -2389,6 +2411,8 @@ export interface CommandParams {
     "without-specs"?: boolean;
     /** Land without the review step */
     "without-review"?: boolean;
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or is removed) */
+    "strict"?: boolean;
     /** The chat the approval was given in */
     "chat"?: string;
     /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
@@ -2470,6 +2494,8 @@ export interface CommandParams {
     "without-specs"?: boolean;
     /** Land without the review step */
     "without-review"?: boolean;
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or is removed) */
+    "strict"?: boolean;
     /** The chat the approval was given in */
     "chat"?: string;
     /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
@@ -2551,6 +2577,8 @@ export interface CommandParams {
     "without-specs"?: boolean;
     /** Land without the review step */
     "without-review"?: boolean;
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or is removed) */
+    "strict"?: boolean;
     /** The chat the approval was given in */
     "chat"?: string;
     /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
@@ -2632,6 +2660,8 @@ export interface CommandParams {
     "without-specs"?: boolean;
     /** Land without the review step */
     "without-review"?: boolean;
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or is removed) */
+    "strict"?: boolean;
     /** The chat the approval was given in */
     "chat"?: string;
     /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
@@ -2713,6 +2743,8 @@ export interface CommandParams {
     "without-specs"?: boolean;
     /** Land without the review step */
     "without-review"?: boolean;
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or is removed) */
+    "strict"?: boolean;
     /** The chat the approval was given in */
     "chat"?: string;
     /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
@@ -2794,6 +2826,8 @@ export interface CommandParams {
     "without-specs"?: boolean;
     /** Land without the review step */
     "without-review"?: boolean;
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or is removed) */
+    "strict"?: boolean;
     /** The chat the approval was given in */
     "chat"?: string;
     /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
@@ -2875,6 +2909,8 @@ export interface CommandParams {
     "without-specs"?: boolean;
     /** Land without the review step */
     "without-review"?: boolean;
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or is removed) */
+    "strict"?: boolean;
     /** The chat the approval was given in */
     "chat"?: string;
     /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
@@ -2956,6 +2992,8 @@ export interface CommandParams {
     "without-specs"?: boolean;
     /** Land without the review step */
     "without-review"?: boolean;
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or is removed) */
+    "strict"?: boolean;
     /** The chat the approval was given in */
     "chat"?: string;
     /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
@@ -3037,6 +3075,8 @@ export interface CommandParams {
     "without-specs"?: boolean;
     /** Land without the review step */
     "without-review"?: boolean;
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or is removed) */
+    "strict"?: boolean;
     /** The chat the approval was given in */
     "chat"?: string;
     /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
@@ -3118,6 +3158,8 @@ export interface CommandParams {
     "without-specs"?: boolean;
     /** Land without the review step */
     "without-review"?: boolean;
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or is removed) */
+    "strict"?: boolean;
     /** The chat the approval was given in */
     "chat"?: string;
     /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
@@ -3199,6 +3241,8 @@ export interface CommandParams {
     "without-specs"?: boolean;
     /** Land without the review step */
     "without-review"?: boolean;
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or is removed) */
+    "strict"?: boolean;
     /** The chat the approval was given in */
     "chat"?: string;
     /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
@@ -3280,6 +3324,8 @@ export interface CommandParams {
     "without-specs"?: boolean;
     /** Land without the review step */
     "without-review"?: boolean;
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or is removed) */
+    "strict"?: boolean;
     /** The chat the approval was given in */
     "chat"?: string;
     /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
@@ -3361,6 +3407,8 @@ export interface CommandParams {
     "without-specs"?: boolean;
     /** Land without the review step */
     "without-review"?: boolean;
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or is removed) */
+    "strict"?: boolean;
     /** The chat the approval was given in */
     "chat"?: string;
     /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
@@ -3442,6 +3490,8 @@ export interface CommandParams {
     "without-specs"?: boolean;
     /** Land without the review step */
     "without-review"?: boolean;
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or is removed) */
+    "strict"?: boolean;
     /** The chat the approval was given in */
     "chat"?: string;
     /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
@@ -3523,6 +3573,8 @@ export interface CommandParams {
     "without-specs"?: boolean;
     /** Land without the review step */
     "without-review"?: boolean;
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or is removed) */
+    "strict"?: boolean;
     /** The chat the approval was given in */
     "chat"?: string;
     /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
@@ -3604,6 +3656,8 @@ export interface CommandParams {
     "without-specs"?: boolean;
     /** Land without the review step */
     "without-review"?: boolean;
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or is removed) */
+    "strict"?: boolean;
     /** The chat the approval was given in */
     "chat"?: string;
     /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
@@ -3685,6 +3739,8 @@ export interface CommandParams {
     "without-specs"?: boolean;
     /** Land without the review step */
     "without-review"?: boolean;
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or is removed) */
+    "strict"?: boolean;
     /** The chat the approval was given in */
     "chat"?: string;
     /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */

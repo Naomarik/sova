@@ -1123,6 +1123,23 @@ test("an open that never answers while the process lives and uses CPU is a slow 
   );
 });
 
+test("an open that never answers on a live process that used no CPU is still the old failed open: no older code here", async () => {
+  let t: ReturnType<typeof setup>;
+  t = setup({
+    deps: { openWaitMs: 150, cpuSampleMs: 5, cpuWindowMs: 0 },
+    sup: { cpuSeconds: () => 1 }, // alive but flat: waiting, not working
+    wrap: () => stuckRuntime(() => t.driver, { state: "ready", opening: [{ t: "boot", phase: "opening", step: "extensions start", stepMs: 0, totalMs: 300 }] }),
+  });
+  const s = session();
+  const { lines, result } = await routerLog(() => t.router.acquire(s.path, false));
+  assert.equal(result.status, "rejected");
+  const reason = (result as PromiseRejectedResult).reason as Error & { name?: string };
+  assert.notEqual(reason.name, "SlowStartError", "a process that used no CPU is a hang, not a slow start");
+  assert.equal(reason.message, "This chat's process didn't start: it did not open in its process (The chat process didn't answer (opened) in time.)");
+  assert.equal(t.driver.started.length, 1, "no older code exists here: nothing to start");
+  assert.match(lines.find((l) => l.includes(`${s.id}: it did not open in its process`)) ?? lines.join("\n"), /no older code to start it on/);
+});
+
 test("a chat's open names its steps in order, and its server hears them; a fast start adds no line to the server's log, a slow one adds one", async () => {
   const steps: string[] = [];
   const ends: boolean[] = [];

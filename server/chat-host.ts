@@ -1070,8 +1070,9 @@ export class ChatHostRouter {
         return h;
       } catch (err) {
         // Decide from what the process did before the open is stopped: a live process that used CPU and whose open
-        // wait ran out is only slow, never broken code (§app/chat-processes).
-        const openTimedOut = Date.now() + 5 >= openedBy;
+        // itself timed out is only slow, never broken code (§app/chat-processes). The wait's own timeout error, not
+        // the clock: a refusal that arrives in the last moments of a long start is no slow open.
+        const openTimedOut = err instanceof Error && err.message === "The chat process didn't answer (opened) in time.";
         const dead = await sup.goneWhy(rec.chatId).catch(() => null);
         const used = cpu.used();
         sup.expectExit(rec.chatId, "refused");

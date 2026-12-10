@@ -216,6 +216,28 @@ describe("New Session's Project tab: a coding session in the root, adopting the 
     assert.equal(rememberedBuildWorktree(sessionId, "feat/pay"), mine, "a build its engine holds stays");
     assert.deepEqual(pruneBuildWorktrees([org.id], whole()), [], "nothing more to forget");
 
+    // A build whose snapshot didn't load is in no engine's list (only its problems): unknown, never gone.
+    const { buildSid } = await import("./projects/spaces");
+    const { closeOrgHost, hostOf } = await import("./org-engine");
+    const name = `${encodeURIComponent(buildSid(project.id, sessionId))}.edn`;
+    const paths = hostOf(org.id).paths;
+    const snapshot = [paths.portable, paths.local].flatMap((root) => readdirSync(root, { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith(name)).map((f) => join(root, f)))[0]!;
+    const text = readFileSync(snapshot, "utf8");
+    try {
+      await closeOrgHost(org.id);
+      writeFileSync(snapshot, "{ not edn");
+      await orgs.openAttachedOrgs();
+      assert.equal(hostOf(org.id).problems()[0]?.kind, "snapshot", "the build's snapshot is broken");
+      assert.deepEqual(pruneBuildWorktrees([org.id], whole()), [], "nothing is forgotten");
+      resetBuildWorktreesForTest();
+      assert.equal(rememberedBuildWorktree(sessionId, "feat/pay"), mine, "the broken build's worktree is remembered");
+    } finally {
+      await closeOrgHost(org.id);
+      writeFileSync(snapshot, text);
+      await orgs.openAttachedOrgs();
+    }
+    assert.deepEqual(hostOf(org.id).problems(), []);
+
     // A damaged projects list reads as fewer projects than there are (none, or a rebuild): never proof that a build's
     // project is gone, for as long as this server runs.
     writeFileSync(join(stateRoot(), "projects.json"), "{ not json");

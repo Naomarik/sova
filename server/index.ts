@@ -206,7 +206,12 @@ await openAttachedOrgs();
 await openRegisteredProjects();
 await finishImports();
 // Remembered worktrees of builds whose project is gone are forgotten (build-loadout.ts), once every engine is open.
-(await import("./build-loadout")).pruneBuildWorktrees([...readIndex().orgs.map((o) => o.id), ...readRegistry().map((e) => e.id)], orgIndexReadsWhole() && registryReadsWhole());
+// Housekeeping: a failure is logged and the server starts.
+try {
+  (await import("./build-loadout")).pruneBuildWorktrees([...readIndex().orgs.map((o) => o.id), ...readRegistry().map((e) => e.id)], orgIndexReadsWhole() && registryReadsWhole());
+} catch (err) {
+  console.warn(`[build] remembered worktrees not pruned: ${err instanceof Error ? err.message : String(err)}`);
+}
 // Every project's repository on git's scheduled maintenance, since nothing Sova starts runs git's
 // background cleanup any longer: now, every 6 hours, and on each add.
 startGitMaintenance(() => listProjects().map((p) => p.root));

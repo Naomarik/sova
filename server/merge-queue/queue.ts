@@ -1,4 +1,5 @@
 import { retirementViewOf } from "../worktree-retire-view";
+import { agentCpu } from "../agent-cpu";
 import { pendingWhileOff, viewWhileOff } from "../cleanup-switch";
 import { queueQuietWork } from "./card-port";
 import { copyShapeOf } from "./copy";
@@ -1028,7 +1029,10 @@ export class ProjectQueue {
     // What retirement did here, as it last wrote it: no git (§chat.worktrees/retirement).
     // Switched off (../cleanup-switch.ts): the ledger only, never the saved list.
     const retirement = viewWhileOff(retirementViewOf(this.root, pendingWhileOff()));
-    const out: MergeQueueView = { ...v, served, ...(off ? { off: true as const } : {}), ...(hold ? { release: structuredClone(hold) } : {}), ...(d.invalid ? { invalid: d.invalid } : {}), ...(readyRows.length ? { ready: readyRows } : {}), ...(thread ? { thread } : {}), ...chats, ...(tryRun ? { tryRun: structuredClone(tryRun) } : {}), ...(this.q.trials?.length ? { trials: structuredClone(this.q.trials) } : {}), ...this.trialFields(), ...(settings ? { settings } : {}), ...(retirement ? { retirement } : {}), ...this.knownFields(), ...this.eventFields(), ...(await this.publishFields(v, thread, d.def)) };
+    // The agents' CPU hold while a step of this queue's run (a dry run's included) checks (../agent-cpu.ts): the
+    // Checking now row shows what the agents keep. Absent when no step runs here, or no limit applies.
+    const agentsHold = v.current || v.trialNow ? agentCpu().holdFact() : null;
+    const out: MergeQueueView = { ...v, served, ...(off ? { off: true as const } : {}), ...(agentsHold ? { hold: agentsHold } : {}), ...(hold ? { release: structuredClone(hold) } : {}), ...(d.invalid ? { invalid: d.invalid } : {}), ...(readyRows.length ? { ready: readyRows } : {}), ...(thread ? { thread } : {}), ...chats, ...(tryRun ? { tryRun: structuredClone(tryRun) } : {}), ...(this.q.trials?.length ? { trials: structuredClone(this.q.trials) } : {}), ...this.trialFields(), ...(settings ? { settings } : {}), ...(retirement ? { retirement } : {}), ...this.knownFields(), ...this.eventFields(), ...(await this.publishFields(v, thread, d.def)) };
     seqOfView.set(out, seq);
     return out;
   }

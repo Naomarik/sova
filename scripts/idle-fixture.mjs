@@ -209,8 +209,8 @@ export function buildIdleFixture(opts) {
   for (let z = 0; z < 296; z++) mkdirSync(join(goneParent, `zz-${String(z).padStart(3, "0")}`));
   // 24 removed worktrees, between two bounds. Fewer would weaken the idle check's "readiness listing" bound, which is an
   // average over every row a listing looks at (rows without a gone tree dilute it), so growing `sessions` without growing
-  // this weakens the guard. More would move the merge queue's first view of each project past the check's 40 s settle (the
-  // chats' first reads cost git) and the queue would then work inside a window the check calls idle.
+  // this weakens the guard. More would lengthen the start's own reads, which the check's 40 s settle waits out (each such
+  // chat's first readiness read costs git).
   const gone = Array.from({ length: 24 }, (_, g) => ({ path: join(goneParent, `repo-gone-${g}`), branch: `feat/idle-gone-${g}`, base: goneBase }));
 
   // Conversations.

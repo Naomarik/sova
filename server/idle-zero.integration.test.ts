@@ -571,7 +571,7 @@ describe("an idle server does no work", { skip: process.platform !== "linux" && 
     // Chats open in a terminal: their live records' 3 s heartbeats run through both windows.
     beats = startHeartbeats({ agentDir: server.agentDir, sessions: fixture.liveCandidates.slice(0, BEATING), everyMs: BEAT_MS });
     // The start's own work and the projects' first passes, which no idle window may count: every scaled period
-    // twice, and the merge queue's first view of each project (unscaled, about 28 s after the start).
+    // twice, and the chats' first readiness reads (Git, slower with each removed worktree's chat in the fixture).
     await sleep(Math.max(2 * scaled(5 * 60_000) + 2000, 40_000)); // waits out the start's one-time work
   });
   after(async () => {
@@ -619,6 +619,12 @@ describe("an idle server does no work", { skip: process.platform !== "linux" && 
     await new Promise((ok, fail) => (ws.once("open", ok), ws.once("error", fail)));
     try {
       await sleep(3000); // the connection's own first full list, which is no idle work
+      // The connection's own first checks also read each served project's merge queue view once (no view is kept before
+      // a client asks: Git, about 30 spawns a project). Under load that read outlasts the 3 s above and its spawns
+      // land in the window, so wait for it to finish; once kept, the feed's check reads it again only when its stamps move.
+      const viewReads = async () => (await readout()).work["merge queue view read"]?.passes ?? 0;
+      for (const t = Date.now(); (await viewReads()) < fixture.repos.length; await sleep(250))
+        if (Date.now() - t > 60_000) assert.fail(`each project's first merge queue view read with a client (${await viewReads()} of ${fixture.repos.length})`);
       const w = await window();
       // The control for this window: the client's safety check ran (more than once a window at this scale), so the
       // window really had a client and outlasted a scaled minute.

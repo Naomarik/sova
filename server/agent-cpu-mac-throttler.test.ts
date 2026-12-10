@@ -176,9 +176,10 @@ describe("the cap", () => {
 });
 
 describe("landings first", () => {
-  test("while a step runs, busy agents keep a quarter of the limit and the landing gets the rest; idle agents leave it all", () => {
-    // [limit, the landing's demand, the agents' demand]: the landing gets min(its demand, the limit less what the agents
-    // use of their quarter), the agents min(their demand, the quarter). Never more than the limit together.
+  test("while a step runs: one that wants CPU leaves the agents a quarter and takes the rest; an idle one leaves them three quarters", () => {
+    // [limit, the landing's demand, the agents' demand]: a landing that wants CPU gets min(its demand, the limit less
+    // the agents' quarter) and the agents min(their demand, that quarter); an idle landing (demand 0) leaves the agents
+    // up to three quarters. Never more than the limit together.
     for (const [limit, landing, agentsDemand] of [[2, 4, 4], [4, 4, 4], [2, 1, 4], [1, 4, 4], [4, 1, 0.5], [2, 4, 0], [4, 3, 8]] as const) {
       const { t, th, run } = setup(limit);
       const a = agentsDemand ? unit(t, th, { id: "agents", pid: 1000, n: 4, demand: agentsDemand / 4 }) : [];
@@ -189,11 +190,11 @@ describe("landings first", () => {
       run(10_000);
       const usedL = cores(t, l, fl, 10_000);
       const usedA = cores(t, a, fa, 10_000);
-      const wantA = Math.min(agentsDemand, limit * HELD);
+      const wantA = Math.min(agentsDemand, landing > 0 ? limit * (1 - HELD) : limit * HELD);
       const wantL = Math.min(landing, limit - wantA);
       const what = `limit ${limit}, landing ${landing}, agents ${agentsDemand}: landing ${usedL.toFixed(2)}, agents ${usedA.toFixed(2)}`;
       assert.ok(Math.abs(usedL - wantL) <= Math.max(0.05, wantL * 0.06), what);
-      // The agents' quarter, give or take the tick the longest pause lets a heavy group run.
+      // The agents' share, give or take the tick the longest pause lets a heavy group run.
       assert.ok(Math.abs(usedA - wantA) <= Math.max(0.05, wantA * 0.12), what);
       assert.ok(usedA + usedL <= limit * 1.06, what);
       if (landing <= limit - wantA) assert.ok(!t.sent.some(([p]) => l.includes(p) || p === 2000), `${what}: the landing was paused`);
@@ -529,21 +530,23 @@ describe("over a merge queue step", () => {
   test("the agents' CPU, how long the limit held work back, and the step's own CPU", () => {
     const { t, th, run } = setup(2);
     unit(t, th, { id: "agents", pid: 1000, n: 2, demand: 1.5 });
-    unit(t, th, { id: "check", pid: 2000, kind: "landing", n: 1, demand: 1 });
+    // It wants 2 cores: more than the 1.5 a check that keeps the agents to their quarter gets, so the limit holds it.
+    unit(t, th, { id: "check", pid: 2000, kind: "landing", n: 2, demand: 1 });
     run(500);
     const w = th.openWindow("check");
     run(10_000);
     const s = w.end();
-    // The agents, held, keep three quarters of the limit (1.5 of 2 cores); the check gets the rest (0.5), and the
-    // throttler held it back over the step for it: that held time is the time-out rule's.
-    assert.ok(Math.abs(s.othersNs / 1e10 - 2 * HELD) <= 0.08, `others ${s.othersNs / 1e10}`);
-    assert.ok(Math.abs(s.ownNs / 1e10 - (2 - 2 * HELD)) <= 0.1, `own ${s.ownNs / 1e10}`);
+    // A check that wants CPU goes first: beside it the agents keep a quarter of the limit (0.5 of 2 cores), and the
+    // check gets the rest (1.5), using what it wants. Over it the throttler held the step back where the agents'
+    // share was not enough: that held time is the time-out rule's.
+    assert.ok(Math.abs(s.othersNs / 1e10 - 2 * (1 - HELD)) <= 0.08, `others ${s.othersNs / 1e10}`);
+    assert.ok(Math.abs(s.ownNs / 1e10 - 2 * HELD) <= 0.1, `own ${s.ownNs / 1e10}`);
     assert.ok(s.heldMs > 0, `the step was held back while the agents used their share: ${s.heldMs} ms`);
   });
 
   test("the time-out rule's held time is the check's (the landings'), never the pauses that only keep the agents to their share", () => {
-    // [the check's demand, slowed]: at a 1-core limit beside four busy agents held to their three quarters, a check of
-    // 0.1 cores fits in the quarter left and is never held back; one of 2 cores is, most of the time.
+    // [the check's demand, slowed]: at a 1-core limit beside four busy agents, a check that wants CPU leaves them a
+    // quarter; one of 0.1 cores fits in the three quarters it gets and is never held back, one of 2 cores is.
     for (const [demand, slowed] of [[0.1, false], [2, true]] as const) {
       const { t, th, run } = setup(1);
       unit(t, th, { id: "agents", pid: 1000, n: 4, demand: 1 });

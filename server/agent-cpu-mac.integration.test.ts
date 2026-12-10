@@ -121,10 +121,10 @@ describe("the throttler on real processes", { skip: !ready && "macOS on Bun only
     }
   });
 
-  test("landing first: at 2 cores, busy agents keep their quarter (0.5) and a landing gets the rest", async () => {
+  test("landing first: at 2 cores a landing that wants CPU leaves busy agents a quarter (0.5) and takes the rest", async () => {
     const r = reader!;
     // [the landing's busy processes, what it should get]: asking for 1 core it gets it whole; asking for 2, the 1.5
-    // the agents' quarter leaves.
+    // the agents' quarter leaves. A check that wants CPU goes first, as Linux's weights make it.
     for (const [n, want] of [[1, 1], [2, 1.5]] as const) {
       const m = new MacCpu({ store: fileStore(() => join(root, `paused-4-${n}.json`)) });
       const agents = start(["sh", "-c", "yes >/dev/null & yes >/dev/null & yes >/dev/null & yes >/dev/null & wait"]);

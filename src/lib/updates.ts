@@ -1,5 +1,6 @@
 import { createEffect, createSignal, on, onCleanup } from "solid-js";
 import type { InstallKind, UpdateCheckResult, UpdateJob, UpdateRelease, UpdateSource, UpdatesState, UpdateTarget } from "../../shared/protocol";
+import { attentionFor, type SettingsTab } from "./settings-nav";
 import { getUpdates } from "./api";
 import { calendarDay, relativeTime } from "./format";
 import { socketReconnects } from "./socket";
@@ -17,6 +18,9 @@ export const setUpdatesState = (s: UpdatesState) => setState(() => s);
 
 /** The last check found an update this copy can install: the dot on Settings. */
 export const updateAvailable = (): boolean => !!state()?.available;
+
+/** Settings tabs that carry the dot, with the reason: the same answer the gear uses. */
+export const settingsAttention = (): Partial<Record<SettingsTab, string>> => attentionFor(updateAvailable());
 
 export async function refreshUpdates(): Promise<UpdatesState | null> {
   try {

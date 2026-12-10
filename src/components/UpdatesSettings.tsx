@@ -19,6 +19,7 @@ import {
   setUpdatesState,
   sourceName,
   upgradedLine,
+  updateAvailable,
   upgradeLabel,
   updatesState,
   withdrawnTitle,
@@ -203,6 +204,9 @@ export function UpdatesSettingsSection() {
     <section class="settings-updates" aria-labelledby="settings-updates-title">
       <h3 class="settings-type-title" id="settings-updates-title">
         Updates · this machine
+        <Show when={updateAvailable()}>
+          <span class="update-dot settings-heading-dot" aria-hidden="true" />
+        </Show>
       </h3>
       <Show when={loadError() && !s()}>
         <Banner tone="error" title={loadError()!} body="Nothing was changed. Close and open Settings to try again." />

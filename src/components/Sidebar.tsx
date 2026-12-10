@@ -141,11 +141,14 @@ import { LandingBarRow, LandingSpineButton, LandingStrip } from "./LandingBar";
 import { useLandingBar } from "../lib/landing-bar-store";
 import { connectedCount, hostFilterAsk, rowHostState } from "../lib/mesh-details";
 import { openMonitor } from "../lib/monitor-nav";
-import { updateAvailable } from "../lib/updates";
+import { settingsAttention, updateAvailable } from "../lib/updates";
 import { GUIDE_LINE, collapseFromLine } from "../lib/guide-line";
 
 /** The Settings buttons' name: it says when the last check found an update. */
-const settingsLabel = () => (updateAvailable() ? "Settings · update available" : "Settings");
+const settingsLabel = () => {
+  const why = Object.values(settingsAttention())[0];
+  return why ? `Settings · ${why}` : "Settings";
+};
 
 const ARCHIVE_KEY = "sova:archive-open";
 /** One key per Archive date section, same "1"/"0" values as ARCHIVE_KEY. */

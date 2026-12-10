@@ -8,6 +8,12 @@ import { createSignal } from "solid-js";
 export const SETTINGS_TABS = ["general", "models", "accounts", "mcp-servers", "extensions", "alignment", "profiles", "overseer", "notifications", "decisions", "summaries", "memory", "organizations", "merge-queue", "themes", "mesh", "public-links", "outreach", "voice", "experimental"] as const;
 export type SettingsTab = (typeof SETTINGS_TABS)[number];
 
+/** The tabs that need a look, each with why: General while an update can be installed. Pure, so the
+    gear, the tab rail and tests share one answer; `lib/updates.ts` binds it to the live signal. */
+export function attentionFor(updateAvailable: boolean): Partial<Record<SettingsTab, string>> {
+  return updateAvailable ? { general: "update available" } : {};
+}
+
 /** Accounts' provider tabs, in order (§app.provider-keys/tabs): `#/settings/accounts/<tab>`. */
 export const ACCOUNT_TABS = ["claude", "openai", "ollama-cloud", "deepseek", "zai", "other"] as const;
 export type AccountTab = (typeof ACCOUNT_TABS)[number];

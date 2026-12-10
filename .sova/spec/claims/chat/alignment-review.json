@@ -125,16 +125,22 @@
       "src/components/SubagentProfilesSettings.tsx",
       "src/lib/subagent-profiles-draft.ts",
       "server/web-settings.ts",
-      "server/web-settings.test.ts"
+      "server/web-settings.test.ts",
+      "pi-config/extensions/mode/align.ts",
+      "pi-config/extensions/mode/review-prompt.ts",
+      "pi-config/extensions/mode/routing.ts",
+      "server/modes/engine.ts",
+      "pi-config/extensions/mode/review.test.ts",
+      "server/modes/engine-rules.test.ts"
     ],
     "requires": [
       "§chat.subagent-profiles/file",
       "§chat.subagent-profiles/resolution"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-11-24T13:41Z",
-      "source": "pi-session:85046b90-411b-4ac3-8415-281a9614ae6e#6e0b0870"
+      "by": "user",
+      "at": "2026-12-09T23:19Z",
+      "source": "pi-session:4ac4c523-747b-4d0f-9354-1ce67745ceea#5f5cc19a"
     }
   },
   "§chat.alignment-review/rules": {

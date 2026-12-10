@@ -332,3 +332,15 @@ test("a slow start's close reads asleep: no socket, and the person's next send w
   assert.equal(holdsSends(slept, 0), true, "what is typed now is kept for the connection that wakes it");
   for (const code of [1000, 1001, 1006, 4422, 4500]) assert.equal(waitOnClose(w, code), null, `close ${code} is the socket's to retry`);
 });
+
+test("a start given up as slow drops the reads that waited on it; sends typed after it are the retry", () => {
+  const readers = new WakeQueue();
+  let ran = 0;
+  let dropped = 0;
+  readers.hold(() => ran++, { dropped: () => dropped++ });
+  const slept = waitOnClose(waitOnHello(waitOnOpen(WAIT_START)), CHAT_SLOW_START_CLOSE_CODE)!;
+  assert.equal(slept.asleep, true);
+  readers.drop(); // what ChatView's giveUpStart does when the close says the start is over
+  assert.deepEqual([ran, dropped], [0, 1], "a menu's list is refused, never left loading");
+  assert.equal(holdsSends(slept, 0), true, "what the person types next is kept for the wake, not handed back");
+});

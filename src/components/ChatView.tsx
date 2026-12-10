@@ -1003,6 +1003,7 @@ export function ChatView(props: {
       // that wakes it; the StartError banner keeps its reason until then.
       const slept = waitOnClose(untrack(wait), code);
       if (slept) {
+        giveUpStart();
         setWait(slept);
         return;
       }
@@ -1597,16 +1598,21 @@ export function ChatView(props: {
     hold(msg);
     return true;
   };
-  /** The tab gave up connecting (or Stop before anything went): what the outbox kept never goes;
-      its sends' rows go back to the composer, its requests are refused. */
-  const giveUpWake = () => {
-    const sends = sendsOf(outbox.take());
-    const ids = new Set(sends.keys());
+  /** Nothing the tab held for a start that is over runs: the reads a menu asked for are refused, and a request still
+      held is settled as unanswered. Sends are the person's to keep — asleep, they are the retry. */
+  const giveUpStart = () => {
     readers.drop();
     for (const id of [...heldRequests]) {
       heldRequests.delete(id);
       settleRequest(id, { ok: false, reason: "disconnected", message: "The chat didn't start. Try again." });
     }
+  };
+  /** The tab gave up connecting (or Stop before anything went): what the outbox kept never goes;
+      its sends' rows go back to the composer, its requests are refused. */
+  const giveUpWake = () => {
+    const sends = sendsOf(outbox.take());
+    const ids = new Set(sends.keys());
+    giveUpStart();
     if (!ids.size) return;
     // A "/word" waiting for the command list has no row: its text comes back from its frame.
     const rowless = [...sends].filter(([id]) => !handedBack.has(id) && !live.entries.some((e) => e.kind === "user" && e.id === id));

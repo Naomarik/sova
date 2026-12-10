@@ -50,7 +50,10 @@ dollars say what the same work would cost at API prices.
 
 The tab's foot says when the prices were last pulled and the last change found. Prices are pulled
 every 6 hours; **Refresh Prices** pulls them now. Today's spend, since local midnight, also shows in
-the Agents page's head on this tab.
+the Agents page's head on this tab. With [Mesh](/mesh) on, the Agents page's Board lists every
+connected computer's sessions, but its spend and unmerged branches stay this computer's: with All
+hosts picked the line says so ("on {this computer}: $3.40 today"), and narrowed to another computer
+it leaves them out.
 
 The Costs tab counts this computer only. Each computer you use keeps its own.
 

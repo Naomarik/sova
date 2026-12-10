@@ -2,6 +2,11 @@
  "_": "Which Create topic owns each item of Sova's own lists, by exact name, and the SOVA_* names a user never sets. Held by create-guide-growth.test.ts.",
  "notForUsers": [
   "SOVA_ACCEPT_BUILD",
+  "SOVA_AGENTS_SLICE",
+  "SOVA_CEILING_SLICE",
+  "SOVA_CHECKS_SLICE",
+  "SOVA_HOLD_PROOF",
+  "SOVA_SERVICES_SLICE",
   "SOVA_ACCEPT_HANDOFF",
   "SOVA_ACCEPT_STATE",
   "SOVA_AGY_BIN",

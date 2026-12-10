@@ -534,17 +534,17 @@ describe("over a merge queue step", () => {
     const w = th.openWindow("check");
     run(10_000);
     const s = w.end();
-    // The check runs at its own demand (landing first); the agents, held, keep their quarter of the limit. Pausing them
-    // to their quarter never held the check back: no held time.
-    assert.ok(Math.abs(s.ownNs / 1e10 - 1) <= 0.06, `own ${s.ownNs / 1e10}`);
+    // The agents, held, keep three quarters of the limit (1.5 of 2 cores); the check gets the rest (0.5), and the
+    // throttler held it back over the step for it: that held time is the time-out rule's.
     assert.ok(Math.abs(s.othersNs / 1e10 - 2 * HELD) <= 0.08, `others ${s.othersNs / 1e10}`);
-    assert.equal(s.heldMs, 0);
+    assert.ok(Math.abs(s.ownNs / 1e10 - (2 - 2 * HELD)) <= 0.1, `own ${s.ownNs / 1e10}`);
+    assert.ok(s.heldMs > 0, `the step was held back while the agents used their share: ${s.heldMs} ms`);
   });
 
-  test("the time-out rule's held time is the check's (the landings'), never the pauses that only keep the agents to their quarter", () => {
-    // [the check's demand, slowed]: at a 1-core limit beside four busy agents held to their 0.25, a check of 0.5 cores
-    // is never held back (0.75 is its); one of 2 cores is, most of the time.
-    for (const [demand, slowed] of [[0.5, false], [2, true]] as const) {
+  test("the time-out rule's held time is the check's (the landings'), never the pauses that only keep the agents to their share", () => {
+    // [the check's demand, slowed]: at a 1-core limit beside four busy agents held to their three quarters, a check of
+    // 0.1 cores fits in the quarter left and is never held back; one of 2 cores is, most of the time.
+    for (const [demand, slowed] of [[0.1, false], [2, true]] as const) {
       const { t, th, run } = setup(1);
       unit(t, th, { id: "agents", pid: 1000, n: 4, demand: 1 });
       unit(t, th, { id: "check", pid: 2000, kind: "landing", n: 1, demand });

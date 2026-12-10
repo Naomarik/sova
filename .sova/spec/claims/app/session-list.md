@@ -3323,7 +3323,9 @@ build.
   the feed's once-a-minute check of the files it knows, or at its next full build, every 5 minutes
   (§app.session-list/listing-reuse). A new file there is read at the next full build.
 - **The set follows the chats.** It is worked out again at each re-sync, once a minute while a
-  window is open; with none, whenever a live record is written, so a chat that starts running is
+  window is open; with none, whenever a live record is written, and again within about 5 s of the
+  first window opening, which also watches again any folder whose watch was lost while none was
+  open, so a chat that starts running is
   watched at once and a folder that turned 8 days old is let go at the next re-sync. A folder
   whose last recent chat turns 8 days old stops being watched then, and one whose chat is opened or
   starts running is watched at once.

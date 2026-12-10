@@ -464,6 +464,16 @@ proved landed has something left whatever else it reads, so a chat drafting befo
 shows Drafts to land, with Land, and is on Ready to land. A branch fast-forwarded to the target, whose
 head moved past its base with no commit of its own, reads Merged.
 
+## §chat.worktrees/drafts-reading — Reading a branch's drafts never holds up the server
+
+The spec drafts that §chat.worktrees/nothing-left counts are read again for a folder only when a
+file its answer rests on moved; otherwise its last answer stands. Answers are kept for up to 2,000
+folders, more than the worktrees one machine holds, and past that the folder asked about longest
+ago is forgotten first, one at a time, never all at once (which made the next pass read every folder
+again). A folder whose drafts must be read again is read in a turn of its own, never back to back
+with another's, so when many are asked at once (every branch after a start) other work runs
+between them: a click, a request, a reply. The answer each folder gets is unchanged.
+
 ## §chat.worktrees/pane — The Worktrees section
 
 The session pane's Session tab (§app.subagents-pane/tabs) shows a **Worktrees** section right after

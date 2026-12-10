@@ -1,6 +1,7 @@
 import { createSignal, onCleanup, createEffect, type Accessor } from "solid-js";
 import type { ProviderWait } from "../../shared/provider-limits";
 import { getProviderWaiting } from "./api";
+import { pollEvery } from "./request-gate";
 
 /**
  * Who waits on a provider's request limit now, by session id (§app.provider-limits/waiting-shown):
@@ -11,7 +12,7 @@ import { getProviderWaiting } from "./api";
 const POLL_MS = 2_000;
 const [waits, setWaits] = createSignal<Record<string, ProviderWait>>({});
 let demand = 0;
-let timer: ReturnType<typeof setInterval> | undefined;
+let timer: (() => void) | undefined;
 
 async function load(): Promise<void> {
   if (typeof document !== "undefined" && document.hidden) return;
@@ -26,12 +27,12 @@ async function load(): Promise<void> {
 function start(): void {
   if (++demand > 1) return;
   void load();
-  timer = setInterval(() => void load(), POLL_MS);
+  timer = pollEvery(() => load(), POLL_MS);
 }
 
 function stop(): void {
   if (--demand > 0) return;
-  if (timer) clearInterval(timer);
+  timer?.();
   timer = undefined;
   setWaits({});
 }

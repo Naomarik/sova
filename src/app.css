@@ -1681,6 +1681,12 @@ html, body { overflow: clip; overscroll-behavior: none; }
 .wt-dot-ok { background: var(--status-success); }
 .wt-dot-warn { background: var(--status-warn); }
 .wt-dot-err { background: var(--status-error); }
+/* Every branch the chat tracks has landed: the double check in success stands in for the branch glyph, on the
+   control and before its window's "N landed"; the words say it too. */
+.wt-landed-mark,
+.run-status-link .icon.wt-landed-mark,
+.run-status-link:hover .icon.wt-landed-mark { color: var(--status-success); }
+.wt-queue-head .wt-landed-mark { width: 12px; height: 12px; margin-right: 2px; vertical-align: -2px; }
 
 /* The rows, in the modal and in the pane: branch in mono, the path, then the chip and its facts;
    the action at the row's end, wrapping under the facts on a narrow pane. */
@@ -1963,7 +1969,6 @@ html, body { overflow: clip; overscroll-behavior: none; }
 /* A run's step: its tag held to the name's last word, so only the name wraps; the two part only when even they don't
    fit on one line. */
 .mq-step-tail { display: inline-flex; flex-wrap: wrap; align-items: center; column-gap: var(--space-2); max-width: 100%; }
-.mq-step-tail > .chip { font-weight: var(--fw-regular); }
 .mq-step-end { display: flex; align-items: center; gap: var(--space-2); justify-content: flex-end; flex-wrap: wrap; }
 @container (max-width: 520px) {
   .mq-step { grid-template-columns: 24px minmax(0, 1fr); }

@@ -124,12 +124,15 @@ const inflight = new Map<string, Promise<GitSummary>>();
 
 /** GET /api/sessions/git. Callers asking about the same session at once share one request;
     `fresh` (the Refresh button) asks the server to skip its cache, and a plain read joins a fresh
-    one already running rather than starting its own. */
-export function loadGitSummary(path: string, fresh = false): Promise<GitSummary> {
+    one already running rather than starting its own. A caller that passes a `signal` (the setup
+    card, which may be left) owns its read instead: it is never shared, so abandons only its own.
+    `background`: the Repository section's refresh, a background read (lib/request-gate). */
+export function loadGitSummary(path: string, fresh = false, signal?: AbortSignal, background = false): Promise<GitSummary> {
+  if (signal) return fetchGitSummary(path, fresh, signal, background);
   const key = `${fresh ? "fresh" : "any"}:${path}`;
   const running = inflight.get(key) ?? (fresh ? undefined : inflight.get(`fresh:${path}`));
   if (running) return running;
-  const p = fetchGitSummary(path, fresh).finally(() => inflight.delete(key));
+  const p = fetchGitSummary(path, fresh, undefined, background).finally(() => inflight.delete(key));
   inflight.set(key, p);
   return p;
 }

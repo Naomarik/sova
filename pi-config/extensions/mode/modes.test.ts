@@ -24,7 +24,7 @@ import {
 	statusLabel,
 	withReplyShape,
 } from "./prompt.ts";
-import { routeAll, routeWriter, type Discovery } from "./routing.ts";
+import { routeAll, routeNotice, routeWriter, slotNotice, type Discovery } from "./routing.ts";
 import { specDefaults, type SpecSettings } from "./spec.ts";
 import { DIGEST_TAG, UNREAD_PREFIX } from "./spec-guard.ts";
 import { foldToolNames } from "./slim-tools.ts";
@@ -764,7 +764,11 @@ test("delegate prompt names every profile's exact worker and leaves no placehold
 	assert.match(prompt, /unsure between Routine and Complex, choose Complex/);
 	assert.match(prompt, /never substitute one of your own/);
 	assert.match(prompt, /When the user names a backend, model or effort for a task, that choice wins over the profile/);
-	assert.match(prompt, /a spawn they refuse is reported to the user, not rerouted/);
+	// The one exception to never choosing: a model the user named that their settings refuse is looked up again in their words.
+	assert.match(prompt, /the user's model settings still apply at spawn: when they refuse a model the user named, search agent_models again with the user's own words \(it lists only allowed models\): exactly one allowed match, start on it and tell the user which copy you used; several or none, ask the user, listing only allowed models\./);
+	assert.doesNotMatch(prompt, /not rerouted/, "the old rule is gone, so the two never disagree");
+	// Off keeps the same exception (it is about the user's own choice, not a profile).
+	assert.match(buildDelegatePrompt([]), /that choice wins; the user's model settings still apply at spawn: when they refuse a model the user named, search agent_models again/);
 });
 
 test("delegate prompt: every team member is named with a kind under a routing profile; under Off the kind is optional", () => {
@@ -803,9 +807,10 @@ test("a configured fallback that can't run is never offered for the retry", () =
 	// A fallback the list omits is still offered: a shape-valid Claude id is never absent.
 	const unlistedFallback = buildDelegatePrompt(routeAll(delegateDefaults(), { "claude-code": offering("claude-fable-5-2") }, () => null));
 	assert.match(unlistedFallback, /- Planning & specs .*; fallback backend "claude-code", model "claude-opus-5-5", effort "high"\./);
-	// Denied fallbacks are withheld the same way, with their own reason.
+	// A fallback the user's model settings turned off reads as none: never named, never its reason.
 	const denied = buildDelegatePrompt(routeAll(delegateDefaults(), { "claude-code": offering("claude-fable-5-2", "claude-opus-5-5") }, (c) => (c.model === "claude-opus-5-5" ? "claude-opus-5-5 is disabled as a subagent model by user settings." : null)));
-	assert.match(denied, /its configured fallback .* can't run — claude-opus-5-5 is disabled as a subagent model/);
+	assert.match(denied.split("\n").find((line) => line.startsWith("- Planning & specs"))!, /→ backend "claude-code", model "claude-fable-5-2", effort "medium"; no fallback\.$/);
+	assert.doesNotMatch(denied, /claude-opus-5-5|by user settings/);
 	// An unverified fallback (discovery failed) is still offered: failure to discover is not absence.
 	const unverified = buildDelegatePrompt(routeAll(delegateDefaults(), { "claude-code": { error: "timeout" } }, () => null));
 	assert.match(unverified, /- Planning & specs .*; fallback backend "claude-code", model "claude-opus-5-5", effort "high"\./);
@@ -860,9 +865,64 @@ test("spec writer: the paragraph names the exact worker, the drafts-only rule, a
 	const none = buildSpecWriterPrompt(
 		routeWriter(WRITER, { "claude-code": offering("claude-opus-5-5"), pi: piOffering("zai/glm-5.3") }, (c) => (c.backend === "claude-code" ? "Backend claude-code is disabled for subagents by user settings." : "zai/glm-5.3 is off for subagents.")) as NonNullable<ReturnType<typeof routeWriter>>,
 	);
-	assert.match(none, /→ NO AVAILABLE WORKER \(Backend claude-code is disabled for subagents by user settings\.; zai\/glm-5\.3 is off for subagents\.\)\. Before handing off spec writing, tell the user and ask which model to use; do not choose one yourself\./);
+	assert.match(none, /→ NO AVAILABLE WORKER \(the primary is turned off in the user's model settings; no fallback is set\)\. Before handing off spec writing, tell the user and ask which model to use; do not choose one yourself\./);
+	assert.doesNotMatch(none, /claude-opus-5-5|zai\/glm-5\.3|by user settings|off for subagents/, "neither turned-off model is named");
 	assert.doesNotMatch(none, /retry once/);
 	assert.doesNotMatch(none, /\{[A-Z_]+\}/);
+});
+
+/**
+ * A model the user's settings turned off is never named to the agent, over every edge: the primary, the fallback, or
+ * both turned off, in a Delegate profile's line and in the spec writer's paragraph. What the user reads (routeNotice,
+ * slotNotice) keeps every name. Reasons that are not the settings' (absent, effort) keep theirs (the tests above).
+ */
+test("turned-off models: denied primary / fallback / both × Delegate profile and spec writer — the agent never reads the name, the user's notice (off the primary) does", () => {
+	const ALPHA = { backend: "pi" as const, model: "prov/alpha-7", effort: "high" as const };
+	const BETA = { backend: "pi" as const, model: "prov/beta-9", effort: "high" as const };
+	const settings = delegateDefaults();
+	settings.profiles.planning = { primary: ALPHA, fallback: BETA };
+	const discovery = { "claude-code": offering("claude-fable-5-2", "claude-opus-5-5"), pi: piOffering(ALPHA.model, BETA.model) };
+	const userWords = (model: string) => `${model} is disabled everywhere by user settings. Choose another model; agent_models lists the allowed ones.`;
+	const edges: { off: string[]; line: RegExp; writer: RegExp }[] = [
+		{
+			off: [ALPHA.model],
+			line: /→ backend "pi", model "prov\/beta-9", effort "high"\. This is the configured FALLBACK: the primary is turned off in the user's model settings\. Tell the user the first time you use it; do not retry the primary unless asked\.$/,
+			writer: /→ backend "pi", model "prov\/beta-9", effort "high"\. This is the configured FALLBACK: the primary is turned off in the user's model settings\./,
+		},
+		{
+			off: [BETA.model],
+			line: /→ backend "pi", model "prov\/alpha-7", effort "high"; no fallback\.$/,
+			writer: /→ backend "pi", model "prov\/alpha-7", effort "high"; no fallback — if it fails, ask the user\./,
+		},
+		{
+			off: [ALPHA.model, BETA.model],
+			line: /→ NO AVAILABLE WORKER \(the primary is turned off in the user's model settings; no fallback is set\)\. Before delegating this kind of work, tell the user and ask which model to use; do not choose one yourself\.$/,
+			writer: /→ NO AVAILABLE WORKER \(the primary is turned off in the user's model settings; no fallback is set\)\. Before handing off spec writing, tell the user and ask/,
+		},
+	];
+	for (const edge of edges) {
+		const denial = (c: { model: string }) => (edge.off.includes(c.model) ? userWords(c.model) : null);
+		const routes = routeAll(settings, discovery, denial);
+		const delegate = composePrompt({ ...defaults(), mode: "delegate" }, routes)!;
+		const planning = delegate.split("\n").find((line) => line.startsWith("- Planning & specs"))!;
+		assert.match(planning, edge.line, `${edge.off}: ${planning}`);
+		const writer = buildSpecWriterPrompt(routeWriter({ version: 1, writer: { primary: ALPHA, fallback: BETA } }, discovery, denial)!);
+		assert.match(writer, edge.writer, `${edge.off}: ${writer}`);
+		for (const text of [delegate, writer]) {
+			for (const model of edge.off) assert.ok(!text.includes(model), `${edge.off}: the agent reads ${model}`);
+			assert.doesNotMatch(text, /by user settings|Choose another model|lists the allowed/, "the policy's sentence never reaches the instructions");
+		}
+		// The user's notice, given when the slot leaves its primary, names every turned-off model with the settings' own
+		// reason; a turned-off fallback alone (the primary runs) gets none: Settings → Profiles warns under its row.
+		const notice = routeNotice(routes.find((r) => r.profile === "planning")!);
+		const writerNotice = slotNotice("Spec writer", routeWriter({ version: 1, writer: { primary: ALPHA, fallback: BETA } }, discovery, denial)!, "the agent");
+		if (!edge.off.includes(ALPHA.model)) {
+			assert.equal(notice, undefined, `${edge.off}`);
+			assert.equal(writerNotice, undefined, `${edge.off}`);
+			continue;
+		}
+		for (const text of [notice ?? "", writerNotice ?? ""]) for (const model of edge.off) assert.ok(text.includes(userWords(model)), `${edge.off}: the user's notice names ${model}: ${text}`);
+	}
 });
 
 test("status label: a spec writer off its primary is shown while spec is on", () => {

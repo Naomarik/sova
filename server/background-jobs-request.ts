@@ -13,7 +13,8 @@ import { envFileText } from "./project-services/drivers";
 
 /**
  * Asking Sova for a job (§app.background-jobs/request): the server-run `background_job` tool. The
- * command runs in a transient service of its own in `sova-jobs.slice`, out of the chat's process, under
+ * command runs in a transient service of its own in the agents' jobs leaf (`sova-agents-jobs.slice`), out of the chat's
+ * process, under
  * exactly the confinement the asking chat's own commands have: none for a chat whose sandbox is off, the
  * worker's own write-only policy for a write-only worktree worker. A fully sandboxed chat is refused (its
  * network runs through the chat and would stop with it). A small unconfined wrapper outside the

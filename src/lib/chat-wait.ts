@@ -7,6 +7,7 @@
 // ChatView keeps the state in a signal.
 
 import type { ComposerReason } from "../components/Composer";
+import { CHAT_SLOW_START_CLOSE_CODE } from "../../shared/protocol";
 import type { SocketStatus } from "./socket";
 
 /** `ready`: this connection's chat said its hello. `lost`: the connection ended (or its chat didn't
@@ -35,6 +36,19 @@ export const FILE_READ_WAIT_MS = 1_500;
 /** The chat connecting or starting, and the connection retrying: said by the note over the
     transcript's end, so the composer's reason is for assistive technology only (`quiet`). */
 export const CONNECTING: ComposerReason = { icon: "clock", text: "Connecting to chat…", soft: true, quiet: true };
+/** A start the server says is slow because a merge queue step holds the agents' CPU (§chat.transcript/instant-open):
+    the note over the transcript's end takes this place of Connecting, and says why. */
+export const STARTING_SLOW: ComposerReason = { icon: "clock", text: "Starting is slower than usual: the merge queue is checking a branch and its checks go first.", quiet: true };
+
+/**
+ * The composer's waiting reason and the note over the transcript's end (§chat.transcript/instant-open): a start the
+ * server calls slow (`start_slow`) says why, in place of Connecting, while its hello is still to come. A reason that is
+ * spoken rather than quiet is never covered, and a hello ends the slow start. Both surfaces read this one swap: the note
+ * draws it, the composer's quiet reason is what assistive technology hears.
+ */
+export function slowStartReason(reason: ComposerReason | null, o: { slow: boolean; ready: boolean }): ComposerReason | null {
+  return o.slow && !o.ready && reason?.quiet ? STARTING_SLOW : reason;
+}
 export const RECONNECTING: ComposerReason = { icon: "clock", text: "Reconnecting. Your draft is kept.", quiet: true };
 export const NOT_CONNECTED: ComposerReason = { icon: "clock", text: "Not connected." };
 
@@ -76,6 +90,13 @@ export const waitOnHello = (wait: ChatWait): ChatWait => ({ ready: true, lost: f
 /** The chat closed for being quiet (§app.chat-processes/idle-stop): asleep, its socket closed by the
     view, nothing to hand back (each send it took was acknowledged or refused before it closed). */
 export const waitOnSleep = (wait: ChatWait): ChatWait => ({ ready: false, lost: false, conn: wait.conn, open: false, asleep: true });
+
+/**
+ * What a close does to the wait (§chat.transcript/instant-open): a start that failed only for being slow (the server's
+ * 4423) reads asleep, so no socket is held and Send is the retry that wakes it; every other close leaves the wait to
+ * the socket's own retries (null). Pure, so the page's one rule for q4 is tested without a view.
+ */
+export const waitOnClose = (wait: ChatWait, code: number): ChatWait | null => (code === CHAT_SLOW_START_CLOSE_CODE ? waitOnSleep(wait) : null);
 
 /** The wait a chat view opens in: an archived chat's is asleep from the start, so it holds no socket
     and shows only its file's rows (§chat.transcript/instant-open, "An archived chat"). Any other's

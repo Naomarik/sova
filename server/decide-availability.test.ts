@@ -115,3 +115,42 @@ test("through the real watch: renaming secrets/ away and replacing it re-arms th
     stop();
   }
 });
+
+test("through the real watch: a state folder missing at the start, or a watch lost, is watched again by itself", async () => {
+  const { failFolderWatchesForTest, setFolderRearmForTest } = await import("./folder-follow");
+  const dir = mkdtempSync(join(root, "rearm-"));
+  const aDir = join(dir, "agent");
+  const sRoot = join(dir, "state");
+  mkdirSync(aDir, { recursive: true });
+  let told = 0;
+  setFolderRearmForTest(50);
+  const stop = watchDecisionProviders({ agentDir: aDir, stateRoot: sRoot }, () => told++, { settleMs: SETTLE });
+  try {
+    mkdirSync(sRoot, { recursive: true });
+    await sleep(100); // its watch tried again meanwhile
+    writeFileSync(join(sRoot, "decisions.json"), JSON.stringify({ fallback: "m-1" }));
+    await heard();
+    assert.equal(told, 1, "a provider setting written into the folder that came later is told");
+    failFolderWatchesForTest(sRoot);
+    writeFileSync(join(sRoot, "decisions.json"), JSON.stringify({ fallback: "m-2" }));
+    await heard();
+    assert.equal(told, 2, "a change made while the watch was lost is told once it stands again");
+    writeFileSync(join(sRoot, "decisions.json"), JSON.stringify({ fallback: "m-3" }));
+    await heard();
+    assert.equal(told, 3, "and every change after it");
+    // secrets/ too: its watch lost while it stands, a key replaced by hand meanwhile and afterwards.
+    const secrets = join(sRoot, "secrets");
+    mkdirSync(secrets);
+    await heard();
+    failFolderWatchesForTest(secrets);
+    writeFileSync(join(secrets, "jev-key"), "k-1");
+    await heard();
+    assert.equal(told, 4, "a key written while secrets/' watch was lost is told once it stands again");
+    writeFileSync(join(secrets, "jev-key"), "k-2");
+    await heard();
+    assert.equal(told, 5, "and every change after it");
+  } finally {
+    stop();
+    setFolderRearmForTest(null);
+  }
+});

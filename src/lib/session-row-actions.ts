@@ -13,8 +13,9 @@ export interface SessionRowActions {
   onOpenAgents(path: string): void;
   /** The menu's Open Subagents: opens the chat, then its pane on the Agents tab. */
   onOpenSubagents(path: string): void;
-  /** The session list's refetch, after a rename, a new title or a group move. */
-  onRefresh(): void;
+  /** The session list's refetch, after a rename, a new title or a group move of the session at `path` (another
+      host's: that host's list is read again too). */
+  onRefresh(path?: string): void;
   /** An Archive or Unarchive landed. */
   onArchiveChanged(path: string, archived: boolean): void;
 }

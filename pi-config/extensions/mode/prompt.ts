@@ -3,7 +3,7 @@ import { DELEGATE_PROFILE_INFO, DELEGATE_PROFILES, delegateDefaults, type Delega
 import { alignFileSchema } from "./align.ts";
 import { ALIGN_EAGERNESS_LABELS, ALIGN_STYLE_LABELS, type AlignEagerness, type AlignStyle } from "./align-settings.ts";
 import { ALIGN_STYLE_PARAGRAPHS, ALIGN_TRIGGER_LEAD, ALIGN_TRIGGER_PARAGRAPHS, ALIGN_TRIGGER_SHARED, buildMinorPrompt, MINOR_MODES, promptedMinorModes, VIS_GUIDE_DIR, workerMinorModes, type AlignPromptOptions, type MinorMode } from "./minor.ts";
-import { routeAll, usable, type ProfileRoute, type SlotRoute } from "./routing.ts";
+import { agentSlotReason, routeAll, TURNED_OFF, usable, type ProfileRoute, type SlotRoute } from "./routing.ts";
 import { CREATE_INSTRUCTIONS } from "./create/guide.ts";
 import { orchestrates, type Mode, type ModeState } from "./state.ts";
 import { WORKER_MODES_CAP, type ProjectModeRef, type ProjectModeSnapshot } from "./project-format.ts";
@@ -20,12 +20,15 @@ const NO_FALLBACK = "; no fallback — if it fails, ask the user";
 /**
  * What follows "→" for one routed slot: the exact worker to spawn and its retry, the disclosed
  * fallback, or that there is none. `work` names what waits on asking ("delegating this kind of work").
+ * A slot the model settings refuse is never named: a turned-off fallback reads as no fallback, a turned-off primary
+ * as "the primary is turned off in the user's model settings".
  */
 function routeTarget(route: SlotRoute, work: string): string {
+	const fallbackOff = route.fallback?.availability === "denied";
 	if (route.via === "primary") {
 		// Only a fallback that can run is offered for the retry; one that can't is named with its
 		// reason, so a failed primary leads to asking, never to a retry that is known to fail.
-		const fallback = !route.fallback
+		const fallback = !route.fallback || fallbackOff
 			? NO_FALLBACK
 			: usable(route.fallback)
 				? `; fallback ${spawnArgs(route.fallback.choice)}`
@@ -33,10 +36,10 @@ function routeTarget(route: SlotRoute, work: string): string {
 		return `${spawnArgs(route.use!)}${fallback}.`;
 	}
 	if (route.via === "fallback") {
-		return `${spawnArgs(route.use!)}. This is the configured FALLBACK: the primary (${spawnArgs(route.primary.choice)}) is unavailable — ${route.primary.reason}. Tell the user the first time you use it; do not retry the primary unless asked.`;
+		const primary = route.primary.availability === "denied" ? `the primary is ${TURNED_OFF}` : `the primary (${spawnArgs(route.primary.choice)}) is unavailable — ${route.primary.reason}`;
+		return `${spawnArgs(route.use!)}. This is the configured FALLBACK: ${primary}. Tell the user the first time you use it; do not retry the primary unless asked.`;
 	}
-	const reasons = [route.primary.reason, route.fallback?.reason].filter(Boolean).join("; ");
-	return `NO AVAILABLE WORKER (${reasons}${route.fallback ? "" : "; no fallback is set"}). Before ${work}, tell the user and ask which model to use; do not choose one yourself.`;
+	return `NO AVAILABLE WORKER (${agentSlotReason(route)}). Before ${work}, tell the user and ask which model to use; do not choose one yourself.`;
 }
 
 /** One bullet per profile: what it covers, and the exact worker to spawn — or that there is none. A profile with no
@@ -62,7 +65,7 @@ Profiles — pass the backend, model and effort exactly as written:
 {PROFILES}
 
 Pick by the work, not the cost: investigation that feeds a design or plan is Planning & specs, not Investigation; unsure between Routine and Complex, choose Complex. Planning & specs and Investigation workers must not edit files: say so in their prompt. Workers keep their usual permissions, so that rule is prompt-level — check the worktree is unchanged after them.
-If a spawn fails because its model is unavailable, retry once with that profile's fallback only if one is listed above as its fallback, and say so; otherwise, or if the fallback fails too, ask the user which model to use, with the reason — never substitute one of your own. When the user names a backend, model or effort for a task, that choice wins over the profile; the user's model settings still apply at spawn, and a spawn they refuse is reported to the user, not rerouted.
+If a spawn fails because its model is unavailable, retry once with that profile's fallback only if one is listed above as its fallback, and say so; otherwise, or if the fallback fails too, ask the user which model to use, with the reason — never substitute one of your own. When the user names a backend, model or effort for a task, that choice wins over the profile; the user's model settings still apply at spawn: when they refuse a model the user named, search agent_models again with the user's own words (it lists only allowed models): exactly one allowed match, start on it and tell the user which copy you used; several or none, ask the user, listing only allowed models.
 
 Split first: break builds and multi-part investigations or test runs into parts and start everything that can run now. Landing order, plan steps and separate alignments don't set build order. Hold a part back, with no team for it, only if it needs another part's finished output; stacking on code or an interface still being written isn't that. Asked for a team, always use team_create. ${TEAM_KINDS}Unasked, start a team when parts change the same files or interfaces, stack on each other, feed each other findings, or have a checker sending findings straight to builders. A build of related parts gets that checker from the start. Never fence shared files with don't-touch lists or owned paths: teammates coordinate by message. Otherwise, focused jobs where a wrong guess about overlap costs little are separate workers in one batch; anything else, or any doubt, is a team, and an unrelated concern with parts of its own gets its own team. One focused job, such as a single fix or question, is one worker.
 

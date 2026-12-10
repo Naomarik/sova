@@ -172,8 +172,10 @@ const MAX_TIMER_MS = 2 ** 31 - 1;
 const JOB_FILE_RE = /^(j\d+)\.json$/;
 const EXIT_FILE_RE = /^j\d+\.exit$/;
 const recordBytes = (j: JobRecord) => JSON.stringify(j).length + 1;
+/** How often a running job no event follows is checked, by default. */
+const TICK_MS = 5_000;
 
-/** What the keeper did, counted (the idle read-out; tests). */
+/** What the keeper did, counted (tests). */
 export interface JobKeeperStats {
   /** Passes over the whole store: one at start (more only where it can't be watched). */
   storePasses: number;
@@ -234,7 +236,7 @@ export class JobKeeper {
     this.stats.watchFailures++;
     if (this.warned) return;
     this.warned = true;
-    this.d.log(`${what} can't be watched: polling it every ${(this.d.tickMs ?? 5_000) / 1000} s until a watch can be set (logged once)`);
+    this.d.log(`${what} can't be watched: polling it every ${(this.d.tickMs ?? TICK_MS) / 1000} s until a watch can be set (logged once)`);
   }
   private report(err: unknown): void {
     this.d.log(`check failed: ${err instanceof Error ? err.message : String(err)}`);
@@ -541,7 +543,7 @@ export class JobKeeper {
       clearInterval(this.safety.timer);
       this.safety = null;
     }
-    const ms = this.topPolled || this.polledFolders.size > 0 || this.unfollowed().size > 0 ? this.d.tickMs ?? 5_000 : 0;
+    const ms = this.topPolled || this.polledFolders.size > 0 || this.unfollowed().size > 0 ? this.d.tickMs ?? TICK_MS : 0;
     if ((this.poll?.ms ?? 0) === ms) return;
     if (this.poll) clearInterval(this.poll.timer);
     this.poll = null;
@@ -663,7 +665,7 @@ export function startJobKeeper(env: NodeJS.ProcessEnv = process.env, over: Parti
     log: (line) => console.log(`[background-jobs] ${line}`),
     watch: realWatch,
     changed: (path) => sessionRowChanged(canonicalPath(path)),
-    tickMs: n > 0 ? n : idlePeriod(5_000),
+    tickMs: n > 0 ? n : idlePeriod(TICK_MS),
     ...over,
   });
   void keeper.start().catch((err) => console.log(`[background-jobs] start failed: ${err instanceof Error ? err.message : String(err)}`));
@@ -675,9 +677,6 @@ export function stopJobKeeper(): void {
   keeper?.stop();
   keeper = null;
 }
-
-/** The keeper's counts (the idle read-out). */
-export const jobKeeperStats = (): JobKeeperStats | null => (keeper ? { ...keeper.stats } : null);
 
 /** Sweep now (after a stop, so its end shows at once). */
 export const sweepJobs = () => keeper?.tick() ?? Promise.resolve();

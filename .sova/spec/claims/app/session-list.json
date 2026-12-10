@@ -17,8 +17,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-09T18:31Z",
-      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#c701fc55"
+      "at": "2026-12-09T19:31Z",
+      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#675dba38"
     }
   },
   "§app.session-list/anatomy": {
@@ -42,8 +42,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-09T18:31Z",
-      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#c701fc55"
+      "at": "2026-12-09T22:26Z",
+      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#c7258f36"
     }
   },
   "§app.session-list/archive-by-date": {
@@ -137,8 +137,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-09T14:40Z",
-      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#1d4351f5"
+      "at": "2026-12-09T19:37Z",
+      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#675dba38"
     },
     "code": [
       "server/archive-compress/tar.ts",
@@ -227,6 +227,27 @@
       "source": "pi-session:2336cfe9-1781-4aaf-9e21-56d6c36df1d5#40f01816"
     }
   },
+  "§app.session-list/chip": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "unreviewed",
+    "requires": [
+      "§app.settings-dialog/themes"
+    ],
+    "code": [
+      "src/design/base.css",
+      "src/design/tokens.css",
+      "src/app.css",
+      "src/components/pipeline/pipeline.css",
+      "src/monitor.css",
+      "src/share/thread.css"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-09T23:07Z",
+      "source": "pi-session:7206bb23-860f-4c0b-bef2-3e2e6e4ec149#27089c56"
+    }
+  },
   "§app.session-list/cleanup-org-guard": {
     "kind": "behavior",
     "requires": [
@@ -239,6 +260,42 @@
       "server/sessions-index.ts",
       "server/cleanup-org-guard.test.ts"
     ]
+  },
+  "§app.session-list/click-room": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "src/lib/request-gate.ts",
+      "src/lib/request-gate.test.ts",
+      "src/lib/api.ts",
+      "src/lib/poll.ts",
+      "src/lib/poll-gate.browser.test.ts",
+      "src/lib/pane-insight.ts",
+      "src/components/ContextTab.tsx",
+      "src/components/SessionDetails.tsx",
+      "src/lib/git-summary.ts",
+      "src/App.tsx",
+      "src/components/AgentsView.tsx",
+      "src/components/ChatView.tsx",
+      "src/lib/card-controls.ts",
+      "src/lib/pane-shares.ts",
+      "src/lib/api-signal.test.ts",
+      "src/lib/list-reads.ts",
+      "src/lib/list-reads.test.ts",
+      "src/components/OverseerSettings.tsx",
+      "src/components/ProjectSessionsTab.tsx",
+      "src/components/OutreachSettings.tsx",
+      "src/components/MeshHostMenu.tsx"
+    ],
+    "requires": [
+      "§app.session-list/list-reads"
+    ],
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-12-09T21:30Z",
+      "source": "pi-session:01a25bff-ba49-73ab-9f11-56bd1e2fbb17#527e7463"
+    }
   },
   "§app.session-list/content-rules": {
     "kind": "behavior",
@@ -301,12 +358,14 @@
       "src/lib/row-profile.ts",
       "src/lib/row-profile.test.ts",
       "src/lib/profiles.ts",
-      "src/lib/row-card-scope.ts"
+      "src/lib/row-card-scope.ts",
+      "public/icons/check-double.svg",
+      "src/components/ui.tsx"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-09T18:31Z",
-      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#c701fc55"
+      "at": "2026-12-09T22:27Z",
+      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#c7258f36"
     }
   },
   "§app.session-list/drop-overlay": {
@@ -515,12 +574,13 @@
       "src/components/RowPlace.tsx",
       "src/components/WaitingGlyph.tsx",
       "src/lib/session-row.test.ts",
-      "src/lib/branch-status.test.ts"
+      "src/lib/branch-status.test.ts",
+      "src/lib/branch-status.ts"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-09T18:31Z",
-      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#c701fc55"
+      "at": "2026-12-09T19:31Z",
+      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#675dba38"
     }
   },
   "§app.session-list/list-builds": {
@@ -528,7 +588,11 @@
     "authority": "accepted",
     "code": [
       "server/sessions-index.ts",
-      "server/session-summaries-saved.test.ts"
+      "server/session-summaries-saved.test.ts",
+      "server/app.ts",
+      "server/session-feed.ts",
+      "server/session-feed.test.ts",
+      "server/sessions-list-route.test.ts"
     ],
     "requires": [
       "§app.session-list/listing-reuse"
@@ -654,8 +718,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-08T02:45Z",
-      "source": "pi-session:2336cfe9-1781-4aaf-9e21-56d6c36df1d5#40f01816"
+      "at": "2026-12-09T22:25Z",
+      "source": "pi-session:2336cfe9-1781-4aaf-9e21-56d6c36df1d5#eb93178e"
     },
     "code": [
       "server/session-feed-watch.ts",
@@ -711,8 +775,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-09T14:39Z",
-      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#1d4351f5"
+      "at": "2026-12-09T19:37Z",
+      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#675dba38"
     }
   },
   "§app.session-list/needs-you-dismiss": {
@@ -815,8 +879,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-09T17:20Z",
-      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#e051157f"
+      "at": "2026-12-09T19:37Z",
+      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#675dba38"
     }
   },
   "§app.session-list/recent": {
@@ -834,8 +898,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-09T14:39Z",
-      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#1d4351f5"
+      "at": "2026-12-09T19:37Z",
+      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#675dba38"
     }
   },
   "§app.session-list/regions-top-and-archive": {
@@ -1034,7 +1098,12 @@
       "src/components/row-hover-card.css",
       "src/components/WaitingGlyph.tsx",
       "src/lib/waiting.ts",
-      "src/lib/branch-status.test.ts"
+      "src/lib/branch-status.test.ts",
+      "public/icons/check-double.svg",
+      "src/lib/session-row.test.ts"
+    ],
+    "requires": [
+      "§app.session-list/chip"
     ]
   },
   "§app.session-list/working-now": {

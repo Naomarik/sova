@@ -121,6 +121,9 @@ export async function stopEndedPreviewTunnels(now = Date.now()): Promise<number[
   return ended;
 }
 
+/** Whether a preview tunnel runs (in memory, no read). */
+export const previewTunnelsRunning = (): boolean => runningTunnels().some((s) => s.key.kind === "preview" && s.state !== "stopped");
+
 /** The on-demand check of every preview tunnel (the Previews card opened): at most once a minute each, loopback only. */
 export async function checkPreviewTunnels(): Promise<void> {
   const keys = runningTunnels().flatMap((s) => (s.key.kind === "preview" && s.state !== "stopped" ? [s.key] : []));

@@ -739,9 +739,14 @@ apply the same rule, as the Overseer's flag does (§app.overseer/identity-and-cl
   answer reaches the row as soon as it comes, so the merged mark follows a merge at the next listing
   instead of within 30 s, and a session whose branch and target stand still starts no Git. Refs that
   can't be checked that way (a reftable, an unreadable `.git`) are read at most every 30 s, as
-  before. Until git has answered once it says what the coding session's statechart recorded, and a
+  before, and so is a read git failed on, even while the refs stand still, so a passing Git error
+  never holds an old mark. Until git has answered once it says what the coding session's statechart recorded, and a
   Merge Branch updates it at once. Where an adopted session's worktree is, Sova remembers on this
-  host once it has found it (`<state root>/build-worktrees.json`), across restarts too, and never
+  host once it has found it (`<state root>/build-worktrees.json`), across restarts too; at a server
+  start it forgets those of sessions no project or organization holds any more (their project
+  gone), unless the projects list or the organization index has read damaged since that start (an
+  index entry it can't read included), or a project or organization didn't open or reports a
+  problem: then it forgets nothing until a later start finds none of these. It never
   reads that conversation again to find it, unless the folder is gone and the session wasn't
   removed; a session still waiting to adopt has its conversation read again only once its file
   changed.

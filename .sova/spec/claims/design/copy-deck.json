@@ -82,7 +82,8 @@
     "code": [
       "src/components/ConnectionBanner.tsx",
       "src/components/ChatView.tsx",
-      "src/lib/chat-wait.ts"
+      "src/lib/chat-wait.ts",
+      "src/lib/chat-wait.test.ts"
     ]
   },
   "§design.copy-deck/context-tab": {
@@ -198,7 +199,9 @@
       "shared/wake.ts",
       "src/lib/wake-card.test.ts",
       "src/components/SessionSetup.tsx",
-      "src/lib/session-setup.ts"
+      "src/lib/session-setup.ts",
+      "src/components/AlignDocCard.tsx",
+      "src/lib/align-picks.ts"
     ]
   },
   "§design.copy-deck/markdown-and-code": {
@@ -737,7 +740,8 @@
       "src/lib/row-card.ts",
       "src/components/SettingsDialog.tsx",
       "src/design/base.css",
-      "src/lib/branch-status.test.ts"
+      "src/lib/branch-status.test.ts",
+      "src/lib/row-place.ts"
     ]
   },
   "§design.copy-deck/slash-commands": {

@@ -8,7 +8,7 @@ import { conformer } from "./conform";
 import { SelectedDriver } from "./adapters";
 import { attentionChanged } from "../attention-memo";
 import { Deployer } from "./deploy";
-import { SLICE } from "./drivers";
+import { sliceTree } from "../agent-slices";
 import { ProjectEngine } from "./engine";
 import { sessionsChanged } from "../list-generation";
 import { READ_ONLY_VERBS } from "../read-only-requests";
@@ -27,7 +27,7 @@ let deployer: Deployer | null = null;
 export function projectEngine(): ProjectEngine {
   if (!engine) {
     // The restart-limit watch looks at each service unit's start and end, told by its slice's cgroup folder (Linux).
-    engine = new ProjectEngine({ driver: new SelectedDriver(), unitWatch: (h) => sliceUnitWatch({ slice: SLICE, prefix: () => engine!.unitPrefix(), minSystemd: RESTART_PRUNES_SYSTEMD }, h) });
+    engine = new ProjectEngine({ driver: new SelectedDriver(), unitWatch: (h) => sliceUnitWatch({ slice: sliceTree().services, prefix: () => engine!.unitPrefix(), minSystemd: RESTART_PRUNES_SYSTEMD }, h) });
     engine.conformer = conformer(engine);
     const d = (deployer = new Deployer(engine));
     // A deploy that ended may be the digest's to list (§app.project-services/deploy-status).

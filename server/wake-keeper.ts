@@ -4,7 +4,7 @@ import { dropWakeRecords, readWakeRecords, WAKE_DIR_NAME, type WakeRecord } from
 import { agentRoot, stateRoot } from "./state-root";
 import { noteRead, noteTimerWork } from "./idle-readout";
 import { homeDirOf } from "./chat-homes/records";
-import { chatHome, listHomeIds } from "./chat-homes/root";
+import { SettledReads } from "./stamp-memo";
 
 /**
  * The wake keeper (§chat/wake-nudges): brings a shut-down chat back when something in the wake store
@@ -33,45 +33,36 @@ export const TRY_GAPS_MS = [60_000, 5 * 60_000];
 
 export const wakeDir = () => join(stateRoot(), WAKE_DIR_NAME);
 
-/** How young a folder's stamp is when it is not kept: a second write in the same clock tick could leave it as it is. */
-const WAKE_SETTLE_MS = 50;
-/** Each folder's records as last read, by the folder's stamp. */
-const wakeMemo = new Map<string, { stamp: string; records: WakeRecord[] }>();
+/** Each folder's records as last read, by the folder's stamp (server/stamp-memo.ts). */
+const wakeMemo = new SettledReads<WakeRecord[]>();
 
 /**
  * A wakes folder's records, read again only when the folder changed: a writer replaces a record by renaming a temp
  * file over it and removes one outright (wake-store.ts publishWakes), and each moves the folder's stamp. A missing
- * folder costs one stat. A folder changed within WAKE_SETTLE_MS is read and not kept.
+ * folder costs one stat. A folder changed within SETTLE_MS is read and not kept.
  */
 export function wakeRecordsOf(dir: string): WakeRecord[] {
-  let stamp: string;
-  let changedMs: number;
+  let st;
   noteRead("wake folders checked", 0); // one stat per followed folder per tick: bounded by the folders that hold wakes
   try {
-    const st = statSync(dir, { bigint: true });
-    stamp = `${st.ino}:${st.size}:${st.mtimeNs}:${st.ctimeNs}`;
-    changedMs = Number((st.mtimeNs > st.ctimeNs ? st.mtimeNs : st.ctimeNs) / 1_000_000n);
+    st = statSync(dir, { bigint: true });
   } catch {
-    wakeMemo.delete(dir);
+    wakeMemo.forget(dir);
     return [];
   }
-  const hit = wakeMemo.get(dir);
-  if (hit?.stamp === stamp) return hit.records;
-  const records = readWakeRecords(dir);
-  noteRead("wake records", records.reduce((n, r) => n + JSON.stringify(r).length, 0));
-  if (Date.now() - changedMs >= WAKE_SETTLE_MS) wakeMemo.set(dir, { stamp, records });
-  else wakeMemo.delete(dir);
-  return records;
+  return wakeMemo.read(dir, st, () => {
+    const records = readWakeRecords(dir);
+    noteRead("wake records", records.reduce((n, r) => n + JSON.stringify(r).length, 0));
+    return records;
+  });
 }
-/** Where one chat's wake records go: `<home>/wakes/` for a chat with a home (and each worker under it), else wakeDir(). */
 /** A home's wakes folder name (the state root's is WAKE_DIR_NAME). */
 const HOME_WAKES = "wakes";
+/** Where one chat's wake records go: `<home>/wakes/` for a chat with a home (and each worker under it), else wakeDir(). */
 export const wakeDirFor = (sessionId: string): string => {
   const home = homeDirOf(sessionId);
   return home ? join(home, HOME_WAKES) : wakeDir();
 };
-/** Every folder the keeper sweeps: the state root's and each home's. */
-export const wakeDirs = (): string[] => [wakeDir(), ...listHomeIds().map((id) => join(chatHome(id), HOME_WAKES))];
 /** Told when this process wrote wake records into a folder (background jobs' end cards for a chat that may be
     closed): the keeper follows that folder at once, as it does a home whose chat told of it. */
 const writtenHooks = new Set<(dir: string) => void>();
@@ -103,13 +94,22 @@ export const WAKE_HOMES_PASS_MS = 60 * 60_000;
  * once it is known to hold one. A home becomes known by a full pass (at the start, then every WAKE_HOMES_PASS_MS, counted
  * as "wake keeper sweep") or when its chat says something happened (it started, a run settled, it closed, its process
  * died: `note`); a followed
- * folder found gone is dropped at the next full pass. So an idle tick stats only the folders that hold wakes.
+ * folder found gone is dropped at the next full pass, and one found empty while no process of its home runs is skipped
+ * (`swept`) until it is told of again or a process of its home runs. So an idle tick stats only the folders that hold
+ * wakes, and those of homes whose chats run.
  */
 export class WakeHomes {
   private readonly followed = new Set<string>();
+  /** Followed folders a sweep found empty while no process of their home ran: skipped until something tells of them,
+      a process of their home runs, or the next full pass. */
+  private readonly skipped = new Set<string>();
+  /** The `busy` folders, asked at most once a tick and only when a folder is skipped or found empty. */
+  private busyNow: ReadonlySet<string> | undefined;
+  private busy(): ReadonlySet<string> | null {
+    if (!this.o.busy) return null;
+    return (this.busyNow ??= this.o.busy());
+  }
   private passedAt = -Infinity;
-  /** Folders stat'ed by full passes (tests and measurement). */
-  passStats = 0;
   constructor(
     private readonly o: {
       stateDir: () => string;
@@ -117,6 +117,9 @@ export class WakeHomes {
       homeOf: (sessionPath: string) => string | null;
       now?: () => number;
       exists?: (dir: string) => boolean;
+      /** The wakes folders of the homes with a chat or worker process now, any of which may write there without telling
+          (a chat on older code sends no wakes event): never skipped while so. Absent: no folder is ever skipped. */
+      busy?: () => ReadonlySet<string>;
     },
   ) {}
   private exists(dir: string): boolean {
@@ -131,9 +134,9 @@ export class WakeHomes {
   pass(): void {
     this.passedAt = (this.o.now ?? Date.now)();
     this.followed.clear(); // a folder gone since the last pass is dropped
+    this.skipped.clear();
     for (const home of this.o.homes()) {
       const dir = join(home, HOME_WAKES);
-      this.passStats++;
       if (this.exists(dir)) this.followed.add(dir);
     }
     noteTimerWork("wake keeper sweep");
@@ -144,15 +147,37 @@ export class WakeHomes {
     const home = this.o.homeOf(sessionPath);
     if (!home) return;
     const dir = join(home, HOME_WAKES);
-    if (!this.followed.has(dir) && this.exists(dir)) this.followed.add(dir);
+    if (!this.followed.has(dir) && this.exists(dir)) {
+      this.followed.add(dir);
+      this.skipped.delete(dir);
+    }
   }
   /** This process wrote records into `dir` (a home's wakes folder): followed from now on. */
   follow(dir: string): void {
-    if (dir !== this.o.stateDir()) this.followed.add(dir);
+    if (dir === this.o.stateDir()) return;
+    this.followed.add(dir);
+    this.skipped.delete(dir);
+  }
+  /** The keeper read `records` records in `dir` this tick: a home's folder found empty while no process of its home
+      runs is skipped from the next tick on. Nothing can write there unheard: a process that starts makes it followed
+      again (dirs), Sova's own writes follow it (follow), and every chat's start, settle, close, death and wake write
+      tells of its home (note). */
+  swept(dir: string, records: number): void {
+    if (records > 0 || dir === this.o.stateDir() || !this.followed.has(dir)) return;
+    const busy = this.busy();
+    if (!busy || busy.has(dir)) return;
+    this.followed.delete(dir);
+    this.skipped.add(dir);
   }
   /** The folders to sweep now; a full pass first when one is due. */
   dirs(): string[] {
     if ((this.o.now ?? Date.now)() - this.passedAt >= WAKE_HOMES_PASS_MS) this.pass();
+    this.busyNow = undefined;
+    // A skipped folder whose home has a process again is followed again: that process may be on older code.
+    if (this.skipped.size) {
+      const busy = this.busy();
+      if (busy) for (const dir of this.skipped) if (busy.has(dir)) (this.skipped.delete(dir), this.followed.add(dir));
+    }
     return [this.o.stateDir(), ...this.followed];
   }
 }
@@ -173,6 +198,8 @@ export interface WakeKeeperDeps {
   dir: string;
   /** Every folder to sweep (default: `dir` alone); a record is dropped from the folder it was read in. */
   dirs?: () => string[];
+  /** Told, each tick, how many records each swept folder held (WakeHomes.swept). */
+  swept?: (dir: string, records: number) => void;
   triesFile: string;
   now(): number;
   /** The chat's standing; null when its file is gone. */
@@ -264,13 +291,16 @@ export class WakeKeeper {
   private async sweep(): Promise<void> {
     const chats = new Map<string, WakeRecord[]>();
     this.dirOf.clear();
-    for (const dir of this.d.dirs?.() ?? [this.d.dir])
-      for (const r of wakeRecordsOf(dir)) {
+    for (const dir of this.d.dirs?.() ?? [this.d.dir]) {
+      const records = wakeRecordsOf(dir);
+      this.d.swept?.(dir, records.length);
+      for (const r of records) {
         this.dirOf.set(r.sessionId, dir);
         const list = chats.get(r.sessionId);
         if (list) list.push(r);
         else chats.set(r.sessionId, [r]);
       }
+    }
     for (const id of Object.keys(this.tries)) if (!chats.has(id)) this.forget(id);
     const lead = this.d.leadMs ?? LEAD_MS;
     const earliest = (rs: WakeRecord[]) => Math.min(...rs.flatMap((r) => r.items.map((i) => i.at)));

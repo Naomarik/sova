@@ -22,8 +22,9 @@
       "§app.chat-processes/wire"
     ],
     "agreed": {
-      "by": "omar (al_1 go-ahead)",
-      "at": "2026-10-17T14:16Z"
+      "by": "user",
+      "at": "2026-12-10T01:36Z",
+      "source": "pi-session:4ac4c523-747b-4d0f-9354-1ce67745ceea#82a06783"
     },
     "evidence": "verified"
   },
@@ -117,9 +118,9 @@
     ],
     "evidence": "verified",
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-11-07T12:38Z",
-      "source": "pi-session:01a1b2ec-ac6a-73d4-9fe9-b83cb85cdc7f#008f8e00"
+      "by": "user",
+      "at": "2026-12-10T01:36Z",
+      "source": "pi-session:4ac4c523-747b-4d0f-9354-1ce67745ceea#82a06783"
     }
   },
   "§app.chat-processes/crash": {
@@ -214,9 +215,9 @@
     ],
     "evidence": "verified",
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-11-07T12:38Z",
-      "source": "pi-session:01a1b2ec-ac6a-73d4-9fe9-b83cb85cdc7f#008f8e00"
+      "by": "user",
+      "at": "2026-12-10T01:36Z",
+      "source": "pi-session:4ac4c523-747b-4d0f-9354-1ce67745ceea#82a06783"
     }
   },
   "§app.chat-processes/no-terminal-drawing": {
@@ -383,7 +384,15 @@
       "server/chat-server-url.integration.test.ts",
       "server/chat-host-caller-key.test.ts",
       "server/background-jobs-capture.ts",
-      "scripts/test-env.mjs"
+      "scripts/test-env.mjs",
+      "server/chat-runtime/start-budget.ts",
+      "server/chat-runtime/start-budget.test.ts",
+      "server/chat-host.test.ts",
+      "server/chat-runtime/link.ts",
+      "server/chat-runtime/start-real.integration.test.ts",
+      "server/chat-runtime/worker-feed.test.ts",
+      "server/agent-cpu.ts",
+      "server/agent-cpu-start-boost.test.ts"
     ],
     "requires": [
       "§app/chat-processes",
@@ -392,8 +401,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-11-28T11:10Z",
-      "source": "pi-session:01a221a6-c28c-709c-a46f-bd8ca5b3a098#6cc6fbe4"
+      "at": "2026-12-10T01:36Z",
+      "source": "pi-session:4ac4c523-747b-4d0f-9354-1ce67745ceea#82a06783"
     },
     "evidence": "verified"
   },
@@ -593,7 +602,10 @@
       "server/background-jobs.ts",
       "server/chat-runtime/trial-jobs-tj3.integration.test.ts",
       "server/harness/pi/worker-tools.test.ts",
-      "pi-config/extensions/subagents/worker-load.ts"
+      "pi-config/extensions/subagents/worker-load.ts",
+      "server/chat-host.test.ts",
+      "server/start-notes.ts",
+      "server/start-notes.test.ts"
     ],
     "requires": [
       "§app/chat-processes",
@@ -605,11 +617,11 @@
       "§app.chat-processes/worker-reports"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-11-10T11:42Z",
-      "source": "pi-session:0e2ea24a-22d2-4ec7-a1df-46bf85135214#c54c09bf"
+      "by": "user",
+      "at": "2026-12-10T01:36Z",
+      "source": "pi-session:4ac4c523-747b-4d0f-9354-1ce67745ceea#82a06783"
     },
-    "evidence": "reviewed"
+    "evidence": "verified"
   },
   "§app/chat-processes": {
     "kind": "surface",
@@ -625,11 +637,16 @@
       "server/chat-runtime/trial-crash-idle.integration.test.ts",
       "server/chat-runtime/trial-hosting.integration.test.ts",
       "server/chat-runtime/trial-restart-more.integration.test.ts",
-      "server/chat-runtime/trial-restart.integration.test.ts"
+      "server/chat-runtime/trial-restart.integration.test.ts",
+      "server/chat-runtime/start-budget.ts",
+      "server/start-notes.ts",
+      "server/ws.ts",
+      "server/ws-open-retry.test.ts"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-10-13T12:56Z"
+      "by": "user",
+      "at": "2026-12-10T01:36Z",
+      "source": "pi-session:4ac4c523-747b-4d0f-9354-1ce67745ceea#82a06783"
     },
     "evidence": "verified",
     "notOwned": [

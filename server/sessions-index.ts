@@ -495,14 +495,14 @@ async function listHomeSessionFiles(files: string[]): Promise<void> {
   files.push(...(await homeSessionFiles()));
 }
 
-/** Told at each full build's walk (server start, a page connecting, the 5-minute sweep): a reader of the homes that
-    re-checks them then (homes that arrived from outside). Each must be quick and never throw. */
 /** The rows each listing built again (new or changed), as it handed them out (server/session-events.ts). */
 let rowsBuiltSink: ((rows: readonly SessionSummary[]) => void) | null = null;
 export function onRowsBuilt(fn: ((rows: readonly SessionSummary[]) => void) | null): void {
   rowsBuiltSink = fn;
 }
 
+/** Told at each full build's walk (server start, a page connecting, the 5-minute sweep): a reader of the homes that
+    re-checks them then (homes that arrived from outside). Each must be quick and never throw. */
 const fullBuildListeners = new Set<() => void>();
 export function onFullListBuild(fn: () => void): () => void {
   fullBuildListeners.add(fn);

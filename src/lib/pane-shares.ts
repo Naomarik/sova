@@ -3,6 +3,7 @@ import type { SessionShare } from "../../shared/session-share";
 import type { SessionSummary } from "../../shared/protocol";
 import { hostOf } from "./mesh";
 import { listSessionShares, ShareApiError, shareLive, viewingNow } from "./session-shares";
+import { pollReads } from "./request-gate";
 
 /** A live share's presence is read again this often while the page is visible. */
 export const SHARING_REFRESH_MS = 5_000;
@@ -42,6 +43,8 @@ export function paneShares(
 ) {
   const [shares, setShares] = createSignal<SessionShare[] | null>(null);
   const [error, setError] = createSignal<string | null>(null);
+  /** The 5 s refresh: a background read, one waiting at most. A change or the sheet uses `reload` directly. */
+  const poll = pollReads();
   let run = 0;
   const reload = async () => {
     const s = summary();
@@ -69,10 +72,12 @@ export function paneShares(
     }),
   );
   const tick = setInterval(() => {
-    if (document.visibilityState === "visible" && (shares() ?? []).some(shareLive)) void reload();
+    // A background refresh: it waits for one of the page's four background slots (lib/request-gate).
+    if (document.visibilityState === "visible" && (shares() ?? []).some(shareLive)) void poll.run(reload);
   }, SHARING_REFRESH_MS);
   onCleanup(() => {
     run++;
+    poll.stop();
     clearInterval(tick);
   });
   return { shares, error, reload: () => void reload(), viewing: () => viewingNow(shares() ?? []) };

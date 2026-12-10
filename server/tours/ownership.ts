@@ -2,7 +2,7 @@ import { constants, existsSync, lstatSync, readdirSync, renameSync, rmSync } fro
 import { randomUUID } from "node:crypto";
 import { closeSync, fstatSync, openSync, readSync } from "node:fs";
 import { lstat, open, readdir } from "node:fs/promises";
-import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, sep } from "node:path";
 import type { HHeader } from "../../shared/harness";
 import { lineHeader } from "../harness/pi/reader";
 import { indexedSessionPaths, idOf } from "../sessions-index";
@@ -11,7 +11,7 @@ import { hasHome, homeSessionsDir, homesRoot, listHomeIds } from "../chat-homes/
 import { stateRoot } from "../state-root";
 import { isTourSession } from "./store";
 import { isTourSessionDeleted } from "./deleted";
-import { containedPath, digest, readBounded, writePrivate } from "./assets";
+import { containedFolder, containedPath, digest, readBounded, writePrivate } from "./assets";
 import { noteRead } from "../idle-readout";
 import { StampMemo } from "./stamp-memo";
 
@@ -71,22 +71,12 @@ export async function rememberTourOwner(id: string, file: string, options: { roo
   } catch { return false; }
   finally { if (temporary) try { containedPath(root, temporary, true); rmSync(temporary, { force: true }); } catch { /* A failed private write must never expose its path. */ } }
 }
-/** containedPath's walk (no link at any step, never outside `root`) that also says the last step is a folder:
-    one lstat per step. */
-function plainFolderWithin(root: string, dir: string): boolean {
-  const base = resolve(root), target = resolve(dir), rel = relative(base, target);
-  if (rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)) return false;
-  const pieces = rel ? rel.split(sep) : [];
-  let last: ReturnType<typeof lstatSync> | undefined;
-  for (const part of [base, ...pieces.map((_, i) => resolve(base, ...pieces.slice(0, i + 1)))]) { last = lstatSync(part); if (last.isSymbolicLink()) throw new Error("Tour symlinks are not readable."); }
-  return !!last?.isDirectory();
-}
 /** Stats the recorded file and reads its one header; the parent folder is listed only to prove an absence. */
 export async function knownTourOwnerState(owner: KnownTourOwner, roots: readonly TourOwnerRoot[] | TourOwnerRootLookup): Promise<"present" | "missing" | "unknown"> {
   const visible = typeof roots === "function" ? roots(owner.scopeRoot.path) : roots.find(root => root.path === owner.scopeRoot.path && containsOwner(root, owner.file));
   if (!visible || !containsOwner(visible, owner.file)) return "unknown";
   try {
-    if (!plainFolderWithin(owner.scopeRoot.path, owner.parentRoot)) return "unknown";
+    if (!containedFolder(owner.scopeRoot.path, owner.parentRoot)) return "unknown";
     let stat: Awaited<ReturnType<typeof lstat>>;
     try { stat = await lstat(owner.file); if (!stat.isFile()) return "unknown"; }
     catch (error) {

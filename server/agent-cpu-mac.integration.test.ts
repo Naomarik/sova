@@ -121,11 +121,12 @@ describe("the throttler on real processes", { skip: !ready && "macOS on Bun only
     }
   });
 
-  test("landing first: at 2 cores, busy agents keep their quarter (0.5) and a landing gets the rest", async () => {
+  test("landing first: at 2 cores a step gets what it uses, the agents at most three quarters and a quarter while it is held back", async () => {
     const r = reader!;
-    // [the landing's busy processes, what it should get]: asking for 1 core it gets it whole; asking for 2, the 1.5
-    // the agents' quarter leaves.
-    for (const [n, want] of [[1, 1], [2, 1.5]] as const) {
+    // [the landing's busy processes, what it should get, what the agents should get]: a one-core step fits in what the
+    // limit leaves and the agents keep the rest (1); a two-core one wants more than the three quarters it is left, is
+    // held back, and the agents keep their quarter (0.5). Checks first, as Linux's weights make them.
+    for (const [n, want, wantA] of [[1, 1, 1], [2, 1.5, 0.5]] as const) {
       const m = new MacCpu({ store: fileStore(() => join(root, `paused-4-${n}.json`)) });
       const agents = start(["sh", "-c", "yes >/dev/null & yes >/dev/null & yes >/dev/null & yes >/dev/null & wait"]);
       const landing = start(["sh", "-c", `${"yes >/dev/null & ".repeat(n)}wait`]);
@@ -144,8 +145,8 @@ describe("the throttler on real processes", { skip: !ready && "macOS on Bun only
         const usedL = (cpu(r, l) - l0) / (ms * 1e6);
         const usedA = (cpu(r, a) - a0) / (ms * 1e6);
         assert.ok(Math.abs(usedL - want) <= 0.2, `${n}: the landing used ${usedL.toFixed(2)} cores`);
-        assert.ok(usedA > 0.3 && usedA < 0.75, `${n}: the agents used ${usedA.toFixed(2)} cores`);
-        if (n === 1) assert.ok(!m.throttler()!.snapshot().paused.some((p) => l.includes(p)));
+        assert.ok(Math.abs(usedA - wantA) <= 0.2, `${n}: the agents used ${usedA.toFixed(2)} cores, not ${wantA}`);
+        if (n === 1) assert.ok(!m.throttler()!.snapshot().paused.some((p) => l.includes(p)), "a step within the limit's three quarters is never paused");
       } finally {
         m.set(null);
         killAll();

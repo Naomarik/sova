@@ -28,7 +28,8 @@ import { onProcessEnded } from "./worktree-retire-gate";
 import { reconcileProjectServices } from "./project-services/routes";
 import { checkQueueViews, mergeQueues, startMergeQueue, stopMergeQueue } from "./merge-queue/wire";
 import { startProjectOverseerLoop } from "./project-overseer";
-import { attachedWorkspaces, openAttachedOrgs } from "./orgs";
+import { attachedWorkspaces, openAttachedOrgs, orgIndexReadsWhole, readIndex } from "./orgs";
+import { readRegistry, registryReadsWhole } from "./projects/registry";
 import { finishImports, rollForwardCopies } from "./project-import";
 import { closeAllOrgHosts, onOrgChange } from "./org-engine";
 import { flushWorkspaces } from "./workspace-commits";
@@ -70,7 +71,8 @@ import { startTrustedListeners, stopTrustedListeners } from "./networks/listener
 import { startLinkReach, stopLinkReach } from "./link-reach/carry";
 import { setTailscaleAsk } from "./networks/probe";
 import { detachChatHost, startChatHost, stopWorkersOf, wakeOwnerOf, workerChatsOf } from "./chat-host";
-import { agentCpu, CHECKS_SLICE } from "./agent-cpu";
+import { sliceTree } from "./agent-slices";
+import { agentCpu } from "./agent-cpu";
 import { macCpu } from "./agent-cpu-mac";
 import { expectChatRouter } from "./chat-handle";
 import { meshApi, meshProposalJoinFrames, startMesh, stopMesh } from "./mesh";
@@ -205,6 +207,13 @@ rollForwardCopies();
 await openAttachedOrgs();
 await openRegisteredProjects();
 await finishImports();
+// Remembered worktrees of builds whose project is gone are forgotten (build-loadout.ts), once every engine is open.
+// Housekeeping: a failure is logged and the server starts.
+try {
+  (await import("./build-loadout")).pruneBuildWorktrees([...readIndex().orgs.map((o) => o.id), ...readRegistry().map((e) => e.id)], orgIndexReadsWhole() && registryReadsWhole());
+} catch (err) {
+  console.warn(`[build] remembered worktrees not pruned: ${err instanceof Error ? err.message : String(err)}`);
+}
 // Every project's repository on git's scheduled maintenance, since nothing Sova starts runs git's
 // background cleanup any longer: now, every 6 hours, and on each add.
 startGitMaintenance(() => listProjects().map((p) => p.root));
@@ -327,8 +336,9 @@ startWakeKeeper();
 startJobKeeper();
 noteStallHead(SERVER_HEAD);
 stallGauge("chat processes", () => chatHandles().length);
-// The merge queue's checks run in sova-checks.slice only while the agents' CPU limit is on and can apply here: only
-// then does the monitor measure that slice (its "Merge queue checks" group). Off asks nothing (Linux only).
+// The merge queue's checks run in the agents' tree's checks slice (`sova-checks.slice`) only while the agents' CPU
+// limit is on and can apply here: only then does the monitor measure that slice (its "Merge queue checks" group). Off
+// asks nothing (Linux only).
 let checksApply: boolean | null = null;
 const checksSlice = (): string | null => {
   // The setting as this server knows it (no file read per tick).
@@ -337,11 +347,13 @@ const checksSlice = (): string | null => {
     checksApply = false;
     void agentCpu().obstacle().then((why) => void (checksApply = !why), () => {});
   }
-  return checksApply ? CHECKS_SLICE : null;
+  return checksApply ? sliceTree().checks : null;
 };
 // Samples CPU and memory in the background from startup, open modal or not (§app.resource-monitor/sampling-and-history).
 startResourceMonitor({
   checksSlice,
+  // The one fact the screens' standing line shows: the agents' CPU hold while a merge queue step runs.
+  hold: () => agentCpu().holdFact(),
   logDir: join(stateRoot(), "monitor"),
   held: () => chatHandles().map((c) => ({ path: c.path, sessionId: c.mirror.sessionId, cwd: c.mirror.cwd })),
   titleOf: cachedTitleOf,

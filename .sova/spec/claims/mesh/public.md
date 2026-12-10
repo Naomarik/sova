@@ -321,7 +321,11 @@ Reviewed expiring standalone tour links use kind `t`. A routed host includes `t`
   Otherwise (no answer, a refusal, a collision, the link revoked or left out before the send, the
   route changed) the link is still returned, with the `unconfirmed`, `unreachable` or
   `not-accepted` warning, and the outbox keeps sending. A routed host also asks its gateway's hello
-  and info every 60 seconds, so its state doesn't go stale between pushes.
+  and info every 60 seconds, so its state doesn't go stale between pushes. A host that isn't routed
+  asks nothing and reads nothing for this on a clock, its `public-links.json` included; once a route
+  through a gateway among its peers is set (by Settings, by hand or by another program) the
+  60-second asks start at once, and they stop when the route is cleared or the gateway leaves its
+  peers.
 
 ## §mesh.public/ingress — A routed host admits only its gateway
 
@@ -330,8 +334,9 @@ Reviewed expiring standalone tour links use kind `t`. A routed host includes `t`
   (4802 by default). It serves exactly the share listener's paths and sockets, with the same strict edge
   (§app.baton/share-listener), never the gateway's forward-only shapes (§mesh.public/share-protocol), and retries every 15 seconds when it can't bind.
   A route set or cleared in `public-links.json` by hand, or by another program, takes effect about
-  100 ms after the write; a write of Sova's own that keeps the route changes nothing. Not routed,
-  the host reads nothing for the ingress on a clock.
+  100 ms after the write (should Sova lose its watch on the file, it watches it again within 30 s
+  and applies a change made meanwhile then); a write of Sova's own that keeps the route changes
+  nothing. Not routed, the host reads nothing for the ingress on a clock.
 - Every request and upgrade must come from the via gateway: its StableID by Tailscale `whois`, and
   in address-identity mode (§mesh.peers/address-identity) also one of its pinned addresses. Anyone
   else gets 403 with the refused marker. A missing, ambiguous or non-matching identity fails
@@ -877,7 +882,11 @@ would have expired, and answers them 410 too.
   `X-Content-Type-Options: nosniff`, `Cache-Control: no-cache` (a 404 `no-store`), no `Server`
   header, and never an `x-sova-*` header. A 404 is plain text, "Not Found", naming no path.
 - **While it is active, and only then.** Turn Off closes its listener at once; an expired one's
-  closes within a minute. At startup Sova binds each active folder preview again on its recorded
+  closes within a minute. Sova sweeps for expired previews each minute only while there is
+  something to sweep (an active preview, a preview's folder serve or a preview tunnel); with none it
+  reads nothing for them on a clock, and the sweep starts again once Sova writes or reads its
+  previews and finds an active one (a mint, a list). A preview added to `preview-links.json` by
+  hand isn't swept until Sova next reads that file. At startup Sova binds each active folder preview again on its recorded
   port; when that port is taken it serves nothing there and logs it (never the link). The preview
   proxy dials a folder preview's port (a person's sibling of it too, §app.outreach/links) only while
   Sova itself serves that folder on it, so another

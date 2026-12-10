@@ -17,7 +17,10 @@ process.env.PI_CODING_AGENT_DIR = agentDir;
 mkdirSync(join(agentDir, "sessions"), { recursive: true });
 after(() => {});
 
-const { RemoteChatHandle, UNREACHABLE } = await import("./chat-handle-remote");
+const { RemoteChatHandle, UNREACHABLE, relinkWait, OWED_SENDS_MAX } = await import("./chat-handle-remote");
+const { MAYBE_SENT_TEXT, UNREACHED_TEXT } = await import("../shared/chat-runtime");
+const { getDraft } = await import("./drafts");
+const { idOf } = await import("./sessions-index");
 const { registerSpecialHost, serveTools } = await import("./chat-handle");
 const { BATON } = await import("./harness/state-kinds");
 
@@ -27,6 +30,8 @@ class FakeLink {
   isOpen = true;
   compatible = true;
   peerProto = 2;
+  /** The pid the chat's hello said (Link.peerPid): the same process unless a test says otherwise. */
+  peerPid: number | null = 1;
   private handlers = new Map<string, ((f: unknown) => void)[]>();
   private end!: (e: LinkEnd) => void;
   readonly closed: Promise<LinkEnd> = new Promise((r) => (this.end = r));
@@ -85,6 +90,197 @@ function handle(o: { special?: ChatRuntimeMirror["special"]; path?: string } = {
   const h = new RemoteChatHandle(path, path, { unit: "u", pid: 1 }, link as never, mirror({ special: o.special ?? null }), 7);
   return { h, link, path };
 }
+
+// ---- a pane's sends across a dropped link (§chat.transcript/instant-open) -------------------------------------
+
+type Heard = Record<string, unknown>;
+/** A pane attached to `h`: what it hears, and its client id on `link`. */
+function paneOn(h: InstanceType<typeof RemoteChatHandle>, link: FakeLink) {
+  const heard: Heard[] = [];
+  const client = { send: (m: unknown) => void heard.push(m as Heard) } as never;
+  h.attach(client);
+  const id = link.sent.filter((f): f is FrameOf<"client.attach"> => f.t === "client.attach").at(-1)!.clientId;
+  return { client, heard, id };
+}
+/** The pane frames written on `link`, by the send's own client id. */
+const written = (link: FakeLink) => link.sent.flatMap((f) => (f.t === "client.msg" ? [String((f.msg as { clientId?: unknown }).clientId)] : []));
+/** The chat answers a send on `link` as ChatSession.ackSend does. */
+const chatAcks = (link: FakeLink, paneId: string, sendId: string) =>
+  link.deliver({ t: "client.send", clientId: paneId, json: JSON.stringify({ type: "send_ack", clientId: sendId, queued: false }) });
+/** What the pane heard about send `id`: an acknowledgement or a refusal naming it. */
+const outcomes = (heard: Heard[], id: string) => heard.filter((m) => (m.type === "send_ack" || m.type === "error" || m.type === "shell_refused") && m.clientId === id);
+
+test("a pane's send across a dropped link gets exactly one outcome, at each point of its life × each way the drop ends", async () => {
+  const was = relinkWait.ms;
+  relinkWait.ms = 40;
+  try {
+    for (const point of ["unwritten", "written", "acked"] as const) {
+      for (const end of ["relink", "no relink in time", "handle ends", "process replaced", "another pid, no mirror"] as const) {
+        const label = `${point} × ${end}`;
+        const { h, link } = handle();
+        const pane = paneOn(h, link);
+        if (point === "unwritten") link.drop();
+        h.clientMessage(pane.client, { type: "prompt", text: "hello", clientId: "s1" });
+        if (point === "acked") chatAcks(link, pane.id, "s1");
+        if (point !== "unwritten") link.drop();
+        await tick();
+        const next = new FakeLink();
+        if (end === "relink") {
+          h.repoint(next as never);
+          // The chat answers what it is offered again (a send it took already is only acknowledged again).
+          for (const id of written(next)) chatAcks(next, pane.id, id);
+        } else if (end === "no relink in time") await tick(relinkWait.ms * 4);
+        else if (end === "handle ends") h.endPanes("gone");
+        else if (end === "process replaced") h.repoint(next as never, { unit: "u-r1", pid: 2 }, mirror());
+        else {
+          // A relink whose chat says another pid in its hello: a process with no record of what the old one took.
+          next.peerPid = 2;
+          h.repoint(next as never);
+        }
+        const got = outcomes(pane.heard, "s1");
+        assert.equal(got.length, 1, `${label}: one outcome, got ${JSON.stringify(got)}`);
+        const offeredAgain = end === "relink" && point !== "acked";
+        assert.deepEqual(written(next), offeredAgain ? ["s1"] : [], `${label}: the chat is offered it again only when it never answered it`);
+        const want = point === "acked" || end === "relink" ? "send_ack" : point === "written" ? "maybe sent" : "refused";
+        const one = got[0]!;
+        const kind = one.type === "send_ack" ? "send_ack" : one.maybeSent === true && one.message === MAYBE_SENT_TEXT ? "maybe sent" : one.code === "refused" && one.maybeSent === undefined && one.message === UNREACHED_TEXT ? "refused" : JSON.stringify(one);
+        assert.equal(kind, want, label);
+      }
+    }
+  } finally {
+    relinkWait.ms = was;
+  }
+});
+
+test("after a relink the sends go again in the order sent, those sent while it was down after the rest, and before anything sent later", async () => {
+  const { h, link } = handle();
+  const pane = paneOn(h, link);
+  for (const id of ["a", "b", "c"]) h.clientMessage(pane.client, { type: id === "b" ? "steer" : "prompt", text: id, clientId: id });
+  chatAcks(link, pane.id, "c");
+  link.drop();
+  await tick();
+  h.clientMessage(pane.client, { type: "prompt", text: "d", clientId: "d" });
+  const next = new FakeLink();
+  h.repoint(next as never);
+  h.clientMessage(pane.client, { type: "prompt", text: "e", clientId: "e" });
+  assert.deepEqual(written(next), ["a", "b", "d", "e"]);
+  const attachAt = next.sent.findIndex((f) => f.t === "client.attach");
+  const firstSend = next.sent.findIndex((f) => f.t === "client.msg");
+  assert.ok(attachAt >= 0 && attachAt < firstSend, "the pane attaches anew first, so the chat's hello comes before its answers");
+  // A refusal naming one answers it too, and the chat's goodbye answers the rest: none goes again after the next drop.
+  next.deliver({ t: "client.send", clientId: pane.id, json: JSON.stringify({ type: "error", code: "refused", message: "no", clientId: "a" }) });
+  next.deliver({ t: "client.send", clientId: pane.id, json: JSON.stringify({ type: "error", code: "reloaded", message: "This chat is closed; reconnect" }) });
+  next.drop();
+  await tick();
+  const third = new FakeLink();
+  h.repoint(third as never);
+  assert.deepEqual(written(third), []);
+});
+
+test("a Stop while the link is down: what that pane sent comes back now, once, and nothing goes again after the relink", async () => {
+  const { h, link } = handle();
+  const pane = paneOn(h, link);
+  const other = paneOn(h, link);
+  h.clientMessage(pane.client, { type: "prompt", text: "written", clientId: "w1" });
+  h.clientMessage(other.client, { type: "prompt", text: "another tab's", clientId: "o1" });
+  link.drop();
+  await tick();
+  h.clientMessage(pane.client, { type: "steer", text: "while down", clientId: "d1" });
+  h.clientMessage(pane.client, { type: "abort" });
+  assert.deepEqual(outcomes(pane.heard, "w1").map((m) => m.message), [MAYBE_SENT_TEXT]);
+  assert.deepEqual(outcomes(pane.heard, "d1").map((m) => m.message), [UNREACHED_TEXT]);
+  const next = new FakeLink();
+  h.repoint(next as never);
+  assert.deepEqual(written(next), ["o1"], "only another pane's send goes again");
+  assert.equal(outcomes(pane.heard, "w1").length + outcomes(pane.heard, "d1").length, 2, "each once");
+});
+
+test("a Stop while the link is down doesn't overtake a message still waiting on its folder's check: that one comes back too", async () => {
+  const link = new FakeLink();
+  const path = sessionFile();
+  let release!: () => void;
+  const gate = new Promise<void>((go) => (release = go));
+  let checked = false;
+  const h = new RemoteChatHandle(path, path, { unit: "u", pid: 1 }, link as never, mirror(), 7, {
+    needsBeforeMessage: () => !checked,
+    beforeMessage: async () => {
+      await gate;
+      checked = true;
+    },
+  });
+  const pane = paneOn(h, link);
+  link.drop();
+  await tick();
+  h.clientMessage(pane.client, { type: "prompt", text: "gated", clientId: "g1" });
+  h.clientMessage(pane.client, { type: "abort" });
+  release();
+  await until(() => outcomes(pane.heard, "g1").length > 0, "the gated message's hand-back");
+  assert.deepEqual(outcomes(pane.heard, "g1").map((m) => m.message), [UNREACHED_TEXT]);
+  const next = new FakeLink();
+  h.repoint(next as never);
+  assert.deepEqual(written(next), [], "nothing it stopped goes after the relink");
+});
+
+test("past the cap of kept sends the oldest comes back to its pane once, by how far it got; nothing is let go in silence", async () => {
+  for (const down of [false, true]) {
+    const label = down ? "sent while the link is down" : "written";
+    const { h, link } = handle();
+    const pane = paneOn(h, link);
+    if (down) link.drop();
+    await tick();
+    const ids = Array.from({ length: OWED_SENDS_MAX + 2 }, (_, i) => `x${i}`);
+    for (const id of ids) h.clientMessage(pane.client, { type: "prompt", text: id, clientId: id });
+    for (const id of ids) {
+      const got = outcomes(pane.heard, id);
+      const evicted = id === "x0" || id === "x1";
+      assert.equal(got.length, evicted ? 1 : 0, `${label}: ${id}`);
+      if (evicted) assert.equal(got[0]!.message, down ? UNREACHED_TEXT : MAYBE_SENT_TEXT, `${label}: ${id}'s words`);
+    }
+    // The rest stay kept: after a relink they go again (link down) or wait for the chat's answer (link up).
+    if (down) {
+      const next = new FakeLink();
+      h.repoint(next as never);
+      assert.deepEqual(written(next), ids.slice(2), `${label}: the kept ones go once the link is back`);
+    } else {
+      link.drop();
+      await tick();
+      const next = new FakeLink();
+      h.repoint(next as never);
+      assert.deepEqual(written(next), ids.slice(2), `${label}: the kept ones go again after a drop, the evicted ones never`);
+    }
+  }
+});
+
+test("a command from shell mode is never written again: one written before the drop isn't, one sent while it is down goes back to its box", async () => {
+  const { h, link } = handle();
+  const pane = paneOn(h, link);
+  h.clientMessage(pane.client, { type: "shell", clientId: "sh1", command: "ls" } as never);
+  link.drop();
+  await tick();
+  h.clientMessage(pane.client, { type: "shell", clientId: "sh2", command: "pwd" } as never);
+  assert.equal(outcomes(pane.heard, "sh2")[0]?.type, "shell_refused");
+  const next = new FakeLink();
+  h.repoint(next as never);
+  assert.equal(next.sent.filter((f) => f.t === "client.msg").length, 0);
+  assert.equal(outcomes(pane.heard, "sh1").length, 0, "the written one's answer is the chat's own (its run, or the hello's)");
+});
+
+test("a pane that leaves while the link is down: what the chat never answered becomes the chat's saved draft; with the link up it stays the chat's", async () => {
+  const { h, link, path } = handle();
+  const pane = paneOn(h, link);
+  h.clientMessage(pane.client, { type: "prompt", text: "keep me", clientId: "k1" });
+  h.clientMessage(pane.client, { type: "prompt", text: "", clientId: "card1", confirm: "card-7" } as never);
+  link.drop();
+  await tick();
+  h.detach(pane.client);
+  assert.equal(getDraft(idOf(path))?.text, "keep me", "a card's click never becomes a draft");
+
+  const up = handle();
+  const other = paneOn(up.h, up.link);
+  up.h.clientMessage(other.client, { type: "prompt", text: "the chat has me", clientId: "k2" });
+  up.h.detach(other.client);
+  assert.equal(getDraft(idOf(up.path)), null);
+});
 
 test("a command made while the link is down waits for the relink, then goes", async () => {
   const { h, link } = handle();

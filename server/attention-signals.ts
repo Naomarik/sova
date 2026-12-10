@@ -11,6 +11,7 @@ import { pruneTurnOutcomes, recordTurnOutcome } from "./turn-outcomes";
 import { joinedText, readTailBranch as readTail } from "./harness/pi/reader";
 import { withUsageContext } from "../pi-config/extensions/llm-inflight/attribution.ts";
 import { idlePeriod, noteTimerWork } from "./idle-readout";
+import { type OneShot, PassScheduler } from "./pass-scheduler";
 
 /**
  * Attention signals (Settings → Decisions → "needs you" marks): every FINISHED turn of a main
@@ -405,7 +406,7 @@ export interface SignalsDeps {
   /** Delay between agent_settled and the read (the reply's line is flushed by then). */
   settleDelayMs?: number;
   /** A one-shot timer (tests drive it); returns its cancel. Default: setTimeout, never keeping the process up. */
-  timer?: (fn: () => void, ms: number) => () => void;
+  timer?: OneShot;
 }
 
 interface Attempt {
@@ -429,26 +430,18 @@ export class AttentionSignals {
   private wholeDue = false;
   /** The next pass looks at the teams again (the live records moved, or the quietest one came due). */
   private stallsDue = false;
-  /** Something came while a pass ran: another follows it. */
-  private again = false;
   /** The last whole-list pass's budget left sessions it didn't get to. */
   private leftover = false;
-  private passTimer: (() => void) | null = null;
-  /** The pass a timer started last (idle). */
-  private running: Promise<void> = Promise.resolve();
-  /** One timer per session file waiting to retry a failed decision. */
-  private readonly retryTimers = new Map<string, { at: number; t: () => void }>();
   /** The moment the quietest team not yet stalled would be, and its timer. */
   private stallTimer: { at: number; t: () => void } | null = null;
-  constructor(private readonly d: SignalsDeps) {}
-
-  private now = () => (this.d.now ?? Date.now)();
-  private later = (fn: () => void, ms: number): (() => void) => {
-    if (this.d.timer) return this.d.timer(fn, ms);
-    const t = setTimeout(fn, ms);
-    t.unref?.();
-    return () => clearTimeout(t);
-  };
+  private readonly now: () => number;
+  /** The pass timer (something came while a pass ran: another follows it) and one timer per session file waiting to
+      retry a failed decision. */
+  private readonly p: PassScheduler;
+  constructor(private readonly d: SignalsDeps) {
+    this.now = () => (d.now ?? Date.now)();
+    this.p = new PassScheduler({ on: () => this.started, busy: () => this.ticking, pass: () => this.pass(), log: "[signals]", now: this.now, timer: d.timer });
+  }
   private file = () => this.d.file ?? signalsFile();
 
   /** Starts listening: one whole-list pass soon, then a pass only when something tells of a change. */
@@ -462,15 +455,12 @@ export class AttentionSignals {
 
   /** Settles once the pass a timer started last has ended (tests). */
   idle(): Promise<void> {
-    return this.running;
+    return this.p.running;
   }
 
   stop(): void {
     this.started = false;
-    this.passTimer?.();
-    this.passTimer = null;
-    for (const r of this.retryTimers.values()) r.t();
-    this.retryTimers.clear();
+    this.p.stop();
     this.stallTimer?.t();
     this.stallTimer = null;
   }
@@ -509,11 +499,7 @@ export class AttentionSignals {
   providersChanged(): void {
     if (!this.started) return;
     for (const [key, a] of this.attempts) if (!a.final) this.attempts.delete(key);
-    for (const [path, r] of this.retryTimers) {
-      r.t();
-      this.queued.add(path);
-    }
-    this.retryTimers.clear();
+    this.p.dropRetries((path) => this.queued.add(path));
     this.settingsChanged();
   }
 
@@ -526,30 +512,15 @@ export class AttentionSignals {
   }
 
   private schedule(ms: number): void {
-    if (!this.started) return;
-    if (this.ticking) {
-      this.again = true;
-      return;
-    }
-    if (this.passTimer) return;
-    this.passTimer = this.later(() => {
-      this.passTimer = null;
-      this.running = this.pass().catch((err) => console.warn("[signals]", err instanceof Error ? err.message : String(err)));
-    }, ms);
+    this.p.schedule(ms);
   }
 
   /** A session to look at again at `at` (a failed decision's retry). */
   private retryAt(path: string, at: number): void {
-    if (!this.started) return;
-    const cur = this.retryTimers.get(path);
-    if (cur && cur.at <= at) return;
-    cur?.t();
-    const t = this.later(() => {
-      this.retryTimers.delete(path);
+    this.p.retryAt(path, at, () => {
       this.queued.add(path);
       this.schedule(0);
-    }, Math.max(0, at - this.now()));
-    this.retryTimers.set(path, { at, t });
+    });
   }
 
   /** The teams looked at again at `at` (the quietest not yet stalled would be by then). */
@@ -557,7 +528,7 @@ export class AttentionSignals {
     if (!this.started || !Number.isFinite(at)) return;
     if (this.stallTimer && this.stallTimer.at <= at && this.stallTimer.at > this.now()) return;
     this.stallTimer?.t();
-    const t = this.later(() => {
+    const t = this.p.later(() => {
       this.stallTimer = null;
       this.stallsDue = true;
       this.schedule(0);
@@ -568,7 +539,7 @@ export class AttentionSignals {
   /** One pass over what came: the whole list when due, else the sessions named since the last pass. */
   private async pass(): Promise<void> {
     if (this.ticking) {
-      this.again = true;
+      this.p.again = true;
       return;
     }
     if (!this.d.settings().features.attention) {
@@ -599,10 +570,10 @@ export class AttentionSignals {
     // Scheduled once no pass runs: a budget that left work waits TICK_MS (the rate the ticker had), anything that came
     // meanwhile a moment.
     if (left) {
-      this.again = false;
+      this.p.again = false;
       this.schedule(TICK_MS);
-    } else if (this.again || this.wholeDue) {
-      this.again = false;
+    } else if (this.p.again || this.wholeDue) {
+      this.p.again = false;
       this.schedule(PASS_DELAY_MS);
     }
   }

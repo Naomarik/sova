@@ -1,7 +1,7 @@
 // Run: pnpm test -- src/lib/list-place-row.test.ts
 // The owner mark on a session row (§app.extensions/list-place): with no declaration, or a row the
 // declaration's key doesn't name, every row is exactly session-row.snapshot.json's; with one, the
-// owner's 2 letters stand first on the meta line, on this host's rows and a peer's alike, yours
+// owner's 2 letters stand first on the meta line (ahead of the time that leads its facts), on this host's rows and a peer's alike, yours
 // highlighted, as plain text that is no control. Drawn as src/lib/session-row.test.ts draws it.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -79,11 +79,14 @@ test("no declaration, or no owner label the declaration names: the row is exactl
 });
 
 test("the owner's 2 letters stand first on the meta line, yours highlighted, and the rest of the row is unchanged", () => {
-  // A row with its summary and nothing for line 3: the owner makes line 3, and nothing else on the row moves.
+  // A row with its summary: line 3 is there already (the time leads it), so the owner's mark goes first in it, ahead
+  // of the time, and nothing else on the row moves.
   const lees = drawRow(session({ outlineGist: "Fixing the CI build", outlineTopics: 3, labels: { "team-bar": { owner: "lee" } } }), declared);
   const mark = MARK("owner-mark", "lee", "Lee Varga", "LV", "Lee Varga's. ");
-  assert.ok(lees.includes(mark), lees);
-  assert.equal(lees.replace(`${mark}<p class="list-meta"></p></div>`, ""), SNAPSHOT["summary, nothing else"], "only the mark's line is added");
+  assert.ok(lees.includes(`${mark}<p class="list-meta"><span class="visually-hidden">, </span><span class="session-time">`), lees);
+  const markOnly = mark.slice('<div class="list-line list-meta-row">'.length);
+  assert.equal(lees.split(markOnly).length, 2, "the mark once");
+  assert.equal(lees.replace(markOnly, ""), SNAPSHOT["summary, nothing else"], "only the mark is added, inside the existing line");
   const mine = drawRow(session({ labels: { "team-bar": { owner: "kim" } } }), declared);
   assert.ok(mine.includes(MARK("owner-mark owner-mark-self", "kim", "Kim Ortega (you)", "KO", "Yours. ")), mine);
   // Never a control: the row is the link.

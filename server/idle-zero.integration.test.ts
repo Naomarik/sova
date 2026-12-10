@@ -17,6 +17,7 @@ import { appendFileSync, mkdirSync, readdirSync, readFileSync, realpathSync, wri
 import { basename, dirname, join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import { buildIdleFixture, type IdleFixture, startHeartbeats } from "../scripts/idle-fixture.mjs";
+import { countersMoved, scaledPeriod } from "./idle-readout";
 import type { IdleReadout } from "./idle-readout-view";
 import { type HermeticServer, startHermeticServer } from "./testing/hermetic-server";
 
@@ -36,10 +37,16 @@ interface Known {
     idle (a paused schedule's past fire taken for a due time) shows many times a window. */
 const SCHEDULE_TICK_MS = 1000;
 
-/** The standing server's environment: the chat driver it names (hermetic-server's default is detached) decides
-    whether the supervisor's poll is expected. */
-const STANDING_ENV: Record<string, string> = { SOVA_IDLE_TICK_SCALE: "0.03", SOVA_SCHEDULE_TICK_MS: String(SCHEDULE_TICK_MS), SOVA_IDLE_FS_SAMPLE: "1" };
-const chatsDetached = (STANDING_ENV.SOVA_CHAT_DRIVER ?? "detached") === "detached";
+/** The idle periods' scale (SOVA_IDLE_TICK_SCALE, server/idle-readout.ts idlePeriod). */
+const SCALE = 0.03;
+/** An idle period as the standing server scales it (idle-readout.ts scaledPeriod, what its idlePeriod returns). */
+const scaled = (ms: number) => scaledPeriod(ms, SCALE);
+
+/** The standing server's environment, every knob set here and only here: the scale, the schedules keeper's pace,
+    every file-system call's callers recorded, and the chat driver (hermetic-server's default too, named so the
+    allowlist's assumption is written down), which decides whether the supervisor's poll is expected. */
+const STANDING_ENV: Record<string, string> = { SOVA_IDLE_TICK_SCALE: String(SCALE), SOVA_SCHEDULE_TICK_MS: String(SCHEDULE_TICK_MS), SOVA_IDLE_FS_SAMPLE: "1", SOVA_CHAT_DRIVER: "detached" };
+const chatsDetached = STANDING_ENV.SOVA_CHAT_DRIVER === "detached";
 
 /** The Overseer's tick (server/overseer.ts TICK_MS, not scaled) and its kept stats of its own state. */
 const OVERSEER_TICK_MS = 20_000;
@@ -74,6 +81,10 @@ const KNOWN: Known[] = [
   // Kept, bounded (asserted below): the wake keeper's tick stats the state root's wakes folder and each home known to hold
   // wakes (server/wake-keeper.ts WakeHomes), here the fixture's job chats' end cards; no walk of every home.
   { match: /^(reads\.wake folders checked\.count|fs\.sampledCallers\.statSync server\/wake-keeper\.ts:\d+ < server\/wake-keeper\.ts:.*)$/, branch: "(kept: the wake keeper's check of the folders holding wakes)", why: "asserted below: at most one stat per such folder per tick" },
+  // Kept (a nudge nothing told of may fire up to an hour late): the wake keeper's full pass over every home, at its first
+  // tick and then once an hour (WAKE_PASS_MS, not scaled), finds a wakes folder nothing told of. No window sees one: the
+  // control test shows the first pass on this counter, and each window's end asserts the passes since the start.
+  { match: /^timers\.wake keeper sweep$/, branch: "(kept: the wake keeper's hourly full pass)", why: "asserted below: one at the start, then one an hour", unexercised: true },
   // Kept by design: a heartbeat's own record (live.ts: one open and read of it) and the folder's stat each reader takes,
   // from the feed watch's live check 200 ms after the event. Bounded by the heartbeat reads asserted below.
   { match: /^fs\.sampledCallers\.\S+ server\/live\.ts:\d+ < server\/live\.ts:\d+ < (server\/live\.ts|server\/session-feed-watch\.ts|server\/index\.ts):\d+/, branch: "(kept: each heartbeat's own record and the live folder's stat)", why: "bounded with the heartbeat reads asserted below" },
@@ -120,11 +131,11 @@ const KNOWN: Known[] = [
   // 15 s (sessions-index.ts monitorFixedOf -> orgOfSessionPath -> orgs.ts statSync).
   { match: MONITOR_FIXED_ORG_STATS, branch: "(kept: the Resource monitor's 15 s fixed-name check)", why: "asserted below: at most one org-index stat per 15 s (+1)" },
   // Kept, bounded (asserted below): registry push's 60 s refresher checks the public-links route setting
-  // (server/share/registry-push.ts REFRESH_MS -> gateway-client.ts -> public-links.ts).
-  { match: REGISTRY_REFRESH_READS, branch: "(kept: registry push's 60 s route check)", why: "asserted below: at most one public-links read per 60 s (+1)" },
+  // (server/share/registry-push.ts REFRESH_MS -> gateway-client.ts -> public-links.ts), only while routed: none here.
+  { match: REGISTRY_REFRESH_READS, branch: "(kept: registry push's 60 s route check, only while routed)", why: "asserted below: none with no client (not routed), at most one public-links read per 60 s (+1) with one" },
   // Kept, bounded (asserted below): static previews' 60 s sweep checks preview-links.json for expired/sibling links
-  // (server/project-previews.ts startStaticPreviews -> preview-links.ts).
-  { match: PREVIEW_SWEEP_STATS, branch: "(kept: static previews' 60 s expiry sweep)", why: "asserted below: at most one preview-links stat per 60 s (+1)" },
+  // (server/project-previews.ts startStaticPreviews -> preview-links.ts), only while there is something to sweep.
+  { match: PREVIEW_SWEEP_STATS, branch: "(kept: static previews' 60 s expiry sweep, only while a preview may end)", why: "asserted below: its first pass only with no client (no preview), at most one preview-links stat per 60 s (+1) with one" },
   // Kept, bounded (asserted below): the release stall watch checks for quiet open releases every 60 s
   // (server/project-services/release.ts startWatch -> checkQuiet -> roots).
   { match: RELEASE_STALL_DIRS, branch: "(kept: the release stall watch's 60 s folder check)", why: "asserted below: at most one readdir per 60 s (+1)" },
@@ -137,9 +148,6 @@ const KNOWN: Known[] = [
   // its store (schedules.ts readStore), reading and parsing it only when it changed.
   { match: /^timers\.schedules tick$/, branch: "(kept: a schedules tick, at a due time only)", why: "asserted below: at most one a window" },
   { match: SCHEDULE_STATS, branch: "(kept: a schedules tick checks its store's stat)", why: "asserted below: one stat per tick" },
-  // Kept, bounded: the outreach sender watch (outreach/core.ts, every 60 s, unscaled, even with no sender configured)
-  // reads its settings file to know which senders are in use. Asserted below: at most one read a minute (+1).
-  { match: /^(reads\.outreach settings\.|fs\.sampledCallers\.\S+ server\/outreach\/settings\.ts:\d+ < server\/outreach\/settings\.ts:\d+ < server\/outreach\/targets\.ts:\d+ < server\/outreach\/core\.ts:\d+$)/, branch: "(kept: the outreach sender watch reads its settings once a minute)", why: "asserted below: at most one read a minute, plus one" },
   // The tour sweep's owner roots (tours/ownership.ts → paths.ts extraSessionRoots → the org index's stat), sampled
   // with the chain cut before server/tours/: the tours' own only in a window where a tour sweep pass ran. Ahead of the
   // client-only entry below, which matches the org index's files too: listed after it, it never explained this chain.
@@ -173,30 +181,10 @@ const KNOWN: Known[] = [
   { match: /^spawns\.(total|byProgram\.|byCommand\.)/, branch: "(each spawns.byCaller entry above)", why: "totals of the callers" },
 ];
 
-const SCALE = 0.03;
-/** idlePeriod under SCALE (server/idle-readout.ts): never below 1 s nor above the period itself. */
-const scaled = (ms: number) => Math.max(Math.min(ms, 1000), Math.round(ms * SCALE));
 /** Each window outlasts the longest scaled idle period (5 minutes → 9 s) twice, and so every shorter one. */
 const WINDOW_MS = 20_000;
 const STRICT = process.env.SOVA_IDLE_STRICT === "1";
-/** The read-out samples one file-system call's callers in this many (read from it in the control test). */
-let SAMPLE_EVERY = 1;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
-function moved(a: unknown, b: unknown, prefix = "", out: Record<string, number> = {}): Record<string, number> {
-  const x = (a ?? {}) as Record<string, unknown>;
-  const y = (b ?? {}) as Record<string, unknown>;
-  for (const k of new Set([...Object.keys(x), ...Object.keys(y)])) {
-    if (!prefix && ["startedAt", "at", "cpuMicros"].includes(k)) continue;
-    if (k === "listeners") continue;
-    const key = prefix ? `${prefix}.${k}` : k;
-    if (typeof x[k] === "number" || typeof y[k] === "number") {
-      const d = ((y[k] as number) ?? 0) - ((x[k] as number) ?? 0);
-      if (d !== 0) out[key] = d;
-    } else if (y[k] && typeof y[k] === "object") moved(x[k], y[k], key, out);
-  }
-  return out;
-}
 
 /** Reaped children's processor time (cutime + cstime, in ticks) of a pid. */
 function childTicks(pid: number): number {
@@ -221,6 +209,12 @@ interface WindowResult {
   writers: number;
   cpuMs: number;
   cpuPct: number;
+  /** The read-out recorded one file-system call's callers in this many (fs.sampleEvery): a sampled count times it
+      estimates the calls. */
+  sampleEvery: number;
+  /** The wake keeper's full passes since the server started, and how long ago that was, at the window's end. */
+  wakePasses: number;
+  upMs: number;
 }
 
 async function window(): Promise<WindowResult> {
@@ -230,7 +224,8 @@ async function window(): Promise<WindowResult> {
   const r1 = await readout();
   const cpuMs = ((r1.cpuMicros.user - r0.cpuMicros.user) + (r1.cpuMicros.system - r0.cpuMicros.system)) / 1000;
   const cpuPct = (cpuMs / Math.max(1, r1.at - r0.at)) * 100;
-  return { counters: moved(r0, r1), childTicks: childTicks(server.pid) - c0, writers: liveWriters(), cpuMs, cpuPct };
+  assert.equal(r1.fs.sampleEvery, r0.fs.sampleEvery, "the read-out's sampling rate held through the window");
+  return { counters: countersMoved(r0, r1), childTicks: childTicks(server.pid) - c0, writers: liveWriters(), cpuMs, cpuPct, sampleEvery: r1.fs.sampleEvery, wakePasses: r1.timers["wake keeper sweep"] ?? 0, upMs: r1.at - r1.startedAt };
 }
 
 /** The name-free totals of a window: what the rule rests on. */
@@ -267,7 +262,6 @@ function unexplained(counters: Record<string, number>): string[] {
   return out;
 }
 
-/** One window's verdict: every moved key explained; children's time only where a child was counted. */
 /** How many live records the folder holds now: each one is rewritten every few seconds by its writer. */
 const liveWriters = (): number => {
   try {
@@ -281,6 +275,8 @@ const liveWriters = (): number => {
 const JOB_CHATS = 20;
 /** The wake keeper's tick (server/wake-keeper.ts TICK_MS, not scaled). */
 const WAKE_TICK_MS = 10_000;
+/** The wake keeper's full pass over every home (server/wake-keeper.ts WAKE_HOMES_PASS_MS, not scaled). */
+const WAKE_PASS_MS = 60 * 60_000;
 
 /** Heartbeating chats (startHeartbeats below) and their period. */
 const BEATING = 5;
@@ -292,39 +288,67 @@ const BEAT_MS = 3000;
 const CPU_PCT_LIMIT_NO_CLIENT = 20;
 const CPU_PCT_LIMIT_CLIENT = 35;
 
+/** Waits out what a new feed client sets off once, on its events: its first full list arrives; the feed watch's live
+    check runs once since it connected (the first after a window opens re-syncs the folders, session-feed-watch.ts);
+    and the joining work it starts (its list, the merge queue's view read with its git) ends: no child process and no
+    listing handed out for QUIET_MS. An idle client starts neither, so the quiet comes; a source that never quiets
+    fails here, with the counters that kept moving. */
+const QUIET_MS = 3000;
+async function settledClient(r0: IdleReadout, firstList: Promise<void>): Promise<void> {
+  const limit = Date.now() + 90_000;
+  const timeout = (what: string, last: IdleReadout) => assert.fail(`a new feed client's own work never ${what}: ${JSON.stringify(countersMoved(r0, last))}`);
+  await Promise.race([firstList, sleep(90_000).then(() => assert.fail("a new feed client never had its first full list"))]);
+  const checks = (r: IdleReadout) => r.timers["feed watch live check"] ?? 0;
+  let r = await readout();
+  for (; checks(r) <= checks(r0); r = await readout()) {
+    if (Date.now() > limit) timeout("ran a live check", r);
+    await sleep(200);
+  }
+  const busy = (r: IdleReadout) => `${r.spawns.total} ${r.list.listed}`;
+  for (let still = Date.now(), seen = busy(r); Date.now() - still < QUIET_MS; ) {
+    if (Date.now() > limit) timeout("quieted", r);
+    await sleep(250);
+    r = await readout();
+    if (busy(r) !== seen) (seen = busy(r)), (still = Date.now());
+  }
+}
+
+/** One window's verdict: every moved key explained; children's time only where a child was counted. */
 function judge(label: string, w: WindowResult, client: boolean): void {
   const t = totals(w.counters, w.childTicks);
+  const every = w.sampleEvery;
   // The kept heartbeat reads: the record written, read when the watch names it and once more after its settle window
   // (live.ts), never a listing per heartbeat. Every live record heartbeats (the fixture's terminal chats, and any real
   // chat the setup started, as pi's presence does every 3 s).
   const beats = 2 * Math.max(BEATING, w.writers ?? 0) * (Math.ceil(WINDOW_MS / BEAT_MS) + 1);
   assert.ok((w.counters["reads.live records.count"] ?? 0) <= beats, `at most two reads per heartbeat (${label}): ${w.counters["reads.live records.count"]} > ${beats}`);
   assert.ok((w.counters["list.liveListings"] ?? 0) <= Math.ceil(WINDOW_MS / 60_000), `the live folder listed at most once a minute (${label}): ${w.counters["list.liveListings"]}`);
-  const outreach = w.counters["reads.outreach settings.count"] ?? 0;
-  assert.ok(outreach <= Math.ceil(WINDOW_MS / 60_000) + 1, `the outreach settings read at most once a minute (${label}): ${outreach}`);
   assert.ok((w.counters["list.liveNameChecks"] ?? 0) <= beats, `at most two looks at the live folder's names per heartbeat (${label}): ${w.counters["list.liveNameChecks"]} > ${beats}`);
   assert.ok((w.counters["list.liveCatchUps"] ?? 0) <= beats, `at most two catch-up listings per heartbeat (${label}): ${w.counters["list.liveCatchUps"]} > ${beats}`);
   // The kept wake-keeper checks: one stat per followed folder (the homes holding wakes, here the job chats') and the
   // state root's, per tick; never a walk of every home.
   const checks = (JOB_CHATS + 1) * (Math.ceil(WINDOW_MS / WAKE_TICK_MS) + 1);
   assert.ok((w.counters["reads.wake folders checked.count"] ?? 0) <= checks, `the wake keeper checks only the folders holding wakes (${label}): ${w.counters["reads.wake folders checked.count"]} > ${checks}`);
+  // Its full pass over every home: one at its first tick, then one a period (a pass every 30 s would be 3 or more here).
+  const passesMost = Math.floor(w.upMs / WAKE_PASS_MS) + 1;
+  assert.ok(w.wakePasses <= passesMost, `the wake keeper's full pass at the start, then once an hour (${label}): ${w.wakePasses} in ${Math.round(w.upMs / 1000)} s, bound ${passesMost}`);
   const cpuLimit = client ? CPU_PCT_LIMIT_CLIENT : CPU_PCT_LIMIT_NO_CLIENT;
   console.log(`[idle-zero] ${label}: cpu ${w.cpuMs.toFixed(1)} ms (${w.cpuPct.toFixed(2)}% of a core, bound ${cpuLimit}%); totals ${JSON.stringify(t)}\n  moved ${JSON.stringify(w.counters)}`);
   assert.ok(w.cpuPct <= cpuLimit, `idle server CPU (${label}): ${w.cpuMs.toFixed(1)} ms (${w.cpuPct.toFixed(2)}% of a core), bound ${cpuLimit}%`);
-  judgeKeptPolls(label, w.counters, client); // before the keys: its counts are exact, a stray key's sample is chance
+  judgeKeptPolls(label, w.counters, client, every); // before the keys: its counts are exact, a stray key's sample is chance
   assert.deepEqual(unexplained(w.counters), [], `new idle work (${label})`);
   if (t.spawns === 0) assert.equal(t.childTicks, 0, `children ran that the read-out didn't count (${label})`);
-  judgeTourSweep(label, w.counters);
-  judgeChatLooks(label, w.counters);
+  judgeTourSweep(label, w.counters, every);
+  judgeChatLooks(label, w.counters, every);
   // The detached driver's 2 s poll (kept above): at most once a scaled period a window.
   const watches = w.counters["timers.chat supervisor watch"] ?? 0;
-  assert.ok(watches <= firesIn(scaledPeriod(2_000)), `the chat supervisor's watch (${label}): ${watches} passes, bound ${firesIn(scaledPeriod(2_000))} a window`);
+  assert.ok(watches <= firesIn(scaled(2_000)), `the chat supervisor's watch (${label}): ${watches} passes, bound ${firesIn(scaled(2_000))} a window`);
   judgeOrgIndexStats(label, w.counters);
   judgeProjectListReads(label, w.counters);
-  judgeGitWork(label, w.counters, client);
+  judgeGitWork(label, w.counters, client, every);
 }
 
-/** How many sampled calls (SAMPLE_EVERY) a key family made in the window. */
+/** How many sampled calls (one in the read-out's sampleEvery) a key family made in the window. */
 const sampledOf = (c: Record<string, number>, re: RegExp) => Object.entries(c).filter(([k]) => re.test(k)).reduce((n, [, v]) => n + v, 0);
 
 /** Chat homes in the fixture: the backstop stats each active one once. */
@@ -336,29 +360,29 @@ const POLL_CALLS = 10;
     schedules keeper (no tick at idle but one a store step in the window can cause, one stat a tick), the homes' change
     log (a poll a second and one a list build, plus one backstop of every home), the Resource monitor's 30 s rollup
     append and 15 s fixed-name check, the 60 s registry-push / preview-sweep / release-stall checks, and the
-    archive-compress store's stat on GET /api/monitor/idle and list builds. Sampled one in SAMPLE_EVERY. */
-function judgeKeptPolls(label: string, c: Record<string, number>, client: boolean): void {
-  const sampleSlack = SAMPLE_EVERY > 1 ? SAMPLE_EVERY : 0;
-  const overseer = sampledOf(c, OVERSEER_STATS) * SAMPLE_EVERY;
+    archive-compress store's stat on GET /api/monitor/idle and list builds. Sampled one in `every` calls. */
+function judgeKeptPolls(label: string, c: Record<string, number>, client: boolean, every: number): void {
+  const sampleSlack = every > 1 ? every : 0;
+  const overseer = sampledOf(c, OVERSEER_STATS) * every;
   const overseerMost = 2 * firesIn(OVERSEER_TICK_MS) + sampleSlack;
-  const overseerPush = sampledOf(c, OVERSEER_PUSH_READS) * SAMPLE_EVERY;
+  const overseerPush = sampledOf(c, OVERSEER_PUSH_READS) * every;
   const overseerPushMost = firesIn(OVERSEER_TICK_MS) + sampleSlack;
-  const monitorAppends = sampledOf(c, MONITOR_ROLLUP_APPEND) * SAMPLE_EVERY;
+  const monitorAppends = sampledOf(c, MONITOR_ROLLUP_APPEND) * every;
   const monitorAppendsMost = Math.ceil(WINDOW_MS / MONITOR_ROLLUP_MS) + 1 + sampleSlack;
-  const monitorFixed = sampledOf(c, MONITOR_FIXED_ORG_STATS) * SAMPLE_EVERY;
+  const monitorFixed = sampledOf(c, MONITOR_FIXED_ORG_STATS) * every;
   const monitorFixedMost = firesIn(MONITOR_FIXED_MS) + sampleSlack;
-  const registryRefresh = sampledOf(c, REGISTRY_REFRESH_READS) * SAMPLE_EVERY;
-  const previewSweep = sampledOf(c, PREVIEW_SWEEP_STATS) * SAMPLE_EVERY;
-  const releaseDirs = sampledOf(c, RELEASE_STALL_DIRS) * SAMPLE_EVERY;
-  const releaseReads = sampledOf(c, RELEASE_STALL_READS) * SAMPLE_EVERY;
+  const registryRefresh = sampledOf(c, REGISTRY_REFRESH_READS) * every;
+  const previewSweep = sampledOf(c, PREVIEW_SWEEP_STATS) * every;
+  const releaseDirs = sampledOf(c, RELEASE_STALL_DIRS) * every;
+  const releaseReads = sampledOf(c, RELEASE_STALL_READS) * every;
   const minuteMost = firesIn(60_000) + sampleSlack;
   const releaseReadsMost = minuteMost + (c["feed.diffs"] ?? 0);
-  const compressedStats = sampledOf(c, COMPRESSED_STORE_STATS) * SAMPLE_EVERY;
+  const compressedStats = sampledOf(c, COMPRESSED_STORE_STATS) * every;
   const compressedMost = (c["list.builds"] ?? 0) + (client ? 2 : 1) + sampleSlack;
   const ticks = c["timers.schedules tick"] ?? 0;
-  const scheduleStats = sampledOf(c, SCHEDULE_STATS) * SAMPLE_EVERY;
-  const homeCalls = sampledOf(c, /^fs\.sampledCallers\..*server\/chat-homes\//) * SAMPLE_EVERY;
-  const homesMost = POLL_CALLS * (firesIn(1000) + (c["list.builds"] ?? 0)) + homes + SAMPLE_EVERY;
+  const scheduleStats = sampledOf(c, SCHEDULE_STATS) * every;
+  const homeCalls = sampledOf(c, /^fs\.sampledCallers\..*server\/chat-homes\//) * every;
+  const homesMost = POLL_CALLS * (firesIn(1000) + (c["list.builds"] ?? 0)) + homes + every;
   console.log(
     `[idle-zero] ${label}: Overseer stats ${overseer} (bound ${overseerMost}), push reads ${overseerPush} (bound ${overseerPushMost}); ` +
       `monitor appends ${monitorAppends} (bound ${monitorAppendsMost}), fixed-name stats ${monitorFixed} (bound ${monitorFixedMost}); ` +
@@ -370,13 +394,18 @@ function judgeKeptPolls(label: string, c: Record<string, number>, client: boolea
   assert.ok(overseerPush <= overseerPushMost, `the Overseer's push-settings reads (${label}): ${overseerPush}, bound ${overseerPushMost} a window`);
   assert.ok(monitorAppends <= monitorAppendsMost, `the Resource monitor's 30 s rollup appends (${label}): ${monitorAppends}, bound ${monitorAppendsMost} a window`);
   assert.ok(monitorFixed <= monitorFixedMost, `the Resource monitor's 15 s fixed-name org stats (${label}): ${monitorFixed}, bound ${monitorFixedMost} a window`);
-  assert.ok(registryRefresh <= minuteMost, `registry push's 60 s route checks (${label}): ${registryRefresh}, bound ${minuteMost} a window`);
-  assert.ok(previewSweep <= minuteMost, `static previews' 60 s expiry sweep stats (${label}): ${previewSweep}, bound ${minuteMost} a window`);
+  // The fixture is routed through no gateway and has no preview: with no client, the refresher never stands and the
+  // sweep makes only its first pass after start, two stats: its sweep and its look whether to go on (a client's own reads
+  // may share these chains).
+  const registryMost = client ? minuteMost : 0;
+  const previewMost = client ? minuteMost : 2 + sampleSlack;
+  assert.ok(registryRefresh <= registryMost, `registry push's 60 s route checks (${label}): ${registryRefresh}, bound ${registryMost} a window`);
+  assert.ok(previewSweep <= previewMost, `static previews' 60 s expiry sweep stats (${label}): ${previewSweep}, bound ${previewMost} a window`);
   assert.ok(releaseDirs <= minuteMost, `the release stall watch's 60 s folder checks (${label}): ${releaseDirs}, bound ${minuteMost} a window`);
   assert.ok(releaseReads <= releaseReadsMost, `the release stall watch's requests reads (${label}): ${releaseReads}, bound ${releaseReadsMost} a window`);
   assert.ok(compressedStats <= compressedMost, `the archive-compress store's stats (${label}): ${compressedStats}, bound ${compressedMost} a window`);
   assert.ok(ticks <= 1, `schedules ticks with nothing due (${label}): ${ticks}, bound 1 a window`);
-  assert.ok(scheduleStats <= ticks + SAMPLE_EVERY, `the schedules store's stats (${label}): ${scheduleStats} for ${ticks} ticks`);
+  assert.ok(scheduleStats <= ticks + every, `the schedules store's stats (${label}): ${scheduleStats} for ${ticks} ticks`);
   assert.ok(homeCalls <= homesMost, `the chat homes' change-log polls and backstop (${label}): ${homeCalls}, bound ${homesMost} a window`);
 }
 
@@ -424,7 +453,7 @@ const GIT_PASSES: Record<string, { perUnit: number; perPass: number; clientOnly?
 /** feat/idle-git's file-system calls, kept and bounded: each measured pass within its bound (the watch not at all with
     no client), and every sampled call in its files covered by the measured passes, within sampling's noise (half as
     much again, and 4 samples), so a loop of its own in those files (say every tree stamped each second) fails. */
-function judgeGitWork(label: string, c: Record<string, number>, client: boolean): void {
+function judgeGitWork(label: string, c: Record<string, number>, client: boolean, every: number): void {
   const names = [...new Set(Object.keys(c).filter((k) => k.startsWith("work.")).map((k) => k.slice(5, k.lastIndexOf("."))))];
   let measured = 0;
   for (const name of names) {
@@ -438,13 +467,10 @@ function judgeGitWork(label: string, c: Record<string, number>, client: boolean)
     measured += fs;
   }
   const sampled = Object.entries(c).filter(([k]) => k.startsWith("fs.sampledCallers.") && GIT_FILES.test(k)).reduce((n, [, v]) => n + v, 0);
-  const every = SAMPLE_EVERY;
   console.log(`[idle-zero] ${label}: feat/idle-git's files: ${sampled} sampled file-system calls (about ${sampled * every}), ${measured} measured`);
   assert.ok(sampled * every <= 1.5 * measured + 4 * every, `file-system calls in feat/idle-git's files that no measured pass made (${label}): about ${sampled * every}, measured ${measured}`);
 }
 
-/** An idle period as the server scales it under SOVA_IDLE_TICK_SCALE (idle-readout.ts idlePeriod). */
-const scaledPeriod = (ms: number) => Math.max(Math.min(ms, 1000), Math.round(ms * SCALE));
 /** How many times a timer of this period can fire in one window, with one of slack. */
 const firesIn = (periodMs: number) => Math.ceil(WINDOW_MS / periodMs) + 1;
 
@@ -453,7 +479,7 @@ const firesIn = (periodMs: number) => Math.ceil(WINDOW_MS / periodMs) + 1;
     its own) fails; a caller not here fails as new idle work (the KNOWN entry above). */
 const PROJECT_LIST_CALLERS: { name: string; match: RegExp; bound: (c: Record<string, number>) => number }[] = [
   // The served pass (every 5 s, scaled): one read a pass.
-  { name: "the served pass", match: /< server\/merge-queue\/served\.ts:\d+(?!.*wire\.ts)/, bound: () => firesIn(scaledPeriod(5_000)) },
+  { name: "the served pass", match: /< server\/merge-queue\/served\.ts:\d+(?!.*wire\.ts)/, bound: () => firesIn(scaled(5_000)) },
   // The feed's 5 s live check (unscaled, session-feed-watch.ts LIVE_CHECK_MS): each served project's queue view.
   { name: "the feed's queue-view check", match: /< server\/merge-queue\/served\.ts:\d+ < server\/merge-queue\/wire\.ts:/, bound: () => firesIn(5_000) * fixture.repos.length },
   // A list build's project rows: one read a build.
@@ -467,7 +493,7 @@ const PROJECT_LIST_CALLERS: { name: string; match: RegExp; bound: (c: Record<str
   // A queue's view (its settings name the project): once a queue after start, or on a change; at most one each a window.
   { name: "a queue view", match: /< server\/merge-queue\/wire\.ts:\d+ < server\/merge-queue\/queue\.ts:/, bound: () => fixture.repos.length },
   // The projects' 5-minute tick (scaled).
-  { name: "the project tick", match: /< server\/projects\/runtime\.ts:/, bound: () => firesIn(scaledPeriod(5 * 60_000)) },
+  { name: "the project tick", match: /< server\/projects\/runtime\.ts:/, bound: () => firesIn(scaled(5 * 60_000)) },
 ];
 
 /** Every Projects list read in the window: by a known caller, within that caller's bound. */
@@ -491,13 +517,13 @@ function judgeProjectListReads(label: string, c: Record<string, number>): void {
     an owner at most), never every transcript or every chat home. Sampled one in `sampleEvery`, so the bound is loose:
     a pass that read each owner's record again (about 35 calls an owner) or walked the homes is far above it. */
 const TOUR_PASS_CALLS = (owners: number) => 3 * owners + 50;
-function judgeTourSweep(label: string, c: Record<string, number>): void {
+function judgeTourSweep(label: string, c: Record<string, number>, every: number): void {
   const passes = c["calls.tour sweep pass"] ?? 0;
   const sampled = Object.entries(c).filter(([k]) => k.startsWith("fs.sampledCallers.") && k.includes("server/tours/")).reduce((n, [, v]) => n + v, 0);
   const owners = fixture.tourOwners + fixture.tourOrphans;
-  console.log(`[idle-zero] ${label}: tour sweep ${passes} passes, ${sampled} sampled file calls (bound ${passes} × ${TOUR_PASS_CALLS(owners)} / ${SAMPLE_EVERY})`);
+  console.log(`[idle-zero] ${label}: tour sweep ${passes} passes, ${sampled} sampled file calls (bound ${passes} × ${TOUR_PASS_CALLS(owners)} / ${every})`);
   assert.ok(passes >= 1, `the tour sweep ran in the window (${label}): the control for its bound`);
-  assert.ok(sampled * SAMPLE_EVERY <= passes * TOUR_PASS_CALLS(owners), `the tour sweep's file calls per pass (${label}): about ${Math.round((sampled * SAMPLE_EVERY) / passes)}, bound ${TOUR_PASS_CALLS(owners)}`);
+  assert.ok(sampled * every <= passes * TOUR_PASS_CALLS(owners), `the tour sweep's file calls per pass (${label}): about ${Math.round((sampled * every) / passes)}, bound ${TOUR_PASS_CALLS(owners)}`);
   assert.equal(c["calls.tour owner roots listed"] ?? 0, 0, `an idle tour pass never lists every session folder (${label})`);
 }
 
@@ -505,9 +531,8 @@ function judgeTourSweep(label: string, c: Record<string, number>): void {
     status every 30 s stats it once more; never a read of an unchanged record. Sampled one in `fs.sampleEvery`, so one
     sample of slack. Holds with no chat too (no look, no stat). */
 const STATS_A_LOOK = 2;
-function judgeChatLooks(label: string, c: Record<string, number>): void {
+function judgeChatLooks(label: string, c: Record<string, number>, every: number): void {
   const looks = c["calls.chat supervisor chat look"] ?? 0;
-  const every = SAMPLE_EVERY;
   const sampled = Object.entries(c)
     .filter(([k]) => /^fs\.sampledCallers\.statSync server\/project-services\/drivers\.ts:\d+ < .*server\/chat-runtime\/supervisor\.ts:/.test(k))
     .reduce((n, [, v]) => n + v, 0);
@@ -551,7 +576,7 @@ describe("an idle server does no work", { skip: process.platform !== "linux" && 
     server = await startHermeticServer({
       bootTimeoutMs: 120_000,
       // The file-system counter wraps node:fs before the server's modules link (server/idle-fs-preload.ts).
-      env: { ...STANDING_ENV, SOVA_IDLE_TICK_SCALE: String(SCALE), BUN_OPTIONS: `--preload ${new URL("./idle-fs-preload.ts", import.meta.url).pathname}` },
+      env: { ...STANDING_ENV, BUN_OPTIONS: `--preload ${new URL("./idle-fs-preload.ts", import.meta.url).pathname}` },
       prepare: ({ agentDir, chatHomes, work }) => {
         fixture = buildIdleFixture({ agentDir, chatHomes, work, sessions: 300, jobs: 60, jobChats: JOB_CHATS, repos: 2, worktrees: 6, bigSessions: 3, bigBytes: 200_000 });
         homes = readdirSync(chatHomes).length;
@@ -571,7 +596,7 @@ describe("an idle server does no work", { skip: process.platform !== "linux" && 
     // Chats open in a terminal: their live records' 3 s heartbeats run through both windows.
     beats = startHeartbeats({ agentDir: server.agentDir, sessions: fixture.liveCandidates.slice(0, BEATING), everyMs: BEAT_MS });
     // The start's own work and the projects' first passes, which no idle window may count: every scaled period
-    // twice, and the merge queue's first view of each project (unscaled, about 28 s after the start).
+    // twice, and the chats' first readiness reads (Git, slower with each removed worktree's chat in the fixture).
     await sleep(Math.max(2 * scaled(5 * 60_000) + 2000, 40_000)); // waits out the start's one-time work
   });
   after(async () => {
@@ -596,10 +621,12 @@ describe("an idle server does no work", { skip: process.platform !== "linux" && 
   test("the read-out counts in this server (the control: the start spawned and built)", async () => {
     const r = await readout();
     assert.equal(r.fs.sampleEvery, 1, "SOVA_IDLE_FS_SAMPLE=1 samples every file-system call");
-    SAMPLE_EVERY = r.fs.sampleEvery;
     assert.ok(r.spawns.total > 0, "the start ran git: a read-out that counts nothing proves nothing");
     assert.ok(r.fs.counting && r.fs.total > 0, "the file-system counter is on and counted the start's reads");
     assert.ok(r.list.builds > 0);
+    // The hourly full pass no window sees (its KNOWN entry): the start's own pass moved its counter, so the name the
+    // window bound reads is the one the wake keeper counts.
+    assert.ok((r.timers["wake keeper sweep"] ?? 0) >= 1, "the wake keeper's start pass counted as `wake keeper sweep`");
   });
 
   test("with no client, nothing moves that no known entry names", async () => {
@@ -615,10 +642,28 @@ describe("an idle server does no work", { skip: process.platform !== "linux" && 
 
   test("with one idle feed client, nothing moves that no known entry names", async () => {
     const { default: WebSocket } = await import("ws");
+    const r0 = await readout();
     const ws = new WebSocket(`${server.base.replace(/^http/, "ws")}/ws/watch?feed=sessions&rows=1`, { headers: { "x-sova-token": server.token } });
+    const firstList = new Promise<void>((ok) =>
+      ws.on("message", (data) => {
+        let m: { type?: string; full?: boolean } = {};
+        try {
+          m = JSON.parse(String(data)) as typeof m;
+        } catch {
+          // not a feed frame
+        }
+        if (m.type === "marks" && m.full) ok();
+      }),
+    );
     await new Promise((ok, fail) => (ws.once("open", ok), ws.once("error", fail)));
     try {
-      await sleep(3000); // the connection's own first full list, which is no idle work
+      await settledClient(r0, firstList); // the connection's own work, which is no idle work
+      // The connection's own first checks also read each served project's merge queue view once (no view is kept before
+      // a client asks: Git, about 30 spawns a project). Under load that read may outlast the wait above and its spawns
+      // land in the window, so wait for it to finish; once kept, the feed's check reads it again only when its stamps move.
+      const viewReads = async () => (await readout()).work["merge queue view read"]?.passes ?? 0;
+      for (const t = Date.now(); (await viewReads()) < fixture.repos.length; await sleep(250))
+        if (Date.now() - t > 60_000) assert.fail(`each project's first merge queue view read with a client (${await viewReads()} of ${fixture.repos.length})`);
       const w = await window();
       // The control for this window: the client's safety check ran (more than once a window at this scale), so the
       // window really had a client and outlasted a scaled minute.
@@ -633,8 +678,8 @@ describe("an idle server does no work", { skip: process.platform !== "linux" && 
       const runs = w.counters["timers.feed safety net"] ?? 0;
       const rows = Math.ceil((w.counters["list.rowsKept"] ?? 0) / Math.max(1, w.counters["list.builds"] ?? 0));
       const cap = runs * (rows * 2.2 + 50);
-      console.log(`[idle-zero] safety check reads: ${sampled * SAMPLE_EVERY} of ${cap} (${runs} runs, ${rows} rows)`);
-      assert.ok(sampled * SAMPLE_EVERY <= cap, `what the safety check reads, per run (${sampled} sampled × ${SAMPLE_EVERY} > ${runs} runs × (${rows} rows × 2.2 + 50))`);
+      console.log(`[idle-zero] safety check reads: ${sampled * w.sampleEvery} of ${cap} (${runs} runs, ${rows} rows)`);
+      assert.ok(sampled * w.sampleEvery <= cap, `what the safety check reads, per run (${sampled} sampled × ${w.sampleEvery} > ${runs} runs × (${rows} rows × 2.2 + 50))`);
       judge("one feed client", w, true);
     } finally {
       ws.close();

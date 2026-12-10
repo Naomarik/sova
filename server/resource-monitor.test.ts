@@ -717,3 +717,18 @@ test("the merge queue's checks in sova-checks.slice: measured whole, as their ow
   assert.equal(m.snapshot()!.checks, undefined);
   assert.ok(!m.snapshot()!.topProcs.some((p) => p.pid === 701));
 });
+
+test("the agents' CPU hold rides the snapshot, and is absent when none is placed", async () => {
+  let now = BOOT * 1000 + 2_000_000;
+  const base: P[] = [{ pid: SERVER, ppid: 1, argv: ["node", "server/index.ts"] }];
+  const fx = fixture("hold", base, { unit: true });
+  let fact: { step: string; max: number; cores: number } | null = { step: "mr_1", max: 28, cores: 21 };
+  const m = new ResourceMonitor({ procRoot: fx.proc, cgroupRoot: fx.cg, logDir: join(root, "hold-log"), serverPid: SERVER, now: () => now,
+    hosted: () => [], eventLoop: false, platform: "linux", clkTck: HZ, hold: () => fact });
+  await m.tick();
+  assert.deepEqual(m.snapshot()!.hold, { step: "mr_1", max: 28, cores: 21 }, "the meter's line reads the server's hold");
+  fact = null;
+  now += 5000;
+  await m.tick();
+  assert.equal(m.snapshot()!.hold, undefined, "no hold: the line is absent");
+});

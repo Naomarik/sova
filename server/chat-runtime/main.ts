@@ -15,6 +15,8 @@
 // SOVA_CHAT_TEST_HANG_BOOT=<build> hangs the start in a "test hang" step, with a `sleep` child running,
 // when this build is that one; SOVA_CHAT_TEST_HOLD_BOOT=<build> holds the start, its code loaded, until
 // a server has taken control (so that control is the one handed over as the boot ends);
+// SOVA_CHAT_TEST_READY_DELAY_MS holds the ready hello (the socket already answers "booting");
+// SOVA_CHAT_TEST_SERVE_DELAY_MS does not listen at all until then (a start's socket answers late);
 // SOVA_CHAT_TEST_BEAT_MS beats faster than every 10 s.
 import "../own-folder-guard-boot";
 import { spawn, type ChildProcess } from "node:child_process";
@@ -93,8 +95,16 @@ function exitNow(cause: ExitCause, link: Link | null): void {
   void server.close().finally(() => setTimeout(() => process.exit(0), 50));
 }
 
+// A test's late socket (al_1 a3, the one start budget): listen only after the delay, as a starved start's
+// socket does. Before it, nothing answers; the server's one deadline must outlast it.
+const serveDelayMs = Number(env.SOVA_CHAT_TEST_SERVE_DELAY_MS) > 0 ? Number(env.SOVA_CHAT_TEST_SERVE_DELAY_MS) : 0;
+if (serveDelayMs > 0) {
+  startTrail.step("test serve delay");
+  await new Promise((r) => setTimeout(r, serveDelayMs));
+}
 const server = await serveLink(sock, {
   hello: () => host?.hello() ?? { build, pid: process.pid, startedAt, unit, sessionId, path, state, seq: 0 },
+  accepting: () => host?.accepting() ?? true,
   onControl(link, control) {
     if (host) return host.onControl(link, control);
     early = { link, control };
@@ -154,6 +164,12 @@ if (!exiting) {
     // Each open's trail, this process's current one while it lasts.
     openTrail: (send) => (trail = new BootTrail({ phase: "opening", since: Date.now(), log: logLine, beatMs, send })),
   });
+  // A test's held ready (the socket already answers "booting"): the server's boot wait must outlast it.
+  const readyDelayMs = Number(env.SOVA_CHAT_TEST_READY_DELAY_MS) > 0 ? Number(env.SOVA_CHAT_TEST_READY_DELAY_MS) : 0;
+  if (readyDelayMs > 0) {
+    startTrail.step("test ready delay");
+    await new Promise((r) => setTimeout(r, readyDelayMs));
+  }
   state = "ready";
   startTrail.finish();
   // Set by onControl meanwhile (a callback: the compiler can't see it).

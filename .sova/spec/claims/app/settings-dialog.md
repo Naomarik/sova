@@ -81,11 +81,12 @@ places is a count that disagrees in one of them.
 
 - **Summary line** — a switch: whether session rows draw their summary line
   (§app.session-list/content-rules, "Row line 2"), the sidebar's and those of the Agents board
-  and a project's Sessions tab (§app.insights/team-cards, §app.project-overseer/sessions-list). **On by default.** Off, a sidebar row is two lines: its
-  title, then what would have been its line 3 (worktrees, branch marks, a profile that isn't this
-  computer's default, `restart pending`, chips and the row's other facts), beside the sigil; a row
-  with none of those shows its topic count there in words ("2 topics"), so the sigil always has its line
-  (§app.session-list/content-rules "A row with no summary line"). A board or Sessions tab row
+  and a project's Sessions tab (§app.insights/team-cards, §app.project-overseer/sessions-list). **On by default.** On, a sidebar row with a summary is three lines: its
+  title, its summary and its facts line, its words led by its time (a row with no summary to show
+  is two, as with the switch off). Off, a sidebar row is two lines: its title, then what would have been its line 3 (its whose-and-where marks and
+  its time first, then worktrees, branch marks, a profile that isn't this computer's default, `restart pending`, chips
+  and the row's other facts); every row has a time, so that line is never empty and no row shows a
+  topic count in its place (§app.session-list/content-rules "A row with no summary line"). A board or Sessions tab row
   drops its summary line. A never-sent session's draft preview still shows, because it is what
   keeps that row recognizable, and a Needs you row and a project row keep their reason; those rows
   keep their facts on line 3. Nothing else changes: the outline is still written, still sent in the list, and still
@@ -147,15 +148,28 @@ questions about every provider and every model:
   browser's picker, the TUI's `/model` puts your previous model back and says why, a session
   already sitting on it refuses its next message until you switch — every message, skills and
   prompt templates included, and a turn nobody typed is stopped before the request leaves — and no
-  subagent or team member can be given it — hidden from `agent_models`, and rejected at
-  spawn with a reason the orchestrator can act on, whether the pick was explicit, agentType-defined
-  or inherited from the parent.
+  subagent or team member can be given it. It is hidden from `agent_models`, and these texts an
+  agent reads never name it: Delegate's routing, the spec writer's, the alignment reviewer's
+  (its instructions, its `review` result and the review record as the agent reads it back), and a
+  team's defaults for its coordinator, monitor and members' kinds, refusals and failover notices
+  included (§chat.mode-menu/delegate-teams). A spawn or team member given it anyway, a model the
+  chat remembered from before you turned it off included, is refused, whether the pick was
+  explicit, agentType-defined or inherited from the parent. The refusal is the policy's sentence
+  ("{model} is disabled everywhere by user settings. Choose another model; agent_models lists the
+  allowed ones.", or the provider's or backend's) followed by the rule "If the user named this
+  model, it is turned off: search agent_models again with the name the user gave (it lists only
+  allowed models).", which a main chat reads as `agent_ops models`.
 - **Subagents** — may a worker be given it, out of the models that are still enabled. A model can
   be yours to drive by hand and out of bounds for workers.
 
 Enabled covers Subagents: turning a model off turns it off for workers too, and its Subagents
 switch greys out **holding the position you left it in** — turning the model back on returns the
-preference rather than a default. Nothing here ever picks another model for you. A session on a
+preference rather than a default. Nothing here picks another model for you, with one exception:
+when a model you named is refused because it is turned off and that lookup finds exactly one
+allowed model matching the name you gave, the agent starts the work on it and tells you which
+copy it used; when it finds several or none, it asks you, listing only allowed models. A
+profile's own routing keeps its rule: its listed fallback, else it asks you. A running chat isn't
+told when you save a change here; it finds out at a refusal. A session on a
 model that was turned off says so and waits; a fallback would spend a turn on a model you didn't
 choose, and the transcript wouldn't say so.
 
@@ -246,7 +260,14 @@ Where they sit and how they are labelled is §chat.subagent-profiles/editor-rows
   reads a missing one as "not verified", never "not offered".
 - **The policy is shown, not enforced here.** A model Settings → Models keeps from subagents reads
   "— off for subagents" and warns under its row; spawn enforces the policy, and Delegate uses that
-  profile's fallback, or asks.
+  profile's fallback, or asks. What you see names the model in full: this warning, Sova's notice
+  when a chat moves off a route's primary, and the reviewer's status on an alignment card. A
+  fallback turned off while its primary runs gets no notice in the chat: this warning is where
+  you learn it. What the agent reads never names a model the policy turned off: a fallback that
+  is turned off reads to it as no fallback, and a primary that is turned off as "the primary is
+  turned off in the user's model settings", with no model and no spawn arguments for it
+  (§chat.mode-menu/delegate-teams). A model that isn't offered, isn't verified or doesn't take the
+  effort is still named to the agent, with its reason.
 - **Fallback** is added and removed per route, on its head line: **Add Fallback** adds a second
   row, starting blank on the primary's backend; **Remove Fallback** takes it away. What
   happens without one is said once, as the section's lede, never under each row: "Without a

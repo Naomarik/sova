@@ -195,7 +195,7 @@ function NotServed(props: { projectId: string; target: string; settings: MergeQu
 }
 
 function Tag(props: { source: SettingSource }) {
-  return <span class="mqs-tag">{SOURCE_TAG[props.source]}</span>;
+  return <span class="chip mqs-tag">{SOURCE_TAG[props.source]}</span>;
 }
 
 function Row(props: { label: JSX.Element; children: JSX.Element; end?: JSX.Element; hint?: JSX.Element; id?: string }) {

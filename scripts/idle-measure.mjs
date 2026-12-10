@@ -25,6 +25,7 @@ import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { countersMoved } from "../server/idle-readout.ts";
 import { buildIdleFixture, seedAdoptedBuilds, startHeartbeats } from "./idle-fixture.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -114,21 +115,6 @@ function sample(pid) {
   const st = statOf(pid);
   if (!st) throw new Error("the server is gone");
   return { at: Date.now(), self: st.utime + st.stime, user: st.utime, sys: st.stime, reaped: st.cutime + st.cstime, live: descendants(pid), threads: threads(pid) };
-}
-
-/** The numeric leaves that moved between two read-outs, by dotted path. */
-function moved(a, b, prefix = "", outMap = {}) {
-  for (const k of new Set([...Object.keys(a ?? {}), ...Object.keys(b ?? {})])) {
-    const x = a?.[k];
-    const y = b?.[k];
-    const key = prefix ? `${prefix}.${k}` : k;
-    if (["startedAt", "at", "cpuMicros"].includes(k) && !prefix) continue;
-    if (typeof y === "number" || typeof x === "number") {
-      const d = (y ?? 0) - (x ?? 0);
-      if (d !== 0 && k !== "listeners") outMap[key] = d;
-    } else if (y && typeof y === "object") moved(x, y, key, outMap);
-  }
-  return outMap;
 }
 
 async function readout(server) {
@@ -224,7 +210,7 @@ async function phase(server, name) {
       peak10s: Math.max(0, ...windows),
     },
     fsSampleEvery: r1?.fs?.sampleEvery ?? r0?.fs?.sampleEvery ?? 64,
-    counters: moved(r0, r1),
+    counters: countersMoved(r0, r1),
     client: client?.stats() ?? null,
   };
   await client?.close();
@@ -239,9 +225,10 @@ async function phase(server, name) {
  * no named read, no timer work, except what is kept by decision.
  */
 const KEPT = [
-  // The window's once-a-minute safety check (q1) and what it sets off: a build keeping every row, its comparison and frame.
+  // The window's once-a-minute safety check (q1) and what it sets off: a build keeping every row, its comparison and frame
+  // (as the standing test's entry: list.listed and list.kept are left out, they move only when a caller asks for the list).
   /^timers\.feed safety net$/,
-  /^(list\.(builds|listed|kept|rowsKept|tracked\.(builds|full|statSweeps|joined))|feed\.diffs|reads\.ws frame\.(count|bytes))$/,
+  /^(list\.(builds|rowsKept|tracked\.(builds|full|statSweeps|joined))|feed\.diffs|reads\.ws frame\.(count|bytes))$/,
   // The feed watch's own clocks while a window listens (its live check and folder re-sync).
   /^timers\.feed watch (live check|re-sync)$/,
   // The supervisor's /proc poll of running chats under the detached driver only (no unit events): checked below.
@@ -264,9 +251,9 @@ const BOUNDED = [
   { match: /^reads\.live records\.bytes$/, bound: () => Infinity, why: "judged by the count" },
   // The tour sweep's 60 s pass (§app.tours/storage keeps a cheap periodic sweep); its file calls are in the fs budget.
   { match: /^calls\.tour sweep pass( |$)/, bound: (r) => Math.ceil(r.seconds / 60) + 1, why: "one pass a minute" },
-  // The wake keeper's full pass over every home, every 10 minutes (wake-keeper.ts WAKE_HOMES_PASS_MS), and its tick's
+  // The wake keeper's full pass over every home, once an hour (wake-keeper.ts WAKE_HOMES_PASS_MS), and its tick's
   // checks of the folders known to hold wakes (in the fs budget).
-  { match: /^timers\.wake keeper sweep$/, bound: (r) => Math.ceil(r.seconds / 600) + 1, why: "one full pass per 10 minutes" },
+  { match: /^timers\.wake keeper sweep$/, bound: (r) => Math.ceil(r.seconds / 3600) + 1, why: "one full pass an hour" },
   { match: /^reads\.wake folders checked\./, bound: () => Infinity, why: "stats only, in the fs budget" },
   // With a client only: the safety check's build, asked by the list itself (no other caller in its chain).
   { match: /^calls\.list build( server\/sessions-index\.ts:\d+( < server\/sessions-index\.ts:\d+)*( < server\/index\.ts:\d+)?)?$/, bound: (r) => (r.phase === "none" ? 0 : Infinity), why: "the safety check's build, with a client only" },
@@ -284,7 +271,8 @@ function fsByFile(counters, sampleEvery = 64) {
   }
   return [...by].sort((a, b) => b[1] - a[1]);
 }
-function strictVerdict(results, serverLog) {
+
+function strictVerdict(results, serverLog, meta) {
   const detached = /\[chat-host\][^\n]*detached sessions/.test(serverLog);
   const writers = (meta.live ?? 0) + (meta.adopted?.started ?? 0);
   const out = [];
@@ -363,7 +351,7 @@ try {
   if (out) writeFileSync(out, `${JSON.stringify(report, null, 2)}\n`);
   console.log(summary(results, meta));
   if (strict) {
-    const bad = strictVerdict(results, server.log());
+    const bad = strictVerdict(results, server.log(), meta);
     report.strict = bad;
     if (out) writeFileSync(out, `${JSON.stringify(report, null, 2)}\n`);
     console.log(bad.length ? `\nSTRICT: ${bad.length} idle source(s) left\n${bad.map((b) => `  ${b}`).join("\n")}` : "\nSTRICT: nothing left");

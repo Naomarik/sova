@@ -18,6 +18,8 @@ export const FIRST_MS = idlePeriod(30_000);
 export const TICK_MS = idlePeriod(60_000);
 /** A project with refs that can't be stamped: a pass with nothing moved, at most this far apart. */
 export const FULL_EVERY_MS = idlePeriod(5 * 60_000);
+/** How many branches per root the sweep keeps what it knows of (poke's news check). */
+const KNOWN_MAX = 4096;
 
 export interface SummarySweepDeps {
   /** The served projects' roots now. */
@@ -31,6 +33,9 @@ export interface SummarySweepDeps {
   stamp?: (root: string) => string | null;
   /** Whether a chat is idle (an unknown chat is). */
   chatIdle: (session: string) => Promise<boolean>;
+  /** Whether a branch is proven gone from the project's repository, read without Git (worktrees.ts branchRefGone).
+   *  Absent: never, so what the sweep knows of a root's branches is only capped. */
+  branchGone?: (root: string, branch: string) => boolean;
   summaries: Pick<BranchSummaries, "ensure" | "autoRetry"> & Partial<Pick<BranchSummaries, "retryAt">>;
   now?: () => number;
   retryAfterMs?: number;
@@ -83,14 +88,11 @@ export class SummarySweep {
   poke(root: string, branch?: string, commit?: string, dirty?: boolean): void {
     if (branch && commit && dirty !== undefined) {
       const key = `${commit}\0${dirty ? "dirty" : "clean"}\0idle`;
-      const known = this.known.get(root) ?? new Map<string, string>();
-      if (known.get(branch) === key) {
+      if (this.known.get(root)?.get(branch) === key) {
         this.pokesKnown++;
         return;
       }
-      known.set(branch, key);
-      if (known.size > 4096) known.delete(known.keys().next().value!);
-      this.known.set(root, known);
+      this.noteKnown(root, branch, key);
     }
     this.poked.add(root);
   }
@@ -106,7 +108,9 @@ export class SummarySweep {
   }
 
   private async look(): Promise<void> {
-    for (const root of [...this.deps.roots()]) {
+    const roots = [...this.deps.roots()];
+    this.forgetRoots(new Set(roots));
+    for (const root of roots) {
       if (this.stopped) return;
       try {
         // Taken before anything is read: a move during the pass is passed again at the next look.
@@ -151,7 +155,15 @@ export class SummarySweep {
   async pass(root: string): Promise<number> {
     let n = 0;
     const asked: { branch: string; commit: string }[] = [];
-    for (const row of await this.deps.readyOf(root)) {
+    const rows = await this.deps.readyOf(root);
+    // What the sweep forgets: a branch off the Ready list that is gone from the repository (merged and deleted). One
+    // off the list that still exists (a dirty tree, not marked done, a poke during this pass) stays known, so the same
+    // idle reading of it again is no news. Read after the await: what a poke told meanwhile is kept.
+    const listed = new Set(rows.map((r) => r.branch));
+    const known = this.known.get(root);
+    const gone = this.deps.branchGone;
+    if (known && gone) for (const b of [...known.keys()]) if (!listed.has(b) && gone(root, b)) known.delete(b);
+    for (const row of rows) {
       const idle = !row.session || !!row.sessionArchived || (await this.deps.chatIdle(row.session).catch(() => false));
       // On the Ready list: clean at that commit (queue.ts readyList reads `git status`).
       this.noteKnown(root, row.branch, `${row.commit}\0clean\0${idle ? "idle" : "busy"}`);
@@ -165,10 +177,23 @@ export class SummarySweep {
     return n;
   }
 
+  /** What the sweep knows of a branch now (poke, pass): at most KNOWN_MAX branches per root, the oldest forgotten first. */
   private noteKnown(root: string, branch: string, key: string): void {
     const known = this.known.get(root) ?? new Map<string, string>();
     known.set(branch, key);
+    if (known.size > KNOWN_MAX) known.delete(known.keys().next().value!);
     this.known.set(root, known);
+  }
+
+  /** A project no longer served: everything the sweep kept of it goes. */
+  private forgetRoots(served: ReadonlySet<string>): void {
+    for (const m of [this.heads, this.lastPass, this.stamps, this.asked, this.known]) for (const root of [...m.keys()]) if (!served.has(root)) m.delete(root);
+    for (const root of [...this.poked]) if (!served.has(root)) this.poked.delete(root);
+  }
+
+  /** Tests: the branches the sweep knows of a root. */
+  knownBranches(root: string): string[] {
+    return [...(this.known.get(root)?.keys() ?? [])].sort();
   }
 
   /** Spend the due automatic retries of the rows the root's last pass asked for. How many it started. */

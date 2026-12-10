@@ -4,6 +4,7 @@ import { connectedCount, hostTone, openMeshDetails } from "../lib/mesh-details";
 import { meshPeers, meshState, peerReading, peerUnavailable, SELF_FILTER } from "../lib/mesh";
 import type { HostReading } from "../lib/mesh-compat";
 import { jobRunning, type MeshResync, RESYNC_POLL_MS, resyncNote, resyncView } from "../lib/mesh-resync";
+import { pollReads } from "../lib/request-gate";
 import { createPopoverMenu } from "../lib/popover-menu";
 import { MeshResyncSheet } from "./MeshResyncSheet";
 import { Icon } from "./ui";
@@ -28,8 +29,9 @@ interface Option {
  * one host the pane is unchanged. A host on another build, in any state, says under its name where
  * its build sits against this host's, and one that is behind has Resync beside it (§mesh.peers/resync):
  * /api/mesh/resync is read when the menu opens with a host that answers, and again while a job runs.
+ * `bar`: the same menu on a page's own bar (the Agents board's), its trigger a button that sizes to its words.
  */
-export function MeshHostMenu(props: { value: string | null; onChange(value: string | null): void }) {
+export function MeshHostMenu(props: { value: string | null; onChange(value: string | null): void; bar?: boolean }) {
   let trigger!: HTMLButtonElement;
   let menu!: HTMLDivElement;
 
@@ -54,15 +56,21 @@ export function MeshHostMenu(props: { value: string | null; onChange(value: stri
   const [resync, setResync] = createSignal<MeshResync | null>(null);
   const [sheet, setSheet] = createSignal<string | null>(null);
   let resyncTimer: ReturnType<typeof setTimeout> | undefined;
-  onCleanup(() => clearTimeout(resyncTimer));
+  /** The job's follow-up reads: background refreshes (one waiting at most); the menu opening reads at once. */
+  const resyncPoll = pollReads();
+  onCleanup(() => {
+    resyncPoll.stop();
+    clearTimeout(resyncTimer);
+  });
   const readResync = () => {
     clearTimeout(resyncTimer);
-    if (!meshPeers().some((p) => p.state === "up" || p.state === "skewed") && !resync()?.hosts.some((h) => jobRunning(h.job))) return;
-    fetchMeshResync().then(
+    // Answers a promise even when there is nothing to read: the poll's gate gives a slot back only for one.
+    if (!meshPeers().some((p) => p.state === "up" || p.state === "skewed") && !resync()?.hosts.some((h) => jobRunning(h.job))) return Promise.resolve();
+    return fetchMeshResync().then(
       (r) => {
         setResync(r);
         queueMicrotask(place);
-        if (open() && r.hosts.some((h) => jobRunning(h.job))) resyncTimer = setTimeout(readResync, RESYNC_POLL_MS);
+        if (open() && r.hosts.some((h) => jobRunning(h.job))) resyncTimer = setTimeout(() => void resyncPoll.run(readResync), RESYNC_POLL_MS);
       },
       () => {
         // no line and no button: the menu is what it was without resync
@@ -86,11 +94,11 @@ export function MeshHostMenu(props: { value: string | null; onChange(value: stri
 
   return (
     // The row is one button; the panel is its sibling, since a button can't hold interactive content.
-    <div class="host-menu">
+    <div class="host-menu" classList={{ "host-menu-on-bar": !!props.bar }}>
       <button
         ref={trigger}
         type="button"
-        class="list-row list-row-interactive insights-row host-menu-trigger"
+        class={props.bar ? "button host-menu-trigger host-menu-bar" : "list-row list-row-interactive insights-row host-menu-trigger"}
         aria-haspopup="menu"
         aria-expanded={open() ? "true" : "false"}
         aria-label={`Host filter: ${current().label}. ${count().up} of ${count().total} hosts connected`}
@@ -98,7 +106,7 @@ export function MeshHostMenu(props: { value: string | null; onChange(value: stri
         onClick={() => (open() ? closeMenu() : openMenu())}
       >
         <Icon name="network" />
-        <span class="insights-row-text host-menu-text">
+        <span class={props.bar ? "host-menu-text" : "insights-row-text host-menu-text"}>
           <Show when={current().state}>{(st) => <span class={`chip-dot host-filter-${hostTone(st()).tone}`} />}</Show>
           <span class="host-menu-label">{current().label}</span>
           <Icon name="chevron-down" small />

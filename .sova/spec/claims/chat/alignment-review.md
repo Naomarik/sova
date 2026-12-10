@@ -33,8 +33,9 @@ Reviewer row in a profile's Models part (Settings → Profiles) while the settin
 
 With the flag on, an alignment can carry a `review` record with two entries, `plan` and `diff`,
 each optional. An entry has a **state** (`skipped`, `running`, `clear`, `blocking` or
-`incomplete`), a one-line **reason**, the **model** that reviewed (backend · model · effort, when
-one ran), when it was last set, and its **blockers**: each an id (`b1`, `b2`… within the entry,
+`incomplete`), a one-line **reason**, the reason as the agent reads it when the two differ (a
+reviewer that can't run because the user turned its model off, §chat.alignment-review/route), the
+**model** that reviewed (backend · model · effort, when one ran), when it was last set, and its **blockers**: each an id (`b1`, `b2`… within the entry,
 never reused), a one-line title, the discriminating check that fails now, and, once closed, how it
 closed (`check`, `evidence` or `waiver`) with its one-line evidence. The record rides the
 alignment's snapshot in every `align` result's `details`, so it survives resume, compaction, fork
@@ -125,7 +126,17 @@ backend · model · effort, exactly like `specWriter`, or `null` (None: no revie
 without the key still parses, and a parse never adds it. Sova's modes resolve it with the
 profile at each turn boundary, assessed against discovery and the model policy like the spec
 writer (§chat.subagent-profiles/resolution), and the code uses only what the profile lists, never
-a model of its own: the primary, else the fallback once (disclosed), else `incomplete`. With the
+a model of its own: the primary, else the fallback once (disclosed), else `incomplete`. What the
+agent reads of the route never names a model turned off in Settings → Models
+(§chat.mode-menu/delegate-teams): a turned-off fallback reads as none ("No fallback: if the spawn
+fails, record the verdict incomplete with why."), and a turned-off primary as "Spawn the reviewer
+on the configured FALLBACK — the primary is turned off in the user's model settings; say so once
+in your reply: …", or, with no fallback that can run, "The plan review is INCOMPLETE: no
+reviewer can run (the primary is turned off in the user's model settings; no fallback is set)."
+The review record keeps both readings (§chat.alignment-review/record): the alignment card, the
+TUI and `/align export`, which you read, name the model in full; the `align` echo, the hidden
+state note and `get`, which the agent reads, don't. A record saved before it kept both reads
+"no reviewer can run" to the agent, without its detail. With the
 flag on, the Models part of Settings → Profiles' editor (§app.settings-dialog/profile-editor) shows a **Reviewer** row (the old tab's section) under Spec writer
 (§chat.subagent-profiles/settings), with the same rows, validation and save rules (a toggle "Review
 alignments with a reviewer", off = None, "No review.").
@@ -158,11 +169,13 @@ implementing, not only while a question is open:
   phase ("al_3: run the adversarial implementation review now (align review, phase diff), whatever
   the rule says."), as Go With Recommendations does, blocked the same way. Once a phase ran, its
   verdict line shows in place of its button; no button grants a second round.
+- On a fully answered card not yet implementing, the foot holds Begin (§chat.alignment/card)
+  before Review Plan or the plan's verdict line, both blocked the same way.
 - While the plan review runs, the card shows only its header and one status line, led by the live
   dot: "Plan review in progress — the alignment may change; it shows once the review finishes.",
   with the reviewer's model beside it when recorded. The summary, approach, questions with their
   options, the folded sections and the whole foot stay hidden until the review records its
-  verdict, because the review may still change any of them.
+  verdict, because the review may still change any of them. Begin hides with the rest of the foot.
 - With no reviewer set for the chat's profile, the button is disabled with that reason.
 - Under a review button, one line says what a review is: "An independent reviewer reads it and
   reports problems. It can't change code or run anything." It shows only with the button, so never

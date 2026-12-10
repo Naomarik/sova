@@ -282,7 +282,9 @@ the check `supervisor`: the adapter's id, what it reads, and why it was chosen (
 probe's answer).
 
 - **systemd**: each `cmd` service is a transient user unit
-  `sova-svc-<state hash>-<instance id>-<service>` in `sova-services.slice`, started with
+  `sova-svc-<state hash>-<instance id>-<service>` in the agents' services slice
+  `sova-agents-services.slice` (§app.load-priority/cpu-share; one an earlier server started runs on
+  in the old `sova-services.slice` until it is started again), started with
   `systemd-run --user` by argv, outside the Sova server's own cgroup, so it survives a restart of the
   server, and started again 2 s after it fails (`Restart=on-failure`), within the restart limit
   below. Its logs are the unit's
@@ -304,8 +306,13 @@ probe's answer).
   it created. A process that starts a session of its own escapes the stop; without session ids, so
   does an orphan that left for a process group of its own. systemd has no such gap. While the server
   runs, a unit that ends with a failure (an exit other than 0, or one the server did not see) is
-  started again after 2 s, within the restart limit below. Meanwhile its
-  status is `activating` (auto-restart), as with systemd. Hooks run the same way and are waited for;
+  started again 2 s after it ended, within the restart limit below. Meanwhile, and whenever restarts
+  are on and its last run failed, its status is `activating` (auto-restart), as with systemd. A unit
+  this server process started itself is heard ending at once (only its current run's end counts: an
+  older run's late exit marks nothing, nor does the exit of a unit being stopped); the server looks
+  at its units on a clock (every second) only while one could end without its hearing (a unit
+  adopted from an earlier server process, which it didn't start) or one waits for its restart, and
+  with neither it looks at nothing on a clock. Hooks run the same way and are waited for;
   whatever they leave behind is killed with them. Which process listens on a port is read from
   `/proc` on Linux, else from `lsof`.
 

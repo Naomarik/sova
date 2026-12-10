@@ -3,6 +3,7 @@ import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, 
 import { setPriority } from "node:os";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import type { GiveUpView } from "../../shared/project-contract";
+import { REAL_TREE, sliceTree } from "../agent-slices";
 import { macCpu } from "../agent-cpu-mac";
 import { qosArgv, qosOn } from "../agent-cpu-mac/qos";
 import { closeNotes, forgetSession, openNotes, readSessions, sessionsDirOf } from "../agent-cpu-mac/sessions";
@@ -161,7 +162,9 @@ export const realExec: Exec = (file, args, opts = {}) =>
 
 // ---- systemd ------------------------------------------------------------------------------------
 
-export const SLICE = "sova-services.slice";
+/** The project services' slice: the agents' parent's services leaf (server/agent-slices.ts),
+    `sova-agents-services.slice`; `SOVA_SERVICES_SLICE` names another. */
+export const SLICE = REAL_TREE.services;
 
 /** How a long-running unit is made, for a caller other than project services (the chat supervisor):
     its slice, its stop grace, and `restart: false` for no `Restart=` (the caller decides restarts). */
@@ -368,7 +371,11 @@ export function sliceCgroupPath(slice: string): string {
  */
 export function unitCgroupPids(unit: string, manager: string | null = userManagerCgroup()): number[] | null {
   if (!manager) return null;
-  for (const slice of [sliceCgroupPath(SLICE), "app.slice", ""]) {
+  const services = sliceTree().services;
+  // Its own services leaf, the ceiling's old services leaf (a unit an earlier server started, still running until it
+  // restarts), and the two places an adopted unit may be.
+  const legacy = sliceTree().legacy.find((s) => /(^|-)services\.slice$/.test(s)) ?? "sova-services.slice";
+  for (const slice of [...new Set([sliceCgroupPath(services), sliceCgroupPath(legacy), "app.slice", ""])]) {
     let text: string;
     try {
       text = readFileSync(join(manager, slice, unit, "cgroup.procs"), "utf8");
@@ -706,6 +713,14 @@ export class DetachedDriver implements Driver {
   private stopping = new Set<string>();
   /** Per unit: when it first looked dead. */
   private down = new Map<string, number>();
+  /** Per unit: the pid of its run this process started and hasn't seen end. Such a run tells its own end (its child's
+      exit), so the restart watch needn't look for it; a run with no entry here (adopted from an earlier server) does. */
+  private own = new Map<string, number>();
+  /** Per unit: its start under way, settled once its record is written (or the start failed). */
+  private starting = new Map<string, Promise<void>>();
+  /** Ends told since the restart watch's current pass began: a pass that saw nothing left to watch stands down only
+      when none came while it ran. */
+  private ended = 0;
   constructor(
     private readonly stopGraceMs = 15_000,
     private readonly opts: DetachedOptions = {},
@@ -859,9 +874,27 @@ export class DetachedDriver implements Driver {
         }
         this.exits.delete(spec.unit);
         this.signals.delete(spec.unit);
+        this.own.set(spec.unit, pid);
         child.once("exit", (code, sig) => {
           this.exits.set(spec.unit, code ?? (sig ? 128 : null));
           if (sig) this.signals.set(spec.unit, sig);
+          // Only the unit's current run's end counts: an older child's late exit (a restart's or a stop's) marks nothing.
+          const mine = this.own.get(spec.unit) === pid;
+          if (mine) this.own.delete(spec.unit);
+          const judge = () => {
+            // Stopped (its record gone, or going): nothing to start again, nothing to watch.
+            if (this.stopping.has(spec.unit) || !existsSync(this.recFile(spec.unit))) return;
+            // Down from now, not from the watch's first look: a failure is started again restartMs after it ended.
+            if (mine && this.opts.restart && code !== 0 && !this.down.has(spec.unit)) this.down.set(spec.unit, this.now());
+            // Its end is told here: the watch looks again.
+            this.ended++;
+            this.watchUnits();
+          };
+          // A run that ends before its start wrote its record (the start's look still running: ps, off Linux) is
+          // judged once the record is there, never taken for a stopped one.
+          const starting = this.starting.get(spec.unit);
+          if (starting) void starting.then(judge, judge);
+          else judge();
         });
         child.unref();
         const t = await this.view([pid]);
@@ -869,37 +902,61 @@ export class DetachedDriver implements Driver {
       });
     });
   }
-  private async spawnRecorded(spec: UnitSpec, failed?: number, fails?: number[]): Promise<void> {
-    const rec = await this.spawnUnit(spec);
-    // The record holds the unit's env: only its owner reads it.
-    writeWhole(this.recFile(spec.unit), `${JSON.stringify({ ...rec, ...(failed ? { failed } : {}), ...(fails?.length ? { fails } : {}) })}\n`, 0o600);
-    this.down.delete(spec.unit);
+  private spawnRecorded(spec: UnitSpec, failed?: number, fails?: number[]): Promise<void> {
+    const run = (async () => {
+      const rec = await this.spawnUnit(spec);
+      // The record holds the unit's env: only its owner reads it.
+      writeWhole(this.recFile(spec.unit), `${JSON.stringify({ ...rec, ...(failed ? { failed } : {}), ...(fails?.length ? { fails } : {}) })}\n`, 0o600);
+      this.down.delete(spec.unit);
+    })();
+    this.starting.set(spec.unit, run);
+    const done = () => {
+      if (this.starting.get(spec.unit) === run) this.starting.delete(spec.unit);
+    };
+    run.then(done, done);
+    return run;
   }
   async start(spec: UnitSpec) {
     const old = this.rec(spec.unit);
     if (await this.liveNow(old)) return;
-    // A start by someone (up, apply) is a fresh count: its new record has no failures and no gave-up mark.
+    // A start by someone (up, apply) is a fresh count: its new record has no failures and no gave-up mark. Its run is
+    // this process's child, which tells its end: the watch starts then (its exit), not now.
     await this.spawnRecorded(spec);
-    this.watchUnits();
   }
-  /** With `restart`: every tick, start again each recorded unit that ended with a failure. */
+  /**
+   * With `restart`: every tick, start again each recorded unit that ended with a failure. The watch stands only while
+   * something could need it: a unit down awaiting its restart, or a live run that can't tell its own end (adopted from
+   * an earlier server: no child exit to hear). A run this process started tells its end and arms it again; with
+   * nothing left to watch, the pass that finds so stops it, and nothing is read until a run ends or a start adopts.
+   */
   private watchUnits(): void {
     if (!this.opts.restart || this.watch) return;
     this.watch = setInterval(() => void this.tick(), restartTickMs(this.restartMs));
     this.watch.unref();
   }
+  /** Whether the restart watch stands (tests). */
+  get watching(): boolean {
+    return this.watch !== null;
+  }
   /** One pass of the restart watch (public for tests). */
   async tick(): Promise<string[]> {
     if (this.ticking) return [];
     this.ticking = true;
+    const ended = this.ended;
     try {
-      return await this.restartFailed();
+      const { did, needed } = await this.restartFailed();
+      if (!needed && this.watch && this.ended === ended) {
+        clearInterval(this.watch);
+        this.watch = null;
+      }
+      return did;
     } finally {
       this.ticking = false;
     }
   }
-  private async restartFailed(): Promise<string[]> {
+  private async restartFailed(): Promise<{ did: string[]; needed: boolean }> {
     const did: string[] = [];
+    let needed = false;
     for (const unit of await this.units("")) {
       if (this.stopping.has(unit)) continue;
       const r = this.rec(unit);
@@ -908,6 +965,8 @@ export class DetachedDriver implements Driver {
       const moved = () => this.stopping.has(unit) || this.rec(unit) !== r;
       if (!r || (await this.liveNow(r))) {
         this.down.delete(unit);
+        // A live run this process didn't start (or no longer knows) can end without telling: look again next tick.
+        if (r && this.own.get(unit) !== r.pid) needed = true;
         continue;
       }
       if (moved()) continue;
@@ -917,7 +976,10 @@ export class DetachedDriver implements Driver {
       const now = this.now();
       const since = this.down.get(unit) ?? now;
       this.down.set(unit, since);
-      if (now - since < this.restartMs) continue;
+      if (now - since < this.restartMs) {
+        needed = true;
+        continue;
+      }
       // This run's failure, after those before it in a row. A run that stayed up stableMs before it failed starts
       // the count afresh; one whose start time isn't recorded (an older record) counts as a quick failure.
       const ran = r.t !== undefined ? since - r.t : 0;
@@ -951,9 +1013,10 @@ export class DetachedDriver implements Driver {
         did.push(`${unit}: started again`);
       } catch (err) {
         did.push(`${unit}: ${(err as Error).message}`);
+        needed = true; // still down: tried again next tick
       }
     }
-    return did;
+    return { did, needed };
   }
   /** Adopt the recorded units at a server start: the watch covers them too. */
   async adopt(): Promise<void> {
@@ -1005,8 +1068,9 @@ export class DetachedDriver implements Driver {
       const giveUp: GiveUpView = r.giveUp ?? { rule: "in-a-row", tries: RESTART_BURST, at: r.gaveUp, exit: typeof exit === "number" ? exit : null, lines: tailLines(this.logFile(unit), 5).map((l) => l.text) };
       return { state: "failed", pid: null, ...(exit !== undefined ? { exit } : {}), gaveUp: true, giveUp, detail: giveUpDetail(giveUp) };
     }
-    // Waiting to be started again, as systemd's auto-restart: its failures in a row, this one included.
-    if (this.opts.restart && this.watch && r.env && exit !== 0) {
+    // Waiting to be started again, as systemd's auto-restart: its failures in a row, this one included. (A run this
+    // process started arms the watch at its exit; any other run is watched while it lives.)
+    if (this.opts.restart && r.env && exit !== 0) {
       const since = this.down.get(unit) ?? this.now();
       const failuresInRow = (r.t !== undefined && since - r.t >= this.stableMs ? 0 : (r.failed ?? 0)) + 1;
       return { state: "activating", pid: null, ...(exit !== undefined ? { exit } : {}), detail: "auto-restart", failuresInRow };

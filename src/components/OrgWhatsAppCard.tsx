@@ -3,6 +3,7 @@ import type { OrgSenderView } from "../../shared/outreach";
 import { getOrgSender, numberWords, putOrgSender } from "../lib/outreach";
 import { toast } from "../lib/ui-state";
 import { Banner } from "./ui";
+import { pollEvery } from "../lib/request-gate";
 
 /** How often the card reads the numbers again while shown, like the org page itself. */
 const LIVE_MS = 10_000;
@@ -18,8 +19,8 @@ export function OrgWhatsAppCard(props: { orgId: string; remoteHost: string | nul
     (id) => getOrgSender(id),
   );
   // Settings → Outreach opens over this page, so a number added, removed or relabelled there shows on the next read.
-  const live = setInterval(() => !document.hidden && !busy() && void refetch(), LIVE_MS);
-  onCleanup(() => clearInterval(live));
+  const stop = pollEvery(() => !document.hidden && !busy() && refetch(), LIVE_MS);
+  onCleanup(stop);
   const [busy, setBusy] = createSignal(false);
   const [error, setError] = createSignal<string | null>(null);
   const pick = async (value: string) => {

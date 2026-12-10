@@ -29,9 +29,12 @@ export interface ListReadTimers {
   clearTimeout(handle: unknown): void;
 }
 
-/** What a read is given: its abort signal, and `progress()` to call whenever bytes arrive. */
+/** What a read is given: its abort signal, `sent()` when the request leaves the page, and `progress()` to call
+    whenever bytes arrive. The hung and still-loading clocks start at `sent()`, never at the ask: a read waiting
+    for a background slot (api.ts readSessionList) has not hung, and a queue is not "still loading" from the server. */
 export interface ListReadIo {
   signal: AbortSignal;
+  sent(): void;
   progress(): void;
 }
 
@@ -80,6 +83,8 @@ export class ListStallError extends Error {
 interface Attempt {
   ctrl: AbortController;
   startedAt: number;
+  /** The request left the page (`io.sent()`): before that it waits for a background slot, which is not a hang. */
+  sent: boolean;
 }
 
 const realTimers: ListReadTimers = {
@@ -154,7 +159,10 @@ export class ListReads<T> {
         return;
       }
     }
-    const covered = opts.within !== undefined && this.lastStart >= this.timers.now() - opts.within;
+    // A read asked for and not yet sent is current too: it is waiting for a background slot (api.ts), and
+    // its send is what `within` measures from. Without this, every ask during the wait sent one more behind it.
+    const unsent = this.current !== null && !this.current.sent;
+    const covered = opts.within !== undefined && (unsent || this.lastStart >= this.timers.now() - opts.within);
     if (this.current) {
       if (!covered) this.dirty = true;
       return;
@@ -192,15 +200,25 @@ export class ListReads<T> {
 
   private start(): void {
     this.dirty = false;
-    const a: Attempt = { ctrl: new AbortController(), startedAt: this.timers.now() };
+    const a: Attempt = { ctrl: new AbortController(), startedAt: 0, sent: false };
     this.current = a;
-    this.lastStart = a.startedAt;
-    this.sent++;
-    if (this.slowTimer === null && !this.slowOn) this.slowTimer = this.timers.setTimeout(() => this.setSlow(true), this.slowMs);
-    this.armStall(a);
+    const io: ListReadIo = {
+      signal: a.ctrl.signal,
+      // The request is being sent now: the clocks and the ordering start here, not at the ask.
+      sent: () => {
+        if (this.current !== a) return;
+        a.sent = true;
+        a.startedAt = this.timers.now();
+        this.lastStart = a.startedAt;
+        this.sent++;
+        if (this.slowTimer === null && !this.slowOn) this.slowTimer = this.timers.setTimeout(() => this.setSlow(true), this.slowMs);
+        this.armStall(a);
+      },
+      progress: () => this.current === a && this.armStall(a),
+    };
     let answer: Promise<T>;
     try {
-      answer = this.opts.read({ signal: a.ctrl.signal, progress: () => this.current === a && this.armStall(a) });
+      answer = this.opts.read(io);
     } catch (err) {
       answer = Promise.reject(err);
     }

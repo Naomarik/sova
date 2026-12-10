@@ -50,7 +50,7 @@ import { PROJECT_MODE_PREFIX, PROJECT_MODES_DIR, projectModeArg, projectToolName
 import { isApproved } from "../../pi-config/extensions/mode/project-tools-approval.ts";
 import { projectToolDefinitions, withdrawnDefinition } from "../../pi-config/extensions/mode/project-tools.ts";
 import { SANDBOX_DISCOVER_EVENT, SANDBOX_STATE_EVENT } from "../../pi-config/extensions/sandbox/state.ts";
-import { backendsOf, routeAll, routeNotice, routeWriter, slotNotice, usable, type Discovery, type ProfileRoute, type SlotRoute } from "../../pi-config/extensions/mode/routing.ts";
+import { agentSlotReason, backendsOf, routeAll, routeNotice, routeWriter, slotNotice, usable, type Discovery, type ProfileRoute, type SlotRoute } from "../../pi-config/extensions/mode/routing.ts";
 import { SPEC_WRITER_LABEL, specBackends, specKey } from "../../pi-config/extensions/mode/spec.ts";
 import { NO_HELPER_PROFILE_FLAG, OFF_PROFILE_ID, pickableHelpers, profilesReader, resolveSubagents, type ResolvedSubagents } from "../../pi-config/extensions/subagents/subagent-profiles.ts";
 import { readConnectedAccounts } from "../../pi-config/extensions/subagents/builtin-profiles.ts";
@@ -572,6 +572,8 @@ export class ModeEngine {
       retry: route.via === "primary" && route.fallback && usable(route.fallback) ? route.fallback.choice : null,
       ...(route.via === "fallback" ? { reason: route.primary.reason ?? "primary unavailable" } : {}),
       ...(route.via === "none" ? { reason: `${why || "primary unavailable"}${route.fallback ? "" : "; no fallback is set"}` } : {}),
+      // What the agent reads: a model the user's settings turned off is never named (the card keeps `reason`).
+      ...(route.via !== "primary" ? { agentReason: agentSlotReason(route)! } : {}),
     };
   }
 

@@ -47,7 +47,7 @@ function overseerIdFromLog(orgId: string, projectId: string, sessionId: string, 
   try {
     const row = hostOf(orgId)
       .log.rows({ session: spawner, events: ["gather/start", "baton/start"] })
-      .find((r) => (r.event === "gather/start" || r.event === "baton/start") && isObj(r.envelope) && r.envelope.sessionId === sessionId);
+      .find((r) => isObj(r.envelope) && r.envelope.sessionId === sessionId);
     const id = row && isObj(row.envelope) ? str(row.envelope.overseerId) : "";
     return id || undefined;
   } catch {

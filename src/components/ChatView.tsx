@@ -24,7 +24,7 @@ import type {
 import { createTurnOwner, goTo } from "../lib/overseer";
 import { batonComposerGate } from "../lib/baton-strip";
 import { tuiOnlyCommand } from "../lib/slash";
-import { UnackedSends } from "../lib/unacked-sends";
+import { keptAtHello, UnackedSends } from "../lib/unacked-sends";
 import { commandOf, UnlistedSends } from "../lib/command-wait";
 import { CardClicks, CLICK_NOT_DELIVERED, handBack, reopenCards, type Unsent } from "../lib/hand-back";
 import { courier, Outbox, sendsOf, sendsOnTheWay, takeBackHere, type Frame } from "../lib/chat-outbox";
@@ -42,12 +42,13 @@ import { CARD_TOOL, type OverseerCard } from "../../shared/overseer-card";
 import { cardFold, openCards } from "../lib/overseer";
 import { CardJumpContext } from "../lib/card-refs";
 import { AlignAnswerContext, type AlignAnswer } from "./AlignDocCard";
-import { acceptAllMessage, choosePick, clearPicks, composeWithPicks, optionPick, pickCount, picksLabel, picksOf, prunePicks, samePicks } from "../lib/align-picks";
+import { acceptAllMessage, choosePick, goAheadMessage, clearPicks, composeWithPicks, optionPick, pickCount, picksLabel, picksOf, prunePicks, samePicks } from "../lib/align-picks";
 import { BatonStrip } from "./BatonStrip";
 import { PairedLines } from "./PairedLines";
 import { createLimits } from "../lib/mode-menu";
 import { sandboxOffMissing, sandboxStateOf, type SandboxState } from "../lib/sandbox";
 import { ApiError, createSession, fetchPlaybooks, playbookRunsApi, approveSchedule, fetchTranscriptRows, forkSession, getAlignTriage, getChatClaudeAccounts, getOverseerAutonomy, getSubagentProfiles, revokeOverseerPermit, revokeSchedule, setSandbox, setSessionArchived, wsUrl } from "../lib/api";
+import { pollReads } from "../lib/request-gate";
 import { adversarialReview, NO_REVIEWER, reviewRequestMessage } from "../lib/align-review";
 import type { MemoryStatus, OverseerAutonomy, ScheduleInfo, V1EventFrame, V2EventFrame } from "../../shared/protocol";
 import { memoryRowWords, memoryTurnWords } from "../lib/memory-ui";
@@ -103,7 +104,7 @@ import {
 import { remotePlaceOf } from "../lib/remote-session";
 import { createReconnectingSocket } from "../lib/socket";
 import { backWords, EMPTY_FEED, feedOnFailure, feedOnHello, feedOnNote, feedOnOpen, feedOnRefused, feedOnReset, feedOnTurnStart, feedBanner, type ErrorFeed, type FeedSay } from "../lib/error-feed";
-import { closeHandsBack, composerWait, errorHandsBack, FILE_READ_WAIT_MS, heldWhileAsleep, holdsSends, mayWake, WAIT_START, WakeQueue, waitAtOpen, waitOnHello, waitOnOpen, waitOnSleep, waitOnStatus, waitOnWake, waitReason, type ChatWait } from "../lib/chat-wait";
+import { closeHandsBack, composerWait, errorHandsBack, FILE_READ_WAIT_MS, heldWhileAsleep, holdsSends, mayWake, slowStartReason, WAIT_START, WakeQueue, waitAtOpen, waitOnClose, waitOnHello, waitOnOpen, waitOnSleep, waitOnStatus, waitOnWake, waitReason, type ChatWait } from "../lib/chat-wait";
 import { workingSplit } from "../lib/workers";
 import { providerWait, watchProviderWaits } from "../lib/provider-waiting";
 import { waitingSentence } from "../../shared/provider-limits";
@@ -354,6 +355,9 @@ export function ChatView(props: {
   /** Whether this connection's chat has said its hello: until then Send and the composer's controls
       wait (§chat.transcript/instant-open, lib/chat-wait). Every connection starts without it. */
   const [wait, setWait] = createSignal<ChatWait>(WAIT_START);
+  /** This connection's start is slow, and the server said why: a merge queue step holds the agents' CPU
+      (`start_slow`, lib/chat-wait STARTING_SLOW). Reset by every hello and every new connection. */
+  const [startSlow, setStartSlow] = createSignal(false);
   // "Open in Session" from an Explanations card: once the transcript is here (hello), land on that
   // explanation's row. Only a jump waiting for this session is claimed, and only once; one whose
   // row isn't here is fetched, down to it.
@@ -423,8 +427,22 @@ export function ChatView(props: {
   };
   if (props.overseer) {
     refreshAutonomy();
-    const timer = setInterval(refreshAutonomy, 15_000);
-    onCleanup(() => clearInterval(timer));
+    // The 15 s re-read is a background refresh (one waiting at most); the open and a revoke stay click reads.
+    // A read withdrawn while it waited answers null, which is no answer: the last count stays on screen.
+    const reads = pollReads();
+    const timer = setInterval(() => {
+      if (!props.overseer) return;
+      void reads.run(() => getOverseerAutonomy()).then(
+        (a) => {
+          if (a) setAutonomy(a);
+        },
+        () => {},
+      );
+    }, 15_000);
+    onCleanup(() => {
+      reads.stop();
+      clearInterval(timer);
+    });
   }
   const revokePermit = async (id: string): Promise<string | null> => {
     try {
@@ -981,6 +999,7 @@ export function ChatView(props: {
       setEverOpened(true);
       setFeed(feedOnOpen);
       setWait(waitOnOpen(untrack(wait)));
+      setStartSlow(false);
       beforeHello.clear();
       // hello follows and replaces everything; dialogs belonged to the old connection.
       if (isReconnect) setDialogs([]);
@@ -992,6 +1011,17 @@ export function ChatView(props: {
     // yet acknowledged will be answered, and the reconnect resends nothing, so it comes back to the
     // composer now, rows and all, said once, instead of reading Sending… (shared/chat-frame).
     onClose(code) {
+      // A new connection is a new start (§chat.transcript/instant-open): the slow line's reason was this one's.
+      setStartSlow(false);
+      // A start that failed only for being slow (§app.chat-processes): the socket never starts it again. The chat
+      // reads asleep, as one closed for being quiet does, so the person's next send (or a model switch) is the retry
+      // that wakes it; the StartError banner keeps its reason until then.
+      const slept = waitOnClose(untrack(wait), code);
+      if (slept) {
+        giveUpStart();
+        setWait(slept);
+        return;
+      }
       const conn = closeHandsBack(untrack(wait), code);
       if (conn !== null) handBackTooBig(conn);
     },
@@ -1037,27 +1067,21 @@ export function ChatView(props: {
             olderRows.hello(msg);
             setNewFrom(msg.after !== undefined ? firstHeld : (msg.items[0]?.id ?? null));
             setHelloed(true);
+            setStartSlow(false);
             setWait(waitOnHello(untrack(wait)));
             const helloStep = feedOnHello(untrack(feed));
             setFeed(helloStep.feed);
             sayFeed(helloStep.says);
             setHellos((n) => n + 1);
-            // What this connection carried from before its hello (held while the chat started) is
-            // given to the chat after the hello, so the hello can't list it: its Sending… rows stay.
-            // Acknowledged or not: a chat starting holds its hello (reply timings) while it takes them,
-            // so its acks can come first. One the hello already lists (by its words) is its row now.
+            // What this connection carried from before its hello (held while the chat started), and what it sent
+            // that the chat hasn't acknowledged (the server sends it again after the chat's link dropped), keeps its
+            // Sending… row; one the hello already lists (by its words) is its row now (lib/unacked-sends keptAtHello).
             const listed = (msg.items as TranscriptItem[]).flatMap((it) => (it.kind === "user" && it.text ? [it.text] : []));
-            const kept = beforeHello.size
-              ? live.entries
-                  .filter((e) => e.kind === "user" && !e.started && e.state !== "delivered" && !!e.id && beforeHello.has(e.id))
-                  .filter((e) => {
-                    const i = e.kind === "user" ? listed.indexOf(e.text) : -1;
-                    if (i === -1) return true;
-                    listed.splice(i, 1);
-                    return false;
-                  })
-                  .map((e) => structuredClone(unwrap(e)))
-              : [];
+            const unackedHere = unacked.of(untrack(wait).conn);
+            const kept =
+              beforeHello.size || unackedHere.size
+                ? keptAtHello(live.entries, { listed, beforeHello, unacked: unackedHere }).map((e) => structuredClone(unwrap(e)))
+                : [];
             beforeHello.clear();
             // A client that connects mid-compaction shows it, as the compaction_start it missed would.
             setLive(reconcile({ ...emptyLive(), running: msg.isStreaming || kept.length > 0, activity: msg.isCompacting ? "Compacting context" : null }));
@@ -1099,6 +1123,7 @@ export function ChatView(props: {
         // composer stay, and no socket is held until something needs the chat (wake).
         case "closed": {
           setCode(null);
+          setStartSlow(false);
           setWait(waitOnSleep(untrack(wait)));
           sawGone = !props.summary?.()?.chat;
           socket.close();
@@ -1330,6 +1355,11 @@ export function ChatView(props: {
         case "code":
           setCode(codeView(msg));
           break;
+        // Before its hello: this start is slow because a merge queue step holds the agents' CPU, so the note over the
+        // transcript's end says why in place of Connecting (§chat.transcript/instant-open).
+        case "start_slow":
+          setStartSlow(true);
+          break;
         // A card was raised, revised or answered: shown now, not at the next poll.
         case "cards_changed":
           raisedCards?.refresh();
@@ -1418,9 +1448,10 @@ export function ChatView(props: {
               // A command it names makes no user row: its text comes back from here (a click: its card).
               const named = unacked.take(msg.clientId, handedBack);
               const taken = handBackSends(named ? [named] : []);
-              // Refused before the hello, the chat never had it: its row goes, as the text is back.
+              // Refused before the hello, the chat never had it: its row goes, as the text is back. So does the row of
+              // one the chat may have had (its link dropped and stayed down): the next hello shows it if it arrived.
               const unopened = errorHandsBack(untrack(wait)) !== null;
-              if (unopened && msg.clientId) {
+              if ((unopened || msg.maybeSent) && msg.clientId) {
                 const id = msg.clientId;
                 setLive(produce((s) => void (s.entries = s.entries.filter((e) => !(e.kind === "user" && e.id === id)))));
               }
@@ -1582,16 +1613,21 @@ export function ChatView(props: {
     hold(msg);
     return true;
   };
-  /** The tab gave up connecting (or Stop before anything went): what the outbox kept never goes;
-      its sends' rows go back to the composer, its requests are refused. */
-  const giveUpWake = () => {
-    const sends = sendsOf(outbox.take());
-    const ids = new Set(sends.keys());
+  /** Nothing the tab held for a start that is over runs: the reads a menu asked for are refused, and a request still
+      held is settled as unanswered. Sends are the person's to keep — asleep, they are the retry. */
+  const giveUpStart = () => {
     readers.drop();
     for (const id of [...heldRequests]) {
       heldRequests.delete(id);
       settleRequest(id, { ok: false, reason: "disconnected", message: "The chat didn't start. Try again." });
     }
+  };
+  /** The tab gave up connecting (or Stop before anything went): what the outbox kept never goes;
+      its sends' rows go back to the composer, its requests are refused. */
+  const giveUpWake = () => {
+    const sends = sendsOf(outbox.take());
+    const ids = new Set(sends.keys());
+    giveUpStart();
     if (!ids.size) return;
     // A "/word" waiting for the command list has no row: its text comes back from its frame.
     const rowless = [...sends].filter(([id]) => !handedBack.has(id) && !live.entries.some((e) => e.kind === "user" && e.id === id));
@@ -1940,8 +1976,13 @@ export function ChatView(props: {
       action strip, so reading the list itself there rebuilt every strip's buttons on each change
       of the list (an append, a turn-end reload, each chunk of a tail-first hello's history). */
   const listHere = createMemo(() => !!items());
-  /** The connection's own reason to wait, or null (lib/chat-wait waitReason). */
-  const waitingReason = (): ComposerReason | null => waitReason(socket.status(), wait()) ?? (listHere() ? null : waitReason("connecting", wait()));
+  /** The connection's own reason to wait, or null (lib/chat-wait waitReason). A start the server called slow
+      (§chat.transcript/instant-open) says why instead, while its hello is still to come: the note and the composer's
+      quiet reason both read it, so assistive technology hears the same words the eye sees. */
+  const waitingReason = (): ComposerReason | null => {
+    const reason = waitReason(socket.status(), wait()) ?? (listHere() ? null : waitReason("connecting", wait()));
+    return slowStartReason(reason, { slow: startSlow(), ready: wait().ready });
+  };
   // Offer cards (§chat.offers/card): an ordinary chat's, read from the server, again after each turn.
   const offers = props.overseer || props.projectOverseer ? undefined : createOfferControls(() => props.path, (c) => !!c.toolCallId, () => !archivedPane() && !batonGate() && !hostGate());
   if (offers) createEffect(on(() => live.running, (now, before) => void (before && !now && offers.refresh()), { defer: true }));
@@ -2090,6 +2131,11 @@ export function ChatView(props: {
         clearPicks(props.path, doc);
         focusComposerAfter(press);
       }
+    },
+    goAhead: (doc) => {
+      if (alignAnswer.goBlocked()) return;
+      const press = presses.take();
+      if (send(goAheadMessage(doc), false, [])) focusComposerAfter(press);
     },
     review: () => chatReview(),
     reviewBlocked: () => alignAnswer.goBlocked() ?? (!reviewerSet.error && reviewerSet() === false ? NO_REVIEWER : null),

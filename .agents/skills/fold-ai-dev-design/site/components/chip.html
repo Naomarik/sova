@@ -90,8 +90,8 @@
         <div class="table-wrap"><table class="table">
           <thead><tr><th>Class</th><th>Role</th><th>Notes</th></tr></thead>
           <tbody>
-          <tr><td class="text-mono">.chip</td><td>Base — pill, mono micro, uppercase</td><td><code>--r-full</code> <code>--fs-micro</code></td></tr>
-          <tr><td class="text-mono">.chip-dot</td><td>6px dot inheriting <code>currentColor</code></td><td>Structural, not decorative</td></tr>
+          <tr><td class="text-mono">.chip</td><td>Base — pill, 16px tall, semibold mono caps</td><td><code>--r-full</code>; text from <code>--fs-micro</code>, never under 9.5px</td></tr>
+          <tr><td class="text-mono">.chip-dot</td><td>Dot inheriting <code>currentColor</code>: 4px inside a chip, its own size alone</td><td>Structural, not decorative</td></tr>
           <tr><td class="text-mono">.chip-success|warn|error|info|accent</td><td>Status color</td><td>Sets text and dot</td></tr>
           <tr><td class="text-mono">.chip-solid</td><td>Soft background fill</td><td>Pairs with a status class</td></tr>
           <tr><td class="text-mono">.chip-count</td><td>Tabular numerals, no uppercase</td><td>For counts only</td></tr>
@@ -104,7 +104,8 @@
           <thead><tr><th>Token</th><th>Role here</th></tr></thead>
           <tbody>
           <tr><td class="text-mono">--r-full</td><td>The pill shape that separates status from action.</td></tr>
-          <tr><td class="text-mono">--fs-micro</td><td>11px label.</td></tr>
+          <tr><td class="text-mono">--fs-micro</td><td>The chip text is 1.5px under it, never below 9.5px.</td></tr>
+          <tr><td class="text-mono">--fw-semibold</td><td>The chip label weight.</td></tr>
           <tr><td class="text-mono">--status-*</td><td>Text color per status.</td></tr>
           <tr><td class="text-mono">--status-*-bg</td><td>Fill for <code>.chip-solid</code>.</td></tr>
           </tbody>
@@ -115,11 +116,11 @@
         <div class="do-dont">
           <div class="do">
             <p class="text-eyebrow text-success">Do</p>
-            <ul><li><b>Always include the dot and the word</b> — hue alone fails for colorblind users and in sunlight.</li><li><b>Keep chip labels to one or two words</b> — it is a label, not a sentence.</li><li><b>Use `.chip-count` for numbers</b> — tabular numerals stop a column from jittering.</li></ul>
+            <ul><li><b>Use `.chip` for every status pill, tag and count</b> — one chip cannot drift; a second look always does.</li><li><b>Always include the dot and the word</b> — hue alone fails for colorblind users and in sunlight.</li><li><b>Keep chip labels to one or two words</b> — it is a label, not a sentence.</li><li><b>Use `.chip-count` for numbers</b> — tabular numerals stop a column from jittering.</li></ul>
           </div>
           <div class="dont">
             <p class="text-eyebrow text-error">Don't</p>
-            <ul><li><b>Put a click handler on a chip</b> — if it does something it is a button — use `.button-sm`.</li><li><b>Invent a sixth status color</b> — four statuses plus accent cover every run state.</li><li><b>Use a chip as a tag input</b> — that is a combobox.</li></ul>
+            <ul><li><b>Put a click handler on a chip</b> — if it does something it is a button — use `.button-sm`.</li><li><b>Invent a sixth status color</b> — four statuses plus accent cover every run state.</li><li><b>Use a chip as a tag input</b> — that is a combobox.</li><li><b>Hand-roll a pill</b> — a span with its own radius and padding compiles, looks close, and drifts from every other chip.</li><li><b>Give a chip a local font-size, padding, vertical-align or margin to line it up</b> — the nudge hides a fault in `.chip` on one screen and is wrong the day `.chip` is fixed.</li></ul>
           </div>
         </div>
       </section>

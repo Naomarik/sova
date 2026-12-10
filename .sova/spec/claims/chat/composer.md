@@ -316,6 +316,8 @@ Stop is on screen and usable: during a reply and during a compaction. Stop's hov
   counting as `Enter`, §app.overseer/quick-actions), an alignment card's Go With Recommendations
   and Review Plan / Review Implementation, a send from the Overseer's Ideas panel, Send Playbook
   and Regenerate.
+- An alignment card's Begin (§chat.alignment/card) sends on your behalf too, and follows the
+  same rule.
 - Rewind and a tour's Ask About This Step still put focus in the textarea: they leave text there
   to edit and send nothing.
 - The mic never moves focus: its press keeps the textarea's focus and selection, and dictated text
@@ -918,7 +920,14 @@ that holds:
   repository: never counted as ready;
 - "1 checking" (a dry run running counts as checking);
 - "{n} queued" (an approval whose dry run comes first counts as queued);
-- "{n} worktrees" (no dot).
+- "{n} landed" with the double check (`check-double`, in the success colour) in place of the branch
+  icon and no dot, only when every worktree it shows has landed: each reads Landed, Merged or Landed · cleaned up,
+  the branches the session row's landed mark counts (§app.session-list/content-rules "Row line
+  3"); "1 landed" for one; its accessible name and hover say it, then the window's summary in
+  brackets when that says more ("Worktrees: 3 landed (1 landed · 1 merged · 1 cleaned up)"; one:
+  "Worktrees: 1 landed");
+- "{n} worktrees" (no dot), a chat with some branches landed and the rest in no state above
+  included: it never leads with what has landed while work is still open.
 
 A chat with no worktrees has no control. At a narrow width the control shows the number alone, and
 its words stay in its accessible name ("Worktrees: 2 ready · 1 queued"). It is a button with
@@ -927,7 +936,10 @@ and returns focus to the control (with the Land menu or a Land confirmation (§c
 Escape closes that first).
 
 **The Worktrees modal** is titled "Worktrees", with the chat's title and a summary under it ("2 ready
-· 1 queued · 1 landed"), and the header's ✕, which closes it. The body explains nothing about Land;
+· 1 queued · 1 landed"), and the header's ✕, which closes it. When every row has landed, as the
+control counts it, the summary is the double check and "{n} landed" alone ("✓✓ 11 landed", Merged
+and cleaned-up rows counted with them); a chat with any row not landed keeps its summary state by
+state. The body explains nothing about Land;
 while a served row's queue is paused, one line says so, naming its project (one line for each paused
 project), with its why, and that Land still takes the approval. Then comes one row per worktree
 (dropped ones left out):
@@ -1108,10 +1120,11 @@ The actions are the merge verbs (§app.project-services/merge-verbs). Land sends
 showed, so a branch that moved meanwhile lands what the user saw (§app.merge-queue/approve). After one, the row is read again
 at once and then follows the queue's feed. A refusal shows its reason under the row and leaves the
 row as it was. The modal, the control and the pane's Worktrees rows (§chat.worktrees/pane) read the
-same state, so they always agree. The chat's row in the session list shows its worktree count and one
-mark per branch state that holds, each counted over the same rows by the same rule from the rows
-the list last read, as a symbol and (with more than one worktree) its figure, with its words in
-its hover; how far it can lag is §app.session-list/content-rules "Row line 3". Nothing here shows live state or offers a restart.
+same state, so they always agree. The chat's row in the session list shows how many of its
+worktrees haven't landed, one mark per branch state that holds and a landed mark, each counted
+over the same rows by the same rule from the rows the list last read, as a symbol and (with more
+than one worktree) its figure, with its words in its hover; a chat whose every branch has landed
+reads "{n} landed" here and shows the landed mark alone there; how far it can lag is §app.session-list/content-rules "Row line 3". Nothing here shows live state or offers a restart.
 
 ## §chat.composer/land-confirm — Land asks once
 

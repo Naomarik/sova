@@ -186,6 +186,43 @@ describe("watchFeedInputs", () => {
     }
   });
 
+  test("a watch lost while no window is open is set again as soon as one opens, not at the next re-sync", async () => {
+    const f = fixture();
+    const cwd = join(f.sessionsDir, "--w--");
+    const handles = new Map<string, FSWatcher>();
+    const heard: (string | null)[] = [];
+    let listening = false;
+    const stop = watchFeedInputs(() => {}, {
+      sessionsDir: f.sessionsDir,
+      liveDir: f.liveDir,
+      roots: () => [],
+      liveSignature: () => "same",
+      liveCheckMs: 50,
+      resyncMs: 60_000,
+      periodicWhile: () => listening,
+      files: (p) => heard.push(p),
+      watch: ((dir: string, ...rest: unknown[]) => {
+        const w = (watch as (...a: unknown[]) => FSWatcher)(dir, ...rest);
+        handles.set(dir, w);
+        return w;
+      }) as typeof watch,
+    });
+    try {
+      handles.get(cwd)!.emit("error", new Error("lost"));
+      await sleep(30);
+      heard.length = 0;
+      writeFileSync(join(cwd, "a.jsonl"), "{}\n");
+      await sleep(200);
+      assert.ok(!heard.includes(join(cwd, "a.jsonl")), "no watch: nothing heard while no window is open");
+      listening = true; // a window opens
+      await sleep(300); // a live check passes
+      writeFileSync(join(cwd, "b.jsonl"), "{}\n");
+      assert.ok(await until(() => heard.includes(join(cwd, "b.jsonl")), 1000), "watched again: a write in it is heard at once");
+    } finally {
+      stop();
+    }
+  });
+
   test("an in-process store write (the list generation) is a change; nothing after stop", async () => {
     const f = fixture();
     let n = 0;

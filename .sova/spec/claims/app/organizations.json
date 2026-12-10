@@ -358,12 +358,15 @@
       "server/build-loadout.ts",
       "server/project-worktrees.ts",
       "server/project-worktrees.test.ts",
-      "server/project-coding-later.test.ts"
+      "server/project-coding-later.test.ts",
+      "server/build-worktree-paths.test.ts",
+      "server/orgs.ts",
+      "server/projects/registry.ts"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-08T02:46Z",
-      "source": "pi-session:2336cfe9-1781-4aaf-9e21-56d6c36df1d5#40f01816"
+      "at": "2026-12-09T22:25Z",
+      "source": "pi-session:2336cfe9-1781-4aaf-9e21-56d6c36df1d5#eb93178e"
     }
   },
   "§app.organizations/person-page": {

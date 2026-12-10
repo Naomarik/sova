@@ -27,8 +27,8 @@ import { READINESS_MARKER } from "./session-scan";
 import { stateViewOf } from "./harness/pi/state";
 import { WORKTREES } from "./harness/state-kinds";
 import { settleDraftsSoon } from "./settle-drafts";
-import { DIRTY_TTL_MS, execGit, gitInputsStamp, gitRefsStamp, type GitRunner, linkedCheckoutOf, queueTargetOfTree, repoRefsToken, worktreeInsights, type WorktreeInsights } from "./worktrees";
-import { besideGone, goneTreeState, ledgerFile, type GoneState } from "./removed-worktrees";
+import { DIRTY_TTL_MS, execGit, gitInputsStamp, gitRefsStamp, type GitRunner, linkedCheckoutOf, passToken, queueTargetOfTree, repoRefsToken, withSharedTokens, worktreeInsights, type WorktreeInsights } from "./worktrees";
+import { besideGone, goneTreeState, ledgerFile, siblingFolders, type GonePass, type GoneState } from "./removed-worktrees";
 import { sessionRowChanged, sessionsChanged } from "./list-generation";
 import { opTrack } from "./stall-recorder";
 import { needsRestart } from "./restart-paths";
@@ -1653,6 +1653,19 @@ const active = new Map<string, RefreshInput>();
 /** Sessions an explicit inspection asked to re-read every tree's dirty state for. */
 const forced = new Set<string>();
 let draining: Promise<void> | null = null;
+/** The drain's pass so far: what its reads have read once (§app/idle-git-cache). Every stamp the drain takes — a gone
+    folder's folders, refs and removal ledger, and a live tree's quietStamp — shares it, so a repository's refs are read
+    once for the whole drain. Null between drains, and from the moment a re-read is queued for something that moved: a
+    session re-read must take its stamps after the move the listing that queued it found, never a reading older than that,
+    or its old stamp would be stored again and the next listing would queue it again for as long as the drain lasts. */
+let drainPass: Map<string, unknown> | null = null;
+/** The pass a draining session's read shares: the drain's, or a new one after something moved. */
+const drainTokens = (): Map<string, unknown> => (drainPass ??= new Map());
+/** A fact outside a session moved (a ref, the removal ledger, a queue's switch): the readings the drain shares are older
+    than it, so its next read starts a new pass. */
+const forgetDrainPass = (): void => {
+  drainPass = null;
+};
 
 /** How long a tree's dirty reading may stand in this refresh (§chat.worktrees/dirty-freshness):
     0 when the file or row moved or someone looked, 5 minutes for an idle session's merged, clean
@@ -1663,29 +1676,51 @@ let draining: Promise<void> | null = null;
 function stampsOf(paths: readonly string[], together?: Map<string, unknown>): string | undefined {
   const parts = paths.map((p) => {
     const st = deps.treeStamp?.(p, together) ?? null;
-    return st === "gone" ? goneStamp(p, paths.filter((x) => x !== p)) : st;
+    return st === "gone" ? goneStamp(p, paths.filter((x) => x !== p), together) : st;
   });
   return parts.some((p) => p === null) ? undefined : parts.join("\n");
 }
 
 /** What a gone tree's answer rests on, read without Git; null when a folder it looks in has refs that can't be read
-    that way (the 20 s cadence then). The folder coming back changes its own stamp. */
-function goneStamp(path: string, others: readonly string[]): string | null {
+    that way (the 20 s cadence then). The folder coming back changes its own stamp. `together`: the pass's shared tokens
+    (a listing's, or a readiness drain's): every gone tree beside one repository reads its branch list once, and every
+    gone tree under one parent folder lists it once, however many chats their trees belong to. */
+function goneStamp(path: string, others: readonly string[], together?: Map<string, unknown>): string | null {
   if (!deps.goneStamps) return null;
+  if (!together) return readGoneStamp(path, others);
+  return withSharedTokens(together, () => readGoneStamp(path, others));
+}
+
+function readGoneStamp(path: string, others: readonly string[]): string | null {
   const parts = ["gone"];
-  try {
-    const st = statSync(ledgerFile(), { bigint: true });
-    parts.push(`${st.ino}:${st.size}:${st.mtimeNs}`);
-  } catch {
-    parts.push("absent");
-  }
-  for (const cwd of [...new Set([...others, ...besideGone(path)])]) {
-    if (!cwd || !existsSync(cwd)) {
+  parts.push(passToken("gone-ledger", () => {
+    try {
+      // Not stamp-memo's stampOf: no ctime here, so a chmod or a link-count change alone reads nothing again.
+      const st = statSync(ledgerFile(), { bigint: true });
+      return `${st.ino}:${st.size}:${st.mtimeNs}`;
+    } catch {
+      return "absent";
+    }
+  }));
+  const pass: GonePass = {
+    // A parent folder's names are joined and sorted once for the pass, however many gone trees sit under it, and a
+    // folder's presence is asked once.
+    siblings: (parent) => passToken(`gone-siblings:${parent}`, () => {
+      try {
+        return siblingFolders(parent);
+      } catch {
+        return [];
+      }
+    }),
+    there: (dir) => passToken(`gone-there:${dir}`, () => existsSync(dir)),
+  };
+  for (const cwd of [...new Set([...others, ...besideGone(path, 4, pass)])]) {
+    if (!cwd || !pass.there(cwd)) {
       parts.push(`${cwd}=absent`);
       continue;
     }
     // Not a checkout: the read skips it (no base there) until a `.git` appears.
-    if (!existsSync(join(cwd, ".git"))) {
+    if (!pass.there(join(cwd, ".git"))) {
       parts.push(`${cwd}=no-git`);
       continue;
     }
@@ -1749,7 +1784,7 @@ export async function idleReadinessOf(s: SessionSummary): Promise<SessionReadine
   return computeReadiness(idle, facts, () => false);
 }
 
-async function refresh(input: RefreshInput): Promise<void> {
+async function refresh(input: RefreshInput, together?: Map<string, unknown>): Promise<void> {
   const s = input.row;
   const current = () => {
     if (active.get(s.path) !== input || queued.has(s.path)) return false;
@@ -1784,7 +1819,7 @@ async function refresh(input: RefreshInput): Promise<void> {
   const fresh = forced.delete(s.path) || !prev || prev.key !== input.key || prev.file !== input.file;
   const longDirty = !fresh && !!facts?.trees.some((t) => dirtyTtlFor(s, t.path, false) > DIRTY_TTL_MS);
   // Taken before Git is read: a commit landing during the read is never certified as seen.
-  const before = facts ? stampsOf(facts.trees.filter((t) => t.status !== "dropped" && t.session === s.id).map((t) => t.path)) : undefined;
+  const before = facts ? stampsOf(facts.trees.filter((t) => t.status !== "dropped" && t.session === s.id).map((t) => t.path), together) : undefined;
   const watch = facts ? watchStamp(facts, s.id) : undefined;
   const pushAt = facts ? pushStampOf(s, facts) : null;
   // Readiness only for the sessions it covers; the others' reads are for their branches alone.
@@ -1920,6 +1955,7 @@ function checkInputs(): number {
       if (watchStamp(hit.facts, hit.row.id, together) === hit.watch) continue;
     }
     forced.add(path);
+    forgetDrainPass();
     queued.set(path, fileInput(hit.row));
     n++;
   }
@@ -2007,6 +2043,7 @@ export function rereadReadiness(path: string): void {
 function requeue(path: string): void {
   const hit = cache.get(path);
   if (!hit || queued.has(path)) return;
+  forgetDrainPass();
   forced.add(path);
   queued.set(path, fileInput(hit.row));
   void drain();
@@ -2025,13 +2062,17 @@ function drain(): Promise<void> {
       try {
         // Its file-system calls, as an upper bound (an awaited read: whatever ran meanwhile counts too).
         const done = fsWork();
-        await refresh(input).catch((err) => console.warn(`[readiness] ${path}: ${(err as Error).message}`));
+        // One drain is one pass over the sessions due (§app.idle-git-cache): what their gone trees have in common (a
+        // repository's branch list, a parent folder's entries, a gone folder's own folders, the removal ledger's stat) is
+        // read once for them; forgetDrainPass starts it over once something has moved.
+        await refresh(input, drainTokens()).catch((err) => console.warn(`[readiness] ${path}: ${(err as Error).message}`));
         done("readiness read", 1);
       } finally {
         if (active.get(path) === input) active.delete(path);
       }
     }
   })().finally(() => {
+    drainPass = null;
     draining = null;
   });
   return draining;
@@ -2082,7 +2123,10 @@ function overlayOf(s: SessionSummary): SessionReadiness | undefined {
   // An idle answer stands while its trees' stamps and its push ref stay put: no re-read by age (§app/idle-git-cache).
   const idleHit = !!hit?.stamps && !runningNow(s);
   const treesMoved = idleHit && (stampsOf(hit!.value?.trees.map((t) => t.path) ?? [], listingStats()) !== hit!.stamps || (hit!.push !== undefined && !!hit!.facts && pushStampOf(s, hit!.facts) !== hit!.push));
-  if (treesMoved) forced.add(s.path);
+  if (treesMoved) {
+    forgetDrainPass();
+    forced.add(s.path);
+  }
   const moved = !hit || hit.key !== input.key || hit.file !== input.file || treesMoved;
   const aged = !parked(s) && !idleHit && !!hit?.scan?.found && deps.now() - hit.at >= READINESS_TTL_MS;
   if (moved || aged) {
@@ -2226,6 +2270,7 @@ export async function worktreesRemoved(paths: readonly string[]): Promise<void> 
   if (paths.length === 0) return;
   for (const p of paths) deps.insights.forget?.(p);
   const gone = new Set(paths.map(canonical));
+  forgetDrainPass();
   const reread = (path: string, input: RefreshInput) => {
     forced.add(path);
     queued.set(path, { ...input });

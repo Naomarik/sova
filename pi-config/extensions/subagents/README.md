@@ -413,7 +413,14 @@ blocked choices, and `agent_spawn`,
 `team_create`, and `team_add` reject one with a reason — whether it was named
 explicitly, taken from an agentType definition, or inherited from the parent
 session's model. The reason says whether the model is off everywhere or only for
-subagents, because those take different switches to undo. For non-pi backends the
+subagents, because those take different switches to undo, and it tells the agent to
+look the name the user gave up again in `agent_models`: exactly one allowed match is
+started (and the user told which copy), several or none are asked about; a model a
+subagent profile routed keeps its fallback-or-ask rule (`policy.ts` `spawnRefusal`).
+What an agent reads of a profile or team default the policy refuses (the `/team`
+planning text, a member's route line, a kind's refusal, a duty's fallback notice) never
+names that model: a turned-off primary reads as turned off in the user's model
+settings, a turned-off fallback as none (`agentDenial`). For non-pi backends the
 backend id doubles as the provider (`claude-code` above), and a model-less spec on
 a disabled backend is rejected too, since its default model is that provider's. A
 `claude-code` spawn is checked under `claude-code` first and then, as the pi worker it runs

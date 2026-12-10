@@ -38,6 +38,7 @@ const cache = new Map<string, { at: number; stamp: string; value: Promise<Projec
     stamp). A repository made, removed or moved anywhere on the way up changes it. */
 function lookStamp(path: string): string {
   const parts: string[] = [];
+  // Its own stamps, not stamp-memo's stampOf: a folder by identity only (dev and inode), a `.git` file with its dev too.
   const of = (p: string, file: boolean): string => {
     try {
       const st = statSync(p, { bigint: true });
@@ -123,11 +124,14 @@ export function projectOf(rawCwd: string | undefined | null, deps: ProjectDeps =
   const value = find(path, deps.git ?? git, sure);
   const entry = { at: now, stamp, value };
   cache.set(path, entry);
-  // Only Git's own answer stands on the stamp; a timeout's or a failed spawn's lives TTL_MS at most.
-  void value.then(() => {
-    if (!sure.definitive) entry.stamp = "";
-  });
-  value.catch(() => cache.get(path) === entry && cache.delete(path));
+  // Only Git's own answer stands on the stamp; a timeout's or a failed spawn's lives TTL_MS at most. A failed read is
+  // forgotten (one handler for both, so a rejection never leaves an unhandled derived promise).
+  value.then(
+    () => {
+      if (!sure.definitive) entry.stamp = "";
+    },
+    () => cache.get(path) === entry && cache.delete(path),
+  );
   if (cache.size > 5000) cache.delete(cache.keys().next().value!);
   return value;
 }

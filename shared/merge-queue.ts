@@ -1109,6 +1109,10 @@ export interface MergeQueueView {
   off?: true;
   /** The run checking now. */
   current?: MergeRun;
+  /** The agents' CPU hold while a step of this queue's run (a dry run's included) checks: the checks go first and
+   *  chats, their jobs and services together may use at most `cores`. Absent when no step runs under the limit here
+   *  (the limit is off, or can't apply), and from a server that predates it. */
+  hold?: import("./agent-cpu").AgentCpuHold;
   /** Entries in state `checking`: the one whose run is `current`, or one tested and held (a paused landing). */
   checking: MergeEntry[];
   /** Queued entries in line order (`position` 1…). */

@@ -66,7 +66,8 @@ export interface FeedWatchOptions {
   live?: () => void;
   /** Whether the periodic checks run now (default always): the live check every LIVE_CHECK_MS, its `checks`, and the
       folder re-sync every RESYNC_MS. Off (no window listens), the watches stay and a live record written still
-      checks the records and the open chats' folders at once; only the clock-driven re-reads wait. */
+      checks the records and the open chats' folders at once; only the clock-driven re-reads wait. The first live check
+      after it turns on re-syncs the folders: a watch lost while it was off is set again then. */
   periodicWhile?: () => boolean;
   /** Where the out-of-watches line goes, and the watch itself (tests). */
   log?: (line: string) => void;
@@ -498,8 +499,18 @@ export function watchFeedInputs(changed: () => void, opts: FeedWatchOptions = {}
   sync();
   checkLive();
   const offGeneration = onSessionsChanged(changed);
+  /** Whether the last live check ran: off (no window), a watch that errored stays lost and `asked` stays as it was. */
+  let wasOn = periodicOn();
   const periodic = (): void => {
-    if (!periodicOn()) return;
+    const on = periodicOn();
+    const back = on && !wasOn;
+    wasOn = on;
+    if (!on) return;
+    if (back) {
+      // A window opened: a watch lost while none listened is set again now, not at the next re-sync.
+      asked.clear();
+      sync();
+    }
     noteTimerWork("feed watch live check");
     checkLive();
     checkActive();

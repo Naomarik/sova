@@ -65,15 +65,34 @@ function writeAtomic(file: string, text: string): void {
 	fs.renameSync(tmp, file);
 }
 
-/** Publish a source's items for a chat, replacing what it published before; none removes its file. */
+/**
+ * Who hears of each publish, at once: a function the process's host sets at `globalThis[Symbol.for(WAKES_WRITTEN_KEY)]`,
+ * called with the folder and the chat's session file. A Sova chat's host tells its server, whose keeper follows that
+ * folder from then on; with no host (a terminal pi, a test) nobody is told. A hook that throws changes nothing here.
+ */
+export const WAKES_WRITTEN_KEY = "sova.wakes-written.v1";
+function told(store: WakeStore): void {
+	const fn = (globalThis as Record<symbol, unknown>)[Symbol.for(WAKES_WRITTEN_KEY)];
+	if (typeof fn !== "function") return;
+	try {
+		fn(store.dir, store.path);
+	} catch {
+		/* the keeper's own passes still find it */
+	}
+}
+
+/** Publish a source's items for a chat, replacing what it published before; none removes its file. Either way the
+    host is told (`WAKES_WRITTEN_KEY`). */
 export function publishWakes(store: WakeStore, source: string, items: WakeItem[], now = Date.now()): void {
 	const file = path.join(store.dir, recordName(store.sessionId, source));
 	if (!items.length) {
 		fs.rmSync(file, { force: true });
+		told(store);
 		return;
 	}
 	const record: WakeRecord = { v: 1, source, sessionId: store.sessionId, path: store.path, items, syncedAt: now };
 	writeAtomic(file, `${JSON.stringify(record)}\n`);
+	told(store);
 }
 
 /** Every record in the directory. A file that doesn't read as one is left out, never fatal. */

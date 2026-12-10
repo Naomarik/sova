@@ -86,7 +86,7 @@ describe("a chip", () => {
   });
 
   test("a chip may not take one of Sova's own words on a row", () => {
-    for (const w of ["TUI", "tui", "Draft", "restart pending", "Restart Pending", "1 follow-up", "12 follow-ups", "merged", "stale", "in progress", "blocked", "ready to merge", "waiting for your OK", "not marked done", "Not Marked Done", "ready to land", "done", "Done", "1 done", "3 done", "removed", "down", "refused", "hidden", "read only", "Read Only", "display may be wrong", "update needed", "2 of 3", "0 of 1", "1 topic", "2 topics", "job running", "Compressed"]) {
+    for (const w of ["TUI", "tui", "Draft", "restart pending", "Restart Pending", "1 follow-up", "12 follow-ups", "merged", "stale", "in progress", "blocked", "ready to merge", "waiting for your OK", "not marked done", "Not Marked Done", "ready to land", "done", "Done", "1 done", "3 done", "removed", "down", "refused", "hidden", "read only", "Read Only", "display may be wrong", "update needed", "2 of 3", "0 of 1", "1 topic", "2 topics", "job running", "Compressed", "landed", "Landed", "just now", "yesterday", "5m ago", "2h ago", "3d ago", "Mar 4", "Dec 14, 2025"]) {
       assert.equal(isRowSovaWord(w), true, w);
       assert.equal(validRowChip({ label: w, tone: "ok" }, ext), null, w);
     }
@@ -94,6 +94,7 @@ describe("a chip", () => {
     assert.equal(isRowSovaWord("replying"), false, "no longer on the row: the time column shows a time while it replies");
     assert.equal(isRowSovaWord("2 of 3 checks"), false, "only the bare count is Sova's");
     assert.equal(isRowSovaWord("2 topics left"), false, "only the bare topic count is Sova's");
+    for (const w of ["5m ago!", "ago", "March 4", "Mar 4 release", "build 2h"]) assert.equal(isRowSovaWord(w), false, `${w}: only the time's own shapes`);
   });
 
   test("every branch status the row says is Sova's, from the headline's own table, at any count", () => {
@@ -106,8 +107,8 @@ describe("a chip", () => {
         assert.equal(validRowChip({ label: w, tone: "ok" }, ext), null, w);
       }
     // And the words as the chat says them today, spelled out, so the table can't drift from them unseen.
-    for (const w of ["1 needs a fix", "2 need a fix", "1 needs you", "3 need you", "2 ready", "1 checking", "2 queued", "1 worktree", "3 worktrees"]) assert.equal(isRowSovaWord(w), true, w);
-    for (const w of ["needs a fix", "ready", "queued", "2 ready soon", "worktrees", "a1 queued"]) assert.equal(isRowSovaWord(w), false, w);
+    for (const w of ["1 needs a fix", "2 need a fix", "1 needs you", "3 need you", "2 ready", "1 checking", "2 queued", "1 landed", "8 landed", "1 worktree", "3 worktrees"]) assert.equal(isRowSovaWord(w), true, w);
+    for (const w of ["needs a fix", "ready", "queued", "2 ready soon", "worktrees", "a1 queued", "8 landed today"]) assert.equal(isRowSovaWord(w), false, w);
   });
 
   test("its tooltip names its extension", () => {

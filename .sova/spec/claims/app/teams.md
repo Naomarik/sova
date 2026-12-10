@@ -348,7 +348,9 @@ starts again or reloads.
   call (an unknown op, a field the op doesn't take, today's refusals) answers with its reason, then that op's guide.
 - **Names the chat reads.** Results name the folded ops, and so does every message Sova sends the chat: a worker's
   wake, a team's question, report or notice, a returned item, /team's planning message and a playbook run's start
-  message name `agent_ops <op>` and `team_ops <op>`, never a tool the chat doesn't have (a chat still running
+  message name `agent_ops <op>` and `team_ops <op>`, never a tool the chat doesn't have (a spawn or
+  team member refused because its model is turned off says to search `agent_ops models` again,
+  §app.settings-dialog/models; a chat still running
   with the 13 from an older Sova is named its own tools). A report's "for more" line and a question's answer line
   read the same on screen in either form: the transcript takes `[Use agent_ops transcript for more.]` as it takes `[Use agent_transcript for
   more.]`, a flag that leaves the report's body (§chat.transcript/transcript-items).

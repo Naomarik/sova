@@ -1,4 +1,6 @@
 import { retirementViewOf } from "../worktree-retire-view";
+import { agentCpu } from "../agent-cpu";
+import type { AgentCpuHold } from "../../shared/agent-cpu";
 import { pendingWhileOff, viewWhileOff } from "../cleanup-switch";
 import { queueQuietWork } from "./card-port";
 import { copyShapeOf } from "./copy";
@@ -64,7 +66,7 @@ import { squashes } from "./run";
 import { countRestart, decisionAnsweredEvent, noticeEvent, pauseEvent, restartCauseOf, runEndedEvent, stepEnded, stepEvent } from "./activity";
 import { HOOK_TIMEOUT_MAX, parseDefinition, type ProjectDef, remoteOf } from "../../shared/project-contract";
 import type { ChecksOf, EstimateRun, RunInput, RunMerge, RunOutcome, ThreadEvent, WakeThread } from "./contract";
-import { branchTips, countBetween, type Git, isAncestor, ownCommitsPast, realGit, revParse, statusArgs, worktreesNow, worktreesOf } from "./guard";
+import { branchRows, branchTips, type BranchRow, type Git, isAncestor, ownCommitsPast, realGit, revParse, statusArgs, type Worktree, worktreesNow, worktreesOf } from "./guard";
 import { type BranchLeft, branchLanded, branchLeft, type LandingRecords, NO_LANDINGS, registerQueueReading } from "../nothing-left";
 import { gitRefsStamp, type GitRunner } from "../worktrees";
 import { canLand, checkoutOf, dirtyWhy, firstParents, landTip, pushTip } from "./land";
@@ -229,6 +231,21 @@ export class MergeFailure extends Error {
   ) {
     super(message);
   }
+}
+
+/** A Ready row's facts that one branch head and one target head fix for good (§app.merge-queue/view). */
+interface RowFacts {
+  /** The branch head these facts are for (the pair's other half is the target head that keyed them). */
+  commit: string;
+  /** The branch's commits the target doesn't have. */
+  ahead: number;
+  /** The head's subject reads as a temporary commit ("TEMP …"), which keeps its row off the list unless the row is
+   *  drafts alone. */
+  temp: boolean;
+  /** Its committer date (ISO 8601), or "" when git couldn't say. */
+  headAt: string;
+  /** The size of `target...head`, or nothing when git couldn't say; absent until a row passing the filters needs it. */
+  lines?: { added?: number; removed?: number };
 }
 
 export interface QueueDeps {
@@ -428,6 +445,17 @@ let viewSeq = 0;
 const seqOfView = new WeakMap<MergeQueueView, number>();
 /** A view's number (viewSeq), as publish passes it; undefined for a view this process didn't build. */
 export const viewSeqOf = (v: MergeQueueView): number | undefined => seqOfView.get(v);
+
+/**
+ * The agents' hold a queue's view carries (shared/agent-cpu.ts AgentCpuHold): only while this queue is checking — its
+ * run, or a dry run — and only when the server holds the agents (`hold`; null when no step runs under the limit here).
+ * Pure, so the view's one rule is tested without a run.
+ */
+export const agentsHoldFor = (
+  v: Pick<MergeQueueView, "current">,
+  trialNow: MergeQueueView["trialNow"],
+  hold: AgentCpuHold | null,
+): AgentCpuHold | null => (v.current || trialNow ? hold : null);
 
 export class ProjectQueue {
   readonly store: QueueStore;
@@ -1028,7 +1056,12 @@ export class ProjectQueue {
     // What retirement did here, as it last wrote it: no git (§chat.worktrees/retirement).
     // Switched off (../cleanup-switch.ts): the ledger only, never the saved list.
     const retirement = viewWhileOff(retirementViewOf(this.root, pendingWhileOff()));
-    const out: MergeQueueView = { ...v, served, ...(off ? { off: true as const } : {}), ...(hold ? { release: structuredClone(hold) } : {}), ...(d.invalid ? { invalid: d.invalid } : {}), ...(readyRows.length ? { ready: readyRows } : {}), ...(thread ? { thread } : {}), ...chats, ...(tryRun ? { tryRun: structuredClone(tryRun) } : {}), ...(this.q.trials?.length ? { trials: structuredClone(this.q.trials) } : {}), ...this.trialFields(), ...(settings ? { settings } : {}), ...(retirement ? { retirement } : {}), ...this.knownFields(), ...this.eventFields(), ...(await this.publishFields(v, thread, d.def)) };
+    // The agents' CPU hold while this queue's run checks (a dry run's included): the Checking now row shows what the
+    // agents keep. It is the server's one hold, so a project whose queue is between two steps of its own run may still
+    // show it; an idle queue never does. Absent when no limit applies (holdFact is null).
+    const trial = this.trialFields();
+    const agentsHold = agentsHoldFor(v, trial.trialNow, agentCpu().holdFact());
+    const out: MergeQueueView = { ...v, served, ...(off ? { off: true as const } : {}), ...(agentsHold ? { hold: agentsHold } : {}), ...(hold ? { release: structuredClone(hold) } : {}), ...(d.invalid ? { invalid: d.invalid } : {}), ...(readyRows.length ? { ready: readyRows } : {}), ...(thread ? { thread } : {}), ...chats, ...(tryRun ? { tryRun: structuredClone(tryRun) } : {}), ...(this.q.trials?.length ? { trials: structuredClone(this.q.trials) } : {}), ...trial, ...(settings ? { settings } : {}), ...(retirement ? { retirement } : {}), ...this.knownFields(), ...this.eventFields(), ...(await this.publishFields(v, thread, d.def)) };
     seqOfView.set(out, seq);
     return out;
   }
@@ -1584,6 +1617,58 @@ export class ProjectQueue {
   forgetReady(): void {
     this.readyCache = null;
   }
+  /** A Ready row's facts that one branch head and one target head fix for good (§app.merge-queue/view): its commits past
+   *  the target, its subject and date, and the size of its change. A branch moving or the target landing makes a new
+   *  pair, never edits these, so a pair is read once however often the list rebuilds. */
+  private rowFacts = new Map<string, RowFacts>();
+  private static readonly MAX_ROW_FACTS = 4000;
+
+  /** A row's facts for `w`: the pair's saved facts, else the one listing's row when it read exactly this head (its
+   *  %(objectname)), else the branch read on its own. A row read at another commit is never used or saved for this
+   *  head: a branch that moved while the list was being built is read again, not mixed with the head the list is
+   *  answering for. */
+  private async rowFactsOf(head: string, w: Worktree, row: BranchRow | undefined): Promise<RowFacts> {
+    const key = `${head}\0${w.head}`;
+    const saved = this.rowFacts.get(key);
+    if (saved) return saved;
+    const listed = row && row.oid === w.head ? row : undefined;
+    // A read that fails answers as it always has (0 commits, no date) for this rebuild, and is kept by nobody: the next
+    // rebuild asks git again rather than serving a failure as a fact.
+    let read = !!listed;
+    let ahead = listed?.ahead ?? 0;
+    if (!listed) {
+      const count = await this.git(["rev-list", "--count", `${head}..${w.head}`], this.root);
+      read = count.code === 0;
+      ahead = count.code === 0 ? Number(count.stdout.trim()) || 0 : 0;
+    }
+    // Whether it reads as a temporary commit, and when it last changed (the head's committer date).
+    let subjectRaw = "";
+    let headAtRaw = "";
+    if (listed) [subjectRaw, headAtRaw] = [listed.subject, listed.headAt];
+    else {
+      const log = await this.git(["log", "-1", "--format=%s%x1f%cI", w.head!], this.root);
+      read = read && log.code === 0;
+      [subjectRaw = "", headAtRaw = ""] = log.stdout.trim().split("\u001f");
+    }
+    const facts: RowFacts = { commit: w.head!, ahead, temp: /^temp\b/i.test(subjectRaw.trim()), headAt: headAtRaw.trim() };
+    if (read) {
+      if (this.rowFacts.size >= ProjectQueue.MAX_ROW_FACTS) this.rowFacts.delete(this.rowFacts.keys().next().value!);
+      this.rowFacts.set(key, facts);
+    }
+    return facts;
+  }
+
+  /** The size of the pair's change, read for a row that passes the list's filters and kept for the pair like the rest:
+   *  it can't change while neither head does. A read that fails answers no numbers this rebuild and is not kept. */
+  private async rowLinesOf(head: string, facts: RowFacts): Promise<{ added?: number; removed?: number }> {
+    if (facts.lines) return facts.lines;
+    const short = await this.git(["diff", "--shortstat", `${head}...${facts.commit}`], this.root);
+    if (short.code !== 0) return {};
+    const lines = { added: Number(/(\d+) insertion/.exec(short.stdout)?.[1] ?? 0), removed: Number(/(\d+) deletion/.exec(short.stdout)?.[1] ?? 0) };
+    facts.lines = lines;
+    return lines;
+  }
+
   /** Ready, not approved (the view's Land list), re-read at most every 15 s or when the target moves. */
   private async readyList(head: string, redrafted: ReadonlySet<string> = new Set(), tips: () => Promise<ReadonlyMap<string, string>> = this.tipsNow()): Promise<MergeReady[]> {
     // Kept while neither the target nor any worktree's head moved (a new commit on a branch is read at once). Which
@@ -1593,10 +1678,27 @@ export class ProjectQueue {
     if (this.readyCache && this.readyCache.head === head && this.readyCache.heads === heads && this.now() - this.readyCache.at < 15_000) return this.withMarks(this.filterReady(this.readyCache.list, redrafted));
     const out: MergeReady[] = [];
     const made = await this.queueMadeNow();
+    // Each worktree's leftover work is read once per rebuild, however often the list asks (§chat.worktrees/nothing-left):
+    // the drafts half reads its saved answer before starting git, so the second pass asks none.
+    const leftAt = new Map<string, Promise<BranchLeft | null>>();
+    const leftOfTree = (w: Worktree): Promise<BranchLeft | null> => {
+      const key = `${w.path}\0${w.branch}\0${w.head}`;
+      let p = leftAt.get(key);
+      if (!p) leftAt.set(key, (p = this.leftOf(w.branch!, w.head!, w.path, head, true)));
+      return p;
+    };
     // The answers are kept per head and target, so only a move of the target reads any again: a few at a time, since
     // the heads with work each run a trial merge.
     const asked = trees.filter((w) => w.branch && w.head && w.path !== this.root && existsSync(w.path));
-    for (let i = 0; i < asked.length; i += 4) await Promise.all(asked.slice(i, i + 4).map((w) => this.leftOf(w.branch!, w.head!, w.path, head)));
+    for (let i = 0; i < asked.length; i += 4) await Promise.all(asked.slice(i, i + 4).map((w) => leftOfTree(w)));
+    // Every branch's facts in one read for those whose pair isn't known yet (guard.ts branchRows), read only when one
+    // is missing: each row still taken only where the listing read the head this rebuild began from.
+    let listed: Promise<Map<string, BranchRow> | null> | null = null;
+    const listedRow = async (w: Worktree): Promise<BranchRow | undefined> => {
+      if (this.rowFacts.has(`${head}\0${w.head}`)) return undefined;
+      listed ??= branchRows(this.git, this.root, head);
+      return (await listed)?.get(w.branch!);
+    };
     for (const w of trees) {
       if (!w.branch || !w.head || w.path === this.root || w.branch === this.q.target || w.branch === "master" || w.branch === "main" || !existsSync(w.path)) continue;
       if (sovaOwnBranch(w.branch)) continue;
@@ -1604,21 +1706,16 @@ export class ProjectQueue {
       if (await this.queueOwned(w.path, made)) continue;
       // The one answer (§chat.worktrees/nothing-left): nothing left is on no list, drafts alone keep the row, and a branch
       // git can't read stays listed.
-      const left = await this.leftOf(w.branch, w.head, w.path, head);
+      const left = await leftOfTree(w);
       if (left?.nothingLeft) continue;
       const draftsOnly = left && !left.code.left ? left.drafts.length : 0;
-      const ahead = await countBetween(this.git, this.root, head, w.head);
-      // Its subject and when it last changed (the head's committer date), in one read.
-      const [subjectRaw = "", headAtRaw = ""] = (await this.git(["log", "-1", "--format=%s%x1f%cI", w.head], this.root)).stdout.trim().split("\u001f");
-      const subject = subjectRaw.trim();
-      const headAt = headAtRaw.trim();
-      if (!draftsOnly && /^temp\b/i.test(subject)) continue;
+      const facts = await this.rowFactsOf(head, w, await listedRow(w));
+      if (!draftsOnly && facts.temp) continue;
       const st = await this.git(statusArgs("--porcelain"), w.path);
       if (st.code !== 0 || st.stdout.trim()) continue;
       const owner = ownerId(await this.deps.ownerOf?.(this.root, w.branch, w.path).catch(() => null));
-      const short = await this.git(["diff", "--shortstat", `${head}...${w.head}`], this.root);
-      const lines = short.code === 0 ? { added: Number(/(\d+) insertion/.exec(short.stdout)?.[1] ?? 0), removed: Number(/(\d+) deletion/.exec(short.stdout)?.[1] ?? 0) } : {};
-      out.push({ branch: w.branch, worktree: w.path, commit: w.head, ahead, ...lines, ...(draftsOnly ? { draftsOnly } : {}), ...(left ? { left: { whole: left.whole, code: left.codeOnly } } : { left: { whole: "unknown", code: "unknown" } }), ...(headAt ? { headAt } : {}), ...(owner ? { session: owner.session, ...(owner.archived ? { sessionArchived: true as const } : {}) } : {}) });
+      const lines = await this.rowLinesOf(head, facts);
+      out.push({ branch: w.branch, worktree: w.path, commit: w.head, ahead: facts.ahead, ...lines, ...(draftsOnly ? { draftsOnly } : {}), ...(left ? { left: { whole: left.whole, code: left.codeOnly } } : { left: { whole: "unknown", code: "unknown" } }), ...(facts.headAt ? { headAt: facts.headAt } : {}), ...(owner ? { session: owner.session, ...(owner.archived ? { sessionArchived: true as const } : {}) } : {}) });
     }
     this.readyCache = { at: this.now(), head, heads, list: out };
     return this.withMarks(this.filterReady(out, redrafted));
@@ -1644,12 +1741,12 @@ export class ProjectQueue {
 
   /** The shared answer for a commit of this project's (§chat.worktrees/nothing-left), from every entry and git; null: it
    *  couldn't be read at all, which is never nothing. */
-  private leftOf(branch: string, head: string, folder: string | undefined, targetHead: string): Promise<BranchLeft | null> {
+  private leftOf(branch: string, head: string, folder: string | undefined, targetHead: string, onHead = false): Promise<BranchLeft | null> {
     const git: GitRunner = async (args, o) => {
       const r = await this.git([...args], o.cwd, o.env ? { env: { ...process.env, ...o.env } } : undefined);
       return { code: r.code, stdout: r.stdout, stderr: r.stderr };
     };
-    return branchLeft({ root: this.root, folder, branch, head, target: { name: this.q.target, oid: targetHead }, git }).catch(() => null);
+    return branchLeft({ root: this.root, folder, branch, head, target: { name: this.q.target, oid: targetHead }, git, ...(onHead ? { onHead } : {}) }).catch(() => null);
   }
 
   /** What the shared answer reads of this queue: all its entries, never the view's newest 20. */

@@ -19,6 +19,7 @@ import type { OwnerRequestCard } from "./project-assistant";
 import type { TransportAgentNote } from "./transport-agent-card";
 import type { CardInfo } from "./transcript-cards";
 import type { ChatProfileState } from "./profile-switch";
+import type { AgentCpuHold } from "./agent-cpu";
 export type { ChatProfileState, ProfileSwitchResult, ProfileSwitchTarget } from "./profile-switch";
 export type { WakeInfo };
 /** release.start's body beyond `project` (Release with Options, the operator's alone; none: a plain start), and what
@@ -3088,6 +3089,13 @@ export type ChatCodeState = "current" | "older" | "reloading" | "failed";
     older bundle, which doesn't know `closed`, stays down too instead of reopening the chat. */
 export const CHAT_CLOSED_CLOSE_CODE = 4422;
 
+/**
+ * The close code of a chat socket whose start failed only for being slow (§app.chat-processes, §chat.transcript/states):
+ * the person's next send, or Reconnect, tries again — the socket never does, so one 60 s attempt is the budget and a
+ * tab does not bank a second. src/lib/socket.ts PERMANENT_CLOSE lists it, like 4422.
+ */
+export const CHAT_SLOW_START_CLOSE_CODE = 4423;
+
 export type ChatServerMessage =
   /** First message after connect: current transcript + live state + context fill.
       thinking = the session's active thinking level (one of off…max), clamped to its model. */
@@ -3116,6 +3124,10 @@ export type ChatServerMessage =
       has its own agent and folder: not the Overseer, a project overseer or assistant, or a gathering
       session); absent where it doesn't, and from servers that predate shell mode. */
   | { type: "hello"; items: TranscriptItem[]; isStreaming: boolean; isCompacting?: boolean; model: string | null; thinking: string; context: ContextInfo | null; older?: number; olderSummary?: OlderSummary; prefetch?: boolean; alignReview?: boolean; live?: HelloLive; after?: string; cwdFallback?: CwdFallback; shell?: ShellRun[]; shellMode?: true }
+  /** Before its hello, while this chat is still starting and the start is slow because a merge queue step holds the
+      agents' CPU (§chat.transcript/instant-open): the note over the transcript's end says why. Additive: an older
+      server never sends it, and a fast start never does. */
+  | { type: "start_slow" }
   /** Which code a chat in its own process runs (§app.chat-processes/code-pickup). Sent after the
       hello when not current, and to every client on each change; none received = current. A chat
       hosted in the server sends it only to answer `reload_code`. See ChatCodeState. */
@@ -6211,6 +6223,10 @@ export interface MonitorSnapshot {
       systemd's `sova-checks.slice`, under the agents' CPU limit: its whole cgroup. Absent when this
       server places no checks there (the limit can't apply here). */
   checks?: MonitorBucket;
+  /** The hold a running merge queue step places on the agents' CPU (shared/agent-cpu.ts AgentCpuHold): the checks go
+      first, and chats, their background jobs and project services together may use at most `cores`. Absent when no
+      step runs under the limit (nothing is held). Additive. */
+  hold?: AgentCpuHold;
   /** The heaviest processes this tick by CPU, at most 10, across everything measured. */
   topProcs: MonitorProc[];
   sampler: MonitorSampler;

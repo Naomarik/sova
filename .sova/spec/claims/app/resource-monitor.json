@@ -162,12 +162,13 @@
       "server/resource-monitor-history.ts",
       "server/resource-monitor.test.ts",
       "server/index.ts",
-      "shared/protocol.ts"
+      "shared/protocol.ts",
+      "src/lib/cpu-hold.ts"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-03T22:29Z",
-      "source": "pi-session:7e70fd23-ffdc-4a93-8f81-e3340dca0581#8d4deb47"
+      "at": "2026-12-10T01:36Z",
+      "source": "pi-session:4ac4c523-747b-4d0f-9354-1ce67745ceea#82a06783"
     }
   },
   "§app.resource-monitor/stall-recorder": {

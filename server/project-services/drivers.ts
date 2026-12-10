@@ -3,6 +3,7 @@ import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, 
 import { setPriority } from "node:os";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import type { GiveUpView } from "../../shared/project-contract";
+import { REAL_TREE, sliceTree } from "../agent-slices";
 import { macCpu } from "../agent-cpu-mac";
 import { qosArgv, qosOn } from "../agent-cpu-mac/qos";
 import { closeNotes, forgetSession, openNotes, readSessions, sessionsDirOf } from "../agent-cpu-mac/sessions";
@@ -161,7 +162,9 @@ export const realExec: Exec = (file, args, opts = {}) =>
 
 // ---- systemd ------------------------------------------------------------------------------------
 
-export const SLICE = "sova-services.slice";
+/** The project services' slice: the agents' parent's services leaf (server/agent-slices.ts),
+    `sova-agents-services.slice`; `SOVA_SERVICES_SLICE` names another. */
+export const SLICE = REAL_TREE.services;
 
 /** How a long-running unit is made, for a caller other than project services (the chat supervisor):
     its slice, its stop grace, and `restart: false` for no `Restart=` (the caller decides restarts). */
@@ -368,7 +371,11 @@ export function sliceCgroupPath(slice: string): string {
  */
 export function unitCgroupPids(unit: string, manager: string | null = userManagerCgroup()): number[] | null {
   if (!manager) return null;
-  for (const slice of [sliceCgroupPath(SLICE), "app.slice", ""]) {
+  const services = sliceTree().services;
+  // Its own services leaf, the ceiling's old services leaf (a unit an earlier server started, still running until it
+  // restarts), and the two places an adopted unit may be.
+  const legacy = sliceTree().legacy.find((s) => /(^|-)services\.slice$/.test(s)) ?? "sova-services.slice";
+  for (const slice of [...new Set([sliceCgroupPath(services), sliceCgroupPath(legacy), "app.slice", ""])]) {
     let text: string;
     try {
       text = readFileSync(join(manager, slice, unit, "cgroup.procs"), "utf8");

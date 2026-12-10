@@ -26,7 +26,7 @@ that holds something, or on the first file when there are no steps.
 
 **Uncommitted files.** In a comparison that includes a worktree's uncommitted files
 (§chat.changes/endpoint), each file whose change includes uncommitted edits is marked "uncommitted"
-on its file tree row (titled "Not committed yet: Land takes commits only"), and the viewer's
+on its file tree row, a chip in the warn colour with its dot (titled "Not committed yet: Land takes commits only"), and the viewer's
 counts add "· {n} uncommitted", so committed and uncommitted work never read alike. A comparison
 read with no session (a Merge Queue row's) takes its steps from the row's chat's turns when that
 chat is known, else shows the files alone.

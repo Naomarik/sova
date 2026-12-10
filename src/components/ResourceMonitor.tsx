@@ -45,6 +45,7 @@ import {
   type WorkerRow,
 } from "../lib/monitor-view";
 import { createPoll } from "../lib/poll";
+import { holdLine } from "../lib/cpu-hold";
 import { Banner, Icon, trapFocus } from "./ui";
 import "../monitor.css";
 
@@ -178,6 +179,9 @@ export function ResourceMonitor(props: { onClose(): void; titleOf?: TitleOf }) {
                 <div class="monitor-meters">
                   <For each={meters(s())}>{(m) => <Meter m={m} />}</For>
                 </div>
+                {/* A merge queue step holds the agents' CPU while it runs (§app.load-priority/checks): the same line
+                    the Merge Queue's checking row shows. */}
+                <Show when={s().hold}>{(h) => <p class="text-caption text-muted monitor-hold">{holdLine(h())}</p>}</Show>
                 <Show when={memoryParts(s())}>
                   {(parts) => (
                     <dl class="monitor-parts" aria-label="Sova memory, split">
@@ -564,7 +568,7 @@ function WorkerLine(props: { w: WorkerRow; now: number; live: boolean; open: boo
             {props.w.label}
           </span>
           <Show when={isHeuristic(props.w.via)}>
-            <span class="monitor-guess" title={viaWords(props.w.via)}>
+            <span class="chip monitor-guess" title={viaWords(props.w.via)}>
               Guess
             </span>
           </Show>
@@ -590,7 +594,7 @@ function ProcLine(props: { p: ProcRow; depth: 1 | 2 }) {
             {props.p.cmd}
           </span>
           <Show when={isHeuristic(props.p.via)}>
-            <span class="monitor-guess" title={viaWords(props.p.via)}>
+            <span class="chip monitor-guess" title={viaWords(props.p.via)}>
               Guess
             </span>
           </Show>

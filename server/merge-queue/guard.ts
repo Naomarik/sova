@@ -50,6 +50,62 @@ export async function isAncestor(git: Git, cwd: string, a: string, b: string): P
   return (await git(["merge-base", "--is-ancestor", a, b], cwd)).code === 0;
 }
 
+/** One branch's facts a Ready row shows, all fixed by the branch's commit and the target's. */
+export interface BranchRow {
+  /** The branch's tip when it was read. */
+  oid: string;
+  /** Its commits the target doesn't have (`rev-list --count <target>..<oid>`). */
+  ahead: number;
+  /** The tip's subject, as `%(contents:subject)` gives it: read for the temporary-commit check only, whose answer is the
+   *  one `%s` gives (it reads an ASCII prefix, and only a commit message declaring another charset differs in anything
+   *  but its prefix). */
+  subject: string;
+  /** The tip's committer date, ISO 8601, as `%cI` gives it. */
+  headAt: string;
+}
+
+/** The one-read format: the ref, its tip, how far ahead of the target it is, its date and its subject, in that order
+    with NULs (no ref name or subject line ever holds one; a subject may hold anything else, so it comes last). */
+const ROW_FORMAT = "%(refname)%00%(objectname)%00%(ahead-behind:%TARGET%)%00%(committerdate:iso-strict)%00%(contents:subject)";
+
+/** This git has said it can't read `%(ahead-behind:)` (before 2.41): no use starting a read it will refuse every rebuild.
+ *  Tests forget it with forgetBranchRowsSupport. */
+let noAheadBehind = false;
+
+/** Tests: ask this git about ahead-behind again, after a stand-in said it couldn't. */
+export function forgetBranchRowsSupport(): void {
+  noAheadBehind = false;
+}
+
+/**
+ * Every local branch's tip with the facts a Ready row shows, from one `for-each-ref` (`%(ahead-behind:<target>)`, Git
+ * 2.41 and later) instead of a `rev-list --count` and a `log -1` per branch. null: this git can't say it in one read
+ * (no ahead-behind field, a target it can't resolve, a failed read), and the caller reads each branch itself. A tip is
+ * never made up: a line that doesn't parse is left out, and that branch falls back too. Nothing here reads the plain
+ * tips listing (branchTips): a view's entries keep it whatever this read answers.
+ */
+export async function branchRows(git: Git, cwd: string, target: string): Promise<Map<string, BranchRow> | null> {
+  // An empty target is no commit: `%(ahead-behind:)` is a format error, not an answer of zero.
+  if (noAheadBehind || !/^[0-9a-f]{40,64}$/.test(target)) return null;
+  const r = await git(["for-each-ref", `--format=${ROW_FORMAT.replace("%TARGET%", target)}`, "refs/heads/"], cwd);
+  if (r.code !== 0) {
+    // The field itself is unknown: this git is older than 2.41, and asking again every rebuild is waste.
+    if (/unknown field name|expected format/i.test(r.stderr)) noAheadBehind = true;
+    return null;
+  }
+  const out = new Map<string, BranchRow>();
+  for (const line of r.stdout.split("\n")) {
+    const parts = line.split("\0");
+    if (parts.length < 5 || !parts[0]!.startsWith("refs/heads/")) continue;
+    const ahead = /^(\d+) \d+$/.exec(parts[2]!)?.[1];
+    const oid = parts[1]!.trim();
+    if (!ahead || !/^[0-9a-f]{40,64}$/.test(oid)) continue;
+    out.set(parts[0]!.slice("refs/heads/".length), { oid, ahead: Number(ahead), subject: parts.slice(4).join("\0"), headAt: parts[3]!.trim() });
+  }
+  return out;
+}
+
+
 export async function countBetween(git: Git, cwd: string, from: string, to: string): Promise<number> {
   const r = await git(["rev-list", "--count", `${from}..${to}`], cwd);
   return r.code === 0 ? Number(r.stdout.trim()) || 0 : 0;

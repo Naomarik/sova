@@ -13,7 +13,7 @@ after(() => rmSync(process.env.PI_CODING_AGENT_DIR!, { recursive: true, force: t
 test("systemd-run argv: a transient user unit in the services slice, env sorted, argv after --", () => {
   const a = systemdRunArgv({ unit: "sova-svc-abc123-p-1-web", argv: ["node", "server.js", "--port", "4010"], cwd: "/w", env: { B: "2", A: "x y" } });
   // No --collect: a service that gave up stays loaded as failed (start-limit-hit), so a server restart still sees it.
-  assert.deepEqual(a.slice(0, 6), ["--user", "--unit=sova-svc-abc123-p-1-web", "--slice=sova-services.slice", "--quiet", "--working-directory=/w", "--property=StandardInput=null"]);
+  assert.deepEqual(a.slice(0, 6), ["--user", "--unit=sova-svc-abc123-p-1-web", "--slice=sova-agents-services.slice", "--quiet", "--working-directory=/w", "--property=StandardInput=null"]);
   assert.ok(a.includes("--property=KillMode=mixed") && a.includes("--property=Restart=on-failure"));
   assert.ok(a.includes("--property=RestartSec=2") && a.includes("--property=StartLimitIntervalSec=310") && a.includes("--property=StartLimitBurst=5"), "its own start limit, sized from RestartSec and the stable run");
   assert.ok(a.indexOf("--setenv=A=x y") < a.indexOf("--setenv=B=2"), "env in a fixed order");
@@ -250,14 +250,15 @@ test("detached: a unit's record unchanged since the last read is never read agai
 
 test("sliceCgroupPath: a dash in a slice's name is a level, as systemd nests it", () => {
   assert.equal(sliceCgroupPath("sova-services.slice"), "sova.slice/sova-services.slice");
-  assert.equal(sliceCgroupPath(SLICE), "sova.slice/sova-services.slice");
+  assert.equal(sliceCgroupPath("sova-agents-services.slice"), "sova.slice/sova-agents.slice/sova-agents-services.slice");
+  assert.equal(sliceCgroupPath(SLICE), "sova.slice/sova-agents.slice/sova-agents-services.slice");
   assert.equal(sliceCgroupPath("app.slice"), "app.slice");
   assert.equal(sliceCgroupPath("a-b-c.slice"), "a.slice/a-b.slice/a-b-c.slice");
   assert.equal(sliceCgroupPath("-.slice"), "");
   assert.equal(sliceCgroupPath(""), "");
 });
 
-test("unitCgroupPids: a services-slice unit is found where systemd puts it (sova.slice/sova-services.slice), not in a flat sova-services.slice", () => {
+test("unitCgroupPids: a services-slice unit is found where systemd puts it (sova.slice/sova-agents.slice/sova-agents-services.slice), not in a flat one", () => {
   const root = mkdtempSync(join(tmpdir(), "sova-cgroup-"));
   try {
     const manager = join(root, "user.slice", "user-1000.slice", "user@1000.service");
@@ -266,11 +267,17 @@ test("unitCgroupPids: a services-slice unit is found where systemd puts it (sova
     assert.equal(userManagerCgroup(1000, root), manager);
     assert.equal(userManagerCgroup(1001, root), null, "no manager for that user");
     const unit = "sova-svc-abc123-p-1-web.service";
-    const nested = join(manager, "sova.slice", "sova-services.slice", unit);
+    const nested = join(manager, "sova.slice", "sova-agents.slice", "sova-agents-services.slice", unit);
     mkdirSync(nested, { recursive: true });
     writeFileSync(join(nested, "cgroup.procs"), "4242\n4243\n\n");
     assert.deepEqual(unitCgroupPids(unit, manager), [4242, 4243]);
-    // The old, wrong place alone finds nothing: a flat sova-services.slice is not where systemd puts it.
+    // A unit of an earlier server, still in the ceiling's old services leaf, is found there too.
+    const old = join(manager, "sova.slice", "sova-services.slice", unit);
+    mkdirSync(old, { recursive: true });
+    writeFileSync(join(old, "cgroup.procs"), "99\n");
+    rmSync(nested, { recursive: true, force: true });
+    assert.deepEqual(unitCgroupPids(unit, manager), [99], "the legacy services leaf is read as well");
+    // The old, wrong place alone finds nothing: a flat slice is not where systemd puts it.
     const flat = join(root, "flat", "user@1000.service");
     mkdirSync(join(flat, "sova-services.slice", unit), { recursive: true });
     writeFileSync(join(flat, "sova-services.slice", unit, "cgroup.procs"), "77\n");

@@ -35,9 +35,8 @@
 
 /* ---- tabs ---- */
 .pl-tabs .tab { text-decoration: none; }
-.pl-tabs .pl-tab-count { font-family: var(--font-mono); font-size: var(--fs-micro); font-variant-numeric: tabular-nums; color: var(--color-ink-muted); background: var(--color-sunken); border-radius: var(--r-full); padding: 1px 6px; }
-.pl-tabs .tab[aria-selected="true"] .pl-tab-count { color: var(--color-accent); background: var(--color-accent-tint); }
-.pl-tabs .chip { font-size: 10px; padding: 1px 7px; }
+/* The Runs count is a count chip; on the selected tab it takes the tab's accent tint. */
+.pl-tabs .tab[aria-selected="true"] .pl-tab-count { color: var(--color-accent); background: var(--color-accent-tint); border-color: transparent; }
 .pl-panel { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
 
 .pl-section-title { font-size: var(--fs-heading-m); line-height: var(--lh-heading-m); letter-spacing: var(--ls-heading); font-weight: var(--fw-semibold); margin: 0; }
@@ -71,7 +70,6 @@
 .pl-stage-line { display: block; font-size: var(--fs-caption); color: var(--color-ink-2); margin-top: 2px; line-height: 1.4; }
 .pl-stage-end { display: flex; align-items: center; gap: 10px; flex: none; padding-top: 2px; color: var(--color-ink-muted); }
 .pl-stage-dur { font-family: var(--font-mono); font-size: var(--fs-micro); white-space: nowrap; }
-.pl-back { display: inline-flex; align-items: center; gap: 3px; font-family: var(--font-mono); font-size: 10px; color: var(--status-warn); background: var(--status-warn-bg); border-radius: var(--r-full); padding: 1px 6px; white-space: nowrap; }
 .pl-stage-checks { padding: var(--space-3) 14px 14px; border-top: var(--stroke-thin) solid var(--color-border); }
 .pl-stage-warn { margin: 0; padding: var(--space-2) 14px; border-top: var(--stroke-thin) solid var(--color-border); background: var(--status-warn-bg); font-size: var(--fs-caption); color: var(--color-ink-2); }
 .pl-lane + .pl-lane { margin-top: 10px; }
@@ -85,7 +83,7 @@
 .pl-chk.is-cond { border-style: dashed; }
 .pl-chk-name { font-size: var(--fs-caption); font-weight: var(--fw-medium); color: var(--color-ink); min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .pl-chk-meta { font-family: var(--font-mono); font-size: var(--fs-micro); color: var(--color-ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 50%; }
-.pl-tag { display: inline-flex; align-items: center; font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--status-info); background: var(--status-info-bg); border-radius: var(--r-full); padding: 1px 6px; margin-inline-start: 4px; }
+.pl-tag { margin-inline-start: var(--space-1); }
 .pl-checks-note { margin: var(--space-3) 0 0; font-size: var(--fs-caption); color: var(--color-ink-muted); }
 
 /* ---- the stage detail (aside, or a sheet at a folded width) ---- */
@@ -103,7 +101,6 @@
 .pl-who-badge { width: 24px; height: 24px; border-radius: var(--r-sm); display: grid; place-items: center; background: var(--color-sunken); color: var(--color-ink-2); }
 .pl-who-badge.is-ai { background: var(--color-accent-tint); color: var(--color-accent); }
 .pl-who-name { margin: 2px 0 0; font-size: var(--fs-caption); font-weight: var(--fw-semibold); display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
-.pl-who-scope { font-family: var(--font-mono); font-size: 9.5px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-ink-muted); font-weight: var(--fw-regular); background: var(--color-sunken); border-radius: var(--r-full); padding: 0 6px; }
 .pl-who-desc { margin: 3px 0 0; font-size: var(--fs-caption); color: var(--color-ink-2); }
 
 /* ---- master + detail (Runs, Branch stories, Releases) ---- */
@@ -219,10 +216,7 @@
 .pl-changes { display: flex; flex-direction: column; gap: var(--space-2); max-width: 920px; margin: 0; padding: 0; list-style: none; }
 .pl-change { border: var(--stroke-thin) solid var(--color-border); border-radius: var(--r-md); padding: var(--space-3); background: var(--color-surface); }
 .pl-change-top { display: flex; align-items: flex-start; gap: 10px; }
-.pl-change-tag { flex: none; font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.05em; text-transform: uppercase; padding: 2px 6px; border-radius: var(--r-xs); }
-.pl-change-tag.is-add { color: var(--color-accent); background: var(--color-accent-tint); }
-.pl-change-tag.is-change { color: var(--status-info); background: var(--status-info-bg); }
-.pl-change-tag.is-remove { color: var(--status-error); background: var(--status-error-bg); }
+.pl-change-tag { margin-top: var(--chip-first-line); }
 .pl-change-name { margin: 0; font-weight: var(--fw-medium); overflow-wrap: anywhere; }
 .pl-change-why { margin: 6px 0 0; font-size: var(--fs-caption); color: var(--color-ink-2); overflow-wrap: anywhere; }
 .pl-confirm-note { font-size: var(--fs-caption); color: var(--color-ink-2); background: var(--color-sunken); border-radius: var(--r-md); padding: 10px var(--space-3); margin: 0; max-width: 920px; }

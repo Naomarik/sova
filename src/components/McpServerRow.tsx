@@ -27,6 +27,7 @@ import { Chip, Icon, trapFocus } from "./ui";
 import { TextField, Toggle } from "./form";
 import { sentence } from "./WorkerSlotRow";
 import "./McpServers.css";
+import { pollReads } from "../lib/request-gate";
 
 const errText = (err: unknown) => sentence(err instanceof Error ? err.message : String(err));
 
@@ -97,6 +98,8 @@ function SignInDialog(props: { row: McpServerRow; onClose: () => void; onDone: (
   const [error, setError] = createSignal<string | null>(null);
   const [sending, setSending] = createSignal(false);
   let timer: ReturnType<typeof setTimeout> | undefined;
+  /** The sign-in poll: a background read, one waiting at most. */
+  const reads = pollReads();
   let closed = false;
   const url = () => {
     const f = flow();
@@ -112,7 +115,7 @@ function SignInDialog(props: { row: McpServerRow; onClose: () => void; onDone: (
     else if (next.state === "waiting") setError(null);
     if (next.state === "starting" || next.state === "waiting") {
       clearTimeout(timer);
-      timer = setTimeout(() => void readMcpSignIn(props.row.id).then(take, () => take(next)), SIGN_IN_POLL_MS);
+      timer = setTimeout(() => void reads.run(() => readMcpSignIn(props.row.id).then(take, () => take(next))), SIGN_IN_POLL_MS);
     }
   };
   const open = async () => {
@@ -149,6 +152,7 @@ function SignInDialog(props: { row: McpServerRow; onClose: () => void; onDone: (
   };
   const cancel = () => props.onClose();
   onCleanup(() => {
+    reads.stop();
     clearTimeout(timer);
     const f = flow();
     if (!closed && (f?.state === "waiting" || f?.state === "starting")) void cancelMcpSignIn(props.row.id).catch(() => {});

@@ -1969,7 +1969,6 @@ html, body { overflow: clip; overscroll-behavior: none; }
 /* A run's step: its tag held to the name's last word, so only the name wraps; the two part only when even they don't
    fit on one line. */
 .mq-step-tail { display: inline-flex; flex-wrap: wrap; align-items: center; column-gap: var(--space-2); max-width: 100%; }
-.mq-step-tail > .chip { font-weight: var(--fw-regular); }
 .mq-step-end { display: flex; align-items: center; gap: var(--space-2); justify-content: flex-end; flex-wrap: wrap; }
 @container (max-width: 520px) {
   .mq-step { grid-template-columns: 24px minmax(0, 1fr); }

@@ -5,7 +5,7 @@ import { sliceCgroupPath, userManagerCgroup } from "./drivers";
 
 /**
  * Systemd unit events with no program run and no poll: a watch (inotify, through `fs.watch`) on a slice's cgroup
- * folder under the user manager's (`…/user@<uid>.service/sova.slice/sova-services.slice`). systemd makes a unit's
+ * folder under the user manager's (`…/user@<uid>.service/sova.slice/sova-agents.slice/sova-agents-services.slice`). systemd makes a unit's
  * cgroup folder there when the unit starts (each restart too) and removes it once the unit's last process is gone
  * (its main process failing, exiting, or being stopped), so every start and every end of a unit of that slice is
  * told, with nothing to look at in between. Linux with cgroup v2 only: anywhere else the watch is never armed and its
@@ -40,7 +40,7 @@ export interface UnitWatchHandlers {
 export type UnitWatchFactory = (h: UnitWatchHandlers) => UnitWatch;
 
 export interface SliceWatchOptions {
-  /** The slice (`sova-services.slice`). */
+  /** The slice (`sova-agents-services.slice`). */
   slice: string;
   /** Only units whose name starts with this are told (`sova-svc-<state hash>-`); a function is read at each event. */
   prefix: string | (() => string);

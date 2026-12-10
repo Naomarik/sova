@@ -1,7 +1,7 @@
 import { createResource, createSignal, Show } from "solid-js";
 import { agentCoresRule, type AgentCpuState } from "../../shared/agent-cpu";
 import { check } from "../../shared/form-rules";
-import { coresWord, driftLine, firstCeiling, savedLine } from "../lib/agent-cpu";
+import { coresWord, driftLine, firstCeiling, MERGE_QUEUE_HINT, savedLine } from "../lib/agent-cpu";
 import { getAgentCpu, setAgentCpu } from "../lib/api";
 import { announce, toast } from "../lib/ui-state";
 import { NumberField, Toggle } from "./form";
@@ -74,7 +74,7 @@ export function AgentCpuSection() {
               label="Limit agents' CPU"
               hint={
                 s().available
-                  ? "Off by default. On, all agents together, with their background jobs, project services and the merge queue's checks, may use at most the cores you set. The Sova server isn't limited."
+                  ? `Off by default. On, all agents together, with their background jobs, project services and the merge queue's checks, may use at most the cores you set. ${MERGE_QUEUE_HINT} The Sova server isn't limited.`
                   : s().why
               }
               checked={s().maxCores !== null}

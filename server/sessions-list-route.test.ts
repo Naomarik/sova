@@ -72,3 +72,15 @@ test("again=1 builds no row afresh, a window's first read does; both show a chan
   assert.deepEqual(await get("?scope=open"), { ids: ["route-b"], held: "2", glance: "2,0" });
   assert.equal(afresh(), before + 1, "a window's first read is built afresh");
 });
+
+test("a request the page has given up on reads nothing: 204 at once, no build, and the next read is unaffected", async () => {
+  const before = afresh();
+  const gone = new AbortController();
+  gone.abort();
+  const res = await app.request("/api/sessions", { signal: gone.signal });
+  assert.equal(res.status, 204);
+  assert.equal(await res.text(), "");
+  assert.equal(afresh(), before, "no row was built for a request nobody waits for");
+  assert.deepEqual(await get(), { ids: ["route-a", "route-b", "route-c", "route-w"], held: null });
+  assert.equal(afresh(), before + 1, "the next window's first read builds as always");
+});

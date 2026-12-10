@@ -196,6 +196,18 @@
       "source": "pi-session:fd53052d-b6da-49f6-a2fa-a2ecdc5c4c43#6b7e9571"
     }
   },
+  "§chat.worktrees/drafts-reading": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "server/spec-drafts-state.ts",
+      "server/spec-drafts-state.test.ts"
+    ],
+    "requires": [
+      "§chat.worktrees/nothing-left"
+    ]
+  },
   "§chat.worktrees/drafts-safety-net": {
     "kind": "behavior",
     "authority": "accepted",

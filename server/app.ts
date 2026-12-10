@@ -396,6 +396,9 @@ export function buildApp(deps: AppDeps) {
   // the page counts from them in headers (archivedGlance)
   // (§app.decisions/list-rows): a window's first read; it reads the whole list when something needs those rows.
   app.get("/api/sessions", async (c) => {
+    // A request the page gave up on (no byte for 20 s: it aborted and sent again, §app.session-list/list-reads):
+    // nothing is read for it, and an ask still waiting when its turn comes is dropped by feed.snapshot below.
+    if (c.req.raw.signal.aborted) return c.body(null, 204);
     // Several at once (tabs, peers) share a build that started after the request arrived.
     const arrived = Date.now();
     // Labels only for a request that names the pairs it reads (server/session-labels.ts): none, the list as is.
@@ -404,7 +407,9 @@ export function buildApp(deps: AppDeps) {
     const again = c.req.query("again") === "1";
     const feed = sessionFeed();
     // Read inside the feed's turn (snapshot): no comparison runs beside it, so a clean list is the one its version names.
-    const read = (): Promise<SessionSummary[]> => (again ? (feed?.cleanList() ?? listSessions()) : listSessionsAfresh(arrived));
+    // Reads waiting together are one read: `key` keeps a first read and a repeat read from sharing one build, and the
+    // read is made with the latest `arrived` of those waiting, so it started after each of them asked.
+    const read = (at: number): Promise<SessionSummary[]> => (again ? (feed?.cleanList() ?? listSessions()) : listSessionsAfresh(at));
     const answer = (list: SessionSummary[]) => {
       const rows = pairs ? withLabels(list, pairs) : list;
       if (!open) return c.json(rows);
@@ -423,10 +428,12 @@ export function buildApp(deps: AppDeps) {
         return answer(saved.body);
       }
     }
-    if (!feed) return answer(await read());
-    const { body, epoch, version } = await feed.snapshot(read);
-    c.header(LIST_VERSION_HEADER, `${epoch}:${version}`);
-    return answer(body);
+    if (!feed) return answer(await read(arrived));
+    const snap = await feed.snapshot(read, { signal: c.req.raw.signal, key: again ? "again" : "fresh", arrived });
+    // Its turn came after the page had gone: no read ran, and the response has nowhere to go.
+    if (!snap) return c.body(null, 204);
+    c.header(LIST_VERSION_HEADER, `${snap.epoch}:${snap.version}`);
+    return answer(snap.body);
   });
   // Labels on a chat: an extension's key writes them, the main listener reads them back.
   registerLabelRoutes(app, { pathOfId });

@@ -3,6 +3,7 @@ import { copyLink } from "../lib/copy-link";
 import { sharingOffHere } from "../lib/public-links";
 import type { OrgLinkRow, SessionShare, SessionShareVisit, TourLinkRow } from "../../shared/session-share";
 import { projectHref } from "../lib/projects-route";
+import { pollReads } from "../lib/request-gate";
 import { relativeTime } from "../lib/format";
 import { absoluteTime } from "../lib/spend";
 import { hostLabel, meshOn, meshPeers, selfLabel } from "../lib/mesh";
@@ -73,11 +74,14 @@ export function SharesPage(props: { now: number; titleRef?(el: HTMLHeadingElemen
   };
   onMount(() => {
     void read();
-    const tick = setInterval(() => document.visibilityState === "visible" && void read(), REFRESH_MS);
+    // The refresh is a background read (one waiting at most); the open and a return to the tab read at once.
+    const poll = pollReads();
+    const tick = setInterval(() => document.visibilityState === "visible" && void poll.run(read), REFRESH_MS);
     const onVisible = () => document.visibilityState === "visible" && void read();
     document.addEventListener("visibilitychange", onVisible);
     onCleanup(() => {
       run++;
+      poll.stop();
       clearInterval(tick);
       document.removeEventListener("visibilitychange", onVisible);
     });

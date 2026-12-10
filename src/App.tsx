@@ -66,6 +66,7 @@ import { showHiddenFolders } from "./lib/hidden-folders";
 import { cwdLabel } from "./lib/remote-session";
 import { startRecentPreload } from "./lib/recent-preload";
 import { createPoll } from "./lib/poll";
+import { backgroundReads, pollReads } from "./lib/request-gate";
 import { reconcileTheme } from "./lib/theme";
 import { rememberedWidth, setSpine, spine, spineWidth } from "./lib/spine";
 import { isOverviewHash, launchHome, leaveOverview } from "./lib/overview-route";
@@ -384,6 +385,7 @@ export function App() {
             again: untrack(listHeld) !== undefined && !listRows.restarted,
             saved: true,
             signal: io.signal,
+            sent: io.sent,
             progress: (bytes) => {
               io.progress();
               setListBytes(bytes);
@@ -488,7 +490,8 @@ export function App() {
         setMeshSettled(true);
         const wait = meshRetryDelay(err instanceof ApiError ? err.status : 0, ++meshFailures);
         clearTimeout(meshRetry);
-        if (wait !== null) meshRetry = setTimeout(() => void loadMesh(), wait);
+        // A retry is a background read too: it waits for a slot.
+        if (wait !== null) meshRetry = setTimeout(() => void backgroundReads.run(async () => loadMesh()), wait);
       });
   void loadMesh();
   onCleanup(() => clearTimeout(meshRetry));
@@ -545,12 +548,19 @@ export function App() {
       return;
     }
     void untrack(loadPeerSessions);
+    // The mesh poll is a background read (one waiting at most); a reconnect's own reads are not.
+    const reads = pollReads();
     const t = setInterval(() => {
       if (document.hidden) return;
-      void loadMesh();
-      void loadPeerSessions();
+      void reads.run(async () => {
+        await loadMesh();
+        await loadPeerSessions();
+      });
     }, MESH_POLL_MS);
-    onCleanup(() => clearInterval(t));
+    onCleanup(() => {
+      reads.stop();
+      clearInterval(t);
+    });
   });
   /** The mesh going off closes Mesh details for good: it doesn't reappear when the mesh comes back. */
   createEffect(() => {
@@ -904,7 +914,7 @@ export function App() {
     // Another host answered once: ask again a little later, and only a second answer from it counts.
     if (firstSeen) {
       clearTimeout(confirmTimer);
-      confirmTimer = setTimeout(() => void checkHello(), HOST_CONFIRM_MS + 100);
+      confirmTimer = setTimeout(() => void backgroundReads.run(async () => checkHello()), HOST_CONFIRM_MS + 100);
     }
     const change = step.change;
     if (!change) return;
@@ -952,12 +962,19 @@ export function App() {
   // A vanished host leaves the open socket silent: only asking notices the move. Mesh off: never.
   createEffect(() => {
     if (!meshOn()) return;
+    // The hello check is a background refresh (one waiting at most); a reconnect read stays a click.
+    const reads = pollReads();
     const t = setInterval(() => {
       if (document.hidden) return;
-      void checkHello();
-      if (watchMove(moved, Date.now(), meshPeers())) void loadMesh();
+      void reads.run(async () => {
+        await checkHello();
+        if (watchMove(moved, Date.now(), meshPeers())) await loadMesh();
+      });
     }, HELLO_POLL_MS);
-    onCleanup(() => clearInterval(t));
+    onCleanup(() => {
+      reads.stop();
+      clearInterval(t);
+    });
   });
   setHostCheck(() => void checkHello());
   onCleanup(() => setHostCheck(null));

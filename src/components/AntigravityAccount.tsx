@@ -17,6 +17,7 @@ import {
 import { loadModels, modelList } from "../lib/models";
 import { Banner, Chip } from "./ui";
 import { RetryButton, sentence } from "./WorkerSlotRow";
+import { backgroundReads } from "../lib/request-gate";
 
 const message = (err: unknown) => sentence(err instanceof Error ? err.message : String(err));
 
@@ -51,7 +52,8 @@ export function AntigravityAccountSection(props: { onInfo?: (info: AntigravityIn
   createEffect(() => {
     const wait = checkButton(loaded(), busy()).rereadInMs;
     if (wait === null) return;
-    const timer = setTimeout(() => void refetch(), wait);
+    // A follow-up read the server is already working for: a background read, gated once.
+    const timer = setTimeout(() => void backgroundReads.run(async () => refetch()), wait);
     onCleanup(() => clearTimeout(timer));
   });
 

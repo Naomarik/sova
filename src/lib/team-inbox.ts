@@ -3,6 +3,7 @@
 // and opening an item only reads its body.
 import { createEffect, createMemo, createSignal, onCleanup, untrack } from "solid-js";
 import type { TeamInboxBody, TeamInboxCounts, TeamInboxItemInfo, TeamInboxKind, TeamInboxView } from "../../shared/protocol";
+import { pollEvery } from "./request-gate";
 
 export const INBOX_POLL_MS = 3000;
 
@@ -126,8 +127,8 @@ export function createInboxReader(opts: {
   createEffect(() => {
     if (!key() || !opts.active()) return;
     untrack(() => void load());
-    const t = setInterval(() => void load(), opts.pollMs ?? INBOX_POLL_MS);
-    onCleanup(() => clearInterval(t));
+    const stop = pollEvery(() => load(), opts.pollMs ?? INBOX_POLL_MS);
+    onCleanup(stop);
   });
 
   const readBody = async (id: string) => {

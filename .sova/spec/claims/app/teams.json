@@ -203,12 +203,14 @@
       "server/playbook-runs/start.test.ts",
       "server/reports.ts",
       "server/reports.test.ts",
-      "pi-config/extensions/claude-code/provider/bridge.test.ts"
+      "pi-config/extensions/claude-code/provider/bridge.test.ts",
+      "pi-config/extensions/subagents/policy.ts",
+      "pi-config/extensions/subagents/index.test.ts"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-06T15:12Z",
-      "source": "pi-session:9c064622-2e88-44e9-a73c-12dcfcc9791b#6996715a"
+      "at": "2026-12-09T23:19Z",
+      "source": "pi-session:4ac4c523-747b-4d0f-9354-1ce67745ceea#5f5cc19a"
     }
   },
   "§app.teams/wait-completion": {

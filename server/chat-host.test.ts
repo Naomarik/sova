@@ -20,8 +20,8 @@ mkdirSync(join(agentDir, "sessions", "live"), { recursive: true });
 const cwd = join(agentDir, "cwd");
 mkdirSync(cwd, { recursive: true });
 
-const { ChatHostRouter } = await import("./chat-host");
-const { START_BUDGET_MS } = await import("./chat-runtime/start-budget");
+const { ChatHostRouter, NoProcess, workerStartError } = await import("./chat-host");
+const { SlowStartError, START_BUDGET_MS } = await import("./chat-runtime/start-budget");
 const { ChatRuntimeHost } = await import("./chat-runtime/host");
 const { Link, awaitFrame } = await import("./chat-runtime/link");
 const { FakeDriver } = await import("./chat-runtime/fake-driver");
@@ -907,8 +907,8 @@ const deathsOf = (t: { supervisor: { deathsFile(): string } }) =>
 test("a start that never says ready while its process lives is slow, not broken code: the step is logged, the person is told why, and no older code starts", async () => {
   let t: ReturnType<typeof setup>;
   t = setup({
-    deps: { bootWaitMs: 150 },
-    sup: { cpuSeconds: () => 1 }, // alive and using CPU: only slow
+    deps: { bootWaitMs: 150, cpuSampleMs: 5, cpuWindowMs: 0 },
+    sup: { cpuSeconds: () => Date.now() / 1000 }, // alive and using CPU: only slow
     wrap: () =>
       stuckRuntime(() => t.driver, {
         state: "booting",
@@ -935,7 +935,8 @@ test("a start whose link ends at once while its process lives is a failed proces
   let t: ReturnType<typeof setup>;
   // The hello never comes: the link is closed by the chat 10 ms in, its process still up.
   t = setup({
-    sup: { cpuSeconds: () => 1 },
+    deps: { cpuSampleMs: 5, cpuWindowMs: 0 },
+    sup: { cpuSeconds: () => Date.now() / 1000 },
     wrap: () =>
       (async (sock: string, opts: never) => {
         const c = await (t.connect as unknown as (s: string, o: never) => Promise<{ link: InstanceType<typeof Link>; hello: object }>)(sock, opts);
@@ -953,7 +954,7 @@ test("a start whose link ends at once while its process lives is a failed proces
 
 test("a live process that used no CPU while it never answered is not slow either: a process waiting on a lock is a failed start", async () => {
   let t: ReturnType<typeof setup>;
-  t = setup({ deps: { bootWaitMs: 150 }, sup: { cpuSeconds: () => 0 }, wrap: () => stuckRuntime(() => t.driver, { state: "booting" }) });
+  t = setup({ deps: { bootWaitMs: 150, cpuSampleMs: 5, cpuWindowMs: 0 }, sup: { cpuSeconds: () => 1 }, wrap: () => stuckRuntime(() => t.driver, { state: "booting" }) });
   const s = session();
   const { result } = await routerLog(() => t.router.acquire(s.path, false));
   assert.equal(result.status, "rejected");
@@ -965,8 +966,8 @@ test("a live process that used no CPU while it never answered is not slow either
 test("one deadline: a hello that says booting late gets only what is left of the 60 s, not a fresh boot wait", async () => {
   let t: ReturnType<typeof setup>;
   t = setup({
-    deps: { startBudgetMs: 400, bootWaitMs: 400 },
-    sup: { cpuSeconds: () => 1 },
+    deps: { startBudgetMs: 400, bootWaitMs: 400, cpuSampleMs: 5, cpuWindowMs: 0 },
+    sup: { cpuSeconds: () => Date.now() / 1000 },
     wrap: () =>
       (async (sock: string, opts: never) => {
         await new Promise((r) => setTimeout(r, 200)); // the socket answers 200 ms in, still booting
@@ -1043,12 +1044,24 @@ test("a start that fails gives the head start back too (a process that ended, a 
   // Its hello never says ready while it lives.
   const slow = fakeCpu();
   let slowT: ReturnType<typeof setup>;
-  slowT = setup({ cpu: slow.cpu, deps: { bootWaitMs: 100 }, sup: { cpuSeconds: () => 1 }, wrap: () => stuckRuntime(() => slowT.driver, { state: "booting" }) });
+  slowT = setup({ cpu: slow.cpu, deps: { bootWaitMs: 100, cpuSampleMs: 5, cpuWindowMs: 0 }, sup: { cpuSeconds: () => Date.now() / 1000 }, wrap: () => stuckRuntime(() => slowT.driver, { state: "booting" }) });
   await slowT.router.acquire(session().path, false).catch(() => {});
   const unit2 = slowT.driver.started[0]!.unit;
   assert.deepEqual(slow.calls, [`boost ${unit2}`, `end ${unit2}`], "a slow start ends its head start too");
   deadT.router.detach();
   slowT.router.detach();
+});
+
+test("a worker's failed start tells its agent the cause once, the hold once, and to try again shortly", async () => {
+  const slow = new SlowStartError("banner text", { chatId: "c", unit: "u", pid: 1, seconds: 60, answeredAfter: 0, stuck: null, holding: true, cores: 21 });
+  assert.equal(
+    workerStartError(slow, { step: "mr_1", max: 28, cores: 21 }).message,
+    "The worker's process did not start: it was still starting after 60 s. The merge queue is checking a branch, so agents get at most 21 cores. Try again shortly.",
+    "the hold clause once, never twice",
+  );
+  const dead = new NoProcess("its process ended before it answered");
+  assert.equal(workerStartError(dead, null).message, "The worker's process did not start: its process ended before it answered. Try again shortly.");
+  assert.equal(workerStartError(new Error("other"), null).message, "other", "anything else is its own error");
 });
 
 test("a server's start resets the head start of every chat it takes back", async () => {

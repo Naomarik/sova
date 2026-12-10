@@ -125,3 +125,17 @@ background read, coalescing repeated inspections with already queued or active w
 inspection may therefore show an older answer; a later inspection shows the completed refresh.
 File changes still update the Worktrees section, without a new control. The worktrees board's
 own Git reads are unchanged; routine list traffic alone does not count as explicit inspection.
+
+## §app.idle-git-cache/gone-shared — A gone worktree's checks are read once per listing
+
+The checks that watch a worktree whose folder is gone (§app/idle-git-cache, **Idle sessions**)
+are read once and shared, never once per session. Within one listing, and within one pass of the
+readiness re-checks (every idle session's after a restart included), each repository's refs, each
+folder that holds gone worktrees (what sits beside them), whether each checkout is there and has a
+`.git`, and the record of removed worktrees are each read once, however many sessions track a gone
+worktree there. So a listing's cost grows with the repositories and folders, not with the sessions
+times the folders beside their gone trees, and it holds at hundreds of worktrees with none pruned.
+A check is as old as the listing or pass that made it; nothing carries it to the next one, so a
+ref that moves, that record changing or the folder coming back still reads the session again at
+the next listing. A move that queues a session to be read again starts a new pass, so that read
+takes its checks after the move, however long the pass it interrupted runs.

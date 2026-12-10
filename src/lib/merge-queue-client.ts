@@ -28,7 +28,9 @@ const rowsKey = (v: MergeQueueView) =>
     v.current?.entry ?? "",
     `trial:${v.trialNow?.run.id ?? ""}`,
     ...(v.trialsWaiting ?? []).map((w) => `tw:${w.id}@${w.commit}`),
-    ...[...v.checking, ...v.waiting, ...v.needsYou, ...v.needsFix].map((e) => `${e.id}:${e.state}:${e.position ?? ""}:${e.settled ?? ""}:${summaryKey(e.summary)}:${dryKey(e.dryRun)}`),
+    // A reorder or a hold moves places without moving states: the place and what holds it count too.
+    `held:${v.held?.entry ?? ""}`,
+    ...[...v.checking, ...v.waiting, ...v.needsYou, ...v.needsFix].map((e) => `${e.id}:${e.state}:${e.position ?? ""}:${e.lands?.place ?? ""}:${e.lands?.after ?? ""}:${e.heldBy ?? ""}:${e.holding ?? ""}:${e.settled ?? ""}:${summaryKey(e.summary)}:${dryKey(e.dryRun)}`),
     ...v.recent.map((l) => `${l.entry.id}:landed:${l.entry.notes.length}`),
     ...(v.ready ?? []).map((r) => `${r.branch}:ready:${summaryKey(r.summary)}:${dryKey(r.dryRun)}`),
   ].join(",");
@@ -66,9 +68,11 @@ export interface LandOptions {
   withoutReview?: boolean;
   /** "Land Without Its Specs…": its drafts stay drafts. */
   withoutSpecs?: boolean;
+  /** "Land in Strict Order": nothing approved after it starts until it lands or is removed. Absent: let others pass. */
+  strict?: boolean;
 }
 
-const opts = (o: LandOptions) => ({ ...(o.commit ? { commit: o.commit } : {}), ...(o.withoutReview ? { withoutReview: true } : {}), ...(o.withoutSpecs ? { withoutSpecs: true } : {}) });
+const opts = (o: LandOptions) => ({ ...(o.commit ? { commit: o.commit } : {}), ...(o.withoutReview ? { withoutReview: true } : {}), ...(o.withoutSpecs ? { withoutSpecs: true } : {}), ...(o.strict ? { strict: true } : {}) });
 
 /** Each action: the verb's answer, and readers told to reload. */
 async function act(project: string | null, verb: `merge.${string}`, body: Record<string, unknown>): Promise<VerbResult> {

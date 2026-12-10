@@ -1720,7 +1720,8 @@ html, body { overflow: clip; overscroll-behavior: none; }
 .wt-queue-confirm { flex: 1 1 100%; min-width: 0; margin-top: var(--space-1); padding: var(--space-2) 10px; border: 1px solid var(--status-warn); border-radius: var(--r-md); background: var(--status-warn-bg); text-align: right; }
 .wt-queue-confirm p { margin: 0; overflow-wrap: anywhere; white-space: normal; }
 .wt-queue-confirm-title { font-weight: var(--fw-semibold); color: var(--color-ink); }
-.wt-queue-confirm-line { margin-top: 2px !important; color: var(--color-ink-2); }
+.wt-queue-confirm-line,
+.wt-queue-confirm-order { margin-top: 2px !important; color: var(--color-ink-2); }
 .wt-queue-confirm-act { justify-content: flex-end; flex-wrap: wrap; margin-top: var(--space-2); }
 /* Discard Branch…'s confirm lists what goes: a list reads from the left; its buttons stay right. */
 .wt-discard-confirm { text-align: left; display: flex; flex-direction: column; gap: var(--space-2); }

@@ -20,6 +20,7 @@ import { offParts } from "../lib/queue-switch";
 import { TurnOnButton } from "./settings/QueueSwitch";
 import { createSetupPoll, SetupChatButton, SetupChatState, SetupNotSetUp, type SetupPoll } from "./SetupChat";
 import { Banner, Icon } from "./ui";
+import { heldByWords, heldRemovedWords, heldWaitingHead, landHowWords, orderFactsOf, orderLine } from "../lib/land-order";
 import { CautionLine, createLandConfirm, LandConfirms, LandSplit, MarkLinesView, QueueChip, UnclearChecks } from "./WorktreesModal";
 import { createDiscard } from "./DiscardBranch";
 import { discardMenuLine } from "../lib/discard-branch";
@@ -361,7 +362,7 @@ function QueueBody(props: { projectId: string; view: MergeQueueView; tab?: Queue
           />
         )}
       </Show>
-      <CheckingNow projectId={props.projectId} view={v()} chatOf={props.chatOf} />
+      <CheckingNow projectId={props.projectId} view={v()} chatOf={props.chatOf} onChanged={props.onChanged} />
       <Waiting projectId={props.projectId} view={v()} refreshed={props.refreshed} chatOf={props.chatOf} onChanged={props.onChanged} />
       <RetirementOff view={v().retirement} />
       <QueueTabs projectId={props.projectId} tabs={tabs()} tab={tab()} toStrip={props.toStrip} />
@@ -484,9 +485,10 @@ function scrollerOf(el: HTMLElement): HTMLElement | null {
  * The live fact an empty tab's line starts with (the design system's empty state: the fact, then what will show
  * there): what the queue is doing now.
  */
-export function queueFact(v: Pick<MergeQueueView, "waiting" | "state" | "current" | "trialNow">): string {
+export function queueFact(v: Pick<MergeQueueView, "waiting" | "state" | "current" | "trialNow"> & Partial<Pick<MergeQueueView, "held">>): string {
   const n = v.waiting.length;
   if (v.state === "paused") return n ? `The queue is paused with ${n} waiting.` : "The queue is paused.";
+  if (v.held && !v.current) return `The line is held behind ${v.held.branch}, ${n} waiting.`;
   if (v.trialNow && !v.current) return dryRunFact(n);
   if (v.current) return n ? `1 being checked, ${n} waiting.` : "1 being checked.";
   return n ? `${n} waiting.` : "The queue is idle.";
@@ -842,7 +844,7 @@ function LandedRow(props: { projectId: string; view: MergeQueueView; landed: Mer
   );
 }
 
-function CheckingNow(props: { projectId: string; view: MergeQueueView; chatOf?: ChatOf }) {
+function CheckingNow(props: { projectId: string; view: MergeQueueView; chatOf?: ChatOf; onChanged(): void }) {
   const cur = () => props.view.current;
   const runHref = useRunHref();
   /** The entry the run checks, from whichever list holds it. */
@@ -860,6 +862,7 @@ function CheckingNow(props: { projectId: string; view: MergeQueueView; chatOf?: 
         <Show
           when={props.view.trialNow}
           fallback={
+            <Show when={props.view.held} fallback={
             <p class="mq-empty text-caption">
               {props.view.release
                 ? props.view.waiting.length
@@ -869,6 +872,9 @@ function CheckingNow(props: { projectId: string; view: MergeQueueView; chatOf?: 
                   ? `${props.view.waiting.length} waiting. The next one starts in a moment.`
                   : "Nothing being checked. A branch starts as soon as you press Land."}
             </p>
+            }>
+              {(h) => <HeldNow projectId={props.projectId} view={props.view} held={h()} chatOf={props.chatOf} onChanged={props.onChanged} />}
+            </Show>
           }
         >
           {(t) => <DryRunNow projectId={props.view.project} view={props.view} now={t()} chatOf={props.chatOf} />}
@@ -930,6 +936,49 @@ function CheckingNow(props: { projectId: string; view: MergeQueueView; chatOf?: 
         );
       }}
     </Show>
+  );
+}
+
+/** Where Checking now stands while the line is held behind a strict branch out of line (§app.merge-queue/view): the
+ *  held branch, what it waits for, that it runs next once fixed, and Remove from Queue, which frees the line at once. */
+function HeldNow(props: { projectId: string; view: MergeQueueView; held: NonNullable<MergeQueueView["held"]>; chatOf?: ChatOf; onChanged(): void }) {
+  const h = () => props.held;
+  const act = useAct(props.onChanged);
+  const entry = () => [...props.view.needsYou, ...props.view.needsFix, ...props.view.waiting, ...props.view.checking].find((e) => e.id === h().entry);
+  const session = () => h().session ?? entry()?.session;
+  return (
+    <div class="mq-card mq-held-now" classList={{ "mq-tap": !!session() }} role="group" aria-label={`Held · ${h().branch}`} data-branch={h().branch} data-held="" onClick={rowOpens(() => session() && chatHref(props.projectId, session()!, props.chatOf))}>
+      <div class="spread">
+        <div class="cluster">
+          <h3 class="text-heading-s">Held</h3>
+          <QueueChip row={{ label: "Strict order", tone: "warn" }} />
+        </div>
+        <div class="button-row mq-row-act">
+          <button
+            type="button"
+            class="button button-sm"
+            aria-label={`Remove ${h().branch} from the merge queue`}
+            title="Takes it off the queue and frees the line. Its branch, folder, commits and drafts stay."
+            disabled={!!act.busy()}
+            onClick={(ev) => {
+              ev.stopPropagation();
+              void act.run("cancel", () => cancelEntry({ id: h().entry }), heldRemovedWords(h().branch, props.view.waiting[0]?.branch));
+            }}
+          >
+            Remove from Queue
+          </button>
+        </div>
+      </div>
+      <RowHead projectId={props.projectId} branch={h().branch} session={session()} chatOf={props.chatOf} class="mq-card-title" />
+      <p class="mq-facts">
+        <span>{sentence(h().waitsFor)}</span>
+      </p>
+      <p class="text-caption">
+        It runs next once it's fixed. {h().waiting} approved after it {h().waiting === 1 ? "waits" : "wait"} until it lands or you remove it.
+      </p>
+      <p class="text-caption text-muted">Held {relativeTime(h().since)}</p>
+      <Show when={act.error()}>{(m) => <p class="text-caption mq-error" role="alert">{m()}</p>}</Show>
+    </div>
   );
 }
 
@@ -996,7 +1045,11 @@ function DryRunNow(props: { projectId: string; view: MergeQueueView; now: NonNul
 
 /** Waiting's head: while a dry run holds the copy, its entries start once it ends. */
 const waitingWords = (v: MergeQueueView): string =>
-  v.trialNow && !v.current && v.waiting.length ? `Waiting · ${v.waiting.length} · they start once the dry run ends` : waitingHead(v.waiting);
+  v.held && v.waiting.length
+    ? heldWaitingHead(v.waiting.length, v.held.branch)
+    : v.trialNow && !v.current && v.waiting.length
+      ? `Waiting · ${v.waiting.length} · they start once the dry run ends`
+      : waitingHead(v.waiting);
 
 function Waiting(props: { projectId: string; view: MergeQueueView; refreshed?: () => number; chatOf?: ChatOf; onChanged(): void }) {
   // Closed each time it is shown: whether it was open is never kept. The page's Refresh and a page restored from the
@@ -1028,7 +1081,7 @@ function Waiting(props: { projectId: string; view: MergeQueueView; refreshed?: (
                   <div class="list-main">
                     <RowHead projectId={props.projectId} branch={e.branch} session={e.session} chatOf={props.chatOf} />
                     <p class="mq-facts">
-                      <QueueChip row={e.release ? { label: "Release", tone: "accent" } : e.standing?.phase === "dry-run" ? { label: e.position ? `Approved · dry run first · ${nth(e.position)}` : "Approved · dry run first", tone: "info" } : { label: `In line · ${e.position ?? "?"}`, tone: "neutral" }} />
+                      <QueueChip row={e.release ? { label: "Release", tone: "accent" } : e.standing?.phase === "dry-run" ? { label: e.position ? `Approved · dry run first · ${nth(e.position)}` : "Approved · dry run first", tone: "info" } : { label: e.lands ? "In line" : `In line · ${e.position ?? "?"}`, tone: "neutral" }} />
                       <span class="text-mono text-muted">{short(e.commit)}</span>
                       <span>
                         approved {relativeTime(e.approval.at)} · {e.approval.by === "typed" ? "typed in its chat" : "Land button"}
@@ -1037,8 +1090,18 @@ function Waiting(props: { projectId: string; view: MergeQueueView; refreshed?: (
                       </span>
                     </p>
                     <BranchSummaryView summary={e.summary} projectId={props.projectId} branch={e.branch} />
+                    {/* Its place in land order and its order (strict, or a set's mark). */}
+                    <Show when={orderLine(orderFactsOf({ ...e, heldBy: undefined }))}>{(o) => <p class="list-meta mq-order">{o()}</p>}</Show>
+                    {/* Held behind a strict branch: what it waits for, never an estimate. */}
+                    <Show when={e.heldBy}>
+                      {(b) => (
+                        <p class="list-meta mq-held-by">
+                          <Icon name="clock" small /> {heldByWords(b())}
+                        </p>
+                      )}
+                    </Show>
                     {/* While a release holds the queue, no estimate holds: the row's reason says what it waits for. */}
-                    <Show when={props.view.release && !e.release ? null : e.eta}>
+                    <Show when={(props.view.release && !e.release) || e.heldBy ? null : e.eta}>
                       {(t) => (
                         <p class="list-meta">
                           <Icon name="clock" small /> starts in ~{mins(t().startsInMs)} · takes ~{mins(t().takesMs)}
@@ -1155,6 +1218,7 @@ function NeedsYouRow(props: { projectId: string; root: string; target: string; e
           </Show>
         </p>
         <BranchSummaryView summary={e().summary} projectId={props.projectId} branch={e().branch} />
+        <Show when={orderLine(orderFactsOf(e()))}>{(o) => <p class="list-meta mq-order">{o()}</p>}</Show>
         <DecisionLines entry={e()} target={props.target} />
         <Show when={!decision() && e().state === "review-flagged"}>
           <p class="list-meta">{e().review?.text ?? e().reason ?? "The review found something that blocks it."}</p>
@@ -1246,6 +1310,7 @@ function WithChatRow(props: { projectId: string; entry: MergeEntry; view: MergeQ
           <span class="text-muted">{relativeTime(e().updatedAt)}</span>
         </p>
         <BranchSummaryView summary={e().summary} projectId={props.projectId} branch={e().branch} />
+        <Show when={orderLine(orderFactsOf(e()))}>{(o) => <p class="list-meta mq-order">{o()}</p>}</Show>
         <Show when={e().reason}>{(r) => <p class="list-meta">{r()}</p>}</Show>
         <Show when={words().answer}>
           {(x) => (
@@ -1306,7 +1371,7 @@ function WithChatRow(props: { projectId: string; entry: MergeEntry; view: MergeQ
           disabled={!!act.busy()}
           onClick={(ev) => {
             ev.stopPropagation();
-            void act.run("cancel", () => cancelEntry(e()), `Removed ${e().branch} from the merge queue.`);
+            void act.run("cancel", () => cancelEntry(e()), heldRemovedWords(e().branch, e().holding ? props.view.waiting[0]?.branch : undefined));
           }}
         >
           Remove from Queue
@@ -1329,7 +1394,7 @@ function ReadyRow(props: { projectId: string; root: string; target?: string; how
   // Land names no chat: the server records the branch's owner by the same rule that put this row's chat here
   // (server/merge-queue/owners.ts).
   const doLand = (o: LandOptions = {}) =>
-    void act.run("land", () => landBranch(props.root, r().branch, { ...o, commit: r().commit }), (res) => landDone(r().branch, res.merge?.entry, `${o.withoutReview ? " without review" : ""}${o.withoutSpecs ? " without its specs" : ""}`));
+    void act.run("land", () => landBranch(props.root, r().branch, { ...o, commit: r().commit }), (res) => landDone(r().branch, res.merge?.entry, landHowWords(o)));
   // The chip is the branch's chat's own readiness reading (Land's offer doesn't rest on it: the row is Ready to land,
   // not approved, by git's reading of the branch).
   const chip = () => readyRowChip(r(), r().session ? props.treesOf?.(r().session!) : undefined);
@@ -1397,7 +1462,7 @@ function ReadyRow(props: { projectId: string; root: string; target?: string; how
           <Show
             when={dryActs()?.primary === "fix"}
             fallback={
-              <LandSplit branch={r().branch} review={props.review} busy={!!act.busy()} onAsk={() => confirm.open("land")} onLand={doLand} onWithoutSpecs={() => confirm.open("specs")} draftsOnly={!!r().draftsOnly} onDiscard={openDiscard} discardWhy={discard.refused()} discardLine={discardMenuLine(discard.preview())} onMenuOpen={() => void discard.check()} />
+              <LandSplit branch={r().branch} review={props.review} busy={!!act.busy()} onAsk={() => confirm.open("land")} onLand={doLand} onWithoutSpecs={() => confirm.open("specs")} onStrict={() => confirm.open("strict")} draftsOnly={!!r().draftsOnly} onDiscard={openDiscard} discardWhy={discard.refused()} discardLine={discardMenuLine(discard.preview())} onMenuOpen={() => void discard.check()} />
             }
           >
             <FixSplit

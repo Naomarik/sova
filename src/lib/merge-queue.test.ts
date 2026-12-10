@@ -194,6 +194,14 @@ test("queued: its place, its estimates, Remove from Queue; a newer commit is sai
   assert.equal(r.newer, "1 newer commit not included");
 });
 
+test("queued in land order: the place is its own line (counted from the checking one); held behind a strict branch, no estimate", () => {
+  const inOrder = queueRow(wt({ queue: q({ state: "queued", position: 1, lands: { place: 2, after: "feat/a" }, eta: { startsInMs: 4 * 60_000, takesMs: 9 * 60_000 } }) }));
+  assert.equal(inOrder.label, "Queued");
+  assert.equal(inOrder.detail, "starts in ~4 min · takes ~9 min");
+  const held = queueRow(wt({ queue: q({ state: "queued", position: 1, lands: { place: 2, after: "feat/strict" }, heldBy: "feat/strict" }) }));
+  assert.equal(held.detail, "starts once feat/strict lands or is removed");
+});
+
 test("checking pulses and has no action", () => {
   const r = queueRow(wt({ queue: q({ state: "checking" }) }));
   assert.equal(r.label, "Checking");

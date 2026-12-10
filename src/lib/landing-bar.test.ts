@@ -312,6 +312,28 @@ test("paused: always shown, even with nothing in line, with Resume Queue", () =>
   assert.ok(!moved.top.lines.some((l) => l.text.includes("the run was voided")), "the reason is said once");
 });
 
+test("a line held behind a strict branch: what it waits for, the branches it holds, Remove from Queue after a confirm", () => {
+  const held = { entry: "me_h", branch: "feat/strict", session: "s_h", since: iso(60_000), waiting: 2, waitsFor: "back with its chat · try 1 of 3 · Integration failed" };
+  const waiting = [entry({ id: "me_w1", branch: "feat/next", position: 1, heldBy: "feat/strict" }), entry({ id: "me_w2", branch: "feat/later", position: 2, heldBy: "feat/strict" })];
+  const b = bar([proj({ queue: queue({ held, waiting }) })])!;
+  assert.equal(b.top.kind, "held");
+  assert.equal(b.top.title, "Held behind feat/strict");
+  assert.equal(b.top.sub, "back with its chat · try 1 of 3 · Integration failed");
+  assert.equal(b.top.count?.label, "2 in line");
+  assert.ok(b.top.lines.some((l) => l.text === "It runs next once it's fixed; 2 branches wait until it lands or is removed."));
+  assert.ok(b.top.lines.some((l) => l.text === "Next: feat/next · starts once feat/strict lands or is removed"), "no estimate while held");
+  const remove = b.top.actions.find((a) => a.kind === "answer");
+  assert.ok(remove && remove.kind === "answer");
+  assert.equal(remove.label, "Remove from Queue");
+  assert.equal(remove.answer, "remove");
+  assert.equal(remove.entry.id, "me_h");
+  assert.equal(remove.confirm.line, "Its branch, folder, commits and drafts stay. The line goes on: feat/next starts next.");
+  assert.equal(remove.done, "Removed feat/strict from the merge queue. feat/next starts next.");
+  assert.deepEqual(b.top.actions.filter((a) => a.kind === "link").map((a) => a.label), ["Branch Chat", "Queue"]);
+  // A run checking, a pause or a decision waiting for you take the bar first, as before.
+  assert.equal(bar([proj({ queue: queue({ held, waiting, state: "paused", paused: { kind: "operator", why: "", at: iso(0) } }) })])!.top.kind, "paused");
+});
+
 test("definition-invalid: its own words, Queue only, no Resume", () => {
   const q = queue({ state: "paused", invalid: "$.merge: unknown key", paused: { kind: "definition-invalid", why: "x", at: iso(0) } });
   const b = bar([proj({ queue: q })])!;

@@ -6,6 +6,7 @@ import { NO_WORKTREES, type WorktreeChip, worktreeChips } from "../lib/worktrees
 import { queueRow, rowsSummary } from "../lib/merge-queue";
 import { noteMergeChanged } from "../lib/merge-queue-client";
 import { WorktreeQueueRow, type QueueWorktree } from "./WorktreesModal";
+import { byLandOrder } from "../lib/land-order";
 import { queueLinksOf } from "../lib/branch-place";
 import { absoluteTime, firstLine, timelineEntries } from "../lib/spend";
 import { archivedProjectOf, unarchivedProjectOf } from "../lib/drag-archive";
@@ -607,7 +608,8 @@ function WorktreesSection(props: { rows: QueueWorktree[]; path: string; cwd?: st
       <p class="usage-note">{summary()}</p>
       <Show when={props.rows.length > 0}>
         <ul class="list worktree-list wt-queue-list">
-          <For each={props.rows}>{(w) => <WorktreeRow worktree={w} path={props.path} cwd={props.cwd} />}</For>
+          {/* In land order, as the composer's Worktrees window lists them (lib/land-order). */}
+          <For each={byLandOrder(props.rows, (w) => w.queue)}>{(w) => <WorktreeRow worktree={w} path={props.path} cwd={props.cwd} />}</For>
         </ul>
         <Show when={queueLinksOf(props.rows).length}>
           <div class="button-row">

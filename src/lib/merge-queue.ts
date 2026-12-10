@@ -10,6 +10,7 @@ import type { MergeEntry, MergeNote, MergeProjectInfo, MergeQueueView, MergeRun,
 import { requestChip, requestReason } from "./merge-queue-requests";
 import { DECISION_LABEL, STANDING_LINE, answeredInChat, decisionActions, openDecision, standingWords, type CardDecision, type StandingFacts } from "./merge-standing";
 import { heldDryRunLabel } from "./dry-run";
+import { heldByWords } from "./land-order";
 import { CHECKING_DOCS, heldOf, MARKED_HELD, markLines, type MarkLines, type MarkReading } from "./ready-mark";
 
 export type { MergeEntry, MergeProjectInfo, MergeQueueView, MergeRun, RunStep, WorktreeQueueInfo };
@@ -134,6 +135,7 @@ export const NOTE_LABEL: Record<MergeNote["kind"], string> = {
   resolved: "Conflict resolved",
   "no-checks": "No checks declared",
   regenerated: "Regenerated",
+  reordered: "Reordered",
 };
 
 /** The notes in reading order: the merge thread's (or yours) first, then the rest, newest kind once. */
@@ -469,9 +471,11 @@ function queueRowOf(w: QueueRowInput): QueueRow {
         return {
           ...base,
           key: "queued",
-          label: e.position ? `Queued · ${ordinal(e.position)}` : "Queued",
+          // Read in land order, the place is the row's own line ("Lands 2nd · after feat/a"), counted from the checking one.
+          label: e.position && !e.lands ? `Queued · ${ordinal(e.position)}` : "Queued",
           tone: "info",
-          detail: e.eta ? `starts in ~${mins(e.eta.startsInMs)} · takes ~${mins(e.eta.takesMs)}` : short(e.commit),
+          // Held behind a strict branch out of line: what it waits for, never an estimate.
+          detail: e.heldBy ? heldByWords(e.heldBy) : e.eta ? `starts in ~${mins(e.eta.startsInMs)} · takes ~${mins(e.eta.takesMs)}` : short(e.commit),
           // Remove from Queue, the one name at every stage (merge.cancel takes it off the line).
           action: "none",
           remove: true,
@@ -933,13 +937,15 @@ export function stepDetail(s: Pick<RunStep, "id" | "kind" | "result" | "detail">
 export const invalidWords = (invalid: string): string => `This project's .sova/project.json doesn't parse: ${invalid.trim().replace(/[.]$/, "")}. Fix it on the target, or land a branch that fixes it; nothing else lands until it parses.`;
 
 /** The queue's state chip. */
-export function queueStateChip(v: Pick<MergeQueueView, "state" | "checks"> & Partial<Pick<MergeQueueView, "invalid" | "trialNow">>): { label: string; tone: Tone; live?: boolean } {
+export function queueStateChip(v: Pick<MergeQueueView, "state" | "checks"> & Partial<Pick<MergeQueueView, "invalid" | "trialNow" | "held">>): { label: string; tone: Tone; live?: boolean } {
   // A definition that doesn't parse reads "unset" too: it is said as what it is, never "Not set up".
   if (v.invalid) return { label: "Definition invalid", tone: "error" };
   if (v.checks === "unset") return { label: "Not set up", tone: "warn" };
   if (v.state === "paused") return { label: "Paused", tone: "warn" };
   // A dry run holds the merge copy: the queue is running, never idle (§app.merge-queue/dry-runs).
   if (v.state === "running" || v.trialNow) return { label: "Running", tone: "accent", live: true };
+  // A strict branch out of line holds every branch approved after it: nothing starts until it lands or is removed.
+  if (v.held) return { label: "Held", tone: "warn" };
   return { label: "Idle", tone: "neutral" };
 }
 

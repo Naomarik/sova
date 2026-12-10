@@ -72,6 +72,15 @@ createServer((req, res) => {
 
 Limits: 3 chips per extension and 6 under a reply; 1 chip per extension and 2 on a row; 8 extension rows in the menu; a home card line of 60 plain characters; 32 people in the list. A backend answers within 2 seconds.
 
+## A tab of its own in New Session
+
+- Change: a tab after Project, This Computer and Remote that shows the extension's own page, runs its own steps (pick something, wake a machine, show progress), sets the dialog's main button, and then asks Sova to create the session and open it, on this computer or a linked one, in a folder or on a target.
+- Lives: `"screens": ["new-session"]` in its description file; its backend answers `/api/screens/new-session` with `{"tab": {"label", "icon", "host", "route"}}`, and its page talks to Sova by `postMessage` (`sova:primary`, `sova:start-session` and the rest, in Sova's docs/customization.md). Its own page can open New Session on its tab with `sova:open-new-session`.
+- Approves: the person, in the review, which says "Adds a tab to New Session". The tab runs with its page's trust.
+- By: OK.
+- Live: the next time New Session opens.
+- Check: open New Session and see the tab; press its button and the chat opens.
+
 ## Who started a chat and who typed each message
 
 - Change: Sova notes, beside each chat this computer holds, which computer started it and which typed each message (`peer:<node id>` for a linked computer, `operator` for this one), never in what the model reads.

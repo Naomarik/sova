@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
+  ENTRY_OPEN,
   checkAgainOffered,
   draftsLeftOutWords,
   type BranchPlace,
@@ -565,7 +566,7 @@ export class MergeCards {
           changed = true;
         }
         const progress = view.current && view.current.entry === e.id && e.state === "checking" ? progressOf(view.current) : undefined;
-        if (this.fill(card, e, undefined, progress)) changed = true;
+        if (this.fill(card, e, undefined, progress, true)) changed = true;
         const kind = OUTCOME_OF_STATE[e.state];
         const run = kind === "decision" && e.decision ? e.decision.id : (e.run ?? "");
         // Can't tell whose failure reaches the card only once it is raised to the user (the thread rules first).
@@ -581,11 +582,21 @@ export class MergeCards {
   }
 
   /** Copy the entry's live fields onto the card; true when anything changed. */
-  private fill(card: MergeCard, e: MergeEntry, run?: MergeRun, progress?: { done: number; total: number }): boolean {
+  private fill(card: MergeCard, e: MergeEntry, run?: MergeRun, progress?: { done: number; total: number }, fromView = false): boolean {
     const before = JSON.stringify(card);
     card.commit = e.commit;
     card.state = e.state;
     setOpt(card, "position", e.state === "queued" ? e.position : undefined);
+    // Strict order: the landing place and the hold are the view's (a notice's copy carries none, so it keeps the
+    // card's until the next view); a branch that left the order keeps no stale place.
+    const ordered = ENTRY_OPEN.includes(e.state);
+    if (fromView || !ordered) {
+      setOpt(card, "lands", ordered && e.lands ? { ...e.lands } : undefined);
+      setOpt(card, "holding", ordered ? e.holding : undefined);
+      setOpt(card, "heldBy", e.state === "queued" ? e.heldBy : undefined);
+    }
+    setOpt(card, "order", e.approval.order);
+    setOpt(card, "set", e.approval.set ? { ...e.approval.set } : undefined);
     setOpt(card, "eta", e.state === "queued" || e.state === "checking" ? e.eta : undefined);
     setOpt(card, "reason", e.reason);
     setOpt(card, "newerCommits", e.newerCommits);

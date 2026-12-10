@@ -1,5 +1,6 @@
 import { type ChecksDeclared, type MergeEntry, type MergeLanded, type MergeQueueView, type MergeRun, type MergeSettled, WAITING_FOR_USER, type WorktreeQueueInfo } from "../../shared/merge-queue";
 import type { QueueFile } from "./store";
+import { strictPlan, waitsForWords } from "./strict";
 
 /**
  * The queue as the screens read it (merge.status, the `merge_queue` feed event, the worktree rows). Pure: the queue
@@ -10,7 +11,7 @@ import type { QueueFile } from "./store";
 export const DEFAULT_TAKES_MS = 10 * 60_000;
 const RECENT = 20;
 
-const strip = (e: QueueFile["entries"][number]): MergeEntry => {
+const stripOnly = (e: QueueFile["entries"][number]): MergeEntry => {
   const { seq: _seq, ...rest } = e;
   return structuredClone(rest);
 };
@@ -40,7 +41,28 @@ export function buildView(a: {
   const queued = a.q.entries.filter((e) => e.state === "queued").sort((x, y) => x.seq - y.seq);
   // What is left of the run checking now, then each entry ahead.
   const left = (a.current ? Math.max(0, takes - (a.now - Date.parse(a.current.startedAt))) : 0) + (a.holdMs ?? 0);
-  const waiting = queued.map((e, i) => ({ ...strip(e), position: i + 1, eta: { startsInMs: left + i * takes, takesMs: takes } }));
+  // Strict order (§app.merge-queue/run): the landing order every card sorts by, what a strict entry out of line holds,
+  // and which waiting entries wait for it (no eta: they start once it lands or is removed).
+  const plan = strictPlan(a.q.entries);
+  const order = plan.order;
+  const places = new Map(order.map((e, i) => [e.id, { place: i + 1, ...(i > 0 ? { after: order[i - 1]!.branch } : {}) }]));
+  const hold = plan.held;
+  const holding = plan.holding;
+  const strip = (e: Stored): MergeEntry => {
+    const out = stripOnly(e);
+    const p = places.get(e.id);
+    if (p) out.lands = p;
+    const n = holding.get(e.id);
+    if (n) out.holding = n;
+    return out;
+  };
+  // The eta follows the order they start in; one held behind a strict branch out of line has none.
+  const startsAt = new Map(order.filter((e) => e.state === "queued" && !plan.heldBy.has(e.id)).map((e, k) => [e.id, k]));
+  const waiting = queued.map((e, i) => {
+    const h = plan.heldBy.get(e.id);
+    if (h) return { ...strip(e), position: i + 1, heldBy: h.branch };
+    return { ...strip(e), position: i + 1, eta: { startsInMs: left + (startsAt.get(e.id) ?? i) * takes, takesMs: takes } };
+  });
   const byNewest = (x: { updatedAt: string }, y: { updatedAt: string }) => y.updatedAt.localeCompare(x.updatedAt);
   const checking = a.q.entries.filter((e) => e.state === "checking").map((e) => ({ ...strip(e), eta: { startsInMs: 0, takesMs: takes } }));
   // Can't tell whose failure is the user's once raised to them; while the merge thread rules first it waits here too, as
@@ -49,7 +71,11 @@ export function buildView(a: {
     .filter((e) => WAITING_FOR_USER.includes(e.state) || e.state === "conflict")
     .map((e) => (e.state === "unattributed" && e.ruling?.unattributed ? { ...strip(e), waitingRuling: true as const } : strip(e)))
     .sort(byNewest);
-  const needsFix = sentBack(a.q.entries, a.settled);
+  const needsFix = sentBack(a.q.entries, a.settled).map((e) => {
+    const p = places.get(e.id);
+    const n = holding.get(e.id);
+    return { ...e, ...(p ? { lands: p } : {}), ...(n ? { holding: n } : {}) };
+  });
   const recent: MergeLanded[] = a.q.entries
     .filter((e) => e.state === "landed")
     .map(strip)
@@ -71,6 +97,7 @@ export function buildView(a: {
     review: a.review,
     served: a.served ?? true,
     ...(a.current ? { current: structuredClone(a.current) } : {}),
+    ...(hold ? { held: { entry: hold.holder.id, branch: hold.holder.branch, ...(hold.holder.session ? { session: hold.holder.session } : {}), since: hold.holder.heldLine?.since ?? hold.holder.updatedAt, waiting: hold.waiting.length, waitsFor: waitsForWords(hold.holder) } } : {}),
     checking,
     waiting,
     needsYou,
@@ -108,7 +135,7 @@ export function sentBack(entries: readonly Stored[], facts?: ReadonlyMap<string,
     .sort((x, y) => y.updatedAt.localeCompare(x.updatedAt))
     .map((e): MergeEntry => {
       const settled: MergeSettled | undefined = superseded(entries, e) ? "superseded" : facts?.get(e.id);
-      const out = strip(e);
+      const out = stripOnly(e);
       delete out.settled;
       return settled ? { ...out, settled } : out;
     });
@@ -165,6 +192,11 @@ export function worktreeQueueInfo(view: MergeQueueView, branch: string): Worktre
     ...(e.fixOffer ? { fixOffer: e.fixOffer } : {}),
     ...(e.dryRun ? { dryRun: e.dryRun } : {}),
     ...(e.waitingRuling ? { waitingRuling: true as const } : {}),
+    ...(e.lands ? { lands: e.lands } : {}),
+    ...(e.holding ? { holding: e.holding } : {}),
+    ...(e.heldBy ? { heldBy: e.heldBy } : {}),
+    ...(e.approval.order ? { order: e.approval.order } : {}),
+    ...(e.approval.set ? { set: e.approval.set } : {}),
     ...(view.review ? { reviewKit: true } : {}),
   };
 }

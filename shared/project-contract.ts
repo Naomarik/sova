@@ -107,6 +107,7 @@ export const VERB_PARAMS: readonly VerbParam[] = [
   { wire: "note", type: "string", mergeOnly: true, tool: { name: "note", description: "merge.note (and every merge verb the merge thread calls): the entry's note, short free text shown on its row (at most 300 characters; empty clears it)." }, cli: { flag: "note", description: "A note on the entry" } },
   { wire: "withoutSpecs", type: "boolean", mergeOnly: true, cli: { flag: "without-specs", description: "Land without its spec drafts" } },
   { wire: "withoutReview", type: "boolean", mergeOnly: true, cli: { flag: "without-review", description: "Land without the review step" } },
+  { wire: "strict", type: "boolean", mergeOnly: true, cli: { flag: "strict", description: "merge.add: Land in Strict Order (nothing approved after it starts until it lands or is removed)" } },
   { wire: "chat", type: "string", mergeOnly: true, cli: { flag: "chat", description: "The chat the approval was given in" } },
   { wire: "via", type: "string", mergeOnly: true, cli: { flag: "via", description: "merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed \"open a PR\")" } },
   { wire: "checks", type: "list", mergeOnly: true, tool: { name: "checks", description: "merge.extend {entry, checks, why, select}: check ids from the project's merge section to add to this entry's run (never removes one); send each pick's select with it; merge.try: release check ids to run although unchanged." }, cli: { flag: "checks", description: "Check ids, comma-separated" } },
@@ -172,7 +173,7 @@ export const VERB_FLAGS: { readonly instance: readonly string[]; readonly deploy
   release: ["project", "release", "tag", "step", "state", "summary", "detail", "facts", "text", "commit", "why", "lines", "confirm", "dismiss"],
   instance: ["project", "instance", "checkout", "branch", "from", "slot", "services", "restart", "lines", "keep-data", "resources", "ref", "select", "endpoint", "days", "link", "confirm"],
   deploy: ["project", "target", "commit", "ref", "plan", "deploy", "why", "lines", "override-tests", "override-dirty", "confirm", "dismiss"],
-  merge: ["project", "branch", "checkout", "commit", "entry", "run", "step", "lines", "before", "since", "until", "note", "without-specs", "without-review", "chat", "via", "checks", "select", "why", "verdict", "files", "ours", "theirs", "proposal", "answer", "text", "command", "commands", "none", "takes-min", "requires", "dry-run", "ask", "action", "request", "drafts", "ruling", "choices", "matches"],
+  merge: ["project", "branch", "checkout", "commit", "entry", "run", "step", "lines", "before", "since", "until", "note", "without-specs", "without-review", "strict", "chat", "via", "checks", "select", "why", "verdict", "files", "ours", "theirs", "proposal", "answer", "text", "command", "commands", "none", "takes-min", "requires", "dry-run", "ask", "action", "request", "drafts", "ruling", "choices", "matches"],
 };
 
 export const ERROR_CODES = [

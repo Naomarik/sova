@@ -96,6 +96,8 @@ interface Req {
   note?: string;
   withoutSpecs?: boolean;
   withoutReview?: boolean;
+  /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or is removed). */
+  strict?: boolean;
   via?: string;
   chat?: string;
   checks?: string[];
@@ -141,6 +143,7 @@ const KEYS: Record<keyof Req, "string" | "boolean" | "number" | "seq" | "strings
   note: "string",
   withoutSpecs: "boolean",
   withoutReview: "boolean",
+  strict: "boolean",
   via: "string",
   chat: "string",
   checks: "strings",
@@ -536,6 +539,7 @@ async function dispatch(deps: MergerDeps, verb: MergeVerb, req: Req, q: ProjectQ
         ...(req.commit ? { commit: req.commit } : {}),
         ...(req.withoutSpecs ? { withoutSpecs: true } : {}),
         ...(req.withoutReview ? { withoutReview: true } : {}),
+        ...(req.strict ? { order: "strict" as const } : {}),
         ...(req.via ? { via: viaOf(req.via) } : {}),
         ...(req.chat ? { chat: req.chat, session: req.chat } : {}),
         by: "land-button",

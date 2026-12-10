@@ -287,6 +287,19 @@ describe("the ceiling", () => {
     assert.equal(sd.sets().length, 1, "already so: nothing set");
   });
 
+  test("matchFile: a live hold is placed again for the limit the file now names", async () => {
+    const sd = fakeSystemd({ weight: "20", quota: "4s" });
+    const { cpu, file } = make(sd, { saved: { maxCores: 4 } });
+    await cpu.holdAgents(4, "x");
+    assert.equal(sd.held.quota, "3s", "the hold at four cores (three quarters)");
+    assert.deepEqual(cpu.holdFact(), { step: "x", max: 4, cores: 3 });
+    // The card's refusal put the file back with another limit: the step's hold follows it.
+    writeFileSync(file, JSON.stringify({ maxCores: 8 }));
+    await cpu.matchFile();
+    assert.deepEqual(cpu.holdFact(), { step: "x", max: 8, cores: 6 });
+    assert.equal(sd.held.quota, "6s", "the agents' parent carries the new limit's three quarters");
+  });
+
   test("systemd's refusal keeps the saved ceiling", async () => {
     const sd = fakeSystemd({ failSet: true });
     const { cpu, file } = make(sd, { saved: { maxCores: 2 } });

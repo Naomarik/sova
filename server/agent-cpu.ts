@@ -584,12 +584,17 @@ export class AgentCpu {
       if (this.darwin && max === null && this.mac().cores() === null) return;
       if (await this.obstacle()) return;
       if (this.darwin) return this.holdOnMac(max);
+      // The step and the hold a file change is about to lift: a hold is placed again, sized for the limit it now names.
+      const wasHolding = this.holding;
+      const step = this.step;
       // A transition hold has the ceiling at the held share: that is the state to keep, not the saved ceiling.
       const held = this.ceilingHeld && max !== null;
-      if ((await this.now(this.tree.ceiling)).quotaCores === (held ? heldQuotaPercent(max) / 100 : max)) return;
-      await this.setProperty([held ? `CPUQuota=${heldQuotaPercent(max)}%` : quotaProperty(max)], this.tree.ceiling);
+      const want = held ? heldQuotaPercent(max) / 100 : max;
+      if ((await this.now(this.tree.ceiling)).quotaCores !== want) await this.setProperty([held ? `CPUQuota=${heldQuotaPercent(max)}%` : quotaProperty(max)], this.tree.ceiling);
       // A hold sized for another limit goes; off with none placed asks nothing more.
       if (max !== null || this.holding) await this.lift(max === null ? "the limit is off" : "the limit changed");
+      // A step still running keeps its hold: placed again for the limit the file now names.
+      if (wasHolding && max !== null) await this.placeHold(max, step);
     });
   }
 

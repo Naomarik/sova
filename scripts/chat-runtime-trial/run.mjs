@@ -342,10 +342,13 @@ async function restart(changes) {
   await healthy(base, undefined, () => srv.gone?.() ?? null);
   R.note(`server restarted: pid ${before} → ${srv.pid()}${changes ? ` (${JSON.stringify(changes)})` : ""}`);
 }
+/** The agents' jobs leaf this trial's server runs its jobs in (server/agent-slices.ts: the tree's own names when a copy
+    sets them, the machine's `sova-agents-jobs.slice` otherwise). */
+const JOBS_LEAF = process.env.SOVA_JOBS_SLICE || `${(process.env.SOVA_AGENTS_SLICE || "sova-agents.slice").replace(/\.slice$/, "")}-jobs.slice`;
 /** A kept background job's process (§app.background-jobs/keeping): what a Sova stop leaves running. */
 const inJobsSlice = (pid) => {
   try {
-    return readFileSync(`/proc/${pid}/cgroup`, "utf8").includes("/sova-jobs.slice/");
+    return readFileSync(`/proc/${pid}/cgroup`, "utf8").includes(`/${JOBS_LEAF}/`);
   } catch {
     return false;
   }

@@ -20,7 +20,8 @@ import { REAL_TREE, sliceTree } from "./agent-slices";
  * Each `bash` call carries a mark of its own (`SOVA_JOB_CALL`, set at the call's start), inherited by
  * everything the call starts, `setsid` and `nohup` included. When the call returns, however it
  * returns, whatever is still in the chat's cgroup with that call's mark is what it left behind: it is
- * moved, as one job, into a scope of its own in `sova-jobs.slice`, so the chat unit's stop
+ * moved, as one job, into a scope of its own in the agents' jobs leaf (`sova-agents-jobs.slice`), so the chat unit's
+ * stop
  * (`KillMode=mixed`) no longer reaches it. A call still running carries another mark and is never
  * touched. Only a chat its host runs in a systemd unit keeps jobs (`SOVA_JOBS_UNIT_PREFIX`).
  */

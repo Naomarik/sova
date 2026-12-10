@@ -1,5 +1,6 @@
 // Run: pnpm test:int -- server/background-jobs-request.integration.test.ts. A requested job for real
-// (§app.background-jobs/request): a transient service in sova-jobs.slice, started by the server. A write-only
+// (§app.background-jobs/request): a transient service in the agents' jobs leaf (sova-agents-jobs.slice), started by the
+// server. A write-only
 // worker's job runs under that worker's own confinement: its write inside the worktree lands, its write
 // outside fails with a permission error, and the job stays listed and running. An unconfined chat's job
 // writes where its commands would, and its exit code is written beside its record.
@@ -11,7 +12,7 @@ import { join, resolve } from "node:path";
 import { after, describe, test } from "node:test";
 import { writeOnlyScope } from "../pi-config/extensions/sandbox/policy.ts";
 import { readSessionJobs, runningJobs } from "../pi-config/extensions/subagents/job-store.ts";
-import { cgroupProcs } from "./background-jobs-capture";
+import { cgroupProcs, JOBS_SLICE } from "./background-jobs-capture";
 import { realRequestDeps, requestJob } from "./background-jobs-request";
 import { jobAlive, JobKeeper, realWatch, stopUnitReal } from "./background-jobs";
 import { readWakeRecords } from "../pi-config/extensions/subagents/wake-store.ts";
@@ -78,7 +79,7 @@ describe("background_job on the service manager", { skip: !ready && "needs the s
     const listed = runningJobs(readSessionJobs(deps.dir!, "worker-1"));
     assert.deepEqual(listed.map((j) => j.id), ["j1"]);
     assert.ok(cgroupProcs(listed[0]!.cgroup!).length > 0, "still running in its own unit");
-    assert.ok(listed[0]!.cgroup!.includes("/sova-jobs.slice/"), listed[0]!.cgroup);
+    assert.ok(listed[0]!.cgroup!.includes(`/${JOBS_SLICE}/`), `${listed[0]!.cgroup} is in ${JOBS_SLICE}`);
   });
 
   test("an unconfined chat's job writes where its commands would, and its exit code is kept", async () => {

@@ -25,6 +25,7 @@ import { loopDelaySampler, type LoopDelaySampler } from "./runtime-quirks";
 import { opTrack, publishStallFigures, stallRecorderStatus } from "./stall-recorder";
 import type { PiExtensionAPI } from "./harness/pi/extension-types";
 import { claudeSessionId } from "../pi-config/extensions/claude-code/provider/session-records.ts";
+import type { AgentCpuHold } from "../shared/agent-cpu";
 import type {
   MonitorBucket, MonitorHistory, MonitorMemory, MonitorPointProc, MonitorProc, MonitorProcKind, MonitorResolution, MonitorScope,
   MonitorSession, MonitorSnapshot, MonitorWorker,
@@ -216,6 +217,9 @@ export interface MonitorOptions {
       while this server places none there; asked each tick. Its whole cgroup, beside the server's
       (under the same user manager), is the "Merge queue checks" group. Default: none. */
   checksSlice?: () => string | null;
+  /** The agents' CPU hold while a merge queue step runs under the limit (AgentCpuHold), or null; asked each tick.
+      Default: none. It is the one fact the screen's standing line and the Merge Queue's row show. */
+  hold?: () => AgentCpuHold | null;
 }
 
 /** The user manager's cgroup (`…/user@1000.service`) a cgroup path lies under, or null. */
@@ -345,6 +349,8 @@ export class ResourceMonitor {
   /** This tick's processes listed outside the server's unit or tree: chats in processes (units) of their own. */
   private outside: ReadonlySet<number> = new Set();
   private readonly checksSliceOf: () => string | null;
+  /** The agents' CPU hold while a merge queue step runs, or null (server/agent-cpu.ts holdFact). */
+  private readonly holdOf: () => AgentCpuHold | null;
   /** This tick's processes in the checks' slice (the "Merge queue checks" group). */
   private checksPids: ReadonlySet<number> = new Set();
   /** Whether this tick measured the checks' slice (a server that places checks there). */
@@ -401,6 +407,7 @@ export class ResourceMonitor {
     this.idleEvery = Math.max(1, Math.round(opts.idleEvery ?? IDLE_EVERY));
     this.jobsOf = opts.jobs ?? (() => []);
     this.checksSliceOf = opts.checksSlice ?? (() => null);
+    this.holdOf = opts.hold ?? (() => null);
     const held = opts.held;
     this.hostedOf = opts.hosted ?? (() => {
       const out: HostedInfo[] = [...hosted.values()].map((h) => ({
@@ -1134,6 +1141,8 @@ export class ResourceMonitor {
     if (this.scope === "ps")
       notes.push("Memory is each process's resident memory (macOS has no cheap count of a process's own), so program code that processes share is counted in each of them and the numbers run high.");
     else if (this.scope !== "none") notes.push("Memory is each process's own memory. Program code that processes share is not counted per process.");
+    // The agents' CPU hold while a merge queue step runs (AgentCpuHold): the screen says what the agents keep.
+    const hold = this.holdOf();
 
     // History: the groups partition the total (escaped only when charged to nobody).
     const groups = new Map<string, [number, number]>();
@@ -1201,6 +1210,7 @@ export class ResourceMonitor {
       ...(memory ? { memory } : {}),
       totals, sessions: sessionRows, unownedWorkers, escaped: { ...sum(escapedUncharged), procs: escaped.slice(0, 20) }, unattributed: bucket(unattributed),
       ...(this.checksOn ? { checks: bucket(checks) } : {}),
+      ...(hold ? { hold } : {}),
       topProcs: procs.slice(0, 10), sampler: { intervalMs: this.intervalMs, lastTickMs: 0, avgTickMs: 0, skipped: 0, ticks: 0, startedAt: 0 },
       notes,
     };

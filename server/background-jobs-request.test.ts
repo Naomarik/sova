@@ -39,7 +39,7 @@ describe("background_job: starting one", () => {
       unitPrefix: "sova-job-abc-",
       exec: async (file, args) => {
         calls.push([file, ...args]);
-        return file === "systemctl" ? { code: 0, stdout: "/user.slice/sova-jobs.slice/x.service\n", stderr: "" } : { code: 0, stdout: "", stderr: "" };
+        return file === "systemctl" ? { code: 0, stdout: "/user.slice/sova-agents-jobs.slice/x.service\n", stderr: "" } : { code: 0, stdout: "", stderr: "" };
       },
       now: () => 1000,
       bootId: () => "boot-a",
@@ -62,12 +62,12 @@ describe("background_job: starting one", () => {
     const r = await requestJob({ sessionId: "s1", path: "/p.jsonl", command: "make test", cwd: "/w", confinement: { kind: "none" }, worker: "ag_01" }, deps);
     assert.ok(r.ok);
     const run = calls.find((c) => c[0] === "systemd-run")!;
-    for (const want of ["--slice=sova-jobs.slice", "--property=KillMode=control-group", "--property=TimeoutStopSec=15", "--property=RuntimeMaxSec=86400", "--working-directory=/w"]) assert.ok(run.includes(want), want);
+    for (const want of ["--slice=sova-agents-jobs.slice", "--property=KillMode=control-group", "--property=TimeoutStopSec=15", "--property=RuntimeMaxSec=86400", "--working-directory=/w"]) assert.ok(run.includes(want), want);
     assert.deepEqual(run.slice(-3), ["/bin/bash", "-c", "make test"], "the command itself, last, never through a second layer of quoting");
     const [j] = readSessionJobs(deps.dir!, "s1");
     assert.equal(j!.kind, "requested");
     assert.equal(j!.worker, "ag_01");
-    assert.equal(j!.cgroup, "/sys/fs/cgroup/user.slice/sova-jobs.slice/x.service");
+    assert.equal(j!.cgroup, "/sys/fs/cgroup/user.slice/sova-agents-jobs.slice/x.service");
     assert.ok(j!.exitFile && j!.output && r.text.includes(j!.output), r.text);
   });
 

@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, afterEach, describe, test } from "node:test";
 import { withPriorityPrefix } from "../pi-config/extensions/subagents/priority.ts";
-import { AgentCpu, AGENTS_SLICE, CHECKS_SLICE, HELD_SLICES, setAgentCpuForTest } from "./agent-cpu";
+import { AgentCpu, AGENTS_SLICE, CEILING_SLICE, CHECKS_SLICE, LEGACY_SLICES, setAgentCpuForTest } from "./agent-cpu";
 import { MacCpu } from "./agent-cpu-mac";
 import { chatSessionLine } from "./agent-cpu-mac/sessions";
 import { TICK_MS, type PausedEntry, type PausedStore, type ProcInfo, type ProcReader } from "./agent-cpu-mac/throttler";
@@ -29,6 +29,10 @@ afterEach(() => {
   setAgentCpuForTest(null);
 });
 let n = 0;
+
+/** Where a hold can sit: the agents' parent (this server's), the ceiling (a transition hold, or what a server before
+    this one left on a legacy leaf), and those legacy leaves. */
+const HOLD_PLACES: readonly string[] = [AGENTS_SLICE, ...LEGACY_SLICES];
 
 const SERVER = 7034;
 const LABEL = "io.github.naomarik.sova";
@@ -133,13 +137,13 @@ function cpuFile(saved: number | null): string {
   return file;
 }
 const linuxCpu = (p: ReturnType<typeof programs>, file: string, mac?: MacCpu) =>
-  new AgentCpu({ exec: p.exec, env: {}, platform: "linux", cores: () => 16, ownCgroup: () => LINUX_CGROUP, file: () => file, mac: () => mac ?? assert.fail("never the Mac throttler on Linux") });
+  new AgentCpu({ exec: p.exec, env: {}, platform: "linux", cores: () => 16, ownCgroup: () => LINUX_CGROUP, file: () => file, legacyBusy: () => false, mac: () => mac ?? assert.fail("never the Mac throttler on Linux") });
 const darwinCpu = (p: ReturnType<typeof programs>, file: string, mac: MacCpu) =>
   new AgentCpu({ exec: p.exec, env: { XPC_SERVICE_NAME: LABEL }, platform: "darwin", cores: () => 10, ownCgroup: () => assert.fail("no cgroup on macOS"), file: () => file, pid: SERVER, ppid: () => 1, mac: () => mac });
 
 /** What master's server asked systemd at start (before this branch): whether a user manager answers, then sova.slice's
     weight and ceiling. Nothing else of systemd may be asked with the limit off. */
-const masterCalls = (calls: string[][]) => calls.filter((c) => c[0] === "systemctl" && (c[3] === "--property=Version" || (c[2] === "show" && c[3] === AGENTS_SLICE) || (c[2] === "set-property" && c[4] === AGENTS_SLICE)));
+const masterCalls = (calls: string[][]) => calls.filter((c) => c[0] === "systemctl" && (c[3] === "--property=Version" || (c[2] === "show" && c[3] === CEILING_SLICE) || (c[2] === "set-property" && c[4] === CEILING_SLICE)));
 
 /** A stand-in runProc that records the very argv arrays it is handed. */
 function runner() {
@@ -154,7 +158,7 @@ describe("off: none of the limit's machinery runs", () => {
     const mac = macOn();
     await linuxCpu(p, cpuFile(null), mac.m).applyAtStart();
     assert.deepEqual(masterCalls(p.calls), p.calls, "only master's calls");
-    assert.ok(!p.calls.some((c) => c.includes(CHECKS_SLICE) || HELD_SLICES.some((h) => c.includes(h))), JSON.stringify(p.calls));
+    assert.ok(!p.calls.some((c) => c.includes(CHECKS_SLICE) || HOLD_PLACES.some((h) => c.includes(h))), JSON.stringify(p.calls));
     const q = programs();
     await darwinCpu(q, cpuFile(null), mac.m).applyAtStart();
     assert.deepEqual(q.calls, [], "no launchctl");
@@ -165,7 +169,7 @@ describe("off: none of the limit's machinery runs", () => {
 
   test("the setting as the server knows it is read from the file once, then kept by every change Sova makes and by a file put back", async () => {
     const file = cpuFile(null);
-    const p = programs({ slices: { [AGENTS_SLICE]: { weight: "20" } } });
+    const p = programs({ slices: { [CEILING_SLICE]: { weight: "20" } } });
     const cpu = linuxCpu(p, file);
     assert.equal(cpu.savedKnown(), null);
     // Written behind Sova's back: not read again until Sova reads it (matchFile, a refused card putting it back).
@@ -193,7 +197,7 @@ describe("off: none of the limit's machinery runs", () => {
     const p = programs();
     const mac = macOn();
     const cpu = darwinCpu(p, cpuFile(null), mac.m);
-    for (let i = 0; i < 3; i++) assert.deepEqual(await cpu.state(), { available: true, why: null, cores: 10, maxCores: null, inForce: null });
+    for (let i = 0; i < 3; i++) assert.deepEqual(await cpu.state(), { available: true, why: null, cores: 10, maxCores: null, inForce: null, hold: null });
     assert.deepEqual(p.calls.map((c) => c[0]), ["launchctl"], "asked once");
     assert.deepEqual(mac.touched(), { loads: 1, timers: 0, reads: 0, sent: 0, writes: 0 });
   });
@@ -264,14 +268,16 @@ describe("on with agents running, then off", () => {
   });
 
   test("Linux: a hold placed by a step is lifted before the file says off; then nothing beyond master's start is asked", async () => {
-    const p = programs({ slices: { [AGENTS_SLICE]: { weight: "20", quota: "4s" } } });
+    const p = programs({ slices: { [CEILING_SLICE]: { weight: "20", quota: "4s" } } });
     const file = cpuFile(4);
     const cpu = linuxCpu(p, file);
     await cpu.holdAgents(4);
-    assert.ok(HELD_SLICES.every((h) => p.slices(h).quota !== "infinity"));
+    assert.notEqual(p.slices(AGENTS_SLICE).quota, "infinity", "the agents' parent held");
+    // A hold on a legacy leaf (a server before the parent) is cleared too; the ceiling is never touched with none busy.
+    assert.deepEqual([...LEGACY_SLICES, CEILING_SLICE].map((h) => p.slices(h).quota), ["infinity", "infinity", "infinity", "4s"]);
     await cpu.set(null);
-    assert.ok(HELD_SLICES.every((h) => p.slices(h).quota === "infinity"), "lifted");
-    assert.equal(p.slices(AGENTS_SLICE).quota, "infinity");
+    assert.equal(p.slices(AGENTS_SLICE).quota, "infinity", "lifted");
+    assert.equal(p.slices(CEILING_SLICE).quota, "infinity");
     assert.equal(existsSync(file), false);
     const mark = p.calls.length;
     await cpu.releaseAgents();
@@ -293,20 +299,20 @@ describe("a crash, and the switch-off order", () => {
   });
 
   test("Linux: a hold a crashed server left is lifted at the next start when the limit is saved on", async () => {
-    const p = programs({ slices: Object.fromEntries(HELD_SLICES.map((h) => [h, { quota: "0.33s" }])) });
+    const p = programs({ slices: Object.fromEntries(HOLD_PLACES.map((h) => [h, { quota: "0.33s" }])) });
     await linuxCpu(p, cpuFile(4)).applyAtStart();
-    assert.ok(HELD_SLICES.every((h) => p.slices(h).quota === "infinity"));
+    assert.ok(HOLD_PLACES.every((h) => p.slices(h).quota === "infinity"));
   });
 
   test("Linux: the installed service lifts a crash's hold at start with the limit saved on, even when something now keeps it from the limit; no other copy asks systemd anything", async () => {
-    const held = Object.fromEntries(HELD_SLICES.map((h) => [h, { quota: "0.33s" }]));
+    const held = Object.fromEntries(HOLD_PLACES.map((h) => [h, { quota: "0.33s" }]));
     const at = (unit: string) => `0::/user.slice/user-1000.slice/user@1000.service/app.slice/${unit}\n`;
-    const make = (p: ReturnType<typeof programs>, unit: string, env: NodeJS.ProcessEnv) => new AgentCpu({ exec: p.exec, env, platform: "linux", cores: () => 16, ownCgroup: () => at(unit), file: () => cpuFile(4), mac: () => assert.fail("never the Mac throttler on Linux") });
+    const make = (p: ReturnType<typeof programs>, unit: string, env: NodeJS.ProcessEnv) => new AgentCpu({ exec: p.exec, env, platform: "linux", cores: () => 16, ownCgroup: () => at(unit), file: () => cpuFile(4), legacyBusy: () => false, mac: () => assert.fail("never the Mac throttler on Linux") });
     // Installed, with an obstacle (this copy now leaves the agents' CPU alone): lifted.
     for (const unit of ["sova-runtime.service", "sova.service"]) {
       const p = programs({ slices: held });
       await make(p, unit, { SOVA_AGENT_CPU: "off" }).applyAtStart();
-      assert.ok(HELD_SLICES.every((h) => p.slices(h).quota === "infinity"), unit);
+      assert.ok(HOLD_PLACES.every((h) => p.slices(h).quota === "infinity"), unit);
     }
     // Any other copy (dev, hermetic, test, merge copy), saved on: no systemctl call at all.
     for (const unit of ["sova-svc-x-server.service", "app-foot-1.scope", "run-u7.service"]) {
@@ -320,7 +326,7 @@ describe("a crash, and the switch-off order", () => {
     const was = console.log;
     console.log = (l: string) => void logged.push(l);
     try {
-      await new AgentCpu({ exec: down, env: {}, platform: "linux", cores: () => 16, ownCgroup: () => at("sova-runtime.service"), file: () => cpuFile(4), mac: () => assert.fail("no") }).applyAtStart();
+      await new AgentCpu({ exec: down, env: {}, platform: "linux", cores: () => 16, ownCgroup: () => at("sova-runtime.service"), file: () => cpuFile(4), legacyBusy: () => false, mac: () => assert.fail("no") }).applyAtStart();
     } finally {
       console.log = was;
     }
@@ -334,18 +340,18 @@ describe("a crash, and the switch-off order", () => {
     writeFileSync(file, JSON.stringify({ maxCores: 4 }));
     chmodSync(dir, 0o500);
     try {
-      const p = programs({ slices: { [AGENTS_SLICE]: { weight: "20", quota: "4s" } } });
+      const p = programs({ slices: { [CEILING_SLICE]: { weight: "20", quota: "4s" } } });
       const cpu = linuxCpu(p, file);
       await cpu.holdAgents(4);
       const mark = p.calls.length;
       await assert.rejects(cpu.set(null), (e: Error & { status?: number }) => e.status === 502 && /Nothing changed\.$/.test(e.message));
       const sets = p.calls.slice(mark).filter((c) => c[2] === "set-property").map((c) => `${c[4]} ${c.slice(5).join(" ")}`);
       // The hold is lifted first, then sova.slice's ceiling; the file can't be written, so the ceiling is put back.
-      assert.deepEqual(sets, [...HELD_SLICES.map((h) => `${h} CPUQuota=`), `${AGENTS_SLICE} CPUQuota=`, `${AGENTS_SLICE} CPUQuota=400%`]);
+      assert.deepEqual(sets, [`${AGENTS_SLICE} CPUQuota=`, `${CEILING_SLICE} CPUQuota=`, `${CEILING_SLICE} CPUQuota=400%`]);
       assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), { maxCores: 4 }, "still on");
       // The next start (after a crash, say) follows the file.
       await linuxCpu(p, file).applyAtStart();
-      assert.equal(p.slices(AGENTS_SLICE).quota, "4s");
+      assert.equal(p.slices(CEILING_SLICE).quota, "4s");
     } finally {
       chmodSync(dir, 0o700);
     }
@@ -353,9 +359,9 @@ describe("a crash, and the switch-off order", () => {
 
   test("Linux: a hold systemd won't lift stops the switch-off before anything else: nothing changed, still on", async () => {
     const file = cpuFile(4);
-    const p = programs({ slices: { [AGENTS_SLICE]: { weight: "20", quota: "4s" }, ...Object.fromEntries(HELD_SLICES.map((h) => [h, { quota: "1.33s" }])) }, failSet: [...HELD_SLICES] });
+    const p = programs({ slices: { [CEILING_SLICE]: { weight: "20", quota: "4s" }, ...Object.fromEntries(HOLD_PLACES.map((h) => [h, { quota: "1.33s" }])) }, failSet: [...HOLD_PLACES] });
     await assert.rejects(linuxCpu(p, file).set(null), (e: Error & { status?: number }) => e.status === 502 && /Nothing changed\.$/.test(e.message));
-    assert.equal(p.slices(AGENTS_SLICE).quota, "4s");
+    assert.equal(p.slices(CEILING_SLICE).quota, "4s");
     assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), { maxCores: 4 });
   });
 
@@ -369,6 +375,7 @@ describe("a crash, and the switch-off order", () => {
     const m = {
       readable: () => true,
       cores: () => told.at(-1) ?? null,
+      landings: () => 0,
       set: (c: number | null) => (told.push(c), seenOnFile.push(JSON.parse(readFileSync(file, "utf8")).maxCores), true),
     } as unknown as MacCpu;
     const cpu = darwinCpu(programs(), file, m);

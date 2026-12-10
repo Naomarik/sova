@@ -10,6 +10,8 @@
   gap: var(--space-4) var(--space-5);
 }
 .monitor-tab { margin: calc(-1 * var(--space-3)) 0 0; }
+/* The agents' CPU hold while a merge queue step runs, under the meters: one line, close to them. */
+.monitor-hold { margin: calc(-1 * var(--space-4)) 0 0; }
 
 /* Sova memory's four parts, under the meters: number first, its label above, its count below. */
 .monitor-parts {

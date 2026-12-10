@@ -140,6 +140,16 @@ export function feedOnRefused(feed: ErrorFeed, r: { message: string; beforeHello
 /** Where a start failure's messages went, as its banner and announcement say it ("" for none). */
 export const backWords = (back: number, lead = ""): string => (back <= 0 ? "" : `${lead}${back > 1 ? "Your messages are" : "Your message is"} back in the composer.`);
 
+/**
+ * The "This chat didn't start." banner's body (components/Thread.tsx StartError, §chat.transcript/states): the server's
+ * reason, what came back to the composer, and how to try again. Messages that came back are sent again; a start with
+ * nothing to hand back still says how to retry, so a failed start is never a dead end.
+ */
+export function startErrorBody(message: string, back: number): string {
+  const cause = message.replace(/\.$/, "");
+  return back > 0 ? `${cause}.${backWords(back, " ")} Send again to retry.` : `${cause}. Send a message to retry.`;
+}
+
 /** The banner an entry draws: none once superseded. */
 export const feedBanner = (entry: FeedEntry): "turn" | "start" | null => (entry.superseded ? null : entry.kind === "start" ? "start" : "turn");
 

@@ -773,7 +773,9 @@ function findSlice(dir, depth = 0) {
   } catch {
     return null;
   }
-  for (const e of ents) if (e.isDirectory() && e.name === "sova-services.slice") return join(dir, e.name);
+  // The project services' leaf: under the agents' parent (server/agent-slices.ts), or the name it had before that
+  // parent (units an earlier server started, still running until they reload).
+  for (const e of ents) if (e.isDirectory() && (e.name === "sova-agents-services.slice" || e.name === "sova-services.slice")) return join(dir, e.name);
   for (const e of ents) {
     if (!e.isDirectory() || !/\.(slice|service)$/.test(e.name)) continue;
     const f = findSlice(join(dir, e.name), depth + 1);
@@ -871,7 +873,7 @@ async function main() {
     const r = ram({ instances: o.instance, units: o.unit, pids: o.pid });
     print(r, (x) =>
       [
-        `project-verbs ram: ${x.slice ?? "no sova-services.slice visible (sandboxed, or nothing ever ran under systemd here)"}`,
+        `project-verbs ram: ${x.slice ?? "no services slice visible (sandboxed, or nothing ever ran under systemd here)"}`,
         ...x.rows.map((row) => `  ${row.unit}: ${mib(row.current)} now${row.peak !== null ? `, peak ${mib(row.peak)}` : ""} (${row.source})`),
         `  total now: ${mib(x.total)}`,
       ].join("\n"),

@@ -14,9 +14,11 @@
  *   process whose environment names one of its chats (SOVA_CHAT_ID, or PI_SESSION_ID, which pi gives every bash
  *   command; macOS shows the environment of programs other than its own only). A process that starts a session of its own with a cleared environment
  *   escapes; so does what macOS services start (open, launchctl, Docker's VM).
- * - **Landings first.** While a merge queue step runs, the agents together keep a quarter of the limit (HELD_SHARE, as
- *   Linux holds their slices) and the landing gets the rest, all of it when the agents are idle. Otherwise agents are
- *   paused before landings, and the landings' own bucket pauses them only when they alone go over N.
+ * - **Landings first.** While a merge queue step runs, the agents together get what the step does not use, at most
+ *   three quarters of the limit (HELD_SHARE, as Linux holds their slices) and at least a quarter while the step is
+ *   held back (checks first, as Linux's weights give them), the landing getting the rest, all of it when the agents
+ *   are idle. Otherwise agents are paused before landings, and the landings' own bucket pauses them only when they
+ *   alone go over N.
  * - **Fail open.** A member paused for MAX_STOP_MS runs a tick (then may pause again) as long as the limit can pay for
  *   it; many busy processes far over a small limit take turns instead, so those runs never take it past the cap. A
  *   tick that comes late (the server's loop was held up) continues everything and pauses nothing; counting starts
@@ -239,10 +241,16 @@ export class Throttler {
     return this.cores;
   }
 
+  /** The merge queue steps held as landings now (server/agent-cpu.ts's hold fact, for the notices). */
+  landings(): number {
+    return [...this.regs.values()].filter((r) => r.kind === "landing").length;
+  }
+
   /**
    * Hold the agents to `cores` (null: no limit; everything paused is continued at once). `heldShare`: while a landing
-   * (a merge queue step) runs, the agents together keep this share of the limit and the landing gets the rest
-   * (server/agent-cpu.ts HELD_SHARE, the quarter Linux holds the agents' slices to); 1 keeps no such hold.
+   * (a merge queue step) runs, the agents together keep at most this share of the limit, and at least its complement
+   * while the landing is held back — so checks go first as Linux's weights make them — the landing getting the rest
+   * (server/agent-cpu.ts HELD_SHARE, the three quarters Linux holds the agents' parent to); 1 keeps no such hold.
    */
   setCores(cores: number | null, heldShare = 1): void {
     this.heldShare = Math.min(1, Math.max(0, heldShare));
@@ -346,9 +354,12 @@ export class Throttler {
     const debt = -this.cores * this.d.debtMs * 1e6;
     const clamp = (v: number) => Math.min(burst, Math.max(debt, v));
     this.bucket.all = clamp(this.bucket.all + refill - landing - agents);
-    // Landing first. While a step runs (a landing handed over), the agents keep their share of the limit, the landing
-    // the rest plus whatever of the agents' share they leave unused: both busy, about three quarters to one. Else the
-    // landings alone are held to the limit, and the agents pause first whenever the two together go over it.
+    // Landing first. While a step runs (a landing handed over), the agents keep their share of the limit and the landing
+    // the rest plus whatever of the agents' share they leave unused. Checks first: while the step is held back (in
+    // debt, or paused) the agents keep a quarter, so it gets the rest, as Linux's weights give it; otherwise the
+    // agents get what the step leaves — never more than three quarters, never less than a quarter — and an idle step
+    // leaves them the three quarters, taking only what they don't use. Else the landings alone are held to the limit,
+    // and the agents pause first whenever the two together go over it.
     const holding = this.heldShare < 1 && [...this.regs.values()].some((r) => r.kind === "landing");
     if (holding !== this.wasHolding) this.bucket.agents = 0;
     this.wasHolding = holding;
@@ -357,14 +368,19 @@ export class Throttler {
         spend (rotate). */
     let room: Record<UnitKind, number>;
     if (holding) {
-      const share = refill * this.heldShare;
-      this.bucket.agents = Math.min(burst * this.heldShare, Math.max(debt * this.heldShare, this.bucket.agents + share - agents));
+      // Checks first: a step the limit is holding back keeps the agents to a quarter and takes the rest; one it is not
+      // holding leaves them what it does not use, at most three quarters and at least a quarter.
+      const heldBack = this.bucket.landing < 0 || this.stoppedSince.landing !== null;
+      const usedShare = refill > 0 ? landing / refill : 0;
+      const agentShare = heldBack ? 1 - this.heldShare : Math.min(this.heldShare, Math.max(1 - this.heldShare, 1 - usedShare));
+      const share = refill * agentShare;
+      this.bucket.agents = Math.min(burst * agentShare, Math.max(debt * agentShare, this.bucket.agents + share - agents));
       // Agents held back (paused, or in debt) want at least their share: it stays theirs. Agents under it leave the landing
       // what they don't use.
       const busy = this.stoppedSince.agent !== null || this.bucket.agents < 0;
       this.bucket.landing = clamp(this.bucket.landing + refill - landing - (busy ? share : Math.min(agents, share)));
       want = { landing: this.bucket.landing < 0, agent: this.bucket.agents < 0 };
-      room = { landing: this.bucket.landing - debt, agent: this.bucket.agents - debt * this.heldShare };
+      room = { landing: this.bucket.landing - debt, agent: this.bucket.agents - debt * agentShare };
     } else {
       this.bucket.landing = clamp(this.bucket.landing + refill - landing);
       want = { landing: this.bucket.landing < 0, agent: this.bucket.all < 0 || this.bucket.landing < 0 };

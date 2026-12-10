@@ -1,4 +1,6 @@
 import { retirementViewOf } from "../worktree-retire-view";
+import { agentCpu } from "../agent-cpu";
+import type { AgentCpuHold } from "../../shared/agent-cpu";
 import { pendingWhileOff, viewWhileOff } from "../cleanup-switch";
 import { queueQuietWork } from "./card-port";
 import { copyShapeOf } from "./copy";
@@ -443,6 +445,17 @@ let viewSeq = 0;
 const seqOfView = new WeakMap<MergeQueueView, number>();
 /** A view's number (viewSeq), as publish passes it; undefined for a view this process didn't build. */
 export const viewSeqOf = (v: MergeQueueView): number | undefined => seqOfView.get(v);
+
+/**
+ * The agents' hold a queue's view carries (shared/agent-cpu.ts AgentCpuHold): only while this queue is checking — its
+ * run, or a dry run — and only when the server holds the agents (`hold`; null when no step runs under the limit here).
+ * Pure, so the view's one rule is tested without a run.
+ */
+export const agentsHoldFor = (
+  v: Pick<MergeQueueView, "current">,
+  trialNow: MergeQueueView["trialNow"],
+  hold: AgentCpuHold | null,
+): AgentCpuHold | null => (v.current || trialNow ? hold : null);
 
 export class ProjectQueue {
   readonly store: QueueStore;
@@ -1043,7 +1056,12 @@ export class ProjectQueue {
     // What retirement did here, as it last wrote it: no git (§chat.worktrees/retirement).
     // Switched off (../cleanup-switch.ts): the ledger only, never the saved list.
     const retirement = viewWhileOff(retirementViewOf(this.root, pendingWhileOff()));
-    const out: MergeQueueView = { ...v, served, ...(off ? { off: true as const } : {}), ...(hold ? { release: structuredClone(hold) } : {}), ...(d.invalid ? { invalid: d.invalid } : {}), ...(readyRows.length ? { ready: readyRows } : {}), ...(thread ? { thread } : {}), ...chats, ...(tryRun ? { tryRun: structuredClone(tryRun) } : {}), ...(this.q.trials?.length ? { trials: structuredClone(this.q.trials) } : {}), ...this.trialFields(), ...(settings ? { settings } : {}), ...(retirement ? { retirement } : {}), ...this.knownFields(), ...this.eventFields(), ...(await this.publishFields(v, thread, d.def)) };
+    // The agents' CPU hold while this queue's run checks (a dry run's included): the Checking now row shows what the
+    // agents keep. It is the server's one hold, so a project whose queue is between two steps of its own run may still
+    // show it; an idle queue never does. Absent when no limit applies (holdFact is null).
+    const trial = this.trialFields();
+    const agentsHold = agentsHoldFor(v, trial.trialNow, agentCpu().holdFact());
+    const out: MergeQueueView = { ...v, served, ...(off ? { off: true as const } : {}), ...(agentsHold ? { hold: agentsHold } : {}), ...(hold ? { release: structuredClone(hold) } : {}), ...(d.invalid ? { invalid: d.invalid } : {}), ...(readyRows.length ? { ready: readyRows } : {}), ...(thread ? { thread } : {}), ...chats, ...(tryRun ? { tryRun: structuredClone(tryRun) } : {}), ...(this.q.trials?.length ? { trials: structuredClone(this.q.trials) } : {}), ...trial, ...(settings ? { settings } : {}), ...(retirement ? { retirement } : {}), ...this.knownFields(), ...this.eventFields(), ...(await this.publishFields(v, thread, d.def)) };
     seqOfView.set(out, seq);
     return out;
   }

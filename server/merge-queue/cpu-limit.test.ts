@@ -7,9 +7,11 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, afterEach, describe, test } from "node:test";
-import { AgentCpu, HELD_SHARE, HELD_SLICES, heldQuotaPercent, setAgentCpuForTest } from "../agent-cpu";
+import { AgentCpu, HELD_SHARE, heldQuotaPercent, setAgentCpuForTest } from "../agent-cpu";
 import type { Exec } from "../project-services/drivers";
 import type { Proc } from "./copy";
+import { sliceCgroupPath } from "../project-services/drivers";
+import { sliceTree } from "../agent-slices";
 import { CHECKS_SLICE, OTHER_SLICES, type CpuSample, runInLimit, sampleCpu, savedLimitCores, scopeArgv, scopeRefusal, scopeUnit, expandsArgs, ownServiceUnit, setChecksLimitForTest, slowedByLimit, contended, OTHERS_SHARE, OWN_CORES, THROTTLED_SHARE } from "./cpu-limit";
 
 const root = mkdtempSync(join(tmpdir(), "cpu-limit-"));
@@ -43,7 +45,7 @@ describe("the scope", () => {
     const argv = ["pnpm", "test:int", "--", "--landing", "a b"];
     assert.deepEqual(scopeArgv(argv, "sova-check-mr_1-1.scope", { bindsTo: "sova-runtime.service" }), ["systemd-run", "--user", "--scope", "--quiet", "--collect", "--expand-environment=no", "--property=BindsTo=sova-runtime.service", "--slice=sova-checks.slice", "--unit=sova-check-mr_1-1.scope", "--", ...argv]);
     assert.deepEqual(scopeArgv(argv, "u.scope", { slice: "x.slice", expand: false }).slice(0, 7), ["systemd-run", "--user", "--scope", "--quiet", "--collect", "--slice=x.slice", "--unit=u.scope"]);
-    assert.equal(CHECKS_SLICE, "sova-checks.slice", "a dash nests it in sova.slice");
+    assert.equal(CHECKS_SLICE, "sova-checks.slice", "a dash nests it in sova.slice, beside sova-agents.slice");
   });
 
   test("the program's argv is never expanded: told so to every systemd that would, and to one it can't read", () => {
@@ -138,11 +140,12 @@ describe("on macOS", () => {
     // Over a 10 s step at a 2-core limit: the agents' CPU, how long anything was held paused, the step's own CPU.
     // The step lasts 5 s at 2 cores: the agents' held quarter fully used is 0.5 core × 5 s = 2.5e9 ns.
     const cases: [string, { othersNs: number; heldMs: number; ownNs: number }][] = [
-      ["slowed: the agents use their whole held quarter, the limit holding, the check running", { othersNs: 2.5e9, heldMs: 4_000, ownNs: 5e9 }],
-      ["slowed at 20% of the limit (OTHERS_SHARE, Linux's own threshold, not a Mac one)", { othersNs: 2e9, heldMs: 4_000, ownNs: 5e9 }],
-      ["a hang beside a fully used held quarter", { othersNs: 2.5e9, heldMs: 4_000, ownNs: 0 }],
+      ["slowed: the agents use their whole three-quarter share, the limit holding, the check running", { othersNs: 7.5e9, heldMs: 4_000, ownNs: 5e9 }],
+      ["slowed at exactly OTHERS_SHARE (a quarter of the limit)", { othersNs: 2.5e9, heldMs: 4_000, ownNs: 5e9 }],
+      ["a hang beside a fully used share", { othersNs: 7.5e9, heldMs: 4_000, ownNs: 0 }],
       ["alone under the limit", { othersNs: 0, heldMs: 4_000, ownNs: 7.5e9 }],
-      ["nothing held back", { othersNs: 2.5e9, heldMs: 0, ownNs: 5e9 }],
+      ["nothing held back", { othersNs: 7.5e9, heldMs: 0, ownNs: 5e9 }],
+      ["a machine a quarter busy, just under the line: not a slow check", { othersNs: 2.4e9, heldMs: 4_000, ownNs: 5e9 }],
     ];
     for (const [what, stats] of cases) {
       let t = 0;
@@ -153,9 +156,9 @@ describe("on macOS", () => {
       assert.deepEqual(p.limit?.placed && p.limit.window, want, what);
       assert.equal(p.limit?.placed && p.limit.slowed, slowedByLimit(want), what);
     }
-    // The first two read as slowed, the others don't: the rule is Linux's, untouched, its threshold OTHERS_SHARE's.
-    assert.deepEqual(cases.map(([, st]) => slowedByLimit({ ms: 5_000, cores: 2, othersUsec: st.othersNs / 1000, throttledUsec: st.heldMs * 1000, ownUsec: st.ownNs / 1000 })), [true, true, false, false, false]);
-    assert.ok(OTHERS_SHARE < HELD_SHARE, "a fully used held quarter is a real share");
+    // The first two read as slowed, the others don't: the rule is Linux's, its threshold OTHERS_SHARE's.
+    assert.deepEqual(cases.map(([, st]) => slowedByLimit({ ms: 5_000, cores: 2, othersUsec: st.othersNs / 1000, throttledUsec: st.heldMs * 1000, ownUsec: st.ownNs / 1000 })), [true, true, false, false, false, false]);
+    assert.ok(OTHERS_SHARE < HELD_SHARE, "the line sits inside the agents' own share: a fully used share always reads as one");
   });
 });
 
@@ -341,13 +344,15 @@ describe("the time-out rule's measure", () => {
     assert.equal(real(0.56, 0.44, 5.99), true, "4 busy threads beside 3 busy agents");
     assert.equal(real(0, 1.0, 2.0), false, "sleeping beside 3 busy agents");
     assert.equal(real(0.99, 0, 0), false, "1 busy thread alone");
-    // Held back while the step runs, the other work keeps about a quarter of the limit: using all of it is a real share,
+    // Held back while the step runs, the other work keeps three quarters of the limit: using all of it is a real share,
     // for every limit (the threshold sits well under the hold's cap, never at its rounding).
     for (let n = 1; n <= 64; n++) {
-      const heldCores = (heldQuotaPercent(n) * HELD_SLICES.length) / 100;
+      const heldCores = heldQuotaPercent(n) / 100;
       assert.equal(slowedByLimit({ ms, cores: n, othersUsec: heldCores * wall, throttledUsec: wall, ownUsec: wall }), true, `${n} cores`);
       // A hang beside the same fully used held quarter is never excused.
       assert.equal(slowedByLimit({ ms, cores: n, othersUsec: heldCores * wall, throttledUsec: wall, ownUsec: 0 }), false, `${n} cores, hanging`);
+      // Just under the line is never excused, however idle the step.
+      assert.equal(slowedByLimit({ ms, cores: n, othersUsec: OTHERS_SHARE * n * wall - 1, throttledUsec: wall, ownUsec: wall }), false, `${n} cores, under the line`);
     }
     // Nothing measured is never excused.
     assert.equal(slowedByLimit({ ms: 0, cores, othersUsec: 1e12, throttledUsec: 1e12, ownUsec: 1e12 }), false);
@@ -369,22 +374,27 @@ describe("the time-out rule's measure", () => {
     assert.equal(p.limit.slowed, true);
   });
 
-  test("the counters come from sova.slice, the other work's slices and the step's own scope, nested the systemd way", () => {
+  test("the counters come from the ceiling, the other work's slices and the step's own scope, nested the systemd way", () => {
     const manager = join(root, "user@1000.service");
     const stat = (rel: string, body: string) => {
       mkdirSync(join(manager, rel), { recursive: true });
       writeFileSync(join(manager, rel, "cpu.stat"), body);
     };
-    assert.equal(sampleCpu(manager), null, "no sova.slice: nothing to read");
-    stat("sova.slice", "usage_usec 999\nnr_throttled 3\nthrottled_usec 1234\n");
-    stat("sova.slice/sova-chats.slice", "usage_usec 100\n");
-    stat("sova.slice/sova-services.slice", "usage_usec 20\n");
+    // This server's tree as it runs here (a test run names its own chat slice, server/agent-slices.ts).
+    const tree = sliceTree();
+    const path = (slice: string) => sliceCgroupPath(slice);
+    assert.equal(sampleCpu(manager), null, "no ceiling slice: nothing to read");
+    stat(path(tree.ceiling), "usage_usec 999\nnr_throttled 3\nthrottled_usec 1234\n");
+    stat(path(tree.chats), "usage_usec 100\n");
+    stat(path(tree.services), "usage_usec 20\n");
+    // A unit of an earlier server, still in a legacy leaf, is the other work too.
+    stat("sova.slice/sova-chats.slice", "usage_usec 7\n");
     // The checks' own slice is never the other work.
-    stat("sova.slice/sova-checks.slice", "usage_usec 5000\n");
-    stat("sova.slice/sova-checks.slice/sova-check-mr_1-1.scope", "usage_usec 4000\n");
-    assert.deepEqual(OTHER_SLICES, ["sova-chats.slice", "sova-jobs.slice", "sova-services.slice"]);
-    assert.deepEqual(sampleCpu(manager), { othersUsec: 120, throttledUsec: 1234, ownUsec: null });
-    assert.deepEqual(sampleCpu(manager, "sova-check-mr_1-1.scope"), { othersUsec: 120, throttledUsec: 1234, ownUsec: 4000 });
+    stat(path(tree.checks), "usage_usec 5000\n");
+    stat(`${path(tree.checks)}/sova-check-mr_1-1.scope`, "usage_usec 4000\n");
+    assert.deepEqual(OTHER_SLICES, [tree.chats, tree.jobs, tree.services, ...tree.legacy]);
+    assert.deepEqual(sampleCpu(manager), { othersUsec: 127, throttledUsec: 1234, ownUsec: null });
+    assert.deepEqual(sampleCpu(manager, "sova-check-mr_1-1.scope"), { othersUsec: 127, throttledUsec: 1234, ownUsec: 4000 });
     assert.equal(sampleCpu(manager, "sova-check-gone-2.scope")?.ownUsec, null);
     assert.equal(sampleCpu(null), null);
   });

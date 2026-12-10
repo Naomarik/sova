@@ -50,6 +50,45 @@ export async function isAncestor(git: Git, cwd: string, a: string, b: string): P
   return (await git(["merge-base", "--is-ancestor", a, b], cwd)).code === 0;
 }
 
+/** One branch's facts a Ready row shows, all fixed by the branch's commit and the target's. */
+export interface BranchRow {
+  /** The branch's tip when it was read. */
+  oid: string;
+  /** Its commits the target doesn't have (`rev-list --count <target>..<oid>`). */
+  ahead: number;
+  /** The tip's subject (`log -1 --format=%s`). */
+  subject: string;
+  /** The tip's committer date, ISO 8601 (`%cI`). */
+  headAt: string;
+}
+
+/** The one-read format: the ref, its tip, how far ahead of the target it is, its date and its subject, in that order
+    with unit separators (a subject may hold one, so it comes last and is joined back). */
+const ROW_FORMAT = "%(refname)%1f%(objectname)%1f%(ahead-behind:%TARGET%)%1f%(committerdate:iso-strict)%1f%(contents:subject)";
+
+/**
+ * Every local branch's tip with the facts a Ready row shows, from one `for-each-ref` (`%(ahead-behind:<target>)`, Git
+ * 2.41 and later) instead of a `rev-list --count` and a `log -1` per branch. null: this git can't say it in one read
+ * (no ahead-behind field, a target it can't resolve, a failed read), and the caller reads each branch itself. A tip is
+ * never made up: a line that doesn't parse is left out, and that branch falls back too.
+ */
+export async function branchRows(git: Git, cwd: string, target: string): Promise<Map<string, BranchRow> | null> {
+  // An empty target is no commit: `%(ahead-behind:)` is a format error, not an answer of zero.
+  if (!/^[0-9a-f]{40,64}$/.test(target)) return null;
+  const r = await git(["for-each-ref", `--format=${ROW_FORMAT.replace("%TARGET%", target)}`, "refs/heads/"], cwd);
+  if (r.code !== 0) return null;
+  const out = new Map<string, BranchRow>();
+  for (const line of r.stdout.split("\n")) {
+    const parts = line.split("\u001f");
+    if (parts.length < 5 || !parts[0]!.startsWith("refs/heads/")) continue;
+    const ahead = /^(\d+) \d+$/.exec(parts[2]!)?.[1];
+    const oid = parts[1]!.trim();
+    if (!ahead || !/^[0-9a-f]{40,64}$/.test(oid)) continue;
+    out.set(parts[0]!.slice("refs/heads/".length), { oid, ahead: Number(ahead), subject: parts.slice(4).join("\u001f"), headAt: parts[3]!.trim() });
+  }
+  return out;
+}
+
 export async function countBetween(git: Git, cwd: string, from: string, to: string): Promise<number> {
   const r = await git(["rev-list", "--count", `${from}..${to}`], cwd);
   return r.code === 0 ? Number(r.stdout.trim()) || 0 : 0;

@@ -3,28 +3,38 @@
 // queue starts it (QueueDeps.git), so a change of shape (one listing per entry, a reused worktree list) is what the
 // numbers say, and a stale answer fails here rather than on someone's screen.
 import assert from "node:assert/strict";
+import { appendFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+import { resetNothingLeft, branchLeft } from "../nothing-left";
+import { execGit } from "../worktrees";
 import type { Git } from "./guard";
-import { branchTips, forgetWorktrees, realGit, worktreesNow } from "./guard";
-import { makeKit, makeRepo, sh } from "./testing/queue-kit";
+import { branchTips, forgetWorktrees, realGit, worktreesNow, worktreesOf } from "./guard";
+import type { MergeQueueView } from "../../shared/merge-queue";
+import { type Kit, makeKit, makeRepo, sh } from "./testing/queue-kit";
 
 /** Every git process the queue starts, in the order it starts them (its args). */
 interface Counter {
   git: Git;
   calls: string[][];
+  /** The folder each call of `calls` ran in, by index. */
+  dirs: string[];
   reset(): void;
 }
 function counting(): Counter {
   const calls: string[][] = [];
+  const dirs: string[] = [];
   return {
     calls,
+    dirs,
     git: (args, cwd, opts) => {
       calls.push([...args]);
+      dirs.push(cwd);
       return realGit(args, cwd, opts);
     },
     reset: () => {
       calls.length = 0;
+      dirs.length = 0;
     },
   };
 }
@@ -32,6 +42,8 @@ function counting(): Counter {
 /** What one git process is, by the words that tell two apart ("worktree list", "for-each-ref"). */
 const kind = (args: string[]): string => `${args[0] ?? ""} ${args[1] ?? ""}`.trim();
 const started = (c: Counter, what: string): number => c.calls.filter((args) => kind(args) === what).length;
+/** The `ls-tree` reads of the target's draft folders (a view reads the settings file with ls-tree too). */
+const draftsLsTree = (c: Counter): number => c.calls.filter((args) => args[0] === "ls-tree" && args.includes(".sova/spec/drafts/")).length;
 /** The processes whose first word is `word` (a `for-each-ref`'s second word is its format). */
 const ran = (c: Counter, word: string): number => c.calls.filter((args) => args[0] === word).length;
 /** One branch's tip, read on its own the way a view read every entry's before (guard.ts revParse). */
@@ -49,8 +61,11 @@ test("a view reads the tips of every open branch in one refs listing, not one re
     for (const { tree } of branches) k.repo.commitOn(tree.path, { "more.txt": `${tree.head}\n` }, `more on ${tree.head.slice(0, 7)}`);
     c.reset();
     const v = await q.view();
-    assert.equal(ran(c, "for-each-ref"), 1, "one refs listing for every branch the view looks up");
-    assert.ok(c.calls.some((args) => args[0] === "for-each-ref" && args.includes("refs/heads/")), "and it lists the local branches");
+    // Two listings for every branch, never one read per branch: the tips the view looks up, then (in the same rebuild)
+    // the Ready facts of each branch whose pair of commits has no saved facts yet.
+    assert.equal(ran(c, "for-each-ref"), 2, "one refs listing for the tips, one for every branch's Ready facts");
+    assert.equal(c.calls.filter((args) => args[0] === "for-each-ref" && args.some((a) => a.includes("%(ahead-behind:"))).length, 1, "the facts come all at once, with ahead-behind");
+    assert.ok(c.calls.some((args) => args[0] === "for-each-ref" && args.includes("refs/heads/")), "and both list the local branches");
     for (const { name } of branches) assert.equal(revParsed(c, `refs/heads/${name}`), 0, `${name}: no rev-parse of its own`);
     assert.deepEqual(
       v.waiting.map((e) => [e.branch, e.newerCommits]),
@@ -164,5 +179,239 @@ test("worktrees are reused only where the repository's own records can prove the
   } finally {
     forgetWorktrees(repo.root);
     repo.done();
+  }
+});
+
+// ---- the Ready list's kept facts and drafts answers (al_3 parts 1–3) ------------------------------------------------
+//
+// The list a rebuild answers must be exactly the list plain reads give (this first test: the guard the caches can never
+// change it), while a rebuild at commits it already knows starts no Git for them (the second), and a branch that moves
+// while the list is being built keeps the facts of the head the rebuild began from (the third). The second and third
+// tests fail on the code before the caches: it started rev-list, log and shortstat per branch every rebuild, and had no
+// one-call facts listing at all. The first fails against any cache that answers with another pair's or another commit's
+// facts.
+
+/** A draft folder the draft tool can't read: nobody knows its state, so it is never official (nothing-left.test.ts). */
+function writeDraft(worktree: string, name: string): void {
+  const dir = join(worktree, ".sova", "spec", "drafts", name);
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, "draft.json"), "not json");
+}
+
+/** The project's own ignore of the drafts folder (Sova's .gitignore does the same), so uncommitted drafts keep the
+ *  worktree clean for the one answer and the view's status. */
+function ignoreDrafts(root: string): void {
+  appendFileSync(join(root, ".git", "info", "exclude"), ".sova/spec/drafts/\n");
+}
+
+const linesOf = (short: string): { added?: number; removed?: number } => ({
+  added: Number(/(\d+) insertion/.exec(short)?.[1] ?? 0),
+  removed: Number(/(\d+) deletion/.exec(short)?.[1] ?? 0),
+});
+
+/** One Ready row as this file compares it: the facts and the leftovers, not the chat's marks or summaries. */
+interface PlainRow {
+  branch: string;
+  commit: string;
+  ahead: number;
+  added?: number;
+  removed?: number;
+  draftsOnly: number;
+  whole: string;
+  code: string;
+  headAt: string;
+}
+
+/** The Ready rows read the plain way, branch by branch: what the kept facts must always answer too. */
+async function plainReady(k: Kit, head: string): Promise<PlainRow[]> {
+  // Every kept answer this path shares (nothing-left's code memo, the drafts answers) forgotten, so each row is read
+  // from git and the folder as they are now.
+  resetNothingLeft();
+  const rows: PlainRow[] = [];
+  for (const w of await worktreesOf(realGit, k.repo.root)) {
+    if (!w.branch || !w.head || w.path === k.repo.root || w.branch === "master" || w.branch === "main" || !existsSync(w.path)) continue;
+    const left = await branchLeft({ root: k.repo.root, folder: w.path, branch: w.branch, head: w.head, target: { name: "master", oid: head }, git: execGit });
+    if (left?.nothingLeft) continue;
+    const draftsOnly = left && !left.code.left ? left.drafts.length : 0;
+    const [subject = "", headAt = ""] = sh(w.path, "log", "-1", "--format=%s%x1f%cI", w.head).split("\u001f");
+    if (!draftsOnly && /^temp\b/i.test(subject.trim())) continue;
+    if (sh(w.path, "status", "--porcelain")) continue;
+    rows.push({
+      branch: w.branch,
+      commit: w.head,
+      ahead: Number(sh(w.path, "rev-list", "--count", `${head}..${w.head}`)),
+      ...linesOf(sh(w.path, "diff", "--shortstat", `${head}...${w.head}`)),
+      draftsOnly,
+      whole: left?.whole ?? "unknown",
+      code: left?.codeOnly ?? "unknown",
+      headAt: headAt.trim(),
+    });
+  }
+  return rows.sort((a, b) => a.branch.localeCompare(b.branch));
+}
+
+/** The view's Ready rows in the same shape. */
+function viewReady(v: MergeQueueView): PlainRow[] {
+  return [...(v.ready ?? [])]
+    .map((r) => ({
+      branch: r.branch,
+      commit: r.commit,
+      ahead: r.ahead,
+      ...(r.added !== undefined ? { added: r.added } : {}),
+      ...(r.removed !== undefined ? { removed: r.removed } : {}),
+      draftsOnly: r.draftsOnly ?? 0,
+      whole: r.left?.whole ?? "unknown",
+      code: r.left?.code ?? "unknown",
+      headAt: r.headAt ?? "",
+    }))
+    .sort((a, b) => a.branch.localeCompare(b.branch));
+}
+
+test("the kept facts answer the Ready list plain reads do, across a branch move, a target move, an edited file and a drafts edit", async () => {
+  const c = counting();
+  let clock = 1_000_000;
+  const k = makeKit({ deps: { git: c.git, publish: undefined, now: () => clock } });
+  try {
+    const q = await k.q();
+    await q.pause("reading the Ready list");
+    ignoreDrafts(k.repo.root);
+    const a = k.repo.branch("feat/a", { "a.txt": "a\n" });
+    const b = k.repo.branch("feat/b", { "b.txt": "b\n" });
+    // A row with drafts alone: its commit lands on the target, its draft does not.
+    const d = k.repo.branch("feat/d", { "d.txt": "d\n" });
+    writeDraft(d.path, "d1");
+    sh(k.repo.root, "merge", "-q", "--no-ff", "--no-edit", d.head);
+    // A fresh rebuild each time: the view's own 15 s keep must not stand in for the caches under test.
+    const check = async (step: string): Promise<PlainRow[]> => {
+      clock += 16_000;
+      const rows = viewReady(await q.view());
+      assert.deepEqual(rows, await plainReady(k, k.repo.head()), `${step}: the same Ready list as plain reads`);
+      return rows;
+    };
+
+    const first = await check("first read");
+    assert.deepEqual(
+      first.map((r) => [r.branch, r.draftsOnly, r.whole]),
+      [
+        ["feat/a", 0, "work"],
+        ["feat/b", 0, "work"],
+        ["feat/d", 1, "work"],
+      ],
+    );
+
+    // A branch moves: the pair is new, its facts are read for the new head.
+    const moved = k.repo.commitOn(a.path, { "a2.txt": "a2\n" }, "one more on feat/a");
+    const afterMove = await check("a branch moved");
+    assert.deepEqual(
+      afterMove.filter((r) => r.branch === "feat/a").map((r) => [r.commit, r.ahead]),
+      [[moved, 2]],
+    );
+
+    // The target moves: every pair is new, and the size of each change is read again.
+    k.repo.commitOn(k.repo.root, { "t.txt": "t\n" }, "the target moves");
+    const afterTarget = await check("the target moved");
+    assert.deepEqual(afterTarget, afterMove, "same branches, same heads; only the target moved");
+
+    // An edited file: the worktree's leftover work is re-read on the next rebuild (git status stays every rebuild).
+    writeFileSync(join(b.path, "edited.txt"), "x\n");
+    const edited = await check("an edited file");
+    assert.ok(!edited.some((r) => r.branch === "feat/b"), "an uncommitted edit keeps the row off the list");
+    rmSync(join(b.path, "edited.txt"));
+    assert.ok((await check("the edit put away")).some((r) => r.branch === "feat/b"), "and it is back once it is gone");
+
+    // A drafts edit: the folder moved, so the saved drafts answer is not used.
+    rmSync(join(d.path, ".sova", "spec", "drafts"), { recursive: true, force: true });
+    const undrafted = await check("a drafts edit");
+    assert.ok(!undrafted.some((r) => r.branch === "feat/d"), "its only leftover work is gone: no row");
+  } finally {
+    await k.done();
+  }
+});
+
+test("a rebuild at the same commits starts no Git for facts it already has: no ls-tree, rev-list, log or shortstat; git status stays", async () => {
+  const c = counting();
+  let clock = 1_000_000;
+  const k = makeKit({ deps: { git: c.git, publish: undefined, now: () => clock } });
+  try {
+    const q = await k.q();
+    await q.pause("reading the Ready list");
+    ignoreDrafts(k.repo.root);
+    const a = k.repo.branch("feat/a", { "a.txt": "a\n" });
+    writeDraft(a.path, "d1");
+    const b = k.repo.branch("feat/b", { "b.txt": "b\n" });
+    writeDraft(b.path, "d1");
+    // A target commit after the queue's own first read: every pair below is new, so the first view here reads them all.
+    k.repo.commitOn(k.repo.root, { "t.txt": "t\n" }, "the target moves");
+    c.reset();
+    const first = await q.view();
+    assert.deepEqual(
+      viewReady(first).map((r) => r.branch),
+      ["feat/a", "feat/b"],
+    );
+    // Two worktrees with drafts, one target commit: one ls-tree names the drafts the target tracks.
+    assert.equal(draftsLsTree(c), 1, "the target's draft folders are read once per target commit");
+
+    c.reset();
+    clock += 16_000;
+    const again = await q.view();
+    assert.deepEqual(viewReady(again), viewReady(first), "the same list");
+    assert.equal(draftsLsTree(c), 0, "no ls-tree: the target's drafts are known for this commit");
+    assert.equal(ran(c, "rev-list"), 0, "no rev-list: every pair's count is known");
+    assert.equal(ran(c, "log"), 0, "no log: every head's subject and date are known");
+    assert.equal(started(c, "diff --shortstat"), 0, "no shortstat: every pair's change size is known");
+    const statusesIn = (folder: string) => c.calls.filter((args, i) => c.dirs[i] === folder && args.includes("status") && args.includes("--porcelain")).length;
+    assert.deepEqual([statusesIn(a.path), statusesIn(b.path)], [1, 1], "git status is still run in every row's worktree, every rebuild: the list is as fresh as today");
+  } finally {
+    await k.done();
+  }
+});
+
+test("a branch that moved while the list was built keeps the old head's facts: a listing row at another commit is never used for it", async () => {
+  const c = counting();
+  let clock = 1_000_000;
+  // The one-call listing answers every branch: this stub moves one branch's row to another commit, with that commit's
+  // facts, the way a listing read after the rebuild began would see a branch that moved.
+  const other = "feat/other";
+  const stub: Git = (args, cwd, opts) => {
+    if (args[0] !== "for-each-ref" || !args.some((x) => x.includes("%(ahead-behind:"))) return c.git(args, cwd, opts);
+    return c.git(args, cwd, opts).then((r) => {
+      // The objectname, ahead-behind and subject of `feat/row`'s line replaced: a commit it isn't at any more, with
+      // that commit's facts beside it.
+      const lines = r.stdout.split("\n").map((line) => {
+        const parts = line.split("\u001f");
+        if (parts[0] !== "refs/heads/feat/row") return line;
+        return ["refs/heads/feat/row", "f".repeat(40), "99 0", parts[3] ?? "", "moved subject"].join("\u001f");
+      });
+      return { ...r, stdout: lines.join("\n") };
+    });
+  };
+  const k = makeKit({ deps: { git: stub, publish: undefined, now: () => clock } });
+  try {
+    const q = await k.q();
+    await q.pause("reading the Ready list");
+    const row = k.repo.branch("feat/row", { "row.txt": "r\n" });
+    k.repo.branch(other, { "other.txt": "o\n" });
+    // A target commit after the queue's own first read: both pairs are new, so this view reads the one-call listing.
+    k.repo.commitOn(k.repo.root, { "t.txt": "t\n" }, "the target moves");
+    c.reset();
+    const v = await q.view();
+    assert.equal(c.calls.filter((args) => args[0] === "for-each-ref" && args.some((x) => x.includes("%(ahead-behind:"))).length, 1, "the one-call facts listing ran");
+    const ready = viewReady(v);
+    assert.deepEqual(
+      ready.map((r) => [r.branch, r.commit, r.ahead, r.headAt ? "dated" : "undated"]),
+      [
+        [other, k.repo.head(other), 1, "dated"],
+        ["feat/row", row.head, 1, "dated"],
+      ],
+      "feat/row keeps the head the rebuild began from, and its own facts",
+    );
+    assert.equal(ready.find((r) => r.branch === "feat/row")?.branch, "feat/row");
+    // Read per branch, as part 1's fallback does: no fact of the moved row was used or saved for this pair.
+    assert.ok(ran(c, "rev-list") >= 1 && ran(c, "log") >= 1, "feat/row was read on its own");
+    clock += 16_000;
+    const again = viewReady(await q.view());
+    assert.deepEqual(again, ready, "and the pair is saved from that read: no moved fact comes back");
+  } finally {
+    await k.done();
   }
 });

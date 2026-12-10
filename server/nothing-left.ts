@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync, existsSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { trialMergeTree, mergeTreeOid } from "./merge-tree-probe";
-import { type AncestorCheck, type DraftProof, draftProofVia, draftsLeft } from "./spec-drafts-state";
+import { type AncestorCheck, type DraftProof, draftProofVia, draftsLeft, resetDraftsLeft } from "./spec-drafts-state";
 import { stateRoot } from "./state-root";
 import { execGit, type GitRunner } from "./worktrees";
 import type { LeftAnswer } from "../shared/merge-queue";
@@ -169,6 +169,7 @@ export function resetNothingLeft(): void {
   noOps = null;
   codeMemo.clear();
   commonDirs.clear();
+  resetDraftsLeft();
 }
 
 // ---- the rules -----------------------------------------------------------------------------------------------------
@@ -279,6 +280,9 @@ export interface BranchQuestion {
   git?: GitRunner;
   /** Who proves drafts landed; default from `git`. */
   proof?: DraftProof;
+  /** The folder is checked out at `head` and the target is at `oid` (the queue's Ready list reads every branch so): the
+   *  drafts answer may then be kept under those two commits until the folder's own drafts move. Omitted: read afresh. */
+  onHead?: boolean;
 }
 
 /** What a rule's answer comes to: never nothing unless git said so. */
@@ -304,7 +308,7 @@ export async function branchLeft(o: BranchQuestion): Promise<BranchLeft> {
       while (codeMemo.size > MAX_CODE_MEMO) codeMemo.delete(codeMemo.keys().next().value!);
     }
   }
-  const drafts = o.folder && existsSync(o.folder) ? ((await draftsLeft(o.folder, ancestorVia(git), o.proof ?? draftProofVia(git, o.target), () => o.target.name)) ?? []) : [];
+  const drafts = o.folder && existsSync(o.folder) ? ((await draftsLeft(o.folder, ancestorVia(git), o.proof ?? draftProofVia(git, o.target), () => o.target.name, { git, ...(o.onHead ? { at: { head: o.head, targetOid: o.target.oid } } : {}) })) ?? []) : [];
   const codeOnly = answerOf(code);
   const whole = drafts.length ? "work" : codeOnly;
   return { whole, codeOnly, nothingLeft: whole === "nothing", code, drafts };

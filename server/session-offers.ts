@@ -116,7 +116,8 @@ export interface OfferDeps {
   request(path: string, init?: RequestInit): Promise<Response>;
   /** Sova's projects (for a run button's project id). */
   projects(): Promise<{ id: string; root: string }[]>;
-  git(args: string[], cwd: string): Promise<{ code: number; stdout: string }>;
+  /** Git; `env` adds to the environment it runs with (a read keeping its index out of the checkout's). */
+  git(args: string[], cwd: string, env?: Record<string, string>): Promise<{ code: number; stdout: string }>;
   now(): Date;
 }
 
@@ -129,9 +130,9 @@ export const canonicalRoot = (root: string): string => {
   }
 };
 
-const gitRun = (args: string[], cwd: string): Promise<{ code: number; stdout: string }> =>
+const gitRun = (args: string[], cwd: string, env?: Record<string, string>): Promise<{ code: number; stdout: string }> =>
   new Promise((done) => {
-    execFile("git", args, { cwd, timeout: 5_000, maxBuffer: 256 * 1024 }, (err, stdout) => done({ code: err ? 1 : 0, stdout: String(stdout) }));
+    execFile("git", args, { cwd, timeout: 5_000, maxBuffer: 256 * 1024, ...(env ? { env: { ...process.env, ...env } } : {}) }, (err, stdout) => done({ code: err ? 1 : 0, stdout: String(stdout) }));
   });
 
 const defaults: OfferDeps = {
@@ -429,7 +430,7 @@ const CONDITION_WORDS: Record<OfferCondition, string> = {
 
 /** The folder's drafts not promoted, as the Worktrees row counts them (§chat.worktrees/readiness). */
 const offeredDrafts = (folder: string): Promise<string[] | undefined> =>
-  draftsLeft(folder, async (commit, ref, cwd) => (await deps.git(["merge-base", "--is-ancestor", commit, ref], cwd).catch(() => ({ code: 1 }))).code === 0, draftProofVia((args, o) => deps.git([...args], o.cwd), queueTargetOfTree), queueTargetOfTree);
+  draftsLeft(folder, async (commit, ref, cwd) => (await deps.git(["merge-base", "--is-ancestor", commit, ref], cwd).catch(() => ({ code: 1 }))).code === 0, draftProofVia((args, o) => deps.git([...args], o.cwd, o.env), queueTargetOfTree), queueTargetOfTree, { git: (args, o) => deps.git([...args], o.cwd, o.env) });
 
 /** The trees a condition reads: the one the offer is shown for, else every tree of the session. */
 type TreesOf = () => Promise<NonNullable<SessionSummary["readiness"]>["trees"]>;

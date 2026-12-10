@@ -271,6 +271,12 @@ test("unitCgroupPids: a services-slice unit is found where systemd puts it (sova
     mkdirSync(nested, { recursive: true });
     writeFileSync(join(nested, "cgroup.procs"), "4242\n4243\n\n");
     assert.deepEqual(unitCgroupPids(unit, manager), [4242, 4243]);
+    // A unit of an earlier server, still in the ceiling's old services leaf, is found there too.
+    const old = join(manager, "sova.slice", "sova-services.slice", unit);
+    mkdirSync(old, { recursive: true });
+    writeFileSync(join(old, "cgroup.procs"), "99\n");
+    rmSync(nested, { recursive: true, force: true });
+    assert.deepEqual(unitCgroupPids(unit, manager), [99], "the legacy services leaf is read as well");
     // The old, wrong place alone finds nothing: a flat slice is not where systemd puts it.
     const flat = join(root, "flat", "user@1000.service");
     mkdirSync(join(flat, "sova-services.slice", unit), { recursive: true });

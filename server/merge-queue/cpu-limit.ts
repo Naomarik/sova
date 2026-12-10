@@ -53,9 +53,10 @@ export const OTHER_SLICES: readonly string[] = [TREE.chats, TREE.jobs, TREE.serv
  */
 export const OTHERS_SHARE = 0.25;
 /** …the limit itself held `sova.slice` back for at least this share of the step's time (`throttled_usec` sums over the
-    CPUs, so real throttling reads well above it). Unchanged: it reads the ceiling, which a hold does not touch (the
-    hold is on the agents' parent), so it still says the ceiling was short, as much as the agents' work as the step's
-    own demand — which the step's own floor below keeps apart. */
+    CPUs, so real throttling reads well above it). Unchanged at 0.1: it reads the ceiling. A hold is on the agents'
+    parent and never throttles the ceiling — except in the transition window, where a unit of an earlier server keeps
+    the ceiling itself at the agents' share (server/agent-cpu.ts placeHold), so there the reading includes the hold's
+    own effect and a step can be excused by it; the step's own floor below still keeps its own demand apart. */
 export const THROTTLED_SHARE = 0.1;
 /** …and the step itself ran at all: its own scope used at least this many cores, averaged over the step, whatever the
     limit. A hanging or waiting check uses none and is never excused; a check starved by much other work still uses

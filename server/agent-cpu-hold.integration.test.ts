@@ -194,7 +194,7 @@ const PROOF = process.env.SOVA_HOLD_PROOF === "1" || existsSync(join(ROOT, ".cac
     (server/agent-cpu.ts heldQuotaPercent before it). */
 const oldChatsCapPercent = (max: number) => Math.max(1, Math.round((max * 100 * 0.25) / 3));
 
-test("al_1 a6: on a copy with its own hold ON, 10 chats and 10 workers start, a busy group uses the whole allowance, and a check keeps its share", { skip: !PROOF ? "set SOVA_HOLD_PROOF=1 (a measurement, not an everyday path)" : !bus || !manager ? "needs Linux, a systemd user bus and its cgroup tree" : availableParallelism() < 5 ? "needs 5 cores or more" : false, timeout: 600_000 }, async () => {
+test("al_1 a6 slice-level: on a copy with its own hold ON, 20 units started in its chats leaf, a busy group uses the whole allowance, and a check keeps its share", { skip: !PROOF ? "set SOVA_HOLD_PROOF=1 (a measurement, not an everyday path)" : !bus || !manager ? "needs Linux, a systemd user bus and its cgroup tree" : availableParallelism() < 5 ? "needs 5 cores or more" : false, timeout: 600_000 }, async () => {
   const tag = `sova_holdproof_${process.pid}_${Date.now().toString(36)}`;
   const tree = sliceTree({ SOVA_CEILING_SLICE: `${tag}.slice`, SOVA_AGENTS_SLICE: `${tag}-agents.slice` });
   const cores = availableParallelism();
@@ -222,8 +222,9 @@ test("al_1 a6: on a copy with its own hold ON, 10 chats and 10 workers start, a 
     units.push(name);
     return name;
   };
-  /** 20 starts in the copy's chats leaf, as its supervisor starts chat and worker units: each writes its marker as it
-      gets its first CPU; the time from the start asked to that marker is its start. */
+  /** 20 unit starts in the copy's chats leaf, as its supervisor starts chat and worker units (the units, not chat
+      processes: each writes its marker as it gets its first CPU; the time from the start asked to that marker is its
+      start, systemd-run's latency under the allowance). */
   const starts = async (label: string): Promise<number[]> => {
     const dir = mkdtempSync(join(root, `${label}-`));
     const asked: [number, string][] = [];
@@ -290,7 +291,7 @@ test("al_1 a6: on a copy with its own hold ON, 10 chats and 10 workers start, a 
       `[hold-proof] its own log: ${heldLines.length} hold line(s), own parent named: ${heldLines.every((l) => l.includes(tree.agents))}, the machine's own slices named: ${heldLines.some((l) => /(^|[ /])sova(-chats|-jobs|-services)?\.slice/.test(l))}`,
       `[hold-proof] one group busy, the others idle: the agents' parent used ${oneGroup.toFixed(2)} of ${allowance} cores`,
       `[hold-proof] beside a busy check: the check used ${checkCores.toFixed(2)} cores (its share ${checkShare}+), the whole ceiling ${whole.toFixed(2)} of ${limit}`,
-      `[hold-proof] 20 starts (10 chats + 10 workers), all landed: hold ${Math.round(allowance * 100)}%: p50 ${med(held)} ms, p95 ${p95(held)} ms; before this change (chats' cap ${oldChatsCapPercent(limit)}%): p50 ${med(before)} ms, p95 ${p95(before)} ms; no hold: p50 ${med(free)} ms, p95 ${p95(free)} ms`,
+      `[hold-proof] 20 unit starts in the chats leaf (not chat processes: systemd-run + a marker each), all landed: hold ${Math.round(allowance * 100)}%: p50 ${med(held)} ms, p95 ${p95(held)} ms; before this change (chats' cap ${oldChatsCapPercent(limit)}%): p50 ${med(before)} ms, p95 ${p95(before)} ms; no hold: p50 ${med(free)} ms, p95 ${p95(free)} ms`,
       `[hold-proof] transition window (a busy unit of an earlier server keeps ${tree.ceiling} at ${(heldCeiling ?? 0) / 1e6} of ${limit} cores): a busy check got ${transCheckCores.toFixed(2)} cores, the whole ceiling ${transWhole.toFixed(2)} of ${limit}, ${loadWord()}`,
       ...[...heldLines],
     ];

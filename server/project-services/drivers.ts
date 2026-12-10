@@ -372,7 +372,10 @@ export function sliceCgroupPath(slice: string): string {
 export function unitCgroupPids(unit: string, manager: string | null = userManagerCgroup()): number[] | null {
   if (!manager) return null;
   const services = sliceTree().services;
-  for (const slice of [sliceCgroupPath(services), ...(services === SLICE ? [] : [sliceCgroupPath(SLICE)]), "app.slice", ""]) {
+  // Its own services leaf, the ceiling's old services leaf (a unit an earlier server started, still running until it
+  // restarts), and the two places an adopted unit may be.
+  const legacy = sliceTree().legacy.find((s) => /(^|-)services\.slice$/.test(s)) ?? "sova-services.slice";
+  for (const slice of [...new Set([sliceCgroupPath(services), sliceCgroupPath(legacy), "app.slice", ""])]) {
     let text: string;
     try {
       text = readFileSync(join(manager, slice, unit, "cgroup.procs"), "utf8");

@@ -38,11 +38,13 @@ export const CHAT_ENV = [
 ];
 
 /** A test run's own chat slice (scripts/run-tests.mjs): `sova_test_<pid>_<hex>.slice`, at the top of the user manager,
- *  or `sova-agents-test_<pid>_<hex>.slice`, which systemd nests in `sova-agents.slice` (a dash is a level; the agents'
- *  parent, server/agent-slices.ts), for a run that itself runs inside `sova.slice` (a job's, a project service's, the
- *  merge queue's checks) while the agents' CPU limit is on: its test chats then stay under the limit with it, inside
- *  the one allowance a merge queue step leaves the agents. */
-export const isTestSlice = (name) => /^(?:sova[-_]test|sova-agents-test)_[A-Za-z0-9_]+\.slice$/.test(name ?? "");
+ *  or, for a run that itself runs inside `sova.slice` (a job's, a project service's, the merge queue's checks) while
+ *  the agents' CPU limit is on, one nested by systemd (a dash is a level): `sova-agents-test_<pid>_<hex>.slice` in the
+ *  agents' parent (server/agent-slices.ts), so its test chats stay under the limit with it inside the one allowance a
+ *  merge queue step leaves the agents — or `sova-checks-test_<pid>_<hex>.slice` in the checks' slice for a run a
+ *  CHECK started: those chats stay with the checks (their weight, never held, swept with the checks' slice), never
+ *  inside the agents' allowance the check has priority over. */
+export const isTestSlice = (name) => /^(?:sova[-_]test|sova-agents-test|sova-checks-test)_[A-Za-z0-9_]+\.slice$/.test(name ?? "");
 
 /** Whether `/proc/self/cgroup`'s text puts this process inside `sova.slice` (its unified `0::` line has that part). */
 export function inAgentsSlice(cgroup) {
@@ -71,10 +73,20 @@ export function agentCpuLimitOn(file, read = (f) => fs.readFileSync(f, "utf8")) 
   }
 }
 
+/** Whether `/proc/self/cgroup`'s text puts this process inside the named slice (`0::` line, any depth). */
+export function inSlice(cgroup, name) {
+  const line = (cgroup ?? "").split("\n").find((l) => l.startsWith("0::"));
+  return !!line && line.slice(3).trim().split("/").includes(name);
+}
+
 /** The name of a test run's own chat slice, for the runner's pid, a random hex tag, its own cgroup's text and whether the
- *  agents' CPU limit is on: nested in the agents' parent only when both hold, so with the limit off a run is placed as
- *  before it. */
-export const testSliceName = (cgroup, pid, hex, limitOn) => `${limitOn && inAgentsSlice(cgroup) ? "sova-agents-test" : "sova_test"}_${pid}_${hex}.slice`;
+ *  agents' CPU limit is on: nested in the agents' parent, or in the checks' slice for a run a check started, only when
+ *  the limit is on and the run is inside sova.slice; with the limit off a run is placed as before it. */
+export const testSliceName = (cgroup, pid, hex, limitOn) => {
+  const nested = limitOn && inAgentsSlice(cgroup);
+  const prefix = !nested ? "sova_test" : inSlice(cgroup, "sova-checks.slice") ? "sova-checks-test" : "sova-agents-test";
+  return `${prefix}_${pid}_${hex}.slice`;
+};
 
 /** A test runner's own SOVA_CHAT_* variables, which it sets for its children and so keeps: its slice (only one of a
  *  test run's own) and the code generation it pins. */

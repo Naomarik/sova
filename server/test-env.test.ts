@@ -42,8 +42,10 @@ const CHAT_CG = "0::/user.slice/user-1000.slice/user@1000.service/sova.slice/sov
 
 test("with the agents' CPU limit on, a runner inside sova.slice names its chat slice sova-agents-test_… (nested there by systemd, in the agents' parent); any other keeps sova_test_… at the top", () => {
   assert.equal(testSliceName(CHAT_CG, 42, "a1b2c3", true), "sova-agents-test_42_a1b2c3.slice");
-  // a merge queue check's scope and a job's are inside sova.slice too
-  assert.equal(testSliceName("0::/user.slice/user-1000.slice/user@1000.service/sova.slice/sova-checks.slice/sova-check-x.scope", 7, "ff", true), "sova-agents-test_7_ff.slice");
+  // a job's or a project service's is inside sova.slice too, under the agents' parent for its chats
+  assert.equal(testSliceName("0::/user.slice/user-1000.slice/user@1000.service/sova.slice/sova-agents.slice/sova-jobs.slice/x.scope", 7, "ff", true), "sova-agents-test_7_ff.slice");
+  // a merge queue check's scope: its run keeps the checks' slice (their weight, never held, swept with it)
+  assert.equal(testSliceName("0::/user.slice/user-1000.slice/user@1000.service/sova.slice/sova-checks.slice/sova-check-x.scope", 7, "ff", true), "sova-checks-test_7_ff.slice");
   // a shell, the installed server's own unit, a cgroup namespace's root, no Linux
   for (const cg of ["0::/user.slice/user-1000.slice/user@1000.service/app.slice/app-foot.scope\n", "0::/user.slice/user-1000.slice/user@1000.service/app.slice/sova-runtime.service\n", "0::/\n", null])
     assert.equal(testSliceName(cg, 42, "a1b2c3", true), "sova_test_42_a1b2c3.slice", String(cg));
@@ -90,7 +92,7 @@ test("agentCpuLimitOn: on only for a whole maxCores of at least 1; a missing, un
 });
 
 test("isTestSlice: both names a run gives, never the live slices or another name", () => {
-  for (const s of ["sova_test_42_a1b2c3.slice", "sova-agents-test_42_a1b2c3.slice"]) assert.ok(isTestSlice(s), s);
+  for (const s of ["sova_test_42_a1b2c3.slice", "sova-agents-test_42_a1b2c3.slice", "sova-checks-test_42_a1b2c3.slice"]) assert.ok(isTestSlice(s), s);
   for (const s of ["sova-chats.slice", "sova.slice", "sova-test.slice", "sova-test_x.service", "sova-test_a-b.slice", "", undefined])
     assert.ok(!isTestSlice(s), String(s));
 });

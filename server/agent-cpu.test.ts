@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, test } from "node:test";
 import { Hono } from "hono";
-import { AGENTS_CPU_WEIGHT, AgentCpu, AGENTS_SLICE, CEILING_SLICE, CHECKS_CPU_WEIGHT, CHECKS_SLICE, childSlice, HELD_SHARE, heldQuotaPercent, launchdPid, LEGACY_SLICES, ownUnit, quotaProperty, REAL_TREE, registerAgentCpuRoutes, sliceTree, staticObstacle, timespanSeconds } from "./agent-cpu";
+import { AGENTS_CPU_WEIGHT, AgentCpu, AGENTS_SLICE, CEILING_SLICE, CHECKS_CPU_WEIGHT, CHECKS_SLICE, childSlice, HELD_SHARE, heldQuotaPercent, launchdPid, LEGACY_SLICES, ownTreeObstacle, ownUnit, quotaProperty, REAL_TREE, registerAgentCpuRoutes, sliceTree, staticObstacle, timespanSeconds } from "./agent-cpu";
 import { pageHeaders } from "./testing/page";
 import type { Exec } from "./project-services/drivers";
 
@@ -116,12 +116,19 @@ describe("when Sova leaves sova.slice alone", () => {
     assert.equal(staticObstacle({ SOVA_CHAT_SLICE: REAL_TREE.chats, SOVA_JOBS_SLICE: REAL_TREE.jobs, SOVA_AGENT_CPU: "on" }, "linux", app), null);
   });
 
-  test("own mode (a6): a copy may hold its own tree, never the machine's real slices", () => {
-    const own = { SOVA_AGENT_CPU: "own", SOVA_CEILING_SLICE: "holdtest-1.slice", SOVA_AGENTS_SLICE: "holdtest-1-agents.slice" };
-    assert.equal(staticObstacle(own, "linux", "0::/user.slice/user-1000.slice/user@1000.service/app.slice/sova-svc-x-server.service\n"), null);
+  test("own mode (a6): a copy may hold its own tree, never the machine's real slices or another program's", () => {
+    const own = { SOVA_AGENT_CPU: "own", SOVA_CEILING_SLICE: "sova_proof_1.slice", SOVA_AGENTS_SLICE: "sova_proof_1-agents.slice" };
+    const dev = "0::/user.slice/user-1000.slice/user@1000.service/app.slice/sova-svc-x-server.service\n";
+    assert.equal(staticObstacle(own, "linux", dev), null);
     // The real names: refused, whichever one still points at them.
     for (const env of [{ SOVA_AGENT_CPU: "own" }, { ...own, SOVA_CEILING_SLICE: REAL_TREE.ceiling }, { ...own, SOVA_AGENTS_SLICE: REAL_TREE.agents }, { ...own, SOVA_CHAT_SLICE: REAL_TREE.legacy[0]! }])
       assert.match(staticObstacle(env, "linux", "0::/user.slice/app.slice/sova-svc-x.service\n")!, /own slice names/, JSON.stringify(env));
+    // Another program's slices: refused too (a quota there would hit the user's desktop), and anything not nested
+    // under the copy's own ceiling.
+    assert.match(staticObstacle({ ...own, SOVA_CEILING_SLICE: "app.slice", SOVA_AGENTS_SLICE: "app-agents.slice" }, "linux", dev)!, /a copy's own shape/, "app.slice");
+    assert.match(staticObstacle({ ...own, SOVA_CHECKS_SLICE: "user.slice" }, "linux", dev)!, /a copy's own shape/, "user.slice");
+    assert.match(staticObstacle({ ...own, SOVA_AGENTS_SLICE: "sova_other_1-agents.slice" }, "linux", dev)!, /under its ceiling slice/, "another copy's tree");
+    assert.equal(ownTreeObstacle(sliceTree(own)), null);
     // It still needs a user manager (asked past these): and detached chats stay refused.
     assert.match(staticObstacle({ ...own, SOVA_CHAT_DRIVER: "detached" }, "linux", null)!, /detached processes/);
     assert.match(staticObstacle({ SOVA_AGENT_CPU: "off" }, "linux", null)!, /SOVA_AGENT_CPU=off/);
@@ -535,6 +542,37 @@ describe("holding the agents back while the merge queue checks (landing first)",
     assert.equal(mac.holdFact(), null);
     m.land(1);
     assert.deepEqual(mac.holdFact(), { step: "", max: 4, cores: 3 });
+  });
+
+  test("the fact's cores are exactly what the hold places, at every ceiling", async () => {
+    for (const max of [1, 2, 10, 28]) {
+      const sd = fakeSystemd({ weight: "20" });
+      const { cpu } = make(sd, { saved: { maxCores: max } });
+      await cpu.holdAgents(max, "mr_1");
+      assert.deepEqual(sd.sets(AGENTS_SLICE), [["set-property", "--runtime", AGENTS_SLICE, `CPUQuota=${heldQuotaPercent(max)}%`]], String(max));
+      assert.equal(cpu.holdFact()?.cores, heldQuotaPercent(max) / 100, `${max} cores`);
+      assert.equal(sd.held.quota, `${heldQuotaPercent(max) / 100}s`, String(max));
+    }
+  });
+
+  test("a hold systemd refuses is no hold to the notices, and the end still tries to lift it", async () => {
+    const sd = fakeSystemd({ weight: "20", failSet: true });
+    const { cpu } = make(sd, { saved: { maxCores: 4 } });
+    await cpu.holdAgents(4, "mr_1");
+    assert.equal(cpu.holdFact(), null, "nothing was placed: the screens say nothing");
+    assert.equal((await cpu.state()).hold, null);
+    // The end still runs its lift (a refused hold may have left part of one behind); nothing throws.
+    await cpu.releaseAgents();
+    assert.equal(cpu.holdFact(), null);
+  });
+
+  test("a transition hold left by a crashed server is put back to the saved ceiling by a lift", async () => {
+    // sova.slice at 0.75N, the parent at 0.75N, no flag of this process: the next lift restores the ceiling.
+    const sd = fakeSystemd({ weight: "20", initial: { [CEILING_SLICE]: { weight: "20", quota: "3s" }, [AGENTS_SLICE]: { quota: "3s" } } });
+    const { cpu } = make(sd, { saved: { maxCores: 4 } });
+    await cpu.releaseAgents();
+    assert.equal(sd.of(CEILING_SLICE).quota, "4s", "the saved ceiling is back");
+    assert.equal(sd.held.quota, "infinity", "and the parent's hold is gone");
   });
 
   test("a parent systemd won't create is said, and the quota still tried", async () => {

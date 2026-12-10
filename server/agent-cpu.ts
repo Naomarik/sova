@@ -164,11 +164,10 @@ export function staticObstacle(env: NodeJS.ProcessEnv, platform: NodeJS.Platform
   if ((env.SOVA_CHAT_DRIVER ?? "").trim() === "detached") return "Chats run as detached processes here, not in systemd's sova.slice.";
   if (mode === "own") {
     // A copy that names its own tree may hold it (a hermetic server trying the limit; a6's load proof). Never the
-    // machine's real slices: an own copy naming one of those would hold the real chats, jobs, services or checks.
-    const tree = sliceTree(env);
-    const own = [tree.ceiling, tree.agents, tree.chats, tree.jobs, tree.services, tree.checks];
-    if (own.some((s) => REAL_NAMES.has(s))) return "SOVA_AGENT_CPU=own needs this copy's own slice names (SOVA_CEILING_SLICE and SOVA_AGENTS_SLICE), not sova.slice's.";
-    return null;
+    // machine's real slices (an own copy naming one of those would hold the real chats, jobs, services or checks), and
+    // never a slice that isn't a copy's own by shape (`app.slice`, `user.slice`, `-.slice`, another copy's tree): a
+    // quota or weight there would hit the user's desktop.
+    return ownTreeObstacle(sliceTree(env));
   }
   for (const [name, dflt] of SLICE_ENV) {
     const v = env[name]?.trim();
@@ -178,6 +177,21 @@ export function staticObstacle(env: NodeJS.ProcessEnv, platform: NodeJS.Platform
   if (unified?.includes(`/${REAL_TREE.ceiling}/`)) return "This server runs inside sova.slice itself, so a limit there would slow it too.";
   const unit = ownUnit(ownCgroup);
   if (!unit || !SOVA_SERVICE_UNITS.includes(unit)) return `Only Sova's installed service sets this; this copy runs ${unit ? `as ${unit}` : "outside a systemd service"}.`;
+  return null;
+}
+
+/**
+ * Why an `SOVA_AGENT_CPU=own` copy may not hold the tree it names, or null: its own names by shape
+ * (`sova_<lowercase words>[-<words>].slice`), never the machine's real slices, and every other slice nested under its
+ * ceiling by systemd's dash rule. Pure.
+ */
+export function ownTreeObstacle(tree: SliceTree): string | null {
+  const own = /^sova_[a-z0-9_]+(-[a-z0-9_]+)*\.slice$/;
+  const names = [tree.ceiling, tree.agents, tree.chats, tree.jobs, tree.services, tree.checks];
+  if (names.some((s) => REAL_NAMES.has(s))) return "SOVA_AGENT_CPU=own needs this copy's own slice names (SOVA_CEILING_SLICE and SOVA_AGENTS_SLICE), not sova.slice's.";
+  if (names.some((s) => !own.test(s))) return `SOVA_AGENT_CPU=own needs slices of a copy's own shape (sova_<name>.slice), not ${names.find((s) => !own.test(s))}.`;
+  const under = [tree.agents, tree.chats, tree.jobs, tree.services, tree.checks].filter((s) => !s.startsWith(`${tree.ceiling.replace(/\.slice$/, "")}-`));
+  if (under.length) return `SOVA_AGENT_CPU=own needs its slices under its ceiling slice (${tree.ceiling}), not ${under.join(", ")}.`;
   return null;
 }
 
@@ -242,8 +256,10 @@ export class AgentCpu {
   private probe: Promise<string | null> | null = null;
   /** The saved setting as this server last read or wrote it (savedKnown); null: not read yet. */
   private known: { max: number | null } | null = null;
-  /** This process placed a hold on the agents (holdAgents) that isn't lifted yet. */
+  /** This process placed a hold on the agents' parent (holdAgents) that isn't lifted yet. */
   private holding = false;
+  /** This process tried to place one (a refused set-property still leaves a lift to try at the end). */
+  private attempted = false;
   /** Chat or worker units this process gave a head start (boostStart) and has not ended yet. */
   private readonly boosted = new Set<string>();
   /** The merge queue step whose label placed the current hold. */
@@ -357,7 +373,8 @@ export class AgentCpu {
   holdFact(): AgentCpuHold | null {
     const max = this.savedKnown();
     const holding = this.darwin ? this.mac().landings() > 0 : this.holding;
-    return holding && max !== null ? { step: this.step ?? "", max, cores: Math.floor(max * HELD_SHARE) } : null;
+    // The figure the hold actually places (0.75 of 1 core, 7.5 of 10, 21 of 28), never a rounded one.
+    return holding && max !== null ? { step: this.step ?? "", max, cores: heldQuotaPercent(max) / 100 } : null;
   }
 
   /**
@@ -376,7 +393,7 @@ export class AgentCpu {
         // Saved on, and this is Sova's installed service, though something now keeps it from the limit: a hold a crash
         // left on the agents' slices is still lifted (a failure is logged; the start goes on). Never from any other
         // copy of Sova (dev, hermetic, test, merge copy): those never touch the shared slices.
-        if (max !== null && !this.darwin && this.installedService()) await this.lift("at start");
+        if (max !== null && !this.darwin && this.installedService()) await this.lift("at start", false, false);
         return;
       }
       if (this.darwin) return this.holdOnMac(max);
@@ -418,7 +435,8 @@ export class AgentCpu {
   private async placeHold(max: number, step: string | null): Promise<void> {
     const pct = heldQuotaPercent(max);
     const legacy = this.legacyBusy();
-    this.holding = true;
+    this.holding = false;
+    this.attempted = true;
     this.step = step;
     const at = `while the merge queue checks${step ? ` (${step})` : ""}`;
     // A start creates the parent before its leaf, and a step that starts before any agent has run may find no parent:
@@ -434,19 +452,23 @@ export class AgentCpu {
         log(`couldn't hold ${slice} back ${at}: ${msg(err)}`);
       }
     }
+    // A hold is reported only when the agents' parent really carries it: three screens and the start notices read the
+    // fact, and a refused set-property must never say the agents are held.
+    this.holding = done.includes(this.tree.agents);
     this.ceilingHeld = done.includes(this.tree.ceiling);
     if (done.length)
       log(
         `holding the agents back ${at}: ${this.tree.agents} at most ${pct / 100} of the ${max}-core limit together (${Math.round(HELD_SHARE * 100)}%), which its leaves share by need` +
           (legacy ? `; ${this.tree.ceiling} too, while a unit of an earlier server still runs in ${this.tree.legacy.join(", ")}` : ""),
       );
+    if (legacy && done.length) log(`legacy units in old slices (${this.tree.legacy.join(", ")}): the hold covers the whole limit until they reload`);
   }
 
   /** The last running step ended, or the server stops: the hold is lifted. Only after a hold this process placed, or
       with the limit saved on (off asks nothing of systemd). Never throws. */
   releaseAgents(): Promise<void> {
     return this.serial(async () => {
-      if (this.darwin || (!this.holding && this.saved() === null) || (await this.obstacle())) return;
+      if (this.darwin || (!this.holding && !this.attempted && this.saved() === null) || (await this.obstacle())) return;
       await this.lift("the merge queue's steps ended");
     });
   }
@@ -510,8 +532,9 @@ export class AgentCpu {
 
   /** Lift the hold (CPUQuota= on the agents' parent and on any legacy leaf that has one; a transition hold puts the
       saved ceiling back). Says what it lifted and why; never throws, unless `strict` (turning the limit off: the file
-      keeps "on" when the hold can't be lifted). */
-  private async lift(why: string, strict = false): Promise<void> {
+      keeps "on" when the hold can't be lifted). `ceiling: false` leaves the ceiling alone: a copy that may not apply
+      the limit only clears the hold, and never puts a setting on a slice it leaves alone. */
+  private async lift(why: string, strict = false, ceiling = true): Promise<void> {
     try {
       const lifted: string[] = [];
       for (const slice of [this.tree.agents, ...this.tree.legacy]) {
@@ -519,11 +542,16 @@ export class AgentCpu {
         await this.setProperty(["CPUQuota="], slice);
         lifted.push(slice);
       }
-      if (this.ceilingHeld) {
-        await this.setProperty([quotaProperty(this.saved())], this.tree.ceiling);
+      // A transition hold lowered the ceiling itself, and a crash may have left it lowered with no flag of this
+      // process: the saved ceiling goes back whenever systemd holds another (the ceiling is Sova's own).
+      const max = this.saved();
+      const at = ceiling ? (await this.now(this.tree.ceiling)).quotaCores : max;
+      if (at !== max || this.ceilingHeld) {
+        await this.setProperty([quotaProperty(max)], this.tree.ceiling);
         lifted.push(this.tree.ceiling);
       }
       this.holding = false;
+      this.attempted = false;
       this.step = null;
       this.ceilingHeld = false;
       if (lifted.length) log(`agents no longer held back (${why}): ${lifted.join(", ")}`);

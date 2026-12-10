@@ -10,7 +10,8 @@ runtime it is on in `GET /api/health` (§app.server-runtime/health). There is no
 and no setting file: the operator sets the environment or the launcher's option, and the change
 takes effect at the server's next start. Whatever the runtime, the server's own state files survive
 damage and crashes: a damaged one is kept aside and never saved over, and every save is whole
-(§app.server-runtime/state-files).
+(§app.server-runtime/state-files). Its log lines carry their time, and a warning repeated in a loop
+is counted rather than written each time (§app.server-runtime/log-lines).
 
 ## §app.server-runtime/choice — Choosing Node
 
@@ -70,6 +71,22 @@ hardlinked, and `"live"` when they run from the checkout, with `codeWhy`, one fi
 (`copy failed`, `test switch`); the full reason is in the server's log. `code` is absent while the choice is `starting`, and while the server is still making or finding its copy
 (a new commit's first start can take seconds). The answer's other fields, `unknownEntries` among them (a number only, never an
 entry's type or content: the route needs no sign-in), are §chat.profiles/live-commit's.
+
+## §app.server-runtime/log-lines — The server's log lines carry their time, and a repeated warning is counted
+
+What the server writes to its own output is read afterwards, from a log file or the journal, so
+each line says when, and a warning that comes back in a loop can't flood it.
+
+- **Each line carries its time.** Every line of the server's output starts with its time, in UTC
+  (ISO 8601), so the launchd agent's log file (§app.installer/service) and a terminal read in time
+  order. Output going straight to systemd's journal is left as it is: the journal stamps each line
+  itself. A process started from a systemd unit whose output was sent elsewhere still stamps its
+  lines.
+- **A repeated warning is counted, not repeated.** A warning of the mesh's pairings that can come
+  many times a second (an error of the relay listener, an address banned after repeated failed
+  handshakes, pairings that couldn't be applied) is written the first time, then at most once
+  a minute while it keeps coming, as the same line with how many came since: "{line} (12 more
+  times in the last 60 s)". One that stops coming leaves its count within the minute.
 
 ## §app.server-runtime/quirks — Runtime differences, worked around in one place
 

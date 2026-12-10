@@ -196,7 +196,9 @@
       "server/merge-readiness.ts",
       "server/sessions-index.ts",
       "server/ws.ts",
-      "shared/protocol.ts"
+      "shared/protocol.ts",
+      "server/phys-footprint.ts",
+      "server/phys-footprint.test.ts"
     ]
   },
   "§app/resource-monitor": {

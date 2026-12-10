@@ -126,7 +126,7 @@ function fakeCpu(): { cpu: StartBoostCpu; calls: string[]; resets: string[][] } 
 /** `wrap`: the router's connect seen through it (a link that misbehaves). */
 /** `sup`: the supervisor's own knobs (its clock, idle time, exit wait). */
 /** `deps`: the router's test-only waits; `openTrail`: each in-process chat host's open trail. */
-function setup(o: { bun?: string | null; build?: string; gen?: { id: string; dir: string; live: boolean }; resumes?: ResumeCall[]; wrap?: (c: Connect) => Connect; sup?: { now?: () => number; idleMs?: number; exitWaitMs?: number; cpuSeconds?: (pid: number) => number | null }; later?: boolean; deps?: { bootWaitMs?: number; openWaitMs?: number; slowStartMs?: number; startBudgetMs?: number }; openTrail?: ConstructorParameters<typeof ChatRuntimeHost>[0]["openTrail"]; cpu?: StartBoostCpu } = {}) {
+function setup(o: { bun?: string | null; build?: string; gen?: { id: string; dir: string; live: boolean }; resumes?: ResumeCall[]; wrap?: (c: Connect) => Connect; sup?: { now?: () => number; idleMs?: number; exitWaitMs?: number; cpuSeconds?: (pid: number) => number | null }; later?: boolean; deps?: { bootWaitMs?: number; openWaitMs?: number; slowStartMs?: number; startBudgetMs?: number; cpuSampleMs?: number; cpuWindowMs?: number }; openTrail?: ConstructorParameters<typeof ChatRuntimeHost>[0]["openTrail"]; cpu?: StartBoostCpu } = {}) {
   const driver = new FakeDriver();
   // Its own records and socket paths: a later router takes back only these units.
   const dir = mkdtempSync(join(agentDir, "sup-"));

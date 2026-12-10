@@ -28,6 +28,21 @@ export interface SlowStartDetail {
  * A start whose process was still alive when the budget ran out: slow, not broken code. It never starts
  * on older code and never reads as a failed reload; the person is told why and can send again.
  */
+/**
+ * Whether the start's process was using CPU over the last `windowMs` of its wait (SlowStartError's third part): the
+ * latest reading grew from one at least that old. null when there is no reading old enough to tell (a short window,
+ * or none): never a guess. Pure, for the unit tier.
+ */
+export function cpuStillUsed(samples: readonly { at: number; secs: number }[], windowMs = 3_000): boolean | null {
+  const last = samples.at(-1);
+  if (!last) return null;
+  for (let i = samples.length - 2; i >= 0; i--) {
+    const before = samples[i]!;
+    if (last.at - before.at >= windowMs) return last.secs > before.secs;
+  }
+  return null;
+}
+
 export class SlowStartError extends Error {
   constructor(
     message: string,

@@ -15,8 +15,8 @@ function fakeSup() {
   ]);
   /** Replacement units a test says have ended (a dead boot, not a slow one): every other unit still runs. */
   const dead = new Set<string>();
-  /** What the fake supervisor says the replacement's process used: a slow start used some, a hung one none. */
-  let cpu = 0;
+  /** What the fake supervisor says the replacement's process used: rising while it starts, flat when it hung. */
+  let cpuAt: (() => number) | null = null;
   let n = 0;
   const sup: RolloutSupervisor = {
     record: (id) => recs.get(id),
@@ -41,9 +41,9 @@ function fakeSup() {
       return true;
     },
     alive: async (unit) => !dead.has(unit),
-    cpuSeconds: () => cpu,
+    cpuSeconds: () => (cpuAt ? cpuAt() : 0),
   };
-  return { sup, calls, recs, dead, setCpu: (n: number) => void (cpu = n) };
+  return { sup, calls, recs, dead, setCpu: (f: (() => number) | null) => void (cpuAt = f) };
 }
 
 function make(over: Partial<RolloutDeps> = {}) {
@@ -145,14 +145,57 @@ test("a replacement that fails to boot halts the automatic rollout; Reload Now s
 
 test("a replacement still running after its boot budget is slow, not broken code: its unit is stopped, the old process kept, and nothing halts", async () => {
   let boots = 0;
-  const { r, calls, codes, setCpu } = make({ waitReady: async () => (boots++ === 0 ? { ok: false, error: "no hello in 60 s" } : { ok: true }) });
-  // Its unit still runs (every unit this fake's supervisor doesn't say is dead) and used CPU: only slow.
-  setCpu(1);
+  const { r, calls, codes, setCpu } = make({
+    cpuSampleMs: 5,
+    cpuWindowMs: 0,
+    // Its unit still runs (every unit this fake's supervisor doesn't say is dead) and used CPU: only slow.
+    waitReady: async () => {
+      if (boots++ > 0) return { ok: true };
+      await new Promise((done) => setTimeout(done, 30));
+      return { ok: false, error: "no hello in 60 s" };
+    },
+  });
+  setCpu(() => Date.now() / 1000);
   assert.equal(await r.request("a", { auto: true }), "refused");
   assert.deepEqual(calls, ["start-rep a", "stop u-a-r1"], "the slow replacement goes, the old process stays");
   assert.deepEqual(codes, ["a:reloading", "a:older"], "older, never a failed reload");
   assert.equal(r.halted, null, "a slow start halts nothing");
   assert.equal(await r.request("b", { auto: true }), "reloaded", "the next reload still runs");
+});
+
+test("a replacement alive but using no CPU is a failed reload: a process waiting on a lock is no slow start", async () => {
+  const { r, calls, codes } = make({
+    cpuSampleMs: 5,
+    cpuWindowMs: 0,
+    waitReady: async () => {
+      await new Promise((done) => setTimeout(done, 30));
+      return { ok: false, error: "no hello in 60 s" };
+    },
+  });
+  assert.equal(await r.request("a", { auto: true }), "failed");
+  assert.deepEqual(calls, ["start-rep a", "stop u-a-r1"], "the replacement goes");
+  assert.deepEqual(codes, ["a:reloading", "a:failed:no hello in 60 s: Error: cannot find module"]);
+  assert.match(r.halted!, /no hello/);
+});
+
+test("two slow replacements in a row halt the automatic rollout: a boot loop that spins CPU is not an endless load", async () => {
+  const { r, setCpu, codes, calls } = make({
+    cpuSampleMs: 5,
+    cpuWindowMs: 0,
+    waitReady: async () => {
+      await new Promise((done) => setTimeout(done, 30));
+      return { ok: false, error: "no hello in 60 s" };
+    },
+  });
+  setCpu(() => Date.now() / 1000); // alive and using CPU: slow, not a hang
+  assert.equal(await r.request("a", { auto: true }), "refused", "one slow replacement: the chat stays where it runs");
+  assert.equal(await r.request("b", { auto: true }), "failed", "the second in a row halts");
+  assert.match(r.halted!, /ran out of time while using CPU/);
+  assert.deepEqual(codes.slice(-2), ["b:older", "b:failed:the new code's starts ran out of time while using CPU (no hello in 60 s)"]);
+  assert.equal(await r.request("c", { auto: true }), "halted", "no further automatic reload");
+  const asked = calls.filter((c) => c === "start-rep a").length;
+  await r.request("a", { auto: false });
+  assert.equal(calls.filter((c) => c === "start-rep a").length, asked + 1, "an explicit Reload now still tries");
 });
 
 test("an open that fails on the replacement: it goes as an expected end, the lock is waited for, the router keeps the chat in the server, and the rollout halts", async () => {

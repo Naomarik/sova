@@ -1,5 +1,5 @@
 import { awaitFrame, connectLink, type ConnectLinkOptions, type Link } from "./link";
-import { START_BUDGET_MS } from "./start-budget";
+import { cpuStillUsed, START_BUDGET_MS } from "./start-budget";
 import type { ChatRecord } from "./supervisor";
 
 /**
@@ -51,16 +51,25 @@ export interface RolloutDeps<L = unknown> {
   /** Runs once the queue is empty after a reload that moved a chat: unused code generations are collected. */
   collect?: () => Promise<unknown>;
   readyTimeoutMs?: number;
+  /** Tests only: how often, and over how long, a replacement's processor time is sampled (2 s, over 3 s). */
+  cpuSampleMs?: number;
+  cpuWindowMs?: number;
   log?: (line: string) => void;
 }
 
 export type ReloadOutcome = "reloaded" | "refused" | "failed" | "halted" | "gone";
+
+/** Slow replacements in a row before the automatic rollout halts: a start that spins CPU without answering is a
+    boot loop past this, not a machine under load. */
+export const SLOW_STARTS_MAX = 2;
 
 export class Rollout<L = unknown> {
   private chain: Promise<unknown> = Promise.resolve();
   private queued = new Map<string, Promise<ReloadOutcome>>();
   /** Chats whose queued reload a Reload now asked for (or joined): run as one, whatever the first ask was. */
   private readonly manual = new Set<string>();
+  /** Slow replacements in a row: past the cap a hang that spins CPU halts the automatic rollout (never an endless run). */
+  private slowStarts = 0;
   /** A chat moved onto new code since the last collection. */
   private moved = false;
   /** Why automatic reloads stopped for this server's life, once one failed. */
@@ -141,7 +150,16 @@ export class Rollout<L = unknown> {
         await sup.stopUnit(rep.unit).catch(() => {});
         this.deps.setCode(chatId, "older");
         this.log(`${chatId}: still starting on new code after ${this.deps.readyTimeoutMs ?? START_BUDGET_MS} ms (${ready.error}); it stays on the code it runs`);
-        return "refused";
+        // A slow replacement may spin CPU without ever answering (a boot loop): two in a row halt the automatic
+        // rollout, as a failed boot does, so it never runs chat after chat at 60 s and weight 1000 each.
+        this.slowStarts++;
+        if (this.slowStarts < SLOW_STARTS_MAX) return "refused";
+        const reason = `the new code's starts ran out of time while using CPU (${ready.error})`;
+        const newCode = this.deps.codeId?.();
+        this.halted ??= `${chatId}: ${newCode ? `(${newCode}) ` : ""}${reason}`;
+        this.deps.setCode(chatId, "failed", reason);
+        this.log(`${chatId}: ${reason}; automatic reloads stop until the server restarts`);
+        return "failed";
       }
       return this.fail(chatId, rep, ready.error);
     }
@@ -176,6 +194,7 @@ export class Rollout<L = unknown> {
       // The chat starts again on the code it ran before (the router shows why): "failed" here is the rollout's halt record only.
       return this.fail(chatId, null, reason, false);
     }
+    this.slowStarts = 0;
     this.log(`${chatId}: reloaded into ${rep.unit}`);
     return "reloaded";
   }
@@ -190,37 +209,43 @@ export class Rollout<L = unknown> {
     let resolve!: (why: string) => void;
     const dead = new Promise<string>((r) => (resolve = r));
     const samples: { at: number; secs: number }[] = [];
+    const sampleMs = this.deps.cpuSampleMs ?? 2_000;
+    const windowMs = this.deps.cpuWindowMs ?? 3_000;
     const t0 = Date.now();
+    let cpuTimer: NodeJS.Timeout | null = null;
+    // Processor time on its own cadence (a `ps` is a program): the alive look stays at 250 ms then 1 s.
+    const sample = () => {
+      if (stopped) return;
+      const secs = this.deps.supervisor.cpuSeconds(pid);
+      if (stopped) return;
+      if (secs !== null) samples.push({ at: Date.now(), secs });
+      cpuTimer = setTimeout(sample, sampleMs);
+      cpuTimer.unref?.();
+    };
+    sample();
     const look = async () => {
       if (stopped) return;
       if (!(await this.deps.supervisor.alive(unit).catch(() => true))) {
         if (!stopped) resolve("its process ended before it answered");
         return;
       }
-      const secs = this.deps.supervisor.cpuSeconds(pid);
-      if (stopped) return;
-      if (secs !== null) samples.push({ at: Date.now(), secs });
       timer = setTimeout(() => void look(), Date.now() - t0 < 3_000 ? 250 : 1_000);
       timer.unref?.();
     };
     void look();
     return {
       dead,
-      cpuUsed: () => {
-        const last = samples.at(-1);
-        if (!last) return null;
-        const before = [...samples].reverse().find((x) => last.at - x.at >= 3_000);
-        if (before) return last.secs - before.secs > 0;
-        return last.secs > 0 ? true : null;
-      },
+      cpuUsed: () => cpuStillUsed(samples, windowMs),
       stop: () => {
         stopped = true;
         if (timer) clearTimeout(timer);
+        if (cpuTimer) clearTimeout(cpuTimer);
       },
     };
   }
 
   private async fail(chatId: string, rep: ChatRecord | null, error: string, shown = true): Promise<ReloadOutcome> {
+    this.slowStarts = 0;
     let reason = error;
     if (rep) {
       const tail = await this.deps.logTail?.(rep.unit).catch(() => []);

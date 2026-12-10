@@ -99,7 +99,7 @@ import { markOwned, ownedWriteReading, recentForeignWriteAgeSec } from "./write-
 import { inProjectForSession } from "./skill-descent";
 import { agentCpu } from "./agent-cpu";
 import type { AgentCpuHold } from "../shared/agent-cpu";
-import { SlowStartError, START_BUDGET_MS, type SlowStartDetail } from "./chat-runtime/start-budget";
+import { cpuStillUsed, SlowStartError, START_BUDGET_MS, type SlowStartDetail } from "./chat-runtime/start-budget";
 import { slowStartText, workerStartFailedText } from "./start-notes";
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -207,6 +207,9 @@ export interface RouterDeps {
   cpu?: StartBoostCpu;
   /** Tests only: the one start budget's length (the 60 s deadline of spawn, socket and boot together). */
   startBudgetMs?: number;
+  /** Tests only: how often (and over how long) a start's processor time is sampled (2 s, over 3 s). */
+  cpuSampleMs?: number;
+  cpuWindowMs?: number;
 }
 
 export class ChatHostRouter {
@@ -241,6 +244,8 @@ export class ChatHostRouter {
   private readonly gen: Generation | undefined;
   private readonly cpu: StartBoostCpu;
   private readonly startBudgetMs: number;
+  private readonly cpuSampleMs: number;
+  private readonly cpuWindowMs: number;
   private readonly bootWaitMs: number;
   private readonly openWaitMs: number;
   private readonly slowStartMs: number;
@@ -265,6 +270,8 @@ export class ChatHostRouter {
     this.callerKeys = deps.callerKeys ?? serverCallerKeys;
     this.cpu = deps.cpu ?? agentCpu();
     this.startBudgetMs = deps.startBudgetMs ?? START_BUDGET_MS;
+    this.cpuSampleMs = deps.cpuSampleMs ?? 2_000;
+    this.cpuWindowMs = deps.cpuWindowMs ?? 3_000;
     // A key names its chat only while the supervisor tracks that chat on that unit: every end of a process untracks it.
     this.callerKeys.setLiveness((chatId, unit) => this.sup.list().some((r) => r.chatId === chatId && r.unit === unit));
     // Every process starts on the generation's copy, the checkout when there is none: a new chat, a
@@ -923,19 +930,12 @@ export class ChatHostRouter {
       const secs = await sup.cpuOfChat(chatId).catch(() => null);
       if (stopped) return;
       if (secs !== null) samples.push({ at: Date.now(), secs });
-      timer = setTimeout(() => void look(), 2_000);
+      timer = setTimeout(() => void look(), this.cpuSampleMs);
       timer.unref?.();
     };
     void look();
     return {
-      used: () => {
-        const last = samples.at(-1);
-        if (!last) return null;
-        const before = [...samples].reverse().find((x) => last.at - x.at >= 3_000);
-        if (before) return last.secs - before.secs > 0;
-        // Too short a window to see growth: any CPU at all says the process works, none says it can't be told.
-        return last.secs > 0 ? true : null;
-      },
+      used: () => cpuStillUsed(samples, this.cpuWindowMs),
       stop: () => {
         stopped = true;
         if (timer) clearTimeout(timer);
@@ -1055,7 +1055,9 @@ export class ChatHostRouter {
       const dead = await sup.goneWhy(rec.chatId).catch(() => null);
       await sup.lost(rec.chatId, `no hello: ${dead ?? msg}${where}`).catch(() => {});
       if (dead) throw new NoProcess(dead);
-      if (timedOut && !codeFailure && !(err instanceof LinkRefused) && cpu.used() === true) {
+      // A unit systemd had not even forked by the deadline has no pid to read: it was starved, not broken code.
+      const used = cpu.used();
+      if (timedOut && !codeFailure && !(err instanceof LinkRefused) && (used === true || (used === null && rec.pid === null))) {
         const hold = this.cpu.holdFact?.() ?? null;
         const detail: SlowStartDetail = {
           chatId: rec.chatId,
@@ -1150,12 +1152,9 @@ export class ChatHostRouter {
       return await this.startProcess(this.sup, at, WORKER_PROTO, (link) => this.openOn(link, rec.path, rec.chatId, true, null, undefined, rec.spec));
     } catch (err) {
       this.workerPaths.delete(rec.path);
-      // What its agent reads: the cause, the merge queue's share when a step held the agents, and that a retry is
-      // worth it (server/start-notes.ts). A dead process and a live slow one both read with the cause.
-        const hold = this.cpu.holdFact?.() ?? null;
-      if (err instanceof NoProcess) throw new Error(workerStartFailedText(err.message, hold));
-      if (err instanceof SlowStartError) throw new Error(workerStartFailedText(slowStartText(err.detail), hold));
-      throw err;
+      // What its agent reads: the cause once, the merge queue's share once when a step held the agents, and that a
+      // retry is worth it (server/start-notes.ts).
+      throw workerStartError(err, this.cpu.holdFact?.() ?? null);
     }
   }
 
@@ -1234,6 +1233,17 @@ const llmKey = (sessionId: string) => `chat:${sessionId}`;
 /** A start whose process ended before it answered (or a code failure): the old failed start, which may start on older
     code. Exported for what tells a person or a worker's agent why. */
 export class NoProcess extends Error {}
+
+/**
+ * The sentence a worker's agent gets when its start failed (§app.chat-processes/workers): the cause once, the merge
+ * queue's share once when a step held the agents, and "Try again shortly". The chat banner's own slow sentence already
+ * carries the hold, so a worker's cause is only that it was still starting.
+ */
+export function workerStartError(err: unknown, hold: AgentCpuHold | null): Error {
+  if (err instanceof SlowStartError) return new Error(workerStartFailedText(`it was still starting after ${Math.round(err.detail.seconds)} s`, hold));
+  if (err instanceof NoProcess) return new Error(workerStartFailedText(err.message, hold));
+  return err instanceof Error ? err : new Error(String(err));
+}
 
 /** What a chat opens as, for where it runs: a special kind, a powers profile, or null (ordinary). */
 type OpenKind = Awaited<ReturnType<typeof openKindOf>>;
